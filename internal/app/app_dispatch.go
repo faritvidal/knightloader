@@ -1163,7 +1163,9 @@ func (a *App) engineJobLocked(t *core.Task, cfg settings.Settings, url string, h
 		RefusePages:     t.Resolver == "http",
 		Sources:         a.sourcesLocked(t, cfg, conns),
 	}
-	if namedTakeover(t) {
+	// A name the link arrived with, such as the one inside a DLC, is the file
+	// name. Leaving it off the job lets the hoster's shorter name replace it.
+	if namedTakeover(t) || (t.Name != "" && t.Name != t.URL && t.Name != url) {
 		job.Name = t.Name
 	}
 	return job
