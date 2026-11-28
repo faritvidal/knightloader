@@ -100,6 +100,45 @@ func TestTheFirstReadingWithTrafficDoesNotLiftABootHalt(t *testing.T) {
 	}
 }
 
+// TestABootHaltLetsOtherHostsRunWhileOneIsHeld: a restart during a daily wait
+// must not stop the whole queue. The held host's links keep waiting, and the
+// other host's links are downloaded with their own account.
+func TestABootHaltLetsOtherHostsRunWhileOneIsHeld(t *testing.T) {
+	dir := t.TempDir()
+	a, err := newApp(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	until := time.Now().Add(time.Hour).UTC().Truncate(time.Second)
+	a.holdOwnQuota("keep2share", "k2s.cc", until)
+	a.Close()
+
+	b, err := newApp(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer b.Close()
+	b.mu.Lock()
+	b.tasks["rg"] = &core.Task{ID: "rg", URL: "https://rapidgator.net/file/abc/x.mp4", Status: core.StatusQueued}
+	// The resume policy stopped the queue at boot, as "never" does when a
+	// download was in flight, and the daily hold was already on disk.
+	b.halted, b.manualHalt, b.bootHalt = true, true, true
+	b.mu.Unlock()
+
+	b.restoreQuotaHolds()
+
+	b.mu.Lock()
+	halted, manual, boot := b.halted, b.manualHalt, b.bootHalt
+	_, held := b.quotaHold["keep2share.cc"]
+	b.mu.Unlock()
+	if held != true {
+		t.Fatal("the daily hold was not restored")
+	}
+	if halted || manual || boot {
+		t.Errorf("the whole queue is stopped (halted %v, manual %v, boot %v); the other host should run", halted, manual, boot)
+	}
+}
+
 // TestAQuotaHoldReleaseLeavesAHaltSetByHand: only the boot policy's halt is
 // lifted at the reset. A stop the user asked for survives it.
 func TestAQuotaHoldReleaseLeavesAHaltSetByHand(t *testing.T) {
