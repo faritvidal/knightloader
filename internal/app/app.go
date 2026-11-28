@@ -516,6 +516,13 @@ type App struct {
 	// said it has switched that site off or used up its volume for it (see
 	// benchSiteLocked). Under mu.
 	siteBench map[serviceSite]siteBan
+	// quotaHold is a host whose own daily allowance is spent, keyed by its
+	// canonical site. Its own client and JDownloader wait until the time;
+	// other hosts are not in the map. Under mu.
+	quotaHold map[string]ownQuota
+	// quotaResumed is a host whose downloads were put back once this process
+	// saw traffic, so a later reading does not start them all again.
+	quotaResumed map[string]bool
 	// stamps hands out the CreatedAt of every link that enters the list. It
 	// has its own lock.
 	stamps stagedAt
@@ -607,27 +614,29 @@ func NewWithKey(dataDir string, key *appkey.Key) (*App, error) {
 		return nil, err
 	}
 	a := &App{
-		Store:      st,
-		Hub:        hub.New(),
-		Registry:   resolver.NewRegistry(),
-		Settings:   cfg,
-		Federation: fed,
-		ClipWatch:  clipwatch.Open(filepath.Join(dataDir, "clipwatch.json"), time.Now()),
-		DataDir:    dataDir,
-		AppKey:     key,
-		dlDir:      filepath.Join(dataDir, settings.DownloadsDirName),
-		Throttle:   throttle.New(),
-		tasks:      map[string]*core.Task{},
-		saved:      map[string]uint64{},
-		shown:      map[string]uint64{},
-		active:     map[string]bool{},
-		started:    map[string]bool{},
-		rerouting:  map[string]bool{},
-		fellBack:   map[string]map[string]bool{},
-		moving:     map[string]bool{},
-		startNow:   map[string]bool{},
-		siteBench:  map[serviceSite]siteBan{},
-		debrid:     map[string]backend{},
+		Store:        st,
+		Hub:          hub.New(),
+		Registry:     resolver.NewRegistry(),
+		Settings:     cfg,
+		Federation:   fed,
+		ClipWatch:    clipwatch.Open(filepath.Join(dataDir, "clipwatch.json"), time.Now()),
+		DataDir:      dataDir,
+		AppKey:       key,
+		dlDir:        filepath.Join(dataDir, settings.DownloadsDirName),
+		Throttle:     throttle.New(),
+		tasks:        map[string]*core.Task{},
+		saved:        map[string]uint64{},
+		shown:        map[string]uint64{},
+		active:       map[string]bool{},
+		started:      map[string]bool{},
+		rerouting:    map[string]bool{},
+		fellBack:     map[string]map[string]bool{},
+		moving:       map[string]bool{},
+		startNow:     map[string]bool{},
+		siteBench:    map[serviceSite]siteBan{},
+		quotaHold:    map[string]ownQuota{},
+		quotaResumed: map[string]bool{},
+		debrid:       map[string]backend{},
 	}
 	a.usenetDial = &usenetDialer{a}
 	a.latestYtdlp = mediatools.CheckLatest
@@ -883,6 +892,9 @@ func NewWithKey(dataDir string, key *appkey.Key) (*App, error) {
 		a.manualHalt = true
 	}
 	a.mu.Unlock()
+	// After the list is whole, so an account check that already saw traffic
+	// can put back the downloads it had nothing to put back earlier.
+	a.resumeHeldQuotas()
 	// Everything below starts only now that the task list is whole.
 	//
 	// The schedule's first pass halts or throttles at once, and it is also what
