@@ -103,3 +103,30 @@ it('leaves the files out in the collector and a magnet out of the browser', asyn
   expect(collector).toContain('openInBrowser');
   expect(await entries([task('m', { url: 'magnet:?xt=urn:btih:abc' })], false)).not.toContain('openInBrowser');
 });
+
+it('copies the links on a page opened over plain http, where the browser has no clipboard api', async () => {
+  let copied = '';
+  Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true });
+  document.execCommand = vi.fn(() => {
+    copied = document.body.querySelector<HTMLTextAreaElement>(':scope > textarea')?.value ?? '';
+    return true;
+  });
+  let groups: MenuGroup[] = [];
+  function Probe() {
+    groups = useFileMenu({ chosen: [task('a'), task('b')], base: '/api', local: true }).links;
+    return null;
+  }
+  await act(async () =>
+    root.render(
+      <I18nProvider>
+        <ToastProvider>
+          <Probe />
+        </ToastProvider>
+      </I18nProvider>,
+    ),
+  );
+  const copy = groups.flatMap((g) => g.items).find((i) => i.id === 'copyLinks');
+  await act(async () => copy?.onSelect?.());
+  expect(copied).toBe('https://rapidgator.example/file/a\nhttps://rapidgator.example/file/b');
+  expect(document.body.textContent).toContain('2 links copied');
+});
