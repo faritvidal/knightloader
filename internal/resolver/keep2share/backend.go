@@ -162,20 +162,28 @@ func (b *Backend) noteAccount(acct Account) {
 	}
 }
 
+// quotaProbe is how long a spent allowance is waited when the site did not
+// name when it comes back. A short probe is cheaper than assuming a boundary:
+// midnight UTC is right only for some accounts, and a wrong guess means a day
+// without downloads. A var so tests need not wait it out.
+var quotaProbe = 15 * time.Minute
+
 // arm holds downloads until reset. forced keeps a later reading that still
 // lists a remainder from starting them again.
 func (b *Backend) arm(reset time.Time, forced bool) {
 	b.resumed.Store(false)
+	probe := false
 	if !reset.After(time.Now()) {
-		// The site refills the allowance at midnight UTC.
-		now := time.Now().UTC()
-		reset = time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC).Add(24 * time.Hour)
+		// The site named no reset, or one already past. Ask again soon instead
+		// of skipping to a boundary that may be hours off.
+		reset = time.Now().Add(quotaProbe)
+		probe = true
 	}
 	b.quotaUntil.Store(reset.UnixNano())
 	if forced {
 		b.forced.Store(true)
 	}
-	if b.Login != nil {
+	if b.Login != nil && !probe {
 		b.Login.NoteReset(reset)
 	}
 	b.tellQuota(reset)

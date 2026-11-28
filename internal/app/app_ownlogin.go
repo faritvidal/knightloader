@@ -12,7 +12,11 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"log"
+	"os"
+	"path/filepath"
+	"sort"
 	"strings"
 	"time"
 
@@ -372,6 +376,98 @@ type ownQuota struct {
 	resolver string
 }
 
+// quotaHoldsFile is where the waits for a daily allowance outlive the process
+// that armed them. A spent allowance is not a reason to forget the wait on a
+// restart: JDownloader keeps such a download waiting until the reset, and so
+// does KnightLoader now.
+const quotaHoldsFile = "quota-holds.json"
+
+// quotaHoldRecord is one hold as it is written to disk.
+type quotaHoldRecord struct {
+	Site     string    `json:"site"`
+	Resolver string    `json:"resolver"`
+	Until    time.Time `json:"until"`
+}
+
+// liftBootHaltLocked starts a queue that only the boot policy stopped once the
+// allowance it was waiting for comes back. A halt set by hand is left alone;
+// that one is the user's word, not the policy's. Caller holds a.mu.
+func (a *App) liftBootHaltLocked() {
+	if !a.bootHalt {
+		return
+	}
+	a.bootHalt = false
+	a.manualHalt = false
+	a.halted = false
+}
+
+// saveQuotaHoldsLocked writes the holds so a restart in the middle of a wait
+// resumes at the reset instead of leaving the queue stopped. Caller holds a.mu.
+func (a *App) saveQuotaHoldsLocked() {
+	if a.DataDir == "" {
+		return
+	}
+	recs := make([]quotaHoldRecord, 0, len(a.quotaHold))
+	for site, h := range a.quotaHold {
+		recs = append(recs, quotaHoldRecord{Site: site, Resolver: h.resolver, Until: h.until})
+	}
+	sort.Slice(recs, func(i, j int) bool { return recs[i].Site < recs[j].Site })
+	data, err := json.MarshalIndent(recs, "", "  ")
+	if err != nil {
+		log.Printf("could not write the daily allowance holds: %v", err)
+		return
+	}
+	path := filepath.Join(a.DataDir, quotaHoldsFile)
+	tmp := path + ".tmp"
+	if err := os.WriteFile(tmp, data, 0o600); err != nil {
+		log.Printf("could not write the daily allowance holds: %v", err)
+		return
+	}
+	if err := os.Rename(tmp, path); err != nil {
+		log.Printf("could not write the daily allowance holds: %v", err)
+	}
+}
+
+// restoreQuotaHolds reads the holds a previous process left and arms their
+// release again. A hold whose reset passed while the app was down is released
+// at once, which is what makes a restart over the reset pick the downloads
+// back up. It runs once the task list is whole.
+func (a *App) restoreQuotaHolds() {
+	if a.DataDir == "" {
+		return
+	}
+	data, err := os.ReadFile(filepath.Join(a.DataDir, quotaHoldsFile))
+	if err != nil {
+		if !os.IsNotExist(err) {
+			log.Printf("could not read the daily allowance holds: %v", err)
+		}
+		return
+	}
+	var recs []quotaHoldRecord
+	if err := json.Unmarshal(data, &recs); err != nil {
+		log.Printf("could not read the daily allowance holds: %v", err)
+		return
+	}
+	a.mu.Lock()
+	for _, r := range recs {
+		if r.Site == "" || r.Until.IsZero() {
+			continue
+		}
+		a.quotaHold[r.Site] = ownQuota{until: r.Until, resolver: r.Resolver}
+	}
+	a.mu.Unlock()
+	for _, r := range recs {
+		if r.Site == "" || r.Until.IsZero() {
+			continue
+		}
+		due := r.Until
+		time.AfterFunc(time.Until(due)+time.Second, func() { a.releaseOwnQuota(r.Site, due) })
+		if due.After(time.Now()) {
+			log.Printf("%s has no daily traffic left until %s; its downloads wait", r.Resolver, due.Format(time.RFC3339))
+		}
+	}
+}
+
 // quotaBlocksLocked reports whether resolverID must not fetch url because
 // that host's daily allowance is spent. The host's own client, its free
 // client and JDownloader wait. A debrid service is left alone, and every
@@ -405,6 +501,7 @@ func (a *App) holdOwnQuota(resolverID, site string, until time.Time) {
 			return
 		}
 		a.quotaHold[site] = ownQuota{until: until, resolver: resolverID}
+		a.saveQuotaHoldsLocked()
 		running, failed := a.quotaTaskIDsLocked(site)
 		a.mu.Unlock()
 		log.Printf("%s has no daily traffic left until %s; its downloads wait and other hosts continue", resolverID, until.Format(time.RFC3339))
@@ -477,6 +574,8 @@ func (a *App) holdOwnQuota(resolverID, site string, until time.Time) {
 	}
 	a.quotaResumed[site] = true
 	delete(a.quotaHold, site)
+	a.liftBootHaltLocked()
+	a.saveQuotaHoldsLocked()
 	failed := a.quotaFailedLocked(site)
 	a.mu.Unlock()
 	log.Printf("%s has daily traffic again", resolverID)
@@ -499,6 +598,8 @@ func (a *App) releaseOwnQuota(site string, due time.Time) {
 		return
 	}
 	delete(a.quotaHold, site)
+	a.liftBootHaltLocked()
+	a.saveQuotaHoldsLocked()
 	failed := a.quotaFailedLocked(site)
 	a.mu.Unlock()
 	log.Printf("%s daily traffic is due; its downloads continue", cur.resolver)

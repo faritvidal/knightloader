@@ -413,6 +413,11 @@ type App struct {
 	// evaluated against, so a stop made at 03:00 is still in force when a window
 	// ends at 06:00 instead of being lifted by it.
 	manualHalt bool
+	// bootHalt is the halt holdOnBoot set because the resume policy said nothing
+	// should start by itself. A daily allowance that ran out before the restart
+	// lifts it when it comes back: those downloads were waiting for the hoster,
+	// not for somebody to press play.
+	bootHalt bool
 	// budget is the speed limit shared out between the backends (see
 	// app_budget.go).
 	budget budget
@@ -854,7 +859,13 @@ func NewWithKey(dataDir string, key *appkey.Key) (*App, error) {
 			requeue = append(requeue, t.ID)
 		}
 		countTorrentFiles(t)
+		// An account check started by the rewire above can already be running,
+		// and its pass over the list (refreshPremiumHolds) walks this map. The
+		// lock keeps that walk from meeting a write, which the runtime treats
+		// as fatal.
+		a.mu.Lock()
 		a.tasks[t.ID] = t
+		a.mu.Unlock()
 		a.restoreServiceJob(t)
 		// Only live tasks are filed: pasting a finished or failed download again
 		// is a second attempt, not a duplicate.
@@ -890,8 +901,13 @@ func NewWithKey(dataDir string, key *appkey.Key) (*App, error) {
 	if len(requeue) > 0 && holdOnBoot(resume, queueWasLive) {
 		a.halted = true
 		a.manualHalt = true
+		a.bootHalt = true
 	}
 	a.mu.Unlock()
+	// A spent daily allowance outlives the process that noticed it. The holds
+	// are read back before the scheduler's first pass, so the queue does not
+	// start on a hoster whose allowance is still gone.
+	a.restoreQuotaHolds()
 	// After the list is whole, so an account check that already saw traffic
 	// can put back the downloads it had nothing to put back earlier.
 	a.resumeHeldQuotas()

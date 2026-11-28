@@ -58,3 +58,24 @@ func TestFreeClientStandsDownWhileQuotaIsHeld(t *testing.T) {
 		t.Fatal("free client stayed down after the allowance returned")
 	}
 }
+
+// TestAnUnnamedResetAsksAgainSoon: a reset the site did not name must not be
+// guessed as midnight UTC. That guess is hours off for an account that resets
+// at local midnight, and a day without downloads is the cost of being wrong.
+func TestAnUnnamedResetAsksAgainSoon(t *testing.T) {
+	old := quotaProbe
+	quotaProbe = 20 * time.Minute
+	t.Cleanup(func() { quotaProbe = old })
+
+	b := &Backend{host: Keep2Share}
+	before := time.Now()
+	b.arm(time.Time{}, true)
+
+	until := time.Unix(0, b.quotaUntil.Load())
+	if d := until.Sub(before); d < quotaProbe-time.Minute || d > quotaProbe+time.Minute {
+		t.Fatalf("waits %s, want about the %s probe", d, quotaProbe)
+	}
+	if !b.QuotaHeld() {
+		t.Error("the login is not held while a spent allowance is being probed")
+	}
+}
