@@ -823,6 +823,15 @@ func NewWithKey(dataDir string, key *appkey.Key) (*App, error) {
 	for _, t := range existing {
 		named := cutStoredName(t)
 		changed, enqueue := a.reviveOnBoot(t, resume, queueWasLive)
+		// A row a container or a watched list named before Filename existed
+		// keeps that name explicitly from here on, so the engine writes it from
+		// the start instead of the hoster's shorter answer. Finished rows are
+		// left alone; renaming those is not what a boot should do.
+		if t.Filename == "" && t.Status != core.StatusDone && t.Status != core.StatusError &&
+			arrivedNameIsFinal(t) && t.Name != "" && t.Name != t.URL {
+			t.Filename = t.Name
+			changed = true
+		}
 		// A host saved under one of a hoster's other domains shows under its
 		// main one, as a link added now does.
 		if h := hostalias.Canonical(t.Host); h != t.Host {
