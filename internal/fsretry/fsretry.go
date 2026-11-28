@@ -1,10 +1,12 @@
-// Package fsretry renames files the way Windows lets them be renamed.
+// Package fsretry renames and replaces files, retrying while Windows refuses.
 package fsretry
 
 import (
+	"crypto/rand"
 	"errors"
 	"io/fs"
 	"os"
+	"path/filepath"
 	"runtime"
 	"time"
 )
@@ -26,4 +28,38 @@ func Rename(from, to string) error {
 		err = os.Rename(from, to)
 	}
 	return err
+}
+
+// Replace puts data at path through a synced temporary file in the same
+// folder, so a crash leaves the old file or the new one and never a cut-off
+// one. The file gets perm less the umask, as from os.WriteFile.
+func Replace(path string, data []byte, perm fs.FileMode) error {
+	tmp := filepath.Join(filepath.Dir(path), "."+filepath.Base(path)+".tmp-"+rand.Text())
+	f, err := os.OpenFile(tmp, os.O_WRONLY|os.O_CREATE|os.O_EXCL, perm)
+	if err != nil {
+		return err
+	}
+	_, err = f.Write(data)
+	if err == nil {
+		err = f.Sync()
+	}
+	if cerr := f.Close(); err == nil {
+		err = cerr
+	}
+	if err == nil {
+		err = Rename(tmp, path)
+	}
+	if err != nil {
+		os.Remove(tmp)
+		return err
+	}
+	// The rename lives in the folder. Windows cannot sync a folder, and there
+	// the rename is durable without it.
+	if runtime.GOOS != "windows" {
+		if d, err := os.Open(filepath.Dir(path)); err == nil {
+			_ = d.Sync()
+			d.Close()
+		}
+	}
+	return nil
 }
