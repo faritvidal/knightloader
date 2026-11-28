@@ -11,6 +11,6 @@ const sources = import.meta.glob(['../**/*.{ts,tsx}', '!../**/*.test.{ts,tsx}', 
 }) as Record<string, string>;
 
 it('goes through copyToClipboard everywhere, so copying works over plain http too', () => {
-  const direct = Object.keys(sources).filter((path) => /navigator\.clipboard\??\.writeText/.test(sources[path]!));
+  const direct = Object.keys(sources).filter((path) => /navigator\.clipboard\??\s*\.writeText/.test(sources[path]!));
   expect(direct).toEqual([]);
 });
