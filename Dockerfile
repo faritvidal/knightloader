@@ -24,12 +24,27 @@ ARG COMMIT=
 #
 # Without them every .dlc goes to the JDownloader backend.
 #
+# Local build (compose.yaml): Docker Compose older than 2.17 cannot pass build
+# secrets, so the key can also come in as the build args KL_DLC_KEY and
+# KL_DLC_IV. They stay in the local image's build history, so use them only for
+# an image that is never pushed. KL_DLC_REQUIRED=1 stops the build when no key
+# arrives, instead of sending every .dlc to JDownloader.
+ARG KL_DLC_KEY=
+ARG KL_DLC_IV=
+ARG KL_DLC_REQUIRED=
+#
 # Pure Go (modernc SQLite), so a static binary needs no cgo.
 RUN --mount=type=secret,id=kl_dlc_key --mount=type=secret,id=kl_dlc_iv \
     [ -n "${COMMIT}" ] || echo 'WARNING: no --build-arg COMMIT, so this image will not know its revision: GET /api/health answers an empty commit and the About crest cannot turn' >&2; \
-    dlc=""; \
+    dlc=""; key=""; iv=""; \
     if [ -s /run/secrets/kl_dlc_key ] && [ -s /run/secrets/kl_dlc_iv ]; then \
       key=$(tr -d ' \r\n' < /run/secrets/kl_dlc_key); iv=$(tr -d ' \r\n' < /run/secrets/kl_dlc_iv); \
+    elif [ -n "${KL_DLC_KEY}" ] && [ -n "${KL_DLC_IV}" ]; then \
+      key=$(printf '%s' "${KL_DLC_KEY}" | tr -d ' \r\n'); iv=$(printf '%s' "${KL_DLC_IV}" | tr -d ' \r\n'); \
+    elif [ -n "${KL_DLC_REQUIRED}" ]; then \
+      echo 'KL_DLC_KEY and KL_DLC_IV are missing: put them in .env next to compose.yaml, 16 characters each' >&2; exit 1; \
+    fi; \
+    if [ -n "${key}" ]; then \
       if [ ${#key} -ne 16 ] || [ ${#iv} -ne 16 ]; then echo 'the DLC key and IV must be 16 characters each' >&2; exit 1; fi; \
       dlc="-X github.com/junkerderprovinz/knightloader/internal/container.dlcKey=${key} -X github.com/junkerderprovinz/knightloader/internal/container.dlcIV=${iv}"; \
       echo 'building with the DLC key'; \

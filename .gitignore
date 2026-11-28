@@ -58,3 +58,6 @@ extension/src/_metadata/
 /flatpak/.build/
 /flatpak/.repo/
 *.flatpak
+
+# local secrets (DLC key for compose.yaml)
+.env
