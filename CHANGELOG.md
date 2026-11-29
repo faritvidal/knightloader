@@ -40,7 +40,7 @@ Firefox Add-ons and the app to Google Play, each only when it changed.
 
 ### Improved
 
-- **Fresh building blocks.** yt-dlp 2026.11.23.
+- **Fresh building blocks.** yt-dlp 2026.11.23 and ParleyPort 1.3.9.
 
 ### Fixed
 
