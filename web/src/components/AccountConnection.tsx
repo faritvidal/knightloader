@@ -122,7 +122,7 @@ export function TrafficLine({ traffic }: { traffic?: AccountTraffic }) {
     // No total, so no bar: the remainder alone, with when it refills.
     return (
       <>
-        <span className="glim-num">{fmtTotal(traffic.left ?? 0)}</span>
+        <span className="glim-num">{t('accounts.trafficLeft', { left: fmtTotal(traffic.left ?? 0) })}</span>
         <QuotaReset at={traffic.resetsAt} />
       </>
     );
