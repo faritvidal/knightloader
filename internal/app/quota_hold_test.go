@@ -100,10 +100,10 @@ func TestTheFirstReadingWithTrafficDoesNotLiftABootHalt(t *testing.T) {
 	}
 }
 
-// TestABootHaltLetsOtherHostsRunWhileOneIsHeld: a restart during a daily wait
-// must not stop the whole queue. The held host's links keep waiting, and the
-// other host's links are downloaded with their own account.
-func TestABootHaltLetsOtherHostsRunWhileOneIsHeld(t *testing.T) {
+// TestARestoredHoldKeepsTheStartPolicyHalt: reading a hold back at boot keeps
+// only its own host out of routing. A queue that resumeOnStart stopped stays
+// stopped for every other host.
+func TestARestoredHoldKeepsTheStartPolicyHalt(t *testing.T) {
 	dir := t.TempDir()
 	a, err := newApp(dir)
 	if err != nil {
@@ -131,11 +131,11 @@ func TestABootHaltLetsOtherHostsRunWhileOneIsHeld(t *testing.T) {
 	halted, manual, boot := b.halted, b.manualHalt, b.bootHalt
 	_, held := b.quotaHold["keep2share.cc"]
 	b.mu.Unlock()
-	if held != true {
+	if !held {
 		t.Fatal("the daily hold was not restored")
 	}
-	if halted || manual || boot {
-		t.Errorf("the whole queue is stopped (halted %v, manual %v, boot %v); the other host should run", halted, manual, boot)
+	if !halted || !manual || !boot {
+		t.Errorf("restoring a hold lifted the start-policy halt (halted %v, manual %v, boot %v)", halted, manual, boot)
 	}
 }
 

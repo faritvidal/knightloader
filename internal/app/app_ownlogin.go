@@ -448,21 +448,15 @@ func (a *App) restoreQuotaHolds() {
 		log.Printf("could not read the daily allowance holds: %v", err)
 		return
 	}
+	// Restoring a hold only keeps its own site out of routing
+	// (quotaBlocksLocked). A queue the start policy stopped stays stopped:
+	// resumeOnStart is the user's word for every other host.
 	a.mu.Lock()
-	restored := false
 	for _, r := range recs {
 		if r.Site == "" || r.Until.IsZero() {
 			continue
 		}
 		a.quotaHold[r.Site] = ownQuota{until: r.Until, resolver: r.Resolver}
-		restored = true
-	}
-	if restored {
-		// A queue the boot policy stopped was waiting for the hoster, not for
-		// somebody to press play. Another host may still have links to fetch,
-		// so the dispatcher runs: quotaBlocksLocked leaves the held site's
-		// links waiting while the rest of the queue continues.
-		a.liftBootHaltLocked()
 	}
 	a.mu.Unlock()
 	for _, r := range recs {
