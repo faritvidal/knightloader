@@ -371,13 +371,15 @@ func (l *Login) RestoreSession(token string) {
 }
 
 // NoteReset remembers when the daily allowance comes back, so the accounts
-// page can say so before the next account reading.
+// page can say so before the next account reading. The allowance is spent,
+// so what the last reading listed is no longer there to download.
 func (l *Login) NoteReset(reset time.Time) {
 	if !reset.After(time.Now()) {
 		return
 	}
 	l.mu.Lock()
 	l.status.QuotaReset = reset
+	l.status.TrafficLeft = 0
 	l.status.TrafficKnown = true
 	l.mu.Unlock()
 }

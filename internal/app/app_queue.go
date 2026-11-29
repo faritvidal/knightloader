@@ -1027,9 +1027,6 @@ func (a *App) SetHalted(halted bool) {
 	// so a release inside a pause window holds until the next boundary.
 	a.manualHalt = halted
 	a.halted = halted
-	// The switch is the user's newer word on the queue, so a boot policy or a
-	// quota release no longer speaks for it.
-	a.bootHalt = false
 	// The switch is the newer word on the whole queue, so a link still
 	// waiting on "Start now" waits for it too.
 	clear(a.startNow)
@@ -1071,7 +1068,6 @@ func (a *App) StopAll() []string {
 	a.mu.Lock()
 	a.manualHalt = true
 	a.halted = true
-	a.bootHalt = false
 	clear(a.startNow)
 	ids := make([]string, 0, len(a.active))
 	for id := range a.active {

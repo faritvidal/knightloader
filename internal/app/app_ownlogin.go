@@ -377,9 +377,8 @@ type ownQuota struct {
 }
 
 // quotaHoldsFile is where the waits for a daily allowance outlive the process
-// that armed them. A spent allowance is not a reason to forget the wait on a
-// restart: JDownloader keeps such a download waiting until the reset, and so
-// does KnightLoader now.
+// that armed them. JDownloader keeps such a download waiting across a restart
+// until the reset, and so does KnightLoader.
 const quotaHoldsFile = "quota-holds.json"
 
 // quotaHoldRecord is one hold as it is written to disk.
@@ -389,20 +388,8 @@ type quotaHoldRecord struct {
 	Until    time.Time `json:"until"`
 }
 
-// liftBootHaltLocked starts a queue that only the boot policy stopped once the
-// allowance it was waiting for comes back. A halt set by hand is left alone;
-// that one is the user's word, not the policy's. Caller holds a.mu.
-func (a *App) liftBootHaltLocked() {
-	if !a.bootHalt {
-		return
-	}
-	a.bootHalt = false
-	a.manualHalt = false
-	a.halted = false
-}
-
 // saveQuotaHoldsLocked writes the holds so a restart in the middle of a wait
-// resumes at the reset instead of leaving the queue stopped. Caller holds a.mu.
+// keeps the host out of routing until the reset. Caller holds a.mu.
 func (a *App) saveQuotaHoldsLocked() {
 	if a.DataDir == "" {
 		return
@@ -430,8 +417,9 @@ func (a *App) saveQuotaHoldsLocked() {
 
 // restoreQuotaHolds reads the holds a previous process left and arms their
 // release again. A hold whose reset passed while the app was down is released
-// at once, which is what makes a restart over the reset pick the downloads
-// back up. It runs once the task list is whole.
+// at once. Only the held host waits: whether the queue runs is the resume
+// policy's call, and a halt it set is lifted by the user alone. It runs once
+// the task list is whole.
 func (a *App) restoreQuotaHolds() {
 	if a.DataDir == "" {
 		return
@@ -448,26 +436,47 @@ func (a *App) restoreQuotaHolds() {
 		log.Printf("could not read the daily allowance holds: %v", err)
 		return
 	}
-	// Restoring a hold only keeps its own site out of routing
-	// (quotaBlocksLocked). A queue the start policy stopped stays stopped:
-	// resumeOnStart is the user's word for every other host.
 	a.mu.Lock()
 	for _, r := range recs {
 		if r.Site == "" || r.Until.IsZero() {
 			continue
 		}
 		a.quotaHold[r.Site] = ownQuota{until: r.Until, resolver: r.Resolver}
+		a.armQuotaReleaseLocked(r.Site, r.Until)
 	}
 	a.mu.Unlock()
 	for _, r := range recs {
-		if r.Site == "" || r.Until.IsZero() {
-			continue
+		if r.Site != "" && r.Until.After(time.Now()) {
+			log.Printf("%s has no daily traffic left until %s; its downloads wait", r.Resolver, r.Until.Format(time.RFC3339))
 		}
-		due := r.Until
-		time.AfterFunc(time.Until(due)+time.Second, func() { a.releaseOwnQuota(r.Site, due) })
-		if due.After(time.Now()) {
-			log.Printf("%s has no daily traffic left until %s; its downloads wait", r.Resolver, due.Format(time.RFC3339))
+	}
+}
+
+// armQuotaReleaseLocked releases site's hold once due has passed, replacing
+// a release armed earlier for the same site. The release runs as tracked
+// work, so one that comes due while the app closes is refused or waited for.
+// Caller holds a.mu.
+func (a *App) armQuotaReleaseLocked(site string, due time.Time) {
+	if t := a.quotaTimer[site]; t != nil {
+		t.Stop()
+	}
+	a.quotaTimer[site] = time.AfterFunc(time.Until(due)+time.Second, func() {
+		if !a.track() {
+			return
 		}
+		defer a.wg.Done()
+		a.releaseOwnQuota(site, due)
+	})
+}
+
+// stopQuotaReleases stops every armed release, so a closed app leaves the
+// holds file as it was.
+func (a *App) stopQuotaReleases() {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	for site, t := range a.quotaTimer {
+		t.Stop()
+		delete(a.quotaTimer, site)
 	}
 }
 
@@ -490,12 +499,6 @@ func (a *App) quotaBlocksLocked(resolverID, url string) bool {
 func (a *App) holdOwnQuota(resolverID, site string, until time.Time) {
 	site = hostalias.Canonical(site)
 	a.mu.Lock()
-	if a.quotaHold == nil {
-		a.quotaHold = map[string]ownQuota{}
-	}
-	if a.quotaResumed == nil {
-		a.quotaResumed = map[string]bool{}
-	}
 	cur, ok := a.quotaHold[site]
 	holding := ok && time.Now().Before(cur.until)
 	if until.After(time.Now()) {
@@ -504,6 +507,7 @@ func (a *App) holdOwnQuota(resolverID, site string, until time.Time) {
 			return
 		}
 		a.quotaHold[site] = ownQuota{until: until, resolver: resolverID}
+		a.armQuotaReleaseLocked(site, until)
 		a.saveQuotaHoldsLocked()
 		running, failed := a.quotaTaskIDsLocked(site)
 		a.mu.Unlock()
@@ -526,8 +530,6 @@ func (a *App) holdOwnQuota(resolverID, site string, until time.Time) {
 			a.dispatchLocked()
 			a.mu.Unlock()
 		}
-		due := until
-		time.AfterFunc(time.Until(due)+time.Second, func() { a.releaseOwnQuota(site, due) })
 		return
 	}
 	if !holding {
@@ -543,9 +545,6 @@ func (a *App) holdOwnQuota(resolverID, site string, until time.Time) {
 		if len(a.tasks) == 0 {
 			a.mu.Unlock()
 			return
-		}
-		if a.quotaResumed == nil {
-			a.quotaResumed = map[string]bool{}
 		}
 		a.quotaResumed[site] = true
 		freeRunning := a.quotaFreeRunningLocked(site)
@@ -577,7 +576,6 @@ func (a *App) holdOwnQuota(resolverID, site string, until time.Time) {
 	}
 	a.quotaResumed[site] = true
 	delete(a.quotaHold, site)
-	a.liftBootHaltLocked()
 	a.saveQuotaHoldsLocked()
 	failed := a.quotaFailedLocked(site)
 	a.mu.Unlock()
@@ -601,7 +599,6 @@ func (a *App) releaseOwnQuota(site string, due time.Time) {
 		return
 	}
 	delete(a.quotaHold, site)
-	a.liftBootHaltLocked()
 	a.saveQuotaHoldsLocked()
 	failed := a.quotaFailedLocked(site)
 	a.mu.Unlock()

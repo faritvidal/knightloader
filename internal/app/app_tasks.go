@@ -1485,8 +1485,8 @@ func (a *App) renameFinishedLocked(t *core.Task) error {
 		}
 	}
 	to := filepath.Join(filepath.Dir(from), want)
-	// The engine writes the requested name from the start now, so a finished
-	// download is often already where the rename would put it. Comparing the
+	// A finished download is often already where the rename would put it,
+	// since the engine wrote the requested name from the start. Comparing the
 	// file itself rather than t.Name keeps a name learned from the server
 	// from looking like a rename that is still owed.
 	if filepath.Base(from) == want {
