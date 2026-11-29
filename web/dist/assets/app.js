@@ -1118,7 +1118,7 @@ Instances of this version refuse a relay call that is not stamped against being 
 
 ## ⚡ Improved
 
-- **Fresh building blocks.** yt-dlp 2026.11.23.
+- **Fresh building blocks.** yt-dlp 2026.11.23 and ParleyPort 1.3.9.
 
 ## 🐛 Fixed
 
@@ -2275,7 +2275,7 @@ Instances of this version refuse a relay call that is not stamped against being 
 
 ## ⚡ Improved
 
-- **Fresh building blocks.** yt-dlp 2026.11.23.
+- **Fresh building blocks.** yt-dlp 2026.11.23 and ParleyPort 1.3.9.
 
 ## 🐛 Fixed
 
