@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -24,10 +25,6 @@ const (
 	// loginWait is how long a download waits when the site counted too many
 	// sign-ins, as long as JDownloader's plugin waits.
 	loginWait = 31 * time.Minute
-	// dailyQuota is Keep2Share's premium allowance for one day. The API names
-	// only what is left, so the accounts bar uses this as the full mark and
-	// shortens as that remainder is spent. 100 GB, the unit the plan is sold in.
-	dailyQuota int64 = 100 * 1000 * 1000 * 1000
 )
 
 // Backend downloads the files of one site on the stored premium login: it
@@ -62,6 +59,35 @@ type Backend struct {
 	// resumed is set once a reading with traffic has been reported, so later
 	// downloads do not report it again.
 	resumed atomic.Bool
+
+	// OnAllowance is told what the readings taught about the daily
+	// allowance whenever that changes, so it can outlive the process. Nil
+	// in tests.
+	OnAllowance func(Allowance)
+	allowMu     sync.Mutex
+	allowance   Allowance
+}
+
+// SetAllowance hands back what an earlier process learned about the daily
+// allowance. Call it before the first account reading.
+func (b *Backend) SetAllowance(al Allowance) {
+	b.allowMu.Lock()
+	b.allowance = al
+	b.allowMu.Unlock()
+}
+
+// withAllowance learns from one reading and gives the account the learned
+// daily total, so the accounts row can draw a bar without a fixed plan size.
+func (b *Backend) withAllowance(acct Account) Account {
+	b.allowMu.Lock()
+	next := b.allowance.learn(acct, time.Now())
+	changed := next != b.allowance
+	b.allowance = next
+	b.allowMu.Unlock()
+	if changed && b.OnAllowance != nil {
+		b.OnAllowance(next)
+	}
+	return next.withTotal(acct)
 }
 
 func NewBackend(h Host, c *Client, eng Downloader, onUpdate func(taskID string, u core.Update)) *Backend {
@@ -71,7 +97,7 @@ func NewBackend(h Host, c *Client, eng Downloader, onUpdate func(taskID string, 
 		Login: func(ctx context.Context, user, password, _ string) (string, Account, error) {
 			token, acct, err := c.Login(ctx, user, password, b.ask(ctx))
 			if err == nil {
-				acct = b.withQuota(acct)
+				acct = b.withAllowance(acct)
 				b.noteAccount(acct)
 			}
 			return token, acct, b.named(err)
@@ -79,7 +105,7 @@ func NewBackend(h Host, c *Client, eng Downloader, onUpdate func(taskID string, 
 		Account: func(ctx context.Context, token string) (Account, error) {
 			acct, err := c.Account(ctx, token)
 			if err == nil {
-				acct = b.withQuota(acct)
+				acct = b.withAllowance(acct)
 				b.noteAccount(acct)
 			}
 			return acct, b.named(err)
@@ -112,21 +138,6 @@ func (b *Backend) ask(ctx context.Context) func(hoster.Captcha) (string, error) 
 		return nil
 	}
 	return func(c hoster.Captcha) (string, error) { return hoster.AskAlone(ctx, b.Solve, c) }
-}
-
-// withQuota fills in Keep2Share's daily total when the site only said what
-// is left, so the bar has a full mark to come down from. A total the site
-// did name is kept. A remainder above the plan widens the mark rather than
-// drawing more than a full bar.
-func (b *Backend) withQuota(acct Account) Account {
-	if b.host.ID != Keep2Share.ID || !acct.TrafficKnown || acct.TrafficMax > 0 {
-		return acct
-	}
-	acct.TrafficMax = dailyQuota
-	if acct.TrafficLeft > acct.TrafficMax {
-		acct.TrafficMax = acct.TrafficLeft
-	}
-	return acct
 }
 
 // QuotaHeld reports whether this login is waiting for its daily allowance.

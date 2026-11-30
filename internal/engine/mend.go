@@ -23,6 +23,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -69,6 +70,10 @@ type mend struct {
 	// when that run has returned.
 	cancel context.CancelFunc
 	ended  chan struct{}
+	// failed is a mend whose last run gave up, as when a hoster's daily
+	// traffic runs out. It stays, with what is still missing, for the task's
+	// next Start to carry on from a fresh link (see takeUpMend).
+	failed bool
 }
 
 func (m *mend) missing() int64 {
@@ -262,7 +267,11 @@ func (e *Engine) mendRun(ctx context.Context, taskID string, m *mend, ended chan
 	stopped := ctx.Err() != nil
 	m.cancel = nil
 	if !stopped && e.mends[taskID] == m {
-		delete(e.mends, taskID)
+		if err != nil {
+			m.failed = true
+		} else {
+			delete(e.mends, taskID)
+		}
 	}
 	short := m.missing()
 	e.mu.Unlock()
@@ -270,11 +279,85 @@ func (e *Engine) mendRun(ctx context.Context, taskID string, m *mend, ended chan
 	case stopped:
 		// Pause, Remove and Close stopped it, and report the task themselves.
 	case err != nil:
+		// Before the app hears of the failure, which may start the task
+		// again at once.
+		e.keepMend(taskID)
 		e.emit(taskID, core.Update{Status: core.StatusError, File: m.file, Err: fmt.Sprintf(
 			"the server stopped sending part of the file: %s never arrived, and asking for it again failed: %v", mb(short), err)})
 	default:
+		if e.layouts.kept != nil {
+			e.layouts.kept.forget(taskID)
+		}
 		e.emit(taskID, core.Update{Status: core.StatusDone, Loaded: m.size, File: m.file})
 	}
+}
+
+// keepMend writes the record of the transfer behind taskID's failed mend, as
+// a pause, so a restart carries it on as well. The library's layout still has
+// the ranges the mend has fetched since as missing, so the record claims no
+// byte that is not on disk; after a restart they are fetched once more.
+func (e *Engine) keepMend(taskID string) {
+	if e.layouts.kept == nil {
+		return
+	}
+	e.mu.Lock()
+	gid := e.toGopeed[taskID]
+	e.mu.Unlock()
+	if t := e.d.GetTask(gid); t != nil && resumable(t) {
+		e.layouts.kept.keep(gid, t)
+	}
+}
+
+// takeUpMend carries on taskID's failed mend from j's link, and reports
+// whether the start is over: carried on, failed with the mend kept for the
+// next start, or ended by a pause or a removal meanwhile. Otherwise the mend is
+// gone with its file, when its link no longer sends that file in parts or j
+// writes elsewhere, and the start begins afresh.
+func (e *Engine) takeUpMend(j Job, s *start) bool {
+	e.mu.Lock()
+	m := e.mends[j.TaskID]
+	gid := e.toGopeed[j.TaskID]
+	e.mu.Unlock()
+	if m == nil || !m.failed {
+		return false
+	}
+	t := e.d.GetTask(gid)
+	if t != nil && resumable(t) && filepath.Clean(filepath.Dir(m.file)) == filepath.Clean(j.writeDir()) {
+		err := e.servesRest(&j, t)
+		var other otherFile
+		switch {
+		case err == nil:
+			e.mu.Lock()
+			defer e.mu.Unlock()
+			if !e.proceedLocked(s, j) {
+				return true
+			}
+			if e.mends[j.TaskID] != m || e.closed {
+				return true
+			}
+			m.failed = false
+			m.job, m.url = j, j.URL
+			e.jobs[j.TaskID] = j
+			log.Printf("%s of %s still missing; asking a fresh link for it (task %s)", mb(m.missing()), m.file, j.TaskID)
+			e.runMendLocked(j.TaskID, m)
+			return true
+		case !errors.As(err, &other):
+			if e.proceed(s, j) {
+				e.emit(j.TaskID, core.Update{Status: core.StatusError, Err: e.failure(j, err.Error()), File: m.file})
+			}
+			return true
+		}
+		log.Printf("%s starts over: %v (task %s)", m.file, err, j.TaskID)
+	}
+	e.dropMend(j.TaskID)
+	e.mu.Lock()
+	delete(e.toGopeed, j.TaskID)
+	delete(e.toKL, gid)
+	e.mu.Unlock()
+	if gid != "" {
+		_ = e.d.Delete(&download.TaskFilter{IDs: []string{gid}}, true)
+	}
+	return false
 }
 
 // fill fetches m's gaps, from the URL the transfer had and then from fresh

@@ -172,6 +172,15 @@ func (r *Runs) Remove(taskID string, deleteFiles bool) {
 	}
 }
 
+// Holds reports whether the engine keeps a transfer of the task that its next
+// start carries on with, the bytes of a download that failed part way. A retry
+// then leaves the task on this backend, which asks the hoster for a fresh link
+// to the same file, rather than removing it with its file.
+func (r *Runs) Holds(taskID string) bool {
+	h, ok := r.eng.(interface{ Holds(string) bool })
+	return ok && h.Holds(taskID)
+}
+
 // PassOnBrowserCheck hands the task to the next backend when err is the
 // browser check of name's site, which no client of KnightLoader's can pass,
 // and reports whether it did.
