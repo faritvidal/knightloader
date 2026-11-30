@@ -32,7 +32,8 @@
       "accounts.paused.otherHostUntil",
       "accounts.paused.retry",
       "overview.needs.diskFull",
-      "overview.needs.diskWaitHint"
+      "overview.needs.diskWaitHint",
+      "task.waiting.quota"
     ],
     "bg": [
       "skipped.reason.sameLink",
@@ -65,7 +66,8 @@
       "accounts.paused.otherHostUntil",
       "accounts.paused.retry",
       "overview.needs.diskFull",
-      "overview.needs.diskWaitHint"
+      "overview.needs.diskWaitHint",
+      "task.waiting.quota"
     ],
     "ca": [
       "skipped.reason.sameLink",
@@ -98,7 +100,8 @@
       "accounts.paused.otherHostUntil",
       "accounts.paused.retry",
       "overview.needs.diskFull",
-      "overview.needs.diskWaitHint"
+      "overview.needs.diskWaitHint",
+      "task.waiting.quota"
     ],
     "cs": [
       "skipped.reason.sameLink",
@@ -131,7 +134,8 @@
       "accounts.paused.otherHostUntil",
       "accounts.paused.retry",
       "overview.needs.diskFull",
-      "overview.needs.diskWaitHint"
+      "overview.needs.diskWaitHint",
+      "task.waiting.quota"
     ],
     "da": [
       "skipped.reason.sameLink",
@@ -164,7 +168,8 @@
       "accounts.paused.otherHostUntil",
       "accounts.paused.retry",
       "overview.needs.diskFull",
-      "overview.needs.diskWaitHint"
+      "overview.needs.diskWaitHint",
+      "task.waiting.quota"
     ],
     "el": [
       "skipped.reason.sameLink",
@@ -197,7 +202,8 @@
       "accounts.paused.otherHostUntil",
       "accounts.paused.retry",
       "overview.needs.diskFull",
-      "overview.needs.diskWaitHint"
+      "overview.needs.diskWaitHint",
+      "task.waiting.quota"
     ],
     "es": [
       "skipped.reason.sameLink",
@@ -261,7 +267,8 @@
       "accounts.paused.otherHostUntil",
       "accounts.paused.retry",
       "overview.needs.diskFull",
-      "overview.needs.diskWaitHint"
+      "overview.needs.diskWaitHint",
+      "task.waiting.quota"
     ],
     "eu": [
       "skipped.reason.sameLink",
@@ -294,7 +301,8 @@
       "accounts.paused.otherHostUntil",
       "accounts.paused.retry",
       "overview.needs.diskFull",
-      "overview.needs.diskWaitHint"
+      "overview.needs.diskWaitHint",
+      "task.waiting.quota"
     ],
     "fa": [
       "skipped.reason.sameLink",
@@ -327,7 +335,8 @@
       "accounts.paused.otherHostUntil",
       "accounts.paused.retry",
       "overview.needs.diskFull",
-      "overview.needs.diskWaitHint"
+      "overview.needs.diskWaitHint",
+      "task.waiting.quota"
     ],
     "fi": [
       "skipped.reason.sameLink",
@@ -360,7 +369,8 @@
       "accounts.paused.otherHostUntil",
       "accounts.paused.retry",
       "overview.needs.diskFull",
-      "overview.needs.diskWaitHint"
+      "overview.needs.diskWaitHint",
+      "task.waiting.quota"
     ],
     "fr": [
       "skipped.reason.sameLink",
@@ -393,7 +403,8 @@
       "accounts.paused.otherHostUntil",
       "accounts.paused.retry",
       "overview.needs.diskFull",
-      "overview.needs.diskWaitHint"
+      "overview.needs.diskWaitHint",
+      "task.waiting.quota"
     ],
     "gl": [
       "skipped.reason.sameLink",
@@ -426,7 +437,8 @@
       "accounts.paused.otherHostUntil",
       "accounts.paused.retry",
       "overview.needs.diskFull",
-      "overview.needs.diskWaitHint"
+      "overview.needs.diskWaitHint",
+      "task.waiting.quota"
     ],
     "he": [
       "skipped.reason.sameLink",
@@ -459,7 +471,8 @@
       "accounts.paused.otherHostUntil",
       "accounts.paused.retry",
       "overview.needs.diskFull",
-      "overview.needs.diskWaitHint"
+      "overview.needs.diskWaitHint",
+      "task.waiting.quota"
     ],
     "hi": [
       "skipped.reason.sameLink",
@@ -492,7 +505,8 @@
       "accounts.paused.otherHostUntil",
       "accounts.paused.retry",
       "overview.needs.diskFull",
-      "overview.needs.diskWaitHint"
+      "overview.needs.diskWaitHint",
+      "task.waiting.quota"
     ],
     "hr": [
       "skipped.reason.sameLink",
@@ -525,7 +539,8 @@
       "accounts.paused.otherHostUntil",
       "accounts.paused.retry",
       "overview.needs.diskFull",
-      "overview.needs.diskWaitHint"
+      "overview.needs.diskWaitHint",
+      "task.waiting.quota"
     ],
     "hu": [
       "skipped.reason.sameLink",
@@ -558,7 +573,8 @@
       "accounts.paused.otherHostUntil",
       "accounts.paused.retry",
       "overview.needs.diskFull",
-      "overview.needs.diskWaitHint"
+      "overview.needs.diskWaitHint",
+      "task.waiting.quota"
     ],
     "id": [
       "skipped.reason.sameLink",
@@ -591,7 +607,8 @@
       "accounts.paused.otherHostUntil",
       "accounts.paused.retry",
       "overview.needs.diskFull",
-      "overview.needs.diskWaitHint"
+      "overview.needs.diskWaitHint",
+      "task.waiting.quota"
     ],
     "is": [
       "skipped.reason.sameLink",
@@ -624,7 +641,8 @@
       "accounts.paused.otherHostUntil",
       "accounts.paused.retry",
       "overview.needs.diskFull",
-      "overview.needs.diskWaitHint"
+      "overview.needs.diskWaitHint",
+      "task.waiting.quota"
     ],
     "it": [
       "skipped.reason.sameLink",
@@ -657,7 +675,8 @@
       "accounts.paused.otherHostUntil",
       "accounts.paused.retry",
       "overview.needs.diskFull",
-      "overview.needs.diskWaitHint"
+      "overview.needs.diskWaitHint",
+      "task.waiting.quota"
     ],
     "ja": [
       "skipped.reason.sameLink",
@@ -690,7 +709,8 @@
       "accounts.paused.otherHostUntil",
       "accounts.paused.retry",
       "overview.needs.diskFull",
-      "overview.needs.diskWaitHint"
+      "overview.needs.diskWaitHint",
+      "task.waiting.quota"
     ],
     "ko": [
       "skipped.reason.sameLink",
@@ -723,7 +743,8 @@
       "accounts.paused.otherHostUntil",
       "accounts.paused.retry",
       "overview.needs.diskFull",
-      "overview.needs.diskWaitHint"
+      "overview.needs.diskWaitHint",
+      "task.waiting.quota"
     ],
     "lt": [
       "skipped.reason.sameLink",
@@ -756,7 +777,8 @@
       "accounts.paused.otherHostUntil",
       "accounts.paused.retry",
       "overview.needs.diskFull",
-      "overview.needs.diskWaitHint"
+      "overview.needs.diskWaitHint",
+      "task.waiting.quota"
     ],
     "lv": [
       "skipped.reason.sameLink",
@@ -789,7 +811,8 @@
       "accounts.paused.otherHostUntil",
       "accounts.paused.retry",
       "overview.needs.diskFull",
-      "overview.needs.diskWaitHint"
+      "overview.needs.diskWaitHint",
+      "task.waiting.quota"
     ],
     "ms": [
       "skipped.reason.sameLink",
@@ -822,7 +845,8 @@
       "accounts.paused.otherHostUntil",
       "accounts.paused.retry",
       "overview.needs.diskFull",
-      "overview.needs.diskWaitHint"
+      "overview.needs.diskWaitHint",
+      "task.waiting.quota"
     ],
     "nl": [
       "skipped.reason.sameLink",
@@ -855,7 +879,8 @@
       "accounts.paused.otherHostUntil",
       "accounts.paused.retry",
       "overview.needs.diskFull",
-      "overview.needs.diskWaitHint"
+      "overview.needs.diskWaitHint",
+      "task.waiting.quota"
     ],
     "no": [
       "skipped.reason.sameLink",
@@ -888,7 +913,8 @@
       "accounts.paused.otherHostUntil",
       "accounts.paused.retry",
       "overview.needs.diskFull",
-      "overview.needs.diskWaitHint"
+      "overview.needs.diskWaitHint",
+      "task.waiting.quota"
     ],
     "pl": [
       "skipped.reason.sameLink",
@@ -921,7 +947,8 @@
       "accounts.paused.otherHostUntil",
       "accounts.paused.retry",
       "overview.needs.diskFull",
-      "overview.needs.diskWaitHint"
+      "overview.needs.diskWaitHint",
+      "task.waiting.quota"
     ],
     "pt": [
       "skipped.reason.sameLink",
@@ -954,7 +981,8 @@
       "accounts.paused.otherHostUntil",
       "accounts.paused.retry",
       "overview.needs.diskFull",
-      "overview.needs.diskWaitHint"
+      "overview.needs.diskWaitHint",
+      "task.waiting.quota"
     ],
     "ro": [
       "skipped.reason.sameLink",
@@ -987,7 +1015,8 @@
       "accounts.paused.otherHostUntil",
       "accounts.paused.retry",
       "overview.needs.diskFull",
-      "overview.needs.diskWaitHint"
+      "overview.needs.diskWaitHint",
+      "task.waiting.quota"
     ],
     "ru": [
       "skipped.reason.sameLink",
@@ -1020,7 +1049,8 @@
       "accounts.paused.otherHostUntil",
       "accounts.paused.retry",
       "overview.needs.diskFull",
-      "overview.needs.diskWaitHint"
+      "overview.needs.diskWaitHint",
+      "task.waiting.quota"
     ],
     "sk": [
       "skipped.reason.sameLink",
@@ -1053,7 +1083,8 @@
       "accounts.paused.otherHostUntil",
       "accounts.paused.retry",
       "overview.needs.diskFull",
-      "overview.needs.diskWaitHint"
+      "overview.needs.diskWaitHint",
+      "task.waiting.quota"
     ],
     "sl": [
       "skipped.reason.sameLink",
@@ -1086,7 +1117,8 @@
       "accounts.paused.otherHostUntil",
       "accounts.paused.retry",
       "overview.needs.diskFull",
-      "overview.needs.diskWaitHint"
+      "overview.needs.diskWaitHint",
+      "task.waiting.quota"
     ],
     "sr": [
       "skipped.reason.sameLink",
@@ -1119,7 +1151,8 @@
       "accounts.paused.otherHostUntil",
       "accounts.paused.retry",
       "overview.needs.diskFull",
-      "overview.needs.diskWaitHint"
+      "overview.needs.diskWaitHint",
+      "task.waiting.quota"
     ],
     "sv": [
       "skipped.reason.sameLink",
@@ -1152,7 +1185,8 @@
       "accounts.paused.otherHostUntil",
       "accounts.paused.retry",
       "overview.needs.diskFull",
-      "overview.needs.diskWaitHint"
+      "overview.needs.diskWaitHint",
+      "task.waiting.quota"
     ],
     "th": [
       "skipped.reason.sameLink",
@@ -1185,7 +1219,8 @@
       "accounts.paused.otherHostUntil",
       "accounts.paused.retry",
       "overview.needs.diskFull",
-      "overview.needs.diskWaitHint"
+      "overview.needs.diskWaitHint",
+      "task.waiting.quota"
     ],
     "tr": [
       "skipped.reason.sameLink",
@@ -1218,7 +1253,8 @@
       "accounts.paused.otherHostUntil",
       "accounts.paused.retry",
       "overview.needs.diskFull",
-      "overview.needs.diskWaitHint"
+      "overview.needs.diskWaitHint",
+      "task.waiting.quota"
     ],
     "uk": [
       "skipped.reason.sameLink",
@@ -1251,7 +1287,8 @@
       "accounts.paused.otherHostUntil",
       "accounts.paused.retry",
       "overview.needs.diskFull",
-      "overview.needs.diskWaitHint"
+      "overview.needs.diskWaitHint",
+      "task.waiting.quota"
     ],
     "vi": [
       "skipped.reason.sameLink",
@@ -1284,7 +1321,8 @@
       "accounts.paused.otherHostUntil",
       "accounts.paused.retry",
       "overview.needs.diskFull",
-      "overview.needs.diskWaitHint"
+      "overview.needs.diskWaitHint",
+      "task.waiting.quota"
     ],
     "zh": [
       "skipped.reason.sameLink",
@@ -1317,7 +1355,8 @@
       "accounts.paused.otherHostUntil",
       "accounts.paused.retry",
       "overview.needs.diskFull",
-      "overview.needs.diskWaitHint"
+      "overview.needs.diskWaitHint",
+      "task.waiting.quota"
     ]
   },
   "identicalNote": "Keys whose value in a non-English catalogue IS the English one, ON PURPOSE, checked one at a time by a pass working in that language. Four kinds live here: program and file names (yt-dlp, ffmpeg, ffprobe, Java, settings.json, KL_YTDLP, Umask), format strings holding no words at all ({n}/{max} - {countdown}), the legends printed on keys (Home, End, Del) in the languages whose keyboards carry the Latin ones, and loanwords that language has taken over unchanged (Captcha, Relay, Status, Cookies). They sit apart from \"locales\" because the two mean opposite things: a key listed there is WAITING for a translation, a key listed here has HAD one and the answer was to leave it. Without the split the next sweep re-opens all of them and forty translators redo the same judgement. check-untranslated.mjs holds both lists against the catalogues: an entry here that stops being identical is somebody improving it, and the entry then has to go.",

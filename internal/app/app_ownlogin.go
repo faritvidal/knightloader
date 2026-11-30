@@ -485,6 +485,17 @@ func (a *App) quotaBlocksLocked(resolverID, url string) bool {
 	return resolverID == h.resolver || resolverID == h.resolver+"-free" || resolverID == "jd"
 }
 
+// accountWaitLocked is why a link whose backends are all unusable waits:
+// WaitingQuota while its host waits for the daily allowance, so the row reads
+// as short of traffic rather than as an account problem, and WaitingAccount
+// otherwise. Caller holds a.mu.
+func (a *App) accountWaitLocked(url string) core.Waiting {
+	if h, ok := a.quotaHold[siteOf(url)]; ok && time.Now().Before(h.until) {
+		return core.WaitingQuota
+	}
+	return core.WaitingAccount
+}
+
 // holdOwnQuota makes resolverID's host wait until until, or lets it run when
 // until is zero. Links already on the free client, or sitting on a captcha
 // or a limit error, go back to the queue so they start on the premium login

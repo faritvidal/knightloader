@@ -4755,4 +4755,5 @@ export const ro: Dict = {
   'collector.filtered.origin.feed': 'abonament',
   'overview.needs.diskFull': '{folder} is full',
   'overview.needs.diskWaitHint': '{free} free. Downloads stopped for lack of space: {n}. Free up space there or choose another download folder.',
+  'task.waiting.quota': 'Not enough traffic left',
 };
