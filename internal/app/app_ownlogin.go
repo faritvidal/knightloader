@@ -167,6 +167,8 @@ func (a *App) ownHosters(eng ownlogin.Downloader) []*ownHoster {
 		site := h.Site
 		id := h.ID
 		b.OnQuota = func(until time.Time) { a.holdOwnQuota(id, site, until) }
+		b.SetAllowance(a.loadAllowance(site))
+		b.OnAllowance = func(al keep2share.Allowance) { a.saveAllowance(site, al) }
 		fb := keep2share.NewFreeBackend(h, keep2share.NewClient(h.API, hc), eng, a.onUpdate)
 		a.own = append(a.own, &ownHoster{id: h.ID, site: h.Site, normalize: h.Normalize, be: b, res: keep2share.Resolver{Backend: b},
 			free: a.newOwnFree(h.ID+"-free", h.Site, keep2share.FreeResolver{Host: h, Skip: b.QuotaHeld}, fb.Free, fb, b.Handed)})
