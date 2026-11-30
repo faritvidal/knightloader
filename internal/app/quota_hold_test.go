@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/junkerderprovinz/knightloader/internal/core"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/keep2share"
 )
 
 // TestAQuotaHoldOutlivesTheProcess: the hold written before a restart is read
@@ -156,5 +157,31 @@ func TestAQuotaHoldReleaseLeavesAHaltSetByHand(t *testing.T) {
 	a.mu.Unlock()
 	if !halted || !manual {
 		t.Errorf("a stop set by hand was lifted at a reset (halted %v, manual %v)", halted, manual)
+	}
+}
+
+// TestALearnedAllowanceOutlivesTheProcess: what Keep2Share's readings taught
+// about the daily allowance is written to the data folder and read back.
+func TestALearnedAllowanceOutlivesTheProcess(t *testing.T) {
+	dir := t.TempDir()
+	a, err := newApp(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	al := keep2share.Allowance{Period: time.Date(2026, 12, 1, 5, 59, 59, 0, time.UTC), DayMax: 50_000_000_000}
+	a.saveAllowance("keep2share.cc", al)
+	a.Close()
+
+	b, err := newApp(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer b.Close()
+	got := b.loadAllowance("keep2share.cc")
+	if !got.Period.Equal(al.Period) || got.DayMax != al.DayMax {
+		t.Errorf("read back %+v, want %+v", got, al)
+	}
+	if other := b.loadAllowance("k2s.cc"); other.Total() != 0 {
+		t.Errorf("another site read back %+v", other)
 	}
 }
