@@ -51,6 +51,7 @@ const sources = (over: Partial<NeedSources>): NeedSources => ({
   volume: null,
   diskLow: 0,
   diskStop: 0,
+  diskReserve: 0,
   done: new Set(),
   now: NOW,
   ...over,
@@ -146,16 +147,24 @@ describe('what needs the person', () => {
     expect(needsOf(sources({ health: report, tasks, done: new Set(['disk:wait:/nas']) }))).toEqual([]);
   });
 
-  it('counts downloads that failed for lack of room in the full-folder notice', () => {
-    const report = health({ volumes: [volume({ free: 0, tasks: 1 })] });
+  it('counts downloads that failed for lack of room while the folder is under the reserve', () => {
+    const report = health({ volumes: [volume({ free: 10, tasks: 1 })] });
     const tasks = [
       task({ id: '1', status: 'error', reason: 'diskFull', gaveUp: true }),
       task({ id: '2', status: 'error', reason: 'diskFull', enabled: false }),
       task({ id: '3', waiting: 'disk' }),
     ];
-    const disk = needsOf(sources({ health: report, tasks })).filter((n) => n.kind === 'disk');
+    const disk = needsOf(sources({ health: report, tasks, diskReserve: 50 })).filter((n) => n.kind === 'disk');
     expect(disk).toHaveLength(1);
     expect(disk[0]).toMatchObject({ key: 'disk:wait:/downloads', waiting: 2 });
+  });
+
+  it('says nothing about room once it is back, even with a download that failed for it', () => {
+    const TB = 1e12;
+    const report = health({ volumes: [volume({ free: 2 * TB, tasks: 1 })] });
+    const tasks = [task({ id: '1', status: 'error', reason: 'diskFull', gaveUp: true })];
+    const disk = needsOf(sources({ health: report, tasks, diskReserve: 500e6 })).filter((n) => n.kind === 'disk');
+    expect(disk).toEqual([]);
   });
 
   it('leaves the full-folder notice to a floor that already speaks for it', () => {
