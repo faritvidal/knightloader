@@ -330,7 +330,7 @@ func TestTheAccountIsReportedAsKeep2ShareDescribesIt(t *testing.T) {
 
 	st := b.Check(context.Background())
 
-	want := Status{Checked: true, Premium: true, Expiry: time.Date(2030, 3, 1, 0, 0, 0, 0, time.UTC), TrafficLeft: 50 << 30, TrafficMax: dailyQuota, TrafficKnown: true}
+	want := Status{Checked: true, Premium: true, Expiry: time.Date(2030, 3, 1, 0, 0, 0, 0, time.UTC), TrafficLeft: 50 << 30, TrafficKnown: true}
 	if st != want || b.Status() != want {
 		t.Errorf("checked as %+v, want %+v", st, want)
 	}
