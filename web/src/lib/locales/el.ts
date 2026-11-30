@@ -4745,4 +4745,6 @@ export const el: Dict = {
   'collector.filtered.reason.downloadedIn': 'κατέβηκε ήδη ως «{name}» στον φάκελο {folder} στις {finished}',
   'collector.filtered.downloadAnyway': 'Λήψη παρ’ όλα αυτά',
   'collector.filtered.origin.feed': 'από συνδρομή',
+  'overview.needs.diskFull': '{folder} is full',
+  'overview.needs.diskWaitHint': '{free} free. Downloads stopped for lack of space: {n}. Free up space there or choose another download folder.',
 };

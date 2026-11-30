@@ -4761,4 +4761,6 @@ export const he: Dict = {
   'collector.filtered.reason.downloadedIn': 'כבר הורד בשם „{name}” לתיקייה {folder} ב-{finished}',
   'collector.filtered.downloadAnyway': 'הורד בכל זאת',
   'collector.filtered.origin.feed': 'ממינוי',
+  'overview.needs.diskFull': '{folder} is full',
+  'overview.needs.diskWaitHint': '{free} free. Downloads stopped for lack of space: {n}. Free up space there or choose another download folder.',
 };

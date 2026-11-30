@@ -4735,4 +4735,6 @@ export const et: Dict = {
   'collector.filtered.reason.downloadedIn': 'juba {finished} alla laaditud nimega „{name}“ kausta {folder}',
   'collector.filtered.downloadAnyway': 'Laadi ikkagi alla',
   'collector.filtered.origin.feed': 'tellimus',
+  'overview.needs.diskFull': '{folder} is full',
+  'overview.needs.diskWaitHint': '{free} free. Downloads stopped for lack of space: {n}. Free up space there or choose another download folder.',
 };

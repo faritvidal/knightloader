@@ -4744,4 +4744,6 @@ export const vi: Dict = {
   'collector.filtered.reason.downloadedIn': 'đã tải về thư mục {folder} với tên “{name}” vào {finished}',
   'collector.filtered.downloadAnyway': 'Vẫn tải về',
   'collector.filtered.origin.feed': 'đăng ký',
+  'overview.needs.diskFull': '{folder} is full',
+  'overview.needs.diskWaitHint': '{free} free. Downloads stopped for lack of space: {n}. Free up space there or choose another download folder.',
 };

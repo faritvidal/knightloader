@@ -4740,4 +4740,6 @@ export const eu: Dict = {
   'collector.filtered.reason.downloadedIn': 'dagoeneko deskargatua «{name}» izenarekin {folder} karpetara, {finished} egunean',
   'collector.filtered.downloadAnyway': 'Deskargatu hala ere',
   'collector.filtered.origin.feed': 'harpidetza',
+  'overview.needs.diskFull': '{folder} is full',
+  'overview.needs.diskWaitHint': '{free} free. Downloads stopped for lack of space: {n}. Free up space there or choose another download folder.',
 };

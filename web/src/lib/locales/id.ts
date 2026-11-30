@@ -4744,4 +4744,6 @@ export const id: Dict = {
   'collector.filtered.reason.downloadedIn': 'sudah diunduh sebagai “{name}” ke {folder} pada {finished}',
   'collector.filtered.downloadAnyway': 'Tetap unduh',
   'collector.filtered.origin.feed': 'langganan',
+  'overview.needs.diskFull': '{folder} is full',
+  'overview.needs.diskWaitHint': '{free} free. Downloads stopped for lack of space: {n}. Free up space there or choose another download folder.',
 };

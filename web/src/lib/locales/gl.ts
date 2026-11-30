@@ -4741,4 +4741,6 @@ export const gl: Dict = {
   'collector.filtered.reason.downloadedIn': 'xa descargada como «{name}» en {folder} o {finished}',
   'collector.filtered.downloadAnyway': 'Descargar igualmente',
   'collector.filtered.origin.feed': 'subscrición',
+  'overview.needs.diskFull': '{folder} is full',
+  'overview.needs.diskWaitHint': '{free} free. Downloads stopped for lack of space: {n}. Free up space there or choose another download folder.',
 };

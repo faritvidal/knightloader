@@ -4745,4 +4745,6 @@ export const hi: Dict = {
   'collector.filtered.reason.downloadedIn': '{finished} को “{name}” नाम से {folder} में पहले ही डाउनलोड हो चुका है',
   'collector.filtered.downloadAnyway': 'फिर भी डाउनलोड करें',
   'collector.filtered.origin.feed': 'सदस्यता',
+  'overview.needs.diskFull': '{folder} is full',
+  'overview.needs.diskWaitHint': '{free} free. Downloads stopped for lack of space: {n}. Free up space there or choose another download folder.',
 };

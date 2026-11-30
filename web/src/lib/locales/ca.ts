@@ -4731,4 +4731,6 @@ export const ca: Dict = {
   'collector.filtered.reason.downloadedIn': 'ja baixat com a «{name}» a {folder} el {finished}',
   'collector.filtered.downloadAnyway': 'Baixa-ho igualment',
   'collector.filtered.origin.feed': 'subscripció',
+  'overview.needs.diskFull': '{folder} is full',
+  'overview.needs.diskWaitHint': '{free} free. Downloads stopped for lack of space: {n}. Free up space there or choose another download folder.',
 };

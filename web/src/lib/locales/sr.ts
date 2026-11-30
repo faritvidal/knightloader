@@ -4758,4 +4758,6 @@ export const sr: Dict = {
   'collector.filtered.reason.downloadedIn': 'већ преузето {finished} као „{name}“ у {folder}',
   'collector.filtered.downloadAnyway': 'Ипак преузми',
   'collector.filtered.origin.feed': 'претплата',
+  'overview.needs.diskFull': '{folder} is full',
+  'overview.needs.diskWaitHint': '{free} free. Downloads stopped for lack of space: {n}. Free up space there or choose another download folder.',
 };

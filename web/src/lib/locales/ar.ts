@@ -4742,4 +4742,6 @@ export const ar: Dict = {
   'collector.filtered.reason.downloadedIn': 'نُزِّل من قبل باسم «{name}» إلى {folder} في {finished}',
   'collector.filtered.downloadAnyway': 'تنزيل رغم ذلك',
   'collector.filtered.origin.feed': 'اشتراك',
+  'overview.needs.diskFull': '{folder} is full',
+  'overview.needs.diskWaitHint': '{free} free. Downloads stopped for lack of space: {n}. Free up space there or choose another download folder.',
 };
