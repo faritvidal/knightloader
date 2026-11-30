@@ -4,12 +4,13 @@
 // switch that every stored account has beside Test, Edit and Remove.
 import { useState, type ComponentProps, type ReactNode } from 'react';
 import type { TileMark } from '../lib/catalogs/catalog';
-import { fmtDate, fmtGB } from '../lib/format';
+import { fmtDate, fmtDateFull, fmtGB } from '../lib/format';
 import { useT } from '../lib/i18n';
 import { IconPower } from '../lib/icons';
 import { ConnectionRow, type ConnectionAction } from './ConnectionRow';
 import { HosterIcon, hostPaint, type Paint } from './HosterIcon';
 import { ProgressBar } from './ProgressBar';
+import { useTooltip } from './ui';
 
 type Translate = ReturnType<typeof useT>['t'];
 
@@ -26,6 +27,12 @@ export interface AccountTraffic {
   /** A percentage of an allowance the service does not express in bytes. */
   usedPercent?: number;
   percentKnown?: boolean;
+  /** Bytes still available when the service names no total. */
+  left?: number;
+  /** The service stated `left`, including zero. */
+  leftKnown?: boolean;
+  /** RFC3339, when the allowance comes back. */
+  resetsAt?: string;
 }
 
 /**
@@ -104,7 +111,21 @@ export function TrafficLine({ traffic }: { traffic?: AccountTraffic }) {
   const limit = traffic.limit ?? 0;
   if (limit > 0) {
     const used = Math.min(traffic.used ?? 0, limit);
-    return <Allowance percent={(used / limit) * 100} words={t('accounts.trafficLeftOf', { left: fmtGB(limit - used), total: fmtGB(limit) })} />;
+    return (
+      <>
+        <Allowance percent={(used / limit) * 100} words={trafficCaption(limit - used, limit, t)} />
+        <QuotaReset at={traffic.resetsAt} />
+      </>
+    );
+  }
+  if (traffic.leftKnown) {
+    // No total, so no bar: the remainder alone, with when it refills.
+    return (
+      <>
+        <span className="glim-num">{fmtBin(traffic.left ?? 0)}</span>
+        <QuotaReset at={traffic.resetsAt} />
+      </>
+    );
   }
   if (traffic.percentKnown) {
     const usedPct = Math.max(0, Math.min(100, traffic.usedPercent ?? 0));
@@ -121,5 +142,60 @@ function Allowance({ percent, words }: { percent: number; words: string }) {
       </span>
       <span className="glim-num min-w-0">{words}</span>
     </span>
+  );
+}
+
+/** fmtBin prints a size in the binary units the hosters use, so a few dozen
+ *  megabytes stay "84.256 MiB" instead of collapsing to "< 0.1 GB". */
+function fmtBin(n: number): string {
+  if (n <= 0) return '0 B';
+  const units = ['B', 'KiB', 'MiB', 'GiB', 'TiB'];
+  let i = 0;
+  let v = n;
+  while (v >= 1024 && i < units.length - 1) {
+    v /= 1024;
+    i++;
+  }
+  if (i === 0) return `${Math.round(v)} B`;
+  return `${v.toFixed(3)} ${units[i]}`;
+}
+
+/** trafficCaption is what is left beside the bar. A plan sold in GB keeps
+ *  that unit, and a remainder of a few megabytes stays in MiB so it does not
+ *  collapse to "< 0.1 GB". */
+function trafficCaption(left: number, limit: number, t: Translate): string {
+  if (limit < 1e9) return `${fmtBin(left)} / ${fmtBin(limit)}`;
+  const remain = left > 0 && left < 1e8 ? fmtBin(left) : fmtGB(left);
+  return t('accounts.trafficLeftOf', { left: remain, total: fmtGB(limit) });
+}
+
+/** fmtReset is the clock time the allowance comes back, with the day when
+ *  that is not today. */
+function fmtReset(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  const sameDay = d.toDateString() === new Date().toDateString();
+  return new Intl.DateTimeFormat(undefined, {
+    month: sameDay ? undefined : 'short',
+    day: sameDay ? undefined : 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(d);
+}
+
+/** QuotaReset is when the allowance comes back. The full sentence is the
+ *  tooltip; the line itself keeps the clock time. */
+function QuotaReset({ at }: { at?: string }) {
+  const { t } = useT();
+  const when = at ? fmtReset(at) : '';
+  const tip = useTooltip<HTMLSpanElement>(at ? t('failure.quotaUsed.nextReset', { resetsAt: fmtDateFull(at) }) : '');
+  if (!when) return null;
+  return (
+    <>
+      <span className="glim-num text-carbon-textSub" {...tip.triggerProps}>
+        {when}
+      </span>
+      {tip.node}
+    </>
   );
 }

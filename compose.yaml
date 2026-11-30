@@ -1,29 +1,50 @@
-# Built from the Unraid template in junkerderprovinz/unraid-apps by
-# .github/gen-compose.py. Change the template there, not this file.
+# Local build of this fork: the image is built from this checkout, so the
+# changes that are not in an official release yet (DLC names, requested
+# filenames, Keep2Share quota, Rapidgator /tag/ links) are kept.
 #
-# Folders are created next to this file on the first start. Point the ones
-# that hold your own files (downloads, storage and the like) at real folders
-# first, and fill in every value marked "required".
+# Everything specific to this machine goes in a .env next to this file, which
+# is in .gitignore and must never be committed:
+#   KL_DLC_KEY=...      16 characters
+#   KL_DLC_IV=...       16 characters
+#   KL_APPDATA=...      host folder for /data (database, settings, accounts)
+#   KL_DOWNLOADS=...    host folder for /data/downloads
+#   KL_MEDIA=...        extra host folder, mounted at the same path inside
+#   TZ=...              time zone, for example Europe/Berlin
+#
+# To update after upstream releases a new version:
+#   git fetch upstream && git rebase upstream/main
+#   change VERSION below
+#   docker compose build && docker compose up -d
 
 services:
   knightloader:
-    image: junkerderprovinz/knightloader:latest
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        VERSION: "2.9.9"
+        COMMIT: "local-build"
+        KL_DLC_KEY: ${KL_DLC_KEY}
+        KL_DLC_IV: ${KL_DLC_IV}
+        KL_DLC_REQUIRED: "1"
+    image: knightloader:local-build
+    pull_policy: build
     container_name: knightloader
-    restart: unless-stopped
+    network_mode: bridge
+    environment:
+      - PUID=1000
+      - PGID=1000
+      - TZ=${TZ:-UTC}
+      - UMASK=022
+    volumes:
+      - ${KL_APPDATA:?set KL_APPDATA in .env}:/data
+      - ${KL_DOWNLOADS:?set KL_DOWNLOADS in .env}:/data/downloads
+      - ${KL_MEDIA:?set KL_MEDIA in .env}:${KL_MEDIA}
     ports:
       - "8749:8749"
-    volumes:
-      - "./appdata:/data"
-      - "./downloads:/data/downloads"
-      - "./user:/mnt/user"
-    environment:
-      UMASK: "022"
-    labels:
-      homepage.href: ""
-      homepage.group: Downloads
-      homepage.name: KnightLoader
-      homepage.icon: "https://raw.githubusercontent.com/junkerderprovinz/unraid-apps/main/knightloader/icon.png?v=4"
-      homepage.description: "Download manager for hosters, torrents and Usenet"
-      glance.name: KnightLoader
-      glance.icon: "https://raw.githubusercontent.com/junkerderprovinz/unraid-apps/main/knightloader/icon.png?v=4"
-      glance.description: "Download manager for hosters, torrents and Usenet"
+    restart: unless-stopped
+
+networks:
+  default:
+    external: true
+    name: bridge
