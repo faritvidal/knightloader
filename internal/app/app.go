@@ -820,8 +820,10 @@ func NewWithKey(dataDir string, key *appkey.Key) (*App, error) {
 		return nil, err
 	}
 	// Checked before any row is rewritten: whether the last process was
-	// downloading decides the resume policy.
-	queueWasLive := false
+	// downloading decides the resume policy. A queue whose downloads waited
+	// only on a spent daily allowance was playing too.
+	holds := a.readQuotaHolds()
+	queueWasLive := slices.ContainsFunc(holds, func(r quotaHoldRecord) bool { return r.Waited })
 	for _, t := range existing {
 		if t.Status == core.StatusRunning {
 			queueWasLive = true
@@ -904,7 +906,7 @@ func NewWithKey(dataDir string, key *appkey.Key) (*App, error) {
 	// A spent daily allowance outlives the process that noticed it. The holds
 	// are read back before the scheduler's first pass, so the queue does not
 	// start on a hoster whose allowance is still gone.
-	a.restoreQuotaHolds()
+	a.restoreQuotaHolds(holds)
 	// After the list is whole, so an account check that already saw traffic
 	// can put back the downloads it had nothing to put back earlier.
 	a.resumeHeldQuotas()
@@ -1118,6 +1120,8 @@ func (a *App) Close() error {
 		a.cancel()
 	}
 	a.stopQuotaReleases()
+	// After the releases stop, or one could write the holds back unmarked.
+	a.markQuotaWaits()
 	// Leave the group and stop announcing on the network.
 	if a.Federation != nil {
 		a.Federation.SetGroup(nil)

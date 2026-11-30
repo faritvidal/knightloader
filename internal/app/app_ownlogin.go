@@ -374,6 +374,9 @@ func (a *App) inspectOwnHosterLinks(ids []string) []string {
 type ownQuota struct {
 	until    time.Time
 	resolver string
+	// waited is set at close when the playing queue's downloads wait on this
+	// hold, which ResumeRunning counts as running.
+	waited bool
 }
 
 // quotaHoldsFile is where the waits for a daily allowance outlive the process
@@ -386,6 +389,7 @@ type quotaHoldRecord struct {
 	Site     string    `json:"site"`
 	Resolver string    `json:"resolver"`
 	Until    time.Time `json:"until"`
+	Waited   bool      `json:"waited,omitempty"`
 }
 
 // saveQuotaHoldsLocked writes the holds so a restart in the middle of a wait
@@ -396,7 +400,7 @@ func (a *App) saveQuotaHoldsLocked() {
 	}
 	recs := make([]quotaHoldRecord, 0, len(a.quotaHold))
 	for site, h := range a.quotaHold {
-		recs = append(recs, quotaHoldRecord{Site: site, Resolver: h.resolver, Until: h.until})
+		recs = append(recs, quotaHoldRecord{Site: site, Resolver: h.resolver, Until: h.until, Waited: h.waited})
 	}
 	sort.Slice(recs, func(i, j int) bool { return recs[i].Site < recs[j].Site })
 	data, err := json.MarshalIndent(recs, "", "  ")
@@ -415,40 +419,80 @@ func (a *App) saveQuotaHoldsLocked() {
 	}
 }
 
-// restoreQuotaHolds reads the holds a previous process left and arms their
-// release again. A hold whose reset passed while the app was down is released
-// at once. Only the held host waits: whether the queue runs is the resume
-// policy's call, and a halt it set is lifted by the user alone. It runs once
-// the task list is whole.
-func (a *App) restoreQuotaHolds() {
+// readQuotaHolds returns the holds a previous process left.
+func (a *App) readQuotaHolds() []quotaHoldRecord {
 	if a.DataDir == "" {
-		return
+		return nil
 	}
 	data, err := os.ReadFile(filepath.Join(a.DataDir, quotaHoldsFile))
 	if err != nil {
 		if !os.IsNotExist(err) {
 			log.Printf("could not read the daily allowance holds: %v", err)
 		}
-		return
+		return nil
 	}
 	var recs []quotaHoldRecord
 	if err := json.Unmarshal(data, &recs); err != nil {
 		log.Printf("could not read the daily allowance holds: %v", err)
-		return
+		return nil
 	}
+	return recs
+}
+
+// restoreQuotaHolds puts back the holds a previous process left and arms
+// their release. A hold whose reset passed while the app was down is released at
+// once. Only the held host waits: whether the queue runs is the resume
+// policy's call, and a halt it set is lifted by the user alone. It runs once
+// the task list is whole.
+func (a *App) restoreQuotaHolds(recs []quotaHoldRecord) {
 	a.mu.Lock()
+	waited := false
 	for _, r := range recs {
+		waited = waited || r.Waited
 		if r.Site == "" || r.Until.IsZero() {
 			continue
 		}
 		a.quotaHold[r.Site] = ownQuota{until: r.Until, resolver: r.Resolver}
 		a.armQuotaReleaseLocked(r.Site, r.Until)
 	}
+	// The marks count for this start only. Left on disk, they would bring
+	// back a queue the user halts before a crash.
+	if waited {
+		a.saveQuotaHoldsLocked()
+	}
 	a.mu.Unlock()
 	for _, r := range recs {
 		if r.Site != "" && r.Until.After(time.Now()) {
 			log.Printf("%s has no daily traffic left until %s; its downloads wait", r.Resolver, r.Until.Format(time.RFC3339))
 		}
+	}
+}
+
+// markQuotaWaits marks the holds that queued downloads wait on while the
+// queue plays, so the next start under ResumeRunning brings it back playing.
+// The file is written only when there is something to mark.
+func (a *App) markQuotaWaits() {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.manualHalt {
+		return
+	}
+	marked := false
+	for _, t := range a.tasks {
+		if t.Status != core.StatusQueued || !t.Enabled {
+			continue
+		}
+		site := siteOf(t.URL)
+		h, ok := a.quotaHold[site]
+		if !ok || h.waited || !time.Now().Before(h.until) {
+			continue
+		}
+		h.waited = true
+		a.quotaHold[site] = h
+		marked = true
+	}
+	if marked {
+		a.saveQuotaHoldsLocked()
 	}
 }
 
@@ -469,8 +513,8 @@ func (a *App) armQuotaReleaseLocked(site string, due time.Time) {
 	})
 }
 
-// stopQuotaReleases stops every armed release, so a closed app leaves the
-// holds file as it was.
+// stopQuotaReleases stops every armed release, so a reset that falls after
+// Close writes nothing.
 func (a *App) stopQuotaReleases() {
 	a.mu.Lock()
 	defer a.mu.Unlock()

@@ -277,3 +277,87 @@ func TestAClosedAppLeavesTheQuotaHoldsFileAlone(t *testing.T) {
 		})
 	}
 }
+
+// closeDuringAKeep2ShareWait runs a process under resume whose one download
+// waits on a spent Keep2Share allowance while the queue plays, halts the queue
+// by hand when halt is set, and closes it.
+func closeDuringAKeep2ShareWait(t *testing.T, resume string, halt bool) bootFixture {
+	t.Helper()
+	f := newBootFixture(t, func(s *settings.Settings) { s.ResumeOnStart = resume }, core.Task{
+		ID: "k2s", URL: "https://k2s.cc/file/" + k2sFile + "/x.mp4", Name: "x.mp4", Status: core.StatusQueued, Enabled: true,
+	})
+	a, err := newApp(f.dataDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.holdOwnQuota("keep2share", "k2s.cc", time.Now().Add(time.Hour))
+	a.SetHalted(false)
+	if halt {
+		a.SetHalted(true)
+	}
+	a.mu.Lock()
+	status, active := a.tasks["k2s"].Status, a.active["k2s"]
+	a.mu.Unlock()
+	if status != core.StatusQueued || active {
+		t.Fatalf("the held link = %q, active %v; want it waiting in the queue", status, active)
+	}
+	if err := a.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return f
+}
+
+// haltedAfterBoot reports whether the queue came up halted, and fails when
+// the held link did not come back to the queue.
+func haltedAfterBoot(t *testing.T, a *App) bool {
+	t.Helper()
+	if got := taskOf(t, a, "k2s"); got.Status != core.StatusQueued {
+		t.Fatalf("the held link = %q, want it queued", got.Status)
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if _, held := a.quotaHold["keep2share.cc"]; !held {
+		t.Fatal("the daily hold was not restored")
+	}
+	return a.halted
+}
+
+// A queue whose downloads were waiting only for the allowance was playing, so
+// "running" brings it back playing and the downloads start at the reset.
+func TestAQueueWaitingOnAQuotaCountsAsRunning(t *testing.T) {
+	f := closeDuringAKeep2ShareWait(t, settings.ResumeRunning, false)
+	if haltedAfterBoot(t, f.boot(t)) {
+		t.Error("the queue came up halted, so the downloads wait past the reset for a press on play")
+	}
+}
+
+func TestAQuotaWaitLeavesTheQueueHaltedUnderNever(t *testing.T) {
+	f := closeDuringAKeep2ShareWait(t, settings.ResumeNever, false)
+	if !haltedAfterBoot(t, f.boot(t)) {
+		t.Error("the queue came up playing under \"never\"")
+	}
+}
+
+func TestAQueueHaltedByHandDuringAQuotaWaitStaysHalted(t *testing.T) {
+	f := closeDuringAKeep2ShareWait(t, settings.ResumeRunning, true)
+	if !haltedAfterBoot(t, f.boot(t)) {
+		t.Error("the queue the user halted came up playing")
+	}
+}
+
+// The wait counts for the restart that follows it. A queue halted by hand in
+// the next session stays halted after the one after.
+func TestAQuotaWaitCountsForOneRestart(t *testing.T) {
+	f := closeDuringAKeep2ShareWait(t, settings.ResumeRunning, false)
+	a, err := newApp(f.dataDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.SetHalted(true)
+	if err := a.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if !haltedAfterBoot(t, f.boot(t)) {
+		t.Error("a queue halted by hand came up playing on an older quota wait")
+	}
+}
