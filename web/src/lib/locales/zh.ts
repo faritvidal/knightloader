@@ -4728,4 +4728,6 @@ export const zh: Dict = {
   'collector.filtered.reason.downloadedIn': '已于 {finished} 以“{name}”下载到 {folder}',
   'collector.filtered.downloadAnyway': '仍然下载',
   'collector.filtered.origin.feed': '订阅',
+  'overview.needs.diskFull': '{folder} is full',
+  'overview.needs.diskWaitHint': '{free} free. Downloads waiting for room: {n}. Free up space there or choose another download folder.',
 };

@@ -4734,4 +4734,6 @@ export const pt: Dict = {
   'collector.filtered.reason.downloadedIn': 'já transferido como «{name}» para {folder} em {finished}',
   'collector.filtered.downloadAnyway': 'Transferir mesmo assim',
   'collector.filtered.origin.feed': 'subscrição',
+  'overview.needs.diskFull': '{folder} is full',
+  'overview.needs.diskWaitHint': '{free} free. Downloads waiting for room: {n}. Free up space there or choose another download folder.',
 };

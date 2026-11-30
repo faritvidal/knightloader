@@ -4747,4 +4747,6 @@ export const no: Dict = {
   'collector.filtered.reason.downloadedIn': 'allerede lastet ned som «{name}» til {folder} den {finished}',
   'collector.filtered.downloadAnyway': 'Last ned likevel',
   'collector.filtered.origin.feed': 'abonnement',
+  'overview.needs.diskFull': '{folder} is full',
+  'overview.needs.diskWaitHint': '{free} free. Downloads waiting for room: {n}. Free up space there or choose another download folder.',
 };

@@ -4745,4 +4745,6 @@ export const uk: Dict = {
   'collector.filtered.reason.downloadedIn': 'уже завантажено як «{name}» у {folder} {finished}',
   'collector.filtered.downloadAnyway': 'Усе одно завантажити',
   'collector.filtered.origin.feed': 'з підписки',
+  'overview.needs.diskFull': '{folder} is full',
+  'overview.needs.diskWaitHint': '{free} free. Downloads waiting for room: {n}. Free up space there or choose another download folder.',
 };

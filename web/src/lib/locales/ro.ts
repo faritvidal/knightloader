@@ -4753,4 +4753,6 @@ export const ro: Dict = {
   'collector.filtered.reason.downloadedIn': 'deja descărcat ca „{name}” în {folder} pe {finished}',
   'collector.filtered.downloadAnyway': 'Descarcă oricum',
   'collector.filtered.origin.feed': 'abonament',
+  'overview.needs.diskFull': '{folder} is full',
+  'overview.needs.diskWaitHint': '{free} free. Downloads waiting for room: {n}. Free up space there or choose another download folder.',
 };

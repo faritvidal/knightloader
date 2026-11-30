@@ -4740,4 +4740,6 @@ export const is: Dict = {
   'collector.filtered.reason.downloadedIn': 'þegar sótt sem „{name}“ í {folder} þann {finished}',
   'collector.filtered.downloadAnyway': 'Sækja samt',
   'collector.filtered.origin.feed': 'áskrift',
+  'overview.needs.diskFull': '{folder} is full',
+  'overview.needs.diskWaitHint': '{free} free. Downloads waiting for room: {n}. Free up space there or choose another download folder.',
 };

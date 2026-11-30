@@ -4727,4 +4727,6 @@ export const nl: Dict = {
   'collector.filtered.reason.downloadedIn': 'al gedownload als “{name}” naar {folder} op {finished}',
   'collector.filtered.downloadAnyway': 'Toch downloaden',
   'collector.filtered.origin.feed': 'abonnement',
+  'overview.needs.diskFull': '{folder} is full',
+  'overview.needs.diskWaitHint': '{free} free. Downloads waiting for room: {n}. Free up space there or choose another download folder.',
 };

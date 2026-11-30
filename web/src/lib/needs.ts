@@ -37,7 +37,9 @@ export type Need = NeedBase &
     | { kind: 'account'; name: string; detail: string }
     | { kind: 'login'; login: HosterLogin }
     | { kind: 'expiry'; name: string; expiry: string; renewUrl?: string }
-    | { kind: 'disk'; volume: DiskVolume; stopped: boolean }
+    /** A folder under a configured floor, or, with `waiting`, one too full
+     *  for the downloads aimed at it (the default reserve, no floor set). */
+    | { kind: 'disk'; volume: DiskVolume; stopped: boolean; waiting?: number }
     | { kind: 'volumeCap'; usage: VolumeUsage }
     | { kind: 'health'; part: HealthSubsystem }
   );
@@ -196,6 +198,21 @@ function diskNeeds(src: NeedSources): Need[] {
     if (src.done.has(key)) continue;
     out.push({ kind: 'disk', key, covers: [key], tone: stopped ? 'fail' : 'warn', volume: v, stopped });
   }
+  if (out.length > 0) return out;
+  // The floors are off by default, but the reserve is not: a download that
+  // would not fit waits (core.WaitingDisk) with nothing above saying why. The
+  // tasks do not name their volume, so the fullest folder downloads are aimed
+  // at stands for them.
+  const waiting = src.tasks.filter((t) => t.status === 'queued' && t.waiting === 'disk').length;
+  if (waiting === 0) return out;
+  const known = (src.health?.volumes ?? []).filter((v) => v.known);
+  const aimed = known.filter((v) => v.tasks > 0);
+  const pool = aimed.length > 0 ? aimed : known.filter((v) => v.role === 'downloads');
+  const v = pool.reduce<DiskVolume | undefined>((min, x) => (!min || x.free < min.free ? x : min), undefined);
+  if (!v) return out;
+  const key = `disk:wait:${v.dir}`;
+  if (src.done.has(key)) return out;
+  out.push({ kind: 'disk', key, covers: [key], tone: 'fail', volume: v, stopped: false, waiting });
   return out;
 }
 
