@@ -4746,5 +4746,5 @@ export const bg: Dict = {
   'collector.filtered.downloadAnyway': 'Изтегли въпреки това',
   'collector.filtered.origin.feed': 'абонамент',
   'overview.needs.diskFull': '{folder} is full',
-  'overview.needs.diskWaitHint': '{free} free. Downloads waiting for room: {n}. Free up space there or choose another download folder.',
+  'overview.needs.diskWaitHint': '{free} free. Downloads stopped for lack of space: {n}. Free up space there or choose another download folder.',
 };

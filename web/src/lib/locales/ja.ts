@@ -4742,5 +4742,5 @@ export const ja: Dict = {
   'collector.filtered.downloadAnyway': 'それでもダウンロード',
   'collector.filtered.origin.feed': '購読',
   'overview.needs.diskFull': '{folder} is full',
-  'overview.needs.diskWaitHint': '{free} free. Downloads waiting for room: {n}. Free up space there or choose another download folder.',
+  'overview.needs.diskWaitHint': '{free} free. Downloads stopped for lack of space: {n}. Free up space there or choose another download folder.',
 };

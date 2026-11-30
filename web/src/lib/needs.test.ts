@@ -146,6 +146,18 @@ describe('what needs the person', () => {
     expect(needsOf(sources({ health: report, tasks, done: new Set(['disk:wait:/nas']) }))).toEqual([]);
   });
 
+  it('counts downloads that failed for lack of room in the full-folder notice', () => {
+    const report = health({ volumes: [volume({ free: 0, tasks: 1 })] });
+    const tasks = [
+      task({ id: '1', status: 'error', reason: 'diskFull', gaveUp: true }),
+      task({ id: '2', status: 'error', reason: 'diskFull', enabled: false }),
+      task({ id: '3', waiting: 'disk' }),
+    ];
+    const disk = needsOf(sources({ health: report, tasks })).filter((n) => n.kind === 'disk');
+    expect(disk).toHaveLength(1);
+    expect(disk[0]).toMatchObject({ key: 'disk:wait:/downloads', waiting: 2 });
+  });
+
   it('leaves the full-folder notice to a floor that already speaks for it', () => {
     const report = health({ volumes: [volume({ free: 2, tasks: 1 })] });
     const needs = needsOf(sources({ health: report, diskStop: 5, tasks: [task({ waiting: 'disk' })] }));

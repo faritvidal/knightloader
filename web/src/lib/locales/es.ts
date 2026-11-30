@@ -90,7 +90,7 @@ export const es: Dict = {
   'overview.needs.diskLowHint': 'Quedan {free} libres. Ahí no empieza nada nuevo hasta que vuelva a haber espacio.',
   'overview.needs.diskStopHint': 'Quedan {free} libres. Las descargas hacia ahí se han detenido y esperan a que vuelva a haber espacio.',
   'overview.needs.diskFull': '{folder} está lleno',
-  'overview.needs.diskWaitHint': 'Quedan {free} libres. Descargas esperando espacio: {n}. Libera espacio ahí o elige otra carpeta de descargas.',
+  'overview.needs.diskWaitHint': 'Quedan {free} libres. Descargas detenidas por falta de espacio: {n}. Libera espacio ahí o elige otra carpeta de descargas.',
   'overview.customize': 'Personalizar',
   'overview.customize.hint': 'Arrastra una tarjeta por su barra para moverla, ajusta su anchura u oculta lo que no necesites.',
   'overview.customize.hidden': 'Tarjetas ocultas',

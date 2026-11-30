@@ -4729,5 +4729,5 @@ export const zh: Dict = {
   'collector.filtered.downloadAnyway': '仍然下载',
   'collector.filtered.origin.feed': '订阅',
   'overview.needs.diskFull': '{folder} is full',
-  'overview.needs.diskWaitHint': '{free} free. Downloads waiting for room: {n}. Free up space there or choose another download folder.',
+  'overview.needs.diskWaitHint': '{free} free. Downloads stopped for lack of space: {n}. Free up space there or choose another download folder.',
 };

@@ -200,10 +200,15 @@ function diskNeeds(src: NeedSources): Need[] {
   }
   if (out.length > 0) return out;
   // The floors are off by default, but the reserve is not: a download that
-  // would not fit waits (core.WaitingDisk) with nothing above saying why. The
-  // tasks do not name their volume, so the fullest folder downloads are aimed
-  // at stands for them.
-  const waiting = src.tasks.filter((t) => t.status === 'queued' && t.waiting === 'disk').length;
+  // would not fit waits (core.WaitingDisk), and one that ran out of room fails
+  // with reason diskFull, with nothing above the rows saying why. The tasks do
+  // not name their volume, so the fullest folder downloads are aimed at stands
+  // for them.
+  const waiting = src.tasks.filter(
+    (t) =>
+      (t.status === 'queued' && t.waiting === 'disk') ||
+      (t.status === 'error' && t.enabled !== false && t.reason === 'diskFull'),
+  ).length;
   if (waiting === 0) return out;
   const known = (src.health?.volumes ?? []).filter((v) => v.known);
   const aimed = known.filter((v) => v.tasks > 0);
