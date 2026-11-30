@@ -4740,4 +4740,5 @@ export const eu: Dict = {
   'collector.filtered.reason.downloadedIn': 'dagoeneko deskargatua «{name}» izenarekin {folder} karpetara, {finished} egunean',
   'collector.filtered.downloadAnyway': 'Deskargatu hala ere',
   'collector.filtered.origin.feed': 'harpidetza',
+  'task.waiting.quota': 'Not enough traffic left',
 };

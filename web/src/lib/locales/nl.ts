@@ -4727,4 +4727,5 @@ export const nl: Dict = {
   'collector.filtered.reason.downloadedIn': 'al gedownload als “{name}” naar {folder} op {finished}',
   'collector.filtered.downloadAnyway': 'Toch downloaden',
   'collector.filtered.origin.feed': 'abonnement',
+  'task.waiting.quota': 'Not enough traffic left',
 };

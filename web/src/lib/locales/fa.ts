@@ -4733,4 +4733,5 @@ export const fa: Dict = {
   'collector.filtered.reason.downloadedIn': 'پیش‌تر در {finished} با نام «{name}» در {folder} دانلود شده',
   'collector.filtered.downloadAnyway': 'دانلود در هر صورت',
   'collector.filtered.origin.feed': 'اشتراک',
+  'task.waiting.quota': 'Not enough traffic left',
 };

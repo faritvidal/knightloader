@@ -4734,4 +4734,5 @@ export const pt: Dict = {
   'collector.filtered.reason.downloadedIn': 'já transferido como «{name}» para {folder} em {finished}',
   'collector.filtered.downloadAnyway': 'Transferir mesmo assim',
   'collector.filtered.origin.feed': 'subscrição',
+  'task.waiting.quota': 'Not enough traffic left',
 };

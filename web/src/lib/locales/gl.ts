@@ -4741,4 +4741,5 @@ export const gl: Dict = {
   'collector.filtered.reason.downloadedIn': 'xa descargada como «{name}» en {folder} o {finished}',
   'collector.filtered.downloadAnyway': 'Descargar igualmente',
   'collector.filtered.origin.feed': 'subscrición',
+  'task.waiting.quota': 'Not enough traffic left',
 };

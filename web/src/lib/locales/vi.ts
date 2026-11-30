@@ -4744,4 +4744,5 @@ export const vi: Dict = {
   'collector.filtered.reason.downloadedIn': 'đã tải về thư mục {folder} với tên “{name}” vào {finished}',
   'collector.filtered.downloadAnyway': 'Vẫn tải về',
   'collector.filtered.origin.feed': 'đăng ký',
+  'task.waiting.quota': 'Not enough traffic left',
 };

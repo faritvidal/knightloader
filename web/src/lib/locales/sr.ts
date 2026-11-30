@@ -4758,4 +4758,5 @@ export const sr: Dict = {
   'collector.filtered.reason.downloadedIn': 'већ преузето {finished} као „{name}“ у {folder}',
   'collector.filtered.downloadAnyway': 'Ипак преузми',
   'collector.filtered.origin.feed': 'претплата',
+  'task.waiting.quota': 'Not enough traffic left',
 };

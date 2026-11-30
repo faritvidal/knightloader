@@ -4740,4 +4740,5 @@ export const is: Dict = {
   'collector.filtered.reason.downloadedIn': 'þegar sótt sem „{name}“ í {folder} þann {finished}',
   'collector.filtered.downloadAnyway': 'Sækja samt',
   'collector.filtered.origin.feed': 'áskrift',
+  'task.waiting.quota': 'Not enough traffic left',
 };

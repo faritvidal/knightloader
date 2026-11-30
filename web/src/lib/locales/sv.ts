@@ -4744,4 +4744,5 @@ export const sv: Dict = {
   'collector.filtered.reason.downloadedIn': 'redan nedladdad som ”{name}” till {folder} den {finished}',
   'collector.filtered.downloadAnyway': 'Ladda ned ändå',
   'collector.filtered.origin.feed': 'prenumeration',
+  'task.waiting.quota': 'Not enough traffic left',
 };
