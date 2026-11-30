@@ -3,6 +3,8 @@ package engine
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
+	"github.com/GopeedLab/gopeed/pkg/base"
 	"net"
 	"net/http"
 	"os"
@@ -360,4 +362,186 @@ func TestATransferOfATaskNoLongerListedIsDroppedAtBoot(t *testing.T) {
 	if _, err := os.Stat(file); err != nil {
 		t.Errorf("the file went with the transfer (%v)", err)
 	}
+}
+
+// failedPartWay downloads part of a file from a fresh slowOrigin and then has
+// the origin cut every connection and answer 403 to everything after, as a
+// hoster does once the day's traffic is spent, until the engine reports the
+// download failed: the library finishes it short, and asking for the missing
+// part again fails too.
+func failedPartWay(t *testing.T) (o *slowOrigin, e *Engine, u *updates, j Job, file, dir, state string) {
+	t.Helper()
+	if raceEnabled {
+		t.Skip("gopeed v1.9.3 has internal data races in every real HTTP transfer; see startSlow")
+	}
+	o = newSlowOrigin(t, 16<<20)
+	dir, state = t.TempDir(), t.TempDir()
+	j = Job{TaskID: "t1", URL: o.srv.URL + "/big.bin?link=1", Conns: 4}
+	u = &updates{}
+	e, err := Open(dir, state, u.add)
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.Start(j)
+	waitUntil(t, "the first megabyte", func() bool { return u.loaded() >= 1<<20 })
+	o.status.Store(http.StatusForbidden)
+	o.srv.CloseClientConnections()
+	waitUntil(t, "the download failing", func() bool { return u.last().Status == core.StatusError })
+	file = u.last().File
+	if file == "" {
+		t.Fatal("the failure named no file")
+	}
+	return o, e, u, j, file, dir, state
+}
+
+// settledSince reports whether a done or an error came after the first before
+// updates, which is how a new start settles after an earlier failure.
+func settledSince(u *updates, before int) bool {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	for _, up := range u.list[before:] {
+		if up.Status == core.StatusDone || up.Status == core.StatusError {
+			return true
+		}
+	}
+	return false
+}
+
+// carriedOnFrom starts j on a fresh link to the same file, as the next attempt
+// of a hoster download does, and checks that only the rest was asked for and
+// that the finished file is the origin's.
+func carriedOnFrom(t *testing.T, o *slowOrigin, e *Engine, u *updates, j Job, file string) {
+	t.Helper()
+	o.status.Store(0)
+	asked := o.requests()
+	fresh := j
+	fresh.URL = o.srv.URL + "/big.bin?link=2"
+	before := u.count()
+	e.Start(fresh)
+	waitUntil(t, "the download settling", func() bool { return settledSince(u, before) })
+	if last := u.last(); last.Status != core.StatusDone {
+		t.Fatalf("settled as %s (%s), want done", last.Status, last.Err)
+	}
+	o.mu.Lock()
+	ranges := slices.Clone(o.ranges[asked:])
+	o.mu.Unlock()
+	if whole := fromTheStart(ranges); len(whole) > 0 {
+		t.Errorf("the next start asked for the file from the start (Range %q)", whole)
+	}
+	got, err := os.ReadFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(got, o.data) {
+		t.Errorf("the finished file (%d bytes) is not what the origin served (%d bytes)", len(got), len(o.data))
+	}
+}
+
+// A download cut off part way, as by a spent daily traffic, keeps its bytes,
+// and its next start fetches only the rest, from a fresh link.
+func TestADownloadCutOffPartWayCarriesOnFromItsBytes(t *testing.T) {
+	t.Parallel()
+	o, e, u, j, file, _, state := failedPartWay(t)
+	t.Cleanup(func() { e.Close() })
+	if !e.Holds(j.TaskID) || !e.Resumes(j.TaskID, file) {
+		t.Fatal("the engine does not carry on with the cut-off download's file")
+	}
+	if fi, err := os.Stat(file); err != nil || fi.Size() != int64(len(o.data)) {
+		t.Fatalf("the cut-off download's file is gone (%v)", err)
+	}
+	carriedOnFrom(t, o, e, u, j, file)
+	if e.Holds(j.TaskID) {
+		t.Error("the finished download is still held for a next start")
+	}
+	if kept, _ := filepath.Glob(filepath.Join(state, "*.json")); len(kept) != 0 {
+		t.Errorf("the state folder still holds %d records after the download finished", len(kept))
+	}
+}
+
+// The bytes of a download cut off part way outlive a restart, as a pause's do.
+func TestADownloadCutOffPartWayCarriesOnAfterARestart(t *testing.T) {
+	t.Parallel()
+	o, e, _, j, file, dir, state := failedPartWay(t)
+	if kept, _ := filepath.Glob(filepath.Join(state, "*.json")); len(kept) != 1 {
+		t.Fatalf("the state folder holds %d records, want the cut-off download's", len(kept))
+	}
+	if err := e.Close(); err != nil {
+		t.Fatal(err)
+	}
+	e, u := restarted(t, dir, state)
+	if !e.Resumes(j.TaskID, file) {
+		t.Fatal("the restarted engine does not carry on with the cut-off download's file")
+	}
+	carriedOnFrom(t, o, e, u, j, file)
+}
+
+// A cut-off download whose server now sends the file only whole starts over,
+// and nothing of it is kept as a record.
+func TestACutOffDownloadStartsOverWhenTheServerStoppedSendingParts(t *testing.T) {
+	t.Parallel()
+	o, e, u, j, file, _, state := failedPartWay(t)
+	t.Cleanup(func() { e.Close() })
+	o.status.Store(0)
+	o.whole.Store(true)
+	before := u.count()
+	e.Start(j)
+	waitUntil(t, "the download settling", func() bool { return settledSince(u, before) })
+	if last := u.last(); last.Status != core.StatusDone {
+		t.Fatalf("settled as %s (%s), want done", last.Status, last.Err)
+	}
+	got, err := os.ReadFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(got, o.data) {
+		t.Errorf("the finished file (%d bytes) is not what the origin served (%d bytes)", len(got), len(o.data))
+	}
+	if kept, _ := filepath.Glob(filepath.Join(state, "*.json")); len(kept) != 0 {
+		t.Errorf("the state folder still holds %d records", len(kept))
+	}
+}
+
+// A transfer the library reports failed, as when a write runs out of disk,
+// keeps its bytes for the next start too, with a record for a restart.
+func TestATransferThatFailsKeepsItsBytesForTheNextStart(t *testing.T) {
+	t.Parallel()
+	if raceEnabled {
+		t.Skip("gopeed v1.9.3 has internal data races in every real HTTP transfer; see startSlow")
+	}
+	o := newSlowOrigin(t, 16<<20)
+	dir, state := t.TempDir(), t.TempDir()
+	j := Job{TaskID: "t1", URL: o.srv.URL + "/big.bin?link=1", Conns: 4}
+	u := &updates{}
+	e, err := Open(dir, state, u.add)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { e.Close() })
+	e.Start(j)
+	waitUntil(t, "the first megabyte", func() bool { return u.loaded() >= 1<<20 })
+	// The library stops its connections and reports the write that failed.
+	// A pause stands in for the stop; its own record is not what is checked.
+	e.mu.Lock()
+	gid := e.toGopeed[j.TaskID]
+	e.mu.Unlock()
+	e.Pause(j.TaskID)
+	waitUntil(t, "the transfer stopping", func() bool { return u.last().Status == core.StatusPaused })
+	task := e.d.GetTask(gid)
+	task.Status = base.DownloadStatusError
+	e.onEvent(&download.Event{Key: download.EventKeyError, Task: task, Err: errors.New("write big.bin: no space left on device")})
+
+	last := u.last()
+	if last.Status != core.StatusError || last.File == "" {
+		t.Fatalf("reported %+v, want the failure with its file", last)
+	}
+	if !e.Holds(j.TaskID) || !e.Resumes(j.TaskID, last.File) {
+		t.Fatal("the engine does not carry on with the failed transfer's file")
+	}
+	carriedOnFrom(t, o, e, u, j, last.File)
+}
+
+func (u *updates) count() int {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	return len(u.list)
 }
