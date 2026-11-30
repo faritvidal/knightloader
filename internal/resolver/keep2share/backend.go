@@ -80,7 +80,7 @@ func (b *Backend) SetAllowance(al Allowance) {
 // daily total, so the accounts row can draw a bar without a fixed plan size.
 func (b *Backend) withAllowance(acct Account) Account {
 	b.allowMu.Lock()
-	next := b.allowance.learn(acct)
+	next := b.allowance.learn(acct, time.Now())
 	changed := next != b.allowance
 	b.allowance = next
 	b.allowMu.Unlock()
