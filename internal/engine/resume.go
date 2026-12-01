@@ -383,8 +383,14 @@ func heldFile(t *download.Task) (string, bool) {
 		return "", false
 	}
 	file := settledFile(t)
-	fi, err := os.Lstat(file)
-	return file, err == nil && fi.Mode().IsRegular() && fi.Size() == t.Meta.Res.Size
+	return file, wholeFile(file, t.Meta.Res.Size)
+}
+
+// wholeFile reports whether path is a regular file of size bytes, the whole
+// preallocated file a transfer writes into.
+func wholeFile(path string, size int64) bool {
+	fi, err := os.Lstat(path)
+	return err == nil && fi.Mode().IsRegular() && fi.Size() == size
 }
 
 // Resumes reports whether the next Start of the task carries on writing file,
@@ -397,7 +403,7 @@ func (e *Engine) Resumes(taskID, file string) bool {
 	m := e.mends[taskID]
 	e.mu.Unlock()
 	if m != nil && m.failed && file != "" {
-		return filepath.Clean(m.file) == filepath.Clean(file)
+		return filepath.Clean(m.file) == filepath.Clean(file) && wholeFile(m.file, m.size)
 	}
 	if gid == "" || file == "" {
 		return false
@@ -485,7 +491,7 @@ func (e *Engine) takeUp(j Job, s *start) bool {
 // keepFailed holds the transfer gid of the task that has just failed for the
 // task's next Start, as a pause from before a restart is held, when it was
 // fetched in ranges, got some way, and its whole preallocated file is still
-// there. Any other failure starts over at the next attempt, as before.
+// there. Any other failure starts over at the next attempt.
 //
 // It runs in the library's error event, before the app is told: the transfer
 // has ended, so its layout holds still, and no new start can race it.

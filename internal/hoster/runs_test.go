@@ -57,3 +57,26 @@ func TestRunsHoldWhatTheEngineHolds(t *testing.T) {
 		t.Error("an engine that holds nothing was taken to hold t1")
 	}
 }
+
+// removedTransfers holds the transfers of the tasks it names and records the
+// ones it is asked to remove.
+type removedTransfers struct {
+	heldTransfers
+	removed map[string]bool
+}
+
+func (r removedTransfers) Remove(taskID string, _ bool) { r.removed[taskID] = true }
+
+// A carried retry whose run fails before handing its link on, as when the
+// hoster has no traffic left, still removes the transfer the engine keeps.
+func TestRemovingARetryThatNeverHandedItsLinkOnRemovesWhatTheEngineHolds(t *testing.T) {
+	eng := removedTransfers{heldTransfers{held: map[string]bool{"t1": true}}, map[string]bool{}}
+	ran := make(chan struct{})
+	runs := NewRuns(eng, func(string, core.Update) {}, func(context.Context, string, string, int) { close(ran) }, Sleep)
+	runs.Download("t1", "https://example.com/file", nil, 1)
+	<-ran
+	runs.Remove("t1", true)
+	if !eng.removed["t1"] {
+		t.Error("the engine's kept transfer of t1 was left behind")
+	}
+}

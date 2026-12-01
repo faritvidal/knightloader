@@ -545,3 +545,155 @@ func (u *updates) count() int {
 	defer u.mu.Unlock()
 	return len(u.list)
 }
+
+// A half file deleted by hand after the failure is not carried on: the next
+// start begins afresh rather than failing on the missing file every time.
+func TestACutOffDownloadWhoseFileWasDeletedStartsOver(t *testing.T) {
+	t.Parallel()
+	o, e, u, j, file, _, _ := failedPartWay(t)
+	t.Cleanup(func() { e.Close() })
+	if err := os.Remove(file); err != nil {
+		t.Fatal(err)
+	}
+	if e.Resumes(j.TaskID, file) {
+		t.Error("the engine says it carries on with a file that is gone")
+	}
+	o.status.Store(0)
+	before := u.count()
+	e.Start(j)
+	waitUntil(t, "the download settling", func() bool { return settledSince(u, before) })
+	if last := u.last(); last.Status != core.StatusDone {
+		t.Fatalf("settled as %s (%s), want done", last.Status, last.Err)
+	}
+	got, err := os.ReadFile(u.last().File)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(got, o.data) {
+		t.Errorf("the finished file (%d bytes) is not what the origin served (%d bytes)", len(got), len(o.data))
+	}
+}
+
+// probing starts j on a fresh link and returns once the start is checking
+// that link, held there until the returned func lets it go on.
+func probing(t *testing.T, o *slowOrigin, e *Engine, j Job) (Job, func()) {
+	t.Helper()
+	o.status.Store(0)
+	gate := make(chan struct{})
+	o.mu.Lock()
+	o.gate = gate
+	asked := len(o.ranges)
+	o.mu.Unlock()
+	fresh := j
+	fresh.URL = o.srv.URL + "/big.bin?link=2"
+	e.Start(fresh)
+	waitUntil(t, "the probe of the fresh link", func() bool {
+		o.mu.Lock()
+		defer o.mu.Unlock()
+		return slices.Contains(o.ranges[asked:], "bytes=0-0")
+	})
+	return fresh, func() {
+		o.mu.Lock()
+		o.gate = nil
+		o.mu.Unlock()
+		close(gate)
+	}
+}
+
+// mendRunning reports whether the task's mend has a run under way.
+func mendRunning(e *Engine, taskID string) bool {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	m := e.mends[taskID]
+	return m != nil && m.cancel != nil
+}
+
+// A pause while the next start checks the fresh link holds the download: it
+// does not go on and finish.
+func TestAPauseWhileACutOffDownloadChecksItsLinkHoldsIt(t *testing.T) {
+	t.Parallel()
+	o, e, u, j, file, _, _ := failedPartWay(t)
+	t.Cleanup(func() { e.Close() })
+	_, release := probing(t, o, e, j)
+	before := u.count()
+	e.Pause(j.TaskID)
+	release()
+	time.Sleep(time.Second)
+	if mendRunning(e, j.TaskID) || settledSince(u, before) {
+		t.Fatalf("the paused download went on (last %+v)", u.last())
+	}
+	if !e.Holds(j.TaskID) {
+		t.Fatal("the paused download no longer holds its bytes")
+	}
+	e.Resume(j.TaskID)
+	waitUntil(t, "the download settling", func() bool { return settledSince(u, before) })
+	if last := u.last(); last.Status != core.StatusDone {
+		t.Fatalf("settled as %s (%s), want done", last.Status, last.Err)
+	}
+	got, err := os.ReadFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(got, o.data) {
+		t.Errorf("the finished file (%d bytes) is not what the origin served (%d bytes)", len(got), len(o.data))
+	}
+}
+
+// A pause and a resume while the next start checks the fresh link carry the
+// download on once, not in two runs writing the same file.
+func TestAPauseAndResumeWhileACutOffDownloadChecksItsLinkRunsItOnce(t *testing.T) {
+	t.Parallel()
+	o, e, u, j, file, _, _ := failedPartWay(t)
+	t.Cleanup(func() { e.Close() })
+	_, release := probing(t, o, e, j)
+	before := u.count()
+	e.Pause(j.TaskID)
+	e.Resume(j.TaskID)
+	release()
+	waitUntil(t, "the download settling", func() bool { return settledSince(u, before) })
+	time.Sleep(time.Second)
+	u.mu.Lock()
+	var done int
+	for _, up := range u.list[before:] {
+		if up.Status == core.StatusDone {
+			done++
+		}
+	}
+	u.mu.Unlock()
+	if done != 1 {
+		t.Errorf("the download finished %d times, want once", done)
+	}
+	got, err := os.ReadFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(got, o.data) {
+		t.Errorf("the finished file (%d bytes) is not what the origin served (%d bytes)", len(got), len(o.data))
+	}
+}
+
+// A mend that fails because the file on the server is no longer the one the
+// download began with keeps nothing for the next start.
+func TestAMendThatFindsTheFileChangedKeepsNothing(t *testing.T) {
+	t.Parallel()
+	o, e, u, j, _, _, state := failedPartWay(t)
+	t.Cleanup(func() { e.Close() })
+	o.status.Store(0)
+	o.total.Store(int64(len(o.data)) + 1)
+	before := u.count()
+	e.mu.Lock()
+	m := e.mends[j.TaskID]
+	m.failed = false
+	e.runMendLocked(j.TaskID, m)
+	e.mu.Unlock()
+	waitUntil(t, "the mend settling", func() bool { return settledSince(u, before) })
+	if last := u.last(); last.Status != core.StatusError {
+		t.Fatalf("settled as %s, want the failure", last.Status)
+	}
+	if e.Holds(j.TaskID) {
+		t.Error("the engine holds the bytes of a file that changed on the server")
+	}
+	if kept, _ := filepath.Glob(filepath.Join(state, "*.json")); len(kept) != 0 {
+		t.Errorf("the state folder still holds %d records", len(kept))
+	}
+}
