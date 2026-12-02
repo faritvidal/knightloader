@@ -1168,7 +1168,7 @@ Instances of this version refuse a relay call that is not stamped against being 
 - **The app key is called the encryption key** in the app and the docs, which says what it does. It stays optional, and the variable \`KL_APP_KEY\` keeps its name.
 - **The phone app and the extension say which store brings their updates.** The phone app names Google Play or F-Droid, and an APK installed by hand points to the release page for new versions. The extension names its browser's add-on store.
 - **The container takes yt-dlp and Deno from their own releases,** so they no longer wait for Alpine's packages to catch up. The image and the app check yt-dlp's signature on every release they fetch, and Deno against its checksum.
-- **Fresh building blocks.** Deno 2.9.8, yt-dlp 2026.11.23 and PommelPorter 1.2.9.
+- **Fresh building blocks.** Deno 2.9.8, yt-dlp 2026.11.23 and PommelPorter 1.3.0.
 - **Security fixes in the container image.** The build installs every Alpine update published after the base image, which brings the fixed OpenSSL and zlib. Python is gone from the image, and py3-cryptography with it.
 - **The published images get OS updates every week.** Between releases, the KnightLoader and relay images tagged \`latest\` take Alpine's pending updates once a week and are left alone when no package has an update.
 - **Dashboard labels.** Dashboards that read container labels list KnightLoader with its name, logo and description on their own. Put the address in the template's Dashboard Link field to make the entry a link.
@@ -2244,7 +2244,7 @@ Instances of this version refuse a relay call that is not stamped against being 
 - **The app key is called the encryption key** in the app and the docs, which says what it does. It stays optional, and the variable \`KL_APP_KEY\` keeps its name.
 - **The phone app and the extension say which store brings their updates.** The phone app names Google Play or F-Droid, and an APK installed by hand points to the release page for new versions. The extension names its browser's add-on store.
 - **The container takes yt-dlp and Deno from their own releases,** so they no longer wait for Alpine's packages to catch up. The image and the app check yt-dlp's signature on every release they fetch, and Deno against its checksum.
-- **Fresh building blocks.** Deno 2.9.8, yt-dlp 2026.11.23 and PommelPorter 1.2.9.
+- **Fresh building blocks.** Deno 2.9.8, yt-dlp 2026.11.23 and PommelPorter 1.3.0.
 - **Security fixes in the container image.** The build installs every Alpine update published after the base image, which brings the fixed OpenSSL and zlib. Python is gone from the image, and py3-cryptography with it.
 - **The published images get OS updates every week.** Between releases, the KnightLoader and relay images tagged \`latest\` take Alpine's pending updates once a week and are left alone when no package has an update.
 - **Dashboard labels.** Dashboards that read container labels list KnightLoader with its name, logo and description on their own. Put the address in the template's Dashboard Link field to make the entry a link.

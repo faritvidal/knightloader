@@ -353,7 +353,7 @@ Firefox Add-ons and the app to Google Play, each only when it changed.
   longer wait for Alpine's packages to catch up. The image and the app check
   yt-dlp's signature on every release they fetch, and Deno against its checksum.
 - **Fresh building blocks.** Deno 2.9.8, yt-dlp 2026.11.23 and PommelPorter
-  1.2.9.
+  1.3.0.
 - **Security fixes in the container image.** The build installs every Alpine
   update published after the base image, which brings the fixed OpenSSL and
   zlib. Python is gone from the image, and py3-cryptography with it.
