@@ -650,6 +650,32 @@ func TestWithTheSwitchOffTheRelaySocketIsNotThere(t *testing.T) {
 	}
 }
 
+func TestTheRelayBridgeFollowsTheServeSwitch(t *testing.T) {
+	t.Parallel()
+	srv, _ := testServer(t)
+	defer srv.Close()
+
+	off, err := http.Get(srv.URL + "/relay/bridge")
+	if err != nil {
+		t.Fatalf("GET /relay/bridge: %v", err)
+	}
+	_ = off.Body.Close()
+	if off.StatusCode != http.StatusNotFound {
+		t.Errorf("GET /relay/bridge answered %d with the switch off, want 404", off.StatusCode)
+	}
+	if code, put := putRelayConfig(t, srv.URL, `{"relayUrl":"","serve":true}`); code != http.StatusOK || !put.Serve {
+		t.Fatalf("PUT /api/relay/config = %d %+v", code, put)
+	}
+	on, err := http.Get(srv.URL + "/relay/bridge")
+	if err != nil {
+		t.Fatalf("GET /relay/bridge with the switch on: %v", err)
+	}
+	_ = on.Body.Close()
+	if on.StatusCode != http.StatusUpgradeRequired {
+		t.Errorf("GET /relay/bridge answered %d with the switch on, want the bridge to ask for a WebSocket", on.StatusCode)
+	}
+}
+
 // TestTheServeSwitchIsLeftAloneWhenTheRequestOmitsIt checks that saving only
 // the address does not change the serve switch.
 func TestTheServeSwitchIsLeftAloneWhenTheRequestOmitsIt(t *testing.T) {

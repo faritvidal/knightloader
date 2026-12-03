@@ -148,7 +148,7 @@ func deviceCall(t *testing.T, a *app.App, id string, kind member.Kind, key ed255
 	if err := json.Unmarshal(body, &out); err != nil {
 		t.Fatalf("the direct answer does not read: %s", body)
 	}
-	res, err := relay.OpenResult(frameKey, requestID, out.Sealed)
+	res, err := relay.OpenResult(frameKey, nil, requestID, out.Sealed)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -164,7 +164,7 @@ func directRequest(t *testing.T, a *app.App, id string, kind member.Kind, key ed
 	_, _ = rand.Read(raw)
 	requestID := hex.EncodeToString(raw)
 	call.From, call.Kind = id, kind
-	sealed, err := relay.SealCall(federation.Domain.FrameKey(secret), requestID, target, signedFor(key, requestID, target, call))
+	sealed, err := relay.SealCall(federation.Domain.FrameKey(secret), nil, requestID, target, signedFor(key, requestID, target, call))
 	if err != nil {
 		t.Fatal(err)
 	}

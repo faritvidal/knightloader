@@ -306,7 +306,10 @@ for the server.
 that instance already uses, behind the same reverse proxy and the same
 certificate, and the other instances put that address in their own relay
 address field. It needs no second container, no second port and no second
-certificate.
+certificate. Beside the socket, `/relay/bridge` carries a stream between two
+members that reach each other through the relay alone, sealed end to end like
+everything else, so a proxy in front passes both paths with WebSocket upgrades
+allowed.
 
 For an instance a proxy serves under a path, enter the address with the path,
 such as `https://example.com/kl`, and the others dial `/relay/connect` below
@@ -315,8 +318,8 @@ for a relay a proxy has mounted somewhere else.
 
 It admits only the relay key that instance's group dials with, so switching it
 on does not turn a published address into a meeting place for whoever finds
-it. With the switch off, `/relay/connect` answers 404, the same as any build
-that never had the feature.
+it. With the switch off, `/relay/connect` and `/relay/bridge` answer 404, the
+same as any build that never had the feature.
 
 What this does *not* change is the one requirement a relay has: it is the third
 point both sides dial out to, so it has to be reachable by both. Turning it on

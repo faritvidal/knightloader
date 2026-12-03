@@ -258,6 +258,7 @@ var groupRefused = []string{
 	"/mcp",
 	"POST /api/group/call",
 	"GET /relay/connect",
+	"GET /relay/bridge",
 }
 
 func TestEveryRouteIsDecidedForTheGroup(t *testing.T) {

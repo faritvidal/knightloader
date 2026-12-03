@@ -169,7 +169,7 @@ func TestTheFingerprintVectorStaysTheSame(t *testing.T) {
 // side changes the framing, the additional data, the label or a field name.
 func TestOpensWhatThePhoneSealed(t *testing.T) {
 	key := Domain.FrameKey([]byte("cross-implementation vector"))
-	call, err := relay.OpenCall(key, Signing, "req-2", "alpha", decoded(t,
+	call, err := relay.OpenCall(key, nil, Signing, "req-2", "alpha", decoded(t,
 		"AwMDAwMDAwMDAwMDAXqxEhwJlzwnjSCTaEIl6yMvi98geuQjUvrQqyH8fBq7GmILoC34oL2V8ZfcU3G2JuI/liRh+cyXI7fOVBKffbJbA+V7b5nzgkzepCne/45/VHY="))
 	if err != nil {
 		t.Fatalf("a frame the phone sealed does not open: %v", err)

@@ -58,6 +58,10 @@ const (
 // address, as relay clients dial it.
 const relaySocketPath = "/relay/connect"
 
+// relayBridgePath is where this instance's relay joins two members for a
+// stream or an upload, beside the socket.
+const relayBridgePath = "/relay/bridge"
+
 func registerRelay(reg *Registry, a *app.App) {
 	dropRelayKey(a)
 
@@ -103,6 +107,15 @@ func registerRelay(reg *Registry, a *app.App) {
 				return
 			}
 			srv.ServeHTTP(w, r)
+		})
+	reg.AddOpen(http.MethodGet, relayBridgePath,
+		"the relay's bridge, where two members of a group splice a stream or an upload that the relay alone connects them for",
+		func(w http.ResponseWriter, r *http.Request) {
+			if !a.Settings.Get().RelayServe {
+				http.Error(w, "no such endpoint: "+r.Method+" "+r.URL.Path, http.StatusNotFound)
+				return
+			}
+			srv.ServeBridge(w, r)
 		})
 
 	// A member on the same network calls here instead of over the relay. The

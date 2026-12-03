@@ -178,7 +178,7 @@ func streamCall(t *testing.T, a *app.App, id string, key ed25519.PrivateKey, pat
 		if err := json.Unmarshal(raw, &out); err != nil {
 			t.Fatalf("the answer does not read: %s", raw)
 		}
-		res, err := relay.OpenResult(frameKey, requestID, out.Sealed)
+		res, err := relay.OpenResult(frameKey, nil, requestID, out.Sealed)
 		if err != nil {
 			t.Fatal(err)
 		}
