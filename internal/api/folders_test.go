@@ -481,6 +481,9 @@ func lockFolder(t *testing.T, dir string) {
 		t.Skipf("icacls cannot deny access here: %v: %s", err, out)
 	}
 	t.Cleanup(func() { _ = exec.Command("icacls", dir, "/remove:d", u.Username).Run() })
+	if _, err := os.ReadDir(dir); err == nil {
+		t.Skip("an elevated process reads folders whatever their rights say")
+	}
 }
 
 // listingRefusal asks for a listing that is expected to be refused and
