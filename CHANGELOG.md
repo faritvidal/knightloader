@@ -36,6 +36,20 @@ release is a fixed download. Once a release is out and is the newest one,
 `stores.yml` sends the extension to the Chrome Web Store, Edge Add-ons and
 Firefox Add-ons and the app to Google Play, each only when it changed.
 
+## [3.0.1] - 2026-12-03
+
+### Improved
+
+- **Calls between paired apps are sealed to the app they are for.** Each app in
+  the fortress has its own age key with post-quantum hybrid keys (ML-KEM-768
+  with X25519), made from the key it already has, so nothing has to be paired
+  again. Apps on an older version keep working with it.
+- **The relay KnightLoader serves carries files too.** When two apps in the
+  fortress reach each other only through KnightLoader's relay, a stream or an
+  upload between them goes across `/relay/bridge`, sealed end to end like
+  everything else. A reverse proxy in front of KnightLoader has to pass that
+  path with WebSocket upgrades, as it does for `/relay/connect`.
+
 ## [3.0.0] - 2026-12-01
 
 ### Added

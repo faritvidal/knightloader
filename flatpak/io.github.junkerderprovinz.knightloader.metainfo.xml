@@ -79,6 +79,11 @@
   <content_rating type="oars-1.1"/>
 
   <releases>
+    <release version="3.0.1" date="2026-12-03">
+      <description>
+        <p>Calls between the apps in your fortress are sealed to the one app they are for, and the relay KnightLoader serves can carry files between them.</p>
+      </description>
+    </release>
     <release version="3.0.0" date="2026-12-01">
       <description>
         <p>A new look on GlimStone 5 with your choice of lighting, icons and layout, an overview that opens with a summary of what needs you, a question before offline links or links you already have start, qBittorrent with cross-seeding for torrents, sign-in services, YouTube and Mediathek subscriptions, an AppImage for Linux, DLC files opened by KnightLoader itself and the daily traffic of Keep2Share accounts.</p>
