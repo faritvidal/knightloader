@@ -57,6 +57,12 @@ Firefox Add-ons and the app to Google Play, each only when it changed.
   the version this build carries and a link to each project, and the (i) beside
   each name says what it does.
 
+### Design
+
+- **GlimStone 5.0.4.** With Sunflower on the light theme, a button on a
+  highlighted row fills a shade deeper under the pointer so it stands out from
+  the row, and the busy ring stays visible in a Windows contrast theme.
+
 ### Improved
 
 - **Backups and files between the apps in your fortress travel sealed with
