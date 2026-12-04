@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { ACCENTS, RAINBOW } from '../lib/appearance';
-import { MIN_TEXT_CONTRAST, STONE, contrastRatio, oklabOf, srgbOf, stoneOf } from '../lib/contrast';
+import { HOVER_RAISED, MIN_TEXT_CONTRAST, STONE, contrastRatio, oklabOf, srgbOf, stoneOf } from '../lib/contrast';
 
 /** The one call of node:fs used here; the web build carries no Node types. */
 interface NodeFs {
@@ -35,8 +35,9 @@ const both = (light: number, dark: number) => `light-dark(${tint(light)}, ${tint
 
 // GlimStone's lightness for the hover: light, dark and OLED.
 const STEP = [0.885, 0.345, 0.315] as const;
-const RAISED = [0.86, 0.41, 0.405] as const;
-const CHROMA = 0.22;
+// The raised step is the one accentRaised measures a quiet button's fill against.
+const RAISED = [HOVER_RAISED.light, HOVER_RAISED.dark, HOVER_RAISED.oled] as const;
+const CHROMA = HOVER_RAISED.chroma;
 
 // What the colour picker can hand in: twelve hues at low, mid and high chroma
 // on four lightness steps, and a run of greys.
@@ -67,6 +68,13 @@ describe('the hover', () => {
   it('follows a rainbow position as a Tailwind colour too', () => {
     expect(block('@theme')['--color-hover']).toBe('var(--hover)');
     expect(block('[data-rainbow] .glim-hue')['--color-hover']).toBe('var(--hover)');
+    expect(block('[data-rainbow] .glim-hue')['--color-hoverRaised']).toBe('var(--hover-raised)');
+  });
+
+  it("fills a quiet button on the raised step with the position's own raised accent", () => {
+    expect(block('@theme')['--color-accentRaised']).toBe('var(--accent-raised)');
+    expect(block('[data-rainbow] .glim-hue')['--accent-raised']).toBe('var(--item-hue-raised)');
+    expect(block('[data-rainbow] .glim-hue')['--color-accentRaised']).toBe('var(--item-hue-raised)');
   });
 
   it('keeps the text and the secondary text at 4.5:1 for every picked accent in every theme', () => {

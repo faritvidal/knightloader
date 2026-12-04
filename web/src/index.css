@@ -65,6 +65,9 @@
   --color-accentGlyph: var(--accent-glyph);
   /* The hover step of an accent fill, which has no surface ramp to climb. */
   --color-accentHover: var(--accent-hover);
+  /* The accent a quiet button resting on hoverRaised fills with under the
+     pointer: hover:bg-accentRaised. */
+  --color-accentRaised: var(--accent-raised);
 
   /* ArrowLoop's bronze, for the marks of its jobs on the After download station. */
   --color-arrowloop: var(--arrowloop-ink);
@@ -827,6 +830,12 @@ body {
 :root,
 [data-theme] {
   --accent-hover:      light-dark(var(--accent-hover-light, color-mix(in srgb, var(--accent) 85%, var(--stone-text))), var(--accent-hover-dark, color-mix(in srgb, var(--accent) 85%, var(--stone-text))));
+  /* The accent a quiet button fills with under the pointer where it rests on
+     --hover-raised, as a list row's action does on the lit row. Where the
+     accent sits within a hair of that step, applyAccent sets one a step further
+     the way the theme goes as --accent-raised-light or --accent-raised-dark
+     (accentRaised in lib/contrast.ts). */
+  --accent-raised: light-dark(var(--accent-raised-light, var(--accent)), var(--accent-raised-dark, var(--accent)));
   /* A state button is a soft wash of its hue under the hue's own text, a
      little deeper under the pointer, so it stays quieter than the one accent
      fill. */
@@ -1374,8 +1383,8 @@ body {
    where it is declared, so the --accent-ink from :root arrives here already
    computed on the single accent, and these rules leave it alone. A line-drawn
    glyph reads --accent-glyph instead, which they do redefine, and
-   --accent-hover is restated so a filled button's hover steps from its own
-   hue. */
+   --accent-hover and --accent-raised are restated so a filled button's hover
+   and a quiet button's fill step from its own hue. */
 [data-rainbow] .glim-hue {
   --accent: var(--item-hue);
   --accent-contrast: var(--item-hue-ink);
@@ -1394,7 +1403,10 @@ body {
   --color-accentGlyph: var(--item-hue-glyph);
   --accent-hover: color-mix(in srgb, var(--item-hue) 85%, var(--stone-text));
   --color-accentHover: color-mix(in srgb, var(--item-hue) 85%, var(--stone-text));
+  --accent-raised: var(--item-hue-raised);
+  --color-accentRaised: var(--item-hue-raised);
   --color-hover: var(--hover);
+  --color-hoverRaised: var(--hover-raised);
 }
 
 /* Opt-in: the element's glyph takes the hue too, so a nav or tab bar reads as a
@@ -1656,10 +1668,10 @@ body {
 }
 /* A lit list row already wears --hover, which a quiet button in it would hover
    to and vanish into, so there it fills with the accent, as the row's tile
-   does. */
+   does, in the step that stands off --hover-raised. */
 .glim-list-row:is(:hover, :focus-within) > :is(.glim-list-row-actions, .glim-list-row-end) .glim-btn-subtle:not(:disabled):is(:hover, :focus-visible),
 :is(.glim-modal-card, .glim-toast-card, .glim-popover, .glim-hovercard, .glim-fpanel) .glim-list-row:is(:hover, :focus-within) .glim-list-row-more:is(:hover, :focus-visible) {
-  background-color: var(--accent);
+  background-color: var(--accent-raised);
   color: var(--accent-contrast);
 }
 .glim-list-row:is(:hover, :focus-within) > :is(.glim-list-row-actions, .glim-list-row-end) .glim-btn-subtle:not(:disabled):is(:hover, :focus-visible) > .glim-btn-glyph {
@@ -1817,6 +1829,7 @@ body {
   --accent-ink: var(--parked-ink);
   --accent-glyph: var(--parked-ink);
   --accent-hover: var(--status-neutral-solid);
+  --accent-raised: var(--status-neutral-solid);
   --status-ok-text: var(--parked-ink);
   --status-ok-solid: var(--status-neutral-solid);
   --status-ok-wash: color-mix(in srgb, var(--status-neutral-solid) 17%, transparent);
@@ -1839,6 +1852,7 @@ body {
   --color-accentInk: var(--parked-ink);
   --color-accentGlyph: var(--parked-ink);
   --color-accentHover: var(--status-neutral-solid);
+  --color-accentRaised: var(--status-neutral-solid);
   --color-statusOk: var(--parked-ink);
   --color-statusOkSolid: var(--status-neutral-solid);
   --color-statusOkWash: color-mix(in srgb, var(--status-neutral-solid) 17%, transparent);
@@ -5194,22 +5208,22 @@ a.glim-version-number {
     color: var(--status-warn-text);
   }
   @media (hover: hover) {
-    .glim-btn--accent:hover {
+    .glim-btn--accent:not(:disabled):hover {
       background-color: var(--accent-hover);
     }
-    .glim-btn--neutral:hover {
+    .glim-btn--neutral:not(:disabled):hover {
       background-color: var(--hover-raised);
     }
-    .glim-btn--subtle:hover {
+    .glim-btn--subtle:not(:disabled):hover {
       background-color: var(--hover);
     }
-    .glim-btn--ok:hover {
+    .glim-btn--ok:not(:disabled):hover {
       background-color: var(--status-ok-wash-hover);
     }
-    .glim-btn--danger:hover {
+    .glim-btn--danger:not(:disabled):hover {
       background-color: var(--status-fail-wash-hover);
     }
-    .glim-btn--warn:hover {
+    .glim-btn--warn:not(:disabled):hover {
       background-color: var(--status-warn-wash-hover);
     }
   }
@@ -6438,6 +6452,13 @@ a.glim-version-number {
     :root:not([data-motion='off']) .glim-busy-ring-arc { animation: glim-busy-cw var(--motion-spin-dur) linear infinite; }
     :root:not([data-motion='off']) .glim-busy-ring-arc--inner { animation-name: glim-busy-ccw; }
   }
+  /* The ring's arcs are gradients, which a contrast theme would drop. */
+  @media (forced-colors: active) {
+    .glim-busy-ring {
+      forced-color-adjust: none;
+      color: CanvasText;
+    }
+  }
 }
 /* KnightLoader's own windows let their body fall into the card's column
    (display: contents, above), but a GlimStone window pads its body itself
@@ -7656,6 +7677,7 @@ a.glim-version-number {
   }
   .glim-settings-tile > .glim-sel-tile-label {
     flex: 1 1 auto;
+    text-align: start;
   }
 }
 @layer components {

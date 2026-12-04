@@ -244,3 +244,44 @@ export function accentHovers(hex: string): { light: string | undefined; dark: st
   };
   return { light: hover(stoneOf(hex, ...STONE.lightText)), dark: hover(stoneOf(hex, ...STONE.darkText)) };
 }
+
+/**
+ * --hover-raised in index.css: its OKLab lightness on each theme and the share
+ * of the accent's chroma it takes.
+ */
+export const HOVER_RAISED = { light: 0.86, dark: 0.41, oled: 0.405, chroma: 0.22 } as const;
+
+/**
+ * accentRaised is the fill of a quiet button under the pointer where it rests
+ * on --hover-raised, as a list row's action does on the lit row. An accent
+ * within MIN_HOVER_STEP of that ground moves in OKLab the way the theme goes,
+ * deeper on light and lighter on dark, just far enough to clear it. Undefined
+ * means the accent itself clears the step.
+ */
+export function accentRaised(hex: string): { light: string | undefined; dark: string | undefined } {
+  if (!validHex(hex)) return { light: undefined, dark: undefined };
+  const [l, a, b] = oklabOf(hex);
+  const raised = (lightness: number) => srgbOf([lightness, a * HOVER_RAISED.chroma, b * HOVER_RAISED.chroma]);
+  const step = (grounds: string[], to: (lightness: number) => string, end: number) => {
+    const clears = (lightness: number) => grounds.every((g) => contrastRatio(to(lightness), g) >= MIN_HOVER_STEP);
+    if (clears(l)) return undefined;
+    let near = l;
+    let far = end;
+    for (let i = 0; i < 16; i++) {
+      const mid = (near + far) / 2;
+      if (clears(mid)) far = mid;
+      else near = mid;
+    }
+    return to(far);
+  };
+  return {
+    light: step([raised(HOVER_RAISED.light)], (lightness) => darkenTo(hex, lightness), 0),
+    dark: step([raised(HOVER_RAISED.dark), raised(HOVER_RAISED.oled)], (lightness) => lightenTo(hex, lightness), 1),
+  };
+}
+
+/** raisedCss is accentRaised as one light-dark() value, for a rainbow position's --rb-raised-N. */
+export function raisedCss(hex: string): string {
+  const { light, dark } = accentRaised(hex);
+  return light || dark ? `light-dark(${light ?? hex}, ${dark ?? hex})` : hex;
+}

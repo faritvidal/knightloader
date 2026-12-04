@@ -147,6 +147,19 @@ describe('the accent on the root', () => {
     expect(root().getPropertyValue('--accent')).toBe('');
   });
 
+  it('gives Sunflower a deeper fill on the raised hover of the light theme and takes it away for Blue', () => {
+    applyAccent('#FCC419');
+    expect(root().getPropertyValue('--accent-raised-light')).toMatch(/^#[0-9A-F]{6}$/);
+    expect(root().getPropertyValue('--accent-raised-dark')).toBe('');
+    applyAccent('#1D99F3');
+    expect(root().getPropertyValue('--accent-raised-light')).toBe('');
+  });
+
+  it('works out the raised fill for the theme gold as well, which is Sunflower', () => {
+    applyAccent(undefined);
+    expect(root().getPropertyValue('--accent-raised-light')).toMatch(/^#[0-9A-F]{6}$/);
+  });
+
   it('puts near-black on Blue, where white reaches only 3:1', () => {
     applyAccent('#1D99F3');
     expect(root().getPropertyValue('--accent-contrast')).toBe('#161616');
