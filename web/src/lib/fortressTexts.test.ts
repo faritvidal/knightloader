@@ -4,12 +4,19 @@ import texts from '../../../internal/fortress/texts.json';
 import { fortressTexts } from './fortressTexts';
 import { load, AVAILABLE } from './locales';
 
+const byLang: Record<string, Record<string, string>> = texts;
+
+// Loaded with the file, where no timeout runs: compiling every catalogue, half
+// a megabyte each, outlasts a test's five seconds on a busy machine.
+const dicts = Object.fromEntries(await Promise.all(AVAILABLE.map(async (lang) => [lang, await load(lang)])));
+
+// Run `node scripts/gen-fortress-texts.mjs` when one of these fails.
 describe('internal/fortress/texts.json', () => {
-  // Loading every locale takes close to five seconds on a CI runner on its own.
-  it('holds the texts the locales have, so the status speaks like the interface', { timeout: 20_000 }, async () => {
-    const dicts: Record<string, Record<string, string>> = {};
-    for (const lang of AVAILABLE) dicts[lang] = await load(lang);
-    // Run `node scripts/gen-fortress-texts.mjs` when this fails.
-    expect(texts).toEqual(fortressTexts(dicts));
+  it('has a section for every language of the interface', () => {
+    expect(Object.keys(byLang).sort()).toEqual([...AVAILABLE].sort());
+  });
+
+  it.each(AVAILABLE)('holds the %s texts the locale has, so the status speaks like the interface', (lang) => {
+    expect(byLang[lang]).toEqual(fortressTexts({ [lang]: dicts[lang] })[lang]);
   });
 });
