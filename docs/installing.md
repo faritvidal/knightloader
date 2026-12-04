@@ -145,6 +145,20 @@ example.com {
 }
 ```
 
+Caddy, stripping it, with nothing set. `handle_path` takes the prefix off, so
+`header_up` has to name it:
+
+```
+example.com {
+    redir /kl /kl/
+    handle_path /kl/* {
+        reverse_proxy knightloader:8749 {
+            header_up X-Forwarded-Prefix /kl
+        }
+    }
+}
+```
+
 Once the path is known, the instance uses it everywhere: the session cookie,
 the installed web app, its share target and the bookmarklet all include it.
 Where you name the instance yourself, include the path too: for the
