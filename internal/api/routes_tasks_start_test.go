@@ -36,6 +36,19 @@ func collectorWithAnOfflineLink(t *testing.T, policy confirm.Policy) (a *app.App
 	files.HandleFunc("/here.bin", func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte("x")) })
 	host := httptest.NewServer(files)
 	t.Cleanup(host.Close)
+	// Runs before the host and the app close, or a download the test started
+	// would still be writing into folders that are being removed.
+	t.Cleanup(func() {
+		waitUntil(t, "the started downloads to end", func() bool {
+			for _, task := range a.Tasks() {
+				switch task.Status {
+				case core.StatusQueued, core.StatusRunning, core.StatusExtracting:
+					return false
+				}
+			}
+			return true
+		})
+	})
 
 	created := a.AddLinks([]string{host.URL + "/gone.bin", host.URL + "/here.bin"}, "Batch")
 	if len(created) != 2 {
