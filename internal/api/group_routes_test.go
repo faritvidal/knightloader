@@ -179,6 +179,7 @@ var groupRefused = []string{
 	"POST /api/mediatools/ytdlp/update",
 	"GET /api/components/update",
 	"POST /api/components/update",
+	"GET /api/components/kit",
 	"GET /api/components/qbittorrent",
 	"POST /api/components/qbittorrent/start",
 

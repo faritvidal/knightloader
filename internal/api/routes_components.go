@@ -4,6 +4,7 @@ import (
 	"net/http"
 
 	"github.com/junkerderprovinz/knightloader/internal/app"
+	"github.com/junkerderprovinz/parleyport/kit/components"
 )
 
 func registerComponents(reg *Registry, a *app.App) {
@@ -19,6 +20,12 @@ func registerComponents(reg *Registry, a *app.App) {
 		"ask after every component at once and fetch what is newer, whatever the automatic update would do",
 		func(w http.ResponseWriter, r *http.Request) {
 			writeJSONStatus(w, http.StatusAccepted, a.StartComponentUpdate())
+		})
+
+	reg.Add(http.MethodGet, "/api/components/kit",
+		"what ParleyPort brings along, Yggdrasil and age, each with the version this build carries and its licence",
+		func(w http.ResponseWriter, r *http.Request) {
+			writeJSON(w, components.List())
 		})
 
 	reg.Add(http.MethodGet, "/api/components/qbittorrent",

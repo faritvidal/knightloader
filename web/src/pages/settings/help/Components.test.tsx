@@ -341,6 +341,44 @@ describe('the Components card', () => {
     expect(version('JDownloader backend').textContent).toBe('50123');
   });
 
+  it('lists Yggdrasil and age from what the build carries, with what each does behind the (i)', async () => {
+    answers['/api/components/kit'] = [
+      {
+        name: 'Yggdrasil',
+        version: 'v0.5.15',
+        build: 'v0.5.16-0.20261204003708-324425816798',
+        repoUrl: 'https://github.com/yggdrasil-network/yggdrasil-go',
+        license: 'LGPL-3.0 with a linking exception',
+        licenseUrl: 'https://github.com/junkerderprovinz/parleyport/blob/main/kit/ygg/LICENSE.yggdrasil-go',
+        hint: { en: 'kit text', de: 'Kit-Text' },
+      },
+      {
+        name: 'age',
+        version: 'v1.4.0',
+        build: 'v1.4.0',
+        repoUrl: 'https://github.com/FiloSottile/age',
+        license: 'BSD-3-Clause',
+        licenseUrl: 'https://github.com/FiloSottile/age/blob/main/LICENSE',
+        hint: { en: 'kit text', de: 'Kit-Text' },
+      },
+    ];
+    await draw();
+    expect(names()).toEqual(['age', 'Deno', 'FFmpeg', 'JDownloader backend', 'qBittorrent', 'Yggdrasil', 'yt-dlp', 'GlimStone']);
+    expect(version('age').textContent).toBe('1.4.0');
+    expect(href('age')).toBe('https://github.com/FiloSottile/age/releases/latest');
+    expect(about('age')).toBe('Seals calls for the device they are meant for, with post-quantum keys.');
+    expect(version('Yggdrasil').textContent).toBe('0.5.15');
+    expect(href('Yggdrasil')).toBe('https://github.com/yggdrasil-network/yggdrasil-go/releases/latest');
+    expect(about('Yggdrasil')).toBe('Used when devices connect directly through your own relay.');
+  });
+
+  it('leaves Yggdrasil and age out of a build that carries neither', async () => {
+    answers['/api/components/kit'] = [];
+    await draw();
+    expect(names()).not.toContain('age');
+    expect(names()).not.toContain('Yggdrasil');
+  });
+
   it('ends the desktop build with its installer', async () => {
     await draw({}, DESKTOP);
     expect(names().slice(-1)).toEqual(['PommelPorter']);

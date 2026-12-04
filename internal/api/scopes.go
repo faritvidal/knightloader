@@ -182,6 +182,7 @@ var routeScopes = map[string]apitoken.Scope{
 	// rest.
 	"GET /api/components/update":             apitoken.ScopeAdmin,
 	"POST /api/components/update":            apitoken.ScopeAdmin,
+	"GET /api/components/kit":                apitoken.ScopeAdmin,
 	"GET /api/components/qbittorrent":        apitoken.ScopeAdmin,
 	"POST /api/components/qbittorrent/start": apitoken.ScopeAdmin,
 

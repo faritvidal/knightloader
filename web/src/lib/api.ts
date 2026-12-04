@@ -2497,6 +2497,21 @@ export async function fetchQBittorrentStatus(): Promise<QBittorrentStatus> {
   return json(await fetch('/api/components/qbittorrent'));
 }
 
+/** A program ParleyPort brings along, as kit/components names it. */
+export interface KitComponent {
+  name: string;
+  /** The release the build carries, or the release a fork builds on. */
+  version: string;
+  repoUrl: string;
+  license: string;
+  licenseUrl: string;
+}
+
+/** Yggdrasil and age, each only where the build carries it. */
+export async function fetchKitComponents(): Promise<KitComponent[]> {
+  return json(await fetch('/api/components/kit'));
+}
+
 /** Fetches and starts the qBittorrent again after a try that failed. */
 export async function restartQBittorrent(): Promise<QBittorrentStatus> {
   return json(await fetch('/api/components/qbittorrent/start', { method: 'POST' }));

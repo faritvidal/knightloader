@@ -3,6 +3,7 @@ import { Button, InfoBubble } from '../../../components/ui';
 import {
   fetchComponentUpdate,
   fetchJDStatus,
+  fetchKitComponents,
   fetchMediaTools,
   fetchQBittorrentStatus,
   restartQBittorrent,
@@ -12,6 +13,7 @@ import {
   type ComponentUpdate,
   type DeploymentInfo,
   type JDStatus,
+  type KitComponent,
   type MediaTool,
   type MediaToolsStatus,
   type QBittorrentStatus,
@@ -28,7 +30,8 @@ import { InfoComponentsCard, type ComponentsCardRow } from './cards';
 // button where there is something to do, and its version. yt-dlp, ffmpeg,
 // Deno, Java and the JDownloader backend share the one switch below them, and
 // Update components at the foot of the card updates them all at once.
-// qBittorrent stays at the version picked on its row.
+// qBittorrent stays at the version picked on its row, and Yggdrasil and age
+// come with the build.
 
 type Translate = ReturnType<typeof useT>['t'];
 
@@ -72,6 +75,7 @@ export function ComponentsCard({ deployment, hue }: { deployment: DeploymentInfo
   const { cfg, patch } = useDraft();
   const [tools, setTools] = useState<MediaToolsStatus | null>(null);
   const [jd, setJd] = useState<JDStatus | null>(null);
+  const [kit, setKit] = useState<KitComponent[]>([]);
   const [run, setRun] = useState<ComponentUpdate | null>(null);
   const [running, setRunning] = useState(false);
   const [shake, setShake] = useState(0);
@@ -137,6 +141,7 @@ export function ComponentsCard({ deployment, hue }: { deployment: DeploymentInfo
   useEffect(() => {
     mounted.current = true;
     void loadTools();
+    void fetchKitComponents().then((next) => mounted.current && setKit(next ?? []), () => {});
     void fetchJDStatus().then(followJD, () => {});
     // An update started before the page opened is still shown.
     void fetchComponentUpdate()
@@ -190,6 +195,7 @@ export function ComponentsCard({ deployment, hue }: { deployment: DeploymentInfo
     ...(jd?.runtime ? [javaRow(t, jd, results.java)] : []),
     jdRow(t, lang, jd, results.jdownloader, () => void onRetrySetup()),
     qbit,
+    ...kit.flatMap((c) => kitRow(t, c)),
     ...(installer
       ? [
           {
@@ -303,6 +309,19 @@ function toolRow(
   let s = runStatus(t, result);
   if (!s && tool && !tool.found) s = { text: t('settings.resolvers.toolsNotFound'), tone: 'fail' };
   return { name, version: tool?.found ? (tool.version ?? '') : '', ...where, ...status(s) };
+}
+
+/** What each program ParleyPort brings along does, behind the (i) beside its name. */
+const KIT_HINTS = {
+  Yggdrasil: 'componentsCard.about.yggdrasil',
+  age: 'componentsCard.about.age',
+} as const;
+
+/** kitRow is Yggdrasil or age at the version the build carries. A name this card has no words for stays out. */
+function kitRow(t: Translate, c: KitComponent): ComponentsCardRow[] {
+  const hint = KIT_HINTS[c.name as keyof typeof KIT_HINTS];
+  if (!hint) return [];
+  return [{ name: c.name, 'data-new': 'kit-components', hint: t(hint), version: c.version, repoUrl: c.repoUrl }];
 }
 
 /**

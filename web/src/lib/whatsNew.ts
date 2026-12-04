@@ -51,6 +51,19 @@ const INTEGRATIONS = ['/settings/integrations'];
 /** Every release that brought something new, newest first. */
 export const RELEASES: Release[] = [
   {
+    version: '3.0.2',
+    changes: [
+      { id: 'yggdrasil-links', text: 'whatsnew.change.yggdrasilLinks' },
+      { id: 'relay-yggdrasil', text: 'whatsnew.change.relayYggdrasil', names: { name: 'relay.serve' } },
+      {
+        id: 'kit-components',
+        to: ['/settings/help'],
+        text: 'whatsnew.change.kitComponents',
+        names: { name: 'componentsCard.title' },
+      },
+    ],
+  },
+  {
     version: '3.0.0',
     changes: [
       {
