@@ -211,15 +211,15 @@ func (s *testServer) forward() {
 		}()
 	})
 	st.SetTransportProtocolHandler(tcp.ProtocolNumber, tcpFwd.HandlePacket)
-	udpFwd := udp.NewForwarder(st, func(r *udp.ForwarderRequest) {
+	udpFwd := udp.NewForwarder(st, func(r *udp.ForwarderRequest) bool {
 		dst := endpointAddr(r.ID())
 		if tunnelNet.Contains(dst.Addr()) {
-			return
+			return true
 		}
 		var wq waiter.Queue
 		ep, err := r.CreateEndpoint(&wq)
 		if err != nil {
-			return
+			return true
 		}
 		in := gonet.NewUDPConn(&wq, ep)
 		go func() {
@@ -230,6 +230,7 @@ func (s *testServer) forward() {
 			}
 			pipeUDP(in, out, 2*time.Minute)
 		}()
+		return true
 	})
 	st.SetTransportProtocolHandler(udp.ProtocolNumber, udpFwd.HandlePacket)
 }
