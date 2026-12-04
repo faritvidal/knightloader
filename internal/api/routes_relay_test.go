@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -19,6 +20,7 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/settings"
 	"github.com/junkerderprovinz/parleyport/kit/member"
 	"github.com/junkerderprovinz/parleyport/kit/phrase"
+	"github.com/junkerderprovinz/parleyport/kit/punch"
 	"github.com/junkerderprovinz/parleyport/kit/relay"
 )
 
@@ -673,6 +675,68 @@ func TestTheRelayBridgeFollowsTheServeSwitch(t *testing.T) {
 	_ = on.Body.Close()
 	if on.StatusCode != http.StatusUpgradeRequired {
 		t.Errorf("GET /relay/bridge answered %d with the switch on, want the bridge to ask for a WebSocket", on.StatusCode)
+	}
+}
+
+func TestTheRelayYggdrasilLinkFollowsTheServeSwitch(t *testing.T) {
+	t.Parallel()
+	srv, _ := testServer(t)
+	defer srv.Close()
+
+	off, err := http.Get(srv.URL + "/relay/ygg")
+	if err != nil {
+		t.Fatalf("GET /relay/ygg: %v", err)
+	}
+	_ = off.Body.Close()
+	if off.StatusCode != http.StatusNotFound {
+		t.Errorf("GET /relay/ygg answered %d with the switch off, want 404", off.StatusCode)
+	}
+	if code, put := putRelayConfig(t, srv.URL, `{"relayUrl":"","serve":true}`); code != http.StatusOK || !put.Serve {
+		t.Fatalf("PUT /api/relay/config = %d %+v", code, put)
+	}
+	// A plain GET is how a member asks whether the relay runs Yggdrasil
+	// nodes before it opens the link.
+	on, err := http.Get(srv.URL + "/relay/ygg")
+	if err != nil {
+		t.Fatalf("GET /relay/ygg with the switch on: %v", err)
+	}
+	_ = on.Body.Close()
+	if on.StatusCode != http.StatusNoContent || on.Header.Get("Parleyport-Yggdrasil") == "" {
+		t.Errorf("GET /relay/ygg answered %d %v with the switch on, want the relay to say it runs Yggdrasil nodes", on.StatusCode, on.Header)
+	}
+}
+
+func TestSTUNAnswersOnlyWhileTheRelayIsServed(t *testing.T) {
+	t.Parallel()
+	srv, a := testServer(t)
+	defer srv.Close()
+
+	conn, err := net.ListenPacket("udp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	go func() { _ = ServeSTUN(a, conn) }()
+	server := conn.LocalAddr().(*net.UDPAddr).AddrPort()
+
+	member, err := net.ListenPacket("udp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer member.Close()
+	if got, err := punch.Reflect(member, server, 300*time.Millisecond); err == nil {
+		t.Errorf("STUN answered %v with the switch off, want no answer", got)
+	}
+
+	if code, put := putRelayConfig(t, srv.URL, `{"relayUrl":"","serve":true}`); code != http.StatusOK || !put.Serve {
+		t.Fatalf("PUT /api/relay/config = %d %+v", code, put)
+	}
+	got, err := punch.Reflect(member, server, 2*time.Second)
+	if err != nil {
+		t.Fatalf("STUN with the switch on: %v", err)
+	}
+	if want := member.LocalAddr().(*net.UDPAddr).AddrPort(); got != want {
+		t.Errorf("STUN answered %v, want the member's own address %v", got, want)
 	}
 }
 

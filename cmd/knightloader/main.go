@@ -214,6 +214,14 @@ func main() {
 		}
 	}
 	buildinfo.DiscoveryEnabled = true
+	// The members of the relay this instance serves ask its UDP port which
+	// address they come from, before they punch a direct path to each other.
+	if stun, err := net.ListenPacket("udp", addr); err != nil {
+		log.Printf("no STUN on UDP %s, members of the relay served here link through it alone: %v", addr, err)
+	} else {
+		defer func() { _ = stun.Close() }()
+		go func() { _ = api.ServeSTUN(a, stun) }()
+	}
 	srv := newServer(api.Handler(a))
 
 	serveErr := make(chan error, 1)

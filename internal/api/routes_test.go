@@ -67,6 +67,7 @@ func TestEveryRouteDescribesItself(t *testing.T) {
 		"GET /relay/connect": "the relay socket has to sit where relay clients dial, which is the " +
 			"address itself plus /relay/connect, not under /api/",
 		"GET /relay/bridge": "relay clients open a bridge beside the socket they dial, at /relay/bridge",
+		"GET /relay/ygg":    "relay clients link their Yggdrasil node beside the socket they dial, at /relay/ygg",
 		"GET /dav/{path...}": "a WebDAV client shows the path of the share it was given to whoever set " +
 			"it up, and treats it as the top of the share",
 		"PROPFIND /dav/{path...}":     "the listing half of the same share",
@@ -118,6 +119,9 @@ func TestOnlyTheseRoutesAreOpen(t *testing.T) {
 		"GET /relay/bridge": "the bridge of the relay this instance serves; like the socket it has no " +
 			"session to ride, it joins two connections only for a key a member is connected on, and it " +
 			"answers 404 while the switch is off",
+		"GET /relay/ygg": "the Yggdrasil node of the relay this instance serves; like the bridge it has no " +
+			"session to ride, it takes a link only for a key a member is connected on, from a node that " +
+			"signed the relay's challenge, and it answers 404 while the switch is off",
 		"GET /dav/{path...}": "rclone and the other WebDAV clients send an API token as a Bearer token " +
 			"or as a Basic password, and the session guard does not look outside /api/ anyway. The route " +
 			"checks that token and its read right itself on every request, on every instance including " +

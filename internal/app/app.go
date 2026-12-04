@@ -1041,6 +1041,10 @@ func (a *App) spawn(f func()) {
 	}()
 }
 
+// Context ends when Close begins, for what a caller outside this package has
+// to stop with the instance.
+func (a *App) Context() context.Context { return a.ctx }
+
 // Go is spawn for callers outside this package whose background work writes
 // to the instance's data folder, such as leaving the group.
 func (a *App) Go(f func()) { a.spawn(f) }

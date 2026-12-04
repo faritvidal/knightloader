@@ -308,8 +308,14 @@ certificate, and the other instances put that address in their own relay
 address field. It needs no second container, no second port and no second
 certificate. Beside the socket, `/relay/bridge` carries a stream between two
 members that reach each other through the relay alone, sealed end to end like
-everything else, so a proxy in front passes both paths with WebSocket upgrades
-allowed.
+everything else, and `/relay/ygg` links the members' Yggdrasil nodes to the one
+the relay runs for their group, so a proxy in front passes all three paths with
+WebSocket upgrades allowed.
+
+For direct links between the members, the relay also answers STUN on the UDP
+port of the address the others dial, which is 443 for an `https://` address.
+Forward that UDP port to the instance's own port, 8749/udp in the container.
+Without it the members still link over Yggdrasil, only through the relay.
 
 For an instance a proxy serves under a path, enter the address with the path,
 such as `https://example.com/kl`, and the others dial `/relay/connect` below
@@ -318,8 +324,9 @@ for a relay a proxy has mounted somewhere else.
 
 It admits only the relay key that instance's group dials with, so switching it
 on does not turn a published address into a meeting place for whoever finds
-it. With the switch off, `/relay/connect` and `/relay/bridge` answer 404, the
-same as any build that never had the feature.
+it. With the switch off, `/relay/connect`, `/relay/bridge` and `/relay/ygg`
+answer 404 and STUN gets no answer, the same as any build that never had the
+feature.
 
 What this does *not* change is the one requirement a relay has: it is the third
 point both sides dial out to, so it has to be reachable by both. Turning it on

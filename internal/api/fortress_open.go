@@ -168,6 +168,7 @@ var tunnelShut = map[string]bool{
 	"POST /api/group/call":         true,
 	"GET /relay/connect":           true,
 	"GET /relay/bridge":            true,
+	"GET /relay/ygg":               true,
 }
 
 // shutInTunnel reports whether r came through the fortress for a route that

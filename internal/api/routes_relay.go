@@ -11,6 +11,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"log"
+	"net"
 	"net/http"
 	"strings"
 	"sync"
@@ -25,6 +26,7 @@ import (
 	"github.com/junkerderprovinz/parleyport/kit/lan"
 	"github.com/junkerderprovinz/parleyport/kit/member"
 	"github.com/junkerderprovinz/parleyport/kit/phrase"
+	"github.com/junkerderprovinz/parleyport/kit/punch"
 	"github.com/junkerderprovinz/parleyport/kit/relay"
 )
 
@@ -62,6 +64,10 @@ const relaySocketPath = "/relay/connect"
 // stream or an upload, beside the socket.
 const relayBridgePath = "/relay/bridge"
 
+// relayYggPath is where the members' Yggdrasil nodes link to the node this
+// instance's relay runs for their group.
+const relayYggPath = "/relay/ygg"
+
 func registerRelay(reg *Registry, a *app.App) {
 	dropRelayKey(a)
 
@@ -97,6 +103,7 @@ func registerRelay(reg *Registry, a *app.App) {
 		return names
 	}
 	srv.TrustedProxies = trustedProxies(a)
+	context.AfterFunc(a.Context(), srv.Close)
 	reg.AddOpen(http.MethodGet, relaySocketPath,
 		"the relay socket, when this instance is serving one - authorised by the relay key in the first frame, never by a session",
 		func(w http.ResponseWriter, r *http.Request) {
@@ -116,6 +123,15 @@ func registerRelay(reg *Registry, a *app.App) {
 				return
 			}
 			srv.ServeBridge(w, r)
+		})
+	reg.AddOpen(http.MethodGet, relayYggPath,
+		"the relay's Yggdrasil node, which the members of a group link their own nodes to",
+		func(w http.ResponseWriter, r *http.Request) {
+			if !a.Settings.Get().RelayServe {
+				http.Error(w, "no such endpoint: "+r.Method+" "+r.URL.Path, http.StatusNotFound)
+				return
+			}
+			srv.ServeYggdrasil(w, r)
 		})
 
 	// A member on the same network calls here instead of over the relay. The
@@ -205,6 +221,27 @@ func registerRelay(reg *Registry, a *app.App) {
 			applyRelay(a)
 			writeJSON(w, relayConfigOf(a, srv))
 		})
+}
+
+// ServeSTUN tells the members of the relay this instance serves which address
+// their packets reach it from, so two of them can punch a direct path to each
+// other. It returns once c is closed.
+func ServeSTUN(a *app.App, c net.PacketConn) error {
+	return punch.ServeSTUN(whileServing{c, a})
+}
+
+// whileServing answers only while the relay switch is on, so the port stays
+// as quiet as /relay/connect is without it.
+type whileServing struct {
+	net.PacketConn
+	a *app.App
+}
+
+func (c whileServing) WriteTo(p []byte, addr net.Addr) (int, error) {
+	if !c.a.Settings.Get().RelayServe {
+		return len(p), nil
+	}
+	return c.PacketConn.WriteTo(p, addr)
 }
 
 // dropRelayKey forgets a relay key typed in by hand, which older releases

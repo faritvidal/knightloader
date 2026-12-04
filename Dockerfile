@@ -166,7 +166,7 @@ ENV KL_DATA=/data \
     KL_DENO=/usr/local/bin/deno \
     KL_CHROMIUM=/usr/lib/chromium/chromium
 VOLUME ["/data"]
-EXPOSE 8749
+EXPOSE 8749 8749/udp
 
 # The container opens no Click'n'Load port unless KL_CNL is set: 127.0.0.1 in
 # here is not the one a browser posts to, short of host networking, and the
