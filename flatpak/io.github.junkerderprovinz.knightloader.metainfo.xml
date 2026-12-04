@@ -79,6 +79,11 @@
   <content_rating type="oars-1.1"/>
 
   <releases>
+    <release version="3.0.3" date="2026-12-04">
+      <description>
+        <p>The DTLS library that comes in with torrent downloads is at 3.1.14, which fixes two reported security flaws.</p>
+      </description>
+    </release>
     <release version="3.0.2" date="2026-12-04">
       <description>
         <p>Instances on your own relay can reach each other directly over Yggdrasil, and backups and files between the apps in your fortress travel sealed with age. The look follows GlimStone 5.0.4.</p>

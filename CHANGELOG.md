@@ -36,6 +36,16 @@ release is a fixed download. Once a release is out and is the newest one,
 `stores.yml` sends the extension to the Chrome Web Store, Edge Add-ons and
 Firefox Add-ons and the app to Google Play, each only when it changed.
 
+## [3.0.3] - 2026-12-04
+
+### Security
+
+- **Pion DTLS is at 3.1.14.** The library comes in with torrent downloads. The
+  new version fixes two ways a DTLS server could let a client resume a session
+  without the client certificate the server asks for (GHSA-hhpj-h56m-9f2p,
+  GHSA-cqhp-ggp7-58qj). KnightLoader reaches the library only through WebRTC
+  for torrents, which neither advisory affects, so this update is a precaution.
+
 ## [3.0.2] - 2026-12-04
 
 ### Added
