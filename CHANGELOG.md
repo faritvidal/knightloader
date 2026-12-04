@@ -36,6 +36,34 @@ release is a fixed download. Once a release is out and is the newest one,
 `stores.yml` sends the extension to the Chrome Web Store, Edge Add-ons and
 Firefox Add-ons and the app to Google Play, each only when it changed.
 
+## [3.0.2] - 2026-12-04
+
+### Added
+
+- **Instances on your own relay link up over Yggdrasil.** When your instances
+  use a relay of your own, each one runs a small Yggdrasil node inside
+  KnightLoader and links it through that relay. Where your routers allow it,
+  two instances then reach each other directly, so a large transfer such as a
+  backup no longer has to go through the relay. You don't set anything up, and
+  nobody has to pair again.
+- **The relay KnightLoader serves takes Yggdrasil links and answers STUN.**
+  With Instance as relay switched on, the instances link their Yggdrasil nodes
+  at `/relay/ygg`, and the relay tells each of them on its UDP port which
+  address it comes from, so two of them can find a direct path. A reverse proxy
+  in front passes `/relay/ygg` with WebSocket upgrades, as it does for
+  `/relay/connect`. For direct links, forward the UDP port of the relay's
+  address (443 for an `https://` address) to 8749/udp of the container.
+- **Yggdrasil and age in the Components card.** Settings > Info lists both with
+  the version this build carries and a link to each project, and the (i) beside
+  each name says what it does.
+
+### Improved
+
+- **Backups and files between the apps in your fortress travel sealed with
+  age.** A backup, a stream or an upload now goes as one age file to the app it
+  is for, with post-quantum hybrid keys. It used to go in pieces under a fresh
+  key. Apps on an older version keep working with it.
+
 ## [3.0.1] - 2026-12-03
 
 ### Improved
