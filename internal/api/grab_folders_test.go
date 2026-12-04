@@ -112,7 +112,9 @@ func TestSonarrsCleanupOfAGrabFromSABnzbdLeavesEverythingElse(t *testing.T) {
 			}
 
 			rows := map[string]map[string]any{}
-			for deadline := time.Now().Add(20 * time.Second); len(rows) < 2; time.Sleep(20 * time.Millisecond) {
+			// As long as the torrent test below waits: under -race on a busy
+			// runner, even two small grabs can take more than twenty seconds.
+			for deadline := time.Now().Add(time.Minute); len(rows) < 2; time.Sleep(20 * time.Millisecond) {
 				if time.Now().After(deadline) {
 					// Where each task stands says why a grab never finished.
 					tasks, _ := json.Marshal(a.Tasks())
