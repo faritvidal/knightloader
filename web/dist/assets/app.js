@@ -1268,11 +1268,15 @@ Instances of this version refuse a relay call that is not stamped against being 
 ## 🔒 Security
 
 - **Pion DTLS is at 3.1.14.** The library comes in with torrent downloads. The new version fixes two ways a DTLS server could let a client resume a session without the client certificate the server asks for ([GHSA-hhpj-h56m-9f2p](https://github.com/advisories/GHSA-hhpj-h56m-9f2p), [GHSA-cqhp-ggp7-58qj](https://github.com/advisories/GHSA-cqhp-ggp7-58qj)). KnightLoader reaches the library only through WebRTC for torrents, which neither advisory affects, so this update is a precaution.
-`,"3.0.4":`KnightLoader 3.0.4 takes Bitcoin donations over Lightning.
+`,"3.0.4":`KnightLoader 3.0.4 takes Bitcoin donations over Lightning and downloads from ddownload with a premium account again.
 
 ## ✨ Added
 
 - **Bitcoin donations can go over Lightning.** In Settings > Info > Donate with crypto, Bitcoin now offers Lightning next to its on-chain address. The Lightning address is junkerderprovinz@cake.cash, and any Lightning wallet can pay it, whether you scan the code or paste the address. The browser extension and the Android app show the same choice. Thanks to @yasuoiwakura for asking in [#359](https://github.com/junkerderprovinz/knightloader/issues/359).
+
+## 🐛 Fixed
+
+- **ddownload with a premium account.** Every ddownload link failed with "Only a premium account can download this file" while a premium account was signed in. ddownload hands a premium account its download in the same card it uses for files kept from free users, and KnightLoader took the one for the other. Thanks to @cpos for the report and the saved page in [#365](https://github.com/junkerderprovinz/knightloader/issues/365).
 
 ## 📋 Notes
 
@@ -2379,11 +2383,15 @@ Instances of this version refuse a relay call that is not stamped against being 
 ## 🔒 Security
 
 - **Pion DTLS is at 3.1.14.** The library comes in with torrent downloads. The new version fixes two ways a DTLS server could let a client resume a session without the client certificate the server asks for ([GHSA-hhpj-h56m-9f2p](https://github.com/advisories/GHSA-hhpj-h56m-9f2p), [GHSA-cqhp-ggp7-58qj](https://github.com/advisories/GHSA-cqhp-ggp7-58qj)). KnightLoader reaches the library only through WebRTC for torrents, which neither advisory affects, so this update is a precaution.
-`,"3.0.4":`KnightLoader 3.0.4 takes Bitcoin donations over Lightning.
+`,"3.0.4":`KnightLoader 3.0.4 takes Bitcoin donations over Lightning and downloads from ddownload with a premium account again.
 
 ## ✨ Added
 
 - **Bitcoin donations can go over Lightning.** In Settings > Info > Donate with crypto, Bitcoin now offers Lightning next to its on-chain address. The Lightning address is junkerderprovinz@cake.cash, and any Lightning wallet can pay it, whether you scan the code or paste the address. The browser extension and the Android app show the same choice. Thanks to @yasuoiwakura for asking in [#359](https://github.com/junkerderprovinz/knightloader/issues/359).
+
+## 🐛 Fixed
+
+- **ddownload with a premium account.** Every ddownload link failed with "Only a premium account can download this file" while a premium account was signed in. ddownload hands a premium account its download in the same card it uses for files kept from free users, and KnightLoader took the one for the other. Thanks to @cpos for the report and the saved page in [#365](https://github.com/junkerderprovinz/knightloader/issues/365).
 
 ## 📋 Notes
 
