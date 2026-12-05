@@ -4425,6 +4425,7 @@ export const ro: Dict = {
   'whatsnew.change.yggdrasilLinks': 'Instanțele de pe propriul tău relay se leagă prin Yggdrasil și ajung direct una la alta acolo unde routerele permit, așa că un transfer mare, cum e o copie de rezervă, poate ocoli relay-ul.',
   'whatsnew.change.relayYggdrasil': 'Cu „{name}” pornit, relay-ul primește legăturile Yggdrasil ale instanțelor tale și răspunde la STUN pe portul său UDP, ca ele să găsească o cale directă una spre alta.',
   'whatsnew.change.kitComponents': 'Yggdrasil și age sunt rânduri în „{name}”, cu versiunea pe care o aduce acest build și ce face fiecare.',
+  'whatsnew.change.cryptoLightning': 'În „{name}”, Bitcoin poate fi trimis și prin Lightning.',
   'skipped.reason.sameLink': 'The same link is already in the list.',
   'skipped.reason.sameTorrent': 'A torrent with the same info hash is already in the list.',
   'skipped.reason.heldLink': '{by} has already rejected this link.',

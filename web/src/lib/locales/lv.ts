@@ -4407,6 +4407,7 @@ export const lv: Dict = {
   'whatsnew.change.yggdrasilLinks': 'Instances jūsu pašu relay savienojas caur Yggdrasil un sasniedz cita citu tieši tur, kur to ļauj maršrutētāji, tāpēc liela pārsūtīšana, piemēram, rezerves kopija, var apiet relay.',
   'whatsnew.change.relayYggdrasil': 'Kad „{name}“ ir ieslēgts, relay pieņem jūsu instanču Yggdrasil savienojumus un atbild uz STUN savā UDP portā, lai tās atrastu tiešu ceļu cita pie citas.',
   'whatsnew.change.kitComponents': 'Yggdrasil un age ir rindas kartītē „{name}“, ar versiju, kas ir šajā būvējumā, un to, ko katrs dara.',
+  'whatsnew.change.cryptoLightning': 'Sadaļā „{name}“ Bitcoin var sūtīt arī caur Lightning.',
   'skipped.reason.sameLink': 'The same link is already in the list.',
   'skipped.reason.sameTorrent': 'A torrent with the same info hash is already in the list.',
   'skipped.reason.heldLink': '{by} has already rejected this link.',

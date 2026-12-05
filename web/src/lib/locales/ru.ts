@@ -4396,6 +4396,7 @@ export const ru: Dict = {
   'whatsnew.change.yggdrasilLinks': 'Экземпляры на вашем собственном Relay соединяются через Yggdrasil и достигают друг друга напрямую там, где это позволяют роутеры, поэтому крупная передача, например резервная копия, может обойти Relay.',
   'whatsnew.change.relayYggdrasil': 'Когда «{name}» включено, Relay принимает Yggdrasil-соединения ваших экземпляров и отвечает на STUN на своём UDP-порту, чтобы они нашли прямой путь друг к другу.',
   'whatsnew.change.kitComponents': 'Yggdrasil и age теперь строки в «{name}», с версией, которую несёт эта сборка, и тем, что делает каждый.',
+  'whatsnew.change.cryptoLightning': 'В окне «{name}» Bitcoin можно отправить и через Lightning.',
   'skipped.reason.sameLink': 'The same link is already in the list.',
   'skipped.reason.sameTorrent': 'A torrent with the same info hash is already in the list.',
   'skipped.reason.heldLink': '{by} has already rejected this link.',

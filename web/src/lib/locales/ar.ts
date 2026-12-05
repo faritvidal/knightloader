@@ -4414,6 +4414,7 @@ export const ar: Dict = {
   'whatsnew.change.yggdrasilLinks': 'تتصل النسخ المرتبطة بمُرحِّلك الخاص عبر Yggdrasil وتصل إلى بعضها مباشرةً حيثما تسمح أجهزة التوجيه، فيمكن لنقل كبير مثل نسخة احتياطية أن يتجاوز المُرحِّل.',
   'whatsnew.change.relayYggdrasil': 'عند تشغيل «{name}» يستقبل المُرحِّل روابط Yggdrasil لنسخك ويجيب على STUN عبر منفذ UDP الخاص به، لتجد النسخ طريقًا مباشرًا إلى بعضها.',
   'whatsnew.change.kitComponents': 'صار Yggdrasil و age صفّين في «{name}»، مع الإصدار الذي يحمله هذا البناء وما يفعله كل منهما.',
+  'whatsnew.change.cryptoLightning': 'في «{name}» يمكن إرسال Bitcoin عبر Lightning أيضًا.',
   'skipped.reason.sameLink': 'The same link is already in the list.',
   'skipped.reason.sameTorrent': 'A torrent with the same info hash is already in the list.',
   'skipped.reason.heldLink': '{by} has already rejected this link.',

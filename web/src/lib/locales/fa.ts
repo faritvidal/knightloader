@@ -4405,6 +4405,7 @@ export const fa: Dict = {
   'whatsnew.change.yggdrasilLinks': 'نمونه‌های روی رلهٔ خودت از راه Yggdrasil به هم وصل می‌شوند و هر جا روترها اجازه بدهند مستقیم به هم می‌رسند، پس انتقالی بزرگ مثل یک پشتیبان لازم نیست از رله بگذرد.',
   'whatsnew.change.relayYggdrasil': 'وقتی «{name}» روشن است، رله پیوندهای Yggdrasil نمونه‌هایت را می‌پذیرد و روی درگاه UDP خودش به STUN پاسخ می‌دهد تا نمونه‌ها راهی مستقیم به هم پیدا کنند.',
   'whatsnew.change.kitComponents': 'Yggdrasil و age حالا ردیف‌هایی در «{name}» هستند، با نسخه‌ای که این بیلد همراه دارد و کاری که هر کدام می‌کند.',
+  'whatsnew.change.cryptoLightning': 'در «{name}» می‌توان Bitcoin را از راه Lightning هم فرستاد.',
   'skipped.reason.sameLink': 'The same link is already in the list.',
   'skipped.reason.sameTorrent': 'A torrent with the same info hash is already in the list.',
   'skipped.reason.heldLink': '{by} has already rejected this link.',

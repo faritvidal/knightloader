@@ -4426,6 +4426,7 @@ export const sk: Dict = {
   'whatsnew.change.yggdrasilLinks': 'Inštancie na vašom vlastnom relay sa prepoja cez Yggdrasil a dosiahnu sa priamo všade, kde to routery dovolia, takže veľký prenos, napríklad záloha, môže relay obísť.',
   'whatsnew.change.relayYggdrasil': 'Keď je „{name}“ zapnuté, relay prijíma Yggdrasil spojenia vašich inštancií a odpovedá na STUN na svojom UDP porte, aby si inštancie našli priamu cestu k sebe.',
   'whatsnew.change.kitComponents': 'Yggdrasil a age sú riadky v „{name}“, s verziou, ktorú nesie tento build, a s tým, čo každý robí.',
+  'whatsnew.change.cryptoLightning': 'V okne „{name}“ sa dá Bitcoin poslať aj cez Lightning.',
   'skipped.reason.sameLink': 'The same link is already in the list.',
   'skipped.reason.sameTorrent': 'A torrent with the same info hash is already in the list.',
   'skipped.reason.heldLink': '{by} has already rejected this link.',

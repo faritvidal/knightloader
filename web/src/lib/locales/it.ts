@@ -4400,6 +4400,7 @@ export const it: Dict = {
   'whatsnew.change.yggdrasilLinks': 'Le istanze sul tuo relay si collegano tramite Yggdrasil e si raggiungono direttamente dove i router lo permettono, così un trasferimento grande come un backup può evitare il relay.',
   'whatsnew.change.relayYggdrasil': 'Con «{name}» attivo, il relay accetta i collegamenti Yggdrasil delle tue istanze e risponde a STUN sulla sua porta UDP, così trovano una strada diretta tra loro.',
   'whatsnew.change.kitComponents': 'Yggdrasil e age sono righe in «{name}», con la versione che questa build porta con sé e cosa fa ciascuno.',
+  'whatsnew.change.cryptoLightning': 'In «{name}» Bitcoin può passare anche da Lightning.',
   'skipped.reason.sameLink': 'The same link is already in the list.',
   'skipped.reason.sameTorrent': 'A torrent with the same info hash is already in the list.',
   'skipped.reason.heldLink': '{by} has already rejected this link.',

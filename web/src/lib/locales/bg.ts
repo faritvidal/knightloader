@@ -4417,6 +4417,7 @@ export const bg: Dict = {
   'whatsnew.change.yggdrasilLinks': 'Инстанциите на собствения ти препредавател се свързват през Yggdrasil и се достигат директно, където рутерите позволяват, така че голям трансфер като резервно копие може да мине покрай препредавателя.',
   'whatsnew.change.relayYggdrasil': 'Когато „{name}“ е включено, препредавателят приема Yggdrasil връзките на инстанциите ти и отговаря на STUN на своя UDP порт, за да намерят те директен път една до друга.',
   'whatsnew.change.kitComponents': 'Yggdrasil и age са редове в „{name}“, с версията, която носи тази компилация, и какво прави всеки от тях.',
+  'whatsnew.change.cryptoLightning': 'В „{name}“ Bitcoin може да се изпрати и през Lightning.',
   'skipped.reason.sameLink': 'The same link is already in the list.',
   'skipped.reason.sameTorrent': 'A torrent with the same info hash is already in the list.',
   'skipped.reason.heldLink': '{by} has already rejected this link.',

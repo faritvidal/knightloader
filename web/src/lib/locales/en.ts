@@ -4618,6 +4618,7 @@ export const en = {
   'whatsnew.change.yggdrasilLinks': 'Instances on your own relay link up over Yggdrasil and reach each other directly wherever your routers allow it, so a large transfer such as a backup can skip the relay.',
   'whatsnew.change.relayYggdrasil': 'With "{name}" on, the relay takes the Yggdrasil links of your instances and answers STUN on its UDP port, so they can find a direct path to each other.',
   'whatsnew.change.kitComponents': 'Yggdrasil and age are rows in "{name}", with the version this build carries and what each one does.',
+  'whatsnew.change.cryptoLightning': 'In "{name}", Bitcoin can also go over Lightning.',
   'settings.vpn.state.connected': 'Connected',
   'settings.vpn.state.connecting': 'Connecting',
   'settings.vpn.state.failed': 'Failed',

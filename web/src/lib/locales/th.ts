@@ -4415,6 +4415,7 @@ export const th: Dict = {
   'whatsnew.change.yggdrasilLinks': 'อินสแตนซ์บนรีเลย์ของคุณเองเชื่อมกันผ่าน Yggdrasil และถึงกันได้โดยตรงในที่ที่เราเตอร์อนุญาต การโอนขนาดใหญ่อย่างข้อมูลสำรองจึงไม่ต้องผ่านรีเลย์',
   'whatsnew.change.relayYggdrasil': 'เมื่อเปิด “{name}” รีเลย์จะรับลิงก์ Yggdrasil ของอินสแตนซ์และตอบ STUN บนพอร์ต UDP ของตัวเอง เพื่อให้อินสแตนซ์หาเส้นทางตรงถึงกันได้',
   'whatsnew.change.kitComponents': 'Yggdrasil และ age เป็นแถวใน “{name}” พร้อมเวอร์ชันที่บิลด์นี้มีและหน้าที่ของแต่ละตัว',
+  'whatsnew.change.cryptoLightning': 'ใน “{name}” ส่ง Bitcoin ผ่าน Lightning ได้ด้วย',
   'skipped.reason.sameLink': 'The same link is already in the list.',
   'skipped.reason.sameTorrent': 'A torrent with the same info hash is already in the list.',
   'skipped.reason.heldLink': '{by} has already rejected this link.',

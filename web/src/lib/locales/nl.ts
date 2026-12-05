@@ -4399,6 +4399,7 @@ export const nl: Dict = {
   'whatsnew.change.yggdrasilLinks': 'Instanties op je eigen relay verbinden via Yggdrasil en bereiken elkaar rechtstreeks waar je routers het toelaten, zodat een grote overdracht zoals een back-up niet meer via de relay hoeft.',
   'whatsnew.change.relayYggdrasil': 'Met “{name}” aan neemt de relay de Yggdrasil-verbindingen van je instanties aan en beantwoordt STUN op zijn UDP-poort, zodat ze een directe weg naar elkaar vinden.',
   'whatsnew.change.kitComponents': 'Yggdrasil en age zijn rijen in “{name}”, met de versie die deze build meebrengt en wat elk ervan doet.',
+  'whatsnew.change.cryptoLightning': 'In “{name}” kan Bitcoin ook via Lightning.',
   'skipped.reason.sameLink': 'The same link is already in the list.',
   'skipped.reason.sameTorrent': 'A torrent with the same info hash is already in the list.',
   'skipped.reason.heldLink': '{by} has already rejected this link.',

@@ -4417,6 +4417,7 @@ export const hi: Dict = {
   'whatsnew.change.yggdrasilLinks': 'आपके अपने रिले पर इंस्टेंस Yggdrasil के ज़रिए जुड़ते हैं और जहाँ राउटर इजाज़त दें वहाँ सीधे एक-दूसरे तक पहुँचते हैं, ताकि बैकअप जैसा बड़ा ट्रांसफ़र रिले को छोड़ सके।',
   'whatsnew.change.relayYggdrasil': '“{name}” चालू होने पर रिले आपके इंस्टेंस के Yggdrasil लिंक लेता है और अपने UDP पोर्ट पर STUN का जवाब देता है, ताकि वे एक-दूसरे तक सीधा रास्ता ढूँढ सकें।',
   'whatsnew.change.kitComponents': 'Yggdrasil और age अब “{name}” में पंक्तियाँ हैं, इस बिल्ड में शामिल वर्शन और हर एक क्या करता है, इसके साथ।',
+  'whatsnew.change.cryptoLightning': '“{name}” में Bitcoin को Lightning से भी भेजा जा सकता है।',
   'skipped.reason.sameLink': 'The same link is already in the list.',
   'skipped.reason.sameTorrent': 'A torrent with the same info hash is already in the list.',
   'skipped.reason.heldLink': '{by} has already rejected this link.',

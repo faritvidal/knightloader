@@ -4413,6 +4413,7 @@ export const gl: Dict = {
   'whatsnew.change.yggdrasilLinks': 'As instancias do teu propio relé enlázanse por Yggdrasil e chegan unhas a outras directamente onde os routers o permiten, así unha transferencia grande coma unha copia de seguranza pode saltar o relé.',
   'whatsnew.change.relayYggdrasil': 'Con «{name}» activado, o relé acepta as ligazóns Yggdrasil das túas instancias e responde a STUN no seu porto UDP, para que atopen un camiño directo entre elas.',
   'whatsnew.change.kitComponents': 'Yggdrasil e age son filas en «{name}», coa versión que leva esta compilación e o que fai cada un.',
+  'whatsnew.change.cryptoLightning': 'En «{name}», Bitcoin tamén pode ir por Lightning.',
   'skipped.reason.sameLink': 'The same link is already in the list.',
   'skipped.reason.sameTorrent': 'A torrent with the same info hash is already in the list.',
   'skipped.reason.heldLink': '{by} has already rejected this link.',

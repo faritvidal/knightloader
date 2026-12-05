@@ -4401,6 +4401,7 @@ export const pl: Dict = {
   'whatsnew.change.yggdrasilLinks': 'Instancje na twoim własnym relay łączą się przez Yggdrasil i docierają do siebie bezpośrednio tam, gdzie pozwalają routery, więc duży transfer, taki jak kopia zapasowa, może ominąć relay.',
   'whatsnew.change.relayYggdrasil': 'Gdy „{name}” jest włączone, relay przyjmuje połączenia Yggdrasil twoich instancji i odpowiada na STUN na swoim porcie UDP, aby znalazły bezpośrednią drogę do siebie.',
   'whatsnew.change.kitComponents': 'Yggdrasil i age to wiersze w „{name}”, z wersją, którą zawiera ta kompilacja, i opisem tego, co robi każdy z nich.',
+  'whatsnew.change.cryptoLightning': 'W oknie „{name}” Bitcoin można wysłać także przez Lightning.',
   'skipped.reason.sameLink': 'The same link is already in the list.',
   'skipped.reason.sameTorrent': 'A torrent with the same info hash is already in the list.',
   'skipped.reason.heldLink': '{by} has already rejected this link.',

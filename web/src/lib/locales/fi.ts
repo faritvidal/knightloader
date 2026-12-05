@@ -4417,6 +4417,7 @@ export const fi: Dict = {
   'whatsnew.change.yggdrasilLinks': 'Oman releesi instanssit yhdistyvät Yggdrasilin kautta ja tavoittavat toisensa suoraan, missä reitittimet sen sallivat, joten suuri siirto, kuten varmuuskopio, voi ohittaa releen.',
   'whatsnew.change.relayYggdrasil': 'Kun ”{name}” on päällä, rele ottaa vastaan instanssiesi Yggdrasil-yhteydet ja vastaa STUN-kyselyihin UDP-portissaan, jotta ne löytävät suoran reitin toistensa luo.',
   'whatsnew.change.kitComponents': 'Yggdrasil ja age ovat rivejä kortilla ”{name}”, ja niissä näkyy tämän koontiversion mukana tuleva versio ja mitä kumpikin tekee.',
+  'whatsnew.change.cryptoLightning': 'Kohdassa ”{name}” Bitcoinin voi lähettää myös Lightningin kautta.',
   'skipped.reason.sameLink': 'The same link is already in the list.',
   'skipped.reason.sameTorrent': 'A torrent with the same info hash is already in the list.',
   'skipped.reason.heldLink': '{by} has already rejected this link.',

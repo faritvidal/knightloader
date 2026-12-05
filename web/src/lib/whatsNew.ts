@@ -51,6 +51,17 @@ const INTEGRATIONS = ['/settings/integrations'];
 /** Every release that brought something new, newest first. */
 export const RELEASES: Release[] = [
   {
+    version: '3.0.4',
+    changes: [
+      {
+        id: 'crypto-lightning',
+        to: ['/settings/help'],
+        text: 'whatsnew.change.cryptoLightning',
+        names: { name: 'settings.about.cryptoTitle' },
+      },
+    ],
+  },
+  {
     version: '3.0.2',
     changes: [
       { id: 'yggdrasil-links', text: 'whatsnew.change.yggdrasilLinks' },

@@ -4403,6 +4403,7 @@ export const ca: Dict = {
   'whatsnew.change.yggdrasilLinks': 'Les instàncies del teu propi repetidor s\'enllacen per Yggdrasil i s\'arriben directament allà on els routers ho permeten, així una transferència gran com una còpia de seguretat pot saltar-se el repetidor.',
   'whatsnew.change.relayYggdrasil': 'Amb «{name}» activat, el repetidor accepta els enllaços Yggdrasil de les teves instàncies i respon STUN al seu port UDP, perquè trobin un camí directe entre elles.',
   'whatsnew.change.kitComponents': 'Yggdrasil i age són files a «{name}», amb la versió que porta aquesta compilació i el que fa cadascun.',
+  'whatsnew.change.cryptoLightning': 'A «{name}», Bitcoin també pot anar per Lightning.',
   'skipped.reason.sameLink': 'The same link is already in the list.',
   'skipped.reason.sameTorrent': 'A torrent with the same info hash is already in the list.',
   'skipped.reason.heldLink': '{by} has already rejected this link.',

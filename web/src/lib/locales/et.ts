@@ -4407,6 +4407,7 @@ export const et: Dict = {
   'whatsnew.change.yggdrasilLinks': 'Sinu enda edastaja eksemplarid ühenduvad Yggdrasili kaudu ja jõuavad üksteiseni otse, kus ruuterid lubavad, nii et suur ülekanne, näiteks varukoopia, võib edastajast mööda minna.',
   'whatsnew.change.relayYggdrasil': 'Kui „{name}“ on sees, võtab edastaja vastu sinu eksemplaride Yggdrasili ühendused ja vastab STUN-ile oma UDP-pordil, et need leiaksid otsetee üksteiseni.',
   'whatsnew.change.kitComponents': 'Yggdrasil ja age on read kaardil „{name}“, koos versiooniga, mida see järk kaasas kannab, ja sellega, mida kumbki teeb.',
+  'whatsnew.change.cryptoLightning': 'Jaotises „{name}“ saab Bitcoini saata ka Lightningu kaudu.',
   'skipped.reason.sameLink': 'The same link is already in the list.',
   'skipped.reason.sameTorrent': 'A torrent with the same info hash is already in the list.',
   'skipped.reason.heldLink': '{by} has already rejected this link.',

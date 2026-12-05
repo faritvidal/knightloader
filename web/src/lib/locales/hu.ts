@@ -4417,6 +4417,7 @@ export const hu: Dict = {
   'whatsnew.change.yggdrasilLinks': 'A saját relayed példányai Yggdrasilon kapcsolódnak, és ahol a routerek engedik, közvetlenül elérik egymást, így egy nagy átvitel, például egy biztonsági mentés, elkerülheti a relayt.',
   'whatsnew.change.relayYggdrasil': 'Ha a(z) „{name}” be van kapcsolva, a relay fogadja a példányaid Yggdrasil-kapcsolatait, és az UDP-portján válaszol a STUN-kérésekre, hogy a példányok közvetlen utat találjanak egymáshoz.',
   'whatsnew.change.kitComponents': 'A Yggdrasil és az age sorok a(z) „{name}” kártyán, az ebben a buildben lévő verzióval és azzal, hogy mire valók.',
+  'whatsnew.change.cryptoLightning': 'A(z) „{name}” ablakban a Bitcoin Lightningon is küldhető.',
   'skipped.reason.sameLink': 'The same link is already in the list.',
   'skipped.reason.sameTorrent': 'A torrent with the same info hash is already in the list.',
   'skipped.reason.heldLink': '{by} has already rejected this link.',

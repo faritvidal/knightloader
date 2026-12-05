@@ -4404,6 +4404,7 @@ export const ko: Dict = {
   'whatsnew.change.yggdrasilLinks': '내 릴레이에 연결된 인스턴스들은 Yggdrasil로 이어지고, 라우터가 허락하는 곳에서는 서로 직접 연결되므로 백업 같은 큰 전송이 릴레이를 거치지 않아도 됩니다.',
   'whatsnew.change.relayYggdrasil': '“{name}”이 켜져 있으면 릴레이가 인스턴스의 Yggdrasil 연결을 받고 UDP 포트에서 STUN에 응답하므로, 인스턴스들이 서로에게 가는 직접 경로를 찾을 수 있습니다.',
   'whatsnew.change.kitComponents': 'Yggdrasil과 age가 “{name}”의 행이 되었고, 이 빌드에 포함된 버전과 각각의 역할이 표시됩니다.',
+  'whatsnew.change.cryptoLightning': '“{name}”에서 Bitcoin을 Lightning으로도 보낼 수 있습니다.',
   'skipped.reason.sameLink': 'The same link is already in the list.',
   'skipped.reason.sameTorrent': 'A torrent with the same info hash is already in the list.',
   'skipped.reason.heldLink': '{by} has already rejected this link.',

@@ -4417,6 +4417,7 @@ export const el: Dict = {
   'whatsnew.change.yggdrasilLinks': 'Οι εγκαταστάσεις στον δικό σας αναμεταδότη συνδέονται μέσω Yggdrasil και φτάνουν η μία στην άλλη απευθείας όπου το επιτρέπουν οι δρομολογητές, ώστε μια μεγάλη μεταφορά, όπως ένα αντίγραφο ασφαλείας, να παρακάμπτει τον αναμεταδότη.',
   'whatsnew.change.relayYggdrasil': 'Με ενεργό το «{name}», ο αναμεταδότης δέχεται τις συνδέσεις Yggdrasil των εγκαταστάσεών σας και απαντά σε STUN στη θύρα UDP του, ώστε να βρίσκουν απευθείας δρόμο μεταξύ τους.',
   'whatsnew.change.kitComponents': 'Το Yggdrasil και το age είναι γραμμές στο «{name}», με την έκδοση που περιέχει αυτό το build και τι κάνει το καθένα.',
+  'whatsnew.change.cryptoLightning': 'Στο «{name}» το Bitcoin μπορεί να σταλεί και μέσω Lightning.',
   'skipped.reason.sameLink': 'The same link is already in the list.',
   'skipped.reason.sameTorrent': 'A torrent with the same info hash is already in the list.',
   'skipped.reason.heldLink': '{by} has already rejected this link.',

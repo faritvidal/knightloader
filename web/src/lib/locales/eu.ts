@@ -4412,6 +4412,7 @@ export const eu: Dict = {
   'whatsnew.change.yggdrasilLinks': 'Zure bitartekari propioko instantziak Yggdrasil bidez lotzen dira eta zuzenean iristen dira elkarrengana bideratzaileek uzten duten lekuan, beraz babeskopia bezalako transferentzia handi batek bitartekaria saihestu dezake.',
   'whatsnew.change.relayYggdrasil': '«{name}» piztuta dagoenean, bitartekariak zure instantzien Yggdrasil loturak onartzen ditu eta STUNi erantzuten dio bere UDP atakan, elkarrenganako bide zuzena aurki dezaten.',
   'whatsnew.change.kitComponents': 'Yggdrasil eta age «{name}» txarteleko errenkadak dira, konpilazio honek daraman bertsioarekin eta bakoitzak zer egiten duen.',
+  'whatsnew.change.cryptoLightning': '«{name}» atalean, Bitcoin Lightning bidez ere bidal daiteke.',
   'skipped.reason.sameLink': 'The same link is already in the list.',
   'skipped.reason.sameTorrent': 'A torrent with the same info hash is already in the list.',
   'skipped.reason.heldLink': '{by} has already rejected this link.',

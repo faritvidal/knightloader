@@ -4415,6 +4415,7 @@ export const sl: Dict = {
   'whatsnew.change.yggdrasilLinks': 'Instance na tvojem lastnem relayu se povežejo prek Yggdrasila in se dosežejo neposredno, kjer to usmerjevalniki dovolijo, zato lahko velik prenos, kot je varnostna kopija, gre mimo relaya.',
   'whatsnew.change.relayYggdrasil': 'Ko je »{name}« vklopljeno, relay sprejme Yggdrasil povezave tvojih instanc in odgovarja na STUN na svojih vratih UDP, da najdejo neposredno pot druga do druge.',
   'whatsnew.change.kitComponents': 'Yggdrasil in age sta vrstici v »{name}«, z različico, ki jo nosi ta gradnja, in tem, kaj vsak počne.',
+  'whatsnew.change.cryptoLightning': 'V oknu »{name}« lahko Bitcoin pošljete tudi prek omrežja Lightning.',
   'skipped.reason.sameLink': 'The same link is already in the list.',
   'skipped.reason.sameTorrent': 'A torrent with the same info hash is already in the list.',
   'skipped.reason.heldLink': '{by} has already rejected this link.',

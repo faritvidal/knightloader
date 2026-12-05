@@ -4400,6 +4400,7 @@ export const zh: Dict = {
   'whatsnew.change.yggdrasilLinks': '连在你自己中继上的实例通过 Yggdrasil 相连，在路由器允许的地方直接互通，备份这类大传输就不必经过中继。',
   'whatsnew.change.relayYggdrasil': '开启“{name}”后，中继会接收你的实例的 Yggdrasil 连接，并在它的 UDP 端口上应答 STUN，让实例找到彼此之间的直连路径。',
   'whatsnew.change.kitComponents': 'Yggdrasil 和 age 现在是“{name}”中的行，显示本构建所带的版本和各自的作用。',
+  'whatsnew.change.cryptoLightning': '在“{name}”中，Bitcoin 也可以通过 Lightning 发送。',
   'skipped.reason.sameLink': 'The same link is already in the list.',
   'skipped.reason.sameTorrent': 'A torrent with the same info hash is already in the list.',
   'skipped.reason.heldLink': '{by} has already rejected this link.',

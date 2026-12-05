@@ -4416,6 +4416,7 @@ export const vi: Dict = {
   'whatsnew.change.yggdrasilLinks': 'Các phiên bản trên relay của riêng bạn liên kết qua Yggdrasil và tới thẳng được nhau ở nơi router cho phép, nên một lần truyền lớn như bản sao lưu không phải đi qua relay.',
   'whatsnew.change.relayYggdrasil': 'Khi bật “{name}”, relay nhận các liên kết Yggdrasil của các phiên bản và trả lời STUN trên cổng UDP của nó, để chúng tìm được đường đi thẳng tới nhau.',
   'whatsnew.change.kitComponents': 'Yggdrasil và age giờ là các hàng trong “{name}”, kèm phiên bản mà bản dựng này mang theo và việc mỗi thành phần làm.',
+  'whatsnew.change.cryptoLightning': 'Trong “{name}”, Bitcoin cũng có thể gửi qua Lightning.',
   'skipped.reason.sameLink': 'The same link is already in the list.',
   'skipped.reason.sameTorrent': 'A torrent with the same info hash is already in the list.',
   'skipped.reason.heldLink': '{by} has already rejected this link.',

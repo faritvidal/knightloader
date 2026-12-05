@@ -4416,6 +4416,7 @@ export const id: Dict = {
   'whatsnew.change.yggdrasilLinks': 'Instance di relay milik Anda sendiri terhubung lewat Yggdrasil dan saling menjangkau langsung di mana pun router mengizinkan, jadi transfer besar seperti cadangan tidak perlu lewat relay.',
   'whatsnew.change.relayYggdrasil': 'Saat “{name}” aktif, relay menerima tautan Yggdrasil dari instance Anda dan menjawab STUN di port UDP-nya, agar instance menemukan jalur langsung satu sama lain.',
   'whatsnew.change.kitComponents': 'Yggdrasil dan age kini baris di “{name}”, dengan versi yang dibawa build ini dan fungsi masing-masing.',
+  'whatsnew.change.cryptoLightning': 'Di “{name}”, Bitcoin juga bisa dikirim lewat Lightning.',
   'skipped.reason.sameLink': 'The same link is already in the list.',
   'skipped.reason.sameTorrent': 'A torrent with the same info hash is already in the list.',
   'skipped.reason.heldLink': '{by} has already rejected this link.',

@@ -4413,6 +4413,7 @@ export const ja: Dict = {
   'whatsnew.change.yggdrasilLinks': '自分のリレーにつながるインスタンス同士は Yggdrasil で結ばれ、ルーターが許す場所では直接つながるので、バックアップのような大きな転送もリレーを通らずに済みます。',
   'whatsnew.change.relayYggdrasil': '「{name}」がオンのとき、リレーはインスタンスの Yggdrasil 接続を受け付け、UDP ポートで STUN に応答するので、インスタンス同士が直接の経路を見つけられます。',
   'whatsnew.change.kitComponents': 'Yggdrasil と age が「{name}」の行になり、このビルドに含まれるバージョンとそれぞれの役割が表示されます。',
+  'whatsnew.change.cryptoLightning': '「{name}」で、Bitcoin を Lightning でも送れます。',
   'skipped.reason.sameLink': 'The same link is already in the list.',
   'skipped.reason.sameTorrent': 'A torrent with the same info hash is already in the list.',
   'skipped.reason.heldLink': '{by} has already rejected this link.',

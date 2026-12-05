@@ -4415,6 +4415,7 @@ export const tr: Dict = {
   'whatsnew.change.yggdrasilLinks': 'Kendi rölendeki örnekler Yggdrasil üzerinden bağlanır ve yönlendiricilerin izin verdiği her yerde birbirine doğrudan ulaşır, böylece yedek gibi büyük bir aktarım röleden geçmek zorunda kalmaz.',
   'whatsnew.change.relayYggdrasil': '“{name}” açıkken röle örneklerinin Yggdrasil bağlantılarını kabul eder ve UDP bağlantı noktasında STUN’a yanıt verir, böylece örnekler birbirine doğrudan bir yol bulur.',
   'whatsnew.change.kitComponents': 'Yggdrasil ve age artık “{name}” içinde birer satır, bu derlemenin taşıdığı sürümle ve her birinin ne yaptığıyla birlikte.',
+  'whatsnew.change.cryptoLightning': '“{name}” penceresinde Bitcoin, Lightning üzerinden de gönderilebilir.',
   'skipped.reason.sameLink': 'The same link is already in the list.',
   'skipped.reason.sameTorrent': 'A torrent with the same info hash is already in the list.',
   'skipped.reason.heldLink': '{by} has already rejected this link.',

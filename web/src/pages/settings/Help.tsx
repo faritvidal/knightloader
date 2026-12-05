@@ -84,6 +84,7 @@ export function About({ hue }: { hue: number }) {
             in the window keep the disc. */}
         <ReadmeButton
           brand="bitcoin"
+          data-new="crypto-lightning"
           parts={[{ name: t('settings.about.crypto'), onClick: () => setGiving('crypto') }]}
           mark={<IconBitcoin />}
           markClass="glim-bitcoin-mark"

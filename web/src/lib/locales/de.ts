@@ -4378,6 +4378,7 @@ export const de: Dict = {
   'whatsnew.change.yggdrasilLinks': 'Instanzen an deinem eigenen Relay verbinden sich über Yggdrasil und erreichen sich direkt, wo deine Router es zulassen. Eine große Übertragung wie ein Backup muss dann nicht mehr übers Relay.',
   'whatsnew.change.relayYggdrasil': 'Ist „{name}“ an, nimmt das Relay die Yggdrasil-Verbindungen deiner Instanzen an und beantwortet STUN auf seinem UDP-Port, damit sie einen direkten Weg zueinander finden.',
   'whatsnew.change.kitComponents': 'Yggdrasil und age sind Zeilen in „{name}“, mit der Version, die dieser Build mitbringt, und dem, was beide tun.',
+  'whatsnew.change.cryptoLightning': 'In „{name}“ geht Bitcoin auch über Lightning.',
   'settings.vpn.state.connected': 'Verbunden',
   'settings.vpn.state.connecting': 'Verbindet',
   'settings.vpn.state.failed': 'Fehlgeschlagen',

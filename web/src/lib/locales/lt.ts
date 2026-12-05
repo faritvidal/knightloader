@@ -4418,6 +4418,7 @@ export const lt: Dict = {
   'whatsnew.change.yggdrasilLinks': 'Jūsų pačių relay egzemplioriai susijungia per Yggdrasil ir pasiekia vienas kitą tiesiogiai ten, kur leidžia maršrutizatoriai, todėl didelis perdavimas, pavyzdžiui, atsarginė kopija, gali aplenkti relay.',
   'whatsnew.change.relayYggdrasil': 'Kai „{name}“ įjungta, relay priima jūsų egzempliorių Yggdrasil jungtis ir atsako į STUN savo UDP prievade, kad jie rastų tiesioginį kelią vienas pas kitą.',
   'whatsnew.change.kitComponents': 'Yggdrasil ir age yra eilutės kortelėje „{name}“, su versija, kurią turi šis leidimas, ir tuo, ką kiekvienas daro.',
+  'whatsnew.change.cryptoLightning': 'Lange „{name}“ Bitcoin galima siųsti ir per Lightning.',
   'skipped.reason.sameLink': 'The same link is already in the list.',
   'skipped.reason.sameTorrent': 'A torrent with the same info hash is already in the list.',
   'skipped.reason.heldLink': '{by} has already rejected this link.',

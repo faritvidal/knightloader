@@ -4433,6 +4433,7 @@ export const he: Dict = {
   'whatsnew.change.yggdrasilLinks': 'מופעים בממסר שלך מתחברים דרך Yggdrasil ומגיעים זה לזה ישירות בכל מקום שהנתבים מאפשרים, כך שהעברה גדולה כמו גיבוי יכולה לעקוף את הממסר.',
   'whatsnew.change.relayYggdrasil': 'כש-„{name}” פועל, הממסר מקבל את חיבורי ה-Yggdrasil של המופעים שלך ועונה ל-STUN ביציאת ה-UDP שלו, כדי שהם ימצאו דרך ישירה זה לזה.',
   'whatsnew.change.kitComponents': 'Yggdrasil ו-age הם שורות ב-„{name}”, עם הגרסה שהבנייה הזו נושאת ומה כל אחד מהם עושה.',
+  'whatsnew.change.cryptoLightning': 'בחלון „{name}” אפשר לשלוח Bitcoin גם דרך Lightning.',
   'skipped.reason.sameLink': 'The same link is already in the list.',
   'skipped.reason.sameTorrent': 'A torrent with the same info hash is already in the list.',
   'skipped.reason.heldLink': '{by} has already rejected this link.',
