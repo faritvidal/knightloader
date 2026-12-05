@@ -370,9 +370,20 @@ func (e *Engine) Close() error {
 	e.closeOnce.Do(func() {
 		e.mu.Lock()
 		e.closed = true
+		var creating []chan struct{}
+		for _, s := range e.starting {
+			if s.creating && !s.torrent {
+				creating = append(creating, s.ready)
+			}
+		}
 		e.mu.Unlock()
 		e.stop()
 		close(e.done)
+		// A transfer still being created would start after keepRunning has
+		// paused the others, and write on after Close returns.
+		for _, ready := range creating {
+			<-ready
+		}
 		e.keepRunning()
 		waited := make(chan struct{})
 		go func() {

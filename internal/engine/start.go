@@ -101,6 +101,9 @@ func (e *Engine) proceedLocked(s *start, j Job) bool {
 	switch {
 	case s.creating:
 		return true
+	case e.closed:
+		// Close waits only for the starts already creating their task.
+		return false
 	case s.removed:
 		return false
 	case s.paused:
