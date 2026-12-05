@@ -232,11 +232,14 @@ const dialogFile = read('components', 'CryptoDonateDialog.tsx');
 // The ticker's classes and the tile, apart from the network chips above them.
 const dialog = dialogFile.slice(dialogFile.indexOf('const HIDDEN_TICKER'));
 if (!/function CoinTile\b/.test(dialog)) fail('CoinTile was not found after HIDDEN_TICKER in CryptoDonateDialog.tsx.');
-const picked = /'glim-active bg-accent[^']*'/.exec(dialog)?.[0];
+const picked = /'glim-active\b[^']*'/.exec(dialog)?.[0];
 if (!picked) fail('the picked coin tile\'s classes were not found in CryptoDonateDialog.tsx.');
 if (!/'glim-brand-tile\b[^']*'/.test(dialog)) problems.push('CryptoDonateDialog.tsx: an unpicked coin tile is no .glim-brand-tile');
 const moving = /\btransition(?:-all|-colors)?(?![\w-])/.exec(dialog.replace(picked, ''));
 if (moving) problems.push(`CryptoDonateDialog.tsx: ${moving[0]} moves a coin tile's colours`);
+const coinRule = /(^|\n)\s*\.glim-give-coin\s*\{([^}]*)\}/.exec(css)?.[2];
+if (coinRule === undefined) fail('index.css has no .glim-give-coin rule.');
+if (/\btransition\b/.test(coinRule)) problems.push('index.css: .glim-give-coin moves an unpicked coin tile\'s colours');
 if (!/'--tile': coin\.tile\.color/.test(dialog) || !/'--tile-ink': coin\.tile\.ink/.test(dialog)) {
   problems.push('CryptoDonateDialog.tsx: a coin tile does not take its coin\'s --tile and --tile-ink');
 }

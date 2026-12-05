@@ -6672,13 +6672,15 @@ a.glim-version-number {
     background-color: var(--stone-surface3);
     box-shadow: var(--elevation-control);
     color: var(--stone-text-sub);
-    transition: background-color var(--motion-control-dur) var(--motion-ease), color var(--motion-control-dur) var(--motion-ease);
   }
+  /* Only the picked coin fades into its accent. An unpicked one is a brand
+     tile, and its mark of many parts would trail a fading tile. */
   .glim-give-coin.glim-active {
     background-color: var(--accent);
     background-image: var(--light-sheen);
     box-shadow: var(--elevation-accent), var(--light-halo);
     color: var(--accent-contrast);
+    transition: background-color var(--motion-control-dur) var(--motion-ease), color var(--motion-control-dur) var(--motion-ease);
     /* The brand's colour would fight the accent, so the chosen mark takes its ink. */
     --mark-ink: var(--accent-contrast);
     --mark-cut: var(--accent);
