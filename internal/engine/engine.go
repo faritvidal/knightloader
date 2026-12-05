@@ -51,6 +51,9 @@ type Engine struct {
 	// files is where each gopeed task writes, keyed by gopeed id because the
 	// start event that carries it can arrive before Start has mapped the id.
 	files map[string]string
+	// early holds the end of each transfer that finished or failed before
+	// Create returned its gopeed id, until created maps the id.
+	early map[string]*download.Event
 	// jobs is each task's job as it was started, and mends the finished
 	// transfers whose missing ranges are being fetched again (see mend.go).
 	jobs    map[string]Job
@@ -215,6 +218,7 @@ func Open(dir, stateDir string, onUpdate func(taskID string, u core.Update)) (*E
 		starting:     map[string]*start{},
 		parked:       map[string]Job{},
 		files:        map[string]string{},
+		early:        map[string]*download.Event{},
 		jobs:         map[string]Job{},
 		mends:        map[string]*mend{},
 		layouts:      layouts,
@@ -587,11 +591,7 @@ func (e *Engine) Start(j Job) {
 			e.emit(j.TaskID, core.Update{Status: core.StatusError, Err: err.Error()})
 			return
 		}
-		e.mu.Lock()
-		e.toKL[gid] = j.TaskID
-		e.toGopeed[j.TaskID] = gid
-		e.jobs[j.TaskID] = j
-		e.mu.Unlock()
+		e.created(j, gid)
 	}()
 }
 
@@ -1039,6 +1039,11 @@ func (e *Engine) onEvent(ev *download.Event) {
 	}
 	e.mu.Lock()
 	taskID, ok := e.toKL[ev.Task.ID]
+	if !ok && (ev.Key == download.EventKeyDone || ev.Key == download.EventKeyError) && e.creatingLocked() {
+		e.early[ev.Task.ID] = ev
+		e.mu.Unlock()
+		return
+	}
 	// The pauses Reconnect and Hold make are not pauses of the task, so they
 	// are not passed on.
 	var own bool

@@ -52,9 +52,39 @@ func (e *Engine) startEnded(taskID string, s *start) {
 	if e.starting[taskID] == s {
 		delete(e.starting, taskID)
 	}
+	if !e.creatingLocked() {
+		clear(e.early)
+	}
 	e.mu.Unlock()
 	s.cancel()
 	close(s.ready)
+}
+
+// created maps the library's task gid to j's task. The library starts the
+// transfer inside Create, so a short one can end before gid is known. onEvent
+// keeps that end in early, and it is passed on here.
+func (e *Engine) created(j Job, gid string) {
+	e.mu.Lock()
+	e.toKL[gid] = j.TaskID
+	e.toGopeed[j.TaskID] = gid
+	e.jobs[j.TaskID] = j
+	ev := e.early[gid]
+	delete(e.early, gid)
+	e.mu.Unlock()
+	if ev != nil {
+		e.onEvent(ev)
+	}
+}
+
+// creatingLocked reports whether a start may be inside Create, with a task id
+// onEvent cannot map yet. Caller holds e.mu.
+func (e *Engine) creatingLocked() bool {
+	for _, s := range e.starting {
+		if s.creating {
+			return true
+		}
+	}
+	return false
 }
 
 // proceed reports whether start s of j goes on to create its task or report
