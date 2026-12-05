@@ -299,7 +299,7 @@ func (s *Server) file(w http.ResponseWriter, r *http.Request) {
 	case premium && r.Method == http.MethodGet && !a.FormDownloads && f.Password == "":
 		http.Redirect(w, r, link, http.StatusFound)
 	case premium && r.Method == http.MethodGet:
-		s.render(w, "file.html", data)
+		s.render(w, "ultimate.html", data)
 	case premium:
 		s.post(w, r, f, link, data, a.FormDownloads)
 	case f.PremiumOnly:

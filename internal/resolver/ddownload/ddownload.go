@@ -27,14 +27,15 @@ var Site = &xfs.Site{
 	DailyTraffic: trafficMax * 1e6,
 	ReadAccount:  readAccount,
 	Patterns: xfs.Patterns{
-		// The free page names the file in dk-dl-*, the premium-only page in
-		// dk-prem-*.
+		// The free page names the file in dk-dl-*, the premium download and
+		// the premium-only page in dk-prem-*.
 		Name: []*regexp.Regexp{regexp.MustCompile(`class="dk-(?:dl|prem)-name"[^>]*>\s*([^<]+?)\s*<`)},
 		Size: []*regexp.Regexp{regexp.MustCompile(`(?i)class="dk-(?:dl|prem)-size"[^>]*>\s*([\d.,]+)\s*([KMGT]?B)\s*<`)},
 		Gone: regexp.MustCompile(`>\s*(?:File Not Found|File Deleted)\s*<|>\s*The file (?:was (?:removed|deleted) by|expired)|>\s*This file was banned by copyright|>[^<>]*Reason for deletion`),
-		// The premium-only page is a template of its own, told apart by its
-		// card.
-		PremiumOnly: regexp.MustCompile(`class="dk-prem-(?:card|wrap)"|>\s*(?:This file is available for Premium Users only|Available Only for Premium Members|File is available only for Premium users|Only Premium user can download this file|(?:The file you requested|This file) reached max downloads)`),
+		// A premium account downloads in the same dk-prem card the premium-only
+		// page shows, so only the card's alert marks a file kept from free
+		// downloads.
+		PremiumOnly: regexp.MustCompile(`class="dk-prem-alert"|>\s*(?:This file is available for Premium Users only|Available Only for Premium Members|File is available only for Premium users|Only Premium user can download this file|(?:The file you requested|This file) reached max downloads)`),
 		// A wait between free downloads blocks the download button and carries
 		// the seconds left. Every page holds the sentence as a template with
 		// {t} in place of the figures, which the text pattern does not take.

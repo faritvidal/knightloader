@@ -47,6 +47,15 @@ Firefox Add-ons and the app to Google Play, each only when it changed.
   Android app show the same choice. Thanks to @yasuoiwakura for asking in
   [#359](https://github.com/junkerderprovinz/knightloader/issues/359).
 
+### Fixed
+
+- **ddownload with a premium account.** Every ddownload link failed with "Only
+  a premium account can download this file" while a premium account was signed
+  in. ddownload hands a premium account its download in the same card it uses
+  for files kept from free users, and KnightLoader took the one for the other.
+  Thanks to @cpos for the report and the saved page in
+  [#365](https://github.com/junkerderprovinz/knightloader/issues/365).
+
 ### Notes
 
 - **Caddy with `handle_path`.** The reverse proxy section of the docs also
