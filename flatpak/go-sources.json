@@ -687,17 +687,17 @@
     },
     {
         "type": "file",
-        "url": "https://proxy.golang.org/github.com/junkerderprovinz/gopeed/@v/v0.0.0-20261114165838-d7e4c5d8e23c.mod",
+        "url": "https://proxy.golang.org/github.com/junkerderprovinz/gopeed/@v/v0.0.0-20261205142419-6974ad6fecca.mod",
         "sha256": "afb3fbe28bf9b4ce76a31ea5a609e3d7a9700e683ab4f4a0692776d9b85cc19a",
         "dest": "gomod/github.com/junkerderprovinz/gopeed/@v",
-        "dest-filename": "v0.0.0-20261114165838-d7e4c5d8e23c.mod"
+        "dest-filename": "v0.0.0-20261205142419-6974ad6fecca.mod"
     },
     {
         "type": "file",
-        "url": "https://proxy.golang.org/github.com/junkerderprovinz/gopeed/@v/v0.0.0-20261114165838-d7e4c5d8e23c.zip",
-        "sha256": "321eef147df449bebd30a11dfe9049213298c15d555c0f9b92ca5e73763efd18",
+        "url": "https://proxy.golang.org/github.com/junkerderprovinz/gopeed/@v/v0.0.0-20261205142419-6974ad6fecca.zip",
+        "sha256": "eee41a10acb4f8483e9ce00fb0ec29666bd760897aa5b30eba97a316a5e1daeb",
         "dest": "gomod/github.com/junkerderprovinz/gopeed/@v",
-        "dest-filename": "v0.0.0-20261114165838-d7e4c5d8e23c.zip"
+        "dest-filename": "v0.0.0-20261205142419-6974ad6fecca.zip"
     },
     {
         "type": "file",

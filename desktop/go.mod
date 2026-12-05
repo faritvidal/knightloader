@@ -150,7 +150,7 @@ replace github.com/junkerderprovinz/knightloader => ../
 
 // The same gopeed fork as the server module, since a dependency's replace
 // does not reach this one.
-replace github.com/GopeedLab/gopeed => github.com/junkerderprovinz/gopeed v0.0.0-20261114165838-d7e4c5d8e23c
+replace github.com/GopeedLab/gopeed => github.com/junkerderprovinz/gopeed v0.0.0-20261205142419-6974ad6fecca
 
 // The same quic-go as the server module, for the same reason.
 replace github.com/quic-go/quic-go => github.com/quic-go/quic-go v0.64.1
