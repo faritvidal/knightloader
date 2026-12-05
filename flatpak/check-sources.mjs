@@ -38,6 +38,16 @@ for (const [name, pkg] of Object.entries(lock.packages)) {
   }
 }
 
+// flatpak-node-generator run on Windows writes its paths and commands with
+// backslashes, which the Linux build reads as part of a file name.
+for (const [file, sources] of [['node-sources.json', node], ['go-sources.json', JSON.parse(read('flatpak/go-sources.json'))]]) {
+  for (const source of sources) {
+    for (const value of [source.dest, source['dest-filename'], ...(source.commands ?? [])]) {
+      if (value?.includes('\\')) problems.push(`flatpak/${file}: a Windows path: ${value}`)
+    }
+  }
+}
+
 // The proxy writes an upper-case letter in a module path or version as '!'
 // and its lower-case form.
 const escape = (path) => path.replace(/[A-Z]/g, (c) => `!${c.toLowerCase()}`)
