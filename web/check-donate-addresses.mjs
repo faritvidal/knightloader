@@ -4,10 +4,11 @@
 // is no error state, no retry and no support ticket, because the person it
 // happens to never writes.
 //
-// Two of the five formats carry a real checksum, so those are verified; the
-// rest are pinned by length and alphabet. The check that matters most is about
-// the shape of the list rather than any single address: every network a donor
-// can pick has to point at the wallet that lives on that chain. Grouped by
+// Two of the six formats carry a real checksum, so those are verified; the
+// rest are pinned by length and alphabet, and the Lightning address by its
+// name@domain shape. The check that matters most is about the shape of the
+// list rather than any single address: every network a donor can pick has to
+// point at the wallet that lives on that chain. Grouped by
 // coin, "Tether" over the networks "BNB, Tron, Solana, Ethereum" above a single
 // 0x address that exists on EVM chains only sends a donor who picks Tron into
 // nothing. donate.ts carries a hand-written table of which wallet each chain
@@ -24,7 +25,7 @@ const src = readFileSync(new URL('./src/lib/donate.ts', import.meta.url), 'utf8'
  *  plain node with no TypeScript loader, the same as every other check here. */
 function parse() {
   const wallets = {};
-  for (const m of src.matchAll(/^const (BTC|EVM|SOL|SUI|XRP) = '([^']+)';/gm)) wallets[m[1]] = m[2];
+  for (const m of src.matchAll(/^const (BTC|EVM|SOL|SUI|XRP|LN) = '([^']+)';/gm)) wallets[m[1]] = m[2];
 
   // The named chain constants (ETHEREUM, BASE, …) and the ones written inline.
   const chains = {};
@@ -41,7 +42,7 @@ function parse() {
   // The hand-written table this list is measured against.
   const table = {};
   const tableBody = src.slice(src.indexOf('ADDRESS_BY_CHAIN'));
-  for (const m of tableBody.matchAll(/^\s{2}(\w+): (BTC|EVM|SOL|SUI|XRP),$/gm)) table[m[1]] = wallets[m[2]];
+  for (const m of tableBody.matchAll(/^\s{2}(\w+): (BTC|EVM|SOL|SUI|XRP|LN),$/gm)) table[m[1]] = wallets[m[2]];
 
   // The coins, each with the chain ids it offers.
   const coins = [];
@@ -115,7 +116,7 @@ const note = (m) => {
 
 const { wallets, chains, table, coins } = parse();
 
-if (Object.keys(wallets).length !== 5) note(`parsed ${Object.keys(wallets).length} wallets, expected 5 - the reader is broken, not the list`);
+if (Object.keys(wallets).length !== 6) note(`parsed ${Object.keys(wallets).length} wallets, expected 6 - the reader is broken, not the list`);
 if (coins.length < 4) note(`parsed only ${coins.length} coins - the reader is broken, not the list`);
 
 // 1. Every offered chain points at the wallet the hand-written table names.
@@ -148,8 +149,13 @@ if (!sol || sol.length !== 32) note('the Solana address is not a 32-byte key');
 if (!/^0x[0-9a-fA-F]{40}$/.test(wallets.EVM)) note('the EVM address is not 20 bytes of hex');
 if (!/^0x[0-9a-fA-F]{64}$/.test(wallets.SUI)) note('the Sui address is not 32 bytes of hex');
 
-// 6. The EVM wallet is for EVM chains only, and Tron appears nowhere.
-for (const id of ['solana', 'bitcoin', 'xrpl', 'sui']) {
+// 6. Lightning sits under Bitcoin, as a Lightning address a wallet
+// resolves itself, never as an on-chain address.
+if (!coins.find((c) => c.id === 'btc')?.networks.includes('lightning')) note('Bitcoin offers no Lightning network');
+if (!/^[a-z0-9._-]+@[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(wallets.LN ?? '')) note('the Lightning address is not of the form name@domain');
+
+// 7. The EVM wallet is for EVM chains only, and Tron appears nowhere.
+for (const id of ['solana', 'bitcoin', 'lightning', 'xrpl', 'sui']) {
   if (table[id] === wallets.EVM) note(`${id} must not share the EVM wallet`);
 }
 // Comments stripped: the note saying why Tron is absent is not the list.

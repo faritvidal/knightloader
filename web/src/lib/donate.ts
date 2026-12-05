@@ -35,13 +35,15 @@ export interface CryptoCoin {
   tile: { color: string; ink: string };
 }
 
-// The five wallets, each written once and shared by the networks below.
+// The six wallets, each written once and shared by the networks below.
 const BTC = 'bc1q078lt57t4n5zq5md3knz3ythum0w78zmjw5eda';
 /** One address for every EVM chain: the same key controls it on all of them. */
 const EVM = '0xFF6726C5bd76C8FD6b6bE7Ea5CEd4621fde5e841';
 const SOL = 'GrTyhSbZVArdaZAr3TqWDrkEGahomLtNZJ41qPLm3dHd';
 const SUI = '0xa76677f71d107c9a957c2d1814b68027cbd4ad9dbf28d911a97fad5d2fc3a414';
 const XRP = 'rwMK2nXqChT4JYWVypMypnpctDcM9jgWmG';
+/** A Lightning address: the donor's wallet asks its domain for an invoice. */
+const LN = 'junkerderprovinz@cake.cash';
 
 const ETHEREUM = { id: 'ethereum', name: 'Ethereum', address: EVM };
 const BASE = { id: 'base', name: 'Base', address: EVM };
@@ -55,7 +57,10 @@ export const CRYPTO_COINS: CryptoCoin[] = [
     symbol: 'BTC',
     name: 'Bitcoin',
     tile: { color: '#f7931a', ink: '#ffffff' },
-    networks: [{ id: 'bitcoin', name: 'Bitcoin', address: BTC }],
+    networks: [
+      { id: 'bitcoin', name: 'Bitcoin', address: BTC },
+      { id: 'lightning', name: 'Lightning', address: LN },
+    ],
   },
   {
     id: 'eth',
@@ -124,6 +129,7 @@ export const CRYPTO_COINS: CryptoCoin[] = [
  */
 export const ADDRESS_BY_CHAIN: Record<string, string> = {
   bitcoin: BTC,
+  lightning: LN,
   ethereum: EVM,
   base: EVM,
   optimism: EVM,

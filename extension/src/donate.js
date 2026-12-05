@@ -7,13 +7,15 @@
 // its own address, so a coin can never be sent over a chain where the address
 // does not exist. A chain without an address is simply absent.
 
-// The five wallets, each written once and shared by the networks below.
+// The six wallets, each written once and shared by the networks below.
 const DONATE_BTC = 'bc1q078lt57t4n5zq5md3knz3ythum0w78zmjw5eda';
 /** One address for every EVM chain: the same key controls it on all of them. */
 const DONATE_EVM = '0xFF6726C5bd76C8FD6b6bE7Ea5CEd4621fde5e841';
 const DONATE_SOL = 'GrTyhSbZVArdaZAr3TqWDrkEGahomLtNZJ41qPLm3dHd';
 const DONATE_SUI = '0xa76677f71d107c9a957c2d1814b68027cbd4ad9dbf28d911a97fad5d2fc3a414';
 const DONATE_XRP = 'rwMK2nXqChT4JYWVypMypnpctDcM9jgWmG';
+/** A Lightning address: the donor's wallet asks its domain for an invoice. */
+const DONATE_LN = 'junkerderprovinz@cake.cash';
 
 const DONATE_ETHEREUM = { id: 'ethereum', name: 'Ethereum', address: DONATE_EVM };
 const DONATE_BASE = { id: 'base', name: 'Base', address: DONATE_EVM };
@@ -24,7 +26,7 @@ const DONATE_SOLANA = { id: 'solana', name: 'Solana', address: DONATE_SOL };
 // Each coin carries its own colour and the ink that holds on it, white wherever
 // white reaches 2:1, which its tile lights up in under the pointer.
 const CRYPTO_COINS = [
-  { id: 'btc', symbol: 'BTC', name: 'Bitcoin', tile: { color: '#f7931a', ink: '#ffffff' }, networks: [{ id: 'bitcoin', name: 'Bitcoin', address: DONATE_BTC }] },
+  { id: 'btc', symbol: 'BTC', name: 'Bitcoin', tile: { color: '#f7931a', ink: '#ffffff' }, networks: [{ id: 'bitcoin', name: 'Bitcoin', address: DONATE_BTC }, { id: 'lightning', name: 'Lightning', address: DONATE_LN }] },
   // Native ETH only. On BNB Smart Chain, ETH is a bridged token.
   { id: 'eth', symbol: 'ETH', name: 'Ethereum', tile: { color: '#627eea', ink: '#ffffff' }, networks: [DONATE_ETHEREUM, DONATE_BASE, DONATE_OPTIMISM] },
   { id: 'usdt', symbol: 'USDT', name: 'Tether', tile: { color: '#26a17b', ink: '#ffffff' }, networks: [DONATE_ETHEREUM, DONATE_BSC, DONATE_SOLANA] },
@@ -51,6 +53,7 @@ const CRYPTO_COINS = [
  */
 const ADDRESS_BY_CHAIN = {
   bitcoin: DONATE_BTC,
+  lightning: DONATE_LN,
   ethereum: DONATE_EVM,
   base: DONATE_EVM,
   optimism: DONATE_EVM,
