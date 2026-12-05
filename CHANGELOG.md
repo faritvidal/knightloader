@@ -36,6 +36,25 @@ release is a fixed download. Once a release is out and is the newest one,
 `stores.yml` sends the extension to the Chrome Web Store, Edge Add-ons and
 Firefox Add-ons and the app to Google Play, each only when it changed.
 
+## [3.0.4] - 2026-12-05
+
+### Added
+
+- **Bitcoin donations can go over Lightning.** In Settings > Info > Donate with
+  crypto, Bitcoin offers Lightning next to its on-chain address. The Lightning
+  address is junkerderprovinz@cake.cash, and any Lightning wallet can pay it,
+  whether you scan the code or paste the address. The browser extension and the
+  Android app show the same choice. Thanks to @yasuoiwakura for asking in
+  [#359](https://github.com/junkerderprovinz/knightloader/issues/359).
+
+### Notes
+
+- **Caddy with `handle_path`.** The reverse proxy section of the docs also
+  shows the Caddy setup that strips the path prefix. It sends the prefix back
+  with `header_up X-Forwarded-Prefix`, so KnightLoader knows where it lives.
+  Thanks to @yasuoiwakura for
+  [#363](https://github.com/junkerderprovinz/knightloader/issues/363).
+
 ## [3.0.3] - 2026-12-04
 
 ### Security
