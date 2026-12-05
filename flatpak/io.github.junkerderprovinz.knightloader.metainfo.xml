@@ -79,6 +79,11 @@
   <content_rating type="oars-1.1"/>
 
   <releases>
+    <release version="3.0.4" date="2026-12-05">
+      <description>
+        <p>Bitcoin donations can go over Lightning, and ddownload downloads with a premium account again. Three fixes cover downloads that finished at once, downloads paused right after they started and downloads caught by a shutdown. The look follows GlimStone 5.0.5.</p>
+      </description>
+    </release>
     <release version="3.0.3" date="2026-12-04">
       <description>
         <p>The DTLS library that comes in with torrent downloads is at 3.1.14, which fixes two reported security flaws.</p>
