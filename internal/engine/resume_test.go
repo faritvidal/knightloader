@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -139,6 +140,64 @@ func TestADownloadRunningAtShutdownCarriesOnAfterARestart(t *testing.T) {
 	}
 	if !bytes.Equal(got, o.data) {
 		t.Errorf("the finished file (%d bytes) is not what the origin served (%d bytes)", len(got), len(o.data))
+	}
+}
+
+// goroutineIn reports whether some goroutine is blocked inside every one of
+// frames, in the state the stack trace names in its header.
+func goroutineIn(state string, frames ...string) bool {
+	buf := make([]byte, 1<<20)
+	n := runtime.Stack(buf, true)
+	for n == len(buf) {
+		buf = make([]byte, 2*len(buf))
+		n = runtime.Stack(buf, true)
+	}
+	for _, g := range strings.Split(string(buf[:n]), "\n\n") {
+		header, _, _ := strings.Cut(g, "\n")
+		if !strings.Contains(header, "["+state) {
+			continue
+		}
+		if !slices.ContainsFunc(frames, func(f string) bool { return !strings.Contains(g, f) }) {
+			return true
+		}
+	}
+	return false
+}
+
+// A transfer the library is still creating when the engine shuts down is
+// kept for the next start like one already running, rather than started
+// after the shutdown has paused the others.
+func TestATransferCreatedAsTheEngineShutsDownCarriesOnAfterARestart(t *testing.T) {
+	t.Parallel()
+	if raceEnabled {
+		t.Skip("gopeed v1.9.3 has internal data races in every real HTTP transfer; see startSlow")
+	}
+	o := newSlowOrigin(t, 16<<20)
+	dir, state := t.TempDir(), t.TempDir()
+	e, err := Open(dir, state, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Create saves the new task, and its record, before it starts the
+	// transfer, so holding the records holds Create there.
+	e.layouts.kept.mu.Lock()
+	e.Start(Job{TaskID: "t1", URL: o.srv.URL + "/big.bin", Conns: 4})
+	waitUntil(t, "Create saving the task", func() bool {
+		return goroutineIn("sync.Mutex.Lock", "(*keptTransfers).note", "(*Downloader).doCreate")
+	})
+	closed := make(chan error)
+	go func() { closed <- e.Close() }()
+	waitUntil(t, "the shutdown waiting", func() bool {
+		return goroutineIn("chan receive", "(*Engine).Close") || goroutineIn("select", "(*Engine).Close")
+	})
+	e.layouts.kept.mu.Unlock()
+	if err := <-closed; err != nil {
+		t.Fatal(err)
+	}
+
+	e, _ = restarted(t, dir, state)
+	if e.restored["t1"] == "" {
+		t.Error("the restarted engine has nothing to carry on for the transfer created during the shutdown")
 	}
 }
 

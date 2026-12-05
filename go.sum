@@ -195,8 +195,8 @@ github.com/jbenet/go-context v0.0.0-20150711004518-d14ea06fba99 h1:BQSFePA1RWJOl
 github.com/jbenet/go-context v0.0.0-20150711004518-d14ea06fba99/go.mod h1:1lJo3i6rXxKeerYnT8Nvf0QmHCRC1n8sfWVwXF2Frvo=
 github.com/jlaffaye/ftp v0.2.4 h1:JqI85DdkfZj8ntaHk8W9U2SC3jNfiPUU70+wtIWmlfE=
 github.com/jlaffaye/ftp v0.2.4/go.mod h1:Y1ZnkzxownGIuX7xQ1mQzzkZ21+DbjVIyeKL/V+IIz4=
-github.com/junkerderprovinz/gopeed v0.0.0-20261114165838-d7e4c5d8e23c h1:wVLTdPWKhgbwbIxthgHBVByn9D0DV8ncgHjOa5p6eow=
-github.com/junkerderprovinz/gopeed v0.0.0-20261114165838-d7e4c5d8e23c/go.mod h1:eKdnery16emlCbVdVZxuHmyX5nR9TkGcgkTfWDTw0hc=
+github.com/junkerderprovinz/gopeed v0.0.0-20261205142419-6974ad6fecca h1:K0IVJKnpvFo0+ru8igODOlv3qyVwxHnqoMdFI36e/K0=
+github.com/junkerderprovinz/gopeed v0.0.0-20261205142419-6974ad6fecca/go.mod h1:eKdnery16emlCbVdVZxuHmyX5nR9TkGcgkTfWDTw0hc=
 github.com/junkerderprovinz/ironwood v0.0.0-20261204000050-1ccf75e01285 h1:tDMESkX+2BEBZUYDsfEUsGESrvGuOmrszUajUdjt9Ks=
 github.com/junkerderprovinz/ironwood v0.0.0-20261204000050-1ccf75e01285/go.mod h1:JN7NP9adl/mqiyZVyDZlPgoDEv/97Fl0GchQSwxt4GM=
 github.com/junkerderprovinz/parleyport v1.4.1 h1:PCsSu6/gxBgckYTSB4s7dzh4uSDLaNpmJfQPVXcAthQ=
