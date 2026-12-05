@@ -2003,7 +2003,7 @@ function renderCrypto() {
       const on = c.id === cryptoCoin.id;
       b.setAttribute('aria-selected', String(on));
       b.classList.toggle('glim-active', on);
-      b.setAttribute('aria-label', `${c.name} (${c.symbol})`);
+      b.setAttribute('aria-label', `${c.symbol}, ${c.name}`);
       b.setAttribute('data-tip', c.name);
       const mark = COIN_MARKS[c.id];
       const ticker = document.createElement('span');

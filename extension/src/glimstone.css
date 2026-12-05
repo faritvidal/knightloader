@@ -1625,7 +1625,7 @@ body {
   padding: var(--space-2) var(--space-6);
   border-radius: var(--radius-pill);
   background: var(--stone-surface3);
-  box-shadow: none;
+  box-shadow: var(--elevation-control);
   color: var(--stone-text-sub);
   font-size: var(--text-meta);
   font-weight: var(--font-weight-medium);
@@ -1643,7 +1643,9 @@ body {
 .glim-crypto-note { margin: 0; font-size: var(--text-meta); color: var(--status-warn-text); text-align: center; }
 
 .glim-crypto-coins { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-4); }
-/* Square, whatever the label shows, with the mark at half the tile. */
+/* Square, whatever the label shows, with the mark at half the tile. Chips and
+   tiles wear the quiet button's fill and edge at rest and the accent's light
+   once chosen, so on the card they read as something to press. */
 .glim-crypto-coins .glim-crypto-tile {
   height: auto;
   aspect-ratio: 1;
@@ -1651,13 +1653,13 @@ body {
   flex-direction: column;
   gap: var(--space-2);
   border-radius: var(--radius-control);
-  background: var(--tile-rest);
-  box-shadow: var(--elevation-tile);
+  background: var(--stone-surface3);
+  box-shadow: var(--elevation-control);
   color: var(--stone-text-sub);
   font-size: var(--text-meta);
   font-weight: var(--font-weight-medium);
 }
-.glim-crypto-coins .glim-crypto-tile svg { width: auto; height: 40%; }
+.glim-crypto-coins .glim-crypto-tile svg { width: auto; height: 50%; }
 /* A coin tile is a brand tile: under the pointer it fills with the coin's own
    colour, which options.js sets as --tile, and its ticker and disc take that
    colour's ink. The disc paints through --mark-ink, which wins over the

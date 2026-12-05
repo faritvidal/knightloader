@@ -64,6 +64,10 @@ Firefox Add-ons and the app to Google Play, each only when it changed.
 - **Downloads caught by a shutdown.** A download KnightLoader was still setting
   up when it stopped kept writing after the stop and had to start over after
   the restart. It carries on where it was.
+- **Coins in the crypto window.** The coins to choose from were hard to tell
+  apart from the window behind them. They stand on raised tiles, and the chosen
+  coin keeps the accent colour, in the browser extension and the Android app
+  too.
 
 ### Notes
 
