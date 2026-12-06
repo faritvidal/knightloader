@@ -369,7 +369,7 @@ describe('the Components card', () => {
     expect(about('age')).toBe('Seals calls for the device they are meant for, with post-quantum keys.');
     expect(version('Yggdrasil').textContent).toBe('0.5.15');
     expect(href('Yggdrasil')).toBe('https://github.com/yggdrasil-network/yggdrasil-go/releases/latest');
-    expect(about('Yggdrasil')).toBe('Used when devices connect directly through your own relay.');
+    expect(about('Yggdrasil')).toBe('Used when devices connect directly, through the project relay or your own.');
   });
 
   it('leaves Yggdrasil and age out of a build that carries neither', async () => {
