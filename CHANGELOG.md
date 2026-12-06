@@ -36,6 +36,40 @@ release is a fixed download. Once a release is out and is the newest one,
 `stores.yml` sends the extension to the Chrome Web Store, Edge Add-ons and
 Firefox Add-ons and the app to Google Play, each only when it changed.
 
+## [3.0.5] - 2026-12-06
+
+### Added
+
+- **Yggdrasil on the project relay.** The members of your group, phones
+  included, link up over Yggdrasil on the project relay and find direct paths
+  to each other, as they already did on a relay of your own. What runs through
+  the relay's Yggdrasil node counts against its limits for bridges, 5 MB/s and
+  2 GB a day per group.
+
+### Improved
+
+- **The Yggdrasil hint names the project relay.** The (i) beside Yggdrasil on
+  the Components card says it connects devices directly on the project relay
+  and on your own.
+
+### Fixed
+
+- **A busy device stays connected.** A device that sent many requests to one
+  that had just gone offline could fill its own queue on the relay with
+  refusals and lose its connection. The refusals only slow it down.
+- **Back sooner after a restart.** An instance that restarts asks the others in
+  its Yggdrasil network for fresh signatures right away, so it is reachable
+  again sooner.
+- **A member who leaves no longer holds up a newcomer.** If a member left the
+  group while it was being asked about a newcomer, the join waited for a 15
+  second timeout, and every newcomer after it waited too. The join goes
+  through right away.
+
+### Notes
+
+- **Update one at a time.** Instances and phones on 3.0.4 keep talking to
+  updated ones.
+
 ## [3.0.4] - 2026-12-05
 
 ### Added

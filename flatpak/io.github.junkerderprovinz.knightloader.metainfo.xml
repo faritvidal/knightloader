@@ -79,6 +79,11 @@
   <content_rating type="oars-1.1"/>
 
   <releases>
+    <release version="3.0.5" date="2026-12-06">
+      <description>
+        <p>Your group links up over Yggdrasil on the project relay too. A device that sends many requests is no longer dropped by the relay, an instance is reachable again sooner after a restart, and a member who leaves no longer holds up a newcomer.</p>
+      </description>
+    </release>
     <release version="3.0.4" date="2026-12-05">
       <description>
         <p>Bitcoin donations can go over Lightning, and ddownload downloads with a premium account again. Three fixes cover downloads that finished at once, downloads paused right after they started and downloads caught by a shutdown. The look follows GlimStone 5.0.5.</p>

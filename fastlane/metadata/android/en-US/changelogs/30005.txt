@@ -1,0 +1,1 @@
+Your group links up over Yggdrasil on the project relay too. A device that sends many requests is no longer dropped by the relay, an instance is reachable again sooner after a restart, and a member who leaves no longer holds up a newcomer.
