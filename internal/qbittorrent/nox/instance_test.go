@@ -16,7 +16,7 @@ import (
 
 func startFake(t *testing.T, mode, profile string) *Instance {
 	t.Helper()
-	in := Start(Options{Binary: fakeBinary(t, mode), Profile: profile})
+	in := Start(Options{Binary: fakeBinary(t, mode), Profile: profile, Logf: t.Logf})
 	t.Cleanup(func() { _ = in.Stop() })
 	return in
 }
@@ -70,6 +70,21 @@ func TestOneThatDiesIsStartedAgain(t *testing.T) {
 	ready(t, in)
 	if st := in.Status(); st.Restarts != 1 || st.State != StateRunning {
 		t.Fatalf("status %+v", st)
+	}
+}
+
+// Outgoing connections take their local port from the ephemeral range (32768
+// up on Linux, 49152 up on Windows and macOS), and one of them can hold the
+// saved port by the time qBittorrent comes back.
+func TestItsPortLiesBelowThePortsOutgoingConnectionsBorrow(t *testing.T) {
+	for range 50 {
+		p, err := pickPort()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if p < 1024 || p >= 32768 {
+			t.Fatalf("picked port %d", p)
+		}
 	}
 }
 

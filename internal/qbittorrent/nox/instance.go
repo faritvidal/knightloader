@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math/rand/v2"
 	"net"
 	"os/exec"
 	"path/filepath"
@@ -373,13 +374,15 @@ func portFree(port int) bool {
 	return true
 }
 
+// pickPort takes a free port below the range every system lends outgoing
+// connections from, so none of them can hold it when qBittorrent starts again.
 func pickPort() (int, error) {
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		return 0, err
+	for range 100 {
+		if p := 20000 + rand.IntN(32768-20000); portFree(p) {
+			return p, nil
+		}
 	}
-	defer ln.Close()
-	return ln.Addr().(*net.TCPAddr).Port, nil
+	return 0, errors.New("no free port between 20000 and 32767 for qBittorrent")
 }
 
 // tail keeps the last few hundred bytes qBittorrent printed, for the reason
