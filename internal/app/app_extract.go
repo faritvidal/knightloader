@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"os"
 	"path/filepath"
 	"slices"
 	"sort"
@@ -163,13 +164,48 @@ func (a *App) extractCandidateLocked(done *core.Task) (*core.Task, string) {
 		}
 	}
 	if first == nil {
-		return nil, ""
+		return a.firstPartOnDiskLocked(key, set)
 	}
 	if _, _, split := extract.SplitPart(first.Name); split && len(set) < 2 {
 		// A single numbered file without siblings is not a split file.
 		return nil, ""
 	}
 	return first, a.setPathLocked(first, len(set))
+}
+
+// firstPartOnDiskLocked finds the volume a set starts at beside its parts when
+// no download in the list holds it, which happens when the package that
+// fetched the first part was removed and a replacement brought the rest. The
+// job belongs to the earliest part in the list. Caller holds a.mu.
+func (a *App) firstPartOnDiskLocked(key string, set []*core.Task) (*core.Task, string) {
+	owner := slices.MinFunc(set, func(x, y *core.Task) int {
+		if volumeBefore(x, y) {
+			return -1
+		}
+		return 1
+	})
+	dir := filepath.Dir(a.fileOfLocked(owner))
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return nil, ""
+	}
+	start := ""
+	for _, e := range entries {
+		name := e.Name()
+		if !e.Type().IsRegular() || !extract.Startable(name) {
+			continue
+		}
+		if k, ok := setKey(name); !ok || k != key {
+			continue
+		}
+		if start == "" || extract.VolumeRank(name) < extract.VolumeRank(start) {
+			start = name
+		}
+	}
+	if start == "" {
+		return nil, ""
+	}
+	return owner, filepath.Join(dir, start)
 }
 
 // volumeBefore orders two parts of one set the way the archive is read.

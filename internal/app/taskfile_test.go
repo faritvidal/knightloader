@@ -1276,3 +1276,33 @@ func TestADeletedDownloadOutsideItsOwnFolderTakesNoFolderWithIt(t *testing.T) {
 		t.Error("a folder outside the folder the task was told to use was removed")
 	}
 }
+
+// A set whose first part is on disk but no longer in the list, because the
+// package that downloaded it was removed and a replacement brought the rest,
+// unpacks from that file.
+func TestASetUnpacksFromAFirstPartThatIsOnlyOnDisk(t *testing.T) {
+	a, base := newRuleApp(t, func(s *settings.Settings, _ string) { s.Extract, s.VerifyChecksums = false, false })
+	movie := bytes.Repeat([]byte("m"), 2500)
+	paths := extracttest.WriteRarSet(t, base, "set", extracttest.RarSet(1024,
+		extracttest.File{Name: "movie.bin", Body: movie},
+	))
+	if len(paths) < 3 {
+		t.Fatalf("the fixture cut %d volumes, want at least 3", len(paths))
+	}
+	stageDone(t, a, "2", "set.part2.rar")
+	stageDone(t, a, "3", "set.part3.rar")
+
+	if err := a.StartExtraction([]string{"3"}); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "the job settling", func() bool {
+		j, ok := jobFor(a, "2")
+		return ok && (j.Status == ExtractDone || j.Status == ExtractFailed)
+	})
+	if j, _ := jobFor(a, "2"); j.Status != ExtractDone {
+		t.Fatalf("the job ended %q (%s), want the set unpacked", j.Status, j.Error)
+	}
+	if got, err := os.ReadFile(filepath.Join(base, "set", "movie.bin")); err != nil || !bytes.Equal(got, movie) {
+		t.Errorf("movie.bin came out as %d bytes, %v", len(got), err)
+	}
+}
