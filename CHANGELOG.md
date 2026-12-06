@@ -64,6 +64,12 @@ Firefox Add-ons and the app to Google Play, each only when it changed.
   group while it was being asked about a newcomer, the join waited for a 15
   second timeout, and every newcomer after it waited too. The join goes
   through right away.
+- **A multipart RAR unpacks when its first part is no longer in the list.** If
+  the package that downloaded the first part was removed and a replacement
+  brought the other parts into the same folder, KnightLoader called the set
+  "not an archive". It finds the first part on disk beside the others and
+  unpacks the set. Thanks to @MueChris82 for
+  [#369](https://github.com/junkerderprovinz/knightloader/issues/369).
 
 ### Notes
 
