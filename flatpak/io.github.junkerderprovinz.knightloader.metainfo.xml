@@ -79,6 +79,11 @@
   <content_rating type="oars-1.1"/>
 
   <releases>
+    <release version="3.0.6" date="2026-12-06">
+      <description>
+        <p>The built-in qBittorrent comes back after a crash on the first try.</p>
+      </description>
+    </release>
     <release version="3.0.5" date="2026-12-06">
       <description>
         <p>Your group links up over Yggdrasil on the project relay too. A device that sends many requests is no longer dropped by the relay, an instance is reachable again sooner after a restart, a member who leaves no longer holds up a newcomer, and a multipart RAR unpacks even when its first part is no longer in the list.</p>

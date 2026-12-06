@@ -36,6 +36,17 @@ release is a fixed download. Once a release is out and is the newest one,
 `stores.yml` sends the extension to the Chrome Web Store, Edge Add-ons and
 Firefox Add-ons and the app to Google Play, each only when it changed.
 
+## [3.0.6] - 2026-12-06
+
+### Fixed
+
+- **qBittorrent comes back after a crash on the first try.** KnightLoader took
+  qBittorrent's port from the range the system also lends to outgoing
+  connections, so one of its own connections could hold that port while
+  qBittorrent was down, and the next start failed once before it moved to
+  another port. The port comes from 20000 to 32767, which outgoing connections
+  never use.
+
 ## [3.0.5] - 2026-12-06
 
 ### Added
