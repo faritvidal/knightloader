@@ -1300,6 +1300,7 @@ Instances of this version refuse a relay call that is not stamped against being 
 - **A busy device stays connected.** A device that sent many requests to one that had just gone offline could fill its own queue on the relay with refusals and lose its connection. The refusals only slow it down.
 - **Back sooner after a restart.** An instance that restarts asks the others in its Yggdrasil network for fresh signatures right away, so it is reachable again sooner.
 - **A member who leaves no longer holds up a newcomer.** If a member left the group while it was being asked about a newcomer, the join waited for a 15 second timeout, and every newcomer after it waited too. The join goes through right away.
+- **A multipart RAR unpacks when its first part is no longer in the list.** If the package that downloaded the first part was removed and a replacement brought the other parts into the same folder, KnightLoader called the set "not an archive". It finds the first part on disk beside the others and unpacks the set. Thanks to @MueChris82 for the report and the steps to reproduce it in [#369](https://github.com/junkerderprovinz/knightloader/issues/369).
 
 ## 📋 Notes
 
@@ -2438,6 +2439,7 @@ Instances of this version refuse a relay call that is not stamped against being 
 - **A busy device stays connected.** A device that sent many requests to one that had just gone offline could fill its own queue on the relay with refusals and lose its connection. The refusals only slow it down.
 - **Back sooner after a restart.** An instance that restarts asks the others in its Yggdrasil network for fresh signatures right away, so it is reachable again sooner.
 - **A member who leaves no longer holds up a newcomer.** If a member left the group while it was being asked about a newcomer, the join waited for a 15 second timeout, and every newcomer after it waited too. The join goes through right away.
+- **A multipart RAR unpacks when its first part is no longer in the list.** If the package that downloaded the first part was removed and a replacement brought the other parts into the same folder, KnightLoader called the set "not an archive". It finds the first part on disk beside the others and unpacks the set. Thanks to @MueChris82 for the report and the steps to reproduce it in [#369](https://github.com/junkerderprovinz/knightloader/issues/369).
 
 ## 📋 Notes
 
