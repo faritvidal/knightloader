@@ -13,7 +13,7 @@ require (
 	github.com/dop251/goja v0.0.0-20261203221755-2444fb574d84
 	github.com/dsnet/compress v0.0.2-0.20230904184137-39efe44ab707
 	github.com/jlaffaye/ftp v0.2.4
-	github.com/junkerderprovinz/parleyport v1.4.8
+	github.com/junkerderprovinz/parleyport v1.4.9
 	github.com/klauspost/compress v1.20.5
 	github.com/modelcontextprotocol/go-sdk v1.9.0
 	github.com/nwaples/rardecode/v2 v2.4.6
@@ -48,7 +48,6 @@ require (
 	github.com/cloudflare/circl v1.6.3 // indirect
 	github.com/coreos/go-oidc/v3 v3.22.0 // indirect
 	github.com/cyphar/filepath-securejoin v0.6.1 // indirect
-	github.com/davecgh/go-spew v1.1.2-0.20180830191138-d8f796af33cc // indirect
 	github.com/dlclark/regexp2/v2 v2.11.0 // indirect
 	github.com/dop251/goja_nodejs v0.0.0-20240728170619-29b559befffc // indirect
 	github.com/dustin/go-humanize v1.1.0 // indirect
@@ -78,9 +77,9 @@ require (
 	github.com/icholy/digest v1.2.0 // indirect
 	github.com/imroc/req/v3 v3.61.0 // indirect
 	github.com/jbenet/go-context v0.0.0-20150711004518-d14ea06fba99 // indirect
-	github.com/junkerderprovinz/ironwood v0.0.0-20261205154333-0f3b27212df6 // indirect
-	github.com/junkerderprovinz/yggdrasil-go v0.5.16-0.20261204003708-324425816798 // indirect
-	github.com/junkerderprovinz/yggstack v0.0.0-20261205015839-ecb745d562d1 // indirect
+	github.com/junkerderprovinz/ironwood v0.0.0-20261205173028-d719156ed138 // indirect
+	github.com/junkerderprovinz/yggdrasil-go v0.5.16-0.20261205173846-3dd8905ccb0d // indirect
+	github.com/junkerderprovinz/yggstack v0.0.0-20261205174214-d93c1f39d1b9 // indirect
 	github.com/kevinburke/ssh_config v1.2.0 // indirect
 	github.com/klauspost/cpuid/v2 v2.3.0 // indirect
 	github.com/klauspost/pgzip v1.2.6 // indirect

@@ -701,59 +701,59 @@
     },
     {
         "type": "file",
-        "url": "https://proxy.golang.org/github.com/junkerderprovinz/ironwood/@v/v0.0.0-20261205154333-0f3b27212df6.mod",
+        "url": "https://proxy.golang.org/github.com/junkerderprovinz/ironwood/@v/v0.0.0-20261205173028-d719156ed138.mod",
         "sha256": "d8590aae88af0a1f29b852220e8b1e5715e40452e0c55cc233a711583ae6050c",
         "dest": "gomod/github.com/junkerderprovinz/ironwood/@v",
-        "dest-filename": "v0.0.0-20261205154333-0f3b27212df6.mod"
+        "dest-filename": "v0.0.0-20261205173028-d719156ed138.mod"
     },
     {
         "type": "file",
-        "url": "https://proxy.golang.org/github.com/junkerderprovinz/ironwood/@v/v0.0.0-20261205154333-0f3b27212df6.zip",
-        "sha256": "459e4e75fd055872704a06f162f51160b0ccacdcc198b4b870be95dd88d9ac50",
+        "url": "https://proxy.golang.org/github.com/junkerderprovinz/ironwood/@v/v0.0.0-20261205173028-d719156ed138.zip",
+        "sha256": "a787155bb3db359e4681192430d9a52a085c4472e52bf1265ef04472e07e8cef",
         "dest": "gomod/github.com/junkerderprovinz/ironwood/@v",
-        "dest-filename": "v0.0.0-20261205154333-0f3b27212df6.zip"
+        "dest-filename": "v0.0.0-20261205173028-d719156ed138.zip"
     },
     {
         "type": "file",
-        "url": "https://proxy.golang.org/github.com/junkerderprovinz/parleyport/@v/v1.4.8.mod",
-        "sha256": "98e81d439466438b5ff425e4255809d5ef590020b5f1a2c6a3e4450b6311b425",
+        "url": "https://proxy.golang.org/github.com/junkerderprovinz/parleyport/@v/v1.4.9.mod",
+        "sha256": "004579c9065f672e1042d0316fd5e24381cd4d61b63d2393a30dbdf1fdf167e3",
         "dest": "gomod/github.com/junkerderprovinz/parleyport/@v",
-        "dest-filename": "v1.4.8.mod"
+        "dest-filename": "v1.4.9.mod"
     },
     {
         "type": "file",
-        "url": "https://proxy.golang.org/github.com/junkerderprovinz/parleyport/@v/v1.4.8.zip",
-        "sha256": "6893a6d17c7cf4cc4443e0a53a10a082c5a6e00fd14da8d96496d644411e1004",
+        "url": "https://proxy.golang.org/github.com/junkerderprovinz/parleyport/@v/v1.4.9.zip",
+        "sha256": "b422f40f8c477b713105751df70e5252bad23c9aff867b7bcb0757b18e5ada32",
         "dest": "gomod/github.com/junkerderprovinz/parleyport/@v",
-        "dest-filename": "v1.4.8.zip"
+        "dest-filename": "v1.4.9.zip"
     },
     {
         "type": "file",
-        "url": "https://proxy.golang.org/github.com/junkerderprovinz/yggdrasil-go/@v/v0.5.16-0.20261204003708-324425816798.mod",
-        "sha256": "46e042b9a9979685df4a707fb5669501e9b29d2a1262ee55150f3f9f2947cbbb",
+        "url": "https://proxy.golang.org/github.com/junkerderprovinz/yggdrasil-go/@v/v0.5.16-0.20261205173846-3dd8905ccb0d.mod",
+        "sha256": "f2b502988cf025d5ae4a42999966418c58805f06f090eb2e95ed1520a7e5145f",
         "dest": "gomod/github.com/junkerderprovinz/yggdrasil-go/@v",
-        "dest-filename": "v0.5.16-0.20261204003708-324425816798.mod"
+        "dest-filename": "v0.5.16-0.20261205173846-3dd8905ccb0d.mod"
     },
     {
         "type": "file",
-        "url": "https://proxy.golang.org/github.com/junkerderprovinz/yggdrasil-go/@v/v0.5.16-0.20261204003708-324425816798.zip",
-        "sha256": "762c343155b99e891f69f5745a59d80ab629dbc369f6a3679412b081ca9e254f",
+        "url": "https://proxy.golang.org/github.com/junkerderprovinz/yggdrasil-go/@v/v0.5.16-0.20261205173846-3dd8905ccb0d.zip",
+        "sha256": "6c90fd59a5711bc115121dd9b11c17fba31cb22f5b634069fdcc64ac3f0a5504",
         "dest": "gomod/github.com/junkerderprovinz/yggdrasil-go/@v",
-        "dest-filename": "v0.5.16-0.20261204003708-324425816798.zip"
+        "dest-filename": "v0.5.16-0.20261205173846-3dd8905ccb0d.zip"
     },
     {
         "type": "file",
-        "url": "https://proxy.golang.org/github.com/junkerderprovinz/yggstack/@v/v0.0.0-20261205015839-ecb745d562d1.mod",
-        "sha256": "64f23d80f02add02459605315cd98941f54bba1796db10d2f5a962ceb1b83d2a",
+        "url": "https://proxy.golang.org/github.com/junkerderprovinz/yggstack/@v/v0.0.0-20261205174214-d93c1f39d1b9.mod",
+        "sha256": "d2d55819405976524bb26b34a1ba3b125fbe8a80ebdbe163f95804dc32e1e87d",
         "dest": "gomod/github.com/junkerderprovinz/yggstack/@v",
-        "dest-filename": "v0.0.0-20261205015839-ecb745d562d1.mod"
+        "dest-filename": "v0.0.0-20261205174214-d93c1f39d1b9.mod"
     },
     {
         "type": "file",
-        "url": "https://proxy.golang.org/github.com/junkerderprovinz/yggstack/@v/v0.0.0-20261205015839-ecb745d562d1.zip",
-        "sha256": "58119c4b4ca1477cdecab8a4e18abdead4685dda34556eaba93aea1e2035e428",
+        "url": "https://proxy.golang.org/github.com/junkerderprovinz/yggstack/@v/v0.0.0-20261205174214-d93c1f39d1b9.zip",
+        "sha256": "a0674ac6822c481b4655956e7608b60560bf8e3d52d1512ea987a084ac2ea32b",
         "dest": "gomod/github.com/junkerderprovinz/yggstack/@v",
-        "dest-filename": "v0.0.0-20261205015839-ecb745d562d1.zip"
+        "dest-filename": "v0.0.0-20261205174214-d93c1f39d1b9.zip"
     },
     {
         "type": "file",
