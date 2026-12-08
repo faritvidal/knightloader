@@ -28,6 +28,7 @@
       "wordlist.js",
       "phrase.js",
       "relay.js",
+      "relay-offscreen.js",
       "group.js",
       "cnl.js",
       "i18n-capture.js",

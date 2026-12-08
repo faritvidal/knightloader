@@ -14,6 +14,7 @@ if (typeof importScripts === 'function') {
     'wordlist.js',
     'phrase.js',
     'relay.js',
+    'relay-offscreen.js',
     'group.js',
     'cnl.js',
     'i18n-capture.js',
@@ -303,6 +304,10 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (msg?.type === 'knightloader-clip-refused' && fromPage) {
     void clipRefused();
   }
+  if (msg?.type === 'knightloader-offscreen-ready' && fromPage) {
+    void clipState().then(({ on }) => sendResponse({ clip: on }));
+    return true;
+  }
   // From the settings page once the phrase is in, and from either page once
   // the browser granted the access.
   if (msg?.type === 'knightloader-signins' && fromPage) {
@@ -588,15 +593,10 @@ function applyClip() {
 
 async function startClipReader() {
   if (chrome.offscreen) {
-    try {
-      await chrome.offscreen.createDocument({
-        url: 'offscreen.html',
-        reasons: ['CLIPBOARD'],
-        justification: 'Reads the clipboard while the clipboard watch is on, to send copied links.',
-      });
-    } catch {
-      // There is one already; a browser allows only one per extension.
-    }
+    // A document created here asks for the switch itself (offscreen.js); one
+    // that is already open for a relay socket gets told.
+    await syncOffscreen();
+    tellOffscreenClip(true);
     return;
   }
   if (stopClipPoller || typeof document === 'undefined') return;
@@ -618,15 +618,16 @@ async function startClipReader() {
 
 async function stopClipReader() {
   if (chrome.offscreen) {
-    try {
-      await chrome.offscreen.closeDocument();
-    } catch {
-      // None was open.
-    }
+    tellOffscreenClip(false);
+    await syncOffscreen();
     return;
   }
   stopClipPoller?.();
   stopClipPoller = null;
+}
+
+function tellOffscreenClip(on) {
+  chrome.runtime.sendMessage({ type: 'knightloader-clip-switch', on }).catch(() => {});
 }
 
 /** The browser stopped handing out the clipboard. The switch goes off and the

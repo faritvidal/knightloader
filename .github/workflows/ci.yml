@@ -486,6 +486,9 @@ jobs:
       - name: Relay address
         run: node extension/check-relay-address.mjs
 
+      - name: Relay socket
+        run: node extension/check-relay-socket.mjs
+
       - name: Member refusals
         run: node extension/check-member-refusals.mjs
 

@@ -255,6 +255,12 @@ async function relaySealCall(frameKey, requestId, target, method, path, body, fr
   return { sealed, asked: relayFromBase64(sealed) };
 }
 
+/** The socket a session talks through: the offscreen document's in Chromium's
+ *  service worker (relay-offscreen.js), a plain WebSocket everywhere else. */
+function openRelaySocket(url) {
+  return typeof relaySocketBridge === 'function' ? relaySocketBridge(url) : new WebSocket(url);
+}
+
 /**
  * relaySession opens one socket, joins the group, calls `work` with
  * { siblings, call } and closes again, resolving with what `work` returns.
@@ -269,7 +275,7 @@ async function relaySession({ url, key, frameKey, selfId, memberId, memberKey, s
   const socket = await new Promise((resolve, reject) => {
     let ws;
     try {
-      ws = new WebSocket(url);
+      ws = openRelaySocket(url);
     } catch (e) {
       reject(Object.assign(e instanceof Error ? e : new Error(String(e)), { code: 'relay-unreachable' }));
       return;

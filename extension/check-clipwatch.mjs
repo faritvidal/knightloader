@@ -116,7 +116,7 @@ function background({ stopAnswer = false, alarms = new Map() } = {}) {
   const store = { clipWatch: true, clipWatcherId: 'ext-test' };
   const calls = [];
   const chrome = {
-    runtime: { onInstalled: event(), onMessage: event(), onStartup: event(), onConnect: event(), getURL: (p) => `chrome-extension://test/${p}`, getManifest: () => ({}) },
+    runtime: { onInstalled: event(), onMessage: event(), onStartup: event(), onConnect: event(), getURL: (p) => `chrome-extension://test/${p}`, getManifest: () => ({}), sendMessage: async () => {} },
     storage: {
       onChanged: event(),
       local: {
@@ -181,6 +181,22 @@ function background({ stopAnswer = false, alarms = new Map() } = {}) {
     const body = JSON.parse(sent.body);
     if (body.links !== 'https://files.example/a') fail(`the instance received ${JSON.stringify(body.links)}, want the link alone`);
   }
+}
+
+// The offscreen document asks on load whether to read the clipboard, since it
+// may have been opened for a relay socket alone.
+{
+  const { chrome, store } = background();
+  const ask = () =>
+    new Promise((resolve) => {
+      for (const f of chrome.runtime.onMessage.listeners) f({ type: 'knightloader-offscreen-ready' }, { url: 'chrome-extension://test/offscreen.html' }, resolve);
+      setTimeout(() => resolve('no answer'), 50);
+    });
+  store.clipWatch = false;
+  const off = await ask();
+  store.clipWatch = true;
+  const on = await ask();
+  if (off?.clip !== false || on?.clip !== true) fail(`the offscreen document was told ${JSON.stringify(off)} with the watch off and ${JSON.stringify(on)} with it on`);
 }
 
 {
