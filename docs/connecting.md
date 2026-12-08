@@ -286,9 +286,9 @@ name, and a whitelist of one would stop issuing a certificate for it the moment
 you switch, so those clients fail in the handshake instead of moving across.
 Run both names for as long as anything still dials the old one, then drop it.
 
-Older releases came with a relay image of their own,
-`ghcr.io/junkerderprovinz/knightloader-relay`. ParleyPort took its place and
-reads the same `KL_RELAY_…` settings, so switching the image is all it takes.
+Older releases came with a relay image of their own, which is no longer
+published. ParleyPort took its place and reads the same `KL_RELAY_…` settings,
+so pointing that container at `junkerderprovinz/parleyport` is all it takes.
 Only the certificate folder moves, from `/var/lib/knightloader-relay/certs` to
 `/var/lib/parleyport/certs`: mount your volume there, or ParleyPort simply
 fetches a new certificate.

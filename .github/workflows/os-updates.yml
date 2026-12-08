@@ -15,7 +15,7 @@ jobs:
       packages: write
     uses: junkerderprovinz/junkerderprovinz/.github/workflows/os-updates.yml@6ccdb3be1ee9d7f406081a4d768baeca4c06e639 # main
     with:
-      images: knightloader knightloader-relay
+      images: knightloader
       dockerhub-user: ${{ vars.DOCKERHUB_USERNAME }}
     secrets:
       DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
