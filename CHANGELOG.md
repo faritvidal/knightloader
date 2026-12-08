@@ -36,6 +36,21 @@ release is a fixed download. Once a release is out and is the newest one,
 `stores.yml` sends the extension to the Chrome Web Store, Edge Add-ons and
 Firefox Add-ons and the app to Google Play, each only when it changed.
 
+## [3.0.7] - 2026-12-08
+
+### Fixed
+
+- **Brave starts with a VPN extension installed.** Since 1.98, Brave crashes
+  the whole browser when a WebSocket opened by an extension's service worker is
+  asked to log in, with a 401 from a server or a 407 from a proxy
+  ([brave/brave-browser#60118](https://github.com/brave/brave-browser/issues/60118)).
+  VPN extensions such as Proton VPN route traffic through a proxy like that,
+  and a browser in a group connects to the relay every time it starts, so Brave
+  crashed on every start. In Chrome and Brave the extension now opens the relay
+  connection from its offscreen document, where a login request only fails that
+  connection. Thanks to @yasuoiwakura for the report and the crash details in
+  [#370](https://github.com/junkerderprovinz/knightloader/issues/370).
+
 ## [3.0.6] - 2026-12-06
 
 ### Fixed
