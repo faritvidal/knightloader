@@ -43,3 +43,15 @@ func TestTheInstallerFetchesEveryComponent(t *testing.T) {
 		t.Fatalf("the installer fetches %s, want %s", got, want)
 	}
 }
+
+// An administrator who types their credentials in for someone else runs the
+// installer as themselves, and the data folder it would fetch into is theirs.
+func TestTheInstallerLeavesTheComponentsToTheFirstStartUnderSomeoneElsesAccount(t *testing.T) {
+	prev := runsAsSessionUser
+	t.Cleanup(func() { runsAsSessionUser = prev })
+	runsAsSessionUser = func() bool { return false }
+
+	if got := components(t.TempDir()); len(got) != 0 {
+		t.Errorf("the installer fetches %d components into another account's folder", len(got))
+	}
+}

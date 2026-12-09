@@ -123,8 +123,13 @@ func main() {
 
 // components are fetched with the app's own code, into the data folder of the
 // person installing, so the first start finds them as copies it fetched
-// itself and keeps them current.
+// itself and keeps them current. Under an administrator's account the data
+// folder is theirs, which the program never reads, so the first start fetches
+// them instead.
 func components(dataDir string) []pommelporter.Component {
+	if !runsAsSessionUser() {
+		return nil
+	}
 	var out []pommelporter.Component
 	for _, c := range desktopdata.Components(dataDir) {
 		fetch := c.Fetch
