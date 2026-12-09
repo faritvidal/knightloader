@@ -446,3 +446,42 @@ func TestStageRejectsADatabaseFromANewerSchema(t *testing.T) {
 		t.Errorf("a restore was staged anyway: %v", err)
 	}
 }
+
+// A staged copy that could not be removed after its restore must not be
+// applied again at the next start-up, which would undo everything changed
+// since.
+func TestARestoreWhoseStagedCopyStaysIsNotAppliedAgain(t *testing.T) {
+	dbPath := filepath.Join(t.TempDir(), "knightloader.db")
+	buildDB(t, dbPath)
+	snap := snapshotDB(t, dbPath)
+	var archive bytes.Buffer
+	if err := Build(&archive, testManifest(), testSettingsJSON(t), snap, nil); err != nil {
+		t.Fatal(err)
+	}
+	dataDir := t.TempDir()
+	if _, err := Stage(dataDir, archive.Bytes(), "v1.2.3", nil); err != nil {
+		t.Fatal(err)
+	}
+
+	removeStaged = func(string) error { return errors.New("the file is in use") }
+	applied, _, err := ApplyPending(dataDir, nil)
+	removeStaged = os.RemoveAll
+	if !applied || err == nil {
+		t.Fatalf("applied=%v err=%v; want it applied, with the leftover reported", applied, err)
+	}
+
+	live := filepath.Join(dataDir, "settings.json")
+	if err := os.WriteFile(live, []byte(`{"changed":"since the restore"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	applied, _, err = ApplyPending(dataDir, nil)
+	if err != nil || applied {
+		t.Fatalf("next start-up: applied=%v err=%v; want nothing applied", applied, err)
+	}
+	if b, _ := os.ReadFile(live); string(b) != `{"changed":"since the restore"}` {
+		t.Errorf("settings.json is %s; the restore was applied a second time", b)
+	}
+	if _, err := os.Stat(filepath.Join(dataDir, pendingDirName)); !os.IsNotExist(err) {
+		t.Errorf("the leftover staged copy is still there: %v", err)
+	}
+}
