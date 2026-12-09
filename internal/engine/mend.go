@@ -303,8 +303,9 @@ func (e *Engine) mendRun(ctx context.Context, taskID string, m *mend, ended chan
 	}
 }
 
-// keepMend writes the record of the transfer behind taskID's failed mend, as
-// a pause, so a restart carries it on as well. The library's layout still has
+// keepMend writes the record of the transfer behind taskID's mend, as a
+// pause, so a restart carries it on as well. The library calls the transfer
+// finished and keeps no record of it. The library's layout still has
 // the ranges the mend has fetched since as missing, so the record claims no
 // byte that is not on disk; after a restart they are fetched once more.
 func (e *Engine) keepMend(taskID string) {
@@ -621,20 +622,23 @@ func (e *Engine) userAgent() string {
 }
 
 // pauseMend stops a mend under way and reports whether taskID had one. What
-// was fetched stays, and resumeMend carries on from there. A failed mend is
+// was fetched stays, and resumeMend carries on from there; the record a
+// restart carries on from is written as for a failed mend. A failed mend is
 // not under way: it waits for the task's next start, which a pause reaches
 // through markStart while takeUpMend checks the new link.
 func (e *Engine) pauseMend(taskID string) bool {
 	e.mu.Lock()
-	defer e.mu.Unlock()
 	m := e.mends[taskID]
 	if m == nil || m.failed {
+		e.mu.Unlock()
 		return false
 	}
 	if m.cancel != nil {
 		m.cancel()
 		m.cancel = nil
 	}
+	e.mu.Unlock()
+	e.keepMend(taskID)
 	return true
 }
 

@@ -96,6 +96,9 @@ func (e *Engine) holdMend(taskID string) bool {
 	ended := m.ended
 	e.mu.Unlock()
 	<-ended
+	// Release moves the record along with the file, and a release without
+	// resume leaves the mend stopped.
+	e.keepMend(taskID)
 	return true
 }
 

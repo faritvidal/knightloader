@@ -2,6 +2,7 @@ package engine
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"net"
@@ -826,5 +827,63 @@ func TestAMendThatFindsTheFileChangedKeepsNothing(t *testing.T) {
 	}
 	if kept, _ := filepath.Glob(filepath.Join(state, "*.json")); len(kept) != 0 {
 		t.Errorf("the state folder still holds %d records", len(kept))
+	}
+}
+
+// A mend still under way when it is paused or the engine shuts down keeps the
+// transfer for after a restart, as a failed one does: the library calls the
+// transfer finished, so nothing else writes its record.
+func TestAMendStoppedBeforeARestartCarriesOnAfterIt(t *testing.T) {
+	t.Parallel()
+	for name, stop := range map[string]func(e *Engine, u *updates, taskID string){
+		"a pause": func(e *Engine, u *updates, taskID string) {
+			e.Pause(taskID)
+			waitUntil(t, "the mend stopping", func() bool { return !mendRunning(e, taskID) })
+		},
+		"a shutdown": func(*Engine, *updates, string) {},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			if raceEnabled {
+				t.Skip("gopeed v1.9.3 has internal data races in every real HTTP transfer; see startSlow")
+			}
+			o := newSlowOrigin(t, 16<<20)
+			dir, state := t.TempDir(), t.TempDir()
+			relinking := make(chan struct{}, 1)
+			j := Job{TaskID: "t1", URL: o.srv.URL + "/big.bin?link=1", Conns: 4, Relink: func(ctx context.Context) (string, error) {
+				select {
+				case relinking <- struct{}{}:
+				default:
+				}
+				<-ctx.Done()
+				return "", ctx.Err()
+			}}
+			u := &updates{}
+			e, err := Open(dir, state, u.add)
+			if err != nil {
+				t.Fatal(err)
+			}
+			e.Start(j)
+			waitUntil(t, "the first megabyte", func() bool { return u.loaded() >= 1<<20 })
+			o.status.Store(http.StatusForbidden)
+			o.srv.CloseClientConnections()
+			select {
+			case <-relinking:
+			case <-time.After(30 * time.Second):
+				t.Fatal("the mend never asked for a fresh link")
+			}
+			file := u.last().File
+			stop(e, u, j.TaskID)
+			if err := e.Close(); err != nil {
+				t.Fatal(err)
+			}
+
+			e, u = restarted(t, dir, state)
+			if !e.Resumes(j.TaskID, file) {
+				t.Fatal("the restarted engine does not carry on with the mended download's file")
+			}
+			j.Relink = nil
+			carriedOnFrom(t, o, e, u, j, file)
+		})
 	}
 }
