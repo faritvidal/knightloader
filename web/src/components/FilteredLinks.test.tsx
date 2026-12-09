@@ -105,3 +105,15 @@ it('shows a held video once for its whole family', async () => {
   const call = vi.mocked(fetch).mock.calls.find(([url]) => url === '/api/collector/filtered/restore')!;
   expect(JSON.parse(String(call[1]!.body))).toEqual({ ids: ['video'] });
 });
+
+it('clears a long held list in requests short enough for a proxy, each id once', async () => {
+  const rows = Array.from({ length: 500 }, (_, i) => ({ ...held(i), id: (0x1000000000000000 + i).toString(16) }));
+  await renderHeld(rows as Task[]);
+  const clear = [...host.querySelectorAll('button')].find((b) => b.textContent === 'Clear')!;
+  await act(async () => clear.click());
+  const urls = vi.mocked(fetch).mock.calls.map(([url]) => String(url));
+  expect(urls.length).toBeGreaterThan(1);
+  for (const url of urls) expect(url.length).toBeLessThan(4096);
+  const sent = urls.flatMap((url) => new URL(url, 'http://kl.test').searchParams.get('ids')!.split(','));
+  expect(sent.sort()).toEqual(rows.map((r) => r.id).sort());
+});
