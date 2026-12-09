@@ -38,9 +38,10 @@ type slowOrigin struct {
 	// servers behind a hoster's fresh links do.
 	dated atomic.Bool
 
-	mu     sync.Mutex
-	ranges []string
-	agents []string
+	mu      sync.Mutex
+	ranges  []string
+	agents  []string
+	cookies []string
 	// gate, when set, holds every request for the first byte alone, the
 	// probe a carried-on start sends, until it is closed or the probe's
 	// client gives up.
@@ -55,6 +56,7 @@ func newSlowOrigin(t *testing.T, size int) *slowOrigin {
 		o.mu.Lock()
 		o.ranges = append(o.ranges, r.Header.Get("Range"))
 		o.agents = append(o.agents, r.UserAgent())
+		o.cookies = append(o.cookies, r.Header.Get("Cookie"))
 		gate := o.gate
 		o.mu.Unlock()
 		if gate != nil && r.Header.Get("Range") == "bytes=0-0" {

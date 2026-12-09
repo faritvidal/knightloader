@@ -160,6 +160,9 @@ func (e *Engine) WatchReadings(f func(map[string]torrents.Reading)) {
 	e.watch = f
 }
 
+// libraryRunning is the download library's own cap on running tasks.
+const libraryRunning = 1 << 16
+
 // newDownloaderMu is held around download.NewDownloader, which sets a zerolog
 // package variable on every call, so two engines built at once would race.
 var newDownloaderMu sync.Mutex
@@ -200,11 +203,12 @@ func Open(dir, stateDir string, onUpdate func(taskID string, u core.Update)) (*E
 	if err := d.Setup(); err != nil {
 		return nil, err
 	}
-	// Setup reloads the stored config, overriding the values above. Raise
-	// Gopeed's own concurrency cap afterwards so the app's scheduler alone
-	// decides what runs.
-	if sc, err := d.GetConfig(); err == nil && sc.MaxRunning < 64 {
-		sc.MaxRunning = 64
+	// Setup reloads the stored config, overriding the values above. The
+	// library's own cap goes far above what the app's scheduler starts, forced
+	// downloads included, since at the cap the library queues new tasks and
+	// pauses running ones on its own.
+	if sc, err := d.GetConfig(); err == nil && sc.MaxRunning < libraryRunning {
+		sc.MaxRunning = libraryRunning
 		_ = d.PutConfig(sc)
 	}
 	e := &Engine{
@@ -405,18 +409,27 @@ const closeGrace = 10 * time.Second
 
 // keepRunning pauses every HTTP transfer still running and waits, for up to
 // keepWait, until the library has saved each pause, which writes the record
-// the next start carries on from (see resume.go). The library's own Close
-// pauses them as well, but saves those pauses after its store has closed.
+// the next start carries on from (see resume.go), and writes that record for
+// every mend. The library's own Close pauses them as well, but saves those
+// pauses after its store has closed.
 func (e *Engine) keepRunning() {
 	if e.layouts.kept == nil {
 		return
 	}
-	var gids []string
+	var gids, mending []string
 	e.mu.Lock()
 	for _, gid := range e.toGopeed {
 		gids = append(gids, gid)
 	}
+	for id := range e.mends {
+		mending = append(mending, id)
+	}
 	e.mu.Unlock()
+	// A mended transfer is finished as far as the library goes, so it
+	// pauses nothing for it.
+	for _, id := range mending {
+		e.keepMend(id)
+	}
 	if len(gids) == 0 {
 		return
 	}

@@ -179,3 +179,50 @@ func TestAPausedDownloadMovedToAnotherFolderCarriesOnAfterARestart(t *testing.T)
 		})
 	}
 }
+
+// A start paused while its link resolves has no transfer yet, but its folder
+// can still move, and the resume downloads into the new one.
+func TestAStartPausedWhileResolvingFollowsItsFolder(t *testing.T) {
+	if raceEnabled {
+		t.Skip("gopeed v1.9.3 has internal data races in every real HTTP transfer; see startSlow")
+	}
+	body := bytes.Repeat([]byte("moved "), 1000)
+	o := newGatedOrigin(t, body)
+	u := &updates{}
+	base := t.TempDir()
+	from, to := filepath.Join(base, "Package"), filepath.Join(base, "Renamed")
+	e, err := New(base, u.add)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { e.Close() })
+	e.Start(Job{TaskID: "t1", URL: o.url, Conns: 1, Dir: from})
+	waitUntil(t, "the start resolving", func() bool {
+		e.mu.Lock()
+		defer e.mu.Unlock()
+		return e.starting["t1"] != nil
+	})
+	e.Pause("t1")
+	o.open()
+	startOver(t, e)
+
+	if !e.Hold("t1") {
+		t.Fatal("the paused start was not held, so nothing tells it where its folder went")
+	}
+	if err := os.MkdirAll(from, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(from, to); err != nil {
+		t.Fatal(err)
+	}
+	e.Release("t1", moveInto(from, to), false)
+	e.Resume("t1")
+	waitUntil(t, "the resumed download finishing", func() bool { return u.last().Status == core.StatusDone })
+
+	if got, err := os.ReadFile(filepath.Join(to, "f.bin")); err != nil || !bytes.Equal(got, body) {
+		t.Errorf("the download is not in the renamed folder (%v)", err)
+	}
+	if _, err := os.Stat(from); err == nil {
+		t.Error("the resume made the old folder again")
+	}
+}

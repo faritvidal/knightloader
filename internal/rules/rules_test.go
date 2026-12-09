@@ -724,3 +724,25 @@ func TestGrammarOffersTheLinkSwitch(t *testing.T) {
 	}
 	t.Error("the grammar has no linkEnabled action, so the rule editor cannot offer it")
 }
+
+// A size of 0 is one not known yet, as for a magnet before its metadata or a
+// hoster that did not answer, so no size condition holds for it and a filter
+// on small files leaves such a link alone.
+func TestASizeConditionDoesNotHoldForASizeNotKnownYet(t *testing.T) {
+	unknown := testCandidate()
+	unknown.Filesize = 0
+	for _, c := range []Condition{
+		{Field: FieldFilesize, Op: OpBetween, Max: 50_000_000},
+		{Field: FieldFilesize, Op: OpBetween, Min: 1, Max: 50_000_000},
+		{Field: FieldFilesize, Op: OpEquals, Value: "0"},
+		{Field: FieldFilesize, Op: OpEqualsNot, Value: "1400000000"},
+	} {
+		m, problems := Compile(Set{Rules: []Rule{{Name: "drop samples", Conditions: []Condition{c}, Action: Action{Reject: true}}}})
+		if len(problems) != 0 {
+			t.Fatalf("Compile: %v", problems)
+		}
+		if v := m.Check(unknown); v.Rejected {
+			t.Errorf("%s %s %d..%d %q rejected a link whose size is not known yet", c.Field, c.Op, c.Min, c.Max, c.Value)
+		}
+	}
+}

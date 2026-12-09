@@ -50,6 +50,12 @@ func (e *Engine) Hold(taskID string) bool {
 		return true
 	}
 	e.mu.Lock()
+	// A start paused before it created its transfer writes nothing, and
+	// Release points it at the new folder for its resume.
+	if _, parked := e.parked[taskID]; parked {
+		e.mu.Unlock()
+		return true
+	}
 	gid := cmp.Or(e.toGopeed[taskID], e.restored[taskID])
 	if gid == "" || e.closed || e.holds[taskID] != nil {
 		e.mu.Unlock()
@@ -96,6 +102,9 @@ func (e *Engine) holdMend(taskID string) bool {
 	ended := m.ended
 	e.mu.Unlock()
 	<-ended
+	// Release moves the record along with the file, and a release without
+	// resume leaves the mend stopped.
+	e.keepMend(taskID)
 	return true
 }
 

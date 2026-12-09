@@ -239,17 +239,23 @@ func (k *keptTransfers) moved(gid, path string) error {
 
 // ownShare is opts with the connections of req's own link alone. Start
 // multiplies the count by the sources, and a transfer carried on without them
-// would open all of those connections to its own link.
+// would open all of those connections to its own link. A source that is the
+// own link, as forgetAttempt leaves them, has been taken off already.
 func ownShare(req *base.Request, opts *base.Options) *base.Options {
 	rx, ok := req.Extra.(*fhttp.ReqExtra)
-	if !ok || len(rx.Mirrors) == 0 {
-		return opts
-	}
-	ox, ok := opts.Extra.(*fhttp.OptsExtra)
 	if !ok {
 		return opts
 	}
-	n := 1 + len(rx.Mirrors)
+	n := 1
+	for _, m := range rx.Mirrors {
+		if m != req.URL {
+			n++
+		}
+	}
+	ox, ok := opts.Extra.(*fhttp.OptsExtra)
+	if n == 1 || !ok {
+		return opts
+	}
 	own, extra := *opts, *ox
 	extra.Connections = max(1, (ox.Connections+n-1)/n)
 	own.Extra = &extra
@@ -536,12 +542,29 @@ func (e *Engine) carryOn(j Job, gid string, t *download.Task, file string) {
 	if j.URL != t.Meta.Req.URL {
 		t.Meta.Res.Files[0].Ctime = nil
 	}
+	forgetAttempt(t, j.URL)
 	err := e.d.Patch(gid, req, nil)
 	if err == nil {
 		err = e.d.Continue(&download.TaskFilter{IDs: []string{gid}})
 	}
 	if err != nil {
 		e.emit(j.TaskID, core.Update{Status: core.StatusError, Err: err.Error(), File: file})
+	}
+}
+
+// forgetAttempt drops the headers and further sources a failed attempt left in
+// library task t, since the library's patch merges headers and keeps sources.
+// A connection keeps the index of its source, so each further source becomes
+// link rather than going, and the connections are cut to link's own share.
+func forgetAttempt(t *download.Task, link string) {
+	rx, ok := t.Meta.Req.Extra.(*fhttp.ReqExtra)
+	if !ok {
+		return
+	}
+	rx.Header = nil
+	t.Meta.Opts = ownShare(t.Meta.Req, t.Meta.Opts)
+	for i := range rx.Mirrors {
+		rx.Mirrors[i] = link
 	}
 }
 
@@ -592,6 +615,11 @@ func (e *Engine) probeRest(j Job, t *download.Task) error {
 	switch resp.StatusCode {
 	case http.StatusPartialContent:
 	case http.StatusOK:
+		// An expired link can answer with a page of its own, as in fetch:
+		// only the whole file settles that the server ignores ranges.
+		if resp.ContentLength >= 0 && resp.ContentLength != size {
+			return fmt.Errorf("the server answered with %s, not the %s this download began with", mb(resp.ContentLength), mb(size))
+		}
 		return otherFile("the server sends this file only from the start")
 	case http.StatusRequestedRangeNotSatisfiable:
 		return otherFile(fmt.Sprintf("the file on the server is not the %s this download began with", mb(size)))

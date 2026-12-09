@@ -665,3 +665,69 @@ func TestEveryReadingOfTheClientIsHandedOn(t *testing.T) {
 		return slices.Contains(seen, "aa")
 	})
 }
+
+// The folder a torrent is put in may be written with a separator at its end,
+// or with forward slashes on Windows, and is still the folder it landed in, so
+// a restart takes up its earlier place rather than fetching it again beside.
+func TestATorrentTakesUpItsPlaceHoweverItsFolderIsWritten(t *testing.T) {
+	dir := t.TempDir()
+	root := filepath.Join(dir, "Pack")
+	nest := filepath.Join(dir, "Pack.1")
+	for _, d := range []string{dir, dir + string(filepath.Separator), filepath.ToSlash(dir) + "/"} {
+		if !TakesUpAgain(root, d) {
+			t.Errorf("a torrent at %s does not take up its place in %q", root, d)
+		}
+		if !TakesUpAgain(filepath.Join(nest, "Pack"), d) {
+			t.Errorf("a torrent nested in %s does not take up its place in %q", nest, d)
+		}
+		if r := placeOf(d, filepath.Join(nest, "Pack")); r.nest != nest {
+			t.Errorf("in %q the nest of a torrent is %q, want %s", d, r.nest, nest)
+		}
+		if r := placeOf(d, root); r.nest != "" {
+			t.Errorf("in %q a torrent in the folder itself has the nest %q", d, r.nest)
+		}
+	}
+}
+
+// lateClient runs during between taking its first reading and handing it back,
+// which is when a torrent launched meanwhile is missing from that reading.
+type lateClient struct {
+	torrents.Client
+	during func()
+}
+
+func (c *lateClient) Readings(ctx context.Context) (map[string]torrents.Reading, error) {
+	r, err := c.Client.Readings(ctx)
+	if c.during != nil {
+		c.during()
+		c.during = nil
+	}
+	return r, err
+}
+
+// A torrent launched while a reading of the client was on its way is missing
+// from that reading, which says nothing about whether the client has it.
+func TestATorrentLaunchedDuringAReadingIsNotTakenForGone(t *testing.T) {
+	log := &updateLog{}
+	e, err := New(t.TempDir(), log.add)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = e.Close() })
+	run := &torrentRun{hash: "bb", job: Job{TaskID: "late"}}
+	e.UseTorrents(&lateClient{Client: torrentstest.New(), during: func() {
+		e.mu.Lock()
+		e.runs["late"] = run
+		e.mu.Unlock()
+	}})
+	e.readTorrents()
+
+	if e.runOf("late") != run {
+		t.Error("the engine let go of a torrent it had just launched")
+	}
+	for _, u := range log.snapshot() {
+		if u.Status == core.StatusError {
+			t.Errorf("the torrent launched during the reading failed: %s", u.Err)
+		}
+	}
+}
