@@ -45,6 +45,13 @@ const MAX_BACKOFF_MS = 60_000;
 const STABLE_SESSION_MS = 30_000;
 const PROXY_TIMEOUT_MS = 15_000;
 
+// relay.framingParts: the caller takes an answer larger than a part in
+// frames of a part each. One frame of a film's piece would have to cross a
+// slow upload inside a single wait.
+const FRAMING_PARTS = 1;
+// readLimit / partBytes in kit/relay.
+const MAX_PARTS = 16;
+
 // Frame type discriminators - relay.TypeHello and friends.
 const T_CHALLENGE = 'challenge';
 const T_HELLO = 'hello';
@@ -100,6 +107,11 @@ interface Pending {
   resolve: (r: RelayProxyResult) => void;
   reject: (e: Error) => void;
   timer: ReturnType<typeof setTimeout>;
+  // Gives the call its whole wait again, as every part of the answer does.
+  restart: () => void;
+  // The parts of an answer that comes in parts, and how many it said it has.
+  parts: number[][];
+  of: number;
 }
 
 export interface RelayClientOptions {
@@ -141,6 +153,7 @@ export class RelayClient {
   private backoff = MIN_BACKOFF_MS;
   private retryTimer: ReturnType<typeof setTimeout> | null = null;
   private openedAt = 0;
+  private heardAt = 0;
   private sibs: RelaySibling[] = [];
   private pending = new Map<string, Pending>();
   // A set, not a single callback: one client is shared by every connection
@@ -231,16 +244,32 @@ export class RelayClient {
       // an id somebody else can predict is one they can send first.
       const requestId = Array.from(getRandomBytes(16), (b) => b.toString(16).padStart(2, '0')).join('');
       const socket = this.socket;
-      const timer = setTimeout(() => {
+      let since = Date.now();
+      const expire = () => {
         this.pending.delete(requestId);
         reject(new Error('relay: the instance did not answer in time'));
         // This side sends no pings, so a socket dropped without a close stays
-        // open here and swallows every call. An unanswered call is the only
-        // sign of that.
+        // open here and swallows every call. A wait in which nothing at all
+        // came in is the only sign of that; one that heard other frames is on
+        // a live socket, and the other calls on it go on.
+        if (this.heardAt > since) return;
         this.lost(socket, 'a call through this connection went unanswered');
         socket.close();
-      }, PROXY_TIMEOUT_MS);
-      const pending: Pending = { target, sealed: [], resolve, reject, timer };
+      };
+      const pending: Pending = {
+        target,
+        sealed: [],
+        resolve,
+        reject,
+        timer: setTimeout(expire, PROXY_TIMEOUT_MS),
+        restart: () => {
+          clearTimeout(pending.timer);
+          since = Date.now();
+          pending.timer = setTimeout(expire, PROXY_TIMEOUT_MS);
+        },
+        parts: [],
+        of: 0,
+      };
       this.pending.set(requestId, pending);
 
       try {
@@ -264,9 +293,9 @@ export class RelayClient {
           });
         }
         pending.sealed = base64Decode(sealed);
-        this.send(T_PROXY_REQUEST, { requestId, target, sealed });
+        this.send(T_PROXY_REQUEST, { requestId, target, sealed, framing: FRAMING_PARTS });
       } catch (err) {
-        clearTimeout(timer);
+        clearTimeout(pending.timer);
         this.pending.delete(requestId);
         reject(err instanceof Error ? err : new Error(String(err)));
       }
@@ -325,6 +354,7 @@ export class RelayClient {
 
     socket.onmessage = (event) => {
       if (this.socket !== socket) return;
+      this.heardAt = Date.now();
       this.handle(String(event.data));
     };
 
@@ -463,6 +493,8 @@ export class RelayClient {
         if (typeof data.requestId !== 'string') return;
         const p = this.pending.get(data.requestId);
         if (!p) return;
+        const sealed = this.joinParts(p, data);
+        if (sealed === undefined) return;
         this.pending.delete(data.requestId);
         clearTimeout(p.timer);
         // Error is set only when the relay answered instead of the target
@@ -478,10 +510,7 @@ export class RelayClient {
           p.reject(new Error(`relay: ${data.error}`));
           return;
         }
-        const result =
-          typeof data.sealed === 'string'
-            ? openResult(this.opts.frameKey, data.requestId, data.sealed)
-            : null;
+        const result = sealed ? openResult(this.opts.frameKey, data.requestId, sealed) : null;
         if (!result) {
           // On this key, but not holding this group's secret - or something
           // rewrote the frame on the way. Neither is an answer, and neither
@@ -542,6 +571,28 @@ export class RelayClient {
         // frames, so unknown types are ignored rather than treated as errors.
         return;
     }
+  }
+
+  /**
+   * joinParts takes one frame of p's answer, mirroring relay's waiting.take.
+   * It returns the sealed answer once whole, null for one that cannot be
+   * whole, and undefined while parts are still to come.
+   */
+  private joinParts(p: Pending, data: any): string | null | undefined {
+    const sealed = typeof data.sealed === 'string' ? data.sealed : null;
+    const of = typeof data.parts === 'number' ? data.parts : 0;
+    if (of === 0 || (typeof data.error === 'string' && data.error)) return sealed;
+    const part = typeof data.part === 'number' ? data.part : 0;
+    if (sealed === null || of > MAX_PARTS || (p.of !== 0 && of !== p.of) || part !== p.parts.length) return null;
+    p.of = of;
+    p.parts.push(base64Decode(sealed));
+    if (p.parts.length < p.of) {
+      p.restart();
+      return undefined;
+    }
+    const whole: number[] = [];
+    for (const bytes of p.parts) for (const b of bytes) whole.push(b);
+    return base64Encode(whole);
   }
 
   private failAllPending(reason: string): void {

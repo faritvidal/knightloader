@@ -695,6 +695,9 @@ jobs:
       - name: Relay redial
         run: node check-relay-redial.mjs
 
+      - name: Relay answers in parts
+        run: node check-relay-parts.mjs
+
       - name: Downloads once connected
         run: node check-downloads-connect.mjs
 
