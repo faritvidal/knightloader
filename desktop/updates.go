@@ -104,9 +104,15 @@ func newUpdater(logf func(format string, args ...any), announce func(version str
 
 // check asks the source the updates come from whether a newer release is out,
 // so the Version card and Update now never disagree about it.
+// It takes only what never changes after newUpdater, since an update may be
+// writing the rest.
 func (up *updater) check(ctx context.Context) update.Info {
-	u := *up.u
-	u.Client = &http.Client{Timeout: 10 * time.Second}
+	u := update.Updater{
+		Repo:    up.u.Repo,
+		Version: up.u.Version,
+		API:     up.u.API,
+		Client:  &http.Client{Timeout: 10 * time.Second},
+	}
 	return u.Info(ctx)
 }
 

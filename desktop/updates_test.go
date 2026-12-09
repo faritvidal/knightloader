@@ -419,3 +419,27 @@ func TestUpdateNowSucceedsWhenOnlyTheLastRecordCouldNotBeWritten(t *testing.T) {
 		t.Errorf("program is %q after the update", data)
 	}
 }
+
+// Settings asks whether a release is out while the daily check may be putting
+// one in place.
+func TestTheVersionCardCanAskDuringAnUpdate(t *testing.T) {
+	files := map[string][]byte{"knightloader-test.zip": zippedProgram("new program")}
+	srv := fakeGitHub(t, "v1.4.0", files, sumsOf(files))
+	up, _ := testUpdater(t, srv)
+
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		up.once(context.Background())
+	}()
+	for {
+		if info := up.check(context.Background()); !info.Available || info.Latest != "v1.4.0" {
+			t.Errorf("the card heard %+v, want v1.4.0 available", info)
+		}
+		select {
+		case <-done:
+			return
+		default:
+		}
+	}
+}
