@@ -76,6 +76,8 @@ export function refusalText(t: T, e: unknown): string {
   }
   if (e instanceof ApiError) {
     if (e.code === 'passwordWrong') return t('pairing.passwordWrong');
+    // The kit's envelope carries its code where others carry the sentence.
+    if (e.message === 'signInAgain') return t('signin.errors.signInAgain');
     if (e.code === 'phraseExists') return t('pairing.errExists');
   }
   return e instanceof Error && e.message ? e.message : t('pairing.actionError');

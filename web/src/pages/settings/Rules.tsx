@@ -286,7 +286,7 @@ function RuleCards() {
       setOpenRule(-1);
       setNotice(t('settings.rules.importedCount', { n: parsed.rules?.length ?? 0 }));
     } catch (e: unknown) {
-      setNotice(t('settings.rules.importFailed', { reason: e instanceof Error ? e.message : String(e) }));
+      setNotice(t('settings.rules.importFailed', { reason: t(ruleImportReason(e)) }));
     }
   }
 
@@ -494,25 +494,41 @@ function landingOf(
   };
 }
 
+type ImportProblem = 'notJson' | 'noRules' | 'badRule';
+
+class RuleSetProblem extends Error {
+  constructor(readonly problem: ImportProblem) {
+    super(problem);
+  }
+}
+
 /**
  * parseRuleSet accepts a whole set or a bare array of rules. The shape check
  * stays shallow, since the dry run reports every unusable rule right after.
  */
-function parseRuleSet(text: string): RuleSet {
-  const raw: unknown = JSON.parse(text);
+export function parseRuleSet(text: string): RuleSet {
+  let raw: unknown;
+  try {
+    raw = JSON.parse(text);
+  } catch {
+    throw new RuleSetProblem('notJson');
+  }
   const set: unknown = Array.isArray(raw) ? { rules: raw } : raw;
-  if (!set || typeof set !== 'object') throw new Error('not an object');
-  const rules = (set as RuleSet).rules;
-  if (!Array.isArray(rules)) throw new Error('no rules in it');
+  const rules = set && typeof set === 'object' ? (set as RuleSet).rules : undefined;
+  if (!Array.isArray(rules)) throw new RuleSetProblem('noRules');
   for (const r of rules) {
-    if (!r || typeof r !== 'object') throw new Error('a rule is not an object');
-    if (r.conditions !== undefined && !Array.isArray(r.conditions)) {
-      throw new Error('a rule’s conditions are not a list');
-    }
+    if (!r || typeof r !== 'object') throw new RuleSetProblem('badRule');
+    if (r.conditions !== undefined && !Array.isArray(r.conditions)) throw new RuleSetProblem('badRule');
   }
   // Only the three fields this page owns, so unknown fields are not saved.
   const s = set as RuleSet;
   return { rules, disabled: Boolean(s.disabled), stopAfterMatch: Boolean(s.stopAfterMatch) };
+}
+
+/** ruleImportReason is the text key of what parseRuleSet found wrong. */
+export function ruleImportReason(e: unknown): TranslationKey {
+  const problem = e instanceof RuleSetProblem ? e.problem : 'notJson';
+  return `settings.rules.importReason.${problem}`;
 }
 
 function RuleRow({

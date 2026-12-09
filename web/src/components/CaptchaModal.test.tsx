@@ -185,6 +185,31 @@ describe('CaptchaModal', () => {
     );
   }
 
+  it('words a captcha that arrives after a language switch in the new language', async () => {
+    let i18n!: ReturnType<typeof useT>;
+    function Lang() {
+      i18n = useT();
+      return null;
+    }
+    await act(async () =>
+      root.render(
+        <I18nProvider>
+          <Lang />
+          <CaptchaModal />
+        </I18nProvider>,
+      ),
+    );
+    const english = i18n.t;
+    await act(async () => i18n.setLang('de'));
+    await vi.waitFor(() => expect(i18n.t).not.toBe(english));
+    toasts.length = 0;
+    await act(async () =>
+      QuietSocket.last!.onmessage!({ data: JSON.stringify({ type: 'captcha', data: { ...widget, id: 'w9', host: 'files.example' } }) }),
+    );
+    expect(toasts.map((x) => x.message)).toEqual(['Ein Captcha für files.example wartet auf eine Antwort.']);
+    await act(async () => i18n.setLang('en'));
+  });
+
   it('tells the instance when a widget will not load in this window', async () => {
     await open();
     await pageSays('error');

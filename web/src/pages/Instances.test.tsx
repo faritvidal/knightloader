@@ -338,6 +338,19 @@ describe('Instances', () => {
     expect(open).toHaveBeenCalledWith('http://192.168.20.86:8749', '_blank', 'noopener,noreferrer');
   });
 
+  it('opens a member that announced anything but a web address here instead of handing it on', async () => {
+    const open = vi.fn();
+    serve({ ...noGroup, active: true }, [
+      { name: 'id-odd', relayId: 'id-odd', displayName: 'Odd', address: 'javascript:alert(1)' },
+    ]);
+    vi.stubGlobal('open', open);
+    await draw();
+
+    const cards = [...host.querySelectorAll('button')].filter((b) => b.textContent === 'Open');
+    await act(async () => cards[1].click());
+    expect(open).not.toHaveBeenCalled();
+  });
+
   it('names the instances that were added by their address once, until the note is put away', async () => {
     serve({ ...noGroup, active: true, droppedInstances: ['cellar', 'attic'] });
     await draw();

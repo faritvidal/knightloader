@@ -368,7 +368,9 @@ function AddClientWindow({
       onCreated(res.client);
     } catch (e) {
       // The window stays open with the typed name; the reason goes to the toast.
-      toast(t('settings.access.tokens.createFailed', { error: String(e).replace(/^Error:\s*/, '') }), 'fail');
+      const reason =
+        e instanceof Error && e.message === 'signInAgain' ? t('signin.errors.signInAgain') : String(e).replace(/^Error:\s*/, '');
+      toast(t('settings.access.tokens.createFailed', { error: reason }), 'fail');
       setShake((n) => n + 1);
     } finally {
       inFlight.current = false;

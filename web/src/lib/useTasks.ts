@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { type Task, apiBase, fetchTasks, connectWS } from './api';
 
 /**
@@ -46,10 +46,10 @@ function queue(c: Change) {
   timer ??= setTimeout(flush, GATHER_MS);
 }
 
-// Until the socket's first snapshot the list comes over HTTP. Firefox holds a
-// new socket back for up to a minute after attempts at the same host failed,
-// as they do while the server restarts for an update, and the list would stand
-// empty all that time.
+// While the socket has no snapshot, before the first one and after a drop, the
+// list comes over HTTP. Firefox holds a new socket back for up to a minute
+// after attempts at the same host failed, as they do while the server restarts
+// for an update, and the list would stand empty or frozen all that time.
 const POLL_MS = 2000;
 let poll: ReturnType<typeof setInterval> | undefined;
 
@@ -58,7 +58,8 @@ function stopPolling() {
   poll = undefined;
 }
 
-function open() {
+function startPolling() {
+  if (poll !== undefined) return;
   // An answer that comes after the snapshot is older than it and goes unused.
   const load = () =>
     fetchTasks().then(
@@ -67,6 +68,10 @@ function open() {
     );
   poll = setInterval(load, POLL_MS);
   load();
+}
+
+function open() {
+  startPolling();
   // The snapshot is a direct send and arrives without being in kinds.
   close = connectWS(
     (type, data) => {
@@ -81,6 +86,8 @@ function open() {
       else if (type === 'removed') queue({ removed: true, id: data.id });
     },
     ['task', 'removed'],
+    false,
+    startPolling,
   );
 }
 
@@ -104,19 +111,41 @@ const readLocal = () => tasks;
 const subscribeNone = () => () => {};
 const readNone = () => NONE;
 
-// useTasks streams the task list for an instance ('' = this instance, live over
-// the WebSocket; a named peer is polled every 2s).
-export function useTasks(instance: string): Record<string, Task> {
+export interface TaskList {
+  tasks: Record<string, Task>;
+  /** The peer did not answer the last time it was asked, so tasks is empty rather than stale. */
+  unreachable: boolean;
+}
+
+const NO_PEER: TaskList = { tasks: NONE, unreachable: false };
+
+// useTaskList streams the task list for an instance ('' = this instance, live
+// over the WebSocket; a named peer is polled every 2s).
+export function useTaskList(instance: string): TaskList {
   const local = useSyncExternalStore(instance ? subscribeNone : subscribeLocal, instance ? readNone : readLocal);
-  const [peer, setPeer] = useState<Record<string, Task>>(NONE);
+  const [peer, setPeer] = useState<TaskList>(NO_PEER);
   useEffect(() => {
-    setPeer(NONE);
+    setPeer(NO_PEER);
     if (!instance) return;
+    // An answer for the peer shown before must not land under this one.
+    let live = true;
     const base = apiBase(instance);
-    const load = () => fetchTasks(base).then((l) => setPeer(Object.fromEntries((l ?? []).map((t) => [t.id, t]))));
+    const load = () =>
+      fetchTasks(base).then(
+        (l) => live && setPeer({ tasks: Object.fromEntries((l ?? []).map((t) => [t.id, t])), unreachable: false }),
+        () => live && setPeer({ tasks: NONE, unreachable: true }),
+      );
     load();
     const iv = setInterval(load, 2000);
-    return () => clearInterval(iv);
+    return () => {
+      live = false;
+      clearInterval(iv);
+    };
   }, [instance]);
-  return instance ? peer : local;
+  return useMemo(() => (instance ? peer : { tasks: local, unreachable: false }), [instance, peer, local]);
+}
+
+/** useTasks is useTaskList's tasks alone. */
+export function useTasks(instance: string): Record<string, Task> {
+  return useTaskList(instance).tasks;
 }

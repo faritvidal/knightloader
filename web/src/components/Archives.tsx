@@ -29,9 +29,15 @@ export function useExtractJobs(instance: string, unpacking: boolean): ExtractJob
   useEffect(() => {
     setJobs([]);
     if (instance) return;
-    const load = () => fetchExtractJobs().then(setJobs).catch(() => setJobs([]));
+    // A load still out when a peer is picked must not fill the peer's list.
+    let live = true;
+    const load = () =>
+      fetchExtractJobs().then(
+        (j) => live && setJobs(j),
+        () => live && setJobs([]),
+      );
     void load();
-    return connectWS(
+    const close = connectWS(
       (type, data) => {
         // The server greets every connection with a snapshot, a reconnect
         // included. Loading the jobs again then catches up on one that ended
@@ -53,16 +59,27 @@ export function useExtractJobs(instance: string, unpacking: boolean): ExtractJob
       },
       ['extract'],
     );
+    return () => {
+      live = false;
+      close();
+    };
   }, [instance]);
   // Every read of a peer's jobs goes through the forward to the peer, so it
   // is asked while an archive of it unpacks, and once more when that ends.
   useEffect(() => {
     if (!instance) return;
-    const load = () => fetchExtractJobs(apiBase(instance)).then(setJobs).catch(() => setJobs([]));
+    let live = true;
+    const load = () =>
+      fetchExtractJobs(apiBase(instance)).then(
+        (j) => live && setJobs(j),
+        () => live && setJobs([]),
+      );
     void load();
-    if (!unpacking) return;
-    const iv = setInterval(() => void load(), 2000);
-    return () => clearInterval(iv);
+    const iv = unpacking ? setInterval(() => void load(), 2000) : undefined;
+    return () => {
+      live = false;
+      clearInterval(iv);
+    };
   }, [instance, unpacking]);
   return jobs;
 }

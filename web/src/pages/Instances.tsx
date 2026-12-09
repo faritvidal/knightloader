@@ -23,7 +23,7 @@ import {
   putAwayDroppedInstances,
 } from '../lib/api';
 import { useT } from '../lib/i18n';
-import { openExternal } from '../lib/external';
+import { openExternal, webAddress } from '../lib/external';
 import { IconConfirm, IconFleet, IconLink } from '../lib/icons';
 import { PageAction, PageActions } from '../components/PageActions';
 import { fetchFeatures, type Feature } from './settings/features';
@@ -248,7 +248,7 @@ export function Instances({
           {shown.map((p, i) => {
             // Open goes where the member said its interface is, and without
             // that shows its downloads here.
-            const address = p.address ?? '';
+            const address = webAddress(p.address ?? '');
             const entry = entryOf(p);
             const name = p.displayName ?? p.name;
             return (

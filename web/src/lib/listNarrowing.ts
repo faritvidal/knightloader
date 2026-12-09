@@ -164,6 +164,8 @@ export interface ListNarrowing {
   setSearch: (q: SearchQuery) => void;
   toggleFilter: (id: QuickFilterId) => void;
   clearFilters: () => void;
+  /** Clears the quick filters, the search text or both in one write, keeping the category. */
+  uncover: (what: { filters: boolean; search: boolean }) => void;
   setFacets: (f: FacetSelection) => void;
   /** Applying a saved view: one write, one render. */
   apply: (n: Narrowing) => void;
@@ -211,6 +213,15 @@ export function useListNarrowing(profile: ListProfileKey, allowed: readonly Quic
     () => setStored({ ...narrowing, filters: [] }),
     [narrowing, setStored],
   );
+  const uncover = useCallback(
+    (what: { filters: boolean; search: boolean }) =>
+      setStored({
+        ...narrowing,
+        filters: what.filters ? [] : narrowing.filters,
+        search: what.search ? { text: '', category: narrowing.search.category } : narrowing.search,
+      }),
+    [narrowing, setStored],
+  );
   const setFacets = useCallback(
     (f: FacetSelection) => setStored({ ...narrowing, facets: fromFacetSelection(f) }),
     [narrowing, setStored],
@@ -234,6 +245,7 @@ export function useListNarrowing(profile: ListProfileKey, allowed: readonly Quic
     setSearch,
     toggleFilter,
     clearFilters,
+    uncover,
     setFacets,
     apply,
     clearAll,

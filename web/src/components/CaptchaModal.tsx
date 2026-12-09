@@ -271,6 +271,11 @@ export function CaptchaModal() {
     };
   }, [waitsForPhone]);
 
+  // The socket below opens once, and t changes when a language finishes
+  // loading or is switched, so its handler reads the current one from here.
+  const words = useRef(t);
+  words.current = t;
+
   // "snapshot" arrives on every reconnect without a subscription (Hub.SendTo),
   // and refetching then drops challenges resolved while the socket was down.
   useEffect(() => {
@@ -284,6 +289,7 @@ export function CaptchaModal() {
     fetchCaptchas().then(applyList);
     const close = connectWS(
       (type, data) => {
+        const t = words.current;
         if (type === 'snapshot') {
           fetchCaptchas().then(applyList);
         } else if (type === 'captcha') {
