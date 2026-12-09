@@ -7,6 +7,20 @@ import type { MouseEvent } from 'react';
 
 import { desktopOS, isDesktop, openURL } from './desktop';
 
+/**
+ * webAddress is url when it is an http or https address with a host, and ''
+ * otherwise. An address another member announced is anybody's string, and a
+ * javascript: or custom-protocol one must not reach the browser or the system.
+ */
+export function webAddress(url: string): string {
+  try {
+    const u = new URL(url);
+    return (u.protocol === 'http:' || u.protocol === 'https:') && u.host !== '' ? url : '';
+  } catch {
+    return '';
+  }
+}
+
 export function openExternal(url: string): void {
   if (isDesktop()) void openURL(url);
   else window.open(url, '_blank', 'noopener,noreferrer');
