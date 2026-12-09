@@ -8,6 +8,13 @@ on:
 permissions:
   contents: read
 
+# Shared with release.yml's image-latest: the refresh reads the tags on latest
+# and pushes to them minutes later, so a release moving them in between would
+# be undone.
+concurrency:
+  group: knightloader-image-tags
+  cancel-in-progress: false
+
 jobs:
   refresh:
     permissions:

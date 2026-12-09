@@ -24,6 +24,12 @@ on:
 permissions:
   contents: read
 
+# A moved tag cancels the run for its old commit, which would otherwise go on
+# to push its image under the same version.
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   pommelporter:
     uses: junkerderprovinz/junkerderprovinz/.github/workflows/pommelporter-current.yml@6ccdb3be1ee9d7f406081a4d768baeca4c06e639 # main
@@ -288,6 +294,10 @@ jobs:
     needs: [desktop, flatpak, android, extension, images]
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    # One release at a time, so each one decides latest knowing the other.
+    concurrency:
+      group: release-publish
+      cancel-in-progress: false
     permissions:
       contents: write
       packages: read
@@ -502,6 +512,11 @@ jobs:
     if: github.event_name == 'push' && github.ref_type == 'tag'
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    # Shared with os-updates.yml, whose refresh pushes to every tag it found on
+    # latest and would move them back if it ran across this.
+    concurrency:
+      group: knightloader-image-tags
+      cancel-in-progress: false
     permissions:
       contents: read
       packages: write
