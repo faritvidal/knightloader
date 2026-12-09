@@ -694,8 +694,10 @@ func NewWithKey(dataDir string, key *appkey.Key) (*App, error) {
 	rc, err := reconnect.New(reconnect.Options{
 		Config: func() reconnect.Config { return a.Settings.Get().Reconnect },
 		// The shared redirect rule keeps a LiveHeader script that redirects off
-		// the router from carrying the router password along.
-		HTTP: httpx.New(httpx.Options{}),
+		// the router from carrying the router password along. The router, the
+		// gateway and the address check are all reached over the line being
+		// reconnected, never through an operator's HTTP_PROXY.
+		HTTP: httpx.New(httpx.Options{Proxy: httpx.NoProxy}),
 	})
 	if err != nil {
 		st.Close()
