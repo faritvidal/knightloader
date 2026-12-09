@@ -48,12 +48,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
-      READY: ${{ vars.CHROME_PUBLISHER_ID != '' && vars.CHROME_ITEM_ID != '' }}
+      READY: ${{ vars.CHROME_PUBLISHER_ID != '' && vars.CHROME_ITEM_ID != '' && secrets.GOOGLE_SERVICE_ACCOUNT_JSON != '' }}
     steps:
       - name: Is the Chrome Web Store set up
         run: |
           if [ "$READY" != true ]; then
-            echo "::notice::the CHROME_PUBLISHER_ID and CHROME_ITEM_ID variables are not set, so nothing goes to the Chrome Web Store."
+            echo "::notice::the CHROME_PUBLISHER_ID and CHROME_ITEM_ID variables or the GOOGLE_SERVICE_ACCOUNT_JSON secret are not set, so nothing goes to the Chrome Web Store."
           fi
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -81,12 +81,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
-      READY: ${{ vars.EDGE_PRODUCT_ID != '' && vars.EDGE_CLIENT_ID != '' }}
+      READY: ${{ vars.EDGE_PRODUCT_ID != '' && vars.EDGE_CLIENT_ID != '' && secrets.EDGE_API_KEY != '' }}
     steps:
       - name: Is Edge Add-ons set up
         run: |
           if [ "$READY" != true ]; then
-            echo "::notice::the EDGE_PRODUCT_ID and EDGE_CLIENT_ID variables are not set, so nothing goes to Edge Add-ons."
+            echo "::notice::the EDGE_PRODUCT_ID and EDGE_CLIENT_ID variables or the EDGE_API_KEY secret are not set, so nothing goes to Edge Add-ons."
           fi
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -113,14 +113,25 @@ jobs:
     if: needs.changes.outputs.extension == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    env:
+      READY: ${{ secrets.AMO_JWT_ISSUER != '' && secrets.AMO_JWT_SECRET != '' }}
     steps:
+      - name: Is Firefox Add-ons set up
+        run: |
+          if [ "$READY" != true ]; then
+            echo "::notice::the AMO_JWT_ISSUER and AMO_JWT_SECRET secrets are not set, so nothing goes to Firefox Add-ons."
+          fi
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        if: env.READY == 'true'
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        if: env.READY == 'true'
         with:
           node-version: "24"
 
       - name: Is this version for Firefox Add-ons
+        if: env.READY == 'true'
         id: amo
         env:
           AMO_JWT_ISSUER: ${{ secrets.AMO_JWT_ISSUER }}
@@ -155,12 +166,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
-      READY: ${{ vars.PLAY_TRACK != '' }}
+      READY: ${{ vars.PLAY_TRACK != '' && secrets.GOOGLE_SERVICE_ACCOUNT_JSON != '' }}
     steps:
       - name: Is Google Play set up
         run: |
           if [ "$READY" != true ]; then
-            echo "::notice::the PLAY_TRACK variable is not set, so nothing goes to Google Play."
+            echo "::notice::the PLAY_TRACK variable or the GOOGLE_SERVICE_ACCOUNT_JSON secret is not set, so nothing goes to Google Play."
           fi
 
       - name: Download the app bundle
