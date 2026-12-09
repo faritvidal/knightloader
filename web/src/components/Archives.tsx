@@ -12,6 +12,8 @@ import {
 } from '../lib/api';
 import { useT } from '../lib/i18n';
 import { useToast } from '../lib/toast';
+import { message } from '../lib/intake';
+import { taskRefusal } from '../lib/taskRefusal';
 import { type MenuGroup } from './ContextMenu';
 import { IconArchive, IconPlay, IconStop } from '../lib/icons';
 
@@ -118,6 +120,7 @@ export function useArchiveMenu({
 }): MenuGroup[] {
   const { t } = useT();
   const { toast } = useToast();
+  const failed = (e: unknown) => taskRefusal(e, t) ?? t('list.failed', { error: message(e) });
 
   const ids = new Set(chosen.map((x) => x.id));
   const running = jobs.filter((j) => live(j) && partsOf(j).some((id) => ids.has(id)));
@@ -138,7 +141,7 @@ export function useArchiveMenu({
         void startExtraction(
           finished.map((x) => x.id),
           base,
-        ).catch((e: unknown) => toast(String(e instanceof Error ? e.message : e), 'fail', 'extraction-failed'));
+        ).catch((e: unknown) => toast(failed(e), 'fail', 'extraction-failed'));
       },
     });
   }
@@ -149,9 +152,7 @@ export function useArchiveMenu({
       icon: <IconStop />,
       onSelect: () => {
         for (const j of running) {
-          void abortExtraction(j.id, base).catch((e: unknown) =>
-            toast(String(e instanceof Error ? e.message : e), 'fail', 'extraction-failed'),
-          );
+          void abortExtraction(j.id, base).catch((e: unknown) => toast(failed(e), 'fail', 'extraction-failed'));
         }
       },
     });

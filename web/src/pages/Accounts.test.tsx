@@ -753,15 +753,17 @@ describe('enabling and disabling accounts', () => {
     tier: 'premium',
   });
   let switched: unknown[];
+  let refuse: string;
 
   beforeEach(() => {
     switched = [];
+    refuse = '';
     vi.stubGlobal(
       'fetch',
       vi.fn(async (url: string, init?: RequestInit) => {
         if (url === '/api/accounts/enabled') {
           switched.push(JSON.parse(String(init?.body)));
-          return reply({});
+          return refuse ? new Response(refuse, { status: 500 }) : reply({});
         }
         if (url === '/api/accounts/catalogue') return reply([debrid('torbox', 'TorBox'), debrid('realdebrid', 'Real-Debrid')]);
         if (url === '/api/accounts') return reply([key('torbox', true), key('realdebrid', false)]);
@@ -814,6 +816,16 @@ describe('enabling and disabling accounts', () => {
     await act(async () => row('TorBox').querySelector<HTMLButtonElement>('[data-connection="switch"]')!.click());
     expect(switched).toEqual([{ service: 'torbox', account: '', enabled: false }]);
     expect(row('TorBox').textContent).toContain('Disabled');
+  });
+
+  it('says a refused switch did not work, not that something failed to load', async () => {
+    refuse = 'the key comes from the environment';
+    await act(async () => root.render(page));
+    await act(async () => row('TorBox').querySelector<HTMLButtonElement>('[data-connection="switch"]')!.click());
+    await vi.waitFor(() =>
+      expect(document.body.textContent).toContain('That did not work: the key comes from the environment'),
+    );
+    expect(document.body.textContent).not.toContain('Could not load this');
   });
 });
 

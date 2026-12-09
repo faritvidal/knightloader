@@ -33,6 +33,7 @@ import {
 import { openExternal } from '../lib/external';
 import { useT, type TranslationKey } from '../lib/i18n';
 import { useToast } from '../lib/toast';
+import { message } from '../lib/intake';
 import { fmtDate } from '../lib/format';
 import { resolverLabel } from '../lib/resolverLabels';
 import { Button, Card, EmptyState, ErrorCard, LabelBadge, LinkBadge, LoadingCard, Modal, PageHeader, PasswordInput, SectionTitle, TextInput, Toggle } from '../components/ui';
@@ -170,8 +171,8 @@ export function Accounts() {
     setAccounts((cur) => cur?.map((x) => (ids.has(x.id) ? { ...x, enabled } : x)) ?? cur);
     try {
       await Promise.all(changing.map((a) => setAccountEnabled(a.service, a.account, enabled)));
-    } catch {
-      toast(t('common.loadFailed'), 'fail');
+    } catch (e) {
+      toast(t('list.failed', { error: message(e) }), 'fail');
       await load();
     }
   }
@@ -183,8 +184,8 @@ export function Accounts() {
       await removeAccountCredential(a.service, a.account);
       toast(t('accounts.removed'), 'info');
       await load();
-    } catch {
-      toast(t('common.loadFailed'), 'fail');
+    } catch (e) {
+      toast(t('list.failed', { error: message(e) }), 'fail');
     }
   }
 
@@ -600,7 +601,7 @@ function ServerDialog({
       await onSaved();
       onClose();
     } catch (e) {
-      toast(e instanceof Error ? e.message : String(e), 'fail');
+      toast(t('list.failed', { error: message(e) }), 'fail');
     } finally {
       setSaving(false);
     }
@@ -727,7 +728,7 @@ function CredentialDialog({
       await onSaved();
       onClose();
     } catch (e) {
-      toast(e instanceof Error ? e.message : String(e), 'fail');
+      toast(t('list.failed', { error: message(e) }), 'fail');
     } finally {
       setSaving(false);
       setVerifying(false);
@@ -1060,7 +1061,7 @@ function RoutingSection({
       const order = next.length && priority ? withHidden(ladderOf(priority, debrid), hidden, next) : [];
       setPriority(await saveResolverPriority(order));
     } catch (e) {
-      toast(t('list.failed', { error: e instanceof Error ? e.message : String(e) }), 'fail');
+      toast(t('list.failed', { error: message(e) }), 'fail');
     } finally {
       setBusy(false);
     }

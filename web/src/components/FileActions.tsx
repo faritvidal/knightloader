@@ -5,6 +5,8 @@ import { type Task, taskFileURL } from '../lib/api';
 import { copyToClipboard } from '../lib/clipboard';
 import { useT } from '../lib/i18n';
 import { useToast } from '../lib/toast';
+import { message } from '../lib/intake';
+import { taskRefusal } from '../lib/taskRefusal';
 import { isDesktop, openFolder, openNatively, openURL } from '../lib/desktop';
 import { type MenuGroup, type MenuItem } from './ContextMenu';
 import { IconApp, IconBrowser, IconCopy, IconExternalLink, IconFolderOpen, IconPlayFile } from '../lib/icons';
@@ -66,7 +68,7 @@ export function useFileMenu({
   const { toast } = useToast();
   if (chosen.length === 0) return { lead: [], links: [] };
   const desktop = local && isDesktop();
-  const fail = (e: unknown) => toast(String(e instanceof Error ? e.message : e), 'fail');
+  const fail = (e: unknown) => toast(taskRefusal(e, t) ?? t('list.failed', { error: message(e) }), 'fail');
 
   const links: MenuItem[] = [
     {

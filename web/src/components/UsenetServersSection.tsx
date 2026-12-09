@@ -16,6 +16,7 @@ import {
 } from '../lib/api';
 import { useT } from '../lib/i18n';
 import { useToast } from '../lib/toast';
+import { message } from '../lib/intake';
 import { IconBack, IconCheck, IconClose, IconGlobe, IconSave, IconTrash } from '../lib/icons';
 import { USENET_PROVIDERS, type UsenetProvider } from '../lib/usenetProviders';
 import { ConnectionList, ServiceConnection, switchAction } from './AccountConnection';
@@ -353,7 +354,7 @@ function ServerDialog({
       setResult(answer);
       return answer.ok ? 'ok' : 'fail';
     } catch (e) {
-      toast(e instanceof Error ? e.message : String(e), 'fail');
+      toast(t('list.failed', { error: message(e) }), 'fail');
       return 'fail';
     }
   }
@@ -365,7 +366,7 @@ function ServerDialog({
       toast(t('accounts.saved'), 'ok');
       onClose();
     } catch (e) {
-      toast(e instanceof Error ? e.message : String(e), 'fail');
+      toast(t('list.failed', { error: message(e) }), 'fail');
     } finally {
       setSaving(false);
     }
