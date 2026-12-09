@@ -576,6 +576,22 @@ func forgetFortress(a *app.App) error {
 	return nil
 }
 
+// endFortressPairing starts the pairing in the fortress over with nobody
+// approved, and closes the group on the old phrase beside it, so every phone,
+// browser and instance paired here is approved again before it acts. The
+// fortress and this instance's place in it stay.
+func endFortressPairing(a *app.App) error {
+	return regroup(a, func() error {
+		for _, account := range []string{federation.FortressPairingAccount, federation.GroupAccount, federation.SeedAccount} {
+			if err := a.Accounts.Set(account, ""); err != nil {
+				return err
+			}
+		}
+		forgetPreviousPhrase(a)
+		return nil
+	})
+}
+
 // leaveFortress takes the instance out of its fortress. The members in reach
 // drop it at once, the others when they hear it from them.
 func leaveFortress(a *app.App) error {
