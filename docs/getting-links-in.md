@@ -365,6 +365,12 @@ saved to the task list in plain text. KnightLoader logs in only when it
 downloads, so a wrong password shows up on that download and not when you save
 the login.
 
+**A stored password crosses the internet only encrypted.** For a seedbox outside
+your local network, an `ftp://` link with a stored login is fetched over FTPS,
+and a plain `webdav://` link with a stored login is refused. Use `webdavs://`
+instead. On your local network and on this machine, plain FTP and WebDAV work
+as before, and an anonymous FTP login needs no encryption anywhere.
+
 A plain `https://` link is claimed as WebDAV only when an account exists for that
 exact host, so no ordinary download is ever taken over. Public FTP archives need
 no account at all.
