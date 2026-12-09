@@ -29,25 +29,35 @@ func TestMain(m *testing.M) {
 // path and a function that stops it.
 func startCopy(t *testing.T, dir string) (string, func()) {
 	t.Helper()
+	prog := filepath.Join(dir, "prog.exe")
+	copyTestBinary(t, prog)
+	return prog, runIdle(t, prog)
+}
+
+func copyTestBinary(t *testing.T, dst string) {
+	t.Helper()
 	self, err := os.Executable()
 	if err != nil {
 		t.Fatal(err)
 	}
-	prog := filepath.Join(dir, "prog.exe")
 	src, err := os.Open(self)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer src.Close()
-	dst, err := os.Create(prog)
+	out, err := os.Create(dst)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := io.Copy(dst, src); err != nil {
+	if _, err := io.Copy(out, src); err != nil {
 		t.Fatal(err)
 	}
-	dst.Close()
+	out.Close()
+}
 
+// runIdle starts prog and returns a function that stops it.
+func runIdle(t *testing.T, prog string) func() {
+	t.Helper()
 	cmd := exec.Command(prog)
 	cmd.Env = append(os.Environ(), idleEnv+"=1")
 	if err := cmd.Start(); err != nil {
@@ -58,7 +68,7 @@ func startCopy(t *testing.T, dir string) (string, func()) {
 		cmd.Wait()
 	}
 	t.Cleanup(stop)
-	return prog, stop
+	return stop
 }
 
 func writeDownload(t *testing.T, prog, body string) string {
@@ -119,6 +129,34 @@ func TestCleanupRemovesTheOldProgramOnceItHasExited(t *testing.T) {
 	}
 	if got := readFile(t, prog); got != "new" {
 		t.Errorf("program holds %q", got)
+	}
+}
+
+// The window of the copy installed for all users keeps running the .old an
+// earlier update left, while the scheduled task runs the program in place and
+// updates it again.
+func TestReplaceFileUpdatesTheProgramThatRunsTheUpdateWhileAnotherRunsTheOld(t *testing.T) {
+	dir := t.TempDir()
+	prog, stopWindow := startCopy(t, dir)
+	second := filepath.Join(dir, downloadPrefix(prog)+"second")
+	copyTestBinary(t, second)
+	if err := replaceFile(prog, second); err != nil {
+		t.Fatal(err)
+	}
+	stopTask := runIdle(t, prog)
+
+	if err := replaceFile(prog, writeDownload(t, prog, "third")); err != nil {
+		t.Fatal(err)
+	}
+	if got := readFile(t, prog); got != "third" {
+		t.Errorf("program holds %q", got)
+	}
+
+	stopWindow()
+	stopTask()
+	(&Updater{Path: prog, Logf: t.Logf}).Cleanup()
+	if got := dirEntries(t, dir); len(got) != 1 || got[0] != "prog.exe" {
+		t.Errorf("after cleanup the folder holds %v", got)
 	}
 }
 
