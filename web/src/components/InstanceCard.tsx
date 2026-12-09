@@ -57,10 +57,11 @@ interface Stats {
   speed: number;
 }
 
-// usePeerStats polls one instance for its live figures.
-export function usePeerStats(base: string): Stats | null {
+// usePeerStats polls one instance for its live figures; a null base polls nothing.
+export function usePeerStats(base: string | null): Stats | null {
   const [stats, setStats] = useState<Stats | null>(null);
   useEffect(() => {
+    if (base === null) return;
     let alive = true;
     const load = async () => {
       try {
@@ -99,7 +100,8 @@ export function InstanceRow({
   local?: boolean;
 }) {
   const { t } = useT();
-  const stats = usePeerStats(base);
+  // This instance answers whoever shows the row, so it has nothing to ask.
+  const stats = usePeerStats(local ? null : base);
   const online = local || (stats?.online ?? false);
   const waiting = !local && (stats?.waiting ?? false);
   const checking = !local && stats === null;
