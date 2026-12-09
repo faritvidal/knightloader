@@ -29,6 +29,10 @@ if (typeof importScripts === 'function') {
   );
 }
 
+// The browser starts this page again and again, many times a day, and each
+// start would speak English until something loaded the chosen language.
+const languageLoaded = loadLanguage().catch(() => {});
+
 const MENU_PAGE = 'knightloader-send-page';
 const MENU_LINK = 'knightloader-send-link';
 const MENU_IMAGE = 'knightloader-send-image';
@@ -544,22 +548,28 @@ function notifyCnl(key) {
  * arrived, an exclamation mark when it did not. A badge needs no
  * `notifications` permission, and the tooltip carries the sentence.
  */
+let badgeReset = 0;
 function flashBadge(mark, colour, key, sticky) {
-  try {
-    chrome.action.setBadgeText({ text: mark });
-    chrome.action.setBadgeBackgroundColor({ color: colour });
-    chrome.action.setTitle({ title: `KnightLoader: ${t(key)}` });
-    // A sticky mark stands for a parked send and stays until the popup takes
-    // it.
-    if (sticky) return;
-    // An empty title restores the manifest's default_title.
-    setTimeout(() => {
-      chrome.action.setBadgeText({ text: '' });
-      chrome.action.setTitle({ title: '' });
-    }, 6000);
-  } catch {
-    // The action API can be missing during startup; the send itself is done.
-  }
+  void languageLoaded.then(() => {
+    // Each mark replaces the one before, and the reset of an earlier mark
+    // would otherwise take a later one with it.
+    clearTimeout(badgeReset);
+    try {
+      chrome.action.setBadgeText({ text: mark });
+      chrome.action.setBadgeBackgroundColor({ color: colour });
+      chrome.action.setTitle({ title: `KnightLoader: ${t(key)}` });
+      // A sticky mark stands for a parked send and stays until the popup takes
+      // it.
+      if (sticky) return;
+      // An empty title restores the manifest's default_title.
+      badgeReset = setTimeout(() => {
+        chrome.action.setBadgeText({ text: '' });
+        chrome.action.setTitle({ title: '' });
+      }, 6000);
+    } catch {
+      // The action API can be missing during startup; the send itself is done.
+    }
+  });
 }
 
 /** The alarm that renews the watch's lease and, in Firefox, wakes the page

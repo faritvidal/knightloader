@@ -642,6 +642,34 @@ for (const granted of [true, false]) {
   }
 }
 
+// 8. The toolbar badge speaks the chosen language from the first event after
+//    a start, and a parked send's mark outlasts the reset of a tick before it.
+{
+  const { chrome, store } = makeChrome({ withMenus: true });
+  store.language = 'de';
+  const badge = [];
+  const titles = [];
+  chrome.action.setBadgeText = ({ text }) => badge.push(text);
+  chrome.action.setTitle = ({ title }) => titles.push(title);
+  const { ctx, error } = load(chrome);
+  if (error) fail(error);
+  else {
+    const resets = new Map();
+    let next = 0;
+    ctx.setTimeout = (f) => (resets.set(++next, f), next);
+    ctx.clearTimeout = (id) => resets.delete(id);
+    const flash = vm.runInContext('flashBadge', ctx);
+    flash('✓', '#24a148', 'send.delivered');
+    await settle();
+    const de = vm.runInContext("MESSAGES.de['send.delivered']", ctx);
+    if (titles.at(-1) !== `KnightLoader: ${de}`) fail(`after a start the badge says "${titles.at(-1)}", want the German "KnightLoader: ${de}"`);
+    flash('…', '#f1c21b', 'send.waiting', true);
+    await settle();
+    for (const f of resets.values()) f();
+    if (badge.at(-1) !== '…') fail(`a parked send's mark is cleared by the reset of an earlier tick: the badge shows ${JSON.stringify(badge.at(-1))}`);
+  }
+}
+
 if (problems.length) {
   for (const p of problems) console.error(`✗ ${p}`);
   process.exit(1);
