@@ -670,6 +670,27 @@ for (const granted of [true, false]) {
   }
 }
 
+// 9. A Click'n'Load submission that arrives without anything to decode is
+//    flagged, since the page was already told it worked.
+{
+  const { chrome, store } = makeChrome({ withMenus: true });
+  store.cnlEnabled = true;
+  const badge = [];
+  chrome.action.setBadgeText = ({ text }) => badge.push(text);
+  const { ctx, error } = load(chrome);
+  if (error) fail(error);
+  else {
+    ctx.sendToInstance = async () => fail('an empty submission was sent on');
+    const handle = vm.runInContext('handleCnl', ctx);
+    await handle({ path: '/flash/', fields: {} });
+    await settle();
+    if (badge.length) fail(`a probe of /flash/ marked the badge ${JSON.stringify(badge)}`);
+    await handle({ path: '/flash/addcrypted2', fields: { source: 'links.example' } });
+    await settle();
+    if (badge.at(-1) !== '!') fail(`an addcrypted2 with no links to decode leaves the badge at ${JSON.stringify(badge.at(-1))}`);
+  }
+}
+
 if (problems.length) {
   for (const p of problems) console.error(`✗ ${p}`);
   process.exit(1);

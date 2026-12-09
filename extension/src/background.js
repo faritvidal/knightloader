@@ -420,7 +420,13 @@ async function handleCnl(msg) {
     notifyCnl('cnl.decodeFailed');
     return;
   }
-  if (links.length === 0) return;
+  if (links.length === 0) {
+    // The page was told the submission went through, so an addcrypted2 that
+    // carried nothing to decode must not vanish without a word. A probe of
+    // /flash/ has no fields at all.
+    if (/\/addcrypted2$/.test(msg.path ?? '')) notifyCnl('cnl.decodeFailed');
+    return;
+  }
 
   // The site's `package` or `source` field names the batch; the page title
   // beats the first link's file name as a fallback.
