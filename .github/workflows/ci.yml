@@ -454,7 +454,10 @@ jobs:
       # content hash (see spaHandler in internal/api/api.go), so the output is
       # stable enough to diff.
       - name: Committed bundle is current
+        # The intent-to-add catches a chunk the build makes that was never
+        # committed, which a plain diff of tracked files passes.
         run: |
+          git add --intent-to-add dist
           if ! git diff --exit-code -- dist; then
             echo "::error::web/dist does not match the sources. Run 'npm run build' in web/ and commit the result."
             exit 1
