@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Directory, FileMode } from 'expo-file-system';
-import { KnightWatch } from '../../modules/watch';
+import { keepAwake } from '../play/serving';
 import { fetchPlayable, fetchTorrentFiles } from './client';
 import { fileReader } from './play';
 import type { RangeReader } from '../play/direct';
@@ -104,7 +104,7 @@ async function saveItems(
   onProgress({ name, size: total, done: 0 });
   // A copy outlives the app going to the background, where Android would
   // freeze it halfway without a foreground service.
-  KnightWatch?.serve(title, name);
+  const release = keepAwake(title, name);
   try {
     await copyAll({
       items,
@@ -126,7 +126,7 @@ async function saveItems(
     if (set) quietly(() => set.delete());
     throw e;
   } finally {
-    KnightWatch?.endServe();
+    release();
   }
   return true;
 }

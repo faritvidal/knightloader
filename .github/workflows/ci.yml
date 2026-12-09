@@ -773,6 +773,9 @@ jobs:
       - name: Saving a file to the phone
         run: node check-save.mjs
 
+      - name: Keeping the app awake for a reader
+        run: node check-serving.mjs
+
       - name: The format of a video link
         run: node check-video-pick.mjs
 
