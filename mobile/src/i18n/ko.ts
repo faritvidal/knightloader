@@ -595,6 +595,8 @@ export const ko: Dict = {
   'failure.holdsDataFolder.next': '웹 UI에서 데이터 폴더를 포함하지 않는 폴더를 고른 다음 다시 시도하세요.',
   'failure.debridImport.line': 'debrid 계정에서 가져온 항목이며, 2.0에서는 더 이상 가져오지 않습니다.',
   'failure.debridImport.next': '링크를 다시 추가하세요.',
+  'failure.connectionUnusable.line': '{connection}(으)로는 다운로드를 보낼 수 없어서, 프록시 없이 나가는 대신 이 다운로드를 멈췄습니다.',
+  'failure.connectionUnusable.next': '웹 UI의 나가는 연결에서 이 연결을 SOCKS5 또는 HTTP로 바꾼 다음 다시 시도하세요.',
   'failure.captcha.line': '호스터가 캡차를 풀라고 요구합니다.',
   'failure.captcha.next': '캡차 화면에서 답하거나, 웹 UI에서 캡차 계정을 추가하세요.',
   'failure.captchaPhone.line': '호스터의 Cloudflare Turnstile에 아무도 제때 답하지 않았습니다.',

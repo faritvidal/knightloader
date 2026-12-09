@@ -607,6 +607,8 @@ export const fa: Dict = {
   'failure.holdsDataFolder.next': 'در رابط وب پوشه‌ای انتخاب کنید که پوشهٔ داده را در بر نداشته باشد، بعد دوباره امتحان کنید.',
   'failure.debridImport.line': 'از حساب debrid وارد شده است، کاری که نسخهٔ 2.0 دیگر انجام نمی‌دهد.',
   'failure.debridImport.next': 'پیوند را دوباره اضافه کن.',
+  'failure.connectionUnusable.line': 'دانلودها نمی‌توانند از {connection} عبور کنند، پس این دانلود به‌جای بیرون رفتن بدون پراکسی متوقف شد.',
+  'failure.connectionUnusable.next': 'این اتصال را در اتصال‌های خروجی در رابط وب به SOCKS5 یا HTTP تغییر دهید و دوباره تلاش کنید.',
   'failure.captcha.line': 'میزبان می‌خواهد یک کپچا حل شود.',
   'failure.captcha.next': 'در صفحهٔ «کپچاها» به کپچا پاسخ دهید، یا در رابط وب یک حساب کپچا اضافه کنید.',
   'failure.captchaPhone.line': 'هیچ‌کس به‌موقع به Cloudflare Turnstile میزبان پاسخ نداد.',

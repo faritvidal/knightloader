@@ -160,11 +160,15 @@ type Service struct {
 func (r *Reconnector) upnpDisconnect(ctx context.Context, svc Service) error {
 	termErr := r.soap(ctx, svc, actionForceTermination)
 	if termErr == nil {
-		if err := r.sleep(ctx, upnpSettleDelay); err != nil {
+		// The line is down now, so a cancel must not keep it down: a gateway
+		// that does not redial by itself would stay offline. soap bounds each
+		// request on its own.
+		rest := context.WithoutCancel(ctx)
+		if err := r.sleep(rest, upnpSettleDelay); err != nil {
 			return err
 		}
-		_ = r.soap(ctx, svc, actionRequestConnection)
-		return nil
+		_ = r.soap(rest, svc, actionRequestConnection)
+		return ctx.Err()
 	}
 	// ForceTermination is optional and some firmware lacks it. On its own,
 	// RequestConnection is a no-op on a live connection and dials a dropped

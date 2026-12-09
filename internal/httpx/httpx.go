@@ -155,7 +155,7 @@ func New(o Options) *http.Client {
 // never sees a redirect.
 func NewTransport(o Options) *http.Transport {
 	o = o.withDefaults()
-	p := &proxies{}
+	p := &proxies{class: o.Class}
 	return &http.Transport{
 		Proxy:                  p.proxy(classed(o.Class, o.Proxy)),
 		DialContext:            classDial(o.Class, p.dial(dialer(o))),

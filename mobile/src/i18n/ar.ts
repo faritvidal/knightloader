@@ -604,6 +604,8 @@ export const ar: Dict = {
   'failure.holdsDataFolder.next': 'اختر في واجهة الويب مجلدًا لا يحتوي على مجلد البيانات، ثم حاول مرة أخرى.',
   'failure.debridImport.line': 'مستورد من حساب debrid، وهذا ما لم يعد الإصدار 2.0 يفعله.',
   'failure.debridImport.next': 'أضف الرابط من جديد.',
+  'failure.connectionUnusable.line': 'لا يمكن للتنزيلات المرور عبر {connection}، لذلك توقف هذا التنزيل بدلًا من الخروج دون الوكيل.',
+  'failure.connectionUnusable.next': 'غيّر هذا الاتصال إلى SOCKS5 أو HTTP ضمن الاتصالات الصادرة في واجهة الويب، ثم حاول مرة أخرى.',
   'failure.captcha.line': 'المستضيف يطلب حلّ كابتشا.',
   'failure.captcha.next': 'أجب عن الكابتشا في شاشة «كابتشا»، أو أضف حساب كابتشا في واجهة الويب.',
   'failure.captchaPhone.line': 'لم يُجب أحد في الوقت المناسب عن تحدي Cloudflare Turnstile الذي طلبه المستضيف.',

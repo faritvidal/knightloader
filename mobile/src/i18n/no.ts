@@ -609,6 +609,8 @@ export const no: Dict = {
   'failure.holdsDataFolder.next': 'Velg i nettgrensesnittet en mappe som ikke inneholder datamappen, og prøv igjen.',
   'failure.debridImport.line': 'Importert fra debrid-kontoen, noe 2.0 ikke lenger gjør.',
   'failure.debridImport.next': 'Legg til lenka på nytt.',
+  'failure.connectionUnusable.line': 'Nedlastinger kan ikke gå gjennom {connection}, så denne stoppet i stedet for å gå ut uten proxyen.',
+  'failure.connectionUnusable.next': 'Endre denne tilkoblingen til SOCKS5 eller HTTP under Utgående tilkoblinger i nettgrensesnittet, og prøv igjen.',
   'failure.captcha.line': 'Hosteren vil ha en captcha løst.',
   'failure.captcha.next': 'Svar på captchaen under Captchaer, eller legg til en captcha-konto i nettgrensesnittet.',
   'failure.captchaPhone.line': 'Ingen svarte på hosterens Cloudflare Turnstile i tide.',

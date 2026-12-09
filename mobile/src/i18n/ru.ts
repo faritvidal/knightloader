@@ -607,6 +607,8 @@ export const ru: Dict = {
   'failure.holdsDataFolder.next': 'Выберите в веб-интерфейсе папку, которая не содержит папку данных, и попробуйте снова.',
   'failure.debridImport.line': 'Импортировано из debrid-аккаунта, а версия 2.0 этого больше не делает.',
   'failure.debridImport.next': 'Добавьте ссылку заново.',
+  'failure.connectionUnusable.line': 'Загрузки не могут идти через {connection}, поэтому эта загрузка остановилась, а не вышла без прокси.',
+  'failure.connectionUnusable.next': 'Переключите это соединение на SOCKS5 или HTTP в разделе «Исходящие соединения» веб-интерфейса, затем повторите попытку.',
   'failure.captcha.line': 'Хостер требует решить капчу.',
   'failure.captcha.next': 'Решите капчу на экране «Капчи» или добавьте аккаунт капчи в веб-интерфейсе.',
   'failure.captchaPhone.line': 'Никто не ответил вовремя на Cloudflare Turnstile хостера.',

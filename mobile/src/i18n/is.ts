@@ -608,6 +608,8 @@ export const is: Dict = {
   'failure.holdsDataFolder.next': 'Veldu í vefviðmótinu möppu sem inniheldur ekki gagnamöppuna og reyndu aftur.',
   'failure.debridImport.line': 'Flutt inn af debrid-reikningnum, sem 2.0 gerir ekki lengur.',
   'failure.debridImport.next': 'Bættu tenglinum aftur við.',
+  'failure.connectionUnusable.line': 'Niðurhal getur ekki farið í gegnum {connection}, svo þetta stöðvaðist í stað þess að fara út án milliþjónsins.',
+  'failure.connectionUnusable.next': 'Breyttu þessari tengingu í SOCKS5 eða HTTP undir Útleiðandi tengingar í vefviðmótinu og reyndu svo aftur.',
   'failure.captcha.line': 'Hýsillinn vill fá captcha leyst.',
   'failure.captcha.next': 'Svaraðu captcha á Captcha-skjánum, eða bættu við captcha-reikningi í vefviðmótinu.',
   'failure.captchaPhone.line': 'Enginn svaraði Cloudflare Turnstile hýsilsins í tæka tíð.',

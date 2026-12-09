@@ -175,7 +175,7 @@ export interface Task {
    * server updates whenever an account or the settings change. Callers fall
    * back for values a newer server may add.
    */
-  waiting?: 'slot' | 'host' | 'forced' | 'disabled' | 'spare' | 'captcha' | 'account' | 'quota' | 'halted' | 'disk' | 'volumeCap' | 'module' | 'premium' | 'ffmpeg';
+  waiting?: 'slot' | 'host' | 'forced' | 'disabled' | 'spare' | 'captcha' | 'account' | 'quota' | 'halted' | 'disk' | 'volumeCap' | 'module' | 'premium' | 'ffmpeg' | 'connection';
   /**
    * When the bytes stopped, so the age of a stall is computed on every render.
    * Not persisted: it describes a connection this process holds open.
@@ -4872,7 +4872,7 @@ export interface VpnProvider {
   /** Why the last connect failed or the tunnel dropped. English, from the server. */
   error?: string;
   /** `error` as a value the interface words itself: vpn-config-invalid,
-   *  vpn-login-refused, vpn-timeout, vpn-dropped, vpn-device-limit,
+   *  vpn-config-no-dns, vpn-login-refused, vpn-timeout, vpn-dropped, vpn-device-limit,
    *  vpn-account-expired, vpn-location-unknown or vpn-resume-failed. */
   errorCode?: string;
 }

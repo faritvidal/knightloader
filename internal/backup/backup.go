@@ -74,10 +74,14 @@ const (
 	// previousDirName holds the live files a restore replaces until every new
 	// one is in place, so a failed swap can put them back.
 	previousDirName = "restore-previous"
-	// pendingArchive is the one file in pendingDirName: the validated bundle,
+	// pendingArchive is the file in pendingDirName: the validated bundle,
 	// sealed with the instance's key when it has one, since it holds every
 	// secret of the backup in the clear.
 	pendingArchive = "archive"
+	// appliedMarker joins pendingArchive once the restore is in place. A
+	// staged copy that could not be removed then is only cleared at the next
+	// start-up, never applied over what has changed since.
+	appliedMarker = "applied"
 )
 
 // Manifest identifies one bundle: what build made it and when.
@@ -595,6 +599,12 @@ func ApplyPending(dataDir string, key *appkey.Key) (applied bool, manifest Manif
 	} else if statErr != nil {
 		return false, Manifest{}, fmt.Errorf("restore: could not check for a staged restore: %w", statErr)
 	}
+	if _, err := os.Stat(filepath.Join(pending, appliedMarker)); err == nil {
+		if err := removeStaged(pending); err != nil {
+			return false, Manifest{}, fmt.Errorf("restore: could not clear the staged copy of the restore applied before: %w", err)
+		}
+		return false, Manifest{}, nil
+	}
 	if err := undoSwap(dataDir); err != nil {
 		return false, Manifest{}, fmt.Errorf("restore: could not put back the files of an interrupted restore: %w", err)
 	}
@@ -620,13 +630,22 @@ func ApplyPending(dataDir string, key *appkey.Key) (applied bool, manifest Manif
 		return false, manifest, fmt.Errorf("restore: could not put the restored files in place, and the old ones are back: %w", err)
 	}
 
-	if err := os.RemoveAll(pending); err != nil {
+	// Creating a file works where removing one that is held open does not.
+	if err := os.WriteFile(filepath.Join(pending, appliedMarker), nil, 0o600); err != nil {
 		return true, manifest, fmt.Errorf(
-			"restore: applied, but could not clear the staged copy (%w); "+
-				"it is harmless and will be re-applied, identically, next start-up", err)
+			"restore: applied, but the staged copy in %s could not be marked as applied (%w); "+
+				"remove that folder before the next start-up, or the restore is applied again", pending, err)
+	}
+	if err := removeStaged(pending); err != nil {
+		return true, manifest, fmt.Errorf(
+			"restore: applied, but could not clear the staged copy (%w); it is cleared at the next start-up", err)
 	}
 	return true, manifest, nil
 }
+
+// removeStaged removes the staged copy once it is in place. Tests stand in a
+// file system that refuses, as a scanner holding the archive open does.
+var removeStaged = os.RemoveAll
 
 // openPending opens the archive Stage left in pending.
 func openPending(pending string, key *appkey.Key) (*zip.Reader, error) {

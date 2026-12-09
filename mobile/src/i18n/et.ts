@@ -607,6 +607,8 @@ export const et: Dict = {
   'failure.holdsDataFolder.next': 'Vali veebiliideses kaust, mis ei sisalda andmekausta, ja proovi uuesti.',
   'failure.debridImport.line': 'Imporditud debrid-kontolt, mida 2.0 enam ei tee.',
   'failure.debridImport.next': 'Lisa link uuesti.',
+  'failure.connectionUnusable.line': 'Allalaadimised ei saa minna läbi {connection}, seega see peatus, selle asemel et minna välja ilma puhverserverita.',
+  'failure.connectionUnusable.next': 'Muuda see ühendus veebiliidese jaotises Väljuvad ühendused SOCKS5 või HTTP peale ja proovi uuesti.',
   'failure.captcha.line': 'Hoster tahab, et captcha saaks lahendatud.',
   'failure.captcha.next': 'Vasta captchale vaates Captchad või lisa veebiliideses captcha konto.',
   'failure.captchaPhone.line': 'Keegi ei vastanud hosteri Cloudflare Turnstile\'ile õigel ajal.',

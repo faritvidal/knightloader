@@ -141,13 +141,11 @@ func (a *App) engineUpdate(id string, u core.Update) {
 // counts as fetched, which is the policy's promise for a single download.
 func (h engineHandoff) FetchPart(ctx context.Context, p debrid.Part) (string, error) {
 	h.a.mu.Lock()
-	t := h.a.tasks[p.TaskID]
-	if t == nil {
-		h.a.mu.Unlock()
-		return "", errors.New("the download was removed")
-	}
-	job := h.a.handedJobLocked(t, h.a.Settings.Get(), p.URL, nil, p.Conns)
+	job, err := h.a.handedJobLocked(ctx, p.TaskID, p.URL, nil, p.Conns)
 	h.a.mu.Unlock()
+	if err != nil {
+		return "", err
+	}
 	// The path comes from whoever made the torrent.
 	if err := torrent.Contained(job.Dir, []string{p.Path}); err != nil {
 		return "", err

@@ -607,6 +607,8 @@ export const tr: Dict = {
   'failure.holdsDataFolder.next': 'Web arayüzünde veri klasörünü içermeyen bir klasör seç, sonra yeniden dene.',
   'failure.debridImport.line': 'Debrid hesabından içe aktarıldı; 2.0 bunu artık yapmıyor.',
   'failure.debridImport.next': 'Bağlantıyı yeniden ekle.',
+  'failure.connectionUnusable.line': 'İndirmeler {connection} üzerinden geçemez, bu yüzden bu indirme proxy olmadan dışarı çıkmak yerine durdu.',
+  'failure.connectionUnusable.next': 'Bu bağlantıyı web arayüzünde Giden bağlantılar altında SOCKS5 veya HTTP olarak değiştirin, sonra yeniden deneyin.',
   'failure.captcha.line': 'Hoster bir captcha çözülmesini istiyor.',
   'failure.captcha.next': 'Captchayı Captchalar ekranında yanıtla ya da web arayüzünde bir captcha hesabı ekle.',
   'failure.captchaPhone.line': 'Hosterın istediği Cloudflare Turnstile doğrulamasını kimse zamanında yanıtlamadı.',

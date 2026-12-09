@@ -602,6 +602,8 @@ export const th: Dict = {
   'failure.holdsDataFolder.next': 'เลือกโฟลเดอร์ที่ไม่มีโฟลเดอร์ข้อมูลอยู่ข้างในจากเว็บอินเทอร์เฟซ แล้วลองอีกครั้ง',
   'failure.debridImport.line': 'นำเข้าจากบัญชี debrid ซึ่ง 2.0 ไม่ทำแล้ว',
   'failure.debridImport.next': 'เพิ่มลิงก์ใหม่อีกครั้ง',
+  'failure.connectionUnusable.line': 'การดาวน์โหลดผ่าน {connection} ไม่ได้ การดาวน์โหลดนี้จึงหยุดแทนที่จะออกไปโดยไม่ผ่านพร็อกซี',
+  'failure.connectionUnusable.next': 'เปลี่ยนการเชื่อมต่อนี้เป็น SOCKS5 หรือ HTTP ใน การเชื่อมต่อขาออก บนเว็บอินเทอร์เฟซ แล้วลองอีกครั้ง',
   'failure.captcha.line': 'โฮสต์ต้องการให้แก้แคปช่า',
   'failure.captcha.next': 'ตอบแคปช่าในหน้าจอแคปช่า หรือเพิ่มบัญชีแคปช่าในเว็บอินเทอร์เฟซ',
   'failure.captchaPhone.line': 'ไม่มีใครตอบ Cloudflare Turnstile ของโฮสต์ทันเวลา',

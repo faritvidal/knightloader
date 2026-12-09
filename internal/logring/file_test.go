@@ -105,6 +105,27 @@ func TestArmingTwiceDoesNotReplayTwice(t *testing.T) {
 	}
 }
 
+// Lines the open sink already wrote are in the file, so arming it again, as
+// every settings save does, has nothing of theirs to replay.
+func TestArmingAgainDoesNotReplayLinesTheFileAlreadyHas(t *testing.T) {
+	dir := t.TempDir()
+	r := New(10)
+	opts := FileOptions{Dir: dir, MaxBytes: 1 << 20, Keep: 1}
+	if err := r.OpenFile(opts); err != nil {
+		t.Fatal(err)
+	}
+	r.Write([]byte("live one\n"))
+	if err := r.OpenFile(opts); err != nil {
+		t.Fatal(err)
+	}
+	defer r.CloseFile()
+
+	got := read(t, filepath.Join(dir, Name))
+	if n := strings.Count(got, "live one"); n != 1 || strings.Contains(got, "logged before this file was opened") {
+		t.Errorf("\"live one\" appears %d times after arming again, want once and no replay:\n%s", n, got)
+	}
+}
+
 // Keep+1 files, the live one at index 0, and nothing past the last generation
 // left lying on the volume.
 func TestRotationKeepsExactlyWhatWasAskedFor(t *testing.T) {

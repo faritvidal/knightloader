@@ -75,6 +75,10 @@ const (
 	// folder, from where an archive or a package naming the folders in between
 	// would write into it. Params: "path", that folder. No Reason.
 	CodeHoldsDataFolder ErrorCode = "holdsDataFolder"
+	// CodeConnectionUnusable is a download whose connection is of a kind no
+	// download can go through, such as a SOCKS4 proxy. It is not sent out
+	// directly instead. Params: "connection", the proxy. No Reason.
+	CodeConnectionUnusable ErrorCode = "connectionUnusable"
 	// CodeDebridImport is a download an earlier version imported from a debrid
 	// account, which nothing fetches any more. No Reason.
 	CodeDebridImport ErrorCode = "debridImport"

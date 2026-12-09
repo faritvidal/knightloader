@@ -115,8 +115,9 @@ func (h HTML) CrawlDeep(ctx context.Context, raw string, opt Options) ([]Result,
 	}
 	// Every page after the seed, and every redirect, is an address some page
 	// chose. None of them may lead further into the network than the address
-	// the user entered.
-	ctx = httpx.Confine(ctx, httpx.ScopeOfHost(ctx, seed.Hostname()))
+	// the user entered. Pages are read as hoster traffic, so a seed host the
+	// VPN carries is not looked up outside it.
+	ctx = httpx.Confine(ctx, httpx.ScopeOfHostFor(ctx, httpx.ClassHosters, seed.Hostname()))
 	return w.run(ctx, seed)
 }
 

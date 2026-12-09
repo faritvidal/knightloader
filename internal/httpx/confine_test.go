@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
+	"net/url"
 	"testing"
 )
 
@@ -62,5 +63,38 @@ func TestAConfinedRequestStopsAtItsScope(t *testing.T) {
 	}
 	if err := get(ctx); err != nil {
 		t.Errorf("an unconfined request failed: %v", err)
+	}
+}
+
+// A name a class proxy carries into the VPN tunnel is resolved there, so
+// looking it up here first would tell the local resolver every host the
+// tunnel was meant to hide.
+func TestANameTheClassProxyCarriesIsNotLookedUpHere(t *testing.T) {
+	const tunnel Class = "confine-test-tunnel"
+	reached := make(chan string, 1)
+	proxy := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		reached <- r.URL.Hostname()
+	}))
+	defer proxy.Close()
+	pu, _ := url.Parse(proxy.URL)
+	SetClassProxy(tunnel, pu)
+	defer SetClassProxy(tunnel, nil)
+
+	if s := ScopeOfHostFor(context.Background(), tunnel, "localhost"); s != ScopePublic {
+		t.Errorf("ScopeOfHostFor(localhost) = %d, want public without a local lookup", s)
+	}
+	if s := ScopeOfHostFor(context.Background(), tunnel, "127.0.0.1"); s != ScopeLocal {
+		t.Errorf("ScopeOfHostFor(127.0.0.1) = %d, want an address literal placed as it is", s)
+	}
+
+	c := New(Options{Class: tunnel})
+	req, _ := http.NewRequestWithContext(Confine(context.Background(), ScopePublic), http.MethodGet, "http://localhost/page", nil)
+	resp, err := c.Do(req)
+	if err != nil {
+		t.Fatalf("the confined request was refused before it reached the tunnel: %v", err)
+	}
+	resp.Body.Close()
+	if got := <-reached; got != "localhost" {
+		t.Errorf("the proxy was asked for %q", got)
 	}
 }

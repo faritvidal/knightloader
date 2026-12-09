@@ -610,6 +610,8 @@ export const el: Dict = {
   'failure.holdsDataFolder.next': 'Επίλεξε στη διεπαφή web φάκελο που δεν περιέχει τον φάκελο δεδομένων και δοκίμασε ξανά.',
   'failure.debridImport.line': 'Εισήχθη από τον λογαριασμό debrid, κάτι που η 2.0 δεν κάνει πια.',
   'failure.debridImport.next': 'Πρόσθεσε ξανά τον σύνδεσμο.',
+  'failure.connectionUnusable.line': 'Οι λήψεις δεν μπορούν να περάσουν από το {connection}, γι\' αυτό αυτή σταμάτησε αντί να βγει χωρίς τον διακομιστή μεσολάβησης.',
+  'failure.connectionUnusable.next': 'Αλλάξτε αυτή τη σύνδεση σε SOCKS5 ή HTTP στις Εξερχόμενες συνδέσεις στο περιβάλλον ιστού και δοκιμάστε ξανά.',
   'failure.captcha.line': 'Ο hoster θέλει να λυθεί ένα captcha.',
   'failure.captcha.next': 'Απάντησε στο captcha στην οθόνη Captcha ή πρόσθεσε έναν λογαριασμό captcha στη διεπαφή web.',
   'failure.captchaPhone.line': 'Κανείς δεν απάντησε εγκαίρως στο Cloudflare Turnstile του hoster.',

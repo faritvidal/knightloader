@@ -608,6 +608,8 @@ export const da: Dict = {
   'failure.holdsDataFolder.next': 'Vælg i webgrænsefladen en mappe, der ikke indeholder datamappen, og prøv igen.',
   'failure.debridImport.line': 'Importeret fra debrid-kontoen, hvilket 2.0 ikke længere gør.',
   'failure.debridImport.next': 'Tilføj linket igen.',
+  'failure.connectionUnusable.line': 'Downloads kan ikke gå gennem {connection}, så denne stoppede i stedet for at gå ud uden proxyen.',
+  'failure.connectionUnusable.next': 'Skift denne forbindelse til SOCKS5 eller HTTP under Udgående forbindelser i webbrugerfladen, og prøv igen.',
   'failure.captcha.line': 'Hosteren vil have løst en captcha.',
   'failure.captcha.next': 'Besvar captchaen under Captchaer, eller tilføj en captcha-konto i webgrænsefladen.',
   'failure.captchaPhone.line': 'Ingen besvarede hosterens Cloudflare Turnstile i tide.',

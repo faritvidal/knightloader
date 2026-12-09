@@ -606,6 +606,8 @@ export const cs: Dict = {
   'failure.holdsDataFolder.next': 'Ve webovém rozhraní zvol složku, která neobsahuje datovou složku, a zkus to znovu.',
   'failure.debridImport.line': 'Importováno z debrid účtu, což verze 2.0 už nedělá.',
   'failure.debridImport.next': 'Přidej odkaz znovu.',
+  'failure.connectionUnusable.line': 'Přes {connection} nemohou stahování probíhat, proto se toto zastavilo, místo aby šlo ven bez proxy.',
+  'failure.connectionUnusable.next': 'Přepněte toto připojení ve webovém rozhraní v sekci Odchozí připojení na SOCKS5 nebo HTTP a zkuste to znovu.',
   'failure.captcha.line': 'Hoster chce vyřešit captchu.',
   'failure.captcha.next': 'Odpověz na captchu na obrazovce Captchy, nebo přidej účet captchy ve webovém rozhraní.',
   'failure.captchaPhone.line': 'Na Cloudflare Turnstile od hostera nikdo včas neodpověděl.',

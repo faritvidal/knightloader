@@ -608,6 +608,8 @@ export const pl: Dict = {
   'failure.holdsDataFolder.next': 'Wybierz w interfejsie webowym folder, który nie zawiera folderu danych, i spróbuj ponownie.',
   'failure.debridImport.line': 'Zaimportowano z konta debrid, czego wersja 2.0 już nie robi.',
   'failure.debridImport.next': 'Dodaj link ponownie.',
+  'failure.connectionUnusable.line': 'Pobieranie nie może przechodzić przez {connection}, więc to pobieranie zatrzymało się, zamiast wyjść bez proxy.',
+  'failure.connectionUnusable.next': 'Zmień to połączenie na SOCKS5 lub HTTP w sekcji Połączenia wychodzące w interfejsie WWW, a potem spróbuj ponownie.',
   'failure.captcha.line': 'Hoster chce rozwiązania captchy.',
   'failure.captcha.next': 'Odpowiedz na captchę na ekranie Captcha albo dodaj konto captcha w interfejsie webowym.',
   'failure.captchaPhone.line': 'Nikt nie odpowiedział na czas na Cloudflare Turnstile hostera.',

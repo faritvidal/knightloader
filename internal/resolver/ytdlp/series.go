@@ -169,7 +169,7 @@ func (b *Backend) placeShow(showDir, title string, d infoDict) {
 	// The site names the pictures, and a public site must not steer a fetch
 	// into the LAN.
 	if u, err := url.Parse(d.ChannelURL); err == nil {
-		ctx = httpx.Confine(ctx, httpx.ScopeOfHost(ctx, u.Hostname()))
+		ctx = httpx.Confine(ctx, httpx.ScopeOfHostFor(ctx, httpx.ClassYtdlp, u.Hostname()))
 	}
 	for _, th := range page.Thumbnails {
 		switch th.ID {

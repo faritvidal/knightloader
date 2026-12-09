@@ -607,6 +607,8 @@ export const bg: Dict = {
   'failure.holdsDataFolder.next': 'Избери в уеб интерфейса папка, която не съдържа папката с данните, после опитай отново.',
   'failure.debridImport.line': 'Импортирано от debrid акаунта, което 2.0 вече не прави.',
   'failure.debridImport.next': 'Добави връзката отново.',
+  'failure.connectionUnusable.line': 'Изтеглянията не могат да минават през {connection}, затова това спря, вместо да излезе без прокси.',
+  'failure.connectionUnusable.next': 'Сменете тази връзка на SOCKS5 или HTTP в Изходящи връзки в уеб интерфейса, след което опитайте отново.',
   'failure.captcha.line': 'Хостърът иска да се реши captcha.',
   'failure.captcha.next': 'Отговори на captcha-та в екрана Captcha или добави captcha акаунт в уеб интерфейса.',
   'failure.captchaPhone.line': 'Никой не отговори навреме на Cloudflare Turnstile на хостъра.',

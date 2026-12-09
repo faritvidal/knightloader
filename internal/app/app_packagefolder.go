@@ -514,7 +514,10 @@ func (a *App) seedJobLocked(t *core.Task) (engine.Job, error) {
 	}
 	cfg := a.Settings.Get()
 	job := a.engineJobLocked(t, cfg, res.DirectURL, nil, 0)
-	job.Route, _ = a.routeForLocked(t, hostOf(t.URL))
+	job.Route, _, err = a.routeForLocked(t, hostOf(t.URL))
+	if err != nil {
+		return engine.Job{}, err
+	}
 	job.TorrentSelect = core.SelectedTorrentIndices(t.TorrentFiles)
 	a.torrentJobLocked(&job, t, cfg, t.File)
 	// Where the files are, even when the task's folder has changed since

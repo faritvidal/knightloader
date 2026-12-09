@@ -322,6 +322,23 @@ func TestFailuresCarryTheirCode(t *testing.T) {
 	}
 }
 
+// A tunnel without a name server comes up, and then every download through
+// it fails to look up its host, so such a configuration is refused up front.
+func TestAConfigWithoutANameServerIsRefused(t *testing.T) {
+	srv := vpntest.Start(t)
+	h := newHarness(t, &memStore{}, "")
+	var conf []string
+	for _, line := range strings.Split(srv.Config(), "\n") {
+		if !strings.HasPrefix(line, "DNS") {
+			conf = append(conf, line)
+		}
+	}
+	h.m.Connect("custom", map[string]string{"config": strings.Join(conf, "\n")})
+	if p := h.waitFor(t, "custom", "failed"); p.ErrorCode != CodeConfigNoDNS {
+		t.Errorf("a config without DNS failed with %q, want %q", p.ErrorCode, CodeConfigNoDNS)
+	}
+}
+
 func TestAnEndpointThatDoesNotResolveYetIsTriedAgain(t *testing.T) {
 	srv := vpntest.Start(t)
 	var resolves atomic.Bool
@@ -424,6 +441,34 @@ func TestAResumeThatFailsHoldsTheTrafficBack(t *testing.T) {
 	second.m.Disconnect()
 	if second.m.Through(Torrents) {
 		t.Error("torrents still wait for the VPN after a disconnect")
+	}
+}
+
+// A state file that does not parse, as a write cut short by a full disk or a
+// power cut leaves it, does not tell which provider was in use or what went
+// through it. The traffic is held for the provider with a stored login rather
+// than sent out over the machine's own connection.
+func TestAnUnreadableStateFileHoldsTheTrafficBack(t *testing.T) {
+	srv := vpntest.Start(t)
+	store := &memStore{}
+	path := filepath.Join(t.TempDir(), "vpn.json")
+	first := newHarness(t, store, path)
+	first.m.Connect("custom", map[string]string{"config": srv.Config()})
+	first.waitFor(t, "custom", "connected")
+	first.m.Close()
+	if err := os.WriteFile(path, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	second := newHarness(t, store, path)
+	second.m.Resume()
+	for _, tr := range []Traffic{Torrents, Hosters, Ytdlp, Debrid, Usenet} {
+		if !second.m.Through(tr) {
+			t.Errorf("%s go around the VPN after its state file could not be read", tr)
+		}
+	}
+	if a := second.m.Active(); a != "custom" {
+		t.Errorf("the provider in use is %q, want the one with a stored login", a)
 	}
 }
 

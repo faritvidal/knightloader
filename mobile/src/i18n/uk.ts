@@ -607,6 +607,8 @@ export const uk: Dict = {
   'failure.holdsDataFolder.next': 'Виберіть у вебінтерфейсі теку, яка не містить теки даних, і спробуйте ще раз.',
   'failure.debridImport.line': 'Імпортовано з debrid-акаунта, а версія 2.0 цього більше не робить.',
   'failure.debridImport.next': 'Додайте посилання знову.',
+  'failure.connectionUnusable.line': 'Завантаження не можуть іти через {connection}, тому це завантаження зупинилося, а не вийшло без проксі.',
+  'failure.connectionUnusable.next': 'Перемкніть це з’єднання на SOCKS5 або HTTP у розділі «Вихідні з’єднання» вебінтерфейсу, потім спробуйте ще раз.',
   'failure.captcha.line': 'Хостер хоче, щоб розв’язали капчу.',
   'failure.captcha.next': 'Дайте відповідь на капчу на екрані «Капчі» або додайте обліковий запис капчі у вебінтерфейсі.',
   'failure.captchaPhone.line': 'Ніхто вчасно не відповів на Cloudflare Turnstile хостера.',
