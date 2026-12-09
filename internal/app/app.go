@@ -1142,21 +1142,12 @@ func (a *App) Close() error {
 	a.stopQuotaReleases()
 	// After the releases stop, or one could write the holds back unmarked.
 	a.markQuotaWaits()
-	// Leave the group and stop announcing on the network.
-	if a.Federation != nil {
-		a.Federation.SetGroup(nil)
-		a.Federation.SetRetired(nil, time.Time{})
-	}
-	a.smu.Lock()
-	disc := a.discovery
-	a.discovery = nil
-	a.smu.Unlock()
-	if disc != nil {
-		_ = disc.Close()
-	}
+	a.leaveGroup()
 	// Before the engine and the store, since a sweep in flight removes tasks
 	// from both.
 	a.wg.Wait()
+	// Again, since a regroup it waited for can have opened a group meanwhile.
+	a.leaveGroup()
 	// yt-dlp runs as a process of its own, which would go on writing a file
 	// the next start downloads again.
 	a.bmu.RLock()
@@ -1233,6 +1224,21 @@ func (a *App) Close() error {
 		_ = a.SignIn.Close()
 	}
 	return a.Store.Close()
+}
+
+// leaveGroup leaves the group and stops announcing on the network.
+func (a *App) leaveGroup() {
+	if a.Federation != nil {
+		a.Federation.SetGroup(nil)
+		a.Federation.SetRetired(nil, time.Time{})
+	}
+	a.smu.Lock()
+	disc := a.discovery
+	a.discovery = nil
+	a.smu.Unlock()
+	if disc != nil {
+		_ = disc.Close()
+	}
 }
 
 // endSeeding records the end of seeding on every torrent still seeding, with
