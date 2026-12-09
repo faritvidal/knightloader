@@ -11,9 +11,9 @@ import (
 // Downloader is the byte-transfer backend the download link is handed to.
 type Downloader interface {
 	// HandoverHeaders starts the transfer of url with headers on every
-	// request. relink asks the hoster again for a fresh url, for what is left
-	// when this one stops working part way.
-	HandoverHeaders(taskID, url string, headers map[string]string, conns int, relink func(context.Context) (string, error))
+	// request. relink asks the hoster again for a fresh url and its headers,
+	// for what is left when this one stops working part way.
+	HandoverHeaders(taskID, url string, headers map[string]string, conns int, relink func(context.Context) (string, map[string]string, error))
 	Pause(taskID string)
 	Resume(taskID string)
 	Remove(taskID string, deleteFiles bool)
@@ -88,22 +88,23 @@ func (b *Backend) handOn(ctx context.Context, taskID, link string, l Link, conns
 	if l.Conns > 0 && (conns <= 0 || l.Conns < conns) {
 		conns = l.Conns
 	}
-	b.eng.HandoverHeaders(taskID, l.URL, l.Headers, conns, func(ctx context.Context) (string, error) {
+	b.eng.HandoverHeaders(taskID, l.URL, l.Headers, conns, func(ctx context.Context) (string, map[string]string, error) {
 		return b.relink(ctx, taskID, link)
 	})
 }
 
 // relink asks for a fresh link for the rest of a transfer, sitting out a
-// wait quietly, since the task shows its transfer meanwhile.
-func (b *Backend) relink(ctx context.Context, taskID, link string) (string, error) {
+// wait quietly, since the task shows its transfer meanwhile. The headers come
+// with it, since a fresh link can belong to a new session.
+func (b *Backend) relink(ctx context.Context, taskID, link string) (string, map[string]string, error) {
 	for waits := 0; ; waits++ {
 		l, err := b.unlock(ctx, taskID, link)
 		var w *WaitError
 		if err == nil || !errors.As(err, &w) || waits >= maxWaits {
-			return l.URL, err
+			return l.URL, l.Headers, err
 		}
 		if err := b.sleep(ctx, w.Wait); err != nil {
-			return "", err
+			return "", nil, err
 		}
 	}
 }

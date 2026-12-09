@@ -523,6 +523,10 @@ type Job struct {
 	// for the ranges a link that stopped working part way left missing (see
 	// mend.go). Nil asks URL again.
 	Relink func(ctx context.Context) (string, error)
+	// RelinkHeaders is Relink for a link bound to headers that come with it,
+	// such as a session cookie, which then go with the rest of the requests.
+	// It takes Relink's place.
+	RelinkHeaders func(ctx context.Context) (string, map[string]string, error)
 
 	// Sources asks for further links to the same file, for a transfer spread
 	// over several sources (see multisource.go). Nil fetches from URL alone.

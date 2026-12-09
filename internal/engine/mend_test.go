@@ -195,6 +195,39 @@ func TestMissingRangesComeFromAFreshLink(t *testing.T) {
 	}
 }
 
+// A fresh link bound to a new session comes with that session's headers, and
+// the missing ranges go out with them.
+func TestAFreshLinkIsFetchedWithTheHeadersThatCameWithIt(t *testing.T) {
+	o := newRefusingOrigin(t, 1<<20, -1)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/fresh" && r.Header.Get("Cookie") != "session=new" {
+			w.WriteHeader(http.StatusForbidden)
+			return
+		}
+		o.serve(w, r)
+	}))
+	t.Cleanup(srv.Close)
+	e, u := mendingEngine(t, Job{
+		URL:     srv.URL + "/old",
+		Headers: map[string]string{"Cookie": "session=old"},
+		RelinkHeaders: func(context.Context) (string, map[string]string, error) {
+			return srv.URL + "/fresh", map[string]string{"Cookie": "session=new"}, nil
+		},
+	})
+	file := holedFile(t, o)
+	half := int64(len(o.data) / 2)
+
+	e.startMend("t1", finishedTask(t, len(o.data)), file, []span{{half, int64(len(o.data)) - 1}})
+
+	waitUntil(t, "the task settling", func() bool { _, ok := u.settled(); return ok })
+	if last, _ := u.settled(); last.Status != core.StatusDone {
+		t.Fatalf("the task ended %q: %s", last.Status, last.Err)
+	}
+	if got, _ := os.ReadFile(file); !bytes.Equal(got, o.data) {
+		t.Error("the file is not the one the server has")
+	}
+}
+
 // A 403 that meant too many connections is gone once the others have
 // finished, so the URL the transfer had is asked first.
 func TestMissingRangesComeFromTheSameLinkWhenItAnswersAgain(t *testing.T) {

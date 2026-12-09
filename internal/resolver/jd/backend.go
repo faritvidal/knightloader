@@ -40,6 +40,9 @@ type Backend struct {
 	// page holds the tasks whose link JD can only read as a page (see
 	// readsPage), which its poller watches for a crawl of page parts.
 	page map[string]bool
+	// pending is the link of each task Download has not handed to JD yet. A
+	// pause in that window keeps it here for Resume to send.
+	pending map[string]string
 	// filterSaid is whether the jobUUIDs verdict has already been logged.
 	filterSaid bool
 }
@@ -51,6 +54,7 @@ func NewBackend(base string, onUpdate func(taskID string, u core.Update)) *Backe
 		stop:     map[string]chan struct{}{},
 		held:     map[string]int{},
 		page:     map[string]bool{},
+		pending:  map[string]string{},
 	}
 }
 
@@ -583,28 +587,66 @@ func statedAvailability(jd string) core.Availability {
 // a download-list package that never loaded a byte. A package that did is
 // picked up where it stands instead, since removing it would throw its partial
 // file away.
+//
+// The task is watched from the start, so a Pause or a Remove while JD is still
+// being asked keeps the link from JD rather than finding nothing to stop.
 func (b *Backend) Download(taskID, url string, _ map[string]string, _ int) {
 	pkg := b.pkgName(taskID)
 	b.mu.Lock()
 	b.page[taskID] = readsPage(url)
+	b.pending[taskID] = url
+	stop := b.watchLocked(taskID)
 	b.mu.Unlock()
 	b.holdGrabber(pkg)
 	go func() {
+		defer b.releaseGrabber(pkg)
 		b.dropGrabberPackage(pkg)
-		if b.keepLeftover(pkg) {
+		leftover := b.keepLeftover(pkg)
+		if closed(stop) {
+			return
+		}
+		if leftover {
 			b.setEnabled(taskID, true)
 			// Without an added link, autostart does not run, and a JD that
 			// restarted with every download paused keeps its controller
 			// stopped.
 			_ = b.c.StartDownloads()
 		} else if _, err := b.c.AddLinks(url, pkg, b.dirFor(taskID), true); err != nil {
-			b.releaseGrabber(pkg)
+			b.mu.Lock()
+			delete(b.pending, taskID)
+			b.mu.Unlock()
 			b.onUpdate(taskID, core.Update{Status: core.StatusError, Err: "jd: " + err.Error()})
 			return
 		}
-		defer b.releaseGrabber(pkg)
-		b.poll(taskID)
+		b.mu.Lock()
+		_, paused := b.pending[taskID]
+		delete(b.pending, taskID)
+		b.mu.Unlock()
+		switch {
+		case !closed(stop):
+			b.poll(taskID, stop)
+		case paused:
+			b.setEnabled(taskID, false)
+		default:
+			b.dropPackage(pkg)
+		}
 	}()
+}
+
+// watchLocked registers a new poller stopper for the task. Caller holds b.mu.
+func (b *Backend) watchLocked(taskID string) chan struct{} {
+	stop := make(chan struct{})
+	b.stop[taskID] = stop
+	return stop
+}
+
+func closed(stop chan struct{}) bool {
+	select {
+	case <-stop:
+		return true
+	default:
+		return false
+	}
 }
 
 // keepLeftover looks for the download-list package an earlier attempt named
@@ -679,6 +721,64 @@ func hosterWait(pkgStatus string, links []DownloadLink) string {
 	return ""
 }
 
+// finalStates are the statuses of a link JD has stopped on for good, as JD
+// words its final link states, with the reason each one means.
+var finalStates = []struct {
+	sign   string
+	reason core.Reason
+}{
+	{"file not found", core.ReasonGone},
+	{"file offline", core.ReasonGone},
+	{"plugin defect", core.ReasonUnavailable},
+	{"plugin out of date", core.ReasonUnavailable},
+	{"fatal error", core.ReasonUnknown},
+	{"crc error", core.ReasonUnknown},
+	{"hash mismatch", core.ReasonUnknown},
+	{"file already exists", core.ReasonUnknown},
+}
+
+// gaveUp returns the failure of a link JD will not take any further: one in a
+// failed final state, or one it skipped. Such a link never finishes, and
+// waiting out stallLimit would hide its cause. A skipped captcha keeps JD's
+// words as the note, as the package's does.
+func gaveUp(links []DownloadLink) (core.Update, bool) {
+	for _, l := range links {
+		if l.done() || l.Running {
+			continue
+		}
+		s := strings.ToLower(strings.TrimSpace(l.Status))
+		u := core.Update{Status: core.StatusError, Err: "jd: " + l.Status}
+		if s == "offline" {
+			u.Reason = core.ReasonGone
+			return u, true
+		}
+		for _, f := range finalStates {
+			if strings.Contains(s, f.sign) {
+				u.Reason = f.reason
+				return u, true
+			}
+		}
+		if !l.Skipped {
+			continue
+		}
+		switch {
+		case captchaSkipped(s):
+			u.Note = l.Status
+		case strings.Contains(s, "account") || strings.Contains(s, "premium"):
+			u.Reason = core.ReasonAuth
+		}
+		return u, true
+	}
+	return core.Update{}, false
+}
+
+// stalled reports whether a download has stood still too long: no bytes and
+// no cool-down from JD since active, or no bytes at all since moved. The
+// second bound ends a link JD retries without end.
+func stalled(moved, active, now time.Time) bool {
+	return now.Sub(active) > stallLimit || now.Sub(moved) > waitLimit
+}
+
 // packageNote is JD's package status as the task's note. JD puts the plain
 // state there too, "Running" while bytes move, and the task's own status
 // already says that, so the row would name its state twice.
@@ -691,14 +791,12 @@ func packageNote(status string) string {
 	return s
 }
 
-func (b *Backend) poll(taskID string) {
-	stop := make(chan struct{})
-	b.mu.Lock()
-	b.stop[taskID] = stop
-	b.mu.Unlock()
+func (b *Backend) poll(taskID string, stop chan struct{}) {
 	defer func() {
 		b.mu.Lock()
-		delete(b.stop, taskID)
+		if b.stop[taskID] == stop {
+			delete(b.stop, taskID)
+		}
 		b.mu.Unlock()
 	}()
 
@@ -723,7 +821,10 @@ func (b *Backend) poll(taskID string) {
 	var seen bool
 	var pinned bool
 	var lastBytes int64
+	// lastActive is lastMoved or the last poll with a cool-down, whichever
+	// came later.
 	lastMoved := time.Now()
+	lastActive := lastMoved
 
 	for {
 		select {
@@ -739,13 +840,13 @@ func (b *Backend) poll(taskID string) {
 				})
 				return
 			}
-			if seen && time.Since(lastMoved) > stallLimit {
+			if seen && stalled(lastMoved, lastActive, time.Now()) {
 				// Left enabled, JD would start the links later on its own and
 				// finish files the task no longer follows.
 				b.setEnabled(taskID, false)
 				b.onUpdate(taskID, core.Update{
 					Status: core.StatusError,
-					Err:    "jd: no progress for " + stallLimit.String(),
+					Err:    "jd: no progress for " + time.Since(lastMoved).Round(time.Minute).String(),
 				})
 				return
 			}
@@ -820,6 +921,10 @@ func (b *Backend) poll(taskID string) {
 				}
 			}
 			seen = true
+			if u, over := gaveUp(links); over {
+				b.onUpdate(taskID, u)
+				return
+			}
 			u := aggregate(links)
 			// JD reports states like "Captcha recognition" on the package, not
 			// on its links.
@@ -827,10 +932,11 @@ func (b *Backend) poll(taskID string) {
 			if u.Loaded != lastBytes {
 				lastBytes = u.Loaded
 				lastMoved = time.Now()
+				lastActive = lastMoved
 			}
 			if wait := hosterWait(p.Status, links); wait != "" && u.Status != core.StatusDone {
 				u.Note = wait
-				lastMoved = time.Now()
+				lastActive = time.Now()
 			}
 			b.onUpdate(taskID, u)
 			if u.Status == core.StatusDone {
@@ -896,8 +1002,12 @@ const appearLimit = 15 * time.Minute
 const emptyCrawlReadings = 20
 
 // stallLimit is how long a started download may make no progress before it is
-// given up on. A cool-down JD reports does not count (see hosterWait).
-const stallLimit = 45 * time.Minute
+// given up on. waitLimit takes its place while JD reports a cool-down (see
+// hosterWait), and outlasts a hoster's daily limit.
+const (
+	stallLimit = 45 * time.Minute
+	waitLimit  = 26 * time.Hour
+)
 
 // aggregate folds every file JD produced for one link into a single update, so
 // size and progress cover the whole package and the task is not done while
@@ -1016,16 +1126,28 @@ func (b *Backend) MoveTo(taskID, dir string) error {
 // "running" for ever; and JD stops its controller once no enabled link is
 // left, so the links would otherwise sit there enabled and still.
 func (b *Backend) Resume(taskID string) {
+	b.mu.Lock()
+	url, unsent := b.pending[taskID]
+	b.mu.Unlock()
+	if unsent {
+		b.releaseGrabber(b.pkgName(taskID))
+		b.Download(taskID, url, nil, 0)
+		return
+	}
 	b.setEnabled(taskID, true)
 	_ = b.c.StartDownloads()
 	b.mu.Lock()
 	_, watched := b.stop[taskID]
+	var stop chan struct{}
+	if !watched {
+		stop = b.watchLocked(taskID)
+	}
 	b.mu.Unlock()
 	// A second poller on the same task would double every reported byte.
 	if !watched {
 		// Pause stopped the last poller, so its hold is given back here.
 		b.releaseGrabber(b.pkgName(taskID))
-		go b.poll(taskID)
+		go b.poll(taskID, stop)
 	}
 }
 
@@ -1046,7 +1168,13 @@ func (b *Backend) Remove(taskID string, _ bool) {
 	// Every hold goes, Pause's included.
 	delete(b.held, pkg)
 	delete(b.page, taskID)
+	delete(b.pending, taskID)
 	b.mu.Unlock()
+	b.dropPackage(pkg)
+}
+
+// dropPackage takes pkg out of JD's download list and its grabber.
+func (b *Backend) dropPackage(pkg string) {
 	if puuid, err := b.c.PackageUUID(pkg); err == nil && puuid != 0 {
 		_ = b.c.RemoveLinks(nil, []int64{puuid})
 	}

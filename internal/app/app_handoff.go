@@ -26,31 +26,33 @@ type engineHandoff struct {
 
 // Download is the WebDAV handover, whose login travels as headers.
 func (h engineHandoff) Download(taskID, url string, headers map[string]string, conns int) {
-	h.start(taskID, url, headers, conns, nil, false)
+	h.start(taskID, url, headers, conns, nil)
 }
 
 // Handover is a debrid service's or TorBox's, with its way back to a fresh
 // link (see engine.Job.Relink).
 func (h engineHandoff) Handover(taskID, url string, conns int, relink func(context.Context) (string, error)) {
-	h.start(taskID, url, nil, conns, relink, false)
+	h.start(taskID, url, nil, conns, func(j *engine.Job) { j.Relink = relink })
 }
 
 // HandoverHeaders is Handover for a hoster whose download servers want
-// headers of their own, such as Gofile's account token cookie.
-func (h engineHandoff) HandoverHeaders(taskID, url string, headers map[string]string, conns int, relink func(context.Context) (string, error)) {
-	h.start(taskID, url, headers, conns, relink, false)
+// headers of their own, such as Gofile's account token cookie. A fresh link
+// brings its own (see engine.Job.RelinkHeaders).
+func (h engineHandoff) HandoverHeaders(taskID, url string, headers map[string]string, conns int, relink func(context.Context) (string, map[string]string, error)) {
+	h.start(taskID, url, headers, conns, func(j *engine.Job) { j.RelinkHeaders = relink })
 }
 
 // HandoverOnce is Handover for a link that answers a single request, such as
 // a free 1fichier download's (see engine.Job.Once).
 func (h engineHandoff) HandoverOnce(taskID, url string, relink func(context.Context) (string, error)) {
-	h.start(taskID, url, nil, 1, relink, true)
+	h.start(taskID, url, nil, 1, func(j *engine.Job) { j.Relink, j.Once = relink, true })
 }
 
 // start starts the transfer, unless the task was removed while its link was
-// being unlocked. A folder a package rename is moving is waited for, so the
-// transfer starts in the new one.
-func (h engineHandoff) start(taskID, url string, headers map[string]string, conns int, relink func(context.Context) (string, error), once bool) {
+// being unlocked. set adds what only this kind of handover carries. A folder a
+// package rename is moving is waited for, so the transfer starts in the new
+// one.
+func (h engineHandoff) start(taskID, url string, headers map[string]string, conns int, set func(*engine.Job)) {
 	h.a.mu.Lock()
 	h.a.awaitRelocationLocked(taskID)
 	t := h.a.tasks[taskID]
@@ -62,8 +64,9 @@ func (h engineHandoff) start(taskID, url string, headers map[string]string, conn
 	h.a.beginHandoverLocked(taskID)
 	h.a.mu.Unlock()
 	defer h.a.endHandover(taskID)
-	job.Relink = relink
-	job.Once = once
+	if set != nil {
+		set(&job)
+	}
 	h.Engine.Start(job)
 }
 

@@ -313,8 +313,10 @@ type Account struct {
 	// Expires is when the plan runs out, zero when the page does not say.
 	Expires time.Time
 	// TrafficLeft and TrafficMax are bytes, 0 when the page states neither.
-	// The traffic left can drop below zero.
+	// The traffic left can drop below zero. TrafficKnown is set when the page
+	// stated a remainder, so none left reads apart from no quota at all.
 	TrafficLeft, TrafficMax int64
+	TrafficKnown            bool
 }
 
 var (
@@ -337,6 +339,7 @@ func ReadAccount(body string, now time.Time) Account {
 			a.TrafficLeft = -a.TrafficLeft
 		}
 		a.TrafficMax = max(a.TrafficLeft, 0)
+		a.TrafficKnown = true
 	}
 	return a
 }

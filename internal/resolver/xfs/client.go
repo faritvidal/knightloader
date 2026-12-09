@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/junkerderprovinz/knightloader/internal/hostalias"
 	"github.com/junkerderprovinz/knightloader/internal/ownlogin"
 )
 
@@ -143,12 +144,17 @@ type reply struct {
 	status   int
 	body     string
 	location *url.URL
+	// at is the address get read the answer from, after the redirects it
+	// followed.
+	at string
 }
 
 // onSite reports whether u is one of the site's pages rather than a
-// download, which the download servers and some sites themselves serve.
+// download, which the download servers and some sites themselves serve. The
+// site's other domains count as its own, since these hosters move between
+// them and redirect the old address to the new one.
 func (s *Session) onSite(u *url.URL) bool {
-	if !strings.EqualFold(u.Host, s.c.base.Host) {
+	if !strings.EqualFold(u.Host, s.c.base.Host) && hostalias.Canonical(u.Host) != hostalias.Canonical(s.c.base.Host) {
 		return false
 	}
 	return first(s.c.pat.Link, `"`+u.String()+`"`) == nil
@@ -199,6 +205,7 @@ func (s *Session) do(ctx context.Context, method, target string, fields url.Valu
 func (s *Session) get(ctx context.Context, target, referer string) (reply, error) {
 	for range 4 {
 		r, err := s.do(ctx, http.MethodGet, target, nil, referer)
+		r.at = target
 		if err != nil || r.location == nil || !s.onSite(r.location) {
 			return r, err
 		}
@@ -256,6 +263,7 @@ func (c *Client) Open(ctx context.Context, s *Session, link string) (*Page, erro
 	case r.status == http.StatusNotFound || r.status == http.StatusGone:
 		return nil, ErrGone
 	}
+	pageURL = r.at
 	pg := readPage(r.body, c.pat)
 	if pg.gone {
 		return nil, ErrGone
@@ -398,6 +406,7 @@ func (p *Page) Send(ctx context.Context, in Input) (*Page, error) {
 		if r, err = p.s.get(ctx, at, p.URL); err != nil {
 			return nil, err
 		}
+		at = r.at
 		if r.location != nil {
 			return &Page{Direct: r.location.String(), URL: p.URL}, nil
 		}

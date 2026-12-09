@@ -62,12 +62,19 @@ func NewBackend(c *Client, eng Downloader, h *Handovers, onUpdate func(taskID st
 	return &Backend{c: c, eng: eng, onUpdate: onUpdate, Handovers: h}
 }
 
+// Download starts a new attempt, with a new web download: one an earlier
+// attempt left behind may be the one that failed.
 func (b *Backend) Download(taskID, link string, _ map[string]string, conns int) {
 	b.mu.Lock()
 	b.link[taskID] = link
 	b.handed[taskID] = false
 	b.conns[taskID] = conns
+	old := b.jobID[taskID]
+	delete(b.jobID, taskID)
 	b.mu.Unlock()
+	if old != 0 {
+		b.deleteJob(old)
+	}
 	b.start(taskID, link)
 }
 
@@ -85,22 +92,30 @@ func (b *Backend) start(taskID, link string) {
 
 func (b *Backend) run(ctx context.Context, taskID, link string) {
 	b.onUpdate(taskID, core.Update{Status: core.StatusRunning, Name: "unlocking via TorBox…"})
-	id, err := b.c.CreateWebDownload(ctx, link)
-	if err != nil {
-		b.fail(ctx, taskID, err)
-		return
-	}
+	// A resume goes on with the job a paused run left on the account, which
+	// TorBox counts against the plan's active downloads.
 	b.mu.Lock()
-	_, live := b.link[taskID]
-	if live {
-		b.jobID[taskID] = id
-	}
+	id := b.jobID[taskID]
 	b.mu.Unlock()
-	if !live {
-		// Removed while TorBox was creating the job, so Remove had no job to
-		// delete.
-		b.deleteJob(id)
-		return
+	if id == 0 {
+		created, err := b.c.CreateWebDownload(ctx, link)
+		if err != nil {
+			b.fail(ctx, taskID, err)
+			return
+		}
+		b.mu.Lock()
+		_, live := b.link[taskID]
+		if live {
+			b.jobID[taskID] = created
+		}
+		b.mu.Unlock()
+		if !live {
+			// Removed while TorBox was creating the job, so Remove had no job
+			// to delete.
+			b.deleteJob(created)
+			return
+		}
+		id = created
 	}
 
 	// Poll until TorBox has the file on its CDN, mirroring its own fetch phase.

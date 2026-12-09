@@ -132,6 +132,9 @@ type DesiredLogin struct {
 	// sum fingerprints this credential and pushed the one last handed to JD
 	// for the host, "" when this process has handed none.
 	sum, pushed string
+	// sealed is a credential that is stored but will not open. JD's account
+	// for the host may be the only readable copy, so it is kept as it is.
+	sealed bool
 }
 
 // printKey keys the fingerprints, so the ones held in memory cannot be tested
@@ -216,6 +219,9 @@ type Reconciler struct {
 	// list read for the first time or changed. nil calls nothing.
 	Reconciled func()
 
+	// pass runs one Reconcile at a time. Two that both read JD's accounts
+	// before either adds would both add the same login.
+	pass      sync.Mutex
 	mu        sync.Mutex
 	states    map[string]LoginState
 	firstFail map[string]time.Time // host -> when Reconcile first saw it present but invalid
@@ -290,18 +296,34 @@ type Plan struct {
 //
 // A host JD has under a login other than the stored one is replaced: its
 // account goes in Remove and the stored login in Add, so a corrected password
-// reaches JD.
+// reaches JD. JD holds one account per host after a pass; of several, the one
+// under the stored username is kept.
 func plan(desired []DesiredLogin, actual []jdAccount, firstFail map[string]time.Time, now time.Time) Plan {
-	byHost := map[string]jdAccount{}
+	byHost := map[string][]jdAccount{}
 	for _, a := range actual {
-		byHost[accountKey(a.Hostname)] = a
+		k := accountKey(a.Hostname)
+		byHost[k] = append(byHost[k], a)
 	}
 	wanted := map[string]bool{}
 	p := Plan{States: map[string]LoginState{}}
 	for _, d := range desired {
 		h := accountKey(d.Host)
 		wanted[h] = true
-		acc, present := byHost[h]
+		if d.sealed {
+			continue
+		}
+		accs := byHost[h]
+		present := len(accs) > 0
+		var acc jdAccount
+		if present {
+			keep := max(slices.IndexFunc(accs, func(a jdAccount) bool { return sameUser(a, d.Username) }), 0)
+			acc = accs[keep]
+			for i, extra := range accs {
+				if i != keep {
+					p.Remove = append(p.Remove, extra.UUID)
+				}
+			}
+		}
 		switch {
 		case !present || replaced(d, acc):
 			if present {
@@ -344,12 +366,18 @@ func replaced(d DesiredLogin, acc jdAccount) bool {
 	if d.pushed != "" {
 		return d.pushed != d.sum
 	}
-	return acc.InfoMap != nil && acc.InfoMap.Username != "" &&
-		!strings.EqualFold(strings.TrimSpace(acc.InfoMap.Username), strings.TrimSpace(d.Username))
+	return acc.InfoMap != nil && acc.InfoMap.Username != "" && !sameUser(acc, d.Username)
+}
+
+// sameUser reports whether JD has acc under username.
+func sameUser(acc jdAccount, username string) bool {
+	return acc.InfoMap != nil && strings.EqualFold(strings.TrimSpace(acc.InfoMap.Username), strings.TrimSpace(username))
 }
 
 // desired reads Store into the plain-credential rows plan needs, skipping
 // anything that no longer carries a secret and anything the user switched off.
+// A credential that will not open stays in as sealed. Of two logins stored
+// for one hoster under different domains, the first is used.
 //
 // Leaving a switched-off login out is the mechanism: plan then sees a JD
 // account nobody wants and puts it in Remove, so JD stops using that hoster
@@ -357,11 +385,18 @@ func replaced(d DesiredLogin, acc jdAccount) bool {
 func (r *Reconciler) desired() []DesiredLogin {
 	var out []DesiredLogin
 	for _, h := range r.store.Hosts() {
-		cred, err := r.store.Get(h)
-		if err != nil || cred.IsZero() {
+		if slices.ContainsFunc(out, func(d DesiredLogin) bool { return accountKey(d.Host) == accountKey(h) }) {
 			continue
 		}
 		if o, own := r.own(h); own && !o.Handed || !r.enabled(h) {
+			continue
+		}
+		cred, err := r.store.Get(h)
+		if err != nil {
+			out = append(out, DesiredLogin{Host: h, sealed: true})
+			continue
+		}
+		if cred.IsZero() {
 			continue
 		}
 		out = append(out, DesiredLogin{Host: h, Username: cred.Username, Password: cred.Password,
@@ -392,6 +427,8 @@ func (r *Reconciler) enabled(host string) bool {
 // returns the plan it acted on, and errJDNotConfigured when no JD sidecar is
 // set up, which Run keeps out of the log.
 func (r *Reconciler) Reconcile(ctx context.Context) (Plan, error) {
+	r.pass.Lock()
+	defer r.pass.Unlock()
 	base := strings.TrimSpace(r.jdBase())
 	if base == "" {
 		return Plan{}, errJDNotConfigured
@@ -415,19 +452,32 @@ func (r *Reconciler) Reconcile(ctx context.Context) (Plan, error) {
 	// it once JD has accepted it.
 	r.pushed = map[string]string{}
 	for _, d := range desired {
-		if !slices.ContainsFunc(p.Add, func(a DesiredLogin) bool { return a.Host == d.Host }) {
+		if !d.sealed && !slices.ContainsFunc(p.Add, func(a DesiredLogin) bool { return a.Host == d.Host }) {
 			r.pushed[accountKey(d.Host)] = d.sum
 		}
 	}
 	r.mu.Unlock()
 
 	// Removed first, so a replaced login is gone before its successor arrives.
+	// When JD keeps them, a successor would sit beside the old login, so the
+	// hosts that had one wait for the next pass.
+	add := p.Add
 	if len(p.Remove) > 0 {
 		if err := jd.removeAccounts(ctx, p.Remove); err != nil {
 			log.Printf("hosterauth: removing %d stale JD account(s) failed: %v", len(p.Remove), err)
+			add = slices.DeleteFunc(slices.Clone(add), func(d DesiredLogin) bool {
+				held := slices.ContainsFunc(actual, func(a jdAccount) bool { return accountKey(a.Hostname) == accountKey(d.Host) })
+				if held && d.pushed != "" {
+					// Kept, so the next pass still sees the login as replaced.
+					r.mu.Lock()
+					r.pushed[accountKey(d.Host)] = d.pushed
+					r.mu.Unlock()
+				}
+				return held
+			})
 		}
 	}
-	for _, d := range p.Add {
+	for _, d := range add {
 		ok, err := jd.addAccount(ctx, d.Host, d.Username, d.Password)
 		if err != nil {
 			log.Printf("hosterauth: adding %s to JD failed: %v", d.Host, err)
@@ -685,7 +735,9 @@ func (o OwnState) row(host, username string) LoginState {
 // TrafficSpent reports whether the login for host, JD's as of the last pass
 // or one KnightLoader signs in with itself, has none of its traffic left.
 // Only a plan that states a quota counts: JD reports trafficLeft 0 for a free
-// account and for one with nothing to meter as well. It calls Own outside
+// account and for one with nothing to meter as well. A premium login of
+// KnightLoader's own whose page stated the remainder counts too, since some
+// pages name no total. It calls Own outside
 // r.mu, so the app may ask while holding its own lock as long as Own takes
 // none of it.
 func (r *Reconciler) TrafficSpent(host string) bool {
@@ -703,7 +755,8 @@ func (r *Reconciler) TrafficSpent(host string) bool {
 		if accountKey(h) != key {
 			continue
 		}
-		if o, ok := r.own(h); ok && o.Checked && !o.Refused && !o.Handed && spent(o.TrafficLeft, o.TrafficMax) {
+		if o, ok := r.own(h); ok && o.Checked && !o.Refused && !o.Handed && o.TrafficLeft <= 0 &&
+			(o.TrafficMax > 0 || o.Premium && o.TrafficKnown) {
 			return true
 		}
 	}
@@ -736,6 +789,13 @@ func (r *Reconciler) SetLogin(host, username, password string) error {
 	host = normalizeHost(host)
 	if host == "" {
 		return errors.New("hosterauth: host is required")
+	}
+	// JD holds one account per hoster, so a login for another of its domains
+	// replaces the stored one rather than taking turns with it.
+	if hosts := r.store.Hosts(); !slices.Contains(hosts, host) {
+		if i := slices.IndexFunc(hosts, func(h string) bool { return accountKey(h) == accountKey(host) }); i >= 0 {
+			host = hosts[i]
+		}
 	}
 	prev, err := r.store.Get(host)
 	if err != nil {

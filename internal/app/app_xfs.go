@@ -210,6 +210,7 @@ func (a *App) xfsLoginState(site *xfs.Site) hosterauth.OwnState {
 	default:
 		own.Checked, own.Premium, own.Expiry = true, st.Premium, st.Expires
 		own.TrafficLeft, own.TrafficMax = max(st.TrafficLeft, 0), st.TrafficMax
+		own.TrafficKnown = st.TrafficKnown
 	}
 	return own
 }
