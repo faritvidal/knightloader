@@ -80,12 +80,26 @@ func (a *App) foldLateMirrorsLocked(t *core.Task, starting bool) []*core.Task {
 	}
 	root := mirrorRoot(a.tasks, t.ID)
 	copies := []*core.Task{t}
+	dir := ""
 	for _, o := range a.tasks {
 		if o == t || !a.carriesLocked(o) || mirrorRoot(a.tasks, o.ID) == root {
 			continue
 		}
-		if _, ok := m.Mirror(linkEntry(o)); ok {
+		e := linkEntry(o)
+		if _, ok := m.Mirror(e); ok {
 			copies = append(copies, o)
+			continue
+		}
+		// A size read off a hoster page is rounded, the one a download reports
+		// is exact. Taken for one file only where the two would land in one
+		// folder, since there the second becomes "name (2)" anyway.
+		if _, ok := m.Rounded(e); ok {
+			if dir == "" {
+				dir = a.dirFor(t)
+			}
+			if a.dirFor(o) == dir {
+				copies = append(copies, o)
+			}
 		}
 	}
 	if len(copies) == 1 {

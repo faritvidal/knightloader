@@ -537,6 +537,66 @@ func (m Matcher) Mirror(e Entry) (Signal, bool) {
 	return "", false
 }
 
+// Rounded is Mirror for a pair whose sizes may describe one file at two
+// precisions: a hoster page that shows "1.95 GB" against the byte count the
+// download reported. Under the policies that compare sizes it also matches when
+// both sizes are known, the names and volumes agree, and the sizes differ by
+// no more than the display of either could have rounded away. Folding on it is
+// only safe where the second copy would collide with the first anyway, which
+// the caller decides.
+func (m Matcher) Rounded(e Entry) (Signal, bool) {
+	if m.policy != PolicyFilenameAndSize && m.policy != PolicySizeOnly {
+		return m.Mirror(e)
+	}
+	a, b := m.cand.entry.Size, e.Size
+	if a <= 0 || b <= 0 {
+		return "", false
+	}
+	if a != b {
+		if max(a, b)-min(a, b) > max(displayRounding(a), displayRounding(b)) {
+			return "", false
+		}
+		if k := Normalize(e.Name).key(); k == "" || k != m.cand.name.key() {
+			return "", false
+		}
+		e.Size = a
+	}
+	return m.Mirror(e)
+}
+
+// displayRounding is the most bytes a page could have rounded away if size was
+// read from a figure such as "1.95 GB": half a step of the last digit shown,
+// for every display that parses back to size. Pages show at most two decimals,
+// in the unit the size fills or the next one up ("0.98 GB"), and count in 1024s
+// or, like 1fichier, in 1000s. A byte count no such display parses back to was
+// not rounded, and gets 0.
+func displayRounding(size int64) int64 {
+	var most int64
+	for _, base := range []int64{1000, 1024} {
+		natural := 0
+		for u := base; natural < 4 && size >= u; u *= base {
+			natural++
+		}
+		for k := natural; k <= min(natural+1, 4); k++ {
+			unit := int64(1)
+			for range k {
+				unit *= base
+			}
+			for den := int64(1); den <= 100; den *= 10 {
+				// The figure that would show, and the bytes it parses back to,
+				// both rounded half up as the page parsers do.
+				n := (2*size*den + unit) / (2 * unit)
+				back := (2*n*unit + den) / (2 * den)
+				if n > 0 && back-size <= 1 && size-back <= 1 {
+					most = max(most, unit/(2*den))
+					break
+				}
+			}
+		}
+	}
+	return most
+}
+
 func (m Matcher) signatures(r record) []signature {
 	return (&Set{policy: m.policy}).signatures(r)
 }

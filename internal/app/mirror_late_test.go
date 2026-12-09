@@ -6,6 +6,7 @@ import (
 
 	"github.com/junkerderprovinz/knightloader/internal/core"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/jd"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/xfs"
 	"github.com/junkerderprovinz/knightloader/internal/settings"
 )
 
@@ -132,6 +133,50 @@ func TestACopyIsParkedOnceTheRunningDownloadReportsItsSize(t *testing.T) {
 
 	if second := liveTask(a, "b"); second.Enabled || second.MirrorOf != "a" {
 		t.Errorf("the waiting copy is enabled=%v mirrorOf=%q, want it parked as a copy of the running download", second.Enabled, second.MirrorOf)
+	}
+}
+
+// pageSizedCopy finishes a with the exact byte count of example.part04.rar and
+// sizes b as an XFS hoster page shows it, in folder dir ("" for a's folder),
+// and returns the parked state of b.
+func pageSizedCopy(t *testing.T, figure, dir string) core.Task {
+	t.Helper()
+	a, stub := lateMirrorApp(t, nil)
+	pasteUnsized(t, a, "a", hosterOne)
+	pasteUnsized(t, a, "b", hosterTwo)
+	a.mu.Lock()
+	first := a.tasks["a"]
+	// 1.953125 GiB, which the page shows as "1.95 GB".
+	first.Name, first.Size, first.Loaded, first.Status = part04.Name, 2097152000, 2097152000, core.StatusDone
+	a.started["a"] = true
+	a.forgetLinkLocked(first)
+	a.tasks["b"].Dir = dir
+	a.mu.Unlock()
+
+	stub.answers[hosterTwo] = jd.LinkInfo{Availability: core.AvailOnline, Name: part04.Name, Size: xfs.ParseSize(figure, "GB")}
+	a.inspectHosterLinks([]string{"b"})
+	return liveTask(a, "b")
+}
+
+// A page shows a rounded figure, the download reports the exact count, and the
+// two still name one file when they would land in one folder.
+func TestAPageRoundedSizeIsFoldedIntoTheExactOneInTheSameFolder(t *testing.T) {
+	if b := pageSizedCopy(t, "1.95", ""); b.Enabled || b.MirrorOf != "a" {
+		t.Errorf("the copy sized from the page is enabled=%v mirrorOf=%q, want it parked as a copy of a", b.Enabled, b.MirrorOf)
+	}
+}
+
+// In another folder the copy would not collide with the first, and two
+// unrelated files may well share a name there.
+func TestAPageRoundedSizeInAnotherFolderIsLeftAlone(t *testing.T) {
+	if b := pageSizedCopy(t, "1.95", t.TempDir()); !b.Enabled || b.MirrorOf != "" {
+		t.Errorf("the copy in another folder is enabled=%v mirrorOf=%q, want it left a download", b.Enabled, b.MirrorOf)
+	}
+}
+
+func TestASizeBeyondThePagesRoundingIsLeftAlone(t *testing.T) {
+	if b := pageSizedCopy(t, "1.85", ""); !b.Enabled || b.MirrorOf != "" {
+		t.Errorf("a copy 100 MB off is enabled=%v mirrorOf=%q, want it left a download", b.Enabled, b.MirrorOf)
 	}
 }
 
