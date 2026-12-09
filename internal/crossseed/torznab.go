@@ -227,7 +227,8 @@ func (t *Torznab) get(ctx context.Context, params url.Values, what string) ([]by
 	}
 	resp, err := t.http.Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("%s could not be reached: %w", t.name, err)
+		// The client's error quotes the address, key and all.
+		return nil, fmt.Errorf("%s could not be reached: %w", t.name, httpx.StripURL(err))
 	}
 	defer resp.Body.Close()
 	body, err := io.ReadAll(io.LimitReader(resp.Body, 16<<20))
@@ -254,7 +255,8 @@ func (t *Torznab) fetch(ctx context.Context, link string) ([]byte, error) {
 	}
 	resp, err := t.http.Do(req)
 	if err != nil {
-		return nil, err
+		// A download link from Prowlarr carries the key as well.
+		return nil, fmt.Errorf("%s could not be reached for a .torrent: %w", t.name, httpx.StripURL(err))
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
