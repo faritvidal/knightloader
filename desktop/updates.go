@@ -15,6 +15,7 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/appimage"
 	"github.com/junkerderprovinz/knightloader/internal/buildinfo"
 	"github.com/junkerderprovinz/knightloader/internal/flatpak"
+	"github.com/junkerderprovinz/knightloader/internal/fsretry"
 	"github.com/junkerderprovinz/knightloader/internal/update"
 )
 
@@ -305,7 +306,12 @@ func (up *updater) updateNow(ctx context.Context, path string) error {
 		writeProgress(path, update.Progress{State: update.Failed, Error: err.Error()})
 		return err
 	}
-	return writeProgress(path, update.Progress{State: update.Ready, Version: v})
+	// The new version is in place, and the window finds it there once this
+	// run ends well, so a record that cannot be written fails nothing.
+	if err := writeProgress(path, update.Progress{State: update.Ready, Version: v}); err != nil {
+		up.logf("update: recording that %s is in place: %v", v, err)
+	}
+	return nil
 }
 
 // writeProgress replaces the record at path in one step, so the window never
@@ -315,11 +321,7 @@ var writeProgress = func(path string, p update.Progress) error {
 	if err != nil {
 		return err
 	}
-	tmp := path + ".tmp"
-	if err := os.WriteFile(tmp, data, 0o644); err != nil {
-		return err
-	}
-	return os.Rename(tmp, path)
+	return fsretry.Replace(path, data, 0o644)
 }
 
 func readProgress(path string) (update.Progress, error) {

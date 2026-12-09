@@ -374,3 +374,48 @@ func TestAVersionTheTaskPutInPlaceReplacesAnEarlierFailure(t *testing.T) {
 		t.Fatalf("the card shows %+v, want 1.4.0 ready for Restart", got)
 	}
 }
+
+// The window polls the record while the elevated run writes it, and Windows
+// refuses to rename over a file another process holds open.
+func TestTheProgressRecordIsWrittenWhileTheWindowReadsIt(t *testing.T) {
+	record := filepath.Join(t.TempDir(), progressFile)
+	if err := writeProgress(record, update.Progress{State: update.Downloading}); err != nil {
+		t.Fatal(err)
+	}
+	f, err := os.Open(record)
+	if err != nil {
+		t.Fatal(err)
+	}
+	go func() {
+		time.Sleep(300 * time.Millisecond)
+		f.Close()
+	}()
+
+	if err := writeProgress(record, update.Progress{State: update.Ready, Version: "1.4.0"}); err != nil {
+		t.Fatalf("writing the record while it is read: %v", err)
+	}
+	if got, err := readProgress(record); err != nil || got.State != update.Ready {
+		t.Fatalf("the record says %+v (%v), want ready", got, err)
+	}
+}
+
+func TestUpdateNowSucceedsWhenOnlyTheLastRecordCouldNotBeWritten(t *testing.T) {
+	files := map[string][]byte{"knightloader-test.zip": zippedProgram("new program")}
+	srv := fakeGitHub(t, "v1.4.0", files, sumsOf(files))
+	up, _ := testUpdater(t, srv)
+	prevWrite := writeProgress
+	t.Cleanup(func() { writeProgress = prevWrite })
+	writeProgress = func(path string, p update.Progress) error {
+		if p.State == update.Ready {
+			return errors.New("access is denied")
+		}
+		return prevWrite(path, p)
+	}
+
+	if err := up.updateNow(context.Background(), filepath.Join(t.TempDir(), progressFile)); err != nil {
+		t.Fatalf("updateNow = %v after the new version was put in place", err)
+	}
+	if data, _ := os.ReadFile(up.u.Path); string(data) != "new program" {
+		t.Errorf("program is %q after the update", data)
+	}
+}
