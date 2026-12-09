@@ -704,6 +704,9 @@ jobs:
       - name: Downloads once connected
         run: node check-downloads-connect.mjs
 
+      - name: Where Back goes
+        run: node check-routes.mjs
+
       - name: Member key
         run: node check-member-key.mjs
 
