@@ -1,9 +1,11 @@
 name: Dependency fixups
 
-# A Renovate branch leaves two files behind that CI then fails on: web/dist,
-# which is committed and has to match the sources, and desktop/go.mod, which
-# follows the main module through its replace directive. This commits both back
-# to the branch, so the PR can merge by itself.
+# A Renovate branch leaves files behind that CI then fails on: web/dist, which
+# is committed and has to match the sources, the desktop and installer go.mod
+# files, which follow the main module through their replace directives, and
+# the Flatpak's two source lists, which have to hold every package and module
+# the offline build fetches. This commits them back to the branch, so the PR
+# can merge by itself.
 #
 # The push uses RENOVATE_DIST_TOKEN, a fine-grained token with Contents: Read
 # and write on this repository only. A push made with GITHUB_TOKEN would not
@@ -11,22 +13,28 @@ name: Dependency fixups
 #
 # npm ci runs the updated packages' install scripts, and a process one of them
 # leaves behind could read the environment of any later step on the same
-# runner. So the build runs in a job that never sees the token, and the push
-# runs on a fresh runner that never runs npm.
+# runner. So everything that installs or builds runs in jobs that never see the
+# token, and the push runs on a fresh runner that only commits what they hand
+# over.
 
 on:
   push:
     branches: ["renovate/**"]
-    # web/dist and desktop/ are listed for a rebase: Renovate drops the commit
-    # made here and leaves the manifests as they were.
+    # The files written here are listed for a rebase: Renovate drops the
+    # commits made here and leaves the manifests as they were.
     paths:
       - "web/package.json"
       - "web/package-lock.json"
       - "web/dist/**"
+      - "mobile/package-lock.json"
       - "go.mod"
       - "go.sum"
       - "desktop/go.mod"
       - "desktop/go.sum"
+      - "desktop/installer/go.mod"
+      - "desktop/installer/go.sum"
+      - "flatpak/go-sources.json"
+      - "flatpak/node-sources.json"
 
 permissions:
   contents: read
@@ -46,6 +54,7 @@ jobs:
     outputs:
       web: ${{ steps.changed.outputs.web }}
       go: ${{ steps.changed.outputs.go }}
+      sources: ${{ steps.changed.outputs.sources }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -59,8 +68,11 @@ jobs:
           if ! git diff --quiet "$base" HEAD -- web/package.json web/package-lock.json; then
             echo "web=true" >> "$GITHUB_OUTPUT"
           fi
-          if ! git diff --quiet "$base" HEAD -- go.mod go.sum desktop/go.mod desktop/go.sum; then
+          if ! git diff --quiet "$base" HEAD -- go.mod go.sum desktop/go.mod desktop/go.sum desktop/installer/go.mod desktop/installer/go.sum; then
             echo "go=true" >> "$GITHUB_OUTPUT"
+          fi
+          if ! git diff --quiet "$base" HEAD -- web/package-lock.json mobile/package-lock.json go.mod go.sum desktop/go.mod desktop/go.sum desktop/installer/go.mod desktop/installer/go.sum; then
+            echo "sources=true" >> "$GITHUB_OUTPUT"
           fi
 
   build:
@@ -92,13 +104,73 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
+  # Tidies the desktop modules first, because update-sources.mjs lists the
+  # packages of the tidied desktop module.
+  sources:
+    needs: changes
+    if: needs.changes.outputs.sources == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version-file: desktop/go.mod
+          cache-dependency-path: |
+            desktop/go.sum
+            desktop/installer/go.sum
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: "24"
+
+      - name: Tidy the desktop module
+        if: needs.changes.outputs.go == 'true'
+        working-directory: desktop
+        run: go mod tidy
+
+      # The installer embeds the program it installs, which only a release
+      # build puts in payload/, so a stand-in takes its place as in CI.
+      - name: Tidy the installer module
+        if: needs.changes.outputs.go == 'true'
+        working-directory: desktop/installer
+        run: |
+          mkdir -p payload
+          echo stand-in > payload/stand-in
+          go mod tidy
+          rm -rf payload
+
+      - name: flatpak-node-generator
+        run: pipx install "git+https://github.com/flatpak/flatpak-builder-tools.git@9d86d336a39b9af38b86f114b6ce5820fe260f91#subdirectory=node"
+
+      - name: Update the Flatpak sources
+        run: node flatpak/update-sources.mjs
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: sources
+          path: |
+            desktop/go.mod
+            desktop/go.sum
+            desktop/installer/go.mod
+            desktop/installer/go.sum
+            flatpak/go-sources.json
+            flatpak/node-sources.json
+          if-no-files-found: error
+          retention-days: 1
+
   push:
-    needs: [changes, build]
-    # build is skipped when only Go moved, and that is fine; a failed build is not.
+    needs: [changes, build, sources]
+    # build is skipped when only Go moved, and sources when only web/package.json
+    # did. Either is fine; a failed job is not.
     if: >-
       always() && needs.changes.result == 'success' &&
       (needs.build.result == 'success' || needs.build.result == 'skipped') &&
-      (needs.changes.outputs.web == 'true' || needs.changes.outputs.go == 'true')
+      (needs.sources.result == 'success' || needs.sources.result == 'skipped') &&
+      (needs.changes.outputs.web == 'true' || needs.changes.outputs.sources == 'true')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
@@ -127,19 +199,26 @@ jobs:
           git add -A web/dist
           git diff --cached --quiet || git commit -m "Rebuild web/dist"
 
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
-        if: needs.changes.outputs.go == 'true'
+      # Into a folder of its own, so only the files named below reach the
+      # branch.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        if: needs.changes.outputs.sources == 'true'
         with:
-          go-version-file: desktop/go.mod
-          cache-dependency-path: desktop/go.sum
+          name: sources
+          path: ${{ runner.temp }}/sources
 
-      - name: Tidy the desktop module
-        if: needs.changes.outputs.go == 'true'
-        working-directory: desktop
+      - name: Commit the desktop modules and the Flatpak sources
+        if: needs.changes.outputs.sources == 'true'
+        env:
+          SOURCES: ${{ runner.temp }}/sources
         run: |
-          go mod tidy
-          git add go.mod go.sum
-          git diff --cached --quiet || git commit -m "Tidy desktop/go.mod"
+          for f in desktop/go.mod desktop/go.sum desktop/installer/go.mod desktop/installer/go.sum flatpak/go-sources.json flatpak/node-sources.json; do
+            cp "$SOURCES/$f" "$f"
+          done
+          git add desktop/go.mod desktop/go.sum desktop/installer/go.mod desktop/installer/go.sum
+          git diff --cached --quiet || git commit -m "Tidy the desktop modules"
+          git add flatpak/go-sources.json flatpak/node-sources.json
+          git diff --cached --quiet || git commit -m "Update the Flatpak sources"
 
       # No force: if Renovate has pushed in the meantime, that push starts a
       # fresh run.
