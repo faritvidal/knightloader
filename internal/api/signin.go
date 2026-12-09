@@ -280,6 +280,20 @@ func endMCPClients(a *app.App, ending func(mcpclient.Client) bool) error {
 	return nil
 }
 
+// bearerScheme spells a Bearer scheme of any case the way the kit's guard
+// reads it, so a token sent as "bearer" is taken on every route and not only
+// on the bridges, which read the header themselves.
+func bearerScheme(next http.Handler) http.Handler {
+	const scheme = "Bearer "
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if h := r.Header.Get("Authorization"); len(h) > len(scheme) && !strings.HasPrefix(h, scheme) && strings.EqualFold(h[:len(scheme)], scheme) {
+			r = r.Clone(r.Context())
+			r.Header.Set("Authorization", scheme+h[len(scheme):])
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
 // signInRoutes serves the kit's contract and its browser routes under
 // /api/signin/ and /signin/, and everything else through next. The kit
 // knows the base path from KL_BASE_PATH and wants it in front of its paths,

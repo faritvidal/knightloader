@@ -38,7 +38,7 @@ func Handler(a *app.App) http.Handler {
 	mux := http.NewServeMux()
 	reg.attach(mux, spaHandler())
 	a.OnSignInEnded(signInEnded(a))
-	h := withBasePath(a.SignIn.Guard(fortressTabs(a, reg.proxySeen.note(sameOrigin(signInRoutes(a, guard(a, reg, mux)))))))
+	h := withBasePath(bearerScheme(a.SignIn.Guard(fortressTabs(a, reg.proxySeen.note(sameOrigin(signInRoutes(a, guard(a, reg, mux))))))))
 
 	// A member's call is answered by this same handler, so it cannot drift
 	// from what a browser or an API token gets. Opening the group here means a
