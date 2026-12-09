@@ -737,6 +737,31 @@ describe('every connected service as a connection row', () => {
   });
 });
 
+it('offers to load the Usenet servers again when the list does not come, instead of saying there are none', async () => {
+  let up = false;
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string) => {
+      if (url === '/api/usenet/servers') {
+        if (!up) return new Response('', { status: 500 });
+        return reply([
+          { id: 'news.example.com', host: 'news.example.com', port: 563, tls: true, connections: 8, enabled: true },
+        ]);
+      }
+      if (url === '/api/settings') return reply({ premiumOnly: false });
+      if (url === '/api/features') return reply({ modules: [], pages: [] });
+      return reply([]);
+    }),
+  );
+  await act(async () => root.render(page));
+  const usenet = card('Usenet servers');
+  expect(usenet.textContent).not.toContain('No Usenet servers yet');
+  expect(usenet.textContent).toContain('Could not load this.');
+  up = true;
+  await act(async () => [...usenet.querySelectorAll('button')].find((b) => b.textContent === 'Try again')!.click());
+  expect(card('Usenet servers').textContent).toContain('news.example.com');
+});
+
 describe('enabling and disabling accounts', () => {
   const debrid = (id: string, label: string) => ({ id, label, kind: 'apiKey', group: 'debrid', whereUrl: '' });
   const key = (service: string, enabled: boolean) => ({
