@@ -11,8 +11,11 @@ on:
 permissions:
   contents: read
 
+# A push run diffs only its own push, so on the branches that get tagged every
+# run has a group of its own: a cancelled or superseded run there would leave
+# its changes untested.
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/rel/')) && github.run_id || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -24,17 +27,18 @@ jobs:
     permissions:
       contents: read
       pull-requests: read # dorny/paths-filter reads the PR's file list via the API
+    # A dispatched run has no push to diff, so it runs every suite.
     outputs:
-      go: ${{ steps.filter.outputs.go }}
-      image: ${{ steps.filter.outputs.image }}
-      web: ${{ steps.filter.outputs.web }}
-      extension: ${{ steps.filter.outputs.extension }}
-      mobile: ${{ steps.filter.outputs.mobile }}
-      desktop: ${{ steps.filter.outputs.desktop }}
-      docs: ${{ steps.filter.outputs.docs }}
-      queuereach: ${{ steps.filter.outputs.queuereach }}
-      pins: ${{ steps.filter.outputs.pins }}
-      flatpak: ${{ steps.filter.outputs.flatpak }}
+      go: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.go == 'true' }}
+      image: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.image == 'true' }}
+      web: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.web == 'true' }}
+      extension: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.extension == 'true' }}
+      mobile: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.mobile == 'true' }}
+      desktop: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.desktop == 'true' }}
+      docs: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.docs == 'true' }}
+      queuereach: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.queuereach == 'true' }}
+      pins: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.pins == 'true' }}
+      flatpak: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.flatpak == 'true' }}
     steps:
       # On push, paths-filter diffs with git and needs the history; on
       # pull_request it uses the API.
@@ -47,22 +51,38 @@ jobs:
         id: filter
         with:
           filters: |
+            # The packages embed data and test pages beside their sources,
+            # and some tests hold the server to files of the web UI.
             # internal/update's tests hold its release zips to desktop.yml's
             # matrix and to the names release.yml publishes.
             go:
               - '**/*.go'
               - 'go.mod'
               - 'go.sum'
+              - 'internal/**'
+              - 'cmd/**'
+              - 'assets/**'
+              - 'extension/src/**'
+              - 'web/dist/**'
+              - 'web/src/assets/logo.svg'
+              - 'web/src/lib/bip39-english.txt'
+              - 'web/src/lib/vpnProviders.ts'
+              - 'web/src/components/RuleEditor.tsx'
               - 'Dockerfile'
               - '.github/workflows/desktop.yml'
               - '.github/workflows/release.yml'
               - '.github/workflows/ci.yml'
-            # The image embeds web/dist, and the ownership check runs the
+            # The image embeds what the server does and verifies yt-dlp with
+            # the key in internal/mediatools, and the ownership check runs the
             # script against it.
             image:
               - '**/*.go'
               - 'go.mod'
               - 'go.sum'
+              - 'internal/**'
+              - 'cmd/**'
+              - 'assets/**'
+              - 'extension/src/**'
               - 'Dockerfile'
               - '.dockerignore'
               - 'web/dist/**'
@@ -71,48 +91,62 @@ jobs:
             # The build bakes app.json's version and that version's release
             # notes into web/dist, and check-version-sources.mjs reads the
             # manifest, release.yml and the extension's version route.
-            # check-module-lines.mjs reads the module codes from the two
-            # routes files, check-one-name.mjs the app's English and German,
-            # lib/appWords.test.ts every app catalogue,
-            # check-root-layers.mjs the extension's stylesheet, and
-            # lib/taskError.test.ts the failure codes.
+            # check-module-lines.mjs reads the module codes from the routes
+            # files, check-go-timestamps.mjs and check-server-page-names.mjs
+            # every Go file, check-one-name.mjs the app's English and German,
+            # lib/appWords.test.ts every app catalogue, check-wheel-focus.mjs,
+            # check-rainbow-name.mjs and check-root-layers.mjs the extension,
+            # lib/taskError.test.ts the failure codes, and two more tests the
+            # fortress texts and the book glyph.
             web:
               - 'web/**'
               - 'mobile/app.json'
               - '.github/release-notes/**'
               - 'mobile/src/i18n/*.ts'
-              - 'extension/src/manifest.json'
-              - 'extension/src/glimstone.css'
+              - 'extension/src/**'
               - '.github/workflows/release.yml'
-              - 'internal/api/routes_browsertools.go'
-              - 'internal/api/routes_features.go'
-              - 'internal/api/routes_health.go'
-              - 'internal/core/errorcode.go'
+              - '**/*.go'
+              - 'internal/fortress/texts.json'
+              - 'scripts/brand-paths/book.txt'
               - '.github/workflows/ci.yml'
-            # The crypto window's list, the clipboard link rule and the
-            # contrast arithmetic are held to the web UI's, the signed call to
-            # the vector internal/federation/wire_test.go pins and the refusals
-            # to the server's codes.
+            # The crypto window's list, the clipboard link rule, the contrast
+            # arithmetic and the away words are held to the web UI's, the
+            # signed call to the vector internal/federation/wire_test.go pins,
+            # the refusals to the server's codes and the video hosts to the
+            # resolver's.
             extension:
               - 'extension/**'
               - 'internal/federation/wire_test.go'
               - 'internal/federation/members.go'
+              - 'internal/api/group_routes.go'
+              - 'internal/resolver/ytdlp/hosts.go'
               - 'web/src/lib/donate.ts'
               - 'web/src/lib/clipboardWatch.ts'
               - 'web/src/lib/contrast.ts'
+              - 'web/src/lib/locales/**'
               - '.github/workflows/ci.yml'
             # check-relay-url.mjs, check-pairing-code.mjs and
             # check-member-key.mjs read their cases from
             # internal/federation/wire_test.go, check-failures.mjs the failure
-            # codes, check-member-refusals.mjs the refusals and
-            # check-contrast.mjs the web's contrast arithmetic.
+            # codes, check-member-refusals.mjs and check-task-actions.mjs the
+            # group routes, check-narrowing.mjs and check-saved-views.mjs the
+            # web's and the server's list settings, check-away.mjs the web's
+            # words and check-contrast.mjs the web's contrast arithmetic.
             mobile:
               - 'mobile/**'
               - 'web/src/lib/donate.ts'
               - 'web/src/lib/contrast.ts'
+              - 'web/src/lib/savedViews.ts'
+              - 'web/src/lib/locales/**'
+              - 'web/src/components/ListToolbar.tsx'
+              - 'web/check-search-query.mjs'
               - 'internal/federation/wire_test.go'
               - 'internal/federation/members.go'
               - 'internal/core/errorcode.go'
+              - 'internal/core/task.go'
+              - 'internal/api/group_routes.go'
+              - 'internal/api/routes_uistate.go'
+              - 'internal/settings/settings_queue.go'
               - '.github/workflows/ci.yml'
             # The desktop and installer modules replace the main one, so a
             # change to any of them can break them, and the desktop's clipboard
@@ -124,16 +158,18 @@ jobs:
               - 'web/src/lib/clipboardWatch.cases.json'
               - '.github/workflows/ci.yml'
             # check-docs-claims.mjs checks the documents against the sources,
-            # so Go and web changes can falsify a claim too. desktop/go.mod is
-            # listed because the check compares its Wails version with the
-            # README, and **/*.go does not match a go.mod. The two workflows
-            # say which images and desktop bundles a release builds.
+            # so Go and web changes can falsify a claim too. The two go.mod
+            # files are listed because the check compares the Go and Wails
+            # versions with the README, and **/*.go does not match a go.mod.
+            # The two workflows say which images and desktop bundles a release
+            # builds.
             docs:
               - 'README.md'
               - 'docs/**'
               - 'mkdocs.yml'
               - 'check-docs-claims.mjs'
               - '**/*.go'
+              - 'go.mod'
               - 'desktop/go.mod'
               - 'Dockerfile'
               - '.github/workflows/release.yml'
@@ -447,6 +483,9 @@ jobs:
       - name: Rainbow mode has one name in all three apps
         run: node check-rainbow-name.mjs
 
+      - name: Server sentences name the pages the rail shows
+        run: node check-server-page-names.mjs
+
       - name: Build UI
         run: npm run build
 
@@ -454,7 +493,10 @@ jobs:
       # content hash (see spaHandler in internal/api/api.go), so the output is
       # stable enough to diff.
       - name: Committed bundle is current
+        # The intent-to-add catches a chunk the build makes that was never
+        # committed, which a plain diff of tracked files passes.
         run: |
+          git add --intent-to-add dist
           if ! git diff --exit-code -- dist; then
             echo "::error::web/dist does not match the sources. Run 'npm run build' in web/ and commit the result."
             exit 1

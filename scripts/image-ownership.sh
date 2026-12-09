@@ -106,7 +106,8 @@ start user --user 99:100 -e PUID=1234 -v "$work/user/data:/data" -v "$work/user/
 healthy "$c"
 expect_ids "$c" 99 100 100
 expect_owner "$work/user/data" 99:100
-if docker logs "$c" 2>&1 | grep -q "started as root"; then
+logs=$(docker logs "$c" 2>&1)
+if grep -qF "started as root" <<<"$logs"; then
   fail "$c was started with --user and still reports a switch from root"
 fi
 echo "ok: --user 99:100 runs as 99:100, reads no PUID and changes no owner"
@@ -133,3 +134,8 @@ expect_owner "$work/used/data/keep" 0:0
 expect_log "$c" "the data directory /data belongs to 0:0 (root:root) and this process runs as 1000:1000 (knight:knight)"
 expect_log "$c" "chown -R 1000:1000 /data"
 echo "ok: a data directory with a file in it keeps root as its owner and gets the chown line"
+
+# The health check follows the server to the address KL_ADDR moves it to.
+start addr -e KL_ADDR=:9749 -v "$work/addr/data:/data"
+healthy "$c"
+echo "ok: a server moved to :9749 is still healthy"

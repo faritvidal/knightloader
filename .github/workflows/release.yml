@@ -24,6 +24,12 @@ on:
 permissions:
   contents: read
 
+# A moved tag cancels the run for its old commit, which would otherwise go on
+# to push its image under the same version.
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   pommelporter:
     uses: junkerderprovinz/junkerderprovinz/.github/workflows/pommelporter-current.yml@6ccdb3be1ee9d7f406081a4d768baeca4c06e639 # main
@@ -35,7 +41,11 @@ jobs:
   tag:
     needs: [pommelporter, glimstone]
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    # Long enough to wait for ci on a commit pushed together with its tag.
+    timeout-minutes: 50
+    permissions:
+      contents: read
+      actions: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
@@ -83,6 +93,14 @@ jobs:
             echo "::error::missing repository secret(s):$missing - a release without them cannot open a .dlc itself."
             exit 1
           fi
+
+      # Last, as it can wait a while. The release builds and checks far less
+      # than ci does: no Go tests, no web/dist check, no mobile checks.
+      - name: ci passed on this commit
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/scripts/ci-passed.sh
 
   desktop:
     needs: tag
@@ -276,6 +294,10 @@ jobs:
     needs: [desktop, flatpak, android, extension, images]
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    # One release at a time, so each one decides latest knowing the other.
+    concurrency:
+      group: release-publish
+      cancel-in-progress: false
     permissions:
       contents: write
       packages: read
@@ -490,6 +512,11 @@ jobs:
     if: github.event_name == 'push' && github.ref_type == 'tag'
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    # Shared with os-updates.yml, whose refresh pushes to every tag it found on
+    # latest and would move them back if it ran across this.
+    concurrency:
+      group: knightloader-image-tags
+      cancel-in-progress: false
     permissions:
       contents: read
       packages: write
