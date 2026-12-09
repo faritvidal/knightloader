@@ -246,6 +246,11 @@ func (a *App) addLinksFrom(urls []string, pkg string, origin core.Origin, batch 
 	var probes sync.WaitGroup
 	scopes := map[string]httpx.Scope{}
 	for _, raw := range urls {
+		// A shutdown stops the batch here. A dropped file stays parked and is
+		// taken again on the next start.
+		if a.ctx.Err() != nil {
+			break
+		}
 		u := strings.TrimSpace(raw)
 		if u == "" || seen[u] {
 			continue
@@ -654,7 +659,7 @@ func (a *App) crawl(u string, within *httpx.Scope, password string) []crawler.Re
 	}
 	opt := crawlOptions(a.Settings.Get())
 	// Activity starts only here, after the cheap early returns.
-	base := context.Background()
+	base := a.ctx
 	if within != nil {
 		base = httpx.Confine(base, *within)
 	}
@@ -730,7 +735,7 @@ func (a *App) listRemoteDir(res resolver.Resolver, u string) []crawler.Result {
 	if !ok {
 		return nil
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), remoteListTimeout)
+	ctx, cancel := context.WithTimeout(a.ctx, remoteListTimeout)
 	defer cancel()
 	// Stoppable like a page crawl; an unresponsive server costs a round trip
 	// per level.
@@ -759,7 +764,7 @@ func (a *App) listRemoteDir(res resolver.Resolver, u string) []crawler.Result {
 // itself. A failure is logged and the link is staged as itself, where it
 // fails saying it is a folder.
 func (a *App) listFolder(r resolver.FolderLister, u, password string) []crawler.Result {
-	ctx, cancel := context.WithTimeout(context.Background(), remoteListTimeout)
+	ctx, cancel := context.WithTimeout(a.ctx, remoteListTimeout)
 	defer cancel()
 	done := a.startActivityRun(ActivityCrawl, cancel)
 	defer done()
@@ -1005,7 +1010,11 @@ func (a *App) stage(u, name string, sizeHint int64, in intake) *core.Task {
 	if t.Resolver == "ytdlp" {
 		t.Media = dedupe.MediaKeyOf(u)
 	}
-	result, err := res.Resolve(context.Background(), resolver.Request{URL: u})
+	result, err := res.Resolve(a.ctx, resolver.Request{URL: u})
+	if err != nil && a.ctx.Err() != nil {
+		// Cut short by a shutdown, which says nothing about the link.
+		return nil
+	}
 	if err != nil {
 		recordFailure(t, failure{err: err})
 		return a.finishStaging(t, cand, in.listed)
