@@ -54,9 +54,10 @@ const fail = (message) => {
   process.exit(1);
 };
 
-// A stone step is written relative to the accent, so the rest is measured on
-// the built-in one.
-const STONE = /^oklch\(from var\(--accent\) ([\d.]+) min\(calc\(c \* ([\d.]+)\), ([\d.]+)\) h\)$/;
+// A stone step leans toward the ground tone, which follows the accent at the
+// soft strength until told otherwise, so the rest is measured on the built-in
+// accent at that strength.
+const STONE = /^oklch\(from var\(--tone\) ([\d.]+) calc\(min\(calc\(c \* ([\d.]+)\), ([\d.]+)\) \* var\(--tone-strength\)\) h\)$/;
 const BUILT_IN_ACCENT = '#FCC419';
 
 function rgb(value) {

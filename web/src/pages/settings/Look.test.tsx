@@ -70,7 +70,7 @@ it('wears the device colour here without touching the instance accent', () => {
   act(() => button('System colour')!.click());
   expect(followsSystemAccent()).toBe(true);
   expect(accent()).toBe('#E0383E');
-  expect(button('System colour')!.getAttribute('aria-pressed')).toBe('true');
+  expect(button('System colour')!.getAttribute('aria-checked')).toBe('true');
   expect(patch).not.toHaveBeenCalledWith(expect.objectContaining({ accent: expect.anything() }));
 });
 
@@ -83,6 +83,44 @@ it('goes back to an instance accent when a circle is chosen after the wand', () 
   expect(patch).toHaveBeenCalledWith({ accent: '#1D99F3' });
   act(() => applyAccent('#1D99F3'));
   expect(accent()).toBe('#1D99F3');
+});
+
+it('offers the presets as fixed colours and Sunflower as the way back', () => {
+  const patch = renderLook({ accent: '#123456' });
+  expect(button('Own colour #123456')!.getAttribute('aria-pressed')).toBe('true');
+  expect(host.querySelector('[aria-label="Accent colour"] [aria-checked="true"]')).toBeNull();
+  act(() => button('Sunflower')!.click());
+  expect(patch).toHaveBeenCalledWith({ accent: '#FCC419' });
+  expect(host.querySelectorAll('button[aria-label="Default"]')).toHaveLength(2);
+});
+
+const tone = (name: string) => host.querySelector<HTMLButtonElement>(`[aria-label="Ground tone"] button[aria-label="${name}"]`)!;
+
+it('wears the ground tone and its strength the instance holds, and remembers them for the next load', () => {
+  renderLook({ tone: '#3DDBD9', toneStrength: 'strong' });
+  const root = document.documentElement;
+  expect(root.style.getPropertyValue('--tone')).toBe('#3DDBD9');
+  expect(root.getAttribute('data-tone')).toBe('strong');
+  expect(tone('Teal').getAttribute('aria-checked')).toBe('true');
+  expect(chosen('Strength', 'Strong')).toBe(true);
+  expect(JSON.parse(localStorage.getItem('kl-appearance')!)).toMatchObject({ tone: '#3DDBD9', toneStrength: 'strong' });
+});
+
+it('lets the stone follow the accent at a soft lean until told otherwise', () => {
+  renderLook({ tone: '', toneStrength: 'soft' });
+  expect(document.documentElement.style.getPropertyValue('--tone')).toBe('');
+  expect(document.documentElement.getAttribute('data-tone')).toBe('soft');
+  expect(tone('Like the accent').getAttribute('aria-checked')).toBe('true');
+});
+
+it('saves the ground tone and its strength with the instance', () => {
+  const patch = renderLook({ tone: '#3DDBD9', toneStrength: 'soft' });
+  act(() => tone('Blue').click());
+  expect(patch).toHaveBeenCalledWith({ tone: '#1D99F3' });
+  act(() => tone('Like the accent').click());
+  expect(patch).toHaveBeenCalledWith({ tone: '' });
+  act(() => choice('Strength', 'Neutral').click());
+  expect(patch).toHaveBeenCalledWith({ toneStrength: 'neutral' });
 });
 
 it('keeps OLED in this browser and out of the instance settings', () => {

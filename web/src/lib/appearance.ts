@@ -12,18 +12,37 @@
 import {
   applyLayout,
   applyLight,
+  applyTone,
+  applyToneStrength,
   DEFAULT_LAYOUT,
   DEFAULT_LIGHT,
+  DEFAULT_TONE_STRENGTH,
   LAYOUTS,
   LIGHT_STORED,
+  setSystemAccent as feedSystemAccent,
+  TONE_STRENGTHS,
   type Layout,
   type Light,
+  type ToneStrength,
 } from '@glimstone/core/appearance';
 import { applyGlyphs, DEFAULT_GLYPHS, GLYPH_STYLES, type GlyphStyle } from '@glimstone/core/glyphStyle';
 import { accentHovers, accentInks, accentRaised, contrastOn, inkCss, raisedCss, validHex as valid } from './contrast';
 
 export { contrastOn };
-export { applyGlyphs, applyLayout, applyLight, GLYPH_STYLES, LAYOUTS, type GlyphStyle, type Layout, type Light };
+export {
+  applyGlyphs,
+  applyLayout,
+  applyLight,
+  applyTone,
+  applyToneStrength,
+  GLYPH_STYLES,
+  LAYOUTS,
+  TONE_STRENGTHS,
+  type GlyphStyle,
+  type Layout,
+  type Light,
+  type ToneStrength,
+};
 export { LIGHT_LEVELS, stoneTap } from '@glimstone/core/appearance';
 
 /**
@@ -201,6 +220,8 @@ export function setSystemAccent(hex: string | undefined): void {
   if (next === systemColour) return;
   systemColour = next;
   store(SYSTEM_COLOUR, next);
+  // GlimStone's accent row draws the wand from its own copy of the colour.
+  feedSystemAccent(next);
   if (followsSystem) paintAccent(resolveAccent(instanceAccent, followsSystem, systemColour));
   for (const fn of systemListeners) fn();
 }
@@ -479,13 +500,17 @@ interface Cached {
   light?: Light;
   glyphs?: GlyphStyle;
   layout?: Layout;
+  tone?: string;
+  toneStrength?: ToneStrength;
 }
 
-/** The cached light, glyph style and layout, painted before the instance answers. */
+/** The cached light, glyph style, layout and ground tone, painted before the instance answers. */
 interface CachedLook {
   light: Light;
   glyphs: GlyphStyle;
   layout: Layout;
+  tone: string;
+  toneStrength: ToneStrength;
 }
 
 function readCache(): Cached {
@@ -498,17 +523,20 @@ function readCache(): Cached {
 
 /** readCachedLook is the last look the instance sent, each axis falling back to GlimStone's default. */
 function readCachedLook(): CachedLook {
-  const { light, glyphs, layout } = readCache();
+  const { light, glyphs, layout, tone, toneStrength } = readCache();
   return {
     light: light && LIGHT_STORED.includes(light) ? light : DEFAULT_LIGHT,
     glyphs: glyphs && GLYPH_STYLES.includes(glyphs) ? glyphs : DEFAULT_GLYPHS,
     layout: layout && LAYOUTS.includes(layout) ? layout : DEFAULT_LAYOUT,
+    tone: valid(tone) ? tone : '',
+    toneStrength: toneStrength && TONE_STRENGTHS.includes(toneStrength) ? toneStrength : DEFAULT_TONE_STRENGTH,
   };
 }
 
 /**
  * cacheAppearance takes GlimStone's arguments, with the density this app has
- * none of. A light, glyph style or layout left out keeps the one cached.
+ * none of. A light, glyph style, layout, tone or strength left out keeps the
+ * one cached.
  */
 export function cacheAppearance(
   shape: string,
@@ -518,6 +546,8 @@ export function cacheAppearance(
   light?: Light,
   glyphs?: GlyphStyle,
   layout?: Layout,
+  tone?: string,
+  toneStrength?: ToneStrength,
 ): void {
   const kept = readCachedLook();
   const look: Cached = {
@@ -527,6 +557,8 @@ export function cacheAppearance(
     light: light ?? kept.light,
     glyphs: glyphs ?? kept.glyphs,
     layout: layout ?? kept.layout,
+    tone: tone ?? kept.tone,
+    toneStrength: toneStrength ?? kept.toneStrength,
   };
   try {
     localStorage.setItem(CACHE, JSON.stringify(look));
@@ -545,10 +577,13 @@ export function applyCachedAppearance(): void {
   applyLight(look.light);
   applyGlyphs(look.glyphs);
   applyLayout(look.layout);
+  applyToneStrength(look.toneStrength);
+  applyTone(look.tone);
   try {
     followsSystem = localStorage.getItem(SYSTEM_CHOICE) === SYSTEM_ACCENT;
     const colour = localStorage.getItem(SYSTEM_COLOUR) ?? undefined;
     systemColour = valid(colour) ? colour : undefined;
+    feedSystemAccent(systemColour);
     const raw = localStorage.getItem(CACHE);
     if (raw) {
       const { shape, accent, rainbow } = JSON.parse(raw) as Cached;

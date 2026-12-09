@@ -378,11 +378,14 @@ export const SETTINGS_INDEX: Record<string, SettingsCard[]> = {
     {
       title: 'settings.colours',
       // The heading over the colours of the two speed graphs.
-      rows: [{ key: 'settings.lines.title' }],
+      rows: [{ key: 'settings.lines.title' }, { key: 'settings.toneStrength' }],
       // The other rows are captions beside a bare Toggle, with no anchor.
       also: [
         'settings.accent',
-        'settings.accentSystem',
+        'settings.tone',
+        'settings.toneNeutral',
+        'settings.toneSoft',
+        'settings.toneStrong',
         'settings.rainbow',
         'settings.rainbowOn',
         'settings.rainbowReactive',
@@ -394,8 +397,7 @@ export const SETTINGS_INDEX: Record<string, SettingsCard[]> = {
       ],
       body: [
         'settings.accentHint',
-        // The wand swatch's tooltip, drawn where the device has a colour.
-        'settings.accentSystemHint',
+        'settings.toneHint',
         'settings.lines.downloadHint',
         'settings.lines.seedingHint',
         // The accent's (i) while rainbow mode owns the colours.

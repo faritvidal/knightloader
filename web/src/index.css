@@ -8454,3 +8454,123 @@ a.glim-version-number {
     :is(.glim-status-summary-mark, .glim-status-summary-count) { border: 1px solid CanvasText; }
   }
 }
+
+/* GlimStone's colour rows (@glimstone/react's AccentChoice and ToneChoice) and
+   the picker panel behind their own swatch. The rules come from its
+   tokens.css. */
+@layer components {
+  .glim-picker-panel {
+    --glim-picker-colour: transparent;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-6);
+    width: 18.5rem;
+    max-width: 100%;
+  }
+  .glim-picker-panel .glim-picker-sv { height: 10rem; }
+  .glim-picker-panel .glim-picker-dot {
+    width: 1.1rem;
+    height: 1.1rem;
+    margin: calc(-1 * var(--space-4)) 0 0 calc(-1 * var(--space-4));
+  }
+  .glim-picker-panel--float {
+    position: fixed;
+    z-index: var(--z-menu);
+    padding: var(--space-6);
+    border-radius: var(--radius-card);
+    background-color: var(--surface-overlay);
+    box-shadow: var(--elevation-float), var(--hairline);
+  }
+  .glim-picker-foot {
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+  }
+  .glim-picker-swatch {
+    width: 1.6rem;
+    height: 1.6rem;
+    flex: none;
+    border-radius: var(--radius-pill);
+    background-color: var(--glim-picker-colour);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--glim-picker-colour) 30%, transparent), inset 0 0 0 1px var(--stone-border);
+  }
+  .glim-picker-name {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .glim-picker-foot .glim-picker-hex {
+    width: 6.2rem;
+    height: var(--btn-h);
+    flex: none;
+    margin-inline-start: auto;
+  }
+  .glim-picker-actions {
+    display: flex;
+    justify-content: flex-end;
+  }
+  .glim-picker-swatches {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-4);
+  }
+  .glim-picker-preset {
+    width: var(--space-10);
+    height: var(--space-10);
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background-color: var(--glim-preset);
+    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.12);
+    cursor: pointer;
+  }
+  .glim-picker-preset[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--surface-overlay), 0 0 0 2px var(--glim-preset); }
+  .glim-picker-preset:focus-visible {
+    outline: var(--focus-ring-width) solid var(--focus-ring);
+    outline-offset: 2px;
+  }
+  @media (hover: hover) {
+    .glim-picker-preset:hover { scale: 1.12; }
+  }
+
+  /* The colour rows: discs in the palette's own variables, so they follow the
+     colour mode, and an own colour behind the last disc. */
+  .glim-hue-choice {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
+  }
+  .glim-hue-disc {
+    display: inline-flex;
+    padding: 2px;
+    border: 2px solid var(--stone-border);
+    border-radius: var(--radius-pill);
+    background: none;
+    cursor: pointer;
+  }
+  .glim-hue-disc:is([aria-checked="true"], [aria-pressed="true"]) { border-color: var(--stone-text); }
+  .glim-hue-disc > span {
+    display: block;
+    width: 1.5rem;
+    height: 1.5rem;
+    border-radius: var(--radius-pill);
+  }
+  .glim-hue-disc--none > span { background: linear-gradient(135deg, transparent 46%, var(--stone-text-sub) 46%, var(--stone-text-sub) 54%, transparent 54%); }
+  .glim-hue-disc--own > span { background: conic-gradient(var(--rb-0), var(--rb-1), var(--rb-2), var(--rb-3), var(--rb-4), var(--rb-5), var(--rb-6), var(--rb-7), var(--rb-0)); }
+  /* The accent row draws the wand on the device's own colour. */
+  .glim-accent-system > span { display: grid; place-items: center; }
+  .glim-accent-system svg { width: 0.875rem; height: 0.875rem; fill: currentColor; }
+  /* The ground tone row draws the accent it follows as a ring, so it stands
+     apart from the preset of the same colour beside it. */
+  .glim-tone-follow > span { background: radial-gradient(closest-side, transparent 52%, var(--accent) 56%); }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .glim-picker-preset { transition: scale var(--motion-shape-dur) var(--motion-spring); }
+    .glim-hue-disc { transition: scale var(--motion-control-dur) var(--motion-ease); }
+    .glim-hue-disc:hover { scale: 1.1; }
+  }
+}

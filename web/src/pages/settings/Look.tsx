@@ -1,4 +1,8 @@
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
+import { SYSTEM_ACCENT } from '@glimstone/core';
+import { componentText } from '@glimstone/core/componentTexts';
+import { AccentChoice } from '@glimstone/react/AccentChoice';
+import { ToneChoice } from '@glimstone/react/ToneChoice';
 import {
   Button,
   Card,
@@ -21,7 +25,6 @@ import {
   requestRestart,
 } from '../../lib/api';
 import {
-  IconAccentSystem,
   IconClose,
   IconConfirm,
   IconCornerLeaf,
@@ -56,6 +59,9 @@ import {
   IconSignOut,
   IconSun,
   IconThemeSystem,
+  IconToneNeutral,
+  IconToneSoft,
+  IconToneStrong,
 } from '../../lib/icons';
 import type { GlyphProps } from '../../lib/glyphs';
 import { useToast } from '../../lib/toast';
@@ -85,12 +91,14 @@ import {
   MOTION_LEVELS,
   RAINBOW,
   SHAPES,
+  TONE_STRENGTHS,
   SHAPES_STORED,
   type GlyphStyle,
   type Layout,
   type Light,
   type Motion,
   type Shape,
+  type ToneStrength,
   applyAccent,
   applyGlyphs,
   applyLayout,
@@ -98,10 +106,11 @@ import {
   applyMotion,
   applyRainbow,
   applyShape,
+  applyTone,
+  applyToneStrength,
   cacheAppearance,
   cacheDisco,
   cacheMotionIntensity,
-  contrastOn,
   followsSystemAccent,
   hueVars,
   leafTap,
@@ -128,8 +137,6 @@ import { JDImportCard } from './look/JDImport';
 /**
  * accentSlot returns which of the eight preset positions a colour belongs to:
  * its own when it is a preset, otherwise the nearest by squared RGB distance.
- * It matches the extension's accentSlot (src/appearance.js), so a colour lands
- * in the same slot in both.
  */
 function accentSlot(hex: string): number {
   const p = (h: string) => {
@@ -151,14 +158,6 @@ function accentSlot(hex: string): number {
   return best;
 }
 
-/**
- * The accent row's own memory: which circle was pressed and what each circle
- * was mixed to. The settings document carries only the accent in force, so
- * this stays in localStorage like the app's local override layer; another
- * browser adopts the accent into its nearest circle.
- */
-const SLOTS_KEY = 'kl-accent-slots';
-
 /** The appearance fields this page saves on every change. */
 const LOOK_KEYS = [
   'shape',
@@ -166,6 +165,8 @@ const LOOK_KEYS = [
   'light',
   'glyphs',
   'layout',
+  'tone',
+  'toneStrength',
   'rainbow',
   'rainbowReactive',
   'rainbowRotate',
@@ -215,6 +216,18 @@ const LAYOUT_GLYPHS: Record<Layout, (p: GlyphProps) => ReactNode> = {
   flat: IconLayoutFlat,
 };
 
+const TONE_STRENGTH_GLYPHS: Record<ToneStrength, (p: GlyphProps) => ReactNode> = {
+  neutral: IconToneNeutral,
+  soft: IconToneSoft,
+  strong: IconToneStrong,
+};
+
+const TONE_STRENGTH_NAMES: Record<ToneStrength, TranslationKey> = {
+  neutral: 'settings.toneNeutral',
+  soft: 'settings.toneSoft',
+  strong: 'settings.toneStrong',
+};
+
 const ROW_GLYPHS: Record<RowHeight, (p: GlyphProps) => ReactNode> = {
   compact: IconRowCompact,
   medium: IconRowMedium,
@@ -247,52 +260,6 @@ const LABEL_MODE_GLYPHS: Record<LabelMode, (p: GlyphProps) => ReactNode> = {
   glyph: IconLabelGlyph,
   hover: IconLabelReactive,
 };
-
-interface SlotMemory {
-  /**
-   * The chosen slot, stored rather than derived from the colour, since two
-   * circles mixed to the same colour would otherwise both be marked. Undefined
-   * until a circle is pressed in this browser.
-   */
-  slot?: number;
-  /** Mixed colours by slot index, as strings because that is what JSON returns. */
-  customs: Record<string, string>;
-}
-
-/**
- * readSlotMemory keeps only six-digit hex values against real slot numbers,
- * since other code on this origin may use the same key.
- */
-function readSlotMemory(): SlotMemory {
-  try {
-    const raw = localStorage.getItem(SLOTS_KEY);
-    if (!raw) return { customs: {} };
-    const parsed = JSON.parse(raw) as { slot?: unknown; customs?: unknown };
-    const customs: Record<string, string> = {};
-    if (parsed.customs && typeof parsed.customs === 'object') {
-      for (const [k, v] of Object.entries(parsed.customs as Record<string, unknown>)) {
-        const i = Number(k);
-        if (!Number.isInteger(i) || i < 0 || i >= ACCENTS.length) continue;
-        if (typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v)) customs[String(i)] = v;
-      }
-    }
-    const slot = parsed.slot;
-    const chosen =
-      typeof slot === 'number' && Number.isInteger(slot) && slot >= 0 && slot < ACCENTS.length ? slot : undefined;
-    return { slot: chosen, customs };
-  } catch {
-    // An unreadable memory falls back to the presets, like a fresh browser.
-    return { customs: {} };
-  }
-}
-
-function writeSlotMemory(m: SlotMemory): void {
-  try {
-    localStorage.setItem(SLOTS_KEY, JSON.stringify(m));
-  } catch {
-    // Storage may be unavailable; the colour is applied and saved regardless.
-  }
-}
 
 /**
  * RingSwatch is a round colour button: a click selects it, and a click on the
@@ -333,50 +300,6 @@ function RingSwatch({
         style={{ backgroundColor: color }}
         {...tipHoverProps}
       />
-      {tip.node}
-    </>
-  );
-}
-
-/**
- * SystemSwatch is the device's own colour wearing the wand (GlimStone's rule
- * 44). It holds nothing to edit, so a click only chooses it.
- */
-function SystemSwatch({
-  color,
-  label,
-  hint,
-  selected,
-  dim,
-  onPick,
-}: {
-  color: string;
-  label: string;
-  hint: string;
-  selected: boolean;
-  dim?: boolean;
-  onPick: () => void;
-}) {
-  const tip = useTooltip<HTMLButtonElement>(`${label}. ${hint}`);
-  const { role: _tipRole, tabIndex: _tipTabIndex, ...tipHoverProps } = tip.triggerProps;
-  return (
-    <>
-      <button
-        type="button"
-        data-new="system-accent"
-        aria-label={label}
-        aria-description={hint}
-        aria-pressed={selected}
-        onClick={onPick}
-        // RingSwatch's size and ring, so the wand reads as one of the row.
-        className={`inline-flex h-[var(--btn-h)] w-[var(--btn-h)] shrink-0 cursor-pointer items-center justify-center rounded-[var(--radius-pill)] transition-transform hover:scale-110 ${
-          selected ? 'shadow-[0_0_0_2px_var(--stone-surface),0_0_0_4px_var(--stone-text)]' : ''
-        } ${dim ? 'opacity-45' : ''}`}
-        style={{ backgroundColor: color, color: contrastOn(color) }}
-        {...tipHoverProps}
-      >
-        <IconAccentSystem width={16} height={16} />
-      </button>
       {tip.node}
     </>
   );
@@ -491,7 +414,8 @@ type LookSection = 'general' | 'appearance';
 export function Look({ section = 'general' }: { section?: LookSection } = {}) {
   const appearance = section === 'appearance';
   const general = section === 'general';
-  const { t } = useT();
+  const { t, lang } = useT();
+  const words = componentText(lang);
   const { cfg, saved, patch, patchNow } = useDraft();
   const { toast } = useToast();
 
@@ -573,13 +497,17 @@ export function Look({ section = 'general' }: { section?: LookSection } = {}) {
     applyLight(cfg.light);
     applyGlyphs(cfg.glyphs);
     applyLayout(cfg.layout);
-    cacheAppearance(cfg.shape, cfg.accent, rainbow, undefined, cfg.light, cfg.glyphs, cfg.layout);
+    applyToneStrength(cfg.toneStrength);
+    applyTone(cfg.tone);
+    cacheAppearance(cfg.shape, cfg.accent, rainbow, undefined, cfg.light, cfg.glyphs, cfg.layout, cfg.tone, cfg.toneStrength);
   }, [
     cfg.shape,
     cfg.accent,
     cfg.light,
     cfg.glyphs,
     cfg.layout,
+    cfg.tone,
+    cfg.toneStrength,
     cfg.rainbow,
     cfg.rainbowReactive,
     cfg.rainbowRotate,
@@ -611,6 +539,8 @@ export function Look({ section = 'general' }: { section?: LookSection } = {}) {
         light: cfg.light,
         glyphs: cfg.glyphs,
         layout: cfg.layout,
+        tone: cfg.tone,
+        toneStrength: cfg.toneStrength,
         rainbow: cfg.rainbow,
         rainbowReactive: cfg.rainbowReactive,
         rainbowRotate: cfg.rainbowRotate,
@@ -633,6 +563,8 @@ export function Look({ section = 'general' }: { section?: LookSection } = {}) {
     cfg.light,
     cfg.glyphs,
     cfg.layout,
+    cfg.tone,
+    cfg.toneStrength,
     cfg.rainbow,
     cfg.rainbowReactive,
     cfg.rainbowRotate,
@@ -647,67 +579,14 @@ export function Look({ section = 'general' }: { section?: LookSection } = {}) {
   const system = useSyncExternalStore(subscribeSystemAccent, systemAccent);
   const wearsSystem = useSyncExternalStore(subscribeSystemAccent, followsSystemAccent) && system !== undefined;
 
-  const accentLive = live(cfg.accent);
+  // The wand is chosen in this browser alone, so the instance's accent, which
+  // every other client wears, stays as it is.
+  const chooseAccent = (next: string) => {
+    setFollowsSystemAccent(next === SYSTEM_ACCENT);
+    if (next !== SYSTEM_ACCENT) patch({ accent: next });
+  };
+
   const lines = lineColours(linesFromSettings(cfg), cfg.accent);
-
-  // Mirrored into a ref so each writer sees the last write at once; the picker
-  // fires on every drag frame.
-  const [slots, setSlots] = useState<SlotMemory>(readSlotMemory);
-  const liveSlots = useRef(slots);
-  liveSlots.current = slots;
-  const persistSlots = useCallback((update: (prev: SlotMemory) => SlotMemory) => {
-    const next = update(liveSlots.current);
-    // The ref first, so a second call in the same tick builds on this one.
-    liveSlots.current = next;
-    setSlots(next);
-    writeSlotMemory(next);
-  }, []);
-
-  /** shownAt is what circle `i` shows: its mixed colour or its preset. */
-  const shownAt = (i: number) => slots.customs[String(i)] ?? ACCENTS[i].hex;
-  const wearsAccent = (i: number) => shownAt(i).toLowerCase() === accentLive;
-
-  // An accent that no circle holds, such as one mixed in another browser, is
-  // adopted by its nearest circle when that one is empty; a mixed colour is
-  // never overwritten.
-  useEffect(() => {
-    if (!cfg.accent) return;
-    // Through the ref, so this does not re-run for its own writes.
-    const memory = liveSlots.current;
-    const held = (i: number) => memory.customs[String(i)] ?? ACCENTS[i].hex;
-    if (ACCENTS.some((_, i) => held(i).toLowerCase() === accentLive)) return;
-    const i = accentSlot(accentLive);
-    if (memory.customs[String(i)] !== undefined) return;
-    persistSlots((p) => ({ slot: i, customs: { ...p.customs, [String(i)]: accentLive } }));
-  }, [cfg.accent, accentLive, persistSlots]);
-
-  // The marked circle: the stored choice while it still wears the accent, else
-  // any circle wearing the accent exactly, else the nearest preset. The last
-  // case can mark a circle mixed to another colour rather than overwrite it.
-  // While the wand is worn no circle is, so a click on one chooses it rather
-  // than opening the picker.
-  const worn = ACCENTS.findIndex((_, i) => wearsAccent(i));
-  const markedSlot = wearsSystem
-    ? -1
-    : slots.slot !== undefined && wearsAccent(slots.slot)
-      ? slots.slot
-      : worn >= 0
-        ? worn
-        : accentSlot(accentLive);
-
-  /** chooseSlot makes a circle the chosen one and wears what it shows. */
-  const chooseSlot = (i: number, hex: string) => {
-    persistSlots((p) => ({ ...p, slot: i }));
-    setFollowsSystemAccent(false);
-    patch({ accent: hex });
-  };
-
-  /** mixSlot stores a picked colour in its slot and wears it at once. */
-  const mixSlot = (i: number, hex: string) => {
-    persistSlots((p) => ({ ...p, slot: i, customs: { ...p.customs, [String(i)]: hex } }));
-    setFollowsSystemAccent(false);
-    patch({ accent: hex });
-  };
 
   return (
     <div className="flex flex-col gap-10">
@@ -1000,11 +879,9 @@ export function Look({ section = 'general' }: { section?: LookSection } = {}) {
       <Card hue={3} className="flex flex-col gap-4">
         <SectionTitle>{t('settings.colours')}</SectionTitle>
 
-        {/* Label on the left, circles on the right. While rainbow mode is on
-            the accent still paints controls outside any palette position, so
-            the row stays and the circles dim but stay pressable; the dimming
-            sits on the circles so the (i), which then explains who is in
-            charge, keeps full strength. */}
+        {/* While rainbow mode is on the accent still paints controls outside
+            any palette position, so the row stays and its (i) says who is in
+            charge. */}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <span className="flex shrink-0 items-center gap-1.5 text-sm text-stone-text">
             {t('settings.accent')}
@@ -1016,55 +893,44 @@ export function Look({ section = 'general' }: { section?: LookSection } = {}) {
               }
             />
           </span>
-          {/* Eight circles and a reset, like the palette row. Every circle opens
-              the picker once selected. */}
-          <div className="flex flex-wrap items-center gap-2">
-            {/* Chosen in this browser alone, so the instance's accent, which
-                every other client wears, stays as it is. */}
-            {system && (
-              <SystemSwatch
-                color={system}
-                label={t('settings.accentSystem')}
-                hint={t('settings.accentSystemHint')}
-                selected={wearsSystem}
-                dim={cfg.rainbow}
-                onPick={() => setFollowsSystemAccent(true)}
-              />
-            )}
-            {ACCENTS.map((a, i) => {
-              // Each circle wears what it was last mixed to (SlotMemory).
-              const shown = shownAt(i);
-              const mine = i === markedSlot;
-              return (
-                <RingSwatch
-                  // Keyed by the preset: a key that followed the colour would
-                  // replace the node on the first drag frame and break the
-                  // picker's outside-click handling (lib/colorPicker.ts).
-                  key={a.hex}
-                  color={shown}
-                  // The preset's name while it wears it, else its hex.
-                  label={shown.toLowerCase() !== a.hex.toLowerCase() ? shown.toUpperCase() : a.name}
-                  selected={mine}
-                  dim={cfg.rainbow}
-                  onPick={() => chooseSlot(i, shown)}
-                  // Opens on the circle's own colour.
-                  onEdit={(el) => openColorPickerPopover(el, shown, (hex) => mixSlot(i, hex), pickerText(t))}
-                />
-              );
-            })}
-            {/* Always shown. It forgets every mixed colour and the accent
-                with them. */}
-            <ResetBadge
-              label={t('settings.accentReset')}
-              dim={cfg.rainbow}
-              onClick={() => {
-                persistSlots(() => ({ customs: {} }));
-                setFollowsSystemAccent(false);
-                patch({ accent: '' });
-              }}
+          <div data-new="system-accent">
+            <AccentChoice
+              label={t('settings.accent')}
+              text={words.accentChoice}
+              value={wearsSystem ? SYSTEM_ACCENT : cfg.accent || undefined}
+              onChange={chooseAccent}
             />
           </div>
         </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <span className="flex shrink-0 items-center gap-1.5 text-sm text-stone-text">
+            {t('settings.tone')}
+            <InfoBubble tip={t('settings.toneHint')} />
+          </span>
+          <ToneChoice
+            label={t('settings.tone')}
+            text={words.toneChoice}
+            value={cfg.tone || undefined}
+            onChange={(next) => patch({ tone: next ?? '' })}
+          />
+        </div>
+        <SettingRow label={t('settings.toneStrength')}>
+          <Tabs
+            label={t('settings.toneStrength')}
+            variant="well"
+            size="sm"
+            inline
+            hug
+            labelled
+            active={cfg.toneStrength}
+            onSelect={(id) => patch({ toneStrength: id as ToneStrength })}
+            items={TONE_STRENGTHS.map((level) => {
+              const Glyph = TONE_STRENGTH_GLYPHS[level];
+              return { id: level, label: t(TONE_STRENGTH_NAMES[level]), icon: <Glyph width={16} height={16} /> };
+            })}
+          />
+        </SettingRow>
 
         <div className="flex flex-col gap-3">
           {/* The master switch and its two sub-switches form their own hue

@@ -334,7 +334,8 @@ export const RELEASES: Release[] = [
         text: 'whatsnew.change.oled',
         names: { oled: 'settings.oled', theme: 'settings.theme' },
       },
-      // Drawn only where the device has a colour, and its sentence says so.
+      // The marker sits on the whole accent row: the wand inside it is drawn
+      // only where the device has a colour, and the sentence says so.
       {
         id: 'system-accent',
         to: ['/settings/appearance'],

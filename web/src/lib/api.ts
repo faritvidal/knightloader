@@ -3,7 +3,7 @@
 import type { LabelMode } from './labelModes';
 import type { EventProgramRow } from './eventprograms';
 import type { Channel } from './eventtargets';
-import type { GlyphStyle, Layout, Light, Shape } from './appearance';
+import type { GlyphStyle, Layout, Light, Shape, ToneStrength } from './appearance';
 import type { Theme } from './theme';
 import { socketURL, withBase } from './basePath';
 import { type LiveStream, type StreamHandlers, openDesktopStream } from './desktop';
@@ -790,6 +790,9 @@ export interface Settings {
   light: Light;
   glyphs: GlyphStyle;
   layout: Layout;
+  /** The ground tone as #rrggbb, empty to follow the accent, and how far the stone leans toward it. */
+  tone: string;
+  toneStrength: ToneStrength;
   rainbow: boolean;
   rainbowReactive: boolean;
   rainbowRotate: boolean;
