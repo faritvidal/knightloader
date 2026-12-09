@@ -295,6 +295,12 @@ func placeStaged(stage string, dest target, res *Result) error {
 			}
 			return os.MkdirAll(dir, filemode.Dir)
 		}
+		// UnRAR restores links, and judges a relative one against the stage:
+		// with the root folder taken off, a link it found safe points one
+		// level higher. Links are left behind, as unpackTar leaves them.
+		if !d.Type().IsRegular() {
+			return nil
+		}
 		dst, err := dest.file(name)
 		if err != nil {
 			return err
