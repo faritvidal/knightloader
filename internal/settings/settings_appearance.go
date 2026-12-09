@@ -47,6 +47,14 @@ const (
 	LayoutFlat  = "flat"
 )
 
+// How far the stone leans toward the ground tone: neutral leaves it grey, soft
+// is the lean it always had, and strong triples it.
+const (
+	ToneNeutral = "neutral"
+	ToneSoft    = "soft"
+	ToneStrong  = "strong"
+)
+
 // How much of a control is drawn, the value of each of the four label
 // settings.
 //
@@ -176,7 +184,13 @@ func sanitizeAppearance(n Settings) Settings {
 	n.SidebarLabels = labelMode(n.SidebarLabels)
 	n.TabLabels = labelMode(n.TabLabels)
 	n.BottomBarLabels = labelMode(n.BottomBarLabels)
+	switch n.ToneStrength {
+	case ToneNeutral, ToneSoft, ToneStrong:
+	default:
+		n.ToneStrength = ToneSoft
+	}
 	n.Accent = hexOrEmpty(n.Accent)
+	n.Tone = hexOrEmpty(n.Tone)
 	n.DownloadLine = hexOrEmpty(n.DownloadLine)
 	n.SeedingLine = hexOrEmpty(n.SeedingLine)
 	n.RainbowPalette = sanitizePalette(n.RainbowPalette)

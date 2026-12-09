@@ -73,3 +73,24 @@ func TestAnUnknownOrMissingLookFallsBackToGlimStonesDefaults(t *testing.T) {
 		}
 	}
 }
+
+func TestAStoredGroundToneAndStrengthAreKept(t *testing.T) {
+	s := loadFrom(t, `{"tone":"#3DDBD9","toneStrength":"strong"}`)
+	if s.Tone != "#3DDBD9" || s.ToneStrength != ToneStrong {
+		t.Errorf("loads as tone %q, strength %q, want #3DDBD9, strong", s.Tone, s.ToneStrength)
+	}
+	for _, strength := range []string{ToneNeutral, ToneSoft, ToneStrong} {
+		if got := loadFrom(t, `{"toneStrength":"`+strength+`"}`).ToneStrength; got != strength {
+			t.Errorf("a stored strength %q loads as %q", strength, got)
+		}
+	}
+}
+
+func TestAGroundToneThatIsNoColourFollowsTheAccentAtSoft(t *testing.T) {
+	for _, doc := range []string{`{}`, `{"tone":"","toneStrength":""}`, `{"tone":"red;}","toneStrength":"loud"}`} {
+		s := loadFrom(t, doc)
+		if s.Tone != "" || s.ToneStrength != ToneSoft {
+			t.Errorf("%s loads as tone %q, strength %q, want none, soft", doc, s.Tone, s.ToneStrength)
+		}
+	}
+}

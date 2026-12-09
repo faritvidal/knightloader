@@ -342,6 +342,11 @@ type Settings struct {
 	Light  string `json:"light"`
 	Glyphs string `json:"glyphs"`
 	Layout string `json:"layout"`
+	// Tone is the colour the stone leans toward, as #rrggbb, and empty to
+	// follow the accent. ToneStrength is how far it leans, one of the Tone*
+	// words.
+	Tone         string `json:"tone"`
+	ToneStrength string `json:"toneStrength"`
 
 	// Rainbow replaces the single accent with a palette handed out by position,
 	// so a long list of downloads reads as distinct rows instead of one gold

@@ -16,7 +16,7 @@ import (
 // from, so a field cannot be readable without being writable or the other way
 // round.
 var appearanceFields = []string{
-	"shape", "accent", "theme", "light", "glyphs", "layout", "rainbow", "rainbowReactive", "rainbowRotate", "rainbowSeed", "rainbowPalette",
+	"shape", "accent", "tone", "toneStrength", "theme", "light", "glyphs", "layout", "rainbow", "rainbowReactive", "rainbowRotate", "rainbowSeed", "rainbowPalette",
 	"torrentCard", "finishedCard",
 }
 
@@ -24,6 +24,8 @@ func appearanceOf(s settings.Settings) map[string]any {
 	return map[string]any{
 		"shape":           s.Shape,
 		"accent":          s.Accent,
+		"tone":            s.Tone,
+		"toneStrength":    s.ToneStrength,
 		"theme":           s.Theme,
 		"light":           s.Light,
 		"glyphs":          s.Glyphs,
@@ -58,7 +60,7 @@ func registerSystem(reg *Registry, a *app.App) {
 	// a relay sibling) never needs /api/settings, which stays off the relay
 	// allowlist.
 	reg.Add(http.MethodGet, "/api/appearance",
-		"the instance's own accent, corner shape, theme, light, glyph style, layout, rainbow settings and which cards its download list is split into - what a client needs to match its look, and nothing else",
+		"the instance's own accent, ground tone, corner shape, theme, light, glyph style, layout, rainbow settings and which cards its download list is split into - what a client needs to match its look, and nothing else",
 		func(w http.ResponseWriter, r *http.Request) {
 			writeJSON(w, appearanceOf(a.Settings.Get()))
 		})
@@ -68,7 +70,7 @@ func registerSystem(reg *Registry, a *app.App) {
 	// has to agree on them. Only the named fields are applied, so this is no
 	// second door into /api/settings.
 	reg.Add(http.MethodPost, "/api/appearance",
-		"set the instance's accent, corner shape, theme, light, glyph style, layout, rainbow settings and list cards - the same fields GET answers with, and nothing else",
+		"set the instance's accent, ground tone, corner shape, theme, light, glyph style, layout, rainbow settings and list cards - the same fields GET answers with, and nothing else",
 		func(w http.ResponseWriter, r *http.Request) {
 			var body map[string]json.RawMessage
 			if !decodeJSON(w, r, &body) {

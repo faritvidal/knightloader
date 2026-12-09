@@ -95,3 +95,24 @@ func TestAppearanceCarriesTheLightGlyphsAndLayout(t *testing.T) {
 		t.Errorf("values nobody offers answer %v, want edge, filled, cards", got)
 	}
 }
+
+// The ground tone sits with the instance like the accent, so the phone and
+// the extension wear the same stone as the web interface.
+func TestAppearanceCarriesTheGroundTone(t *testing.T) {
+	t.Parallel()
+	srv, a := testServer(t)
+	defer srv.Close()
+
+	got := appearanceCall(t, http.MethodGet, srv.URL, nil)
+	if got["tone"] != "" || got["toneStrength"] != "soft" {
+		t.Fatalf("a fresh install answers tone %v, strength %v, want none, soft", got["tone"], got["toneStrength"])
+	}
+
+	got = appearanceCall(t, http.MethodPost, srv.URL, []byte(`{"tone": "#1d99f3", "toneStrength": "neutral"}`))
+	if got["tone"] != "#1d99f3" || got["toneStrength"] != "neutral" {
+		t.Errorf("after choosing blue at neutral the answer is %v", got)
+	}
+	if s := a.Settings.Get(); s.Tone != "#1d99f3" || s.ToneStrength != "neutral" {
+		t.Errorf("stored tone %q, strength %q", s.Tone, s.ToneStrength)
+	}
+}
