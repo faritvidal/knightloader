@@ -178,6 +178,8 @@ const typeInto = async (field: HTMLInputElement, value: string) => {
 const passwordField = () => document.querySelector<HTMLInputElement>('input[aria-label="Password of KnightLoader"]')!;
 const alertText = () => document.querySelector('[role="alert"]')?.textContent;
 const page = () => document.body.textContent ?? '';
+/** What the (i) beside the fortress card's name says while KnightLoader is outside. */
+const outInfo = () => hook('out')?.querySelector('[data-glim="InfoBubble"]')?.getAttribute('aria-label');
 
 describe('FortressSection', () => {
   it('joins with the twelve words pasted into the first field and reads the page again', async () => {
@@ -231,7 +233,7 @@ describe('FortressSection', () => {
 
   it('says where the phrase comes from in words that fit this page', async () => {
     await draw(state());
-    expect(page()).toContain(interpolate(en['pairing.fortressOutHint'], { app: 'KnightLoader' }));
+    expect(outInfo()).toBe(interpolate(en['pairing.fortressOutHint'], { app: 'KnightLoader' }));
     await press('open-join');
     expect(page()).toContain(en['pairing.fortressPhraseWhere']);
     expect(page()).not.toMatch(/under Instances|instances of KnightLoader show up here/);
@@ -477,6 +479,6 @@ describe('FortressSection', () => {
   it('says another app removed KnightLoader until it joins again', async () => {
     await draw(state({ removedHere: true }));
     expect(page()).toContain('Removed from the fortress');
-    expect(page()).toContain('Another app in the fortress removed KnightLoader. Once the phrase has changed, the new one gets you back in.');
+    expect(outInfo()).toBe('Another app in the fortress removed KnightLoader. Once the phrase has changed, the new one gets you back in.');
   });
 });
