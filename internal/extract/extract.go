@@ -15,6 +15,7 @@ import (
 	"bytes"
 	"compress/bzip2"
 	"compress/gzip"
+	"crypto/rand"
 	"errors"
 	"fmt"
 	"hash/crc32"
@@ -35,6 +36,7 @@ import (
 
 	"github.com/junkerderprovinz/knightloader/internal/collide"
 	"github.com/junkerderprovinz/knightloader/internal/filemode"
+	"github.com/junkerderprovinz/knightloader/internal/fsretry"
 )
 
 // nonFirstVolume matches volumes of a multi-part set that do not start an
@@ -289,15 +291,40 @@ func writeFile(dst string, mode os.FileMode, r io.Reader) error {
 	// Only the entry's execute bits are kept. The rest is left to the umask, as
 	// for every other download: 0600 set on the packer's machine says nothing
 	// about who may use the file on this one.
-	f, err := os.OpenFile(dst, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, filemode.File|mode.Perm()&0o111)
+	perm := filemode.File | mode.Perm()&0o111
+	if missing(dst) {
+		f, err := os.OpenFile(dst, os.O_CREATE|os.O_WRONLY|os.O_EXCL, perm)
+		if err != nil {
+			return err
+		}
+		_, err = copyWatched(f, r)
+		if cerr := f.Close(); err == nil {
+			err = cerr
+		}
+		return err
+	}
+	// A file already there is not this job's to lose: a wrong password or a
+	// damaged entry fails partway, and the job then takes back what it wrote.
+	// So the new file is written beside it and takes its place only once whole.
+	tmp := filepath.Join(filepath.Dir(dst), "."+filepath.Base(dst)+".unpacking-"+rand.Text())
+	f, err := os.OpenFile(tmp, os.O_CREATE|os.O_WRONLY|os.O_EXCL, perm)
 	if err != nil {
 		return err
 	}
-	_, err = copyWatched(f, r)
+	_, err = pipeWatched(f, r)
 	if cerr := f.Close(); err == nil {
 		err = cerr
 	}
-	return err
+	if err == nil {
+		replacedWatched(dst)
+		err = fsretry.Rename(tmp, dst)
+	}
+	if err != nil {
+		os.Remove(tmp)
+		return err
+	}
+	noteWatched(dst)
+	return nil
 }
 
 func extractZip(path string, dest target, password string) (*Result, error) {
@@ -812,9 +839,6 @@ func extractCompressed(path string, dest target, suffix string, open func(io.Rea
 	dst, err := target{dir: beside, barred: dest.barred}.file(payloadName(filepath.Base(path), suffix))
 	if err != nil {
 		return nil, err
-	}
-	if !missing(dst) {
-		replacedWatched(dst)
 	}
 	if err := writeFile(dst, 0, br); err != nil {
 		return nil, err

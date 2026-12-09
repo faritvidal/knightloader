@@ -2,6 +2,7 @@ package extract
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"os"
 	"path/filepath"
@@ -114,4 +115,57 @@ func TestAnIntact7zUnpacks(t *testing.T) {
 		t.Fatal(err)
 	}
 	wantSevenZipPayload(t, res.Dir)
+}
+
+// earlierCopy puts file under the folder a 7z from testdata unpacks into, as a
+// finished earlier extraction of it would have left it there, and returns the
+// archive's path and the file's.
+func earlierCopy(t *testing.T, name, file string, change func([]byte)) (archive, earlier string) {
+	t.Helper()
+	archive = sevenZipCopy(t, name, change)
+	dir := destDir(archive)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	earlier = filepath.Join(dir, file)
+	if err := os.WriteFile(earlier, []byte("the earlier extraction"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return archive, earlier
+}
+
+func TestAWrongPasswordLeavesAnEarlierExtractionAlone(t *testing.T) {
+	arc, earlier := earlierCopy(t, "secret-stored.7z", "notes.txt", nil)
+	_, err := Run(context.Background(), Request{Path: arc, Options: Options{Passwords: []string{"wrong"}}})
+	if !errors.Is(err, ErrPasswordRequired) {
+		t.Fatalf("err = %v, want ErrPasswordRequired", err)
+	}
+	if got, err := os.ReadFile(earlier); err != nil || string(got) != "the earlier extraction" {
+		t.Fatalf("%s = %q, %v; want the earlier extraction kept", earlier, got, err)
+	}
+}
+
+func TestADamagedArchiveLeavesAnEarlierExtractionAlone(t *testing.T) {
+	arc, earlier := earlierCopy(t, "stored.7z", "payload.bin", func(b []byte) { b[32+100] ^= 0xff })
+	if _, err := Run(context.Background(), Request{Path: arc}); !errors.Is(err, ErrDamaged) {
+		t.Fatalf("err = %v, want ErrDamaged", err)
+	}
+	if got, err := os.ReadFile(earlier); err != nil || string(got) != "the earlier extraction" {
+		t.Fatalf("%s = %q, %v; want the earlier extraction kept", earlier, got, err)
+	}
+	if _, err := os.Stat(filepath.Join(filepath.Dir(earlier), "notes.txt")); err == nil {
+		t.Error("the file the failed job created was left behind")
+	}
+}
+
+func TestAReExtractionReplacesAnEarlierOne(t *testing.T) {
+	arc, _ := earlierCopy(t, "stored.7z", "payload.bin", nil)
+	out, err := Run(context.Background(), Request{Path: arc})
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantSevenZipPayload(t, out.Dir)
+	if left, _ := filepath.Glob(filepath.Join(out.Dir, ".*")); len(left) != 0 {
+		t.Errorf("temporary files were left behind: %v", left)
+	}
 }

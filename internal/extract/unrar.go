@@ -308,6 +308,9 @@ func placeStaged(stage string, dest target, res *Result) error {
 		if err := os.MkdirAll(filepath.Dir(dst), filemode.Dir); err != nil {
 			return err
 		}
+		if !missing(dst) {
+			replacedWatched(dst)
+		}
 		if err := os.Rename(p, dst); err != nil {
 			return err
 		}
