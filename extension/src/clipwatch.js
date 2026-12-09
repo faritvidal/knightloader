@@ -165,3 +165,16 @@ function clipDeviceLabel(ua = navigator.userAgent) {
 function clipWatcherPath(id) {
   return `/api/clipboard-watchers/${encodeURIComponent(id)}`;
 }
+
+/** leaveClipLease takes this browser off the list. The lease may sit with an
+ *  instance that was the default before, so every instance is told. */
+async function leaveClipLease() {
+  const id = await clipWatcherId();
+  try {
+    await withGroup(({ siblings, call }) =>
+      Promise.all(siblings.map((s) => call(s.instanceId, 'DELETE', clipWatcherPath(id)).catch(() => null))),
+    );
+  } catch {
+    // The lease runs out by itself.
+  }
+}

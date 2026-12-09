@@ -238,6 +238,16 @@ function background({ stopAnswer = false, alarms = new Map(), firefox = false } 
   else if (starts[1].remembered !== null) fail(`switched on again, the Firefox reader remembers ${JSON.stringify(starts[1].remembered)} from before it went off, so a link copied in between is sent`);
 }
 
+// Leaving the group, or being removed from it, ends the watch with it, so no
+// copied link fails against a group that is gone or goes to the next one
+// joined without the check switching it on makes.
+{
+  const { ctx, store } = background();
+  await vm.runInContext('forgetGroup', ctx)();
+  if (store.clipWatch !== false) fail('the clipboard watch stays on after the browser left its group');
+  if (store.clipNotice !== 'noGroup') fail(`after leaving the group the watch's notice reads ${JSON.stringify(store.clipNotice)}, want "noGroup"`);
+}
+
 // The browser starts the background again and again, often more than once a
 // minute. Each start must leave the renewal alarm running, not set it back.
 {

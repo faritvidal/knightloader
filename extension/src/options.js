@@ -791,6 +791,9 @@ leaveConfirmEl.addEventListener('click', (event) => {
 leaveConfirmCommitEl.addEventListener('click', async () => {
   // Focus goes to Connect, since renderGroup() hides the bin.
   closeLeaveConfirm(joinBtn);
+  // The instances drop this browser's watch lease while the keys still reach
+  // them; once they are gone the lease can only run out.
+  if ((await clipState()).wanted) await leaveClipLease();
   await forgetGroup();
   // A group joined later arrives afresh, even with the same instances in it.
   rosterArrivals.clear();
