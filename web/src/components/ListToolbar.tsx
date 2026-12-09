@@ -1227,7 +1227,7 @@ function taskMenuGroups({
       {
         id: 'remove',
         label: t('task.remove'),
-        detail: 'Del',
+        detail: formatShortcut('delete', t),
         icon: <IconTrash width={14} height={14} />,
         onSelect: () => void removal.removeNow(ids),
       },
@@ -1265,7 +1265,7 @@ function removeWithFilesItem(ids: string[], removal: Removal, t: (key: Translati
   return {
     id: 'removeFiles',
     label: t('task.removeWithFiles'),
-    detail: 'Shift+Del',
+    detail: formatShortcut('shift+delete', t),
     icon: <IconTrashFiles />,
     onSelect: () => removal.ask(ids, true),
   };
