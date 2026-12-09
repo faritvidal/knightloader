@@ -141,7 +141,8 @@ func fortressTabs(a *app.App, next http.Handler) http.Handler {
 // tunnelShut are the routes a page opened through the fortress never reaches,
 // by pattern: resetting the password, the credentials other programs sign in
 // with and the doors they use, the dashboards' reading, the archives that
-// carry every stored secret, and the fortress's own ways in.
+// carry every stored secret and the restore that can replace the login, and
+// the fortress's own ways in.
 var tunnelShut = map[string]bool{
 	"/mcp":                         true,
 	"GET /api/mcp":                 true,
@@ -163,6 +164,8 @@ var tunnelShut = map[string]bool{
 
 	"GET /api/system/backup":         true,
 	"GET /api/system/backups/{name}": true,
+	"POST /api/system/restore":       true,
+	"POST /api/system/restore/check": true,
 
 	"POST /api/fortress/open/{id}": true,
 	"POST /api/group/call":         true,

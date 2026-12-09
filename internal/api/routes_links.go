@@ -184,11 +184,7 @@ func registerLinks(reg *Registry, a *app.App) {
 	// A browser sees held links on the task stream; this is for other clients.
 	reg.Add(http.MethodGet, "/api/collector/filtered", "links the link filter rejected, with the rule and the reason",
 		func(w http.ResponseWriter, r *http.Request) {
-			held := a.FilteredLinks()
-			if held == nil {
-				held = []*core.Task{}
-			}
-			writeJSON(w, held)
+			writeJSON(w, shownTasks(r, append([]*core.Task{}, a.FilteredLinks()...)))
 		})
 
 	// One request for the whole set, so the restored links enter the queue
@@ -202,11 +198,7 @@ func registerLinks(reg *Registry, a *app.App) {
 			if !decodeJSON(w, r, &body) {
 				return
 			}
-			restored := a.RestoreFiltered(body.IDs)
-			if restored == nil {
-				restored = []*core.Task{}
-			}
-			writeJSON(w, restored)
+			writeJSON(w, shownTasks(r, append([]*core.Task{}, a.RestoreFiltered(body.IDs)...)))
 		})
 
 	// The interface sends the ids in the query because not every proxy passes

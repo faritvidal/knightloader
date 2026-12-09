@@ -8,10 +8,12 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"net/http"
 	"testing"
 	"time"
 
 	"github.com/coder/websocket"
+	"github.com/junkerderprovinz/knightloader/internal/apitoken"
 )
 
 // dialWS opens the live event stream against a running test server, the way
@@ -273,4 +275,36 @@ func TestWSVisibilityFrameDecidesWhetherAPromptIsWatched(t *testing.T) {
 	waitWatched(false)
 	send(map[string]any{"type": "visibility", "visible": true})
 	waitWatched(true)
+}
+
+func TestALiveStreamEndsWithTheTokenThatOpenedIt(t *testing.T) {
+	t.Parallel()
+	srv, a := testServer(t)
+	defer srv.Close()
+	setPassword(t, a, "a-good-password")
+	tok, read, err := scopedToken(a, "dashboard", []apitoken.Scope{apitoken.ScopeRead})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 3*streamRecheck)
+	defer cancel()
+	c, _, err := websocket.Dial(ctx, srv.URL+"/api/ws", &websocket.DialOptions{
+		HTTPHeader: http.Header{"Authorization": {"Bearer " + read}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = c.CloseNow() })
+	readOneOfType(t, c, "snapshot")
+	if err := a.APITokens.Revoke(tok.ID); err != nil {
+		t.Fatal(err)
+	}
+	for {
+		if _, _, err = c.Read(ctx); err != nil {
+			break
+		}
+	}
+	if status := websocket.CloseStatus(err); status != websocket.StatusPolicyViolation {
+		t.Errorf("the stream of a deleted token ended with %v (%v), want a policy violation", status, err)
+	}
 }

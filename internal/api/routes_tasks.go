@@ -35,7 +35,9 @@ func registerTasks(reg *Registry, a *app.App) {
 				Dupes    string   `json:"dupes"`
 				Remember bool     `json:"remember"`
 			}
-			_ = decodeBody(r, &body) // empty/absent = start all collected
+			if !decodeOptional(w, r, &body) { // no body starts every collected link
+				return
+			}
 			answer := confirm.Config{OnOffline: confirm.Policy(body.Offline), OnDupes: confirm.Policy(body.Dupes)}
 			for _, p := range []confirm.Policy{answer.OnOffline, answer.OnDupes} {
 				if p != "" && !p.Valid() {
@@ -104,7 +106,9 @@ func registerTasks(reg *Registry, a *app.App) {
 				Ids     []string      `json:"ids"`
 				Reasons []core.Reason `json:"reasons"`
 			}
-			_ = decodeBody(r, &body) // empty/absent = restart all errored
+			if !decodeOptional(w, r, &body) { // no body restarts every failed task
+				return
+			}
 			if left := a.RestartTasksIn(body.Ids, body.Reasons); len(left) > 0 {
 				names := strings.Join(left, ", ")
 				writeRefusal(w, http.StatusConflict, "nzbGone",
@@ -118,7 +122,9 @@ func registerTasks(reg *Registry, a *app.App) {
 			var body struct {
 				Ids []string `json:"ids"`
 			}
-			_ = decodeBody(r, &body)    // empty/absent = recheck all collected
+			if !decodeOptional(w, r, &body) { // no body rechecks the whole collector
+				return
+			}
 			go a.RecheckTasks(body.Ids) // probing hosts can take a while
 			w.WriteHeader(http.StatusAccepted)
 		})

@@ -281,10 +281,7 @@ func takeContainer(w http.ResponseWriter, r *http.Request, a *app.App, relay *co
 			for _, f := range opened.Files {
 				links = append(links, resolver.Result{DirectURL: f.URL, Name: f.Name, Size: f.Size})
 			}
-			created := a.AddResolvedLinksFrom(links, pkg, app.OriginContainer)
-			if created == nil {
-				created = []*core.Task{}
-			}
+			created := shownTasks(r, append([]*core.Task{}, a.AddResolvedLinksFrom(links, pkg, app.OriginContainer)...))
 			log.Printf("container %q: opened here as dlc, %d links, %d staged", name, len(links), len(created))
 			writeJSON(w, map[string]any{
 				"kind":    kind,
@@ -303,10 +300,8 @@ func takeContainer(w http.ResponseWriter, r *http.Request, a *app.App, relay *co
 		if kind != container.KindText {
 			log.Printf("container %q: opened here as %s, %d links", name, kind, len(links))
 		}
-		created := a.AddLinksFrom(links, pkg, app.OriginContainer)
-		if created == nil {
-			created = []*core.Task{} // an empty result is [] for clients, never null
-		}
+		// An empty result is [] for clients, never null.
+		created := shownTasks(r, append([]*core.Task{}, a.AddLinksFrom(links, pkg, app.OriginContainer)...))
 		writeJSON(w, map[string]any{
 			"kind":    kind,
 			"links":   len(links),

@@ -256,3 +256,59 @@ func TestAMemberSeesSubscriptionAddressesWithoutTheirSecrets(t *testing.T) {
 		t.Errorf("a member's new address was stored as %q, want %q", got, fresh)
 	}
 }
+
+func TestAMemberTestingAPrivateFeedGetsItsLinksMasked(t *testing.T) {
+	t.Parallel()
+	_, _, _, member, owner := groupServer(t)
+	private := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/rss+xml")
+		_, _ = w.Write([]byte(`<?xml version="1.0"?><rss version="2.0"><channel><title>Funk</title>` +
+			`<item><title>Folge 1</title><link>https://indexer.example/getnzb/1.nzb?i=1&amp;r=abc123</link><guid>pf-1</guid></item></channel></rss>`))
+	}))
+	t.Cleanup(private.Close)
+	secret := private.URL + "/rss?t=5000&r=abc123"
+	if status, out := owner(http.MethodPut, "/api/feeds/subscriptions", `[{"url":"`+secret+`"}]`); status != http.StatusOK {
+		t.Fatalf("the owner's save answered %d: %s", status, out)
+	}
+
+	status, out := member(http.MethodPost, "/api/feeds/test", `{"url":"`+private.URL+`/rss?t=5000&r=…"}`)
+	var tested feedTest
+	if status != http.StatusOK || json.Unmarshal(out, &tested) != nil || len(tested.Entries) != 1 {
+		t.Fatalf("a member's test answered %d: %s", status, out)
+	}
+	if strings.Contains(string(out), "abc123") {
+		t.Errorf("a member's test carries the key: %s", out)
+	}
+	if _, out := owner(http.MethodPost, "/api/feeds/test", `{"url":"`+secret+`"}`); !strings.Contains(string(out), "abc123") {
+		t.Errorf("the owner's test lost the link: %s", out)
+	}
+}
+
+func TestAMemberSavingTwoFeedsThatMaskAlikeKeepsBoth(t *testing.T) {
+	t.Parallel()
+	a, _, _, member, owner := groupServer(t)
+	feeds := feedServer(t)
+	first, second := feeds.URL+"/rss?passkey=aaa", feeds.URL+"/rss?passkey=bbb"
+	masked := feeds.URL + "/rss?passkey=…"
+	if status, out := owner(http.MethodPut, "/api/feeds/subscriptions", `[{"url":"`+first+`"},{"url":"`+second+`"},{"url":"`+feeds.URL+`/b"}]`); status != http.StatusOK {
+		t.Fatalf("the owner's save answered %d: %s", status, out)
+	}
+
+	if status, out := member(http.MethodPut, "/api/feeds/subscriptions", `[{"url":"`+masked+`"},{"url":"`+masked+`"},{"url":"`+feeds.URL+`/b","title":"B"}]`); status != http.StatusOK {
+		t.Fatalf("a member's save answered %d: %s", status, out)
+	}
+	if got := a.Settings.Get().Feeds; len(got) != 3 || got[0].URL != first || got[1].URL != second {
+		t.Fatalf("after a member's save the rows are %+v, want both private feeds kept", got)
+	}
+
+	status, out := member(http.MethodPut, "/api/feeds/subscriptions", `[{"url":"`+feeds.URL+`/b"},{"url":"`+feeds.URL+`/c"},{"url":"`+masked+`"}]`)
+	if status != http.StatusBadRequest || !strings.Contains(string(out), `"field":"feeds.2"`) {
+		t.Errorf("a masked address that could stand for two feeds answered %d: %s", status, out)
+	}
+	if got := a.Settings.Get().Feeds; len(got) != 3 {
+		t.Errorf("the refused save reached the settings: %+v", got)
+	}
+	if status, out := member(http.MethodPost, "/api/feeds/test", `{"url":"`+masked+`"}`); status != http.StatusBadRequest {
+		t.Errorf("testing a masked address that could stand for two feeds answered %d: %s", status, out)
+	}
+}

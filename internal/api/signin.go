@@ -200,10 +200,10 @@ func lasting(a *app.App, w http.ResponseWriter, r *http.Request, fn func() error
 	return true, err
 }
 
-// freshSignIn reports whether the visitor of r may see a phrase: signed in
-// moments ago or just now with the password typed again, since a session may
-// be open on a screen nobody watches. It answers r with the kit's question
-// otherwise.
+// freshSignIn reports whether the visitor of r may see a phrase or restore a
+// backup: signed in moments ago or just now with the password typed again,
+// since a session may be open on a screen nobody watches. It answers r with
+// the kit's question otherwise.
 func freshSignIn(a *app.App, w http.ResponseWriter, r *http.Request, password string) bool {
 	if password != "" && closed(a) {
 		if _, err := a.SignIn.CheckPassword(r, "phrase", "", password); err == nil {
@@ -278,6 +278,20 @@ func endMCPClients(a *app.App, ending func(mcpclient.Client) bool) error {
 		}
 	}
 	return nil
+}
+
+// bearerScheme spells a Bearer scheme of any case the way the kit's guard
+// reads it, so a token sent as "bearer" is taken on every route and not only
+// on the bridges, which read the header themselves.
+func bearerScheme(next http.Handler) http.Handler {
+	const scheme = "Bearer "
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if h := r.Header.Get("Authorization"); len(h) > len(scheme) && !strings.HasPrefix(h, scheme) && strings.EqualFold(h[:len(scheme)], scheme) {
+			r = r.Clone(r.Context())
+			r.Header.Set("Authorization", scheme+h[len(scheme):])
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 // signInRoutes serves the kit's contract and its browser routes under

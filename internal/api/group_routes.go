@@ -10,6 +10,7 @@ import (
 	"path"
 
 	"github.com/junkerderprovinz/knightloader/internal/app"
+	"github.com/junkerderprovinz/knightloader/internal/core"
 )
 
 // groupRoutes are the routes a member of this instance's phrase group reaches,
@@ -192,6 +193,24 @@ var groupLimits = map[string]func(a *app.App, r *http.Request, body []byte) bool
 	},
 	"DELETE /api/tasks/{id}": func(_ *app.App, r *http.Request, _ []byte) bool {
 		return r.URL.Query().Get("files") != "1"
+	},
+	// A finished download is erased before it is fetched again, and the
+	// hoster may no longer have it.
+	"POST /api/tasks/restart": func(a *app.App, _ *http.Request, body []byte) bool {
+		var b struct {
+			IDs []string `json:"ids"`
+		}
+		_ = json.NewDecoder(bytes.NewReader(body)).Decode(&b)
+		named := map[string]bool{}
+		for _, id := range b.IDs {
+			named[id] = true
+		}
+		for _, t := range a.TasksOf(b.IDs) {
+			if named[t.ID] && t.Status == core.StatusDone {
+				return false
+			}
+		}
+		return true
 	},
 }
 

@@ -352,3 +352,37 @@ func TestAPeersUnpackingsAreForwardedReadOnly(t *testing.T) {
 		t.Errorf("the peer was asked %v about unpackings, want only GET /api/extract", jobs)
 	}
 }
+
+func TestAForwardedCallKeepsItsQueryAndRefusesABodyItCannotCarry(t *testing.T) {
+	t.Parallel()
+	aSrv, aApp := testServer(t)
+	defer aSrv.Close()
+	bSrv, bApp := testServer(t)
+	defer bSrv.Close()
+	aApp.Federation.SetGroup(&servedMember{url: bSrv.URL})
+	seed := bApp.AddLinks([]string{"https://example.com/one.zip", "https://example.com/two.zip"}, "fed")
+
+	resp, err := http.Get(aSrv.URL + "/api/instances/" + nasID + "/tasks?ids=" + seed[0].ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var tasks []core.Task
+	_ = json.NewDecoder(resp.Body).Decode(&tasks)
+	resp.Body.Close()
+	if len(tasks) != 1 || tasks[0].ID != seed[0].ID {
+		t.Errorf("a forwarded read of one task got %d tasks, want only that one", len(tasks))
+	}
+
+	big, _ := json.Marshal(map[string]string{"links": strings.Repeat("https://example.com/x.zip\n", 1<<16)})
+	resp, err = http.Post(aSrv.URL+"/api/instances/"+nasID+"/links", "application/json", bytes.NewReader(big))
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusRequestEntityTooLarge {
+		t.Errorf("a forwarded body over the limit answered %d, want 413", resp.StatusCode)
+	}
+	if got := len(bApp.Tasks()); got != 2 {
+		t.Errorf("the peer has %d tasks after a refused forward, want 2", got)
+	}
+}
