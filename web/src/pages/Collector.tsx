@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { recheckTasks, type Task } from '../lib/api';
+import { ok, recheckTasks, type Task } from '../lib/api';
+import { message } from '../lib/intake';
+import { taskRefusal } from '../lib/taskRefusal';
 import { useTasks } from '../lib/useTasks';
 import { useStartTasks } from '../lib/useStartTasks';
 import { useReportListView } from '../lib/listview';
@@ -268,10 +270,13 @@ export function Collector() {
           label: t('collector.checkAll'),
           icon: <IconCheck width={14} height={14} />,
           disabled: collected.length === 0,
-          onSelect: () => {
-            recheckTasks([]);
-            toast(t('task.recheck'), 'info');
-          },
+          onSelect: () =>
+            void recheckTasks([])
+              .then(ok)
+              .then(
+                () => toast(t('task.recheck'), 'info'),
+                (e: unknown) => toast(taskRefusal(e, t) ?? t('list.failed', { error: message(e) }), 'fail'),
+              ),
         },
       ],
     },
