@@ -4,7 +4,7 @@ import { fetchSettings, patchSettings, type Settings } from '../lib/api';
 import { useT } from '../lib/i18n';
 import { IconAccounts, IconBack, IconClose, IconConfirm, IconForward } from '../lib/icons';
 import { readUIState, useUIState } from '../lib/uistate';
-import { Button, LoadingCard, Modal } from './ui';
+import { Button, ErrorCard, LoadingCard, Modal } from './ui';
 import { PathInput } from './FolderPicker';
 import { refusalText } from '../pages/settings/tx';
 import { LanguagePicker } from './LanguagePicker';
@@ -29,6 +29,8 @@ export function OnboardingWizard() {
 
   // Fetched up front so the folder step does not open on a loading state.
   const [settings, setSettings] = useState<Settings | null>(null);
+  const [settingsFailed, setSettingsFailed] = useState(false);
+  const [reload, setReload] = useState(0);
   const [downloadDir, setDownloadDir] = useState('');
   const [folderError, setFolderError] = useState<string | undefined>();
 
@@ -43,20 +45,19 @@ export function OnboardingWizard() {
   useEffect(() => {
     if (!ready || done || settings) return;
     let live = true;
+    setSettingsFailed(false);
     fetchSettings().then(
       (s) => {
         if (!live) return;
         setSettings(s);
         setDownloadDir(s.downloadDir);
       },
-      () => {
-        // The folder step falls back to an empty field.
-      },
+      () => live && setSettingsFailed(true),
     );
     return () => {
       live = false;
     };
-  }, [ready, done, settings]);
+  }, [ready, done, settings, reload]);
 
   if (!ready || done) return null;
 
@@ -177,6 +178,13 @@ export function OnboardingWizard() {
                 error={folderError}
               />
             </SettingRow>
+          ) : settingsFailed ? (
+            <ErrorCard
+              nested
+              message={t('common.loadFailed')}
+              retry={() => setReload((n) => n + 1)}
+              retryLabel={t('common.retry')}
+            />
           ) : (
             <LoadingCard nested label={t('common.loading')} />
           ))}
