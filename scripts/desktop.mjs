@@ -179,7 +179,9 @@ function buildInstaller(exe, unrar, name, { goos, cgo, tags, ldflags = '' }) {
   cpSync(exe, join(payload, basename(exe)))
   placeUnrar(unrar, payload)
   checkUnrar(unrar, payload)
-  const vars = [`-X main.version=${numbers}`]
+  // The installer fetches qBittorrent from the release of the version it
+  // installs, which it learns from buildinfo as the program does.
+  const vars = [`-X main.version=${numbers}`, `-X github.com/junkerderprovinz/knightloader/internal/buildinfo.Version=${version}`]
   if (updatetest) vars.push("-X 'main.name=KnightLoader Test'", '-X main.id=com.junkerderprovinz.knightloader.test')
   try {
     run('go', [
