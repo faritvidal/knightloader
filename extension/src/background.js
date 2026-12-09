@@ -624,6 +624,10 @@ async function stopClipReader() {
   }
   stopClipPoller?.();
   stopClipPoller = null;
+  // The hash only bridges an unload while the watch stays on. Switched on
+  // again, the watch starts like a first start and sends nothing copied
+  // while it was off.
+  await chrome.storage.session.remove('clipSeen').catch(() => {});
 }
 
 function tellOffscreenClip(on) {

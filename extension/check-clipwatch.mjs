@@ -112,8 +112,9 @@ function event() {
 
 const TARGET = 'a'.repeat(40);
 
-function background({ stopAnswer = false, alarms = new Map() } = {}) {
+function background({ stopAnswer = false, alarms = new Map(), firefox = false } = {}) {
   const store = { clipWatch: true, clipWatcherId: 'ext-test' };
+  const session = {};
   const calls = [];
   const chrome = {
     runtime: { onInstalled: event(), onMessage: event(), onStartup: event(), onConnect: event(), getURL: (p) => `chrome-extension://test/${p}`, getManifest: () => ({}), sendMessage: async () => {} },
@@ -127,7 +128,11 @@ function background({ stopAnswer = false, alarms = new Map() } = {}) {
         set: async (o) => Object.assign(store, o),
         remove: async () => {},
       },
-      session: { get: async () => ({}), set: async () => {} },
+      session: {
+        get: async (k) => Object.fromEntries([].concat(k).filter((x) => x in session).map((x) => [x, session[x]])),
+        set: async (o) => void Object.assign(session, o),
+        remove: async (k) => { for (const x of [].concat(k)) delete session[x]; },
+      },
     },
     permissions: { onAdded: event(), onRemoved: event(), contains: async (p) => !!p?.permissions?.includes('clipboardRead') },
     action: { setBadgeText() {}, setBadgeBackgroundColor() {}, setTitle() {} },
@@ -147,6 +152,7 @@ function background({ stopAnswer = false, alarms = new Map() } = {}) {
     btoa: (s) => Buffer.from(s, 'binary').toString('base64'), atob: (s) => Buffer.from(s, 'base64').toString('binary'),
     indexedDB: {}, WebSocket: class {},
   });
+  if (firefox) delete chrome.offscreen;
   const manifest = JSON.parse(source('manifest.json'));
   for (const f of manifest.background.scripts) vm.runInContext(source(f), ctx, { filename: f });
   // The relay is replaced by one instance that records what it is asked.
@@ -160,7 +166,7 @@ function background({ stopAnswer = false, alarms = new Map() } = {}) {
       },
     });
   ctx.readDefaultTarget = async () => '';
-  return { ctx, chrome, store, calls };
+  return { ctx, chrome, store, session, calls };
 }
 
 {
@@ -208,6 +214,29 @@ function background({ stopAnswer = false, alarms = new Map() } = {}) {
   if (store.clipWatch !== false || store.clipNotice !== 'stopped') fail('a renewal answered with stop left the watch on or did not say why');
 }
 
+
+// In Firefox the event page reads the clipboard itself. Switched off and on
+// again, the watch treats what is on the clipboard then as old, as a first
+// start does, so nothing copied while it was off is sent.
+{
+  const { ctx, store } = background({ firefox: true });
+  ctx.document = {};
+  const starts = [];
+  ctx.startClipPoller = (opts) => {
+    starts.push(opts);
+    return () => {};
+  };
+  const apply = vm.runInContext('applyClip', ctx);
+  await apply();
+  starts.at(-1)?.onSeen('hash-of-a-link-copied-while-on');
+  await new Promise((r) => setTimeout(r, 10));
+  store.clipWatch = false;
+  await apply();
+  store.clipWatch = true;
+  await apply();
+  if (starts.length !== 2) fail(`switching the watch off and on started the Firefox reader ${starts.length} times, want twice`);
+  else if (starts[1].remembered !== null) fail(`switched on again, the Firefox reader remembers ${JSON.stringify(starts[1].remembered)} from before it went off, so a link copied in between is sent`);
+}
 
 // The browser starts the background again and again, often more than once a
 // minute. Each start must leave the renewal alarm running, not set it back.
