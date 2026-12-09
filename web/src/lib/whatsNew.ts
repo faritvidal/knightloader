@@ -435,7 +435,7 @@ export const RELEASES: Release[] = [
         id: 'auto-backups',
         to: ['/settings/look'],
         text: 'whatsnew.change.autoBackups',
-        names: { name: 'settings.autoBackup.title', card: 'settings.transfer.cardTitle' },
+        names: { name: 'settings.autoBackup.title', card: 'settings.autoBackup.title' },
       },
       {
         id: 'backup-everything',

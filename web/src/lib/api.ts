@@ -3468,6 +3468,8 @@ export function phoneOnly(ch: CaptchaChallenge): boolean {
 
 /** What guards the instance besides the sign-in, for the Security page. */
 export interface AccessState {
+  /** Whether the install has an app key, which seals its backups. */
+  appKey: boolean;
   /** When the copies of the files from before the encryption key are deleted, while
    *  they are still in the data folder. */
   appKeyCopiesUntil?: string;
