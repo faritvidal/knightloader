@@ -1538,7 +1538,7 @@ export function ListMenu({
           onClose={() => setMovePkg(null)}
           onApply={(name) => {
             setMovePkg(null);
-            setPackage(movePkg.map((x) => x.id), name, base).catch(fail);
+            setPackage(movePkg.map((x) => x.id), name, base).then(ok).catch(fail);
           }}
         />
       )}
