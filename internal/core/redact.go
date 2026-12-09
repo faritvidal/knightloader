@@ -21,8 +21,13 @@ func (t Task) WithoutCredentials() Task {
 	t.DownloadPassword = ""
 	t.URL = RedactURL(t.URL)
 	t.Source = RedactURL(t.Source)
-	for _, s := range []*string{&t.Name, &t.Package, &t.Filename, &t.Comment, &t.Error, &t.SkipReason, &t.Note} {
+	for _, s := range []*string{&t.Name, &t.Package, &t.Filename, &t.Comment, &t.Error, &t.SkipReason, &t.Note, &t.ProbeError} {
 		*s = RedactText(*s)
+	}
+	if t.Declined != nil {
+		d := *t.Declined
+		d.Reason = RedactText(d.Reason)
+		t.Declined = &d
 	}
 	t.ErrorParams = redactValues(t.ErrorParams)
 	t.RejectParams = redactValues(t.RejectParams)

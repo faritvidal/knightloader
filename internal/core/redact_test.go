@@ -94,6 +94,8 @@ func TestATaskWithoutCredentialsCarriesNoSecretAnywhere(t *testing.T) {
 		SkipReason:       "already there as https://host.example/?pass=SKIPLEAK",
 		SkipParams:       map[string]string{"url": "https://host.example/?secret=SKIPPARAMLEAK"},
 		Note:             "waiting for https://u:NOTELEAK@host.example/",
+		ProbeError:       "ERROR: Unsupported URL: https://host.example/video?token=PROBELEAK",
+		Declined:         &Declined{Service: "realdebrid", Reason: "cannot add https://host.example/?key=DECLINEDLEAK"},
 		Trackers:         []string{"https://tracker.example/TRACKERLEAK/announce"},
 	}
 	b, err := json.Marshal(task.WithoutCredentials())
@@ -103,7 +105,7 @@ func TestATaskWithoutCredentialsCarriesNoSecretAnywhere(t *testing.T) {
 	for _, leak := range []string{
 		"URLLEAK", "NAMELEAK", "PACKAGELEAK", "FILENAMELEAK", "COMMENTLEAK", "SOURCELEAK", "ARCHIVELEAK",
 		"DOWNLOADLEAK", "ERRORLEAK", "ERRORKEYLEAK", "PARAMLEAK", "REJECTLEAK", "SKIPLEAK", "SKIPPARAMLEAK",
-		"NOTELEAK", "TRACKERLEAK",
+		"NOTELEAK", "PROBELEAK", "DECLINEDLEAK", "TRACKERLEAK",
 	} {
 		if strings.Contains(string(b), leak) {
 			t.Errorf("the redacted task still carries %q", leak)
@@ -111,6 +113,9 @@ func TestATaskWithoutCredentialsCarriesNoSecretAnywhere(t *testing.T) {
 	}
 	if task.ErrorParams["url"] != "https://host.example/?auth=PARAMLEAK" {
 		t.Error("WithoutCredentials() changed the error parameters of the task it was called on")
+	}
+	if !strings.Contains(task.Declined.Reason, "DECLINEDLEAK") {
+		t.Error("WithoutCredentials() changed the reason a service declined the task it was called on")
 	}
 }
 
