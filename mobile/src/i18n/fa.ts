@@ -6,6 +6,7 @@ export const fa: Dict = {
   'qr.cameraPermissionHint': 'برای اسکن کد QR به دسترسی دوربین نیاز است.',
   'qr.grantAccess': 'اجازه دسترسی',
   'qr.openSettings': 'باز کردن تنظیمات',
+  'qr.cameraFailed': 'دوربین راه‌اندازی نشد. می‌توانی کلمه‌ها را تایپ کنی.',
 
   'connections.addButton': '+ اتصال',
   'connections.empty': 'هنوز هیچ اتصالی ذخیره نشده است.',

@@ -6,6 +6,7 @@ export const vi: Dict = {
   'qr.cameraPermissionHint': 'Cần quyền truy cập máy ảnh để quét mã QR.',
   'qr.grantAccess': 'Cho phép truy cập',
   'qr.openSettings': 'Mở cài đặt',
+  'qr.cameraFailed': 'Không khởi động được camera. Bạn có thể gõ các từ thay vào đó.',
 
   'connections.addButton': '+ Kết nối',
   'connections.empty': 'Chưa có kết nối nào được lưu.',

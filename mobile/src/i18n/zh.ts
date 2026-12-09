@@ -6,6 +6,7 @@ export const zh: Dict = {
   'qr.cameraPermissionHint': '扫描二维码需要相机权限。',
   'qr.grantAccess': '允许访问',
   'qr.openSettings': '打开设置',
+  'qr.cameraFailed': '无法启动相机。你可以改为输入这些单词。',
 
   'connections.addButton': '+ 连接',
   'connections.empty': '尚未保存任何连接。',

@@ -6,6 +6,7 @@ export const gl: Dict = {
   'qr.cameraPermissionHint': 'Requírese acceso á cámara para escanear o código QR.',
   'qr.grantAccess': 'Permitir acceso',
   'qr.openSettings': 'Abrir axustes',
+  'qr.cameraFailed': 'Non se puido iniciar a cámara. Podes escribir as palabras.',
 
   'connections.addButton': '+ Conexión',
   'connections.empty': 'Aínda non hai ningunha conexión gardada.',

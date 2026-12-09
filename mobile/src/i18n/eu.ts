@@ -6,6 +6,7 @@ export const eu: Dict = {
   'qr.cameraPermissionHint': 'Kamerarako sarbidea behar da QR kodea eskaneatzeko.',
   'qr.grantAccess': 'Baimendu sarbidea',
   'qr.openSettings': 'Ireki ezarpenak',
+  'qr.cameraFailed': 'Kamerak ez du abiarazi. Hitzak idatz ditzakezu horren ordez.',
 
   'connections.addButton': '+ Konexioa',
   'connections.empty': 'Oraindik ez da konexiorik gorde.',

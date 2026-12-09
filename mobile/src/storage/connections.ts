@@ -2,6 +2,7 @@ import * as SecureStore from 'expo-secure-store';
 import type { ServerConnection } from '../api/types';
 import { closeAllRelayClients, closeRelayClient } from '../api/relayClient';
 import { offersPeerAuth, splitSaved } from '../api/savedConnections';
+import { DEFAULT_RELAY_URL } from '../api/seedphrase';
 import { followMove, type PairingKeys } from '../api/moved';
 
 // Every saved connection carries its group's relay key, a secret, so the whole
@@ -18,6 +19,17 @@ const DISMISSED_KEY = 'knightloader-dismissed-instances';
 // Set once the app has offered to scan the phrase again, so it offers once.
 const PEER_AUTH_OFFERED_KEY = 'knightloader-peer-auth-offered';
 
+// Every change reads the whole list and writes it back, so two at once would
+// lose one of them: a scan of the phrase saving an instance while the
+// overview's round follows the group, for one.
+let changing: Promise<unknown> = Promise.resolve();
+
+function oneAtATime<T>(change: () => Promise<T>): Promise<T> {
+  const run = changing.then(change, change);
+  changing = run.catch(() => {});
+  return run;
+}
+
 export function newConnectionId(): string {
   return `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 }
@@ -33,7 +45,7 @@ async function readList(): Promise<unknown> {
 }
 
 export async function listConnections(): Promise<ServerConnection[]> {
-  return splitSaved(await readList()).kept;
+  return splitSaved(await readList(), DEFAULT_RELAY_URL).kept;
 }
 
 /**
@@ -53,27 +65,34 @@ export async function offerPeerAuthOnce(): Promise<boolean> {
  * address off the list for good and returns their names, so the app can say
  * once that those instances are added again with the phrase.
  */
-export async function dropAddressConnections(): Promise<string[]> {
-  const { kept, dropped } = splitSaved(await readList());
-  if (dropped.length === 0) return [];
-  await saveList(kept);
-  const active = await getActiveConnectionId();
-  if (active && !kept.some((c) => c.id === active)) await setActiveConnectionId(null);
-  return dropped;
+export function dropAddressConnections(): Promise<string[]> {
+  return oneAtATime(async () => {
+    const { kept, dropped } = splitSaved(await readList(), DEFAULT_RELAY_URL);
+    if (dropped.length === 0) return [];
+    await saveList(kept);
+    const active = await getActiveConnectionId();
+    if (active && !kept.some((c) => c.id === active)) await setActiveConnectionId(null);
+    return dropped;
+  });
 }
 
 async function saveList(list: ServerConnection[]): Promise<void> {
   await SecureStore.setItemAsync(LIST_KEY, JSON.stringify(list));
 }
 
-export async function addConnection(conn: ServerConnection): Promise<void> {
-  const list = await listConnections();
-  await saveList([...list.filter((c) => c.id !== conn.id), conn]);
-  // Saving an instance by hand, by joining with the phrase again, takes back
-  // its removal.
-  const dismissed = await listDismissed();
-  if (dismissed.includes(conn.instanceId)) await saveDismissed(dismissed.filter((id) => id !== conn.instanceId));
+export function addConnection(conn: ServerConnection): Promise<void> {
+  return oneAtATime(async () => {
+    const list = await listConnections();
+    await saveList([...list.filter((c) => c.id !== conn.id && !sameInstance(c, conn)), conn]);
+    // Saving an instance by hand, by joining with the phrase again, takes back
+    // its removal.
+    const dismissed = await listDismissed();
+    if (dismissed.includes(conn.instanceId)) await saveDismissed(dismissed.filter((id) => id !== conn.instanceId));
+  });
 }
+
+const sameInstance = (a: ServerConnection, b: ServerConnection) =>
+  a.relayUrl === b.relayUrl && a.relayKey === b.relayKey && a.instanceId === b.instanceId;
 
 export async function listDismissed(): Promise<string[]> {
   try {
@@ -91,46 +110,58 @@ async function saveDismissed(ids: string[]): Promise<void> {
 
 /** dismissConnection removes a connection somebody removed on this phone, and
  *  keeps its instance off the list while it stays in the group. */
-export async function dismissConnection(id: string): Promise<void> {
-  const conn = (await listConnections()).find((c) => c.id === id);
-  await removeConnection(id);
-  if (!conn) return;
-  const dismissed = await listDismissed();
-  if (!dismissed.includes(conn.instanceId)) await saveDismissed([...dismissed, conn.instanceId]);
+export function dismissConnection(id: string): Promise<void> {
+  return oneAtATime(async () => {
+    const conn = await remove(id);
+    if (!conn) return;
+    const dismissed = await listDismissed();
+    if (!dismissed.includes(conn.instanceId)) await saveDismissed([...dismissed, conn.instanceId]);
+  });
 }
 
 /** followGroupChange saves the instances a group gained, drops the
- *  connections of those it lost and renames the rest, in one write. */
-export async function followGroupChange(
+ *  connections of those it lost and renames the rest, in one write. An
+ *  instance saved since the caller read the list is not saved again. */
+export function followGroupChange(
   added: ServerConnection[],
   dropped: string[],
   renamed: Map<string, string>,
 ): Promise<void> {
-  const list = await listConnections();
-  const kept = list.filter((c) => !dropped.includes(c.id)).map((c) => ({ ...c, name: renamed.get(c.id) ?? c.name }));
-  await saveList([...kept, ...added]);
-  const active = await getActiveConnectionId();
-  if (active && dropped.includes(active)) await setActiveConnectionId(null);
+  return oneAtATime(async () => {
+    const list = await listConnections();
+    const kept = list.filter((c) => !dropped.includes(c.id)).map((c) => ({ ...c, name: renamed.get(c.id) ?? c.name }));
+    await saveList([...kept, ...added.filter((a) => !kept.some((c) => sameInstance(c, a)))]);
+    const active = await getActiveConnectionId();
+    if (active && dropped.includes(active)) await setActiveConnectionId(null);
+  });
 }
 
 /**
  * followConnections puts every connection into from's group on the keys the
  * group moved into a fortress with, and reports whether that changed anything.
  */
-export async function followConnections(from: ServerConnection, keys: PairingKeys): Promise<boolean> {
-  const next = followMove(await listConnections(), from, keys);
-  if (!next) return false;
-  await saveList(next);
-  return true;
+export function followConnections(from: ServerConnection, keys: PairingKeys): Promise<boolean> {
+  return oneAtATime(async () => {
+    const next = followMove(await listConnections(), from, keys);
+    if (!next) return false;
+    await saveList(next);
+    return true;
+  });
 }
 
-export async function removeConnection(id: string): Promise<void> {
+export function removeConnection(id: string): Promise<void> {
+  return oneAtATime(async () => void (await remove(id)));
+}
+
+async function remove(id: string): Promise<ServerConnection | undefined> {
   const list = await listConnections();
   const remaining = list.filter((c) => c.id !== id);
   await saveList(remaining);
-  releaseRelayFor(list.find((c) => c.id === id), remaining);
+  const gone = list.find((c) => c.id === id);
+  releaseRelayFor(gone, remaining);
   const active = await getActiveConnectionId();
   if (active === id) await setActiveConnectionId(null);
+  return gone;
 }
 
 // A removed relay connection's socket goes too, once nothing else needs it.
@@ -147,25 +178,29 @@ function releaseRelayFor(removed: ServerConnection | undefined, remaining: Serve
 
 // removeGroupConnections drops every connection into one group, which an
 // instance ends when it takes this phone out of the group.
-export async function removeGroupConnections(relayUrl: string, relayKey: string): Promise<void> {
-  const list = await listConnections();
-  const inGroup = (c: ServerConnection) => c.relayUrl === relayUrl && c.relayKey === relayKey;
-  await saveList(list.filter((c) => !inGroup(c)));
-  closeRelayClient(relayUrl, relayKey);
-  const active = await getActiveConnectionId();
-  if (active && list.some((c) => c.id === active && inGroup(c))) await setActiveConnectionId(null);
+export function removeGroupConnections(relayUrl: string, relayKey: string): Promise<void> {
+  return oneAtATime(async () => {
+    const list = await listConnections();
+    const inGroup = (c: ServerConnection) => c.relayUrl === relayUrl && c.relayKey === relayKey;
+    await saveList(list.filter((c) => !inGroup(c)));
+    closeRelayClient(relayUrl, relayKey);
+    const active = await getActiveConnectionId();
+    if (active && list.some((c) => c.id === active && inGroup(c))) await setActiveConnectionId(null);
+  });
 }
 
 // removeAllConnections is Settings' start-over action: every saved key gone
 // from this device in one step.
-export async function removeAllConnections(): Promise<void> {
-  await saveList([]);
-  await saveDismissed([]);
-  await setActiveConnectionId(null);
-  // Nothing is left to keep a relay socket open for. Without this, removing
-  // every connection would leave sockets retrying against relays whose keys
-  // this device no longer stores.
-  closeAllRelayClients();
+export function removeAllConnections(): Promise<void> {
+  return oneAtATime(async () => {
+    await saveList([]);
+    await saveDismissed([]);
+    await setActiveConnectionId(null);
+    // Nothing is left to keep a relay socket open for. Without this, removing
+    // every connection would leave sockets retrying against relays whose keys
+    // this device no longer stores.
+    closeAllRelayClients();
+  });
 }
 
 export async function getActiveConnectionId(): Promise<string | null> {

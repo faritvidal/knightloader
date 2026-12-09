@@ -6,6 +6,7 @@ export const he: Dict = {
   'qr.cameraPermissionHint': 'נדרשת גישה למצלמה כדי לסרוק את קוד ה-QR.',
   'qr.grantAccess': 'אפשרו גישה',
   'qr.openSettings': 'פתיחת ההגדרות',
+  'qr.cameraFailed': 'המצלמה לא נפתחה. אפשר להקליד את המילים במקום.',
 
   'connections.addButton': '+ חיבור',
   'connections.empty': 'עדיין לא נשמר אף חיבור.',

@@ -6,6 +6,7 @@ export const hu: Dict = {
   'qr.cameraPermissionHint': 'A QR-kód beolvasásához kamera-hozzáférés szükséges.',
   'qr.grantAccess': 'Hozzáférés engedélyezése',
   'qr.openSettings': 'Beállítások megnyitása',
+  'qr.cameraFailed': 'A kamera nem indult el. A szavakat begépelheted helyette.',
 
   'connections.addButton': '+ Kapcsolat',
   'connections.empty': 'Még nincs elmentett kapcsolat.',

@@ -40,9 +40,10 @@ private const val CROP = 0.7
 private const val REMETER_MS = 3000L
 
 /**
- * QrScannerView shows the back camera and reads QR codes off its live frames
- * with ZXing, which is free software, where the camera's own scanner would be
- * Google's ML Kit and keep the app out of F-Droid. Focus and exposure are
+ * QrScannerView shows the back camera, or the front one on a device without
+ * it, and reads QR codes off its live frames with ZXing, which is free
+ * software, where the camera's own scanner would be Google's ML Kit and keep
+ * the app out of F-Droid. Focus and exposure are
  * measured on the middle, where the code is held, so a bright screen is
  * exposed for itself rather than for the room around it.
  */
@@ -51,6 +52,7 @@ class QrScannerView(context: Context, appContext: AppContext) : ExpoView(context
   override val shouldUseAndroidLayout = true
 
   private val onCode by EventDispatcher<Map<String, String>>()
+  private val onFailed by EventDispatcher<Map<String, String>>()
   private val preview = PreviewView(context).apply { scaleType = PreviewView.ScaleType.FILL_CENTER }
   private val reader = QRCodeReader()
   private val hints = mapOf(DecodeHintType.TRY_HARDER to true)
@@ -78,7 +80,17 @@ class QrScannerView(context: Context, appContext: AppContext) : ExpoView(context
     super.onAttachedToWindow()
     val owner = appContext.currentActivity as? LifecycleOwner ?: return
     val future = ProcessCameraProvider.getInstance(context)
-    future.addListener({ bind(future.get(), owner) }, ContextCompat.getMainExecutor(context))
+    future.addListener({
+      // A camera that cannot start is told to the screen, which says so,
+      // rather than thrown on the main thread, which ends the app.
+      try {
+        bind(future.get(), owner)
+      } catch (e: Exception) {
+        analysis?.shutdown()
+        analysis = null
+        onFailed(emptyMap())
+      }
+    }, ContextCompat.getMainExecutor(context))
   }
 
   override fun onDetachedFromWindow() {
@@ -93,6 +105,13 @@ class QrScannerView(context: Context, appContext: AppContext) : ExpoView(context
 
   private fun bind(cameraProvider: ProcessCameraProvider, owner: LifecycleOwner) {
     if (!isAttachedToWindow) return
+    // A tablet or a Chromebook may have only the camera that faces the user.
+    val selector = listOf(CameraSelector.DEFAULT_BACK_CAMERA, CameraSelector.DEFAULT_FRONT_CAMERA)
+      .firstOrNull(cameraProvider::hasCamera)
+    if (selector == null) {
+      onFailed(emptyMap())
+      return
+    }
     val executor = Executors.newSingleThreadExecutor().also { analysis = it }
     val previewCase = Preview.Builder().build().also { it.surfaceProvider = preview.surfaceProvider }
     // 720 lines resolve a code in the middle of the frame, and a larger frame
@@ -107,7 +126,7 @@ class QrScannerView(context: Context, appContext: AppContext) : ExpoView(context
     analysisCase.setAnalyzer(executor) { image -> image.use(::read) }
 
     cameraProvider.unbindAll()
-    camera = cameraProvider.bindToLifecycle(owner, CameraSelector.DEFAULT_BACK_CAMERA, previewCase, analysisCase)
+    camera = cameraProvider.bindToLifecycle(owner, selector, previewCase, analysisCase)
     provider = cameraProvider
     post(remeter)
   }

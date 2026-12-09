@@ -5,7 +5,7 @@ import { mediaKind } from './media';
 import type { ServerConnection, Task } from './types';
 import { StreamBusy, directReader, type RangeReader } from '../play/direct';
 import { openLoopback } from '../play/loopback';
-import { KnightWatch } from '../../modules/watch';
+import { keepAwake } from '../play/serving';
 
 /**
  * playTask opens task's file in a player app. The player reads it from this
@@ -18,13 +18,11 @@ export async function playTask(conn: ServerConnection, task: Task, title: string
   // Once the player is in front, Android freezes this app as cached, and the
   // player would wait for bytes forever. A foreground service keeps it awake
   // for as long as the player reads.
-  KnightWatch?.serve(title, task.name);
-  const way = await openLoopback({ size: playable.size, type: playable.type, read }, () => KnightWatch?.endServe()).catch(
-    (e: unknown) => {
-      KnightWatch?.endServe();
-      throw e;
-    },
-  );
+  const release = keepAwake(title, task.name);
+  const way = await openLoopback({ size: playable.size, type: playable.type, read }, release).catch((e: unknown) => {
+    release();
+    throw e;
+  });
   try {
     await openInPlayer(way.url, mediaKind(task) ?? 'video');
   } catch (e) {

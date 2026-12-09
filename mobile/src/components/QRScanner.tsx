@@ -26,9 +26,11 @@ export default function QRScanner({ visible, onScanned, onClose, hint }: { visib
   // The component stays mounted across opens and closes, rendering null, so a
   // code reported once must not lock out the next opening.
   const reported = useRef(false);
+  const [failed, setFailed] = useState(false);
   useEffect(() => {
     if (!visible) return;
     reported.current = false;
+    setFailed(false);
     const look = () => void PermissionsAndroid.check(CAMERA).then(setGranted);
     look();
     // The camera may have been allowed in Android's settings meanwhile.
@@ -60,6 +62,10 @@ export default function QRScanner({ visible, onScanned, onClose, hint }: { visib
       <View style={[styles.container, { backgroundColor: c.bg }]}>
         {granted === null ? (
           <View style={styles.center} />
+        ) : failed ? (
+          <View style={styles.center}>
+            <Text style={[styles.hint, { color: c.text }]}>{t('qr.cameraFailed')}</Text>
+          </View>
         ) : !granted ? (
           <View style={styles.center}>
             <Text style={[styles.hint, { color: c.text }]}>{t('qr.cameraPermissionHint')}</Text>
@@ -79,6 +85,7 @@ export default function QRScanner({ visible, onScanned, onClose, hint }: { visib
                 reported.current = true;
                 onScanned(nativeEvent.data);
               }}
+              onFailed={() => setFailed(true)}
             />
             <View style={styles.overlay} pointerEvents="none">
               <View style={[styles.frame, { borderColor: accent, ...corners.card }]} />

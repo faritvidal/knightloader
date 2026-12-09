@@ -64,7 +64,7 @@ export async function directReader(saved: ServerConnection, id: string, file: st
   const hello = await request<{ url?: string }>(conn, '', HELLO_PATH).catch(() => null);
   // An instance served under a base path takes direct calls under it too.
   const at = /^http:\/\/([a-z0-9.-]+)(?::(\d+))?(\/[^?#]*)?$/i.exec(hello?.url ?? '');
-  const { selfId, memberSeed } = await memberOptions();
+  const { selfId, memberSeed } = await memberOptions(conn.relayKey);
   if (!at || !memberSeed) return null;
   const host = at[1];
   const port = at[2] ? Number(at[2]) : 80;

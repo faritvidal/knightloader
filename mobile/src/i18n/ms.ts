@@ -6,6 +6,7 @@ export const ms: Dict = {
   'qr.cameraPermissionHint': 'Akses kamera diperlukan untuk mengimbas kod QR.',
   'qr.grantAccess': 'Benarkan akses',
   'qr.openSettings': 'Buka tetapan',
+  'qr.cameraFailed': 'Kamera tidak dapat dimulakan. Anda boleh menaip perkataan itu.',
 
   'connections.addButton': '+ Sambungan',
   'connections.empty': 'Belum ada sambungan disimpan.',

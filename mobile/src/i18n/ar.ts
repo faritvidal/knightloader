@@ -6,6 +6,7 @@ export const ar: Dict = {
   'qr.cameraPermissionHint': 'يلزم الوصول إلى الكاميرا لمسح رمز QR.',
   'qr.grantAccess': 'السماح بالوصول',
   'qr.openSettings': 'فتح الإعدادات',
+  'qr.cameraFailed': 'تعذّر تشغيل الكاميرا. يمكنك كتابة الكلمات بدلًا من ذلك.',
 
   'connections.addButton': '+ اتصال',
   'connections.empty': 'لا يوجد اتصال محفوظ بعد.',

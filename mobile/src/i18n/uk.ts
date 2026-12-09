@@ -6,6 +6,7 @@ export const uk: Dict = {
   'qr.cameraPermissionHint': 'Для сканування QR-коду потрібен доступ до камери.',
   'qr.grantAccess': 'Дозволити доступ',
   'qr.openSettings': 'Відкрити налаштування',
+  'qr.cameraFailed': 'Не вдалося запустити камеру. Слова можна ввести вручну.',
 
   'connections.addButton': '+ Підключення',
   'connections.empty': 'Ще немає збережених підключень.',

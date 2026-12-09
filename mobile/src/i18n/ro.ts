@@ -6,6 +6,7 @@ export const ro: Dict = {
   'qr.cameraPermissionHint': 'Este necesar accesul la cameră pentru a scana codul QR.',
   'qr.grantAccess': 'Permite accesul',
   'qr.openSettings': 'Deschide setările',
+  'qr.cameraFailed': 'Camera nu a pornit. Poți tasta cuvintele în schimb.',
 
   'connections.addButton': '+ Conexiune',
   'connections.empty': 'Nicio conexiune salvată încă.',

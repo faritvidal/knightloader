@@ -6,6 +6,7 @@ export const el: Dict = {
   'qr.cameraPermissionHint': 'Απαιτείται πρόσβαση στην κάμερα για τη σάρωση του κωδικού QR.',
   'qr.grantAccess': 'Να επιτρέπεται η πρόσβαση',
   'qr.openSettings': 'Άνοιγμα ρυθμίσεων',
+  'qr.cameraFailed': 'Η κάμερα δεν ξεκίνησε. Μπορείς να πληκτρολογήσεις τις λέξεις.',
 
   'connections.addButton': '+ Σύνδεση',
   'connections.empty': 'Δεν έχει αποθηκευτεί ακόμη καμία σύνδεση.',

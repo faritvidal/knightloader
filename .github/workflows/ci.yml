@@ -743,14 +743,29 @@ jobs:
       - name: Relay redial
         run: node check-relay-redial.mjs
 
+      - name: Relay answers in parts
+        run: node check-relay-parts.mjs
+
+      - name: The name the phone goes by
+        run: node check-device-name.mjs
+
       - name: Downloads once connected
         run: node check-downloads-connect.mjs
+
+      - name: Where Back goes
+        run: node check-routes.mjs
 
       - name: Member key
         run: node check-member-key.mjs
 
       - name: Member refusals
         run: node check-member-refusals.mjs
+
+      - name: Leaving one group
+        run: node check-leave-group.mjs
+
+      - name: The saved list follows the group
+        run: node check-group-list.mjs
 
       - name: Refused calls
         run: node check-refusals.mjs
@@ -806,6 +821,9 @@ jobs:
       - name: Saving a file to the phone
         run: node check-save.mjs
 
+      - name: Keeping the app awake for a reader
+        run: node check-serving.mjs
+
       - name: The format of a video link
         run: node check-video-pick.mjs
 
@@ -853,6 +871,9 @@ jobs:
 
       - name: A field's ground
         run: node check-field-ground.mjs
+
+      - name: An empty card's foot
+        run: node check-empty-card.mjs
 
   # Compiles and tests the desktop module on every relevant push, since
   # desktop.yml only runs for releases. Packaging stays in desktop.yml. gtk3 is

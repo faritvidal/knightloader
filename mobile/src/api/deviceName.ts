@@ -3,12 +3,13 @@
 // such as "Pixel 8".
 import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { closeAllRelayClients } from './relayClient';
+import { reintroduceRelayClients } from './relayClient';
 
 const KEY = 'knightloader-device-name';
 
-// Read once at startup, so the relay hello can take the name synchronously.
+// Read once, so the relay hello can take the name synchronously.
 let chosen = '';
+let loading: Promise<void> | null = null;
 
 /** relay.MaxNameBytes: every hello has to fit the relay's first-frame limit. */
 const MAX_NAME_BYTES = 200;
@@ -37,22 +38,33 @@ export function chosenDeviceName(): string {
   return chosen;
 }
 
-export async function loadDeviceName(): Promise<void> {
-  chosen = (await AsyncStorage.getItem(KEY)) ?? '';
+/** loadDeviceName reads the chosen name once. A watch pass without a screen
+ *  may dial before the app has, so every relay client waits for it. */
+export function loadDeviceName(): Promise<void> {
+  // A read that fails leaves the model name rather than every relay call
+  // failing with it.
+  loading ??= AsyncStorage.getItem(KEY).then(
+    (v) => {
+      chosen = v ?? '';
+    },
+    () => {},
+  );
+  return loading;
 }
 
 /**
  * setDeviceName stores name, or goes back to the model name for ''. The relay
- * only reads a name from a connection's hello, so the open connections are
- * closed and the next request opens them again under the new one.
+ * only reads a name from a connection's hello, so every connection says hello
+ * again once its calls in flight are answered.
  */
 export async function setDeviceName(name: string): Promise<void> {
+  await loadDeviceName();
   const next = clipName(name.trim());
   if (next === chosen) return;
   chosen = next;
   if (next) await AsyncStorage.setItem(KEY, next);
   else await AsyncStorage.removeItem(KEY);
-  closeAllRelayClients();
+  reintroduceRelayClients();
 }
 
 export function modelName(): string {

@@ -6,6 +6,7 @@ export const de: Dict = {
   'qr.cameraPermissionHint': 'Kamera-Zugriff wird für den QR-Scan benötigt.',
   'qr.grantAccess': 'Zugriff erlauben',
   'qr.openSettings': 'Einstellungen öffnen',
+  'qr.cameraFailed': 'Die Kamera ließ sich nicht starten. Du kannst die Wörter stattdessen eintippen.',
 
   'connections.addButton': '+ Verbindung',
   'connections.empty': 'Noch keine Verbindung gespeichert.',

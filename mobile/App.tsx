@@ -38,6 +38,7 @@ import { HouseFontReady } from './src/components/Text';
 import { HOUSE_FONTS, familyFor } from './src/theme/font';
 import { onBatteryAsk, useOpenRequests, useWatch } from './src/watch/watch';
 import { KnightWatch, type OpenRequest } from './modules/watch';
+import { instanceStack, onScreen } from './src/routes';
 
 type RootStackParamList = {
   Connections: undefined;
@@ -92,11 +93,11 @@ function Shell() {
   // The first screen waits for the house font as it waits for the saved
   // connection, so no label is drawn in the system font and then redrawn.
   const [fontLoaded, fontError] = useFonts(HOUSE_FONTS);
-  // The screen the navigator opens on: Downloads if a connection was left
-  // active last time, Connections otherwise. Opening the connect form on an
-  // empty list would put a form in front of somebody who has not seen the app
-  // yet, and ConnectionsScreen's empty state offers the same action.
-  const [initialRoute, setInitialRoute] = useState<keyof RootStackParamList>('Connections');
+  // The navigator opens on an instance's downloads if one was left active last
+  // time, and on the overview otherwise. Opening the connect form on an empty
+  // list would put a form in front of somebody who has not seen the app yet,
+  // and ConnectionsScreen's empty state offers the same action.
+  const [initialState, setInitialState] = useState<ReturnType<typeof instanceStack>>();
   // The captcha banner sits over every screen and opens the list from any of
   // them, and it steps aside while the list is the screen in front.
   const nav = useNavigationContainerRef<RootStackParamList>();
@@ -132,7 +133,7 @@ function Shell() {
   const connRef = useRef(conn);
   connRef.current = conn;
 
-  useWatch(conn?.id ?? null);
+  useWatch(onScreen(screen, conn?.id ?? null));
   useOpenRequests(setOpening);
   const [askBattery, setAskBattery] = useState(false);
   useEffect(() => onBatteryAsk(() => setAskBattery(true)), []);
@@ -148,8 +149,7 @@ function Shell() {
         : connRef.current;
       if (!target) return;
       setConn(target);
-      if (opening.open === 'captcha') nav.navigate('Captchas');
-      else nav.navigate('Downloads', {});
+      nav.reset(instanceStack(opening.open === 'captcha' ? 'Captchas' : 'Downloads'));
     })();
   }, [opening, loading, navReady, nav]);
 
@@ -171,7 +171,7 @@ function Shell() {
       const opening = standardConn ?? active;
       if (opening) {
         setConn(opening);
-        setInitialRoute('Downloads');
+        setInitialState(instanceStack());
       }
       setLoading(false);
     })();
@@ -269,6 +269,7 @@ function Shell() {
       >
         <NavigationContainer
           ref={nav}
+          initialState={initialState}
           onReady={() => {
             setScreen(nav.getCurrentRoute()?.name);
             setNavReady(true);
@@ -292,7 +293,7 @@ function Shell() {
         >
           <StatusBar style={dark ? 'light' : 'dark'} />
           <View style={{ flex: 1, paddingBottom: insets.bottom, backgroundColor: c.bg }}>
-            <Stack.Navigator initialRouteName={initialRoute} screenOptions={{ headerShown: false }}>
+            <Stack.Navigator initialRouteName="Connections" screenOptions={{ headerShown: false }}>
               <Stack.Screen name="Connections">
                 {({ navigation }) => (
                   <ConnectionsScreen
@@ -320,7 +321,8 @@ function Shell() {
                     onConnected={(c) => {
                       setConn(c);
                       refreshStandard();
-                      navigation.navigate('Downloads', {});
+                      // In place of this screen, which still shows the words.
+                      navigation.reset(instanceStack());
                     }}
                     // goBack rather than navigate('Connections'): this screen is
                     // reached from the overview and from its empty state, and back
@@ -340,7 +342,7 @@ function Shell() {
                       onAddPress={() => navigation.navigate('AddDownload', { peer: route.params?.peer })}
                       onSwitchConnection={async () => {
                         await setActiveConnectionId(null);
-                        navigation.navigate('Connections');
+                        navigation.popTo('Connections');
                       }}
                       onOpenCaptchas={() => navigation.navigate('Captchas')}
                       isDefault={standard?.id === conn.id}
@@ -401,10 +403,7 @@ function Shell() {
                       setConn(c);
                       // A fresh Downloads screen, so it opens on the collector
                       // whichever instance was on screen before.
-                      navigation.reset({
-                        index: 1,
-                        routes: [{ name: 'Connections' }, { name: 'Downloads', params: { tab: 'collector' } }],
-                      });
+                      navigation.reset(instanceStack('Downloads', 'collector'));
                     }}
                     onConnect={() => navigation.navigate('RelayConnect')}
                     // Back to the app the share came from.

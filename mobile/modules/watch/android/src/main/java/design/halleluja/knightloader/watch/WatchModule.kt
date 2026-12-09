@@ -1,6 +1,7 @@
 package design.halleluja.knightloader.watch
 
 import android.content.Context
+import android.content.Intent
 import expo.modules.kotlin.exception.Exceptions
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
@@ -118,10 +119,14 @@ class WatchModule : Module() {
         pending = null
         return@Function it.toMap()
       }
-      val intent = appContext.currentActivity?.intent
-      val request = Notices.openRequest(intent) ?: return@Function null
-      intent?.let { Notices.forget(it) }
-      request.toMap()
+      val intent = appContext.currentActivity?.intent ?: return@Function null
+      val request = Notices.openRequest(intent)
+      Notices.forget(intent)
+      // Android keeps a task's first intent with its extras and hands it over
+      // again when the app is reopened from Recents after its process died,
+      // long after the notification was tapped.
+      if ((intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) return@Function null
+      request?.toMap()
     }
 
     OnNewIntent { intent ->

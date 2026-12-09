@@ -17,9 +17,9 @@ import { fromHex } from './sha256';
 import type { InstanceAppearance } from '../theme/appearance';
 import type { CardSwitches } from './taskState';
 import type { StartChoice } from './startQuestion';
-import { memberOptions, resetRelayIdentity } from '../storage/relayIdentity';
-import { followConnections, removeGroupConnections } from '../storage/connections';
-import { deviceName } from './deviceName';
+import { leaveGroupIdentity, memberOptions } from '../storage/relayIdentity';
+import { followConnections, listConnections, removeGroupConnections } from '../storage/connections';
+import { deviceName, loadDeviceName } from './deviceName';
 import type { TranslationKey } from '../i18n/en';
 import { ApiError, errorText, refusedCall } from './refusal';
 import { withAppVersion } from './appCalls';
@@ -81,12 +81,13 @@ export function onRemovedFromGroup(handler: () => void): void {
 
 /** relayClientOf is the shared relay client of conn's group. */
 export async function relayClientOf(conn: ServerConnection, frameKey: string): Promise<RelayClient> {
+  await loadDeviceName();
   return relayClientFor({
     url: conn.relayUrl,
     key: conn.relayKey,
     frameKey: fromHex(frameKey),
-    ...(await memberOptions()),
-    selfName: deviceName(),
+    ...(await memberOptions(conn.relayKey)),
+    selfName: deviceName,
   });
 }
 
@@ -100,15 +101,16 @@ async function relayRequest(
 ): Promise<RelayProxyResult> {
   const client = await relayClientOf(conn, frameKey);
   const body = typeof init?.body === 'string' ? init.body : undefined;
-  const r = await client.proxy(conn.instanceId, init?.method ?? 'GET', path, body);
+  const r = await client.proxy(conn.instanceId, init?.method ?? 'GET', path, body, init?.signal ?? undefined);
   // A transport failure or an answer the instance did not sign throws out of
   // proxy() and never reaches here, so anything with a status is the
   // instance's own answer.
   if (r.status === 410 && r.body === 'removed') {
     // Every connection into the group goes, and a new relay id makes the
-    // next scan of the phrase a new phone rather than the removed one.
+    // next scan of the phrase a new phone rather than the removed one. The
+    // groups that still hold the phone keep the id they approved.
     await removeGroupConnections(conn.relayUrl, conn.relayKey);
-    await resetRelayIdentity();
+    await leaveGroupIdentity(conn.relayKey, (await listConnections()).length > 0);
     removedHandler?.();
   }
   return r;

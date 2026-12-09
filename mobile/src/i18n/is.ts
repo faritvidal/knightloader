@@ -6,6 +6,7 @@ export const is: Dict = {
   'qr.cameraPermissionHint': 'Aðgang að myndavél þarf til að skanna QR-kóðann.',
   'qr.grantAccess': 'Leyfa aðgang',
   'qr.openSettings': 'Opna stillingar',
+  'qr.cameraFailed': 'Myndavélin fór ekki í gang. Þú getur slegið orðin inn í staðinn.',
 
   'connections.addButton': '+ Tenging',
   'connections.empty': 'Engin tenging vistuð ennþá.',

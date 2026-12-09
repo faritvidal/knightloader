@@ -6,6 +6,7 @@ export const nl: Dict = {
   'qr.cameraPermissionHint': 'Cameratoegang is nodig om de QR-code te scannen.',
   'qr.grantAccess': 'Toegang toestaan',
   'qr.openSettings': 'Instellingen openen',
+  'qr.cameraFailed': 'De camera startte niet. Je kunt de woorden ook typen.',
 
   'connections.addButton': '+ Verbinding',
   'connections.empty': 'Nog geen verbinding opgeslagen.',
