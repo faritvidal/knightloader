@@ -598,11 +598,24 @@ func sevenZipEncrypted(path string, zr *sevenzip.ReadCloser, i int, password str
 	return !bytes.Equal(a, b)
 }
 
-// unpackTar writes every regular entry of a tar stream under dest and counts
-// them in res. Directories and the various special entries are skipped: the
-// directories are recreated implicitly by writeFile, and devices, links and
-// fifos have no business being restored from a download.
+// tarFile reports whether a tar entry holds a file's contents. A sparse file
+// is one, since the reader fills in its holes, and so is a hard link, whose
+// contents are those of an earlier entry.
+func tarFile(h *tar.Header) bool {
+	switch h.Typeflag {
+	case tar.TypeReg, tar.TypeCont, tar.TypeGNUSparse, tar.TypeLink:
+		return true
+	}
+	return false
+}
+
+// unpackTar writes every file of a tar stream under dest and counts them in
+// res. Directories and the various special entries are skipped: the
+// directories are recreated implicitly by writeFile, and devices, symlinks and
+// fifos have no business being restored from a download. A hard link becomes
+// a copy of the file it links to, which has to be one this pass wrote.
 func unpackTar(tr *tar.Reader, dest target, res *Result) error {
+	written := map[string]bool{}
 	for {
 		h, err := tr.Next()
 		if err == io.EOF {
@@ -611,21 +624,44 @@ func unpackTar(tr *tar.Reader, dest target, res *Result) error {
 		if err != nil {
 			return err
 		}
-		if h.Typeflag != tar.TypeReg {
+		if !tarFile(h) {
 			continue
 		}
 		dst, err := dest.file(h.Name)
 		if err != nil {
 			return err
 		}
-		if err := writeFile(dst, os.FileMode(h.Mode), tr); err != nil {
+		if h.Typeflag == tar.TypeLink {
+			err = copyTarLink(dest, h, dst, written)
+		} else {
+			err = writeFile(dst, os.FileMode(h.Mode), tr)
+		}
+		if err != nil {
 			return err
 		}
+		written[dst] = true
 		res.Files++
 	}
 }
 
-// tarNames lists the regular files of a tar, or nothing when it cannot be read
+func copyTarLink(dest target, h *tar.Header, dst string, written map[string]bool) error {
+	src, err := dest.file(h.Linkname)
+	if err != nil || !written[src] {
+		return fmt.Errorf("extract: %s links to %s, which this archive has not unpacked", h.Name, h.Linkname)
+	}
+	if src == dst {
+		// Copying a file onto itself would truncate it first.
+		return nil
+	}
+	f, err := os.Open(src)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	return writeFile(dst, os.FileMode(h.Mode), f)
+}
+
+// tarNames lists the files of a tar, or nothing when it cannot be read
 // to the end; the pass that unpacks it reports why. The reader seeks over the
 // file bodies, so this costs the headers and not the archive.
 func tarNames(f *os.File) []string {
@@ -639,7 +675,7 @@ func tarNames(f *os.File) []string {
 		if err != nil {
 			return nil
 		}
-		if h.Typeflag == tar.TypeReg {
+		if tarFile(h) {
 			names = append(names, h.Name)
 		}
 	}
