@@ -565,7 +565,7 @@ function CategoryRow({
 
           {/* The server's ladder plus "no opinion"; ValidateCategories refuses
               anything outside -3..3. */}
-          <SettingRow label={t('props.priority')} hint={t('settings.categories.priorityHint')}>
+          <SettingRow fit label={t('props.priority')} hint={t('settings.categories.priorityHint')}>
             <Tabs
               variant="well"
               size="sm"

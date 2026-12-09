@@ -393,6 +393,9 @@ function Panel({
 
   const rtl = typeof document !== 'undefined' && document.documentElement.dir === 'rtl';
   let index = -1;
+  // A menu of plain choices, such as a dropdown's, keeps no glyph gutter: it
+  // would only push every label in from the edge.
+  const gutter = shown.some((g) => g.items.some((item) => item.icon));
 
   return (
     <>
@@ -424,10 +427,13 @@ function Panel({
         >
           {shown.map((g) => (
             <div key={g.id} role={g.heading ? 'group' : undefined} aria-label={g.heading} className="py-1">
-              {/* In line with the labels, past the rows' 16px glyph gutter. The
-                  group carries the name for a screen reader. */}
+              {/* In line with the labels, past the glyph gutter where there is
+                  one. The group carries the name for a screen reader. */}
               {g.heading && (
-                <div aria-hidden className="pe-3 ps-[38px] pb-1 pt-0.5 text-meta font-medium text-stone-textMuted">
+                <div
+                  aria-hidden
+                  className={`pe-3 ${gutter ? 'ps-[38px]' : 'ps-3'} pb-1 pt-0.5 text-meta font-medium text-stone-textMuted`}
+                >
                   {g.heading}
                 </div>
               )}
@@ -472,11 +478,13 @@ function Panel({
                       ${openHere ? 'bg-accentRaised text-accentContrast' : ''}`}
                   >
                     {/* The gutter sets every glyph to 14px whatever size the
-                        caller passed, and stays without an icon so labels line
-                        up. */}
-                    <span className="grid h-4 w-4 shrink-0 place-items-center [&_svg]:h-3.5 [&_svg]:w-3.5">
-                      {item.icon}
-                    </span>
+                        caller passed, and stays on a row without an icon so
+                        the labels of one menu line up. */}
+                    {gutter && (
+                      <span className="grid h-4 w-4 shrink-0 place-items-center [&_svg]:h-3.5 [&_svg]:w-3.5">
+                        {item.icon}
+                      </span>
+                    )}
                     <span className="min-w-0 flex-1 truncate">{item.label}</span>
                     {item.detail && (
                       <span className="glim-num shrink-0 text-meta text-stone-textMuted group-hover:text-accentContrast group-focus-visible:text-accentContrast group-aria-expanded:text-accentContrast">

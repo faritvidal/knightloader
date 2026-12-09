@@ -320,7 +320,7 @@ export function AddLinksForm({
       )}
 
       <div data-new="batch-priority-inherit">
-        <SettingRow label={t('props.priority')} hint={t('props.priorityHint')}>
+        <SettingRow fit label={t('props.priority')} hint={t('props.priorityHint')}>
           <Tabs
             variant="well"
             size="sm"
@@ -351,10 +351,6 @@ export function AddLinksForm({
         />
       </SettingRow>
 
-      <Field label={t('props.comment')} hint={t('props.commentHint')}>
-        <TextArea rows={2} value={comment} onChange={(e) => setComment(e.target.value)} />
-      </Field>
-
       <SettingRow control="long" label={t('task.password')} hint={t('collector.archivePasswordHint')}>
         <TextInput value={password} onChange={(e) => setPassword(e.target.value)} />
       </SettingRow>
@@ -368,6 +364,10 @@ export function AddLinksForm({
         label={t('collector.overrule')}
         hint={t('collector.overruleHint')}
       />
+
+      <Field label={t('props.comment')} hint={t('props.commentHint')}>
+        <TextArea rows={2} value={comment} onChange={(e) => setComment(e.target.value)} />
+      </Field>
     </>
   );
 

@@ -37,25 +37,29 @@ const CONTROL_WIDTH: Record<RowControl, string> = {
  * (check-setting-rows.mjs); a list or a text area keeps its name above it.
  * `compound` is for a field with buttons of its own: it gets the same width,
  * but no <label>, which would hand a click on any of them to the field.
+ * `fit` lets the name take only its own width, so a selector as wide as the
+ * priority ladder stays beside a short name in a dialog.
  */
 export function SettingRow({
   label,
   hint,
   control,
   compound = false,
+  fit = false,
   children,
 }: {
   label: string;
   hint?: Hint;
   control?: RowControl;
   compound?: boolean;
+  fit?: boolean;
   children: ReactNode;
 }) {
   const Row = control && !compound ? 'label' : 'div';
   return (
     <Row className={`flex flex-wrap items-center justify-end gap-x-4 gap-y-2 ${control ? '@container w-full' : ''}`}>
       {/* data-glim-label is where the settings search scrolls to, as on ToggleRow. */}
-      <span data-glim-label={label} className="min-w-0 flex-[1_1_12.5rem] text-sm text-stone-text">
+      <span data-glim-label={label} className={`min-w-0 ${fit ? 'flex-auto' : 'flex-[1_1_12.5rem]'} text-sm text-stone-text`}>
         <RowLabel label={label} hint={hint} />
       </span>
       {control ? <span className={CONTROL_WIDTH[control]}>{children}</span> : children}

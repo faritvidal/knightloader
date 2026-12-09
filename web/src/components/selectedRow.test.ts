@@ -39,6 +39,16 @@ describe('a selected row', () => {
     }
   });
 
+  it('keeps a progress bar on it a bar, with a see-through fill and its number in the accent ink', () => {
+    const bar = decls('.glim-row-selected .glim-meter');
+    for (const fill of ['--status-ok-solid', '--status-fail-solid', '--accent']) {
+      expect(bar[fill], fill).toMatch(/^color-mix\(in srgb, var\(--accent-contrast-fixed\) \d+%, transparent\)$/);
+    }
+    for (const ink of ['--color-stone-ground', '--color-accentContrast']) {
+      expect(bar[ink], ink).toBe('var(--accent-contrast-fixed)');
+    }
+  });
+
   it('fills a rainbow row with the one accent, as the strip of buttons on it does', () => {
     expect(decls('[data-rainbow] .glim-tint.glim-row-selected')['box-shadow']).toBe('inset 0 0 0 999px var(--accent-fixed)');
   });

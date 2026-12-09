@@ -1541,6 +1541,15 @@ body {
   --color-statusInfo: var(--accent-contrast-fixed);
   --color-statusNeutral: var(--accent-contrast-fixed);
 }
+/* A bar in the ink at full strength would be a black slab on the accent, so
+   its fill lets the accent through and the number over it stays in the ink. */
+.glim-row-selected .glim-meter {
+  --status-ok-solid: color-mix(in srgb, var(--accent-contrast-fixed) 38%, transparent);
+  --status-fail-solid: color-mix(in srgb, var(--accent-contrast-fixed) 38%, transparent);
+  --accent: color-mix(in srgb, var(--accent-contrast-fixed) 38%, transparent);
+  --color-stone-ground: var(--accent-contrast-fixed);
+  --color-accentContrast: var(--accent-contrast-fixed);
+}
 
 /* A list row's buttons come in while the pointer is over the row or the focus
    is inside it, and stay where there is no hover to bring them (GlimStone

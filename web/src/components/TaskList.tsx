@@ -2022,7 +2022,7 @@ export function TaskProperties({
         {/* Not a <label> row: a <label> hands its click to the first thing
             inside it, which here would pick a priority every time somebody
             read the caption. */}
-        <SettingRow label={t('props.priority')} hint={hint(t('props.priorityHint'), start.priority === null)}>
+        <SettingRow fit label={t('props.priority')} hint={hint(t('props.priorityHint'), start.priority === null)}>
           <Tabs
             variant="well"
             size="sm"
