@@ -182,6 +182,7 @@ func (up *updater) once(ctx context.Context) {
 	case version == "":
 		up.logf("update: no newer release")
 	}
+	up.updateUnrar(ctx)
 }
 
 // swap downloads the newest release and puts it in place for the next start.

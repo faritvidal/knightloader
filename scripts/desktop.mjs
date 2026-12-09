@@ -18,6 +18,8 @@
 // licence allows it inside other software and travels with it. The zips of
 // Windows and Linux stay the program alone, since every installed copy updates
 // itself from them (internal/update) and refuses one that holds anything else.
+// Such a copy brings the UnRAR beside it up to the pin itself
+// (desktop/unrarpin.go).
 // The AppImage goes without UnRAR too, as the Linux zip does.
 //
 // yt-dlp, ffmpeg, Deno, Java and JDownloader are fetched into the data folder,
