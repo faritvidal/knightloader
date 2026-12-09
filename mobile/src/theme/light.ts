@@ -48,6 +48,16 @@ export function accentLight(light: Light, hue: string): string | undefined {
 }
 
 /**
+ * The lift of a chosen tile that keeps a colour of its own, such as a coin:
+ * GlimStone's `--elevation-accent` without the halo, which would ring it in a
+ * second colour.
+ */
+export function accentLift(light: Light): string | undefined {
+  if (!lit(light)) return undefined;
+  return 'inset 0 1px 0 0 rgba(255, 255, 255, 0.45), inset 0 0 0 1px rgba(0, 0, 0, 0.12), 0 1px 2px rgba(0, 0, 0, 0.25)';
+}
+
+/**
  * A chosen row, chip or tile: filled with `fill`, the accent or a rainbow
  * position, its words and glyph in the ink the colour engine works out for that
  * fill, so it reads at 4.5:1 whatever accent is picked. Under glow it catches

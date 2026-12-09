@@ -16,8 +16,8 @@ import qrcode from 'qrcode-generator';
 import { useAppearance } from '../theme/AppearanceContext';
 import { useConfirm, useMotion } from '../theme/MotionContext';
 import { contrastOn } from '../theme/appearance';
-import { accentLight, controlShadow } from '../theme/light';
-import { TYPE, inkFor } from '../theme/tokens';
+import { accentLift, accentLight, controlShadow } from '../theme/light';
+import { TYPE } from '../theme/tokens';
 import { useT } from '../i18n/I18nContext';
 import { CRYPTO_COINS, type CryptoCoin, type CryptoNetwork } from '../donate';
 import { GlimButton, NotchCard } from './glim';
@@ -55,7 +55,7 @@ const COIN_MARKS: Record<CryptoCoin['id'], number> = {
  */
 export function CryptoDonate({ visible, onClose }: { visible: boolean; onClose: () => void }) {
   const { t } = useT();
-  const { c, dark, corners, accent, hueAt, rainbow, light } = useAppearance();
+  const { c, dark, corners, accent, hueAt, light } = useAppearance();
   const { motion } = useMotion();
   const { style: copiedStyle, confirm: confirmCopied } = useConfirm();
   const { height } = useWindowDimensions();
@@ -75,12 +75,6 @@ export function CryptoDonate({ visible, onClose }: { visible: boolean; onClose: 
   const chosen = (i: number) => {
     const fill = hueAt(i) ?? accent;
     return { fill, ink: contrastOn(fill) };
-  };
-  // At rest a tile's mark takes its position as ink, as the web's glim-hue-icon
-  // does; reactive rests neutral.
-  const restingMark = (i: number) => {
-    const hue = rainbow.reactive ? undefined : hueAt(i);
-    return hue ? inkFor(hue, dark) : c.textSub;
   };
   const coinIndex = CRYPTO_COINS.indexOf(coin);
   // Chips and tiles wear the quiet button's fill and edge at rest and the
@@ -174,7 +168,6 @@ export function CryptoDonate({ visible, onClose }: { visible: boolean; onClose: 
                 <View style={styles.tiles}>
                   {CRYPTO_COINS.map((k, i) => {
                     const on = k.id === coin.id;
-                    const { fill, ink } = chosen(i);
                     return (
                       <Pressable
                         key={k.id}
@@ -194,18 +187,21 @@ export function CryptoDonate({ visible, onClose }: { visible: boolean; onClose: 
                             ...corners.control,
                             // A press stands in for the web's hover, and lights the
                             // tile in the coin's own colour as a hover does there.
-                            backgroundColor: on ? fill : pressed ? k.tile.color : c.surface3,
-                            boxShadow: on ? accentLight(light, fill) : resting,
+                            // The chosen coin keeps that colour, so the tile still
+                            // names it.
+                            backgroundColor: on || pressed ? k.tile.color : c.surface3,
+                            boxShadow: on ? accentLift(light) : resting,
                           },
                         ]}
                       >
                         {({ pressed }) => {
                           // A filled tile paints its mark in its fill's ink, never
                           // in a colour nobody can predict the contrast of. The
-                          // coin's symbol is a hole in the bitmap, so on a pressed
+                          // coin's symbol is a hole in the bitmap, so on a lit
                           // tile it shows the coin's colour as a cut-out.
-                          const markInk = on ? ink : pressed ? k.tile.ink : restingMark(i);
-                          const wordInk = on ? ink : pressed ? markInk : c.textSub;
+                          // At rest the mark is grey, as a glyph on a hued button rests.
+                          const markInk = on || pressed ? k.tile.ink : c.textSub;
+                          const wordInk = on || pressed ? markInk : c.textSub;
                           return (
                             <>
                               <Image source={COIN_MARKS[k.id]} style={styles.mark} tintColor={markInk} resizeMode="contain" />
