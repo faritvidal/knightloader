@@ -32,6 +32,7 @@ beforeEach(() => {
     'fetch',
     vi.fn(async (url: string, init?: RequestInit) => {
       fetches.push(`${init?.method ?? 'GET'} ${url}`);
+      if (url.startsWith('/api/uistate')) return Response.json({});
       return new Response(init?.method === 'PUT' ? '{"stop":false}' : null, { status: init?.method === 'PUT' ? 200 : 204 });
     }),
   );
