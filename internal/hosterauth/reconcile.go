@@ -219,6 +219,9 @@ type Reconciler struct {
 	// list read for the first time or changed. nil calls nothing.
 	Reconciled func()
 
+	// pass runs one Reconcile at a time. Two that both read JD's accounts
+	// before either adds would both add the same login.
+	pass      sync.Mutex
 	mu        sync.Mutex
 	states    map[string]LoginState
 	firstFail map[string]time.Time // host -> when Reconcile first saw it present but invalid
@@ -293,11 +296,13 @@ type Plan struct {
 //
 // A host JD has under a login other than the stored one is replaced: its
 // account goes in Remove and the stored login in Add, so a corrected password
-// reaches JD.
+// reaches JD. JD holds one account per host after a pass; of several, the one
+// under the stored username is kept.
 func plan(desired []DesiredLogin, actual []jdAccount, firstFail map[string]time.Time, now time.Time) Plan {
-	byHost := map[string]jdAccount{}
+	byHost := map[string][]jdAccount{}
 	for _, a := range actual {
-		byHost[accountKey(a.Hostname)] = a
+		k := accountKey(a.Hostname)
+		byHost[k] = append(byHost[k], a)
 	}
 	wanted := map[string]bool{}
 	p := Plan{States: map[string]LoginState{}}
@@ -307,7 +312,18 @@ func plan(desired []DesiredLogin, actual []jdAccount, firstFail map[string]time.
 		if d.sealed {
 			continue
 		}
-		acc, present := byHost[h]
+		accs := byHost[h]
+		present := len(accs) > 0
+		var acc jdAccount
+		if present {
+			keep := max(slices.IndexFunc(accs, func(a jdAccount) bool { return sameUser(a, d.Username) }), 0)
+			acc = accs[keep]
+			for i, extra := range accs {
+				if i != keep {
+					p.Remove = append(p.Remove, extra.UUID)
+				}
+			}
+		}
 		switch {
 		case !present || replaced(d, acc):
 			if present {
@@ -350,8 +366,12 @@ func replaced(d DesiredLogin, acc jdAccount) bool {
 	if d.pushed != "" {
 		return d.pushed != d.sum
 	}
-	return acc.InfoMap != nil && acc.InfoMap.Username != "" &&
-		!strings.EqualFold(strings.TrimSpace(acc.InfoMap.Username), strings.TrimSpace(d.Username))
+	return acc.InfoMap != nil && acc.InfoMap.Username != "" && !sameUser(acc, d.Username)
+}
+
+// sameUser reports whether JD has acc under username.
+func sameUser(acc jdAccount, username string) bool {
+	return acc.InfoMap != nil && strings.EqualFold(strings.TrimSpace(acc.InfoMap.Username), strings.TrimSpace(username))
 }
 
 // desired reads Store into the plain-credential rows plan needs, skipping
@@ -403,6 +423,8 @@ func (r *Reconciler) enabled(host string) bool {
 // returns the plan it acted on, and errJDNotConfigured when no JD sidecar is
 // set up, which Run keeps out of the log.
 func (r *Reconciler) Reconcile(ctx context.Context) (Plan, error) {
+	r.pass.Lock()
+	defer r.pass.Unlock()
 	base := strings.TrimSpace(r.jdBase())
 	if base == "" {
 		return Plan{}, errJDNotConfigured
@@ -433,12 +455,25 @@ func (r *Reconciler) Reconcile(ctx context.Context) (Plan, error) {
 	r.mu.Unlock()
 
 	// Removed first, so a replaced login is gone before its successor arrives.
+	// When JD keeps them, a successor would sit beside the old login, so the
+	// hosts that had one wait for the next pass.
+	add := p.Add
 	if len(p.Remove) > 0 {
 		if err := jd.removeAccounts(ctx, p.Remove); err != nil {
 			log.Printf("hosterauth: removing %d stale JD account(s) failed: %v", len(p.Remove), err)
+			add = slices.DeleteFunc(slices.Clone(add), func(d DesiredLogin) bool {
+				held := slices.ContainsFunc(actual, func(a jdAccount) bool { return accountKey(a.Hostname) == accountKey(d.Host) })
+				if held && d.pushed != "" {
+					// Kept, so the next pass still sees the login as replaced.
+					r.mu.Lock()
+					r.pushed[accountKey(d.Host)] = d.pushed
+					r.mu.Unlock()
+				}
+				return held
+			})
 		}
 	}
-	for _, d := range p.Add {
+	for _, d := range add {
 		ok, err := jd.addAccount(ctx, d.Host, d.Username, d.Password)
 		if err != nil {
 			log.Printf("hosterauth: adding %s to JD failed: %v", d.Host, err)
