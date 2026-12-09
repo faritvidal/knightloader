@@ -390,7 +390,7 @@ func (e *Engine) fill(ctx context.Context, taskID string, m *mend) error {
 	var last error
 	for try := range mendTries {
 		if try > 0 {
-			url, err := e.nextURL(ctx, m)
+			url, headers, err := e.nextURL(ctx, m)
 			if ctx.Err() != nil {
 				return ctx.Err()
 			}
@@ -399,7 +399,7 @@ func (e *Engine) fill(ctx context.Context, taskID string, m *mend) error {
 				continue
 			}
 			e.mu.Lock()
-			m.url = url
+			m.url, m.job.Headers = url, headers
 			e.mu.Unlock()
 		}
 		last = e.fetchGaps(ctx, client, f, taskID, m)
@@ -429,21 +429,26 @@ func (e *Engine) fetchGaps(ctx context.Context, client *http.Client, f *os.File,
 	return nil
 }
 
-// nextURL is a fresh link from the job's backend, or the same URL again after
-// a moment when the backend has none to give: a 403 that meant too many
-// connections is gone once the others have finished.
-func (e *Engine) nextURL(ctx context.Context, m *mend) (string, error) {
-	if m.job.Relink != nil {
-		return m.job.Relink(ctx)
+// nextURL is a fresh link from the job's backend with the headers it goes
+// with, or the same URL again after a moment when the backend has none to
+// give: a 403 that meant too many connections is gone once the others have
+// finished.
+func (e *Engine) nextURL(ctx context.Context, m *mend) (string, map[string]string, error) {
+	switch {
+	case m.job.RelinkHeaders != nil:
+		return m.job.RelinkHeaders(ctx)
+	case m.job.Relink != nil:
+		url, err := m.job.Relink(ctx)
+		return url, m.job.Headers, err
 	}
 	select {
 	case <-ctx.Done():
-		return "", ctx.Err()
+		return "", nil, ctx.Err()
 	case <-time.After(mendWait):
 	}
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	return m.url, nil
+	return m.url, m.job.Headers, nil
 }
 
 // fetch asks url for one gap and writes what arrives into f, taking the bytes

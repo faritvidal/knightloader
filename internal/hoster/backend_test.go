@@ -43,7 +43,7 @@ type handoff struct {
 	url     string
 	headers map[string]string
 	conns   int
-	relink  func(context.Context) (string, error)
+	relink  func(context.Context) (string, map[string]string, error)
 }
 
 // fakeEngine records what the backend hands on.
@@ -56,7 +56,7 @@ type fakeEngine struct {
 
 func newFakeEngine() *fakeEngine { return &fakeEngine{got: make(chan handoff, 4)} }
 
-func (f *fakeEngine) HandoverHeaders(_, url string, headers map[string]string, conns int, relink func(context.Context) (string, error)) {
+func (f *fakeEngine) HandoverHeaders(_, url string, headers map[string]string, conns int, relink func(context.Context) (string, map[string]string, error)) {
 	f.got <- handoff{url, headers, conns, relink}
 }
 
@@ -299,18 +299,18 @@ func TestAnUnclassifiedErrorFailsWithoutAReason(t *testing.T) {
 
 func TestRelinkAsksTheHosterAgainAndSitsOutAWaitQuietly(t *testing.T) {
 	s := &script{answers: []answer{
-		{link: Link{URL: "https://first"}},
+		{link: Link{URL: "https://first", Headers: map[string]string{"Cookie": "session=old"}}},
 		{err: &WaitError{Wait: 30 * time.Second}},
-		{link: Link{URL: "https://second"}},
+		{link: Link{URL: "https://second", Headers: map[string]string{"Cookie": "session=new"}}},
 	}}
 	b, eng, ups := newBackend(s)
 	b.Download("t1", "l", nil, 1)
 	h := awaitHandoff(t, eng)
 	notes := len(ups.list())
 
-	got, err := h.relink(context.Background())
-	if err != nil || got != "https://second" {
-		t.Errorf("relink = %q, %v; want the fresh link", got, err)
+	got, headers, err := h.relink(context.Background())
+	if err != nil || got != "https://second" || headers["Cookie"] != "session=new" {
+		t.Errorf("relink = %q, %v, %v; want the fresh link with its own session", got, headers, err)
 	}
 	if ups.waited() != 30*time.Second {
 		t.Errorf("waited %s, want the 30 s the hoster asked for", ups.waited())
