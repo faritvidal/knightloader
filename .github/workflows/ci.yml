@@ -707,6 +707,9 @@ jobs:
       - name: Leaving one group
         run: node check-leave-group.mjs
 
+      - name: The saved list follows the group
+        run: node check-group-list.mjs
+
       - name: Refused calls
         run: node check-refusals.mjs
 
