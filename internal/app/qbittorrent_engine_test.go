@@ -265,7 +265,7 @@ func TestAQBittorrentThatStartsGetsTheTorrentSettings(t *testing.T) {
 	if _, err := a.Settings.Set(s); err != nil {
 		t.Fatal(err)
 	}
-	a.afterSettingsChange(a.Settings.Get())
+	a.afterSettingsChange()
 	q := qbittest.New("knightloader", "x")
 	srv := httptest.NewServer(q)
 	t.Cleanup(srv.Close)

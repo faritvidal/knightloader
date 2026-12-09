@@ -374,6 +374,8 @@ type App struct {
 	// exactly as this instance answers its own UI.
 	smu       sync.RWMutex
 	selfServe http.Handler
+	// applyMu serializes afterSettingsChange.
+	applyMu sync.Mutex
 	// savedHooks run after every saved settings document; see OnSettingsSaved.
 	hookMu     sync.Mutex
 	savedHooks []func(settings.Settings)
@@ -1414,7 +1416,7 @@ func (a *App) ApplySettings(s settings.Settings) (settings.Settings, error) {
 	if err != nil {
 		return applied, err
 	}
-	a.afterSettingsChange(applied)
+	a.afterSettingsChange()
 	return applied, nil
 }
 
@@ -1427,14 +1429,18 @@ func (a *App) PatchSettings(patch map[string]json.RawMessage) (settings.Settings
 	if err != nil {
 		return applied, err
 	}
-	a.afterSettingsChange(applied)
+	a.afterSettingsChange()
 	return applied, nil
 }
 
 // afterSettingsChange applies every runtime effect of a saved settings
 // document. ApplySettings and PatchSettings share it so they cannot drift
-// apart.
-func (a *App) afterSettingsChange(applied settings.Settings) {
+// apart. It applies the stored document, one save at a time, so of two saves
+// that overlap the later one stays in force.
+func (a *App) afterSettingsChange() {
+	a.applyMu.Lock()
+	defer a.applyMu.Unlock()
+	applied := a.Settings.Get()
 	a.applyRuleSets(applied)
 	// The speed limit goes through the timetable, never straight to the
 	// limiter, so a save cannot lift a nightly cap still in force. Set
