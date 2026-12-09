@@ -211,6 +211,12 @@ func (p *poller) poll() {
 	}
 
 	fresh := p.pick(f, sub, m, w)
+	// A length probe cut short by a shutdown lets its entry through unjudged,
+	// and the handover is refused once the app closes: remembering the entries
+	// now would mean no later poll offers them again.
+	if p.ctx.Err() != nil {
+		return
+	}
 	// Remember before handing over, as watch.consume does: a crash mid-handover
 	// loses one entry rather than restaging the batch on every poll.
 	p.remember(f, seenCap(sub.Kind))
