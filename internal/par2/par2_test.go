@@ -213,6 +213,44 @@ func TestMissingFilesAreRebuilt(t *testing.T) {
 	}
 }
 
+func TestAMissingFileIsRebuiltBesideAForeignFileOfItsName(t *testing.T) {
+	dir := copySet(t, "release")
+	theirs := filepath.Join(dir, "tiny.nfo")
+	s := load(t, par2Files(t, dir)...)
+	var ours []string
+	for _, p := range dataFiles(t, dir) {
+		if p != theirs {
+			ours = append(ours, p)
+		}
+	}
+	rep, err := Verify(context.Background(), s, s.Match(ours), Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	foreign := []byte("another release's notes")
+	if err := os.WriteFile(theirs, foreign, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := Repair(context.Background(), s, rep, dir, Options{}); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := os.ReadFile(theirs); !bytes.Equal(got, foreign) {
+		t.Fatal("the repair wrote over a file outside the release")
+	}
+	for i, f := range s.Files {
+		if f.Name != "tiny.nfo" {
+			continue
+		}
+		if rep.Files[i].Path == theirs {
+			t.Fatalf("the rebuilt file is reported at %s", theirs)
+		}
+		got, err := os.ReadFile(rep.Files[i].Path)
+		if err != nil || !bytes.Equal(got, original(t, "release", "tiny.nfo")) {
+			t.Fatalf("the rebuilt tiny.nfo at %s is wrong: %v", rep.Files[i].Path, err)
+		}
+	}
+}
+
 func TestAFileTooShortOrTooLongIsPutRight(t *testing.T) {
 	dir := copySet(t, "release")
 	os.Truncate(filepath.Join(dir, "movie.mkv"), 110_000)
