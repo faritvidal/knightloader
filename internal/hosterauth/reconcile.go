@@ -132,6 +132,9 @@ type DesiredLogin struct {
 	// sum fingerprints this credential and pushed the one last handed to JD
 	// for the host, "" when this process has handed none.
 	sum, pushed string
+	// sealed is a credential that is stored but will not open. JD's account
+	// for the host may be the only readable copy, so it is kept as it is.
+	sealed bool
 }
 
 // printKey keys the fingerprints, so the ones held in memory cannot be tested
@@ -301,6 +304,9 @@ func plan(desired []DesiredLogin, actual []jdAccount, firstFail map[string]time.
 	for _, d := range desired {
 		h := accountKey(d.Host)
 		wanted[h] = true
+		if d.sealed {
+			continue
+		}
 		acc, present := byHost[h]
 		switch {
 		case !present || replaced(d, acc):
@@ -350,6 +356,7 @@ func replaced(d DesiredLogin, acc jdAccount) bool {
 
 // desired reads Store into the plain-credential rows plan needs, skipping
 // anything that no longer carries a secret and anything the user switched off.
+// A credential that will not open stays in as sealed.
 //
 // Leaving a switched-off login out is the mechanism: plan then sees a JD
 // account nobody wants and puts it in Remove, so JD stops using that hoster
@@ -357,11 +364,15 @@ func replaced(d DesiredLogin, acc jdAccount) bool {
 func (r *Reconciler) desired() []DesiredLogin {
 	var out []DesiredLogin
 	for _, h := range r.store.Hosts() {
-		cred, err := r.store.Get(h)
-		if err != nil || cred.IsZero() {
+		if o, own := r.own(h); own && !o.Handed || !r.enabled(h) {
 			continue
 		}
-		if o, own := r.own(h); own && !o.Handed || !r.enabled(h) {
+		cred, err := r.store.Get(h)
+		if err != nil {
+			out = append(out, DesiredLogin{Host: h, sealed: true})
+			continue
+		}
+		if cred.IsZero() {
 			continue
 		}
 		out = append(out, DesiredLogin{Host: h, Username: cred.Username, Password: cred.Password,
@@ -415,7 +426,7 @@ func (r *Reconciler) Reconcile(ctx context.Context) (Plan, error) {
 	// it once JD has accepted it.
 	r.pushed = map[string]string{}
 	for _, d := range desired {
-		if !slices.ContainsFunc(p.Add, func(a DesiredLogin) bool { return a.Host == d.Host }) {
+		if !d.sealed && !slices.ContainsFunc(p.Add, func(a DesiredLogin) bool { return a.Host == d.Host }) {
 			r.pushed[accountKey(d.Host)] = d.sum
 		}
 	}
