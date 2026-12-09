@@ -38,6 +38,7 @@ const USED = [
   'IconLabelText', 'IconLabelTextGlyph', 'IconLabelGlyph', 'IconLabelReactive',
   'IconGlyphsFilled', 'IconGlyphsLine', 'IconLayoutCards', 'IconLayoutFlat',
   'IconLightOff', 'IconLightEdge', 'IconLightGlow', 'IconLightStone',
+  'IconToneNeutral', 'IconToneSoft', 'IconToneStrong',
   'IconRowCompact', 'IconRowMedium', 'IconRowComfortable', 'IconAccentSystem', 'IconGear', 'IconDashboard',
   'IconFolder', 'IconFolderOpen', 'IconFolderAdd', 'IconArchive',
   'IconFileVideo', 'IconFileAudio', 'IconFileImage', 'IconFileSubtitles', 'IconFileText', 'IconFile',

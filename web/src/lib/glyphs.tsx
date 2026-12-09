@@ -79,7 +79,7 @@ export const IconEyeOff = (p: GlyphProps) => (
       <path fillRule="evenodd" d="M0.263638 1.32434c-0.2928929 -0.2929 -0.2928929 -0.767771 0 -1.060664 0.292894 -0.2928929 0.767772 -0.2928929 1.060662 0L3.95291 2.89228c0.90784 -0.49884 1.93998 -0.85203 3.04708 -0.85203 1.53199 0 2.92043 0.67629 4.03461 1.479 1.1182 0.80562 2.0034 1.76963 2.5393 2.41731l0.0045 0.00548c0.2393 0.29779 0.3653 0.67515 0.3653 1.05806s-0.126 0.76028 -0.3653 1.05806l-0.0045 0.00549c-0.4886 0.59054 -1.2677 1.44407 -2.2489 2.20075l2.4114 2.4113c0.2929 0.2929 0.2929 0.7678 0 1.0607 -0.2929 0.2929 -0.7678 0.2929 -1.0607 0L0.263638 1.32434ZM9.01713 7.95651c0.13771 -0.2899 0.21477 -0.61419 0.21477 -0.95649 0 -1.23264 -0.99926 -2.2319 -2.23191 -2.2319 -0.34229 0 -0.66659 0.07705 -0.95649 0.21476l2.97363 2.97363ZM0.426074 5.93656c0.319448 -0.38609 0.763036 -0.88458 1.306096 -1.39491l7.10402 7.10405c-0.58062 0.1961 -1.19587 0.3143 -1.8362 0.3143 -1.53198 0 -2.92042 -0.6763 -4.03459 -1.479C1.8472 9.67534 0.961967 8.71133 0.426074 8.06365L0.4216 8.05816C0.182285 7.76038 0.0562814 7.38301 0.0562814 7.0001S0.182285 6.23983 0.4216 5.94204l0.004474 -0.00548Z" clipRule="evenodd" />
     </g>
     <g className="glim-glyph-line" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49" />
+      <path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.8 10.8 0 0 1-1.444 2.49" />
       <path d="M14.084 14.158a3 3 0 0 1-4.242-4.242" />
       <path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143" />
       <path d="m2 2 20 20" />
@@ -164,8 +164,8 @@ export const IconExport = (p: GlyphProps) => (
       <path fillRule="evenodd" d="M1.44 0.44A1.5 1.5 0 0 1 2.5 0h6a0.5 0.5 0 0 1 0.354 0.146l4 4A0.5 0.5 0 0 1 13 4.5v8a1.5 1.5 0 0 1 -1.5 1.5h-9A1.5 1.5 0 0 1 1 12.5v-11c0 -0.398 0.158 -0.78 0.44 -1.06Zm5.747 10.502 0.104 -0.104c0.116 -0.076 0.216 -0.176 0.292 -0.292l1.854 -1.854a0.625 0.625 0 0 0 -0.442 -1.067h-1.25V4a1 1 0 0 0 -2 0v3.625h-1.25a0.625 0.625 0 0 0 -0.442 1.067l1.854 1.854c0.076 0.116 0.176 0.216 0.292 0.292l0.104 0.104a0.625 0.625 0 0 0 0.884 0Z" clipRule="evenodd" />
     </g>
     <g className="glim-glyph-line" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M14 2v5a1 1 0 001 1h5" />
-      <path d="M4 9.344V4a2 2 0 012-2h8a2.4 2.4 0 011.706.706l3.588 3.588A2.4 2.4 0 0120 8v12a2 2 0 01-2 2H6a2 2 0 01-1.821-1.172" />
+      <path d="M14 2v5a1 1 0 0 0 1 1h5" />
+      <path d="M4 9.344V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.706.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2H6a2 2 0 0 1-1.821-1.172" />
       <path d="m7 12-3 3" />
       <path d="m7 18-3-3h8" />
     </g>
@@ -476,7 +476,7 @@ export const IconUndo = (p: GlyphProps) => (
     </g>
     <g className="glim-glyph-line" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
       <path d="M9 14 4 9l5-5" />
-      <path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11" />
+      <path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5 5.5 5.5 0 0 1-5.5 5.5H11" />
     </g>
   </svg>
 );
@@ -488,8 +488,9 @@ export const IconLink = (p: GlyphProps) => (
       <path fillRule="evenodd" d="m7.6715 2.7426 -0.00004 0.00004 -0.96431 0.96443c-0.3905 0.39054 -1.02367 0.39058 -1.41422 0.00008 -0.39054 -0.3905 -0.39058 -1.02367 -0.00008 -1.41422l0.96436 -0.96446 0.00004 -0.00004c1.77124 -1.771239 4.64295 -1.771239 6.41425 0 1.7712 1.77122 1.7712 4.64293 0 6.41417l0 0.00004 -0.9644 0.96443c-0.3905 0.39054 -1.0236 0.39058 -1.4142 0.00008 -0.39051 -0.39051 -0.39055 -1.02367 0 -1.41422l0.9643 -0.96446 0 -0.00004c0.9902 -0.99019 0.9902 -2.5956 0 -3.58579 -0.9901 -0.99017 -2.59551 -0.99019 -3.5857 -0.00004ZM3.70696 5.29285c0.39054 0.3905 0.39058 1.02367 0.00008 1.41422l-0.96436 0.96446 -0.00004 0.00004c-0.99019 0.99019 -0.99019 2.59563 0 3.58583 0.99018 0.9901 2.59555 0.9901 3.58575 0l0.00004 0 0.96431 -0.9645c0.3905 -0.39051 1.02367 -0.39055 1.41422 0 0.39054 0.3905 0.39058 1.0236 0.00008 1.4142l-0.96436 0.9644 -0.00004 0.0001c-1.77124 1.7712 -4.64298 1.7712 -6.41421 0 -1.771226 -1.7713 -1.771239 -4.64296 -0.00004 -6.4142l0.00004 -0.00004 0.96431 -0.96443c0.3905 -0.39054 1.02367 -0.39058 1.41422 -0.00008Zm5.50015 0.91426c0.39052 -0.39053 0.39052 -1.02369 0 -1.41422 -0.39053 -0.39052 -1.02369 -0.39052 -1.41422 0l-3 3c-0.39052 0.39053 -0.39052 1.02369 0 1.41422 0.39053 0.39052 1.02369 0.39052 1.41422 0l3 -3Z" clipRule="evenodd" />
     </g>
     <g className="glim-glyph-line" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
-      <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
+      <path d="m11 6 1.5-1.5a5 5 0 0 1 8.415 3.51A5 5 0 0 1 19.5 11.5L18 13" />
+      <path d="m13 18-1.5 1.5a5 5 0 0 1-8.415-3.51A5 5 0 0 1 4.5 12.5L6 11" />
+      <path d="m9 15 6-6" />
     </g>
   </svg>
 );
@@ -501,12 +502,12 @@ export const IconUnlink = (p: GlyphProps) => (
       <path fillRule="evenodd" d="M7.627 2.735a2.51 2.51 0 0 1 3.549 3.549L9.258 8.2 8.19 7.134l0.96 -0.96a1 1 0 1 0 -1.414 -1.415l-0.96 0.961 -1.068 -1.067 1.918 -1.918Zm-3.332 0.504L6.213 1.32a4.51 4.51 0 1 1 6.377 6.377l-1.918 1.918 3.014 3.014a0.744 0.744 0 0 1 -1.053 1.052L0.225 1.274A0.744 0.744 0 0 1 1.278 0.221L4.295 3.24Zm-1.56 2.974a1 1 0 0 1 0 1.414 2.51 2.51 0 0 0 3.549 3.549 1 1 0 0 1 1.414 1.414A4.51 4.51 0 1 1 1.32 6.213a1 1 0 0 1 1.414 0Z" clipRule="evenodd" />
     </g>
     <g className="glim-glyph-line" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
-      <path d="m18.84 12.25 1.72-1.71h-.02a5.004 5.004 0 0 0-.12-7.07 5.006 5.006 0 0 0-6.95 0l-1.72 1.71" />
-      <path d="m5.17 11.75-1.71 1.71a5.004 5.004 0 0 0 .12 7.07 5.006 5.006 0 0 0 6.95 0l1.71-1.71" />
-      <line x1="8" x2="8" y1="2" y2="5" />
-      <line x1="2" x2="5" y1="8" y2="8" />
-      <line x1="16" x2="16" y1="19" y2="22" />
-      <line x1="19" x2="22" y1="16" y2="16" />
+      <path d="m11 6 1.5-1.5a5 5 0 0 1 8.415 3.51A5 5 0 0 1 19.5 11.5L18 13" />
+      <path d="m13 18-1.5 1.5a5 5 0 0 1-8.415-3.51A5 5 0 0 1 4.5 12.5L6 11" />
+      <path d="M17 20v2" />
+      <path d="M2 7h2" />
+      <path d="M20 17h2" />
+      <path d="M7 2v2" />
     </g>
   </svg>
 );
@@ -615,7 +616,7 @@ export const IconHelp = (p: GlyphProps) => (
     </g>
     <g className="glim-glyph-line" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
       <circle cx="12" cy="12" r="10" />
-      <path d="M9 9.5a3 2.5 0 016 0c0 2-2 2-3 3.5" />
+      <path d="M9 9.5a3 2.5 0 0 1 6 0c0 2-2 2-3 3.5" />
       <path d="M12 17h.01" />
     </g>
   </svg>
@@ -954,7 +955,7 @@ export const IconBolt = (p: GlyphProps) => (
       <path d="M11.3 2.4 4.8 11.2h3.6L7.6 17.6 15.2 8.8h-3.7z" />
     </g>
     <g className="glim-glyph-line" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M15.914 4a1.5 1.5 0 00-2.474-1.561l-9 9A1.5 1.5 0 005.5 14h4.002a.5.5 0 01.471.666L8.086 20a1.5 1.5 0 002.475 1.56l9-9A1.5 1.5 0 0018.5 10h-3.997a.5.5 0 01-.472-.667z" />
+      <path d="M15.914 4a1.5 1.5 0 0 0-2.474-1.561l-9 9A1.5 1.5 0 0 0 5.5 14h4.002a.5.5 0 0 1 .471.666L8.086 20a1.5 1.5 0 0 0 2.475 1.56l9-9A1.5 1.5 0 0 0 18.5 10h-3.997a.5.5 0 0 1-.472-.667z" />
     </g>
   </svg>
 );
@@ -966,8 +967,8 @@ export const IconSendTest = (p: GlyphProps) => (
       <path fillRule="evenodd" d="M13.8536 0.146461c0.1397 0.13972 0.184 0.348619 0.1131 0.533043L8.96667 13.6795c-0.07232 0.188 -0.25043 0.3143 -0.45181 0.3203 -0.20138 0.006 -0.38667 -0.1095 -0.47004 -0.2929L5.95386 9.1068l3.07647 -3.07647c0.29289 -0.29289 0.29289 -0.76777 0 -1.06066s-0.76777 -0.29289 -1.06066 0L4.89319 8.04615 0.2931 5.9552c-0.183409 -0.08337 -0.29886581 -0.26867 -0.292877753 -0.47005C0.00621034 5.28378 0.132474 5.10566 0.320512 5.03334L13.3205 0.0333416c0.1844 -0.0709322 0.3933 -0.02660085 0.5331 0.1131194Z" clipRule="evenodd" />
     </g>
     <g className="glim-glyph-line" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z" />
-      <path d="m21.854 2.147-10.94 10.939" />
+      <path d="M10.03 15.76a3 3 0 0 0-1.8-1.8l-5.71-2.08a1 1 0 0 1 .1-1.8l17-7a1 1 0 0 1 1.3 1.3l-7 17a1 1 0 0 1-1.86-.04z" />
+      <path d="M20.7 3.3 9.34 14.66" />
     </g>
   </svg>
 );
@@ -994,7 +995,7 @@ export const IconShieldOff = (p: GlyphProps) => (
     <g className="glim-glyph-line" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
       <path d="m2 2 20 20" />
       <path d="M5 5a1 1 0 0 0-1 1v7c0 5 3.5 7.5 7.67 8.94a1 1 0 0 0 .67.01c2.35-.82 4.48-1.97 5.9-3.71" />
-      <path d="M9.309 3.652A12.252 12.252 0 0 0 11.24 2.28a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1v7a9.784 9.784 0 0 1-.08 1.264" />
+      <path d="M9.309 3.652A12.3 12.3 0 0 0 11.24 2.28a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1v7a10 10 0 0 1-.08 1.264" />
     </g>
   </svg>
 );
@@ -1121,8 +1122,8 @@ export const IconCornerLeaf = (p: GlyphProps) => (
       <path fillRule="evenodd" clipRule="evenodd" d="M6 0H14V8A6 6 0 0 1 8 14H0V6A6 6 0 0 1 6 0ZM6 2H12V8A4 4 0 0 1 8 12H2V6A4 4 0 0 1 6 2Z" />
     </g>
     <g className="glim-glyph-line" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M11 20a10 10 0 0010-10 25.9 25.9 0 00-1.04-7.281 1 1 0 00-1.755-.325C15.833 5.5 13 5.5 9.8 6.1A7 7 0 0011 20" />
-      <path d="M2 21a5 5 0 012.911-4.544C7.613 15.212 8.351 15.24 11 13" />
+      <path d="M11 20a10 10 0 0 0 10-10 25.9 25.9 0 0 0-1.04-7.281 1 1 0 0 0-1.755-.325C15.833 5.5 13 5.5 9.8 6.1A7 7 0 0 0 11 20" />
+      <path d="M2 21a5 5 0 0 1 2.911-4.544C7.613 15.212 8.351 15.24 11 13" />
     </g>
   </svg>
 );
@@ -1258,7 +1259,7 @@ export const IconGlyphsLine = (p: GlyphProps) => (
       <path fillRule="evenodd" clipRule="evenodd" d="M7 0.3L10.948 4.371A5.5 5.5 0 1 1 3.052 4.371ZM7 2.455L9.871 5.415A4 4 0 1 1 4.129 5.415Z" />
     </g>
     <g className="glim-glyph-line" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z" />
+      <path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5S5 13 5 15a7 7 0 0 0 7 7" />
     </g>
   </svg>
 );
@@ -1349,6 +1350,44 @@ export const IconLightStone = (p: GlyphProps) => (
       <path d="M10.5 3 8 9l4 13 4-13-2.5-6" />
       <path d="M17 3a2 2 0 0 1 1.6.8l3 4a2 2 0 0 1 .013 2.382l-7.99 10.986a2 2 0 0 1-3.247 0l-7.99-10.986A2 2 0 0 1 2.4 7.8l2.998-3.997A2 2 0 0 1 7 3z" />
       <path d="M2 9h20" />
+    </g>
+  </svg>
+);
+
+/** Ground tone, neutral: Drawn for GlimStone, and Lucide square. */
+export const IconToneNeutral = (p: GlyphProps) => (
+  <svg {...glyph([0, 0, 14, 14], p, true)}>
+    <g className="glim-glyph-filled" transform={onGrid([0, 0, 14, 14], p.tight)}>
+      <path fillRule="evenodd" clipRule="evenodd" d="M2.6 0H11.4A2.6 2.6 0 0 1 14 2.6V11.4A2.6 2.6 0 0 1 11.4 14H2.6A2.6 2.6 0 0 1 0 11.4V2.6A2.6 2.6 0 0 1 2.6 0ZM2.9 1.6H11.1A1.3 1.3 0 0 1 12.4 2.9V11.1A1.3 1.3 0 0 1 11.1 12.4H2.9A1.3 1.3 0 0 1 1.6 11.1V2.9A1.3 1.3 0 0 1 2.9 1.6Z" />
+    </g>
+    <g className="glim-glyph-line" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+      <rect width="18" height="18" x="3" y="3" rx="2" />
+    </g>
+  </svg>
+);
+
+/** Ground tone, soft: Drawn for GlimStone, and Lucide square-dot. */
+export const IconToneSoft = (p: GlyphProps) => (
+  <svg {...glyph([0, 0, 14, 14], p, true)}>
+    <g className="glim-glyph-filled" transform={onGrid([0, 0, 14, 14], p.tight)}>
+      <path fillRule="evenodd" clipRule="evenodd" d="M2.6 0H11.4A2.6 2.6 0 0 1 14 2.6V11.4A2.6 2.6 0 0 1 11.4 14H2.6A2.6 2.6 0 0 1 0 11.4V2.6A2.6 2.6 0 0 1 2.6 0ZM2.9 1.6H11.1A1.3 1.3 0 0 1 12.4 2.9V11.1A1.3 1.3 0 0 1 11.1 12.4H2.9A1.3 1.3 0 0 1 1.6 11.1V2.9A1.3 1.3 0 0 1 2.9 1.6ZM5.4 7A1.6 1.6 0 1 0 8.6 7A1.6 1.6 0 1 0 5.4 7Z" />
+    </g>
+    <g className="glim-glyph-line" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+      <rect width="18" height="18" x="3" y="3" rx="2" />
+      <circle cx="12" cy="12" r="1" />
+    </g>
+  </svg>
+);
+
+/** Ground tone, strong: Drawn for GlimStone, and Lucide square-square. */
+export const IconToneStrong = (p: GlyphProps) => (
+  <svg {...glyph([0, 0, 14, 14], p, true)}>
+    <g className="glim-glyph-filled" transform={onGrid([0, 0, 14, 14], p.tight)}>
+      <path fillRule="evenodd" clipRule="evenodd" d="M2.6 0H11.4A2.6 2.6 0 0 1 14 2.6V11.4A2.6 2.6 0 0 1 11.4 14H2.6A2.6 2.6 0 0 1 0 11.4V2.6A2.6 2.6 0 0 1 2.6 0ZM2.9 1.6H11.1A1.3 1.3 0 0 1 12.4 2.9V11.1A1.3 1.3 0 0 1 11.1 12.4H2.9A1.3 1.3 0 0 1 1.6 11.1V2.9A1.3 1.3 0 0 1 2.9 1.6ZM4.9 4H9.1A0.9 0.9 0 0 1 10 4.9V9.1A0.9 0.9 0 0 1 9.1 10H4.9A0.9 0.9 0 0 1 4 9.1V4.9A0.9 0.9 0 0 1 4.9 4Z" />
+    </g>
+    <g className="glim-glyph-line" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+      <rect x="3" y="3" width="18" height="18" rx="2" />
+      <rect x="8" y="8" width="8" height="8" rx="1" />
     </g>
   </svg>
 );
@@ -1547,7 +1586,7 @@ export const IconFileSubtitles = (p: GlyphProps) => (
     </g>
     <g className="glim-glyph-line" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
       <rect width="18" height="14" x="3" y="5" rx="2" ry="2" />
-      <path d="M7 15h4M15 15h2M7 11h2M13 11h4" />
+      <path d="M7 15h4m4 0h2M7 11h2m4 0h4" />
     </g>
   </svg>
 );
@@ -1601,8 +1640,8 @@ export const IconFileDesign = (p: GlyphProps) => (
       <path fillRule="evenodd" d="M7 0.75L11.5 6.25L9 11.75H5L2.5 6.25ZM5.85 7A1.15 1.15 0 1 0 8.15 7A1.15 1.15 0 1 0 5.85 7ZM6.6 1.9H7.4V5.8H6.6ZM5 12.5H9A0.5 0.5 0 0 1 9.5 13V13A0.5 0.5 0 0 1 9 13.5H5A0.5 0.5 0 0 1 4.5 13V13A0.5 0.5 0 0 1 5 12.5Z" />
     </g>
     <g className="glim-glyph-line" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
-      <path d="m18 13-.654-4.736a4 4 0 00-2.756-3.266l-9.163-2.9a2 2 0 00-2.017.493l-.82.819a2 2 0 00-.492 2.017l2.9 9.163a4 4 0 003.266 2.756L13 18" />
-      <path d="M18.648 12.352a1.205 1.205 0 011.704 0l1.296 1.296a1.205 1.205 0 010 1.704l-6.296 6.296a1.205 1.205 0 01-1.704 0l-1.296-1.296a1.205 1.205 0 010-1.704z" />
+      <path d="m18 13-.654-4.736a4 4 0 0 0-2.756-3.266l-9.163-2.9a2 2 0 0 0-2.017.493l-.82.819a2 2 0 0 0-.492 2.017l2.9 9.163a4 4 0 0 0 3.266 2.756L13 18" />
+      <path d="M18.648 12.352a1.205 1.205 0 0 1 1.704 0l1.296 1.296a1.205 1.205 0 0 1 0 1.704l-6.296 6.296a1.205 1.205 0 0 1-1.704 0l-1.296-1.296a1.205 1.205 0 0 1 0-1.704z" />
       <path d="m3 3 6.586 6.586" />
       <circle cx="11" cy="11" r="2" />
     </g>
@@ -1792,15 +1831,15 @@ export const IconFleet = (p: GlyphProps) => (
       <path fillRule="evenodd" d="M6.5 0.5C5.67157 0.5 5 1.17157 5 2v1c0 0.74325 0.54057 1.36024 1.25 1.47926V6.25H3c-0.9665 0 -1.75 0.7835 -1.75 1.75v1.52074C0.540572 9.63976 0 10.2568 0 11v1c0 0.8284 0.671573 1.5 1.5 1.5h1c0.82843 0 1.5 -0.6716 1.5 -1.5v-1c0 -0.7432 -0.54057 -1.36024 -1.25 -1.47926V8c0 -0.13807 0.11193 -0.25 0.25 -0.25h3.25v1.77074C5.54057 9.63976 5 10.2568 5 11v1c0 0.8284 0.67157 1.5 1.5 1.5h1c0.82843 0 1.5 -0.6716 1.5 -1.5v-1c0 -0.7432 -0.54057 -1.36024 -1.25 -1.47926V7.75H11c0.1381 0 0.25 0.11193 0.25 0.25v1.52074C10.5406 9.63976 10 10.2568 10 11v1c0 0.8284 0.6716 1.5 1.5 1.5h1c0.8284 0 1.5 -0.6716 1.5 -1.5v-1c0 -0.7432 -0.5406 -1.36024 -1.25 -1.47926V8c0 -0.9665 -0.7835 -1.75 -1.75 -1.75H7.75V4.47926C8.45943 4.36024 9 3.74325 9 3V2C9 1.17157 8.32843 0.5 7.5 0.5h-1Z" clipRule="evenodd" />
     </g>
     <g className="glim-glyph-line" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M2.97 12.92A2 2 0 0 0 2 14.63v3.24a2 2 0 0 0 .97 1.71l3 1.8a2 2 0 0 0 2.06 0L12 19v-5.5l-5-3-4.03 2.42Z" />
+      <path d="M2.97 12.92A2 2 0 0 0 2 14.63v3.24a2 2 0 0 0 .97 1.71l3 1.8a2 2 0 0 0 2.06 0L12 19v-5.5l-5-3z" />
       <path d="m7 16.5-4.74-2.85" />
       <path d="m7 16.5 5-3" />
       <path d="M7 16.5v5.17" />
-      <path d="M12 13.5V19l3.97 2.38a2 2 0 0 0 2.06 0l3-1.8a2 2 0 0 0 .97-1.71v-3.24a2 2 0 0 0-.97-1.71L17 10.5l-5 3Z" />
+      <path d="M12 13.5V19l3.97 2.38a2 2 0 0 0 2.06 0l3-1.8a2 2 0 0 0 .97-1.71v-3.24a2 2 0 0 0-.97-1.71L17 10.5z" />
       <path d="m17 16.5-5-3" />
       <path d="m17 16.5 4.74-2.85" />
       <path d="M17 16.5v5.17" />
-      <path d="M7.97 4.42A2 2 0 0 0 7 6.13v4.37l5 3 5-3V6.13a2 2 0 0 0-.97-1.71l-3-1.8a2 2 0 0 0-2.06 0l-3 1.8Z" />
+      <path d="M7.97 4.42A2 2 0 0 0 7 6.13v4.37l5 3 5-3V6.13a2 2 0 0 0-.97-1.71l-3-1.8a2 2 0 0 0-2.06 0z" />
       <path d="M12 8 7.26 5.15" />
       <path d="m12 8 4.74-2.85" />
       <path d="M12 13.5V8" />
@@ -1861,9 +1900,9 @@ export const IconBrowser = (p: GlyphProps) => (
     </g>
     <g className="glim-glyph-line" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
       <rect x="2" y="4" width="20" height="16" rx="2" />
-      <path d="M10 4v4" />
+      <path d="M14 4v4" />
+      <path d="M18 4v4" />
       <path d="M2 8h20" />
-      <path d="M6 4v4" />
     </g>
   </svg>
 );
@@ -1920,7 +1959,7 @@ export const IconCloud = (p: GlyphProps) => (
       <path d="M537.6 226.6c4.1-10.7 6.4-22.4 6.4-34.6 0-53-43-96-96-96-19.7 0-38.1 6-53.3 16.2C367 64.2 315.3 32 256 32c-88.4 0-160 71.6-160 160 0 2.7.1 5.4.2 8.1C40.2 219.8 0 273.2 0 336c0 79.5 64.5 144 144 144h368c70.7 0 128-57.3 128-128 0-61.9-44-113.6-102.4-125.4z" />
     </g>
     <g className="glim-glyph-line" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z" />
+      <path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9" />
     </g>
   </svg>
 );
@@ -2049,7 +2088,7 @@ export const IconSchedules = (p: GlyphProps) => (
     <g className="glim-glyph-line" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
       <path d="M16 2v3" />
       <path d="M17 15.5v1.7l1 .625" />
-      <path d="M21 8.936V5a2 2 0 00-2-2H5a2 2 0 00-2 2v14a2 2 0 002 2h3.935" />
+      <path d="M21 8.936V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3.935" />
       <path d="M3 9h9.873" />
       <path d="M8 2v3" />
       <circle cx="17" cy="17" r="5" />
@@ -2134,9 +2173,9 @@ export const IconPaste = (p: GlyphProps) => (
     </g>
     <g className="glim-glyph-line" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
       <path d="M12 14h8" />
-      <path d="M16 4h2a2 2 0 012 2v2.37" />
+      <path d="M16 4h2a2 2 0 0 1 2 2v2.37" />
       <path d="m17 17 3-3-3-3" />
-      <path d="M8 4H6a2 2 0 00-2 2v14a2 2 0 002 2h12a2 2 0 002-2v-.37" />
+      <path d="M8 4H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-.37" />
       <rect x="8" y="2" width="8" height="4" rx="1" />
     </g>
   </svg>
@@ -2268,7 +2307,7 @@ export const IconCookies = (p: GlyphProps) => (
     </g>
     <g className="glim-glyph-line" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
       <path d="M11 17h.01" />
-      <path d="M11.496 2c.324-.016.558.292.529.615a4 4 0 004.235 4.368.713.713 0 01.758.757 4 4 0 004.366 4.237c.323-.03.63.204.614.527a10 10 0 01-2.915 6.566A1 1 0 114.93 4.918 10 10 0 0111.496 2" />
+      <path d="M11.496 2c.324-.016.558.292.529.615a4 4 0 0 0 4.235 4.368.713.713 0 0 1 .758.757 4 4 0 0 0 4.366 4.237c.323-.03.63.204.614.527a10 10 0 0 1-2.915 6.566A1 1 0 1 1 4.93 4.918 10 10 0 0 1 11.496 2" />
       <path d="M12 12h.01" />
       <path d="M16 16h.01" />
       <path d="M16 3h.01" />
