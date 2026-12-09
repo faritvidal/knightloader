@@ -319,18 +319,20 @@ export function AddLinksForm({
         </SettingRow>
       )}
 
-      <SettingRow label={t('props.priority')} hint={t('props.priorityHint')}>
-        <Tabs
-          variant="well"
-          size="sm"
-          inline
-          hug
-          label={t('props.priority')}
-          active={priority ?? 'inherit'}
-          onSelect={(id) => setPriority(id === 'inherit' ? null : id)}
-          items={[{ id: 'inherit', label: t('props.inherit') }, ...priorities]}
-        />
-      </SettingRow>
+      <div data-new="batch-priority-inherit">
+        <SettingRow label={t('props.priority')} hint={t('props.priorityHint')}>
+          <Tabs
+            variant="well"
+            size="sm"
+            inline
+            hug
+            label={t('props.priority')}
+            active={priority ?? 'inherit'}
+            onSelect={(id) => setPriority(id === 'inherit' ? null : id)}
+            items={[{ id: 'inherit', label: t('props.inherit') }, ...priorities]}
+          />
+        </SettingRow>
+      </div>
 
       <SettingRow label={t('props.autoExtract')} hint={t('props.autoExtractHint')}>
         <Tabs

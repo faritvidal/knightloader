@@ -112,27 +112,29 @@ export function RelayCard({
 
   return (
     <div data-new="relay-serve">
-      <GlimRelayCard
-        text={text}
-        app="KnightLoader"
-        lang={lang}
-        form={form}
-        projectHost={relayHost(group.projectRelayUrl)}
-        address={url}
-        addressError={urlError}
-        connected={relay.connected}
-        grouped={group.active}
-        paired={group.active}
-        canServe
-        serving={relay.serve}
-        serveClients={relay.serveClients}
-        onPick={(next) => void pick(next)}
-        onAddress={typeUrl}
-        onServe={(on) => void save({ form: on ? 'instance' : 'own', serve: on })}
-        onRefresh={onRefresh}
-        ownRelay={RELAY_RUN_COMMAND}
-        hueIndex={hue}
-      />
+      <div data-new="own-relay-run">
+        <GlimRelayCard
+          text={text}
+          app="KnightLoader"
+          lang={lang}
+          form={form}
+          projectHost={relayHost(group.projectRelayUrl)}
+          address={url}
+          addressError={urlError}
+          connected={relay.connected}
+          grouped={group.active}
+          paired={group.active}
+          canServe
+          serving={relay.serve}
+          serveClients={relay.serveClients}
+          onPick={(next) => void pick(next)}
+          onAddress={typeUrl}
+          onServe={(on) => void save({ form: on ? 'instance' : 'own', serve: on })}
+          onRefresh={onRefresh}
+          ownRelay={RELAY_RUN_COMMAND}
+          hueIndex={hue}
+        />
+      </div>
     </div>
   );
 }

@@ -53,9 +53,9 @@ export const RELEASES: Release[] = [
   {
     version: '3.0.8',
     changes: [
-      { id: 'component-licences', text: 'whatsnew.change.componentLicences', names: { name: 'componentsCard.title' } },
-      { id: 'own-relay-run', text: 'whatsnew.change.ownRelayRun', names: { name: 'relay.own' } },
-      { id: 'batch-priority-inherit', text: 'whatsnew.change.batchPriorityInherit', names: { name: 'props.inherit' } },
+      { id: 'component-licences', to: ['/settings/help'], text: 'whatsnew.change.componentLicences', names: { name: 'componentsCard.title' } },
+      { id: 'own-relay-run', to: ['/settings/pairing'], text: 'whatsnew.change.ownRelayRun', names: { name: 'relay.own' } },
+      { id: 'batch-priority-inherit', to: ['/collector'], text: 'whatsnew.change.batchPriorityInherit', names: { name: 'props.inherit' } },
     ],
   },
   {

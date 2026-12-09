@@ -185,6 +185,7 @@ export function ComponentsCard({ deployment, hue }: { deployment: DeploymentInfo
   const rows: ComponentsCardRow[] = [
     ytdlpRow(t, tools, results['yt-dlp']),
     toolRow(t, 'FFmpeg', tools?.ffmpeg, results.ffmpeg, {
+      'data-new': 'component-licences',
       hint: t('componentsCard.about.ffmpeg'),
       releasePage: 'https://ffmpeg.org/download.html',
       ...ffmpegLicense(tools?.ffmpeg, deployment),
@@ -311,7 +312,7 @@ function toolRow(
   name: string,
   tool: MediaTool | undefined,
   result: ComponentResult | undefined,
-  where: Pick<ComponentsCardRow, 'hint' | 'repoUrl' | 'releasePage' | 'license' | 'licenseUrl'>,
+  where: Pick<ComponentsCardRow, 'hint' | 'repoUrl' | 'releasePage' | 'license' | 'licenseUrl' | 'data-new'>,
 ): ComponentsCardRow {
   let s = runStatus(t, result);
   if (!s && tool && !tool.found) s = { text: t('settings.resolvers.toolsNotFound'), tone: 'fail' };
