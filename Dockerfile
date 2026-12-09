@@ -178,7 +178,12 @@ EXPOSE 8749 8749/udp
 # starts as root, gives the empty folders it was just handed to PUID:PGID
 # (knight, 1000:1000, by default) and switches to that account before it does
 # anything else (internal/privdrop). --user skips all of that, as on Unraid.
+
+# The health check asks the address KL_ADDR names, with loopback for an empty
+# or wildcard host.
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s \
-  CMD wget -qO- http://127.0.0.1:8749/api/health >/dev/null 2>&1 || exit 1
+  CMD addr="${KL_ADDR:-:8749}"; host="${addr%:*}"; host="${host#[}"; host="${host%]}"; \
+    case "$host" in ""|0.0.0.0|::) host=127.0.0.1 ;; *:*) host="[$host]" ;; esac; \
+    wget -qO- "http://$host:${addr##*:}/api/health" >/dev/null 2>&1 || exit 1
 # -s keeps the reaping when docker run --init puts its own init in front.
 ENTRYPOINT ["/sbin/tini", "-s", "--", "/usr/local/bin/knightloader"]
