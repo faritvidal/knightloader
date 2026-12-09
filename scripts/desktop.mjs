@@ -18,6 +18,8 @@
 // licence allows it inside other software and travels with it. The zips of
 // Windows and Linux stay the program alone, since every installed copy updates
 // itself from them (internal/update) and refuses one that holds anything else.
+// Such a copy brings the UnRAR beside it up to the pin itself
+// (desktop/unrarpin.go).
 // The AppImage goes without UnRAR too, as the Linux zip does.
 //
 // yt-dlp, ffmpeg, Deno, Java and JDownloader are fetched into the data folder,
@@ -179,7 +181,9 @@ function buildInstaller(exe, unrar, name, { goos, cgo, tags, ldflags = '' }) {
   cpSync(exe, join(payload, basename(exe)))
   placeUnrar(unrar, payload)
   checkUnrar(unrar, payload)
-  const vars = [`-X main.version=${numbers}`]
+  // The installer fetches qBittorrent from the release of the version it
+  // installs, which it learns from buildinfo as the program does.
+  const vars = [`-X main.version=${numbers}`, `-X github.com/junkerderprovinz/knightloader/internal/buildinfo.Version=${version}`]
   if (updatetest) vars.push("-X 'main.name=KnightLoader Test'", '-X main.id=com.junkerderprovinz.knightloader.test')
   try {
     run('go', [

@@ -2,6 +2,7 @@ package update
 
 import (
 	"archive/zip"
+	"crypto/rand"
 	"errors"
 	"fmt"
 	"io"
@@ -53,7 +54,7 @@ func (u *Updater) Swap(download string, rel *Release) error {
 		return err
 	}
 	u.staged = rel.Version
-	iconChanged(target)
+	IconChanged(target)
 	if u.UninstallKey != "" {
 		if err := recordVersion(u.UninstallKey, target, rel.Version); err != nil {
 			u.logf("update: recording version %s for the uninstall entry: %v", rel.Version, err)
@@ -62,7 +63,7 @@ func (u *Updater) Swap(download string, rel *Release) error {
 	return nil
 }
 
-// Cleanup removes what an earlier run left behind: the program an update
+// Cleanup removes what an earlier run left behind: the programs updates
 // replaced, and downloads that never reached Swap.
 func (u *Updater) Cleanup() {
 	target, err := u.target()
@@ -70,8 +71,17 @@ func (u *Updater) Cleanup() {
 		u.logf("update: %v", err)
 		return
 	}
-	leftovers, _ := filepath.Glob(filepath.Join(filepath.Dir(target), downloadPrefix(target)+"*"))
-	for _, p := range append(leftovers, target+".old") {
+	entries, err := os.ReadDir(filepath.Dir(target))
+	if err != nil {
+		u.logf("update: %v", err)
+		return
+	}
+	for _, e := range entries {
+		name := e.Name()
+		if !strings.HasPrefix(name, downloadPrefix(target)) && !strings.HasPrefix(name, filepath.Base(target)+".old") {
+			continue
+		}
+		p := filepath.Join(filepath.Dir(target), name)
 		if err := os.RemoveAll(p); err != nil {
 			u.logf("update: removing %s: %v", p, err)
 		}
@@ -140,12 +150,12 @@ func replaceFile(target, fresh string) error {
 	}
 
 	// Windows refuses to overwrite or delete a running program but lets it be
-	// renamed, so it steps aside as .old until the next start removes it.
+	// renamed, so it steps aside as .old until the next start removes it. A
+	// .old that still runs, here or in a window an earlier update left open,
+	// cannot be removed, so target steps aside under a name of its own.
 	old := target + ".old"
 	if err := os.Remove(old); err != nil && !errors.Is(err, fs.ErrNotExist) {
-		// The .old is the running program, left by an earlier update in this
-		// run, so target is a file nothing runs and can simply be replaced.
-		return fsretry.Rename(fresh, target)
+		old += "-" + rand.Text()
 	}
 	if err := fsretry.Rename(target, old); err != nil {
 		return err

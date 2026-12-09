@@ -15,6 +15,7 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/appimage"
 	"github.com/junkerderprovinz/knightloader/internal/buildinfo"
 	"github.com/junkerderprovinz/knightloader/internal/flatpak"
+	"github.com/junkerderprovinz/knightloader/internal/fsretry"
 	"github.com/junkerderprovinz/knightloader/internal/update"
 )
 
@@ -103,9 +104,15 @@ func newUpdater(logf func(format string, args ...any), announce func(version str
 
 // check asks the source the updates come from whether a newer release is out,
 // so the Version card and Update now never disagree about it.
+// It takes only what never changes after newUpdater, since an update may be
+// writing the rest.
 func (up *updater) check(ctx context.Context) update.Info {
-	u := *up.u
-	u.Client = &http.Client{Timeout: 10 * time.Second}
+	u := update.Updater{
+		Repo:    up.u.Repo,
+		Version: up.u.Version,
+		API:     up.u.API,
+		Client:  &http.Client{Timeout: 10 * time.Second},
+	}
 	return u.Info(ctx)
 }
 
@@ -138,8 +145,8 @@ func (up *updater) run(ctx context.Context, autoUpdate func() bool) {
 }
 
 // follow is run for the installed copy, which cannot replace itself. It waits
-// for the scheduled task to record a newer version in the uninstall entry and
-// says once that it starts next time.
+// for the scheduled task to put a newer version in place and says once that it
+// starts next time.
 func (up *updater) follow(ctx context.Context) {
 	// Update now in 2.9.4 and earlier left the installer it ran here.
 	os.RemoveAll(filepath.Join(os.TempDir(), product+" update"))
@@ -152,8 +159,12 @@ func (up *updater) follow(ctx context.Context) {
 		case <-tick.C:
 		}
 		if v := installedVersion(); update.Newer(v, buildinfo.Version) {
-			up.ready.Store(&v)
-			up.announce(v)
+			// The task's own notice stays in the session it runs in, so
+			// Explorer here would go on showing the old program's icon.
+			if exe, err := os.Executable(); err == nil {
+				update.IconChanged(exe)
+			}
+			up.waiting(v)
 			return
 		}
 	}
@@ -171,6 +182,7 @@ func (up *updater) once(ctx context.Context) {
 	case version == "":
 		up.logf("update: no newer release")
 	}
+	up.updateUnrar(ctx)
 }
 
 // swap downloads the newest release and puts it in place for the next start.
@@ -194,9 +206,21 @@ func (up *updater) swap(ctx context.Context) (string, error) {
 		return "", fmt.Errorf("not updating to %s: %w", rel.Version, err)
 	}
 	up.logf("update: %s is in place and starts next time", rel.Version)
-	up.ready.Store(&rel.Version)
-	up.announce(rel.Version)
+	up.waiting(rel.Version)
 	return rel.Version, nil
+}
+
+// waiting records that version starts next time and tells the window. A card
+// still showing an earlier failure offers Restart instead, while one that is
+// downloading settles when its own run ends.
+func (up *updater) waiting(version string) {
+	up.ready.Store(&version)
+	up.progressMu.Lock()
+	if up.progress.State != update.Downloading {
+		up.progress = update.Progress{State: update.Ready, Version: version}
+	}
+	up.progressMu.Unlock()
+	up.announce(version)
 }
 
 // install is the Updates card's Install button: it fetches the newest release
@@ -240,22 +264,35 @@ func (up *updater) installNow(ctx context.Context, installed bool) (update.Progr
 		return update.Progress{State: update.Ready, Version: v}, err
 	}
 
+	// The scheduled task may have been first, and the elevated run would then
+	// start from the new program and find nothing newer than itself.
+	if p, ok := up.installedNewer(); ok {
+		return p, nil
+	}
 	err := updateElevated(ctx, func(p update.Progress) {
 		if p.State == update.Downloading {
 			up.setProgress(p)
 		}
 	})
-	if err != nil {
-		return update.Progress{}, err
+	if p, ok := up.installedNewer(); ok {
+		return p, nil
 	}
+	if err == nil {
+		err = errNothingNewer
+	}
+	return update.Progress{}, err
+}
+
+// installedNewer reports a newer version in place of the copy installed for
+// all users as ready for a restart.
+func (up *updater) installedNewer() (update.Progress, bool) {
 	v := installedVersion()
 	if !update.Newer(v, up.u.Version) {
-		return update.Progress{}, errNothingNewer
+		return update.Progress{}, false
 	}
 	up.logf("update: %s is in place and starts next time", v)
-	up.ready.Store(&v)
-	up.announce(v)
-	return update.Progress{State: update.Ready, Version: v}, nil
+	up.waiting(v)
+	return update.Progress{State: update.Ready, Version: v}, true
 }
 
 // updateNow is the elevated run of Update now: it puts the newest release in
@@ -281,7 +318,12 @@ func (up *updater) updateNow(ctx context.Context, path string) error {
 		writeProgress(path, update.Progress{State: update.Failed, Error: err.Error()})
 		return err
 	}
-	return writeProgress(path, update.Progress{State: update.Ready, Version: v})
+	// The new version is in place, and the window finds it there once this
+	// run ends well, so a record that cannot be written fails nothing.
+	if err := writeProgress(path, update.Progress{State: update.Ready, Version: v}); err != nil {
+		up.logf("update: recording that %s is in place: %v", v, err)
+	}
+	return nil
 }
 
 // writeProgress replaces the record at path in one step, so the window never
@@ -291,11 +333,7 @@ var writeProgress = func(path string, p update.Progress) error {
 	if err != nil {
 		return err
 	}
-	tmp := path + ".tmp"
-	if err := os.WriteFile(tmp, data, 0o644); err != nil {
-		return err
-	}
-	return os.Rename(tmp, path)
+	return fsretry.Replace(path, data, 0o644)
 }
 
 func readProgress(path string) (update.Progress, error) {

@@ -19,6 +19,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/junkerderprovinz/knightloader/internal/buildinfo"
 	"github.com/junkerderprovinz/knightloader/internal/update"
 )
 
@@ -194,6 +195,41 @@ func TestInstallOfTheInstalledCopySaysWhenNothingNewerWasPutInPlace(t *testing.T
 	}
 }
 
+// The scheduled task may have put the release in place before the window
+// looked again, and an elevated run would then find nothing newer than itself.
+func TestInstallOfTheInstalledCopyNeedsNoElevationWhenTheTaskWasFirst(t *testing.T) {
+	srv := fakeGitHub(t, "v1.4.0", nil, "")
+	up, installed := testUpdater(t, srv)
+	*installed = "1.4.0"
+	updateElevated = func(context.Context, func(update.Progress)) error {
+		t.Error("asked for an administrator for a version already in place")
+		return errNothingNewer
+	}
+
+	if err := up.install(context.Background(), true); err != nil {
+		t.Fatal(err)
+	}
+	if got := settled(t, up); got.State != update.Ready || got.Version != "1.4.0" {
+		t.Fatalf("install ended at %+v, want 1.4.0 ready for Restart", got)
+	}
+}
+
+func TestInstallOfTheInstalledCopyEndsReadyWhenTheTaskWonTheRace(t *testing.T) {
+	srv := fakeGitHub(t, "v1.4.0", nil, "")
+	up, installed := testUpdater(t, srv)
+	updateElevated = func(context.Context, func(update.Progress)) error {
+		*installed = "1.4.0"
+		return errNothingNewer
+	}
+
+	if err := up.install(context.Background(), true); err != nil {
+		t.Fatal(err)
+	}
+	if got := settled(t, up); got.State != update.Ready || got.Version != "1.4.0" {
+		t.Fatalf("install ended at %+v, want 1.4.0 ready for Restart", got)
+	}
+}
+
 // The elevated run is Update now in a process that may write to the folder
 // of the copy installed for all users. It leaves the window a record of how
 // far it has come and how it ended.
@@ -279,12 +315,155 @@ func TestInstallWaitsForAnUpdateUnderWay(t *testing.T) {
 // so the update replaces the AppImage file with the release's AppImage.
 func TestAnAppImageUpdatesItsOwnFile(t *testing.T) {
 	const image = "/home/jane doe/Apps/KnightLoader.AppImage"
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
 	t.Setenv("APPIMAGE", image)
+	t.Setenv("APPDIR", filepath.Dir(exe))
 	up := newUpdater(t.Logf, func(string) {})
 	if up.u.Path != image {
 		t.Errorf("the update replaces %q, want the AppImage", up.u.Path)
 	}
 	if got := up.u.Assets["linux/amd64"]; got != "knightloader-linux-amd64.AppImage" {
 		t.Errorf("the update downloads %q on linux/amd64, want the AppImage", got)
+	}
+}
+
+// A program started from a terminal inside another AppImage inherits that
+// AppImage's variables and must leave its file alone.
+func TestAProgramStartedFromAnotherAppImageUpdatesItself(t *testing.T) {
+	t.Setenv("APPIMAGE", "/home/jane/Applications/Editor.AppImage")
+	t.Setenv("APPDIR", t.TempDir())
+	up := newUpdater(t.Logf, func(string) {})
+	if up.u.Path != "" {
+		t.Errorf("the update replaces %q, want this program", up.u.Path)
+	}
+	if got := up.u.Assets["linux/amd64"]; got != "knightloader-linux-amd64.zip" {
+		t.Errorf("the update downloads %q on linux/amd64, want the zip", got)
+	}
+}
+
+// A version the daily check put in place outranks an Update now that failed
+// earlier, so the card offers Restart.
+func TestAnUpdateInPlaceReplacesAnEarlierFailure(t *testing.T) {
+	files := map[string][]byte{"knightloader-test.zip": zippedProgram("new program")}
+	srv := fakeGitHub(t, "v1.4.0", files, sumsOf(files))
+	up, _ := testUpdater(t, srv)
+	up.setProgress(update.Progress{State: update.Failed, Error: "dial tcp: no route to host"})
+
+	up.once(context.Background())
+	if got := up.currentProgress(); got.State != update.Ready || got.Version != "1.4.0" {
+		t.Fatalf("the card shows %+v, want 1.4.0 ready for Restart", got)
+	}
+}
+
+func TestAVersionTheTaskPutInPlaceReplacesAnEarlierFailure(t *testing.T) {
+	srv := fakeGitHub(t, "v1.4.0", nil, "")
+	up, installed := testUpdater(t, srv)
+	prevEvery, prevVersion := followEvery, buildinfo.Version
+	t.Cleanup(func() { followEvery, buildinfo.Version = prevEvery, prevVersion })
+	followEvery, buildinfo.Version = time.Millisecond, "v1.3.0"
+	up.setProgress(update.Progress{State: update.Failed, Error: "permission to run it was refused"})
+	*installed = "1.4.0"
+
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	up.follow(ctx)
+	if got := up.currentProgress(); got.State != update.Ready || got.Version != "1.4.0" {
+		t.Fatalf("the card shows %+v, want 1.4.0 ready for Restart", got)
+	}
+}
+
+// The window polls the record while the elevated run writes it, and Windows
+// refuses to rename over a file another process holds open.
+func TestTheProgressRecordIsWrittenWhileTheWindowReadsIt(t *testing.T) {
+	record := filepath.Join(t.TempDir(), progressFile)
+	if err := writeProgress(record, update.Progress{State: update.Downloading}); err != nil {
+		t.Fatal(err)
+	}
+	f, err := os.Open(record)
+	if err != nil {
+		t.Fatal(err)
+	}
+	go func() {
+		time.Sleep(300 * time.Millisecond)
+		f.Close()
+	}()
+
+	if err := writeProgress(record, update.Progress{State: update.Ready, Version: "1.4.0"}); err != nil {
+		t.Fatalf("writing the record while it is read: %v", err)
+	}
+	if got, err := readProgress(record); err != nil || got.State != update.Ready {
+		t.Fatalf("the record says %+v (%v), want ready", got, err)
+	}
+}
+
+func TestUpdateNowSucceedsWhenOnlyTheLastRecordCouldNotBeWritten(t *testing.T) {
+	files := map[string][]byte{"knightloader-test.zip": zippedProgram("new program")}
+	srv := fakeGitHub(t, "v1.4.0", files, sumsOf(files))
+	up, _ := testUpdater(t, srv)
+	prevWrite := writeProgress
+	t.Cleanup(func() { writeProgress = prevWrite })
+	writeProgress = func(path string, p update.Progress) error {
+		if p.State == update.Ready {
+			return errors.New("access is denied")
+		}
+		return prevWrite(path, p)
+	}
+
+	if err := up.updateNow(context.Background(), filepath.Join(t.TempDir(), progressFile)); err != nil {
+		t.Fatalf("updateNow = %v after the new version was put in place", err)
+	}
+	if data, _ := os.ReadFile(up.u.Path); string(data) != "new program" {
+		t.Errorf("program is %q after the update", data)
+	}
+}
+
+// Settings asks whether a release is out while the daily check may be putting
+// one in place.
+func TestTheVersionCardCanAskDuringAnUpdate(t *testing.T) {
+	files := map[string][]byte{"knightloader-test.zip": zippedProgram("new program")}
+	srv := fakeGitHub(t, "v1.4.0", files, sumsOf(files))
+	up, _ := testUpdater(t, srv)
+
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		up.once(context.Background())
+	}()
+	for {
+		if info := up.check(context.Background()); !info.Available || info.Latest != "v1.4.0" {
+			t.Errorf("the card heard %+v, want v1.4.0 available", info)
+		}
+		select {
+		case <-done:
+			return
+		default:
+		}
+	}
+}
+
+// The scheduled task runs in a session of its own, where Explorer does not
+// hear that the program changed, so the window tells it.
+func TestTheWindowTellsTheShellAboutAVersionTheTaskPutInPlace(t *testing.T) {
+	srv := fakeGitHub(t, "v1.4.0", nil, "")
+	up, installed := testUpdater(t, srv)
+	prevEvery, prevVersion, prevIcon := followEvery, buildinfo.Version, update.IconChanged
+	t.Cleanup(func() { followEvery, buildinfo.Version, update.IconChanged = prevEvery, prevVersion, prevIcon })
+	followEvery, buildinfo.Version = time.Millisecond, "v1.3.0"
+	var told []string
+	update.IconChanged = func(path string) { told = append(told, path) }
+	*installed = "1.4.0"
+
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	up.follow(ctx)
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(told) != 1 || told[0] != exe {
+		t.Errorf("the shell was told about %q, want the program %q", told, exe)
 	}
 }

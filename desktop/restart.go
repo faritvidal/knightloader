@@ -5,6 +5,8 @@ import (
 	"os/exec"
 	"strconv"
 	"time"
+
+	"github.com/junkerderprovinz/knightloader/internal/appimage"
 )
 
 // afterFlag hands a restarted program the id of the one it replaces.
@@ -25,14 +27,18 @@ func waitForPrevious(args []string) {
 // startAgain starts the program anew from the file an update replaced: the
 // AppImage it was started from, or its own executable.
 func startAgain() error {
-	exe := os.Getenv("APPIMAGE")
-	if exe == "" {
-		var err error
-		if exe, err = os.Executable(); err != nil {
-			return err
-		}
+	exe, err := restartTarget()
+	if err != nil {
+		return err
 	}
 	c := exec.Command(exe, afterFlag, strconv.Itoa(os.Getpid()))
 	c.Env = os.Environ()
 	return c.Start()
+}
+
+func restartTarget() (string, error) {
+	if image := appimage.Path(); image != "" {
+		return image, nil
+	}
+	return os.Executable()
 }

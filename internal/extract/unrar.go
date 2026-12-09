@@ -75,15 +75,20 @@ var UnrarVersion = sync.OnceValue(func() string {
 	if bin == "" {
 		return ""
 	}
+	return UnrarVersionOf(bin)
+})
+
+// UnrarVersionOf is the version the UnRAR at bin prints, or "" when it does
+// not start.
+func UnrarVersionOf(bin string) string {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	cmd := nowindow.CommandContext(ctx, bin)
-	out, _ := cmd.Output()
+	out, _ := nowindow.CommandContext(ctx, bin).Output()
 	if m := unrarVersionLine.FindSubmatch(out); m != nil {
 		return string(m[1])
 	}
 	return ""
-})
+}
 
 // errUnrarDidNotStart is an UnRAR that could not be started at all, which
 // sends the archive to rardecode instead.

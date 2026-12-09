@@ -21,3 +21,15 @@ func TestARestartWaitsOnlyForAPreviousThatStillRuns(t *testing.T) {
 		t.Errorf("waited %v for programs that are not running", took)
 	}
 }
+
+func TestARestartStartsThisProgramWhenAnotherAppImageStartedIt(t *testing.T) {
+	t.Setenv("APPIMAGE", "/home/jane/Applications/Editor.AppImage")
+	t.Setenv("APPDIR", t.TempDir())
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := restartTarget(); err != nil || got != exe {
+		t.Errorf("a restart starts %q (%v), want this program at %q", got, err, exe)
+	}
+}
