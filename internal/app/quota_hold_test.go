@@ -414,3 +414,31 @@ func TestALinkHeldForTheDailyQuotaSaysSo(t *testing.T) {
 		t.Errorf("a link whose refill is past waits with %q, want %q", past, core.WaitingAccount)
 	}
 }
+
+// An account check can answer while the boot is still loading the list. Its
+// reading puts nothing back then, so the one pass after loading still finds
+// every download a captcha stopped, not only those loaded so far.
+func TestAReadingWithTrafficDuringTheBootWaitsForTheWholeList(t *testing.T) {
+	a := newQueueApp(t)
+	a.mu.Lock()
+	// Halted, so a download put back stays queued instead of failing again
+	// against a host that does not exist.
+	a.halted, a.manualHalt = true, true
+	a.listLoaded = false
+	a.tasks["f"] = &core.Task{ID: "f", URL: "https://k2s.cc/file/abc/x.mp4", Status: core.StatusError,
+		Reason: core.ReasonCaptcha, Enabled: true}
+	a.mu.Unlock()
+
+	a.holdOwnQuota("keep2share", "k2s.cc", time.Time{})
+	if got := taskOf(t, a, "f"); got.Status != core.StatusError {
+		t.Fatalf("a reading during the boot put back a download (status %q)", got.Status)
+	}
+
+	a.mu.Lock()
+	a.listLoaded = true
+	a.mu.Unlock()
+	a.holdOwnQuota("keep2share", "k2s.cc", time.Time{})
+	if got := taskOf(t, a, "f"); got.Status != core.StatusQueued {
+		t.Errorf("the reading after the list was loaded left the download a captcha stopped as %q, want it queued", got.Status)
+	}
+}

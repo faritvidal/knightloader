@@ -533,6 +533,9 @@ type App struct {
 	// quotaResumed is a host whose downloads were put back once this process
 	// saw traffic, so a later reading does not start them all again. Under mu.
 	quotaResumed map[string]bool
+	// listLoaded is set once the boot has put every stored task into tasks,
+	// for an account check that answers sooner. Under mu.
+	listLoaded bool
 	// quotaTimer is the armed release of each held host. Under mu.
 	quotaTimer map[string]*time.Timer
 	// stamps hands out the CreatedAt of every link that enters the list. It
@@ -873,17 +876,17 @@ func NewWithKey(dataDir string, key *appkey.Key) (*App, error) {
 		countTorrentFiles(t)
 		// An account check started by the rewire above can already be running,
 		// and its pass over the list (refreshPremiumHolds) walks this map. The
-		// lock keeps that walk from meeting a write, which the runtime treats
-		// as fatal.
+		// lock keeps that walk, and anything it files in dupes, from meeting a
+		// write here, which the runtime treats as fatal.
 		a.mu.Lock()
 		a.tasks[t.ID] = t
-		a.mu.Unlock()
-		a.restoreServiceJob(t)
 		// Only live tasks are filed: pasting a finished or failed download again
 		// is a second attempt, not a duplicate.
 		if t.Status != core.StatusDone && t.Status != core.StatusError {
 			a.dupes.Add(linkEntry(t))
 		}
+		a.mu.Unlock()
+		a.restoreServiceJob(t)
 	}
 	stored := make(map[string]bool, len(existing))
 	for _, t := range existing {
@@ -907,6 +910,7 @@ func NewWithKey(dataDir string, key *appkey.Key) (*App, error) {
 	// Under the lock because the watcher started above is already running.
 	a.mu.Lock()
 	a.queue = append(a.queue, requeue...)
+	a.listLoaded = true
 	// The queue comes up stopped when the resume policy says nothing should
 	// start by itself. manualHalt is set too, since the schedule's first pass
 	// recomputes halted from it.
