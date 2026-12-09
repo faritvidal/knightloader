@@ -162,3 +162,23 @@ func TestTheTestQuestionReportsWhatPlays(t *testing.T) {
 		t.Fatalf("test answer = %s", raw)
 	}
 }
+
+func TestTheTokenPlaceholderDoesNotFollowTheServerToAnotherHost(t *testing.T) {
+	t.Parallel()
+	a, srv := playbackServer(t)
+	if code, raw := postJSON(t, http.MethodPost, srv.URL+"/api/playback/servers",
+		map[string]any{"kind": "plex", "url": "http://192.168.1.10:32400", "token": plexToken}); code != http.StatusOK {
+		t.Fatalf("POST answered %d: %s", code, raw)
+	}
+	code, raw := postJSON(t, http.MethodPost, srv.URL+"/api/playback/servers",
+		map[string]any{"id": "plex", "kind": "plex", "url": "https://elsewhere.example", "token": accounts.Redacted})
+	if code != http.StatusBadRequest {
+		t.Errorf("moving the server with the placeholder answered %d: %s, want 400", code, raw)
+	}
+	if list, _ := getPlayback(t, srv); len(list.Servers) != 1 || list.Servers[0].Host != "192.168.1.10:32400" {
+		t.Errorf("the refused save moved the server: %+v", list.Servers)
+	}
+	if got := a.PlaybackStore().Token("plex"); got != plexToken {
+		t.Errorf("the refused save changed the token to %q", got)
+	}
+}
