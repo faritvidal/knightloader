@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"golang.org/x/sys/windows"
 	"golang.org/x/sys/windows/registry"
 )
 
@@ -176,5 +177,35 @@ func TestInstallLocationAndVersionComeFromTheEntry(t *testing.T) {
 	}
 	if got := InstallLocation(name + "-missing"); got != "" {
 		t.Errorf("a missing entry has the location %q", got)
+	}
+}
+
+// The scheduled task may replace the program without the right to write the
+// entry, so the program's own version resource is the one that counts.
+func TestInstalledVersionIsTheVersionOfTheProgramInPlace(t *testing.T) {
+	k, name := testEntry(t)
+	system, err := windows.GetSystemDirectory()
+	if err != nil {
+		t.Fatal(err)
+	}
+	k.SetStringValue("DisplayIcon", filepath.Join(system, "kernel32.dll"))
+	k.SetStringValue("DisplayVersion", "1.3.0")
+
+	if got := InstalledVersion(name); !Newer(got, "1.3.0") {
+		t.Errorf("InstalledVersion = %q, want the version of the program in place", got)
+	}
+}
+
+func TestInstalledVersionFallsBackToTheEntryForAProgramWithoutOne(t *testing.T) {
+	k, name := testEntry(t)
+	prog := filepath.Join(t.TempDir(), "Prog.exe")
+	if err := os.WriteFile(prog, []byte("no version resource"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	k.SetStringValue("DisplayIcon", prog)
+	k.SetStringValue("DisplayVersion", "1.3.0")
+
+	if got := InstalledVersion(name); got != "1.3.0" {
+		t.Errorf("InstalledVersion = %q, want the entry's 1.3.0", got)
 	}
 }

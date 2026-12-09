@@ -2,6 +2,7 @@ package update
 
 import (
 	"errors"
+	"fmt"
 	"path/filepath"
 	"strings"
 	"unsafe"
@@ -22,10 +23,38 @@ func InstallLocation(keyName string) string {
 	return readEntry(keyName, "InstallLocation")
 }
 
-// InstalledVersion returns the version the uninstall entry keyName names,
-// which the scheduled update sets whenever it puts a new version in place.
+// InstalledVersion returns the version of the program the uninstall entry
+// keyName points at, or the entry's DisplayVersion when the program carries
+// none. A scheduled task that runs without elevation replaces the program but
+// cannot write the entry.
 func InstalledVersion(keyName string) string {
+	if v := fileVersion(readEntry(keyName, "DisplayIcon")); v != "" {
+		return v
+	}
 	return readEntry(keyName, "DisplayVersion")
+}
+
+// fileVersion reads the first three numbers of the file version in the
+// version resource of the program at path. A dev build's 0.0.0 counts as none.
+func fileVersion(path string) string {
+	size, err := windows.GetFileVersionInfoSize(path, nil)
+	if err != nil || size == 0 {
+		return ""
+	}
+	info := make([]byte, size)
+	if err := windows.GetFileVersionInfo(path, 0, size, unsafe.Pointer(&info[0])); err != nil {
+		return ""
+	}
+	var fixed *windows.VS_FIXEDFILEINFO
+	var n uint32
+	if err := windows.VerQueryValue(unsafe.Pointer(&info[0]), `\`, unsafe.Pointer(&fixed), &n); err != nil || n == 0 {
+		return ""
+	}
+	major, minor, patch := fixed.FileVersionMS>>16, fixed.FileVersionMS&0xffff, fixed.FileVersionLS>>16
+	if major == 0 && minor == 0 && patch == 0 {
+		return ""
+	}
+	return fmt.Sprintf("%d.%d.%d", major, minor, patch)
 }
 
 func readEntry(keyName, value string) string {
