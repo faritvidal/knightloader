@@ -31,9 +31,12 @@
     // A frame that will not take the property; nothing else depends on it.
   }
 
+  // The jdcheck.js probe goes out, so the redirect in cnl-rules.json answers it
+  // and a script element fires its onload.
   const aimedAtCnl = (raw) => {
     try {
-      return HOSTS.includes(new URL(raw, location.href).host);
+      const u = new URL(raw, location.href);
+      return HOSTS.includes(u.host) && u.pathname !== '/jdcheck.js';
     } catch {
       return false;
     }
@@ -59,8 +62,10 @@
       for (const [k, v] of new URLSearchParams(body)) out[k] = v;
       return out;
     }
-    if (body instanceof URLSearchParams || body instanceof FormData) {
-      for (const [k, v] of body) if (typeof v === 'string') out[k] = v;
+    // A helper window's URLSearchParams and FormData come from its own realm
+    // and fail instanceof, so both are known by their methods.
+    if (typeof body.append === 'function' && typeof body.entries === 'function') {
+      for (const [k, v] of body.entries()) if (typeof v === 'string') out[k] = v;
     }
     return out;
   };
@@ -68,54 +73,81 @@
   // Byte-identical to the Go server's reply.
   const ok = () => new Response('success\r\n', { status: 200, headers: { 'Content-Type': 'text/plain' } });
 
-  const realFetch = window.fetch;
-  if (typeof realFetch === 'function') {
-    window.fetch = function (input, init) {
-      try {
-        const url = typeof input === 'string' ? input : input?.url;
-        if (url && aimedAtCnl(url)) {
-          const path = new URL(url, location.href).pathname;
-          hand(path, fieldsFromBody(init?.body));
-          return Promise.resolve(ok());
-        }
-      } catch {
-        // A bug here must not break the page's own fetch.
-      }
-      return realFetch.apply(this, arguments);
-    };
-  }
+  // A URL object carries its address in href, a Request in url.
+  const targetOf = (input) => (typeof input === 'string' ? input : (input?.url ?? input?.href ?? String(input ?? '')));
 
-  const realOpen = XMLHttpRequest.prototype.open;
-  const realSend = XMLHttpRequest.prototype.send;
-  XMLHttpRequest.prototype.open = function (method, url) {
+  /** The fields of a fetch, which a Request carries in its own body when init has none. */
+  const fetchFields = async (input, init) => {
+    if (init?.body || typeof input?.clone !== 'function') return fieldsFromBody(init?.body);
     try {
-      if (url && aimedAtCnl(url)) this.__klCnl = new URL(url, location.href).pathname;
+      return fieldsFromBody(await input.clone().formData());
     } catch {
-      /* see above */
+      return fieldsFromBody(await input.clone().text().catch(() => ''));
     }
-    return realOpen.apply(this, arguments);
   };
-  XMLHttpRequest.prototype.send = function (body) {
-    if (this.__klCnl) {
+
+  const XHR_ANSWER = { readyState: 4, status: 200, responseText: 'success\r\n' };
+
+  /**
+   * Patches fetch and XHR in one realm: this window, or a helper window the
+   * page opened, which has its own prototypes.
+   */
+  const patchRequests = (win) => {
+    const theirFetch = win.fetch;
+    if (typeof theirFetch === 'function') {
+      win.fetch = function (input, init) {
+        try {
+          const url = targetOf(input);
+          if (url && aimedAtCnl(url)) {
+            const path = new URL(url, location.href).pathname;
+            return fetchFields(input, init).then((fields) => {
+              hand(path, fields);
+              return ok();
+            });
+          }
+        } catch {
+          // A bug here must not break the page's own fetch.
+        }
+        return theirFetch.apply(this, arguments);
+      };
+    }
+
+    const proto = win.XMLHttpRequest?.prototype;
+    const theirOpen = proto?.open;
+    const theirSend = proto?.send;
+    if (!theirOpen || !theirSend) return;
+    proto.open = function (method, url) {
+      // A page can reuse one object for its next request, which must reach the
+      // network and read its real state again.
+      this.__klCnl = undefined;
+      for (const key of Object.keys(XHR_ANSWER)) delete this[key];
+      try {
+        if (url && aimedAtCnl(url)) this.__klCnl = new URL(url, location.href).pathname;
+      } catch {
+        /* see above */
+      }
+      return theirOpen.apply(this, arguments);
+    };
+    proto.send = function (body) {
+      if (!this.__klCnl) return theirSend.apply(this, arguments);
       hand(this.__klCnl, fieldsFromBody(body));
       // Complete the request the page waits for, or it reports a failure.
-      Object.defineProperty(this, 'readyState', { value: 4, configurable: true });
-      Object.defineProperty(this, 'status', { value: 200, configurable: true });
-      Object.defineProperty(this, 'responseText', { value: 'success\r\n', configurable: true });
-      setTimeout(() => {
+      for (const [key, value] of Object.entries(XHR_ANSWER)) Object.defineProperty(this, key, { value, configurable: true });
+      // The events reach the onload and onreadystatechange properties too, so
+      // calling those as well would run them twice.
+      win.setTimeout(() => {
         try {
-          this.onreadystatechange?.();
-          this.onload?.();
-          this.dispatchEvent(new Event('readystatechange'));
-          this.dispatchEvent(new Event('load'));
+          this.dispatchEvent(new win.Event('readystatechange'));
+          this.dispatchEvent(new win.Event('load'));
+          this.dispatchEvent(new win.Event('loadend'));
         } catch {
           /* the page's own handler threw; not ours to fix */
         }
       }, 0);
-      return;
-    }
-    return realSend.apply(this, arguments);
+    };
   };
+
+  patchRequests(window);
 
   // form.submit() fires no submit event, and a click on a submit button never
   // calls form.submit(), so both are caught.
@@ -190,41 +222,7 @@
       if (win.__klCnlPatched) return;
       win.__klCnlPatched = true;
 
-      const theirFetch = win.fetch;
-      if (typeof theirFetch === 'function') {
-        win.fetch = function (input, init) {
-          try {
-            const url = typeof input === 'string' ? input : input?.url;
-            if (url && aimedAtCnl(url)) {
-              hand(new URL(url, location.href).pathname, fieldsFromBody(init?.body));
-              return Promise.resolve(ok());
-            }
-          } catch {
-            /* fall through to their own fetch */
-          }
-          return theirFetch.apply(this, arguments);
-        };
-      }
-
-      const theirOpen = win.XMLHttpRequest?.prototype?.open;
-      const theirSend = win.XMLHttpRequest?.prototype?.send;
-      if (theirOpen && theirSend) {
-        win.XMLHttpRequest.prototype.open = function (method, url) {
-          try {
-            if (url && aimedAtCnl(url)) this.__klCnl = new URL(url, location.href).pathname;
-          } catch {
-            /* see above */
-          }
-          return theirOpen.apply(this, arguments);
-        };
-        win.XMLHttpRequest.prototype.send = function (body) {
-          if (this.__klCnl) {
-            hand(this.__klCnl, fieldsFromBody(body));
-            return;
-          }
-          return theirSend.apply(this, arguments);
-        };
-      }
+      patchRequests(win);
 
       const theirSubmit = win.HTMLFormElement?.prototype?.submit;
       if (theirSubmit) {

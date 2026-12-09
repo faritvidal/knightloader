@@ -614,6 +614,140 @@ for (const granted of [true, false]) {
   }
 }
 
+// 7. A Click'n'Load submission's archive passwords reach the instance with
+//    its links, one per line as internal/cnl reads them, also from a second
+//    submission joined to the first.
+{
+  const { chrome, store } = makeChrome({ withMenus: true });
+  store.cnlEnabled = true;
+  const { ctx, error } = load(chrome);
+  if (error) fail(error);
+  else {
+    const parked = [];
+    ctx.sendToInstance = async (payload) => void parked.push(payload);
+    const handle = vm.runInContext('handleCnl', ctx);
+    await handle({ path: '/flash/add', fields: { urls: 'https://h.example/f.part1.rar', passwords: 'site.example\r\n second \n' } });
+    await handle({ path: '/flash/add', fields: { urls: 'https://h.example/f.part2.rar', password: 'older field' } });
+    if (JSON.stringify(parked[0]?.passwords) !== '["site.example","second"]') fail(`a submission's passwords are parked as ${JSON.stringify(parked[0]?.passwords)}, want ["site.example","second"]`);
+    if (JSON.stringify(parked[1]?.passwords) !== '["older field"]') fail(`the older password field is parked as ${JSON.stringify(parked[1]?.passwords)}, want ["older field"]`);
+    const joined = vm.runInContext('joinCnlBatches', ctx)(parked[0], parked[1]);
+    if (JSON.stringify(joined.passwords) !== '["site.example","second","older field"]') fail(`two joined batches carry the passwords ${JSON.stringify(joined.passwords)}`);
+
+    const bodies = [];
+    ctx.withGroup = async (work) => work({ call: async (target, method, path, body) => (bodies.push(JSON.parse(body)), { status: 200, body: '[]' }) });
+    await vm.runInContext('deliver', ctx)('inst-1', joined);
+    if (JSON.stringify(bodies[0]?.passwords) !== JSON.stringify(joined.passwords)) fail(`the instance is sent the passwords ${JSON.stringify(bodies[0]?.passwords)}, want the batch's`);
+    await vm.runInContext('deliver', ctx)('inst-1', { text: 'https://h.example/plain' });
+    if (bodies[1] && 'passwords' in bodies[1]) fail('a send without passwords still carries the field');
+  }
+}
+
+// 8. The toolbar badge speaks the chosen language from the first event after
+//    a start, and a parked send's mark outlasts the reset of a tick before it.
+{
+  const { chrome, store } = makeChrome({ withMenus: true });
+  store.language = 'de';
+  const badge = [];
+  const titles = [];
+  chrome.action.setBadgeText = ({ text }) => badge.push(text);
+  chrome.action.setTitle = ({ title }) => titles.push(title);
+  const { ctx, error } = load(chrome);
+  if (error) fail(error);
+  else {
+    const resets = new Map();
+    let next = 0;
+    ctx.setTimeout = (f) => (resets.set(++next, f), next);
+    ctx.clearTimeout = (id) => resets.delete(id);
+    const flash = vm.runInContext('flashBadge', ctx);
+    flash('✓', '#24a148', 'send.delivered');
+    await settle();
+    const de = vm.runInContext("MESSAGES.de['send.delivered']", ctx);
+    if (titles.at(-1) !== `KnightLoader: ${de}`) fail(`after a start the badge says "${titles.at(-1)}", want the German "KnightLoader: ${de}"`);
+    flash('…', '#f1c21b', 'send.waiting', true);
+    await settle();
+    for (const f of resets.values()) f();
+    if (badge.at(-1) !== '…') fail(`a parked send's mark is cleared by the reset of an earlier tick: the badge shows ${JSON.stringify(badge.at(-1))}`);
+  }
+}
+
+// 9. A Click'n'Load submission that arrives without anything to decode is
+//    flagged, since the page was already told it worked.
+{
+  const { chrome, store } = makeChrome({ withMenus: true });
+  store.cnlEnabled = true;
+  const badge = [];
+  chrome.action.setBadgeText = ({ text }) => badge.push(text);
+  const { ctx, error } = load(chrome);
+  if (error) fail(error);
+  else {
+    ctx.sendToInstance = async () => fail('an empty submission was sent on');
+    const handle = vm.runInContext('handleCnl', ctx);
+    await handle({ path: '/flash/', fields: {} });
+    await settle();
+    if (badge.length) fail(`a probe of /flash/ marked the badge ${JSON.stringify(badge)}`);
+    await handle({ path: '/flash/addcrypted2', fields: { source: 'links.example' } });
+    await settle();
+    if (badge.at(-1) !== '!') fail(`an addcrypted2 with no links to decode leaves the badge at ${JSON.stringify(badge.at(-1))}`);
+  }
+}
+
+// 10. A parked send nobody has seen yet waits behind the next one rather than
+//     being replaced, and the popup takes the parked send in the same chain
+//     the worker parks in, so a batch parked meanwhile is not removed unseen.
+{
+  const { chrome } = makeChrome({ withMenus: true });
+  const session = {};
+  const slow = () => new Promise((r) => setTimeout(r, 3));
+  chrome.storage.session = {
+    get: async (keys) => {
+      await slow();
+      return Object.fromEntries([].concat(keys).filter((k) => k in session).map((k) => [k, structuredClone(session[k])]));
+    },
+    set: async (o) => (await slow(), Object.assign(session, structuredClone(o))),
+    remove: async (keys) => {
+      await slow();
+      for (const k of [].concat(keys)) delete session[k];
+    },
+  };
+  const badge = [];
+  chrome.action.setBadgeText = ({ text }) => badge.push(text);
+  const { ctx, error } = load(chrome);
+  if (error) fail(error);
+  else {
+    const park = vm.runInContext('park', ctx);
+    const take = (msg = {}) =>
+      new Promise((resolve) => {
+        for (const f of chrome.runtime.onMessage.listeners) f({ type: 'knightloader-take-parked', ...msg }, { url: 'chrome-extension://test/popup.html' }, resolve);
+        setTimeout(() => resolve('no answer'), 500);
+      });
+    const link = { payload: { kind: 'link', url: 'https://a.example/' }, origin: '' };
+    const cnl = (text) => ({ payload: { text, title: '' }, origin: 'cnl' });
+
+    await park(link);
+    await park(cnl('https://h.example/1'));
+    const first = await take();
+    if (first?.origin !== 'cnl') fail(`the popup first takes ${JSON.stringify(first)}, want the Click'n'Load batch parked last`);
+    await settle();
+    if (session.pendingSend?.payload?.url !== 'https://a.example/') fail("a right-clicked link parked before a Click'n'Load batch was replaced by it and lost");
+    if (badge.at(-1) !== '…') fail(`with a send still waiting after the popup took one, the badge shows ${JSON.stringify(badge.at(-1))}`);
+    const second = await take();
+    if (second?.payload?.url !== 'https://a.example/') fail(`the popup takes ${JSON.stringify(second)} second, want the right-clicked link`);
+    await settle();
+    if (session.pendingSend) fail('a taken send stays parked');
+    if (badge.at(-1) !== '') fail(`with nothing left waiting the badge shows ${JSON.stringify(badge.at(-1))}`);
+
+    await park(link);
+    if ((await take({ cnl: true })) != null || !session.pendingSend) fail('an open popup that takes only a late batch took a right-clicked link');
+    await take();
+
+    await park(cnl('https://h.example/a'));
+    const [taken] = await Promise.all([take(), park(cnl('https://h.example/b'))]);
+    const left = session.pendingSend?.payload?.text ?? '';
+    const all = new Set([...String(taken?.payload?.text ?? '').split('\n'), ...left.split('\n')].filter(Boolean));
+    if (!all.has('https://h.example/a') || !all.has('https://h.example/b')) fail(`a batch parked while the popup took the first was lost: taken ${JSON.stringify(taken?.payload?.text)}, left ${JSON.stringify(left)}`);
+  }
+}
+
 if (problems.length) {
   for (const p of problems) console.error(`✗ ${p}`);
   process.exit(1);

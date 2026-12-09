@@ -94,18 +94,18 @@ function paintHues() {
   // right-click or a video's button that needs a choice) takes precedence
   // over the current tab. It is read once, so a popup closed without choosing
   // cannot resend it later.
-  const { pendingSend } = await chrome.storage.session.get('pendingSend');
+  const { pendingSend: peeked } = await chrome.storage.session.get('pendingSend');
   // The port closing with the window tells the worker that a video's button
   // was left without a pick. It opens before the send leaves storage, so no
   // close goes unheard.
-  if (pendingSend?.payload?.kind === 'video') chrome.runtime.connect({ name: 'knightloader-video-pick' }).postMessage(pendingSend.payload);
-  await chrome.storage.session.remove('pendingSend');
-  pending = pendingSend ?? null;
+  const holdVideo = (payload) => chrome.runtime.connect({ name: 'knightloader-video-pick' }).postMessage(payload);
+  if (peeked?.payload?.kind === 'video') holdVideo(peeked.payload);
+  // The worker takes it in the chain it parks in, so a batch parked meanwhile
+  // comes along instead of being removed unseen. It also sees to the badge.
+  pending = peeked ? ((await chrome.runtime.sendMessage({ type: 'knightloader-take-parked' }).catch(() => null)) ?? null) : null;
+  if (pending?.payload?.kind === 'video' && JSON.stringify(pending.payload) !== JSON.stringify(peeked.payload)) holdVideo(pending.payload);
 
   if (pending) {
-    // Clear the "something is waiting" badge now that the popup is open.
-    chrome.action?.setBadgeText?.({ text: '' });
-    chrome.action?.setTitle?.({ title: '' });
     // The roster the service worker decided with comes along, so the choice is
     // offered over the same list.
     group = pending.siblings ?? [];
@@ -329,8 +329,8 @@ cancelBtn.addEventListener('click', () => cancelCountdown());
 async function takeLateCnl(changes, area) {
   const late = changes.pendingSend?.newValue;
   if (area !== 'session' || late?.origin !== 'cnl' || pending?.origin !== 'cnl' || sendBtn.disabled) return;
-  pending = { ...pending, payload: joinCnlBatches(pending.payload, late.payload) };
-  await chrome.storage.session.remove('pendingSend');
+  const taken = await chrome.runtime.sendMessage({ type: 'knightloader-take-parked', cnl: true }).catch(() => null);
+  if (taken) pending = { ...pending, payload: joinCnlBatches(pending.payload, taken.payload) };
 }
 
 /**

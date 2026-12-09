@@ -356,11 +356,15 @@
 
     <!-- Shown while this browser has joined no group, as after a fresh
          install. Nothing else works until the phrase is in, so it comes
-         first, and its button leads to the phrase field. -->
+         first, and its button leads to the phrase field. Drawn as GlimStone's
+         fortress card draws itself outside a fortress. -->
     <section class="glim-card glim-stagger-row" id="pairNotice" style="--row-i: 0" hidden>
       <h2 class="glim-section-badge" id="pairNoticeHeading"></h2>
-      <p id="pairNoticeBody" class="aboutText"></p>
-      <div class="fields">
+      <div class="glim-empty">
+        <span class="glim-empty-glyph" id="pairNoticeGlyph"></span>
+        <p class="glim-empty-title" id="pairNoticeTitle"></p>
+      </div>
+      <div class="glim-empty-foot">
         <button id="pairNoticeOpen" class="glim-btn-subtle" type="button"></button>
       </div>
     </section>

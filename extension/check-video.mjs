@@ -673,6 +673,7 @@ function loadBackground(chrome) {
   // The page cannot read whether this browser joined a group, so the labels
   // say it, with the words the menu shows when it has not.
   ctx.readPhrase = async () => 'words';
+  ctx.readMovedKeys = async () => null;
   const labels = await vm.runInContext('videoLabels', ctx)();
   if (!labels.mark?.startsWith('<svg')) fail('the button gets no mark to show');
   if (labels.paired !== true) fail(`with a phrase stored the button hears paired ${labels.paired}, want true`);
@@ -680,6 +681,11 @@ function loadBackground(chrome) {
   const unpairedLabels = await vm.runInContext('videoLabels', ctx)();
   if (unpairedLabels.paired !== false) fail(`without a phrase the button hears paired ${unpairedLabels.paired}, want false`);
   for (const k of ['pairTitle', 'pairBody', 'pairOpen']) if (!unpairedLabels[k] || unpairedLabels[k] === k) fail(`the button gets no "${k}" words for a browser without a group`);
+  // A browser that followed its group into a fortress holds keys and no words.
+  ctx.readMovedKeys = async () => ({ groupKey: 'a'.repeat(64), frameKey: 'b'.repeat(64), peerAuthKey: 'c'.repeat(64) });
+  const followedLabels = await vm.runInContext('videoLabels', ctx)();
+  if (followedLabels.paired !== true) fail(`a browser that followed its group into a fortress hears paired ${followedLabels.paired}, want true`);
+  ctx.readMovedKeys = async () => null;
   ctx.readPhrase = async () => 'words';
   if (Object.keys(labels.parts ?? {}).join() !== 'video,audio,subtitle,thumbnail,description') fail('the button gets no name for every part');
 
@@ -879,6 +885,31 @@ function loadBackground(chrome) {
   ctx.withGroup = async () => { asked++; return null; };
   await vm.runInContext('videoCheck', ctx)('https://www.clips.example.org/watch/7', { href: 'https://www.clips.example.org/watch/7' });
   if (!asked) fail('with all other sites off a page of an added site is not checked');
+
+  const posted = [];
+  ctx.withGroup = async (work) => work({
+    siblings: [{ instanceId: 'inst-1' }],
+    call: async (target, method, path) => {
+      posted.push(`${method} ${path}`);
+      return { status: 200, body: '{"tasks":[{"id":"a"}],"listed":[]}' };
+    },
+  });
+  const page = 'https://www.clips.example.org/watch/7';
+  const sent = await vm.runInContext('sendVideo', ctx)(page, { href: page, pick: { parts: ['video'] } });
+  if (sent?.result !== 'sent' || !posted.includes('POST /api/links')) fail(`with all other sites off a click on an added site answers ${JSON.stringify(sent)} and sends ${JSON.stringify(posted)}, want the video sent`);
+}
+
+// A site added while the access to all websites is already there runs at
+// once, and the button is registered on it without anything else changing.
+{
+  const store = makeStore({ videoButtonHidden: ['other'] });
+  const { chrome, live } = makeChrome(store);
+  const ctx = loadBackground(chrome);
+  await vm.runInContext('applyVideoButton', ctx)();
+  await store.local.set({ videoCustomSites: ['example.net'] });
+  await settle();
+  const matches = live.get('video-button')?.matches ?? [];
+  if (!matches.includes('*://example.net/*')) fail(`a site added with the access already there is not registered: the button runs on ${matches.join(', ')}`);
 }
 
 /** A small stand-in for the DOM, enough for the button. */

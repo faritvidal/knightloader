@@ -29,6 +29,10 @@ if (typeof importScripts === 'function') {
   );
 }
 
+// The browser starts this page again and again, many times a day, and each
+// start would speak English until something loaded the chosen language.
+const languageLoaded = loadLanguage().catch(() => {});
+
 const MENU_PAGE = 'knightloader-send-page';
 const MENU_LINK = 'knightloader-send-link';
 const MENU_IMAGE = 'knightloader-send-image';
@@ -197,17 +201,43 @@ let parking = Promise.resolve();
 /**
  * Parks one send for the popup. A Click'n'Load batch that finds another still
  * parked joins it instead of replacing it. A video it replaces has its button
- * waiting, which is called off.
+ * waiting, which is called off. Any other send it replaces has not been seen
+ * yet, so it waits in parkedEarlier for the popup after this one.
  */
 function park(entry) {
   const run = parking.then(async () => {
-    const { pendingSend: held } = await chrome.storage.session.get('pendingSend');
-    const joined =
-      entry.origin === 'cnl' && held?.origin === 'cnl'
-        ? { ...entry, payload: joinCnlBatches(held.payload, entry.payload) }
-        : entry;
+    const { pendingSend: held, parkedEarlier = [] } = await chrome.storage.session.get(['pendingSend', 'parkedEarlier']);
+    if (entry.origin === 'cnl' && held?.origin === 'cnl') {
+      await chrome.storage.session.set({ pendingSend: { ...entry, payload: joinCnlBatches(held.payload, entry.payload) } });
+      return;
+    }
     if (held?.payload?.kind === 'video') answerVideoButton(held.payload, null);
-    await chrome.storage.session.set({ pendingSend: joined });
+    else if (held) parkedEarlier.unshift(held);
+    await chrome.storage.session.set({ pendingSend: entry, parkedEarlier });
+  });
+  parking = run.catch(() => {});
+  return run;
+}
+
+/**
+ * Hands the popup the parked send and clears it in the parking chain, so a
+ * batch parked between a read and a remove is not removed unseen. With `cnl`
+ * it takes only a Click'n'Load batch. A send waiting behind it moves up, and
+ * the badge goes on saying that one waits.
+ */
+function takeParked({ cnl = false } = {}) {
+  const run = parking.then(async () => {
+    const { pendingSend: held, parkedEarlier = [] } = await chrome.storage.session.get(['pendingSend', 'parkedEarlier']);
+    if (!held || (cnl && held.origin !== 'cnl')) return null;
+    const [next, ...rest] = parkedEarlier;
+    if (next) {
+      await chrome.storage.session.set({ pendingSend: next, parkedEarlier: rest });
+      flashBadge('…', '#f1c21b', 'send.waiting', true);
+    } else {
+      await chrome.storage.session.remove(['pendingSend', 'parkedEarlier']);
+      clearBadge();
+    }
+    return held;
   });
   parking = run.catch(() => {});
   return run;
@@ -268,6 +298,7 @@ async function deliver(target, payload) {
           links,
           package: payload.title || '',
           origin: 'cnl',
+          ...(payload.passwords?.length && { passwords: payload.passwords }),
         }),
       ),
     );
@@ -303,6 +334,10 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   }
   if (msg?.type === 'knightloader-clip-refused' && fromPage) {
     void clipRefused();
+  }
+  if (msg?.type === 'knightloader-take-parked' && fromPage) {
+    void takeParked({ cnl: msg.cnl === true }).then(sendResponse, () => sendResponse(null));
+    return true;
   }
   if (msg?.type === 'knightloader-offscreen-ready' && fromPage) {
     void clipState().then(({ on }) => sendResponse({ clip: on }));
@@ -415,12 +450,19 @@ async function handleCnl(msg) {
     notifyCnl('cnl.decodeFailed');
     return;
   }
-  if (links.length === 0) return;
+  if (links.length === 0) {
+    // The page was told the submission went through, so an addcrypted2 that
+    // carried nothing to decode must not vanish without a word. A probe of
+    // /flash/ has no fields at all.
+    if (/\/addcrypted2$/.test(msg.path ?? '')) notifyCnl('cnl.decodeFailed');
+    return;
+  }
 
   // The site's `package` or `source` field names the batch; the page title
   // beats the first link's file name as a fallback.
   const title = f.package || f.source || msg.pageTitle || '';
-  await sendToInstance({ text: links.join('\n'), title }, 'cnl', msg.pageUrl);
+  const passwords = cnlPasswords(f);
+  await sendToInstance({ text: links.join('\n'), title, ...(passwords.length && { passwords }) }, 'cnl', msg.pageUrl);
 }
 
 /**
@@ -542,22 +584,38 @@ function notifyCnl(key) {
  * arrived, an exclamation mark when it did not. A badge needs no
  * `notifications` permission, and the tooltip carries the sentence.
  */
+let badgeReset = 0;
 function flashBadge(mark, colour, key, sticky) {
-  try {
-    chrome.action.setBadgeText({ text: mark });
-    chrome.action.setBadgeBackgroundColor({ color: colour });
-    chrome.action.setTitle({ title: `KnightLoader: ${t(key)}` });
-    // A sticky mark stands for a parked send and stays until the popup takes
-    // it.
-    if (sticky) return;
-    // An empty title restores the manifest's default_title.
-    setTimeout(() => {
+  void languageLoaded.then(() => {
+    // Each mark replaces the one before, and the reset of an earlier mark
+    // would otherwise take a later one with it.
+    clearTimeout(badgeReset);
+    try {
+      chrome.action.setBadgeText({ text: mark });
+      chrome.action.setBadgeBackgroundColor({ color: colour });
+      chrome.action.setTitle({ title: `KnightLoader: ${t(key)}` });
+      // A sticky mark stands for a parked send and stays until the popup takes
+      // it.
+      if (sticky) return;
+      badgeReset = setTimeout(clearBadge, 6000);
+    } catch {
+      // The action API can be missing during startup; the send itself is done.
+    }
+  });
+}
+
+/** Takes the mark off the toolbar icon. An empty title restores the
+ *  manifest's default_title. */
+function clearBadge() {
+  void languageLoaded.then(() => {
+    clearTimeout(badgeReset);
+    try {
       chrome.action.setBadgeText({ text: '' });
       chrome.action.setTitle({ title: '' });
-    }, 6000);
-  } catch {
-    // The action API can be missing during startup; the send itself is done.
-  }
+    } catch {
+      // The action API can be missing during startup.
+    }
+  });
 }
 
 /** The alarm that renews the watch's lease and, in Firefox, wakes the page
@@ -624,6 +682,10 @@ async function stopClipReader() {
   }
   stopClipPoller?.();
   stopClipPoller = null;
+  // The hash only bridges an unload while the watch stays on. Switched on
+  // again, the watch starts like a first start and sends nothing copied
+  // while it was off.
+  await chrome.storage.session.remove('clipSeen').catch(() => {});
 }
 
 function tellOffscreenClip(on) {
@@ -676,19 +738,6 @@ async function renewClipLease() {
     if (stop) await chrome.storage.local.set({ clipWatch: false, clipNotice: 'stopped' });
   } catch {
     // The relay is out of reach; the next alarm tries again.
-  }
-}
-
-/** leaveClipLease takes this browser off the list. The lease may sit with an
- *  instance that was the default before, so every instance is told. */
-async function leaveClipLease() {
-  const id = await clipWatcherId();
-  try {
-    await withGroup(({ siblings, call }) =>
-      Promise.all(siblings.map((s) => call(s.instanceId, 'DELETE', clipWatcherPath(id)).catch(() => null))),
-    );
-  } catch {
-    // The lease runs out by itself.
   }
 }
 
