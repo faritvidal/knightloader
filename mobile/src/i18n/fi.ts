@@ -6,6 +6,7 @@ export const fi: Dict = {
   'qr.cameraPermissionHint': 'QR-koodin skannaamiseen tarvitaan kameran käyttöoikeus.',
   'qr.grantAccess': 'Salli käyttöoikeus',
   'qr.openSettings': 'Avaa asetukset',
+  'qr.cameraFailed': 'Kamera ei käynnistynyt. Voit kirjoittaa sanat itse.',
 
   'connections.addButton': '+ Yhteys',
   'connections.empty': 'Yhtään yhteyttä ei ole vielä tallennettu.',

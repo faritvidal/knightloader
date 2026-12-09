@@ -6,6 +6,7 @@ export const tr: Dict = {
   'qr.cameraPermissionHint': 'QR kodu taramak için kamera erişimi gerekir.',
   'qr.grantAccess': 'Erişime izin ver',
   'qr.openSettings': 'Ayarları aç',
+  'qr.cameraFailed': 'Kamera başlatılamadı. Bunun yerine kelimeleri yazabilirsin.',
 
   'connections.addButton': '+ Bağlantı',
   'connections.empty': 'Henüz kaydedilmiş bir bağlantı yok.',

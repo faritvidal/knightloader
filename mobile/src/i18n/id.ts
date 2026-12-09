@@ -6,6 +6,7 @@ export const id: Dict = {
   'qr.cameraPermissionHint': 'Akses kamera diperlukan untuk memindai kode QR.',
   'qr.grantAccess': 'Izinkan akses',
   'qr.openSettings': 'Buka pengaturan',
+  'qr.cameraFailed': 'Kamera tidak bisa dimulai. Kamu bisa mengetik kata-katanya.',
 
   'connections.addButton': '+ Koneksi',
   'connections.empty': 'Belum ada koneksi yang tersimpan.',

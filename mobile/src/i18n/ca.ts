@@ -6,6 +6,7 @@ export const ca: Dict = {
   'qr.cameraPermissionHint': 'Cal accés a la càmera per escanejar el codi QR.',
   'qr.grantAccess': "Permet l'accés",
   'qr.openSettings': 'Obre la configuració',
+  'qr.cameraFailed': 'La càmera no s’ha pogut iniciar. Pots escriure les paraules.',
 
   'connections.addButton': '+ Connexió',
   'connections.empty': "Encara no s'ha desat cap connexió.",

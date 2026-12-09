@@ -6,6 +6,7 @@ export const cs: Dict = {
   'qr.cameraPermissionHint': 'Ke skenování QR kódu je potřeba přístup ke kameře.',
   'qr.grantAccess': 'Povolit přístup',
   'qr.openSettings': 'Otevřít nastavení',
+  'qr.cameraFailed': 'Kameru se nepodařilo spustit. Slova můžeš napsat ručně.',
 
   'connections.addButton': '+ Připojení',
   'connections.empty': 'Zatím není uloženo žádné připojení.',

@@ -7,6 +7,7 @@ export const en = {
   'qr.cameraPermissionHint': 'Camera access is needed to scan the QR code.',
   'qr.grantAccess': 'Allow access',
   'qr.openSettings': 'Open settings',
+  'qr.cameraFailed': 'The camera would not start. You can type the words instead.',
 
   'connections.addButton': '+ Connection',
   'connections.empty': 'No connection saved yet.',

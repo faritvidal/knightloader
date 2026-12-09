@@ -6,6 +6,7 @@ export const da: Dict = {
   'qr.cameraPermissionHint': 'Kameraadgang er nødvendig for at scanne QR-koden.',
   'qr.grantAccess': 'Tillad adgang',
   'qr.openSettings': 'Åbn indstillinger',
+  'qr.cameraFailed': 'Kameraet kunne ikke starte. Du kan skrive ordene i stedet.',
 
   'connections.addButton': '+ Forbindelse',
   'connections.empty': 'Ingen forbindelse gemt endnu.',

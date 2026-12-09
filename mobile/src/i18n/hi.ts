@@ -6,6 +6,7 @@ export const hi: Dict = {
   'qr.cameraPermissionHint': 'QR कोड स्कैन करने के लिए कैमरे की अनुमति चाहिए।',
   'qr.grantAccess': 'एक्सेस की अनुमति दें',
   'qr.openSettings': 'सेटिंग्स खोलें',
+  'qr.cameraFailed': 'कैमरा शुरू नहीं हुआ। आप शब्द टाइप कर सकते हैं।',
 
   'connections.addButton': '+ कनेक्शन',
   'connections.empty': 'अभी तक कोई कनेक्शन सेव नहीं किया गया है।',

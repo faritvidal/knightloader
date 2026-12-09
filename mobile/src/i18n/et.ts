@@ -6,6 +6,7 @@ export const et: Dict = {
   'qr.cameraPermissionHint': 'QR-koodi skannimiseks on vaja kaamera juurdepääsu.',
   'qr.grantAccess': 'Luba juurdepääs',
   'qr.openSettings': 'Ava seaded',
+  'qr.cameraFailed': 'Kaamera ei käivitunud. Võid sõnad hoopis sisse trükkida.',
 
   'connections.addButton': '+ Ühendus',
   'connections.empty': 'Ühtegi ühendust pole veel salvestatud.',

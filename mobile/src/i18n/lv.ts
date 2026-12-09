@@ -6,6 +6,7 @@ export const lv: Dict = {
   'qr.cameraPermissionHint': 'Lai noskenētu QR kodu, nepieciešama piekļuve kamerai.',
   'qr.grantAccess': 'Atļaut piekļuvi',
   'qr.openSettings': 'Atvērt iestatījumus',
+  'qr.cameraFailed': 'Kamera nepalaidās. Vārdus vari ierakstīt pats.',
 
   'connections.addButton': '+ Savienojums',
   'connections.empty': 'Vēl nav saglabāts neviens savienojums.',

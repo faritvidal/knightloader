@@ -6,6 +6,7 @@ export const sr: Dict = {
   'qr.cameraPermissionHint': 'За скенирање QR кода потребан је приступ камери.',
   'qr.grantAccess': 'Дозволи приступ',
   'qr.openSettings': 'Отвори подешавања',
+  'qr.cameraFailed': 'Камера није покренута. Речи можеш да унесеш ручно.',
 
   'connections.addButton': '+ Веза',
   'connections.empty': 'Још увек није сачувана ниједна веза.',

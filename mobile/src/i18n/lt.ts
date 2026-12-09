@@ -6,6 +6,7 @@ export const lt: Dict = {
   'qr.cameraPermissionHint': 'Norint nuskaityti QR kodą, reikalinga prieiga prie kameros.',
   'qr.grantAccess': 'Leisti prieigą',
   'qr.openSettings': 'Atidaryti nustatymus',
+  'qr.cameraFailed': 'Kamera nepasileido. Žodžius gali įvesti ranka.',
 
   'connections.addButton': '+ Ryšys',
   'connections.empty': 'Kol kas neišsaugotas nė vienas ryšys.',
