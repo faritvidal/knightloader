@@ -689,3 +689,45 @@ func TestATorrentTakesUpItsPlaceHoweverItsFolderIsWritten(t *testing.T) {
 	}
 }
 
+// lateClient runs during between taking its first reading and handing it back,
+// which is when a torrent launched meanwhile is missing from that reading.
+type lateClient struct {
+	torrents.Client
+	during func()
+}
+
+func (c *lateClient) Readings(ctx context.Context) (map[string]torrents.Reading, error) {
+	r, err := c.Client.Readings(ctx)
+	if c.during != nil {
+		c.during()
+		c.during = nil
+	}
+	return r, err
+}
+
+// A torrent launched while a reading of the client was on its way is missing
+// from that reading, which says nothing about whether the client has it.
+func TestATorrentLaunchedDuringAReadingIsNotTakenForGone(t *testing.T) {
+	log := &updateLog{}
+	e, err := New(t.TempDir(), log.add)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = e.Close() })
+	run := &torrentRun{hash: "bb", job: Job{TaskID: "late"}}
+	e.UseTorrents(&lateClient{Client: torrentstest.New(), during: func() {
+		e.mu.Lock()
+		e.runs["late"] = run
+		e.mu.Unlock()
+	}})
+	e.readTorrents()
+
+	if e.runOf("late") != run {
+		t.Error("the engine let go of a torrent it had just launched")
+	}
+	for _, u := range log.snapshot() {
+		if u.Status == core.StatusError {
+			t.Errorf("the torrent launched during the reading failed: %s", u.Err)
+		}
+	}
+}
