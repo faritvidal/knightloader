@@ -607,6 +607,8 @@ export const vi: Dict = {
   'failure.holdsDataFolder.next': 'Hãy chọn trong giao diện web một thư mục không chứa thư mục dữ liệu, rồi thử lại.',
   'failure.debridImport.line': 'Được nhập từ tài khoản debrid, việc mà bản 2.0 không còn làm nữa.',
   'failure.debridImport.next': 'Thêm lại liên kết.',
+  'failure.connectionUnusable.line': 'Tải xuống không thể đi qua {connection}, nên lượt tải này đã dừng thay vì đi ra ngoài mà không có proxy.',
+  'failure.connectionUnusable.next': 'Đổi kết nối này sang SOCKS5 hoặc HTTP trong Kết nối đi ra trên giao diện web, rồi thử lại.',
   'failure.captcha.line': 'Hoster muốn giải một captcha.',
   'failure.captcha.next': 'Trả lời captcha ở màn hình Captcha, hoặc thêm một tài khoản captcha trong giao diện web.',
   'failure.captchaPhone.line': 'Không ai trả lời Cloudflare Turnstile của hoster kịp lúc.',

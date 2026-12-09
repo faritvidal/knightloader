@@ -609,6 +609,8 @@ export const gl: Dict = {
   'failure.holdsDataFolder.next': 'Escolle na interface web un cartafol que non conteña o cartafol de datos e téntao de novo.',
   'failure.debridImport.line': 'Importado da conta debrid, algo que a 2.0 xa non fai.',
   'failure.debridImport.next': 'Engade a ligazón de novo.',
+  'failure.connectionUnusable.line': 'As descargas non poden pasar por {connection}, así que esta detívose en lugar de saír sen o proxy.',
+  'failure.connectionUnusable.next': 'Cambia esta conexión a SOCKS5 ou HTTP en Conexións saíntes na interface web e téntao de novo.',
   'failure.captcha.line': 'O aloxador quere que se resolva un captcha.',
   'failure.captcha.next': 'Responde o captcha na pantalla Captchas, ou engade unha conta de captcha na interface web.',
   'failure.captchaPhone.line': 'Ninguén respondeu a tempo o Cloudflare Turnstile do aloxador.',

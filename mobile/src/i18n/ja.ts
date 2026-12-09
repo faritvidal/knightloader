@@ -596,6 +596,8 @@ export const ja: Dict = {
   'failure.holdsDataFolder.next': 'Web UI でデータフォルダーを含まないフォルダーを選んでから、もう一度お試しください。',
   'failure.debridImport.line': 'debrid アカウントから取り込まれたものです。2.0 ではこの取り込みを行いません。',
   'failure.debridImport.next': 'リンクを追加し直してください。',
+  'failure.connectionUnusable.line': '{connection} ではダウンロードを通せないため、プロキシなしで外に出る代わりにこのダウンロードは停止しました。',
+  'failure.connectionUnusable.next': 'Web UI の「外向き接続」でこの接続を SOCKS5 または HTTP に変更してから、もう一度お試しください。',
   'failure.captcha.line': 'ホスターがキャプチャを解くよう求めています。',
   'failure.captcha.next': '「キャプチャ」の画面で答えるか、Web UI でキャプチャアカウントを追加してください。',
   'failure.captchaPhone.line': 'ホスターの Cloudflare Turnstile に、時間内に誰も答えませんでした。',

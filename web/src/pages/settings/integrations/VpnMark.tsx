@@ -29,6 +29,7 @@ export function VpnStateBadge({ provider: p, t }: { provider: VpnProvider; t: T 
 
 const FAILURE: Record<string, TranslationKey> = {
   'vpn-config-invalid': 'settings.vpn.error.config',
+  'vpn-config-no-dns': 'settings.vpn.error.noDns',
   'vpn-login-refused': 'settings.vpn.error.login',
   'vpn-timeout': 'settings.vpn.error.timeout',
   'vpn-dropped': 'settings.vpn.error.dropped',

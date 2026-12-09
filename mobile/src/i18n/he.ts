@@ -603,6 +603,8 @@ export const he: Dict = {
   'failure.holdsDataFolder.next': 'בחר בממשק האינטרנט תיקייה שאינה מכילה את תיקיית הנתונים, ונסה שוב.',
   'failure.debridImport.line': 'יובא מחשבון ה־debrid, דבר שגרסה 2.0 כבר לא עושה.',
   'failure.debridImport.next': 'הוסף את הקישור שוב.',
+  'failure.connectionUnusable.line': 'הורדות לא יכולות לעבור דרך {connection}, ולכן ההורדה הזו נעצרה במקום לצאת בלי הפרוקסי.',
+  'failure.connectionUnusable.next': 'שנו את החיבור הזה ל-SOCKS5 או HTTP תחת חיבורים יוצאים בממשק האינטרנט, ונסו שוב.',
   'failure.captcha.line': 'המארח רוצה שתפתור קאפצ׳ה.',
   'failure.captcha.next': 'ענה על הקאפצ׳ה במסך „קאפצ׳ות”, או הוסף חשבון קאפצ׳ה בממשק האינטרנט.',
   'failure.captchaPhone.line': 'אף אחד לא ענה בזמן על Cloudflare Turnstile של המארח.',

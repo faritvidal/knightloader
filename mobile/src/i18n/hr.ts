@@ -607,6 +607,8 @@ export const hr: Dict = {
   'failure.holdsDataFolder.next': 'U web sučelju odaberi mapu koja ne sadrži mapu s podacima, pa pokušaj ponovno.',
   'failure.debridImport.line': 'Uvezeno s debrid računa, što 2.0 više ne radi.',
   'failure.debridImport.next': 'Ponovno dodaj poveznicu.',
+  'failure.connectionUnusable.line': 'Preuzimanja ne mogu ići preko {connection}, pa se ovo zaustavilo umjesto da izađe bez proxyja.',
+  'failure.connectionUnusable.next': 'Promijenite ovu vezu u SOCKS5 ili HTTP pod Odlazne veze u web sučelju, zatim pokušajte ponovno.',
   'failure.captcha.line': 'Hoster traži da se riješi captcha.',
   'failure.captcha.next': 'Odgovori na captchu na zaslonu Captche ili dodaj račun captche u web sučelju.',
   'failure.captchaPhone.line': 'Nitko nije na vrijeme odgovorio na hosterov Cloudflare Turnstile.',

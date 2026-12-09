@@ -590,6 +590,8 @@ export const zh: Dict = {
   'failure.holdsDataFolder.next': '请在网页界面中选一个不包含数据文件夹的文件夹，然后再试一次。',
   'failure.debridImport.line': '从 debrid 账户导入，2.0 已不再这样做。',
   'failure.debridImport.next': '请重新添加这个链接。',
+  'failure.connectionUnusable.line': '下载无法通过 {connection}，因此此下载已停止，而不是绕过代理直接连出。',
+  'failure.connectionUnusable.next': '在网页界面的“出站连接”中将此连接改为 SOCKS5 或 HTTP，然后重试。',
   'failure.captcha.line': '网盘要求先完成验证码。',
   'failure.captcha.next': '在“验证码”页面上回答这个验证码，或者在网页界面中添加一个验证码账户。',
   'failure.captchaPhone.line': '网盘的 Cloudflare Turnstile 验证没有人及时回答。',

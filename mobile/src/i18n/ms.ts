@@ -610,6 +610,8 @@ export const ms: Dict = {
   'failure.holdsDataFolder.next': 'Pilih folder yang tidak mengandungi folder data dalam antara muka web, kemudian cuba lagi.',
   'failure.debridImport.line': 'Diimport daripada akaun debrid, sesuatu yang tidak lagi dibuat oleh 2.0.',
   'failure.debridImport.next': 'Tambahkan pautan itu semula.',
+  'failure.connectionUnusable.line': 'Muat turun tidak boleh melalui {connection}, jadi muat turun ini berhenti dan tidak keluar tanpa proksi.',
+  'failure.connectionUnusable.next': 'Tukar sambungan ini kepada SOCKS5 atau HTTP di bawah Sambungan keluar dalam antara muka web, kemudian cuba lagi.',
   'failure.captcha.line': 'Hoster mahu captcha diselesaikan.',
   'failure.captcha.next': 'Jawab captcha pada skrin Captcha, atau tambah akaun captcha dalam antara muka web.',
   'failure.captchaPhone.line': 'Tiada sesiapa menjawab Cloudflare Turnstile hoster tepat pada masanya.',

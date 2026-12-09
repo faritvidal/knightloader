@@ -609,6 +609,8 @@ export const ca: Dict = {
   'failure.holdsDataFolder.next': 'Tria a la interfície web una carpeta que no contingui la carpeta de dades i torna-ho a provar.',
   'failure.debridImport.line': 'Importat del compte debrid, cosa que la 2.0 ja no fa.',
   'failure.debridImport.next': 'Torna a afegir l’enllaç.',
+  'failure.connectionUnusable.line': 'Les baixades no poden passar per {connection}, així que aquesta s\'ha aturat en lloc de sortir sense el servidor intermediari.',
+  'failure.connectionUnusable.next': 'Canvia aquesta connexió a SOCKS5 o HTTP a Connexions sortints a la interfície web, i torna-ho a provar.',
   'failure.captcha.line': 'L’allotjador vol que es resolgui un captcha.',
   'failure.captcha.next': 'Respon el captcha a la pantalla Captchas, o afegeix un compte de captcha a la interfície web.',
   'failure.captchaPhone.line': 'Ningú no ha respost a temps el Cloudflare Turnstile de l’allotjador.',

@@ -610,6 +610,8 @@ export const eu: Dict = {
   'failure.holdsDataFolder.next': 'Aukeratu web-interfazean datuen karpeta barnean ez duen karpeta bat, eta saiatu berriro.',
   'failure.debridImport.line': 'Debrid kontutik inportatua, eta 2.0k ez du hori egiten jada.',
   'failure.debridImport.next': 'Gehitu esteka berriro.',
+  'failure.connectionUnusable.line': 'Deskargak ezin dira {connection} bidez joan, beraz hau gelditu egin da proxyrik gabe irten beharrean.',
+  'failure.connectionUnusable.next': 'Aldatu konexio hau SOCKS5 edo HTTP gisa web interfazeko Irteerako konexioak atalean, eta saiatu berriro.',
   'failure.captcha.line': 'Ostalariak captcha bat ebaztea nahi du.',
   'failure.captcha.next': 'Erantzun captchari Captchak pantailan, edo gehitu captcha kontu bat web-interfazean.',
   'failure.captchaPhone.line': 'Inork ez dio garaiz erantzun ostalariaren Cloudflare Turnstile-ari.',

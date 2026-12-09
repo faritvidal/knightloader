@@ -581,6 +581,8 @@ export const en = {
   'failure.holdsDataFolder.next': 'Choose a folder that does not contain the data folder in the web UI, then try again.',
   'failure.debridImport.line': 'Imported from the debrid account, which 2.0 no longer does.',
   'failure.debridImport.next': 'Add the link again.',
+  'failure.connectionUnusable.line': 'Downloads cannot go through {connection}, so this one stopped instead of going out without the proxy.',
+  'failure.connectionUnusable.next': 'Change this connection to SOCKS5 or HTTP under Outbound connections in the web UI, then try again.',
   'failure.captcha.line': 'The host wants a captcha solved.',
   'failure.captcha.next': 'Answer the captcha on the Captchas screen, or add a captcha account in the web UI.',
   'failure.captchaPhone.line': 'Nobody answered the host\'s Cloudflare Turnstile in time.',

@@ -607,6 +607,8 @@ export const lv: Dict = {
   'failure.holdsDataFolder.next': 'Tīmekļa saskarnē izvēlies mapi, kurā nav datu mapes, un mēģini vēlreiz.',
   'failure.debridImport.line': 'Importēts no debrid konta, ko 2.0 vairs nedara.',
   'failure.debridImport.next': 'Pievieno saiti vēlreiz.',
+  'failure.connectionUnusable.line': 'Lejupielādes nevar iet caur {connection}, tāpēc šī apstājās, nevis izgāja bez starpniekservera.',
+  'failure.connectionUnusable.next': 'Pārslēdziet šo savienojumu uz SOCKS5 vai HTTP tīmekļa saskarnes sadaļā Izejošie savienojumi, tad mēģiniet vēlreiz.',
   'failure.captcha.line': 'Glabātājs grib, lai atrisina captcha.',
   'failure.captcha.next': 'Atbildi uz captcha ekrānā Captcha vai pievieno captcha kontu tīmekļa saskarnē.',
   'failure.captchaPhone.line': 'Neviens laikus neatbildēja uz glabātāja Cloudflare Turnstile.',

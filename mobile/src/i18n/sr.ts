@@ -607,6 +607,8 @@ export const sr: Dict = {
   'failure.holdsDataFolder.next': 'У веб интерфејсу изабери фасциклу која не садржи фасциклу са подацима, па покушај поново.',
   'failure.debridImport.line': 'Увезено са debrid налога, што 2.0 више не ради.',
   'failure.debridImport.next': 'Поново додај везу.',
+  'failure.connectionUnusable.line': 'Преузимања не могу да иду преко {connection}, па се ово зауставило уместо да изађе без проксија.',
+  'failure.connectionUnusable.next': 'Промените ову везу у SOCKS5 или HTTP под Одлазне везе у веб интерфејсу, па покушајте поново.',
   'failure.captcha.line': 'Хостер тражи да се реши captcha.',
   'failure.captcha.next': 'Одговори на captcha на екрану Captcha или додај captcha налог у веб интерфејсу.',
   'failure.captchaPhone.line': 'Нико није на време одговорио на Cloudflare Turnstile хостера.',

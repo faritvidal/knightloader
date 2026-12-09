@@ -607,6 +607,8 @@ export const hi: Dict = {
   'failure.holdsDataFolder.next': 'वेब यूज़र इंटरफ़ेस में ऐसा फ़ोल्डर चुनें जिसमें डेटा फ़ोल्डर न हो, फिर दोबारा कोशिश करें।',
   'failure.debridImport.line': 'debrid खाते से आयात किया गया, जो 2.0 अब नहीं करता।',
   'failure.debridImport.next': 'लिंक फिर से जोड़ें।',
+  'failure.connectionUnusable.line': 'डाउनलोड {connection} से होकर नहीं जा सकते, इसलिए यह डाउनलोड प्रॉक्सी के बिना बाहर जाने के बजाय रुक गया।',
+  'failure.connectionUnusable.next': 'वेब इंटरफ़ेस में बाहर जाने वाले कनेक्शन के अंतर्गत इस कनेक्शन को SOCKS5 या HTTP पर बदलें, फिर दोबारा कोशिश करें।',
   'failure.captcha.line': 'होस्टर चाहता है कि एक कैप्चा हल किया जाए।',
   'failure.captcha.next': 'कैप्चा स्क्रीन पर कैप्चा का जवाब दें, या वेब यूज़र इंटरफ़ेस में कोई कैप्चा खाता जोड़ें।',
   'failure.captchaPhone.line': 'होस्टर के Cloudflare Turnstile का किसी ने समय पर जवाब नहीं दिया।',

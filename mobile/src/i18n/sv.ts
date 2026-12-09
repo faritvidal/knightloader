@@ -608,6 +608,8 @@ export const sv: Dict = {
   'failure.holdsDataFolder.next': 'Välj i webbgränssnittet en mapp som inte innehåller datamappen och försök igen.',
   'failure.debridImport.line': 'Importerad från debrid-kontot, vilket 2.0 inte längre gör.',
   'failure.debridImport.next': 'Lägg till länken igen.',
+  'failure.connectionUnusable.line': 'Nedladdningar kan inte gå genom {connection}, så den här stoppades i stället för att gå ut utan proxyn.',
+  'failure.connectionUnusable.next': 'Ändra den här anslutningen till SOCKS5 eller HTTP under Utgående anslutningar i webbgränssnittet och försök igen.',
   'failure.captcha.line': 'Värden vill att en captcha löses.',
   'failure.captcha.next': 'Besvara captchan på skärmen Captchor, eller lägg till ett captcha-konto i webbgränssnittet.',
   'failure.captchaPhone.line': 'Ingen besvarade värdens Cloudflare Turnstile i tid.',

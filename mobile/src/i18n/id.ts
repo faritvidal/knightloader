@@ -608,6 +608,8 @@ export const id: Dict = {
   'failure.holdsDataFolder.next': 'Pilih folder yang tidak memuat folder data di antarmuka web, lalu coba lagi.',
   'failure.debridImport.line': 'Diimpor dari akun debrid, yang tidak lagi dilakukan 2.0.',
   'failure.debridImport.next': 'Tambahkan tautannya lagi.',
+  'failure.connectionUnusable.line': 'Unduhan tidak bisa melewati {connection}, jadi unduhan ini berhenti alih-alih keluar tanpa proxy.',
+  'failure.connectionUnusable.next': 'Ubah koneksi ini ke SOCKS5 atau HTTP di Koneksi keluar pada antarmuka web, lalu coba lagi.',
   'failure.captcha.line': 'Hoster ingin captcha dipecahkan.',
   'failure.captcha.next': 'Jawab captcha di layar Captcha, atau tambahkan akun captcha di antarmuka web.',
   'failure.captchaPhone.line': 'Tidak ada yang menjawab Cloudflare Turnstile dari hoster tepat waktu.',

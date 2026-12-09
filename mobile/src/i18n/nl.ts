@@ -609,6 +609,8 @@ export const nl: Dict = {
   'failure.holdsDataFolder.next': 'Kies in de webinterface een map waar de datamap niet in staat en probeer het opnieuw.',
   'failure.debridImport.line': 'Geïmporteerd uit het debrid-account, wat 2.0 niet meer doet.',
   'failure.debridImport.next': 'Voeg de link opnieuw toe.',
+  'failure.connectionUnusable.line': 'Downloads kunnen niet via {connection}, dus deze is gestopt in plaats van zonder de proxy naar buiten te gaan.',
+  'failure.connectionUnusable.next': 'Zet deze verbinding in de webinterface onder Uitgaande verbindingen op SOCKS5 of HTTP en probeer het opnieuw.',
   'failure.captcha.line': 'De hoster wil dat er een captcha wordt opgelost.',
   'failure.captcha.next': 'Beantwoord de captcha op het scherm Captcha’s, of voeg een captcha-account toe in de webinterface.',
   'failure.captchaPhone.line': 'Niemand heeft de Cloudflare Turnstile van de hoster op tijd beantwoord.',

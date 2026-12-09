@@ -609,6 +609,8 @@ export const it: Dict = {
   'failure.holdsDataFolder.next': 'Scegli nell’interfaccia web una cartella che non contenga la cartella dei dati, poi riprova.',
   'failure.debridImport.line': 'Importato dall’account debrid, cosa che la 2.0 non fa più.',
   'failure.debridImport.next': 'Aggiungi di nuovo il link.',
+  'failure.connectionUnusable.line': 'I download non possono passare per {connection}, quindi questo si è fermato invece di uscire senza il proxy.',
+  'failure.connectionUnusable.next': 'Imposta questa connessione su SOCKS5 o HTTP in Connessioni in uscita nell\'interfaccia web, poi riprova.',
   'failure.captcha.line': 'L’hoster vuole che venga risolto un captcha.',
   'failure.captcha.next': 'Rispondi al captcha nella schermata Captcha, oppure aggiungi un account captcha nell’interfaccia web.',
   'failure.captchaPhone.line': 'Nessuno ha risposto in tempo al Cloudflare Turnstile dell’hoster.',

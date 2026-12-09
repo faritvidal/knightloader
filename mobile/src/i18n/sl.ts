@@ -607,6 +607,8 @@ export const sl: Dict = {
   'failure.holdsDataFolder.next': 'V spletnem vmesniku izberi mapo, ki ne vsebuje mape s podatki, in poskusi znova.',
   'failure.debridImport.line': 'Uvoženo z računa debrid, česar 2.0 ne počne več.',
   'failure.debridImport.next': 'Znova dodaj povezavo.',
+  'failure.connectionUnusable.line': 'Prenosi ne morejo iti prek {connection}, zato se je ta ustavil, namesto da bi šel ven brez posredniškega strežnika.',
+  'failure.connectionUnusable.next': 'To povezavo pod Odhodne povezave v spletnem vmesniku preklopite na SOCKS5 ali HTTP, nato poskusite znova.',
   'failure.captcha.line': 'Gostitelj zahteva rešeno captcho.',
   'failure.captcha.next': 'Odgovori na captcho na zaslonu Captche ali dodaj račun captch v spletnem vmesniku.',
   'failure.captchaPhone.line': 'Na gostiteljev Cloudflare Turnstile ni nihče pravočasno odgovoril.',

@@ -607,6 +607,8 @@ export const fi: Dict = {
   'failure.holdsDataFolder.next': 'Valitse verkkokäyttöliittymässä kansio, joka ei sisällä datakansiota, ja yritä uudelleen.',
   'failure.debridImport.line': 'Tuotu debrid-tililtä, mitä 2.0 ei enää tee.',
   'failure.debridImport.next': 'Lisää linkki uudelleen.',
+  'failure.connectionUnusable.line': 'Lataukset eivät voi kulkea yhteyden {connection} kautta, joten tämä pysähtyi sen sijaan, että se olisi lähtenyt ilman välityspalvelinta.',
+  'failure.connectionUnusable.next': 'Vaihda tämä yhteys verkkokäyttöliittymän kohdassa Lähtevät yhteydet SOCKS5- tai HTTP-tyyppiseksi ja yritä uudelleen.',
   'failure.captcha.line': 'Hosteri haluaa, että captcha ratkaistaan.',
   'failure.captcha.next': 'Vastaa captchaan Captchat-näkymässä tai lisää captcha-tili verkkokäyttöliittymässä.',
   'failure.captchaPhone.line': 'Kukaan ei vastannut hosterin Cloudflare Turnstileen ajoissa.',

@@ -42,6 +42,7 @@ const WORDS: Record<string, Words> = {
   dataFolder: { line: 'failure.dataFolder.line', next: 'failure.dataFolder.next' },
   holdsDataFolder: { line: 'failure.holdsDataFolder.line', next: 'failure.holdsDataFolder.next' },
   debridImport: { line: 'failure.debridImport.line', next: 'failure.debridImport.next' },
+  connectionUnusable: { line: 'failure.connectionUnusable.line', next: 'failure.connectionUnusable.next' },
   captcha: { line: 'failure.captcha.line', next: 'failure.captcha.next' },
   captchaPhone: { line: 'failure.captchaPhone.line', next: 'failure.captchaPhone.next' },
   jdCaptcha: { line: 'failure.jdCaptcha.line', next: 'failure.jdCaptcha.next' },

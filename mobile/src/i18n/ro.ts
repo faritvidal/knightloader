@@ -608,6 +608,8 @@ export const ro: Dict = {
   'failure.holdsDataFolder.next': 'Alege în interfața web un dosar care nu conține dosarul de date, apoi încearcă din nou.',
   'failure.debridImport.line': 'Importat din contul debrid, lucru pe care 2.0 nu îl mai face.',
   'failure.debridImport.next': 'Adaugă linkul din nou.',
+  'failure.connectionUnusable.line': 'Descărcările nu pot trece prin {connection}, așa că aceasta s-a oprit în loc să iasă fără proxy.',
+  'failure.connectionUnusable.next': 'Schimbă această conexiune în SOCKS5 sau HTTP la Conexiuni de ieșire în interfața web, apoi încearcă din nou.',
   'failure.captcha.line': 'Hosterul vrea să fie rezolvat un captcha.',
   'failure.captcha.next': 'Răspunde la captcha pe ecranul Captcha-uri sau adaugă un cont de captcha în interfața web.',
   'failure.captchaPhone.line': 'Nimeni nu a răspuns la timp la Cloudflare Turnstile-ul hosterului.',
