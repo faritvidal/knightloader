@@ -23,6 +23,7 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/apitoken"
 	"github.com/junkerderprovinz/knightloader/internal/app"
 	"github.com/junkerderprovinz/knightloader/internal/buildinfo"
+	"github.com/junkerderprovinz/knightloader/internal/core"
 	"github.com/junkerderprovinz/knightloader/internal/hub"
 	"github.com/junkerderprovinz/knightloader/web"
 	"github.com/junkerderprovinz/parleyport/kit/group"
@@ -258,23 +259,22 @@ func OpenStream(a *app.App, c hub.Conn) { openStream(a, c, false) }
 // openStream is OpenStream for a stream that gets only the redacted form of
 // what the settings hide and of the tasks' credentials when restricted is set.
 func openStream(a *app.App, c hub.Conn, restricted bool) {
-	if restricted {
-		a.Hub.AddRestricted(c)
-	} else {
-		a.Hub.Add(c)
-	}
-	// Queued through the hub rather than written to the socket, so a task
-	// event sent after Add cannot overtake the older snapshot. The activity
-	// snapshot gives a reconnecting client the current counters instead of
-	// whatever its last broadcast said.
-	tasks := a.Tasks()
-	if restricted {
-		for i, t := range tasks {
-			shown := t.WithoutCredentials()
-			tasks[i] = &shown
+	// Queued through the hub rather than written to the socket, and while no
+	// task change goes out, so no change reaches the stream ahead of the
+	// snapshot it is missing from. The activity snapshot gives a reconnecting
+	// client the current counters instead of whatever its last broadcast said.
+	a.WithTasks(func(tasks []*core.Task) {
+		if restricted {
+			a.Hub.AddRestricted(c)
+			for i, t := range tasks {
+				shown := t.WithoutCredentials()
+				tasks[i] = &shown
+			}
+		} else {
+			a.Hub.Add(c)
 		}
-	}
-	a.Hub.SendTo(c, "snapshot", tasks)
+		a.Hub.SendTo(c, "snapshot", tasks)
+	})
 	a.Hub.SendTo(c, "activitySnapshot", a.ActivitySnapshot())
 }
 
