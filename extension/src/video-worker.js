@@ -107,7 +107,7 @@ async function videoLabels() {
     pairTitle: t('common.pairTitle'),
     pairBody: t('video.pairBody'),
     pairOpen: t('common.pairOpen'),
-    paired: (await readPhrase()) !== '',
+    paired: await inGroup(),
     mark: videoMarkSvg,
     dir: LANGUAGES.find((l) => l.code === currentLanguage())?.rtl ? 'rtl' : 'ltr',
     lang: currentLanguage(),

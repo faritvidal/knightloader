@@ -13,7 +13,7 @@ async function renderSignIns() {
 
 /** The notice, or a line for each site KnightLoader has a sign-in for, or nothing. */
 async function signInNodes() {
-  if (!(await readPhrase())) return [];
+  if (!(await inGroup())) return [];
   const state = await signinState();
   if (!state.wanted || state.sites.length === 0) return [];
   if (!state.on) return [askNotice(state.sites)];

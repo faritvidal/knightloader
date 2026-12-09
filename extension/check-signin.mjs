@@ -248,6 +248,73 @@ const sentSummary = (sent) => sent.map((s) => `${s.id}:${s.path.split('/')[3]}:$
   const back = plain(removed).flatMap((p) => p.permissions ?? []);
   if (back.includes('cookies')) fail(`switching taking over off gave back ${back}, want the cookies kept for the sign-ins`);
 }
+{
+  // Turning off keeps a site the video button runs on, which asked for the
+  // same origin.
+  const vimeo = { id: 'vimeo', name: 'Vimeo', host: 'vimeo.com', loginUrl: 'https://vimeo.com/log_in', domains: ['vimeo.com'], signIn: ['vimeo'], waiting: false };
+  const { chrome, removed, have } = makeChrome({
+    granted: ['cookies'],
+    origins: ['https://vimeo.com/*', 'https://*.vimeo.com/*', 'https://patreon.com/*', 'https://*.patreon.com/*'],
+    storage: { signinEnabled: true, signinSites: [patreon, vimeo], videoButtonHidden: ['other'] },
+  });
+  const ctx = load(chrome);
+  await fn(ctx, 'releaseSignins')();
+  const back = plain(removed).flatMap((p) => p.origins ?? []);
+  if (back.some((o) => o.includes('vimeo'))) fail(`turning sign-ins off gave back ${back}, which takes the video button off Vimeo`);
+  if (!have.origins.has('https://vimeo.com/*')) fail('turning sign-ins off took the video button\'s access to Vimeo');
+  if (!back.includes('https://patreon.com/*')) fail(`turning sign-ins off gave back ${back}, want Patreon's origins`);
+}
+{
+  // A browser that followed its group into a fortress holds keys and no
+  // words, and is in the group all the same.
+  const { chrome } = makeChrome();
+  let asked = 0;
+  chrome.runtime.sendMessage = async (m) => void (m?.type === 'knightloader-signins' && asked++);
+  const ctx = load(chrome);
+  ctx.readPhrase = async () => '';
+  ctx.readMovedKeys = async () => ({ groupKey: 'a'.repeat(64), frameKey: 'b'.repeat(64), peerAuthKey: 'c'.repeat(64) });
+  await fn(ctx, 'learnSignInSites')();
+  if (asked !== 1) fail('a browser that followed its group into a fortress never asks for the sites to pass sign-ins on for');
+}
+
+/** A page's elements by id, enough for the sign-in parts of the settings and the popup. */
+function signinPage() {
+  const els = new Map();
+  const node = () => ({
+    hidden: false, textContent: '', attrs: {}, children: [],
+    setAttribute(k, v) { this.attrs[k] = String(v); }, getAttribute(k) { return this.attrs[k] ?? null; },
+    addEventListener() {}, scrollIntoView() {}, append(...n) { this.children.push(...n); },
+    replaceChildren(...n) { this.children = n; },
+  });
+  const document = {
+    getElementById: (id) => els.get(id) ?? els.set(id, node()).get(id),
+    createElement: () => node(),
+  };
+  return { document, el: (id) => document.getElementById(id) };
+}
+
+for (const [file, shows] of [
+  ['options-signin.js', (el) => !el('signinRow').hidden],
+  ['popup-signin.js', (el) => !el('signIns').hidden],
+]) {
+  const page = signinPage();
+  const ctx = vm.createContext({
+    document: page.document,
+    chrome: {
+      permissions: { onAdded: event(), onRemoved: event() },
+      storage: { onChanged: event(), local: { get: async () => ({ signinHanded: { a: { patreon: { account: 'Jane Doe' } } } }) } },
+      runtime: { sendMessage: async () => {}, openOptionsPage() {} },
+    },
+    t: (k) => k, rowLabel() {}, shake() {}, siteNames: () => 'Patreon', loadLanguage: async () => {}, learnSignInSites: async () => {},
+    signinState: async () => ({ wanted: true, on: true, sites: [patreon] }),
+    readPhrase: async () => '',
+    readMovedKeys: async () => ({ groupKey: 'a'.repeat(64) }),
+    inGroup: async () => true,
+  });
+  vm.runInContext(readFileSync(join(here, 'src', file), 'utf8'), ctx, { filename: file });
+  await new Promise((r) => setTimeout(r, 10));
+  if (!shows(page.el)) fail(`${file}: a browser that followed its group into a fortress shows nothing about passing sign-ins on, though they still go`);
+}
 
 const signedIn = () => makeChrome({ granted: ['cookies'], origins: ['https://patreon.com/*', 'https://*.patreon.com/*'], storage: { signinEnabled: true }, stores: { 'firefox-default': [cookie({}), tracker, stray] } });
 

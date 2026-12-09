@@ -89,7 +89,7 @@ async function storedSites() {
  * phrase went in before an instance let this browser into the group.
  */
 async function learnSignInSites() {
-  if ((await storedSites()).length > 0 || !(await readPhrase())) return;
+  if ((await storedSites()).length > 0 || !(await inGroup())) return;
   chrome.runtime.sendMessage({ type: 'knightloader-signins' }).catch(() => {});
 }
 
@@ -124,12 +124,20 @@ async function requestSignins(sites) {
   return granted;
 }
 
-/** Switches passing sign-ins on off and gives back the sites' domains, and the cookies unless another feature reads them. */
+/**
+ * Switches passing sign-ins on off and gives back the sites' domains, and the
+ * cookies unless another feature reads them. A domain the video button runs
+ * on stays, since the button asked for the same or an overlapping origin and
+ * giving the sign-in's back would take the button's access with it.
+ */
 async function releaseSignins() {
   await chrome.storage.local.set({ signinEnabled: false });
-  const [takeover, media, sites] = await Promise.all([takeoverState(), mediaState(), storedSites()]);
+  const [takeover, media, sites, video] = await Promise.all([takeoverState(), mediaState(), storedSites(), videoButtonState()]);
   const permissions = takeover.on || media.on ? [] : ['cookies'];
-  await chrome.permissions.remove({ permissions, origins: signinAccess(sites).origins }).catch(() => false);
+  const videoHosts = videoAccess(video.running).origins.map((o) => o.match(/^[^:]+:\/\/(?:\*\.)?([^/]+)\//)?.[1]).filter(Boolean);
+  const shared = (d) => videoHosts.some((h) => h === d || h.endsWith(`.${d}`) || d.endsWith(`.${h}`));
+  const given = sites.map((s) => ({ ...s, domains: s.domains.filter((d) => !shared(d)) }));
+  await chrome.permissions.remove({ permissions, origins: signinAccess(given).origins }).catch(() => false);
 }
 
 /** Chrome keeps incognito cookies in store "1", Firefox in "firefox-private". */
