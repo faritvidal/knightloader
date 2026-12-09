@@ -15,15 +15,14 @@ const TONE: Record<Tone, string> = {
   run: 'bg-accentSoft text-accentInk',
 };
 
-/** StatePill says in a word or two where something stands. `tip` holds the
- *  sentence behind the word. */
+/** StatePill says in a word or two where something stands, by its wash and
+ *  ink alone. `tip` holds the sentence behind the word. */
 export function StatePill({ label, tone, tip }: { label: string; tone: Tone; tip?: string }) {
   return (
     <span
       className={`inline-flex h-[22px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[min(6px,var(--radius-pill))] px-[9px]
         text-xs font-semibold ${TONE[tone]}`}
     >
-      {tone === 'run' && <span aria-hidden="true" className="glim-live h-1.5 w-1.5 rounded-full bg-current" />}
       {label}
       {tip && <InfoBubble tip={tip} onColor />}
     </span>
