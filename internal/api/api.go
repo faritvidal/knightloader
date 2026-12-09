@@ -5,6 +5,7 @@ package api
 
 import (
 	"bytes"
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -241,8 +242,26 @@ func serveWS(a *app.App, w http.ResponseWriter, r *http.Request) {
 		a.Hub.Remove(c)
 		c.CloseNow()
 	}()
+	ctx, cancel := context.WithCancel(r.Context())
+	defer cancel()
+	go func() {
+		t := time.NewTicker(streamRecheck)
+		defer t.Stop()
+		for {
+			select {
+			case <-t.C:
+				if !stillAdmitted(a, r) {
+					a.Hub.Remove(c)
+					c.Close(websocket.StatusPolicyViolation, "unauthorized")
+					return
+				}
+			case <-ctx.Done():
+				return
+			}
+		}
+	}()
 	for {
-		_, data, err := c.Read(r.Context())
+		_, data, err := c.Read(ctx)
 		if err != nil {
 			return
 		}
