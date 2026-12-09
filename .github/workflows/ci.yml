@@ -158,16 +158,18 @@ jobs:
               - 'web/src/lib/clipboardWatch.cases.json'
               - '.github/workflows/ci.yml'
             # check-docs-claims.mjs checks the documents against the sources,
-            # so Go and web changes can falsify a claim too. desktop/go.mod is
-            # listed because the check compares its Wails version with the
-            # README, and **/*.go does not match a go.mod. The two workflows
-            # say which images and desktop bundles a release builds.
+            # so Go and web changes can falsify a claim too. The two go.mod
+            # files are listed because the check compares the Go and Wails
+            # versions with the README, and **/*.go does not match a go.mod.
+            # The two workflows say which images and desktop bundles a release
+            # builds.
             docs:
               - 'README.md'
               - 'docs/**'
               - 'mkdocs.yml'
               - 'check-docs-claims.mjs'
               - '**/*.go'
+              - 'go.mod'
               - 'desktop/go.mod'
               - 'Dockerfile'
               - '.github/workflows/release.yml'
