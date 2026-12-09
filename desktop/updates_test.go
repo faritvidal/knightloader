@@ -19,6 +19,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/junkerderprovinz/knightloader/internal/buildinfo"
 	"github.com/junkerderprovinz/knightloader/internal/update"
 )
 
@@ -340,5 +341,36 @@ func TestAProgramStartedFromAnotherAppImageUpdatesItself(t *testing.T) {
 	}
 	if got := up.u.Assets["linux/amd64"]; got != "knightloader-linux-amd64.zip" {
 		t.Errorf("the update downloads %q on linux/amd64, want the zip", got)
+	}
+}
+
+// A version the daily check put in place outranks an Update now that failed
+// earlier, so the card offers Restart.
+func TestAnUpdateInPlaceReplacesAnEarlierFailure(t *testing.T) {
+	files := map[string][]byte{"knightloader-test.zip": zippedProgram("new program")}
+	srv := fakeGitHub(t, "v1.4.0", files, sumsOf(files))
+	up, _ := testUpdater(t, srv)
+	up.setProgress(update.Progress{State: update.Failed, Error: "dial tcp: no route to host"})
+
+	up.once(context.Background())
+	if got := up.currentProgress(); got.State != update.Ready || got.Version != "1.4.0" {
+		t.Fatalf("the card shows %+v, want 1.4.0 ready for Restart", got)
+	}
+}
+
+func TestAVersionTheTaskPutInPlaceReplacesAnEarlierFailure(t *testing.T) {
+	srv := fakeGitHub(t, "v1.4.0", nil, "")
+	up, installed := testUpdater(t, srv)
+	prevEvery, prevVersion := followEvery, buildinfo.Version
+	t.Cleanup(func() { followEvery, buildinfo.Version = prevEvery, prevVersion })
+	followEvery, buildinfo.Version = time.Millisecond, "v1.3.0"
+	up.setProgress(update.Progress{State: update.Failed, Error: "permission to run it was refused"})
+	*installed = "1.4.0"
+
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	up.follow(ctx)
+	if got := up.currentProgress(); got.State != update.Ready || got.Version != "1.4.0" {
+		t.Fatalf("the card shows %+v, want 1.4.0 ready for Restart", got)
 	}
 }

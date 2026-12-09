@@ -152,8 +152,7 @@ func (up *updater) follow(ctx context.Context) {
 		case <-tick.C:
 		}
 		if v := installedVersion(); update.Newer(v, buildinfo.Version) {
-			up.ready.Store(&v)
-			up.announce(v)
+			up.waiting(v)
 			return
 		}
 	}
@@ -194,9 +193,21 @@ func (up *updater) swap(ctx context.Context) (string, error) {
 		return "", fmt.Errorf("not updating to %s: %w", rel.Version, err)
 	}
 	up.logf("update: %s is in place and starts next time", rel.Version)
-	up.ready.Store(&rel.Version)
-	up.announce(rel.Version)
+	up.waiting(rel.Version)
 	return rel.Version, nil
+}
+
+// waiting records that version starts next time and tells the window. A card
+// still showing an earlier failure offers Restart instead, while one that is
+// downloading settles when its own run ends.
+func (up *updater) waiting(version string) {
+	up.ready.Store(&version)
+	up.progressMu.Lock()
+	if up.progress.State != update.Downloading {
+		up.progress = update.Progress{State: update.Ready, Version: version}
+	}
+	up.progressMu.Unlock()
+	up.announce(version)
 }
 
 // install is the Updates card's Install button: it fetches the newest release
@@ -267,8 +278,7 @@ func (up *updater) installedNewer() (update.Progress, bool) {
 		return update.Progress{}, false
 	}
 	up.logf("update: %s is in place and starts next time", v)
-	up.ready.Store(&v)
-	up.announce(v)
+	up.waiting(v)
 	return update.Progress{State: update.Ready, Version: v}, true
 }
 
