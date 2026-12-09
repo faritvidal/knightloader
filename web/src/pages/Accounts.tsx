@@ -1007,6 +1007,8 @@ function RoutingSection({
   const { t } = useT();
   const { toast } = useToast();
   const [priority, setPriority] = useState<ResolverInfo[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [reload, setReload] = useState(0);
   const [busy, setBusy] = useState(false);
 
   // Re-read whenever the configured services or the switched-on hoster logins
@@ -1014,11 +1016,15 @@ function RoutingSection({
   // is a row of its own.
   useEffect(() => {
     let live = true;
-    void fetchResolverPriority().then((p) => live && setPriority(p));
+    setFailed(false);
+    fetchResolverPriority().then(
+      (p) => live && setPriority(p),
+      () => live && setFailed(true),
+    );
     return () => {
       live = false;
     };
-  }, [signature]);
+  }, [signature, reload]);
 
   const byId = new Map(catalogue.map((s) => [s.id, s]));
   const labelFor = (id: string) => {
@@ -1079,7 +1085,14 @@ function RoutingSection({
 ${t('accounts.routing.orderHintTorrents')}`}
         intro={t('accounts.routing.priorityIntro')}
       >
-        {ids === null ? (
+        {failed && ids === null ? (
+          <ErrorCard
+            nested
+            message={t('common.loadFailed')}
+            retry={() => setReload((n) => n + 1)}
+            retryLabel={t('common.retry')}
+          />
+        ) : ids === null ? (
           <p className="text-sm text-stone-textMuted">{t('common.loading')}</p>
         ) : (
           <div data-new="priority-accounts" className="flex flex-col gap-3">

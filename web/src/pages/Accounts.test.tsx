@@ -939,6 +939,30 @@ it('has no order to set while only the built-in backends and the free hoster cli
   expect(host.textContent).toContain('No account is connected, so there is no order to set yet.');
 });
 
+it('offers to load the download order again when the request for it fails', async () => {
+  let up = false;
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string) => {
+      if (url === '/api/resolvers/priority') {
+        if (!up) return new Response('', { status: 500 });
+        return reply([{ id: 'torbox', prio: 50 }]);
+      }
+      if (url === '/api/accounts/catalogue') return reply(services);
+      if (url === '/api/settings') return reply({ premiumOnly: false });
+      if (url === '/api/features') return reply({ modules: [], pages: [] });
+      return reply([]);
+    }),
+  );
+  await act(async () => root.render(page));
+  const order = card('Download priority order');
+  expect(order.textContent).not.toContain('Loading');
+  expect(order.textContent).toContain('Could not load this.');
+  up = true;
+  await act(async () => [...order.querySelectorAll('button')].find((b) => b.textContent === 'Try again')!.click());
+  expect(host.querySelector('ol[aria-label="Download priority order"]')).not.toBeNull();
+});
+
 it('keeps the place of the hoster clients it leaves out when a row is moved', async () => {
   const saved: unknown[] = [];
   stubPriority(
