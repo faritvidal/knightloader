@@ -22,7 +22,9 @@ const expect = (what, got, want) => {
 };
 
 const discoLoop = compile(theme('discoLoop.ts'), {});
+const accentSource = compile(theme('accentSource.ts'), {});
 const appearance = compile(theme('appearance.ts'), {
+  './accentSource': accentSource,
   './discoLoop': discoLoop,
   './contrast': compile(theme('contrast.ts'), {}),
 });
@@ -38,7 +40,7 @@ function start(stored = {}) {
     'react-native': { useColorScheme: () => 'dark' },
     '@react-native-async-storage/async-storage': { __esModule: true, default: AsyncStorage },
     './appearance': appearance,
-    './accentSource': compile(theme('accentSource.ts'), {}),
+    './accentSource': accentSource,
     './discoLoop': discoLoop,
     './MotionContext': { useMotion: () => ({ chosen: 'subtle', reduced: false }) },
     './systemAccent': { useSystemTones: () => undefined, watchSystemAccent: () => () => {} },

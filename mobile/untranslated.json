@@ -1053,7 +1053,8 @@
       "collector.filtered.origin.cnl",
       "subs.kind.mediathek",
       "subs.mtQuality.hd",
-      "subs.sponsorBlockCard"
+      "subs.sponsorBlockCard",
+      "settings.picker.hex"
     ],
     "bg": [
       "addDownload.placeholder",
@@ -1066,7 +1067,8 @@
       "video.kbps",
       "subs.kind.mediathek",
       "subs.mtQuality.hd",
-      "subs.sponsorBlockCard"
+      "subs.sponsorBlockCard",
+      "settings.picker.hex"
     ],
     "ca": [
       "captcha.screenTitle",
@@ -1090,7 +1092,9 @@
       "subs.kind.mediathek",
       "subs.mtQuality.hd",
       "subs.mtQuality.normal",
-      "subs.sponsorBlockCard"
+      "subs.sponsorBlockCard",
+      "settings.hue.magenta",
+      "settings.picker.hex"
     ],
     "cs": [
       "addDownload.placeholder",
@@ -1110,7 +1114,8 @@
       "subs.mtQuality.hd",
       "subs.video",
       "subs.mediaVideo",
-      "subs.sponsorBlockCard"
+      "subs.sponsorBlockCard",
+      "settings.picker.hex"
     ],
     "da": [
       "downloads.start",
@@ -1156,7 +1161,11 @@
       "subs.sb.sponsor",
       "subs.sb.intro",
       "subs.test",
-      "settings.layout"
+      "settings.layout",
+      "settings.hue.orange",
+      "settings.hue.magenta",
+      "settings.toneStrength.neutral",
+      "settings.picker.hex"
     ],
     "el": [
       "addDownload.placeholder",
@@ -1172,7 +1181,8 @@
       "video.kbps",
       "subs.kind.mediathek",
       "subs.mtQuality.hd",
-      "subs.sponsorBlockCard"
+      "subs.sponsorBlockCard",
+      "settings.picker.hex"
     ],
     "es": [
       "captcha.screenTitle",
@@ -1195,7 +1205,9 @@
       "subs.mtQuality.hd",
       "subs.mtQuality.normal",
       "subs.sponsorBlockCard",
-      "subs.sb.intro"
+      "subs.sb.intro",
+      "settings.hue.magenta",
+      "settings.picker.hex"
     ],
     "et": [
       "addDownload.placeholder",
@@ -1218,7 +1230,9 @@
       "subs.video",
       "subs.mediaVideo",
       "subs.sponsorBlockCard",
-      "subs.sb.sponsor"
+      "subs.sb.sponsor",
+      "settings.hue.magenta",
+      "settings.picker.hex"
     ],
     "eu": [
       "addDownload.placeholder",
@@ -1233,7 +1247,9 @@
       "subs.kind.rss",
       "subs.kind.mediathek",
       "subs.mtQuality.hd",
-      "subs.sponsorBlockCard"
+      "subs.sponsorBlockCard",
+      "settings.hue.magenta",
+      "settings.picker.hex"
     ],
     "fa": [
       "addDownload.placeholder",
@@ -1244,7 +1260,8 @@
       "collector.filtered.origin.cnl",
       "subs.kind.mediathek",
       "subs.mtQuality.hd",
-      "subs.sponsorBlockCard"
+      "subs.sponsorBlockCard",
+      "settings.picker.hex"
     ],
     "fi": [
       "addDownload.placeholder",
@@ -1263,7 +1280,9 @@
       "subs.video",
       "subs.mediaVideo",
       "subs.sponsorBlockCard",
-      "subs.sb.intro"
+      "subs.sb.intro",
+      "settings.hue.magenta",
+      "settings.picker.hex"
     ],
     "fr": [
       "edit.destination",
@@ -1299,7 +1318,10 @@
       "subs.extraDescription",
       "subs.sponsorBlockCard",
       "subs.sb.sponsor",
-      "subs.sb.intro"
+      "subs.sb.intro",
+      "settings.hue.orange",
+      "settings.hue.magenta",
+      "settings.picker.hex"
     ],
     "gl": [
       "captcha.screenTitle",
@@ -1320,7 +1342,8 @@
       "subs.kind.mediathek",
       "subs.mtQuality.hd",
       "subs.mtQuality.normal",
-      "subs.sponsorBlockCard"
+      "subs.sponsorBlockCard",
+      "settings.picker.hex"
     ],
     "he": [
       "addDownload.placeholder",
@@ -1332,7 +1355,8 @@
       "collector.filtered.origin.cnl",
       "subs.kind.mediathek",
       "subs.mtQuality.hd",
-      "subs.sponsorBlockCard"
+      "subs.sponsorBlockCard",
+      "settings.picker.hex"
     ],
     "hi": [
       "addDownload.placeholder",
@@ -1344,7 +1368,8 @@
       "collector.filtered.origin.cnl",
       "subs.kind.mediathek",
       "subs.mtQuality.hd",
-      "subs.sponsorBlockCard"
+      "subs.sponsorBlockCard",
+      "settings.picker.hex"
     ],
     "hr": [
       "addDownload.placeholder",
@@ -1363,7 +1388,9 @@
       "subs.mtQuality.hd",
       "subs.video",
       "subs.mediaVideo",
-      "subs.sponsorBlockCard"
+      "subs.sponsorBlockCard",
+      "settings.hue.magenta",
+      "settings.picker.hex"
     ],
     "hu": [
       "addDownload.placeholder",
@@ -1381,7 +1408,8 @@
       "subs.kind.mediathek",
       "subs.mtQuality.hd",
       "subs.sponsorBlockCard",
-      "subs.sb.intro"
+      "subs.sb.intro",
+      "settings.picker.hex"
     ],
     "id": [
       "edit.folder",
@@ -1411,7 +1439,9 @@
       "subs.mediaVideo",
       "subs.sponsorBlockCard",
       "subs.sb.sponsor",
-      "subs.sb.intro"
+      "subs.sb.intro",
+      "settings.hue.magenta",
+      "settings.picker.hex"
     ],
     "is": [
       "addDownload.placeholder",
@@ -1426,7 +1456,9 @@
       "video.kbps",
       "subs.kind.mediathek",
       "subs.mtQuality.hd",
-      "subs.sponsorBlockCard"
+      "subs.sponsorBlockCard",
+      "settings.hue.magenta",
+      "settings.picker.hex"
     ],
     "it": [
       "addDownload.placeholder",
@@ -1462,7 +1494,9 @@
       "subs.sponsorBlockCard",
       "subs.sb.sponsor",
       "subs.sb.intro",
-      "settings.layout"
+      "settings.layout",
+      "settings.hue.magenta",
+      "settings.picker.hex"
     ],
     "ja": [
       "addDownload.placeholder",
@@ -1474,7 +1508,8 @@
       "video.kbps",
       "subs.kind.mediathek",
       "subs.mtQuality.hd",
-      "subs.sponsorBlockCard"
+      "subs.sponsorBlockCard",
+      "settings.picker.hex"
     ],
     "ko": [
       "addDownload.placeholder",
@@ -1487,7 +1522,8 @@
       "video.kbps",
       "subs.kind.mediathek",
       "subs.mtQuality.hd",
-      "subs.sponsorBlockCard"
+      "subs.sponsorBlockCard",
+      "settings.picker.hex"
     ],
     "lt": [
       "addDownload.placeholder",
@@ -1502,7 +1538,8 @@
       "video.kbps",
       "subs.kind.mediathek",
       "subs.mtQuality.hd",
-      "subs.sponsorBlockCard"
+      "subs.sponsorBlockCard",
+      "settings.picker.hex"
     ],
     "lv": [
       "addDownload.placeholder",
@@ -1523,7 +1560,8 @@
       "subs.mtQuality.hd",
       "subs.video",
       "subs.mediaVideo",
-      "subs.sponsorBlockCard"
+      "subs.sponsorBlockCard",
+      "settings.picker.hex"
     ],
     "ms": [
       "edit.folder",
@@ -1550,7 +1588,10 @@
       "subs.video",
       "subs.mediaVideo",
       "subs.sponsorBlockCard",
-      "subs.sb.intro"
+      "subs.sb.intro",
+      "settings.hue.magenta",
+      "settings.toneStrength.neutral",
+      "settings.picker.hex"
     ],
     "nl": [
       "downloads.tabDownloads",
@@ -1593,7 +1634,9 @@
       "subs.mediaVideo",
       "subs.sponsorBlockCard",
       "subs.sb.sponsor",
-      "subs.sb.intro"
+      "subs.sb.intro",
+      "settings.hue.magenta",
+      "settings.picker.hex"
     ],
     "no": [
       "downloads.start",
@@ -1628,7 +1671,9 @@
       "subs.sponsorBlockCard",
       "subs.sb.sponsor",
       "subs.sb.intro",
-      "subs.test"
+      "subs.test",
+      "settings.hue.magenta",
+      "settings.picker.hex"
     ],
     "pl": [
       "edit.folder",
@@ -1650,7 +1695,9 @@
       "subs.mtQuality.hd",
       "subs.folder",
       "subs.sponsorBlockCard",
-      "subs.sb.sponsor"
+      "subs.sb.sponsor",
+      "settings.hue.magenta",
+      "settings.picker.hex"
     ],
     "pt": [
       "captcha.screenTitle",
@@ -1676,7 +1723,9 @@
       "subs.kind.mediathek",
       "subs.mtQuality.hd",
       "subs.mtQuality.normal",
-      "subs.sponsorBlockCard"
+      "subs.sponsorBlockCard",
+      "settings.hue.magenta",
+      "settings.picker.hex"
     ],
     "ro": [
       "downloads.queueActive",
@@ -1706,7 +1755,9 @@
       "subs.video",
       "subs.mediaVideo",
       "subs.sponsorBlockCard",
-      "subs.sb.sponsor"
+      "subs.sb.sponsor",
+      "settings.hue.magenta",
+      "settings.picker.hex"
     ],
     "ru": [
       "addDownload.placeholder",
@@ -1719,7 +1770,8 @@
       "collector.filtered.origin.cnl",
       "subs.kind.mediathek",
       "subs.mtQuality.hd",
-      "subs.sponsorBlockCard"
+      "subs.sponsorBlockCard",
+      "settings.picker.hex"
     ],
     "sk": [
       "addDownload.placeholder",
@@ -1741,7 +1793,8 @@
       "subs.mtQuality.hd",
       "subs.video",
       "subs.mediaVideo",
-      "subs.sponsorBlockCard"
+      "subs.sponsorBlockCard",
+      "settings.picker.hex"
     ],
     "sl": [
       "addDownload.placeholder",
@@ -1760,7 +1813,9 @@
       "subs.mtQuality.hd",
       "subs.video",
       "subs.mediaVideo",
-      "subs.sponsorBlockCard"
+      "subs.sponsorBlockCard",
+      "settings.hue.magenta",
+      "settings.picker.hex"
     ],
     "sr": [
       "addDownload.placeholder",
@@ -1773,7 +1828,8 @@
       "video.kbps",
       "subs.kind.mediathek",
       "subs.mtQuality.hd",
-      "subs.sponsorBlockCard"
+      "subs.sponsorBlockCard",
+      "settings.picker.hex"
     ],
     "sv": [
       "addDownload.placeholder",
@@ -1808,7 +1864,11 @@
       "subs.sponsorBlockCard",
       "subs.sb.sponsor",
       "subs.sb.intro",
-      "settings.layout"
+      "settings.layout",
+      "settings.hue.orange",
+      "settings.hue.magenta",
+      "settings.toneStrength.neutral",
+      "settings.picker.hex"
     ],
     "th": [
       "addDownload.placeholder",
@@ -1820,7 +1880,8 @@
       "video.kbps",
       "subs.kind.mediathek",
       "subs.mtQuality.hd",
-      "subs.sponsorBlockCard"
+      "subs.sponsorBlockCard",
+      "settings.picker.hex"
     ],
     "tr": [
       "addDownload.placeholder",
@@ -1840,7 +1901,8 @@
       "subs.video",
       "subs.mediaVideo",
       "subs.sponsorBlockCard",
-      "subs.sb.sponsor"
+      "subs.sb.sponsor",
+      "settings.picker.hex"
     ],
     "uk": [
       "addDownload.placeholder",
@@ -1852,7 +1914,8 @@
       "collector.filtered.origin.cnl",
       "subs.kind.mediathek",
       "subs.mtQuality.hd",
-      "subs.sponsorBlockCard"
+      "subs.sponsorBlockCard",
+      "settings.picker.hex"
     ],
     "vi": [
       "addDownload.placeholder",
@@ -1873,7 +1936,8 @@
       "subs.mtQuality.hd",
       "subs.video",
       "subs.mediaVideo",
-      "subs.sponsorBlockCard"
+      "subs.sponsorBlockCard",
+      "settings.picker.hex"
     ],
     "zh": [
       "addDownload.placeholder",
@@ -1886,7 +1950,8 @@
       "subs.kind.rss",
       "subs.kind.mediathek",
       "subs.mtQuality.hd",
-      "subs.sponsorBlockCard"
+      "subs.sponsorBlockCard",
+      "settings.picker.hex"
     ]
   }
 }

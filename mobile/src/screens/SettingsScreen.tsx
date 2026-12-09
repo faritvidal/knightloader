@@ -14,14 +14,13 @@ import { useAppearance } from '../theme/AppearanceContext';
 import { useConfirm, useMotion, useShake } from '../theme/MotionContext';
 import { MOTION_LEVELS, stormTap, type Motion } from '../theme/motion';
 import {
-  ACCENTS,
   GLYPH_STYLES,
   LAYOUTS,
   LIGHT_LEVELS,
   LIGHT_STORED,
   SHAPES,
   SHAPES_STORED,
-  accentSlot,
+  TONE_STRENGTHS,
   discoTap,
   leafTap,
   stoneTap,
@@ -44,7 +43,6 @@ import {
   WellSelector,
 } from '../components/glim';
 import IconBadge, {
-  AccentSystem,
   AppleMark,
   Back,
   BitcoinLetter,
@@ -81,6 +79,7 @@ import IconBadge, {
 } from '../components/IconBadge';
 import { InfoTip } from '../components/InfoTip';
 import { ConfirmDialog } from '../components/ConfirmDialog';
+import { AccentChoice, ToneChoice } from '../components/HueChoice';
 import { CryptoDonate } from '../components/CryptoDonate';
 import ColorPicker from '../components/ColorPicker';
 import { Text, TextInput } from '../components/Text';
@@ -223,15 +222,8 @@ export default function SettingsScreen({
     dark,
     rainbow,
     overridden,
-    setAccent,
-    accentCustoms,
-    accentSlotChosen,
-    chooseAccentSlot,
-    setAccentCustom,
-    clearAccentCustoms,
-    systemAccent,
-    wearsSystemAccent,
-    chooseSystemAccent,
+    toneStrength,
+    setToneStrength,
     setShape,
     setTheme,
     setRainbow,
@@ -268,7 +260,8 @@ export default function SettingsScreen({
     overridden.rainbow ||
     overridden.light ||
     overridden.glyphs ||
-    overridden.layout;
+    overridden.layout ||
+    overridden.tone;
   const following = !anyOverride;
   const [nameDraft, setNameDraft] = useState(chosenDeviceName);
   const nameRef = useRef(nameDraft);
@@ -345,16 +338,8 @@ export default function SettingsScreen({
   const motionOptions = (stormFound || motion === 'storm' ? [...MOTION_LEVELS, 'storm' as Motion] : MOTION_LEVELS).map(
     (m) => ({ value: m, label: t(`settings.motion.${m}`), glyph: MOTION_GLYPHS[m] }),
   );
-  /** Which colour the picker is open on, or null. One piece of state for both
-   *  rows: only one picker can be open, so only one of them can be the subject
-   *  of it. */
-  // `hex` rides along so the picker opens on the colour of the swatch that was
-  // pressed. Reading the accent instead shows another slot's colour as soon as
-  // two of them differ, and the first drag then writes that colour into this
-  // slot.
-  const [picking, setPicking] = useState<
-    { kind: 'accent'; slot: number; hex: string } | { kind: 'palette'; index: number } | null
-  >(null);
+  /** The palette position the picker is open on, or null. */
+  const [picking, setPicking] = useState<number | null>(null);
   /** Why a palette edit did not reach the instance. Shown rather than
    *  swallowed: this is the one control on the page that goes over the wire. */
   const [paletteError, setPaletteError] = useState('');
@@ -631,109 +616,30 @@ export default function SettingsScreen({
             onPick={setLayout}
           />
 
-          {/* Label left, swatches right, one row, the shape the web interface's
-              Farben card takes and the shape every GlimRow on this page has. A
-              caption on its own line above a left-aligned row reads as a heading
-              over a group rather than as one setting with its answer beside it. */}
-          <View style={styles.axisRow}>
-            {/* Normal row text rather than the small axis caption: a label beside
-                its control is a row label, and every other row label on this page
-                is body text in the ordinary ink.
-
-                The other half of 1.16.0's answer below: dim it and say who is in
-                charge, or a row that goes pale reads as broken. The saying is an
-                (i) that exists exactly while the rainbow owns the colours
-                (GlimStone 1.9.0), with the web UI's own accentRainbowOwns, so the
-                same state reads the same way in a browser. It sits beside the
-                label and outside the dimmed circles: the one element that still
-                has something to say must not fade with the ones gone quiet. */}
-            <View style={styles.axisLabelGroup}>
-              <Text style={[styles.rowLabel, { color: rainbow.on ? c.textMuted : c.text }]}>{t('settings.accent')}</Text>
-              {rainbow.on && <InfoTip text={t('settings.accentRainbowOwns')} />}
-            </View>
-            {/* The row rainbow mode takes over, and the case GlimStone 1.16.0
-                answers: does the control still do anything?
-
-                The rainbow recolours only what is one member of a set, cards,
-                rows and the segments of a selector, because those are the things
-                that ask hueAt for a position. Anything that is the only one of
-                its kind reads `accent` straight: DownloadsScreen's floating
-                action button, SpeedGraph's curve, the Add screen and the QR
-                scanner's frame all still paint the picked colour while the mode
-                is on. The value is still doing work, so removing the row would
-                hide a setting that is in effect.
-
-                So it dims and stays pressable. Making it inert as well would take
-                away the ability to change the colour of the controls it still
-                paints without switching the whole mode off first. The dimming
-                carries the signal and the (i) beside the label carries the
-                reason. pointerEvents is also worse here than on the web: on
-                Android it takes the subtree out of TalkBack's reach along with
-                the finger's.
-
-                If the rainbow is ever made total, with every control taking its
-                colour from a position, this value stops acting and the absence
-                rule takes over.
-
-                The dimming sits on the circles and never on the row: opacity
-                composites the whole subtree in React Native as it does in CSS, so
-                on the row the label would fade with the swatches. */}
-            <View style={[styles.swatches, rainbow.on && styles.dimmed]}>
-              {/* The phone's own colour, first where Android has one. It is a
-                  local choice like any other on this row, so the instance's
-                  accent stays as every other client sees it. */}
-              {systemAccent && (
-                <Swatch
-                  hex={systemAccent}
-                  label={t('settings.accentSystem')}
-                  hint={t('settings.accentSystemHint')}
-                  glyph={(ink) => <AccentSystem color={ink} size={14} />}
-                  selected={wearsSystemAccent}
-                  onPress={chooseSystemAccent}
-                />
-              )}
-              {ACCENTS.map((a, i) => {
-                // Each slot wears whatever it was last mixed to and keeps it. The
-                // live accent drawn over its nearest preset would let the row
-                // hold one mixed colour at a time. The remembered colour lives in
-                // the override layer, so it survives the app being closed as well
-                // as the next swatch being pressed.
-                const shown = accentCustoms[String(i)] ?? a.hex;
-                // Which slot is chosen is a stored fact rather than arithmetic on
-                // the colour. Nearest preset works only while every swatch holds
-                // a different colour: mix two of them to the same red and both
-                // match, so two swatches light up and a press on either opens the
-                // picker instead of choosing.
-                //
-                // The arithmetic stays as the fallback for a fresh install, where
-                // nobody has chosen anything yet.
-                const mine =
-                  !wearsSystemAccent &&
-                  (accentSlotChosen !== undefined ? accentSlotChosen === i : i === accentSlot(accent));
-                return (
-                  <Swatch
-                    key={a.hex}
-                    hex={shown}
-                    label={shown.toLowerCase() !== a.hex.toLowerCase() ? shown.toUpperCase() : a.name}
-                    selected={mine}
-                    // One press chooses; a second press on the one already chosen
-                    // opens the picker on it. The pairing is what lets every
-                    // colour be editable without a ninth control beside the
-                    // eight, as in the extension's own row.
-                    onPress={() =>
-                      mine ? setPicking({ kind: 'accent', slot: i, hex: shown }) : chooseAccentSlot(i, shown)
-                    }
-                  />
-                );
-              })}
-              {/* Always rendered rather than only once the accent has moved. A
-                  control that is sometimes there is one nobody learns the
-                  position of, and somebody checks whether a reset exists before
-                  deciding to experiment. Same rule and same place as the
-                  extension's own row. */}
-              <SwatchReset onPress={clearAccentCustoms} label={t('settings.accentReset')} />
-            </View>
+          {/* While the rainbow hands out colours by position the accent still
+              paints everything that owns none, so the row dims and stays
+              pressable, and the (i) beside its caption says who is in charge.
+              The dimming sits on the discs, since opacity composites the whole
+              subtree and the caption has something to say. */}
+          <View style={[styles.axisLabelGroup, styles.axisLabelLine]}>
+            <Text style={[styles.axisLabel, styles.axisLabelInline, { color: c.textSub }]}>{t('settings.accent')}</Text>
+            {rainbow.on && <InfoTip text={t('settings.accentRainbowOwns')} />}
           </View>
+          <View style={rainbow.on && styles.dimmed}>
+            <AccentChoice label={t('settings.accent')} />
+          </View>
+          <View style={[styles.axisLabelGroup, styles.axisLabelLine]}>
+            <Text style={[styles.axisLabel, styles.axisLabelInline, { color: c.textSub }]}>{t('settings.tone')}</Text>
+            <InfoTip text={t('settings.toneHint')} />
+          </View>
+          <ToneChoice label={t('settings.tone')} />
+          <Text style={[styles.axisLabel, { color: c.textSub }]}>{t('settings.toneStrength')}</Text>
+          <WellSelector
+            options={TONE_STRENGTHS.map((s) => ({ value: s, label: t(`settings.toneStrength.${s}`) }))}
+            value={toneStrength}
+            hue={6}
+            onPick={setToneStrength}
+          />
 
           {/* A switch rather than a read-only line. Only on and off are local:
               the palette and the seed come from the instance either way, so two
@@ -832,7 +738,7 @@ export default function SettingsScreen({
                     // one".
                     selected={false}
                     label={t('settings.rainbowPalettePosition', { position: i + 1 })}
-                    onPress={() => setPicking({ kind: 'palette', index: i })}
+                    onPress={() => setPicking(i)}
                   />
                 ))}
                 {/* Back to the eight the language ships with. `null` is the reset
@@ -1243,25 +1149,13 @@ export default function SettingsScreen({
           nobody put there. GlimStone 1.7.0 replaces its version-footer rule
           with the About card for the whole family. */}
 
-      {/* One picker for both colour rows. Mounted here rather than inside
-          either row: a Modal is a whole-screen thing, and hanging it off a row
-          would make its lifetime depend on that row still being rendered. */}
+      {/* Mounted here rather than inside the palette row: a Modal is a
+          whole-screen thing, and hanging it off a row would make its lifetime
+          depend on that row still being rendered. */}
       <ColorPicker
         visible={picking !== null}
-        /* The colour of the swatch that was pressed, never the accent. Opening
-           on the accent shows another slot's colour as soon as two of them
-           differ, and the first drag then writes that colour into this slot. */
-        initial={picking?.kind === 'palette' ? (rainbow.palette[picking.index] ?? accent) : (picking?.hex ?? accent)}
+        initial={(picking !== null && rainbow.palette[picking]) || accent}
         onPick={(hex) => {
-          if (!picking) return;
-          if (picking.kind === 'accent') {
-            // Local and immediate: the accent is this app's own choice, so
-            // there is nothing to wait for and the whole page follows the drag.
-            // Written against the slot it was opened on, so the mixed colour is
-            // still there after another swatch has been chosen.
-            setAccentCustom(picking.slot, hex);
-            return;
-          }
           // A palette position goes to the instance, so it is held rather than
           // sent on every frame of a drag, which would be one request per
           // pixel. The picker shows the colour live in its own preview and the
@@ -1273,9 +1167,9 @@ export default function SettingsScreen({
           const hex = draft.current;
           draft.current = null;
           setPicking(null);
-          if (!open || open.kind !== 'palette' || !onSetPalette || !hex) return;
+          if (open === null || !onSetPalette || !hex) return;
           const next = rainbow.palette.slice();
-          next[open.index] = hex;
+          next[open] = hex;
           setPaletteError('');
           void onSetPalette(next).then(paletteBestaetigen, (e: unknown) => {
             setPaletteError(e instanceof Error ? e.message : String(e));
@@ -1352,11 +1246,9 @@ const styles = StyleSheet.create({
   // Swatch's own note), so nine of them fit whatever the phone is. `flex: 1`
   // here rather than flexShrink, because the row has to CLAIM the space left
   // over by the label instead of only agreeing to give some back.
-  /* 2, not 4 (jdp, 2026-09-01: "die farbfelder können näher zusammen"). Nine
-     circles and eight gaps share whatever the label leaves of one line, so the
-     gap is the only number that decides whether they read as one row of colours
-     or as nine separate controls. Halving it also hands each circle two more
-     points of its own, which is where the size actually went. */
+  /* Nine circles and eight gaps share whatever the label leaves of one line,
+     so the gap decides whether they read as one row of colours or as nine
+     separate controls. */
   swatches: { flexDirection: 'row', gap: 2, alignItems: 'center', justifyContent: 'flex-end', flex: 1 },
   // A row that is shown and not offered, for the one reason that still earns
   // it: the control is REPORTING something about its own subject - the accent

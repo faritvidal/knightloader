@@ -2,7 +2,6 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { useColorScheme } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
-  ACCENTS,
   DEFAULT_ACCENT,
   DEFAULT_GLYPHS,
   DEFAULT_LAYOUT,
@@ -131,28 +130,14 @@ export interface Appearance {
     layout: boolean;
     tone: boolean;
   };
-  setAccent: (hex: string | undefined) => void;
+  /** The accent setting the row marks: a hex, SYSTEM_ACCENT, or undefined for the default. */
+  accentSetting: string | undefined;
+  /** A hex, or SYSTEM_ACCENT to wear the system's colour here while the
+   *  instance's accent stays as it is. */
+  setAccent: (value: string) => void;
   /** Material You's colour for the theme that shows, or undefined on a phone
    *  without one, where the wand swatch stays away. */
   systemAccent: string | undefined;
-  /** Whether the accent is the system's colour and the phone has one. */
-  wearsSystemAccent: boolean;
-  /** Choose the system's colour here; the instance's accent stays as it is. */
-  chooseSystemAccent: () => void;
-  /** What each preset slot has been mixed to, empty for the ones nobody
-   *  touched. The accent row reads this so an edited swatch keeps its colour
-   *  when another one is chosen. */
-  accentCustoms: Record<string, string>;
-  /** Which preset slot is chosen, or undefined while nobody has picked one and
-   *  the nearest-preset arithmetic still answers. */
-  accentSlotChosen: number | undefined;
-  /** Choose slot `i` and wear the colour it shows. */
-  chooseAccentSlot: (i: number, hex: string) => void;
-  /** Remember `hex` against preset slot `i`, and wear it. Passing undefined
-   *  gives that one slot its preset back. */
-  setAccentCustom: (i: number, hex: string | undefined) => void;
-  /** Every mixed colour forgotten, and the accent with them: the row's reset. */
-  clearAccentCustoms: () => void;
   setShape: (s: Shape | undefined) => void;
   setTheme: (t: 'light' | 'dark' | undefined) => void;
   /** Turn the rainbow on or off for this app; undefined follows the instance
@@ -181,22 +166,6 @@ interface Override {
   toneStrength?: ToneStrength;
   theme?: 'light' | 'dark';
   rainbow?: boolean;
-  /**
-   * Which slot is chosen, as its own fact rather than derived from the accent
-   * by nearest preset. Mix two swatches to the same red and the arithmetic
-   * marks both, so the row shows two chosen swatches and a press on either
-   * opens the picker instead of choosing.
-   */
-  slot?: number;
-  /**
-   * A colour somebody mixed, remembered against the preset slot they mixed it
-   * in. Keyed by slot index as a string, because that is what JSON gives back.
-   *
-   * Without it the row holds one mixed colour, the accent itself drawn over
-   * whichever preset it sits nearest, so choosing another swatch throws the
-   * mixed one away.
-   */
-  customs?: Record<string, string>;
 }
 
 const STORE_KEY = 'glim-appearance-override';
@@ -254,22 +223,7 @@ function sanitise(p: Override): Override {
     toneStrength: asToneStrength(p.toneStrength),
     theme: p.theme === 'light' || p.theme === 'dark' ? p.theme : undefined,
     rainbow: typeof p.rainbow === 'boolean' ? p.rainbow : undefined,
-    slot: Number.isInteger(p.slot) && p.slot! >= 0 && p.slot! < ACCENTS.length ? p.slot : undefined,
-    customs: sanitiseCustoms(p.customs),
   };
-}
-
-/** Only real hex against a real slot number survives a read, so the row never
- *  has to defend itself against a value the picker could not have produced. */
-function sanitiseCustoms(raw: unknown): Record<string, string> | undefined {
-  if (!raw || typeof raw !== 'object') return undefined;
-  const out: Record<string, string> = {};
-  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
-    const i = Number(k);
-    if (!Number.isInteger(i) || i < 0 || i >= ACCENTS.length) continue;
-    if (typeof v === 'string' && valid(v)) out[String(i)] = v;
-  }
-  return Object.keys(out).length > 0 ? out : undefined;
 }
 
 /** Whether an override leaves every axis the instance leads to the instance,
@@ -284,9 +238,7 @@ function followsInstance(o: Override): boolean {
     o.layout === undefined &&
     o.tone === undefined &&
     o.toneStrength === undefined &&
-    o.rainbow === undefined &&
-    o.slot === undefined &&
-    o.customs === undefined
+    o.rainbow === undefined
   );
 }
 
@@ -498,29 +450,10 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
         layout: override.layout !== undefined,
         tone: override.tone !== undefined || override.toneStrength !== undefined,
       },
-      setAccent: (hex) => persist((p) => ({ ...p, accent: valid(hex) ? hex : undefined })),
+      accentSetting: override.accent ?? (valid(instance?.accent) ? instance?.accent : undefined),
+      setAccent: (value) =>
+        persist((p) => ({ ...p, accent: value === SYSTEM_ACCENT || valid(value) ? value : p.accent })),
       systemAccent,
-      wearsSystemAccent: override.accent === SYSTEM_ACCENT && systemAccent !== undefined,
-      // The slot goes, since the system's colour belongs to no preset.
-      chooseSystemAccent: () => persist((p) => ({ ...p, accent: SYSTEM_ACCENT, slot: undefined })),
-      accentCustoms: override.customs ?? {},
-      accentSlotChosen: override.slot,
-      chooseAccentSlot: (i, hex) =>
-        persist((p) => ({ ...p, slot: i, accent: valid(hex) ? hex : p.accent })),
-      setAccentCustom: (i, hex) =>
-        persist((p) => {
-          const next = { ...(p.customs ?? {}) };
-          if (valid(hex)) next[String(i)] = hex;
-          else delete next[String(i)];
-          return {
-            ...p,
-            slot: i,
-            accent: valid(hex) ? hex : p.accent,
-            customs: Object.keys(next).length > 0 ? next : undefined,
-          };
-        }),
-      clearAccentCustoms: () =>
-        persist((p) => ({ ...p, accent: undefined, slot: undefined, customs: undefined })),
       setShape: (s) => persist({ ...override, shape: s }),
       setTheme: (t) => persist({ ...override, theme: t }),
       setRainbow: (on) => persist({ ...override, rainbow: on }),

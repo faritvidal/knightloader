@@ -491,31 +491,22 @@ export function Swatch({
   selected,
   onPress,
   label,
-  hint,
-  glyph,
 }: {
   hex: string;
   selected: boolean;
   onPress: () => void;
   label: string;
-  /** What choosing it does, read out after the name. */
-  hint?: string;
-  /** A glyph on the fill, drawn in the fill's ink, such as the system colour's wand. */
-  glyph?: (ink: string) => ReactNode;
 }) {
   const { c, corners } = useAppearance();
   return (
     <TouchableOpacity
       accessibilityLabel={label}
-      accessibilityHint={hint}
       accessibilityState={{ selected }}
       onPress={onPress}
       style={[styles.swatchRing, { ...corners.pill, backgroundColor: selected ? c.text : 'transparent' }]}
     >
       <View style={[styles.swatchGap, { ...corners.pill, backgroundColor: selected ? c.surface : 'transparent' }]}>
-        <View style={[styles.swatchFill, styles.swatchCentre, { ...corners.pill, backgroundColor: hex }]}>
-          {glyph?.(contrastOn(hex))}
-        </View>
+        <View style={[styles.swatchFill, { ...corners.pill, backgroundColor: hex }]} />
       </View>
     </TouchableOpacity>
   );
@@ -697,7 +688,6 @@ const styles = StyleSheet.create({
   swatchRing: { flex: 1, maxWidth: 32, aspectRatio: 1, alignItems: 'center', justifyContent: 'center' },
   swatchGap: { width: '88%', height: '88%', alignItems: 'center', justifyContent: 'center' },
   swatchFill: { width: '86%', height: '86%' },
-  swatchCentre: { alignItems: 'center', justifyContent: 'center' },
   // The reset glyph: three quarters of a ring, plus a head on the open end.
   resetRing: { width: '58%', height: '58%', borderWidth: 1.5, borderRightColor: 'transparent' },
   statusBadge: { minHeight: 20, paddingHorizontal: 8, flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 0 },

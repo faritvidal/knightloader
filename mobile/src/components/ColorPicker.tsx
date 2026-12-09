@@ -204,6 +204,7 @@ export default function ColorPicker({
               hue chosen on the rail below. */}
           <View
             ref={padRef}
+            accessibilityLabel={t('settings.picker.area')}
             style={[styles.pad, { ...corners.control }]}
             // measureInWindow rather than the layout event's own x/y, which
             // are relative to the parent while the gesture reports screen
@@ -239,7 +240,7 @@ export default function ColorPicker({
 
           {/* The hue rail. Tapped rather than dragged: it is 24 wide targets in
               a row, and a tap lands on the one you meant. */}
-          <View style={[styles.rail, { ...corners.control }]}>
+          <View accessibilityLabel={t('settings.picker.hue')} style={[styles.rail, { ...corners.control }]}>
             {Array.from({ length: HUES }, (_, i) => {
               const h = (i * 360) / HUES;
               return (
@@ -266,7 +267,7 @@ export default function ColorPicker({
               autoCapitalize="characters"
               autoCorrect={false}
               maxLength={7}
-              accessibilityLabel="Hex"
+              accessibilityLabel={t('settings.picker.hex')}
               onChangeText={(text) => {
                 const n = normalizeHex(text);
                 if (!n) return;

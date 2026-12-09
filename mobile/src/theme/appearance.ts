@@ -11,6 +11,7 @@
 // rounding a luminance constant is how two apps on one design language stop
 // looking like one product.
 
+import { SYSTEM_ACCENT } from './accentSource';
 import { colourAt, type Loop } from './discoLoop';
 
 export { contrastOn } from './contrast';
@@ -148,51 +149,73 @@ export function asLayout(v: string | undefined): Layout | undefined {
  */
 export const DEFAULT_ACCENT = '#FCC419';
 
-// All eight the web UI and the extension offer. A shorter list here leaves an
-// accent chosen in a browser with no swatch to be marked on.
-export const ACCENTS: { name: string; hex: string }[] = [
-  { name: 'Sunflower', hex: '#FCC419' },
-  { name: 'Blue', hex: '#1D99F3' },
-  { name: 'Green', hex: '#6FDC8C' },
-  { name: 'Red', hex: '#FF8389' },
-  { name: 'Purple', hex: '#BE95FF' },
-  { name: 'Orange', hex: '#FF832B' },
-  { name: 'Teal', hex: '#3DDBD9' },
-  { name: 'Pink', hex: '#FF7EB6' },
+/** The names GlimStone gives the eight presets, which pick their words. */
+export type HueName = 'sunflower' | 'blue' | 'green' | 'red' | 'purple' | 'orange' | 'teal' | 'magenta';
+
+// All eight the web UI and the extension offer, as fixed examples: a preset
+// cannot be painted over, and Sunflower is the way back.
+export const ACCENTS: { name: HueName; hex: string }[] = [
+  { name: 'sunflower', hex: '#FCC419' },
+  { name: 'blue', hex: '#1D99F3' },
+  { name: 'green', hex: '#6FDC8C' },
+  { name: 'red', hex: '#FF8389' },
+  { name: 'purple', hex: '#BE95FF' },
+  { name: 'orange', hex: '#FF832B' },
+  { name: 'teal', hex: '#3DDBD9' },
+  { name: 'magenta', hex: '#FF7EB6' },
 ];
 
+// The accent row and the ground tone row, GlimStone's accentChoice.ts and
+// toneChoice.ts. An accent setting is a hex, SYSTEM_ACCENT, or nothing for the
+// default; a tone setting is a hex, or nothing to follow the accent.
+
+const presetAt = (value: string) => ACCENTS.findIndex((a) => a.hex.toLowerCase() === value.toLowerCase());
+
+/** The preset an accent setting marks, or undefined for the system colour and an own one. An untouched setting marks the default. */
+export function accentPlace(value: string | undefined): number | undefined {
+  const at = presetAt(value || DEFAULT_ACCENT);
+  return at < 0 ? undefined : at;
+}
+
+export function accentOwn(value: string | undefined): string | undefined {
+  return valid(value) && accentPlace(value) === undefined ? value.toLowerCase() : undefined;
+}
+
+/** The accent row's choices: the system word where the device gives a colour, then the presets. */
+export function accentChoices(system: string | undefined): string[] {
+  return [...(system ? [SYSTEM_ACCENT] : []), ...ACCENTS.map((a) => a.hex)];
+}
+
 /**
- * accentSlot is which of the eight preset positions a colour belongs to.
- *
- * An exact preset answers with itself; anything else answers with the nearest,
- * and that is what gives a hand-mixed accent a home: the row marks one slot
- * whatever the colour is, and that slot wears the live value and re-opens the
- * picker on it. Without it, a colour off the presets is in force everywhere and
- * drawn nowhere.
- *
- * Plain squared RGB distance rather than a perceptual metric: it only has to be
- * stable and unsurprising for eight widely separated hues. Identical to the
- * extension's accentSlot (src/appearance.js) and the web's (Look.tsx), so one
- * colour lands in one slot on all three.
+ * The place in accentChoices(system) of the choice in force, or -1 for an own
+ * colour. The system word on a device without a colour paints the default, so
+ * it checks Sunflower.
  */
-export function accentSlot(hex: string): number {
-  const rgb = (h: string) => {
-    const n = parseInt(h.slice(1), 16);
-    return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
-  };
-  if (!/^#[0-9a-fA-F]{6}$/.test(hex)) return 0;
-  const [r, g, b] = rgb(hex);
-  let best = 0;
-  let bestD = Infinity;
-  ACCENTS.forEach((a, i) => {
-    const [pr, pg, pb] = rgb(a.hex);
-    const d = (r - pr) ** 2 + (g - pg) ** 2 + (b - pb) ** 2;
-    if (d < bestD) {
-      bestD = d;
-      best = i;
-    }
-  });
-  return best;
+export function accentChecked(value: string | undefined, system: string | undefined): number {
+  if (value === SYSTEM_ACCENT) return 0;
+  const at = accentPlace(value);
+  return at === undefined ? -1 : at + (system ? 1 : 0);
+}
+
+export function toneOwn(value: string | undefined): string | undefined {
+  return valid(value) && presetAt(value) < 0 ? value.toLowerCase() : undefined;
+}
+
+/** The tone row's choices: the empty string for the accent, then the presets. */
+export function toneChoices(): string[] {
+  return ['', ...ACCENTS.map((a) => a.hex)];
+}
+
+/** The place in toneChoices() of the choice in force, or -1 for an own tone. */
+export function toneChecked(value: string | undefined): number {
+  if (!value) return 0;
+  const at = presetAt(value);
+  return at < 0 ? -1 : at + 1;
+}
+
+/** The preset's name for a hex, or undefined for a colour of one's own. */
+export function presetName(hex: string): HueName | undefined {
+  return ACCENTS[presetAt(hex)]?.name;
 }
 
 /**
