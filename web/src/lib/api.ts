@@ -2198,13 +2198,16 @@ export async function fetchSettings(): Promise<Settings> {
 /**
  * patchSettings updates only the named top-level fields, so a concurrent edit
  * to another field survives. A named object field such as reconnect is still
- * replaced whole.
+ * replaced whole. With keepalive the request outlives a closing tab, for a
+ * body within the 64 KiB the fetch spec allows.
  */
-export async function patchSettings(patch: Partial<Settings>): Promise<Settings> {
+export async function patchSettings(patch: Partial<Settings>, keepalive = false): Promise<Settings> {
+  const body = JSON.stringify(patch);
   const r = await fetch('/api/settings', {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(patch),
+    body,
+    keepalive: keepalive && body.length <= 64 << 10,
   });
   return json<Settings>(r);
 }

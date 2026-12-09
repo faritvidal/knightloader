@@ -229,7 +229,7 @@ export function SettingsPage() {
   }, []);
 
   /** onSave sends what is pending and returns the answer as it stands after the save. */
-  async function onSave(): Promise<Answer> {
+  async function onSave(leaving = false): Promise<Answer> {
     if (!draft || !saved || saving) return answer;
     // A PATCH of only the top-level fields that differ from `saved`, walking
     // the runtime object, so a field another tab saved in the meantime is not
@@ -239,7 +239,10 @@ export function SettingsPage() {
     if (Object.keys(fields).length === 0) return answer;
     setSaving(true);
     try {
-      const round = await saveRound(fields, async (p) => (await patchSettings(p as Partial<Settings>)) as unknown as Doc);
+      const round = await saveRound(
+        fields,
+        async (p) => (await patchSettings(p as Partial<Settings>, leaving)) as unknown as Doc,
+      );
       setAnswer((a) => afterRound(a, round));
       // Each refusal is shown once: beside its field where a control shows
       // refusals, and as a toast where none does.
@@ -273,6 +276,28 @@ export function SettingsPage() {
   // edit made while a save is out goes once that save is back, and a draft the
   // server refused waits for the next edit.
   const saveTimer = useRef<number | null>(null);
+  // Leaving the settings or closing the tab inside the debounce would drop the
+  // last edit, so it goes at once, with keepalive.
+  const saveNow = useRef(() => {});
+  saveNow.current = () => {
+    if (!pending) return;
+    if (saveTimer.current !== null) window.clearTimeout(saveTimer.current);
+    saveTimer.current = null;
+    void onSave(true);
+  };
+  useEffect(() => {
+    const leave = () => saveNow.current();
+    const hidden = () => {
+      if (document.visibilityState === 'hidden') leave();
+    };
+    addEventListener('pagehide', leave);
+    document.addEventListener('visibilitychange', hidden);
+    return () => {
+      removeEventListener('pagehide', leave);
+      document.removeEventListener('visibilitychange', hidden);
+      leave();
+    };
+  }, []);
   useEffect(() => {
     if (!pending || saving) return;
     if (saveTimer.current !== null) window.clearTimeout(saveTimer.current);
