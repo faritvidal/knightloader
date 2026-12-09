@@ -1364,10 +1364,17 @@ func (a *App) backendFor(resolverID string) backend {
 		return a.hosters[resolverID].be
 	case resolverID == "jd" && a.jd != nil:
 		return a.jd
+	// JD and yt-dlp answer through the backend that started their downloads
+	// even while a rewire leaves them unwired, since the engine knows nothing
+	// of those transfers.
+	case resolverID == "jd" && a.jdRuns != nil:
+		return a.jdRuns
 	case resolverID == "torbox" && a.torbox != nil:
 		return a.torbox
 	case resolverID == "ytdlp" && a.ytdlp != nil:
 		return a.ytdlp
+	case resolverID == "ytdlp" && a.ytdlpRuns != nil:
+		return a.ytdlpRuns
 	case resolverID == usenet.ResolverID:
 		return a.usenetStateFor().files
 	case resolverID == local.ResolverID:
