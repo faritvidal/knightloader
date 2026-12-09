@@ -704,6 +704,9 @@ jobs:
       - name: Member refusals
         run: node check-member-refusals.mjs
 
+      - name: Leaving one group
+        run: node check-leave-group.mjs
+
       - name: Refused calls
         run: node check-refusals.mjs
 

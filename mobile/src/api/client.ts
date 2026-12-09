@@ -17,8 +17,8 @@ import { fromHex } from './sha256';
 import type { InstanceAppearance } from '../theme/appearance';
 import type { CardSwitches } from './taskState';
 import type { StartChoice } from './startQuestion';
-import { memberOptions, resetRelayIdentity } from '../storage/relayIdentity';
-import { followConnections, removeGroupConnections } from '../storage/connections';
+import { leaveGroupIdentity, memberOptions } from '../storage/relayIdentity';
+import { followConnections, listConnections, removeGroupConnections } from '../storage/connections';
 import { deviceName } from './deviceName';
 import type { TranslationKey } from '../i18n/en';
 import { ApiError, errorText, refusedCall } from './refusal';
@@ -85,7 +85,7 @@ export async function relayClientOf(conn: ServerConnection, frameKey: string): P
     url: conn.relayUrl,
     key: conn.relayKey,
     frameKey: fromHex(frameKey),
-    ...(await memberOptions()),
+    ...(await memberOptions(conn.relayKey)),
     selfName: deviceName(),
   });
 }
@@ -106,9 +106,10 @@ async function relayRequest(
   // instance's own answer.
   if (r.status === 410 && r.body === 'removed') {
     // Every connection into the group goes, and a new relay id makes the
-    // next scan of the phrase a new phone rather than the removed one.
+    // next scan of the phrase a new phone rather than the removed one. The
+    // groups that still hold the phone keep the id they approved.
     await removeGroupConnections(conn.relayUrl, conn.relayKey);
-    await resetRelayIdentity();
+    await leaveGroupIdentity(conn.relayKey, (await listConnections()).length > 0);
     removedHandler?.();
   }
   return r;

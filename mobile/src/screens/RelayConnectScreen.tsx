@@ -150,7 +150,7 @@ export default function RelayConnectScreen({
       url: relay,
       key,
       frameKey,
-      ...(await memberOptions()),
+      ...(await memberOptions(key)),
       selfName: deviceName(),
     });
     // Subscribed rather than passed in as an option: this client may already

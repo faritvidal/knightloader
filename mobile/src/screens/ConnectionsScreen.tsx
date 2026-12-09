@@ -201,7 +201,7 @@ export default function ConnectionsScreen({
 
   const [defaultId, setDefaultId] = useState<string | null>(null);
   // The group's phones and browser extensions, listed by an instance, and
-  // this phone's own id among them.
+  // this phone's own ids among them, one for each group it is in.
   const [apps, setApps] = useState<GroupApp[]>([]);
   // The instances approved in the group that are not there now, such as a
   // desktop app that was closed.
@@ -209,7 +209,7 @@ export default function ConnectionsScreen({
   // The devices that did not follow the group into its fortress before the
   // old pairing closed.
   const [behind, setBehind] = useState<BehindDevice[]>([]);
-  const [selfId, setSelfId] = useState('');
+  const [selfIds, setSelfIds] = useState<string[]>([]);
 
   // The numbers behind every card and behind the summary above them. Polled
   // rather than streamed, since a socket per instance is a lot of machinery for
@@ -221,10 +221,11 @@ export default function ConnectionsScreen({
   // mounted under the stack, so instances paired or removed on another screen
   // would otherwise be missing here, or shown with a badge nobody updates.
   const load = useCallback(async () => {
-    const [list, standard, me] = await Promise.all([listConnections(), loadDefaultConnection(), memberOptions()]);
+    const [list, standard] = await Promise.all([listConnections(), loadDefaultConnection()]);
+    const mine = await Promise.all([...new Set(list.map((c) => c.relayKey))].map((key) => memberOptions(key)));
     setConnections(list);
     setDefaultId(standard?.id ?? null);
-    setSelfId(me.selfId);
+    setSelfIds(mine.map((m) => m.selfId));
     setLoaded(true);
     const figures = async (conns: ServerConnection[]) => {
       const results = await Promise.all(conns.map((conn) => fetchInstanceStats(conn)));
@@ -386,7 +387,7 @@ export default function ConnectionsScreen({
                             line={facts.join(' · ')}
                             badges={
                               <>
-                                {a.id === selfId && <ThisDeviceBadge />}
+                                {selfIds.includes(a.id) && <ThisDeviceBadge />}
                                 <StatusBadge status={status} />
                                 {status === 'paired' && <InfoTip text={t('devices.pairedHint')} />}
                               </>
