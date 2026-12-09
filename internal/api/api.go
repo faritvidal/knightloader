@@ -491,6 +491,22 @@ func decodeBody(r *http.Request, v any) error {
 	return json.NewDecoder(io.LimitReader(body(r), maxJSONBody)).Decode(v)
 }
 
+// decodeOptional is decodeJSON for a route where an empty body means every
+// task. A body that does not decode is refused rather than read as empty.
+func decodeOptional(w http.ResponseWriter, r *http.Request, v any) bool {
+	err := json.NewDecoder(http.MaxBytesReader(w, io.NopCloser(body(r)), maxJSONBody)).Decode(v)
+	if err == nil || errors.Is(err, io.EOF) {
+		return true
+	}
+	var tooLarge *http.MaxBytesError
+	if errors.As(err, &tooLarge) {
+		http.Error(w, "request body too large", http.StatusRequestEntityTooLarge)
+		return false
+	}
+	http.Error(w, "bad json", http.StatusBadRequest)
+	return false
+}
+
 // requireIDs refuses a request that names no tasks, for the routes where
 // "none" cannot sensibly mean "all": an empty selection there is a client bug,
 // and answering 204 would hide it.
