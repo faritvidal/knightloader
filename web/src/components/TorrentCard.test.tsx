@@ -69,3 +69,14 @@ it('says nothing of the VPN while its tunnel is up', async () => {
   await show(overview({ vpn: true, vpnDown: false }));
   expect(host.textContent).not.toContain('VPN');
 });
+
+it('keeps its figures readable apart from the button that opens the torrents', async () => {
+  await show(overview({ leeching: 3, seeding: 2 }));
+  const open = [...host.querySelectorAll('button')].find(
+    (b) => b.getAttribute('aria-label') === 'Open the torrents in Downloads',
+  )!;
+  expect(open).toBeDefined();
+  expect(open.textContent).not.toContain('Leeching');
+  expect(host.textContent).toContain('Leeching');
+  expect(host.querySelector('button div, button ol')).toBeNull();
+});
