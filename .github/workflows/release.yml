@@ -35,7 +35,11 @@ jobs:
   tag:
     needs: [pommelporter, glimstone]
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    # Long enough to wait for ci on a commit pushed together with its tag.
+    timeout-minutes: 50
+    permissions:
+      contents: read
+      actions: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
@@ -83,6 +87,14 @@ jobs:
             echo "::error::missing repository secret(s):$missing - a release without them cannot open a .dlc itself."
             exit 1
           fi
+
+      # Last, as it can wait a while. The release builds and checks far less
+      # than ci does: no Go tests, no web/dist check, no mobile checks.
+      - name: ci passed on this commit
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/scripts/ci-passed.sh
 
   desktop:
     needs: tag
