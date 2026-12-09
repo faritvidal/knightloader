@@ -194,6 +194,41 @@ func TestInstallOfTheInstalledCopySaysWhenNothingNewerWasPutInPlace(t *testing.T
 	}
 }
 
+// The scheduled task may have put the release in place before the window
+// looked again, and an elevated run would then find nothing newer than itself.
+func TestInstallOfTheInstalledCopyNeedsNoElevationWhenTheTaskWasFirst(t *testing.T) {
+	srv := fakeGitHub(t, "v1.4.0", nil, "")
+	up, installed := testUpdater(t, srv)
+	*installed = "1.4.0"
+	updateElevated = func(context.Context, func(update.Progress)) error {
+		t.Error("asked for an administrator for a version already in place")
+		return errNothingNewer
+	}
+
+	if err := up.install(context.Background(), true); err != nil {
+		t.Fatal(err)
+	}
+	if got := settled(t, up); got.State != update.Ready || got.Version != "1.4.0" {
+		t.Fatalf("install ended at %+v, want 1.4.0 ready for Restart", got)
+	}
+}
+
+func TestInstallOfTheInstalledCopyEndsReadyWhenTheTaskWonTheRace(t *testing.T) {
+	srv := fakeGitHub(t, "v1.4.0", nil, "")
+	up, installed := testUpdater(t, srv)
+	updateElevated = func(context.Context, func(update.Progress)) error {
+		*installed = "1.4.0"
+		return errNothingNewer
+	}
+
+	if err := up.install(context.Background(), true); err != nil {
+		t.Fatal(err)
+	}
+	if got := settled(t, up); got.State != update.Ready || got.Version != "1.4.0" {
+		t.Fatalf("install ended at %+v, want 1.4.0 ready for Restart", got)
+	}
+}
+
 // The elevated run is Update now in a process that may write to the folder
 // of the copy installed for all users. It leaves the window a record of how
 // far it has come and how it ended.

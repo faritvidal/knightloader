@@ -138,8 +138,8 @@ func (up *updater) run(ctx context.Context, autoUpdate func() bool) {
 }
 
 // follow is run for the installed copy, which cannot replace itself. It waits
-// for the scheduled task to record a newer version in the uninstall entry and
-// says once that it starts next time.
+// for the scheduled task to put a newer version in place and says once that it
+// starts next time.
 func (up *updater) follow(ctx context.Context) {
 	// Update now in 2.9.4 and earlier left the installer it ran here.
 	os.RemoveAll(filepath.Join(os.TempDir(), product+" update"))
@@ -240,22 +240,36 @@ func (up *updater) installNow(ctx context.Context, installed bool) (update.Progr
 		return update.Progress{State: update.Ready, Version: v}, err
 	}
 
+	// The scheduled task may have been first, and the elevated run would then
+	// start from the new program and find nothing newer than itself.
+	if p, ok := up.installedNewer(); ok {
+		return p, nil
+	}
 	err := updateElevated(ctx, func(p update.Progress) {
 		if p.State == update.Downloading {
 			up.setProgress(p)
 		}
 	})
-	if err != nil {
-		return update.Progress{}, err
+	if p, ok := up.installedNewer(); ok {
+		return p, nil
 	}
+	if err == nil {
+		err = errNothingNewer
+	}
+	return update.Progress{}, err
+}
+
+// installedNewer reports a newer version in place of the copy installed for
+// all users as ready for a restart.
+func (up *updater) installedNewer() (update.Progress, bool) {
 	v := installedVersion()
 	if !update.Newer(v, up.u.Version) {
-		return update.Progress{}, errNothingNewer
+		return update.Progress{}, false
 	}
 	up.logf("update: %s is in place and starts next time", v)
 	up.ready.Store(&v)
 	up.announce(v)
-	return update.Progress{State: update.Ready, Version: v}, nil
+	return update.Progress{State: update.Ready, Version: v}, true
 }
 
 // updateNow is the elevated run of Update now: it puts the newest release in
