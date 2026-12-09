@@ -109,7 +109,7 @@ func (a *App) applyVPN() {
 	for tr, c := range vpnClasses {
 		var proxy *url.URL
 		if a.through(tr) {
-			proxy = a.vpnProxyURL()
+			proxy = a.vpnProxy.URL()
 		}
 		httpx.SetClassProxy(c, proxy)
 	}
@@ -121,10 +121,6 @@ func (a *App) applyVPN() {
 
 func (a *App) through(t vpnconn.Traffic) bool {
 	return a.VPN != nil && a.vpnProxy != nil && a.torrentProxy != nil && a.VPN.Through(t)
-}
-
-func (a *App) vpnProxyURL() *url.URL {
-	return &url.URL{Scheme: "http", Host: a.vpnProxy.Addr()}
 }
 
 // withVPN sends the torrent client through the VPN while torrents go through
@@ -177,7 +173,9 @@ func (a *App) vpnRoute(t *core.Task) (proxycfg.Route, bool) {
 	switch tr := trafficOf(t); tr {
 	case vpnconn.Hosters, vpnconn.Debrid, vpnconn.Usenet:
 		if a.through(tr) {
-			return proxycfg.Route{ID: vpnRouteID, Scheme: "http", Host: a.vpnProxy.Addr()}, true
+			u := a.vpnProxy.URL()
+			pass, _ := u.User.Password()
+			return proxycfg.Route{ID: vpnRouteID, Scheme: u.Scheme, Host: u.Host, Username: u.User.Username(), Password: pass}, true
 		}
 	}
 	return proxycfg.Route{}, false
@@ -250,7 +248,7 @@ func (a *App) ytdlpProxy() string {
 	if !a.through(vpnconn.Ytdlp) {
 		return ""
 	}
-	return a.vpnProxyURL().String()
+	return a.vpnProxy.URL().String()
 }
 
 // usenetDialer dials the own Usenet servers through the VPN while Usenet goes

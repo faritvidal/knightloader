@@ -77,13 +77,13 @@ func TestTheVPNSwitchesSendEachKindOfDownloadThroughTheTunnel(t *testing.T) {
 	if _, ok := a.vpnRoute(&core.Task{Resolver: "torrent"}); ok {
 		t.Error("a torrent was given a proxy route; the torrent client binds to the tunnel itself")
 	}
-	if a.ytdlpProxy() != "http://"+a.vpnProxy.Addr() {
+	if a.ytdlpProxy() != a.vpnProxy.URL().String() {
 		t.Errorf("yt-dlp proxy %q", a.ytdlpProxy())
 	}
 
 	// Through the proxy a request reaches the server's own port 80, which no
 	// other way leads to.
-	client := &http.Client{Transport: &http.Transport{Proxy: http.ProxyURL(a.vpnProxyURL())}, Timeout: 10 * time.Second}
+	client := &http.Client{Transport: &http.Transport{Proxy: http.ProxyURL(a.vpnProxy.URL())}, Timeout: 10 * time.Second}
 	resp, err := client.Get("http://" + vpntest.ServerAddr.String() + "/")
 	if err != nil {
 		t.Fatalf("through the VPN's proxy: %v", err)

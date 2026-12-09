@@ -3,7 +3,10 @@
 // embedded download engine offers no rate-limit hook, but it does let us set a
 // proxy, so the bytes come past here on their way in.
 //
-// It listens on 127.0.0.1 only and is never exposed.
+// It listens on 127.0.0.1 only and is never exposed. The one that leads into
+// the VPN tunnel also wants a password of its own, made anew for every server,
+// so another program on the machine cannot send its traffic through the
+// user's tunnel.
 //
 // It is the meter and nothing else: this proxy chains into no other one. It
 // dials the target itself, which is why a download that comes through here is
@@ -21,6 +24,9 @@ package netproxy
 
 import (
 	"context"
+	"crypto/rand"
+	"crypto/subtle"
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"io"
@@ -64,22 +70,43 @@ type Server struct {
 
 	transport *http.Transport
 	dial      func(ctx context.Context, network, address string) (net.Conn, error)
+	// auth is the Proxy-Authorization a client must send, "" for none.
+	auth string
+	user *url.Userinfo
 
 	mu     sync.Mutex
 	closed bool
 	failed map[string]dialFailure // by lower-case host:port
 }
 
-// Start brings the proxy up on a free loopback port.
+// Start brings the proxy up on a free loopback port. It wants no password:
+// it reaches the servers over the machine's own connection, which every
+// program on the machine has anyway.
 func Start(lim *throttle.Limiter) (*Server, error) {
 	return start(lim, idleTimeout, (&net.Dialer{Timeout: 30 * time.Second}).DialContext)
 }
 
 // StartVia is Start with the servers reached through dial, such as a VPN
-// tunnel's, so what comes through is both metered and carried there.
+// tunnel's, so what comes through is both metered and carried there. Only a
+// client that gives the credentials in URL gets through.
 func StartVia(lim *throttle.Limiter, dial func(ctx context.Context, network, address string) (net.Conn, error)) (*Server, error) {
-	return start(lim, idleTimeout, dial)
+	secret := make([]byte, 24)
+	if _, err := rand.Read(secret); err != nil {
+		return nil, err
+	}
+	s, err := start(lim, idleTimeout, dial)
+	if err != nil {
+		return nil, err
+	}
+	pass := base64.RawURLEncoding.EncodeToString(secret)
+	s.user = url.UserPassword(proxyUser, pass)
+	s.auth = "Basic " + base64.StdEncoding.EncodeToString([]byte(proxyUser+":"+pass))
+	return s, nil
 }
+
+// proxyUser is the user name of a proxy that wants credentials. The password
+// is what keeps others out.
+const proxyUser = "knightloader"
 
 func start(lim *throttle.Limiter, idle time.Duration, dial func(ctx context.Context, network, address string) (net.Conn, error)) (*Server, error) {
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
@@ -106,6 +133,11 @@ func start(lim *throttle.Limiter, idle time.Duration, dial func(ctx context.Cont
 	s.srv = &http.Server{Handler: http.HandlerFunc(s.serve)}
 	go func() { _ = s.srv.Serve(ln) }()
 	return s, nil
+}
+
+// URL is the proxy as a client is pointed at it, with its credentials.
+func (s *Server) URL() *url.URL {
+	return &url.URL{Scheme: "http", User: s.user, Host: s.Addr()}
 }
 
 // Addr is the host:port to configure as the HTTP proxy.
@@ -164,6 +196,11 @@ func (s *Server) Close() error {
 }
 
 func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
+	if s.auth != "" && subtle.ConstantTimeCompare([]byte(r.Header.Get("Proxy-Authorization")), []byte(s.auth)) != 1 {
+		w.Header().Set("Proxy-Authenticate", `Basic realm="KnightLoader"`)
+		http.Error(w, "proxy: credentials required", http.StatusProxyAuthRequired)
+		return
+	}
 	if r.Method == http.MethodConnect {
 		s.tunnel(w, r)
 		return
