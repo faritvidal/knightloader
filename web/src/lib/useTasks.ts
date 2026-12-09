@@ -127,14 +127,25 @@ export function useTaskList(instance: string): TaskList {
   useEffect(() => {
     setPeer(NO_PEER);
     if (!instance) return;
-    // An answer for the peer shown before must not land under this one.
+    // An answer for the peer shown before must not land under this one, and
+    // polls overlap on a slow relay, so an answer older than one already
+    // shown is dropped too.
     let live = true;
+    let sent = 0;
+    let shown = 0;
     const base = apiBase(instance);
-    const load = () =>
-      fetchTasks(base).then(
-        (l) => live && setPeer({ tasks: Object.fromEntries((l ?? []).map((t) => [t.id, t])), unreachable: false }),
-        () => live && setPeer({ tasks: NONE, unreachable: true }),
+    const load = () => {
+      const n = ++sent;
+      const show = (next: TaskList) => {
+        if (!live || n < shown) return;
+        shown = n;
+        setPeer(next);
+      };
+      return fetchTasks(base).then(
+        (l) => show({ tasks: Object.fromEntries((l ?? []).map((t) => [t.id, t])), unreachable: false }),
+        () => show({ tasks: NONE, unreachable: true }),
       );
+    };
     load();
     const iv = setInterval(load, 2000);
     return () => {
