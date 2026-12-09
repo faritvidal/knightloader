@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/junkerderprovinz/knightloader/internal/core"
+	"github.com/junkerderprovinz/knightloader/internal/crossseed"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/jd"
 	"github.com/junkerderprovinz/knightloader/internal/settings"
 	"github.com/junkerderprovinz/knightloader/internal/workdir"
@@ -589,5 +590,34 @@ func TestADownloadRunningAtShutdownComesBackQueued(t *testing.T) {
 	b := bootFixture{dataDir: dataDir}.boot(t)
 	if got := taskOf(t, b, id); got.Status != core.StatusQueued {
 		t.Errorf("status = %q, want queued", got.Status)
+	}
+}
+
+// A torrent the boot ages out of the list is forgotten by cross-seeding as
+// well, so adding it again searches for its twins again.
+func TestATorrentTheBootAgesOutIsForgottenByCrossSeeding(t *testing.T) {
+	const hash = "0123456789abcdef0123456789abcdef01234567"
+	old := time.Now().Add(-72 * time.Hour)
+	f := newBootFixture(t,
+		func(s *settings.Settings) { s.KeepFinishedDays = 1 },
+		core.Task{ID: "aged", URL: "magnet:?xt=urn:btih:" + hash, Name: "set", Resolver: "torrent",
+			InfoHash: hash, Status: core.StatusDone, SeedingOver: true, Size: 4096, Loaded: 4096,
+			CreatedAt: old, FinishedAt: old, Enabled: true},
+	)
+	asked := crossseed.OpenHistory(filepath.Join(f.dataDir, crossSeedAskedFile))
+	asked.Note(crossseed.RED.Name, hash, crossseed.Answer{Result: crossseed.ResultNone})
+	if err := asked.Save(); err != nil {
+		t.Fatal(err)
+	}
+
+	a := f.boot(t)
+	a.mu.Lock()
+	_, listed := a.tasks["aged"]
+	a.mu.Unlock()
+	if listed {
+		t.Fatal("fixture broken: the aged torrent is still in the list")
+	}
+	if crossseed.OpenHistory(filepath.Join(f.dataDir, crossSeedAskedFile)).Asked(crossseed.RED.Name, hash) {
+		t.Error("cross-seeding still remembers the torrent the boot took out of the list")
 	}
 }

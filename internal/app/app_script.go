@@ -346,6 +346,22 @@ func scriptPackageTallies(tasks map[string]*core.Task) map[string]pkgTally {
 	return out
 }
 
+// unfinishedPackages names the packages among the stored rows that are not
+// complete, read before the boot revives any of them.
+func unfinishedPackages(rows []*core.Task) map[string]bool {
+	tasks := make(map[string]*core.Task, len(rows))
+	for _, t := range rows {
+		tasks[t.ID] = t
+	}
+	out := map[string]bool{}
+	for name, p := range scriptPackageTallies(tasks) {
+		if !p.complete() {
+			out[name] = true
+		}
+	}
+	return out
+}
+
 // watchPackagesForScripts fires script.TriggerPackageDone once the last part of
 // a package has arrived.
 //
@@ -355,9 +371,11 @@ func scriptPackageTallies(tasks map[string]*core.Task) map[string]pkgTally {
 // any of them.
 //
 // It is edge-triggered per package: a package that gains a link after firing
-// fires again once that link settles. The first pass fires nothing, so packages
-// finished in an earlier run are not announced at boot.
-func (a *App) watchPackagesForScripts() {
+// fires again once that link settles. The first pass fires only for the
+// packages in stillPending, the ones the stored rows left unfinished, so a
+// package the boot itself settles is announced and one finished in an earlier
+// run is not.
+func (a *App) watchPackagesForScripts(stillPending map[string]bool) {
 	ticker := time.NewTicker(scriptPackagePoll)
 	defer ticker.Stop()
 	var complete map[string]bool
@@ -374,13 +392,13 @@ func (a *App) watchPackagesForScripts() {
 			// name counts as a new package.
 			next := make(map[string]bool, len(tallies))
 			var done []script.PackageView
+			first := complete == nil
 			for name, p := range tallies {
 				next[name] = p.complete()
-				if p.complete() && complete != nil && !complete[name] {
+				if p.complete() && (first && stillPending[name] || !first && !complete[name]) {
 					done = append(done, p.view)
 				}
 			}
-			// nil marks the first pass, which only seeds the map.
 			complete = next
 
 			// Sorted so packages finishing in the same pass reach scripts in a

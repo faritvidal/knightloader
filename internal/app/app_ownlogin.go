@@ -597,9 +597,9 @@ func (a *App) holdOwnQuota(resolverID, site string, until time.Time) {
 			a.mu.Unlock()
 			return
 		}
-		// The account can be read before the task list is loaded. Leave this
-		// for the pass that runs once the list is whole.
-		if len(a.tasks) == 0 {
+		// The account can be read while the boot is still loading the list.
+		// Leave this for the pass that runs once the list is whole.
+		if !a.listLoaded {
 			a.mu.Unlock()
 			return
 		}

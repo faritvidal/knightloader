@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"slices"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -265,7 +266,7 @@ func TestAQBittorrentThatStartsGetsTheTorrentSettings(t *testing.T) {
 	if _, err := a.Settings.Set(s); err != nil {
 		t.Fatal(err)
 	}
-	a.afterSettingsChange(a.Settings.Get())
+	a.afterSettingsChange()
 	q := qbittest.New("knightloader", "x")
 	srv := httptest.NewServer(q)
 	t.Cleanup(srv.Close)
@@ -294,5 +295,64 @@ func TestOnlyAVersionNobodyPickedFollowsTheDefault(t *testing.T) {
 		if v, note := pickQBitVersion(tc.held); v.Version != tc.want || note != "" {
 			t.Errorf("held %q runs %s (%q), want %s", tc.held, v.Version, note, tc.want)
 		}
+	}
+}
+
+// liveRunner counts the qBittorrent processes that hold the profile at once.
+type liveRunner struct {
+	live    *atomic.Int32
+	version string
+	once    sync.Once
+}
+
+func (r *liveRunner) Status() nox.Status {
+	return nox.Status{State: nox.StateRunning, Version: r.version}
+}
+
+func (r *liveRunner) Ready(context.Context) (*qbittorrent.Client, error) {
+	return nil, errors.New("not reachable in this test")
+}
+
+func (r *liveRunner) Stop() error {
+	r.once.Do(func() { r.live.Add(-1) })
+	return nil
+}
+
+// A version picked while the previous pick is still starting waits for it, so
+// two qBittorrents never run on one profile.
+func TestTwoQuickVersionPicksNeverRunTwoQBittorrents(t *testing.T) {
+	a, _ := ownQBitApp(t, "4.5.5")
+	var live, most atomic.Int32
+	starting, release := make(chan struct{}), make(chan struct{})
+	a.runQBit = func(v nox.Version) qbitRunner {
+		if v.Version == "4.5.5" {
+			close(starting)
+			<-release
+		}
+		n := live.Add(1)
+		for m := most.Load(); n > m && !most.CompareAndSwap(m, n); m = most.Load() {
+		}
+		return &liveRunner{live: &live, version: v.Version}
+	}
+	a.StartQBittorrent()
+	<-starting
+
+	s := a.Settings.Get()
+	s.Torrent.EngineVersion = "4.6.7"
+	if _, err := a.ApplySettings(s); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(100 * time.Millisecond)
+	close(release)
+	awaitOwnQBit(t, a, nox.StateRunning)
+	deadline := time.Now().Add(10 * time.Second)
+	for a.QBittorrentStatus().Version != "4.6.7" {
+		if time.Now().After(deadline) {
+			t.Fatalf("still %+v", a.QBittorrentStatus())
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if n := most.Load(); n > 1 {
+		t.Errorf("%d qBittorrents ran on the profile at once", n)
 	}
 }

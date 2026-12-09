@@ -1364,10 +1364,17 @@ func (a *App) backendFor(resolverID string) backend {
 		return a.hosters[resolverID].be
 	case resolverID == "jd" && a.jd != nil:
 		return a.jd
+	// JD and yt-dlp answer through the backend that started their downloads
+	// even while a rewire leaves them unwired, since the engine knows nothing
+	// of those transfers.
+	case resolverID == "jd" && a.jdRuns != nil:
+		return a.jdRuns
 	case resolverID == "torbox" && a.torbox != nil:
 		return a.torbox
 	case resolverID == "ytdlp" && a.ytdlp != nil:
 		return a.ytdlp
+	case resolverID == "ytdlp" && a.ytdlpRuns != nil:
+		return a.ytdlpRuns
 	case resolverID == usenet.ResolverID:
 		return a.usenetStateFor().files
 	case resolverID == local.ResolverID:
@@ -1966,9 +1973,14 @@ func retryDelay(attempt int, base, ceiling time.Duration) time.Duration {
 
 // retryAfter restarts a failed task after d, but only while the task still
 // carries the deadline this timer was armed for. Otherwise an older timer
-// could restart a task in the middle of a newer, longer wait.
+// could restart a task in the middle of a newer, longer wait. The retry runs
+// as tracked work, so one that comes due while the app closes does nothing.
 func (a *App) retryAfter(id string, d time.Duration, due time.Time) {
 	time.AfterFunc(d, func() {
+		if !a.track() {
+			return
+		}
+		defer a.wg.Done()
 		a.mu.Lock()
 		t := a.tasks[id]
 		mine := t != nil && t.Status == core.StatusError && !t.NextTry.IsZero() && t.NextTry.Equal(due)

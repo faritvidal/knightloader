@@ -61,6 +61,7 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/resolver"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/debrid"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/hostheaders"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/jd"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/mega"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/onefichier"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/remotefs"
@@ -294,12 +295,21 @@ type App struct {
 	closeMu sync.Mutex
 	closing bool
 
+	// rewireMu serializes rewireBackends. bmu cannot, since a rewire waits on
+	// the network and every backendFor would wait with it.
+	rewireMu sync.Mutex
+
 	jd    backend // headless-JD backend, nil unless KL_JD is set and reachable
 	ytdlp backend // yt-dlp media backend, nil unless the yt-dlp binary is present
 	// ytdlpRuns is the one yt-dlp backend, which ytdlp is while the binary
 	// runs. Every rewire keeps it, since the downloads it started are paused
 	// and removed through it.
 	ytdlpRuns *ytdlp.Backend
+	// jdRuns is the one JD backend for the address in jdRunsBase, which jd is
+	// while JD answers. A rewire keeps it for the same reason as ytdlpRuns:
+	// its pollers follow the downloads it started.
+	jdRuns     *jd.Backend
+	jdRunsBase string
 	// torbox is the default TorBox account's backend, nil unless configured.
 	// Every TorBox account is also in debrid under its slot id, which
 	// backendFor reads first, so this only answers for a task recorded as the
@@ -367,6 +377,8 @@ type App struct {
 	// exactly as this instance answers its own UI.
 	smu       sync.RWMutex
 	selfServe http.Handler
+	// applyMu serializes afterSettingsChange.
+	applyMu sync.Mutex
 	// savedHooks run after every saved settings document; see OnSettingsSaved.
 	hookMu     sync.Mutex
 	savedHooks []func(settings.Settings)
@@ -526,6 +538,9 @@ type App struct {
 	// quotaResumed is a host whose downloads were put back once this process
 	// saw traffic, so a later reading does not start them all again. Under mu.
 	quotaResumed map[string]bool
+	// listLoaded is set once the boot has put every stored task into tasks,
+	// for an account check that answers sooner. Under mu.
+	listLoaded bool
 	// quotaTimer is the armed release of each held host. Under mu.
 	quotaTimer map[string]*time.Timer
 	// stamps hands out the CreatedAt of every link that enters the list. It
@@ -835,6 +850,7 @@ func NewWithKey(dataDir string, key *appkey.Key) (*App, error) {
 		}
 	}
 	a.recheckSeed = handOverTorrents(dataDir, existing)
+	stillPending := unfinishedPackages(existing)
 	resume := settings.ParseResumeOnStart(s.ResumeOnStart)
 	var revived []core.Task
 	var requeue []string
@@ -865,17 +881,17 @@ func NewWithKey(dataDir string, key *appkey.Key) (*App, error) {
 		countTorrentFiles(t)
 		// An account check started by the rewire above can already be running,
 		// and its pass over the list (refreshPremiumHolds) walks this map. The
-		// lock keeps that walk from meeting a write, which the runtime treats
-		// as fatal.
+		// lock keeps that walk, and anything it files in dupes, from meeting a
+		// write here, which the runtime treats as fatal.
 		a.mu.Lock()
 		a.tasks[t.ID] = t
-		a.mu.Unlock()
-		a.restoreServiceJob(t)
 		// Only live tasks are filed: pasting a finished or failed download again
 		// is a second attempt, not a duplicate.
 		if t.Status != core.StatusDone && t.Status != core.StatusError {
 			a.dupes.Add(linkEntry(t))
 		}
+		a.mu.Unlock()
+		a.restoreServiceJob(t)
 	}
 	stored := make(map[string]bool, len(existing))
 	for _, t := range existing {
@@ -895,10 +911,12 @@ func NewWithKey(dataDir string, key *appkey.Key) (*App, error) {
 	// Housekeeping runs once now so the list is trimmed when first opened. It
 	// runs before the queue is filled and the scheduler starts, since removing
 	// a task dispatches and could ignore a pause window.
+	a.openCrossSeed(cfg.Get().Torrent.CrossSeed)
 	a.sweep()
 	// Under the lock because the watcher started above is already running.
 	a.mu.Lock()
 	a.queue = append(a.queue, requeue...)
+	a.listLoaded = true
 	// The queue comes up stopped when the resume policy says nothing should
 	// start by itself. manualHalt is set too, since the schedule's first pass
 	// recomputes halted from it.
@@ -946,7 +964,7 @@ func NewWithKey(dataDir string, key *appkey.Key) (*App, error) {
 	a.spawn(a.watchQueueIdleForScripts)
 	// Its first pass records which packages are already complete, so it must
 	// not see a half-loaded list.
-	a.spawn(a.watchPackagesForScripts)
+	a.spawn(func() { a.watchPackagesForScripts(stillPending) })
 	// The speed record starts at boot so the first visitor already sees a
 	// curve (see app_speedhistory.go).
 	a.spawn(a.sampleSpeedLoop)
@@ -1130,21 +1148,20 @@ func (a *App) Close() error {
 	a.stopQuotaReleases()
 	// After the releases stop, or one could write the holds back unmarked.
 	a.markQuotaWaits()
-	// Leave the group and stop announcing on the network.
-	if a.Federation != nil {
-		a.Federation.SetGroup(nil)
-		a.Federation.SetRetired(nil, time.Time{})
-	}
-	a.smu.Lock()
-	disc := a.discovery
-	a.discovery = nil
-	a.smu.Unlock()
-	if disc != nil {
-		_ = disc.Close()
-	}
+	a.leaveGroup()
 	// Before the engine and the store, since a sweep in flight removes tasks
 	// from both.
 	a.wg.Wait()
+	// Again, since a regroup it waited for can have opened a group meanwhile.
+	a.leaveGroup()
+	// yt-dlp runs as a process of its own, which would go on writing a file
+	// the next start downloads again.
+	a.bmu.RLock()
+	yr := a.ytdlpRuns
+	a.bmu.RUnlock()
+	if yr != nil {
+		yr.HaltAll()
+	}
 	// Before qBittorrent, which an injection under way talks to.
 	a.stopCrossSeed()
 	a.stopQBit()
@@ -1213,6 +1230,21 @@ func (a *App) Close() error {
 		_ = a.SignIn.Close()
 	}
 	return a.Store.Close()
+}
+
+// leaveGroup leaves the group and stops announcing on the network.
+func (a *App) leaveGroup() {
+	if a.Federation != nil {
+		a.Federation.SetGroup(nil)
+		a.Federation.SetRetired(nil, time.Time{})
+	}
+	a.smu.Lock()
+	disc := a.discovery
+	a.discovery = nil
+	a.smu.Unlock()
+	if disc != nil {
+		_ = disc.Close()
+	}
 }
 
 // endSeeding records the end of seeding on every torrent still seeding, with
@@ -1387,7 +1419,7 @@ func (a *App) ApplySettings(s settings.Settings) (settings.Settings, error) {
 	if err != nil {
 		return applied, err
 	}
-	a.afterSettingsChange(applied)
+	a.afterSettingsChange()
 	return applied, nil
 }
 
@@ -1400,14 +1432,18 @@ func (a *App) PatchSettings(patch map[string]json.RawMessage) (settings.Settings
 	if err != nil {
 		return applied, err
 	}
-	a.afterSettingsChange(applied)
+	a.afterSettingsChange()
 	return applied, nil
 }
 
 // afterSettingsChange applies every runtime effect of a saved settings
 // document. ApplySettings and PatchSettings share it so they cannot drift
-// apart.
-func (a *App) afterSettingsChange(applied settings.Settings) {
+// apart. It applies the stored document, one save at a time, so of two saves
+// that overlap the later one stays in force.
+func (a *App) afterSettingsChange() {
+	a.applyMu.Lock()
+	defer a.applyMu.Unlock()
+	applied := a.Settings.Get()
 	a.applyRuleSets(applied)
 	// The speed limit goes through the timetable, never straight to the
 	// limiter, so a save cannot lift a nightly cap still in force. Set
