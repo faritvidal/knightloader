@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"syscall"
@@ -274,5 +275,27 @@ func TestALinkUnrarRestoredIsNotPlaced(t *testing.T) {
 	}
 	if res.Files != 1 {
 		t.Errorf("Files = %d, want 1", res.Files)
+	}
+}
+
+// UnRAR reads * and ? in an archive name as a mask, which would take in the
+// neighbours of a nested "Who?.rar" as well.
+func TestASetWhoseNameIsAMaskIsNotHandedToUnrar(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("no file name holds a ? here")
+	}
+	failing, err := exec.LookPath("false")
+	if err != nil {
+		t.Skip("no false to stand in for UnRAR")
+	}
+	withUnrar(t, failing)
+	dir := t.TempDir()
+	paths := extracttest.WriteRarSet(t, dir, "Who?", extracttest.RarSet(4096, extracttest.File{Name: "movie.bin", Body: []byte("movie")}))
+
+	if _, err := Run(context.Background(), Request{Path: paths[0]}); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := os.ReadFile(filepath.Join(dir, "Who?", "movie.bin")); err != nil || string(got) != "movie" {
+		t.Fatalf("movie.bin = %q, %v", got, err)
 	}
 }

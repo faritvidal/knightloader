@@ -391,7 +391,9 @@ func extractRar(path string, dest target, password string) (*Result, error) {
 	size, names := rarListing(path, opts)
 	expectWatched(size)
 	dest = dest.unwrapped(path, names)
-	if bin := UnrarPath(); bin != "" {
+	// UnRAR reads * and ? in the archive's name as a mask, and a nested
+	// archive's name comes from the archive around it.
+	if bin := UnrarPath(); bin != "" && !strings.ContainsAny(path, "*?") {
 		res, err := extractRarWith(bin, path, dest, password)
 		if !errors.Is(err, errUnrarDidNotStart) {
 			return res, err
