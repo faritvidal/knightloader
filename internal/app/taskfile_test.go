@@ -94,9 +94,11 @@ func TestAFileAnotherTaskRecordedIsNotDeleted(t *testing.T) {
 	a, stub, dir := delegatedFileApp(t)
 	shared := fileBytes(t, filepath.Join(dir, "film.mkv"), 2048)
 	a.mu.Lock()
+	// Of another size, since a copy of the same file would be parked as a spare
+	// rather than started.
 	a.tasks["2"] = &core.Task{
 		ID: "2", URL: "https://elsewhere.example/mirror/film.mkv", Name: "film.mkv",
-		Status: core.StatusDone, Enabled: true, Size: 2048, File: shared,
+		Status: core.StatusDone, Enabled: true, Size: 4096, File: shared,
 	}
 	a.mu.Unlock()
 

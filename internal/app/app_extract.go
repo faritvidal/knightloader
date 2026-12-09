@@ -217,16 +217,42 @@ func volumeBefore(x, y *core.Task) bool {
 	return x.Name < y.Name
 }
 
-// membersLocked returns every task in one set within one folder. Caller holds
-// a.mu.
+// membersLocked returns the parts of one set within one folder, one task per
+// part. Of the copies of a part on several hosters only the one that brings it
+// counts, so a parked spare neither holds the extraction back nor is handed to
+// it as a volume of its own. Caller holds a.mu.
 func (a *App) membersLocked(key, dir string) []*core.Task {
 	var out []*core.Task
+	at := map[string]int{}
 	for _, t := range a.tasks {
-		if k, ok := setKey(t.Name); ok && k == key && a.dirFor(t) == dir {
+		if k, ok := setKey(t.Name); !ok || k != key || a.dirFor(t) != dir {
+			continue
+		}
+		root := mirrorRoot(a.tasks, t.ID)
+		i, seen := at[root]
+		switch {
+		case !seen:
+			at[root] = len(out)
 			out = append(out, t)
+		case partStanding(t) > partStanding(out[i]):
+			out[i] = t
 		}
 	}
 	return out
+}
+
+// partStanding ranks the copies of one part by what each brings to the set: the
+// file, a download on its way, the original's failure, or nothing.
+func partStanding(t *core.Task) int {
+	switch {
+	case t.Status == core.StatusDone || t.Status == core.StatusExtracting:
+		return 3
+	case t.Enabled && t.Status != core.StatusError:
+		return 2
+	case t.MirrorOf == "":
+		return 1
+	}
+	return 0
 }
 
 // volumeSetLocked returns every part of t's archive, t included; a file that

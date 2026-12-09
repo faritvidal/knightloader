@@ -2,6 +2,7 @@ package dedupe
 
 import (
 	"fmt"
+	"math"
 	"testing"
 )
 
@@ -640,5 +641,101 @@ func TestEveryEntryKeptForOneURLMatches(t *testing.T) {
 	if s.Len() != 0 || len(s.buckets) != 0 || len(s.sizeless) != 0 {
 		t.Errorf("after Remove the set holds %d URLs, %d buckets and %d sizeless keys, want none",
 			s.Len(), len(s.buckets), len(s.sizeless))
+	}
+}
+
+// A Matcher walks rows a Set does not hold, so it has to call the same pairs
+// mirrors as the Set would, archive volumes and the same URL included.
+func TestAMatcherAgreesWithTheSet(t *testing.T) {
+	have := Entry{ID: "1", URL: "https://a.example/1", Name: "Film.part04.rar", Size: 4096,
+		Hash: Hash{Kind: "md5", Hex: "d41d8cd98f00b204e9800998ecf8427e"}}
+	cands := []Entry{
+		{URL: "https://b.example/2", Name: "film.part04.rar", Size: 4096},
+		{URL: "https://b.example/2", Name: "Film.part4.rar", Size: 4096},
+		{URL: "https://b.example/2", Name: "Film.part05.rar", Size: 4096},
+		{URL: "https://b.example/2", Name: "Film.part04.rar", Size: 4097},
+		{URL: "https://b.example/2", Name: "Film.part04.rar"},
+		{URL: "https://b.example/2", Name: "renamed.bin", Size: 4096},
+		{URL: "https://b.example/2", Name: "renamed.bin", Hash: have.Hash},
+		{URL: "https://A.example/1", Name: "Film.part04.rar", Size: 4096},
+		{Name: "Film.part04.rar", Size: 4096},
+	}
+	for _, p := range Policies() {
+		m := NewMatcher(p, have)
+		for _, c := range cands {
+			want := seed(p, have).Check(c)
+			sig, got := m.Mirror(c)
+			if got != (want.Verdict == Mirror) || got && sig != want.Signal {
+				t.Errorf("%s: %q at %s matched=%v by %q, the set says %v by %q", p, c.Name, c.URL, got, sig, want.Verdict, want.Signal)
+			}
+		}
+	}
+}
+
+func TestAMatcherIsBlindWithoutTheSignalsItsPolicyCompares(t *testing.T) {
+	unsized := Entry{URL: "https://a.example/1", Name: "Film.part04.rar"}
+	if !NewMatcher(PolicyFilenameAndSize, unsized).Blind() {
+		t.Error("a link of unknown size can be matched under filename and size")
+	}
+	if NewMatcher(PolicyFilenameOnly, unsized).Blind() {
+		t.Error("a named link cannot be matched under filename only")
+	}
+}
+
+// Every byte count a page could have meant by its figure is within reach of
+// the parsed size, and a step and a half of the last digit is not. The figures
+// are the shapes the hoster pages show: up to two decimals, in 1024s or, on
+// 1fichier, in 1000s, including a figure below 1 in the larger unit. A trailing
+// zero is left out, since "442.40" parses to the same bytes as "442.4" and is
+// read as the coarser one.
+func TestRoundedCoversWhatAPageCouldHaveShown(t *testing.T) {
+	cases := []struct {
+		figure   float64
+		decimals int
+		base     float64
+		unit     int
+	}{
+		{1.95, 2, 1024, 3},
+		{1.37, 2, 1024, 3},
+		{1.5, 1, 1024, 3},
+		{1, 0, 1024, 3},
+		{442.43, 2, 1024, 2},
+		{700, 0, 1024, 2},
+		{0.98, 2, 1024, 3},
+		{1.05, 2, 1000, 2},
+		{42.99, 2, 1000, 3},
+	}
+	for _, c := range cases {
+		unit := math.Pow(c.base, float64(c.unit))
+		shown := int64(math.Round(c.figure * unit))
+		step := int64(unit / math.Pow(10, float64(c.decimals)))
+		m := NewMatcher(PolicyFilenameAndSize, Entry{URL: "https://a.example/1", Name: "film.mkv", Size: shown})
+		for _, exact := range []int64{shown + step*49/100, shown - step*49/100} {
+			if _, ok := m.Rounded(Entry{URL: "https://b.example/2", Name: "film.mkv", Size: exact}); !ok {
+				t.Errorf("%v in base %v^%d: %d bytes could show as the parsed %d and did not match", c.figure, c.base, c.unit, exact, shown)
+			}
+		}
+		if _, ok := m.Rounded(Entry{URL: "https://b.example/2", Name: "film.mkv", Size: shown + step*3/2}); ok {
+			t.Errorf("%v in base %v^%d: a step and a half of the last digit away still matched", c.figure, c.base, c.unit)
+		}
+	}
+}
+
+func TestRoundedLeavesTwoExactSizesApart(t *testing.T) {
+	m := NewMatcher(PolicyFilenameAndSize, Entry{URL: "https://a.example/1", Name: "film.mkv", Size: 2093796001})
+	if _, ok := m.Rounded(Entry{URL: "https://b.example/2", Name: "film.mkv", Size: 2093790001}); ok {
+		t.Error("two byte counts no page display rounds to were matched as one file")
+	}
+}
+
+// Volumes of one archive differ in size by less than a page's rounding, and
+// each is still a file of its own.
+func TestRoundedNeverMergesTwoVolumes(t *testing.T) {
+	shown := int64(math.Round(1.95 * (1 << 30)))
+	for _, p := range []Policy{PolicyFilenameAndSize, PolicySizeOnly} {
+		m := NewMatcher(p, Entry{URL: "https://a.example/1", Name: "Film.part03.rar", Size: shown})
+		if _, ok := m.Rounded(Entry{URL: "https://b.example/2", Name: "Film.part04.rar", Size: shown + 1<<20}); ok {
+			t.Errorf("%s: two volumes of one archive were matched on a rounded size", p)
+		}
 	}
 }

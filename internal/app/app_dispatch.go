@@ -1017,6 +1017,21 @@ func (a *App) dispatchLocked() {
 			settled = append(settled, a.copyLocked(t))
 			continue
 		}
+		// The copies of one file are compared once more before bytes move, for
+		// rows stored with both sizes known or sized under another mirror
+		// policy. A copy that has not started is parked as a spare.
+		if parked := a.foldLateMirrorsLocked(t, true); len(parked) > 0 {
+			for _, p := range parked {
+				if p.Status == core.StatusQueued {
+					waiting[p.ID] = core.WaitingDisabled
+				}
+				settled = append(settled, a.copyLocked(p))
+			}
+			if !t.Enabled {
+				rest = append(rest, id)
+				continue
+			}
+		}
 		// The recorded resolver is honoured, since after a fallback it is not
 		// the best match.
 		res := a.resolverForTaskLocked(t)
@@ -1526,7 +1541,9 @@ func (a *App) onUpdate(id string, u core.Update) {
 	stale := u.Status != core.StatusDone && u.Status != core.StatusError && (!a.active[id] || closing)
 	// The name comes from the download server or the backend's service, and
 	// the task's file is found by joining it to a folder.
+	nameLearned := false
 	if name := collide.BaseName(u.Name); name != "" {
+		nameLearned = name != t.Name
 		t.Name = name
 	}
 	sizeLearned := u.Size > 0 && u.Size != t.Size
@@ -1791,6 +1808,11 @@ func (a *App) onUpdate(id string, u core.Update) {
 		// Refiled with the name and size the backend reported, so mirrors can
 		// be matched on them.
 		a.dupes.Add(linkEntry(t))
+		if nameLearned || sizeLearned {
+			for _, p := range a.foldLateMirrorsLocked(t, false) {
+				named = append(named, a.copyLocked(p))
+			}
+		}
 	}
 
 	// Failures are retried a bounded number of times with growing delays,
