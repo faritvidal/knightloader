@@ -81,7 +81,7 @@ describe('a menu opened from a button', () => {
     act(() => root.render(<Opener name="More" />));
     press(host.querySelector('button')!);
     const entry = document.querySelector('[role="menuitem"]')!;
-    expect(entry.className).toMatch(/\bhover:bg-accent\b/);
+    expect(entry.className).toMatch(/\bhover:bg-accentRaised\b/);
     expect(entry.className).toMatch(/\bhover:text-accentContrast\b/);
     expect(entry.className).not.toMatch(/\bhover:bg-hover\b/);
   });
