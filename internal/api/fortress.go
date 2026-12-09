@@ -163,6 +163,15 @@ func (g *fortressGroup) taken() bool {
 	}
 }
 
+// admit lets the pairing move along once the members took this instance.
+func (g *fortressGroup) admit() {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if !g.taken() {
+		close(g.admitted)
+	}
+}
+
 func (g *fortressGroup) formerGroup() *formerGroup {
 	g.mu.Lock()
 	defer g.mu.Unlock()
@@ -486,7 +495,12 @@ func joinFortress(a *app.App, secret []byte) error {
 	}
 	defer joining.Delete(a)
 	if fortressSecret(a) != nil {
-		return followPhrase(a, secret)
+		// The members took this instance before the phrase changed.
+		err := followPhrase(a, secret)
+		if g := fortressOf(a); err == nil && g != nil {
+			g.admit()
+		}
+		return err
 	}
 	removedHere, err := a.Accounts.Get(federation.FortressRemovedHereAccount)
 	if err != nil {
@@ -503,7 +517,7 @@ func joinFortress(a *app.App, secret []byte) error {
 	}
 	if !turnedAway(a) {
 		if g := fortressOf(a); g != nil {
-			close(g.admitted)
+			g.admit()
 		}
 		return nil
 	}
