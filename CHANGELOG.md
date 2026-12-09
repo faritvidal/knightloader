@@ -50,10 +50,12 @@ Firefox Add-ons and the app to Google Play, each only when it changed.
 
 ### Design
 
-- **GlimStone 5.0.9.** The web UI, the phone and the extension follow GlimStone
-  5.0.9. That brings the accent and ground tone rows, the relay and automatic
-  backup cards, the colour choice for the speed graph lines and the extension's
-  colour picker.
+- **GlimStone 5.1.0.** The web UI, the phone and the extension follow GlimStone
+  5.1.0. That brings the accent and ground tone rows, the relay card with a
+  picture of the route your instances' messages take, the automatic backup
+  card, the colour choice for the speed graph lines and the extension's colour
+  picker. A download row's buttons read More, Remove and then its next step, so
+  that step ends every row in the same place.
 - **Menus.** A menu closes on a second press of its button, its entries light
   up in the accent under the pointer or a finger, and Remove stays beside More
   in the download and link lists.

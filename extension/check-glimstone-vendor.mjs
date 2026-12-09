@@ -14,6 +14,7 @@ const problems = [];
 
 const RELEASES = {
   '5.0.9': '4d1a7a5c2c2de0ccf9654e7bf197915e046648261debeadda13ae26afeb9224b',
+  '5.1.0': 'd476442a25129bc2838f5e86d3cf00490dbd52ce189a76e7285e391ecc3d8c8f',
 };
 
 const version = readFileSync(join(here, 'src', 'appearance.js'), 'utf8').match(/const GLIMSTONE_VERSION = '([^']+)'/)?.[1];

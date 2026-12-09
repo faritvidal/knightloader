@@ -1708,7 +1708,10 @@ body {
   box-sizing: border-box;
   width: 100%;
   max-width: 28rem;
-  max-height: 85vh;
+  /* The backdrop's padding is the room the notch needs above the card, so a
+     card no taller than the backdrop's inside keeps its notch on the screen
+     even where the backdrop is shorter than the viewport. */
+  max-height: min(85vh, 100%);
   display: flex;
   flex-direction: column;
   padding-top: var(--space-11);
@@ -1808,10 +1811,12 @@ body {
    takes the card radius, which is safe because the outer four modules are the
    quiet zone. */
 /* 15rem wide with its white edge, large enough to scan with a phone held to
-   the screen. */
+   the screen. On a short window the code gives up height first, so the window
+   fits without scrolling, down to 8rem, which a camera still reads. 37rem is
+   what the rest of the window takes around it. */
 .glim-crypto-qr {
   box-sizing: border-box;
-  width: 15rem;
+  width: clamp(8rem, 85vh - 37rem, 15rem);
   max-width: 100%;
   padding: var(--space-6);
   border-radius: var(--radius-card);
