@@ -63,6 +63,10 @@ import (
 // at the same priority in routedAccounts' order, so the fallback chain tries a
 // second key of a service before moving on to the next service.
 func (a *App) rewireBackends() {
+	// One pass at a time, so a slow pass that read the accounts earlier cannot
+	// publish its older view over a later one.
+	a.rewireMu.Lock()
+	defer a.rewireMu.Unlock()
 	eng := engineHandoff{a.Engine, a}
 	a.spawn(a.syncJDSolvers)
 

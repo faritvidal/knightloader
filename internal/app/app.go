@@ -295,6 +295,10 @@ type App struct {
 	closeMu sync.Mutex
 	closing bool
 
+	// rewireMu serializes rewireBackends. bmu cannot, since a rewire waits on
+	// the network and every backendFor would wait with it.
+	rewireMu sync.Mutex
+
 	jd    backend // headless-JD backend, nil unless KL_JD is set and reachable
 	ytdlp backend // yt-dlp media backend, nil unless the yt-dlp binary is present
 	// ytdlpRuns is the one yt-dlp backend, which ytdlp is while the binary
