@@ -51,22 +51,38 @@ jobs:
         id: filter
         with:
           filters: |
+            # The packages embed data and test pages beside their sources,
+            # and some tests hold the server to files of the web UI.
             # internal/update's tests hold its release zips to desktop.yml's
             # matrix and to the names release.yml publishes.
             go:
               - '**/*.go'
               - 'go.mod'
               - 'go.sum'
+              - 'internal/**'
+              - 'cmd/**'
+              - 'assets/**'
+              - 'extension/src/**'
+              - 'web/dist/**'
+              - 'web/src/assets/logo.svg'
+              - 'web/src/lib/bip39-english.txt'
+              - 'web/src/lib/vpnProviders.ts'
+              - 'web/src/components/RuleEditor.tsx'
               - 'Dockerfile'
               - '.github/workflows/desktop.yml'
               - '.github/workflows/release.yml'
               - '.github/workflows/ci.yml'
-            # The image embeds web/dist, and the ownership check runs the
+            # The image embeds what the server does and verifies yt-dlp with
+            # the key in internal/mediatools, and the ownership check runs the
             # script against it.
             image:
               - '**/*.go'
               - 'go.mod'
               - 'go.sum'
+              - 'internal/**'
+              - 'cmd/**'
+              - 'assets/**'
+              - 'extension/src/**'
               - 'Dockerfile'
               - '.dockerignore'
               - 'web/dist/**'
