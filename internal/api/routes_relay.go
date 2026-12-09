@@ -91,7 +91,11 @@ func registerRelay(reg *Registry, a *app.App) {
 	}
 	srv.Names = func(r *http.Request) []string { return relayNames(a, r) }
 	srv.TrustedProxies = trustedProxies(a)
-	context.AfterFunc(a.Context(), srv.Close)
+	servedRelays.Store(a, srv)
+	context.AfterFunc(a.Context(), func() {
+		servedRelays.Delete(a)
+		srv.Close()
+	})
 	reg.AddOpen(http.MethodGet, relaySocketPath,
 		"the relay socket, when this instance is serving one - authorised by the relay key in the first frame, never by a session",
 		func(w http.ResponseWriter, r *http.Request) {
@@ -393,10 +397,17 @@ func applyRelay(a *app.App) {
 	}
 }
 
+// servedRelays holds the relay each instance serves, which drops the members
+// whose key it no longer admits whenever the group or the switch changes.
+var servedRelays sync.Map
+
 // regroup closes the group, runs change, when there is one, and opens the
 // group from what is stored then.
 func regroup(a *app.App, change func() error) error {
 	applyRetired(a)
+	if srv, ok := servedRelays.Load(a); ok {
+		defer srv.(*relay.Server).Revoke()
+	}
 	err := a.Federation.Reopen(func() (federation.GroupView, error) {
 		var changeErr error
 		if change != nil {

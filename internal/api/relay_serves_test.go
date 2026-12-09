@@ -2,6 +2,7 @@ package api
 
 import (
 	"encoding/hex"
+	"net/http"
 	"testing"
 	"time"
 
@@ -52,5 +53,38 @@ func TestTheServedRelayAdmitsTheFortressOnThePhraseBeforeAChange(t *testing.T) {
 		if !servesKey(a, key) {
 			t.Errorf("the relay turns away %s, a key of the fortress phrase before the change", key[:8])
 		}
+	}
+}
+
+// Admit is asked only when a socket joins, so the members already on the
+// relay are dropped once this instance stops serving their group.
+func TestTheServedRelayDropsTheGroupItStopsServing(t *testing.T) {
+	for name, change := range map[string]func(t *testing.T, base string){
+		"leaving the group": func(t *testing.T, base string) {
+			if code, raw := postJSON(t, http.MethodDelete, base+"/api/connect", nil); code != http.StatusNoContent {
+				t.Fatalf("leaving answered %d: %s", code, raw)
+			}
+		},
+		"switching the relay off": func(t *testing.T, base string) {
+			if code, cfg := putRelayConfig(t, base, `{"relayUrl":"","serve":false}`); code != http.StatusOK {
+				t.Fatalf("PUT /api/relay/config = %d %+v", code, cfg)
+			}
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			srv, a := testServer(t)
+			defer srv.Close()
+			secret := phraseGroup(t, a)
+			if code, put := putRelayConfig(t, srv.URL, `{"relayUrl":"","mode":"off","serve":true}`); code != http.StatusOK || !put.Serve {
+				t.Fatalf("PUT /api/relay/config = %d %+v", code, put)
+			}
+			x := fixedSibling(t, srv.URL, secret, "x")
+			fixedSibling(t, srv.URL, secret, "y")
+			waitFor(t, "the two members to meet on the relay", func() bool { return len(x.Siblings()) == 1 })
+
+			change(t, srv.URL)
+			waitFor(t, "the relay to drop the members", func() bool { return len(x.Siblings()) == 0 })
+		})
 	}
 }
