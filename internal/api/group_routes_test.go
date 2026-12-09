@@ -506,6 +506,25 @@ func TestAMemberPicksOnlyAmongTheDownloadFolders(t *testing.T) {
 	}
 }
 
+func TestAMemberRetriesAFailedDownloadButCannotRestartAFinishedOne(t *testing.T) {
+	t.Parallel()
+	failed := &core.Task{ID: "failed", URL: "https://host.example/film.mkv", Name: "film.mkv", Status: core.StatusError, CreatedAt: time.Now()}
+	done := &core.Task{ID: "done", URL: "https://host.example/show.mkv", Name: "show.mkv", Status: core.StatusDone, CreatedAt: time.Now()}
+	a, _, _, member, _ := groupServer(t, failed, done)
+	if status, body := member(http.MethodPost, "/api/tasks/restart", `{"ids":["failed","done"]}`); !refusedForGroup(status, body) {
+		t.Errorf("a member restarting a finished download = %d (%s), want ownLoginNeeded", status, body)
+	}
+	if got := a.TasksOf([]string{"done"}); len(got) != 1 || got[0].Status != core.StatusDone {
+		t.Errorf("the refused restart reset the finished download: %+v", got)
+	}
+	if status, body := member(http.MethodPost, "/api/tasks/restart", `{"ids":["failed"]}`); status != http.StatusNoContent {
+		t.Fatalf("a member retrying a failed download = %d (%s), want 204", status, body)
+	}
+	if got := a.TasksOf([]string{"failed"}); len(got) != 1 || got[0].Status == core.StatusError {
+		t.Errorf("the failed download was not reset: %+v", got)
+	}
+}
+
 func TestAMemberCannotEraseWhatWasDownloaded(t *testing.T) {
 	t.Parallel()
 	a, downloads, _, member, _ := groupServer(t)
