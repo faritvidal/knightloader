@@ -1,6 +1,18 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { ApiError, fetchTasks, runCleanup, setEnabled, type Task } from './api';
+import {
+  ApiError,
+  approveDevice,
+  fetchTasks,
+  leaveConnect,
+  onUnauthorized,
+  refuseDevice,
+  removeApp,
+  removeMember,
+  runCleanup,
+  setEnabled,
+  type Task,
+} from './api';
 
 const reply = (body: unknown) =>
   new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } });
@@ -92,5 +104,33 @@ describe('a cleanup', () => {
     const err = await runCleanup('offline', 'old').catch((e: unknown) => e);
     expect(err).toBeInstanceOf(ApiError);
     expect((err as ApiError).code).toBe('cleanupChanged');
+  });
+});
+
+describe('a refused change to the pairing group', () => {
+  const calls: [string, () => Promise<void>][] = [
+    ['removeApp', () => removeApp('p1')],
+    ['removeMember', () => removeMember('m1')],
+    ['approveDevice', () => approveDevice('d1')],
+    ['refuseDevice', () => refuseDevice('d1')],
+    ['leaveConnect', () => leaveConnect()],
+  ];
+
+  it.each(calls)('%s keeps the refusal code instead of the raw body', async (_name, call) => {
+    vi.stubGlobal('fetch', async () =>
+      Response.json({ error: 'that id belongs to an instance of the group', code: 'memberIsInstance' }, { status: 409 }),
+    );
+    const e = await call().catch((x: unknown) => x);
+    expect(e).toBeInstanceOf(ApiError);
+    expect(e).toMatchObject({ code: 'memberIsInstance', message: 'that id belongs to an instance of the group' });
+  });
+
+  it.each(calls)('%s brings the sign-in back when the session ended', async (_name, call) => {
+    vi.stubGlobal('fetch', async () => new Response('unauthorized', { status: 401 }));
+    const ended = vi.fn();
+    const stop = onUnauthorized(ended);
+    await call().catch(() => {});
+    stop();
+    expect(ended).toHaveBeenCalledOnce();
   });
 });

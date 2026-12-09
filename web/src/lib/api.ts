@@ -4556,16 +4556,14 @@ export async function revealConnect(password: string): Promise<{ phrase: string;
  *  instance of it; the phrase entered again brings it back as a new device
  *  that waits for approval. */
 export async function removeApp(id: string): Promise<void> {
-  const r = await fetch(`/api/connect/apps/${encodeURIComponent(id)}`, { method: 'DELETE' });
-  if (!r.ok) throw new Error(await r.text());
+  await ok(await fetch(`/api/connect/apps/${encodeURIComponent(id)}`, { method: 'DELETE' }));
 }
 
 /** removeMember takes another instance out of the group on every instance of
  *  it. It forgets the phrase, and entered there again the phrase brings it
  *  back as a new device that waits for approval. */
 export async function removeMember(id: string): Promise<void> {
-  const r = await fetch(`/api/connect/members/${encodeURIComponent(id)}`, { method: 'DELETE' });
-  if (!r.ok) throw new Error(await r.text());
+  await ok(await fetch(`/api/connect/members/${encodeURIComponent(id)}`, { method: 'DELETE' }));
 }
 
 /** approveDevice lets a device that entered the words act in the group, on
@@ -4576,7 +4574,7 @@ export async function approveDevice(id: string): Promise<void> {
     headers: { 'Content-Type': 'application/json' },
     body: '{}',
   });
-  if (!r.ok) throw new Error(await r.text());
+  await ok(r);
 }
 
 /** refuseDevice turns such a device away on every instance; its key is
@@ -4587,13 +4585,12 @@ export async function refuseDevice(id: string): Promise<void> {
     headers: { 'Content-Type': 'application/json' },
     body: '{}',
   });
-  if (!r.ok) throw new Error(await r.text());
+  await ok(r);
 }
 
 /** leaveConnect forgets the secret and stops dialling the relay. */
 export async function leaveConnect(): Promise<void> {
-  const r = await fetch('/api/connect', { method: 'DELETE' });
-  if (!r.ok) throw new Error(await r.text());
+  await ok(await fetch('/api/connect', { method: 'DELETE' }));
 }
 
 /** Another instance of the fortress that said which app it runs. */
