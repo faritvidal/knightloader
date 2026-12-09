@@ -17,6 +17,7 @@ import (
 	"compress/gzip"
 	"errors"
 	"fmt"
+	"hash/crc32"
 	"io"
 	"log"
 	"math"
@@ -24,6 +25,7 @@ import (
 	"path"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/bodgit/sevenzip"
@@ -487,10 +489,7 @@ func extract7z(path string, dest target, password string) (*Result, error) {
 		zr, err = sevenzip.OpenReaderWithPassword(path, password)
 	}
 	if err != nil {
-		if isEncrypted(err) {
-			return nil, ErrPasswordRequired
-		}
-		return nil, err
+		return nil, sevenZipError(err)
 	}
 	defer zr.Close()
 	var size uint64
@@ -505,7 +504,7 @@ func extract7z(path string, dest target, password string) (*Result, error) {
 	dest = dest.unwrapped(path, names)
 	res := &Result{Dir: dest.dir, Volumes: zr.Volumes()}
 	// In-order extraction so solid-block streams are read once.
-	for _, f := range zr.File {
+	for i, f := range zr.File {
 		if f.FileInfo().IsDir() {
 			continue
 		}
@@ -515,17 +514,26 @@ func extract7z(path string, dest target, password string) (*Result, error) {
 		}
 		rc, err := f.Open()
 		if err != nil {
-			if isEncrypted(err) {
-				return nil, ErrPasswordRequired
-			}
-			return nil, err
+			return nil, sevenZipError(err)
 		}
-		err = writeFile(dst, f.Mode(), rc)
+		// The reader never compares a file with its CRC, so without this a
+		// damaged archive, or an encrypted one read with the wrong password,
+		// unpacks to wrong bytes and passes for a success.
+		var r io.ReadCloser = rc
+		if f.CRC32 != 0 {
+			r = &crcReader{r: rc, sum: crc32.NewIEEE(), want: f.CRC32, fail: errSevenZipCRC}
+		}
+		body := &archiveSide{r: r}
+		err = writeFile(dst, f.Mode(), body)
 		rc.Close()
-		if err != nil {
-			if isEncrypted(err) {
-				return nil, ErrPasswordRequired
-			}
+		switch {
+		case errors.Is(body.err, errSevenZipCRC) && sevenZipEncrypted(path, zr, i, password):
+			return nil, ErrPasswordRequired
+		case errors.Is(body.err, errSevenZipCRC):
+			return nil, fmt.Errorf("extract: %s fails its checksum: %w", f.Name, ErrDamaged)
+		case body.err != nil:
+			return nil, sevenZipError(body.err)
+		case err != nil:
 			return nil, err
 		}
 		res.Files++
@@ -533,15 +541,61 @@ func extract7z(path string, dest target, password string) (*Result, error) {
 	return res, nil
 }
 
-// isEncrypted recognises the 7z library's password failures, which it reports
-// as plain errors rather than typed ones.
-func isEncrypted(err error) bool {
-	if err == nil {
+var errSevenZipCRC = errors.New("extract: 7z entry fails its checksum")
+
+// sevenZipError is what a failure of the 7z reader means for the archive. Any
+// password yields a key, so a wrong one only shows as plaintext that trips the
+// decoder; the reader marks such a failure as coming from an encrypted folder,
+// and that mark is the only sign of a wrong password it gives.
+func sevenZipError(err error) error {
+	var re *sevenzip.ReadError
+	switch {
+	case errors.As(err, &re) && re.Encrypted:
+		return ErrPasswordRequired
+	case problemOf(err) != nil:
+		return err
+	case strings.Contains(err.Error(), "sevenzip: unsupported compression algorithm"):
+		return fmt.Errorf("%w: %w", ErrUnsupported, err)
+	}
+	return fmt.Errorf("%w: %w", ErrDamaged, err)
+}
+
+// sevenZipEncrypted reports whether the contents of zr.File[i] depend on the
+// password, which is the case for an encrypted folder. The reader only tells
+// when it fails, and stored contents decode under any password without
+// failing, so the folder's first bytes are read again under another password
+// and compared.
+func sevenZipEncrypted(path string, zr *sevenzip.ReadCloser, i int, password string) bool {
+	first := slices.IndexFunc(zr.File, func(f *sevenzip.File) bool {
+		return f.Stream == zr.File[i].Stream && f.UncompressedSize > 0
+	})
+	if first < 0 {
 		return false
 	}
-	m := strings.ToLower(err.Error())
-	return strings.Contains(m, "password") || strings.Contains(m, "decrypt") ||
-		strings.Contains(m, "checksum") || strings.Contains(m, "encrypt")
+	other, err := sevenzip.OpenReaderWithPassword(path, password+"?")
+	if err != nil {
+		return errors.Is(sevenZipError(err), ErrPasswordRequired)
+	}
+	defer other.Close()
+	head := func(f *sevenzip.File) ([]byte, error) {
+		rc, err := f.Open()
+		if err != nil {
+			return nil, err
+		}
+		defer rc.Close()
+		b := make([]byte, min(f.UncompressedSize, 64))
+		_, err = io.ReadFull(rc, b)
+		return b, err
+	}
+	a, err := head(zr.File[first])
+	if err != nil {
+		return errors.Is(sevenZipError(err), ErrPasswordRequired)
+	}
+	b, err := head(other.File[first])
+	if err != nil {
+		return errors.Is(sevenZipError(err), ErrPasswordRequired)
+	}
+	return !bytes.Equal(a, b)
 }
 
 // unpackTar writes every regular entry of a tar stream under dest and counts
