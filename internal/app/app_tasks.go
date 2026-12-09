@@ -232,11 +232,18 @@ func (a *App) setTaskName(id, name string) {
 		newPackage = t.Package
 	}
 	t.Name = name
+	// The size may have come first, from the paste or a probe, and then the
+	// name is all a copy needed to be recognised.
+	var siblings []taskCopy
+	for _, p := range a.foldLateMirrorsLocked(t, false) {
+		if p != t {
+			siblings = append(siblings, a.copyLocked(p))
+		}
+	}
 	c := a.copyLocked(t)
 
 	// Variant siblings take the same name and package so the family stays in
 	// one folder.
-	var siblings []taskCopy
 	for _, other := range a.tasks {
 		if other == t || !sameFamily(other, t) {
 			continue

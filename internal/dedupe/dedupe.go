@@ -482,6 +482,65 @@ func (s *Set) Check(cand Entry) Match {
 	return Match{}
 }
 
+// Matcher compares one candidate with entries kept outside a Set, such as
+// finished downloads, which a list's Set lets go of. The candidate is measured
+// once, so a caller can walk a whole list with it.
+type Matcher struct {
+	policy Policy
+	cand   record
+	url    string
+	keys   map[string]bool
+}
+
+// NewMatcher returns a Matcher for cand under p. An unrecognised policy is read
+// as DefaultPolicy.
+func NewMatcher(p Policy, cand Entry) Matcher {
+	if !p.Valid() {
+		p = DefaultPolicy
+	}
+	m := Matcher{policy: p, cand: newRecord(cand), url: normalizeURL(cand.URL)}
+	for _, sig := range m.signatures(m.cand) {
+		if m.keys == nil {
+			m.keys = make(map[string]bool)
+		}
+		m.keys[sig.key] = true
+	}
+	return m
+}
+
+// Blind reports whether the candidate can match nothing yet, because the
+// policy compares something it does not know, such as its size.
+func (m Matcher) Blind() bool { return len(m.keys) == 0 }
+
+// Mirror reports whether e is a mirror of the candidate: another URL the policy
+// takes for the same file, and the signal that says so. The same URL is a
+// duplicate, not a mirror.
+func (m Matcher) Mirror(e Entry) (Signal, bool) {
+	if m.Blind() {
+		return "", false
+	}
+	// Ruled out on the byte count alone, which spares normalising the name of
+	// every other row in a long list.
+	if (m.policy == PolicyFilenameAndSize || m.policy == PolicySizeOnly) && e.Size != m.cand.entry.Size {
+		return "", false
+	}
+	r := newRecord(e)
+	for _, sig := range m.signatures(r) {
+		if !m.keys[sig.key] || !couldBeSameFile(m.cand, r) {
+			continue
+		}
+		if u := normalizeURL(e.URL); u == "" || u == m.url {
+			return "", false
+		}
+		return sig.signal, true
+	}
+	return "", false
+}
+
+func (m Matcher) signatures(r record) []signature {
+	return (&Set{policy: m.policy}).signatures(r)
+}
+
 // signatures lists the buckets a record belongs in under the policy,
 // strongest evidence first. An unknown signal produces no bucket, or every
 // nameless link would be a mirror of the first.

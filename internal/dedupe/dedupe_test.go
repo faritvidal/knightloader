@@ -642,3 +642,41 @@ func TestEveryEntryKeptForOneURLMatches(t *testing.T) {
 			s.Len(), len(s.buckets), len(s.sizeless))
 	}
 }
+
+// A Matcher walks rows a Set does not hold, so it has to call the same pairs
+// mirrors as the Set would, archive volumes and the same URL included.
+func TestAMatcherAgreesWithTheSet(t *testing.T) {
+	have := Entry{ID: "1", URL: "https://a.example/1", Name: "Film.part04.rar", Size: 4096,
+		Hash: Hash{Kind: "md5", Hex: "d41d8cd98f00b204e9800998ecf8427e"}}
+	cands := []Entry{
+		{URL: "https://b.example/2", Name: "film.part04.rar", Size: 4096},
+		{URL: "https://b.example/2", Name: "Film.part4.rar", Size: 4096},
+		{URL: "https://b.example/2", Name: "Film.part05.rar", Size: 4096},
+		{URL: "https://b.example/2", Name: "Film.part04.rar", Size: 4097},
+		{URL: "https://b.example/2", Name: "Film.part04.rar"},
+		{URL: "https://b.example/2", Name: "renamed.bin", Size: 4096},
+		{URL: "https://b.example/2", Name: "renamed.bin", Hash: have.Hash},
+		{URL: "https://A.example/1", Name: "Film.part04.rar", Size: 4096},
+		{Name: "Film.part04.rar", Size: 4096},
+	}
+	for _, p := range Policies() {
+		m := NewMatcher(p, have)
+		for _, c := range cands {
+			want := seed(p, have).Check(c)
+			sig, got := m.Mirror(c)
+			if got != (want.Verdict == Mirror) || got && sig != want.Signal {
+				t.Errorf("%s: %q at %s matched=%v by %q, the set says %v by %q", p, c.Name, c.URL, got, sig, want.Verdict, want.Signal)
+			}
+		}
+	}
+}
+
+func TestAMatcherIsBlindWithoutTheSignalsItsPolicyCompares(t *testing.T) {
+	unsized := Entry{URL: "https://a.example/1", Name: "Film.part04.rar"}
+	if !NewMatcher(PolicyFilenameAndSize, unsized).Blind() {
+		t.Error("a link of unknown size can be matched under filename and size")
+	}
+	if NewMatcher(PolicyFilenameOnly, unsized).Blind() {
+		t.Error("a named link cannot be matched under filename only")
+	}
+}
