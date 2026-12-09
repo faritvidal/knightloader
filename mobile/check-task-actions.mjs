@@ -37,7 +37,7 @@ expect(
   offered([task('collected')]),
   [['force', 'recheck'], ['moveTop', 'moveBottom', 'priority'], ['remove']],
 );
-expect('a finished link', offered([task('done')]), [['restart'], ['priority'], ['remove']]);
+expect('a finished link, which a member may not erase by a reset', offered([task('done')]), [['priority'], ['remove']]);
 expect('a failed link with no retry ahead', offered([task('error')]), [['restart'], ['priority'], ['remove']]);
 expect(
   'a failed link waiting on its next try',
@@ -65,11 +65,11 @@ expect(
   offered([task('queued')], { priorities: false }),
   [['force', 'pause'], ['moveTop', 'moveBottom'], ['remove']],
 );
-expect('a finished package in its own part', offered([task('done'), task('done')], { settled: true }), [['restart'], ['remove']]);
+expect('a finished package in its own part', offered([task('done'), task('done')], { settled: true }), [['remove']]);
 expect(
   'a seeding torrent in its own part',
   offered([task('done', { seeding: true })], { settled: true }),
-  [['restart'], ['remove']],
+  [['remove']],
 );
 
 // A package acts on all of its links, and each verb on the ones it applies to.
@@ -80,7 +80,9 @@ const pkg = [running, paused, failed];
 const byId = Object.fromEntries(offeredActions(pkg, { now, priorities: true }).flat().map((o) => [o.id, o.ids]));
 expect('a package pauses its running links', byId.pause, [running.id]);
 expect('and resumes its paused ones', byId.resume, [paused.id]);
-expect('and resets all of them, which the instance narrows', byId.restart, pkg.map((x) => x.id));
+expect('and resets its failed ones', byId.restart, [failed.id]);
+const finishedPart = offeredActions([task('done'), failed], { settled: true, now, priorities: true }).flat();
+expect('a reset leaves the finished links of a part alone', finishedPart.find((o) => o.id === 'restart')?.ids, [failed.id]);
 expect('and removes all of them', byId.remove, pkg.map((x) => x.id));
 expect('and moves all of them', byId.moveTop, pkg.map((x) => x.id));
 const collected = task('collected');
@@ -120,6 +122,9 @@ const calls = [
 ];
 for (const c of calls) {
   if (!allowed.has(`POST /api${c.path}`)) problems.push(`POST /api${c.path} is not on the relay's allow-list`);
+}
+if (!/"POST \/api\/tasks\/restart": func[\s\S]*?core\.StatusDone/.test(routes)) {
+  problems.push('group_routes.go lets a member restart a finished link, which the app relies on the instance refusing');
 }
 if (!/"POST \/api\/tasks\/delete": func[\s\S]*?return !b\.Files/.test(routes)) {
   problems.push('group_routes.go lets a member erase files with a removal, which the app relies on the relay refusing');

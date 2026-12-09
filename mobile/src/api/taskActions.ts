@@ -116,7 +116,11 @@ export function offeredActions(
   const all = chosen.map((x) => x.id);
   const some = (p: (x: Task) => boolean) => chosen.some(p);
   const idsOf = (p: (x: Task) => boolean) => chosen.filter(p).map((x) => x.id);
-  const restart: Offer[] = some((x) => x.status === 'done' || x.status === 'error') ? [{ id: 'restart', ids: all }] : [];
+  // A reset erases a finished file before fetching it again, which the
+  // instance refuses a paired phone as it refuses erasing files. Failed links
+  // have nothing to lose.
+  const failed = idsOf((x) => x.status === 'error');
+  const restart: Offer[] = failed.length > 0 ? [{ id: 'restart', ids: failed }] : [];
   const remove: Offer[] = [{ id: 'remove', ids: all }];
   if (settled) return [restart, remove].filter((g) => g.length > 0);
 
