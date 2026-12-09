@@ -1,5 +1,5 @@
-// The extension's colour engine keeps GlimStone's promises: every ink and hover
-// is the one the web UI computes for the same colour, every ink reaches 4.5:1 on
+// The extension's colour engine keeps GlimStone's promises: every ink, hover
+// and lit menu row is the one the web UI computes for the same colour, every ink reaches 4.5:1 on
 // a fill and as text on the stone card and the accent's wash of either ramp, a
 // filled control's hover keeps its ink at 4.5:1 and shows wherever a step can,
 // the system's colour shows in a browser that reports it and gives way to the
@@ -84,6 +84,7 @@ function page(ua, { stored = {}, system = 'rgb(224, 56, 62)', instance } = {}) {
     check(`the ink on ${hex} is the web UI's`, ink === web.contrastOn(hex));
     check(`${hex} as text gets the web UI's inks`, JSON.stringify(ctx.accentInks(hex)) === JSON.stringify(web.accentInks(hex)));
     check(`${hex} as a fill gets the web UI's hovers`, JSON.stringify(ctx.accentHovers(hex)) === JSON.stringify(web.accentHovers(hex)));
+    check(`${hex} as a lit menu row gets the web UI's fill`, JSON.stringify(ctx.accentRaised(hex)) === JSON.stringify(web.accentRaised(hex)));
 
     const inks = ctx.accentInks(hex);
     for (const [ramp, card, step] of [
@@ -123,8 +124,10 @@ function page(ua, { stored = {}, system = 'rgb(224, 56, 62)', instance } = {}) {
   ctx.applyAccent('#777777');
   check('a mid-tone grey gets its own light hover', /^#[0-9A-F]{6}$/.test(props['--accent-hover-light'] ?? ''));
   check(`#777777 gets the web UI's hovers`, props['--accent-hover-light'] === web.accentHovers('#777777').light && !('--accent-hover-dark' in props));
+  ctx.applyAccent('#FCC419');
+  check(`Sunflower lights a menu row a deeper step on the light ramp, got ${props['--accent-raised-light']}`, props['--accent-raised-light'] === web.accentRaised('#FCC419').light && !('--accent-raised-dark' in props));
   ctx.applyAccent('#1D99F3');
-  check('blue leaves the inks and hovers to the stylesheet', !['--accent-ink-light', '--accent-ink-dark', '--accent-hover-light', '--accent-hover-dark'].some((k) => k in props));
+  check('blue leaves the inks and hovers to the stylesheet', !['--accent-ink-light', '--accent-ink-dark', '--accent-hover-light', '--accent-hover-dark', '--accent-raised-light', '--accent-raised-dark'].some((k) => k in props));
   ctx.applyAccent('');
   check(`the default gold gets a dark hover that shows, got ${props['--accent-hover-dark']}`, /^#[0-9A-F]{6}$/.test(props['--accent-hover-dark'] ?? ''));
 }

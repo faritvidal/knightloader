@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { ConnectInfo, RelayConfig } from '../../../lib/api';
 import { I18nProvider } from '../../../lib/i18n';
-import { RelayCard } from './RelayCard';
+import { RELAY_RUN_COMMAND, RelayCard } from './RelayCard';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -160,6 +160,14 @@ describe('RelayCard', () => {
     await act(async () => tab('KnightLoader instance').click());
     await act(async () => tab('Project relay').click());
     expect(sent[sent.length - 1]).toMatchObject({ mode: 'project', serve: false });
+  });
+
+  it('offers the command that starts an own relay only while the own route is picked', () => {
+    draw({ active: true }, { mode: 'own', relayUrl: 'wss://relay.example' });
+    const run = host.querySelector('[data-relay="run-own"]')!;
+    expect(run.querySelector('input')!.value).toBe(RELAY_RUN_COMMAND);
+    draw({ active: true });
+    expect(host.querySelector('[data-relay="run-own"]')).toBeNull();
   });
 
   it('says what the relay sees and what it does not in a window, and offers none without a relay', () => {

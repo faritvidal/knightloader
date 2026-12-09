@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { showCaptcha } from '../components/CaptchaModal';
 import { Sidebar } from '../components/Sidebar';
 import {
+  deleteTasks,
   fetchAccounts,
   fetchCaptchas,
   fetchHealthReport,
@@ -34,6 +35,7 @@ vi.mock('../lib/api', async (importOriginal) => ({
   fetchHosterLogins: vi.fn(async () => []),
   fetchVolumeUsage: vi.fn(async () => ({ used: 0, cap: 0, action: 'report', throttle: 0, periodStart: '', periodEnd: '', reached: false })),
   restartTasks: vi.fn(async () => new Response('{}')),
+  deleteTasks: vi.fn(async () => ({ count: 2, undo: 'u1', undoMs: 10000 })),
 }));
 vi.mock('../lib/useTasks', () => ({ useTasks: vi.fn(() => ({})) }));
 vi.mock('../lib/phoneLayout', () => ({
@@ -199,6 +201,29 @@ describe('what needs the person', () => {
     expect(films.textContent).toContain('2 links');
     await act(async () => button('Try again', films)!.click());
     expect(restartTasks).toHaveBeenCalledWith(['c', 'd']);
+  });
+
+  it('removes a failed package from its row, beside More, the way the download list does', async () => {
+    vi.mocked(useTasks).mockReturnValue({
+      c: task({ id: 'c', status: 'error', gaveUp: true, package: 'Films' }),
+      d: task({ id: 'd', status: 'error', gaveUp: true, package: 'Films' }),
+    });
+    await render();
+    await act(async () => button('Show', needRows()[0])!.click());
+    const end = windowRows()[0].querySelector('.glim-list-row-end')!;
+    const labels = [...end.querySelectorAll('button')].map((b) => b.getAttribute('aria-label') || b.textContent);
+    expect(labels.indexOf('Remove')).toBe(labels.indexOf('More') - 1);
+    await act(async () => button('Remove', windowRows()[0])!.click());
+    expect(deleteTasks).toHaveBeenCalledWith(['c', 'd'], false, '/api');
+  });
+
+  it('offers no Remove on a need that is no download', async () => {
+    vi.mocked(fetchAccounts).mockResolvedValue([
+      { id: 'x', service: 'realdebrid', account: '', label: '', enabled: true, configured: true, ok: false, detail: 'bad token' } as Account,
+    ]);
+    await render();
+    await act(async () => button('Show', needRows()[0])!.click());
+    expect(button('Remove', windowRows()[0])).toBeUndefined();
   });
 
   it('sets a need aside with Done from its menu, and the counts follow', async () => {

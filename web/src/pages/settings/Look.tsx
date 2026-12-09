@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, 
 import { SYSTEM_ACCENT } from '@glimstone/core';
 import { componentText } from '@glimstone/core/componentTexts';
 import { AccentChoice } from '@glimstone/react/AccentChoice';
+import { ColorChoice } from '@glimstone/react/ColorChoice';
 import { ToneChoice } from '@glimstone/react/ToneChoice';
 import {
   Button,
@@ -83,7 +84,6 @@ import { ROW_HEIGHTS, setRowHeight, useRowHeight, type RowHeight } from '../../l
 import { LIST_SHADES, setListShade, useListShade, type ListShade } from '../../lib/listShade';
 import { useResource } from '../../lib/useResource';
 import {
-  ACCENTS,
   DEFAULT_ACCENT,
   GLYPH_STYLES,
   LAYOUTS,
@@ -132,31 +132,8 @@ import { same } from './paths';
 import { NotificationsCard } from './look/Notifications';
 import { BrowserWindowCard, WindowCard } from './appearance/WindowCard';
 import { SettingsTransfer } from './look/SettingsTransfer';
+import { AutoBackupsCard } from './look/AutoBackups';
 import { JDImportCard } from './look/JDImport';
-
-/**
- * accentSlot returns which of the eight preset positions a colour belongs to:
- * its own when it is a preset, otherwise the nearest by squared RGB distance.
- */
-function accentSlot(hex: string): number {
-  const p = (h: string) => {
-    const n = parseInt(h.slice(1), 16);
-    return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
-  };
-  if (!/^#[0-9a-fA-F]{6}$/.test(hex)) return 0;
-  const [r, g, b] = p(hex);
-  let best = 0;
-  let bestD = Infinity;
-  ACCENTS.forEach((a, i) => {
-    const [pr, pg, pb] = p(a.hex);
-    const d = (r - pr) ** 2 + (g - pg) ** 2 + (b - pb) ** 2;
-    if (d < bestD) {
-      bestD = d;
-      best = i;
-    }
-  });
-  return best;
-}
 
 /** The appearance fields this page saves on every change. */
 const LOOK_KEYS = [
@@ -262,50 +239,6 @@ const LABEL_MODE_GLYPHS: Record<LabelMode, (p: GlyphProps) => ReactNode> = {
 };
 
 /**
- * RingSwatch is a round colour button: a click selects it, and a click on the
- * selected one opens the picker. The selected state is a shadow rather than a
- * ring, matching the extension's .glim-swatch.
- */
-function RingSwatch({
-  color,
-  label,
-  selected,
-  dim,
-  onPick,
-  onEdit,
-}: {
-  color: string;
-  label: string;
-  selected: boolean;
-  /** Dims the circle only, so the caption and its (i) keep full strength. */
-  dim?: boolean;
-  onPick: () => void;
-  onEdit?: (el: HTMLElement) => void;
-}) {
-  // The house tooltip rather than a native title.
-  const tip = useTooltip<HTMLButtonElement>(label);
-  const { role: _tipRole, tabIndex: _tipTabIndex, ...tipHoverProps } = tip.triggerProps;
-  return (
-    <>
-      <button
-        type="button"
-        aria-label={label}
-        aria-pressed={selected}
-        onClick={(e) => (selected && onEdit ? onEdit(e.currentTarget) : onPick())}
-        // `--btn-h`, the app's one square size, shared with the palette row and
-        // the reset badges.
-        className={`h-[var(--btn-h)] w-[var(--btn-h)] shrink-0 cursor-pointer rounded-[var(--radius-pill)] transition-transform hover:scale-110 ${
-          selected ? 'shadow-[0_0_0_2px_var(--stone-surface),0_0_0_4px_var(--stone-text)]' : ''
-        } ${dim ? 'opacity-45' : ''}`}
-        style={{ backgroundColor: color }}
-        {...tipHoverProps}
-      />
-      {tip.node}
-    </>
-  );
-}
-
-/**
  * PaletteSwatch is one rainbow palette position, opening the picker on its
  * colour. A component, because the tooltip is a hook.
  */
@@ -324,7 +257,7 @@ function PaletteSwatch({ color, name, onEdit }: { color: string; name: string; o
       <button
         type="button"
         aria-label={name}
-        // The app's one square size, as in RingSwatch.
+        // The app's one square size, as on the reset badge.
         className="relative h-[var(--btn-h)] w-[var(--btn-h)] shrink-0 cursor-pointer overflow-hidden rounded-[var(--radius-pill)]"
         style={{ backgroundColor: color }}
         onClick={(e) => onEdit(e.currentTarget)}
@@ -357,50 +290,33 @@ function ResetBadge({ label, dim, onClick }: { label: string; dim?: boolean; onC
   );
 }
 
-/**
- * LineRow picks the colour of one line of the speed graphs from the accent
- * circles. A mixed colour is worn by the circle nearest to it, so the row needs
- * no memory of its own; pressing the chosen circle opens the picker, and the
- * reset goes back to the default.
- */
+/** LineRow picks the colour of one line of the speed graphs, away from the default that follows the accent. */
 function LineRow({
   label,
   hint,
-  colour,
-  onPick,
+  value,
+  fallback,
+  onChange,
 }: {
   label: string;
   hint: string;
-  /** The colour the line is drawn in, the default filled in. */
-  colour: string;
+  /** The colour stored, '' for the default. */
+  value: string | undefined;
+  fallback: string;
   /** Stores a colour, or '' for the default. */
-  onPick: (hex: string) => void;
+  onChange: (hex: string) => void;
 }) {
-  const { t } = useT();
-  const slot = accentSlot(colour);
+  const { lang } = useT();
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3">
-      <span className="flex shrink-0 items-center gap-1.5 text-sm text-stone-text">
-        {label}
-        <InfoBubble tip={hint} />
-      </span>
-      <div className="flex flex-wrap items-center gap-2">
-        {ACCENTS.map((a, i) => {
-          const shown = i === slot ? colour : a.hex;
-          return (
-            <RingSwatch
-              key={a.hex}
-              color={shown}
-              label={shown.toLowerCase() !== a.hex.toLowerCase() ? shown.toUpperCase() : a.name}
-              selected={i === slot}
-              onPick={() => onPick(shown)}
-              onEdit={(el) => openColorPickerPopover(el, shown, onPick, pickerText(t))}
-            />
-          );
-        })}
-        <ResetBadge label={t('settings.accentReset')} onClick={() => onPick('')} />
-      </div>
-    </div>
+    <SettingRow label={label} hint={hint}>
+      <ColorChoice
+        label={label}
+        value={value || undefined}
+        defaultValue={fallback}
+        text={componentText(lang).colorChoice}
+        onChange={(next) => onChange(next ?? '')}
+      />
+    </SettingRow>
   );
 }
 
@@ -586,7 +502,7 @@ export function Look({ section = 'general' }: { section?: LookSection } = {}) {
     if (next !== SYSTEM_ACCENT) patch({ accent: next });
   };
 
-  const lines = lineColours(linesFromSettings(cfg), cfg.accent);
+  const lineDefaults = lineColours({}, cfg.accent);
 
   return (
     <div className="flex flex-col gap-10">
@@ -1046,21 +962,23 @@ export function Look({ section = 'general' }: { section?: LookSection } = {}) {
           )}
         </div>
 
-        {/* The speed graphs' two lines, each from the same circles, under a
-            heading of their own: they colour one picture, not the app. */}
+        {/* The speed graphs' two lines, under a heading of their own: they
+            colour one picture, not the app. */}
         <section data-new="line-section" className="flex flex-col gap-3 pt-2">
           <SubHead label={t('settings.lines.title')} />
           <LineRow
             label={t('settings.lines.download')}
             hint={t('settings.lines.downloadHint')}
-            colour={lines.download}
-            onPick={(hex) => patch({ downloadLine: hex })}
+            value={cfg.downloadLine}
+            fallback={lineDefaults.download}
+            onChange={(hex) => patch({ downloadLine: hex })}
           />
           <LineRow
             label={t('settings.lines.seeding')}
             hint={t('settings.lines.seedingHint')}
-            colour={lines.seeding}
-            onPick={(hex) => patch({ seedingLine: hex })}
+            value={cfg.seedingLine}
+            fallback={lineDefaults.seeding}
+            onChange={(hex) => patch({ seedingLine: hex })}
           />
         </section>
       </Card>
@@ -1073,7 +991,7 @@ export function Look({ section = 'general' }: { section?: LookSection } = {}) {
 
       {general && <MutedDialogsCard hue={1} />}
       {general && <SystemCards hue={2} />}
-      {general && <JDImportCard hue={4} />}
+      {general && <JDImportCard hue={5} />}
     </div>
   );
 }
@@ -1104,10 +1022,10 @@ function MutedDialogsCard({ hue }: { hue: number }) {
 }
 
 /**
- * SystemCards holds the card to quit and restart and the transfer card, on
- * `hue` and the one after it. Lifecycle does the deployment fetch alone, so a
- * slow /api/deployment hides no card; it and the transfer card share
- * `shuttingDown`, since a restore can restart the server.
+ * SystemCards holds the card to quit and restart, the transfer card and the
+ * automatic backups, on `hue` and the two after it. Lifecycle does the
+ * deployment fetch alone, so a slow /api/deployment hides no card; it and the
+ * transfer card share `shuttingDown`, since a restore can restart the server.
  */
 function SystemCards({ hue }: { hue: number }) {
   const [shuttingDown, setShuttingDown] = useState(false);
@@ -1117,6 +1035,7 @@ function SystemCards({ hue }: { hue: number }) {
         <Lifecycle shuttingDown={shuttingDown} onShutdown={() => setShuttingDown(true)} />
       </Card>
       <SettingsTransfer hue={hue + 1} onShutdown={() => setShuttingDown(true)} />
+      <AutoBackupsCard hue={hue + 2} />
     </>
   );
 }

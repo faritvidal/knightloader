@@ -849,10 +849,11 @@ body {
 [data-theme] {
   --accent-hover:      light-dark(var(--accent-hover-light, color-mix(in srgb, var(--accent) 85%, var(--stone-text))), var(--accent-hover-dark, color-mix(in srgb, var(--accent) 85%, var(--stone-text))));
   /* The accent a quiet button fills with under the pointer where it rests on
-     --hover-raised, as a list row's action does on the lit row. Where the
-     accent sits within a hair of that step, applyAccent sets one a step further
-     the way the theme goes as --accent-raised-light or --accent-raised-dark
-     (accentRaised in lib/contrast.ts). */
+     --hover-raised, as a list row's action does on the lit row, and a lit menu
+     row on the menu's ground. Where the accent sits within a hair of either,
+     applyAccent sets one a step further the way the theme goes as
+     --accent-raised-light or --accent-raised-dark (accentRaised in
+     lib/contrast.ts). */
   --accent-raised: light-dark(var(--accent-raised-light, var(--accent)), var(--accent-raised-dark, var(--accent)));
   /* A state button is a soft wash of its hue under the hue's own text, a
      little deeper under the pointer, so it stays quieter than the one accent
@@ -1430,24 +1431,16 @@ body {
   --color-hoverRaised: var(--hover-raised);
 }
 
-/* Opt-in: the element's glyph takes the hue too, so a nav or tab bar reads as a
-   set at rest. A second class because a download row owns a colour but its
-   action icons stay quiet. The active item is excluded, since it is filled
-   with the hue and the icon would vanish.
-
-   No mode gate: it reads whatever --accent resolves to, the flat accent in
-   Normal mode and the position under a rainbow (GlimStone, "The tab-strip
-   colour rule"). Reactive mode is the one that rests, with its own pair below. */
+/* Opt-in: the element's glyph takes the hue when it is reached, as every
+   resting glyph does (GlimStone rule 3). A second class because a download row
+   owns a colour but its action icons stay quiet. The active item is filled
+   with the hue and its glyph reads the fill's ink. It reads whatever --accent
+   resolves to, the flat accent or the position under a rainbow. Tabs.tsx and
+   Sidebar.tsx rely on this pair. */
 .glim-hue-icon:not(.glim-active) svg {
-  color: var(--accent-glyph);
-}
-/* In Reactive mode idle icons are colourless until hovered or focused. Tabs.tsx
-   and Sidebar.tsx both rely on this pair. */
-[data-rainbow='reactive'] .glim-hue-icon:not(.glim-active) svg {
   color: var(--stone-text-muted);
 }
-[data-rainbow='reactive'] .glim-hue-icon:hover:not(.glim-active) svg,
-[data-rainbow='reactive'] .glim-hue-icon:focus-within:not(.glim-active) svg {
+.glim-hue-icon:not(.glim-active):is(:hover, :focus-visible, :focus-within) svg {
   color: var(--accent-glyph);
 }
 
@@ -3506,11 +3499,11 @@ body {
 /* The button that reaches this app's authors follows the colour engine. */
 .glim-tile-house   { --tile: var(--accent); --tile-ink: var(--accent-contrast); }
 /* OLED rings a near-black tile, below an OKLCH lightness of 0.3 (rule 43). */
-:where([data-theme="dark"][data-oled]) .glim-brand-tile:where(*) {
+:where([data-theme="dark"][data-oled]) :is(.glim-brand-tile, .glim-give-coin--own):where(*) {
   --tile-edge: oklch(from var(--tile) 1 0 0 / clamp(0, calc((0.3 - l) * 100), 0.2));
 }
 @media not all and (prefers-color-scheme: light) {
-  :where(:root[data-oled]:not([data-theme="light"])) .glim-brand-tile:where(*) {
+  :where(:root[data-oled]:not([data-theme="light"])) :is(.glim-brand-tile, .glim-give-coin--own):where(*) {
     --tile-edge: oklch(from var(--tile) 1 0 0 / clamp(0, calc((0.3 - l) * 100), 0.2));
   }
 }
@@ -4801,6 +4794,22 @@ a.glim-version-number {
 @media (hover: hover) {
   a.glim-version-number:hover { color: var(--accent-ink); }
 }
+/* The licence's short name before the number, opening its text like the number opens its release. */
+.glim-version-license {
+  flex-shrink: 0;
+  font-size: var(--text-meta);
+  line-height: 1.25rem;
+  color: var(--stone-text-sub);
+  text-decoration: none;
+}
+a.glim-version-license:focus-visible { color: var(--accent-ink); }
+a.glim-version-license {
+  padding-block: 2px;
+  margin-block: -2px;
+}
+@media (hover: hover) {
+  a.glim-version-license:hover { color: var(--accent-ink); }
+}
 .glim-version-actions {
   display: flex;
   flex-wrap: wrap;
@@ -5142,8 +5151,12 @@ a.glim-version-number {
     font-size: var(--text-body);
     cursor: pointer;
   }
-  .glim-select-item[data-highlighted] {
-    background: var(--hover);
+  /* The option the pointer or the keys reach fills with the accent, as a menu
+     row does (GlimStone rule 21), so in a long list it reads as the one about
+     to be taken. Its glyph, tick and matched letters take the fill's ink. */
+  .glim-select-item[data-highlighted]:not([data-disabled]) {
+    background-color: var(--accent-raised);
+    color: var(--accent-contrast);
   }
   .glim-select-item[data-state="checked"] {
     font-weight: 600;
@@ -5625,6 +5638,10 @@ a.glim-version-number {
   }
   .glim-sel-seg.glim-hue-icon:not(.glim-active) > svg,
   .glim-sel-tile.glim-hue-icon:not(.glim-active) > svg {
+    color: var(--stone-text-muted);
+  }
+  .glim-sel-seg.glim-hue-icon:not(.glim-active, :disabled):is(:hover, :focus-visible) > svg,
+  .glim-sel-tile.glim-hue-icon:not(.glim-active):is(:hover, :focus-visible) > svg {
     color: var(--accent-glyph);
   }
   .glim-sel-tiles {
@@ -6696,6 +6713,17 @@ a.glim-version-number {
     --mark-ink: var(--accent-contrast);
     --mark-cut: var(--accent);
   }
+  /* A coin with a colour of its own keeps it when chosen, in every colour
+     mode, so the tile still names the coin, and its mark and ticker take the
+     colour's ink as on a lit brand tile. The accent's halo would ring it in a
+     second colour. */
+  .glim-give-coin--own.glim-active {
+    background-color: var(--tile);
+    box-shadow: var(--elevation-accent), inset 0 0 0 1px var(--tile-edge, transparent);
+    color: var(--tile-ink);
+    --mark-ink: var(--tile-ink);
+    --mark-cut: var(--tile);
+  }
   .glim-give-ticker {
     font-size: var(--text-meta);
     font-weight: 500;
@@ -7234,7 +7262,7 @@ a.glim-version-number {
   .glim-num-field:focus-visible,
   .glim-glyph-field-input:focus-visible { outline: none; }
 }
-:is(a, button):is(.glim-btn, .glim-icon-btn, .glim-badge, .glim-sel-seg, .glim-sel-tile, .glim-nav-row, .glim-give-network, .glim-give-coin) {
+:is(a, button):is(.glim-btn, .glim-icon-btn, .glim-badge, .glim-sel-seg, .glim-sel-tile, .glim-nav-row, .glim-give-network, .glim-give-coin, .glim-menu-item) {
   color: revert-layer;
 }
 @layer components {
@@ -7587,8 +7615,8 @@ a.glim-version-number {
   .glim-select-item .glim-select-glyph {
     color: var(--stone-text-muted);
   }
-  .glim-select-item[data-highlighted] .glim-select-glyph {
-    color: var(--accent-glyph);
+  .glim-select-item[data-highlighted]:not([data-disabled]) :is(.glim-select-glyph, .glim-select-check, [data-search], .glim-combobox-hit) {
+    color: inherit;
   }
   .glim-select-caret {
     display: inline-flex;
@@ -7612,7 +7640,8 @@ a.glim-version-number {
     background-color: var(--accent-soft);
   }
   .glim-select-content--menu .glim-menu-item[data-highlighted] {
-    background-color: var(--hover);
+    background-color: var(--accent-raised);
+    color: var(--accent-contrast);
   }
   .glim-select-content--menu .glim-menu-item[data-disabled] {
     background-color: transparent;
@@ -7862,13 +7891,24 @@ a.glim-version-number {
     background-color: var(--surface-overlay);
     box-shadow: var(--elevation-float), var(--hairline);
   }
-  .glim-menu-item:hover,
-  .glim-menu:not([data-pointer]) .glim-menu-item:focus-visible,
-  .glim-menu-item[aria-expanded="true"] { background-color: var(--hover); }
+  /* The row the pointer or the keys reach fills with the accent, so it reads
+     as the one a click takes. A menu the pointer opened carries data-pointer
+     until a key is pressed in it, so the first row it focused stays unlit. */
+  .glim-menu-item:not(:disabled):is(:hover, [aria-expanded="true"]),
+  .glim-menu:not([data-pointer]) .glim-menu-item:not(:disabled):focus-visible {
+    background-color: var(--accent-raised);
+    color: var(--accent-contrast);
+  }
   .glim-menu-item--current { background-color: var(--accent-soft); }
-  .glim-menu-item:is(:hover, [aria-expanded="true"], [data-highlighted], .glim-menu-item--current) > .glim-menu-glyph,
-  .glim-menu:not([data-pointer]) .glim-menu-item:focus-visible > .glim-menu-glyph {
-    color: var(--accent-glyph);
+  .glim-menu-item--current > .glim-menu-glyph { color: var(--accent-glyph); }
+  /* On a lit row every mark takes the fill's ink, and a ticked box turns
+     over, ink for its ground and the accent for its tick, so it does not
+     vanish into the fill. */
+  :is(.glim-menu-item:not(:disabled):is(:hover, [aria-expanded="true"]), .glim-menu:not([data-pointer]) .glim-menu-item:not(:disabled):focus-visible, .glim-select-content--menu .glim-menu-item[data-highlighted]:not([data-disabled]))
+    :is(.glim-menu-glyph, .glim-menu-tick, .glim-menu-count, .glim-menu-caret, [data-search]) { color: inherit; }
+  :is(.glim-menu-item:not(:disabled):is(:hover, [aria-expanded="true"]), .glim-menu:not([data-pointer]) .glim-menu-item:not(:disabled):focus-visible)[aria-checked="true"] > .glim-checkbox-box {
+    background-color: var(--accent-contrast);
+    color: var(--accent-raised);
   }
   .glim-menu-sep {
     flex: none;
@@ -7892,9 +7932,6 @@ a.glim-version-number {
   .glim-menu-item:disabled {
     color: color-mix(in oklab, var(--stone-text) 38%, transparent);
     cursor: default;
-  }
-  .glim-menu-item:disabled:hover {
-    background-color: transparent;
   }
   .glim-menu-glyph {
     display: inline-grid;
@@ -8163,7 +8200,9 @@ a.glim-version-number {
 }
 @layer components {
   @media (forced-colors: active) {
-    :is(.glim-select-item, .glim-menu-item)[data-highlighted] {
+    :is(.glim-select-item, .glim-menu-item)[data-highlighted],
+    .glim-menu-item:not(:disabled):is(:hover, [aria-expanded="true"]),
+    .glim-menu:not([data-pointer]) .glim-menu-item:not(:disabled):focus-visible {
       forced-color-adjust: none;
       background-color: Highlight;
       color: HighlightText;
@@ -8579,6 +8618,9 @@ a.glim-version-number {
   }
   .glim-hue-disc--none > span { background: linear-gradient(135deg, transparent 46%, var(--stone-text-sub) 46%, var(--stone-text-sub) 54%, transparent 54%); }
   .glim-hue-disc--own > span { background: conic-gradient(var(--rb-0), var(--rb-1), var(--rb-2), var(--rb-3), var(--rb-4), var(--rb-5), var(--rb-6), var(--rb-7), var(--rb-0)); }
+  /* A colour choice's swatch can hold any colour, one as light as the card
+     too, so a hairline keeps its edge. */
+  .glim-color-choice-swatch > span { box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--stone-text) 14%, transparent); }
   /* The accent row draws the wand on the device's own colour. */
   .glim-accent-system > span { display: grid; place-items: center; }
   .glim-accent-system svg { width: 0.875rem; height: 0.875rem; fill: currentColor; }
@@ -8724,4 +8766,53 @@ a.glim-version-number {
     stroke-width: 2;
     stroke-dasharray: 3 4;
   }
+}
+
+/* GlimStone's automatic backups card (@glimstone/react's AutoBackupCard) and
+   the path field in it, their rules taken from its tokens.css. */
+@layer components {
+  /* The password field shares its line with Save or Replace and with Remove,
+     and they wrap under it only where the three do not fit. An error goes
+     under all three. */
+  .glim-backup-password {
+    display: flex;
+    flex: 1 1 auto;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--space-4) var(--space-6);
+    min-width: 0;
+    max-width: 40rem;
+  }
+  .glim-backup-password > .glim-secret {
+    flex: 1 1 12rem;
+    min-width: min(12rem, 100%);
+  }
+  .glim-backup-password > .glim-field-error {
+    order: 1;
+    flex-basis: 100%;
+  }
+  .glim-backup-said {
+    margin: 0;
+    font-size: var(--text-subline);
+    color: var(--status-fail-text);
+  }
+  /* A path and its picker's button (PathField). */
+  .glim-path {
+    display: flex;
+    flex: 1 1 13rem;
+    align-items: center;
+    gap: var(--space-3);
+    min-width: 0;
+    max-width: 30rem;
+  }
+  .glim-path > .glim-input { flex: 1; }
+  .glim-path > .glim-btn:not(.glim-btn-icon) { min-width: 0; }
+  :is(.glim-field-row, .glim-field-row-controls) > .glim-path {
+    flex: 1 1 var(--field-row-min);
+    width: auto;
+    min-width: min(var(--field-row-min), 100%);
+    max-width: max(min(var(--field-row-max), 100% - var(--field-row-name)), min(var(--field-row-min), 100%));
+  }
+  .glim-field-row[data-stacked] > .glim-path { max-width: none; }
 }

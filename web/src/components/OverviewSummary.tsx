@@ -1,4 +1,4 @@
-import { ListRow, type ListRowMenu } from '@glimstone/react/ListRow';
+import { ListRow, type ListRowAction, type ListRowMenu } from '@glimstone/react/ListRow';
 import { StatusSummary, type StatusNeed } from '@glimstone/react/StatusSummary';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -18,6 +18,7 @@ import {
   IconHelp,
   IconRetry,
   IconSliders,
+  IconTrash,
   IconUndo,
 } from '../lib/icons';
 import { message } from '../lib/intake';
@@ -34,6 +35,7 @@ import { requestJump } from '../pages/settings/jump';
 import { showCaptcha } from './CaptchaModal';
 import { failureFallback, reasonKey } from './columns';
 import { FailureAdvice } from './FailureAdvice';
+import { useRemoval } from './ListToolbar';
 import { Button, Modal } from './ui';
 
 type Translate = ReturnType<typeof useT>['t'];
@@ -125,12 +127,16 @@ export function OverviewSummary({ tasks, feed }: { tasks: Task[]; feed: NeedsFee
   );
 }
 
+const NOTHING_SELECTED = new Set<string>();
+
 /** NeedsWindow lists the needs behind one count, a row each with the step that settles it. */
 function NeedsWindow({ needs, feed, onClose }: { needs: Need[]; feed: NeedsFeed; onClose: () => void }) {
   const { t } = useT();
   const { toast } = useToast();
   const navigate = useNavigate();
   const [advised, setAdvised] = useState<Task | null>(null);
+  // The row's Remove works as the one on a download's row: at once, with an undo.
+  const removal = useRemoval({ all: [], selected: NOTHING_SELECTED, base: '/api', onDone: () => {} });
 
   const reveal = (task: Task) => {
     navigate('/downloads');
@@ -266,6 +272,12 @@ function NeedsWindow({ needs, feed, onClose }: { needs: Need[]; feed: NeedsFeed;
     });
   };
 
+  function removeOf(need: Need): ListRowAction | undefined {
+    if (need.kind !== 'failed' && need.kind !== 'unpack') return undefined;
+    const ids = need.tasks.map((x) => x.id);
+    return { label: t('task.remove'), labelKey: null, glyph: <IconTrash />, onClick: () => void removal.removeNow(ids) };
+  }
+
   function menuOf(need: Need, row: Row): ListRowMenu | undefined {
     const items = [
       ...(row.side ? [{ label: row.side.label, glyph: row.side.icon, onSelect: row.side.run }] : []),
@@ -295,6 +307,7 @@ function NeedsWindow({ needs, feed, onClose }: { needs: Need[]; feed: NeedsFeed;
                 meta={row.sub}
                 onClick={row.open}
                 action={{ label: row.main.label, labelKey: null, glyph: row.main.icon, onClick: row.main.run }}
+                remove={removeOf(need)}
                 menu={menuOf(need, row)}
               />
             );

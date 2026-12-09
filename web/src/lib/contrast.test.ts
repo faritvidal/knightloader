@@ -6,6 +6,7 @@ import {
   INK_LIGHTNESS,
   MIN_HOVER_STEP,
   MIN_TEXT_CONTRAST,
+  OVERLAY,
   accentHovers,
   accentInks,
   accentRaised,
@@ -214,10 +215,10 @@ describe('the fill of a quiet button on the raised hover', () => {
     }
   });
 
-  it('stands every colour a visible step off the raised hover, the way the theme goes, and keeps its ink', () => {
+  it("stands every colour a visible step off the raised hover and the menu's ground, the way the theme goes, and keeps its ink", () => {
     const themes = [
-      ['light', [HOVER_RAISED.light], false],
-      ['dark', [HOVER_RAISED.dark, HOVER_RAISED.oled], true],
+      ['light', [HOVER_RAISED.light], [OVERLAY.light], false],
+      ['dark', [HOVER_RAISED.dark, HOVER_RAISED.oled], [OVERLAY.dark, OVERLAY.oled], true],
     ] as const;
     const misses: string[] = [];
     for (let r = 0; r < 256; r += 15) {
@@ -226,11 +227,11 @@ describe('the fill of a quiet button on the raised hover', () => {
           const hex = '#' + [r, g, b].map((v) => v.toString(16).padStart(2, '0')).join('').toUpperCase();
           const ink = contrastOn(hex);
           const raised = accentRaised(hex);
-          for (const [theme, steps, up] of themes) {
-            const grounds = steps.map((l) => raisedHover(hex, l));
+          for (const [theme, steps, overlays, up] of themes) {
+            const grounds = [...steps.map((l) => raisedHover(hex, l)), ...overlays.map((l) => srgbOf([l, 0, 0]))];
             const clears = (c: string) => grounds.every((ground) => contrastRatio(c, ground) >= MIN_HOVER_STEP);
             const fill = raised[theme] ?? hex;
-            if (!clears(fill)) misses.push(`${hex} on ${theme}: ${fill} within a hair of the raised hover`);
+            if (!clears(fill)) misses.push(`${hex} on ${theme}: ${fill} within a hair of its ground`);
             if (raised[theme] && clears(hex)) misses.push(`${hex} on ${theme}: moved though it stood clear`);
             if (raised[theme] && lighter(fill, hex) !== up) misses.push(`${hex} on ${theme}: moved against the theme`);
             if (contrastRatio(ink, fill) < MIN_TEXT_CONTRAST) misses.push(`${hex} on ${theme}: its ink at ${contrastRatio(ink, fill).toFixed(2)}:1`);

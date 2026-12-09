@@ -130,6 +130,7 @@ export function RelayCard({
         onAddress={typeUrl}
         onServe={(on) => void save({ form: on ? 'instance' : 'own', serve: on })}
         onRefresh={onRefresh}
+        ownRelay={RELAY_RUN_COMMAND}
         hueIndex={hue}
       />
     </div>

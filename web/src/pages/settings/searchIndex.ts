@@ -290,20 +290,25 @@ export const SETTINGS_INDEX: Record<string, SettingsCard[]> = {
         'settings.system.lifecycleNoteContainer',
       ],
     },
-    // The download, the upload and the schedule share one card.
     {
       title: 'settings.transfer.cardTitle',
       hint: 'settings.transfer.cardHint',
-      rows: [
-        { key: 'settings.autoBackup.title', hint: 'settings.autoBackup.titleHint' },
-        { key: 'settings.autoBackup.interval', hint: 'settings.autoBackup.intervalHint' },
-        { key: 'settings.autoBackup.keep', hint: 'settings.autoBackup.keepHint' },
-        { key: 'settings.autoBackup.where', hint: 'settings.autoBackup.whereHint' },
-      ],
+      rows: [],
       // Buttons, with no anchor of their own.
       also: ['settings.system.backupButton', 'settings.system.restoreButton'],
       // The import preview's strings stay out: its dialog exists only once a
       // file is chosen.
+    },
+    // GlimStone's automatic backups card, worded in its own texts but for its
+    // title, hint and the rows below.
+    {
+      title: 'settings.autoBackup.title',
+      hint: 'settings.autoBackup.titleHint',
+      rows: [
+        { key: 'settings.autoBackup.interval', hint: 'settings.autoBackup.intervalHint' },
+        { key: 'settings.autoBackup.keep', hint: 'settings.autoBackup.keepHint' },
+        { key: 'settings.autoBackup.where', hint: 'settings.autoBackup.whereHint' },
+      ],
     },
     {
       title: 'settings.jdimport.cardTitle',

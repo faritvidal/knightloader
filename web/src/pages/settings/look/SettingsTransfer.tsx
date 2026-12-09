@@ -7,7 +7,6 @@ import { useToast } from '../../../lib/toast';
 import { withBase } from '../../../lib/basePath';
 import { passwordPath, useNoPassword } from '../../../lib/noPassword';
 import { SettingRow } from '../controls';
-import { AutoBackupSection } from './AutoBackups';
 
 /**
  * SettingsTransfer saves this box and puts a saved one back: one archive of
@@ -122,8 +121,6 @@ export function SettingsTransfer({ hue, onShutdown }: { hue: number; onShutdown:
           {t('settings.transfer.noPasswordNote', { path: passwordPath(t) })}
         </span>
       )}
-
-      <AutoBackupSection hue={hue} />
 
       {pendingFile && (
         <Modal

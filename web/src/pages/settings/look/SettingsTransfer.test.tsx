@@ -68,15 +68,12 @@ async function open() {
 }
 
 const button = (label: string) => [...host.querySelectorAll('button')].find((b) => b.textContent === label);
-const autoDownload = () =>
-  [...host.querySelectorAll('a')].find((a) => a.textContent === en['settings.diagnostics.fileDownload']);
 
 describe('backup and transfer', () => {
   it('downloads every backup without a password and says kindly what a password would add', async () => {
     await open();
 
     expect(button(en['settings.system.backupButton'])!.disabled).toBe(false);
-    expect(autoDownload()).toBeDefined();
     expect(host.textContent).toContain(en['settings.transfer.noPasswordNote'].split('{path}')[0]);
   });
 
@@ -85,7 +82,6 @@ describe('backup and transfer', () => {
     await open();
 
     expect(button(en['settings.system.backupButton'])!.disabled).toBe(false);
-    expect(autoDownload()).toBeDefined();
     expect(host.textContent).not.toContain(en['settings.transfer.noPasswordNote'].split('{path}')[0]);
   });
 });

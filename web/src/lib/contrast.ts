@@ -251,23 +251,36 @@ export function accentHovers(hex: string): { light: string | undefined; dark: st
  */
 export const HOVER_RAISED = { light: 0.86, dark: 0.41, oled: 0.405, chroma: 0.22 } as const;
 
+/** --surface-overlay in index.css: the OKLab lightness of a menu's ground on each theme. */
+export const OVERLAY = { light: 1, dark: 0.275, oled: 0.28 } as const;
+
 /**
- * accentRaised is the fill of a quiet button under the pointer where it rests
- * on --hover-raised, as a list row's action does on the lit row. An accent
- * within MIN_HOVER_STEP of that ground moves in OKLab the way the theme goes,
- * deeper on light and lighter on dark, just far enough to clear it. Undefined
- * means the accent itself clears the step.
+ * accentRaised is the accent as a fill that lights on a ground close to its
+ * own: a quiet button's on --hover-raised, as a list row's action does on the
+ * lit row, and a menu row's on the menu's ground. An accent within
+ * MIN_HOVER_STEP of one of them moves in OKLab the way the theme goes, deeper
+ * on light and lighter on dark, to the nearest lightness that clears every
+ * ground. Undefined means the accent itself clears the step.
  */
 export function accentRaised(hex: string): { light: string | undefined; dark: string | undefined } {
   if (!validHex(hex)) return { light: undefined, dark: undefined };
   const [l, a, b] = oklabOf(hex);
   const raised = (lightness: number) => srgbOf([lightness, a * HOVER_RAISED.chroma, b * HOVER_RAISED.chroma]);
+  const grey = (lightness: number) => srgbOf([lightness, 0, 0]);
   const step = (grounds: string[], to: (lightness: number) => string, end: number) => {
     const clears = (lightness: number) => grounds.every((g) => contrastRatio(to(lightness), g) >= MIN_HOVER_STEP);
     if (clears(l)) return undefined;
+    // Scanned before it is halved, since past a near ground lies another that
+    // would fail again, and halving across both lands beyond the second.
+    const by = Math.sign(end - l) * 0.02;
     let near = l;
-    let far = end;
-    for (let i = 0; i < 16; i++) {
+    let far = near + by;
+    while (Math.sign(end - far) === Math.sign(by) && !clears(far)) {
+      near = far;
+      far += by;
+    }
+    if (Math.sign(end - far) !== Math.sign(by)) far = end;
+    for (let i = 0; i < 12; i++) {
       const mid = (near + far) / 2;
       if (clears(mid)) far = mid;
       else near = mid;
@@ -275,8 +288,8 @@ export function accentRaised(hex: string): { light: string | undefined; dark: st
     return to(far);
   };
   return {
-    light: step([raised(HOVER_RAISED.light)], (lightness) => darkenTo(hex, lightness), 0),
-    dark: step([raised(HOVER_RAISED.dark), raised(HOVER_RAISED.oled)], (lightness) => lightenTo(hex, lightness), 1),
+    light: step([raised(HOVER_RAISED.light), grey(OVERLAY.light)], (lightness) => darkenTo(hex, lightness), 0),
+    dark: step([raised(HOVER_RAISED.dark), raised(HOVER_RAISED.oled), grey(OVERLAY.dark), grey(OVERLAY.oled)], (lightness) => lightenTo(hex, lightness), 1),
   };
 }
 
