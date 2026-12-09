@@ -167,6 +167,17 @@ describe('a peer', () => {
     expect(Object.keys(peer.tasks)).toEqual(['b1']);
   });
 
+  it('keeps a newer answer when an older poll comes back after it', async () => {
+    const replies: ((l: Task[]) => void)[] = [];
+    answer = (url) =>
+      url.includes('/instances/a/') ? new Promise((resolve) => replies.push(resolve)) : Promise.resolve([]);
+    act(() => peerRoot.render(<Peer name="a" />));
+    await act(() => vi.advanceTimersByTimeAsync(2000));
+    await act(async () => replies[1]([task('p1', 'done')]));
+    await act(async () => replies[0]([task('p1', 'running')]));
+    expect(peer.tasks.p1.status).toBe('done');
+  });
+
   it('says so when the peer does not answer, instead of keeping its last list', async () => {
     let up = true;
     answer = async () => {

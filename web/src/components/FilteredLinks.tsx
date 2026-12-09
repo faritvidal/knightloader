@@ -115,10 +115,20 @@ const restoreFiltered = (ids: string[]) =>
     body: JSON.stringify({ ids }),
   });
 
-// The ids go in the query because not every proxy forwards a DELETE body. An
-// empty list means all of them.
-const clearFiltered = (ids: string[]) =>
-  fetch(`/api/collector/filtered?ids=${encodeURIComponent(ids.join(','))}`, { method: 'DELETE' });
+// The ids go in the query because not every proxy forwards a DELETE body, and
+// in batches because a proxy also caps the request line (nginx at 8 KB by
+// default). An empty list would clear links held after the list was drawn.
+const CLEAR_BATCH = 150;
+
+async function clearFiltered(ids: string[]): Promise<Response> {
+  let last = new Response(null, { status: 204 });
+  for (let i = 0; i < ids.length; i += CLEAR_BATCH) {
+    const batch = ids.slice(i, i + CLEAR_BATCH).join(',');
+    last = await fetch(`/api/collector/filtered?ids=${encodeURIComponent(batch)}`, { method: 'DELETE' });
+    if (!last.ok) break;
+  }
+  return last;
+}
 
 // originLabel falls back to the raw origin for one the catalogue does not
 // know, since the server's set grows.

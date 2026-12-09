@@ -78,7 +78,7 @@ export function idleProblemText(
 
 /** FailedRun is the banner's sentence. It is its own component so the account
  *  is only asked for once a run has failed, not on every page load. */
-function FailedRun({ failed }: { failed: IdleRun }) {
+function FailedRun({ failed, timeoutSeconds }: { failed: IdleRun; timeoutSeconds?: number }) {
   const { t } = useT();
   const runsAs = useRunsAs();
   return (
@@ -88,6 +88,7 @@ function FailedRun({ failed }: { failed: IdleRun }) {
         action: failed.action,
         code: failed.exitCode,
         output: failed.output,
+        seconds: timeoutSeconds,
         runsAs,
       })}
     </>
@@ -172,7 +173,7 @@ export function IdleActionBanner() {
             {/* No deployment, which would cost a request on every page load;
                 the linked settings card gives the container-specific text. */}
             <span className="text-stone-textSub">
-              <FailedRun failed={failed} />
+              <FailedRun failed={failed} timeoutSeconds={state?.config.command.timeoutSeconds} />
             </span>
             <Button
               kind="secondary"

@@ -38,6 +38,7 @@ function ContainerHandedProgress({
   file,
   expiresIn,
   startedAt,
+  landedBefore,
   landedAt,
   onExpire,
 }: {
@@ -45,6 +46,8 @@ function ContainerHandedProgress({
   expiresIn: number;
   /** Stamped when the handover response arrived; the server keeps no start. */
   startedAt: number;
+  /** landedAt as it stood when the upload went out. */
+  landedBefore: number;
   /** When a container link last landed in the collector, in epoch ms, or 0. */
   landedAt: number;
   onExpire: () => void;
@@ -55,7 +58,9 @@ function ContainerHandedProgress({
     return () => clearInterval(id);
   }, []);
   const elapsed = Math.max(0, Math.round((now - startedAt) / 1000));
-  const landed = landedAt > startedAt;
+  // Both are the server's createdAt, so a browser clock that runs off cannot
+  // end the bar early or keep it running.
+  const landed = landedAt > landedBefore;
   useEffect(() => {
     if (landed || elapsed >= expiresIn) onExpire();
   }, [landed, elapsed, expiresIn, onExpire]);
@@ -107,7 +112,7 @@ const isNZB = (name: string) => name.toLowerCase().endsWith('.nzb');
 // Structured, so the sentence follows a language change after the upload.
 type Outcome =
   | { file: string; kind: 'container-staged'; links: number; created: number; pkg: string }
-  | { file: string; kind: 'container-handed'; expiresIn: number; startedAt: number }
+  | { file: string; kind: 'container-handed'; expiresIn: number; startedAt: number; landedBefore: number }
   | { file: string; kind: 'nzb-sent'; service: string; own: boolean }
   | { file: string; kind: 'torrent-staged'; task: Task }
   | { file: string; kind: 'torrent-held'; task: Task }
@@ -148,6 +153,7 @@ function Result({ o, landedAt, onExpire }: { o: Outcome; landedAt: number; onExp
         file={o.file}
         expiresIn={o.expiresIn}
         startedAt={o.startedAt}
+        landedBefore={o.landedBefore}
         landedAt={landedAt}
         onExpire={onExpire}
       />
@@ -293,6 +299,9 @@ export const FileDrop = forwardRef<FileDropHandle, { pkg?: string; landedAt?: nu
   const [busy, setBusy] = useState(false);
   const [results, setResults] = useState<Outcome[]>([]);
   const [pending, setPending] = useState<Pending | null>(null);
+  // Read when an upload goes out, which may be renders after the drop.
+  const lastLanded = useRef(landedAt);
+  lastLanded.current = landedAt;
 
   useImperativeHandle(ref, () => ({
     // Same guard as sendFiles, so the picker does not open when its files
@@ -353,9 +362,10 @@ export const FileDrop = forwardRef<FileDropHandle, { pkg?: string; landedAt?: nu
       return { file: f.name, kind: 'failed', reason: t('container.tooBig', { max: fmtBytes(MAX_CONTAINER_BYTES) }) };
     }
     try {
+      const landedBefore = lastLanded.current;
       const r = await uploadContainer(f, pkg);
       if (r.handedTo === 'jd') {
-        return { file: f.name, kind: 'container-handed', expiresIn: r.expiresIn, startedAt: Date.now() };
+        return { file: f.name, kind: 'container-handed', expiresIn: r.expiresIn, startedAt: Date.now(), landedBefore };
       }
       if (r.handedTo === 'usenet') {
         return { file: f.name, kind: 'nzb-sent', service: r.service, own: !!r.own };

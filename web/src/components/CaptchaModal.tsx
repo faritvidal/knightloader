@@ -218,8 +218,6 @@ export function CaptchaModal() {
   const [now, setNow] = useState(() => Date.now());
   const [answer, setAnswer] = useState('');
   const [points, setPoints] = useState<ClickPoint[]>([]);
-  const [focused, setFocused] = useState(false);
-  const [frozenRemaining, setFrozenRemaining] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [widgetStatus, setWidgetStatus] = useState<'loading' | 'ready' | 'expired' | 'error' | 'unsolvable'>(
     'loading',
@@ -342,8 +340,6 @@ export function CaptchaModal() {
     setPoints([]);
     setWidgetStatus('loading');
     setWidgetError(null);
-    setFocused(false);
-    setFrozenRemaining(null);
     setWidgetKey((k) => k + 1);
   }, [current?.id]);
 
@@ -404,11 +400,10 @@ export function CaptchaModal() {
 
   if (!current) return null;
 
-  const rawRemaining = (() => {
+  const remaining = (() => {
     const em = expiryMs(current.expiresAt);
     return em === null ? null : Math.max(0, Math.round((em - now) / 1000));
   })();
-  const displayRemaining = focused && frozenRemaining !== null ? frozenRemaining : rawRemaining;
 
   function submitText(): string {
     if (current!.kind !== 'click') return answer;
@@ -509,10 +504,10 @@ export function CaptchaModal() {
       footer={
         <>
           {/* The forward button ends the row, so the clock goes first. */}
-          {displayRemaining !== null && (
+          {remaining !== null && (
             <span className="inline-flex shrink-0 items-center gap-1 text-meta text-stone-textMuted">
               <IconCaptchaTimer width={12} height={12} />
-              {fmtCountdown(displayRemaining)}
+              {fmtCountdown(remaining)}
             </span>
           )}
           <span className="flex-1" />
@@ -568,11 +563,6 @@ export function CaptchaModal() {
           <TextInput
             value={answer}
             onChange={(e) => setAnswer(e.target.value)}
-            onFocus={() => {
-              setFocused(true);
-              setFrozenRemaining(rawRemaining);
-            }}
-            onBlur={() => setFocused(false)}
             onKeyDown={(e) => {
               if (e.key === 'Enter' && !continueDisabled) handleContinue();
             }}

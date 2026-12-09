@@ -48,7 +48,9 @@ import {
 import { seedingOff, seedingOn } from '../lib/listCards';
 import { happened } from '../lib/countdown';
 import { useDialogMute, type DialogId } from '../lib/dialogmute';
+import { menuIsOpen } from '@glimstone/core/menu';
 import { useToast } from '../lib/toast';
+import { windowIsOpen } from '../lib/windowStack';
 import { taskRefusal } from '../lib/taskRefusal';
 import { useStartTasks } from '../lib/useStartTasks';
 import { useCategories } from '../lib/useCategories';
@@ -593,6 +595,8 @@ export function useRemoval({
       if (e.key !== 'Delete' || e.altKey || e.ctrlKey || e.metaKey) return;
       const el = e.target as HTMLElement | null;
       if (el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName))) return;
+      // The selection sits behind a window or a menu then, out of reach.
+      if (windowIsOpen() || menuIsOpen()) return;
       e.preventDefault();
       const ids = [...selected];
       if (e.shiftKey) ask(ids, true);
@@ -1223,7 +1227,7 @@ function taskMenuGroups({
       {
         id: 'remove',
         label: t('task.remove'),
-        detail: 'Del',
+        detail: formatShortcut('delete', t),
         icon: <IconTrash width={14} height={14} />,
         onSelect: () => void removal.removeNow(ids),
       },
@@ -1261,7 +1265,7 @@ function removeWithFilesItem(ids: string[], removal: Removal, t: (key: Translati
   return {
     id: 'removeFiles',
     label: t('task.removeWithFiles'),
-    detail: 'Shift+Del',
+    detail: formatShortcut('shift+delete', t),
     icon: <IconTrashFiles />,
     onSelect: () => removal.ask(ids, true),
   };
@@ -1534,7 +1538,7 @@ export function ListMenu({
           onClose={() => setMovePkg(null)}
           onApply={(name) => {
             setMovePkg(null);
-            setPackage(movePkg.map((x) => x.id), name, base).catch(fail);
+            setPackage(movePkg.map((x) => x.id), name, base).then(ok).catch(fail);
           }}
         />
       )}

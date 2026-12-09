@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { addLinks, uploadContainer } from '../lib/api';
-import { containerRefusal, isEditableTarget, message } from '../lib/intake';
+import { containerRefusal, isEditableTarget, message, stagedReport } from '../lib/intake';
 import { readUIState } from '../lib/uistate';
 import { useClipboardPopup, useClipboardWatch, useClipboardWatchTarget } from '../lib/useClipboardWatch';
 import { startClipboardWatch, type WatchOutcome } from '../lib/clipboardWatch';
@@ -39,11 +39,8 @@ export function GlobalIntake() {
       const links = text.trim();
       if (!links) return;
       try {
-        const created = await addLinks(links, '');
-        toast(
-          created.length ? t('collector.toastStaged', { n: created.length }) : t('collector.toastNone'),
-          created.length ? 'ok' : 'fail',
-        );
+        const { text, tone } = stagedReport(t, await addLinks(links, ''));
+        toast(text, tone);
       } catch (e) {
         toast(t('list.failed', { error: message(e) }), 'fail');
       }

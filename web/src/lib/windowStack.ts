@@ -78,3 +78,8 @@ export function openWindow(backdrop: Element, close: () => void): () => void {
 export function isOnTop(el: Element): boolean {
   return topWindow()?.contains(el) ?? false;
 }
+
+/** windowIsOpen reports whether any window is open over the page. */
+export function windowIsOpen(): boolean {
+  return open.size > 0;
+}

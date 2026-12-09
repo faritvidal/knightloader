@@ -16,13 +16,14 @@ import {
 } from '../lib/api';
 import { useT } from '../lib/i18n';
 import { useToast } from '../lib/toast';
+import { message } from '../lib/intake';
 import { IconBack, IconCheck, IconClose, IconGlobe, IconSave, IconTrash } from '../lib/icons';
 import { USENET_PROVIDERS, type UsenetProvider } from '../lib/usenetProviders';
 import { ConnectionList, ServiceConnection, switchAction } from './AccountConnection';
 import type { ConnectionTest } from './ConnectionRow';
 import { BrandPicker, PickerSearch, brandMatches, type Brand } from './BrandPicker';
 import { TestButton } from './TestButton';
-import { Button, EmptyState, InfoBubble, LabelBadge, Modal, NumberInput, PasswordInput, SectionTitle, TextInput, ToggleRow, type ButtonVerdict } from './ui';
+import { Button, EmptyState, ErrorCard, InfoBubble, LabelBadge, Modal, NumberInput, PasswordInput, SectionTitle, TextInput, ToggleRow, type ButtonVerdict } from './ui';
 import { SettingRow } from '../pages/settings/controls';
 import { AccountSwitches } from './AccountSwitches';
 
@@ -61,6 +62,7 @@ export function UsenetServersSection({
   const { t } = useT();
   const { toast } = useToast();
   const [rows, setRows] = useState<UsenetServerRow[] | null>(null);
+  const [failed, setFailed] = useState(false);
   const [editing, setEditing] = useState<UsenetServerSave | null>(null);
   const [confirming, setConfirming] = useState<UsenetServerRow | null>(null);
   const [checked, setChecked] = useState<Record<string, Checked>>({});
@@ -69,8 +71,10 @@ export function UsenetServersSection({
   const load = useCallback(async () => {
     try {
       setRows(await fetchUsenetServers());
+      setFailed(false);
     } catch {
-      setRows([]);
+      // The rows already shown stay; an empty card would read as no servers.
+      setFailed(true);
     }
   }, []);
 
@@ -154,7 +158,9 @@ export function UsenetServersSection({
       >
         {t('accounts.usenet.title')}
       </SectionTitle>
-      {rows === null ? (
+      {rows === null && failed ? (
+        <ErrorCard nested message={t('common.loadFailed')} retry={() => void load()} retryLabel={t('common.retry')} />
+      ) : rows === null ? (
         <p className="text-sm text-stone-textMuted">{t('common.loading')}</p>
       ) : rows.length === 0 ? (
         <EmptyState
@@ -353,7 +359,7 @@ function ServerDialog({
       setResult(answer);
       return answer.ok ? 'ok' : 'fail';
     } catch (e) {
-      toast(e instanceof Error ? e.message : String(e), 'fail');
+      toast(t('list.failed', { error: message(e) }), 'fail');
       return 'fail';
     }
   }
@@ -365,7 +371,7 @@ function ServerDialog({
       toast(t('accounts.saved'), 'ok');
       onClose();
     } catch (e) {
-      toast(e instanceof Error ? e.message : String(e), 'fail');
+      toast(t('list.failed', { error: message(e) }), 'fail');
     } finally {
       setSaving(false);
     }

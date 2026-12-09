@@ -2,7 +2,9 @@
 // same function the page's own buttons call, or what the page publishes
 // through pageContext.ts; nothing here reimplements an action. Stopping and
 // starting the queue live in commands/queue.ts, on every surface.
-import { pause, resume, restartTasks, moveTasks, queueMove } from '../api';
+import { type Task, pauseTasks, resumeTasks, restartTasks, moveTasks, queueMove } from '../api';
+import { message } from '../intake';
+import { taskRefusal } from '../taskRefusal';
 import { MOVE_STATES, RENAME_SHORTCUT } from '../../components/ListToolbar';
 import {
   IconFirst,
@@ -52,6 +54,20 @@ function movablePackage(ctx: CommandContext): string | null {
   return ctx.tasks.some((x) => (x.package ?? '') === name && MOVE_STATES.includes(x.status)) ? name : null;
 }
 
+const pausable = (x: Task) => x.status === 'running' || x.status === 'queued';
+
+/** reported runs a bulk request and says so in a toast when it is refused. */
+async function reported(ctx: CommandContext, send: () => Promise<unknown>): Promise<void> {
+  try {
+    await send();
+  } catch (e) {
+    ctx.toast(taskRefusal(e, ctx.t) ?? ctx.t('list.failed', { error: message(e) }), 'fail');
+  }
+}
+
+// Clean-up always runs on this instance, so it is not offered over a peer's list.
+const cleansFinished = (ctx: CommandContext) => ctx.instance === '' && !!ctx.cleanup.classes?.includes('finished');
+
 // The move shortcuts are JDownloader 2's own (Alt+Home, Alt+Up, Alt+Down,
 // Alt+End in PackageControllerTable), and mod+F is its "Find".
 export const downloadsCommands: Command[] = [
@@ -62,11 +78,17 @@ export const downloadsCommands: Command[] = [
     group: 'commands.group.downloads',
     surfaces: ['downloads'],
     defaultShortcut: 'mod+shift+p',
-    enabled: (ctx) => ctx.tasks.some((x) => x.status === 'running'),
-    visible: (ctx) => ctx.tasks.some((x) => x.status === 'running'),
-    run: (ctx) => {
-      for (const x of ctx.tasks) if (x.status === 'running') void pause(x.id, ctx.base);
-    },
+    enabled: (ctx) => ctx.tasks.some(pausable),
+    visible: (ctx) => ctx.tasks.some(pausable),
+    // Waiting links are paused too, or the slots the running ones free would
+    // start them.
+    run: (ctx) =>
+      reported(ctx, () =>
+        pauseTasks(
+          ctx.tasks.filter(pausable).map((x) => x.id),
+          ctx.base,
+        ),
+      ),
   },
   {
     id: 'downloads.resumeAll',
@@ -77,9 +99,13 @@ export const downloadsCommands: Command[] = [
     defaultShortcut: 'mod+shift+r',
     enabled: (ctx) => ctx.tasks.some((x) => x.status === 'paused'),
     visible: (ctx) => ctx.tasks.some((x) => x.status === 'paused'),
-    run: (ctx) => {
-      for (const x of ctx.tasks) if (x.status === 'paused') void resume(x.id, ctx.base);
-    },
+    run: (ctx) =>
+      reported(ctx, () =>
+        resumeTasks(
+          ctx.tasks.filter((x) => x.status === 'paused').map((x) => x.id),
+          ctx.base,
+        ),
+      ),
   },
   {
     id: 'downloads.retryFailed',
@@ -136,10 +162,10 @@ export const downloadsCommands: Command[] = [
     group: 'commands.group.downloads',
     surfaces: ['downloads'],
     defaultShortcut: 'mod+shift+f',
-    enabled: (ctx) => !!ctx.cleanup.classes?.includes('finished'),
+    enabled: cleansFinished,
     // Left out rather than greyed when there is nothing to find, as in the
     // toolbar's menu.
-    visible: (ctx) => !!ctx.cleanup.classes?.includes('finished') && ctx.tasks.some((x) => x.status === 'done'),
+    visible: (ctx) => cleansFinished(ctx) && ctx.tasks.some((x) => x.status === 'done'),
     // Opens the same count preview and confirmation as the "Clean up" menu.
     run: (ctx) => ctx.cleanup.preview('finished'),
   },

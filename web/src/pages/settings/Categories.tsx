@@ -47,7 +47,7 @@ import { FileSelectionFields } from './Torrents';
  * Mirrors settings.CategoryID to preview a key and find duplicates; the server
  * alone decides the stored key.
  */
-const LETTER_OR_DIGIT = /[\p{L}\p{N}]/u;
+const LETTER_OR_DIGIT = /[\p{L}\p{Nd}]/u;
 
 /** The Go side cuts on a rune boundary at 64 bytes, so this counts bytes. */
 const CATEGORY_ID_MAX_BYTES = 64;
@@ -71,11 +71,13 @@ function categoryID(raw: string): string {
   // A run of non-alphanumerics becomes one dash, and only after something was
   // kept, so no leading or trailing dash appears.
   let pending = false;
-  for (const ch of raw.trim().toLowerCase()) {
+  for (const ch of raw.trim()) {
     if (LETTER_OR_DIGIT.test(ch)) {
       if (pending && out !== '') out += '-';
       pending = false;
-      out += ch;
+      // unicode.ToLower maps one rune to one rune, where toLowerCase turns
+      // 'İ' into 'i' and a combining dot.
+      out += [...ch.toLowerCase()][0];
     } else {
       pending = true;
     }

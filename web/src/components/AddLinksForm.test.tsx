@@ -20,7 +20,7 @@ globalThis.ResizeObserver ??= class {
 let root: Root;
 let host: HTMLDivElement;
 let switched: unknown[];
-let sent: { links: string; category?: string }[];
+let sent: { links: string; category?: string; priority?: number }[];
 
 const reply = (body: unknown) =>
   new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } });
@@ -52,6 +52,7 @@ beforeEach(() => {
         return reply([{ id: 't1', url: 'https://example.com/a.bin', status: 'collected' }]);
       }
       if (url.startsWith('/api/uistate')) return reply({});
+      if (url === '/api/queue/priorities') return reply([{ id: 'highest', value: 2 }]);
       if (url === '/api/settings') return reply({ categories: [{ id: 'filme', name: 'Movies' }] });
       return reply([]);
     }),
@@ -163,4 +164,23 @@ it('files the batch under the category picked in the options', async () => {
   await act(async () => button('Add links').click());
 
   expect(sent.map((s) => s.category)).toEqual(['filme']);
+});
+
+it('lets a priority picked for one batch go back to what the category says', async () => {
+  await act(async () => root.render(<Card />));
+  const box = host.querySelector('textarea')!;
+  Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(box, 'https://example.com/a.bin');
+  act(() => box.dispatchEvent(new Event('input', { bubbles: true })));
+
+  await act(async () => button('Options').click());
+  const tab = (text: string) =>
+    [...document.querySelectorAll<HTMLButtonElement>('[role="dialog"] [aria-label="Priority"] button')].find(
+      (b) => b.textContent === text,
+    )!;
+  await act(async () => tab('Highest').click());
+  await act(async () => tab('Inherit').click());
+  await act(async () => button('Close').click());
+  await act(async () => button('Add links').click());
+
+  expect(sent.map((s) => s.priority)).toEqual([undefined]);
 });

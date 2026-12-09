@@ -737,6 +737,31 @@ describe('every connected service as a connection row', () => {
   });
 });
 
+it('offers to load the Usenet servers again when the list does not come, instead of saying there are none', async () => {
+  let up = false;
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string) => {
+      if (url === '/api/usenet/servers') {
+        if (!up) return new Response('', { status: 500 });
+        return reply([
+          { id: 'news.example.com', host: 'news.example.com', port: 563, tls: true, connections: 8, enabled: true },
+        ]);
+      }
+      if (url === '/api/settings') return reply({ premiumOnly: false });
+      if (url === '/api/features') return reply({ modules: [], pages: [] });
+      return reply([]);
+    }),
+  );
+  await act(async () => root.render(page));
+  const usenet = card('Usenet servers');
+  expect(usenet.textContent).not.toContain('No Usenet servers yet');
+  expect(usenet.textContent).toContain('Could not load this.');
+  up = true;
+  await act(async () => [...usenet.querySelectorAll('button')].find((b) => b.textContent === 'Try again')!.click());
+  expect(card('Usenet servers').textContent).toContain('news.example.com');
+});
+
 describe('enabling and disabling accounts', () => {
   const debrid = (id: string, label: string) => ({ id, label, kind: 'apiKey', group: 'debrid', whereUrl: '' });
   const key = (service: string, enabled: boolean) => ({
@@ -753,15 +778,17 @@ describe('enabling and disabling accounts', () => {
     tier: 'premium',
   });
   let switched: unknown[];
+  let refuse: string;
 
   beforeEach(() => {
     switched = [];
+    refuse = '';
     vi.stubGlobal(
       'fetch',
       vi.fn(async (url: string, init?: RequestInit) => {
         if (url === '/api/accounts/enabled') {
           switched.push(JSON.parse(String(init?.body)));
-          return reply({});
+          return refuse ? new Response(refuse, { status: 500 }) : reply({});
         }
         if (url === '/api/accounts/catalogue') return reply([debrid('torbox', 'TorBox'), debrid('realdebrid', 'Real-Debrid')]);
         if (url === '/api/accounts') return reply([key('torbox', true), key('realdebrid', false)]);
@@ -814,6 +841,16 @@ describe('enabling and disabling accounts', () => {
     await act(async () => row('TorBox').querySelector<HTMLButtonElement>('[data-connection="switch"]')!.click());
     expect(switched).toEqual([{ service: 'torbox', account: '', enabled: false }]);
     expect(row('TorBox').textContent).toContain('Disabled');
+  });
+
+  it('says a refused switch did not work, not that something failed to load', async () => {
+    refuse = 'the key comes from the environment';
+    await act(async () => root.render(page));
+    await act(async () => row('TorBox').querySelector<HTMLButtonElement>('[data-connection="switch"]')!.click());
+    await vi.waitFor(() =>
+      expect(document.body.textContent).toContain('That did not work: the key comes from the environment'),
+    );
+    expect(document.body.textContent).not.toContain('Could not load this');
   });
 });
 
@@ -937,6 +974,30 @@ it('has no order to set while only the built-in backends and the free hoster cli
   await act(async () => root.render(page));
   expect(host.querySelector('ol[aria-label="Download priority order"]')).toBeNull();
   expect(host.textContent).toContain('No account is connected, so there is no order to set yet.');
+});
+
+it('offers to load the download order again when the request for it fails', async () => {
+  let up = false;
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string) => {
+      if (url === '/api/resolvers/priority') {
+        if (!up) return new Response('', { status: 500 });
+        return reply([{ id: 'torbox', prio: 50 }]);
+      }
+      if (url === '/api/accounts/catalogue') return reply(services);
+      if (url === '/api/settings') return reply({ premiumOnly: false });
+      if (url === '/api/features') return reply({ modules: [], pages: [] });
+      return reply([]);
+    }),
+  );
+  await act(async () => root.render(page));
+  const order = card('Download priority order');
+  expect(order.textContent).not.toContain('Loading');
+  expect(order.textContent).toContain('Could not load this.');
+  up = true;
+  await act(async () => [...order.querySelectorAll('button')].find((b) => b.textContent === 'Try again')!.click());
+  expect(host.querySelector('ol[aria-label="Download priority order"]')).not.toBeNull();
 });
 
 it('keeps the place of the hoster clients it leaves out when a row is moved', async () => {

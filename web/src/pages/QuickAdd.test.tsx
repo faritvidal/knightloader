@@ -12,14 +12,15 @@ import { QuickAdd } from './QuickAdd';
 let root: Root;
 let host: HTMLDivElement;
 let posts: { url: string; body: unknown }[];
+let created: object[];
 
 beforeEach(() => {
   posts = [];
+  created = [{ id: 't1', name: 'a.zip', status: 'collected' }];
   vi.stubGlobal(
     'fetch',
     vi.fn((url: string, init?: RequestInit) => {
       if (init?.method === 'POST') posts.push({ url, body: JSON.parse(String(init.body)) });
-      const created = [{ id: 't1', name: 'a.zip', status: 'collected' }];
       return Promise.resolve(new Response(JSON.stringify(created), { headers: { 'Content-Type': 'application/json' } }));
     }),
   );
@@ -62,6 +63,15 @@ describe('QuickAdd', () => {
       { url: '/api/instances/cellar/links', body: { links: 'https://files.example/a.zip', package: 'Holiday' } },
     ]);
     expect(host.textContent).toContain('Added “a.zip” to the link collector.');
+  });
+
+  it('does not say a link was added when a filter rule held it back', async () => {
+    created = [{ id: 't1', name: 'a.zip', status: 'collected', skipped: true }];
+    await open('?url=https%3A%2F%2Ffiles.example%2Fa.zip');
+    await act(async () => addButton().click());
+    expect(host.textContent).not.toContain('Added');
+    expect(host.textContent).toContain('Nothing was staged: 1 link(s) rejected');
+    expect([...host.querySelectorAll('button')].map((b) => b.textContent)).not.toContain('Undo');
   });
 
   it('opens on an empty box when nothing was handed over', async () => {

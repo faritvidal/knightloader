@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { type Instance, type Task, ok, pause, resume, restartTasks, fetchInstances } from '../lib/api';
+import { type Instance, type Task, ok, pauseTasks, resumeTasks, restartTasks, fetchInstances } from '../lib/api';
 import { useTaskList } from '../lib/useTasks';
 import { useReportListView } from '../lib/listview';
 import { useT } from '../lib/i18n';
@@ -51,6 +51,7 @@ import { useScriptMenu } from '../components/ScriptActions';
 import { anchorFromEvent, useContextMenu, type MenuGroup } from '../components/ContextMenu';
 import { useToast } from '../lib/toast';
 import { taskRefusal } from '../lib/taskRefusal';
+import { message } from '../lib/intake';
 import { usePublishCommandPageContext } from '../lib/commands/pageContext';
 import { IconClearSelection, IconDownloadArrow, IconPause, IconPlay, IconRetry, IconSearch, IconUndo } from '../lib/icons';
 
@@ -67,6 +68,7 @@ type Narrowed = Record<ListCard, [string, Task[]][]>;
 const NONE: [string, Task[]][] = [];
 
 const flat = (groups: [string, Task[]][]): Task[] => groups.flatMap(([, items]) => items);
+const pausable = (x: Task) => x.status === 'running' || x.status === 'queued';
 
 export function Downloads() {
   const { t } = useT();
@@ -354,8 +356,13 @@ export function Downloads() {
   ];
   const sorts = onShow.length > 0 ? onShow : [sortDownloads];
 
-  const pauseAll = () => list.filter((x) => x.status === 'running').forEach((x) => pause(x.id, base));
-  const resumeAll = () => list.filter((x) => x.status === 'paused').forEach((x) => resume(x.id, base));
+  const reported = (send: () => Promise<unknown>) => () => {
+    void send().catch((e: unknown) => toast(taskRefusal(e, t) ?? t('list.failed', { error: message(e) }), 'fail'));
+  };
+  // Waiting links are paused too, or the slots the running ones free would
+  // start them.
+  const pauseAll = reported(() => pauseTasks(list.filter(pausable).map((x) => x.id), base));
+  const resumeAll = reported(() => resumeTasks(list.filter((x) => x.status === 'paused').map((x) => x.id), base));
   const retryFailed = () => restartTasks([], base);
 
   // Reset failed, and the same per cause once there are two causes or more.
@@ -426,7 +433,7 @@ export function Downloads() {
     {
       id: 'bulk',
       items: [
-        ...(counts.running > 0
+        ...(list.some(pausable)
           ? [{ id: 'pauseAll', label: t('downloads.pauseAll'), icon: <IconPause width={14} height={14} />, onSelect: pauseAll }]
           : []),
         ...(list.some((x) => x.status === 'paused')

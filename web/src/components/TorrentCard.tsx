@@ -3,9 +3,9 @@ import { useNavigate } from 'react-router-dom';
 import { fetchTorrentOverview, type Settings, type TorrentOverview } from '../lib/api';
 import { fmtBytes, fmtRate, fmtUptime } from '../lib/format';
 import { useT } from '../lib/i18n';
-import { IconUpload } from '../lib/icons';
+import { IconEye, IconUpload } from '../lib/icons';
 import { SeedGauge, SeedRing } from './pictures/SeedRing';
-import { Card, EmptyState, SectionTitle } from './ui';
+import { Card, EmptyState, IconBadge, SectionTitle } from './ui';
 
 // The seeding figures move every few seconds, and the engine reads a torrent
 // about that often, so a faster poll would only redraw the same numbers.
@@ -31,7 +31,8 @@ function Figure({ label, value, sub }: { label: string; value: string; sub?: str
  * all, the ratio of the two and the three torrents sending most. While the
  * network interface torrents are tied to is missing, it says so first. Like the
  * other cards it is left out while it has nothing to show, and while the
- * torrent module is off. A click on it opens the torrents under Downloads.
+ * torrent module is off. The badge on its heading opens the torrents under
+ * Downloads.
  */
 export function TorrentCard({ settings, hue }: { settings: Settings | null; hue?: number }) {
   const { t } = useT();
@@ -63,18 +64,25 @@ export function TorrentCard({ settings, hue }: { settings: Settings | null; hue?
 
   return (
     <Card hue={hue} className="flex flex-col gap-3">
-      <SectionTitle hint={t('overview.torrents.hint')}>{t('overview.torrents.title')}</SectionTitle>
+      <SectionTitle
+        hint={t('overview.torrents.hint')}
+        right={
+          <IconBadge
+            icon={<IconEye />}
+            title={t('overview.torrents.open')}
+            onClick={() => navigate('/downloads?card=torrents')}
+          />
+        }
+      >
+        {t('overview.torrents.title')}
+      </SectionTitle>
       {data.interfaceDown && data.interface && (
         <p className="text-sm text-statusWarn">{t('overview.torrents.interfaceDown', { name: data.interface })}</p>
       )}
       {data.vpnDown && <p className="text-sm text-statusWarn">{t('overview.torrents.vpnDown')}</p>}
-      <button
-        type="button"
-        onClick={() => navigate('/downloads?card=torrents')}
-        aria-label={t('overview.torrents.open')}
-        className="grid grid-cols-1 gap-5 rounded-[var(--radius-control)] bg-stone-surface2 p-4 text-start
-          transition-colors hover:bg-hover lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]"
-      >
+      {/* Plain content rather than one big button, whose name would hide every
+          figure from a screen reader; the badge on the heading opens the list. */}
+      <div className="grid grid-cols-1 gap-5 rounded-[var(--radius-control)] bg-stone-surface2 p-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
           <Figure label={t('status.leeching')} value={String(data.leeching)} />
           <Figure label={t('status.seeding')} value={String(data.seeding)} />
@@ -125,7 +133,7 @@ export function TorrentCard({ settings, hue }: { settings: Settings | null; hue?
             </ol>
           )}
         </div>
-      </button>
+      </div>
     </Card>
   );
 }
