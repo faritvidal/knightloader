@@ -53,7 +53,8 @@ for (const [name, css] of Object.entries(sources)) {
     for (const m of body.matchAll(/(?<![\w-])background(?:-color)?\s*:\s*([^;]+)/g)) {
       seen++;
       const value = m[1].trim();
-      if (value === 'transparent' || value === 'none' || LIT.test(value)) continue;
+      // The forced-colours block paints with the system's colours, which no theme sees.
+      if (value === 'transparent' || value === 'none' || LIT.test(value) || /^[A-Z]/.test(value)) continue;
       problems.push(`${name}: ${selector.replace(/\s+/g, ' ')} hovers to ${value}, not var(--hover)`);
     }
   }

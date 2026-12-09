@@ -1359,9 +1359,29 @@ function paintHues() {
   setHues([themeSeg, shapeSeg, lightSeg, glyphsSeg, layoutSeg, toneSeg]);
 }
 
-/** pickerWords are the names a screen reader gives the picker's square and hue bar. */
-function pickerWords() {
-  return { area: t('options.pickerArea'), hue: t('options.pickerHue') };
+let openPicker = null;
+
+/**
+ * pickColour floats GlimStone's picker under `anchor`. Every move is taken at
+ * once, so backing out with Escape or a click beside it hands `revert` the
+ * colour it opened on. A second click on the anchor leaves the open one be.
+ */
+function pickColour(anchor, start, { take, revert, onClose }) {
+  if (openPicker?.anchor === anchor) return;
+  const picker = GlimStone.mountColorPicker(document.body, {
+    value: start,
+    anchor,
+    names: false,
+    text: GlimStone.componentText(currentLanguage()).colorPicker,
+    onInput: take,
+    onApply: take,
+    onCancel: revert,
+    onClose: () => {
+      if (openPicker?.picker === picker) openPicker = null;
+      onClose();
+    },
+  });
+  openPicker = { anchor, picker };
 }
 
 /** swatch builds one round button of the rainbow palette, which opens the picker on its colour. */
@@ -1372,7 +1392,7 @@ function swatch(hex, { label: name, onEdit, onEditClose }) {
   b.style.backgroundColor = hex;
   b.setAttribute('data-tip', name);
   b.setAttribute('aria-label', name);
-  b.addEventListener('click', () => openColorPickerPopover(b, hex, onEdit, onEditClose, pickerWords()));
+  b.addEventListener('click', () => pickColour(b, hex, { take: onEdit, revert: () => onEdit(hex), onClose: onEditClose }));
   return b;
 }
 
@@ -1400,9 +1420,10 @@ const TONE_STRENGTH_GLYPHS = { neutral: 'IconToneNeutral', soft: 'IconToneSoft',
 /**
  * hueRow draws GlimStone's AccentChoice or ToneChoice into `host`: a radio
  * group of discs with the arrows moving round it, then the swatch of one's own
- * that opens the picker. `disc` says how a choice is drawn and named.
+ * that opens the picker. `disc` says how a choice is drawn and named, and
+ * `was` is the stored value a picker closed without a choice goes back to.
  */
-function hueRow(host, { label, choices, checked, disc, onChoose, own, ownStart, onMix }) {
+function hueRow(host, { label, choices, checked, disc, onChoose, own, ownStart, was, onMix }) {
   host.replaceChildren();
   const group = document.createElement('div');
   group.setAttribute('role', 'radiogroup');
@@ -1445,19 +1466,17 @@ function hueRow(host, { label, choices, checked, disc, onChoose, own, ownStart, 
   };
   nameOwn(own);
   mine.addEventListener('click', () => {
-    openColorPickerPopover(
-      mine,
-      ownStart,
-      async (hex) => {
+    pickColour(mine, ownStart, {
+      take: async (hex) => {
         // The swatch follows the drag itself, since drawing the row again would
         // take away the button the picker hangs from.
         nameOwn(hex);
         for (const r of radios) r.setAttribute('aria-checked', 'false');
         await onMix(hex);
       },
-      () => void renderAppearance(),
-      pickerWords(),
-    );
+      revert: () => onMix(was),
+      onClose: () => void renderAppearance(),
+    });
   });
   host.append(group, mine);
 }
@@ -1672,6 +1691,7 @@ async function renderAppearance() {
     },
     own: ownColour(a.accent),
     ownStart: (a.accent === SYSTEM_ACCENT ? system : a.accent) || DEFAULT_ACCENT,
+    was: a.accent,
     onMix: pickAccent,
   });
 
@@ -1699,6 +1719,7 @@ async function renderAppearance() {
     },
     own: ownColour(a.tone),
     ownStart: a.tone || DEFAULT_ACCENT,
+    was: a.tone,
     onMix: pickTone,
   });
 

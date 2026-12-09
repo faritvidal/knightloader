@@ -12,7 +12,7 @@
  * claim a release the files are not from. Bump it in the change that lifts the
  * ports.
  */
-const GLIMSTONE_VERSION = '5.0.8';
+const GLIMSTONE_VERSION = '5.0.9';
 
 const GLIMSTONE_REPO = 'https://github.com/junkerderprovinz/glimstone';
 
@@ -403,6 +403,52 @@ function accentHovers(hex) {
 }
 
 /**
+ * --hover-raised in glimstone.css, as its OKLab lightness on each ramp and the
+ * share of the accent's chroma it takes, and --surface-overlay, a menu's
+ * ground, as its lightness.
+ */
+const HOVER_RAISED = { light: 0.86, dark: 0.41, oled: 0.405, chroma: 0.22 };
+const OVERLAY = { light: 1, dark: 0.275, oled: 0.28 };
+
+/**
+ * accentRaised is the accent as a fill that lights on a ground close to its
+ * own, a menu row's on the menu's ground among them. An accent within
+ * MIN_HOVER_STEP of one moves in OKLab the way the ramp goes, deeper on light
+ * and lighter on dark, to the nearest lightness that clears every ground.
+ * Undefined means the accent itself clears the step.
+ */
+function accentRaised(hex) {
+  if (!validHex(hex)) return { light: undefined, dark: undefined };
+  const [l, a, b] = inkOklab(hex);
+  const raised = (lightness) => inkSrgb([lightness, a * HOVER_RAISED.chroma, b * HOVER_RAISED.chroma]);
+  const grey = (lightness) => inkSrgb([lightness, 0, 0]);
+  const step = (grounds, to, end) => {
+    const clears = (lightness) => grounds.every((g) => contrastRatio(to(lightness), g) >= MIN_HOVER_STEP);
+    if (clears(l)) return undefined;
+    // Scanned before it is halved, since past a near ground lies another that
+    // would fail again, and halving across both lands beyond the second.
+    const by = Math.sign(end - l) * 0.02;
+    let near = l;
+    let far = near + by;
+    while (Math.sign(end - far) === Math.sign(by) && !clears(far)) {
+      near = far;
+      far += by;
+    }
+    if (Math.sign(end - far) !== Math.sign(by)) far = end;
+    for (let i = 0; i < 12; i++) {
+      const mid = (near + far) / 2;
+      if (clears(mid)) far = mid;
+      else near = mid;
+    }
+    return to(far);
+  };
+  return {
+    light: step([raised(HOVER_RAISED.light), grey(OVERLAY.light)], (lightness) => darkenTo(hex, lightness), 0),
+    dark: step([raised(HOVER_RAISED.dark), raised(HOVER_RAISED.oled), grey(OVERLAY.dark), grey(OVERLAY.oled)], (lightness) => lightenTo(hex, lightness), 1),
+  };
+}
+
+/**
  * The accent setting that takes its colour from the system (GlimStone's rule
  * 44), stored as this word and never as the colour.
  */
@@ -494,7 +540,8 @@ function applyLayout(layout) {
  * system's colour in a browser that has none. Where glimstone.css's step would
  * leave the accent as text under 4.5:1, a theme's own ink is set as
  * --accent-ink-light or --accent-ink-dark, and the same goes for a hover the
- * ink would not read on (--accent-hover-light, -dark).
+ * ink would not read on (--accent-hover-light, -dark) and for a lit menu row
+ * too close to the menu's ground (--accent-raised-light, -dark).
  */
 function applyAccent(accent) {
   const hex = accent === SYSTEM_ACCENT ? browserAccent() : accent;
@@ -509,6 +556,10 @@ function applyAccent(accent) {
   for (const [theme, hover] of Object.entries(accentHovers(validHex(hex) ? hex : DEFAULT_ACCENT))) {
     if (hover) root.setProperty(`--accent-hover-${theme}`, hover);
     else root.removeProperty(`--accent-hover-${theme}`);
+  }
+  for (const [theme, raised] of Object.entries(accentRaised(validHex(hex) ? hex : DEFAULT_ACCENT))) {
+    if (raised) root.setProperty(`--accent-raised-${theme}`, raised);
+    else root.removeProperty(`--accent-raised-${theme}`);
   }
   if (!validHex(hex)) {
     root.removeProperty('--accent');

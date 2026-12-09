@@ -455,6 +455,10 @@ body {
 :root,
 [data-theme] {
   --accent-hover: light-dark(var(--accent-hover-light, color-mix(in srgb, var(--accent) 85%, var(--stone-text))), var(--accent-hover-dark, color-mix(in srgb, var(--accent) 85%, var(--stone-text))));
+  /* The accent a lit menu row fills with on the menu's ground. Where the
+     accent sits within a hair of it, applyAccent sets one a step further the
+     way the ramp goes as --accent-raised-light or --accent-raised-dark. */
+  --accent-raised: light-dark(var(--accent-raised-light, var(--accent)), var(--accent-raised-dark, var(--accent)));
 }
 
 /* The ground of whatever the pointer is over, in the accent's hue: one colour
@@ -492,10 +496,16 @@ body {
     outline: 1px solid ButtonText;
     outline-offset: -1px;
   }
-  :is(.glim-seg button[aria-pressed="true"], .glim-instance[aria-checked="true"], .glim-listbox-option[aria-selected="true"]) {
+  :is(.glim-seg button[aria-pressed="true"], .glim-instance[aria-checked="true"], .glim-listbox-option[aria-selected="true"],
+    .glim-crypto-tile[aria-selected="true"], .glim-menu button:not(:disabled):is(:hover, :focus-visible),
+    .glim-listbox-option:is(:hover, :focus-visible)) {
     forced-color-adjust: none;
     background-color: Highlight;
     color: HighlightText;
+  }
+  .glim-crypto-tile[aria-selected="true"] {
+    --mark-ink: HighlightText;
+    --mark-cut: Highlight;
   }
   .glim-seg-thumb {
     forced-color-adjust: none;
@@ -923,22 +933,24 @@ body {
   color: var(--stone-text-sub);
 }
 
-/* The colour picker (see colorpicker.js). */
+/* GlimStone's colour picker (vendor/glimstone.js, mountColorPicker): a
+   saturation and value square over a hue bar, the ready colours, the preview
+   with the hex field, and Apply. Floating, it sits on the body like a menu. */
 .glim-picker { width: 100%; min-width: 0; }
 .glim-picker-sv {
   position: relative;
   height: 7rem;
   border-radius: var(--radius-control);
+  border: 1px solid var(--stone-border);
   cursor: crosshair;
 }
-/* Both picker handles stay physical: colorpicker.js places them with
-   style.left, and the square and the spectrum are drawings that do not
-   mirror. */
+/* Both picker handles stay physical: the picker places them with style.left,
+   and the square and the spectrum are drawings that do not mirror. */
 .glim-picker-dot {
   position: absolute;
   width: .75rem;
   height: .75rem;
-  margin: -.375rem 0 0 -.375rem;
+  margin: calc(-1 * var(--space-3)) 0 0 calc(-1 * var(--space-3));
   border: 2px solid #fff;
   border-radius: 50%;
   box-shadow: 0 0 3px rgba(0, 0, 0, .8);
@@ -952,34 +964,22 @@ body {
   background: linear-gradient(to right, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00);
   cursor: pointer;
 }
-/* A drag on the square or the bar is the picker's, never a scroll of the
-   page, and the handle shows the colour it stands on. */
-.glim-picker-sv,
-.glim-picker-hue { touch-action: none; }
-.glim-picker-dot { background-color: var(--glim-picker-colour, transparent); }
 .glim-picker-hdot {
   position: absolute;
   top: -.125rem;
   width: .5rem;
   height: 1.125rem;
-  margin-left: -.25rem;
+  margin-left: calc(-1 * var(--space-2));
   background: #fff;
   border-radius: calc(var(--radius-control) / 2);
   box-shadow: 0 0 3px rgba(0, 0, 0, .8);
   pointer-events: none;
 }
-.glim-picker-popover {
-  position: fixed;
-  z-index: var(--z-bubble);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-  padding: var(--space-6);
-  background-color: var(--surface-overlay);
-  border-radius: var(--radius-card);
-  box-shadow: var(--elevation-float), var(--hairline);
-}
-.glim-picker-popover .glim-picker { width: 13.75rem; }
+/* A drag on the square or the bar is the picker's, never a scroll of the
+   page, and the handle shows the colour it stands on. */
+.glim-picker-sv,
+.glim-picker-hue { touch-action: none; }
+.glim-picker-dot { background-color: var(--glim-picker-colour, transparent); }
 /* Monospace so the digits line up, and uppercase by style rather than by
    changing the stored value. */
 .glim-picker-hex {
@@ -1002,6 +1002,110 @@ body {
 @media (hover: hover) {
   .glim-picker-hex:hover:not(:focus) { background-color: var(--field-hover); }
 }
+.glim-picker-panel {
+  --glim-picker-colour: transparent;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  width: 18.5rem;
+  max-width: 100%;
+}
+.glim-picker-panel .glim-picker-sv { height: 10rem; }
+.glim-picker-panel .glim-picker-dot {
+  width: 1.1rem;
+  height: 1.1rem;
+  margin: calc(-1 * var(--space-4)) 0 0 calc(-1 * var(--space-4));
+}
+.glim-picker-panel--float {
+  position: fixed;
+  z-index: var(--z-menu);
+  padding: var(--space-6);
+  border-radius: var(--radius-card);
+  background-color: var(--surface-overlay);
+  box-shadow: var(--elevation-float), var(--hairline);
+}
+.glim-picker-foot {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+.glim-picker-swatch {
+  width: 1.6rem;
+  height: 1.6rem;
+  flex: none;
+  border-radius: var(--radius-pill);
+  background-color: var(--glim-picker-colour);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--glim-picker-colour) 30%, transparent), inset 0 0 0 1px var(--stone-border);
+}
+.glim-picker-foot .glim-picker-hex {
+  width: 6.2rem;
+  height: var(--btn-h);
+  flex: none;
+  margin-inline-start: auto;
+}
+.glim-picker-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+.glim-picker-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+}
+/* The pages give every button the accent's sheen and lift, which a ready
+   colour does not wear. */
+.glim-picker-preset {
+  width: var(--space-10);
+  height: var(--space-10);
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background-color: var(--glim-preset);
+  background-image: none;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .12);
+  cursor: pointer;
+}
+.glim-picker-preset[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--surface-overlay), 0 0 0 2px var(--glim-preset); }
+.glim-picker-preset:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring);
+  outline-offset: 2px;
+}
+@media (hover: hover) {
+  .glim-picker-preset:hover { scale: 1.12; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .glim-picker-preset { transition: scale var(--motion-shape-dur) var(--motion-spring); }
+}
+/* Apply and the eyedropper are drawn by the picker with GlimStone's button
+   classes. */
+.glim-btn--accent:not(:disabled):hover { background-color: var(--accent-hover); }
+.glim-btn-glyph { display: inline-flex; flex: none; align-items: center; }
+.glim-btn-glyph > svg { width: .875rem; height: .875rem; flex: none; }
+.glim-btn-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.glim-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border-width: 0;
+}
+.glim-icon-btn {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--btn-h);
+  padding: 0;
+  border-radius: var(--radius-control);
+  background: none;
+  box-shadow: none;
+  color: var(--stone-text-sub);
+}
+.glim-icon-btn > svg { width: var(--glyph-m); height: var(--glyph-m); }
+.glim-mark { flex-shrink: 0; }
 
 /* The reveal eye sits inside the masked field, so the field stays one
    object. */
@@ -1247,9 +1351,11 @@ body {
   --accent-hover: color-mix(in srgb, var(--item-hue) 85%, var(--stone-text));
   --focus-ring: var(--item-hue-ring);
 }
-/* A glyph takes its element's hue as ink, since it sits on the card's
-   ground. */
-[data-rainbow] .glim-hue-icon svg { color: var(--accent-glyph); }
+/* A glyph rests grey and takes its element's hue when it is reached, as
+   every resting glyph does. The chosen one is filled and reads the fill's
+   ink. */
+.glim-hue-icon:not(.glim-active) svg { color: var(--stone-text-muted); }
+.glim-hue-icon:not(.glim-active):is(:hover, :focus-visible) svg { color: var(--accent-glyph); }
 
 /* Reactive: everything rests neutral and only what is hovered, focused or
    active takes its colour, so colour still marks activity. */
@@ -1268,10 +1374,6 @@ body {
   /* Restated because the resting rule above muted the glyph too. */
   --accent-glyph: var(--item-hue-glyph);
 }
-[data-rainbow='reactive'] .glim-hue-icon:not(.glim-active) svg { color: inherit; }
-[data-rainbow='reactive'] .glim-hue-icon:hover svg,
-[data-rainbow='reactive'] .glim-hue-icon:focus-within svg,
-[data-rainbow='reactive'] .glim-hue-icon.glim-active svg { color: var(--accent-glyph); }
 
 /* The instance card, the same wherever the group is drawn: the mark along the
    leading edge, the name, what it is, and a badge in the corner. */
@@ -1442,8 +1544,15 @@ body {
   white-space: nowrap;
   cursor: pointer;
 }
-.glim-menu button:hover { background: var(--hover); }
 .glim-menu button:disabled { color: var(--disabled-text); cursor: default; background: transparent; }
+/* The row the pointer or the keys reach fills with the accent, so it reads as
+   the one a click takes, the same in every menu of the family. The raised
+   step is the accent itself unless the accent sits within a hair of the
+   menu's ground. */
+.glim-menu button:not(:disabled):is(:hover, :focus-visible) {
+  background-color: var(--accent-raised);
+  color: var(--accent-contrast);
+}
 
 /* The language list, a field-shaped button that opens a list, since a native
    select cannot show flags. The trigger is a field, so it has a field's
@@ -1512,7 +1621,10 @@ body {
   text-align: start;
   cursor: pointer;
 }
-.glim-listbox-option:hover { background: var(--hover); }
+.glim-listbox-option:not([aria-selected='true']):is(:hover, :focus-visible) {
+  background-color: var(--accent-raised);
+  color: var(--accent-contrast);
+}
 .glim-listbox-option[aria-selected='true'] {
   background-color: var(--accent);
   background-image: var(--light-sheen);
@@ -1725,15 +1837,17 @@ body {
     --mark-cut: var(--tile);
   }
 }
-/* A tile filled with a colour the engine chose paints its mark in that fill's
-   ink, never in a colour of its own that nobody can predict the contrast of. */
+/* The chosen coin keeps its own colour in every colour mode, so the tile
+   still names the coin, and its mark and ticker take the colour's ink as under
+   the pointer. The accent's halo would ring it in a second colour. */
 .glim-crypto-coins .glim-crypto-tile[aria-selected='true'] {
-  background-color: var(--accent);
+  background-color: var(--tile);
   background-image: var(--light-sheen);
-  color: var(--accent-contrast);
-  box-shadow: var(--elevation-accent), var(--light-halo);
+  color: var(--tile-ink);
+  box-shadow: var(--elevation-accent), inset 0 0 0 1px var(--tile-edge, transparent);
+  --mark-ink: var(--tile-ink);
+  --mark-cut: var(--tile);
 }
-.glim-crypto-coins .glim-crypto-tile[aria-selected='true'] svg { color: var(--accent-contrast); }
 
 /* Every button takes the accent when the pointer or the keyboard reaches it.
    A surface-filled button hovers to --hover, the colour a row and a menu entry
@@ -1853,7 +1967,7 @@ button:not(:disabled, [role='switch'], .glim-menu button, .glim-listbox-option, 
 /* The button that reaches the app's own authors follows the colour engine. */
 .glim-tile-house   { --tile: var(--accent); --tile-ink: var(--accent-contrast); }
 /* OLED rings a near-black tile, below an OKLCH lightness of 0.3 (rule 43). */
-:where([data-oled]) :where(.glim-brand-tile) {
+:where([data-oled]) :where(.glim-brand-tile, .glim-crypto-tile) {
   --tile-edge: light-dark(transparent, oklch(from var(--tile) 1 0 0 / clamp(0, calc((0.3 - l) * 100), 0.2)));
 }
 
