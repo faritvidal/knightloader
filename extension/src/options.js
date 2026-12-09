@@ -362,7 +362,9 @@ function applyStaticText() {
   rowLabel('layoutLabel', t('options.layoutLabel'), t('options.layoutHint'));
 
   document.getElementById('pairNoticeHeading').textContent = t('common.pairTitle');
-  document.getElementById('pairNoticeBody').textContent = t('options.pairBody');
+  glimSetInfo('pairNoticeHeading', t('options.pairBody'));
+  document.getElementById('pairNoticeGlyph').replaceChildren(glimGlyph('IconLink', 20));
+  document.getElementById('pairNoticeTitle').textContent = t('options.pairEmptyTitle');
   pairNoticeOpenEl.replaceChildren(glimGlyph('IconLink', 14), document.createTextNode(t('common.pairOpen')));
 
   const pinHeading = document.getElementById('pinHeading');
