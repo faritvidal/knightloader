@@ -104,7 +104,7 @@ export function CryptoDonate({ visible, onClose }: { visible: boolean; onClose: 
                       apps a donor holds. The plate takes the card radius, which is
                       safe because the outer four modules are the quiet zone. */}
                   <View style={[styles.plate, { ...corners.card }]}>
-                    <QrCode rows={rows} size={168} label={network.address} />
+                    <QrCode rows={rows} size={240} label={network.address} />
                   </View>
                   {/* The whole address, wrapping rather than shortened, since it
                       is checked by eye before anybody sends to it. */}

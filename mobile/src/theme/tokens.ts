@@ -104,8 +104,9 @@ export interface Palette {
   brandWindows: string;
   brandDocker: string;
 
-  /** A ring around a lit brand tile, where its colour would vanish into the
-   *  card: only on OLED's black, against GitHub's near-black. */
+    /** The ring round a lit brand tile on OLED's black, worn only by a
+   *  near-black tile such as GitHub's, which would vanish into the card. A
+   *  coloured tile stands off the black by its own colour. */
   tileEdge?: string;
 }
 
@@ -261,7 +262,6 @@ export function paletteFor(look: Look, accent: string, ground: Ground = 'card', 
     ...FIXED[scheme],
     ...steps,
     disabledText: share(steps.text, 0.38),
-    // OLED's black swallows a lit GitHub tile, so only there it gets a ring.
     ...(look === 'oled' ? { tileEdge: 'rgba(255, 255, 255, 0.2)' } : {}),
   };
 }

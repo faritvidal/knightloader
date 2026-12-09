@@ -16,6 +16,7 @@ import { settle, useMotion, usePress } from '../theme/MotionContext';
 import { accentLight, controlShadow, raisedShadow } from '../theme/light';
 import { BRAND, BTN_H_KEY, TYPE, inkFor, type Brand } from '../theme/tokens';
 import { contrastOn, valid } from '../theme/appearance';
+import { lightnessOf } from '../theme/contrast';
 import { useT } from '../i18n/I18nContext';
 import { InfoTip, Tip } from './InfoTip';
 import { Back, Check, boxForInk } from './IconBadge';
@@ -690,8 +691,7 @@ const styles = StyleSheet.create({
   swatchFill: { width: '86%', height: '86%' },
   // The reset glyph: three quarters of a ring, plus a head on the open end.
   resetRing: { width: '58%', height: '58%', borderWidth: 1.5, borderRightColor: 'transparent' },
-  statusBadge: { minHeight: 20, paddingHorizontal: 8, flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 0 },
-  statusDot: { width: 6, height: 6, borderRadius: 3 },
+  statusBadge: { minHeight: 20, paddingHorizontal: 8, flexDirection: 'row', alignItems: 'center', flexShrink: 0 },
   statusText: { fontSize: TYPE.meta, fontWeight: '500' },
   resetHead: {
     position: 'absolute',
@@ -707,19 +707,17 @@ const styles = StyleSheet.create({
     borderRightColor: 'transparent',
   },
   // GlimStone's numbers: 24 round an empty state that is a card of its own and
-  // 12 between its parts, and inside a card 6 between them in a block 80 tall.
+  // 12 between its parts, and inside a card 6 between them in a block 58 tall,
+  // so every empty card on a page stands as tall as the next.
   empty: { alignItems: 'center', gap: 12, padding: 24 },
-  emptyNested: { alignItems: 'center', justifyContent: 'center', gap: 6, minHeight: 80, paddingVertical: 6 },
+  emptyNested: { alignItems: 'center', justifyContent: 'center', gap: 6, minHeight: 58, paddingVertical: 6 },
   emptyTitle: { fontSize: TYPE.body, lineHeight: 20, textAlign: 'center' },
   emptyHint: { fontSize: TYPE.subline, lineHeight: 20, textAlign: 'center' },
 });
 
 /**
- * A status badge: a 6px dot and the word, on a wash of that status's own
- * colour. A neutral state keeps no dot and rests on the quiet surface.
- *
- * A coloured dot asks the reader to know the code, and says nothing to anybody
- * who cannot tell this green from this red. The word carries the meaning and
+ * A status badge: the word on a wash of that status's own colour, in its ink.
+ * A neutral state rests on the quiet surface. The word carries the meaning and
  * the colour carries the urgency, the pairing every other status in this family
  * uses.
  *
@@ -742,18 +740,17 @@ export function StatusBadge({
   const { t } = useT();
   // Paired is calm rather than green: the extension is in the group, but it
   // holds no connection a download could go through.
-  const [ink, ground, dot, label] = {
-    online: [c.statusOkText, c.statusOkBg, c.statusOkSolid, t('instance.connected')],
-    checking: [c.statusWarnText, c.statusWarnBgStrong, c.statusWarnSolid, t('instance.checking')],
-    pending: [c.statusWarnText, c.statusWarnBgStrong, c.statusWarnSolid, t('devices.pending')],
-    paired: [c.textSub, c.surface2, undefined, t('devices.paired')],
-    offline: [c.statusFailText, c.statusFailBg, c.statusFailSolid, t('instance.notReachable')],
+  const [ink, ground, label] = {
+    online: [c.statusOkText, c.statusOkBg, t('instance.connected')],
+    checking: [c.statusWarnText, c.statusWarnBgStrong, t('instance.checking')],
+    pending: [c.statusWarnText, c.statusWarnBgStrong, t('devices.pending')],
+    paired: [c.textSub, c.surface2, t('devices.paired')],
+    offline: [c.statusFailText, c.statusFailBg, t('instance.notReachable')],
     // Grey like paired: an instance or phone that is closed or away is no fault.
-    inactive: [c.textSub, c.surface2, undefined, t('instance.notReachable')],
+    inactive: [c.textSub, c.surface2, t('instance.notReachable')],
   }[status];
   return (
     <View style={[styles.statusBadge, { backgroundColor: ground, ...corners.pill }]}>
-      {dot ? <View style={[styles.statusDot, { backgroundColor: dot }]} /> : null}
       <Text style={[styles.statusText, { color: ink }]}>{label}</Text>
     </View>
   );
@@ -920,6 +917,9 @@ export function CardButton({
   );
 }
 
+/** Below this OKLab lightness a lit brand tile would vanish into OLED's black, so it wears a ring. */
+const NEAR_BLACK = 0.3;
+
 /**
  * A button in the shape of the README's, for the About card's give and report
  * routes (GlimStone's `.glim-readme-btn`): 160 by 46.6, the brand's mark at the
@@ -1038,7 +1038,7 @@ export function ReadmeButton({
         style={[
           styles.readme,
           { backgroundColor: lit ? fill : c.surface2, ...corners.pill },
-          lit && c.tileEdge ? { boxShadow: `inset 0 0 0 1px ${c.tileEdge}` } : null,
+          lit && c.tileEdge && lightnessOf(fill) < NEAR_BLACK ? { boxShadow: `inset 0 0 0 1px ${c.tileEdge}` } : null,
         ]}
       >
         {art ? (

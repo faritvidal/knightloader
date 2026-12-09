@@ -133,6 +133,11 @@ function oklabOf(hex: string): Oklab {
 
 // Each channel is clipped into sRGB, as the browser does: a step toward white
 // can leave it by a hair.
+/** lightnessOf is the OKLab lightness of `hex`, from 0 for black to 1 for white. */
+export function lightnessOf(hex: string): number {
+  return oklabOf(hex)[0];
+}
+
 function srgbOf([L, a, b]: Oklab): string {
   const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3;
   const m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3;
