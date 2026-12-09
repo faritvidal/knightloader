@@ -4773,6 +4773,7 @@ export function connectWS(
   onMessage: (type: string, data: any) => void,
   kinds?: string[],
   reportVisibility = false,
+  onDown?: () => void,
 ): () => void {
   let stream: LiveStream | null = null;
   let closed = false;
@@ -4793,7 +4794,9 @@ export function connectWS(
       }
     },
     onClose: () => {
-      if (!closed) setTimeout(open, 1500);
+      if (closed) return;
+      onDown?.();
+      setTimeout(open, 1500);
     },
   };
   const open = () => {

@@ -1,22 +1,24 @@
 // @vitest-environment jsdom
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { Task } from './api';
 
 let send: (type: string, data: unknown) => void = () => {};
+let drop: () => void = () => {};
 let connections = 0;
 vi.mock('./api', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./api')>()),
-  connectWS: (onMessage: (type: string, data: unknown) => void) => {
+  connectWS: (onMessage: (type: string, data: unknown) => void, _kinds?: string[], _visibility?: boolean, onDown?: () => void) => {
     send = onMessage;
+    drop = onDown ?? (() => {});
     connections++;
     return () => {};
   },
 }));
 
-const { useTasks } = await import('./useTasks');
+const { useTaskList, useTasks } = await import('./useTasks');
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -32,16 +34,16 @@ function Probe() {
 const task = (id: string, status = 'collected') => ({ id, status }) as Task;
 
 // What GET /api/tasks answers. A test that leaves it alone answers an empty list.
-let answer: () => Promise<Task[]>;
+let answer: (url: string) => Promise<Task[]>;
 let gets = 0;
 
 beforeEach(() => {
   vi.useFakeTimers();
   answer = async () => [];
   gets = 0;
-  vi.stubGlobal('fetch', async () => {
+  vi.stubGlobal('fetch', async (url: string) => {
     gets++;
-    return new Response(JSON.stringify(await answer()), { headers: { 'Content-Type': 'application/json' } });
+    return new Response(JSON.stringify(await answer(url)), { headers: { 'Content-Type': 'application/json' } });
   });
   renders = [];
   connections = 0;
@@ -127,4 +129,54 @@ it('keeps the snapshot when an older answer over HTTP comes in after it', async 
   await act(async () => reply([task('old')]));
   await act(() => vi.advanceTimersByTimeAsync(100));
   expect(Object.keys(latest())).toEqual(['fresh']);
+});
+
+it('asks over HTTP again while the socket is down after a snapshot', async () => {
+  act(() => send('snapshot', [task('a')]));
+  await act(() => vi.advanceTimersByTimeAsync(4000));
+  const before = gets;
+  answer = async () => [task('a', 'done')];
+  act(() => drop());
+  await act(() => vi.advanceTimersByTimeAsync(2000));
+  expect(gets).toBeGreaterThan(before);
+  expect(latest().a.status).toBe('done');
+  act(() => send('snapshot', [task('a', 'done')]));
+  const settled = gets;
+  await act(() => vi.advanceTimersByTimeAsync(10000));
+  expect(gets).toBe(settled);
+});
+
+describe('a peer', () => {
+  let peer: { tasks: Record<string, Task>; unreachable: boolean };
+  function Peer({ name }: { name: string }) {
+    peer = useTaskList(name);
+    return null;
+  }
+  let peerRoot: Root;
+  beforeEach(() => {
+    peerRoot = createRoot(document.createElement('div'));
+  });
+  afterEach(() => act(() => peerRoot.unmount()));
+
+  it('drops an answer from the peer shown before', async () => {
+    let replyA: (l: Task[]) => void = () => {};
+    answer = (url) => (url.includes('/instances/a/') ? new Promise((resolve) => (replyA = resolve)) : Promise.resolve([task('b1')]));
+    act(() => peerRoot.render(<Peer name="a" />));
+    await act(async () => peerRoot.render(<Peer name="b" />));
+    await act(async () => replyA([task('a1')]));
+    expect(Object.keys(peer.tasks)).toEqual(['b1']);
+  });
+
+  it('says so when the peer does not answer, instead of keeping its last list', async () => {
+    let up = true;
+    answer = async () => {
+      if (!up) throw new Error('gone');
+      return [task('p1')];
+    };
+    await act(async () => peerRoot.render(<Peer name="a" />));
+    expect(peer).toEqual({ tasks: { p1: task('p1') }, unreachable: false });
+    up = false;
+    await act(() => vi.advanceTimersByTimeAsync(2000));
+    expect(peer).toEqual({ tasks: {}, unreachable: true });
+  });
 });
