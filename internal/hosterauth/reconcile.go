@@ -376,7 +376,8 @@ func sameUser(acc jdAccount, username string) bool {
 
 // desired reads Store into the plain-credential rows plan needs, skipping
 // anything that no longer carries a secret and anything the user switched off.
-// A credential that will not open stays in as sealed.
+// A credential that will not open stays in as sealed. Of two logins stored
+// for one hoster under different domains, the first is used.
 //
 // Leaving a switched-off login out is the mechanism: plan then sees a JD
 // account nobody wants and puts it in Remove, so JD stops using that hoster
@@ -384,6 +385,9 @@ func sameUser(acc jdAccount, username string) bool {
 func (r *Reconciler) desired() []DesiredLogin {
 	var out []DesiredLogin
 	for _, h := range r.store.Hosts() {
+		if slices.ContainsFunc(out, func(d DesiredLogin) bool { return accountKey(d.Host) == accountKey(h) }) {
+			continue
+		}
 		if o, own := r.own(h); own && !o.Handed || !r.enabled(h) {
 			continue
 		}
@@ -785,6 +789,13 @@ func (r *Reconciler) SetLogin(host, username, password string) error {
 	host = normalizeHost(host)
 	if host == "" {
 		return errors.New("hosterauth: host is required")
+	}
+	// JD holds one account per hoster, so a login for another of its domains
+	// replaces the stored one rather than taking turns with it.
+	if hosts := r.store.Hosts(); !slices.Contains(hosts, host) {
+		if i := slices.IndexFunc(hosts, func(h string) bool { return accountKey(h) == accountKey(host) }); i >= 0 {
+			host = hosts[i]
+		}
 	}
 	prev, err := r.store.Get(host)
 	if err != nil {
