@@ -665,3 +665,27 @@ func TestEveryReadingOfTheClientIsHandedOn(t *testing.T) {
 		return slices.Contains(seen, "aa")
 	})
 }
+
+// The folder a torrent is put in may be written with a separator at its end,
+// or with forward slashes on Windows, and is still the folder it landed in, so
+// a restart takes up its earlier place rather than fetching it again beside.
+func TestATorrentTakesUpItsPlaceHoweverItsFolderIsWritten(t *testing.T) {
+	dir := t.TempDir()
+	root := filepath.Join(dir, "Pack")
+	nest := filepath.Join(dir, "Pack.1")
+	for _, d := range []string{dir, dir + string(filepath.Separator), filepath.ToSlash(dir) + "/"} {
+		if !TakesUpAgain(root, d) {
+			t.Errorf("a torrent at %s does not take up its place in %q", root, d)
+		}
+		if !TakesUpAgain(filepath.Join(nest, "Pack"), d) {
+			t.Errorf("a torrent nested in %s does not take up its place in %q", nest, d)
+		}
+		if r := placeOf(d, filepath.Join(nest, "Pack")); r.nest != nest {
+			t.Errorf("in %q the nest of a torrent is %q, want %s", d, r.nest, nest)
+		}
+		if r := placeOf(d, root); r.nest != "" {
+			t.Errorf("in %q a torrent in the folder itself has the nest %q", d, r.nest)
+		}
+	}
+}
+
