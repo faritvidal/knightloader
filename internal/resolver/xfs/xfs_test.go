@@ -4,7 +4,9 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"net"
 	"net/http"
+	"net/http/httptest"
 	"slices"
 	"strings"
 	"sync"
@@ -740,5 +742,34 @@ func TestAfterARestartAnEndedSessionFromTheSitesOwnPageAsksForASignInWithoutTheP
 				t.Errorf("the password went to the site %d times, want never: some sites mail a code for every try", n)
 			}
 		})
+	}
+}
+
+func TestARedirectToAnotherDomainOfTheSiteIsReadAsItsPage(t *testing.T) {
+	moved := &xfs.Site{ID: "katfile", Name: "Katfile", Host: "katfile.com", FreeConns: 1}
+	files := xfstest.New(t, moved.Host, nil)
+	link := files.Add("k3m9x2p7q1ab", xfstest.File{Name: "a.bin", Body: make([]byte, 1024)})
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Host == "katfile.com" {
+			http.Redirect(w, r, "http://katfile.cloud"+r.URL.Path, http.StatusMovedPermanently)
+			return
+		}
+		files.Config.Handler.ServeHTTP(w, r)
+	}))
+	t.Cleanup(srv.Close)
+	hc := &http.Client{Transport: &http.Transport{DialContext: func(ctx context.Context, network, _ string) (net.Conn, error) {
+		return (&net.Dialer{}).DialContext(ctx, network, srv.Listener.Addr().String())
+	}}}
+
+	c := xfs.NewClient(moved, "http://katfile.com", hc)
+	p, err := c.Open(context.Background(), c.NewSession(), link)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.Direct != "" {
+		t.Fatalf("took the move to %s for the download link", p.Direct)
+	}
+	if !strings.HasPrefix(p.URL, "http://katfile.cloud/") {
+		t.Errorf("page URL %q, want the page the site moved to", p.URL)
 	}
 }
