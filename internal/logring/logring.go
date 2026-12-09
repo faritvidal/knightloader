@@ -121,9 +121,10 @@ func (r *Ring) Write(p []byte) (int, error) {
 	}
 	// Inside the lock, so the file's order is the ring's order. The sink never
 	// returns an error and never logs; a write it could not make switches it
-	// off and is reported through FileStatus.
-	if r.sink != nil {
-		r.sink.write(p)
+	// off and is reported through FileStatus. A line it wrote is in the file,
+	// so arming the sink again must not replay it.
+	if r.sink != nil && r.sink.write(p) {
+		r.replayed = r.seq
 	}
 	r.mu.Unlock()
 	return n, nil
