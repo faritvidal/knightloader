@@ -1,5 +1,8 @@
-import { ApiError } from './api';
+import { ApiError, type Task } from './api';
 import type { TranslationKey } from './i18n';
+import type { ToastTone } from './toast';
+
+type Translate = (key: TranslationKey, vars?: Record<string, string | number>) => string;
 
 /**
  * isEditableTarget reports whether an event's target handles its own text: an
@@ -30,4 +33,31 @@ const CONTAINER_REFUSALS: Partial<Record<string, TranslationKey>> = {
 export function containerRefusal(t: (key: TranslationKey) => string, e: unknown): string {
   const key = e instanceof ApiError && e.code ? CONTAINER_REFUSALS[e.code] : undefined;
   return key ? t(key) : message(e);
+}
+
+/**
+ * stagedReport says what became of a batch of links sent to the collector:
+ * how many were staged, how many the link filter or the download history held
+ * back and how many were known already. `submittedCount` is how many distinct
+ * links went out, where the caller counted them.
+ */
+export function stagedReport(
+  t: Translate,
+  created: Task[],
+  submittedCount = created.length,
+): { text: string; tone: ToastTone } {
+  if (!created.length) return { text: t('collector.toastNone'), tone: 'fail' };
+  // A held link comes back in `created` but was not staged.
+  const held = created.filter((x) => x.skipped).length;
+  const staged = created.length - held;
+  if (held) {
+    return staged
+      ? { text: t('collector.filtered.toastHeldBack', { n: staged, held }), tone: 'ok' }
+      : { text: t('collector.filtered.toastAllHeldBack', { held }), tone: 'info' };
+  }
+  const skipped = Math.max(0, submittedCount - created.length);
+  return {
+    text: skipped ? t('collector.toastSkipped', { n: staged, skipped }) : t('collector.toastStaged', { n: staged }),
+    tone: 'ok',
+  };
 }

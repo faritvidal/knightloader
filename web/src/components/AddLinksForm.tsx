@@ -22,6 +22,7 @@ import {
 } from '../lib/api';
 import { useT, type TranslationKey } from '../lib/i18n';
 import { useToast } from '../lib/toast';
+import { stagedReport } from '../lib/intake';
 import { useUIState } from '../lib/uistate';
 import { useCategories } from '../lib/useCategories';
 import { Dropdown } from './Dropdown';
@@ -67,36 +68,13 @@ function pushRecent(list: string[], value: string): string[] {
   return next.slice(0, DESTINATION_HISTORY_MAX);
 }
 
-/**
- * useStagedReport says what became of a batch the form sent, for onStaged:
- * how many links were staged, how many the link filter rejected and how many
- * were known already.
- */
+/** useStagedReport toasts stagedReport for a batch the form sent, for onStaged. */
 export function useStagedReport(): (created: Task[], submittedCount: number) => void {
   const { t } = useT();
   const { toast } = useToast();
   return (created, submittedCount) => {
-    if (!created.length) {
-      toast(t('collector.toastNone'), 'fail');
-      return;
-    }
-    // A held link comes back in `created` but was not staged.
-    const heldNow = created.filter((x) => x.skipped).length;
-    const staged = created.length - heldNow;
-    const skipped = Math.max(0, submittedCount - created.length);
-    if (heldNow) {
-      toast(
-        staged
-          ? t('collector.filtered.toastHeldBack', { n: staged, held: heldNow })
-          : t('collector.filtered.toastAllHeldBack', { held: heldNow }),
-        staged ? 'ok' : 'info',
-      );
-      return;
-    }
-    toast(
-      skipped ? t('collector.toastSkipped', { n: staged, skipped }) : t('collector.toastStaged', { n: staged }),
-      'ok',
-    );
+    const { text, tone } = stagedReport(t, created, submittedCount);
+    toast(text, tone);
   };
 }
 
