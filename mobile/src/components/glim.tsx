@@ -316,9 +316,10 @@ function WellList<T extends string>({
           <View style={[styles.listCard, { backgroundColor: c.overlay, ...corners.card }]} accessibilityViewIsModal>
             {options.map((o) => {
               const on = o.value === value;
-              const ink = on ? chosenInk : c.text;
+              // The option a finger is on lights in the accent too, as a
+              // highlighted option does on the web.
               return (
-                <TouchableOpacity
+                <Pressable
                   key={o.value}
                   accessibilityRole="menuitem"
                   accessibilityState={{ checked: on }}
@@ -326,15 +327,22 @@ function WellList<T extends string>({
                     onClose();
                     onPick(o.value);
                   }}
-                  style={[
+                  style={({ pressed }) => [
                     styles.listRow,
                     corners.control,
-                    on && { backgroundColor: accent, boxShadow: accentLight(light, accent) },
+                    (on || pressed) && { backgroundColor: accent, boxShadow: accentLight(light, accent) },
                   ]}
                 >
-                  <Text style={[styles.listText, on && styles.chosenText, { color: ink }]}>{o.label}</Text>
-                  {on && <Check color={ink} size={SEGMENT_GLYPH} />}
-                </TouchableOpacity>
+                  {({ pressed }) => {
+                    const ink = on || pressed ? chosenInk : c.text;
+                    return (
+                      <>
+                        <Text style={[styles.listText, on && styles.chosenText, { color: ink }]}>{o.label}</Text>
+                        {on && <Check color={ink} size={SEGMENT_GLYPH} />}
+                      </>
+                    );
+                  }}
+                </Pressable>
               );
             })}
           </View>

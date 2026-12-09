@@ -88,8 +88,10 @@ export function ActionSheet({
   };
   const shown = page ? [{ id: page.id, entries: page.submenu ?? [] }] : groups;
 
+  // The row a finger is on lights in the accent, as a menu entry under the
+  // pointer does on the web, so it reads as the one the tap takes.
   const row = (e: ActionEntry) => (
-    <TouchableOpacity
+    <Pressable
       key={e.id}
       accessibilityRole="menuitem"
       accessibilityState={e.checked === undefined ? undefined : { checked: e.checked }}
@@ -101,15 +103,22 @@ export function ActionSheet({
         close();
         e.onPress?.();
       }}
-      style={[styles.row, corners.control, e.checked && pick.fill]}
+      style={({ pressed }) => [styles.row, corners.control, (e.checked || pressed) && pick.fill]}
     >
-      <Text style={[styles.label, e.checked && styles.chosenLabel, { color: e.checked ? pick.ink : c.text }]} numberOfLines={1}>
-        {e.label}
-      </Text>
-      {e.detail ? <Text style={[styles.detail, { color: e.checked ? pick.ink : c.textMuted }]}>{e.detail}</Text> : null}
-      {e.checked && <Check color={pick.ink} size={TYPE.body} />}
-      {e.submenu && <Text style={[styles.chevron, { color: c.textSub }]}>›</Text>}
-    </TouchableOpacity>
+      {({ pressed }) => {
+        const lit = e.checked || pressed;
+        return (
+          <>
+            <Text style={[styles.label, e.checked && styles.chosenLabel, { color: lit ? pick.ink : c.text }]} numberOfLines={1}>
+              {e.label}
+            </Text>
+            {e.detail ? <Text style={[styles.detail, { color: lit ? pick.ink : c.textMuted }]}>{e.detail}</Text> : null}
+            {e.checked && <Check color={pick.ink} size={TYPE.body} />}
+            {e.submenu && <Text style={[styles.chevron, { color: lit ? pick.ink : c.textSub }]}>›</Text>}
+          </>
+        );
+      }}
+    </Pressable>
   );
 
   return (
