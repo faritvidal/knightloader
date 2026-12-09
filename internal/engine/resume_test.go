@@ -316,6 +316,8 @@ func TestAProbeThatFailsForNowKeepsTheBytesForTheNextStart(t *testing.T) {
 	t.Parallel()
 	for name, fail := range map[string]func(o *slowOrigin, j *Job){
 		"HTTP 502": func(o *slowOrigin, _ *Job) { o.status.Store(http.StatusBadGateway) },
+		// An expired link that answers with a page of its own.
+		"a page in place of the file": func(o *slowOrigin, _ *Job) { o.status.Store(http.StatusOK) },
 		"a refused connection": func(_ *slowOrigin, j *Job) {
 			l, err := net.Listen("tcp", "127.0.0.1:0")
 			if err != nil {
