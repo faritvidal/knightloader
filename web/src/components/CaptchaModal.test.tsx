@@ -210,6 +210,31 @@ describe('CaptchaModal', () => {
     await act(async () => i18n.setLang('en'));
   });
 
+  it('keeps counting down the real deadline while the answer box has focus', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
+    try {
+      pending = [
+        {
+          id: 'i1',
+          source: 'jd',
+          host: 'example.net',
+          kind: 'image',
+          payload: { dataUrl: 'data:image/png;base64,' },
+          expiresAt: new Date(Date.now() + 120_000).toISOString(),
+        },
+      ];
+      await open();
+      const box = document.querySelector<HTMLInputElement>('input[type="text"], input:not([type])')!;
+      act(() => box.focus());
+      const clock = () => document.body.textContent?.match(/\d+:\d\d/)?.[0];
+      expect(clock()).toBe('2:00');
+      await act(async () => vi.advanceTimersByTime(5000));
+      expect(clock()).toBe('1:55');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('tells the instance when a widget will not load in this window', async () => {
     await open();
     await pageSays('error');
