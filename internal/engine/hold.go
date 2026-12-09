@@ -50,6 +50,12 @@ func (e *Engine) Hold(taskID string) bool {
 		return true
 	}
 	e.mu.Lock()
+	// A start paused before it created its transfer writes nothing, and
+	// Release points it at the new folder for its resume.
+	if _, parked := e.parked[taskID]; parked {
+		e.mu.Unlock()
+		return true
+	}
 	gid := cmp.Or(e.toGopeed[taskID], e.restored[taskID])
 	if gid == "" || e.closed || e.holds[taskID] != nil {
 		e.mu.Unlock()
