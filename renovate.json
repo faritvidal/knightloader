@@ -11,7 +11,7 @@
   ],
   "packageRules": [
     {
-      "description": "Go: group minor, patch and digest module updates into one weekly PR that merges once CI is green; majors stay separate for review. dependency-fixups.yml tidies desktop/go.mod on the branch",
+      "description": "Go: group minor, patch and digest module updates into one weekly PR that merges once CI is green; majors stay separate for review. dependency-fixups.yml tidies the desktop modules and updates the Flatpak sources on the branch",
       "matchManagers": [
         "gomod"
       ],
@@ -28,7 +28,7 @@
       "automerge": true
     },
     {
-      "description": "npm: group minor and patch into one weekly PR that merges once CI is green; majors stay separate. dependency-fixups.yml rebuilds web/dist on the branch",
+      "description": "npm: group minor and patch into one weekly PR that merges once CI is green; majors stay separate. dependency-fixups.yml rebuilds web/dist and updates the Flatpak sources on the branch",
       "matchManagers": [
         "npm"
       ],
@@ -129,9 +129,10 @@
       "enabled": false
     },
     {
-      "description": "The desktop module points at the main module through a replace directive, so its version is never read",
+      "description": "The desktop and installer modules point at the main module through a replace directive, so its version is never read",
       "matchFileNames": [
-        "desktop/go.mod"
+        "desktop/go.mod",
+        "desktop/installer/go.mod"
       ],
       "matchPackageNames": [
         "github.com/junkerderprovinz/knightloader"
