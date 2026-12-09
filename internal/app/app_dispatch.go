@@ -1973,9 +1973,14 @@ func retryDelay(attempt int, base, ceiling time.Duration) time.Duration {
 
 // retryAfter restarts a failed task after d, but only while the task still
 // carries the deadline this timer was armed for. Otherwise an older timer
-// could restart a task in the middle of a newer, longer wait.
+// could restart a task in the middle of a newer, longer wait. The retry runs
+// as tracked work, so one that comes due while the app closes does nothing.
 func (a *App) retryAfter(id string, d time.Duration, due time.Time) {
 	time.AfterFunc(d, func() {
+		if !a.track() {
+			return
+		}
+		defer a.wg.Done()
 		a.mu.Lock()
 		t := a.tasks[id]
 		mine := t != nil && t.Status == core.StatusError && !t.NextTry.IsZero() && t.NextTry.Equal(due)
