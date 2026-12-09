@@ -279,12 +279,31 @@ func TestInstallWaitsForAnUpdateUnderWay(t *testing.T) {
 // so the update replaces the AppImage file with the release's AppImage.
 func TestAnAppImageUpdatesItsOwnFile(t *testing.T) {
 	const image = "/home/jane doe/Apps/KnightLoader.AppImage"
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
 	t.Setenv("APPIMAGE", image)
+	t.Setenv("APPDIR", filepath.Dir(exe))
 	up := newUpdater(t.Logf, func(string) {})
 	if up.u.Path != image {
 		t.Errorf("the update replaces %q, want the AppImage", up.u.Path)
 	}
 	if got := up.u.Assets["linux/amd64"]; got != "knightloader-linux-amd64.AppImage" {
 		t.Errorf("the update downloads %q on linux/amd64, want the AppImage", got)
+	}
+}
+
+// A program started from a terminal inside another AppImage inherits that
+// AppImage's variables and must leave its file alone.
+func TestAProgramStartedFromAnotherAppImageUpdatesItself(t *testing.T) {
+	t.Setenv("APPIMAGE", "/home/jane/Applications/Editor.AppImage")
+	t.Setenv("APPDIR", t.TempDir())
+	up := newUpdater(t.Logf, func(string) {})
+	if up.u.Path != "" {
+		t.Errorf("the update replaces %q, want this program", up.u.Path)
+	}
+	if got := up.u.Assets["linux/amd64"]; got != "knightloader-linux-amd64.zip" {
+		t.Errorf("the update downloads %q on linux/amd64, want the zip", got)
 	}
 }
