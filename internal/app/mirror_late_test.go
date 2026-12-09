@@ -116,6 +116,29 @@ func TestACopySizedAfterTheOtherStartedIsNotDownloaded(t *testing.T) {
 	}
 }
 
+// The mirror set lets go of a finished download so the same file can be added
+// again on purpose. A copy in another package is such a second download, not a
+// spare.
+func TestAFinishedFileInAnotherPackageLeavesANewCopyAlone(t *testing.T) {
+	a, stub := lateMirrorApp(t, nil)
+	pasteUnsized(t, a, "a", hosterOne)
+	pasteUnsized(t, a, "b", hosterTwo)
+	a.mu.Lock()
+	first := a.tasks["a"]
+	first.Name, first.Size, first.Loaded, first.Status = part04.Name, part04.Size, part04.Size, core.StatusDone
+	a.started["a"] = true
+	a.forgetLinkLocked(first)
+	a.tasks["b"].Package = "Again"
+	a.mu.Unlock()
+
+	stub.answers[hosterTwo] = part04
+	a.inspectHosterLinks([]string{"b"})
+
+	if second := liveTask(a, "b"); !second.Enabled || second.MirrorOf != "" {
+		t.Errorf("the new copy is enabled=%v mirrorOf=%q, want it left to download", second.Enabled, second.MirrorOf)
+	}
+}
+
 // The other way round: the link check could size only the second hoster's
 // link, and the first one's size comes from the backend once it runs.
 func TestACopyIsParkedOnceTheRunningDownloadReportsItsSize(t *testing.T) {

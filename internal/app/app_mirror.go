@@ -85,6 +85,11 @@ func (a *App) foldLateMirrorsLocked(t *core.Task, starting bool) []*core.Task {
 		if o == t || !a.carriesLocked(o) || mirrorRoot(a.tasks, o.ID) == root {
 			continue
 		}
+		// The mirror set lets go of a finished download so the file can be
+		// added again on purpose, and another package is where that lands.
+		if (finished(o) || finished(t)) && o.Package != t.Package {
+			continue
+		}
 		e := linkEntry(o)
 		if _, ok := m.Mirror(e); ok {
 			copies = append(copies, o)
@@ -107,7 +112,7 @@ func (a *App) foldLateMirrorsLocked(t *core.Task, starting bool) []*core.Task {
 	}
 	rank := func(c *core.Task) int {
 		switch {
-		case c.Status == core.StatusDone || c.Status == core.StatusExtracting:
+		case finished(c):
 			return 3
 		case a.started[c.ID]:
 			return 2
@@ -137,6 +142,10 @@ func (a *App) foldLateMirrorsLocked(t *core.Task, starting bool) []*core.Task {
 		}
 	}
 	return parked
+}
+
+func finished(t *core.Task) bool {
+	return t.Status == core.StatusDone || t.Status == core.StatusExtracting
 }
 
 // foldableLocked reports whether t can still be parked without stopping a
