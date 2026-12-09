@@ -8,6 +8,7 @@ import {
   StyleSheet,
   TouchableOpacity,
   View,
+  useWindowDimensions,
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
@@ -125,13 +126,16 @@ const EMPTY_GLYPH = boxForInk(15);
  *
  * On its own it is a card, for a list with nothing in it: one sentence on the
  * page ground reads as a screen that failed to load. `nested` stands it inside
- * a card that is already there, compact and of one height.
+ * a card that is already there and that it fills, compact and of one height.
+ * `foot` holds the buttons that lead out of the card (glim-empty-foot), and
+ * with it the state on its own becomes such a card, nested state and foot.
  */
 export function EmptyState({
   glyph,
   title,
   hint,
   action,
+  foot,
   nested,
   style,
 }: {
@@ -139,11 +143,13 @@ export function EmptyState({
   title: string;
   hint?: string;
   action?: ReactNode;
+  foot?: ReactNode;
   nested?: boolean;
   /** Where it stands in its list, such as the gap under the list's header. */
   style?: StyleProp<ViewStyle>;
 }) {
   const { c, card, corners } = useAppearance();
+  const wide = useWindowDimensions().width >= WIDE;
   const parts = (
     <>
       {glyph?.({ color: c.textMuted, size: EMPTY_GLYPH })}
@@ -152,10 +158,27 @@ export function EmptyState({
       {action}
     </>
   );
+  const surface = { backgroundColor: card.surface, ...corners.card };
+  if (!nested && !foot) return <Arrive style={[styles.empty, surface, style]}>{parts}</Arrive>;
+  const state = <View style={[styles.emptyNested, wide && styles.emptyNestedWide]}>{parts}</View>;
+  // From a tablet's width the foot stands in the state's bottom corner, the
+  // glyph and title in the middle above it. Narrower, a long title would run
+  // into the buttons, so the two stack.
+  const body = foot ? (
+    <View style={wide ? null : styles.emptyStacked}>
+      {state}
+      <View style={[styles.emptyFoot, wide && styles.emptyFootWide]}>{foot}</View>
+    </View>
+  ) : (
+    state
+  );
   // Nested, it arrives with the card it stands in.
-  if (nested) return <View style={[styles.emptyNested, style]}>{parts}</View>;
-  return <Arrive style={[styles.empty, { backgroundColor: card.surface, ...corners.card }, style]}>{parts}</Arrive>;
+  if (nested) return <View style={style}>{body}</View>;
+  return <Arrive style={[styles.emptyCard, surface, style]}>{body}</Arrive>;
 }
+
+/** GlimStone's 40rem, a tablet's width. */
+const WIDE = 640;
 
 const SEGMENT_GLYPH = boxForInk(TYPE.meta);
 const SEGMENT_GAP = 5;
@@ -708,9 +731,17 @@ const styles = StyleSheet.create({
   },
   // GlimStone's numbers: 24 round an empty state that is a card of its own and
   // 12 between its parts, and inside a card 6 between them in a block 58 tall,
-  // so every empty card on a page stands as tall as the next.
+  // 120 from a tablet's width, so every empty card on a page stands as tall as
+  // the next.
   empty: { alignItems: 'center', gap: 12, padding: 24 },
   emptyNested: { alignItems: 'center', justifyContent: 'center', gap: 6, minHeight: 58, paddingVertical: 6 },
+  emptyNestedWide: { minHeight: 120 },
+  // A card that holds an empty state and its foot pads as a panel does, and
+  // stacks the two with a panel's gap.
+  emptyCard: { padding: 20 },
+  emptyStacked: { gap: 16 },
+  emptyFoot: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', gap: 8 },
+  emptyFootWide: { position: 'absolute', start: 0, end: 0, bottom: 0 },
   emptyTitle: { fontSize: TYPE.body, lineHeight: 20, textAlign: 'center' },
   emptyHint: { fontSize: TYPE.subline, lineHeight: 20, textAlign: 'center' },
 });

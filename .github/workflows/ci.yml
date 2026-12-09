@@ -824,6 +824,9 @@ jobs:
       - name: A field's ground
         run: node check-field-ground.mjs
 
+      - name: An empty card's foot
+        run: node check-empty-card.mjs
+
   # Compiles and tests the desktop module on every relevant push, since
   # desktop.yml only runs for releases. Packaging stays in desktop.yml. gtk3 is
   # the tag the release build uses; without it Wails wants GTK 4.

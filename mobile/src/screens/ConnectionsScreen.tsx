@@ -631,7 +631,7 @@ export default function ConnectionsScreen({
               glyph={Connect}
               title={t('connections.empty')}
               style={styles.empty}
-              action={
+              foot={
                 <GlimButton
                   hue={0}
                   label={t('connections.emptyButton')}
