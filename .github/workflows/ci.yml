@@ -159,11 +159,13 @@ jobs:
               - 'desktop/unrar.json'
               - '.github/workflows/ci.yml'
             # The Flatpak build installs offline from the two source lists, so
-            # a dependency update has to bring them along.
+            # a dependency update, or an import that loads another module on
+            # Linux, has to bring them along.
             flatpak:
               - 'flatpak/**'
               - 'web/package-lock.json'
               - 'desktop/go.mod'
+              - '**/*.go'
               - '.github/workflows/ci.yml'
 
   server:
@@ -609,19 +611,23 @@ jobs:
       - name: The queue verbs reach as far as the server does
         run: node check-queue-reach.mjs
 
-  # Holds the Flatpak's offline sources to the lock file and desktop/go.mod. A
-  # separate job for the same reason as docs.
+  # Holds the Flatpak's offline sources to the lock file and to the modules
+  # the Linux desktop build loads. A separate job for the same reason as docs.
   flatpak-sources:
     needs: changes
     if: needs.changes.outputs.flatpak == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: "24"
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version-file: desktop/go.mod
 
       - name: The Flatpak sources hold every dependency
         run: node flatpak/check-sources.mjs
