@@ -126,6 +126,8 @@ function watchSegThumb(track) {
     const resize = new ResizeObserver(place);
     resize.observe(track);
     new MutationObserver(place).observe(track, { childList: true, subtree: true, attributes: true, attributeFilter: ['aria-pressed', 'class'] });
+    // A turn to right to left mirrors the segments without resizing any of them.
+    new MutationObserver(place).observe(track.ownerDocument.documentElement, { attributes: true, attributeFilter: ['dir'] });
     watch = { thumb, place, resize };
     thumbWatches.set(track, watch);
   }
