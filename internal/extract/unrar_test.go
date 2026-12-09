@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"syscall"
@@ -247,5 +248,54 @@ func TestOnlyADamagedOrUnreadableSetBlamesTheMissingUnrar(t *testing.T) {
 	}
 	if _, err := Run(context.Background(), Request{Path: paths[0]}); !errors.Is(err, ErrPartMissing) || errors.Is(err, ErrNoUnrar) {
 		t.Errorf("a missing volume says %v, want ErrPartMissing alone", err)
+	}
+}
+
+func TestALinkUnrarRestoredIsNotPlaced(t *testing.T) {
+	stage := filepath.Join(t.TempDir(), "stage")
+	if err := os.MkdirAll(filepath.Join(stage, "Film"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(stage, "Film", "movie.mkv"), []byte("movie"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("..", filepath.Join(stage, "Film", "up")); err != nil {
+		t.Skipf("no symlinks here: %v", err)
+	}
+	dest := target{dir: filepath.Join(t.TempDir(), "Film"), root: "Film"}
+	var res Result
+	if err := placeStaged(stage, dest, &res); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Lstat(filepath.Join(dest.dir, "up")); err == nil {
+		t.Fatal("the link was placed in the destination")
+	}
+	if got, err := os.ReadFile(filepath.Join(dest.dir, "movie.mkv")); err != nil || string(got) != "movie" {
+		t.Fatalf("movie.mkv = %q, %v", got, err)
+	}
+	if res.Files != 1 {
+		t.Errorf("Files = %d, want 1", res.Files)
+	}
+}
+
+// UnRAR reads * and ? in an archive name as a mask, which would take in the
+// neighbours of a nested "Who?.rar" as well.
+func TestASetWhoseNameIsAMaskIsNotHandedToUnrar(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("no file name holds a ? here")
+	}
+	failing, err := exec.LookPath("false")
+	if err != nil {
+		t.Skip("no false to stand in for UnRAR")
+	}
+	withUnrar(t, failing)
+	dir := t.TempDir()
+	paths := extracttest.WriteRarSet(t, dir, "Who?", extracttest.RarSet(4096, extracttest.File{Name: "movie.bin", Body: []byte("movie")}))
+
+	if _, err := Run(context.Background(), Request{Path: paths[0]}); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := os.ReadFile(filepath.Join(dir, "Who?", "movie.bin")); err != nil || string(got) != "movie" {
+		t.Fatalf("movie.bin = %q, %v", got, err)
 	}
 }

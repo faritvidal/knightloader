@@ -296,3 +296,42 @@ func TestATestReportsLengthsAndReasons(t *testing.T) {
 		t.Errorf("a test listed %+v", c.queries[0])
 	}
 }
+
+// stopping is a Prober that stops its runner mid-poll, as a shutdown during
+// the length probes does.
+type stopping struct{ stop func() }
+
+func (s *stopping) Duration(ctx context.Context, _ string) (time.Duration, error) {
+	s.stop()
+	return 0, ctx.Err()
+}
+
+func TestAPollCutShortByAShutdownRemembersNothing(t *testing.T) {
+	const url = "https://www.youtube.com/@kellerfunk/videos"
+	st := newState()
+	if err := st.SetSeen(url, []string{}); err != nil {
+		t.Fatal(err)
+	}
+	c := newChannel(0)
+	unknown := video(1, "Folge 1")
+	unknown.Duration = 0
+	c.items = []Item{unknown}
+	p := &stopping{}
+	r, err := New(Options{
+		Subscriptions: Sanitize([]Subscription{{URL: url, Kind: KindChannel, MaxMinutes: 60}}),
+		OnJob:         func(Job) {},
+		State:         st,
+		Lister:        c,
+		Prober:        p,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer r.Close()
+	p.stop = r.live[url].cancel
+
+	pollAll(r)
+	if n := st.count(url); n != 0 {
+		t.Fatalf("the cut-short poll remembered %d entries, which no later poll offers again", n)
+	}
+}

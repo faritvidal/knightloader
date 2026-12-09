@@ -181,3 +181,33 @@ func TestTheStartCallRefusesWhatItCannotDo(t *testing.T) {
 		t.Errorf("OfflineOnStart = %q, want it left at ask", got)
 	}
 }
+
+func TestABodyThatDoesNotDecodeActsOnNoTask(t *testing.T) {
+	t.Parallel()
+	srv, a := testServer(t)
+	defer srv.Close()
+	id := stage(t, a, "https://host.example/kept.bin")[0].ID
+	for _, path := range []string{"/api/tasks/start", "/api/tasks/restart", "/api/tasks/recheck"} {
+		for _, body := range []string{`{"ids":"` + id + `"}`, `{"ids":[`} {
+			resp, err := http.Post(srv.URL+path, "application/json", strings.NewReader(body))
+			if err != nil {
+				t.Fatal(err)
+			}
+			resp.Body.Close()
+			if resp.StatusCode != http.StatusBadRequest {
+				t.Errorf("%s with %s answered %d, want 400", path, body, resp.StatusCode)
+			}
+		}
+	}
+	if !stillCollected(a, id) {
+		t.Error("a body that did not decode started the collected link")
+	}
+	resp, err := http.Post(srv.URL+"/api/tasks/restart", "application/json", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusNoContent {
+		t.Errorf("a restart without a body answered %d, want 204", resp.StatusCode)
+	}
+}

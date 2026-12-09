@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { refusal } from '../lib/api';
 import { I18nProvider } from '../lib/i18n';
+import { readUIState } from '../lib/uistate';
 import { AuthGate, gateOpens } from './AuthGate';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -89,5 +90,37 @@ describe('AuthGate', () => {
     await act(async () => {});
     expect(host.querySelector('.glim-signin-card')).not.toBeNull();
     expect(host.textContent).toContain('Your session ran out. Please sign in again.');
+  });
+
+  it('reads the stored interface state that was refused before the sign-in', async () => {
+    let signedIn = false;
+    vi.mocked(fetch).mockImplementation(async (input, init) => {
+      const url = String(input);
+      if (url.includes('/api/uistate')) {
+        return signedIn ? Response.json({ 'onboarding.done': true }) : new Response('unauthorized', { status: 401 });
+      }
+      if (url.endsWith('/login')) {
+        signedIn = true;
+        return Response.json({ visitor: { name: 'owner' } });
+      }
+      return Response.json(offer(false, signedIn));
+    });
+    let state: Record<string, unknown> | undefined;
+    void readUIState().then((s) => (state = s));
+    await render();
+
+    const field = host.querySelector<HTMLInputElement>('#kl-signin-password')!;
+    await act(async () => {
+      const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
+      set.call(field, 'correct horse battery');
+      field.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await act(async () => {
+      field.form!.requestSubmit();
+    });
+    await act(async () => {});
+
+    expect(host.querySelector('[data-testid="app"]')).not.toBeNull();
+    expect(state).toEqual({ 'onboarding.done': true });
   });
 });

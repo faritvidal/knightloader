@@ -12,6 +12,7 @@ import (
 
 	"github.com/junkerderprovinz/knightloader/internal/crawler"
 	"github.com/junkerderprovinz/knightloader/internal/settings"
+	"github.com/junkerderprovinz/knightloader/internal/watch"
 )
 
 // deepFakeCrawler records the options it was handed. It is a
@@ -207,4 +208,28 @@ func waitForCancellableCrawl(t *testing.T, a *App, n int) {
 		time.Sleep(2 * time.Millisecond)
 	}
 	t.Fatalf("no crawl reported %d cancellable run(s) within the deadline", n)
+}
+
+// A shutdown cuts a dropped batch short instead of waiting out every page's
+// crawl, which the container's stop timeout would not allow.
+func TestClosingCutsAStagingCrawlShort(t *testing.T) {
+	a := crawlSettingsApp(t, settings.Defaults())
+	dc := &deepFakeCrawler{block: true}
+	a.Crawler = dc
+	a.onWatchIntake(watch.Job{URLs: []string{"https://host.example/one", "https://host.example/two"}})
+	waitFor(t, "the first page's crawl", func() bool { return dc.calls() == 1 })
+
+	closed := make(chan struct{})
+	go func() {
+		a.Close()
+		close(closed)
+	}()
+	select {
+	case <-closed:
+	case <-time.After(5 * time.Second):
+		t.Fatal("Close waited for the crawl to run out its time")
+	}
+	if n := dc.calls(); n != 1 {
+		t.Errorf("%d pages were crawled, want the shutdown to stop the batch after the first", n)
+	}
 }

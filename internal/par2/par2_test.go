@@ -3,10 +3,13 @@ package par2
 import (
 	"bytes"
 	"context"
+	"crypto/md5"
 	"errors"
+	"hash/crc32"
 	"math/rand/v2"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -213,6 +216,44 @@ func TestMissingFilesAreRebuilt(t *testing.T) {
 	}
 }
 
+func TestAMissingFileIsRebuiltBesideAForeignFileOfItsName(t *testing.T) {
+	dir := copySet(t, "release")
+	theirs := filepath.Join(dir, "tiny.nfo")
+	s := load(t, par2Files(t, dir)...)
+	var ours []string
+	for _, p := range dataFiles(t, dir) {
+		if p != theirs {
+			ours = append(ours, p)
+		}
+	}
+	rep, err := Verify(context.Background(), s, s.Match(ours), Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	foreign := []byte("another release's notes")
+	if err := os.WriteFile(theirs, foreign, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := Repair(context.Background(), s, rep, dir, Options{}); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := os.ReadFile(theirs); !bytes.Equal(got, foreign) {
+		t.Fatal("the repair wrote over a file outside the release")
+	}
+	for i, f := range s.Files {
+		if f.Name != "tiny.nfo" {
+			continue
+		}
+		if rep.Files[i].Path == theirs {
+			t.Fatalf("the rebuilt file is reported at %s", theirs)
+		}
+		got, err := os.ReadFile(rep.Files[i].Path)
+		if err != nil || !bytes.Equal(got, original(t, "release", "tiny.nfo")) {
+			t.Fatalf("the rebuilt tiny.nfo at %s is wrong: %v", rep.Files[i].Path, err)
+		}
+	}
+}
+
 func TestAFileTooShortOrTooLongIsPutRight(t *testing.T) {
 	dir := copySet(t, "release")
 	os.Truncate(filepath.Join(dir, "movie.mkv"), 110_000)
@@ -397,5 +438,47 @@ func TestFieldInverses(t *testing.T) {
 	}
 	if _, ok := invert([][]uint16{{1, 2}, {1, 2}}); ok {
 		t.Fatal("a singular matrix was inverted")
+	}
+}
+
+// allocated is how many bytes fn allocates.
+func allocated(fn func()) uint64 {
+	var before, after runtime.MemStats
+	runtime.GC()
+	runtime.ReadMemStats(&before)
+	fn()
+	runtime.ReadMemStats(&after)
+	return after.TotalAlloc - before.TotalAlloc
+}
+
+// A slice size comes from the set, which comes with the download. Checking a
+// slice must not cost a buffer of that size, or a set that claims huge slices
+// takes the memory of every worker.
+func TestCheckingASliceCostsNoBufferOfItsSize(t *testing.T) {
+	const sliceSize = 256 << 20
+	body := []byte("a small file in a set that claims huge slices")
+	path := filepath.Join(t.TempDir(), "small.bin")
+	if err := os.WriteFile(path, body, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	slice := make([]byte, sliceSize)
+	copy(slice, body)
+	f := File{Name: "small.bin", Size: int64(len(body)), Checks: []Check{{MD5: md5.Sum(slice), CRC: crc32.ChecksumIEEE(slice)}}}
+	slice = nil
+
+	var bad []int
+	var err error
+	if n := allocated(func() { bad, err = scanFile(context.Background(), path, f, sliceSize, newMeter(0, nil)) }); n > 16<<20 {
+		t.Errorf("scanFile allocated %d MiB", n>>20)
+	}
+	if err != nil || len(bad) != 0 {
+		t.Fatalf("scanFile = %v, %v; want the slice good", bad, err)
+	}
+	var match bool
+	if n := allocated(func() { match = anySliceMatches(path, f, sliceSize) }); n > 16<<20 {
+		t.Errorf("anySliceMatches allocated %d MiB", n>>20)
+	}
+	if !match {
+		t.Error("the slice did not match")
 	}
 }

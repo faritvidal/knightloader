@@ -80,17 +80,18 @@ func (e *Engine) placeTorrent(j Job, dir string) (string, error) {
 
 // TakesUpAgain reports whether a torrent that landed at root starts again in
 // that place when its folder is dir: root is in dir, or in the folder made for
-// it there because its name was taken.
+// it there because its name was taken. dir is compared as a path, since the
+// settings keep a folder as it was typed.
 func TakesUpAgain(root, dir string) bool {
 	parent := filepath.Dir(root)
-	return root != "" && (parent == dir || filepath.Dir(parent) == dir)
+	return root != "" && (samePath(parent, dir) || samePath(filepath.Dir(parent), dir))
 }
 
 // placeOf is the place of a torrent that landed at root, put in the folder
 // dir.
 func placeOf(dir, root string) torrentRoot {
 	r := torrentRoot{dir: filepath.Dir(root), path: root}
-	if r.dir != dir && filepath.Dir(r.dir) == dir {
+	if !samePath(r.dir, dir) && samePath(filepath.Dir(r.dir), dir) {
 		r.nest = r.dir
 	}
 	return r

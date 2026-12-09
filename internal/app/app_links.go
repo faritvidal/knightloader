@@ -246,6 +246,11 @@ func (a *App) addLinksFrom(urls []string, pkg string, origin core.Origin, batch 
 	var probes sync.WaitGroup
 	scopes := map[string]httpx.Scope{}
 	for _, raw := range urls {
+		// A shutdown stops the batch here. A dropped file stays parked and is
+		// taken again on the next start.
+		if a.ctx.Err() != nil {
+			break
+		}
 		u := strings.TrimSpace(raw)
 		if u == "" || seen[u] {
 			continue
@@ -654,7 +659,7 @@ func (a *App) crawl(u string, within *httpx.Scope, password string) []crawler.Re
 	}
 	opt := crawlOptions(a.Settings.Get())
 	// Activity starts only here, after the cheap early returns.
-	base := context.Background()
+	base := a.ctx
 	if within != nil {
 		base = httpx.Confine(base, *within)
 	}
@@ -730,7 +735,7 @@ func (a *App) listRemoteDir(res resolver.Resolver, u string) []crawler.Result {
 	if !ok {
 		return nil
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), remoteListTimeout)
+	ctx, cancel := context.WithTimeout(a.ctx, remoteListTimeout)
 	defer cancel()
 	// Stoppable like a page crawl; an unresponsive server costs a round trip
 	// per level.
@@ -759,7 +764,7 @@ func (a *App) listRemoteDir(res resolver.Resolver, u string) []crawler.Result {
 // itself. A failure is logged and the link is staged as itself, where it
 // fails saying it is a folder.
 func (a *App) listFolder(r resolver.FolderLister, u, password string) []crawler.Result {
-	ctx, cancel := context.WithTimeout(context.Background(), remoteListTimeout)
+	ctx, cancel := context.WithTimeout(a.ctx, remoteListTimeout)
 	defer cancel()
 	done := a.startActivityRun(ActivityCrawl, cancel)
 	defer done()
@@ -1005,7 +1010,11 @@ func (a *App) stage(u, name string, sizeHint int64, in intake) *core.Task {
 	if t.Resolver == "ytdlp" {
 		t.Media = dedupe.MediaKeyOf(u)
 	}
-	result, err := res.Resolve(context.Background(), resolver.Request{URL: u})
+	result, err := res.Resolve(a.ctx, resolver.Request{URL: u})
+	if err != nil && a.ctx.Err() != nil {
+		// Cut short by a shutdown, which says nothing about the link.
+		return nil
+	}
 	if err != nil {
 		recordFailure(t, failure{err: err})
 		return a.finishStaging(t, cand, in.listed)
@@ -1707,30 +1716,46 @@ func (a *App) addLinksWithPasswords(urls []string, pkg string, passwords []strin
 		log.Printf("could not apply the supplied archive password: %v", err)
 	}
 	if len(passwords) > 1 {
-		a.rememberPasswords(passwords)
+		a.rememberPasswords(passwords, true)
 	}
 	return created
 }
 
-// rememberPasswords adds a submission's passwords to the global list, so later
-// archives from the same source can be opened.
-func (a *App) rememberPasswords(passwords []string) {
-	cfg := a.Settings.Get()
-	known := map[string]bool{}
-	for _, p := range cfg.ArchivePasswords {
-		known[p] = true
-	}
-	added := false
-	for _, p := range passwords {
-		if p = strings.TrimSpace(p); p != "" && !known[p] {
-			cfg.ArchivePasswords = append(cfg.ArchivePasswords, p)
+// Any page can post a submission to the Click'n'Load listener, and every
+// archive is tried with every password on the global list, so a submission
+// adds a few short ones and stops adding once the list is long.
+const (
+	maxSubmittedPasswords   = 5
+	maxSubmittedPasswordLen = 128
+	maxArchivePasswords     = 50
+)
+
+// rememberPasswords adds passwords to the global list, so later archives from
+// the same source can be opened. submitted bounds what a submission adds.
+func (a *App) rememberPasswords(passwords []string, submitted bool) {
+	_, err := a.Settings.Update(func(cfg *settings.Settings) bool {
+		known := map[string]bool{}
+		for _, p := range cfg.ArchivePasswords {
 			known[p] = true
-			added = true
 		}
-	}
-	if added {
-		if _, err := a.Settings.Set(cfg); err != nil {
-			log.Printf("could not store the passwords a submission brought along: %v", err)
+		list := slices.Clone(cfg.ArchivePasswords)
+		added := 0
+		for _, p := range passwords {
+			p = strings.TrimSpace(p)
+			if p == "" || known[p] {
+				continue
+			}
+			if submitted && (len(p) > maxSubmittedPasswordLen || added == maxSubmittedPasswords || len(list) >= maxArchivePasswords) {
+				continue
+			}
+			list = append(list, p)
+			known[p] = true
+			added++
 		}
+		cfg.ArchivePasswords = list
+		return added > 0
+	})
+	if err != nil {
+		log.Printf("could not store the passwords a submission brought along: %v", err)
 	}
 }

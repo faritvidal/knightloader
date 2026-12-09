@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { type Instance, type Task, ok, pause, resume, restartTasks, fetchInstances } from '../lib/api';
-import { useTasks } from '../lib/useTasks';
+import { useTaskList } from '../lib/useTasks';
 import { useReportListView } from '../lib/listview';
 import { useT } from '../lib/i18n';
 import { useInstanceScope } from '../lib/instance';
@@ -124,7 +124,7 @@ export function Downloads() {
   }, [params, setParams, setTorrentsFolded]);
   // The same folded set the list card reads; folding is also a menu entry.
   const folds = useCollapsedPackages('downloads');
-  const tasks = useTasks(instance);
+  const { tasks, unreachable } = useTaskList(instance);
   // Extraction has its own progress, failure and stop, so it is its own stream.
   // The status column reads it per row and the right-click menu stops it.
   const unpacking = useMemo(() => Object.values(tasks).some((x) => x.status === 'extracting'), [tasks]);
@@ -211,8 +211,8 @@ export function Downloads() {
     claimReveal(reveal.nonce);
     // Filters are cleared only when they would hide this row; the category is
     // a setting and survives.
-    if (!matchesQuickFilters(task, filters)) narrowing.clearFilters();
-    if (!matchesSearch(task, search)) narrowing.setSearch({ text: '', category: search.category });
+    const hidden = { filters: !matchesQuickFilters(task, filters), search: !matchesSearch(task, search) };
+    if (hidden.filters || hidden.search) narrowing.uncover(hidden);
     // '' is the ungrouped bucket's real name. A folded package draws no rows,
     // and neither does a folded card.
     folds.expand([task.package || '']);
@@ -523,7 +523,7 @@ export function Downloads() {
           <EmptyState
             fill
             icon={<IconDownloadArrow width={26} height={26} />}
-            title={t('empty.downloadsTitle')}
+            title={unreachable ? t('instances.notReachable') : t('empty.downloadsTitle')}
           />
         ) : filtered.length === 0 ? (
           <EmptyState fill icon={<IconSearch width={26} height={26} />} title={t('downloads.noMatch')} />

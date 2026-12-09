@@ -23,6 +23,8 @@ import (
 	"path"
 	"strconv"
 	"strings"
+
+	"github.com/junkerderprovinz/knightloader/internal/httpx"
 )
 
 // Kind is which protocol a target speaks. The scheme alone does not decide it:
@@ -126,6 +128,9 @@ var (
 	ErrNotFound = errors.New("the server says this path does not exist")
 	// ErrPasswordInLink is a link carrying its own password.
 	ErrPasswordInLink = errors.New("a password in the link is refused; store it under Accounts instead")
+	// ErrPlaintextLogin is a stored password that would cross the internet
+	// unencrypted.
+	ErrPlaintextLogin = errors.New("the stored password is not sent to a server on the internet without encryption")
 )
 
 // DialError turns a failed connection into a sentence instead of the operating
@@ -186,15 +191,40 @@ type Dialer struct {
 // The zero Login means no credential: FTP falls back to anonymous, WebDAV
 // sends no Authorization header, and SFTP refuses (see Resolver.loginFor).
 func (d Dialer) Dial(ctx context.Context, t Target, login Login) (FS, error) {
+	plain := t
+	t, err := encrypted(ctx, t, login)
+	if err != nil {
+		return nil, err
+	}
 	switch t.Kind {
 	case KindFTP, KindFTPS:
-		return dialFTP(ctx, t, login)
+		fs, err := dialFTP(ctx, t, login)
+		if err != nil && t.TLS != plain.TLS && !errors.Is(err, ErrAuth) {
+			return nil, fmt.Errorf("remotefs: %s: %w, and the server offers no encrypted FTP (%v); use an sftp:// or ftps:// link", t.Host, ErrPlaintextLogin, err)
+		}
+		return fs, err
 	case KindSFTP:
 		return d.dialSFTP(ctx, t, login)
 	case KindWebDAV:
 		return d.dialWebDAV(ctx, t, login)
 	}
 	return nil, fmt.Errorf("remotefs: %q is not a protocol this handles", t.Kind)
+}
+
+// encrypted returns t as it may carry login. Logins are stored per host, not
+// per protocol, so an ftp:// or webdav:// link to a server the user reaches
+// over SFTP would otherwise send its password in the clear. On the local
+// network that is the user's call; across the internet FTP asks the server for
+// TLS, and WebDAV, whose encrypted form listens elsewhere, is refused.
+func encrypted(ctx context.Context, t Target, login Login) (Target, error) {
+	if login.Password == "" || t.TLS || t.Kind == KindSFTP || httpx.ScopeOfHost(ctx, t.Host) != httpx.ScopePublic {
+		return t, nil
+	}
+	if t.Kind == KindWebDAV {
+		return t, fmt.Errorf("remotefs: %s: %w; use a webdavs:// link", t.Host, ErrPlaintextLogin)
+	}
+	t.TLS = true
+	return t, nil
 }
 
 // Parse turns a pasted link into a Target, refusing unknown schemes and

@@ -394,12 +394,47 @@ func TestRevealWantsASignInFromMomentsAgo(t *testing.T) {
 	if code != http.StatusForbidden || !strings.Contains(string(out), "signInAgain") {
 		t.Errorf("reveal with a token = %d %s, want 403 signInAgain", code, out)
 	}
-	if code, out := call(t, token, http.MethodPost, srv.URL+"/api/connect/reveal", map[string]string{"password": "not-it"}); code != http.StatusForbidden {
-		t.Errorf("reveal with a token and a wrong password = %d %s, want 403", code, out)
+	if code, out := call(t, token, http.MethodPost, srv.URL+"/api/connect/reveal", map[string]string{"password": "not-it"}); code != http.StatusForbidden || !strings.Contains(string(out), `"code":"passwordWrong"`) {
+		t.Errorf("reveal with a token and a wrong password = %d %s, want 403 passwordWrong", code, out)
 	}
 	if code, _ := call(t, token, http.MethodPost, srv.URL+"/api/connect/reveal", map[string]string{"password": pairingPassword}); code != http.StatusOK {
 		t.Errorf("reveal with the password typed again = %d, want 200", code)
 	}
+	if code, out := call(t, session, http.MethodPost, srv.URL+"/api/connect/reveal", map[string]string{"password": "not-it"}); code != http.StatusOK {
+		t.Errorf("reveal right after signing in with a mistyped password = %d %s, want 200", code, out)
+	}
+}
+
+// TestRevealTurnsAwayARunOfWrongPasswords checks that guessing at the phrase
+// window ends in the kit's wait, said as such rather than as a wrong password.
+func TestRevealTurnsAwayARunOfWrongPasswords(t *testing.T) {
+	t.Parallel()
+	srv, a, session := pairingServer(t)
+	activate(t, session, srv.URL)
+	_, token, err := scopedToken(a, "script", apitoken.AllScopes())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for range 20 {
+		req, _ := http.NewRequest(http.MethodPost, srv.URL+"/api/connect/reveal", strings.NewReader(`{"password":"not-it"}`))
+		req.Header.Set("Authorization", "Bearer "+token)
+		req.Header.Set("Content-Type", "application/json")
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		if resp.StatusCode == http.StatusTooManyRequests {
+			if resp.Header.Get("Retry-After") == "" {
+				t.Error("429 without Retry-After")
+			}
+			return
+		}
+		if resp.StatusCode != http.StatusForbidden {
+			t.Fatalf("a wrong password answered %d, want 403 or 429", resp.StatusCode)
+		}
+	}
+	t.Fatal("twenty wrong passwords were never turned away")
 }
 
 // TestRevealedQRNamesTheInstancesOwnRelay checks the code the app scans: the

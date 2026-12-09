@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"os"
 	"path/filepath"
 	"sort"
@@ -14,6 +15,8 @@ import (
 	"time"
 
 	"github.com/dop251/goja"
+
+	"github.com/junkerderprovinz/knightloader/internal/fsretry"
 )
 
 // scriptsFile is its own JSON file rather than a field of settings.Settings,
@@ -30,7 +33,9 @@ type store struct {
 	byID map[string]Script
 }
 
-// openStore reads scriptsFile from dir. A missing file is an empty store.
+// openStore reads scriptsFile from dir. A missing file is an empty store, and
+// so is a damaged one, which is kept beside it as scriptsFile+".damaged": a
+// list of scripts is no reason for the whole app not to start.
 func openStore(dataDir string) (*store, error) {
 	st := &store{path: filepath.Join(dataDir, scriptsFile), byID: map[string]Script{}}
 	b, err := os.ReadFile(st.path)
@@ -42,7 +47,11 @@ func openStore(dataDir string) (*store, error) {
 	}
 	var arr []Script
 	if err := json.Unmarshal(b, &arr); err != nil {
-		return nil, fmt.Errorf("script: %s is not valid JSON: %w", scriptsFile, err)
+		if rerr := fsretry.Rename(st.path, st.path+".damaged"); rerr != nil {
+			return nil, fmt.Errorf("script: %s is not valid JSON (%w) and cannot be set aside: %w", scriptsFile, err, rerr)
+		}
+		log.Printf("script: %s is not valid JSON (%v); it is kept as %s.damaged and the list starts empty", scriptsFile, err, scriptsFile)
+		return st, nil
 	}
 	for _, s := range arr {
 		st.byID[s.ID] = s
@@ -121,7 +130,7 @@ func (st *store) flushLocked() error {
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(st.path, b, 0o600)
+	return fsretry.Replace(st.path, b, 0o600)
 }
 
 // validate normalises and checks one script before it is persisted, including

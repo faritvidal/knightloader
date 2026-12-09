@@ -15,8 +15,10 @@ import (
 	"bytes"
 	"compress/bzip2"
 	"compress/gzip"
+	"crypto/rand"
 	"errors"
 	"fmt"
+	"hash/crc32"
 	"io"
 	"log"
 	"math"
@@ -24,6 +26,7 @@ import (
 	"path"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/bodgit/sevenzip"
@@ -33,6 +36,7 @@ import (
 
 	"github.com/junkerderprovinz/knightloader/internal/collide"
 	"github.com/junkerderprovinz/knightloader/internal/filemode"
+	"github.com/junkerderprovinz/knightloader/internal/fsretry"
 )
 
 // nonFirstVolume matches volumes of a multi-part set that do not start an
@@ -179,6 +183,10 @@ func unpackOnce(path string, dest target, password string) (*Result, error) {
 // sevenZipVolume matches the first part of a split 7z archive.
 var sevenZipVolume = regexp.MustCompile(`(?i)\.7z\.0*1$`)
 
+// firstPart is the part marker left on the name of a set's first volume once
+// ".rar" is off, spelled every way Supported accepts.
+var firstPart = regexp.MustCompile(`(?i)\.part0*1$`)
+
 // archiveSuffixes are stripped from an archive name to get its extraction
 // directory. Longest first, because the list is scanned until something
 // matches: ".gz" ahead of ".tar.gz" would drop "data.tar.gz" into "data.tar".
@@ -205,8 +213,9 @@ func destDir(path string) string {
 			break
 		}
 	}
-	base = strings.TrimSuffix(base, ".part1")
-	base = strings.TrimSuffix(base, ".part01")
+	if loc := firstPart.FindStringIndex(base); loc != nil {
+		base = base[:loc[0]]
+	}
 	out := filepath.Join(filepath.Dir(path), base)
 	if out == filepath.Clean(path) {
 		// Nothing came off the name, so the folder next to the archive is the
@@ -287,15 +296,40 @@ func writeFile(dst string, mode os.FileMode, r io.Reader) error {
 	// Only the entry's execute bits are kept. The rest is left to the umask, as
 	// for every other download: 0600 set on the packer's machine says nothing
 	// about who may use the file on this one.
-	f, err := os.OpenFile(dst, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, filemode.File|mode.Perm()&0o111)
+	perm := filemode.File | mode.Perm()&0o111
+	if missing(dst) {
+		f, err := os.OpenFile(dst, os.O_CREATE|os.O_WRONLY|os.O_EXCL, perm)
+		if err != nil {
+			return err
+		}
+		_, err = copyWatched(f, r)
+		if cerr := f.Close(); err == nil {
+			err = cerr
+		}
+		return err
+	}
+	// A file already there is not this job's to lose: a wrong password or a
+	// damaged entry fails partway, and the job then takes back what it wrote.
+	// So the new file is written beside it and takes its place only once whole.
+	tmp := filepath.Join(filepath.Dir(dst), "."+filepath.Base(dst)+".unpacking-"+rand.Text())
+	f, err := os.OpenFile(tmp, os.O_CREATE|os.O_WRONLY|os.O_EXCL, perm)
 	if err != nil {
 		return err
 	}
-	_, err = copyWatched(f, r)
+	_, err = pipeWatched(f, r)
 	if cerr := f.Close(); err == nil {
 		err = cerr
 	}
-	return err
+	if err == nil {
+		replacedWatched(dst)
+		err = fsretry.Rename(tmp, dst)
+	}
+	if err != nil {
+		os.Remove(tmp)
+		return err
+	}
+	noteWatched(dst)
+	return nil
 }
 
 func extractZip(path string, dest target, password string) (*Result, error) {
@@ -357,7 +391,9 @@ func extractRar(path string, dest target, password string) (*Result, error) {
 	size, names := rarListing(path, opts)
 	expectWatched(size)
 	dest = dest.unwrapped(path, names)
-	if bin := UnrarPath(); bin != "" {
+	// UnRAR reads * and ? in the archive's name as a mask, and a nested
+	// archive's name comes from the archive around it.
+	if bin := UnrarPath(); bin != "" && !strings.ContainsAny(path, "*?") {
 		res, err := extractRarWith(bin, path, dest, password)
 		if !errors.Is(err, errUnrarDidNotStart) {
 			return res, err
@@ -487,10 +523,7 @@ func extract7z(path string, dest target, password string) (*Result, error) {
 		zr, err = sevenzip.OpenReaderWithPassword(path, password)
 	}
 	if err != nil {
-		if isEncrypted(err) {
-			return nil, ErrPasswordRequired
-		}
-		return nil, err
+		return nil, sevenZipError(err)
 	}
 	defer zr.Close()
 	var size uint64
@@ -505,7 +538,7 @@ func extract7z(path string, dest target, password string) (*Result, error) {
 	dest = dest.unwrapped(path, names)
 	res := &Result{Dir: dest.dir, Volumes: zr.Volumes()}
 	// In-order extraction so solid-block streams are read once.
-	for _, f := range zr.File {
+	for i, f := range zr.File {
 		if f.FileInfo().IsDir() {
 			continue
 		}
@@ -515,17 +548,26 @@ func extract7z(path string, dest target, password string) (*Result, error) {
 		}
 		rc, err := f.Open()
 		if err != nil {
-			if isEncrypted(err) {
-				return nil, ErrPasswordRequired
-			}
-			return nil, err
+			return nil, sevenZipError(err)
 		}
-		err = writeFile(dst, f.Mode(), rc)
+		// The reader never compares a file with its CRC, so without this a
+		// damaged archive, or an encrypted one read with the wrong password,
+		// unpacks to wrong bytes and passes for a success.
+		var r io.ReadCloser = rc
+		if f.CRC32 != 0 {
+			r = &crcReader{r: rc, sum: crc32.NewIEEE(), want: f.CRC32, fail: errSevenZipCRC}
+		}
+		body := &archiveSide{r: r}
+		err = writeFile(dst, f.Mode(), body)
 		rc.Close()
-		if err != nil {
-			if isEncrypted(err) {
-				return nil, ErrPasswordRequired
-			}
+		switch {
+		case errors.Is(body.err, errSevenZipCRC) && sevenZipEncrypted(path, zr, i, password):
+			return nil, ErrPasswordRequired
+		case errors.Is(body.err, errSevenZipCRC):
+			return nil, fmt.Errorf("extract: %s fails its checksum: %w", f.Name, ErrDamaged)
+		case body.err != nil:
+			return nil, sevenZipError(body.err)
+		case err != nil:
 			return nil, err
 		}
 		res.Files++
@@ -533,22 +575,81 @@ func extract7z(path string, dest target, password string) (*Result, error) {
 	return res, nil
 }
 
-// isEncrypted recognises the 7z library's password failures, which it reports
-// as plain errors rather than typed ones.
-func isEncrypted(err error) bool {
-	if err == nil {
-		return false
+var errSevenZipCRC = errors.New("extract: 7z entry fails its checksum")
+
+// sevenZipError is what a failure of the 7z reader means for the archive. Any
+// password yields a key, so a wrong one only shows as plaintext that trips the
+// decoder; the reader marks such a failure as coming from an encrypted folder,
+// and that mark is the only sign of a wrong password it gives.
+func sevenZipError(err error) error {
+	var re *sevenzip.ReadError
+	switch {
+	case errors.As(err, &re) && re.Encrypted:
+		return ErrPasswordRequired
+	case problemOf(err) != nil:
+		return err
+	case strings.Contains(err.Error(), "sevenzip: unsupported compression algorithm"):
+		return fmt.Errorf("%w: %w", ErrUnsupported, err)
 	}
-	m := strings.ToLower(err.Error())
-	return strings.Contains(m, "password") || strings.Contains(m, "decrypt") ||
-		strings.Contains(m, "checksum") || strings.Contains(m, "encrypt")
+	return fmt.Errorf("%w: %w", ErrDamaged, err)
 }
 
-// unpackTar writes every regular entry of a tar stream under dest and counts
-// them in res. Directories and the various special entries are skipped: the
-// directories are recreated implicitly by writeFile, and devices, links and
-// fifos have no business being restored from a download.
+// sevenZipEncrypted reports whether the contents of zr.File[i] depend on the
+// password, which is the case for an encrypted folder. The reader only tells
+// when it fails, and stored contents decode under any password without
+// failing, so the folder's first bytes are read again under another password
+// and compared.
+func sevenZipEncrypted(path string, zr *sevenzip.ReadCloser, i int, password string) bool {
+	first := slices.IndexFunc(zr.File, func(f *sevenzip.File) bool {
+		return f.Stream == zr.File[i].Stream && f.UncompressedSize > 0
+	})
+	if first < 0 {
+		return false
+	}
+	other, err := sevenzip.OpenReaderWithPassword(path, password+"?")
+	if err != nil {
+		return errors.Is(sevenZipError(err), ErrPasswordRequired)
+	}
+	defer other.Close()
+	head := func(f *sevenzip.File) ([]byte, error) {
+		rc, err := f.Open()
+		if err != nil {
+			return nil, err
+		}
+		defer rc.Close()
+		b := make([]byte, min(f.UncompressedSize, 64))
+		_, err = io.ReadFull(rc, b)
+		return b, err
+	}
+	a, err := head(zr.File[first])
+	if err != nil {
+		return errors.Is(sevenZipError(err), ErrPasswordRequired)
+	}
+	b, err := head(other.File[first])
+	if err != nil {
+		return errors.Is(sevenZipError(err), ErrPasswordRequired)
+	}
+	return !bytes.Equal(a, b)
+}
+
+// tarFile reports whether a tar entry holds a file's contents. A sparse file
+// is one, since the reader fills in its holes, and so is a hard link, whose
+// contents are those of an earlier entry.
+func tarFile(h *tar.Header) bool {
+	switch h.Typeflag {
+	case tar.TypeReg, tar.TypeCont, tar.TypeGNUSparse, tar.TypeLink:
+		return true
+	}
+	return false
+}
+
+// unpackTar writes every file of a tar stream under dest and counts them in
+// res. Directories and the various special entries are skipped: the
+// directories are recreated implicitly by writeFile, and devices, symlinks and
+// fifos have no business being restored from a download. A hard link becomes
+// a copy of the file it links to, which has to be one this pass wrote.
 func unpackTar(tr *tar.Reader, dest target, res *Result) error {
+	written := map[string]bool{}
 	for {
 		h, err := tr.Next()
 		if err == io.EOF {
@@ -557,21 +658,44 @@ func unpackTar(tr *tar.Reader, dest target, res *Result) error {
 		if err != nil {
 			return err
 		}
-		if h.Typeflag != tar.TypeReg {
+		if !tarFile(h) {
 			continue
 		}
 		dst, err := dest.file(h.Name)
 		if err != nil {
 			return err
 		}
-		if err := writeFile(dst, os.FileMode(h.Mode), tr); err != nil {
+		if h.Typeflag == tar.TypeLink {
+			err = copyTarLink(dest, h, dst, written)
+		} else {
+			err = writeFile(dst, os.FileMode(h.Mode), tr)
+		}
+		if err != nil {
 			return err
 		}
+		written[dst] = true
 		res.Files++
 	}
 }
 
-// tarNames lists the regular files of a tar, or nothing when it cannot be read
+func copyTarLink(dest target, h *tar.Header, dst string, written map[string]bool) error {
+	src, err := dest.file(h.Linkname)
+	if err != nil || !written[src] {
+		return fmt.Errorf("extract: %s links to %s, which this archive has not unpacked", h.Name, h.Linkname)
+	}
+	if src == dst {
+		// Copying a file onto itself would truncate it first.
+		return nil
+	}
+	f, err := os.Open(src)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	return writeFile(dst, os.FileMode(h.Mode), f)
+}
+
+// tarNames lists the files of a tar, or nothing when it cannot be read
 // to the end; the pass that unpacks it reports why. The reader seeks over the
 // file bodies, so this costs the headers and not the archive.
 func tarNames(f *os.File) []string {
@@ -585,7 +709,7 @@ func tarNames(f *os.File) []string {
 		if err != nil {
 			return nil
 		}
-		if h.Typeflag == tar.TypeReg {
+		if tarFile(h) {
 			names = append(names, h.Name)
 		}
 	}
@@ -722,9 +846,6 @@ func extractCompressed(path string, dest target, suffix string, open func(io.Rea
 	dst, err := target{dir: beside, barred: dest.barred}.file(payloadName(filepath.Base(path), suffix))
 	if err != nil {
 		return nil, err
-	}
-	if !missing(dst) {
-		replacedWatched(dst)
 	}
 	if err := writeFile(dst, 0, br); err != nil {
 		return nil, err

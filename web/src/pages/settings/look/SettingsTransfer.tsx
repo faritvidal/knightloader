@@ -193,16 +193,20 @@ const LOGIN_OUTCOME: Record<
   none: 'settings.system.restoreLoginNone',
 };
 
-/** The restore refusals that say what to do rather than what failed. */
+/** The restore refusals that say what to do rather than what failed. A restore
+ *  wants a fresh sign-in, which the password question answers on its own
+ *  unless it is switched off or cancelled. */
 const RESTORE_REFUSAL: Record<
   string,
   | 'settings.system.restoreKeyMissing'
   | 'settings.system.restoreKeyWrong'
   | 'settings.system.restoreKeyInvalid'
   | 'settings.system.restoreNewerSchema'
+  | 'signin.errors.signInAgain'
 > = {
   'restore.appKeyMissing': 'settings.system.restoreKeyMissing',
   'restore.appKeyWrong': 'settings.system.restoreKeyWrong',
   'restore.appKeyInvalid': 'settings.system.restoreKeyInvalid',
   'restore.newerSchema': 'settings.system.restoreNewerSchema',
+  signInAgain: 'signin.errors.signInAgain',
 };

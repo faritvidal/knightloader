@@ -21,12 +21,23 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/store"
 )
 
+// backupPassword is the login password of backupServer, which a restore wants
+// typed again.
+const backupPassword = "a-good-password"
+
 func backupServer(t *testing.T) (*app.App, *httptest.Server) {
 	t.Helper()
-	a := testApp(t)
+	a, srv := openBackupServer(t)
 	// A backup carries every password in the settings, so one is set. The
 	// bare mux has no session guard, so the tests need no sign-in.
-	setPassword(t, a, "a-good-password")
+	setPassword(t, a, backupPassword)
+	return a, srv
+}
+
+// openBackupServer is backupServer on an instance without a login password.
+func openBackupServer(t *testing.T) (*app.App, *httptest.Server) {
+	t.Helper()
+	a := testApp(t)
 	reg := newRegistry()
 	registerBackup(reg, a)
 	mux := http.NewServeMux()
@@ -138,7 +149,7 @@ func TestUploadRestoreStagesAValidBackup(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	code, body := postMultipartFile(t, srv.URL+"/api/system/restore", "file", "backup.zip", archive)
+	code, body := postRestore(t, srv.URL+"/api/system/restore", archive, map[string]string{"password": backupPassword})
 	if code != http.StatusAccepted {
 		t.Fatalf("POST restore = %d: %s", code, body)
 	}
@@ -190,7 +201,7 @@ func TestUploadRestoreTriggersRequestExit(t *testing.T) {
 	var restartCalled bool
 	a.RequestExit = func(restart bool) bool { restartCalled = restart; return true }
 
-	code, body := postMultipartFile(t, srv.URL+"/api/system/restore", "file", "backup.zip", archive)
+	code, body := postRestore(t, srv.URL+"/api/system/restore", archive, map[string]string{"password": backupPassword})
 	if code != http.StatusAccepted {
 		t.Fatalf("POST restore = %d: %s", code, body)
 	}
@@ -205,6 +216,39 @@ func TestUploadRestoreTriggersRequestExit(t *testing.T) {
 	}
 	if !result.Restarting {
 		t.Error(`response reports restarting=false even though RequestExit accepted the request`)
+	}
+}
+
+func TestARestoreWantsThePasswordTypedAgain(t *testing.T) {
+	t.Parallel()
+	a, srv := backupServer(t)
+	_, withLogin := downloadArchive(t, srv.URL)
+	b, open := openBackupServer(t)
+	_, withoutLogin := downloadArchive(t, open.URL)
+	setPassword(t, b, backupPassword)
+
+	for name, archive := range map[string][]byte{"with a login": withLogin, "without a login": withoutLogin} {
+		for password, want := range map[string]string{"": "signInAgain", "not-it": "passwordWrong"} {
+			code, body := postRestore(t, srv.URL+"/api/system/restore", archive, map[string]string{"password": password})
+			if code != http.StatusForbidden || !bytes.Contains(body, []byte(want)) {
+				t.Errorf("restoring a backup %s with password %q = %d %s, want 403 %s", name, password, code, body, want)
+			}
+		}
+	}
+	if _, err := os.Stat(filepath.Join(a.DataDir, "restore-pending")); err == nil {
+		t.Fatal("a refused restore was staged")
+	}
+	if code, body := postRestore(t, srv.URL+"/api/system/restore", withLogin, map[string]string{"password": backupPassword}); code != http.StatusAccepted {
+		t.Errorf("restore with the password typed again = %d %s, want 202", code, body)
+	}
+}
+
+func TestAnInstanceWithoutAPasswordRestoresWithoutOne(t *testing.T) {
+	t.Parallel()
+	_, srv := openBackupServer(t)
+	_, archive := downloadArchive(t, srv.URL)
+	if code, body := postRestore(t, srv.URL+"/api/system/restore", archive, nil); code != http.StatusAccepted {
+		t.Errorf("restore = %d %s, want 202", code, body)
 	}
 }
 
@@ -246,6 +290,36 @@ func TestUploadRestoreRequiresTheFileField(t *testing.T) {
 	if resp.StatusCode != http.StatusBadRequest {
 		t.Errorf("POST restore with no file field = %d, want 400", resp.StatusCode)
 	}
+}
+
+// postRestore uploads archive to a restore route with the form fields given,
+// such as the app key of the instance that made it or the login password.
+func postRestore(t *testing.T, url string, archive []byte, fields map[string]string) (int, []byte) {
+	t.Helper()
+	var buf bytes.Buffer
+	mw := multipart.NewWriter(&buf)
+	for k, v := range fields {
+		if err := mw.WriteField(k, v); err != nil {
+			t.Fatal(err)
+		}
+	}
+	fw, err := mw.CreateFormFile("file", "backup.zip")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := fw.Write(archive); err != nil {
+		t.Fatal(err)
+	}
+	if err := mw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	resp, err := http.Post(url, mw.FormDataContentType(), &buf)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	body, _ := io.ReadAll(resp.Body)
+	return resp.StatusCode, body
 }
 
 // postMultipartFile uploads data as a single-file multipart form, the shape

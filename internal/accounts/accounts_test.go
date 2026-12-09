@@ -37,6 +37,42 @@ func TestADamagedKeyIsKeptBesideTheNewOne(t *testing.T) {
 	}
 }
 
+// Without the key every stored credential is lost for good once a new one is
+// written, so a store that holds credentials does not open without it.
+func TestStoredCredentialsWithoutTheirKeyDoNotOpen(t *testing.T) {
+	dir := t.TempDir()
+	s, err := Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Set("alldebrid", "secret"); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(filepath.Join(dir, KeyringName)); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := Open(dir); err == nil {
+		t.Fatal("the store opened without the key its credentials are sealed under")
+	}
+	if _, err := os.Stat(filepath.Join(dir, KeyringName)); err == nil {
+		t.Error("a new key was written over the missing one")
+	}
+}
+
+func TestAnEmptyStoreWithoutAKeyStartsWithANewOne(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "accounts.json"), []byte("{}"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Open(dir); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := os.ReadFile(filepath.Join(dir, KeyringName)); len(got) != 32 {
+		t.Errorf("the new key is %d bytes, want 32", len(got))
+	}
+}
+
 func TestSetGetRoundTrip(t *testing.T) {
 	dir := t.TempDir()
 	s, err := Open(dir)

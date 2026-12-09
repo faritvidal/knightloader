@@ -39,10 +39,16 @@ func registerCnL(reg *Registry, a *app.App) {
 			writeJSON(w, featureState(a, requestBasePath(r)))
 		})
 
-	// A group member calls this to take the port over. It only ever closes
-	// this instance's own listener, which the switch here can open again.
+	// Another instance of the group calls this to take the port over. It only
+	// ever closes this instance's own listener, which the switch here can open
+	// again.
 	reg.Add(http.MethodPost, "/api/cnl/release", "let go of the Click'n'Load port so another KnightLoader on this computer can listen",
 		func(w http.ResponseWriter, r *http.Request) {
+			if fromGroup(r) && !fromApprovedInstance(a, r) {
+				writeRefusal(w, http.StatusForbidden, "releaseNotFromInstance",
+					"only an approved instance of the group takes the Click'n'Load port over", nil)
+				return
+			}
 			if a.CnL == nil {
 				w.WriteHeader(http.StatusNoContent)
 				return

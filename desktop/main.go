@@ -12,6 +12,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"log"
+	"net/http"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -56,6 +57,38 @@ func main() {
 	if err := os.MkdirAll(dataDir, 0o755); err != nil {
 		log.Fatalf("data dir: %v", err)
 	}
+
+	// The window comes first because the boot below assumes it has the data
+	// folder to itself. A second launch brings the first window back and
+	// exits here, inside application.New, since two copies would share one
+	// data folder and one Click'n'Load port. The installer finds the running
+	// copy by this lock and closes it before replacing it. The interface and
+	// the services join once the app exists.
+	var shown atomic.Pointer[Tray]
+	assets := &lateHandler{}
+	wails := application.New(application.Options{
+		Name:        "KnightLoader",
+		Description: "Self-hosted, cross-platform download manager",
+		Icon:        appIcon,
+		// The API is the whole asset server, the interface included, so the
+		// window opens no port of its own.
+		Assets: application.AssetOptions{Handler: assets},
+		// The close button decides alone whether the program ends; see
+		// Tray.closing.
+		Windows: application.WindowsOptions{
+			DisableQuitOnLastWindowClosed: true,
+			WebviewUserDataPath:           webviewDataDir(),
+		},
+		Linux: linuxOptions(),
+		SingleInstance: &application.SingleInstanceOptions{
+			UniqueID: instanceID(dataDir),
+			OnSecondInstanceLaunch: func(application.SecondInstanceData) {
+				if t := shown.Load(); t != nil {
+					t.ShowMain()
+				}
+			},
+		},
+	})
 
 	key, err := loadAppKey(osKeyStore{}, dataDir)
 	if err != nil {
@@ -183,36 +216,18 @@ func main() {
 	signInBridge := newSignInBridge(a, tray.emitTo)
 	popup := newLinkPopup(a, tray)
 
-	wails := application.New(application.Options{
-		Name:        "KnightLoader",
-		Description: "Self-hosted, cross-platform download manager",
-		Icon:        appIcon,
-		Services: []application.Service{
-			application.NewService(desktopFiles),
-			application.NewService(hubBridge),
-			application.NewService(signInBridge),
-			application.NewService(tray),
-			application.NewService(popup),
-			application.NewService(&Accent{}),
-		},
-		// The API is the whole asset server, the interface included, so the
-		// window opens no port of its own.
-		Assets: application.AssetOptions{Handler: api.Handler(a)},
-		// The close button decides alone whether the program ends; see
-		// Tray.closing.
-		Windows: application.WindowsOptions{
-			DisableQuitOnLastWindowClosed: true,
-			WebviewUserDataPath:           webviewDataDir(),
-		},
-		Linux: linuxOptions(),
-		// A second launch brings the first window back, since two copies would
-		// share one data folder and one Click'n'Load port. The installer finds
-		// the running copy by this lock and closes it before replacing it.
-		SingleInstance: &application.SingleInstanceOptions{
-			UniqueID:               instanceID(dataDir),
-			OnSecondInstanceLaunch: func(application.SecondInstanceData) { tray.ShowMain() },
-		},
-	})
+	for _, svc := range []application.Service{
+		application.NewService(desktopFiles),
+		application.NewService(hubBridge),
+		application.NewService(signInBridge),
+		application.NewService(tray),
+		application.NewService(popup),
+		application.NewService(&Accent{}),
+	} {
+		wails.RegisterService(svc)
+	}
+	assets.Handler = api.Handler(a)
+	shown.Store(tray)
 	// MinWidth leaves the page the 768px that keep it out of the phone layout
 	// (web/src/lib/phoneLayout.ts), since the settings here have no row for its
 	// bottom bar, with 16px to spare for a display scale that rounds down.
@@ -284,6 +299,10 @@ func main() {
 		}
 	}
 }
+
+// lateHandler serves through the API handler, which exists only once the app
+// has booted. The window asks for nothing before then.
+type lateHandler struct{ http.Handler }
 
 // dataDir follows product, so the test build keeps its downloads, accounts and
 // group apart from a real installation on the same machine.

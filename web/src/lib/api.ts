@@ -2198,13 +2198,16 @@ export async function fetchSettings(): Promise<Settings> {
 /**
  * patchSettings updates only the named top-level fields, so a concurrent edit
  * to another field survives. A named object field such as reconnect is still
- * replaced whole.
+ * replaced whole. With keepalive the request outlives a closing tab, for a
+ * body within the 64 KiB the fetch spec allows.
  */
-export async function patchSettings(patch: Partial<Settings>): Promise<Settings> {
+export async function patchSettings(patch: Partial<Settings>, keepalive = false): Promise<Settings> {
+  const body = JSON.stringify(patch);
   const r = await fetch('/api/settings', {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(patch),
+    body,
+    keepalive: keepalive && body.length <= 64 << 10,
   });
   return json<Settings>(r);
 }
@@ -4553,16 +4556,14 @@ export async function revealConnect(password: string): Promise<{ phrase: string;
  *  instance of it; the phrase entered again brings it back as a new device
  *  that waits for approval. */
 export async function removeApp(id: string): Promise<void> {
-  const r = await fetch(`/api/connect/apps/${encodeURIComponent(id)}`, { method: 'DELETE' });
-  if (!r.ok) throw new Error(await r.text());
+  await ok(await fetch(`/api/connect/apps/${encodeURIComponent(id)}`, { method: 'DELETE' }));
 }
 
 /** removeMember takes another instance out of the group on every instance of
  *  it. It forgets the phrase, and entered there again the phrase brings it
  *  back as a new device that waits for approval. */
 export async function removeMember(id: string): Promise<void> {
-  const r = await fetch(`/api/connect/members/${encodeURIComponent(id)}`, { method: 'DELETE' });
-  if (!r.ok) throw new Error(await r.text());
+  await ok(await fetch(`/api/connect/members/${encodeURIComponent(id)}`, { method: 'DELETE' }));
 }
 
 /** approveDevice lets a device that entered the words act in the group, on
@@ -4573,7 +4574,7 @@ export async function approveDevice(id: string): Promise<void> {
     headers: { 'Content-Type': 'application/json' },
     body: '{}',
   });
-  if (!r.ok) throw new Error(await r.text());
+  await ok(r);
 }
 
 /** refuseDevice turns such a device away on every instance; its key is
@@ -4584,13 +4585,12 @@ export async function refuseDevice(id: string): Promise<void> {
     headers: { 'Content-Type': 'application/json' },
     body: '{}',
   });
-  if (!r.ok) throw new Error(await r.text());
+  await ok(r);
 }
 
 /** leaveConnect forgets the secret and stops dialling the relay. */
 export async function leaveConnect(): Promise<void> {
-  const r = await fetch('/api/connect', { method: 'DELETE' });
-  if (!r.ok) throw new Error(await r.text());
+  await ok(await fetch('/api/connect', { method: 'DELETE' }));
 }
 
 /** Another instance of the fortress that said which app it runs. */
@@ -4770,6 +4770,7 @@ export function connectWS(
   onMessage: (type: string, data: any) => void,
   kinds?: string[],
   reportVisibility = false,
+  onDown?: () => void,
 ): () => void {
   let stream: LiveStream | null = null;
   let closed = false;
@@ -4790,7 +4791,9 @@ export function connectWS(
       }
     },
     onClose: () => {
-      if (!closed) setTimeout(open, 1500);
+      if (closed) return;
+      onDown?.();
+      setTimeout(open, 1500);
     },
   };
   const open = () => {

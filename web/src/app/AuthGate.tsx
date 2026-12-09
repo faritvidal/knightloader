@@ -9,6 +9,7 @@ import {
 } from '@glimstone/core';
 import { IDENTITY_PROVIDERS } from '@glimstone/core/identityProviders';
 import { onUnauthorized } from '../lib/api';
+import { reloadUIState } from '../lib/uistate';
 import { Button } from '../components/ui';
 import { useT } from '../lib/i18n';
 import { IconForward } from '../lib/icons';
@@ -59,9 +60,17 @@ export function AuthGate({ children }: { children: ReactNode }) {
 
   const w = useMemo(() => words(t, lang), [t, lang]);
 
+  // The toasts read the interface state from outside the gate, which the
+  // server refuses until the sign-in. Their read would otherwise wait out
+  // its backoff while the app opens.
+  const signedIn = () => {
+    reloadUIState();
+    setGate({ kind: 'app' });
+  };
+
   if (gate.kind === 'loading') return null;
   if (gate.kind === 'signIn') {
-    return <SignIn offer={gate.offer} lapsed={gate.lapsed} onSignedIn={() => setGate({ kind: 'app' })} />;
+    return <SignIn offer={gate.offer} lapsed={gate.lapsed} onSignedIn={signedIn} />;
   }
   return (
     <>

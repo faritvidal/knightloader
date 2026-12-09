@@ -25,10 +25,10 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/signinbrowser"
 )
 
-// signInBrowserRecheck is how often an open stream checks that the session or
-// token which opened it would still be let in, so signing everybody out ends
-// the window's control too.
-const signInBrowserRecheck = 5 * time.Second
+// streamRecheck is how often an open stream checks that the session or
+// token which opened it would still be let in. Ending one session or deleting
+// one token ends no stream by itself.
+const streamRecheck = 5 * time.Second
 
 func registerSignInBrowser(reg *Registry, a *app.App) {
 	reg.Add(http.MethodGet, "/api/signinbrowser",
@@ -97,7 +97,7 @@ func streamSignInBrowser(a *app.App, w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 
 	go func() {
-		t := time.NewTicker(signInBrowserRecheck)
+		t := time.NewTicker(streamRecheck)
 		defer t.Stop()
 		for {
 			select {

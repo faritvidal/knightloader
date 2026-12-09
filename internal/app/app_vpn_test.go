@@ -4,10 +4,12 @@ import (
 	"context"
 	"io"
 	"net/http"
+	"net/http/httptest"
 	"testing"
 	"time"
 
 	"github.com/junkerderprovinz/knightloader/internal/core"
+	"github.com/junkerderprovinz/knightloader/internal/httpx"
 	"github.com/junkerderprovinz/knightloader/internal/vpn/vpntest"
 	"github.com/junkerderprovinz/knightloader/internal/vpnconn"
 )
@@ -136,5 +138,32 @@ func TestTorrentsStayOnTheProxyAndWaitWhileTheTunnelIsDown(t *testing.T) {
 	px := a.Engine.TorrentPrefs().Proxy
 	if px == nil || px.Port != a.torrentProxy.Port() {
 		t.Errorf("torrents left the proxy while the tunnel was down: %+v", px)
+	}
+}
+
+// Hoster requests that went through the VPN do not fall back to the machine's
+// own connection once the app closes: a backend can still be on its way out.
+func TestAfterCloseHosterRequestsStayOffTheDirectConnection(t *testing.T) {
+	t.Cleanup(func() { httpx.SetClassProxy(httpx.ClassHosters, nil) })
+	a := newAccountsTestApp(t)
+	connectedVPN(t, a)
+	a.VPN.SetRoutes(vpnconn.Routes{Hosters: true})
+	reached := make(chan struct{}, 1)
+	srv := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
+		reached <- struct{}{}
+	}))
+	defer srv.Close()
+
+	if err := a.Close(); err != nil {
+		t.Fatal(err)
+	}
+	c := httpx.New(httpx.Options{Class: httpx.ClassHosters, Timeout: 2 * time.Second})
+	if resp, err := c.Get(srv.URL); err == nil {
+		resp.Body.Close()
+	}
+	select {
+	case <-reached:
+		t.Error("a hoster request went out directly after the app closed")
+	default:
 	}
 }

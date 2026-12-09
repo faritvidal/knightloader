@@ -4,7 +4,7 @@ import { IconClose, IconKeyboard, IconPencil, IconRefresh } from '../../lib/icon
 import { useT, type TranslationKey } from '../../lib/i18n';
 import { en } from '../../lib/locales/en';
 import { allCommands } from '../../lib/commands/allCommands';
-import { formatShortcut } from '../../lib/commands/shortcuts';
+import { formatShortcut, keyToken } from '../../lib/commands/shortcuts';
 import { effectiveShortcut, findConflict, useShortcutOverrides, type ShortcutOverrides } from '../../lib/commands/overrides';
 import type { Command } from '../../lib/commands/types';
 import { ListKeysCard } from './shortcuts/ListKeys';
@@ -213,8 +213,7 @@ function comboFromKeydown(e: KeyboardEvent): string | null {
   if (e.ctrlKey || e.metaKey) parts.push('mod');
   if (e.altKey) parts.push('alt');
   if (e.shiftKey) parts.push('shift');
-  const key = e.key.toLowerCase();
-  parts.push(key === ' ' ? 'space' : key);
+  parts.push(keyToken(e.key));
   return parts.join('+');
 }
 

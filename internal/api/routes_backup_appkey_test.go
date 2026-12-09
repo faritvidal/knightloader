@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"encoding/json"
 	"io"
-	"mime/multipart"
 	"net/http"
 	"strings"
 	"testing"
@@ -58,7 +57,7 @@ func TestWithAnAppKeyTheBackupIsSealedAndRestoresWithIt(t *testing.T) {
 		t.Errorf("Content-Disposition = %q, want a .zip.sealed name", cd)
 	}
 
-	code, body := postMultipartFile(t, srv.URL+"/api/system/restore", "file", "backup.zip.sealed", archive)
+	code, body := postRestore(t, srv.URL+"/api/system/restore", archive, map[string]string{"password": backupPassword})
 	if code != http.StatusAccepted {
 		t.Fatalf("restoring the sealed backup with its own key = %d: %s", code, body)
 	}
@@ -141,34 +140,6 @@ func TestTheSecurityPageSaysWhetherAnAppKeyIsSet(t *testing.T) {
 	}
 }
 
-// postRestoreWithKey uploads archive with the app key of the instance that
-// made it.
-func postRestoreWithKey(t *testing.T, url string, archive []byte, key string) (int, []byte) {
-	t.Helper()
-	var buf bytes.Buffer
-	mw := multipart.NewWriter(&buf)
-	if err := mw.WriteField("appKey", key); err != nil {
-		t.Fatal(err)
-	}
-	fw, err := mw.CreateFormFile("file", "backup.zip.sealed")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := fw.Write(archive); err != nil {
-		t.Fatal(err)
-	}
-	if err := mw.Close(); err != nil {
-		t.Fatal(err)
-	}
-	resp, err := http.Post(url, mw.FormDataContentType(), &buf)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer resp.Body.Close()
-	body, _ := io.ReadAll(resp.Body)
-	return resp.StatusCode, body
-}
-
 func TestASealedBackupRestoresElsewhereWithItsKeyGiven(t *testing.T) {
 	t.Parallel()
 	a, srv := backupServer(t)
@@ -178,13 +149,13 @@ func TestASealedBackupRestoresElsewhereWithItsKeyGiven(t *testing.T) {
 	for name, key := range map[string]*appkey.Key{"another key": newAppKey(t), "no key": nil} {
 		b, other := backupServer(t)
 		b.AppKey = key
-		if status, body := postRestoreWithKey(t, other.URL+"/api/system/restore", archive, a.AppKey.Hex()); status != http.StatusAccepted {
+		if status, body := postRestore(t, other.URL+"/api/system/restore", archive, map[string]string{"appKey": a.AppKey.Hex(), "password": backupPassword}); status != http.StatusAccepted {
 			t.Errorf("%s: restore with the source's key = %d %s", name, status, body)
 		}
 	}
 
 	_, other := backupServer(t)
-	status, body := postRestoreWithKey(t, other.URL+"/api/system/restore", archive, "not a key")
+	status, body := postRestore(t, other.URL+"/api/system/restore", archive, map[string]string{"appKey": "not a key"})
 	if status != http.StatusBadRequest || !strings.Contains(string(body), "restore.appKeyInvalid") {
 		t.Errorf("a key that does not parse = %d %s, want restore.appKeyInvalid", status, body)
 	}

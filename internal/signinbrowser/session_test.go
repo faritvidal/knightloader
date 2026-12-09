@@ -33,7 +33,8 @@ func TestTheLoginPageOpensOnlyOnceTheGuardStands(t *testing.T) {
 			t.Errorf("%s: at %d, want before the login page at %d", before.what, i, navAt)
 		}
 	}
-	for _, arg := range []string{"--headless", "--user-data-dir=", "--password-store=basic", "--disable-blink-features=AutomationControlled"} {
+	for _, arg := range []string{"--headless", "--user-data-dir=", "--password-store=basic", "--disable-blink-features=AutomationControlled",
+		"--proxy-server=http://127.0.0.1:", "--proxy-bypass-list=<-loopback>"} {
 		if !hasArg(f.args, arg) {
 			t.Errorf("Chromium was started without %s: %v", arg, f.args)
 		}

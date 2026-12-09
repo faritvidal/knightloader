@@ -210,6 +210,8 @@ type DownloadLink struct {
 	// Running is whether JD is transferring the link right now. JD leaves
 	// the field out when it is false.
 	Running bool `json:"running"`
+	// Skipped is a link JD has set aside until somebody starts it again.
+	Skipped bool `json:"skipped"`
 }
 
 // done reports whether JD has finished the link.
@@ -227,6 +229,7 @@ func (c *Client) QueryDownloads(packageUUID int64) ([]DownloadLink, error) {
 		"finished":     true,
 		"name":         true,
 		"running":      true,
+		"skipped":      true,
 		"packageUUIDs": []int64{packageUUID},
 	})
 	if err != nil {

@@ -5,6 +5,7 @@ package api
 
 import (
 	"bytes"
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -23,6 +24,7 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/apitoken"
 	"github.com/junkerderprovinz/knightloader/internal/app"
 	"github.com/junkerderprovinz/knightloader/internal/buildinfo"
+	"github.com/junkerderprovinz/knightloader/internal/core"
 	"github.com/junkerderprovinz/knightloader/internal/hub"
 	"github.com/junkerderprovinz/knightloader/web"
 	"github.com/junkerderprovinz/parleyport/kit/group"
@@ -37,7 +39,7 @@ func Handler(a *app.App) http.Handler {
 	mux := http.NewServeMux()
 	reg.attach(mux, spaHandler())
 	a.OnSignInEnded(signInEnded(a))
-	h := withBasePath(a.SignIn.Guard(fortressTabs(a, reg.proxySeen.note(sameOrigin(signInRoutes(a, guard(a, reg, mux)))))))
+	h := withBasePath(bearerScheme(a.SignIn.Guard(fortressTabs(a, reg.proxySeen.note(sameOrigin(signInRoutes(a, guard(a, reg, mux))))))))
 
 	// A member's call is answered by this same handler, so it cannot drift
 	// from what a browser or an API token gets. Opening the group here means a
@@ -241,8 +243,26 @@ func serveWS(a *app.App, w http.ResponseWriter, r *http.Request) {
 		a.Hub.Remove(c)
 		c.CloseNow()
 	}()
+	ctx, cancel := context.WithCancel(r.Context())
+	defer cancel()
+	go func() {
+		t := time.NewTicker(streamRecheck)
+		defer t.Stop()
+		for {
+			select {
+			case <-t.C:
+				if !stillAdmitted(a, r) {
+					a.Hub.Remove(c)
+					c.Close(websocket.StatusPolicyViolation, "unauthorized")
+					return
+				}
+			case <-ctx.Done():
+				return
+			}
+		}
+	}()
 	for {
-		_, data, err := c.Read(r.Context())
+		_, data, err := c.Read(ctx)
 		if err != nil {
 			return
 		}
@@ -258,23 +278,22 @@ func OpenStream(a *app.App, c hub.Conn) { openStream(a, c, false) }
 // openStream is OpenStream for a stream that gets only the redacted form of
 // what the settings hide and of the tasks' credentials when restricted is set.
 func openStream(a *app.App, c hub.Conn, restricted bool) {
-	if restricted {
-		a.Hub.AddRestricted(c)
-	} else {
-		a.Hub.Add(c)
-	}
-	// Queued through the hub rather than written to the socket, so a task
-	// event sent after Add cannot overtake the older snapshot. The activity
-	// snapshot gives a reconnecting client the current counters instead of
-	// whatever its last broadcast said.
-	tasks := a.Tasks()
-	if restricted {
-		for i, t := range tasks {
-			shown := t.WithoutCredentials()
-			tasks[i] = &shown
+	// Queued through the hub rather than written to the socket, and while no
+	// task change goes out, so no change reaches the stream ahead of the
+	// snapshot it is missing from. The activity snapshot gives a reconnecting
+	// client the current counters instead of whatever its last broadcast said.
+	a.WithTasks(func(tasks []*core.Task) {
+		if restricted {
+			a.Hub.AddRestricted(c)
+			for i, t := range tasks {
+				shown := t.WithoutCredentials()
+				tasks[i] = &shown
+			}
+		} else {
+			a.Hub.Add(c)
 		}
-	}
-	a.Hub.SendTo(c, "snapshot", tasks)
+		a.Hub.SendTo(c, "snapshot", tasks)
+	})
 	a.Hub.SendTo(c, "activitySnapshot", a.ActivitySnapshot())
 }
 
@@ -470,6 +489,22 @@ func body(r *http.Request) io.Reader {
 // what makes a bare POST work.
 func decodeBody(r *http.Request, v any) error {
 	return json.NewDecoder(io.LimitReader(body(r), maxJSONBody)).Decode(v)
+}
+
+// decodeOptional is decodeJSON for a route where an empty body means every
+// task. A body that does not decode is refused rather than read as empty.
+func decodeOptional(w http.ResponseWriter, r *http.Request, v any) bool {
+	err := json.NewDecoder(http.MaxBytesReader(w, io.NopCloser(body(r)), maxJSONBody)).Decode(v)
+	if err == nil || errors.Is(err, io.EOF) {
+		return true
+	}
+	var tooLarge *http.MaxBytesError
+	if errors.As(err, &tooLarge) {
+		http.Error(w, "request body too large", http.StatusRequestEntityTooLarge)
+		return false
+	}
+	http.Error(w, "bad json", http.StatusBadRequest)
+	return false
 }
 
 // requireIDs refuses a request that names no tasks, for the routes where

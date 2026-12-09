@@ -4,7 +4,9 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"net"
 	"net/http"
+	"net/http/httptest"
 	"slices"
 	"strings"
 	"sync"
@@ -317,6 +319,23 @@ func TestAPremiumLoginSkipsTheFirstFormAndTheCaptcha(t *testing.T) {
 	}
 }
 
+func TestAPremiumLoginWithNoTrafficLeftIsNotRoutedAsPremium(t *testing.T) {
+	for _, mb := range []int{0, -512} {
+		srv := xfstest.New(t, site.Host, nil)
+		srv.AddAccount("fox", xfstest.Account{Password: "badger", Premium: true, Until: time.Now().AddDate(0, 2, 0), TrafficMB: mb})
+		b, _, h := newBackend(srv)
+		h.user, h.pass = "fox", "badger"
+
+		b.CheckLogin(context.Background(), true)
+		if b.Premium() {
+			t.Errorf("%d MB left: the login reads as premium", mb)
+		}
+		if st, _ := b.LoginStatus(); !st.Premium || !st.TrafficKnown {
+			t.Errorf("%d MB left: status %+v, want a premium plan with its traffic known", mb, st.Account)
+		}
+	}
+}
+
 func TestAPremiumFormThatAsksForACaptchaToo(t *testing.T) {
 	own := *site
 	own.PremiumCaptcha = true
@@ -472,7 +491,7 @@ func TestTheScriptsAccountPageNamesThePlanItsEndAndTheTrafficLeft(t *testing.T) 
 		{
 			name: "premium",
 			page: `<tr><td>Premium account expire:</td><td><b>12 January 2027</b></td></tr><tr><td>Traffic available today:</td><td><b>50 GB</b></td></tr>`,
-			want: xfs.Account{Premium: true, Expires: time.Date(2027, 1, 12, 23, 59, 59, 0, time.UTC), TrafficLeft: 50 << 30, TrafficMax: 50 << 30},
+			want: xfs.Account{Premium: true, Expires: time.Date(2027, 1, 12, 23, 59, 59, 0, time.UTC), TrafficLeft: 50 << 30, TrafficMax: 50 << 30, TrafficKnown: true},
 		},
 		{
 			name: "premium to the second",
@@ -560,7 +579,7 @@ func TestTheCodeGoesIntoTheFormThePasswordBroughtUp(t *testing.T) {
 
 func TestAWrongCodeAsksAgainAndTheNextGoesIntoTheSameSession(t *testing.T) {
 	srv := xfstest.New(t, site.Host, nil)
-	srv.AddAccount("fox", xfstest.Account{Password: "badger", Premium: true, Until: time.Now().AddDate(0, 2, 0), TwoFactor: true})
+	srv.AddAccount("fox", xfstest.Account{Password: "badger", Premium: true, Until: time.Now().AddDate(0, 2, 0), TrafficMB: 51200, TwoFactor: true})
 	b, _, h := newBackend(srv)
 	h.user, h.pass = "fox", "badger"
 	b.CheckLogin(context.Background(), true)
@@ -585,7 +604,7 @@ func TestAWrongCodeAsksAgainAndTheNextGoesIntoTheSameSession(t *testing.T) {
 
 func TestACodeWithNoFormInHandGoesInRightAfterThePassword(t *testing.T) {
 	srv := xfstest.New(t, site.Host, nil)
-	srv.AddAccount("fox", xfstest.Account{Password: "badger", Premium: true, Until: time.Now().AddDate(0, 2, 0), TwoFactor: true})
+	srv.AddAccount("fox", xfstest.Account{Password: "badger", Premium: true, Until: time.Now().AddDate(0, 2, 0), TrafficMB: 51200, TwoFactor: true})
 	b, _, h := newBackend(srv)
 	h.user, h.pass = "fox", "badger"
 
@@ -723,5 +742,34 @@ func TestAfterARestartAnEndedSessionFromTheSitesOwnPageAsksForASignInWithoutTheP
 				t.Errorf("the password went to the site %d times, want never: some sites mail a code for every try", n)
 			}
 		})
+	}
+}
+
+func TestARedirectToAnotherDomainOfTheSiteIsReadAsItsPage(t *testing.T) {
+	moved := &xfs.Site{ID: "katfile", Name: "Katfile", Host: "katfile.com", FreeConns: 1}
+	files := xfstest.New(t, moved.Host, nil)
+	link := files.Add("k3m9x2p7q1ab", xfstest.File{Name: "a.bin", Body: make([]byte, 1024)})
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Host == "katfile.com" {
+			http.Redirect(w, r, "http://katfile.cloud"+r.URL.Path, http.StatusMovedPermanently)
+			return
+		}
+		files.Config.Handler.ServeHTTP(w, r)
+	}))
+	t.Cleanup(srv.Close)
+	hc := &http.Client{Transport: &http.Transport{DialContext: func(ctx context.Context, network, _ string) (net.Conn, error) {
+		return (&net.Dialer{}).DialContext(ctx, network, srv.Listener.Addr().String())
+	}}}
+
+	c := xfs.NewClient(moved, "http://katfile.com", hc)
+	p, err := c.Open(context.Background(), c.NewSession(), link)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.Direct != "" {
+		t.Fatalf("took the move to %s for the download link", p.Direct)
+	}
+	if !strings.HasPrefix(p.URL, "http://katfile.cloud/") {
+		t.Errorf("page URL %q, want the page the site moved to", p.URL)
 	}
 }

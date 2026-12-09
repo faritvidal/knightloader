@@ -125,6 +125,16 @@ func main() {
 			manifest.Version, manifest.Deployment, manifest.CreatedAt.Format(time.RFC3339))
 	}
 
+	// A failure past this point returns through the deferred cleanup, which
+	// stops JDownloader and closes the app, and only then exits. log.Fatal
+	// would skip both and leave the JVM holding its port.
+	failed := false
+	defer func() {
+		if failed {
+			os.Exit(1)
+		}
+	}()
+
 	// A private headless JDownloader gives full hoster coverage without a
 	// sidecar, and opens the containers KnightLoader cannot read itself.
 	// KL_PROVISION_JD=0 opts out, and an existing KL_JD is never overridden.
@@ -147,7 +157,9 @@ func main() {
 
 	a, err := app.NewWithKey(dataDir, key)
 	if err != nil {
-		log.Fatalf("start: %v", err)
+		log.Printf("start: %v", err)
+		failed = true
+		return
 	}
 	if key == nil {
 		log.Printf("no %s is set, so the passwords and keys in %s are not sealed; the Security page in Settings says how to add one", appkey.EnvVar, dataDir)
@@ -201,7 +213,9 @@ func main() {
 	addr := env("KL_ADDR", ":8749")
 	listener, err := net.Listen("tcp", addr)
 	if err != nil {
-		log.Fatalf("listen: %v", err)
+		log.Printf("listen: %v", err)
+		failed = true
+		return
 	}
 	// Only the resolved address says whether we listen beyond loopback, since
 	// the default ":8749" means every interface. It also carries the port that
@@ -262,7 +276,8 @@ func main() {
 		// The listener stopped without Shutdown, usually because the address
 		// was already in use.
 		if err != nil {
-			log.Fatalf("serve: %v", err)
+			log.Printf("serve: %v", err)
+			failed = true
 		}
 		return
 	}

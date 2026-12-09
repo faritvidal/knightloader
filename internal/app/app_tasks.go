@@ -48,6 +48,15 @@ func (a *App) Tasks() []*core.Task {
 	return a.listCopiesLocked(all)
 }
 
+// WithTasks runs fn with the task list while no task change can be broadcast.
+// A stream that fn registers and sends the list to gets every later change
+// after the list, never ahead of it.
+func (a *App) WithTasks(fn func([]*core.Task)) {
+	a.saveMu.Lock()
+	defer a.saveMu.Unlock()
+	fn(a.Tasks())
+}
+
 // TasksOf is Tasks narrowed to the rows named by ids and the other rows of
 // their links, which a send that staged them only names the first of.
 func (a *App) TasksOf(ids []string) []*core.Task {

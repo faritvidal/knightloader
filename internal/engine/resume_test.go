@@ -2,6 +2,7 @@ package engine
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"net"
@@ -316,6 +317,8 @@ func TestAProbeThatFailsForNowKeepsTheBytesForTheNextStart(t *testing.T) {
 	t.Parallel()
 	for name, fail := range map[string]func(o *slowOrigin, j *Job){
 		"HTTP 502": func(o *slowOrigin, _ *Job) { o.status.Store(http.StatusBadGateway) },
+		// An expired link that answers with a page of its own.
+		"a page in place of the file": func(o *slowOrigin, _ *Job) { o.status.Store(http.StatusOK) },
 		"a refused connection": func(_ *slowOrigin, j *Job) {
 			l, err := net.Listen("tcp", "127.0.0.1:0")
 			if err != nil {
@@ -611,13 +614,64 @@ func TestACutOffDownloadStartsOverWhenTheServerStoppedSendingParts(t *testing.T)
 // keeps its bytes for the next start too, with a record for a restart.
 func TestATransferThatFailsKeepsItsBytesForTheNextStart(t *testing.T) {
 	t.Parallel()
+	o := newSlowOrigin(t, 16<<20)
+	j := Job{TaskID: "t1", URL: o.srv.URL + "/big.bin?link=1", Conns: 4}
+	e, u, file := failedInTheLibrary(t, j)
+	carriedOnFrom(t, o, e, u, j, file)
+}
+
+// A failed transfer carried on in the same process sends the headers of the
+// start that carries it on alone: those of the attempt that failed belong to
+// that attempt's link, and may sign somebody in there.
+func TestAFailedTransferCarriesOnWithoutTheHeadersOfTheAttemptBefore(t *testing.T) {
+	t.Parallel()
+	o := newSlowOrigin(t, 16<<20)
+	j := Job{TaskID: "t1", URL: o.srv.URL + "/big.bin?link=1", Conns: 4, Headers: map[string]string{"Cookie": "accountToken=EARLIER"}}
+	e, u, file := failedInTheLibrary(t, j)
+	asked := o.requests()
+	j.Headers = nil
+	carriedOnFrom(t, o, e, u, j, file)
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	for i, c := range o.cookies[asked:] {
+		if strings.Contains(c, "EARLIER") {
+			t.Fatalf("request %d of the next start went out with the earlier attempt's cookie %q", i+1, c)
+		}
+	}
+}
+
+// A failed transfer that was spread over further sources carries on from the
+// link of the start that carries it on alone, as it does after a restart: the
+// further sources were the attempt before's.
+func TestAFailedTransferCarriesOnWithoutTheSourcesOfTheAttemptBefore(t *testing.T) {
+	smallMultiSource(t)
+	o := newSlowOrigin(t, 16<<20)
+	hold := make(chan struct{})
+	t.Cleanup(func() { close(hold) })
+	other := newMirrorSource(t, o.data)
+	other.hold = hold
+	j := Job{TaskID: "t1", URL: o.srv.URL + "/big.bin?link=1", Conns: 4, Sources: offering(other.url())}
+	e, u, file := failedInTheLibrary(t, j)
+	if other.ranged.Load() < 3 {
+		t.Fatal("the further source was never asked for part of the file, so this proves nothing")
+	}
+	asked := other.ranged.Load()
+	j.Sources = nil
+	carriedOnFrom(t, o, e, u, j, file)
+	if n := other.ranged.Load() - asked; n > 0 {
+		t.Errorf("the next start asked the earlier attempt's further source %d times", n)
+	}
+}
+
+// failedInTheLibrary starts j and has the library report it failed part
+// way, which the engine holds for the next start. It returns the file.
+func failedInTheLibrary(t *testing.T, j Job) (e *Engine, u *updates, file string) {
+	t.Helper()
 	if raceEnabled {
 		t.Skip("gopeed v1.9.3 has internal data races in every real HTTP transfer; see startSlow")
 	}
-	o := newSlowOrigin(t, 16<<20)
 	dir, state := t.TempDir(), t.TempDir()
-	j := Job{TaskID: "t1", URL: o.srv.URL + "/big.bin?link=1", Conns: 4}
-	u := &updates{}
+	u = &updates{}
 	e, err := Open(dir, state, u.add)
 	if err != nil {
 		t.Fatal(err)
@@ -643,7 +697,7 @@ func TestATransferThatFailsKeepsItsBytesForTheNextStart(t *testing.T) {
 	if !e.Holds(j.TaskID) || !e.Resumes(j.TaskID, last.File) {
 		t.Fatal("the engine does not carry on with the failed transfer's file")
 	}
-	carriedOnFrom(t, o, e, u, j, last.File)
+	return e, u, last.File
 }
 
 func (u *updates) count() int {
@@ -824,5 +878,63 @@ func TestAMendThatFindsTheFileChangedKeepsNothing(t *testing.T) {
 	}
 	if kept, _ := filepath.Glob(filepath.Join(state, "*.json")); len(kept) != 0 {
 		t.Errorf("the state folder still holds %d records", len(kept))
+	}
+}
+
+// A mend still under way when it is paused or the engine shuts down keeps the
+// transfer for after a restart, as a failed one does: the library calls the
+// transfer finished, so nothing else writes its record.
+func TestAMendStoppedBeforeARestartCarriesOnAfterIt(t *testing.T) {
+	t.Parallel()
+	for name, stop := range map[string]func(e *Engine, u *updates, taskID string){
+		"a pause": func(e *Engine, u *updates, taskID string) {
+			e.Pause(taskID)
+			waitUntil(t, "the mend stopping", func() bool { return !mendRunning(e, taskID) })
+		},
+		"a shutdown": func(*Engine, *updates, string) {},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			if raceEnabled {
+				t.Skip("gopeed v1.9.3 has internal data races in every real HTTP transfer; see startSlow")
+			}
+			o := newSlowOrigin(t, 16<<20)
+			dir, state := t.TempDir(), t.TempDir()
+			relinking := make(chan struct{}, 1)
+			j := Job{TaskID: "t1", URL: o.srv.URL + "/big.bin?link=1", Conns: 4, Relink: func(ctx context.Context) (string, error) {
+				select {
+				case relinking <- struct{}{}:
+				default:
+				}
+				<-ctx.Done()
+				return "", ctx.Err()
+			}}
+			u := &updates{}
+			e, err := Open(dir, state, u.add)
+			if err != nil {
+				t.Fatal(err)
+			}
+			e.Start(j)
+			waitUntil(t, "the first megabyte", func() bool { return u.loaded() >= 1<<20 })
+			o.status.Store(http.StatusForbidden)
+			o.srv.CloseClientConnections()
+			select {
+			case <-relinking:
+			case <-time.After(30 * time.Second):
+				t.Fatal("the mend never asked for a fresh link")
+			}
+			file := u.last().File
+			stop(e, u, j.TaskID)
+			if err := e.Close(); err != nil {
+				t.Fatal(err)
+			}
+
+			e, u = restarted(t, dir, state)
+			if !e.Resumes(j.TaskID, file) {
+				t.Fatal("the restarted engine does not carry on with the mended download's file")
+			}
+			j.Relink = nil
+			carriedOnFrom(t, o, e, u, j, file)
+		})
 	}
 }

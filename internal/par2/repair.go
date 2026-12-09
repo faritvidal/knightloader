@@ -10,7 +10,7 @@ import (
 	"path/filepath"
 	"sync"
 
-	"github.com/junkerderprovinz/knightloader/internal/filemode"
+	"github.com/junkerderprovinz/knightloader/internal/collide"
 )
 
 // NotEnoughError is a set with more damaged slices than recovery slices to
@@ -89,8 +89,16 @@ func Repair(ctx context.Context, s *Set, rep *Report, dir string, o Options) err
 		var err error
 		switch {
 		case r.Path == "":
-			r.Path = filepath.Join(dir, f.BaseName())
-			files[i], err = os.OpenFile(r.Path, os.O_RDWR|os.O_CREATE, filemode.File)
+			// The name comes from the set and dir may hold other releases, so
+			// a file already there under it is somebody else's and keeps its
+			// bytes; the rebuilt one takes the next free name.
+			name := collide.SafeName(collide.BaseName(f.Name))
+			if name == "" {
+				return fmt.Errorf("par2: the set names a file %q that cannot be created", f.Name)
+			}
+			var claim collide.Result
+			claim, err = collide.Reserve(filepath.Join(dir, name), collide.Rename)
+			r.Path, files[i] = claim.Path, claim.File
 		case fix:
 			files[i], err = os.OpenFile(r.Path, os.O_RDWR, 0)
 		default:

@@ -1127,6 +1127,19 @@ func (s *Store) SetPartial(patch map[string]json.RawMessage) (Settings, error) {
 	return s.setLocked(merged)
 }
 
+// Update lets change edit the stored settings under the same lock that writes
+// them back, for a change built from the current value, like an addition to a
+// list. Nothing is written when change reports no change.
+func (s *Store) Update(change func(*Settings) bool) (Settings, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	n := s.cur
+	if !change(&n) {
+		return s.cur, nil
+	}
+	return s.setLocked(n)
+}
+
 // setLocked is Set's body, factored out so SetPartial can build its merged
 // document from s.cur and persist it inside the one critical section that also
 // read s.cur. Callers hold mu.

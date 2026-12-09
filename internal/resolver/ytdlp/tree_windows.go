@@ -2,12 +2,14 @@ package ytdlp
 
 import (
 	"os/exec"
+	"unsafe"
 
 	"golang.org/x/sys/windows"
 )
 
 // processTree puts yt-dlp into a job object, which the ffmpeg it starts joins,
-// so kill ends both.
+// so kill ends both. The job ends them as well when its last handle closes,
+// which a crash of KnightLoader does too.
 type processTree struct {
 	cmd *exec.Cmd
 	job windows.Handle
@@ -16,6 +18,12 @@ type processTree struct {
 func newProcessTree(cmd *exec.Cmd) (*processTree, error) {
 	job, err := windows.CreateJobObject(nil, nil)
 	if err != nil {
+		return nil, err
+	}
+	info := windows.JOBOBJECT_EXTENDED_LIMIT_INFORMATION{}
+	info.BasicLimitInformation.LimitFlags = windows.JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+	if _, err := windows.SetInformationJobObject(job, windows.JobObjectExtendedLimitInformation, uintptr(unsafe.Pointer(&info)), uint32(unsafe.Sizeof(info))); err != nil {
+		windows.CloseHandle(job)
 		return nil, err
 	}
 	return &processTree{cmd: cmd, job: job}, nil

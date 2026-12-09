@@ -10,8 +10,10 @@ import (
 	"encoding/hex"
 	"errors"
 	"log"
+	"math"
 	"net/http"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -200,14 +202,23 @@ func lasting(a *app.App, w http.ResponseWriter, r *http.Request, fn func() error
 	return true, err
 }
 
-// freshSignIn reports whether the visitor of r may see a phrase: signed in
-// moments ago or just now with the password typed again, since a session may
-// be open on a screen nobody watches. It answers r with the kit's question
-// otherwise.
+// freshSignIn reports whether the visitor of r may see a phrase or restore a
+// backup: signed in moments ago or just now with the password typed again,
+// since a session may be open on a screen nobody watches. It answers r with
+// the kit's question otherwise, or says the typed password was wrong or tried
+// too often.
 func freshSignIn(a *app.App, w http.ResponseWriter, r *http.Request, password string) bool {
 	if password != "" && closed(a) {
-		if _, err := a.SignIn.CheckPassword(r, "phrase", "", password); err == nil {
+		_, err := a.SignIn.CheckPassword(r, "phrase", "", password)
+		if err == nil {
 			return true
+		}
+		// A session from moments ago needs no password, so a mistyped one
+		// does not turn it away.
+		var no *signin.Refusal
+		if errors.As(err, &no) && !fromGroup(r) && a.SignIn.Mint(r, func() error { return nil }) != nil {
+			refusePassword(w, no)
+			return false
 		}
 	}
 	ran, err := lasting(a, w, r, func() error { return nil })
@@ -216,6 +227,17 @@ func freshSignIn(a *app.App, w http.ResponseWriter, r *http.Request, password st
 		return false
 	}
 	return ran
+}
+
+// refusePassword answers a password the kit turned down in the words the
+// phrase windows read.
+func refusePassword(w http.ResponseWriter, no *signin.Refusal) {
+	if no.Retry > 0 {
+		w.Header().Set("Retry-After", strconv.Itoa(int(math.Ceil(no.Retry.Seconds()))))
+		writeRefusal(w, http.StatusTooManyRequests, "throttled", "too many wrong passwords, try again later", nil)
+		return
+	}
+	writeRefusal(w, http.StatusForbidden, "passwordWrong", "wrong password", nil)
 }
 
 // signInEnded ends KnightLoader's own ways in after the kit ended those of
@@ -253,7 +275,11 @@ func signInEnded(a *app.App) func(context.Context, string, signin.Ending) error 
 			}
 		}
 		if what == signin.EndReset {
-			if _, err := renewGroup(a); err != nil {
+			if fortressSecret(a) != nil {
+				if err := endFortressPairing(a); err != nil {
+					log.Printf("signin: after the reset, ending the pairing in the fortress: %v", err)
+				}
+			} else if _, err := renewGroup(a); err != nil {
 				log.Printf("signin: after the reset, leaving the pairing group: %v", err)
 			}
 		}
@@ -278,6 +304,20 @@ func endMCPClients(a *app.App, ending func(mcpclient.Client) bool) error {
 		}
 	}
 	return nil
+}
+
+// bearerScheme spells a Bearer scheme of any case the way the kit's guard
+// reads it, so a token sent as "bearer" is taken on every route and not only
+// on the bridges, which read the header themselves.
+func bearerScheme(next http.Handler) http.Handler {
+	const scheme = "Bearer "
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if h := r.Header.Get("Authorization"); len(h) > len(scheme) && !strings.HasPrefix(h, scheme) && strings.EqualFold(h[:len(scheme)], scheme) {
+			r = r.Clone(r.Context())
+			r.Header.Set("Authorization", scheme+h[len(scheme):])
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 // signInRoutes serves the kit's contract and its browser routes under

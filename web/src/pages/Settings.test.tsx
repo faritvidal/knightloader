@@ -30,7 +30,7 @@ beforeEach(() => {
       }
       if (path === '/api/settings' && init?.method === 'PATCH') stored = { ...stored, ...JSON.parse(String(init.body)) };
       // The Instances page is on offer once a test has its module.
-      const pages = modules.length > 0 ? [{ id: 'instances', modules: ['federation'] }] : [];
+      const pages = modules.length > 0 ? [{ id: 'instances', modules: ['federation'] }] : [{ id: 'look', modules: [] }];
       const lists = ['/api/instances'];
       const body =
         path === '/api/settings'
@@ -39,7 +39,9 @@ beforeEach(() => {
             ? { modules, pages }
             : lists.includes(path)
               ? []
-              : {};
+              : path === '/api/system/backups'
+                ? { files: [], running: false, nextRunAt: null, last: null }
+                : {};
       return Response.json(body);
     }),
   );
@@ -87,6 +89,14 @@ function Probe() {
 
 const buttons = () => host.querySelector('[data-testid="buttons"]')!.textContent;
 
+/** The switch of the row labelled label, found as the nearest switch to its text. */
+function switchOf(label: string): HTMLElement {
+  const text = [...host.querySelectorAll('label, span, p')].find((el) => el.textContent === label)!;
+  let box: Element | null = text;
+  while (box && !box.querySelector('[role="switch"]')) box = box.parentElement;
+  return box!.querySelector('[role="switch"]')!;
+}
+
 describe('SettingsPage', () => {
   it('redraws the labels when another tab saves a new mode', async () => {
     await act(async () =>
@@ -132,5 +142,46 @@ describe('SettingsPage', () => {
 
     await act(async () => (host.querySelector('[role="switch"]') as HTMLElement).click());
     expect(rail()).toBe('shown');
+  });
+
+  it('sends an edit made just before the page is left', async () => {
+    await act(async () =>
+      root.render(
+        <MemoryRouter initialEntries={['/settings/look']}>
+          <I18nProvider>
+            <Routes>
+              <Route path="/settings/*" element={<SettingsPage />} />
+            </Routes>
+          </I18nProvider>
+        </MemoryRouter>,
+      ),
+    );
+    const before = JSON.stringify(stored);
+    await act(async () => switchOf('Automatic backups').click());
+    await act(async () => root.render(<div />));
+    await act(async () => {});
+    const patch = vi.mocked(fetch).mock.calls.find(([url, init]) => url === '/api/settings' && init?.method === 'PATCH');
+    expect(patch?.[1]).toMatchObject({ keepalive: true });
+    expect(JSON.stringify(stored)).not.toBe(before);
+  });
+
+  it('sends an edit made just before the tab is closed', async () => {
+    await act(async () =>
+      root.render(
+        <MemoryRouter initialEntries={['/settings/look']}>
+          <I18nProvider>
+            <Routes>
+              <Route path="/settings/*" element={<SettingsPage />} />
+            </Routes>
+          </I18nProvider>
+        </MemoryRouter>,
+      ),
+    );
+    await act(async () => switchOf('Automatic backups').click());
+    await act(async () => {
+      dispatchEvent(new Event('pagehide'));
+    });
+    const patch = vi.mocked(fetch).mock.calls.find(([url, init]) => url === '/api/settings' && init?.method === 'PATCH');
+    expect(patch?.[1]).toMatchObject({ keepalive: true });
   });
 });

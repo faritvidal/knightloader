@@ -9,6 +9,7 @@ package app
 // (app_health_test.go), since a real debrid backend would spend a real unlock.
 
 import (
+	"sync"
 	"testing"
 	"time"
 
@@ -293,5 +294,51 @@ func TestRewireDropsAGoneAccountsSlot(t *testing.T) {
 	a.rewireBackends()
 	if registeredIDs(a)["alldebrid"] {
 		t.Error("the default account kept its slot after its credential was cleared")
+	}
+}
+
+// A rewire that is still fetching host lists when the user switches an
+// account off does not bring that account back once it finishes: the later
+// switch decides.
+func TestASlowRewireDoesNotUndoALaterAccountSwitch(t *testing.T) {
+	const host = "slots-slow.example"
+	a := newSlotApp(t, host)
+	entered, release := make(chan struct{}), make(chan struct{})
+	var first sync.Once
+	debridRoutingHosts = func(*App, debrid.Service) map[string]bool {
+		first.Do(func() {
+			close(entered)
+			<-release
+		})
+		return map[string]bool{host: true}
+	}
+
+	slow := make(chan struct{})
+	go func() {
+		a.rewireBackends()
+		close(slow)
+	}()
+	<-entered
+	switched := make(chan struct{})
+	go func() {
+		a.SetAccountEnabled("alldebrid", "work", false)
+		close(switched)
+	}()
+	select {
+	case <-switched:
+	case <-time.After(300 * time.Millisecond):
+	}
+	close(release)
+	<-slow
+	<-switched
+
+	if registeredIDs(a)["alldebrid#work"] {
+		t.Error("the account switched off still claims links after the slower rewire finished")
+	}
+	a.bmu.RLock()
+	_, wired := a.debrid["alldebrid#work"]
+	a.bmu.RUnlock()
+	if wired {
+		t.Error("the account switched off still has a backend after the slower rewire finished")
 	}
 }

@@ -1,6 +1,8 @@
 package script
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -13,6 +15,25 @@ func TestStore_OpenMissingFileIsEmpty(t *testing.T) {
 	}
 	if got := st.list(); len(got) != 0 {
 		t.Fatalf("list() on a fresh store = %v, want empty", got)
+	}
+}
+
+func TestStore_ADamagedFileIsSetAsideAndTheStoreOpensEmpty(t *testing.T) {
+	dir := t.TempDir()
+	damaged := []byte(`[{"id":"a","name":"cut off`)
+	if err := os.WriteFile(filepath.Join(dir, scriptsFile), damaged, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	st, err := openStore(dir)
+	if err != nil {
+		t.Fatalf("openStore: %v", err)
+	}
+	if got := st.list(); len(got) != 0 {
+		t.Fatalf("list() = %v, want empty", got)
+	}
+	kept, err := os.ReadFile(filepath.Join(dir, scriptsFile+".damaged"))
+	if err != nil || string(kept) != string(damaged) {
+		t.Fatalf("the damaged file was not kept beside the store: %q, %v", kept, err)
 	}
 }
 

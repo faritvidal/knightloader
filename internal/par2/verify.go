@@ -184,7 +184,6 @@ func scanFile(ctx context.Context, path string, f File, sliceSize int64, m *mete
 		return nil, nil
 	}
 	var bad []int
-	slice := make([]byte, sliceSize)
 	for i, c := range f.Checks {
 		if crcs[i] != c.CRC {
 			bad = append(bad, i)
@@ -193,13 +192,40 @@ func scanFile(ctx context.Context, path string, f File, sliceSize int64, m *mete
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
-		n, _ := r.ReadAt(slice[:min(sliceSize, f.Size-int64(i)*sliceSize)], int64(i)*sliceSize)
-		clear(slice[n:])
-		if md5.Sum(slice) != c.MD5 {
+		end := min(sliceSize, f.Size-int64(i)*sliceSize)
+		if _, sum, _, _ := sliceSums(r, int64(i)*sliceSize, end, sliceSize, buf); sum != c.MD5 {
 			bad = append(bad, i)
 		}
 	}
 	return bad, nil
+}
+
+// sliceSums is the CRC32 and MD5 of the slice at off in r, of which at most
+// size bytes are read and the rest up to sliceSize is zeros, and how many
+// bytes were read before err. It goes through buf, because the slice size
+// comes from the set and a buffer of that size per worker can take gigabytes.
+func sliceSums(r io.ReaderAt, off, size, sliceSize int64, buf []byte) (uint32, [16]byte, int64, error) {
+	crc := uint32(0)
+	sum := md5.New()
+	var got int64
+	var err error
+	for got < size {
+		var n int
+		n, err = r.ReadAt(buf[:min(int64(len(buf)), size-got)], off+got)
+		crc = crc32.Update(crc, crc32.IEEETable, buf[:n])
+		sum.Write(buf[:n])
+		got += int64(n)
+		if err != nil {
+			break
+		}
+	}
+	for pad := sliceSize - got; pad > 0; {
+		n := min(pad, chunk)
+		crc = crc32.Update(crc, crc32.IEEETable, zeros[:n])
+		sum.Write(zeros[:n])
+		pad -= n
+	}
+	return crc, [16]byte(sum.Sum(nil)), got, err
 }
 
 // meter adds up progress from several goroutines and passes it on now and

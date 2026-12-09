@@ -71,12 +71,12 @@ func (a *App) openVPN() error {
 	return nil
 }
 
+// closeVPN leaves the classes that went through the VPN pointed at its closed
+// proxy, so a request a backend still makes on the way out fails rather than
+// leaving over the machine's own connection. The next openVPN sets them again.
 func (a *App) closeVPN() {
 	if a.VPN != nil {
 		a.VPN.Close()
-	}
-	for _, c := range vpnClasses {
-		httpx.SetClassProxy(c, nil)
 	}
 	if a.vpnProxy != nil {
 		_ = a.vpnProxy.Close()
