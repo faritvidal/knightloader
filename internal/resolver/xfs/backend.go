@@ -132,7 +132,7 @@ func (b *Backend) Premium() bool {
 	b.stateMu.Lock()
 	defer b.stateMu.Unlock()
 	st := b.state
-	return b.known && !st.Refused && st.Premium && (st.TrafficMax == 0 || st.TrafficLeft > 0) && !b.Handed()
+	return b.known && !st.Refused && st.Premium && (st.TrafficLeft > 0 || st.TrafficMax == 0 && !st.TrafficKnown) && !b.Handed()
 }
 
 // LoginStatus is what is known about the stored login, and whether a sign-in
@@ -466,7 +466,7 @@ func (b *Backend) unlockPremium(ctx context.Context, taskID, link string) (strin
 			continue
 		case errors.Is(err, ErrTraffic):
 			b.learnAccount(func(a *Account) {
-				a.TrafficLeft = 0
+				a.TrafficLeft, a.TrafficKnown = 0, true
 				a.TrafficMax = max(a.TrafficMax, b.site.DailyTraffic)
 			})
 		case errors.Is(err, errSignedOut):

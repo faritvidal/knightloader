@@ -685,7 +685,9 @@ func (o OwnState) row(host, username string) LoginState {
 // TrafficSpent reports whether the login for host, JD's as of the last pass
 // or one KnightLoader signs in with itself, has none of its traffic left.
 // Only a plan that states a quota counts: JD reports trafficLeft 0 for a free
-// account and for one with nothing to meter as well. It calls Own outside
+// account and for one with nothing to meter as well. A premium login of
+// KnightLoader's own whose page stated the remainder counts too, since some
+// pages name no total. It calls Own outside
 // r.mu, so the app may ask while holding its own lock as long as Own takes
 // none of it.
 func (r *Reconciler) TrafficSpent(host string) bool {
@@ -703,7 +705,8 @@ func (r *Reconciler) TrafficSpent(host string) bool {
 		if accountKey(h) != key {
 			continue
 		}
-		if o, ok := r.own(h); ok && o.Checked && !o.Refused && !o.Handed && spent(o.TrafficLeft, o.TrafficMax) {
+		if o, ok := r.own(h); ok && o.Checked && !o.Refused && !o.Handed && o.TrafficLeft <= 0 &&
+			(o.TrafficMax > 0 || o.Premium && o.TrafficKnown) {
 			return true
 		}
 	}

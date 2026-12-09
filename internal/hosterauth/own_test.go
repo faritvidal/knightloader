@@ -193,3 +193,25 @@ func TestALoginThatSignsInOnTheSitesOwnPageSaysSoAndOffersIt(t *testing.T) {
 		t.Errorf("a working login reads %+v, want it active and still offering the site's own sign-in", got)
 	}
 }
+
+func TestAnOwnPremiumLoginWithNoTrafficLeftReadsAsSpentWithoutATotal(t *testing.T) {
+	r, store := newTestReconciler(t, &fakeJD{})
+	client := newOwnDdownload(store)
+	r.Own = client.own
+	if err := store.Set("ddl.to", accounts.Credential{Username: "u", Password: "p"}); err != nil {
+		t.Fatal(err)
+	}
+
+	client.found["u"] = OwnState{Checked: true, Premium: true, TrafficKnown: true}
+	if !r.TrafficSpent("ddownload.com") {
+		t.Error("a premium login whose page says no traffic is left does not read as spent")
+	}
+	client.found["u"] = OwnState{Checked: true, Premium: true}
+	if r.TrafficSpent("ddownload.com") {
+		t.Error("a premium login that states no traffic at all reads as spent")
+	}
+	client.found["u"] = OwnState{Checked: true, TrafficKnown: true}
+	if r.TrafficSpent("ddownload.com") {
+		t.Error("a free login reads as spent")
+	}
+}
