@@ -40,6 +40,9 @@ type Backend struct {
 	// page holds the tasks whose link JD can only read as a page (see
 	// readsPage), which its poller watches for a crawl of page parts.
 	page map[string]bool
+	// pending is the link of each task Download has not handed to JD yet. A
+	// pause in that window keeps it here for Resume to send.
+	pending map[string]string
 	// filterSaid is whether the jobUUIDs verdict has already been logged.
 	filterSaid bool
 }
@@ -51,6 +54,7 @@ func NewBackend(base string, onUpdate func(taskID string, u core.Update)) *Backe
 		stop:     map[string]chan struct{}{},
 		held:     map[string]int{},
 		page:     map[string]bool{},
+		pending:  map[string]string{},
 	}
 }
 
@@ -583,28 +587,66 @@ func statedAvailability(jd string) core.Availability {
 // a download-list package that never loaded a byte. A package that did is
 // picked up where it stands instead, since removing it would throw its partial
 // file away.
+//
+// The task is watched from the start, so a Pause or a Remove while JD is still
+// being asked keeps the link from JD rather than finding nothing to stop.
 func (b *Backend) Download(taskID, url string, _ map[string]string, _ int) {
 	pkg := b.pkgName(taskID)
 	b.mu.Lock()
 	b.page[taskID] = readsPage(url)
+	b.pending[taskID] = url
+	stop := b.watchLocked(taskID)
 	b.mu.Unlock()
 	b.holdGrabber(pkg)
 	go func() {
+		defer b.releaseGrabber(pkg)
 		b.dropGrabberPackage(pkg)
-		if b.keepLeftover(pkg) {
+		leftover := b.keepLeftover(pkg)
+		if closed(stop) {
+			return
+		}
+		if leftover {
 			b.setEnabled(taskID, true)
 			// Without an added link, autostart does not run, and a JD that
 			// restarted with every download paused keeps its controller
 			// stopped.
 			_ = b.c.StartDownloads()
 		} else if _, err := b.c.AddLinks(url, pkg, b.dirFor(taskID), true); err != nil {
-			b.releaseGrabber(pkg)
+			b.mu.Lock()
+			delete(b.pending, taskID)
+			b.mu.Unlock()
 			b.onUpdate(taskID, core.Update{Status: core.StatusError, Err: "jd: " + err.Error()})
 			return
 		}
-		defer b.releaseGrabber(pkg)
-		b.poll(taskID)
+		b.mu.Lock()
+		_, paused := b.pending[taskID]
+		delete(b.pending, taskID)
+		b.mu.Unlock()
+		switch {
+		case !closed(stop):
+			b.poll(taskID, stop)
+		case paused:
+			b.setEnabled(taskID, false)
+		default:
+			b.dropPackage(pkg)
+		}
 	}()
+}
+
+// watchLocked registers a new poller stopper for the task. Caller holds b.mu.
+func (b *Backend) watchLocked(taskID string) chan struct{} {
+	stop := make(chan struct{})
+	b.stop[taskID] = stop
+	return stop
+}
+
+func closed(stop chan struct{}) bool {
+	select {
+	case <-stop:
+		return true
+	default:
+		return false
+	}
 }
 
 // keepLeftover looks for the download-list package an earlier attempt named
@@ -749,14 +791,12 @@ func packageNote(status string) string {
 	return s
 }
 
-func (b *Backend) poll(taskID string) {
-	stop := make(chan struct{})
-	b.mu.Lock()
-	b.stop[taskID] = stop
-	b.mu.Unlock()
+func (b *Backend) poll(taskID string, stop chan struct{}) {
 	defer func() {
 		b.mu.Lock()
-		delete(b.stop, taskID)
+		if b.stop[taskID] == stop {
+			delete(b.stop, taskID)
+		}
 		b.mu.Unlock()
 	}()
 
@@ -1086,16 +1126,28 @@ func (b *Backend) MoveTo(taskID, dir string) error {
 // "running" for ever; and JD stops its controller once no enabled link is
 // left, so the links would otherwise sit there enabled and still.
 func (b *Backend) Resume(taskID string) {
+	b.mu.Lock()
+	url, unsent := b.pending[taskID]
+	b.mu.Unlock()
+	if unsent {
+		b.releaseGrabber(b.pkgName(taskID))
+		b.Download(taskID, url, nil, 0)
+		return
+	}
 	b.setEnabled(taskID, true)
 	_ = b.c.StartDownloads()
 	b.mu.Lock()
 	_, watched := b.stop[taskID]
+	var stop chan struct{}
+	if !watched {
+		stop = b.watchLocked(taskID)
+	}
 	b.mu.Unlock()
 	// A second poller on the same task would double every reported byte.
 	if !watched {
 		// Pause stopped the last poller, so its hold is given back here.
 		b.releaseGrabber(b.pkgName(taskID))
-		go b.poll(taskID)
+		go b.poll(taskID, stop)
 	}
 }
 
@@ -1116,7 +1168,13 @@ func (b *Backend) Remove(taskID string, _ bool) {
 	// Every hold goes, Pause's included.
 	delete(b.held, pkg)
 	delete(b.page, taskID)
+	delete(b.pending, taskID)
 	b.mu.Unlock()
+	b.dropPackage(pkg)
+}
+
+// dropPackage takes pkg out of JD's download list and its grabber.
+func (b *Backend) dropPackage(pkg string) {
 	if puuid, err := b.c.PackageUUID(pkg); err == nil && puuid != 0 {
 		_ = b.c.RemoveLinks(nil, []int64{puuid})
 	}
