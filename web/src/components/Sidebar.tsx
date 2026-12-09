@@ -186,8 +186,9 @@ function Item({
         to={to}
         end={end}
         style={hueVars(hue) as CSSProperties}
-        // Glyph mode has no visible text to name the link.
-        aria-label={mode === 'glyph' ? label : undefined}
+        // Glyph mode has no visible text to name the link, and a name replaces
+        // the content, so the badge's count goes into it as well.
+        aria-label={mode === 'glyph' ? (count ? `${label} (${count})` : label) : undefined}
         {...(mode === 'glyph' ? tipHoverProps : {})}
         className={({ isActive }) =>
           `${navHued} ${navBase} group ${centred ? 'justify-center' : 'gap-3'} ${isActive ? navActive : navInactive}`
