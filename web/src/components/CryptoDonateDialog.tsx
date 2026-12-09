@@ -128,8 +128,8 @@ const HIDDEN_TICKER =
 /**
  * CoinTile is one coin as a square tile with the mark at half its height, like
  * BrowserTools' tiles, and like them it lights up in the coin's own colour
- * under the pointer. The picked coin keeps the accent instead. It is a
- * component of its own because useTooltip is a hook.
+ * under the pointer. The picked coin keeps that colour, with the accent's lift
+ * around it. It is a component of its own because useTooltip is a hook.
  */
 function CoinTile({
   coin,
@@ -162,12 +162,13 @@ function CoinTile({
         style={
           {
             ...hueVars(hue),
-            ...(!selected && { '--tile': coin.tile.color, '--tile-ink': coin.tile.ink }),
+            '--tile': coin.tile.color,
+            '--tile-ink': coin.tile.ink,
           } as CSSProperties
         }
         {...tipHoverProps}
         className={`glim-give-coin group ${showTicker ? 'glim-hue glim-hue-icon' : 'glim-hue'} ${
-          selected ? 'glim-active' : 'glim-brand-tile'
+          selected ? 'glim-active glim-give-coin--own' : 'glim-brand-tile'
         }`}
       >
         {showMark && (
