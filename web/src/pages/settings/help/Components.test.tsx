@@ -393,15 +393,15 @@ describe('the Components card', () => {
   it('puts the installer of the desktop build after its programs and before GlimStone', async () => {
     await draw({}, DESKTOP);
     expect(names().slice(-2)).toEqual(['PommelPorter', 'GlimStone']);
-    expect(about('PommelPorter')).toBe('Installer');
+    expect(about('PommelPorter')).toBe('Installer.');
     expect(version('PommelPorter').textContent).toBe('1.2.5');
     expect(href('PommelPorter')).toBe('https://github.com/junkerderprovinz/pommelporter/releases/latest');
   });
 
-  it('says what each component is in the (i) beside its name', async () => {
+  it('says what each component is in the (i) beside its name, as a sentence', async () => {
     await draw();
-    expect(about('yt-dlp')).toBe(en['componentsCard.about.ytdlp']);
-    expect(about('GlimStone')).toBe('Design system');
+    expect(about('yt-dlp')).toBe(`${en['componentsCard.about.ytdlp']}.`);
+    expect(about('GlimStone')).toBe('Design system.');
     expect(card('Components').querySelector('.glim-version-name .glim-version-sub')).toBeNull();
   });
 
@@ -413,6 +413,55 @@ describe('the Components card', () => {
     expect(href('Deno')).toBe('https://github.com/denoland/deno/releases/latest');
     expect(href('JDownloader backend')).toBe('https://jdownloader.org/');
     expect(href('qBittorrent')).toBe('https://www.qbittorrent.org/news');
+  });
+
+  it("names each component's licence between its status and its number, opening the licence text", async () => {
+    answers['/api/components/kit'] = [
+      {
+        name: 'age',
+        version: 'v1.4.0',
+        build: 'v1.4.0',
+        repoUrl: 'https://github.com/FiloSottile/age',
+        license: 'BSD-3-Clause',
+        licenseUrl: 'https://github.com/FiloSottile/age/blob/main/LICENSE',
+      },
+    ];
+    await draw({}, DESKTOP);
+    const licence = (name: string) => row(name).querySelector('.glim-version-license')!;
+    const shown = Object.fromEntries(names().map((n) => [n, licence(n!)?.textContent]));
+    expect(shown).toEqual({
+      age: 'BSD-3-Clause',
+      Deno: 'MIT',
+      FFmpeg: undefined,
+      'JDownloader backend': 'GPL-3.0-or-later',
+      qBittorrent: 'GPL-3.0-or-later',
+      'yt-dlp': 'Unlicense',
+      PommelPorter: 'AGPL-3.0',
+      GlimStone: 'AGPL-3.0',
+    });
+    expect(licence('age').getAttribute('href')).toBe('https://github.com/FiloSottile/age/blob/main/LICENSE');
+    const tail = row('yt-dlp').querySelector('.glim-version-tail')!;
+    expect(tail.lastElementChild!.classList.contains('glim-version-number')).toBe(true);
+    expect(tail.lastElementChild!.previousElementSibling!.classList.contains('glim-version-license')).toBe(true);
+    await act(async () => (licence('yt-dlp') as HTMLElement).click());
+    expect(open.urls).toEqual(['https://github.com/yt-dlp/yt-dlp/blob/master/LICENSE']);
+  });
+
+  it("names the licence of the FFmpeg build that runs: the fetched one's, or the container's own", async () => {
+    answers['/api/mediatools'] = {
+      ...(answers['/api/mediatools'] as object),
+      ffmpeg: { found: true, version: '8.1.2', source: 'managed' },
+    };
+    await draw();
+    expect(row('FFmpeg').querySelector('.glim-version-license')!.textContent).toBe('LGPL-2.1-or-later');
+    act(() => root.unmount());
+    root = createRoot(host);
+    answers['/api/mediatools'] = {
+      ...(answers['/api/mediatools'] as object),
+      ffmpeg: { found: true, version: '6.1.2', source: 'path' },
+    };
+    await draw();
+    expect(row('FFmpeg').querySelector('.glim-version-license')!.textContent).toBe('GPL-2.0-or-later');
   });
 
   it('gives the components one switch and writes it to their setting', async () => {

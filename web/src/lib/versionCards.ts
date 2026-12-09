@@ -234,6 +234,10 @@ export interface ComponentRow {
   hint?: string;
   /** Where the newest release is told about, for a project that publishes no releases in its repository. */
   releasePage?: string;
+  /** The licence's short name, an SPDX identifier where there is one, such as "MIT". */
+  license?: string;
+  /** The licence text the name opens. */
+  licenseUrl?: string;
   /** A short state before the number, such as "Done" or "Not found". */
   status?: string;
   tone?: UpdateTone;
@@ -251,7 +255,7 @@ const RANKS = ['part', 'tool', 'installer', 'parleyport', 'design'] as const;
 export function componentRows<R extends ComponentRow>(rows: R[]): R[] {
   const rank = (r: ComponentRow) => RANKS.indexOf(r.name === 'ParleyPort' ? 'parleyport' : (r.kind ?? 'tool'));
   return rows
-    .map((row, at) => ({ row, at }))
+    .map((row, at) => ({ row: row.hint ? { ...row, hint: asSentence(row.hint) } : row, at }))
     .sort((a, b) => {
       const byKind = rank(a.row) - rank(b.row);
       if (byKind) return byKind;
@@ -261,9 +265,39 @@ export function componentRows<R extends ComponentRow>(rows: R[]): R[] {
     .map(({ row }) => row);
 }
 
+// The full stop a hint closes with, by the script its last letter is written in.
+// Thai closes a sentence with a space, so a Thai hint stays as it is.
+const FULL_STOPS: [RegExp, string][] = [
+  [/\p{Script=Thai}$/u, ''],
+  [/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]$/u, '。'],
+  [/\p{Script=Devanagari}$/u, '।'],
+];
+
+/** A hint as the (i) shows it: always a sentence, so one without its closing mark gets the language's full stop. */
+function asSentence(hint: string): string {
+  const text = hint.trimEnd();
+  if (/\p{P}$/u.test(text)) return text;
+  const stop = FULL_STOPS.find(([script]) => script.test(text));
+  return text + (stop ? stop[1] : '.');
+}
+
 /** The design language's row, read from the copied version file, so it is never typed in. */
 export function designRow(text: ComponentsCardText): ComponentRow {
-  return { name: 'GlimStone', hint: text.design, version: GLIMSTONE_VERSION, repoUrl: GLIMSTONE_REPO, kind: 'design' };
+  return {
+    name: 'GlimStone',
+    hint: text.design,
+    version: GLIMSTONE_VERSION,
+    repoUrl: GLIMSTONE_REPO,
+    license: 'AGPL-3.0',
+    licenseUrl: `${GLIMSTONE_REPO}/blob/main/LICENSE`,
+    kind: 'design',
+  };
+}
+
+/** The licence a row names, and the text it opens where the app knows one. */
+export function licenseLink(row: ComponentRow): { shown: string; href?: string } | null {
+  if (!row.license) return null;
+  return row.licenseUrl ? { shown: row.license, href: row.licenseUrl } : { shown: row.license };
 }
 
 /** The tag behind a running version string: for `v8.3.1+feature.59b73a6` it is the part before the build metadata. */
