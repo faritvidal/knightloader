@@ -906,6 +906,7 @@ func NewWithKey(dataDir string, key *appkey.Key) (*App, error) {
 	// Housekeeping runs once now so the list is trimmed when first opened. It
 	// runs before the queue is filled and the scheduler starts, since removing
 	// a task dispatches and could ignore a pause window.
+	a.openCrossSeed(cfg.Get().Torrent.CrossSeed)
 	a.sweep()
 	// Under the lock because the watcher started above is already running.
 	a.mu.Lock()
