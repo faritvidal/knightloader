@@ -63,10 +63,11 @@ func TestForgettingKeepsOnlyTheNamedSubscriptions(t *testing.T) {
 	}
 }
 
-// TestTheOldBucketIsTakenOverOnceAndLeftInPlace covers an upgrade: the
+// TestTheOldBucketIsTakenOverOnceAndThenDeleted covers an upgrade: the
 // memory lived in the interface-state bucket "feeds" before it had a table.
-// The bucket stays, so an older build started again still finds it.
-func TestTheOldBucketIsTakenOverOnceAndLeftInPlace(t *testing.T) {
+// The bucket is keyed by the feeds' addresses, which can carry an indexer's
+// key, so it goes once the table has it.
+func TestTheOldBucketIsTakenOverOnceAndThenDeleted(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "tasks.db")
 	s, err := Open(path)
 	if err != nil {
@@ -93,8 +94,8 @@ func TestTheOldBucketIsTakenOverOnceAndLeftInPlace(t *testing.T) {
 	if _, known, _ := s.FeedSeen("https://example.invalid/empty.xml"); !known {
 		t.Error("a subscription that had seeded against an empty feed would seed again")
 	}
-	if got, _ := s.UIState("feeds"); got != bucket {
-		t.Errorf("the bucket was changed to %q", got)
+	if got, _ := s.UIState("feeds"); got != "" {
+		t.Errorf("the bucket is still there: %q", got)
 	}
 
 	// Once only: what the table learns afterwards is not overwritten.
@@ -109,6 +110,57 @@ func TestTheOldBucketIsTakenOverOnceAndLeftInPlace(t *testing.T) {
 	defer s.Close()
 	if keys, _, _ := s.FeedSeen("https://example.invalid/rss.xml"); len(keys) != 3 {
 		t.Fatalf("a restart imported the bucket over the table again: %v", keys)
+	}
+}
+
+// A feed's address can carry an indexer's API key, which settings.json keeps
+// sealed, so the database knows a subscription by a digest of it alone. A
+// memory written by an older build under the address itself is taken over.
+func TestAFeedsAddressIsNotKeptInTheClear(t *testing.T) {
+	const feed = "https://indexer.example/api?t=search&r=SECRETKEY"
+	path := filepath.Join(t.TempDir(), "tasks.db")
+	s, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SetFeedSeen(feed, []string{"k1"}); err != nil {
+		t.Fatal(err)
+	}
+	const older = "https://indexer.example/api?t=tvsearch&r=OLDERKEY"
+	if _, err := s.db.Exec(`INSERT INTO `+feedSeenTable+` (url,keys) VALUES (?,?)`, older, `["k9"]`); err != nil {
+		t.Fatal(err)
+	}
+	s.Close()
+
+	s, err = Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	for u, want := range map[string]string{feed: "k1", older: "k9"} {
+		if keys, known, err := s.FeedSeen(u); err != nil || !known || !slices.Equal(keys, []string{want}) {
+			t.Errorf("%s came back as %v, %v, %v", u, keys, known, err)
+		}
+	}
+	if err := s.KeepFeedSeen([]string{feed}); err != nil {
+		t.Fatal(err)
+	}
+	if _, known, _ := s.FeedSeen(older); known {
+		t.Error("a subscription no longer configured was kept")
+	}
+	rows, err := s.db.Query(`SELECT url, keys FROM ` + feedSeenTable)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var u, keys string
+		if err := rows.Scan(&u, &keys); err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(u, "KEY") {
+			t.Errorf("the database keeps a feed's address in the clear: %s", u)
+		}
 	}
 }
 
