@@ -43,14 +43,15 @@ var userinfo = regexp.MustCompile(`^([A-Za-z][A-Za-z0-9+.-]*://)[^/?#]*@`)
 
 // secretArgs are query arguments whose value is a credential on the hosters,
 // trackers, indexers and storage services links come from: "r" is a Newznab
-// feed's API key, "tp" a tracker's passkey, and the X-Amz ones sign an S3
-// address.
+// feed's API key, "tp" a tracker's passkey, the X-Amz ones sign an S3
+// address, and the X-Plex and X-Emby ones open a media server.
 var secretArgs = map[string]bool{
 	"access_token": true, "apikey": true, "api_key": true, "auth": true, "auth_token": true,
 	"authkey": true, "key": true, "pass": true, "passkey": true, "password": true,
 	"pwd": true, "r": true, "secret": true, "sid": true, "sig": true, "signature": true,
 	"token": true, "torrent_pass": true, "tp": true,
 	"x-amz-credential": true, "x-amz-security-token": true, "x-amz-signature": true,
+	"x-emby-token": true, "x-plex-token": true,
 }
 
 // pathSecrets are services that put a credential in the path of an address:

@@ -65,6 +65,8 @@ func TestRedactTextKnowsTheCredentialsOfFeedsAndServices(t *testing.T) {
 		{"https://proxy.example/get?url=https%3A%2F%2Fu%3ANESTEDPW%40host.example%2Ff%3Fapikey%3DNESTEDKEY&page=2", "NESTEDPW", "page=2"},
 		{"https://proxy.example/get?url=https%3A%2F%2Fhost.example%2Ff%3Fapikey%3DNESTEDKEY", "NESTEDKEY", "proxy.example/get?url="},
 		{"https://proxy.example/get?to=https%253A%252F%252Fhost.example%252Ff%253Ftoken%253DTWICEKEY", "TWICEKEY", "proxy.example/get?to="},
+		{"http://plex:32400/library/sections/all/refresh?X-Plex-Token=PLEXKEY", "PLEXKEY", "plex:32400/library"},
+		{"http://jellyfin:8096/Library/Refresh?X-Emby-Token=EMBYKEY", "EMBYKEY", "jellyfin:8096/Library"},
 	} {
 		got := RedactText(c.in)
 		if strings.Contains(got, c.secret) || !strings.Contains(got, c.keep) {
