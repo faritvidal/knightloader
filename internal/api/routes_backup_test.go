@@ -228,10 +228,10 @@ func TestARestoreWantsThePasswordTypedAgain(t *testing.T) {
 	setPassword(t, b, backupPassword)
 
 	for name, archive := range map[string][]byte{"with a login": withLogin, "without a login": withoutLogin} {
-		for _, password := range []string{"", "not-it"} {
+		for password, want := range map[string]string{"": "signInAgain", "not-it": "passwordWrong"} {
 			code, body := postRestore(t, srv.URL+"/api/system/restore", archive, map[string]string{"password": password})
-			if code != http.StatusForbidden || !bytes.Contains(body, []byte("signInAgain")) {
-				t.Errorf("restoring a backup %s with password %q = %d %s, want 403 signInAgain", name, password, code, body)
+			if code != http.StatusForbidden || !bytes.Contains(body, []byte(want)) {
+				t.Errorf("restoring a backup %s with password %q = %d %s, want 403 %s", name, password, code, body, want)
 			}
 		}
 	}
