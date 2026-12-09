@@ -269,17 +269,23 @@ func dropRelayKey(a *app.App) {
 }
 
 // servesKey reports whether the relay this instance serves admits key: the
-// one its phrase group dials with, or the one of the group it left at a
-// reset.
+// one its phrase group dials with, the one of the phrase before a change while
+// that is kept for the members to follow, or the one of the group it left at
+// a reset.
 func servesKey(a *app.App, key string) bool {
 	var served []string
 	if secret := groupSecret(a); secret != nil {
 		served = append(served, federation.Domain.GroupKey(secret))
 	}
+	if previous, _ := previousPhrase(a); previous != nil {
+		served = append(served, federation.Domain.GroupKey(previous))
+	}
 	// The pairing in a fortress dials under the fortress phrase, and so do
 	// the apps of the fortress.
-	if secret := fortressSecret(a); secret != nil {
-		served = append(served, federation.Domain.GroupKey(secret), fortress.Domain.GroupKey(secret))
+	for _, secret := range [][]byte{fortressSecret(a), fortressPrevious(a)} {
+		if secret != nil {
+			served = append(served, federation.Domain.GroupKey(secret), fortress.Domain.GroupKey(secret))
+		}
 	}
 	if g, ok := retiredOf(a, time.Now()); ok {
 		served = append(served, g.Key)
