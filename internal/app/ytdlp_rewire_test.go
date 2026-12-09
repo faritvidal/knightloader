@@ -94,3 +94,21 @@ func TestJDownloadsStayWithTheirBackendWhileJDIsUnreachable(t *testing.T) {
 		t.Fatal("JD tasks go to the engine while JD does not answer")
 	}
 }
+
+// yt-dlp is a process of its own. Closing the app ends it, or it would go on
+// writing the file the next start downloads again.
+func TestClosingTheAppStopsItsYtdlpDownloads(t *testing.T) {
+	t.Setenv("KL_YTDLP", hangingYtdlpStub(t))
+	a, err := newApp(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.backendFor("ytdlp").Download("task-1", "https://media.example/watch?v=1", nil, 0)
+
+	if err := a.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if a.ytdlpRuns.Halt("task-1") {
+		t.Error("yt-dlp was still running after the app closed")
+	}
+}

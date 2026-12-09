@@ -1897,6 +1897,23 @@ func (b *Backend) Halt(taskID string) bool {
 	return true
 }
 
+// HaltAll stops every running yt-dlp, as Halt does one, and returns once all
+// of them have exited. The processes would otherwise outlive the app.
+func (b *Backend) HaltAll() {
+	b.mu.Lock()
+	runs := make([]*runState, 0, len(b.runs))
+	for _, r := range b.runs {
+		runs = append(runs, r)
+	}
+	b.mu.Unlock()
+	for _, r := range runs {
+		r.cancel()
+	}
+	for _, r := range runs {
+		<-r.ended
+	}
+}
+
 // Remove stops the task's yt-dlp and forgets the task. With deleteFiles it
 // waits for the process to exit and deletes what the task's unfinished runs
 // wrote; the file of a finished download is the app's to delete, by the path

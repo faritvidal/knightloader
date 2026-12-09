@@ -1157,6 +1157,14 @@ func (a *App) Close() error {
 	// Before the engine and the store, since a sweep in flight removes tasks
 	// from both.
 	a.wg.Wait()
+	// yt-dlp runs as a process of its own, which would go on writing a file
+	// the next start downloads again.
+	a.bmu.RLock()
+	yr := a.ytdlpRuns
+	a.bmu.RUnlock()
+	if yr != nil {
+		yr.HaltAll()
+	}
 	// Before qBittorrent, which an injection under way talks to.
 	a.stopCrossSeed()
 	a.stopQBit()
