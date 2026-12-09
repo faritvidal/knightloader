@@ -92,6 +92,7 @@ function makeChrome({ stores = { 'firefox-default': [] }, granted = [], origins 
       contains: async (p) =>
         (p.permissions ?? []).every((x) => have.permissions.has(x)) &&
         (p.origins ?? []).every((o) => have.origins.has(o) || have.origins.has('<all_urls>')),
+      getAll: async () => ({ permissions: [...have.permissions], origins: [...have.origins] }),
       remove: async (p) => {
         removed.push(p);
         (p.permissions ?? []).forEach((x) => have.permissions.delete(x));
