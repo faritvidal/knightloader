@@ -614,6 +614,34 @@ for (const granted of [true, false]) {
   }
 }
 
+// 7. A Click'n'Load submission's archive passwords reach the instance with
+//    its links, one per line as internal/cnl reads them, also from a second
+//    submission joined to the first.
+{
+  const { chrome, store } = makeChrome({ withMenus: true });
+  store.cnlEnabled = true;
+  const { ctx, error } = load(chrome);
+  if (error) fail(error);
+  else {
+    const parked = [];
+    ctx.sendToInstance = async (payload) => void parked.push(payload);
+    const handle = vm.runInContext('handleCnl', ctx);
+    await handle({ path: '/flash/add', fields: { urls: 'https://h.example/f.part1.rar', passwords: 'site.example\r\n second \n' } });
+    await handle({ path: '/flash/add', fields: { urls: 'https://h.example/f.part2.rar', password: 'older field' } });
+    if (JSON.stringify(parked[0]?.passwords) !== '["site.example","second"]') fail(`a submission's passwords are parked as ${JSON.stringify(parked[0]?.passwords)}, want ["site.example","second"]`);
+    if (JSON.stringify(parked[1]?.passwords) !== '["older field"]') fail(`the older password field is parked as ${JSON.stringify(parked[1]?.passwords)}, want ["older field"]`);
+    const joined = vm.runInContext('joinCnlBatches', ctx)(parked[0], parked[1]);
+    if (JSON.stringify(joined.passwords) !== '["site.example","second","older field"]') fail(`two joined batches carry the passwords ${JSON.stringify(joined.passwords)}`);
+
+    const bodies = [];
+    ctx.withGroup = async (work) => work({ call: async (target, method, path, body) => (bodies.push(JSON.parse(body)), { status: 200, body: '[]' }) });
+    await vm.runInContext('deliver', ctx)('inst-1', joined);
+    if (JSON.stringify(bodies[0]?.passwords) !== JSON.stringify(joined.passwords)) fail(`the instance is sent the passwords ${JSON.stringify(bodies[0]?.passwords)}, want the batch's`);
+    await vm.runInContext('deliver', ctx)('inst-1', { text: 'https://h.example/plain' });
+    if (bodies[1] && 'passwords' in bodies[1]) fail('a send without passwords still carries the field');
+  }
+}
+
 if (problems.length) {
   for (const p of problems) console.error(`✗ ${p}`);
   process.exit(1);

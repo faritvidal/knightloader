@@ -581,7 +581,8 @@ function sendLabelKey(pending) {
  */
 function joinCnlBatches(held, next) {
   const lines = [held.text, next.text].flatMap((t) => String(t ?? '').split('\n')).filter(Boolean);
-  return { ...held, text: [...new Set(lines)].join('\n'), title: held.title || next.title };
+  const passwords = [...new Set([...(held.passwords ?? []), ...(next.passwords ?? [])])];
+  return { ...held, text: [...new Set(lines)].join('\n'), title: held.title || next.title, ...(passwords.length && { passwords }) };
 }
 
 /**

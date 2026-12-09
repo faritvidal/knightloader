@@ -268,6 +268,7 @@ async function deliver(target, payload) {
           links,
           package: payload.title || '',
           origin: 'cnl',
+          ...(payload.passwords?.length && { passwords: payload.passwords }),
         }),
       ),
     );
@@ -420,7 +421,8 @@ async function handleCnl(msg) {
   // The site's `package` or `source` field names the batch; the page title
   // beats the first link's file name as a fallback.
   const title = f.package || f.source || msg.pageTitle || '';
-  await sendToInstance({ text: links.join('\n'), title }, 'cnl', msg.pageUrl);
+  const passwords = cnlPasswords(f);
+  await sendToInstance({ text: links.join('\n'), title, ...(passwords.length && { passwords }) }, 'cnl', msg.pageUrl);
 }
 
 /**
