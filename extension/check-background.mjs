@@ -691,6 +691,63 @@ for (const granted of [true, false]) {
   }
 }
 
+// 10. A parked send nobody has seen yet waits behind the next one rather than
+//     being replaced, and the popup takes the parked send in the same chain
+//     the worker parks in, so a batch parked meanwhile is not removed unseen.
+{
+  const { chrome } = makeChrome({ withMenus: true });
+  const session = {};
+  const slow = () => new Promise((r) => setTimeout(r, 3));
+  chrome.storage.session = {
+    get: async (keys) => {
+      await slow();
+      return Object.fromEntries([].concat(keys).filter((k) => k in session).map((k) => [k, structuredClone(session[k])]));
+    },
+    set: async (o) => (await slow(), Object.assign(session, structuredClone(o))),
+    remove: async (keys) => {
+      await slow();
+      for (const k of [].concat(keys)) delete session[k];
+    },
+  };
+  const badge = [];
+  chrome.action.setBadgeText = ({ text }) => badge.push(text);
+  const { ctx, error } = load(chrome);
+  if (error) fail(error);
+  else {
+    const park = vm.runInContext('park', ctx);
+    const take = (msg = {}) =>
+      new Promise((resolve) => {
+        for (const f of chrome.runtime.onMessage.listeners) f({ type: 'knightloader-take-parked', ...msg }, { url: 'chrome-extension://test/popup.html' }, resolve);
+        setTimeout(() => resolve('no answer'), 500);
+      });
+    const link = { payload: { kind: 'link', url: 'https://a.example/' }, origin: '' };
+    const cnl = (text) => ({ payload: { text, title: '' }, origin: 'cnl' });
+
+    await park(link);
+    await park(cnl('https://h.example/1'));
+    const first = await take();
+    if (first?.origin !== 'cnl') fail(`the popup first takes ${JSON.stringify(first)}, want the Click'n'Load batch parked last`);
+    await settle();
+    if (session.pendingSend?.payload?.url !== 'https://a.example/') fail("a right-clicked link parked before a Click'n'Load batch was replaced by it and lost");
+    if (badge.at(-1) !== '…') fail(`with a send still waiting after the popup took one, the badge shows ${JSON.stringify(badge.at(-1))}`);
+    const second = await take();
+    if (second?.payload?.url !== 'https://a.example/') fail(`the popup takes ${JSON.stringify(second)} second, want the right-clicked link`);
+    await settle();
+    if (session.pendingSend) fail('a taken send stays parked');
+    if (badge.at(-1) !== '') fail(`with nothing left waiting the badge shows ${JSON.stringify(badge.at(-1))}`);
+
+    await park(link);
+    if ((await take({ cnl: true })) != null || !session.pendingSend) fail('an open popup that takes only a late batch took a right-clicked link');
+    await take();
+
+    await park(cnl('https://h.example/a'));
+    const [taken] = await Promise.all([take(), park(cnl('https://h.example/b'))]);
+    const left = session.pendingSend?.payload?.text ?? '';
+    const all = new Set([...String(taken?.payload?.text ?? '').split('\n'), ...left.split('\n')].filter(Boolean));
+    if (!all.has('https://h.example/a') || !all.has('https://h.example/b')) fail(`a batch parked while the popup took the first was lost: taken ${JSON.stringify(taken?.payload?.text)}, left ${JSON.stringify(left)}`);
+  }
+}
+
 if (problems.length) {
   for (const p of problems) console.error(`✗ ${p}`);
   process.exit(1);

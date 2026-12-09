@@ -201,17 +201,43 @@ let parking = Promise.resolve();
 /**
  * Parks one send for the popup. A Click'n'Load batch that finds another still
  * parked joins it instead of replacing it. A video it replaces has its button
- * waiting, which is called off.
+ * waiting, which is called off. Any other send it replaces has not been seen
+ * yet, so it waits in parkedEarlier for the popup after this one.
  */
 function park(entry) {
   const run = parking.then(async () => {
-    const { pendingSend: held } = await chrome.storage.session.get('pendingSend');
-    const joined =
-      entry.origin === 'cnl' && held?.origin === 'cnl'
-        ? { ...entry, payload: joinCnlBatches(held.payload, entry.payload) }
-        : entry;
+    const { pendingSend: held, parkedEarlier = [] } = await chrome.storage.session.get(['pendingSend', 'parkedEarlier']);
+    if (entry.origin === 'cnl' && held?.origin === 'cnl') {
+      await chrome.storage.session.set({ pendingSend: { ...entry, payload: joinCnlBatches(held.payload, entry.payload) } });
+      return;
+    }
     if (held?.payload?.kind === 'video') answerVideoButton(held.payload, null);
-    await chrome.storage.session.set({ pendingSend: joined });
+    else if (held) parkedEarlier.unshift(held);
+    await chrome.storage.session.set({ pendingSend: entry, parkedEarlier });
+  });
+  parking = run.catch(() => {});
+  return run;
+}
+
+/**
+ * Hands the popup the parked send and clears it in the parking chain, so a
+ * batch parked between a read and a remove is not removed unseen. With `cnl`
+ * it takes only a Click'n'Load batch. A send waiting behind it moves up, and
+ * the badge goes on saying that one waits.
+ */
+function takeParked({ cnl = false } = {}) {
+  const run = parking.then(async () => {
+    const { pendingSend: held, parkedEarlier = [] } = await chrome.storage.session.get(['pendingSend', 'parkedEarlier']);
+    if (!held || (cnl && held.origin !== 'cnl')) return null;
+    const [next, ...rest] = parkedEarlier;
+    if (next) {
+      await chrome.storage.session.set({ pendingSend: next, parkedEarlier: rest });
+      flashBadge('…', '#f1c21b', 'send.waiting', true);
+    } else {
+      await chrome.storage.session.remove(['pendingSend', 'parkedEarlier']);
+      clearBadge();
+    }
+    return held;
   });
   parking = run.catch(() => {});
   return run;
@@ -308,6 +334,10 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   }
   if (msg?.type === 'knightloader-clip-refused' && fromPage) {
     void clipRefused();
+  }
+  if (msg?.type === 'knightloader-take-parked' && fromPage) {
+    void takeParked({ cnl: msg.cnl === true }).then(sendResponse, () => sendResponse(null));
+    return true;
   }
   if (msg?.type === 'knightloader-offscreen-ready' && fromPage) {
     void clipState().then(({ on }) => sendResponse({ clip: on }));
@@ -567,13 +597,23 @@ function flashBadge(mark, colour, key, sticky) {
       // A sticky mark stands for a parked send and stays until the popup takes
       // it.
       if (sticky) return;
-      // An empty title restores the manifest's default_title.
-      badgeReset = setTimeout(() => {
-        chrome.action.setBadgeText({ text: '' });
-        chrome.action.setTitle({ title: '' });
-      }, 6000);
+      badgeReset = setTimeout(clearBadge, 6000);
     } catch {
       // The action API can be missing during startup; the send itself is done.
+    }
+  });
+}
+
+/** Takes the mark off the toolbar icon. An empty title restores the
+ *  manifest's default_title. */
+function clearBadge() {
+  void languageLoaded.then(() => {
+    clearTimeout(badgeReset);
+    try {
+      chrome.action.setBadgeText({ text: '' });
+      chrome.action.setTitle({ title: '' });
+    } catch {
+      // The action API can be missing during startup.
     }
   });
 }
