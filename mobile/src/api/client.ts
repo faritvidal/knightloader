@@ -100,7 +100,7 @@ async function relayRequest(
 ): Promise<RelayProxyResult> {
   const client = await relayClientOf(conn, frameKey);
   const body = typeof init?.body === 'string' ? init.body : undefined;
-  const r = await client.proxy(conn.instanceId, init?.method ?? 'GET', path, body);
+  const r = await client.proxy(conn.instanceId, init?.method ?? 'GET', path, body, init?.signal ?? undefined);
   // A transport failure or an answer the instance did not sign throws out of
   // proxy() and never reaches here, so anything with a status is the
   // instance's own answer.

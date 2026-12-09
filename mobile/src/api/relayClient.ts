@@ -232,10 +232,21 @@ export class RelayClient {
    * client's Proxy. An answer counts only signed by the key target's id is
    * made from: anybody holding the words can seal one, a "removed" that makes
    * this phone leave its group included, but only the target can sign it.
+   * An aborted signal fails the call at once and leaves the socket alone.
    */
-  async proxy(target: string, method: string, path: string, body?: string): Promise<RelayProxyResult> {
-    if (!this.open) await this.waitForConnection();
+  async proxy(
+    target: string,
+    method: string,
+    path: string,
+    body?: string,
+    signal?: AbortSignal,
+  ): Promise<RelayProxyResult> {
+    if (!this.open && !signal?.aborted) await this.waitForConnection();
     return new Promise<RelayProxyResult>((resolve, reject) => {
+      if (signal?.aborted) {
+        reject(new Error('relay: the call was given up'));
+        return;
+      }
       if (!this.open || !this.socket) {
         reject(new Error('relay: not connected'));
         return;
@@ -271,6 +282,16 @@ export class RelayClient {
         of: 0,
       };
       this.pending.set(requestId, pending);
+      signal?.addEventListener(
+        'abort',
+        () => {
+          if (this.pending.get(requestId) !== pending) return;
+          this.pending.delete(requestId);
+          clearTimeout(pending.timer);
+          reject(new Error('relay: the call was given up'));
+        },
+        { once: true },
+      );
 
       try {
         // Everything except the two routing fields goes inside the seal, so
