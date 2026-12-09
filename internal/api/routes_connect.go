@@ -555,9 +555,12 @@ func enterGroup(a *app.App, secret []byte) error {
 			return err
 		}
 		// The member key belongs to one group, so a group entered again is
-		// entered under a new key, which the members pin as a new device.
-		if err := a.Accounts.Set(federation.MemberAccount, ""); err != nil {
-			return err
+		// entered under a new key, which the members pin as a new device. In
+		// a fortress the key is also the instance's place there, which stays.
+		if fortressSecret(a) == nil {
+			if err := a.Accounts.Set(federation.MemberAccount, ""); err != nil {
+				return err
+			}
 		}
 		if err := a.Accounts.Set(federation.GroupAccount, ""); err != nil {
 			return err

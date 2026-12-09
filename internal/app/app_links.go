@@ -1707,30 +1707,46 @@ func (a *App) addLinksWithPasswords(urls []string, pkg string, passwords []strin
 		log.Printf("could not apply the supplied archive password: %v", err)
 	}
 	if len(passwords) > 1 {
-		a.rememberPasswords(passwords)
+		a.rememberPasswords(passwords, true)
 	}
 	return created
 }
 
-// rememberPasswords adds a submission's passwords to the global list, so later
-// archives from the same source can be opened.
-func (a *App) rememberPasswords(passwords []string) {
-	cfg := a.Settings.Get()
-	known := map[string]bool{}
-	for _, p := range cfg.ArchivePasswords {
-		known[p] = true
-	}
-	added := false
-	for _, p := range passwords {
-		if p = strings.TrimSpace(p); p != "" && !known[p] {
-			cfg.ArchivePasswords = append(cfg.ArchivePasswords, p)
+// Any page can post a submission to the Click'n'Load listener, and every
+// archive is tried with every password on the global list, so a submission
+// adds a few short ones and stops adding once the list is long.
+const (
+	maxSubmittedPasswords   = 5
+	maxSubmittedPasswordLen = 128
+	maxArchivePasswords     = 50
+)
+
+// rememberPasswords adds passwords to the global list, so later archives from
+// the same source can be opened. submitted bounds what a submission adds.
+func (a *App) rememberPasswords(passwords []string, submitted bool) {
+	_, err := a.Settings.Update(func(cfg *settings.Settings) bool {
+		known := map[string]bool{}
+		for _, p := range cfg.ArchivePasswords {
 			known[p] = true
-			added = true
 		}
-	}
-	if added {
-		if _, err := a.Settings.Set(cfg); err != nil {
-			log.Printf("could not store the passwords a submission brought along: %v", err)
+		list := slices.Clone(cfg.ArchivePasswords)
+		added := 0
+		for _, p := range passwords {
+			p = strings.TrimSpace(p)
+			if p == "" || known[p] {
+				continue
+			}
+			if submitted && (len(p) > maxSubmittedPasswordLen || added == maxSubmittedPasswords || len(list) >= maxArchivePasswords) {
+				continue
+			}
+			list = append(list, p)
+			known[p] = true
+			added++
 		}
+		cfg.ArchivePasswords = list
+		return added > 0
+	})
+	if err != nil {
+		log.Printf("could not store the passwords a submission brought along: %v", err)
 	}
 }

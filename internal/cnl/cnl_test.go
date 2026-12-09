@@ -574,3 +574,18 @@ func TestFlashAddKeepsOwnServerLinks(t *testing.T) {
 		t.Errorf("the adder got %q, want %q", got, want)
 	}
 }
+
+func TestAddCryptedV1WhileAnotherOpensAnswersTooManyRequests(t *testing.T) {
+	rec := &recorder{containerErr: ErrBusy}
+	ts := httptest.NewServer(New(rec).handler())
+	t.Cleanup(ts.Close)
+
+	resp, err := ts.Client().PostForm(ts.URL+"/flash/addcrypted", url.Values{"crypted": {"c3JzYQ=="}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusTooManyRequests {
+		t.Errorf("status = %d, want 429", resp.StatusCode)
+	}
+}

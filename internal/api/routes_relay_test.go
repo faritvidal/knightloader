@@ -215,6 +215,20 @@ func TestRelayConnectsAndProxiesBothDirections(t *testing.T) {
 	sibling := fixedSibling(t, relaySrv.URL, secret, "sibling")
 
 	// Both sides connect and announce asynchronously.
+	waitForMember(t, a, siblingID)
+
+	selfID := groupID(a)
+	if _, _, err := a.Federation.Proxy(context.Background(), siblingID, http.MethodGet, "/api/tasks", nil); err == nil {
+		t.Fatal("the sibling's answer was taken before the sibling was approved here")
+	}
+	if _, status, err := sibling.Proxy(context.Background(), selfID, http.MethodGet, "/api/tasks", nil); err != nil || status != http.StatusForbidden {
+		t.Fatalf("the sibling before it was approved = %d %v, want 403", status, err)
+	}
+	if err := a.Federation.Group().Approve(siblingID); err != nil {
+		t.Fatal(err)
+	}
+
+	// Listed once it is approved.
 	var list []struct {
 		Name        string `json:"name"`
 		DisplayName string `json:"displayName"`
@@ -234,17 +248,6 @@ func TestRelayConnectsAndProxiesBothDirections(t *testing.T) {
 	// A member's Name is its id; the announced name is DisplayName.
 	if len(list) != 1 || list[0].Name != siblingID || list[0].DisplayName != "Sibling" || list[0].RelayID != siblingID {
 		t.Fatalf("GET /api/instances = %+v, want the sibling visible through the relay", list)
-	}
-
-	selfID := groupID(a)
-	if _, _, err := a.Federation.Proxy(context.Background(), siblingID, http.MethodGet, "/api/tasks", nil); err == nil {
-		t.Fatal("the sibling's answer was taken before the sibling was approved here")
-	}
-	if _, status, err := sibling.Proxy(context.Background(), selfID, http.MethodGet, "/api/tasks", nil); err != nil || status != http.StatusForbidden {
-		t.Fatalf("the sibling before it was approved = %d %v, want 403", status, err)
-	}
-	if err := a.Federation.Group().Approve(siblingID); err != nil {
-		t.Fatal(err)
 	}
 
 	// Outbound, addressed by the sibling's id.
@@ -507,6 +510,7 @@ func TestServingARelayFromInsideAnInstance(t *testing.T) {
 	}
 
 	fixedSibling(t, srv.URL, secret, "sibling")
+	approve(t, a, "sibling", member.KindInstance)
 
 	var list []struct {
 		Name        string `json:"name"`
@@ -528,7 +532,6 @@ func TestServingARelayFromInsideAnInstance(t *testing.T) {
 		t.Fatalf("GET /api/instances = %+v, want the sibling visible through the relay this instance is serving", list)
 	}
 
-	approve(t, a, "sibling", member.KindInstance)
 	body, status, err := a.Federation.Proxy(context.Background(), siblingID, http.MethodGet, "/api/tasks", nil)
 	if err != nil {
 		t.Fatalf("proxy to the sibling through our own relay: %v", err)
@@ -611,11 +614,11 @@ func TestAServedRelayAdmitsTheInstancesPhraseGroup(t *testing.T) {
 	deadline := time.Now().Add(5 * time.Second)
 	for {
 		_, cfg := getRelayConfig(t, srv.URL)
-		if cfg.ServeClients == 2 && len(a.Federation.List()) == 1 {
+		if cfg.ServeClients == 2 && len(a.Federation.GroupMembers()) == 1 {
 			return
 		}
 		if time.Now().After(deadline) {
-			t.Fatalf("config = %+v, members %+v; want this instance and the other member both on the relay it serves", cfg, a.Federation.List())
+			t.Fatalf("config = %+v, members %+v; want this instance and the other member both on the relay it serves", cfg, a.Federation.GroupMembers())
 		}
 		time.Sleep(20 * time.Millisecond)
 	}

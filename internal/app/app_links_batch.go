@@ -234,7 +234,7 @@ func (a *App) AddLinkBatch(urls []string, pkg string, origin core.Origin, opts L
 		}
 	}
 	if password != "" {
-		a.rememberPasswords([]string{password})
+		a.rememberPasswords([]string{password}, false)
 	}
 	// Last, so the batch's own folder is on the tasks before a confirm can
 	// start one. Nobody is there to answer a question the confirm policy asks.

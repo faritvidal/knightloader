@@ -1,6 +1,7 @@
 package api
 
 import (
+	"bytes"
 	"context"
 	"crypto/ed25519"
 	"encoding/json"
@@ -166,5 +167,44 @@ func TestTheAccountThatSetSomethingUpIsNoted(t *testing.T) {
 	}
 	if got := a.Federation.ApprovedBy(who.Account); !slices.Contains(got, id) {
 		t.Errorf("the account let in %v, want the phone", got)
+	}
+}
+
+// In a fortress the pairing lives under the fortress phrase, so a reset ends
+// it there: every phone, browser and instance is approved again before it
+// acts, while the instance stays in the fortress as the member it was.
+func TestAResetInAFortressEndsThePairingThere(t *testing.T) {
+	t.Parallel()
+	srv, a := testServer(t)
+	defer srv.Close()
+	ownRelay(t, a, srv.URL)
+	phraseGroup(t, a)
+	applyRelay(a)
+	_, words := newWords(t)
+	if code, raw := postJSON(t, http.MethodPost, srv.URL+"/api/fortress/join", map[string]string{"phrase": words}); code != http.StatusOK {
+		t.Fatalf("join answered %d: %s", code, raw)
+	}
+	approve(t, a, "phone", member.KindMobile)
+	phone := idAs("phone", member.KindMobile)
+	if !a.Federation.StillMember(phone) {
+		t.Fatal("the phone is not in the pairing before the reset")
+	}
+	fortress := fortressSecret(a)
+	id := groupID(a)
+
+	if err := signInEnded(a)(context.Background(), "", signin.EndReset); err != nil {
+		t.Fatal(err)
+	}
+	if a.Federation.StillMember(phone) {
+		t.Error("the phone paired before the reset still acts in the fortress")
+	}
+	if !bytes.Equal(fortressSecret(a), fortress) {
+		t.Error("a reset changed the fortress phrase")
+	}
+	if groupID(a) != id {
+		t.Error("a reset brought the instance back to its fortress as a stranger")
+	}
+	if groupSecret(a) != nil {
+		t.Error("the group on the old phrase is still open after the reset")
 	}
 }

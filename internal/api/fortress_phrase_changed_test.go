@@ -228,6 +228,10 @@ func TestAnInstanceWhoseContactsMovedAsksForTheNewWordsAndStaysTheSameMember(t *
 	if !bytes.Equal(fortressSecret(a), next) {
 		t.Error("KnightLoader does not keep the new phrase")
 	}
+	// The members took this instance long ago, so the pairing moves on.
+	if g := fortressOf(a); g == nil || !g.taken() {
+		t.Error("the fortress on the new words holds the pairing back as if it waited to be taken")
+	}
 	waitFor(t, "the plugin to meet KnightLoader under the new phrase", func() bool { return pluginMeets(p, a) })
 	if v := phraseChangedOn(t, srv.URL); !v.Joined || v.PhraseChanged {
 		t.Errorf("after the new words the fortress reads %+v", v)

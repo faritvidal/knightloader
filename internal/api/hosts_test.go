@@ -2,8 +2,13 @@ package api
 
 import (
 	"net/http"
+	"net/http/httptest"
+	"os"
+	"slices"
 	"strings"
 	"testing"
+
+	"github.com/junkerderprovinz/parleyport/kit/relay"
 
 	"github.com/junkerderprovinz/knightloader/internal/apitoken"
 )
@@ -132,5 +137,39 @@ func TestATokenPassesOnAnyName(t *testing.T) {
 	wrong := map[string]string{"Authorization": "Bearer not-a-token"}
 	if code := requestOn(t, srv.URL, http.MethodGet, "/api/tasks", "kl.dyndns.example", "", wrong); code != http.StatusUnauthorized {
 		t.Errorf("GET /api/tasks with a made-up token on an unlisted domain answered %d, want 401", code)
+	}
+}
+
+// The Host header of a relay connection comes from whoever opens it, which
+// may be another relay passing a member's proof on under its own name, so the
+// relay goes only by the names of this machine and the ones the owner set.
+func TestTheServedRelayGoesOnlyByThisMachinesNames(t *testing.T) {
+	t.Parallel()
+	a := testApp(t)
+	cfg := a.Settings.Get()
+	cfg.KnownDomains = []string{"https://kl.example.com/kl"}
+	cfg.RelayURL = "ws://192.168.20.11:8760"
+	if _, err := a.Settings.Set(cfg); err != nil {
+		t.Fatal(err)
+	}
+	machine, err := os.Hostname()
+	if err != nil {
+		t.Fatal(err)
+	}
+	names := func(host string) []string {
+		r := httptest.NewRequest(http.MethodGet, "/relay/connect", nil)
+		r.Host = host
+		return relayNames(a, r)
+	}
+
+	for _, host := range []string{"127.0.0.1:8749", "[::1]:8749", "localhost:8749", machine + ":8749", "192.168.20.11:8760", "kl.example.com"} {
+		if want := relay.RelayHost(host); !slices.Contains(names(host), want) {
+			t.Errorf("reached as %s the relay goes by %v, want %s among them", host, names(host), want)
+		}
+	}
+	for _, host := range []string{"203.0.113.9:8749", "otherrelay:8749", "otherrelay.lan", "otherrelay.local:8749"} {
+		if got := names(host); slices.Contains(got, relay.RelayHost(host)) {
+			t.Errorf("reached as %s the relay goes by %v, which another relay could name", host, got)
+		}
 	}
 }

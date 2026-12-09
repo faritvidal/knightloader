@@ -8,9 +8,11 @@ package app
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
+	"github.com/junkerderprovinz/knightloader/internal/cnl"
 	"github.com/junkerderprovinz/knightloader/internal/resolver"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/jd"
 )
@@ -139,4 +141,58 @@ func TestAddContainerCnLRecordsABackendFailure(t *testing.T) {
 	if len(a.Tasks()) != 0 {
 		t.Errorf("tasks = %d, want 0; a backend failure must not stage anything", len(a.Tasks()))
 	}
+}
+
+// Any page may post a container, so a magnet in it stays out of the list as
+// it does from a plain Click'n'Load submission.
+func TestAddContainerCnLLeavesOutMagnets(t *testing.T) {
+	a := newCrawlApp(t, false)
+	a.bmu.Lock()
+	a.jd = &stubCryptedV1Backend{links: []resolver.Result{
+		{DirectURL: "magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567", Name: "shared"},
+		{DirectURL: "https://host.example/kept.bin", Name: "kept.bin"},
+	}}
+	a.bmu.Unlock()
+
+	if err := a.AddContainerCnL([]byte("payload"), "pkg"); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "the container's links reaching the list", func() bool { return len(a.Tasks()) > 0 })
+	for _, task := range a.Tasks() {
+		if strings.HasPrefix(task.URL, "magnet:") {
+			t.Errorf("a magnet from a posted container was staged: %s", task.URL)
+		}
+	}
+}
+
+// blockingCryptedV1Backend holds every container until release closes.
+type blockingCryptedV1Backend struct {
+	stubCryptedV1Backend
+	release chan struct{}
+}
+
+func (b *blockingCryptedV1Backend) AddCryptedV1(ctx context.Context, data []byte, pkg string, d time.Duration) ([]resolver.Result, error) {
+	<-b.release
+	return b.stubCryptedV1Backend.AddCryptedV1(ctx, data, pkg, d)
+}
+
+// A page could post containers in a loop, each costing a request to a
+// service, so one is opened at a time and the others are turned away.
+func TestAddContainerCnLOpensOneContainerAtATime(t *testing.T) {
+	a := newCrawlApp(t, false)
+	b := &blockingCryptedV1Backend{release: make(chan struct{})}
+	a.bmu.Lock()
+	a.jd = b
+	a.bmu.Unlock()
+
+	if err := a.AddContainerCnL([]byte("first"), "pkg"); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.AddContainerCnL([]byte("second"), "pkg"); !errors.Is(err, cnl.ErrBusy) {
+		t.Errorf("a second container while the first is open answered %v, want cnl.ErrBusy", err)
+	}
+	close(b.release)
+	waitFor(t, "the first container to be done", func() bool {
+		return a.AddContainerCnL([]byte("third"), "pkg") == nil
+	})
 }

@@ -43,9 +43,9 @@ func (f *fakeGroup) Close() error {
 	return nil
 }
 
-// onRelay is an instance of the group the relay reaches.
+// onRelay is an approved instance of the group the relay reaches.
 func onRelay(id, name string) group.Member {
-	return group.Member{ID: id, Kind: member.KindInstance, Name: name, Relay: true}
+	return group.Member{ID: id, Kind: member.KindInstance, Name: name, Relay: true, State: group.StateApproved}
 }
 
 // Member ids in the shape instances mint them, the only one a member is
@@ -109,7 +109,7 @@ func TestAMemberCarriesTheAddressAndDeploymentItAnnounced(t *testing.T) {
 	m := newManager(t)
 	nas := onRelay(nasID, "NAS")
 	nas.Address, nas.Deployment = "https://kl.example.org", "container"
-	laptop := group.Member{ID: laptopID, Kind: member.KindInstance, Name: "Laptop", Deployment: "desktop", Direct: true}
+	laptop := group.Member{ID: laptopID, Kind: member.KindInstance, Name: "Laptop", Deployment: "desktop", Direct: true, State: group.StateApproved}
 	m.SetGroup(&fakeGroup{members: []group.Member{nas, laptop}})
 	addresses, deployments := map[string]string{}, map[string]string{}
 	for _, in := range m.List() {
@@ -297,5 +297,29 @@ func TestAMemberIsListedOnlyUnderAnInstanceID(t *testing.T) {
 	}
 	if len(got) != 2 || !got[nasID] || !got[bravoID] {
 		t.Fatalf("listed %v, want only the two members whose ids are shaped like an instance's", got)
+	}
+}
+
+// Whoever holds the words shows up in the group before the owner approves it,
+// and a call to it would hand it whatever the call carries.
+func TestAnInstanceNotApprovedIsNoPlaceToGo(t *testing.T) {
+	m := newManager(t)
+	pending := onRelay(nasID, "NAS")
+	pending.State = group.StatePending
+	unknown := onRelay(laptopID, "Laptop")
+	unknown.State = group.StateUnknown
+	g := &fakeGroup{members: []group.Member{pending, unknown, onRelay(bravoID, "Attic")}}
+	m.SetGroup(g)
+
+	if list := m.List(); len(list) != 1 || list[0].Name != bravoID {
+		t.Errorf("listed %+v, want only the approved instance", list)
+	}
+	for _, id := range []string{nasID, laptopID} {
+		if _, code, err := m.Proxy(context.Background(), id, http.MethodPost, "/api/links", []byte(`{"links":"x"}`)); err == nil || code != http.StatusNotFound {
+			t.Errorf("a call to %s answered %d %v, want a 404", id, code, err)
+		}
+	}
+	if g.target != "" {
+		t.Errorf("the group was called on %s, which nobody approved", g.target)
 	}
 }

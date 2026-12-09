@@ -253,7 +253,11 @@ func signInEnded(a *app.App) func(context.Context, string, signin.Ending) error 
 			}
 		}
 		if what == signin.EndReset {
-			if _, err := renewGroup(a); err != nil {
+			if fortressSecret(a) != nil {
+				if err := endFortressPairing(a); err != nil {
+					log.Printf("signin: after the reset, ending the pairing in the fortress: %v", err)
+				}
+			} else if _, err := renewGroup(a); err != nil {
 				log.Printf("signin: after the reset, leaving the pairing group: %v", err)
 			}
 		}

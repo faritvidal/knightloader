@@ -14,6 +14,8 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"net"
+	"net/netip"
 	"net/url"
 	"os"
 	"os/exec"
@@ -68,11 +70,13 @@ type Config struct {
 	// window.
 	Session func(site sitelogin.Site, jar string) any
 
-	start  func(ctx context.Context, args []string) (transport, func(), error)
-	lookup func(context.Context, string) httpx.Scope
-	now    func() time.Time
-	every  time.Duration
-	args   []string
+	start   func(ctx context.Context, args []string) (transport, func(), error)
+	lookup  func(context.Context, string) httpx.Scope
+	resolve func(ctx context.Context, host string) ([]netip.Addr, error)
+	connect func(ctx context.Context, network, address string) (net.Conn, error)
+	now     func() time.Time
+	every   time.Duration
+	args    []string
 }
 
 // Manager runs one sign-in window at a time.
@@ -96,6 +100,14 @@ func NewManager(ctx context.Context, cfg Config) *Manager {
 	}
 	if cfg.lookup == nil {
 		cfg.lookup = httpx.ScopeOfHost
+	}
+	if cfg.resolve == nil {
+		cfg.resolve = func(ctx context.Context, host string) ([]netip.Addr, error) {
+			return net.DefaultResolver.LookupNetIP(ctx, "ip", host)
+		}
+	}
+	if cfg.connect == nil {
+		cfg.connect = (&net.Dialer{Timeout: 30 * time.Second, KeepAlive: 30 * time.Second}).DialContext
 	}
 	if cfg.now == nil {
 		cfg.now = time.Now
@@ -275,16 +287,29 @@ func (m *Manager) start(ctx context.Context, site sitelogin.Site, vp viewport) (
 	for _, name := range []string{"SingletonLock", "SingletonSocket", "SingletonCookie"} {
 		_ = os.Remove(filepath.Join(m.cfg.Profile, name))
 	}
-	tr, kill, err := m.cfg.start(m.ctx, m.switches())
+	out, err := startEgress(m.cfg.resolve, m.cfg.connect)
 	if err != nil {
 		return nil, err
+	}
+	// Chromium connects to loopback directly unless told otherwise, and
+	// WebRTC would send its UDP past the proxy.
+	args := append(m.switches(), "--proxy-server="+out.url(), "--proxy-bypass-list=<-loopback>",
+		"--force-webrtc-ip-handling-policy=disable_non_proxied_udp")
+	tr, kill, err := m.cfg.start(m.ctx, args)
+	if err != nil {
+		out.close()
+		return nil, err
+	}
+	stop := func() {
+		kill()
+		out.close()
 	}
 	s := &session{
 		m:         m,
 		site:      site,
 		guard:     newGuard(site, m.cfg.lookup),
 		c:         newClient(tr),
-		kill:      kill,
+		kill:      stop,
 		vp:        vp,
 		lastInput: m.cfg.now(),
 		ready:     make(chan struct{}),

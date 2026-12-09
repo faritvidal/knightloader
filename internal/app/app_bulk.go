@@ -17,6 +17,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/junkerderprovinz/knightloader/internal/cnl"
 	"github.com/junkerderprovinz/knightloader/internal/container"
 	"github.com/junkerderprovinz/knightloader/internal/core"
 	"github.com/junkerderprovinz/knightloader/internal/extract"
@@ -495,15 +496,30 @@ func (a *App) CryptedV1BackendConfigured() bool {
 // AddContainerCnL implements the Click'n'Load listener's ContainerAdder. The
 // "crypted" field is a DLC: JDownloader itself writes it to a temporary .dlc
 // (ExternInterfaceImpl#addcrypted). A build with the DLC key opens it here,
-// and the JD backend, which takes the bytes inline, is the fallback.
+// and the JD backend, which takes the bytes inline, is the fallback. Any page
+// may post one, and opening it costs a request to a service, so one is opened
+// at a time and cnl.ErrBusy turns the others away.
 func (a *App) AddContainerCnL(data []byte, pkg string) error {
 	if len(data) == 0 {
 		return errors.New("no crypted content")
 	}
-	if container.CanOpenDLC() && container.ValidateDLC(data) == nil {
-		a.spawn(func() {
+	opensHere := container.CanOpenDLC() && container.ValidateDLC(data) == nil
+	var adder cryptedV1Adder
+	if !opensHere {
+		var err error
+		if adder, err = a.cryptedV1Backend(); err != nil {
+			return err
+		}
+	}
+	if !a.cnlContainer.CompareAndSwap(false, true) {
+		return cnl.ErrBusy
+	}
+	a.spawn(func() {
+		defer a.cnlContainer.Store(false)
+		if opensHere {
 			links, err := container.OpenDLC(a.ctx, data)
 			if err == nil {
+				links = slices.DeleteFunc(links, isMagnet)
 				created := a.AddLinksFrom(links, pkg, OriginCnL)
 				log.Printf("addcrypted (v1): opened here, %d links, %d staged", len(links), len(created))
 				return
@@ -512,21 +528,21 @@ func (a *App) AddContainerCnL(data []byte, pkg string) error {
 				return
 			}
 			log.Printf("addcrypted (v1): handing it to JDownloader: %v", err)
-			adder, err := a.cryptedV1Backend()
-			if err != nil {
+			if adder, err = a.cryptedV1Backend(); err != nil {
 				a.cryptedV1Failed(err)
 				return
 			}
-			a.crawlCryptedV1(adder, data, pkg)
-		})
-		return nil
-	}
-	adder, err := a.cryptedV1Backend()
-	if err != nil {
-		return err
-	}
-	a.spawn(func() { a.crawlCryptedV1(adder, data, pkg) })
+		}
+		a.crawlCryptedV1(adder, data, pkg)
+	})
 	return nil
+}
+
+// isMagnet reports whether link is a magnet, which a container posted through
+// Click'n'Load may not bring in: a torrent would go on to share what it
+// fetched, as the listener says of a plain submission.
+func isMagnet(link string) bool {
+	return strings.HasPrefix(strings.ToLower(strings.TrimSpace(link)), "magnet:")
 }
 
 func (a *App) cryptedV1Backend() (cryptedV1Adder, error) {
@@ -546,6 +562,7 @@ func (a *App) crawlCryptedV1(adder cryptedV1Adder, data []byte, pkg string) {
 		a.cryptedV1Failed(err)
 		return
 	}
+	links = slices.DeleteFunc(links, func(r resolver.Result) bool { return isMagnet(r.DirectURL) })
 	created := a.AddResolvedLinksFrom(links, pkg, OriginCnL)
 	log.Printf("addcrypted (v1): %d links, %d staged", len(links), len(created))
 }
