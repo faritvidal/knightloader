@@ -103,10 +103,10 @@ const (
 
 var shChangeNotify = windows.NewLazySystemDLL("shell32.dll").NewProc("SHChangeNotify")
 
-// iconChanged tells Explorer that the program at path was replaced. Without it
+// IconChanged tells Explorer that the program at path was replaced. Without it
 // Windows keeps the old program's icon in its cache, so a pinned or Start menu
 // shortcut goes on showing it after an update.
-var iconChanged = func(path string) {
+var IconChanged = func(path string) {
 	p, err := windows.UTF16PtrFromString(path)
 	if err != nil {
 		return

@@ -159,6 +159,11 @@ func (up *updater) follow(ctx context.Context) {
 		case <-tick.C:
 		}
 		if v := installedVersion(); update.Newer(v, buildinfo.Version) {
+			// The task's own notice stays in the session it runs in, so
+			// Explorer here would go on showing the old program's icon.
+			if exe, err := os.Executable(); err == nil {
+				update.IconChanged(exe)
+			}
 			up.waiting(v)
 			return
 		}

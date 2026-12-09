@@ -443,3 +443,27 @@ func TestTheVersionCardCanAskDuringAnUpdate(t *testing.T) {
 		}
 	}
 }
+
+// The scheduled task runs in a session of its own, where Explorer does not
+// hear that the program changed, so the window tells it.
+func TestTheWindowTellsTheShellAboutAVersionTheTaskPutInPlace(t *testing.T) {
+	srv := fakeGitHub(t, "v1.4.0", nil, "")
+	up, installed := testUpdater(t, srv)
+	prevEvery, prevVersion, prevIcon := followEvery, buildinfo.Version, update.IconChanged
+	t.Cleanup(func() { followEvery, buildinfo.Version, update.IconChanged = prevEvery, prevVersion, prevIcon })
+	followEvery, buildinfo.Version = time.Millisecond, "v1.3.0"
+	var told []string
+	update.IconChanged = func(path string) { told = append(told, path) }
+	*installed = "1.4.0"
+
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	up.follow(ctx)
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(told) != 1 || told[0] != exe {
+		t.Errorf("the shell was told about %q, want the program %q", told, exe)
+	}
+}

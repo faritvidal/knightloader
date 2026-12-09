@@ -477,9 +477,9 @@ func TestTheReleasePublishesTheUnversionedFilesWithTheirChecksums(t *testing.T) 
 
 func TestAnUpdateTellsTheShellTheProgramChanged(t *testing.T) {
 	var told []string
-	was := iconChanged
-	iconChanged = func(path string) { told = append(told, path) }
-	t.Cleanup(func() { iconChanged = was })
+	was := IconChanged
+	IconChanged = func(path string) { told = append(told, path) }
+	t.Cleanup(func() { IconChanged = was })
 
 	u := newUpdater(t, serve(t, release(t, "v1.4.0").withSums(keep)), "v1.3.0")
 	ctx := context.Background()
