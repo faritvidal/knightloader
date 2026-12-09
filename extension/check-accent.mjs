@@ -138,10 +138,34 @@ function page(ua, { stored = {}, system = 'rgb(224, 56, 62)', instance } = {}) {
 }
 
 {
-  const { ctx } = page(FIREFOX, { stored: { accent: 'system', accentSlotChosen: 2 } });
+  const { ctx } = page(FIREFOX, { stored: { accent: 'system' } });
   const a = await ctx.readAppearance();
   check(`the word system survives a read, got ${a.accent}`, a.accent === 'system');
-  check('the word is never filed as a mixed colour', Object.values(a.accentCustoms).every((v) => v !== 'system'));
+}
+
+{
+  // The accent and ground tone rows are GlimStone's AccentChoice and
+  // ToneChoice: fixed presets, the system colour before them where the browser
+  // gives one, and one swatch of one's own after them.
+  const { ctx } = page(CHROME);
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  const presets = ['#FCC419', '#1D99F3', '#6FDC8C', '#FF8389', '#BE95FF', '#FF832B', '#3DDBD9', '#FF7EB6'];
+  const accents = vm.runInContext('ACCENTS', ctx);
+  check("the presets are GlimStone's eight, Magenta last", same(accents.map((a) => a.hex), presets) && accents[7].name === 'Magenta');
+  check('without a system colour the accent row is the presets', same(ctx.accentChoices(undefined), presets));
+  check('with a system colour the wand comes first', same(ctx.accentChoices('#E0383E'), ['system', ...presets]));
+  check('an untouched accent checks Sunflower', ctx.accentChecked('', undefined) === 0);
+  check('a preset is checked whatever its case', ctx.accentChecked('#1d99f3', undefined) === 1 && ctx.accentChecked('#1D99F3', '#E0383E') === 2);
+  check('the system word checks the wand', ctx.accentChecked('system', '#E0383E') === 0);
+  check('an own colour checks no preset', ctx.accentChecked('#123456', undefined) === -1);
+  check('an own colour is the own swatch, a preset is not', ctx.ownColour('#ABCDEF') === '#abcdef' && ctx.ownColour('#1D99F3') === undefined && ctx.ownColour('system') === undefined);
+  check('the tone row follows the accent first, then the presets', same(ctx.toneChoices(), ['', ...presets]));
+  check('an untouched tone checks the accent', ctx.toneChecked('') === 0 && ctx.toneChecked(undefined) === 0);
+  check('a preset tone is checked', ctx.toneChecked('#fcc419') === 1);
+  check('an own tone checks no preset', ctx.toneChecked('#123456') === -1);
+  check('the arrows go round the row', ctx.hueChoiceStep('ArrowRight', 8, 9, false) === 0 && ctx.hueChoiceStep('ArrowLeft', 0, 9, false) === 8);
+  check('right to left turns the arrows round', ctx.hueChoiceStep('ArrowRight', 0, 9, true) === 8 && ctx.hueChoiceStep('ArrowDown', 0, 9, true) === 1);
+  check('other keys leave the row alone', ctx.hueChoiceStep('Enter', 3, 9, false) === undefined);
 }
 
 {

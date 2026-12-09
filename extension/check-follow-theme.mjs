@@ -1,7 +1,8 @@
 // While the extension follows the default instance, its pages show the
 // instance's light or dark, not a copy taken when following was switched on.
-// The light, the glyph style and the layout come along the same way, and the
-// local ones wait in the stash until following is switched off.
+// The light, the glyph style, the layout and the ground tone with its strength
+// come along the same way, and the local ones wait in the stash until
+// following is switched off.
 //
 // The look is stored, so no page waits on the relay before painting. A copy
 // that is never taken again keeps whatever the instance held then: no theme at
@@ -30,12 +31,13 @@ const fail = (why) => problems.push(why);
  *  with `instance`, and the browser preferring light. */
 function page(stored, instance) {
   const attrs = {};
+  const props = {};
   const storage = structuredClone(stored);
   const asked = [];
   const ctx = vm.createContext({
     document: {
       documentElement: {
-        style: { setProperty() {}, removeProperty() {} },
+        style: { setProperty: (k, v) => (props[k] = v), removeProperty: (k) => delete props[k] },
         setAttribute: (k, v) => (attrs[k] = v),
         removeAttribute: (k) => delete attrs[k],
         getAttribute: (k) => attrs[k] ?? null,
@@ -67,7 +69,7 @@ function page(stored, instance) {
       }),
   });
   vm.runInContext(read('src', 'appearance.js'), ctx, { filename: 'appearance.js' });
-  return { ctx, attrs, asked };
+  return { ctx, attrs, props, asked };
 }
 
 const LOOK = { accent: '', shape: 'soft', rainbow: false };
@@ -145,13 +147,58 @@ for (const { what, stored, instance, want } of cases) {
 }
 
 {
+  const { ctx, attrs, props } = page(
+    { followInstance: true, tone: '', toneStrength: 'neutral' },
+    { ...LOOK, tone: '#1D99F3', toneStrength: 'strong' },
+  );
+  await ctx.applyAppearance();
+  await ctx.refreshFollowedLook();
+  if (attrs['data-tone'] !== 'strong' || props['--tone'] !== '#1D99F3') {
+    fail(`following: the instance says a blue tone at strong but the page shows ${props['--tone'] ?? 'the accent'} at ${attrs['data-tone']}`);
+  }
+  const a = await ctx.readAppearance();
+  if (a.tone !== '#1D99F3' || a.toneStrength !== 'strong') {
+    fail(`following: the stored copy holds the tone ${a.tone || 'of the accent'} at ${a.toneStrength}, so the next page paints the old one first`);
+  }
+}
+
+{
+  const { ctx, attrs, props } = page({ followInstance: true, tone: '#3DDBD9', toneStrength: 'strong' }, LOOK);
+  await ctx.applyAppearance();
+  await ctx.refreshFollowedLook();
+  if (attrs['data-tone'] !== 'strong' || props['--tone'] !== '#3DDBD9') {
+    fail(`following an instance that names no tone: the local teal at strong gave way to ${props['--tone'] ?? 'the accent'} at ${attrs['data-tone']}`);
+  }
+}
+
+{
+  const { ctx, attrs, props } = page({ followInstance: false, tone: '#3DDBD9', toneStrength: 'neutral' }, { ...LOOK, tone: '', toneStrength: 'strong' });
+  await ctx.applyAppearance();
+  await ctx.refreshFollowedLook();
+  if (attrs['data-tone'] !== 'neutral' || props['--tone'] !== '#3DDBD9') {
+    fail(`following off: the local teal at neutral gave way to ${props['--tone'] ?? 'the accent'} at ${attrs['data-tone']}`);
+  }
+}
+
+for (const [what, stored] of [['nothing stored', {}], ['a tone that is no colour', { tone: 'red', toneStrength: 'loud' }]]) {
+  const { ctx, attrs, props } = page({ followInstance: false, ...stored }, LOOK);
+  await ctx.applyAppearance();
+  if (attrs['data-tone'] !== 'soft' || '--tone' in props) {
+    fail(`${what}: the stone should follow the accent at soft, got ${props['--tone'] ?? 'the accent'} at ${attrs['data-tone']}`);
+  }
+}
+
+{
   const options = read('src', 'options.js');
   const adopted = options.match(/const ADOPTED_KEYS = \[([^\]]*)\]/)?.[1] ?? '';
-  for (const key of ['light', 'glyphs', 'layout']) {
+  for (const key of ['light', 'glyphs', 'layout', 'tone', 'toneStrength']) {
     if (!adopted.includes(`'${key}'`)) fail(`src/options.js: ADOPTED_KEYS leaves out ${key}, so switching following off loses the local one`);
   }
   const refused = options.match(/setRefused\(\[themeSeg, shapeSeg[^\]]*\], following\)/)?.[0] ?? '';
-  for (const seg of ['lightSeg', 'glyphsSeg', 'layoutSeg']) {
+  if (!/setRefused\(\[accentChoice, toneChoice\], following\)/.test(options)) {
+    fail('src/options.js: the accent and ground tone rows stay open while the instance decides the look');
+  }
+  for (const seg of ['lightSeg', 'glyphsSeg', 'layoutSeg', 'toneSeg']) {
     if (!refused.includes(seg)) fail(`src/options.js: ${seg} stays open while the instance decides the look`);
   }
 }

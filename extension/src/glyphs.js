@@ -438,6 +438,38 @@ const GLIM_GLYPHS = {
       ['path', { d: 'M17 19H3' }],
     ],
   },
+  // Ground tone, neutral: drawn for GlimStone, line from Lucide square.
+  IconToneNeutral: {
+    ink: [0, 0, 14, 14],
+    filled: [
+      ['path', { 'fill-rule': 'evenodd', d: 'M2.6 0H11.4A2.6 2.6 0 0 1 14 2.6V11.4A2.6 2.6 0 0 1 11.4 14H2.6A2.6 2.6 0 0 1 0 11.4V2.6A2.6 2.6 0 0 1 2.6 0ZM2.9 1.6H11.1A1.3 1.3 0 0 1 12.4 2.9V11.1A1.3 1.3 0 0 1 11.1 12.4H2.9A1.3 1.3 0 0 1 1.6 11.1V2.9A1.3 1.3 0 0 1 2.9 1.6Z' }],
+    ],
+    line: [
+      ['rect', { width: '18', height: '18', x: '3', y: '3', rx: '2' }],
+    ],
+  },
+  // Ground tone, soft: drawn for GlimStone, line from Lucide square-dot.
+  IconToneSoft: {
+    ink: [0, 0, 14, 14],
+    filled: [
+      ['path', { 'fill-rule': 'evenodd', d: 'M2.6 0H11.4A2.6 2.6 0 0 1 14 2.6V11.4A2.6 2.6 0 0 1 11.4 14H2.6A2.6 2.6 0 0 1 0 11.4V2.6A2.6 2.6 0 0 1 2.6 0ZM2.9 1.6H11.1A1.3 1.3 0 0 1 12.4 2.9V11.1A1.3 1.3 0 0 1 11.1 12.4H2.9A1.3 1.3 0 0 1 1.6 11.1V2.9A1.3 1.3 0 0 1 2.9 1.6ZM5.4 7A1.6 1.6 0 1 0 8.6 7A1.6 1.6 0 1 0 5.4 7Z' }],
+    ],
+    line: [
+      ['rect', { width: '18', height: '18', x: '3', y: '3', rx: '2' }],
+      ['circle', { cx: '12', cy: '12', r: '1' }],
+    ],
+  },
+  // Ground tone, strong: drawn for GlimStone, line from Lucide square-square.
+  IconToneStrong: {
+    ink: [0, 0, 14, 14],
+    filled: [
+      ['path', { 'fill-rule': 'evenodd', d: 'M2.6 0H11.4A2.6 2.6 0 0 1 14 2.6V11.4A2.6 2.6 0 0 1 11.4 14H2.6A2.6 2.6 0 0 1 0 11.4V2.6A2.6 2.6 0 0 1 2.6 0ZM2.9 1.6H11.1A1.3 1.3 0 0 1 12.4 2.9V11.1A1.3 1.3 0 0 1 11.1 12.4H2.9A1.3 1.3 0 0 1 1.6 11.1V2.9A1.3 1.3 0 0 1 2.9 1.6ZM4.9 4H9.1A0.9 0.9 0 0 1 10 4.9V9.1A0.9 0.9 0 0 1 9.1 10H4.9A0.9 0.9 0 0 1 4 9.1V4.9A0.9 0.9 0 0 1 4.9 4Z' }],
+    ],
+    line: [
+      ['rect', { x: '3', y: '3', width: '18', height: '18', rx: '2' }],
+      ['rect', { x: '8', y: '8', width: '8', height: '8', rx: '1' }],
+    ],
+  },
 };
 
 const SVG_NS = 'http://www.w3.org/2000/svg';

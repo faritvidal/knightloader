@@ -103,7 +103,7 @@ const ACCENTS = [
   { name: 'Purple', hex: '#BE95FF' },
   { name: 'Orange', hex: '#FF832B' },
   { name: 'Teal', hex: '#3DDBD9' },
-  { name: 'Pink', hex: '#FF7EB6' },
+  { name: 'Magenta', hex: '#FF7EB6' },
 ];
 
 function validHex(hex) {
@@ -115,44 +115,74 @@ function parseHex(hex) {
   return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 };
 }
 
-/**
- * accentSlot returns the preset slot a colour belongs to: the preset itself, or
- * the nearest one for a hand-mixed colour, so that slot shows it and reopens
- * the picker on it.
- *
- * Squared RGB distance is enough for eight widely separated hues.
- */
-function accentSlot(hex) {
+// The accent row and the ground tone row, glimstone's accentChoice.ts,
+// toneChoice.ts and hueChoice.ts with the types stripped. A preset is an
+// example that nobody paints over, so a colour of one's own sits on a swatch
+// of its own after them.
+
+/** presetPlace is a colour's place among the presets, or -1. */
+function presetPlace(hex) {
   if (!validHex(hex)) return -1;
-  const c = parseHex(hex);
-  let best = 0;
-  let bestD = Infinity;
-  for (let i = 0; i < ACCENTS.length; i++) {
-    const p = parseHex(ACCENTS[i].hex);
-    const d = (c.r - p.r) ** 2 + (c.g - p.g) ** 2 + (c.b - p.b) ** 2;
-    if (d < bestD) {
-      bestD = d;
-      best = i;
-    }
-  }
-  return best;
+  return ACCENTS.findIndex((a) => a.hex.toLowerCase() === hex.toLowerCase());
+}
+
+/** ownColour is a colour of one's own, lower-cased, or undefined for a preset, the system word or none. */
+function ownColour(value) {
+  return validHex(value) && presetPlace(value) < 0 ? value.toLowerCase() : undefined;
+}
+
+/** accentChoices is the row: the system word where the browser gives a colour, then the presets. */
+function accentChoices(system) {
+  return [...(system ? [SYSTEM_ACCENT] : []), ...ACCENTS.map((a) => a.hex)];
 }
 
 /**
- * sanitiseCustoms keeps only valid hex colours under valid slot indexes from a
- * stored map of hand-mixed colours. Keys are strings, as storage returns them,
- * and the app stores the same shape (sanitiseCustoms in
- * mobile/src/theme/AppearanceContext.tsx).
+ * accentChecked is the place in accentChoices(system) of the accent in force,
+ * or -1 for one of one's own. An untouched accent is Sunflower, and so is the
+ * system word in a browser that gives no colour, since that is what it paints.
  */
-function sanitiseCustoms(raw) {
-  if (!raw || typeof raw !== 'object') return {};
-  const out = {};
-  for (const [k, v] of Object.entries(raw)) {
-    const i = Number(k);
-    if (!Number.isInteger(i) || i < 0 || i >= ACCENTS.length) continue;
-    if (validHex(v)) out[String(i)] = v;
-  }
-  return out;
+function accentChecked(value, system) {
+  if (value === SYSTEM_ACCENT) return 0;
+  const at = presetPlace(value || DEFAULT_ACCENT);
+  return at < 0 ? -1 : at + (system ? 1 : 0);
+}
+
+/** toneChoices is the row: the empty string, which follows the accent, then the presets. */
+function toneChoices() {
+  return ['', ...ACCENTS.map((a) => a.hex)];
+}
+
+/** toneChecked is the place in toneChoices() of the tone in force, or -1 for one of one's own. */
+function toneChecked(value) {
+  if (!value) return 0;
+  const at = presetPlace(value);
+  return at < 0 ? -1 : at + 1;
+}
+
+/** hueChoiceStep is the place an arrow key moves to from `at`, round the row, left and right in reading order. */
+function hueChoiceStep(key, at, count, rtl) {
+  const by = { ArrowRight: rtl ? -1 : 1, ArrowLeft: rtl ? 1 : -1, ArrowDown: 1, ArrowUp: -1 }[key];
+  return by === undefined ? undefined : (at + by + count) % count;
+}
+
+/**
+ * How far the stone leans toward the ground tone: neutral leaves it grey, soft
+ * is the usual lean and strong triples it. The words go into data-tone and
+ * storage.
+ */
+const TONE_STRENGTHS = ['neutral', 'soft', 'strong'];
+
+const DEFAULT_TONE_STRENGTH = 'soft';
+
+function applyToneStrength(strength) {
+  document.documentElement.setAttribute('data-tone', TONE_STRENGTHS.includes(strength) ? strength : DEFAULT_TONE_STRENGTH);
+}
+
+/** applyTone gives the stone a hue of its own; anything but a hex colour leaves it following the accent. */
+function applyTone(tone) {
+  const style = document.documentElement.style;
+  if (validHex(tone)) style.setProperty('--tone', tone);
+  else style.removeProperty('--tone');
 }
 
 // The contrast arithmetic of WCAG 2 and the inks the colour engine computes
@@ -499,7 +529,7 @@ function applyAccent(accent) {
 async function readAppearance() {
   const s = await chrome.storage.local.get([
     'theme', 'accent', 'shape',
-    'accentSlotChosen', 'accentCustoms',
+    'tone', 'toneStrength',
     'rainbow', 'rainbowReactive', 'rainbowRotate', 'rainbowSeed', 'rainbowPalette',
     'rainbowDisco',
     'followInstance',
@@ -509,29 +539,13 @@ async function readAppearance() {
 
   const accent = validHex(s.accent) || s.accent === SYSTEM_ACCENT ? s.accent : '';
 
-  /* Which slot is chosen and what each slot was mixed to are stored, because
-     neither can be derived from the accent once two slots hold the same colour.
-     The key is accentSlotChosen because these plain scripts share one global,
-     where accentSlot is the function. */
-  const accentChosen =
-    Number.isInteger(s.accentSlotChosen) && s.accentSlotChosen >= 0 && s.accentSlotChosen < ACCENTS.length
-      ? s.accentSlotChosen
-      : undefined;
-  const accentCustoms = sanitiseCustoms(s.accentCustoms);
-  // An install without the map has its mixed colour only in `accent`; give it
-  // to the slot that showed it so it is not lost.
-  if (Object.keys(accentCustoms).length === 0 && validHex(accent)) {
-    const slot = accentChosen !== undefined ? accentChosen : accentSlot(accent);
-    if (slot >= 0) accentCustoms[String(slot)] = accent;
-  }
-
   return {
     // An install that never chose has always followed the device.
     theme: THEMES.includes(s.theme) ? s.theme : 'system',
     accent,
-    accentCustoms,
-    // Undefined until a slot is chosen; callers then fall back to accentSlot().
-    accentChosen,
+    // Empty while the stone follows the accent.
+    tone: validHex(s.tone) ? s.tone : '',
+    toneStrength: TONE_STRENGTHS.includes(s.toneStrength) ? s.toneStrength : DEFAULT_TONE_STRENGTH,
     shape: SHAPES_STORED.includes(s.shape) ? s.shape : DEFAULT_SHAPE,
     rainbow: {
       on: s.rainbow === true,
@@ -566,6 +580,8 @@ async function applyAppearance() {
   applyLight(a.light);
   applyGlyphs(a.glyphs);
   applyLayout(a.layout);
+  applyToneStrength(a.toneStrength);
+  applyTone(a.tone);
   applyAccent(a.accent);
   applyRainbow(a.rainbow);
   return a;
@@ -576,9 +592,9 @@ async function applyAppearance() {
  * relay's GET /api/appearance, which needs no host permission.
  *
  * The theme is the one last chosen in the instance's web interface. An
- * instance that names no theme, light, glyph style or layout keeps the local
- * one. Returns false when there is
- * no instance to ask, so the caller can say so.
+ * instance that names no theme, light, glyph style, layout or ground tone
+ * keeps the local one. Returns false when there is no instance to ask, so the
+ * caller can say so.
  */
 async function adoptFromInstance() {
   const target = await readDefaultTarget();
@@ -594,11 +610,6 @@ async function adoptFromInstance() {
   } catch {
     return false;
   }
-  // The instance sends one accent and knows nothing of the slots, so the local
-  // slot state is removed rather than left to contradict it. Removed, not set to
-  // undefined, which chrome.storage would keep as a value. options.js
-  // (ADOPTED_KEYS) restores it when following is switched off.
-  await chrome.storage.local.remove(['accentSlotChosen', 'accentCustoms']);
   await writeAppearance({
     ...(THEMES.includes(a.theme) ? { theme: a.theme } : {}),
     accent: validHex(a.accent) ? a.accent : '',
@@ -606,6 +617,8 @@ async function adoptFromInstance() {
     ...(LIGHT_STORED.includes(a.light) ? { light: a.light } : {}),
     ...(GLYPH_STYLES.includes(a.glyphs) ? { glyphs: a.glyphs } : {}),
     ...(LAYOUTS.includes(a.layout) ? { layout: a.layout } : {}),
+    ...(a.tone === '' || validHex(a.tone) ? { tone: a.tone } : {}),
+    ...(TONE_STRENGTHS.includes(a.toneStrength) ? { toneStrength: a.toneStrength } : {}),
     rainbow: a.rainbow === true,
     rainbowReactive: a.rainbowReactive === true,
     rainbowRotate: a.rainbowRotate === true,
@@ -631,6 +644,8 @@ async function refreshFollowedLook() {
   applyLight(a.light);
   applyGlyphs(a.glyphs);
   applyLayout(a.layout);
+  applyToneStrength(a.toneStrength);
+  applyTone(a.tone);
   applyAccent(a.accent);
   applyRainbow(a.rainbow);
   return true;

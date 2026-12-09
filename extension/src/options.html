@@ -503,11 +503,20 @@
           <span class="glim-row-label" id="layoutLabel"></span>
           <div class="glim-seg glim-seg--hug" id="layoutSeg" role="group" aria-labelledby="layoutLabel"></div>
         </div>
-        <!-- Label left, swatches right, with the reset badge always at the end,
-             as on the web UI's Colours card. -->
+        <!-- GlimStone's AccentChoice and ToneChoice: the presets as fixed
+             examples and a swatch of one's own after them, so the way back is
+             a click on Sunflower. The tone's strength stands under its row. -->
         <div class="glim-axis glim-axis--colours">
           <span class="glim-axis-label" id="accentLabel">Accent colour</span>
-          <div class="glim-swatches" id="accentSwatches"></div>
+          <div class="glim-hue-choice" id="accentChoice"></div>
+        </div>
+        <div class="glim-axis glim-axis--colours">
+          <span class="glim-axis-label" id="toneLabel"></span>
+          <div class="glim-hue-choice" id="toneChoice"></div>
+        </div>
+        <div class="glim-row segRow">
+          <span class="glim-row-label" id="toneStrengthLabel"></span>
+          <div class="glim-seg glim-seg--hug" id="toneSeg" role="group" aria-labelledby="toneStrengthLabel"></div>
         </div>
         <!-- The rainbow, with the web UI's switches in the same order.
              Reactive, rotation and the palette are hidden while the mode is off
