@@ -300,6 +300,9 @@ func stageTorrent(w http.ResponseWriter, r *http.Request, a *app.App) {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
+	if task != nil {
+		task = shownTasks(r, []*core.Task{task})[0]
+	}
 	writeJSON(w, task) // null when the mirror set folded this into a task already in the list
 }
 
