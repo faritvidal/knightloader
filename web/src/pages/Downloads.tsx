@@ -211,8 +211,8 @@ export function Downloads() {
     claimReveal(reveal.nonce);
     // Filters are cleared only when they would hide this row; the category is
     // a setting and survives.
-    if (!matchesQuickFilters(task, filters)) narrowing.clearFilters();
-    if (!matchesSearch(task, search)) narrowing.setSearch({ text: '', category: search.category });
+    const hidden = { filters: !matchesQuickFilters(task, filters), search: !matchesSearch(task, search) };
+    if (hidden.filters || hidden.search) narrowing.uncover(hidden);
     // '' is the ungrouped bucket's real name. A folded package draws no rows,
     // and neither does a folded card.
     folds.expand([task.package || '']);
