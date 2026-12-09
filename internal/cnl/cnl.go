@@ -34,6 +34,10 @@ type ContainerAdder interface {
 	AddContainerCnL(data []byte, pkg string) error
 }
 
+// ErrBusy is what a ContainerAdder answers while it is opening another
+// container.
+var ErrBusy = errors.New("another container is being opened")
+
 // Server is the CnL listener.
 type Server struct {
 	adder Adder
@@ -138,7 +142,11 @@ func (s *Server) handler() http.Handler {
 		// (org.jdownloader.api.cnl2.ExternInterfaceImpl#addcrypted).
 		fixed := strings.ReplaceAll(strings.TrimSpace(raw), " ", "+")
 		if err := ca.AddContainerCnL([]byte(fixed), packageOf(r)); err != nil {
-			http.Error(w, "addcrypted (v1): "+err.Error(), http.StatusBadGateway)
+			status := http.StatusBadGateway
+			if errors.Is(err, ErrBusy) {
+				status = http.StatusTooManyRequests
+			}
+			http.Error(w, "addcrypted (v1): "+err.Error(), status)
 			return
 		}
 		_, _ = fmt.Fprint(w, "success\r\n")

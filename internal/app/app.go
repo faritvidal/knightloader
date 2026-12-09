@@ -345,6 +345,9 @@ type App struct {
 	usenetDial  *usenetDialer
 	// usenetVPN is whether Usenet went through the VPN when applyVPN last ran.
 	usenetVPN atomic.Bool
+	// cnlContainer is set while a container posted through Click'n'Load is
+	// being opened.
+	cnlContainer atomic.Bool
 
 	// wmu serialises changes to watcher, which is replaced whenever the watched
 	// folders change. The pointer itself is atomic so that a reader never waits
