@@ -7003,6 +7003,7 @@ a.glim-version-number {
   }
   .glim-list-row {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: var(--row-gap);
     min-width: 0;
@@ -7016,8 +7017,8 @@ a.glim-version-number {
     display: grid;
     flex: none;
     place-items: center;
-    width: 1.75rem;
-    height: 1.75rem;
+    width: var(--list-tile-w);
+    height: var(--list-tile-w);
     border-radius: var(--radius-control);
     color: var(--accent-glyph);
   }
@@ -7066,6 +7067,7 @@ a.glim-version-number {
      figure. */
   .glim-list-row {
     --list-value-w: 4.5rem;
+    --list-tile-w: 1.75rem;
   }
   .glim-list-row-status {
     display: inline-flex;
@@ -7090,6 +7092,10 @@ a.glim-version-number {
   }
   .glim-list-row-status[data-tone="warn"] > .glim-status-mark { color: var(--status-warn-solid); }
   .glim-list-row-status[data-tone="fail"] > .glim-status-mark { color: var(--status-fail-solid); }
+  /* Running is the accent, not a fifth state hue, and resting stays quiet. */
+  .glim-list-row-status[data-tone="active"] > .glim-status-dot { background-color: var(--accent); }
+  .glim-list-row-status[data-tone="idle"] > .glim-status-dot { background-color: var(--stone-text-muted); }
+  .glim-list-row-facts { display: contents; }
   .glim-list-row-value {
     flex: none;
     width: var(--list-value-w);
@@ -7116,7 +7122,8 @@ a.glim-version-number {
      More button are filled and a bare glyph hardly reads as a button, so there
      it wears the action's fill beside it, and on the lit row the action's step
      and hover as well (rule 38). */
-  :is(.glim-modal-card, .glim-toast-card, .glim-popover, .glim-hovercard, .glim-fpanel) .glim-list-row-more {
+  .glim-modal-card .glim-list-row-more { background-color: var(--stone-surface2); }
+  :is(.glim-toast-card, .glim-popover, .glim-hovercard, .glim-fpanel) .glim-list-row-more {
     background-color: light-dark(var(--stone-surface2), var(--stone-surface3));
   }
   /* Buttons that always show take room the name needs on a phone, so they drop
@@ -7149,9 +7156,20 @@ a.glim-version-number {
     overflow-wrap: anywhere;
   }
   .glim-list-row { container: list-row / inline-size; }
+  /* A narrow row keeps its badges and its status, on a line of their own under
+     the name, so the name keeps the room and nothing the row says goes. */
   @container list-row (max-width: 30rem) {
-    .glim-list-row-badges { display: none; }
-    .glim-list-row-status > :not(.glim-status-dot, .glim-status-mark) { display: none; }
+    .glim-list-row-facts {
+      display: flex;
+      order: 1;
+      flex-basis: 100%;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-3) var(--row-gap);
+      padding-block-end: var(--space-3);
+    }
+    .glim-list-row-tile ~ .glim-list-row-facts { padding-inline-start: calc(var(--list-tile-w) + var(--row-gap)); }
+    .glim-list-row-facts > .glim-list-row-badges { justify-content: flex-start; }
   }
   .glim-icon-btn {
     display: grid;
