@@ -134,12 +134,20 @@ jobs:
           REVIEW_PASSWORD: ${{ secrets.REVIEW_PASSWORD }}
         run: node .github/scripts/amo-notes.mjs "$RUNNER_TEMP/amo-metadata.json"
 
+      # The release's Firefox package, which leaves out the offscreen
+      # permission Firefox warns about.
       - name: Submit to Firefox Add-ons
         if: steps.amo.outputs.submit == 'true'
         env:
+          GH_TOKEN: ${{ github.token }}
           WEB_EXT_API_KEY: ${{ secrets.AMO_JWT_ISSUER }}
           WEB_EXT_API_SECRET: ${{ secrets.AMO_JWT_SECRET }}
-        run: npx --yes web-ext@8 sign --channel=listed --approval-timeout=0 --amo-metadata "$RUNNER_TEMP/amo-metadata.json" --source-dir extension/src
+        run: |
+          set -eu
+          zip="knightloader-${GITHUB_REF_NAME}-extension-firefox.zip"
+          gh release download "$GITHUB_REF_NAME" -p "$zip" -D "$RUNNER_TEMP"
+          unzip -q "$RUNNER_TEMP/$zip" -d "$RUNNER_TEMP/firefox"
+          npx --yes web-ext@8 sign --channel=listed --approval-timeout=0 --amo-metadata "$RUNNER_TEMP/amo-metadata.json" --source-dir "$RUNNER_TEMP/firefox"
 
   play:
     needs: changes
