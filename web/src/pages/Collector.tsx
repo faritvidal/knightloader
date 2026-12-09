@@ -166,6 +166,7 @@ export function Collector() {
   }, [selected, reach, toast, t]);
 
   const removal = useRemoval({ all, selected, base: '/api', drawn, onDone: clearSelection });
+  const removeRows = useCallback((ids: string[]) => void removal.removeNow(ids), [removal.removeNow]);
   // Every staged link of a package, rows the filters and facets hide included.
   const members = useCallback((pkg: string) => collected.filter((x) => (x.package || '') === pkg), [collected]);
   const rename = useRename({ all, base: '/api', members, command: 'collector.rename' });
@@ -445,6 +446,7 @@ export function Collector() {
               profile="collector"
               // As in Downloads.tsx: one removal question for the whole page.
               onRemovePackage={removal.ask}
+              onRemove={removeRows}
               rename={rename}
               stopMark={queueVerbs.stopMark}
               title={narrowedTitle(filters, t, t('collector.listTitle'))}

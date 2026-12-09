@@ -163,7 +163,7 @@ export function Dropdown<T extends string>({
 
   function open(el: HTMLElement, from?: MenuStart) {
     setStart(from);
-    menu.openAt(anchorBelow(el));
+    menu.openAt(anchorBelow(el), el);
   }
 
   // Home and End open the list on its first or last option rather than

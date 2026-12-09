@@ -97,7 +97,7 @@ export function PageAction({
         aria-expanded={menu ? choices.anchor !== null : undefined}
         data-new={mark}
         className="glim-float pointer-events-auto"
-        onClick={menu ? (e) => choices.openAt(anchorAbove(e.currentTarget)) : onClick}
+        onClick={menu ? (e) => choices.openAt(anchorAbove(e.currentTarget), e.currentTarget) : onClick}
       />
       {menu && choices.anchor && (
         <ContextMenu anchor={choices.anchor} label={label} groups={menu} onClose={choices.close} />

@@ -67,10 +67,41 @@ const MARGIN = 8;
 // highlight look stuck.
 const SUBMENU_GRACE = 200;
 
-/** useContextMenu holds the open/closed state of one menu. */
+// The button the next menu opens from, and the one whose press last closed its
+// own menu. A press on that button closes the menu on mousedown, so its click
+// must not open the menu again.
+let nextOpener: Element | null = null;
+let shutBy: { el: Element; at: number } | null = null;
+
+/**
+ * pressedShut says whether the press now clicking el has just closed the menu
+ * el opened. Call it before opening a menu from a button, and leave the menu
+ * closed when it says so.
+ */
+export function pressedShut(el: Element): boolean {
+  const last = shutBy;
+  shutBy = null;
+  return !!last && last.el === el && performance.now() - last.at < 1000;
+}
+
+/** openingFrom names the button the menu about to open belongs to. */
+export function openingFrom(el: Element): void {
+  nextOpener = el;
+}
+
+/**
+ * useContextMenu holds the open/closed state of one menu. A menu opened from a
+ * button passes the button, so a second press on it closes the menu.
+ */
 export function useContextMenu() {
   const [anchor, setAnchor] = useState<MenuAnchor | null>(null);
-  const openAt = useCallback((at: MenuAnchor) => setAnchor(at), []);
+  const openAt = useCallback((at: MenuAnchor, from?: Element) => {
+    if (from) {
+      if (pressedShut(from)) return;
+      openingFrom(from);
+    }
+    setAnchor(at);
+  }, []);
   const close = useCallback(() => setAnchor(null), []);
   return { anchor, openAt, close };
 }
@@ -433,12 +464,12 @@ function Panel({
                       onClose();
                       item.onSelect?.();
                     }}
-                    className={`flex w-full items-center gap-2.5 px-3 py-1.5 text-start text-[12px]
+                    className={`group flex w-full items-center gap-2.5 px-3 py-1.5 text-start text-[12px]
                       transition-colors outline-none disabled:text-off disabled:pointer-events-none
                       ${item.checked ? 'text-stone-text' : 'text-stone-textSub'}
-                      hover:bg-hover hover:text-stone-text
-                      focus-visible:bg-hover focus-visible:text-stone-text
-                      ${openHere ? 'bg-hover text-stone-text' : ''}`}
+                      hover:bg-accent hover:text-accentContrast
+                      focus-visible:bg-accent focus-visible:text-accentContrast
+                      ${openHere ? 'bg-accent text-accentContrast' : ''}`}
                   >
                     {/* The gutter sets every glyph to 14px whatever size the
                         caller passed, and stays without an icon so labels line
@@ -448,16 +479,18 @@ function Panel({
                     </span>
                     <span className="min-w-0 flex-1 truncate">{item.label}</span>
                     {item.detail && (
-                      <span className="glim-num shrink-0 text-meta text-stone-textMuted">{item.detail}</span>
+                      <span className="glim-num shrink-0 text-meta text-stone-textMuted group-hover:text-accentContrast group-focus-visible:text-accentContrast group-aria-expanded:text-accentContrast">
+                        {item.detail}
+                      </span>
                     )}
                     {/* In the caret's place, since a choice has no submenu. */}
                     {item.checked && (
-                      <span className="shrink-0 text-accentGlyph [&_svg]:h-3 [&_svg]:w-3">
+                      <span className="shrink-0 text-accentGlyph group-hover:text-accentContrast group-focus-visible:text-accentContrast group-aria-expanded:text-accentContrast [&_svg]:h-3 [&_svg]:w-3">
                         <IconCheck />
                       </span>
                     )}
                     {nested && (
-                      <span className="shrink-0 text-stone-textMuted">
+                      <span className="shrink-0 text-stone-textMuted group-hover:text-accentContrast group-focus-visible:text-accentContrast group-aria-expanded:text-accentContrast">
                         <Caret rtl={rtl} />
                       </span>
                     )}
@@ -512,6 +545,11 @@ export function ContextMenu({
   onClose: () => void;
 }) {
   const panels = useRef(new Set<HTMLElement>());
+  const [opener] = useState(() => {
+    const el = nextOpener;
+    nextOpener = null;
+    return el;
+  });
 
   // Restores focus to the opener on close. It has to be a layout effect at both
   // ends: it captures the opener before the Panel's passive effect focuses the
@@ -533,7 +571,9 @@ export function ContextMenu({
     const inside = (target: Node | null) =>
       !!target && [...panels.current].some((el) => el.contains(target));
     const onDown = (e: MouseEvent) => {
-      if (!inside(e.target as Node)) onClose();
+      if (inside(e.target as Node)) return;
+      if (e.type === 'mousedown' && opener?.contains(e.target as Node)) shutBy = { el: opener, at: performance.now() };
+      onClose();
     };
     // A scroll or resize leaves the menu pointing at the wrong row. A panel
     // scrolling its own list moves nothing it is anchored to, and focusing an
@@ -552,7 +592,7 @@ export function ContextMenu({
       window.removeEventListener('scroll', onScroll, true);
       window.removeEventListener('resize', onResize);
     };
-  }, [onClose]);
+  }, [onClose, opener]);
 
   if (!groups.some((g) => g.items.length > 0)) return null;
 

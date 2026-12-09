@@ -86,12 +86,12 @@ describe('a row badge', () => {
   });
 });
 
-async function draw(t: Task) {
+async function draw(t: Task, onRemove?: (ids: string[]) => void) {
   await act(async () =>
     root.render(
       <I18nProvider>
         <ToastProvider>
-          <TaskActions task={t} base="/api/instances/cellar" current />
+          <TaskActions task={t} base="/api/instances/cellar" current onRemove={onRemove} />
         </ToastProvider>
       </I18nProvider>,
     ),
@@ -126,5 +126,14 @@ describe('the actions of a row', () => {
     expect(asked).toHaveLength(1);
     expect(asked[0].target).toBe(more);
     expect(more.getAttribute('aria-haspopup')).toBe('menu');
+  });
+
+  it('keep Remove in view between the step and More where the list can remove', async () => {
+    const removed: string[][] = [];
+    expect(await draw(task({ status: 'running' }), (ids) => removed.push(ids))).toEqual(['Pause', 'Remove', 'More']);
+    expect(await draw(task({ status: 'queued' }), (ids) => removed.push(ids))).toEqual(['Remove', 'More']);
+    const remove = host.querySelector<HTMLButtonElement>('button[aria-label="Remove"]')!;
+    await act(async () => remove.click());
+    expect(removed).toEqual([['a']]);
   });
 });

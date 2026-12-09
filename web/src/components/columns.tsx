@@ -188,6 +188,11 @@ export interface CellContext {
    */
   onRemovePackage?: (ids: string[]) => void;
   /**
+   * Takes rows off the list at once, with the undo in the toast, as Del does.
+   * Without it a row shows no Remove button.
+   */
+  onRemove?: (ids: string[]) => void;
+  /**
    * The latest unpacking of each file's archive, keyed by task id, with every
    * part of a set pointing at its archive's job (Archives.tsx's
    * extractionsByTask). Absent in the collector, where nothing is unpacked.

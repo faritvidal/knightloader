@@ -287,7 +287,7 @@ function VpnTable({
                       aria-expanded={menuKey === p.id}
                       onClick={(e) => {
                         setMenuKey(p.id);
-                        menu.openAt(anchorBelow(e.currentTarget));
+                        menu.openAt(anchorBelow(e.currentTarget), e.currentTarget);
                       }}
                     />
                   </span>

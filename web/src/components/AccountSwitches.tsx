@@ -46,7 +46,7 @@ export function AccountSwitches({
         aria-haspopup="menu"
         aria-expanded={menu.anchor !== null}
         data-new="account-switches"
-        onClick={(e) => menu.openAt(anchorBelow(e.currentTarget))}
+        onClick={(e) => menu.openAt(anchorBelow(e.currentTarget), e.currentTarget)}
       />
       {menu.anchor && (
         <ContextMenu

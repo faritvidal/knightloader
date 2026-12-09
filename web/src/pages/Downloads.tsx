@@ -264,6 +264,7 @@ export function Downloads() {
   }, [selected, reach, toast, t]);
 
   const removal = useRemoval({ all, selected, base, drawn, onDone: clearSelection });
+  const removeRows = useCallback((ids: string[]) => void removal.removeNow(ids), [removal.removeNow]);
   // Every link of a package in this list, rows the filters hide included.
   const members = useCallback((pkg: string) => list.filter((x) => (x.package || '') === pkg), [list]);
   const rename = useRename({ all, base, members, command: 'downloads.rename' });
@@ -543,6 +544,7 @@ export function Downloads() {
                   revealKey={revealRow?.card === 'downloads' ? revealRow.key : undefined}
                   // The same removal path as the selection bar and the context menu.
                   onRemovePackage={removal.ask}
+                  onRemove={removeRows}
                   rename={rename}
                   extractions={extractions}
                   stopMark={queueVerbs.stopMark}
@@ -572,6 +574,7 @@ export function Downloads() {
                       selection={selectionIn(card)}
                       revealKey={revealRow?.card === card ? revealRow.key : undefined}
                       onRemovePackage={removal.ask}
+                      onRemove={removeRows}
                       rename={rename}
                       extractions={extractions}
                       stopMark={queueVerbs.stopMark}

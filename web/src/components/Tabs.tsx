@@ -692,7 +692,7 @@ export function FoldChip({
         aria-haspopup="menu"
         aria-expanded={!!menu.anchor}
         {...(glyph ? tipProps : undefined)}
-        onClick={(e) => menu.openAt(anchorBelow(e.currentTarget))}
+        onClick={(e) => menu.openAt(anchorBelow(e.currentTarget), e.currentTarget)}
         className={`${segBase} ${lit ? `glim-active ${segOn}` : segOff} ${SIZE.sm} flex shrink-0 items-center
           [&_svg]:h-3.5 [&_svg]:w-3.5`}
       >

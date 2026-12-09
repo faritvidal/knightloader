@@ -86,7 +86,7 @@ import {
 import { usePhoneCaptchas } from './CaptchaModal';
 import { ColumnMenu } from './ColumnMenu';
 import { dropColumn, useColumnDrag, withVisible, type ColumnDrag } from './columnDrag';
-import { ContextMenu, type MenuGroup } from './ContextMenu';
+import { ContextMenu, openingFrom, pressedShut, type MenuGroup } from './ContextMenu';
 import { AnchoredPanel } from './AnchoredPanel';
 import type { Rename } from './ListToolbar';
 import { nameFault, renameRefusal } from './RenameDialog';
@@ -172,6 +172,7 @@ import {
   IconRetry,
   IconSave,
   IconSearch,
+  IconTrash,
 } from '../lib/icons';
 import { SettingRow } from '../pages/settings/controls';
 import type { Folded } from '../lib/selectionReach';
@@ -610,7 +611,7 @@ function TaskRow({
           app follows. A hash of the task id would repaint a badge a different
           colour every time its row moved. Trash takes a hue as well: a badge in
           solid red beside neutral siblings reads as the inconsistency. */}
-      <TaskActions task={task} base={base} current={current} />
+      <TaskActions task={task} base={base} current={current} onRemove={ctx.onRemove} />
     </div>
   );
 }
@@ -618,9 +619,12 @@ function TaskRow({
 /**
  * openRowMenu opens a row's menu under its More button. The menu is the one the
  * row's right-click opens, so it lists every verb the row has, with the
- * selection taken along as a right-click takes it.
+ * selection taken along as a right-click takes it. A second press on the button
+ * closes the menu instead.
  */
 function openRowMenu(button: HTMLElement): void {
+  if (pressedShut(button)) return;
+  openingFrom(button);
   const r = button.getBoundingClientRect();
   const rtl = document.documentElement.dir === 'rtl';
   button.dispatchEvent(
@@ -636,11 +640,21 @@ function openRowMenu(button: HTMLElement): void {
 
 /**
  * A link row's actions at its trailing edge (GlimStone's list row): the one
- * step its state asks for, as a quiet button, and More with the rest of what
- * the row can do. Both stay in view, so a row never waits for the pointer to
- * show its buttons.
+ * step its state asks for, as a quiet button, Remove where the list can remove,
+ * and More with the rest of what the row can do. All stay in view, so a row
+ * never waits for the pointer to show its buttons.
  */
-export function TaskActions({ task, base, current }: { task: Task; base: string; current: boolean }) {
+export function TaskActions({
+  task,
+  base,
+  current,
+  onRemove,
+}: {
+  task: Task;
+  base: string;
+  current: boolean;
+  onRemove?: (ids: string[]) => void;
+}) {
   const { t } = useT();
   const { toast } = useToast();
   const start = useStartTasks();
@@ -667,6 +681,7 @@ export function TaskActions({ task, base, current }: { task: Task; base: string;
               }
             : null;
   const more = t('menu.more');
+  const remove = t('task.remove');
   return (
     <div data-new="row-buttons" className={ACTIONS_CELL}>
       {step && (
@@ -680,6 +695,17 @@ export function TaskActions({ task, base, current }: { task: Task; base: string;
           title={step.label}
           aria-label={step.label}
           onClick={step.run}
+        />
+      )}
+      {onRemove && (
+        <IconBadge
+          quiet
+          hue={2}
+          tabIndex={current ? 0 : -1}
+          icon={<IconTrash width={16} height={16} />}
+          title={remove}
+          aria-label={remove}
+          onClick={() => onRemove([task.id])}
         />
       )}
       <IconBadge
@@ -1162,16 +1188,25 @@ function PackageRow({
           only: what it opens is which variants to keep and at what quality,
           which is a decision about a link before it is fetched. */}
       {torrent ? (
-        <TaskActions task={torrent} base={base} current={current} />
+        <TaskActions task={torrent} base={base} current={current} onRemove={ctx.onRemove} />
       ) : (ytdlpHost && ctx.profile === 'collector') || ctx.onRemovePackage ? (
         <div className={ACTIONS_CELL}>
           {ytdlpHost && ctx.profile === 'collector' && (
             <HosterPresetButton host={ytdlpHost} base={base} focusable={current} />
           )}
-          {/* The package's menu, the one a right-click on its header opens,
-              holds Remove with the rest. Its removal asks the same question a
-              multiple selection asks, with its count, its file choice and its
-              undo. */}
+          {/* Its removal asks the same question a multiple selection asks,
+              with its count, its file choice and its undo. */}
+          {ctx.onRemovePackage && (
+            <IconBadge
+              quiet
+              hue={2}
+              tabIndex={current ? 0 : -1}
+              icon={<IconTrash width={16} height={16} />}
+              title={ctx.t('task.remove')}
+              aria-label={ctx.t('task.remove')}
+              onClick={() => ctx.onRemovePackage?.(items.map((x) => x.id))}
+            />
+          )}
           {ctx.onRemovePackage && (
             <IconBadge
               quiet
@@ -2056,6 +2091,7 @@ export function TaskListCard({
   hue,
   revealKey,
   onRemovePackage,
+  onRemove,
   extractions,
   stopMark,
   sortKey,
@@ -2099,6 +2135,8 @@ export function TaskListCard({
   revealKey?: string;
   /** See CellContext.onRemovePackage: the page asks the question, not the row. */
   onRemovePackage?: (ids: string[]) => void;
+  /** See CellContext.onRemove. */
+  onRemove?: (ids: string[]) => void;
   /** See CellContext.extractions. */
   extractions?: ReadonlyMap<string, ExtractJob>;
   /** See CellContext.stopMark. */
@@ -2176,8 +2214,8 @@ export function TaskListCard({
   const folded = fold?.folded === true;
   const phoneCaptchas = usePhoneCaptchas();
   const ctx = useMemo<CellContext>(
-    () => ({ t, base, profile, onRemovePackage, extractions, stopMark, phoneCaptchas }),
-    [t, base, profile, onRemovePackage, extractions, stopMark, phoneCaptchas],
+    () => ({ t, base, profile, onRemovePackage, onRemove, extractions, stopMark, phoneCaptchas }),
+    [t, base, profile, onRemovePackage, onRemove, extractions, stopMark, phoneCaptchas],
   );
 
   // A sort on a column that is currently hidden is ignored rather than cleared,
