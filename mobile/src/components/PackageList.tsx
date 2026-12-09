@@ -457,6 +457,20 @@ export default function PackageList({
                 )}
               </Text>
             </TouchableOpacity>
+            {onActions && (
+              <IconBadge
+                icon={<More color={c.textSub} />}
+                onPress={() => scharf || onActions(pkg.tasks, pkg.name || t('packages.loose'), { settled, pkg: true })}
+                accessibilityLabel={t('actions.more')}
+              />
+            )}
+            {onDeletePackage && (
+              <IconBadge
+                icon={<Trash color={c.textSub} />}
+                onPress={() => scharf || confirmDelete(pkg)}
+                accessibilityLabel={t('packages.delete')}
+              />
+            )}
             {onSetEnabled && (
               <IconBadge
                 icon={<Power color={c.textSub} hole={c.quiet} />}
@@ -486,20 +500,6 @@ export default function PackageList({
                   accessibilityLabel={t('packages.startSeeding')}
                 />
               )
-            )}
-            {onDeletePackage && (
-              <IconBadge
-                icon={<Trash color={c.textSub} />}
-                onPress={() => scharf || confirmDelete(pkg)}
-                accessibilityLabel={t('packages.delete')}
-              />
-            )}
-            {onActions && (
-              <IconBadge
-                icon={<More color={c.textSub} />}
-                onPress={() => scharf || onActions(pkg.tasks, pkg.name || t('packages.loose'), { settled, pkg: true })}
-                accessibilityLabel={t('actions.more')}
-              />
             )}
           </View>
         );

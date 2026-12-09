@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 import { relayFormOf, relayHost, relayModeOf, type RelayForm } from '@glimstone/core';
 import { relayCardText } from '@glimstone/core/relayCardTexts';
 import { RelayCard as GlimRelayCard } from '@glimstone/react/RelayCard';
+import logoUrl from '../../../assets/logo.svg';
 import { saveRelayConfig, type ConnectInfo, type RelayConfig } from '../../../lib/api';
 import { useT } from '../../../lib/i18n';
 import { useToast } from '../../../lib/toast';
@@ -132,6 +133,7 @@ export function RelayCard({
           onServe={(on) => void save({ form: on ? 'instance' : 'own', serve: on })}
           onRefresh={onRefresh}
           ownRelay={RELAY_RUN_COMMAND}
+          mark={logoUrl}
           hueIndex={hue}
         />
       </div>

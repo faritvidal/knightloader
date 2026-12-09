@@ -170,19 +170,21 @@ describe('RelayCard', () => {
     expect(host.querySelector('[data-relay="run-own"]')).toBeNull();
   });
 
-  it('says what the relay sees and what it does not in a window, and offers none without a relay', () => {
-    const dialog = () => document.body.querySelector('[role="dialog"]');
-    const opener = () => host.querySelector<HTMLButtonElement>('[data-relay="sees"]');
+  it('lists what the relay sees and what it does not among the facts, and says none of it without a relay', () => {
+    const facts = () => host.querySelector('.glim-relay-facts')!.textContent;
     draw({});
-    act(() => opener()!.click());
-    expect(dialog()!.textContent).toContain('The relay sees:');
-    expect(dialog()!.textContent).toContain('The relay does not see:');
-    // A window that only tells has no foot, and Escape closes it.
-    act(() => dialog()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
-    expect(dialog()).toBeNull();
+    expect(facts()).toContain('The relay sees:');
+    expect(facts()).toContain('The relay does not see:');
+    expect(document.body.querySelector('[role="dialog"]')).toBeNull();
 
     draw({ relayMode: 'off' }, { mode: 'off' });
-    expect(opener()).toBeNull();
+    expect(facts()).not.toContain('The relay sees:');
+  });
+
+  it("draws KnightLoader's logo for both instances in the route picture", () => {
+    draw({});
+    const marks = host.querySelectorAll('.glim-relay-pic image');
+    expect(marks.length).toBeGreaterThanOrEqual(2);
   });
 
   it('goes back to the stored mode when picking another one fails', async () => {

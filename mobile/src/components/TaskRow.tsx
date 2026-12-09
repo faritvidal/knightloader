@@ -296,6 +296,8 @@ export default function TaskRow({
         {files?.(rowAccent)}
       </View>
 
+      {onMore && <IconBadge icon={<More color={c.textSub} />} onPress={onMore} accessibilityLabel={t('actions.more')} />}
+
       {/* Hands the file to a player app, which plays it while it still
           downloads. */}
       {onPlay && (
@@ -313,8 +315,6 @@ export default function TaskRow({
           accessibilityLabel={t(task.enabled ? 'task.disable' : 'task.enable')}
         />
       )}
-
-      {onMore && <IconBadge icon={<More color={c.textSub} />} onPress={onMore} accessibilityLabel={t('actions.more')} />}
     </View>
   );
 }

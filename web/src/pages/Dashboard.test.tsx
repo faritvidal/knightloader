@@ -212,7 +212,7 @@ describe('what needs the person', () => {
     await act(async () => button('Show', needRows()[0])!.click());
     const end = windowRows()[0].querySelector('.glim-list-row-end')!;
     const labels = [...end.querySelectorAll('button')].map((b) => b.getAttribute('aria-label') || b.textContent);
-    expect(labels.indexOf('Remove')).toBe(labels.indexOf('More') - 1);
+    expect(labels.indexOf('Remove')).toBe(labels.indexOf('More') + 1);
     await act(async () => button('Remove', windowRows()[0])!.click());
     expect(deleteTasks).toHaveBeenCalledWith(['c', 'd'], false, '/api');
   });

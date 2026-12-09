@@ -100,7 +100,7 @@ async function draw(t: Task, onRemove?: (ids: string[]) => void) {
 }
 
 describe('the actions of a row', () => {
-  it('are the one step its state asks for and More, always in view', async () => {
+  it('are More and the one step its state asks for, the step last and always in view', async () => {
     for (const [status, action] of [
       ['collected', 'Start'],
       ['running', 'Pause'],
@@ -108,7 +108,7 @@ describe('the actions of a row', () => {
       ['done', 'Reset'],
       ['error', 'Reset'],
     ] as const) {
-      expect(await draw(task({ status })), status).toEqual([action, 'More']);
+      expect(await draw(task({ status })), status).toEqual(['More', action]);
     }
     expect(host.querySelector('.glim-row-actions')?.classList.contains('glim-row-actions--steady')).toBe(true);
   });
@@ -128,10 +128,10 @@ describe('the actions of a row', () => {
     expect(more.getAttribute('aria-haspopup')).toBe('menu');
   });
 
-  it('keep Remove in view between the step and More where the list can remove', async () => {
+  it('keep Remove in view between More and the step where the list can remove', async () => {
     const removed: string[][] = [];
-    expect(await draw(task({ status: 'running' }), (ids) => removed.push(ids))).toEqual(['Pause', 'Remove', 'More']);
-    expect(await draw(task({ status: 'queued' }), (ids) => removed.push(ids))).toEqual(['Remove', 'More']);
+    expect(await draw(task({ status: 'running' }), (ids) => removed.push(ids))).toEqual(['More', 'Remove', 'Pause']);
+    expect(await draw(task({ status: 'queued' }), (ids) => removed.push(ids))).toEqual(['More', 'Remove']);
     const remove = host.querySelector<HTMLButtonElement>('button[aria-label="Remove"]')!;
     await act(async () => remove.click());
     expect(removed).toEqual([['a']]);

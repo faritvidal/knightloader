@@ -245,8 +245,8 @@ function drawnRows(strip: HTMLElement): HTMLElement[] {
  * The cell holding a row's action badges, in the track at the row's trailing
  * edge. It paints no ground, so the row's own fill, selection tint and rainbow
  * wash run through it, and it pushes its badges to the end of the track, so
- * the More button of every row lines up whether a step stands before it. The
- * badges stay in view (`.glim-row-actions--steady` in index.css).
+ * the last button of every row lines up. The badges stay in view
+ * (`.glim-row-actions--steady` in index.css).
  */
 const ACTIONS_CELL = `glim-row-actions glim-row-actions--steady flex items-center justify-end gap-1 ${AT_ROW_END}`;
 
@@ -639,10 +639,10 @@ function openRowMenu(button: HTMLElement): void {
 }
 
 /**
- * A link row's actions at its trailing edge (GlimStone's list row): the one
- * step its state asks for, as a quiet button, Remove where the list can remove,
- * and More with the rest of what the row can do. All stay in view, so a row
- * never waits for the pointer to show its buttons.
+ * A link row's actions at its trailing edge, in GlimStone's list row order:
+ * More with the rest of what the row can do, Remove where the list can remove,
+ * and last the one step its state asks for, as a quiet button. All stay in
+ * view, so a row never waits for the pointer to show its buttons.
  */
 export function TaskActions({
   task,
@@ -684,6 +684,27 @@ export function TaskActions({
   const remove = t('task.remove');
   return (
     <div data-new="row-buttons" className={ACTIONS_CELL}>
+      <IconBadge
+        quiet
+        hue={1}
+        tabIndex={current ? 0 : -1}
+        icon={<IconMore width={16} height={16} />}
+        title={more}
+        aria-label={more}
+        aria-haspopup="menu"
+        onClick={(e) => openRowMenu(e.currentTarget)}
+      />
+      {onRemove && (
+        <IconBadge
+          quiet
+          hue={2}
+          tabIndex={current ? 0 : -1}
+          icon={<IconTrash width={16} height={16} />}
+          title={remove}
+          aria-label={remove}
+          onClick={() => onRemove([task.id])}
+        />
+      )}
       {step && (
         <IconBadge
           quiet
@@ -697,27 +718,6 @@ export function TaskActions({
           onClick={step.run}
         />
       )}
-      {onRemove && (
-        <IconBadge
-          quiet
-          hue={2}
-          tabIndex={current ? 0 : -1}
-          icon={<IconTrash width={16} height={16} />}
-          title={remove}
-          aria-label={remove}
-          onClick={() => onRemove([task.id])}
-        />
-      )}
-      <IconBadge
-        quiet
-        hue={1}
-        tabIndex={current ? 0 : -1}
-        icon={<IconMore width={16} height={16} />}
-        title={more}
-        aria-label={more}
-        aria-haspopup="menu"
-        onClick={(e) => openRowMenu(e.currentTarget)}
-      />
     </div>
   );
 }
@@ -1191,8 +1191,17 @@ function PackageRow({
         <TaskActions task={torrent} base={base} current={current} onRemove={ctx.onRemove} />
       ) : (ytdlpHost && ctx.profile === 'collector') || ctx.onRemovePackage ? (
         <div className={ACTIONS_CELL}>
-          {ytdlpHost && ctx.profile === 'collector' && (
-            <HosterPresetButton host={ytdlpHost} base={base} focusable={current} />
+          {ctx.onRemovePackage && (
+            <IconBadge
+              quiet
+              hue={1}
+              tabIndex={current ? 0 : -1}
+              icon={<IconMore width={16} height={16} />}
+              title={ctx.t('menu.more')}
+              aria-label={ctx.t('menu.more')}
+              aria-haspopup="menu"
+              onClick={(e) => openRowMenu(e.currentTarget)}
+            />
           )}
           {/* Its removal asks the same question a multiple selection asks,
               with its count, its file choice and its undo. */}
@@ -1207,17 +1216,8 @@ function PackageRow({
               onClick={() => ctx.onRemovePackage?.(items.map((x) => x.id))}
             />
           )}
-          {ctx.onRemovePackage && (
-            <IconBadge
-              quiet
-              hue={1}
-              tabIndex={current ? 0 : -1}
-              icon={<IconMore width={16} height={16} />}
-              title={ctx.t('menu.more')}
-              aria-label={ctx.t('menu.more')}
-              aria-haspopup="menu"
-              onClick={(e) => openRowMenu(e.currentTarget)}
-            />
+          {ytdlpHost && ctx.profile === 'collector' && (
+            <HosterPresetButton host={ytdlpHost} base={base} focusable={current} />
           )}
         </div>
       ) : null}
