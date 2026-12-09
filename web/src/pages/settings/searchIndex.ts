@@ -1378,12 +1378,9 @@ export const SETTINGS_INDEX: Record<string, SettingsCard[]> = {
     {
       title: 'versionCard.title',
       hint: 'versionCard.hint',
-      rows: [
-        { key: 'versionCard.auto', hint: 'versionCard.autoHint' },
-        { key: 'versionCard.autoCheck', hint: 'settings.look.updatesAutoUpdateContainerHint' },
-      ],
-      // The Flatpak's switch says how Flatpak installs its updates.
-      body: ['settings.look.updatesAutoUpdateStoreHint'],
+      rows: [{ key: 'versionCard.auto', hint: 'versionCard.autoHint' }],
+      // Why a container and a Flatpak refuse the switch.
+      body: ['settings.look.updatesRefusedContainer', 'settings.look.updatesRefusedStore'],
       also: ['versionCard.whatsNew', 'versionCard.check', 'versionCard.update', 'versionCard.guide'],
     },
     {

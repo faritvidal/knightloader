@@ -81,6 +81,8 @@ export interface InfoVersionCardProps {
   unseen?: number;
   autoUpdate?: boolean;
   onAutoUpdateChange?: (on: boolean) => void;
+  /** Why the app cannot replace itself, such as in a container. When set, the switch stands refused with it. */
+  autoRefused?: string;
   hue?: number;
   'data-new'?: string;
 }
@@ -106,12 +108,13 @@ export function InfoVersionCard({
   unseen = 0,
   autoUpdate,
   onAutoUpdateChange,
+  autoRefused,
   hue,
   'data-new': mark,
 }: InfoVersionCardProps) {
   const face = updateLine(state, text);
   const action = updateAction(route, state, text);
-  const toggle = autoSwitch(route, text);
+  const toggle = autoSwitch(route, text, autoRefused);
   const check = checkButton(route, state);
   const press = () => {
     if (action?.kind === 'guide') {
@@ -126,13 +129,14 @@ export function InfoVersionCard({
         <span className="glim-version-app">{name}</span>
         <VersionNumber row={{ version, repoUrl }} unreleased={text.unreleased} />
       </div>
-      {toggle && autoUpdate !== undefined && (
+      {toggle && (toggle.refused || autoUpdate !== undefined) && (
         <div data-new="update-switch">
           <ToggleRow
             label={toggle.label}
             hint={withApp(toggle.hint, name)}
-            checked={autoUpdate}
+            checked={!toggle.refused && !!autoUpdate}
             onChange={(on) => onAutoUpdateChange?.(on)}
+            refused={toggle.refused}
           />
         </div>
       )}

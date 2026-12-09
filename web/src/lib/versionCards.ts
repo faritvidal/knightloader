@@ -58,8 +58,6 @@ export interface VersionCardText {
   direct: string;
   auto: string;
   autoHint: string;
-  autoCheck: string;
-  autoCheckHint: string;
   unreleased: (version: string) => string;
 }
 
@@ -97,12 +95,8 @@ export function timeAgo(at: Date, lang: string, now: Date = new Date()): string 
   return format.format(value, 'day');
 }
 
-/**
- * The Version card's words in the page's language. The hints of the two
- * switches are KnightLoader's own: a container and a Flatpak look only when
- * this page opens, never once a day.
- */
-export function versionCardText(t: Translate, lang: string, autoCheckHint: string): VersionCardText {
+/** The Version card's words in the page's language. */
+export function versionCardText(t: Translate, lang: string): VersionCardText {
   return {
     title: t('versionCard.title'),
     hint: t('versionCard.hint'),
@@ -126,8 +120,6 @@ export function versionCardText(t: Translate, lang: string, autoCheckHint: strin
     direct: t('versionCard.direct'),
     auto: t('versionCard.auto'),
     autoHint: t('versionCard.autoHint'),
-    autoCheck: t('versionCard.autoCheck'),
-    autoCheckHint,
     unreleased: (version) => t('versionCard.unreleased', { version }),
   };
 }
@@ -208,10 +200,14 @@ export function checkButton(route: UpdateRoute, state: UpdateState): { busy: boo
   return null;
 }
 
-/** The switch above the last row: an app that installs updates itself, or one that only looks for them. */
-export function autoSwitch(route: UpdateRoute, text: VersionCardText): { label: string; hint: string } | null {
+/**
+ * The one switch above the last row, "Update automatically". A copy that
+ * cannot replace itself, such as one in a container, shows it refused with the
+ * reason it gives, so nobody looks for the switch elsewhere.
+ */
+export function autoSwitch(route: UpdateRoute, text: VersionCardText, refused?: string): { label: string; hint: string; refused?: string } | null {
+  if (refused) return { label: text.auto, hint: text.autoHint, refused };
   if (route === 'install') return { label: text.auto, hint: text.autoHint };
-  if (route === 'guide') return { label: text.autoCheck, hint: text.autoCheckHint };
   return null;
 }
 
@@ -245,15 +241,15 @@ export interface ComponentRow {
   detail?: string;
 }
 
-const KIND_ORDER: ComponentKind[] = ['part', 'tool', 'design', 'installer'];
+const RANKS = ['part', 'tool', 'installer', 'parleyport', 'design'] as const;
 
 /**
  * The rows in the card's fixed order: the app's own parts as the app lists
- * them, then the programs it brings along by name, then the design language,
- * then the installer.
+ * them, the programs it brings along by name, the installer, then ParleyPort
+ * and GlimStone at the foot, the two every app of the family shares.
  */
 export function componentRows<R extends ComponentRow>(rows: R[]): R[] {
-  const rank = (r: ComponentRow) => KIND_ORDER.indexOf(r.kind ?? 'tool');
+  const rank = (r: ComponentRow) => RANKS.indexOf(r.name === 'ParleyPort' ? 'parleyport' : (r.kind ?? 'tool'));
   return rows
     .map((row, at) => ({ row, at }))
     .sort((a, b) => {

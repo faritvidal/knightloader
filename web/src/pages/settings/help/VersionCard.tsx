@@ -131,9 +131,10 @@ export function VersionCard({ deployment, hue }: { deployment: DeploymentInfo; h
   }, [updatesItself, follow]);
 
   // Once on opening while the switch is on, never before the stored switch
-  // has resolved and not on every settings edit.
+  // has resolved and not on every settings edit. A copy that cannot replace
+  // itself shows the switch refused, so it looks only when asked.
   useEffect(() => {
-    if (cfg.autoUpdate) void onCheck();
+    if (updatesItself && cfg.autoUpdate) void onCheck();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cfg.autoUpdate]);
 
@@ -169,11 +170,7 @@ export function VersionCard({ deployment, hue }: { deployment: DeploymentInfo; h
     <InfoVersionCard
       hue={hue}
       data-new="updates-card"
-      text={versionCardText(
-        t,
-        lang,
-        flatpak ? t('settings.look.updatesAutoUpdateStoreHint') : t('settings.look.updatesAutoUpdateContainerHint'),
-      )}
+      text={versionCardText(t, lang)}
       name="KnightLoader"
       version={version}
       repoUrl={REPO_URL}
@@ -187,6 +184,9 @@ export function VersionCard({ deployment, hue }: { deployment: DeploymentInfo; h
       unseen={news?.unseen.length ?? 0}
       autoUpdate={cfg.autoUpdate}
       onAutoUpdateChange={(on) => patch({ autoUpdate: on })}
+      autoRefused={
+        updatesItself ? undefined : t(flatpak ? 'settings.look.updatesRefusedStore' : 'settings.look.updatesRefusedContainer')
+      }
     />
   );
 }

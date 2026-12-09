@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  autoSwitch,
   checkButton,
   componentRows,
   numberLink,
@@ -27,6 +28,8 @@ const T = {
   restart: (v: string) => `Restart for ${v}`,
   guide: 'How to update',
   store: (s: string) => `Updates come through ${s}.`,
+  auto: 'Update automatically',
+  autoHint: 'Once a day {app} looks for a new version.',
 } as unknown as VersionCardText;
 
 describe('the Version card logic', () => {
@@ -44,6 +47,16 @@ describe('the Version card logic', () => {
     expect(checkButton('guide', { kind: 'checking' })).toEqual({ busy: true });
     expect(checkButton('install', { kind: 'available', version: '2.0.0' })).toBeNull();
     expect(checkButton('store', { kind: 'current' })).toBeNull();
+  });
+
+  it('keeps one switch for updates, refused with its reason where the app cannot replace itself', () => {
+    expect(autoSwitch('install', T)).toEqual({ label: 'Update automatically', hint: 'Once a day {app} looks for a new version.' });
+    expect(autoSwitch('guide', T)).toBeNull();
+    expect(autoSwitch('guide', T, 'A container cannot replace itself.')).toEqual({
+      label: 'Update automatically',
+      hint: 'Once a day {app} looks for a new version.',
+      refused: 'A container cannot replace itself.',
+    });
   });
 
   it('says it has not looked yet until a check found something', () => {
@@ -84,14 +97,24 @@ describe('the Version card logic', () => {
 });
 
 describe('the Components card logic', () => {
-  it('sorts parts first, then the programs by name, the design language and the installer', () => {
+  it('sorts parts first, then the programs by name, the installer and the design language', () => {
     const rows = componentRows([
       { name: 'PommelPorter', version: '1.2.5', kind: 'installer' },
       { name: 'yt-dlp', version: '1' },
       { name: 'GlimStone', version: '4.8.2', kind: 'design' },
       { name: 'Deno', version: '2' },
     ]);
-    expect(rows.map((r) => r.name)).toEqual(['Deno', 'yt-dlp', 'GlimStone', 'PommelPorter']);
+    expect(rows.map((r) => r.name)).toEqual(['Deno', 'yt-dlp', 'PommelPorter', 'GlimStone']);
+  });
+
+  it('ends with ParleyPort and then GlimStone, the two the family shares', () => {
+    const rows = componentRows([
+      { name: 'GlimStone', version: '5.0.8', kind: 'design' },
+      { name: 'ParleyPort', version: '1.5.0' },
+      { name: 'PommelPorter', version: '1.2.5', kind: 'installer' },
+      { name: 'age', version: '1.4.0' },
+    ]);
+    expect(rows.map((r) => r.name)).toEqual(['age', 'PommelPorter', 'ParleyPort', 'GlimStone']);
   });
 
   it('leads a release to the newest one and a stamp nowhere', () => {

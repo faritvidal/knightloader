@@ -188,17 +188,25 @@ describe('the Version card', () => {
   });
 
   it('asks nobody on opening while its switch is off, and once while it is on', async () => {
-    await draw();
+    await draw({}, DESKTOP);
     expect(asked).not.toContain('GET /api/system/update-check');
     expect(line()).toBe('Not checked yet');
     expect(buttons(card('Version'))).toEqual(["What's new", 'Check for updates']);
 
     act(() => root.unmount());
     root = createRoot(host);
-    await draw({ autoUpdate: true });
+    await draw({ autoUpdate: true }, DESKTOP);
     expect(asked.filter((a) => a === 'GET /api/system/update-check')).toHaveLength(1);
     expect(line()).toBe('Up to date');
     expect(note()).toBe('Last checked now');
+  });
+
+  it('leaves a container to look by hand, since it cannot update itself', async () => {
+    await draw({ autoUpdate: true });
+    expect(asked).not.toContain('GET /api/system/update-check');
+    expect(line()).toBe('Not checked yet');
+    await checkNow();
+    expect(line()).toBe('Up to date');
   });
 
   it('says a check that failed and keeps offering it', async () => {
@@ -235,22 +243,24 @@ describe('the Version card', () => {
     expect(open.news).toBe(1);
   });
 
-  it('gives a container the switch that only looks, with its own sentence', async () => {
-    const patch = await draw();
-    expect(switches(card('Version'))).toEqual(['Check for updates automatically']);
-    const tip = card('Version').querySelector('[data-glim-label="Check for updates automatically"] [role="note"]');
-    expect(tip?.getAttribute('aria-label')).toBe(en['settings.look.updatesAutoUpdateContainerHint']);
-    await act(async () => card('Version').querySelector<HTMLButtonElement>('[role="switch"]')!.click());
-    expect(patch.mock.calls).toEqual([[{ autoUpdate: true }]]);
+  it('shows a container the one update switch, refused with the reason', async () => {
+    const patch = await draw({ autoUpdate: true });
+    expect(switches(card('Version'))).toEqual(['Update automatically']);
+    const toggle = card('Version').querySelector<HTMLButtonElement>('[role="switch"]')!;
+    expect(toggle.getAttribute('aria-disabled')).toBe('true');
+    expect(toggle.getAttribute('aria-checked')).toBe('false');
+    expect(card('Version').querySelector('.glim-refusal-line')?.textContent).toBe(en['settings.look.updatesRefusedContainer']);
+    await act(async () => toggle.click());
+    expect(patch).not.toHaveBeenCalled();
   });
 
   it('leaves a Flatpak to Flatpak and leads to how it is updated', async () => {
     answers['/api/system/update-check'] = { checked: true, available: true, current: 'v1.8.4', latest: 'v1.9.0' };
     await draw({ autoUpdate: true }, FLATPAK);
+    expect(switches(card('Version'))).toEqual(['Update automatically']);
+    expect(card('Version').querySelector('.glim-refusal-line')?.textContent).toBe(en['settings.look.updatesRefusedStore']);
+    await checkNow();
     expect(asked).not.toContain('GET /api/system/update-install');
-    expect(switches(card('Version'))).toEqual(['Check for updates automatically']);
-    const tip = card('Version').querySelector('[data-glim-label="Check for updates automatically"] [role="note"]');
-    expect(tip?.getAttribute('aria-label')).toBe(en['settings.look.updatesAutoUpdateStoreHint']);
     await act(async () => button(card('Version'), 'How to update').click());
     expect(open.urls).toEqual(['https://junkerderprovinz.github.io/knightloader/installing/#the-flatpak']);
   });
@@ -302,6 +312,7 @@ describe('updating the desktop build from the Version card', () => {
   it('keeps a container and a Flatpak from offering a restart', async () => {
     answers['/api/system/update-check'] = { checked: true, available: false, current: 'v1.8.4', ready: 'v1.9.0' };
     await draw({ autoUpdate: true }, FLATPAK);
+    await checkNow();
     expect(buttons(card('Version'))).toEqual(["What's new", 'Check for updates']);
   });
 
@@ -379,9 +390,9 @@ describe('the Components card', () => {
     expect(names()).not.toContain('Yggdrasil');
   });
 
-  it('ends the desktop build with its installer', async () => {
+  it('puts the installer of the desktop build after its programs and before GlimStone', async () => {
     await draw({}, DESKTOP);
-    expect(names().slice(-1)).toEqual(['PommelPorter']);
+    expect(names().slice(-2)).toEqual(['PommelPorter', 'GlimStone']);
     expect(about('PommelPorter')).toBe('Installer');
     expect(version('PommelPorter').textContent).toBe('1.2.5');
     expect(href('PommelPorter')).toBe('https://github.com/junkerderprovinz/pommelporter/releases/latest');
