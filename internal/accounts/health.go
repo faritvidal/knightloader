@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"time"
 
@@ -143,10 +144,11 @@ func (t *Tracker) ReportSuccess(service, account string) {
 }
 
 // ReportFailure records one failure. benchFor is the bench duration to use
-// when this call moves the account into HealthTempDisabled; started reports
-// whether it did. A failure on an account that is already benched neither
-// extends the bench nor starts a new episode, so under concurrent failures
-// exactly one caller sees started and schedules the probe.
+// when this call starts a HealthTempDisabled episode; started reports whether
+// it did. A failure while a bench is still running neither extends it nor
+// starts a new episode, so under concurrent failures exactly one caller sees
+// started and schedules the probe. Once the bench has ended, as when its own
+// probe fails, the failure starts the next, longer episode.
 func (t *Tracker) ReportFailure(service, account string, state HealthState, detail string, benchFor time.Duration) (rec Record, started bool) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
@@ -155,7 +157,7 @@ func (t *Tracker) ReportFailure(service, account string, state HealthState, deta
 	now := time.Now()
 	next := Record{State: state, Detail: detail, CheckedAt: now}
 	if state == HealthTempDisabled {
-		started = prev.State != HealthTempDisabled
+		started = prev.State != HealthTempDisabled || !now.Before(prev.BenchedUntil)
 		if started {
 			next.BenchedUntil = now.Add(benchFor)
 			next.BenchCount = prev.BenchCount + 1
@@ -188,6 +190,28 @@ func (t *Tracker) ReportVolumeSpent(service, account, detail string, until time.
 	t.data[k] = next
 	t.flushLocked()
 	return next, true
+}
+
+// Bench is one benched account and when its bench ends.
+type Bench struct {
+	Service, Account string
+	Until            time.Time
+}
+
+// Benched lists every HealthTempDisabled account, so a restart can schedule
+// the probes that ended their benches before it.
+func (t *Tracker) Benched() []Bench {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	var out []Bench
+	for k, r := range t.data {
+		if r.State != HealthTempDisabled {
+			continue
+		}
+		service, account, _ := strings.Cut(k, "\x00")
+		out = append(out, Bench{Service: service, Account: account, Until: r.BenchedUntil})
+	}
+	return out
 }
 
 // Reset drops whatever was recorded for an account. It is called whenever a

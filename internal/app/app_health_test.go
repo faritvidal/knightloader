@@ -364,3 +364,73 @@ func TestReportAccountFailureFeedsSameTrackerTestAccountUses(t *testing.T) {
 		t.Fatal("realdebrid still unroutable after reportAccountSuccess")
 	}
 }
+
+func TestAFailedProbeBenchesTheAccountAgainForLonger(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		err  error
+	}{
+		{"with an error", errors.New("still down")},
+		{"without an error", nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			a := newAccountsTestApp(t)
+			if err := a.Accounts.SetCredential("alldebrid", "", accounts.Credential{APIKey: "fake-key"}); err != nil {
+				t.Fatal(err)
+			}
+			orig := probeCredential
+			probeCredential = func(context.Context, string, accounts.Credential) (bool, int, error) {
+				return false, 0, tc.err
+			}
+			t.Cleanup(func() { probeCredential = orig })
+
+			tr := a.acctHealthTracker()
+			rec, _ := tr.ReportFailure("alldebrid", "", accounts.HealthTempDisabled, "seed", -time.Second)
+			a.probeBenchExpiry("alldebrid", "", rec.BenchedUntil)
+
+			got := tr.Get("alldebrid", "")
+			if got.State != accounts.HealthTempDisabled {
+				t.Fatalf("state after a failed probe = %q, want %q", got.State, accounts.HealthTempDisabled)
+			}
+			if want := time.Now().Add(benchDelay(2) - time.Minute); got.BenchedUntil.Before(want) {
+				t.Fatalf("BenchedUntil = %v, want a second, longer bench ending after %v", got.BenchedUntil, want)
+			}
+			if got.BenchCount != 2 {
+				t.Fatalf("BenchCount = %d, want 2", got.BenchCount)
+			}
+		})
+	}
+}
+
+func TestARestartProbesAnAccountWhoseBenchEnded(t *testing.T) {
+	dir := t.TempDir()
+	a, err := New(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := a.Accounts.SetCredential("alldebrid", "", accounts.Credential{APIKey: "fake-key"}); err != nil {
+		t.Fatal(err)
+	}
+	a.acctHealthTracker().ReportFailure("alldebrid", "", accounts.HealthTempDisabled, "down", -time.Second)
+	a.Close()
+
+	orig := probeCredential
+	probeCredential = func(context.Context, string, accounts.Credential) (bool, int, error) {
+		return true, 1, nil
+	}
+	t.Cleanup(func() { probeCredential = orig })
+
+	b, err := New(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { b.Close() })
+
+	deadline := time.Now().Add(3 * time.Second)
+	for time.Now().Before(deadline) && !b.acctHealthTracker().Usable("alldebrid", "") {
+		time.Sleep(10 * time.Millisecond)
+	}
+	if !b.acctHealthTracker().Usable("alldebrid", "") {
+		t.Fatal("an account benched before the restart was never probed after it")
+	}
+}

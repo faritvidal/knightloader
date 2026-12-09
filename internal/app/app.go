@@ -959,6 +959,7 @@ func NewWithKey(dataDir string, key *appkey.Key) (*App, error) {
 	a.rearmAutoConfirm()
 	// Spawned so the boot does not wait on yt-dlp calls.
 	a.spawn(a.backfillYtdlpProbes)
+	a.resumeBenchProbes()
 	a.startUsenet()
 	if key != nil {
 		a.spawn(a.sweepKeyCopies)
