@@ -13,6 +13,7 @@ import (
 	"log"
 	"net"
 	"net/http"
+	"os"
 	"strings"
 	"sync"
 	"time"
@@ -88,20 +89,7 @@ func registerRelay(reg *Registry, a *app.App) {
 		}
 		return idOf(a, g.identity())
 	}
-	// A hello proves an id only to the relay it names. This one goes by the
-	// name a connection reached it under, when nobody outside the local
-	// network can point that name here, and by its known domains, which stay
-	// right behind a proxy that rewrites the Host header.
-	srv.Names = func(r *http.Request) []string {
-		var names []string
-		if ownHost(a, r.Host) {
-			names = append(names, relay.RelayHost(r.Host))
-		}
-		for _, d := range a.Settings.Get().KnownDomains {
-			names = append(names, relay.RelayHost(d))
-		}
-		return names
-	}
+	srv.Names = func(r *http.Request) []string { return relayNames(a, r) }
 	srv.TrustedProxies = trustedProxies(a)
 	context.AfterFunc(a.Context(), srv.Close)
 	reg.AddOpen(http.MethodGet, relaySocketPath,
@@ -266,6 +254,62 @@ func dropRelayKey(a *app.App) {
 	if err := a.Federation.DropRelayKey(); err != nil {
 		log.Printf("relay: could not note that the relay key typed in by hand is gone: %v", err)
 	}
+}
+
+// relayNames is what the relay this instance serves goes by, one of which a
+// hello's proof has to name: the name a connection reached it under when that
+// names this machine, its known domains, which stay right behind a proxy that
+// rewrites the Host header, and the relay address the group dials. The Host
+// header is written by whoever opens the socket, which may be another relay
+// passing a member's proof on, so an address or a name of the local network
+// counts only when it is this machine's own.
+func relayNames(a *app.App, r *http.Request) []string {
+	cfg := a.Settings.Get()
+	var names []string
+	if r.Host != "" && machineHost(r, hostName(r.Host)) {
+		names = append(names, relay.RelayHost(r.Host))
+	}
+	for _, d := range cfg.KnownDomains {
+		names = append(names, relay.RelayHost(d))
+	}
+	if cfg.RelayURL != "" {
+		names = append(names, relay.RelayHost(cfg.RelayURL))
+	}
+	return names
+}
+
+// machineHost reports whether host is one of this machine's addresses, the
+// address r reached it on, or its own name, alone or under a suffix of the
+// local network.
+func machineHost(r *http.Request, host string) bool {
+	if ip := net.ParseIP(host); ip != nil {
+		if ip.IsLoopback() {
+			return true
+		}
+		if local, ok := r.Context().Value(http.LocalAddrContextKey).(net.Addr); ok {
+			if tcp, ok := local.(*net.TCPAddr); ok && tcp.IP.Equal(ip) {
+				return true
+			}
+		}
+		addrs, _ := net.InterfaceAddrs()
+		for _, addr := range addrs {
+			if n, ok := addr.(*net.IPNet); ok && n.IP.Equal(ip) {
+				return true
+			}
+		}
+		return false
+	}
+	if host == "localhost" || strings.HasSuffix(host, ".localhost") {
+		return true
+	}
+	for _, s := range localSuffixes {
+		host = strings.TrimSuffix(host, s)
+	}
+	if strings.Contains(host, ".") {
+		return false
+	}
+	machine, _ := os.Hostname()
+	return host != "" && (strings.EqualFold(host, machine) || strings.EqualFold(host, unraidHost()))
 }
 
 // servesKey reports whether the relay this instance serves admits key: the
