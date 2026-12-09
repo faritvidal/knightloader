@@ -427,6 +427,34 @@ func TestAResumeThatFailsHoldsTheTrafficBack(t *testing.T) {
 	}
 }
 
+// A state file that does not parse, as a write cut short by a full disk or a
+// power cut leaves it, does not tell which provider was in use or what went
+// through it. The traffic is held for the provider with a stored login rather
+// than sent out over the machine's own connection.
+func TestAnUnreadableStateFileHoldsTheTrafficBack(t *testing.T) {
+	srv := vpntest.Start(t)
+	store := &memStore{}
+	path := filepath.Join(t.TempDir(), "vpn.json")
+	first := newHarness(t, store, path)
+	first.m.Connect("custom", map[string]string{"config": srv.Config()})
+	first.waitFor(t, "custom", "connected")
+	first.m.Close()
+	if err := os.WriteFile(path, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	second := newHarness(t, store, path)
+	second.m.Resume()
+	for _, tr := range []Traffic{Torrents, Hosters, Ytdlp, Debrid, Usenet} {
+		if !second.m.Through(tr) {
+			t.Errorf("%s go around the VPN after its state file could not be read", tr)
+		}
+	}
+	if a := second.m.Active(); a != "custom" {
+		t.Errorf("the provider in use is %q, want the one with a stored login", a)
+	}
+}
+
 func TestRoutesAreKeptAndCountOnlyWhileAProviderIsInUse(t *testing.T) {
 	srv := vpntest.Start(t)
 	store := &memStore{}

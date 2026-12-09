@@ -15,6 +15,7 @@ import (
 	"net/http"
 	"net/netip"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -200,7 +201,9 @@ func New(opts Options) (*Manager, error) {
 	m := &Manager{opts: opts, tun: vpn.New(opts.Tunnel), providers: catalogue(), routes: DefaultRoutes}
 	if b, err := os.ReadFile(opts.StatePath); err == nil {
 		var k kept
-		if json.Unmarshal(b, &k) == nil {
+		if err := json.Unmarshal(b, &k); err != nil {
+			m.holdUnread(err)
+		} else {
 			m.resume = k.Active
 			if k.Routes != nil {
 				m.routes = *k.Routes
@@ -209,6 +212,24 @@ func New(opts Options) (*Manager, error) {
 	}
 	m.tun.Watch(func(vpn.State) { m.opts.OnChange() })
 	return m, nil
+}
+
+// holdUnread stands in for a state file that is there but does not parse,
+// which leaves no record of the provider in use or of what went through it.
+// Starting with no VPN would send all of it out over the machine's own
+// connection, so the first provider with a stored login is taken up again and
+// every kind of download goes through it until the VPN page says otherwise.
+func (m *Manager) holdUnread(err error) {
+	stored := m.opts.Store.AccountIDs(Service)
+	for _, p := range m.providers {
+		if p.open != nil && slices.Contains(stored, p.ID) {
+			m.resume = p.ID
+			m.routes = Routes{Torrents: true, Hosters: true, Ytdlp: true, Debrid: true, Usenet: true}
+			m.opts.Logf("vpn: %s cannot be read (%v), so every download waits for %s", m.opts.StatePath, err, p.Name)
+			return
+		}
+	}
+	m.opts.Logf("vpn: %s cannot be read (%v), and no provider has a stored login", m.opts.StatePath, err)
 }
 
 func (m *Manager) provider(id string) *Provider {
@@ -547,9 +568,33 @@ func (m *Manager) saveActive(id string) {
 	routes := m.routes
 	m.mu.Unlock()
 	b, _ := json.Marshal(kept{Active: id, Routes: &routes})
-	if err := os.WriteFile(m.opts.StatePath, b, 0o600); err != nil {
+	if err := writeReplacing(m.opts.StatePath, b); err != nil {
 		m.opts.Logf("vpn: keeping the provider in use: %v", err)
 	}
+}
+
+// writeReplacing puts b at path in one step, so a full disk or a power cut
+// leaves the previous file rather than an empty or half-written one.
+func writeReplacing(path string, b []byte) error {
+	f, err := os.CreateTemp(filepath.Dir(path), filepath.Base(path)+".*.tmp")
+	if err != nil {
+		return err
+	}
+	tmp := f.Name()
+	_, err = f.Write(b)
+	if err == nil {
+		err = f.Sync()
+	}
+	if cerr := f.Close(); err == nil {
+		err = cerr
+	}
+	if err == nil {
+		err = os.Rename(tmp, path)
+	}
+	if err != nil {
+		_ = os.Remove(tmp)
+	}
+	return err
 }
 
 func (m *Manager) setFail(f *failure) {
