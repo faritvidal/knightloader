@@ -481,6 +481,9 @@ jobs:
       - name: Rainbow mode has one name in all three apps
         run: node check-rainbow-name.mjs
 
+      - name: Server sentences name the pages the rail shows
+        run: node check-server-page-names.mjs
+
       - name: Build UI
         run: npm run build
 
