@@ -849,10 +849,11 @@ body {
 [data-theme] {
   --accent-hover:      light-dark(var(--accent-hover-light, color-mix(in srgb, var(--accent) 85%, var(--stone-text))), var(--accent-hover-dark, color-mix(in srgb, var(--accent) 85%, var(--stone-text))));
   /* The accent a quiet button fills with under the pointer where it rests on
-     --hover-raised, as a list row's action does on the lit row. Where the
-     accent sits within a hair of that step, applyAccent sets one a step further
-     the way the theme goes as --accent-raised-light or --accent-raised-dark
-     (accentRaised in lib/contrast.ts). */
+     --hover-raised, as a list row's action does on the lit row, and a lit menu
+     row on the menu's ground. Where the accent sits within a hair of either,
+     applyAccent sets one a step further the way the theme goes as
+     --accent-raised-light or --accent-raised-dark (accentRaised in
+     lib/contrast.ts). */
   --accent-raised: light-dark(var(--accent-raised-light, var(--accent)), var(--accent-raised-dark, var(--accent)));
   /* A state button is a soft wash of its hue under the hue's own text, a
      little deeper under the pointer, so it stays quieter than the one accent

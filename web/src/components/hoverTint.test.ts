@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { ACCENTS, RAINBOW } from '../lib/appearance';
-import { HOVER_RAISED, MIN_TEXT_CONTRAST, STONE, contrastRatio, oklabOf, srgbOf, stoneOf } from '../lib/contrast';
+import { HOVER_RAISED, MIN_TEXT_CONTRAST, OVERLAY, STONE, contrastRatio, oklabOf, srgbOf, stoneOf } from '../lib/contrast';
 
 /** The one call of node:fs used here; the web build carries no Node types. */
 interface NodeFs {
@@ -63,6 +63,13 @@ describe('the hover', () => {
       '--hover': both(STEP[0], STEP[2]),
       '--hover-raised': both(RAISED[0], RAISED[2]),
     });
+  });
+
+  it("measures a lit menu row against the menu's ground index.css paints", () => {
+    const css = read('index.css');
+    expect(OVERLAY.light).toBe(1);
+    expect(css).toContain(`--surface-overlay:    oklch(from var(--tone) ${OVERLAY.dark} `);
+    expect(css).toContain(`--surface-overlay:    oklch(from var(--tone) ${OVERLAY.oled} `);
   });
 
   it('follows a rainbow position as a Tailwind colour too', () => {
