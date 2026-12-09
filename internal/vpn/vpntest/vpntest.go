@@ -119,8 +119,8 @@ func Start(t testing.TB) *Server {
 
 // Config is the client's configuration, as a provider hands it out.
 func (s *Server) Config() string {
-	return fmt.Sprintf("[Interface]\nPrivateKey = %s\nAddress = %s/32\n\n[Peer]\nPublicKey = %s\nAllowedIPs = 0.0.0.0/0\nEndpoint = 127.0.0.1:%d\n",
-		s.ClientKey, ClientAddr, s.Key.PublicKey(), s.Port)
+	return fmt.Sprintf("[Interface]\nPrivateKey = %s\nAddress = %s/32\nDNS = %s\n\n[Peer]\nPublicKey = %s\nAllowedIPs = 0.0.0.0/0\nEndpoint = 127.0.0.1:%d\n",
+		s.ClientKey, ClientAddr, ServerAddr, s.Key.PublicKey(), s.Port)
 }
 
 // SetMappedPort sets the external port the gateway grants every mapping,

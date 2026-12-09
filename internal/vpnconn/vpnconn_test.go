@@ -322,6 +322,23 @@ func TestFailuresCarryTheirCode(t *testing.T) {
 	}
 }
 
+// A tunnel without a name server comes up, and then every download through
+// it fails to look up its host, so such a configuration is refused up front.
+func TestAConfigWithoutANameServerIsRefused(t *testing.T) {
+	srv := vpntest.Start(t)
+	h := newHarness(t, &memStore{}, "")
+	var conf []string
+	for _, line := range strings.Split(srv.Config(), "\n") {
+		if !strings.HasPrefix(line, "DNS") {
+			conf = append(conf, line)
+		}
+	}
+	h.m.Connect("custom", map[string]string{"config": strings.Join(conf, "\n")})
+	if p := h.waitFor(t, "custom", "failed"); p.ErrorCode != CodeConfigNoDNS {
+		t.Errorf("a config without DNS failed with %q, want %q", p.ErrorCode, CodeConfigNoDNS)
+	}
+}
+
 func TestAnEndpointThatDoesNotResolveYetIsTriedAgain(t *testing.T) {
 	srv := vpntest.Start(t)
 	var resolves atomic.Bool
