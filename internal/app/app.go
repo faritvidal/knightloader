@@ -61,6 +61,7 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/resolver"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/debrid"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/hostheaders"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/jd"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/mega"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/onefichier"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/remotefs"
@@ -300,6 +301,11 @@ type App struct {
 	// runs. Every rewire keeps it, since the downloads it started are paused
 	// and removed through it.
 	ytdlpRuns *ytdlp.Backend
+	// jdRuns is the one JD backend for the address in jdRunsBase, which jd is
+	// while JD answers. A rewire keeps it for the same reason as ytdlpRuns:
+	// its pollers follow the downloads it started.
+	jdRuns     *jd.Backend
+	jdRunsBase string
 	// torbox is the default TorBox account's backend, nil unless configured.
 	// Every TorBox account is also in debrid under its slot id, which
 	// backendFor reads first, so this only answers for a task recorded as the

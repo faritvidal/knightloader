@@ -282,8 +282,7 @@ func (a *App) rewireBackends() {
 	// links nothing else claims.
 	var newJD backend
 	if jdBase != "" {
-		jb := jd.NewBackend(jdBase, a.onUpdate)
-		jb.Dir = a.taskDir
+		jb := a.jdBackend(jdBase)
 		if err := jb.Reachable(); err != nil {
 			log.Printf("KL_JD set but JD unreachable (%v); skipping JD backend", err)
 		} else {
@@ -332,6 +331,19 @@ func (a *App) rewireBackends() {
 	// A new account may be the way down a link held for premium only was
 	// waiting for.
 	a.refreshPremiumHolds()
+}
+
+// jdBackend returns the app's one JD backend for base. Only another address
+// gets a new one.
+func (a *App) jdBackend(base string) *jd.Backend {
+	a.bmu.Lock()
+	defer a.bmu.Unlock()
+	if a.jdRuns == nil || a.jdRunsBase != base {
+		jb := jd.NewBackend(base, a.onUpdate)
+		jb.Dir = a.taskDir
+		a.jdRuns, a.jdRunsBase = jb, base
+	}
+	return a.jdRuns
 }
 
 // ytdlpBackend returns the app's one yt-dlp backend, set to start bin from
