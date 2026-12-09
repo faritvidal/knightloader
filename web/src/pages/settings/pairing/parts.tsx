@@ -1,5 +1,5 @@
-// The pieces the cards of the Pairing tab are laid out with: a row with its
-// control at the end and a fact line.
+// The row the cards of the Pairing tab lay a setting out with, its control at
+// the end.
 import type { ReactNode } from 'react';
 import { InfoBubble } from '../../../components/ui';
 
@@ -40,18 +40,5 @@ export function SetRow({
       </div>
       <div className="flex min-w-0 max-w-full flex-wrap items-center justify-end gap-2">{children}</div>
     </div>
-  );
-}
-
-/** Fact is one sentence behind a glyph, with an optional bold lead-in. */
-export function Fact({ glyph, label, children }: { glyph: ReactNode; label?: string; children?: ReactNode }) {
-  return (
-    <p className="flex items-start gap-2 text-sm text-stone-textSub">
-      <span className="mt-0.5 shrink-0 text-stone-textMuted [&>svg]:h-4 [&>svg]:w-4">{glyph}</span>
-      <span className="min-w-0">
-        {label && <strong className="font-semibold text-stone-text">{label} </strong>}
-        {children}
-      </span>
-    </p>
   );
 }

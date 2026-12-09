@@ -8574,3 +8574,136 @@ a.glim-version-number {
     .glim-hue-disc:hover { scale: 1.1; }
   }
 }
+
+/* GlimStone's relay card (@glimstone/react's RelayCard), its rules taken from
+   its tokens.css. */
+@layer components {
+  /* The relay card (RelayCard): the route picker with its state, the route's
+     facts beside a picture of a message on its way, and what the relay sees
+     in a window. */
+  .glim-relay-body,
+  .glim-relay-column,
+  .glim-relay-control,
+  .glim-relay-check {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .glim-relay-body { gap: var(--space-8); }
+  .glim-relay-column { gap: var(--space-6); }
+  .glim-relay-control { gap: var(--space-2); }
+  .glim-relay-check { gap: var(--space-3); }
+  .glim-relay-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-4);
+  }
+  /* Where the state does not fit beside the picker, it goes under it at the end of the row. */
+  .glim-relay-state {
+    display: flex;
+    margin-inline-start: auto;
+  }
+  .glim-relay-main {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+    align-items: start;
+    gap: var(--space-8) var(--space-12);
+  }
+  .glim-relay-facts {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: var(--text-body);
+    color: var(--stone-text);
+  }
+  .glim-relay-facts [data-glim="InfoBubble"] { margin-inline-start: var(--space-2); }
+  .glim-relay-fact[data-relay-fact="usage"] {
+    font-size: var(--text-subline);
+    color: var(--stone-text-sub);
+  }
+  .glim-relay-lead { font-weight: 600; }
+  .glim-relay-said,
+  .glim-relay-error {
+    margin: 0;
+    font-size: var(--text-subline);
+    color: var(--stone-text-sub);
+  }
+  .glim-relay-error { color: var(--status-fail-text); }
+  .glim-relay-warning {
+    margin: 0;
+    padding: var(--space-4) var(--space-6);
+    border-radius: var(--radius-control);
+    background-color: var(--status-warn-bg-soft);
+    font-size: var(--text-body);
+    color: var(--stone-text);
+  }
+  .glim-relay-check {
+    font-size: var(--text-body);
+    color: var(--stone-text-sub);
+  }
+  .glim-relay-check-title {
+    margin: 0;
+    font-size: var(--text-section);
+    font-weight: 600;
+    color: var(--stone-text);
+  }
+  .glim-relay-check p { margin: 0; }
+  .glim-relay-check-items {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    margin: 0;
+    padding-inline-start: var(--space-9);
+    list-style: disc;
+  }
+  .glim-relay-again,
+  .glim-relay-foot {
+    display: flex;
+    justify-content: flex-end;
+  }
+  .glim-relay-pic { min-width: 0; }
+  .glim-relay-picture {
+    display: block;
+    width: 100%;
+    max-width: 22rem;
+    height: auto;
+    margin-inline: auto;
+  }
+  .glim-relay-area { fill: var(--stone-surface2); }
+  .glim-relay-caption,
+  .glim-relay-tag {
+    font-size: var(--text-meta);
+    fill: var(--stone-text-sub);
+  }
+  .glim-relay-node { fill: var(--accent); }
+  .glim-relay-node--relay {
+    fill: var(--stone-surface);
+    stroke: var(--accent);
+    stroke-width: 3;
+  }
+  .glim-relay-path {
+    fill: none;
+    stroke: var(--accent);
+    stroke-width: 2.5;
+    stroke-linecap: round;
+    stroke-dasharray: 6 6;
+  }
+  .glim-relay-path--blocked { stroke: var(--stone-text-muted); }
+  .glim-relay-cross {
+    fill: none;
+    stroke: var(--status-fail-text);
+    stroke-width: 3;
+    stroke-linecap: round;
+  }
+  .glim-relay-ring {
+    fill: none;
+    stroke: var(--accent);
+    stroke-width: 2;
+    stroke-dasharray: 3 4;
+  }
+}

@@ -601,29 +601,22 @@ export const SETTINGS_INDEX: Record<string, SettingsCard[]> = {
     },
     {
       title: 'relay.title',
-      hint: 'relay.hint',
-      rows: [{ key: 'relay.addressLabel', hint: 'relay.addressTip' }],
-      // The route picker, the state in the header, the window behind the
-      // button beside it, the facts line and the sub-cards.
+      rows: [{ key: 'relay.addressLabel' }],
+      // GlimStone's relay card, worded in its own texts but for these: the
+      // route picker, the state beside it, the fact lines, what to check and
+      // the window behind the button under it.
       also: [
-        'pairing.relayCheckOpen',
-        'relay.containerName',
-        'relay.instanceName',
         'relay.project',
         'relay.own',
-        'relay.serve',
         'relay.off',
         'relay.noGroup',
-        'instances.connected',
-        'instances.notReachable',
+        'relay.needLabel',
+        'pairing.relayCheckOpen',
         'relay.seesTitle',
         'relay.seesLabel',
         'relay.notSeesLabel',
-        'relay.needLabel',
       ],
-      // The rest of the card's (i), the (i) of serving the relay and the (i)
-      // of what to check.
-      body: ['relay.lead', 'relay.serveHint', 'pairing.relayCheckTip'],
+      body: ['relay.serveHint'],
     },
     // GlimStone's fortress below the relay, worded in its own texts but for
     // these, which say where the phrase comes from.
