@@ -106,7 +106,8 @@ start user --user 99:100 -e PUID=1234 -v "$work/user/data:/data" -v "$work/user/
 healthy "$c"
 expect_ids "$c" 99 100 100
 expect_owner "$work/user/data" 99:100
-if docker logs "$c" 2>&1 | grep -q "started as root"; then
+logs=$(docker logs "$c" 2>&1)
+if grep -qF "started as root" <<<"$logs"; then
   fail "$c was started with --user and still reports a switch from root"
 fi
 echo "ok: --user 99:100 runs as 99:100, reads no PUID and changes no owner"
