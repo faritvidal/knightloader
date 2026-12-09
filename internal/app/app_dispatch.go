@@ -7,6 +7,7 @@ package app
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
 	"path/filepath"
@@ -734,19 +735,25 @@ func (a *App) nextResolverLocked(t *core.Task) string {
 	return ""
 }
 
+// errConnectionBusy is every connection that may carry a host being at its
+// download limit, or banned for that host. The download waits for one.
+var errConnectionBusy = errors.New("every connection that may carry this host is busy")
+
 // routeForLocked picks the outbound connection for a task and returns its id.
 // A download whose kind goes through the VPN goes there and nowhere else. Then
 // the task's own choice wins; otherwise the picker applies this host's list,
-// filters, per-connection limits and bans. No picker, no usable entry, or an
-// entry whose Route fails all mean the machine's own address. Caller holds
-// a.mu.
-func (a *App) routeForLocked(t *core.Task, host string) (proxycfg.Route, string) {
+// filters, per-connection limits and bans. No picker, or no entry claiming the
+// host, means the machine's own address. A host whose connections are all busy
+// gets errConnectionBusy, and an entry no download can use gets an
+// *unusableConnection; neither ever falls back to the machine's own address,
+// which would bypass the proxy the user chose. Caller holds a.mu.
+func (a *App) routeForLocked(t *core.Task, host string) (proxycfg.Route, string, error) {
 	if r, ok := a.vpnRoute(t); ok {
-		return r, vpnRouteID
+		return r, vpnRouteID, nil
 	}
 	p := a.picker
 	if p == nil {
-		return proxycfg.Route{}, ""
+		return proxycfg.Route{}, "", nil
 	}
 	// Current load per connection, counted over running tasks, so limits hold.
 	inUse := map[string]int{}
@@ -757,16 +764,42 @@ func (a *App) routeForLocked(t *core.Task, host string) (proxycfg.Route, string)
 	}
 	e, ok := p.PickFor(t.Connection, host, inUse)
 	if !ok {
-		return proxycfg.Route{}, ""
+		return proxycfg.Route{}, "", errConnectionBusy
 	}
 	r, err := e.Route()
 	if err != nil {
-		// Sanitize already refuses malformed entries, so this is a bug; it
-		// should not take the download down with it.
-		log.Printf("connection %s is unusable, going out directly: %v", e.ID, err)
-		return proxycfg.Route{}, ""
+		return proxycfg.Route{}, "", &unusableConnection{entry: e, err: err}
 	}
-	return r, e.ID
+	return r, e.ID, nil
+}
+
+// unusableConnection is a connection the picker chose that no download can go
+// through, such as a SOCKS4 proxy.
+type unusableConnection struct {
+	entry proxycfg.Entry
+	err   error
+}
+
+func (u *unusableConnection) Error() string {
+	return fmt.Sprintf("not downloaded: connection %s cannot carry downloads: %v", u.entry, u.err)
+}
+
+func (u *unusableConnection) Unwrap() error { return u.err }
+
+// failOn records on t that its connection cannot carry it.
+func (u *unusableConnection) failOn(t *core.Task) {
+	u.log(t.ID)
+	t.Status = core.StatusError
+	t.Reason = core.ReasonUnknown
+	t.SetError(u.Error(), core.CodeConnectionUnusable, u.params())
+}
+
+func (u *unusableConnection) log(taskID string) {
+	log.Printf("connection %s cannot carry downloads, so task %s was not started: %v", u.entry.ID, taskID, u.err)
+}
+
+func (u *unusableConnection) params() map[string]string {
+	return map[string]string{"connection": u.entry.String()}
 }
 
 // maxForcedDownloads bounds the pool forced tasks run in, on top of the
@@ -1025,6 +1058,28 @@ func (a *App) dispatchLocked() {
 			settled = append(settled, a.copyLocked(t))
 			continue
 		}
+		// The connection is settled before the link is resolved, so a link
+		// that has to wait for one is not unlocked again on every pass.
+		be := a.backendFor(res.Info().ID)
+		var route proxycfg.Route
+		chosen := ""
+		if be == a.Engine {
+			// The engine is all a route reaches. A backend that hands its
+			// link on to it is routed there (see handedJobLocked).
+			var err error
+			route, chosen, err = a.routeForLocked(t, h)
+			var unusable *unusableConnection
+			switch {
+			case errors.Is(err, errConnectionBusy):
+				waiting[id] = core.WaitingConnection
+				rest = append(rest, id)
+				continue
+			case errors.As(err, &unusable):
+				unusable.failOn(t)
+				settled = append(settled, a.copyLocked(t))
+				continue
+			}
+		}
 		prev := t.Resolver
 		t.Resolver = res.Info().ID
 		t.Mode = a.modeForLocked(t, t.Resolver)
@@ -1055,7 +1110,6 @@ func (a *App) dispatchLocked() {
 			settled = append(settled, a.copyLocked(t))
 			continue
 		}
-		be := a.backendFor(t.Resolver)
 		// One collision policy for both the skip check and the engine.
 		// CollisionFor resolves the category's rule; ParsePolicy alone would
 		// turn an unset category rule into rename.
@@ -1107,12 +1161,6 @@ func (a *App) dispatchLocked() {
 			}
 		}
 		conns := connsFor(t, cfg, result.Connections, hostCapFor(res, h))
-		route, chosen := a.routeForLocked(t, h)
-		if be != a.Engine {
-			// The engine is all a route reaches. A backend that hands its link
-			// on to it records the route there (see handedJobLocked).
-			chosen = ""
-		}
 		t.Connection = chosen
 		// The new attempt reports the file it writes itself. A torrent the
 		// torrent engine takes up again lands where it was, and a magnet's
@@ -1395,6 +1443,30 @@ func (a *App) ReconnectState() ReconnectState {
 // before every automatic attempt.
 func (a *App) reconnectConfigured() bool {
 	return a.Settings.Get().Reconnect.Validate() == nil
+}
+
+// wentOutDirectlyLocked reports whether t's download reached the internet
+// over the machine's own address, the one a router reconnect changes. Caller
+// holds a.mu.
+func (a *App) wentOutDirectlyLocked(t *core.Task) bool {
+	if a.through(trafficOf(t)) {
+		return false
+	}
+	switch t.Connection {
+	case "", proxycfg.DirectID:
+		return true
+	case vpnRouteID:
+		return false
+	}
+	if a.picker != nil {
+		for _, e := range a.picker.Entries() {
+			if e.ID == t.Connection {
+				r, err := e.Route()
+				return err == nil && !r.Proxied()
+			}
+		}
+	}
+	return false
 }
 
 // Reconnect runs one reconnect immediately. Every run goes through here, so
@@ -1786,10 +1858,20 @@ func (a *App) onUpdate(id string, u core.Update) {
 	// ReasonLimit also covers used-up account allowances, where a reconnect
 	// does not help, but a wasted reconnect is the cheaper mistake. The one
 	// allowance known to be an account's is left out. Never while the queue is
-	// halted.
+	// halted, and never for a download the hoster saw coming from a proxy or
+	// the VPN, whose address a reconnect does not change.
 	limitHit := (u.Retry > 0 || t.Reason == core.ReasonLimit) && t.ErrorCode != core.CodeQuotaUsed
+	// A proxy the hoster refused is passed over for that host while another
+	// connection may carry it (see proxycfg.Picker.Pick).
+	if u.Status == core.StatusError && t.ErrorCode == core.CodeAccessDenied {
+		switch t.Connection {
+		case "", proxycfg.DirectID, vpnRouteID:
+		default:
+			a.bans.Ban(t.Connection, hostOf(t.URL))
+		}
+	}
 	reconnectFor := ""
-	if retryIn > 0 && limitHit && !a.halted && addressMayHelp(t.Reason) && a.reconnectConfigured() {
+	if retryIn > 0 && limitHit && !a.halted && addressMayHelp(t.Reason) && a.reconnectConfigured() && a.wentOutDirectlyLocked(t) {
 		reconnectFor = id
 	}
 	// "Start now" holds through a fallback and a retry, which put the link back

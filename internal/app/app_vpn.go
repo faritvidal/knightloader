@@ -185,7 +185,9 @@ func (a *App) vpnRoute(t *core.Task) (proxycfg.Route, bool) {
 
 // misroutedLocked returns the route t's engine transfer belongs on when a VPN
 // switch has changed since it started: into the tunnel once its switch is on,
-// back to its own connection once the switch is off. Caller holds a.mu.
+// back to its own connection once the switch is off. A transfer whose own
+// connection is busy or unusable stays in the tunnel until that changes.
+// Caller holds a.mu.
 func (a *App) misroutedLocked(t *core.Task) (proxycfg.Route, string, bool) {
 	r, through := a.vpnRoute(t)
 	if through == (t.Connection == vpnRouteID) {
@@ -194,7 +196,10 @@ func (a *App) misroutedLocked(t *core.Task) (proxycfg.Route, string, bool) {
 	if through {
 		return r, vpnRouteID, true
 	}
-	r, chosen := a.routeForLocked(t, hostOf(t.URL))
+	r, chosen, err := a.routeForLocked(t, hostOf(t.URL))
+	if err != nil {
+		return proxycfg.Route{}, "", false
+	}
 	return r, chosen, true
 }
 

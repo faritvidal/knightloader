@@ -180,6 +180,10 @@ const (
 	// the desktop app was fetching one. It starts again once the fetch is
 	// over, and settles as ReasonNoFFmpeg if the fetch failed.
 	WaitingFFmpeg Waiting = "ffmpeg"
+	// WaitingConnection is every proxy that may carry the task's host being
+	// at its download limit. Going out over the machine's own address instead
+	// would bypass the proxy the user chose for that host.
+	WaitingConnection Waiting = "connection"
 )
 
 // Origin is the intake path a link arrived by: the paste box, the watch
