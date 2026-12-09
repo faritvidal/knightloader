@@ -183,6 +183,10 @@ func unpackOnce(path string, dest target, password string) (*Result, error) {
 // sevenZipVolume matches the first part of a split 7z archive.
 var sevenZipVolume = regexp.MustCompile(`(?i)\.7z\.0*1$`)
 
+// firstPart is the part marker left on the name of a set's first volume once
+// ".rar" is off, spelled every way Supported accepts.
+var firstPart = regexp.MustCompile(`(?i)\.part0*1$`)
+
 // archiveSuffixes are stripped from an archive name to get its extraction
 // directory. Longest first, because the list is scanned until something
 // matches: ".gz" ahead of ".tar.gz" would drop "data.tar.gz" into "data.tar".
@@ -209,8 +213,9 @@ func destDir(path string) string {
 			break
 		}
 	}
-	base = strings.TrimSuffix(base, ".part1")
-	base = strings.TrimSuffix(base, ".part01")
+	if loc := firstPart.FindStringIndex(base); loc != nil {
+		base = base[:loc[0]]
+	}
 	out := filepath.Join(filepath.Dir(path), base)
 	if out == filepath.Clean(path) {
 		// Nothing came off the name, so the folder next to the archive is the

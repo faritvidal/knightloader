@@ -355,6 +355,8 @@ func TestDestDirStripsArchiveSuffix(t *testing.T) {
 		{"notes.txt.zst", "notes.txt"},
 		{"bundle.zip", "bundle"},
 		{"film.part01.rar", "film"},
+		{"show.part001.rar", "show"},
+		{"show.Part01.rar", "show"},
 		{"set.7z.001", "set"},
 	}
 	for _, c := range cases {
