@@ -160,6 +160,9 @@ func (e *Engine) WatchReadings(f func(map[string]torrents.Reading)) {
 	e.watch = f
 }
 
+// libraryRunning is the download library's own cap on running tasks.
+const libraryRunning = 1 << 16
+
 // newDownloaderMu is held around download.NewDownloader, which sets a zerolog
 // package variable on every call, so two engines built at once would race.
 var newDownloaderMu sync.Mutex
@@ -200,11 +203,12 @@ func Open(dir, stateDir string, onUpdate func(taskID string, u core.Update)) (*E
 	if err := d.Setup(); err != nil {
 		return nil, err
 	}
-	// Setup reloads the stored config, overriding the values above. Raise
-	// Gopeed's own concurrency cap afterwards so the app's scheduler alone
-	// decides what runs.
-	if sc, err := d.GetConfig(); err == nil && sc.MaxRunning < 64 {
-		sc.MaxRunning = 64
+	// Setup reloads the stored config, overriding the values above. The
+	// library's own cap goes far above what the app's scheduler starts, forced
+	// downloads included, since at the cap the library queues new tasks and
+	// pauses running ones on its own.
+	if sc, err := d.GetConfig(); err == nil && sc.MaxRunning < libraryRunning {
+		sc.MaxRunning = libraryRunning
 		_ = d.PutConfig(sc)
 	}
 	e := &Engine{
