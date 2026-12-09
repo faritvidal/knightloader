@@ -25,6 +25,9 @@ export interface RelaySibling {
   /** True for a connection that uses the relay without being an instance, such
    *  as another phone, which is never a target worth offering. */
   client?: boolean;
+  /** Whether the announce opened under the group's frame key. Only such a
+   *  sibling, or one an instance lists, is saved as a connection. */
+  sealed?: boolean;
 }
 
 export interface RelayProxyResult {
@@ -430,15 +433,17 @@ export class RelayClient {
         // that announce, like one whose seal does not open, is listed under its
         // bare id rather than hidden: a roster that disagrees with the relay
         // hides the one symptom that lets anybody diagnose a key mismatch.
-        const id =
-          (typeof data.sealed === 'string' && data.sealed
+        const opened =
+          typeof data.sealed === 'string' && data.sealed
             ? openIdentity(this.opts.frameKey, data.instanceId, data.sealed)
-            : null) ?? {};
+            : null;
+        const id = opened ?? {};
         const sib: RelaySibling = {
           instanceId: data.instanceId,
           name: typeof id.name === 'string' ? id.name : '',
           deployment: typeof id.deployment === 'string' ? id.deployment : '',
           client: id.client === true,
+          sealed: opened !== null,
         };
         // An announce for an id already known is that instance reconnecting,
         // not a second one - replace rather than append.

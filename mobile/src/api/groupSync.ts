@@ -56,7 +56,9 @@ export async function followGroups(read: ServerConnection[], answering: ServerCo
     const client = await relayClientOf(keyed, keyed.relayFrameKey);
     const change = followGroup({
       saved: mine,
-      live: [...client.siblings(), ...(roster.members ?? [])],
+      // An announce that did not open names nothing anybody can vouch for, so
+      // it adds no connection and keeps none.
+      live: [...client.siblings().filter((s) => s.sealed), ...(roster.members ?? [])],
       away: roster.away,
       behind: roster.behind.map((b) => b.id),
       answered,

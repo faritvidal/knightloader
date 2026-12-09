@@ -2,6 +2,7 @@ import * as SecureStore from 'expo-secure-store';
 import type { ServerConnection } from '../api/types';
 import { closeAllRelayClients, closeRelayClient } from '../api/relayClient';
 import { offersPeerAuth, splitSaved } from '../api/savedConnections';
+import { DEFAULT_RELAY_URL } from '../api/seedphrase';
 import { followMove, type PairingKeys } from '../api/moved';
 
 // Every saved connection carries its group's relay key, a secret, so the whole
@@ -44,7 +45,7 @@ async function readList(): Promise<unknown> {
 }
 
 export async function listConnections(): Promise<ServerConnection[]> {
-  return splitSaved(await readList()).kept;
+  return splitSaved(await readList(), DEFAULT_RELAY_URL).kept;
 }
 
 /**
@@ -66,7 +67,7 @@ export async function offerPeerAuthOnce(): Promise<boolean> {
  */
 export function dropAddressConnections(): Promise<string[]> {
   return oneAtATime(async () => {
-    const { kept, dropped } = splitSaved(await readList());
+    const { kept, dropped } = splitSaved(await readList(), DEFAULT_RELAY_URL);
     if (dropped.length === 0) return [];
     await saveList(kept);
     const active = await getActiveConnectionId();

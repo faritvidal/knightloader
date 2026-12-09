@@ -33,6 +33,7 @@ const connections = compile(src('storage', 'connections.ts'), {
   'expo-secure-store': SecureStore,
   '../api/relayClient': { closeAllRelayClients: () => {}, closeRelayClient: (url, key) => closed.push(key) },
   '../api/savedConnections': await import(pathToFileURL(src('api', 'savedConnections.ts')).href),
+  '../api/seedphrase': { DEFAULT_RELAY_URL: 'wss://project/relay/connect' },
   '../api/moved': { followMove: () => null },
 });
 
@@ -70,7 +71,13 @@ const { followGroups } = compile(src('api', 'groupSync.ts'), {
   './client': {
     relayClientOf: async (c) => {
       dialled.push(c.relayKey);
-      return { siblings: () => [{ instanceId: `${c.relayKey}-new`, name: 'New', deployment: '', sealed: true }], settled: () => false };
+      return {
+        siblings: () => [
+          { instanceId: `${c.relayKey}-new`, name: 'New', deployment: '', sealed: true },
+          { instanceId: 'planted', name: '', deployment: '', sealed: false },
+        ],
+        settled: () => false,
+      };
     },
   },
   './moved': { currentConnection: (c) => c },
@@ -86,10 +93,13 @@ const read = await connections.listConnections();
 await connections.removeGroupConnections('wss://relay', 'friend');
 await followGroups(read, [read[0]]);
 expect('the round dials only the groups still saved', dialled, ['home']);
+const home = (await connections.listConnections()).filter((c) => c.relayKey === 'home').map((c) => c.instanceId);
+expect('an instance that announced itself under the key is saved', home.includes('home-new'), true);
+expect('an announce that did not open under it is not', home.includes('planted'), false);
 expect('and saves nothing into the group that removed the phone', (await connections.listConnections()).filter((c) => c.relayKey === 'friend'), []);
 
 if (problems.length) {
   console.error('Following the group:\n' + problems.map((p) => '  ' + p).join('\n'));
   process.exit(1);
 }
-console.log('ok: the saved list takes writes one at a time, keeps an instance once and leaves a group that removed the phone');
+console.log('ok: the saved list takes writes one at a time, keeps an instance once, saves only what announced itself under the key and leaves a group that removed the phone');
