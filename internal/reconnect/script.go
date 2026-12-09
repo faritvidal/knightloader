@@ -73,7 +73,7 @@ func scriptSuffix(interpreter string) string {
 // another machine.
 func interpreterName(interpreter string) string {
 	base := strings.ToLower(strings.TrimSpace(interpreter))
-	return path.Base(filepath.ToSlash(base))
+	return path.Base(strings.ReplaceAll(base, `\`, "/"))
 }
 
 // runFileFlags are the flags an interpreter needs before the script's path to
