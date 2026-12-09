@@ -131,8 +131,9 @@ export interface RelayClientOptions {
   /** The seed of this device's member key, which signs every call as selfId;
    *  null sends them unsigned. */
   memberSeed: Uint8Array | null;
-  /** What siblings would call this device, if they listed it; they do not. */
-  selfName: string;
+  /** The name this device goes by on every instance's Instances page, read
+   *  at each hello so a rename needs no new client. */
+  selfName: () => string;
 }
 
 // How long a call waits for a connection that is still coming up. Without it
@@ -154,6 +155,9 @@ export class RelayClient {
   private retryTimer: ReturnType<typeof setTimeout> | null = null;
   private openedAt = 0;
   private heardAt = 0;
+  // A hello that went out under a name since changed, to be said again once
+  // the calls in flight are answered.
+  private stale = false;
   private sibs: RelaySibling[] = [];
   private pending = new Map<string, Pending>();
   // A set, not a single callback: one client is shared by every connection
@@ -191,6 +195,28 @@ export class RelayClient {
     // leave the timer to dial again as well, and two sockets racing under one
     // identity end with the relay dropping one of them for good.
     if (this.closed || this.socket || this.retryTimer) return;
+    this.connect();
+  }
+
+  /** reintroduce says hello again under the current name, once no call is
+   *  waiting for an answer on the socket it would drop. */
+  reintroduce(): void {
+    if (this.closed) return;
+    this.stale = true;
+    this.redialIfStale();
+  }
+
+  private redialIfStale(): void {
+    if (!this.stale || this.pending.size > 0) return;
+    this.stale = false;
+    const s = this.socket;
+    // A socket that has not said hello yet will say it under the new name.
+    if (!s || !this.open) return;
+    this.socket = null;
+    this.open = false;
+    this.sibs = [];
+    this.emitChange();
+    s.close();
     this.connect();
   }
 
@@ -263,7 +289,10 @@ export class RelayClient {
         // open here and swallows every call. A wait in which nothing at all
         // came in is the only sign of that; one that heard other frames is on
         // a live socket, and the other calls on it go on.
-        if (this.heardAt > since) return;
+        if (this.heardAt > since) {
+          this.redialIfStale();
+          return;
+        }
         this.lost(socket, 'a call through this connection went unanswered');
         socket.close();
       };
@@ -289,6 +318,7 @@ export class RelayClient {
           this.pending.delete(requestId);
           clearTimeout(pending.timer);
           reject(new Error('relay: the call was given up'));
+          this.redialIfStale();
         },
         { once: true },
       );
@@ -380,6 +410,7 @@ export class RelayClient {
       if (this.socket !== socket) return;
       this.heardAt = Date.now();
       this.handle(String(event.data));
+      this.redialIfStale();
     };
 
     socket.onerror = () => {
@@ -447,7 +478,7 @@ export class RelayClient {
           // list of instances to call, where it would answer 501 to
           // everything.
           sealed: sealIdentity(this.opts.frameKey, this.opts.selfId, {
-            name: this.opts.selfName,
+            name: this.opts.selfName(),
             deployment: 'mobile',
             client: true,
           }),
@@ -680,6 +711,11 @@ export function closeRelayClient(url: string, key: string): void {
   const id = keyOf(url, key);
   clients.get(id)?.close();
   clients.delete(id);
+}
+
+/** Introduces this device to every relay again, as for a new name. */
+export function reintroduceRelayClients(): void {
+  for (const [, c] of clients) c.reintroduce();
 }
 
 /** Closes every shared client. Used by Settings' "remove all connections". */

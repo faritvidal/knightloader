@@ -19,7 +19,7 @@ import type { CardSwitches } from './taskState';
 import type { StartChoice } from './startQuestion';
 import { leaveGroupIdentity, memberOptions } from '../storage/relayIdentity';
 import { followConnections, listConnections, removeGroupConnections } from '../storage/connections';
-import { deviceName } from './deviceName';
+import { deviceName, loadDeviceName } from './deviceName';
 import type { TranslationKey } from '../i18n/en';
 import { ApiError, errorText, refusedCall } from './refusal';
 import { withAppVersion } from './appCalls';
@@ -81,12 +81,13 @@ export function onRemovedFromGroup(handler: () => void): void {
 
 /** relayClientOf is the shared relay client of conn's group. */
 export async function relayClientOf(conn: ServerConnection, frameKey: string): Promise<RelayClient> {
+  await loadDeviceName();
   return relayClientFor({
     url: conn.relayUrl,
     key: conn.relayKey,
     frameKey: fromHex(frameKey),
     ...(await memberOptions(conn.relayKey)),
-    selfName: deviceName(),
+    selfName: deviceName,
   });
 }
 

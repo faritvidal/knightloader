@@ -89,7 +89,7 @@ const client = new RelayClient({
   frameKey: new Uint8Array(32),
   selfId: 'phone-1',
   memberSeed: null,
-  selfName: 'Phone',
+  selfName: () => 'Phone',
 });
 const joinRelay = async (socket) => {
   socket.onopen();

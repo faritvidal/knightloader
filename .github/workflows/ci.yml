@@ -698,6 +698,9 @@ jobs:
       - name: Relay answers in parts
         run: node check-relay-parts.mjs
 
+      - name: The name the phone goes by
+        run: node check-device-name.mjs
+
       - name: Downloads once connected
         run: node check-downloads-connect.mjs
 

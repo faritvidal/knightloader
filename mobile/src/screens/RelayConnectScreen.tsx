@@ -153,7 +153,7 @@ export default function RelayConnectScreen({
       key,
       frameKey,
       ...(await memberOptions(key)),
-      selfName: deviceName(),
+      selfName: deviceName,
     });
     // Subscribed rather than passed in as an option: this client may already
     // exist for a saved connection, where constructor options are never

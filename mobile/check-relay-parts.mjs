@@ -99,7 +99,7 @@ const client = new RelayClient({
   frameKey: new Uint8Array(32),
   selfId: 'phone-1',
   memberSeed: null,
-  selfName: 'Phone',
+  selfName: () => 'Phone',
 });
 client.start();
 const socket = sockets[0];
