@@ -91,7 +91,7 @@ it('offers the presets as fixed colours and Sunflower as the way back', () => {
   expect(host.querySelector('[aria-label="Accent colour"] [aria-checked="true"]')).toBeNull();
   act(() => button('Sunflower')!.click());
   expect(patch).toHaveBeenCalledWith({ accent: '#FCC419' });
-  expect(host.querySelectorAll('button[aria-label="Default"]')).toHaveLength(2);
+  expect(host.querySelectorAll('button[aria-label="Default"]')).toHaveLength(0);
 });
 
 const tone = (name: string) => host.querySelector<HTMLButtonElement>(`[aria-label="Ground tone"] button[aria-label="${name}"]`)!;
@@ -193,4 +193,22 @@ it('saves the lighting, the icons and the layout with the instance', () => {
   expect(patch).toHaveBeenCalledWith({ glyphs: 'line' });
   act(() => choice('Layout', 'Without cards').click());
   expect(patch).toHaveBeenCalledWith({ layout: 'flat' });
+});
+
+const lineSwatch = (name: string) => host.querySelector<HTMLButtonElement>(`button.glim-color-choice-swatch[aria-label^="${name}, "]`);
+const lineRow = (name: string) => lineSwatch(name)!.closest<HTMLElement>('[data-glim="ColorChoice"]')!;
+
+it('draws each speed line as one swatch on its default, with no way back while it is the default', () => {
+  renderLook({ accent: '#1D99F3', downloadLine: '', seedingLine: '' });
+  expect(lineSwatch('Download graph')!.getAttribute('aria-label')).toBe('Download graph, #1d99f3');
+  expect(lineSwatch('Upload graph')).not.toBeNull();
+  expect(lineRow('Download graph').textContent).not.toContain('Reset colour');
+});
+
+it('offers Reset colour beside a line drawn in a colour of its own, which stores the default again', () => {
+  const patch = renderLook({ accent: '#1D99F3', downloadLine: '#E0383E' });
+  expect(lineSwatch('Download graph')!.getAttribute('aria-label')).toBe('Download graph, #e0383e');
+  const reset = [...lineRow('Download graph').querySelectorAll('button')].find((b) => b.textContent?.includes('Reset colour'))!;
+  act(() => reset.click());
+  expect(patch).toHaveBeenCalledWith({ downloadLine: '' });
 });
