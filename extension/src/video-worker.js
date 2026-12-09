@@ -148,7 +148,8 @@ function videoResult(answer) {
 async function videoSend(frameUrl, msg) {
   const page = videoPage(msg.href);
   if (!page || !videoOwnPage(frameUrl, page)) return null;
-  if (!(await videoButtonState()).running.includes(page.site)) return null;
+  const stored = await chrome.storage.local.get('videoCustomSites');
+  if (!(await videoButtonState()).running.includes(videoDefaultsKey(stored, page))) return null;
   const link = msg.playlist && page.playlist ? page.playlist : page.url;
   return { page, link, choice: videoChoice(videoPick(msg.pick)) };
 }
@@ -451,5 +452,5 @@ chrome.runtime.onStartup?.addListener(() => void applyVideoButton());
 chrome.permissions.onAdded.addListener(() => void applyVideoButton());
 chrome.permissions.onRemoved.addListener(() => void applyVideoButton());
 chrome.storage.onChanged.addListener((changes, area) => {
-  if (area === 'local' && (changes.videoButton || changes.videoButtonHidden)) void applyVideoButton();
+  if (area === 'local' && (changes.videoButton || changes.videoButtonHidden || changes.videoCustomSites)) void applyVideoButton();
 });
