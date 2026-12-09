@@ -11,8 +11,11 @@ on:
 permissions:
   contents: read
 
+# A push run diffs only its own push, so on the branches that get tagged every
+# run has a group of its own: a cancelled or superseded run there would leave
+# its changes untested.
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/rel/')) && github.run_id || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -24,17 +27,18 @@ jobs:
     permissions:
       contents: read
       pull-requests: read # dorny/paths-filter reads the PR's file list via the API
+    # A dispatched run has no push to diff, so it runs every suite.
     outputs:
-      go: ${{ steps.filter.outputs.go }}
-      image: ${{ steps.filter.outputs.image }}
-      web: ${{ steps.filter.outputs.web }}
-      extension: ${{ steps.filter.outputs.extension }}
-      mobile: ${{ steps.filter.outputs.mobile }}
-      desktop: ${{ steps.filter.outputs.desktop }}
-      docs: ${{ steps.filter.outputs.docs }}
-      queuereach: ${{ steps.filter.outputs.queuereach }}
-      pins: ${{ steps.filter.outputs.pins }}
-      flatpak: ${{ steps.filter.outputs.flatpak }}
+      go: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.go == 'true' }}
+      image: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.image == 'true' }}
+      web: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.web == 'true' }}
+      extension: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.extension == 'true' }}
+      mobile: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.mobile == 'true' }}
+      desktop: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.desktop == 'true' }}
+      docs: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.docs == 'true' }}
+      queuereach: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.queuereach == 'true' }}
+      pins: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.pins == 'true' }}
+      flatpak: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.flatpak == 'true' }}
     steps:
       # On push, paths-filter diffs with git and needs the history; on
       # pull_request it uses the API.
