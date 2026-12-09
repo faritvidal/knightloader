@@ -133,6 +133,15 @@ func registerFeeds(reg *Registry, a *app.App) {
 				writeJSON(w, failed)
 				return
 			}
+			if member {
+				// An indexer or a private tracker puts the same key in every
+				// entry's link as in the feed's address.
+				p.Title = core.RedactText(p.Title)
+				for i := range p.Entries {
+					p.Entries[i].Title = core.RedactText(p.Entries[i].Title)
+					p.Entries[i].Link = core.MaskURL(p.Entries[i].Link)
+				}
+			}
 			writeJSON(w, feedTest{Preview: p})
 		})
 

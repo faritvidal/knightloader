@@ -256,3 +256,30 @@ func TestAMemberSeesSubscriptionAddressesWithoutTheirSecrets(t *testing.T) {
 		t.Errorf("a member's new address was stored as %q, want %q", got, fresh)
 	}
 }
+
+func TestAMemberTestingAPrivateFeedGetsItsLinksMasked(t *testing.T) {
+	t.Parallel()
+	_, _, _, member, owner := groupServer(t)
+	private := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/rss+xml")
+		_, _ = w.Write([]byte(`<?xml version="1.0"?><rss version="2.0"><channel><title>Funk</title>` +
+			`<item><title>Folge 1</title><link>https://indexer.example/getnzb/1.nzb?i=1&amp;r=abc123</link><guid>pf-1</guid></item></channel></rss>`))
+	}))
+	t.Cleanup(private.Close)
+	secret := private.URL + "/rss?t=5000&r=abc123"
+	if status, out := owner(http.MethodPut, "/api/feeds/subscriptions", `[{"url":"`+secret+`"}]`); status != http.StatusOK {
+		t.Fatalf("the owner's save answered %d: %s", status, out)
+	}
+
+	status, out := member(http.MethodPost, "/api/feeds/test", `{"url":"`+private.URL+`/rss?t=5000&r=…"}`)
+	var tested feedTest
+	if status != http.StatusOK || json.Unmarshal(out, &tested) != nil || len(tested.Entries) != 1 {
+		t.Fatalf("a member's test answered %d: %s", status, out)
+	}
+	if strings.Contains(string(out), "abc123") {
+		t.Errorf("a member's test carries the key: %s", out)
+	}
+	if _, out := owner(http.MethodPost, "/api/feeds/test", `{"url":"`+secret+`"}`); !strings.Contains(string(out), "abc123") {
+		t.Errorf("the owner's test lost the link: %s", out)
+	}
+}
