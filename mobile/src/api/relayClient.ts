@@ -308,7 +308,10 @@ export class RelayClient {
    * timeout here means "carry on and fail properly".
    */
   private waitForConnection(): Promise<void> {
-    this.start(); // a no-op if already connected or already retrying
+    // A caller is waiting, so a backoff that has grown past CONNECT_WAIT_MS
+    // would fail it for nothing once the network is back.
+    this.wake();
+    this.start();
     return new Promise<void>((resolve) => {
       let done = false;
       const finish = () => {
