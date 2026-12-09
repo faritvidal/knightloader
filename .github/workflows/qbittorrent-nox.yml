@@ -216,6 +216,11 @@ jobs:
       contents: read
       packages: write
     steps:
+      # Checkout empties the workspace first, so it goes before the downloads.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          sparse-checkout: .github/scripts
+      - run: bash .github/scripts/install-oras.sh
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           path: dist
@@ -229,10 +234,6 @@ jobs:
           curl -fsSL -o "dist/libtorrent-${{ matrix.pin.libtorrent }}-source.tar.gz" \
             "https://github.com/arvidn/libtorrent/releases/download/v${{ matrix.pin.libtorrent }}/libtorrent-rasterbar-${{ matrix.pin.libtorrent }}.tar.gz"
           cd dist && sha256sum * > "qbittorrent-nox-${{ matrix.pin.qbittorrent }}-SHA256SUMS" && cat qbittorrent-nox-*-SHA256SUMS
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          sparse-checkout: .github/scripts
-      - run: bash .github/scripts/install-oras.sh
       # One tag per file in the knightloader-nox package, which no release list
       # shows. nox-assets.sh takes them from there for every release.
       - name: Into the store
