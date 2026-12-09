@@ -1,7 +1,7 @@
-// The phone takes the light, the glyph style and the layout from the instance
-// the way it takes the shape: while it follows, the instance's values show,
-// a pick here takes the axis over, and the follow switch puts the phone's own
-// values away and brings them back.
+// The phone takes the light, the glyph style, the layout and the ground tone
+// from the instance the way it takes the shape: while it follows, the
+// instance's values show, a pick here takes the axis over, and the follow
+// switch puts the phone's own values away and brings them back.
 //
 // src/theme/AppearanceContext.tsx is mounted with stand-ins. The modules it
 // computes with are the real ones.
@@ -101,9 +101,39 @@ const glowing = { light: 'glow', glyphs: 'line', layout: 'flat' };
   expect('a stored light and layout are kept, an unknown glyph style follows the instance', look(), ['stone', 'line', 'flat']);
 }
 
+{
+  const { view, now } = start();
+  const tone = () => [now().tone, now().toneStrength];
+  await view.settle();
+  expect('with no instance the stone follows the accent at the soft strength', tone(), [null, 'soft']);
+  now().setInstanceAppearance({ tone: '#1D99F3', toneStrength: 'strong' });
+  await view.settle();
+  expect('while following, the instance tone shows', tone(), ['#1D99F3', 'strong']);
+  now().setInstanceAppearance({ tone: 'blue', toneStrength: 'loud' });
+  await view.settle();
+  expect('an instance tone that is no colour follows the accent', tone(), [null, 'soft']);
+  now().setInstanceAppearance({ tone: '#1D99F3', toneStrength: 'strong' });
+  now().setToneStrength('neutral');
+  await view.settle();
+  expect('a strength picked here wins over the instance', tone(), ['#1D99F3', 'neutral']);
+  now().setTone('#FF8389');
+  await view.settle();
+  expect('so does a tone', tone(), ['#FF8389', 'neutral']);
+  expect('and the switch shows the look as set here', now().overridden.tone, true);
+  now().setTone(undefined);
+  await view.settle();
+  expect('following the accent is a choice here too', tone(), [null, 'neutral']);
+  now().followInstance();
+  await view.settle();
+  expect('following again wears the instance tone', tone(), ['#1D99F3', 'strong']);
+  now().snapshotAsLocal();
+  await view.settle();
+  expect("leaving it brings the phone's own tone back", tone(), [null, 'neutral']);
+}
+
 if (problems.length) {
   console.error(`${problems.length} problem(s):`);
   for (const p of problems) console.error(`  ${p}`);
   process.exit(1);
 }
-console.log('the phone follows the instance light, glyph style and layout');
+console.log('the phone follows the instance light, glyph style, layout and ground tone');

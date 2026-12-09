@@ -18,7 +18,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const here = dirname(fileURLToPath(import.meta.url));
 const load = (...p) => import(pathToFileURL(join(here, ...p)).href);
 const phone = await load('src', 'theme', 'contrast.ts');
-const { FLOATING_QUIET, RAMPS } = await load('src', 'theme', 'stone.ts');
+const { FLOATING_QUIET, RAMPS, TONE_FACTORS, WINDOW_SURFACE } = await load('src', 'theme', 'stone.ts');
 const web = await load('..', 'web', 'src', 'lib', 'contrast.ts');
 
 const problems = [];
@@ -82,14 +82,47 @@ for (const hex of [...PRESETS, '#777777']) {
   check(`under OLED the card for ${hex} stands 1.2:1 off the black`, phone.contrastRatio(card, '#000000') >= 1.2);
 
   // GlimStone's visible step, the 1.08:1 a hover has to move by, between a
-  // window and the quiet button on it, and the button's words on it.
+  // toast and the quiet button on it, and the button's words on it. A window
+  // stands on the card's step, so there the button rests on surface2 as it
+  // does on a card.
   for (const [look, ramp] of Object.entries(RAMPS)) {
-    const quiet = on(hex, FLOATING_QUIET[look]);
-    const off = phone.contrastRatio(quiet, on(hex, ramp.overlay));
-    check(`${look} quiet button stands 1.08:1 off a window for ${hex}, not ${off.toFixed(2)}`, off >= 1.08);
-    const words = phone.contrastRatio(on(hex, ramp.text), quiet);
-    check(`${look} text on a quiet button in a window for ${hex} reads at 4.5:1, not ${words.toFixed(2)}`, words >= 4.5);
+    for (const [where, ground, rest] of [
+      ['toast', ramp.overlay, FLOATING_QUIET[look]],
+      ['window', WINDOW_SURFACE[look], ramp.surface2],
+    ]) {
+      const quiet = on(hex, rest);
+      const off = phone.contrastRatio(quiet, on(hex, ground));
+      check(`${look} quiet button stands 1.08:1 off a ${where} for ${hex}, not ${off.toFixed(2)}`, off >= 1.08);
+      const words = phone.contrastRatio(on(hex, ramp.text), quiet);
+      check(`${look} text on a quiet button in a ${where} for ${hex} reads at 4.5:1, not ${words.toFixed(2)}`, words >= 4.5);
+    }
   }
+
+  // The strength moves the stone's chroma and never its lightness, so the
+  // text keeps its contrast on every ground at every strength.
+  for (const factor of Object.values(TONE_FACTORS)) {
+    for (const [look, ramp] of Object.entries(RAMPS)) {
+      const step = (name) => (typeof ramp[name] === 'string' ? ramp[name] : phone.stoneOf(hex, ...ramp[name], factor));
+      for (const text of ['text', 'textSub', 'textMuted']) {
+        for (const ground of ['ground', 'surface', 'surface2']) {
+          const r = phone.contrastRatio(step(text), step(ground));
+          check(`${look} ${text} on ${ground} for ${hex} at strength ${factor} reads at 4.5:1, not ${r.toFixed(2)}`, r >= 4.5);
+        }
+      }
+    }
+  }
+}
+
+check('the strengths are neutral, soft and strong at 0, 1 and 3', JSON.stringify(TONE_FACTORS) === '{"neutral":0,"soft":1,"strong":3}');
+{
+  // How far a dark card leans from grey toward blue, in sRGB steps.
+  const spread = (factor) => {
+    const n = parseInt(phone.stoneOf('#1D99F3', ...RAMPS.dark.surface, factor).slice(1), 16);
+    return Math.abs((n & 255) - ((n >> 16) & 255));
+  };
+  check('a neutral tone leaves the stone grey', spread(0) === 0);
+  check('the soft strength is the stone the accent alone gives', phone.stoneOf('#1D99F3', ...RAMPS.dark.surface, 1) === phone.stoneOf('#1D99F3', ...RAMPS.dark.surface));
+  check(`a strong tone leans more than twice as far as a soft one, ${spread(3)} against ${spread(1)}`, spread(3) > spread(1) * 2);
 }
 
 if (problems.length) {

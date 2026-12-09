@@ -8,12 +8,14 @@ import {
   DEFAULT_LAYOUT,
   DEFAULT_LIGHT,
   DEFAULT_SHAPE,
+  DEFAULT_TONE_STRENGTH,
   DISCO_FRAME_MS,
   DISCO_TICK_MS,
   asGlyphs,
   asLayout,
   asLight,
   asShape,
+  asToneStrength,
   contrastOn,
   rainbowColor,
   rainbowFromSettings,
@@ -26,6 +28,7 @@ import {
   type Light,
   type RainbowState,
   type Shape,
+  type ToneStrength,
 } from './appearance';
 import { SYSTEM_ACCENT, resolveAccent } from './accentSource';
 import { buildLoop } from './discoLoop';
@@ -41,11 +44,14 @@ import { TYPE, cornersFor, inkFor, paletteFor, type Corners, type Palette } from
 // covers the accent and the shape: the web UI and the app open side by side on
 // one instance and should be the same product.
 //
+// The ground tone and its strength follow the same layers.
+//
 // Three layers, first hit wins:
 //
 //   1. a local override, where somebody has set one here
 //   2. whatever the active instance reports
-//   3. GlimStone's defaults: Sunflower, soft, edge, filled and cards
+//   3. GlimStone's defaults: Sunflower, soft, edge, filled and cards, with the
+//      stone leaning softly toward the accent
 //
 // Light and dark have only layers 1 and 3: an instance carries no theme
 // setting, on the web either, where it follows the device through
@@ -97,9 +103,18 @@ export interface Appearance {
   /** Whether a card draws a surface of its own, or its groups lie on the page. */
   layout: Layout;
   setLayout: (l: Layout) => void;
+  /** The ground tone, or undefined while the stone follows the accent. */
+  tone: string | undefined;
+  /** A colour of its own for the stone, or undefined to follow the accent. */
+  setTone: (hex: string | undefined) => void;
+  /** How far the stone leans toward the tone. */
+  toneStrength: ToneStrength;
+  setToneStrength: (s: ToneStrength) => void;
   /** The palette inside a card without cards, which lies on the ground. */
   flatPalette: Palette;
-  /** The palette on what floats over the page, a window or a toast. */
+  /** The palette in a window, which stands on the card's step. */
+  windowPalette: Palette;
+  /** The palette on what floats over the page, such as a toast. */
   floatingPalette: Palette;
   /** The palette of a card or a list row the page draws by hand: without
    *  cards its surface is the ground, so the row rests without a fill. */
@@ -114,6 +129,7 @@ export interface Appearance {
     light: boolean;
     glyphs: boolean;
     layout: boolean;
+    tone: boolean;
   };
   setAccent: (hex: string | undefined) => void;
   /** Material You's colour for the theme that shows, or undefined on a phone
@@ -160,6 +176,9 @@ interface Override {
   light?: Light;
   glyphs?: GlyphStyle;
   layout?: Layout;
+  /** A ground tone, or the empty string where the stone follows the accent by choice here. */
+  tone?: string;
+  toneStrength?: ToneStrength;
   theme?: 'light' | 'dark';
   rainbow?: boolean;
   /**
@@ -231,6 +250,8 @@ function sanitise(p: Override): Override {
     light: asLight(p.light),
     glyphs: asGlyphs(p.glyphs),
     layout: asLayout(p.layout),
+    tone: p.tone === '' || valid(p.tone) ? p.tone : undefined,
+    toneStrength: asToneStrength(p.toneStrength),
     theme: p.theme === 'light' || p.theme === 'dark' ? p.theme : undefined,
     rainbow: typeof p.rainbow === 'boolean' ? p.rainbow : undefined,
     slot: Number.isInteger(p.slot) && p.slot! >= 0 && p.slot! < ACCENTS.length ? p.slot : undefined,
@@ -261,6 +282,8 @@ function followsInstance(o: Override): boolean {
     o.light === undefined &&
     o.glyphs === undefined &&
     o.layout === undefined &&
+    o.tone === undefined &&
+    o.toneStrength === undefined &&
     o.rainbow === undefined &&
     o.slot === undefined &&
     o.customs === undefined
@@ -408,13 +431,19 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
     const systemAccent = tones?.[dark ? 'dark' : 'light'];
     const accent = resolveAccent(override.accent, instance?.accent, systemAccent) ?? DEFAULT_ACCENT;
 
-    // The stone takes a faint share of the accent's hue. OLED counts whenever
-    // dark shows, chosen or from the phone, and waits through light without
-    // being switched off.
+    // The stone takes a faint share of the ground tone's hue, which is the
+    // accent's until somebody picks one of its own. OLED counts whenever dark
+    // shows, chosen or from the phone, and waits through light without being
+    // switched off.
+    const tone =
+      override.tone !== undefined ? override.tone || undefined : valid(instance?.tone) ? instance.tone : undefined;
+    const toneStrength = override.toneStrength ?? asToneStrength(instance?.toneStrength) ?? DEFAULT_TONE_STRENGTH;
+    const stone = { tone: tone ?? accent, strength: toneStrength };
     const look = dark ? (oled ? 'oled' : 'dark') : 'light';
-    const c = paletteFor(look, accent);
-    const flatPalette = paletteFor(look, accent, 'flat');
-    const floatingPalette = paletteFor(look, accent, 'floating');
+    const c = paletteFor(look, accent, 'card', stone);
+    const flatPalette = paletteFor(look, accent, 'flat', stone);
+    const windowPalette = paletteFor(look, accent, 'window', stone);
+    const floatingPalette = paletteFor(look, accent, 'floating', stone);
 
     const shape = override.shape ?? asShape(instance?.shape) ?? DEFAULT_SHAPE;
     const light = override.light ?? asLight(instance?.light) ?? DEFAULT_LIGHT;
@@ -451,7 +480,12 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
       setGlyphs: (g) => persist((p) => ({ ...p, glyphs: g })),
       layout,
       setLayout: (l) => persist((p) => ({ ...p, layout: l })),
+      tone,
+      setTone: (hex) => persist((p) => ({ ...p, tone: valid(hex) ? hex : '' })),
+      toneStrength,
+      setToneStrength: (s) => persist((p) => ({ ...p, toneStrength: s })),
       flatPalette,
+      windowPalette,
       floatingPalette,
       card: layout === 'flat' ? flatPalette : c,
       overridden: {
@@ -462,6 +496,7 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
         light: override.light !== undefined,
         glyphs: override.glyphs !== undefined,
         layout: override.layout !== undefined,
+        tone: override.tone !== undefined || override.toneStrength !== undefined,
       },
       setAccent: (hex) => persist((p) => ({ ...p, accent: valid(hex) ? hex : undefined })),
       systemAccent,
@@ -513,7 +548,17 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
         // hands over what is on screen, so turning the switch off changes
         // nothing visible and leaves something to edit from. The theme is not
         // the instance's to give, so it stays as the device has it.
-        persist({ accent, shape, light, glyphs, layout, rainbow: rainbow.on, theme: override.theme });
+        persist({
+          accent,
+          shape,
+          light,
+          glyphs,
+          layout,
+          tone: tone ?? '',
+          toneStrength,
+          rainbow: rainbow.on,
+          theme: override.theme,
+        });
       },
       setInstanceAppearance: setInstance,
     };
@@ -540,9 +585,18 @@ export function CardPalette({ children }: { children: ReactNode }) {
 }
 
 /**
- * The palette on what floats over the page, a window or a toast, in either
- * layout, since a window is never flat. A quiet button there rests on
- * FLOATING_QUIET.
+ * The palette in a window, in either layout, since a window is never flat. It
+ * stands on the card's step, so what lies in it stands off it as on a card.
+ */
+export function WindowPalette({ children }: { children: ReactNode }) {
+  const a = useAppearance();
+  const value = useMemo(() => ({ ...a, c: a.windowPalette, card: a.windowPalette }), [a]);
+  return <AppearanceCtx.Provider value={value}>{children}</AppearanceCtx.Provider>;
+}
+
+/**
+ * The palette on what floats over the page, such as a toast, in either
+ * layout. A quiet button there rests on FLOATING_QUIET.
  */
 export function FloatingPalette({ children }: { children: ReactNode }) {
   const a = useAppearance();

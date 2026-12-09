@@ -113,6 +113,22 @@ export const LAYOUTS: Layout[] = ['cards', 'flat'];
 /** Cards, because a filled group tells one set of settings from the next at a glance. */
 export const DEFAULT_LAYOUT: Layout = 'cards';
 
+/**
+ * How far the stone leans toward the ground tone: `neutral` leaves it grey,
+ * `soft` is the usual lean and `strong` triples it. A wire format shared with
+ * the instance's settings and storage, like the other axes.
+ */
+export type ToneStrength = 'neutral' | 'soft' | 'strong';
+
+export const TONE_STRENGTHS: ToneStrength[] = ['neutral', 'soft', 'strong'];
+
+/** Soft, so a page warms or cools with its colour without looking coloured. */
+export const DEFAULT_TONE_STRENGTH: ToneStrength = 'soft';
+
+export function asToneStrength(v: string | undefined): ToneStrength | undefined {
+  return TONE_STRENGTHS.includes(v as ToneStrength) ? (v as ToneStrength) : undefined;
+}
+
 export function asLight(v: string | undefined): Light | undefined {
   return LIGHT_STORED.includes(v as Light) ? (v as Light) : undefined;
 }
@@ -320,6 +336,9 @@ export interface InstanceAppearance {
   light?: string;
   glyphs?: string;
   layout?: string;
+  /** The ground tone, empty to follow the accent. */
+  tone?: string;
+  toneStrength?: string;
   rainbow?: boolean;
   rainbowReactive?: boolean;
   rainbowRotate?: boolean;

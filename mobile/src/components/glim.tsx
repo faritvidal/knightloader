@@ -11,7 +11,7 @@ import {
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
-import { CardPalette, FloatingPalette, useAppearance } from '../theme/AppearanceContext';
+import { CardPalette, useAppearance, WindowPalette } from '../theme/AppearanceContext';
 import { settle, useMotion, usePress } from '../theme/MotionContext';
 import { accentLight, controlShadow, raisedShadow } from '../theme/light';
 import { BRAND, BTN_H_KEY, TYPE, inkFor, type Brand } from '../theme/tokens';
@@ -52,15 +52,15 @@ export function NotchCard({
   title: string;
   hue?: number;
   info?: string;
-  /** A window over the scrim: it stands on the floating surface in either
-   *  layout, since without one it would have nothing to stand on. */
+  /** A window over the scrim: it stands on the card's step in either layout,
+   *  since without one it would have nothing to stand on. */
   floating?: boolean;
   /** For a card that is not one of a stack, such as a floating window, which
    *  owes nothing to the page's rhythm above it. */
   style?: ViewStyle;
   children: ReactNode;
 }) {
-  const { c, dark, accent, accentContrast, corners, hueAt, rainbow, light, layout } = useAppearance();
+  const { c, dark, accent, accentContrast, corners, hueAt, rainbow, light, layout, windowPalette } = useAppearance();
   const { fill, ink } = restingFill(hue, {
     accent,
     accentContrast,
@@ -72,14 +72,14 @@ export function NotchCard({
   // Without cards the card draws no surface, no edge and no lift, and its notch
   // alone marks the group.
   const surface = floating
-    ? { backgroundColor: c.overlay }
+    ? { backgroundColor: windowPalette.surface }
     : layout === 'flat'
       ? null
       : { backgroundColor: c.surface, boxShadow: raisedShadow(light, dark) };
   return (
     <Arrive style={[styles.cardWrap, style]}>
       <View style={[styles.card, corners.card, surface]}>
-        {floating ? <FloatingPalette>{children}</FloatingPalette> : <CardPalette>{children}</CardPalette>}
+        {floating ? <WindowPalette>{children}</WindowPalette> : <CardPalette>{children}</CardPalette>}
       </View>
       <View style={[styles.notch, { backgroundColor: fill, ...corners.pill }]}>
         <Text style={[styles.notchText, { color: ink }]} numberOfLines={1}>

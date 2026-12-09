@@ -1,12 +1,15 @@
 // GlimStone's stone ramps as packages/core/tokens.css writes them, one per look
-// the phone draws. Each step is an OKLCH lightness in the accent's hue with a
-// share of its chroma and a cap, so a saturated accent warms or cools the stone
-// and a grey one leaves it grey. tokens.paletteFor turns them into colours.
+// the phone draws. Each step is an OKLCH lightness in the ground tone's hue
+// with a share of its chroma and a cap, so a saturated tone warms or cools the
+// stone and a grey one leaves it grey. The tone is the accent until somebody
+// picks one of its own. tokens.paletteFor turns them into colours.
 //
 // Plain data, so check-contrast.mjs can run the ramps through contrast.ts in
 // Node.
 
-/** A stone step: the OKLab lightness, and the share of the accent's chroma with its cap. */
+import type { ToneStrength } from './appearance';
+
+/** A stone step: the OKLab lightness, and the share of the tone's chroma with its cap. */
 export type Step = readonly [lightness: number, share: number, cap: number];
 
 const SHARE = [0.07, 0.011] as const;
@@ -26,7 +29,7 @@ export interface Ramp {
   toggleOff: Step;
   /** The knob, white on light, where it stands out, and dark stone on the dark ramps, where white would glare. */
   toggleKnob: Step | string;
-  /** Whatever floats over a card: a menu, a list, a sheet or a window. */
+  /** Whatever floats over a card: a menu, a list, a sheet or a toast. */
   overlay: Step | string;
   /** The lightness the one hover takes, with HOVER_CHROMA of the accent's chroma. */
   hover: number;
@@ -100,16 +103,30 @@ export const FLAT_SURFACE2: Record<Look, Step> = {
 };
 
 /**
- * What a quiet button rests on in a window or a toast. On the dark ramps what
- * floats sits within a hair of surface2, and under OLED exactly on it, so
- * there the button steps up to surface3. The light ramp's white already
- * stands off surface2.
+ * What a quiet button rests on in a toast. On the dark ramps what floats sits
+ * within a hair of surface2, and under OLED exactly on it, so there the button
+ * steps up to surface3. The light ramp's white already stands off surface2. A
+ * window stands on the card's step and keeps surface2.
  */
 export const FLOATING_QUIET: Record<Look, Step> = {
   dark: RAMPS.dark.surface3,
   light: RAMPS.light.surface2,
   oled: RAMPS.oled.surface3,
 };
+
+/**
+ * What a window stands on: white on the light ramp, as a card is, and the
+ * card's own step on the dark ones, so a sub-card, a well or a quiet button
+ * stands off a window as it does off a card. The scrim sets it off the page.
+ */
+export const WINDOW_SURFACE: Record<Look, Step | string> = {
+  dark: RAMPS.dark.surface,
+  light: '#ffffff',
+  oled: RAMPS.oled.surface,
+};
+
+/** How far the stone leans toward the ground tone, the factor on its share and cap. */
+export const TONE_FACTORS: Record<ToneStrength, number> = { neutral: 0, soft: 1, strong: 3 };
 
 /** How much of the accent's chroma the hover takes. */
 export const HOVER_CHROMA = 0.22;

@@ -1,7 +1,7 @@
 import { I18nManager, type TextStyle } from 'react-native';
-import type { Shape } from './appearance';
 import { INK_LIGHTNESS, accentInks, darkenTo, lightenTo, stoneOf, validHex } from './contrast';
-import { FLAT_SURFACE2, FLOATING_QUIET, HOVER_CHROMA, RAMPS, type Look, type Step } from './stone';
+import type { Shape, ToneStrength } from './appearance';
+import { FLAT_SURFACE2, FLOATING_QUIET, HOVER_CHROMA, RAMPS, TONE_FACTORS, WINDOW_SURFACE, type Look, type Step } from './stone';
 
 // GlimStone's palette, as this app's tokens.
 //
@@ -22,8 +22,8 @@ export interface Palette {
   surface: string;
   surface2: string;
   surface3: string;
-  /** What a quiet button and an icon badge rest on: surface2, one step up in
-   *  a window or a toast on the dark ramps. */
+  /** What a quiet button and an icon badge rest on: surface2, one step up on
+   *  a toast on the dark ramps. */
   quiet: string;
   hover: string;
   /** Hover for something already filled with surface3, such as the neutral
@@ -33,7 +33,7 @@ export interface Palette {
   toggleOff: string;
   /** The switch's knob while off. On, it takes the fill's ink. */
   toggleKnob: string;
-  /** The surface a menu, a list, a sheet or a window floats on, one step off
+  /** The surface a menu, a list, a sheet or a toast floats on, one step off
    *  the card it opens over, so it needs no frame. */
   overlay: string;
   border: string;
@@ -188,7 +188,7 @@ const FIXED: Record<Scheme, Fixed> = {
     statusInfoText: '#7c5e07',
     statusInfoBg: 'rgba(124, 94, 7, 0.12)',
     statusInfoSolid: '#A87D00',
-    statusNeutralText: '#6f6f6f',
+    statusNeutralText: '#6e6e6e',
     statusNeutralBg: 'rgba(0, 0, 0, 0.045)',
     statusNeutralSolid: '#8d8d8d',
 
@@ -206,14 +206,22 @@ const FIXED: Record<Scheme, Fixed> = {
 
 /**
  * Where a palette is worn: on a card, inside a card without cards, which lies
- * on the ground, or on what floats over the page, a window or a toast.
+ * on the ground, in a window, or on what floats over the page, such as a
+ * toast.
  */
-export type Ground = 'card' | 'flat' | 'floating';
+export type Ground = 'card' | 'flat' | 'window' | 'floating';
 
-/** The steps of one ramp for one accent. */
-function stoneSteps(look: Look, accent: string, ground: Ground) {
+/** The stone a palette is painted on: the ground tone's hue, and how far it leans toward it. */
+export interface Stone {
+  tone: string;
+  strength: ToneStrength;
+}
+
+/** The steps of one ramp for one accent, on the stone of `stone.tone`. */
+function stoneSteps(look: Look, accent: string, ground: Ground, stone: Stone) {
   const ramp = RAMPS[look];
-  const at = (step: Step | string) => (typeof step === 'string' ? step : stoneOf(accent, ...step));
+  const factor = TONE_FACTORS[stone.strength];
+  const at = (step: Step | string) => (typeof step === 'string' ? step : stoneOf(stone.tone, ...step, factor));
   const flat = ground === 'flat';
   const surface2 = at(flat ? FLAT_SURFACE2[look] : ramp.surface2);
   return {
@@ -221,7 +229,7 @@ function stoneSteps(look: Look, accent: string, ground: Ground) {
     sidebar: at(ramp.sidebar),
     // What matches its card, such as the gap round a chosen swatch, matches
     // the page once the card lies on it.
-    surface: at(flat ? ramp.ground : ramp.surface),
+    surface: at(flat ? ramp.ground : ground === 'window' ? WINDOW_SURFACE[look] : ramp.surface),
     surface2,
     surface3: at(ramp.surface3),
     quiet: ground === 'floating' ? at(FLOATING_QUIET[look]) : surface2,
@@ -239,14 +247,16 @@ function stoneSteps(look: Look, accent: string, ground: Ground) {
 }
 
 /**
- * paletteFor is the palette on the stone of `accent`, as the browser draws it
- * for the same accent. Inside a card without cards the card lies on the
- * ground, so its surface is the ground and surface2 takes the step that stands
- * off it. On what floats a quiet button takes FLOATING_QUIET.
+ * paletteFor is the palette for `accent` on its stone, as the browser draws it
+ * for the same accent and ground tone. The stone follows the accent unless
+ * `stone` gives it a tone of its own. Inside a card without cards the card lies
+ * on the ground, so its surface is the ground and surface2 takes the step that
+ * stands off it. A window stands on WINDOW_SURFACE, and on what floats a quiet
+ * button takes FLOATING_QUIET.
  */
-export function paletteFor(look: Look, accent: string, ground: Ground = 'card'): Palette {
+export function paletteFor(look: Look, accent: string, ground: Ground = 'card', stone?: Stone): Palette {
   const scheme: Scheme = look === 'light' ? 'light' : 'dark';
-  const steps = stoneSteps(look, accent, ground);
+  const steps = stoneSteps(look, accent, ground, stone ?? { tone: accent, strength: 'soft' });
   return {
     ...FIXED[scheme],
     ...steps,
