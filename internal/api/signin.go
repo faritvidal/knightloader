@@ -200,10 +200,10 @@ func lasting(a *app.App, w http.ResponseWriter, r *http.Request, fn func() error
 	return true, err
 }
 
-// freshSignIn reports whether the visitor of r may see a phrase: signed in
-// moments ago or just now with the password typed again, since a session may
-// be open on a screen nobody watches. It answers r with the kit's question
-// otherwise.
+// freshSignIn reports whether the visitor of r may see a phrase or restore a
+// backup: signed in moments ago or just now with the password typed again,
+// since a session may be open on a screen nobody watches. It answers r with
+// the kit's question otherwise.
 func freshSignIn(a *app.App, w http.ResponseWriter, r *http.Request, password string) bool {
 	if password != "" && closed(a) {
 		if _, err := a.SignIn.CheckPassword(r, "phrase", "", password); err == nil {

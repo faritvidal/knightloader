@@ -52,20 +52,13 @@ func registerBackup(reg *Registry, a *app.App) {
 			if !ok {
 				return
 			}
-			live, err := a.Store.SignInHasPassword()
-			if err != nil {
-				http.Error(w, err.Error(), http.StatusInternalServerError)
-				return
+			if report, ok := checkUpload(w, a, data); ok {
+				writeJSON(w, report)
 			}
-			report, err := backup.Check(data, buildinfo.Version, a.AppKey, live)
-			if !refuseStage(w, err) {
-				return
-			}
-			writeJSON(w, report)
 		})
 
 	reg.Add(http.MethodPost, "/api/system/restore",
-		"validate an uploaded backup and stage it; a restart applies it",
+		"validate an uploaded backup and stage it; a restart applies it. With a login password set it has to be entered again in the form field password, unless the sign-in is from moments ago",
 		func(w http.ResponseWriter, r *http.Request) {
 			uploadRestore(w, r, a)
 		})
@@ -174,6 +167,18 @@ func readUpload(w http.ResponseWriter, r *http.Request, a *app.App) ([]byte, boo
 	return data, true
 }
 
+// checkUpload validates an upload as a restore would take it, and answers the
+// request itself when it cannot.
+func checkUpload(w http.ResponseWriter, a *app.App, data []byte) (backup.Report, bool) {
+	live, err := a.Store.SignInHasPassword()
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return backup.Report{}, false
+	}
+	report, err := backup.Check(data, buildinfo.Version, a.AppKey, live)
+	return report, refuseStage(w, err)
+}
+
 // refuseStage answers a bundle that failed validation and reports whether it
 // passed.
 func refuseStage(w http.ResponseWriter, err error) bool {
@@ -194,6 +199,15 @@ func refuseStage(w http.ResponseWriter, err error) bool {
 func uploadRestore(w http.ResponseWriter, r *http.Request, a *app.App) {
 	data, ok := readUpload(w, r, a)
 	if !ok {
+		return
+	}
+	if _, ok := checkUpload(w, a, data); !ok {
+		return
+	}
+	// A backup can bring a login that locks the owner out, and always brings
+	// its pairing and its assistants' tokens, so a session left open on an
+	// unattended screen is not enough, as for the phrase.
+	if !freshSignIn(a, w, r, r.FormValue("password")) {
 		return
 	}
 	manifest, err := backup.Stage(a.DataDir, data, buildinfo.Version, a.AppKey)

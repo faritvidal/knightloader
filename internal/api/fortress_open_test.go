@@ -179,6 +179,8 @@ func TestAMemberWithoutAPasswordOpensWithItsOwnDoorsShut(t *testing.T) {
 		{http.MethodPut, "/api/signin/v1/me/password", `{"next":"set from elsewhere"}`},
 		{http.MethodGet, "/api/signin/v1/me/tokens", ""},
 		{http.MethodGet, "/api/system/backup", ""},
+		{http.MethodPost, "/api/system/restore", ""},
+		{http.MethodPost, "/api/system/restore/check", ""},
 	} {
 		code, raw := inTab(t, door.method, tab+door.path, door.body)
 		if code != http.StatusForbidden || !strings.Contains(raw, `"code":"notThroughFortress"`) {
@@ -266,6 +268,7 @@ func TestATunnelledPageFindsTheDoorsOfOtherProgramsShut(t *testing.T) {
 		{http.MethodGet, "/api/sabnzbd/api?mode=version"},
 		{http.MethodGet, "/dav/"},
 		{http.MethodGet, "/api/system/backup"},
+		{http.MethodPost, "/api/system/restore"},
 		{http.MethodPost, "/api/fortress/open/" + memberKey(p.a).ID()},
 		{http.MethodGet, "/fortress/open/0123456789abcdef0123456789abcdef/"},
 	} {
