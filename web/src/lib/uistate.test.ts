@@ -42,7 +42,7 @@ it('holds writes made before the stored document arrived and merges them into it
 
   refuse = false;
   await vi.advanceTimersByTimeAsync(60_000);
-  expect(puts.at(-1)).toEqual({ columns: [120, 80], 'onboarding.done': true, whatsNew: { version: 'v3.0.8' } });
+  expect(puts[puts.length - 1]).toEqual({ columns: [120, 80], 'onboarding.done': true, whatsNew: { version: 'v3.0.8' } });
 });
 
 it('answers readers with the stored document, not an empty one, after a refused first read', async () => {
@@ -84,7 +84,8 @@ it('sends the document again on pagehide while an earlier write is still out', a
   dispatchEvent(new Event('pagehide'));
   await vi.advanceTimersByTimeAsync(0);
   expect(puts).toHaveLength(2);
-  const last = vi.mocked(fetch).mock.calls.at(-1)!;
+  const calls = vi.mocked(fetch).mock.calls;
+  const last = calls[calls.length - 1];
   expect(last[1]).toMatchObject({ method: 'PUT', keepalive: true });
   expect(puts[1]).toMatchObject({ savedView: 'mine' });
   release();
