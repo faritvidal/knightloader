@@ -326,9 +326,9 @@ export function AddLinksForm({
           inline
           hug
           label={t('props.priority')}
-          active={priority}
-          onSelect={setPriority}
-          items={priorities.map((p) => ({ id: p.id, label: p.label }))}
+          active={priority ?? 'inherit'}
+          onSelect={(id) => setPriority(id === 'inherit' ? null : id)}
+          items={[{ id: 'inherit', label: t('props.inherit') }, ...priorities]}
         />
       </SettingRow>
 
