@@ -2,6 +2,11 @@ package app
 
 import (
 	"fmt"
+	"maps"
+	"os"
+	"path/filepath"
+	"slices"
+	"sync"
 	"testing"
 
 	"github.com/junkerderprovinz/knightloader/internal/core"
@@ -286,5 +291,186 @@ func TestALateCopyIsNotReleasedWhileCopiesAreNotKept(t *testing.T) {
 	killTask(t, a, "a", true, "rapidgator: error code 7731")
 	if released := releasedMirror(t, a); released != nil {
 		t.Errorf("released %s with copies switched off", released.ID)
+	}
+}
+
+// removalSpy is a JD backend that deletes a removed transfer's file by its own
+// record, as the download library does, and notes whether each removal asked
+// for that.
+type removalSpy struct {
+	stubBackend
+	mu      sync.Mutex
+	wrote   map[string]string
+	removed map[string]bool
+}
+
+func (s *removalSpy) Remove(id string, deleteFiles bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.removed[id] = deleteFiles
+	if deleteFiles {
+		_ = os.Remove(s.wrote[id])
+	}
+}
+
+func (s *removalSpy) removals() map[string]bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return maps.Clone(s.removed)
+}
+
+const copySize = 4096
+
+// runningCopies starts a and b, two hosters' links pasted before either was
+// sized, and gives each a file of the full length in the download folder, as
+// the library reserves it. edit adjusts b before either learns its size.
+func runningCopies(t *testing.T, files map[string]string, edit func(b *core.Task), mutate ...func(*settings.Settings)) (*App, *removalSpy) {
+	t.Helper()
+	a, _ := lateMirrorApp(t, func(s *settings.Settings) {
+		for _, m := range mutate {
+			m(s)
+		}
+	})
+	spy := &removalSpy{stubBackend: stubBackend{got: make(chan string, 16)}, wrote: map[string]string{}, removed: map[string]bool{}}
+	useJD(a, spy)
+	dir := a.Settings.Get().DownloadDir
+	pasteUnsized(t, a, "a", hosterOne)
+	pasteUnsized(t, a, "b", hosterTwo)
+	a.mu.Lock()
+	for id, name := range files {
+		spy.wrote[id] = fileBytes(t, filepath.Join(dir, name), copySize)
+		a.tasks[id].Status = core.StatusRunning
+		a.active[id], a.started[id] = true, true
+	}
+	if edit != nil {
+		edit(a.tasks["b"])
+	}
+	a.mu.Unlock()
+	return a, spy
+}
+
+// learnSize is the backend reporting the name, the size and the file it writes.
+func learnSize(a *App, spy *removalSpy, id string, loaded int64) {
+	a.onUpdate(id, core.Update{Status: core.StatusRunning, Name: part04.Name, Size: copySize, Loaded: loaded, File: spy.wrote[id]})
+}
+
+func transferring(a *App) []string {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return slices.Sorted(maps.Keys(a.active))
+}
+
+// Both copies started before either was sized, so neither could be parked
+// then. Once they are known to be one file, the one further along keeps it, and
+// the other stops and takes its partial file with it rather than land beside
+// the first as "name (2)".
+func TestTheRunningCopyWithFewerBytesStopsOnceBothAreKnownToBeOneFile(t *testing.T) {
+	for _, order := range [][]string{{"a", "b"}, {"b", "a"}} {
+		t.Run(fmt.Sprintf("sized %v", order), func(t *testing.T) {
+			a, spy := runningCopies(t, map[string]string{"a": "example.part04.rar", "b": "example.part04 (2).rar"}, nil)
+			loaded := map[string]int64{"a": 3000, "b": 1000}
+			for _, id := range order {
+				learnSize(a, spy, id, loaded[id])
+			}
+			if b := liveTask(a, "b"); b.Enabled || b.MirrorOf != "a" {
+				t.Fatalf("the copy with fewer bytes is enabled=%v mirrorOf=%q, want it parked as a copy of a", b.Enabled, b.MirrorOf)
+			}
+			if got := transferring(a); !slices.Equal(got, []string{"a"}) {
+				t.Errorf("transferring %v, want only a", got)
+			}
+			waitFor(t, "the stopped copy's partial file to go", func() bool { return !fileExists(spy.wrote["b"]) })
+			if got := spy.removals(); len(got) != 1 || !got["b"] {
+				t.Errorf("the backend was asked to remove %v, want b with its files", got)
+			}
+			if !fileExists(spy.wrote["a"]) {
+				t.Error("the file of the copy that keeps the download is gone")
+			}
+			saved, err := a.Store.All()
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, s := range saved {
+				if s.ID == "b" && (s.Enabled || s.MirrorOf != "a") {
+					t.Errorf("the stored copy is enabled=%v mirrorOf=%q, want it saved as parked", s.Enabled, s.MirrorOf)
+				}
+			}
+		})
+	}
+}
+
+// In another package the same file is a download of its own, as it is once
+// the first copy has finished.
+func TestRunningCopiesInTwoPackagesBothKeepDownloading(t *testing.T) {
+	a, spy := runningCopies(t, map[string]string{"a": "example.part04.rar", "b": "again/example.part04.rar"},
+		func(b *core.Task) { b.Package = "Again" })
+	learnSize(a, spy, "a", 3000)
+	learnSize(a, spy, "b", 1000)
+
+	if b := liveTask(a, "b"); !b.Enabled || b.MirrorOf != "" {
+		t.Errorf("the copy in another package is enabled=%v mirrorOf=%q, want it left a download", b.Enabled, b.MirrorOf)
+	}
+	if got := transferring(a); !slices.Equal(got, []string{"a", "b"}) {
+		t.Errorf("transferring %v, want both", got)
+	}
+	if got := spy.removals(); len(got) != 0 {
+		t.Errorf("the backend was asked to remove %v", got)
+	}
+}
+
+func TestAForcedRunningCopyIsNeverStopped(t *testing.T) {
+	a, spy := runningCopies(t, map[string]string{"a": "example.part04.rar", "b": "example.part04 (2).rar"},
+		func(b *core.Task) { b.Forced = true })
+	learnSize(a, spy, "a", 3000)
+	learnSize(a, spy, "b", 1000)
+
+	if b := liveTask(a, "b"); !b.Enabled || b.MirrorOf != "" {
+		t.Errorf("the forced copy is enabled=%v mirrorOf=%q, want it left a download", b.Enabled, b.MirrorOf)
+	}
+	if got := transferring(a); !slices.Equal(got, []string{"a", "b"}) {
+		t.Errorf("transferring %v, want both", got)
+	}
+	if !fileExists(spy.wrote["b"]) {
+		t.Error("the forced copy's file was deleted")
+	}
+}
+
+// Both backends reported one path. It is the file of the copy that keeps the
+// download, so stopping the other leaves it alone.
+func TestStoppingARunningCopySparesTheFileTheOtherRecorded(t *testing.T) {
+	a, spy := runningCopies(t, map[string]string{"a": "example.part04.rar", "b": "example.part04.rar"}, nil)
+	learnSize(a, spy, "a", 3000)
+	learnSize(a, spy, "b", 1000)
+
+	if b := liveTask(a, "b"); b.Enabled || b.MirrorOf != "a" {
+		t.Fatalf("the copy with fewer bytes is enabled=%v mirrorOf=%q, want it parked as a copy of a", b.Enabled, b.MirrorOf)
+	}
+	waitFor(t, "the stopped copy's transfer to be removed", func() bool { _, asked := spy.removals()["b"]; return asked })
+	if spy.removals()["b"] {
+		t.Error("the backend was told to delete b's file, which is the path a recorded")
+	}
+	if !fileExists(spy.wrote["a"]) {
+		t.Error("the file of the copy that keeps the download was deleted")
+	}
+	if got := liveTask(a, "b").File; got != "" {
+		t.Errorf("the parked copy still records %q, which would keep that file from going with a", got)
+	}
+}
+
+// A copy stopped this way is a spare like any other, so it takes over when
+// the download it gave way to dies and failover is switched on.
+func TestAStoppedCopyTakesOverWhenTheOtherDies(t *testing.T) {
+	a, spy := runningCopies(t, map[string]string{"a": "example.part04.rar", "b": "example.part04 (2).rar"}, nil,
+		func(s *settings.Settings) { s.KeepMirrors, s.MirrorFailover = true, true })
+	learnSize(a, spy, "a", 3000)
+	learnSize(a, spy, "b", 1000)
+	waitFor(t, "the stopped copy's transfer to be removed", func() bool { _, asked := spy.removals()["b"]; return asked })
+
+	killTask(t, a, "a", true, "rapidgator: error code 7731")
+
+	if released := releasedMirror(t, a); released == nil || released.ID != "b" {
+		t.Fatalf("released %v, want the stopped copy b", released)
+	}
+	if got := collect(t, spy.got, 1); !got["b"] {
+		t.Errorf("started %v, want b", got)
 	}
 }

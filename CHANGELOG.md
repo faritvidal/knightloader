@@ -88,7 +88,8 @@ Firefox Add-ons and the app to Google Play, each only when it changed.
   downloading again as `name (2)`, which kept the archive from unpacking. A
   size rounded on a hoster page still matches the exact one when both copies
   would land in the same folder, and a parked copy no longer holds back the
-  extraction.
+  extraction. A copy that already started is stopped and parked once the two
+  are known to be the same file.
 - **Downloads stay behind their proxy or VPN.** A download whose proxy is full
   now waits instead of going out over the machine's own address, a SOCKS4 row
   fails with a clear message, and names of tunnelled hosts are looked up inside

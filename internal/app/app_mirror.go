@@ -15,12 +15,16 @@ package app
 // the user can already see, and dropping it would look like losing a link.
 
 import (
+	"cmp"
+	"log"
+	"os"
 	"slices"
 	"strings"
 	"time"
 
 	"github.com/junkerderprovinz/knightloader/internal/core"
 	"github.com/junkerderprovinz/knightloader/internal/dedupe"
+	"github.com/junkerderprovinz/knightloader/internal/usenet/local"
 )
 
 // keepsAsSibling reports whether a match is one the user asked to keep. A
@@ -64,9 +68,10 @@ func (a *App) putSibling(t *core.Task) {
 
 // foldLateMirrorsLocked finds the copies of t's file in the list, t included,
 // and parks those that have not started, all but the one that keeps the
-// download. It returns the parked tasks for the caller to save and broadcast.
-// starting is set when the dispatcher is about to start t, which then beats a
-// copy that has not started. Caller holds a.mu.
+// download. A copy that runs beside that one in its package is stopped and
+// parked too (see standDownLocked). It returns the parked tasks for the caller
+// to save and broadcast. starting is set when the dispatcher is about to start
+// t, which then beats a copy that has not started. Caller holds a.mu.
 //
 // The mirror set cannot do this: it compares a link once, as it is added, and
 // lets go of a finished download, which the list still shows.
@@ -121,12 +126,17 @@ func (a *App) foldLateMirrorsLocked(t *core.Task, starting bool) []*core.Task {
 		}
 		return 0
 	}
-	// The copy furthest along keeps the download; among equals the earliest
-	// paste, as at paste time, with the id breaking ties so the choice does not
-	// depend on map order.
+	// The copy furthest along keeps the download, and of two that run the one
+	// with more bytes; among equals the earliest paste, as at paste time, with
+	// the id breaking ties so the choice does not depend on map order.
 	keep := slices.MaxFunc(copies, func(x, y *core.Task) int {
 		if d := rank(x) - rank(y); d != 0 {
 			return d
+		}
+		if rank(x) == 2 {
+			if d := cmp.Compare(x.Loaded, y.Loaded); d != 0 {
+				return d
+			}
 		}
 		if c := y.CreatedAt.Compare(x.CreatedAt); c != 0 {
 			return c
@@ -135,13 +145,72 @@ func (a *App) foldLateMirrorsLocked(t *core.Task, starting bool) []*core.Task {
 	})
 	var parked []*core.Task
 	for _, c := range copies {
-		if c != keep && a.foldableLocked(c) {
-			c.MirrorOf = keep.ID
-			c.Enabled = false
-			parked = append(parked, c)
+		if c == keep {
+			continue
 		}
+		switch {
+		case a.foldableLocked(c):
+		case a.stoppableLocked(c, keep):
+			a.standDownLocked(c)
+		default:
+			continue
+		}
+		c.MirrorOf = keep.ID
+		c.Enabled = false
+		parked = append(parked, c)
 	}
 	return parked
+}
+
+// stoppableLocked reports whether c is a transfer the fold may stop because
+// keep runs beside it: both under way, in one package, where c would land as
+// "name (2)". A forced copy and a copy that was released stay. Caller holds
+// a.mu.
+func (a *App) stoppableLocked(c, keep *core.Task) bool {
+	if c.Forced || c.MirrorOf != "" || c.Package != keep.Package {
+		return false
+	}
+	return a.active[c.ID] && a.started[c.ID] && a.active[keep.ID] && a.started[keep.ID]
+}
+
+// standDownLocked takes a running copy off its transfer, so it waits like a
+// copy that never started. Off a.mu the backend lets go of it before its files
+// are deleted, and a path another task recorded stays. Caller holds a.mu.
+func (a *App) standDownLocked(c *core.Task) {
+	id := c.ID
+	be := a.backendFor(c.Resolver)
+	own := a.ownFileLocked(c)
+	part, usenetPart := a.partFileLocked(c), a.usenetPartLocked(c)
+	backendFiles := !a.movedFiles[id] && !a.usedByOtherLocked(id, c.File)
+	delete(a.movedFiles, id)
+	delete(a.active, id)
+	delete(a.started, id)
+	delete(a.fellBack, id)
+	c.Status = core.StatusQueued
+	c.Speed, c.Loaded = 0, 0
+	c.StalledSince = time.Time{}
+	// A path left on the parked row would count as shared and keep the file
+	// from going with the copy that keeps it.
+	c.File = ""
+	a.spawn(func() {
+		a.mu.Lock()
+		a.awaitStartLocked(id)
+		a.mu.Unlock()
+		be.Remove(id, backendFiles)
+		own.drop(id)
+		if part != "" {
+			if err := os.Remove(part); err != nil && !os.IsNotExist(err) {
+				log.Printf("could not delete %s: %v%s", part, err, taskTag(id))
+			}
+		}
+		if usenetPart != "" {
+			local.RemovePart(usenetPart)
+		}
+		// The slot is free once the backend has let go.
+		a.mu.Lock()
+		a.dispatchLocked()
+		a.mu.Unlock()
+	})
 }
 
 func finished(t *core.Task) bool {
