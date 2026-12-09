@@ -842,6 +842,7 @@ func NewWithKey(dataDir string, key *appkey.Key) (*App, error) {
 		}
 	}
 	a.recheckSeed = handOverTorrents(dataDir, existing)
+	stillPending := unfinishedPackages(existing)
 	resume := settings.ParseResumeOnStart(s.ResumeOnStart)
 	var revived []core.Task
 	var requeue []string
@@ -953,7 +954,7 @@ func NewWithKey(dataDir string, key *appkey.Key) (*App, error) {
 	a.spawn(a.watchQueueIdleForScripts)
 	// Its first pass records which packages are already complete, so it must
 	// not see a half-loaded list.
-	a.spawn(a.watchPackagesForScripts)
+	a.spawn(func() { a.watchPackagesForScripts(stillPending) })
 	// The speed record starts at boot so the first visitor already sees a
 	// curve (see app_speedhistory.go).
 	a.spawn(a.sampleSpeedLoop)
