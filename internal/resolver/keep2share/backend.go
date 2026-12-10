@@ -249,6 +249,14 @@ func (b *Backend) unlock(ctx context.Context, taskID, link string, _ func(time.D
 		if errors.Is(err, errSession) && !retried {
 			continue
 		}
+		if errors.Is(err, ErrTraffic) {
+			// Traffic refused for this file while the account still lists
+			// some: the file does not fit in what is left. Only this file
+			// waits, and smaller ones go on until the remainder is spent.
+			if pause := b.fileTooBig(ctx, s.Token, f.Size); pause != nil {
+				return "", 0, pause
+			}
+		}
 		if errors.Is(err, ErrTraffic) || errors.Is(err, ErrQuota) {
 			// Stay on this login until the allowance comes back. The free
 			// client would ask for a captcha for the same file.
@@ -256,6 +264,27 @@ func (b *Backend) unlock(ctx context.Context, taskID, link string, _ func(time.D
 		}
 		return direct, f.Size, b.named(err)
 	}
+}
+
+// fileTooBig reads the account after getUrl refused a file for traffic. When
+// the account still lists traffic left, the refusal is the file's alone: it
+// waits for the refill when it is larger than what is left, or for a short
+// probe when it is not, since downloads already running may have taken the
+// rest. Nil when the account shows nothing left or cannot be read, which
+// holds the whole host as before.
+func (b *Backend) fileTooBig(ctx context.Context, token string, size int64) error {
+	acct, err := b.client.Account(ctx, token)
+	if err != nil || !acct.TrafficKnown || acct.TrafficLeft <= 0 {
+		return nil
+	}
+	wait := quotaProbe
+	if size > acct.TrafficLeft {
+		if until := time.Until(acct.QuotaReset); until > 0 {
+			wait = until + time.Second
+		}
+	}
+	return &ownlogin.PauseError{Wait: wait, Msg: fmt.Sprintf("%s: the file (%s) does not fit in the %s of traffic left today, so it waits while smaller files go on",
+		b.host.Name, ownlogin.SizeText(size), ownlogin.SizeText(acct.TrafficLeft))}
 }
 
 // reason is the cause a failed download is reported with.
