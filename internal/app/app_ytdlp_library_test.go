@@ -3,7 +3,10 @@ package app
 import (
 	"reflect"
 	"testing"
+	"time"
 
+	"github.com/junkerderprovinz/knightloader/internal/core"
+	"github.com/junkerderprovinz/knightloader/internal/dedupe"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/ytdlp"
 	"github.com/junkerderprovinz/knightloader/internal/settings"
 )
@@ -57,5 +60,35 @@ func TestARowSetToASeriesIsFiledAsAnEpisode(t *testing.T) {
 	}
 	if got := a.ytdlpOptionsForTask(audio.ID).Series; got != nil {
 		t.Errorf("a row nobody set to a series is one: %+v", got)
+	}
+}
+
+func TestAPageTheGenericExtractorReadDownloadsWithoutTheHTML5Embed(t *testing.T) {
+	a, _ := newRuleApp(t, func(*settings.Settings, string) {})
+	added := time.Now()
+	row := func(v ytdlp.Variant) *core.Task {
+		return putTask(t, a, core.Task{
+			URL: "https://example.com/video/1/clip/", Name: "Clip", Status: core.StatusCollected, Enabled: true,
+			Variant: variantEncode(v, ""), CreatedAt: added,
+		})
+	}
+	video, thumb := row(ytdlp.VariantVideo), row(ytdlp.VariantThumbnail)
+	if a.ytdlpOptionsForTask(video.ID).SkipHTML5Embed {
+		t.Fatal("an unprobed row already leaves the html5 embed out")
+	}
+	a.setTaskMedia(video.ID, dedupe.MediaKey("Generic", "clip"))
+	for _, row := range []*core.Task{video, thumb} {
+		if !a.ytdlpOptionsForTask(row.ID).SkipHTML5Embed {
+			t.Errorf("the %s row still lets the html5 embed answer", row.Variant)
+		}
+	}
+}
+
+func TestAPageAnExtractorOfItsOwnReadKeepsEveryExtractor(t *testing.T) {
+	a, _ := newRuleApp(t, func(*settings.Settings, string) {})
+	video := putYtdlpFamily(t, a, "https://youtube.com/watch?v=generic0001", nil)[ytdlp.VariantVideo]
+	a.setTaskMedia(video.ID, dedupe.MediaKey("Youtube", "generic0001"))
+	if a.ytdlpOptionsForTask(video.ID).SkipHTML5Embed {
+		t.Error("a YouTube row leaves the html5 embed out")
 	}
 }

@@ -380,3 +380,12 @@ func TestBuildArgsKeepsTheThumbnailTheHostServes(t *testing.T) {
 		t.Errorf("a thumbnail kept as the host serves it is written as %v", args)
 	}
 }
+
+func TestBuildArgsLeavesTheHTML5EmbedOutWhenAsked(t *testing.T) {
+	if v, ok := valueAfter(buildArgs("dir", Options{SkipHTML5Embed: true}), "--use-extractors"); !ok || v != "default,-html5" {
+		t.Errorf("--use-extractors = %q, %v, want default,-html5", v, ok)
+	}
+	if hasArg(buildArgs("dir", Options{}), "--use-extractors") {
+		t.Error("buildArgs(Options{}) limits the extractors")
+	}
+}

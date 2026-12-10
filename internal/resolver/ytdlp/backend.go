@@ -1303,6 +1303,24 @@ func (b *Backend) probeTitle(ctx context.Context, url string, sent map[string]st
 	args = append(args, b.proxyArgs()...)
 	args = append(args, b.ffmpegArgs()...)
 	args = append(args, b.denoArgs()...)
+	res, reason, err := b.probeRun(ctx, args, url)
+	// The generic extractor tries yt-dlp's html5 embed before a site's own
+	// player, so a page that keeps a <noscript> copy of the video next to a
+	// KVS player offers that one copy and none of the player's qualities.
+	if err == nil && res.Extractor == "HTML5MediaEmbed" {
+		other, _, err := b.probeRun(ctx, slices.Concat(args, skipHTML5Embed), url)
+		if err == nil && len(VideoTracks(other.Formats)) > len(VideoTracks(res.Formats)) {
+			return other, core.ReasonUnknown, nil
+		}
+	}
+	return res, reason, err
+}
+
+// skipHTML5Embed leaves yt-dlp's html5 embed out of a run.
+var skipHTML5Embed = []string{"--use-extractors", "default,-html5"}
+
+// probeRun is one yt-dlp run of a probe with args, and reads its answer.
+func (b *Backend) probeRun(ctx context.Context, args []string, url string) (ProbeResult, core.Reason, error) {
 	cmd := nowindow.CommandContext(ctx, b.binary(), append(args, url)...)
 	cmd.Env = append(os.Environ(), "PYTHONIOENCODING=utf-8")
 	out, err := cmd.Output()
@@ -1504,6 +1522,9 @@ func buildArgs(dir string, o Options) []string {
 	}
 	if !o.Playlist {
 		args = append(args, "--no-playlist")
+	}
+	if o.SkipHTML5Embed {
+		args = append(args, skipHTML5Embed...)
 	}
 	// Each variant (video, audio, thumbnail, subtitles, description) is its
 	// own task with its own arguments.

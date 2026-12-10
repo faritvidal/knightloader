@@ -25,6 +25,18 @@ func variantEncode(kind ytdlp.Variant, sub string) string {
 	return string(kind) + ":" + sub
 }
 
+// readByGenericLocked reports whether the probe of t's family named yt-dlp's
+// generic extractor, which it names only where the html5 embed found nothing
+// or less, so the download may leave the embed out.
+func (a *App) readByGenericLocked(t *core.Task) bool {
+	for _, x := range a.rowsOfLocked(t) {
+		if strings.HasPrefix(x.Media, "generic ") {
+			return true
+		}
+	}
+	return false
+}
+
 func variantDecode(v string) (kind ytdlp.Variant, sub string) {
 	k, s, _ := strings.Cut(v, ":")
 	return ytdlp.Variant(k), s
@@ -38,6 +50,9 @@ func (a *App) ytdlpOptionsForTask(taskID string) ytdlp.Options {
 	base := a.Settings.Get().Ytdlp
 	a.mu.Lock()
 	t := a.tasks[taskID]
+	if t != nil {
+		base.SkipHTML5Embed = a.readByGenericLocked(t)
+	}
 	a.mu.Unlock()
 	if t == nil {
 		return base

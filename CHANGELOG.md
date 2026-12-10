@@ -36,7 +36,7 @@ release is a fixed download. Once a release is out and is the newest one,
 `stores.yml` sends the extension to the Chrome Web Store, Edge Add-ons and
 Firefox Add-ons and the app to Google Play, each only when it changed.
 
-## [3.0.8] - 2026-12-09
+## [3.0.8] - 2026-12-10
 
 ### Added
 
@@ -84,6 +84,11 @@ Firefox Add-ons and the app to Google Play, each only when it changed.
 
 ### Fixed
 
+- **All qualities from sites with a KVS player.** Some video sites keep a plain
+  copy of the video beside their player, and yt-dlp offered only that copy,
+  with no resolution. The link collector asks yt-dlp again without it and lists
+  what the player offers, such as 480p and 720p, and the download fetches the
+  quality you picked.
 - **One file from two hosters downloads once.** When a package holds the same
   file from several hosters and the link check learns their sizes only after
   the links were added, the second copy is parked as a spare instead of
