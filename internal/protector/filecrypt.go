@@ -35,6 +35,10 @@ var (
 	fcDLC            = regexp.MustCompile(`DownloadDLC[^(]*\(\s*'([^']+)'`)
 	fcLink           = regexp.MustCompile(`openLink[^(]*\(\s*'([^']+)'`)
 	fcGoLink         = regexp.MustCompile(`["'](https?://[^/"']+/index\.php\?Action=[Gg]o[^"']+)["']`)
+
+	// fcNotFound is what a browser is shown for a folder that is gone, where
+	// a plain request gets a 404.
+	fcNotFound = regexp.MustCompile(`(?i)<h2[^>]*>\s*<strong>\s*(?:Not Found|Nicht gefunden)\s*</strong>`)
 )
 
 func (filecrypt) match(u *url.URL) bool {
@@ -332,15 +336,19 @@ func fcFollow(ctx context.Context, s *session, base *url.URL, id string) (string
 // browser shows. Single links are left to the JDownloader backend, since
 // their redirects cannot be read from inside a page.
 func fcBrowse(ctx context.Context, s *session, raw string) (Folder, error) {
+	gone := func(html string) bool { return fcNotFound.MatchString(html) || fcEmpty.MatchString(html) }
 	ready := func(html string) bool {
 		_, ok := fcClickNLoad(html)
-		return ok || fcDLC.MatchString(html)
+		return ok || fcDLC.MatchString(html) || gone(html)
 	}
 	b, done, err := s.o.Browse(ctx, s.host, raw, ready)
 	if err != nil {
 		return Folder{}, err
 	}
 	defer done()
+	if gone(b.HTML) {
+		return Folder{}, ErrOffline
+	}
 	f := Folder{Title: fcTitleOf(b.HTML)}
 	if links, ok := fcClickNLoad(b.HTML); ok {
 		f.Links = links

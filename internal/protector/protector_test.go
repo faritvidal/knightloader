@@ -431,6 +431,23 @@ func TestFilecryptBehindTheBrowserCheckIsReadFromTheBrowser(t *testing.T) {
 	}
 }
 
+func TestABrowsedFolderThatIsGoneIsOffline(t *testing.T) {
+	gone := fixture(t, "filecrypt_notfound.html")
+	o := opener(t, http.NotFoundHandler(), &asker{})
+	o.NewClient = func() *http.Client { return &http.Client{Transport: toServer{err: httpx.ErrBrowserCheck}} }
+	o.Browse = func(_ context.Context, _, raw string, ready func(string) bool) (Browsed, func(), error) {
+		if !ready(gone) {
+			t.Error("the browser kept waiting on Filecrypt's not found page")
+		}
+		u, _ := url.Parse(raw)
+		return Browsed{URL: u, HTML: gone}, func() {}, nil
+	}
+	_, err := o.Open(context.Background(), "https://filecrypt.cc/Container/ABCDEF1234.html", "")
+	if !errors.Is(err, ErrOffline) {
+		t.Fatalf("err = %v, want ErrOffline", err)
+	}
+}
+
 func TestABrowsedFolderWithOnlyADLCFetchesItInTheBrowser(t *testing.T) {
 	page := fixture(t, "filecrypt_cnl.html", `name="jk"`, `name="other"`)
 	o := opener(t, http.NotFoundHandler(), &asker{})
