@@ -5,8 +5,10 @@ import {
   HOVER_RAISED,
   INK_LIGHTNESS,
   MIN_HOVER_STEP,
+  MIN_MARK_CONTRAST,
   MIN_TEXT_CONTRAST,
   OVERLAY,
+  STONE,
   accentHovers,
   accentInks,
   accentRaised,
@@ -14,6 +16,7 @@ import {
   contrastRatio,
   darkenTo,
   lightenTo,
+  markColours,
   oklabOf,
   raisedCss,
   srgbOf,
@@ -245,5 +248,27 @@ describe('the fill of a quiet button on the raised hover', () => {
   it('hands a rainbow position one value for both themes, the colour itself where it stands clear', () => {
     expect(raisedCss('#1D99F3')).toBe('#1D99F3');
     expect(raisedCss('#FCC419')).toBe(`light-dark(${accentRaised('#FCC419').light}, #FCC419)`);
+  });
+});
+
+describe('a mark in a colour of its own', () => {
+  const darkCard = srgbOf([STONE.darkCard[0], 0, 0]);
+  const lightCard = srgbOf([STONE.lightCard[0], 0, 0]);
+
+  it('keeps its colour on a card where it already stands out', () => {
+    expect(markColours('#E5484D')).toEqual({ light: '#E5484D', dark: '#E5484D' });
+  });
+
+  it('is lifted on the dark card and deepened on the light one just far enough to stand out', () => {
+    for (const hex of ['#111111', '#1A2B8C']) {
+      const dark = markColours(hex).dark;
+      expect(contrastRatio(dark, darkCard)).toBeGreaterThanOrEqual(MIN_MARK_CONTRAST);
+      expect(contrastRatio(dark, darkCard)).toBeLessThan(MIN_MARK_CONTRAST + 0.4);
+    }
+    for (const hex of ['#F5F5F5', '#FFE066']) {
+      const light = markColours(hex).light;
+      expect(contrastRatio(light, lightCard)).toBeGreaterThanOrEqual(MIN_MARK_CONTRAST);
+      expect(contrastRatio(light, lightCard)).toBeLessThan(MIN_MARK_CONTRAST + 0.4);
+    }
   });
 });

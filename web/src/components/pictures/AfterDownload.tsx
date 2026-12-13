@@ -1,8 +1,8 @@
 import { useT } from '../../lib/i18n';
 import { useTooltip } from '../ui';
 import { ART, Kit, Lit, Part, Pop, fitWidth, type KitName } from './art';
-import { HUE, trip, useStage, type Trip } from './scene';
-import { Answer, Hop, Traveller, litFrom, loopOf, type Loop } from './station';
+import { trip, useStage, type Trip } from './scene';
+import { Hop, Traveller, litFrom, loopOf, type Loop } from './station';
 
 /** Which of the steps after a download are switched on. The download itself always happens. */
 export interface AfterDownloadSteps {
@@ -59,7 +59,7 @@ const ROW: Arrangement = {
   caption: (i) => ({ x: 2 + i * 88, y: 58, width: 84, height: 44 }),
   cell: (i) => ({ x: 2 + i * 88, y: 2, width: 84, height: 100 }),
   captionClass: 'items-center text-center',
-  className: 'hidden max-w-[44rem] @[38rem]:block',
+  className: 'kl-net-wide kl-net-38 max-w-[44rem]',
   size: 46,
 };
 
@@ -70,7 +70,7 @@ const COLUMN: Arrangement = {
   caption: (i) => ({ x: 56, y: 8 + i * 40, width: 230, height: 36 }),
   cell: (i) => ({ x: 2, y: 6 + i * 40, width: 286, height: 40 }),
   captionClass: 'justify-center',
-  className: 'block max-w-[20rem] @[38rem]:hidden',
+  className: 'kl-net-narrow kl-net-38 max-w-[20rem]',
   size: 30,
 };
 
@@ -188,24 +188,25 @@ function StationMark({
   const tip = useTooltip<SVGGElement>(s.way?.leadsTo ?? null);
   const size = arrangement.size;
   const radius = size / 2 + 3;
+  const width = fitWidth(s.thing.name, s.on ? size : size - 6);
 
   const drawn = (
     <>
       <Part name={s.id} layer={index === 0 ? 1 : 2}>
         <g transform={`translate(${x} ${y})`} data-station={s.id} data-state={s.on ? 'on' : 'off'}>
           {s.way && <circle className="kl-station-ring" r={radius + 4} />}
-          {s.on && !still && <Answer radius={radius} at={arrive} loop={loop} />}
           <g>
             {s.on && !still && <Hop at={arrive} loop={loop} />}
-            {/* A station that is off is an empty place with its thing set back in it. */}
-            {!s.on && <circle r={radius} fill="none" className="kl-art-place" />}
+            {/* A station that is off has its thing set back. */}
             <g opacity={s.on ? undefined : 0.35}>
-              <Kit name={s.thing.name} only={s.thing.only} x={0} y={0} width={fitWidth(s.thing.name, s.on ? size : size - 6)} />
+              <Kit name={s.thing.name} only={s.thing.only} x={0} y={0} width={width} />
             </g>
+            {/* Done, the thing turns green, drawn over itself in the settled colours. */}
             {s.on && (
-              <circle data-lit r={radius} fill="none" stroke={HUE} strokeWidth="2" opacity={still ? undefined : 0}>
+              <g data-lit className="kl-art-done" opacity={still ? undefined : 0}>
                 {!still && <animate attributeName="opacity" {...litFrom(arrive, loop)} {...loop.smil} />}
-              </circle>
+                <Kit name={s.thing.name} only={s.thing.only} x={0} y={0} width={width} />
+              </g>
             )}
           </g>
         </g>
@@ -231,7 +232,7 @@ function StationMark({
       }}
     >
       {/* Unpainted, so the gap between a station and its name answers the pointer too. */}
-      <rect {...arrangement.cell(index)} fill="none" pointerEvents="all" />
+      <rect {...arrangement.cell(index)} fill="none" pointerEvents="visibleFill" />
       {drawn}
       {tip.node}
     </g>

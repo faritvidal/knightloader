@@ -70,7 +70,7 @@ function Net({
       role="group"
       aria-label={alt}
       className={`${ART} mx-auto w-full overflow-visible ${
-        shape === 'wide' ? 'kl-net-wide' : 'kl-net-narrow max-w-[26rem]'
+        shape === 'wide' ? 'kl-net-wide kl-net-42' : 'kl-net-narrow kl-net-42 max-w-[26rem]'
       }`}
     >
       {drawn.map(({ way, sub }, i) => {

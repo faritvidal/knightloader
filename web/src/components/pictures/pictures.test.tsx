@@ -205,6 +205,12 @@ describe('the scene after a download', () => {
     );
   });
 
+  it('turns the thing at a station green once its step is done, with no ring around it', async () => {
+    await draw(<AfterDownload title="After a download" steps={{ ...all, verify: false }} />);
+    expect(station('unpack').querySelector('[data-lit]')!.getAttribute('class')).toBe('kl-art-done');
+    for (const id of ['unpack', 'verify']) expect(station(id).querySelectorAll('circle')).toHaveLength(0);
+  });
+
   it('lights a station again when its step is switched on', async () => {
     await draw(<AfterDownload title="After a download" steps={{ ...all, unpack: false }} />);
     expect(lit('unpack')).toBe(false);

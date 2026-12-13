@@ -1,4 +1,6 @@
+import type { CSSProperties } from 'react';
 import { RAINBOW } from '../lib/appearance';
+import { markColours, oklabOf, validHex } from '../lib/contrast';
 import { fmtGB } from '../lib/format';
 import { useRainbow } from '../lib/useRainbow';
 
@@ -8,6 +10,8 @@ export interface VolumeSeries {
   label: string;
   /** One figure per bucket, aligned with `labels`. */
   values: number[];
+  /** The provider's brand colour as `#rrggbb`, where it has one. */
+  colour?: string;
 }
 
 // The viewBox. The svg scales uniformly, unlike SpeedGraph's stretched one,
@@ -27,8 +31,30 @@ const PLOT_H = H - PAD_T - PAD_B;
 // Keeps twelve monthly bars from turning into slabs.
 const BAR_MAX = 30;
 
-// Without rainbow mode every band shares the accent, so opacity tells them apart.
-const LADDER = [1, 0.78, 0.6, 0.46, 0.35, 0.27];
+// Two colours closer than this in OKLab read as one band.
+const NEAR = 0.12;
+
+const apart = (a: string, b: string) => {
+  const [x, y] = [oklabOf(a), oklabOf(b)];
+  return Math.hypot(x[0] - y[0], x[1] - y[1], x[2] - y[2]);
+};
+
+/**
+ * bandColours gives every band the brand colour of its provider, or a colour
+ * of the rainbow where it has none or its brand's is too near a band before
+ * it, so neighbouring bands never differ by shade alone. Each comes as one
+ * light-dark() pair that stands out on both themes' cards.
+ */
+function bandColours(series: VolumeSeries[]): string[] {
+  const taken: string[] = [];
+  return series.map((s, i) => {
+    const free = (c: string) => taken.every((t) => apart(t, c) >= NEAR);
+    const own = s.colour && validHex(s.colour) && free(s.colour) ? s.colour : (RAINBOW.find(free) ?? RAINBOW[i % RAINBOW.length]);
+    taken.push(own);
+    const { light, dark } = markColours(own);
+    return `light-dark(${light}, ${dark})`;
+  });
+}
 
 /**
  * VolumeGraph draws one stacked bar per bucket. Bars, not a curve, because a
@@ -66,8 +92,12 @@ export function VolumeGraph({
   // rainbow mode greys out until hover; here the colour is the legend. The
   // root's property rather than the hex, so disco's walk reaches the bands. A
   // lone band keeps the single accent.
-  const bandColour = (i: number) => (multi && rainbow.on ? `var(--rb-${i % RAINBOW.length})` : 'var(--accent)');
-  const bandOpacity = (i: number) => (!multi || rainbow.on ? 1 : (LADDER[i] ?? 0.2));
+  const brands = bandColours(series);
+  const band = (i: number): { fill: string; style?: CSSProperties } => {
+    if (!multi) return { fill: 'var(--accent)' };
+    if (rainbow.on) return { fill: `var(--rb-${i % RAINBOW.length})` };
+    return { fill: 'var(--band)', style: { '--band': brands[i] } as CSSProperties };
+  };
 
   return (
     <div className="flex flex-col gap-3">
@@ -114,8 +144,8 @@ export function VolumeGraph({
                     width={barW}
                     height={h}
                     rx={Math.min(2.5, barW / 4)}
-                    fill={bandColour(si)}
-                    fillOpacity={bandOpacity(si)}
+                    data-band={s.id}
+                    {...band(si)}
                     className="kl-bar-rise"
                   />
                 );
@@ -143,7 +173,7 @@ export function VolumeGraph({
             <span key={s.id} className="flex min-w-0 items-center gap-1.5">
               <span
                 className="h-2.5 w-2.5 shrink-0 rounded-[var(--radius-control)]"
-                style={{ background: bandColour(si), opacity: bandOpacity(si) }}
+                style={{ ...band(si).style, background: band(si).fill }}
               />
               <span className="truncate">{s.label}</span>
             </span>

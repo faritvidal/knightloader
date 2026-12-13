@@ -1263,8 +1263,9 @@ body {
 }
 /* A picture drawn in two arrangements keeps both drawn and hides the one that
    does not fit over the other: one taken out with display would start its way
-   in over each time the card's width crosses the line. */
-.kl-pic:has(> .kl-net-wide) {
+   in over each time the card's width crosses the line, kl-net-36, -38 or -42
+   in rem. */
+div:has(> .kl-net-wide) {
   position: relative;
 }
 .kl-net-wide {
@@ -1272,12 +1273,34 @@ body {
   inset: 0 0 auto;
   visibility: hidden;
 }
-@container (min-width: 42rem) {
-  .kl-net-wide {
+@container (min-width: 36rem) {
+  .kl-net-36.kl-net-wide {
     position: static;
     visibility: visible;
   }
-  .kl-net-narrow {
+  .kl-net-36.kl-net-narrow {
+    position: absolute;
+    inset: 0 0 auto;
+    visibility: hidden;
+  }
+}
+@container (min-width: 38rem) {
+  .kl-net-38.kl-net-wide {
+    position: static;
+    visibility: visible;
+  }
+  .kl-net-38.kl-net-narrow {
+    position: absolute;
+    inset: 0 0 auto;
+    visibility: hidden;
+  }
+}
+@container (min-width: 42rem) {
+  .kl-net-42.kl-net-wide {
+    position: static;
+    visibility: visible;
+  }
+  .kl-net-42.kl-net-narrow {
     position: absolute;
     inset: 0 0 auto;
     visibility: hidden;
@@ -3025,17 +3048,15 @@ body {
     animation: none;
   }
 
-  /* Easter egg: a package of many files finishing at once sends a row of
-     small shields across the toast before the checkmark is drawn. It uses the
-     stagger tokens, so at "off" everything is 0 and the checkmark appears at
-     once. --dir-sign carries the direction under RTL. */
+  /* Easter egg: a package of many files finishing at once springs a green
+     seal into the toast, and its checkmark is drawn once it has landed. At
+     "off" the duration is 0 and the seal stands there with its checkmark. */
   .kl-parade {
-    animation: kl-parade calc(var(--motion-content-dur) * 4) ease-in-out both;
-    animation-delay: min(calc(var(--stagger-index, 0) * var(--motion-stagger-step)), var(--motion-stagger-cap));
+    animation: kl-parade calc(var(--motion-content-dur) * 3) cubic-bezier(.2, .6, .2, 1) both;
   }
   /* Must come after .glim-check-draw, whose shorthand resets animation-delay. */
   .kl-parade-check {
-    animation-delay: calc(var(--motion-content-dur) * 4);
+    animation-delay: calc(var(--motion-content-dur) * 2);
   }
 
   /* The sign-in window has seen the sign-in: the page dims, the note arrives
@@ -3207,9 +3228,8 @@ body {
     outline: 2px dashed var(--accent);
     outline-offset: 2px;
   }
-  /* Without the animation the shields would sit over the toast's text, so the
-     row is hidden and the checkmark is drawn at once. */
-  :root:not([data-motion="storm"]) .kl-parade { animation: none; opacity: 0; }
+  /* The seal stands still, its checkmark drawn at once. */
+  :root:not([data-motion="storm"]) .kl-parade { animation: none; }
   /* The popup fades in and out and its knight stands still. */
   :root:not([data-motion="storm"]) .kl-popup { animation: glim-fade-in 160ms ease backwards; }
   :root:not([data-motion="storm"]) .kl-popup.kl-popup-leave { animation: kl-popup-out 160ms ease forwards; }
@@ -3244,12 +3264,11 @@ body {
     animation: glim-locate-ring calc(var(--motion-confirm-dur) * 2) ease-out;
   }
   :root[data-motion="storm"] .kl-parade {
-    animation: kl-parade calc(var(--motion-content-dur) * 4) ease-in-out both;
-    animation-delay: min(calc(var(--stagger-index, 0) * var(--motion-stagger-step)), var(--motion-stagger-cap));
+    animation: kl-parade calc(var(--motion-content-dur) * 3) cubic-bezier(.2, .6, .2, 1) both;
   }
-  /* The checkmark waits for the shields, as it does in the gate. */
+  /* The checkmark waits for the seal, as it does in the gate. */
   :root[data-motion="storm"] .kl-parade-check {
-    animation: glim-check-draw var(--motion-check-dur) ease-out calc(var(--motion-content-dur) * 4) both;
+    animation: glim-check-draw var(--motion-check-dur) ease-out calc(var(--motion-content-dur) * 2) both;
   }
   :root[data-motion="storm"] .kl-popup {
     animation:
@@ -4258,13 +4277,29 @@ body {
   background: linear-gradient(135deg, var(--stone-text) 50%, color-mix(in oklab, var(--stone-text) 62%, var(--stone-ground)) 50%);
 }
 
-/* A place that waits for something, or whose thing is switched off. */
+/* A place that waits for something, or whose thing is switched off: a flat,
+   faint disc where the thing would stand. */
 .kl-art-place {
-  stroke: var(--art-detail, var(--stone-text-muted));
-  stroke-opacity: .6;
-  stroke-width: 1.5;
-  stroke-dasharray: 3 4;
+  fill: var(--art-stone-shade, var(--stone-surface3));
+  fill-opacity: .55;
 }
+/* A thing whose work is done, in the settled green instead of its own colours. */
+.kl-art-done {
+  --art-accent: var(--status-ok-solid);
+  --art-accent-shade: color-mix(in oklab, var(--status-ok-solid) 78%, black);
+  --art-stone: var(--status-ok-solid);
+  --art-stone-shade: color-mix(in oklab, var(--status-ok-solid) 78%, black);
+}
+/* The check and the plaster sit on the body, so on the green they take the ink. */
+.kl-art-done :is([data-kit='shield-check'], [data-kit='shield-plaster']) {
+  --art-accent: light-dark(#FFFFFF, #161616);
+  --art-accent-shade: color-mix(in oklab, light-dark(#FFFFFF, #161616) 80%, var(--status-ok-solid));
+  --art-deep: var(--status-ok-solid);
+}
+.kl-art-fill-ok { fill: var(--status-ok-solid); }
+.kl-art-fill-ok-shade { fill: color-mix(in oklab, var(--status-ok-solid) 78%, black); }
+/* A mark on the settled green: the green is light on the dark theme and deep on the light one. */
+.kl-art-ink-ok { stroke: light-dark(#FFFFFF, #161616); }
 .kl-art-fill-fail { fill: var(--status-fail-solid); }
 .kl-art-fill-fail-shade { fill: color-mix(in oklab, var(--status-fail-solid) 78%, black); }
 .kl-art-fill-warn { fill: var(--status-warn-solid); }
@@ -4318,16 +4353,14 @@ body {
   transform-origin: 50% 100%;
 }
 
-/* The parade, marching the way the reader's language runs: each shield comes
-   out of the depth, passes close in the middle and sinks away again. The last
-   frame is invisible and in place, so the held end leaves no transform. */
+/* The parade's seal comes up out of the depth, turning, overshoots and settles
+   square. */
 @keyframes kl-parade {
-  0%    { opacity: 0; transform: translateX(calc(var(--dir-sign) * -160%)) scale(.45); rotate: .02deg; }
-  18%   { opacity: 1; }
-  50%   { transform: scale(1.3); }
-  82%   { opacity: 1; }
-  99.9% { opacity: 0; transform: translateX(calc(var(--dir-sign) * 160%)) scale(.45); }
-  100%  { opacity: 0; transform: none; rotate: none; }
+  0%   { opacity: 0; transform: scale(.2) rotate(-120deg); rotate: .02deg; }
+  30%  { opacity: 1; }
+  60%  { transform: scale(1.45) rotate(12deg); }
+  80%  { transform: scale(.9) rotate(-4deg); }
+  100% { opacity: 1; transform: none; rotate: none; }
 }
 
 /* The desktop app's popup (pages/LinkPopup.tsx). Its window is transparent
@@ -4513,19 +4546,6 @@ body {
 }
 [dir="rtl"] .kl-popup-bump {
   transform-origin: right center;
-}
-/* The row lies over the toast and takes no pointer events, so the dismiss
-   button stays usable during the sweep. */
-.kl-parade-row {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  gap: .35rem;
-  overflow: hidden;
-  pointer-events: none;
-  border-radius: inherit;
-  color: var(--accent-ink);
 }
 
 /* The progress bar's leading edge, inside the fill at its end, so

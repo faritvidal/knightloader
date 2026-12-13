@@ -29,7 +29,7 @@ const ROW: Arrangement = {
   up: [0, -1],
   caption: (i) => ({ x: 2 + i * 88, y: 50, width: 84, height: 50 }),
   captionClass: 'items-center text-center',
-  className: 'hidden @[38rem]:block',
+  className: 'kl-net-wide kl-net-38',
 };
 
 const COLUMN: Arrangement = {
@@ -38,7 +38,7 @@ const COLUMN: Arrangement = {
   up: [1, 0],
   caption: (i) => ({ x: 56, y: 8 + i * 40, width: 230, height: 36 }),
   captionClass: 'justify-center',
-  className: 'block max-w-[20rem] @[38rem]:hidden',
+  className: 'kl-net-narrow kl-net-38 max-w-[20rem]',
 };
 
 const RADIUS = 11;
@@ -149,8 +149,8 @@ function Line({
                 <circle r={RADIUS} fill="none" className="kl-art-place" />
               ) : (
                 <>
+                  {i === beat && <circle data-beat-ring r={RADIUS + 4} fill={HUE} opacity=".35" />}
                   <Lit tone="stone" shape={{ cx: 0, cy: 0, r: RADIUS }} />
-                  {i === beat && <circle data-beat-ring r={RADIUS} fill="none" stroke={HUE} strokeWidth={2} />}
                   {c.status === 'pending' && <circle r="2.5" className="glim-art-fill-detail" />}
                 </>
               )}
@@ -168,9 +168,9 @@ function Line({
               <Lit tone="accent" shape={{ cx: 0, cy: 0, r: 4.5 }} />
             </g>
           )}
-          <circle cx={a.at(beat)[0]} cy={a.at(beat)[1]} r={RADIUS} fill="none" stroke={HUE} strokeWidth="2" opacity="0">
+          <circle cx={a.at(beat)[0]} cy={a.at(beat)[1]} r={RADIUS} fill={HUE} opacity="0">
             <animate attributeName="r" values={`${RADIUS};${RADIUS + 12}`} {...throb} />
-            <animate attributeName="opacity" values=".7;0" {...throb} />
+            <animate attributeName="opacity" values=".3;0" {...throb} />
           </circle>
         </g>
       )}

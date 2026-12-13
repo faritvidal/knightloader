@@ -210,7 +210,7 @@ function Parcel({ from, to, at, r, onDone }: { from: Point; to: Point; at: Point
 
   return (
     <g className="kl-net-parcel" aria-hidden>
-      <circle ref={ring} className="kl-net-answer" cx={at.x} cy={at.y} r={r + 6} fill="none" stroke={HUE} strokeWidth="2" opacity="0" />
+      <circle ref={ring} className="kl-net-answer" cx={at.x} cy={at.y} r={r + 6} fill={HUE} fillOpacity=".4" opacity="0" />
       <g ref={box} transform={`translate(${xy(to.x, to.y)})`}>
         <Kit name="box" x={0} y={0} width={18} />
       </g>

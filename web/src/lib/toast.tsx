@@ -70,52 +70,28 @@ interface ToastMessage {
 const PARADE_AT = 8;
 const PARADE_WINDOW_MS = 12_000;
 
-/** How many shields ride in the row; five still read as a procession at this size. */
-const PARADE_SHIELDS = 5;
-
-// A small shield of the pictures: flat, lit on its upper left half.
-function ParadeShield() {
-  const clip = `shield${useId().replace(/[^\w-]/g, '')}`;
-  const shield = 'M0 1.6Q0 0 1.6 0H9.4Q11 0 11 1.6V6Q11 10.6 5.5 13Q0 10.6 0 6Z';
+// Parade draws a green seal that springs up and turns into place, and then its
+// checkmark, whose delay is the length of the spring. pathLength="1" lets
+// .glim-check-draw draw the whole glyph.
+export function Parade() {
+  const clip = `seal${useId().replace(/[^\w-]/g, '')}`;
   return (
-    <svg width={11} height={13} viewBox="0 0 11 13" className="glim-art block" aria-hidden focusable="false">
+    <svg width={18} height={18} viewBox="0 0 20 20" className="kl-parade shrink-0" aria-hidden focusable="false">
       <clipPath id={clip}>
-        <path d={shield} />
+        <circle cx="10" cy="10" r="10" />
       </clipPath>
-      <path d={shield} className="glim-art-fill-accent-shade" />
-      <path d="M0 0H11L0 13Z" clipPath={`url(#${clip})`} className="glim-art-fill-accent" />
+      <circle cx="10" cy="10" r="10" className="kl-art-fill-ok-shade" />
+      <path d="M0 0H20L0 20Z" clipPath={`url(#${clip})`} className="kl-art-fill-ok" />
+      <path
+        className="glim-check-draw kl-parade-check kl-art-ink-ok"
+        pathLength="1"
+        d="M5.5 10.5 8.75 13.75 14.5 7"
+        fill="none"
+        strokeWidth="2.4"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
     </svg>
-  );
-}
-
-// Parade draws the row of shields and then the checkmark, whose delay is the
-// length of the sweep. pathLength="1" lets .glim-check-draw draw the whole glyph.
-function Parade() {
-  return (
-    <>
-      <span className="kl-parade-row" aria-hidden>
-        {Array.from({ length: PARADE_SHIELDS }, (_, i) => (
-          <span
-            key={i}
-            className="kl-parade"
-            style={{ ['--stagger-index' as string]: i }}
-          >
-            <ParadeShield />
-          </span>
-        ))}
-      </span>
-      <svg width={14} height={14} viewBox="0 0 20 20" className="shrink-0" aria-hidden focusable="false">
-        <path
-          className="glim-check-draw kl-parade-check"
-          pathLength="1"
-          d="M4.5 10.5 8.5 14.5 15.5 6"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      </svg>
-    </>
   );
 }
 

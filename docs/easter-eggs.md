@@ -206,13 +206,12 @@ nothing.
 ### The parade
 
 **Gesture:** finish eight files inside twelve seconds (a package of many closing
-in one go). A row of five small shields sweeps that bubble once, each coming out
-of the depth, passing close in the middle and sinking away, and the checkmark is
-drawn after they have passed.
+in one go). A green seal springs into that bubble out of the depth, turning,
+overshoots and settles square, and its checkmark is drawn once it has landed.
 
 **Where:** `PARADE_AT` and the burst counter in `web/src/lib/toast.tsx`, which is
 the one funnel every notification in this app passes through; `.kl-parade` and
-`.kl-parade-check` in `web/src/index.css`; the shield is drawn there too, flat
+`.kl-parade-check` in `web/src/index.css`; the seal is drawn there too, flat
 and lit on its upper left half like the pictures.
 
 **Off:** it ends by itself, with the toast.
@@ -225,10 +224,9 @@ The twelve-second window is what makes it "in one go": a counter with no window
 eventually fires on any instance left running long enough, and a parade nobody can
 connect to anything they did is not a parade.
 
-**It rides the toast's own tokens and invents no second clock.** The sweep is four
-content fades long, the shields are spaced by `--motion-stagger-step` and capped by
-`--motion-stagger-cap` exactly as `.glim-stagger`'s rows are, and the checkmark is
-held back by the length of the sweep. At motion `off` all three numbers are 0, so
-the bubble draws its checkmark at once (measured: `kl-parade 0s delay=0s`).
+**It rides the toast's own tokens and invents no second clock.** The spring is three
+content fades long and the checkmark is held back by two of them. At motion `off`
+both numbers are 0, so the seal stands in the bubble with its checkmark drawn at
+once.
 Exactly one bubble in a burst carries it, and `.glim-checkmark` finally has the
 consumer it has been waiting for since the motion engine's second round.

@@ -160,16 +160,16 @@ function Caption({ x, children }: { x: number; children: string }) {
   );
 }
 
-// The address the router holds, over the line it holds it on. Outlined, so its
-// words read in every accent.
+// The address the router holds, over the line it holds it on, on the accent
+// with its own ink while it is fresh.
 function Address({ fresh = false, children }: { fresh?: boolean; children: string }) {
   return (
     <foreignObject x={ROUTER + 28} y={Y - 44} width={NET - ROUTER - 30} height="24">
       <div className="flex h-full items-center justify-center">
         <span
           dir="auto"
-          className={`glim-num max-w-full truncate rounded-[var(--radius-pill)] border px-2 text-meta leading-[18px] ${
-            fresh ? 'border-accentInk text-stone-text' : 'border-stone-textMuted text-stone-textMuted'
+          className={`glim-num max-w-full truncate rounded-[var(--radius-pill)] px-2 text-meta leading-[18px] ${
+            fresh ? 'bg-accent text-accentContrast' : 'bg-stone-surface3 text-stone-textMuted'
           }`}
         >
           {children}

@@ -77,7 +77,7 @@ describe('a picture drawn in a wide and a narrow arrangement', () => {
     );
     for (const pic of host.querySelectorAll('.kl-pic')) {
       const classes = [...pic.querySelectorAll(':scope > svg')].map((svg) => svg.getAttribute('class')!.split(' '));
-      expect(classes.map((c) => c.find((n) => n.startsWith('kl-net-')))).toEqual(['kl-net-wide', 'kl-net-narrow']);
+      expect(classes.map((c) => c.find((n) => /^kl-net-(wide|narrow)$/.test(n)))).toEqual(['kl-net-wide', 'kl-net-narrow']);
       for (const c of classes) expect(c.filter((n) => /(^|:)(hidden|block)$/.test(n))).toEqual([]);
       // A hidden arrangement lies over the shown one and must not take its clicks.
       for (const hit of pic.querySelectorAll('circle[pointer-events]')) expect(hit.getAttribute('pointer-events')).toBe('visibleFill');
@@ -86,6 +86,15 @@ describe('a picture drawn in a wide and a narrow arrangement', () => {
     expect(rules.length).toBeGreaterThan(0);
     for (const [, selector, body] of rules) expect(body, selector.trim()).not.toMatch(/display:\s*none/);
     const hidden = rules.filter(([, , body]) => /visibility:\s*hidden/.test(body)).map(([, selector]) => selector.trim());
-    expect(hidden).toEqual(['.kl-net-wide', '.kl-net-narrow']);
+    expect(hidden).toEqual(['.kl-net-wide', '.kl-net-36.kl-net-narrow', '.kl-net-38.kl-net-narrow', '.kl-net-42.kl-net-narrow']);
+  });
+
+  it('switches every picture drawn twice the same way, by the width its card crosses', () => {
+    for (const file of ['AfterDownload', 'Pulse', 'Routes', 'TransferFlow', 'WaysIn']) {
+      const source = fs.readFileSync(`src/components/pictures/${file}.tsx`, 'utf8');
+      expect(source, file).not.toMatch(/@\[\d+rem\]:(hidden|block)/);
+      expect(source, file).toMatch(/kl-net-wide kl-net-(36|38|42)/);
+      expect(source, file).toMatch(/kl-net-narrow kl-net-(36|38|42)/);
+    }
   });
 });

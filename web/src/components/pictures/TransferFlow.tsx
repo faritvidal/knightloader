@@ -187,7 +187,7 @@ const WIDE: Arrangement = {
   route: 308,
   folder: 546,
   caption: 136,
-  className: 'hidden max-w-[44rem] @[36rem]:block',
+  className: 'kl-net-wide kl-net-36 max-w-[44rem]',
 };
 
 const NARROW: Arrangement = {
@@ -196,7 +196,7 @@ const NARROW: Arrangement = {
   route: 164,
   folder: 282,
   caption: 90,
-  className: 'block max-w-[24rem] @[36rem]:hidden',
+  className: 'kl-net-narrow kl-net-36 max-w-[24rem]',
 };
 
 // How much room one figure takes with its words, and half the height of the figure itself.
