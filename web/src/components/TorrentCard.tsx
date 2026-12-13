@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { fetchTorrentOverview, type Settings, type TorrentOverview } from '../lib/api';
 import { fmtBytes, fmtRate, fmtUptime } from '../lib/format';
 import { useT } from '../lib/i18n';
-import { IconEye, IconUpload } from '../lib/icons';
+import { IconEye } from '../lib/icons';
 import { SeedGauge, SeedRing } from './pictures/SeedRing';
 import { Card, EmptyState, IconBadge, SectionTitle } from './ui';
 
@@ -107,7 +107,7 @@ export function TorrentCard({ settings, hue }: { settings: Settings | null; hue?
           <div className="glim-eyebrow">{t('overview.torrents.top')}</div>
           {top.length === 0 ? (
             <div className="mt-2">
-              <EmptyState nested icon={<IconUpload width={26} height={26} />} title={t('overview.torrents.noneUploading')} />
+              <EmptyState art="seed" nested title={t('overview.torrents.noneUploading')} />
             </div>
           ) : (
             <ol className="mt-2 flex flex-col gap-2">

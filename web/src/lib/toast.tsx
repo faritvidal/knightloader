@@ -11,12 +11,12 @@
 // captcha blocks its download, a benched account stops being used, and a
 // failure is never expected. Completions and plain saves are already visible
 // where they happened.
-import { createContext, Fragment, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, Fragment, useCallback, useContext, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Button } from '../components/ui';
 import { announce } from './announce';
 import { recordEvent, type EventSubject } from './eventLog';
-import { IconClose, IconShield } from './icons';
+import { IconClose } from './icons';
 import { useT } from './i18n';
 import { NOTIFY_EVENTS, channelFor, showSystem } from './notify';
 import { useUIState } from './uistate';
@@ -73,6 +73,21 @@ const PARADE_WINDOW_MS = 12_000;
 /** How many shields ride in the row; five still read as a procession at this size. */
 const PARADE_SHIELDS = 5;
 
+// A small shield of the pictures: flat, lit on its upper left half.
+function ParadeShield() {
+  const clip = `shield${useId().replace(/[^\w-]/g, '')}`;
+  const shield = 'M0 1.6Q0 0 1.6 0H9.4Q11 0 11 1.6V6Q11 10.6 5.5 13Q0 10.6 0 6Z';
+  return (
+    <svg width={11} height={13} viewBox="0 0 11 13" className="glim-art block" aria-hidden focusable="false">
+      <clipPath id={clip}>
+        <path d={shield} />
+      </clipPath>
+      <path d={shield} className="glim-art-fill-accent-shade" />
+      <path d="M0 0H11L0 13Z" clipPath={`url(#${clip})`} className="glim-art-fill-accent" />
+    </svg>
+  );
+}
+
 // Parade draws the row of shields and then the checkmark, whose delay is the
 // length of the sweep. pathLength="1" lets .glim-check-draw draw the whole glyph.
 function Parade() {
@@ -85,7 +100,7 @@ function Parade() {
             className="kl-parade"
             style={{ ['--stagger-index' as string]: i }}
           >
-            <IconShield width={11} height={11} />
+            <ParadeShield />
           </span>
         ))}
       </span>

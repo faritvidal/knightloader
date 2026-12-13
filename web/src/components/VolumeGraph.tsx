@@ -113,8 +113,10 @@ export function VolumeGraph({
                     y={top}
                     width={barW}
                     height={h}
+                    rx={Math.min(2.5, barW / 4)}
                     fill={bandColour(si)}
                     fillOpacity={bandOpacity(si)}
+                    className="kl-bar-rise"
                   />
                 );
               })}

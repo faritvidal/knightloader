@@ -22,7 +22,6 @@ import {
   IconClose,
   IconPower,
   IconSave,
-  IconSchedules,
   IconTrash,
 } from '../../../lib/icons';
 import { withBase } from '../../../lib/basePath';
@@ -319,7 +318,7 @@ function PlaybackPanel({
           </Button>
         </SettingRow>
         {servers.length === 0 ? (
-          <EmptyState nested icon={<IconSchedules width={26} height={26} />} title={t('settings.playback.empty')} />
+          <EmptyState art="clock" nested title={t('settings.playback.empty')} />
         ) : (
           <ul className="flex flex-col">
             {servers.map((s, i) => (

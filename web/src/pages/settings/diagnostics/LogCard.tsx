@@ -16,7 +16,6 @@ import { Dropdown } from '../../../components/Dropdown';
 import { SearchToggle } from '../../../components/SearchToggle';
 import { LogFileSection } from './LogFile';
 import { useLogTail } from './useLogTail';
-import { IconHealth, IconSearch } from '../../../lib/icons';
 
 /**
  * LogCard shows the log with a search box, a source picker and a switch that
@@ -116,9 +115,9 @@ export function LogCard({ hue }: { hue: number }) {
       </span>
 
       {lines.length === 0 ? (
-        <EmptyState nested icon={<IconHealth width={26} height={26} />} title={t('settings.diagnostics.logEmpty')} />
+        <EmptyState art="log" nested title={t('settings.diagnostics.logEmpty')} />
       ) : shown.length === 0 ? (
-        <EmptyState nested icon={<IconSearch width={26} height={26} />} title={t('settings.diagnostics.logNoMatches')} />
+        <EmptyState art="search" nested title={t('settings.diagnostics.logNoMatches')} />
       ) : (
         // One block-level <span> per line, because a line may carry a button
         // and a <pre> may hold phrasing content but no <div>.

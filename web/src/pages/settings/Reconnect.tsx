@@ -26,7 +26,6 @@ import {
   IconImport,
   IconMoveDown,
   IconMoveUp,
-  IconNetwork,
   IconPlay,
   IconRetry,
   IconSearch,
@@ -531,7 +530,7 @@ function RequestFields({ rc, write }: FieldProps) {
       )}
 
       {rows.length === 0 ? (
-        <EmptyState nested icon={<IconNetwork width={26} height={26} />} title={t('settings.reconnect.requestsEmpty')} />
+        <EmptyState art="router" nested title={t('settings.reconnect.requestsEmpty')} />
       ) : (
         <ul className="flex flex-col gap-3">
           {rows.map((q, i) => (

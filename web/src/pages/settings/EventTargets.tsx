@@ -3,7 +3,7 @@ import { BrandPicker } from '../../components/BrandPicker';
 import { catalogBrands } from '../../components/CatalogTiles';
 import { Button, EmptyState, Modal } from '../../components/ui';
 import { NOTIFY_PROVIDERS } from '../../lib/catalogs/notifyProviders';
-import { IconAdd, IconClose, IconLink, IconSchedules } from '../../lib/icons';
+import { IconAdd, IconClose, IconLink } from '../../lib/icons';
 import { useT } from '../../lib/i18n';
 import {
   fetchEventTargets,
@@ -124,7 +124,7 @@ export function EventTargetsCard({ hue }: { hue: number }) {
     >
       <div>
         {rows.length === 0 ? (
-          <EmptyState nested icon={<IconSchedules width={26} height={26} />} title={t('settings.eventTargets.empty')} />
+          <EmptyState art="events" nested title={t('settings.eventTargets.empty')} />
         ) : (
           <ul className="flex flex-col">
             {rows.map((row, i) => (

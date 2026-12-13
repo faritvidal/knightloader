@@ -34,7 +34,7 @@ import { useResource } from '../../lib/useResource';
 import { fmtUnit } from '../../lib/format';
 import { useT } from '../../lib/i18n';
 import { useTriggerLabel } from '../../lib/triggers';
-import { IconAdd, IconCode, IconPlay, IconTrash } from '../../lib/icons';
+import { IconAdd, IconPlay, IconTrash } from '../../lib/icons';
 
 /**
  * ScriptsCard edits the event scripts run by internal/script, with syntax
@@ -147,7 +147,7 @@ export function ScriptsCard({ hue }: { hue: number }) {
       }
     >
       {rows.length === 0 ? (
-        <EmptyState nested icon={<IconCode width={26} height={26} />} title={t('settings.scripts.empty')} />
+        <EmptyState art="script" nested title={t('settings.scripts.empty')} />
       ) : (
         <ul className="flex flex-col">
           {rows.map((row, i) => (

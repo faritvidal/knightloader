@@ -23,7 +23,7 @@ import {
 } from '../../../lib/api';
 import { useT, type TranslationKey } from '../../../lib/i18n';
 import { copyToClipboard } from '../../../lib/clipboard';
-import { IconAdd, IconClose, IconCopy, IconGear, IconShieldOn, IconTrash } from '../../../lib/icons';
+import { IconAdd, IconClose, IconCopy, IconGear, IconTrash } from '../../../lib/icons';
 import { useToast } from '../../../lib/toast';
 import { refusalText } from '../tx';
 import { VpnMark, VpnStateBadge, failureOf } from './VpnMark';
@@ -102,9 +102,8 @@ export function VpnCard({ hue, routesHue }: { hue: number; routesHue: number }) 
         </SectionTitle>
 
         {setUp.length === 0 ? (
-          <EmptyState
+          <EmptyState art="vpn"
             nested
-            icon={<IconShieldOn width={26} height={26} />}
             title={t('settings.vpn.empty')}
           />
         ) : (

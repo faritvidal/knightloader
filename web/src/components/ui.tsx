@@ -3,6 +3,7 @@
 // that file.
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { EmptyState as GlimEmptyState } from '@glimstone/react/EmptyState';
+import { EmptyPicture, type EmptyKind } from './pictures/emptyArt';
 import { createPortal } from 'react-dom';
 import type { ButtonHTMLAttributes, CSSProperties, InputHTMLAttributes, ReactNode, Ref, RefObject } from 'react';
 import { hueVars } from '../lib/appearance';
@@ -1815,30 +1816,34 @@ export function PageHeader({
 }
 
 // GlimStone's empty state, the one look of every list or card that holds
-// nothing: the page's glyph in its well over one line, with nothing to read
-// beyond it. `nested` stands it inside a card, which already gives it a
-// surface. `fill` is for a page whose list takes the rest of the window:
-// standing in for that list, the card takes the same height, so the page keeps
-// its shape. `action` is for a way out the page offers nowhere else.
+// nothing: a picture of what is missing in its picture slot over one line,
+// with nothing to read beyond it. `nested` stands it inside a card, which
+// already gives it a surface. `fill` is for a page whose list takes the rest
+// of the window: standing in for that list, the card takes the same height,
+// so the page keeps its shape. `action` is for a way out the page offers
+// nowhere else.
 export function EmptyState({
-  icon,
+  art,
   title,
   action,
   nested,
   fill,
 }: {
-  icon?: ReactNode;
+  art?: EmptyKind;
   title: string;
   action?: ReactNode;
   nested?: boolean;
   fill?: boolean;
 }) {
-  // The sleeping knight (docs/easter-eggs.md): the glyph blinks, twice and
-  // slowly. One CSS animation-delay, no timer and no state, and at motion
-  // "off" or under reduced motion the rule is never reached. See .kl-doze.
-  const empty = (
-    <GlimEmptyState glyph={icon && <span className="kl-doze">{icon}</span>} title={title} action={action} nested={nested} />
+  // The sleeping knight (docs/easter-eggs.md): left alone long enough, the
+  // picture nods off. One CSS animation-delay, no timer and no state, and at
+  // motion "off" or under reduced motion the rule is never reached. See .kl-doze.
+  const picture = art && (
+    <span className="glim-empty-art kl-doze">
+      <EmptyPicture kind={art} />
+    </span>
   );
+  const empty = <GlimEmptyState glyph={picture} title={title} action={action} nested={nested} />;
   return fill ? <div className="glim-actions-room flex flex-1 flex-col *:flex-1 *:justify-center">{empty}</div> : empty;
 }
 

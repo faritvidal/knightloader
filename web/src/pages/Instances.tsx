@@ -24,7 +24,7 @@ import {
 } from '../lib/api';
 import { useT } from '../lib/i18n';
 import { openExternal, webAddress } from '../lib/external';
-import { IconConfirm, IconFleet, IconLink } from '../lib/icons';
+import { IconConfirm, IconLink } from '../lib/icons';
 import { PageAction, PageActions } from '../components/PageActions';
 import { fetchFeatures, type Feature } from './settings/features';
 import { Button, Card, EmptyState, PageHeader } from '../components/ui';
@@ -208,7 +208,7 @@ export function Instances({
 
       {/* Switched off, the page still says what is off. Its switch is in
           Settings, under Instances. */}
-      {off && <EmptyState icon={<IconFleet width={26} height={26} />} title={t('instances.moduleOff')} />}
+      {off && <EmptyState art="computer" title={t('instances.moduleOff')} />}
 
       <div {...net.scope} className="flex flex-col gap-5">
         {nodes.length > 0 && (

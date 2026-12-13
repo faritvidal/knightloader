@@ -185,7 +185,7 @@ describe('a target folder', () => {
 describe('the scene after a download', () => {
   const all: AfterDownloadSteps = { verify: true, repair: true, unpack: true, move: true, cleanup: true };
   const station = (id: string) => host.querySelector(`[data-station="${id}"]`)!;
-  const lit = (id: string) => station(id).querySelector('circle[fill="var(--accent)"]') !== null;
+  const lit = (id: string) => station(id).querySelector('[data-lit]') !== null;
 
   it('leaves a switched-off station grey and says it is off', async () => {
     await draw(<AfterDownload title="After a download" steps={{ ...all, verify: false, cleanup: false }} />);
@@ -523,18 +523,18 @@ describe('the motion gate', () => {
   const moving = () => host.querySelectorAll('animate, animateMotion, animateTransform').length;
 
   let paused: number;
-  let resumed: number;
+  let restarts: number;
   let comeIntoView: () => void;
 
   beforeEach(() => {
     paused = 0;
-    resumed = 0;
+    restarts = 0;
     comeIntoView = () => {};
     // jsdom has no SMIL clock.
     Object.assign(SVGSVGElement.prototype, {
       pauseAnimations: () => void paused++,
-      unpauseAnimations: () => void resumed++,
-      setCurrentTime: () => {},
+      unpauseAnimations: () => {},
+      setCurrentTime: (at: number) => void (at === 0 && restarts++),
     });
     vi.stubGlobal(
       'IntersectionObserver',
@@ -567,13 +567,13 @@ describe('the motion gate', () => {
     expect(moving()).toBeGreaterThan(0);
   });
 
-  it('holds a scene on its first frame until it is on screen', async () => {
+  it('starts a scene over once it is on screen, never pausing it meanwhile', async () => {
     reducedMotion(false);
     await draw(<SeedRing ratio={1} target={2} label="Ratio" />);
     expect(moving()).toBeGreaterThan(0);
-    expect([paused, resumed]).toEqual([1, 0]);
+    expect([paused, restarts]).toEqual([0, 1]);
     comeIntoView();
-    expect(resumed).toBe(1);
+    expect(restarts).toBe(2);
   });
 
   it('sends the request to the router with the glyph of the chosen method', async () => {

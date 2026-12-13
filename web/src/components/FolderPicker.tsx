@@ -394,7 +394,7 @@ export function FolderPicker({
           </button>
         ))}
         {data && data.entries.length === 0 && (
-          <EmptyState nested icon={<IconFolder width={26} height={26} />} title={t('folders.empty')} />
+          <EmptyState art="folder" nested title={t('folders.empty')} />
         )}
       </div>
 

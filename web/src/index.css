@@ -1261,6 +1261,28 @@ body {
 .kl-pic {
   direction: ltr;
 }
+/* A picture drawn in two arrangements keeps both drawn and hides the one that
+   does not fit over the other: one taken out with display would start its way
+   in over each time the card's width crosses the line. */
+.kl-pic:has(> .kl-net-wide) {
+  position: relative;
+}
+.kl-net-wide {
+  position: absolute;
+  inset: 0 0 auto;
+  visibility: hidden;
+}
+@container (min-width: 42rem) {
+  .kl-net-wide {
+    position: static;
+    visibility: visible;
+  }
+  .kl-net-narrow {
+    position: absolute;
+    inset: 0 0 auto;
+    visibility: hidden;
+  }
+}
 .kl-pic-control {
   rx: var(--radius-control);
 }
@@ -1278,9 +1300,6 @@ body {
 [data-rainbow='reactive'] .glim-hue:is(:hover, :focus-within) .kl-pic-hue {
   --accent: var(--item-hue);
   --accent-glyph: var(--item-hue-glyph);
-}
-.kl-pic-lift {
-  filter: drop-shadow(0 3px 3px rgb(0 0 0 / .28));
 }
 /* SMIL sets these values frame by frame, and the app's transition set would
    trail every one of them. */
@@ -1371,9 +1390,6 @@ body {
 .kl-net-spoke.hot .kl-net-ring,
 .kl-net-node:is(:hover, :focus-visible) .kl-net-ring {
   opacity: 1;
-}
-.kl-net-tile {
-  fill: var(--stone-surface3);
 }
 
 /* The info bubble, rendered at body level so nothing can clip it, and centred
@@ -2997,10 +3013,10 @@ body {
     animation: none;
   }
 
-  /* Easter egg: an empty state left alone long enough blinks twice and dozes
-     off. Anything arriving unmounts it. The delay needs no timer, and `both`
-     holds the first keyframe, which is the mark's normal look, while waiting.
-     Six content fades long so the setting reaches it. Switched off at "off",
+  /* Easter egg: an empty state left alone long enough nods off. Anything
+     arriving unmounts it. The delay needs no timer, and `both` holds the
+     first keyframe, which is the picture's normal look, while waiting. Six
+     content fades long so the setting reaches it. Switched off at "off",
      where a sudden dim would look broken. */
   .kl-doze {
     animation: kl-doze calc(var(--motion-content-dur) * 6) ease-in-out var(--kl-doze-wait, 24s) both;
@@ -4092,17 +4108,17 @@ body {
    "off" get the glint alone. The keyframes and the layout (box, overflow,
    pivot) stay outside, since they do not move anything by themselves. */
 @keyframes kl-egg-draw {
-  from { transform: translateY(0) rotate(0deg); }
-  to   { transform: translateY(calc(-1 * var(--egg-draw, 11%))) rotate(-7deg); }
+  from { transform: none; }
+  to   { transform: translateY(calc(-1 * var(--egg-draw, 11%))) rotate(-7deg) scale(var(--egg-near, 1.1)); }
 }
 
 /* The blow. Each segment carries its own timing function: the descent
    accelerates into the ground, stops dead, overshoots the resting angle and
    rebounds. One curve for the whole animation made it sway instead of strike. */
 @keyframes kl-egg-strike {
-  0%   { transform: translateY(calc(-1 * var(--egg-draw, 11%))) rotate(-7deg);
+  0%   { transform: translateY(calc(-1 * var(--egg-draw, 11%))) rotate(-7deg) scale(var(--egg-near, 1.1));
          animation-timing-function: cubic-bezier(.7, 0, .9, .3); }
-  16%  { transform: translateY(3%) rotate(34deg);
+  16%  { transform: translateY(3%) rotate(34deg) scale(calc(2 - var(--egg-near, 1.1)));
          animation-timing-function: cubic-bezier(.15, .85, .3, 1); }
   27%  { transform: translateY(0) rotate(12deg);
          animation-timing-function: cubic-bezier(.6, 0, .9, .4); }
@@ -4111,7 +4127,7 @@ body {
   55%  { transform: translateY(0) rotate(1deg); }
   72%  { transform: translateY(0) rotate(-5deg); }
   88%  { transform: translateY(0) rotate(2deg); }
-  100% { transform: translateY(0) rotate(0deg); }
+  100% { transform: none; }
 }
 
 /* The impact shakes the whole mark, shield included. Two axes and a little
@@ -4125,7 +4141,7 @@ body {
   56%  { transform: translate(calc(.5 * var(--egg-quake, 3px)), 0) rotate(.5deg); }
   72%  { transform: translate(calc(-.3 * var(--egg-quake, 3px)), 0) rotate(-.3deg); }
   88%  { transform: translate(calc(.15 * var(--egg-quake, 3px)), 0) rotate(.15deg); }
-  100% { transform: translate(0, 0) rotate(0deg); }
+  100% { transform: none; }
 }
 
 /* The light running up the steel: a brightness pulse on the sword itself, so
@@ -4144,7 +4160,7 @@ body {
   32%  { transform: translate(calc(-.6 * var(--egg-shove, 7px)), 0); }
   50%  { transform: translate(calc(.4 * var(--egg-shove, 7px)), 0); }
   70%  { transform: translate(calc(-.2 * var(--egg-shove, 7px)), 0); }
-  100% { transform: translate(0, 0); }
+  100% { transform: none; }
 }
 
 .kl-egg { position: relative; display: inline-flex; }
@@ -4188,6 +4204,7 @@ body {
      are not inside the mark, so they take the numbers themselves. */
   [data-motion='subtle'] :is(.kl-egg, .kl-egg-struck) {
     --egg-draw: 5%;
+    --egg-near: 1.04;
     --egg-shove: 3px;
     --egg-quake: 1.5px;
     --egg-draw-dur: 380ms;
@@ -4225,38 +4242,92 @@ body {
   :root[data-motion='storm'] .kl-egg-struck { animation: kl-egg-wave var(--egg-wave-dur, 380ms) ease-out; }
 }
 
+/* The pieces KnightLoader's house pictures draw in code (pictures/art.tsx),
+   in the picture palette GlimStone sets on .glim-art. A way between two
+   places is a row of dots, as on GlimStone's travel picture. */
+.kl-art-track {
+  fill: none;
+  stroke: var(--art-detail, var(--stone-text-muted));
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-dasharray: .5 7;
+}
+/* The head of the hand on the present moment in the day and week bands, a
+   round knob lit on its upper left half as the pictures' bodies are. */
+.kl-now-knob {
+  background: linear-gradient(135deg, var(--stone-text) 50%, color-mix(in oklab, var(--stone-text) 62%, var(--stone-ground)) 50%);
+}
+
+/* A place that waits for something, or whose thing is switched off. */
+.kl-art-place {
+  stroke: var(--art-detail, var(--stone-text-muted));
+  stroke-opacity: .6;
+  stroke-width: 1.5;
+  stroke-dasharray: 3 4;
+}
+.kl-art-fill-fail { fill: var(--status-fail-solid); }
+.kl-art-fill-fail-shade { fill: color-mix(in oklab, var(--status-fail-solid) 78%, black); }
+.kl-art-fill-warn { fill: var(--status-warn-solid); }
+.kl-art-fill-warn-shade { fill: color-mix(in oklab, var(--status-warn-solid) 78%, black); }
+.kl-art-fill-info { fill: var(--status-info-solid); }
+.kl-art-fill-info-shade { fill: color-mix(in oklab, var(--status-info-solid) 78%, black); }
+
+/* A bar of the volume graph grows up from the axis once, as a picture's parts
+   come in once. It leans a degree while it moves, or Firefox snaps its height
+   to whole pixels. */
+@keyframes kl-bar-rise {
+  from { transform: scaleY(0); rotate: 1deg; }
+  to   { transform: none; rotate: none; }
+}
+.kl-bar-rise {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion='off']) .kl-bar-rise {
+    animation: kl-bar-rise var(--motion-art-dur, 0s) cubic-bezier(.2, .8, .3, 1) both;
+  }
+}
+
 /* Keyframes and layout for the eggs and moments played inside the motion gate
    above. docs/easter-eggs.md lists them and how to turn each one off again;
    none of them stores anything. */
 
-/* The sidebar count arriving from above. Small travel, since anything further
-   reads as the badge falling off its glyph. */
+/* The sidebar count turning over the badge's top edge like the wheel of a
+   counter, from behind to the front. Small travel, since anything further
+   reads as the badge falling off its glyph. It leans a hair while it turns,
+   or Firefox snaps it to whole pixels. */
 @keyframes kl-count-roll {
-  from { transform: translateY(-45%); }
-  to   { transform: none; }
+  from { transform: perspective(6em) translateY(-45%) rotateX(75deg); rotate: .02deg; }
+  to   { transform: none; rotate: none; }
 }
 
-/* The doze: two blinks, the second slower, then a settle. It ends dimmed and
-   slightly shorter rather than closed, since a flattened mark looks missing. */
+/* The doze: the picture nods back into its depth twice, the second time
+   slower and further, and comes to rest upright and dimmed. */
 @keyframes kl-doze {
-  0%   { transform: scaleY(1);   opacity: 1; }
-  42%  { transform: scaleY(.08); opacity: .75; }
-  50%  { transform: scaleY(1);   opacity: .95; }
-  78%  { transform: scaleY(.08); opacity: .7; }
-  100% { transform: scaleY(.92) translateY(1px); opacity: .5; }
+  0%   { transform: none; opacity: 1; }
+  30%  { transform: perspective(24em) rotateX(30deg); rotate: .02deg; opacity: .8; }
+  45%  { transform: none; opacity: .95; }
+  78%  { transform: perspective(24em) rotateX(42deg); rotate: .02deg; opacity: .7; }
+  100% { transform: none; rotate: none; opacity: .5; }
 }
-/* A bottom origin, so the icon rests rather than sliding up as it closes. */
+/* A bottom origin, so the picture nods about its foot. */
 .kl-doze {
   display: inline-flex;
   transform-origin: 50% 100%;
 }
 
-/* The parade, marching the way the reader's language runs. */
+/* The parade, marching the way the reader's language runs: each shield comes
+   out of the depth, passes close in the middle and sinks away again. The last
+   frame is invisible and in place, so the held end leaves no transform. */
 @keyframes kl-parade {
-  0%   { opacity: 0; transform: translateX(calc(var(--dir-sign) * -160%)); }
-  18%  { opacity: 1; }
-  82%  { opacity: 1; }
-  100% { opacity: 0; transform: translateX(calc(var(--dir-sign) * 160%)); }
+  0%    { opacity: 0; transform: translateX(calc(var(--dir-sign) * -160%)) scale(.45); rotate: .02deg; }
+  18%   { opacity: 1; }
+  50%   { transform: scale(1.3); }
+  82%   { opacity: 1; }
+  99.9% { opacity: 0; transform: translateX(calc(var(--dir-sign) * 160%)) scale(.45); }
+  100%  { opacity: 0; transform: none; rotate: none; }
 }
 
 /* The desktop app's popup (pages/LinkPopup.tsx). Its window is transparent
@@ -4267,7 +4338,7 @@ body {
    physical, since the window's place on the screen does not turn round in a
    right-to-left language. */
 @keyframes kl-popup-in {
-  0%   { transform: scale(calc(1 - var(--motion-popup-pop, 0))) rotate(calc(var(--motion-popup-tilt, 0deg) * var(--popup-turn))); }
+  0%   { transform: perspective(40em) rotateX(calc(var(--motion-popup-tilt, 0deg) * 2)) scale(calc(1 - var(--motion-popup-pop, 0))) rotate(calc(var(--motion-popup-tilt, 0deg) * var(--popup-turn))); }
   45%  { transform: scale(calc(1 + var(--motion-popup-pop, 0) * .06)) rotate(calc(var(--motion-popup-tilt, 0deg) * var(--popup-turn) * -.2)); }
   65%  { transform: scale(calc(1 - var(--motion-popup-pop, 0) * .03)) rotate(calc(var(--motion-popup-tilt, 0deg) * var(--popup-turn) * .15)); }
   82%  { transform: scale(calc(1 + var(--motion-popup-pop, 0) * .015)) rotate(calc(var(--motion-popup-tilt, 0deg) * var(--popup-turn) * -.05)); }
@@ -4425,8 +4496,9 @@ body {
   left: calc(50% - 5px);
   width: 10px;
   height: 10px;
-  background-color: var(--accent);
-  clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
+  /* The glint of the pictures: four curved points, lit on the upper left. */
+  background: linear-gradient(135deg, var(--accent) 50%, color-mix(in oklab, var(--accent) 76%, black) 50%);
+  clip-path: path('M5 0Q5.5 4.5 10 5Q5.5 5.5 5 10Q4.5 5.5 0 5Q4.5 4.5 5 0Z');
   opacity: 0;
   pointer-events: none;
 }

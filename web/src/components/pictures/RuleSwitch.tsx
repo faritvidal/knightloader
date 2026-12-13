@@ -1,10 +1,12 @@
+import type { ReactNode } from 'react';
 import type { Flavour, LinkReport, Rule } from '../RuleEditor';
 import { useT } from '../../lib/i18n';
-import { IconCheck, IconClose, IconFolderOpen, IconLink, IconPencil, IconTrash } from '../../lib/icons';
+import { IconPencil, IconTrash } from '../../lib/icons';
 import { IconBadge } from '../ui';
 import { ENTRY, Entry, LANE, Name, PITCH, RADIUS, Stop, Track, WIDTH, numbered, stopAt } from './lane';
 import { LinkParcel } from './PriorityFlow';
-import { FAIL, HUE, trip, useStage } from './scene';
+import { ART, Part } from './art';
+import { HUE, trip, useStage } from './scene';
 import { Traveller, loopOf } from './station';
 
 // The second track, which a link turns onto where the rules are done with it,
@@ -50,7 +52,22 @@ export interface Landing {
   note?: string;
 }
 
-const LANDING_GLYPH = { folder: IconFolderOpen, taken: IconCheck, rejected: IconClose };
+// What a landing station shows in the colour role it is handed: a folder, a
+// check for a link taken as it is, a cross for one turned away.
+const LANDING_FACE: Record<Landing['kind'], (role: string) => ReactNode> = {
+  folder: (role) => (
+    <g className={`glim-art-fill-${role}`}>
+      <path d="M-6.5 -5.5h4.5l1.5 2h7v2h-13z" />
+      <rect x="-6.5" y="-2" width="13" height="8" rx="1.5" />
+    </g>
+  ),
+  taken: (role) => (
+    <path d="M-4.5 .5L-1.5 3.5L4.5 -3" fill="none" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className={`glim-art-stroke-${role}`} />
+  ),
+  rejected: (role) => (
+    <path d="M-3.5 -3.5L3.5 3.5M3.5 -3.5L-3.5 3.5" fill="none" strokeWidth="2.2" strokeLinecap="round" className={`glim-art-stroke-${role}`} />
+  ),
+};
 
 /**
  * RuleSwitch plays the way of one sample link through the rules: it comes in
@@ -108,7 +125,6 @@ export function RuleSwitch({
       ].join(' → ')
     : rules.map((r, i) => `${i + 1}. ${r.name}`).join(', ');
   const said = off ? t('settings.rules.setOff') : told;
-  const Glyph = LANDING_GLYPH[landing?.kind ?? 'folder'];
 
   return (
     <svg
@@ -118,21 +134,23 @@ export function RuleSwitch({
       aria-label={`${label}: ${said}`}
       data-state={off ? 'off' : going ? 'going' : 'waiting'}
       data-new="rule-switch"
-      className="block w-full max-w-[24rem] overflow-visible"
+      className={`${ART} block w-full max-w-[24rem] overflow-visible`}
     >
-      <Track d={`M${LANE} ${ENTRY}V${stopAt(last)}L${SIDING} ${stopAt(last) + PITCH / 2}V${foot}`} />
-      {going && (
-        <path data-way d={walk.motion.path} fill="none" stroke={HUE} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-      )}
-      <Entry>
-        <IconLink x={-7} y={-7} width={14} height={14} />
-      </Entry>
+      <Part name="track">
+        <Track d={`M${LANE} ${ENTRY}V${stopAt(last)}L${SIDING} ${stopAt(last) + PITCH / 2}V${foot}`} />
+        {going && (
+          <path data-way d={walk.motion.path} fill="none" stroke={HUE} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+        )}
+      </Part>
+      <Part name="entry" layer={1}>
+        <Entry />
+      </Part>
 
       {rules.map((rule, i) => {
         const unasked = going && i > turn;
         const state = off || rule.skipped ? 'off' : takes(i) ? 'takes' : 'passed';
         return (
-          <g key={i} data-rule={i} data-state={unasked ? 'unasked' : state} opacity={unasked ? 0.45 : undefined} className="glim-row">
+          <g key={i} data-part={`rule-${i + 1}`} data-rule={i} data-state={unasked ? 'unasked' : state} opacity={unasked ? 0.45 : undefined} className={`glim-row glim-art-l${Math.min(2 + i, 5)}`}>
             <Stop y={stopAt(i)} state={state} face={numbered(i + 1)} at={walk.stops[i + 1]?.arrive ?? 1} loop={loop} still={still} />
             <Name
               x={NAMES}
@@ -166,17 +184,13 @@ export function RuleSwitch({
         );
       })}
 
-      <g data-landing={going ? landing.kind : ''}>
+      <g data-part="landing" className="glim-art-l5" data-landing={going ? landing.kind : ''}>
         <Stop
           x={SIDING}
           y={foot}
           state={going ? 'takes' : 'off'}
-          fill={going && landing.kind === 'rejected' ? FAIL : undefined}
-          face={(paint) => (
-            <g color={paint}>
-              <Glyph x={-7} y={-7} width={14} height={14} />
-            </g>
-          )}
+          tone={going && landing.kind === 'rejected' ? 'fail' : going && landing.kind === 'taken' ? 'ok' : 'accent'}
+          face={LANDING_FACE[landing?.kind ?? 'folder']}
           at={walk.stops[finish].arrive}
           loop={loop}
           still={still}
@@ -187,6 +201,7 @@ export function RuleSwitch({
       </g>
 
       {!still && (
+        <Part name="link" layer={6}>
         <Traveller
           trip={walk}
           loop={loop}
@@ -195,6 +210,7 @@ export function RuleSwitch({
         >
           <LinkParcel />
         </Traveller>
+        </Part>
       )}
     </svg>
   );

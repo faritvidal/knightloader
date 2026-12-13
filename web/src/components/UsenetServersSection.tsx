@@ -163,9 +163,8 @@ export function UsenetServersSection({
       ) : rows === null ? (
         <p className="text-sm text-stone-textMuted">{t('common.loading')}</p>
       ) : rows.length === 0 ? (
-        <EmptyState
+        <EmptyState art="server"
           nested
-          icon={<IconGlobe width={26} height={26} />}
           title={t('accounts.usenet.empty')}
         />
       ) : (

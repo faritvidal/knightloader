@@ -33,7 +33,7 @@ import { type SignInWays, nextStep, siteForHost, signedIn, sourceNote, stateNote
 import { useToast } from '../lib/toast';
 import { Button, EmptyState, LabelBadge, Modal, TextInput } from './ui';
 import { type AccountTraffic, ConnectionList, ServiceConnection, TrafficLine, planLine, switchAction } from './AccountConnection';
-import { IconAccounts, IconBack, IconCheck, IconClose, IconSave, IconSignIn, IconTrash } from '../lib/icons';
+import { IconBack, IconCheck, IconClose, IconSave, IconSignIn, IconTrash } from '../lib/icons';
 import { BrandPicker, PickerSearch, brandMatches, type Brand } from './BrandPicker';
 import { catalogBrands } from './CatalogTiles';
 import { ownTile } from './OwnLogos';
@@ -269,9 +269,8 @@ export function HosterLoginSection({
       )}
 
       {!hasRows && (
-        <EmptyState
+        <EmptyState art="account"
           nested
-          icon={<IconAccounts width={26} height={26} />}
           title={t('accounts.hoster.empty')}
         />
       )}

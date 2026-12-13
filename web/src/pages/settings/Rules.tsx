@@ -34,7 +34,6 @@ import {
   IconAdd,
   IconCopy,
   IconExport,
-  IconFilter,
   IconImport,
   IconMoveDown,
   IconMoveUp,
@@ -374,7 +373,7 @@ function RuleCards() {
         )}
 
         {rules.length === 0 ? (
-          <EmptyState nested icon={<IconFilter width={26} height={26} />} title={t('settings.rules.empty')} />
+          <EmptyState art="rules" nested title={t('settings.rules.empty')} />
         ) : view === 'picture' ? (
           <>
             {/* Most rules read the file name, which a link does not say by itself. */}

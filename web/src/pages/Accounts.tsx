@@ -47,14 +47,12 @@ import { CaptchaPriorityCard } from './settings/accounts/CaptchaPriorityCard';
 import { LiveSettings } from './settings/accounts/LiveSettings';
 import { SettingRow } from './settings/controls';
 import {
-  IconAccounts,
   IconAdd,
   IconBack,
   IconCaptcha,
   IconClose,
   IconCompressAuto,
   IconExternalLink,
-  IconFleet,
   IconSave,
   IconTrash,
 } from '../lib/icons';
@@ -288,9 +286,8 @@ export function Accounts() {
         {debridRows.length > 0 ? (
           <AccountRows data-new="account-rows" label={t('accounts.debrid.title')} rows={debridRows} {...rowProps} />
         ) : (
-          <EmptyState
+          <EmptyState art="account"
             nested
-            icon={<IconAccounts width={26} height={26} />}
             title={t('accounts.debrid.empty')}
           />
         )}
@@ -330,9 +327,8 @@ export function Accounts() {
           {serverRows.length > 0 ? (
             <AccountRows label={t('accounts.server.title')} rows={serverRows} {...rowProps} />
           ) : (
-            <EmptyState
+            <EmptyState art="server"
               nested
-              icon={<IconFleet width={26} height={26} />}
               title={t('accounts.server.empty')}
             />
           )}
@@ -355,9 +351,8 @@ export function Accounts() {
         {solverRows.length > 0 ? (
           <AccountRows label={t('accounts.captcha.title')} rows={solverRows} {...rowProps} />
         ) : (
-          <EmptyState
+          <EmptyState art="captcha"
             nested
-            icon={<IconCaptcha width={26} height={26} />}
             title={t('accounts.captcha.empty')}
           />
         )}
@@ -1099,9 +1094,8 @@ ${t('accounts.routing.orderHintTorrents')}`}
           <div data-new="priority-accounts" className="flex flex-col gap-3">
             {ids.every((id) => BUILT_IN.includes(id)) ? (
               // The built-in backends alone are no order worth setting.
-              <EmptyState
+              <EmptyState art="account"
                 nested
-                icon={<IconAccounts width={26} height={26} />}
                 title={t('accounts.routing.priorityNone')}
               />
             ) : (

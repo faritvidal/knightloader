@@ -98,7 +98,7 @@ function LockBadge() {
 
 /** The app's own mark stands for an instance. */
 function Instance({ x, y, faded = false }: { x: number; y: number; faded?: boolean }) {
-  return <image href={logoUrl} x={x} y={y} width="56" height="56" className="kl-pic-lift" opacity={faded ? 0.45 : undefined} />;
+  return <image href={logoUrl} x={x} y={y} width="56" height="56" opacity={faded ? 0.45 : undefined} />;
 }
 
 const round = (t: number) => +t.toFixed(3);

@@ -10,7 +10,7 @@ import {
   ToggleRow,
 } from '../../../components/ui';
 import { Dropdown, type DropdownOption } from '../../../components/Dropdown';
-import { IconAdd, IconBolt, IconDownload, IconNetwork, IconRetry, IconTrash, IconWarning } from '../../../lib/icons';
+import { IconAdd, IconBolt, IconDownload, IconRetry, IconTrash, IconWarning } from '../../../lib/icons';
 import { useT } from '../../../lib/i18n';
 import {
   fetchAccountCatalogue,
@@ -171,7 +171,7 @@ export function HostRulesCard({ hue }: { hue: number }) {
       </SectionTitle>
 
       {rowCount === 0 ? (
-        <EmptyState nested icon={<IconNetwork width={26} height={26} />} title={t('settings.hostRules.empty')} />
+        <EmptyState art="rules" nested title={t('settings.hostRules.empty')} />
       ) : (
         <ul className="flex flex-col">
           {/* One list, so a row that gets its host keeps its place among the

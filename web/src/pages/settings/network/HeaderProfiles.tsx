@@ -9,7 +9,7 @@ import {
   TextInput,
   useTooltip,
 } from '../../../components/ui';
-import { IconAdd, IconClose, IconNetwork, IconSave, IconTrash } from '../../../lib/icons';
+import { IconAdd, IconClose, IconSave, IconTrash } from '../../../lib/icons';
 import { useT, type TranslationKey } from '../../../lib/i18n';
 import {
   ApiError,
@@ -138,7 +138,7 @@ export function HeaderProfilesCard({ hue }: { hue: number }) {
       </SectionTitle>
 
       {profiles.length === 0 ? (
-        <EmptyState nested icon={<IconNetwork width={26} height={26} />} title={t('settings.headerProfiles.empty')} />
+        <EmptyState art="router" nested title={t('settings.headerProfiles.empty')} />
       ) : (
         <ul className="flex flex-col">
           {profiles.map((p, i) => (

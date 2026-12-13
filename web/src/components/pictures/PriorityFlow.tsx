@@ -1,8 +1,7 @@
 import type { CSSProperties, ReactNode } from 'react';
-import type { GlyphProps } from '../../lib/glyphs';
-import { IconLink } from '../../lib/icons';
+import { ART, Kit, Part, fitWidth, type KitName } from './art';
 import { ENTRY, Entry, LANE, Name, PITCH, RADIUS, Stop, Track, WIDTH, numbered, stopAt } from './lane';
-import { FILL, SURFACE, trip, useStage } from './scene';
+import { trip, useStage } from './scene';
 import { Traveller, loopOf } from './station';
 
 // Seconds a backend looks at the link before it goes on to the next.
@@ -43,7 +42,7 @@ export function entryBand(count: number): CSSProperties {
 /**
  * PriorityFlow shows the order backends are asked in: a link comes in at the
  * top and is offered to each backend in turn, first to the one that stands
- * first. Every backend the link reaches takes its colour and answers. `glyph`
+ * first. Every backend the link reaches takes its colour and answers. `thing`
  * is what comes in, the link unless a captcha is handed down the order.
  *
  * `children` replaces the names with rows of the caller's own, placed with
@@ -54,12 +53,12 @@ export function entryBand(count: number): CSSProperties {
 export function PriorityFlow({
   backends,
   label,
-  glyph: Glyph = IconLink,
+  thing = 'link',
   children,
 }: {
   backends: { id: string; name: string }[];
   label: string;
-  glyph?: (p: GlyphProps) => ReactNode;
+  thing?: KitName;
   children?: ReactNode;
 }) {
   // The order is the scene, so a changed order starts it over.
@@ -77,24 +76,28 @@ export function PriorityFlow({
         role={named ? 'img' : undefined}
         aria-label={named ? `${label}: ${backends.map((b, i) => `${i + 1}. ${b.name}`).join(', ')}` : undefined}
         aria-hidden={named ? undefined : true}
-        className="block w-full overflow-visible"
+        className={`${ART} block w-full overflow-visible`}
       >
-        <Track d={walk.motion.path} />
-        <Entry>
-          <Glyph x={-7} y={-7} width={14} height={14} />
-        </Entry>
+        <Part name="track">
+          <Track d={walk.motion.path} />
+        </Part>
+        <Part name="entry" layer={1}>
+          <Entry thing={thing} />
+        </Part>
 
         {backends.map(({ id, name }, i) => (
-          <g key={id}>
+          <Part key={id} name={`station-${i + 1}`} layer={Math.min(2 + i, 5)}>
             <Stop y={stopAt(i)} state="takes" face={numbered(i + 1)} at={walk.stops[i + 1].arrive} loop={loop} still={still} />
             {named && <Name y={stopAt(i)}>{name}</Name>}
-          </g>
+          </Part>
         ))}
 
         {!still && (
-          <Traveller trip={walk} loop={loop} taking={walk.stops} stays>
-            <LinkParcel glyph={Glyph} />
-          </Traveller>
+          <Part name="link" layer={6}>
+            <Traveller trip={walk} loop={loop} taking={walk.stops} stays>
+              <LinkParcel thing={thing} />
+            </Traveller>
+          </Part>
         )}
       </svg>
       {children}
@@ -102,14 +105,7 @@ export function PriorityFlow({
   );
 }
 
-/** The link on its way: a filled disc with the link glyph, or `glyph`, cut out. */
-export function LinkParcel({ glyph: Glyph = IconLink }: { glyph?: (p: GlyphProps) => ReactNode }) {
-  return (
-    <>
-      <circle r="8" fill={FILL} />
-      <g color={SURFACE}>
-        <Glyph x={-6} y={-6} width={12} height={12} />
-      </g>
-    </>
-  );
+/** The link on its way, or `thing` where something else is handed down. */
+export function LinkParcel({ thing = 'link' }: { thing?: KitName }) {
+  return <Kit name={thing} x={0} y={0} width={fitWidth(thing, 20)} />;
 }

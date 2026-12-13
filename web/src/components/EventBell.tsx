@@ -339,9 +339,9 @@ export function EventBell({ hue, bar = false }: { hue: number; bar?: false | 'se
                 a focused row. Not virtualised: at most 300 plain rows. */}
             <div ref={scrollRef} tabIndex={-1} className="-mx-1 max-h-[60vh] min-h-0 overflow-y-auto px-1">
               {events.length === 0 ? (
-                <EmptyState nested title={t('events.empty')} />
+                <EmptyState art="events" nested title={t('events.empty')} />
               ) : shown.length === 0 ? (
-                <EmptyState nested title={t('events.noMatch')} />
+                <EmptyState art="search" nested title={t('events.noMatch')} />
               ) : (
                 <div ref={rowsRef} className="flex flex-col">
                   {shown.map((e) => (

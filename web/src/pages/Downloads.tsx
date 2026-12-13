@@ -53,7 +53,7 @@ import { useToast } from '../lib/toast';
 import { taskRefusal } from '../lib/taskRefusal';
 import { message } from '../lib/intake';
 import { usePublishCommandPageContext } from '../lib/commands/pageContext';
-import { IconClearSelection, IconDownloadArrow, IconPause, IconPlay, IconRetry, IconSearch, IconUndo } from '../lib/icons';
+import { IconClearSelection, IconPause, IconPlay, IconRetry, IconUndo } from '../lib/icons';
 
 // The two cards below the download list, in the order they are drawn. Each
 // sorts and folds on its own and shares the download list's columns.
@@ -527,13 +527,12 @@ export function Downloads() {
       <div ref={listArea} tabIndex={-1} className="relative flex min-h-48 flex-1 flex-col gap-6 outline-none">
         <ListSearch value={search} onChange={narrowing.setSearch} handle={searchHandle} area={listArea} />
         {list.length === 0 ? (
-          <EmptyState
+          <EmptyState art="downloads"
             fill
-            icon={<IconDownloadArrow width={26} height={26} />}
             title={unreachable ? t('instances.notReachable') : t('empty.downloadsTitle')}
           />
         ) : filtered.length === 0 ? (
-          <EmptyState fill icon={<IconSearch width={26} height={26} />} title={t('downloads.noMatch')} />
+          <EmptyState art="search" fill title={t('downloads.noMatch')} />
         ) : (
           <>
             {groups.length > 0 && (
