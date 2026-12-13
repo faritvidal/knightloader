@@ -455,9 +455,19 @@ func (p *poller) remember(f Feed, limit int) {
 // fetch is one GET of one feed document. The preview (preview.go) uses it too,
 // so a test fetch reports exactly what a poll would get.
 func fetch(ctx context.Context, hc *http.Client, rawurl string) (Feed, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawurl, nil)
+	resp, err := get(ctx, hc, rawurl)
 	if err != nil {
 		return Feed{}, err
+	}
+	defer resp.Body.Close()
+	return Parse(rawurl, resp.Body)
+}
+
+// get is the request behind fetch, answered with 200 or an error.
+func get(ctx context.Context, hc *http.Client, rawurl string) (*http.Response, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawurl, nil)
+	if err != nil {
+		return nil, err
 	}
 	// A redirect is the publisher's choice, and must not take the request
 	// further into the network than the subscribed address.
@@ -466,16 +476,16 @@ func fetch(ctx context.Context, hc *http.Client, rawurl string) (Feed, error) {
 	req.Header.Set("Accept", "application/rss+xml, application/atom+xml, application/xml;q=0.9, text/xml;q=0.9, */*;q=0.5")
 	resp, err := hc.Do(req)
 	if err != nil {
-		return Feed{}, err
+		return nil, err
 	}
-	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
 		// A 404 page or a login form parses to zero entries and would read as
 		// "nothing new" forever. Drain a little so the connection is reused.
 		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4<<10))
-		return Feed{}, &statusError{code: resp.StatusCode, status: resp.Status}
+		resp.Body.Close()
+		return nil, &statusError{code: resp.StatusCode, status: resp.Status}
 	}
-	return Parse(rawurl, resp.Body)
+	return resp, nil
 }
 
 // scopeOf is how far into the network a fetch from host may go. The services

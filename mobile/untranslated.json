@@ -1565,6 +1565,7 @@
     ],
     "ms": [
       "edit.folder",
+      "subs.importOpml",
       "addDownload.placeholder",
       "task.mode.premium",
       "settings.aboutPaypal",

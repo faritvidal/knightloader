@@ -7,7 +7,8 @@
 // refuse is caught before it is sent, a refused folder is worded as the
 // folder, and the test shows each entry with its length and, where it is
 // skipped, why. A pasted link is looked up first and a MediathekViewWeb search
-// is offered as one.
+// is offered as one, and a page with several feeds offers each. An OPML file
+// is read in through the instance and written out from what it answers.
 //
 // The check compiles src/api/subscriptions.ts, src/screens/SubscriptionsScreen.tsx
 // and src/components/SubscriptionEdit.tsx with the Babel that Expo already
@@ -42,6 +43,10 @@ let refuse = () => null;
 let health = [];
 let found = null;
 let looked = null;
+let opmlIn = null;
+let opmlOut = null;
+let pickedOpml = null;
+let savedOpml = [];
 const request = async (_conn, base, path, init) => {
   const body = init?.body ? JSON.parse(init.body) : undefined;
   const method = init?.method ?? 'GET';
@@ -56,6 +61,8 @@ const request = async (_conn, base, path, init) => {
   if (path === '/feeds') return health;
   if (path === '/feeds/test') return found;
   if (path === '/feeds/resolve') return looked;
+  if (path === '/feeds/opml' && method === 'POST') return opmlIn;
+  if (path === '/feeds/opml') return opmlOut;
   if (path === '/download-folders') return { folders: ['/downloads', '/media/serien'] };
   if (path === '/queue/priorities') {
     return ['lowest', 'lower', 'low', 'default', 'high', 'higher', 'highest'].map((id, i) => ({ id, value: i - 3 }));
@@ -364,6 +371,13 @@ const view = {
     View: 'View',
   },
   'expo-clipboard': { getStringAsync: async () => 'https://www.youtube.com/@pasted' },
+  '../api/opml': {
+    pickOpml: async () => pickedOpml,
+    saveOpml: async (text) => {
+      savedOpml.push(text);
+      return true;
+    },
+  },
   '../api/client': { ApiError: refusal.ApiError, errorText: refusal.errorText },
   '../api/subscriptions': api,
   '../api/taskEdit': {
@@ -392,6 +406,7 @@ const view = {
     Cross: 'Cross',
     Paste: 'Paste',
     Plus: 'Plus',
+    Save: 'Save',
     Search: 'Search',
     Trash: 'Trash',
   },
@@ -830,6 +845,72 @@ async function editor(open, more = {}) {
     if (/Quelle/.test(de[k] ?? '')) problems.push(`de ${k} says Quelle`);
     if (/\b(Sie|Ihr|Ihre|Ihnen)\b/.test(de[k] ?? '')) problems.push(`de ${k} is not in du-form`);
   }
+}
+
+{
+  stored = [];
+  looked = {
+    kind: 'rss',
+    url: 'https://kellerfunk.example/feed.xml',
+    title: 'Kellerfunk',
+    feeds: [
+      { kind: 'rss', url: 'https://kellerfunk.example/feed.xml', title: 'Kellerfunk', label: 'Folgen' },
+      { kind: 'rss', url: 'https://kellerfunk.example/comments.atom', title: 'Kommentare zu Kellerfunk' },
+    ],
+  };
+  const s = mount(() => screenMod.default({ conn, onBack: () => {} }));
+  await s.settle();
+  const h = handle(s);
+  await h.type('subs.link', 'https://kellerfunk.example/');
+  await h.press('subs.lookUp');
+  expect('a page with several feeds says so and offers each by its name', [
+    h.words().includes(t('subs.foundFeeds')),
+    h.of('GlimButton', t('subs.offerPick', { name: 'Folgen' })) !== undefined,
+    h.of('GlimButton', t('subs.offerPick', { name: 'Kommentare zu Kellerfunk' })) !== undefined,
+  ], [true, true, true]);
+  await h.press('subs.offerPick', { name: 'Kommentare zu Kellerfunk' });
+  const open = h.of('SubscriptionEdit').open;
+  expect('a picked feed opens the editor on that feed alone', [open.was, open.row.url, open.row.title, 'label' in open.row, 'feeds' in open.row], [
+    null,
+    'https://kellerfunk.example/comments.atom',
+    'Kommentare zu Kellerfunk',
+    false,
+    false,
+  ]);
+}
+
+{
+  stored = [{ url: 'https://a.example/feed.xml', intervalMinutes: 0 }];
+  pickedOpml = '<opml version="2.0"><body/></opml>';
+  opmlIn = { added: 1, duplicates: 1, unusable: 1, subscriptions: [...stored, { url: 'https://b.example/feed.xml', intervalMinutes: 0, title: 'B' }] };
+  const s = mount(() => screenMod.default({ conn, onBack: () => {} }));
+  await s.settle();
+  const h = handle(s);
+  calls = [];
+  await h.press('subs.importOpml');
+  await s.settle();
+  expect('an import sends the picked file', calls.filter((c) => c.path === '/api/feeds/opml'), [
+    { method: 'POST', path: '/api/feeds/opml', body: { opml: pickedOpml } },
+  ]);
+  expect('an import says what it added and skipped, and lists the new row', [
+    h.words().includes(t('subs.imported', { added: 1, skipped: 2 })),
+    h.words().includes('B'),
+  ], [true, true]);
+
+  refuse = (m, path) => (path === '/feeds/opml' && m === 'POST' ? Object.assign(refusal.refusedCall(400, 'not OPML'), { code: 'opmlInvalid' }) : null);
+  await h.press('subs.importOpml');
+  await s.settle();
+  refuse = () => null;
+  expect('a file that is no OPML is said in the app\'s words', h.words().includes(t('subs.opmlInvalid')), true);
+
+  opmlOut = { opml: '<opml/>', exported: 2, leftOut: 1, hidden: 1 };
+  savedOpml = [];
+  await h.press('subs.exportOpml');
+  await s.settle();
+  expect('an export saves the file the instance wrote', savedOpml, ['<opml/>']);
+  expect('an export says what went in and what stayed out', h.words().includes(
+    [t('subs.exported', { n: 2 }), t('subs.exportLeftOut', { n: 1 }), t('subs.exportHidden', { n: 1 })].join(' '),
+  ), true);
 }
 
 if (problems.length) {

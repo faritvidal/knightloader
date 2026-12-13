@@ -19,11 +19,13 @@ import {
   IconBook,
   IconCheck,
   IconDownloadArrow,
+  IconExport,
   IconFileAudio,
   IconFilePlaylist,
   IconFileVideo,
   IconFilter,
   IconFolder,
+  IconImport,
   IconLabelText,
   IconPlay,
   IconPriority,
@@ -39,10 +41,13 @@ import { fmtDate, fmtPlaytime } from '../../../lib/format';
 import { useT, type TranslationKey } from '../../../lib/i18n';
 import {
   ApiError,
+  exportFeeds,
   fetchFeeds,
+  importFeeds,
   priorityChoices,
   resolveFeed,
   testFeed,
+  type FeedFound,
   type FeedKind,
   type FeedResolved,
   type FeedSkipReason,
@@ -205,7 +210,7 @@ function usePriorityTabs(): { id: string; label: string }[] {
 
 export function FeedsCard({ hue }: { hue: number }) {
   const { t } = useT();
-  const { cfg, patch } = useDraft();
+  const { cfg, patch, patchNow, reseed } = useDraft();
 
   // feed.Sanitize answers nil for an empty list.
   const rows = cfg.feeds ?? [];
@@ -268,6 +273,48 @@ export function FeedsCard({ hue }: { hue: number }) {
 
   const rowCount = rows.length + pending.length;
 
+  const fileInput = useRef<HTMLInputElement>(null);
+  const [notice, setNotice] = useState('');
+
+  // The import adds to what the server holds, so the rows are saved first and
+  // what comes back replaces the draft's, or the next autosave would drop it.
+  const importFile = async (file: File) => {
+    setNotice('');
+    try {
+      await patchNow({ feeds: rows });
+      const done = await importFeeds(await file.text());
+      reseed({ ...cfg, feeds: done.subscriptions }, ['feeds']);
+      setNotice(t('settings.feeds.imported', { added: done.added, skipped: done.duplicates + done.unusable }));
+    } catch (e) {
+      const code = e instanceof ApiError ? e.code : undefined;
+      const reason =
+        code === 'opmlInvalid'
+          ? t('settings.feeds.opmlInvalid')
+          : code === 'opmlEmpty'
+            ? t('settings.feeds.opmlEmpty')
+            : String(e).replace(/^Error:\s*/, '');
+      setNotice(t('settings.feeds.importFailed', { reason }));
+    }
+  };
+
+  const exportFile = async () => {
+    setNotice('');
+    try {
+      const done = await exportFeeds();
+      const url = URL.createObjectURL(new Blob([done.opml], { type: 'text/x-opml' }));
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'knightloader-subscriptions.opml';
+      a.click();
+      URL.revokeObjectURL(url);
+      const said = [t('settings.feeds.exported', { n: done.exported })];
+      if (done.leftOut > 0) said.push(t('settings.feeds.exportLeftOut', { n: done.leftOut }));
+      setNotice(said.join(' '));
+    } catch (e) {
+      setNotice(t('settings.feeds.exportFailed', { reason: String(e).replace(/^Error:\s*/, '') }));
+    }
+  };
+
   return (
     // Switched off, the rows are parked on the server and the card folds, so
     // Add cannot put a row in their place.
@@ -277,11 +324,43 @@ export function FeedsCard({ hue }: { hue: number }) {
       className="flex flex-col gap-4"
       titleHint={t('settings.feeds.titleHint')}
       titleRight={
-        <Button kind="secondary" icon={<IconAdd width={16} height={16} />} onClick={add}>
-          {t('settings.feeds.add')}
-        </Button>
+        <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">
+          <Button
+            kind="secondary"
+            icon={<IconImport />}
+            hint={t('settings.feeds.importHint')}
+            onClick={() => fileInput.current?.click()}
+          >
+            {t('settings.feeds.import')}
+          </Button>
+          <Button
+            kind="secondary"
+            icon={<IconExport />}
+            hint={t('settings.feeds.exportHint')}
+            disabled={rows.length === 0}
+            onClick={() => void exportFile()}
+          >
+            {t('settings.feeds.export')}
+          </Button>
+          <Button kind="secondary" icon={<IconAdd width={16} height={16} />} onClick={add}>
+            {t('settings.feeds.add')}
+          </Button>
+        </div>
       }
     >
+      <input
+        ref={fileInput}
+        type="file"
+        accept=".opml,.xml,text/x-opml,text/xml,application/xml"
+        className="hidden"
+        onChange={(e) => {
+          const f = e.target.files?.[0];
+          // Cleared so picking the same file again fires a change event.
+          e.target.value = '';
+          if (f) void importFile(f);
+        }}
+      />
+      {notice && <p className="text-meta text-stone-textSub">{notice}</p>}
       {rowCount === 0 ? (
         <EmptyState nested icon={<IconDownloadArrow width={26} height={26} />} title={t('settings.feeds.empty')} />
       ) : (
@@ -428,7 +507,7 @@ function FeedRow({
   const urlDetail = verdict === 'invalid' || verdict === 'duplicate' ? '' : notFound?.detail;
 
   const take = (resolved: FeedResolved, typed: string) => {
-    const { channel: _channel, ...fields } = resolved;
+    const { channel: _channel, feeds: _feeds, label: _label, ...fields } = resolved as FeedResolved & FeedFound;
     const next = { ...row, ...fields, url: fields.url || typed };
     setFound(null);
     setText(next.url);
@@ -441,9 +520,9 @@ function FeedRow({
     setLookingUp(true);
     try {
       const answer = await resolveFeed(typed);
-      // A channel and a search are offered, since each has a choice to make;
-      // a plain feed has none and is taken.
-      if (answer.kind === 'mediathek' || answer.channel) setFound({ ...answer, url: answer.url || typed });
+      // A channel, a search and a page with several feeds are offered, since
+      // each has a choice to make; a plain feed has none and is taken.
+      if (answer.kind === 'mediathek' || answer.channel || (answer.feeds?.length ?? 0) > 1) setFound({ ...answer, url: answer.url || typed });
       else take(answer, typed);
     } catch (e) {
       const said = e instanceof Error && e.message ? e.message : String(e);
@@ -768,11 +847,41 @@ function FeedRow({
 /**
  * FoundOffer is what a pasted address turned out to be, with the choice it
  * leaves: a channel as its feed of new videos or as a channel with its older
- * ones, a Mediathek search as a subscription.
+ * ones, a Mediathek search as a subscription, a page that names several feeds
+ * as the one to follow.
  */
 function FoundOffer({ found, onTake }: { found: FeedResolved; onTake: (row: Partial<FeedSubscription>) => void }) {
   const { t } = useT();
-  const { channel, ...feed } = found;
+  const { channel, feeds, ...feed } = found;
+  if (feeds && feeds.length > 1) {
+    return (
+      <div className="glim-well flex flex-col gap-3 p-3 text-sm">
+        <p className="text-stone-textSub">{t('settings.feeds.foundFeeds')}</p>
+        <ul className="flex flex-col gap-2">
+          {feeds.map((f) => (
+            <li key={f.url} className="flex items-center gap-3">
+              <span className="flex min-w-0 flex-1 flex-col">
+                <span dir="auto" className="truncate text-stone-text">
+                  {f.label || f.title || f.url}
+                </span>
+                <span dir="ltr" className="truncate text-meta text-stone-textMuted">
+                  {f.url}
+                </span>
+              </span>
+              <Button
+                kind="secondary"
+                icon={<IconAdd />}
+                aria-label={t('settings.feeds.subscribeTo', { name: f.label || f.title || f.url || '' })}
+                onClick={() => onTake(f)}
+              >
+                {t('settings.feeds.subscribeFeed')}
+              </Button>
+            </li>
+          ))}
+        </ul>
+      </div>
+    );
+  }
   return (
     <div className="glim-well flex flex-col gap-3 p-3 text-sm">
       <p dir="auto" className="text-stone-textSub">

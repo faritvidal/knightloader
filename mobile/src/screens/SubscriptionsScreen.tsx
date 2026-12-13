@@ -3,10 +3,16 @@ import { RefreshControl, StyleSheet, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { ApiError, errorText } from '../api/client';
 import type { ServerConnection } from '../api/types';
+import { pickOpml, saveOpml } from '../api/opml';
 import {
+  exportOpml,
+  exportText,
   fetchFeedHealth,
   fetchSubscriptions,
   healthText,
+  importOpml,
+  importRefusal,
+  importText,
   kindOf,
   nameOf,
   offersOf,
@@ -16,7 +22,7 @@ import {
   type Subscription,
 } from '../api/subscriptions';
 import { CardButton, EmptyState, GlimButton, NotchCard } from '../components/glim';
-import IconBadge, { Back, Paste, Plus, Search } from '../components/IconBadge';
+import IconBadge, { Back, Paste, Plus, Save, Search } from '../components/IconBadge';
 import { MovingScroll } from '../components/Moving';
 import { SubscriptionEdit, type OpenSubscription } from '../components/SubscriptionEdit';
 import { EditBox, EditField } from '../components/TaskEdit';
@@ -29,7 +35,8 @@ import { TYPE } from '../theme/tokens';
  * The subscriptions of one instance: the feeds, channels and Mediathek
  * searches it checks on its own and hands to its collector. A pasted link is
  * looked up first, so the person picks from what the instance found rather
- * than typing a feed address, and every row opens the editor.
+ * than typing a feed address, and every row opens the editor. An OPML file
+ * brings feeds in from a feed reader and takes this instance's out to one.
  */
 export default function SubscriptionsScreen({ conn, onBack }: { conn: ServerConnection; onBack: () => void }) {
   const { t, lang } = useT();
@@ -40,9 +47,11 @@ export default function SubscriptionsScreen({ conn, onBack }: { conn: ServerConn
   const [pulling, setPulling] = useState(false);
   const [link, setLink] = useState('');
   const [looking, setLooking] = useState(false);
-  const [found, setFound] = useState<{ name: string; offers: Offer[] } | null>(null);
+  const [found, setFound] = useState<{ name: string; several: boolean; offers: Offer[] } | null>(null);
   const [lookError, setLookError] = useState<{ text: string; reason: string } | null>(null);
   const [open, setOpen] = useState<OpenSubscription | null>(null);
+  const [moving, setMoving] = useState<'import' | 'export' | null>(null);
+  const [moved, setMoved] = useState<{ text: string; trouble: boolean } | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -85,7 +94,11 @@ export default function SubscriptionsScreen({ conn, onBack }: { conn: ServerConn
     setLookError(null);
     try {
       const r = await resolveSubscription(conn, link);
-      setFound({ name: r.title?.trim() || r.channel?.title?.trim() || '', offers: offersOf(r, link) });
+      setFound({
+        name: r.title?.trim() || r.channel?.title?.trim() || '',
+        several: (r.feeds?.length ?? 0) > 1,
+        offers: offersOf(r, link),
+      });
     } catch (e) {
       // The instance's reason is a technical one, so the app's own sentence
       // leads and the reason follows quietly beneath it.
@@ -96,6 +109,36 @@ export default function SubscriptionsScreen({ conn, onBack }: { conn: ServerConn
       );
     }
     setLooking(false);
+  };
+
+  const importFile = async () => {
+    setMoved(null);
+    try {
+      const opml = await pickOpml();
+      if (opml === null) return;
+      setMoving('import');
+      const r = await importOpml(conn, opml);
+      setRows(r.subscriptions ?? []);
+      setMoved({ text: importText(t, r), trouble: false });
+      void fetchFeedHealth(conn).then(setHealth, () => undefined);
+    } catch (e) {
+      setMoved({ text: importRefusal(t, e), trouble: true });
+    } finally {
+      setMoving(null);
+    }
+  };
+
+  const exportFile = async () => {
+    setMoved(null);
+    setMoving('export');
+    try {
+      const r = await exportOpml(conn);
+      if (await saveOpml(r.opml)) setMoved({ text: exportText(t, r), trouble: false });
+    } catch (e) {
+      setMoved({ text: errorText(t, e), trouble: true });
+    } finally {
+      setMoving(null);
+    }
   };
 
   const saved = (list: Subscription[]) => {
@@ -157,13 +200,17 @@ export default function SubscriptionsScreen({ conn, onBack }: { conn: ServerConn
               </View>
               {found ? (
                 <View style={styles.found}>
-                  {found.name ? <Text style={[styles.foundName, { color: c.text }]}>{t('subs.found', { name: found.name })}</Text> : null}
+                  {found.several ? (
+                    <Text style={[styles.foundName, { color: c.text }]}>{t('subs.foundFeeds')}</Text>
+                  ) : found.name ? (
+                    <Text style={[styles.foundName, { color: c.text }]}>{t('subs.found', { name: found.name })}</Text>
+                  ) : null}
                   {found.offers.map((o, i) => (
                     <GlimButton
-                      key={o.key}
+                      key={`${o.key}:${o.row.url}`}
                       hue={i}
                       tone={i === 0 ? 'solid' : 'quiet'}
-                      label={t(o.key)}
+                      label={t(o.key, o.vars)}
                       icon={(ink) => <Plus color={ink} />}
                       onPress={() => setOpen({ was: null, row: o.row })}
                     />
@@ -223,6 +270,34 @@ export default function SubscriptionsScreen({ conn, onBack }: { conn: ServerConn
                 )}
               </NotchCard>
             ) : null}
+
+            {rows ? (
+              <NotchCard title={t('subs.opml')} hue={2} info={t('subs.opmlHint')}>
+                <View style={styles.transfer}>
+                  <GlimButton
+                    grow
+                    tone="quiet"
+                    label={t('subs.importOpml')}
+                    icon={(ink) => <Plus color={ink} />}
+                    busy={moving === 'import'}
+                    disabled={moving !== null}
+                    onPress={importFile}
+                  />
+                  <GlimButton
+                    grow
+                    tone="quiet"
+                    label={t('subs.exportOpml')}
+                    icon={(ink) => <Save color={ink} />}
+                    busy={moving === 'export'}
+                    disabled={moving !== null || rows.length === 0}
+                    onPress={exportFile}
+                  />
+                </View>
+                {moved ? (
+                  <Text style={[styles.moved, { color: moved.trouble ? c.statusWarnText : c.textSub }]}>{moved.text}</Text>
+                ) : null}
+              </NotchCard>
+            ) : null}
           </>
         )}
       </MovingScroll>
@@ -256,6 +331,8 @@ const styles = StyleSheet.create({
   lookError: { fontSize: TYPE.subline },
   lookReason: { fontSize: TYPE.meta, marginTop: 4 },
   rows: { gap: 8 },
+  transfer: { flexDirection: 'row', gap: 8 },
+  moved: { fontSize: TYPE.subline, marginTop: 12 },
   row: { paddingHorizontal: 14, paddingVertical: 10, gap: 2 },
   rowHead: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
   rowName: { flex: 1, fontSize: TYPE.body, fontWeight: '600' },
