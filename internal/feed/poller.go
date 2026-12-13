@@ -4,6 +4,7 @@ package feed
 // handed over, and the rule for what counts as new.
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"io"
@@ -455,12 +456,14 @@ func (p *poller) remember(f Feed, limit int) {
 // fetch is one GET of one feed document. The preview (preview.go) uses it too,
 // so a test fetch reports exactly what a poll would get.
 func fetch(ctx context.Context, hc *http.Client, rawurl string) (Feed, error) {
-	resp, err := get(ctx, hc, rawurl)
+	body, _, err := readPage(ctx, hc, rawurl)
 	if err != nil {
 		return Feed{}, err
 	}
-	defer resp.Body.Close()
-	return Parse(rawurl, resp.Body)
+	if isWebPage(body) {
+		return Feed{}, errNotAFeed
+	}
+	return Parse(rawurl, bytes.NewReader(body))
 }
 
 // get is the request behind fetch, answered with 200 or an error.

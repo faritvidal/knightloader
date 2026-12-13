@@ -33,6 +33,10 @@ const maxDiscovered = 8
 // errWebPage is the reason a page that names no feed is not one itself.
 var errWebPage = errors.New("this is a web page, and it names no feed")
 
+// errNotAFeed is a web page where a feed was expected, which would otherwise
+// parse into a feed without entries.
+var errNotAFeed = errors.New("this is a web page, not a feed")
+
 // feedLink is one feed a page names.
 type feedLink struct {
 	href, title string
@@ -156,7 +160,7 @@ func discover(ctx context.Context, hc *http.Client, page *url.URL, body []byte) 
 	var wg sync.WaitGroup
 	for i, l := range links {
 		wg.Go(func() {
-			f, err := readFeed(ctx, hc, l.href)
+			f, err := fetch(ctx, hc, l.href)
 			if err != nil {
 				errs[i] = err
 				return
@@ -175,17 +179,4 @@ func discover(ctx context.Context, hc *http.Client, page *url.URL, body []byte) 
 		return nil, errors.Join(errors.New("the page names a feed at "+links[0].href+", but it could not be read"), errs[0])
 	}
 	return out, nil
-}
-
-// readFeed fetches a document that should be a feed and refuses a web page,
-// which would otherwise parse into a feed without entries.
-func readFeed(ctx context.Context, hc *http.Client, rawurl string) (Feed, error) {
-	body, _, err := readPage(ctx, hc, rawurl)
-	if err != nil {
-		return Feed{}, err
-	}
-	if isWebPage(body) {
-		return Feed{}, errWebPage
-	}
-	return Parse(rawurl, bytes.NewReader(body))
 }
