@@ -1,20 +1,26 @@
-import { useId, type CSSProperties } from 'react';
+import { useId, type CSSProperties, type ReactNode } from 'react';
 import { useTooltip } from '../ui';
-import { LitPath, Part } from './art';
+import { Part } from './art';
 import { FAIL, FILL, WARN, useStage } from './scene';
 
-// The picture is 34 by 40. The liquid stands between the floor and the brim,
-// where the vessel counts as full.
-const BRIM = 8;
-const FLOOR = 35.5;
-// A bucket that narrows to its foot, seen a little from above: one body whose
-// liquid colours it up to its level, a broad rim round the opening at the
-// brim, and the handle arching over it.
-const BODY_PATH = 'M3.5 8L6.4 31.5Q7.1 35.5 11.5 35.5H22.5Q26.9 35.5 27.6 31.5L30.5 8Z';
-const ellipse = (rx: number, ry: number) => `M${17 - rx} ${BRIM}a${rx} ${ry} 0 1 0 ${2 * rx} 0a${rx} ${ry} 0 1 0 ${-2 * rx} 0Z`;
-const OPENING = ellipse(11.4, 2.2);
-const RIM = ellipse(14, 3.4) + OPENING;
-const HANDLE = 'M3.6 8A13.4 9.4 0 0 1 30.4 8H28A11 7 0 0 0 6 8Z';
+// BombVault's bucket in a 34 by 40 box: its handle arcs over an open rim seen
+// a little from above, and the body narrows from the rim to a rounded floor.
+const RIM = { cx: 17, cy: 12, rx: 13.8, ry: 3.6 };
+const OPENING = { cx: 17, cy: 12.3, rx: 11.6, ry: 2.5 };
+const TOP = { y: 12, half: 13 };
+const BASE = { y: 36, half: 9, sag: 2 };
+const SHELL = `M${17 - TOP.half} ${TOP.y}L${17 - BASE.half} ${BASE.y}A${BASE.half} ${BASE.sag} 0 0 0 ${17 + BASE.half} ${BASE.y}L${17 + TOP.half} ${TOP.y}Z`;
+// The body's shaded half lies below its diagonal, from the rim's right end to
+// the floor's left one.
+const DIAGONAL = { x0: 17 + TOP.half, y0: TOP.y, x1: 17 - BASE.half, y1: BASE.y + BASE.sag };
+const SHADE = `M${DIAGONAL.x0} ${DIAGONAL.y0}L${DIAGONAL.x1} ${DIAGONAL.y1}H34V${DIAGONAL.y0}Z`;
+const HANDLE = 'M2.6 13A14.4 12 0 0 1 31.4 13H29.8A12.8 10.6 0 0 0 4.2 13Z';
+
+// The liquid stands between the floor and the brim, where the vessel is full.
+const BRIM = OPENING.cy;
+const FLOOR = BASE.y;
+// From this share on the contents reach the rim, which then takes the warning colour.
+const FULL = 0.98;
 // The liquid reaches well past the walls, so it still fills the vessel while
 // it tilts. The back layer stands a little higher and shows where the front
 // one has swung away from it.
@@ -25,7 +31,7 @@ const BACK = 'M-20 -.5H54V45H-20z';
 const CREST = 'M-5 .6V-1H0C.9 -.55 2.7 -.03 6 0V.6z';
 const HUMP = 'M11 .6V0C13 0 14.5 -1 17 -1S21 0 23 0V.6z';
 // The ripple a splash sends from the left wall to the right one.
-const RIPPLE = 'M7.5 .6V0C9 0 9.6 -1 10.5 -1S12 0 13.5 0V.6z';
+const RIPPLE = 'M0 .6V0C1.5 0 2.1 -1 3 -1S4.5 0 6 0V.6z';
 const SPLASH = 'glim-slosh-splash';
 // Each is [x, radius]. The stylesheet times each by its place among its
 // kind, so their order here is part of the animation.
@@ -42,9 +48,15 @@ const POPS = [
 // White in every theme: it only needs to be lighter than the liquid.
 const BUBBLE = '#fff';
 // Where the liquid rests in a vessel with no brim to measure against.
-const UNMEASURED = 27;
+const UNMEASURED = 28;
 
-const heightOf = (share: number) => FLOOR - Math.max(0, Math.min(1, share)) * (FLOOR - BRIM);
+const n = (v: number) => +v.toFixed(2);
+const heightOf = (share: number) => n(FLOOR - Math.max(0, Math.min(1, share)) * (FLOOR - BRIM));
+const ellipse = (cx: number, cy: number, rx: number, ry: number) =>
+  `M${n(cx - rx)} ${n(cy)}a${n(rx)} ${n(ry)} 0 1 0 ${n(2 * rx)} 0a${n(rx)} ${n(ry)} 0 1 0 ${n(-2 * rx)} 0z`;
+/** The body's outer edge at height y, as the distance from the middle. */
+const halfWidth = (y: number) => TOP.half - ((TOP.half - BASE.half) * (y - TOP.y)) / (BASE.y - TOP.y);
+const diagonalAt = (y: number) => DIAGONAL.x0 + ((DIAGONAL.x1 - DIAGONAL.x0) * (y - DIAGONAL.y0)) / (DIAGONAL.y1 - DIAGONAL.y0);
 
 export interface VesselMark {
   /** The fill share the line stands at, 0 to 1. */
@@ -57,9 +69,9 @@ export interface VesselMark {
 const PAINT = { accent: FILL, warn: WARN, fail: FAIL };
 
 /**
- * Vessel draws a fill level in a bucket that is full at its brim, with each
+ * Vessel draws a fill level in BombVault's bucket, full at its rim, with each
  * mark a line to read the level against. A `share` of null is a vessel whose
- * size nobody set, drawn open at the top.
+ * size nobody set, its liquid standing low.
  */
 export function Vessel({
   share,
@@ -77,15 +89,41 @@ export function Vessel({
   const { stage, still } = useStage();
   const measured = share !== null;
   const level = measured ? heightOf(share) : UNMEASURED;
-  // A vessel of unknown size has walls only up to a little over its liquid.
-  const walls = measured ? 0 : 17;
+  const full = measured && share >= FULL;
+  const paint = PAINT[tone];
+  const wall = n(17 - halfWidth(level));
+  // The surface as seen through the opening, wide enough at the brim to fill it.
+  const surface = (OPENING.rx * halfWidth(level)) / halfWidth(BRIM) + 0.3;
+  // The liquid's own shaded half, drawn with the surface at y 0.
+  const liquidShade = `M${n(diagonalAt(level))} 0H54V45H${n(diagonalAt(level + 45))}Z`;
+
+  // The contents stand with their surface at y 0 and rise there from the floor.
+  const contents = (children: ReactNode) => (
+    <g transform={`translate(0 ${level})`}>
+      <g>
+        {!still && (
+          <animateTransform
+            attributeName="transform"
+            type="translate"
+            values={`0 ${n(FLOOR - level + 3)};0 0`}
+            keyTimes="0;1"
+            calcMode="spline"
+            keySplines=".2 .8 .3 1"
+            dur="1.1s"
+            fill="freeze"
+          />
+        )}
+        {children}
+      </g>
+    </g>
+  );
 
   return (
     <span className="relative block h-[52px] w-[44px] shrink-0">
       <svg
         ref={stage}
         viewBox="0 0 34 40"
-        className="glim-art block h-full w-full overflow-visible"
+        className={`glim-art kl-vessel block h-full w-full overflow-visible ${full ? 'kl-vessel-full' : ''}`}
         role={measured ? 'progressbar' : 'img'}
         aria-label={label}
         aria-valuemin={measured ? 0 : undefined}
@@ -94,52 +132,41 @@ export function Vessel({
         style={{ '--liquid-depth': (FLOOR - level).toFixed(2) } as CSSProperties}
       >
         <clipPath id={clip}>
-          <path d={BODY_PATH} />
+          <path d={SHELL} />
         </clipPath>
-        <clipPath id={`${clip}-walls`}>
-          <rect x="0" y={walls} width="34" height={40 - walls} />
+        <clipPath id={`${clip}-opening`}>
+          <path d={ellipse(OPENING.cx, OPENING.cy, OPENING.rx, OPENING.ry)} />
         </clipPath>
-        {/* With no brim to fill to, a vessel of unknown size has no rim or handle. */}
         <Part name="tank" layer={1}>
-          {measured && <path className="kl-vessel-handle glim-art-fill-stone-shade" d={HANDLE} />}
-          <g clipPath={`url(#${clip}-walls)`}>
-            <LitPath tone="stone" d={BODY_PATH} box={[3.5, BRIM, 27, FLOOR - BRIM]} />
+          <path className="kl-vessel-handle" d={HANDLE} />
+          <path className="kl-vessel-body" d={SHELL} />
+          <g clipPath={`url(#${clip})`}>
+            <path className="kl-vessel-shade" d={SHADE} />
           </g>
         </Part>
         <Part name="liquid" layer={2}>
           <g clipPath={`url(#${clip})`}>
-            <g transform={`translate(0 ${level.toFixed(2)})`}>
-              <g>
-                {!still && (
-                  <animateTransform
-                    attributeName="transform"
-                    type="translate"
-                    values={`0 ${(FLOOR - level + 3).toFixed(2)};0 0`}
-                    keyTimes="0;1"
-                    calcMode="spline"
-                    keySplines=".2 .8 .3 1"
-                    dur="1.1s"
-                    fill="freeze"
-                  />
-                )}
+            {contents(
+              <>
                 {/* The liquid sloshes for as long as it is shown, on the motion
                     engine's dials (glim-slosh in index.css), which the motion
-                    setting and a request for less motion both stop. */}
-                {/* A splash rocks the whole liquid on top of its slosh and
-                    rests level, so a vessel nothing lands in never shows it. */}
+                    setting and a request for less motion both stop. A splash
+                    rocks the whole liquid on top of its slosh and rests level,
+                    so a vessel nothing lands in never shows it. */}
                 <g className="glim-slosh-splash-tilt">
-                  <path d={BACK} fill={PAINT[tone]} fillOpacity=".45" className="glim-slosh-back" />
+                  <path d={BACK} fill={paint} fillOpacity=".45" className="glim-slosh-back" />
                   <g className="glim-slosh">
-                    <path d={BODY} fill={PAINT[tone]} />
-                    <path d={HUMP} fill={PAINT[tone]} className="glim-slosh-hump" />
-                    <path d={RIPPLE} fill={PAINT[tone]} className="glim-slosh-splash-ripple" />
-                    <g transform="translate(7.5 0)">
-                      <path d={CREST} fill={PAINT[tone]} className="glim-slosh-crest glim-slosh-crest-left" />
-                      <path d={CREST} fill={PAINT[tone]} className="glim-slosh-splash-crest" />
+                    <path d={BODY} fill={paint} />
+                    <path d={HUMP} fill={paint} className="glim-slosh-hump" />
+                    <g transform={`translate(${wall} 0)`}>
+                      <path d={RIPPLE} fill={paint} className="glim-slosh-splash-ripple" />
+                      <path d={CREST} fill={paint} className="glim-slosh-crest glim-slosh-crest-left" />
+                      <path d={CREST} fill={paint} className="glim-slosh-splash-crest" />
                     </g>
-                    <g transform="translate(26.5 0) scale(-1 1)">
-                      <path d={CREST} fill={PAINT[tone]} className="glim-slosh-crest glim-slosh-crest-right" />
+                    <g transform={`translate(${n(34 - wall)} 0) scale(-1 1)`}>
+                      <path d={CREST} fill={paint} className="glim-slosh-crest glim-slosh-crest-right" />
                     </g>
+                    <path d={liquidShade} className="kl-vessel-liquid-shade" />
                   </g>
                 </g>
                 <g fill={BUBBLE}>
@@ -150,28 +177,37 @@ export function Vessel({
                 <g>
                   {POPS.map(([cx, r]) => (
                     <g key={cx} className="glim-slosh-pop">
-                      <circle className="glim-slosh-pop-bubble" cx={cx} cy="0" r={r} fill={BUBBLE} stroke={PAINT[tone]} strokeWidth=".25" />
-                      <circle className="glim-slosh-pop-ring" cx={cx} cy="0" r={r} fill="none" stroke={PAINT[tone]} strokeWidth=".22" />
+                      <circle className="glim-slosh-pop-bubble" cx={cx} cy="0" r={r} fill={BUBBLE} stroke={paint} strokeWidth=".25" />
+                      <circle className="glim-slosh-pop-ring" cx={cx} cy="0" r={r} fill="none" stroke={paint} strokeWidth=".22" />
                       {[0, 1, 2].map((d) => (
-                        <circle key={d} className="glim-slosh-pop-drop" cx={cx} cy="0" r=".3" fill={PAINT[tone]} />
+                        <circle key={d} className="glim-slosh-pop-drop" cx={cx} cy="0" r=".3" fill={paint} />
                       ))}
                     </g>
                   ))}
                 </g>
-              </g>
-            </g>
+              </>,
+            )}
           </g>
         </Part>
         <Part name="brim" layer={3}>
-          {measured && (
-            <>
-              <path className="glim-art-fill-deep" d={OPENING} />
-              <path className="kl-vessel-rim glim-art-fill-stone" d={RIM} fillRule="evenodd" />
-            </>
-          )}
-          {marks.map((m) => (
-            <path key={m.label} d={`M3 ${heightOf(m.at).toFixed(2)}H31`} stroke={PAINT[m.tone]} strokeWidth="1.6" strokeLinecap="round" />
-          ))}
+          <circle className="kl-vessel-handle" cx={n(17 - halfWidth(14.6) + 0.2)} cy="14.6" r="1.2" />
+          <circle className="kl-vessel-handle" cx={n(17 + halfWidth(14.6) - 0.2)} cy="14.6" r="1.2" />
+          <path className="kl-vessel-lip" d={ellipse(RIM.cx, RIM.cy + 1.2, RIM.rx, RIM.ry)} />
+          <path className="kl-vessel-rim" d={ellipse(RIM.cx, RIM.cy, RIM.rx, RIM.ry)} />
+          <path className="kl-vessel-inner" d={ellipse(OPENING.cx, OPENING.cy, OPENING.rx, OPENING.ry)} />
+          <g clipPath={`url(#${clip}-opening)`}>
+            <path className="kl-vessel-opening" d={ellipse(OPENING.cx, OPENING.cy + 1.6, OPENING.rx, OPENING.ry)} />
+            {contents(
+              <g className="glim-slosh">
+                <path d={ellipse(17, 0, surface, (surface * OPENING.ry) / OPENING.rx)} fill={paint} />
+              </g>,
+            )}
+          </g>
+          {marks.map((m) => {
+            const y = heightOf(m.at);
+            const half = n(halfWidth(y) - 1);
+            return <path key={m.label} d={`M${n(17 - half)} ${y}H${n(17 + half)}`} stroke={PAINT[m.tone]} strokeWidth="1.6" strokeLinecap="round" />;
+          })}
         </Part>
       </svg>
       {marks.map((m) => (

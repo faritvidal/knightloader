@@ -58,24 +58,28 @@ describe('a vessel', () => {
     const quarter = surface();
     await draw(<Vessel share={0.75} label="Used" />);
     expect(surface()).toBeLessThan(quarter);
-    // The floor is at 35.5 and the line for full at 8.
-    expect(surface()).toBeCloseTo(35.5 - 0.75 * 27.5, 1);
+    // The floor is at 36 and the brim at 12.3.
+    expect(surface()).toBeCloseTo(36 - 0.75 * 23.7, 1);
     expect(host.querySelector('[role="progressbar"]')!.getAttribute('aria-valuenow')).toBe('75');
   });
 
   it('draws a mark as a line at the level it names', async () => {
     await draw(<Vessel share={0.5} label="Used" marks={[{ at: 0.9, tone: 'fail', label: 'Everything stops below here' }]} />);
     const line = host.querySelector('path[stroke="var(--status-fail-solid)"]')!;
-    expect(line.getAttribute('d')).toBe('M3 10.75H31');
+    const [, x0, y, x1] = /^M([\d.]+) ([\d.]+)H([\d.]+)$/.exec(line.getAttribute('d')!)!.map(Number);
+    expect(y).toBeCloseTo(36 - 0.9 * 23.7, 1);
+    // Inside the walls, which stand 13 from the middle at the brim.
+    expect(x0).toBeGreaterThan(17 - 13);
+    expect(x1).toBeLessThan(17 + 13);
     const words = host.querySelector<HTMLElement>('[role="img"][aria-label="Everything stops below here"]')!;
-    expect(parseFloat(words.style.top)).toBeCloseTo((10.75 / 40) * 100, 3);
+    expect(parseFloat(words.style.top)).toBeCloseTo((y / 40) * 100, 1);
   });
 
-  it('stands open, with no line for full, when nothing says how much it holds', async () => {
+  it('stands with its liquid low and its rim plain when nothing says how much it holds', async () => {
     await draw(<Vessel share={null} label="Volume" />);
     expect(host.querySelector('[role="progressbar"]')).toBeNull();
     expect(host.querySelector('[role="img"]')!.getAttribute('aria-label')).toBe('Volume');
-    expect(host.querySelector('.kl-vessel-rim')).toBeNull();
+    expect(host.querySelector('.kl-vessel-full')).toBeNull();
     expect(host.querySelector('[stroke-dasharray]')).toBeNull();
   });
 
@@ -86,6 +90,11 @@ describe('a vessel', () => {
     expect(host.querySelector('.kl-vessel-full')).toBeNull();
     for (const part of host.querySelectorAll('[data-part="tank"] *')) expect(part.getAttribute('stroke')).toBeNull();
     expect(host.querySelector('[stroke-dasharray]')).toBeNull();
+  });
+
+  it('says it is full by its rim once the liquid reaches it', async () => {
+    await draw(<Vessel share={0.99} label="Used" />);
+    expect(host.querySelector('svg.kl-vessel-full')).not.toBeNull();
   });
 
   it("keeps its liquid sloshing through the stylesheet's motion dials rather than a loop of its own", async () => {
@@ -101,7 +110,7 @@ describe('a vessel', () => {
   it('gives the stylesheet the depth its bubbles rise through', async () => {
     await draw(<Vessel share={0.5} label="Used" />);
     const svg = host.querySelector<SVGSVGElement>('svg')!;
-    expect(Number(svg.style.getPropertyValue('--liquid-depth'))).toBeCloseTo(0.5 * 27.5, 1);
+    expect(Number(svg.style.getPropertyValue('--liquid-depth'))).toBeCloseTo(0.5 * 23.7, 1);
     await draw(<Vessel share={null} label="Volume" />);
     expect(Number(svg.style.getPropertyValue('--liquid-depth'))).toBeGreaterThan(0);
   });

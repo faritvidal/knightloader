@@ -4277,6 +4277,30 @@ div:has(> .kl-net-wide) {
   background: linear-gradient(135deg, var(--stone-text) 50%, color-mix(in oklab, var(--stone-text) 62%, var(--stone-ground)) 50%);
 }
 
+/* The vessel is BombVault's bucket in the stone: the half of the body below
+   its diagonal sinks toward the ground, and the liquid's half toward black as
+   the accent's shade does. The rim's front edge and the far wall inside take
+   the stone's shade. A full vessel shows it by its rim in the warning colour,
+   so the liquid keeps its own. */
+.kl-vessel {
+  --vessel-stone: var(--stone-surface3);
+  --vessel-rim: var(--vessel-stone);
+}
+.kl-vessel-full { --vessel-rim: var(--status-warn-solid); }
+.kl-vessel-body { fill: var(--vessel-stone); }
+.kl-vessel-shade {
+  fill: var(--stone-ground);
+  fill-opacity: .45;
+}
+.kl-vessel-rim { fill: var(--vessel-rim); }
+.kl-vessel-lip { fill: color-mix(in oklab, var(--vessel-rim) 55%, var(--stone-ground)); }
+.kl-vessel-inner { fill: color-mix(in oklab, var(--vessel-stone) 55%, var(--stone-ground)); }
+.kl-vessel-opening { fill: var(--stone-ground); }
+.kl-vessel-handle { fill: var(--stone-text-muted); }
+.kl-vessel-liquid-shade {
+  fill: #000;
+  fill-opacity: .24;
+}
 /* A place that waits for something, or whose thing is switched off: a flat,
    faint disc where the thing would stand. */
 .kl-art-place {
