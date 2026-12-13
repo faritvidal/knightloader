@@ -4283,19 +4283,6 @@ div:has(> .kl-net-wide) {
   fill: var(--art-stone-shade, var(--stone-surface3));
   fill-opacity: .55;
 }
-/* A thing whose work is done, in the settled green instead of its own colours. */
-.kl-art-done {
-  --art-accent: var(--status-ok-solid);
-  --art-accent-shade: color-mix(in oklab, var(--status-ok-solid) 78%, black);
-  --art-stone: var(--status-ok-solid);
-  --art-stone-shade: color-mix(in oklab, var(--status-ok-solid) 78%, black);
-}
-/* The check and the plaster sit on the body, so on the green they take the ink. */
-.kl-art-done :is([data-kit='shield-check'], [data-kit='shield-plaster']) {
-  --art-accent: light-dark(#FFFFFF, #161616);
-  --art-accent-shade: color-mix(in oklab, light-dark(#FFFFFF, #161616) 80%, var(--status-ok-solid));
-  --art-deep: var(--status-ok-solid);
-}
 .kl-art-fill-ok { fill: var(--status-ok-solid); }
 .kl-art-fill-ok-shade { fill: color-mix(in oklab, var(--status-ok-solid) 78%, black); }
 /* A mark on the settled green: the green is light on the dark theme and deep on the light one. */

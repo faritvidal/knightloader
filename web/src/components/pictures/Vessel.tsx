@@ -1,13 +1,20 @@
 import { useId, type CSSProperties } from 'react';
 import { useTooltip } from '../ui';
-import { Lit, Part } from './art';
+import { LitPath, Part } from './art';
 import { FAIL, FILL, WARN, useStage } from './scene';
 
 // The picture is 34 by 40. The liquid stands between the floor and the brim,
-// the dashed line where the vessel counts as full.
+// where the vessel counts as full.
 const BRIM = 8;
 const FLOOR = 35.5;
-const INSIDE = 'M7.5 3V31a4.5 4.5 0 0 0 4.5 4.5h10a4.5 4.5 0 0 0 4.5-4.5V3z';
+// A bucket that narrows to its foot, seen a little from above: one body whose
+// liquid colours it up to its level, a broad rim round the opening at the
+// brim, and the handle arching over it.
+const BODY_PATH = 'M3.5 8L6.4 31.5Q7.1 35.5 11.5 35.5H22.5Q26.9 35.5 27.6 31.5L30.5 8Z';
+const ellipse = (rx: number, ry: number) => `M${17 - rx} ${BRIM}a${rx} ${ry} 0 1 0 ${2 * rx} 0a${rx} ${ry} 0 1 0 ${-2 * rx} 0Z`;
+const OPENING = ellipse(11.4, 2.2);
+const RIM = ellipse(14, 3.4) + OPENING;
+const HANDLE = 'M3.6 8A13.4 9.4 0 0 1 30.4 8H28A11 7 0 0 0 6 8Z';
 // The liquid reaches well past the walls, so it still fills the vessel while
 // it tilts. The back layer stands a little higher and shows where the front
 // one has swung away from it.
@@ -50,7 +57,7 @@ export interface VesselMark {
 const PAINT = { accent: FILL, warn: WARN, fail: FAIL };
 
 /**
- * Vessel draws a fill level against the dashed line that means full, with each
+ * Vessel draws a fill level in a bucket that is full at its brim, with each
  * mark a line to read the level against. A `share` of null is a vessel whose
  * size nobody set, drawn open at the top.
  */
@@ -70,6 +77,8 @@ export function Vessel({
   const { stage, still } = useStage();
   const measured = share !== null;
   const level = measured ? heightOf(share) : UNMEASURED;
+  // A vessel of unknown size has walls only up to a little over its liquid.
+  const walls = measured ? 0 : 17;
 
   return (
     <span className="relative block h-[52px] w-[44px] shrink-0">
@@ -85,21 +94,17 @@ export function Vessel({
         style={{ '--liquid-depth': (FLOOR - level).toFixed(2) } as CSSProperties}
       >
         <clipPath id={clip}>
-          <path d={INSIDE} />
+          <path d={BODY_PATH} />
         </clipPath>
-        {/* A tank from the front on two feet, the liquid behind its window. */}
+        <clipPath id={`${clip}-walls`}>
+          <rect x="0" y={walls} width="34" height={40 - walls} />
+        </clipPath>
+        {/* With no brim to fill to, a vessel of unknown size has no rim or handle. */}
         <Part name="tank" layer={1}>
-          <Lit tone="stone" shape={{ x: 8.5, y: 35, width: 5, height: 4.5, rx: 1.5 }} />
-          <Lit tone="stone" shape={{ x: 20.5, y: 35, width: 5, height: 4.5, rx: 1.5 }} />
-          {measured ? (
-            <Lit tone="stone" shape={{ x: 4, y: 0.5, width: 26, height: 37.5, rx: 6 }} />
-          ) : (
-            <>
-              <Lit tone="stone" shape={{ x: 4, y: 15, width: 26, height: 23, rx: 6 }} />
-              <path d="M5.5 13V2M28.5 13V2" fill="none" strokeWidth="1.6" strokeLinecap="round" strokeDasharray="2 3" className="kl-art-place" />
-            </>
-          )}
-          <path d={INSIDE} className="glim-art-fill-deep" />
+          {measured && <path className="kl-vessel-handle glim-art-fill-stone-shade" d={HANDLE} />}
+          <g clipPath={`url(#${clip}-walls)`}>
+            <LitPath tone="stone" d={BODY_PATH} box={[3.5, BRIM, 27, FLOOR - BRIM]} />
+          </g>
         </Part>
         <Part name="liquid" layer={2}>
           <g clipPath={`url(#${clip})`}>
@@ -158,7 +163,12 @@ export function Vessel({
           </g>
         </Part>
         <Part name="brim" layer={3}>
-          {measured && <path d={`M2 ${BRIM}H32`} strokeWidth="1.2" strokeDasharray="2.5 2.5" className="glim-art-stroke-cut" />}
+          {measured && (
+            <>
+              <path className="glim-art-fill-deep" d={OPENING} />
+              <path className="kl-vessel-rim glim-art-fill-stone" d={RIM} fillRule="evenodd" />
+            </>
+          )}
           {marks.map((m) => (
             <path key={m.label} d={`M3 ${heightOf(m.at).toFixed(2)}H31`} stroke={PAINT[m.tone]} strokeWidth="1.6" strokeLinecap="round" />
           ))}

@@ -12,6 +12,7 @@ import { Accounts } from '../../pages/Accounts';
 import { DiskVolumeRow } from '../DiskSpaceTile';
 import { ProgressBar } from '../ProgressBar';
 import { AfterDownload, type AfterDownloadSteps } from './AfterDownload';
+import { EmptyPicture, type EmptyKind } from './emptyArt';
 import { PriorityFlow } from './PriorityFlow';
 import { ReconnectScene } from './ReconnectScene';
 import { TRAVEL, trip } from './scene';
@@ -74,7 +75,17 @@ describe('a vessel', () => {
     await draw(<Vessel share={null} label="Volume" />);
     expect(host.querySelector('[role="progressbar"]')).toBeNull();
     expect(host.querySelector('[role="img"]')!.getAttribute('aria-label')).toBe('Volume');
-    expect(host.querySelector('path[stroke-dasharray="2.5 2.5"]')).toBeNull();
+    expect(host.querySelector('.kl-vessel-rim')).toBeNull();
+    expect(host.querySelector('[stroke-dasharray]')).toBeNull();
+  });
+
+  it('stands as a bucket seen a little from above, with a rim and a handle and no line for full', async () => {
+    await draw(<Vessel share={0.5} label="Used" />);
+    expect(host.querySelector('.kl-vessel-rim')).not.toBeNull();
+    expect(host.querySelector('.kl-vessel-handle')).not.toBeNull();
+    expect(host.querySelector('.kl-vessel-full')).toBeNull();
+    for (const part of host.querySelectorAll('[data-part="tank"] *')) expect(part.getAttribute('stroke')).toBeNull();
+    expect(host.querySelector('[stroke-dasharray]')).toBeNull();
   });
 
   it("keeps its liquid sloshing through the stylesheet's motion dials rather than a loop of its own", async () => {
@@ -116,6 +127,21 @@ describe('a vessel', () => {
         'glim-slosh-pop-drop',
       ]);
     }
+  });
+});
+
+describe('an empty picture', () => {
+  it('stands its thing on nothing that reads as a line under it', async () => {
+    for (const kind of ['downloads', 'collector', 'search', 'router'] as EmptyKind[]) {
+      await draw(<EmptyPicture kind={kind} />);
+      expect(host.querySelector('[data-part="plinth"]')).toBeNull();
+    }
+  });
+
+  it('draws the plug without a cable running along the floor', async () => {
+    await draw(<EmptyPicture kind="plug" />);
+    expect(host.querySelector('[data-kit="plug-body"]')).not.toBeNull();
+    expect(host.querySelector('[data-kit="plug-cable"]')).toBeNull();
   });
 });
 
@@ -175,7 +201,7 @@ describe('a target folder', () => {
 
   it('turns the liquid red once the free space is under the stop floor', async () => {
     await draw(<DiskVolumeRow v={folder(60 * GB)} cfg={floors} />);
-    const liquid = () => host.querySelector('g[clip-path] path')!.getAttribute('fill');
+    const liquid = () => host.querySelector('.glim-slosh-back')!.getAttribute('fill');
     expect(liquid()).toBe('var(--accent)');
     await draw(<DiskVolumeRow v={folder(2 * GB)} cfg={floors} />);
     expect(liquid()).toBe('var(--status-fail-solid)');
@@ -205,10 +231,13 @@ describe('the scene after a download', () => {
     );
   });
 
-  it('turns the thing at a station green once its step is done, with no ring around it', async () => {
+  it('keeps the thing at a station in its own colours and marks a done step with a green check', async () => {
     await draw(<AfterDownload title="After a download" steps={{ ...all, verify: false }} />);
-    expect(station('unpack').querySelector('[data-lit]')!.getAttribute('class')).toBe('kl-art-done');
-    for (const id of ['unpack', 'verify']) expect(station(id).querySelectorAll('circle')).toHaveLength(0);
+    const check = station('unpack').querySelector('[data-lit]')!;
+    expect(check.querySelector('.glim-art-fill-ok')).not.toBeNull();
+    expect(check.querySelector('path.glim-art-stroke-cut')).not.toBeNull();
+    expect(check.querySelector('svg')).toBeNull();
+    expect(station('verify').querySelector('[data-lit]')).toBeNull();
   });
 
   it('lights a station again when its step is switched on', async () => {

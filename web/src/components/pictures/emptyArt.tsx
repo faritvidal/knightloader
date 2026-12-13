@@ -1,5 +1,5 @@
 // The pictures of an empty card, drawn as GlimStone draws its empty pictures:
-// one thing from the front, standing on a flat plinth or on its own feet, and
+// one thing from the front, free with nothing drawn under it, and
 // a yellow mark or two that keep drifting once they have landed. A plus stands
 // where the card's way out is adding something. They sit in the empty state's
 // picture slot (.glim-empty-art) and fill most of it.
@@ -41,8 +41,6 @@ interface Piece {
 interface Drawing {
   /** The thing itself, then whatever stands in front of it. */
   pieces: Piece[];
-  /** Whether the thing stands on its own feet rather than on a plinth. */
-  feet?: boolean;
   /** Where the plus stands, for a card whose way out is adding something. */
   plus?: [number, number];
   mote: [number, number];
@@ -70,8 +68,8 @@ const DRAWINGS: Record<EmptyKind, () => Drawing> = {
   keyboard: () => ({ pieces: [stand('keyboard', 176)], mote: [176, 44] }),
   link: () => ({ pieces: [stand('link', 156)], plus: [168, 26], mote: [30, 40] }),
   log: () => ({ pieces: [stand('sheet', 98)], mote: [158, 34] }),
-  plug: () => ({ pieces: [stand('plug', 176, 96)], mote: [170, 40] }),
-  router: () => ({ pieces: [stand('router', 168)], feet: true, plus: [172, 30], mote: [28, 40] }),
+  plug: () => ({ pieces: [stand('plug', 176, 96, ['plug-body'])], mote: [170, 40] }),
+  router: () => ({ pieces: [stand('router', 168)], plus: [172, 30], mote: [28, 40] }),
   rules: () => ({ pieces: [stand('funnel', 116)], plus: [168, 26], mote: [32, 36] }),
   script: () => ({ pieces: [stand('script', 98)], plus: [160, 28], mote: [40, 32] }),
   search: () => ({
@@ -79,7 +77,7 @@ const DRAWINGS: Record<EmptyKind, () => Drawing> = {
     mote: [36, 30],
   }),
   seed: () => ({ pieces: [stand('sprout', 98)], mote: [158, 36] }),
-  server: () => ({ pieces: [stand('server', 84)], feet: true, plus: [152, 28], mote: [44, 36] }),
+  server: () => ({ pieces: [stand('server', 84)], plus: [152, 28], mote: [44, 36] }),
   vpn: () => ({ pieces: [stand('shield', 104, 100, ['shield-body', 'shield-lock'])], plus: [162, 26], mote: [38, 32] }),
 };
 
@@ -97,15 +95,10 @@ function Plus({ x, y }: { x: number; y: number }) {
 
 /** EmptyPicture is the picture of one kind of empty card. */
 export function EmptyPicture({ kind }: { kind: EmptyKind }) {
-  const { pieces, feet = false, plus, mote } = DRAWINGS[kind]();
+  const { pieces, plus, mote } = DRAWINGS[kind]();
   const [thing, ...front] = pieces;
   return (
     <svg viewBox="0 0 200 150" width="96" className={ART} aria-hidden="true" data-empty={kind}>
-      {!feet && (
-        <Part name="plinth">
-          <rect x={thing.x - thing.width * 0.36} y={FLOOR + 1} width={thing.width * 0.82} height="7" rx="3.5" className="glim-art-fill-stone-shade" />
-        </Part>
-      )}
       <Part name="thing" layer={1}>
         <Kit {...thing} />
       </Part>

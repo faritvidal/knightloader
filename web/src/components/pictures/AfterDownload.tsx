@@ -155,11 +155,7 @@ function Walk({ arrangement, stations, label }: { arrangement: Arrangement; stat
         )}
       </Part>
       <Part name="seal" layer={6}>
-        <g transform={`translate(${endX + 12} ${endY - 13})`} opacity={still ? undefined : 0}>
-          {!still && <animate attributeName="opacity" {...litFrom(walk.stops[finish].arrive, loop)} {...loop.smil} />}
-          <Lit tone="ok" shape={{ cx: 0, cy: 0, r: 7.5 }} />
-          <path d="M-3.5 .2L-1 2.7L3.6 -2.3" fill="none" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="glim-art-stroke-cut" />
-        </g>
+        <Check x={endX} y={endY} size={arrangement.size} at={walk.stops[finish].arrive} loop={loop} still={still} />
       </Part>
 
       <Caption box={arrangement.caption(finish)} className={arrangement.captionClass} name={t('status.done')} on />
@@ -201,13 +197,7 @@ function StationMark({
             <g opacity={s.on ? undefined : 0.35}>
               <Kit name={s.thing.name} only={s.thing.only} x={0} y={0} width={width} />
             </g>
-            {/* Done, the thing turns green, drawn over itself in the settled colours. */}
-            {s.on && (
-              <g data-lit className="kl-art-done" opacity={still ? undefined : 0}>
-                {!still && <animate attributeName="opacity" {...litFrom(arrive, loop)} {...loop.smil} />}
-                <Kit name={s.thing.name} only={s.thing.only} x={0} y={0} width={width} />
-              </g>
-            )}
+            {s.on && <Check x={0} y={0} size={size} at={arrive} loop={loop} still={still} />}
           </g>
         </g>
       </Part>
@@ -250,6 +240,18 @@ function Caption({ box, className, name, on }: { box: Box; className: string; na
         {!on && <span>{t('settings.modules.off')}</span>}
       </div>
     </foreignObject>
+  );
+}
+
+/** Check is the small green seal on a thing's upper right that says its step is done. */
+function Check({ x, y, size, at, loop, still }: { x: number; y: number; size: number; at: number; loop: Loop; still: boolean }) {
+  const k = size / 46;
+  return (
+    <g data-lit transform={`translate(${x + 12 * k} ${y - 13 * k}) scale(${k})`} opacity={still ? undefined : 0}>
+      {!still && <animate attributeName="opacity" {...litFrom(at, loop)} {...loop.smil} />}
+      <Lit tone="ok" shape={{ cx: 0, cy: 0, r: 7.5 }} />
+      <path d="M-3.5 .2L-1 2.7L3.6 -2.3" fill="none" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="glim-art-stroke-cut" />
+    </g>
   );
 }
 
