@@ -66,7 +66,7 @@ const DRAWINGS: Record<EmptyKind, () => Drawing> = {
   feed: () => ({ pieces: [stand('feed', 118)], plus: [166, 24], mote: [34, 30] }),
   folder: () => ({ pieces: [stand('folder', 160)], mote: [178, 30] }),
   keyboard: () => ({ pieces: [stand('keyboard', 176)], mote: [176, 44] }),
-  link: () => ({ pieces: [stand('link', 156)], plus: [168, 26], mote: [30, 40] }),
+  link: () => ({ pieces: [stand('link', 128)], plus: [168, 26], mote: [30, 40] }),
   log: () => ({ pieces: [stand('sheet', 98)], mote: [158, 34] }),
   plug: () => ({ pieces: [stand('plug', 176, 96, ['plug-body'])], mote: [170, 40] }),
   router: () => ({ pieces: [stand('router', 168)], plus: [172, 30], mote: [28, 40] }),
