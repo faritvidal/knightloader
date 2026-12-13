@@ -151,7 +151,7 @@ export function RuleSwitch({
         const state = off || rule.skipped ? 'off' : takes(i) ? 'takes' : 'passed';
         return (
           <g key={i} data-part={`rule-${i + 1}`} data-rule={i} data-state={unasked ? 'unasked' : state} opacity={unasked ? 0.45 : undefined} className={`glim-row glim-art-l${Math.min(2 + i, 5)}`}>
-            <Stop y={stopAt(i)} state={state} face={numbered(i + 1)} at={walk.stops[i + 1]?.arrive ?? 1} loop={loop} still={still} />
+            <Stop y={stopAt(i)} state={state} mark="rule" face={numbered(i + 1)} at={walk.stops[i + 1]?.arrive ?? 1} loop={loop} still={still} />
             <Name
               x={NAMES}
               y={stopAt(i)}
