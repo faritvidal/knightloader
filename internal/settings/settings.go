@@ -564,6 +564,10 @@ type Settings struct {
 	// Empty, the default, leaves every .nzb to TorBox, Premiumize.me or
 	// Deepbrid. No omitempty, see CrawlInclude.
 	UsenetServers []UsenetServer `json:"usenetServers"`
+	// UsenetIndexers are the Newznab indexers the link collector searches,
+	// see settings_usenet.go. The API keys are sealed in accounts.Store. No
+	// omitempty, see CrawlInclude.
+	UsenetIndexers []UsenetIndexer `json:"usenetIndexers"`
 
 	// Reconnect gets the box a new public address when a hoster's free-user limit
 	// is keyed to the one it has. Off by default: it runs a program or talks to

@@ -29,10 +29,11 @@ import { Dropdown } from './Dropdown';
 import { PathInput } from './FolderPicker';
 import { AnchoredPanel } from './AnchoredPanel';
 import { LinkIntakeButtons } from './LinkIntakeButtons';
+import { IndexerSearchDialog, useIndexerNames } from './IndexerSearch';
 import { Tabs } from './Tabs';
 import { Button, Field, IconBadge, SectionTitle, TextArea, TextInput, ToggleRow } from './ui';
 import { SettingRow } from '../pages/settings/controls';
-import { IconAdd, IconCollector, IconFolder, IconGear } from '../lib/icons';
+import { IconAdd, IconCollector, IconFolder, IconGear, IconGlobe } from '../lib/icons';
 
 // The same number JD keeps.
 const DESTINATION_HISTORY_MAX = 25;
@@ -109,6 +110,8 @@ export function AddLinksForm({
   const [shake, setShake] = useState(0);
 
   const [optionsOpen, setOptionsOpen] = useState(false);
+  const [searching, setSearching] = useState(false);
+  const indexers = useIndexerNames();
   const closeOptions = useCallback(() => setOptionsOpen(false), []);
   const optionsAnchor = useRef<HTMLSpanElement>(null);
   const [recent, setRecent] = useUIState<string[]>(DESTINATION_HISTORY_KEY, []);
@@ -250,6 +253,17 @@ export function AddLinksForm({
       </span>
       <LinkIntakeButtons hue={1} />
       <div className="ms-auto flex flex-wrap items-center justify-end gap-3">
+        {indexers.length > 0 && (
+          <IconBadge
+            labelled
+            icon={<IconGlobe width={16} height={16} />}
+            hue={2}
+            title={t('indexerSearch.open')}
+            aria-label={t('indexerSearch.open')}
+            aria-haspopup="dialog"
+            onClick={() => setSearching(true)}
+          />
+        )}
         <IconBadge
           labelled
           icon={<IconFolder width={16} height={16} />}
@@ -396,6 +410,7 @@ export function AddLinksForm({
       </div>
 
       {optionsWindow}
+      {searching && <IndexerSearchDialog pkg={pkg} hue={2} onClose={() => setSearching(false)} />}
     </div>
   );
 }

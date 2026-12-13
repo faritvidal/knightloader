@@ -1523,7 +1523,8 @@
       "subs.kind.mediathek",
       "subs.mtQuality.hd",
       "subs.sponsorBlockCard",
-      "settings.picker.hex"
+      "settings.picker.hex",
+      "indexerSearch.cat.tv"
     ],
     "lt": [
       "addDownload.placeholder",

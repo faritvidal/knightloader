@@ -64,6 +64,10 @@ var groupRoutes = map[string]bool{
 	"POST /api/containers/phone":     true,
 	"POST /api/torrents/parse/phone": true,
 	"POST /api/torrents":             true,
+	// The indexer search of the link collector. A result is named by its
+	// id, so the links with the indexers' keys never leave the instance.
+	"GET /api/usenet/search":      true,
+	"POST /api/usenet/search/add": true,
 
 	// What became of links that did not make the list: the ones a filter
 	// rule, a banned tracker or the history rejected, which the phone reads

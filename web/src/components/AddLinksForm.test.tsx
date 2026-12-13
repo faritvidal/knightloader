@@ -52,6 +52,7 @@ beforeEach(() => {
         return reply([{ id: 't1', url: 'https://example.com/a.bin', status: 'collected' }]);
       }
       if (url.startsWith('/api/uistate')) return reply({});
+      if (url.startsWith('/api/usenet/search')) return reply({ indexers: [], results: [], failures: [] });
       if (url === '/api/queue/priorities') return reply([{ id: 'highest', value: 2 }]);
       if (url === '/api/settings') return reply({ categories: [{ id: 'filme', name: 'Movies' }] });
       return reply([]);

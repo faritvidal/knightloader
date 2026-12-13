@@ -347,6 +347,33 @@ While an `.nzb` waits for an account or is being fetched by a service, the
 status strip counts it under Usenet. One the service gives up on is listed
 with the links that were not added, together with the service's reason.
 
+### Searching your indexers
+
+KnightLoader can search your Newznab indexers itself, so you do not have to
+open the indexer's site to find an `.nzb`. Add each one under Accounts, Usenet
+indexers: a name, the API address and your API key. The address is the one
+Sonarr asks for, such as `https://api.nzbgeek.info`, and `/api` is added when
+it is missing. A feed from Prowlarr works too, with the address Prowlarr shows
+for it, such as `http://prowlarr:9696/1/api`. The key is stored encrypted on
+the instance and never shown again, and it stays with the address it was saved
+for: change the address and you enter the key again. "Test indexer" asks the
+indexer what it can do, which checks the address and the key with one call.
+
+With at least one indexer switched on, the link collector's card has a
+**Search indexers** button, and the Add links screen of the phone app has the
+same search. It asks every switched-on indexer at once, each for at most 15
+seconds, and lists what they found newest first, with the indexer, the size,
+the date and, where the indexer counts them, the grabs. TV and Movies use the
+indexers' TV and movie search, Music and Books their standard categories. An
+indexer that does not answer or refuses the search is named above the results
+with its reason, and the others' results are shown all the same.
+
+**Add** fetches the result's `.nzb` from the indexer and hands it on like an
+uploaded one: to your own Usenet servers or the first debrid account that
+takes it, with the package name from the add form. The links of the results
+carry your API key, so they never leave the instance. The browser and the app
+only see an id, which stays valid for an hour; after that, search again.
+
 ## Seedboxes (FTP, SFTP, WebDAV)
 
 A seedbox is a rented server that downloads torrents for you, and KnightLoader

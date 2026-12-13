@@ -146,6 +146,7 @@ const modules = {
   },
   '../components/TaskEdit': {},
   '../components/AddFileSection': { AddFileSection: 'AddFileSection' },
+  '../components/IndexerSearchSection': { IndexerSearchSection: 'IndexerSearchSection' },
   '../components/IconBadge': { Connect: 'Connect', Cross: 'Cross', Plus: 'Plus' },
   '../components/InfoTip': { InfoTip: 'InfoTip' },
   '../components/Moving': { Arrive: 'Arrive' },
