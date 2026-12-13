@@ -203,6 +203,8 @@ export const et: Dict = {
   'captcha.passwordWrong': 'See parool ei avanud kausta. Proovi mõnda teist.',
   'captcha.passwordHint': 'Kausta parool on sageli ka arhiivi parool, seega kasutab KnightLoader seda ka failide lahtipakkimiseks.',
   'captcha.passwordLabel': 'Kausta parool',
+  'captcha.browserFor': '{host} tahab veenduda, et lehte avab inimene.',
+  'captcha.browserPhone': 'Rakendus ei saa KnightLoaderi brauserit näidata. Ava veebiliides, et kontroll seal läbida.',
   'captcha.clickCount': 'Märgitud punkte: {n}',
   'captcha.clickClear': 'Tühjenda punktid',
   'captcha.widgetHint': 'Lahenda allolev ülesanne. Kui oled valmis, läheb edasi iseenesest.',

@@ -260,6 +260,8 @@ export const en = {
   'captcha.passwordWrong': 'That password did not open the folder. Try another one.',
   'captcha.passwordHint': 'Folder passwords are often the archive password as well, so KnightLoader also uses this one to unpack the files.',
   'captcha.passwordLabel': 'Folder password',
+  'captcha.browserFor': '{host} wants to make sure a person is opening the page.',
+  'captcha.browserPhone': 'The app cannot show KnightLoader’s browser. Open the web interface to get past the check there.',
   'captcha.clickCount': '{n} point(s) marked',
   'captcha.clickClear': 'Clear points',
   'captcha.widgetHint': 'Solve the challenge below. It continues on its own once you do.',

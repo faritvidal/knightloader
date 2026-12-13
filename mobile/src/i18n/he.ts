@@ -203,6 +203,8 @@ export const he: Dict = {
   'captcha.passwordWrong': 'הסיסמה הזו לא פתחה את התיקייה. נסו סיסמה אחרת.',
   'captcha.passwordHint': 'סיסמת תיקייה היא לעיתים קרובות גם סיסמת הארכיון, ולכן KnightLoader משתמש בה גם לחילוץ הקבצים.',
   'captcha.passwordLabel': 'סיסמת התיקייה',
+  'captcha.browserFor': '{host} רוצה לוודא שאדם הוא שפותח את הדף.',
+  'captcha.browserPhone': 'האפליקציה לא יכולה להציג את הדפדפן של KnightLoader. פתח את ממשק האינטרנט כדי לעבור שם את הבדיקה.',
   'captcha.clickCount': '{n} נקודות מסומנות',
   'captcha.clickClear': 'נקה נקודות',
   'captcha.widgetHint': 'פתור את האתגר שלמטה. זה ממשיך מעצמו ברגע שתעשה זאת.',

@@ -203,6 +203,8 @@ export const id: Dict = {
   'captcha.passwordWrong': 'Kata sandi itu tidak membuka folder. Coba yang lain.',
   'captcha.passwordHint': 'Kata sandi folder sering juga menjadi kata sandi arsip, jadi KnightLoader juga memakainya untuk mengekstrak file.',
   'captcha.passwordLabel': 'Kata sandi folder',
+  'captcha.browserFor': '{host} ingin memastikan bahwa manusia yang membuka halaman ini.',
+  'captcha.browserPhone': 'Aplikasi tidak dapat menampilkan browser KnightLoader. Buka antarmuka web untuk melewati pemeriksaan di sana.',
   'captcha.clickCount': '{n} titik ditandai',
   'captcha.clickClear': 'Hapus titik',
   'captcha.widgetHint': 'Selesaikan tantangan di bawah. Begitu selesai, prosesnya lanjut sendiri.',

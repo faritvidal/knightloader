@@ -203,6 +203,8 @@ export const sr: Dict = {
   'captcha.passwordWrong': 'Та лозинка није отворила фасциклу. Пробај другу.',
   'captcha.passwordHint': 'Лозинка фасцикле је често и лозинка архиве, па је KnightLoader користи и за распакивање датотека.',
   'captcha.passwordLabel': 'Лозинка фасцикле',
+  'captcha.browserFor': '{host} жели да се увери да страницу отвара човек.',
+  'captcha.browserPhone': 'Апликација не може да прикаже прегледач KnightLoader-а. Отворите веб интерфејс да бисте тамо прошли проверу.',
   'captcha.clickCount': 'Означених тачака: {n}',
   'captcha.clickClear': 'Обриши тачке',
   'captcha.widgetHint': 'Реши задатак испод. Чим то урадиш, наставља се само.',

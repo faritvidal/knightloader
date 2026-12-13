@@ -203,6 +203,8 @@ export const pt: Dict = {
   'captcha.passwordWrong': 'Essa senha não abriu a pasta. Tente outra.',
   'captcha.passwordHint': 'A senha de uma pasta costuma ser também a do arquivo compactado, então o KnightLoader também a usa para extrair os arquivos.',
   'captcha.passwordLabel': 'Senha da pasta',
+  'captcha.browserFor': '{host} quer garantir que uma pessoa está abrindo a página.',
+  'captcha.browserPhone': 'O app não consegue mostrar o navegador do KnightLoader. Abra a interface web para passar pela verificação lá.',
   'captcha.clickCount': '{n} ponto(s) marcado(s)',
   'captcha.clickClear': 'Limpar pontos',
   'captcha.widgetHint': 'Resolve o desafio abaixo. Continua sozinho assim que o fizeres.',

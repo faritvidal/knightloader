@@ -2,9 +2,13 @@ package app
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"fmt"
 	"log"
+	"net/url"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/junkerderprovinz/knightloader/internal/captcha"
@@ -12,6 +16,7 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/core"
 	"github.com/junkerderprovinz/knightloader/internal/hoster"
 	"github.com/junkerderprovinz/knightloader/internal/protector"
+	"github.com/junkerderprovinz/knightloader/internal/sitelogin"
 )
 
 // protectorBudget bounds one protected page, captcha and password prompts
@@ -43,6 +48,9 @@ func (a *App) protector() *protector.Opener {
 		o.Passwords = func() []string { return slices.Clone(a.Settings.Get().ArchivePasswords) }
 		if container.CanOpenDLC() {
 			o.OpenDLC = container.OpenDLC
+		}
+		o.Browse = func(ctx context.Context, host, raw string, ready func(string) bool) (protector.Browsed, func(), error) {
+			return a.browsePage(ctx, a.SignInBrowser(), host, raw, ready)
 		}
 		a.protectors = o
 	})
@@ -100,4 +108,110 @@ func protectorRefusal(err error) (code, reason string) {
 		return "protectorEmpty", "the folder holds no links"
 	}
 	return "protectorUnreadable", "KnightLoader cannot read this page, and no JDownloader backend is set up to open it"
+}
+
+// protectorSite is the sign-in browser's site id for a protected page.
+const protectorSite = "protector"
+
+// browseEvery is how often a page in the sign-in browser is read while a
+// person works through its browser check.
+var browseEvery = 2 * time.Second
+
+// pageWindow is what a protected page needs of the sign-in browser.
+type pageWindow interface {
+	Available() bool
+	Evaluate(ctx context.Context, siteID, expr string) (json.RawMessage, error)
+	OpenSite() string
+	Close(ctx context.Context) string
+}
+
+// browsePage asks the person to open raw in the sign-in browser from the web
+// interface and reads the page until ready holds. The links are read from
+// inside that browser, since the clearance a browser check grants holds for
+// that browser alone. Without a browser the page goes to the JDownloader
+// backend instead.
+func (a *App) browsePage(ctx context.Context, w pageWindow, host, raw string, ready func(string) bool) (protector.Browsed, func(), error) {
+	if !w.Available() {
+		return protector.Browsed{}, nil, protector.ErrHandOver
+	}
+	a.browsing.Store(&raw)
+	askCtx, cancel := context.WithCancel(ctx)
+	asked := make(chan error, 1)
+	a.ensureCaptchaPoller()
+	go func() {
+		_, err := a.captchaStateFor().asks.Ask(askCtx, captcha.Challenge{
+			Host:    host,
+			Kind:    captcha.KindBrowser,
+			Payload: &captcha.BrowserPayload{Site: protectorSite, URL: raw},
+		})
+		asked <- err
+	}()
+	done := func() {
+		cancel()
+		if w.OpenSite() == protectorSite {
+			w.Close(a.ctx)
+		}
+		a.browsing.Store(nil)
+	}
+
+	tick := time.NewTicker(browseEvery)
+	defer tick.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			done()
+			return protector.Browsed{}, nil, ctx.Err()
+		case <-asked:
+			done()
+			return protector.Browsed{}, nil, protector.ErrCaptcha
+		case <-tick.C:
+		}
+		var shown string
+		v, err := w.Evaluate(ctx, protectorSite, "location.href + '\\n' + document.documentElement.outerHTML")
+		if err != nil || json.Unmarshal(v, &shown) != nil {
+			continue
+		}
+		at, html, _ := strings.Cut(shown, "\n")
+		u, err := url.Parse(at)
+		if err != nil || !ready(html) {
+			continue
+		}
+		fetch := func(ctx context.Context, raw string) ([]byte, error) {
+			return fetchInPage(ctx, w, raw)
+		}
+		return protector.Browsed{URL: u, HTML: html, Fetch: fetch}, done, nil
+	}
+}
+
+// fetchInPage fetches raw from inside the page in the sign-in browser, with
+// that browser's cookies and its address on the network.
+func fetchInPage(ctx context.Context, w pageWindow, raw string) ([]byte, error) {
+	at, _ := json.Marshal(raw)
+	expr := fmt.Sprintf(`fetch(%s, {credentials: 'include'}).then(r => {
+		if (!r.ok) throw new Error('the page answered ' + r.status);
+		return r.text();
+	})`, at)
+	v, err := w.Evaluate(ctx, protectorSite, expr)
+	if err != nil {
+		return nil, err
+	}
+	var text string
+	if err := json.Unmarshal(v, &text); err != nil {
+		return nil, err
+	}
+	return []byte(text), nil
+}
+
+// browsedSite is the sign-in browser's site for the protected page waiting
+// to be brought up, if there is one.
+func (a *App) browsedSite() (sitelogin.Site, bool) {
+	raw := a.browsing.Load()
+	if raw == nil {
+		return sitelogin.Site{}, false
+	}
+	u, err := url.Parse(*raw)
+	if err != nil {
+		return sitelogin.Site{}, false
+	}
+	return sitelogin.Hoster(protectorSite, protector.Host(*raw), u.Hostname(), *raw, protector.Domains(*raw)), true
 }

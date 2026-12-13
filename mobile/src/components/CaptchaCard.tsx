@@ -85,7 +85,9 @@ export function CaptchaCard({
       ? password.folder
         ? t('captcha.passwordFor', { host: challenge.host || '?', folder: password.folder })
         : t('captcha.passwordForUnnamed', { host: challenge.host || '?' })
-      : challenge.prompt || (runs ? vendorName : '');
+      : kind === 'browser'
+        ? t('captcha.browserFor', { host: challenge.host || '?' })
+        : challenge.prompt || (runs ? vendorName : '');
   const left = secondsLeft(challenge, now);
   // A widget the page cannot run is as far out of reach as an unknown kind.
   const unshown = kind === 'unsupported' || (kind === 'widget' && !runs);
@@ -228,6 +230,8 @@ export function CaptchaCard({
       {unshown && (
         <Text style={[styles.body, { color: c.text }]}>{t('captcha.unsupported', { vendor: unshownName || '?' })}</Text>
       )}
+
+      {kind === 'browser' && <Text style={[styles.body, { color: c.text }]}>{t('captcha.browserPhone')}</Text>}
 
       {error !== '' && <Text style={[styles.error, { color: c.statusFailText }]}>{error}</Text>}
 

@@ -203,6 +203,8 @@ export const ko: Dict = {
   'captcha.passwordWrong': '이 비밀번호로는 폴더가 열리지 않았습니다. 다른 비밀번호를 입력해 보세요.',
   'captcha.passwordHint': '폴더 비밀번호는 압축 파일 비밀번호와 같은 경우가 많아서 KnightLoader는 파일 압축 해제에도 이 비밀번호를 사용합니다.',
   'captcha.passwordLabel': '폴더 비밀번호',
+  'captcha.browserFor': '{host}에서 사람이 페이지를 여는지 확인하려고 합니다.',
+  'captcha.browserPhone': '앱에서는 KnightLoader의 브라우저를 표시할 수 없습니다. 웹 인터페이스를 열어 거기서 확인을 통과하세요.',
   'captcha.clickCount': '표시된 지점: {n}개',
   'captcha.clickClear': '지점 지우기',
   'captcha.widgetHint': '아래 문제를 풀어 주세요. 풀면 자동으로 계속됩니다.',

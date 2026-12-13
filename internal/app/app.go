@@ -609,6 +609,9 @@ type App struct {
 	// pages (app_protector.go).
 	protectorOnce sync.Once
 	protectors    *protector.Opener
+	// browsing is the protected page the sign-in browser opens, while one
+	// waits for a person to bring it up past its browser check.
+	browsing atomic.Pointer[string]
 }
 
 // New opens the app in dataDir without an app key.

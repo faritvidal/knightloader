@@ -203,6 +203,8 @@ export const eu: Dict = {
   'captcha.passwordWrong': 'Pasahitz horrek ez du karpeta ireki. Saiatu beste batekin.',
   'captcha.passwordHint': 'Karpetaren pasahitza artxiboarena ere izan ohi da, beraz KnightLoaderrek fitxategiak deskonprimatzeko ere erabiltzen du.',
   'captcha.passwordLabel': 'Karpetaren pasahitza',
+  'captcha.browserFor': '{host} guneak ziurtatu nahi du pertsona bat ari dela orria irekitzen.',
+  'captcha.browserPhone': 'Aplikazioak ezin du KnightLoaderren nabigatzailea erakutsi. Ireki web interfazea egiaztapena han gainditzeko.',
   'captcha.clickCount': '{n} puntu markatuta',
   'captcha.clickClear': 'Garbitu puntuak',
   'captcha.widgetHint': 'Ebatzi beheko erronka. Hori egindakoan, bere kabuz jarraituko du.',

@@ -203,6 +203,8 @@ export const is: Dict = {
   'captcha.passwordWrong': 'Þetta lykilorð opnaði ekki möppuna. Prófaðu annað.',
   'captcha.passwordHint': 'Lykilorð möppu er oft líka lykilorð safnskrárinnar, svo KnightLoader notar það líka til að afþjappa skrárnar.',
   'captcha.passwordLabel': 'Lykilorð möppu',
+  'captcha.browserFor': '{host} vill ganga úr skugga um að manneskja opni síðuna.',
+  'captcha.browserPhone': 'Forritið getur ekki sýnt vafra KnightLoader. Opnaðu vefviðmótið til að komast í gegnum athugunina þar.',
   'captcha.clickCount': '{n} punktar merktir',
   'captcha.clickClear': 'Hreinsa punkta',
   'captcha.widgetHint': 'Leystu þrautina hér fyrir neðan. Það heldur sjálfkrafa áfram um leið og þú hefur gert það.',

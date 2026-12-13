@@ -13,6 +13,7 @@ import (
 
 	"github.com/junkerderprovinz/knightloader/internal/cnl"
 	"github.com/junkerderprovinz/knightloader/internal/hoster"
+	"github.com/junkerderprovinz/knightloader/internal/httpx"
 )
 
 // filecrypt reads a Filecrypt folder. Past its password and captcha the page
@@ -58,6 +59,9 @@ func (filecrypt) open(ctx context.Context, s *session, u *url.URL, _ string) (Fo
 	}
 	page.RawQuery = ""
 	p, err := s.get(ctx, page.String())
+	if errors.Is(err, httpx.ErrBrowserCheck) && s.o.Browse != nil {
+		return fcBrowse(ctx, s, page.String())
+	}
 	if err != nil {
 		return Folder{}, err
 	}
@@ -321,4 +325,41 @@ func fcFollow(ctx context.Context, s *session, base *url.URL, id string) (string
 		next = to
 	}
 	return "", nil
+}
+
+// fcBrowse has the person bring the folder up in a browser, past the browser
+// check and whatever the folder asks, and reads the links from what that
+// browser shows. Single links are left to the JDownloader backend, since
+// their redirects cannot be read from inside a page.
+func fcBrowse(ctx context.Context, s *session, raw string) (Folder, error) {
+	ready := func(html string) bool {
+		_, ok := fcClickNLoad(html)
+		return ok || fcDLC.MatchString(html)
+	}
+	b, done, err := s.o.Browse(ctx, s.host, raw, ready)
+	if err != nil {
+		return Folder{}, err
+	}
+	defer done()
+	f := Folder{Title: fcTitleOf(b.HTML)}
+	if links, ok := fcClickNLoad(b.HTML); ok {
+		f.Links = links
+		return f, nil
+	}
+	m := fcDLC.FindStringSubmatch(b.HTML)
+	if m == nil || s.o.OpenDLC == nil {
+		return f, fmt.Errorf("%w: the folder offers neither Click'n'Load nor a DLC KnightLoader can open", ErrHandOver)
+	}
+	u, err := b.URL.Parse("/DLC/" + url.PathEscape(m[1]) + ".dlc")
+	if err != nil {
+		return f, err
+	}
+	data, err := b.Fetch(ctx, u.String())
+	if err != nil {
+		return f, fmt.Errorf("%w: %w", ErrHandOver, err)
+	}
+	if f.Links, err = s.o.OpenDLC(ctx, data); err != nil {
+		return f, fmt.Errorf("%w: %w", ErrHandOver, err)
+	}
+	return f, nil
 }

@@ -203,6 +203,8 @@ export const gl: Dict = {
   'captcha.passwordWrong': 'Ese contrasinal non abriu o cartafol. Proba con outro.',
   'captcha.passwordHint': 'O contrasinal dun cartafol adoita ser tamén o do arquivo, así que KnightLoader tamén o usa para descomprimir os ficheiros.',
   'captcha.passwordLabel': 'Contrasinal do cartafol',
+  'captcha.browserFor': '{host} quere asegurarse de que é unha persoa quen abre a páxina.',
+  'captcha.browserPhone': 'A aplicación non pode amosar o navegador de KnightLoader. Abre a interface web para superar alí a comprobación.',
   'captcha.clickCount': '{n} punto(s) marcado(s)',
   'captcha.clickClear': 'Limpar puntos',
   'captcha.widgetHint': 'Resolve o reto de abaixo. Continúa só en canto o fagas.',

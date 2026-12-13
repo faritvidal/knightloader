@@ -203,6 +203,8 @@ export const ro: Dict = {
   'captcha.passwordWrong': 'Parola aceasta nu a deschis folderul. Încearcă alta.',
   'captcha.passwordHint': 'Parola unui folder este adesea și parola arhivei, așa că KnightLoader o folosește și la dezarhivarea fișierelor.',
   'captcha.passwordLabel': 'Parola folderului',
+  'captcha.browserFor': '{host} vrea să se asigure că pagina este deschisă de o persoană.',
+  'captcha.browserPhone': 'Aplicația nu poate afișa browserul KnightLoader. Deschide interfața web ca să treci acolo de verificare.',
   'captcha.clickCount': 'Puncte marcate: {n}',
   'captcha.clickClear': 'Șterge punctele',
   'captcha.widgetHint': 'Rezolvă provocarea de mai jos. Continuă singură imediat ce ai făcut-o.',

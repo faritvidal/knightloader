@@ -203,6 +203,8 @@ export const ca: Dict = {
   'captcha.passwordWrong': 'Aquesta contrasenya no ha obert la carpeta. Prova\'n una altra.',
   'captcha.passwordHint': 'La contrasenya d\'una carpeta sovint també és la de l\'arxiu, així que KnightLoader també la fa servir per descomprimir els fitxers.',
   'captcha.passwordLabel': 'Contrasenya de la carpeta',
+  'captcha.browserFor': '{host} vol assegurar-se que és una persona qui obre la pàgina.',
+  'captcha.browserPhone': 'L’aplicació no pot mostrar el navegador de KnightLoader. Obre la interfície web per superar-hi la comprovació.',
   'captcha.clickCount': '{n} punt(s) marcat(s)',
   'captcha.clickClear': 'Neteja els punts',
   'captcha.widgetHint': 'Resol el repte de sota. Continuarà tot sol quan ho facis.',

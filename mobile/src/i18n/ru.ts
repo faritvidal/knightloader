@@ -203,6 +203,8 @@ export const ru: Dict = {
   'captcha.passwordWrong': 'Этот пароль не открыл папку. Попробуй другой.',
   'captcha.passwordHint': 'Пароль папки часто совпадает с паролем архива, поэтому KnightLoader использует его и для распаковки файлов.',
   'captcha.passwordLabel': 'Пароль папки',
+  'captcha.browserFor': '{host} хочет убедиться, что страницу открывает человек.',
+  'captcha.browserPhone': 'Приложение не может показать браузер KnightLoader. Откройте веб-интерфейс, чтобы пройти проверку там.',
   'captcha.clickCount': 'Отмечено точек: {n}',
   'captcha.clickClear': 'Очистить точки',
   'captcha.widgetHint': 'Решите задание ниже. Как только вы это сделаете, всё продолжится само.',

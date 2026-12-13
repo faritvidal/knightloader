@@ -203,6 +203,8 @@ export const hu: Dict = {
   'captcha.passwordWrong': 'Ez a jelszó nem nyitotta meg a mappát. Próbálj meg egy másikat.',
   'captcha.passwordHint': 'A mappa jelszava gyakran az archívumé is, ezért a KnightLoader a fájlok kicsomagolásához is ezt használja.',
   'captcha.passwordLabel': 'Mappajelszó',
+  'captcha.browserFor': 'A(z) {host} meg akar győződni róla, hogy ember nyitja meg az oldalt.',
+  'captcha.browserPhone': 'Az alkalmazás nem tudja megjeleníteni a KnightLoader böngészőjét. Nyisd meg a webes felületet, és ott juss túl az ellenőrzésen.',
   'captcha.clickCount': 'Megjelölt pontok: {n}',
   'captcha.clickClear': 'Pontok törlése',
   'captcha.widgetHint': 'Oldd meg az alábbi feladványt. Ha megvan, magától folytatódik.',

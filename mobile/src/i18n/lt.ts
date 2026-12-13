@@ -203,6 +203,8 @@ export const lt: Dict = {
   'captcha.passwordWrong': 'Šis slaptažodis neatidarė aplanko. Pabandyk kitą.',
   'captcha.passwordHint': 'Aplanko slaptažodis dažnai būna ir archyvo slaptažodis, todėl KnightLoader jį naudoja ir failams išpakuoti.',
   'captcha.passwordLabel': 'Aplanko slaptažodis',
+  'captcha.browserFor': '{host} nori įsitikinti, kad puslapį atidaro žmogus.',
+  'captcha.browserPhone': 'Programėlė negali parodyti KnightLoader naršyklės. Atidarykite žiniatinklio sąsają, kad ten įveiktumėte patikrą.',
   'captcha.clickCount': 'Pažymėta taškų: {n}',
   'captcha.clickClear': 'Išvalyti taškus',
   'captcha.widgetHint': 'Išspręsk užduotį žemiau. Kai tai padarysi, viskas tęsis savaime.',

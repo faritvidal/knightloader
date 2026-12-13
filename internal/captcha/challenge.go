@@ -37,7 +37,18 @@ const (
 	// KindPassword is the password of a folder behind a link protector,
 	// asked of a person only. Payload is *PasswordPayload.
 	KindPassword Kind = "password"
+	// KindBrowser is a page behind a browser check that a person works
+	// through in KnightLoader's own browser, which only the web interface
+	// shows. Payload is *BrowserPayload.
+	KindBrowser Kind = "browser"
 )
+
+// BrowserPayload is Challenge.Payload for KindBrowser.
+type BrowserPayload struct {
+	// Site is the sign-in browser site the page opens as.
+	Site string `json:"site"`
+	URL  string `json:"url"`
+}
 
 // PasswordPayload is Challenge.Payload for KindPassword.
 type PasswordPayload struct {

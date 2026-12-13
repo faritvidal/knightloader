@@ -203,6 +203,8 @@ export const ar: Dict = {
   'captcha.passwordWrong': 'لم تفتح كلمة المرور هذه المجلد. جرّب كلمة أخرى.',
   'captcha.passwordHint': 'كلمة مرور المجلد غالبًا هي كلمة مرور الأرشيف أيضًا، لذلك يستخدمها KnightLoader أيضًا لفك ضغط الملفات.',
   'captcha.passwordLabel': 'كلمة مرور المجلد',
+  'captcha.browserFor': 'يريد {host} التأكد من أن شخصًا حقيقيًا يفتح الصفحة.',
+  'captcha.browserPhone': 'لا يستطيع التطبيق عرض متصفح KnightLoader. افتح واجهة الويب لتجتاز الفحص هناك.',
   'captcha.clickCount': 'عدد النقاط المحددة: {n}',
   'captcha.clickClear': 'مسح النقاط',
   'captcha.widgetHint': 'حُلّ التحدي أدناه. سيتابع من تلقاء نفسه بمجرد أن تفعل.',

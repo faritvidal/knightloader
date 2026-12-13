@@ -52,7 +52,10 @@ const INTEGRATIONS = ['/settings/integrations'];
 export const RELEASES: Release[] = [
   {
     version: '3.1.4',
-    changes: [{ id: 'link-protectors', text: 'whatsnew.change.linkProtectors' }],
+    changes: [
+      { id: 'link-protectors', text: 'whatsnew.change.linkProtectors' },
+      { id: 'protector-browser', text: 'whatsnew.change.protectorBrowser' },
+    ],
   },
   {
     version: '3.1.0',

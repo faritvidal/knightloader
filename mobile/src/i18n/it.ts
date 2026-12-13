@@ -203,6 +203,8 @@ export const it: Dict = {
   'captcha.passwordWrong': 'Questa password non ha aperto la cartella. Provane un\'altra.',
   'captcha.passwordHint': 'La password di una cartella spesso è anche quella dell\'archivio, quindi KnightLoader la usa anche per estrarre i file.',
   'captcha.passwordLabel': 'Password della cartella',
+  'captcha.browserFor': '{host} vuole assicurarsi che sia una persona ad aprire la pagina.',
+  'captcha.browserPhone': 'L’app non può mostrare il browser di KnightLoader. Apri l’interfaccia web per superare lì il controllo.',
   'captcha.clickCount': 'Punti segnati: {n}',
   'captcha.clickClear': 'Cancella punti',
   'captcha.widgetHint': 'Risolvi la verifica qui sotto. Appena l’hai fatto, si prosegue da solo.',

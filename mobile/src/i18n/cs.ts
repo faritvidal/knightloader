@@ -203,6 +203,8 @@ export const cs: Dict = {
   'captcha.passwordWrong': 'Toto heslo složku neotevřelo. Zkus jiné.',
   'captcha.passwordHint': 'Heslo ke složce bývá často i heslem k archivu, proto ho KnightLoader použije i k rozbalení souborů.',
   'captcha.passwordLabel': 'Heslo ke složce',
+  'captcha.browserFor': '{host} si chce ověřit, že stránku otevírá člověk.',
+  'captcha.browserPhone': 'Aplikace nedokáže zobrazit prohlížeč KnightLoaderu. Otevřete webové rozhraní a projděte kontrolou tam.',
   'captcha.clickCount': 'Označeno bodů: {n}',
   'captcha.clickClear': 'Vymazat body',
   'captcha.widgetHint': 'Vyřeš úlohu níže. Jakmile to uděláš, pokračuje se samo.',

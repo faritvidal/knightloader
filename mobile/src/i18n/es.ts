@@ -203,6 +203,8 @@ export const es: Dict = {
   'captcha.passwordWrong': 'Esa contraseña no abrió la carpeta. Prueba con otra.',
   'captcha.passwordHint': 'La contraseña de una carpeta suele ser también la del archivo, así que KnightLoader también la usa para descomprimir los ficheros.',
   'captcha.passwordLabel': 'Contraseña de la carpeta',
+  'captcha.browserFor': '{host} quiere asegurarse de que una persona abre la página.',
+  'captcha.browserPhone': 'La aplicación no puede mostrar el navegador de KnightLoader. Abre la interfaz web para superar allí la comprobación.',
   'captcha.clickCount': '{n} punto(s) marcado(s)',
   'captcha.clickClear': 'Borrar puntos',
   'captcha.widgetHint': 'Resuelve el desafío de abajo. Todo continúa solo en cuanto lo hagas.',

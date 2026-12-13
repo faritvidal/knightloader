@@ -203,6 +203,8 @@ export const pl: Dict = {
   'captcha.passwordWrong': 'To hasło nie otworzyło folderu. Spróbuj innego.',
   'captcha.passwordHint': 'Hasło do folderu często jest też hasłem do archiwum, więc KnightLoader używa go także do rozpakowania plików.',
   'captcha.passwordLabel': 'Hasło do folderu',
+  'captcha.browserFor': '{host} chce się upewnić, że stronę otwiera człowiek.',
+  'captcha.browserPhone': 'Aplikacja nie może pokazać przeglądarki KnightLoadera. Otwórz interfejs webowy, aby tam przejść sprawdzanie.',
   'captcha.clickCount': 'Zaznaczonych punktów: {n}',
   'captcha.clickClear': 'Wyczyść punkty',
   'captcha.widgetHint': 'Rozwiąż zadanie poniżej. Gdy to zrobisz, wszystko pójdzie dalej samo.',

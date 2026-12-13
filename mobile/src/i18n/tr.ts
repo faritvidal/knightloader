@@ -203,6 +203,8 @@ export const tr: Dict = {
   'captcha.passwordWrong': 'Bu parola klasörü açmadı. Başka bir parola dene.',
   'captcha.passwordHint': 'Klasör parolası çoğu zaman arşivin parolasıdır da, bu yüzden KnightLoader dosyaları açarken de bu parolayı kullanır.',
   'captcha.passwordLabel': 'Klasör parolası',
+  'captcha.browserFor': '{host}, sayfayı bir insanın açtığından emin olmak istiyor.',
+  'captcha.browserPhone': 'Uygulama KnightLoader’ın tarayıcısını gösteremez. Denetimi geçmek için web arayüzünü açın.',
   'captcha.clickCount': 'İşaretlenen nokta sayısı: {n}',
   'captcha.clickClear': 'Noktaları temizle',
   'captcha.widgetHint': 'Aşağıdaki doğrulamayı çöz. Çözdüğünde kendiliğinden devam eder.',

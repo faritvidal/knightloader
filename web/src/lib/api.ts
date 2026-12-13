@@ -3256,7 +3256,7 @@ export async function removeHosterLogin(host: string): Promise<void> {
 // download can continue. CaptchaChallenge mirrors captcha.Challenge and
 // CaptchaResolution mirrors app.CaptchaResolution.
 
-export type CaptchaKind = 'image' | 'click' | 'widget' | 'unsupported' | 'password';
+export type CaptchaKind = 'image' | 'click' | 'widget' | 'unsupported' | 'password' | 'browser';
 
 /** The payload for 'image' and 'click'; the kind alone decides between a
  *  text box and a click surface. */
@@ -3287,6 +3287,12 @@ export interface CaptchaPasswordPayload {
   wrong?: boolean;
 }
 
+/** The payload for 'browser': a page behind a browser check, opened in the sign-in browser as site. */
+export interface CaptchaBrowserPayload {
+  site: string;
+  url: string;
+}
+
 /** The payload for 'unsupported'. */
 export interface CaptchaUnsupportedPayload {
   /** JD's own challenge class name. */
@@ -3305,7 +3311,12 @@ export interface CaptchaChallenge {
   kind: CaptchaKind;
   /** Instructions a human reads, in whatever language the hoster wrote them. */
   prompt?: string;
-  payload?: CaptchaImagePayload | CaptchaWidgetPayload | CaptchaUnsupportedPayload | CaptchaPasswordPayload;
+  payload?:
+    | CaptchaImagePayload
+    | CaptchaWidgetPayload
+    | CaptchaUnsupportedPayload
+    | CaptchaPasswordPayload
+    | CaptchaBrowserPayload;
   /** When this stops being answerable. The zero time "0001-01-01T00:00:00Z"
    *  means the source could not say, not that it has expired. */
   expiresAt: string;

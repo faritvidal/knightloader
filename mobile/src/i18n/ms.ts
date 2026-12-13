@@ -203,6 +203,8 @@ export const ms: Dict = {
   'captcha.passwordWrong': 'Kata laluan itu tidak membuka folder. Cuba yang lain.',
   'captcha.passwordHint': 'Kata laluan folder selalunya juga kata laluan arkib, jadi KnightLoader turut menggunakannya untuk menyahmampat fail.',
   'captcha.passwordLabel': 'Kata laluan folder',
+  'captcha.browserFor': '{host} mahu memastikan manusia yang membuka halaman ini.',
+  'captcha.browserPhone': 'Aplikasi tidak dapat memaparkan pelayar KnightLoader. Buka antara muka web untuk melepasi semakan di sana.',
   'captcha.clickCount': '{n} titik ditanda',
   'captcha.clickClear': 'Kosongkan titik',
   'captcha.widgetHint': 'Selesaikan cabaran di bawah. Ia akan diteruskan sendiri sebaik sahaja anda selesai.',

@@ -233,6 +233,26 @@ describe('CaptchaModal', () => {
     expect(calls).toContain('POST /api/captcha/ask-p1/answer');
   });
 
+  it('opens a page behind a browser check in the sign-in browser', async () => {
+    pending = [
+      {
+        id: 'ask-b1',
+        source: 'knightloader',
+        host: 'filecrypt.cc',
+        kind: 'browser',
+        payload: { site: 'protector', url: 'https://filecrypt.cc/Container/ABCDEF1234.html' },
+        expiresAt: '0001-01-01T00:00:00Z',
+      },
+    ];
+    await open();
+    expect(document.body.textContent).toContain('filecrypt.cc wants to make sure a person is opening the page.');
+    expect(document.body.textContent).not.toContain('Refresh');
+    const button = [...document.querySelectorAll('button')].find((b) => b.textContent === 'Open the page')!;
+    await act(async () => button.click());
+    expect(document.body.textContent).toContain('filecrypt.cc in KnightLoader’s browser');
+    expect(calls).toContain('POST /api/signinbrowser/protector/open');
+  });
+
   it('keeps counting down the real deadline while the answer box has focus', async () => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
     try {

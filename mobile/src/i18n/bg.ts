@@ -203,6 +203,8 @@ export const bg: Dict = {
   'captcha.passwordWrong': 'Тази парола не отвори папката. Опитай друга.',
   'captcha.passwordHint': 'Паролата на папката често е и паролата на архива, затова KnightLoader я използва и за разархивиране на файловете.',
   'captcha.passwordLabel': 'Парола за папката',
+  'captcha.browserFor': '{host} иска да се увери, че страницата се отваря от човек.',
+  'captcha.browserPhone': 'Приложението не може да покаже браузъра на KnightLoader. Отворете уеб интерфейса, за да минете проверката там.',
   'captcha.clickCount': 'Отбелязани точки: {n}',
   'captcha.clickClear': 'Изчисти точките',
   'captcha.widgetHint': 'Реши задачата по-долу. Щом го направиш, продължава от само себе си.',

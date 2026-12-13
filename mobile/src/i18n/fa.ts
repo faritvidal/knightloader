@@ -203,6 +203,8 @@ export const fa: Dict = {
   'captcha.passwordWrong': 'این رمز پوشه را باز نکرد. رمز دیگری را امتحان کن.',
   'captcha.passwordHint': 'رمز پوشه اغلب همان رمز آرشیو هم هست، بنابراین KnightLoader از آن برای باز کردن فایل‌ها هم استفاده می‌کند.',
   'captcha.passwordLabel': 'رمز پوشه',
+  'captcha.browserFor': '{host} می‌خواهد مطمئن شود که یک انسان صفحه را باز می‌کند.',
+  'captcha.browserPhone': 'برنامه نمی‌تواند مرورگر KnightLoader را نشان دهد. رابط وب را باز کنید تا آنجا از بررسی رد شوید.',
   'captcha.clickCount': '{n} نقطه علامت‌گذاری شده',
   'captcha.clickClear': 'پاک کردن نقاط',
   'captcha.widgetHint': 'چالش زیر را حل کن. وقتی حلش کردی، خودش ادامه می‌دهد.',

@@ -203,6 +203,8 @@ export const ja: Dict = {
   'captcha.passwordWrong': 'このパスワードではフォルダーが開きませんでした。別のパスワードを試してください。',
   'captcha.passwordHint': 'フォルダーのパスワードはアーカイブのパスワードを兼ねることが多いため、KnightLoader はファイルの展開にもこれを使います。',
   'captcha.passwordLabel': 'フォルダーのパスワード',
+  'captcha.browserFor': '{host} はページを開いているのが人間かどうかを確認しようとしています。',
+  'captcha.browserPhone': 'アプリでは KnightLoader のブラウザーを表示できません。Web インターフェースを開いて、そこでチェックを通過してください。',
   'captcha.clickCount': '{n} 個の点をマーク済み',
   'captcha.clickClear': '点をクリア',
   'captcha.widgetHint': '下の課題を解いてください。解けば自動的に続行します。',

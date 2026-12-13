@@ -203,6 +203,8 @@ export const hr: Dict = {
   'captcha.passwordWrong': 'Ta lozinka nije otvorila mapu. Pokušaj drugu.',
   'captcha.passwordHint': 'Lozinka mape često je i lozinka arhive, pa je KnightLoader koristi i za raspakiravanje datoteka.',
   'captcha.passwordLabel': 'Lozinka mape',
+  'captcha.browserFor': '{host} želi biti siguran da stranicu otvara osoba.',
+  'captcha.browserPhone': 'Aplikacija ne može prikazati preglednik KnightLoadera. Otvorite web sučelje da biste ondje prošli provjeru.',
   'captcha.clickCount': 'Označenih točaka: {n}',
   'captcha.clickClear': 'Obriši točke',
   'captcha.widgetHint': 'Riješi izazov ispod. Čim to učiniš, nastavlja se samo od sebe.',

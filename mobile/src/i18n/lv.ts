@@ -203,6 +203,8 @@ export const lv: Dict = {
   'captcha.passwordWrong': 'Šī parole neatvēra mapi. Izmēģini citu.',
   'captcha.passwordHint': 'Mapes parole bieži ir arī arhīva parole, tāpēc KnightLoader to izmanto arī failu atarhivēšanai.',
   'captcha.passwordLabel': 'Mapes parole',
+  'captcha.browserFor': '{host} grib pārliecināties, ka lapu atver cilvēks.',
+  'captcha.browserPhone': 'Lietotne nevar parādīt KnightLoader pārlūku. Atver tīmekļa saskarni, lai tur izietu cauri pārbaudei.',
   'captcha.clickCount': 'Atzīmēti punkti: {n}',
   'captcha.clickClear': 'Notīrīt punktus',
   'captcha.widgetHint': 'Atrisini uzdevumu zemāk. Tiklīdz to izdarīsi, viss turpināsies pats.',

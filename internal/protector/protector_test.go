@@ -403,3 +403,56 @@ func TestKeeplinksMissingLinkIsOffline(t *testing.T) {
 		t.Fatalf("err = %v, want ErrOffline", err)
 	}
 }
+
+func TestFilecryptBehindTheBrowserCheckIsReadFromTheBrowser(t *testing.T) {
+	cnl := fixture(t, "filecrypt_cnl.html", "CRYPTED", crypt(t, "https://example.com/a.rar"))
+	o := opener(t, http.NotFoundHandler(), &asker{})
+	o.NewClient = func() *http.Client { return &http.Client{Transport: toServer{err: httpx.ErrBrowserCheck}} }
+	closed := false
+	o.Browse = func(_ context.Context, host, raw string, ready func(string) bool) (Browsed, func(), error) {
+		if host != "filecrypt.cc" || raw != "https://filecrypt.cc/Container/ABCDEF1234.html" {
+			t.Errorf("browsed %s at %s", host, raw)
+		}
+		if ready(fixture(t, "filecrypt_circle.html")) {
+			t.Error("the captcha page counted as the folder")
+		}
+		if !ready(cnl) {
+			t.Error("the folder did not count as ready")
+		}
+		u, _ := url.Parse(raw)
+		return Browsed{URL: u, HTML: cnl}, func() { closed = true }, nil
+	}
+	f, err := o.Open(context.Background(), "https://filecrypt.cc/Container/ABCDEF1234", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(f.Links, []string{"https://example.com/a.rar"}) || f.Title != "Example Folder" || !closed {
+		t.Errorf("folder %+v, browser closed %v", f, closed)
+	}
+}
+
+func TestABrowsedFolderWithOnlyADLCFetchesItInTheBrowser(t *testing.T) {
+	page := fixture(t, "filecrypt_cnl.html", `name="jk"`, `name="other"`)
+	o := opener(t, http.NotFoundHandler(), &asker{})
+	o.NewClient = func() *http.Client { return &http.Client{Transport: toServer{err: httpx.ErrBrowserCheck}} }
+	o.OpenDLC = func(_ context.Context, data []byte) ([]string, error) {
+		return []string{"https://example.com/" + string(data)}, nil
+	}
+	o.Browse = func(_ context.Context, _, raw string, _ func(string) bool) (Browsed, func(), error) {
+		u, _ := url.Parse(raw)
+		fetch := func(_ context.Context, raw string) ([]byte, error) {
+			if raw != "https://filecrypt.cc/DLC/d4e5f6.dlc" {
+				t.Errorf("fetched %s", raw)
+			}
+			return []byte("dlc.rar"), nil
+		}
+		return Browsed{URL: u, HTML: page, Fetch: fetch}, func() {}, nil
+	}
+	f, err := o.Open(context.Background(), "https://filecrypt.cc/Container/ABCDEF1234.html", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(f.Links, []string{"https://example.com/dlc.rar"}) {
+		t.Errorf("links %q", f.Links)
+	}
+}

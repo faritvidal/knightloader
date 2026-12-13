@@ -34,6 +34,8 @@ type fakeChromium struct {
 	stopped    bool
 	args       []string
 	changed    chan struct{}
+	// page is what an expression evaluates to in the page in front.
+	page string
 }
 
 func newFakeChromium(args []string) *fakeChromium {
@@ -81,6 +83,12 @@ func (f *fakeChromium) serve() {
 		case "Target.attachToTarget":
 			result = map[string]any{"sessionId": "S-" + p["targetId"].(string)}
 		case "Runtime.evaluate":
+			if m.SessionID == "S-T1" {
+				f.mu.Lock()
+				result = map[string]any{"result": map[string]any{"value": f.page}}
+				f.mu.Unlock()
+				break
+			}
 			result = map[string]any{"result": map[string]any{"value": map[string]any{
 				"brands":          []map[string]string{{"brand": "Not.A/Brand", "version": "24"}, {"brand": "Chromium", "version": "158"}},
 				"fullVersionList": []map[string]string{{"brand": "Chromium", "version": "158.0.8127.18"}},

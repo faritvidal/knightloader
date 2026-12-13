@@ -203,6 +203,8 @@ export const nl: Dict = {
   'captcha.passwordWrong': 'Dat wachtwoord opende de map niet. Probeer een ander.',
   'captcha.passwordHint': 'Het wachtwoord van een map is vaak ook dat van het archief, dus KnightLoader gebruikt het ook om de bestanden uit te pakken.',
   'captcha.passwordLabel': 'Mapwachtwoord',
+  'captcha.browserFor': '{host} wil zeker weten dat een mens de pagina opent.',
+  'captcha.browserPhone': 'De app kan de browser van KnightLoader niet tonen. Open de webinterface om daar door de controle te komen.',
   'captcha.clickCount': '{n} punt(en) gemarkeerd',
   'captcha.clickClear': 'Punten wissen',
   'captcha.widgetHint': 'Los de uitdaging hieronder op. Zodra je dat doet, gaat het vanzelf verder.',

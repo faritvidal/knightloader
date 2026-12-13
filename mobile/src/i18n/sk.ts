@@ -203,6 +203,8 @@ export const sk: Dict = {
   'captcha.passwordWrong': 'Toto heslo priečinok neotvorilo. Skús iné.',
   'captcha.passwordHint': 'Heslo k priečinku býva často aj heslom k archívu, preto ho KnightLoader použije aj na rozbalenie súborov.',
   'captcha.passwordLabel': 'Heslo k priečinku',
+  'captcha.browserFor': '{host} si chce overiť, že stránku otvára človek.',
+  'captcha.browserPhone': 'Aplikácia nedokáže zobraziť prehliadač KnightLoadera. Otvorte webové rozhranie a prejdite kontrolou tam.',
   'captcha.clickCount': 'Označených bodov: {n}',
   'captcha.clickClear': 'Vymazať body',
   'captcha.widgetHint': 'Vyrieš úlohu nižšie. Hneď ako to urobíš, pokračuje sa samo.',

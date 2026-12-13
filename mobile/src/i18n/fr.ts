@@ -203,6 +203,8 @@ export const fr: Dict = {
   'captcha.passwordWrong': 'Ce mot de passe n\'a pas ouvert le dossier. Essayez-en un autre.',
   'captcha.passwordHint': 'Le mot de passe d\'un dossier est souvent aussi celui de l\'archive, donc KnightLoader s\'en sert aussi pour décompresser les fichiers.',
   'captcha.passwordLabel': 'Mot de passe du dossier',
+  'captcha.browserFor': '{host} veut s’assurer qu’une personne ouvre la page.',
+  'captcha.browserPhone': 'L’application ne peut pas afficher le navigateur de KnightLoader. Ouvrez l’interface web pour y passer la vérification.',
   'captcha.clickCount': '{n} point(s) marqué(s)',
   'captcha.clickClear': 'Effacer les points',
   'captcha.widgetHint': 'Résolvez le défi ci-dessous. Tout reprend de lui-même une fois que c’est fait.',

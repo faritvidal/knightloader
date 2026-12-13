@@ -203,6 +203,8 @@ export const uk: Dict = {
   'captcha.passwordWrong': 'Цей пароль не відкрив теку. Спробуй інший.',
   'captcha.passwordHint': 'Пароль теки часто збігається з паролем архіву, тож KnightLoader використовує його й для розпакування файлів.',
   'captcha.passwordLabel': 'Пароль теки',
+  'captcha.browserFor': '{host} хоче переконатися, що сторінку відкриває людина.',
+  'captcha.browserPhone': 'Застосунок не може показати браузер KnightLoader. Відкрийте вебінтерфейс, щоб пройти перевірку там.',
   'captcha.clickCount': 'Позначено точок: {n}',
   'captcha.clickClear': 'Очистити точки',
   'captcha.widgetHint': 'Розв’яжіть завдання нижче. Щойно ви це зробите, усе продовжиться саме.',

@@ -40,13 +40,16 @@ where a mail client broke it across two lines. Beyond that:
   it tries the **Link password** from the add-links form first, then your
   archive password list, and after that it asks in the captcha window, up to
   three times. The password that opens the folder also becomes the archive
-  password of its files. A page KnightLoader cannot read goes to the
-  JDownloader backend if one is set up: one behind Cloudflare's browser
-  check, one with a captcha it cannot show such as Filecrypt's Cutcaptcha,
-  or a layout it does not know. Without a backend it is listed under the
-  links that were not added, along with the reason. Filecrypt often answers
-  anything that is not a browser with that browser check, so many Filecrypt
-  folders take this route.
+  password of its files. Filecrypt often answers anything that is not a
+  browser with Cloudflare's browser check. Then the captcha window offers to
+  open the page in KnightLoader's own browser, where you get past the check
+  and the folder's captcha and password yourself, and KnightLoader reads the
+  links from that browser. The phone app cannot show this browser and points
+  you to the web interface. A page KnightLoader cannot read goes to the
+  JDownloader backend if one is set up: one behind the browser check where
+  there is no browser to open it in, one with a captcha it cannot show such
+  as Filecrypt's Cutcaptcha, or a layout it does not know. Without a backend
+  it is listed under the links that were not added, along with the reason.
 - **An `.nzb`**: upload it the same way and it goes to Usenet, see below.
 - **A seedbox**: see below.
 - **Sonarr and Radarr**: they hand their grabs over as if KnightLoader were

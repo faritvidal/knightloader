@@ -203,6 +203,8 @@ export const hi: Dict = {
   'captcha.passwordWrong': 'इस पासवर्ड से फ़ोल्डर नहीं खुला। कोई दूसरा आज़माएँ।',
   'captcha.passwordHint': 'फ़ोल्डर का पासवर्ड अक्सर आर्काइव का पासवर्ड भी होता है, इसलिए KnightLoader फ़ाइलें अनपैक करने के लिए भी इसी का इस्तेमाल करता है।',
   'captcha.passwordLabel': 'फ़ोल्डर का पासवर्ड',
+  'captcha.browserFor': '{host} पक्का करना चाहता है कि पेज कोई इंसान खोल रहा है।',
+  'captcha.browserPhone': 'ऐप KnightLoader का ब्राउज़र नहीं दिखा सकता। जाँच पार करने के लिए वेब इंटरफ़ेस खोलें।',
   'captcha.clickCount': '{n} बिंदु चिह्नित',
   'captcha.clickClear': 'बिंदु साफ़ करें',
   'captcha.widgetHint': 'नीचे दी गई चुनौती हल करें। ऐसा करते ही यह अपने आप आगे बढ़ जाता है।',

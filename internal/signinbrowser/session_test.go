@@ -2,6 +2,8 @@ package signinbrowser
 
 import (
 	"context"
+	"encoding/json"
+	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -363,5 +365,29 @@ func TestTheLiveCookiesAreReadForTheOpenSiteOnly(t *testing.T) {
 	}
 	if _, ok := h.m.Jar(context.Background(), "youtube"); ok {
 		t.Error("a window open for Patreon answered for YouTube")
+	}
+}
+
+func TestAnExpressionRunsInThePageInFront(t *testing.T) {
+	h := newHarness(t)
+	f := h.open(t, "patreon")
+	f.mu.Lock()
+	f.page = "<html>folder</html>"
+	f.mu.Unlock()
+
+	got, err := h.m.Evaluate(context.Background(), "patreon", "document.documentElement.outerHTML")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var page string
+	if err := json.Unmarshal(got, &page); err != nil || page != "<html>folder</html>" {
+		t.Errorf("value = %s", got)
+	}
+	call := f.waitFor(t, "the evaluation", method("S-T1", "Runtime.evaluate"))
+	if call.params["awaitPromise"] != true || call.params["returnByValue"] != true {
+		t.Errorf("params = %v", call.params)
+	}
+	if _, err := h.m.Evaluate(context.Background(), "youtube", "1"); !errors.Is(err, ErrNotOpen) {
+		t.Errorf("another site's window: err = %v, want ErrNotOpen", err)
 	}
 }

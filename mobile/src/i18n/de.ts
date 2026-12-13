@@ -259,6 +259,8 @@ export const de: Dict = {
   'captcha.passwordWrong': 'Dieses Passwort hat den Ordner nicht geöffnet. Versuch ein anderes.',
   'captcha.passwordHint': 'Ordnerpasswörter sind oft auch das Archivpasswort, deshalb nimmt KnightLoader dieses auch zum Entpacken.',
   'captcha.passwordLabel': 'Ordnerpasswort',
+  'captcha.browserFor': '{host} will sicherstellen, dass ein Mensch die Seite öffnet.',
+  'captcha.browserPhone': 'Die App kann KnightLoaders Browser nicht zeigen. Öffne die Weboberfläche, um dort durch die Prüfung zu kommen.',
   'captcha.clickCount': '{n} Punkt(e) markiert',
   'captcha.clickClear': 'Punkte löschen',
   'captcha.widgetHint': 'Löse die Aufgabe unten. Sobald du fertig bist, geht es von selbst weiter.',

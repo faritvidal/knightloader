@@ -203,6 +203,8 @@ export const sv: Dict = {
   'captcha.passwordWrong': 'Det lösenordet öppnade inte mappen. Prova ett annat.',
   'captcha.passwordHint': 'En mapps lösenord är ofta också arkivets, så KnightLoader använder det även för att packa upp filerna.',
   'captcha.passwordLabel': 'Mapplösenord',
+  'captcha.browserFor': '{host} vill försäkra sig om att det är en människa som öppnar sidan.',
+  'captcha.browserPhone': 'Appen kan inte visa KnightLoaders webbläsare. Öppna webbgränssnittet för att ta dig förbi kontrollen där.',
   'captcha.clickCount': '{n} punkt(er) markerade',
   'captcha.clickClear': 'Rensa punkter',
   'captcha.widgetHint': 'Lös uppgiften nedan. Det fortsätter av sig självt när du har gjort det.',

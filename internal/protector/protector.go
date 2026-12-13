@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"net/http/cookiejar"
 	"net/url"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -66,6 +67,10 @@ type Opener struct {
 	OpenDLC func(ctx context.Context, data []byte) ([]string, error)
 	// Pause is the wait between two requests for single links.
 	Pause time.Duration
+	// Browse shows a page the site keeps behind a browser check in a browser
+	// the person works through by hand, and returns it once ready says it
+	// shows the links. Nil hands such a page over.
+	Browse Browser
 
 	mu sync.Mutex
 }
@@ -81,6 +86,18 @@ func New(ask Asker) *Opener {
 func DefaultClient() *http.Client {
 	jar, _ := cookiejar.New(nil)
 	return httpx.New(httpx.Options{Jar: jar, RefuseBrowserChecks: true})
+}
+
+// Browser brings up raw for a person in a real browser and returns the page
+// once ready accepts its markup. done ends the visit.
+type Browser func(ctx context.Context, host, raw string, ready func(html string) bool) (b Browsed, done func(), err error)
+
+// Browsed is a page a person brought up in a browser.
+type Browsed struct {
+	URL  *url.URL
+	HTML string
+	// Fetch loads an address from inside that browser, with its cookies.
+	Fetch func(ctx context.Context, raw string) ([]byte, error)
 }
 
 type site interface {
@@ -107,6 +124,22 @@ func siteFor(raw string) (site, *url.URL) {
 func Match(raw string) bool {
 	s, _ := siteFor(raw)
 	return s != nil
+}
+
+// Domains are the hosts the protector of raw answers under.
+func Domains(raw string) []string {
+	host := Host(raw)
+	for _, hosts := range []map[string]bool{filecryptHosts, keeplinksHosts} {
+		if hosts[host] {
+			out := make([]string, 0, len(hosts))
+			for h := range hosts {
+				out = append(out, h)
+			}
+			slices.Sort(out)
+			return out
+		}
+	}
+	return nil
 }
 
 // Host is the protector's name for raw, as a person knows it.

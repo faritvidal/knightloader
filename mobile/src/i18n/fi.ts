@@ -203,6 +203,8 @@ export const fi: Dict = {
   'captcha.passwordWrong': 'Tämä salasana ei avannut kansiota. Kokeile toista.',
   'captcha.passwordHint': 'Kansion salasana on usein myös arkiston salasana, joten KnightLoader käyttää sitä myös tiedostojen purkamiseen.',
   'captcha.passwordLabel': 'Kansion salasana',
+  'captcha.browserFor': '{host} haluaa varmistaa, että sivun avaa ihminen.',
+  'captcha.browserPhone': 'Sovellus ei voi näyttää KnightLoaderin selainta. Avaa verkkokäyttöliittymä läpäistäksesi tarkistuksen siellä.',
   'captcha.clickCount': '{n} pistettä merkitty',
   'captcha.clickClear': 'Tyhjennä pisteet',
   'captcha.widgetHint': 'Ratkaise alla oleva haaste. Kun olet ratkaissut sen, kaikki jatkuu itsestään.',

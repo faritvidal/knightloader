@@ -203,6 +203,8 @@ export const vi: Dict = {
   'captcha.passwordWrong': 'Mật khẩu này không mở được thư mục. Hãy thử mật khẩu khác.',
   'captcha.passwordHint': 'Mật khẩu thư mục thường cũng là mật khẩu của tệp nén, nên KnightLoader cũng dùng nó để giải nén tệp.',
   'captcha.passwordLabel': 'Mật khẩu thư mục',
+  'captcha.browserFor': '{host} muốn chắc chắn rằng người thật đang mở trang.',
+  'captcha.browserPhone': 'Ứng dụng không thể hiển thị trình duyệt của KnightLoader. Mở giao diện web để vượt qua bước kiểm tra ở đó.',
   'captcha.clickCount': 'Đã đánh dấu {n} điểm',
   'captcha.clickClear': 'Xóa các điểm',
   'captcha.widgetHint': 'Hãy giải thử thách bên dưới. Giải xong thì mọi thứ tự tiếp tục.',

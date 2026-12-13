@@ -207,6 +207,31 @@ func (m *Manager) Jar(ctx context.Context, siteID string) (string, bool) {
 	return s.jar(ctx)
 }
 
+// Evaluate runs expr in the page in front of the window open for siteID,
+// waiting for it when it is a promise, and returns its value as JSON.
+func (m *Manager) Evaluate(ctx context.Context, siteID, expr string) (json.RawMessage, error) {
+	s := m.current()
+	if s == nil || s.site.ID != siteID {
+		return nil, ErrNotOpen
+	}
+	var res struct {
+		Result struct {
+			Value json.RawMessage `json:"value"`
+		} `json:"result"`
+		ExceptionDetails *struct {
+			Text string `json:"text"`
+		} `json:"exceptionDetails"`
+	}
+	params := map[string]any{"expression": expr, "awaitPromise": true, "returnByValue": true}
+	if err := s.c.call(ctx, s.front().session, "Runtime.evaluate", params, &res); err != nil {
+		return nil, err
+	}
+	if res.ExceptionDetails != nil {
+		return nil, errors.New("signinbrowser: the page threw: " + res.ExceptionDetails.Text)
+	}
+	return res.Result.Value, nil
+}
+
 func (m *Manager) watchClock(s *session) {
 	t := time.NewTicker(m.cfg.every)
 	defer t.Stop()

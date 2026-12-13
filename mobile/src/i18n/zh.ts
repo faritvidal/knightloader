@@ -203,6 +203,8 @@ export const zh: Dict = {
   'captcha.passwordWrong': '此密码未能打开文件夹。请换一个试试。',
   'captcha.passwordHint': '文件夹密码通常也是压缩包的密码，因此 KnightLoader 也会用它来解压文件。',
   'captcha.passwordLabel': '文件夹密码',
+  'captcha.browserFor': '{host} 想确认打开页面的是真人。',
+  'captcha.browserPhone': '应用无法显示 KnightLoader 的浏览器。请打开网页界面，在那里通过检查。',
   'captcha.clickCount': '已标记 {n} 个点',
   'captcha.clickClear': '清除标记点',
   'captcha.widgetHint': '完成下面的验证。完成后会自动继续。',

@@ -203,6 +203,8 @@ export const th: Dict = {
   'captcha.passwordWrong': 'รหัสผ่านนี้เปิดโฟลเดอร์ไม่ได้ ลองรหัสอื่น',
   'captcha.passwordHint': 'รหัสผ่านโฟลเดอร์มักเป็นรหัสผ่านของไฟล์บีบอัดด้วย KnightLoader จึงใช้รหัสนี้แตกไฟล์ด้วย',
   'captcha.passwordLabel': 'รหัสผ่านโฟลเดอร์',
+  'captcha.browserFor': '{host} ต้องการแน่ใจว่าคนจริงเป็นผู้เปิดหน้านี้',
+  'captcha.browserPhone': 'แอปแสดงเบราว์เซอร์ของ KnightLoader ไม่ได้ เปิดเว็บอินเทอร์เฟซเพื่อผ่านการตรวจสอบที่นั่น',
   'captcha.clickCount': 'ทำเครื่องหมายแล้ว {n} จุด',
   'captcha.clickClear': 'ล้างจุดที่ทำเครื่องหมาย',
   'captcha.widgetHint': 'แก้โจทย์ด้านล่าง เมื่อแก้เสร็จจะดำเนินการต่อเอง',
