@@ -51,6 +51,10 @@ const INTEGRATIONS = ['/settings/integrations'];
 /** Every release that brought something new, newest first. */
 export const RELEASES: Release[] = [
   {
+    version: '3.1.4',
+    changes: [{ id: 'link-protectors', text: 'whatsnew.change.linkProtectors' }],
+  },
+  {
     version: '3.1.0',
     changes: [
       { id: 'region', to: ['/settings/appearance'], text: 'whatsnew.change.regionFormat', names: { name: 'settings.region' } },

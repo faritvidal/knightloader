@@ -223,7 +223,7 @@ export interface QueueState {
 
 // Mirrors internal/captcha's Challenge and its payloads, the same shapes the
 // web UI's lib/api.ts reads.
-export type CaptchaKind = 'image' | 'click' | 'widget' | 'unsupported';
+export type CaptchaKind = 'image' | 'click' | 'widget' | 'unsupported' | 'password';
 
 /** The payload of an 'image' or 'click' challenge: a complete data: URL. */
 export interface CaptchaImagePayload {
@@ -245,6 +245,13 @@ export interface CaptchaWidgetPayload {
   secureToken?: string;
 }
 
+/** The payload of a 'password' challenge: the folder a link protector locks with one. */
+export interface CaptchaPasswordPayload {
+  folder?: string;
+  /** Set once a password for this folder was turned down. */
+  wrong?: boolean;
+}
+
 /** The payload of an 'unsupported' challenge: JD's own name for it. */
 export interface CaptchaUnsupportedPayload {
   vendor: string;
@@ -259,7 +266,7 @@ export interface CaptchaChallenge {
   kind: CaptchaKind;
   /** What the hoster asks, in its own language. */
   prompt?: string;
-  payload?: CaptchaImagePayload | CaptchaWidgetPayload | CaptchaUnsupportedPayload;
+  payload?: CaptchaImagePayload | CaptchaWidgetPayload | CaptchaUnsupportedPayload | CaptchaPasswordPayload;
   /** When it stops being answerable. Go writes an unknown deadline as year 1. */
   expiresAt: string;
   /** What the paid solvers are doing with it, once they have started. */

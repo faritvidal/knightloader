@@ -210,6 +210,29 @@ describe('CaptchaModal', () => {
     await act(async () => i18n.setLang('en'));
   });
 
+  it('asks for a folder password and sends what was typed', async () => {
+    pending = [
+      {
+        id: 'ask-p1',
+        source: 'knightloader',
+        host: 'filecrypt.cc',
+        kind: 'password',
+        payload: { folder: 'Holiday photos', wrong: true },
+        expiresAt: '0001-01-01T00:00:00Z',
+      },
+    ];
+    await open();
+    expect(document.body.textContent).toContain('filecrypt.cc locks the folder Holiday photos with a password.');
+    expect(document.body.textContent).toContain('That password did not open the folder.');
+    const field = document.querySelector<HTMLInputElement>('input[type="password"]')!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(field, 'secret');
+      field.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await act(async () => field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })));
+    expect(calls).toContain('POST /api/captcha/ask-p1/answer');
+  });
+
   it('keeps counting down the real deadline while the answer box has focus', async () => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
     try {

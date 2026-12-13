@@ -24,6 +24,7 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/dedupe"
 	"github.com/junkerderprovinz/knightloader/internal/extract"
 	"github.com/junkerderprovinz/knightloader/internal/httpx"
+	"github.com/junkerderprovinz/knightloader/internal/protector"
 	"github.com/junkerderprovinz/knightloader/internal/resolver"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/hostheaders"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/remotefs"
@@ -279,6 +280,12 @@ func (a *App) addLinksFrom(urls []string, pkg string, origin core.Origin, batch 
 		// stream it was fetching. Listed or crawled without that session, it
 		// would only show its login page.
 		handedOver := len(batch.Headers.Headers) > 0 || batch.File
+		// A Filecrypt or Keeplinks page is opened in the background and its
+		// links arrive later. One pinned to a backend goes there as it is.
+		if !handedOver && batch.Resolver == "" && protector.Match(u) {
+			a.openProtected(u, pkg, batch.DownloadPassword)
+			continue
+		}
 		// A playlist becomes its videos rather than one task, and a link
 		// yt-dlp knows is not crawled. This is asked before the crawl, which
 		// only claims yt-dlp links by exclusion.

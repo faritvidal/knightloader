@@ -28,6 +28,25 @@ where a mail client broke it across two lines. Beyond that:
   here is handed to the JDownloader backend, which is provisioned on first run
   by default (`KL_PROVISION_JD`). With no backend at all, such a file is
   refused, with the missing backend named as the reason.
+- **A Filecrypt or Keeplinks page**: paste it like any other link.
+  KnightLoader opens the page itself in the background, and a moment later
+  the links behind it arrive in the collector, packaged under the folder's
+  name. On Filecrypt it takes the Click'n'Load data where the page has it,
+  then the DLC, and only then the single links, one request at a time. A
+  captcha on the way comes up in the captcha window and the phone app, and
+  your captcha accounts can answer it too, just as they do for a hoster.
+  The web interface shows picture, click, reCAPTCHA and hCaptcha captchas.
+  A Cloudflare Turnstile shows only in the phone app. For a folder password
+  it tries the **Link password** from the add-links form first, then your
+  archive password list, and after that it asks in the captcha window, up to
+  three times. The password that opens the folder also becomes the archive
+  password of its files. A page KnightLoader cannot read goes to the
+  JDownloader backend if one is set up: one behind Cloudflare's browser
+  check, one with a captcha it cannot show such as Filecrypt's Cutcaptcha,
+  or a layout it does not know. Without a backend it is listed under the
+  links that were not added, along with the reason. Filecrypt often answers
+  anything that is not a browser with that browser check, so many Filecrypt
+  folders take this route.
 - **An `.nzb`**: upload it the same way and it goes to Usenet, see below.
 - **A seedbox**: see below.
 - **Sonarr and Radarr**: they hand their grabs over as if KnightLoader were

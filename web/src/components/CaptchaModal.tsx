@@ -13,6 +13,7 @@ import {
   type CaptchaAbortScope,
   type CaptchaChallenge,
   type CaptchaImagePayload,
+  type CaptchaPasswordPayload,
   type CaptchaResolution,
   type CaptchaSolverRefusal,
   type CaptchaSolverReport,
@@ -473,9 +474,14 @@ export function CaptchaModal() {
     }
   }
 
-  const showContinue = current.kind === 'image' || current.kind === 'click';
-  const continueDisabled = busy || (current.kind === 'image' ? answer.trim() === '' : points.length === 0);
-  const title = moreWaiting > 0 ? t('captcha.titleMore', { n: moreWaiting }) : t('captcha.title');
+  const password = current.kind === 'password' ? (current.payload as CaptchaPasswordPayload | undefined) : undefined;
+  const typed = current.kind === 'image' || current.kind === 'password';
+  const showContinue = typed || current.kind === 'click';
+  const continueDisabled = busy || (typed ? answer.trim() === '' : points.length === 0);
+  const title =
+    moreWaiting > 0
+      ? t('captcha.titleMore', { n: moreWaiting })
+      : t(current.kind === 'password' ? 'captcha.passwordTitle' : 'captcha.title');
   const widget = current.kind === 'widget' ? (current.payload as CaptchaWidgetPayload | undefined) : undefined;
   // Under this instance's address the widget page renders reCAPTCHA and
   // hCaptcha only, so a Turnstile is left to the phone app and the solvers
@@ -493,6 +499,8 @@ export function CaptchaModal() {
   const hint =
     current.kind === 'click'
       ? t('captcha.clickHint')
+      : current.kind === 'password'
+        ? t('captcha.passwordHint')
       : current.kind === 'widget' && !turnstile
         ? widgetHint
         : current.kind === 'unsupported' || turnstile
@@ -541,7 +549,11 @@ export function CaptchaModal() {
         <p className="text-sm text-stone-text" dir="auto">
           {current.test
             ? t(current.kind === 'widget' ? 'captcha.testForWidget' : 'captcha.testFor')
-            : t('captcha.forHost', { host: current.host || '?' })}
+            : current.kind === 'password'
+              ? password?.folder
+                ? t('captcha.passwordFor', { host: current.host || '?', folder: password.folder })
+                : t('captcha.passwordForUnnamed', { host: current.host || '?' })
+              : t('captcha.forHost', { host: current.host || '?' })}
         </p>
         {current.prompt && (
           <p className="text-xs text-stone-textSub" dir="auto">
@@ -568,6 +580,27 @@ export function CaptchaModal() {
             }}
             placeholder={t('captcha.answerPlaceholder')}
             aria-label={t('captcha.answerLabel')}
+            ref={answerRef}
+          />
+        </div>
+      )}
+
+      {current.kind === 'password' && (
+        <div className="flex flex-col gap-2">
+          {password?.wrong && (
+            <p className="text-xs text-statusFail" role="alert">
+              {t('captcha.passwordWrong')}
+            </p>
+          )}
+          <TextInput
+            type="password"
+            autoComplete="off"
+            value={answer}
+            onChange={(e) => setAnswer(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && !continueDisabled) handleContinue();
+            }}
+            aria-label={t('captcha.passwordLabel')}
             ref={answerRef}
           />
         </div>

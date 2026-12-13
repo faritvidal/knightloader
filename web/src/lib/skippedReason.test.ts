@@ -28,3 +28,9 @@ it('quotes the tool for a kind with one sentence', () => {
 it('falls back on the server\'s sentence for something it does not know', () => {
   expect(skippedReason(t, link({ code: 'fromTheFuture', reason: 'english' }))).toBe('english');
 });
+
+it('names the protector a folder would not open on', () => {
+  expect(skippedReason(t, link({ kind: 'protector', code: 'protectorPassword', params: { host: 'filecrypt.cc' } }))).toBe(
+    'Keines der Passwörter hat diesen Ordner bei filecrypt.cc geöffnet.',
+  );
+});

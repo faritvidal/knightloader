@@ -34,7 +34,19 @@ const (
 	// the above. Payload is *UnsupportedPayload, which names the origin so the
 	// interface can say more than "unsupported".
 	KindUnsupported Kind = "unsupported"
+	// KindPassword is the password of a folder behind a link protector,
+	// asked of a person only. Payload is *PasswordPayload.
+	KindPassword Kind = "password"
 )
+
+// PasswordPayload is Challenge.Payload for KindPassword.
+type PasswordPayload struct {
+	// Folder is the name the protector shows for the folder, empty when it
+	// shows none.
+	Folder string `json:"folder,omitempty"`
+	// Wrong is set once a password for this folder was turned down.
+	Wrong bool `json:"wrong,omitempty"`
+}
 
 // ImagePayload is Challenge.Payload for KindImage. DataURL is always a complete
 // "data:image/...;base64,..." string, ready for an <img src> with no assembly

@@ -114,6 +114,11 @@ const SKIP_CODE: Record<string, TranslationKey> = {
   heldFile: 'skipped.reason.heldFile',
   playlistCapped: 'skipped.reason.playlistCapped',
   playlistDropped: 'skipped.reason.playlistDropped',
+  protectorOffline: 'skipped.reason.protectorOffline',
+  protectorPassword: 'skipped.reason.protectorPassword',
+  protectorCaptcha: 'skipped.reason.protectorCaptcha',
+  protectorEmpty: 'skipped.reason.protectorEmpty',
+  protectorUnreadable: 'skipped.reason.protectorUnreadable',
 };
 
 // The kinds with one sentence each, which quote the tool's own words.
