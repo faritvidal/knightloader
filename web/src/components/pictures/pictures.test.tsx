@@ -13,6 +13,7 @@ import { DiskVolumeRow } from '../DiskSpaceTile';
 import { ProgressBar } from '../ProgressBar';
 import { AfterDownload, type AfterDownloadSteps } from './AfterDownload';
 import { EmptyPicture, type EmptyKind } from './emptyArt';
+import { FinishedArt, WelcomeArt } from './Onboarding';
 import { PriorityFlow } from './PriorityFlow';
 import { ReconnectScene } from './ReconnectScene';
 import { TRAVEL, trip } from './scene';
@@ -641,5 +642,29 @@ describe('the motion gate', () => {
     const row = host.querySelector('svg')!;
     expect(row.querySelector('[data-station="repair"]')!.querySelectorAll('animate, animateTransform')).toHaveLength(0);
     expect(row.querySelector('[data-station="verify"]')!.querySelectorAll('animate, animateTransform').length).toBeGreaterThan(0);
+  });
+});
+
+describe('the pictures of the first-run tour', () => {
+  it('welcomes with the knight between the hoster and the folder, without a seal', async () => {
+    await draw(<WelcomeArt label="Welcome" />);
+    const svg = host.querySelector('svg')!;
+    expect(svg.getAttribute('aria-label')).toBe('Welcome');
+    expect(svg.querySelector('[data-part="knight"] image')).not.toBeNull();
+    expect(svg.querySelector('[data-part="cloud"]')).not.toBeNull();
+    expect(svg.querySelector('[data-part="seal"]')).toBeNull();
+  });
+
+  it('closes with the green seal at the knight', async () => {
+    await draw(<FinishedArt label="All set" />);
+    const svg = host.querySelector('svg')!;
+    expect(svg.getAttribute('aria-label')).toBe('All set');
+    expect(svg.querySelector('[data-part="seal"]')).not.toBeNull();
+    expect(svg.querySelector('[data-part="card"]')).not.toBeNull();
+  });
+
+  it('draws no animation of its own, so only the motion engine moves it', async () => {
+    await draw(<WelcomeArt label="Welcome" />);
+    expect(host.querySelectorAll('animate, animateTransform, animateMotion')).toHaveLength(0);
   });
 });
