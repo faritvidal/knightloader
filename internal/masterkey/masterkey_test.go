@@ -222,6 +222,9 @@ func TestTheWindowLocksWhenIdleAndOpensWithThePassword(t *testing.T) {
 	if err := g.SetPassword("", "long enough"); err != nil {
 		t.Fatal(err)
 	}
+	if err := g.SetLockAfter(15 * time.Minute); err != nil {
+		t.Fatal(err)
+	}
 	var seen []bool
 	g.OnChange(func(locked bool) { seen = append(seen, locked) })
 	now = now.Add(14 * time.Minute)
@@ -278,5 +281,20 @@ func TestAKeyFromTheVariableTakesNoPassword(t *testing.T) {
 	g := Running(t.TempDir(), newKey(t), nil, true)
 	if err := g.SetPassword("", "long enough"); !errors.Is(err, ErrKeyFromEnv) || g.Status().Available {
 		t.Fatalf("SetPassword = %v with the key from %s", err, appkey.EnvVar)
+	}
+}
+
+func TestTheWindowStaysOpenWhenIdleUntilAnIdleTimeIsPicked(t *testing.T) {
+	dir, key := t.TempDir(), newKey(t)
+	now := time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC)
+	g := Running(dir, key, nil, false)
+	g.now = func() time.Time { return now }
+	if err := g.SetPassword("", "long enough"); err != nil {
+		t.Fatal(err)
+	}
+	now = now.Add(48 * time.Hour)
+	g.lockIfIdle()
+	if g.Locked() {
+		t.Fatal("the window locked when idle although no idle time was picked")
 	}
 }

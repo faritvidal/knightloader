@@ -300,8 +300,8 @@ files are not encrypted, and neither are the files the window's web view keeps.
 A copy of the data folder or a stolen disk then gives away no accounts, but it
 still shows what was downloaded.
 
-The window locks on **Lock now** and after the idle time you choose, 15 minutes
-unless you change it. Locking hides the interface and refuses the API, but
+The window locks on **Lock now**. It locks after an idle time as well once you
+pick one, which is off until you do. Locking hides the interface and refuses the API, but
 downloads keep running, since the key stays in memory until the app quits. The
 phone app and the browser extension say that the desktop app is locked until
 someone unlocks it at the computer, and they can never unlock it or change the

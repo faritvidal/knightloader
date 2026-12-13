@@ -49,8 +49,9 @@ const (
 // the data folder, where a copy can be guessed at offline.
 const MinPassword = 8
 
-// DefaultLockAfter is how long the window may go untouched before it locks.
-const DefaultLockAfter = 15 * time.Minute
+// DefaultLockAfter is zero, so the window locks only on demand until the owner
+// picks an idle time.
+const DefaultLockAfter = 0
 
 var (
 	// ErrWrongPassword is a password that does not open the wrapped key.
