@@ -33,6 +33,8 @@ export interface SettingsCard {
   also?: TranslationKey[];
   /** Prose on the card; searched, never shown as a result's text. */
   body?: TranslationKey[];
+  /** A card only the desktop app draws, so a browser tab does not offer it. */
+  desktop?: true;
 }
 
 /**
@@ -636,6 +638,14 @@ export const SETTINGS_INDEX: Record<string, SettingsCard[]> = {
 
   access: [
     // The sign-in tile above it is GlimStone's and draws its own cards.
+    {
+      title: 'master.title',
+      desktop: true,
+      rows: [
+        { key: 'master.title', hint: 'master.hint' },
+        { key: 'master.lockAfter', hint: 'master.lockAfterHint' },
+      ],
+    },
     {
       title: 'settings.appKeyTitle',
       rows: [

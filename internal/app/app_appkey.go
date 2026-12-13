@@ -9,6 +9,7 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/accounts"
 	"github.com/junkerderprovinz/knightloader/internal/appkey"
 	"github.com/junkerderprovinz/knightloader/internal/auth"
+	"github.com/junkerderprovinz/knightloader/internal/masterkey"
 	"github.com/junkerderprovinz/knightloader/internal/settings"
 )
 
@@ -23,6 +24,10 @@ const keyCopiesSweep = time.Hour
 // holds anyway.
 func keepCopiesBeforeSealing(dataDir string, key *appkey.Key) error {
 	if key == nil || !auth.NeedsSealing(dataDir) && !access.NeedsSealing(dataDir) {
+		return nil
+	}
+	// Readable copies would get around the master password for a week.
+	if masterkey.Exists(dataDir) {
 		return nil
 	}
 	dir, err := appkey.KeepCopies(dataDir, []string{auth.FileName, access.KeyFile, accounts.KeyringName, settings.FileName}, time.Now())

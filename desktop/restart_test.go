@@ -37,10 +37,17 @@ func TestARestartStartsThisProgramWhenAnotherAppImageStartedIt(t *testing.T) {
 // A restart comes from a click in the window, so the new version opens it
 // again even where the window usually starts hidden in the tray.
 func TestOnlyARestartSaysItFollowsAnotherProgram(t *testing.T) {
-	if waitForPrevious([]string{"program"}) {
+	if restarted, _ := waitForPrevious([]string{"program"}); restarted {
 		t.Error("a plain start counts as a restart")
 	}
-	if !waitForPrevious([]string{"program", afterFlag, strconv.Itoa(os.Getpid() + 1_000_000)}) {
-		t.Error("a start with --after does not count as a restart")
+	gone := strconv.Itoa(os.Getpid() + 1_000_000)
+	if restarted, unlocked := waitForPrevious([]string{"program", afterFlag, gone}); !restarted || unlocked {
+		t.Error("a start with --after does not count as a plain restart")
+	}
+	if restarted, unlocked := waitForPrevious([]string{"program", afterFlag, gone, unlockedFlag}); !restarted || !unlocked {
+		t.Error("a start after an unlock does not expect the key")
+	}
+	if restarted, unlocked := waitForPrevious([]string{"program", afterFlag, gone, "--other"}); restarted || unlocked {
+		t.Error("an unknown fourth argument counts as a restart")
 	}
 }

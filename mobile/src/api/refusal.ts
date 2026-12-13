@@ -53,6 +53,7 @@ const REFUSALS: Partial<Record<string, TranslationKey>> = {
   federationOff: 'error.federationOff',
   addAgain: 'error.addAgain',
   groupReset: 'error.groupReset',
+  desktopLocked: 'error.desktopLocked',
   ownLoginNeeded: 'error.ownLoginNeeded',
   memberPending: 'error.memberPending',
   memberKeyChanged: 'error.memberKeyChanged',

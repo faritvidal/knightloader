@@ -283,6 +283,32 @@ another computer, copy the value and, before KnightLoader first starts there,
 store it under the same name or set it as `KL_APP_KEY`. Without a usable
 credential store the app runs without a key, as before.
 
+#### Master password
+
+Under Settings, Access, a master password keeps that key locked with the
+password instead of in the credential store. The key is then wrapped in
+`master-key.json` in the data folder: Argon2id with 64 MiB, three passes and
+four lanes turns the password into a key, and AES-256-GCM seals the app key
+with it. The app asks for the password at every start, and without it the
+stored logins, API keys, tokens, cookies, VPN logins and the backups it makes
+from then on stay sealed. A forgotten master password cannot be recovered, so
+those are gone with it. Backups made before the app had a key hold the logins
+in readable form. Make a new one and delete them.
+
+Downloaded files, the download list and history in the database, and the log
+files are not encrypted, and neither are the files the window's web view keeps.
+A copy of the data folder or a stolen disk then gives away no accounts, but it
+still shows what was downloaded.
+
+The window locks on **Lock now** and after the idle time you choose, 15 minutes
+unless you change it. Locking hides the interface and refuses the API, but
+downloads keep running, since the key stays in memory until the app quits. The
+phone app and the browser extension say that the desktop app is locked until
+someone unlocks it at the computer, and they can never unlock it or change the
+password themselves. Removing the master password puts the key back into the
+credential store, so it needs one. With `KL_APP_KEY` set the key comes from
+there and no master password can be set.
+
 While a download is running, or its files are being checked, unpacked or moved,
 the desktop app keeps the computer from going to sleep, and once nothing is
 left to do it lets it sleep again. The screen can still turn off. The switch is on the Automation page, at the top of the Idle card. On

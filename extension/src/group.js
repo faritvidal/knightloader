@@ -555,6 +555,7 @@ const REFUSAL_KEYS = {
   groupJoinsBusy: 'refusal.groupJoinsBusy',
   memberNotPinned: 'refusal.memberNotPinned',
   ownLoginNeeded: 'refusal.ownLoginNeeded',
+  desktopLocked: 'refusal.desktopLocked',
 };
 
 /** refusalKey is the catalogue key for why an instance refused a call: its

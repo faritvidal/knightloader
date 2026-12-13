@@ -118,6 +118,18 @@ func SweepCopies(dataDir string, now time.Time) ([]string, error) {
 	return removed, err
 }
 
+// RemoveCopies removes every copies folder in dataDir at once, for a master
+// password that the readable copies would otherwise get around.
+func RemoveCopies(dataDir string) error {
+	copiesMu.Lock()
+	defer copiesMu.Unlock()
+	dirs, err := copiesDirs(dataDir)
+	for _, dir := range dirs {
+		err = errors.Join(err, os.RemoveAll(dir))
+	}
+	return err
+}
+
 func copiesDirs(dataDir string) ([]string, error) {
 	matches, err := filepath.Glob(filepath.Join(dataDir, CopiesPrefix+"*"))
 	var dirs []string
