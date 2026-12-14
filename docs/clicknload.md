@@ -97,7 +97,8 @@ void.
 Publishing port 9666 does not help. The address is hard-coded in the site's
 JavaScript; it will never dial your NAS.
 
-There are two answers, and the browser extension is the one most people want.
+On a computer there are two answers, and the browser extension is the one most
+people want. The phone has its own, below.
 
 **The browser extension.** It catches the submission *inside the page*, before
 it is ever sent, then hands the links to whichever instance you pick, the same
@@ -153,6 +154,19 @@ collector exactly as if you had pasted them.
 
 **The desktop build** needs none of this: it is the server, running on your
 machine, so its own CnL listener is already the one the browser means.
+
+**The Android app.** A browser on the phone posts to the phone's own
+`127.0.0.1:9666`, so the app can be the listener. With Click'n'Load switched on
+in its settings, the app listens there and keeps a quiet notification up while
+it does, since Android freezes a background app and a frozen app answers
+nothing. It answers the probes and the preflight as the instance does and opens
+`addcrypted2` itself (`mobile/src/cnl/cnlHttp.ts`). The links do not go
+anywhere on their own, because any page can post to that port. They wait in a
+notification, and a tap opens the screen a share opens, where you pick the
+instance. Archive passwords the site sent go along with them. Only one app can
+hold port 9666, so when another one on the phone already does, the switch says
+so and stays off. After the phone restarts, the listener comes back the next
+time the app is opened.
 
 ## Configuration
 

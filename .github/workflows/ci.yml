@@ -796,6 +796,9 @@ jobs:
       - name: Shared links
         run: node check-share.mjs
 
+      - name: Click'n'Load on the phone
+        run: node check-cnl.mjs
+
       - name: Link and package properties
         run: node check-task-edit.mjs
 

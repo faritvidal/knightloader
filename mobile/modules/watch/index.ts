@@ -7,7 +7,8 @@ export type NoticeChannel =
   | 'unpacked'
   | 'unpack-failed'
   | 'account-paused'
-  | 'account-back';
+  | 'account-back'
+  | 'cnl';
 
 export interface Notice {
   /** The same id replaces the notification posted under it. */
@@ -22,13 +23,14 @@ export interface Notice {
   /** Updates the notification without a sound. */
   silent?: boolean;
   /** What a tap opens, for the saved connection `connection`. */
-  open: 'captcha' | 'downloads';
+  open: OpenRequest['open'];
   connection: string;
 }
 
 /** What a tapped notification asks the app to show. */
 export interface OpenRequest {
-  open: 'captcha' | 'downloads';
+  /** 'cnl' is the links a page handed over, waiting to be sent. */
+  open: 'captcha' | 'downloads' | 'cnl';
   /** Empty for the service's own notification, which belongs to no instance. */
   connection: string;
 }
@@ -47,6 +49,10 @@ declare class KnightWatchModule extends NativeModule<{ onOpen: () => void }> {
    *  from it. False when Android refuses, as for start. */
   serve(title: string, text: string): boolean;
   endServe(): void;
+  /** Keeps the app awake while it listens for Click'n'Load. False when
+   *  Android refuses, as for start. */
+  listen(title: string, text: string): boolean;
+  endListen(): void;
   /** When the service runs the next pass, in milliseconds from the end of this
    *  one, and whether the phone stays awake until then or an alarm wakes it. */
   next(delayMs: number, awake: boolean): void;

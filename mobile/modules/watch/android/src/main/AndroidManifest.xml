@@ -32,6 +32,18 @@
         android:value="Serves a file from the user's own self-hosted KnightLoader server to a media player app on the same phone, through a local address only that player is given. It runs only while the player is connected and stops within two minutes after the player is closed." />
     </service>
 
+    <!-- specialUse as well: a page in the browser hands links to the app on
+         127.0.0.1:9666 while the browser is in front, and the app has to be
+         awake to answer. It runs only while the setting is on. -->
+    <service
+      android:name=".CnlService"
+      android:exported="false"
+      android:foregroundServiceType="specialUse">
+      <property
+        android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+        android:value="Listens on the phone's own loopback address for Click'n'Load, the protocol download sites use to hand a list of links to a download manager on the same device. Links that arrive are shown in a notification and go to the user's own self-hosted KnightLoader server only after the user taps it. It runs only while the user has switched Click'n'Load on in the app's settings." />
+    </service>
+
     <receiver android:name=".WatchTick" android:exported="false" />
 
     <receiver android:name=".WatchBoot" android:exported="true">

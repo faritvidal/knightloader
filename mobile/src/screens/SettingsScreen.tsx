@@ -88,6 +88,7 @@ import ColorPicker from '../components/ColorPicker';
 import { Text, TextInput } from '../components/Text';
 import { MovingScroll } from '../components/Moving';
 import { NotificationsCard } from '../components/NotificationsCard';
+import { CnlCard } from '../components/CnlCard';
 import { SubscriptionsCard } from '../components/SubscriptionsCard';
 
 const GITHUB_URL = 'https://github.com/junkerderprovinz/knightloader';
@@ -848,6 +849,9 @@ export default function SettingsScreen({
 
       {/* Position 9 is the next free one, so no other card changes colour. */}
       <NotificationsCard hue={9} />
+
+      {/* Position 12 is the next free one. */}
+      <CnlCard hue={12} />
 
       <SubscriptionsCard hue={11} connections={connections} onOpen={onOpenSubscriptions} />
 
