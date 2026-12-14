@@ -3,7 +3,7 @@ import type { Flavour, LinkReport, Rule } from '../RuleEditor';
 import { useT } from '../../lib/i18n';
 import { IconPencil, IconTrash } from '../../lib/icons';
 import { IconBadge } from '../ui';
-import { ENTRY, Entry, LANE, Name, PITCH, RADIUS, Stop, Track, WIDTH, numbered, stopAt } from './lane';
+import { BelowEntry, ENTRY, Entry, LANE, Name, PITCH, RADIUS, Stop, Track, WIDTH, numbered, stopAt } from './lane';
 import { LinkParcel } from './PriorityFlow';
 import { ART, Part } from './art';
 import { HUE, trip, useStage } from './scene';
@@ -136,12 +136,14 @@ export function RuleSwitch({
       data-new="rule-switch"
       className={`${ART} block w-full max-w-[24rem] overflow-visible`}
     >
-      <Part name="track">
-        <Track d={`M${LANE} ${ENTRY}V${stopAt(last)}L${SIDING} ${stopAt(last) + PITCH / 2}V${foot}`} />
-        {going && (
-          <path data-way d={walk.motion.path} fill="none" stroke={HUE} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-        )}
-      </Part>
+      <BelowEntry>
+        <Part name="track">
+          <Track d={`M${LANE} ${ENTRY}V${stopAt(last)}L${SIDING} ${stopAt(last) + PITCH / 2}V${foot}`} />
+          {going && (
+            <path data-way d={walk.motion.path} fill="none" stroke={HUE} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+          )}
+        </Part>
+      </BelowEntry>
       <Part name="entry" layer={1}>
         <Entry />
       </Part>

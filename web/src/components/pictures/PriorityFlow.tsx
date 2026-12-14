@@ -1,6 +1,6 @@
 import type { CSSProperties, ReactNode } from 'react';
 import { ART, Kit, Part, fitWidth, type KitName } from './art';
-import { ENTRY, Entry, LANE, Name, PITCH, RADIUS, Stop, Track, WIDTH, numbered, stopAt } from './lane';
+import { BelowEntry, ENTRY, Entry, LANE, Name, PITCH, RADIUS, Stop, Track, WIDTH, numbered, stopAt } from './lane';
 import { trip, useStage } from './scene';
 import { Traveller, loopOf } from './station';
 
@@ -78,9 +78,11 @@ export function PriorityFlow({
         aria-hidden={named ? undefined : true}
         className={`${ART} block w-full overflow-visible`}
       >
-        <Part name="track">
-          <Track d={walk.motion.path} />
-        </Part>
+        <BelowEntry>
+          <Part name="track">
+            <Track d={walk.motion.path} />
+          </Part>
+        </BelowEntry>
         <Part name="entry" layer={1}>
           <Entry thing={thing} />
         </Part>

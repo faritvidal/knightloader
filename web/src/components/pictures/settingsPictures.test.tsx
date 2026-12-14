@@ -11,6 +11,8 @@ import { SettingsProvider, type SettingsDraft } from '../../pages/settings/conte
 import { StateCard } from '../../pages/settings/health/StateCard';
 import { Rules } from '../../pages/settings/Rules';
 import type { LinkReport, Rule } from '../RuleEditor';
+import { ENTRY, LANE } from './lane';
+import { PriorityFlow } from './PriorityFlow';
 import { Pulse, type PulseCheck } from './Pulse';
 import { RuleSwitch, wayOf, type Landing } from './RuleSwitch';
 import { TrackMerge, type MediaTrack } from './TrackMerge';
@@ -193,6 +195,29 @@ describe('the rule switch', () => {
     expect(moving(host.querySelector('[data-rule="0"]')!)).toBe(0);
     expect(moving(host.querySelector('[data-rule="1"]')!)).toBeGreaterThan(0);
     expect(moving(host.querySelector('[data-rule="3"]')!)).toBe(0);
+  });
+});
+
+describe('the lane under the entry link', () => {
+  /** Whether the track part is masked out across the entry's square, so it never shows through the link's rings. */
+  function trackClearsEntry(): boolean {
+    const masked = host.querySelector('g[data-part="track"]')!.closest('g[mask]');
+    if (!masked) return false;
+    const id = /url\(#(.+)\)/.exec(masked.getAttribute('mask')!)![1];
+    const hole = host.querySelector(`mask[id="${id}"] rect[fill="#000"]`);
+    if (!hole) return false;
+    const [x, y, w, h] = ['x', 'y', 'width', 'height'].map((a) => Number(hole.getAttribute(a)));
+    return x <= LANE && x + w >= LANE && y <= ENTRY && y + h >= ENTRY;
+  }
+
+  it('keeps the priority order track out of the link', async () => {
+    await draw(<PriorityFlow backends={[{ id: 'a', name: 'A' }]} label="Order" />);
+    expect(trackClearsEntry()).toBe(true);
+  });
+
+  it('keeps the rule track out of the link', async () => {
+    await draw(<RuleSwitch rules={[{ name: 'Films' }]} way={null} landing={null} off={false} label="Rules" onOpen={() => {}} onRemove={() => {}} />);
+    expect(trackClearsEntry()).toBe(true);
   });
 });
 

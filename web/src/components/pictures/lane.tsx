@@ -1,7 +1,7 @@
 // The form the pictures of an order share: one lane down the left edge, a
 // station per entry and its name beside it. The priority order, the captcha
 // chain and the rule list are drawn from these parts, so they read alike.
-import type { ReactNode } from 'react';
+import { useId, type ReactNode } from 'react';
 import { Kit, Lit, fitWidth, type KitName } from './art';
 import { Answer, Hop, litFrom, type Loop } from './station';
 
@@ -19,6 +19,21 @@ export const stopAt = (i: number) => FIRST + i * PITCH;
 /** Track is a way something can take, drawn before anything takes it. */
 export function Track({ d }: { d: string }) {
   return <path d={d} className="kl-art-track" />;
+}
+
+/** BelowEntry hides what it holds across the entry's square, so a track never shows through the open rings of the link. */
+export function BelowEntry({ children }: { children: ReactNode }) {
+  const id = `entry${useId().replace(/[^\w-]/g, '')}`;
+  const half = RADIUS * 1.1;
+  return (
+    <>
+      <mask id={id} maskUnits="userSpaceOnUse" x={-WIDTH} y={-WIDTH} width={WIDTH * 3} height={WIDTH * 20}>
+        <rect x={-WIDTH} y={-WIDTH} width={WIDTH * 3} height={WIDTH * 20} fill="#fff" />
+        <rect x={LANE - half} y={ENTRY - half} width={half * 2} height={half * 2} fill="#000" />
+      </mask>
+      <g mask={`url(#${id})`}>{children}</g>
+    </>
+  );
 }
 
 /** Entry is the place the traveller comes from: the thing that comes in, a link unless it says otherwise. */
