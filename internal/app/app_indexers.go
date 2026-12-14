@@ -19,8 +19,9 @@ import (
 )
 
 // indexerTimeout is how long a search waits for any one indexer. The slowest
-// public ones answer in a few seconds.
-const indexerTimeout = 15 * time.Second
+// public ones answer in a few seconds, and the phone app stops waiting for a
+// call through the relay after 15.
+const indexerTimeout = 10 * time.Second
 
 var (
 	hitsMu      sync.Mutex
