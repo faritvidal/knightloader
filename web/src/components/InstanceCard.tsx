@@ -52,6 +52,8 @@ interface Stats {
    */
   /** Whether the instance answered that it has not approved this one yet. */
   waiting: boolean;
+  /** Whether it is a desktop app whose window waits for the master password. */
+  locked: boolean;
   active: number;
   total: number;
   speed: number;
@@ -69,10 +71,11 @@ export function usePeerStats(base: string | null): Stats | null {
         if (!alive) return;
         const running = list.filter((x) => x.status === 'running' || x.status === 'extracting').length;
         const speed = list.reduce((s, x) => s + (x.status === 'running' ? x.speed : 0), 0);
-        setStats({ online: true, waiting: false, active: running, total: list.length, speed });
+        setStats({ online: true, waiting: false, locked: false, active: running, total: list.length, speed });
       } catch (e) {
         const waiting = e instanceof ApiError && e.code === 'memberPending';
-        if (alive) setStats({ online: false, waiting, active: 0, total: 0, speed: 0 });
+        const locked = e instanceof ApiError && e.code === 'desktopLocked';
+        if (alive) setStats({ online: false, waiting, locked, active: 0, total: 0, speed: 0 });
       }
     };
     load();
@@ -104,6 +107,7 @@ export function InstanceRow({
   const stats = usePeerStats(local ? null : base);
   const online = local || (stats?.online ?? false);
   const waiting = !local && (stats?.waiting ?? false);
+  const locked = !local && (stats?.locked ?? false);
   const checking = !local && stats === null;
   const state = online
     ? t('instances.connected')
@@ -111,16 +115,18 @@ export function InstanceRow({
       ? t('instances.checking')
       : waiting
         ? t('instances.notApproved')
-        : t('instances.notReachable');
+        : locked
+          ? t('instances.locked')
+          : t('instances.notReachable');
 
   const body = (
     <>
       <span className="min-w-0 flex-1 truncate text-[14px] text-stone-text">{name}</span>
       <LabelBadge
         label={state}
-        tip={waiting ? t('instances.notApprovedTip') : undefined}
-        tone={online ? 'ok' : checking || waiting ? undefined : 'fail'}
-        hue={waiting ? 3 : undefined}
+        tip={waiting ? t('instances.notApprovedTip') : locked ? t('instances.lockedTip') : undefined}
+        tone={online ? 'ok' : checking || waiting || locked ? undefined : 'fail'}
+        hue={waiting || locked ? 3 : undefined}
       />
     </>
   );
@@ -385,19 +391,22 @@ export function InstanceCard({
   const [details, setDetails] = useState(false);
   const online = local || (stats?.online ?? false);
   const waiting = !local && (stats?.waiting ?? false);
+  const locked = !local && (stats?.locked ?? false);
   const answered = stats !== null;
   useEffect(() => {
     if (answered) onReach?.(online);
   }, [answered, online]);
 
-  // "Not approved yet" is neither up nor down: the instance is there and waits
-  // for its owner, which the (i) says.
+  // "Not approved yet" and "Locked" are neither up nor down: the instance is
+  // there and waits for its owner, which the (i) says.
   const state = online ? (
     <StatePill label={t('instances.connected')} tone="ok" />
   ) : !answered ? (
     <CheckingState />
   ) : waiting ? (
     <StatePill label={t('instances.notApproved')} tone="warn" tip={t('instances.notApprovedTip')} />
+  ) : locked ? (
+    <StatePill label={t('instances.locked')} tone="warn" tip={t('instances.lockedTip')} />
   ) : (
     <StatePill label={t('instances.notReachable')} tone="fail" />
   );

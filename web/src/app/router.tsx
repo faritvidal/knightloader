@@ -1,6 +1,7 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { Layout } from './Layout';
 import { AuthGate } from './AuthGate';
+import { MasterLockGate } from './MasterLockGate';
 import { PageBoundary } from './PageBoundary';
 import { Dashboard } from '../pages/Dashboard';
 import { Collector } from '../pages/Collector';
@@ -54,6 +55,8 @@ export function AppRouter() {
         from the sign-in screen and from a page that failed. */}
     <WindowBar />
     <ToastProvider>
+      {/* Ahead of the sign-in: a locked desktop app answers nothing else. */}
+      <MasterLockGate>
       <AuthGate>
         {/* Around every route, so each Start puts the same questions. */}
         <StartQuestionProvider>
@@ -83,6 +86,7 @@ export function AppRouter() {
         </BrowserRouter>
         </StartQuestionProvider>
       </AuthGate>
+      </MasterLockGate>
     </ToastProvider>
     </I18nProvider>
     </RainbowProvider>

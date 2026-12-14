@@ -11,6 +11,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"log"
 	"net/http"
 	"os"
@@ -24,6 +25,7 @@ import (
 
 	"github.com/junkerderprovinz/knightloader/internal/api"
 	"github.com/junkerderprovinz/knightloader/internal/app"
+	"github.com/junkerderprovinz/knightloader/internal/appkey"
 	"github.com/junkerderprovinz/knightloader/internal/backup"
 	"github.com/junkerderprovinz/knightloader/internal/buildinfo"
 	"github.com/junkerderprovinz/knightloader/internal/cnl"
@@ -31,6 +33,7 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/flatpak"
 	"github.com/junkerderprovinz/knightloader/internal/keepawake"
 	"github.com/junkerderprovinz/knightloader/internal/logring"
+	"github.com/junkerderprovinz/knightloader/internal/masterkey"
 	"github.com/junkerderprovinz/knightloader/internal/provision"
 )
 
@@ -46,7 +49,7 @@ func main() {
 		return
 	}
 	useAppImageLoaders()
-	restarted := waitForPrevious(os.Args)
+	restarted, unlocked := waitForPrevious(os.Args)
 
 	// Must be set before app.New; the default is "container".
 	buildinfo.Deployment = "desktop"
@@ -92,6 +95,16 @@ func main() {
 	})
 
 	key, err := loadAppKey(osKeyStore{}, dataDir)
+	if errors.Is(err, errNeedsPassword) && unlocked {
+		if key, err = readHandedKey(os.Stdin, dataDir); err != nil {
+			log.Printf("master password: %v", err)
+			err = errNeedsPassword
+		}
+	}
+	if errors.Is(err, errNeedsPassword) {
+		askForPassword(wails, assets, dataDir)
+		return
+	}
 	if err != nil {
 		log.Fatalf("start: %v", err)
 	}
@@ -107,6 +120,11 @@ func main() {
 	if err != nil {
 		log.Fatalf("start: %v", err)
 	}
+	// Before api.Handler, which puts the lock in front of every route.
+	lock := masterkey.Running(dataDir, key, credentialStore(osKeyStore{}), os.Getenv(appkey.EnvVar) != "")
+	a.MasterLock = lock
+	lockCtx, stopLock := context.WithCancel(context.Background())
+	go lock.Run(lockCtx)
 
 	// A private headless JDownloader gives full hoster coverage out of the box.
 	// Its first run downloads and updates JD for minutes, so it comes up in the
@@ -215,6 +233,15 @@ func main() {
 	// web/src/lib/desktop.ts.
 	desktopFiles := newDesktopFiles(a)
 	hubBridge := newHubBridge(a, tray.emitTo)
+	hubBridge.locked = lock.Locked
+	// A locked window gets no more of the list, and every page shows the
+	// unlock screen at once.
+	lock.OnChange(func(locked bool) {
+		if locked {
+			hubBridge.dropAll()
+		}
+		tray.emit(masterLockEvent, locked)
+	})
 	signInBridge := newSignInBridge(a, tray.emitTo)
 	popup := newLinkPopup(a, tray)
 
@@ -265,6 +292,9 @@ func main() {
 	// Wails reads the clipboard on the main thread, so the watch starts once
 	// the app runs.
 	clip := newClipWatch(a, wails.Clipboard.Text, func(o clipOutcome) {
+		if lock.Locked() {
+			return
+		}
 		tray.emitTo("main", clipWatchEvent, o)
 		popup.offer(o)
 	})
@@ -274,6 +304,7 @@ func main() {
 	})
 
 	wails.OnShutdown(func() {
+		stopLock()
 		stopClip()
 		clip.stop()
 		hubBridge.stop()

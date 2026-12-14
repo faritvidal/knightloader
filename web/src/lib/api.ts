@@ -1224,6 +1224,18 @@ export class ApiError extends Error {
 }
 
 const unauthorizedListeners = new Set<() => void>();
+const lockedListeners = new Set<() => void>();
+
+/**
+ * onDesktopLocked calls fn whenever a call is answered with 423, which the
+ * desktop app sends while its master password has locked it.
+ */
+export function onDesktopLocked(fn: () => void): () => void {
+  lockedListeners.add(fn);
+  return () => {
+    lockedListeners.delete(fn);
+  };
+}
 
 /**
  * onUnauthorized calls fn whenever a call is answered with 401, and returns
@@ -1244,6 +1256,7 @@ export function onUnauthorized(fn: () => void): () => void {
  */
 export async function refusal(r: Response): Promise<ApiError> {
   if (r.status === 401) for (const fn of unauthorizedListeners) fn();
+  if (r.status === 423) for (const fn of lockedListeners) fn();
   const body = (await r.text()).trim();
   try {
     const p = JSON.parse(body) as {

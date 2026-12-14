@@ -5,6 +5,7 @@
 // when only its explanation matched.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { isDesktop } from '../../lib/desktop';
 import { useT, type TranslationKey } from '../../lib/i18n';
 import { en } from '../../lib/locales/en';
 import { isEditableTarget } from '../../lib/intake';
@@ -96,6 +97,7 @@ function buildItems(t: (k: TranslationKey) => string, pages: FeaturePage[]): Ite
     });
 
     for (const card of SETTINGS_INDEX[p.id] ?? []) {
+      if (card.desktop && !isDesktop()) continue;
       const cardName = text(t, card.title);
       if (!cardName) continue;
       // A card's hint and body are one haystack, so they give one result.

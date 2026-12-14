@@ -49,6 +49,7 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/hub"
 	"github.com/junkerderprovinz/knightloader/internal/idleaction"
 	"github.com/junkerderprovinz/knightloader/internal/jre"
+	"github.com/junkerderprovinz/knightloader/internal/masterkey"
 	"github.com/junkerderprovinz/knightloader/internal/mcpclient"
 	"github.com/junkerderprovinz/knightloader/internal/mediahook"
 	"github.com/junkerderprovinz/knightloader/internal/mediatools"
@@ -197,6 +198,10 @@ type App struct {
 	// AppKey seals the secrets in DataDir and the backup archive; nil leaves
 	// them unsealed (see app_appkey.go).
 	AppKey *appkey.Key
+
+	// MasterLock is the desktop app's master password, which locks the
+	// window and the API; nil on a server.
+	MasterLock *masterkey.Guard
 
 	// RequestExit is how the quit, restart and restore routes ask whatever
 	// embeds this App to stop the process; App owns no server or signal loop.

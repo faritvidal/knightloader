@@ -114,13 +114,20 @@ function instanceCard(inst, { index, isDefault, isChosen, onPick, onSetDefault, 
   what.textContent = deploymentLabel(inst.deployment);
 
   // The status badge shares the name's line. `undefined` means the caller did
-  // not ask, and a card that never checked must not claim to be online.
+  // not ask, and a card that never checked must not claim to be online. A
+  // locked desktop app answers and waits for its owner, which is no fault.
+  const locked = status === null && inst.refusal === 'refusal.desktopLocked';
   if (status !== undefined) {
     const top = document.createElement('span');
     top.className = 'glim-instance-top';
     const badge = document.createElement('span');
-    badge.className = status === null ? 'glim-status glim-status--off' : 'glim-status glim-status--on';
-    badge.textContent = t(status === null ? 'instance.notReachable' : 'instance.connected');
+    if (locked) {
+      badge.className = 'glim-status glim-status--wait';
+      badge.textContent = t('instance.locked');
+    } else {
+      badge.className = status === null ? 'glim-status glim-status--off' : 'glim-status glim-status--on';
+      badge.textContent = t(status === null ? 'instance.notReachable' : 'instance.connected');
+    }
     top.append(name, badge);
     body.append(top, what);
   } else {
@@ -132,7 +139,7 @@ function instanceCard(inst, { index, isDefault, isChosen, onPick, onSetDefault, 
   if (status !== undefined) {
     const line = document.createElement('span');
     line.className = 'glim-instance-stats glim-num';
-    line.textContent = status === null ? t('instance.notReachable') : statusLine(status);
+    line.textContent = locked ? t('refusal.desktopLocked') : status === null ? t('instance.notReachable') : statusLine(status);
     if (status === null) line.classList.add('glim-instance-stats--off');
     if (status && downloading(status)) livePulse(line);
     body.appendChild(line);
