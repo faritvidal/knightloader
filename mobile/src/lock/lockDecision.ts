@@ -2,7 +2,7 @@
  * Time in the background before the lock closes again. Locking at once would
  * ask for the screen lock after every glance at a message.
  */
-export const AWAY_MS = 30 * 1000;
+export const AWAY_MS = 60 * 1000;
 
 export interface Return {
   enabled: boolean;
