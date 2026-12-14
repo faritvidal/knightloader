@@ -48,6 +48,7 @@ Firefox Add-ons and the app to Google Play, each only when it changed.
 
 ### Design
 
+- **GlimStone 5.2.0.** The web interface, the phone app and the browser extension follow GlimStone 5.2.0. The new pictures take their colours from it, cards drop their thin outline, the relay card offers ParleyPort or a relay of your own, and the crypto window shows each network in its coin's colour.
 - **New pictures throughout.** Empty lists, the first-run tour, the priority order, the rules and the data volume bars are drawn in GlimStone's half-flat style, with the chain link as two interlocking rings.
 
 ### Improved
