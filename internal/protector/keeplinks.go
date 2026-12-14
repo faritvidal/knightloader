@@ -22,7 +22,11 @@ var (
 
 	klOffline = regexp.MustCompile(`(?i)>\s*404 Page/File not found\s*<|This link does not exist|The page/file you've requested has been moved`)
 	klLink    = regexp.MustCompile(`(?s)<lab?le[^>]+class="num(?:live|direct)[^"]*"[^>]*>.*?href="([^"]+)"`)
-	klTitle   = regexp.MustCompile(`(?s)class="co_form_title"[^>]*>(.*?)</`)
+	klTitle   = regexp.MustCompile(`(?s)<h5>\s*Information\b.*?class="form_box_title"[^>]*>(.*?)</label>`)
+	// The links page keeps an old Direct Link box inside a comment, with
+	// placeholder links that lead nowhere.
+	klComment = regexp.MustCompile(`(?s)<!--.*?-->`)
+	klBox     = regexp.MustCompile(`(?i)\b(?:live|direct)\s*(?:<[^>]*>\s*)*link\b`)
 
 	// The picture captchas, with the field each answer goes in and the
 	// captchatype the form names it by.
@@ -103,18 +107,17 @@ func (keeplinks) open(ctx context.Context, s *session, u *url.URL, _ string) (Fo
 		f.Links = []string{p.url.String()}
 		return f, nil
 	}
-	if m := klTitle.FindStringSubmatch(p.body); m != nil {
-		if t := text(m[1]); !strings.EqualFold(t, "Live Link") && !strings.EqualFold(t, "Direct Link") {
-			f.Title = t
-		}
+	body := klComment.ReplaceAllString(p.body, "")
+	if m := klTitle.FindStringSubmatch(body); m != nil {
+		f.Title = text(m[1])
 	}
-	for _, m := range klLink.FindAllStringSubmatch(p.body, -1) {
+	for _, m := range klLink.FindAllStringSubmatch(body, -1) {
 		link := strings.ReplaceAll(m[1], "&amp;", "&")
 		if lu, err := url.Parse(link); err == nil && (lu.Scheme == "http" || lu.Scheme == "https") {
 			f.Links = append(f.Links, link)
 		}
 	}
-	if len(f.Links) == 0 && !strings.Contains(p.body, "Live Link") && !strings.Contains(p.body, "Direct Link") {
+	if len(f.Links) == 0 && !klBox.MatchString(body) {
 		return f, fmt.Errorf("%w: the page shows no links", ErrHandOver)
 	}
 	return f, nil

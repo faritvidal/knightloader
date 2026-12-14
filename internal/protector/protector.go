@@ -160,10 +160,11 @@ func (o *Opener) Open(ctx context.Context, raw, password string) (Folder, error)
 	}
 	o.mu.Lock()
 	defer o.mu.Unlock()
-	hc := o.NewClient()
-	stay := *hc
+	hc := *o.NewClient()
+	hc.Transport = &strayCookies{next: hc.Transport}
+	stay := hc
 	stay.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
-	ses := &session{o: o, hc: hc, stay: &stay, host: Host(raw)}
+	ses := &session{o: o, hc: &hc, stay: &stay, host: Host(raw)}
 	ses.pw = passwords{given: password, ses: ses}
 	f, err := s.open(ctx, ses, u, password)
 	if errors.Is(err, httpx.ErrBrowserCheck) {
@@ -173,6 +174,59 @@ func (o *Opener) Open(ctx context.Context, raw, password string) (Folder, error)
 		err = ErrEmpty
 	}
 	return f, err
+}
+
+// strayCookies sends the cookies net/http turns down for their names back to
+// the host that set them. Keeplinks marks an unlocked folder with
+// flag[<id>]=1, and brackets are not allowed in a cookie name, so the jar
+// drops it and the folder stays locked.
+type strayCookies struct {
+	next http.RoundTripper
+	mu   sync.Mutex
+	kept map[string][]string
+}
+
+func (s *strayCookies) RoundTrip(req *http.Request) (*http.Response, error) {
+	host := req.URL.Hostname()
+	s.mu.Lock()
+	pairs := slices.Clone(s.kept[host])
+	s.mu.Unlock()
+	if len(pairs) > 0 {
+		req = req.Clone(req.Context())
+		if c := req.Header.Get("Cookie"); c != "" {
+			pairs = append([]string{c}, pairs...)
+		}
+		req.Header.Set("Cookie", strings.Join(pairs, "; "))
+	}
+	next := s.next
+	if next == nil {
+		next = http.DefaultTransport
+	}
+	resp, err := next.RoundTrip(req)
+	if err != nil {
+		return nil, err
+	}
+	for _, line := range resp.Header.Values("Set-Cookie") {
+		if _, err := http.ParseSetCookie(line); err == nil {
+			continue
+		}
+		pair, _, _ := strings.Cut(line, ";")
+		pair = strings.TrimSpace(pair)
+		if name, _, ok := strings.Cut(pair, "="); ok && name != "" {
+			s.keep(host, name, pair)
+		}
+	}
+	return resp, nil
+}
+
+func (s *strayCookies) keep(host, name, pair string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.kept == nil {
+		s.kept = map[string][]string{}
+	}
+	pairs := slices.DeleteFunc(s.kept[host], func(p string) bool { return strings.HasPrefix(p, name+"=") })
+	s.kept[host] = append(pairs, pair)
 }
 
 // session is one open of one page.

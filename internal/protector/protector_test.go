@@ -385,6 +385,91 @@ func TestKeeplinksPictureCaptchaAndPassword(t *testing.T) {
 	}
 }
 
+// keeplinksUnlocking answers a right captcha and password the way Keeplinks
+// does: a redirect back to the page with a cookie whose name net/http turns
+// down, and the links only for a request that carries it.
+func keeplinksUnlocking(t *testing.T) http.Handler {
+	t.Helper()
+	const unlocked = "flag[5f1c2a3b4d5e6]=1"
+	mux := http.NewServeMux()
+	mux.HandleFunc("/coolcaptcha/captcha.php", func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte("\x89PNG\r\n\x1a\ncool"))
+	})
+	mux.HandleFunc("/p16/5f1c2a3b4d5e6", func(w http.ResponseWriter, r *http.Request) {
+		if strings.Contains(r.Header.Get("Cookie"), unlocked) {
+			_, _ = w.Write([]byte(fixture(t, "keeplinks_unlocked.html")))
+			return
+		}
+		if r.Method == http.MethodGet {
+			_, _ = w.Write([]byte(fixture(t, "keeplinks_proceed.html")))
+			return
+		}
+		_ = r.ParseForm()
+		if r.PostForm.Get("captcha_cool") == "kq7x" && r.PostForm.Get("password") == "secret" {
+			w.Header().Add("Set-Cookie", unlocked)
+			http.Redirect(w, r, "/p16/5f1c2a3b4d5e6", http.StatusFound)
+			return
+		}
+		_, _ = w.Write([]byte(fixture(t, "keeplinks_captcha.html", "CAPTCHATYPE", "Cool",
+			"CAPTCHA", `<img src="https://www.keeplinks.org/coolcaptcha/captcha.php"><input type="text" name="captcha_cool">`,
+			"PASSWORD", `<input type="password" name="password">`)))
+	})
+	return mux
+}
+
+func TestKeeplinksFolderOpensBehindItsUnlockCookie(t *testing.T) {
+	ask := &asker{answer: "kq7x", passwords: []string{"secret"}}
+	f, err := opener(t, keeplinksUnlocking(t), ask).Open(context.Background(), "https://www.keeplinks.org/p16/5f1c2a3b4d5e6", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(ask.asked, []bool{false}) {
+		t.Errorf("password asks %v, want one", ask.asked)
+	}
+	if f.Password != "secret" || len(f.Links) == 0 {
+		t.Errorf("folder %+v", f)
+	}
+}
+
+func TestKeeplinksReadsTheTitleAndLeavesCommentedLinksOut(t *testing.T) {
+	mux := http.NewServeMux()
+	mux.HandleFunc("/p16/5f1c2a3b4d5e6", func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(fixture(t, "keeplinks_unlocked.html")))
+	})
+	f, err := opener(t, mux, &asker{}).Open(context.Background(), "https://www.keeplinks.org/p16/5f1c2a3b4d5e6", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"https://example.com/files/part1.rar", "https://example.com/files/part2.rar"}; !slices.Equal(f.Links, want) {
+		t.Errorf("links %q, want %q", f.Links, want)
+	}
+	if f.Title != "Test folder" {
+		t.Errorf("title %q, want Test folder", f.Title)
+	}
+}
+
+func TestKeeplinksFolderWithoutLinksIsEmpty(t *testing.T) {
+	mux := http.NewServeMux()
+	mux.HandleFunc("/p16/5f1c2a3b4d5e6", func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(fixture(t, "keeplinks_unlocked.html", `<lable class="numlive`, `<span class="gone`)))
+	})
+	_, err := opener(t, mux, &asker{}).Open(context.Background(), "https://www.keeplinks.org/p16/5f1c2a3b4d5e6", "")
+	if !errors.Is(err, ErrEmpty) {
+		t.Fatalf("err %v, want ErrEmpty", err)
+	}
+}
+
+func TestKeeplinksPageWithoutALinkBoxIsHandedOver(t *testing.T) {
+	mux := http.NewServeMux()
+	mux.HandleFunc("/p16/5f1c2a3b4d5e6", func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(fixture(t, "keeplinks_unlocked.html", `LIVE <strong>LINK</strong>`, "", `<lable class="numlive`, `<span class="gone`)))
+	})
+	_, err := opener(t, mux, &asker{}).Open(context.Background(), "https://www.keeplinks.org/p16/5f1c2a3b4d5e6", "")
+	if !errors.Is(err, ErrHandOver) {
+		t.Fatalf("err %v, want ErrHandOver", err)
+	}
+}
+
 func TestKeeplinksSkippedCaptchaEndsTheOpen(t *testing.T) {
 	h := keeplinksSite(t, `<div class="h-captcha" data-sitekey="hc-test"></div>`, "", func(url.Values) bool { return true })
 	_, err := opener(t, h, &asker{captchaErr: errors.New("skipped")}).Open(context.Background(), "https://www.keeplinks.org/p16/5f1c2a3b4d5e6", "")

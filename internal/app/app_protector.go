@@ -15,6 +15,7 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/container"
 	"github.com/junkerderprovinz/knightloader/internal/core"
 	"github.com/junkerderprovinz/knightloader/internal/hoster"
+	"github.com/junkerderprovinz/knightloader/internal/httpx"
 	"github.com/junkerderprovinz/knightloader/internal/protector"
 	"github.com/junkerderprovinz/knightloader/internal/sitelogin"
 )
@@ -84,7 +85,7 @@ func (a *App) openProtected(u, pkg, password string) {
 			return
 		}
 		log.Printf("%s: %v", core.RedactURL(u), err)
-		if errors.Is(err, protector.ErrHandOver) && a.ContainerBackendConfigured() {
+		if !protectorAnswered(err) && a.ContainerBackendConfigured() {
 			if jdErr := a.HandContainerToJD(u, u, pkg); jdErr == nil {
 				return
 			}
@@ -92,6 +93,19 @@ func (a *App) openProtected(u, pkg, password string) {
 		code, reason := protectorRefusal(err)
 		a.recordSkippedCode(u, "protector", code, map[string]string{"host": protector.Host(u)}, reason)
 	})
+}
+
+// protectorAnswered reports whether err is the page's own answer, which JD
+// would get as well, an address KnightLoader may not fetch, or the person
+// calling the open off, rather than KnightLoader failing to read or reach the
+// page.
+func protectorAnswered(err error) bool {
+	for _, answer := range []error{protector.ErrOffline, protector.ErrPassword, protector.ErrCaptcha, protector.ErrEmpty, httpx.ErrRefused, context.DeadlineExceeded, context.Canceled} {
+		if errors.Is(err, answer) {
+			return true
+		}
+	}
+	return false
 }
 
 // protectorRefusal is the code and the English sentence the list of links

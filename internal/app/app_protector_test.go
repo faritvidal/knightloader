@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -121,6 +122,39 @@ func TestAnUnreadableProtectorPageGoesToJD(t *testing.T) {
 	waitFor(t, "JD's links", func() bool { return len(a.Tasks()) == 1 })
 	if n := len(a.SkippedLinks()); n != 0 {
 		t.Errorf("%d links listed as not added", n)
+	}
+}
+
+func TestAProtectorPageKnightLoaderCannotReachGoesToJD(t *testing.T) {
+	a := newCrawlApp(t, false)
+	j := &protectorJD{got: make(chan string, 1)}
+	a.bmu.Lock()
+	a.jd = j
+	a.bmu.Unlock()
+	withProtector(a, siteAt{err: errors.New("tls: failed to verify certificate: x509: certificate signed by unknown authority")})
+
+	a.AddLinks([]string{"https://www.keeplinks.org/p16/5f1c2a3b4d5e6"}, "")
+	select {
+	case <-j.got:
+	case <-time.After(5 * time.Second):
+		t.Fatalf("the page never reached JD, not added: %+v", a.SkippedLinks())
+	}
+}
+
+func TestAProtectorPageOnAnInnerAddressStaysOutOfJD(t *testing.T) {
+	a := newCrawlApp(t, false)
+	j := &protectorJD{got: make(chan string, 1)}
+	a.bmu.Lock()
+	a.jd = j
+	a.bmu.Unlock()
+	withProtector(a, siteAt{err: fmt.Errorf("%w (10.0.0.1)", httpx.ErrRefused)})
+
+	a.AddLinks([]string{"https://www.keeplinks.org/p16/5f1c2a3b4d5e6"}, "")
+	waitFor(t, "the refusal", func() bool { return len(a.SkippedLinks()) == 1 })
+	select {
+	case got := <-j.got:
+		t.Errorf("JD was given %q", got)
+	default:
 	}
 }
 
