@@ -4465,6 +4465,7 @@ export const lv: Dict = {
   'whatsnew.change.feedDiscovery': 'Pēc „{add}“ pietiek ar tīmekļa vietnes adresi. KnightLoader atrod plūsmu, ko lapa norāda, un, ja to ir vairākas, tu izvēlies, kurai sekot.',
   'whatsnew.change.masterPassword': 'Darbvirsmas lietotnē „{name}“ sadaļā „{page}“ ar paroli aizsargā logu un saglabātos pieteikšanās datus. Lejupielādes turpinās, kamēr lietotne ir bloķēta.',
   'whatsnew.change.pictureStyle': 'KnightLoader attēli ir zīmēti jaunā stilā, un tukša kartīte ikonas vietā rāda savu attēlu.',
+  'whatsnew.change.appLock': 'Ar „Lietotnes bloķēšana“ iestatījumos Android lietotne, atveroties, prasa tālruņa ekrāna bloķēšanu. Pēc minūtes fonā tā atkal bloķējas, un tās ekrāns neparādās ekrānuzņēmumos.',
   'whatsnew.change.noticesDismiss': 'Padomi aizveras ar krustiņu, un „{name}“ iestatījumos tos atgriež.',
   'whatsnew.change.fortressTools': 'Cietoksnī „{name}“ ļauj citai lietotnei izmantot KnightLoader rīkus asistentiem.',
   'skipped.reason.sameLink': 'The same link is already in the list.',

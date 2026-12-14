@@ -4474,6 +4474,7 @@ export const ms: Dict = {
   'whatsnew.change.feedDiscovery': 'Selepas “{add}”, alamat sebuah laman web sudah memadai. KnightLoader mencari suapan yang disebut oleh halaman itu, dan jika ada beberapa, anda memilih yang hendak diikuti.',
   'whatsnew.change.masterPassword': 'Dalam aplikasi desktop, “{name}” di “{page}” melindungi tetingkap dan log masuk yang disimpan dengan kata laluan. Muat turun terus berjalan semasa aplikasi berkunci.',
   'whatsnew.change.pictureStyle': 'Gambar di seluruh KnightLoader dilukis dalam gaya baharu, dan kad kosong menunjukkan gambarnya sendiri, bukan ikon.',
+  'whatsnew.change.appLock': 'Dengan “Kunci apl” dalam tetapannya, apl Android meminta kunci skrin telefon anda apabila dibuka. Apl itu berkunci semula selepas seminit di latar belakang dan skrinnya tidak masuk ke dalam tangkapan skrin.',
   'whatsnew.change.noticesDismiss': 'Petunjuk ditutup dengan pangkah, dan “{name}” dalam tetapan membawanya kembali.',
   'whatsnew.change.fortressTools': 'Dalam kubu, “{name}” membenarkan aplikasi lain menggunakan alat KnightLoader untuk pembantu.',
   'skipped.reason.sameLink': 'The same link is already in the list.',

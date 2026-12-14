@@ -4488,6 +4488,7 @@ export const hr: Dict = {
   'whatsnew.change.feedDiscovery': 'Nakon „{add}” dovoljna je adresa web-stranice. KnightLoader pronalazi feed koji stranica navodi, a ako ih je više, birate onaj koji želite pratiti.',
   'whatsnew.change.masterPassword': 'U desktop aplikaciji „{name}” pod „{page}” lozinkom štiti prozor i spremljene podatke za prijavu. Preuzimanja se nastavljaju dok je aplikacija zaključana.',
   'whatsnew.change.pictureStyle': 'Slike u cijelom KnightLoaderu nacrtane su u novom stilu, a prazna kartica umjesto ikone prikazuje vlastitu sliku.',
+  'whatsnew.change.appLock': 'Uz „Zaključavanje aplikacije” u postavkama, Android aplikacija pri otvaranju traži zaključavanje zaslona vašeg telefona. Nakon minute u pozadini ponovno se zaključa, a njezin zaslon ne vidi se na snimkama zaslona.',
   'whatsnew.change.noticesDismiss': 'Savjeti se zatvaraju križićem, a „{name}” u postavkama vraća ih natrag.',
   'whatsnew.change.fortressTools': 'U utvrdi „{name}” dopušta drugoj aplikaciji da koristi KnightLoaderove alate za asistente.',
   'skipped.reason.sameLink': 'The same link is already in the list.',

@@ -4475,6 +4475,7 @@ export const hu: Dict = {
   'whatsnew.change.feedDiscovery': 'A „{add}” után elég egy webhely címe. A KnightLoader megkeresi a hírcsatornát, amelyet az oldal megnevez, és ha több van, te választod ki, melyiket kövesd.',
   'whatsnew.change.masterPassword': 'Az asztali alkalmazásban a „{page}” alatti „{name}” jelszóval védi az ablakot és a mentett bejelentkezési adatokat. A letöltések akkor is futnak, amikor az alkalmazás zárolva van.',
   'whatsnew.change.pictureStyle': 'A KnightLoader képei új stílusban készültek, és egy üres kártya ikon helyett saját képet mutat.',
+  'whatsnew.change.appLock': 'Ha a beállításokban be van kapcsolva az „Alkalmazászár”, az Android-alkalmazás megnyitáskor elkéri a telefonod képernyőzárát. Egy perc háttérben töltött idő után újra zárol, és a képernyője nem kerül képernyőképekre.',
   'whatsnew.change.noticesDismiss': 'A tippek egy X-szel bezárhatók, a beállításokban a „{name}” visszahozza őket.',
   'whatsnew.change.fortressTools': 'Az erődben a „{name}” engedi, hogy egy másik alkalmazás használja a KnightLoader asszisztenseknek szánt eszközeit.',
   'skipped.reason.sameLink': 'The same link is already in the list.',

@@ -4460,6 +4460,7 @@ export const da: Dict = {
   'whatsnew.change.feedDiscovery': 'Efter „{add}“ er adressen på et websted nok. KnightLoader finder det feed, siden nævner, og nævner den flere, vælger du det, du vil følge.',
   'whatsnew.change.masterPassword': 'I desktopappen beskytter „{name}“ under „{page}“ vinduet og dine gemte logins med en adgangskode. Downloads fortsætter, mens appen er låst.',
   'whatsnew.change.pictureStyle': 'Billederne i hele KnightLoader er tegnet i en ny stil, og et tomt kort viser sit eget billede i stedet for et ikon.',
+  'whatsnew.change.appLock': 'Med „Applås“ i indstillingerne beder Android-appen om telefonens skærmlås, når den åbner. Den låser igen efter et minut i baggrunden og holder sin skærm ude af skærmbilleder.',
   'whatsnew.change.noticesDismiss': 'Tips lukkes med et kryds, og „{name}“ i indstillingerne henter dem tilbage.',
   'whatsnew.change.fortressTools': 'I fæstningen lader „{name}“ en anden app bruge KnightLoaders værktøjer til assistenter.',
   'skipped.reason.sameLink': 'The same link is already in the list.',

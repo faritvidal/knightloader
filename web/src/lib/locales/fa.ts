@@ -4463,6 +4463,7 @@ export const fa: Dict = {
   'whatsnew.change.feedDiscovery': 'پس از «{add}» نشانی یک وب‌سایت کافی است. KnightLoader خوراکی را که صفحه نام می‌برد پیدا می‌کند، و اگر چند خوراک باشد، آن را که می‌خواهید دنبال کنید انتخاب می‌کنید.',
   'whatsnew.change.masterPassword': 'در برنامهٔ دسکتاپ، «{name}» در «{page}» پنجره و اطلاعات ورود ذخیره‌شده را با یک گذرواژه محافظت می‌کند. دانلودها تا وقتی برنامه قفل است ادامه دارند.',
   'whatsnew.change.pictureStyle': 'تصویرهای سراسر KnightLoader به سبکی تازه کشیده شده‌اند و یک کارت خالی به‌جای نماد، تصویر خودش را نشان می‌دهد.',
+  'whatsnew.change.appLock': 'با روشن کردن «قفل برنامه» در تنظیمات، برنامهٔ Android هنگام باز شدن قفل صفحهٔ تلفن شما را می‌خواهد. پس از یک دقیقه در پس‌زمینه دوباره قفل می‌شود و صفحه‌اش در اسکرین‌شات‌ها دیده نمی‌شود.',
   'whatsnew.change.noticesDismiss': 'راهنماها با یک ضربدر بسته می‌شوند و «{name}» در تنظیمات آن‌ها را برمی‌گرداند.',
   'whatsnew.change.fortressTools': 'در دژ، «{name}» به برنامهٔ دیگری اجازه می‌دهد از ابزارهای KnightLoader برای دستیارها استفاده کند.',
   'skipped.reason.sameLink': 'The same link is already in the list.',

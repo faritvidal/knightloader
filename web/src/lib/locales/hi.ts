@@ -4475,6 +4475,7 @@ export const hi: Dict = {
   'whatsnew.change.feedDiscovery': '“{add}” के बाद किसी वेबसाइट का पता काफ़ी है। KnightLoader वह फ़ीड ढूँढ लेता है जो पेज बताता है, और कई हों तो आप चुनते हैं कि किसे फ़ॉलो करना है।',
   'whatsnew.change.masterPassword': 'डेस्कटॉप ऐप में “{page}” के अंदर “{name}” विंडो और सहेजी गई लॉगिन जानकारी को पासवर्ड से सुरक्षित करता है। ऐप लॉक रहने पर भी डाउनलोड चलते रहते हैं।',
   'whatsnew.change.pictureStyle': 'KnightLoader के सभी चित्र नई शैली में बने हैं, और खाली कार्ड अब आइकन की जगह अपना चित्र दिखाता है।',
+  'whatsnew.change.appLock': 'सेटिंग में “ऐप लॉक” चालू होने पर Android ऐप खुलते समय आपके फ़ोन का स्क्रीन लॉक माँगता है। बैकग्राउंड में एक मिनट के बाद वह फिर लॉक हो जाता है और उसकी स्क्रीन स्क्रीनशॉट में नहीं आती।',
   'whatsnew.change.noticesDismiss': 'संकेत क्रॉस से बंद होते हैं, और सेटिंग्स में “{name}” उन्हें वापस लाता है।',
   'whatsnew.change.fortressTools': 'किले में “{name}” किसी दूसरे ऐप को KnightLoader के सहायक-टूल इस्तेमाल करने देता है।',
   'skipped.reason.sameLink': 'The same link is already in the list.',

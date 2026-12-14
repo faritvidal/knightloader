@@ -4465,6 +4465,7 @@ export const et: Dict = {
   'whatsnew.change.feedDiscovery': 'Pärast nuppu „{add}“ piisab veebisaidi aadressist. KnightLoader leiab voo, mille leht nimetab, ja kui neid on mitu, valid selle, mida jälgida.',
   'whatsnew.change.masterPassword': 'Töölauarakenduses kaitseb „{name}“ valikus „{page}“ akent ja salvestatud sisselogimisandmeid parooliga. Allalaadimised jätkuvad ka siis, kui rakendus on lukus.',
   'whatsnew.change.pictureStyle': 'KnightLoaderi pildid on joonistatud uues stiilis ja tühi kaart näitab ikooni asemel oma pilti.',
+  'whatsnew.change.appLock': 'Kui seadetes on „Rakenduse lukk“ sees, küsib Androidi rakendus avamisel telefoni ekraanilukku. Pärast minutit taustal lukustub see uuesti ja selle ekraani ei jää kuvatõmmistele.',
   'whatsnew.change.noticesDismiss': 'Vihjed sulguvad ristiga ja „{name}“ seadetes toob need tagasi.',
   'whatsnew.change.fortressTools': 'Kindluses lubab „{name}“ teisel rakendusel kasutada KnightLoaderi tööriistu assistentidele.',
   'skipped.reason.sameLink': 'The same link is already in the list.',

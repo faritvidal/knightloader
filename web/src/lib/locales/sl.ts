@@ -4473,6 +4473,7 @@ export const sl: Dict = {
   'whatsnew.change.feedDiscovery': 'Po »{add}« zadošča naslov spletnega mesta. KnightLoader najde vir, ki ga navaja stran, in če jih je več, izberete tistega, ki mu želite slediti.',
   'whatsnew.change.masterPassword': 'V namizni aplikaciji »{name}« pod »{page}« z geslom zaščiti okno in shranjene prijavne podatke. Prenosi tečejo naprej, dokler je aplikacija zaklenjena.',
   'whatsnew.change.pictureStyle': 'Slike v celotnem KnightLoaderju so narisane v novem slogu, prazna kartica pa namesto ikone pokaže svojo sliko.',
+  'whatsnew.change.appLock': 'Z »Zaklepom aplikacije« v nastavitvah aplikacija za Android ob odprtju zahteva zaklepanje zaslona telefona. Po minuti v ozadju se znova zaklene, njen zaslon pa se ne pojavi na posnetkih zaslona.',
   'whatsnew.change.noticesDismiss': 'Namigi se zaprejo s križcem, »{name}« v nastavitvah pa jih vrne.',
   'whatsnew.change.fortressTools': 'V trdnjavi »{name}« drugi aplikaciji dovoli uporabo KnightLoaderjevih orodij za asistente.',
   'skipped.reason.sameLink': 'The same link is already in the list.',

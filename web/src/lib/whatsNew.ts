@@ -72,6 +72,7 @@ export const RELEASES: Release[] = [
       // The card is drawn in the desktop app only, so a server shows no way there.
       { id: 'master-password', text: 'whatsnew.change.masterPassword', names: { name: 'master.title', page: 'settings.nav.access' } },
       { id: 'picture-style', text: 'whatsnew.change.pictureStyle' },
+      { id: 'app-lock', text: 'whatsnew.change.appLock' },
     ],
   },
   {

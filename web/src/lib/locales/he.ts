@@ -4491,6 +4491,7 @@ export const he: Dict = {
   'whatsnew.change.feedDiscovery': 'אחרי „{add}” מספיקה כתובת של אתר. KnightLoader מוצא את הפיד שהדף מציין, ואם יש כמה, בוחרים את זה שרוצים לעקוב אחריו.',
   'whatsnew.change.masterPassword': 'באפליקציית שולחן העבודה, „{name}” תחת „{page}” מגן בסיסמה על החלון ועל פרטי ההתחברות השמורים. ההורדות ממשיכות כל עוד היא נעולה.',
   'whatsnew.change.pictureStyle': 'התמונות בכל KnightLoader מצוירות בסגנון חדש, וכרטיס ריק מציג תמונה משלו במקום סמל.',
+  'whatsnew.change.appLock': 'עם „נעילת אפליקציה” בהגדרות, אפליקציית Android מבקשת את נעילת המסך של הטלפון כשהיא נפתחת. היא ננעלת שוב אחרי דקה ברקע, והמסך שלה לא מופיע בצילומי מסך.',
   'whatsnew.change.noticesDismiss': 'רמזים נסגרים באיקס, ו־„{name}” בהגדרות מחזיר אותם.',
   'whatsnew.change.fortressTools': 'במבצר, „{name}” מאפשר לאפליקציה אחרת להשתמש בכלים של KnightLoader לעוזרים.',
   'skipped.reason.sameLink': 'The same link is already in the list.',

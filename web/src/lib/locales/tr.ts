@@ -4473,6 +4473,7 @@ export const tr: Dict = {
   'whatsnew.change.feedDiscovery': '“{add}” sonrasında bir web sitesinin adresi yeterlidir. KnightLoader sayfanın belirttiği akışı bulur, birden çok varsa takip etmek istediğinizi siz seçersiniz.',
   'whatsnew.change.masterPassword': 'Masaüstü uygulamasında “{page}” altındaki “{name}”, pencereyi ve kayıtlı oturum bilgilerinizi bir parolayla korur. Uygulama kilitliyken indirmeler sürer.',
   'whatsnew.change.pictureStyle': 'KnightLoader\'daki resimler yeni bir tarzda çizildi, boş bir kart da simge yerine kendi resmini gösterir.',
+  'whatsnew.change.appLock': 'Ayarlarındaki “Uygulama kilidi” ile Android uygulaması açılırken telefonunuzun ekran kilidini ister. Arka planda bir dakika kaldıktan sonra yeniden kilitlenir ve ekranı ekran görüntülerinde görünmez.',
   'whatsnew.change.noticesDismiss': 'İpuçları bir çarpıyla kapanır, ayarlardaki “{name}” onları geri getirir.',
   'whatsnew.change.fortressTools': 'Kalede “{name}”, başka bir uygulamanın KnightLoader\'ın asistanlara yönelik araçlarını kullanmasına izin verir.',
   'skipped.reason.sameLink': 'The same link is already in the list.',

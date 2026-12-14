@@ -4473,6 +4473,7 @@ export const th: Dict = {
   'whatsnew.change.feedDiscovery': 'หลังจาก “{add}” ใส่แค่ที่อยู่เว็บไซต์ก็พอ KnightLoader จะหาฟีดที่หน้านั้นระบุไว้ และถ้ามีหลายรายการ คุณเลือกรายการที่ต้องการติดตามได้',
   'whatsnew.change.masterPassword': 'ในแอปเดสก์ท็อป “{name}” ใน “{page}” จะปกป้องหน้าต่างและข้อมูลเข้าสู่ระบบที่บันทึกไว้ด้วยรหัสผ่าน การดาวน์โหลดยังทำงานต่อระหว่างที่แอปถูกล็อก',
   'whatsnew.change.pictureStyle': 'ภาพทั้งหมดใน KnightLoader วาดด้วยสไตล์ใหม่ และการ์ดที่ว่างจะแสดงภาพของตัวเองแทนไอคอน',
+  'whatsnew.change.appLock': 'เมื่อเปิด “ล็อกแอป” ในการตั้งค่า แอป Android จะขอการล็อกหน้าจอของโทรศัพท์เมื่อเปิดแอป แอปจะล็อกอีกครั้งหลังอยู่เบื้องหลังหนึ่งนาที และหน้าจอของแอปจะไม่ติดไปในภาพหน้าจอ',
   'whatsnew.change.noticesDismiss': 'คำแนะนำปิดได้ด้วยกากบาท และ “{name}” ในการตั้งค่าจะนำกลับมา',
   'whatsnew.change.fortressTools': 'ในป้อมปราการ “{name}” อนุญาตให้แอปอื่นใช้เครื่องมือของ KnightLoader สำหรับผู้ช่วย',
   'skipped.reason.sameLink': 'The same link is already in the list.',

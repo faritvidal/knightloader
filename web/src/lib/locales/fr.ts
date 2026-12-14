@@ -4463,6 +4463,7 @@ export const fr: Dict = {
   'whatsnew.change.feedDiscovery': 'Après « {add} », l’adresse d’un site web suffit. KnightLoader trouve le flux que la page indique et, s’il y en a plusieurs, vous choisissez celui à suivre.',
   'whatsnew.change.masterPassword': 'Dans l’application de bureau, « {name} » sous « {page} » protège par un mot de passe la fenêtre et vos identifiants enregistrés. Les téléchargements continuent tant qu’elle est verrouillée.',
   'whatsnew.change.pictureStyle': 'Les images de KnightLoader sont dessinées dans un nouveau style, et une carte vide montre sa propre image au lieu d’une icône.',
+  'whatsnew.change.appLock': 'Avec « Verrouillage de l’app » dans ses réglages, l’app Android demande le verrouillage d’écran de votre téléphone à son ouverture. Elle se verrouille de nouveau après une minute en arrière-plan et garde son écran hors des captures.',
   'whatsnew.change.noticesDismiss': 'Les astuces se ferment d\'une croix, et « {name} » dans les réglages les fait revenir.',
   'whatsnew.change.fortressTools': 'Dans la forteresse, « {name} » permet à une autre app d\'utiliser les outils de KnightLoader pour assistants.',
   'skipped.reason.sameLink': 'The same link is already in the list.',

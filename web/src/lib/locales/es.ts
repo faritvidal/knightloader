@@ -4468,6 +4468,7 @@ export const es: Dict = {
   'whatsnew.change.feedDiscovery': 'Tras «{add}» basta con la dirección de un sitio web. KnightLoader encuentra el feed que indica la página y, si hay varios, eliges el que quieres seguir.',
   'whatsnew.change.masterPassword': 'En la app de escritorio, «{name}» en «{page}» protege con una contraseña la ventana y tus inicios de sesión guardados. Las descargas siguen mientras está bloqueada.',
   'whatsnew.change.pictureStyle': 'Las imágenes de KnightLoader tienen un estilo nuevo, y una tarjeta vacía muestra una imagen propia en lugar de un icono.',
+  'whatsnew.change.appLock': 'Con «Bloqueo de la app» en sus ajustes, la app de Android te pide el bloqueo de pantalla del teléfono al abrirse. Se vuelve a bloquear tras un minuto en segundo plano y no deja que su pantalla salga en capturas.',
   'whatsnew.change.noticesDismiss': 'Los avisos se cierran con una cruz, y «{name}» en los ajustes los recupera.',
   'whatsnew.change.fortressTools': 'En la fortaleza, «{name}» permite a otra app usar las herramientas de KnightLoader para asistentes.',
   'skipped.reason.sameLink': 'The same link is already in the list.',

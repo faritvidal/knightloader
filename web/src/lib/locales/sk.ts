@@ -4484,6 +4484,7 @@ export const sk: Dict = {
   'whatsnew.change.feedDiscovery': 'Po „{add}“ stačí adresa webu. KnightLoader nájde kanál, ktorý stránka uvádza, a ak ich je viac, vyberiete ten, ktorý chcete sledovať.',
   'whatsnew.change.masterPassword': 'V desktopovej aplikácii „{name}“ v „{page}“ chráni heslom okno a uložené prihlasovacie údaje. Sťahovanie pokračuje, aj keď je aplikácia zamknutá.',
   'whatsnew.change.pictureStyle': 'Obrázky v celom KnightLoaderi sú nakreslené novým štýlom a prázdna karta ukazuje vlastný obrázok namiesto ikony.',
+  'whatsnew.change.appLock': 'So „Zámkom aplikácie“ v nastaveniach si aplikácia pre Android pri otvorení vyžiada zámok obrazovky telefónu. Po minúte na pozadí sa znova zamkne a jej obrazovka sa neobjaví na snímkach obrazovky.',
   'whatsnew.change.noticesDismiss': 'Tipy sa zatvárajú krížikom a „{name}“ v nastaveniach ich vráti späť.',
   'whatsnew.change.fortressTools': 'V pevnosti „{name}“ dovolí inej aplikácii používať nástroje KnightLoadera pre asistentov.',
   'skipped.reason.sameLink': 'The same link is already in the list.',

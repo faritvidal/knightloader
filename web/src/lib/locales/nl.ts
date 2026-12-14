@@ -4457,6 +4457,7 @@ export const nl: Dict = {
   'whatsnew.change.feedDiscovery': 'Na “{add}” is het adres van een website genoeg. KnightLoader vindt de feed die de pagina noemt, en noemt ze er meerdere, dan kies je welke je volgt.',
   'whatsnew.change.masterPassword': 'In de desktop-app beschermt “{name}” onder “{page}” het venster en je opgeslagen aanmeldgegevens met een wachtwoord. Downloads lopen door zolang hij vergrendeld is.',
   'whatsnew.change.pictureStyle': 'De afbeeldingen in KnightLoader zijn in een nieuwe stijl getekend, en een lege kaart toont een eigen afbeelding in plaats van een pictogram.',
+  'whatsnew.change.appLock': 'Met “App-vergrendeling” in de instellingen vraagt de Android-app bij het openen om de schermvergrendeling van je telefoon. Na een minuut op de achtergrond vergrendelt hij weer, en zijn scherm komt niet op screenshots.',
   'whatsnew.change.noticesDismiss': 'Tips sluiten met een kruisje, en “{name}” in de instellingen haalt ze terug.',
   'whatsnew.change.fortressTools': 'In de vesting laat “{name}” een andere app de tools van KnightLoader voor assistenten gebruiken.',
   'skipped.reason.sameLink': 'The same link is already in the list.',
