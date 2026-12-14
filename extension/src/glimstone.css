@@ -167,16 +167,16 @@ body {
 [data-theme] {
   --light-edge: inset 0 1px 0 0 light-dark(rgb(255 255 255 / 0.9), rgb(255 255 255 / 0.1));
 
-  /* The raised step: the edge, a faint contact line that keeps a white card
-     off a white page, and a short shadow under it, neutral black since a
-     tinted one under the stone reads as a colour cast. */
-  --elevation-raised: var(--light-edge), 0 0 0 1px light-dark(rgb(0 0 0 / 0.045), rgb(0 0 0 / 0.35)), 0 1px 2px light-dark(rgb(0 0 0 / 0.05), rgb(0 0 0 / 0.4)), 0 6px 20px -8px light-dark(rgb(0 0 0 / 0.12), rgb(0 0 0 / 0.7));
+  /* The raised step: the edge and a short shadow under it, with no line round
+     the surface, neutral black since a tinted one under the stone reads as a
+     colour cast. */
+  --elevation-raised: var(--light-edge), 0 1px 2px light-dark(rgb(0 0 0 / 0.05), rgb(0 0 0 / 0.4)), 0 6px 20px -8px light-dark(rgb(0 0 0 / 0.12), rgb(0 0 0 / 0.7));
 
   /* A lit control: the quiet button takes the edge and a short shadow. */
   --elevation-control: inset 0 1px 0 0 light-dark(rgb(255 255 255 / 0.7), rgb(255 255 255 / 0.1)), 0 1px 2px light-dark(rgb(0 0 0 / 0.08), rgb(0 0 0 / 0.3));
 
-  /* A tile at rest: the edge and a faint contact line round its wash. */
-  --elevation-tile: inset 0 1px 0 0 light-dark(rgba(255, 255, 255, 0.7), rgba(255, 255, 255, 0.06)), 0 0 0 1px light-dark(rgba(0, 0, 0, 0.05), rgba(0, 0, 0, 0.25));
+  /* A tile at rest: the edge over its wash, with no line round it. */
+  --elevation-tile: inset 0 1px 0 0 light-dark(rgba(255, 255, 255, 0.7), rgba(255, 255, 255, 0.06));
 
   --light-sheen: none;
   --light-sheen-on: none;
@@ -189,7 +189,7 @@ body {
   --light-edge: inset 0 0 0 0 transparent;
   --elevation-raised: 0 1px 2px light-dark(rgba(0, 0, 0, .06), rgba(0, 0, 0, .40)), 0 18px 40px -24px light-dark(rgba(0, 0, 0, .35), rgba(0, 0, 0, .85));
   --elevation-control: 0 0 0 0 transparent;
-  --elevation-tile: 0 0 0 1px light-dark(rgba(0, 0, 0, 0.05), rgba(0, 0, 0, 0.25));
+  --elevation-tile: 0 0 0 0 transparent;
 }
 
 :root:is([data-light="glow"], [data-light="stone"]),
@@ -2438,11 +2438,14 @@ button:not(:disabled, [role='switch'], .glim-menu button, .glim-listbox-option, 
 @property --radius-pill { syntax: '<length>'; inherits: true; initial-value: 0px; }
 
 /* The success pulse, the shake's gentler sibling: a ring in the element's own
-   accent and a small pop. */
+   accent that blooms outward and fades as it goes, and a pop on the spring.
+   The ring never draws back in, so it reads as something let go. */
 @keyframes glim-confirm {
-  0%   { box-shadow: 0 0 0 0 var(--accent-soft); scale: 1; }
-  40%  { box-shadow: 0 0 0 calc(var(--motion-confirm-scale, 1) * 6px) var(--accent-soft); scale: calc(1 + var(--motion-confirm-scale, 1) * .05); }
-  100% { box-shadow: 0 0 0 0 var(--accent-soft); scale: 1; }
+  from { box-shadow: 0 0 0 0 color-mix(in oklab, var(--accent) 45%, transparent); }
+  to   { box-shadow: 0 0 0 calc(var(--motion-confirm-scale, 1) * 12px) transparent; }
+}
+@keyframes glim-confirm-pop {
+  35% { scale: calc(1 + var(--motion-confirm-scale, 1) * .05); }
 }
 
 /* A row arriving in a list. The fade stays inside the keyframe on a plain
@@ -2475,7 +2478,11 @@ button:not(:disabled, [role='switch'], .glim-menu button, .glim-listbox-option, 
       --radius-pill var(--motion-shape-dur) var(--motion-shape-ease);
   }
 
-  .glim-confirm { animation: glim-confirm var(--motion-confirm-dur) ease-out; }
+  .glim-confirm {
+    animation:
+      glim-confirm var(--motion-confirm-dur) ease-out,
+      glim-confirm-pop var(--motion-confirm-dur) var(--motion-spring);
+  }
 
   /* Backwards, not both: a transform held after the entrance keeps every card
      a stacking context, and a later card then paints over an earlier card's
