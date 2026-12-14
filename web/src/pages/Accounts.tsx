@@ -43,6 +43,7 @@ import { AccountSwitches, type SwitchableAccount } from '../components/AccountSw
 import { FreeDownloadsCard } from '../components/FreeDownloadsCard';
 import { HosterLoginSection, useHosterLogins } from '../components/HosterLoginSection';
 import { UsenetServersSection } from '../components/UsenetServersSection';
+import { IndexersSection } from '../components/IndexersSection';
 import { CaptchaPriorityCard } from './settings/accounts/CaptchaPriorityCard';
 import { LiveSettings } from './settings/accounts/LiveSettings';
 import { SettingRow } from './settings/controls';
@@ -132,7 +133,7 @@ export function Accounts() {
   const [usenetSaves, setUsenetSaves] = useState(0);
   // The two cards that keep their own windows open the add one when their
   // Add button asks for it.
-  const [adding, setAdding] = useState<'usenet' | 'hoster' | null>(null);
+  const [adding, setAdding] = useState<'usenet' | 'indexer' | 'hoster' | null>(null);
   const hoster = useHosterLogins(setLoginHosts);
 
   const load = useCallback(async () => {
@@ -316,12 +317,21 @@ export function Accounts() {
         />
       </Card>
 
+      <Card hue={3} className="flex flex-col gap-3">
+        <IndexersSection
+          hue={3}
+          add={add(t('indexers.add'), () => setAdding('indexer'))}
+          adding={adding === 'indexer'}
+          onAddClose={() => setAdding(null)}
+        />
+      </Card>
+
       {serverService && (
-        <Card hue={3} className="flex flex-col gap-3">
+        <Card hue={4} className="flex flex-col gap-3">
           <SectionTitle
             hint={t('accounts.server.hint')}
             right={heading(
-              switches(3, serverRows),
+              switches(4, serverRows),
               add(t('accounts.server.add'), () => setDialog({ mode: 'server', service: serverService, host: null })),
             )}
           >
@@ -342,11 +352,11 @@ export function Accounts() {
       {/* A solver's key unlocks no link, so these rows have no import and
           nothing to renew. The order they are tried in is the captcha
           priority card below. */}
-      <Card hue={4} className="flex flex-col gap-3">
+      <Card hue={5} className="flex flex-col gap-3">
         <SectionTitle
           hint={`${t('accounts.captcha.hint', { order: captchaOrder })} ${t('accounts.captcha.jd')}`}
           right={heading(
-            switches(4, solverRows),
+            switches(5, solverRows),
             add(t('accounts.newAccount'), () => setDialog({ mode: 'new', group: 'captchaSolver' })),
           )}
         >
@@ -373,7 +383,7 @@ export function Accounts() {
         signature={`${(accounts ?? []).map((a) => a.service).sort().join(',')}|${loginHosts}|${usenetSaves}`}
         captcha={
           <LiveSettings>
-            <CaptchaPriorityCard hue={7} accounts={accounts} catalogue={catalogue} />
+            <CaptchaPriorityCard hue={8} accounts={accounts} catalogue={catalogue} />
           </LiveSettings>
         }
       />
@@ -611,7 +621,7 @@ function ServerDialog({
     <Modal
       title={host ? t('accounts.editCredentialTitle', { service: host }) : t('accounts.server.add')}
       hint={host ? undefined : t('accounts.server.hint')}
-      hue={3}
+      hue={4}
       closeOnBackdrop={false}
       onClose={onClose}
       footer={
@@ -790,7 +800,7 @@ function CredentialDialog({
             : t('accounts.debrid.hint')
           : undefined
       }
-      hue={solver ? 4 : 0}
+      hue={solver ? 5 : 0}
       // The picker's window, which the form of the picked brand stays in, and
       // an edit opens the same form in the same window.
       wide
@@ -1074,11 +1084,11 @@ function RoutingSection({
       {/* The state of the backend that loads for free is on the Health page,
           and its revision on the card of built-in parts. */}
       <div data-new="free-first" className="sm:col-span-2">
-        <FreeDownloadsCard hue={5} />
+        <FreeDownloadsCard hue={6} />
       </div>
 
       <PriorityCard
-        hue={6}
+        hue={7}
         data-new="priority-flow"
         title={title}
         hint={`${t('accounts.routing.orderHint')}

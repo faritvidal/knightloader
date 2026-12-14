@@ -247,6 +247,7 @@ const add = compile(join(here, 'src', 'screens', 'AddDownloadScreen.tsx'), {
   '../components/IconBadge': { Cross: 'Cross', Plus: 'Plus' },
   '../components/TaskEdit': edit,
   '../components/AddFileSection': { AddFileSection: 'AddFileSection' },
+  '../components/IndexerSearchSection': { IndexerSearchSection: 'IndexerSearchSection' },
   '../api/videoPick': { singleLink: () => null },
   '../components/VideoChoice': { VideoChoice: 'VideoChoice' },
   '../components/InfoTip': { InfoTip: 'InfoTip' },

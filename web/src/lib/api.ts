@@ -593,6 +593,7 @@ export interface Settings {
   /** The own Usenet servers; the accounts page edits them through their own
    *  routes. Null on a fresh install. */
   usenetServers: UsenetServer[] | null;
+  usenetIndexers: UsenetIndexer[] | null;
   archivePasswords: string[];
 
   /** Where extractions go; empty means beside the archive. May be a pathvars
@@ -3088,6 +3089,77 @@ export async function deleteUsenetServer(id: string): Promise<void> {
  *  200, so read `ok`. */
 export async function testUsenetServer(s: UsenetServerSave): Promise<{ ok: boolean; detail: string }> {
   return json<{ ok: boolean; detail: string }>(await post('/api/usenet/servers/test', s));
+}
+
+/** UsenetIndexer is one Newznab indexer as settings.UsenetIndexer stores it. */
+export interface UsenetIndexer {
+  id: string;
+  name: string;
+  url: string;
+  enabled: boolean;
+}
+
+/** One indexer as the accounts page lists it: whether a key is stored, never the key. */
+export interface UsenetIndexerRow extends UsenetIndexer {
+  hasKey: boolean;
+}
+
+/** An indexer as the form saves or tests it. REDACTED_HEADER keeps the stored key. */
+export interface UsenetIndexerSave extends UsenetIndexer {
+  apiKey: string;
+}
+
+export async function fetchIndexers(): Promise<UsenetIndexerRow[]> {
+  return (await json<UsenetIndexerRow[]>(await fetch('/api/usenet/indexers'))) ?? [];
+}
+
+/** saveIndexer stores or adds one indexer and answers the whole listing. */
+export async function saveIndexer(x: UsenetIndexerSave): Promise<UsenetIndexerRow[]> {
+  return json<UsenetIndexerRow[]>(await post('/api/usenet/indexers', x));
+}
+
+export async function deleteIndexer(id: string): Promise<void> {
+  await ok(await fetch(`/api/usenet/indexers/${encodeURIComponent(id)}`, { method: 'DELETE' }));
+}
+
+/** testIndexer asks the indexer as the form has it. A refusal still answers 200. */
+export async function testIndexer(x: UsenetIndexerSave): Promise<{ ok: boolean; detail: string }> {
+  return json<{ ok: boolean; detail: string }>(await post('/api/usenet/indexers/test', x));
+}
+
+/** One release an indexer listed (newznab.Result). The id stands for its link. */
+export interface IndexerResult {
+  id: string;
+  title: string;
+  indexer: string;
+  indexerId: string;
+  size: number;
+  published?: string;
+  grabs?: number;
+}
+
+/** An indexer a search could not ask, with the newznab error code. */
+export interface IndexerFailure {
+  indexer: string;
+  code: string;
+  detail?: string;
+}
+
+export interface IndexerSearch {
+  indexers: string[];
+  results: IndexerResult[];
+  failures: IndexerFailure[];
+}
+
+/** searchIndexers asks every switched-on indexer. Without text it only names them. */
+export async function searchIndexers(q: string, params: Record<string, string> = {}): Promise<IndexerSearch> {
+  const query = new URLSearchParams({ q, ...params });
+  return json<IndexerSearch>(await fetch(`/api/usenet/search?${query}`));
+}
+
+/** addIndexerResult hands a result's .nzb to Usenet, as an uploaded one. */
+export async function addIndexerResult(id: string, pkg = ''): Promise<ContainerSentToUsenet> {
+  return json<ContainerSentToUsenet>(await post('/api/usenet/search/add', { id, package: pkg }));
 }
 
 /**

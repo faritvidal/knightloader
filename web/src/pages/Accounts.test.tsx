@@ -427,15 +427,16 @@ it('puts the hoster accounts right under the debrid ones, each card at the next 
   stubCatalogue(services);
   await act(async () => root.render(page));
 
-  const cards = [...host.querySelectorAll<HTMLElement>('.glim-card')].slice(0, 5);
+  const cards = [...host.querySelectorAll<HTMLElement>('.glim-card')].slice(0, 6);
   expect(cards.map((c) => c.querySelector('h2')?.textContent)).toEqual([
     expect.stringMatching(/^Debrid accounts/),
     expect.stringMatching(/^Hoster accounts/),
     expect.stringMatching(/^Usenet servers/),
+    expect.stringMatching(/^Usenet indexers/),
     expect.stringMatching(/^Seedboxes/),
     expect.stringMatching(/^Captcha accounts/),
   ]);
-  expect(cards.map((c) => c.style.getPropertyValue('--item-hue'))).toEqual([0, 1, 2, 3, 4].map((n) => `var(--rb-${n})`));
+  expect(cards.map((c) => c.style.getPropertyValue('--item-hue'))).toEqual([0, 1, 2, 3, 4, 5].map((n) => `var(--rb-${n})`));
 });
 
 it('says on the captcha accounts card that JDownloader answers its own captchas with them too', async () => {

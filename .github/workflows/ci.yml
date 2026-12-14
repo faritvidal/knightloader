@@ -805,6 +805,9 @@ jobs:
       - name: Files picked on the phone
         run: node check-file-intake.mjs
 
+      - name: Indexer search
+        run: node check-indexer-search.mjs
+
       - name: Failure wording
         run: node check-failures.mjs
 

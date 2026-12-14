@@ -374,6 +374,14 @@ var routeScopes = map[string]apitoken.Scope{
 	"POST /api/usenet/servers":        apitoken.ScopeAdmin,
 	"DELETE /api/usenet/servers/{id}": apitoken.ScopeAdmin,
 	"POST /api/usenet/servers/test":   apitoken.ScopeAdmin,
+	// The indexers' keys likewise. A search spends the indexers' daily
+	// allowance and exists to add what it finds, so it needs add.
+	"GET /api/usenet/indexers":         apitoken.ScopeAdmin,
+	"POST /api/usenet/indexers":        apitoken.ScopeAdmin,
+	"DELETE /api/usenet/indexers/{id}": apitoken.ScopeAdmin,
+	"POST /api/usenet/indexers/test":   apitoken.ScopeAdmin,
+	"GET /api/usenet/search":           apitoken.ScopeAdd,
+	"POST /api/usenet/search/add":      apitoken.ScopeAdd,
 
 	"GET /api/vpn":               apitoken.ScopeAdmin,
 	"POST /api/vpn/{id}/connect": apitoken.ScopeAdmin,

@@ -327,6 +327,11 @@ func validateRows(dataDir string, s settings.Settings, named func(key string) bo
 			return err
 		}
 	}
+	if sent("usenetIndexers") {
+		if err := s.ValidateUsenetIndexers(); err != nil {
+			return err
+		}
+	}
 	if sent("categories", "packagizer") {
 		if err := s.ValidateCategories(); err != nil {
 			return err
