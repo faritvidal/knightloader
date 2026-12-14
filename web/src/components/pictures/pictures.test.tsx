@@ -345,12 +345,6 @@ describe('the priority flow', () => {
     await draw(<PriorityFlow backends={[backends[2], backends[0], backends[1]]} label="Priority order" />);
     expect(names()).toEqual(['Direct download', 'Real-Debrid', 'JDownloader']);
   });
-
-  it('stands each backend at a rosette for its place', async () => {
-    await draw(<PriorityFlow backends={backends} label="Priority order" />);
-    expect(host.querySelectorAll('[data-mark="rank"]')).toHaveLength(3);
-    expect(host.querySelectorAll('[data-mark="disc"]')).toHaveLength(0);
-  });
 });
 
 describe('the priority order card', () => {

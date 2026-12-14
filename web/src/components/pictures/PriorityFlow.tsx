@@ -87,7 +87,7 @@ export function PriorityFlow({
 
         {backends.map(({ id, name }, i) => (
           <Part key={id} name={`station-${i + 1}`} layer={Math.min(2 + i, 5)}>
-            <Stop y={stopAt(i)} state="takes" mark="rank" face={numbered(i + 1)} at={walk.stops[i + 1].arrive} loop={loop} still={still} />
+            <Stop y={stopAt(i)} state="takes" face={numbered(i + 1)} at={walk.stops[i + 1].arrive} loop={loop} still={still} />
             {named && <Name y={stopAt(i)}>{name}</Name>}
           </Part>
         ))}

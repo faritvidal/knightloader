@@ -118,13 +118,6 @@ describe('the rule switch', () => {
     expect(label()).toBe('Rules, in the order they run: 1. Films, 2. Series, 3. Old rule, 4. Everything else');
   });
 
-  it('stands each rule as a funnel and the landing as a disc', async () => {
-    await draw(picture({ way: { matched: [1], ends: 1, rejected: false }, landing: folder }));
-    const marks = rules.map((_, i) => host.querySelector(`[data-rule="${i}"] [data-mark]`)!.getAttribute('data-mark'));
-    expect(marks).toEqual(['rule', 'rule', 'rule', 'rule']);
-    expect(host.querySelector('[data-landing] [data-mark]')!.getAttribute('data-mark')).toBe('disc');
-  });
-
   it('turns the link off at the rule that stops it and never asks the rules below', async () => {
     await draw(picture({ way: { matched: [1], ends: 1, rejected: false }, landing: folder }));
     expect(states()).toEqual(['passed', 'takes', 'unasked', 'unasked']);

@@ -2,7 +2,7 @@
 // station per entry and its name beside it. The priority order, the captcha
 // chain and the rule list are drawn from these parts, so they read alike.
 import type { ReactNode } from 'react';
-import { Kit, Lit, LitPath, fitWidth, type KitName, type Tone } from './art';
+import { Kit, Lit, fitWidth, type KitName } from './art';
 import { Answer, Hop, litFrom, type Loop } from './station';
 
 export const WIDTH = 320;
@@ -33,63 +33,16 @@ export const numbered = (n: number) => (role: string) => (
   </text>
 );
 
-const circle = (cx: number, cy: number, r: number) =>
-  `M${+(cx - r).toFixed(2)} ${+cy.toFixed(2)}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0Z`;
-
-// A rosette as a prize for a place has it: a disc with twelve round lobes,
-// and two ribbon ends hanging from behind it.
-const ROSETTE =
-  circle(0, -1, 9.6) +
-  Array.from({ length: 12 }, (_, i) => {
-    const a = (i * Math.PI) / 6;
-    return circle(9 * Math.sin(a), -1 - 9 * Math.cos(a), 3.2);
-  }).join('');
-const RIBBONS = ['M-7.5 3L-2 6L-4.5 17L-7.5 14L-10.5 15.5Z', 'M7.5 3L2 6L4.5 17L7.5 14L10.5 15.5Z'];
-
-// A funnel, the rules' own thing: a rim, a bowl wide enough for the number,
-// and a spout the lane runs on through.
-const FUNNEL = 'M-12.5 -7H12.5L4 4V11Q4 13 2 13.4L-1.5 14.1Q-4 14.6 -4 12V4ZM-10.5 -13H10.5A3.5 3.5 0 0 1 10.5 -6H-10.5A3.5 3.5 0 0 1 -10.5 -13Z';
-
 /**
- * Mark is what a station stands as: a disc, a rosette for a place in an order
- * of services, or a funnel for a rule a link passes through.
- */
-export type Mark = 'disc' | 'rank' | 'rule';
-
-function Body({ mark, tone }: { mark: Mark; tone: Tone }) {
-  if (mark === 'rank') {
-    return (
-      <>
-        {RIBBONS.map((d) => (
-          <LitPath key={d} tone={tone} d={d} box={[-10.5, 3, 21, 14]} />
-        ))}
-        <LitPath tone={tone} d={ROSETTE} box={[-12.2, -13.2, 24.4, 24.4]} />
-        <circle cy="-1" r="7.6" className={`glim-art-fill-${tone}`} />
-      </>
-    );
-  }
-  if (mark === 'rule') return <LitPath tone={tone} d={FUNNEL} box={[-14, -13, 28, 27.6]} />;
-  return <Lit tone={tone} shape={{ cx: 0, cy: 0, r: RADIUS }} />;
-}
-
-// Where the number stands on each mark: in the rosette's middle, in the funnel's bowl.
-const FACE_AT: Record<Mark, string | undefined> = {
-  disc: undefined,
-  rank: 'translate(0 -1)',
-  rule: 'translate(0 -1.5) scale(.82)',
-};
-
-/**
- * Stop is one station, a flat mark with its shade half. One that takes the
+ * Stop is one station, a flat disc with its shade band. One that takes the
  * traveller waits in stone and takes the accent in one step at `at`, with a
  * ring and a small hop; in a still frame it stands in the accent. One that is
- * passed stays stone, and one that is switched off stands faint.
+ * passed stays stone, and one that is switched off is an empty, dashed place.
  */
 export function Stop({
   x = LANE,
   y,
   state,
-  mark = 'disc',
   face,
   tone = 'accent',
   at,
@@ -99,7 +52,6 @@ export function Stop({
   x?: number;
   y: number;
   state: 'takes' | 'passed' | 'off';
-  mark?: Mark;
   /** What stands in the station, drawn in the colour role it is handed. */
   face: (role: string) => ReactNode;
   /** What a station that takes the traveller turns, the accent unless it says a verdict. */
@@ -111,25 +63,21 @@ export function Stop({
 }) {
   const answers = state === 'takes' && !still;
   return (
-    <g transform={`translate(${x} ${y})`} data-mark={mark}>
+    <g transform={`translate(${x} ${y})`}>
       {answers && <Answer radius={RADIUS} at={at} loop={loop} />}
       <g>
         {answers && <Hop at={at} loop={loop} />}
-        {state === 'off' && mark === 'disc' ? (
-          <circle r={RADIUS} className="kl-art-place" />
+        {state === 'off' ? (
+          <circle r={RADIUS} fill="none" className="kl-art-place" />
         ) : (
-          <g opacity={state === 'off' ? 0.4 : undefined}>
-            <Body mark={mark} tone="stone" />
-          </g>
+          <Lit tone="stone" shape={{ cx: 0, cy: 0, r: RADIUS }} />
         )}
-        <g opacity={state === 'off' ? 0.6 : undefined} transform={FACE_AT[mark]}>
-          {face('detail')}
-        </g>
+        <g opacity={state === 'off' ? 0.6 : undefined}>{face('detail')}</g>
         {state === 'takes' && (
           <g opacity={still ? undefined : 0}>
             {!still && <animate attributeName="opacity" {...litFrom(at, loop)} {...loop.smil} />}
-            {tone === 'fail' ? <FailDisc /> : <Body mark={mark} tone={tone} />}
-            <g transform={FACE_AT[mark]}>{face('cut')}</g>
+            {tone === 'fail' ? <FailDisc /> : <Lit tone={tone} shape={{ cx: 0, cy: 0, r: RADIUS }} />}
+            {face('cut')}
           </g>
         )}
       </g>
