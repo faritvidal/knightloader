@@ -57,6 +57,8 @@ var groupRoutes = map[string]bool{
 	"GET /api/feeds":               true,
 	"POST /api/feeds/test":         true,
 	"POST /api/feeds/resolve":      true,
+	"GET /api/feeds/opml":          true,
+	"POST /api/feeds/opml":         true,
 	"GET /api/feeds/subscriptions": true,
 	"PUT /api/feeds/subscriptions": true,
 	// A container or a .torrent picked on the phone, as JSON. The web

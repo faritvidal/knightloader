@@ -139,7 +139,7 @@ function quietly(f: () => void): void {
   } catch {}
 }
 
-async function pickFolder(): Promise<Directory | null> {
+export async function pickFolder(): Promise<Directory | null> {
   const last = (await AsyncStorage.getItem(FOLDER_KEY).catch(() => null)) ?? undefined;
   try {
     const folder = await Directory.pickDirectoryAsync(last);

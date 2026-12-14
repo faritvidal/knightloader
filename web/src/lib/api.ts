@@ -3224,10 +3224,46 @@ export async function testFeed(row: FeedSubscription): Promise<FeedTest> {
   return (await json<FeedTest>(r)) ?? { title: '', entries: [], total: 0, matched: 0 };
 }
 
+/** One feed a web page names. `label` is the page's own name for it. */
+export interface FeedFound extends Partial<FeedSubscription> {
+  label?: string;
+}
+
 /** A ready subscription for a pasted address. A YouTube channel comes as its
- *  feed, with the channel kind beside it for older videos. */
+ *  feed, with the channel kind beside it for older videos. A web page that
+ *  names several feeds lists them in `feeds`, the first as the row itself. */
 export interface FeedResolved extends Partial<FeedSubscription> {
   channel?: Partial<FeedSubscription>;
+  feeds?: FeedFound[];
+}
+
+/** What GET /api/feeds/opml answers: the file, and how many subscriptions
+ *  had no feed address to put in it. */
+export interface FeedExport {
+  opml: string;
+  exported: number;
+  leftOut: number;
+  hidden: number;
+}
+
+/** What POST /api/feeds/opml did. */
+export interface FeedImport {
+  added: number;
+  duplicates: number;
+  unusable: number;
+  /** The rows as stored afterwards. */
+  subscriptions: FeedSubscription[] | null;
+}
+
+export async function exportFeeds(): Promise<FeedExport> {
+  return json<FeedExport>(await fetch('/api/feeds/opml'));
+}
+
+/** importFeeds adds the feeds of an OPML file the instance is not subscribed
+ *  to yet. A file that is no OPML throws with the code opmlInvalid, one that
+ *  names no feed with opmlEmpty. */
+export async function importFeeds(opml: string): Promise<FeedImport> {
+  return json<FeedImport>(await post('/api/feeds/opml', { opml }));
 }
 
 /** resolveFeed turns a pasted address into a subscription, or throws the

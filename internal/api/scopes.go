@@ -144,6 +144,8 @@ var routeScopes = map[string]apitoken.Scope{
 	"GET /api/feeds":                      apitoken.ScopeAdmin,
 	"POST /api/feeds/test":                apitoken.ScopeAdmin,
 	"POST /api/feeds/resolve":             apitoken.ScopeAdmin,
+	"GET /api/feeds/opml":                 apitoken.ScopeAdmin,
+	"POST /api/feeds/opml":                apitoken.ScopeAdmin,
 	"GET /api/feeds/subscriptions":        apitoken.ScopeAdmin,
 	"PUT /api/feeds/subscriptions":        apitoken.ScopeAdmin,
 	"GET /api/fileowner":                  apitoken.ScopeAdmin,

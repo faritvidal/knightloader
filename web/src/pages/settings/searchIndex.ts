@@ -190,6 +190,8 @@ export const SETTINGS_INDEX: Record<string, SettingsCard[]> = {
       title: 'settings.module.feeds',
       hint: 'settings.feeds.titleHint',
       rows: [
+        { key: 'settings.feeds.import', hint: 'settings.feeds.importHint' },
+        { key: 'settings.feeds.export', hint: 'settings.feeds.exportHint' },
         { key: 'settings.feeds.kind', hint: 'settings.feeds.kindHint' },
         { key: 'settings.feeds.url', hint: 'settings.feeds.urlHint' },
         { key: 'settings.feeds.channelUrl', hint: 'settings.feeds.channelUrlHint' },
