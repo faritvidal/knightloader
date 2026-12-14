@@ -79,6 +79,11 @@
   <content_rating type="oars-1.1"/>
 
   <releases>
+    <release version="3.1.4" date="2026-12-14">
+      <description>
+        <p>Searches Usenet indexers, opens Filecrypt and Keeplinks folders without JDownloader, imports and exports feeds as OPML, and can lock the desktop app with a master password.</p>
+      </description>
+    </release>
     <release version="3.1.3" date="2026-12-12">
       <description>
         <p>A link being unlocked through a debrid service keeps its own name and is no longer saved as "unlocking via …".</p>
