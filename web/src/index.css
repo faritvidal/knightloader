@@ -734,11 +734,14 @@ body {
 :root,
 [data-theme] {
   --light-edge: inset 0 1px 0 0 light-dark(rgb(255 255 255 / 0.9), rgb(255 255 255 / 0.1));
-  /* The edge, a faint contact line that keeps a white card off a white page,
-     and a short neutral shadow under it. */
-  --elevation-raised: var(--light-edge), 0 0 0 1px light-dark(rgb(0 0 0 / 0.045), rgb(0 0 0 / 0.35)), 0 1px 2px light-dark(rgb(0 0 0 / 0.05), rgb(0 0 0 / 0.4)), 0 6px 20px -8px light-dark(rgb(0 0 0 / 0.12), rgb(0 0 0 / 0.7));
+  /* The edge and a short neutral shadow under it, with no line round the
+     surface. */
+  --elevation-raised: var(--light-edge), 0 1px 2px light-dark(rgb(0 0 0 / 0.05), rgb(0 0 0 / 0.4)), 0 6px 20px -8px light-dark(rgb(0 0 0 / 0.12), rgb(0 0 0 / 0.7));
+  /* The raised step's shadow alone, for a card that holds a picture: no light
+     edge draws over it. */
+  --elevation-bare: 0 1px 2px light-dark(rgb(0 0 0 / 0.05), rgb(0 0 0 / 0.4)), 0 6px 20px -8px light-dark(rgb(0 0 0 / 0.12), rgb(0 0 0 / 0.7));
   --elevation-control: inset 0 1px 0 0 light-dark(rgb(255 255 255 / 0.7), rgb(255 255 255 / 0.1)), 0 1px 2px light-dark(rgb(0 0 0 / 0.08), rgb(0 0 0 / 0.3));
-  --elevation-tile: inset 0 1px 0 0 light-dark(rgba(255, 255, 255, 0.7), rgba(255, 255, 255, 0.06)), 0 0 0 1px light-dark(rgba(0, 0, 0, 0.05), rgba(0, 0, 0, 0.25));
+  --elevation-tile: inset 0 1px 0 0 light-dark(rgba(255, 255, 255, 0.7), rgba(255, 255, 255, 0.06));
   --light-sheen: none;
   --light-sheen-on: none;
   --elevation-accent: 0 0 0 0 transparent;
@@ -750,8 +753,9 @@ body {
 :root[data-light="off"] [data-theme] {
   --light-edge: inset 0 0 0 0 transparent;
   --elevation-raised: 0 1px 2px light-dark(rgba(0, 0, 0, .06), rgba(0, 0, 0, .40)), 0 18px 40px -24px light-dark(rgba(0, 0, 0, .35), rgba(0, 0, 0, .85));
+  --elevation-bare: 0 1px 2px light-dark(rgba(0, 0, 0, .06), rgba(0, 0, 0, .40)), 0 18px 40px -24px light-dark(rgba(0, 0, 0, .35), rgba(0, 0, 0, .85));
   --elevation-control: 0 0 0 0 transparent;
-  --elevation-tile: 0 0 0 1px light-dark(rgba(0, 0, 0, 0.05), rgba(0, 0, 0, 0.25));
+  --elevation-tile: 0 0 0 0 transparent;
 }
 
 :root:is([data-light="glow"], [data-light="stone"]),
@@ -1112,6 +1116,9 @@ body {
     background-color: light-dark(#ffffff, var(--stone-surface));
     box-shadow: var(--elevation-modal), var(--hairline);
   }
+  /* A card that holds an empty state's picture lies on its shadow alone, so
+     no line frames the picture. */
+  .glim-card:has(.glim-empty-art) { box-shadow: var(--elevation-bare); }
   /* The rail: a card's shape on a stone of its own. It takes the light
      engine's edge like every surface but none of the raised step's shadow,
      since a lift would rank it among the content it navigates. */
@@ -2153,13 +2160,15 @@ div:has(> .kl-net-wide) {
   to   { opacity: 1; transform: none; }
 }
 /* The success pulse, the shake's gentler sibling: a ring in the element's own
-   accent and a small pop. The separate `scale` property leaves a transform the
-   element has alone. */
+   accent that blooms outward and fades as it goes, and a pop on the spring.
+   The ring never draws back in, so it reads as something let go. The separate
+   `scale` property leaves a transform the element has alone. */
 @keyframes glim-confirm {
-  0%   { box-shadow: 0 0 0 0 var(--accent-soft); scale: 1; }
-  40%  { box-shadow: 0 0 0 calc(var(--motion-confirm-scale) * 6px) var(--accent-soft);
-         scale: calc(1 + var(--motion-confirm-scale) * .05); }
-  100% { box-shadow: 0 0 0 0 var(--accent-soft); scale: 1; }
+  from { box-shadow: 0 0 0 0 color-mix(in oklab, var(--accent) 45%, transparent); }
+  to   { box-shadow: 0 0 0 calc(var(--motion-confirm-scale) * 12px) transparent; }
+}
+@keyframes glim-confirm-pop {
+  35% { scale: calc(1 + var(--motion-confirm-scale) * .05); }
 }
 /* "Here it is": the row or card the settings search jumped to (.glim-locate).
    An outline rather than a box-shadow, because cards already own their shadow;
@@ -2356,6 +2365,62 @@ div:has(> .kl-net-wide) {
   to   { opacity: 1; transform: none; }
 }
 
+/* The layers of a picture (.glim-art). Each part comes in from its own depth,
+   the nearer the further, so the picture assembles with parallax while a
+   scene tilts back flat. Then a round part pops from its middle, a wheel
+   turns home, a line draws itself, and a burst flies outward from the middle
+   of the picture and fades on the way. A moving part leans a degree off
+   square: Firefox snaps a translation or scale to whole pixels unless the
+   transform is clearly rotated, and a picture drawn at a fifth of its size
+   shrinks a smaller lean below that line. */
+@keyframes glim-art-depth {
+  from {
+    opacity: 0;
+    translate: calc(var(--layer, 0) * var(--motion-art-depth, 0) * -100%) calc(var(--layer, 0) * var(--motion-art-depth, 0) * 70%);
+    rotate: 1deg;
+  }
+  40%  { opacity: 1; }
+  to   { translate: none; rotate: none; }
+}
+@keyframes glim-art-tilt {
+  from { transform: perspective(60em) rotateX(var(--motion-art-tilt, 0deg)) rotateY(calc(var(--motion-art-tilt, 0deg) * -1.25)) scale(calc(1 - var(--motion-art-depth, 0) * 3)); }
+  to   { transform: none; }
+}
+@keyframes glim-art-turn {
+  from { transform: rotate(calc(var(--motion-art-burst, 0) * -150deg)); }
+  to   { transform: none; }
+}
+@keyframes glim-art-pop {
+  from { transform: scale(.4); rotate: 1deg; }
+  to   { transform: none; rotate: none; }
+}
+@keyframes glim-art-twinkle {
+  0%, 55%, 100% { scale: 1; }
+  70% { scale: calc(1 + .6 * var(--motion-art-idle, 0)); }
+  85% { scale: calc(1 - .3 * var(--motion-art-idle, 0)); }
+}
+@keyframes glim-art-draw {
+  from { stroke-dashoffset: 1; }
+  to   { stroke-dashoffset: 0; }
+}
+@keyframes glim-art-idle-y {
+  50% { translate: 0 calc(var(--art-idle-y, -10px) * var(--motion-art-idle, 0)); }
+}
+@keyframes glim-art-idle-x {
+  from { transform: translateX(0); animation-timing-function: cubic-bezier(.33, 1, .68, 1); }
+  25%  { transform: translateX(calc(var(--art-idle-x, 8px) * var(--motion-art-idle, 0))); animation-timing-function: cubic-bezier(.37, 0, .63, 1); }
+  75%  { transform: translateX(calc(var(--art-idle-x, 8px) * var(--motion-art-idle, 0) * -1)); animation-timing-function: cubic-bezier(.32, 0, .67, 0); }
+  to   { transform: translateX(0); }
+}
+@keyframes glim-art-orbit {
+  to   { transform: rotate(360deg); }
+}
+@keyframes glim-art-burst {
+  from { opacity: 0; transform: none; rotate: 1deg; }
+  20%  { opacity: 1; }
+  to   { opacity: 0; transform: scale(calc(1 + var(--motion-art-burst, 0) * .4)); rotate: none; }
+}
+
 @media (prefers-reduced-motion: no-preference) {
   /* The top visible level, data-motion="wild". A bare :root, so it covers
      "storm" and a missing attribute too, with the quieter levels below
@@ -2411,6 +2476,9 @@ div:has(> .kl-net-wide) {
     --motion-row-wiggle-lift: 1px;
     --motion-scene-dur: 6s;
     --motion-scene-hop: 21px;
+    /* How far a travelling part leans off square, so Firefox draws its slow
+       slide between whole pixels. */
+    --motion-travel-tilt: 1deg;
     --motion-shape-dur: 260ms;
     --motion-shape-ease: var(--motion-spring);
     --motion-confirm-dur: 420ms;
@@ -2421,6 +2489,16 @@ div:has(> .kl-net-wide) {
     --motion-stagger-dur: 240ms;
     --motion-wipe-dur: 320ms;
     --motion-check-dur: 360ms;
+    /* A picture made of layers, such as an empty card's: how long each layer
+       takes, how long the next waits, how far a scene tilts back flat, how far
+       a layer comes from as a share of the picture, how far a burst flies and
+       how far a drifting part strays. */
+    --motion-art-dur: 760ms;
+    --motion-art-step: 160ms;
+    --motion-art-tilt: 16deg;
+    --motion-art-depth: .032;
+    --motion-art-burst: 1;
+    --motion-art-idle: 1;
     --motion-content-dur: 220ms;
     --motion-tab-dur: 220ms;
     --motion-tab-travel: 18px;
@@ -2518,6 +2596,7 @@ div:has(> .kl-net-wide) {
     --motion-row-wiggle-lift: .5px;
     --motion-scene-dur: 9s;
     --motion-scene-hop: 8px;
+    --motion-travel-tilt: 1deg;
     --motion-shape-dur: 140ms;
     --motion-shape-ease: var(--motion-spring);
     --motion-confirm-dur: 260ms;
@@ -2528,6 +2607,12 @@ div:has(> .kl-net-wide) {
     --motion-stagger-dur: 140ms;
     --motion-wipe-dur: 160ms;
     --motion-check-dur: 200ms;
+    --motion-art-dur: 520ms;
+    --motion-art-step: 110ms;
+    --motion-art-tilt: 8deg;
+    --motion-art-depth: .018;
+    --motion-art-burst: .6;
+    --motion-art-idle: .6;
     --motion-content-dur: 120ms;
     --motion-tab-dur: 130ms;
     --motion-tab-travel: 10px;
@@ -2610,6 +2695,7 @@ div:has(> .kl-net-wide) {
     --motion-row-wiggle-lift: 0px;
     --motion-scene-dur: 12s;
     --motion-scene-hop: 0px;
+    --motion-travel-tilt: 0deg;
     --motion-shape-dur: 0ms;
     --motion-shape-ease: linear;
     --motion-confirm-dur: 0ms;
@@ -2620,6 +2706,13 @@ div:has(> .kl-net-wide) {
     --motion-stagger-dur: 0ms;
     --motion-wipe-dur: 0ms;
     --motion-check-dur: 0ms;
+    /* A picture stands whole at once. */
+    --motion-art-dur: 0ms;
+    --motion-art-step: 0ms;
+    --motion-art-tilt: 0deg;
+    --motion-art-depth: 0;
+    --motion-art-burst: 0;
+    --motion-art-idle: 0;
     --motion-content-dur: 0ms;
     --motion-tab-dur: 0ms;
     --motion-tab-travel: 0px;
@@ -2954,11 +3047,13 @@ div:has(> .kl-net-wide) {
   }
 
   /* The confirmation pulse, the gentle opposite of glim-shake, for a copy, an
-     export, an import or a save that went through. It reads --accent-soft, so
-     a hued element pulses in its own hue. lib/motion.ts's replay() plays it
+     export, an import or a save that went through. It reads --accent, so a
+     hued element pulses in its own hue. lib/motion.ts's replay() plays it
      again on the same node. */
   .glim-confirm {
-    animation: glim-confirm var(--motion-confirm-dur) ease-out;
+    animation:
+      glim-confirm var(--motion-confirm-dur) ease-out,
+      glim-confirm-pop var(--motion-confirm-dur) var(--motion-spring);
   }
 
   /* The located row or card, marked once scrolled into view. Twice the
@@ -2966,6 +3061,91 @@ div:has(> .kl-net-wide) {
      not seen yet. jump.ts's mark() replays it. */
   .glim-locate {
     animation: glim-locate-ring calc(var(--motion-confirm-dur) * 2) ease-out;
+  }
+
+  /* A part's own motion waits until the picture has mostly landed, then
+     follows its --layer order. Its fade never rides the spring, and a burst
+     holds no end frame, so it goes back to hidden when it is over. */
+  .glim-art-scene,
+  .glim-empty-glyph svg {
+    animation: glim-art-tilt calc(var(--motion-art-dur) * 2.4) cubic-bezier(.16, 1, .3, 1) backwards;
+  }
+  .glim-art [data-part],
+  .glim-empty-glyph svg > * {
+    animation: glim-art-depth calc(var(--motion-art-dur) * 2) cubic-bezier(.16, 1, .3, 1) backwards;
+  }
+  .glim-art .glim-art-pop {
+    animation:
+      glim-art-pop var(--motion-art-dur) var(--motion-spring) backwards,
+      glim-fade-in calc(var(--motion-art-dur) / 3) ease-out backwards;
+    animation-delay: calc(var(--motion-art-dur) * .6 + var(--layer, 0) * var(--motion-art-step));
+  }
+  /* An idling part drifts on from the moment its pop ends and circles a small
+     ellipse, its sideways swing a quarter turn ahead of its rise, so it never
+     comes to a stop. Each layer takes its own round, so parts never bob in
+     step. The reach is in the picture's own units, scaled by the level's
+     --motion-art-idle. */
+  :root:not([data-motion='off']) .glim-art .glim-art-pop.glim-art-idle {
+    --art-idle-round: calc(var(--motion-art-dur) * (8 + var(--layer, 0) * 1.5));
+    --art-idle-from: calc(var(--motion-art-dur) * 1.6 + var(--layer, 0) * var(--motion-art-step));
+    rotate: 1deg;
+    animation:
+      glim-art-pop var(--motion-art-dur) var(--motion-spring) backwards,
+      glim-fade-in calc(var(--motion-art-dur) / 3) ease-out backwards,
+      glim-art-idle-y var(--art-idle-round) cubic-bezier(.37, 0, .63, 1) infinite,
+      glim-art-idle-x var(--art-idle-round) linear infinite;
+    animation-delay:
+      calc(var(--motion-art-dur) * .6 + var(--layer, 0) * var(--motion-art-step)),
+      calc(var(--motion-art-dur) * .6 + var(--layer, 0) * var(--motion-art-step)),
+      var(--art-idle-from),
+      var(--art-idle-from);
+  }
+  /* A picture in an empty state is drawn small, so its accent idles quicker
+     and further: slower, it would be hard to see, and Firefox would leave its
+     drift standing between whole pixels. */
+  :root:not([data-motion='off']) .glim-empty-art .glim-art .glim-art-pop.glim-art-idle {
+    --art-idle-round: calc(var(--motion-art-dur) * 4.5);
+    --art-idle-x: 14px;
+    --art-idle-y: -12px;
+  }
+  :root:not([data-motion='off']) .glim-empty-art .glim-art .glim-art-pop.glim-art-idle-x {
+    --art-idle-x: 15px;
+    --art-idle-y: 0px;
+  }
+  /* A twinkling glint swells and settles once a beat after its pop, each
+     glint of a picture on a beat of its own. */
+  :root:not([data-motion='off']) .glim-art .glim-art-pop.glim-art-twinkle {
+    animation:
+      glim-art-pop var(--motion-art-dur) var(--motion-spring) backwards,
+      glim-fade-in calc(var(--motion-art-dur) / 3) ease-out backwards,
+      glim-art-twinkle calc(var(--motion-art-dur) * 4) ease-in-out infinite;
+    animation-delay:
+      calc(var(--motion-art-dur) * .6 + var(--layer, 0) * var(--motion-art-step)),
+      calc(var(--motion-art-dur) * .6 + var(--layer, 0) * var(--motion-art-step)),
+      calc(var(--motion-art-dur) * 1.6 + var(--layer, 0) * var(--motion-art-step) + var(--art-twinkle-beat, 0s));
+  }
+  /* An orbiting part circles a point just below it at an even speed, so a
+     small round spark never slows to a crawl. Nothing inside it may turn:
+     Firefox then measures the orbit's fill-box wrongly and flings the part
+     across the page. */
+  :root:not([data-motion='off']) .glim-art .glim-art-orbit {
+    --art-orbit-round: calc(var(--motion-art-dur) * (4.5 + var(--layer, 0) * .75));
+    --art-orbit-from: calc(var(--motion-art-dur) * 1.6 + var(--layer, 0) * var(--motion-art-step));
+    transform-origin: 50% calc(50% + var(--art-orbit-r, 12px) * var(--motion-art-idle, 0));
+    animation: glim-art-orbit var(--art-orbit-round) linear infinite;
+    animation-delay: var(--art-orbit-from);
+  }
+  .glim-art .glim-art-turn {
+    animation: glim-art-turn var(--motion-art-dur) var(--motion-spring) backwards;
+    animation-delay: calc(var(--motion-art-dur) * .6 + var(--layer, 0) * var(--motion-art-step));
+  }
+  .glim-art .glim-art-draw {
+    animation: glim-art-draw var(--motion-art-dur) var(--motion-ease) backwards;
+    animation-delay: calc(var(--motion-art-dur) * .6 + var(--layer, 0) * var(--motion-art-step));
+  }
+  .glim-art .glim-art-burst {
+    animation: glim-art-burst var(--motion-art-dur) ease-out;
+    animation-delay: calc(var(--motion-art-dur) * .6 + var(--layer, 0) * var(--motion-art-step));
   }
 
   /* A tab's cards and a list's new rows arrive one after another, delayed by
@@ -3146,6 +3326,7 @@ div:has(> .kl-net-wide) {
   --motion-row-wiggle-lift: 1.5px;
   --motion-scene-dur: 4s;
   --motion-scene-hop: 32px;
+  --motion-travel-tilt: 1deg;
   --motion-shape-dur: 470ms;
   --motion-shape-ease: cubic-bezier(.22, 1.94, .45, 1);
   --motion-confirm-dur: 760ms;
@@ -3156,6 +3337,12 @@ div:has(> .kl-net-wide) {
   --motion-stagger-dur: 420ms;
   --motion-wipe-dur: 580ms;
   --motion-check-dur: 650ms;
+  --motion-art-dur: 1100ms;
+  --motion-art-step: 230ms;
+  --motion-art-tilt: 26deg;
+  --motion-art-depth: .05;
+  --motion-art-burst: 1.6;
+  --motion-art-idle: 1.5;
   --motion-content-dur: 400ms;
   --motion-tab-dur: 400ms;
   --motion-tab-travel: 34px;
@@ -3550,11 +3737,11 @@ div:has(> .kl-net-wide) {
 /* The button that reaches this app's authors follows the colour engine. */
 .glim-tile-house   { --tile: var(--accent); --tile-ink: var(--accent-contrast); }
 /* OLED rings a near-black tile, below an OKLCH lightness of 0.3 (rule 43). */
-:where([data-theme="dark"][data-oled]) :is(.glim-brand-tile, .glim-give-coin--own):where(*) {
+:where([data-theme="dark"][data-oled]) :is(.glim-brand-tile, .glim-give-coin--own, .glim-give-network--own):where(*) {
   --tile-edge: oklch(from var(--tile) 1 0 0 / clamp(0, calc((0.3 - l) * 100), 0.2));
 }
 @media not all and (prefers-color-scheme: light) {
-  :where(:root[data-oled]:not([data-theme="light"])) :is(.glim-brand-tile, .glim-give-coin--own):where(*) {
+  :where(:root[data-oled]:not([data-theme="light"])) :is(.glim-brand-tile, .glim-give-coin--own, .glim-give-network--own):where(*) {
     --tile-edge: oklch(from var(--tile) 1 0 0 / clamp(0, calc((0.3 - l) * 100), 0.2));
   }
 }
@@ -4261,8 +4448,94 @@ div:has(> .kl-net-wide) {
   :root[data-motion='storm'] .kl-egg-struck { animation: kl-egg-wave var(--egg-wave-dur, 380ms) ease-out; }
 }
 
+/* A picture at rest is whole, its line drawn and its burst gone, which is what
+   off and reduced motion show. A part turns about its own middle and a burst
+   about the picture's. The layer classes give the order the parts arrive in,
+   as classes rather than inline styles so a strict Content-Security-Policy
+   keeps them. */
+.glim-art [data-part],
+.glim-empty-glyph svg > * { transform-box: view-box; }
+.glim-art :is(.glim-art-pop, .glim-art-turn) {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.glim-art [data-part]:nth-child(2) > .glim-art-twinkle { --art-twinkle-beat: calc(var(--motion-art-dur) * 1.1); }
+.glim-art [data-part]:nth-child(3) > .glim-art-twinkle { --art-twinkle-beat: calc(var(--motion-art-dur) * 2.3); }
+.glim-art [data-part]:nth-child(4) > .glim-art-twinkle { --art-twinkle-beat: calc(var(--motion-art-dur) * 3.1); }
+.glim-art .glim-art-orbit {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.glim-art-draw { stroke-dasharray: 1; stroke-dashoffset: 0; }
+.glim-art-burst {
+  opacity: 0;
+  transform-box: view-box;
+  transform-origin: center;
+}
+/* A picture's colours are the theme's: the accent and its shade, the stone for
+   bodies, the ground for an opening, the muted text for small details, the
+   text colour for its brightest marks, and the settled green. The accent and
+   green shades are their colour mixed toward black. The stone shade sinks
+   toward the ground, since black on the light ramp turns a stripe into a heavy
+   band, and the brightest marks take the text colour, since the surface
+   vanishes into the stone on the dark ramp. */
+.glim-art {
+  --art-accent: color-mix(in oklab, var(--accent), var(--accent-ink));
+  --art-accent-shade: color-mix(in oklab, var(--art-accent) 76%, black);
+  --art-stone: var(--stone-surface3);
+  --art-stone-shade: color-mix(in oklab, var(--art-stone) 55%, var(--art-deep));
+  --art-deep: var(--stone-ground);
+  --art-detail: var(--stone-text-muted);
+  --art-cut: var(--stone-text);
+  --art-ok: var(--status-ok-solid);
+  --art-ok-shade: color-mix(in oklab, var(--status-ok-solid) 78%, black);
+}
+.glim-art-fill-accent { fill: var(--art-accent); }
+.glim-art-stroke-accent { stroke: var(--art-accent); }
+.glim-art-fill-accent-shade { fill: var(--art-accent-shade); }
+.glim-art-stroke-accent-shade { stroke: var(--art-accent-shade); }
+.glim-art-fill-stone { fill: var(--art-stone); }
+.glim-art-stroke-stone { stroke: var(--art-stone); }
+.glim-art-fill-stone-shade { fill: var(--art-stone-shade); }
+.glim-art-stroke-stone-shade { stroke: var(--art-stone-shade); }
+.glim-art-fill-deep { fill: var(--art-deep); }
+.glim-art-stroke-deep { stroke: var(--art-deep); }
+.glim-art-fill-detail { fill: var(--art-detail); }
+.glim-art-stroke-detail { stroke: var(--art-detail); }
+.glim-art-fill-cut { fill: var(--art-cut); }
+.glim-art-stroke-cut { stroke: var(--art-cut); }
+.glim-art-fill-ok { fill: var(--art-ok); }
+.glim-art-stroke-ok { stroke: var(--art-ok); }
+.glim-art-fill-ok-shade { fill: var(--art-ok-shade); }
+.glim-art-stroke-ok-shade { stroke: var(--art-ok-shade); }
+.glim-art-stop-accent { stop-color: var(--art-accent); }
+.glim-art-stop-accent-shade { stop-color: var(--art-accent-shade); }
+.glim-art-stop-stone { stop-color: var(--art-stone); }
+.glim-art-stop-stone-shade { stop-color: var(--art-stone-shade); }
+.glim-art-stop-deep { stop-color: var(--art-deep); }
+.glim-art-stop-detail { stop-color: var(--art-detail); }
+.glim-art-stop-cut { stop-color: var(--art-cut); }
+.glim-art-stop-ok { stop-color: var(--art-ok); }
+.glim-art-stop-ok-shade { stop-color: var(--art-ok-shade); }
+.glim-art-idle-x {
+  --art-idle-x: 15px;
+  --art-idle-y: 0px;
+}
+.glim-art-l1 { --layer: 1; }
+.glim-art-l2 { --layer: 2; }
+.glim-art-l3 { --layer: 3; }
+.glim-art-l4 { --layer: 4; }
+.glim-art-l5 { --layer: 5; }
+.glim-art-l6 { --layer: 6; }
+.glim-art-l7 { --layer: 7; }
+/* An empty state's glyph comes together the same way, its later strokes from
+   nearer, and stays quiet: nothing in it pops or draws. */
+.glim-empty-glyph svg > :nth-child(2) { --layer: 1; }
+.glim-empty-glyph svg > :nth-child(3) { --layer: 2; }
+.glim-empty-glyph svg > :nth-child(n + 4) { --layer: 3; }
+
 /* The pieces KnightLoader's house pictures draw in code (pictures/art.tsx),
-   in the picture palette GlimStone sets on .glim-art. A way between two
+   in the picture palette above. A way between two
    places is a row of dots, as on GlimStone's travel picture. */
 .kl-art-track {
   fill: none;
@@ -6887,8 +7160,10 @@ a.glim-version-license {
   /* A coin with a colour of its own keeps it when chosen, in every colour
      mode, so the tile still names the coin, and its mark and ticker take the
      colour's ink as on a lit brand tile. The accent's halo would ring it in a
-     second colour. */
-  .glim-give-coin--own.glim-active {
+     second colour. Its chosen network wears the same, since a chain belongs to
+     its coin and one colour says which pair is picked. */
+  .glim-give-coin--own.glim-active,
+  .glim-give-network--own.glim-active {
     background-color: var(--tile);
     box-shadow: var(--elevation-accent), inset 0 0 0 1px var(--tile-edge, transparent);
     color: var(--tile-ink);
@@ -7139,6 +7414,14 @@ a.glim-version-license {
   .glim-empty-glyph svg {
     width: var(--glyph-l);
     height: var(--glyph-l);
+  }
+  /* A picture (.glim-empty-art) stands in the glyph's place where a page has
+     room for it, in its own colours. */
+  .glim-empty-art { display: inline-flex; }
+  .glim-empty-art > svg {
+    width: 6rem;
+    height: auto;
+    overflow: visible;
   }
   .glim-empty-title {
     margin: 0;
@@ -8854,77 +9137,113 @@ a.glim-version-license {
 /* GlimStone's relay card (@glimstone/react's RelayCard), its rules taken from
    its tokens.css. */
 @layer components {
-  /* The relay card (RelayCard): the route picker with its state, and the
-     route's facts, each behind its glyph, beside a picture of a message on its
-     way. */
-  .glim-relay-body,
-  .glim-relay-column,
+  /* The relay card (RelayCard): the route picture with the state on it and
+     the sentence under it, and beside it the three ways, what the chosen one
+     is, today's traffic and the card's two buttons. Everything else waits in
+     its window. */
+  .glim-relay-body {
+    container: glim-relay / inline-size;
+    min-width: 0;
+  }
+  .glim-relay-layout,
+  .glim-relay-side,
   .glim-relay-control,
-  .glim-relay-check {
+  .glim-relay-way {
     display: flex;
     flex-direction: column;
     min-width: 0;
   }
-  .glim-relay-body { gap: var(--space-8); }
-  .glim-relay-column { gap: var(--space-6); }
+  .glim-relay-layout,
+  .glim-relay-side { gap: var(--space-8); }
   .glim-relay-control { gap: var(--space-2); }
-  .glim-relay-check { gap: var(--space-3); }
-  .glim-relay-head {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-4);
+  .glim-relay-control > label {
+    font-size: var(--text-subline);
+    color: var(--stone-text-sub);
   }
-  /* Where the state does not fit beside the picker, it goes under it at the end of the row. */
+  /* In a wide card the picture keeps the left half and the choice sits beside
+     it, so the card does not stretch into one long strip. */
+  @container glim-relay (width >= 52rem) {
+    .glim-relay-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      align-items: stretch;
+      gap: var(--space-10);
+    }
+    .glim-relay-pic { justify-content: center; }
+    .glim-relay-pic .glim-relay-picture { max-width: 44rem; }
+    .glim-relay-side { justify-content: center; }
+    .glim-relay-foot { margin-top: auto; }
+  }
   .glim-relay-state {
-    display: flex;
-    margin-inline-start: auto;
+    position: absolute;
+    top: var(--space-6);
+    inset-inline-end: var(--space-6);
   }
-  .glim-relay-main {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
-    align-items: start;
-    gap: var(--space-8) var(--space-12);
+  .glim-relay-said {
+    margin: var(--space-4) 0 0;
+    text-align: center;
+    font-size: var(--text-body);
+    font-weight: 500;
+    color: var(--stone-text);
+    text-wrap: balance;
   }
-  .glim-relay-facts {
+  .glim-relay-glyph { display: flex; }
+  /* The picture's markup comes in a wrapper of its own, which leaves the layout to the panel. */
+  .glim-relay-art { display: contents; }
+  /* On a phone the glyphs give the words their room, so no label is cut. */
+  @container glim-relay (width < 26rem) {
+    .glim-relay-ways { gap: var(--space-1); }
+    .glim-relay-ways > .glim-sel-seg {
+      padding-inline: var(--space-2);
+      font-size: var(--text-subline);
+    }
+    .glim-relay-ways .glim-relay-glyph { display: none; }
+  }
+  /* The chosen way, in the card and at the head of the window. */
+  .glim-relay-way {
+    gap: var(--space-3);
+    padding: var(--space-7) var(--space-8);
+    border-radius: var(--radius-control);
+    background-color: var(--stone-surface2);
+  }
+  .glim-relay-way p {
+    margin: 0;
+    font-size: var(--text-body);
+    line-height: 1.5;
+    color: var(--stone-text-sub);
+  }
+  .glim-relay-way-head {
     display: flex;
-    flex-direction: column;
+    align-items: center;
     gap: var(--space-4);
     margin: 0;
-    padding: 0;
-    list-style: none;
-    font-size: var(--text-body);
+    font-size: var(--text-title);
+    font-weight: var(--font-weight-strong);
     color: var(--stone-text);
   }
-  .glim-relay-facts [data-glim="InfoBubble"] { margin-inline-start: var(--space-2); }
-  .glim-relay-fact {
-    display: flex;
-    align-items: flex-start;
-    gap: var(--space-4);
-  }
-  .glim-relay-fact-glyph {
-    display: flex;
+  .glim-relay-way-mark {
+    display: grid;
     flex: none;
-    width: 1rem;
-    margin-top: var(--space-1);
-    color: var(--stone-text-sub);
+    place-items: center;
+    width: 2.25rem;
+    height: 2.25rem;
   }
-  .glim-relay-fact-text { min-width: 0; }
-  /* Today's use hangs under the line before it, so it gives up its own space above. */
-  .glim-relay-fact[data-relay-fact="usage"] {
-    margin-top: calc(-1 * var(--space-3));
+  .glim-relay-way-mark--glyph {
+    width: 2rem;
+    height: 2rem;
+    border-radius: var(--radius-control);
+    background-color: var(--accent);
+    color: var(--accent-contrast);
+  }
+  .glim-relay-count {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    min-width: 0;
     font-size: var(--text-subline);
     color: var(--stone-text-sub);
   }
-  .glim-relay-lead { font-weight: 600; }
-  .glim-relay-said,
-  .glim-relay-error {
-    margin: 0;
-    font-size: var(--text-subline);
-    color: var(--stone-text-sub);
-  }
-  .glim-relay-error { color: var(--status-fail-text); }
+  .glim-relay-count .glim-meter-track--small { width: 5rem; }
   .glim-relay-warning {
     margin: 0;
     padding: var(--space-4) var(--space-6);
@@ -8933,58 +9252,144 @@ a.glim-version-license {
     font-size: var(--text-body);
     color: var(--stone-text);
   }
-  .glim-relay-check {
-    font-size: var(--text-body);
-    color: var(--stone-text-sub);
-  }
-  .glim-relay-check-title {
-    margin: 0;
-    font-size: var(--text-section);
-    font-weight: 600;
-    color: var(--stone-text);
-  }
-  .glim-relay-check p { margin: 0; }
-  .glim-relay-check-items {
+  .glim-relay-foot {
     display: flex;
-    flex-direction: column;
-    gap: var(--space-2);
-    margin: 0;
-    padding-inline-start: var(--space-9);
-    list-style: disc;
-  }
-  .glim-relay-again {
-    display: flex;
+    flex-wrap: wrap;
     justify-content: flex-end;
+    gap: var(--space-4);
   }
 
-  /* The route picture, the one BombVault, KnightLoader and ArrowLoop share:
-     who runs the relay, and that only sealed letters pass it. Without motion
+  /* The relay card's window: as wide as its two columns of boxes want and as
+     tall as the screen, so its body scrolls only where the content still does
+     not fit. */
+  .glim-modal-card.glim-relay-window {
+    width: min(52rem, calc(100vw - 2rem));
+    max-width: none;
+    max-height: min(calc(100dvh - 2rem), 100%);
+  }
+  .glim-relay-window p {
+    margin: 0;
+    font-size: var(--text-body);
+    line-height: 1.5;
+  }
+  .glim-relay-routes,
+  .glim-relay-box {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+  }
+  .glim-relay-window .glim-relay-routes > p { font-size: var(--text-title); }
+  .glim-relay-box {
+    padding: var(--space-6);
+    border-radius: var(--radius-card);
+    background-color: var(--stone-surface2);
+  }
+  .glim-relay-box--e2e { background-color: color-mix(in oklab, var(--status-ok-solid) 10%, var(--stone-surface2)); }
+  .glim-relay-box-head {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    margin: 0;
+    font-size: var(--text-title);
+    font-weight: var(--font-weight-strong);
+    color: var(--stone-text);
+  }
+  .glim-relay-pair {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+    gap: var(--space-6);
+  }
+  .glim-relay-steps,
+  .glim-relay-list {
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .glim-relay-steps { gap: var(--space-4); }
+  .glim-relay-list {
+    gap: var(--space-3);
+    font-size: var(--text-body);
+  }
+  .glim-relay-steps > li,
+  .glim-relay-list > li {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-3);
+  }
+  .glim-relay-steps > li { gap: var(--space-4); }
+  .glim-relay-step {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: var(--space-3);
+    min-width: 0;
+  }
+  .glim-relay-step-num,
+  .glim-relay-dot {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 1.5rem;
+    height: 1.5rem;
+    border-radius: var(--radius-pill);
+    background-color: var(--stone-surface3);
+  }
+  .glim-relay-step-num {
+    font-size: var(--text-subline);
+    font-variant-numeric: tabular-nums;
+  }
+  .glim-relay-dot { color: var(--stone-text-sub); }
+  .glim-relay-dot--ok {
+    background-color: var(--status-ok-wash);
+    color: var(--status-ok-text);
+  }
+  .glim-relay-copy .glim-input { font-size: var(--text-subline); text-overflow: ellipsis; }
+  .glim-relay-copy .glim-btn { flex: none; }
+
+  /* The route picture on its panel, the one BombVault, KnightLoader and
+     ArrowLoop share: who runs the relay, and that only sealed letters pass
+     it. The state badge sits in the panel's corner. Without motion
      every letter rests at its place in the picture. Text is sized in the
      picture's own units by relayRouteSvg. */
   .glim-relay-pic {
     --pic: color-mix(in oklab, var(--accent), var(--accent-ink));
+    position: relative;
+    display: flex;
+    flex-direction: column;
     min-width: 0;
+    padding: var(--space-8) var(--space-6) var(--space-4);
+    border-radius: var(--radius-control);
+    background-color: var(--stone-surface2);
   }
   .glim-relay-picture {
     display: block;
     width: 100%;
-    max-width: 27.5rem;
+    max-width: 30rem;
     height: auto;
     margin-inline: auto;
     overflow: visible;
     direction: ltr;
   }
+  /* A network's plate is lit from the top left like the house pictures: its
+     light half spans the plate and takes the plate's corners. */
   .glim-relay-area {
     rx: var(--radius-card);
-    fill: var(--stone-surface2);
-    stroke: var(--stone-text-muted);
-    stroke-opacity: 0.35;
-    stroke-dasharray: 3 5;
+    fill: var(--stone-surface);
+  }
+  .glim-relay-area-lit {
+    fill: color-mix(in oklab, var(--stone-text) 11%, var(--stone-surface2));
+    clip-path: inset(0 round var(--radius-card));
   }
   .glim-relay-caption { fill: var(--stone-text-sub); }
   .glim-relay-name {
     font-weight: 600;
     fill: var(--stone-text);
+  }
+  /* ParleyPort's flag is near white and would melt into a light card. */
+  [data-relay-node='relay'] > svg {
+    filter: drop-shadow(0 0 0.6px light-dark(rgb(0 0 0 / 0.5), transparent));
   }
   .glim-relay-pill {
     rx: var(--radius-pill);
@@ -8995,11 +9400,8 @@ a.glim-version-license {
     fill: var(--stone-text);
   }
   .glim-relay-node { fill: var(--pic); }
-  /* ParleyPort's flag is near white and would melt into a light card. */
-  [data-relay-node='relay'] > svg {
-    filter: drop-shadow(0 0 0.6px light-dark(rgb(0 0 0 / 0.5), transparent));
-  }
   .glim-relay-seal { fill: var(--pic); }
+  .glim-relay-seal-shade { fill: color-mix(in oklab, var(--pic) 76%, black); }
   .glim-relay-cut-line {
     fill: none;
     stroke: var(--stone-surface);
@@ -9012,6 +9414,13 @@ a.glim-version-license {
     stroke: var(--pic);
     stroke-width: 1;
   }
+  /* The way is a solid lead, the dashes running on it. */
+  .glim-relay-track {
+    fill: none;
+    stroke: color-mix(in oklab, var(--stone-text) 12%, var(--stone-surface2));
+    stroke-width: 8;
+    stroke-linecap: round;
+  }
   .glim-relay-path {
     fill: none;
     stroke: var(--pic);
@@ -9020,25 +9429,12 @@ a.glim-version-license {
     stroke-linecap: round;
     stroke-dasharray: 2 7;
   }
-  .glim-relay-path--blocked {
-    stroke: var(--stone-text-muted);
-    stroke-opacity: 1;
-    stroke-dasharray: 3 5;
-  }
-  .glim-relay-cross {
-    fill: none;
-    stroke: var(--status-fail-solid);
-    stroke-width: 2.4;
-    stroke-linecap: round;
-  }
-  .glim-relay-ring,
-  .glim-relay-refusal {
+  .glim-relay-ring {
     fill: none;
     stroke: var(--pic);
     stroke-width: 2;
     opacity: 0;
   }
-  .glim-relay-refusal { stroke: var(--status-fail-solid); }
   .glim-relay-letter { opacity: 0; }
   @keyframes glim-relay-stream {
     to { stroke-dashoffset: -18; }
@@ -9075,19 +9471,6 @@ a.glim-version-license {
     0%, 26% { transform: scale(0.3); }
     28.5%, 100% { transform: none; }
   }
-  @keyframes glim-relay-refused {
-    0% { opacity: 0; transform: translateX(-10px); }
-    2% { opacity: 1; }
-    8%, 30% { opacity: 1; transform: translateX(8px); }
-    42%, 99.9% { opacity: 0; transform: translateX(8px); }
-    100% { opacity: 0; transform: none; }
-  }
-  @keyframes glim-relay-refusal {
-    0%, 7% { opacity: 0; transform: none; }
-    9% { opacity: 0.7; transform: none; }
-    28%, 99.9% { opacity: 0; transform: scale(2.7); }
-    100% { opacity: 0; transform: none; }
-  }
   /* The relay answers a letter that arrives with a ring and a small hop. */
   @keyframes glim-relay-ring {
     0%, 43% { opacity: 0; transform: none; }
@@ -9101,7 +9484,7 @@ a.glim-version-license {
     57%, 100% { transform: none; }
   }
   @media (prefers-reduced-motion: no-preference) {
-    :root:not([data-motion='off']) .glim-relay-path:not(.glim-relay-path--blocked) {
+    :root:not([data-motion='off']) .glim-relay-path {
       animation: glim-relay-stream calc(var(--motion-scene-dur) / 4) linear infinite;
     }
     /* A letter that rests in the still picture gives way to the ones that travel. */
@@ -9121,12 +9504,6 @@ a.glim-version-license {
     /* The way back starts when the way there is over. */
     :root:not([data-motion='off']) :is(.glim-relay-letter--back, .glim-relay-letter--back .glim-relay-letter-size) {
       animation-delay: calc(var(--motion-scene-dur) / 2);
-    }
-    :root:not([data-motion='off']) .glim-relay-refused {
-      animation: glim-relay-refused calc(var(--motion-scene-dur) / 2) linear infinite;
-    }
-    :root:not([data-motion='off']) .glim-relay-refusal {
-      animation: glim-relay-refusal calc(var(--motion-scene-dur) / 2) linear infinite;
     }
     :root:not([data-motion='off']) .glim-relay-ring {
       animation: glim-relay-ring calc(var(--motion-scene-dur) / 2) linear infinite backwards;

@@ -3,7 +3,7 @@
 // its own, as the rest of the settings do, and the page's reloads never undo
 // what is being typed or picked.
 import { useEffect, useRef, useState } from 'react';
-import { relayFormOf, relayHost, relayModeOf, type RelayForm } from '@glimstone/core';
+import { relayFormOf, relayModeOf, type RelayForm } from '@glimstone/core';
 import { relayCardText } from '@glimstone/core/relayCardTexts';
 import { RelayCard as GlimRelayCard } from '@glimstone/react/RelayCard';
 import logoUrl from '../../../assets/logo.svg';
@@ -17,6 +17,12 @@ import { useToast } from '../../../lib/toast';
  */
 export const RELAY_RUN_COMMAND =
   'docker run -d --name parleyport -p 8760:8760 --restart unless-stopped junkerderprovinz/parleyport:latest';
+
+// A server can hold "off", and GlimStone offers no way without a relay, so it
+// reads as the project's.
+function formOf(relay: RelayConfig): RelayForm {
+  return relayFormOf({ mode: relay.mode === 'off' ? 'project' : relay.mode, serve: relay.serve });
+}
 
 export function RelayCard({
   group,
@@ -35,7 +41,7 @@ export function RelayCard({
 }) {
   const { t, lang } = useT();
   const { toast } = useToast();
-  const [form, setForm] = useState<RelayForm>(relayFormOf(relay));
+  const [form, setForm] = useState<RelayForm>(formOf(relay));
   const [url, setUrl] = useState(relay.relayUrl);
   const [urlError, setUrlError] = useState<string>();
   const editing = useRef(false);
@@ -48,7 +54,7 @@ export function RelayCard({
     if (!editing.current) setUrl(relay.relayUrl);
   }, [relay.relayUrl]);
   useEffect(() => {
-    setForm(relayFormOf(relay));
+    setForm(formOf(relay));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [relay.mode, relay.serve]);
   useEffect(
@@ -76,7 +82,7 @@ export function RelayCard({
   // would be stored for a relay nobody uses.
   async function pick(next: RelayForm) {
     setForm(next);
-    if (!(await save({ form: next, serve: next === 'instance' }))) setForm(relayFormOf(relay));
+    if (!(await save({ form: next, serve: next === 'instance' }))) setForm(formOf(relay));
   }
 
   function typeUrl(v: string) {
@@ -100,14 +106,9 @@ export function RelayCard({
     title: t('relay.title'),
     project: t('relay.project'),
     own: t('relay.own'),
-    off: t('relay.off'),
     address: t('relay.addressLabel'),
-    serveHint: t('relay.serveHint'),
     noGroup: t('relay.noGroup'),
-    needLabel: t('relay.needLabel'),
     seesTitle: t('relay.seesTitle'),
-    seesLabel: t('relay.seesLabel'),
-    notSeesLabel: t('relay.notSeesLabel'),
     checkTitle: t('pairing.relayCheckOpen'),
   };
 
@@ -119,18 +120,13 @@ export function RelayCard({
           app="KnightLoader"
           lang={lang}
           form={form}
-          projectHost={relayHost(group.projectRelayUrl)}
           address={url}
           addressError={urlError}
           connected={relay.connected}
           grouped={group.active}
-          paired={group.active}
           canServe
-          serving={relay.serve}
-          serveClients={relay.serveClients}
           onPick={(next) => void pick(next)}
           onAddress={typeUrl}
-          onServe={(on) => void save({ form: on ? 'instance' : 'own', serve: on })}
           onRefresh={onRefresh}
           ownRelay={RELAY_RUN_COMMAND}
           mark={logoUrl}

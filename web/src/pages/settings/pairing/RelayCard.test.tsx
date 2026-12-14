@@ -73,22 +73,21 @@ describe('RelayCard', () => {
   it('says there is no group yet instead of not reachable before a phrase', () => {
     draw({});
     expect(state()).toBe('No group yet');
-    expect(host.textContent).not.toContain('What to check');
   });
 
   it('reports the connection once there is a group', () => {
     draw({ active: true });
-    expect(state()).toBe('Relay not reachable');
+    expect(state()).toBe('No connection');
     draw({ active: true }, { connected: true });
     expect(state()).toBe('Connected');
   });
 
-  it('says No relay when none is picked, group or not', () => {
+  it('reads a relay stored as off as ParleyPort', () => {
     draw({ relayMode: 'off' }, { mode: 'off' });
-    expect(state()).toBe('No relay');
+    expect(picked('ParleyPort')).toBe(true);
   });
 
-  it('lists what to check while a group cannot reach its relay', () => {
+  it('keeps what to check in the window behind its button and checks again on the card', () => {
     const onRefresh = vi.fn();
     act(() =>
       root.render(
@@ -97,39 +96,31 @@ describe('RelayCard', () => {
         </I18nProvider>,
       ),
     );
-    expect(host.textContent).toContain('What to check');
-    expect(host.textContent).toContain('parleyport.halleluja.design');
-    act(() => [...host.querySelectorAll('button')].find((b) => b.textContent === 'Check again')!.click());
+    expect(document.body.textContent).not.toContain('What you can check');
+    act(() => button('Info & setup').click());
+    expect(windowPart('check')).toContain('What you can check');
+    act(() => button('Check again').click());
     expect(onRefresh).toHaveBeenCalledTimes(1);
-
-    draw({ active: true }, { connected: true });
-    expect(host.textContent).not.toContain('What to check');
   });
 
   it('draws the route that is picked, and this instance as the relay once it serves one', () => {
     draw({});
     expect(picture()).toContain('through the relay');
-    draw({ relayMode: 'own' }, { mode: 'own', serve: true });
+    draw({ relayMode: 'project' }, { mode: 'project', serve: true });
     expect(picture()).toContain('One KnightLoader is the relay itself');
-    draw({ relayMode: 'off' }, { mode: 'off' });
-    expect(picture()).toContain('only on the same network');
   });
 
-  it('offers serving the relay as a route of its own beside the other three', () => {
+  it('offers three ways and asks for an address only on the self-hosted one', () => {
     draw({});
     const routes = [...host.querySelectorAll('[role="radio"]')].map((b) => b.textContent);
-    expect(routes).toEqual(['Project relay', 'Own relay', 'KnightLoader instance', 'No relay']);
+    expect(routes).toEqual(['ParleyPort', 'Self-hosted', 'This instance']);
+    expect(host.querySelector('[data-relay="address"]')).toBeNull();
     draw({ relayMode: 'own' }, { mode: 'own' });
-    expect(picked('Own relay')).toBe(true);
-    expect(host.querySelector('[data-relay="serve"]')).toBeNull();
-    expect(address().placeholder).toBe('wss://relay.example.org');
-  });
-
-  it('shows an instance that serves the relay on that route, with who is connected to it', () => {
-    draw({ relayMode: 'own', active: true }, { mode: 'own', serve: true, serveClients: 2, connected: true });
-    expect(picked('KnightLoader instance')).toBe(true);
-    expect(host.textContent).toContain('Connected right now: 2');
-    expect(address().placeholder).toBe('https://knightloader.example.org/relay/connect');
+    expect(picked('Self-hosted')).toBe(true);
+    expect(address().placeholder).toBe('relay.example.org:8760');
+    draw({}, { serve: true });
+    expect(picked('This instance')).toBe(true);
+    expect(host.querySelector('[data-relay="address"]')).toBeNull();
   });
 
   it('stores the switch with the route, on for serving and off for every other one', async () => {
@@ -149,36 +140,31 @@ describe('RelayCard', () => {
         </I18nProvider>,
       ),
     );
-    await act(async () => tab('KnightLoader instance').click());
-    expect(sent[sent.length - 1]).toMatchObject({ mode: 'own', serve: true });
-    expect(picked('KnightLoader instance')).toBe(true);
+    await act(async () => tab('This instance').click());
+    expect(sent[sent.length - 1]).toMatchObject({ mode: 'project', serve: true });
+    expect(picked('This instance')).toBe(true);
 
-    await act(async () => tab('Own relay').click());
+    await act(async () => tab('Self-hosted').click());
     expect(sent[sent.length - 1]).toMatchObject({ mode: 'own', serve: false });
-    expect(picked('Own relay')).toBe(true);
+    expect(picked('Self-hosted')).toBe(true);
 
-    await act(async () => tab('KnightLoader instance').click());
-    await act(async () => tab('Project relay').click());
+    await act(async () => tab('This instance').click());
+    await act(async () => tab('ParleyPort').click());
     expect(sent[sent.length - 1]).toMatchObject({ mode: 'project', serve: false });
   });
 
-  it('offers the command that starts an own relay only while the own route is picked', () => {
+  it('offers the command that starts an own relay in the window of the self-hosted way', () => {
     draw({ active: true }, { mode: 'own', relayUrl: 'wss://relay.example' });
-    const run = host.querySelector('[data-relay="run-own"]')!;
-    expect(run.querySelector('input')!.value).toBe(RELAY_RUN_COMMAND);
-    draw({ active: true });
-    expect(host.querySelector('[data-relay="run-own"]')).toBeNull();
+    act(() => button('Info & setup').click());
+    expect(document.body.querySelector<HTMLInputElement>('[data-relay="command"] input')!.value).toBe(RELAY_RUN_COMMAND);
   });
 
-  it('lists what the relay sees and what it does not among the facts, and says none of it without a relay', () => {
-    const facts = () => host.querySelector('.glim-relay-facts')!.textContent;
+  it('says in its window what the relay sees and what it does not', () => {
     draw({});
-    expect(facts()).toContain('The relay sees:');
-    expect(facts()).toContain('The relay does not see:');
     expect(document.body.querySelector('[role="dialog"]')).toBeNull();
-
-    draw({ relayMode: 'off' }, { mode: 'off' });
-    expect(facts()).not.toContain('The relay sees:');
+    act(() => button('Info & setup').click());
+    expect(windowPart('sees')).toContain('What the relay sees');
+    expect(windowPart('hidden')).not.toBe('');
   });
 
   it("draws KnightLoader's logo for both instances in the route picture", () => {
@@ -190,8 +176,8 @@ describe('RelayCard', () => {
   it('goes back to the stored mode when picking another one fails', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response('the settings could not be saved', { status: 500 })));
     draw({ active: true });
-    await act(async () => tab('Own relay').click());
-    expect(picked('Project relay')).toBe(true);
+    await act(async () => tab('Self-hosted').click());
+    expect(picked('ParleyPort')).toBe(true);
     expect(host.querySelector('[data-relay="address"]')).toBeNull();
   });
 
@@ -224,6 +210,11 @@ describe('RelayCard', () => {
   });
 });
 
+const button = (name: string) =>
+  [...document.body.querySelectorAll<HTMLButtonElement>('button')].find(
+    (b) => b.textContent === name || b.getAttribute('aria-label') === name,
+  )!;
+const windowPart = (part: string) => document.body.querySelector(`[role="dialog"] [data-relay="${part}"]`)?.textContent ?? '';
 const tab = (name: string) => [...host.querySelectorAll<HTMLButtonElement>('[role="radio"]')].find((b) => b.textContent === name)!;
 const picked = (name: string) => tab(name).getAttribute('aria-checked') === 'true';
 

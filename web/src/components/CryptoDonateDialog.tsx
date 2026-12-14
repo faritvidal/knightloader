@@ -66,9 +66,11 @@ export function CryptoDonateDialog({ onClose }: { onClose: () => void }) {
           {network.address}
         </p>
         {/* Shown even for a single network, since it names the address's chain.
-            Chain names have no symbol, so they stay words in every label mode. */}
+            Chain names have no symbol, so they stay words in every label mode.
+            The chosen chain wears its coin's colour, since another hue would
+            name another coin. */}
         <div className="glim-give-networks" role="listbox" aria-label={t('settings.about.cryptoNetworks')}>
-          {coin.networks.map((n, i) => (
+          {coin.networks.map((n) => (
             <button
               key={n.id}
               type="button"
@@ -78,8 +80,8 @@ export function CryptoDonateDialog({ onClose }: { onClose: () => void }) {
                 setNetwork(n);
                 setCopied(false);
               }}
-              style={hueVars(i) as CSSProperties}
-              className={`glim-give-network glim-hue${n.id === network.id ? ' glim-active' : ''}`}
+              style={coinColour(coin)}
+              className={`glim-give-network glim-hue${n.id === network.id ? ' glim-active glim-give-network--own' : ''}`}
             >
               {n.name}
             </button>
@@ -100,11 +102,10 @@ export function CryptoDonateDialog({ onClose }: { onClose: () => void }) {
 
       {/* Tiles, since a coin's mark is recognised faster than its name. */}
       <div className="glim-give-coins" role="listbox" aria-label={t('settings.about.cryptoTitle')}>
-        {CRYPTO_COINS.map((c, i) => (
+        {CRYPTO_COINS.map((c) => (
           <CoinTile
             key={c.id}
             coin={c}
-            hue={i}
             selected={c.id === coin.id}
             showMark={showMark}
             showTicker={showTicker}
@@ -125,6 +126,15 @@ const HIDDEN_TICKER =
   'glim-label-reactive glim-label-reactive-y leading-[1.4] max-h-0 opacity-0 group-hover:max-h-[1.4em] ' +
   'group-hover:opacity-100 group-focus-visible:max-h-[1.4em] group-focus-visible:opacity-100';
 
+/** A coin's rainbow position and its own colour, which its tile and its chosen chain both wear. */
+function coinColour(coin: CryptoCoin): CSSProperties {
+  return {
+    ...hueVars(CRYPTO_COINS.indexOf(coin)),
+    '--tile': coin.tile.color,
+    '--tile-ink': coin.tile.ink,
+  } as CSSProperties;
+}
+
 /**
  * CoinTile is one coin as a square tile with the mark at half its height, like
  * BrowserTools' tiles, and like them it lights up in the coin's own colour
@@ -133,7 +143,6 @@ const HIDDEN_TICKER =
  */
 function CoinTile({
   coin,
-  hue,
   selected,
   showMark,
   showTicker,
@@ -141,7 +150,6 @@ function CoinTile({
   onPick,
 }: {
   coin: CryptoCoin;
-  hue: number;
   selected: boolean;
   showMark: boolean;
   showTicker: boolean;
@@ -159,13 +167,7 @@ function CoinTile({
         aria-selected={selected}
         aria-label={`${coin.symbol}, ${coin.name}`}
         onClick={onPick}
-        style={
-          {
-            ...hueVars(hue),
-            '--tile': coin.tile.color,
-            '--tile-ink': coin.tile.ink,
-          } as CSSProperties
-        }
+        style={coinColour(coin)}
         {...tipHoverProps}
         className={`glim-give-coin group ${showTicker ? 'glim-hue glim-hue-icon' : 'glim-hue'} ${
           selected ? 'glim-active glim-give-coin--own' : 'glim-brand-tile'
