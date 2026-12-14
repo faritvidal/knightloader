@@ -15,7 +15,7 @@ import {
 import { useT } from '../lib/i18n';
 import { useToast } from '../lib/toast';
 import { message } from '../lib/intake';
-import { IconCheck, IconClose, IconSearch, IconSave, IconTrash } from '../lib/icons';
+import { IconCheck, IconClose, IconSave, IconTrash } from '../lib/icons';
 import { ConnectionList, ServiceConnection, switchAction } from './AccountConnection';
 import type { ConnectionTest } from './ConnectionRow';
 import { TestButton } from './TestButton';
@@ -132,7 +132,7 @@ export function IndexersSection({
       ) : rows === null ? (
         <p className="text-sm text-stone-textMuted">{t('common.loading')}</p>
       ) : rows.length === 0 ? (
-        <EmptyState nested icon={<IconSearch width={26} height={26} />} title={t('indexers.empty')} />
+        <EmptyState art="search" nested title={t('indexers.empty')} />
       ) : (
         <ConnectionList label={t('indexers.title')}>
           {rows.map((r) => (

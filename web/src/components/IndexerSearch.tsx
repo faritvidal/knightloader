@@ -108,9 +108,9 @@ export function IndexerSearchDialog({ pkg, hue, onClose }: { pkg: string; hue: n
         ))}
 
         {found && found.indexers.length === 0 ? (
-          <EmptyState nested icon={<IconGlobe width={26} height={26} />} title={t('indexerSearch.noIndexers')} />
+          <EmptyState art="search" nested title={t('indexerSearch.noIndexers')} />
         ) : found && found.results.length === 0 ? (
-          <EmptyState nested icon={<IconGlobe width={26} height={26} />} title={t('indexerSearch.none')} />
+          <EmptyState art="search" nested title={t('indexerSearch.none')} />
         ) : (
           <ul className="flex flex-col gap-1">
             {found?.results.map((r) => (
