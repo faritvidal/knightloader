@@ -323,8 +323,9 @@ export default function DownloadsScreen({
           {/* Only while it is not connected. Connected is the ordinary case, so
               a label saying so is one nobody reads. Still connecting, or
               dropped, is worth saying, though not for a connection that will
-              never connect and says why below. */}
-          {!connected && !needsAddingAgain(conn) && (
+              never connect, or one the instance answered with a refusal,
+              since both say why below. */}
+          {!connected && !needsAddingAgain(conn) && !refused && (
             <Text style={[styles.connState, { color: c.statusWarnSolid }]}>
               {t('downloads.connecting')}
             </Text>
