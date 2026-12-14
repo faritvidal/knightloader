@@ -2,8 +2,8 @@
 // not read before once it is.
 //
 // A phone that waits for approval gets every call refused with memberPending.
-// The screen shows that refusal under its "connecting" line rather than
-// "connecting" alone, and when the list comes through after the approval it
+// The screen shows that refusal in place of its "connecting" line, since the
+// instance answered, and when the list comes through after the approval it
 // reads the saved views, the card switches and the skipped links again, and
 // tells the app, which reads the instance's look again. A transport failure
 // leaves the line as it is.
@@ -110,8 +110,8 @@ await screen.settle();
 
 poll.onError(new ApiError('this device waits for approval on an instance of the group', 403, 'memberPending'));
 await screen.settle();
-expect('a pending phone is told so under the connecting line', words().includes('error.memberPending'), true);
-expect('and still reads as connecting', words().includes('downloads.connecting'), true);
+expect('a pending phone is told so', words().includes('error.memberPending'), true);
+expect('and does not read as connecting', words().includes('downloads.connecting'), false);
 const before = { ...reads };
 
 poll.onSnapshot([]);
