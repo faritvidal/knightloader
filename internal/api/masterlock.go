@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/junkerderprovinz/knightloader/internal/masterkey"
+	"github.com/junkerderprovinz/parleyport/kit/group"
 )
 
 const masterPath = "/api/masterpassword"
@@ -36,7 +37,11 @@ func masterGate(g *masterkey.Guard, next http.Handler) http.Handler {
 			master.ServeHTTP(w, r)
 			return
 		}
-		if next != nil && !g.Locked() {
+		// kit/group checks who calls on its direct route, as over the relay,
+		// and a member's call comes back through here refused as locked. What
+		// the group itself settles, such as an approval made on another
+		// instance, still has to land.
+		if next != nil && (!g.Locked() || path == group.DirectPath) {
 			next.ServeHTTP(w, r)
 			return
 		}

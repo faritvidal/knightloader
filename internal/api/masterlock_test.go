@@ -1,6 +1,7 @@
 package api
 
 import (
+	"crypto/ed25519"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -10,9 +11,19 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/app"
 	"github.com/junkerderprovinz/knightloader/internal/appkey"
 	"github.com/junkerderprovinz/knightloader/internal/masterkey"
+	"github.com/junkerderprovinz/parleyport/kit/member"
+	"github.com/junkerderprovinz/parleyport/kit/relay"
 )
 
 func lockedDesktop(t *testing.T) (http.Handler, *masterkey.Guard) {
+	t.Helper()
+	a := desktopWithPassword(t)
+	return a.SelfServeHandler(), a.MasterLock
+}
+
+// desktopWithPassword is a desktop app with a master password set, still
+// unlocked, its handler built.
+func desktopWithPassword(t *testing.T) *app.App {
 	t.Helper()
 	dir := t.TempDir()
 	key, err := appkey.Generate()
@@ -28,7 +39,8 @@ func lockedDesktop(t *testing.T) (http.Handler, *masterkey.Guard) {
 	if err := a.MasterLock.SetPassword("", "long enough"); err != nil {
 		t.Fatal(err)
 	}
-	return Handler(a), a.MasterLock
+	Handler(a)
+	return a
 }
 
 func serve(h http.Handler, r *http.Request) *httptest.ResponseRecorder {
@@ -91,6 +103,38 @@ func TestAPhoneSeesTheDesktopLockedAndCannotUnlockIt(t *testing.T) {
 	g.Unlock("long enough")
 	if w := serve(h, groupCall(http.MethodPost, masterPath+"/lockafter", `{"minutes":0}`)); w.Code != http.StatusForbidden {
 		t.Fatalf("a phone changed the idle time: %d", w.Code)
+	}
+}
+
+func TestALockedDesktopTakesAnApprovalAnotherInstancePassesOn(t *testing.T) {
+	a := desktopWithPassword(t)
+	approve(t, a, "server", member.KindInstance)
+	a.MasterLock.Lock()
+
+	phone := keyOf("phone-approved-elsewhere").Public().(ed25519.PublicKey)
+	phoneID := member.ID(member.KindMobile, phone)
+	body, err := json.Marshal(map[string]any{"op": "approve", "id": phoneID, "kind": member.KindMobile, "key": []byte(phone)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	status, out := deviceCall(t, a, idAs("server", member.KindInstance), member.KindInstance, keyOf("server"),
+		relay.ProxyCall{Method: http.MethodPost, Path: "/kit/group/v1/decision", Body: body})
+	if status != http.StatusNoContent {
+		t.Fatalf("the approval passed on directly = %d %s", status, out)
+	}
+	if !a.Federation.StillMember(phoneID) {
+		t.Fatal("the phone approved on the other instance is not approved here")
+	}
+
+	status, out = deviceCall(t, a, phoneID, member.KindMobile, keyOf("phone-approved-elsewhere"),
+		relay.ProxyCall{Method: http.MethodGet, Path: "/api/tasks"})
+	if status != http.StatusLocked || !strings.Contains(string(out), `"desktopLocked"`) {
+		t.Fatalf("the approved phone's call while locked = %d %s", status, out)
+	}
+	status, _ = deviceCall(t, a, idAs("stranger", member.KindInstance), member.KindInstance, keyOf("stranger"),
+		relay.ProxyCall{Method: http.MethodGet, Path: "/kit/group/v1/roster"})
+	if status == http.StatusOK {
+		t.Fatal("an instance nobody approved here read the roster of a locked desktop")
 	}
 }
 
