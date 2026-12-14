@@ -14,7 +14,7 @@ import {
 } from '../../../components/ui';
 import { Tabs } from '../../../components/Tabs';
 import { TestButton } from '../../../components/TestButton';
-import { IconAdd, IconClose, IconSave, IconSchedules, IconSendTest, IconTrash } from '../../../lib/icons';
+import { IconAdd, IconClose, IconSave, IconSendTest, IconTrash } from '../../../lib/icons';
 import { fmtUnit } from '../../../lib/format';
 import { useT, type TranslationKey } from '../../../lib/i18n';
 import {
@@ -226,7 +226,7 @@ export function MediaHooksCard({ hue }: { hue: number }) {
       </SectionTitle>
 
       {hooks.length === 0 ? (
-        <EmptyState nested icon={<IconSchedules width={26} height={26} />} title={t('settings.mediahook.empty')} />
+        <EmptyState art="script" nested title={t('settings.mediahook.empty')} />
       ) : (
         <ul className="flex flex-col">
           {hooks.map((h, i) => (

@@ -5,6 +5,9 @@
 /** The ratio body text needs, and the floor of every ink computed here. */
 export const MIN_TEXT_CONTRAST = 4.5;
 
+/** The ratio a coloured mark needs against its ground to be told apart from it (WCAG 1.4.11). */
+export const MIN_MARK_CONTRAST = 3;
+
 // Carbon's own ink: on a yellow accent a brown-tinted black reads as a smudge.
 const DARK_INK = '#161616';
 const WHITE = '#FFFFFF';
@@ -171,6 +174,23 @@ export function lightenTo(hex: string, lightness: number): string {
   if (l >= lightness) return hex.toUpperCase();
   const k = (1 - lightness) / (1 - l);
   return srgbOf([lightness, a * k, b * k]);
+}
+
+/**
+ * markColours is `hex` as a mark on each theme's card: its own colour where it
+ * stands out there, else lifted on the dark card or deepened on the light one
+ * in OKLab lightness just far enough to reach 3:1.
+ */
+export function markColours(hex: string): { light: string; dark: string } {
+  const card = (lightness: number) => srgbOf([lightness, 0, 0]);
+  const reach = (ground: string, step: number) => {
+    let at = hex.toUpperCase();
+    for (let l = oklabOf(hex)[0]; contrastRatio(at, ground) < MIN_MARK_CONTRAST && l > 0 && l < 1; l += step) {
+      at = step > 0 ? lightenTo(hex, l) : darkenTo(hex, l);
+    }
+    return at;
+  };
+  return { light: reach(card(STONE.lightCard[0]), -0.01), dark: reach(card(STONE.darkCard[0]), 0.01) };
 }
 
 /**

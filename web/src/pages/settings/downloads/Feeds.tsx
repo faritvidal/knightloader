@@ -18,7 +18,6 @@ import {
   IconAdd,
   IconBook,
   IconCheck,
-  IconDownloadArrow,
   IconExport,
   IconFileAudio,
   IconFilePlaylist,
@@ -362,7 +361,7 @@ export function FeedsCard({ hue }: { hue: number }) {
       />
       {notice && <p className="text-meta text-stone-textSub">{notice}</p>}
       {rowCount === 0 ? (
-        <EmptyState nested icon={<IconDownloadArrow width={26} height={26} />} title={t('settings.feeds.empty')} />
+        <EmptyState art="feed" nested title={t('settings.feeds.empty')} />
       ) : (
         <ul className="flex flex-col">
           {/* One list, so a row that gets stored keeps its place among the

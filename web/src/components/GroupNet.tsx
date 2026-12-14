@@ -6,8 +6,8 @@
 import { useEffect, useRef, useState, type FocusEvent, type PointerEvent, type ReactNode } from 'react';
 import logoUrl from '../assets/logo.svg';
 import { useStillPictures } from '../lib/motion';
-import { kindGlyph } from './InstanceCard';
-import { FILL, HUE, SURFACE, TRAVEL } from './pictures/scene';
+import { Kit, Lit, fitWidth, type KitName } from './pictures/art';
+import { HUE, TRAVEL } from './pictures/scene';
 
 export interface NetNode {
   /** The key the node shares with its entry on the page (`data-nk`). */
@@ -94,26 +94,33 @@ function NodeLabel({ at: [x, y, w, h, align], name, sub }: { at: Label; name: st
   );
 }
 
+// What kind a node is, drawn from the kit on the disc at the shield's foot.
+const KIND_THING: Record<string, KitName> = {
+  mobile: 'phone',
+  desktop: 'computer',
+  container: 'container',
+  server: 'server',
+  extension: 'puzzle',
+};
+
 /**
  * Shape is the KnightLoader shield every node wears, since every one of them
- * is KnightLoader, with what kind it is in a badge at the shield's foot.
+ * is KnightLoader, standing free, with what kind it is on a disc at its foot.
  */
 function Shape({ deployment, x, y, size = 50 }: { deployment?: string; x: number; y: number; size?: number }) {
-  const Glyph = kindGlyph(deployment);
+  const thing = deployment ? KIND_THING[deployment] : undefined;
   // The shield keeps its own proportions inside the square, so its right
   // edge stands at about 0.3 of the size from the middle.
   const bx = x + size * 0.3;
   const by = y + size * 0.32;
-  const radius = size * 0.19;
+  const radius = size * 0.23;
   return (
     <>
-      <image href={logoUrl} x={x - size / 2} y={y - size / 2} width={size} height={size} className="kl-pic-lift" />
-      {Glyph && (
+      <image href={logoUrl} x={x - size / 2} y={y - size / 2} width={size} height={size} />
+      {thing && (
         <g className="kl-net-badge">
-          <circle className="kl-net-tile" cx={bx} cy={by} r={radius} stroke={SURFACE} strokeWidth="2" />
-          <g color="var(--accent-glyph)">
-            <Glyph x={bx - radius * 0.62} y={by - radius * 0.62} width={radius * 1.24} height={radius * 1.24} />
-          </g>
+          <Lit tone="stone" shape={{ cx: bx, cy: by, r: radius }} />
+          <Kit name={thing} x={bx} y={by} width={fitWidth(thing, radius * 1.5)} />
         </g>
       )}
     </>
@@ -203,11 +210,9 @@ function Parcel({ from, to, at, r, onDone }: { from: Point; to: Point; at: Point
 
   return (
     <g className="kl-net-parcel" aria-hidden>
-      <circle ref={ring} className="kl-net-answer" cx={at.x} cy={at.y} r={r + 6} fill="none" stroke={HUE} strokeWidth="2" opacity="0" />
+      <circle ref={ring} className="kl-net-answer" cx={at.x} cy={at.y} r={r + 6} fill={HUE} fillOpacity=".4" opacity="0" />
       <g ref={box} transform={`translate(${xy(to.x, to.y)})`}>
-        <rect x="-8" y="-6.5" width="16" height="13" rx="2.5" fill={FILL} />
-        {/* The tape is cut out of the box, so it reads on every hue. */}
-        <path d="M-8 -1.5H8M0 -6.5V-1.5" stroke={SURFACE} strokeWidth="1.5" />
+        <Kit name="box" x={0} y={0} width={18} />
       </g>
     </g>
   );
@@ -243,7 +248,7 @@ function NetSvg({
   return (
     <svg
       data-new="net-labels"
-      className={`kl-pic kl-net-svg ${shape}${hot && hot !== SELF_KEY ? ' picked' : ''}`}
+      className={`glim-art kl-pic kl-net-svg ${shape}${hot && hot !== SELF_KEY ? ' picked' : ''}`}
       viewBox={`0 0 ${width} ${Math.round(height)}`}
       role="group"
       aria-label={alt}

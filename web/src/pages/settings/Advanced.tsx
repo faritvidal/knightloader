@@ -18,7 +18,7 @@ import { PathInput } from '../../components/FolderPicker';
 import { MaintenanceCard } from './advanced/Maintenance';
 import { ScrapeCard } from './advanced/Scrape';
 import { SearchToggle } from '../../components/SearchToggle';
-import { IconRefresh, IconSearch } from '../../lib/icons';
+import { IconRefresh } from '../../lib/icons';
 import { COLLISION_LABEL, DISPOSAL_LABEL } from './Archives';
 import { useDraft, useFieldError } from './context';
 import { NeutralSwitch, SettingRow, SubCard } from './controls';
@@ -217,7 +217,7 @@ export function Advanced() {
           <div className="overflow-x-auto">
             <div className="min-w-[34rem]">
               {shown.length === 0 ? (
-                <EmptyState nested icon={<IconSearch width={26} height={26} />} title={tx('settings.advanced.noMatch')} />
+                <EmptyState art="search" nested title={tx('settings.advanced.noMatch')} />
               ) : (
                 shown.map((r, i) => (
                   <KeyRow

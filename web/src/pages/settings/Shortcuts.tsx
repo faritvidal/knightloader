@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Button, Card, EmptyState, Modal, SectionTitle } from '../../components/ui';
-import { IconClose, IconKeyboard, IconPencil, IconRefresh } from '../../lib/icons';
+import { IconClose, IconPencil, IconRefresh } from '../../lib/icons';
 import { useT, type TranslationKey } from '../../lib/i18n';
 import { en } from '../../lib/locales/en';
 import { allCommands } from '../../lib/commands/allCommands';
@@ -68,7 +68,7 @@ export function Shortcuts() {
   return (
     <div className="flex flex-col gap-10">
       {groups.length === 0 && (
-        <EmptyState icon={<IconKeyboard width={28} height={28} />} title={t('settings.shortcuts.empty')} />
+        <EmptyState art="keyboard" title={t('settings.shortcuts.empty')} />
       )}
 
       {groups.map(([group, cmds], i) => (

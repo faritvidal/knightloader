@@ -247,7 +247,7 @@ export function DayCurve({
             style={{ insetInlineStart: share(nowAt) }}
             className="pointer-events-none absolute -inset-y-1 z-10 w-0.5 -translate-x-1/2 rounded-[var(--radius-pill)] bg-stone-text"
           >
-            <span className="glim-live absolute -top-1 left-1/2 h-1.5 w-1.5 -translate-x-1/2 rounded-[var(--radius-pill)] bg-stone-text" />
+            <span className="kl-now-knob glim-live absolute -top-1.5 left-1/2 h-2.5 w-2.5 -translate-x-1/2 rounded-[var(--radius-pill)]" />
           </span>
         </div>
       </div>

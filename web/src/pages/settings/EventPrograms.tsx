@@ -10,7 +10,7 @@ import {
   type EventProgramStatus,
 } from '../../lib/eventprograms';
 import type { Placeholder } from '../../lib/eventtargets';
-import { IconAdd, IconSchedules } from '../../lib/icons';
+import { IconAdd } from '../../lib/icons';
 import { useT } from '../../lib/i18n';
 import { FALLBACK_TRIGGERS, fetchScriptTriggers } from '../../lib/scripts';
 import { useDraft } from './context';
@@ -69,7 +69,7 @@ export function EventProgramsCard({ hue }: { hue: number }) {
     >
       <div>
         {rows.length === 0 ? (
-          <EmptyState nested icon={<IconSchedules width={26} height={26} />} title={t('settings.eventPrograms.empty')} />
+          <EmptyState art="script" nested title={t('settings.eventPrograms.empty')} />
         ) : (
           <ul className="flex flex-col">
             {rows.map((row, i) => (

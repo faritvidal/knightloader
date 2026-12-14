@@ -21,7 +21,7 @@ export function RulesCard({ task, hue }: { task: Task; hue?: number }) {
 
       {rules.length === 0 ? (
         // Kept even when empty: "no rule touched this link" is an answer.
-        <EmptyState nested title={t('detail.noRules')} />
+        <EmptyState art="rules" nested title={t('detail.noRules')} />
       ) : (
         <div className="flex flex-wrap gap-2">
           {rules.map((name, i) => (

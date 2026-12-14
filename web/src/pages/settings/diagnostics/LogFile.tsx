@@ -14,7 +14,6 @@ import {
 } from '../../../components/ui';
 import { useDraft } from '../context';
 import { SettingRow, SubCard } from '../controls';
-import { IconHealth } from '../../../lib/icons';
 
 /**
  * LogFileSection switches the on-disk copy of the log and lists what is
@@ -147,7 +146,7 @@ function Problem({ state, capacity }: { state: LogFileState; capacity: number })
 function Generations({ generations }: { generations: LogGeneration[] }) {
   const { t } = useT();
   if (generations.length === 0) {
-    return <EmptyState nested icon={<IconHealth width={26} height={26} />} title={t('settings.diagnostics.fileEmpty')} />;
+    return <EmptyState art="log" nested title={t('settings.diagnostics.fileEmpty')} />;
   }
   return (
     <div className="flex flex-col gap-2">

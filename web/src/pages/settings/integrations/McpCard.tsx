@@ -181,9 +181,8 @@ export function McpCard() {
         </SectionTitle>
         {failed && <p className="text-sm text-statusWarn">{t('settings.access.mcp.loadFailed')}</p>}
         {clients.length === 0 ? (
-          <EmptyState
+          <EmptyState art="plug"
             nested
-            icon={<IconLink width={26} height={26} />}
             title={t('settings.access.mcp.empty')}
           />
         ) : (

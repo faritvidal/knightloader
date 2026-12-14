@@ -502,7 +502,7 @@ export function ScheduleCards({ hue }: { hue: number }) {
         }
       >
         {rows.length === 0 ? (
-          <EmptyState nested icon={<IconSchedules width={26} height={26} />} title={t('settings.schedule.empty')} />
+          <EmptyState art="clock" nested title={t('settings.schedule.empty')} />
         ) : (
           <>
             {/* The band draws the rows as they stand on screen, so it follows an

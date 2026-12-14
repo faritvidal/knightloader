@@ -125,11 +125,10 @@ describe('the picture of the routes', () => {
     expect(host.textContent).toContain('This instance');
   });
 
-  it('draws a route that is off as a grey dotted line and says so', async () => {
+  it('draws a route that is off as a dotted track and says so', async () => {
     await draw(read({ rows: [{ ...proxy, enabled: false }] }));
     expect(spoke('p').getAttribute('data-state')).toBe('off');
-    expect(line('p').getAttribute('stroke')).toBe('var(--stone-text-muted)');
-    expect(line('p').getAttribute('stroke-dasharray')).toBe('2 7');
+    expect(line('p').getAttribute('class')).toBe('kl-art-track');
     expect(spoke('p').textContent).toContain('Off');
   });
 
@@ -155,8 +154,8 @@ describe('the picture of the routes', () => {
     expect(spoke('p').getAttribute('data-state')).toBe('ok');
     expect(line('p').getAttribute('stroke')).toBe('var(--status-ok-solid)');
     expect(line('n').getAttribute('stroke')).toBe('var(--status-fail-solid)');
-    expect(spoke('p').querySelector('circle[fill="var(--status-ok-solid)"]')).not.toBeNull();
-    expect(spoke('n').querySelector('circle[fill="var(--status-fail-solid)"]')).not.toBeNull();
+    expect(spoke('p').querySelector('[data-verdict="ok"]')).not.toBeNull();
+    expect(spoke('n').querySelector('[data-verdict="fail"]')).not.toBeNull();
 
     // An answer the test has not brought yet leaves the line as it was.
     await draw(routes, { run: 2, verdicts: { p: 'ok' } });

@@ -22,7 +22,7 @@ import {
   type PriorityChoice,
 } from '../../lib/api';
 import { RATE_UNITS, fmtSpeed } from '../../lib/format';
-import { IconAdd, IconFilter, IconMoveDown, IconMoveUp, IconTrash } from '../../lib/icons';
+import { IconAdd, IconMoveDown, IconMoveUp, IconTrash } from '../../lib/icons';
 import { useT, type TranslationKey } from '../../lib/i18n';
 import { COLLISION_LABEL } from './Archives';
 import { AfterDownloadRow } from './AfterDownload';
@@ -296,7 +296,7 @@ export function CategoriesCard({ hue }: { hue: number }) {
       {listRefused && <FieldError>{listRefused}</FieldError>}
 
       {cats.length === 0 && !pending ? (
-        <EmptyState nested icon={<IconFilter width={26} height={26} />} title={t('settings.categories.empty')} />
+        <EmptyState art="rules" nested title={t('settings.categories.empty')} />
       ) : (
         <ul data-new="row-window" className="flex flex-col">
           {cats.map((cat, i) => (

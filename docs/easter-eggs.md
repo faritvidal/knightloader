@@ -36,7 +36,8 @@ down (the blade), or of how long an element has already been on screen
 ### The blade
 
 **Gesture:** press and hold the mark at the top of the sidebar. The blade draws
-out of the rail while you hold, and swings when you let go; a shudder then runs
+out of the rail and comes a little towards you while you hold, and swings back
+into the picture when you let go; a shudder then runs
 down the rail, one entry after the next, starting from the impact. It goes
 through the pages and on through the rows at the rail's foot: the bell, sign-out
 where there is one, and settings.
@@ -181,37 +182,37 @@ and the egg, so retuning the level retunes the egg.
 
 ### The sleeping knight
 
-**Gesture:** leave an empty state standing. After 24 seconds the mark in it blinks
-twice and settles, dimmed. Anything arriving replaces the empty state and the mark
-is gone with it.
+**Gesture:** leave an empty state standing. After 24 seconds its picture nods back
+into its depth twice and settles upright, dimmed. Anything arriving replaces the
+empty state and the picture is gone with it.
 
-**Where:** the `icon` slot of `EmptyState` in `web/src/components/ui.tsx` carries
+**Where:** the picture slot of `EmptyState` in `web/src/components/ui.tsx` carries
 `.kl-doze`; the keyframe and the delay are in `web/src/index.css`.
 
 **Off:** add a link, or set the motion intensity to `off`.
 
 **What was ordered was a figure closing its eyes, and there is no figure.** Every
-caller hands this slot a 20-unit house glyph: a download arrow on the queue, a
-magnifier on a search with no hits, a keyboard on the shortcuts page. Eyelids
-drawn over an arrow would be the joke explained rather than told, and swapping in
-a knight's helm is the caller's decision, not this component's. So the mark itself
-blinks, which reads as "this has been standing here a while" against any glyph.
+caller hands this slot a picture of what is missing: a parcel on the queue, a
+magnifier over a sheet on a search with no hits, a keyboard on the shortcuts page.
+Eyelids drawn over a parcel would be the joke explained rather than told. So the
+whole picture nods off, which reads as "this has been standing here a while"
+against any of them.
 
 **It costs nothing until it fires.** There is no timer, no interval and no
-state, only one CSS `animation-delay`, whose opening frame is exactly what the mark looks like with no
+state, only one CSS `animation-delay`, whose opening frame is exactly what the picture looks like with no
 rule on it at all. An empty state that lived for two seconds was charged for
 nothing.
 
 ### The parade
 
 **Gesture:** finish eight files inside twelve seconds (a package of many closing
-in one go). A row of five small shields sweeps that bubble once, and the checkmark
-is drawn after they have passed.
+in one go). A green seal springs into that bubble out of the depth, turning,
+overshoots and settles square, and its checkmark is drawn once it has landed.
 
 **Where:** `PARADE_AT` and the burst counter in `web/src/lib/toast.tsx`, which is
 the one funnel every notification in this app passes through; `.kl-parade` and
-`.kl-parade-check` in `web/src/index.css`; `IconShield` in
-`web/src/lib/icons.tsx`.
+`.kl-parade-check` in `web/src/index.css`; the seal is drawn there too, flat
+and lit on its upper left half like the pictures.
 
 **Off:** it ends by itself, with the toast.
 
@@ -223,10 +224,9 @@ The twelve-second window is what makes it "in one go": a counter with no window
 eventually fires on any instance left running long enough, and a parade nobody can
 connect to anything they did is not a parade.
 
-**It rides the toast's own tokens and invents no second clock.** The sweep is four
-content fades long, the shields are spaced by `--motion-stagger-step` and capped by
-`--motion-stagger-cap` exactly as `.glim-stagger`'s rows are, and the checkmark is
-held back by the length of the sweep. At motion `off` all three numbers are 0, so
-the bubble draws its checkmark at once (measured: `kl-parade 0s delay=0s`).
+**It rides the toast's own tokens and invents no second clock.** The spring is three
+content fades long and the checkmark is held back by two of them. At motion `off`
+both numbers are 0, so the seal stands in the bubble with its checkmark drawn at
+once.
 Exactly one bubble in a burst carries it, and `.glim-checkmark` finally has the
 consumer it has been waiting for since the motion engine's second round.

@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { fetchVolumeCurve, type VolumeBucket, type VolumeCurve } from '../lib/api';
 import { useT, type TranslationKey } from '../lib/i18n';
-import { IconDownload } from '../lib/icons';
 import { resolverLabel } from '../lib/resolverLabels';
 import { useResource } from '../lib/useResource';
 import { useShake } from '../lib/useShake';
@@ -18,6 +17,7 @@ import {
   type SpanUnit,
 } from '../lib/volumeSpan';
 import { Dropdown } from './Dropdown';
+import { hostPaint } from './HosterIcon';
 import { Card, EmptyState, ErrorCard, InfoBubble, LoadingCard, SectionTitle, TextInput, useFocusWheel } from './ui';
 import { Tabs } from './Tabs';
 import { VolumeGraph, type VolumeSeries } from './VolumeGraph';
@@ -43,6 +43,8 @@ const STEP_LABEL: Record<(typeof SPAN_STEPS)[number], TranslationKey> = {
 
 // Hosters or backends beyond the top five share one band, so the legend stays readable.
 const TOP_N = 5;
+// Everything past them is one band in a neutral grey, so it never passes for a provider.
+const OTHER = '#8D8D8D';
 
 /**
  * bucketLabel formats a bucket key from its digits, in UTC. The server buckets
@@ -88,13 +90,14 @@ function buildSeries(buckets: VolumeBucket[], split: Split, t: (key: Translation
     id: key,
     label: split === 'backend' ? resolverLabel(key, t) : key,
     values: buckets.map((b) => share(b)[key] ?? 0),
+    colour: hostPaint(key).tile,
   }));
 
   const rest = buckets.map((b) => {
     const claimed = named.reduce((sum, key) => sum + (share(b)[key] ?? 0), 0);
     return Math.max(0, b.bytes - claimed);
   });
-  if (rest.some((v) => v > 0)) series.push({ id: '__other', label: t('volume.other'), values: rest });
+  if (rest.some((v) => v > 0)) series.push({ id: '__other', label: t('volume.other'), values: rest, colour: OTHER });
 
   return series;
 }
@@ -230,7 +233,7 @@ export function VolumeCard({ hue }: { hue?: number }) {
       {data &&
         !failed &&
         (moved === 0 ? (
-          <EmptyState nested icon={<IconDownload width={26} height={26} />} title={t('volume.empty')} />
+          <EmptyState art="drive" nested title={t('volume.empty')} />
         ) : (
           <VolumeGraph labels={labels} series={series} label={t('volume.title')} />
         ))}

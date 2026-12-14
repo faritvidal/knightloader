@@ -38,7 +38,7 @@ const KIND_GLYPHS: Record<string, (p: GlyphProps) => ReactNode> = {
   extension: IconBrowser,
 };
 
-/** kindGlyph is the glyph a card and a node of the net show for a kind of
+/** kindGlyph is the glyph an instance card shows for a kind of
  *  instance or device, undefined for a kind nobody announced. */
 export function kindGlyph(deployment: string | undefined): ((p: GlyphProps) => ReactNode) | undefined {
   return deployment ? KIND_GLYPHS[deployment] : undefined;

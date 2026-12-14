@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { SelfTestStatus } from '../../lib/api';
-import { IconCheck, IconClose } from '../../lib/icons';
-import { FAIL, FILL, GROUND, HUE, INFO, OK, QUIET, SURFACE, TRAVEL, WARN, useStage } from './scene';
+import { ART, Lit, Part } from './art';
+import { HUE, QUIET, TRAVEL, useStage } from './scene';
 
 export interface PulseCheck {
   id: string;
@@ -29,7 +29,7 @@ const ROW: Arrangement = {
   up: [0, -1],
   caption: (i) => ({ x: 2 + i * 88, y: 50, width: 84, height: 50 }),
   captionClass: 'items-center text-center',
-  className: 'hidden @[38rem]:block',
+  className: 'kl-net-wide kl-net-38',
 };
 
 const COLUMN: Arrangement = {
@@ -38,14 +38,21 @@ const COLUMN: Arrangement = {
   up: [1, 0],
   caption: (i) => ({ x: 56, y: 8 + i * 40, width: 230, height: 36 }),
   captionClass: 'justify-center',
-  className: 'block max-w-[20rem] @[38rem]:hidden',
+  className: 'kl-net-narrow kl-net-38 max-w-[20rem]',
 };
 
 const RADIUS = 11;
 // One beat between two beads, as steps along the line and towards the spike.
 const BEAT: [along: number, up: number][] = [[-12, 0], [-8, 3], [-5, 0], [-2, -4], [2, 13], [6, -8], [9, 0]];
 
-const PAINT: Partial<Record<PulseCheck['status'], string>> = { pass: OK, warn: WARN, fail: FAIL, unknown: INFO };
+// The colour of an answer, as the bead's two fills: its colour and its shade band.
+const PAINT: Partial<Record<PulseCheck['status'], [string, string]>> = {
+  pass: ['glim-art-fill-ok', 'glim-art-fill-ok-shade'],
+  warn: ['kl-art-fill-warn', 'kl-art-fill-warn-shade'],
+  fail: ['kl-art-fill-fail', 'kl-art-fill-fail-shade'],
+  unknown: ['kl-art-fill-info', 'kl-art-fill-info-shade'],
+};
+const K = RADIUS / Math.SQRT2;
 
 /** The line from bead `from` to bead `to`, with a beat between each two. */
 function line(a: Arrangement, from: number, to: number): [number, number][] {
@@ -117,36 +124,37 @@ function Line({
       role="img"
       aria-label={label}
       style={a === ROW ? { maxWidth: `${checks.length * 6.25}rem` } : undefined}
-      className={`mx-auto w-full overflow-visible ${a.className}`}
+      className={`${ART} mx-auto w-full overflow-visible ${a.className}`}
     >
-      <g fill="none" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round">
-        <path d={pathOf(line(a, 0, last))} stroke={QUIET} strokeOpacity=".6" />
-        {done > 0 && <path data-done={done} d={pathOf(line(a, 0, done))} stroke={HUE} />}
-      </g>
+      <Part name="line">
+        <g fill="none" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round">
+          <path d={pathOf(line(a, 0, last))} stroke={QUIET} strokeOpacity=".6" />
+          {done > 0 && <path data-done={done} d={pathOf(line(a, 0, done))} stroke={HUE} />}
+        </g>
+      </Part>
 
       {checks.map((c, i) => {
         const [x, y] = a.at(i);
         const paint = PAINT[c.status];
         return (
-          <g key={c.id} transform={`translate(${x} ${y})`} data-check={c.id} data-status={c.status}>
-            {paint ? (
-              <>
-                <circle r={RADIUS} fill={paint} />
-                <Verdict status={c.status} />
-              </>
-            ) : (
-              <>
-                <circle
-                  r={RADIUS}
-                  fill={GROUND}
-                  stroke={i === beat ? HUE : c.status === 'skipped' ? QUIET : undefined}
-                  strokeWidth={i === beat ? 2 : undefined}
-                  strokeOpacity={i === beat ? undefined : 0.6}
-                  strokeDasharray={c.status === 'skipped' ? '3 4' : undefined}
-                />
-                {c.status === 'pending' && <circle r="2.5" fill={QUIET} />}
-              </>
-            )}
+          <g key={c.id} data-part={`check-${i + 1}`} className={`glim-art-l${Math.min(1 + i, 6)}`}>
+            <g transform={`translate(${x} ${y})`} data-check={c.id} data-status={c.status}>
+              {paint ? (
+                <>
+                  <circle r={RADIUS} className={paint[1]} />
+                  <path d={`M${-K} ${K}A${RADIUS} ${RADIUS} 0 0 1 ${K} ${-K}Z`} className={paint[0]} />
+                  <Verdict status={c.status} />
+                </>
+              ) : c.status === 'skipped' ? (
+                <circle r={RADIUS} fill="none" className="kl-art-place" />
+              ) : (
+                <>
+                  {i === beat && <circle data-beat-ring r={RADIUS + 4} fill={HUE} opacity=".35" />}
+                  <Lit tone="stone" shape={{ cx: 0, cy: 0, r: RADIUS }} />
+                  {c.status === 'pending' && <circle r="2.5" className="glim-art-fill-detail" />}
+                </>
+              )}
+            </g>
           </g>
         );
       })}
@@ -154,14 +162,15 @@ function Line({
       {beat >= 0 && !still && (
         <g key={beat} data-beat={beat}>
           {travel > 0 && (
-            <circle r="4.5" fill={FILL}>
+            <g>
               <animateMotion path={pathOf(way)} dur={`${travel.toFixed(2)}s`} calcMode="linear" fill="freeze" />
               <animate attributeName="opacity" values="1;1;0" keyTimes="0;.98;1" dur={`${travel.toFixed(2)}s`} fill="freeze" />
-            </circle>
+              <Lit tone="accent" shape={{ cx: 0, cy: 0, r: 4.5 }} />
+            </g>
           )}
-          <circle cx={a.at(beat)[0]} cy={a.at(beat)[1]} r={RADIUS} fill="none" stroke={HUE} strokeWidth="2" opacity="0">
+          <circle cx={a.at(beat)[0]} cy={a.at(beat)[1]} r={RADIUS} fill={HUE} opacity="0">
             <animate attributeName="r" values={`${RADIUS};${RADIUS + 12}`} {...throb} />
-            <animate attributeName="opacity" values=".7;0" {...throb} />
+            <animate attributeName="opacity" values=".3;0" {...throb} />
           </circle>
         </g>
       )}
@@ -178,18 +187,22 @@ function Line({
   );
 }
 
-/** The answer inside a bead, cut out in the colour of the surface behind. */
+/** The answer inside a bead, cut out in the brightest colour of the picture. */
 function Verdict({ status }: { status: PulseCheck['status'] }) {
   if (status === 'pass' || status === 'fail') {
-    const Glyph = status === 'pass' ? IconCheck : IconClose;
     return (
-      <g color={SURFACE}>
-        <Glyph x={-6} y={-6} width={12} height={12} />
-      </g>
+      <path
+        d={status === 'pass' ? 'M-4.5 .3L-1.4 3.4L4.6 -3' : 'M-3.4 -3.4L3.4 3.4M3.4 -3.4L-3.4 3.4'}
+        fill="none"
+        strokeWidth="2.2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        className="glim-art-stroke-cut"
+      />
     );
   }
   return (
-    <text y="4.5" textAnchor="middle" fontSize="13" fontWeight="800" fill={SURFACE}>
+    <text y="4.5" textAnchor="middle" fontSize="13" fontWeight="800" className="glim-art-fill-cut">
       {status === 'warn' ? '!' : '?'}
     </text>
   );

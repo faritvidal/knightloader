@@ -1,8 +1,8 @@
 // The form the pictures of an order share: one lane down the left edge, a
 // station per entry and its name beside it. The priority order, the captcha
 // chain and the rule list are drawn from these parts, so they read alike.
-import type { ReactNode } from 'react';
-import { FILL, GROUND, LABEL, QUIET, SURFACE } from './scene';
+import { useId, type ReactNode } from 'react';
+import { Kit, Lit, fitWidth, type KitName } from './art';
 import { Answer, Hop, litFrom, type Loop } from './station';
 
 export const WIDTH = 320;
@@ -18,42 +18,48 @@ export const stopAt = (i: number) => FIRST + i * PITCH;
 
 /** Track is a way something can take, drawn before anything takes it. */
 export function Track({ d }: { d: string }) {
-  return (
-    <path d={d} fill="none" stroke={QUIET} strokeOpacity=".6" strokeWidth="2" strokeLinecap="round" strokeDasharray="2 7" />
-  );
+  return <path d={d} className="kl-art-track" />;
 }
 
-/** Entry is the place the traveller comes from, with its glyph. */
-export function Entry({ children }: { children: ReactNode }) {
+/** BelowEntry hides what it holds across the entry's square, so a track never shows through the open rings of the link. */
+export function BelowEntry({ children }: { children: ReactNode }) {
+  const id = `entry${useId().replace(/[^\w-]/g, '')}`;
+  const half = RADIUS * 1.1;
   return (
     <>
-      <circle cx={LANE} cy={ENTRY} r={RADIUS} fill={GROUND} />
-      <g color={QUIET} transform={`translate(${LANE} ${ENTRY})`}>
-        {children}
-      </g>
+      <mask id={id} maskUnits="userSpaceOnUse" x={-WIDTH} y={-WIDTH} width={WIDTH * 3} height={WIDTH * 20}>
+        <rect x={-WIDTH} y={-WIDTH} width={WIDTH * 3} height={WIDTH * 20} fill="#fff" />
+        <rect x={LANE - half} y={ENTRY - half} width={half * 2} height={half * 2} fill="#000" />
+      </mask>
+      <g mask={`url(#${id})`}>{children}</g>
     </>
   );
 }
 
-/** numbered is a station's face that says its place in the order. */
-export const numbered = (n: number) => (paint: string) => (
-  <text y="4" textAnchor="middle" fontSize="11" fontWeight="700" fill={paint} className="glim-num">
+/** Entry is the place the traveller comes from: the thing that comes in, a link unless it says otherwise. */
+export function Entry({ thing = 'link' }: { thing?: KitName }) {
+  return <Kit name={thing} x={LANE} y={ENTRY} width={fitWidth(thing, RADIUS * 2.2)} />;
+}
+
+/** numbered is a station's face that says its place in the order, in the colour role it is handed. */
+export const numbered = (n: number) => (role: string) => (
+  <text y="4" textAnchor="middle" fontSize="11" fontWeight="700" className={`glim-num glim-art-fill-${role}`}>
     {n}
   </text>
 );
 
 /**
- * Stop is one station. One that takes the traveller waits in grey and takes
- * the accent in one step at `at`, with a ring and a small hop; in a still
- * frame it stands in the accent. One that is passed stays grey, and one that
- * is switched off is an empty, dashed place.
+ * Stop is one station, a flat disc with its shade band. One that takes the
+ * traveller waits in stone and takes the accent in one step at `at`, with a
+ * ring and a small hop; in a still frame it stands in the accent. One that is
+ * passed stays stone, and one that is switched off is an empty, dashed place.
  */
 export function Stop({
   x = LANE,
   y,
   state,
   face,
-  fill = FILL,
+  tone = 'accent',
   at,
   loop,
   still,
@@ -61,10 +67,10 @@ export function Stop({
   x?: number;
   y: number;
   state: 'takes' | 'passed' | 'off';
-  /** What stands in the station, drawn in the paint it is handed. */
-  face: (paint: string) => ReactNode;
-  /** What a station that takes the traveller fills with, the accent unless it says a verdict. */
-  fill?: string;
+  /** What stands in the station, drawn in the colour role it is handed. */
+  face: (role: string) => ReactNode;
+  /** What a station that takes the traveller turns, the accent unless it says a verdict. */
+  tone?: 'accent' | 'ok' | 'fail';
   /** When the traveller arrives, as a share of the loop. */
   at: number;
   loop: Loop;
@@ -77,20 +83,31 @@ export function Stop({
       <g>
         {answers && <Hop at={at} loop={loop} />}
         {state === 'off' ? (
-          <circle r={RADIUS} fill={GROUND} stroke={QUIET} strokeOpacity=".6" strokeDasharray="3 4" />
+          <circle r={RADIUS} fill="none" className="kl-art-place" />
         ) : (
-          <circle r={RADIUS} fill={GROUND} />
+          <Lit tone="stone" shape={{ cx: 0, cy: 0, r: RADIUS }} />
         )}
-        <g opacity={state === 'off' ? 0.6 : undefined}>{face(state === 'off' ? QUIET : LABEL)}</g>
+        <g opacity={state === 'off' ? 0.6 : undefined}>{face('detail')}</g>
         {state === 'takes' && (
           <g opacity={still ? undefined : 0}>
             {!still && <animate attributeName="opacity" {...litFrom(at, loop)} {...loop.smil} />}
-            <circle r={RADIUS} fill={fill} />
-            {face(SURFACE)}
+            {tone === 'fail' ? <FailDisc /> : <Lit tone={tone} shape={{ cx: 0, cy: 0, r: RADIUS }} />}
+            {face('cut')}
           </g>
         )}
       </g>
     </g>
+  );
+}
+
+/** A station that turns a link away, in the failing state's colour with its shade band. */
+function FailDisc() {
+  const k = RADIUS / Math.SQRT2;
+  return (
+    <>
+      <circle r={RADIUS} className="kl-art-fill-fail-shade" />
+      <path d={`M${-k} ${k}A${RADIUS} ${RADIUS} 0 0 1 ${k} ${-k}Z`} className="kl-art-fill-fail" />
+    </>
   );
 }
 

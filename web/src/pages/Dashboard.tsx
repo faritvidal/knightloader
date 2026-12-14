@@ -45,8 +45,6 @@ import { Tabs } from '../components/Tabs';
 import { useReorder } from '../components/dragLift';
 import {
   IconConfirm,
-  IconDashboard,
-  IconDownload,
   IconEye,
   IconEyeOff,
   IconGrip,
@@ -181,7 +179,7 @@ export function Dashboard() {
           <Card hue={hue} className="flex flex-col gap-3">
             <SectionTitle>{t('overview.recent')}</SectionTitle>
             {recent.length === 0 ? (
-              <EmptyState nested icon={<IconDownload width={26} height={26} />} title={t('overview.noDownloads')} />
+              <EmptyState art="downloads" nested title={t('overview.noDownloads')} />
             ) : (
               <div className="glim-well divide-y divide-stone-border/60 p-0">
                 {recent.map((x) => (
@@ -326,7 +324,7 @@ export function Dashboard() {
               {editing && empty.has(id) && (
                 <Card hue={hue} className="flex grow flex-col gap-3">
                   <SectionTitle>{t(CARD_NAME[id])}</SectionTitle>
-                  <EmptyState nested icon={<IconDashboard width={26} height={26} />} title={t('overview.customize.empty')} />
+                  <EmptyState art="dashboard" nested title={t('overview.customize.empty')} />
                 </Card>
               )}
             </div>

@@ -55,11 +55,7 @@ import { SelectionReach } from '../components/SelectionReach';
 import {
   IconCheck,
   IconClearSelection,
-  IconClose,
-  IconCollector,
   IconPlay,
-  IconSearch,
-  IconTrash,
   IconUndo,
 } from '../lib/icons';
 
@@ -429,13 +425,12 @@ export function Collector() {
         >
         <ListSearch value={search} onChange={narrowing.setSearch} handle={searchHandle} area={listArea} />
         {collected.length === 0 ? (
-          <EmptyState
+          <EmptyState art="collector"
             fill
-            icon={<IconCollector width={26} height={26} />}
             title={t('empty.collectorTitle')}
           />
         ) : filtered.length === 0 ? (
-          <EmptyState fill icon={<IconSearch width={26} height={26} />} title={t('downloads.noMatch')} />
+          <EmptyState art="search" fill title={t('downloads.noMatch')} />
         ) : (
           // A flex column, since h-full on TaskListCard does not resolve through
           // a flex-grown overflow box. pt-3 keeps the card's title badge inside

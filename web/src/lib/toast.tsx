@@ -11,12 +11,12 @@
 // captcha blocks its download, a benched account stops being used, and a
 // failure is never expected. Completions and plain saves are already visible
 // where they happened.
-import { createContext, Fragment, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, Fragment, useCallback, useContext, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Button } from '../components/ui';
 import { announce } from './announce';
 import { recordEvent, type EventSubject } from './eventLog';
-import { IconClose, IconShield } from './icons';
+import { IconClose } from './icons';
 import { useT } from './i18n';
 import { NOTIFY_EVENTS, channelFor, showSystem } from './notify';
 import { useUIState } from './uistate';
@@ -70,37 +70,28 @@ interface ToastMessage {
 const PARADE_AT = 8;
 const PARADE_WINDOW_MS = 12_000;
 
-/** How many shields ride in the row; five still read as a procession at this size. */
-const PARADE_SHIELDS = 5;
-
-// Parade draws the row of shields and then the checkmark, whose delay is the
-// length of the sweep. pathLength="1" lets .glim-check-draw draw the whole glyph.
-function Parade() {
+// Parade draws a green seal that springs up and turns into place, and then its
+// checkmark, whose delay is the length of the spring. pathLength="1" lets
+// .glim-check-draw draw the whole glyph.
+export function Parade() {
+  const clip = `seal${useId().replace(/[^\w-]/g, '')}`;
   return (
-    <>
-      <span className="kl-parade-row" aria-hidden>
-        {Array.from({ length: PARADE_SHIELDS }, (_, i) => (
-          <span
-            key={i}
-            className="kl-parade"
-            style={{ ['--stagger-index' as string]: i }}
-          >
-            <IconShield width={11} height={11} />
-          </span>
-        ))}
-      </span>
-      <svg width={14} height={14} viewBox="0 0 20 20" className="shrink-0" aria-hidden focusable="false">
-        <path
-          className="glim-check-draw kl-parade-check"
-          pathLength="1"
-          d="M4.5 10.5 8.5 14.5 15.5 6"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      </svg>
-    </>
+    <svg width={18} height={18} viewBox="0 0 20 20" className="kl-parade shrink-0" aria-hidden focusable="false">
+      <clipPath id={clip}>
+        <circle cx="10" cy="10" r="10" />
+      </clipPath>
+      <circle cx="10" cy="10" r="10" className="kl-art-fill-ok-shade" />
+      <path d="M0 0H20L0 20Z" clipPath={`url(#${clip})`} className="kl-art-fill-ok" />
+      <path
+        className="glim-check-draw kl-parade-check kl-art-ink-ok"
+        pathLength="1"
+        d="M5.5 10.5 8.75 13.75 14.5 7"
+        fill="none"
+        strokeWidth="2.4"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
   );
 }
 

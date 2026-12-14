@@ -255,7 +255,7 @@ export function ConnectionsCard({ hue }: { hue: number }) {
         )}
 
         {rows.length === 0 ? (
-          <EmptyState nested icon={<IconNetwork width={26} height={26} />} title={t('settings.connections.empty')} />
+          <EmptyState art="router" nested title={t('settings.connections.empty')} />
         ) : (
           <ul className="flex flex-col">
             {rows.map((row, i) => (

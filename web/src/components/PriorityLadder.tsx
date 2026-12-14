@@ -1,8 +1,8 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useT } from '../lib/i18n';
-import type { GlyphProps } from '../lib/glyphs';
 import { IconWarning } from '../lib/icons';
 import { LIFT, SETTLE, useReorder } from './dragLift';
+import type { KitName } from './pictures/art';
 import { PriorityFlow, entryBand, nameBand } from './pictures/PriorityFlow';
 import { RowGrip, moveTo } from './RowGrip';
 import { Card, InfoBubble, SectionTitle, useTooltip } from './ui';
@@ -22,21 +22,22 @@ export function PriorityLadder({
   labelFor,
   tipFor,
   troubleFor,
-  glyph,
+  thing,
   busy = false,
   onReorder,
 }: {
   ids: string[];
   /** The card's title, which names the picture and the list. */
   title: string;
-  /** The name of what comes in at the top, beside its glyph. */
+  /** The name of what comes in at the top, beside its picture. */
   entry: string;
   labelFor: (id: string) => string;
   /** What a row takes, for a row whose name does not say it. */
   tipFor?: (id: string) => string | undefined;
   /** Why a row's account does not work, for a row that stays in the order all the same. */
   troubleFor?: (id: string) => string | undefined;
-  glyph?: (p: GlyphProps) => ReactNode;
+  /** What comes in at the top, the link unless it says otherwise. */
+  thing?: KitName;
   busy?: boolean;
   onReorder: (next: string[]) => Promise<void> | void;
 }) {
@@ -81,7 +82,7 @@ export function PriorityLadder({
   return (
     // The stations follow the resting order, so a drag in flight moves the
     // names past them without starting the picture over at every step.
-    <PriorityFlow backends={resting.map((id) => ({ id, name: labelFor(id) }))} label={title} glyph={glyph}>
+    <PriorityFlow backends={resting.map((id) => ({ id, name: labelFor(id) }))} label={title} thing={thing}>
       <p data-new="priority-start-names" dir="ltr" style={entryBand(resting.length)} className="flex items-center ps-1.5">
         <span dir="auto" className="line-clamp-2 break-words text-[13px] leading-[15px] text-stone-text">
           {entry}

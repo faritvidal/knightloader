@@ -18,11 +18,11 @@ export function EmptyPage({ id }: { id: string }) {
     return (
       <div className="flex flex-col gap-3">
         {missing.map((m) => (
-          <EmptyState key={m.id} title={label(tx, 'settings.module.', m.id)} />
+          <EmptyState art="plug" key={m.id} title={label(tx, 'settings.module.', m.id)} />
         ))}
       </div>
     );
   }
 
-  return <EmptyState title={tx('settings.empty')} />;
+  return <EmptyState art="search" title={tx('settings.empty')} />;
 }
