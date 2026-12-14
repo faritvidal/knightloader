@@ -134,7 +134,7 @@ export type Tone = 'accent' | 'stone' | 'ok';
 
 // The lit half of a rounded rectangle: the part above its diagonal from the
 // top right corner to the bottom left one, which crosses both corners' arcs.
-function litHalf(x: number, y: number, w: number, h: number, rx: number): string {
+export function litHalf(x: number, y: number, w: number, h: number, rx: number): string {
   const r = Math.min(rx, w / 2, h / 2);
   if (r <= 0) return `M${x} ${y}H${x + w}L${x} ${y + h}Z`;
   const t = (r * (w + h - Math.sqrt(2 * w * h))) / (w * w + h * h);

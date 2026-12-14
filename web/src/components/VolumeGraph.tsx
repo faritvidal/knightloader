@@ -3,6 +3,7 @@ import { RAINBOW } from '../lib/appearance';
 import { markColours, oklabOf, validHex } from '../lib/contrast';
 import { fmtGB } from '../lib/format';
 import { useRainbow } from '../lib/useRainbow';
+import { litHalf } from './pictures/art';
 
 /** One band of the stack: a hoster, a backend, or the "other" band. */
 export interface VolumeSeries {
@@ -17,19 +18,23 @@ export interface VolumeSeries {
 // The viewBox. The svg scales uniformly, unlike SpeedGraph's stretched one,
 // because it carries axis text that would stretch with it.
 const W = 620;
-const H = 210;
+const H = 220;
 // Room for the outermost labels. The value axis is printed above the plot, so
 // neither side needs a gutter.
 const PAD_L = 8;
 const PAD_R = 8;
-const PAD_T = 10;
-const PAD_B = 24;
+const PAD_T = 12;
+const PAD_B = 26;
 
 const PLOT_W = W - PAD_L - PAD_R;
 const PLOT_H = H - PAD_T - PAD_B;
 
 // Keeps twelve monthly bars from turning into slabs.
-const BAR_MAX = 30;
+const BAR_MAX = 46;
+
+// The corner of a bar's segment, and the gap that keeps two apart.
+const CORNER = 10;
+const GAP = 3;
 
 // Two colours closer than this in OKLab read as one band.
 const NEAR = 0.12;
@@ -93,10 +98,10 @@ export function VolumeGraph({
   // root's property rather than the hex, so disco's walk reaches the bands. A
   // lone band keeps the single accent.
   const brands = bandColours(series);
-  const band = (i: number): { fill: string; style?: CSSProperties } => {
-    if (!multi) return { fill: 'var(--accent)' };
-    if (rainbow.on) return { fill: `var(--rb-${i % RAINBOW.length})` };
-    return { fill: 'var(--band)', style: { '--band': brands[i] } as CSSProperties };
+  const band = (i: number): string => {
+    if (!multi) return 'var(--accent)';
+    if (rainbow.on) return `var(--rb-${i % RAINBOW.length})`;
+    return brands[i];
   };
 
   return (
@@ -112,16 +117,6 @@ export function VolumeGraph({
         aria-label={label}
         focusable="false"
       >
-        <line
-          x1={PAD_L}
-          y1={y(0)}
-          x2={W - PAD_R}
-          y2={y(0)}
-          stroke="var(--stone-border)"
-          strokeWidth="1"
-          vectorEffect="non-scaling-stroke"
-        />
-
         {labels.map((lab, i) => {
           let floor = 0;
           return (
@@ -133,21 +128,23 @@ export function VolumeGraph({
                 const bottom = y(floor);
                 floor += v;
                 const top = y(floor);
-                // A one-unit gap under every segment but the lowest, so the
-                // stack still stands on the axis.
-                const h = Math.max(0.6, bottom - top - (si > 0 ? 1 : 0));
+                const h = Math.max(1, bottom - top - (si > 0 ? GAP : 0));
+                const x = barX(i);
+                const rx = Math.min(CORNER, barW * 0.3, h / 2);
+                const style = { '--band': band(si) } as CSSProperties;
                 return (
-                  <rect
-                    key={s.id}
-                    x={barX(i)}
-                    y={top}
-                    width={barW}
-                    height={h}
-                    rx={Math.min(2.5, barW / 4)}
-                    data-band={s.id}
-                    {...band(si)}
-                    className="kl-bar-rise"
-                  />
+                  <g key={s.id} className="kl-bar-rise">
+                    <rect
+                      x={x}
+                      y={top}
+                      width={barW}
+                      height={h}
+                      rx={rx}
+                      data-band={s.id}
+                      style={{ ...style, fill: 'color-mix(in oklab, var(--band) 76%, black)' }}
+                    />
+                    <path d={litHalf(x, top, barW, h, rx)} style={{ ...style, fill: 'var(--band)' }} />
+                  </g>
                 );
               })}
             </g>
@@ -156,12 +153,12 @@ export function VolumeGraph({
 
         {/* Only the two ends; each bar's tooltip names its own date. */}
         {n > 0 && (
-          <text x={PAD_L} y={H - 7} textAnchor="start" fontSize="11" fill="var(--stone-text-muted)">
+          <text x={PAD_L} y={H - 7} textAnchor="start" fontSize="12" fontWeight="600" className="glim-num" fill="var(--stone-text-muted)">
             {labels[0]}
           </text>
         )}
         {n > 1 && (
-          <text x={W - PAD_R} y={H - 7} textAnchor="end" fontSize="11" fill="var(--stone-text-muted)">
+          <text x={W - PAD_R} y={H - 7} textAnchor="end" fontSize="12" fontWeight="600" className="glim-num" fill="var(--stone-text-muted)">
             {labels[n - 1]}
           </text>
         )}
@@ -173,7 +170,7 @@ export function VolumeGraph({
             <span key={s.id} className="flex min-w-0 items-center gap-1.5">
               <span
                 className="h-2.5 w-2.5 shrink-0 rounded-[var(--radius-control)]"
-                style={{ ...band(si).style, background: band(si).fill }}
+                style={{ background: band(si) }}
               />
               <span className="truncate">{s.label}</span>
             </span>

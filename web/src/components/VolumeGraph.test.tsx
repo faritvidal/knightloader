@@ -59,4 +59,15 @@ describe('the volume graph', () => {
     const colours = bands().map((b) => b.dark);
     for (const [i, x] of colours.entries()) for (const y of colours.slice(i + 1)) expect(apart(x, y)).toBeGreaterThan(0.1);
   });
+
+  it('draws each segment as a body with a lit half and no baseline under the bars', async () => {
+    await draw([
+      { id: 'a.example', label: 'a', colour: '#2F80ED', values: [3, 4] },
+      { id: 'b.example', label: 'b', colour: '#E5484D', values: [1, 2] },
+    ]);
+    const shades = host.querySelectorAll('rect[data-band]');
+    expect(shades).toHaveLength(4);
+    for (const shade of shades) expect(shade.nextElementSibling?.tagName).toBe('path');
+    expect(host.querySelector('svg line')).toBeNull();
+  });
 });
