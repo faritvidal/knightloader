@@ -256,7 +256,9 @@ func serveWS(a *app.App, w http.ResponseWriter, r *http.Request) {
 			select {
 			case <-t.C:
 				if !stillAdmitted(a, r) {
-					a.Hub.Remove(c)
+					// The read loop unregisters the stream once the handshake
+					// ends. Removing it here first would let the hub's writer
+					// drop the socket before the close frame is out.
 					c.Close(websocket.StatusPolicyViolation, "unauthorized")
 					return
 				}
