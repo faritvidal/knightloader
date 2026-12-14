@@ -67,14 +67,15 @@ export function cnlRequestOf(text: string): CnlRequest | number | null {
 }
 
 // Click'n'Load exists so any page can hand links to a downloader on the same
-// device, so every answer lets any origin read it. The private network header
-// is what Chrome wants before a public page may reach 127.0.0.1.
+// device, so every answer lets any origin read it, with whatever headers its
+// button adds (hide.cx sends an X-Referer). The private network header is what
+// Chrome wants before a public page may reach 127.0.0.1.
 function reply(status: number, body = '', type = 'text/plain'): string {
   const head = [
     `HTTP/1.1 ${status} ${REASON[status]}`,
     'Access-Control-Allow-Origin: *',
     'Access-Control-Allow-Methods: POST, GET, OPTIONS',
-    'Access-Control-Allow-Headers: Content-Type',
+    'Access-Control-Allow-Headers: *',
   ];
   if (status === 204) head.push('Access-Control-Allow-Private-Network: true', 'Access-Control-Max-Age: 86400');
   else head.push(`Content-Type: ${type}`, `Content-Length: ${utf8Length(body)}`);

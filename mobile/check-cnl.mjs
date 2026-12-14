@@ -109,6 +109,7 @@ expect('the cross-domain policy', bodyOf(answerCnl(cnlRequestOf(raw('GET', '/cro
 const pre = answerCnl(cnlRequestOf(raw('OPTIONS', '/flash/addcrypted2')));
 expect('a preflight', statusOf(pre.reply), 'HTTP/1.1 204 No Content');
 expect('a preflight lets a public page reach the phone', headerOf(pre.reply, 'Access-Control-Allow-Private-Network'), 'true');
+expect('a preflight allows the headers a button adds, like the X-Referer of hide.cx', headerOf(pre.reply, 'Access-Control-Allow-Headers'), '*');
 
 const crypted = answerCnl(post('/flash/addcrypted2', { jk, crypted: seal(two), package: 'Holiday', passwords: 'one\r\ntwo words\n' }));
 expect('an encrypted submission', [statusOf(crypted.reply), bodyOf(crypted.reply)], ['HTTP/1.1 200 OK', 'success\r\n']);
