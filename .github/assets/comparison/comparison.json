@@ -49,7 +49,10 @@
       "label": "Open source",
       "values": [
         "yes",
-        "partly",
+        {
+          "mark": "partly",
+          "note": "Most of the code is GPLv3, but some parts are closed."
+        },
         "yes",
         "yes",
         "no"
@@ -59,7 +62,10 @@
       "label": "No runtime to install",
       "values": [
         "yes",
-        "partly",
+        {
+          "mark": "partly",
+          "note": "Runs on Java, which the Windows and macOS installers bring along."
+        },
         "no",
         "no",
         "yes"
@@ -69,10 +75,16 @@
       "label": "Web interface",
       "values": [
         "yes",
-        "partly",
+        {
+          "mark": "partly",
+          "note": "Only through my.jdownloader.org, which needs an account."
+        },
         "yes",
         "yes",
-        "partly"
+        {
+          "mark": "partly",
+          "note": "Only in the paid full version."
+        }
       ]
     },
     {
@@ -109,10 +121,19 @@
       "label": "Docker image",
       "values": [
         "yes",
-        "partly",
-        "partly",
+        {
+          "mark": "partly",
+          "note": "Only unofficial community images such as jlesage/jdownloader-2."
+        },
+        {
+          "mark": "partly",
+          "note": "The README points to the community image linuxserver/pyload-ng."
+        },
         "yes",
-        "partly"
+        {
+          "mark": "partly",
+          "note": "The Docker image is part of the paid full version."
+        }
       ]
     },
     {
@@ -120,16 +141,28 @@
       "values": [
         "yes",
         "no",
-        "partly",
-        "partly",
-        "partly"
+        {
+          "mark": "partly",
+          "note": "You set up your own port forward, VPN or reverse proxy."
+        },
+        {
+          "mark": "partly",
+          "note": "You set up your own port forward, VPN or reverse proxy."
+        },
+        {
+          "mark": "partly",
+          "note": "The docs point to your own reverse proxy."
+        }
       ]
     },
     {
       "label": "Several instances in one place",
       "values": [
         "yes",
-        "partly",
+        {
+          "mark": "partly",
+          "note": "Only through a MyJDownloader account."
+        },
         "no",
         "no",
         "no"
@@ -141,28 +174,46 @@
         "yes",
         "yes",
         "yes",
-        "partly",
-        "partly"
+        {
+          "mark": "partly",
+          "note": "One debrid service at a time."
+        },
+        {
+          "mark": "partly",
+          "note": "Only the multi-hoster premium.to."
+        }
       ]
     },
     {
       "label": "File hosters",
       "values": [
-        "partly",
+        {
+          "mark": "partly",
+          "note": "Some hosters directly, the rest through a debrid service or the built-in JDownloader."
+        },
         "yes",
         "yes",
         "no",
-        "partly"
+        {
+          "mark": "partly",
+          "note": "Only MEGA and fuckingfast.co for free, plus four premium hosters."
+        }
       ]
     },
     {
       "label": "Premium hoster logins",
       "values": [
-        "partly",
+        {
+          "mark": "partly",
+          "note": "A few hosters sign in directly, the rest through the built-in JDownloader."
+        },
         "yes",
         "yes",
         "no",
-        "partly"
+        {
+          "mark": "partly",
+          "note": "Only Rapidgator, ddownload, fastfile and FileJoker, plus premium.to."
+        }
       ]
     },
     {
@@ -170,7 +221,10 @@
       "values": [
         "yes",
         "yes",
-        "partly",
+        {
+          "mark": "partly",
+          "note": "Runs a reconnect script you supply."
+        },
         "no",
         "no"
       ]
@@ -180,9 +234,15 @@
       "values": [
         "yes",
         "yes",
-        "partly",
+        {
+          "mark": "partly",
+          "note": "Plugins for only a few sites such as YouTube, Vimeo and Dailymotion."
+        },
         "no",
-        "partly"
+        {
+          "mark": "partly",
+          "note": "Only HLS streams such as arte or .m3u8 links."
+        }
       ]
     },
     {
@@ -190,7 +250,10 @@
       "values": [
         "yes",
         "no",
-        "partly",
+        {
+          "mark": "partly",
+          "note": "Only through a debrid service, since it has no torrent client of its own."
+        },
         "yes",
         "no"
       ]
@@ -199,9 +262,18 @@
       "label": "Usenet",
       "values": [
         "yes",
-        "partly",
-        "partly",
-        "partly",
+        {
+          "mark": "partly",
+          "note": "Downloads NZBs but does not repair them with par2."
+        },
+        {
+          "mark": "partly",
+          "note": "NZBs go only to TorBox."
+        },
+        {
+          "mark": "partly",
+          "note": "Only NZBs through TorBox, Premiumize or HIGHWAY."
+        },
         "yes"
       ]
     },
@@ -210,7 +282,10 @@
       "values": [
         "yes",
         "yes",
-        "partly",
+        {
+          "mark": "partly",
+          "note": "Through the Click'n'Load add-on."
+        },
         "no",
         "yes"
       ]
@@ -220,7 +295,10 @@
       "values": [
         "yes",
         "yes",
-        "partly",
+        {
+          "mark": "partly",
+          "note": "Decrypted through JDownloader's online service."
+        },
         "no",
         "no"
       ]
@@ -229,8 +307,14 @@
       "label": "Watched folder",
       "values": [
         "yes",
-        "partly",
-        "partly",
+        {
+          "mark": "partly",
+          "note": "Through the Folder Watch extension, which reads .crawljob files."
+        },
+        {
+          "mark": "partly",
+          "note": "Through the HotFolder add-on."
+        },
         "yes",
         "no"
       ]
@@ -239,9 +323,18 @@
       "label": "Browser extension",
       "values": [
         "yes",
-        "partly",
-        "partly",
-        "partly",
+        {
+          "mark": "partly",
+          "note": "The MyJDownloader extension was last updated in 2021."
+        },
+        {
+          "mark": "partly",
+          "note": "Only third-party extensions."
+        },
+        {
+          "mark": "partly",
+          "note": "Only third-party extensions."
+        },
         "yes"
       ]
     },
@@ -252,7 +345,10 @@
         "yes",
         "yes",
         "no",
-        "partly"
+        {
+          "mark": "partly",
+          "note": "Only the web interface in a phone browser."
+        }
       ]
     },
     {
@@ -286,9 +382,15 @@
       "values": [
         "yes",
         "yes",
-        "partly",
+        {
+          "mark": "partly",
+          "note": "Needs unrar or 7z installed on the system."
+        },
         "yes",
-        "partly"
+        {
+          "mark": "partly",
+          "note": "Only in the paid full version."
+        }
       ]
     },
     {
@@ -296,9 +398,15 @@
       "values": [
         "yes",
         "yes",
-        "partly",
+        {
+          "mark": "partly",
+          "note": "Through the Checksum add-on, which is off by default."
+        },
         "no",
-        "partly"
+        {
+          "mark": "partly",
+          "note": "Only par2 checks for Usenet."
+        }
       ]
     },
     {
@@ -306,9 +414,18 @@
       "values": [
         "yes",
         "yes",
-        "partly",
-        "partly",
-        "partly"
+        {
+          "mark": "partly",
+          "note": "One comma-separated allow or block list in the LinkFilter add-on."
+        },
+        {
+          "mark": "partly",
+          "note": "Include and exclude patterns and a minimum file size."
+        },
+        {
+          "mark": "partly",
+          "note": "Rules only move, collect or delete files by type and name."
+        }
       ]
     },
     {
@@ -317,7 +434,10 @@
         "yes",
         "yes",
         "yes",
-        "partly",
+        {
+          "mark": "partly",
+          "note": "Runs one program when a torrent finishes."
+        },
         "no"
       ]
     },

@@ -268,32 +268,32 @@ Every cell about another program comes from its own documentation, source code o
 | | **KnightLoader** | JDownloader 2 | pyLoad | rdt-client | fastRSS |
 |---|:---:|:---:|:---:|:---:|:---:|
 | Stable release | ✅ | ✅ | ❌ | ✅ | ✅ |
-| Open source | ✅ | ⚠️ | ✅ | ✅ | ❌ |
-| No runtime to install | ✅ | ⚠️ | ❌ | ❌ | ✅ |
-| Web interface | ✅ | ⚠️ | ✅ | ✅ | ⚠️ |
+| Open source | ✅ | ⚠️ Most of the code is GPLv3, but some parts are closed. | ✅ | ✅ | ❌ |
+| No runtime to install | ✅ | ⚠️ Runs on Java, which the Windows and macOS installers bring along. | ❌ | ❌ | ✅ |
+| Web interface | ✅ | ⚠️ Only through my.jdownloader.org, which needs an account. | ✅ | ✅ | ⚠️ Only in the paid full version. |
 | Desktop app | ✅ | ✅ | ❌ | ❌ | ✅ |
 | Languages | 42 | ~38 | 1 | 1 | 31 |
-| Docker image | ✅ | ⚠️ | ⚠️ | ✅ | ⚠️ |
-| Remote access without an account | ✅ | ❌ | ⚠️ | ⚠️ | ⚠️ |
-| Several instances in one place | ✅ | ⚠️ | ❌ | ❌ | ❌ |
-| Debrid services | ✅ | ✅ | ✅ | ⚠️ | ⚠️ |
-| File hosters | ⚠️ | ✅ | ✅ | ❌ | ⚠️ |
-| Premium hoster logins | ⚠️ | ✅ | ✅ | ❌ | ⚠️ |
-| Reconnect | ✅ | ✅ | ⚠️ | ❌ | ❌ |
-| Video sites | ✅ | ✅ | ⚠️ | ❌ | ⚠️ |
-| Torrents | ✅ | ❌ | ⚠️ | ✅ | ❌ |
-| Usenet | ✅ | ⚠️ | ⚠️ | ⚠️ | ✅ |
-| Click'n'Load | ✅ | ✅ | ⚠️ | ❌ | ✅ |
-| DLC, CCF, RSDF | ✅ | ✅ | ⚠️ | ❌ | ❌ |
-| Watched folder | ✅ | ⚠️ | ⚠️ | ✅ | ❌ |
-| Browser extension | ✅ | ⚠️ | ⚠️ | ⚠️ | ✅ |
-| Phone app | ✅ | ✅ | ✅ | ❌ | ⚠️ |
+| Docker image | ✅ | ⚠️ Only unofficial community images such as jlesage/jdownloader-2. | ⚠️ The README points to the community image linuxserver/pyload-ng. | ✅ | ⚠️ The Docker image is part of the paid full version. |
+| Remote access without an account | ✅ | ❌ | ⚠️ You set up your own port forward, VPN or reverse proxy. | ⚠️ You set up your own port forward, VPN or reverse proxy. | ⚠️ The docs point to your own reverse proxy. |
+| Several instances in one place | ✅ | ⚠️ Only through a MyJDownloader account. | ❌ | ❌ | ❌ |
+| Debrid services | ✅ | ✅ | ✅ | ⚠️ One debrid service at a time. | ⚠️ Only the multi-hoster premium.to. |
+| File hosters | ⚠️ Some hosters directly, the rest through a debrid service or the built-in JDownloader. | ✅ | ✅ | ❌ | ⚠️ Only MEGA and fuckingfast.co for free, plus four premium hosters. |
+| Premium hoster logins | ⚠️ A few hosters sign in directly, the rest through the built-in JDownloader. | ✅ | ✅ | ❌ | ⚠️ Only Rapidgator, ddownload, fastfile and FileJoker, plus premium.to. |
+| Reconnect | ✅ | ✅ | ⚠️ Runs a reconnect script you supply. | ❌ | ❌ |
+| Video sites | ✅ | ✅ | ⚠️ Plugins for only a few sites such as YouTube, Vimeo and Dailymotion. | ❌ | ⚠️ Only HLS streams such as arte or .m3u8 links. |
+| Torrents | ✅ | ❌ | ⚠️ Only through a debrid service, since it has no torrent client of its own. | ✅ | ❌ |
+| Usenet | ✅ | ⚠️ Downloads NZBs but does not repair them with par2. | ⚠️ NZBs go only to TorBox. | ⚠️ Only NZBs through TorBox, Premiumize or HIGHWAY. | ✅ |
+| Click'n'Load | ✅ | ✅ | ⚠️ Through the Click'n'Load add-on. | ❌ | ✅ |
+| DLC, CCF, RSDF | ✅ | ✅ | ⚠️ Decrypted through JDownloader's online service. | ❌ | ❌ |
+| Watched folder | ✅ | ⚠️ Through the Folder Watch extension, which reads .crawljob files. | ⚠️ Through the HotFolder add-on. | ✅ | ❌ |
+| Browser extension | ✅ | ⚠️ The MyJDownloader extension was last updated in 2021. | ⚠️ Only third-party extensions. | ⚠️ Only third-party extensions. | ✅ |
+| Phone app | ✅ | ✅ | ✅ | ❌ | ⚠️ Only the web interface in a phone browser. |
 | Captchas by hand | ✅ | ✅ | ✅ | ➖ not needed | ✅ |
 | Paid captcha solvers | ✅ | ✅ | ✅ | ➖ not needed | ❌ |
-| Unpacking | ✅ | ✅ | ⚠️ | ✅ | ⚠️ |
-| Checksums | ✅ | ✅ | ⚠️ | ❌ | ⚠️ |
-| Link rules | ✅ | ✅ | ⚠️ | ⚠️ | ⚠️ |
-| Event scripts | ✅ | ✅ | ✅ | ⚠️ | ❌ |
+| Unpacking | ✅ | ✅ | ⚠️ Needs unrar or 7z installed on the system. | ✅ | ⚠️ Only in the paid full version. |
+| Checksums | ✅ | ✅ | ⚠️ Through the Checksum add-on, which is off by default. | ❌ | ⚠️ Only par2 checks for Usenet. |
+| Link rules | ✅ | ✅ | ⚠️ One comma-separated allow or block list in the LinkFilter add-on. | ⚠️ Include and exclude patterns and a minimum file size. | ⚠️ Rules only move, collect or delete files by type and name. |
+| Event scripts | ✅ | ✅ | ✅ | ⚠️ Runs one program when a torrent finishes. | ❌ |
 | Sonarr and Radarr | ✅ | ❌ | ❌ | ✅ | ❌ |
 
 ✅ yes · ⚠️ with a catch: an add-on, a community build, the paid version, through another service, or only some · ❌ no · ❓ undocumented.
