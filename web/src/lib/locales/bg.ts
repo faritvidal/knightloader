@@ -194,6 +194,8 @@ export const bg: Dict = {
   'instances.connected': 'Свързан',
   'instances.notApproved': 'Още не е одобрена',
   'instances.notApprovedTip': 'Тя отговори, но още не е одобрила тази инстанция. Одобри тази инстанция там в Настройки, Сдвояване и изтеглянията ѝ ще се появят тук.',
+  'instances.locked': 'Заключен',
+  'instances.lockedTip': 'Настолното приложение е заключено. Отключи го на компютъра с главната парола.',
   'instances.metricActive': 'Активни',
   'instances.metricTasks': 'Задачи',
   'instances.metricSpeed': 'Скорост',

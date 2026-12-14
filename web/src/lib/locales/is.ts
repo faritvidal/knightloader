@@ -194,6 +194,8 @@ export const is: Dict = {
   'instances.connected': 'Tengt',
   'instances.notApproved': 'Ekki samþykkt enn',
   'instances.notApprovedTip': 'Það svaraði en hefur ekki samþykkt þetta tilvik enn. Samþykktu þetta tilvik þar undir Stillingar, Pörun og niðurhal þess birtist hér.',
+  'instances.locked': 'Læst',
+  'instances.lockedTip': 'Skjáborðsforritið er læst. Aflæstu því við tölvuna með aðallykilorðinu.',
   'instances.metricActive': 'Virk',
   'instances.metricTasks': 'Verk',
   'instances.metricSpeed': 'Hraði',

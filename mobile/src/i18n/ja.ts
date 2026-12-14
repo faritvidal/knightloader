@@ -35,6 +35,7 @@ export const ja: Dict = {
   'instance.filesOne': '1 ファイル',
   'instance.left': '残り',
   'instance.notReachable': '到達できません',
+  'instance.locked': 'ロック中',
   'instance.checking': '確認中',
   'instance.connected': '接続済み',
   'instance.captchas': 'いま待っているキャプチャ {n} 件',

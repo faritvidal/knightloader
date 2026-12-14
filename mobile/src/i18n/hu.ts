@@ -35,6 +35,7 @@ export const hu: Dict = {
   'instance.filesOne': '1 fájl',
   'instance.left': 'van hátra',
   'instance.notReachable': 'Nem érhető el',
+  'instance.locked': 'Zárolva',
   'instance.checking': 'Ellenőrzés',
   'instance.connected': 'Csatlakozva',
   'instance.captchas': '{n} captcha vár éppen',

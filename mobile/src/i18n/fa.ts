@@ -35,6 +35,7 @@ export const fa: Dict = {
   'instance.filesOne': 'یک فایل',
   'instance.left': 'باقی‌مانده',
   'instance.notReachable': 'در دسترس نیست',
+  'instance.locked': 'قفل‌شده',
   'instance.checking': 'در حال بررسی',
   'instance.connected': 'متصل',
   'instance.captchas': '{n} کپچا همین حالا منتظرند',

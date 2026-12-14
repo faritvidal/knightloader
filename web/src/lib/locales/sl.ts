@@ -194,6 +194,8 @@ export const sl: Dict = {
   'instances.connected': 'Povezano',
   'instances.notApproved': 'Še ni odobrena',
   'instances.notApprovedTip': 'Odgovorila je, vendar te instance še ni odobrila. Odobri to instanco tam pod Nastavitve, Seznanjanje in njeni prenosi se bodo prikazali tukaj.',
+  'instances.locked': 'Zaklenjeno',
+  'instances.lockedTip': 'Namizna aplikacija je zaklenjena. Odkleni jo pri računalniku z glavnim geslom.',
   'instances.metricActive': 'Aktivni',
   'instances.metricTasks': 'Opravila',
   'instances.metricSpeed': 'Hitrost',

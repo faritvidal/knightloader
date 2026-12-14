@@ -35,6 +35,7 @@ export const ko: Dict = {
   'instance.filesOne': '파일 1개',
   'instance.left': '남음',
   'instance.notReachable': '연결할 수 없음',
+  'instance.locked': '잠김',
   'instance.checking': '확인 중',
   'instance.connected': '연결됨',
   'instance.captchas': '지금 기다리는 캡차 {n}개',

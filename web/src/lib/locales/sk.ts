@@ -194,6 +194,8 @@ export const sk: Dict = {
   'instances.connected': 'Pripojené',
   'instances.notApproved': 'Zatiaľ neschválená',
   'instances.notApprovedTip': 'Odpovedala, ale túto inštanciu ešte neschválila. Schváľte túto inštanciu tam v Nastavenia, Párovanie a jej sťahovania sa zobrazia tu.',
+  'instances.locked': 'Zamknuté',
+  'instances.lockedTip': 'Desktopová aplikácia je zamknutá. Odomknite ju pri počítači hlavným heslom.',
   'instances.metricActive': 'Aktívne',
   'instances.metricTasks': 'Úlohy',
   'instances.metricSpeed': 'Rýchlosť',

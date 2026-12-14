@@ -60,6 +60,7 @@ export const de: Dict = {
   'instance.filesOne': '1 Datei',
   'instance.left': 'übrig',
   'instance.notReachable': 'Nicht erreichbar',
+  'instance.locked': 'Gesperrt',
   'instance.checking': 'Wird geprüft',
   'instance.connected': 'Verbunden',
   'instance.captchas': '{n} Captchas warten gerade',

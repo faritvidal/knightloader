@@ -196,6 +196,8 @@ export const he: Dict = {
   'instances.connected': 'מחובר',
   'instances.notApproved': 'עדיין לא אושר',
   'instances.notApprovedTip': 'הוא ענה, אבל עדיין לא אישר את המופע הזה. אשר את המופע הזה שם בהגדרות, צימוד, וההורדות שלו יופיעו כאן.',
+  'instances.locked': 'נעול',
+  'instances.lockedTip': 'אפליקציית שולחן העבודה נעולה. בטל את הנעילה ליד המחשב עם הסיסמה הראשית.',
   'instances.metricActive': 'פעילים',
   'instances.metricTasks': 'משימות',
   'instances.metricSpeed': 'מהירות',

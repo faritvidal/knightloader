@@ -35,6 +35,7 @@ export const sk: Dict = {
   'instance.filesOne': '1 súbor',
   'instance.left': 'zostáva',
   'instance.notReachable': 'Nedostupné',
+  'instance.locked': 'Zamknuté',
   'instance.checking': 'Kontroluje sa',
   'instance.connected': 'Pripojené',
   'instance.captchas': 'Captchy, ktoré práve čakajú: {n}',

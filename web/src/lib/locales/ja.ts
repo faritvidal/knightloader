@@ -194,6 +194,8 @@ export const ja: Dict = {
   'instances.connected': '接続済み',
   'instances.notApproved': 'まだ承認されていません',
   'instances.notApprovedTip': '応答はありましたが、まだこのインスタンスを承認していません。そちらの「設定」の「ペアリング」でこのインスタンスを承認すると、ダウンロードがここに表示されます。',
+  'instances.locked': 'ロック中',
+  'instances.lockedTip': 'デスクトップアプリはロックされています。コンピューターでマスターパスワードを使ってロックを解除してください。',
   'instances.metricActive': '実行中',
   'instances.metricTasks': 'タスク',
   'instances.metricSpeed': '速度',

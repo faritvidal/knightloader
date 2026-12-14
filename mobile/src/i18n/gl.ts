@@ -35,6 +35,7 @@ export const gl: Dict = {
   'instance.filesOne': '1 ficheiro',
   'instance.left': 'restantes',
   'instance.notReachable': 'Non accesible',
+  'instance.locked': 'Bloqueado',
   'instance.checking': 'Comprobando',
   'instance.connected': 'Conectado',
   'instance.captchas': '{n} captchas agardando agora mesmo',

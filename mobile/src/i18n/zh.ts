@@ -35,6 +35,7 @@ export const zh: Dict = {
   'instance.filesOne': '1 个文件',
   'instance.left': '剩余',
   'instance.notReachable': '无法连接',
+  'instance.locked': '已锁定',
   'instance.checking': '检查中',
   'instance.connected': '已连接',
   'instance.captchas': '当前有 {n} 个验证码在等待',

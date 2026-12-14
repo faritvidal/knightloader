@@ -214,6 +214,8 @@ export const de: Dict = {
   'instances.connected': 'Verbunden',
   'instances.notApproved': 'Noch nicht freigegeben',
   'instances.notApprovedTip': 'Sie antwortet, hat diese Instanz aber noch nicht freigegeben. Gib diese Instanz dort unter Einstellungen, Kopplung frei, dann erscheinen hier ihre Downloads.',
+  'instances.locked': 'Gesperrt',
+  'instances.lockedTip': 'Die Desktop-App ist gesperrt. Entsperre sie am Computer mit dem Masterpasswort.',
   'instances.metricActive': 'Aktiv',
   'instances.metricTasks': 'Aufgaben',
   'instances.metricSpeed': 'Tempo',

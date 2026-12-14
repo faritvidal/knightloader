@@ -35,6 +35,7 @@ export const hi: Dict = {
   'instance.filesOne': '1 फ़ाइल',
   'instance.left': 'शेष',
   'instance.notReachable': 'पहुँच से बाहर',
+  'instance.locked': 'लॉक है',
   'instance.checking': 'जाँच रहे हैं',
   'instance.connected': 'कनेक्टेड',
   'instance.captchas': 'अभी {n} कैप्चा प्रतीक्षा में हैं',

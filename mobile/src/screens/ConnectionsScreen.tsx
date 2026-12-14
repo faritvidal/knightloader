@@ -2,6 +2,7 @@ import { useCallback, useRef, useState, type ReactNode } from 'react';
 import { AppState, Image, StyleSheet, View, type StyleProp, type TextStyle } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { errorText, setQueueHalted } from '../api/client';
+import { desktopLocked } from '../api/refusal';
 import type { GroupApp } from '../api/groupApps';
 import { followGroups } from '../api/groupSync';
 import { awayFor, type AwayInstance, type BehindDevice } from '../api/away';
@@ -110,7 +111,7 @@ function rgb(hex: string): { r: number; g: number; b: number } | null {
   return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 };
 }
 
-type ConnStatus = 'checking' | 'online' | 'offline' | 'inactive';
+type ConnStatus = 'checking' | 'online' | 'offline' | 'inactive' | 'locked';
 
 // An extension dials the relay only while somebody uses it, so one that is not
 // live but approved is paired, not lost. A phone that is not live is away,
@@ -192,6 +193,7 @@ export default function ConnectionsScreen({
   const [loaded, setLoaded] = useState(false);
   const [stats, setStats] = useState<Record<string, InstanceStats | null>>({});
   const [why, setWhy] = useState<Record<string, string>>({});
+  const [locked, setLocked] = useState<Record<string, boolean>>({});
   const [busy, setBusy] = useState(false);
   /** What the last start or stop did, when it did not work. Shown rather than
    *  swallowed: a control that reports nothing cannot be told apart from a
@@ -234,12 +236,15 @@ export default function ConnectionsScreen({
         // The reason, kept rather than dropped: see stats.ts. A swallowed
         // failure leaves a button that refuses looking like a button that
         // does nothing.
-        return r.ok ? { conn, stats: r.stats, why: '' } : { conn, stats: null, why: errorText(t, r.error) };
+        return r.ok
+          ? { conn, stats: r.stats, why: '', locked: false }
+          : { conn, stats: null, why: errorText(t, r.error), locked: desktopLocked(r.error) };
       });
     };
     const show = (rows: Awaited<ReturnType<typeof figures>>) => {
       setStats((was) => ({ ...was, ...Object.fromEntries(rows.map((r) => [r.conn.id, r.stats])) }));
       setWhy((was) => ({ ...was, ...Object.fromEntries(rows.map((r) => [r.conn.id, r.why])) }));
+      setLocked((was) => ({ ...was, ...Object.fromEntries(rows.map((r) => [r.conn.id, r.locked])) }));
     };
     const rows = await figures(list);
     show(rows);
@@ -364,7 +369,7 @@ export default function ConnectionsScreen({
            takes from hueAt and the rainbow is such state: without them a
            palette change, or disco's walk, leaves the rows in their old
            colours. */
-        extraData={[stats, why, away, behind, hueAt, rainbow.reactive, defaultId]}
+        extraData={[stats, why, locked, away, behind, hueAt, rainbow.reactive, defaultId]}
         // The group's phones and extensions under the instances, in the same
         // cards. They are not pressable: there is nothing to open on a phone,
         // and taking one out of the group is done on an instance.
@@ -533,7 +538,15 @@ export default function ConnectionsScreen({
           // back reads Connected with its next answer and the badge never
           // contradicts the line under it.
           const s: ConnStatus =
-            st === undefined ? 'checking' : gone || left ? 'inactive' : st === null ? 'offline' : 'online';
+            st === undefined
+              ? 'checking'
+              : gone || left
+                ? 'inactive'
+                : st === null
+                  ? locked[item.id]
+                    ? 'locked'
+                    : 'offline'
+                  : 'online';
           /* This list is a set of equal members, so each card owns a position
              in the palette - the thing that turns "rainbow mode" from one
              wired list into a property of the app. It is also the longest list

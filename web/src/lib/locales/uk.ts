@@ -194,6 +194,8 @@ export const uk: Dict = {
   'instances.connected': 'Підключено',
   'instances.notApproved': 'Ще не схвалено',
   'instances.notApprovedTip': "Він відповів, але ще не схвалив цей екземпляр. Схваліть цей екземпляр там у розділі Налаштування, Спарювання, і його завантаження з'являться тут.",
+  'instances.locked': 'Заблоковано',
+  'instances.lockedTip': 'Настільний застосунок заблоковано. Розблокуйте його за комп’ютером головним паролем.',
   'instances.metricActive': 'Активні',
   'instances.metricTasks': 'Завдання',
   'instances.metricSpeed': 'Швидкість',

@@ -35,6 +35,7 @@ export const eu: Dict = {
   'instance.filesOne': 'fitxategi 1',
   'instance.left': 'falta',
   'instance.notReachable': 'Ez dago eskuragarri',
+  'instance.locked': 'Blokeatuta',
   'instance.checking': 'Egiaztatzen',
   'instance.connected': 'Konektatuta',
   'instance.captchas': '{n} captcha zain daude orain',

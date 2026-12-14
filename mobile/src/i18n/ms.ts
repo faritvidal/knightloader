@@ -35,6 +35,7 @@ export const ms: Dict = {
   'instance.filesOne': '1 fail',
   'instance.left': 'baki',
   'instance.notReachable': 'Tidak dapat dicapai',
+  'instance.locked': 'Berkunci',
   'instance.checking': 'Menyemak',
   'instance.connected': 'Bersambung',
   'instance.captchas': '{n} captcha sedang menunggu',

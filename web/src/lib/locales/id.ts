@@ -194,6 +194,8 @@ export const id: Dict = {
   'instances.connected': 'Terhubung',
   'instances.notApproved': 'Belum disetujui',
   'instances.notApprovedTip': 'Instance itu menjawab, tetapi belum menyetujui instance ini. Setujui instance ini di sana di Pengaturan, Pemasangan, lalu unduhannya muncul di sini.',
+  'instances.locked': 'Terkunci',
+  'instances.lockedTip': 'Aplikasi desktop terkunci. Buka kuncinya di komputer dengan kata sandi utama.',
   'instances.metricActive': 'Aktif',
   'instances.metricTasks': 'Tugas',
   'instances.metricSpeed': 'Kecepatan',

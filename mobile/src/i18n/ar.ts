@@ -35,6 +35,7 @@ export const ar: Dict = {
   'instance.filesOne': 'ملف واحد',
   'instance.left': 'متبقٍ',
   'instance.notReachable': 'غير قابل للوصول',
+  'instance.locked': 'مقفل',
   'instance.checking': 'جارٍ الفحص',
   'instance.connected': 'متصل',
   'instance.captchas': 'كابتشا تنتظر الآن: {n}',

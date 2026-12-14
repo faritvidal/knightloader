@@ -35,6 +35,7 @@ export const sv: Dict = {
   'instance.filesOne': '1 fil',
   'instance.left': 'kvar',
   'instance.notReachable': 'Går inte att nå',
+  'instance.locked': 'Låst',
   'instance.checking': 'Kontrollerar',
   'instance.connected': 'Ansluten',
   'instance.captchas': '{n} captchor väntar just nu',

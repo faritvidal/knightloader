@@ -35,6 +35,7 @@ export const el: Dict = {
   'instance.filesOne': '1 αρχείο',
   'instance.left': 'απομένουν',
   'instance.notReachable': 'Μη προσβάσιμο',
+  'instance.locked': 'Κλειδωμένο',
   'instance.checking': 'Έλεγχος',
   'instance.connected': 'Συνδεδεμένο',
   'instance.captchas': '{n} captcha περιμένουν αυτή τη στιγμή',

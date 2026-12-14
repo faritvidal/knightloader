@@ -194,6 +194,8 @@ export const ca: Dict = {
   'instances.connected': 'Connectat',
   'instances.notApproved': 'Encara no aprovada',
   'instances.notApprovedTip': 'Ha respost, però encara no ha aprovat aquesta instància. Aprova aquesta instància allà a Configuració, Aparellament, i les seves baixades apareixeran aquí.',
+  'instances.locked': 'Bloquejat',
+  'instances.lockedTip': 'L’aplicació d’escriptori està bloquejada. Desbloqueja-la a l’ordinador amb la contrasenya mestra.',
   'instances.metricActive': 'Actives',
   'instances.metricTasks': 'Tasques',
   'instances.metricSpeed': 'Velocitat',

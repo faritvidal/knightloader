@@ -65,6 +65,12 @@ const REFUSALS: Partial<Record<string, TranslationKey>> = {
   answerTooLarge: 'error.answerTooLarge',
 };
 
+/** desktopLocked reports whether a call failed because the desktop app it went
+ *  to is locked with its master password, which answers rather than being away. */
+export function desktopLocked(e: unknown): boolean {
+  return e instanceof ApiError && e.code === 'desktopLocked';
+}
+
 /** errorText is what a failed call shows: translated where the code is known. */
 export function errorText(t: (key: TranslationKey) => string, e: unknown): string {
   const key = e instanceof ApiError && e.code && Object.hasOwn(REFUSALS, e.code) ? REFUSALS[e.code] : undefined;

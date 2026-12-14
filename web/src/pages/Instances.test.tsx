@@ -378,6 +378,22 @@ describe('Instances', () => {
     expect(card('Laptop').textContent).not.toContain('Not connected');
   });
 
+  it('says when a desktop app of the group is locked rather than not reachable', async () => {
+    serve({ ...noGroup, active: true }, [{ name: 'id-desk', relayId: 'id-desk', displayName: 'Desk', deployment: 'desktop' }]);
+    const answer = vi.mocked(fetch).getMockImplementation()!;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string, init?: RequestInit) =>
+        url.startsWith('/api/instances/id-desk/tasks')
+          ? Promise.resolve(Response.json({ code: 'desktopLocked', error: 'the desktop app is locked' }, { status: 423 }))
+          : answer(url, init),
+      ),
+    );
+    await draw();
+    expect(card('Desk').textContent).toContain('Locked');
+    expect(card('Desk').textContent).not.toContain('Not reachable');
+  });
+
   it('gives the Pairing button no info bubble', async () => {
     serve({ ...noGroup, active: true, apps: [{ id: 'p1', name: 'Pixel 8', connected: true, lastSeen: 1 }] });
     await draw();

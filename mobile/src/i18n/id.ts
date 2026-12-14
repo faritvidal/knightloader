@@ -35,6 +35,7 @@ export const id: Dict = {
   'instance.filesOne': '1 berkas',
   'instance.left': 'tersisa',
   'instance.notReachable': 'Tidak dapat dijangkau',
+  'instance.locked': 'Terkunci',
   'instance.checking': 'Memeriksa',
   'instance.connected': 'Terhubung',
   'instance.captchas': '{n} captcha sedang menunggu',

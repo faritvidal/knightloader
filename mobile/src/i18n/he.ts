@@ -35,6 +35,7 @@ export const he: Dict = {
   'instance.filesOne': 'קובץ אחד',
   'instance.left': 'נותרו',
   'instance.notReachable': 'לא נגיש',
+  'instance.locked': 'נעול',
   'instance.checking': 'בודק',
   'instance.connected': 'מחובר',
   'instance.captchas': '{n} קאפצ׳ות ממתינות כרגע',

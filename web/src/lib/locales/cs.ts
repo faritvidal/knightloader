@@ -194,6 +194,8 @@ export const cs: Dict = {
   'instances.connected': 'Připojeno',
   'instances.notApproved': 'Zatím neschváleno',
   'instances.notApprovedTip': 'Odpověděla, ale tuto instanci ještě neschválila. Schvalte tuto instanci tam v Nastavení, Párování a její stahování se objeví tady.',
+  'instances.locked': 'Zamčeno',
+  'instances.lockedTip': 'Desktopová aplikace je zamčená. Odemkněte ji u počítače hlavním heslem.',
   'instances.metricActive': 'Aktivní',
   'instances.metricTasks': 'Úlohy',
   'instances.metricSpeed': 'Rychlost',

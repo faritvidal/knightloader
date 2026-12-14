@@ -35,6 +35,7 @@ export const is: Dict = {
   'instance.filesOne': '1 skrá',
   'instance.left': 'eftir',
   'instance.notReachable': 'Ekki aðgengilegt',
+  'instance.locked': 'Læst',
   'instance.checking': 'Athuga',
   'instance.connected': 'Tengt',
   'instance.captchas': '{n} captcha bíða núna',

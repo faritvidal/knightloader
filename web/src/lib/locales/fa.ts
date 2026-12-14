@@ -194,6 +194,8 @@ export const fa: Dict = {
   'instances.connected': 'متصل',
   'instances.notApproved': 'هنوز تأیید نشده',
   'instances.notApprovedTip': 'پاسخ داد، اما هنوز این نمونه را تأیید نکرده است. این نمونه را آنجا در تنظیمات، جفت‌سازی تأیید کن تا دانلودهایش اینجا نمایش داده شوند.',
+  'instances.locked': 'قفل‌شده',
+  'instances.lockedTip': 'برنامهٔ دسکتاپ قفل است. قفل آن را پشت رایانه با گذرواژهٔ اصلی باز کن.',
   'instances.metricActive': 'فعال',
   'instances.metricTasks': 'کارها',
   'instances.metricSpeed': 'سرعت',

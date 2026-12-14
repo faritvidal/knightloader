@@ -194,6 +194,8 @@ export const ms: Dict = {
   'instances.connected': 'Bersambung',
   'instances.notApproved': 'Belum diluluskan',
   'instances.notApprovedTip': 'Instans itu menjawab, tetapi belum meluluskan instans ini. Luluskan instans ini di sana di Tetapan, Gandingan, dan muat turunnya akan muncul di sini.',
+  'instances.locked': 'Berkunci',
+  'instances.lockedTip': 'Aplikasi desktop berkunci. Buka kuncinya di komputer dengan kata laluan induk.',
   'instances.metricActive': 'Aktif',
   'instances.metricTasks': 'Tugas',
   'instances.metricSpeed': 'Kelajuan',

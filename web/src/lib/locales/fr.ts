@@ -188,6 +188,8 @@ export const fr: Dict = {
   'instances.connected': 'Connecté',
   'instances.notApproved': 'Pas encore approuvée',
   'instances.notApprovedTip': 'Elle a répondu, mais n’a pas encore approuvé cette instance. Approuvez cette instance là-bas dans Paramètres, Appairage, et ses téléchargements apparaîtront ici.',
+  'instances.locked': 'Verrouillé',
+  'instances.lockedTip': 'L’application de bureau est verrouillée. Déverrouillez-la sur l’ordinateur avec le mot de passe principal.',
   'instances.metricActive': 'Actifs',
   'instances.metricTasks': 'Tâches',
   'instances.metricSpeed': 'Vitesse',

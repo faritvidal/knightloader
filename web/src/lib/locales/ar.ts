@@ -196,6 +196,8 @@ export const ar: Dict = {
   'instances.connected': 'متصل',
   'instances.notApproved': 'لم تتم الموافقة بعد',
   'instances.notApprovedTip': 'أجابت، لكنها لم توافق على هذه النسخة بعد. وافق على هذه النسخة هناك من الإعدادات، الاقتران، وستظهر تنزيلاتها هنا.',
+  'instances.locked': 'مقفل',
+  'instances.lockedTip': 'تطبيق سطح المكتب مقفل. افتح قفله عند الحاسوب بكلمة المرور الرئيسية.',
   'instances.metricActive': 'نشط',
   'instances.metricTasks': 'المهام',
   'instances.metricSpeed': 'السرعة',

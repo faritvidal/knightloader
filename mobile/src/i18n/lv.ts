@@ -35,6 +35,7 @@ export const lv: Dict = {
   'instance.filesOne': '1 fails',
   'instance.left': 'atlicis',
   'instance.notReachable': 'Nav sasniedzams',
+  'instance.locked': 'Bloķēts',
   'instance.checking': 'Pārbauda',
   'instance.connected': 'Savienots',
   'instance.captchas': 'Pašlaik gaida captcha: {n}',

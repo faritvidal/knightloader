@@ -194,6 +194,8 @@ export const fi: Dict = {
   'instances.connected': 'Yhdistetty',
   'instances.notApproved': 'Ei vielä hyväksytty',
   'instances.notApprovedTip': 'Se vastasi, mutta ei ole vielä hyväksynyt tätä instanssia. Hyväksy tämä instanssi siellä kohdassa Asetukset, Pariliitos, niin sen lataukset näkyvät täällä.',
+  'instances.locked': 'Lukittu',
+  'instances.lockedTip': 'Työpöytäsovellus on lukittu. Avaa lukitus tietokoneella pääsalasanalla.',
   'instances.metricActive': 'Aktiiviset',
   'instances.metricTasks': 'Tehtävät',
   'instances.metricSpeed': 'Nopeus',

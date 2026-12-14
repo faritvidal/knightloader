@@ -222,10 +222,13 @@ async function loadStatus() {
   } catch {
     return;
   }
-  const byId = new Map(rows.map((r) => [r.instanceId, r.status]));
+  const byId = new Map(rows.map((r) => [r.instanceId, r]));
   // Only for instances already drawn, so a changed roster does not reshuffle
   // the list under the reader.
-  group = group.map((g) => (byId.has(g.instanceId) ? { ...g, status: byId.get(g.instanceId) } : g));
+  group = group.map((g) => {
+    const row = byId.get(g.instanceId);
+    return row ? { ...g, status: row.status, refusal: row.refusal } : g;
+  });
   await renderTargets();
 }
 

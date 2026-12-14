@@ -35,6 +35,7 @@ export const sr: Dict = {
   'instance.filesOne': '1 фајл',
   'instance.left': 'преостало',
   'instance.notReachable': 'Недоступно',
+  'instance.locked': 'Закључано',
   'instance.checking': 'Провера',
   'instance.connected': 'Повезано',
   'instance.captchas': 'Captcha које тренутно чекају: {n}',

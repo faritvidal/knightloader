@@ -773,7 +773,7 @@ const styles = StyleSheet.create({
 export function StatusBadge({
   status,
 }: {
-  status: 'checking' | 'online' | 'offline' | 'inactive' | 'paired' | 'pending';
+  status: 'checking' | 'online' | 'offline' | 'inactive' | 'paired' | 'pending' | 'locked';
 }) {
   const { c, corners } = useAppearance();
   const { t } = useT();
@@ -783,6 +783,8 @@ export function StatusBadge({
     online: [c.statusOkText, c.statusOkBg, t('instance.connected')],
     checking: [c.statusWarnText, c.statusWarnBgStrong, t('instance.checking')],
     pending: [c.statusWarnText, c.statusWarnBgStrong, t('devices.pending')],
+    // A locked desktop app answers and waits for its owner, as a pending device does.
+    locked: [c.statusWarnText, c.statusWarnBgStrong, t('instance.locked')],
     paired: [c.textSub, c.surface2, t('devices.paired')],
     offline: [c.statusFailText, c.statusFailBg, t('instance.notReachable')],
     // Grey like paired: an instance or phone that is closed or away is no fault.

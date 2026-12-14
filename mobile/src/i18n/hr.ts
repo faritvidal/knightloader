@@ -35,6 +35,7 @@ export const hr: Dict = {
   'instance.filesOne': '1 datoteka',
   'instance.left': 'preostalo',
   'instance.notReachable': 'Nedostupno',
+  'instance.locked': 'Zaključano',
   'instance.checking': 'Provjera',
   'instance.connected': 'Povezano',
   'instance.captchas': 'Captche koje upravo čekaju: {n}',

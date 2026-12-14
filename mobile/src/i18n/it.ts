@@ -35,6 +35,7 @@ export const it: Dict = {
   'instance.filesOne': '1 file',
   'instance.left': 'rimanenti',
   'instance.notReachable': 'Non raggiungibile',
+  'instance.locked': 'Bloccato',
   'instance.checking': 'Controllo',
   'instance.connected': 'Connesso',
   'instance.captchas': '{n} captcha in attesa in questo momento',

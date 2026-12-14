@@ -188,6 +188,8 @@ export const pl: Dict = {
   'instances.connected': 'Połączono',
   'instances.notApproved': 'Jeszcze niezatwierdzona',
   'instances.notApprovedTip': 'Odpowiedziała, ale jeszcze nie zatwierdziła tej instancji. Zatwierdź tę instancję tam w Ustawienia, Parowanie, a jej pobierania pojawią się tutaj.',
+  'instances.locked': 'Zablokowana',
+  'instances.lockedTip': 'Aplikacja na komputer jest zablokowana. Odblokuj ją przy komputerze hasłem głównym.',
   'instances.metricActive': 'Aktywne',
   'instances.metricTasks': 'Zadania',
   'instances.metricSpeed': 'Prędkość',

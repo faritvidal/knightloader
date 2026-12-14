@@ -35,6 +35,7 @@ export const ru: Dict = {
   'instance.filesOne': '1 файл',
   'instance.left': 'осталось',
   'instance.notReachable': 'Недоступно',
+  'instance.locked': 'Заблокировано',
   'instance.checking': 'Проверка',
   'instance.connected': 'Подключено',
   'instance.captchas': 'Капч в ожидании: {n}',

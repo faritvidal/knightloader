@@ -35,6 +35,7 @@ export const th: Dict = {
   'instance.filesOne': '1 ไฟล์',
   'instance.left': 'เหลือ',
   'instance.notReachable': 'เข้าถึงไม่ได้',
+  'instance.locked': 'ล็อกอยู่',
   'instance.checking': 'กำลังตรวจสอบ',
   'instance.connected': 'เชื่อมต่อแล้ว',
   'instance.captchas': 'ตอนนี้มีแคปช่ารออยู่ {n} รายการ',

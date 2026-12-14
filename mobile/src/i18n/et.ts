@@ -35,6 +35,7 @@ export const et: Dict = {
   'instance.filesOne': '1 fail',
   'instance.left': 'jäänud',
   'instance.notReachable': 'Ei ole kättesaadav',
+  'instance.locked': 'Lukus',
   'instance.checking': 'Kontrollin',
   'instance.connected': 'Ühendatud',
   'instance.captchas': '{n} captchat ootab praegu',

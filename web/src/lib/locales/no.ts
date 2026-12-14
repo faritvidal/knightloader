@@ -196,6 +196,8 @@ export const no: Dict = {
   'instances.connected': 'Tilkoblet',
   'instances.notApproved': 'Ikke godkjent ennå',
   'instances.notApprovedTip': 'Den svarte, men har ikke godkjent denne instansen ennå. Godkjenn denne instansen der under Innstillinger, Paring, så dukker nedlastingene opp her.',
+  'instances.locked': 'Låst',
+  'instances.lockedTip': 'Skrivebordsappen er låst. Lås den opp ved datamaskinen med hovedpassordet.',
   'instances.metricActive': 'Aktive',
   'instances.metricTasks': 'Oppgaver',
   'instances.metricSpeed': 'Hastighet',

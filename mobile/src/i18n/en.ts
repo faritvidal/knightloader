@@ -61,6 +61,7 @@ export const en = {
   'instance.filesOne': '1 file',
   'instance.left': 'left',
   'instance.notReachable': 'Not reachable',
+  'instance.locked': 'Locked',
   'instance.checking': 'Checking',
   'instance.connected': 'Connected',
   'instance.captchas': '{n} captchas waiting right now',

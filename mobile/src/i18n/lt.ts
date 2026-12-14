@@ -35,6 +35,7 @@ export const lt: Dict = {
   'instance.filesOne': '1 failas',
   'instance.left': 'liko',
   'instance.notReachable': 'Nepasiekiama',
+  'instance.locked': 'Užrakinta',
   'instance.checking': 'Tikrinama',
   'instance.connected': 'Prisijungta',
   'instance.captchas': 'Šiuo metu laukia captcha: {n}',

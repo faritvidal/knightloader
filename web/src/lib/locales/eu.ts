@@ -194,6 +194,8 @@ export const eu: Dict = {
   'instances.connected': 'Konektatuta',
   'instances.notApproved': 'Oraindik onartu gabe',
   'instances.notApprovedTip': 'Erantzun du, baina oraindik ez du instantzia hau onartu. Onartu instantzia hau han, Ezarpenak, Parekatzea atalean, eta haren deskargak hemen agertuko dira.',
+  'instances.locked': 'Blokeatuta',
+  'instances.lockedTip': 'Mahaigaineko aplikazioa blokeatuta dago. Desblokeatu ordenagailuan pasahitz nagusiarekin.',
   'instances.metricActive': 'Aktibo',
   'instances.metricTasks': 'Atazak',
   'instances.metricSpeed': 'Abiadura',

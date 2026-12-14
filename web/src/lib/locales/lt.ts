@@ -194,6 +194,8 @@ export const lt: Dict = {
   'instances.connected': 'Prisijungta',
   'instances.notApproved': 'Dar nepatvirtinta',
   'instances.notApprovedTip': 'Jis atsakė, bet dar nepatvirtino šio egzemplioriaus. Patvirtinkite šį egzempliorių ten skiltyje Nustatymai, Susiejimas, ir jo atsisiuntimai atsiras čia.',
+  'instances.locked': 'Užrakinta',
+  'instances.lockedTip': 'Darbalaukio programa užrakinta. Atrakinkite ją kompiuteryje pagrindiniu slaptažodžiu.',
   'instances.metricActive': 'Aktyvūs',
   'instances.metricTasks': 'Užduotys',
   'instances.metricSpeed': 'Greitis',

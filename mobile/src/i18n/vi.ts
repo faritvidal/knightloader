@@ -35,6 +35,7 @@ export const vi: Dict = {
   'instance.filesOne': '1 tệp',
   'instance.left': 'còn lại',
   'instance.notReachable': 'Không truy cập được',
+  'instance.locked': 'Đã khóa',
   'instance.checking': 'Đang kiểm tra',
   'instance.connected': 'Đã kết nối',
   'instance.captchas': '{n} captcha đang chờ lúc này',
