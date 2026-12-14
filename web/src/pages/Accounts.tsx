@@ -314,7 +314,7 @@ export function Accounts() {
         />
       </Card>
 
-      <Card hue={3} className="flex flex-col gap-3">
+      <Card hue={3} data-new="indexer-search" className="flex flex-col gap-3">
         <IndexersSection
           hue={3}
           add={add(t('indexers.add'), () => setAdding('indexer'))}

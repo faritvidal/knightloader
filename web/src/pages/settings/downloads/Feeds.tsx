@@ -320,6 +320,7 @@ export function FeedsCard({ hue }: { hue: number }) {
     <ModuleCard
       id="feeds"
       hue={hue}
+      data-new="feed-opml"
       className="flex flex-col gap-4"
       titleHint={t('settings.feeds.titleHint')}
       titleRight={
@@ -341,7 +342,7 @@ export function FeedsCard({ hue }: { hue: number }) {
           >
             {t('settings.feeds.export')}
           </Button>
-          <Button kind="secondary" icon={<IconAdd width={16} height={16} />} onClick={add}>
+          <Button kind="secondary" icon={<IconAdd width={16} height={16} />} data-new="feed-discovery" onClick={add}>
             {t('settings.feeds.add')}
           </Button>
         </div>

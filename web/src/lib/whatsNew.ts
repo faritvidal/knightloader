@@ -55,6 +55,23 @@ export const RELEASES: Release[] = [
     changes: [
       { id: 'link-protectors', text: 'whatsnew.change.linkProtectors' },
       { id: 'protector-browser', text: 'whatsnew.change.protectorBrowser' },
+      {
+        id: 'indexer-search',
+        to: ACCOUNTS,
+        text: 'whatsnew.change.indexerSearch',
+        names: { name: 'indexers.title', search: 'indexerSearch.open' },
+      },
+      {
+        id: 'feed-opml',
+        to: ['/settings/downloads'],
+        text: 'whatsnew.change.feedOpml',
+        names: { name: 'settings.module.feeds', import: 'settings.feeds.import', export: 'settings.feeds.export' },
+      },
+      // Drawn only while the subscriptions module is on.
+      { id: 'feed-discovery', to: ['/settings/downloads'], text: 'whatsnew.change.feedDiscovery', names: { add: 'settings.feeds.add' } },
+      // The card is drawn in the desktop app only, so a server shows no way there.
+      { id: 'master-password', text: 'whatsnew.change.masterPassword', names: { name: 'master.title', page: 'settings.nav.access' } },
+      { id: 'picture-style', text: 'whatsnew.change.pictureStyle' },
     ],
   },
   {
