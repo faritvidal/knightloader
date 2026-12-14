@@ -59,6 +59,7 @@ Firefox Add-ons and the app to Google Play, each only when it changed.
 - **A web page saved as a feed is refused.** It was polled as a feed that never had anything in it.
 - **The phone app no longer shows "connecting…" under an instance that answered.** A phone still waiting for approval, or one talking to a locked desktop app, gets only the sentence that says why.
 - **A stream opened with a deleted API token ends with the right reason.** It could be cut off before the server said the token was no longer valid.
+- **Another app of the fortress keeps its tools in the MCP server.** When its first tool listing failed, the app showed without tools for a minute. The server asks again after two seconds and keeps the last tools it knew until then.
 
 ## [3.1.3] - 2026-12-12
 
