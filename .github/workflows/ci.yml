@@ -874,6 +874,9 @@ jobs:
       - name: Instances that are away
         run: node check-away.mjs
 
+      - name: App lock
+        run: node check-app-lock.mjs
+
       - name: Where a carried row lands
         run: node check-drag-order.mjs
 

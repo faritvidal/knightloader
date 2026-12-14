@@ -39,6 +39,8 @@ import { HOUSE_FONTS, familyFor } from './src/theme/font';
 import { onBatteryAsk, useOpenRequests, useWatch } from './src/watch/watch';
 import { KnightWatch, type OpenRequest } from './modules/watch';
 import { instanceStack, onScreen } from './src/routes';
+import { useAppLock } from './src/lock/useAppLock';
+import { LockScreen } from './src/lock/LockScreen';
 
 type RootStackParamList = {
   Connections: undefined;
@@ -103,6 +105,7 @@ function Shell() {
   const nav = useNavigationContainerRef<RootStackParamList>();
   const [screen, setScreen] = useState<string | undefined>();
   const { t, lang } = useT();
+  const lock = useAppLock(t('lock.title'), t('lock.detail'));
   // Set when an instance has taken this phone out of its group.
   const [removed, setRemoved] = useState(false);
   // The names of the connections an older build saved by address, which the
@@ -472,6 +475,7 @@ function Shell() {
       {light === 'stone' && (
         <Image source={GRAIN} resizeMode="repeat" pointerEvents="none" style={styles.grain} />
       )}
+      {lock.locked && <LockScreen onUnlock={lock.unlock} />}
     </HouseFontReady>
   );
 }
