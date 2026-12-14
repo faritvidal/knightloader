@@ -210,6 +210,49 @@ describe('CaptchaModal', () => {
     await act(async () => i18n.setLang('en'));
   });
 
+  it('asks for a folder password and sends what was typed', async () => {
+    pending = [
+      {
+        id: 'ask-p1',
+        source: 'knightloader',
+        host: 'filecrypt.cc',
+        kind: 'password',
+        payload: { folder: 'Holiday photos', wrong: true },
+        expiresAt: '0001-01-01T00:00:00Z',
+      },
+    ];
+    await open();
+    expect(document.body.textContent).toContain('filecrypt.cc locks the folder Holiday photos with a password.');
+    expect(document.body.textContent).toContain('That password did not open the folder.');
+    const field = document.querySelector<HTMLInputElement>('input[type="password"]')!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(field, 'secret');
+      field.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await act(async () => field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })));
+    expect(calls).toContain('POST /api/captcha/ask-p1/answer');
+  });
+
+  it('opens a page behind a browser check in the sign-in browser', async () => {
+    pending = [
+      {
+        id: 'ask-b1',
+        source: 'knightloader',
+        host: 'filecrypt.cc',
+        kind: 'browser',
+        payload: { site: 'protector', url: 'https://filecrypt.cc/Container/ABCDEF1234.html' },
+        expiresAt: '0001-01-01T00:00:00Z',
+      },
+    ];
+    await open();
+    expect(document.body.textContent).toContain('filecrypt.cc wants to make sure a person is opening the page.');
+    expect(document.body.textContent).not.toContain('Refresh');
+    const button = [...document.querySelectorAll('button')].find((b) => b.textContent === 'Open the page')!;
+    await act(async () => button.click());
+    expect(document.body.textContent).toContain('filecrypt.cc in KnightLoader’s browser');
+    expect(calls).toContain('POST /api/signinbrowser/protector/open');
+  });
+
   it('keeps counting down the real deadline while the answer box has focus', async () => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
     try {

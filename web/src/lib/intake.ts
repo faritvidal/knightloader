@@ -39,14 +39,20 @@ export function containerRefusal(t: (key: TranslationKey) => string, e: unknown)
  * stagedReport says what became of a batch of links sent to the collector:
  * how many were staged, how many the link filter or the download history held
  * back and how many were known already. `submittedCount` is how many distinct
- * links went out, where the caller counted them.
+ * links went out, where the caller counted them, and `opening` how many of
+ * them were Filecrypt or Keeplinks pages the server opens in the background.
  */
 export function stagedReport(
   t: Translate,
   created: Task[],
   submittedCount = created.length,
+  opening = 0,
 ): { text: string; tone: ToastTone } {
-  if (!created.length) return { text: t('collector.toastNone'), tone: 'fail' };
+  if (!created.length) {
+    return opening
+      ? { text: t('collector.opening', { n: opening }), tone: 'info' }
+      : { text: t('collector.toastNone'), tone: 'fail' };
+  }
   // A held link comes back in `created` but was not staged.
   const held = created.filter((x) => x.skipped).length;
   const staged = created.length - held;
@@ -55,7 +61,7 @@ export function stagedReport(
       ? { text: t('collector.filtered.toastHeldBack', { n: staged, held }), tone: 'ok' }
       : { text: t('collector.filtered.toastAllHeldBack', { held }), tone: 'info' };
   }
-  const skipped = Math.max(0, submittedCount - created.length);
+  const skipped = Math.max(0, submittedCount - created.length - opening);
   return {
     text: skipped ? t('collector.toastSkipped', { n: staged, skipped }) : t('collector.toastStaged', { n: staged }),
     tone: 'ok',

@@ -1415,21 +1415,36 @@ export interface AddLinksOptions {
 }
 
 /**
- * addLinksWithOptions is addLinks plus the per-batch fields. An unusable
- * destination refuses the whole batch with an ApiError, which callers have to
- * show to whoever typed the path.
+ * What a batch of links came to: the rows it created, the rows already listed
+ * that its links were folded into, and the Filecrypt or Keeplinks pages the
+ * server opens in the background, whose links arrive later.
+ */
+export interface LinkReport {
+  tasks: Task[];
+  listed: Task[];
+  opening: string[];
+}
+
+/**
+ * addLinksWithOptions is addLinks plus the per-batch fields, answered with
+ * the whole report. An unusable destination refuses the whole batch with an
+ * ApiError, which callers have to show to whoever typed the path.
  */
 export async function addLinksWithOptions(
   links: string,
   opts: AddLinksOptions,
   base = '/api',
-): Promise<Task[]> {
+): Promise<LinkReport> {
   const r = await fetch(`${base}/links`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ links, ...opts }),
+    body: JSON.stringify({ links, ...opts, report: true }),
   });
-  return (await json<Task[]>(r)) ?? [];
+  const body = await json<Omit<LinkReport, 'opening'> & { opening?: string[] } | Task[]>(r);
+  // A peer on an older build answers with the bare list, or with a report
+  // that has no pages being opened.
+  if (Array.isArray(body)) return { tasks: body, listed: [], opening: [] };
+  return { ...body, opening: body.opening ?? [] };
 }
 
 /**
@@ -3364,7 +3379,7 @@ export async function removeHosterLogin(host: string): Promise<void> {
 // download can continue. CaptchaChallenge mirrors captcha.Challenge and
 // CaptchaResolution mirrors app.CaptchaResolution.
 
-export type CaptchaKind = 'image' | 'click' | 'widget' | 'unsupported';
+export type CaptchaKind = 'image' | 'click' | 'widget' | 'unsupported' | 'password' | 'browser';
 
 /** The payload for 'image' and 'click'; the kind alone decides between a
  *  text box and a click surface. */
@@ -3388,6 +3403,19 @@ export interface CaptchaWidgetPayload {
   secureToken?: string;
 }
 
+/** The payload for 'password': the folder a link protector locks with one. */
+export interface CaptchaPasswordPayload {
+  folder?: string;
+  /** Set once a password for this folder was turned down. */
+  wrong?: boolean;
+}
+
+/** The payload for 'browser': a page behind a browser check, opened in the sign-in browser as site. */
+export interface CaptchaBrowserPayload {
+  site: string;
+  url: string;
+}
+
 /** The payload for 'unsupported'. */
 export interface CaptchaUnsupportedPayload {
   /** JD's own challenge class name. */
@@ -3406,7 +3434,12 @@ export interface CaptchaChallenge {
   kind: CaptchaKind;
   /** Instructions a human reads, in whatever language the hoster wrote them. */
   prompt?: string;
-  payload?: CaptchaImagePayload | CaptchaWidgetPayload | CaptchaUnsupportedPayload;
+  payload?:
+    | CaptchaImagePayload
+    | CaptchaWidgetPayload
+    | CaptchaUnsupportedPayload
+    | CaptchaPasswordPayload
+    | CaptchaBrowserPayload;
   /** When this stops being answerable. The zero time "0001-01-01T00:00:00Z"
    *  means the source could not say, not that it has expired. */
   expiresAt: string;

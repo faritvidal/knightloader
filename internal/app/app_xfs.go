@@ -327,8 +327,11 @@ func (a *App) solveFor(host string) hoster.Solve {
 // taskID is the download waiting on it, "" for none.
 func (a *App) askCaptcha(ctx context.Context, host, taskID string, ch hoster.Captcha) (string, error) {
 	c := captcha.Challenge{Host: host, TaskID: taskID}
-	if ch.Kind == hoster.Image {
+	if ch.Kind == hoster.Image || ch.Kind == hoster.Click {
 		c.Kind = captcha.KindImage
+		if ch.Kind == hoster.Click {
+			c.Kind = captcha.KindClick
+		}
 		c.Payload = &captcha.ImagePayload{
 			DataURL: "data:" + http.DetectContentType(ch.Image) + ";base64," + base64.StdEncoding.EncodeToString(ch.Image),
 		}

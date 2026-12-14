@@ -42,4 +42,12 @@ describe('what became of a batch of links', () => {
   it('fails a batch that held no link', () => {
     expect(stagedReport(said, [])).toEqual({ text: 'collector.toastNone {}', tone: 'fail' });
   });
+
+  it('says a protected page is being opened rather than that nothing was found', () => {
+    expect(stagedReport(said, [], 1, 1)).toEqual({ text: 'collector.opening {"n":1}', tone: 'info' });
+  });
+
+  it('does not count a page being opened as a link known already', () => {
+    expect(stagedReport(said, [link('a')], 2, 1).text).toBe('collector.toastStaged {"n":1}');
+  });
 });

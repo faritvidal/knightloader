@@ -17,6 +17,9 @@ const (
 	Recaptcha CaptchaKind = "recaptcha"
 	HCaptcha  CaptchaKind = "hcaptcha"
 	Image     CaptchaKind = "image"
+	// Click is a picture answered with the point clicked on it, as JSON
+	// {"x":12,"y":34} in the picture's pixels.
+	Click CaptchaKind = "click"
 )
 
 // Captcha is a check a hoster puts in front of a download link.
@@ -26,7 +29,7 @@ type Captcha struct {
 	SiteKey string
 	// PageURL is the page the widget sits on, which it is solved for.
 	PageURL string
-	// Image is the picture of an image captcha.
+	// Image is the picture of an image or click captcha.
 	Image []byte
 }
 

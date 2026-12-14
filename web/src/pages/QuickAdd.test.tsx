@@ -12,7 +12,7 @@ import { QuickAdd } from './QuickAdd';
 let root: Root;
 let host: HTMLDivElement;
 let posts: { url: string; body: unknown }[];
-let created: object[];
+let created: unknown;
 
 beforeEach(() => {
   posts = [];
@@ -60,7 +60,7 @@ describe('QuickAdd', () => {
 
     await act(async () => addButton().click());
     expect(posts).toEqual([
-      { url: '/api/instances/cellar/links', body: { links: 'https://files.example/a.zip', package: 'Holiday' } },
+      { url: '/api/instances/cellar/links', body: { links: 'https://files.example/a.zip', package: 'Holiday', report: true } },
     ]);
     expect(host.textContent).toContain('Added “a.zip” to the link collector.');
   });
@@ -72,6 +72,14 @@ describe('QuickAdd', () => {
     expect(host.textContent).not.toContain('Added');
     expect(host.textContent).toContain('Nothing was staged: 1 link(s) rejected');
     expect([...host.querySelectorAll('button')].map((b) => b.textContent)).not.toContain('Undo');
+  });
+
+  it('says a protected page is being opened rather than that nothing was added', async () => {
+    created = { tasks: [], listed: [], opening: ['https://www.keeplinks.org/p16/abc'] };
+    await open('?url=https%3A%2F%2Fwww.keeplinks.org%2Fp16%2Fabc');
+    await act(async () => addButton().click());
+    expect(host.textContent).not.toContain('Nothing was added');
+    expect(host.textContent).toContain('Opening 1 protected page');
   });
 
   it('opens on an empty box when nothing was handed over', async () => {

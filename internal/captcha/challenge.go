@@ -34,7 +34,30 @@ const (
 	// the above. Payload is *UnsupportedPayload, which names the origin so the
 	// interface can say more than "unsupported".
 	KindUnsupported Kind = "unsupported"
+	// KindPassword is the password of a folder behind a link protector,
+	// asked of a person only. Payload is *PasswordPayload.
+	KindPassword Kind = "password"
+	// KindBrowser is a page behind a browser check that a person works
+	// through in KnightLoader's own browser, which only the web interface
+	// shows. Payload is *BrowserPayload.
+	KindBrowser Kind = "browser"
 )
+
+// BrowserPayload is Challenge.Payload for KindBrowser.
+type BrowserPayload struct {
+	// Site is the sign-in browser site the page opens as.
+	Site string `json:"site"`
+	URL  string `json:"url"`
+}
+
+// PasswordPayload is Challenge.Payload for KindPassword.
+type PasswordPayload struct {
+	// Folder is the name the protector shows for the folder, empty when it
+	// shows none.
+	Folder string `json:"folder,omitempty"`
+	// Wrong is set once a password for this folder was turned down.
+	Wrong bool `json:"wrong,omitempty"`
+}
 
 // ImagePayload is Challenge.Payload for KindImage. DataURL is always a complete
 // "data:image/...;base64,..." string, ready for an <img src> with no assembly

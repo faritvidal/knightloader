@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { createPortal } from 'react-dom';
 import {
   answerCaptcha,
   captchaWidgetUrl,
@@ -11,8 +12,10 @@ import {
   skipCaptcha,
   withdrawCaptchaUnanswerable,
   type CaptchaAbortScope,
+  type CaptchaBrowserPayload,
   type CaptchaChallenge,
   type CaptchaImagePayload,
+  type CaptchaPasswordPayload,
   type CaptchaResolution,
   type CaptchaSolverRefusal,
   type CaptchaSolverReport,
@@ -21,7 +24,8 @@ import {
   type TestCaptchaResult,
 } from '../lib/api';
 import { Button, InfoBubble, Modal, TextInput } from './ui';
-import { IconCaptchaTimer, IconClose, IconEmpty, IconForward, IconRetry, IconStopAsking } from '../lib/icons';
+import { SignInBrowserWindow } from './SignInBrowserWindow';
+import { IconCaptchaTimer, IconClose, IconEmpty, IconForward, IconGlobe, IconRetry, IconStopAsking } from '../lib/icons';
 import { isDesktop } from '../lib/desktop';
 import { useT, type TranslationKey } from '../lib/i18n';
 import { captchaIsNew, forgetCaptcha, seedCaptchasSeen } from '../lib/notify';
@@ -218,6 +222,7 @@ export function CaptchaModal() {
   const [now, setNow] = useState(() => Date.now());
   const [answer, setAnswer] = useState('');
   const [points, setPoints] = useState<ClickPoint[]>([]);
+  const [browsing, setBrowsing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [widgetStatus, setWidgetStatus] = useState<'loading' | 'ready' | 'expired' | 'error' | 'unsolvable'>(
     'loading',
@@ -338,6 +343,7 @@ export function CaptchaModal() {
   useEffect(() => {
     setAnswer('');
     setPoints([]);
+    setBrowsing(false);
     setWidgetStatus('loading');
     setWidgetError(null);
     setWidgetKey((k) => k + 1);
@@ -473,9 +479,21 @@ export function CaptchaModal() {
     }
   }
 
-  const showContinue = current.kind === 'image' || current.kind === 'click';
-  const continueDisabled = busy || (current.kind === 'image' ? answer.trim() === '' : points.length === 0);
-  const title = moreWaiting > 0 ? t('captcha.titleMore', { n: moreWaiting }) : t('captcha.title');
+  const password = current.kind === 'password' ? (current.payload as CaptchaPasswordPayload | undefined) : undefined;
+  const typed = current.kind === 'image' || current.kind === 'password';
+  const showContinue = typed || current.kind === 'click';
+  const continueDisabled = busy || (typed ? answer.trim() === '' : points.length === 0);
+  const title =
+    moreWaiting > 0
+      ? t('captcha.titleMore', { n: moreWaiting })
+      : t(
+          current.kind === 'password'
+            ? 'captcha.passwordTitle'
+            : current.kind === 'browser'
+              ? 'captcha.browserTitle'
+              : 'captcha.title',
+        );
+  const page = current.kind === 'browser' ? (current.payload as CaptchaBrowserPayload | undefined) : undefined;
   const widget = current.kind === 'widget' ? (current.payload as CaptchaWidgetPayload | undefined) : undefined;
   // Under this instance's address the widget page renders reCAPTCHA and
   // hCaptcha only, so a Turnstile is left to the phone app and the solvers
@@ -493,6 +511,10 @@ export function CaptchaModal() {
   const hint =
     current.kind === 'click'
       ? t('captcha.clickHint')
+      : current.kind === 'password'
+        ? t('captcha.passwordHint')
+      : current.kind === 'browser'
+        ? t('captcha.browserHint')
       : current.kind === 'widget' && !turnstile
         ? widgetHint
         : current.kind === 'unsupported' || turnstile
@@ -520,15 +542,22 @@ export function CaptchaModal() {
             disabled={busy}
           />
           {/* Refresh neither answers nor cancels, so it sits between them. */}
-          <Button
-            data-new="captcha-refresh"
-            kind="secondary"
-            icon={<IconRetry width={16} height={16} />}
-            onClick={handleRefresh}
-            disabled={busy}
-          >
-            {t('captcha.refresh')}
-          </Button>
+          {current.kind !== 'browser' && (
+            <Button
+              data-new="captcha-refresh"
+              kind="secondary"
+              icon={<IconRetry width={16} height={16} />}
+              onClick={handleRefresh}
+              disabled={busy}
+            >
+              {t('captcha.refresh')}
+            </Button>
+          )}
+          {page && (
+            <Button kind="primary" icon={<IconGlobe />} onClick={() => setBrowsing(true)} disabled={busy || browsing}>
+              {t('captcha.browserOpen')}
+            </Button>
+          )}
           {showContinue && (
             <Button kind="primary" icon={<IconForward />} onClick={handleContinue} disabled={continueDisabled}>
               {t('captcha.continue')}
@@ -541,7 +570,13 @@ export function CaptchaModal() {
         <p className="text-sm text-stone-text" dir="auto">
           {current.test
             ? t(current.kind === 'widget' ? 'captcha.testForWidget' : 'captcha.testFor')
-            : t('captcha.forHost', { host: current.host || '?' })}
+            : current.kind === 'password'
+              ? password?.folder
+                ? t('captcha.passwordFor', { host: current.host || '?', folder: password.folder })
+                : t('captcha.passwordForUnnamed', { host: current.host || '?' })
+              : current.kind === 'browser'
+                ? t('captcha.browserFor', { host: current.host || '?' })
+                : t('captcha.forHost', { host: current.host || '?' })}
         </p>
         {current.prompt && (
           <p className="text-xs text-stone-textSub" dir="auto">
@@ -568,6 +603,51 @@ export function CaptchaModal() {
             }}
             placeholder={t('captcha.answerPlaceholder')}
             aria-label={t('captcha.answerLabel')}
+            ref={answerRef}
+          />
+        </div>
+      )}
+
+      {/* Out to <body>, as the sign-in button opens it: a window drawn
+          inside this one would be held to its box. */}
+      {page &&
+        browsing &&
+        createPortal(
+          <SignInBrowserWindow
+            site={{
+              id: page.site,
+              name: current.host,
+              host: current.host,
+              loginUrl: page.url,
+              domains: [],
+              state: 'signedOut',
+              unreadable: [],
+              readsBrowsers: false,
+              listed: false,
+            }}
+            title={t('captcha.browserWindowTitle', { host: current.host || '?' })}
+            hint={t('captcha.browserHint')}
+            onClose={() => setBrowsing(false)}
+          />,
+          document.body,
+        )}
+
+      {current.kind === 'password' && (
+        <div className="flex flex-col gap-2">
+          {password?.wrong && (
+            <p className="text-xs text-statusFail" role="alert">
+              {t('captcha.passwordWrong')}
+            </p>
+          )}
+          <TextInput
+            type="password"
+            autoComplete="off"
+            value={answer}
+            onChange={(e) => setAnswer(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && !continueDisabled) handleContinue();
+            }}
+            aria-label={t('captcha.passwordLabel')}
             ref={answerRef}
           />
         </div>

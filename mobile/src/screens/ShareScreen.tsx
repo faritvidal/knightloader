@@ -28,7 +28,7 @@ type Phase =
   | { kind: 'probing'; conn: ServerConnection }
   | { kind: 'choose'; conn: ServerConnection; menus: LinkMenus }
   | { kind: 'busy'; conn: ServerConnection }
-  | { kind: 'done'; conn: ServerConnection; count: number }
+  | { kind: 'done'; conn: ServerConnection; count: number; opening: number }
   | { kind: 'error'; conn: ServerConnection; message: string };
 
 /**
@@ -66,9 +66,11 @@ export default function ShareScreen({
     async (conn: ServerConnection, picked: LinkChoice | null) => {
       setPhase({ kind: 'busy', conn });
       try {
-        const created =
-          video && picked ? await addVideo(conn, video, picked, '/api', title) : await addSharedText(conn, text, title);
-        setPhase({ kind: 'done', conn, count: created.length });
+        const { tasks, opening } =
+          video && picked
+            ? { tasks: await addVideo(conn, video, picked, '/api', title), opening: [] }
+            : await addSharedText(conn, text, title);
+        setPhase({ kind: 'done', conn, count: tasks.length, opening: opening.length });
       } catch (err) {
         setPhase({ kind: 'error', conn, message: errorText(t, err) });
       }
@@ -96,7 +98,7 @@ export default function ShareScreen({
   }, [unreadable]);
 
   const result = (p: Extract<Phase, { kind: 'done' }>) => {
-    if (p.count === 0) return t('share.none');
+    if (p.count === 0) return p.opening ? t('share.opening', { name: p.conn.name }) : t('share.none');
     if (p.count === 1) return t('share.added', { name: p.conn.name });
     return t('share.addedCount', { n: p.count, name: p.conn.name });
   };

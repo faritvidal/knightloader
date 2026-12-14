@@ -56,6 +56,7 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/notify"
 	"github.com/junkerderprovinz/knightloader/internal/pathvars"
 	"github.com/junkerderprovinz/knightloader/internal/playback"
+	"github.com/junkerderprovinz/knightloader/internal/protector"
 	"github.com/junkerderprovinz/knightloader/internal/proxycfg"
 	"github.com/junkerderprovinz/knightloader/internal/reconnect"
 	"github.com/junkerderprovinz/knightloader/internal/resolver"
@@ -604,6 +605,13 @@ type App struct {
 	// pause and remove them (app_accounts.go).
 	debridHandovers perSlot[debrid.Handovers]
 	torboxHandovers perSlot[torbox.Handovers]
+	// protectorOnce builds protectors, which opens Filecrypt and Keeplinks
+	// pages (app_protector.go).
+	protectorOnce sync.Once
+	protectors    *protector.Opener
+	// browsing is the protected page the sign-in browser opens, while one
+	// waits for a person to bring it up past its browser check.
+	browsing atomic.Pointer[string]
 }
 
 // New opens the app in dataDir without an app key.

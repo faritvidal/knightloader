@@ -63,11 +63,16 @@ const ELSEWHERE_POLL_MS = 3000;
 export function SignInBrowserWindow({
   site,
   hue,
+  title,
+  hint,
   onChanged,
   onClose,
 }: {
   site: SiteLogin;
   hue?: number;
+  /** Title and hint for a page that is no sign-in. */
+  title?: string;
+  hint?: string;
   onChanged?: (s: SiteLogin) => void;
   onClose: () => void;
 }) {
@@ -359,8 +364,8 @@ export function SignInBrowserWindow({
 
   return (
     <Modal
-      title={t('siteLogins.dialogTitle', { site: site.name })}
-      hint={t('signInBrowser.hint', { site: site.name })}
+      title={title ?? t('siteLogins.dialogTitle', { site: site.name })}
+      hint={hint ?? t('signInBrowser.hint', { site: site.name })}
       hue={hue}
       widest
       height="screen"

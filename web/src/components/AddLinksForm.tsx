@@ -16,9 +16,9 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties } from 're
 import { hueVars } from '../lib/appearance';
 import {
   addLinksWithOptions,
+  type LinkReport,
   priorityChoices,
   type PriorityChoice,
-  type Task,
 } from '../lib/api';
 import { useT, type TranslationKey } from '../lib/i18n';
 import { useToast } from '../lib/toast';
@@ -70,11 +70,11 @@ function pushRecent(list: string[], value: string): string[] {
 }
 
 /** useStagedReport toasts stagedReport for a batch the form sent, for onStaged. */
-export function useStagedReport(): (created: Task[], submittedCount: number) => void {
+export function useStagedReport(): (report: LinkReport, submittedCount: number) => void {
   const { t } = useT();
   const { toast } = useToast();
-  return (created, submittedCount) => {
-    const { text, tone } = stagedReport(t, created, submittedCount);
+  return (report, submittedCount) => {
+    const { text, tone } = stagedReport(t, report.tasks, submittedCount, report.opening.length);
     toast(text, tone);
   };
 }
@@ -91,7 +91,7 @@ export function AddLinksForm({
   onPkgChange: (v: string) => void;
   /** `created` is what the server staged; `submittedCount` is how many distinct
    *  URL lines the box held, for the "already known" toast. */
-  onStaged: (created: Task[], submittedCount: number) => void;
+  onStaged: (report: LinkReport, submittedCount: number) => void;
   /** Opens FileDrop's file picker. */
   onChooseFile: () => void;
   /** Hands dropped files to FileDrop, since this box is the only drop target. */
@@ -139,7 +139,7 @@ export function AddLinksForm({
 
     setBusy(true);
     try {
-      const created = await addLinksWithOptions(links, {
+      const report = await addLinksWithOptions(links, {
         package: pkg,
         dir: dir.trim() || undefined,
         password: password.trim() || undefined,
@@ -157,7 +157,7 @@ export function AddLinksForm({
       setPassword('');
       setDownloadPassword('');
       if (dir.trim()) setRecent(pushRecent(recent, dir.trim()));
-      onStaged(created, submittedCount);
+      onStaged(report, submittedCount);
     } catch (e) {
       toast(t('list.failed', { error: e instanceof Error ? e.message : String(e) }), 'fail', 'action-failed');
       setShake((n) => n + 1);
