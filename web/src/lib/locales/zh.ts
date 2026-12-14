@@ -147,6 +147,7 @@ export const zh: Dict = {
   'collector.toastStaged': '已准备 {n} 个链接',
   'collector.toastSkipped': '已准备 {n} 个链接，{skipped} 个已存在',
   'collector.toastNone': '没有找到有效链接',
+  'collector.opening': '正在打开 {n} 个受保护的页面。页面打开后，其中的链接会出现在收集器中。',
   'collector.toastStarted': '已开始 {n} 个下载',
   'collector.toastStartBlocked': '计划任务正暂停队列。',
   'collector.toastStartedLeft': '已启动 {n} 个，{left} 个留在收集器里。',

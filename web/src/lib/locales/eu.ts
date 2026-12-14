@@ -147,6 +147,7 @@ export const eu: Dict = {
   'collector.toastStaged': '{n} esteka gordeta',
   'collector.toastSkipped': '{n} esteka gordeta, {skipped} jada ezagunak',
   'collector.toastNone': 'Ez da baliozko estekarik aurkitu',
+  'collector.opening': '{n} orri babestu irekitzen. Haien estekak bildumagailuan agertuko dira irekitzen direnean.',
   'collector.toastStarted': '{n} deskarga hasita',
   'collector.toastStartBlocked': 'Ordutegi batek ilara geldirik dauka.',
   'collector.toastStartedLeft': '{n} hasita, {left} biltzailean utzita.',

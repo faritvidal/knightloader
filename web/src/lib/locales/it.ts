@@ -143,6 +143,7 @@ export const it: Dict = {
   'collector.toastStaged': '{n} link aggiunti',
   'collector.toastSkipped': '{n} link aggiunti, {skipped} già presenti',
   'collector.toastNone': 'Nessun link valido trovato',
+  'collector.opening': 'Apertura delle pagine protette: {n}. I link compaiono nel collettore appena le pagine sono aperte.',
   'collector.toastStarted': '{n} download avviati',
   'collector.toastStartBlocked': 'Una pianificazione tiene la coda in pausa.',
   'collector.toastStartedLeft': 'Avviati: {n}, lasciati nel raccoglitore: {left}.',

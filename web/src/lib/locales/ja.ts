@@ -147,6 +147,7 @@ export const ja: Dict = {
   'collector.toastStaged': '{n} 件のリンクを準備しました',
   'collector.toastSkipped': '{n} 件のリンクを準備しました（{skipped} 件は既知）',
   'collector.toastNone': '有効なリンクが見つかりません',
+  'collector.opening': '保護されたページを {n} 件開いています。開き次第、リンクがコレクターに表示されます。',
   'collector.toastStarted': '{n} 件のダウンロードを開始しました',
   'collector.toastStartBlocked': 'スケジュールによりキューが停止しています。',
   'collector.toastStartedLeft': '{n} 件を開始、{left} 件はコレクターに残しました。',

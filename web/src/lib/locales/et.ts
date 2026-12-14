@@ -147,6 +147,7 @@ export const et: Dict = {
   'collector.toastStaged': 'Ootele pandud {n} linki',
   'collector.toastSkipped': 'Ootele pandud {n} linki, {skipped} juba teada',
   'collector.toastNone': 'Kehtivaid linke ei leitud',
+  'collector.opening': 'Avan kaitstud lehti: {n}. Nende lingid ilmuvad kogujasse, kui lehed on avatud.',
   'collector.toastStarted': 'Käivitatud {n} allalaadimist',
   'collector.toastStartBlocked': 'Ajakava hoiab järjekorda peatatuna.',
   'collector.toastStartedLeft': '{n} käivitatud, {left} kogujasse jäetud.',

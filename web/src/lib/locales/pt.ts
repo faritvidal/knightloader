@@ -143,6 +143,7 @@ export const pt: Dict = {
   'collector.toastStaged': '{n} ligação(ões) preparada(s)',
   'collector.toastSkipped': '{n} ligação(ões) preparada(s), {skipped} já conhecida(s)',
   'collector.toastNone': 'Nenhuma ligação válida encontrada',
+  'collector.opening': 'A abrir {n} página(s) protegida(s). As ligações aparecem no coletor assim que forem abertas.',
   'collector.toastStarted': '{n} transferência(s) iniciada(s)',
   'collector.toastStartBlocked': 'Um agendamento mantém a fila em pausa.',
   'collector.toastStartedLeft': 'Iniciados: {n}, deixados no coletor: {left}.',

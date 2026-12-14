@@ -50,9 +50,13 @@ export function QuickAdd() {
   async function stage(blob: string) {
     setPhase({ kind: 'busy' });
     try {
-      const created = await addLinksWithOptions(blob, { package: title || undefined }, apiBase);
+      const { tasks: created, opening } = await addLinksWithOptions(blob, { package: title || undefined }, apiBase);
       if (!created.length) {
-        setPhase({ kind: 'error', message: t('quickadd.none') });
+        setPhase(
+          opening.length
+            ? { kind: 'done', staged: [], held: t('collector.opening', { n: opening.length }) }
+            : { kind: 'error', message: t('quickadd.none') },
+        );
         return;
       }
       const staged = created.filter((x) => !x.skipped);

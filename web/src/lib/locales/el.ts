@@ -147,6 +147,7 @@ export const el: Dict = {
   'collector.toastStaged': 'Ετοιμάστηκαν {n} σύνδεσμοι',
   'collector.toastSkipped': 'Ετοιμάστηκαν {n} σύνδεσμοι, {skipped} ήταν ήδη γνωστοί',
   'collector.toastNone': 'Δεν βρέθηκαν έγκυροι σύνδεσμοι',
+  'collector.opening': 'Ανοίγουν προστατευμένες σελίδες: {n}. Οι σύνδεσμοί τους εμφανίζονται στον συλλέκτη μόλις ανοίξουν.',
   'collector.toastStarted': 'Ξεκίνησαν {n} λήψεις',
   'collector.toastStartBlocked': 'Η ουρά είναι σε παύση λόγω χρονοδιαγράμματος.',
   'collector.toastStartedLeft': 'Ξεκίνησαν: {n}, έμειναν στον συλλέκτη: {left}.',

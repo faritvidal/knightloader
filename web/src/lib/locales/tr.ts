@@ -147,6 +147,7 @@ export const tr: Dict = {
   'collector.toastStaged': '{n} bağlantı hazırlandı',
   'collector.toastSkipped': '{n} bağlantı hazırlandı, {skipped} tanesi zaten biliniyordu',
   'collector.toastNone': 'Geçerli bağlantı bulunamadı',
+  'collector.opening': '{n} korumalı sayfa açılıyor. Bağlantıları, sayfalar açılınca toplayıcıda görünür.',
   'collector.toastStarted': '{n} indirme başlatıldı',
   'collector.toastStartBlocked': 'Bir zamanlama kuyruğu duraklatıyor.',
   'collector.toastStartedLeft': '{n} başlatıldı, {left} toplayıcıda kaldı.',

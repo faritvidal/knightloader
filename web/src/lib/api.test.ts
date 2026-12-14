@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
+  addLinksWithOptions,
   ApiError,
   approveDevice,
   fetchTasks,
@@ -132,5 +133,25 @@ describe('a refused change to the pairing group', () => {
     await call().catch(() => {});
     stop();
     expect(ended).toHaveBeenCalledOnce();
+  });
+});
+
+describe('a batch of links', () => {
+  it('asks for the report and names the pages being opened', async () => {
+    const sent: unknown[] = [];
+    vi.stubGlobal('fetch', async (_url: string, init: RequestInit) => {
+      sent.push(JSON.parse(String(init.body)));
+      return reply({ tasks: [], listed: [], opening: ['https://www.keeplinks.org/p16/abc'] });
+    });
+    const got = await addLinksWithOptions('https://www.keeplinks.org/p16/abc', {});
+    expect(sent).toEqual([{ links: 'https://www.keeplinks.org/p16/abc', report: true }]);
+    expect(got).toEqual({ tasks: [], listed: [], opening: ['https://www.keeplinks.org/p16/abc'] });
+  });
+
+  it('reads the bare list a peer on an older build answers with', async () => {
+    vi.stubGlobal('fetch', async () => reply([task({})]));
+    const got = await addLinksWithOptions('https://files.example/a', {});
+    expect(got.tasks.map((x) => x.id)).toEqual(['a']);
+    expect(got.opening).toEqual([]);
   });
 });

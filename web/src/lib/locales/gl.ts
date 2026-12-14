@@ -147,6 +147,7 @@ export const gl: Dict = {
   'collector.toastStaged': '{n} ligazón(s) preparada(s)',
   'collector.toastSkipped': '{n} ligazón(s) preparada(s), {skipped} xa coñecidas',
   'collector.toastNone': 'Non se atoparon ligazóns válidas',
+  'collector.opening': 'Abrindo {n} páxina(s) protexida(s). As súas ligazóns aparecen no colector en canto se abren.',
   'collector.toastStarted': '{n} descarga(s) iniciada(s)',
   'collector.toastStartBlocked': 'Unha programación mantén a cola en pausa.',
   'collector.toastStartedLeft': 'Iniciadas: {n}, deixadas no colector: {left}.',

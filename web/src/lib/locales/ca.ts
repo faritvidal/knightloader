@@ -147,6 +147,7 @@ export const ca: Dict = {
   'collector.toastStaged': '{n} enllaç(os) preparat(s)',
   'collector.toastSkipped': '{n} enllaç(os) preparat(s), {skipped} ja coneguts',
   'collector.toastNone': "No s'ha trobat cap enllaç vàlid",
+  'collector.opening': "S'estan obrint {n} pàgina(es) protegida(es). Els seus enllaços apareixen al col·lector quan s'obren.",
   'collector.toastStarted': '{n} baixada(es) iniciada(es)',
   'collector.toastStartBlocked': 'La cua està aturada per una programació.',
   'collector.toastStartedLeft': '{n} iniciats, {left} deixats al col·lector.',

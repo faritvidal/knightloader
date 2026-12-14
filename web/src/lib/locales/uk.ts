@@ -147,6 +147,7 @@ export const uk: Dict = {
   'collector.toastStaged': 'Підготовлено посилань: {n}',
   'collector.toastSkipped': 'Підготовлено посилань: {n}, вже відомих: {skipped}',
   'collector.toastNone': 'Дійсних посилань не знайдено',
+  'collector.opening': 'Відкриваються захищені сторінки: {n}. Їхні посилання з’являться у збирачі, щойно сторінки відкриються.',
   'collector.toastStarted': 'Запущено завантажень: {n}',
   'collector.toastStartBlocked': 'Розклад утримує чергу зупиненою.',
   'collector.toastStartedLeft': 'Запущено: {n}, лишено у збирачі: {left}.',

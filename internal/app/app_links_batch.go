@@ -95,6 +95,9 @@ type LinkBatchOptions struct {
 	// listed collects the rows already in the list that links of the batch
 	// were folded into (see LinkBatch.Listed).
 	listed *listedRows
+	// opening collects the protector pages handed to the background (see
+	// LinkBatch.Opening).
+	opening *[]string
 	// foldDone folds a link into its finished rows as well, which the mirror
 	// set lets go of (see AddLinkBatch).
 	foldDone bool
@@ -104,12 +107,14 @@ type LinkBatchOptions struct {
 	downloaded core.DownloadedCheck
 }
 
-// LinkBatch is what a batch of links came to: the rows it created, and the
-// rows already in the list that some of its links were folded into, which a
-// caller can tell apart from links that were refused.
+// LinkBatch is what a batch of links came to: the rows it created, the rows
+// already in the list that some of its links were folded into, and the
+// Filecrypt and Keeplinks pages being opened in the background, whose links
+// arrive later. A caller can tell all three apart from links that were refused.
 type LinkBatch struct {
 	Created []*core.Task
 	Listed  []*core.Task
+	Opening []string
 }
 
 // listedRows gathers the ids of the rows a batch's links were folded into.
@@ -181,13 +186,15 @@ func (a *App) AddLinkBatch(urls []string, pkg string, origin core.Origin, opts L
 
 	var listed listedRows
 	opts.listed = &listed
+	var opening []string
+	opts.opening = &opening
 	// The mirror set lets a finished download be added again, and the confirm
 	// below matches it by a name and size the new row does not know yet, so a
 	// batch sent to start would download it twice where the policy says not to.
 	opts.foldDone = opts.Start && a.keepsCopiesOut()
 	created := a.addLinksFrom(urls, pkg, origin, opts)
 	if len(created) == 0 {
-		return LinkBatch{Listed: a.rowsOf(listed)}, nil
+		return LinkBatch{Listed: a.rowsOf(listed), Opening: opening}, nil
 	}
 	// The form's values are for every row a yt-dlp link became, and so is the
 	// confirm below.
@@ -244,7 +251,7 @@ func (a *App) AddLinkBatch(urls []string, pkg string, origin core.Origin, opts L
 	case !opts.KeepCollected:
 		a.autoConfirm(ids)
 	}
-	return LinkBatch{Created: a.detached(created), Listed: a.rowsOf(listed)}, nil
+	return LinkBatch{Created: a.detached(created), Listed: a.rowsOf(listed), Opening: opening}, nil
 }
 
 // keepsCopiesOut reports whether the duplicate policy keeps a second copy of a

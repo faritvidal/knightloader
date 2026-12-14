@@ -147,6 +147,7 @@ export const sk: Dict = {
   'collector.toastStaged': 'Odložených odkazov: {n}',
   'collector.toastSkipped': 'Odložených odkazov: {n}, už známych: {skipped}',
   'collector.toastNone': 'Žiadne platné odkazy',
+  'collector.opening': 'Otvárajú sa chránené stránky: {n}. Ich odkazy sa zobrazia v zberači, hneď ako sa otvoria.',
   'collector.toastStarted': 'Spustených sťahovaní: {n}',
   'collector.toastStartBlocked': 'Plán pozastavuje front.',
   'collector.toastStartedLeft': 'Spustené: {n}, ponechané v zberači: {left}.',

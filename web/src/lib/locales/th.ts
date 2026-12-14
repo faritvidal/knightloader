@@ -147,6 +147,7 @@ export const th: Dict = {
   'collector.toastStaged': 'เตรียมลิงก์ {n} รายการแล้ว',
   'collector.toastSkipped': 'เตรียมลิงก์ {n} รายการ อีก {skipped} รายการมีอยู่แล้ว',
   'collector.toastNone': 'ไม่พบลิงก์ที่ใช้ได้',
+  'collector.opening': 'กำลังเปิดหน้าที่ได้รับการป้องกัน {n} หน้า ลิงก์จะปรากฏในตัวรวบรวมเมื่อเปิดหน้าแล้ว',
   'collector.toastStarted': 'เริ่มดาวน์โหลด {n} รายการแล้ว',
   'collector.toastStartBlocked': 'กำหนดการกำลังหยุดคิวไว้',
   'collector.toastStartedLeft': 'เริ่มแล้ว {n} รายการ เก็บไว้ในตัวรวบรวม {left} รายการ',

@@ -147,6 +147,7 @@ export const fa: Dict = {
   'collector.toastStaged': '{n} لینک آماده شد',
   'collector.toastSkipped': '{n} لینک آماده شد، {skipped} از قبل موجود بود',
   'collector.toastNone': 'لینک معتبری پیدا نشد',
+  'collector.opening': 'در حال باز کردن {n} صفحهٔ محافظت‌شده. لینک‌های آن‌ها پس از باز شدن در گردآورنده نمایش داده می‌شوند.',
   'collector.toastStarted': '{n} دانلود شروع شد',
   'collector.toastStartBlocked': 'یک زمان‌بندی صف را متوقف نگه داشته است.',
   'collector.toastStartedLeft': '{n} شروع شد، {left} در گردآور ماند.',

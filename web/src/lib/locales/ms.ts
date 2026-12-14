@@ -147,6 +147,7 @@ export const ms: Dict = {
   'collector.toastStaged': '{n} pautan disediakan',
   'collector.toastSkipped': '{n} pautan disediakan, {skipped} sudah ada',
   'collector.toastNone': 'Tiada pautan sah dijumpai',
+  'collector.opening': 'Membuka {n} halaman dilindungi. Pautannya muncul dalam pengumpul sebaik sahaja halaman dibuka.',
   'collector.toastStarted': '{n} muat turun dimulakan',
   'collector.toastStartBlocked': 'Jadual sedang menahan baris gilir.',
   'collector.toastStartedLeft': '{n} dimulakan, {left} dibiarkan dalam pengumpul.',

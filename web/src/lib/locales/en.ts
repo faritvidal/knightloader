@@ -179,6 +179,7 @@ export const en = {
   'collector.toastStaged': 'Staged {n} link(s)',
   'collector.toastSkipped': 'Staged {n} link(s), {skipped} already known',
   'collector.toastNone': 'No valid links found',
+  'collector.opening': 'Opening {n} protected page(s). Their links show up in the link collector once they are open.',
   'collector.toastStarted': 'Started {n} download(s)',
   'collector.toastStartHeld': '{n} link(s) were rejected and not started.',
   'collector.toastStartDisabled': '{n} links are disabled and were not started.',

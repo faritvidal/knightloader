@@ -147,6 +147,7 @@ export const is: Dict = {
   'collector.toastStaged': 'Geymdi {n} tengla',
   'collector.toastSkipped': 'Geymdi {n} tengla, {skipped} þegar þekktir',
   'collector.toastNone': 'Engir gildir tenglar fundust',
+  'collector.opening': 'Opna varðar síður: {n}. Tenglar þeirra birtast í safnaranum þegar þær eru opnar.',
   'collector.toastStarted': 'Ræsti {n} niðurhal',
   'collector.toastStartBlocked': 'Áætlun heldur biðröðinni stöðvaðri.',
   'collector.toastStartedLeft': 'Ræstir: {n}, bíða í safnaranum: {left}.',

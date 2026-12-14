@@ -284,6 +284,9 @@ func (a *App) addLinksFrom(urls []string, pkg string, origin core.Origin, batch 
 		// links arrive later. One pinned to a backend goes there as it is.
 		if !handedOver && batch.Resolver == "" && protector.Match(u) {
 			a.openProtected(u, pkg, batch.DownloadPassword)
+			if batch.opening != nil {
+				*batch.opening = append(*batch.opening, u)
+			}
 			continue
 		}
 		// A playlist becomes its videos rather than one task, and a link

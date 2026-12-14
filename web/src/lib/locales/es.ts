@@ -145,6 +145,7 @@ export const es: Dict = {
   'collector.toastStaged': '{n} enlace(s) preparado(s)',
   'collector.toastSkipped': '{n} enlace(s) preparado(s), {skipped} ya conocido(s)',
   'collector.toastNone': 'No se encontraron enlaces válidos',
+  'collector.opening': 'Abriendo {n} página(s) protegida(s). Sus enlaces aparecen en el recolector en cuanto se abren.',
   'collector.toastStarted': '{n} descarga(s) iniciada(s)',
   'collector.toastStartBlocked': 'Una programación mantiene la cola en pausa.',
   'collector.toastStartedLeft': '{n} iniciados, {left} dejados en el colector.',

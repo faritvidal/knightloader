@@ -1414,21 +1414,36 @@ export interface AddLinksOptions {
 }
 
 /**
- * addLinksWithOptions is addLinks plus the per-batch fields. An unusable
- * destination refuses the whole batch with an ApiError, which callers have to
- * show to whoever typed the path.
+ * What a batch of links came to: the rows it created, the rows already listed
+ * that its links were folded into, and the Filecrypt or Keeplinks pages the
+ * server opens in the background, whose links arrive later.
+ */
+export interface LinkReport {
+  tasks: Task[];
+  listed: Task[];
+  opening: string[];
+}
+
+/**
+ * addLinksWithOptions is addLinks plus the per-batch fields, answered with
+ * the whole report. An unusable destination refuses the whole batch with an
+ * ApiError, which callers have to show to whoever typed the path.
  */
 export async function addLinksWithOptions(
   links: string,
   opts: AddLinksOptions,
   base = '/api',
-): Promise<Task[]> {
+): Promise<LinkReport> {
   const r = await fetch(`${base}/links`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ links, ...opts }),
+    body: JSON.stringify({ links, ...opts, report: true }),
   });
-  return (await json<Task[]>(r)) ?? [];
+  const body = await json<Omit<LinkReport, 'opening'> & { opening?: string[] } | Task[]>(r);
+  // A peer on an older build answers with the bare list, or with a report
+  // that has no pages being opened.
+  if (Array.isArray(body)) return { tasks: body, listed: [], opening: [] };
+  return { ...body, opening: body.opening ?? [] };
 }
 
 /**

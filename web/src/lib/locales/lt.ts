@@ -147,6 +147,7 @@ export const lt: Dict = {
   'collector.toastStaged': 'Paruošta nuorodų: {n}',
   'collector.toastSkipped': 'Paruošta nuorodų: {n}, jau žinomų: {skipped}',
   'collector.toastNone': 'Tinkamų nuorodų nerasta',
+  'collector.opening': 'Atveriami apsaugoti puslapiai: {n}. Jų nuorodos atsiras rinktuve, kai puslapiai bus atverti.',
   'collector.toastStarted': 'Paleista atsisiuntimų: {n}',
   'collector.toastStartBlocked': 'Tvarkaraštis laiko eilę sustabdytą.',
   'collector.toastStartedLeft': 'Paleista: {n}, palikta rinktuve: {left}.',

@@ -149,6 +149,7 @@ export const no: Dict = {
   'collector.toastStaged': '{n} lenke(r) klargjort',
   'collector.toastSkipped': '{n} lenke(r) klargjort, {skipped} allerede kjent',
   'collector.toastNone': 'Fant ingen gyldige lenker',
+  'collector.opening': 'Åpner {n} beskyttet(e) side(r). Lenkene dukker opp i samleren når de er åpnet.',
   'collector.toastStarted': '{n} nedlasting(er) startet',
   'collector.toastStartBlocked': 'En tidsplan holder køen pauset.',
   'collector.toastStartedLeft': '{n} startet, {left} ble liggende i samleren.',

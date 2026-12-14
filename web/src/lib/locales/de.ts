@@ -162,6 +162,7 @@ export const de: Dict = {
   'collector.toastStaged': '{n} Link(s) gesammelt',
   'collector.toastSkipped': '{n} Link(s) gesammelt, {skipped} bereits bekannt',
   'collector.toastNone': 'Keine gültigen Links gefunden',
+  'collector.opening': '{n} geschützte Seite(n) werden geöffnet. Die Links darin erscheinen im Linksammler, sobald sie offen sind.',
   'collector.toastStarted': '{n} Download(s) gestartet',
   'collector.toastStartHeld': '{n} Link(s) wurden abgelehnt und nicht gestartet.',
   'collector.toastStartDisabled': '{n} Links sind deaktiviert und wurden nicht gestartet.',

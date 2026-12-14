@@ -149,6 +149,7 @@ export const ar: Dict = {
   'collector.toastStaged': 'تم تحضير {n} رابط',
   'collector.toastSkipped': 'تم تحضير {n} رابط، و{skipped} كانت معروفة',
   'collector.toastNone': 'لم يُعثر على روابط صالحة',
+  'collector.opening': 'جارٍ فتح {n} صفحة محمية. تظهر روابطها في المجمّع بعد فتحها.',
   'collector.toastStarted': 'تم بدء {n} تنزيل',
   'collector.toastStartBlocked': 'قائمة الانتظار متوقفة بموجب جدول زمني.',
   'collector.toastStartedLeft': 'بدأ {n}، و{left} بقيت في المُجمِّع.',

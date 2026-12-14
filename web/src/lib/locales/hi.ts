@@ -147,6 +147,7 @@ export const hi: Dict = {
   'collector.toastStaged': '{n} लिंक तैयार',
   'collector.toastSkipped': '{n} लिंक तैयार, {skipped} पहले से मौजूद',
   'collector.toastNone': 'कोई वैध लिंक नहीं मिला',
+  'collector.opening': '{n} सुरक्षित पेज खोले जा रहे हैं। खुलते ही उनके लिंक कलेक्टर में दिखेंगे।',
   'collector.toastStarted': '{n} डाउनलोड शुरू',
   'collector.toastStartBlocked': 'एक शेड्यूल कतार को रोके हुए है।',
   'collector.toastStartedLeft': 'शुरू हुए: {n}, कलेक्टर में छोड़े गए: {left}।',

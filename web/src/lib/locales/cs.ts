@@ -147,6 +147,7 @@ export const cs: Dict = {
   'collector.toastStaged': 'Připraveno odkazů: {n}',
   'collector.toastSkipped': 'Připraveno odkazů: {n}, již známých: {skipped}',
   'collector.toastNone': 'Nenalezen žádný platný odkaz',
+  'collector.opening': 'Otevírají se chráněné stránky: {n}. Jejich odkazy se objeví ve sběrači, jakmile se otevřou.',
   'collector.toastStarted': 'Spuštěno stahování: {n}',
   'collector.toastStartBlocked': 'Frontu pozastavuje plán.',
   'collector.toastStartedLeft': 'Spuštěno: {n}, ponecháno ve sběrači: {left}.',

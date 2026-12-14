@@ -76,6 +76,25 @@ func TestAPastedProtectorPageBecomesItsLinks(t *testing.T) {
 	}
 }
 
+func TestABatchNamesTheProtectorPagesItOpensInTheBackground(t *testing.T) {
+	a := newCrawlApp(t, false)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(keeplinksPage))
+	}))
+	t.Cleanup(srv.Close)
+	withProtector(a, siteAt{srv: srv})
+
+	page := "https://www.keeplinks.org/p16/5f1c2a3b4d5e6"
+	batch, err := a.AddLinkBatch([]string{page}, "", OriginPaste, LinkBatchOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(batch.Opening, []string{page}) || len(batch.Created) != 0 {
+		t.Errorf("opening %q, created %d, want the page opening and nothing created yet", batch.Opening, len(batch.Created))
+	}
+	waitFor(t, "the links behind the page", func() bool { return len(a.Tasks()) == 2 })
+}
+
 func TestAnUnreadableProtectorPageWithoutJDIsListedAsNotAdded(t *testing.T) {
 	a := newCrawlApp(t, false)
 	withProtector(a, siteAt{err: httpx.ErrBrowserCheck})

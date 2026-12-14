@@ -147,6 +147,7 @@ export const ro: Dict = {
   'collector.toastStaged': '{n} link(uri) pregătite',
   'collector.toastSkipped': '{n} link(uri) pregătite, {skipped} deja cunoscute',
   'collector.toastNone': 'Niciun link valid găsit',
+  'collector.opening': 'Se deschid paginile protejate: {n}. Linkurile apar în colector după ce paginile se deschid.',
   'collector.toastStarted': '{n} descărcare(i) pornite',
   'collector.toastStartBlocked': 'O programare ține coada pe pauză.',
   'collector.toastStartedLeft': 'Pornite: {n}, lăsate în colector: {left}.',

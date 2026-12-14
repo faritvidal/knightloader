@@ -143,6 +143,7 @@ export const pl: Dict = {
   'collector.toastStaged': 'Dodano {n} link(ów)',
   'collector.toastSkipped': 'Dodano {n} link(ów), {skipped} już znanych',
   'collector.toastNone': 'Nie znaleziono poprawnych linków',
+  'collector.opening': 'Otwieranie chronionych stron: {n}. Ich linki pojawią się w kolektorze, gdy strony zostaną otwarte.',
   'collector.toastStarted': 'Uruchomiono {n} pobrań',
   'collector.toastStartBlocked': 'Harmonogram wstrzymuje kolejkę.',
   'collector.toastStartedLeft': 'Uruchomiono: {n}, zostawione w kolektorze: {left}.',

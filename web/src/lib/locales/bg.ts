@@ -147,6 +147,7 @@ export const bg: Dict = {
   'collector.toastStaged': 'Добавени връзки: {n}',
   'collector.toastSkipped': 'Добавени връзки: {n}, вече познати: {skipped}',
   'collector.toastNone': 'Няма валидни връзки',
+  'collector.opening': 'Отварят се защитени страници: {n}. Връзките им се появяват в колектора, щом се отворят.',
   'collector.toastStarted': 'Стартирани изтегляния: {n}',
   'collector.toastStartBlocked': 'Опашката е спряна от график.',
   'collector.toastStartedLeft': 'Стартирани: {n}, оставени в колектора: {left}.',

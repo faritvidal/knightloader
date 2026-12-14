@@ -147,6 +147,7 @@ export const lv: Dict = {
   'collector.toastStaged': 'Sagatavotas {n} saites',
   'collector.toastSkipped': 'Sagatavotas {n} saites, {skipped} jau zināmas',
   'collector.toastNone': 'Nav atrasta neviena derīga saite',
+  'collector.opening': 'Tiek atvērtas aizsargātās lapas: {n}. To saites parādīsies kolektorā, tiklīdz lapas būs atvērtas.',
   'collector.toastStarted': 'Palaistas {n} lejupielādes',
   'collector.toastStartBlocked': 'Grafiks tur rindu apturētu.',
   'collector.toastStartedLeft': 'Sāktas: {n}, atstātas savācējā: {left}.',

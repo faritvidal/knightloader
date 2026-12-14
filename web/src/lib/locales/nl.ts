@@ -143,6 +143,7 @@ export const nl: Dict = {
   'collector.toastStaged': '{n} link(s) klaargezet',
   'collector.toastSkipped': '{n} link(s) klaargezet, {skipped} al bekend',
   'collector.toastNone': 'Geen geldige links gevonden',
+  'collector.opening': "{n} beveiligde pagina('s) worden geopend. De links verschijnen in de verzamelaar zodra ze open zijn.",
   'collector.toastStarted': '{n} download(s) gestart',
   'collector.toastStartBlocked': 'Een schema houdt de wachtrij gepauzeerd.',
   'collector.toastStartedLeft': '{n} gestart, {left} in de verzamelaar gelaten.',

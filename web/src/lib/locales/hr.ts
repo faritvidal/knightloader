@@ -147,6 +147,7 @@ export const hr: Dict = {
   'collector.toastStaged': 'Dodano poveznica: {n}',
   'collector.toastSkipped': 'Dodano poveznica: {n}, već poznatih: {skipped}',
   'collector.toastNone': 'Nema valjanih poveznica',
+  'collector.opening': 'Otvaraju se zaštićene stranice: {n}. Njihove poveznice pojavit će se u sakupljaču čim se otvore.',
   'collector.toastStarted': 'Pokrenuto preuzimanja: {n}',
   'collector.toastStartBlocked': 'Raspored zadržava red zaustavljenim.',
   'collector.toastStartedLeft': 'Pokrenuto: {n}, ostavljeno u sakupljaču: {left}.',

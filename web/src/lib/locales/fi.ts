@@ -147,6 +147,7 @@ export const fi: Dict = {
   'collector.toastStaged': 'Valmisteltu {n} linkkiä',
   'collector.toastSkipped': 'Valmisteltu {n} linkkiä, {skipped} jo tiedossa',
   'collector.toastNone': 'Kelvollisia linkkejä ei löytynyt',
+  'collector.opening': 'Avataan suojattuja sivuja: {n}. Niiden linkit näkyvät kokoajassa, kun sivut ovat auki.',
   'collector.toastStarted': 'Käynnistetty {n} latausta',
   'collector.toastStartBlocked': 'Aikataulu pitää jonon pysäytettynä.',
   'collector.toastStartedLeft': 'Käynnistetty: {n}, jätetty kerääjään: {left}.',

@@ -147,6 +147,7 @@ export const vi: Dict = {
   'collector.toastStaged': 'Đã chuẩn bị {n} liên kết',
   'collector.toastSkipped': 'Đã chuẩn bị {n} liên kết, {skipped} liên kết đã có',
   'collector.toastNone': 'Không tìm thấy liên kết hợp lệ',
+  'collector.opening': 'Đang mở {n} trang được bảo vệ. Liên kết sẽ hiện trong bộ thu thập khi trang đã mở.',
   'collector.toastStarted': 'Đã bắt đầu {n} lượt tải',
   'collector.toastStartBlocked': 'Một lịch trình đang giữ hàng đợi tạm dừng.',
   'collector.toastStartedLeft': 'Đã bắt đầu {n}, {left} vẫn ở trong bộ thu thập.',

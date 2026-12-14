@@ -149,6 +149,7 @@ export const he: Dict = {
   'collector.toastStaged': 'הוכנו {n} קישורים',
   'collector.toastSkipped': 'הוכנו {n} קישורים, {skipped} כבר היו מוכרים',
   'collector.toastNone': 'לא נמצאו קישורים תקינים',
+  'collector.opening': 'פותח {n} דפים מוגנים. הקישורים שלהם יופיעו באספן ברגע שייפתחו.',
   'collector.toastStarted': 'הותחלו {n} הורדות',
   'collector.toastStartBlocked': 'תזמון מחזיק את התור בהשהיה.',
   'collector.toastStartedLeft': 'הופעלו: {n}, נשארו באוסף: {left}.',

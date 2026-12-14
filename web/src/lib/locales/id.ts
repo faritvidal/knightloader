@@ -147,6 +147,7 @@ export const id: Dict = {
   'collector.toastStaged': '{n} tautan disiapkan',
   'collector.toastSkipped': '{n} tautan disiapkan, {skipped} sudah ada',
   'collector.toastNone': 'Tidak ada tautan valid',
+  'collector.opening': 'Membuka {n} halaman terlindungi. Tautannya muncul di pengumpul setelah halaman terbuka.',
   'collector.toastStarted': '{n} unduhan dimulai',
   'collector.toastStartBlocked': 'Jadwal sedang menahan antrean.',
   'collector.toastStartedLeft': '{n} dimulai, {left} dibiarkan di pengumpul.',

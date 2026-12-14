@@ -383,6 +383,7 @@ export const eu: Dict = {
   'share.added': '{name}(e)ko biltzailera gehitu da.',
   'share.addedCount': '{n} esteka gehitu dira {name}(e)ko biltzailera.',
   'share.none': 'Ez da ezer gehitu. Partekatutakoak ez zuen esteka berririk.',
+  'share.opening': '{name}(e)ra bidalia. Orri babestua irekitzen ari da, eta estekak biltzailean agertuko dira ireki bezain laster.',
   'share.fileUnreadable': 'Ez da ezer gehitu. Partekatutako fitxategiak ez du estekarik, edo KnightLoader-ek ezin izan du irakurri.',
   'share.failed': 'Ezin izan da gehitu: {error}',
   'share.noConnection': 'Konektatu instantzia bat lehenik, eta partekatu berriro.',

@@ -147,6 +147,7 @@ export const sr: Dict = {
   'collector.toastStaged': 'Припремљено {n} линк(ова)',
   'collector.toastSkipped': 'Припремљено {n} линк(ова), {skipped} већ познато',
   'collector.toastNone': 'Нема исправних линкова',
+  'collector.opening': 'Отварају се заштићене странице: {n}. Њихови линкови ће се појавити у сакупљачу чим се отворе.',
   'collector.toastStarted': 'Покренуто {n} преузимања',
   'collector.toastStartBlocked': 'Распоред држи ред заустављеним.',
   'collector.toastStartedLeft': 'Покренуто: {n}, остављено у сакупљачу: {left}.',

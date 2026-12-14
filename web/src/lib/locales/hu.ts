@@ -147,6 +147,7 @@ export const hu: Dict = {
   'collector.toastStaged': '{n} hivatkozás előkészítve',
   'collector.toastSkipped': '{n} hivatkozás előkészítve, {skipped} már ismert volt',
   'collector.toastNone': 'Nem található érvényes hivatkozás',
+  'collector.opening': '{n} védett oldal megnyitása folyamatban. A hivatkozásaik megjelennek a gyűjtőben, amint megnyíltak.',
   'collector.toastStarted': '{n} letöltés elindítva',
   'collector.toastStartBlocked': 'Egy ütemezés tartja szünetben a sort.',
   'collector.toastStartedLeft': '{n} elindítva, {left} a gyűjtőben maradt.',

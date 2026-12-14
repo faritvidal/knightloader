@@ -143,6 +143,7 @@ export const ru: Dict = {
   'collector.toastStaged': 'Подготовлено ссылок: {n}',
   'collector.toastSkipped': 'Подготовлено ссылок: {n}, уже известно: {skipped}',
   'collector.toastNone': 'Подходящих ссылок не найдено',
+  'collector.opening': 'Открываются защищённые страницы: {n}. Их ссылки появятся в сборщике, как только страницы откроются.',
   'collector.toastStarted': 'Запущено загрузок: {n}',
   'collector.toastStartBlocked': 'Расписание удерживает очередь остановленной.',
   'collector.toastStartedLeft': 'Запущено: {n}, оставлено в сборщике: {left}.',

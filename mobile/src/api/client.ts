@@ -136,16 +136,29 @@ export async function addLinks(conn: ServerConnection, links: string[], base = '
   });
 }
 
+/**
+ * What a share came to: the rows it created, and the Filecrypt or Keeplinks
+ * pages the instance opens in the background, whose links arrive later.
+ */
+export interface SharedResult {
+  tasks: Task[];
+  opening: string[];
+}
+
 // addSharedText stages what another app shared, as the web UI's quick-add page
 // does: the server picks the links out of the text, and a title the sharing
 // app sent names the package. The share sheet takes text and text files only:
 // a container or a .torrent is picked on the Add links screen
 // (api/fileIntake.ts).
-export async function addSharedText(conn: ServerConnection, text: string, title?: string): Promise<Task[]> {
-  return request<Task[]>(conn, '/api', '/links', {
+export async function addSharedText(conn: ServerConnection, text: string, title?: string): Promise<SharedResult> {
+  const body = await request<{ tasks: Task[]; opening?: string[] } | Task[]>(conn, '/api', '/links', {
     method: 'POST',
-    body: JSON.stringify({ links: text, package: title || undefined }),
+    body: JSON.stringify({ links: text, package: title || undefined, report: true }),
   });
+  // An instance on an older build answers with the bare list, or with a
+  // report that has no pages being opened.
+  if (Array.isArray(body)) return { tasks: body, opening: [] };
+  return { tasks: body.tasks, opening: body.opening ?? [] };
 }
 
 export async function setTasksEnabled(conn: ServerConnection, ids: string[], enabled: boolean, base = '/api'): Promise<void> {

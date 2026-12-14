@@ -147,6 +147,7 @@ export const sv: Dict = {
   'collector.toastStaged': '{n} länk(ar) förberedda',
   'collector.toastSkipped': '{n} länk(ar) förberedda, {skipped} redan kända',
   'collector.toastNone': 'Inga giltiga länkar hittades',
+  'collector.opening': 'Öppnar skyddade sidor: {n}. Länkarna visas i samlaren när sidorna är öppna.',
   'collector.toastStarted': '{n} nedladdning(ar) startade',
   'collector.toastStartBlocked': 'Ett schema håller kön pausad.',
   'collector.toastStartedLeft': '{n} startade, {left} ligger kvar i samlaren.',

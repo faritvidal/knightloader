@@ -147,6 +147,7 @@ export const ko: Dict = {
   'collector.toastStaged': '링크 {n}개를 준비했습니다',
   'collector.toastSkipped': '링크 {n}개를 준비했습니다. {skipped}개는 이미 있었습니다',
   'collector.toastNone': '유효한 링크를 찾지 못했습니다',
+  'collector.opening': '보호된 페이지 {n}개를 여는 중입니다. 열리면 링크가 수집함에 표시됩니다.',
   'collector.toastStarted': '다운로드 {n}개를 시작했습니다',
   'collector.toastStartBlocked': '일정이 대기열을 멈춰 두고 있습니다.',
   'collector.toastStartedLeft': '{n}개 시작, {left}개는 수집함에 남김.',

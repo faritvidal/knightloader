@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { addLinks, uploadContainer } from '../lib/api';
+import { addLinksWithOptions, uploadContainer } from '../lib/api';
 import { containerRefusal, isEditableTarget, message, stagedReport } from '../lib/intake';
 import { readUIState } from '../lib/uistate';
 import { useClipboardPopup, useClipboardWatch, useClipboardWatchTarget } from '../lib/useClipboardWatch';
@@ -39,7 +39,8 @@ export function GlobalIntake() {
       const links = text.trim();
       if (!links) return;
       try {
-        const { text, tone } = stagedReport(t, await addLinks(links, ''));
+        const { tasks, opening } = await addLinksWithOptions(links, { package: '' });
+        const { text, tone } = stagedReport(t, tasks, tasks.length + opening.length, opening.length);
         toast(text, tone);
       } catch (e) {
         toast(t('list.failed', { error: message(e) }), 'fail');
