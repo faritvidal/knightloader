@@ -79,6 +79,8 @@ import IconBadge, {
   ZipMark,
 } from '../components/IconBadge';
 import { InfoTip } from '../components/InfoTip';
+import { KnightAppLock } from '../../modules/app-lock';
+import { setAppLock, useAppLockSetting } from '../lock/lockSetting';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { AccentChoice, ToneChoice } from '../components/HueChoice';
 import { CryptoDonate } from '../components/CryptoDonate';
@@ -366,6 +368,9 @@ export default function SettingsScreen({
   const { style: paletteZitterStil, shake: paletteZittern } = useShake();
   /** OLED refuses while Light is chosen: there is no dark to put on black. */
   const { style: oledZitterStil, shake: oledZittern } = useShake();
+  const { style: lockZitterStil, shake: lockZittern } = useShake();
+  const appLock = useAppLockSetting();
+  const lockRefused = KnightAppLock?.hasDeviceLock() ? undefined : t('settings.appLockNone');
   const oledRefused =
     overridden.theme && !dark
       ? t('settings.oledLight', {
@@ -496,6 +501,31 @@ export default function SettingsScreen({
             <InfoTip text={t('settings.deviceKeyHint')} />
           </View>
         )}
+        <GlimRow
+          label={t('settings.appLock')}
+          info={t('settings.appLockHint')}
+          sub={lockRefused}
+          control={
+            <Animated.View style={lockZitterStil}>
+              <GlimToggle
+                value={appLock.enabled}
+                label={t('settings.appLock')}
+                refused={lockRefused}
+                onRefuse={lockZittern}
+                onChange={(on) => {
+                  if (!on) {
+                    setAppLock(false);
+                    return;
+                  }
+                  // Asked before it is switched on, so it cannot lock anybody out.
+                  KnightAppLock?.confirm(t('lock.title'), t('lock.detail'))
+                    .then((ok) => ok && setAppLock(true))
+                    .catch(() => {});
+                }}
+              />
+            </Animated.View>
+          }
+        />
       </NotchCard>
 
       <NotchCard title={t('settings.appearance')} hue={1}>
