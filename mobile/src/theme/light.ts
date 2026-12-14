@@ -23,8 +23,8 @@ export function raisedShadow(light: Light, dark: boolean): string {
       ? 'inset 0 1px 0 0 rgba(255, 255, 255, 0.1)'
       : 'inset 0 1px 0 0 rgba(255, 255, 255, 0.9)';
   const lift = dark
-    ? '0 0 0 1px rgba(0, 0, 0, 0.35), 0 1px 2px rgba(0, 0, 0, 0.4), 0 6px 20px -8px rgba(0, 0, 0, 0.7)'
-    : '0 0 0 1px rgba(0, 0, 0, 0.045), 0 1px 2px rgba(0, 0, 0, 0.05), 0 6px 20px -8px rgba(0, 0, 0, 0.12)';
+    ? '0 1px 2px rgba(0, 0, 0, 0.4), 0 6px 20px -8px rgba(0, 0, 0, 0.7)'
+    : '0 1px 2px rgba(0, 0, 0, 0.05), 0 6px 20px -8px rgba(0, 0, 0, 0.12)';
   return `${edge}, ${lift}`;
 }
 
