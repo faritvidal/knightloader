@@ -132,7 +132,7 @@ func (a *App) SearchIndexers(ctx context.Context, q newznab.Query) IndexerSearch
 }
 
 // ErrResultGone is an id no search of the last hour found.
-var ErrResultGone = errors.New("this result is no longer known; search again")
+var ErrResultGone = errors.New("this result is no longer known, so search again")
 
 // AddIndexerResult fetches the .nzb of the result id and queues it for the
 // first Usenet account that takes it, as an uploaded .nzb is. It returns the

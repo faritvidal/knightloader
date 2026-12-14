@@ -20,7 +20,7 @@ describe('indexer search', () => {
 
   it('words each failure code with the indexer and its reason', () => {
     expect(failureText(t, { indexer: 'Geek', code: 'refused', detail: 'Incorrect user credentials' })).toBe(
-      'Geek refused: Incorrect user credentials',
+      'Geek refused the request: Incorrect user credentials',
     );
     expect(failureText(t, { indexer: 'Geek', code: 'timeout' })).toBe('Geek did not answer in time');
     expect(failureText(t, { indexer: 'Geek', code: 'somethingNew', detail: 'x' })).toContain('Geek');
@@ -30,7 +30,7 @@ describe('indexer search', () => {
     expect(addRefusal(t, refused('resultGone'))).toBe(en['indexerSearch.gone']);
     expect(addRefusal(t, refused('noUsenet'))).toBe(en['container.noUsenet']);
     expect(addRefusal(t, refused('indexer.notNzb', { indexer: 'Geek', detail: '' }))).toBe(
-      'Geek handed over something that is not an .nzb',
+      'Geek sent something that is not an .nzb file',
     );
     expect(addRefusal(t, new Error('plain'))).toBe('plain');
   });

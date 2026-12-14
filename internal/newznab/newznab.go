@@ -90,13 +90,13 @@ func (e *Error) Error() string {
 	case CodeTimeout:
 		return e.Indexer + " did not answer in time"
 	case CodeRefused:
-		return fmt.Sprintf("%s refused: %s", e.Indexer, e.Detail)
+		return fmt.Sprintf("%s refused the request: %s", e.Indexer, e.Detail)
 	case CodeStatus:
-		return fmt.Sprintf("%s answered %s", e.Indexer, e.Detail)
+		return fmt.Sprintf("%s answered with %s", e.Indexer, e.Detail)
 	case CodeNotNZB:
-		return e.Indexer + " handed over something that is not an .nzb"
+		return e.Indexer + " sent something that is not an .nzb file"
 	}
-	return e.Indexer + " answered with something that is not a Newznab feed"
+	return e.Indexer + " did not answer like a Newznab indexer"
 }
 
 // Failure is an indexer a search could not ask, as a client shows it.
