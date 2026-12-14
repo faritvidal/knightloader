@@ -32,8 +32,7 @@ const PLOT_H = H - PAD_T - PAD_B;
 // Keeps twelve monthly bars from turning into slabs.
 const BAR_MAX = 46;
 
-// The corner of a bar's segment, and the gap that keeps two apart.
-const CORNER = 10;
+// The gap that keeps two segments of a bar apart.
 const GAP = 3;
 
 // Two colours closer than this in OKLab read as one band.
@@ -130,7 +129,6 @@ export function VolumeGraph({
                 const top = y(floor);
                 const h = Math.max(1, bottom - top - (si > 0 ? GAP : 0));
                 const x = barX(i);
-                const rx = Math.min(CORNER, barW * 0.3, h / 2);
                 const style = { '--band': band(si) } as CSSProperties;
                 return (
                   <g key={s.id} className="kl-bar-rise">
@@ -139,11 +137,10 @@ export function VolumeGraph({
                       y={top}
                       width={barW}
                       height={h}
-                      rx={rx}
                       data-band={s.id}
                       style={{ ...style, fill: 'color-mix(in oklab, var(--band) 76%, black)' }}
                     />
-                    <path d={litHalf(x, top, barW, h, rx)} style={{ ...style, fill: 'var(--band)' }} />
+                    <path d={litHalf(x, top, barW, h, 0)} style={{ ...style, fill: 'var(--band)' }} />
                   </g>
                 );
               })}
