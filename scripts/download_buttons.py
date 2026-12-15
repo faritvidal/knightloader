@@ -5,6 +5,9 @@ their order, the colours and the words are the generator's, the same in every
 repository.
 """
 
+import json
+from urllib.parse import quote
+
 REPO = "knightloader"
 RELEASE = "https://github.com/junkerderprovinz/knightloader/releases/latest/download/"
 CHROME_WEB_STORE = "https://chromewebstore.google.com/detail/knightloader/elofnnhhimbaeknbmncmlhhfkbncdpdf"
@@ -38,6 +41,12 @@ BUTTONS = {
     # address goes here once it exists.
     "google-play": None,
     "f-droid": "https://f-droid.org/packages/knightloader.halleluja.design/",
+    "obtainium": "https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/" + quote(json.dumps({
+        "id": "knightloader.halleluja.design",
+        "url": "https://github.com/junkerderprovinz/knightloader",
+        "author": "junkerderprovinz",
+        "name": "KnightLoader",
+    }, separators=(",", ":")), safe=""),
     "apk": RELEASE + "knightloader-android.apk",
     # Brave, Opera and Vivaldi install from the Chrome Web Store, so their
     # buttons lead to Chrome's listing. Edge has a listing of its own.
