@@ -39,9 +39,9 @@ Hosters, debrid services, torrents, Usenet, videos and streams: one download man
 > [!IMPORTANT]
 > **Android testers wanted.** Google Play only lists an app from a new developer account after at least 12 testers have kept it installed for 14 days. If you have an Android phone:
 >
-> 1. Open the [tester group](https://groups.google.com/g/arrowloop-testers), sign in with the Google account your phone uses and click **Join group**.
+> 1. Open the [tester group](https://groups.google.com/g/arrowloop-testers/about), sign in with the Google account your phone uses and click **Join group**.
 > 2. Open the [test page](https://play.google.com/apps/testing/knightloader.halleluja.design) and tap **Become a tester**.
-> 3. Install KnightLoader from Google Play and use it for 14 days, for example by pairing it with your KnightLoader instance and adding a download. Tell me what goes wrong or what you would change, as an [issue](https://github.com/junkerderprovinz/knightloader/issues) or in the group.
+> 3. Install KnightLoader from Google Play and use it for 14 days: pair it with your own KnightLoader instance, or with the test instance from the group's pinned post, and add a download. Tell me what goes wrong or what you would change, as an [issue](https://github.com/junkerderprovinz/knightloader/issues) or in the group.
 
 <!-- docs-button: written by scripts/gen_download_buttons.py -->
 <p align="center">
