@@ -2,6 +2,7 @@ package xfs
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -303,7 +304,38 @@ func (c *Client) step(ctx context.Context, s *Session, pg page, body, pageURL st
 	if err := s.picture(ctx, p.Captcha); err != nil {
 		return nil, err
 	}
+	if c.site.StartCountdown != "" && p.form.Op == "download1" && p.Countdown > 0 {
+		if err := s.startCountdown(ctx, pageURL, p.form); err != nil {
+			return nil, err
+		}
+	}
 	return p, nil
+}
+
+// startCountdown reads the site's StartCountdown from the free page at
+// pageURL and puts the fields its answer names into f.
+func (s *Session) startCountdown(ctx context.Context, pageURL string, f *Form) error {
+	u, err := url.Parse(pageURL)
+	if err == nil {
+		u, err = u.Parse(s.c.site.StartCountdown)
+	}
+	if err != nil {
+		return err
+	}
+	r, err := s.do(ctx, http.MethodGet, u.String(), nil, pageURL)
+	if err != nil {
+		return err
+	}
+	var fields map[string]any
+	if r.status != http.StatusOK || json.Unmarshal([]byte(r.body), &fields) != nil {
+		return fmt.Errorf("the site did not start the countdown (%d)", r.status)
+	}
+	for name, value := range fields {
+		if f.Fields.Has(name) {
+			f.Fields.Set(name, fmt.Sprint(value))
+		}
+	}
+	return nil
 }
 
 // picture reads the picture of an image captcha into it. Any other check

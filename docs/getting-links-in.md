@@ -899,6 +899,8 @@ else works as for ddownload.
 | UsersDrive | `usersdrive.com` | The file page counts down and asks for a Turnstile captcha straight away. Two connections, free or premium. |
 | UbiqFile | `ubiqfile.com` | Videos are kept for premium accounts. |
 | Filedot | `filedot.sc`, `filedot.to`, `filedot.xyz`, `filedot.st`, `filedot.top` | The file page shows no size, so the link collector shows the name only. |
+| Hexload | `hexload.com`, `hexupload.net`, `hexupload.com` | The second form counts down half a minute and asks for a Turnstile captcha. The sign-in asks for one too. One connection, free or premium. |
+| Uploady | `uploady.io`, `uploady.to` | A free download counts down two minutes on the file page, then the second form asks for an hCaptcha. A free download cannot resume. One connection, free or premium. |
 
 ## Pixeldrain
 

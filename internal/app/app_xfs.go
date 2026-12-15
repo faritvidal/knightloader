@@ -31,6 +31,7 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/resolver/filespace"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/filestoreme"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/filextras"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/hexload"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/isracloud"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/katfile"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/rapidrar"
@@ -38,6 +39,7 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/resolver/terabytez"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/ubiqfile"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/uploadrar"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/uploady"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/usersdrive"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/worldfiles"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/xfs"
@@ -48,7 +50,7 @@ import (
 var xfsSites = []*xfs.Site{
 	ddownload.Site, katfile.Site, clicknupload.Site, filespace.Site, uploadrar.Site, sendnow.Site,
 	isracloud.Site, dailyuploads.Site, fileal.Site, rapidrar.Site, filestoreme.Site, filextras.Site,
-	terabytez.Site, worldfiles.Site, usersdrive.Site, ubiqfile.Site, filedot.Site,
+	terabytez.Site, worldfiles.Site, usersdrive.Site, ubiqfile.Site, filedot.Site, hexload.Site, uploady.Site,
 }
 
 // hosterSessionService is the accounts.Store service a hoster client's

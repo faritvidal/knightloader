@@ -52,6 +52,11 @@ type Site struct {
 	// DailyTraffic is what a premium plan gets per day, in bytes, when the
 	// account page does not say. 0 is not known.
 	DailyTraffic int64
+	// StartCountdown is a query, such as "?start_countdown=1", that a site
+	// wants read from the free page before its countdown counts. The JSON
+	// answer carries new values for fields of the form, such as the token the
+	// site checks the wait against.
+	StartCountdown string
 	// Patterns are the site's own patterns. A field left nil is the
 	// script's, from Classic.
 	Patterns Patterns

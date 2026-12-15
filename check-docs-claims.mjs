@@ -438,6 +438,8 @@ const RESOLVER_NAMES = {
   usersdrive: 'UsersDrive',
   ubiqfile: 'UbiqFile',
   filedot: 'Filedot',
+  hexload: 'Hexload',
+  uploady: 'Uploady',
   pixeldrain: 'Pixeldrain',
   googledrive: 'Google Drive',
   dropbox: 'Dropbox',

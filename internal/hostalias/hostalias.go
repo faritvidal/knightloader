@@ -77,6 +77,11 @@ var canonical = map[string]string{
 	"filedot.st":  "filedot.sc",
 	"filedot.top": "filedot.sc",
 
+	"hexupload.net": "hexload.com",
+	"hexupload.com": "hexload.com",
+
+	"uploady.to": "uploady.io",
+
 	"nitro.download": "nitroflare.com",
 	"nitroflare.net": "nitroflare.com",
 

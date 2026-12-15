@@ -547,6 +547,10 @@ func TestEveryXFSHosterIsSignedInByKnightLoaderUnderEachOfItsDomains(t *testing.
 		"ubiqfile.com":     "ubiqfile",
 		"filedot.to":       "filedot",
 		"www.filedot.sc":   "filedot",
+		"hexload.com":      "hexload",
+		"hexupload.net":    "hexload",
+		"uploady.io":       "uploady",
+		"uploady.to":       "uploady",
 	} {
 		site := xfsSiteFor(host)
 		if site == nil || site.ID != id {
@@ -557,7 +561,7 @@ func TestEveryXFSHosterIsSignedInByKnightLoaderUnderEachOfItsDomains(t *testing.
 			t.Errorf("a %s login would go to JDownloader", host)
 		}
 	}
-	for _, host := range []string{"filestore.to", "dailyuploads.cc", "rapidrar.xyz", "isracloud.com"} {
+	for _, host := range []string{"filestore.to", "dailyuploads.cc", "rapidrar.xyz", "isracloud.com", "uploadydl.com", "prefiles.com", "hotlink.cc"} {
 		if site := xfsSiteFor(host); site != nil {
 			t.Errorf("xfsSiteFor(%q) = %s, want none", host, site.ID)
 		}

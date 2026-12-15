@@ -1,6 +1,7 @@
 package xfs
 
 import (
+	"encoding/base64"
 	"html"
 	"maps"
 	"math"
@@ -112,9 +113,23 @@ func readPage(body string, p Patterns) page {
 	// A page that still holds a download form has not handed the file out,
 	// so a link on it is an advert.
 	if m := first(p.Link, body); m != nil && pg.downloadForm(false) == nil {
-		pg.link = html.UnescapeString(m[1])
+		pg.link = plainLink(html.UnescapeString(m[1]))
 	}
 	return pg
+}
+
+// plainLink decodes a download link that a page hands its script in base64,
+// known by the "aHR0c" that "http" turns into. Any other link comes back as
+// it is.
+func plainLink(s string) string {
+	if !strings.HasPrefix(s, "aHR0c") {
+		return s
+	}
+	b, err := base64.StdEncoding.DecodeString(s)
+	if err != nil {
+		return ""
+	}
+	return string(b)
 }
 
 func readForm(tag, inner string) Form {
