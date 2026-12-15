@@ -262,60 +262,73 @@ function restFilter(rest, theme) {
   return '';
 }
 
-// sized gives an icon its size at the README's 18 pixels, as GitHub scales a
-// picture by its own size and one without any stands 300 pixels wide.
-function sized(svg) {
-  const open = svg.match(/<svg\b[^>]*>/)[0];
-  const [, , w, h] = open.match(/viewBox="([^"]+)"/)[1].trim().split(/[\s,]+/).map(Number);
-  const attrs = open.replace(/\s(?:width|height)="[^"]*"/g, '').replace('<svg', `<svg width="${+((18 * w) / h).toFixed(2)}" height="18"`);
-  return svg.replace(open, attrs);
-}
+// Helvetica's advance widths in thousandths of an em, which Arial shares.
+// A name's text is stretched to the width they give, so it fits its picture
+// in whichever sans-serif the reader's browser has.
+const WIDTHS = {
+  ' ': 278, '.': 278, '-': 333, 0: 556, 1: 556, 2: 556, 3: 556, 4: 556, 5: 556, 6: 556, 7: 556, 8: 556, 9: 556,
+  a: 556, b: 556, c: 500, d: 556, e: 556, f: 278, g: 556, h: 556, i: 222, j: 222, k: 500, l: 222, m: 833,
+  n: 556, o: 556, p: 556, q: 556, r: 333, s: 500, t: 278, u: 556, v: 500, w: 722, x: 500, y: 500, z: 500,
+  A: 667, B: 667, C: 722, D: 722, E: 667, F: 611, G: 778, H: 722, I: 278, J: 500, K: 667, L: 556, M: 833,
+  N: 722, O: 778, P: 667, Q: 778, R: 722, S: 667, T: 611, U: 722, V: 667, W: 944, X: 667, Y: 667, Z: 611,
+};
+// A wordmark stands lower than a symbol, so its letters come out near the name's size.
+const ITEM_H = 20, LOGO_H = 18, WORD_H = 14, NAME = 15, GAP = 5;
+const round = (n) => +n.toFixed(2);
 
-// icon is an entry's small logo for one theme, as an SVG document of its own.
-function icon(e, theme) {
+// logo is an entry's logo for one theme, as an SVG document of its own.
+function logo(e, theme) {
   const l = e.logo;
   if (!l) {
-    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20"><rect width="20" height="20" rx="4" fill="hsl(${monogramHue(e.name)} 60% 50%)" fill-opacity="0.22"/><text x="10" y="14.5" text-anchor="middle" font-family="sans-serif" font-size="12" font-weight="600" fill="${README_TEXT[theme]}">${html(e.name[0].toUpperCase())}</text></svg>\n`;
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20"><rect width="20" height="20" rx="4" fill="hsl(${monogramHue(e.name)} 60% 50%)" fill-opacity="0.22"/><text x="10" y="14.5" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="600" fill="${README_TEXT[theme]}">${html(e.name[0].toUpperCase())}</text></svg>`;
   }
-  if (l.kind === 'svg') return `${resolveColours(l.svg, theme)}\n`;
+  if (l.kind === 'svg') return resolveColours(l.svg, theme);
   const bytes = readFileSync(join(ROOT, l.path));
   if (l.path.endsWith('.svg')) return bytes.toString('utf8').replace(/\r\n/g, '\n');
   const [w, h] = [bytes.readUInt32BE(16), bytes.readUInt32BE(20)];
   const filter = restFilter(l.rest, theme);
   const defs = filter ? `<defs><filter id="rest" color-interpolation-filters="sRGB">${filter}</filter></defs>` : '';
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}">${defs}<image width="${w}" height="${h}"${filter ? ' filter="url(#rest)"' : ''} href="data:image/png;base64,${bytes.toString('base64')}"/></svg>\n`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}">${defs}<image width="${w}" height="${h}"${filter ? ' filter="url(#rest)"' : ''} href="data:image/png;base64,${bytes.toString('base64')}"/></svg>`;
 }
 
-/** readmeIcons is every small logo the README's list shows, a dark one only where it differs. */
+// item is one entry of the README's list as a single picture: its logo and,
+// unless the logo writes the name out, the name beside it. As one picture the
+// two stay on one line, where a paragraph would break between a logo and its
+// name.
+function item(e, theme) {
+  const svg = logo(e, theme).replace(/<\?xml[^>]*\?>\s*/, '');
+  const open = svg.match(/<svg\b[^>]*>/)[0];
+  const [, , vw, vh] = open.match(/viewBox="([^"]+)"/)[1].trim().split(/[\s,]+/).map(Number);
+  const lh = e.logo?.wordmark ? WORD_H : LOGO_H;
+  const lw = round((lh * vw) / vh);
+  const inner = svg.replace(open, open.replace(/\s(?:x|y|width|height|xmlns(?::\w+)?)="[^"]*"/g, '').replace('<svg', `<svg x="0" y="${(ITEM_H - lh) / 2}" width="${lw}" height="${lh}"`));
+  let w = lw, name = '';
+  if (!e.logo?.wordmark) {
+    const tw = round(([...e.name].reduce((sum, c) => sum + (WIDTHS[c] ?? 556), 0) * NAME) / 1000);
+    name = `<text x="${round(lw + GAP)}" y="15" textLength="${tw}" lengthAdjust="spacingAndGlyphs" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="${NAME}" fill="${README_TEXT[theme]}">${html(e.name)}</text>`;
+    w = round(lw + GAP + tw + 1);
+  }
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${ITEM_H}" viewBox="0 0 ${w} ${ITEM_H}">${inner}${name}</svg>\n`;
+}
+
+/** readmeIcons is every picture the README's list shows, in a light and a dark one. */
 export function readmeIcons(list) {
   const files = [];
   for (const e of [...list.hosters, ...list.debrid]) {
-    const light = sized(icon(e, 'light'));
-    const dark = sized(icon(e, 'dark'));
     e.icon = `${OUT.icons}/${e.id}.svg`;
-    e.iconDark = dark === light ? null : `${OUT.icons}/${e.id}-dark.svg`;
-    files.push({ rel: e.icon, content: light });
-    if (e.iconDark) files.push({ rel: e.iconDark, content: dark });
+    e.iconDark = `${OUT.icons}/${e.id}-dark.svg`;
+    files.push({ rel: e.icon, content: item(e, 'light') }, { rel: e.iconDark, content: item(e, 'dark') });
   }
   return files;
 }
 
-/** readmeList is the README's list of both, each name behind its small logo, between its markers. */
+/** readmeList is the README's list of both, each entry a small picture of its logo and name, between its markers. */
 export function readmeList(list) {
   readmeIcons(list);
-  // A wordmark already says the name, so it stands alone. A table keeps a logo
-  // and its name on one line, which a paragraph would break between them.
-  const cell = (e) => {
-    const img = `<img src="${e.icon}" height="18" alt="${e.logo?.wordmark ? html(e.name) : ''}">`;
-    const pic = e.iconDark ? `<picture><source media="(prefers-color-scheme: dark)" srcset="${e.iconDark}">${img}</picture>` : img;
-    return `<td>${e.logo?.wordmark ? pic : `${pic}&nbsp;${html(e.name)}`}</td>`;
-  };
-  const table = (title, entries) => {
-    const rows = [];
-    for (let i = 0; i < entries.length; i += 4) rows.push(`<tr>${entries.slice(i, i + 4).map(cell).join('')}</tr>`);
-    return [`<table><tr><th colspan="4" align="left">${title}</th></tr>`, ...rows, '</table>'];
-  };
-  return [README_START, ...table('Hosters', list.hosters), '', ...table('Debrid services', list.debrid), README_END].join('\n');
+  const pic = (e) =>
+    `<picture><source media="(prefers-color-scheme: dark)" srcset="${e.iconDark}"><img src="${e.icon}" height="${ITEM_H}" alt="${html(e.name)}"></picture>`;
+  const names = (entries) => entries.map(pic).join(' &ensp; ');
+  return [README_START, `**Hosters:** ${names(list.hosters)}`, '', `**Debrid services:** ${names(list.debrid)}`, README_END].join('\n');
 }
 
 /** readmeBlock is the list as README.md has it, or null without its markers. */
