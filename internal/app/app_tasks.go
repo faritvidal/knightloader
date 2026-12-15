@@ -495,7 +495,10 @@ func (a *App) askOwnClients(links []checkedLink, count bool) []checkedLink {
 func (a *App) ownClientFor(own []*ownHoster, rawurl string) (string, resolver.Inspector) {
 	for _, h := range own {
 		if _, ok := h.normalize(rawurl); ok {
-			return h.id, h.res
+			if client, ok := h.res.(resolver.Inspector); ok {
+				return h.id, client
+			}
+			return "", nil
 		}
 	}
 	for _, res := range a.Registry.All(rawurl) {

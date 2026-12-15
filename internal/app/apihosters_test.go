@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/junkerderprovinz/knightloader/internal/core"
+	"github.com/junkerderprovinz/knightloader/internal/filehost"
 	"github.com/junkerderprovinz/knightloader/internal/hosterauth"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/debrid"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/jd"
@@ -92,12 +93,22 @@ func TestAYandexDiskFolderOpensIntoItsFilesOnTheOwnClientAheadOfJD(t *testing.T)
 }
 
 func TestTheNewHosterLoginsStayWithKnightLoaderUnderEveryDomain(t *testing.T) {
+	var curated filehost.List
 	for _, host := range []string{"webshare.cz", "alfafile.net", "dfiles.com", "depositfiles.com", "depositfiles.org", "dfiles.eu", "icerbox.com"} {
 		if !ownLogin(host) {
 			t.Errorf("a login for %s goes to JD", host)
 		}
-		if !hosterauth.Curated(host) {
+		if !curated.Hoster(host) {
 			t.Errorf("%s is missing from the login picker while JD is away", host)
 		}
+	}
+}
+
+// A hoster whose own client cannot check links leaves them to JD's plugin,
+// which names them in the collector.
+func TestAnOwnHosterThatCannotCheckLeavesItsLinksToJD(t *testing.T) {
+	own := []*ownHoster{{id: "plaintest", normalize: func(raw string) (string, bool) { return raw, true }, res: plainResolver{}}}
+	if id, client := (&App{}).ownClientFor(own, "https://plain.example/f"); client != nil || id != "" {
+		t.Errorf("the link went to %q", id)
 	}
 }
