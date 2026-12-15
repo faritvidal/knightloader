@@ -6,7 +6,9 @@ package app
 
 import (
 	"slices"
+	"time"
 
+	"github.com/junkerderprovinz/knightloader/internal/accounts"
 	"github.com/junkerderprovinz/knightloader/internal/core"
 	"github.com/junkerderprovinz/knightloader/internal/settings"
 )
@@ -25,11 +27,32 @@ func (a *App) freeLocked(t *core.Task, resolverID string) bool {
 	return false
 }
 
-// freeRefusedLocked reports whether premium only keeps t off resolverID: the
-// switch applies to t's category, and that backend would fetch the link
-// without an account. Caller holds a.mu.
+// freeRefusedLocked reports whether t is kept off resolverID, a backend that
+// would fetch the link without an account: premium only applies to t's
+// category, or a debrid account in its chain is only down for a while, so the
+// link waits for it rather than asking for a captcha. Caller holds a.mu.
 func (a *App) freeRefusedLocked(t *core.Task, resolverID string) bool {
-	return a.Settings.Get().PremiumOnlyFor(t.Category) && a.freeLocked(t, resolverID)
+	if !a.freeLocked(t, resolverID) {
+		return false
+	}
+	return a.Settings.Get().PremiumOnlyFor(t.Category) || a.debridOutageLocked(t)
+}
+
+// debridOutageLocked reports whether a debrid account in t's chain is benched
+// for a failure that passes, not for a spent volume. Caller holds a.mu.
+func (a *App) debridOutageLocked(t *core.Task) bool {
+	now := time.Now()
+	for _, res := range a.chainFor(t) {
+		service, account, debrid := a.accountForResolverLocked(res.Info().ID)
+		if !debrid {
+			continue
+		}
+		rec := a.acctHealthTracker().Get(service, account)
+		if rec.State == accounts.HealthTempDisabled && !rec.Volume && rec.BenchedUntil.After(now) {
+			return true
+		}
+	}
+	return false
 }
 
 // premiumHeldLocked reports whether premium only is what leaves t without a

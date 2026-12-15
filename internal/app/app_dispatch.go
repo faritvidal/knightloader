@@ -1803,6 +1803,11 @@ func (a *App) onUpdate(id string, u core.Update) {
 			why = t.Resolver + " has switched off " + siteOf(t.URL)
 		}
 		next := a.nextResolverLocked(t)
+		if next != "" && a.freeRefusedLocked(t, next) {
+			// Handed to it, the link would count the service above as passed
+			// and never wait for it.
+			next = ""
+		}
 		if next != "" {
 			log.Printf("task %s: %s, trying %s", id, why, next)
 		} else {
