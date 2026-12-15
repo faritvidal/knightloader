@@ -273,7 +273,7 @@ const WIDTHS = {
   N: 722, O: 778, P: 667, Q: 778, R: 722, S: 667, T: 611, U: 722, V: 667, W: 944, X: 667, Y: 667, Z: 611,
 };
 // A wordmark stands lower than a symbol, so its letters come out near the name's size.
-const ITEM_H = 20, LOGO_H = 18, WORD_H = 14, NAME = 15, GAP = 5;
+const ITEM_H = 20, ITEM_W = 200, LOGO_W = 24, LOGO_H = 18, WORD_H = 14, NAME = 15, GAP = 5;
 const round = (n) => +n.toFixed(2);
 
 // logo is an entry's logo for one theme, as an SVG document of its own.
@@ -293,22 +293,24 @@ function logo(e, theme) {
 
 // item is one entry of the README's list as a single picture: its logo and,
 // unless the logo writes the name out, the name beside it. As one picture the
-// two stay on one line, where a paragraph would break between a logo and its
-// name.
+// two stay on one line, and as every picture is equally wide the entries of a
+// paragraph stand in columns.
 function item(e, theme) {
   const svg = logo(e, theme).replace(/<\?xml[^>]*\?>\s*/, '');
   const open = svg.match(/<svg\b[^>]*>/)[0];
   const [, , vw, vh] = open.match(/viewBox="([^"]+)"/)[1].trim().split(/[\s,]+/).map(Number);
+  // A symbol sits in a box of its own, so the names of a column line up.
   const lh = e.logo?.wordmark ? WORD_H : LOGO_H;
-  const lw = round((lh * vw) / vh);
-  const inner = svg.replace(open, open.replace(/\s(?:x|y|width|height|xmlns(?::\w+)?)="[^"]*"/g, '').replace('<svg', `<svg x="0" y="${(ITEM_H - lh) / 2}" width="${lw}" height="${lh}"`));
-  let w = lw, name = '';
+  const lw = e.logo?.wordmark ? round((lh * vw) / vh) : LOGO_W;
+  const box = `x="0" y="${(ITEM_H - lh) / 2}" width="${lw}" height="${lh}" preserveAspectRatio="xMidYMid meet"`;
+  const inner = svg.replace(open, open.replace(/\s(?:x|y|width|height|preserveAspectRatio|xmlns(?::\w+)?)="[^"]*"/g, '').replace('<svg', `<svg ${box}`));
+  let name = '';
   if (!e.logo?.wordmark) {
-    const tw = round(([...e.name].reduce((sum, c) => sum + (WIDTHS[c] ?? 556), 0) * NAME) / 1000);
+    const room = ITEM_W - lw - GAP - 12;
+    const tw = Math.min(room, round(([...e.name].reduce((sum, c) => sum + (WIDTHS[c] ?? 556), 0) * NAME) / 1000));
     name = `<text x="${round(lw + GAP)}" y="15" textLength="${tw}" lengthAdjust="spacingAndGlyphs" font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="${NAME}" fill="${README_TEXT[theme]}">${html(e.name)}</text>`;
-    w = round(lw + GAP + tw + 1);
   }
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${ITEM_H}" viewBox="0 0 ${w} ${ITEM_H}">${inner}${name}</svg>\n`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${ITEM_W}" height="${ITEM_H}" viewBox="0 0 ${ITEM_W} ${ITEM_H}">${inner}${name}</svg>\n`;
 }
 
 /** readmeIcons is every picture the README's list shows, in a light and a dark one. */
@@ -327,8 +329,8 @@ export function readmeList(list) {
   readmeIcons(list);
   const pic = (e) =>
     `<picture><source media="(prefers-color-scheme: dark)" srcset="${e.iconDark}"><img src="${e.icon}" height="${ITEM_H}" alt="${html(e.name)}"></picture>`;
-  const names = (entries) => entries.map(pic).join(' &ensp; ');
-  return [README_START, `**Hosters:** ${names(list.hosters)}`, '', `**Debrid services:** ${names(list.debrid)}`, README_END].join('\n');
+  const names = (entries) => entries.map(pic).join('');
+  return [README_START, '**Hosters**', '', names(list.hosters), '', '**Debrid services**', '', names(list.debrid), README_END].join('\n');
 }
 
 /** readmeBlock is the list as README.md has it, or null without its markers. */
