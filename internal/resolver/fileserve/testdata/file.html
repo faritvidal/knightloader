@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Download {{.Name}} - FileServe</title>
+</head>
+<body>
+<header>
+<div class="subheader-bar">
+	<div class="container d-flex justify-content-end">
+{{if .SignedIn}}		<span class="auth-text"><a href="https://fileserve.com/?op=my_account">My Account</a> | <a href="https://fileserve.com/logout">Logout</a></span>
+{{else}}		<span class="auth-text"> You are not logged in &nbsp; <a href="https://fileserve.com/login/">Login</a> | <a href="https://fileserve.com/register/">Sign Up</a> </span>
+{{end}}	</div>
+</div>
+</header>
+<main>
+<div class="fs-container">
+	<div class="file-header">
+		<div class="filename-title">
+			<div class="filename-text">{{.Name}}</div>
+		</div>
+		<div class="file-meta">
+			<span style="font-weight:bold; color:#000;">
+				{{.Size}}
+			</span> | Uploaded on 2026-11-29
+		</div>
+	</div>
+	<div class="download-border-box">
+		<Form method="POST" action=''>
+		<input type="hidden" name="op" value="download1">
+		<input type="hidden" name="usr_login" value="">
+		<input type="hidden" name="id" value="{{.ID}}">
+		<input type="hidden" name="fname" value="{{.Name}}">
+		<input type="hidden" name="referer" value="">
+		<div class="download-area-wrapper">
+			<div class="dl-half dl-half-left">
+				<input type="submit" name="method_free" value="Free Download" class="btn-dl-big btn-slow">
+			</div>
+			<div class="dl-half dl-half-right">
+				<input type="submit" name="method_free" value="Free Download" class="btn-dl-big btn-slow">
+			</div>
+		</div>
+		</Form>
+	</div>
+</div>
+</main>
+</body>
+</html>

@@ -39,6 +39,16 @@
       "captcha": true
     },
     {
+      "id": "brupload",
+      "name": "BRupload",
+      "package": "xfs",
+      "domains": [
+        "brupload.net"
+      ],
+      "login": true,
+      "captcha": true
+    },
+    {
       "id": "clicknupload",
       "name": "Clicknupload",
       "package": "xfs",
@@ -161,6 +171,16 @@
       "captcha": true
     },
     {
+      "id": "dosya",
+      "name": "Dosya.co",
+      "package": "xfs",
+      "domains": [
+        "dosya.co"
+      ],
+      "login": true,
+      "captcha": true
+    },
+    {
       "id": "dropbox",
       "name": "Dropbox",
       "package": "dropbox",
@@ -253,6 +273,16 @@
       "captcha": true
     },
     {
+      "id": "fileblade",
+      "name": "FileBlade",
+      "package": "xfs",
+      "domains": [
+        "fileblade.com"
+      ],
+      "login": true,
+      "captcha": true
+    },
+    {
       "id": "fileboom",
       "package": "keep2share",
       "domains": [
@@ -311,6 +341,16 @@
       "package": "filer",
       "domains": [
         "filer.net"
+      ],
+      "login": true,
+      "captcha": true
+    },
+    {
+      "id": "fileserve",
+      "name": "FileServe",
+      "package": "xfs",
+      "domains": [
+        "fileserve.com"
       ],
       "login": true,
       "captcha": true
@@ -597,6 +637,26 @@
       "captcha": true
     },
     {
+      "id": "qtyfiles",
+      "name": "QtyFiles",
+      "package": "xfs",
+      "domains": [
+        "qtyfiles.com"
+      ],
+      "login": true,
+      "captcha": true
+    },
+    {
+      "id": "rapidcloud",
+      "name": "RapidCloud",
+      "package": "xfs",
+      "domains": [
+        "rapidcloud.cc"
+      ],
+      "login": true,
+      "captcha": true
+    },
+    {
       "id": "rapidgator",
       "package": "rapidgator",
       "domains": [
@@ -613,6 +673,16 @@
       "package": "xfs",
       "domains": [
         "rapidrar.com"
+      ],
+      "login": true,
+      "captcha": true
+    },
+    {
+      "id": "sakurafile",
+      "name": "SakuraFile",
+      "package": "xfs",
+      "domains": [
+        "sakurafile.com"
       ],
       "login": true,
       "captcha": true
@@ -705,6 +775,16 @@
       "captcha": true
     },
     {
+      "id": "transfaze",
+      "name": "TransFaze",
+      "package": "xfs",
+      "domains": [
+        "transfaze.com"
+      ],
+      "login": true,
+      "captcha": true
+    },
+    {
       "id": "turbobit",
       "package": "turbobit",
       "domains": [
@@ -754,6 +834,16 @@
       "package": "xfs",
       "domains": [
         "upload42.com"
+      ],
+      "login": true,
+      "captcha": true
+    },
+    {
+      "id": "uploadcloud",
+      "name": "UploadCloud",
+      "package": "xfs",
+      "domains": [
+        "uploadcloud.pro"
       ],
       "login": true,
       "captcha": true
@@ -868,6 +958,16 @@
       "package": "xfs",
       "domains": [
         "world-files.com"
+      ],
+      "login": true,
+      "captcha": true
+    },
+    {
+      "id": "xubster",
+      "name": "Xubster",
+      "package": "xfs",
+      "domains": [
+        "xubster.com"
       ],
       "login": true,
       "captcha": true

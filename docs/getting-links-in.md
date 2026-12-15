@@ -1114,6 +1114,16 @@ else works as for ddownload.
 | Filezz | `filezz.cloud` | Files go to premium accounts or to a login that pays the file's price. Without a login the link collector still names and sizes them, and the download waits for your login or a debrid service. |
 | Filoz | `filoz.net` | Every file link sends a visitor without a login to the sign-in page, so a Filoz link is checked and downloaded on your login only. |
 | Pubg-File | `pubg-file.si` | Every file link sends a visitor without a login to the sign-in page, so a Pubg-File link is checked and downloaded on your login only. |
+| BRupload | `brupload.net` | The file page shows no size, so the link collector shows the name only. Without premium the site hands out files up to 1 GB, and a bigger one waits for a premium login or a debrid service. A free download uses one connection. |
+| Dosya.co | `dosya.co` | The file page counts down a few seconds straight away, without a captcha. |
+| FileBlade | `fileblade.com` | An owner can keep files over 1 MB from free downloads, and such a file waits for a premium login or a debrid service. |
+| FileServe | `fileserve.com` | The second form counts down and asks for an hCaptcha. |
+| QtyFiles | `qtyfiles.com` | No captcha and no countdown on the free download, which uses one connection without resume. A premium download uses up to ten. |
+| RapidCloud | `rapidcloud.cc` | The file page counts down a minute and asks for an hCaptcha straight away. A file the site sells on its own waits for a premium login or a debrid service. One connection, free or premium, and a free download cannot resume. |
+| SakuraFile | `sakurafile.com` | The second form counts down and asks for a reCAPTCHA. One connection, free or premium, and a free download cannot resume. |
+| TransFaze | `transfaze.com` | The second form counts down a minute, without a captcha. A free download uses one connection. |
+| UploadCloud | `uploadcloud.pro` | The second form counts down and asks for an hCaptcha. One connection, free or premium, and a free download cannot resume. |
+| Xubster | `xubster.com` | The second form asks for a picture captcha. Bigger files are kept for premium accounts and wait for a premium login or a debrid service. A free download uses one connection, a premium one two. |
 
 ## Pixeldrain
 

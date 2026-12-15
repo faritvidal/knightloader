@@ -21,6 +21,7 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/httpx"
 	"github.com/junkerderprovinz/knightloader/internal/ownlogin"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/apkadmin"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/brupload"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/clicknupload"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/cloubix"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/cosmobox"
@@ -29,6 +30,7 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/resolver/datavaults"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/ddownload"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/dlfile"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/dosya"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/elitefile"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/exload"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/fastbit"
@@ -36,9 +38,11 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/resolver/fastfile"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/fileal"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/fileaxa"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/fileblade"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/filedot"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/filekeeper"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/fileq"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/fileserve"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/filespace"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/filestoreme"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/filextras"
@@ -51,16 +55,21 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/resolver/kenfiles"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/modsbase"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/pubgfile"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/qtyfiles"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/rapidcloud"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/rapidrar"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/sakurafile"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/sendnow"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/sharemods"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/subyshare"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/takefile"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/terabytez"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/theuser"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/transfaze"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/ubiqfile"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/up4ever"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/upload42"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/uploadcloud"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/uploadhive"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/uploadrar"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/uploady"
@@ -68,6 +77,7 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/resolver/wipfiles"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/worldfiles"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/xfs"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/xubster"
 	"github.com/junkerderprovinz/knightloader/internal/sitelogin"
 )
 
@@ -80,6 +90,8 @@ var xfsSites = []*xfs.Site{
 	modsbase.Site, sharemods.Site, elitefile.Site, fileaxa.Site, hot4share.Site, kenfiles.Site, subyshare.Site, upload42.Site,
 	datanodes.Site, filekeeper.Site, uploadhive.Site, dlfile.Site, apkadmin.Site, theuser.Site, cosmobox.Site,
 	wipfiles.Site, cloubix.Site, fastdown.Site, filezz.Site, filoz.Site, pubgfile.Site,
+	brupload.Site, dosya.Site, fileblade.Site, fileserve.Site, qtyfiles.Site, rapidcloud.Site, sakurafile.Site, transfaze.Site,
+	uploadcloud.Site, xubster.Site,
 }
 
 // hosterSessionService is the accounts.Store service a hoster client's

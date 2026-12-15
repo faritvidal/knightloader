@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Download {{.Name}}</title>
+</head>
+<body>
+<ul class="nav navbar-nav">
+{{if .SignedIn}}	<li><a href="https://xubster.com/?op=my_account">My Account</a></li>
+	<li><a href="https://xubster.com/?op=logout">Logout</a></li>
+{{else}}	<li><a href="https://xubster.com/login.html">Login</a></li>
+	<li><a href="https://xubster.com/?op=registration">Sign Up</a></li>
+{{end}}</ul>
+<div id="container">
+<div class="containerplan">
+	<div class="premium-hero">
+		<h1>Welcome to Xubster.com! Select your plan and become a Premium member</h1>
+		<p>All transactions are safe and secure | All data is encrypted | We do not store any customers data</p>
+	</div>
+	<font style="font-size:12px;">You have requested <font color="#E66847">https://xubster.com/{{.ID}}/{{.Name}}</font> ({{.Size}})</font>
+	<Form method="POST" action=''>
+	<input type="hidden" name="op" value="download1">
+	<input type="hidden" name="usr_login" value="">
+	<input type="hidden" name="id" value="{{.ID}}">
+	<input type="hidden" name="fname" value="{{.Name}}">
+	<input type="hidden" name="referer" value="">
+	<input type="submit" id="method_free" name="method_free" value="Slow Download">
+	</Form>
+	<div class="plans-grid">
+		<div class="plan-card is-active" data-plan="plan-31">
+			<div class="plan-duration">31 days</div>
+			<div class="plan-price"><span class="currency">$</span><span class="amount">24.95</span></div>
+		</div>
+	</div>
+</div>
+</div>
+</body>
+</html>
