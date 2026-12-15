@@ -386,6 +386,7 @@ const view = {
   },
   '../i18n/I18nContext': { useT: () => ({ t, lang: 'en' }) },
   '../theme/AppearanceContext': { useAppearance: () => ({ c: {}, corners: {}, accentInk: '' }) },
+  '../theme/layout': { useScreenTop: () => 56 },
   '../theme/MotionContext': { useMotion: () => ({ motion: 'off' }) },
   '../theme/tokens': { TYPE: {} },
   'react-native-safe-area-context': { useSafeAreaInsets: () => ({ top: 24, bottom: 48, left: 0, right: 0 }) },

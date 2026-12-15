@@ -4,6 +4,7 @@ import { useT } from '../i18n/I18nContext';
 import { LANGUAGES, flagEmoji } from '../i18n/catalogue';
 import { getLanguageOverride } from '../storage/languagePreference';
 import { useAppearance } from '../theme/AppearanceContext';
+import { useScreenTop } from '../theme/layout';
 import { selection } from '../theme/light';
 import { TYPE } from '../theme/tokens';
 import { Text } from '../components/Text';
@@ -14,6 +15,7 @@ import { Arrive, MovingList } from '../components/Moving';
 export default function LanguagePickerScreen({ onBack }: { onBack: () => void }) {
   const { t, lang, setLanguage } = useT();
   const { c, accent, light, corners } = useAppearance();
+  const top = useScreenTop();
   const pick = selection(accent, light);
   const [override, setOverride] = useState<string | null>(null);
 
@@ -36,7 +38,7 @@ export default function LanguagePickerScreen({ onBack }: { onBack: () => void })
     <View style={[styles.container, { backgroundColor: c.bg }]}>
       {/* The settings page's own top bar, so the way back sits where it sat
           one step before. */}
-      <View style={styles.topBar}>
+      <View style={[styles.topBar, { paddingTop: top }]}>
         <IconBadge icon={<Back color={c.textSub} />} onPress={onBack} accessibilityLabel={t('settings.back')} />
         <Text style={[styles.title, { color: c.text }]}>{t('settings.language')}</Text>
       </View>
@@ -82,7 +84,7 @@ export default function LanguagePickerScreen({ onBack }: { onBack: () => void })
 // baked in here: a stylesheet is built once and cannot follow a theme change.
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  topBar: { paddingHorizontal: 16, paddingTop: 56, paddingBottom: 16, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  topBar: { paddingHorizontal: 16, paddingBottom: 16, flexDirection: 'row', alignItems: 'center', gap: 12 },
   title: { fontSize: TYPE.status, fontWeight: '600' },
   list: { paddingHorizontal: 16, paddingBottom: 32 },
   row: {

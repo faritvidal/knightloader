@@ -111,6 +111,7 @@ const connectScreen = ({ relayClientFor, clipboard = () => '', connections }) =>
       setActiveConnectionId: async () => {},
     },
     '../theme/AppearanceContext': { useAppearance: () => ({ c: {}, card: {}, accent: '', corners: {} }) },
+    '../theme/layout': { useScreenTop: () => 56 },
     '../theme/MotionContext': { useShake: () => ({ style: {}, shake() {} }) },
     '../theme/tokens': { NUM: {}, TYPE: {} },
     '../i18n/I18nContext': { useT: () => ({ t: (key) => key }) },

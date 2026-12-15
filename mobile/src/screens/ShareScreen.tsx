@@ -6,6 +6,7 @@ import { addVideo, fetchLinkMenus } from '../api/videoLink';
 import { offersChoice, singleLink, type LinkChoice, type LinkMenus } from '../api/videoPick';
 import { listConnections } from '../storage/connections';
 import { useAppearance } from '../theme/AppearanceContext';
+import { useScreenTop } from '../theme/layout';
 import { TYPE } from '../theme/tokens';
 import { useT } from '../i18n/I18nContext';
 import { CardButton, DefaultBadge, GlimButton } from '../components/glim';
@@ -59,6 +60,7 @@ export default function ShareScreen({
 }) {
   const { t } = useT();
   const { c, card, corners } = useAppearance();
+  const top = useScreenTop();
   const unreadable = text === UNREADABLE_FILE;
   const [phase, setPhase] = useState<Phase>({ kind: unreadable ? 'unreadable' : 'loading' });
 
@@ -110,7 +112,7 @@ export default function ShareScreen({
   };
 
   return (
-    <View style={[styles.container, { backgroundColor: c.bg }]}>
+    <View style={[styles.container, { paddingTop: top, backgroundColor: c.bg }]}>
       <View style={styles.titleRow}>
         <Text style={[styles.title, { color: c.text }]}>{t('share.title')}</Text>
         <InfoTip text={t('share.hint')} />
@@ -241,7 +243,7 @@ export default function ShareScreen({
 // Colours and radii are applied inline from the resolved tokens, because a
 // stylesheet is built once and cannot follow a theme change.
 const styles = StyleSheet.create({
-  container: { flex: 1, padding: 24, paddingTop: 56, gap: 16 },
+  container: { flex: 1, padding: 24, gap: 16 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   title: { fontSize: TYPE.status, fontWeight: '600', flexShrink: 1 },
   shared: { fontSize: TYPE.subline },

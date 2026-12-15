@@ -66,6 +66,7 @@ const view = {
   '../api/taskEdit': api,
   '../i18n/I18nContext': { useT: () => ({ t }) },
   '../theme/AppearanceContext': { useAppearance: () => ({ c: {}, corners: {} }) },
+  '../theme/layout': { useScreenTop: () => 56 },
   '../theme/MotionContext': { useMotion: () => ({ motion: 'off' }) },
   '../theme/light': { selection: () => ({ fill: {}, ink: '' }) },
   '../theme/tokens': { TYPE: {} },

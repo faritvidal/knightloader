@@ -138,6 +138,7 @@ const modules = {
   '../storage/connections': { listConnections: async () => connections },
   '../watch/watch': { startWatch: async () => {} },
   '../theme/AppearanceContext': { useAppearance: () => ({ c: {}, card: {}, corners: { card: {} } }) },
+  '../theme/layout': { useScreenTop: () => 56 },
   '../theme/tokens': { TYPE: {} },
   '../i18n/I18nContext': { useT: () => ({ t }) },
   '../components/glim': {
