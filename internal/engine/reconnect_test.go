@@ -16,6 +16,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/GopeedLab/gopeed/pkg/download"
+
 	"github.com/junkerderprovinz/knightloader/internal/core"
 )
 
@@ -285,6 +287,81 @@ func TestAPauseDuringAReconnectStaysPaused(t *testing.T) {
 	}
 	if u.last().Status == core.StatusDone {
 		t.Error("a paused task ran to the end")
+	}
+}
+
+// A Pause the library has not reported yet when a Reconnect starts reaches the
+// app, even when the report comes in while the Reconnect is still looking at
+// the task. A second download's progress report is held with its status lock,
+// so the library's task list stays locked and the Reconnect waits there.
+func TestAPauseReportedWhileAReconnectLooksReachesTheApp(t *testing.T) {
+	if raceEnabled {
+		t.Skip("gopeed v1.9.3 has internal data races in every real HTTP transfer; see startSlow")
+	}
+	o := newSlowOrigin(t, 16<<20)
+	first, second := &updates{}, newGate()
+	dir := t.TempDir()
+	e, err := New(dir, func(id string, up core.Update) {
+		if id == "t2" {
+			second.report(id, up)
+			return
+		}
+		first.add(id, up)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = e.Close() })
+	t.Cleanup(second.open)
+	e.Start(Job{TaskID: "t1", URL: o.srv.URL + "/f.bin", Conns: 4, Dir: dir})
+	e.Start(Job{TaskID: "t2", URL: o.srv.URL + "/g.bin", Conns: 4, Dir: dir})
+	waitUntil(t, "the first megabyte of both", func() bool { return first.loaded() >= 1<<20 && second.loaded() >= 1<<20 })
+
+	e.mu.Lock()
+	gid := e.toGopeed["t1"]
+	e.mu.Unlock()
+	held, release, passed := make(chan struct{}), make(chan struct{}), make(chan struct{})
+	letGo := sync.OnceFunc(func() { close(release) })
+	t.Cleanup(letGo)
+	e.d.Listener(func(ev *download.Event) {
+		if ev.Key != download.EventKeyPause || ev.Task == nil || ev.Task.ID != gid {
+			e.onEvent(ev)
+			return
+		}
+		close(held)
+		<-release
+		e.onEvent(ev)
+		close(passed)
+	})
+
+	second.armed.Store(true)
+	select {
+	case <-second.held:
+	case <-time.After(5 * time.Second):
+		t.Fatal("no progress report of the second download to hold")
+	}
+	e.Pause("t1")
+	select {
+	case <-held:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the library never reported the pause")
+	}
+	reconnected := make(chan bool, 1)
+	go func() { reconnected <- e.Reconnect("t1") }()
+	waitUntil(t, "the reconnect taking up the task", func() bool {
+		e.mu.Lock()
+		defer e.mu.Unlock()
+		return e.reconnecting[gid] != nil
+	})
+	letGo()
+	<-passed
+	second.open()
+
+	if <-reconnected {
+		t.Error("a paused task was reconnected")
+	}
+	if !first.saw(core.StatusPaused) {
+		t.Error("the app never heard of the pause")
 	}
 }
 

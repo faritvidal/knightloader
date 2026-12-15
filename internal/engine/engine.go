@@ -877,12 +877,14 @@ func (e *Engine) Resume(taskID string) {
 }
 
 // reconnect is one Reconnect under way. paused and started are closed when
-// the library reports that step done, done when Reconnect returns. resumed
-// is set once the task is continued: a start the library reports before that
-// belongs to the run being paused. Guarded by Engine.mu.
+// the library reports that step done, done when Reconnect returns. pausing is
+// set once the task was found still running: a pause the library reports
+// before that is a Pause that came first. resumed is set once the task is
+// continued: a start the library reports before that belongs to the run being
+// paused. Guarded by Engine.mu.
 type reconnect struct {
 	paused, started, done chan struct{}
-	resumed               bool
+	pausing, resumed      bool
 }
 
 // closeOnce closes ch unless it is closed already, and reports whether it did.
@@ -976,6 +978,15 @@ func (e *Engine) reconnect(taskID string, between func(gid string) error) bool {
 			return false
 		}
 	}
+	// A Pause that looked before r was in place has stopped the task by now,
+	// though the library may report it only later.
+	stopped := []base.Status{base.DownloadStatusPause, base.DownloadStatusError, base.DownloadStatusDone}
+	if len(e.d.GetTasksByFilter(&download.TaskFilter{IDs: []string{gid}, NotStatuses: stopped})) == 0 {
+		return false
+	}
+	e.mu.Lock()
+	r.pausing = true
+	e.mu.Unlock()
 	if e.d.Pause(&download.TaskFilter{IDs: []string{gid}}) != nil || !landed(r.paused) {
 		return false
 	}
@@ -1075,7 +1086,7 @@ func (e *Engine) onEvent(ev *download.Event) {
 	// The pauses Reconnect and Hold make are not pauses of the task, so they
 	// are not passed on.
 	var own bool
-	if r := e.reconnecting[ev.Task.ID]; r != nil && ev.Key == download.EventKeyPause {
+	if r := e.reconnecting[ev.Task.ID]; r != nil && r.pausing && ev.Key == download.EventKeyPause {
 		own = closeOnce(r.paused)
 	}
 	// A resume that failed is as far as the reconnect gets.
