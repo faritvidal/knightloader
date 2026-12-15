@@ -21,6 +21,7 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/httpx"
 	"github.com/junkerderprovinz/knightloader/internal/ownlogin"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/apkadmin"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/bigwarp"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/brupload"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/btafile"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/clicknupload"
@@ -57,11 +58,14 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/resolver/forafile"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/hexload"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/hot4share"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/imgpv"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/isracloud"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/katfile"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/kenfiles"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/lulustream"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/mega4up"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/modsbase"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/mp4upload"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/pubgfile"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/qtyfiles"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/rapidcloud"
@@ -107,6 +111,7 @@ var xfsSites = []*xfs.Site{
 	uploadcloud.Site, xubster.Site,
 	btafile.Site, downup.Site, cloudghost.Site, downloadani.Site, ezvn.Site, tstorage.Site, filedd.Site, uploadao.Site,
 	rarlink.Site, forafile.Site, mega4up.Site, thefileslocker.Site, silkfile.Site,
+	bigwarp.Site, lulustream.Site, mp4upload.Site, imgpv.Site,
 }
 
 // hosterSessionService is the accounts.Store service a hoster client's

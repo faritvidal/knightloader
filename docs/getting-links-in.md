@@ -1202,6 +1202,29 @@ and stay with JDownloader: Sharing.wtf checks its captcha at an address of its
 own, BRFiles shows pages of its own to premium members only, and the other
 three sit behind a browser check.
 
+## Video and image hosters on the XFileSharing client
+
+Some video and image hosters run the XFileSharing script too, and
+KnightLoader reads their links on the same client. Links to the file page, the
+player page (`/e/…`, `/embed-…`) and the download page (`/d/…`) all lead to the
+same video. The link collector shows the video's name and whether it is still
+there.
+
+Where the site offers its own video download, KnightLoader takes the uploaded
+file in its best quality. Otherwise it reads the player: a video file goes to
+the download engine with the player page as referer, and an HLS stream goes to
+yt-dlp, which has to be running. On an image host KnightLoader takes the
+full-size picture, not the thumbnails around it. When a page shows nothing
+KnightLoader can read, or the video is a stream while yt-dlp is off, the link
+goes on to JDownloader. These hosters need no login.
+
+| Hoster | Domains | Notes |
+| --- | --- | --- |
+| BigWarp | `bigwarp.pro`, `bigwarp.io`, `bigwarp.art`, `bigwarp.cc` | The player only plays an advert, so the video comes through the site's own download, which waits five seconds before it hands out the link. |
+| LuluStream | `lulustream.com`, `luluvdo.com`, `luluvid.com`, `lulu.st`, `lulu0.ovh`, `luluvdoo.com`, `lulust.com`, `luluvido.com`, `lplaygo.com`, `luplaylu.com` | The player plays an HLS stream, which yt-dlp fetches. |
+| mp4upload | `mp4upload.com` | The video comes from the player page, which skips the file page's countdown. Two connections. |
+| IMGPV | `imgpv.com` | The picture is saved under its title on the page. |
+
 ## Pixeldrain
 
 A Pixeldrain file link (`pixeldrain.com/u/…`) needs no JDownloader, and

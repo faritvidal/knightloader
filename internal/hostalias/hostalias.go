@@ -206,6 +206,20 @@ var canonical = map[string]string{
 	"pjointe.com":     "1fichier.com",
 	"tenvoi.com":      "1fichier.com",
 
+	"bigwarp.io":  "bigwarp.pro",
+	"bigwarp.art": "bigwarp.pro",
+	"bigwarp.cc":  "bigwarp.pro",
+
+	"luluvdo.com":  "lulustream.com",
+	"luluvid.com":  "lulustream.com",
+	"lulu.st":      "lulustream.com",
+	"lulu0.ovh":    "lulustream.com",
+	"luluvdoo.com": "lulustream.com",
+	"lulust.com":   "lulustream.com",
+	"luluvido.com": "lulustream.com",
+	"lplaygo.com":  "lulustream.com",
+	"luplaylu.com": "lulustream.com",
+
 	"pixeldra.in":     "pixeldrain.com",
 	"pixeldrain.biz":  "pixeldrain.com",
 	"pixeldrain.dev":  "pixeldrain.com",

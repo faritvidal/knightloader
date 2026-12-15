@@ -67,3 +67,23 @@ func TestAVideoSitesPlayerFileIsSavedUnderTheVideosNameWithThePlayerAsReferer(t 
 		t.Errorf("%s does not hold the video (%v)", file, err)
 	}
 }
+
+func TestEveryVideoAndImageHostGoesToTheXFSClientUnderEachOfItsDomains(t *testing.T) {
+	for host, id := range map[string]string{
+		"bigwarp.pro":    "bigwarp",
+		"bigwarp.io":     "bigwarp",
+		"lulustream.com": "lulustream",
+		"luluvdo.com":    "lulustream",
+		"lulu0.ovh":      "lulustream",
+		"mp4upload.com":  "mp4upload",
+		"imgpv.com":      "imgpv",
+	} {
+		site := xfsSiteFor(host)
+		if site == nil || site.ID != id || site.Media == xfs.Files {
+			t.Errorf("xfsSiteFor(%q) = %+v, want the %s client for its videos or pictures", host, site, id)
+		}
+	}
+	if site := xfsSiteFor("tnmr.org"); site != nil {
+		t.Errorf("the stream server tnmr.org went to %s", site.ID)
+	}
+}
