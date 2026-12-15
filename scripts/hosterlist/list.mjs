@@ -16,6 +16,7 @@ export const OUT = {
   page: 'docs/hosters.md',
   logos: 'docs/assets/hosterlist/logos',
   readme: 'README.md',
+  icons: '.github/assets/hosterlist/icons',
 };
 
 export const DOCS_URL = 'https://junkerderprovinz.github.io/knightloader/hosters/';
@@ -239,16 +240,82 @@ export function page(list) {
   return lines.join('\n');
 }
 
-/** readmeList is the README's list of both, between its markers. */
+// GitHub's text colours, for a logo that rests in the text's colour.
+const README_TEXT = { light: '#1f2328', dark: '#f0f6fc' };
+
+// A mark's colours stand behind CSS variables, var(--mark-ink, light-dark(a, b)),
+// which an SVG shown as a picture does not resolve.
+function resolveColours(svg, theme) {
+  return svg
+    .replace(/var\(--[\w-]+,\s*(light-dark\([^()]*\)|[^()]*)\)/g, '$1')
+    .replace(/light-dark\(\s*([^,()]+?)\s*,\s*([^()]+?)\s*\)/g, (_, l, d) => (theme === 'light' ? l : d));
+}
+
+const slope = (s) =>
+  `<feComponentTransfer><feFuncR type="linear" slope="${s}"/><feFuncG type="linear" slope="${s}"/><feFuncB type="linear" slope="${s}"/></feComponentTransfer>`;
+
+// The filter that rests a bundled logo on a theme as the program does.
+function restFilter(rest, theme) {
+  if (rest === 'ink') return `<feFlood flood-color="${README_TEXT[theme]}"/><feComposite in2="SourceAlpha" operator="in"/>`;
+  if (rest === 'lift' && theme === 'dark') return slope(1.55);
+  if (rest === 'deepen' && theme === 'light') return slope(0.7);
+  return '';
+}
+
+// sized gives an icon its size at the README's 18 pixels, as GitHub scales a
+// picture by its own size and one without any stands 300 pixels wide.
+function sized(svg) {
+  const open = svg.match(/<svg\b[^>]*>/)[0];
+  const [, , w, h] = open.match(/viewBox="([^"]+)"/)[1].trim().split(/[\s,]+/).map(Number);
+  const attrs = open.replace(/\s(?:width|height)="[^"]*"/g, '').replace('<svg', `<svg width="${+((18 * w) / h).toFixed(2)}" height="18"`);
+  return svg.replace(open, attrs);
+}
+
+// icon is an entry's small logo for one theme, as an SVG document of its own.
+function icon(e, theme) {
+  const l = e.logo;
+  if (!l) {
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20"><rect width="20" height="20" rx="4" fill="hsl(${monogramHue(e.name)} 60% 50%)" fill-opacity="0.22"/><text x="10" y="14.5" text-anchor="middle" font-family="sans-serif" font-size="12" font-weight="600" fill="${README_TEXT[theme]}">${html(e.name[0].toUpperCase())}</text></svg>\n`;
+  }
+  if (l.kind === 'svg') return `${resolveColours(l.svg, theme)}\n`;
+  const bytes = readFileSync(join(ROOT, l.path));
+  if (l.path.endsWith('.svg')) return bytes.toString('utf8').replace(/\r\n/g, '\n');
+  const [w, h] = [bytes.readUInt32BE(16), bytes.readUInt32BE(20)];
+  const filter = restFilter(l.rest, theme);
+  const defs = filter ? `<defs><filter id="rest" color-interpolation-filters="sRGB">${filter}</filter></defs>` : '';
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}">${defs}<image width="${w}" height="${h}"${filter ? ' filter="url(#rest)"' : ''} href="data:image/png;base64,${bytes.toString('base64')}"/></svg>\n`;
+}
+
+/** readmeIcons is every small logo the README's list shows, a dark one only where it differs. */
+export function readmeIcons(list) {
+  const files = [];
+  for (const e of [...list.hosters, ...list.debrid]) {
+    const light = sized(icon(e, 'light'));
+    const dark = sized(icon(e, 'dark'));
+    e.icon = `${OUT.icons}/${e.id}.svg`;
+    e.iconDark = dark === light ? null : `${OUT.icons}/${e.id}-dark.svg`;
+    files.push({ rel: e.icon, content: light });
+    if (e.iconDark) files.push({ rel: e.iconDark, content: dark });
+  }
+  return files;
+}
+
+/** readmeList is the README's list of both, each name behind its small logo, between its markers. */
 export function readmeList(list) {
-  const names = (entries) => entries.map((e) => md(e.name)).join(', ');
-  return [
-    README_START,
-    `**Hosters:** ${names(list.hosters)}`,
-    '',
-    `**Debrid services:** ${names(list.debrid)}`,
-    README_END,
-  ].join('\n');
+  readmeIcons(list);
+  // A wordmark already says the name, so it stands alone. A table keeps a logo
+  // and its name on one line, which a paragraph would break between them.
+  const cell = (e) => {
+    const img = `<img src="${e.icon}" height="18" alt="${e.logo?.wordmark ? html(e.name) : ''}">`;
+    const pic = e.iconDark ? `<picture><source media="(prefers-color-scheme: dark)" srcset="${e.iconDark}">${img}</picture>` : img;
+    return `<td>${e.logo?.wordmark ? pic : `${pic}&nbsp;${html(e.name)}`}</td>`;
+  };
+  const table = (title, entries) => {
+    const rows = [];
+    for (let i = 0; i < entries.length; i += 4) rows.push(`<tr>${entries.slice(i, i + 4).map(cell).join('')}</tr>`);
+    return [`<table><tr><th colspan="4" align="left">${title}</th></tr>`, ...rows, '</table>'];
+  };
+  return [README_START, ...table('Hosters', list.hosters), '', ...table('Debrid services', list.debrid), README_END].join('\n');
 }
 
 /** readmeBlock is the list as README.md has it, or null without its markers. */

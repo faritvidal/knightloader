@@ -189,6 +189,7 @@ jobs:
               - 'web/public/hosters/**'
               - 'assets/hoster-icons/**'
               - 'scripts/hosterlist/**'
+              - '.github/assets/hosterlist/**'
               - '.github/workflows/ci.yml'
             # Either side can break the queue-reach check: every Go file, and
             # every web file that decides whether a queue verb is reachable.

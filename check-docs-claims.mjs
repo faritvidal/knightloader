@@ -25,6 +25,7 @@ import {
   logoCopies as hosterLogoCopies,
   page as hosterPage,
   readmeBlock as hosterReadmeBlock,
+  readmeIcons as hosterReadmeIcons,
   readmeList as hosterReadmeList,
 } from './scripts/hosterlist/list.mjs';
 
@@ -527,6 +528,14 @@ for (const { from, to } of logoCopies) {
 const shownLogos = new Set(logoCopies.map((c) => c.to));
 for (const f of existsSync(join(here, HOSTER_OUT.logos)) ? readdirSync(join(here, HOSTER_OUT.logos)) : []) {
   if (!shownLogos.has(`${HOSTER_OUT.logos}/${f}`)) fail(`${HOSTER_OUT.logos}/${f} is a logo no entry of the list shows; ${regenerate}`);
+}
+const readmeIcons = hosterReadmeIcons(hosterList);
+for (const { rel, content } of readmeIcons) {
+  if (!existsSync(join(here, rel)) || read(...rel.split('/')).replace(/\r\n/g, '\n') !== content) fail(`${rel} is stale; ${regenerate}`);
+}
+const shownIcons = new Set(readmeIcons.map((i) => i.rel));
+for (const f of existsSync(join(here, HOSTER_OUT.icons)) ? readdirSync(join(here, HOSTER_OUT.icons)) : []) {
+  if (!shownIcons.has(`${HOSTER_OUT.icons}/${f}`)) fail(`${HOSTER_OUT.icons}/${f} is an icon no entry of the list shows; ${regenerate}`);
 }
 if (!read('mkdocs.yml').includes('assets/hosterlist/buttons.css')) fail('mkdocs.yml does not load the stylesheet of the hoster buttons');
 
