@@ -171,7 +171,8 @@ export function HosterIcon({
   const clean = hostOf(host);
   const box = { width: size, height: size };
   const mark = serviceMark(clean);
-  if (mark) return <Logo src={mark.src} mask={mark.mask} info={mark.info} box={box} lit={lit} />;
+  // A wordmark is drawn four times as wide as it is high, as the generator draws it.
+  if (mark) return <Logo src={mark.src} mask={mark.mask} info={mark.info} box={mark.info.wordmark ? { width: size * 4, height: size } : box} lit={lit} />;
   if (!mayHaveSiteIcon(clean)) return <Monogram name={clean} box={box} />;
   // Keyed by host: React keeps the retry state per element, not per host.
   return <SiteIcon key={clean} host={clean} box={box} lit={lit} onPaint={onPaint} />;
@@ -201,7 +202,7 @@ export function Logo({
 }: {
   src: string;
   mask: string;
-  info: Pick<LogoTile, 'rest' | 'ink'>;
+  info: Pick<LogoTile, 'rest' | 'ink' | 'wordmark'>;
   box: { width: number; height: number };
   lit?: boolean;
 }) {
@@ -221,7 +222,7 @@ export function Logo({
   const { rest } = info;
   const tone = rest === 'lift' ? 'glim-mark-lift' : rest === 'deepen' ? 'glim-mark-deepen' : '';
   return (
-    <span ref={self} aria-hidden style={box} className={`glim-logo ${tone}`}>
+    <span ref={self} aria-hidden style={box} className={`glim-logo ${info.wordmark ? 'glim-logo--wordmark' : ''} ${tone}`}>
       {rest === 'ink' ? (
         <span className="glim-mark-rest glim-logo-ink" style={inkOf(mask)} />
       ) : (

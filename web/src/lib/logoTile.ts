@@ -25,6 +25,10 @@ export interface LogoTile {
   rest?: 'ink' | 'lift' | 'deepen';
   /** The lit tile needs a mask of its own, with the parts that lie on other parts cut out. */
   lit?: boolean;
+  /** The logo writes the name out, so it stands in the name's place. */
+  wordmark?: boolean;
+  /** The bundled mark stands in for the catalog's own until GlimStone carries it. */
+  overCatalog?: boolean;
 }
 
 type RGB = [number, number, number];
