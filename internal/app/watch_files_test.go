@@ -58,11 +58,10 @@ func (*readyService) Link(context.Context, string, string) (string, error) {
 }
 func (*readyService) Delete(context.Context, string) error { return nil }
 
-// containerJD opens every container into one link and records what it was
-// given.
+// containerJD records any container it is handed, which a dropped one
+// never is.
 type containerJD struct {
 	mu   sync.Mutex
-	ext  string
 	data []byte
 }
 
@@ -73,10 +72,10 @@ func (*containerJD) Remove(string, bool)                             {}
 func (*containerJD) AddContainer(context.Context, string, string, time.Duration) ([]resolver.Result, error) {
 	return nil, errors.New("a dropped container is not fetched from an address")
 }
-func (j *containerJD) AddContainerFile(_ context.Context, ext string, data []byte, _ string, _ time.Duration) ([]resolver.Result, error) {
+func (j *containerJD) AddContainerFile(_ context.Context, _ string, data []byte, _ string, _ time.Duration) ([]resolver.Result, error) {
 	j.mu.Lock()
 	defer j.mu.Unlock()
-	j.ext, j.data = ext, data
+	j.data = data
 	return []resolver.Result{{DirectURL: "https://host.example/opened.bin", Name: "opened.bin", Size: 5}}, nil
 }
 
@@ -161,37 +160,46 @@ func TestADroppedNZBWithoutAnAccountIsReadForLinks(t *testing.T) {
 	}
 }
 
-func TestADroppedEncryptedContainerIsRefusedWithoutJDownloader(t *testing.T) {
-	t.Setenv("KL_JD", "")
-	a := newCrawlApp(t, false)
-	err := a.checkWatchJob(watch.Job{File: &watch.File{Name: "links.ccf", Data: []byte("encrypted bytes")}})
-	if !errors.Is(err, ErrNoContainerBackend) {
-		t.Errorf("err = %v, want the missing backend named", err)
-	}
-}
-
-func TestADroppedEncryptedContainerIsOpenedByJDownloader(t *testing.T) {
-	a := newCrawlApp(t, false)
+func withContainerJD(a *App) *containerJD {
 	jd := &containerJD{}
 	a.bmu.Lock()
 	a.jd = jd
 	a.bmu.Unlock()
+	return jd
+}
 
-	job := watch.Job{File: &watch.File{Name: "Links.CCF", Data: []byte("encrypted bytes")}, Package: "Links"}
-	if err := a.checkWatchJob(job); err != nil {
-		t.Fatalf("a container JD can open was refused: %v", err)
+func TestADroppedContainerThatDoesNotOpenHereStaysInTheFolder(t *testing.T) {
+	a := newCrawlApp(t, false)
+	withContainerJD(a)
+	for name, data := range map[string]string{
+		"Links.ccf": "encrypted bytes",
+		// A build without the DLC key cannot open one.
+		"Links.dlc": strings.Repeat("QUJD", 30),
+	} {
+		err := a.checkWatchJob(watch.Job{File: &watch.File{Name: name, Data: []byte(data)}})
+		if err == nil || strings.Contains(err.Error(), "JDownloader") {
+			t.Errorf("%s: err = %v, want the file refused with the reason", name, err)
+		}
 	}
-	a.stageWatchJob(job)
+}
 
+func TestADroppedContainerNeverGoesToJD(t *testing.T) {
+	a := newCrawlApp(t, false)
+	jd := withContainerJD(a)
+
+	a.stageWatchJob(watch.Job{File: &watch.File{Name: "Links.CCF", Data: []byte("encrypted bytes")}, Package: "Links"})
 	jd.mu.Lock()
-	ext, data := jd.ext, string(jd.data)
+	handed := jd.data
 	jd.mu.Unlock()
-	if ext != "ccf" || data != "encrypted bytes" {
-		t.Errorf("JD got %q as %q, want the dropped bytes as ccf", data, ext)
+	if handed != nil {
+		t.Errorf("JD was handed %q", handed)
 	}
-	tasks := a.Tasks()
-	if len(tasks) != 1 || tasks[0].Origin != OriginWatch || !strings.HasSuffix(tasks[0].URL, "opened.bin") {
-		t.Fatalf("tasks = %+v, want the link JD found, from the watched folder", tasks)
+	skipped := a.SkippedLinks()
+	if len(skipped) != 1 || skipped[0].Kind != "container" || strings.Contains(skipped[0].Reason, "JDownloader") {
+		t.Fatalf("skipped = %+v, want the container listed with the reason it does not open", skipped)
+	}
+	if n := len(a.Tasks()); n != 0 {
+		t.Errorf("staged %d tasks", n)
 	}
 }
 
@@ -210,8 +218,7 @@ func TestADroppedPlainContainerIsReadHere(t *testing.T) {
 // sampleCCF is a CCF 1.0 holding https://host.example/one.bin.
 const sampleCCF = "b7732a47bf700eb6674cdeb6e3f49a208da4c42f4d174f63cb390b6a9545d142c3d3b3357c413e6c9eaccb9ea1af341c119e74d85b09724fcde11f5e4c0b15b822e8584c46f4e7fb0530ec69c697ca0afb8c2f934e41c95d7b3510b0a162599ede4bb664dd238f21d255c9c773d8344d5b3450b1ff477b30855633053bcf371a0d85278938f502425e1e3e674bdadc4aa80e7b493beb7a583b13743065fd26b6"
 
-func TestADroppedCCFIsReadHereWithoutJDownloader(t *testing.T) {
-	t.Setenv("KL_JD", "")
+func TestADroppedCCFIsReadHere(t *testing.T) {
 	a := newCrawlApp(t, false)
 	data, _ := hex.DecodeString(sampleCCF)
 	job := watch.Job{File: &watch.File{Name: "Links.ccf", Data: data}, Package: "Links"}
@@ -225,13 +232,14 @@ func TestADroppedCCFIsReadHereWithoutJDownloader(t *testing.T) {
 	}
 }
 
-// dropAndWatch drops a container into a fresh folder and watches it the way the
+// dropAndWatch drops a CCF into a fresh folder and watches it the way the
 // app does.
 func dropAndWatch(t *testing.T, a *App) string {
 	t.Helper()
 	dir := t.TempDir()
 	path := filepath.Join(dir, "Links.ccf")
-	if err := os.WriteFile(path, []byte("encrypted bytes"), 0o644); err != nil {
+	data, _ := hex.DecodeString(sampleCCF)
+	if err := os.WriteFile(path, data, 0o644); err != nil {
 		t.Fatal(err)
 	}
 	w, err := watch.New(watch.Options{
@@ -246,74 +254,30 @@ func dropAndWatch(t *testing.T, a *App) string {
 	return path
 }
 
-func TestADroppedContainerIsRetiredOnceJDownloaderHasOpenedIt(t *testing.T) {
+func TestADroppedContainerIsRetiredOnceOpened(t *testing.T) {
 	a := newCrawlApp(t, false)
-	a.bmu.Lock()
-	a.jd = &containerJD{}
-	a.bmu.Unlock()
-
 	path := dropAndWatch(t, a)
 	waitFor(t, "the container to be retired", func() bool {
 		_, err := os.Stat(path + ".done")
 		return err == nil
 	})
 	if n := len(a.Tasks()); n != 1 {
-		t.Errorf("staged %d tasks, want the link JD found", n)
-	}
-}
-
-// crawlingJD is a JD whose crawl of a container only ends with its context.
-type crawlingJD struct {
-	containerJD
-	started chan struct{}
-}
-
-func (j *crawlingJD) AddContainerFile(ctx context.Context, _ string, _ []byte, _ string, _ time.Duration) ([]resolver.Result, error) {
-	close(j.started)
-	<-ctx.Done()
-	return nil, ctx.Err()
-}
-
-func TestAShutdownDoesNotWaitForAContainerCrawl(t *testing.T) {
-	a := newCrawlApp(t, false)
-	jd := &crawlingJD{started: make(chan struct{})}
-	a.bmu.Lock()
-	a.jd = jd
-	a.bmu.Unlock()
-
-	a.onWatchIntake(watch.Job{File: &watch.File{Name: "Links.CCF", Data: []byte("encrypted bytes")}, Package: "Links"})
-	select {
-	case <-jd.started:
-	case <-time.After(5 * time.Second):
-		t.Fatal("the container never reached JD")
-	}
-	closed := make(chan struct{})
-	go func() {
-		a.Close()
-		close(closed)
-	}()
-	select {
-	case <-closed:
-	case <-time.After(5 * time.Second):
-		t.Fatal("Close is still waiting for JD to open the container")
-	}
-	if s := a.SkippedLinks(); len(s) != 0 {
-		t.Errorf("skipped = %+v; the container is taken again on the next start, so it has not failed", s)
+		t.Errorf("staged %d tasks, want the link inside", n)
 	}
 }
 
 func TestADroppedContainerOpenedDuringShutdownIsTakenAgainNextStart(t *testing.T) {
 	a := newCrawlApp(t, false)
-	a.bmu.Lock()
-	a.jd = &containerJD{}
-	a.bmu.Unlock()
 	a.cancel()
 
 	path := dropAndWatch(t, a)
-	waitFor(t, "the container to be handed over", func() bool { return len(a.Tasks()) == 1 })
+	waitFor(t, "the container to be taken", func() bool {
+		_, err := os.Stat(path + ".opening")
+		return err == nil
+	})
 	a.wg.Wait()
 	if _, err := os.Stat(path + ".done"); err == nil {
-		t.Fatal("the container was retired although the process was going down mid-crawl")
+		t.Fatal("the container was retired although the process was going down while it opened")
 	}
 	if _, err := os.Stat(path + ".opening"); err != nil {
 		t.Errorf("the container is not parked for the next start: %v", err)

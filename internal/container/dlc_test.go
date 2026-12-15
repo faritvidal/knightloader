@@ -334,3 +334,43 @@ func TestDLCContentsReadsAPlainOldDLC(t *testing.T) {
 		t.Errorf("dlcContents = %+v, want no package and %+v", got, want)
 	}
 }
+
+func TestReadKeepsADLCsNamesSizesAndPackage(t *testing.T) {
+	stub := useDLCService(t, testAppAES, testAppIV, answer(sealedKey(t, testAppAES, testAppIV)))
+	file := sealDLC(t, dlcXMLDoc(map[string][]string{"Movie": {"https://hoster.example/file/a"}}), pkcs7)
+	got, err := Read(context.Background(), "movie.dlc", file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []DLCFile{{URL: "https://hoster.example/file/a", Name: "part.rar", Size: 1024}}
+	if got.Package != "Movie" || !slices.Equal(got.Files, want) || !slices.Equal(got.Links, []string{"https://hoster.example/file/a"}) {
+		t.Errorf("Read = %+v", got)
+	}
+	if n := stub.calls.Load(); n != 1 {
+		t.Errorf("the service was asked %d times, want once", n)
+	}
+}
+
+func TestReadGivesTheLinksOfEveryOtherFormat(t *testing.T) {
+	ccf := cbcEncrypt(t, ccf07Keys[0], []byte(cryptLoadXML))
+	for name, file := range map[string][]byte{"list.txt": []byte(strings.Join(ccfLinks, "\n")), "Links.ccf": ccf} {
+		got, err := Read(context.Background(), name, file)
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if got.Files != nil || !slices.Equal(got.Links, ccfLinks) {
+			t.Errorf("%s: Read = %+v", name, got)
+		}
+	}
+}
+
+func TestReadSaysWhyADLCDoesNotOpen(t *testing.T) {
+	useDLCService(t, testAppAES, testAppIV, func(w http.ResponseWriter, _ *http.Request) { http.Error(w, "down", http.StatusBadGateway) })
+	_, err := Read(context.Background(), "film.dlc", sealDLC(t, dlcXMLDoc(map[string][]string{"p": {"https://hoster.example/a"}}), pkcs7))
+	if !errors.Is(err, ErrNeedsBackend) || !strings.Contains(err.Error(), "502") {
+		t.Fatalf("Read = %v, want ErrNeedsBackend with the service's answer", err)
+	}
+	if strings.Contains(err.Error(), "JDownloader") {
+		t.Errorf("the reason %q sends the person to JDownloader", err)
+	}
+}

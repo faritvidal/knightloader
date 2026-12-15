@@ -408,6 +408,19 @@ type containerAdder interface {
 // from expires.
 const containerCrawlLimit = 3 * time.Minute
 
+// AddDLCLinks stages what a DLC opened into, each link with the file name
+// and size the DLC records, in the package it names unless pkg names one.
+func (a *App) AddDLCLinks(c container.Contents, pkg string, origin core.Origin) []*core.Task {
+	if pkg == "" {
+		pkg = c.Package
+	}
+	links := make([]resolver.Result, 0, len(c.Files))
+	for _, f := range c.Files {
+		links = append(links, resolver.Result{DirectURL: f.URL, Name: f.Name, Size: f.Size})
+	}
+	return a.AddResolvedLinksFrom(links, pkg, origin)
+}
+
 // ErrNoContainerBackend is returned for an encrypted container when no JD
 // backend is configured to open it.
 var ErrNoContainerBackend = fmt.Errorf(

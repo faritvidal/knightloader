@@ -37,7 +37,7 @@ const (
 // cannot open, and the caller should hand the bytes to the JDownloader backend
 // rather than report a failure. For an RSDF or CCF it wraps the reason the
 // local decoding failed.
-var ErrNeedsBackend = errors.New("this container has to be opened by the JDownloader backend")
+var ErrNeedsBackend = errors.New("KnightLoader cannot open this container")
 
 // ErrEmpty is a container with nothing usable in it, kept apart from a parse
 // failure because the fix is different.
