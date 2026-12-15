@@ -20,6 +20,15 @@
       "captcha": false
     },
     {
+      "id": "alfafile",
+      "package": "alfafile",
+      "domains": [
+        "alfafile.net"
+      ],
+      "login": true,
+      "captcha": false
+    },
+    {
       "id": "clicknupload",
       "name": "Clicknupload",
       "package": "xfs",
@@ -56,12 +65,47 @@
       "captcha": true
     },
     {
+      "id": "dailyuploads",
+      "name": "DailyUploads",
+      "package": "xfs",
+      "domains": [
+        "dailyuploads.net",
+        "dailyuploads.im",
+        "dailyuploads.io",
+        "dailyuploads.vip"
+      ],
+      "login": true,
+      "captcha": true
+    },
+    {
+      "id": "datavaults",
+      "name": "DataVaults",
+      "package": "xfs",
+      "domains": [
+        "datavaults.co"
+      ],
+      "login": true,
+      "captcha": true
+    },
+    {
       "id": "ddownload",
       "name": "ddownload",
       "package": "xfs",
       "domains": [
         "ddownload.com",
         "ddl.to"
+      ],
+      "login": true,
+      "captcha": true
+    },
+    {
+      "id": "depositfiles",
+      "package": "depositfiles",
+      "domains": [
+        "dfiles.com",
+        "depositfiles.com",
+        "depositfiles.org",
+        "dfiles.eu"
       ],
       "login": true,
       "captcha": true
@@ -78,11 +122,116 @@
       "captcha": false
     },
     {
+      "id": "elitefile",
+      "name": "EliteFile",
+      "package": "xfs",
+      "domains": [
+        "elitefile.net",
+        "elfile.net"
+      ],
+      "login": true,
+      "captcha": true
+    },
+    {
+      "id": "exload",
+      "name": "Ex-Load",
+      "package": "xfs",
+      "domains": [
+        "ex-load.com"
+      ],
+      "login": true,
+      "captcha": true
+    },
+    {
+      "id": "extmatrix",
+      "name": "ExtMatrix",
+      "package": "extmatrix",
+      "domains": [
+        "extmatrix.com"
+      ],
+      "login": true,
+      "captcha": true
+    },
+    {
+      "id": "fastbit",
+      "name": "FastBit",
+      "package": "xfs",
+      "domains": [
+        "fastbit.cc"
+      ],
+      "login": true,
+      "captcha": true
+    },
+    {
+      "id": "fastfile",
+      "name": "FastFile",
+      "package": "xfs",
+      "domains": [
+        "fastfile.cc"
+      ],
+      "login": true,
+      "captcha": true
+    },
+    {
+      "id": "fileal",
+      "name": "File.al",
+      "package": "xfs",
+      "domains": [
+        "file.al"
+      ],
+      "login": true,
+      "captcha": true
+    },
+    {
+      "id": "fileaxa",
+      "name": "FileAxa",
+      "package": "xfs",
+      "domains": [
+        "fileaxa.com"
+      ],
+      "login": true,
+      "captcha": true
+    },
+    {
       "id": "fileboom",
       "package": "keep2share",
       "domains": [
         "fileboom.me",
         "fboom.me"
+      ],
+      "login": true,
+      "captcha": true
+    },
+    {
+      "id": "filedot",
+      "name": "Filedot",
+      "package": "xfs",
+      "domains": [
+        "filedot.sc",
+        "filedot.st",
+        "filedot.to",
+        "filedot.top",
+        "filedot.xyz"
+      ],
+      "login": true,
+      "captcha": true
+    },
+    {
+      "id": "filefactory",
+      "package": "filefactory",
+      "domains": [
+        "filefactory.com",
+        "classic.filefactory.com"
+      ],
+      "login": true,
+      "captcha": true
+    },
+    {
+      "id": "fileq",
+      "name": "FileQ",
+      "package": "xfs",
+      "domains": [
+        "fileq.net"
       ],
       "login": true,
       "captcha": true
@@ -108,6 +257,35 @@
       "captcha": true
     },
     {
+      "id": "filestoreme",
+      "name": "FileStore.me",
+      "package": "xfs",
+      "domains": [
+        "filestore.me"
+      ],
+      "login": true,
+      "captcha": true
+    },
+    {
+      "id": "filextras",
+      "name": "Filextras",
+      "package": "xfs",
+      "domains": [
+        "filextras.com"
+      ],
+      "login": true,
+      "captcha": true
+    },
+    {
+      "id": "gigapeta",
+      "package": "gigapeta",
+      "domains": [
+        "gigapeta.com"
+      ],
+      "login": true,
+      "captcha": true
+    },
+    {
       "id": "gofile",
       "name": "Gofile",
       "package": "gofile",
@@ -126,6 +304,73 @@
         "drive.google.com",
         "docs.google.com",
         "drive.usercontent.google.com"
+      ],
+      "login": false,
+      "captcha": false
+    },
+    {
+      "id": "hexload",
+      "name": "Hexload",
+      "package": "xfs",
+      "domains": [
+        "hexload.com",
+        "hexupload.com",
+        "hexupload.net"
+      ],
+      "login": true,
+      "captcha": true
+    },
+    {
+      "id": "hitfile",
+      "package": "turbobit",
+      "domains": [
+        "hitfile.net",
+        "hil.to",
+        "hitf.cc",
+        "hitf.to",
+        "htfl.cc",
+        "htfl.net",
+        "htfl.to"
+      ],
+      "login": true,
+      "captcha": true
+    },
+    {
+      "id": "hot4share",
+      "name": "Hot4Share",
+      "package": "xfs",
+      "domains": [
+        "hot4share.com"
+      ],
+      "login": true,
+      "captcha": true
+    },
+    {
+      "id": "icerbox",
+      "package": "icerbox",
+      "domains": [
+        "icerbox.com"
+      ],
+      "login": true,
+      "captcha": true
+    },
+    {
+      "id": "isracloud",
+      "name": "Isra.cloud",
+      "package": "xfs",
+      "domains": [
+        "isra.cloud"
+      ],
+      "login": true,
+      "captcha": true
+    },
+    {
+      "id": "jumploads",
+      "name": "Jumploads",
+      "package": "jumploads",
+      "domains": [
+        "jumploads.com",
+        "goloady.com"
       ],
       "login": false,
       "captcha": false
@@ -161,6 +406,16 @@
       "captcha": true
     },
     {
+      "id": "kenfiles",
+      "name": "KenFiles",
+      "package": "xfs",
+      "domains": [
+        "kenfiles.com"
+      ],
+      "login": true,
+      "captcha": true
+    },
+    {
       "id": "krakenfiles",
       "name": "Krakenfiles",
       "package": "krakenfiles",
@@ -190,6 +445,17 @@
       ],
       "login": false,
       "captcha": false
+    },
+    {
+      "id": "modsbase",
+      "name": "ModsBase",
+      "package": "xfs",
+      "domains": [
+        "modsbase.com",
+        "uploadfiles.eu"
+      ],
+      "login": true,
+      "captcha": true
     },
     {
       "id": "nitroflare",
@@ -242,6 +508,16 @@
       "captcha": true
     },
     {
+      "id": "rapidrar",
+      "name": "RapidRAR",
+      "package": "xfs",
+      "domains": [
+        "rapidrar.com"
+      ],
+      "login": true,
+      "captcha": true
+    },
+    {
       "id": "sendnow",
       "name": "Send.now",
       "package": "xfs",
@@ -259,6 +535,26 @@
       "captcha": true
     },
     {
+      "id": "sharemods",
+      "name": "ShareMods",
+      "package": "xfs",
+      "domains": [
+        "sharemods.com"
+      ],
+      "login": true,
+      "captcha": true
+    },
+    {
+      "id": "subyshare",
+      "name": "SubyShare",
+      "package": "xfs",
+      "domains": [
+        "subyshare.com"
+      ],
+      "login": true,
+      "captcha": true
+    },
+    {
       "id": "swisstransfer",
       "name": "SwissTransfer",
       "package": "swisstransfer",
@@ -267,6 +563,26 @@
       ],
       "login": false,
       "captcha": false
+    },
+    {
+      "id": "takefile",
+      "name": "TakeFile",
+      "package": "xfs",
+      "domains": [
+        "takefile.link"
+      ],
+      "login": true,
+      "captcha": true
+    },
+    {
+      "id": "terabytez",
+      "name": "TeraBytez",
+      "package": "xfs",
+      "domains": [
+        "terabytez.org"
+      ],
+      "login": true,
+      "captcha": true
     },
     {
       "id": "tezfiles",
@@ -279,6 +595,60 @@
       "captcha": true
     },
     {
+      "id": "turbobit",
+      "package": "turbobit",
+      "domains": [
+        "turbobit.net",
+        "torbobit.net",
+        "tourbobit.net",
+        "trbbt.net",
+        "trbt.cc",
+        "turb.cc",
+        "turb.pw",
+        "turb.to",
+        "turbo.to",
+        "turbobif.com",
+        "turbobit.cc",
+        "wayupload.com"
+      ],
+      "login": true,
+      "captcha": true
+    },
+    {
+      "id": "ubiqfile",
+      "name": "UbiqFile",
+      "package": "xfs",
+      "domains": [
+        "ubiqfile.com"
+      ],
+      "login": true,
+      "captcha": true
+    },
+    {
+      "id": "up4ever",
+      "name": "Up-4ever",
+      "package": "xfs",
+      "domains": [
+        "up-4ever.net",
+        "up-4.net",
+        "up-4ever.com",
+        "up-4ever.org",
+        "upload-4ever.com"
+      ],
+      "login": true,
+      "captcha": true
+    },
+    {
+      "id": "upload42",
+      "name": "Upload42",
+      "package": "xfs",
+      "domains": [
+        "upload42.com"
+      ],
+      "login": true,
+      "captcha": true
+    },
+    {
       "id": "uploadrar",
       "name": "Uploadrar",
       "package": "xfs",
@@ -286,6 +656,56 @@
         "uploadrar.com",
         "cloud.getpczone.com",
         "uploadrar.net"
+      ],
+      "login": true,
+      "captcha": true
+    },
+    {
+      "id": "uploady",
+      "name": "Uploady",
+      "package": "xfs",
+      "domains": [
+        "uploady.io",
+        "uploady.to"
+      ],
+      "login": true,
+      "captcha": true
+    },
+    {
+      "id": "upstore",
+      "package": "upstore",
+      "domains": [
+        "upstore.net",
+        "upsto.re"
+      ],
+      "login": true,
+      "captcha": true
+    },
+    {
+      "id": "usersdrive",
+      "name": "UsersDrive",
+      "package": "xfs",
+      "domains": [
+        "usersdrive.com"
+      ],
+      "login": true,
+      "captcha": true
+    },
+    {
+      "id": "vikingfile",
+      "name": "VikingFile",
+      "package": "vikingfile",
+      "domains": [
+        "vikingfile.com"
+      ],
+      "login": false,
+      "captcha": true
+    },
+    {
+      "id": "webshare",
+      "package": "webshare",
+      "domains": [
+        "webshare.cz"
       ],
       "login": true,
       "captcha": true
@@ -308,6 +728,29 @@
       "package": "workupload",
       "domains": [
         "workupload.com"
+      ],
+      "login": false,
+      "captcha": false
+    },
+    {
+      "id": "worldfiles",
+      "name": "World-Files",
+      "package": "xfs",
+      "domains": [
+        "world-files.com"
+      ],
+      "login": true,
+      "captcha": true
+    },
+    {
+      "id": "yandexdisk",
+      "name": "Yandex Disk",
+      "package": "yandexdisk",
+      "domains": [
+        "disk.yandex.net",
+        "disk.yandex.com",
+        "disk.yandex.ru",
+        "yadi.sk"
       ],
       "login": false,
       "captcha": false
