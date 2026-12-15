@@ -51,6 +51,14 @@ const INTEGRATIONS = ['/settings/integrations'];
 /** Every release that brought something new, newest first. */
 export const RELEASES: Release[] = [
   {
+    version: '3.1.6',
+    changes: [
+      { id: 'own-hosters', text: 'whatsnew.change.ownHosters' },
+      { id: 'captcha-desk', text: 'whatsnew.change.captchaDesk' },
+      { id: 'protector-pages', text: 'whatsnew.change.protectorPages' },
+    ],
+  },
+  {
     version: '3.1.5',
     changes: [{ id: 'phone-cnl', text: 'whatsnew.change.phoneCnl' }],
   },
