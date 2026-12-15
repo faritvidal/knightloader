@@ -79,6 +79,11 @@
   <content_rating type="oars-1.1"/>
 
   <releases>
+    <release version="3.1.6" date="2026-12-15">
+      <description>
+        <p>Downloads from 41 more file hosters such as Turbobit, FileFactory and Webshare without JDownloader, answers their captchas at once and opens more Filecrypt and Keeplinks pages in its own browser.</p>
+      </description>
+    </release>
     <release version="3.1.5" date="2026-12-15">
       <description>
         <p>Click'n'Load works in the Android app, the phone app's empty screens get their pictures, and a disconnected VPN no longer shows an old exit address.</p>

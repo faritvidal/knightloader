@@ -36,6 +36,32 @@ release is a fixed download. Once a release is out and is the newest one,
 `stores.yml` sends the extension to the Chrome Web Store, Edge Add-ons and
 Firefox Add-ons and the app to Google Play, each only when it changed.
 
+## [3.1.6] - 2026-12-15
+
+### Added
+
+- **41 more file hosters without JDownloader.** KnightLoader now fetches Turbobit, Hitfile, FileFactory, Webshare, Alfafile, DepositFiles, IcerBox, GigaPeta, Upstore, ExtMatrix, VikingFile, Jumploads, Yandex Disk and 28 XFileSharing sites such as Isra.cloud, File.al, RapidRAR, TakeFile and Up-4ever with clients of its own. A premium login goes under Accounts, and free downloads go through the site's captcha, countdown and waiting time. Free Alfafile and DepositFiles links stay with JDownloader, because their APIs only serve a signed-in account.
+- **Captchas of the hoster clients go out at once.** A captcha one of KnightLoader's own hoster clients meets goes to your captcha accounts and to the captcha window at the same moment, and the first answer wins. A solver still at work is called off when the download stops or the captcha runs out.
+- **The supported hosters in the README and the manual.** Both list every hoster KnightLoader downloads from itself and every debrid service it signs in to, with their logos. The list is written from the code, so it stays current.
+
+### Design
+
+- **The Status panel's quick filters show their whole name.** The panel is narrow, and its one-line strip cut each filter to a letter or two. The filters now wrap as chips with the same count. Thanks to @faritvidal for [#391](https://github.com/junkerderprovinz/knightloader/pull/391).
+- **GlimStone 5.2.2.** The web interface, the phone app and the browser extension follow GlimStone 5.2.2.
+
+### Improved
+
+- **Link checks ask the hoster's own client first.** A check goes to KnightLoader's client for the hoster, on a recheck to a debrid service that takes the link, and to JDownloader only for what neither could judge. A link nobody can judge is marked as uncheckable.
+- **KnightLoader keeps its own list of file hosters.** The direct download, the HTTP fallback and yt-dlp no longer take a hoster's landing page for the file when JDownloader is away. KnightLoader knows the sites of its own clients, the hosts of your debrid services and a built-in list.
+- **More Filecrypt and Keeplinks pages open in the built-in browser.** A browser check, a Cutcaptcha or a layout KnightLoader does not know brings the page up in the sign-in browser instead of sending it to JDownloader. JDownloader only gets a page the browser showed that KnightLoader still could not read.
+- **Containers in a watched folder open like an upload.** A DLC, RSDF or CCF file dropped into a watched folder keeps its file names and package and never goes to JDownloader. A file that does not open stays in the folder with the reason.
+- **More dead hoster sites are recognised.** The offline check waits long enough for Cloudflare's 522 and counts parked domains, DDoS-Guard error pages, cPanel default pages, closing notices and unrelated sites on a hoster's domain as offline. depositfiles.org and pornfile.cz count as moved rather than gone.
+
+### Fixed
+
+- **Top bars on phones with a tall status bar.** On a phone whose status bar is taller than usual, the top bar of every screen slid under it. The space now comes from the phone's real inset. Thanks to @jkoch22 for the report in [#392](https://github.com/junkerderprovinz/knightloader/issues/392).
+- **A debrid service that is only down keeps its links.** When a debrid account is benched for an outage, such as an expired server certificate, its links wait for it instead of falling to a free download that asks for a captcha. A spent volume still lets them go on.
+
 ## [3.1.5] - 2026-12-15
 
 ### Added
