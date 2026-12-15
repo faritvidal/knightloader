@@ -355,6 +355,7 @@ export const SETTINGS_INDEX: Record<string, SettingsCard[]> = {
         { key: 'settings.region', hint: 'settings.regionHint' },
         { key: 'settings.theme', hint: 'settings.themeHint' },
         { key: 'settings.oled', hint: 'settings.oledHint' },
+        { key: 'settings.toneStrength' },
         { key: 'settings.shape', hint: 'settings.shapeHint' },
         { key: 'settings.motion.title', hint: 'settings.motion.hint' },
         { key: 'settings.light.title', hint: 'settings.light.hint' },
@@ -364,8 +365,10 @@ export const SETTINGS_INDEX: Record<string, SettingsCard[]> = {
         { key: 'settings.rowHeight.title', hint: 'settings.rowHeight.hint' },
         { key: 'settings.listShade.title', hint: 'settings.listShade.hint' },
       ],
+      // The ground tone's caption stands beside a bare picker, with no anchor.
+      also: ['settings.tone', 'settings.toneNeutral', 'settings.toneSoft', 'settings.toneStrong'],
       // The choice the theme's hint is filled with.
-      body: ['theme.system'],
+      body: ['theme.system', 'settings.toneHint'],
     },
     {
       title: 'settings.labels',
@@ -388,14 +391,10 @@ export const SETTINGS_INDEX: Record<string, SettingsCard[]> = {
     {
       title: 'settings.colours',
       // The heading over the colours of the two speed graphs.
-      rows: [{ key: 'settings.lines.title' }, { key: 'settings.toneStrength' }],
+      rows: [{ key: 'settings.lines.title' }],
       // The other rows are captions beside a bare Toggle, with no anchor.
       also: [
         'settings.accent',
-        'settings.tone',
-        'settings.toneNeutral',
-        'settings.toneSoft',
-        'settings.toneStrong',
         'settings.rainbow',
         'settings.rainbowOn',
         'settings.rainbowReactive',
@@ -407,7 +406,6 @@ export const SETTINGS_INDEX: Record<string, SettingsCard[]> = {
       ],
       body: [
         'settings.accentHint',
-        'settings.toneHint',
         'settings.lines.downloadHint',
         'settings.lines.seedingHint',
         // The accent's (i) while rainbow mode owns the colours.

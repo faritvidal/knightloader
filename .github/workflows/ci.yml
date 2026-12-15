@@ -589,6 +589,9 @@ jobs:
       - name: Followed theme
         run: node extension/check-follow-theme.mjs
 
+      - name: Ground tone under the theme
+        run: node extension/check-tone-place.mjs
+
       - name: Colour engine
         run: node extension/check-accent.mjs
 

@@ -64,6 +64,8 @@ function renderLook(look: Partial<Settings> = {}, section: 'general' | 'appearan
 
 const button = (name: string) => host.querySelector<HTMLButtonElement>(`button[aria-label="${name}"]`);
 const accent = () => document.documentElement.style.getPropertyValue('--accent');
+const accentCircle = (name: string) =>
+  host.querySelector<HTMLButtonElement>(`[aria-label="Accent colour"] button[aria-label="${name}"]`);
 
 it('offers the wand only where the device has a colour', () => {
   renderLook();
@@ -86,7 +88,7 @@ it('goes back to an instance accent when a circle is chosen after the wand', () 
   setSystemAccent('#E0383E');
   const patch = renderLook();
   act(() => button('System colour')!.click());
-  act(() => button('Blue')!.click());
+  act(() => accentCircle('Blue')!.click());
   expect(followsSystemAccent()).toBe(false);
   expect(patch).toHaveBeenCalledWith({ accent: '#1D99F3' });
   act(() => applyAccent('#1D99F3'));
@@ -97,7 +99,7 @@ it('offers the presets as fixed colours and Sunflower as the way back', () => {
   const patch = renderLook({ accent: '#123456' });
   expect(button('Own colour #123456')!.getAttribute('aria-pressed')).toBe('true');
   expect(host.querySelector('[aria-label="Accent colour"] [aria-checked="true"]')).toBeNull();
-  act(() => button('Sunflower')!.click());
+  act(() => accentCircle('Sunflower')!.click());
   expect(patch).toHaveBeenCalledWith({ accent: '#FCC419' });
   expect(host.querySelectorAll('button[aria-label="Default"]')).toHaveLength(0);
 });
@@ -129,6 +131,16 @@ it('saves the ground tone and its strength with the instance', () => {
   expect(patch).toHaveBeenCalledWith({ tone: '' });
   act(() => choice('Strength', 'Neutral').click());
   expect(patch).toHaveBeenCalledWith({ toneStrength: 'neutral' });
+});
+
+it('puts the ground tone and its strength in the first card, under OLED', () => {
+  renderLook();
+  const first = host.querySelector('[data-new="display-card"]')!;
+  const ground = first.querySelector('[aria-label="Ground tone"]');
+  const oled = first.querySelector('[data-new="oled"]');
+  expect(ground).not.toBeNull();
+  expect(first.querySelector('[aria-label="Strength"]')).not.toBeNull();
+  expect(oled!.compareDocumentPosition(ground!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 });
 
 it('keeps OLED in this browser and out of the instance settings', () => {

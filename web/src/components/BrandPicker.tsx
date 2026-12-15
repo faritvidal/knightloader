@@ -7,7 +7,7 @@
 // pay for: a brand's name is cut with an ellipsis instead. Under the pointer a
 // tile lights up in its brand's colour, never the accent ("Brand tiles").
 import { useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
-import { pickMatches, pickSearchKey, pickTileKey } from '../lib/picker';
+import { pickFirstTile, pickMatches, pickSearchKey, pickTileKey } from '../lib/picker';
 import { HosterIcon, hostPaint, monogramPaint, type Paint } from './HosterIcon';
 import { SearchBox } from './SearchBox';
 import { InfoBubble } from './ui';
@@ -69,9 +69,14 @@ export function BrandPicker({
   /** The brand picked before, which stands marked and takes the focus when Back leads from its form to the tiles. */
   selected?: string;
 }) {
+  const list = useRef<HTMLUListElement>(null);
+  useLayoutEffect(() => {
+    const area = list.current && pickArea(list.current);
+    if (area) pickFirstTile(area)?.focus();
+  }, []);
   if (brands.length === 0) return <p className="px-2 py-6 text-center text-sm text-stone-textMuted">{none}</p>;
   return (
-    <ul data-new="account-picker" className="glim-provider-pick" onKeyDown={tileKey}>
+    <ul ref={list} data-new="account-picker" className="glim-provider-pick" onKeyDown={tileKey}>
       {brands.map((b) => (
         <BrandTile key={b.id} brand={b} current={b.id === selected} onPick={onPick} />
       ))}

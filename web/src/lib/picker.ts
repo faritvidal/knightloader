@@ -58,6 +58,12 @@ export function pickKey(key: string, from: number, boxes: readonly PickBox[], rt
 
 const TILE = '.glim-provider-pick button.glim-readme-btn';
 
+/** The tile a picker without a search hands the focus as its window opens: the first, unless one was picked before. */
+export function pickFirstTile(area: HTMLElement): HTMLElement | null {
+  if (area.querySelector(`.glim-picker-search, ${TILE}[aria-current="true"]`)) return null;
+  return area.querySelector<HTMLElement>(TILE);
+}
+
 /**
  * Handles a key on a tile of the picker's `list`: moves the focus across the
  * grid, or up into `search`. Returns whether the key was used, so the page

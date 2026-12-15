@@ -21,7 +21,7 @@ import { IconBack, IconCheck, IconClose, IconGlobe, IconSave, IconTrash } from '
 import { USENET_PROVIDERS, type UsenetProvider } from '../lib/usenetProviders';
 import { ConnectionList, ServiceConnection, switchAction } from './AccountConnection';
 import type { ConnectionTest } from './ConnectionRow';
-import { BrandPicker, PickerSearch, brandMatches, type Brand } from './BrandPicker';
+import { BrandPicker, type Brand } from './BrandPicker';
 import { TestButton } from './TestButton';
 import { Button, EmptyState, ErrorCard, InfoBubble, LabelBadge, Modal, NumberInput, PasswordInput, SectionTitle, TextInput, ToggleRow, type ButtonVerdict } from './ui';
 import { SettingRow } from '../pages/settings/controls';
@@ -317,7 +317,6 @@ function ServerDialog({
   const [picking, setPicking] = useState(!initial.id);
   const [provider, setProvider] = useState<UsenetProvider | null>(null);
   const [last, setLast] = useState<string>();
-  const [query, setQuery] = useState('');
   const set = (patch: Partial<UsenetServerSave>) => {
     setS((cur) => ({ ...cur, ...patch }));
     setResult(null);
@@ -332,12 +331,9 @@ function ServerDialog({
     setPicking(false);
   }
 
-  // The other server stays in view whatever the search, since it is the way
-  // to a provider the list does not have.
+  // A handful of tiles is read at a glance, so the window has no search.
   const brands: Brand[] = [
-    ...USENET_PROVIDERS.map((p) => ({ id: p.id, name: p.name, host: p.site, sub: p.site })).filter((b) =>
-      brandMatches(b, query),
-    ),
+    ...USENET_PROVIDERS.map((p) => ({ id: p.id, name: p.name, host: p.site, sub: p.site })),
     {
       id: OTHER,
       name: t('accounts.usenet.other'),
@@ -391,9 +387,7 @@ function ServerDialog({
       // The picker's window, which the form of the picked provider stays in.
       wide={!initial.id}
       height={initial.id ? 'content' : 'capped'}
-      holdHeight={picking && query !== ''}
       closeOnBackdrop={picking}
-      right={picking && <PickerSearch value={query} onChange={setQuery} placeholder={t('search.placeholder')} />}
       onClose={onClose}
       footer={
         picking ? (
@@ -411,10 +405,7 @@ function ServerDialog({
                 labelled
                 icon={<IconBack className="rtl:-scale-x-100" />}
                 title={t('onboarding.back')}
-                onClick={() => {
-                  setPicking(true);
-                  setQuery('');
-                }}
+                onClick={() => setPicking(true)}
               />
             )}
             <span className="flex-1" />
