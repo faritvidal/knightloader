@@ -29,6 +29,10 @@ var sameHosterFile = []struct {
 	{"filer", "https://filer.net/get/abcdefghijklmnop", "https://filer.net/dl/abcdefghijklmnop"},
 	{"turbobit", "https://turbobit.net/k3m9x2p7q1ab/Film.mkv.html", "https://turb.to/k3m9x2p7q1ab.html"},
 	{"hitfile", "https://hitfile.net/Ab3Xy", "https://htfl.net/download/free/Ab3Xy"},
+	{"gigapeta", "https://gigapeta.com/dl/1a2b3c4d5e", "http://www.gigapeta.com/dl/1a2b3c4d5e"},
+	{"upstore", "https://upstore.net/Ab3dE7x", "https://upsto.re/Ab3dE7x/Film.mkv"},
+	{"extmatrix", "https://www.extmatrix.com/files/ABCD1234/Film.mkv.html", "https://extmatrix.com/v2/files/ABCD1234/Film.mkv"},
+	{"vikingfile", "https://vikingfile.com/f/Ab3dE7xQ9z", "https://www.vikingfile.com/f/Ab3dE7xQ9z/Film.mkv"},
 }
 
 // The mirror policy is off, so neither name nor size can tell, only the

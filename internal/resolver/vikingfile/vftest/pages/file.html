@@ -1,0 +1,36 @@
+{{define "file.html"}}<!DOCTYPE html>
+<html lang="en" data-theme="light">
+    <head>
+        <meta charset="UTF-8">
+        <meta name="application-name" content="ViKiNG FiLE">
+        <title>{{.Name}}</title>
+        <meta name="referrer" content="no-referrer" />
+        <script src="/assets/custom-9XDwrIR.js" defer></script>
+    </head>
+    <body>
+        <div class="page-container">
+            <div class="content-wrap">
+            <div id="file-information">
+    <h2 id="filename">{{.Name}}</h2>
+    <p id="size">{{.Size}}</p>
+</div>
+{{if .SiteKey}}<div id="captcha-download">
+    <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?onload=showCaptcha" defer></script><div id="captcha"></div><script>
+function showCaptcha() {
+    if(document.getElementById('captcha').innerHTML == '') {
+        captchaId = turnstile.render('#captcha', {
+            sitekey: '{{.SiteKey}}',
+            theme: document.documentElement.getAttribute('data-theme'),
+            size: 'flexible',
+            callback: cloudflareCallback
+        });
+    }
+}
+</script>
+</div>{{end}}
+<a id="download-link" rel="noopener noreferrer" class="button hidden">Generating download link </a>
+            </div>
+        </div>
+    </body>
+</html>
+{{end}}

@@ -5,8 +5,8 @@ package app
 // (ownLoginState), and the client ranks at the login's row of the priority
 // card through its resolver's LoginHost (see dynamicPrio). Three kinds share
 // that path: the hosters downloaded on a premium login only (ownHoster), the
-// XFileSharing sites (app_xfs.go), and Pixeldrain and Gofile, whose login is
-// an API key (keyLogins).
+// XFileSharing sites (app_xfs.go), and Pixeldrain, Gofile and ExtMatrix, whose
+// login is an API key (keyLogins).
 
 import (
 	"context"
@@ -28,10 +28,12 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/ownlogin"
 	"github.com/junkerderprovinz/knightloader/internal/resolver"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/filer"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/gigapeta"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/keep2share"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/nitroflare"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/rapidgator"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/turbobit"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/upstore"
 )
 
 // ownBackend is the backend of a hoster KnightLoader signs in to itself.
@@ -53,7 +55,7 @@ type linkInspectingResolver interface {
 
 // ownHoster is one hoster KnightLoader signs in to itself, on the user's own
 // premium login, rather than handing the login to JD: Rapidgator, a site of
-// the Keep2Share family, Nitroflare, filer.net, Turbobit or Hitfile. It downloads its links on
+// the Keep2Share family, Nitroflare, filer.net, Turbobit, Hitfile, GigaPeta or Upstore. It downloads its links on
 // the stored login and names every link of its host in the collector. The
 // login is kept from JD (see ownLogin), and its row on the priority card
 // stands for the resolver (see dynamicPrio).
@@ -98,7 +100,8 @@ func (a *App) newOwnFree(id, site string, res resolver.Resolver, f *ownlogin.Fre
 // ownFreeID reports whether id is the resolver id of an own hoster's free
 // client. It reads the ids alone, so the app may ask holding its lock.
 func ownFreeID(id string) bool {
-	if id == rapidgator.FreeResolverID || id == filer.FreeResolverID {
+	switch id {
+	case rapidgator.FreeResolverID, filer.FreeResolverID, gigapeta.FreeResolverID, upstore.FreeResolverID:
 		return true
 	}
 	for _, h := range keep2share.Hosts {
@@ -117,7 +120,8 @@ func ownFreeID(id string) bool {
 // ownSites maps the resolver of every hoster downloaded on a premium login
 // only to the site its login is stored under.
 var ownSites = func() map[string]string {
-	m := map[string]string{rapidgator.ResolverID: rapidgator.Site, nitroflare.ResolverID: nitroflare.Site, filer.ResolverID: filer.Site}
+	m := map[string]string{rapidgator.ResolverID: rapidgator.Site, nitroflare.ResolverID: nitroflare.Site, filer.ResolverID: filer.Site,
+		gigapeta.ResolverID: gigapeta.Site, upstore.ResolverID: upstore.Site}
 	for _, h := range keep2share.Hosts {
 		m[h.ID] = h.Site
 	}
@@ -141,7 +145,7 @@ func ownSite(host string) bool {
 
 // keyLogins are the hosts whose stored login is an API key or token
 // KnightLoader's own client sends along (see hosterSecret).
-var keyLogins = map[string]bool{"pixeldrain.com": true, "gofile.io": true}
+var keyLogins = map[string]bool{"pixeldrain.com": true, "gofile.io": true, "extmatrix.com": true}
 
 // ownLogin reports whether KnightLoader signs in to host with its own client
 // rather than handing the login to JD.
@@ -201,6 +205,19 @@ func (a *App) ownHosters(eng ownlogin.Downloader) []*ownHoster {
 		a.own = append(a.own, &ownHoster{id: h.ID, site: h.Site, normalize: h.Normalize, be: b, res: turbobit.Resolver{Backend: b},
 			free: a.newOwnFree(h.ID+"-free", h.Site, turbobit.FreeResolver{Host: h}, fb.Free, fb, b.Handed)})
 	}
+	gp := gigapeta.NewBackend(gigapeta.NewClient(gigapeta.DefaultSite, hc), eng, a.onUpdate)
+	gp.Checked, gp.Moved, gp.Saved = a.refreshPremiumHolds, a.ownLoginMoved, a.keepOwnSession(gigapeta.Site)
+	gpFree := gigapeta.NewFreeBackend(gigapeta.NewClient(gigapeta.DefaultSite, hc), eng, a.onUpdate)
+	a.own = append(a.own, &ownHoster{id: gigapeta.ResolverID, site: gigapeta.Site,
+		normalize: gigapeta.Normalize, be: gp, res: gigapeta.Resolver{Backend: gp},
+		free: a.newOwnFree(gigapeta.FreeResolverID, gigapeta.Site, gigapeta.FreeResolver{}, gpFree.Free, gpFree, gp.Handed)})
+	us := upstore.NewBackend(upstore.NewClient(upstore.DefaultSite, hc), eng, a.onUpdate)
+	us.Checked, us.Moved, us.Saved = a.refreshPremiumHolds, a.ownLoginMoved, a.keepOwnSession(upstore.Site)
+	us.Solve = a.solveFor(upstore.Site)
+	usFree := upstore.NewFreeBackend(upstore.NewClient(upstore.DefaultSite, hc), eng, a.onUpdate)
+	a.own = append(a.own, &ownHoster{id: upstore.ResolverID, site: upstore.Site,
+		normalize: upstore.Normalize, be: us, res: upstore.Resolver{Backend: us},
+		free: a.newOwnFree(upstore.FreeResolverID, upstore.Site, upstore.FreeResolver{}, usFree.Free, usFree, us.Handed)})
 	return a.own
 }
 
