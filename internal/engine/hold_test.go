@@ -9,6 +9,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/GopeedLab/gopeed/pkg/base"
+	"github.com/GopeedLab/gopeed/pkg/download"
+
 	"github.com/junkerderprovinz/knightloader/internal/core"
 )
 
@@ -94,6 +97,25 @@ func TestAReleasedTransferStaysStoppedWithoutResume(t *testing.T) {
 	waitUntil(t, "the download finishing", func() bool { return u.last().Status == core.StatusDone })
 	if got := u.last().File; got != filepath.Join(to, "f.bin") {
 		t.Errorf("the resumed download reports %q, want the file in its new folder", got)
+	}
+}
+
+// A Pause while a transfer is held is the last word: a Release asked to resume
+// leaves the transfer stopped.
+func TestAPauseWhileHeldOutlastsTheRelease(t *testing.T) {
+	e, _, _, dir := startSlow(t)
+	if !e.Hold("t1") {
+		t.Fatal("a running HTTP download was not held")
+	}
+	e.Pause("t1")
+	e.Release("t1", moveInto(dir, dir), true)
+
+	e.mu.Lock()
+	gid := e.toGopeed["t1"]
+	e.mu.Unlock()
+	running := []base.Status{base.DownloadStatusRunning}
+	if len(e.d.GetTasksByFilter(&download.TaskFilter{IDs: []string{gid}, Statuses: running})) > 0 {
+		t.Error("a download paused while held was resumed by its release")
 	}
 }
 

@@ -20,9 +20,11 @@ import (
 // library has stopped writing, and running says whether it was fetching when
 // it was stopped, so Release knows whether to carry on. pausing is set while
 // the pause the library reports may be Hold's own. Any other is the task's.
+// stopped is set by a Pause of the task while it is held, which Release then
+// leaves stopped.
 type hold struct {
-	paused           chan struct{}
-	pausing, running bool
+	paused                    chan struct{}
+	pausing, running, stopped bool
 }
 
 // holdWait bounds the wait for the library to report a pause, as
@@ -158,7 +160,7 @@ func (e *Engine) Release(taskID string, moved func(string) string, resume bool) 
 			}
 		}
 	}
-	if h == nil || !h.running || !resume {
+	if h == nil || !h.running || h.stopped || !resume {
 		return
 	}
 	if m != nil {

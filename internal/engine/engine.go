@@ -833,8 +833,14 @@ func requestProxy(r proxycfg.Route) *base.RequestProxy {
 // library ever runs it. It waits for a Reconnect of the same task to finish
 // first, or the resume half of it would undo this pause. No Reconnect starts
 // while it runs: one that began after the look would pause the task first,
-// leave this pause nothing to do, and then resume it.
+// leave this pause nothing to do, and then resume it. A held task stays
+// stopped when it is released.
 func (e *Engine) Pause(taskID string) {
+	e.mu.Lock()
+	if h := e.holds[taskID]; h != nil {
+		h.stopped = true
+	}
+	e.mu.Unlock()
 	if e.pauseMend(taskID) || e.markStart(taskID, (*start).pause) {
 		return
 	}
