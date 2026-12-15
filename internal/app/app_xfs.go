@@ -8,12 +8,9 @@ package app
 
 import (
 	"context"
-	"encoding/base64"
 	"errors"
 	"fmt"
 	"log"
-	"net/http"
-	"net/url"
 	"time"
 
 	"github.com/junkerderprovinz/knightloader/internal/accounts"
@@ -357,33 +354,20 @@ func (a *App) solveFor(host string) hoster.Solve {
 }
 
 // askCaptcha puts a captcha one of KnightLoader's own hoster clients met at
-// host in front of the captcha prompts and solvers, and waits for the answer.
-// taskID is the download waiting on it, "" for none.
+// host in front of the paid solvers and the captcha prompts, and waits for the
+// answer. taskID is the download waiting on it, "" for none.
 func (a *App) askCaptcha(ctx context.Context, host, taskID string, ch hoster.Captcha) (string, error) {
-	c := captcha.Challenge{Host: host, TaskID: taskID}
-	if ch.Kind == hoster.Image || ch.Kind == hoster.Click {
-		c.Kind = captcha.KindImage
-		if ch.Kind == hoster.Click {
-			c.Kind = captcha.KindClick
-		}
-		c.Payload = &captcha.ImagePayload{
-			DataURL: "data:" + http.DetectContentType(ch.Image) + ";base64," + base64.StdEncoding.EncodeToString(ch.Image),
-		}
-	} else {
-		origin := ch.PageURL
-		if u, err := url.Parse(ch.PageURL); err == nil {
-			origin = u.Scheme + "://" + u.Host
-		}
-		c.Kind = captcha.KindWidget
-		c.Payload = &captcha.WidgetPayload{
-			Vendor:     string(ch.Kind),
-			SiteKey:    ch.SiteKey,
-			SiteURL:    ch.PageURL,
-			ContextURL: origin,
-		}
+	r := captcha.Request{Host: host, TaskID: taskID, SiteKey: ch.SiteKey, PageURL: ch.PageURL, Image: ch.Image}
+	switch ch.Kind {
+	case hoster.Image:
+		r.Kind = captcha.KindImage
+	case hoster.Click:
+		r.Kind = captcha.KindClick
+	default:
+		r.Kind, r.Vendor = captcha.KindWidget, string(ch.Kind)
 	}
 	a.ensureCaptchaPoller()
-	text, err := a.captchaStateFor().asks.Ask(ctx, c)
+	text, err := a.captchaStateFor().desk.Solve(ctx, r)
 	if ch.Kind == hoster.Turnstile && errors.Is(err, captcha.ErrUnanswered) {
 		err = fmt.Errorf("%w (%s)", err, phoneOnlyCaptcha)
 	}

@@ -31,6 +31,7 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/resolver/keep2share"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/nitroflare"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/rapidgator"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/turbobit"
 )
 
 // ownBackend is the backend of a hoster KnightLoader signs in to itself.
@@ -52,7 +53,7 @@ type linkInspectingResolver interface {
 
 // ownHoster is one hoster KnightLoader signs in to itself, on the user's own
 // premium login, rather than handing the login to JD: Rapidgator, a site of
-// the Keep2Share family, Nitroflare or filer.net. It downloads its links on
+// the Keep2Share family, Nitroflare, filer.net, Turbobit or Hitfile. It downloads its links on
 // the stored login and names every link of its host in the collector. The
 // login is kept from JD (see ownLogin), and its row on the priority card
 // stands for the resolver (see dynamicPrio).
@@ -105,6 +106,11 @@ func ownFreeID(id string) bool {
 			return true
 		}
 	}
+	for _, h := range turbobit.Hosts {
+		if id == h.ID+"-free" {
+			return true
+		}
+	}
 	return false
 }
 
@@ -113,6 +119,9 @@ func ownFreeID(id string) bool {
 var ownSites = func() map[string]string {
 	m := map[string]string{rapidgator.ResolverID: rapidgator.Site, nitroflare.ResolverID: nitroflare.Site, filer.ResolverID: filer.Site}
 	for _, h := range keep2share.Hosts {
+		m[h.ID] = h.Site
+	}
+	for _, h := range turbobit.Hosts {
 		m[h.ID] = h.Site
 	}
 	return m
@@ -184,6 +193,14 @@ func (a *App) ownHosters(eng ownlogin.Downloader) []*ownHoster {
 	a.own = append(a.own, &ownHoster{id: filer.ResolverID, site: filer.Site,
 		normalize: filer.Normalize, be: fn, res: filer.Resolver{Backend: fn},
 		free: a.newOwnFree(filer.FreeResolverID, filer.Site, filer.FreeResolver{}, fnFree.Free, fnFree, fn.Handed)})
+	for _, h := range turbobit.Hosts {
+		b := turbobit.NewBackend(h, turbobit.NewClient(h, hc), eng, a.onUpdate)
+		b.Checked, b.Moved, b.Saved = a.refreshPremiumHolds, a.ownLoginMoved, a.keepOwnSession(h.Site)
+		b.Solve = a.solveFor(h.Site)
+		fb := turbobit.NewFreeBackend(h, turbobit.NewClient(h, hc), eng, a.onUpdate)
+		a.own = append(a.own, &ownHoster{id: h.ID, site: h.Site, normalize: h.Normalize, be: b, res: turbobit.Resolver{Backend: b},
+			free: a.newOwnFree(h.ID+"-free", h.Site, turbobit.FreeResolver{Host: h}, fb.Free, fb, b.Handed)})
+	}
 	return a.own
 }
 

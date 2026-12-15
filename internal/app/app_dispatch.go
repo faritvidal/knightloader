@@ -37,6 +37,7 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/resolver/remotefs"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/torbox"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/torrent"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/turbobit"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/xfs"
 	"github.com/junkerderprovinz/knightloader/internal/rules"
 	"github.com/junkerderprovinz/knightloader/internal/script"
@@ -1391,7 +1392,8 @@ func (a *App) HonoursCollisionPolicy(resolverID string) bool {
 	switch a.backendFor(resolverID).(type) {
 	case *engine.Engine, *debrid.Backend, *debrid.TorrentBackend, *torbox.Backend, *usenet.Files,
 		*onefichier.Backend, *xfs.Backend, *hoster.Backend, *rapidgator.Backend, *keep2share.Backend, *nitroflare.Backend,
-		*filer.Backend, *rapidgator.FreeBackend, *keep2share.FreeBackend, *filer.FreeBackend:
+		*filer.Backend, *rapidgator.FreeBackend, *keep2share.FreeBackend, *filer.FreeBackend,
+		*turbobit.Backend, *turbobit.FreeBackend:
 		return true
 	}
 	return false

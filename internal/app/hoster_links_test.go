@@ -27,6 +27,8 @@ var sameHosterFile = []struct {
 	{"workupload", "https://workupload.com/file/TUcAcRxAyzq", "https://workupload.com/start/TUcAcRxAyzq"},
 	{"krakenfiles", "https://krakenfiles.com/view/DP3nGKJNsX/file.html", "https://krakenfiles.com/embed-video/DP3nGKJNsX"},
 	{"filer", "https://filer.net/get/abcdefghijklmnop", "https://filer.net/dl/abcdefghijklmnop"},
+	{"turbobit", "https://turbobit.net/k3m9x2p7q1ab/Film.mkv.html", "https://turb.to/k3m9x2p7q1ab.html"},
+	{"hitfile", "https://hitfile.net/Ab3Xy", "https://htfl.net/download/free/Ab3Xy"},
 }
 
 // The mirror policy is off, so neither name nor size can tell, only the

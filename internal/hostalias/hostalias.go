@@ -96,8 +96,25 @@ var canonical = map[string]string{
 
 	"ddl.to":     "ddownload.com",
 	"mega.co.nz": "mega.nz",
-	"turb.to":    "turbobit.net",
-	"hil.to":     "hitfile.net",
+
+	"turbobit.cc":   "turbobit.net",
+	"turb.to":       "turbobit.net",
+	"turb.cc":       "turbobit.net",
+	"turb.pw":       "turbobit.net",
+	"turbo.to":      "turbobit.net",
+	"trbt.cc":       "turbobit.net",
+	"trbbt.net":     "turbobit.net",
+	"turbobif.com":  "turbobit.net",
+	"torbobit.net":  "turbobit.net",
+	"tourbobit.net": "turbobit.net",
+	"wayupload.com": "turbobit.net",
+
+	"hil.to":   "hitfile.net",
+	"hitf.to":  "hitfile.net",
+	"hitf.cc":  "hitfile.net",
+	"htfl.net": "hitfile.net",
+	"htfl.to":  "hitfile.net",
+	"htfl.cc":  "hitfile.net",
 
 	"alterupload.com": "1fichier.com",
 	"cjoint.net":      "1fichier.com",

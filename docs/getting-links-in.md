@@ -474,8 +474,8 @@ have no such waits, so both go first. With **Allow free downloads** off, a
 
 ## When KnightLoader cannot use a login
 
-Rapidgator, Keep2Share, FileBoom, TezFiles, Nitroflare, filer.net, ddownload,
-KatFile, Clicknupload, FileSpace and Uploadrar logins stay with KnightLoader,
+Rapidgator, Keep2Share, FileBoom, TezFiles, Nitroflare, filer.net, Turbobit,
+Hitfile, ddownload, KatFile, Clicknupload, FileSpace and Uploadrar logins stay with KnightLoader,
 which signs in to these hosters itself, and JDownloader never sees them. If
 KnightLoader's own client cannot use one of them, because the hoster answers
 in a way the client does not understand or keeps failing three times in a row
@@ -766,6 +766,47 @@ of your captcha accounts can answer, then the wait filer.net sets, shown on the
 task, then the file over one connection. When filer.net lets an address have
 only so many free downloads an hour, the task waits out the hour. The free
 client ranks below every debrid service and above JDownloader's free mode.
+
+## Turbobit and Hitfile
+
+Turbobit and Hitfile belong to one company and run the same website, but each
+keeps its own accounts. With your premium login for one of them saved under
+**Hoster accounts** on the Accounts page, that site's links need no
+JDownloader. KnightLoader signs in the way the site's own pages do, asks for
+the download link and fetches the file over as many connections as you have
+set. Turbobit links work under `turbobit.net`, `turbobit.cc`, `turb.to`,
+`turb.cc`, `turb.pw`, `turbo.to`, `trbt.cc`, `trbbt.net`, `turbobif.com`,
+`torbobit.net`, `tourbobit.net` and `wayupload.com`, Hitfile links under
+`hitfile.net`, `hil.to`, `hitf.to`, `hitf.cc`, `htfl.net`, `htfl.to` and
+`htfl.cc`. The login stays with KnightLoader and is not handed to
+JDownloader. KnightLoader keeps the session for as long as the site accepts
+it, because signing in too often makes the site ask for a captcha. When it
+does, the phone app or one of your captcha accounts can answer it. The
+login's row shows what the site says about it: premium or free, when the plan
+runs out and how much of today's traffic is left.
+
+The link collector names every link of these sites as soon as it arrives and
+says whether it is still online, with or without a login. A whole paste goes
+out as one question. The site's link checker names no size, so the size shows
+once the download starts.
+
+A download fails with a clear reason when the site turns the login down, when
+the account has no premium, when today's or this month's traffic is used up
+or does not cover the file, when the site has blocked premium on the account
+for now, and when the file is gone. Once the traffic is used up, that site's
+links go to the next backend on the priority card until the site says the
+traffic is back, or for an hour when it does not say.
+
+Without a premium login a link of these sites downloads for free, the way the
+site's free download page does it: a captcha, mostly Cloudflare Turnstile,
+which the phone app or one of your captcha accounts can answer, then the
+countdown the site sets, shown on the task, then the file over one
+connection. When the site makes the address wait between free downloads, the
+task keeps running, shows the time left and starts again once it is over. A
+wait of more than three hours fails the download, which is tried again once
+the wait is over. A file only premium accounts may download fails with that
+reason. The free client ranks below every debrid service and above
+JDownloader's free mode.
 
 FileFactory, Fikper and Upstore logins still go to JDownloader. FileFactory
 has no public API any more, Fikper's API did not answer while KnightLoader's
