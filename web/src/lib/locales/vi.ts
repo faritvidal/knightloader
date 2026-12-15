@@ -4470,6 +4470,7 @@ export const vi: Dict = {
   'whatsnew.change.masterPassword': 'Trong ứng dụng máy tính, “{name}” trong “{page}” bảo vệ cửa sổ và thông tin đăng nhập đã lưu bằng mật khẩu. Các lượt tải vẫn chạy khi ứng dụng bị khóa.',
   'whatsnew.change.pictureStyle': 'Các hình trong KnightLoader được vẽ theo phong cách mới, và một thẻ trống hiện hình riêng của nó thay cho biểu tượng.',
   'whatsnew.change.appLock': 'Với “Khóa ứng dụng” trong phần cài đặt, ứng dụng Android sẽ yêu cầu khóa màn hình của điện thoại khi mở. Ứng dụng khóa lại sau một phút chạy nền và không để màn hình của nó lọt vào ảnh chụp màn hình.',
+  'whatsnew.change.phoneCnl': 'Với “Nhận liên kết từ trang web” trong phần cài đặt, ứng dụng Android nhận các liên kết của nút Click\'n\'Load trong trình duyệt điện thoại. Chúng chờ trong một thông báo cho đến khi bạn chạm vào.',
   'whatsnew.change.noticesDismiss': 'Gợi ý đóng bằng dấu X, và “{name}” trong phần cài đặt sẽ đưa chúng trở lại.',
   'whatsnew.change.fortressTools': 'Trong pháo đài, “{name}” cho phép một ứng dụng khác dùng công cụ dành cho trợ lý của KnightLoader.',
   'skipped.reason.sameLink': 'The same link is already in the list.',

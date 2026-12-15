@@ -4454,6 +4454,7 @@ export const zh: Dict = {
   'whatsnew.change.masterPassword': '在桌面应用中，“{page}” 里的 “{name}” 会用密码保护窗口和已保存的登录信息。应用锁定期间下载照常进行。',
   'whatsnew.change.pictureStyle': 'KnightLoader 中的图都换成了新的画法，空卡片会显示自己的图，而不是一个图标。',
   'whatsnew.change.appLock': '在设置中开启 “应用锁” 后，Android 应用打开时会要求输入手机的屏幕锁。在后台停留一分钟后会再次锁定，界面也不会出现在截图中。',
+  'whatsnew.change.phoneCnl': '在设置中开启 “接收网页上的链接” 后，Android 应用会接收手机浏览器中 Click\'n\'Load 按钮的链接。链接会留在通知里，直到你点按它。',
   'whatsnew.change.noticesDismiss': '提示可以用叉号关闭，设置中的 “{name}” 可以让它们重新出现。',
   'whatsnew.change.fortressTools': '在堡垒中，“{name}” 允许另一个应用使用 KnightLoader 面向助手的工具。',
   'skipped.reason.sameLink': 'The same link is already in the list.',

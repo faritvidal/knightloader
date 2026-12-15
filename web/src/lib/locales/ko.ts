@@ -4458,6 +4458,7 @@ export const ko: Dict = {
   'whatsnew.change.masterPassword': '데스크톱 앱에서는 “{page}”의 “{name}”가 창과 저장된 로그인 정보를 비밀번호로 보호합니다. 잠겨 있는 동안에도 다운로드는 계속됩니다.',
   'whatsnew.change.pictureStyle': 'KnightLoader 전체의 그림이 새 스타일로 그려졌고, 빈 카드에는 아이콘 대신 각자의 그림이 나옵니다.',
   'whatsnew.change.appLock': '설정에서 “앱 잠금”을 켜면 Android 앱이 열릴 때 휴대폰 화면 잠금을 요청합니다. 백그라운드에서 1분이 지나면 다시 잠기고, 화면은 스크린샷에 찍히지 않습니다.',
+  'whatsnew.change.phoneCnl': '설정에서 “웹 페이지에서 링크 받기”를 켜면 Android 앱이 휴대폰 브라우저의 Click\'n\'Load 버튼 링크를 받습니다. 링크는 알림을 탭할 때까지 알림에서 기다립니다.',
   'whatsnew.change.noticesDismiss': '도움말은 X로 닫을 수 있고, 설정의 “{name}”에서 다시 불러올 수 있습니다.',
   'whatsnew.change.fortressTools': '요새에서 “{name}”을(를) 허용하면 다른 앱이 KnightLoader의 어시스턴트용 도구를 쓸 수 있습니다.',
   'skipped.reason.sameLink': 'The same link is already in the list.',

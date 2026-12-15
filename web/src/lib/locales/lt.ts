@@ -4472,6 +4472,7 @@ export const lt: Dict = {
   'whatsnew.change.masterPassword': 'Darbalaukio programoje „{name}“ skiltyje „{page}“ apsaugo langą ir išsaugotus prisijungimo duomenis slaptažodžiu. Atsisiuntimai tęsiasi, kol programa užrakinta.',
   'whatsnew.change.pictureStyle': 'KnightLoader paveikslėliai nupiešti nauju stiliumi, o tuščia kortelė vietoj piktogramos rodo savo paveikslėlį.',
   'whatsnew.change.appLock': 'Nustatymuose įjungus „Programos užraktas“, Android programa atidaroma paprašo telefono ekrano užrakto. Po minutės fone ji vėl užsirakina, o jos ekranas nepatenka į ekrano kopijas.',
+  'whatsnew.change.phoneCnl': 'Nustatymuose įjungus „Priimti nuorodas iš tinklalapių“, Android programa priima telefono naršyklėje esančio Click\'n\'Load mygtuko nuorodas. Jos laukia pranešime, kol jį paliesi.',
   'whatsnew.change.noticesDismiss': 'Patarimai užveriami kryželiu, o „{name}“ nustatymuose juos sugrąžina.',
   'whatsnew.change.fortressTools': 'Tvirtovėje „{name}“ leidžia kitai programai naudoti KnightLoader įrankius asistentams.',
   'skipped.reason.sameLink': 'The same link is already in the list.',

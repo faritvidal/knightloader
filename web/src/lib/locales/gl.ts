@@ -4467,6 +4467,7 @@ export const gl: Dict = {
   'whatsnew.change.masterPassword': 'Na app de escritorio, «{name}» en «{page}» protexe cun contrasinal a xanela e os teus inicios de sesión gardados. As descargas seguen mentres está bloqueada.',
   'whatsnew.change.pictureStyle': 'As imaxes de KnightLoader teñen un estilo novo, e unha tarxeta baleira amosa unha imaxe propia en vez dunha icona.',
   'whatsnew.change.appLock': 'Con «Bloqueo da aplicación» na configuración, a app de Android pídeche o bloqueo de pantalla do teléfono ao abrirse. Volve bloquearse tras un minuto en segundo plano e non deixa que a súa pantalla saia nas capturas.',
+  'whatsnew.change.phoneCnl': 'Con «Aceptar ligazóns de páxinas web» na configuración, a app de Android recibe as ligazóns dun botón Click\'n\'Load no navegador do teléfono. Agardan nunha notificación ata que a toques.',
   'whatsnew.change.noticesDismiss': 'Os avisos péchanse cunha cruz, e «{name}» na configuración devólveos.',
   'whatsnew.change.fortressTools': 'Na fortaleza, «{name}» permite a outra app usar as ferramentas de KnightLoader para asistentes.',
   'skipped.reason.sameLink': 'The same link is already in the list.',

@@ -4466,6 +4466,7 @@ export const eu: Dict = {
   'whatsnew.change.masterPassword': 'Mahaigaineko aplikazioan, «{page}» ataleko «{name}» aukerak pasahitz batez babesten ditu leihoa eta gordetako saio-hasierak. Deskargek aurrera jarraitzen dute blokeatuta dagoen bitartean.',
   'whatsnew.change.pictureStyle': 'KnightLoaderreko irudiek estilo berria dute, eta txartel huts batek bere irudia erakusten du ikono baten ordez.',
   'whatsnew.change.appLock': '«Aplikazioaren blokeoa» ezarpenetan aktibatuta, Android aplikazioak telefonoaren pantaila-blokeoa eskatzen du irekitzean. Minutu bat atzeko planoan egon ondoren berriro blokeatzen da, eta bere pantaila ez da pantaila-argazkietan agertzen.',
+  'whatsnew.change.phoneCnl': '«Onartu web-orrietako estekak» ezarpenetan aktibatuta, Android aplikazioak telefonoaren nabigatzaileko Click\'n\'Load botoi baten estekak jasotzen ditu. Jakinarazpen batean itxaroten dute hura sakatu arte.',
   'whatsnew.change.noticesDismiss': 'Iradokizunak gurutze batekin ixten dira, eta ezarpenetako «{name}» atalak itzultzen ditu.',
   'whatsnew.change.fortressTools': 'Gotorlekuan, «{name}» aukerak beste aplikazio bati KnightLoaderren laguntzaileentzako tresnak erabiltzen uzten dio.',
   'skipped.reason.sameLink': 'The same link is already in the list.',

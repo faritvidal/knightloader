@@ -4436,6 +4436,7 @@ export const de: Dict = {
   'whatsnew.change.masterPassword': 'In der Desktop-App schützt „{name}“ unter „{page}“ das Fenster und deine gespeicherten Zugangsdaten mit einem Passwort. Downloads laufen weiter, während sie gesperrt ist.',
   'whatsnew.change.pictureStyle': 'Die Bilder in KnightLoader sind in einem neuen Stil gezeichnet, und eine leere Karte zeigt ein eigenes Bild statt eines Symbols.',
   'whatsnew.change.appLock': 'Mit „App-Sperre“ in ihren Einstellungen fragt die Android-App beim Öffnen nach der Bildschirmsperre deines Handys. Nach einer Minute im Hintergrund sperrt sie sich wieder, und auf Screenshots ist ihr Bildschirm nicht zu sehen.',
+  'whatsnew.change.phoneCnl': 'Mit „Links von Webseiten annehmen“ in ihren Einstellungen nimmt die Android-App die Links eines Click\'n\'Load-Knopfs im Browser des Handys an. Sie warten in einer Benachrichtigung, bis du darauf tippst.',
   'whatsnew.change.noticesDismiss': 'Hinweise schließen sich mit einem Kreuz, und „{name}“ in den Einstellungen holt sie zurück.',
   'whatsnew.change.fortressTools': 'In der Festung erlaubt „{name}“ einer anderen App, die Werkzeuge von KnightLoader für Assistenten aufzurufen.',
   'settings.vpn.state.connected': 'Verbunden',

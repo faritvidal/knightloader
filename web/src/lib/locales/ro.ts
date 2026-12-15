@@ -4479,6 +4479,7 @@ export const ro: Dict = {
   'whatsnew.change.masterPassword': 'În aplicația desktop, „{name}” de la „{page}” protejează cu o parolă fereastra și datele de autentificare salvate. Descărcările continuă cât timp aplicația e blocată.',
   'whatsnew.change.pictureStyle': 'Imaginile din KnightLoader sunt desenate într-un stil nou, iar un card gol arată o imagine proprie în loc de o pictogramă.',
   'whatsnew.change.appLock': 'Cu „Blocarea aplicației” din setări, aplicația Android îți cere blocarea ecranului telefonului când se deschide. Se blochează din nou după un minut în fundal și nu-și lasă ecranul să apară în capturi.',
+  'whatsnew.change.phoneCnl': 'Cu „Primește linkuri din pagini web” din setări, aplicația Android primește linkurile unui buton Click\'n\'Load din browserul telefonului. Ele așteaptă într-o notificare până când o atingi.',
   'whatsnew.change.noticesDismiss': 'Sfaturile se închid cu un X, iar „{name}” din setări le aduce înapoi.',
   'whatsnew.change.fortressTools': 'În fortăreață, „{name}” permite altei aplicații să folosească instrumentele KnightLoader pentru asistenți.',
   'skipped.reason.sameLink': 'The same link is already in the list.',

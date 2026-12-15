@@ -4473,6 +4473,7 @@ export const no: Dict = {
   'whatsnew.change.masterPassword': 'I skrivebordsappen beskytter «{name}» under «{page}» vinduet og de lagrede innloggingene dine med et passord. Nedlastinger fortsetter mens appen er låst.',
   'whatsnew.change.pictureStyle': 'Bildene i hele KnightLoader er tegnet i en ny stil, og et tomt kort viser sitt eget bilde i stedet for et ikon.',
   'whatsnew.change.appLock': 'Med «Applås» i innstillingene ber Android-appen om skjermlåsen på telefonen når den åpnes. Den låser seg igjen etter ett minutt i bakgrunnen og holder skjermen sin unna skjermbilder.',
+  'whatsnew.change.phoneCnl': 'Med «Ta imot lenker fra nettsider» i innstillingene tar Android-appen imot lenkene fra en Click\'n\'Load-knapp i telefonens nettleser. De venter i et varsel til du trykker på det.',
   'whatsnew.change.noticesDismiss': 'Tips lukkes med et kryss, og «{name}» i innstillingene henter dem tilbake.',
   'whatsnew.change.fortressTools': 'I festningen lar «{name}» en annen app bruke KnightLoaders verktøy for assistenter.',
   'skipped.reason.sameLink': 'The same link is already in the list.',

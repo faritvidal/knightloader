@@ -4480,6 +4480,7 @@ export const cs: Dict = {
   'whatsnew.change.masterPassword': 'V desktopové aplikaci „{name}“ v „{page}“ chrání heslem okno a uložené přihlašovací údaje. Stahování běží dál, i když je aplikace zamčená.',
   'whatsnew.change.pictureStyle': 'Obrázky v celém KnightLoaderu jsou nakreslené novým stylem a prázdná karta ukazuje vlastní obrázek místo ikony.',
   'whatsnew.change.appLock': 'Se „Zámkem aplikace“ v nastavení si aplikace pro Android při otevření vyžádá zámek obrazovky telefonu. Po minutě na pozadí se znovu zamkne a její obrazovka se neobjeví na snímcích obrazovky.',
+  'whatsnew.change.phoneCnl': 'S „Přijímat odkazy z webových stránek“ v nastavení přijme aplikace pro Android odkazy z tlačítka Click\'n\'Load v prohlížeči telefonu. Počkají v oznámení, dokud na něj neklepneš.',
   'whatsnew.change.noticesDismiss': 'Nápovědy se zavírají křížkem a „{name}“ v nastavení je vrátí zpět.',
   'whatsnew.change.fortressTools': 'V pevnosti „{name}“ dovolí jiné aplikaci používat nástroje KnightLoaderu pro asistenty.',
   'skipped.reason.sameLink': 'The same link is already in the list.',

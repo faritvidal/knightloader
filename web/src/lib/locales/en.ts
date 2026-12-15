@@ -4676,6 +4676,7 @@ export const en = {
   'whatsnew.change.masterPassword': 'In the desktop app, "{name}" under "{page}" locks the window and your stored logins behind a password. Downloads keep running while it is locked.',
   'whatsnew.change.pictureStyle': 'The pictures across KnightLoader are drawn in a new style, and an empty card shows a picture of its own instead of an icon.',
   'whatsnew.change.appLock': 'With "App lock" in its settings, the Android app asks for your phone\'s screen lock when it opens. It locks again after a minute in the background and keeps its screen out of screenshots.',
+  'whatsnew.change.phoneCnl': 'With "Take links from web pages" in its settings, the Android app takes the links of a Click\'n\'Load button in the phone\'s browser. They wait in a notification until you tap it.',
   'whatsnew.change.noticesDismiss': 'Hints close with a cross, and "{name}" in the settings brings them back.',
   'whatsnew.change.fortressTools': 'In the fortress, "{name}" lets another app call KnightLoader\'s tools for assistants.',
   'settings.vpn.state.connected': 'Connected',

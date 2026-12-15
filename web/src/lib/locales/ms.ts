@@ -4470,6 +4470,7 @@ export const ms: Dict = {
   'whatsnew.change.masterPassword': 'Dalam aplikasi desktop, “{name}” di “{page}” melindungi tetingkap dan log masuk yang disimpan dengan kata laluan. Muat turun terus berjalan semasa aplikasi berkunci.',
   'whatsnew.change.pictureStyle': 'Gambar di seluruh KnightLoader dilukis dalam gaya baharu, dan kad kosong menunjukkan gambarnya sendiri, bukan ikon.',
   'whatsnew.change.appLock': 'Dengan “Kunci apl” dalam tetapannya, apl Android meminta kunci skrin telefon anda apabila dibuka. Apl itu berkunci semula selepas seminit di latar belakang dan skrinnya tidak masuk ke dalam tangkapan skrin.',
+  'whatsnew.change.phoneCnl': 'Dengan “Terima pautan daripada halaman web” dalam tetapannya, apl Android menerima pautan butang Click\'n\'Load dalam pelayar telefon. Pautan itu menunggu dalam pemberitahuan sehingga anda mengetiknya.',
   'whatsnew.change.noticesDismiss': 'Petunjuk ditutup dengan pangkah, dan “{name}” dalam tetapan membawanya kembali.',
   'whatsnew.change.fortressTools': 'Dalam kubu, “{name}” membenarkan aplikasi lain menggunakan alat KnightLoader untuk pembantu.',
   'skipped.reason.sameLink': 'The same link is already in the list.',

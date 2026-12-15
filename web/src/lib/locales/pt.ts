@@ -4460,6 +4460,7 @@ export const pt: Dict = {
   'whatsnew.change.masterPassword': 'Na app de computador, «{name}» em «{page}» protege com uma palavra-passe a janela e os inícios de sessão guardados. As transferências continuam enquanto está bloqueada.',
   'whatsnew.change.pictureStyle': 'As imagens do KnightLoader têm um estilo novo, e um cartão vazio mostra uma imagem própria em vez de um ícone.',
   'whatsnew.change.appLock': 'Com «Bloqueio da app» nas definições, a app Android pede o bloqueio de ecrã do telemóvel quando abre. Volta a bloquear após um minuto em segundo plano e não deixa o seu ecrã aparecer em capturas.',
+  'whatsnew.change.phoneCnl': 'Com «Aceitar ligações de páginas web» nas definições, a app Android recebe as ligações de um botão Click\'n\'Load no navegador do telemóvel. Esperam numa notificação até lhe tocares.',
   'whatsnew.change.noticesDismiss': 'As dicas fecham com uma cruz, e «{name}» nas definições trá-las de volta.',
   'whatsnew.change.fortressTools': 'Na fortaleza, «{name}» permite a outra app usar as ferramentas do KnightLoader para assistentes.',
   'skipped.reason.sameLink': 'The same link is already in the list.',

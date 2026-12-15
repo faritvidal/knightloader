@@ -4468,6 +4468,7 @@ export const ar: Dict = {
   'whatsnew.change.masterPassword': 'في تطبيق سطح المكتب، يحمي «{name}» في «{page}» النافذة وبيانات الدخول المحفوظة بكلمة مرور. تستمر التنزيلات ما دام التطبيق مقفلًا.',
   'whatsnew.change.pictureStyle': 'رُسمت الصور في KnightLoader بأسلوب جديد، وتعرض البطاقة الفارغة صورة خاصة بها بدل الأيقونة.',
   'whatsnew.change.appLock': 'مع «قفل التطبيق» في إعداداته، يطلب تطبيق Android قفل شاشة هاتفك عند فتحه. ويُقفل من جديد بعد دقيقة في الخلفية، ولا تظهر شاشته في لقطات الشاشة.',
+  'whatsnew.change.phoneCnl': 'مع «استقبال الروابط من صفحات الويب» في إعداداته، يستقبل تطبيق Android روابط زر Click\'n\'Load في متصفح الهاتف. تنتظر الروابط في إشعار حتى تنقر عليه.',
   'whatsnew.change.noticesDismiss': 'تُغلق التلميحات بعلامة إغلاق، ويعيدها «{name}» في الإعدادات.',
   'whatsnew.change.fortressTools': 'في الحصن، يتيح «{name}» لتطبيق آخر استخدام أدوات KnightLoader المخصصة للمساعدين.',
   'skipped.reason.sameLink': 'The same link is already in the list.',

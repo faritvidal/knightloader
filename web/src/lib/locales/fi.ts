@@ -4471,6 +4471,7 @@ export const fi: Dict = {
   'whatsnew.change.masterPassword': 'Työpöytäsovelluksessa ”{name}” kohdassa ”{page}” suojaa ikkunan ja tallennetut kirjautumistiedot salasanalla. Lataukset jatkuvat, vaikka sovellus on lukittu.',
   'whatsnew.change.pictureStyle': 'KnightLoaderin kuvat on piirretty uudella tyylillä, ja tyhjä kortti näyttää kuvakkeen sijaan oman kuvansa.',
   'whatsnew.change.appLock': 'Kun asetuksissa on ”Sovelluslukitus”, Android-sovellus pyytää avautuessaan puhelimen näytön lukituksen. Se lukittuu uudelleen minuutin taustalla olon jälkeen eikä näytä näkymäänsä kuvakaappauksissa.',
+  'whatsnew.change.phoneCnl': 'Kun asetuksissa on ”Ota vastaan linkkejä verkkosivuilta”, Android-sovellus ottaa vastaan puhelimen selaimessa olevan Click\'n\'Load-painikkeen linkit. Ne odottavat ilmoituksessa, kunnes napautat sitä.',
   'whatsnew.change.noticesDismiss': 'Vihjeet suljetaan rastista, ja asetusten ”{name}” tuo ne takaisin.',
   'whatsnew.change.fortressTools': 'Linnoituksessa ”{name}” antaa toisen sovelluksen käyttää KnightLoaderin työkaluja avustajille.',
   'skipped.reason.sameLink': 'The same link is already in the list.',

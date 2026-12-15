@@ -4457,6 +4457,7 @@ export const ca: Dict = {
   'whatsnew.change.masterPassword': 'A l’aplicació d’escriptori, «{name}» a «{page}» protegeix amb una contrasenya la finestra i els inicis de sessió desats. Les baixades continuen mentre està bloquejada.',
   'whatsnew.change.pictureStyle': 'Les imatges de KnightLoader tenen un estil nou, i una targeta buida mostra una imatge pròpia en lloc d’una icona.',
   'whatsnew.change.appLock': 'Amb «Bloqueig de l’aplicació» a la configuració, l’aplicació d’Android et demana el bloqueig de pantalla del telèfon quan s’obre. Es torna a bloquejar després d’un minut en segon pla i no deixa que la seva pantalla surti a les captures.',
+  'whatsnew.change.phoneCnl': 'Amb «Acceptar enllaços de pàgines web» a la configuració, l’aplicació d’Android rep els enllaços d’un botó Click\'n\'Load al navegador del telèfon. Esperen en una notificació fins que la toques.',
   'whatsnew.change.noticesDismiss': 'Els avisos es tanquen amb una creu, i «{name}» a la configuració els torna a mostrar.',
   'whatsnew.change.fortressTools': 'A la fortalesa, «{name}» permet a una altra app fer servir les eines de KnightLoader per a assistents.',
   'skipped.reason.sameLink': 'The same link is already in the list.',

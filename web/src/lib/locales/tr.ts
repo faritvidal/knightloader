@@ -4469,6 +4469,7 @@ export const tr: Dict = {
   'whatsnew.change.masterPassword': 'Masaüstü uygulamasında “{page}” altındaki “{name}”, pencereyi ve kayıtlı oturum bilgilerinizi bir parolayla korur. Uygulama kilitliyken indirmeler sürer.',
   'whatsnew.change.pictureStyle': 'KnightLoader\'daki resimler yeni bir tarzda çizildi, boş bir kart da simge yerine kendi resmini gösterir.',
   'whatsnew.change.appLock': 'Ayarlarındaki “Uygulama kilidi” ile Android uygulaması açılırken telefonunuzun ekran kilidini ister. Arka planda bir dakika kaldıktan sonra yeniden kilitlenir ve ekranı ekran görüntülerinde görünmez.',
+  'whatsnew.change.phoneCnl': 'Ayarlarındaki “Web sayfalarından bağlantı al” ile Android uygulaması telefonun tarayıcısındaki bir Click\'n\'Load düğmesinin bağlantılarını alır. Bağlantılar, bildirime dokunulana kadar orada bekler.',
   'whatsnew.change.noticesDismiss': 'İpuçları bir çarpıyla kapanır, ayarlardaki “{name}” onları geri getirir.',
   'whatsnew.change.fortressTools': 'Kalede “{name}”, başka bir uygulamanın KnightLoader\'ın asistanlara yönelik araçlarını kullanmasına izin verir.',
   'skipped.reason.sameLink': 'The same link is already in the list.',

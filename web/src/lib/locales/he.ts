@@ -4487,6 +4487,7 @@ export const he: Dict = {
   'whatsnew.change.masterPassword': 'באפליקציית שולחן העבודה, „{name}” תחת „{page}” מגן בסיסמה על החלון ועל פרטי ההתחברות השמורים. ההורדות ממשיכות כל עוד היא נעולה.',
   'whatsnew.change.pictureStyle': 'התמונות בכל KnightLoader מצוירות בסגנון חדש, וכרטיס ריק מציג תמונה משלו במקום סמל.',
   'whatsnew.change.appLock': 'עם „נעילת אפליקציה” בהגדרות, אפליקציית Android מבקשת את נעילת המסך של הטלפון כשהיא נפתחת. היא ננעלת שוב אחרי דקה ברקע, והמסך שלה לא מופיע בצילומי מסך.',
+  'whatsnew.change.phoneCnl': 'עם „קבלת קישורים מדפי אינטרנט” בהגדרות, אפליקציית Android מקבלת את הקישורים של כפתור Click\'n\'Load בדפדפן של הטלפון. הם ממתינים בהתראה עד שתקיש עליה.',
   'whatsnew.change.noticesDismiss': 'רמזים נסגרים באיקס, ו־„{name}” בהגדרות מחזיר אותם.',
   'whatsnew.change.fortressTools': 'במבצר, „{name}” מאפשר לאפליקציה אחרת להשתמש בכלים של KnightLoader לעוזרים.',
   'skipped.reason.sameLink': 'The same link is already in the list.',

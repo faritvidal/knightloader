@@ -4466,6 +4466,7 @@ export const is: Dict = {
   'whatsnew.change.masterPassword': 'Í skjáborðsforritinu ver „{name}“ undir „{page}“ gluggann og vistaðar innskráningar með lykilorði. Niðurhal heldur áfram meðan forritið er læst.',
   'whatsnew.change.pictureStyle': 'Myndirnar í KnightLoader eru teiknaðar í nýjum stíl, og autt spjald sýnir sína eigin mynd í stað tákns.',
   'whatsnew.change.appLock': 'Með „Forritalás“ í stillingunum biður Android-forritið um skjálás símans þegar það opnast. Það læsist aftur eftir mínútu í bakgrunni og heldur skjánum sínum utan skjámynda.',
+  'whatsnew.change.phoneCnl': 'Með „Taka við tenglum af vefsíðum“ í stillingunum tekur Android-forritið við tenglum Click\'n\'Load-hnapps í vafra símans. Þeir bíða í tilkynningu þar til þú pikkar á hana.',
   'whatsnew.change.noticesDismiss': 'Ábendingum er lokað með krossi og „{name}“ í stillingunum sækir þær aftur.',
   'whatsnew.change.fortressTools': 'Í víginu leyfir „{name}“ öðru forriti að nota verkfæri KnightLoader fyrir aðstoðarmenn.',
   'skipped.reason.sameLink': 'The same link is already in the list.',

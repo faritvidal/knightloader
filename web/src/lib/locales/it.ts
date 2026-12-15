@@ -4454,6 +4454,7 @@ export const it: Dict = {
   'whatsnew.change.masterPassword': 'Nell’app desktop, «{name}» in «{page}» protegge con una password la finestra e gli accessi salvati. I download continuano mentre è bloccata.',
   'whatsnew.change.pictureStyle': 'Le immagini di KnightLoader sono disegnate in uno stile nuovo, e una scheda vuota mostra un’immagine propria invece di un’icona.',
   'whatsnew.change.appLock': 'Con «Blocco dell’app» nelle impostazioni, l’app Android chiede il blocco schermo del telefono quando si apre. Si blocca di nuovo dopo un minuto in background e tiene il suo schermo fuori dagli screenshot.',
+  'whatsnew.change.phoneCnl': 'Con «Accetta link dalle pagine web» nelle impostazioni, l’app Android riceve i link di un pulsante Click\'n\'Load nel browser del telefono. Restano in una notifica finché non la tocchi.',
   'whatsnew.change.noticesDismiss': 'I suggerimenti si chiudono con una croce, e «{name}» nelle impostazioni li riporta.',
   'whatsnew.change.fortressTools': 'Nella fortezza, «{name}» consente a un\'altra app di usare gli strumenti di KnightLoader per assistenti.',
   'skipped.reason.sameLink': 'The same link is already in the list.',

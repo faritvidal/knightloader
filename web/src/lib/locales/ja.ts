@@ -4467,6 +4467,7 @@ export const ja: Dict = {
   'whatsnew.change.masterPassword': 'デスクトップアプリでは、「{page}」 の 「{name}」 でウィンドウと保存したログイン情報をパスワードで保護できます。ロック中もダウンロードは続きます。',
   'whatsnew.change.pictureStyle': 'KnightLoader の絵が新しいスタイルで描き直され、空のカードにはアイコンの代わりにそれぞれの絵が表示されます。',
   'whatsnew.change.appLock': '設定で 「アプリロック」 をオンにすると、Android アプリは開くときにスマホの画面ロックを求めます。バックグラウンドで 1 分たつと再びロックされ、画面はスクリーンショットに写りません。',
+  'whatsnew.change.phoneCnl': '設定で 「ウェブページからリンクを受け取る」 をオンにすると、Android アプリはスマホのブラウザーにある Click\'n\'Load ボタンのリンクを受け取ります。リンクは通知をタップするまでそこで待ちます。',
   'whatsnew.change.noticesDismiss': 'ヒントは × で閉じられ、設定の 「{name}」 から再表示できます。',
   'whatsnew.change.fortressTools': '要塞では、「{name}」 を許可すると別のアプリが KnightLoader のアシスタント向けツールを使えます。',
   'skipped.reason.sameLink': 'The same link is already in the list.',
