@@ -331,7 +331,7 @@ func (c *Client) AddContainerLinks(url, packageName string) (int64, error) {
 }
 
 // AddPlainLinks stages plain links under one marker package without starting
-// them, for Backend.CheckLinks. Like AddContainerLinks it pins the name
+// them, for Backend.InspectLinks. Like AddContainerLinks it pins the name
 // against the user's packagizer rules and returns the job id as a second
 // anchor.
 func (c *Client) AddPlainLinks(links, packageName string) (int64, error) {

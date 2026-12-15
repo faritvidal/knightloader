@@ -299,7 +299,7 @@ func (a *App) rewireBackends() {
 				log.Printf("could not set JD's download folder to %s (%v); JD downloads may fail", a.defaultDir(), err)
 			}
 			newJD = jb
-			a.Registry.Register(jd.Resolver{Backend: jb})
+			a.Registry.Register(jd.Resolver{})
 			log.Printf("headless JD backend enabled: %s (downloads to %s)", jdBase, a.defaultDir())
 		}
 	}

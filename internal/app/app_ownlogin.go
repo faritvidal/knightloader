@@ -338,40 +338,6 @@ func (a *App) ownLoginState(host string) (hosterauth.OwnState, bool) {
 	return hosterauth.OwnState{}, true
 }
 
-// inspectOwnHosterLinks fills in the name, size and state of every collected
-// file link of a hoster KnightLoader signs in to itself, whichever backend is
-// to fetch it, and returns the other ids. The hosters answer without a login
-// too, so a link JD fetches in free mode is named without JD's plugin.
-func (a *App) inspectOwnHosterLinks(ids []string) []string {
-	a.bmu.RLock()
-	own := a.own
-	a.bmu.RUnlock()
-	for _, h := range own {
-		var rest, targets, urls []string
-		a.mu.Lock()
-		for _, id := range ids {
-			t := a.tasks[id]
-			if t == nil {
-				continue
-			}
-			if _, ok := h.normalize(t.URL); !ok {
-				rest = append(rest, id)
-				continue
-			}
-			if t.Status == core.StatusCollected && !t.Skipped {
-				targets = append(targets, id)
-				urls = append(urls, t.URL)
-			}
-		}
-		a.mu.Unlock()
-		if len(targets) > 0 {
-			a.inspectOwnLinks(h.id, targets, urls, h.res.Inspect)
-		}
-		ids = rest
-	}
-	return ids
-}
-
 // ownQuota is one host waiting for its own daily download allowance.
 type ownQuota struct {
 	until    time.Time

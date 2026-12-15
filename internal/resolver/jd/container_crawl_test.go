@@ -427,7 +427,7 @@ func TestAddContainerStillReportsAContainerThatNeverOpened(t *testing.T) {
 	}
 }
 
-func TestCheckLinksSettlesWhileJDCollectsSomethingElse(t *testing.T) {
+func TestInspectLinksSettlesWhileJDCollectsSomethingElse(t *testing.T) {
 	fastPoll(t)
 
 	const alive = "https://host.example/alive"
@@ -439,12 +439,12 @@ func TestCheckLinksSettlesWhileJDCollectsSomethingElse(t *testing.T) {
 	b := NewBackend(srv.URL, func(string, core.Update) {})
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 	defer cancel()
-	got, err := b.CheckLinks(ctx, []string{alive})
+	got, err := b.InspectLinks(ctx, []string{alive})
 	if err != nil {
-		t.Fatalf("CheckLinks: %v", err)
+		t.Fatalf("InspectLinks: %v", err)
 	}
-	if len(got) != 1 || got[0] != core.AvailOnline {
-		t.Errorf("verdicts = %v, want the one online verdict", got)
+	if len(got) != 1 || got[0].Availability != core.AvailOnline {
+		t.Errorf("answers = %v, want the one online answer", got)
 	}
 }
 

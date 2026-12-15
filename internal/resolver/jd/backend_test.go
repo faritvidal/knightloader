@@ -159,7 +159,7 @@ func TestAddCryptedV1SubmitsHarvestsAndCleansUp(t *testing.T) {
 	}
 }
 
-// fakeJDCheck answers enough of the Deprecated API for one CheckLinks cycle,
+// fakeJDCheck answers enough of the Deprecated API for one InspectLinks cycle,
 // with a per-URL availability answered in map order.
 type fakeJDCheck struct {
 	t     *testing.T
@@ -300,7 +300,7 @@ func TestInspectLinksSettlesOnAFolderThatOpensIntoMoreLinks(t *testing.T) {
 
 // The fake answers in random map order, so matching by position would flip
 // the verdicts.
-func TestCheckLinksMapsAvailabilityByURL(t *testing.T) {
+func TestInspectLinksMapsAvailabilityByURL(t *testing.T) {
 	orig := pollInterval
 	pollInterval = 5 * time.Millisecond
 	defer func() { pollInterval = orig }()
@@ -312,18 +312,18 @@ func TestCheckLinksMapsAvailabilityByURL(t *testing.T) {
 	defer srv.Close()
 
 	b := NewBackend(srv.URL, func(string, core.Update) {})
-	got, err := b.CheckLinks(context.Background(), []string{alive, dead})
+	got, err := b.InspectLinks(context.Background(), []string{alive, dead})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(got) != 2 {
 		t.Fatalf("got %d verdicts, want 2", len(got))
 	}
-	if got[0] != core.AvailOnline {
-		t.Errorf("verdict[0] (%s) = %q, want online", alive, got[0])
+	if got[0].Availability != core.AvailOnline {
+		t.Errorf("verdict[0] (%s) = %q, want online", alive, got[0].Availability)
 	}
-	if got[1] != core.AvailOffline {
-		t.Errorf("verdict[1] (%s) = %q, want offline", dead, got[1])
+	if got[1].Availability != core.AvailOffline {
+		t.Errorf("verdict[1] (%s) = %q, want offline", dead, got[1].Availability)
 	}
 
 	fake.mu.Lock()
@@ -336,7 +336,7 @@ func TestCheckLinksMapsAvailabilityByURL(t *testing.T) {
 	}
 }
 
-func TestCheckLinksUncheckableForAnythingElse(t *testing.T) {
+func TestInspectLinksUncheckableForAnythingElse(t *testing.T) {
 	orig := pollInterval
 	pollInterval = 5 * time.Millisecond
 	defer func() { pollInterval = orig }()
@@ -348,21 +348,21 @@ func TestCheckLinksUncheckableForAnythingElse(t *testing.T) {
 	defer srv.Close()
 
 	b := NewBackend(srv.URL, func(string, core.Update) {})
-	got, err := b.CheckLinks(context.Background(), []string{known, undecided})
+	got, err := b.InspectLinks(context.Background(), []string{known, undecided})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got[0] != core.AvailOnline {
-		t.Errorf("verdict for the known link = %q, want online", got[0])
+	if got[0].Availability != core.AvailOnline {
+		t.Errorf("verdict for the known link = %q, want online", got[0].Availability)
 	}
-	if got[1] != core.AvailUncheckable {
-		t.Errorf("verdict for the undecided link = %q, want uncheckable, not borrowed from its neighbor", got[1])
+	if got[1].Availability != core.AvailUncheckable {
+		t.Errorf("verdict for the undecided link = %q, want uncheckable, not borrowed from its neighbor", got[1].Availability)
 	}
 }
 
 // A batch that never fully settles fails as a whole instead of answering
-// part of it, as resolver.Checker promises.
-func TestCheckLinksErrorsTheWholeBatchOnTimeout(t *testing.T) {
+// part of it.
+func TestInspectLinksErrorsTheWholeBatchOnTimeout(t *testing.T) {
 	orig := pollInterval
 	pollInterval = 5 * time.Millisecond
 	defer func() { pollInterval = orig }()
@@ -377,8 +377,8 @@ func TestCheckLinksErrorsTheWholeBatchOnTimeout(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
 	defer cancel()
 	b := NewBackend(srv.URL, func(string, core.Update) {})
-	if _, err := b.CheckLinks(ctx, []string{known, neverCrawled}); err == nil {
-		t.Error("CheckLinks = nil error, want the deadline's error - a batch that never fully settled must not report a partial answer")
+	if _, err := b.InspectLinks(ctx, []string{known, neverCrawled}); err == nil {
+		t.Error("InspectLinks = nil error, want the deadline's error; a batch that never fully settled must not report a partial answer")
 	}
 }
 
