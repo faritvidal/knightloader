@@ -484,6 +484,7 @@ export default function SettingsScreen({
 
       {/* hue={4} is the free position; the cards below keep their colours. */}
       <NotchCard title={t('settings.device')} hue={4} info={t('settings.deviceHint')}>
+        <Text style={[styles.axisLabel, styles.firstAxisLabel, { color: c.textSub }]}>{t('settings.deviceName')}</Text>
         <TextInput
           style={[styles.input, { backgroundColor: c.field, boxShadow: c.fieldSink, color: c.text, ...corners.control }]}
           value={nameDraft}
