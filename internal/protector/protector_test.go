@@ -243,19 +243,120 @@ func TestFilecryptWidgetCaptchasGoThroughTheAsker(t *testing.T) {
 	}
 }
 
-func TestFilecryptHandsOverWhatItCannotRead(t *testing.T) {
+func TestAPageThatNeedsABrowserFailsWithoutOne(t *testing.T) {
 	cut := http.NewServeMux()
 	cut.HandleFunc("/Container/ABCDEF1234.html", func(w http.ResponseWriter, r *http.Request) {
 		_, _ = w.Write([]byte(fixture(t, "filecrypt_cutcaptcha.html")))
 	})
-	if _, err := opener(t, cut, &asker{}).Open(context.Background(), "https://filecrypt.cc/Container/ABCDEF1234.html", ""); !errors.Is(err, ErrHandOver) {
-		t.Errorf("cutcaptcha: err = %v, want ErrHandOver", err)
+	if _, err := opener(t, cut, &asker{}).Open(context.Background(), "https://filecrypt.cc/Container/ABCDEF1234.html", ""); !errors.Is(err, ErrNoBrowser) {
+		t.Errorf("cutcaptcha: err = %v, want ErrNoBrowser", err)
 	}
 
 	o := opener(t, http.NotFoundHandler(), &asker{})
 	o.NewClient = func() *http.Client { return &http.Client{Transport: toServer{err: httpx.ErrBrowserCheck}} }
-	if _, err := o.Open(context.Background(), "https://filecrypt.cc/Container/ABCDEF1234.html", ""); !errors.Is(err, ErrHandOver) {
-		t.Errorf("browser check: err = %v, want ErrHandOver", err)
+	for _, page := range []string{"https://filecrypt.cc/Container/ABCDEF1234.html", "https://www.keeplinks.org/p16/5f1c2a3b4d5e6"} {
+		if _, err := o.Open(context.Background(), page, ""); !errors.Is(err, ErrNoBrowser) {
+			t.Errorf("browser check on %s: err = %v, want ErrNoBrowser", page, err)
+		}
+	}
+}
+
+// browseTo stands in for the person bringing a page up in the browser: it
+// checks that ready turns down each of waits and returns shown at the
+// address at, or at the page asked for when at is empty.
+func browseTo(t *testing.T, at, shown string, waits ...string) (Browser, *[]string) {
+	t.Helper()
+	var asked []string
+	return func(_ context.Context, _, raw string, ready func(*url.URL, string) bool) (Browsed, func(), error) {
+		asked = append(asked, raw)
+		if at == "" {
+			at = raw
+		}
+		u, _ := url.Parse(at)
+		for _, w := range waits {
+			if ready(u, w) {
+				t.Errorf("ready accepted a page still waiting on the person: %.80q", w)
+			}
+		}
+		if !ready(u, shown) {
+			t.Errorf("ready turned down the page the person brought up")
+		}
+		return Browsed{URL: u, HTML: shown}, func() {}, nil
+	}, &asked
+}
+
+func TestFilecryptCutcaptchaIsAnsweredInTheBrowser(t *testing.T) {
+	cut := http.NewServeMux()
+	cut.HandleFunc("/Container/ABCDEF1234.html", func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(fixture(t, "filecrypt_cutcaptcha.html")))
+	})
+	o := opener(t, cut, &asker{})
+	cnl := fixture(t, "filecrypt_cnl.html", "CRYPTED", crypt(t, "https://example.com/a.rar"))
+	var asked *[]string
+	o.Browse, asked = browseTo(t, "", cnl, fixture(t, "filecrypt_cutcaptcha.html"))
+	f, err := o.Open(context.Background(), "https://filecrypt.cc/Container/ABCDEF1234", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(*asked, []string{"https://filecrypt.cc/Container/ABCDEF1234.html"}) {
+		t.Errorf("browsed %q", *asked)
+	}
+	if !slices.Equal(f.Links, []string{"https://example.com/a.rar"}) {
+		t.Errorf("links %q", f.Links)
+	}
+}
+
+func TestABrowsedFolderOfSingleLinksIsHandedOver(t *testing.T) {
+	o := opener(t, http.NotFoundHandler(), &asker{})
+	o.NewClient = func() *http.Client { return &http.Client{Transport: toServer{err: httpx.ErrBrowserCheck}} }
+	o.Browse, _ = browseTo(t, "", fixture(t, "filecrypt_links.html"), fixture(t, "filecrypt_circle.html"))
+	_, err := o.Open(context.Background(), "https://filecrypt.cc/Container/ABCDEF1234.html", "")
+	if !errors.Is(err, ErrHandOver) || errors.Is(err, ErrNoBrowser) {
+		t.Fatalf("err = %v, want ErrHandOver", err)
+	}
+}
+
+func TestKeeplinksBehindTheBrowserCheckIsReadFromTheBrowser(t *testing.T) {
+	o := opener(t, http.NotFoundHandler(), &asker{})
+	o.NewClient = func() *http.Client { return &http.Client{Transport: toServer{err: httpx.ErrBrowserCheck}} }
+	captcha := fixture(t, "keeplinks_captcha.html", "CAPTCHATYPE", "Tn", "CAPTCHA", "", "PASSWORD", "")
+	var asked *[]string
+	o.Browse, asked = browseTo(t, "", fixture(t, "keeplinks_unlocked.html"), fixture(t, "keeplinks_proceed.html"), captcha)
+	f, err := o.Open(context.Background(), "http://keeplinks.me/p16/5f1c2a3b4d5e6", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(*asked, []string{"https://www.keeplinks.org/p16/5f1c2a3b4d5e6"}) {
+		t.Errorf("browsed %q", *asked)
+	}
+	if want := []string{"https://example.com/files/part1.rar", "https://example.com/files/part2.rar"}; !slices.Equal(f.Links, want) || f.Title != "Test folder" {
+		t.Errorf("folder %+v", f)
+	}
+}
+
+func TestKeeplinksCaptchaKnightLoaderCannotShowIsAnsweredInTheBrowser(t *testing.T) {
+	h := keeplinksSite(t, `<div id="puzzle-captcha"></div>`, "", func(url.Values) bool { return false })
+	o := opener(t, h, &asker{})
+	o.Browse, _ = browseTo(t, "", fixture(t, "keeplinks_unlocked.html"))
+	f, err := o.Open(context.Background(), "https://www.keeplinks.org/p16/5f1c2a3b4d5e6", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(f.Links) != 2 {
+		t.Errorf("links %q", f.Links)
+	}
+}
+
+func TestABrowsedKeeplinksPageThatMovedOnToTheHosterIsItsLink(t *testing.T) {
+	o := opener(t, http.NotFoundHandler(), &asker{})
+	o.NewClient = func() *http.Client { return &http.Client{Transport: toServer{err: httpx.ErrBrowserCheck}} }
+	o.Browse, _ = browseTo(t, "https://hoster.example/file/part1.rar", "<html><body>part1.rar</body></html>")
+	f, err := o.Open(context.Background(), "https://www.keeplinks.org/p16/5f1c2a3b4d5e6", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(f.Links, []string{"https://hoster.example/file/part1.rar"}) {
+		t.Errorf("links %q", f.Links)
 	}
 }
 
@@ -459,14 +560,14 @@ func TestKeeplinksFolderWithoutLinksIsEmpty(t *testing.T) {
 	}
 }
 
-func TestKeeplinksPageWithoutALinkBoxIsHandedOver(t *testing.T) {
+func TestKeeplinksPageWithoutALinkBoxNeedsABrowser(t *testing.T) {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/p16/5f1c2a3b4d5e6", func(w http.ResponseWriter, r *http.Request) {
 		_, _ = w.Write([]byte(fixture(t, "keeplinks_unlocked.html", `LIVE <strong>LINK</strong>`, "", `<lable class="numlive`, `<span class="gone`)))
 	})
 	_, err := opener(t, mux, &asker{}).Open(context.Background(), "https://www.keeplinks.org/p16/5f1c2a3b4d5e6", "")
-	if !errors.Is(err, ErrHandOver) {
-		t.Fatalf("err %v, want ErrHandOver", err)
+	if !errors.Is(err, ErrNoBrowser) {
+		t.Fatalf("err %v, want ErrNoBrowser", err)
 	}
 }
 
@@ -494,17 +595,17 @@ func TestFilecryptBehindTheBrowserCheckIsReadFromTheBrowser(t *testing.T) {
 	o := opener(t, http.NotFoundHandler(), &asker{})
 	o.NewClient = func() *http.Client { return &http.Client{Transport: toServer{err: httpx.ErrBrowserCheck}} }
 	closed := false
-	o.Browse = func(_ context.Context, host, raw string, ready func(string) bool) (Browsed, func(), error) {
+	o.Browse = func(_ context.Context, host, raw string, ready func(*url.URL, string) bool) (Browsed, func(), error) {
 		if host != "filecrypt.cc" || raw != "https://filecrypt.cc/Container/ABCDEF1234.html" {
 			t.Errorf("browsed %s at %s", host, raw)
 		}
-		if ready(fixture(t, "filecrypt_circle.html")) {
+		u, _ := url.Parse(raw)
+		if ready(u, fixture(t, "filecrypt_circle.html")) {
 			t.Error("the captcha page counted as the folder")
 		}
-		if !ready(cnl) {
+		if !ready(u, cnl) {
 			t.Error("the folder did not count as ready")
 		}
-		u, _ := url.Parse(raw)
 		return Browsed{URL: u, HTML: cnl}, func() { closed = true }, nil
 	}
 	f, err := o.Open(context.Background(), "https://filecrypt.cc/Container/ABCDEF1234", "")
@@ -520,11 +621,11 @@ func TestABrowsedFolderThatIsGoneIsOffline(t *testing.T) {
 	gone := fixture(t, "filecrypt_notfound.html")
 	o := opener(t, http.NotFoundHandler(), &asker{})
 	o.NewClient = func() *http.Client { return &http.Client{Transport: toServer{err: httpx.ErrBrowserCheck}} }
-	o.Browse = func(_ context.Context, _, raw string, ready func(string) bool) (Browsed, func(), error) {
-		if !ready(gone) {
+	o.Browse = func(_ context.Context, _, raw string, ready func(*url.URL, string) bool) (Browsed, func(), error) {
+		u, _ := url.Parse(raw)
+		if !ready(u, gone) {
 			t.Error("the browser kept waiting on Filecrypt's not found page")
 		}
-		u, _ := url.Parse(raw)
 		return Browsed{URL: u, HTML: gone}, func() {}, nil
 	}
 	_, err := o.Open(context.Background(), "https://filecrypt.cc/Container/ABCDEF1234.html", "")
@@ -540,7 +641,7 @@ func TestABrowsedFolderWithOnlyADLCFetchesItInTheBrowser(t *testing.T) {
 	o.OpenDLC = func(_ context.Context, data []byte) ([]string, error) {
 		return []string{"https://example.com/" + string(data)}, nil
 	}
-	o.Browse = func(_ context.Context, _, raw string, _ func(string) bool) (Browsed, func(), error) {
+	o.Browse = func(_ context.Context, _, raw string, _ func(*url.URL, string) bool) (Browsed, func(), error) {
 		u, _ := url.Parse(raw)
 		fetch := func(_ context.Context, raw string) ([]byte, error) {
 			if raw != "https://filecrypt.cc/DLC/d4e5f6.dlc" {

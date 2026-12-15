@@ -34,3 +34,9 @@ it('names the protector a folder would not open on', () => {
     'Keines der Passwörter hat diesen Ordner bei filecrypt.cc geöffnet.',
   );
 });
+
+it('says a protector page needs a browser where there is none', () => {
+  expect(
+    skippedReason(t, link({ kind: 'protector', code: 'protectorNoBrowser', params: { host: 'filecrypt.cc' }, reason: 'english' })),
+  ).toBe('filecrypt.cc zeigt diese Seite nur in einem Browser, und KnightLoader hat keinen Browser gefunden, um sie zu öffnen.');
+});

@@ -50,7 +50,7 @@ func (a *App) protector() *protector.Opener {
 		if container.CanOpenDLC() {
 			o.OpenDLC = container.OpenDLC
 		}
-		o.Browse = func(ctx context.Context, host, raw string, ready func(string) bool) (protector.Browsed, func(), error) {
+		o.Browse = func(ctx context.Context, host, raw string, ready func(*url.URL, string) bool) (protector.Browsed, func(), error) {
 			return a.browsePage(ctx, a.SignInBrowser(), host, raw, ready)
 		}
 		a.protectors = o
@@ -60,8 +60,7 @@ func (a *App) protector() *protector.Opener {
 
 // openProtected opens a Filecrypt or Keeplinks page in the background, since
 // a captcha on it can wait minutes for an answer, and stages the links behind
-// it as a paste of them would be. A page it cannot read goes to the
-// JDownloader backend when one is set up.
+// it as a paste of them would be.
 func (a *App) openProtected(u, pkg, password string) {
 	a.spawn(func() {
 		ctx, cancel := context.WithTimeout(a.ctx, protectorBudget)
@@ -85,14 +84,23 @@ func (a *App) openProtected(u, pkg, password string) {
 			return
 		}
 		log.Printf("%s: %v", core.RedactURL(u), err)
-		if !protectorAnswered(err) && a.ContainerBackendConfigured() {
-			if jdErr := a.HandContainerToJD(u, u, pkg); jdErr == nil {
-				return
-			}
+		if a.handProtectorToJD(u, pkg, err) {
+			return
 		}
 		code, reason := protectorRefusal(err)
 		a.recordSkippedCode(u, "protector", code, map[string]string{"host": protector.Host(u)}, reason)
 	})
+}
+
+// handProtectorToJD gives the JDownloader backend, when one is set up, a page
+// KnightLoader reached but could not read, even from the browser, and reports
+// whether JD took it. A page that needs a browser where there is none stays
+// here, so the person learns why.
+func (a *App) handProtectorToJD(u, pkg string, err error) bool {
+	if protectorAnswered(err) || errors.Is(err, protector.ErrNoBrowser) || !a.ContainerBackendConfigured() {
+		return false
+	}
+	return a.HandContainerToJD(u, u, pkg) == nil
 }
 
 // protectorAnswered reports whether err is the page's own answer, which JD
@@ -120,8 +128,10 @@ func protectorRefusal(err error) (code, reason string) {
 		return "protectorCaptcha", "the captcha was not answered"
 	case errors.Is(err, protector.ErrEmpty):
 		return "protectorEmpty", "the folder holds no links"
+	case errors.Is(err, protector.ErrNoBrowser):
+		return "protectorNoBrowser", "the page only opens in a browser, and KnightLoader found none to show it in"
 	}
-	return "protectorUnreadable", "KnightLoader cannot read this page, and no JDownloader backend is set up to open it"
+	return "protectorUnreadable", "KnightLoader cannot read this page"
 }
 
 // protectorSite is the sign-in browser's site id for a protected page.
@@ -142,11 +152,10 @@ type pageWindow interface {
 // browsePage asks the person to open raw in the sign-in browser from the web
 // interface and reads the page until ready holds. The links are read from
 // inside that browser, since the clearance a browser check grants holds for
-// that browser alone. Without a browser the page goes to the JDownloader
-// backend instead.
-func (a *App) browsePage(ctx context.Context, w pageWindow, host, raw string, ready func(string) bool) (protector.Browsed, func(), error) {
+// that browser alone.
+func (a *App) browsePage(ctx context.Context, w pageWindow, host, raw string, ready func(*url.URL, string) bool) (protector.Browsed, func(), error) {
 	if !w.Available() {
-		return protector.Browsed{}, nil, protector.ErrHandOver
+		return protector.Browsed{}, nil, protector.ErrNoBrowser
 	}
 	a.browsing.Store(&raw)
 	askCtx, cancel := context.WithCancel(ctx)
@@ -187,7 +196,7 @@ func (a *App) browsePage(ctx context.Context, w pageWindow, host, raw string, re
 		}
 		at, html, _ := strings.Cut(shown, "\n")
 		u, err := url.Parse(at)
-		if err != nil || !ready(html) {
+		if err != nil || !ready(u, html) {
 			continue
 		}
 		fetch := func(ctx context.Context, raw string) ([]byte, error) {

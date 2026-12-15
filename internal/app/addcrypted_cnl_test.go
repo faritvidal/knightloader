@@ -38,9 +38,8 @@ func (s *stubCryptedV1Backend) AddCryptedV1(_ context.Context, data []byte, pack
 // The app finds these by type assertion, so a changed signature would
 // otherwise switch containers off without a compile error.
 var (
-	_ containerAdder     = (*jd.Backend)(nil)
-	_ containerFileAdder = (*jd.Backend)(nil)
-	_ cryptedV1Adder     = (*jd.Backend)(nil)
+	_ containerAdder = (*jd.Backend)(nil)
+	_ cryptedV1Adder = (*jd.Backend)(nil)
 )
 
 // Without a JD backend the submission is refused, as HandContainerToJD refuses
