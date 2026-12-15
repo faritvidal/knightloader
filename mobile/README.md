@@ -179,6 +179,8 @@ service in `modules/watch` (`CnlService`) keeps the app from being frozen while
 the browser is in front. Links never go out by themselves, since any page can
 post there: they wait in a notification, and its tap opens the share screen
 with the links and the site's archive passwords, where an instance is picked.
+The first time a site reaches for the phone, the browser may ask whether it
+may talk to other apps on the device. Nothing arrives until that is allowed.
 
 ## Live updates
 

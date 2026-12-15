@@ -163,7 +163,10 @@ nothing. It answers the probes and the preflight as the instance does and opens
 `addcrypted2` itself (`mobile/src/cnl/cnlHttp.ts`). The links do not go
 anywhere on their own, because any page can post to that port. They wait in a
 notification, and a tap opens the screen a share opens, where you pick the
-instance. Archive passwords the site sent go along with them. Only one app can
+instance. Archive passwords the site sent go along with them. The first time a
+site's button reaches for the phone, the browser may ask whether the site may
+talk to other apps on the device (Firefox asks about "other apps and services
+on this device"). Nothing arrives until you allow it. Only one app can
 hold port 9666, so when another one on the phone already does, the switch says
 so and stays off. After the phone restarts, the listener comes back the next
 time the app is opened.
