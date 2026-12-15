@@ -34,6 +34,7 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/resolver"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/debrid"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/dropbox"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/extmatrix"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/gofile"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/googledrive"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/hostheaders"
@@ -47,6 +48,7 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/resolver/remotefs"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/swisstransfer"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/torbox"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/vikingfile"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/wetransfer"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/workupload"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/xfs"
@@ -219,9 +221,10 @@ func (a *App) rewireBackends() {
 		a.Registry.Register(xfs.Resolver{Site: site, Client: b.Client(), Premium: b.Premium})
 	}
 
-	// Pixeldrain, Gofile, Mediafire, Krakenfiles and Workupload, for free or
-	// with the key a stored Pixeldrain or Gofile login holds, and the shares
-	// of Google Drive, Dropbox, OneDrive, WeTransfer and SwissTransfer.
+	// Pixeldrain, Gofile, Mediafire, Krakenfiles, Workupload, ExtMatrix and
+	// VikingFile, for free or with the key a stored Pixeldrain, Gofile or
+	// ExtMatrix login holds, and the shares of Google Drive, Dropbox,
+	// OneDrive, WeTransfer and SwissTransfer.
 	for _, h := range a.hosterClients(eng) {
 		a.Registry.Register(h.res)
 	}
@@ -726,8 +729,8 @@ type hosterClient struct {
 }
 
 // hosterClients returns the app's clients for Pixeldrain, Gofile, Mediafire,
-// Krakenfiles, Workupload, Google Drive, Dropbox, OneDrive, WeTransfer and
-// SwissTransfer, made on first use.
+// Krakenfiles, Workupload, ExtMatrix, VikingFile, Google Drive, Dropbox,
+// OneDrive, WeTransfer and SwissTransfer, made on first use.
 func (a *App) hosterClients(eng hoster.Downloader) map[string]hosterClient {
 	a.bmu.Lock()
 	defer a.bmu.Unlock()
@@ -740,6 +743,9 @@ func (a *App) hosterClients(eng hoster.Downloader) map[string]hosterClient {
 		mf := mediafire.NewClient(mediafire.DefaultSite, hc)
 		kf := krakenfiles.NewClient(krakenfiles.DefaultSite, hc)
 		wu := workupload.NewClient(workupload.DefaultSite, hc)
+		em := extmatrix.NewClient(extmatrix.DefaultSite, extmatrix.DefaultAPI, hc)
+		em.Key = func() string { return a.hosterSecret("extmatrix.com") }
+		vf := vikingfile.NewClient(vikingfile.DefaultSite, hc)
 		gd := googledrive.NewClient(googledrive.DefaultSites, hc)
 		db := dropbox.NewClient(dropbox.DefaultSite, hc)
 		od := onedrive.NewClient("", hc)
@@ -751,6 +757,8 @@ func (a *App) hosterClients(eng hoster.Downloader) map[string]hosterClient {
 			mediafire.ResolverID:     {mediafire.Resolver{Client: mf}, a.hosterBackend("Mediafire", "mediafire.com", mf, eng)},
 			krakenfiles.ResolverID:   {krakenfiles.Resolver{Client: kf}, a.hosterBackend("Krakenfiles", "krakenfiles.com", kf, eng)},
 			workupload.ResolverID:    {workupload.Resolver{Client: wu}, a.hosterBackend("Workupload", "workupload.com", wu, eng)},
+			extmatrix.ResolverID:     {extmatrix.Resolver{Client: em}, a.hosterBackend("ExtMatrix", "extmatrix.com", em, eng)},
+			vikingfile.ResolverID:    {vikingfile.Resolver{Client: vf}, a.hosterBackend("VikingFile", "vikingfile.com", vf, eng)},
 			googledrive.ResolverID:   {googledrive.Resolver{Client: gd}, a.hosterBackend("Google Drive", "drive.google.com", gd, eng)},
 			dropbox.ResolverID:       {dropbox.Resolver{Client: db}, a.hosterBackend("Dropbox", "dropbox.com", db, eng)},
 			onedrive.ResolverID:      {onedrive.Resolver{Client: od}, a.hosterBackend("OneDrive", "onedrive.live.com", od, eng)},
@@ -764,7 +772,7 @@ func (a *App) hosterClients(eng hoster.Downloader) map[string]hosterClient {
 // hosterClientIDs are the resolver ids of hosterClients.
 var hosterClientIDs = map[string]bool{
 	pixeldrain.ResolverID: true, gofile.ResolverID: true, mediafire.ResolverID: true,
-	krakenfiles.ResolverID: true, workupload.ResolverID: true,
+	krakenfiles.ResolverID: true, workupload.ResolverID: true, extmatrix.ResolverID: true, vikingfile.ResolverID: true,
 	googledrive.ResolverID: true, dropbox.ResolverID: true, onedrive.ResolverID: true,
 	wetransfer.ResolverID: true, swisstransfer.ResolverID: true,
 }

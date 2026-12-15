@@ -434,6 +434,10 @@ const RESOLVER_NAMES = {
   wetransfer: 'WeTransfer',
   swisstransfer: 'SwissTransfer',
   krakenfiles: 'Krakenfiles',
+  extmatrix: 'ExtMatrix',
+  vikingfile: 'VikingFile',
+  gigapeta: 'GigaPeta',
+  upstore: 'Upstore',
   workupload: 'Workupload',
   // The package is named after the shape it needs (list a tree, ask a size,
   // read from an offset), not after today's protocol list, so there is no one

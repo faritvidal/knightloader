@@ -95,6 +95,7 @@ var canonical = map[string]string{
 	"pixeldrain.tech": "pixeldrain.com",
 
 	"gofile.net": "gofile.io",
+	"upsto.re":   "upstore.net",
 	"mfi.re":     "mediafire.com",
 
 	"docs.google.com":              "drive.google.com",

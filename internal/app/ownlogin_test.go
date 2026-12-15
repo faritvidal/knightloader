@@ -381,3 +381,19 @@ func TestAFreeFilerLinkGoesToTheFreeClientBelowTheDebridServicesAndAboveJD(t *te
 		t.Errorf("chain = %v, want both clients standing aside while JD has the login", got)
 	}
 }
+
+func TestGigaPetaUpstoreAndExtMatrixLoginsStayWithKnightLoaderUnderEachOfTheirDomains(t *testing.T) {
+	for _, host := range []string{"gigapeta.com", "www.gigapeta.com", "upstore.net", "upsto.re", "extmatrix.com", "www.extmatrix.com"} {
+		if !ownLogin(host) {
+			t.Errorf("a %s login would go to JDownloader", host)
+		}
+	}
+	if ownLogin("vikingfile.com") {
+		t.Error("a VikingFile login would stay with KnightLoader, which does not sign in there")
+	}
+	for _, id := range []string{"gigapeta-free", "upstore-free"} {
+		if !ownFreeID(id) {
+			t.Errorf("%s is not known as a free client", id)
+		}
+	}
+}

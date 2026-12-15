@@ -474,8 +474,9 @@ have no such waits, so both go first. With **Allow free downloads** off, a
 
 ## When KnightLoader cannot use a login
 
-Rapidgator, Keep2Share, FileBoom, TezFiles, Nitroflare, filer.net, ddownload,
-KatFile, Clicknupload, FileSpace and Uploadrar logins stay with KnightLoader,
+Rapidgator, Keep2Share, FileBoom, TezFiles, Nitroflare, filer.net, GigaPeta,
+Upstore, ddownload, KatFile, Clicknupload, FileSpace and Uploadrar logins stay
+with KnightLoader,
 which signs in to these hosters itself, and JDownloader never sees them. If
 KnightLoader's own client cannot use one of them, because the hoster answers
 in a way the client does not understand or keeps failing three times in a row
@@ -767,9 +768,51 @@ task, then the file over one connection. When filer.net lets an address have
 only so many free downloads an hour, the task waits out the hour. The free
 client ranks below every debrid service and above JDownloader's free mode.
 
-FileFactory, Fikper and Upstore logins still go to JDownloader. FileFactory
-has no public API any more, Fikper's API did not answer while KnightLoader's
-client was being written, and Upstore has no API at all.
+FileFactory and Fikper logins still go to JDownloader. FileFactory has no
+public API any more, and Fikper's API did not answer while KnightLoader's
+client was being written.
+
+## GigaPeta
+
+A `gigapeta.com/dl/…` link needs no JDownloader. GigaPeta has no API, so
+KnightLoader reads its pages the way a browser does. The link collector shows
+the name, the size and whether the file is still there.
+
+With your GigaPeta premium login saved under **Hoster accounts**, KnightLoader
+signs in itself, keeps the session and downloads over up to six connections.
+The login is not handed to JDownloader, and its row shows whether GigaPeta
+calls the account premium and when the plan runs out.
+
+Without a premium login the download is free: GigaPeta shows a picture with
+six digits, which the phone app or one of your captcha accounts can read, and
+then the file comes over one connection. When GigaPeta makes an address wait
+before its next free download, or takes only one free download at a time, the
+task waits with the time on its row and then tries again. A file GigaPeta
+hands out to signed-in users only waits for a login or a debrid service.
+
+## Upstore
+
+An `upstore.net/…` link needs no JDownloader, and neither does one on
+`upsto.re`. Upstore has no API, so KnightLoader goes through its pages as a
+browser does, and the link collector shows the name, the size and whether
+the file is still there.
+
+With your Upstore premium login saved under **Hoster accounts**, KnightLoader
+signs in itself and the login does not go to JDownloader. When Upstore asks
+for the picture captcha of its sign-in form, the phone app or one of your
+captcha accounts can answer it. The login's row shows premium or free, when
+the plan runs out and how much of the daily traffic is left. A premium
+download opens as many connections as the task allows. Once the daily traffic
+is used up, Upstore links go to the next backend on the priority card for an
+hour, and then the login is tried again.
+
+Without a premium login the download is free and slow: KnightLoader accepts
+Upstore's terms as its download page asks, sits out the countdown with the
+time on the task's row, and then asks for an hCaptcha through the phone app or
+your captcha accounts. The file comes over one connection. When Upstore makes
+an address wait between free downloads, the task waits that long, up to three
+hours. A file Upstore keeps for premium accounts, such as one larger than
+2 GB, waits for a premium login or a debrid service.
 
 ## ddownload
 
@@ -980,6 +1023,39 @@ reason on its row and then tries again.
 An archive link (`workupload.com/archive/…`) goes to JDownloader, and a debrid
 service that carries Workupload goes first. With **Allow free downloads** off,
 a Workupload link waits for one.
+
+## ExtMatrix
+
+An `extmatrix.com/files/…` link needs no JDownloader, in the old form and in
+the `/v2/files/…` form of ExtMatrix's new site. The link collector asks
+ExtMatrix's link checker about a whole paste at once and shows each file's
+name, size and state.
+
+To use an ExtMatrix premium account, add an ExtMatrix login under **Hoster
+accounts** with the API key from your ExtMatrix account as the password. The
+user name does not matter. KnightLoader asks ExtMatrix's API for the download
+link with it, and the key is not handed to JDownloader. With a key stored,
+ExtMatrix links rank where the login's row sits on the priority card.
+
+Without a key, or when the API hands out no link for it, the download is free:
+ExtMatrix's countdown runs first, then a Cloudflare Turnstile captcha goes to
+the phone app or one of your captcha accounts, and the file comes over one
+connection. When ExtMatrix says an address has had its free downloads for now,
+the task waits with the reason on its row. A file ExtMatrix keeps for premium
+accounts waits for a key or a debrid service.
+
+## VikingFile
+
+A `vikingfile.com/f/…` link needs no JDownloader. KnightLoader asks
+VikingFile's API for the name, the size and the state of every file in a
+paste. Before a download VikingFile wants a Cloudflare Turnstile captcha,
+which the phone app or one of your captcha accounts can answer, and the file
+then comes over one connection.
+
+VikingFile opens its file pages on mirror domains that change from time to
+time. KnightLoader follows a `vikingfile.com` link there, but leaves a link
+written with a mirror domain to the other backends. A VikingFile login stays
+with JDownloader, and a debrid service that carries VikingFile goes first.
 
 ## Google Drive
 

@@ -1,7 +1,9 @@
 package app
 
 import (
+	"github.com/junkerderprovinz/knightloader/internal/resolver/extmatrix"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/filer"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/gigapeta"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/gofile"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/keep2share"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/krakenfiles"
@@ -11,6 +13,8 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/resolver/onefichier"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/pixeldrain"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/rapidgator"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/upstore"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/vikingfile"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/workupload"
 )
 
@@ -22,7 +26,8 @@ var hosterLinks = func() []func(string) (string, bool) {
 	out := []func(string) (string, bool){
 		onefichier.Normalize, rapidgator.Normalize, nitroflare.Normalize, filer.Normalize,
 		gofile.Normalize, pixeldrain.Normalize, mediafire.Normalize, workupload.Normalize,
-		krakenfiles.Normalize, megaLink,
+		krakenfiles.Normalize, extmatrix.Normalize, vikingfile.Normalize, gigapeta.Normalize,
+		upstore.Normalize, megaLink,
 	}
 	for _, h := range keep2share.Hosts {
 		out = append(out, h.Normalize)
