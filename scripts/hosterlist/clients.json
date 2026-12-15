@@ -29,6 +29,16 @@
       "captcha": false
     },
     {
+      "id": "apkadmin",
+      "name": "APKadmin",
+      "package": "xfs",
+      "domains": [
+        "apkadmin.com"
+      ],
+      "login": true,
+      "captcha": true
+    },
+    {
       "id": "clicknupload",
       "name": "Clicknupload",
       "package": "xfs",
@@ -65,6 +75,26 @@
       "captcha": true
     },
     {
+      "id": "cloubix",
+      "name": "Cloubix",
+      "package": "xfs",
+      "domains": [
+        "cloubix.com"
+      ],
+      "login": true,
+      "captcha": true
+    },
+    {
+      "id": "cosmobox",
+      "name": "Cosmobox",
+      "package": "xfs",
+      "domains": [
+        "cosmobox.org"
+      ],
+      "login": true,
+      "captcha": true
+    },
+    {
       "id": "dailyuploads",
       "name": "DailyUploads",
       "package": "xfs",
@@ -73,6 +103,16 @@
         "dailyuploads.im",
         "dailyuploads.io",
         "dailyuploads.vip"
+      ],
+      "login": true,
+      "captcha": true
+    },
+    {
+      "id": "datanodes",
+      "name": "DataNodes",
+      "package": "xfs",
+      "domains": [
+        "datanodes.to"
       ],
       "login": true,
       "captcha": true
@@ -106,6 +146,16 @@
         "depositfiles.com",
         "depositfiles.org",
         "dfiles.eu"
+      ],
+      "login": true,
+      "captcha": true
+    },
+    {
+      "id": "dlfile",
+      "name": "DL-file",
+      "package": "xfs",
+      "domains": [
+        "dl-file.com"
       ],
       "login": true,
       "captcha": true
@@ -158,6 +208,16 @@
       "package": "xfs",
       "domains": [
         "fastbit.cc"
+      ],
+      "login": true,
+      "captcha": true
+    },
+    {
+      "id": "fastdown",
+      "name": "Fast Down",
+      "package": "xfs",
+      "domains": [
+        "down.fast-down.com"
       ],
       "login": true,
       "captcha": true
@@ -227,6 +287,16 @@
       "captcha": true
     },
     {
+      "id": "filekeeper",
+      "name": "FileKeeper",
+      "package": "xfs",
+      "domains": [
+        "filekeeper.net"
+      ],
+      "login": true,
+      "captcha": true
+    },
+    {
       "id": "fileq",
       "name": "FileQ",
       "package": "xfs",
@@ -272,6 +342,26 @@
       "package": "xfs",
       "domains": [
         "filextras.com"
+      ],
+      "login": true,
+      "captcha": true
+    },
+    {
+      "id": "filezz",
+      "name": "Filezz",
+      "package": "xfs",
+      "domains": [
+        "filezz.cloud"
+      ],
+      "login": true,
+      "captcha": true
+    },
+    {
+      "id": "filoz",
+      "name": "Filoz",
+      "package": "xfs",
+      "domains": [
+        "filoz.net"
       ],
       "login": true,
       "captcha": true
@@ -497,6 +587,16 @@
       "captcha": false
     },
     {
+      "id": "pubgfile",
+      "name": "Pubg-File",
+      "package": "xfs",
+      "domains": [
+        "pubg-file.si"
+      ],
+      "login": true,
+      "captcha": true
+    },
+    {
       "id": "rapidgator",
       "package": "rapidgator",
       "domains": [
@@ -595,6 +695,16 @@
       "captcha": true
     },
     {
+      "id": "theuser",
+      "name": "Theuser.cloud",
+      "package": "xfs",
+      "domains": [
+        "theuser.cloud"
+      ],
+      "login": true,
+      "captcha": true
+    },
+    {
       "id": "turbobit",
       "package": "turbobit",
       "domains": [
@@ -644,6 +754,16 @@
       "package": "xfs",
       "domains": [
         "upload42.com"
+      ],
+      "login": true,
+      "captcha": true
+    },
+    {
+      "id": "uploadhive",
+      "name": "UploadHive",
+      "package": "xfs",
+      "domains": [
+        "uploadhive.com"
       ],
       "login": true,
       "captcha": true
@@ -721,6 +841,16 @@
       ],
       "login": false,
       "captcha": false
+    },
+    {
+      "id": "wipfiles",
+      "name": "WipFiles",
+      "package": "xfs",
+      "domains": [
+        "wipfiles.net"
+      ],
+      "login": true,
+      "captcha": true
     },
     {
       "id": "workupload",

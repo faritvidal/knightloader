@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>My account</title>
+</head>
+<body>
+<a href="/?op=my_account">My account</a> <a href="/logout">Logout</a>
+{{if .Premium}}<div class="acc-plan"><p class="eyebrow">Premium</p><p>Valid until <span class="font-semibold">{{.Until}}</span></p></div>
+{{else}}<div class="acc-plan"><p class="eyebrow">Free account</p><a href="/premium">Upgrade</a></div>
+{{end}}<div class="acc-stat"><p>Used space</p><p>0 <span>GB</span></p></div>
+</body>
+</html>

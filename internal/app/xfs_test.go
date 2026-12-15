@@ -569,6 +569,20 @@ func TestEveryXFSHosterIsSignedInByKnightLoaderUnderEachOfItsDomains(t *testing.
 		"kenfiles.com":     "kenfiles",
 		"subyshare.com":    "subyshare",
 		"upload42.com":     "upload42",
+
+		"datanodes.to":       "datanodes",
+		"filekeeper.net":     "filekeeper",
+		"uploadhive.com":     "uploadhive",
+		"dl-file.com":        "dlfile",
+		"apkadmin.com":       "apkadmin",
+		"theuser.cloud":      "theuser",
+		"cosmobox.org":       "cosmobox",
+		"wipfiles.net":       "wipfiles",
+		"cloubix.com":        "cloubix",
+		"down.fast-down.com": "fastdown",
+		"filezz.cloud":       "filezz",
+		"filoz.net":          "filoz",
+		"pubg-file.si":       "pubgfile",
 	} {
 		site := xfsSiteFor(host)
 		if site == nil || site.ID != id {
@@ -579,7 +593,7 @@ func TestEveryXFSHosterIsSignedInByKnightLoaderUnderEachOfItsDomains(t *testing.
 			t.Errorf("a %s login would go to JDownloader", host)
 		}
 	}
-	for _, host := range []string{"filestore.to", "dailyuploads.cc", "rapidrar.xyz", "isracloud.com", "uploadydl.com", "prefiles.com", "hotlink.cc", "easybytez.org", "filefox.cc", "datanodes.to", "filejoker.net", "novafile.org", "filezz.cloud"} {
+	for _, host := range []string{"filestore.to", "dailyuploads.cc", "rapidrar.xyz", "isracloud.com", "uploadydl.com", "prefiles.com", "hotlink.cc", "easybytez.org", "filefox.cc", "filejoker.net", "novafile.org"} {
 		if site := xfsSiteFor(host); site != nil {
 			t.Errorf("xfsSiteFor(%q) = %s, want none", host, site.ID)
 		}

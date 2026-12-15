@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Download {{.Name}}</title>
+</head>
+<body>
+{{if .SignedIn}}<a href="/?op=logout">Logout</a>{{else}}<a href="/login.html">Login</a>{{end}}
+<div class="container py-5 download-page">
+	<h4 class="text-black max-w-[400px] w-full block truncate border-l pl-3 text-lg leading-none font-medium">
+		{{.Name}}
+	<span class="flex items-center mb-1 mt-2 gap-2">
+		<div class="shrink-0 text-[10px] font-bold bg-black/10 text-black py-1 px-2 rounded-md ">
+			{{.Size}}
+		</div>
+		<a href="/?op=report_file&amp;id={{.ID}}" class="text-xs font-medium text-blue-600 underline underline-offset-4 hover:text-blue-800">Report file</a>
+	</span>
+	</h4>
+	<form method="POST" action='' class="">
+<input type="hidden" name="op" value="download1">
+<input type="hidden" name="usr_login" value="">
+<input type="hidden" name="id" value="{{.ID}}">
+<input type="hidden" name="fname" value="{{.Name}}">
+<input type="hidden" name="referer" value="">
+		<button type="submit" name="method_free" value="Free Download" class="w-full">Free download</button>
+	</form>
+</div>
+</body>
+</html>

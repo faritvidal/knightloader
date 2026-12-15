@@ -1,15 +1,18 @@
 package xfs
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"maps"
+	"mime/multipart"
 	"net/http"
 	"net/http/cookiejar"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 
@@ -169,16 +172,42 @@ func signInWall(u *url.URL) bool {
 }
 
 func (s *Session) do(ctx context.Context, method, target string, fields url.Values, referer string) (reply, error) {
+	if fields == nil {
+		return s.send(ctx, method, target, nil, referer)
+	}
+	return s.send(ctx, method, target, &Form{Fields: fields}, referer)
+}
+
+// send is do for a whole form, nil for none.
+func (s *Session) send(ctx context.Context, method, target string, f *Form, referer string) (reply, error) {
 	var body io.Reader
-	if fields != nil {
-		body = strings.NewReader(fields.Encode())
+	contentType := ""
+	switch {
+	case f == nil:
+	case f.Multipart:
+		var b bytes.Buffer
+		w := multipart.NewWriter(&b)
+		for _, name := range slices.Sorted(maps.Keys(f.Fields)) {
+			for _, v := range f.Fields[name] {
+				if err := w.WriteField(name, v); err != nil {
+					return reply{}, err
+				}
+			}
+		}
+		if err := w.Close(); err != nil {
+			return reply{}, err
+		}
+		body, contentType = &b, w.FormDataContentType()
+	default:
+		body, contentType = strings.NewReader(f.Fields.Encode()), "application/x-www-form-urlencoded"
 	}
 	req, err := http.NewRequestWithContext(ctx, method, target, body)
 	if err != nil {
 		return reply{}, err
 	}
-	if fields != nil {
-		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	if f != nil {
+		maps.Copy(req.Header, f.Header)
+		req.Header.Set("Content-Type", contentType)
 	}
 	if referer != "" {
 		req.Header.Set("Referer", referer)
@@ -198,6 +227,9 @@ func (s *Session) do(ctx context.Context, method, target string, fields url.Valu
 		return reply{}, err
 	}
 	r.body = string(b)
+	if rewrite := s.c.site.Rewrite; rewrite != nil {
+		r.body = rewrite(r.body)
+	}
 	return r, nil
 }
 
@@ -422,7 +454,7 @@ func (p *Page) Send(ctx context.Context, in Input) (*Page, error) {
 	if err != nil {
 		return nil, fmt.Errorf("the download form goes nowhere: %w", err)
 	}
-	r, err := p.s.do(ctx, http.MethodPost, action.String(), f.Fields, p.URL)
+	r, err := p.s.send(ctx, http.MethodPost, action.String(), &f, p.URL)
 	if err != nil {
 		return nil, err
 	}

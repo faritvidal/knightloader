@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Download {{.Name}}</title>
+</head>
+<body>
+{{if .SignedIn}}<a href="/logout">Logout</a>{{else}}<a href="/login">Login</a>{{end}}
+<h1 class="dl-fname m-0 text-lg md:text-xl font-semibold text-gray-900" title="{{.Name}}" v-pre>{{.Name}}</h1>
+<div class="meta-row mt-1.5">
+	<span><b>{{.Size}}</b></span>
+</div>
+<div class="dl-slot dl-slot-lanes has-check">
+<download-countdown :countdown="{{with .Countdown}}{{.}}{{else}}0{{end}}"
+		code="{{.ID}}" referer="https://datanodes.to/{{.ID}}" rand="{{.Rand}}"
+		free-method="{{if not .Premium}}Free Download &gt;&gt;{{end}}" premium-method="{{if .Premium}}1{{end}}"
+		:detect-adblock="true"
+		:has-password="{{if .Password}}true{{else}}false{{end}}"
+		:has-captcha="{{if .Captcha}}true{{else}}false{{end}}"
+		captcha-html="{{if .Captcha}}&lt;div class=&quot;{{.Captcha}}&quot; data-sitekey=&quot;{{.SiteKey}}&quot;&gt;&lt;/div&gt;
+{{end}}"
+		:has-countdown="true" message=""
+		:auto-start="true"
+		dl-token="{{.Rand}}"
+		name="{{.Name}}" :is-premium="{{if .Premium}}true{{else}}false{{end}}"
+		file-size="{{.Bytes}}"
+		class="w-full">
+	</download-countdown>
+</div>
+</body>
+</html>

@@ -235,7 +235,7 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.requests = append(s.requests, r.Method+" "+r.URL.RequestURI())
-	_ = r.ParseForm()
+	_ = r.ParseMultipartForm(1 << 20)
 
 	switch {
 	case s.challenge != 0 && r.Method == http.MethodPost:
