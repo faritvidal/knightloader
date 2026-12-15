@@ -71,6 +71,7 @@ const PRODUCT_NAMES: Record<string, string> = {
   swisstransfer: 'SwissTransfer',
   krakenfiles: 'Krakenfiles',
   workupload: 'Workupload',
+  kvs: 'Kernel Video Sharing',
   sendnow: 'Send.now',
 };
 

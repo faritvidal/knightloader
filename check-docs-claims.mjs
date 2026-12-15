@@ -485,6 +485,7 @@ const RESOLVER_NAMES = {
   workupload: 'Workupload',
   yandexdisk: 'Yandex Disk',
   jumploads: 'Jumploads',
+  kvs: 'Kernel Video Sharing',
   // The package is named after the shape it needs (list a tree, ask a size,
   // read from an offset), not after today's protocol list, so there is no one
   // obvious word. SFTP is the token to check for: it is one of the four this

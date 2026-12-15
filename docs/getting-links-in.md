@@ -1371,6 +1371,21 @@ When Yandex says a file has been downloaded too often for the day, the task
 waits an hour and tries again. A debrid service that carries Yandex Disk goes
 first. With **Allow free downloads** off, a Yandex Disk link waits for one.
 
+## Kernel Video Sharing sites
+
+Many video sites run on Kernel Video Sharing (KVS), and a link to a video
+page on one of them needs neither JDownloader nor yt-dlp. KnightLoader reads
+the page, takes the links the page hands its player and fetches the best
+quality that answers. Some sites scramble those links with the site's licence
+code, and KnightLoader puts them right the way the player does. A page that shows
+its player in an embed frame is read through that frame. The link collector
+names every video as it arrives and marks the ones that are gone.
+
+A private video fails with a note that it needs a signed-in account, and a
+video the site only streams in pieces fails as well, so you can hand it to
+yt-dlp. The sites are listed on the [hoster page](hosters.md). A debrid
+service that carries one of them goes first.
+
 ## Sonarr and Radarr
 
 Sonarr, Radarr and Prowlarr can use KnightLoader as a download client. It speaks
