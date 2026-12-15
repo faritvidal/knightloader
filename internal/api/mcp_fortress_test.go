@@ -4,8 +4,10 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"slices"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -84,7 +86,8 @@ func TestOnlyAClientThatMayControlCallsTheToolsOfOtherApps(t *testing.T) {
 }
 
 // backupIn opens an app in the fortress that secret makes, offering
-// start_backup to the others, and returns its fortress.
+// start_backup to the others, and returns its fortress. It turns the first
+// call away, as a member that has only just joined may.
 func backupIn(t *testing.T, relayURL string, secret []byte) *fortress.Fortress {
 	t.Helper()
 	srv := mcp.NewServer(&mcp.Implementation{Name: "bombvault", Version: "1.0.0"}, nil)
@@ -92,6 +95,8 @@ func backupIn(t *testing.T, relayURL string, secret []byte) *fortress.Fortress {
 		func(context.Context, *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 			return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: `{"started":true}`}}}, nil
 		})
+	var first atomic.Bool
+	first.Store(true)
 	seed := sha256.Sum256([]byte("bombvault"))
 	id, err := member.FromSeed(member.KindInstance, seed[:])
 	if err != nil {
@@ -106,7 +111,12 @@ func backupIn(t *testing.T, relayURL string, secret []byte) *fortress.Fortress {
 		RelayURL: relayURL,
 		Store:    &memoryStore{},
 		Actions: []fortress.Action{fortressmcp.Offer(srv, []string{"start_backup"},
-			func(ctx context.Context, _ fortress.Caller) (context.Context, error) { return ctx, nil })},
+			func(ctx context.Context, _ fortress.Caller) (context.Context, error) {
+				if first.CompareAndSwap(true, false) {
+					return nil, errors.New("not ready yet")
+				}
+				return ctx, nil
+			})},
 		Uses: []string{fortressmcp.ActAction},
 	})
 	if err != nil {
@@ -135,6 +145,12 @@ func TestTheMCPServerReachesTheOtherAppsOfTheFortress(t *testing.T) {
 	if list, _ := members["members"].([]any); len(list) != 1 || list[0].(map[string]any)["app"] != "bombvault" {
 		t.Fatalf("fortress_members reads %v", members)
 	}
+	// A client calls the tools it was shown, and the other app's tools are
+	// shown once it has listed them.
+	waitFor(t, "the tools of the other app to be listed", func() bool {
+		tools, err := s.ListTools(context.Background(), nil)
+		return err == nil && slices.ContainsFunc(tools.Tools, func(tool *mcp.Tool) bool { return tool.Name == "bombvault_start_backup" })
+	})
 	if started := callTool(t, s, "bombvault_start_backup", nil); started["started"] != true {
 		t.Fatalf("bombvault_start_backup answered %v", started)
 	}
