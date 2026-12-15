@@ -530,6 +530,22 @@ func TestLinksOfTheSitesDomainsAreWrittenTheSameWay(t *testing.T) {
 	}
 }
 
+func TestASiteOnPlainHTTPIsReadAndSignedInThereWhileItsLinksStayTheSame(t *testing.T) {
+	plain := &xfs.Site{Host: "example.net", Origin: "http://www.example.net", LoginPath: "/login.html"}
+	if got := plain.Home(); got != "http://www.example.net" {
+		t.Errorf("Home = %q, want the origin", got)
+	}
+	if got := plain.SignInPage(); got != "http://www.example.net/login.html" {
+		t.Errorf("SignInPage = %q, want it on the origin", got)
+	}
+	if got, _ := plain.Normalize("http://www.example.net/k3m9x2p7q1ab"); got != "https://example.net/k3m9x2p7q1ab" {
+		t.Errorf("Normalize = %q, want the link as every site writes it", got)
+	}
+	if got := site.Home(); got != "https://example.net" {
+		t.Errorf("Home = %q, want the host over HTTPS", got)
+	}
+}
+
 func TestASignInThatAsksForASecondFactorWaitsForTheCode(t *testing.T) {
 	srv := xfstest.New(t, site.Host, nil)
 	srv.AddAccount("fox", xfstest.Account{Password: "badger", Premium: true, Until: time.Now().AddDate(0, 2, 0), TwoFactor: true})

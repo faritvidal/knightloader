@@ -31,6 +31,9 @@ type Site struct {
 	// Host is the domain links are written out with and a login is filed
 	// under. Its alias domains come from hostalias.
 	Host string
+	// Origin is where the site's pages are read from, "https://" + Host when
+	// empty, for a site that answers only on plain HTTP or under www.
+	Origin string
 	// Cookies are set on every visit beside the one that asks for English
 	// pages, for a site that wants more to keep to that.
 	Cookies map[string]string
@@ -190,8 +193,16 @@ func (s *Site) Normalize(raw string) (string, bool) {
 	return "https://" + s.Host + "/" + strings.ToLower(m[1]), true
 }
 
+// Home is where the site's pages are read from.
+func (s *Site) Home() string {
+	if s.Origin == "" {
+		return "https://" + s.Host
+	}
+	return s.Origin
+}
+
 // SignInPage is the site's own page with the sign-in form.
-func (s *Site) SignInPage() string { return "https://" + s.Host + s.loginPath() }
+func (s *Site) SignInPage() string { return s.Home() + s.loginPath() }
 
 func (s *Site) loginPath() string {
 	if s.LoginPath == "" {
