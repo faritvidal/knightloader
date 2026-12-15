@@ -73,8 +73,8 @@ type Client struct {
 	base *url.URL
 }
 
-// NewClient reads site's pages from base, "https://" + site.Host outside
-// tests, through hc.
+// NewClient reads site's pages from base, site.Home() outside tests,
+// through hc.
 func NewClient(site *Site, base string, hc *http.Client) *Client {
 	u, err := url.Parse(strings.TrimSuffix(base, "/"))
 	if err != nil {

@@ -49,6 +49,16 @@
       "captcha": true
     },
     {
+      "id": "btafile",
+      "name": "BtaFile",
+      "package": "xfs",
+      "domains": [
+        "btafile.com"
+      ],
+      "login": true,
+      "captcha": true
+    },
+    {
       "id": "clicknupload",
       "name": "Clicknupload",
       "package": "xfs",
@@ -90,6 +100,17 @@
       "package": "xfs",
       "domains": [
         "cloubix.com"
+      ],
+      "login": true,
+      "captcha": true
+    },
+    {
+      "id": "cloudghost",
+      "name": "CloudGhost",
+      "package": "xfs",
+      "domains": [
+        "cloudghost.net",
+        "elephantafiles.com"
       ],
       "login": true,
       "captcha": true
@@ -181,6 +202,28 @@
       "captcha": true
     },
     {
+      "id": "downloadani",
+      "name": "DownloadAni.me",
+      "package": "xfs",
+      "domains": [
+        "downloadani.me"
+      ],
+      "login": true,
+      "captcha": true
+    },
+    {
+      "id": "downup",
+      "name": "DownUp",
+      "package": "xfs",
+      "domains": [
+        "downup.me",
+        "downup.space",
+        "dwp.la"
+      ],
+      "login": true,
+      "captcha": true
+    },
+    {
       "id": "dropbox",
       "name": "Dropbox",
       "package": "dropbox",
@@ -218,6 +261,16 @@
       "package": "extmatrix",
       "domains": [
         "extmatrix.com"
+      ],
+      "login": true,
+      "captcha": true
+    },
+    {
+      "id": "ezvn",
+      "name": "EZVN",
+      "package": "xfs",
+      "domains": [
+        "ezvn.net"
       ],
       "login": true,
       "captcha": true
@@ -288,6 +341,16 @@
       "domains": [
         "fileboom.me",
         "fboom.me"
+      ],
+      "login": true,
+      "captcha": true
+    },
+    {
+      "id": "filedd",
+      "name": "Filedd",
+      "package": "xfs",
+      "domains": [
+        "filedd.com"
       ],
       "login": true,
       "captcha": true
@@ -402,6 +465,16 @@
       "package": "xfs",
       "domains": [
         "filoz.net"
+      ],
+      "login": true,
+      "captcha": true
+    },
+    {
+      "id": "forafile",
+      "name": "Forafile",
+      "package": "xfs",
+      "domains": [
+        "forafile.com"
       ],
       "login": true,
       "captcha": true
@@ -577,6 +650,19 @@
       "captcha": false
     },
     {
+      "id": "mega4up",
+      "name": "Mega4up",
+      "package": "xfs",
+      "domains": [
+        "mega4upload.net",
+        "mega4up.com",
+        "mega4up.org",
+        "mega4upload.com"
+      ],
+      "login": true,
+      "captcha": true
+    },
+    {
       "id": "modsbase",
       "name": "ModsBase",
       "package": "xfs",
@@ -678,6 +764,16 @@
       "captcha": true
     },
     {
+      "id": "rarlink",
+      "name": "Rarlink",
+      "package": "xfs",
+      "domains": [
+        "rarlink.com"
+      ],
+      "login": true,
+      "captcha": true
+    },
+    {
       "id": "sakurafile",
       "name": "SakuraFile",
       "package": "xfs",
@@ -710,6 +806,17 @@
       "package": "xfs",
       "domains": [
         "sharemods.com"
+      ],
+      "login": true,
+      "captcha": true
+    },
+    {
+      "id": "silkfile",
+      "name": "SilkFiles",
+      "package": "xfs",
+      "domains": [
+        "silkfile.com",
+        "silkfiles.com"
       ],
       "login": true,
       "captcha": true
@@ -765,6 +872,17 @@
       "captcha": true
     },
     {
+      "id": "thefileslocker",
+      "name": "TheFilesLocker",
+      "package": "xfs",
+      "domains": [
+        "thefileslocker.net",
+        "thefileslocker.com"
+      ],
+      "login": true,
+      "captcha": true
+    },
+    {
       "id": "theuser",
       "name": "Theuser.cloud",
       "package": "xfs",
@@ -780,6 +898,16 @@
       "package": "xfs",
       "domains": [
         "transfaze.com"
+      ],
+      "login": true,
+      "captcha": true
+    },
+    {
+      "id": "tstorage",
+      "name": "TStorage",
+      "package": "xfs",
+      "domains": [
+        "tstorage.info"
       ],
       "login": true,
       "captcha": true
@@ -834,6 +962,16 @@
       "package": "xfs",
       "domains": [
         "upload42.com"
+      ],
+      "login": true,
+      "captcha": true
+    },
+    {
+      "id": "uploadao",
+      "name": "Uploadao",
+      "package": "xfs",
+      "domains": [
+        "uploadao.com"
       ],
       "login": true,
       "captcha": true

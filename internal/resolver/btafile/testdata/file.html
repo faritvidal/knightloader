@@ -1,0 +1,35 @@
+<html>
+<head>
+<meta charset="utf-8">
+<title>Download {{.Name}}</title>
+</head>
+<body>
+<div id="mainmenu">
+   <ul>
+{{if .SignedIn}}      <li><a href="https://btafile.com/?op=my_account">My Account</a></li>
+      <li><a href="https://btafile.com/?op=logout">Logout</a></li>
+{{else}}      <li><a href="https://btafile.com/login.html"><i class="icon-signin"></i> Login</a>&nbsp; &nbsp;</li>
+      <li><a class="btn_blue" href="https://btafile.com/?op=registration"><i class="icon-edit"></i> Sign Up</a>&nbsp; &nbsp;</li>
+{{end}}   </ul>
+</div>
+<div id="container">
+   <h2 style="margin:20px auto;">Download File {{.Name}}({{.Size}})</h2>
+<div class="download_alert" role="alert">
+    <strong><i class="icon-rocket" style="color: #090;"></i> </strong> <a href="https://btafile.com/?op=payments" target="_parent">Upgrade To Premium Get High-speed Download !</a>
+    <div class="hr"></div>
+    <span><i class="icon-thumbs-up"></i> No Waiting.</span>
+    <span><i class="icon-thumbs-up"></i> No Captcha</span>
+</div>
+<span style="margin-left:30px;"></span>
+<Form style="margin-top:20px; margin-bottom:20px;" method="POST" action=''>
+<input type="hidden" name="op" value="download1">
+<input type="hidden" name="usr_login" value="">
+<input type="hidden" name="id" value="{{.ID}}">
+<input type="hidden" name="fname" value="{{.Name}}">
+<input type="hidden" name="referer" value="">
+<input type="submit" name="method_premium" value="Premium Download"> &nbsp; &nbsp; &nbsp; &nbsp;
+<input type="submit" name="method_free" value="Free Download">
+</Form>
+</div>
+</body>
+</html>

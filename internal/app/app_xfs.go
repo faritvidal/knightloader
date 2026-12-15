@@ -22,8 +22,10 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/ownlogin"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/apkadmin"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/brupload"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/btafile"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/clicknupload"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/cloubix"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/cloudghost"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/cosmobox"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/dailyuploads"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/datanodes"
@@ -31,14 +33,18 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/resolver/ddownload"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/dlfile"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/dosya"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/downloadani"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/downup"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/elitefile"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/exload"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/ezvn"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/fastbit"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/fastdown"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/fastfile"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/fileal"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/fileaxa"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/fileblade"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/filedd"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/filedot"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/filekeeper"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/fileq"
@@ -48,27 +54,34 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/resolver/filextras"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/filezz"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/filoz"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/forafile"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/hexload"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/hot4share"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/isracloud"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/katfile"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/kenfiles"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/mega4up"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/modsbase"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/pubgfile"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/qtyfiles"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/rapidcloud"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/rapidrar"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/rarlink"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/sakurafile"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/sendnow"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/sharemods"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/silkfile"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/subyshare"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/takefile"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/terabytez"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/thefileslocker"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/theuser"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/transfaze"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/tstorage"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/ubiqfile"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/up4ever"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/upload42"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/uploadao"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/uploadcloud"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/uploadhive"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/uploadrar"
@@ -92,6 +105,8 @@ var xfsSites = []*xfs.Site{
 	wipfiles.Site, cloubix.Site, fastdown.Site, filezz.Site, filoz.Site, pubgfile.Site,
 	brupload.Site, dosya.Site, fileblade.Site, fileserve.Site, qtyfiles.Site, rapidcloud.Site, sakurafile.Site, transfaze.Site,
 	uploadcloud.Site, xubster.Site,
+	btafile.Site, downup.Site, cloudghost.Site, downloadani.Site, ezvn.Site, tstorage.Site, filedd.Site, uploadao.Site,
+	rarlink.Site, forafile.Site, mega4up.Site, thefileslocker.Site, silkfile.Site,
 }
 
 // hosterSessionService is the accounts.Store service a hoster client's
@@ -125,7 +140,7 @@ func (a *App) xfsBackend(site *xfs.Site, eng xfs.Downloader) *xfs.Backend {
 	if b := a.xfsBackends[site.ID]; b != nil {
 		return b
 	}
-	c := xfs.NewClient(site, "https://"+site.Host, httpx.New(httpx.Options{Class: httpx.ClassHosters, RefuseBrowserChecks: true}))
+	c := xfs.NewClient(site, site.Home(), httpx.New(httpx.Options{Class: httpx.ClassHosters, RefuseBrowserChecks: true}))
 	b := a.newXFSBackend(c, eng)
 	if a.xfsBackends == nil {
 		a.xfsBackends = map[string]*xfs.Backend{}
