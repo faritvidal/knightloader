@@ -135,6 +135,7 @@ function nameChannels(t: Translate): void {
     'unpack-failed': t('settings.notifyUnpackFailed'),
     'account-paused': t('settings.notifyAccountPaused'),
     'account-back': t('settings.notifyAccountBack'),
+    cnl: t('notify.channelCnl'),
     watch: t('notify.channelWatch'),
   });
 }

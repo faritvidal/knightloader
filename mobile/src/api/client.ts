@@ -150,10 +150,15 @@ export interface SharedResult {
 // app sent names the package. The share sheet takes text and text files only:
 // a container or a .torrent is picked on the Add links screen
 // (api/fileIntake.ts).
-export async function addSharedText(conn: ServerConnection, text: string, title?: string): Promise<SharedResult> {
+export async function addSharedText(
+  conn: ServerConnection,
+  text: string,
+  title?: string,
+  from?: { passwords?: string[]; origin: 'cnl' },
+): Promise<SharedResult> {
   const body = await request<{ tasks: Task[]; opening?: string[] } | Task[]>(conn, '/api', '/links', {
     method: 'POST',
-    body: JSON.stringify({ links: text, package: title || undefined, report: true }),
+    body: JSON.stringify({ links: text, package: title || undefined, report: true, ...from }),
   });
   // An instance on an older build answers with the bare list, or with a
   // report that has no pages being opened.

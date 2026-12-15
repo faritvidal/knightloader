@@ -256,10 +256,33 @@ func TestPreflightOptsIntoPrivateNetworkAccess(t *testing.T) {
 			if got := resp.Header.Get("Access-Control-Allow-Methods"); !strings.Contains(got, "POST") || !strings.Contains(got, "OPTIONS") {
 				t.Errorf("Access-Control-Allow-Methods = %q, want POST and OPTIONS", got)
 			}
-			if got := resp.Header.Get("Access-Control-Allow-Headers"); !strings.Contains(strings.ToLower(got), "content-type") {
-				t.Errorf("Access-Control-Allow-Headers = %q, want content-type", got)
+			if got := resp.Header.Get("Access-Control-Allow-Headers"); got != "*" {
+				t.Errorf("Access-Control-Allow-Headers = %q, want *", got)
 			}
 		})
+	}
+}
+
+// TestPreflightAllowsCustomHeaders covers hide.cx, whose button sends an
+// X-Referer header with its fetch.
+func TestPreflightAllowsCustomHeaders(t *testing.T) {
+	ts, _ := newTestServer(t)
+
+	req, err := http.NewRequest(http.MethodOptions, ts.URL+"/flash/add", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("Origin", "https://hide.cx")
+	req.Header.Set("Access-Control-Request-Method", "POST")
+	req.Header.Set("Access-Control-Request-Headers", "content-type,x-referer")
+	resp, err := ts.Client().Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+
+	if got := resp.Header.Get("Access-Control-Allow-Headers"); got != "*" {
+		t.Errorf("Access-Control-Allow-Headers = %q, want *", got)
 	}
 }
 

@@ -169,6 +169,19 @@ which answers only the formats and bitrates the web reads from `/api/options`,
 and are offered as conversions. A link the instance does not give yt-dlp is
 added as it is.
 
+## Click'n'Load
+
+A download site's Click'n'Load button posts its links to `127.0.0.1:9666`, the
+address of the device the browser runs on. With the switch in Settings on, the
+app listens there (`src/cnl/listener.ts`) and answers as the instance's own
+listener does (`src/cnl/cnlHttp.ts`, checked by `check-cnl.mjs`). A foreground
+service in `modules/watch` (`CnlService`) keeps the app from being frozen while
+the browser is in front. Links never go out by themselves, since any page can
+post there: they wait in a notification, and its tap opens the share screen
+with the links and the site's archive passwords, where an instance is picked.
+The first time a site reaches for the phone, the browser may ask whether it
+may talk to other apps on the device. Nothing arrives until that is allowed.
+
 ## Live updates
 
 The task list is polled, as above. `pollTasks` in `src/api/client.ts` drops

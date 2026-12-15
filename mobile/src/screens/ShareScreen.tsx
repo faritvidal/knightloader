@@ -39,6 +39,8 @@ type Phase =
 export default function ShareScreen({
   text,
   title,
+  passwords,
+  cnl,
   defaultId,
   onOpen,
   onConnect,
@@ -46,6 +48,10 @@ export default function ShareScreen({
 }: {
   text: string;
   title?: string;
+  /** Archive passwords a Click'n'Load submission brought along. */
+  passwords?: string[];
+  /** The links came from a page through Click'n'Load rather than a share. */
+  cnl?: boolean;
   defaultId?: string;
   onOpen: (conn: ServerConnection) => void;
   onConnect: () => void;
@@ -69,13 +75,13 @@ export default function ShareScreen({
         const { tasks, opening } =
           video && picked
             ? { tasks: await addVideo(conn, video, picked, '/api', title), opening: [] }
-            : await addSharedText(conn, text, title);
+            : await addSharedText(conn, text, title, cnl ? { passwords, origin: 'cnl' } : undefined);
         setPhase({ kind: 'done', conn, count: tasks.length, opening: opening.length });
       } catch (err) {
         setPhase({ kind: 'error', conn, message: errorText(t, err) });
       }
     },
-    [video, text, title, t],
+    [video, text, title, passwords, cnl, t],
   );
 
   // A shared video asks the instance what it offers first, and the choice of

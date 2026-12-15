@@ -73,6 +73,21 @@ class WatchModule : Module() {
       ServeService.stop(context)
     }
 
+    Function("listen") { title: String, text: String ->
+      try {
+        CnlService.start(context, title, text)
+        true
+      } catch (e: IllegalStateException) {
+        false
+      } catch (e: SecurityException) {
+        false
+      }
+    }
+
+    Function("endListen") {
+      CnlService.stop(context)
+    }
+
     Function("running") {
       WatchService.running
     }

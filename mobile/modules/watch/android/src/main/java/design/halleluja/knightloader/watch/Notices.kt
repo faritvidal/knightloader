@@ -30,6 +30,8 @@ data class OpenRequest(val open: String, val connection: String) {
 object Notices {
   const val WATCH_ID = 1
   const val SERVE_ID = 2
+  const val CNL_ID = 3
+  const val CNL_LINKS_ID = 4
 
   const val CHANNEL_CAPTCHA = "captcha"
   const val CHANNEL_FINISHED = "finished"
@@ -38,6 +40,7 @@ object Notices {
   const val CHANNEL_UNPACK_FAILED = "unpack-failed"
   const val CHANNEL_ACCOUNT_PAUSED = "account-paused"
   const val CHANNEL_ACCOUNT_BACK = "account-back"
+  const val CHANNEL_CNL = "cnl"
   // A channel's importance cannot be lowered once it exists, so the quiet one
   // has a new id and the old one is deleted.
   const val CHANNEL_WATCH = "watch-quiet"
@@ -57,6 +60,9 @@ object Notices {
       CHANNEL_UNPACK_FAILED to NotificationManagerCompat.IMPORTANCE_DEFAULT,
       CHANNEL_ACCOUNT_PAUSED to NotificationManagerCompat.IMPORTANCE_DEFAULT,
       CHANNEL_ACCOUNT_BACK to NotificationManagerCompat.IMPORTANCE_DEFAULT,
+      // Links from a page wait for a tap, and somebody just pressed the button
+      // that sent them.
+      CHANNEL_CNL to NotificationManagerCompat.IMPORTANCE_HIGH,
     )
 
   /** Creates the channels under `names`, keyed by channel id with "watch" for
@@ -85,7 +91,7 @@ object Notices {
   @SuppressLint("MissingPermission")
   fun post(context: Context, notice: Notice) {
     if (!enabled(context)) return
-    val captcha = notice.channel == CHANNEL_CAPTCHA
+    val captcha = notice.channel == CHANNEL_CAPTCHA || notice.channel == CHANNEL_CNL
     val builder =
       NotificationCompat.Builder(context, notice.channel)
         .setSmallIcon(R.drawable.knightloader_watch)
@@ -129,6 +135,20 @@ object Notices {
       .setSmallIcon(R.drawable.knightloader_watch)
       .setContentTitle(title)
       .setContentText(text.ifEmpty { null })
+      .setOngoing(true)
+      .setSilent(true)
+      .setShowWhen(false)
+      .setCategory(NotificationCompat.CATEGORY_SERVICE)
+      .setPriority(NotificationCompat.PRIORITY_MIN)
+      .build()
+
+  /** The quiet notification Android requires while the app listens for Click'n'Load. */
+  fun listening(context: Context, title: String, text: String): Notification =
+    NotificationCompat.Builder(context, CHANNEL_WATCH)
+      .setSmallIcon(R.drawable.knightloader_watch)
+      .setContentTitle(title)
+      .setContentText(text.ifEmpty { null })
+      .setContentIntent(openIntent(context, CNL_ID, OpenRequest("downloads", "")))
       .setOngoing(true)
       .setSilent(true)
       .setShowWhen(false)

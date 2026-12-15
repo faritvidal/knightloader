@@ -37,6 +37,8 @@ import { I18nProvider, useT } from './src/i18n/I18nContext';
 import { HouseFontReady } from './src/components/Text';
 import { HOUSE_FONTS, familyFor } from './src/theme/font';
 import { onBatteryAsk, useOpenRequests, useWatch } from './src/watch/watch';
+import { takeCnl } from './src/cnl/listener';
+import { useCnl } from './src/cnl/useCnl';
 import { KnightWatch, type OpenRequest } from './modules/watch';
 import { instanceStack, onScreen } from './src/routes';
 import { useAppLock } from './src/lock/useAppLock';
@@ -52,7 +54,7 @@ type RootStackParamList = {
   LanguagePicker: undefined;
   Subscriptions: { conn: ServerConnection };
   // `at` tells two shares of the same text apart, so the second one is sent too.
-  Share: { text: string; title?: string; at: number };
+  Share: { text: string; title?: string; passwords?: string[]; cnl?: boolean; at: number };
 };
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
@@ -138,12 +140,20 @@ function Shell() {
 
   useWatch(onScreen(screen, conn?.id ?? null));
   useOpenRequests(setOpening);
+  useCnl();
   const [askBattery, setAskBattery] = useState(false);
   useEffect(() => onBatteryAsk(() => setAskBattery(true)), []);
 
   useEffect(() => {
     if (!opening || loading || !navReady) return;
     setOpening(null);
+    if (opening.open === 'cnl') {
+      const sent = takeCnl();
+      if (sent) {
+        nav.navigate('Share', { text: sent.links.join('\n'), title: sent.package, passwords: sent.passwords, cnl: true, at: Date.now() });
+      }
+      return;
+    }
     void (async () => {
       // The service's own notification names no instance and opens the one
       // that is open already.
@@ -400,6 +410,8 @@ function Shell() {
                     key={route.params.at}
                     text={route.params.text}
                     title={route.params.title}
+                    passwords={route.params.passwords}
+                    cnl={route.params.cnl}
                     defaultId={standard?.id}
                     onOpen={async (c) => {
                       await setActiveConnectionId(c.id);
