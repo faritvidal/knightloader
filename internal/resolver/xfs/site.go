@@ -60,8 +60,14 @@ type Site struct {
 	// answer carries new values for fields of the form, such as the token the
 	// site checks the wait against.
 	StartCountdown string
+	// Media is what the site hosts, Files for a file hoster.
+	Media Media
+	// Player is the path of a video site's player page, with %s for the
+	// file's code, such as "/e/%s", for a site whose file page does not play
+	// the video itself.
+	Player string
 	// Patterns are the site's own patterns. A field left nil is the
-	// script's, from Classic.
+	// script's, from Classic, or the video templates' for a video site.
 	Patterns Patterns
 	// ReadAccount reads the account page. Nil is ReadAccount.
 	ReadAccount func(body string, now time.Time) Account
@@ -180,8 +186,9 @@ func (p Patterns) with(base Patterns) Patterns {
 var filePath = regexp.MustCompile(`^/([A-Za-z0-9]{12})(?:\.html)?(?:/[^/]*)?$`)
 
 // Normalize writes a file link of any of the site's domains, with or without
-// the file name after the code, as https://Host/CODE. It reports false for
-// anything else.
+// the file name after the code, as https://Host/CODE. On a video or picture
+// site the player and download pages are links to the file too. It reports
+// false for anything else.
 func (s *Site) Normalize(raw string) (string, bool) {
 	u, err := url.Parse(strings.TrimSpace(raw))
 	if err != nil || (u.Scheme != "http" && u.Scheme != "https") {
@@ -191,6 +198,9 @@ func (s *Site) Normalize(raw string) (string, bool) {
 		return "", false
 	}
 	m := filePath.FindStringSubmatch(u.Path)
+	if m == nil && s.Media != Files {
+		m = mediaPath.FindStringSubmatch(u.Path)
+	}
 	if m == nil {
 		return "", false
 	}

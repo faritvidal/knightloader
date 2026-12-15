@@ -400,6 +400,9 @@ func (b *Backend) run(ctx context.Context, taskID, link string, _ int) {
 			captchas++
 		case b.PassOnBrowserCheck(taskID, b.site.Name, err):
 			return
+		case errors.Is(err, ErrNoPlayer):
+			b.passOn(taskID, err)
+			return
 		case premium && (b.Fail(err, misread(err)) || b.Handed() && ownlogin.Unexplained(misread(err))):
 			b.handBack(taskID, err)
 			return
@@ -416,6 +419,9 @@ type terms struct {
 	// once is set for a link that answers a single request (see
 	// Site.FreeOnce).
 	once bool
+	// stream is what a video site's player plays or an image host's page
+	// shows, when the link is that.
+	stream *Stream
 }
 
 // unlock fetches the download link and what it may be used for, on the
@@ -426,8 +432,13 @@ func (b *Backend) unlock(ctx context.Context, taskID, link string, premium bool,
 		direct, err := b.unlockPremium(ctx, taskID, link)
 		return direct, terms{conns: b.site.PremiumConns}, err
 	}
-	direct, err := b.unlockFree(ctx, taskID, link, countdown)
-	return direct, terms{conns: b.site.FreeConns, once: b.site.FreeOnce}, err
+	p, err := b.unlockFree(ctx, taskID, link, countdown)
+	t := terms{conns: b.site.FreeConns, once: b.site.FreeOnce}
+	if err != nil {
+		return "", t, err
+	}
+	t.stream = p.Stream
+	return p.Direct, t, nil
 }
 
 func (b *Backend) unlockPremium(ctx context.Context, taskID, link string) (string, error) {
@@ -478,21 +489,22 @@ func (b *Backend) unlockPremium(ctx context.Context, taskID, link string) (strin
 
 var errTooManySteps = errors.New("the site kept answering with another form and never with the download")
 
-func (b *Backend) unlockFree(ctx context.Context, taskID, link string, countdown func(time.Duration) error) (string, error) {
+// unlockFree returns the page that hands out the download link.
+func (b *Backend) unlockFree(ctx context.Context, taskID, link string, countdown func(time.Duration) error) (*Page, error) {
 	p, err := b.open(ctx, taskID, b.client.NewSession(), link)
 	for step := 0; err == nil; step++ {
 		if p.Direct != "" {
-			return p.Direct, nil
+			return p, nil
 		}
 		if step == maxSteps {
-			return "", errTooManySteps
+			return nil, errTooManySteps
 		}
 		var answer string
 		if answer, err = b.pass(ctx, taskID, p, countdown); err == nil {
 			p, err = p.Send(ctx, Input{Password: b.password(taskID), Answer: answer})
 		}
 	}
-	return "", err
+	return nil, err
 }
 
 // pass answers the page's captcha and sits out its countdown. The time the
@@ -551,6 +563,10 @@ func (b *Backend) handOn(ctx context.Context, taskID, link, direct string, t ter
 	if !b.Handing(ctx, taskID) {
 		return
 	}
+	if t.stream != nil {
+		b.handStream(taskID, link, *t.stream, t.conns)
+		return
+	}
 	relink := func(ctx context.Context) (string, error) {
 		direct, _, err := b.unlock(ctx, taskID, link, b.Premium(), func(d time.Duration) error { return b.Sleep(ctx, d) })
 		return direct, err
@@ -560,6 +576,35 @@ func (b *Backend) handOn(ctx context.Context, taskID, link, direct string, t ter
 		return
 	}
 	b.eng.Handover(taskID, direct, t.conns, relink)
+}
+
+// handStream gives what a video site's player plays or an image host's
+// page shows to the engine, or to yt-dlp for a stream.
+func (b *Backend) handStream(taskID, link string, s Stream, conns int) {
+	md, ok := b.eng.(MediaDownloader)
+	if !ok {
+		b.passOn(taskID, ErrNoStreams)
+		return
+	}
+	relink := func(ctx context.Context) (Stream, error) {
+		_, t, err := b.unlock(ctx, taskID, link, false, func(d time.Duration) error { return b.Sleep(ctx, d) })
+		switch {
+		case err != nil:
+			return Stream{}, err
+		case t.stream == nil:
+			return Stream{}, errors.New("the player no longer plays the video")
+		}
+		return *t.stream, nil
+	}
+	if err := md.HandoverStream(taskID, s, conns, relink); err != nil {
+		b.passOn(taskID, err)
+	}
+}
+
+// passOn hands the task to the next backend, for a video or picture the
+// client cannot fetch while JDownloader may.
+func (b *Backend) passOn(taskID string, err error) {
+	b.onUpdate(taskID, core.Update{Status: core.StatusError, Err: b.site.Name + ": " + err.Error(), Unsupported: true})
 }
 
 // wait sits out d, keeping the time left in the task's note.

@@ -134,14 +134,18 @@ func xfsSiteFor(host string) *xfs.Site {
 }
 
 // xfsBackend returns the app's backend for site, made on first use.
-func (a *App) xfsBackend(site *xfs.Site, eng xfs.Downloader) *xfs.Backend {
+func (a *App) xfsBackend(site *xfs.Site, eng engineHandoff) *xfs.Backend {
 	a.bmu.Lock()
 	defer a.bmu.Unlock()
 	if b := a.xfsBackends[site.ID]; b != nil {
 		return b
 	}
 	c := xfs.NewClient(site, site.Home(), httpx.New(httpx.Options{Class: httpx.ClassHosters, RefuseBrowserChecks: true}))
-	b := a.newXFSBackend(c, eng)
+	var d xfs.Downloader = eng
+	if site.Media != xfs.Files {
+		d = newMediaHandoff(eng)
+	}
+	b := a.newXFSBackend(c, d)
 	if a.xfsBackends == nil {
 		a.xfsBackends = map[string]*xfs.Backend{}
 	}
