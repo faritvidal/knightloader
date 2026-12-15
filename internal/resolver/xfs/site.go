@@ -65,6 +65,10 @@ type Site struct {
 	// Adjust changes a form of the site's before it goes in. page is the page
 	// the form is on.
 	Adjust func(f *Form, page string)
+	// Rewrite turns every page and answer the site sends into what the
+	// client reads, for a site whose own script builds a form or reads an
+	// answer the script's templates would write as plain HTML.
+	Rewrite func(page string) string
 }
 
 // Patterns are what the pages of a site are read with. Each list is tried in

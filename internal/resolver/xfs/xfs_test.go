@@ -4,9 +4,12 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
+	"regexp"
 	"slices"
 	"strings"
 	"sync"
@@ -788,5 +791,56 @@ func TestTheForumCodeOfAFilePageNamesAndSizesTheFile(t *testing.T) {
 		if name == nil || size == nil || name[1] != want.name || xfs.ParseSize(size[1], size[2]) != want.size {
 			t.Errorf("%s: read %q and %q, want %q of %d bytes", page, name, size, want.name, want.size)
 		}
+	}
+}
+
+// A site whose script builds the second form from an element of its own and
+// reads the link from a JSON answer, as DataNodes does.
+func TestARewrittenPageAndAMultipartFormWithAHeaderTakeTheDownloadOn(t *testing.T) {
+	var got struct {
+		contentType, header string
+		fields              map[string][]string
+	}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodGet {
+			fmt.Fprint(w, `<h2>Download File fox.rar</h2><x-step code="k3m9x2p7q1ab" rand="r4nd"></x-step>`)
+			return
+		}
+		got.contentType, got.header = r.Header.Get("Content-Type"), r.Header.Get("X-Step")
+		if err := r.ParseMultipartForm(1 << 20); err == nil {
+			got.fields = r.MultipartForm.Value
+		}
+		fmt.Fprint(w, `{"url":"https%3A%2F%2Fdl.example.net%2Ffox.rar"}`)
+	}))
+	defer srv.Close()
+	step := regexp.MustCompile(`<x-step code="(\w+)" rand="(\w+)"></x-step>`)
+	answer := regexp.MustCompile(`^\{"url":"([^"]+)"\}$`)
+	scripted := &xfs.Site{ID: "scripted", Name: "Scripted", Host: "example.net", FreeConns: 1,
+		Rewrite: func(page string) string {
+			if m := answer.FindStringSubmatch(page); m != nil {
+				link, _ := url.QueryUnescape(m[1])
+				return `<a href="` + link + `">` + link + `</a>`
+			}
+			return step.ReplaceAllString(page, `<form method="POST"><input type="hidden" name="op" value="download2"><input type="hidden" name="id" value="$1"><input type="hidden" name="rand" value="$2"></form>`)
+		},
+		Adjust: func(f *xfs.Form, _ string) {
+			f.Multipart = true
+			f.Header = http.Header{"X-Step": {"1"}}
+		},
+		Patterns: xfs.Patterns{Link: []*regexp.Regexp{regexp.MustCompile(`href="(https://dl\.example\.net/[^"]+)"`)}},
+	}
+	c := xfs.NewClient(scripted, srv.URL, srv.Client())
+	ctx := context.Background()
+
+	p, err := c.Open(ctx, c.NewSession(), "https://example.net/k3m9x2p7q1ab")
+	if err == nil {
+		p, err = p.Send(ctx, xfs.Input{})
+	}
+	if err != nil || p.Direct != "https://dl.example.net/fox.rar" {
+		t.Fatalf("the download ended in %+v, %v", p, err)
+	}
+	if !strings.HasPrefix(got.contentType, "multipart/form-data;") || got.header != "1" ||
+		got.fields["op"][0] != "download2" || got.fields["id"][0] != "k3m9x2p7q1ab" || got.fields["rand"][0] != "r4nd" {
+		t.Errorf("the form went in as %q with header %q and fields %v", got.contentType, got.header, got.fields)
 	}
 }
