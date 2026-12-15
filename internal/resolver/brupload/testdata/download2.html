@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Download {{.Name}}</title>
+</head>
+<body>
+{{if .SignedIn}}<a href="https://brupload.net/logout">Sair</a>
+{{end}}<div id="content">
+	<div class="filepanel lft">
+		<div class="lft sec">
+			<span class="statd">size</span>
+			<span>{{.Size}}</span>
+		</div>
+	</div>
+	<div class="clear"></div>
+	<br>
+	<form name="F1" method="POST" action="">
+	<input type="hidden" name="op" value="download2">
+	<input type="hidden" name="id" value="{{.ID}}">
+	<input type="hidden" name="rand" value="{{.Rand}}">
+	<input type="hidden" name="referer" value="https://brupload.net/{{.ID}}">
+	<input type="hidden" name="method_free" value="{{if not .Premium}}Free Download{{end}}">
+	<input type="hidden" name="method_premium" value="{{if .Premium}}1{{end}}">
+	<input type="hidden" id="adblock_detected" name="adblock_detected">
+	<div class="adsbox"></div>
+	<div class="rightcol">
+{{if .Password}}		<b>Password:</b> <input type="password" name="password" class="myForm">
+{{end}}{{if .Countdown}}		<span id="countdown">Wait <span class="seconds">{{.Countdown}}</span> seconds</span>
+{{end}}{{if eq .Captcha "cf-turnstile" "g-recaptcha" "h-captcha"}}		<div class="{{.Captcha}}" data-sitekey="{{.SiteKey}}"></div>
+{{end}}		<div id="commonId" class="col-12 lft">
+			<center><button id="downloadbtn" class="downloadbtn">Download</button></center>
+		</div>
+	</div>
+	</form>
+	<div class="leftcol">
+		<div class="tabcontent">
+			<textarea readonly style="width: 100%">[URL=https://brupload.net/{{.ID}}]{{.Name}} - {{.Bytes}}[/URL]</textarea>
+		</div>
+	</div>
+</div>
+</body>
+</html>

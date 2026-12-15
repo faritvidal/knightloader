@@ -569,6 +569,16 @@ func TestEveryXFSHosterIsSignedInByKnightLoaderUnderEachOfItsDomains(t *testing.
 		"kenfiles.com":     "kenfiles",
 		"subyshare.com":    "subyshare",
 		"upload42.com":     "upload42",
+		"brupload.net":     "brupload",
+		"dosya.co":         "dosya",
+		"fileblade.com":    "fileblade",
+		"fileserve.com":    "fileserve",
+		"qtyfiles.com":     "qtyfiles",
+		"rapidcloud.cc":    "rapidcloud",
+		"sakurafile.com":   "sakurafile",
+		"transfaze.com":    "transfaze",
+		"uploadcloud.pro":  "uploadcloud",
+		"xubster.com":      "xubster",
 	} {
 		site := xfsSiteFor(host)
 		if site == nil || site.ID != id {
