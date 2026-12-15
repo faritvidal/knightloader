@@ -224,7 +224,7 @@ jobs:
     if: needs.changes.outputs.go == 'true'
     runs-on: ubuntu-latest
     # -timeout below names the hanging package, a job cancellation does not, so
-    # the job is long enough for either test pass to run into its own after
+    # the job is long enough for the test pass to run into its own after
     # everything before it.
     timeout-minutes: 30
     steps:
@@ -264,14 +264,6 @@ jobs:
           KNIGHTLOADER_NET_TESTS: "1"
         run: go test ./... -count=1 -timeout 10m
 
-      # The race detector needs cgo, so it gets its own pass. Its timeout has to
-      # fit in what is left of the 30 minute job after the pass above, or
-      # Actions cancels the run with no goroutine dump.
-      - name: Test (race)
-        env:
-          KNIGHTLOADER_NET_TESTS: "1"
-        run: go test -race ./... -count=1 -timeout 20m
-
       - name: Build
         env:
           CGO_ENABLED: "0"
@@ -286,6 +278,35 @@ jobs:
           go vet -tags bridgeclipboard ./...
           go test -tags bridgeclipboard ./internal/bridge/... -count=1
           go build -tags bridgeclipboard -o /tmp/knightloader-bridgeclipboard ./cmd/knightloader
+
+  # The race detector needs cgo and takes as long as everything in server
+  # together, so it runs beside it. Its -timeout sits below the job's, so a hang
+  # ends with a goroutine dump rather than a bare cancellation.
+  server-race:
+    needs: changes
+    if: needs.changes.outputs.go == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version-file: go.mod
+
+      - name: UnRAR
+        run: |
+          url=$(jq -r '."linux-amd64".url' desktop/unrar.json)
+          sum=$(jq -r '."linux-amd64".sha256' desktop/unrar.json)
+          curl -fsSL --retry 5 -o "$RUNNER_TEMP/rar.tar.gz" "$url"
+          echo "$sum  $RUNNER_TEMP/rar.tar.gz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/rar.tar.gz" -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/rar" >> "$GITHUB_PATH"
+
+      - name: Test (race)
+        env:
+          KNIGHTLOADER_NET_TESTS: "1"
+        run: go test -race ./... -count=1 -timeout 35m
 
   # Starts the built image the way a first `docker run` does, as root on bind
   # mounts Docker has just created, and checks which account the server
