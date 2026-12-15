@@ -355,7 +355,7 @@ func TestDirectOnTopLeavesCuratedAndDebridListedHosters(t *testing.T) {
 	a.Registry.Register(jd.Resolver{})
 	const listed = "listed.priority-app-test.example"
 	a.Registry.Register(fakeResolver{id: "fakedebrid", prio: 45, host: listed})
-	a.claims.set(map[string]bool{listed: true}, nil)
+	a.claims.hosters.SetServices(map[string]bool{listed: true})
 	jd.SetKnownHosts(nil)
 
 	if _, err := a.SaveResolverOrder([]string{"direct", "fakedebrid", "jd"}); err != nil {
@@ -421,8 +421,8 @@ func TestALoginRowSavedUnderAnAliasRoutesTheMainDomain(t *testing.T) {
 func TestVideoSitesStayWithYtdlpAndFilehostersWithJD(t *testing.T) {
 	a := newQueueApp(t)
 	a.Registry.Register(jd.Resolver{})
-	a.Registry.Register(ytdlp.Resolver{Leave: a.claims.fileHoster})
-	a.claims.set(nil, map[string]bool{"videosite.priority-app-test.example": true})
+	a.Registry.Register(ytdlp.Resolver{Leave: a.claims.hosters.Hoster})
+	a.claims.setMedia(map[string]bool{"videosite.priority-app-test.example": true})
 	t.Cleanup(func() { jd.SetKnownHosts(nil) })
 	jd.SetKnownHosts([]string{"filehoster.priority-app-test.example"})
 
@@ -444,7 +444,7 @@ func TestVideoSitesStayWithYtdlpAndFilehostersWithJD(t *testing.T) {
 	}
 
 	// Without yt-dlp a video site's file is a file like any other.
-	a.claims.set(nil, nil)
+	a.claims.setMedia(nil)
 	if got := resolverIDOf(a.resolverForTaskLocked(video)); got != "direct" {
 		t.Errorf("with yt-dlp gone a video site's file goes to %q, want direct", got)
 	}

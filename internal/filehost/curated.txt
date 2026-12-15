@@ -1,0 +1,20 @@
+# File hosters known before any backend has said which hosts it serves.
+# One main domain per line; internal/hostalias adds the alias domains.
+rapidgator.net
+uploaded.net
+nitroflare.com
+turbobit.net
+keep2share.cc
+katfile.com
+ddownload.com
+1fichier.com
+mega.nz
+filefactory.com
+hitfile.net
+fikper.com
+fileboom.me
+tezfiles.com
+pixeldrain.com
+gofile.io
+mediafire.com
+filer.net

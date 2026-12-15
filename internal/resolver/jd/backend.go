@@ -465,24 +465,6 @@ func (b *Backend) collecting() bool {
 	return err == nil && busy
 }
 
-// CheckLinks asks JD's hoster plugins whether a batch of plain links is still
-// online, without downloading anything.
-//
-// An anonymous HTTP probe cannot tell a premium hoster's missing file from a
-// login page, while JD's plugin can, even without an account. ctx carries the
-// caller's deadline for the whole batch.
-func (b *Backend) CheckLinks(ctx context.Context, urls []string) ([]core.Availability, error) {
-	infos, err := b.InspectLinks(ctx, urls)
-	if err != nil {
-		return nil, err
-	}
-	out := make([]core.Availability, len(infos))
-	for i, info := range infos {
-		out[i] = info.Availability
-	}
-	return out, nil
-}
-
 // LinkInfo is what a hoster plugin found out about one link without
 // downloading it. Name and Size are empty where the plugin could not tell.
 type LinkInfo struct {
@@ -491,8 +473,11 @@ type LinkInfo struct {
 	Size         int64
 }
 
-// InspectLinks is CheckLinks with the name and size each plugin found, which is
-// how JD's own link collector shows a hoster link before it is downloaded. It
+// InspectLinks asks JD's hoster plugins whether a batch of plain links is
+// still online, and for the name and size each plugin found, without
+// downloading anything. An anonymous HTTP probe cannot tell a premium hoster's
+// missing file from a login page, while JD's plugin can, even without an
+// account. This is how JD's own link collector shows a hoster link. It
 // stages the links under a private marker package, waits for the crawl to
 // settle, reads each link and removes the package again.
 func (b *Backend) InspectLinks(ctx context.Context, urls []string) ([]LinkInfo, error) {

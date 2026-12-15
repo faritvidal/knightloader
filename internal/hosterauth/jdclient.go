@@ -169,7 +169,7 @@ func (c *jdClient) removeAccounts(ctx context.Context, ids []int64) error {
 }
 
 // listPremiumHosters returns the hosts JD's premium plugins cover. It is the
-// primary source for the host picker; curatedHosts is the fallback.
+// primary source for the host picker; filehost.Curated is the fallback.
 func (c *jdClient) listPremiumHosters(ctx context.Context) ([]string, error) {
 	data, err := c.call(ctx, "/accounts/listPremiumHoster")
 	if err != nil {

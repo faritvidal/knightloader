@@ -26,9 +26,6 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/httpx"
 	"github.com/junkerderprovinz/knightloader/internal/resolver"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/jd"
-	"github.com/junkerderprovinz/knightloader/internal/resolver/mega"
-	"github.com/junkerderprovinz/knightloader/internal/resolver/onefichier"
-	"github.com/junkerderprovinz/knightloader/internal/resolver/xfs"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/ytdlp"
 	"github.com/junkerderprovinz/knightloader/internal/rules"
 	"github.com/junkerderprovinz/knightloader/internal/settings"
@@ -358,10 +355,6 @@ const checkTimeout = 60 * time.Second
 
 // RecheckTasks re-runs resolution and the availability check for collected
 // tasks. An empty id list rechecks everything in the collector.
-//
-// Each backend is asked once for its whole group of links, which is why
-// resolver.Checker takes a slice: these services rate-limit by account or
-// address.
 func (a *App) RecheckTasks(ids []string) {
 	want := map[string]bool{}
 	for _, id := range ids {
@@ -383,18 +376,15 @@ func (a *App) RecheckTasks(ids []string) {
 		return
 	}
 	// One linkcheck burst for the call, retired one target at a time: the
-	// endActivity calls below and in settleCheck cover every exit exactly once.
+	// endActivity calls below cover every exit exactly once.
 	a.beginActivity(ActivityLinkCheck, len(targets))
 
-	// Grouped by resolver id rather than by the resolver value, because a
-	// resolver is a struct with a map in it and nothing says it is comparable.
-	batches := map[string]*checkBatch{}
-	var order []string
+	var hosters []checkedLink
 	for i := range targets {
 		t := targets[i]
 		// The same ranked lookup staging uses, since the answer is written back
 		// onto the task below; plain registry order would move a task back to
-		// "direct" and undo jd.PriorityFor's boost.
+		// "direct" and undo the routing order.
 		res := a.stagingResolverFor(t.URL, t.ResolverPin)
 		if t.BrowserFile {
 			res = a.fileResolverFor(t.URL, res)
@@ -434,79 +424,207 @@ func (a *App) RecheckTasks(ids []string) {
 			a.endActivity(ActivityLinkCheck, 1)
 			continue
 		}
+		hosters = append(hosters, checkedLink{id: t.ID, url: t.URL, resolved: result.DirectURL, routed: res})
+	}
+	open := map[string]bool{}
+	for _, l := range a.checkHosterLinks(hosters, true) {
+		open[l.id] = true
+	}
+	for _, l := range hosters {
+		if open[l.id] {
+			// Uncheckable rather than unknown: unknown means nobody has looked
+			// yet. No error text, since uncheckable is not a failure.
+			a.setAvailability(l.id, core.AvailUncheckable, "", core.ReasonUnknown)
+		}
+		a.endActivity(ActivityLinkCheck, 1)
+	}
+}
+
+// checkedLink is one link a check asks about. On a recheck it also carries the
+// backend the link is routed to and the target that backend resolved it to.
+type checkedLink struct {
+	id, url  string
+	resolved string
+	routed   resolver.Resolver
+}
+
+// checkHosterLinks asks what is behind links that are not plain files: the
+// hoster's own client first, then on a recheck a debrid service that takes
+// the link, and JD last. Each is asked only about the links nothing before it
+// could judge, and the links none could judge are returned. A recheck counts
+// its links itself; otherwise each step counts the links it asks about.
+func (a *App) checkHosterLinks(links []checkedLink, recheck bool) []checkedLink {
+	links = a.askOwnClients(links, !recheck)
+	if recheck {
+		links = a.askServices(links)
+	}
+	return a.askJD(links, !recheck)
+}
+
+// askOwnClients has the hoster's own client say what is behind each link,
+// whichever backend would fetch it. The hosters answer without a login too.
+func (a *App) askOwnClients(links []checkedLink, count bool) []checkedLink {
+	a.bmu.RLock()
+	own := a.own
+	a.bmu.RUnlock()
+	groups := map[string][]checkedLink{}
+	clients := map[string]resolver.Inspector{}
+	var order []string
+	var open []checkedLink
+	for _, l := range links {
+		id, client := a.ownClientFor(own, l.url)
+		if client == nil {
+			open = append(open, l)
+			continue
+		}
+		if clients[id] == nil {
+			clients[id] = client
+			order = append(order, id)
+		}
+		groups[id] = append(groups[id], l)
+	}
+	for _, id := range order {
+		open = append(open, a.inspectOwnLinks(id, groups[id], clients[id], count)...)
+	}
+	return open
+}
+
+// ownClientFor returns the client of KnightLoader's own that knows rawurl's
+// hoster. A premium client claims nothing without its login, so the hosters
+// KnightLoader signs in to are found by their links instead.
+func (a *App) ownClientFor(own []*ownHoster, rawurl string) (string, resolver.Inspector) {
+	for _, h := range own {
+		if _, ok := h.normalize(rawurl); ok {
+			return h.id, h.res
+		}
+	}
+	for _, res := range a.Registry.All(rawurl) {
+		if client, ok := res.(resolver.Inspector); ok && !a.resolverOff(res.Info().ID) {
+			return res.Info().ID, client
+		}
+	}
+	return "", nil
+}
+
+// inspectOwnLinks writes down what one of KnightLoader's own hoster clients
+// says about links, and returns the links it had no opinion on.
+func (a *App) inspectOwnLinks(resolverID string, links []checkedLink, client resolver.Inspector, count bool) []checkedLink {
+	if count {
+		a.beginActivity(ActivityLinkCheck, len(links))
+		defer a.endActivity(ActivityLinkCheck, len(links))
+	}
+	ctx, cancel := context.WithTimeout(a.ctx, checkTimeout)
+	defer cancel()
+	urls := make([]string, len(links))
+	for i, l := range links {
+		urls[i] = l.url
+	}
+	infos := client.Inspect(ctx, urls)
+	var open []checkedLink
+	for i, l := range links {
+		var info resolver.LinkInfo
+		if i < len(infos) {
+			info = infos[i]
+		}
+		switch info.Availability {
+		case core.AvailOffline:
+			a.setAvailability(l.id, core.AvailOffline, "offline ("+resolverID+")", core.ReasonGone)
+		case core.AvailOnline:
+			a.setTaskName(l.id, info.Name)
+			a.onUpdate(l.id, core.Update{Size: info.Size})
+			a.holdIfDownloaded(l.id)
+			a.setAvailability(l.id, core.AvailOnline, "", core.ReasonUnknown)
+		default:
+			open = append(open, l)
+		}
+	}
+	return open
+}
+
+// askServices asks a debrid service whether each link is there: the one the
+// link is routed to, or else the first that takes it. Each service is asked
+// once for all its links, which is why resolver.Checker takes a slice: these
+// services rate-limit by account or address.
+func (a *App) askServices(links []checkedLink) []checkedLink {
+	// Grouped by resolver id rather than by the resolver value, because a
+	// resolver is a struct with a map in it and nothing says it is comparable.
+	batches := map[string]*checkBatch{}
+	var order []string
+	var open []checkedLink
+	for _, l := range links {
+		res := a.checkerFor(l)
+		if res == nil {
+			open = append(open, l)
+			continue
+		}
 		id := res.Info().ID
 		b := batches[id]
 		if b == nil {
 			b = &checkBatch{res: res}
 			batches[id], order = b, append(order, id)
 		}
-		b.ids = append(b.ids, t.ID)
-		// The resolved target, which is what would actually be fetched.
-		b.urls = append(b.urls, result.DirectURL)
+		b.links = append(b.links, l)
 	}
-	// settleCheck retires the batched targets, one endActivity per link.
 	for _, id := range order {
-		a.runCheck(batches[id])
+		open = append(open, a.runCheck(batches[id])...)
 	}
-	// After the services' verdicts, so a definite answer from JD's plugin
-	// stays where a debrid service could only say uncheckable.
-	checked := make([]string, 0, len(targets))
-	for _, t := range targets {
-		checked = append(checked, t.ID)
-	}
-	a.inspectHosterLinks(checked)
+	return open
 }
 
-// checkBatch is one backend's share of a recheck: the tasks and the links to ask
-// about, held in the same order so a verdict lands on the link it is about.
+func (a *App) checkerFor(l checkedLink) resolver.Resolver {
+	if _, ok := l.routed.(resolver.Checker); ok {
+		return l.routed
+	}
+	for _, res := range a.Registry.All(l.url) {
+		if _, ok := res.(resolver.Checker); ok {
+			return res
+		}
+	}
+	return nil
+}
+
+// checkBatch is one service's share of a recheck.
 type checkBatch struct {
-	res  resolver.Resolver
-	ids  []string
-	urls []string
+	res   resolver.Resolver
+	links []checkedLink
 }
 
-// runCheck asks one backend about its whole group and writes the verdicts back.
-func (a *App) runCheck(b *checkBatch) {
-	ck, ok := b.res.(resolver.Checker)
-	if !ok || a.resolverOff(b.res.Info().ID) {
-		// Uncheckable rather than unknown: unknown means nobody has looked yet.
-		a.settleCheck(b, nil)
-		return
+// runCheck asks one service about its whole group, writes the verdicts back
+// and returns the links it could not judge.
+func (a *App) runCheck(b *checkBatch) []checkedLink {
+	id := b.res.Info().ID
+	if a.resolverOff(id) {
+		return b.links
+	}
+	urls := make([]string, len(b.links))
+	for i, l := range b.links {
+		// The resolved target, which is what would actually be fetched.
+		urls[i] = l.resolved
 	}
 	ctx, cancel := context.WithTimeout(a.ctx, checkTimeout)
 	defer cancel()
-	got, err := ck.Check(ctx, b.urls)
+	got, err := b.res.(resolver.Checker).Check(ctx, urls)
 	if err != nil {
-		// Uncheckable, never offline: a refused key must not make fifty live
-		// links look deletable.
-		log.Printf("%s could not check %d links: %v", b.res.Info().ID, len(b.urls), err)
-		a.settleCheck(b, nil)
-		return
+		// Never offline: a refused key must not make fifty live links look
+		// deletable.
+		log.Printf("%s could not check %d links: %v", id, len(urls), err)
+		return b.links
 	}
-	a.settleCheck(b, resolver.Answers(got, len(b.ids)))
-}
-
-// settleCheck records a batch's verdicts; a nil slice files every task in it as
-// uncheckable.
-func (a *App) settleCheck(b *checkBatch, got []core.Availability) {
-	for i, id := range b.ids {
-		avail := core.AvailUncheckable
-		if i < len(got) {
-			avail = got[i]
-		}
+	var open []checkedLink
+	for i, avail := range resolver.Answers(got, len(b.links)) {
+		l := b.links[i]
 		switch avail {
 		case core.AvailOffline:
 			// Names the service, so a hoster's verdict can be told from our own
 			// HEAD.
-			a.setAvailability(id, core.AvailOffline, "offline ("+b.res.Info().ID+")", core.ReasonGone)
+			a.setAvailability(l.id, core.AvailOffline, "offline ("+id+")", core.ReasonGone)
 		case core.AvailOnline:
-			a.setAvailability(id, core.AvailOnline, "", core.ReasonUnknown)
+			a.setAvailability(l.id, core.AvailOnline, "", core.ReasonUnknown)
 		default:
-			// No error text: uncheckable is not a failure.
-			a.setAvailability(id, core.AvailUncheckable, "", core.ReasonUnknown)
+			open = append(open, l)
 		}
-		a.endActivity(ActivityLinkCheck, 1)
 	}
+	return open
 }
 
 // linkInspector is the JD backend asking its hoster plugins what a link is
@@ -515,76 +633,97 @@ type linkInspector interface {
 	InspectLinks(ctx context.Context, urls []string) ([]jd.LinkInfo, error)
 }
 
-// inspectHosterLinks fills in the name, size and state of collected hoster
-// links the way JD's own link collector does. A debrid service unlocks such a
-// link but has no free way to name it, so without JD's plugins the collector
-// shows the bare address and no size until the download starts.
+// inspectHosterLinks fills in the name, size and state of collected links
+// that are not plain files, the way JD's own link collector does. A debrid
+// service unlocks such a link but has no free way to name it.
 func (a *App) inspectHosterLinks(ids []string) {
-	ids = a.inspectMegaLinks(ids)
-	ids = a.inspectNativeLinks(ids)
-	ids = a.inspectOwnHosterLinks(ids)
+	var links []checkedLink
+	a.mu.Lock()
+	for _, id := range ids {
+		if t := a.tasks[id]; t != nil && t.Status == core.StatusCollected && !t.Skipped {
+			links = append(links, checkedLink{id: id, url: t.URL})
+		}
+	}
+	a.mu.Unlock()
+	a.checkHosterLinks(links, false)
+}
+
+// askJD is the only place a link check reaches JD, and the last: its hoster
+// plugins name and size the hoster links nothing before could judge, say
+// whether they are there, and open a folder link into its files.
+func (a *App) askJD(links []checkedLink, count bool) []checkedLink {
 	a.bmu.RLock()
 	insp, ok := a.jd.(linkInspector)
 	a.bmu.RUnlock()
 	if !ok || a.resolverOff("jd") {
-		return
+		return links
 	}
+	var asked, open []checkedLink
 	a.mu.Lock()
-	var targets, urls []string
-	for _, id := range ids {
-		t := a.tasks[id]
+	for _, l := range links {
 		// Only hoster links carry a mode. A plain file has its HEAD probe and a
 		// media page its yt-dlp title.
-		if t == nil || t.Status != core.StatusCollected || t.Skipped || t.Mode == core.ModeUnknown {
-			continue
+		if t := a.tasks[l.id]; t != nil && t.Mode != core.ModeUnknown {
+			asked = append(asked, l)
+		} else {
+			open = append(open, l)
 		}
-		targets = append(targets, id)
-		urls = append(urls, t.URL)
 	}
 	a.mu.Unlock()
-	if len(targets) == 0 {
-		return
+	if len(asked) == 0 {
+		return open
 	}
-	a.beginActivity(ActivityLinkCheck, len(targets))
-	defer a.endActivity(ActivityLinkCheck, len(targets))
+	if count {
+		a.beginActivity(ActivityLinkCheck, len(asked))
+		defer a.endActivity(ActivityLinkCheck, len(asked))
+	}
 	ctx, cancel := context.WithTimeout(a.ctx, checkTimeout)
 	defer cancel()
+	urls := make([]string, len(asked))
+	for i, l := range asked {
+		urls[i] = l.url
+	}
 	infos, err := insp.InspectLinks(ctx, urls)
 	if err != nil {
 		log.Printf("jd could not inspect %d links: %v", len(urls), err)
-		return
+		return links
 	}
 	var folders []string
-	for i, info := range infos {
-		id := targets[i]
+	for i, l := range asked {
+		var info jd.LinkInfo
+		if i < len(infos) {
+			info = infos[i]
+		}
 		switch info.Availability {
 		case core.AvailOffline:
-			a.setAvailability(id, core.AvailOffline, "offline (jd)", core.ReasonGone)
+			a.setAvailability(l.id, core.AvailOffline, "offline (jd)", core.ReasonGone)
 			continue
 		case core.AvailOnline:
 		case core.AvailUnknown:
 			// The crawl gave nothing back under this address, which is how a
 			// link to several files, such as a cloud folder, comes out of it.
-			folders = append(folders, id)
+			folders = append(folders, l.id)
+			open = append(open, l)
 			continue
 		default:
-			// No opinion from the plugin leaves whatever was known before.
+			open = append(open, l)
 			continue
 		}
 		// Only an online answer carries the plugin's own name. Otherwise JD
 		// shows what it read off the address.
 		if info.Name != "" {
-			a.setTaskName(id, info.Name)
+			a.setTaskName(l.id, info.Name)
 		}
 		if info.Size > 0 {
-			a.onUpdate(id, core.Update{Size: info.Size})
-			a.holdIfDownloaded(id)
+			a.onUpdate(l.id, core.Update{Size: info.Size})
+			a.holdIfDownloaded(l.id)
 		}
-		a.setAvailability(id, core.AvailOnline, "", core.ReasonUnknown)
+		a.setAvailability(l.id, core.AvailOnline, "", core.ReasonUnknown)
 	}
 	if len(folders) > 0 {
 		a.spawn(func() { a.expandHosterLinks(folders) })
 	}
+	return open
 }
 
 // linkExpander is the JD backend opening a hoster link that stands for several
@@ -656,102 +795,6 @@ func (a *App) expandHosterLink(ex linkExpander, id string) {
 	a.Remove(id, false)
 	created := a.addResolvedLinksFrom(links, in)
 	log.Printf("jd opened %s into %d links, %d staged", u, len(links), len(created))
-}
-
-// inspectMegaLinks fills in the name, size and state of the collected links
-// MEGA's own client takes, from MEGA, and returns the other ids for JD. A
-// folder link is still a folder only when MEGA could not be asked for its
-// files at paste time, and JD's crawler gets a try at opening it.
-func (a *App) inspectMegaLinks(ids []string) []string {
-	var rest, targets, urls []string
-	a.mu.Lock()
-	for _, id := range ids {
-		t := a.tasks[id]
-		if t == nil || t.Resolver != mega.ResolverID {
-			rest = append(rest, id)
-			continue
-		}
-		if l, err := mega.Parse(t.URL); err == nil && l.IsFolder() {
-			rest = append(rest, id)
-			continue
-		}
-		if t.Status == core.StatusCollected && !t.Skipped {
-			targets = append(targets, id)
-			urls = append(urls, t.URL)
-		}
-	}
-	a.mu.Unlock()
-	a.bmu.RLock()
-	be := a.mega
-	a.bmu.RUnlock()
-	if len(targets) == 0 || be == nil {
-		return rest
-	}
-	a.inspectOwnLinks(mega.ResolverID, targets, urls, mega.Resolver{Client: be.Client()}.Inspect)
-	return rest
-}
-
-// inspectNativeLinks fills in the name, size and state of the collected links
-// KnightLoader's own clients for 1fichier, the XFileSharing sites, Pixeldrain,
-// Gofile, Mediafire, Krakenfiles, Workupload and the cloud shares take, from
-// those hosters, and returns the other ids.
-func (a *App) inspectNativeLinks(ids []string) []string {
-	a.bmu.RLock()
-	inspectors := map[string]resolver.Inspector{}
-	if a.fichier != nil {
-		inspectors[onefichier.ResolverID] = onefichier.Resolver{Client: a.fichier.Client()}
-	}
-	for _, site := range xfsSites {
-		if b := a.xfsBackends[site.ID]; b != nil {
-			inspectors[site.ID] = xfs.Resolver{Site: site, Client: b.Client()}
-		}
-	}
-	for id, h := range a.hosters {
-		inspectors[id] = h.res
-	}
-	a.bmu.RUnlock()
-
-	var rest []string
-	targets := map[string][]string{}
-	urls := map[string][]string{}
-	a.mu.Lock()
-	for _, id := range ids {
-		t := a.tasks[id]
-		if t == nil || inspectors[t.Resolver] == nil {
-			rest = append(rest, id)
-			continue
-		}
-		if t.Status == core.StatusCollected && !t.Skipped {
-			targets[t.Resolver] = append(targets[t.Resolver], id)
-			urls[t.Resolver] = append(urls[t.Resolver], t.URL)
-		}
-	}
-	a.mu.Unlock()
-	for res, ids := range targets {
-		a.inspectOwnLinks(res, ids, urls[res], inspectors[res].Inspect)
-	}
-	return rest
-}
-
-// inspectOwnLinks writes down what one of KnightLoader's own hoster clients
-// says about the links of targets.
-func (a *App) inspectOwnLinks(resolverID string, targets, urls []string, inspect func(context.Context, []string) []resolver.LinkInfo) {
-	a.beginActivity(ActivityLinkCheck, len(targets))
-	defer a.endActivity(ActivityLinkCheck, len(targets))
-	ctx, cancel := context.WithTimeout(a.ctx, checkTimeout)
-	defer cancel()
-	for i, info := range inspect(ctx, urls) {
-		id := targets[i]
-		switch info.Availability {
-		case core.AvailOffline:
-			a.setAvailability(id, core.AvailOffline, "offline ("+resolverID+")", core.ReasonGone)
-		case core.AvailOnline:
-			a.setTaskName(id, info.Name)
-			a.onUpdate(id, core.Update{Size: info.Size})
-			a.holdIfDownloaded(id)
-			a.setAvailability(id, core.AvailOnline, "", core.ReasonUnknown)
-		}
-	}
 }
 
 // analyze probes a plain file link with a HEAD request to fill in its size and

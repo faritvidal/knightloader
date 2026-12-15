@@ -285,7 +285,7 @@ it('asks only once the row is scrolled into view', async () => {
   vi.useFakeTimers();
   inView = false;
   const fetch = answers(200);
-  act(() => root.render(<HosterIcon host="tezfiles.com" />));
+  act(() => root.render(<HosterIcon host="katfile.com" />));
   await settle();
   expect(fetch).not.toHaveBeenCalled();
   expect(host.textContent).toBe('');

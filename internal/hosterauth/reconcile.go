@@ -22,6 +22,7 @@ import (
 	"time"
 
 	"github.com/junkerderprovinz/knightloader/internal/accounts"
+	"github.com/junkerderprovinz/knightloader/internal/filehost"
 	"github.com/junkerderprovinz/knightloader/internal/hostalias"
 	jdresolver "github.com/junkerderprovinz/knightloader/internal/resolver/jd"
 )
@@ -167,24 +168,6 @@ const rejectGrace = 2 * time.Minute
 const reconcileInterval = 30 * time.Second
 
 var errJDNotConfigured = errors.New("hosterauth: no JDownloader backend is configured (KL_JD is unset)")
-
-// curatedHosts keeps the "add a login" picker usable while JD is unreachable
-// or none is configured yet. JD's own listPremiumHoster is the live list and
-// wins whenever it answers.
-var curatedHosts = []string{
-	"rapidgator.net", "uploaded.net", "nitroflare.com", "turbobit.net",
-	"keep2share.cc", "katfile.com", "ddownload.com", "1fichier.com",
-	"mega.nz", "filefactory.com", "hitfile.net", "fikper.com",
-	"fileboom.me", "tezfiles.com", "pixeldrain.com", "gofile.io", "mediafire.com", "filer.net",
-	"webshare.cz", "alfafile.net", "dfiles.com", "icerbox.com",
-}
-
-// Curated reports whether host is one of curatedHosts or an alias domain of
-// one, such as rg.to. Every one of them is a file hoster, which routing needs
-// to know before JD has sent its own list.
-func Curated(host string) bool {
-	return slices.Contains(curatedHosts, hostalias.Canonical(host))
-}
 
 // Host is one entry the "add a login" picker offers.
 type Host struct {
@@ -765,7 +748,7 @@ func (r *Reconciler) TrafficSpent(host string) bool {
 }
 
 // Hosts returns the "add a login" picker's list: JD's own premium-hoster list
-// when JD is reachable, curatedHosts otherwise.
+// when JD is reachable, the curated hosters otherwise.
 func (r *Reconciler) Hosts(ctx context.Context) []Host {
 	if base := strings.TrimSpace(r.jdBase()); base != "" {
 		if list, err := r.newJD(base).listPremiumHosters(ctx); err == nil && len(list) > 0 {
@@ -776,8 +759,9 @@ func (r *Reconciler) Hosts(ctx context.Context) []Host {
 			return out
 		}
 	}
-	out := make([]Host, len(curatedHosts))
-	for i, h := range curatedHosts {
+	curated := filehost.Curated()
+	out := make([]Host, len(curated))
+	for i, h := range curated {
 		out[i] = Host{ID: h, Label: h}
 	}
 	return out

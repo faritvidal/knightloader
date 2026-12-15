@@ -15,9 +15,19 @@
 //
 // Run by CI and by hand: `node check-docs-claims.mjs`.
 
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
+import {
+  DOCS_URL as HOSTER_DOCS_URL,
+  OUT as HOSTER_OUT,
+  load as loadHosterList,
+  logoCopies as hosterLogoCopies,
+  page as hosterPage,
+  readmeBlock as hosterReadmeBlock,
+  readmeIcons as hosterReadmeIcons,
+  readmeList as hosterReadmeList,
+} from './scripts/hosterlist/list.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const read = (...p) => readFileSync(join(here, ...p), 'utf8');
@@ -506,6 +516,69 @@ for (const dir of resolverDirs) {
   }
 }
 
+// The supported hosters and debrid services. A test in internal/app writes
+// scripts/hosterlist/clients.json from the app's own clients and the accounts
+// catalogue and fails in the Go job once the file falls behind. The source is
+// read here once more, without Go, so a client the list leaves out fails this
+// job as well, and the README's list and the manual's page are held to it.
+
+const hosterList = loadHosterList();
+const listedPackages = new Set(hosterList.clients.hosters.map((h) => h.package));
+const listedHosters = new Set(hosterList.clients.hosters.map((h) => h.id));
+for (const m of hosterList.missing) fail(m);
+
+for (const dir of resolverDirs) {
+  const files = readdirSync(join(here, 'internal', 'resolver', dir)).filter((f) => f.endsWith('.go') && !f.endsWith('_test.go'));
+  for (const f of files) {
+    const src = read('internal', 'resolver', dir, f);
+    if (/^func \([^)]*\) Domains\(\) \[\]string/m.test(src) && !listedPackages.has(dir)) {
+      fail(`internal/resolver/${dir} is a hoster client, and scripts/hosterlist/clients.json has none from it`);
+    }
+    for (const m of src.matchAll(/&xfs\.Site\{[^}]*?\bID:\s*"([^"]+)"/g)) {
+      if (!listedHosters.has(m[1])) {
+        fail(`internal/resolver/${dir}/${f} defines the XFileSharing site "${m[1]}", and scripts/hosterlist/clients.json does not list it`);
+      }
+    }
+  }
+}
+
+const catalogueDebrid = [...CATALOGUE.matchAll(/\{ID: "([^"]+)"[^}\n]*Group: GroupDebrid/g)].map((m) => m[1]);
+const listedDebrid = hosterList.clients.debrid.map((d) => d.id);
+for (const id of catalogueDebrid) {
+  if (!listedDebrid.includes(id)) fail(`debrid service ${id} is in internal/accounts/catalogue.go and not in scripts/hosterlist/clients.json`);
+}
+for (const id of listedDebrid) {
+  if (!catalogueDebrid.includes(id)) fail(`scripts/hosterlist/clients.json lists debrid service ${id}, which the catalogue does not offer`);
+}
+
+const regenerate = 'run node scripts/hosterlist/gen.mjs';
+if (read(...HOSTER_OUT.page.split('/')).replace(/\r\n/g, '\n') !== hosterPage(hosterList)) {
+  fail(`${HOSTER_OUT.page} is not what scripts/hosterlist/clients.json gives; ${regenerate}`);
+}
+if (hosterReadmeBlock(README.replace(/\r\n/g, '\n')) !== hosterReadmeList(hosterList)) {
+  fail(`README.md's hoster list is not what scripts/hosterlist/clients.json gives; ${regenerate}`);
+}
+if (!README.includes(HOSTER_DOCS_URL)) fail(`README.md does not link ${HOSTER_DOCS_URL}`);
+const logoCopies = hosterLogoCopies(hosterList);
+for (const { from, to } of logoCopies) {
+  if (!existsSync(join(here, to)) || !readFileSync(join(here, to)).equals(readFileSync(join(here, from)))) {
+    fail(`${to} is not a copy of ${from}; ${regenerate}`);
+  }
+}
+const shownLogos = new Set(logoCopies.map((c) => c.to));
+for (const f of existsSync(join(here, HOSTER_OUT.logos)) ? readdirSync(join(here, HOSTER_OUT.logos)) : []) {
+  if (!shownLogos.has(`${HOSTER_OUT.logos}/${f}`)) fail(`${HOSTER_OUT.logos}/${f} is a logo no entry of the list shows; ${regenerate}`);
+}
+const readmeIcons = hosterReadmeIcons(hosterList);
+for (const { rel, content } of readmeIcons) {
+  if (!existsSync(join(here, rel)) || read(...rel.split('/')).replace(/\r\n/g, '\n') !== content) fail(`${rel} is stale; ${regenerate}`);
+}
+const shownIcons = new Set(readmeIcons.map((i) => i.rel));
+for (const f of existsSync(join(here, HOSTER_OUT.icons)) ? readdirSync(join(here, HOSTER_OUT.icons)) : []) {
+  if (!shownIcons.has(`${HOSTER_OUT.icons}/${f}`)) fail(`${HOSTER_OUT.icons}/${f} is an icon no entry of the list shows; ${regenerate}`);
+}
+if (!read('mkdocs.yml').includes('assets/hosterlist/buttons.css')) fail('mkdocs.yml does not load the stylesheet of the hoster buttons');
+
 // The census counts its own tables. The summary table, the Contents list and
 // each area's heading all state totals somebody typed, so flipping one row's
 // Status falsifies three numbers at once.
@@ -618,5 +691,6 @@ if (problems.length > 0) {
 }
 console.log(
   `ok: ${languages} languages, ${catalogueEnvs.length} service env vars, ${resolverDirs.length} resolvers, ` +
+    `${hosterList.hosters.length} hosters and ${hosterList.debrid.length} debrid services listed, ` +
     `${totals.rows} census rows across ${areas.length} areas`,
 );

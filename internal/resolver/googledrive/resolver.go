@@ -130,6 +130,8 @@ var (
 
 func (Resolver) Info() resolver.Info { return resolver.Info{ID: ResolverID, Prio: prio} }
 
+func (Resolver) Domains() []string { return []string{site} }
+
 func (Resolver) Match(raw string) bool {
 	_, ok := parse(raw)
 	return ok

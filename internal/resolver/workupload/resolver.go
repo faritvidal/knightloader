@@ -76,6 +76,8 @@ var (
 
 func (Resolver) Info() resolver.Info { return resolver.Info{ID: ResolverID, Prio: prio} }
 
+func (Resolver) Domains() []string { return []string{site} }
+
 func (Resolver) Match(raw string) bool { return fileID(raw) != "" }
 
 // Resolve says what to fetch without asking Workupload. It runs while the

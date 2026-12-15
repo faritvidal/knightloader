@@ -109,6 +109,13 @@ func (b *Backend) relink(ctx context.Context, taskID, link string) (string, map[
 	}
 }
 
+// AsksCaptchas reports whether the hoster may put a captcha in front of a
+// download.
+func (b *Backend) AsksCaptchas() bool {
+	_, ok := b.unlocker.(AskingUnlocker)
+	return ok
+}
+
 // unlock asks the hoster for the link, with a way to answer its captcha when
 // it may ask for one.
 func (b *Backend) unlock(ctx context.Context, taskID, link string) (Link, error) {
