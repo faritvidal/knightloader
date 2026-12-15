@@ -1,8 +1,9 @@
 /**
- * Draws the README's grid of supported hosters and debrid services, one tile
- * per entry with its logo and name, as a light and a dark SVG, and writes the
- * manual's hoster page with a table of each. The pictures go to
- * .github/assets/hosterlist/ and, for the manual, docs/assets/hosterlist/.
+ * Draws the README's grid of supported hosters and debrid services, one button
+ * per entry with its logo and name as the program's pickers show them, as a
+ * light and a dark SVG, and writes the manual's hoster page with a table of
+ * each. The pictures go to .github/assets/hosterlist/ and, for the manual,
+ * docs/assets/hosterlist/.
  *
  * The entries come from scripts/hosterlist/clients.json, which
  * TestTheHosterListNamesEveryClientAndService in internal/app writes from the
@@ -36,18 +37,20 @@ if (!existsSync(fontPath)) {
 const buf = readFileSync(fontPath);
 const font = opentype.parse(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength));
 
-// GitHub's own card colours, the comparison table's, so the grid reads as
-// part of the page in either theme.
+// The program's README buttons at rest (index.css, glim-readme-btn): the
+// surface2 of each theme behind a mark in its own colours.
 const THEMES = {
-  light: { ink: config.light, muted: '#59636e', card: '#f6f8fa', edge: '#d1d9e0', rule: config.light },
-  dark: { ink: config.dark, muted: '#9198a1', card: '#151b23', edge: '#3d444d', rule: config.dark },
+  light: { ink: config.light, button: '#e8e8e8', rule: config.light },
+  dark: { ink: config.dark, button: '#393939', rule: config.dark },
 };
 
-// The band's width, so at width="100%" a name stands about 13px high.
-const W = 1280, COLS = 8, GAP = 16;
-const TW = (W - (COLS - 1) * GAP) / COLS, TH = 150;
-const LOGO_W = TW - 36, LOGO_H = 64, LOGO_Y = 24, NAME_Y = 124, NAME = 20;
-const HEAD = 44, HEAD_H = 70, BLOCK_GAP = 40;
+// A button is the program's 160 by 46.6 at 1.5 canvas units to the CSS pixel,
+// so at width="100%" in GitHub's column it stands close to its size there.
+const S = 1.5, W = 1280, COLS = 5, GAP_X = 20, GAP_Y = 0.8125 * 16 * S;
+const BW = (W - (COLS - 1) * GAP_X) / COLS, BH = BW * (46.6 / 160);
+const MARK_X = 14 * S, MARK_W = 32 * S, MARK_H = 25 * S, WORD_H = 26 * S, WORD_W = 112 * S;
+const NAME_X = 53 * S, NAME = 16 * S;
+const HEAD = 44, HEAD_H = 76, BLOCK_GAP = 48;
 
 const r = (n) => +n.toFixed(2);
 const pathData = (p) =>
@@ -73,14 +76,15 @@ function shape(s, size) {
   return { glyphs, width: x };
 }
 
-// text draws s with its middle at cx, as small as it has to be to fit width.
-function text(s, cx, y, size, fill, width = Infinity) {
+// text draws s from x, or with its middle at x, as small as it has to be to
+// fit width.
+function text(s, x, y, size, fill, { width = Infinity, middle = false } = {}) {
   let { glyphs, width: w } = shape(s, size);
   if (w > width) {
     size *= width / w;
     ({ glyphs, width: w } = shape(s, size));
   }
-  const x = cx - w / 2;
+  if (middle) x -= w / 2;
   return `<path d="${glyphs.map(({ g, x: gx }) => pathData(g.getPath(x + gx, y, size))).join('')}" fill="${fill}"/>`;
 }
 
@@ -105,7 +109,7 @@ function scopeIds(svg, n) {
 }
 
 // placeSvg puts a whole <svg> document into the box, its aspect kept.
-function placeSvg(svg, x, y, w, h) {
+function placeSvg(svg, x, y, w, h, align = 'xMidYMid') {
   svg = svg.replace(/<\?xml[^>]*\?>\s*/, '').replace(/<!--[\s\S]*?-->\s*/g, '');
   const open = svg.match(/<svg\b[^>]*>/)[0];
   let attrs = open.slice(4, -1).replace(/\s(?:x|y|width|height|xmlns(?::\w+)?)="[^"]*"/g, '');
@@ -113,53 +117,70 @@ function placeSvg(svg, x, y, w, h) {
     const ow = open.match(/\swidth="([\d.]+)/)?.[1], oh = open.match(/\sheight="([\d.]+)/)?.[1];
     attrs += ` viewBox="0 0 ${ow} ${oh}"`;
   }
-  return svg.replace(open, `<svg x="${r(x)}" y="${r(y)}" width="${r(w)}" height="${r(h)}" preserveAspectRatio="xMidYMid meet"${attrs}>`);
+  return svg.replace(open, `<svg x="${r(x)}" y="${r(y)}" width="${r(w)}" height="${r(h)}" preserveAspectRatio="${align} meet"${attrs}>`);
 }
 
 const FILTERS = {
-  light: { ink: (t) => `<feFlood flood-color="${t.ink}"/><feComposite in2="SourceAlpha" operator="in"/>`, deepen: () => slope(0.7) },
-  dark: { ink: (t) => `<feFlood flood-color="${t.ink}"/><feComposite in2="SourceAlpha" operator="in"/>`, lift: () => slope(1.55) },
+  light: { ink: (t) => inked(t), deepen: () => slope(0.7) },
+  dark: { ink: (t) => inked(t), lift: () => slope(1.55) },
 };
+function inked(t) {
+  return `<feFlood flood-color="${t.ink}"/><feComposite in2="SourceAlpha" operator="in"/>`;
+}
 // brightness() as HosterIcon's resting logo has it (index.css, glim-mark-lift).
 function slope(s) {
   return `<feComponentTransfer><feFuncR type="linear" slope="${s}"/><feFuncG type="linear" slope="${s}"/><feFuncB type="linear" slope="${s}"/></feComponentTransfer>`;
 }
 
-function logo(e, x, y, theme, n) {
+// The program's stand-in for a missing logo (HosterIcon's Monogram): the
+// first letter on a tint picked by the name.
+function monogram(name, x, y, t) {
+  let hue = 0;
+  for (const c of name) hue = (hue * 31 + c.charCodeAt(0)) >>> 0;
+  const size = MARK_H;
+  return `<rect x="${r(x)}" y="${r(y)}" width="${r(size)}" height="${r(size)}" rx="${6 * S}" fill="hsl(${hue % 360} 60% 50%)" fill-opacity="0.22"/>` +
+    text(name[0].toUpperCase(), x + size / 2, y + size / 2 + size * 0.2, size * 0.55, t.ink, { middle: true });
+}
+
+// mark draws the logo at the button's start and reports whether it writes the
+// name out, in which case the button shows it alone.
+function mark(e, x, cy, theme, n) {
   const t = THEMES[theme];
   const l = e.logo;
-  if (!l) {
-    // No logo ships for it: its initial on a ring, in the muted ink.
-    const cx = x + LOGO_W / 2, cy = y + LOGO_H / 2;
-    return `<circle cx="${r(cx)}" cy="${r(cy)}" r="27" fill="none" stroke="${t.muted}" stroke-width="2.5"/>${text(e.name[0].toUpperCase(), cx, cy + 11, 32, t.muted)}`;
-  }
+  if (!l) return { svg: monogram(e.name, x, cy - MARK_H / 2, t), word: false };
   if (l.kind === 'svg' || l.kind === 'svgfile') {
-    const svg = l.kind === 'svg' ? l.svg : readFileSync(join(ROOT, l.path), 'utf8');
-    // A wordmark takes the tile's width, or it would stand smaller than the name.
-    const [, , vw, vh] = (svg.match(/viewBox="([^"]+)"/)?.[1] ?? '0 0 1 1').split(/[\s,]+/).map(Number);
-    const w = vw / vh > 2.5 ? TW - 20 : LOGO_W;
-    return placeSvg(scopeIds(resolveColours(svg, theme), n), x - (w - LOGO_W) / 2, y, w, LOGO_H);
+    const svg = scopeIds(resolveColours(l.kind === 'svg' ? l.svg : readFileSync(join(ROOT, l.path), 'utf8'), theme), n);
+    if (l.wordmark) {
+      const [, , vw, vh] = svg.match(/viewBox="([^"]+)"/)[1].split(/[\s,]+/).map(Number);
+      const w = Math.min(WORD_W, (WORD_H * vw) / vh), h = (w * vh) / vw;
+      return { svg: placeSvg(svg, x, cy - h / 2, w, h), word: true };
+    }
+    return { svg: placeSvg(svg, x, cy - MARK_H / 2, MARK_W, MARK_H, 'xMinYMid'), word: false };
   }
   const data = readFileSync(join(ROOT, l.path)).toString('base64');
   const filter = FILTERS[theme][l.rest] ? ` filter="url(#${l.rest})"` : '';
-  return `<image x="${r(x)}" y="${r(y)}" width="${LOGO_W}" height="${LOGO_H}" preserveAspectRatio="xMidYMid meet"${filter} href="data:image/png;base64,${data}"/>`;
+  return {
+    svg: `<image x="${r(x)}" y="${r(cy - MARK_H / 2)}" width="${MARK_W}" height="${MARK_H}" preserveAspectRatio="xMinYMid meet"${filter} href="data:image/png;base64,${data}"/>`,
+    word: false,
+  };
 }
 
 function block(title, entries, top, theme, counter) {
   const t = THEMES[theme];
   const head = shape(title, HEAD).width;
-  let out = `${text(title, head / 2, top + 48, HEAD, t.ink)}<rect x="${r(head + 24)}" y="${top + 33}" width="${r(W - head - 24)}" height="2" fill="${t.rule}"/>`;
+  let out = `${text(title, 0, top + 48, HEAD, t.ink)}<rect x="${r(head + 24)}" y="${top + 33}" width="${r(W - head - 24)}" height="2" fill="${t.rule}"/>`;
   const rows = Math.ceil(entries.length / COLS);
   entries.forEach((e, i) => {
     const row = Math.floor(i / COLS);
     const inRow = row === rows - 1 ? entries.length - row * COLS : COLS;
-    const left = (W - (inRow * TW + (inRow - 1) * GAP)) / 2;
-    const x = left + (i % COLS) * (TW + GAP), y = top + HEAD_H + row * (TH + GAP);
-    out += `\n  <g><rect x="${r(x + 0.75)}" y="${r(y + 0.75)}" width="${r(TW - 1.5)}" height="${TH - 1.5}" rx="14" fill="${t.card}" stroke="${t.edge}" stroke-width="1.5"/>`;
-    out += logo(e, x + (TW - LOGO_W) / 2, y + LOGO_Y, theme, counter.n++);
-    out += text(e.name, x + TW / 2, y + NAME_Y, NAME, t.ink, TW - 20) + '</g>';
+    const left = (W - (inRow * BW + (inRow - 1) * GAP_X)) / 2;
+    const x = left + (i % COLS) * (BW + GAP_X), y = top + HEAD_H + row * (BH + GAP_Y), cy = y + BH / 2;
+    const m = mark(e, x + MARK_X, cy, theme, counter.n++);
+    out += `\n  <g><rect x="${r(x)}" y="${r(y)}" width="${r(BW)}" height="${r(BH)}" rx="${r(BH / 2)}" fill="${t.button}"/>${m.svg}`;
+    if (!m.word) out += text(e.name, x + NAME_X, cy + NAME * 0.35, NAME, t.ink, { width: BW - NAME_X - 10 * S });
+    out += '</g>';
   });
-  return { svg: out, height: HEAD_H + rows * TH + (rows - 1) * GAP };
+  return { svg: out, height: HEAD_H + rows * BH + (rows - 1) * GAP_Y };
 }
 
 function draw(list, theme, fp) {

@@ -34,7 +34,10 @@ function productNames() {
 function catalogMarks() {
   const marksTs = read('web', 'src', 'lib', 'catalogs', 'downloadMarks.ts');
   const marks = new Map();
-  for (const m of marksTs.matchAll(/^const (\w+): TileMark = \{\r?\n {2}svg: '([^']+)',/gm)) marks.set(m[1], m[2]);
+  for (const m of marksTs.matchAll(/^const (\w+): TileMark = \{([\s\S]*?)\r?\n\};/gm)) {
+    const field = (name) => m[2].match(new RegExp(`^\\s*${name}: '([^']+)',`, 'm'))?.[1];
+    marks.set(m[1], { svg: field('svg'), wordmark: /^\s*wordmark: true,/m.test(m[2]) });
+  }
   const providers = read('web', 'src', 'lib', 'catalogs', 'downloadProviders.ts');
   const byId = new Map();
   for (const m of providers.matchAll(/\{ id: "([^"]+)",[^}]*\bmark: M\.(\w+) \}/g)) {
@@ -57,7 +60,7 @@ const file = (rel) => (existsSync(join(ROOT, rel)) ? rel : null);
 // built into the binary. null where there is none.
 function logoFor(id, domains, marks, rest) {
   for (const key of [id, ...domains]) {
-    if (marks.has(key)) return { kind: 'svg', svg: marks.get(key), source: `downloadMarks.ts (${key})` };
+    if (marks.has(key)) return { kind: 'svg', ...marks.get(key), source: `downloadMarks.ts (${key})` };
   }
   for (const rel of [`web/src/assets/marks/${id}.svg`, `web/src/assets/marks/${id}.png`]) {
     if (file(rel)) return { kind: rel.endsWith('.svg') ? 'svgfile' : 'png', path: rel, source: rel };
@@ -102,7 +105,7 @@ export function fingerprint(list) {
   h.update(read('.github', 'assets', 'section-headers.json').replace(/\r\n/g, '\n'));
   for (const e of [...list.hosters, ...list.debrid]) {
     h.update(`${e.id}\0${e.name}\0`);
-    if (e.logo?.svg) h.update(e.logo.svg);
+    if (e.logo?.svg) h.update(e.logo.svg + e.logo.wordmark);
     if (e.logo?.path) h.update(readFileSync(join(ROOT, e.logo.path)));
     if (e.logo?.rest) h.update(e.logo.rest);
   }
