@@ -491,12 +491,8 @@
             <span class="glim-switch-track"><span class="glim-switch-knob"></span></span>
           </button>
         </div>
-        <!-- GlimStone's ToneChoice with its strength under it. The tone tints
-             the design chosen above, so it stands here, apart from the accent. -->
-        <div class="glim-axis glim-axis--colours">
-          <span class="glim-axis-label" id="toneLabel"></span>
-          <div class="glim-hue-choice" id="toneChoice"></div>
-        </div>
+        <!-- The ground tone's strength tints the design chosen above, so it
+             stands under it. The tone's colours stay with the accent. -->
         <div class="glim-row segRow">
           <span class="glim-row-label" id="toneStrengthLabel"></span>
           <div class="glim-seg glim-seg--hug" id="toneSeg" role="group" aria-labelledby="toneStrengthLabel"></div>
@@ -517,12 +513,16 @@
           <span class="glim-row-label" id="layoutLabel"></span>
           <div class="glim-seg glim-seg--hug" id="layoutSeg" role="group" aria-labelledby="layoutLabel"></div>
         </div>
-        <!-- GlimStone's AccentChoice: the presets as fixed examples and a
-             swatch of one's own after them, so the way back is a click on
-             Sunflower. -->
+        <!-- GlimStone's AccentChoice and ToneChoice: the presets as fixed
+             examples and a swatch of one's own after them, so the way back is
+             a click on Sunflower. -->
         <div class="glim-axis glim-axis--colours">
           <span class="glim-axis-label" id="accentLabel">Accent colour</span>
           <div class="glim-hue-choice" id="accentChoice"></div>
+        </div>
+        <div class="glim-axis glim-axis--colours">
+          <span class="glim-axis-label" id="toneLabel"></span>
+          <div class="glim-hue-choice" id="toneChoice"></div>
         </div>
         <!-- The rainbow, with the web UI's switches in the same order.
              Reactive, rotation and the palette are hidden while the mode is off

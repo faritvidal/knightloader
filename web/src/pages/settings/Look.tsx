@@ -561,20 +561,8 @@ export function Look({ section = 'general' }: { section?: LookSection } = {}) {
               }}
             />
           </div>
-          {/* The ground tone tints the design chosen above, so it stands under
-              it and apart from the accent. */}
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <span className="flex shrink-0 items-center gap-1.5 text-sm text-stone-text">
-              {t('settings.tone')}
-              <InfoBubble tip={t('settings.toneHint')} />
-            </span>
-            <ToneChoice
-              label={t('settings.tone')}
-              text={words.toneChoice}
-              value={cfg.tone || undefined}
-              onChange={(next) => patch({ tone: next ?? '' })}
-            />
-          </div>
+          {/* The strength tints the design chosen above, so it stands under it.
+              The tone's colours stay with the accent. */}
           <SettingRow label={t('settings.toneStrength')}>
             <Tabs
               label={t('settings.toneStrength')}
@@ -847,6 +835,19 @@ export function Look({ section = 'general' }: { section?: LookSection } = {}) {
               onChange={chooseAccent}
             />
           </div>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <span className="flex shrink-0 items-center gap-1.5 text-sm text-stone-text">
+            {t('settings.tone')}
+            <InfoBubble tip={t('settings.toneHint')} />
+          </span>
+          <ToneChoice
+            label={t('settings.tone')}
+            text={words.toneChoice}
+            value={cfg.tone || undefined}
+            onChange={(next) => patch({ tone: next ?? '' })}
+          />
         </div>
 
         <div className="flex flex-col gap-3">

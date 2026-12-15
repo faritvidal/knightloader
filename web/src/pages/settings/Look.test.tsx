@@ -133,14 +133,17 @@ it('saves the ground tone and its strength with the instance', () => {
   expect(patch).toHaveBeenCalledWith({ toneStrength: 'neutral' });
 });
 
-it('puts the ground tone and its strength in the first card, under OLED', () => {
+it('puts the ground tone\'s strength under OLED and its colours under the accent', () => {
   renderLook();
   const first = host.querySelector('[data-new="display-card"]')!;
-  const ground = first.querySelector('[aria-label="Ground tone"]');
+  const strength = first.querySelector('[aria-label="Strength"]');
   const oled = first.querySelector('[data-new="oled"]');
-  expect(ground).not.toBeNull();
-  expect(first.querySelector('[aria-label="Strength"]')).not.toBeNull();
-  expect(oled!.compareDocumentPosition(ground!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(strength).not.toBeNull();
+  expect(oled!.compareDocumentPosition(strength!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  const colours = host.querySelector('[aria-label="Accent colour"]')!;
+  const ground = host.querySelector('[aria-label="Ground tone"]')!;
+  expect(first.contains(ground)).toBe(false);
+  expect(colours.compareDocumentPosition(ground) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 });
 
 it('keeps OLED in this browser and out of the instance settings', () => {
