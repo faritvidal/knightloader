@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Download {{.Name}}</title>
+</head>
+<body>
+{{if .SignedIn}}<a href="/?op=logout">Logout</a>{{else}}<a href="/login.html">Login</a>{{end}}
+<h1 class="page-heading text-center">Download APK file</h1>
+<h2 class="file-name text-center">{{.Name}}</h2>
+<form name="F1" method="POST" action="">
+	<input type="hidden" name="op" value="download2">
+	<input type="hidden" name="id" value="{{.ID}}">
+	<input type="hidden" name="rand" value="{{.Rand}}">
+	<input type="hidden" name="referer" value="">
+	<input type="hidden" name="method_free" value="">
+	<input type="hidden" name="method_premium" value="">
+	{{if .Password}}<b>Password:</b> <input type="password" name="password" class="myForm">
+{{end}}{{if eq .Captcha "cf-turnstile" "g-recaptcha" "h-captcha"}}<div class="{{.Captcha}}" data-sitekey="{{.SiteKey}}"></div>
+{{end}}<div id="commonId" class="col-12 lft">
+	<center>
+	{{if .Countdown}}<span id="countdown"><br>Wait <span class="seconds">{{.Countdown}}</span> seconds<br /></span>
+	{{end}}<button id="downloadbtn" class="downloadbtn btn btn-primary">Download file</button>
+	</center>
+	</div>
+</form>
+<span class="has-file-icon">File: {{.Name}}</span>
+<textarea readonly="" style="width: 100%">[URL=https://apkadmin.com/{{.ID}}/{{.Name}}.html]{{.Name}} -  {{.Bytes}}[/URL]</textarea>
+</body>
+</html>

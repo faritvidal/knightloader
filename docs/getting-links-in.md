@@ -1101,6 +1101,19 @@ else works as for ddownload.
 | KenFiles | `kenfiles.com` | The second form counts down and asks for a Turnstile captcha. A free download uses one connection without resume, a premium one up to two. |
 | SubyShare | `subyshare.com` | The second form counts down and asks for a picture captcha of six characters. A file over the free size limit waits for a premium login or a debrid service. One connection, free or premium. |
 | Upload42 | `upload42.com` | The file page counts down a minute straight away. One connection, free or premium. |
+| DataNodes | `datanodes.to` | The second form counts down a few seconds and asks for a Turnstile captcha. A free download uses one connection, a premium one as many as the settings allow. |
+| FileKeeper | `filekeeper.net` | The download page counts down a few seconds before the link. A free download uses one connection, a premium one as many as the settings allow. |
+| UploadHive | `uploadhive.com` | No captcha and no countdown on the free download, which uses one connection. A premium download uses as many as the settings allow. |
+| DL-file | `dl-file.com` | No captcha and no countdown on the free download. One connection, free or premium. |
+| APKadmin | `apkadmin.com` | The file page counts down a few seconds, without a captcha. A free download cannot resume. One connection, free or premium. |
+| Theuser.cloud | `theuser.cloud` | The captcha is a row of digits on the page, which KnightLoader reads by itself. A free download uses one connection, a premium one as many as the settings allow. |
+| Cosmobox | `cosmobox.org` | The second form counts down a minute and asks for a reCAPTCHA. A free download cannot resume. One connection, free or premium. |
+| WipFiles | `wipfiles.net` | The second form counts down a minute and asks for a reCAPTCHA. Two connections, free or premium. |
+| Cloubix | `cloubix.com` | The second form counts down a few seconds and asks for a Turnstile captcha. A free download uses one connection, a premium one as many as the settings allow. |
+| Fast Down | `down.fast-down.com` | The second form counts down half a minute and asks for a Turnstile captcha. A free download uses one connection, a premium one as many as the settings allow. |
+| Filezz | `filezz.cloud` | Files go to premium accounts or to a login that pays the file's price. Without a login the link collector still names and sizes them, and the download waits for your login or a debrid service. |
+| Filoz | `filoz.net` | Every file link sends a visitor without a login to the sign-in page, so a Filoz link is checked and downloaded on your login only. |
+| Pubg-File | `pubg-file.si` | Every file link sends a visitor without a login to the sign-in page, so a Pubg-File link is checked and downloaded on your login only. |
 
 ## Pixeldrain
 
