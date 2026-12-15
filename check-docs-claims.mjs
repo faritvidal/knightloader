@@ -419,6 +419,7 @@ const RESOLVER_NAMES = {
   keep2share: 'Keep2Share',
   nitroflare: 'Nitroflare',
   filer: 'filer.net',
+  turbobit: 'Turbobit',
   ddownload: 'ddownload',
   // The shared client of the hosters built on the XFileSharing script.
   xfs: 'XFileSharing',

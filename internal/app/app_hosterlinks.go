@@ -11,6 +11,7 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/resolver/onefichier"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/pixeldrain"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/rapidgator"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/turbobit"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/workupload"
 )
 
@@ -25,6 +26,9 @@ var hosterLinks = func() []func(string) (string, bool) {
 		krakenfiles.Normalize, megaLink,
 	}
 	for _, h := range keep2share.Hosts {
+		out = append(out, h.Normalize)
+	}
+	for _, h := range turbobit.Hosts {
 		out = append(out, h.Normalize)
 	}
 	for _, s := range xfsSites {

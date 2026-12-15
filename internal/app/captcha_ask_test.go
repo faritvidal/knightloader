@@ -11,6 +11,8 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/resolver/ddownload/ddltest"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/filer"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/filer/filertest"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/turbobit"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/turbobit/turbobittest"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/xfs"
 )
 
@@ -133,6 +135,37 @@ func TestAPaidSolverAnswersTheCaptchaOfAFreeDownload(t *testing.T) {
 	}
 	if solver.calls.Load() != 1 {
 		t.Errorf("the solver was asked %d times, want once", solver.calls.Load())
+	}
+}
+
+// Turbobit's free download asks for the Turnstile its site picks, on the free
+// download page, and the solver's answer buys the link.
+func TestAPaidSolverAnswersTurbobitsTurnstileOnTheFreePage(t *testing.T) {
+	a := newCaptchaTestApp(t)
+	srv := turbobittest.New(t)
+	srv.Countdown(0)
+	srv.Add("k3m9x2p7q1ab", turbobittest.File{Name: "Isle of Dogs.mkv", Size: 1024})
+	h := turbobit.Turbobit
+	h.API = srv.API
+	got := make(handedLinks, 1)
+	fb := turbobit.NewFreeBackend(h, turbobit.NewClient(h, srv.Client()), got, a.onUpdate)
+	fb.Sleep = func(ctx context.Context, _ time.Duration) error { return ctx.Err() }
+	a.newOwnFree(h.ID+"-free", h.Site, turbobit.FreeResolver{Host: h}, fb.Free, fb, func() bool { return false })
+	solver := &fakeSolver{text: turbobittest.Token, seen: make(chan captcha.Challenge, 1)}
+	useSolvers(a, paid(solver))
+
+	fb.Download("t1", "https://turb.to/k3m9x2p7q1ab.html", nil, 1)
+	select {
+	case url := <-got:
+		if url != srv.FileURL("k3m9x2p7q1ab", false) {
+			t.Errorf("handed on %q, want the free link", url)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("Turbobit handed out no link for the solver's answer")
+	}
+	c := <-solver.seen
+	if w, ok := c.Payload.(*captcha.WidgetPayload); !ok || w.Vendor != captcha.VendorTurnstile || w.SiteURL != "https://turbobit.net/download/free/k3m9x2p7q1ab" {
+		t.Errorf("the solver got %+v with %+v, want Turbobit's Turnstile on the free page", c, c.Payload)
 	}
 }
 
