@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Download {{.Name}}</title>
+</head>
+<body>
+  <div class="dl2-zone">
+    <h2>File Download Link Generated</h2>
+    <div class="dl2-file-info"><b>{{.Name}}</b> <span class="dl2-fsize">{{.Size}}</span></div>
+    <div class="dl2-expire">This direct link will be available for your IP next 2 hours</div>
+    <a class="dl2-btn" href="{{.Link}}">
+      <span class="dl2-btn-text">
+        <span class="dl2-btn-label">Download file</span>
+        <span class="dl2-btn-size">Size: {{.Size}}</span>
+      </span>
+    </a>
+  </div>
+</body>
+</html>

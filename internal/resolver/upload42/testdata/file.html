@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Download {{.Name}}</title>
+</head>
+<body>
+<ul class="navbar-nav">
+{{if .SignedIn}}  <li class="nav-item"><a class="nav-link" href="/?op=my_account">My Account</a></li>
+  <li class="nav-item"><a class="nav-link" href="/logout">Logout</a></li>
+{{else}}  <li class="nav-item ml-lg-5 login">
+    <a class="nav-link position-relative" href="/login.html"><i class="fad fa-sign-in position-absolute"></i> Login</a>
+  </li>
+{{end}}</ul>
+<script src="/ds2/js/countdown.js"></script>
+<div class="container py-4">
+    <div class="file-hero">
+      <div class="file-hero-row">
+        <div class="file-hero-main">
+          <div class="file-icon">
+            <i class="fad fa-file-download"></i>
+          </div>
+          <div class="file-meta">
+            <h1>{{.Name}}</h1>
+            <div class="file-meta-row">
+              <span class="file-pill">Size {{.Size}}</span>
+            </div>
+          </div>
+        </div>
+        <div class="report">
+          <a href="/?op=report_file&amp;id={{.ID}}" class="btn btn-danger report-btn">
+            Report file
+          </a>
+        </div>
+      </div>
+    </div>
+    <form name="F1" method="POST" action="">
+      <input type="hidden" name="op" value="download2">
+      <input type="hidden" name="id" value="{{.ID}}">
+      <input type="hidden" name="rand" value="{{.Rand}}">
+      <input type="hidden" name="referer" value="">
+      <input type="hidden" name="method_free" value="">
+      <input type="hidden" name="method_premium" value="">
+{{if .Password}}      <b>Password:</b> <input type="password" name="password" class="form-control">
+{{end}}      <div class="download-main-card">
+        <div class="download-main-grid">
+          <div class="download-side">
+              <div class="premium-card">
+                <h3>Upgrade to Premium</h3>
+                <p>Skip the wait and get faster, easier downloads with premium access.</p>
+                <a href="/?op=payments" class="btn">Upgrade account now</a>
+              </div>
+          </div>
+          <div class="status-side">
+{{if .Countdown}}              <div class="countdown-card" id="countdown">
+                <div class="label">Download will be available in</div>
+                <span class="seconds">{{.Countdown}}</span>
+                <div class="unit">Seconds</div>
+              </div>
+{{end}}{{if eq .Captcha "cf-turnstile" "g-recaptcha" "h-captcha"}}              <div class="{{.Captcha}}" data-sitekey="{{.SiteKey}}"></div>
+{{end}}            <div class="download-btn-wrap">
+              <button type="button" id="downloadbtn" class="btn downloadbtn">
+                Download now
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </form>
+</div>
+</body>
+</html>

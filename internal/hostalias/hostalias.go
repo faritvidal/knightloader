@@ -82,6 +82,15 @@ var canonical = map[string]string{
 
 	"uploady.to": "uploady.io",
 
+	"up-4ever.org":     "up-4ever.net",
+	"up-4ever.com":     "up-4ever.net",
+	"upload-4ever.com": "up-4ever.net",
+	"up-4.net":         "up-4ever.net",
+
+	"uploadfiles.eu": "modsbase.com",
+
+	"elfile.net": "elitefile.net",
+
 	"nitro.download": "nitroflare.com",
 	"nitroflare.net": "nitroflare.com",
 

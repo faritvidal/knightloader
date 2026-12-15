@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Download {{.Name}}</title>
+</head>
+<body>
+  <div class="row download__content">
+    <div class="col-12">
+      <div class="text-center mt-4 mb-4">
+        <div class="download__filename-content">
+          <strong>
+            {{.Name}}
+          </strong>
+          <span>({{.Size}})</span>
+        </div>
+      </div>
+      <div class="download__button text-center mt-5">
+        <a href="{{.Link}}" class="btn btn-primary">Download [{{.Size}}]</a>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

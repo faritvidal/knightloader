@@ -901,6 +901,21 @@ else works as for ddownload.
 | Filedot | `filedot.sc`, `filedot.to`, `filedot.xyz`, `filedot.st`, `filedot.top` | The file page shows no size, so the link collector shows the name only. |
 | Hexload | `hexload.com`, `hexupload.net`, `hexupload.com` | The second form counts down half a minute and asks for a Turnstile captcha. The sign-in asks for one too. One connection, free or premium. |
 | Uploady | `uploady.io`, `uploady.to` | A free download counts down two minutes on the file page, then the second form asks for an hCaptcha. A free download cannot resume. One connection, free or premium. |
+| DataVaults | `datavaults.co` | The second form counts down and asks for a reCAPTCHA. One connection, free or premium. |
+| Ex-Load | `ex-load.com` | The file page counts down and asks for an hCaptcha straight away. Some files are kept for premium accounts. The sign-in asks for an hCaptcha. Two connections, free or premium. |
+| FileQ | `fileq.net` | The file page counts down and asks for a Turnstile captcha straight away. One connection, free or premium. |
+| TakeFile | `takefile.link` | Most files are kept for premium accounts. Without a login the link collector still names and sizes them, and the download waits for a premium login or a debrid service. The sign-in asks for an hCaptcha. Two connections, free or premium. |
+| Up-4ever | `up-4ever.net`, `up-4ever.org`, `up-4ever.com`, `upload-4ever.com`, `up-4.net` | The free download counts down and asks for a Turnstile captcha. One connection, free or premium. |
+| FastBit | `fastbit.cc` | Every file is kept for premium accounts. Without a login the link collector still names and sizes the file, and the download waits for a premium login or a debrid service. The sign-in asks for a reCAPTCHA. |
+| FastFile | `fastfile.cc` | The site turns a free download of a video away as premium only, so it waits for a premium login or a debrid service. One connection, free or premium. |
+| ModsBase | `modsbase.com`, `uploadfiles.eu` | The file page counts down a few seconds, without a captcha. One connection, free or premium. |
+| ShareMods | `sharemods.com` | No captcha on the free download. KnightLoader signs in on the site's plain sign-in form, since its usual sign-in page sits behind Cloudflare's browser check. One connection, free or premium. |
+| EliteFile | `elitefile.net`, `elfile.net` | Files are usually kept for premium accounts, so a download waits for a premium login or a debrid service. The sign-in asks for a reCAPTCHA. |
+| FileAxa | `fileaxa.com` | No captcha and no countdown on the free download, which takes files up to 1800 MB over two connections. A premium download uses as many connections as the settings allow. |
+| Hot4Share | `hot4share.com` | The file page shows no size, so the link collector shows the name only. Many files are kept for premium accounts and wait for a premium login or a debrid service. A free download uses one connection without resume. |
+| KenFiles | `kenfiles.com` | The second form counts down and asks for a Turnstile captcha. A free download uses one connection without resume, a premium one up to two. |
+| SubyShare | `subyshare.com` | The second form counts down and asks for a picture captcha of six characters. A file over the free size limit waits for a premium login or a debrid service. One connection, free or premium. |
+| Upload42 | `upload42.com` | The file page counts down a minute straight away. One connection, free or premium. |
 
 ## Pixeldrain
 

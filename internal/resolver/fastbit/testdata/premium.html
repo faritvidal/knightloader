@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Download {{.Name}}</title>
+</head>
+<body>
+<a href="https://fastbit.cc/login.html">Login</a>
+<div class="UserHead"><span>&#9776;</span>
+	Available today:
+	<strong>Unlimited</strong>
+</div>
+    <div class="file-hosting-dashboard">
+        <div class="fhd-main-container">
+            <div class="fhd-card fhd-player-card">
+                <div class="fhd-file-bar">
+                    <div class="fhd-file-details">
+                        <div class="fhd-file-name">{{.Name}}</div>
+                        <div class="fhd-file-size">
+                            <span class="fhd-file-size-label">File size:</span>
+                            <span class="fhd-file-size-value">{{.Size}}</span>
+                        </div>
+                    </div>
+                    <a href="https://fastbit.cc/?op=report_file&id={{.ID}}" name="report-abuse" class="fhd-btn fhd-btn-secondary">
+                        Report
+                    </a>
+                </div>
+                <div class="fhd-player-wrapper" id="fhdPlayerWrapper">
+                    <div class="fhd-premium-message" id="fhdPremiumMessage">
+                        <div class="fhd-premium-message-text">
+                            Online viewing is available only for <span class="fhd-highlight">PREMIUM USERS</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="fhd-content-grid">
+                <div class="fhd-left-column">
+                    <div class="fhd-premium-notice" id="fhdPremiumNotice">
+                        <div class="fhd-premium-notice-header">
+                            <div class="fhd-premium-notice-title">Premium File Access Required</div>
+                        </div>
+                        <div class="fhd-premium-notice-desc">This file is restricted and can only be downloaded by Premium users. Upgrade your account to get instant access.</div>
+                        <div class="fhd-premium-notice-btn">Upgrade Now</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</body>
+</html>

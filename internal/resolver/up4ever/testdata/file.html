@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Download {{.Name}}</title>
+</head>
+<body>
+{{if .SignedIn}}<a class="u4-nav__link" href="https://www.up-4ever.net/?op=my_account">My account</a> <a class="u4-nav__link" href="https://www.up-4ever.net/?op=logout">Logout</a>
+{{else}}<a class="u4-nav__link" href="https://www.up-4ever.net/login.html">Login</a>
+{{end}}  <section class="u4dl-head">
+    <div class="u4dl-wrap">
+      <div class="u4dl-headcard">
+        <div class="u4dl-hero">
+          <div class="u4dl-fileic">
+            <span class="u4dl-ext">RAR</span>
+          </div>
+          <div class="u4dl-hbody">
+            <div class="u4dl-eyebrow"><i class="ph ph-file"></i> Archive</div>
+            <h1>{{.Name}}</h1>
+            <div class="u4dl-chips">
+              <span class="u4dl-chip"><i class="ph ph-hard-drives"></i> {{.Size}}</span>
+              <span class="u4dl-chip"><i class="ph ph-calendar-blank"></i> 2022-04-27</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+  <Form method="POST" action=''>
+    <input type="hidden" name="op" value="download1">
+    <input type="hidden" name="usr_login" value="">
+    <input type="hidden" name="id" value="{{.ID}}">
+    <input type="hidden" name="fname" value="{{.Name}}">
+    <input type="hidden" name="referer" value="">
+    <section class="u4dl-choose">
+      <div class="u4dl-choices has-spot">
+        <div class="u4dl-choice u4dl-choice--prem">
+          <h3>Premium</h3>
+          <div class="u4dl-cta">
+            <button type="submit" class="u4dl-btn u4dl-btn--prem" name="method_premium" value="Premium Download">
+              <strong><i class="ph-fill ph-lightning"></i> Premium Download</strong>
+              <small>Instant &middot; no waits &middot; no ads</small>
+            </button>
+          </div>
+        </div>
+        <div class="u4dl-choice u4dl-choice--free">
+          <h3>Free</h3>
+          <div class="u4dl-cta">
+            <button type="submit" class="u4dl-btn u4dl-btn--free" name="method_free" value="Free Download">
+              <strong><i class="ph ph-download-simple"></i> Free Download</strong>
+              <small>With a short wait &middot; supported by ads</small>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </Form>
+</body>
+</html>

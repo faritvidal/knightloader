@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Download {{.Name}}</title>
+</head>
+<body>
+{{if .SignedIn}}<a class="dropdown-item xdd-logout" href="https://fileaxa.com/?op=logout">Logout</a>
+{{end}}<section>
+    <div class="row">
+      <div class="col-12 ">
+        <form name="F1" id="dlForm" method="POST" action="/download?op=download2&amp;id={{.ID}}" accept-charset="UTF-8">
+          <input type="hidden" name="op" value="download2">
+          <input type="hidden" name="id" value="{{.ID}}">
+          <input type="hidden" name="rand" value="{{.Rand}}">
+          <input type="hidden" name="referer" value="https://fileaxa.com/download">
+          <input type="hidden" name="method_free" value="{{if not .Premium}}Free Download{{end}}">
+          <input type="hidden" name="method_premium" value="{{if .Premium}}1{{end}}">
+          <div class="dl1-card">
+            <div class="dl1-hdr">
+              <div class="dl1-det">
+                <h2 class="dl1-name">{{.Name}}</h2>
+                <div class="dl1-meta">
+                  <span>&#128197; Uploaded on 2024-01-26</span>
+                  <span>&#9873; <a href="https://fileaxa.com/report_file?id={{.ID}}">Report abuse</a></span>
+                </div>
+              </div>
+            </div>
+            <div class="dl1-body">
+            <div class="dl1-upgrade">
+              <div class="dl1-upgrade-txt">
+                <span>Free downloads are capped at <b>1800 MB</b>. Upgrade to Premium for bigger files, faster speed, and no waiting.</span>
+              </div>
+            </div>
+{{if .Countdown}}            <div class="dl1-timer-wrap">
+              <div class="dl1-timer-label"><span id="countdown_str">Wait <span id="cxs8vu">{{.Countdown}}</span> seconds</span></div>
+            </div>
+{{end}}{{if .Password}}            <div class="dl1-pw"><input type="password" name="password" class="form-control"></div>
+{{end}}{{if eq .Captcha "cf-turnstile" "g-recaptcha" "h-captcha"}}            <div class="dl1-captcha"><div class="{{.Captcha}}" data-sitekey="{{.SiteKey}}"></div></div>
+{{end}}            <button id="downloadbtn" class="btn btn-lg download-btn downloadbtn w-100">Create Download Link</button>
+            </div>
+          </div>
+        </form>
+      </div>
+    </div>
+</section>
+</body>
+</html>

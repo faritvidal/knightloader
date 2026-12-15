@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Download {{.Name}}</title>
+</head>
+<body>
+{{if .SignedIn}}<a class="nav-link" href="https://sharemods.com/?op=my_account">My Account</a> <a class="nav-link" href="https://sharemods.com/?op=logout">Logout</a>
+{{else}}<a class="nav-link" href="https://sharemods.com/login/">Login</a>
+{{end}}<form name="F1" method="POST" action="">
+  <input type="hidden" name="op" value="download2">
+  <input type="hidden" name="id" value="{{.ID}}">
+  <input type="hidden" name="rand" value="{{.Rand}}">
+  <input type="hidden" name="referer" value="">
+  <input type="hidden" name="method_free" value="">
+  <input type="hidden" name="method_premium" value="{{if .Premium}}1{{end}}">
+  <div class="row download__content">
+    <div class="col-12">
+      <div class="text-center mt-4 mb-4">
+        <div class="download__filename-content">
+          <strong>
+            {{.Name}}
+          </strong>
+          <span>({{.Size}})</span>
+        </div>
+      </div>
+      <div class="text-center d-none d-md-block download__howto pt-4">
+        <p><strong>How to download a file</strong></p>
+        <p>1. Click "Create download link" button below</p>
+        <p>2. Click "Start Download" in second page</p>
+      </div>
+{{if .Password}}      <div class="download__password"><input type="password" name="password" class="form-control"></div>
+{{end}}{{if eq .Captcha "cf-turnstile" "g-recaptcha" "h-captcha"}}      <div class="download__captcha"><div class="{{.Captcha}}" data-sitekey="{{.SiteKey}}"></div></div>
+{{end}}{{if .Countdown}}      <div class="download__countdown"><span id="countdown">Wait <span class="seconds">{{.Countdown}}</span> seconds</span></div>
+{{end}}      <div class="download__button text-center">
+            <button id="downloadbtn" class="btn btn-primary download-btn downloadbtn mx-auto">
+                  <div class="large fw-600">Create download link</div>
+            </button>
+      </div>
+    </div>
+  </div>
+</form>
+</body>
+</html>

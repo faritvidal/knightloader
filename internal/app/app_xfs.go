@@ -25,19 +25,34 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/ownlogin"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/clicknupload"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/dailyuploads"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/datavaults"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/ddownload"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/elitefile"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/exload"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/fastbit"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/fastfile"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/fileal"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/fileaxa"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/filedot"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/fileq"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/filespace"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/filestoreme"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/filextras"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/hexload"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/hot4share"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/isracloud"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/katfile"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/kenfiles"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/modsbase"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/rapidrar"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/sendnow"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/sharemods"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/subyshare"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/takefile"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/terabytez"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/ubiqfile"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/up4ever"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/upload42"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/uploadrar"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/uploady"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/usersdrive"
@@ -51,6 +66,8 @@ var xfsSites = []*xfs.Site{
 	ddownload.Site, katfile.Site, clicknupload.Site, filespace.Site, uploadrar.Site, sendnow.Site,
 	isracloud.Site, dailyuploads.Site, fileal.Site, rapidrar.Site, filestoreme.Site, filextras.Site,
 	terabytez.Site, worldfiles.Site, usersdrive.Site, ubiqfile.Site, filedot.Site, hexload.Site, uploady.Site,
+	datavaults.Site, exload.Site, fileq.Site, takefile.Site, up4ever.Site, fastbit.Site, fastfile.Site,
+	modsbase.Site, sharemods.Site, elitefile.Site, fileaxa.Site, hot4share.Site, kenfiles.Site, subyshare.Site, upload42.Site,
 }
 
 // hosterSessionService is the accounts.Store service a hoster client's
