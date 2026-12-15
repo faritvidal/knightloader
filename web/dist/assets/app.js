@@ -1398,6 +1398,7 @@ Instances of this version refuse a relay call that is not stamped against being 
 
 - **Pictures for the phone app's empty screens.** Connections, captchas, subscriptions, downloads, the link collector, a search without results and a group with no other instance each show their own picture, the same ones the web interface draws. On narrow screens the buttons under them sit in the middle.
 - **The device name field says what it is.** In the phone settings a "Device name" label stands above the field, which only showed the phone's model as a placeholder before.
+- **GlimStone 5.2.1.** The web interface, the phone app and the browser extension follow GlimStone 5.2.1. The ground tone and its strength sit in the first card of the appearance settings, right under OLED, since they tint the theme you pick there. The window for a new Usenet server has no search any more: its eleven tiles fit on one screen, and the first one has the focus when it opens. On a phone, the buttons of an empty card in the web interface sit in the middle.
 
 ## 🐛 Fixed
 
@@ -2597,6 +2598,7 @@ Instances of this version refuse a relay call that is not stamped against being 
 
 - **Pictures for the phone app's empty screens.** Connections, captchas, subscriptions, downloads, the link collector, a search without results and a group with no other instance each show their own picture, the same ones the web interface draws. On narrow screens the buttons under them sit in the middle.
 - **The device name field says what it is.** In the phone settings a "Device name" label stands above the field, which only showed the phone's model as a placeholder before.
+- **GlimStone 5.2.1.** The web interface, the phone app and the browser extension follow GlimStone 5.2.1. The ground tone and its strength sit in the first card of the appearance settings, right under OLED, since they tint the theme you pick there. The window for a new Usenet server has no search any more: its eleven tiles fit on one screen, and the first one has the focus when it opens. On a phone, the buttons of an empty card in the web interface sit in the middle.
 
 ## 🐛 Fixed
 
