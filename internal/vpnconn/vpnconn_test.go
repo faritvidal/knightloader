@@ -710,6 +710,37 @@ func TestTorGuardLocations(t *testing.T) {
 	}
 }
 
+func TestNothingTheRunStartedOutlivesADisconnect(t *testing.T) {
+	var gone atomic.Bool
+	late := make(chan string, 8)
+	h := newHarness(t, &memStore{}, "", func(o *Options) {
+		// Nothing answers at this address, so the exit lookup is still waiting
+		// when the tunnel goes.
+		o.ExitIPURL = "http://10.2.0.99/"
+		o.Logf = func(format string, args ...any) {
+			time.Sleep(100 * time.Millisecond)
+			if gone.Load() {
+				select {
+				case late <- fmt.Sprintf(format, args...):
+				default:
+				}
+			}
+		}
+	})
+	srv := vpntest.Start(t)
+	if _, err := h.m.Connect("protonvpn", map[string]string{"config": srv.Config()}); err != nil {
+		t.Fatal(err)
+	}
+	h.waitFor(t, "protonvpn", "connected")
+	h.m.Disconnect()
+	gone.Store(true)
+	select {
+	case line := <-late:
+		t.Errorf("logged after the disconnect returned: %s", line)
+	case <-time.After(500 * time.Millisecond):
+	}
+}
+
 func TestTheTunnelCarriesDatagramsWhileItIsUp(t *testing.T) {
 	h := newHarness(t, &memStore{}, "")
 	ctx := context.Background()

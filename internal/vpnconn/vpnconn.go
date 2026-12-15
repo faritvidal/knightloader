@@ -713,17 +713,23 @@ func (m *Manager) serve(ctx context.Context, p Provider, sess *session) {
 		}
 	}
 	m.setFail(nil)
-	go m.lookUpExitIP(ctx)
 
+	// Whatever the session started ends before serve returns, so nothing of it
+	// reports or sets a port once the run is stopped.
 	pctx, stopPorts := context.WithCancel(ctx)
-	defer stopPorts()
+	var jobs sync.WaitGroup
+	defer func() {
+		stopPorts()
+		jobs.Wait()
+	}()
+	jobs.Go(func() { m.lookUpExitIP(pctx) })
 	switch p.port {
 	case natpmpPort:
-		go m.forwardPort(pctx, p, sess)
+		jobs.Go(func() { m.forwardPort(pctx, p, sess) })
 	case fwdPort:
-		go m.askForPort(pctx, p)
+		jobs.Go(func() { m.askForPort(pctx, p) })
 	case apiPort:
-		go m.askSessionForPort(pctx, p, sess)
+		jobs.Go(func() { m.askSessionForPort(pctx, p, sess) })
 	}
 	if sess.keep != nil {
 		setPort := func(port uint16) {
@@ -731,7 +737,7 @@ func (m *Manager) serve(ctx context.Context, p Provider, sess *session) {
 				m.setPort(port)
 			}
 		}
-		go sess.keep(pctx, keeper{dial: m.tun.DialContext, setPort: setPort, logf: m.opts.Logf})
+		jobs.Go(func() { sess.keep(pctx, keeper{dial: m.tun.DialContext, setPort: setPort, logf: m.opts.Logf}) })
 	}
 	tick := time.NewTicker(time.Second)
 	defer tick.Stop()
