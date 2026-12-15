@@ -1,10 +1,13 @@
 package app
 
 import (
+	"github.com/junkerderprovinz/knightloader/internal/resolver/alfafile"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/depositfiles"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/extmatrix"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/filer"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/gigapeta"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/gofile"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/icerbox"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/keep2share"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/krakenfiles"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/mediafire"
@@ -16,7 +19,9 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/resolver/turbobit"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/upstore"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/vikingfile"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/webshare"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/workupload"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/yandexdisk"
 )
 
 // hosterLinks are the hosters' own spellings of a file link, each reducing
@@ -28,7 +33,8 @@ var hosterLinks = func() []func(string) (string, bool) {
 		onefichier.Normalize, rapidgator.Normalize, nitroflare.Normalize, filer.Normalize,
 		gofile.Normalize, pixeldrain.Normalize, mediafire.Normalize, workupload.Normalize,
 		krakenfiles.Normalize, extmatrix.Normalize, vikingfile.Normalize, gigapeta.Normalize,
-		upstore.Normalize, megaLink,
+		upstore.Normalize, webshare.Normalize, alfafile.Normalize, depositfiles.Normalize,
+		icerbox.Normalize, yandexdisk.Normalize, megaLink,
 	}
 	for _, h := range keep2share.Hosts {
 		out = append(out, h.Normalize)

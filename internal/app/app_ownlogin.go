@@ -27,13 +27,17 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/httpx"
 	"github.com/junkerderprovinz/knightloader/internal/ownlogin"
 	"github.com/junkerderprovinz/knightloader/internal/resolver"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/alfafile"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/depositfiles"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/filer"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/gigapeta"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/icerbox"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/keep2share"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/nitroflare"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/rapidgator"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/turbobit"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/upstore"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/webshare"
 )
 
 // ownBackend is the backend of a hoster KnightLoader signs in to itself.
@@ -46,16 +50,10 @@ type ownBackend interface {
 	Status() ownlogin.Status
 }
 
-// linkInspectingResolver is a resolver that also names the links it is
-// given.
-type linkInspectingResolver interface {
-	resolver.Resolver
-	Inspect(ctx context.Context, urls []string) []resolver.LinkInfo
-}
-
 // ownHoster is one hoster KnightLoader signs in to itself, on the user's own
 // premium login, rather than handing the login to JD: Rapidgator, a site of
-// the Keep2Share family, Nitroflare, filer.net, Turbobit, Hitfile, GigaPeta or Upstore. It downloads its links on
+// the Keep2Share family, Nitroflare, filer.net, Turbobit, Hitfile, GigaPeta, Upstore, Webshare, Alfafile,
+// DepositFiles or IcerBox. It downloads its links on
 // the stored login and names every link of its host in the collector. The
 // login is kept from JD (see ownLogin), and its row on the priority card
 // stands for the resolver (see dynamicPrio).
@@ -66,7 +64,9 @@ type ownHoster struct {
 	site      string
 	normalize func(string) (string, bool)
 	be        ownBackend
-	res       linkInspectingResolver
+	// res names the links in the collector where it is a
+	// resolver.Inspector. Without that JD's plugin names them.
+	res resolver.Resolver
 	// free downloads the hoster's links without a login, nil for a hoster
 	// whose free downloads stay with JD.
 	free *ownFree
@@ -101,7 +101,7 @@ func (a *App) newOwnFree(id, site string, res resolver.Resolver, f *ownlogin.Fre
 // client. It reads the ids alone, so the app may ask holding its lock.
 func ownFreeID(id string) bool {
 	switch id {
-	case rapidgator.FreeResolverID, filer.FreeResolverID, gigapeta.FreeResolverID, upstore.FreeResolverID:
+	case rapidgator.FreeResolverID, filer.FreeResolverID, gigapeta.FreeResolverID, upstore.FreeResolverID, webshare.FreeResolverID:
 		return true
 	}
 	for _, h := range keep2share.Hosts {
@@ -120,8 +120,12 @@ func ownFreeID(id string) bool {
 // ownSites maps the resolver of every hoster downloaded on a premium login
 // only to the site its login is stored under.
 var ownSites = func() map[string]string {
-	m := map[string]string{rapidgator.ResolverID: rapidgator.Site, nitroflare.ResolverID: nitroflare.Site, filer.ResolverID: filer.Site,
-		gigapeta.ResolverID: gigapeta.Site, upstore.ResolverID: upstore.Site}
+	m := map[string]string{
+		rapidgator.ResolverID: rapidgator.Site, nitroflare.ResolverID: nitroflare.Site, filer.ResolverID: filer.Site,
+		gigapeta.ResolverID: gigapeta.Site, upstore.ResolverID: upstore.Site,
+		webshare.ResolverID: webshare.Site, alfafile.ResolverID: alfafile.Site, depositfiles.ResolverID: depositfiles.Site,
+		icerbox.ResolverID: icerbox.Site,
+	}
 	for _, h := range keep2share.Hosts {
 		m[h.ID] = h.Site
 	}
@@ -218,6 +222,26 @@ func (a *App) ownHosters(eng ownlogin.Downloader) []*ownHoster {
 	a.own = append(a.own, &ownHoster{id: upstore.ResolverID, site: upstore.Site,
 		normalize: upstore.Normalize, be: us, res: upstore.Resolver{Backend: us},
 		free: a.newOwnFree(upstore.FreeResolverID, upstore.Site, upstore.FreeResolver{}, usFree.Free, usFree, us.Handed)})
+	ws := webshare.NewBackend(webshare.NewClient(webshare.DefaultSite, hc), eng, a.onUpdate)
+	ws.Checked, ws.Moved, ws.Saved = a.refreshPremiumHolds, a.ownLoginMoved, a.keepOwnSession(webshare.Site)
+	wsFree := webshare.NewFreeBackend(webshare.NewClient(webshare.DefaultSite, hc), eng, a.onUpdate)
+	a.own = append(a.own, &ownHoster{id: webshare.ResolverID, site: webshare.Site,
+		normalize: webshare.Normalize, be: ws, res: webshare.Resolver{Backend: ws},
+		free: a.newOwnFree(webshare.FreeResolverID, webshare.Site, webshare.FreeResolver{}, wsFree.Free, wsFree, ws.Handed)})
+	af := alfafile.NewBackend(alfafile.NewClient(alfafile.DefaultSite, hc), eng, a.onUpdate)
+	af.Checked, af.Moved, af.Saved = a.refreshPremiumHolds, a.ownLoginMoved, a.keepOwnSession(alfafile.Site)
+	a.own = append(a.own, &ownHoster{id: alfafile.ResolverID, site: alfafile.Site,
+		normalize: alfafile.Normalize, be: af, res: alfafile.Resolver{Backend: af}})
+	df := depositfiles.NewBackend(depositfiles.NewClient(depositfiles.DefaultSite, hc), eng, a.onUpdate)
+	df.Checked, df.Moved, df.Saved = a.refreshPremiumHolds, a.ownLoginMoved, a.keepOwnSession(depositfiles.Site)
+	df.Solve = a.solveFor(depositfiles.Site)
+	a.own = append(a.own, &ownHoster{id: depositfiles.ResolverID, site: depositfiles.Site,
+		normalize: depositfiles.Normalize, be: df, res: depositfiles.Resolver{Backend: df}})
+	ib := icerbox.NewBackend(icerbox.NewClient(icerbox.DefaultSite, hc), eng, a.onUpdate)
+	ib.Checked, ib.Moved, ib.Saved = a.refreshPremiumHolds, a.ownLoginMoved, a.keepOwnSession(icerbox.Site)
+	ib.Solve = a.solveFor(icerbox.Site)
+	a.own = append(a.own, &ownHoster{id: icerbox.ResolverID, site: icerbox.Site,
+		normalize: icerbox.Normalize, be: ib, res: icerbox.Resolver{Backend: ib}})
 	return a.own
 }
 
@@ -381,6 +405,10 @@ func (a *App) inspectOwnHosterLinks(ids []string) []string {
 	own := a.own
 	a.bmu.RUnlock()
 	for _, h := range own {
+		insp, ok := h.res.(resolver.Inspector)
+		if !ok {
+			continue
+		}
 		var rest, targets, urls []string
 		a.mu.Lock()
 		for _, id := range ids {
@@ -399,7 +427,7 @@ func (a *App) inspectOwnHosterLinks(ids []string) []string {
 		}
 		a.mu.Unlock()
 		if len(targets) > 0 {
-			a.inspectOwnLinks(h.id, targets, urls, h.res.Inspect)
+			a.inspectOwnLinks(h.id, targets, urls, insp.Inspect)
 		}
 		ids = rest
 	}
