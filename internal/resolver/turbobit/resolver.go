@@ -90,6 +90,8 @@ var (
 
 func (r Resolver) Info() resolver.Info { return resolver.Info{ID: r.Backend.host.ID, Prio: prio} }
 
+func (r Resolver) Domains() []string { return []string{r.Backend.host.Site} }
+
 func (r Resolver) Match(raw string) bool {
 	_, ok := r.Backend.host.Normalize(raw)
 	return ok && r.Backend.Ready()

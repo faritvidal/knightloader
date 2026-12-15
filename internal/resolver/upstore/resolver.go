@@ -82,6 +82,8 @@ var (
 
 func (Resolver) Info() resolver.Info { return resolver.Info{ID: ResolverID, Prio: prio} }
 
+func (Resolver) Domains() []string { return []string{Site} }
+
 func (r Resolver) Match(raw string) bool {
 	return fileIDOf(raw) != "" && r.Backend.Ready()
 }
