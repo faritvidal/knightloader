@@ -67,6 +67,10 @@
   mask-repeat: no-repeat;
 }
 
+/* A catalog mark picks its dark colours through light-dark(), which follows
+   the colour scheme, and Material's slate palette does not set one. */
+[data-md-color-scheme="slate"] .kl-brand { color-scheme: dark; }
+
 /* A colour that reads as a hole on the dark button is lifted there, and one
    that all but vanishes on the light button is deepened there. */
 [data-md-color-scheme="slate"] .kl-lift .kl-rest { filter: brightness(1.55); }
@@ -121,6 +125,7 @@
    keeps its aspect. Under the pointer it rises and shrinks onto the name's
    line, and the site comes in below it. */
 .kl-brand-mark--word {
+  left: 24px;
   right: 14px;
   width: auto;
   height: 26px;
@@ -134,8 +139,15 @@
   max-width: 112px;
 }
 
+/* A picture wordmark's mask has no width of its own. */
+.md-typeset .kl-brand-mark--word span.kl-ink {
+  width: 112px;
+  -webkit-mask-position: left center;
+  mask-position: left center;
+}
+
 .kl-brand-mark--word ~ .kl-brand-text {
-  left: 14px;
+  left: 24px;
 }
 
 .kl-brand-mark--word ~ .kl-brand-text > .kl-brand-name {

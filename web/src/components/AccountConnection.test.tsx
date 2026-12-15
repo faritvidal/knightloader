@@ -5,7 +5,9 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { I18nProvider, applyStoredLanguage } from '../lib/i18n';
 import { load } from '../lib/locales';
-import { type AccountTraffic, TrafficLine } from './AccountConnection';
+import { catalogEntry } from '../lib/catalogs/catalog';
+import { DOWNLOAD_PROVIDERS } from '../lib/catalogs/downloadProviders';
+import { type AccountTraffic, ServiceConnection, TrafficLine } from './AccountConnection';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -13,6 +15,11 @@ let root: Root;
 let host: HTMLDivElement;
 
 beforeEach(() => {
+  // A bundled mark is drawn once it scrolls into view, which jsdom has none of.
+  vi.stubGlobal('IntersectionObserver', class {
+    observe() {}
+    disconnect() {}
+  });
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date(2026, 10, 15, 10, 0));
   host = document.createElement('div');
@@ -25,6 +32,7 @@ afterEach(() => {
   host.remove();
   localStorage.clear();
   vi.useRealTimers();
+  vi.unstubAllGlobals();
 });
 
 /** The line's text with the app set to lang, applied as the boot does. */
@@ -62,4 +70,30 @@ it("names a reset later today as a time in the app's language", async () => {
 it("names a reset on another day with its date in the app's language", async () => {
   const at = new Date(2026, 10, 16, 18, 24);
   expect(await line({ leftKnown: true, left: 0, resetsAt: at.toISOString() }, 'de')).toBe('Noch 0 B16.11.2026, 18:24');
+});
+
+const text = { test: 'Test', edit: 'Edit', remove: 'Remove' };
+
+it("shows a service's bundled mark where it stands in for the catalog mark", () => {
+  act(() =>
+    root.render(
+      <ServiceConnection name="AllDebrid" catalogMark={catalogEntry(DOWNLOAD_PROVIDERS, 'alldebrid')?.mark} host="alldebrid.com" text={text} />,
+    ),
+  );
+  expect(host.innerHTML).toContain('/hosters/alldebrid.com');
+  expect(host.querySelector('.glim-connection-mark--wordmark')).toBeNull();
+});
+
+it('keeps the catalog mark of a service whose bundled picture does not stand in for it', () => {
+  act(() =>
+    root.render(
+      <ServiceConnection name="CocoLeech" catalogMark={catalogEntry(DOWNLOAD_PROVIDERS, 'cocoleech')?.mark} host="cocoleech.com" text={text} />,
+    ),
+  );
+  expect(host.innerHTML).not.toContain('/hosters/cocoleech.com');
+});
+
+it('gives a bundled wordmark the width of a name on its tile', () => {
+  act(() => root.render(<ServiceConnection name="Jumploads" host="jumploads.com" text={text} />));
+  expect(host.querySelector('.glim-connection-mark--wordmark')).not.toBeNull();
 });

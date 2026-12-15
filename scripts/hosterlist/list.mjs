@@ -62,19 +62,20 @@ function bundledLogos() {
   const logos = new Map();
   for (const m of ts.matchAll(/\['([^']+)', \{([^}]*)\}\]/g)) {
     const field = (name) => m[2].match(new RegExp(`\\b${name}: '([^']+)'`))?.[1];
-    logos.set(m[1], { tile: field('tile'), ink: field('ink'), rest: field('rest'), lit: /\blit: true\b/.test(m[2]) });
+    logos.set(m[1], { tile: field('tile'), ink: field('ink'), rest: field('rest'), lit: /\blit: true\b/.test(m[2]), wordmark: /\bwordmark: true\b/.test(m[2]), overCatalog: /\boverCatalog: true\b/.test(m[2]) });
   }
   return logos;
 }
 
 const file = (rel) => (existsSync(join(ROOT, rel)) ? rel : null);
 
-// The picture a picker's tile shows for an entry: the catalog's vector mark,
-// then the logo bundled for one of its domains, then a hand-kept service mark,
-// then the icon set built into the binary. null where there is none, and the
-// tile shows a monogram.
+// The picture a picker's tile shows for an entry: the catalog's vector mark
+// unless a bundled one stands in for it, then the logo bundled for one of its
+// domains, then a hand-kept service mark, then the icon set built into the
+// binary. null where there is none, and the tile shows a monogram.
 function logoFor(id, domains, marks, bundled) {
-  for (const key of [id, ...domains]) {
+  const own = domains.some((d) => bundled.get(d)?.overCatalog);
+  for (const key of own ? [] : [id, ...domains]) {
     if (marks.has(key)) return { kind: 'svg', ...marks.get(key) };
   }
   for (const d of domains) {

@@ -4159,13 +4159,14 @@ div:has(> .kl-net-wide) {
 }
 
 /* A wordmark already says the name, so it stands in the name's place,
-   starting where a symbol would. It keeps its own aspect: a long one is held
+   starting a little further in than a symbol, as it has no square of its
+   own to fill. It keeps its own aspect: a long one is held
    to a width that keeps its letters near the size of a name, and a short one
    grows to the full height. The hidden name still holds the second line
    where it stands on every tile, and when that line comes in the wordmark
    rises and shrinks onto the name's line from its start. */
 .glim-readme-btn-mark--wordmark {
-  inset-inline: 0.875rem;
+  inset-inline: 1.5rem 0.875rem;
   width: auto;
   height: 1.625rem;
   justify-content: flex-start;
@@ -4177,13 +4178,25 @@ div:has(> .kl-net-wide) {
 
 [dir="rtl"] .glim-readme-btn-mark--wordmark { transform-origin: right center; }
 
-.glim-readme-btn-mark--wordmark svg {
+.glim-readme-btn-mark--wordmark :is(svg, .glim-logo) {
   width: auto;
   max-width: 7rem;
 }
 
+/* A bundled wordmark is a picture wider than its letters, so they start at its edge. */
+.glim-readme-btn-mark--wordmark .glim-logo--wordmark > img { object-position: left center; }
+.glim-readme-btn-mark--wordmark .glim-logo--wordmark > .glim-logo-ink {
+  -webkit-mask-position: left center;
+  mask-position: left center;
+}
+[dir="rtl"] .glim-readme-btn-mark--wordmark .glim-logo--wordmark > img { object-position: right center; }
+[dir="rtl"] .glim-readme-btn-mark--wordmark .glim-logo--wordmark > .glim-logo-ink {
+  -webkit-mask-position: right center;
+  mask-position: right center;
+}
+
 .glim-readme-btn-mark--wordmark ~ .glim-readme-btn-text {
-  inset-inline: 0.875rem;
+  inset-inline: 1.5rem 0.875rem;
 }
 
 .glim-readme-btn-mark--wordmark ~ .glim-readme-btn-text > .glim-readme-btn-name {
