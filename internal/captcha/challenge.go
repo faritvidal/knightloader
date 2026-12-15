@@ -3,8 +3,9 @@
 // continue.
 //
 // It owns the vocabulary (Challenge, Kind, AbortScope, Source), one Source
-// backed by a headless JDownloader, and TestSource, which draws captchas of its
-// own for trying the prompts and solvers out. It does not poll, store, or read
+// backed by a headless JDownloader, TestSource, which draws captchas of its
+// own for trying the prompts and solvers out, and Desk, which answers the
+// captchas KnightLoader's own hoster clients meet. It does not poll or read
 // settings.
 package captcha
 

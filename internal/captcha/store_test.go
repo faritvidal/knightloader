@@ -122,6 +122,22 @@ func TestStoreKeepsTheSolverReportAcrossASync(t *testing.T) {
 	}
 }
 
+// The captchas of KnightLoader's own clients carry their solvers' report
+// themselves, so a new one is the change the prompt has to hear of.
+func TestStoreTakesTheReportASourceSends(t *testing.T) {
+	s := NewStore()
+	s.Sync([]Challenge{{ID: "1", Host: "a.example"}})
+
+	_, changed, _ := s.Sync([]Challenge{{ID: "1", Host: "a.example", Solver: &SolverReport{State: SolverSolving, Solver: "2Captcha"}}})
+	if len(changed) != 1 || changed[0].Solver == nil || changed[0].Solver.Solver != "2Captcha" {
+		t.Fatalf("Sync with a new report changed %+v, want the challenge with it", changed)
+	}
+	_, changed, _ = s.Sync([]Challenge{{ID: "1", Host: "a.example", Solver: &SolverReport{State: SolverSolving, Solver: "2Captcha"}}})
+	if len(changed) != 0 {
+		t.Errorf("the same report again counted as a change: %+v", changed)
+	}
+}
+
 func TestStoreByTask(t *testing.T) {
 	s := NewStore()
 	if _, ok := s.ByTask("t1"); ok {
