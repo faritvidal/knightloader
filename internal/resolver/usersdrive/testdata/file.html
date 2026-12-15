@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>Download {{.Name}}</title>
+</head>
+<body>
+{{if .SignedIn}}<a class="nav-link" href="https://usersdrive.com/?op=my_account">My Account</a> <a class="nav-link" href="https://usersdrive.com/?op=logout">Logout</a>
+{{else}}<a class="nav-link" href="https://usersdrive.com/login.html" data-toggle="tooltip" data-placement="right" title="Login">Login</a>
+{{end}}<div class="download">
+	<div class="infomration">
+		<div class="first">
+			<div class="second">
+				<div class="flex">
+					<div class="icon">
+						<i class="la la-cloud-download"></i>
+					</div>
+					<div class="name">
+						<h4>{{.Name}}</h4>
+						<span class="size" style="font-size: 16px; margin-right: 15px;">{{.Size}}</span>
+						<span class="extra">Uploaded on
+								<b>2026-11-16</b>
+								17:24:47
+						</span>
+					</div>
+				</div>
+			<form name="F1" method="POST" action="">
+				<input type="hidden" name="op" value="download2">
+				<input type="hidden" name="id" value="{{.ID}}">
+				<input type="hidden" name="rand" value="{{.Rand}}">
+				<input type="hidden" name="referer" value="">
+				<input type="hidden" name="method_free" value="">
+				<input type="hidden" name="method_premium" value="">
+					<input type="hidden" id="adblock_detected" name="adblock_detected">
+					<div class="adsbox"></div>
+{{if .Password}}				<b>Password:</b> <input type="password" name="password" class="myForm">
+{{end}}				<br>
+{{if .Countdown}}					<div class="countdown">
+							<div id="progress">
+								<span id="countdown"><span class="seconds">{{.Countdown}}</span></span>
+								<i class="la la-check" style="display: none;"></i>
+							</div>
+					</div>
+{{end}}{{if eq .Captcha "cf-turnstile" "g-recaptcha" "h-captcha"}}					<center></center><br/><div class="{{.Captcha}}" 	data-sitekey="{{.SiteKey}}" data-callback="javascriptCallback"></div>
+{{end}}							<div class="dl">
+								<button id="downloadbtn"  class="btn btn-download downloadbtn"> Create Download Link <i class="la la-arrow-circle-right"></i></button>
+							</div>
+			</form>
+			</div>
+		</div>
+	</div>
+</div>
+</body>
+</html>

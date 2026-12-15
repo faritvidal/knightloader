@@ -1,0 +1,37 @@
+<HTML>
+<HEAD>
+<meta charset="utf-8">
+<TITLE>Download {{.Name}}</TITLE>
+</HEAD>
+<BODY>
+<ul>
+{{if .SignedIn}}<li><a href="https://filedot.sc/?op=my_account">My Account</a></li><li><a href="https://filedot.sc/?op=logout">Logout</a></li>
+{{else}}<li><a href="https://filedot.sc/login/">Login</a>&nbsp; &nbsp;</li>
+{{end}}</ul>
+<div class="down_holder">
+	<div class="downleft"><img src="https://filedot.sc/images_mega/download.png"></div>
+	<div class="downright">
+		<h2 style="color:#da2017; text-align:left">Download File</h2>
+		<div style="font-size:16px; text-align:left">{{.Name}}</div>
+		<Form method="POST" action=''>
+		<input type="hidden" name="op" value="download1">
+		<input type="hidden" name="usr_login" value="">
+		<input type="hidden" name="id" value="{{.ID}}">
+		<input type="hidden" name="fname" value="{{.Name}}">
+		<input type="hidden" name="referer" value="">
+		<div class="bigRes" style="margin-top:50px;">
+			<div class="down_btn" style="display:flex;">
+				<div style="width:205px; text-align:center;"><input type="submit" name="method_premium" value="Premium Download" class="download_button"></div>
+				<div style="width:34px;">&nbsp;</div>
+				<div style="width:205px; text-align:center;"><input type="submit" name="method_free" value="Free Download" class="download_button"></div>
+			</div>
+		</div>
+		</Form>
+	</div>
+</div>
+<table>
+<tr align="center"><td align=left><b>Max upload file size</b></td><td style="text-align:center;">-</td><td style="text-align:center;">5120 Mb</td></tr>
+<tr align="center"><td align=left><b>Download volume</b></td><td style="text-align:center;">5 GB in 1 days </td></tr>
+</table>
+</BODY>
+</HTML>

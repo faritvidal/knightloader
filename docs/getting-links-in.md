@@ -877,6 +877,29 @@ API key, so with a premium login there JDownloader goes first, and so does a
 debrid service that carries Send.now. A short link (`send.now/d/…`) and a
 folder go to JDownloader as well.
 
+## More hosters on the XFileSharing client
+
+These hosters run on the same client as ddownload, so their links need no
+JDownloader either. The link collector shows the name, the size and whether
+the file is still there. KnightLoader signs in with a login saved under
+hoster accounts, and the login does not go to JDownloader. Without premium
+the download is free, with the hoster's countdown and captcha. Everything
+else works as for ddownload.
+
+| Hoster | Domains | What is different |
+| --- | --- | --- |
+| Isra.cloud | `isra.cloud` | Every file is kept for premium accounts, which Isra.cloud calls Isra Pass. Without a login the link collector still names and sizes the file, and the download waits for a premium login or a debrid service. The sign-in asks for the site's own digit captcha, which KnightLoader reads off the page. A premium download uses up to two connections. |
+| DailyUploads | `dailyuploads.net`, `dailyuploads.im`, `dailyuploads.io`, `dailyuploads.vip` | One connection, free or premium. |
+| File.al | `file.al` | The sign-in asks for a reCAPTCHA. A free download counts down for a minute and asks for a reCAPTCHA on the file page itself. |
+| RapidRAR | `rapidrar.com` | One connection, free or premium. |
+| FileStore.me | `filestore.me` | One connection, free or premium. A `filestore.to` link belongs to another hoster and still goes to JDownloader. |
+| Filextras | `filextras.com` | One connection, free or premium. |
+| TeraBytez | `terabytez.org` | Every file link sends a visitor without a login to the sign-in page, so a TeraBytez link is checked and downloaded on your login only. |
+| World-Files | `world-files.com` | A file whose free downloads are used up waits for a premium login or a debrid service. |
+| UsersDrive | `usersdrive.com` | The file page counts down and asks for a Turnstile captcha straight away. Two connections, free or premium. |
+| UbiqFile | `ubiqfile.com` | Videos are kept for premium accounts. |
+| Filedot | `filedot.sc`, `filedot.to`, `filedot.xyz`, `filedot.st`, `filedot.top` | The file page shows no size, so the link collector shows the name only. |
+
 ## Pixeldrain
 
 A Pixeldrain file link (`pixeldrain.com/u/…`) needs no JDownloader, and

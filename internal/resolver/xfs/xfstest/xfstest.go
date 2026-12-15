@@ -234,7 +234,7 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 	case r.URL.Path == "/captchas/code.png":
 		w.Header().Set("Content-Type", "image/png")
 		_, _ = w.Write(Picture)
-	case r.URL.Path == "/login.html":
+	case r.URL.Path == "/login.html", r.Method == http.MethodGet && r.URL.Path == "/" && r.URL.Query().Get("op") == "login":
 		s.render(w, "login.html", s.loginData())
 	case r.URL.Path == "/" && r.PostForm.Get("op") == "login" && r.PostForm.Has("code"):
 		s.secondFactor(w, r)

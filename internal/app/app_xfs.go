@@ -24,17 +24,32 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/httpx"
 	"github.com/junkerderprovinz/knightloader/internal/ownlogin"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/clicknupload"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/dailyuploads"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/ddownload"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/fileal"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/filedot"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/filespace"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/filestoreme"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/filextras"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/isracloud"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/katfile"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/rapidrar"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/sendnow"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/terabytez"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/ubiqfile"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/uploadrar"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/usersdrive"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/worldfiles"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/xfs"
 	"github.com/junkerderprovinz/knightloader/internal/sitelogin"
 )
 
 // xfsSites are the XFileSharing hosters KnightLoader downloads from itself.
-var xfsSites = []*xfs.Site{ddownload.Site, katfile.Site, clicknupload.Site, filespace.Site, uploadrar.Site, sendnow.Site}
+var xfsSites = []*xfs.Site{
+	ddownload.Site, katfile.Site, clicknupload.Site, filespace.Site, uploadrar.Site, sendnow.Site,
+	isracloud.Site, dailyuploads.Site, fileal.Site, rapidrar.Site, filestoreme.Site, filextras.Site,
+	terabytez.Site, worldfiles.Site, usersdrive.Site, ubiqfile.Site, filedot.Site,
+}
 
 // hosterSessionService is the accounts.Store service a hoster client's
 // signed-in session is sealed under, with the host as account.

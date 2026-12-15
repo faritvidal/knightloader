@@ -531,3 +531,35 @@ func TestTheFirstLookAtTheXFSLoginsWaitsForTheBinaryToStartIt(t *testing.T) {
 		t.Error("the look StartXFSLogins starts kept the session of a login that is gone")
 	}
 }
+
+func TestEveryXFSHosterIsSignedInByKnightLoaderUnderEachOfItsDomains(t *testing.T) {
+	for host, id := range map[string]string{
+		"isra.cloud":       "isracloud",
+		"dailyuploads.net": "dailyuploads",
+		"dailyuploads.vip": "dailyuploads",
+		"file.al":          "fileal",
+		"rapidrar.com":     "rapidrar",
+		"filestore.me":     "filestoreme",
+		"filextras.com":    "filextras",
+		"terabytez.org":    "terabytez",
+		"world-files.com":  "worldfiles",
+		"usersdrive.com":   "usersdrive",
+		"ubiqfile.com":     "ubiqfile",
+		"filedot.to":       "filedot",
+		"www.filedot.sc":   "filedot",
+	} {
+		site := xfsSiteFor(host)
+		if site == nil || site.ID != id {
+			t.Errorf("xfsSiteFor(%q) = %+v, want the %s client", host, site, id)
+			continue
+		}
+		if !ownLogin(host) {
+			t.Errorf("a %s login would go to JDownloader", host)
+		}
+	}
+	for _, host := range []string{"filestore.to", "dailyuploads.cc", "rapidrar.xyz", "isracloud.com"} {
+		if site := xfsSiteFor(host); site != nil {
+			t.Errorf("xfsSiteFor(%q) = %s, want none", host, site.ID)
+		}
+	}
+}
