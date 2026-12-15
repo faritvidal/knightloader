@@ -24,6 +24,7 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/resolver/webshare"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/workupload"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/yandexdisk"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/yetishare"
 )
 
 // hosterLinks are the hosters' own spellings of a file link, each reducing
@@ -46,6 +47,9 @@ var hosterLinks = func() []func(string) (string, bool) {
 		out = append(out, h.Normalize)
 	}
 	for _, s := range xfsSites {
+		out = append(out, s.Normalize)
+	}
+	for _, s := range yetishare.Sites {
 		out = append(out, s.Normalize)
 	}
 	return out

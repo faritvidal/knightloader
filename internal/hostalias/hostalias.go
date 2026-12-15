@@ -161,6 +161,22 @@ var canonical = map[string]string{
 	"tusfiles.net":                 "send.now",
 	"userscloud.com":               "send.now",
 	"usercdn.com":                  "send.now",
+
+	"asdfiles.com":      "asdocs.net",
+	"cyberfile.su":      "cyberfile.me",
+	"dz4up1.com":        "dz4up.com",
+	"speed4up.com":      "dz4up.com",
+	"speed4up.net":      "dz4up.com",
+	"iceyfile.net":      "iceyfile.com",
+	"thotdrive.com":     "imgporn.to",
+	"loadedfiles.org":   "loadedfiles.net",
+	"loadedfiles.st":    "loadedfiles.net",
+	"mediafile.cloud":   "mediafile.cc",
+	"mediafiles.cc":     "mediafile.cc",
+	"mediafiles.club":   "mediafile.cc",
+	"usersdownload.com": "sbupload.com",
+	"shareplace.com":    "shareplace.org",
+	"ultimbox.com":      "ultimbox.org",
 }
 
 // Canonical returns the main domain of the hoster host belongs to, lower-cased

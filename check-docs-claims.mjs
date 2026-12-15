@@ -438,6 +438,8 @@ const RESOLVER_NAMES = {
   ddownload: 'ddownload',
   // The shared client of the hosters built on the XFileSharing script.
   xfs: 'XFileSharing',
+  // The shared client of the hosters built on the YetiShare script.
+  yetishare: 'YetiShare',
   katfile: 'KatFile',
   clicknupload: 'Clicknupload',
   filespace: 'FileSpace',

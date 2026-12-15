@@ -39,6 +39,7 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/resolver/turbobit"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/upstore"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/webshare"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/yetishare"
 )
 
 // ownBackend is the backend of a hoster KnightLoader signs in to itself.
@@ -116,6 +117,11 @@ func ownFreeID(id string) bool {
 			return true
 		}
 	}
+	for _, s := range yetishare.Sites {
+		if id == s.FreeID() {
+			return true
+		}
+	}
 	return false
 }
 
@@ -133,6 +139,9 @@ var ownSites = func() map[string]string {
 	}
 	for _, h := range turbobit.Hosts {
 		m[h.ID] = h.Site
+	}
+	for _, s := range yetishare.Sites {
+		m[s.ID] = s.Host
 	}
 	return m
 }()
@@ -250,6 +259,7 @@ func (a *App) ownHosters(eng ownlogin.Downloader) []*ownHoster {
 	a.own = append(a.own, &ownHoster{id: filefactory.ResolverID, site: filefactory.Site,
 		normalize: filefactory.Normalize, be: ff, res: filefactory.Resolver{Backend: ff},
 		free: a.newOwnFree(filefactory.FreeResolverID, filefactory.Site, filefactory.FreeResolver{}, ffFree.Free, ffFree, ff.Handed)})
+	a.addYetiShare(eng, hc)
 	return a.own
 }
 
