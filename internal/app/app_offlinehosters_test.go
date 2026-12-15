@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+	"time"
 
 	jdresolver "github.com/junkerderprovinz/knightloader/internal/resolver/jd"
 )
@@ -97,6 +98,9 @@ func TestAParkingOrForSalePageIsNotTheHoster(t *testing.T) {
 		{"https://example.org/", "<h1>This domain is for sale!</h1>", true},
 		{"https://example.org/", `<script src="//www.parkingcrew.net/assets/park.js"></script>`, true},
 		{"https://example.org/", "<h1>Upload your files</h1><p>Premium accounts for sale</p>", false},
+		{"https://example.org/", `<title>Redirecting...</title><script>(async function(e,t){const o=new XMLHttpRequest;o.open("POST",e,!0),o.send(t)})("https://router.parklogic.com/",t).then()</script>`, true},
+		{"https://example.org/", `<head><script async="" src="https://assets.abovedomains.com/javascript/forsale.min.js?d=example.org"></script></head>`, true},
+		{"http://example.ws/", `<title>WEBSITE.WS - Your Internet Address For Life&trade;</title><frameset rows="100%,*"><frame src="https://www.website.ws/wc_landing.dhtml?domain=example.ws" /></frameset>`, true},
 	} {
 		final, _ := url.Parse(c.final)
 		if got := parkedPage(final, []byte(c.body)); got != c.want {
@@ -120,13 +124,14 @@ func fakeSites(t *testing.T, sites map[string]http.HandlerFunc) {
 	t.Cleanup(srv.Close)
 	addr := srv.Listener.Addr().String()
 	var d net.Dialer
-	prev := iconClient
+	prevIcon, prevReach := iconClient, reachClient
 	iconClient = &http.Client{Transport: &http.Transport{
 		DialContext: func(ctx context.Context, network, _ string) (net.Conn, error) {
 			return d.DialContext(ctx, network, addr)
 		},
 	}}
-	t.Cleanup(func() { iconClient = prev })
+	reachClient = iconClient
+	t.Cleanup(func() { iconClient, reachClient = prevIcon, prevReach })
 }
 
 func page(status int, body string) http.HandlerFunc {
@@ -180,6 +185,16 @@ func TestOfflineReasonTellsAHosterFromWhatAnswersInItsPlace(t *testing.T) {
 		"stock404.example":     page(200, `<html><head><title>404 Not Found</title></head><body><center><h1>404 Not Found</h1></center><hr><center>nginx</center></body></html>`),
 		"depositfiles.com":     redirect("http://dfiles.com/"),
 		"dfiles.com":           page(200, hosterFront),
+		"depositfiles.org":     redirect("http://dfiles.com/"),
+		"pornfile.cz":          redirect("http://uloz.to/"),
+		"uloz.to":              page(200, hosterFront),
+		"parkingserver.example": func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Server", "Parking/1.0")
+			page(403, "The content of the page cannot be displayed\n<!--DMNDT_3-->")(w, r)
+		},
+		"ddosguard.example":      page(503, ddosGuardError),
+		"ddosguardcheck.example": page(403, `<!DOCTYPE html><html><head><title>DDoS-Guard</title></head><body><h1>Checking your browser before accessing</h1><script src="/.well-known/ddos-guard/check?context=free_splash"></script></body></html>`),
+		"cpanel.example":         page(200, `<html><head><META HTTP-EQUIV="Cache-control" CONTENT="no-cache"><META HTTP-EQUIV="refresh" CONTENT="0;URL=/cgi-sys/defaultwebpage.cgi"></head><body></body></html>`),
 	})
 	ctx := context.Background()
 	for _, c := range []struct {
@@ -208,10 +223,59 @@ func TestOfflineReasonTellsAHosterFromWhatAnswersInItsPlace(t *testing.T) {
 		{"empty.example", OfflineEmpty},
 		{"stock404.example", OfflineHostingPage},
 		{"depositfiles.com", ""},
+		{"depositfiles.org", ""},
+		{"pornfile.cz", ""},
+		{"parkingserver.example", OfflineParked},
+		{"ddosguard.example", OfflineServerDown + " (HTTP 503)"},
+		{"ddosguardcheck.example", ""},
+		{"cpanel.example", OfflineHostingPage},
 	} {
 		if got := answers(ctx, "http://"+c.host); got != c.want {
 			t.Errorf("%s = %q, want %q", c.host, got, c.want)
 		}
+	}
+}
+
+// ddosGuardError is the page DDoS-Guard shows when the server behind it does
+// not answer.
+const ddosGuardError = `<!DOCTYPE html><html><head><title>DDoS-Guard</title><meta charset="utf-8"><link rel="stylesheet" href="/.well-known/ddos-guard/wrongip.css"></head><body data-ddg-l10n="true"><div class="container"><div class="top"><h1 id="ddg-l10n-title">503 Service Unavailable</h1><p id="ddg-l10n-description">Server could not complete your request. Might be a good idea to check back later</p></div></div><script src="/.well-known/ddos-guard/wrongip.js"></script></body></html>`
+
+func TestASiteThatTookOverAHostersDomainIsNotTheHoster(t *testing.T) {
+	fakeSites(t, map[string]http.HandlerFunc{
+		"farewell.example": page(200, `<html><head><title>Zippyshare.com - [now defunct] Free File Hosting</title></head><body><h1>Hello weary wanderer,</h1><p>Here lies Zippyshare [2006 - 2023], once upon a time a fairly big file hosting site blessed with a loyal and loving community.</p><h1>Farewell.</h1></body></html>`),
+		"casino.example":   page(200, "<html><head><title>\n        Casino utan svensk licens 2026 | Bästa online casinon    </title></head><body><h1><b>Bästa casino utan svensk licens 2026 &#8211; Detaljerade sektioner</b></h1></body></html>"),
+		"kazino.example":   page(200, `<html><head><title>Ауф Казино (Ауф Casino) - официальный сайт</title></head><body><h1>Ауф казино</h1></body></html>`),
+		"torrents.example": page(200, `<html><head><title>Kickass Torrents | Uptime & Unblocked Torrents</title></head><body><h1>ONE PLACE TO <b>DROP</b> AND SHARE<br>A <b>MIX</b> OF YOUR <b>FILES</b></h1><script>_cpo.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js'</script></body></html>`),
+		"movies.example":   page(200, `<html><head><title>Upload your files</title></head><body><h1>Casino Royale (2006).mkv</h1><p>Kickass Torrents mirrors and casino banners are not allowed here.</p></body></html>`),
+	})
+	ctx := context.Background()
+	for _, c := range []struct {
+		host, want string
+	}{
+		{"farewell.example", OfflineClosed},
+		{"casino.example", OfflineOtherSite + " (casino ads)"},
+		{"kazino.example", OfflineOtherSite + " (casino ads)"},
+		{"torrents.example", OfflineOtherSite + " (torrent mirror list)"},
+		{"movies.example", ""},
+	} {
+		if got := answers(ctx, "http://"+c.host); got != c.want {
+			t.Errorf("%s = %q, want %q", c.host, got, c.want)
+		}
+	}
+}
+
+func TestTheCheckWaitsForAProxyToGiveUpOnItsServer(t *testing.T) {
+	// Cloudflare answers 522 only after about 20 seconds without a word from
+	// the server behind it.
+	const proxyGivesUp = 20 * time.Second
+	if reachTimeout <= proxyGivesUp {
+		t.Errorf("reachTimeout = %v, want more than %v", reachTimeout, proxyGivesUp)
+	}
+	if c := reachClient.Timeout; c != 0 && c <= proxyGivesUp {
+		t.Errorf("the client gives up after %v, want more than %v", c, proxyGivesUp)
+	}
+	if h := reachClient.Transport.(*http.Transport).ResponseHeaderTimeout; h != 0 && h <= proxyGivesUp {
+		t.Errorf("the transport waits %v for an answer, want more than %v", h, proxyGivesUp)
 	}
 }
 
