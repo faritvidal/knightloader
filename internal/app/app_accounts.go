@@ -50,6 +50,7 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/resolver/wetransfer"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/workupload"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/xfs"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/yandexdisk"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/ytdlp"
 	"github.com/junkerderprovinz/knightloader/internal/workdir"
 )
@@ -221,7 +222,8 @@ func (a *App) rewireBackends() {
 
 	// Pixeldrain, Gofile, Mediafire, Krakenfiles and Workupload, for free or
 	// with the key a stored Pixeldrain or Gofile login holds, and the shares
-	// of Google Drive, Dropbox, OneDrive, WeTransfer and SwissTransfer.
+	// of Google Drive, Dropbox, OneDrive, WeTransfer, SwissTransfer and
+	// Yandex Disk.
 	for _, h := range a.hosterClients(eng) {
 		a.Registry.Register(h.res)
 	}
@@ -726,8 +728,8 @@ type hosterClient struct {
 }
 
 // hosterClients returns the app's clients for Pixeldrain, Gofile, Mediafire,
-// Krakenfiles, Workupload, Google Drive, Dropbox, OneDrive, WeTransfer and
-// SwissTransfer, made on first use.
+// Krakenfiles, Workupload, Google Drive, Dropbox, OneDrive, WeTransfer,
+// SwissTransfer and Yandex Disk, made on first use.
 func (a *App) hosterClients(eng hoster.Downloader) map[string]hosterClient {
 	a.bmu.Lock()
 	defer a.bmu.Unlock()
@@ -745,6 +747,7 @@ func (a *App) hosterClients(eng hoster.Downloader) map[string]hosterClient {
 		od := onedrive.NewClient("", hc)
 		wt := wetransfer.NewClient(wetransfer.DefaultSite, hc)
 		st := swisstransfer.NewClient(swisstransfer.DefaultSite, hc)
+		yd := yandexdisk.NewClient(yandexdisk.DefaultAPI, hc)
 		a.hosters = map[string]hosterClient{
 			pixeldrain.ResolverID:    {pixeldrain.Resolver{Client: pd}, a.hosterBackend("Pixeldrain", "pixeldrain.com", pd, eng)},
 			gofile.ResolverID:        {gofile.Resolver{Client: gf}, a.hosterBackend("Gofile", "gofile.io", gf, eng)},
@@ -756,6 +759,7 @@ func (a *App) hosterClients(eng hoster.Downloader) map[string]hosterClient {
 			onedrive.ResolverID:      {onedrive.Resolver{Client: od}, a.hosterBackend("OneDrive", "onedrive.live.com", od, eng)},
 			wetransfer.ResolverID:    {wetransfer.Resolver{Client: wt}, a.hosterBackend("WeTransfer", "wetransfer.com", wt, eng)},
 			swisstransfer.ResolverID: {swisstransfer.Resolver{Client: st}, a.hosterBackend("SwissTransfer", "swisstransfer.com", st, eng)},
+			yandexdisk.ResolverID:    {yandexdisk.Resolver{Client: yd}, a.hosterBackend("Yandex Disk", yandexdisk.Site, yd, eng)},
 		}
 	}
 	return a.hosters
@@ -766,7 +770,7 @@ var hosterClientIDs = map[string]bool{
 	pixeldrain.ResolverID: true, gofile.ResolverID: true, mediafire.ResolverID: true,
 	krakenfiles.ResolverID: true, workupload.ResolverID: true,
 	googledrive.ResolverID: true, dropbox.ResolverID: true, onedrive.ResolverID: true,
-	wetransfer.ResolverID: true, swisstransfer.ResolverID: true,
+	wetransfer.ResolverID: true, swisstransfer.ResolverID: true, yandexdisk.ResolverID: true,
 }
 
 // hosterClientID reports whether id is the resolver id of one of hosterClients.

@@ -474,8 +474,9 @@ have no such waits, so both go first. With **Allow free downloads** off, a
 
 ## When KnightLoader cannot use a login
 
-Rapidgator, Keep2Share, FileBoom, TezFiles, Nitroflare, filer.net, ddownload,
-KatFile, Clicknupload, FileSpace and Uploadrar logins stay with KnightLoader,
+Rapidgator, Keep2Share, FileBoom, TezFiles, Nitroflare, filer.net, Webshare,
+Alfafile, DepositFiles, IcerBox, ddownload, KatFile, Clicknupload, FileSpace
+and Uploadrar logins stay with KnightLoader,
 which signs in to these hosters itself, and JDownloader never sees them. If
 KnightLoader's own client cannot use one of them, because the hoster answers
 in a way the client does not understand or keeps failing three times in a row
@@ -770,6 +771,85 @@ client ranks below every debrid service and above JDownloader's free mode.
 FileFactory, Fikper and Upstore logins still go to JDownloader. FileFactory
 has no public API any more, Fikper's API did not answer while KnightLoader's
 client was being written, and Upstore has no API at all.
+
+## Webshare
+
+A `webshare.cz` link needs no JDownloader, with or without a login. Links
+written as `webshare.cz/#/file/…`, `webshare.cz/file/…` and the short form
+all work. KnightLoader asks Webshare's own API, the one its website runs on,
+so the link collector names every Webshare link with its size and whether it
+is still there as soon as it arrives.
+
+With your Webshare login saved under **Hoster accounts**, KnightLoader signs
+in itself, the same way Webshare's website does, and keeps the session, so a
+restart needs no new sign-in. The login stays with KnightLoader and is not
+handed to JDownloader. Its row shows the VIP time left, or the credits of an
+account without VIP, which Webshare also downloads at full speed. Without VIP
+or credits the login does not take the links.
+
+Without a login a Webshare link downloads for free through the same API, over
+one connection and at the speed Webshare gives free downloads. The free client
+ranks below every debrid service and above JDownloader's free mode. A file
+locked with a password fails with that reason, and a deleted file fails as
+gone.
+
+## Alfafile
+
+With your Alfafile premium login saved under **Hoster accounts**, an
+`alfafile.net/file/…` link needs no JDownloader. KnightLoader signs in through
+Alfafile's own API, asks it for the download link and fetches the file over up
+to five connections, as JDownloader does on a premium account. The login stays
+with KnightLoader and is not handed to JDownloader. Its row shows premium or
+free, when the plan runs out and how much traffic is left.
+
+The link collector names Alfafile links through Alfafile's own link checker,
+with or without a login, fifty links to a question.
+
+A download fails with a clear reason when Alfafile turns the login down, when
+the account has no premium, when its traffic does not cover the file and when
+the file is gone. Once the traffic has run out, Alfafile links go to the next
+backend on the priority card for an hour, and then the login is tried again.
+Alfafile's API serves premium accounts only, so free Alfafile links stay with
+JDownloader.
+
+## DepositFiles
+
+With your DepositFiles gold login saved under **Hoster accounts**, a
+DepositFiles link needs no JDownloader. Links under `dfiles.com`,
+`depositfiles.com`, `depositfiles.org` and `dfiles.eu` all work, and the login
+may be saved under any of them. KnightLoader signs in through DepositFiles'
+own API and asks it for the download link. The login stays
+with KnightLoader and is not handed to JDownloader. Its row shows whether the
+account has gold and when it runs out.
+
+DepositFiles asks for a Cloudflare Turnstile captcha at sign-in when it has
+seen several sign-ins from one address. The phone app or one of your captcha
+accounts can answer it. KnightLoader keeps the session for five hours, as
+JDownloader does, so the captcha comes up rarely.
+
+A download fails with a clear reason when DepositFiles turns the login down,
+when the account has no gold and when the file is gone. A file locked with a
+password fails with that reason. Free DepositFiles links stay with
+JDownloader, which also names them in the link collector.
+
+## IcerBox
+
+With your IcerBox premium login saved under **Hoster accounts**, an
+`icerbox.com` link needs no JDownloader. KnightLoader signs in through the API
+IcerBox's website runs on, asks it for a download ticket and fetches the file.
+The login stays with KnightLoader and is not handed to JDownloader. Its row
+shows premium or free, when the plan runs out and how much traffic is left for
+the day.
+
+The link collector names every IcerBox link with its size and whether it is
+still there, with or without a login.
+
+IcerBox asks for a reCAPTCHA at sign-in and sometimes before a download. The
+phone app or one of your captcha accounts can answer it. A download fails with
+a clear reason when IcerBox turns the login down, when the account has no
+premium, when its traffic does not cover the file and when the file is gone.
+IcerBox gives files to premium accounts only, so without a login an IcerBox
+link waits for a debrid service or for JDownloader.
 
 ## ddownload
 
@@ -1084,6 +1164,19 @@ sender allowed, fail as gone.
 
 A debrid service that carries SwissTransfer goes first. With **Allow free
 downloads** off, a SwissTransfer link waits for one.
+
+## Yandex Disk
+
+A Yandex Disk link (`disk.yandex.ru/d/…`, also on `disk.yandex.com`,
+`disk.yandex.net` and the short `yadi.sk`) needs no JDownloader. KnightLoader
+asks Yandex's public Disk API, which needs no login and shows none of the
+captchas the website does. A shared folder stages one task per file, and its
+subfolders become packages. The link collector names every file as it
+arrives, and a deleted share fails as gone.
+
+When Yandex says a file has been downloaded too often for the day, the task
+waits an hour and tries again. A debrid service that carries Yandex Disk goes
+first. With **Allow free downloads** off, a Yandex Disk link waits for one.
 
 ## Sonarr and Radarr
 

@@ -40,7 +40,7 @@ func (c *hostClaims) set(hosters, media map[string]bool) {
 // GET on a share link fetches the site's viewer.
 var cloudShares = map[string]bool{
 	"drive.google.com": true, "dropbox.com": true, "onedrive.live.com": true, "sharepoint.com": true,
-	"wetransfer.com": true, "swisstransfer.com": true,
+	"wetransfer.com": true, "swisstransfer.com": true, "disk.yandex.net": true,
 }
 
 // fileHoster reports whether host is a file hoster: one JD fetches ahead of a

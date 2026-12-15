@@ -419,6 +419,10 @@ const RESOLVER_NAMES = {
   keep2share: 'Keep2Share',
   nitroflare: 'Nitroflare',
   filer: 'filer.net',
+  webshare: 'Webshare',
+  alfafile: 'Alfafile',
+  depositfiles: 'DepositFiles',
+  icerbox: 'IcerBox',
   ddownload: 'ddownload',
   // The shared client of the hosters built on the XFileSharing script.
   xfs: 'XFileSharing',
@@ -435,6 +439,7 @@ const RESOLVER_NAMES = {
   swisstransfer: 'SwissTransfer',
   krakenfiles: 'Krakenfiles',
   workupload: 'Workupload',
+  yandexdisk: 'Yandex Disk',
   // The package is named after the shape it needs (list a tree, ask a size,
   // read from an offset), not after today's protocol list, so there is no one
   // obvious word. SFTP is the token to check for: it is one of the four this

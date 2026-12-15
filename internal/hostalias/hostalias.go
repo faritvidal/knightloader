@@ -97,6 +97,14 @@ var canonical = map[string]string{
 	"gofile.net": "gofile.io",
 	"mfi.re":     "mediafire.com",
 
+	"depositfiles.com": "dfiles.com",
+	"depositfiles.org": "dfiles.com",
+	"dfiles.eu":        "dfiles.com",
+
+	"disk.yandex.ru":  "disk.yandex.net",
+	"disk.yandex.com": "disk.yandex.net",
+	"yadi.sk":         "disk.yandex.net",
+
 	"docs.google.com":              "drive.google.com",
 	"drive.usercontent.google.com": "drive.google.com",
 	"1drv.ms":                      "onedrive.live.com",
