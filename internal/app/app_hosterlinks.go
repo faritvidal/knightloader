@@ -9,15 +9,19 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/resolver/gigapeta"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/gofile"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/icerbox"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/icloud"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/jumploads"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/keep2share"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/krakenfiles"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/mediafire"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/mega"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/mixdrop"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/nitroflare"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/onefichier"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/pixeldrain"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/rapidgator"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/sendspace"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/streamtape"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/turbobit"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/upstore"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/vikingfile"
@@ -37,6 +41,7 @@ var hosterLinks = func() []func(string) (string, bool) {
 		krakenfiles.Normalize, extmatrix.Normalize, vikingfile.Normalize, gigapeta.Normalize,
 		upstore.Normalize, webshare.Normalize, alfafile.Normalize, depositfiles.Normalize,
 		icerbox.Normalize, yandexdisk.Normalize, filefactory.Normalize, jumploads.Normalize,
+		mixdrop.Normalize, streamtape.Normalize, sendspace.Normalize, icloud.Normalize,
 		megaLink,
 	}
 	for _, h := range keep2share.Hosts {

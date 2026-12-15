@@ -35,6 +35,10 @@ var sameHosterFile = []struct {
 	{"vikingfile", "https://vikingfile.com/f/Ab3dE7xQ9z", "https://www.vikingfile.com/f/Ab3dE7xQ9z/Film.mkv"},
 	{"filefactory", "https://www.filefactory.com/file/0a1b2c3d4e5/Film.mkv", "https://filefactory.com/preview/0a1b2c3d4e5"},
 	{"jumploads", "https://www.jumploads.com/file/-9fwppXyKBx0R5IiBZtonA/Film.mkv", "https://goloady.com/file/-9fwppXyKBx0R5IiBZtonA"},
+	{"mixdrop", "https://mixdrop.ag/f/l7exmzplfqdoxqx", "https://mxdrop.click/e/l7exmzplfqdoxqx"},
+	{"streamtape", "https://streamtape.com/v/x9vek9lxJ4hDpZ/Film.mp4", "https://streamtape.cc/e/x9vek9lxJ4hDpZ"},
+	{"sendspace", "https://www.sendspace.com/file/v765gd", "http://sendspace.com/file/V765GD"},
+	{"icloud", "https://www.icloud.com/iclouddrive/013pnd8NLJa8Ax1c5tcXyPmyQ#Film", "https://icloud.com/iclouddrive/013pnd8NLJa8Ax1c5tcXyPmyQ"},
 }
 
 // The mirror policy is off, so neither name nor size can tell, only the

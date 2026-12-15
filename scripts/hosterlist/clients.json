@@ -355,6 +355,16 @@
       "captcha": true
     },
     {
+      "id": "icloud",
+      "name": "iCloud Drive",
+      "package": "icloud",
+      "domains": [
+        "icloud.com"
+      ],
+      "login": false,
+      "captcha": false
+    },
+    {
       "id": "isracloud",
       "name": "Isra.cloud",
       "package": "xfs",
@@ -447,6 +457,58 @@
       "captcha": false
     },
     {
+      "id": "mixdrop",
+      "name": "Mixdrop",
+      "package": "mixdrop",
+      "domains": [
+        "mixdrop.ag",
+        "m1xdrop.bz",
+        "m1xdrop.click",
+        "m1xdrop.com",
+        "m1xdrop.net",
+        "md3b0j6hj.com",
+        "mdbekjwqa.pw",
+        "mdfx9dc8n.net",
+        "mdy48tn97.com",
+        "mdzsmutpcvykb.net",
+        "miiiixdrop.net",
+        "miiixdrop.net",
+        "miixdrop.com",
+        "miixdrop.net",
+        "miixdrop.top",
+        "mixdroop.bz",
+        "mixdroop.co",
+        "mixdrop.bz",
+        "mixdrop.cfd",
+        "mixdrop.ch",
+        "mixdrop.club",
+        "mixdrop.co",
+        "mixdrop.cv",
+        "mixdrop.gl",
+        "mixdrop.is",
+        "mixdrop.ms",
+        "mixdrop.my",
+        "mixdrop.ps",
+        "mixdrop.si",
+        "mixdrop.sn",
+        "mixdrop.sx",
+        "mixdrop.to",
+        "mixdrop.top",
+        "mixdrop.vc",
+        "mixdrop.vip",
+        "mixdrop23.net",
+        "mixdrp.click",
+        "mixdrp.co",
+        "mixdrp.to",
+        "mxdrop.click",
+        "mxdrop.sx",
+        "mxdrop.to",
+        "mxdrop.top"
+      ],
+      "login": false,
+      "captcha": true
+    },
+    {
       "id": "modsbase",
       "name": "ModsBase",
       "package": "xfs",
@@ -535,6 +597,16 @@
       "captcha": true
     },
     {
+      "id": "sendspace",
+      "name": "Sendspace",
+      "package": "sendspace",
+      "domains": [
+        "sendspace.com"
+      ],
+      "login": false,
+      "captcha": false
+    },
+    {
       "id": "sharemods",
       "name": "ShareMods",
       "package": "xfs",
@@ -543,6 +615,34 @@
       ],
       "login": true,
       "captcha": true
+    },
+    {
+      "id": "streamtape",
+      "name": "Streamtape",
+      "package": "streamtape",
+      "domains": [
+        "streamtape.com",
+        "advtpe.com",
+        "shavetape.cash",
+        "strcloud.club",
+        "strcloud.in",
+        "strcloud.link",
+        "streamadblocker.xyz",
+        "streamta.pe",
+        "streamta.site",
+        "streamtape.cc",
+        "streamtape.net",
+        "streamtape.to",
+        "streamtape.xyz",
+        "strtape.cloud",
+        "strtape.tech",
+        "strtpe.link",
+        "tapeadvertisement.com",
+        "tpead.net",
+        "watchadsontape.com"
+      ],
+      "login": false,
+      "captcha": false
     },
     {
       "id": "subyshare",

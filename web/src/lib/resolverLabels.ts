@@ -71,6 +71,10 @@ const PRODUCT_NAMES: Record<string, string> = {
   swisstransfer: 'SwissTransfer',
   krakenfiles: 'Krakenfiles',
   workupload: 'Workupload',
+  mixdrop: 'Mixdrop',
+  streamtape: 'Streamtape',
+  sendspace: 'Sendspace',
+  icloud: 'iCloud Drive',
   sendnow: 'Send.now',
 };
 

@@ -1,0 +1,86 @@
+{
+  "results": [
+    {
+      "shortGUID": {
+        "value": "013pnd8NLJa8Ax1c5tcXyPmyQ",
+        "shouldFetchRootRecord": true
+      },
+      "containerIdentifier": "com.apple.clouddocs",
+      "environment": "production",
+      "databaseScope": "SHARED",
+      "zoneID": {
+        "zoneName": "com.apple.CloudDocs",
+        "ownerRecordName": "_0123456789abcdef0123456789abcdef",
+        "zoneType": "REGULAR_CUSTOM_ZONE"
+      },
+      "share": {
+        "recordName": "67DD72AE-0B39-4FA1-9777-8936FB0AEF9F",
+        "recordType": "cloudkit.share",
+        "fields": {
+          "cloudkit.title": {
+            "value": "Router setup walkthrough",
+            "type": "STRING"
+          }
+        }
+      },
+      "rootRecordName": "documentContent/67DD72AE-0B39-4FA1-9777-8936FB0AEF9F",
+      "rootRecord": {
+        "recordName": "documentContent/67DD72AE-0B39-4FA1-9777-8936FB0AEF9F",
+        "recordType": "content",
+        "fields": {
+          "extension": {
+            "value": "mp4",
+            "type": "STRING"
+          },
+          "basehash": {
+            "value": "vOFSTt8B7MZ1AKW0aZNPzqeZWCOVXlj/hFgxzFFG9E4=",
+            "type": "BYTES"
+          },
+          "size": {
+            "value": 75978578,
+            "type": "NUMBER_INT64"
+          },
+          "encryptedBasename": {
+            "value": "Um91dGVyIHNldHVwIHdhbGt0aHJvdWdo",
+            "type": "ENCRYPTED_BYTES"
+          },
+          "mtime": {
+            "value": 1724518353,
+            "type": "NUMBER_INT64"
+          },
+          "fileContent": {
+            "value": {
+              "fileChecksum": "Af9MC+yo2kqb3/Idi3LMqhNR7Nw8",
+              "size": 75978578,
+              "wrappingKey": "AAAAAAAAAAAAAAAAAAAAAA==",
+              "referenceChecksum": "ASOSc3nrbj4CBU1xi0hRqVbGhzgQ",
+              "downloadURL": "{SRV}/B/Af9MC-yo2kqb3_Idi3LMqhNR7Nw8ASOSc3nrbj4CBU1xi0hRqVbGhzgQ/${f}?o=AoU8ra6zhI56f&v=1&x=3&e=1797371697&ckc=com.apple.clouddocs&ckz=com.apple.CloudDocs&p=65"
+            },
+            "type": "ASSETID"
+          },
+          "publicSharingPermission": {
+            "value": 2,
+            "type": "NUMBER_INT64"
+          }
+        },
+        "zoneID": {
+          "zoneName": "com.apple.CloudDocs",
+          "ownerRecordName": "_0123456789abcdef0123456789abcdef",
+          "zoneType": "REGULAR_CUSTOM_ZONE"
+        }
+      },
+      "minimallyResolved": false,
+      "requireAppleLogin": false
+    },
+    {
+      "shortGUID": {
+        "value": "0ZkKpgouFpOW-DbEHvDSL2taQ",
+        "shouldFetchRootRecord": true
+      },
+      "reason": "Share not found",
+      "serverErrorCode": "NOT_FOUND",
+      "minimallyResolved": false,
+      "requireAppleLogin": false
+    }
+  ]
+}

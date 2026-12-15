@@ -1254,6 +1254,43 @@ A folder link goes to JDownloader, and so does a Jumploads login. A login
 there and a debrid service that carries Jumploads go first. With **Allow free
 downloads** off, a Jumploads link waits for one of them.
 
+## Mixdrop
+
+A Mixdrop link needs no JDownloader, in its file form (`mixdrop.ag/f/…`) and
+its embed form (`/e/…`), and on any of the many domains Mixdrop moves
+between, such as `mixdrop.co`, `mxdrop.to` or `m1xdrop.bz`. KnightLoader asks
+for every link at `mixdrop.ag`, which sends it on to wherever the site lives
+now. The link collector shows the name, the size and whether the file is
+still there.
+
+Before a download Mixdrop runs an invisible reCAPTCHA. It comes up in the
+captcha window and the phone app, and your captcha accounts can answer it
+too. The file then comes over one connection. A debrid service that carries Mixdrop goes first, and with
+**Allow free downloads** off a Mixdrop link waits for one.
+
+## Streamtape
+
+A Streamtape link (`streamtape.com/v/…` or `/e/…`, also on its other domains
+such as `streamtape.cc` or `strcloud.link`) needs no JDownloader. The link
+collector shows the video's name, its size and whether it is still there.
+Streamtape asks no captcha and no wait. Its page builds the download link in
+a script, and KnightLoader builds it the same way. A debrid service that
+carries Streamtape goes first, and with **Allow free downloads** off a
+Streamtape link waits for one.
+
+## Sendspace
+
+A `sendspace.com/file/…` link needs no JDownloader. The link collector shows
+the name, the size and whether the file is still there, and the download
+takes the link on the page's own button over one connection, with no captcha
+and no wait. When Sendspace says an address has had its free downloads for
+the day or the hour, the task waits as long as Sendspace says, with the
+reason on its row. A file locked with a password fails with that reason.
+
+A folder link goes to JDownloader, and so does a Sendspace login. A login
+there and a debrid service that carries Sendspace go first. With **Allow free
+downloads** off, a Sendspace link waits for one of them.
+
 ## Google Drive
 
 A Google Drive file link needs no JDownloader, in any of its forms:
@@ -1370,6 +1407,16 @@ arrives, and a deleted share fails as gone.
 When Yandex says a file has been downloaded too often for the day, the task
 waits an hour and tries again. A debrid service that carries Yandex Disk goes
 first. With **Allow free downloads** off, a Yandex Disk link waits for one.
+
+## iCloud Drive
+
+A file shared from iCloud Drive with a public link
+(`icloud.com/iclouddrive/…`) needs no JDownloader and no Apple account.
+KnightLoader asks iCloud the way its own web page does, for the file's name,
+its size and a download link. The link collector asks about a whole paste at
+once, and a share that has been taken back fails as gone. A shared folder
+fails with that reason, and photo links on `icloud.com` still go to
+JDownloader.
 
 ## Sonarr and Radarr
 
