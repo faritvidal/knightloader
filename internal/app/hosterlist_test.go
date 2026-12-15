@@ -15,6 +15,7 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/hostalias"
 	"github.com/junkerderprovinz/knightloader/internal/hoster"
 	"github.com/junkerderprovinz/knightloader/internal/resolver"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/xfs"
 )
 
 // hosterListFile is what scripts/hosterlist draws the README's logo grid and
@@ -23,6 +24,7 @@ const hosterListFile = "../../scripts/hosterlist/clients.json"
 
 type listedHoster struct {
 	ID      string   `json:"id"`
+	Name    string   `json:"name,omitempty"`
 	Package string   `json:"package"`
 	Domains []string `json:"domains"`
 	Login   bool     `json:"login"`
@@ -72,12 +74,21 @@ func TestTheHosterListNamesEveryClientAndService(t *testing.T) {
 		if be == nil {
 			t.Fatalf("%s has a resolver but no backend", id)
 		}
+		// The web interface names every backend. These are the names the code
+		// has, for a client the interface does not know yet.
+		var name string
+		if r, ok := res.(xfs.Resolver); ok {
+			name = r.Site.Name
+		} else if hb, ok := be.(*hoster.Backend); ok {
+			name = hb.Name
+		}
 		captcha := asksCaptchas(be)
 		if h := a.ownHosterFor(id); h != nil && h.free != nil {
 			captcha = captcha || asksCaptchas(h.free.be)
 		}
 		list.Hosters = append(list.Hosters, listedHoster{
 			ID:      id,
+			Name:    name,
 			Package: path.Base(reflect.TypeOf(res).PkgPath()),
 			Domains: domains,
 			Login:   ownLogin(domains[0]),

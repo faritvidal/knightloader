@@ -21,6 +21,7 @@
     },
     {
       "id": "clicknupload",
+      "name": "Clicknupload",
       "package": "xfs",
       "domains": [
         "clicknupload.click",
@@ -56,6 +57,7 @@
     },
     {
       "id": "ddownload",
+      "name": "ddownload",
       "package": "xfs",
       "domains": [
         "ddownload.com",
@@ -66,6 +68,7 @@
     },
     {
       "id": "dropbox",
+      "name": "Dropbox",
       "package": "dropbox",
       "domains": [
         "dropbox.com",
@@ -95,6 +98,7 @@
     },
     {
       "id": "filespace",
+      "name": "FileSpace",
       "package": "xfs",
       "domains": [
         "filespace.com",
@@ -105,6 +109,7 @@
     },
     {
       "id": "gofile",
+      "name": "Gofile",
       "package": "gofile",
       "domains": [
         "gofile.io",
@@ -115,6 +120,7 @@
     },
     {
       "id": "googledrive",
+      "name": "Google Drive",
       "package": "googledrive",
       "domains": [
         "drive.google.com",
@@ -126,6 +132,7 @@
     },
     {
       "id": "katfile",
+      "name": "KatFile",
       "package": "xfs",
       "domains": [
         "katfile.com",
@@ -155,6 +162,7 @@
     },
     {
       "id": "krakenfiles",
+      "name": "Krakenfiles",
       "package": "krakenfiles",
       "domains": [
         "krakenfiles.com"
@@ -164,6 +172,7 @@
     },
     {
       "id": "mediafire",
+      "name": "Mediafire",
       "package": "mediafire",
       "domains": [
         "mediafire.com",
@@ -195,6 +204,7 @@
     },
     {
       "id": "onedrive",
+      "name": "OneDrive",
       "package": "onedrive",
       "domains": [
         "onedrive.live.com",
@@ -206,6 +216,7 @@
     },
     {
       "id": "pixeldrain",
+      "name": "Pixeldrain",
       "package": "pixeldrain",
       "domains": [
         "pixeldrain.com",
@@ -232,6 +243,7 @@
     },
     {
       "id": "sendnow",
+      "name": "Send.now",
       "package": "xfs",
       "domains": [
         "send.now",
@@ -248,6 +260,7 @@
     },
     {
       "id": "swisstransfer",
+      "name": "SwissTransfer",
       "package": "swisstransfer",
       "domains": [
         "swisstransfer.com"
@@ -267,6 +280,7 @@
     },
     {
       "id": "uploadrar",
+      "name": "Uploadrar",
       "package": "xfs",
       "domains": [
         "uploadrar.com",
@@ -278,6 +292,7 @@
     },
     {
       "id": "wetransfer",
+      "name": "WeTransfer",
       "package": "wetransfer",
       "domains": [
         "wetransfer.com",
@@ -289,6 +304,7 @@
     },
     {
       "id": "workupload",
+      "name": "Workupload",
       "package": "workupload",
       "domains": [
         "workupload.com"

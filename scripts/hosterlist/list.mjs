@@ -1,7 +1,8 @@
 // The hoster list as the README's logo grid and the manual's hoster page show
 // it: clients.json, which a test in internal/app writes from the running
 // app's own clients and the accounts catalogue, with each entry's name and
-// logo from the web interface. Nothing here needs a font, so
+// logo from the web interface. A client the interface does not name yet keeps
+// the name its code gives it. Nothing here needs a font, so
 // check-docs-claims.mjs can import it.
 
 import { createHash } from 'node:crypto';
@@ -86,8 +87,8 @@ export function load() {
   const rest = restOf();
   const missing = [];
   const hosters = clients.hosters.map((h) => {
-    const name = names.get(h.id);
-    if (!name) missing.push(`hoster client "${h.id}" has no name in PRODUCT_NAMES of web/src/lib/resolverLabels.ts`);
+    const name = names.get(h.id) ?? h.name;
+    if (!name) missing.push(`hoster client "${h.id}" has no name, neither in the code nor in PRODUCT_NAMES of web/src/lib/resolverLabels.ts`);
     return { ...h, name: name ?? h.id, logo: logoFor(h.id, h.domains, marks, rest) };
   });
   const debrid = clients.debrid.map((d) => ({ ...d, logo: logoFor(d.id, [d.site], marks, rest) }));
