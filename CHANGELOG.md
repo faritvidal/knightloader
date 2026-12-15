@@ -36,6 +36,23 @@ release is a fixed download. Once a release is out and is the newest one,
 `stores.yml` sends the extension to the Chrome Web Store, Edge Add-ons and
 Firefox Add-ons and the app to Google Play, each only when it changed.
 
+## [3.1.5] - 2026-12-15
+
+### Added
+
+- **Click'n'Load in the Android app.** Switch it on in the settings and the app listens on the phone's own port 9666, so a site's Click'n'Load button works in the phone's browser. Since any page can post to that port, the links wait in a notification, and a tap opens the share screen to pick the instance. Archive passwords the site sent go along with them. The first time, the browser may ask whether the site may reach other apps on the device, and nothing arrives until you allow it.
+
+### Design
+
+- **Pictures for the phone app's empty screens.** Connections, captchas, subscriptions, downloads, the link collector, a search without results and a group with no other instance each show their own picture, the same ones the web interface draws. On narrow screens the buttons under them sit in the middle.
+- **The device name field says what it is.** In the phone settings a "Device name" label stands above the field, which only showed the phone's model as a placeholder before.
+
+### Fixed
+
+- **Click'n'Load from sites that send extra headers.** hide.cx sends its links with an X-Referer header, and the browser dropped the request before it reached the listener, on the server and on the phone alike.
+- **A VPN that was disconnected stays disconnected in the status.** The lookup of the exit address and the port forwarding kept running for a moment after a disconnect, so the status could show an exit address or a forwarded port again.
+- **The ArrowLoop mark is complete.** The job of the After download station that runs ArrowLoop showed its logo without the fletching at both ends of the arrow.
+
 ## [3.1.4] - 2026-12-14
 
 ### Added

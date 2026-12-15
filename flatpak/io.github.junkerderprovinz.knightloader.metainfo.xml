@@ -79,6 +79,11 @@
   <content_rating type="oars-1.1"/>
 
   <releases>
+    <release version="3.1.5" date="2026-12-15">
+      <description>
+        <p>Click'n'Load works in the Android app, the phone app's empty screens get their pictures, and a disconnected VPN no longer shows an old exit address.</p>
+      </description>
+    </release>
     <release version="3.1.4" date="2026-12-14">
       <description>
         <p>Searches Usenet indexers, opens Filecrypt and Keeplinks folders without JDownloader, imports and exports feeds as OPML, and can lock the desktop app with a master password.</p>
