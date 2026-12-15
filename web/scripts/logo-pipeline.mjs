@@ -9,11 +9,12 @@ export const SIZE = 64;
 
 const FIT = { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } };
 
-// An SVG drawn at its own size is upscaled from a few pixels otherwise.
-async function draw(sharp, input) {
+// An SVG drawn at its own size is upscaled from a few pixels otherwise. A
+// wordmark is as high as a symbol and up to four times as wide.
+async function draw(sharp, input, wordmark = false) {
   const meta = await sharp(input).metadata();
   const density = meta.format === 'svg' ? Math.max(72, (72 * SIZE * 2) / Math.min(meta.width, meta.height)) : undefined;
-  return pixels(sharp(input, { density }).resize(SIZE, SIZE, FIT));
+  return pixels(sharp(input, { density }).resize(wordmark ? SIZE * 4 : SIZE, SIZE, FIT));
 }
 
 async function pixels(image) {
@@ -34,8 +35,8 @@ export const encode = (sharp, px) =>
  * false keeps a plate that belongs to the mark. `image` tells two files that
  * draw the same picture.
  */
-export async function prepare(sharp, input, { disc = false, lift = true } = {}) {
-  const drawn = await draw(sharp, input);
+export async function prepare(sharp, input, { disc = false, lift = true, wordmark = false } = {}) {
+  const drawn = await draw(sharp, input, wordmark);
   const lifted = lift ? withoutPlate(drawn, disc) : null;
   const plain = lifted
     ? await pixels(sharp(await fromPixels(sharp, lifted).png().toBuffer()).trim({ threshold: 0 }).resize(SIZE, SIZE, FIT))
@@ -54,8 +55,8 @@ export async function prepare(sharp, input, { disc = false, lift = true } = {}) 
  * litMask reads a hand-drawn picture of a lit tile, its parts cut out in the
  * tile's own colour, into the mask the page shows in the ink.
  */
-export async function litMask(sharp, input, tile, ink) {
-  const px = await draw(sharp, input);
+export async function litMask(sharp, input, tile, ink, wordmark = false) {
+  const px = await draw(sharp, input, wordmark);
   const [t, k] = [rgbOf(tile), rgbOf(ink)];
   const span = Math.hypot(k[0] - t[0], k[1] - t[1], k[2] - t[2]);
   for (let i = 0; i < px.data.length; i += 4) {
@@ -71,5 +72,7 @@ export function entry(info) {
   const fields = [`tile: '${info.tile}'`, `ink: '${info.ink}'`];
   if (info.rest) fields.push(`rest: '${info.rest}'`);
   if (info.lit) fields.push('lit: true');
+  if (info.wordmark) fields.push('wordmark: true');
+  if (info.overCatalog) fields.push('overCatalog: true');
   return `{ ${fields.join(', ')} }`;
 }

@@ -174,6 +174,13 @@ it('draws a hoster from its bundled logo without asking the instance', () => {
   expect(fetch).not.toHaveBeenCalled();
 });
 
+it('draws a bundled wordmark four times as wide as it is high', () => {
+  act(() => root.render(<HosterIcon host="jumploads.com" size={25} />));
+  const logo = host.querySelector<HTMLElement>('.glim-logo');
+  expect(logo?.classList.contains('glim-logo--wordmark')).toBe(true);
+  expect([logo?.style.width, logo?.style.height]).toEqual(['100px', '25px']);
+});
+
 it('takes a bundled logo from the domain above when the subdomain has none', () => {
   expect(serviceMark('hdmusic.takefile.link')?.src).toBe(serviceMark('takefile.link')?.src);
   expect(serviceMark('files.takefile.link')?.src).not.toBe(serviceMark('takefile.link')?.src);
@@ -253,7 +260,7 @@ it('keeps asking while a long queue of icons drains on the instance', async () =
 it('asks less often the longer an icon takes and gives up in the end', async () => {
   vi.useFakeTimers();
   const fetch = answers(202);
-  act(() => root.render(<HosterIcon host="depositfiles.com" />));
+  act(() => root.render(<HosterIcon host="mexa.sh" />));
   await settle();
 
   await wait(60_000);
@@ -264,7 +271,7 @@ it('asks less often the longer an icon takes and gives up in the end', async () 
   await wait(RETRY_GIVE_UP_MS);
   expect(fetch).toHaveBeenCalledTimes(asked);
   expect(img()).toBeNull();
-  expect(host.textContent).toBe('d');
+  expect(host.textContent).toBe('m');
 });
 
 it('asks again after the instance did not answer at all', async () => {

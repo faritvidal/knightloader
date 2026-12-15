@@ -9,6 +9,7 @@ import { useT } from '../lib/i18n';
 import { IconPower } from '../lib/icons';
 import { ConnectionRow, type ConnectionAction } from './ConnectionRow';
 import { HosterIcon, hostPaint, type Paint } from './HosterIcon';
+import { ownLogo } from './OwnLogos';
 import { ProgressBar } from './ProgressBar';
 import { useTooltip } from './ui';
 
@@ -37,9 +38,9 @@ export interface AccountTraffic {
 
 /**
  * ServiceConnection is a ConnectionRow for a service known by its host: the
- * catalog's mark where GlimStone has one, else the logo HosterIcon finds for
- * the host, lit in the colours read from it, or `glyph` on the accent for a
- * service with neither.
+ * catalog's mark where GlimStone has one and KnightLoader's own picture does
+ * not stand in for it, else the logo HosterIcon finds for the host, lit in the
+ * colours read from it, or `glyph` on the accent for a service with neither.
  */
 export function ServiceConnection({
   catalogMark,
@@ -48,9 +49,17 @@ export function ServiceConnection({
   ...row
 }: Omit<ComponentProps<typeof ConnectionRow>, 'mark' | 'paint'> & { catalogMark?: TileMark; host: string; glyph?: ReactNode }) {
   const [read, setRead] = useState<Paint>();
-  if (catalogMark) return <ConnectionRow mark={catalogMark} {...row} />;
-  if (glyph) return <ConnectionRow mark={glyph} {...row} />;
-  return <ConnectionRow mark={<HosterIcon host={host} size={40} lit onPaint={setRead} />} paint={read ?? hostPaint(host)} {...row} />;
+  const own = ownLogo(host);
+  if (catalogMark && !own?.info.overCatalog) return <ConnectionRow mark={catalogMark} {...row} />;
+  if (glyph && !own) return <ConnectionRow mark={glyph} {...row} />;
+  return (
+    <ConnectionRow
+      mark={<HosterIcon host={host} size={40} lit onPaint={setRead} />}
+      wordmark={own?.info.wordmark}
+      paint={read ?? hostPaint(host)}
+      {...row}
+    />
+  );
 }
 
 /** ConnectionList holds one card's rows, named after the card. */
