@@ -5,8 +5,8 @@
 // are briefly down.
 //
 // The logos in public/hosters are rebuilt with scripts/gen-hoster-logos.mjs,
-// from the hoster logos collected from the sites and the captcha and debrid
-// services' marks kept by hand in assets/marks.
+// from the hoster logos collected from the sites and the marks kept by hand
+// in assets/marks.
 import { withBase } from './basePath';
 import { HOSTER_LOGOS } from './hosterLogos';
 import type { LogoTile } from './logoTile';

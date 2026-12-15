@@ -56,8 +56,8 @@ describe('the logos KnightLoader keeps until GlimStone carries them', () => {
   });
 
   it('leaves a service with neither a mark nor a bundled picture to the glyph', () => {
-    expect(ownTile(undefined, 'https://proleech.link/v2/jdownloader')).toBeUndefined();
-    expect(hasOwnLogo('https://proleech.link/v2/jdownloader')).toBe(false);
+    expect(ownTile(undefined, 'https://mydebrid.com/account')).toBeUndefined();
+    expect(hasOwnLogo('https://mydebrid.com/account')).toBe(false);
     expect(hasOwnLogo('https://linksnappy.com/myaccount')).toBe(true);
   });
 
