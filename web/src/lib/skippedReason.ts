@@ -31,6 +31,7 @@ const BY_CODE: Record<string, TranslationKey> = {
   protectorCaptcha: 'skipped.reason.protectorCaptcha',
   protectorEmpty: 'skipped.reason.protectorEmpty',
   protectorUnreadable: 'skipped.reason.protectorUnreadable',
+  protectorNoBrowser: 'skipped.reason.protectorNoBrowser',
 };
 
 // The kinds with one sentence each, which quote the tool's own words.

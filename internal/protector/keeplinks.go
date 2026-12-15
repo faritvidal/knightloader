@@ -49,9 +49,19 @@ func (keeplinks) match(u *url.URL) bool {
 // and a few rounds of captcha and password.
 const maxKeeplinksForms = 6
 
-func (keeplinks) open(ctx context.Context, s *session, u *url.URL, _ string) (Folder, error) {
+// klStart is the address a Keeplinks page is opened at, whichever of the
+// site's domains it was shared under.
+func klStart(u *url.URL) string {
 	start := url.URL{Scheme: "https", Host: "www.keeplinks.org", Path: u.Path}
-	p, err := s.get(ctx, start.String())
+	return start.String()
+}
+
+func klOwn(u *url.URL) bool {
+	return keeplinksHosts[strings.TrimPrefix(strings.ToLower(u.Hostname()), "www.")]
+}
+
+func (keeplinks) open(ctx context.Context, s *session, u *url.URL, _ string) (Folder, error) {
+	p, err := s.get(ctx, klStart(u))
 	if err != nil {
 		return Folder{}, err
 	}
@@ -103,11 +113,41 @@ func (keeplinks) open(ctx context.Context, s *session, u *url.URL, _ string) (Fo
 		}
 		return f, ErrCaptcha
 	}
-	if host := strings.TrimPrefix(strings.ToLower(p.url.Hostname()), "www."); !keeplinksHosts[host] {
-		f.Links = []string{p.url.String()}
+	got, err := klFolder(p.url, p.body)
+	got.Password = f.Password
+	return got, err
+}
+
+// browse reads the page from the browser once the person got past what it
+// asks, which ends on the list of links or, for a single link, at the
+// hoster.
+func (keeplinks) browse(ctx context.Context, s *session, u *url.URL) (Folder, error) {
+	ready := func(at *url.URL, html string) bool {
+		if !klOwn(at) || klOffline.MatchString(html) {
+			return true
+		}
+		body := klComment.ReplaceAllString(html, "")
+		return klLink.MatchString(body) || klBox.MatchString(body)
+	}
+	b, done, err := s.o.Browse(ctx, s.host, klStart(u), ready)
+	if err != nil {
+		return Folder{}, err
+	}
+	defer done()
+	if klOwn(b.URL) && klOffline.MatchString(b.HTML) {
+		return Folder{}, ErrOffline
+	}
+	return klFolder(b.URL, b.HTML)
+}
+
+// klFolder reads the links off the page Keeplinks ended on at.
+func klFolder(at *url.URL, html string) (Folder, error) {
+	var f Folder
+	if !klOwn(at) {
+		f.Links = []string{at.String()}
 		return f, nil
 	}
-	body := klComment.ReplaceAllString(p.body, "")
+	body := klComment.ReplaceAllString(html, "")
 	if m := klTitle.FindStringSubmatch(body); m != nil {
 		f.Title = text(m[1])
 	}

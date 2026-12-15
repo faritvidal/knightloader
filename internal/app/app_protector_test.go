@@ -95,15 +95,79 @@ func TestABatchNamesTheProtectorPagesItOpensInTheBackground(t *testing.T) {
 	waitFor(t, "the links behind the page", func() bool { return len(a.Tasks()) == 2 })
 }
 
-func TestAnUnreadableProtectorPageWithoutJDIsListedAsNotAdded(t *testing.T) {
+func TestAProtectorPageThatNeedsABrowserWithoutOneIsListedAsNotAdded(t *testing.T) {
 	a := newCrawlApp(t, false)
+	j := &protectorJD{got: make(chan string, 1)}
+	a.bmu.Lock()
+	a.jd = j
+	a.bmu.Unlock()
 	withProtector(a, siteAt{err: httpx.ErrBrowserCheck})
 
 	page := "https://filecrypt.cc/Container/ABCDEF1234.html"
 	a.AddLinks([]string{page}, "")
 	waitFor(t, "the page to be given up on", func() bool { return len(a.SkippedLinks()) == 1 })
 	s := a.SkippedLinks()[0]
-	if s.Kind != "protector" || s.Code != "protectorUnreadable" || s.Params["host"] != "filecrypt.cc" {
+	if s.Kind != "protector" || s.Code != "protectorNoBrowser" || s.Params["host"] != "filecrypt.cc" {
+		t.Errorf("skipped = %+v", s)
+	}
+	select {
+	case got := <-j.got:
+		t.Errorf("JD was given %q", got)
+	default:
+	}
+}
+
+// browsedProtector is withProtector with a sign-in browser in which the
+// person brings every page up as shown, at the address it was asked for.
+func browsedProtector(t *testing.T, a *App, rt http.RoundTripper, shown string) {
+	t.Helper()
+	browseQuickly(t)
+	withProtector(a, rt)
+	a.protectors.Browse = func(ctx context.Context, host, raw string, ready func(*url.URL, string) bool) (protector.Browsed, func(), error) {
+		w := &fakeWindow{}
+		w.show(raw + "\n" + shown)
+		return a.browsePage(ctx, w, host, raw, ready)
+	}
+}
+
+func TestAPageBehindABrowserCheckIsStagedFromTheSignInBrowser(t *testing.T) {
+	a := newCrawlApp(t, false)
+	browsedProtector(t, a, siteAt{err: httpx.ErrBrowserCheck}, keeplinksPage)
+
+	a.AddLinks([]string{"https://www.keeplinks.org/p16/5f1c2a3b4d5e6"}, "")
+	waitFor(t, "the links the browser showed", func() bool { return len(a.Tasks()) == 2 })
+}
+
+const singleLinksFolder = `<h2>Example Folder</h2><button onclick="openLink('a1b2c3', this);">Download</button>`
+
+func TestAPageTheBrowserShowsButKnightLoaderCannotReadGoesToJD(t *testing.T) {
+	a := newCrawlApp(t, false)
+	j := &protectorJD{got: make(chan string, 1)}
+	a.bmu.Lock()
+	a.jd = j
+	a.bmu.Unlock()
+	browsedProtector(t, a, siteAt{err: httpx.ErrBrowserCheck}, singleLinksFolder)
+
+	page := "https://filecrypt.cc/Container/ABCDEF1234.html"
+	a.AddLinks([]string{page}, "")
+	select {
+	case got := <-j.got:
+		if got != page {
+			t.Errorf("JD was given %q, want the page", got)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatalf("the page never reached JD, not added: %+v", a.SkippedLinks())
+	}
+	waitFor(t, "JD's links", func() bool { return len(a.Tasks()) == 1 })
+}
+
+func TestAPageTheBrowserShowsButKnightLoaderCannotReadIsListedWithoutJD(t *testing.T) {
+	a := newCrawlApp(t, false)
+	browsedProtector(t, a, siteAt{err: httpx.ErrBrowserCheck}, singleLinksFolder)
+
+	a.AddLinks([]string{"https://filecrypt.cc/Container/ABCDEF1234.html"}, "")
+	waitFor(t, "the page to be given up on", func() bool { return len(a.SkippedLinks()) == 1 })
+	if s := a.SkippedLinks()[0]; s.Code != "protectorUnreadable" || strings.Contains(s.Reason, "JDownloader") {
 		t.Errorf("skipped = %+v", s)
 	}
 }
@@ -118,30 +182,6 @@ type protectorJD struct {
 func (j *protectorJD) AddContainer(_ context.Context, raw, _ string, _ time.Duration) ([]resolver.Result, error) {
 	j.got <- raw
 	return []resolver.Result{{DirectURL: "https://example.com/files/from-jd.rar", Name: "from-jd.rar"}}, nil
-}
-
-func TestAnUnreadableProtectorPageGoesToJD(t *testing.T) {
-	a := newCrawlApp(t, false)
-	j := &protectorJD{got: make(chan string, 1)}
-	a.bmu.Lock()
-	a.jd = j
-	a.bmu.Unlock()
-	withProtector(a, siteAt{err: httpx.ErrBrowserCheck})
-
-	page := "https://filecrypt.cc/Container/ABCDEF1234.html"
-	a.AddLinks([]string{page}, "")
-	select {
-	case got := <-j.got:
-		if got != page {
-			t.Errorf("JD was given %q, want the page", got)
-		}
-	case <-time.After(5 * time.Second):
-		t.Fatal("the page never reached JD")
-	}
-	waitFor(t, "JD's links", func() bool { return len(a.Tasks()) == 1 })
-	if n := len(a.SkippedLinks()); n != 0 {
-		t.Errorf("%d links listed as not added", n)
-	}
 }
 
 func TestAProtectorPageKnightLoaderCannotReachGoesToJD(t *testing.T) {
@@ -277,7 +317,7 @@ func TestAPageBehindABrowserCheckIsReadOnceThePersonBroughtItUp(t *testing.T) {
 	}
 	got := make(chan result, 1)
 	go func() {
-		b, done, err := a.browsePage(context.Background(), w, "Filecrypt", raw, func(html string) bool {
+		b, done, err := a.browsePage(context.Background(), w, "Filecrypt", raw, func(_ *url.URL, html string) bool {
 			return strings.Contains(html, "DownloadDLC")
 		})
 		got <- result{b, done, err}
@@ -323,7 +363,7 @@ func TestSkippingTheBrowserPromptGivesUpOnThePage(t *testing.T) {
 	got := make(chan error, 1)
 	go func() {
 		_, _, err := a.browsePage(context.Background(), &fakeWindow{}, "Filecrypt", "https://filecrypt.cc/Container/ABCDEF1234.html",
-			func(string) bool { return true })
+			func(*url.URL, string) bool { return true })
 		got <- err
 	}()
 	c := browserPrompt(t, a)
@@ -335,11 +375,11 @@ func TestSkippingTheBrowserPromptGivesUpOnThePage(t *testing.T) {
 	}
 }
 
-func TestWithoutASignInBrowserThePageIsHandedOver(t *testing.T) {
+func TestWithoutASignInBrowserThePageFailsWithoutOne(t *testing.T) {
 	a := newCrawlApp(t, false)
 	_, _, err := a.browsePage(context.Background(), &fakeWindow{none: true}, "Filecrypt", "https://filecrypt.cc/Container/ABCDEF1234.html",
-		func(string) bool { return true })
-	if !errors.Is(err, protector.ErrHandOver) {
+		func(*url.URL, string) bool { return true })
+	if !errors.Is(err, protector.ErrNoBrowser) {
 		t.Errorf("err = %v", err)
 	}
 }

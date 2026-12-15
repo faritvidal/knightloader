@@ -13,7 +13,6 @@ import (
 
 	"github.com/junkerderprovinz/knightloader/internal/cnl"
 	"github.com/junkerderprovinz/knightloader/internal/hoster"
-	"github.com/junkerderprovinz/knightloader/internal/httpx"
 )
 
 // filecrypt reads a Filecrypt folder. Past its password and captcha the page
@@ -56,16 +55,18 @@ const maxCaptchaTries = 3
 // maxLinks caps the single links fetched from one folder.
 const maxLinks = 200
 
-func (filecrypt) open(ctx context.Context, s *session, u *url.URL, _ string) (Folder, error) {
+// fcPage is the folder's own address for u.
+func fcPage(u *url.URL) string {
 	page := *u
 	if !strings.HasSuffix(page.Path, ".html") {
 		page.Path += ".html"
 	}
 	page.RawQuery = ""
-	p, err := s.get(ctx, page.String())
-	if errors.Is(err, httpx.ErrBrowserCheck) && s.o.Browse != nil {
-		return fcBrowse(ctx, s, page.String())
-	}
+	return page.String()
+}
+
+func (filecrypt) open(ctx context.Context, s *session, u *url.URL, _ string) (Folder, error) {
+	p, err := s.get(ctx, fcPage(u))
 	if err != nil {
 		return Folder{}, err
 	}
@@ -331,17 +332,17 @@ func fcFollow(ctx context.Context, s *session, base *url.URL, id string) (string
 	return "", nil
 }
 
-// fcBrowse has the person bring the folder up in a browser, past the browser
-// check and whatever the folder asks, and reads the links from what that
-// browser shows. Single links are left to the JDownloader backend, since
-// their redirects cannot be read from inside a page.
-func fcBrowse(ctx context.Context, s *session, raw string) (Folder, error) {
+// browse reads the folder from what the browser shows once the person got
+// past the browser check and whatever the folder asks. A folder that offers
+// its links one by one is handed over, since their redirects cannot be read
+// from inside a page.
+func (filecrypt) browse(ctx context.Context, s *session, u *url.URL) (Folder, error) {
 	gone := func(html string) bool { return fcNotFound.MatchString(html) || fcEmpty.MatchString(html) }
-	ready := func(html string) bool {
+	ready := func(_ *url.URL, html string) bool {
 		_, ok := fcClickNLoad(html)
-		return ok || fcDLC.MatchString(html) || gone(html)
+		return ok || fcDLC.MatchString(html) || fcLink.MatchString(html) || gone(html)
 	}
-	b, done, err := s.o.Browse(ctx, s.host, raw, ready)
+	b, done, err := s.o.Browse(ctx, s.host, fcPage(u), ready)
 	if err != nil {
 		return Folder{}, err
 	}
@@ -358,11 +359,11 @@ func fcBrowse(ctx context.Context, s *session, raw string) (Folder, error) {
 	if m == nil || s.o.OpenDLC == nil {
 		return f, fmt.Errorf("%w: the folder offers neither Click'n'Load nor a DLC KnightLoader can open", ErrHandOver)
 	}
-	u, err := b.URL.Parse("/DLC/" + url.PathEscape(m[1]) + ".dlc")
+	dlc, err := b.URL.Parse("/DLC/" + url.PathEscape(m[1]) + ".dlc")
 	if err != nil {
 		return f, err
 	}
-	data, err := b.Fetch(ctx, u.String())
+	data, err := b.Fetch(ctx, dlc.String())
 	if err != nil {
 		return f, fmt.Errorf("%w: %w", ErrHandOver, err)
 	}

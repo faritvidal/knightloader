@@ -23,14 +23,18 @@ import (
 
 // The ways an Open ends without links.
 var (
-	// ErrHandOver is a page this package cannot read: a browser check in
-	// front of it, a captcha KnightLoader cannot show, or a layout it does
-	// not know. The JDownloader backend may still open it.
+	// ErrHandOver is a page this package cannot read, even from a browser
+	// a person brought it up in.
 	ErrHandOver = errors.New("protector: the page cannot be read here")
-	ErrOffline  = errors.New("protector: the folder is gone")
-	ErrPassword = errors.New("protector: no password opened the folder")
-	ErrCaptcha  = errors.New("protector: the captcha was not answered")
-	ErrEmpty    = errors.New("protector: the folder holds no links")
+	// ErrNoBrowser is a page only a browser gets through, a browser check,
+	// a captcha only the site's own page shows or a layout this package does
+	// not know, with no browser to show it in. It wraps what stopped the
+	// plain read.
+	ErrNoBrowser = errors.New("protector: the page needs a browser, and there is none")
+	ErrOffline   = errors.New("protector: the folder is gone")
+	ErrPassword  = errors.New("protector: no password opened the folder")
+	ErrCaptcha   = errors.New("protector: the captcha was not answered")
+	ErrEmpty     = errors.New("protector: the folder holds no links")
 )
 
 // Folder is what a protected page opened into.
@@ -67,9 +71,9 @@ type Opener struct {
 	OpenDLC func(ctx context.Context, data []byte) ([]string, error)
 	// Pause is the wait between two requests for single links.
 	Pause time.Duration
-	// Browse shows a page the site keeps behind a browser check in a browser
+	// Browse shows a page the plain read did not get through in a browser
 	// the person works through by hand, and returns it once ready says it
-	// shows the links. Nil hands such a page over.
+	// shows the links. Nil fails such a page with ErrNoBrowser.
 	Browse Browser
 
 	mu sync.Mutex
@@ -90,7 +94,7 @@ func DefaultClient() *http.Client {
 
 // Browser brings up raw for a person in a real browser and returns the page
 // once ready accepts its markup. done ends the visit.
-type Browser func(ctx context.Context, host, raw string, ready func(html string) bool) (b Browsed, done func(), err error)
+type Browser func(ctx context.Context, host, raw string, ready func(at *url.URL, html string) bool) (b Browsed, done func(), err error)
 
 // Browsed is a page a person brought up in a browser.
 type Browsed struct {
@@ -103,6 +107,8 @@ type Browsed struct {
 type site interface {
 	match(u *url.URL) bool
 	open(ctx context.Context, s *session, u *url.URL, password string) (Folder, error)
+	// browse reads the page from the browser the person brought it up in.
+	browse(ctx context.Context, s *session, u *url.URL) (Folder, error)
 }
 
 var sites = []site{filecrypt{}, keeplinks{}}
@@ -167,11 +173,24 @@ func (o *Opener) Open(ctx context.Context, raw, password string) (Folder, error)
 	ses := &session{o: o, hc: &hc, stay: &stay, host: Host(raw)}
 	ses.pw = passwords{given: password, ses: ses}
 	f, err := s.open(ctx, ses, u, password)
-	if errors.Is(err, httpx.ErrBrowserCheck) {
-		err = fmt.Errorf("%w: %w", ErrHandOver, err)
+	if errors.Is(err, ErrHandOver) || errors.Is(err, httpx.ErrBrowserCheck) {
+		f, err = ses.browse(ctx, s, u, err)
 	}
 	if err == nil && len(f.Links) == 0 {
 		err = ErrEmpty
+	}
+	return f, err
+}
+
+// browse has the person bring the page up in a browser, past whatever
+// stopped the plain read.
+func (s *session) browse(ctx context.Context, st site, u *url.URL, stopped error) (Folder, error) {
+	if s.o.Browse == nil {
+		return Folder{}, fmt.Errorf("%w: %w", ErrNoBrowser, stopped)
+	}
+	f, err := st.browse(ctx, s, u)
+	if errors.Is(err, ErrNoBrowser) {
+		err = fmt.Errorf("%w: %w", err, stopped)
 	}
 	return f, err
 }
