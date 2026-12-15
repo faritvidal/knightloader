@@ -260,9 +260,11 @@ Reconnect, captcha accounts, programs on events and the rest are listed area by 
 
 KnightLoader downloads from these hosters with clients of its own and unlocks links through these debrid services, and a link to any other hoster goes to a debrid service that carries it or to the headless JDownloader.
 
-<p align="center">
-  <picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/hosterlist/hosters-dark.svg"><img src=".github/assets/hosterlist/hosters.svg" alt="Logos of the supported hosters and debrid services" width="100%"></picture>
-</p>
+<!-- hoster-list: written by scripts/hosterlist/gen.mjs -->
+**Hosters:** 1fichier, Clicknupload, ddownload, Dropbox, FileBoom, filer.net, FileSpace, Gofile, Google Drive, KatFile, Keep2Share, Krakenfiles, Mediafire, MEGA, Nitroflare, OneDrive, Pixeldrain, Rapidgator, Send.now, SwissTransfer, TezFiles, Uploadrar, WeTransfer, Workupload
+
+**Debrid services:** AllDebrid, BestDebrid, CocoLeech, CoolDebrid, Debrid-Link, DebridItalia, Deepbrid, FakirDebrid, Linksnappy, Mega-Debrid, MultiUp, MyDebrid, NeoDebrid, Offcloud, Premiumize.me, ProLeech, Real-Debrid, RPNet, TorBox, Zevera
+<!-- /hoster-list -->
 
 The domains of each hoster, whether it signs in with your login and whether it can ask for a captcha are under [Supported hosters and debrid services](https://junkerderprovinz.github.io/knightloader/hosters/).
 

@@ -21,9 +21,11 @@ import { dirname, join } from 'node:path';
 import {
   DOCS_URL as HOSTER_DOCS_URL,
   OUT as HOSTER_OUT,
-  fingerprint as hosterFingerprint,
   load as loadHosterList,
+  logoCopies as hosterLogoCopies,
   page as hosterPage,
+  readmeBlock as hosterReadmeBlock,
+  readmeList as hosterReadmeList,
 } from './scripts/hosterlist/list.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -477,8 +479,7 @@ for (const dir of resolverDirs) {
 // scripts/hosterlist/clients.json from the app's own clients and the accounts
 // catalogue and fails in the Go job once the file falls behind. The source is
 // read here once more, without Go, so a client the list leaves out fails this
-// job as well, and the README's grid and the manual's page are held to the
-// list.
+// job as well, and the README's list and the manual's page are held to it.
 
 const hosterList = loadHosterList();
 const listedPackages = new Set(hosterList.clients.hosters.map((h) => h.package));
@@ -513,15 +514,21 @@ const regenerate = 'run node scripts/hosterlist/gen.mjs';
 if (read(...HOSTER_OUT.page.split('/')).replace(/\r\n/g, '\n') !== hosterPage(hosterList)) {
   fail(`${HOSTER_OUT.page} is not what scripts/hosterlist/clients.json gives; ${regenerate}`);
 }
-const drawnFrom = hosterFingerprint(hosterList);
-for (const rel of [HOSTER_OUT.light, HOSTER_OUT.dark, HOSTER_OUT.docsLight, HOSTER_OUT.docsDark]) {
-  const svg = existsSync(join(here, rel)) ? read(...rel.split('/')) : '';
-  const source = svg.match(/data-source="([0-9a-f]+)"/)?.[1];
-  if (source !== drawnFrom) fail(`${rel} was not drawn from the hoster list as it stands; ${regenerate}`);
+if (hosterReadmeBlock(README.replace(/\r\n/g, '\n')) !== hosterReadmeList(hosterList)) {
+  fail(`README.md's hoster list is not what scripts/hosterlist/clients.json gives; ${regenerate}`);
 }
-for (const needle of [HOSTER_OUT.light, HOSTER_OUT.dark, HOSTER_DOCS_URL]) {
-  if (!README.includes(needle)) fail(`README.md no longer shows ${needle}`);
+if (!README.includes(HOSTER_DOCS_URL)) fail(`README.md does not link ${HOSTER_DOCS_URL}`);
+const logoCopies = hosterLogoCopies(hosterList);
+for (const { from, to } of logoCopies) {
+  if (!existsSync(join(here, to)) || !readFileSync(join(here, to)).equals(readFileSync(join(here, from)))) {
+    fail(`${to} is not a copy of ${from}; ${regenerate}`);
+  }
 }
+const shownLogos = new Set(logoCopies.map((c) => c.to));
+for (const f of existsSync(join(here, HOSTER_OUT.logos)) ? readdirSync(join(here, HOSTER_OUT.logos)) : []) {
+  if (!shownLogos.has(`${HOSTER_OUT.logos}/${f}`)) fail(`${HOSTER_OUT.logos}/${f} is a logo no entry of the list shows; ${regenerate}`);
+}
+if (!read('mkdocs.yml').includes('assets/hosterlist/buttons.css')) fail('mkdocs.yml does not load the stylesheet of the hoster buttons');
 
 // The census counts its own tables. The summary table, the Contents list and
 // each area's heading all state totals somebody typed, so flipping one row's

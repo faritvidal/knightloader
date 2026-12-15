@@ -1,27 +1,27 @@
-// The hoster list as the README's logo grid and the manual's hoster page show
-// it: clients.json, which a test in internal/app writes from the running
-// app's own clients and the accounts catalogue, with each entry's name and
-// logo from the web interface. A client the interface does not name yet keeps
-// the name its code gives it. Nothing here needs a font, so
-// check-docs-claims.mjs can import it.
+// The hoster list as the README and the manual's hoster page show it:
+// clients.json, which a test in internal/app writes from the running app's own
+// clients and the accounts catalogue, with each entry's name, logo and tile
+// colours from the web interface. A client the interface does not name yet
+// keeps the name its code gives it. Nothing here writes a file, so
+// check-docs-claims.mjs can hold the outputs to what it returns.
 
-import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const read = (...p) => readFileSync(join(ROOT, ...p), 'utf8');
 
 export const OUT = {
-  light: '.github/assets/hosterlist/hosters.svg',
-  dark: '.github/assets/hosterlist/hosters-dark.svg',
-  docsLight: 'docs/assets/hosterlist/hosters.svg',
-  docsDark: 'docs/assets/hosterlist/hosters-dark.svg',
   page: 'docs/hosters.md',
+  logos: 'docs/assets/hosterlist/logos',
+  readme: 'README.md',
 };
 
 export const DOCS_URL = 'https://junkerderprovinz.github.io/knightloader/hosters/';
+
+const README_START = '<!-- hoster-list: written by scripts/hosterlist/gen.mjs -->';
+const README_END = '<!-- /hoster-list -->';
 
 // The names the task list and the priority card give the backends.
 function productNames() {
@@ -36,7 +36,13 @@ function catalogMarks() {
   const marks = new Map();
   for (const m of marksTs.matchAll(/^const (\w+): TileMark = \{([\s\S]*?)\r?\n\};/gm)) {
     const field = (name) => m[2].match(new RegExp(`^\\s*${name}: '([^']+)',`, 'm'))?.[1];
-    marks.set(m[1], { svg: field('svg'), wordmark: /^\s*wordmark: true,/m.test(m[2]) });
+    marks.set(m[1], {
+      svg: field('svg'),
+      hover: field('hover'),
+      tile: field('tile'),
+      ink: field('ink'),
+      wordmark: /^\s*wordmark: true,/m.test(m[2]),
+    });
   }
   const providers = read('web', 'src', 'lib', 'catalogs', 'downloadProviders.ts');
   const byId = new Map();
@@ -46,70 +52,140 @@ function catalogMarks() {
   return byId;
 }
 
-// How each logo bundled with the page stands at rest (LogoTile.rest): in the
-// text's colour, lifted on the dark theme or deepened on the light one.
-function restOf() {
+// The logos bundled with the page and how each stands on a brand tile
+// (LogoTile): its tile colours, how it rests (in the text's colour, lifted on
+// the dark theme or deepened on the light one) and whether its lit mask is a
+// picture of its own.
+function bundledLogos() {
   const ts = read('web', 'src', 'lib', 'hosterLogos.ts');
-  return new Map([...ts.matchAll(/\['([^']+)', \{[^}]*rest: '(\w+)'/g)].map((m) => [m[1], m[2]]));
+  const logos = new Map();
+  for (const m of ts.matchAll(/\['([^']+)', \{([^}]*)\}\]/g)) {
+    const field = (name) => m[2].match(new RegExp(`\\b${name}: '([^']+)'`))?.[1];
+    logos.set(m[1], { tile: field('tile'), ink: field('ink'), rest: field('rest'), lit: /\blit: true\b/.test(m[2]) });
+  }
+  return logos;
 }
 
 const file = (rel) => (existsSync(join(ROOT, rel)) ? rel : null);
 
-// The best logo the app ships for an entry: the picker's vector mark, then a
-// hand-kept service mark, then the bundled hoster logo, then the icon set
-// built into the binary. null where there is none.
-function logoFor(id, domains, marks, rest) {
+// The picture a picker's tile shows for an entry: the catalog's vector mark,
+// then the logo bundled for one of its domains, then a hand-kept service mark,
+// then the icon set built into the binary. null where there is none, and the
+// tile shows a monogram.
+function logoFor(id, domains, marks, bundled) {
   for (const key of [id, ...domains]) {
-    if (marks.has(key)) return { kind: 'svg', ...marks.get(key), source: `downloadMarks.ts (${key})` };
-  }
-  for (const rel of [`web/src/assets/marks/${id}.svg`, `web/src/assets/marks/${id}.png`]) {
-    if (file(rel)) return { kind: rel.endsWith('.svg') ? 'svgfile' : 'png', path: rel, source: rel };
+    if (marks.has(key)) return { kind: 'svg', ...marks.get(key) };
   }
   for (const d of domains) {
     const rel = file(`web/public/hosters/${d}.png`);
-    if (rel) return { kind: 'png', path: rel, source: rel, rest: rest.get(d) };
-  }
-  for (const d of domains) {
-    for (const dir of ['overrides', 'set']) {
-      for (const ext of ['svg', 'png']) {
-        const rel = file(`assets/hoster-icons/${dir}/${d}.${ext}`);
-        if (rel) return { kind: ext === 'svg' ? 'svgfile' : 'png', path: rel, source: rel };
-      }
+    if (rel) {
+      const info = bundled.get(d);
+      return { kind: 'picture', path: rel, mask: info.lit ? rel.replace(/\.png$/, '.lit.png') : rel, ...info };
     }
+  }
+  const sources = [`web/src/assets/marks/${id}.svg`, `web/src/assets/marks/${id}.png`];
+  for (const d of domains) {
+    for (const dir of ['overrides', 'set']) sources.push(`assets/hoster-icons/${dir}/${d}.svg`, `assets/hoster-icons/${dir}/${d}.png`);
+  }
+  for (const rel of sources) {
+    if (file(rel)) return { kind: 'picture', path: rel, mask: rel };
   }
   return null;
 }
 
+// monogramHue picks a brand's colour by its name, as HosterIcon does.
+function monogramHue(name) {
+  let sum = 0;
+  for (const c of name) sum = (sum * 31 + c.charCodeAt(0)) >>> 0;
+  return sum % 360;
+}
+
 const byName = (a, b) => a.name.localeCompare(b.name, 'en', { sensitivity: 'base' });
 
-/** load reads clients.json and gives every entry its name and logo. */
+// The colours a tile lights up in: the mark's, else a monogram's (monogramPaint).
+function paint(e) {
+  if (e.logo?.tile && e.logo?.ink) return { tile: e.logo.tile, ink: e.logo.ink };
+  return { tile: `hsl(${monogramHue(e.name)} 55% 38%)`, ink: '#ffffff' };
+}
+
+/** load reads clients.json and gives every entry its name, site, logo and tile colours. */
 export function load() {
   const clients = JSON.parse(read('scripts', 'hosterlist', 'clients.json'));
   const names = productNames();
   const marks = catalogMarks();
-  const rest = restOf();
+  const bundled = bundledLogos();
   const missing = [];
   const hosters = clients.hosters.map((h) => {
     const name = names.get(h.id) ?? h.name;
     if (!name) missing.push(`hoster client "${h.id}" has no name, neither in the code nor in PRODUCT_NAMES of web/src/lib/resolverLabels.ts`);
-    return { ...h, name: name ?? h.id, logo: logoFor(h.id, h.domains, marks, rest) };
+    const site = h.domains.find((d) => !d.includes('*'));
+    return { ...h, name: name ?? h.id, site, url: `https://${site}/`, logo: logoFor(h.id, h.domains, marks, bundled) };
   });
-  const debrid = clients.debrid.map((d) => ({ ...d, logo: logoFor(d.id, [d.site], marks, rest) }));
+  const debrid = clients.debrid.map((d) => ({ ...d, logo: logoFor(d.id, [d.site], marks, bundled) }));
+  for (const e of [...hosters, ...debrid]) e.paint = paint(e);
   return { hosters: hosters.sort(byName), debrid: debrid.sort(byName), missing, clients };
 }
 
-/** fingerprint is what the pictures are drawn from, so a stale picture shows. */
-export function fingerprint(list) {
-  const h = createHash('sha256');
-  h.update(read('scripts', 'hosterlist', 'gen.mjs').replace(/\r\n/g, '\n'));
-  h.update(read('.github', 'assets', 'section-headers.json').replace(/\r\n/g, '\n'));
+/** logoCopies is every picture the manual's page shows, with where it comes from. */
+export function logoCopies(list) {
+  const copies = new Map();
   for (const e of [...list.hosters, ...list.debrid]) {
-    h.update(`${e.id}\0${e.name}\0`);
-    if (e.logo?.svg) h.update(e.logo.svg + e.logo.wordmark);
-    if (e.logo?.path) h.update(readFileSync(join(ROOT, e.logo.path)));
-    if (e.logo?.rest) h.update(e.logo.rest);
+    if (e.logo?.kind !== 'picture') continue;
+    for (const from of new Set([e.logo.path, e.logo.mask])) copies.set(`${OUT.logos}/${basename(from)}`, from);
   }
-  return h.digest('hex').slice(0, 16);
+  return [...copies].map(([to, from]) => ({ from, to })).sort((a, b) => a.to.localeCompare(b.to));
+}
+
+const html = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+// Each mark keeps its ids apart from the others on the page.
+function scopeIds(svg, n) {
+  const ids = [...svg.matchAll(/\bid="([^"]+)"/g)].map((m) => m[1]);
+  for (const id of ids) {
+    svg = svg
+      .replaceAll(`id="${id}"`, `id="kl${n}-${id}"`)
+      .replaceAll(`url(#${id})`, `url(#kl${n}-${id})`)
+      .replaceAll(`href="#${id}"`, `href="#kl${n}-${id}"`);
+  }
+  return svg;
+}
+
+const withClass = (svg, cls) => svg.replace('<svg ', `<svg class="${cls}" `);
+
+// The page is served at hosters/, a folder below the manual's root, and
+// MkDocs leaves the addresses in raw HTML as they are.
+const logoURL = (rel) => `../assets/hosterlist/logos/${basename(rel)}`;
+
+// mark is what stands at the button's start: the vector mark, which the lit
+// tile turns to its ink through --mark-ink, or with a drawing of its own for
+// the lit tile; a picture, lit as its mask in the ink; or the first letter on
+// a tint of the brand's colour.
+function mark(e, n) {
+  const l = e.logo;
+  if (!l) return `<span class="kl-mono" style="--mono: hsl(${monogramHue(e.name)} 60% 50%)">${html(e.name[0].toUpperCase())}</span>`;
+  if (l.kind === 'svg') {
+    const rest = scopeIds(l.svg, n);
+    return l.hover ? withClass(rest, 'kl-rest') + withClass(scopeIds(l.hover, `${n}h`), 'kl-lit') : rest;
+  }
+  // Set on the element, so the address is read against the page and not the stylesheet.
+  const ink = (cls) => `<span class="${cls} kl-ink" style="-webkit-mask-image: url(${logoURL(l.mask)}); mask-image: url(${logoURL(l.mask)})"></span>`;
+  const atRest = l.rest === 'ink' ? ink('kl-rest') : `<img class="kl-rest" src="${logoURL(l.path)}" alt="" loading="lazy">`;
+  return atRest + ink('kl-lit');
+}
+
+function button(e, n) {
+  const box = ['kl-brand-mark'];
+  if (e.logo?.wordmark) box.push('kl-brand-mark--word');
+  if (e.logo?.rest === 'lift' || e.logo?.rest === 'deepen') box.push(`kl-${e.logo.rest}`);
+  return (
+    `<a class="kl-brand" href="${html(e.url)}" aria-label="${html(e.name)}" style="--tile: ${e.paint.tile}; --tile-ink: ${e.paint.ink}">` +
+    `<span class="${box.join(' ')}" aria-hidden="true">${mark(e, n)}</span>` +
+    `<span class="kl-brand-text"><span class="kl-brand-name">${html(e.name)}</span><span class="kl-brand-sub">${html(e.site)}</span></span></a>`
+  );
+}
+
+function buttons(entries, first) {
+  return ['<div class="kl-brands">', ...entries.map((e, i) => button(e, first + i)), '</div>'];
 }
 
 const yes = (b) => (b ? 'Yes' : 'No');
@@ -138,10 +214,9 @@ export function page(list) {
     '',
     `KnightLoader downloads from these ${list.hosters.length} hosters with clients of its own and unlocks links through these ${list.debrid.length} debrid services. A link to any other hoster goes to a debrid service that carries it, or to the headless JDownloader.`,
     '',
-    '![Logos of the supported hosters and debrid services](assets/hosterlist/hosters.svg#only-light)',
-    '![Logos of the supported hosters and debrid services](assets/hosterlist/hosters-dark.svg#only-dark)',
-    '',
     '## Hosters',
+    '',
+    ...buttons(list.hosters, 0),
     '',
     '**Your login** says whether KnightLoader signs in to the hoster with the account you store for it. Where it does not, its own client downloads without an account.',
     '**Captchas** says whether the hoster can ask for a captcha that KnightLoader then hands to you or to your captcha service.',
@@ -152,12 +227,33 @@ export function page(list) {
     '',
     '## Debrid services',
     '',
+    ...buttons(list.debrid, list.hosters.length),
+    '',
     'A debrid service unlocks links of many hosters with one account. Store its key or login under **Accounts**.',
     '',
     '| Service | Website | Signs in with |',
     '| --- | --- | --- |',
-    ...list.debrid.map((d) => `| ${md(d.name)} | [${d.url.replace(/^https:\/\/|\/$/g, '')}](${d.url}) | ${signIn(d)} |`),
+    ...list.debrid.map((d) => `| ${md(d.name)} | [${d.site}](${d.url}) | ${signIn(d)} |`),
     '',
   ];
   return lines.join('\n');
+}
+
+/** readmeList is the README's list of both, between its markers. */
+export function readmeList(list) {
+  const names = (entries) => entries.map((e) => md(e.name)).join(', ');
+  return [
+    README_START,
+    `**Hosters:** ${names(list.hosters)}`,
+    '',
+    `**Debrid services:** ${names(list.debrid)}`,
+    README_END,
+  ].join('\n');
+}
+
+/** readmeBlock is the list as README.md has it, or null without its markers. */
+export function readmeBlock(readme) {
+  const start = readme.indexOf(README_START);
+  const end = readme.indexOf(README_END);
+  return start < 0 || end < start ? null : readme.slice(start, end + README_END.length);
 }
