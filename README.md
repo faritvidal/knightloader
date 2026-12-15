@@ -57,10 +57,11 @@ Hosters, debrid services, torrents, Usenet, videos and streams: one download man
 2. [Support](#2-support)
 3. [Screenshots](#3-screenshots)
 4. [What it does](#4-what-it-does)
-5. [How it compares](#5-how-it-compares)
-6. [Getting started](#6-getting-started)
-7. [Documentation](#7-documentation)
-8. [How AI is used here](#8-how-ai-is-used-here)
+5. [Supported hosters and debrid services](#5-supported-hosters-and-debrid-services)
+6. [How it compares](#6-how-it-compares)
+7. [Getting started](#7-getting-started)
+8. [Documentation](#8-documentation)
+9. [How AI is used here](#9-how-ai-is-used-here)
 
 <br>
 
@@ -255,7 +256,19 @@ Reconnect, captcha accounts, programs on events and the rest are listed area by 
 
 <br>
 
-<p><a id="5-how-it-compares" href="#5-how-it-compares"><picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/sections/5-how-it-compares-dark.svg"><img src=".github/assets/sections/5-how-it-compares.svg" alt="5. How it compares" width="100%"></picture></a></p>
+<p><a id="5-supported-hosters-and-debrid-services" href="#5-supported-hosters-and-debrid-services"><picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/sections/5-supported-hosters-and-debrid-services-dark.svg"><img src=".github/assets/sections/5-supported-hosters-and-debrid-services.svg" alt="5. Supported hosters and debrid services" width="100%"></picture></a></p>
+
+KnightLoader downloads from these hosters with clients of its own and unlocks links through these debrid services, and a link to any other hoster goes to a debrid service that carries it or to the headless JDownloader.
+
+<p align="center">
+  <picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/hosterlist/hosters-dark.svg"><img src=".github/assets/hosterlist/hosters.svg" alt="Logos of the supported hosters and debrid services" width="100%"></picture>
+</p>
+
+The domains of each hoster, whether it signs in with your login and whether it can ask for a captcha are under [Supported hosters and debrid services](https://junkerderprovinz.github.io/knightloader/hosters/).
+
+<br>
+
+<p><a id="6-how-it-compares" href="#6-how-it-compares"><picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/sections/6-how-it-compares-dark.svg"><img src=".github/assets/sections/6-how-it-compares.svg" alt="6. How it compares" width="100%"></picture></a></p>
 
 <!-- comparison-table: written by .github/assets/gen-comparison-table.mjs -->
 <p><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/junkerderprovinz/knightloader/main/.github/assets/comparison/comparison-dark.svg"><img src="https://raw.githubusercontent.com/junkerderprovinz/knightloader/main/.github/assets/comparison/comparison.svg" alt="KnightLoader compared with JDownloader 2, pyLoad, rdt-client and fastRSS on 27 points. It has 25 of them and reaches file hosters and premium logins through a debrid service or JDownloader. JDownloader 2 comes closest with 16, then pyLoad with 9. The same table follows as text." width="100%"></picture></p>
@@ -303,7 +316,7 @@ Every cell about another program comes from its own documentation, source code o
 
 <br>
 
-<p><a id="6-getting-started" href="#6-getting-started"><picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/sections/6-getting-started-dark.svg"><img src=".github/assets/sections/6-getting-started.svg" alt="6. Getting started" width="100%"></picture></a></p>
+<p><a id="7-getting-started" href="#7-getting-started"><picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/sections/7-getting-started-dark.svg"><img src=".github/assets/sections/7-getting-started.svg" alt="7. Getting started" width="100%"></picture></a></p>
 
 On a server, one container is enough. Every release tag publishes `ghcr.io/junkerderprovinz/knightloader` for amd64 and arm64:
 
@@ -378,13 +391,14 @@ KnightLoader runs as a fixed user and cannot write to folders you create yoursel
 
 <br>
 
-<p><a id="7-documentation" href="#7-documentation"><picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/sections/7-documentation-dark.svg"><img src=".github/assets/sections/7-documentation.svg" alt="7. Documentation" width="100%"></picture></a></p>
+<p><a id="8-documentation" href="#8-documentation"><picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/sections/8-documentation-dark.svg"><img src=".github/assets/sections/8-documentation.svg" alt="8. Documentation" width="100%"></picture></a></p>
 
 The manual lives at
 **[junkerderprovinz.github.io/knightloader](https://junkerderprovinz.github.io/knightloader/)**:
 
 - [Installing](https://junkerderprovinz.github.io/knightloader/installing/) the container, a desktop app, the Android app or the browser extension
 - [What it does](https://junkerderprovinz.github.io/knightloader/features/), area by area
+- [Supported hosters and debrid services](https://junkerderprovinz.github.io/knightloader/hosters/), with their domains, logins and captchas
 - [Configuration](https://junkerderprovinz.github.io/knightloader/configuration/): the environment variables
 - [Getting links in](https://junkerderprovinz.github.io/knightloader/getting-links-in/): watched folders, container files, seedboxes, header profiles
 - [Moving over from JDownloader](https://junkerderprovinz.github.io/knightloader/from-jdownloader/): accounts, rules, passwords and the open download list
@@ -395,7 +409,7 @@ The manual lives at
 
 <br>
 
-<p><a id="8-how-ai-is-used-here" href="#8-how-ai-is-used-here"><picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/sections/8-how-ai-is-used-here-dark.svg"><img src=".github/assets/sections/8-how-ai-is-used-here.svg" alt="8. How AI is used here" width="100%"></picture></a></p>
+<p><a id="9-how-ai-is-used-here" href="#9-how-ai-is-used-here"><picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/sections/9-how-ai-is-used-here-dark.svg"><img src=".github/assets/sections/9-how-ai-is-used-here.svg" alt="9. How AI is used here" width="100%"></picture></a></p>
 
 One knight builds this, and AI is one of the tools I work with, the same way I work with an editor or a compiler. It helps me write code and documentation and it checks my work, and that saves me a good many evenings. It does not make the decisions, though. I read and understand everything before it ships, and if something here breaks, that is on me and not on the tool.
 
