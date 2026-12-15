@@ -97,6 +97,47 @@ func TestAReleasedTransferStaysStoppedWithoutResume(t *testing.T) {
 	}
 }
 
+// A Pause the library has not reported yet when a Hold starts reaches the app,
+// even when the report comes in while the Hold waits at the library's locked
+// task list.
+func TestAPauseReportedWhileAHoldPausesReachesTheApp(t *testing.T) {
+	p := pauseUnreported(t)
+	held := make(chan bool, 1)
+	go func() { held <- p.e.Hold("t1") }()
+	waitUntil(t, "the hold pausing the task", func() bool {
+		p.e.mu.Lock()
+		defer p.e.mu.Unlock()
+		h := p.e.holds["t1"]
+		return h != nil && h.pausing
+	})
+	p.letGo()
+	<-p.passed
+	p.second.open()
+
+	if !<-held {
+		t.Error("a paused HTTP download was not held")
+	}
+	if !p.first.saw(core.StatusPaused) {
+		t.Error("the app never heard of the pause")
+	}
+}
+
+// A Pause the library reports only once a Hold of the stopped download has
+// returned reaches the app.
+func TestAPauseReportedAfterAHoldReachesTheApp(t *testing.T) {
+	p := pauseUnreported(t)
+	p.second.open()
+	if !p.e.Hold("t1") {
+		t.Fatal("a paused HTTP download was not held")
+	}
+	p.letGo()
+	<-p.passed
+
+	if !p.first.saw(core.StatusPaused) {
+		t.Error("the app never heard of the pause")
+	}
+}
+
 // What the engine has no transfer for, or only a torrent, is not held.
 func TestHoldLeavesWhatItCannotCarryOver(t *testing.T) {
 	e, err := New(t.TempDir(), func(string, core.Update) {})

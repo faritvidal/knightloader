@@ -1093,7 +1093,7 @@ func (e *Engine) onEvent(ev *download.Event) {
 	if r := e.reconnecting[ev.Task.ID]; r != nil && r.resumed && ev.Key == download.EventKeyError {
 		closeOnce(r.started)
 	}
-	if h := e.holds[taskID]; h != nil && ok && ev.Key == download.EventKeyPause {
+	if h := e.holds[taskID]; h != nil && h.pausing && ok && ev.Key == download.EventKeyPause {
 		own = closeOnce(h.paused)
 	}
 	// A transfer Close keeps is still running as far as the app knows, so it

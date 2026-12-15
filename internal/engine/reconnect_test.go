@@ -290,53 +290,64 @@ func TestAPauseDuringAReconnectStaysPaused(t *testing.T) {
 	}
 }
 
-// A Pause the library has not reported yet when a Reconnect starts reaches the
-// app, even when the report comes in while the Reconnect is still looking at
-// the task. A second download's progress report is held with its status lock,
-// so the library's task list stays locked and the Reconnect waits there.
-func TestAPauseReportedWhileAReconnectLooksReachesTheApp(t *testing.T) {
+// unreported is a download paused by Pause whose pause the library has not
+// reported yet: the report is held until letGo, and passed is closed once it
+// went through onEvent. A second download's progress report is held with its
+// status lock, which keeps the library's task list locked until second opens.
+type unreported struct {
+	e      *Engine
+	first  *updates
+	second *gate
+	gid    string
+	letGo  func()
+	passed chan struct{}
+}
+
+func pauseUnreported(t *testing.T) *unreported {
+	t.Helper()
 	if raceEnabled {
 		t.Skip("gopeed v1.9.3 has internal data races in every real HTTP transfer; see startSlow")
 	}
 	o := newSlowOrigin(t, 16<<20)
-	first, second := &updates{}, newGate()
+	p := &unreported{first: &updates{}, second: newGate(), passed: make(chan struct{})}
 	dir := t.TempDir()
 	e, err := New(dir, func(id string, up core.Update) {
 		if id == "t2" {
-			second.report(id, up)
+			p.second.report(id, up)
 			return
 		}
-		first.add(id, up)
+		p.first.add(id, up)
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
+	p.e = e
 	t.Cleanup(func() { _ = e.Close() })
-	t.Cleanup(second.open)
+	t.Cleanup(p.second.open)
 	e.Start(Job{TaskID: "t1", URL: o.srv.URL + "/f.bin", Conns: 4, Dir: dir})
 	e.Start(Job{TaskID: "t2", URL: o.srv.URL + "/g.bin", Conns: 4, Dir: dir})
-	waitUntil(t, "the first megabyte of both", func() bool { return first.loaded() >= 1<<20 && second.loaded() >= 1<<20 })
+	waitUntil(t, "the first megabyte of both", func() bool { return p.first.loaded() >= 1<<20 && p.second.loaded() >= 1<<20 })
 
 	e.mu.Lock()
-	gid := e.toGopeed["t1"]
+	p.gid = e.toGopeed["t1"]
 	e.mu.Unlock()
-	held, release, passed := make(chan struct{}), make(chan struct{}), make(chan struct{})
-	letGo := sync.OnceFunc(func() { close(release) })
-	t.Cleanup(letGo)
+	held, release := make(chan struct{}), make(chan struct{})
+	p.letGo = sync.OnceFunc(func() { close(release) })
+	t.Cleanup(p.letGo)
 	e.d.Listener(func(ev *download.Event) {
-		if ev.Key != download.EventKeyPause || ev.Task == nil || ev.Task.ID != gid {
+		if ev.Key != download.EventKeyPause || ev.Task == nil || ev.Task.ID != p.gid {
 			e.onEvent(ev)
 			return
 		}
 		close(held)
 		<-release
 		e.onEvent(ev)
-		close(passed)
+		close(p.passed)
 	})
 
-	second.armed.Store(true)
+	p.second.armed.Store(true)
 	select {
-	case <-second.held:
+	case <-p.second.held:
 	case <-time.After(5 * time.Second):
 		t.Fatal("no progress report of the second download to hold")
 	}
@@ -346,21 +357,29 @@ func TestAPauseReportedWhileAReconnectLooksReachesTheApp(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("the library never reported the pause")
 	}
+	return p
+}
+
+// A Pause the library has not reported yet when a Reconnect starts reaches the
+// app, even when the report comes in while the Reconnect waits at the
+// library's locked task list.
+func TestAPauseReportedWhileAReconnectLooksReachesTheApp(t *testing.T) {
+	p := pauseUnreported(t)
 	reconnected := make(chan bool, 1)
-	go func() { reconnected <- e.Reconnect("t1") }()
+	go func() { reconnected <- p.e.Reconnect("t1") }()
 	waitUntil(t, "the reconnect taking up the task", func() bool {
-		e.mu.Lock()
-		defer e.mu.Unlock()
-		return e.reconnecting[gid] != nil
+		p.e.mu.Lock()
+		defer p.e.mu.Unlock()
+		return p.e.reconnecting[p.gid] != nil
 	})
-	letGo()
-	<-passed
-	second.open()
+	p.letGo()
+	<-p.passed
+	p.second.open()
 
 	if <-reconnected {
 		t.Error("a paused task was reconnected")
 	}
-	if !first.saw(core.StatusPaused) {
+	if !p.first.saw(core.StatusPaused) {
 		t.Error("the app never heard of the pause")
 	}
 }
