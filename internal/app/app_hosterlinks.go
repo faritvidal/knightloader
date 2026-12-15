@@ -4,10 +4,12 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/resolver/alfafile"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/depositfiles"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/extmatrix"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/filefactory"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/filer"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/gigapeta"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/gofile"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/icerbox"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/jumploads"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/keep2share"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/krakenfiles"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/mediafire"
@@ -34,7 +36,8 @@ var hosterLinks = func() []func(string) (string, bool) {
 		gofile.Normalize, pixeldrain.Normalize, mediafire.Normalize, workupload.Normalize,
 		krakenfiles.Normalize, extmatrix.Normalize, vikingfile.Normalize, gigapeta.Normalize,
 		upstore.Normalize, webshare.Normalize, alfafile.Normalize, depositfiles.Normalize,
-		icerbox.Normalize, yandexdisk.Normalize, megaLink,
+		icerbox.Normalize, yandexdisk.Normalize, filefactory.Normalize, jumploads.Normalize,
+		megaLink,
 	}
 	for _, h := range keep2share.Hosts {
 		out = append(out, h.Normalize)

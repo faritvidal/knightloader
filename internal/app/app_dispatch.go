@@ -28,6 +28,7 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/resolver/alfafile"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/debrid"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/depositfiles"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/filefactory"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/filer"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/gigapeta"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/hostheaders"
@@ -1401,7 +1402,8 @@ func (a *App) HonoursCollisionPolicy(resolverID string) bool {
 		*filer.Backend, *rapidgator.FreeBackend, *keep2share.FreeBackend, *filer.FreeBackend,
 		*turbobit.Backend, *turbobit.FreeBackend,
 		*gigapeta.Backend, *gigapeta.FreeBackend, *upstore.Backend, *upstore.FreeBackend,
-		*webshare.Backend, *webshare.FreeBackend, *alfafile.Backend, *depositfiles.Backend, *icerbox.Backend:
+		*webshare.Backend, *webshare.FreeBackend, *alfafile.Backend, *depositfiles.Backend, *icerbox.Backend,
+		*filefactory.Backend, *filefactory.FreeBackend:
 		return true
 	}
 	return false

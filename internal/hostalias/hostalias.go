@@ -91,6 +91,10 @@ var canonical = map[string]string{
 
 	"elfile.net": "elitefile.net",
 
+	"classic.filefactory.com": "filefactory.com",
+
+	"goloady.com": "jumploads.com",
+
 	"nitro.download": "nitroflare.com",
 	"nitroflare.net": "nitroflare.com",
 

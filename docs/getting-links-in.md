@@ -476,9 +476,8 @@ have no such waits, so both go first. With **Allow free downloads** off, a
 
 Rapidgator, Keep2Share, FileBoom, TezFiles, Nitroflare, filer.net, Turbobit,
 Hitfile, GigaPeta, Upstore, Webshare, Alfafile, DepositFiles, IcerBox,
-ddownload, KatFile, Clicknupload, FileSpace and Uploadrar logins stay with
-KnightLoader,
-which signs in to these hosters itself, and JDownloader never sees them. If
+FileFactory, ddownload, KatFile, Clicknupload, FileSpace and Uploadrar logins
+stay with KnightLoader,
 KnightLoader's own client cannot use one of them, because the hoster answers
 in a way the client does not understand or keeps failing three times in a row
 without saying why, the login goes back to JDownloader, which signs in through
@@ -810,9 +809,8 @@ the wait is over. A file only premium accounts may download fails with that
 reason. The free client ranks below every debrid service and above
 JDownloader's free mode.
 
-FileFactory and Fikper logins still go to JDownloader. FileFactory has no
-public API any more, and Fikper's API did not answer while KnightLoader's
-client was being written.
+Fikper logins still go to JDownloader. Fikper's API did not answer while
+KnightLoader's client was being written.
 
 ## GigaPeta
 
@@ -934,6 +932,29 @@ a clear reason when IcerBox turns the login down, when the account has no
 premium, when its traffic does not cover the file and when the file is gone.
 IcerBox gives files to premium accounts only, so without a login an IcerBox
 link waits for a debrid service or for JDownloader.
+
+## FileFactory
+
+A `filefactory.com/file/…` link needs no JDownloader. KnightLoader reads the
+file page for the name and the size, asks FileFactory's download API for the
+link and fetches the file. The link collector names every FileFactory link as
+soon as it arrives and marks the ones that are gone. Links from before
+FileFactory's relaunch, with twelve-character ids, are all gone.
+
+With your FileFactory premium login saved under **Hoster accounts**, the
+download skips the countdown and goes over as many connections as you
+have set.
+The login stays with KnightLoader and is not handed to JDownloader. The
+login's row shows what FileFactory says about it: premium or free and when the
+plan runs out.
+
+Without a premium login the download is free, the way FileFactory's own page
+does it: a countdown of about two minutes, shown on the task, then the file
+over one connection. FileFactory asks no captcha for it. When FileFactory has
+had enough downloads from your address, the task waits an hour. A file
+FileFactory keeps for premium accounts and a file locked with a password fail
+with that reason. The free client ranks below every debrid service and above
+JDownloader's free mode.
 
 ## ddownload
 
@@ -1217,6 +1238,21 @@ VikingFile opens its file pages on mirror domains that change from time to
 time. KnightLoader follows a `vikingfile.com` link there, but leaves a link
 written with a mirror domain to the other backends. A VikingFile login stays
 with JDownloader, and a debrid service that carries VikingFile goes first.
+
+## Jumploads
+
+A `jumploads.com/file/…` link needs no JDownloader, and neither does one
+written with the old `goloady.com` domain. The link collector shows the name,
+the size and whether the file is still there. The free download takes the
+link Jumploads' own page holds, without a captcha or a wait, and goes over one
+connection, since Jumploads' servers do not resume a free download. Jumploads
+allows an address one free file a day; after that the task waits six hours
+with the reason on its row. A file Jumploads keeps for premium accounts, a
+private file and a file locked with a password fail with that reason.
+
+A folder link goes to JDownloader, and so does a Jumploads login. A login
+there and a debrid service that carries Jumploads go first. With **Allow free
+downloads** off, a Jumploads link waits for one of them.
 
 ## Google Drive
 

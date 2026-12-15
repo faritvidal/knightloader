@@ -424,6 +424,7 @@ const RESOLVER_NAMES = {
   alfafile: 'Alfafile',
   depositfiles: 'DepositFiles',
   icerbox: 'IcerBox',
+  filefactory: 'FileFactory',
   ddownload: 'ddownload',
   // The shared client of the hosters built on the XFileSharing script.
   xfs: 'XFileSharing',
@@ -473,6 +474,7 @@ const RESOLVER_NAMES = {
   upstore: 'Upstore',
   workupload: 'Workupload',
   yandexdisk: 'Yandex Disk',
+  jumploads: 'Jumploads',
   // The package is named after the shape it needs (list a tree, ask a size,
   // read from an offset), not after today's protocol list, so there is no one
   // obvious word. SFTP is the token to check for: it is one of the four this
