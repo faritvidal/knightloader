@@ -343,7 +343,9 @@ func bounceTarget(body []byte) string {
 // its owner, from looking at the sites.
 var knownMoves = map[string]string{
 	"depositfiles.com":   "dfiles.com",
+	"depositfiles.org":   "dfiles.com",
 	"massengeschmack.tv": "orangeflix.de",
+	"pornfile.cz":        "uloz.to",
 	"upload-4ever.com":   "up-4ever.net",
 	"workers.dev":        "cloudflare.com",
 }

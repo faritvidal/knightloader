@@ -185,6 +185,9 @@ func TestOfflineReasonTellsAHosterFromWhatAnswersInItsPlace(t *testing.T) {
 		"stock404.example":     page(200, `<html><head><title>404 Not Found</title></head><body><center><h1>404 Not Found</h1></center><hr><center>nginx</center></body></html>`),
 		"depositfiles.com":     redirect("http://dfiles.com/"),
 		"dfiles.com":           page(200, hosterFront),
+		"depositfiles.org":     redirect("http://dfiles.com/"),
+		"pornfile.cz":          redirect("http://uloz.to/"),
+		"uloz.to":              page(200, hosterFront),
 		"parkingserver.example": func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Server", "Parking/1.0")
 			page(403, "The content of the page cannot be displayed\n<!--DMNDT_3-->")(w, r)
@@ -220,6 +223,8 @@ func TestOfflineReasonTellsAHosterFromWhatAnswersInItsPlace(t *testing.T) {
 		{"empty.example", OfflineEmpty},
 		{"stock404.example", OfflineHostingPage},
 		{"depositfiles.com", ""},
+		{"depositfiles.org", ""},
+		{"pornfile.cz", ""},
 		{"parkingserver.example", OfflineParked},
 		{"ddosguard.example", OfflineServerDown + " (HTTP 503)"},
 		{"ddosguardcheck.example", ""},
