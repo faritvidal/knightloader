@@ -1,11 +1,12 @@
 // What the ▾ in a list's Status head opens: the quick filters, each with how
 // many rows it matches. Two on at once show both kinds, since the states
-// exclude each other (matchesQuickFilters).
+// exclude each other (matchesQuickFilters). The panel is narrow, so the
+// filters wrap onto as many lines as they need and every name shows whole,
+// rather than sharing one line and cutting each name to its first letters.
 import { useT } from '../lib/i18n';
 import { IconClose } from '../lib/icons';
 import type { QuickFilter, QuickFilterId } from './ListToolbar';
-import { Tabs } from './Tabs';
-import { IconBadge } from './ui';
+import { IconBadge, segBase, segOff, segOn } from './ui';
 
 export function StatusFilter({
   filters,
@@ -33,15 +34,29 @@ export function StatusFilter({
           onClick={onClear}
         />
       </div>
-      <Tabs
-        inline
-        select="many"
-        size="sm"
-        label={t('filter.label')}
-        active={active}
-        onSelect={(id) => onToggle(id as QuickFilterId)}
-        items={filters.map(({ f, n }) => ({ id: f.id, label: t(f.label), badge: n }))}
-      />
+      <div role="group" aria-label={t('filter.label')} className="flex flex-wrap gap-1.5">
+        {filters.map(({ f, n }) => {
+          const on = active.has(f.id);
+          return (
+            <button
+              key={f.id}
+              type="button"
+              aria-pressed={on}
+              onClick={() => onToggle(f.id)}
+              className={`${segBase} ${on ? `glim-active ${segOn}` : segOff} flex items-center gap-1.5 px-2.5 py-1
+                text-xs`}
+            >
+              <span className="whitespace-nowrap">{t(f.label)}</span>
+              <span
+                className="glim-num rounded-[var(--radius-pill)] px-1 text-meta font-semibold leading-none
+                  text-stone-textMuted [.glim-active_&]:bg-black/15 [.glim-active_&]:text-current"
+              >
+                {n}
+              </span>
+            </button>
+          );
+        })}
+      </div>
     </div>
   );
 }
