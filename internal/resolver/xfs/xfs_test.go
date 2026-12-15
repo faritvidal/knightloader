@@ -773,3 +773,20 @@ func TestARedirectToAnotherDomainOfTheSiteIsReadAsItsPage(t *testing.T) {
 		t.Errorf("page URL %q, want the page the site moved to", p.URL)
 	}
 }
+
+func TestTheForumCodeOfAFilePageNamesAndSizesTheFile(t *testing.T) {
+	for page, want := range map[string]struct {
+		name string
+		size int64
+	}{
+		`<textarea>[URL=https://example.net/k3m9x2p7q1ab/a.apk.html]Trophies-0.2.9.apk -  3116960970[/URL]</textarea>`: {"Trophies-0.2.9.apk", 3116960970},
+		`<textarea>[URL=https://example.net/k3m9x2p7q1ab/b.zip.html]New Holland - T4 - 14.1 MB[/URL]</textarea>`:       {"New Holland - T4", 14784922},
+		`<textarea>[URL=https://example.net/k3m9x2p7q1ab.html]Fox 2019 - 700 Kb[/URL]</textarea>`:                      {"Fox 2019", 700 << 10},
+	} {
+		name := xfs.ForumName.FindStringSubmatch(page)
+		size := xfs.ForumSize.FindStringSubmatch(page)
+		if name == nil || size == nil || name[1] != want.name || xfs.ParseSize(size[1], size[2]) != want.size {
+			t.Errorf("%s: read %q and %q, want %q of %d bytes", page, name, size, want.name, want.size)
+		}
+	}
+}
