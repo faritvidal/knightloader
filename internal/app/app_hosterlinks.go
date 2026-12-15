@@ -1,8 +1,10 @@
 package app
 
 import (
+	"github.com/junkerderprovinz/knightloader/internal/resolver/filefactory"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/filer"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/gofile"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/jumploads"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/keep2share"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/krakenfiles"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/mediafire"
@@ -22,7 +24,7 @@ var hosterLinks = func() []func(string) (string, bool) {
 	out := []func(string) (string, bool){
 		onefichier.Normalize, rapidgator.Normalize, nitroflare.Normalize, filer.Normalize,
 		gofile.Normalize, pixeldrain.Normalize, mediafire.Normalize, workupload.Normalize,
-		krakenfiles.Normalize, megaLink,
+		krakenfiles.Normalize, filefactory.Normalize, jumploads.Normalize, megaLink,
 	}
 	for _, h := range keep2share.Hosts {
 		out = append(out, h.Normalize)

@@ -27,6 +27,7 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/httpx"
 	"github.com/junkerderprovinz/knightloader/internal/ownlogin"
 	"github.com/junkerderprovinz/knightloader/internal/resolver"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/filefactory"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/filer"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/keep2share"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/nitroflare"
@@ -52,7 +53,7 @@ type linkInspectingResolver interface {
 
 // ownHoster is one hoster KnightLoader signs in to itself, on the user's own
 // premium login, rather than handing the login to JD: Rapidgator, a site of
-// the Keep2Share family, Nitroflare or filer.net. It downloads its links on
+// the Keep2Share family, Nitroflare, filer.net or FileFactory. It downloads its links on
 // the stored login and names every link of its host in the collector. The
 // login is kept from JD (see ownLogin), and its row on the priority card
 // stands for the resolver (see dynamicPrio).
@@ -97,7 +98,7 @@ func (a *App) newOwnFree(id, site string, res resolver.Resolver, f *ownlogin.Fre
 // ownFreeID reports whether id is the resolver id of an own hoster's free
 // client. It reads the ids alone, so the app may ask holding its lock.
 func ownFreeID(id string) bool {
-	if id == rapidgator.FreeResolverID || id == filer.FreeResolverID {
+	if id == rapidgator.FreeResolverID || id == filer.FreeResolverID || id == filefactory.FreeResolverID {
 		return true
 	}
 	for _, h := range keep2share.Hosts {
@@ -111,7 +112,10 @@ func ownFreeID(id string) bool {
 // ownSites maps the resolver of every hoster downloaded on a premium login
 // only to the site its login is stored under.
 var ownSites = func() map[string]string {
-	m := map[string]string{rapidgator.ResolverID: rapidgator.Site, nitroflare.ResolverID: nitroflare.Site, filer.ResolverID: filer.Site}
+	m := map[string]string{
+		rapidgator.ResolverID: rapidgator.Site, nitroflare.ResolverID: nitroflare.Site, filer.ResolverID: filer.Site,
+		filefactory.ResolverID: filefactory.Site,
+	}
 	for _, h := range keep2share.Hosts {
 		m[h.ID] = h.Site
 	}
@@ -184,6 +188,12 @@ func (a *App) ownHosters(eng ownlogin.Downloader) []*ownHoster {
 	a.own = append(a.own, &ownHoster{id: filer.ResolverID, site: filer.Site,
 		normalize: filer.Normalize, be: fn, res: filer.Resolver{Backend: fn},
 		free: a.newOwnFree(filer.FreeResolverID, filer.Site, filer.FreeResolver{}, fnFree.Free, fnFree, fn.Handed)})
+	ff := filefactory.NewBackend(filefactory.NewClient(filefactory.DefaultSite, filefactory.DefaultBackend, hc), eng, a.onUpdate)
+	ff.Checked, ff.Moved, ff.Saved = a.refreshPremiumHolds, a.ownLoginMoved, a.keepOwnSession(filefactory.Site)
+	ffFree := filefactory.NewFreeBackend(filefactory.NewClient(filefactory.DefaultSite, filefactory.DefaultBackend, hc), eng, a.onUpdate)
+	a.own = append(a.own, &ownHoster{id: filefactory.ResolverID, site: filefactory.Site,
+		normalize: filefactory.Normalize, be: ff, res: filefactory.Resolver{Backend: ff},
+		free: a.newOwnFree(filefactory.FreeResolverID, filefactory.Site, filefactory.FreeResolver{}, ffFree.Free, ffFree, ff.Handed)})
 	return a.own
 }
 

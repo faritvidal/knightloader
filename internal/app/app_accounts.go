@@ -38,6 +38,7 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/resolver/googledrive"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/hostheaders"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/jd"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/jumploads"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/krakenfiles"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/mediafire"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/mega"
@@ -726,8 +727,8 @@ type hosterClient struct {
 }
 
 // hosterClients returns the app's clients for Pixeldrain, Gofile, Mediafire,
-// Krakenfiles, Workupload, Google Drive, Dropbox, OneDrive, WeTransfer and
-// SwissTransfer, made on first use.
+// Krakenfiles, Workupload, Jumploads, Google Drive, Dropbox, OneDrive,
+// WeTransfer and SwissTransfer, made on first use.
 func (a *App) hosterClients(eng hoster.Downloader) map[string]hosterClient {
 	a.bmu.Lock()
 	defer a.bmu.Unlock()
@@ -740,6 +741,7 @@ func (a *App) hosterClients(eng hoster.Downloader) map[string]hosterClient {
 		mf := mediafire.NewClient(mediafire.DefaultSite, hc)
 		kf := krakenfiles.NewClient(krakenfiles.DefaultSite, hc)
 		wu := workupload.NewClient(workupload.DefaultSite, hc)
+		jl := jumploads.NewClient(jumploads.DefaultSite, hc)
 		gd := googledrive.NewClient(googledrive.DefaultSites, hc)
 		db := dropbox.NewClient(dropbox.DefaultSite, hc)
 		od := onedrive.NewClient("", hc)
@@ -751,6 +753,7 @@ func (a *App) hosterClients(eng hoster.Downloader) map[string]hosterClient {
 			mediafire.ResolverID:     {mediafire.Resolver{Client: mf}, a.hosterBackend("Mediafire", "mediafire.com", mf, eng)},
 			krakenfiles.ResolverID:   {krakenfiles.Resolver{Client: kf}, a.hosterBackend("Krakenfiles", "krakenfiles.com", kf, eng)},
 			workupload.ResolverID:    {workupload.Resolver{Client: wu}, a.hosterBackend("Workupload", "workupload.com", wu, eng)},
+			jumploads.ResolverID:     {jumploads.Resolver{Client: jl}, a.hosterBackend("Jumploads", "jumploads.com", jl, eng)},
 			googledrive.ResolverID:   {googledrive.Resolver{Client: gd}, a.hosterBackend("Google Drive", "drive.google.com", gd, eng)},
 			dropbox.ResolverID:       {dropbox.Resolver{Client: db}, a.hosterBackend("Dropbox", "dropbox.com", db, eng)},
 			onedrive.ResolverID:      {onedrive.Resolver{Client: od}, a.hosterBackend("OneDrive", "onedrive.live.com", od, eng)},
@@ -764,7 +767,7 @@ func (a *App) hosterClients(eng hoster.Downloader) map[string]hosterClient {
 // hosterClientIDs are the resolver ids of hosterClients.
 var hosterClientIDs = map[string]bool{
 	pixeldrain.ResolverID: true, gofile.ResolverID: true, mediafire.ResolverID: true,
-	krakenfiles.ResolverID: true, workupload.ResolverID: true,
+	krakenfiles.ResolverID: true, workupload.ResolverID: true, jumploads.ResolverID: true,
 	googledrive.ResolverID: true, dropbox.ResolverID: true, onedrive.ResolverID: true,
 	wetransfer.ResolverID: true, swisstransfer.ResolverID: true,
 }

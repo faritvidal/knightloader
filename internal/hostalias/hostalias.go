@@ -68,6 +68,10 @@ var canonical = map[string]string{
 	"uploadrar.net":       "uploadrar.com",
 	"cloud.getpczone.com": "uploadrar.com",
 
+	"classic.filefactory.com": "filefactory.com",
+
+	"goloady.com": "jumploads.com",
+
 	"nitro.download": "nitroflare.com",
 	"nitroflare.net": "nitroflare.com",
 
