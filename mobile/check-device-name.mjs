@@ -6,12 +6,15 @@
 // being saved to the phone included. src/api/relayClient.ts runs here
 // on a stand-in WebSocket and a clock this check moves by hand, and
 // src/api/deviceName.ts and src/api/client.ts on stand-ins for what they call.
+// The field it is typed into says what it is above it, since the placeholder
+// that shows the phone's model is gone once a name is in.
 //
 // Run by hand and by CI, from mobile/: `node check-device-name.mjs`
 import { randomBytes } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { compile } from './stand-in-react.mjs';
+import { compile, mount } from './stand-in-react.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const src = (...p) => join(here, 'src', ...p);
@@ -157,8 +160,46 @@ const conn = { kind: 'relay', relayUrl: 'wss://relay', relayKey: 'home', relayFr
 await client2.request(conn, '/api', '/tasks');
 expect('the first relay a pass without a screen dials knows the chosen name', named, ["Anna's phone"]);
 
+// Whatever the settings screen reads beyond the field is a stand-in that
+// answers every question with itself, so the screen renders without its theme,
+// storage or native modules.
+const anything = new Proxy(() => {}, {
+  get: (_, k) =>
+    k === Symbol.iterator ? function* () {} : k === Symbol.toPrimitive ? () => '' : k === 'then' ? undefined : anything,
+  apply: () => anything,
+});
+const standIn = (own = {}) =>
+  new Proxy(own, {
+    get: (o, k) => (k in o ? o[k] : k === '__esModule' ? true : typeof k === 'string' && /^[A-Z][a-z]/.test(k) ? k : anything),
+  });
+const screenFile = src('screens', 'SettingsScreen.tsx');
+const imports = [...readFileSync(screenFile, 'utf8').matchAll(/from '([^']+)'/g)].map((m) => m[1]);
+const settings = compile(screenFile, {
+  ...Object.fromEntries(imports.filter((name) => name !== 'react').map((name) => [name, standIn()])),
+  'react-native': standIn({ Animated: anything, Linking: anything, Platform: anything, StyleSheet: anything }),
+  '@react-navigation/native': standIn({ useFocusEffect: () => {} }),
+  'expo-constants': standIn({ default: anything }),
+  '../i18n/I18nContext': standIn({ useT: () => ({ t: (k) => k, lang: 'en' }) }),
+  '../storage/languagePreference': standIn({ getLanguageOverride: async () => null }),
+  '../storage/connections': standIn({ listConnections: async () => [] }),
+  '../api/deviceName': standIn({ chosenDeviceName: () => 'Kitchen tablet', modelName: () => 'Google Pixel 8', setDeviceName: async () => {} }),
+  '../storage/relayIdentity': standIn({ ownFingerprint: async () => null }),
+  '../theme/AppearanceContext': standIn({ useAppearance: () => anything }),
+  '../theme/MotionContext': standIn({ useMotion: () => ({ chosen: 'wild', reduced: false, setMotion: () => {} }) }),
+  '../theme/motion': standIn({ MOTION_LEVELS: ['off', 'subtle', 'wild'] }),
+  '../components/IconBadge': standIn({ default: 'IconBadge' }),
+  '../../modules/app-lock': standIn({ KnightAppLock: anything }),
+  '../components/ColorPicker': standIn({ default: 'ColorPicker' }),
+});
+const screen = mount(() => settings.default({}));
+const { elements } = await screen.settle();
+const field = elements.findIndex((e) => e.type === 'TextInput' && e.props.value === 'Kitchen tablet');
+const label = elements.findIndex((e) => e.type === 'Text' && e.props.children === 'settings.deviceName');
+expect('the device name field is on the settings screen', field >= 0, true);
+expect('a label naming it stands above the field', label >= 0 && label < field, true);
+
 if (problems.length) {
   console.error('The name the phone goes by:\n' + problems.map((p) => '  ' + p).join('\n'));
   process.exit(1);
 }
-console.log('Device name: the first hello carries the chosen name, and a rename waits for the calls in flight.');
+console.log('Device name: the first hello carries the chosen name, a rename waits for the calls in flight, and the field is labelled.');
