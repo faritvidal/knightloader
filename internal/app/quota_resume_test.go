@@ -162,3 +162,33 @@ func TestATaskPinnedToASpentHosterVolumeKeepsWaitingForIt(t *testing.T) {
 		runAgain(a, "p1")
 	}
 }
+
+// debridlinkServerDown is how a download from one of Debrid-Link's servers
+// fails while their certificate has run out: the service is down for a while,
+// its volume is not spent.
+const debridlinkServerDown = `Get "https://dl119-4.debrid.link/dl/abc/file.part02.rar": tls: failed to verify certificate: x509: certificate has expired or is not yet valid`
+
+func TestALinkWaitsOutADebridOutageRatherThanAskingForACaptcha(t *testing.T) {
+	a, events := rapidgatorApp(t)
+	withRapidgatorFree(a, events)
+
+	queueForSite(a, "r1", "rapidgator.net", "")
+	dispatchNow(a)
+	awaitEvents(t, events, 2*time.Second, "debridlink download r1")
+
+	a.onUpdate("r1", core.Update{Status: core.StatusError, Err: debridlinkServerDown})
+	awaitEvents(t, events, 2*time.Second, "debridlink remove r1")
+	dispatchNow(a)
+	select {
+	case e := <-events:
+		t.Fatalf("%s while Debrid-Link is only down; want the link held for it", e)
+	case <-time.After(300 * time.Millisecond):
+	}
+	if got := liveTask(a, "r1"); got.Status != core.StatusQueued {
+		t.Fatalf("status %q; want the link queued until Debrid-Link is back", got.Status)
+	}
+
+	a.acctHealthTracker().ReportSuccess("debridlink", "")
+	dispatchNow(a)
+	awaitEvents(t, events, 2*time.Second, "debridlink download r1")
+}

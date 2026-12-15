@@ -179,8 +179,8 @@ func TestTheNewBackendStartsWithoutWaitingForTheOldOne(t *testing.T) {
 }
 
 // A service that turned a link down is not asked again while the account of
-// the next one is benched. The link goes on down the chain, never back up,
-// where the same refusal would send it round again.
+// the next one has spent its volume. The link goes on down the chain, never
+// back up, where the same refusal would send it round again.
 func TestALinkTurnedDownGoesOnDownTheChain(t *testing.T) {
 	t.Parallel()
 	a, events := rerankApp(t)
@@ -188,7 +188,7 @@ func TestALinkTurnedDownGoesOnDownTheChain(t *testing.T) {
 	a.debrid["debridlink"] = &routeSpy{name: "debridlink", events: events}
 	a.bmu.Unlock()
 	a.Registry.Register(pinResolver{id: "debridlink", host: rerankHost, prio: 47})
-	if _, started := a.acctHealthTracker().ReportFailure("debridlink", "", accounts.HealthTempDisabled, "seed", time.Hour); !started {
+	if _, started := a.acctHealthTracker().ReportVolumeSpent("debridlink", "", "seed", time.Now().Add(time.Hour)); !started {
 		t.Fatal("setup: the bench did not start")
 	}
 	rerankTask(a, core.Task{ID: "r1"})
