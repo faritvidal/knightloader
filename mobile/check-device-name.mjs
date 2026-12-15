@@ -11,6 +11,7 @@
 //
 // Run by hand and by CI, from mobile/: `node check-device-name.mjs`
 import { randomBytes } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { compile, mount } from './stand-in-react.mjs';
@@ -171,38 +172,24 @@ const standIn = (own = {}) =>
   new Proxy(own, {
     get: (o, k) => (k in o ? o[k] : k === '__esModule' ? true : typeof k === 'string' && /^[A-Z][a-z]/.test(k) ? k : anything),
   });
-const settings = compile(src('screens', 'SettingsScreen.tsx'), {
+const screenFile = src('screens', 'SettingsScreen.tsx');
+const imports = [...readFileSync(screenFile, 'utf8').matchAll(/from '([^']+)'/g)].map((m) => m[1]);
+const settings = compile(screenFile, {
+  ...Object.fromEntries(imports.filter((name) => name !== 'react').map((name) => [name, standIn()])),
   'react-native': standIn({ Animated: anything, Linking: anything, Platform: anything, StyleSheet: anything }),
   '@react-navigation/native': standIn({ useFocusEffect: () => {} }),
   'expo-constants': standIn({ default: anything }),
-  'expo-clipboard': standIn(),
   '../i18n/I18nContext': standIn({ useT: () => ({ t: (k) => k, lang: 'en' }) }),
-  '../i18n/catalogue': standIn(),
   '../storage/languagePreference': standIn({ getLanguageOverride: async () => null }),
   '../storage/connections': standIn({ listConnections: async () => [] }),
-  '../api/types': standIn(),
   '../api/deviceName': standIn({ chosenDeviceName: () => 'Kitchen tablet', modelName: () => 'Google Pixel 8', setDeviceName: async () => {} }),
   '../storage/relayIdentity': standIn({ ownFingerprint: async () => null }),
   '../theme/AppearanceContext': standIn({ useAppearance: () => anything }),
   '../theme/MotionContext': standIn({ useMotion: () => ({ chosen: 'wild', reduced: false, setMotion: () => {} }) }),
   '../theme/motion': standIn({ MOTION_LEVELS: ['off', 'subtle', 'wild'] }),
-  '../theme/appearance': standIn(),
-  '../theme/tokens': standIn(),
-  '../theme/version': standIn(),
-  '../installStore': standIn(),
-  '../components/glim': standIn(),
   '../components/IconBadge': standIn({ default: 'IconBadge' }),
-  '../components/InfoTip': standIn(),
   '../../modules/app-lock': standIn({ KnightAppLock: anything }),
-  '../lock/lockSetting': standIn(),
-  '../components/ConfirmDialog': standIn(),
-  '../components/HueChoice': standIn(),
-  '../components/CryptoDonate': standIn(),
   '../components/ColorPicker': standIn({ default: 'ColorPicker' }),
-  '../components/Text': standIn(),
-  '../components/Moving': standIn(),
-  '../components/NotificationsCard': standIn(),
-  '../components/SubscriptionsCard': standIn(),
 });
 const screen = mount(() => settings.default({}));
 const { elements } = await screen.settle();
