@@ -16,7 +16,7 @@ import { useAppearance } from '../theme/AppearanceContext';
 import { contentMax, useWide } from '../theme/layout';
 import { TYPE } from '../theme/tokens';
 import { useT } from '../i18n/I18nContext';
-import IconBadge, { Connect, Gear, Plus } from '../components/IconBadge';
+import IconBadge, { Gear, Plus } from '../components/IconBadge';
 import SpeedGraph from '../components/SpeedGraph';
 import { CardButton, DefaultBadge, EmptyState, GlimButton, StatusBadge, ThisDeviceBadge } from '../components/glim';
 import { aggregate, fetchInstanceStats, fmtBytes, fmtSpeed, type InstanceStats } from '../api/stats';
@@ -641,7 +641,7 @@ export default function ConnectionsScreen({
         ListEmptyComponent={
           loaded ? (
             <EmptyState
-              glyph={Connect}
+              art="server"
               title={t('connections.empty')}
               style={styles.empty}
               foot={

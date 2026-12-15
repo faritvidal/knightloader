@@ -393,6 +393,12 @@ stop, how fast to look) live in `src/watch/rules.ts`, which
   screen's top bar (add, settings) - text glyphs, not an icon font/SVG set,
   matching `QRScanner`'s own "QR" label and the back chevron already used
   elsewhere.
+- `src/pictures/`: the pictures an empty card shows, the web interface's
+  empty pictures drawn with `react-native-svg`. `kit.ts` is written by
+  `copy-kit.mjs` from `web/src/components/pictures/kit`, `emptyArt.ts` holds
+  the web's drawings word for word, and `palette.ts` works the picture
+  colours out of the resolved tokens. `check-empty-pictures.mjs` keeps all
+  three in step with the web.
 - `src/screens/`: Connections (the overview of saved connections and the
   app's landing screen), RelayConnect (the phrase, the one way to add
   connections), Downloads (one instance's live queue), Add Download, Captchas,

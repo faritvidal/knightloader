@@ -162,6 +162,13 @@ export function stoneOf(hex: string, lightness: number, share: number, cap: numb
   return srgbOf([lightness, a * k, b * k]);
 }
 
+/** mixOklab is `share` of `a` and the rest of `b`, as color-mix() in oklab mixes. */
+export function mixOklab(a: string, b: string, share = 0.5): string {
+  const x = oklabOf(a);
+  const y = oklabOf(b);
+  return srgbOf([0, 1, 2].map((i) => x[i] * share + y[i] * (1 - share)) as Oklab);
+}
+
 /** darkenTo is `hex` moved toward black in OKLab until its lightness is at most `lightness`. */
 export function darkenTo(hex: string, lightness: number): string {
   const [l, a, b] = oklabOf(hex);

@@ -24,6 +24,7 @@ import { Text } from './Text';
 import { TorrentFiles, hasTorrentFiles } from './TorrentFiles';
 import { hasSomethingToPlay, mediaKind } from '../api/media';
 import { canSave } from '../api/saveCopy';
+import type { EmptyKind } from '../pictures/emptyArt';
 
 /**
  * The task list, grouped into the packages the instance already put it in.
@@ -87,6 +88,7 @@ export default function PackageList({
   onDeletePackage,
   onReorder,
   empty,
+  emptyArt,
   header,
   lineKey,
   onLoadFiles,
@@ -127,6 +129,9 @@ export default function PackageList({
    *  write. DragList holds the dropped order until the promise settles. */
   onReorder?: (ids: string[]) => Promise<void>;
   empty: string;
+  /** The picture over that sentence, where the list is empty rather than
+   *  still waiting for the instance. Without one the folder glyph stands there. */
+  emptyArt?: EmptyKind;
   /** Which tab the rows belong to, so switching tabs lets the new rows arrive. */
   lineKey?: string;
   /** A torrent's files, asked for while its card is open. */
@@ -518,7 +523,7 @@ export default function PackageList({
          * caller's, because empty means nothing queued in one tab and nothing
          * collected in the other, while the shape is the same.
          */
-        empty={<EmptyState glyph={Folder} title={empty} style={styles.empty} />}
+        empty={<EmptyState art={emptyArt} glyph={Folder} title={empty} style={styles.empty} />}
       />
       <ConfirmDialog
         visible={confirming !== null}

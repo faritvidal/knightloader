@@ -19,6 +19,8 @@ import { BRAND, BTN_H_KEY, TYPE, inkFor, type Brand } from '../theme/tokens';
 import { contrastOn, valid } from '../theme/appearance';
 import { lightnessOf } from '../theme/contrast';
 import { useT } from '../i18n/I18nContext';
+import { EmptyPicture } from '../pictures/EmptyPicture';
+import type { EmptyKind } from '../pictures/emptyArt';
 import { InfoTip, Tip } from './InfoTip';
 import { Back, Check, boxForInk } from './IconBadge';
 import { Arrive, NoArrival } from './Moving';
@@ -129,9 +131,12 @@ const EMPTY_GLYPH = boxForInk(15);
  * a card that is already there and that it fills, compact and of one height.
  * `foot` holds the buttons that lead out of the card (glim-empty-foot), and
  * with it the state on its own becomes such a card, nested state and foot.
+ * `art` puts the picture of what is missing in the glyph's place, in its own
+ * colours, as the web's .glim-empty-art does.
  */
 export function EmptyState({
   glyph,
+  art,
   title,
   hint,
   action,
@@ -140,6 +145,7 @@ export function EmptyState({
   style,
 }: {
   glyph?: (p: { color: string; size?: number }) => ReactNode;
+  art?: EmptyKind;
   title: string;
   hint?: string;
   action?: ReactNode;
@@ -152,7 +158,7 @@ export function EmptyState({
   const wide = useWindowDimensions().width >= WIDE;
   const parts = (
     <>
-      {glyph?.({ color: c.textMuted, size: EMPTY_GLYPH })}
+      {art ? <EmptyPicture kind={art} /> : glyph?.({ color: c.textMuted, size: EMPTY_GLYPH })}
       <Text style={[styles.emptyTitle, { color: c.textMuted }]}>{title}</Text>
       {hint ? <Text style={[styles.emptyHint, { color: c.textMuted }]}>{hint}</Text> : null}
       {action}
@@ -163,7 +169,8 @@ export function EmptyState({
   const state = <View style={[styles.emptyNested, wide && styles.emptyNestedWide]}>{parts}</View>;
   // From a tablet's width the foot stands in the state's bottom corner, the
   // glyph and title in the middle above it. Narrower, a long title would run
-  // into the buttons, so the two stack.
+  // into the buttons, so the two stack, and the buttons stand in the middle
+  // under the title they lead on from.
   const body = foot ? (
     <View style={wide ? null : styles.emptyStacked}>
       {state}
@@ -748,8 +755,8 @@ const styles = StyleSheet.create({
   // stacks the two with a panel's gap.
   emptyCard: { padding: 20 },
   emptyStacked: { gap: 16 },
-  emptyFoot: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', gap: 8 },
-  emptyFootWide: { position: 'absolute', start: 0, end: 0, bottom: 0 },
+  emptyFoot: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8 },
+  emptyFootWide: { position: 'absolute', start: 0, end: 0, bottom: 0, justifyContent: 'flex-end' },
   emptyTitle: { fontSize: TYPE.body, lineHeight: 20, textAlign: 'center' },
   emptyHint: { fontSize: TYPE.subline, lineHeight: 20, textAlign: 'center' },
 });

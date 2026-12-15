@@ -76,6 +76,12 @@ interface Gestures {
   wiggleDur: number;
   /** The scale a row takes while it is in the hand. */
   liftScale: number;
+  /** GlimStone's --motion-art-dur, the beat a picture's motion is counted
+   *  in, in ms: a mote circles once in 7.5 of them, a plus in 4.5. */
+  artDur: number;
+  /** GlimStone's --motion-art-idle, how far a picture's marks drift once
+   *  they have landed, as a share of their reach. Zero holds them still. */
+  artIdle: number;
 }
 
 /** Everything a component draws with: GlimStone's numbers and this app's own. */
@@ -92,6 +98,8 @@ const GESTURES: Record<Motion, Gestures> = {
     wiggleLift: 0,
     wiggleDur: 400,
     liftScale: 1,
+    artDur: 0,
+    artIdle: 0,
   },
   // Smaller numbers, the same gestures, and GlimStone's subtle tremble: a
   // little less far and a little slower than the top level's.
@@ -103,6 +111,8 @@ const GESTURES: Record<Motion, Gestures> = {
     wiggleLift: 1,
     wiggleDur: 140,
     liftScale: 1.015,
+    artDur: 520,
+    artIdle: 0.6,
   },
   // The top level a picker offers: the 360ms/4pt shake the whole family draws,
   // GlimStone's wiggle and the 1.03 lift, the numbers the web's tokens carry,
@@ -116,6 +126,8 @@ const GESTURES: Record<Motion, Gestures> = {
     wiggleLift: 1.5,
     wiggleDur: 120,
     liftScale: 1.03,
+    artDur: 760,
+    artIdle: 1,
   },
   // The hidden fourth (GlimStone 1.17.0). Same gestures, same table, bigger
   // figures, from the web's own storm ladder rather than invented here: shake
@@ -129,6 +141,8 @@ const GESTURES: Record<Motion, Gestures> = {
     wiggleLift: 2,
     wiggleDur: 100,
     liftScale: 1.054,
+    artDur: 1100,
+    artIdle: 1.5,
   },
 };
 
@@ -171,14 +185,15 @@ export function resolveMotion(chosen: Motion, reduced: boolean): Motion {
  * read through the gate.
  *
  * Under reduced motion the storm keeps its one-shot figures and loses its
- * loop: wanting more movement is not wanting something that never stops, so
- * the wiggle stays still at every level while the system asks for less.
+ * loops: wanting more movement is not wanting something that never stops, so
+ * the wiggle and a picture's drift stay still at every level while the system
+ * asks for less.
  */
 export function motionNumbers(chosen: Motion, reduced: boolean): MotionNumbers {
   const level = resolveMotion(chosen, reduced);
   const n = MOTION[level];
-  // The offered levels are already `off` here, whose wiggle does not move.
-  return reduced && level === 'storm' ? { ...n, wiggleTilt: 0, wiggleLift: 0, wiggleDur: 0 } : n;
+  // The offered levels are already `off` here, whose wiggle and drift do not move.
+  return reduced && level === 'storm' ? { ...n, wiggleTilt: 0, wiggleLift: 0, wiggleDur: 0, artIdle: 0 } : n;
 }
 
 /**

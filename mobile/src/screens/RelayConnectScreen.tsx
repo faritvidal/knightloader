@@ -398,7 +398,7 @@ export default function RelayConnectScreen({
             </View>
           ))}
           {sibs.length === 0 && !searching && (
-            <EmptyState glyph={Connect} title={t('relay.noInstances')} style={styles.empty} />
+            <EmptyState art="computer" title={t('relay.noInstances')} style={styles.empty} />
           )}
           {saveable.length > 0 && (
             <GlimButton
