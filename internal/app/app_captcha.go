@@ -41,9 +41,14 @@ const captchaCallTimeout = 15 * time.Second
 type captchaState struct {
 	source captcha.Source
 	tests  *captcha.TestSource
-	// asks holds the captchas KnightLoader's own hoster clients wait on.
+	// asks holds the captchas KnightLoader's own hoster clients wait on, and
+	// desk puts those clients' captchas to the solvers and the prompts.
 	asks  *captcha.AskSource
+	desk  *captcha.Desk
 	store *captcha.Store
+	// solvers returns the paid solvers in the user's order, captchaSolvers
+	// outside the tests.
+	solvers func() []captcha.NamedSolver
 
 	startOnce sync.Once
 	// pollMu serialises poll passes, so a manual refresh and a tick do not
@@ -77,6 +82,14 @@ func (a *App) captchaStateFor() *captchaState {
 		// A client waiting on a captcha should not wait for the next tick
 		// as well.
 		st.asks.Changed = func() { a.spawn(func() { a.pollCaptchasOnce(st) }) }
+		st.solvers = a.captchaSolvers
+		st.desk = &captcha.Desk{
+			Asks:     st.asks,
+			Solvers:  func() []captcha.NamedSolver { return st.solvers() },
+			Watched:  a.captchaWatched,
+			Patience: a.solverPatience,
+			Solved:   func(c captcha.Challenge) { a.settleCaptcha(c, "solved") },
+		}
 		st.paid.path = filepath.Join(a.DataDir, paidLedgerFile)
 		captchaReg[a] = st
 	}
@@ -144,7 +157,9 @@ func (a *App) pollCaptchasOnce(st *captchaState) []captcha.Challenge {
 		// Fired on arrival only, or a script would be notified every two
 		// seconds while the challenge waits.
 		a.fireCaptchaPending(c)
-		if !captcha.IsTest(c.ID) || st.tests.ForSolvers(c.ID) {
+		// The desk that asked for an own client's captcha has put it to the
+		// solvers already.
+		if !captcha.IsAsked(c.ID) && (!captcha.IsTest(c.ID) || st.tests.ForSolvers(c.ID)) {
 			a.spawn(func() { a.trySolveCaptchaAutomatically(c) })
 		}
 	}

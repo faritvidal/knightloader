@@ -134,13 +134,6 @@ func (l *paidLedger) loadLocked() {
 	}
 }
 
-// paidSolver is one configured solver and the catalogue label its report lines
-// carry.
-type paidSolver struct {
-	label string
-	captcha.Solver
-}
-
 // captchaAccount is a paid solver whose credential can be checked without
 // solving anything.
 type captchaAccount interface {
@@ -183,7 +176,7 @@ func captchaSolverFor(id string, cred accounts.Credential) captchaAccount {
 // order, the others after them in catalogue order. A solver takes the first of
 // its accounts in routedAccounts' order, so one stored under a name works as
 // well as the unnamed one the Accounts page writes.
-func (a *App) captchaSolvers() []paidSolver {
+func (a *App) captchaSolvers() []captcha.NamedSolver {
 	order := a.Settings.Get().CaptchaSolverOrder
 	ids := slices.Clone(order)
 	for _, svc := range accounts.Catalogue {
@@ -191,7 +184,7 @@ func (a *App) captchaSolvers() []paidSolver {
 			ids = append(ids, svc.ID)
 		}
 	}
-	var out []paidSolver
+	var out []captcha.NamedSolver
 	for _, id := range ids {
 		svc, ok := accounts.Lookup(id)
 		if !ok {
@@ -199,7 +192,7 @@ func (a *App) captchaSolvers() []paidSolver {
 		}
 		for _, acct := range a.routedAccounts(id) {
 			if s := captchaSolverFor(id, acct.cred); s != nil {
-				out = append(out, paidSolver{svc.Label, s})
+				out = append(out, captcha.NamedSolver{Label: svc.Label, Solver: s})
 				break
 			}
 		}
@@ -245,13 +238,13 @@ func (a *App) switchOffUnorderedSolvers() {
 // answer reaches JD first wins, and the other resolves as "already gone"
 // without an error.
 func (a *App) trySolveCaptchaAutomatically(c captcha.Challenge) {
-	a.solveCaptchaWith(a.captchaSolvers(), c)
+	a.solveCaptchaWith(a.captchaStateFor().solvers(), c)
 }
 
 // solveCaptchaWith takes the solvers as a parameter so tests can pass fakes
 // instead of building real clients from stored keys.
-func (a *App) solveCaptchaWith(solvers []paidSolver, c captcha.Challenge) {
-	if len(solvers) == 0 || !paidSolvable(c) {
+func (a *App) solveCaptchaWith(solvers []captcha.NamedSolver, c captcha.Challenge) {
+	if len(solvers) == 0 || !captcha.Solvable(c) {
 		return
 	}
 	// Claimed first, so a challenge JD lists again after it dropped out of a
@@ -264,10 +257,10 @@ func (a *App) solveCaptchaWith(solvers []paidSolver, c captcha.Challenge) {
 	// A solver that does not take this kind is reported at once, rather than
 	// after a wait that could never end in a solve.
 	var report captcha.SolverReport
-	var willing []paidSolver
+	var willing []captcha.NamedSolver
 	for _, s := range solvers {
 		if err := s.Takes(c); err != nil {
-			report.Refusals = append(report.Refusals, captcha.RefusalFor(s.label, err))
+			report.Refusals = append(report.Refusals, captcha.RefusalFor(s.Label, err))
 			continue
 		}
 		willing = append(willing, s)
@@ -301,28 +294,38 @@ func (a *App) solveCaptchaWith(solvers []paidSolver, c captcha.Challenge) {
 		if !a.captchaPending(c.ID) {
 			return
 		}
-		report.State, report.Solver = captcha.SolverSolving, s.label
+		report.State, report.Solver = captcha.SolverSolving, s.Label
 		a.reportSolver(c.ID, report)
 
 		ledger.markSent(c.ID, time.Now())
 		text, err := s.Solve(ctx, c)
 		if err == nil {
-			if _, err := a.answerCaptcha(ctx, c.ID, text, s.label); err != nil {
-				log.Printf("captcha: %s answered %s but submitting it failed: %v", s.label, c.ID, err)
+			if _, err := a.answerCaptcha(ctx, c.ID, text, s.Label); err != nil {
+				log.Printf("captcha: %s answered %s but submitting it failed: %v", s.Label, c.ID, err)
 			}
 			return
 		}
 		if ctx.Err() != nil {
 			return // the challenge expired or the app is closing
 		}
-		log.Printf("captcha: %s did not solve %s: %v", s.label, c.ID, err)
-		report.Refusals = append(report.Refusals, captcha.RefusalFor(s.label, err))
+		log.Printf("captcha: %s did not solve %s: %v", s.Label, c.ID, err)
+		report.Refusals = append(report.Refusals, captcha.RefusalFor(s.Label, err))
 		if errors.Is(err, captcha.ErrTaskTaken) {
 			break
 		}
 	}
 	report.State, report.Solver = captcha.SolverStopped, ""
 	a.reportSolver(c.ID, report)
+}
+
+// solverPatience is how long the solvers wait for somebody watching the
+// prompts, 0 when they need not wait.
+func (a *App) solverPatience() time.Duration {
+	s := a.Settings.Get()
+	if !s.CaptchaSolverOnlyUnwatched {
+		return 0
+	}
+	return time.Duration(s.CaptchaSolverWait) * time.Second
 }
 
 // holdForWatchers keeps the solvers back while somebody is watching, when
@@ -333,7 +336,7 @@ func (a *App) holdForWatchers(ctx context.Context, c captcha.Challenge, report c
 	if !s.CaptchaSolverOnlyUnwatched || !a.captchaWatched(c) {
 		return true
 	}
-	until := solverTakeoverAt(time.Now(), time.Duration(s.CaptchaSolverWait)*time.Second, c.ExpiresAt)
+	until := captcha.TakeoverAt(time.Now(), time.Duration(s.CaptchaSolverWait)*time.Second, c.ExpiresAt)
 	report.State, report.Until = captcha.SolverWaiting, until
 	a.reportSolver(c.ID, report)
 
@@ -369,31 +372,6 @@ func (a *App) captchaWatched(c captcha.Challenge) bool {
 		return true
 	}
 	return !a.CaptchaUnanswerable(c.ID, CaptchaPhone) && a.Hub.Watched(captchaWatchKey(c.Kind), captchaWatchGrace)
-}
-
-// solverTakeoverAt is when a held-back solver takes over: wait after now, and
-// never later than halfway to the captcha's own deadline, so the solver still
-// has time to deliver.
-func solverTakeoverAt(now time.Time, wait time.Duration, expires time.Time) time.Time {
-	at := now.Add(wait)
-	if !expires.IsZero() {
-		if half := now.Add(expires.Sub(now) / 2); half.Before(at) {
-			at = half
-		}
-	}
-	return at
-}
-
-// paidSolvable reports whether c carries what a paid solver works from: an
-// image it can read, or a widget's site key.
-func paidSolvable(c captcha.Challenge) bool {
-	switch p := c.Payload.(type) {
-	case *captcha.ImagePayload:
-		return p != nil && captcha.ImageReadable(p.DataURL) && (c.Kind == captcha.KindImage || c.Kind == captcha.KindClick)
-	case *captcha.WidgetPayload:
-		return p != nil && p.SiteKey != "" && c.Kind == captcha.KindWidget
-	}
-	return false
 }
 
 // captchaPending reports whether id is still waiting for an answer.

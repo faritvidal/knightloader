@@ -7,8 +7,11 @@ import (
 
 	"github.com/junkerderprovinz/knightloader/internal/captcha"
 	"github.com/junkerderprovinz/knightloader/internal/hoster"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/ddownload"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/ddownload/ddltest"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/filer"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/filer/filertest"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/xfs"
 )
 
 // handedLinks is an engine that only records the links handed to it.
@@ -95,9 +98,14 @@ func TestEveryCaptchaAnOwnClientAsksForReachesThePromptsReadyToAnswer(t *testing
 	}
 }
 
-// A free download on a hoster's own client asks through the same prompts as
-// JDownloader's captchas, a paid solver's answer reaches the hoster's form,
-// and the hoster hands out the link for it.
+// useSolvers stands fakes in for the paid solvers the user configured.
+func useSolvers(a *App, solvers []captcha.NamedSolver) {
+	a.captchaStateFor().solvers = func() []captcha.NamedSolver { return solvers }
+}
+
+// A free download on a hoster's own client hands its captcha to the paid
+// solvers, the solver's answer reaches the hoster's form, and the hoster
+// hands out the link for it.
 func TestAPaidSolverAnswersTheCaptchaOfAFreeDownload(t *testing.T) {
 	a := newCaptchaTestApp(t)
 	srv := filertest.New(t)
@@ -107,15 +115,10 @@ func TestAPaidSolverAnswersTheCaptchaOfAFreeDownload(t *testing.T) {
 	fb := filer.NewFreeBackend(filer.NewClient(srv.URL, srv.Client()), got, a.onUpdate)
 	fb.Sleep = func(ctx context.Context, _ time.Duration) error { return ctx.Err() }
 	a.newOwnFree(filer.FreeResolverID, filer.Site, filer.FreeResolver{}, fb.Free, fb, func() bool { return false })
+	solver := &fakeSolver{text: filertest.Token, seen: make(chan captcha.Challenge, 1)}
+	useSolvers(a, paid(solver))
 
 	fb.Download("t1", link, nil, 1)
-	c := askedFor(t, a, filer.Site)
-	if w, ok := c.Payload.(*captcha.WidgetPayload); !ok || w.Vendor != captcha.VendorHCaptcha || w.SiteURL != "https://filer.net/get/dv6qg8tfckhk7mja" {
-		t.Fatalf("listed %+v with %+v, want filer.net's hCaptcha on the download page", c, c.Payload)
-	}
-	solver := &fakeSolver{text: filertest.Token}
-	a.solveCaptchaWith(paid(solver), c)
-
 	select {
 	case url := <-got:
 		if url == "" {
@@ -124,7 +127,79 @@ func TestAPaidSolverAnswersTheCaptchaOfAFreeDownload(t *testing.T) {
 	case <-time.After(10 * time.Second):
 		t.Fatal("filer.net handed out no link for the solver's answer")
 	}
+	c := <-solver.seen
+	if w, ok := c.Payload.(*captcha.WidgetPayload); !ok || w.Vendor != captcha.VendorHCaptcha || w.SiteURL != "https://filer.net/get/dv6qg8tfckhk7mja" {
+		t.Errorf("the solver got %+v with %+v, want filer.net's hCaptcha on the download page", c, c.Payload)
+	}
 	if solver.calls.Load() != 1 {
 		t.Errorf("the solver was asked %d times, want once", solver.calls.Load())
 	}
 }
+
+// ddownload's free download meets a Turnstile; a paid solver answers it with
+// nobody at the prompts, and the form goes in with the solver's token.
+func TestAPaidSolverAnswersDdownloadsTurnstile(t *testing.T) {
+	a := newCaptchaTestApp(t)
+	srv := ddltest.New(t)
+	link := srv.Add("k3m9x2p7q1ab", ddltest.File{Name: "Isle of Dogs.mkv", Body: make([]byte, 4096)})
+	eng := xfsHandoffs(make(chan string, 1))
+	b := a.newXFSBackend(xfs.NewClient(ddownload.Site, srv.URL, srv.Client()), eng)
+	b.Sleep = func(ctx context.Context, _ time.Duration) error { return ctx.Err() }
+	solver := &fakeSolver{text: ddltest.Token, seen: make(chan captcha.Challenge, 1)}
+	useSolvers(a, paid(solver))
+
+	b.Download("t1", link, nil, 1)
+	select {
+	case <-eng:
+	case <-time.After(10 * time.Second):
+		t.Fatal("ddownload handed out no link for the solver's token")
+	}
+	c := <-solver.seen
+	if w, ok := c.Payload.(*captcha.WidgetPayload); !ok || c.TaskID != "t1" || c.Host != ddownload.Site.Host ||
+		w.Vendor != captcha.VendorTurnstile || w.SiteKey != ddltest.SiteKey || w.SiteURL != srv.URL+"/k3m9x2p7q1ab" {
+		t.Errorf("the solver got %+v with %+v, want ddownload's Turnstile on the file page", c, c.Payload)
+	}
+	if posts := srv.Posts(); len(posts) != 1 || posts[0].Get("cf-turnstile-response") != ddltest.Token {
+		t.Errorf("the form went in as %v, want the solver's token", posts)
+	}
+}
+
+// The poll shows an own client's captcha in the prompts but leaves the
+// solvers to the desk that asked, so no captcha is paid for twice.
+func TestThePollSendsNoOwnClientsCaptchaToTheSolversAgain(t *testing.T) {
+	a := newCaptchaTestApp(t)
+	solver := &fakeSolver{waitForDone: true}
+	useSolvers(a, paid(solver))
+	answered := make(chan error, 1)
+	go func() {
+		_, err := a.solveFor("hoster.example")(context.Background(), "t1", hoster.Captcha{Kind: hoster.Turnstile, SiteKey: "k", PageURL: "https://hoster.example/f"})
+		answered <- err
+	}()
+
+	c := askedFor(t, a, "hoster.example")
+	a.RefreshCaptchas(context.Background())
+	time.Sleep(50 * time.Millisecond)
+	if _, err := a.AnswerCaptcha(context.Background(), c.ID, "token"); err != nil {
+		t.Fatal(err)
+	}
+	if err := <-answered; err != nil {
+		t.Fatal(err)
+	}
+	if n := solver.calls.Load(); n != 1 {
+		t.Errorf("the solver was asked %d times, want once", n)
+	}
+}
+
+// xfsHandoffs is an engine for an XFileSharing backend that only records the
+// links handed to it.
+type xfsHandoffs chan string
+
+func (h xfsHandoffs) Handover(_, url string, _ int, _ func(context.Context) (string, error)) {
+	h <- url
+}
+func (h xfsHandoffs) HandoverOnce(_, url string, _ func(context.Context) (string, error)) {
+	h <- url
+}
+func (xfsHandoffs) Pause(string)        {}
+func (xfsHandoffs) Resume(string)       {}
+func (xfsHandoffs) Remove(string, bool) {}
