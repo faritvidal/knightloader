@@ -12,6 +12,7 @@ import { memberOptions } from '../storage/relayIdentity';
 import { addConnection, listConnections, newConnectionId, setActiveConnectionId } from '../storage/connections';
 import type { ServerConnection } from '../api/types';
 import { useAppearance } from '../theme/AppearanceContext';
+import { useScreenTop } from '../theme/layout';
 import { useShake } from '../theme/MotionContext';
 import { NUM, TYPE } from '../theme/tokens';
 import { useT } from '../i18n/I18nContext';
@@ -53,6 +54,7 @@ export default function RelayConnectScreen({
 }) {
   const { t } = useT();
   const { c, card, accent, corners } = useAppearance();
+  const top = useScreenTop();
   const [phrase, setPhrase] = useState('');
   // The relay field as typed, or as the last scanned code filled it. Empty is
   // the project relay, as in the browser extension.
@@ -248,7 +250,7 @@ export default function RelayConnectScreen({
   return (
     <MovingScroll
       style={{ backgroundColor: c.bg }}
-      contentContainerStyle={styles.container}
+      contentContainerStyle={[styles.container, { paddingTop: top }]}
       keyboardShouldPersistTaps="handled"
     >
       {/* Same badge, same place as every other screen: left of the heading.
@@ -443,7 +445,7 @@ export default function RelayConnectScreen({
 // Colours and radii are applied inline from the resolved tokens rather than
 // baked in here: a stylesheet is built once and cannot follow a theme change.
 const styles = StyleSheet.create({
-  container: { flexGrow: 1, padding: 24, paddingTop: 56 },
+  container: { flexGrow: 1, padding: 24 },
   topBar: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 4 },
   // Every size on this screen comes off the scale in theme/tokens.ts: this
   // screen's title is the same object as Downloads' and Settings' and has to

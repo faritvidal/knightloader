@@ -6,6 +6,7 @@ import { WIDGET_BRIDGE, widgetFailure, widgetMessage } from '../api/captcha';
 import type { CaptchaChallenge, CaptchaWidgetPayload, ServerConnection } from '../api/types';
 import { useT, type TranslationKey } from '../i18n/I18nContext';
 import { useAppearance } from '../theme/AppearanceContext';
+import { useScreenTop } from '../theme/layout';
 import { useMotion } from '../theme/MotionContext';
 import { TYPE, inkFor } from '../theme/tokens';
 import { useCaptchas } from './CaptchaWatch';
@@ -49,6 +50,7 @@ export function CaptchaWidget({
 }) {
   const { t, lang } = useT();
   const { c, accent, corners } = useAppearance();
+  const top = useScreenTop();
   const { motion } = useMotion();
   const { reportWidget, reload } = useCaptchas();
   const [status, setStatus] = useState<Status>('loading');
@@ -128,7 +130,7 @@ export function CaptchaWidget({
   return (
     <Modal visible animationType={motion === 'off' ? 'none' : 'slide'} onRequestClose={onClose}>
       <NoArrival>
-        <View style={[styles.window, { backgroundColor: c.bg }]}>
+        <View style={[styles.window, { paddingTop: top, backgroundColor: c.bg }]}>
           <View style={styles.topBar}>
             <View style={styles.titles}>
               <View style={styles.titleLine}>
@@ -224,7 +226,7 @@ export function CaptchaWidget({
 // Colours and radii are applied inline from the resolved tokens: a stylesheet
 // is built once and cannot follow a theme change.
 const styles = StyleSheet.create({
-  window: { flex: 1, padding: 16, paddingTop: 56, gap: 12 },
+  window: { flex: 1, padding: 16, gap: 12 },
   topBar: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   titles: { flex: 1, minWidth: 0, gap: 2 },
   titleLine: { flexDirection: 'row', alignItems: 'center', gap: 8 },

@@ -17,6 +17,7 @@ import {
 import { singleLink, type LinkChoice } from '../api/videoPick';
 import type { Instance, ServerConnection } from '../api/types';
 import { useAppearance } from '../theme/AppearanceContext';
+import { useScreenTop } from '../theme/layout';
 import { TYPE } from '../theme/tokens';
 import { useT } from '../i18n/I18nContext';
 import { AddFileSection } from '../components/AddFileSection';
@@ -40,6 +41,7 @@ export default function AddDownloadScreen({
 }) {
   const { t } = useT();
   const { c, corners } = useAppearance();
+  const top = useScreenTop();
   const base = peer ? `/api/instances/${encodeURIComponent(peer.name)}` : '/api';
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
@@ -78,7 +80,7 @@ export default function AddDownloadScreen({
     // field, so the button that adds stays within reach.
     <ScrollView
       style={{ flex: 1, backgroundColor: c.bg }}
-      contentContainerStyle={styles.container}
+      contentContainerStyle={[styles.container, { paddingTop: top }]}
       keyboardShouldPersistTaps="handled"
     >
       {/* How the field wants its links is an explanation, so it hangs off an
@@ -255,7 +257,7 @@ export function AddOptionsSection({
 // Colours and radii are applied inline from the resolved tokens rather than
 // baked in here: a stylesheet is built once and cannot follow a theme change.
 const styles = StyleSheet.create({
-  container: { flexGrow: 1, padding: 24, paddingTop: 56 },
+  container: { flexGrow: 1, padding: 24 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 16 },
   title: { fontSize: TYPE.status, fontWeight: '600', flexShrink: 1 },
   textArea: {

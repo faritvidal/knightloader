@@ -13,7 +13,7 @@ import { InfoTip } from '../components/InfoTip';
 import { listConnections, loadDefaultConnection, setActiveConnectionId } from '../storage/connections';
 import type { ServerConnection } from '../api/types';
 import { useAppearance } from '../theme/AppearanceContext';
-import { contentMax, useWide } from '../theme/layout';
+import { contentMax, useScreenTop, useWide } from '../theme/layout';
 import { TYPE } from '../theme/tokens';
 import { useT } from '../i18n/I18nContext';
 import IconBadge, { Gear, Plus } from '../components/IconBadge';
@@ -188,6 +188,7 @@ export default function ConnectionsScreen({
 }) {
   const { t, lang } = useT();
   const { c, card, accent, corners, hueAt, rainbow } = useAppearance();
+  const top = useScreenTop();
   const wide = useWide();
   const [connections, setConnections] = useState<ServerConnection[]>([]);
   const [loaded, setLoaded] = useState(false);
@@ -343,7 +344,7 @@ export default function ConnectionsScreen({
 
   return (
     <View style={[styles.container, { backgroundColor: c.bg }]}>
-      <View style={styles.topBar}>
+      <View style={[styles.topBar, { paddingTop: top }]}>
         <View style={styles.brand}>
           <Image source={MARK} style={styles.mark} resizeMode="contain" />
           <Text style={[styles.title, { color: c.text }]}>KnightLoader</Text>
@@ -675,7 +676,6 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     padding: 16,
-    paddingTop: 56,
   },
   // The list's header block. No width, cap or horizontal margin: it lives
   // inside the list's own content container, which carries all three, and a

@@ -754,6 +754,9 @@ jobs:
       - name: House font
         run: node check-house-font.mjs
 
+      - name: Top bars below the status bar
+        run: node check-screen-top.mjs
+
       - name: Relay addresses
         run: node check-relay-url.mjs
 

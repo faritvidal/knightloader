@@ -1,4 +1,5 @@
 import { useWindowDimensions } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 /**
  * Whether this screen is wide enough to lay out in two columns.
@@ -25,4 +26,12 @@ export function useWide(): boolean {
  *  are the same absurdly wide card, one column further out. */
 export function contentMax(wide: boolean): number {
   return wide ? 980 : 640;
+}
+
+/** The space above a screen's top bar. App.tsx lays the page's ground over the
+ *  status bar, so a bar that starts inside the inset is hidden. A common status
+ *  bar sits well inside 56, and a taller one pushes the bar down. */
+export function useScreenTop(): number {
+  const { top } = useSafeAreaInsets();
+  return Math.max(56, top + 8);
 }

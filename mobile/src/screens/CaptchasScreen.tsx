@@ -11,6 +11,7 @@ import { MovingList } from '../components/Moving';
 import { Text } from '../components/Text';
 import { useT } from '../i18n/I18nContext';
 import { useAppearance } from '../theme/AppearanceContext';
+import { useScreenTop } from '../theme/layout';
 import { TYPE } from '../theme/tokens';
 
 /**
@@ -22,6 +23,7 @@ import { TYPE } from '../theme/tokens';
 export default function CaptchasScreen({ conn, onBack }: { conn: ServerConnection; onBack: () => void }) {
   const { t } = useT();
   const { c, accentInk } = useAppearance();
+  const top = useScreenTop();
   const { list, loaded, error, reload, refresh } = useCaptchas();
   const [now, setNow] = useState(() => Date.now());
   const [pulling, setPulling] = useState(false);
@@ -59,7 +61,7 @@ export default function CaptchasScreen({ conn, onBack }: { conn: ServerConnectio
 
   return (
     <View style={[styles.container, { backgroundColor: c.bg }]}>
-      <View style={styles.topBar}>
+      <View style={[styles.topBar, { paddingTop: top }]}>
         <IconBadge icon={<Back color={c.textSub} />} onPress={onBack} accessibilityLabel={t('settings.back')} />
         <View style={styles.titles}>
           <Text style={[styles.title, { color: c.text }]}>{t('captcha.screenTitle')}</Text>
@@ -104,7 +106,7 @@ const capped = { width: '100%' as const, maxWidth: 640, alignSelf: 'center' as c
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  topBar: { ...capped, flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16, paddingTop: 56 },
+  topBar: { ...capped, flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16 },
   titles: { flex: 1, minWidth: 0 },
   title: { fontSize: TYPE.status, fontWeight: '600' },
   instance: { fontSize: TYPE.subline, marginTop: 2 },

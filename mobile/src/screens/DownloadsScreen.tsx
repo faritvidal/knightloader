@@ -12,6 +12,7 @@ import type { EditTarget } from '../api/taskEdit';
 import { GlimButton, WellSelector } from '../components/glim';
 import { useCaptchas } from '../components/CaptchaWatch';
 import { useAppearance } from '../theme/AppearanceContext';
+import { useScreenTop } from '../theme/layout';
 import { TYPE } from '../theme/tokens';
 import { useT } from '../i18n/I18nContext';
 import IconBadge, { Back, SpeedLimit, Trash } from '../components/IconBadge';
@@ -79,6 +80,7 @@ export default function DownloadsScreen({
 }) {
   const { t } = useT();
   const { c, card, accent, accentInk, accentContrast, corners } = useAppearance();
+  const top = useScreenTop();
   // The watch follows the connection, so a peer's queue shows none of them.
   const { list: captchas } = useCaptchas();
   const waiting = peer ? [] : captchas;
@@ -313,7 +315,7 @@ export default function DownloadsScreen({
 
   return (
     <View style={[styles.container, { backgroundColor: c.bg }]}>
-      <View style={styles.topBar}>
+      <View style={[styles.topBar, { paddingTop: top }]}>
         {/* The way out is a badge to the left of the name, as in Settings. A
             text button naming a destination is a second shape for the one
             meaning this app already draws one way. */}
@@ -776,7 +778,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 12,
     padding: 16,
-    paddingTop: 56,
   },
   topBarLeft: { flex: 1, minWidth: 0 },
   topBarRight: { flexDirection: 'row', gap: 12, alignItems: 'center' },

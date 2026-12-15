@@ -11,6 +11,7 @@ import type { ServerConnection } from '../api/types';
 import { chosenDeviceName, modelName, setDeviceName } from '../api/deviceName';
 import { ownFingerprint } from '../storage/relayIdentity';
 import { useAppearance } from '../theme/AppearanceContext';
+import { useScreenTop } from '../theme/layout';
 import { useConfirm, useMotion, useShake } from '../theme/MotionContext';
 import { MOTION_LEVELS, stormTap, type Motion } from '../theme/motion';
 import {
@@ -245,6 +246,7 @@ export default function SettingsScreen({
     followInstance,
     snapshotAsLocal,
   } = useAppearance();
+  const top = useScreenTop();
 
   /** The hidden stone light, found and offered by the leaf's rule. */
   const [stoneFound, setStoneFound] = useState(false);
@@ -450,7 +452,7 @@ export default function SettingsScreen({
 
   return (
     <MovingScroll style={{ backgroundColor: c.bg }} contentContainerStyle={styles.container}>
-      <View style={styles.topBar}>
+      <View style={[styles.topBar, { paddingTop: top }]}>
         {/* A square badge, the one the overview's top bar uses, rather than a
             bare chevron: a single glyph makes the touchable about 12 by 22
             points against the 44 both platforms' guidelines call the minimum.
@@ -1235,7 +1237,7 @@ const capped = { width: '100%' as const, maxWidth: 640, alignSelf: 'center' as c
 
 const styles = StyleSheet.create({
   container: { ...capped, paddingHorizontal: 16, paddingBottom: 32 },
-  topBar: { paddingTop: 56, paddingBottom: 4, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  topBar: { paddingBottom: 4, flexDirection: 'row', alignItems: 'center', gap: 12 },
   title: { fontSize: TYPE.status, fontWeight: '600' },
   // Half-muted and centred: something to look for rather than something that
   // competes for attention.
