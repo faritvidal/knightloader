@@ -401,6 +401,15 @@ export default function DownloadsScreen({
                 ? t('empty.collectorTitle')
                 : t('downloads.empty')
         }
+        emptyArt={
+          !connected
+            ? undefined
+            : listed.length > 0 && isNarrowed(narrowing)
+              ? 'search'
+              : shown === 'collector'
+                ? 'collector'
+                : 'downloads'
+        }
         header={
           <>
             {/* First, because a download is stuck until somebody answers. */}

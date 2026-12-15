@@ -131,9 +131,12 @@ jobs:
             # codes, check-member-refusals.mjs and check-task-actions.mjs the
             # group routes, check-narrowing.mjs and check-saved-views.mjs the
             # web's and the server's list settings, check-away.mjs the web's
-            # words and check-contrast.mjs the web's contrast arithmetic.
+            # words, check-contrast.mjs the web's contrast arithmetic and
+            # check-empty-pictures.mjs the web's picture kit and empty drawings.
             mobile:
               - 'mobile/**'
+              - 'web/src/components/pictures/kit/**'
+              - 'web/src/components/pictures/emptyArt.tsx'
               - 'web/src/lib/donate.ts'
               - 'web/src/lib/contrast.ts'
               - 'web/src/lib/savedViews.ts'
@@ -891,6 +894,9 @@ jobs:
 
       - name: An empty card's foot
         run: node check-empty-card.mjs
+
+      - name: The pictures of empty cards
+        run: node check-empty-pictures.mjs
 
   # Compiles and tests the desktop module on every relevant push, since
   # desktop.yml only runs for releases. Packaging stays in desktop.yml. gtk3 is

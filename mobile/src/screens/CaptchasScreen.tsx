@@ -5,7 +5,7 @@ import { expiryMs } from '../api/captcha';
 import type { ServerConnection } from '../api/types';
 import { CaptchaCard } from '../components/CaptchaCard';
 import { useCaptchas } from '../components/CaptchaWatch';
-import IconBadge, { Back, Check } from '../components/IconBadge';
+import IconBadge, { Back } from '../components/IconBadge';
 import { EmptyState } from '../components/glim';
 import { MovingList } from '../components/Moving';
 import { Text } from '../components/Text';
@@ -91,7 +91,7 @@ export default function CaptchasScreen({ conn, onBack }: { conn: ServerConnectio
           <CaptchaCard conn={conn} challenge={item} hue={index} now={now} onSettled={settled} />
         )}
         ListEmptyComponent={
-          loaded ? <EmptyState glyph={Check} title={t('captcha.empty')} style={styles.empty} /> : undefined
+          loaded ? <EmptyState art="captcha" title={t('captcha.empty')} style={styles.empty} /> : undefined
         }
       />
     </View>

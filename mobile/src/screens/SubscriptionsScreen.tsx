@@ -238,7 +238,7 @@ export default function SubscriptionsScreen({ conn, onBack }: { conn: ServerConn
             {rows ? (
               <NotchCard title={t('subs.list')} hue={1}>
                 {rows.length === 0 ? (
-                  <EmptyState nested title={t('subs.empty')} hint={t('subs.emptyHint')} />
+                  <EmptyState art="feed" nested title={t('subs.empty')} hint={t('subs.emptyHint')} />
                 ) : (
                   <View style={styles.rows}>
                     {rows.map((r) => {

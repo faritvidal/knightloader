@@ -1,8 +1,9 @@
 // An empty card's buttons stand in a foot row under its empty state
 // (GlimStone, "Empty states"). On a phone the two stack, so a long title never
-// runs into a button. From a tablet's width the state fills a block 120 tall
-// with its glyph and title in the middle and the foot in the bottom corner, so
-// every empty card stands as tall as the next.
+// runs into a button, and the buttons stand in the middle under the title they
+// belong to. From a tablet's width the state fills a block 120 tall with its
+// glyph and title in the middle and the foot in the bottom corner, so every
+// empty card stands as tall as the next. A picture takes the glyph's place.
 //
 // The check renders EmptyState from src/components/glim.tsx on stand-ins for
 // React Native and the theme, at a phone's width and a tablet's.
@@ -49,6 +50,7 @@ const { EmptyState } = compile(join(here, 'src', 'components', 'glim.tsx'), {
   './IconBadge': { Back: 'Back', Check: 'Check', boxForInk: (n) => n },
   './Moving': { Arrive: 'Arrive', NoArrival: 'NoArrival' },
   './Text': { Text: 'Text' },
+  '../pictures/EmptyPicture': { EmptyPicture: 'EmptyPicture' },
   './wellForm': { SEGMENT_PAD: 6, WELL_GAP: 2, WELL_PAD: 3, segmentFlex: () => ({}), wellForm: () => 'even' },
 });
 
@@ -72,7 +74,7 @@ const parts = (shown) => {
 const phone = parts(card());
 expect('on a phone the button comes after the title', phone.button > phone.title, true);
 expect('in a row of its own under the state', phone.foot.position, undefined);
-expect('at the end of that row', [phone.foot.flexDirection, phone.foot.justifyContent], ['row', 'flex-end']);
+expect('in the middle of that row', [phone.foot.flexDirection, phone.foot.justifyContent], ['row', 'center']);
 expect('and the state keeps its compact height', phone.state.minHeight, 58);
 
 width = 800;
@@ -84,8 +86,13 @@ const plain = mount(() => EmptyState({ title: 'Nothing here.', nested: true })).
 const nestedState = flat(plain.elements.findLast((e) => e.type === 'View' && holds(e, isTitle))?.props.style);
 expect('a nested state that fills its card is as tall on a tablet', nestedState.minHeight, 120);
 
+const pictured = mount(() => EmptyState({ glyph: () => 'glyph', art: 'server', title: 'Nothing saved yet.', foot: add })).shown();
+const picture = pictured.elements.filter((e) => e.type === 'EmptyPicture');
+expect('a picture stands in the glyph\'s place', [picture.map((e) => e.props.kind), pictured.words.includes('glyph')], [['server'], false]);
+expect('above the title', pictured.elements.indexOf(picture[0]) < pictured.elements.findIndex(isTitle), true);
+
 if (problems.length) {
   console.error('An empty card:\n' + problems.map((p) => '  ' + p).join('\n'));
   process.exit(1);
 }
-console.log('Empty card: the foot stacks under the state on a phone and stands in its corner on a tablet.');
+console.log('Empty card: the foot stacks in the middle under the state on a phone, stands in its corner on a tablet, and a picture takes the glyph\'s place.');

@@ -164,7 +164,11 @@ if (m) {
     if (sn.wiggleTilt !== 0 || sn.wiggleLift !== 0 || sn.wiggleDur !== 0) {
       fail(`${MOTION_MODULE}: the storm's wiggle still loops under reduced motion - the exemption stops at anything continuous`);
     }
-    for (const k of Object.keys(st).filter((k) => !k.startsWith('wiggle'))) {
+    if (sn.artIdle !== 0) {
+      fail(`${MOTION_MODULE}: a picture's drift still loops in the storm under reduced motion - the exemption stops at anything continuous`);
+    }
+    const loops = (k) => k.startsWith('wiggle') || k === 'artIdle';
+    for (const k of Object.keys(st).filter((k) => !loops(k))) {
       if (sn[k] !== st[k]) {
         fail(
           `${MOTION_MODULE}: under reduced motion the storm's ${k} is ${JSON.stringify(sn[k])}, not its own ${JSON.stringify(st[k])} - ` +
