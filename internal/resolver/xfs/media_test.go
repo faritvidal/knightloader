@@ -152,8 +152,8 @@ func TestTheOriginalFileIsTakenThroughTheVideoDownloadWhereTheSiteOffersIt(t *te
 	if len(pages.posts) != 1 || pages.posts[0].Get("op") != "download_orig" || pages.posts[0].Get("mode") != "o" || pages.posts[0].Get("hash") != "1-2-3" {
 		t.Errorf("posted %v, want the original's form as it stands", pages.posts)
 	}
-	if len(h.updates) == 0 || h.updates[0].Name != "Isle of Dogs" {
-		t.Errorf("updates %+v, want the video named", h.updates)
+	if len(h.updates) == 0 || h.updates[0].Name != "Isle of Dogs.mp4" {
+		t.Errorf("updates %+v, want the video named as a file", h.updates)
 	}
 	if w := h.waited(); w != 5*time.Second {
 		t.Errorf("waited %s before the form went in, want the five seconds the script asks for", w)
@@ -173,7 +173,7 @@ func TestAStreamWithoutYtdlpGoesToTheNextBackendSayingWhy(t *testing.T) {
 }
 
 func TestAPageWithoutAPlayerGoesToTheNextBackend(t *testing.T) {
-	b, _, h, _, _ := videoBackend(t, map[string]string{"/abcdefghijkl": `<title>Isle of Dogs</title><p>Please wait</p>`})
+	b, _, h, _, _ := videoBackend(t, map[string]string{"/abcdefghijkl": `<title>Isle of Dogs</title><p>Please wait</p><input type="hidden" name="id" value="abcdefghijkl">`})
 
 	b.Download("t1", "https://examplevideo.net/abcdefghijkl", nil, 1)
 
@@ -186,7 +186,7 @@ func TestASiteWithAPlayerPageApartIsReadThereAndItsVideoElementPlayed(t *testing
 	player := *videoSite
 	player.Player = "/embed-%s.html"
 	v := &videoPages{pages: map[string]string{
-		"/embed-abcdefghijkl.html": `<title>Isle_of_Dogs.mp4</title><video src="https://a4.example.net:183/d/xyz/video.mp4" poster="https://a4.example.net/i/1.jpg"></video>`,
+		"/embed-abcdefghijkl.html": `<title>Isle_of_Dogs.mp4</title><video src="https://a4.example.net:183/d/xyz/video.mp4" poster="https://a4.example.net/i/00/abcdefghijkl.jpg"></video>`,
 	}}
 	srv := httptest.NewServer(v)
 	t.Cleanup(srv.Close)
@@ -203,6 +203,7 @@ func TestASiteWithAPlayerPageApartIsReadThereAndItsVideoElementPlayed(t *testing
 	}
 }
 
+// Some sites answer a code they do not know with the page of another video.
 func TestTheLinkCheckNamesALiveVideoAndFindsADeletedOneGone(t *testing.T) {
 	pause := xfs.InspectPause
 	xfs.InspectPause = 0
@@ -210,6 +211,7 @@ func TestTheLinkCheckNamesALiveVideoAndFindsADeletedOneGone(t *testing.T) {
 	v := &videoPages{pages: map[string]string{
 		"/abcdefghijkl": `<title>Isle of Dogs | Example Video</title>` + packedPlayer,
 		"/d3l3t3dd3l3t": `<div class="text-center"><h2>File was deleted</h2></div>`,
+		"/0th3rc0d3x0x": `<title>Isle of Dogs | Example Video</title>` + packedPlayer,
 	}}
 	srv := httptest.NewServer(v)
 	t.Cleanup(srv.Close)
@@ -219,9 +221,11 @@ func TestTheLinkCheckNamesALiveVideoAndFindsADeletedOneGone(t *testing.T) {
 		"https://examplevideo.net/embed-abcdefghijkl.html",
 		"https://examplevideo.net/d3l3t3dd3l3t",
 		"https://examplevideo.net/n0t3v3rh3r3x",
+		"https://examplevideo.net/0th3rc0d3x0x",
 	})
 	want := []resolver.LinkInfo{
 		{Availability: core.AvailOnline, Name: "Isle of Dogs.mp4"},
+		{Availability: core.AvailOffline},
 		{Availability: core.AvailOffline},
 		{Availability: core.AvailOffline},
 	}

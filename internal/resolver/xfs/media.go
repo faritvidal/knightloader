@@ -123,7 +123,9 @@ func (c *Client) openMedia(ctx context.Context, s *Session, link string) (*Page,
 		return nil, fmt.Errorf("the video page sent the request on to %s", r.location.Host)
 	}
 	pg := readPage(r.body, c.pat)
-	if pg.gone {
+	// A page that never names the code is another video's, which some sites
+	// show for a code they do not know.
+	if pg.gone || !strings.Contains(strings.ToLower(r.body), code) {
 		return nil, ErrGone
 	}
 	if r.status != http.StatusOK {
@@ -139,8 +141,11 @@ func (c *Client) openMedia(ctx context.Context, s *Session, link string) (*Page,
 		return picture(r.body, r.at, code, name)
 	}
 	if p, err := c.original(ctx, s, r.body, r.at, code); p != nil || err != nil {
-		if p != nil && p.Name == "" {
+		if p != nil && p.Name == "" && name != "" {
 			p.Name = name
+			if trimExt(name) == name {
+				p.Name += ".mp4"
+			}
 		}
 		return p, err
 	}
