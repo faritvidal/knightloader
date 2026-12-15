@@ -99,6 +99,44 @@ func unwrap(ctx context.Context, c *http.Client, rawurl string) (s embedded, ok 
 	return s, true, nil
 }
 
+// Stream is a video stream another backend found behind a site's player,
+// such as the HLS playlist of a video hoster's embed page.
+type Stream struct {
+	URL string
+	// Title and ID name the video, ID being the site's code for it.
+	Title, ID string
+	// Referer is the page the player is on, which the stream's servers want
+	// to see.
+	Referer string
+}
+
+// DownloadStream fetches s for taskID as Download fetches a link, named after
+// the stream's title rather than its playlist file.
+func (b *Backend) DownloadStream(taskID string, s Stream) {
+	host := ""
+	if u, err := url.Parse(s.Referer); err == nil {
+		host = u.Hostname()
+	}
+	b.mu.Lock()
+	b.url[taskID] = s.URL
+	b.streams[taskID] = embedded{url: s.URL, title: videoTitle(s.Title, s.ID, host), id: s.ID, referer: s.Referer}
+	b.mu.Unlock()
+	b.launch(taskID, s.URL)
+}
+
+// streamOf is the stream a run of taskID for rawurl fetches: the one handed
+// over with DownloadStream, else the one behind a player's embed link (see
+// unwrap).
+func (b *Backend) streamOf(ctx context.Context, taskID, rawurl string) (embedded, bool, error) {
+	b.mu.Lock()
+	s, handed := b.streams[taskID]
+	b.mu.Unlock()
+	if handed {
+		return s, true, nil
+	}
+	return unwrap(ctx, b.client(), rawurl)
+}
+
 var embedPath = regexp.MustCompile(`^/embed/([A-Za-z0-9_-]+)/?$`)
 
 // embedCode reads the code out of an /embed/<code> path.
