@@ -91,6 +91,19 @@ var canonical = map[string]string{
 
 	"elfile.net": "elitefile.net",
 
+	"downup.space": "downup.me",
+	"dwp.la":       "downup.me",
+
+	"elephantafiles.com": "cloudghost.net",
+
+	"mega4upload.com": "mega4upload.net",
+	"mega4up.org":     "mega4upload.net",
+	"mega4up.com":     "mega4upload.net",
+
+	"thefileslocker.com": "thefileslocker.net",
+
+	"silkfiles.com": "silkfile.com",
+
 	"classic.filefactory.com": "filefactory.com",
 
 	"goloady.com": "jumploads.com",

@@ -1101,6 +1101,19 @@ else works as for ddownload.
 | KenFiles | `kenfiles.com` | The second form counts down and asks for a Turnstile captcha. A free download uses one connection without resume, a premium one up to two. |
 | SubyShare | `subyshare.com` | The second form counts down and asks for a picture captcha of six characters. A file over the free size limit waits for a premium login or a debrid service. One connection, free or premium. |
 | Upload42 | `upload42.com` | The file page counts down a minute straight away. One connection, free or premium. |
+| BtaFile | `btafile.com` | The second form counts down 45 seconds and shows the script's own digits, which KnightLoader types in itself. One connection, free or premium, and a free download cannot resume. |
+| DownUp | `downup.me`, `downup.space`, `dwp.la` | The second form counts down a minute and asks for a Turnstile captcha. |
+| CloudGhost | `cloudghost.net`, `elephantafiles.com` | No captcha and no countdown on the free download. A file over the free size limit waits for a premium login or a debrid service. |
+| DownloadAni.me | `downloadani.me` | The second form counts down three minutes and asks for an hCaptcha. A free download uses one connection without resume. |
+| EZVN | `ezvn.net` | The file page shows no size, so the link collector shows the name only. The second form asks for a Turnstile captcha. A file over 200 MB waits for a premium login or a debrid service. |
+| TStorage | `tstorage.info` | The file page holds the second form straight away, without a captcha. A free download uses one connection. |
+| Filedd | `filedd.com` | The site answers on plain HTTP only. The file page counts down two minutes and shows the script's own digits, which KnightLoader types in itself. A file over the free size limit waits for a premium login or a debrid service. One connection, free or premium, and a free download cannot resume. |
+| Uploadao | `uploadao.com` | The second form counts down a minute and asks for a Turnstile captcha. |
+| Rarlink | `rarlink.com` | The second form counts down two minutes and asks for a Turnstile captcha. One connection, free or premium, and a free download cannot resume. |
+| Forafile | `forafile.com` | The file page holds the second form straight away, with no captcha and no countdown. |
+| Mega4up | `mega4upload.net`, `mega4upload.com`, `mega4up.org`, `mega4up.com` | The second form counts down half a minute and asks for a Turnstile captcha. One connection, free or premium, and a free download cannot resume. |
+| TheFilesLocker | `thefileslocker.net`, `thefileslocker.com` | The file page shows no size, so the link collector shows the name only. The second form counts down ten seconds and asks for a reCAPTCHA. Up to eight connections, free or premium. |
+| SilkFiles | `silkfile.com`, `silkfiles.com` | The file page shows no size, so the link collector shows the name only. The second form counts down two minutes and shows the script's own digits, which KnightLoader types in itself. A file over 15 MB waits for a premium login or a debrid service. |
 
 ## Pixeldrain
 
