@@ -79,6 +79,7 @@ nav:
   - Start here: index.md
   - Installing: installing.md
   - What it does: features.md
+  - Supported hosters and debrid services: hosters.md
   - Configuration: configuration.md
   - Getting links in: getting-links-in.md
   - Subscriptions: subscriptions.md

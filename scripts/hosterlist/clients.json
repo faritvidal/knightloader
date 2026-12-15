@@ -1,0 +1,447 @@
+{
+  "hosters": [
+    {
+      "id": "1fichier",
+      "package": "onefichier",
+      "domains": [
+        "1fichier.com",
+        "alterupload.com",
+        "cjoint.net",
+        "desfichiers.com",
+        "dfichiers.com",
+        "dl4free.com",
+        "megadl.fr",
+        "mesfichiers.org",
+        "piecejointe.net",
+        "pjointe.com",
+        "tenvoi.com"
+      ],
+      "login": false,
+      "captcha": false
+    },
+    {
+      "id": "clicknupload",
+      "package": "xfs",
+      "domains": [
+        "clicknupload.click",
+        "clickndownload.cfd",
+        "clickndownload.click",
+        "clickndownload.cloud",
+        "clickndownload.link",
+        "clickndownload.online",
+        "clickndownload.org",
+        "clickndownload.site",
+        "clickndownload.space",
+        "clicknupload.cc",
+        "clicknupload.cfd",
+        "clicknupload.club",
+        "clicknupload.co",
+        "clicknupload.com",
+        "clicknupload.download",
+        "clicknupload.link",
+        "clicknupload.me",
+        "clicknupload.name",
+        "clicknupload.one",
+        "clicknupload.online",
+        "clicknupload.org",
+        "clicknupload.red",
+        "clicknupload.site",
+        "clicknupload.space",
+        "clicknupload.to",
+        "clicknupload.vip",
+        "clicknupload.xyz"
+      ],
+      "login": true,
+      "captcha": true
+    },
+    {
+      "id": "ddownload",
+      "package": "xfs",
+      "domains": [
+        "ddownload.com",
+        "ddl.to"
+      ],
+      "login": true,
+      "captcha": true
+    },
+    {
+      "id": "dropbox",
+      "package": "dropbox",
+      "domains": [
+        "dropbox.com",
+        "dl.dropbox.com"
+      ],
+      "login": false,
+      "captcha": false
+    },
+    {
+      "id": "fileboom",
+      "package": "keep2share",
+      "domains": [
+        "fileboom.me",
+        "fboom.me"
+      ],
+      "login": true,
+      "captcha": true
+    },
+    {
+      "id": "filer",
+      "package": "filer",
+      "domains": [
+        "filer.net"
+      ],
+      "login": true,
+      "captcha": true
+    },
+    {
+      "id": "filespace",
+      "package": "xfs",
+      "domains": [
+        "filespace.com",
+        "spaceforfiles.com"
+      ],
+      "login": true,
+      "captcha": true
+    },
+    {
+      "id": "gofile",
+      "package": "gofile",
+      "domains": [
+        "gofile.io",
+        "gofile.net"
+      ],
+      "login": true,
+      "captcha": false
+    },
+    {
+      "id": "googledrive",
+      "package": "googledrive",
+      "domains": [
+        "drive.google.com",
+        "docs.google.com",
+        "drive.usercontent.google.com"
+      ],
+      "login": false,
+      "captcha": false
+    },
+    {
+      "id": "katfile",
+      "package": "xfs",
+      "domains": [
+        "katfile.com",
+        "katfile.biz",
+        "katfile.cloud",
+        "katfile.co",
+        "katfile.online",
+        "katfile.space",
+        "katfile.vip",
+        "katfile.ws"
+      ],
+      "login": true,
+      "captcha": true
+    },
+    {
+      "id": "keep2share",
+      "package": "keep2share",
+      "domains": [
+        "keep2share.cc",
+        "k2s.cc",
+        "k2share.cc",
+        "keep2.cc",
+        "keep2s.cc"
+      ],
+      "login": true,
+      "captcha": true
+    },
+    {
+      "id": "krakenfiles",
+      "package": "krakenfiles",
+      "domains": [
+        "krakenfiles.com"
+      ],
+      "login": false,
+      "captcha": true
+    },
+    {
+      "id": "mediafire",
+      "package": "mediafire",
+      "domains": [
+        "mediafire.com",
+        "mfi.re"
+      ],
+      "login": false,
+      "captcha": false
+    },
+    {
+      "id": "mega",
+      "package": "mega",
+      "domains": [
+        "mega.nz",
+        "mega.co.nz"
+      ],
+      "login": false,
+      "captcha": false
+    },
+    {
+      "id": "nitroflare",
+      "package": "nitroflare",
+      "domains": [
+        "nitroflare.com",
+        "nitro.download",
+        "nitroflare.net"
+      ],
+      "login": true,
+      "captcha": true
+    },
+    {
+      "id": "onedrive",
+      "package": "onedrive",
+      "domains": [
+        "onedrive.live.com",
+        "1drv.ms",
+        "*.sharepoint.com"
+      ],
+      "login": false,
+      "captcha": false
+    },
+    {
+      "id": "pixeldrain",
+      "package": "pixeldrain",
+      "domains": [
+        "pixeldrain.com",
+        "pixeldra.in",
+        "pixeldrain.biz",
+        "pixeldrain.dev",
+        "pixeldrain.net",
+        "pixeldrain.nl",
+        "pixeldrain.tech"
+      ],
+      "login": true,
+      "captcha": false
+    },
+    {
+      "id": "rapidgator",
+      "package": "rapidgator",
+      "domains": [
+        "rapidgator.net",
+        "rapidgator.asia",
+        "rg.to"
+      ],
+      "login": true,
+      "captcha": true
+    },
+    {
+      "id": "sendnow",
+      "package": "xfs",
+      "domains": [
+        "send.now",
+        "send.cm",
+        "sendit.cloud",
+        "tusfiles.com",
+        "tusfiles.net",
+        "usercdn.com",
+        "userscloud.com",
+        "usersfiles.com"
+      ],
+      "login": false,
+      "captcha": true
+    },
+    {
+      "id": "swisstransfer",
+      "package": "swisstransfer",
+      "domains": [
+        "swisstransfer.com"
+      ],
+      "login": false,
+      "captcha": false
+    },
+    {
+      "id": "tezfiles",
+      "package": "keep2share",
+      "domains": [
+        "tezfiles.com",
+        "publish2.me"
+      ],
+      "login": true,
+      "captcha": true
+    },
+    {
+      "id": "uploadrar",
+      "package": "xfs",
+      "domains": [
+        "uploadrar.com",
+        "cloud.getpczone.com",
+        "uploadrar.net"
+      ],
+      "login": true,
+      "captcha": true
+    },
+    {
+      "id": "wetransfer",
+      "package": "wetransfer",
+      "domains": [
+        "wetransfer.com",
+        "we.tl",
+        "*.wetransfer.com"
+      ],
+      "login": false,
+      "captcha": false
+    },
+    {
+      "id": "workupload",
+      "package": "workupload",
+      "domains": [
+        "workupload.com"
+      ],
+      "login": false,
+      "captcha": false
+    }
+  ],
+  "debrid": [
+    {
+      "id": "torbox",
+      "name": "TorBox",
+      "site": "torbox.app",
+      "url": "https://torbox.app/",
+      "kind": "apiKey"
+    },
+    {
+      "id": "alldebrid",
+      "name": "AllDebrid",
+      "site": "alldebrid.com",
+      "url": "https://alldebrid.com/",
+      "kind": "apiKey"
+    },
+    {
+      "id": "realdebrid",
+      "name": "Real-Debrid",
+      "site": "real-debrid.com",
+      "url": "https://real-debrid.com/",
+      "kind": "apiKey"
+    },
+    {
+      "id": "debridlink",
+      "name": "Debrid-Link",
+      "site": "debrid-link.com",
+      "url": "https://debrid-link.com/",
+      "kind": "apiKey"
+    },
+    {
+      "id": "premiumize",
+      "name": "Premiumize.me",
+      "site": "premiumize.me",
+      "url": "https://www.premiumize.me/",
+      "kind": "apiKey"
+    },
+    {
+      "id": "linksnappy",
+      "name": "Linksnappy",
+      "site": "linksnappy.com",
+      "url": "https://linksnappy.com/",
+      "kind": "usernamePassword"
+    },
+    {
+      "id": "offcloud",
+      "name": "Offcloud",
+      "site": "offcloud.com",
+      "url": "https://offcloud.com/",
+      "kind": "apiKey"
+    },
+    {
+      "id": "bestdebrid",
+      "name": "BestDebrid",
+      "site": "bestdebrid.com",
+      "url": "https://bestdebrid.com/",
+      "kind": "apiKey"
+    },
+    {
+      "id": "cocoleech",
+      "name": "CocoLeech",
+      "site": "cocoleech.com",
+      "url": "https://members.cocoleech.com/",
+      "kind": "apiKey"
+    },
+    {
+      "id": "cooldebrid",
+      "name": "CoolDebrid",
+      "site": "cooldebrid.com",
+      "url": "https://cooldebrid.com/",
+      "kind": "apiKey"
+    },
+    {
+      "id": "debriditalia",
+      "name": "DebridItalia",
+      "site": "debriditalia.com",
+      "url": "https://www.debriditalia.com/",
+      "kind": "usernamePassword"
+    },
+    {
+      "id": "deepbrid",
+      "name": "Deepbrid",
+      "site": "deepbrid.com",
+      "url": "https://www.deepbrid.com/",
+      "kind": "apiKey"
+    },
+    {
+      "id": "fakirdebrid",
+      "name": "FakirDebrid",
+      "site": "fakirdebrid.net",
+      "url": "https://fakirdebrid.net/",
+      "kind": "apiKey"
+    },
+    {
+      "id": "megadebrid",
+      "name": "Mega-Debrid",
+      "site": "mega-debrid.eu",
+      "url": "https://www.mega-debrid.eu/",
+      "kind": "usernamePassword"
+    },
+    {
+      "id": "multiup",
+      "name": "MultiUp",
+      "site": "multiup.io",
+      "url": "https://multiup.io/",
+      "kind": "usernamePassword"
+    },
+    {
+      "id": "mydebrid",
+      "name": "MyDebrid",
+      "site": "mydebrid.com",
+      "url": "https://mydebrid.com/",
+      "kind": "usernamePassword"
+    },
+    {
+      "id": "neodebrid",
+      "name": "NeoDebrid",
+      "site": "neodebrid.com",
+      "url": "https://neodebrid.com/",
+      "kind": "usernamePassword",
+      "userAs": "email"
+    },
+    {
+      "id": "proleech",
+      "name": "ProLeech",
+      "site": "proleech.link",
+      "url": "https://proleech.link/",
+      "kind": "usernamePassword",
+      "userAs": "apiUser",
+      "passAs": "apiKey"
+    },
+    {
+      "id": "rpnet",
+      "name": "RPNet",
+      "site": "premium.rpnet.biz",
+      "url": "https://premium.rpnet.biz/",
+      "kind": "usernamePassword",
+      "userAs": "customerId",
+      "passAs": "apiKey"
+    },
+    {
+      "id": "zevera",
+      "name": "Zevera",
+      "site": "zevera.com",
+      "url": "https://www.zevera.com/",
+      "kind": "apiKey"
+    }
+  ]
+}

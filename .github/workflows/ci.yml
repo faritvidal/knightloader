@@ -54,7 +54,8 @@ jobs:
             # The packages embed data and test pages beside their sources,
             # and some tests hold the server to files of the web UI.
             # internal/update's tests hold its release zips to desktop.yml's
-            # matrix and to the names release.yml publishes.
+            # matrix and to the names release.yml publishes. internal/app holds
+            # the hoster list to its clients.
             go:
               - '**/*.go'
               - 'go.mod'
@@ -68,6 +69,7 @@ jobs:
               - 'web/src/lib/bip39-english.txt'
               - 'web/src/lib/vpnProviders.ts'
               - 'web/src/components/RuleEditor.tsx'
+              - 'scripts/hosterlist/clients.json'
               - 'Dockerfile'
               - '.github/workflows/desktop.yml'
               - '.github/workflows/release.yml'
@@ -166,7 +168,8 @@ jobs:
             # files are listed because the check compares the Go and Wails
             # versions with the README, and **/*.go does not match a go.mod.
             # The two workflows say which images and desktop bundles a release
-            # builds.
+            # builds. The hoster list takes its names and logos from the web
+            # interface and is drawn into .github/assets/hosterlist.
             docs:
               - 'README.md'
               - 'docs/**'
@@ -179,6 +182,15 @@ jobs:
               - '.github/workflows/release.yml'
               - '.github/workflows/desktop.yml'
               - 'web/src/lib/locales/**'
+              - 'web/src/lib/resolverLabels.ts'
+              - 'web/src/lib/hosterLogos.ts'
+              - 'web/src/lib/catalogs/**'
+              - 'web/src/assets/marks/**'
+              - 'web/public/hosters/**'
+              - 'assets/hoster-icons/**'
+              - 'scripts/hosterlist/**'
+              - '.github/assets/hosterlist/**'
+              - '.github/assets/section-headers.json'
               - '.github/workflows/ci.yml'
             # Either side can break the queue-reach check: every Go file, and
             # every web file that decides whether a queue verb is reachable.
