@@ -694,6 +694,9 @@ func NewWithKey(dataDir string, key *appkey.Key) (*App, error) {
 	a.Probe = httpx.New(httpx.Options{Timeout: probeTimeout, Class: httpx.ClassHosters})
 	a.DebridDrive = a.newDebridDrive()
 	a.ctx, a.cancel = context.WithCancel(context.Background())
+	// JD fetches every hoster on its plugin list, in free mode without a
+	// login, so a plain GET leaves those to it as well.
+	a.claims.hosters.Consult(jd.FileHoster)
 	a.Registry.Register(resolver.Direct{Leave: a.claims.pageOnly})
 	a.Registry.Register(resolver.HTTPFallback{Leave: a.claims.pageOnly})
 	// Torrents need no account, so unlike the resolvers in app_accounts.go this

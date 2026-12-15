@@ -101,6 +101,8 @@ var (
 
 func (Resolver) Info() resolver.Info { return resolver.Info{ID: ResolverID, Prio: prio} }
 
+func (Resolver) Domains() []string { return []string{"wetransfer.com", "*.wetransfer.com", "we.tl"} }
+
 func (Resolver) Match(raw string) bool {
 	_, ok := parse(raw)
 	return ok

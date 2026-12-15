@@ -31,6 +31,8 @@ var (
 
 func (r Resolver) Info() resolver.Info { return resolver.Info{ID: r.Site.ID, Prio: prio} }
 
+func (r Resolver) Domains() []string { return []string{r.Site.Host} }
+
 func (r Resolver) Match(raw string) bool {
 	_, ok := r.Site.Normalize(raw)
 	return ok

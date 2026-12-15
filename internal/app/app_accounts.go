@@ -236,7 +236,7 @@ func (a *App) rewireBackends() {
 	var newYtdlp backend
 	if ytdlpRunning {
 		newYtdlp = yb
-		a.Registry.Register(ytdlp.Resolver{ExcludeHosts: ytdlpExclude, Leave: a.claims.fileHoster})
+		a.Registry.Register(ytdlp.Resolver{ExcludeHosts: ytdlpExclude, Leave: a.claims.hosters.Hoster})
 		// The source explains why this binary was chosen over the others.
 		log.Printf("yt-dlp backend enabled: %s (%s)", ytbin, ytsource)
 		if ytdetail != "" {
@@ -280,7 +280,9 @@ func (a *App) rewireBackends() {
 		media = mediaSites
 	}
 	jd.SetMediaHosts(media)
-	a.claims.set(claimed, media)
+	a.claims.setMedia(media)
+	a.claims.hosters.SetServices(claimed)
+	a.claims.setClients(a.Registry.List())
 
 	// Optional headless-JD backend: the lowest-priority catch-all for hoster
 	// links nothing else claims.

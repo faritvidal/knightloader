@@ -149,6 +149,14 @@ type LoginHoster interface {
 	LoginHost() string
 }
 
+// HosterClient is one of KnightLoader's own clients for a file hoster or a
+// share site. Domains names the sites it fetches from, each standing for its
+// alias domains (internal/hostalias); one written "*.example.com" stands for
+// the subdomains of example.com.
+type HosterClient interface {
+	Domains() []string
+}
+
 // HostCapper is implemented by a resolver that can cap how many chunks one
 // download from a given host may open, such as a multihoster with per-host
 // limits (see debrid.HostLimiter). A result of 0 means no opinion, not zero
