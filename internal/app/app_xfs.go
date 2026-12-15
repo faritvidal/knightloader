@@ -399,7 +399,7 @@ func (a *App) solveFor(host string) hoster.Solve {
 // host in front of the paid solvers and the captcha prompts, and waits for the
 // answer. taskID is the download waiting on it, "" for none.
 func (a *App) askCaptcha(ctx context.Context, host, taskID string, ch hoster.Captcha) (string, error) {
-	r := captcha.Request{Host: host, TaskID: taskID, SiteKey: ch.SiteKey, PageURL: ch.PageURL, Image: ch.Image}
+	r := captcha.Request{Host: host, TaskID: taskID, SiteKey: ch.SiteKey, PageURL: ch.PageURL, Action: ch.Action, Image: ch.Image}
 	switch ch.Kind {
 	case hoster.Image:
 		r.Kind = captcha.KindImage

@@ -24,6 +24,9 @@ type Request struct {
 	SiteKey string
 	// PageURL is the page the widget sits on, which its token is solved for.
 	PageURL string
+	// Action is what a score-based reCAPTCHA hands to execute, "" for a
+	// widget that shows a box.
+	Action string
 	// Image is the picture of an image or click captcha.
 	Image []byte
 }
@@ -38,7 +41,7 @@ func (r Request) challenge() Challenge {
 	if u, err := url.Parse(r.PageURL); err == nil {
 		origin = u.Scheme + "://" + u.Host
 	}
-	c.Payload = &WidgetPayload{Vendor: r.Vendor, SiteKey: r.SiteKey, SiteURL: r.PageURL, ContextURL: origin}
+	c.Payload = &WidgetPayload{Vendor: r.Vendor, SiteKey: r.SiteKey, SiteURL: r.PageURL, ContextURL: origin, V3Action: r.Action}
 	return c
 }
 
