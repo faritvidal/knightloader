@@ -1138,6 +1138,70 @@ else works as for ddownload.
 | TheFilesLocker | `thefileslocker.net`, `thefileslocker.com` | The file page shows no size, so the link collector shows the name only. The second form counts down ten seconds and asks for a reCAPTCHA. Up to eight connections, free or premium. |
 | SilkFiles | `silkfile.com`, `silkfiles.com` | The file page shows no size, so the link collector shows the name only. The second form counts down two minutes and shows the script's own digits, which KnightLoader types in itself. A file over 15 MB waits for a premium login or a debrid service. |
 
+## Hosters on YetiShare
+
+These hosters run YetiShare, a file hosting script, and KnightLoader
+downloads from all of them on one client, so their links need no JDownloader.
+The link collector shows the name, the size and whether the file is still
+there.
+
+Without a login the download is free, the way the site's own page does it:
+the countdown, shown on the task, then the captcha the site asks for, then
+the file over one connection. When a site makes your address wait between
+free downloads, or says its free downloads are used up, the task waits. A file
+the site keeps for premium or registered members fails with that reason, and
+so does a file locked with a password.
+
+With a premium login saved under **Hoster accounts**, KnightLoader signs in on
+the site's sign-in form, answers a captcha there when the site shows one, and
+downloads over as many connections as you have set, unless the table says
+otherwise. The login stays with KnightLoader and is not handed to JDownloader.
+The login's row shows premium or free and when the plan runs out.
+
+| Hoster | Domains | What is different |
+| --- | --- | --- |
+| MegaUp | `megaup.net` | The file page puts the download link together in a script, and KnightLoader builds it the same way. |
+| 1Cloud File | `1cloudfile.com` | The file page writes the download link in code, which KnightLoader decodes. |
+| 1FileSharing | `1filesharing.com` | None. |
+| ASDocs | `asdocs.net`, `asdfiles.com` | A free download counts down about six minutes. |
+| BippUpload | `bippupload.com` | None. |
+| BowFile | `bowfile.com` | None. |
+| Cnubis | `cnubis.com` | None. |
+| CyberFile | `cyberfile.me`, `cyberfile.su` | None. |
+| DASAN | `dasan.co` | None. |
+| Devdrive | `devdrive.cloud` | A free download counts down ten seconds, then asks for a reCAPTCHA. |
+| DZ4Up | `dz4up.com`, `dz4up1.com`, `speed4up.com`, `speed4up.net` | Links on the older domains open on `dz4up.com`. One connection, free or premium. |
+| FHScript | `fhscript.com` | The demo site of the YetiShare script itself. |
+| FileKnot | `fileknot.io` | None. |
+| FilesTank | `filestank.com` | None. |
+| FileZOG | `filezog.com` | One connection, free or premium. |
+| Fireload | `fireload.com` | None. |
+| GFXFile | `gfxfile.com` | One connection, free or premium. |
+| IceyFile | `iceyfile.com`, `iceyfile.net` | None. |
+| ImgPorn | `imgporn.to`, `thotdrive.com` | The download button asks the site for the link with the file's hash, and KnightLoader does the same. |
+| iOSddl | `iosddl.net` | A premium download uses up to two connections. |
+| iwara.zip | `iwara.zip` | None. |
+| KoramaUp | `koramaup.com` | None. |
+| LoadedFiles | `loadedfiles.net`, `loadedfiles.org`, `loadedfiles.st` | None. |
+| Mediafile | `mediafile.cc`, `mediafiles.cc`, `mediafile.cloud`, `mediafiles.club` | None. |
+| MundoFile | `mundofile.com` | The site's HTTPS does not work, so KnightLoader talks to it over plain HTTP. One connection, free or premium. |
+| MundoFile.info | `mundofile.info` | Same as MundoFile. |
+| Rapidshare.io | `rapidshare.io` | None. |
+| Rapid Stone | `rapidstone.com` | None. |
+| SBUpload | `sbupload.com`, `usersdownload.com` | The sign-in asks for a reCAPTCHA. |
+| SharePlace | `shareplace.org`, `shareplace.com` | A premium download uses up to ten connections. |
+| SQZFILE | `sqzfile.com` | One connection, free or premium. |
+| Syncs Online | `syncs.online` | One connection, free or premium. |
+| TrueFile | `truefile.cc` | None. |
+| udrop | `udrop.com` | None. |
+| UltimBox | `ultimbox.org`, `ultimbox.com` | None. |
+| Xenupload | `xenupload.com` | None. |
+
+Sharing.wtf, BRFiles, WDfiles, Dr-FarFar and FastUpload also run YetiShare
+and stay with JDownloader: Sharing.wtf checks its captcha at an address of its
+own, BRFiles shows pages of its own to premium members only, and the other
+three sit behind a browser check.
+
 ## Pixeldrain
 
 A Pixeldrain file link (`pixeldrain.com/u/…`) needs no JDownloader, and

@@ -39,6 +39,37 @@
       "captcha": true
     },
     {
+      "id": "asdocs",
+      "name": "ASDocs",
+      "package": "yetishare",
+      "domains": [
+        "asdocs.net",
+        "asdfiles.com"
+      ],
+      "login": true,
+      "captcha": true
+    },
+    {
+      "id": "bippupload",
+      "name": "BippUpload",
+      "package": "yetishare",
+      "domains": [
+        "bippupload.com"
+      ],
+      "login": true,
+      "captcha": true
+    },
+    {
+      "id": "bowfile",
+      "name": "BowFile",
+      "package": "yetishare",
+      "domains": [
+        "bowfile.com"
+      ],
+      "login": true,
+      "captcha": true
+    },
+    {
       "id": "brupload",
       "name": "BRupload",
       "package": "xfs",
@@ -116,11 +147,32 @@
       "captcha": true
     },
     {
+      "id": "cnubis",
+      "name": "Cnubis",
+      "package": "yetishare",
+      "domains": [
+        "cnubis.com"
+      ],
+      "login": true,
+      "captcha": true
+    },
+    {
       "id": "cosmobox",
       "name": "Cosmobox",
       "package": "xfs",
       "domains": [
         "cosmobox.org"
+      ],
+      "login": true,
+      "captcha": true
+    },
+    {
+      "id": "cyberfile",
+      "name": "CyberFile",
+      "package": "yetishare",
+      "domains": [
+        "cyberfile.me",
+        "cyberfile.su"
       ],
       "login": true,
       "captcha": true
@@ -134,6 +186,16 @@
         "dailyuploads.im",
         "dailyuploads.io",
         "dailyuploads.vip"
+      ],
+      "login": true,
+      "captcha": true
+    },
+    {
+      "id": "dasan",
+      "name": "DASAN",
+      "package": "yetishare",
+      "domains": [
+        "dasan.co"
       ],
       "login": true,
       "captcha": true
@@ -177,6 +239,16 @@
         "depositfiles.com",
         "depositfiles.org",
         "dfiles.eu"
+      ],
+      "login": true,
+      "captcha": true
+    },
+    {
+      "id": "devdrive",
+      "name": "Devdrive",
+      "package": "yetishare",
+      "domains": [
+        "devdrive.cloud"
       ],
       "login": true,
       "captcha": true
@@ -233,6 +305,19 @@
       ],
       "login": false,
       "captcha": false
+    },
+    {
+      "id": "dz4up",
+      "name": "DZ4Up",
+      "package": "yetishare",
+      "domains": [
+        "dz4up.com",
+        "dz4up1.com",
+        "speed4up.com",
+        "speed4up.net"
+      ],
+      "login": true,
+      "captcha": true
     },
     {
       "id": "elitefile",
@@ -301,6 +386,16 @@
       "package": "xfs",
       "domains": [
         "fastfile.cc"
+      ],
+      "login": true,
+      "captcha": true
+    },
+    {
+      "id": "fhscript",
+      "name": "FHScript",
+      "package": "yetishare",
+      "domains": [
+        "fhscript.com"
       ],
       "login": true,
       "captcha": true
@@ -390,6 +485,16 @@
       "captcha": true
     },
     {
+      "id": "fileknot",
+      "name": "FileKnot",
+      "package": "yetishare",
+      "domains": [
+        "fileknot.io"
+      ],
+      "login": true,
+      "captcha": true
+    },
+    {
       "id": "fileq",
       "name": "FileQ",
       "package": "xfs",
@@ -430,6 +535,16 @@
       "captcha": true
     },
     {
+      "id": "filestank",
+      "name": "FilesTank",
+      "package": "yetishare",
+      "domains": [
+        "filestank.com"
+      ],
+      "login": true,
+      "captcha": true
+    },
+    {
       "id": "filestoreme",
       "name": "FileStore.me",
       "package": "xfs",
@@ -445,6 +560,16 @@
       "package": "xfs",
       "domains": [
         "filextras.com"
+      ],
+      "login": true,
+      "captcha": true
+    },
+    {
+      "id": "filezog",
+      "name": "FileZOG",
+      "package": "yetishare",
+      "domains": [
+        "filezog.com"
       ],
       "login": true,
       "captcha": true
@@ -470,11 +595,31 @@
       "captcha": true
     },
     {
+      "id": "fireload",
+      "name": "Fireload",
+      "package": "yetishare",
+      "domains": [
+        "fireload.com"
+      ],
+      "login": true,
+      "captcha": true
+    },
+    {
       "id": "forafile",
       "name": "Forafile",
       "package": "xfs",
       "domains": [
         "forafile.com"
+      ],
+      "login": true,
+      "captcha": true
+    },
+    {
+      "id": "gfxfile",
+      "name": "GFXFile",
+      "package": "yetishare",
+      "domains": [
+        "gfxfile.com"
       ],
       "login": true,
       "captcha": true
@@ -558,11 +703,53 @@
       "captcha": true
     },
     {
+      "id": "iceyfile",
+      "name": "IceyFile",
+      "package": "yetishare",
+      "domains": [
+        "iceyfile.com",
+        "iceyfile.net"
+      ],
+      "login": true,
+      "captcha": true
+    },
+    {
+      "id": "imgporn",
+      "name": "ImgPorn",
+      "package": "yetishare",
+      "domains": [
+        "imgporn.to",
+        "thotdrive.com"
+      ],
+      "login": true,
+      "captcha": true
+    },
+    {
+      "id": "iosddl",
+      "name": "iOSddl",
+      "package": "yetishare",
+      "domains": [
+        "iosddl.net"
+      ],
+      "login": true,
+      "captcha": true
+    },
+    {
       "id": "isracloud",
       "name": "Isra.cloud",
       "package": "xfs",
       "domains": [
         "isra.cloud"
+      ],
+      "login": true,
+      "captcha": true
+    },
+    {
+      "id": "iwarazip",
+      "name": "iwara.zip",
+      "package": "yetishare",
+      "domains": [
+        "iwara.zip"
       ],
       "login": true,
       "captcha": true
@@ -619,6 +806,16 @@
       "captcha": true
     },
     {
+      "id": "koramaup",
+      "name": "KoramaUp",
+      "package": "yetishare",
+      "domains": [
+        "koramaup.com"
+      ],
+      "login": true,
+      "captcha": true
+    },
+    {
       "id": "krakenfiles",
       "name": "Krakenfiles",
       "package": "krakenfiles",
@@ -626,6 +823,31 @@
         "krakenfiles.com"
       ],
       "login": false,
+      "captcha": true
+    },
+    {
+      "id": "loadedfiles",
+      "name": "LoadedFiles",
+      "package": "yetishare",
+      "domains": [
+        "loadedfiles.net",
+        "loadedfiles.org",
+        "loadedfiles.st"
+      ],
+      "login": true,
+      "captcha": true
+    },
+    {
+      "id": "mediafile",
+      "name": "Mediafile",
+      "package": "yetishare",
+      "domains": [
+        "mediafile.cc",
+        "mediafile.cloud",
+        "mediafiles.cc",
+        "mediafiles.club"
+      ],
+      "login": true,
       "captcha": true
     },
     {
@@ -663,12 +885,42 @@
       "captcha": true
     },
     {
+      "id": "megaup",
+      "name": "MegaUp",
+      "package": "yetishare",
+      "domains": [
+        "megaup.net"
+      ],
+      "login": true,
+      "captcha": true
+    },
+    {
       "id": "modsbase",
       "name": "ModsBase",
       "package": "xfs",
       "domains": [
         "modsbase.com",
         "uploadfiles.eu"
+      ],
+      "login": true,
+      "captcha": true
+    },
+    {
+      "id": "mundofile",
+      "name": "MundoFile",
+      "package": "yetishare",
+      "domains": [
+        "mundofile.com"
+      ],
+      "login": true,
+      "captcha": true
+    },
+    {
+      "id": "mundofileinfo",
+      "name": "MundoFile.info",
+      "package": "yetishare",
+      "domains": [
+        "mundofile.info"
       ],
       "login": true,
       "captcha": true
@@ -685,6 +937,16 @@
       "captcha": true
     },
     {
+      "id": "onecloudfile",
+      "name": "1Cloud File",
+      "package": "yetishare",
+      "domains": [
+        "1cloudfile.com"
+      ],
+      "login": true,
+      "captcha": true
+    },
+    {
       "id": "onedrive",
       "name": "OneDrive",
       "package": "onedrive",
@@ -695,6 +957,16 @@
       ],
       "login": false,
       "captcha": false
+    },
+    {
+      "id": "onefilesharing",
+      "name": "1FileSharing",
+      "package": "yetishare",
+      "domains": [
+        "1filesharing.com"
+      ],
+      "login": true,
+      "captcha": true
     },
     {
       "id": "pixeldrain",
@@ -764,6 +1036,26 @@
       "captcha": true
     },
     {
+      "id": "rapidshareio",
+      "name": "Rapidshare.io",
+      "package": "yetishare",
+      "domains": [
+        "rapidshare.io"
+      ],
+      "login": true,
+      "captcha": true
+    },
+    {
+      "id": "rapidstone",
+      "name": "Rapid Stone",
+      "package": "yetishare",
+      "domains": [
+        "rapidstone.com"
+      ],
+      "login": true,
+      "captcha": true
+    },
+    {
       "id": "rarlink",
       "name": "Rarlink",
       "package": "xfs",
@@ -779,6 +1071,17 @@
       "package": "xfs",
       "domains": [
         "sakurafile.com"
+      ],
+      "login": true,
+      "captcha": true
+    },
+    {
+      "id": "sbupload",
+      "name": "SBUpload",
+      "package": "yetishare",
+      "domains": [
+        "sbupload.com",
+        "usersdownload.com"
       ],
       "login": true,
       "captcha": true
@@ -811,12 +1114,33 @@
       "captcha": true
     },
     {
+      "id": "shareplace",
+      "name": "SharePlace",
+      "package": "yetishare",
+      "domains": [
+        "shareplace.org",
+        "shareplace.com"
+      ],
+      "login": true,
+      "captcha": true
+    },
+    {
       "id": "silkfile",
       "name": "SilkFiles",
       "package": "xfs",
       "domains": [
         "silkfile.com",
         "silkfiles.com"
+      ],
+      "login": true,
+      "captcha": true
+    },
+    {
+      "id": "sqzfile",
+      "name": "SQZFILE",
+      "package": "yetishare",
+      "domains": [
+        "sqzfile.com"
       ],
       "login": true,
       "captcha": true
@@ -840,6 +1164,16 @@
       ],
       "login": false,
       "captcha": false
+    },
+    {
+      "id": "syncsonline",
+      "name": "Syncs Online",
+      "package": "yetishare",
+      "domains": [
+        "syncs.online"
+      ],
+      "login": true,
+      "captcha": true
     },
     {
       "id": "takefile",
@@ -903,6 +1237,16 @@
       "captcha": true
     },
     {
+      "id": "truefile",
+      "name": "TrueFile",
+      "package": "yetishare",
+      "domains": [
+        "truefile.cc"
+      ],
+      "login": true,
+      "captcha": true
+    },
+    {
       "id": "tstorage",
       "name": "TStorage",
       "package": "xfs",
@@ -938,6 +1282,27 @@
       "package": "xfs",
       "domains": [
         "ubiqfile.com"
+      ],
+      "login": true,
+      "captcha": true
+    },
+    {
+      "id": "udrop",
+      "name": "udrop",
+      "package": "yetishare",
+      "domains": [
+        "udrop.com"
+      ],
+      "login": true,
+      "captcha": true
+    },
+    {
+      "id": "ultimbox",
+      "name": "UltimBox",
+      "package": "yetishare",
+      "domains": [
+        "ultimbox.org",
+        "ultimbox.com"
       ],
       "login": true,
       "captcha": true
@@ -1096,6 +1461,16 @@
       "package": "xfs",
       "domains": [
         "world-files.com"
+      ],
+      "login": true,
+      "captcha": true
+    },
+    {
+      "id": "xenupload",
+      "name": "Xenupload",
+      "package": "yetishare",
+      "domains": [
+        "xenupload.com"
       ],
       "login": true,
       "captcha": true

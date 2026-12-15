@@ -74,6 +74,50 @@ const PRODUCT_NAMES: Record<string, string> = {
   sendnow: 'Send.now',
 };
 
+// The hosters on YetiShare, whose free clients go by the same name.
+const YETISHARE_NAMES: Record<string, string> = {
+  megaup: 'MegaUp',
+  onecloudfile: '1Cloud File',
+  onefilesharing: '1FileSharing',
+  asdocs: 'ASDocs',
+  bippupload: 'BippUpload',
+  bowfile: 'BowFile',
+  cnubis: 'Cnubis',
+  cyberfile: 'CyberFile',
+  dasan: 'DASAN',
+  devdrive: 'Devdrive',
+  dz4up: 'DZ4Up',
+  fhscript: 'FHScript',
+  fileknot: 'FileKnot',
+  filestank: 'FilesTank',
+  filezog: 'FileZOG',
+  fireload: 'Fireload',
+  gfxfile: 'GFXFile',
+  iceyfile: 'IceyFile',
+  imgporn: 'ImgPorn',
+  iosddl: 'iOSddl',
+  iwarazip: 'iwara.zip',
+  koramaup: 'KoramaUp',
+  loadedfiles: 'LoadedFiles',
+  mediafile: 'Mediafile',
+  mundofile: 'MundoFile',
+  mundofileinfo: 'MundoFile.info',
+  rapidshareio: 'Rapidshare.io',
+  rapidstone: 'Rapid Stone',
+  sbupload: 'SBUpload',
+  shareplace: 'SharePlace',
+  sqzfile: 'SQZFILE',
+  syncsonline: 'Syncs Online',
+  truefile: 'TrueFile',
+  udrop: 'udrop',
+  ultimbox: 'UltimBox',
+  xenupload: 'Xenupload',
+};
+for (const [id, name] of Object.entries(YETISHARE_NAMES)) {
+  PRODUCT_NAMES[id] = name;
+  PRODUCT_NAMES[`${id}-free`] = name;
+}
+
 const DESCRIBED: Record<string, TranslationKey> = {
   direct: 'resolver.direct',
   http: 'resolver.http',
