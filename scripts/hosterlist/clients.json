@@ -2100,6 +2100,14 @@
       "kind": "apiKey"
     },
     {
+      "id": "boxbit",
+      "name": "Boxbit",
+      "site": "boxbit.app",
+      "url": "https://boxbit.app/",
+      "kind": "usernamePassword",
+      "userAs": "email"
+    },
+    {
       "id": "cocoleech",
       "name": "CocoLeech",
       "site": "cocoleech.com",
@@ -2107,11 +2115,27 @@
       "kind": "apiKey"
     },
     {
+      "id": "comprarpremium",
+      "name": "ComprarPremium",
+      "site": "comprarpremium.com",
+      "url": "https://comprarpremium.com/",
+      "kind": "usernamePassword"
+    },
+    {
       "id": "cooldebrid",
       "name": "CoolDebrid",
       "site": "cooldebrid.com",
       "url": "https://cooldebrid.com/",
       "kind": "apiKey"
+    },
+    {
+      "id": "dailyleech",
+      "name": "DailyLeech",
+      "site": "dailyleech.com",
+      "url": "https://dailyleech.com/",
+      "kind": "usernamePassword",
+      "userAs": "apiUser",
+      "passAs": "apiKey"
     },
     {
       "id": "debriditalia",
@@ -2128,11 +2152,41 @@
       "kind": "apiKey"
     },
     {
+      "id": "dropx",
+      "name": "DropX",
+      "site": "dropx.to",
+      "url": "https://dropx.to/",
+      "kind": "apiKey"
+    },
+    {
+      "id": "esoubory",
+      "name": "eSoubory",
+      "site": "esoubory.cz",
+      "url": "https://www.esoubory.cz/",
+      "kind": "usernamePassword",
+      "userAs": "email"
+    },
+    {
       "id": "fakirdebrid",
       "name": "FakirDebrid",
       "site": "fakirdebrid.net",
       "url": "https://fakirdebrid.net/",
       "kind": "apiKey"
+    },
+    {
+      "id": "get24",
+      "name": "GeT24",
+      "site": "get24.org",
+      "url": "https://get24.org/",
+      "kind": "usernamePassword",
+      "userAs": "email"
+    },
+    {
+      "id": "highway",
+      "name": "High-Way",
+      "site": "high-way.me",
+      "url": "https://high-way.me/",
+      "kind": "usernamePassword"
     },
     {
       "id": "megadebrid",

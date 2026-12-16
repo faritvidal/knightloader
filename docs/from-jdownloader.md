@@ -53,8 +53,9 @@ Packagizer rules when the Packagizer as a whole was off.
 ### Debrid services
 
 JDownloader stores the API key in the account for TorBox, AllDebrid,
-Premiumize.me, Zevera, Offcloud, BestDebrid, CocoLeech, CoolDebrid, Deepbrid and
-FakirDebrid, and KnightLoader takes it from there. Linksnappy, DebridItalia,
+Premiumize.me, Zevera, Offcloud, BestDebrid, CocoLeech, CoolDebrid, Deepbrid,
+DropX and FakirDebrid, and KnightLoader takes it from there. Linksnappy, Boxbit,
+ComprarPremium, DailyLeech, DebridItalia, eSoubory, GeT24, High-Way,
 Mega-Debrid, MultiUp, MyDebrid, NeoDebrid, ProLeech and RPNet use the user name
 and password JDownloader stores.
 

@@ -82,11 +82,19 @@ var Catalogue = []Service{
 	// The smaller multihosters. They take the store only, since a variable each
 	// would crowd the environment for services few people use.
 	{ID: "bestdebrid", Label: "BestDebrid", Kind: KindAPIKey, Group: GroupDebrid, WhereURL: "https://bestdebrid.com/profile"},
+	{ID: "boxbit", Label: "Boxbit", Kind: KindUsernamePassword, Group: GroupDebrid, WhereURL: "https://boxbit.app/!/login", UserLabel: FieldEmail},
 	{ID: "cocoleech", Label: "CocoLeech", Kind: KindAPIKey, Group: GroupDebrid, WhereURL: "https://members.cocoleech.com/settings", Domain: "cocoleech.com"},
+	{ID: "comprarpremium", Label: "ComprarPremium", Kind: KindUsernamePassword, Group: GroupDebrid, WhereURL: "https://comprarpremium.com/logar/"},
 	{ID: "cooldebrid", Label: "CoolDebrid", Kind: KindAPIKey, Group: GroupDebrid, WhereURL: "https://cooldebrid.com/api.html"},
+	{ID: "dailyleech", Label: "DailyLeech", Kind: KindUsernamePassword, Group: GroupDebrid, WhereURL: "https://dailyleech.com/v2/jdownloader", UserLabel: FieldAPIUser, PassLabel: FieldAPIKey},
 	{ID: "debriditalia", Label: "DebridItalia", Kind: KindUsernamePassword, Group: GroupDebrid, WhereURL: "https://www.debriditalia.com/"},
 	{ID: "deepbrid", Label: "Deepbrid", Kind: KindAPIKey, Group: GroupDebrid, WhereURL: "https://www.deepbrid.com/devices"},
+	{ID: "dropx", Label: "DropX", Kind: KindAPIKey, Group: GroupDebrid, WhereURL: "https://dropx.to/panel/security"},
+	{ID: "esoubory", Label: "eSoubory", Kind: KindUsernamePassword, Group: GroupDebrid, WhereURL: "https://www.esoubory.cz/en/account/login/", UserLabel: FieldEmail},
 	{ID: "fakirdebrid", Label: "FakirDebrid", Kind: KindAPIKey, Group: GroupDebrid, WhereURL: "https://fakirdebrid.net/api/login.php"},
+	{ID: "get24", Label: "GeT24", Kind: KindUsernamePassword, Group: GroupDebrid, WhereURL: "https://get24.org/login", UserLabel: FieldEmail},
+	// High-Way shows a separate login for download managers on this page.
+	{ID: "highway", Label: "High-Way", Kind: KindUsernamePassword, Group: GroupDebrid, WhereURL: "https://high-way.me/pages/cred/"},
 	{ID: "megadebrid", Label: "Mega-Debrid", Kind: KindUsernamePassword, Group: GroupDebrid, WhereURL: "https://www.mega-debrid.eu/"},
 	{ID: "multiup", Label: "MultiUp", Kind: KindUsernamePassword, Group: GroupDebrid, WhereURL: "https://multiup.io/en/login"},
 	{ID: "mydebrid", Label: "MyDebrid", Kind: KindUsernamePassword, Group: GroupDebrid, WhereURL: "https://mydebrid.com/login"},

@@ -299,8 +299,9 @@ func TestEveryDebridServiceKnightLoaderHasIsRecognised(t *testing.T) {
 	mapped := map[string]bool{}
 	for _, host := range []string{
 		"torbox.app", "alldebrid.com", "real-debrid.com", "debrid-link.com", "debrid-link.fr",
-		"premiumize.me", "linksnappy.com", "offcloud.com", "bestdebrid.com", "cocoleech.com",
-		"cooldebrid.com", "debriditalia.com", "deepbrid.com", "fakirdebrid.net", "mega-debrid.eu",
+		"premiumize.me", "linksnappy.com", "offcloud.com", "bestdebrid.com", "boxbit.app", "cocoleech.com",
+		"comprarpremium.com", "cooldebrid.com", "dailyleech.com", "debriditalia.com", "deepbrid.com",
+		"dropx.to", "esoubory.cz", "fakirdebrid.net", "get24.org", "high-way.me", "mega-debrid.eu",
 		"multiup.io", "mydebrid.com", "neodebrid.com", "proleech.link", "premium.rpnet.biz", "zevera.com",
 	} {
 		id, ok := jdimport.DebridService(host)
@@ -343,6 +344,12 @@ func TestDebridCredentialsComeFromWhereEachPluginKeepsThem(t *testing.T) {
 			accounts.Credential{}, false},
 		{"Offcloud from before its key login", "offcloud",
 			jdimport.Account{User: "bob@example.org", Password: "a website password"},
+			accounts.Credential{}, false},
+		{"DropX key typed as the password", "dropx",
+			jdimport.Account{Password: "dxp_aB3-_aB3-_aB3-_aB3-_aB3-_aB3-_aB3-_aB3-_aB3-_aB3-_aB3-_aB3-_aB3-_aB3-_"},
+			accounts.Credential{APIKey: "dxp_aB3-_aB3-_aB3-_aB3-_aB3-_aB3-_aB3-_aB3-_aB3-_aB3-_aB3-_aB3-_aB3-_aB3-_"}, true},
+		{"DropX with something else in the password", "dropx",
+			jdimport.Account{User: "bob", Password: "a website password"},
 			accounts.Credential{}, false},
 		{"Linksnappy logs in as typed", "linksnappy",
 			jdimport.Account{User: "bob", Password: "pw"},

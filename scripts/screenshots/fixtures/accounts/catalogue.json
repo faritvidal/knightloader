@@ -62,6 +62,14 @@
     "whereUrl": "https://bestdebrid.com/profile"
   },
   {
+    "id": "boxbit",
+    "label": "Boxbit",
+    "kind": "usernamePassword",
+    "group": "debrid",
+    "whereUrl": "https://boxbit.app/!/login",
+    "userLabel": "email"
+  },
+  {
     "id": "cocoleech",
     "label": "CocoLeech",
     "kind": "apiKey",
@@ -70,11 +78,27 @@
     "domain": "cocoleech.com"
   },
   {
+    "id": "comprarpremium",
+    "label": "ComprarPremium",
+    "kind": "usernamePassword",
+    "group": "debrid",
+    "whereUrl": "https://comprarpremium.com/logar/"
+  },
+  {
     "id": "cooldebrid",
     "label": "CoolDebrid",
     "kind": "apiKey",
     "group": "debrid",
     "whereUrl": "https://cooldebrid.com/api.html"
+  },
+  {
+    "id": "dailyleech",
+    "label": "DailyLeech",
+    "kind": "usernamePassword",
+    "group": "debrid",
+    "whereUrl": "https://dailyleech.com/v2/jdownloader",
+    "userLabel": "apiUser",
+    "passLabel": "apiKey"
   },
   {
     "id": "debriditalia",
@@ -91,11 +115,41 @@
     "whereUrl": "https://www.deepbrid.com/devices"
   },
   {
+    "id": "dropx",
+    "label": "DropX",
+    "kind": "apiKey",
+    "group": "debrid",
+    "whereUrl": "https://dropx.to/panel/security"
+  },
+  {
+    "id": "esoubory",
+    "label": "eSoubory",
+    "kind": "usernamePassword",
+    "group": "debrid",
+    "whereUrl": "https://www.esoubory.cz/en/account/login/",
+    "userLabel": "email"
+  },
+  {
     "id": "fakirdebrid",
     "label": "FakirDebrid",
     "kind": "apiKey",
     "group": "debrid",
     "whereUrl": "https://fakirdebrid.net/api/login.php"
+  },
+  {
+    "id": "get24",
+    "label": "GeT24",
+    "kind": "usernamePassword",
+    "group": "debrid",
+    "whereUrl": "https://get24.org/login",
+    "userLabel": "email"
+  },
+  {
+    "id": "highway",
+    "label": "High-Way",
+    "kind": "usernamePassword",
+    "group": "debrid",
+    "whereUrl": "https://high-way.me/pages/cred/"
   },
   {
     "id": "megadebrid",
