@@ -840,7 +840,7 @@ function CredentialDialog({
         <div data-new="brand-hover-logos">
           <BrandPicker
             brands={brands}
-            none={t('accounts.noServicesFound')}
+            none={t('accounts.noServices')}
             selected={last}
             onPick={(id) => {
               setLast(id);

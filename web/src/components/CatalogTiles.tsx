@@ -100,16 +100,12 @@ export function catalogBrands<G extends string, I extends string>(
 export function PickerGroups({
   groups,
   onPick,
-  none,
   selected,
 }: {
   groups: BrandGroup[];
   onPick: (id: string) => void;
-  /** What to say when there is no tile to pick. */
-  none: string;
   selected?: string;
 }) {
-  if (groups.length === 0) return <BrandPicker brands={[]} none={none} onPick={onPick} />;
   return (
     <div data-new="picker-look" className="flex flex-col gap-4">
       {groups.map((g) => (

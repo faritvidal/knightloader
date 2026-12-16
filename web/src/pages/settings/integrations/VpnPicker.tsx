@@ -170,7 +170,6 @@ export function VpnPicker({
       {!p ? (
         <PickerGroups
           groups={groups}
-          none={t('settings.vpn.noneFound')}
           selected={last}
           onPick={(id) => {
             setLast(id);

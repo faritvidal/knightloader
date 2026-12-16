@@ -743,7 +743,7 @@ function HosterLoginDialog({
         <div data-new="hoster-logos">
           <BrandPicker
             brands={brands}
-            none={t('accounts.noServicesFound')}
+            none={t('accounts.hoster.noHosters')}
             selected={last}
             onPick={pick}
           />

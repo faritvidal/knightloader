@@ -445,7 +445,7 @@ function AddClientWindow({
       onClose={() => (creating ? undefined : onClose())}
       footer={footer}
     >
-      {!picked && <PickerGroups groups={groups} none={t('settings.access.mcp.noMatch')} selected={last} onPick={pick} />}
+      {!picked && <PickerGroups groups={groups} selected={last} onPick={pick} />}
 
       {picked && !made && (
         <div className="flex flex-col gap-4">

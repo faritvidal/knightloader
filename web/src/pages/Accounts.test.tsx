@@ -389,13 +389,13 @@ const services = [
   { id: 'capsolver', label: 'CapSolver', kind: 'apiKey', group: 'captchaSolver', whereUrl: 'https://dashboard.capsolver.com/' },
 ];
 
-/** The catalogue answers with `catalogue`, everything else as empty. */
-function stubCatalogue(catalogue: unknown[]) {
+/** The catalogue answers with `catalogue` and the hoster list with `hosts`, everything else as empty. */
+function stubCatalogue(catalogue: unknown[], hosts = [{ id: 'rapidgator.net', label: 'rapidgator.net' }]) {
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: string) => {
       if (url === '/api/accounts/catalogue') return reply(catalogue);
-      if (url === '/api/hosterauth/hosts') return reply([{ id: 'rapidgator.net', label: 'rapidgator.net' }]);
+      if (url === '/api/hosterauth/hosts') return reply(hosts);
       if (url === '/api/settings') return reply({ premiumOnly: false });
       if (url === '/api/features') return reply({ modules: [], pages: [] });
       return reply([]);
@@ -487,6 +487,17 @@ it('opens the list of services from the debrid card, and a new account leads bac
   await act(async () => button('Cancel').click());
   await addIn('Captcha accounts');
   expect(windowTitle()).toContain('Choose a captcha account');
+});
+
+it('says there is nothing to add when no service or hoster is offered', async () => {
+  stubCatalogue(services.filter((s) => s.group !== 'debrid'), []);
+  await act(async () => root.render(page));
+
+  await addIn('Debrid accounts');
+  expect(document.querySelector('[role="dialog"]')?.textContent).toContain('No services available.');
+  await act(async () => button('Cancel').click());
+  await addIn('Hoster accounts');
+  expect(document.querySelector('[role="dialog"]')?.textContent).toContain('No hosters available.');
 });
 
 it('opens the window of the cards that keep their own, each time it is asked for', async () => {
