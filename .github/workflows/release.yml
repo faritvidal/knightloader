@@ -125,11 +125,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     # The native libraries carry the paths they were built under, so the build
-    # runs where F-Droid's build server builds, or its copy never matches ours.
+    # runs where F-Droid's build server builds and finds the SDK where it does,
+    # or its copy never matches ours.
     env:
       SIGNED: ${{ github.event_name == 'push' && github.ref_type == 'tag' }}
       BUILD_DIR: /home/vagrant/build/knightloader.halleluja.design
       GRADLE_USER_HOME: /home/vagrant/.gradle
+      ANDROID_HOME: /opt/android-sdk
+      ANDROID_SDK_ROOT: /opt/android-sdk
     defaults:
       run:
         working-directory: /home/vagrant/build/knightloader.halleluja.design/mobile
@@ -144,6 +147,8 @@ jobs:
           sudo mkdir -p "$BUILD_DIR" "$GRADLE_USER_HOME"
           sudo chown -R "$(id -u):$(id -g)" /home/vagrant
           sudo mount --bind "$GITHUB_WORKSPACE" "$BUILD_DIR"
+          sudo mkdir -p "$ANDROID_HOME"
+          sudo mount --bind /usr/local/lib/android/sdk "$ANDROID_HOME"
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
