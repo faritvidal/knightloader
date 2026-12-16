@@ -121,7 +121,6 @@ var Sites = []*Site{
 	{Domains: []string{"xozilla.com", "xozilla.xxx"}},
 	{Domains: []string{"xtits.com", "xtits.xxx"}},
 	{Domains: []string{"xxbrits.com"}},
-	{Domains: []string{"xxxsexzoo.com"}, Path: paths(`[\w-]+/[^/]+`)},
 	{Domains: []string{"xxxshake.com"}},
 	{Domains: []string{"yeswegays.com"}},
 	{Domains: []string{"yogaporn.net"}, Path: Slug},
