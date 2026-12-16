@@ -626,11 +626,11 @@ function HosterLoginDialog({
         glyph: () => <IconCloud />,
         lang: pageLang(),
       },
-      (id) => ({ sub: id }),
+      undefined,
       (id, mark) => ownTile(mark, id),
     ).flatMap((g) => g.brands),
-    ...offered.filter((h) => !known.has(h.id)).map((h) => ({ id: h.id, name: h.label, host: h.id, sub: h.id })),
-    ...sites.filter((s) => !s.listed).map((s) => ({ id: SITE_BRAND + s.id, name: s.name, host: s.host, sub: s.host })),
+    ...offered.filter((h) => !known.has(h.id)).map((h) => ({ id: h.id, name: h.label, host: h.id })),
+    ...sites.filter((s) => !s.listed).map((s) => ({ id: SITE_BRAND + s.id, name: s.name, host: s.host })),
   ].sort((a, b) => a.name.localeCompare(b.name, pageLang(), { sensitivity: 'base' }));
 
   const pick = (id: string) => {

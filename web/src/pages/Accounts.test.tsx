@@ -550,7 +550,7 @@ describe('a new Usenet server', () => {
     );
     await act(async () => root.render(page));
     await addIn('Usenet servers');
-    expect(tile('Eweka').textContent).toBe('Ewekaeweka.nl');
+    expect(tile('Eweka').textContent).toBe('Eweka');
 
     await act(async () => tile('Eweka').click());
     expect(windowTitle()).toContain('Add your Eweka account');

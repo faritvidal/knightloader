@@ -265,14 +265,14 @@ it('turns the test red and puts the badge on the row once the site no longer tak
   expect(failBadge('Patreon')?.textContent).toBe('Sign-in ran out');
 });
 
-it('offers the sites not added in the picker, with their domain beneath, and opens the window of one picked', async () => {
+it('offers the sites not added in the picker by name and opens the window of one picked', async () => {
   sites = [patreon, notAdded(youtube), instagram];
   await renderCard();
   await act(async () => button('Add')!.click());
   expect(tile('Rapidgator')).toBeDefined();
   expect(tile('Patreon')).toBeUndefined();
-  expect(tile('YouTube')?.querySelector('.glim-readme-btn-sub')?.textContent).toBe('youtube.com');
-  expect(tile('Instagram')?.querySelector('.glim-readme-btn-sub')?.textContent).toBe('instagram.com');
+  expect(tile('YouTube')).toBeDefined();
+  expect(tile('Instagram')?.querySelector('.glim-readme-btn-sub')).toBeNull();
   await act(async () => tile('Instagram')!.querySelector('button')!.click());
   expect(calls.some((c) => c.url === '/api/sitelogins/instagram/add' && c.method === 'POST')).toBe(true);
   expect(document.querySelector('[role="dialog"]')?.textContent).toContain('Sign in to Instagram');

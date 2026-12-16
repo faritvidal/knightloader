@@ -333,7 +333,7 @@ function ServerDialog({
 
   // A handful of tiles is read at a glance, so the window has no search.
   const brands: Brand[] = [
-    ...USENET_PROVIDERS.map((p) => ({ id: p.id, name: p.name, host: p.site, sub: p.site })),
+    ...USENET_PROVIDERS.map((p) => ({ id: p.id, name: p.name, host: p.site })),
     {
       id: OTHER,
       name: t('accounts.usenet.other'),

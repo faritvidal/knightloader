@@ -135,11 +135,9 @@ async function fillIn() {
 const save = () => act(async () => button(en['accounts.save'])!.click());
 
 describe('the hoster login window', () => {
-  // The debrid and Usenet pickers show a brand's site under its name while the
-  // pointer is on the tile, and the hoster picker reads the same.
-  it('shows each hoster’s site under its name on the tile', async () => {
+  it('shows a hoster’s name alone on its tile, as the debrid and cloud pickers do', async () => {
     await openPicker();
-    expect(rapidgatorTile().querySelector('.glim-readme-btn-sub')?.textContent).toBe('rapidgator.net');
+    expect(rapidgatorTile().querySelector('.glim-readme-btn-sub')).toBeNull();
   });
 
   it('stays open after Save and says Connected once the hoster takes the login', async () => {
