@@ -1430,7 +1430,6 @@ export const tr: Dict = {
   'accounts.hoster.status.rejected': 'Reddedildi',
   'accounts.hoster.removed': 'Kaldırıldı.',
   'accounts.hoster.pickAccount': 'Bir hoster hesabı seç',
-  'accounts.hoster.searchHosts': 'Hoster ara…',
 
   'accounts.hoster.codeField': 'Giriş kodu',
   'accounts.hoster.codeHint': 'Hosterın istediği kod, kimlik doğrulama uygulamandan ya da hosterın e-postasından. KnightLoader bununla bir kez giriş yapar ve kodu saklamaz.',
@@ -1829,7 +1828,6 @@ export const tr: Dict = {
   'settings.access.mcp.emptyHint': 'Bir tane ekle; KnightLoader tokenini üretsin ve kopyalayacağın yapılandırmayı göstersin.',
   'settings.access.mcp.add': 'İstemci ekle',
   'settings.access.mcp.pickHint': "KnightLoader'a ulaşacak asistanı seç. Listede olmayan bir istemci, Diğer istemci üzerinden bağlanır.",
-  'settings.access.mcp.search': 'İstemci ara',
   'settings.access.mcp.cloudHint': "Bu hizmetler KnightLoader'ı kendi sunucularından çağırır; bu yüzden internetten, güvenilir bir sertifikayla https üzerinden erişilebilir olması gerekir, örneğin bir ters vekil sunucunun arkasında. Vekil sunucudaki bir giriş web arayüzünü koruyabilir, ancak /mcp'nin geçmesine izin verilmelidir, çünkü bu hizmetler bir vekil sunucuda oturum açamaz.",
   'settings.access.mcp.other': 'Diğer istemci',
   'settings.access.mcp.noMatch': 'Hiçbir istemci eşleşmiyor. Diğer istemci, Streamable HTTP konuşan her şeyi bağlar.',

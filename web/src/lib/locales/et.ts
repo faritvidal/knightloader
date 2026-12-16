@@ -1430,7 +1430,6 @@ export const et: Dict = {
   'accounts.hoster.status.rejected': 'Tagasi lükatud',
   'accounts.hoster.removed': 'Eemaldatud.',
   'accounts.hoster.pickAccount': 'Vali hosteri konto',
-  'accounts.hoster.searchHosts': 'Otsi hostereid…',
 
   'accounts.hoster.codeField': 'Sisselogimiskood',
   'accounts.hoster.codeHint': 'Kood, mida hoster küsib, sinu autentimisrakendusest või hosteri e-kirjast. KnightLoader logib sellega korra sisse ega jäta seda alles.',
@@ -1829,7 +1828,6 @@ export const et: Dict = {
   'settings.access.mcp.emptyHint': 'Lisa üks ja KnightLoader loob selle tokeni ning näitab kopeeritavat seadistust.',
   'settings.access.mcp.add': 'Lisa klient',
   'settings.access.mcp.pickHint': 'Vali abiline, kes peab KnightLoaderisse pääsema. Loendis mitteolev klient ühendub valikuga “Muu klient”.',
-  'settings.access.mcp.search': 'Otsi kliente',
   'settings.access.mcp.cloudHint': 'Need teenused pöörduvad KnightLoaderi poole oma serveritest, nii et see peab olema internetist kättesaadav https-i kaudu usaldusväärse sertifikaadiga, näiteks pöördproksi taga. Veebiliidest võib kaitsta proksi sisselogimine, aga /mcp peab läbi pääsema, sest need teenused ei saa proksisse sisse logida.',
   'settings.access.mcp.other': 'Muu klient',
   'settings.access.mcp.noMatch': 'Ükski klient ei sobi. “Muu klient” ühendab kõik, mis oskab Streamable HTTP-d.',

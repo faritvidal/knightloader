@@ -1430,7 +1430,6 @@ export const ms: Dict = {
   'accounts.hoster.status.rejected': 'Ditolak',
   'accounts.hoster.removed': 'Dibuang.',
   'accounts.hoster.pickAccount': 'Pilih akaun hoster',
-  'accounts.hoster.searchHosts': 'Cari hoster…',
 
   'accounts.hoster.codeField': 'Kod log masuk',
   'accounts.hoster.codeHint': 'Kod yang diminta oleh hoster, daripada apl pengesah anda atau e-mel hoster. KnightLoader log masuk dengannya sekali sahaja dan tidak menyimpannya.',
@@ -1829,7 +1828,6 @@ export const ms: Dict = {
   'settings.access.mcp.emptyHint': 'Tambah satu dan KnightLoader mencipta tokennya serta menunjukkan konfigurasi untuk disalin.',
   'settings.access.mcp.add': 'Tambah klien',
   'settings.access.mcp.pickHint': 'Pilih pembantu yang perlu mencapai KnightLoader. Klien yang tiada dalam senarai disambungkan melalui “Klien lain”.',
-  'settings.access.mcp.search': 'Cari klien',
   'settings.access.mcp.cloudHint': 'Perkhidmatan ini memanggil KnightLoader dari pelayan mereka sendiri, jadi ia mesti boleh dicapai dari internet melalui https dengan sijil yang dipercayai, contohnya di belakang proksi songsang. Log masuk pada proksi boleh melindungi antara muka web, tetapi /mcp mesti dibenarkan lalu, kerana perkhidmatan ini tidak boleh log masuk ke proksi.',
   'settings.access.mcp.other': 'Klien lain',
   'settings.access.mcp.noMatch': 'Tiada klien yang sepadan. “Klien lain” menyambungkan apa sahaja yang berbicara Streamable HTTP.',

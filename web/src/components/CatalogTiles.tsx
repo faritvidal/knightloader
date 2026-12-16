@@ -81,7 +81,6 @@ export function catalogBrands<G extends string, I extends string>(
           id: item.id,
           name: item.label,
           sub: item.status ?? item.sub,
-          terms: item.terms,
           mark: isTileMark(mark) ? <TileMarkView mark={mark} /> : <GlyphMark>{mark}</GlyphMark>,
           wordmark: (isTileMark(mark) && mark.wordmark) || undefined,
           paint: lit,
@@ -92,11 +91,6 @@ export function catalogBrands<G extends string, I extends string>(
         };
       }),
   }));
-}
-
-/** The groups a search leaves a tile in, each with only the tiles it found. */
-export function narrowGroups(groups: BrandGroup[], keep: (b: Brand) => boolean): BrandGroup[] {
-  return groups.map((g) => ({ ...g, brands: g.brands.filter(keep) })).filter((g) => g.brands.length > 0);
 }
 
 /**
@@ -111,7 +105,7 @@ export function PickerGroups({
 }: {
   groups: BrandGroup[];
   onPick: (id: string) => void;
-  /** What to say when the search leaves no tile. */
+  /** What to say when there is no tile to pick. */
   none: string;
   selected?: string;
 }) {

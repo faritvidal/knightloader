@@ -1431,7 +1431,6 @@ export const lv: Dict = {
   'accounts.hoster.status.rejected': 'Noraidīts',
   'accounts.hoster.removed': 'Noņemts.',
   'accounts.hoster.pickAccount': 'Izvēlēties hostera kontu',
-  'accounts.hoster.searchHosts': 'Meklēt hosterus…',
 
   'accounts.hoster.codeField': 'Pierakstīšanās kods',
   'accounts.hoster.codeHint': 'Kods, ko prasa hosteris, no tavas autentifikācijas lietotnes vai hostera e-pasta. KnightLoader ar to pierakstās vienreiz un to nesaglabā.',
@@ -1830,7 +1829,6 @@ export const lv: Dict = {
   'settings.access.mcp.emptyHint': 'Pievieno vienu, un KnightLoader izveidos tā marķieri un parādīs konfigurāciju kopēšanai.',
   'settings.access.mcp.add': 'Pievienot klientu',
   'settings.access.mcp.pickHint': 'Izvēlies asistentu, kam jāpiekļūst KnightLoader. Klientu, kura nav sarakstā, pieslēdz ar “Cits klients”.',
-  'settings.access.mcp.search': 'Meklēt klientus',
   'settings.access.mcp.cloudHint': 'Šie pakalpojumi izsauc KnightLoader no saviem serveriem, tāpēc tam jābūt sasniedzamam no interneta, izmantojot https ar uzticamu sertifikātu, piemēram, aiz reversā starpniekservera. Tīmekļa saskarni var aizsargāt pierakstīšanās starpniekserverī, bet /mcp jāatstāj atvērts, jo šie pakalpojumi nevar pierakstīties starpniekserverī.',
   'settings.access.mcp.other': 'Cits klients',
   'settings.access.mcp.noMatch': 'Neviens klients neatbilst. “Cits klients” pieslēdz jebko, kas runā Streamable HTTP.',

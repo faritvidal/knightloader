@@ -1430,7 +1430,6 @@ export const id: Dict = {
   'accounts.hoster.status.rejected': 'Ditolak',
   'accounts.hoster.removed': 'Dihapus.',
   'accounts.hoster.pickAccount': 'Pilih akun hoster',
-  'accounts.hoster.searchHosts': 'Cari hoster…',
 
   'accounts.hoster.codeField': 'Kode login',
   'accounts.hoster.codeHint': 'Kode yang diminta hoster, dari aplikasi autentikatormu atau dari email hoster. KnightLoader memakainya sekali untuk login dan tidak menyimpannya.',
@@ -1829,7 +1828,6 @@ export const id: Dict = {
   'settings.access.mcp.emptyHint': 'Tambahkan satu dan KnightLoader membuat tokennya lalu menampilkan konfigurasi untuk disalin.',
   'settings.access.mcp.add': 'Tambah klien',
   'settings.access.mcp.pickHint': 'Pilih asisten yang perlu menjangkau KnightLoader. Klien yang tidak ada di daftar terhubung lewat “Klien lain”.',
-  'settings.access.mcp.search': 'Cari klien',
   'settings.access.mcp.cloudHint': 'Layanan ini memanggil KnightLoader dari server mereka sendiri, jadi KnightLoader harus bisa dijangkau dari internet lewat https dengan sertifikat tepercaya, misalnya di belakang reverse proxy. Login di proxy boleh melindungi antarmuka web, tetapi /mcp harus bisa dilewati, karena layanan ini tidak bisa login ke proxy.',
   'settings.access.mcp.other': 'Klien lain',
   'settings.access.mcp.noMatch': 'Tidak ada klien yang cocok. “Klien lain” menghubungkan apa pun yang berbicara Streamable HTTP.',

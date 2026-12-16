@@ -1422,7 +1422,6 @@ export const pt: Dict = {
   'accounts.hoster.status.rejected': 'Rejeitada',
   'accounts.hoster.removed': 'Removida.',
   'accounts.hoster.pickAccount': 'Escolher uma conta de hoster',
-  'accounts.hoster.searchHosts': 'Pesquisar hosters…',
 
   'accounts.hoster.codeField': 'Código de início de sessão',
   'accounts.hoster.codeHint': 'O código que o hoster pede, da tua aplicação de autenticação ou do e-mail do hoster. O KnightLoader entra com ele uma única vez e não o guarda.',
@@ -1822,7 +1821,6 @@ export const pt: Dict = {
   'settings.access.mcp.emptyHint': 'Adiciona um e o KnightLoader cria o respetivo token e mostra a configuração para copiar.',
   'settings.access.mcp.add': 'Adicionar cliente',
   'settings.access.mcp.pickHint': 'Escolhe o assistente que deve chegar ao KnightLoader. Um cliente que não está na lista liga-se através de «Outro cliente».',
-  'settings.access.mcp.search': 'Procurar clientes',
   'settings.access.mcp.cloudHint': 'Estes serviços chamam o KnightLoader a partir dos seus próprios servidores, por isso ele tem de estar acessível pela internet através de https com um certificado de confiança, por exemplo atrás de um proxy inverso. Um início de sessão no proxy pode proteger a interface web, mas /mcp tem de passar sem ele, porque estes serviços não conseguem iniciar sessão num proxy.',
   'settings.access.mcp.other': 'Outro cliente',
   'settings.access.mcp.noMatch': 'Nenhum cliente corresponde. «Outro cliente» liga tudo o que fale Streamable HTTP.',

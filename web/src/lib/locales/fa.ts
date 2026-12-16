@@ -1430,7 +1430,6 @@ export const fa: Dict = {
   'accounts.hoster.status.rejected': 'رد شده',
   'accounts.hoster.removed': 'حذف شد.',
   'accounts.hoster.pickAccount': 'انتخاب یک حساب میزبان',
-  'accounts.hoster.searchHosts': 'جستجوی هاسترها…',
 
   'accounts.hoster.codeField': 'کد ورود',
   'accounts.hoster.codeHint': 'کدی که میزبان می‌خواهد، از برنامهٔ احراز هویتت یا از ایمیل میزبان. KnightLoader یک بار با آن وارد می‌شود و آن را نگه نمی‌دارد.',
@@ -1829,7 +1828,6 @@ export const fa: Dict = {
   'settings.access.mcp.emptyHint': 'یکی اضافه کنید تا KnightLoader توکنش را بسازد و پیکربندی را برای کپی نشان دهد.',
   'settings.access.mcp.add': 'افزودن کلاینت',
   'settings.access.mcp.pickHint': 'دستیاری را که باید به KnightLoader برسد انتخاب کنید. کلاینتی که در فهرست نیست از طریق «کلاینت دیگر» وصل می‌شود.',
-  'settings.access.mcp.search': 'جست‌وجوی کلاینت‌ها',
   'settings.access.mcp.cloudHint': 'این سرویس‌ها از سرورهای خودشان KnightLoader را فرا می‌خوانند، بنابراین باید از اینترنت و روی https با گواهی معتبر در دسترس باشد، مثلاً پشت یک پروکسی معکوس. ورود به پروکسی می‌تواند از رابط وب محافظت کند، اما /mcp باید عبور کند، چون این سرویس‌ها نمی‌توانند به پروکسی وارد شوند.',
   'settings.access.mcp.other': 'کلاینت دیگر',
   'settings.access.mcp.noMatch': 'هیچ کلاینتی مطابقت ندارد. «کلاینت دیگر» هر چیزی را که Streamable HTTP بفهمد وصل می‌کند.',

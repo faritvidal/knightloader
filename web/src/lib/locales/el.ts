@@ -1431,7 +1431,6 @@ export const el: Dict = {
   'accounts.hoster.status.rejected': 'Απορρίφθηκε',
   'accounts.hoster.removed': 'Αφαιρέθηκε.',
   'accounts.hoster.pickAccount': 'Επιλογή λογαριασμού hoster',
-  'accounts.hoster.searchHosts': 'Αναζήτηση hoster…',
 
   'accounts.hoster.codeField': 'Κωδικός σύνδεσης',
   'accounts.hoster.codeHint': 'Ο κωδικός που ζητά ο hoster, από την εφαρμογή ελέγχου ταυτότητας ή από το email του hoster. Το KnightLoader συνδέεται μ’ αυτόν μία φορά και δεν τον κρατά.',
@@ -1830,7 +1829,6 @@ export const el: Dict = {
   'settings.access.mcp.emptyHint': 'Πρόσθεσε έναν και το KnightLoader φτιάχνει το διακριτικό του και δείχνει τη ρύθμιση για αντιγραφή.',
   'settings.access.mcp.add': 'Προσθήκη πελάτη',
   'settings.access.mcp.pickHint': 'Διάλεξε τον βοηθό που πρέπει να φτάνει στο KnightLoader. Ένας πελάτης που δεν υπάρχει στη λίστα συνδέεται μέσω του Άλλος πελάτης.',
-  'settings.access.mcp.search': 'Αναζήτηση πελατών',
   'settings.access.mcp.cloudHint': "Αυτές οι υπηρεσίες καλούν το KnightLoader από τους δικούς τους διακομιστές, γι' αυτό πρέπει να είναι προσβάσιμο από το διαδίκτυο μέσω https με αξιόπιστο πιστοποιητικό, για παράδειγμα πίσω από έναν αντίστροφο μεσολαβητή. Μια σύνδεση στον μεσολαβητή μπορεί να προστατεύει τη διεπαφή ιστού, αλλά το /mcp πρέπει να περνά, αφού αυτές οι υπηρεσίες δεν μπορούν να συνδεθούν σε μεσολαβητή.",
   'settings.access.mcp.other': 'Άλλος πελάτης',
   'settings.access.mcp.noMatch': 'Κανένας πελάτης δεν ταιριάζει. Το Άλλος πελάτης συνδέει ό,τι μιλά Streamable HTTP.',

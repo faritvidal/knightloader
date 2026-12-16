@@ -1432,7 +1432,6 @@ export const he: Dict = {
   'accounts.hoster.status.rejected': 'נדחה',
   'accounts.hoster.removed': 'הוסר.',
   'accounts.hoster.pickAccount': 'בחר חשבון מארח',
-  'accounts.hoster.searchHosts': 'חיפוש מארחים…',
 
   'accounts.hoster.codeField': 'קוד התחברות',
   'accounts.hoster.codeHint': 'הקוד שהמארח מבקש, מאפליקציית האימות שלך או מהדוא״ל של המארח. KnightLoader מתחבר איתו פעם אחת ולא שומר אותו.',
@@ -1831,7 +1830,6 @@ export const he: Dict = {
   'settings.access.mcp.emptyHint': 'הוסף לקוח, ו-KnightLoader ייצור את הטוקן שלו ויציג את התצורה להעתקה.',
   'settings.access.mcp.add': 'הוספת לקוח',
   'settings.access.mcp.pickHint': 'בחר את העוזר שצריך להגיע ל-KnightLoader. לקוח שאינו ברשימה מתחבר דרך לקוח אחר.',
-  'settings.access.mcp.search': 'חיפוש לקוחות',
   'settings.access.mcp.cloudHint': 'השירותים האלה פונים ל-KnightLoader מהשרתים שלהם, ולכן הוא צריך להיות נגיש מהאינטרנט דרך https עם תעודה מהימנה, למשל מאחורי פרוקסי הפוך. התחברות בפרוקסי יכולה להגן על ממשק האינטרנט, אבל /mcp צריך לעבור בלעדיה, כי השירותים האלה לא יכולים להתחבר לפרוקסי.',
   'settings.access.mcp.other': 'לקוח אחר',
   'settings.access.mcp.noMatch': 'אין לקוח תואם. לקוח אחר מחבר כל דבר שמדבר Streamable HTTP.',

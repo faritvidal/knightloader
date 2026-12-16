@@ -1423,7 +1423,6 @@ export const ru: Dict = {
   'accounts.hoster.status.rejected': 'Отклонён',
   'accounts.hoster.removed': 'Удалено.',
   'accounts.hoster.pickAccount': 'Выбрать аккаунт хостера',
-  'accounts.hoster.searchHosts': 'Поиск хостеров…',
 
   'accounts.hoster.codeField': 'Код для входа',
   'accounts.hoster.codeHint': 'Код, который просит хостер, из вашего приложения-аутентификатора или из письма хостера. KnightLoader входит с ним один раз и не хранит его.',
@@ -1823,7 +1822,6 @@ export const ru: Dict = {
   'settings.access.mcp.emptyHint': 'Добавьте клиента, и KnightLoader создаст его токен и покажет конфигурацию для копирования.',
   'settings.access.mcp.add': 'Добавить клиента',
   'settings.access.mcp.pickHint': 'Выберите ассистента, который должен подключаться к KnightLoader. Клиент, которого нет в списке, подключается через «Другой клиент».',
-  'settings.access.mcp.search': 'Поиск клиентов',
   'settings.access.mcp.cloudHint': 'Эти сервисы обращаются к KnightLoader со своих серверов, поэтому он должен быть доступен из интернета по https с доверенным сертификатом, например за обратным прокси. Вход на прокси может защищать веб-интерфейс, но /mcp должен проходить без него, потому что эти сервисы не умеют входить на прокси.',
   'settings.access.mcp.other': 'Другой клиент',
   'settings.access.mcp.noMatch': 'Подходящих клиентов нет. «Другой клиент» подключает всё, что работает по Streamable HTTP.',

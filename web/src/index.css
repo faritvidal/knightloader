@@ -3626,14 +3626,6 @@ div:has(> .kl-net-wide) {
     padding: 0.25rem;
     overflow-y: auto;
   }
-  /* A picker's search spans the sheet under its title, since beside the
-     title badge it would leave room for a few letters. */
-  .glim-modal-card :has(> .glim-picker-search) {
-    flex-wrap: wrap;
-  }
-  .glim-picker-search {
-    flex-basis: 100%;
-  }
 }
 
 /* The single-colour marks at rest. A published brand colour fails on one of

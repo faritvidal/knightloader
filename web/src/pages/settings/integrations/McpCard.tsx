@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { PickerSearch, brandMatches } from '../../../components/BrandPicker';
-import { PickerGroups, TileMarkView, catalogBrands, narrowGroups } from '../../../components/CatalogTiles';
+import { PickerGroups, TileMarkView, catalogBrands } from '../../../components/CatalogTiles';
 import {
   Button,
   Card,
@@ -337,7 +336,6 @@ function AddClientWindow({
 }) {
   const { t } = useT();
   const { toast } = useToast();
-  const [query, setQuery] = useState('');
   const [picked, setPicked] = useState<McpClient | null>(null);
   const [last, setLast] = useState<string>();
   const [name, setName] = useState('');
@@ -377,24 +375,21 @@ function AddClientWindow({
     }
   }
 
-  const groups = narrowGroups(
-    catalogBrands(
-      MCP_PROVIDERS,
-      {
-        ids: [...LOCAL_CLIENTS, ...CLOUD_CLIENTS, OTHER_CLIENT].map((c) => c.id as McpProviderId),
-        // The web chats call from their own servers, so only they need the internet.
-        titles: Object.fromEntries(
-          MCP_PROVIDERS.groups.map((g) => [
-            g,
-            g === 'web' ? { title: t(GROUP_TITLE[g]), hint: t('settings.access.mcp.cloudHint') } : t(GROUP_TITLE[g]),
-          ]),
-        ) as Record<McpGroup, string | { title: string; hint: string }>,
-        glyph: () => <IconLink width={18} height={18} />,
-        lang: pageLang(),
-        own: (e) => (e.id === 'other' ? { label: t('settings.access.mcp.other') } : undefined),
-      },
-    ),
-    (b) => brandMatches(b, query),
+  const groups = catalogBrands(
+    MCP_PROVIDERS,
+    {
+      ids: [...LOCAL_CLIENTS, ...CLOUD_CLIENTS, OTHER_CLIENT].map((c) => c.id as McpProviderId),
+      // The web chats call from their own servers, so only they need the internet.
+      titles: Object.fromEntries(
+        MCP_PROVIDERS.groups.map((g) => [
+          g,
+          g === 'web' ? { title: t(GROUP_TITLE[g]), hint: t('settings.access.mcp.cloudHint') } : t(GROUP_TITLE[g]),
+        ]),
+      ) as Record<McpGroup, string | { title: string; hint: string }>,
+      glyph: () => <IconLink width={18} height={18} />,
+      lang: pageLang(),
+      own: (e) => (e.id === 'other' ? { label: t('settings.access.mcp.other') } : undefined),
+    },
   );
 
   let title = t('settings.access.mcp.add');
@@ -416,10 +411,7 @@ function AddClientWindow({
           labelled
           icon={<IconBack className="rtl:-scale-x-100" />}
           title={t('onboarding.back')}
-          onClick={() => {
-            setPicked(null);
-            setQuery('');
-          }}
+          onClick={() => setPicked(null)}
           disabled={creating}
         />
         <span className="flex-1" />
@@ -449,9 +441,7 @@ function AddClientWindow({
       hue={HUE}
       wide
       height="capped"
-      holdHeight={!picked && query !== ''}
       closeOnBackdrop={!picked}
-      right={!picked && <PickerSearch value={query} onChange={setQuery} placeholder={t('settings.access.mcp.search')} />}
       onClose={() => (creating ? undefined : onClose())}
       footer={footer}
     >

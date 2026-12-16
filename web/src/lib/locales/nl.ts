@@ -1422,7 +1422,6 @@ export const nl: Dict = {
   'accounts.hoster.status.rejected': 'Geweigerd',
   'accounts.hoster.removed': 'Verwijderd.',
   'accounts.hoster.pickAccount': 'Hosteraccount kiezen',
-  'accounts.hoster.searchHosts': 'Hosters zoeken…',
 
   'accounts.hoster.codeField': 'Inlogcode',
   'accounts.hoster.codeHint': 'De code die de hoster vraagt, uit je authenticator-app of uit de mail van de hoster. KnightLoader logt er één keer mee in en bewaart hem niet.',
@@ -1822,7 +1821,6 @@ export const nl: Dict = {
   'settings.access.mcp.emptyHint': 'Voeg er een toe, dan maakt KnightLoader het token aan en toont de configuratie om te kopiëren.',
   'settings.access.mcp.add': 'Client toevoegen',
   'settings.access.mcp.pickHint': 'Kies de assistent die KnightLoader moet bereiken. Een client die niet in de lijst staat, verbindt via Andere client.',
-  'settings.access.mcp.search': 'Clients zoeken',
   'settings.access.mcp.cloudHint': 'Deze diensten roepen KnightLoader aan vanaf hun eigen servers, dus het moet vanaf internet bereikbaar zijn via https met een vertrouwd certificaat, bijvoorbeeld achter een reverse proxy. Een login op de proxy mag de webinterface beschermen, maar /mcp moet er zonder doorheen kunnen, omdat deze diensten niet kunnen inloggen op een proxy.',
   'settings.access.mcp.other': 'Andere client',
   'settings.access.mcp.noMatch': 'Geen client komt overeen. Andere client verbindt alles wat Streamable HTTP spreekt.',

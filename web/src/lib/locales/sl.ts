@@ -1430,7 +1430,6 @@ export const sl: Dict = {
   'accounts.hoster.status.rejected': 'Zavrnjeno',
   'accounts.hoster.removed': 'Odstranjeno.',
   'accounts.hoster.pickAccount': 'Izberi račun hosterja',
-  'accounts.hoster.searchHosts': 'Iskanje gostiteljev…',
 
   'accounts.hoster.codeField': 'Koda za prijavo',
   'accounts.hoster.codeHint': 'Koda, ki jo zahteva gostitelj, iz tvoje aplikacije za preverjanje pristnosti ali iz gostiteljeve e-pošte. KnightLoader se z njo prijavi enkrat in je ne shrani.',
@@ -1830,7 +1829,6 @@ export const sl: Dict = {
   'settings.access.mcp.emptyHint': 'Dodaj enega in KnightLoader bo ustvaril njegov žeton ter pokazal konfiguracijo za kopiranje.',
   'settings.access.mcp.add': 'Dodaj odjemalca',
   'settings.access.mcp.pickHint': 'Izberi pomočnika, ki naj dostopa do KnightLoaderja. Odjemalec, ki ga ni na seznamu, se poveže prek Drug odjemalec.',
-  'settings.access.mcp.search': 'Išči odjemalce',
   'settings.access.mcp.cloudHint': 'Te storitve kličejo KnightLoader s svojih strežnikov, zato mora biti dosegljiv z interneta prek https z zaupanja vrednim certifikatom, na primer za obratnim posrednikom. Prijava na posredniku lahko ščiti spletni vmesnik, vendar mora /mcp mimo nje, ker se te storitve ne morejo prijaviti na posrednika.',
   'settings.access.mcp.other': 'Drug odjemalec',
   'settings.access.mcp.noMatch': 'Noben odjemalec se ne ujema. Drug odjemalec poveže vse, kar govori Streamable HTTP.',

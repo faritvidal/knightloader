@@ -1432,7 +1432,6 @@ export const ar: Dict = {
   'accounts.hoster.status.rejected': 'مرفوض',
   'accounts.hoster.removed': 'تمت الإزالة.',
   'accounts.hoster.pickAccount': 'اختر حساب مستضيف',
-  'accounts.hoster.searchHosts': 'البحث عن مضيفين…',
 
   'accounts.hoster.codeField': 'رمز تسجيل الدخول',
   'accounts.hoster.codeHint': 'الرمز الذي يطلبه المستضيف، من تطبيق المصادقة لديك أو من بريد المستضيف. يسجّل KnightLoader الدخول به مرة واحدة ولا يحتفظ به.',
@@ -1831,7 +1830,6 @@ export const ar: Dict = {
   'settings.access.mcp.emptyHint': 'أضف عميلًا وسينشئ KnightLoader رمزه ويعرض الإعدادات لتنسخها.',
   'settings.access.mcp.add': 'إضافة عميل',
   'settings.access.mcp.pickHint': 'اختر المساعد الذي يجب أن يصل إلى KnightLoader. العميل غير المدرج يتصل عبر عميل آخر.',
-  'settings.access.mcp.search': 'بحث عن العملاء',
   'settings.access.mcp.cloudHint': 'تستدعي هذه الخدمات KnightLoader من خوادمها، لذا يجب أن يكون متاحًا من الإنترنت عبر https بشهادة موثوقة، مثلًا خلف وكيل عكسي. يجوز أن يحمي تسجيل الدخول على الوكيل واجهة الويب، لكن يجب أن يمرّ /mcp دونه، لأن هذه الخدمات لا تستطيع تسجيل الدخول إلى وكيل.',
   'settings.access.mcp.other': 'عميل آخر',
   'settings.access.mcp.noMatch': 'لا يوجد عميل مطابق. عميل آخر يربط أي شيء يدعم Streamable HTTP.',

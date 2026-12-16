@@ -57,12 +57,7 @@ import {
   IconSave,
   IconTrash,
 } from '../lib/icons';
-import {
-  BrandPicker,
-  PickerSearch,
-  brandMatches,
-  type Brand,
-} from '../components/BrandPicker';
+import { BrandPicker, type Brand } from '../components/BrandPicker';
 import { PriorityCard, PriorityLadder } from '../components/PriorityLadder';
 import { catalogBrands, GlyphMark } from '../components/CatalogTiles';
 import { hasOwnLogo, ownTile } from '../components/OwnLogos';
@@ -690,7 +685,6 @@ function CredentialDialog({
   const [verifyResult, setVerifyResult] = useState<VerifyResult | null>(null);
   const [verifying, setVerifying] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [query, setQuery] = useState('');
   const [last, setLast] = useState<string>();
 
   const fromEnv = editingRow?.fromEnv ?? false;
@@ -800,9 +794,7 @@ function CredentialDialog({
       // an edit opens the same form in the same window.
       wide
       height="capped"
-      holdHeight={!picked && query !== ''}
       closeOnBackdrop={!picked}
-      right={!picked && <PickerSearch value={query} onChange={setQuery} placeholder={t('search.placeholder')} />}
       onClose={onClose}
       footer={
         picked && !fromEnv ? (
@@ -815,11 +807,7 @@ function CredentialDialog({
                 labelled
                 icon={<IconBack className="rtl:-scale-x-100" />}
                 title={t('onboarding.back')}
-                onClick={() => {
-                  // The list comes back whole, so the window can measure the height its search holds.
-                  setPicked(null);
-                  setQuery('');
-                }}
+                onClick={() => setPicked(null)}
               />
             ) : (
               <Button kind="secondary" labelled icon={<IconClose />} title={t('common.cancel')} onClick={onClose} />
@@ -851,7 +839,7 @@ function CredentialDialog({
       {!picked ? (
         <div data-new="brand-hover-logos">
           <BrandPicker
-            brands={brands.filter((b) => brandMatches(b, query))}
+            brands={brands}
             none={t('accounts.noServicesFound')}
             selected={last}
             onPick={(id) => {

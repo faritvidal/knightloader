@@ -1430,7 +1430,6 @@ export const sk: Dict = {
   'accounts.hoster.status.rejected': 'Zamietnuté',
   'accounts.hoster.removed': 'Odstránené.',
   'accounts.hoster.pickAccount': 'Vybrať účet hostera',
-  'accounts.hoster.searchHosts': 'Hľadať hosterov…',
 
   'accounts.hoster.codeField': 'Prihlasovací kód',
   'accounts.hoster.codeHint': 'Kód, ktorý hoster žiada, z tvojej overovacej aplikácie alebo z e-mailu od hostera. KnightLoader sa s ním raz prihlási a neuchová si ho.',
@@ -1830,7 +1829,6 @@ export const sk: Dict = {
   'settings.access.mcp.emptyHint': 'Pridaj jedného a KnightLoader vytvorí jeho token a zobrazí konfiguráciu na skopírovanie.',
   'settings.access.mcp.add': 'Pridať klienta',
   'settings.access.mcp.pickHint': 'Vyber asistenta, ktorý sa má dostať ku KnightLoaderu. Klient, ktorý v zozname nie je, sa pripojí cez Iný klient.',
-  'settings.access.mcp.search': 'Hľadať klientov',
   'settings.access.mcp.cloudHint': 'Tieto služby volajú KnightLoader zo svojich vlastných serverov, takže musí byť dostupný z internetu cez https s dôveryhodným certifikátom, napríklad za reverzným proxy. Prihlásenie na proxy môže chrániť webové rozhranie, ale /mcp musí prejsť bez neho, pretože sa tieto služby nevedia prihlásiť do proxy.',
   'settings.access.mcp.other': 'Iný klient',
   'settings.access.mcp.noMatch': 'Žiadny klient nezodpovedá. Iný klient pripojí všetko, čo hovorí Streamable HTTP.',

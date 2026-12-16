@@ -1430,7 +1430,6 @@ export const th: Dict = {
   'accounts.hoster.status.rejected': 'ถูกปฏิเสธ',
   'accounts.hoster.removed': 'นำออกแล้ว',
   'accounts.hoster.pickAccount': 'เลือกบัญชีโฮสเตอร์',
-  'accounts.hoster.searchHosts': 'ค้นหาโฮสต์…',
 
   'accounts.hoster.codeField': 'รหัสเข้าสู่ระบบ',
   'accounts.hoster.codeHint': 'รหัสที่โฮสเตอร์ขอ จากแอปยืนยันตัวตนของคุณหรือจากอีเมลของโฮสเตอร์ KnightLoader ใช้รหัสนี้เข้าสู่ระบบครั้งเดียวและไม่เก็บไว้',
@@ -1829,7 +1828,6 @@ export const th: Dict = {
   'settings.access.mcp.emptyHint': 'เพิ่มไคลเอนต์ แล้ว KnightLoader จะสร้างโทเค็นและแสดงการกำหนดค่าให้คัดลอก',
   'settings.access.mcp.add': 'เพิ่มไคลเอนต์',
   'settings.access.mcp.pickHint': 'เลือกผู้ช่วยที่ต้องการให้เข้าถึง KnightLoader ไคลเอนต์ที่ไม่อยู่ในรายการให้เชื่อมต่อผ่านไคลเอนต์อื่น',
-  'settings.access.mcp.search': 'ค้นหาไคลเอนต์',
   'settings.access.mcp.cloudHint': 'บริการเหล่านี้เรียก KnightLoader จากเซิร์ฟเวอร์ของตัวเอง จึงต้องเข้าถึงได้จากอินเทอร์เน็ตผ่าน https พร้อมใบรับรองที่เชื่อถือได้ เช่นอยู่หลังรีเวิร์สพร็อกซี การล็อกอินที่พร็อกซีป้องกันหน้าเว็บได้ แต่ /mcp ต้องผ่านได้โดยไม่ต้องล็อกอิน เพราะบริการเหล่านี้ล็อกอินเข้าพร็อกซีไม่ได้',
   'settings.access.mcp.other': 'ไคลเอนต์อื่น',
   'settings.access.mcp.noMatch': 'ไม่มีไคลเอนต์ที่ตรงกัน ไคลเอนต์อื่นเชื่อมต่อได้กับทุกอย่างที่ใช้ Streamable HTTP',

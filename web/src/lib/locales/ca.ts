@@ -1430,7 +1430,6 @@ export const ca: Dict = {
   'accounts.hoster.status.rejected': 'Rebutjat',
   'accounts.hoster.removed': 'Eliminat.',
   'accounts.hoster.pickAccount': 'Tria un compte d’allotjador',
-  'accounts.hoster.searchHosts': 'Cerca allotjadors…',
 
   'accounts.hoster.codeField': 'Codi d’inici de sessió',
   'accounts.hoster.codeHint': 'El codi que demana l’allotjador, de la teva aplicació d’autenticació o del correu de l’allotjador. KnightLoader inicia la sessió amb ell una sola vegada i no el desa.',
@@ -1829,7 +1828,6 @@ export const ca: Dict = {
   'settings.access.mcp.emptyHint': 'Afegeix-ne un i KnightLoader en crea el token i mostra la configuració per copiar.',
   'settings.access.mcp.add': 'Afegeix un client',
   'settings.access.mcp.pickHint': 'Tria l’assistent que ha d’arribar a KnightLoader. Un client que no surt a la llista es connecta amb «Un altre client».',
-  'settings.access.mcp.search': 'Cerca clients',
   'settings.access.mcp.cloudHint': 'Aquests serveis criden KnightLoader des dels seus propis servidors, així que ha de ser accessible des d’Internet per https amb un certificat de confiança, per exemple darrere d’un servidor intermediari invers. Un inici de sessió al servidor intermediari pot protegir la interfície web, però /mcp ha de passar, perquè aquests serveis no poden iniciar sessió en un servidor intermediari.',
   'settings.access.mcp.other': 'Un altre client',
   'settings.access.mcp.noMatch': 'Cap client coincideix. «Un altre client» connecta qualsevol cosa que parli Streamable HTTP.',

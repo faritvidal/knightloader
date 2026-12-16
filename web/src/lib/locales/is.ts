@@ -1430,7 +1430,6 @@ export const is: Dict = {
   'accounts.hoster.status.rejected': 'Hafnað',
   'accounts.hoster.removed': 'Fjarlægt.',
   'accounts.hoster.pickAccount': 'Velja hýsingaraðgang',
-  'accounts.hoster.searchHosts': 'Leita að hýsingaraðilum…',
 
   'accounts.hoster.codeField': 'Innskráningarkóði',
   'accounts.hoster.codeHint': 'Kóðinn sem hýsingaraðilinn biður um, úr auðkenningarforritinu þínu eða úr tölvupósti hýsingaraðilans. KnightLoader skráir sig inn með honum einu sinni og geymir hann ekki.',
@@ -1829,7 +1828,6 @@ export const is: Dict = {
   'settings.access.mcp.emptyHint': 'Bættu einum við og KnightLoader býr til tákn hans og sýnir stillingarnar til að afrita.',
   'settings.access.mcp.add': 'Bæta við biðlara',
   'settings.access.mcp.pickHint': 'Veldu aðstoðarmanninn sem á að ná til KnightLoader. Biðlari sem er ekki á listanum tengist með “Annar biðlari”.',
-  'settings.access.mcp.search': 'Leita að biðlurum',
   'settings.access.mcp.cloudHint': 'Þessar þjónustur kalla í KnightLoader frá eigin netþjónum og því þarf að vera hægt að ná til hans af internetinu yfir https með traustu vottorði, til dæmis á bak við öfugan milliþjón. Innskráning á milliþjóninum má verja vefviðmótið, en /mcp verður að komast í gegn, því þessar þjónustur geta ekki skráð sig inn á milliþjón.',
   'settings.access.mcp.other': 'Annar biðlari',
   'settings.access.mcp.noMatch': 'Enginn biðlari passar. “Annar biðlari” tengir allt sem talar Streamable HTTP.',

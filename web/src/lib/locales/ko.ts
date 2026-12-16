@@ -1430,7 +1430,6 @@ export const ko: Dict = {
   'accounts.hoster.status.rejected': '거부됨',
   'accounts.hoster.removed': '제거했습니다.',
   'accounts.hoster.pickAccount': '호스터 계정 선택',
-  'accounts.hoster.searchHosts': '호스터 검색…',
 
   'accounts.hoster.codeField': '로그인 코드',
   'accounts.hoster.codeHint': '호스터가 요구하는 코드입니다. 인증 앱 또는 호스터가 보낸 메일에서 확인할 수 있습니다. KnightLoader는 이 코드로 한 번만 로그인하고 저장하지 않습니다.',
@@ -1829,7 +1828,6 @@ export const ko: Dict = {
   'settings.access.mcp.emptyHint': '하나 추가하면 KnightLoader가 토큰을 만들고 복사할 설정을 보여 줍니다.',
   'settings.access.mcp.add': '클라이언트 추가',
   'settings.access.mcp.pickHint': 'KnightLoader에 접근할 어시스턴트를 고르세요. 목록에 없는 클라이언트는 다른 클라이언트로 연결합니다.',
-  'settings.access.mcp.search': '클라이언트 검색',
   'settings.access.mcp.cloudHint': '이 서비스들은 자체 서버에서 KnightLoader를 호출하므로, 신뢰할 수 있는 인증서를 쓰는 https로 인터넷에서 접근할 수 있어야 합니다. 예를 들어 리버스 프록시 뒤에 둡니다. 프록시의 로그인으로 웹 인터페이스를 보호해도 되지만, 이 서비스들은 프록시에 로그인할 수 없으므로 /mcp는 통과시켜야 합니다.',
   'settings.access.mcp.other': '다른 클라이언트',
   'settings.access.mcp.noMatch': '일치하는 클라이언트가 없습니다. 다른 클라이언트는 Streamable HTTP를 지원하는 모든 것을 연결합니다.',

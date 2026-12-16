@@ -1430,7 +1430,6 @@ export const gl: Dict = {
   'accounts.hoster.status.rejected': 'Rexeitada',
   'accounts.hoster.removed': 'Eliminada.',
   'accounts.hoster.pickAccount': 'Escoller unha conta de aloxador',
-  'accounts.hoster.searchHosts': 'Buscar aloxadores…',
 
   'accounts.hoster.codeField': 'Código de inicio de sesión',
   'accounts.hoster.codeHint': 'O código que pide o aloxador, da túa aplicación de autenticación ou do correo do aloxador. KnightLoader inicia sesión con el unha soa vez e non o garda.',
@@ -1829,7 +1828,6 @@ export const gl: Dict = {
   'settings.access.mcp.emptyHint': 'Engade un e KnightLoader crea o seu token e mostra a configuración para copiar.',
   'settings.access.mcp.add': 'Engadir cliente',
   'settings.access.mcp.pickHint': 'Escolle o asistente que debe chegar a KnightLoader. Un cliente que non estea na lista conéctase con «Outro cliente».',
-  'settings.access.mcp.search': 'Buscar clientes',
   'settings.access.mcp.cloudHint': 'Estes servizos chaman a KnightLoader desde os seus propios servidores, así que ten que ser accesible desde Internet por https cun certificado de confianza, por exemplo detrás dun proxy inverso. Un inicio de sesión no proxy pode protexer a interface web, pero /mcp ten que pasar, porque estes servizos non poden iniciar sesión nun proxy.',
   'settings.access.mcp.other': 'Outro cliente',
   'settings.access.mcp.noMatch': 'Ningún cliente coincide. «Outro cliente» conecta calquera cousa que fale Streamable HTTP.',

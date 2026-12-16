@@ -460,6 +460,7 @@ it('opens the picker of its own kind from a card, in one window', async () => {
   expect(document.querySelectorAll('[role="dialog"]')).toHaveLength(1);
   expect(document.querySelector('[data-new="account-picker"]')?.textContent).toContain('CapSolver');
   expect(document.querySelector('[data-new="account-picker"]')?.textContent).not.toContain('TorBox');
+  expect(document.querySelector('[role="dialog"] input[type="search"]')).toBeNull();
 });
 
 it('opens the list of services from the debrid card, and a new account leads back to it', async () => {
@@ -468,6 +469,7 @@ it('opens the list of services from the debrid card, and a new account leads bac
 
   await addIn('Debrid accounts');
   expect(windowTitle()).toContain('Choose a debrid account');
+  expect(document.querySelector('[role="dialog"] input[type="search"]')).toBeNull();
   // A tile without a key is the brand's name alone, under the pointer too.
   const service = [...document.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')].find(
     (b) => b.textContent === 'TorBox',
@@ -501,6 +503,7 @@ it('opens the window of the cards that keep their own, each time it is asked for
 
   await addIn('Hoster accounts');
   expect(windowTitle()).toContain('Choose a hoster account');
+  expect(document.querySelector('[role="dialog"] input[type="search"]')).toBeNull();
   await act(async () => button('Cancel').click());
   expect(document.querySelector('[role="dialog"]')).toBeNull();
   await addIn('Hoster accounts');

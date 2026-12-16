@@ -1433,7 +1433,6 @@ export const no: Dict = {
   'accounts.hoster.status.rejected': 'Avvist',
   'accounts.hoster.removed': 'Fjernet.',
   'accounts.hoster.pickAccount': 'Velg en hosterkonto',
-  'accounts.hoster.searchHosts': 'Søk hostere…',
 
   'accounts.hoster.codeField': 'Innloggingskode',
   'accounts.hoster.codeHint': 'Koden hosteren ber om, fra autentiseringsappen din eller fra hosterens e-post. KnightLoader logger inn med den én gang og tar ikke vare på den.',
@@ -1832,7 +1831,6 @@ export const no: Dict = {
   'settings.access.mcp.emptyHint': 'Legg til en, så lager KnightLoader tokenen og viser konfigurasjonen du kan kopiere.',
   'settings.access.mcp.add': 'Legg til klient',
   'settings.access.mcp.pickHint': 'Velg assistenten som skal nå KnightLoader. En klient som ikke står på lista, kobles til via Annen klient.',
-  'settings.access.mcp.search': 'Søk etter klienter',
   'settings.access.mcp.cloudHint': 'Disse tjenestene kaller KnightLoader fra sine egne servere, så den må være nåbar fra internett over https med et klarert sertifikat, for eksempel bak en omvendt proxy. En innlogging på proxyen kan gjerne beskytte nettgrensesnittet, men /mcp må slippe gjennom, siden disse tjenestene ikke kan logge inn på en proxy.',
   'settings.access.mcp.other': 'Annen klient',
   'settings.access.mcp.noMatch': 'Ingen klient passer. Annen klient kobler til alt som snakker Streamable HTTP.',

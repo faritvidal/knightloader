@@ -1430,7 +1430,6 @@ export const hr: Dict = {
   'accounts.hoster.status.rejected': 'Odbijeno',
   'accounts.hoster.removed': 'Uklonjeno.',
   'accounts.hoster.pickAccount': 'Odaberi račun hostera',
-  'accounts.hoster.searchHosts': 'Pretraži hostere…',
 
   'accounts.hoster.codeField': 'Kôd za prijavu',
   'accounts.hoster.codeHint': 'Kôd koji hoster traži, iz tvoje aplikacije za autentifikaciju ili iz hosterove e-pošte. KnightLoader se njime prijavi jednom i ne čuva ga.',
@@ -1830,7 +1829,6 @@ export const hr: Dict = {
   'settings.access.mcp.emptyHint': 'Dodaj jednog, a KnightLoader će napraviti njegov token i prikazati konfiguraciju za kopiranje.',
   'settings.access.mcp.add': 'Dodaj klijenta',
   'settings.access.mcp.pickHint': 'Odaberi asistenta koji treba pristupiti KnightLoaderu. Klijent kojeg nema na popisu povezuje se preko Drugi klijent.',
-  'settings.access.mcp.search': 'Traži klijente',
   'settings.access.mcp.cloudHint': 'Ove usluge pozivaju KnightLoader sa svojih poslužitelja, pa on mora biti dostupan s interneta preko https-a s pouzdanim certifikatom, na primjer iza obrnutog proxyja. Prijava na proxyju može štititi web sučelje, ali /mcp mora proći bez nje, jer se te usluge ne mogu prijaviti na proxy.',
   'settings.access.mcp.other': 'Drugi klijent',
   'settings.access.mcp.noMatch': 'Nijedan klijent ne odgovara. Drugi klijent povezuje sve što govori Streamable HTTP.',

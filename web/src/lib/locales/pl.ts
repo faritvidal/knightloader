@@ -1423,7 +1423,6 @@ export const pl: Dict = {
   'accounts.hoster.status.rejected': 'Odrzucone',
   'accounts.hoster.removed': 'Usunięto.',
   'accounts.hoster.pickAccount': 'Wybierz konto hostera',
-  'accounts.hoster.searchHosts': 'Szukaj hosterów…',
 
   'accounts.hoster.codeField': 'Kod logowania',
   'accounts.hoster.codeHint': 'Kod, o który prosi hoster, z twojej aplikacji uwierzytelniającej lub z maila od hostera. KnightLoader loguje się nim raz i go nie przechowuje.',
@@ -1823,7 +1822,6 @@ export const pl: Dict = {
   'settings.access.mcp.emptyHint': 'Dodaj jednego, a KnightLoader utworzy jego token i pokaże konfigurację do skopiowania.',
   'settings.access.mcp.add': 'Dodaj klienta',
   'settings.access.mcp.pickHint': 'Wybierz asystenta, który ma docierać do KnightLoader. Klient, którego nie ma na liście, łączy się przez „Inny klient”.',
-  'settings.access.mcp.search': 'Szukaj klientów',
   'settings.access.mcp.cloudHint': 'Te usługi wywołują KnightLoader z własnych serwerów, więc musi on być osiągalny z internetu przez https z zaufanym certyfikatem, na przykład za zwrotnym proxy. Logowanie na proxy może chronić interfejs webowy, ale /mcp musi przechodzić bez niego, bo te usługi nie potrafią zalogować się do proxy.',
   'settings.access.mcp.other': 'Inny klient',
   'settings.access.mcp.noMatch': 'Żaden klient nie pasuje. „Inny klient” łączy wszystko, co obsługuje Streamable HTTP.',

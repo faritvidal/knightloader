@@ -1431,7 +1431,6 @@ export const eu: Dict = {
   'accounts.hoster.status.rejected': 'Baztertuta',
   'accounts.hoster.removed': 'Kenduta.',
   'accounts.hoster.pickAccount': 'Aukeratu ostalari-kontu bat',
-  'accounts.hoster.searchHosts': 'Bilatu ostalariak…',
 
   'accounts.hoster.codeField': 'Saio-hasierako kodea',
   'accounts.hoster.codeHint': 'Ostalariak eskatzen duen kodea, zure autentifikazio-aplikaziokoa edo ostalariaren posta elektronikokoa. KnightLoader-ek behin hasten du saioa harekin, eta ez du gordetzen.',
@@ -1830,7 +1829,6 @@ export const eu: Dict = {
   'settings.access.mcp.emptyHint': 'Gehitu bat eta KnightLoader-ek bere token-a sortu eta kopiatzeko konfigurazioa erakutsiko du.',
   'settings.access.mcp.add': 'Gehitu bezeroa',
   'settings.access.mcp.pickHint': 'Aukeratu KnightLoader-era iritsi behar den laguntzailea. Zerrendan ez dagoen bezero bat “Beste bezero bat” bidez konektatzen da.',
-  'settings.access.mcp.search': 'Bilatu bezeroak',
   'settings.access.mcp.cloudHint': 'Zerbitzu hauek beren zerbitzarietatik deitzen diote KnightLoader-i, beraz interneten bidez eskuragarri egon behar du https bidez eta ziurtagiri fidagarri batekin, adibidez alderantzizko proxy baten atzean. Proxyko saio-hasierak web interfazea babes dezake, baina /mcp pasatzen utzi behar du, zerbitzu hauek ezin baitute proxy batean saioa hasi.',
   'settings.access.mcp.other': 'Beste bezero bat',
   'settings.access.mcp.noMatch': 'Ez dago bat datorren bezerorik. “Beste bezero bat” aukerak Streamable HTTP hitz egiten duen edozer konektatzen du.',

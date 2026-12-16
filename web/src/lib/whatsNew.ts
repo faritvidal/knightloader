@@ -815,7 +815,7 @@ export const RELEASES: Release[] = [
           log: 'settings.diagnostics.logTitle',
         },
       },
-      { id: 'picker-search-field', to: ACCOUNTS, text: 'whatsnew.change.pickerSearch' },
+      { id: 'picker-search-field', text: 'whatsnew.change.pickerSearch' },
       { id: 'picker-form', to: ACCOUNTS, text: 'whatsnew.change.pickerForm' },
       {
         id: 'display-card',

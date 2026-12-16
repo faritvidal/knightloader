@@ -1430,7 +1430,6 @@ export const ja: Dict = {
   'accounts.hoster.status.rejected': '拒否',
   'accounts.hoster.removed': '削除しました。',
   'accounts.hoster.pickAccount': 'ホスターのアカウントを選ぶ',
-  'accounts.hoster.searchHosts': 'ホスターを検索…',
 
   'accounts.hoster.codeField': 'ログインコード',
   'accounts.hoster.codeHint': 'ホスターが求めるコードです。認証アプリまたはホスターからのメールで確認できます。KnightLoader はこのコードで一度だけログインし、保存しません。',
@@ -1829,7 +1828,6 @@ export const ja: Dict = {
   'settings.access.mcp.emptyHint': 'クライアントを追加すると、KnightLoader がトークンを作成し、コピーできる設定を表示します。',
   'settings.access.mcp.add': 'クライアントを追加',
   'settings.access.mcp.pickHint': 'KnightLoader にアクセスさせるアシスタントを選びます。一覧にないクライアントは、その他のクライアントから接続します。',
-  'settings.access.mcp.search': 'クライアントを検索',
   'settings.access.mcp.cloudHint': 'これらのサービスは自分のサーバーから KnightLoader を呼び出すため、信頼された証明書を使った https でインターネットから到達できる必要があります。たとえばリバースプロキシの内側に置きます。プロキシのログインで Web 画面を保護してもかまいませんが、これらのサービスはプロキシにサインインできないため、/mcp は通す必要があります。',
   'settings.access.mcp.other': 'その他のクライアント',
   'settings.access.mcp.noMatch': '一致するクライアントがありません。その他のクライアントは、Streamable HTTP に対応するものなら何でも接続できます。',

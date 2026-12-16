@@ -1432,7 +1432,6 @@ export const ro: Dict = {
   'accounts.hoster.status.rejected': 'Respins',
   'accounts.hoster.removed': 'Eliminat.',
   'accounts.hoster.pickAccount': 'Alege un cont de hoster',
-  'accounts.hoster.searchHosts': 'Caută hostere…',
 
   'accounts.hoster.codeField': 'Cod de conectare',
   'accounts.hoster.codeHint': 'Codul pe care îl cere hosterul, din aplicația ta de autentificare sau din mailul hosterului. KnightLoader se conectează o singură dată cu el și nu îl păstrează.',
@@ -1831,7 +1830,6 @@ export const ro: Dict = {
   'settings.access.mcp.emptyHint': 'Adaugă unul, iar KnightLoader îi creează tokenul și arată configurația de copiat.',
   'settings.access.mcp.add': 'Adaugă client',
   'settings.access.mcp.pickHint': 'Alege asistentul care trebuie să ajungă la KnightLoader. Un client care nu apare în listă se conectează prin Alt client.',
-  'settings.access.mcp.search': 'Caută clienți',
   'settings.access.mcp.cloudHint': 'Aceste servicii apelează KnightLoader de pe serverele lor, așa că trebuie să fie accesibil de pe internet prin https, cu un certificat de încredere, de exemplu în spatele unui reverse proxy. O conectare cerută de proxy poate proteja interfața web, dar /mcp trebuie să treacă, pentru că aceste servicii nu pot face conectarea pe un proxy.',
   'settings.access.mcp.other': 'Alt client',
   'settings.access.mcp.noMatch': 'Niciun client nu se potrivește. Alt client conectează orice vorbește Streamable HTTP.',

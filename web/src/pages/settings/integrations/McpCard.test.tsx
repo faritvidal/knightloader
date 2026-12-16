@@ -7,8 +7,7 @@ import { McpCard } from './McpCard';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-// jsdom has neither, and the picker's search asks whether there is a pointer.
-globalThis.matchMedia ??= ((query: string) => ({ matches: false, media: query, addEventListener() {}, removeEventListener() {} })) as unknown as typeof matchMedia;
+// jsdom has no ResizeObserver.
 globalThis.ResizeObserver ??= class {
   observe() {}
   unobserve() {}
@@ -66,6 +65,7 @@ describe('McpCard', () => {
     const tile = button(document.body, 'Claude Code');
     expect(tile, 'the picker offers Claude Code').toBeDefined();
     expect(button(document.body, 'Other client')).toBeDefined();
+    expect(document.querySelector('[role="dialog"] input[type="search"]')).toBeNull();
     await act(async () => tile!.click());
 
     await act(async () => button(document.body, 'Connect')!.click());
