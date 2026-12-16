@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Download {{.Name}}</title>
+<META NAME="description" CONTENT="Watch video {{.Name}}">
+</head>
+<body>
+<div id="video-content" class="left">
+<div style="width:854px;height:480px;position:relative;" class="video_wait_small">
+	<div id="over_player_msg">
+<div>
+ Video is available for viewing and downloading<br>only for premium users.
+	<br>
+	<a href="https://hotlink.cc/premium.html" target="_blank">Buy Premium Hotlink.cc now</a>
+	</div>
+	</div>
+</div>
+</div>
+<div class="mf-vinfo-t"><i class="glyphicon glyphicon-play-circle"></i> {{.Name}}</div>
+<div class="mf-q-t"><i class="fa fa-film"></i> Select quality for download video</div>
+<label class="mf-q-i"><input type="radio" name="mode" value="l" onchange="setMode('l')" checked><span class="mf-q-n">SD quality</span><span class="mf-q-m">AVI, 720x544, 1487 Kbps, 01:30:07, <b>{{.Size}}</b></span></label>
+<div class="err" style="margin: 20px 0;padding: 20px;"><p style="font-size:20px; text-align: center;"> <i class="fa fa-exclamation-triangle"></i> This video file is available for viewing and downloading only for Premium users <br><br>
+<a href="https://hotlink.cc/premium.html" class="files_list--active">Become a Premium Member Now</a></p></div>
+</body>
+</html>
