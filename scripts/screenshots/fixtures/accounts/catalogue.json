@@ -127,6 +127,13 @@
     "userLabel": "email"
   },
   {
+    "id": "nopremium",
+    "label": "NoPremium",
+    "kind": "usernamePassword",
+    "group": "debrid",
+    "whereUrl": "https://www.nopremium.pl/login"
+  },
+  {
     "id": "proleech",
     "label": "ProLeech",
     "kind": "usernamePassword",
@@ -136,6 +143,13 @@
     "passLabel": "apiKey"
   },
   {
+    "id": "rapideo",
+    "label": "Rapideo",
+    "kind": "usernamePassword",
+    "group": "debrid",
+    "whereUrl": "https://www.rapideo.net/"
+  },
+  {
     "id": "rpnet",
     "label": "RPNet",
     "kind": "usernamePassword",
@@ -143,6 +157,13 @@
     "whereUrl": "https://premium.rpnet.biz/account",
     "userLabel": "customerId",
     "passLabel": "apiKey"
+  },
+  {
+    "id": "twojlimit",
+    "label": "TwojLimit",
+    "kind": "usernamePassword",
+    "group": "debrid",
+    "whereUrl": "https://www.twojlimit.pl/"
   },
   {
     "id": "zevera",

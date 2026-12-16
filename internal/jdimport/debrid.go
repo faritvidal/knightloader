@@ -52,9 +52,12 @@ var debridHosts = map[string]string{
 	"multiup.org":       "multiup",
 	"mydebrid.com":      "mydebrid",
 	"neodebrid.com":     "neodebrid",
+	"nopremium.pl":      "nopremium",
 	"proleech.link":     "proleech",
+	"rapideo.net":       "rapideo",
 	"premium.rpnet.biz": "rpnet",
 	"rpnet.biz":         "rpnet",
+	"twojlimit.pl":      "twojlimit",
 	"zevera.com":        "zevera",
 }
 
@@ -78,7 +81,10 @@ var debridLogins = map[string]debridLogin{
 	"multiup":      {},
 	"mydebrid":     {},
 	"neodebrid":    {},
+	"nopremium":    {},
+	"rapideo":      {},
 	"rpnet":        {},
+	"twojlimit":    {},
 	"proleech":     {pair: regexp.MustCompile(`^[a-z0-9]{21}$`), apiUser: "apiuser", apiKey: "apikey"},
 }
 

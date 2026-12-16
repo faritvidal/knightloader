@@ -2196,6 +2196,13 @@
       "userAs": "email"
     },
     {
+      "id": "nopremium",
+      "name": "NoPremium",
+      "site": "nopremium.pl",
+      "url": "https://www.nopremium.pl/",
+      "kind": "usernamePassword"
+    },
+    {
       "id": "proleech",
       "name": "ProLeech",
       "site": "proleech.link",
@@ -2205,6 +2212,13 @@
       "passAs": "apiKey"
     },
     {
+      "id": "rapideo",
+      "name": "Rapideo",
+      "site": "rapideo.net",
+      "url": "https://www.rapideo.net/",
+      "kind": "usernamePassword"
+    },
+    {
       "id": "rpnet",
       "name": "RPNet",
       "site": "premium.rpnet.biz",
@@ -2212,6 +2226,13 @@
       "kind": "usernamePassword",
       "userAs": "customerId",
       "passAs": "apiKey"
+    },
+    {
+      "id": "twojlimit",
+      "name": "TwojLimit",
+      "site": "twojlimit.pl",
+      "url": "https://www.twojlimit.pl/",
+      "kind": "usernamePassword"
     },
     {
       "id": "zevera",

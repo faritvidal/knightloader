@@ -302,6 +302,7 @@ func TestEveryDebridServiceKnightLoaderHasIsRecognised(t *testing.T) {
 		"premiumize.me", "linksnappy.com", "offcloud.com", "bestdebrid.com", "cocoleech.com",
 		"cooldebrid.com", "debriditalia.com", "deepbrid.com", "fakirdebrid.net", "mega-debrid.eu",
 		"multiup.io", "mydebrid.com", "neodebrid.com", "proleech.link", "premium.rpnet.biz", "zevera.com",
+		"rapideo.net", "nopremium.pl", "twojlimit.pl",
 	} {
 		id, ok := jdimport.DebridService(host)
 		if !ok {
