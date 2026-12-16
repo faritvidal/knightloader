@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/junkerderprovinz/knightloader/internal/hostalias"
+	"github.com/junkerderprovinz/knightloader/internal/hoster"
 	"github.com/junkerderprovinz/knightloader/internal/ownlogin"
 )
 
@@ -236,9 +237,17 @@ func (s *Session) send(ctx context.Context, method, target string, f *Form, refe
 // get reads target, following redirects within the site. A redirect to the
 // sign-in page is errSignedOut, one off the site comes back as it is.
 func (s *Session) get(ctx context.Context, target, referer string) (reply, error) {
+	checked := false
 	for range 4 {
 		r, err := s.do(ctx, http.MethodGet, target, nil, referer)
 		r.at = target
+		if err == nil && r.location == nil {
+			var again bool
+			if again, err = s.pass(ctx, r.body, checked); again {
+				checked = true
+				continue
+			}
+		}
 		if err != nil || r.location == nil || !s.onSite(r.location) {
 			return r, err
 		}
@@ -248,6 +257,35 @@ func (s *Session) get(ctx context.Context, target, referer string) (reply, error
 		referer, target = target, r.location.String()
 	}
 	return reply{}, errors.New("the site sent the request round in circles")
+}
+
+// errChallenge is a site whose script check turned the client away even
+// after it was passed.
+var errChallenge = errors.New("the site's script check did not let the client through")
+
+// pass passes the site's Challenge on page, reporting whether the page is to
+// be read again. checked is set for a page read after the check was passed.
+func (s *Session) pass(ctx context.Context, page string, checked bool) (bool, error) {
+	if s.c.site.Challenge == nil {
+		return false, nil
+	}
+	cookies := map[string]string{}
+	for _, ck := range s.jar.Cookies(s.c.base) {
+		cookies[ck.Name] = ck.Value
+	}
+	set, wait, ok := s.c.site.Challenge(page, cookies)
+	switch {
+	case !ok:
+		return false, nil
+	case checked:
+		return false, errChallenge
+	}
+	var list []*http.Cookie
+	for name, value := range set {
+		list = append(list, &http.Cookie{Name: name, Value: value, Path: "/"})
+	}
+	s.jar.SetCookies(s.c.base, list)
+	return true, hoster.Sleep(ctx, wait)
 }
 
 // Page is one step of a download: a page with the form that takes it on, or

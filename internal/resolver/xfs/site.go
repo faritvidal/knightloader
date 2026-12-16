@@ -65,6 +65,11 @@ type Site struct {
 	// names. The countdown runs from then on, and only then does the form
 	// go in.
 	CaptchaPost string
+	// Challenge passes the check a site's script puts in front of a page now
+	// and then. Given the page and the session's cookies, it returns the
+	// cookies that pass the check and how long the script waits before it
+	// reads the page again, ok false for a page that is no such check.
+	Challenge func(page string, cookies map[string]string) (pass map[string]string, wait time.Duration, ok bool)
 	// Patterns are the site's own patterns. A field left nil is the
 	// script's, from Classic.
 	Patterns Patterns

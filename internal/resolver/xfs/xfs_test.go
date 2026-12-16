@@ -11,6 +11,7 @@ import (
 	"net/url"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -949,5 +950,42 @@ func TestAnAnswerThePagesOwnCheckTurnsDownIsAskedAgain(t *testing.T) {
 
 	if u.Reason != core.ReasonCaptcha || len(h.captchas) != 3 {
 		t.Errorf("failed with %+v after %d captchas, want a captcha failure after three", u, len(h.captchas))
+	}
+}
+
+// A site whose script checks a visitor now and then before the page: it sets
+// a cookie, works one out from it and reloads.
+func TestAScriptCheckInFrontOfAPageIsPassedAndThePageReadAgain(t *testing.T) {
+	var reads int
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		reads++
+		if ck, err := r.Cookie("pass"); err != nil || ck.Value != "41" {
+			http.SetCookie(w, &http.Cookie{Name: "seed", Value: "40", Path: "/"})
+			fmt.Fprint(w, `<script>setTimeout(function(){window.location.reload()}, 1 * 1000);</script>`)
+			return
+		}
+		fmt.Fprint(w, `<h2>Download File fox.rar</h2><form method="POST"><input type="hidden" name="op" value="download2"><input type="hidden" name="id" value="k3m9x2p7q1ab"></form>`)
+	}))
+	defer srv.Close()
+	var waited time.Duration
+	checked := &xfs.Site{ID: "checked", Name: "Checked", Host: "example.net", FreeConns: 1,
+		Challenge: func(page string, cookies map[string]string) (map[string]string, time.Duration, bool) {
+			if !strings.Contains(page, "window.location.reload") {
+				return nil, 0, false
+			}
+			waited += time.Second
+			seed, _ := strconv.Atoi(cookies["seed"])
+			return map[string]string{"pass": strconv.Itoa(seed + 1)}, time.Millisecond, true
+		},
+	}
+	c := xfs.NewClient(checked, srv.URL, srv.Client())
+
+	p, err := c.Open(context.Background(), c.NewSession(), "https://example.net/k3m9x2p7q1ab")
+
+	if err != nil || p.Name != "fox.rar" {
+		t.Fatalf("Open = %+v, %v; want the file page behind the check", p, err)
+	}
+	if reads != 2 || waited != time.Second {
+		t.Errorf("read the page %d times and passed %s of checks, want twice and one", reads, waited)
 	}
 }
