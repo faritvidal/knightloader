@@ -438,16 +438,23 @@ var debridServices = []struct {
 	{"dropx", 43, byKey(func(k string) debrid.Service { return debrid.NewDropX(k) })},
 	{"esoubory", 43, byLogin(func(u, p string) debrid.Service { return debrid.NewESoubory(u, p) })},
 	{"fakirdebrid", 43, byKey(func(k string) debrid.Service { return debrid.NewFakirDebrid(k) })},
+	{"linksvip", 43, byLogin(func(u, p string) debrid.Service { return debrid.NewLinksVIP(u, p) })},
 	{"get24", 43, byLogin(func(u, p string) debrid.Service { return debrid.NewGeT24(u, p) })},
 	{"highway", 43, byLogin(func(u, p string) debrid.Service { return debrid.NewHighWay(u, p) })},
 	{"megadebrid", 43, byLogin(func(u, p string) debrid.Service { return debrid.NewMegaDebrid(u, p) })},
 	{"multiup", 43, byLogin(func(u, p string) debrid.Service { return debrid.NewMultiUp(u, p) })},
 	{"mydebrid", 43, byLogin(func(u, p string) debrid.Service { return debrid.NewMyDebrid(u, p) })},
 	{"neodebrid", 43, byLogin(func(u, p string) debrid.Service { return debrid.NewNeoDebrid(u, p) })},
+	{"opdeb", 43, byKey(func(k string) debrid.Service { return debrid.NewOpdeb(k) })},
+	{"prembox", 43, byLogin(func(u, p string) debrid.Service { return debrid.NewPrembox(u, p) })},
 	// The API user and key, and the customer ID and key, are stored as username
 	// and password (accounts.Service.UserLabel).
+	{"premiumto", 43, byLogin(func(u, p string) debrid.Service { return debrid.NewPremiumTo(u, p) })},
 	{"proleech", 43, byLogin(func(u, p string) debrid.Service { return debrid.NewProLeech(u, p) })},
 	{"rpnet", 43, byLogin(func(u, p string) debrid.Service { return debrid.NewRPNet(u, p) })},
+	{"simplypremium", 43, byKey(func(k string) debrid.Service { return debrid.NewSimplyPremium(k) })},
+	{"storageportal", 43, byKey(func(k string) debrid.Service { return debrid.NewStoragePortal(k) })},
+	{"uploadedpremiumlink", 43, byKey(func(k string) debrid.Service { return debrid.NewUploadedPremiumLink(k) })},
 	{"zevera", 43, byKey(func(k string) debrid.Service { return debrid.NewZevera(k) })},
 }
 

@@ -303,6 +303,8 @@ func TestEveryDebridServiceKnightLoaderHasIsRecognised(t *testing.T) {
 		"comprarpremium.com", "cooldebrid.com", "dailyleech.com", "debriditalia.com", "deepbrid.com",
 		"dropx.to", "esoubory.cz", "fakirdebrid.net", "get24.org", "high-way.me", "mega-debrid.eu",
 		"multiup.io", "mydebrid.com", "neodebrid.com", "proleech.link", "premium.rpnet.biz", "zevera.com",
+		"linksvip.net", "opdeb.com", "prembox.com", "premium.to", "simply-premium.com", "storage-portal.com",
+		"uploadedpremiumlink.net",
 	} {
 		id, ok := jdimport.DebridService(host)
 		if !ok {
@@ -360,6 +362,18 @@ func TestDebridCredentialsComeFromWhereEachPluginKeepsThem(t *testing.T) {
 		{"ProLeech website login with the pair in the properties", "proleech",
 			jdimport.Account{User: "bob", Password: "website", Properties: map[string]any{"apiuser": "u1", "apikey": "k1"}},
 			accounts.Credential{Username: "u1", Password: "k1"}, true},
+		{"Opdeb key keeps its dashes", "opdeb",
+			jdimport.Account{Password: "aaaaaaaaaa-bbbbbbbbbb-cccccccccc-dddddddddd"},
+			accounts.Credential{APIKey: "aaaaaaaaaa-bbbbbbbbbb-cccccccccc-dddddddddd"}, true},
+		{"Storage Portal key with its prefix", "storageportal",
+			jdimport.Account{Password: "obb_aaaaaaaabbbbbbbbccccccccdddddddd"},
+			accounts.Credential{APIKey: "obb_aaaaaaaabbbbbbbbccccccccdddddddd"}, true},
+		{"Uploaded Premium Link from a website password", "uploadedpremiumlink",
+			jdimport.Account{User: "bob", Password: "a website password"},
+			accounts.Credential{}, false},
+		{"premium.to takes the API user and key as typed", "premiumto",
+			jdimport.Account{User: "1234", Password: "apikey"},
+			accounts.Credential{Username: "1234", Password: "apikey"}, true},
 	}
 	for _, c := range cases {
 		got, ok := jdimport.DebridCredential(c.service, c.acc)

@@ -33,12 +33,14 @@ the Accounts page. None of them is required.
 
 Linksnappy and the smaller multihosters (BestDebrid, Boxbit, CocoLeech,
 ComprarPremium, CoolDebrid, DailyLeech, DebridItalia, Deepbrid, DropX, eSoubory,
-FakirDebrid, GeT24, High-Way, Mega-Debrid, MultiUp, MyDebrid, NeoDebrid,
-ProLeech, RPNet and Zevera) are entered on the Accounts page only. Linksnappy,
-Boxbit, ComprarPremium, DebridItalia, eSoubory, GeT24, Mega-Debrid, MultiUp,
-MyDebrid and NeoDebrid take the login the website takes. High-Way takes the
-separate login it shows for download managers, and DailyLeech, ProLeech and
-RPNet take the two values their API page shows. The full
+FakirDebrid, GeT24, High-Way, LinksVIP, Mega-Debrid, MultiUp, MyDebrid,
+NeoDebrid, Opdeb, premium.to, Prembox, ProLeech, RPNet, Simply-Premium, Storage
+Portal, Uploaded Premium Link and Zevera) are entered on the Accounts page only.
+Linksnappy, Boxbit, ComprarPremium, DebridItalia, eSoubory, GeT24, LinksVIP,
+Mega-Debrid, MultiUp, MyDebrid, NeoDebrid and Prembox take the login the website
+takes. High-Way takes the separate login it shows for download managers, and
+DailyLeech, premium.to, ProLeech and RPNet take the two values their API page
+shows. The full
 list of services, and where each one issues its key, is
 [`internal/accounts/catalogue.go`](https://github.com/junkerderprovinz/knightloader/blob/main/internal/accounts/catalogue.go).
 

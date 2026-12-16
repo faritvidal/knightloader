@@ -137,6 +137,13 @@
     "whereUrl": "https://fakirdebrid.net/api/login.php"
   },
   {
+    "id": "linksvip",
+    "label": "LinksVIP",
+    "kind": "usernamePassword",
+    "group": "debrid",
+    "whereUrl": "https://linksvip.net/"
+  },
+  {
     "id": "get24",
     "label": "GeT24",
     "kind": "usernamePassword",
@@ -181,6 +188,29 @@
     "userLabel": "email"
   },
   {
+    "id": "opdeb",
+    "label": "Opdeb",
+    "kind": "apiKey",
+    "group": "debrid",
+    "whereUrl": "https://opdeb.com/api"
+  },
+  {
+    "id": "prembox",
+    "label": "Prembox",
+    "kind": "usernamePassword",
+    "group": "debrid",
+    "whereUrl": "https://prembox.com/login.html"
+  },
+  {
+    "id": "premiumto",
+    "label": "premium.to",
+    "kind": "usernamePassword",
+    "group": "debrid",
+    "whereUrl": "https://premium.to/",
+    "userLabel": "apiUser",
+    "passLabel": "apiKey"
+  },
+  {
     "id": "proleech",
     "label": "ProLeech",
     "kind": "usernamePassword",
@@ -197,6 +227,27 @@
     "whereUrl": "https://premium.rpnet.biz/account",
     "userLabel": "customerId",
     "passLabel": "apiKey"
+  },
+  {
+    "id": "simplypremium",
+    "label": "Simply-Premium",
+    "kind": "apiKey",
+    "group": "debrid",
+    "whereUrl": "https://www.simply-premium.com/profile"
+  },
+  {
+    "id": "storageportal",
+    "label": "Storage Portal",
+    "kind": "apiKey",
+    "group": "debrid",
+    "whereUrl": "https://www.storage-portal.com/profile"
+  },
+  {
+    "id": "uploadedpremiumlink",
+    "label": "Uploaded Premium Link",
+    "kind": "apiKey",
+    "group": "debrid",
+    "whereUrl": "https://www.uploadedpremiumlink.net/myaccount/"
   },
   {
     "id": "zevera",
