@@ -2,9 +2,11 @@ package xfs_test
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"regexp"
 	"slices"
 	"strings"
 	"sync"
@@ -330,6 +332,118 @@ func TestAPlayerMovedToAMirrorDomainIsFollowedThere(t *testing.T) {
 	defer v.mu.Unlock()
 	if ref := v.referers["/abcdefghijkl"]; ref != "" {
 		t.Errorf("the player page was asked for with referer %q, which some players refuse", ref)
+	}
+}
+
+func TestAPlayerPageThatSendsTheBrowserToAMirrorIsFollowedThere(t *testing.T) {
+	mirror := &videoPages{pages: map[string]string{"/e/abcdefghijkl": `<title>Isle of Dogs</title>` + packedPlayer}}
+	msrv := httptest.NewServer(mirror)
+	t.Cleanup(msrv.Close)
+	b, eng, h, _, _ := videoBackend(t, map[string]string{
+		"/abcdefghijkl": `<script>if (ok) { window.location.href = '` + msrv.URL + `/e/abcdefghijkl'; } else { window.location.href = '` + msrv.URL + `/e/abcdefghijkl'; }</script>`,
+	})
+
+	b.Download("t1", "https://examplevideo.net/abcdefghijkl", nil, 1)
+	got := awaitStream(t, eng, h)
+
+	if got.Referer != msrv.URL+"/e/abcdefghijkl" || got.Title != "Isle of Dogs" {
+		t.Errorf("handed over %+v, want the mirror's player", got)
+	}
+}
+
+func TestAPlayerWithAButtonToTheSitesOtherDomainIsPlayedWhereItIs(t *testing.T) {
+	b, eng, h, _, srvURL := videoBackend(t, map[string]string{
+		"/abcdefghijkl": `<title>Isle of Dogs</title>` + packedPlayer + `<script>function watch() { location.href = 'https://examplevideo.org/abcdefghijkl.html'; }</script>`,
+	})
+
+	b.Download("t1", "https://examplevideo.net/abcdefghijkl", nil, 1)
+	got := awaitStream(t, eng, h)
+
+	if got.Referer != srvURL+"/abcdefghijkl" {
+		t.Errorf("handed over %+v, want the player on the page itself", got)
+	}
+}
+
+// playShell is a player page that loads the player only once the visitor
+// presses play, with the code its script takes from the address.
+const playShell = `<form id="F1" action="/dl" method="POST">
+<input type="hidden" name="op" value="embed">
+<input type="hidden" name="file_code" value="">
+<input type="hidden" name="auto" value="1">
+<input type="hidden" name="referer" value="">
+<button id="vid_play"><img src="/images2/play-button.png"></button>
+</form>
+<script>document.forms['F1'].file_code.value = code;</script>`
+
+func TestAPlayerThatLoadsOnPlayIsPressedForItsCode(t *testing.T) {
+	site := *videoSite
+	site.Player = "/e/%s"
+	v := &videoPages{pages: map[string]string{
+		"/e/abcdefghijkl": playShell,
+		"POST /dl":        `<title>Isle of Dogs</title>` + packedPlayer,
+	}}
+	srv := httptest.NewServer(v)
+	t.Cleanup(srv.Close)
+	c := xfs.NewClient(&site, srv.URL, srv.Client())
+
+	p, err := c.Open(context.Background(), c.NewSession(), "https://examplevideo.net/e/abcdefghijkl")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.Stream == nil || p.Name != "Isle of Dogs.mp4" || p.Stream.Referer != srv.URL+"/dl" {
+		t.Errorf("read %q from %+v, want the player the form answers with", p.Name, p.Stream)
+	}
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	if len(v.posts) != 1 || v.posts[0].Get("file_code") != "abcdefghijkl" || v.posts[0].Get("op") != "embed" {
+		t.Errorf("posted %v, want the play form with the code", v.posts)
+	}
+}
+
+func TestAPlayerThatLoadsOnPlayIsGoneWhenTheSiteSaysSo(t *testing.T) {
+	site := *videoSite
+	site.Player = "/e/%s"
+	srv := httptest.NewServer(&videoPages{pages: map[string]string{
+		"/e/abcdefghijkl": playShell,
+		"POST /dl":        `<body><div class="error">File is no longer available as it expired or has been deleted.</div></body>`,
+	}})
+	t.Cleanup(srv.Close)
+	c := xfs.NewClient(&site, srv.URL, srv.Client())
+
+	if _, err := c.Open(context.Background(), c.NewSession(), "https://examplevideo.net/e/abcdefghijkl"); !errors.Is(err, xfs.ErrGone) {
+		t.Errorf("opened with %v, want the file gone", err)
+	}
+}
+
+func TestASitesOwnPlayerReaderAsksTheSiteWithThePlayerAsReferer(t *testing.T) {
+	site := *videoSite
+	site.Play = func(ctx context.Context, body, pageURL string, fetch xfs.Fetch) (xfs.Stream, error) {
+		token := regexp.MustCompile(`token=(\w+)`).FindStringSubmatch(body)
+		if token == nil {
+			return xfs.Stream{}, xfs.ErrNoPlayer
+		}
+		base, err := fetch(ctx, "/pass/"+token[1])
+		return xfs.Stream{URL: base + "?token=" + token[1]}, err
+	}
+	v := &videoPages{pages: map[string]string{
+		"/abcdefghijkl": `<title>Isle of Dogs</title><a href="/d/abcdefghijkl">Download</a><script>$.get('/pass/t0k3n'); var token=t0k3n;</script>`,
+		"/pass/t0k3n":   "https://cdn.examplevideo.net/v/abcdefghijkl.mp4",
+	}}
+	srv := httptest.NewServer(v)
+	t.Cleanup(srv.Close)
+	c := xfs.NewClient(&site, srv.URL, srv.Client())
+
+	p, err := c.Open(context.Background(), c.NewSession(), "https://examplevideo.net/abcdefghijkl")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.Direct != "https://cdn.examplevideo.net/v/abcdefghijkl.mp4?token=t0k3n" || p.Name != "Isle of Dogs.mp4" || p.Stream.Referer != srv.URL+"/abcdefghijkl" {
+		t.Errorf("read %q as %q from %+v, want the address the site handed out under the page's title", p.Direct, p.Name, p.Stream)
+	}
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	if ref := v.referers["/pass/t0k3n"]; ref != srv.URL+"/abcdefghijkl" {
+		t.Errorf("the site was asked with referer %q, want the player page", ref)
 	}
 }
 

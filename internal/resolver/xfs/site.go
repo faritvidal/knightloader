@@ -14,6 +14,7 @@
 package xfs
 
 import (
+	"context"
 	"net/url"
 	"regexp"
 	"strings"
@@ -76,6 +77,10 @@ type Site struct {
 	// CodeOffPage is set for a video site whose player page does not carry
 	// the file's code, so such a page still counts as the video's.
 	CodeOffPage bool
+	// Play reads the player of a site that hides what it plays, such as one
+	// that asks the site for the address or keeps it encoded. It returns
+	// ErrNoPlayer for a page it cannot read.
+	Play func(ctx context.Context, body, pageURL string, fetch Fetch) (Stream, error)
 	// Patterns are the site's own patterns. A field left nil is the
 	// script's, from Classic, or the video templates' for a video site.
 	Patterns Patterns

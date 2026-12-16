@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
 	"net/url"
 	"path"
@@ -121,6 +122,12 @@ func (c *Client) openMedia(ctx context.Context, s *Session, link string) (*Page,
 	for hop := 0; err == nil && r.location != nil && hop < 3 && strings.Contains(strings.ToLower(r.location.Path), code); hop++ {
 		r, err = s.get(ctx, r.location.String(), "")
 	}
+	if to := mirrorScript(r.body, r.at, code); err == nil && r.location == nil && to != "" {
+		r, err = s.get(ctx, to, "")
+	}
+	if f := readPage(r.body, c.pat).formWith("embed"); err == nil && r.location == nil && f != nil {
+		r, err = pressPlay(ctx, s, r, f, code)
+	}
 	switch {
 	case err != nil:
 		return nil, err
@@ -148,6 +155,9 @@ func (c *Client) openMedia(ctx context.Context, s *Session, link string) (*Page,
 	}
 	if c.site.Media == Picture {
 		return picture(r.body, r.at, code, name)
+	}
+	if c.site.Play != nil {
+		return c.play(ctx, s, r, code, name)
 	}
 	p, playing := played(r.body, r.at, code, name)
 	if playing && !c.site.Original {
@@ -177,6 +187,78 @@ func (c *Client) openMedia(ctx context.Context, s *Session, link string) (*Page,
 		return p, nil
 	}
 	return &Page{Name: name, URL: r.at}, ErrNoPlayer
+}
+
+// pressPlay sends the form a player page posts when the visitor presses
+// play, on a site whose player loads only then, and returns the answer.
+func pressPlay(ctx context.Context, s *Session, r reply, f *Form, code string) (reply, error) {
+	action, err := url.Parse(r.at)
+	if err == nil {
+		action, err = action.Parse(f.Action)
+	}
+	if err != nil {
+		return reply{}, fmt.Errorf("the play form goes nowhere: %w", err)
+	}
+	form := Form{Op: f.Op, Action: f.Action, Fields: maps.Clone(f.Fields)}
+	form.Fields.Set("file_code", code)
+	answer, err := s.send(ctx, http.MethodPost, action.String(), &form, r.at)
+	answer.at = action.String()
+	return answer, err
+}
+
+// Fetch reads an address the player asks its site for, relative to the
+// player page and with it as referer.
+type Fetch func(ctx context.Context, target string) (string, error)
+
+// play reads the player on the page r through the site's own Play.
+func (c *Client) play(ctx context.Context, s *Session, r reply, code, name string) (*Page, error) {
+	fetch := func(ctx context.Context, target string) (string, error) {
+		u, err := url.Parse(r.at)
+		if err == nil {
+			u, err = u.Parse(target)
+		}
+		if err != nil {
+			return "", err
+		}
+		got, err := s.get(ctx, u.String(), r.at)
+		switch {
+		case err != nil:
+			return "", err
+		case got.status != http.StatusOK:
+			return "", fmt.Errorf("the player's request to %s answered %d", u.Path, got.status)
+		}
+		return got.body, nil
+	}
+	st, err := c.site.Play(ctx, r.body, r.at, fetch)
+	if err != nil {
+		return &Page{Name: name, URL: r.at}, err
+	}
+	st.ID, st.Referer = code, r.at
+	st.Title = cmp.Or(trimExt(name), trimExt(st.Title), code)
+	return &Page{Name: st.FileName(), Direct: st.URL, Stream: &st, URL: r.at}, nil
+}
+
+// scriptRedirect is an address a script sends the window on to, leaving
+// out the frame's parent, where a player's "watch on site" button goes.
+var scriptRedirect = regexp.MustCompile(`(?:^|[^.\w])(?:window\.)?location\.href\s*=\s*['"](https?://[^'"]+)['"]`)
+
+// mirrorScript is the mirror a page without a player sends the browser on
+// to with a script, a page on another domain under the same code, or ""
+// for none.
+func mirrorScript(body, pageURL, code string) string {
+	at, err := url.Parse(pageURL)
+	if err != nil {
+		return ""
+	}
+	if _, ok := readPlayer(body, pageURL); ok {
+		return ""
+	}
+	for _, m := range scriptRedirect.FindAllStringSubmatch(body, -1) {
+		if u, err := url.Parse(m[1]); err == nil && u.Host != at.Host && strings.Contains(strings.ToLower(u.Path), code) {
+			return m[1]
+		}
+	}
+	return ""
 }
 
 // played is the page of what the player on body plays, named name, false
