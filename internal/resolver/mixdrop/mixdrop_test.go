@@ -67,8 +67,8 @@ func TestFileAndEmbedLinksOfEveryDomainAreClaimedAsOneFile(t *testing.T) {
 	for raw, want := range map[string]string{
 		"https://mixdrop.ag/f/l7exmzplfqdoxqx":                 "https://mixdrop.ag/f/l7exmzplfqdoxqx",
 		"https://mxdrop.click/f/l7exmzplfqdoxqx/Sintel.mp4":    "https://mixdrop.ag/f/l7exmzplfqdoxqx",
-		"http://www.mixdrop.co/e/l7exmzplfqdoxqx":              "https://mixdrop.ag/f/l7exmzplfqdoxqx",
 		"https://m1xdrop.bz/emb/l7exmzplfqdoxqx":               "https://mixdrop.ag/f/l7exmzplfqdoxqx",
+		"http://www.mixdroop.co/e/l7exmzplfqdoxqx":             "https://mixdrop.ag/f/l7exmzplfqdoxqx",
 		"https://mixdrop.ag/f/l7exmzplfqdoxqx?download":        "https://mixdrop.ag/f/l7exmzplfqdoxqx",
 		"https://mixdrop.ag/":                                  "",
 		"https://mixdrop.ag/terms":                             "",
@@ -105,7 +105,7 @@ func TestTheFilePageNamesAndSizesTheFile(t *testing.T) {
 func TestTheDownloadAsksTheScoreBasedRecaptchaAndTakesTheTicketsLink(t *testing.T) {
 	s := newSite(t)
 	var seen hoster.Captcha
-	l, err := NewClient(s.URL, s.Client()).UnlockAsking(context.Background(), "https://mixdrop.co/e/free", "", answering("tok", &seen))
+	l, err := NewClient(s.URL, s.Client()).UnlockAsking(context.Background(), "https://mxdrop.click/e/free", "", answering("tok", &seen))
 	if err != nil {
 		t.Fatal(err)
 	}

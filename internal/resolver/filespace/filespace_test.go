@@ -17,7 +17,6 @@ func TestEveryDomainAndLinkFormIsClaimedAndWrittenTheSameWay(t *testing.T) {
 	for in, want := range map[string]string{
 		"https://filespace.com/008mgmx9pwl9":                    "https://filespace.com/008mgmx9pwl9",
 		"http://www.filespace.com/b74bjn2rttyz/a-file.exe.html": "https://filespace.com/b74bjn2rttyz",
-		"https://spaceforfiles.com/008MGMX9PWL9":                "https://filespace.com/008mgmx9pwl9",
 		"https://filespace.com/fd/008mgmx9pwl9":                 "",
 		"https://filespace.com/login.html":                      "",
 		"https://file-space.org/008mgmx9pwl9":                   "",

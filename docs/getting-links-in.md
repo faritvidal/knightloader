@@ -680,8 +680,8 @@ its own accounts. With your premium login for one of them saved under
 **Hoster accounts** on the Accounts page, that site's links need no
 JDownloader. KnightLoader signs in through the site's own API, asks it for the
 download link and fetches the file over up to ten connections. Keep2Share
-links work under `k2s.cc`, `keep2share.cc`, `keep2s.cc`, `k2share.cc` and
-`keep2.cc`, FileBoom links under `fileboom.me` and `fboom.me`, and TezFiles
+links work under `k2s.cc`, `keep2share.cc`, `keep2s.cc` and `k2share.cc`,
+FileBoom links under `fileboom.me` and `fboom.me`, and TezFiles
 links under `tezfiles.com` and `publish2.me`. The login may be saved under any
 of a site's domains. It stays with KnightLoader and is not handed to
 JDownloader, so the site sees one sign-in for the account. KnightLoader keeps
@@ -1024,7 +1024,7 @@ hands out the file. Everything else works as for ddownload.
 
 ## FileSpace
 
-A `filespace.com` or `spaceforfiles.com` link needs no JDownloader either,
+A `filespace.com` link needs no JDownloader either,
 and the link collector names and sizes it like the others. FileSpace serves every download over one connection, free or premium. A saved
 FileSpace login is signed in without a captcha. A free download sits out
 FileSpace's countdown and answers its captcha first. Everything else works as
@@ -1074,8 +1074,8 @@ else works as for ddownload.
 | UsersDrive | `usersdrive.com` | The file page counts down and asks for a Turnstile captcha straight away. Two connections, free or premium. |
 | UbiqFile | `ubiqfile.com` | Videos are kept for premium accounts. |
 | Filedot | `filedot.sc`, `filedot.to`, `filedot.xyz`, `filedot.st`, `filedot.top` | The file page shows no size, so the link collector shows the name only. |
-| Hexload | `hexload.com`, `hexupload.net`, `hexupload.com` | The second form counts down half a minute and asks for a Turnstile captcha. The sign-in asks for one too. One connection, free or premium. |
-| Uploady | `uploady.io`, `uploady.to` | A free download counts down two minutes on the file page, then the second form asks for an hCaptcha. A free download cannot resume. One connection, free or premium. |
+| Hexload | `hexload.com`, `hexupload.net` | The second form counts down half a minute and asks for a Turnstile captcha. The sign-in asks for one too. One connection, free or premium. |
+| Uploady | `uploady.io` | A free download counts down two minutes on the file page, then the second form asks for an hCaptcha. A free download cannot resume. One connection, free or premium. |
 | DataVaults | `datavaults.co` | The second form counts down and asks for a reCAPTCHA. One connection, free or premium. |
 | Ex-Load | `ex-load.com` | The file page counts down and asks for an hCaptcha straight away. Some files are kept for premium accounts. The sign-in asks for an hCaptcha. Two connections, free or premium. |
 | FileQ | `fileq.net` | The file page counts down and asks for a Turnstile captcha straight away. One connection, free or premium. |
@@ -1112,16 +1112,16 @@ else works as for ddownload.
 | UploadCloud | `uploadcloud.pro` | The second form counts down and asks for an hCaptcha. One connection, free or premium, and a free download cannot resume. |
 | Xubster | `xubster.com` | The second form asks for a picture captcha. Bigger files are kept for premium accounts and wait for a premium login or a debrid service. A free download uses one connection, a premium one two. |
 | BtaFile | `btafile.com` | The second form counts down 45 seconds and shows the script's own digits, which KnightLoader types in itself. One connection, free or premium, and a free download cannot resume. |
-| DownUp | `downup.me`, `downup.space`, `dwp.la` | The second form counts down a minute and asks for a Turnstile captcha. |
+| DownUp | `downup.me`, `dwp.la` | The second form counts down a minute and asks for a Turnstile captcha. |
 | TStorage | `tstorage.info` | The file page holds the second form straight away, without a captcha. A free download uses one connection. |
 | Filedd | `filedd.com` | The site answers on plain HTTP only. The file page counts down two minutes and shows the script's own digits, which KnightLoader types in itself. A file over the free size limit waits for a premium login or a debrid service. One connection, free or premium, and a free download cannot resume. |
 | Uploadao | `uploadao.com` | The second form counts down a minute and asks for a Turnstile captcha. |
 | Rarlink | `rarlink.com` | The second form counts down two minutes and asks for a Turnstile captcha. One connection, free or premium, and a free download cannot resume. |
 | Forafile | `forafile.com` | The file page holds the second form straight away, with no captcha and no countdown. |
-| Mega4up | `mega4upload.net`, `mega4upload.com`, `mega4up.org`, `mega4up.com` | The second form counts down half a minute and asks for a Turnstile captcha. One connection, free or premium, and a free download cannot resume. |
+| Mega4up | `mega4upload.net`, `mega4upload.com`, `mega4up.org` | The second form counts down half a minute and asks for a Turnstile captcha. One connection, free or premium, and a free download cannot resume. |
 | TheFilesLocker | `thefileslocker.net`, `thefileslocker.com` | The file page shows no size, so the link collector shows the name only. The second form counts down ten seconds and asks for a reCAPTCHA. Up to eight connections, free or premium. |
-| SilkFiles | `silkfile.com`, `silkfiles.com` | The file page shows no size, so the link collector shows the name only. The second form counts down two minutes and shows the script's own digits, which KnightLoader types in itself. A file over 15 MB waits for a premium login or a debrid service. |
-| Florenfile | `florenfile.com`, `lafile.com` | The site sits behind Cloudflare's browser check. The second form counts down ninety seconds and asks for an hCaptcha. A free download uses one connection without resume, a premium one up to four. |
+| SilkFiles | `silkfile.com` | The file page shows no size, so the link collector shows the name only. The second form counts down two minutes and shows the script's own digits, which KnightLoader types in itself. A file over 15 MB waits for a premium login or a debrid service. |
+| Florenfile | `florenfile.com` | The site sits behind Cloudflare's browser check. The second form counts down ninety seconds and asks for an hCaptcha. A free download uses one connection without resume, a premium one up to four. |
 | WayShare | `wayshare.cc` | The site sits behind Cloudflare's browser check. Most files are videos kept for premium accounts, which wait for a premium login or a debrid service. One connection, free or premium. |
 | Daofile | `daofile.com`, `dsht.link` | The site sits behind Cloudflare's browser check. Most files are kept for premium accounts, which wait for a premium login or a debrid service. One connection, free or premium, and a free download cannot resume. |
 
@@ -1170,26 +1170,26 @@ The login's row shows premium or free and when the plan runs out.
 | BippUpload | `bippupload.com` | None. |
 | BowFile | `bowfile.com` | None. |
 | Cnubis | `cnubis.com` | None. |
-| CyberFile | `cyberfile.me`, `cyberfile.su` | None. |
+| CyberFile | `cyberfile.me` | None. |
 | Devdrive | `devdrive.cloud` | A free download counts down ten seconds, then asks for a reCAPTCHA. |
 | FHScript | `fhscript.com` | The demo site of the YetiShare script itself. |
 | FileKnot | `fileknot.io` | None. |
 | Fireload | `fireload.com` | None. |
 | GFXFile | `gfxfile.com` | One connection, free or premium. |
-| ImgPorn | `imgporn.to`, `thotdrive.com` | The download button asks the site for the link with the file's hash, and KnightLoader does the same. |
+| ImgPorn | `imgporn.to` | The download button asks the site for the link with the file's hash, and KnightLoader does the same. |
 | iOSddl | `iosddl.net` | A premium download uses up to two connections. |
 | iwara.zip | `iwara.zip` | None. |
 | LoadedFiles | `loadedfiles.net`, `loadedfiles.org`, `loadedfiles.st` | None. |
-| Mediafile | `mediafile.cc`, `mediafiles.cc`, `mediafile.cloud`, `mediafiles.club` | None. |
+| Mediafile | `mediafile.cc` | None. |
 | MegaDB | `megadb.net` | The site shows a file page only to a visitor coming from its own pages, and KnightLoader asks that way. |
 | MundoFile | `mundofile.com` | The site's HTTPS does not work, so KnightLoader talks to it over plain HTTP. One connection, free or premium. |
 | Rapidshare.io | `rapidshare.io` | None. |
 | SBUpload | `sbupload.com`, `usersdownload.com` | The sign-in asks for a reCAPTCHA. |
-| SharePlace | `shareplace.org`, `shareplace.com` | A premium download uses up to ten connections. |
+| SharePlace | `shareplace.org` | A premium download uses up to ten connections. |
 | SQZFILE | `sqzfile.com` | One connection, free or premium. |
 | Syncs Online | `syncs.online` | One connection, free or premium. |
 | udrop | `udrop.com` | None. |
-| UltimBox | `ultimbox.org`, `ultimbox.com` | None. |
+| UltimBox | `ultimbox.org` | None. |
 | Xenupload | `xenupload.com` | None. |
 
 Sharing.wtf, BRFiles, WDfiles and Dr-FarFar also run YetiShare and stay with
@@ -1219,29 +1219,29 @@ goes on to JDownloader. These hosters need no login.
 | Hoster | Domains | Notes |
 | --- | --- | --- |
 | BigWarp | `bigwarp.pro`, `bigwarp.io`, `bigwarp.art`, `bigwarp.cc` | The player only plays an advert, so the video comes through the site's own download, which waits five seconds before it hands out the link. |
-| LuluStream | `lulustream.com`, `luluvdo.com`, `luluvid.com`, `lulu.st`, `lulu0.ovh`, `luluvdoo.com`, `lulust.com`, `luluvido.com`, `lplaygo.com`, `luplaylu.com` | The player plays an HLS stream, which yt-dlp fetches. |
+| LuluStream | `lulustream.com`, `lulu0.ovh`, `luluvido.com`, `lplaygo.com`, `luplaylu.com` | The player plays an HLS stream, which yt-dlp fetches. |
 | mp4upload | `mp4upload.com` | The video comes from the player page, which skips the file page's countdown. Two connections. |
 | IMGPV | `imgpv.com` | The picture is saved under its title on the page. |
-| StreamWish | `embedwish.com`, `streamwish.com`, `streamwish.to`, `awish.pro`, `wishembed.pro`, `vidcloud.top`, `gdplry.online`, `jwplayerhls.com`, `wishonly.site`, `dwish.pro`, `cloudwish.xyz`, `playerwish.com`, `rapidplayers.com`, `streamhg.com`, `hlsflex.com`, `swiftplayers.com`, `ultpreplayer.com`, `recordplay.biz`, `hgplaycdn.com`, `hailindihg.com`, `auvexiug.com`, `davioad.com`, `habetar.com`, `hglink.to`, `kravaxxa.com`, `zuvioeb.com`, `tryzendm.com`, `yuguaab.com`, `xenolyzb.com`, `guxhag.com`, `dumbalag.com`, `haxloppd.com`, `medixiru.com`, `hgcloud.to`, `hgplayer.sbs`, `audinifer.com`, `vibuxer.com`, `hanerix.com`, `masukestin.com`, `playnixes.com`, `hglamioz.com`, `niramirus.com`, `huntrexus.com` | The player plays an HLS stream, which yt-dlp fetches. |
-| VidHide | `vidhideplus.com`, `vidhide.com`, `vidhidepro.com`, `vidhidehub.com`, `moflix-stream.click`, `javplaya.com`, `filelions.to`, `filelions.com`, `filelions.online`, `filelions.site`, `alions.pro`, `azipcdn.com`, `vidhidepre.com`, `dlions.pro`, `playrecord.biz`, `mycloudz.cc`, `nikaplayer.com`, `niikaplayerr.com`, `vidhidefast.com`, `seraphinapl.com`, `taylorplayer.com`, `dinisglows.com`, `dingtezuni.com`, `dintezuvio.com`, `dhtpre.com`, `callistanise.com`, `mivalyo.com`, `minochinos.com`, `morencius.com` | The player moves to the site's current mirror, and its HLS stream goes to yt-dlp. |
-| Uqload | `uqload.vc`, `uqload.is`, `uqload.bz`, `uqload.cx`, `uqload.net`, `uqload.ws`, `uqload.to`, `uqload.io`, `uqload.co`, `uqload.com`, `uqload.cc` | The player plays an HLS stream, which yt-dlp fetches. |
+| StreamWish | `embedwish.com`, `streamwish.com`, `streamwish.to`, `jwplayerhls.com`, `wishonly.site`, `cloudwish.xyz`, `playerwish.com`, `rapidplayers.com`, `streamhg.com`, `hlsflex.com`, `swiftplayers.com`, `ultpreplayer.com`, `recordplay.biz`, `hgplaycdn.com`, `hailindihg.com`, `davioad.com`, `hglink.to`, `medixiru.com`, `hgcloud.to`, `audinifer.com`, `vibuxer.com`, `hanerix.com`, `masukestin.com`, `playnixes.com`, `hglamioz.com`, `niramirus.com` | The player plays an HLS stream, which yt-dlp fetches. |
+| VidHide | `vidhideplus.com`, `vidhide.com`, `moflix-stream.click`, `javplaya.com`, `vidhidepre.com`, `playrecord.biz`, `mycloudz.cc`, `niikaplayerr.com`, `taylorplayer.com`, `dingtezuni.com`, `callistanise.com`, `minochinos.com`, `morencius.com` | The player moves to the site's current mirror, and its HLS stream goes to yt-dlp. |
+| Uqload | `uqload.vc`, `uqload.is`, `uqload.bz`, `uqload.cx`, `uqload.net`, `uqload.ws`, `uqload.io`, `uqload.co`, `uqload.com` | The player plays an HLS stream, which yt-dlp fetches. |
 | Abstream | `abstream.to` | The player plays an HLS stream, which yt-dlp fetches. |
 | AnaFast | `anafast.org` | The player plays an HLS stream, which yt-dlp fetches. |
 | CDNPlus | `cdnplus.org`, `cdnplus.buzz` | The player moves to `cdnplus.buzz`, and its HLS stream goes to yt-dlp. |
 | Fastream | `fastream.to` | The file page waits five seconds before it shows the player, whose HLS stream yt-dlp fetches. |
 | ImageTwist | `imagetwist.com`, `croea.com`, `imageshimage.com`, `imagexport.com`, `imagenpic.com`, `phun.imagetwist.com` | The full picture is saved under its own file name. |
-| Larhu | `larhu.website`, `larhu.com` | The player plays an HLS stream, which yt-dlp fetches. |
+| Larhu | `larhu.website` | The player plays an HLS stream, which yt-dlp fetches. |
 | media.cm | `media.cm`, `cloudvideo.tv` | The player plays the uploaded file, which the download engine fetches. |
 | MP4Plus | `mp4plus.org` | The player plays an MP4 file, which the download engine fetches. |
 | NowPlay | `nowplay.to` | The player plays an HLS stream, which yt-dlp fetches. |
 | 1VID | `1vid.xyz` | The player plays an HLS stream, which yt-dlp fetches. |
 | StreamRuby | `streamruby.com` | The player plays an HLS stream, which yt-dlp fetches. |
-| VidMoly | `vidmoly.net`, `vidmoly.me`, `vidmoly.biz`, `vidmoly.to` | The player plays an HLS stream, which yt-dlp fetches. |
-| Vidoba | `vidoba.org`, `vidroba.com`, `vidoba.net` | The player plays an HLS stream, which yt-dlp fetches. |
+| VidMoly | `vidmoly.net`, `vidmoly.me`, `vidmoly.biz` | The player plays an HLS stream, which yt-dlp fetches. |
+| Vidoba | `vidoba.org`, `vidroba.com` | The player plays an HLS stream, which yt-dlp fetches. |
 | Vipr | `vipr.im` | The full picture is saved under its own file name. |
-| vTube | `vtube.network`, `vtube.to`, `vtplayer.net`, `vtbe.to` | The player plays an HLS stream, which yt-dlp fetches. |
-| VidSpeed | `vidspeed.space`, `vidspeed.org`, `vidspeeds.com`, `vidspeed.net`, `vidspeeds.org` | The player plays an HLS stream, which yt-dlp fetches. |
-| DoodStream | `doodstream.com`, `dood.re`, `doods.pro`, `dood.so`, `dood.to`, `doodapi.com`, `dood.watch`, `dood.cx`, `doodstream.co`, `dood.la`, `dood.ws`, `dood.pm`, `dood.sh`, `dood.one`, `dood.tech`, `dood.wf`, `dood.yt`, `dooood.com`, `ds2play.com`, `ds2video.com`, `d0o0d.com`, `do0od.com`, `d0000d.com`, `d000d.com`, `dood.li`, `dood.work`, `dooodster.com`, `vidply.com`, `do7go.com`, `all3do.com`, `doply.net`, `vide0.net`, `vvide0.com`, `d-s.io`, `dsvplay.com`, `myvidplay.com`, `playmogo.com`, `my3cloud.com` | The player asks the site for the file's address with a token from the page, and the download engine fetches the MP4 file. |
+| vTube | `vtube.network`, `vtube.to`, `vtbe.to` | The player plays an HLS stream, which yt-dlp fetches. |
+| VidSpeed | `vidspeed.space`, `vidspeed.org`, `vidspeeds.com`, `vidspeeds.org` | The player plays an HLS stream, which yt-dlp fetches. |
+| DoodStream | `doodstream.com`, `dood.re`, `doods.pro`, `dood.so`, `dood.to`, `doodapi.com`, `dood.watch`, `doodstream.co`, `dood.la`, `dood.ws`, `dood.pm`, `dood.sh`, `dood.tech`, `dood.wf`, `dood.yt`, `dooood.com`, `ds2play.com`, `ds2video.com`, `d0o0d.com`, `do0od.com`, `d0000d.com`, `d000d.com`, `dood.li`, `dooodster.com`, `vidply.com`, `do7go.com`, `all3do.com`, `doply.net`, `vide0.net`, `vvide0.com`, `myvidplay.com`, `playmogo.com`, `my3cloud.com` | The player asks the site for the file's address with a token from the page, and the download engine fetches the MP4 file. |
 | VOE | `voe.sx` | The player page sends the browser on to a mirror, which keeps the player's settings encoded. KnightLoader decodes them, and yt-dlp fetches the HLS stream. |
 | SaveFiles | `savefiles.com` | The player page loads the player only once play is pressed, which KnightLoader does for you. yt-dlp fetches the HLS stream. |
 | Upbolt | `upbolt.to` | The player page loads the player only once play is pressed, which KnightLoader does for you. yt-dlp fetches the HLS stream. |
@@ -1385,11 +1385,10 @@ with JDownloader, and a debrid service that carries VikingFile goes first.
 
 ## Jumploads
 
-A `jumploads.com/file/…` link needs no JDownloader, and neither does one
-written with the old `goloady.com` domain. The link collector shows the name,
-the size and whether the file is still there. The free download takes the
-link Jumploads' own page holds, without a captcha or a wait, and goes over one
-connection, since Jumploads' servers do not resume a free download. Jumploads
+A `jumploads.com/file/…` link needs no JDownloader. The link collector shows
+the name, the size and whether the file is still there. The free download
+takes the link Jumploads' own page holds, without a captcha or a wait, and goes
+over one connection, since Jumploads' servers do not resume a free download. Jumploads
 allows an address one free file a day; after that the task waits six hours
 with the reason on its row. A file Jumploads keeps for premium accounts, a
 private file and a file locked with a password fail with that reason.
@@ -1402,7 +1401,7 @@ downloads** off, a Jumploads link waits for one of them.
 
 A Mixdrop link needs no JDownloader, in its file form (`mixdrop.ag/f/…`) and
 its embed form (`/e/…`), and on any of the many domains Mixdrop moves
-between, such as `mixdrop.co`, `mxdrop.to` or `m1xdrop.bz`. KnightLoader asks
+between, such as `mxdrop.to` or `m1xdrop.bz`. KnightLoader asks
 for every link at `mixdrop.ag`, which sends it on to wherever the site lives
 now. The link collector shows the name, the size and whether the file is
 still there.

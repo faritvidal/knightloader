@@ -149,14 +149,8 @@
       "package": "xfs",
       "domains": [
         "clicknupload.click",
-        "clickndownload.cfd",
-        "clickndownload.click",
-        "clickndownload.cloud",
         "clickndownload.link",
-        "clickndownload.online",
         "clickndownload.org",
-        "clickndownload.site",
-        "clickndownload.space",
         "clicknupload.cc",
         "clicknupload.cfd",
         "clicknupload.club",
@@ -167,14 +161,9 @@
         "clicknupload.me",
         "clicknupload.name",
         "clicknupload.one",
-        "clicknupload.online",
         "clicknupload.org",
-        "clicknupload.red",
-        "clicknupload.site",
-        "clicknupload.space",
         "clicknupload.to",
-        "clicknupload.vip",
-        "clicknupload.xyz"
+        "clicknupload.vip"
       ],
       "login": true,
       "captcha": true
@@ -214,8 +203,7 @@
       "name": "CyberFile",
       "package": "yetishare",
       "domains": [
-        "cyberfile.me",
-        "cyberfile.su"
+        "cyberfile.me"
       ],
       "login": true,
       "captcha": true
@@ -302,16 +290,13 @@
       "domains": [
         "doodstream.com",
         "all3do.com",
-        "d-s.io",
         "d0000d.com",
         "d000d.com",
         "d0o0d.com",
         "do0od.com",
         "do7go.com",
-        "dood.cx",
         "dood.la",
         "dood.li",
-        "dood.one",
         "dood.pm",
         "dood.re",
         "dood.sh",
@@ -320,7 +305,6 @@
         "dood.to",
         "dood.watch",
         "dood.wf",
-        "dood.work",
         "dood.ws",
         "dood.yt",
         "doodapi.com",
@@ -331,7 +315,6 @@
         "doply.net",
         "ds2play.com",
         "ds2video.com",
-        "dsvplay.com",
         "my3cloud.com",
         "myvidplay.com",
         "playmogo.com",
@@ -358,7 +341,6 @@
       "package": "xfs",
       "domains": [
         "downup.me",
-        "downup.space",
         "dwp.la"
       ],
       "login": true,
@@ -504,8 +486,7 @@
       "id": "filefactory",
       "package": "filefactory",
       "domains": [
-        "filefactory.com",
-        "classic.filefactory.com"
+        "filefactory.com"
       ],
       "login": true,
       "captcha": true
@@ -574,8 +555,7 @@
       "name": "FileSpace",
       "package": "xfs",
       "domains": [
-        "filespace.com",
-        "spaceforfiles.com"
+        "filespace.com"
       ],
       "login": true,
       "captcha": true
@@ -635,8 +615,7 @@
       "name": "Florenfile",
       "package": "xfs",
       "domains": [
-        "florenfile.com",
-        "lafile.com"
+        "florenfile.com"
       ],
       "login": true,
       "captcha": true
@@ -675,8 +654,7 @@
       "name": "Gofile",
       "package": "gofile",
       "domains": [
-        "gofile.io",
-        "gofile.net"
+        "gofile.io"
       ],
       "login": true,
       "captcha": false
@@ -699,7 +677,6 @@
       "package": "xfs",
       "domains": [
         "hexload.com",
-        "hexupload.com",
         "hexupload.net"
       ],
       "login": true,
@@ -779,8 +756,7 @@
       "name": "ImgPorn",
       "package": "yetishare",
       "domains": [
-        "imgporn.to",
-        "thotdrive.com"
+        "imgporn.to"
       ],
       "login": true,
       "captcha": true
@@ -830,8 +806,7 @@
       "name": "Jumploads",
       "package": "jumploads",
       "domains": [
-        "jumploads.com",
-        "goloady.com"
+        "jumploads.com"
       ],
       "login": false,
       "captcha": false
@@ -860,7 +835,6 @@
         "keep2share.cc",
         "k2s.cc",
         "k2share.cc",
-        "keep2.cc",
         "keep2s.cc"
       ],
       "login": true,
@@ -931,17 +905,12 @@
         "freepornvideos.xxx",
         "fullpornxxx.net",
         "fyxxr.to",
-        "watchdirty.org",
-        "watchdirty.is",
-        "watchdirty.to",
-        "watchmdh.to",
         "gayporntube.com",
         "havefunporn.com",
         "hdtube.porn",
         "hoes.tube",
         "japan-whores.com",
         "javbangers.com",
-        "javwhores.com",
         "justporn.com",
         "katestube.com",
         "lesbian8.com",
@@ -949,8 +918,6 @@
         "maturetubehere.com",
         "megatube.xxx",
         "momvids.com",
-        "motherporno.com",
-        "mulherespeladasvip.com",
         "mylust.com",
         "mypornhere.com",
         "needgayporn.com",
@@ -977,7 +944,6 @@
         "pornwhite.com",
         "privaterecords.life",
         "private-records.com",
-        "webcamvau.com",
         "privat-zapisi.biz",
         "punishbang.com",
         "rule34gen.com",
@@ -1042,8 +1008,7 @@
       "name": "Larhu",
       "package": "xfs",
       "domains": [
-        "larhu.website",
-        "larhu.com"
+        "larhu.website"
       ],
       "login": false,
       "captcha": false
@@ -1067,12 +1032,7 @@
       "domains": [
         "lulustream.com",
         "lplaygo.com",
-        "lulu.st",
         "lulu0.ovh",
-        "lulust.com",
-        "luluvdo.com",
-        "luluvdoo.com",
-        "luluvid.com",
         "luluvido.com",
         "luplaylu.com"
       ],
@@ -1095,10 +1055,7 @@
       "name": "Mediafile",
       "package": "yetishare",
       "domains": [
-        "mediafile.cc",
-        "mediafile.cloud",
-        "mediafiles.cc",
-        "mediafiles.club"
+        "mediafile.cc"
       ],
       "login": true,
       "captcha": true
@@ -1130,7 +1087,6 @@
       "package": "xfs",
       "domains": [
         "mega4upload.net",
-        "mega4up.com",
         "mega4up.org",
         "mega4upload.com"
       ],
@@ -1177,17 +1133,10 @@
         "miixdrop.com",
         "miixdrop.net",
         "miixdrop.top",
-        "mixdroop.bz",
         "mixdroop.co",
         "mixdrop.bz",
         "mixdrop.cfd",
-        "mixdrop.ch",
-        "mixdrop.club",
-        "mixdrop.co",
         "mixdrop.cv",
-        "mixdrop.gl",
-        "mixdrop.is",
-        "mixdrop.ms",
         "mixdrop.my",
         "mixdrop.ps",
         "mixdrop.si",
@@ -1195,7 +1144,6 @@
         "mixdrop.sx",
         "mixdrop.to",
         "mixdrop.top",
-        "mixdrop.vc",
         "mixdrop.vip",
         "mixdrop23.net",
         "mixdrp.click",
@@ -1463,8 +1411,7 @@
         "tusfiles.com",
         "tusfiles.net",
         "usercdn.com",
-        "userscloud.com",
-        "usersfiles.com"
+        "userscloud.com"
       ],
       "login": false,
       "captcha": true
@@ -1494,8 +1441,7 @@
       "name": "SharePlace",
       "package": "yetishare",
       "domains": [
-        "shareplace.org",
-        "shareplace.com"
+        "shareplace.org"
       ],
       "login": true,
       "captcha": true
@@ -1505,8 +1451,7 @@
       "name": "SilkFiles",
       "package": "xfs",
       "domains": [
-        "silkfile.com",
-        "silkfiles.com"
+        "silkfile.com"
       ],
       "login": true,
       "captcha": true
@@ -1566,27 +1511,16 @@
       "domains": [
         "embedwish.com",
         "audinifer.com",
-        "auvexiug.com",
-        "awish.pro",
         "cloudwish.xyz",
         "davioad.com",
-        "dumbalag.com",
-        "dwish.pro",
-        "gdplry.online",
-        "guxhag.com",
-        "habetar.com",
         "hailindihg.com",
         "hanerix.com",
-        "haxloppd.com",
         "hgcloud.to",
         "hglamioz.com",
         "hglink.to",
         "hgplaycdn.com",
-        "hgplayer.sbs",
         "hlsflex.com",
-        "huntrexus.com",
         "jwplayerhls.com",
-        "kravaxxa.com",
         "masukestin.com",
         "medixiru.com",
         "niramirus.com",
@@ -1598,15 +1532,9 @@
         "streamwish.com",
         "streamwish.to",
         "swiftplayers.com",
-        "tryzendm.com",
         "ultpreplayer.com",
         "vibuxer.com",
-        "vidcloud.top",
-        "wishembed.pro",
-        "wishonly.site",
-        "xenolyzb.com",
-        "yuguaab.com",
-        "zuvioeb.com"
+        "wishonly.site"
       ],
       "login": false,
       "captcha": false
@@ -1747,8 +1675,7 @@
       "name": "UltimBox",
       "package": "yetishare",
       "domains": [
-        "ultimbox.org",
-        "ultimbox.com"
+        "ultimbox.org"
       ],
       "login": true,
       "captcha": true
@@ -1822,9 +1749,7 @@
       "name": "Uploadrar",
       "package": "xfs",
       "domains": [
-        "uploadrar.com",
-        "cloud.getpczone.com",
-        "uploadrar.net"
+        "uploadrar.com"
       ],
       "login": true,
       "captcha": true
@@ -1834,8 +1759,7 @@
       "name": "Uploady",
       "package": "xfs",
       "domains": [
-        "uploady.io",
-        "uploady.to"
+        "uploady.io"
       ],
       "login": true,
       "captcha": true
@@ -1857,14 +1781,12 @@
       "domains": [
         "uqload.vc",
         "uqload.bz",
-        "uqload.cc",
         "uqload.co",
         "uqload.com",
         "uqload.cx",
         "uqload.io",
         "uqload.is",
         "uqload.net",
-        "uqload.to",
         "uqload.ws"
       ],
       "login": false,
@@ -1886,34 +1808,18 @@
       "package": "xfs",
       "domains": [
         "vidhideplus.com",
-        "alions.pro",
-        "azipcdn.com",
         "callistanise.com",
-        "dhtpre.com",
         "dingtezuni.com",
-        "dinisglows.com",
-        "dintezuvio.com",
-        "dlions.pro",
-        "filelions.com",
-        "filelions.online",
-        "filelions.site",
-        "filelions.to",
         "javplaya.com",
         "minochinos.com",
-        "mivalyo.com",
         "moflix-stream.click",
         "morencius.com",
         "mycloudz.cc",
         "niikaplayerr.com",
-        "nikaplayer.com",
         "playrecord.biz",
-        "seraphinapl.com",
         "taylorplayer.com",
         "vidhide.com",
-        "vidhidefast.com",
-        "vidhidehub.com",
-        "vidhidepre.com",
-        "vidhidepro.com"
+        "vidhidepre.com"
       ],
       "login": false,
       "captcha": false
@@ -1925,8 +1831,7 @@
       "domains": [
         "vidmoly.net",
         "vidmoly.biz",
-        "vidmoly.me",
-        "vidmoly.to"
+        "vidmoly.me"
       ],
       "login": false,
       "captcha": false
@@ -1937,7 +1842,6 @@
       "package": "xfs",
       "domains": [
         "vidoba.org",
-        "vidoba.net",
         "vidroba.com"
       ],
       "login": false,
@@ -1949,7 +1853,6 @@
       "package": "xfs",
       "domains": [
         "vidspeed.space",
-        "vidspeed.net",
         "vidspeed.org",
         "vidspeeds.com",
         "vidspeeds.org"
@@ -1994,7 +1897,6 @@
       "domains": [
         "vtube.network",
         "vtbe.to",
-        "vtplayer.net",
         "vtube.to"
       ],
       "login": false,

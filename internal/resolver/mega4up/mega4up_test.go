@@ -25,7 +25,6 @@ func TestEveryDomainAndLinkFormIsClaimedAndWrittenTheSameWay(t *testing.T) {
 		"https://mega4upload.net/70ub7kyfh7xd/ReadEra.apk.html": "https://mega4upload.net/70ub7kyfh7xd",
 		"https://mega4upload.com/70UB7KYFH7XD":                  "https://mega4upload.net/70ub7kyfh7xd",
 		"https://www.mega4up.org/70ub7kyfh7xd":                  "https://mega4upload.net/70ub7kyfh7xd",
-		"http://mega4up.com/70ub7kyfh7xd":                       "https://mega4upload.net/70ub7kyfh7xd",
 		"https://mega4upload.net/?op=registration":              "",
 		"https://mega4upload.net/70ub7kyfh7x":                   "",
 	} {

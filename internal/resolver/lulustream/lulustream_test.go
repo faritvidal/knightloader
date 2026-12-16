@@ -15,8 +15,8 @@ func TestEveryDomainAndLinkFormIsClaimedAndWrittenTheSameWay(t *testing.T) {
 	for in, want := range map[string]string{
 		"https://lulustream.com/k3m9x2p7q1ab":               "https://lulustream.com/k3m9x2p7q1ab",
 		"https://lulu0.ovh/e/k3m9x2p7q1ab":                  "https://lulustream.com/k3m9x2p7q1ab",
-		"https://luluvdo.com/d/K3M9X2P7Q1AB":                "https://lulustream.com/k3m9x2p7q1ab",
-		"https://www.lulu.st/embed-k3m9x2p7q1ab.html":       "https://lulustream.com/k3m9x2p7q1ab",
+		"https://lulustream.com/d/K3M9X2P7Q1AB":             "https://lulustream.com/k3m9x2p7q1ab",
+		"https://www.lulu0.ovh/embed-k3m9x2p7q1ab.html":     "https://lulustream.com/k3m9x2p7q1ab",
 		"https://luplaylu.com/k3m9x2p7q1ab/Fox.mp4.html":    "https://lulustream.com/k3m9x2p7q1ab",
 		"https://lulustream.com/?op=registration":           "",
 		"https://tnmr.org/hls2/02/k3m9x2p7q1ab/master.m3u8": "",

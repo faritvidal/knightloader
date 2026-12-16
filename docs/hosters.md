@@ -191,11 +191,11 @@ KnightLoader downloads from these 161 hosters with clients of its own and unlock
 | BRupload | `brupload.net` | Yes | Yes |
 | BtaFile | `btafile.com` | Yes | Yes |
 | CDNPlus | `cdnplus.org`, `cdnplus.buzz` | No | No |
-| Clicknupload | `clicknupload.click`, `clickndownload.cfd`, `clickndownload.click`, `clickndownload.cloud`, `clickndownload.link`, `clickndownload.online`, `clickndownload.org`, `clickndownload.site`, `clickndownload.space`, `clicknupload.cc`, `clicknupload.cfd`, `clicknupload.club`, `clicknupload.co`, `clicknupload.com`, `clicknupload.download`, `clicknupload.link`, `clicknupload.me`, `clicknupload.name`, `clicknupload.one`, `clicknupload.online`, `clicknupload.org`, `clicknupload.red`, `clicknupload.site`, `clicknupload.space`, `clicknupload.to`, `clicknupload.vip`, `clicknupload.xyz` | Yes | Yes |
+| Clicknupload | `clicknupload.click`, `clickndownload.link`, `clickndownload.org`, `clicknupload.cc`, `clicknupload.cfd`, `clicknupload.club`, `clicknupload.co`, `clicknupload.com`, `clicknupload.download`, `clicknupload.link`, `clicknupload.me`, `clicknupload.name`, `clicknupload.one`, `clicknupload.org`, `clicknupload.to`, `clicknupload.vip` | Yes | Yes |
 | Cloubix | `cloubix.com` | Yes | Yes |
 | Cnubis | `cnubis.com` | Yes | Yes |
 | Cosmobox | `cosmobox.org` | Yes | Yes |
-| CyberFile | `cyberfile.me`, `cyberfile.su` | Yes | Yes |
+| CyberFile | `cyberfile.me` | Yes | Yes |
 | DailyUploads | `dailyuploads.net`, `dailyuploads.im`, `dailyuploads.io`, `dailyuploads.vip` | Yes | Yes |
 | Daofile | `daofile.com`, `dsht.link` | Yes | Yes |
 | DataNodes | `datanodes.to` | Yes | Yes |
@@ -203,9 +203,9 @@ KnightLoader downloads from these 161 hosters with clients of its own and unlock
 | ddownload | `ddownload.com`, `ddl.to` | Yes | Yes |
 | Devdrive | `devdrive.cloud` | Yes | Yes |
 | DL-file | `dl-file.com` | Yes | Yes |
-| DoodStream | `doodstream.com`, `all3do.com`, `d-s.io`, `d0000d.com`, `d000d.com`, `d0o0d.com`, `do0od.com`, `do7go.com`, `dood.cx`, `dood.la`, `dood.li`, `dood.one`, `dood.pm`, `dood.re`, `dood.sh`, `dood.so`, `dood.tech`, `dood.to`, `dood.watch`, `dood.wf`, `dood.work`, `dood.ws`, `dood.yt`, `doodapi.com`, `doods.pro`, `doodstream.co`, `dooodster.com`, `dooood.com`, `doply.net`, `ds2play.com`, `ds2video.com`, `dsvplay.com`, `my3cloud.com`, `myvidplay.com`, `playmogo.com`, `vide0.net`, `vidply.com`, `vvide0.com` | No | No |
+| DoodStream | `doodstream.com`, `all3do.com`, `d0000d.com`, `d000d.com`, `d0o0d.com`, `do0od.com`, `do7go.com`, `dood.la`, `dood.li`, `dood.pm`, `dood.re`, `dood.sh`, `dood.so`, `dood.tech`, `dood.to`, `dood.watch`, `dood.wf`, `dood.ws`, `dood.yt`, `doodapi.com`, `doods.pro`, `doodstream.co`, `dooodster.com`, `dooood.com`, `doply.net`, `ds2play.com`, `ds2video.com`, `my3cloud.com`, `myvidplay.com`, `playmogo.com`, `vide0.net`, `vidply.com`, `vvide0.com` | No | No |
 | Dosya.co | `dosya.co` | Yes | Yes |
-| DownUp | `downup.me`, `downup.space`, `dwp.la` | Yes | Yes |
+| DownUp | `downup.me`, `dwp.la` | Yes | Yes |
 | Dropbox | `dropbox.com`, `dl.dropbox.com` | No | No |
 | EliteFile | `elitefile.net`, `elfile.net` | Yes | Yes |
 | Ex-Load | `ex-load.com` | Yes | Yes |
@@ -219,54 +219,54 @@ KnightLoader downloads from these 161 hosters with clients of its own and unlock
 | FileBoom | `fileboom.me`, `fboom.me` | Yes | Yes |
 | Filedd | `filedd.com` | Yes | Yes |
 | Filedot | `filedot.sc`, `filedot.st`, `filedot.to`, `filedot.top`, `filedot.xyz` | Yes | Yes |
-| FileFactory | `filefactory.com`, `classic.filefactory.com` | Yes | Yes |
+| FileFactory | `filefactory.com` | Yes | Yes |
 | FileFox | `filefox.cc` | No | Yes |
 | FileKeeper | `filekeeper.net` | Yes | Yes |
 | FileKnot | `fileknot.io` | Yes | Yes |
 | FileQ | `fileq.net` | Yes | Yes |
 | filer.net | `filer.net` | Yes | Yes |
 | FileServe | `fileserve.com` | Yes | Yes |
-| FileSpace | `filespace.com`, `spaceforfiles.com` | Yes | Yes |
+| FileSpace | `filespace.com` | Yes | Yes |
 | FileStore.me | `filestore.me` | Yes | Yes |
 | Filextras | `filextras.com` | Yes | Yes |
 | Filezz | `filezz.cloud` | Yes | Yes |
 | Filoz | `filoz.net` | Yes | Yes |
 | Fireload | `fireload.com` | Yes | Yes |
-| Florenfile | `florenfile.com`, `lafile.com` | Yes | Yes |
+| Florenfile | `florenfile.com` | Yes | Yes |
 | Forafile | `forafile.com` | Yes | Yes |
 | GFXFile | `gfxfile.com` | Yes | Yes |
 | GigaPeta | `gigapeta.com` | Yes | Yes |
-| Gofile | `gofile.io`, `gofile.net` | Yes | No |
+| Gofile | `gofile.io` | Yes | No |
 | Google Drive | `drive.google.com`, `docs.google.com`, `drive.usercontent.google.com` | No | No |
-| Hexload | `hexload.com`, `hexupload.com`, `hexupload.net` | Yes | Yes |
+| Hexload | `hexload.com`, `hexupload.net` | Yes | Yes |
 | Hitfile | `hitfile.net`, `hil.to`, `hitf.cc`, `hitf.to`, `htfl.cc`, `htfl.net`, `htfl.to` | Yes | Yes |
 | Hot4Share | `hot4share.com` | Yes | Yes |
 | Hotlink.cc | `hotlink.cc` | No | Yes |
 | IcerBox | `icerbox.com` | Yes | Yes |
 | iCloud Drive | `icloud.com` | No | No |
 | ImageTwist | `imagetwist.com`, `croea.com`, `imagenpic.com`, `imageshimage.com`, `imagexport.com`, `phun.imagetwist.com` | No | No |
-| ImgPorn | `imgporn.to`, `thotdrive.com` | Yes | Yes |
+| ImgPorn | `imgporn.to` | Yes | Yes |
 | IMGPV | `imgpv.com` | No | No |
 | iOSddl | `iosddl.net` | Yes | Yes |
 | Isra.cloud | `isra.cloud` | Yes | Yes |
 | iwara.zip | `iwara.zip` | Yes | Yes |
-| Jumploads | `jumploads.com`, `goloady.com` | No | No |
+| Jumploads | `jumploads.com` | No | No |
 | KatFile | `katfile.com`, `katfile.biz`, `katfile.cloud`, `katfile.co`, `katfile.online`, `katfile.space`, `katfile.vip`, `katfile.ws` | Yes | Yes |
-| Keep2Share | `keep2share.cc`, `k2s.cc`, `k2share.cc`, `keep2.cc`, `keep2s.cc` | Yes | Yes |
+| Keep2Share | `keep2share.cc`, `k2s.cc`, `k2share.cc`, `keep2s.cc` | Yes | Yes |
 | KenFiles | `kenfiles.com` | Yes | Yes |
-| Kernel Video Sharing | `kvs-demo.com`, `3movs.com`, `4kporn.xxx`, `adultdeepfakes.com`, `ah-me.com`, `alotporn.com`, `analdin.com`, `analdin.xxx`, `anyporn.com`, `anysex.com`, `babestube.com`, `foxytube.com`, `moviesand.com`, `submityourflicks.com`, `baddiesonly.tv`, `bigwank.com`, `bootyexpo.net`, `boundhub.com`, `bravoporn.com`, `bravoteens.com`, `bravotube.net`, `camstreams.tv`, `camvideos.org`, `camwhores.tv`, `camwhoresbay.com`, `cartoonporn.com`, `cartoontube.xxx`, `deviants.com`, `donkparty.com`, `extreme.adult`, `faapy.com`, `fapality.com`, `fapnow.xxx`, `fetishshrine.com`, `footstockings.com`, `fpo.xxx`, `free4kporn.com`, `freepornvideos.xxx`, `fullpornxxx.net`, `fyxxr.to`, `watchdirty.org`, `watchdirty.is`, `watchdirty.to`, `watchmdh.to`, `gayporntube.com`, `havefunporn.com`, `hdtube.porn`, `hoes.tube`, `japan-whores.com`, `javbangers.com`, `javwhores.com`, `justporn.com`, `katestube.com`, `lesbian8.com`, `love4porn.com`, `maturetubehere.com`, `megatube.xxx`, `momvids.com`, `motherporno.com`, `mulherespeladasvip.com`, `mylust.com`, `mypornhere.com`, `needgayporn.com`, `neporn.com`, `nudeyoga.net`, `onlygayvideo.com`, `pervclips.com`, `pervertium.com`, `pisshamster.com`, `porndd.com`, `pornditt.com`, `porndos.com`, `porndr.com`, `porngem.com`, `porngo.com`, `porngrey.net`, `pornicom.com`, `pornid.xxx`, `porntn.com`, `porntrex.com`, `porntry.com`, `pornve.com`, `pornwex.tv`, `pornwhite.com`, `privaterecords.life`, `private-records.com`, `webcamvau.com`, `privat-zapisi.biz`, `punishbang.com`, `rule34gen.com`, `severeporn.com`, `sexcams-24.com`, `webcamsbabe.com`, `sexvid.xxx`, `shameless.com`, `shemale6.com`, `sheshaft.com`, `shooshtime.com`, `sleazyneasy.com`, `tabootube.xxx`, `theclassicporn.com`, `thepornbang.com`, `theyarehuge.com`, `tryboobs.com`, `thothub.org`, `thothub.to`, `tubewolf.com`, `uiporn.com`, `urgayporn.com`, `veryfreeporn.com`, `videocelebs.net`, `vikiporn.com`, `vr.pornhat.com`, `wankoz.com`, `watcherotic.com`, `watchporn.to`, `whoreshub.com`, `wowxxx.to`, `wow.xxx`, `x-fetish.tube`, `x-tg.tube`, `x-video.tube`, `x-x-x.tube`, `xbabe.com`, `xcafe.com`, `xcum.com`, `xerotica.com`, `xfreehd.com`, `xgroovy.com`, `xhand.com`, `xhand.net`, `xmegadrive.com`, `xozilla.com`, `xozilla.xxx`, `xtits.com`, `xtits.xxx`, `xxbrits.com`, `xxxshake.com`, `yeswegays.com`, `yogaporn.net`, `yourlust.com`, `zbporn.com` | No | No |
+| Kernel Video Sharing | `kvs-demo.com`, `3movs.com`, `4kporn.xxx`, `adultdeepfakes.com`, `ah-me.com`, `alotporn.com`, `analdin.com`, `analdin.xxx`, `anyporn.com`, `anysex.com`, `babestube.com`, `foxytube.com`, `moviesand.com`, `submityourflicks.com`, `baddiesonly.tv`, `bigwank.com`, `bootyexpo.net`, `boundhub.com`, `bravoporn.com`, `bravoteens.com`, `bravotube.net`, `camstreams.tv`, `camvideos.org`, `camwhores.tv`, `camwhoresbay.com`, `cartoonporn.com`, `cartoontube.xxx`, `deviants.com`, `donkparty.com`, `extreme.adult`, `faapy.com`, `fapality.com`, `fapnow.xxx`, `fetishshrine.com`, `footstockings.com`, `fpo.xxx`, `free4kporn.com`, `freepornvideos.xxx`, `fullpornxxx.net`, `fyxxr.to`, `gayporntube.com`, `havefunporn.com`, `hdtube.porn`, `hoes.tube`, `japan-whores.com`, `javbangers.com`, `justporn.com`, `katestube.com`, `lesbian8.com`, `love4porn.com`, `maturetubehere.com`, `megatube.xxx`, `momvids.com`, `mylust.com`, `mypornhere.com`, `needgayporn.com`, `neporn.com`, `nudeyoga.net`, `onlygayvideo.com`, `pervclips.com`, `pervertium.com`, `pisshamster.com`, `porndd.com`, `pornditt.com`, `porndos.com`, `porndr.com`, `porngem.com`, `porngo.com`, `porngrey.net`, `pornicom.com`, `pornid.xxx`, `porntn.com`, `porntrex.com`, `porntry.com`, `pornve.com`, `pornwex.tv`, `pornwhite.com`, `privaterecords.life`, `private-records.com`, `privat-zapisi.biz`, `punishbang.com`, `rule34gen.com`, `severeporn.com`, `sexcams-24.com`, `webcamsbabe.com`, `sexvid.xxx`, `shameless.com`, `shemale6.com`, `sheshaft.com`, `shooshtime.com`, `sleazyneasy.com`, `tabootube.xxx`, `theclassicporn.com`, `thepornbang.com`, `theyarehuge.com`, `tryboobs.com`, `thothub.org`, `thothub.to`, `tubewolf.com`, `uiporn.com`, `urgayporn.com`, `veryfreeporn.com`, `videocelebs.net`, `vikiporn.com`, `vr.pornhat.com`, `wankoz.com`, `watcherotic.com`, `watchporn.to`, `whoreshub.com`, `wowxxx.to`, `wow.xxx`, `x-fetish.tube`, `x-tg.tube`, `x-video.tube`, `x-x-x.tube`, `xbabe.com`, `xcafe.com`, `xcum.com`, `xerotica.com`, `xfreehd.com`, `xgroovy.com`, `xhand.com`, `xhand.net`, `xmegadrive.com`, `xozilla.com`, `xozilla.xxx`, `xtits.com`, `xtits.xxx`, `xxbrits.com`, `xxxshake.com`, `yeswegays.com`, `yogaporn.net`, `yourlust.com`, `zbporn.com` | No | No |
 | Krakenfiles | `krakenfiles.com` | No | Yes |
-| Larhu | `larhu.website`, `larhu.com` | No | No |
+| Larhu | `larhu.website` | No | No |
 | LoadedFiles | `loadedfiles.net`, `loadedfiles.org`, `loadedfiles.st` | Yes | Yes |
-| LuluStream | `lulustream.com`, `lplaygo.com`, `lulu.st`, `lulu0.ovh`, `lulust.com`, `luluvdo.com`, `luluvdoo.com`, `luluvid.com`, `luluvido.com`, `luplaylu.com` | No | No |
+| LuluStream | `lulustream.com`, `lplaygo.com`, `lulu0.ovh`, `luluvido.com`, `luplaylu.com` | No | No |
 | media.cm | `media.cm`, `cloudvideo.tv` | No | No |
-| Mediafile | `mediafile.cc`, `mediafile.cloud`, `mediafiles.cc`, `mediafiles.club` | Yes | Yes |
+| Mediafile | `mediafile.cc` | Yes | Yes |
 | Mediafire | `mediafire.com`, `mfi.re` | No | No |
 | MEGA | `mega.nz`, `mega.co.nz` | No | No |
-| Mega4up | `mega4upload.net`, `mega4up.com`, `mega4up.org`, `mega4upload.com` | Yes | Yes |
+| Mega4up | `mega4upload.net`, `mega4up.org`, `mega4upload.com` | Yes | Yes |
 | MegaDB | `megadb.net` | Yes | Yes |
 | MegaUp | `megaup.net` | Yes | Yes |
-| Mixdrop | `mixdrop.ag`, `m1xdrop.bz`, `m1xdrop.click`, `m1xdrop.com`, `m1xdrop.net`, `md3b0j6hj.com`, `mdbekjwqa.pw`, `mdfx9dc8n.net`, `mdy48tn97.com`, `mdzsmutpcvykb.net`, `miiiixdrop.net`, `miiixdrop.net`, `miixdrop.com`, `miixdrop.net`, `miixdrop.top`, `mixdroop.bz`, `mixdroop.co`, `mixdrop.bz`, `mixdrop.cfd`, `mixdrop.ch`, `mixdrop.club`, `mixdrop.co`, `mixdrop.cv`, `mixdrop.gl`, `mixdrop.is`, `mixdrop.ms`, `mixdrop.my`, `mixdrop.ps`, `mixdrop.si`, `mixdrop.sn`, `mixdrop.sx`, `mixdrop.to`, `mixdrop.top`, `mixdrop.vc`, `mixdrop.vip`, `mixdrop23.net`, `mixdrp.click`, `mixdrp.co`, `mixdrp.to`, `mxdrop.click`, `mxdrop.sx`, `mxdrop.to`, `mxdrop.top` | No | Yes |
+| Mixdrop | `mixdrop.ag`, `m1xdrop.bz`, `m1xdrop.click`, `m1xdrop.com`, `m1xdrop.net`, `md3b0j6hj.com`, `mdbekjwqa.pw`, `mdfx9dc8n.net`, `mdy48tn97.com`, `mdzsmutpcvykb.net`, `miiiixdrop.net`, `miiixdrop.net`, `miixdrop.com`, `miixdrop.net`, `miixdrop.top`, `mixdroop.co`, `mixdrop.bz`, `mixdrop.cfd`, `mixdrop.cv`, `mixdrop.my`, `mixdrop.ps`, `mixdrop.si`, `mixdrop.sn`, `mixdrop.sx`, `mixdrop.to`, `mixdrop.top`, `mixdrop.vip`, `mixdrop23.net`, `mixdrp.click`, `mixdrp.co`, `mixdrp.to`, `mxdrop.click`, `mxdrop.sx`, `mxdrop.to`, `mxdrop.top` | No | Yes |
 | ModsBase | `modsbase.com`, `uploadfiles.eu` | Yes | Yes |
 | MoonDL | `moondl.com` | No | Yes |
 | MP4Plus | `mp4plus.org` | No | No |
@@ -287,15 +287,15 @@ KnightLoader downloads from these 161 hosters with clients of its own and unlock
 | SakuraFile | `sakurafile.com` | Yes | Yes |
 | SaveFiles | `savefiles.com` | No | No |
 | SBUpload | `sbupload.com`, `usersdownload.com` | Yes | Yes |
-| Send.now | `send.now`, `send.cm`, `sendit.cloud`, `tusfiles.com`, `tusfiles.net`, `usercdn.com`, `userscloud.com`, `usersfiles.com` | No | Yes |
+| Send.now | `send.now`, `send.cm`, `sendit.cloud`, `tusfiles.com`, `tusfiles.net`, `usercdn.com`, `userscloud.com` | No | Yes |
 | Sendspace | `sendspace.com` | No | No |
 | ShareMods | `sharemods.com` | Yes | Yes |
-| SharePlace | `shareplace.org`, `shareplace.com` | Yes | Yes |
-| SilkFiles | `silkfile.com`, `silkfiles.com` | Yes | Yes |
+| SharePlace | `shareplace.org` | Yes | Yes |
+| SilkFiles | `silkfile.com` | Yes | Yes |
 | SQZFILE | `sqzfile.com` | Yes | Yes |
 | StreamRuby | `streamruby.com` | No | No |
 | Streamtape | `streamtape.com`, `advtpe.com`, `shavetape.cash`, `strcloud.club`, `strcloud.in`, `strcloud.link`, `streamadblocker.xyz`, `streamta.pe`, `streamta.site`, `streamtape.cc`, `streamtape.net`, `streamtape.to`, `streamtape.xyz`, `strtape.cloud`, `strtape.tech`, `strtpe.link`, `tapeadvertisement.com`, `tpead.net`, `watchadsontape.com` | No | No |
-| StreamWish | `embedwish.com`, `audinifer.com`, `auvexiug.com`, `awish.pro`, `cloudwish.xyz`, `davioad.com`, `dumbalag.com`, `dwish.pro`, `gdplry.online`, `guxhag.com`, `habetar.com`, `hailindihg.com`, `hanerix.com`, `haxloppd.com`, `hgcloud.to`, `hglamioz.com`, `hglink.to`, `hgplaycdn.com`, `hgplayer.sbs`, `hlsflex.com`, `huntrexus.com`, `jwplayerhls.com`, `kravaxxa.com`, `masukestin.com`, `medixiru.com`, `niramirus.com`, `playerwish.com`, `playnixes.com`, `rapidplayers.com`, `recordplay.biz`, `streamhg.com`, `streamwish.com`, `streamwish.to`, `swiftplayers.com`, `tryzendm.com`, `ultpreplayer.com`, `vibuxer.com`, `vidcloud.top`, `wishembed.pro`, `wishonly.site`, `xenolyzb.com`, `yuguaab.com`, `zuvioeb.com` | No | No |
+| StreamWish | `embedwish.com`, `audinifer.com`, `cloudwish.xyz`, `davioad.com`, `hailindihg.com`, `hanerix.com`, `hgcloud.to`, `hglamioz.com`, `hglink.to`, `hgplaycdn.com`, `hlsflex.com`, `jwplayerhls.com`, `masukestin.com`, `medixiru.com`, `niramirus.com`, `playerwish.com`, `playnixes.com`, `rapidplayers.com`, `recordplay.biz`, `streamhg.com`, `streamwish.com`, `streamwish.to`, `swiftplayers.com`, `ultpreplayer.com`, `vibuxer.com`, `wishonly.site` | No | No |
 | SubyShare | `subyshare.com` | Yes | Yes |
 | SwissTransfer | `swisstransfer.com` | No | No |
 | Syncs Online | `syncs.online` | Yes | Yes |
@@ -308,26 +308,26 @@ KnightLoader downloads from these 161 hosters with clients of its own and unlock
 | Turbobit | `turbobit.net`, `torbobit.net`, `tourbobit.net`, `trbbt.net`, `trbt.cc`, `turb.cc`, `turb.pw`, `turb.to`, `turbo.to`, `turbobif.com`, `turbobit.cc`, `wayupload.com` | Yes | Yes |
 | UbiqFile | `ubiqfile.com` | Yes | Yes |
 | udrop | `udrop.com` | Yes | Yes |
-| UltimBox | `ultimbox.org`, `ultimbox.com` | Yes | Yes |
+| UltimBox | `ultimbox.org` | Yes | Yes |
 | Up-4ever | `up-4ever.net`, `up-4.net`, `up-4ever.com`, `up-4ever.org`, `upload-4ever.com` | Yes | Yes |
 | Upbolt | `upbolt.to` | No | No |
 | Upload42 | `upload42.com` | Yes | Yes |
 | Uploadao | `uploadao.com` | Yes | Yes |
 | UploadCloud | `uploadcloud.pro` | Yes | Yes |
 | UploadHive | `uploadhive.com` | Yes | Yes |
-| Uploadrar | `uploadrar.com`, `cloud.getpczone.com`, `uploadrar.net` | Yes | Yes |
-| Uploady | `uploady.io`, `uploady.to` | Yes | Yes |
+| Uploadrar | `uploadrar.com` | Yes | Yes |
+| Uploady | `uploady.io` | Yes | Yes |
 | Upstore | `upstore.net`, `upsto.re` | Yes | Yes |
-| Uqload | `uqload.vc`, `uqload.bz`, `uqload.cc`, `uqload.co`, `uqload.com`, `uqload.cx`, `uqload.io`, `uqload.is`, `uqload.net`, `uqload.to`, `uqload.ws` | No | No |
+| Uqload | `uqload.vc`, `uqload.bz`, `uqload.co`, `uqload.com`, `uqload.cx`, `uqload.io`, `uqload.is`, `uqload.net`, `uqload.ws` | No | No |
 | UsersDrive | `usersdrive.com` | Yes | Yes |
-| VidHide | `vidhideplus.com`, `alions.pro`, `azipcdn.com`, `callistanise.com`, `dhtpre.com`, `dingtezuni.com`, `dinisglows.com`, `dintezuvio.com`, `dlions.pro`, `filelions.com`, `filelions.online`, `filelions.site`, `filelions.to`, `javplaya.com`, `minochinos.com`, `mivalyo.com`, `moflix-stream.click`, `morencius.com`, `mycloudz.cc`, `niikaplayerr.com`, `nikaplayer.com`, `playrecord.biz`, `seraphinapl.com`, `taylorplayer.com`, `vidhide.com`, `vidhidefast.com`, `vidhidehub.com`, `vidhidepre.com`, `vidhidepro.com` | No | No |
-| VidMoly | `vidmoly.net`, `vidmoly.biz`, `vidmoly.me`, `vidmoly.to` | No | No |
-| Vidoba | `vidoba.org`, `vidoba.net`, `vidroba.com` | No | No |
-| VidSpeed | `vidspeed.space`, `vidspeed.net`, `vidspeed.org`, `vidspeeds.com`, `vidspeeds.org` | No | No |
+| VidHide | `vidhideplus.com`, `callistanise.com`, `dingtezuni.com`, `javplaya.com`, `minochinos.com`, `moflix-stream.click`, `morencius.com`, `mycloudz.cc`, `niikaplayerr.com`, `playrecord.biz`, `taylorplayer.com`, `vidhide.com`, `vidhidepre.com` | No | No |
+| VidMoly | `vidmoly.net`, `vidmoly.biz`, `vidmoly.me` | No | No |
+| Vidoba | `vidoba.org`, `vidroba.com` | No | No |
+| VidSpeed | `vidspeed.space`, `vidspeed.org`, `vidspeeds.com`, `vidspeeds.org` | No | No |
 | VikingFile | `vikingfile.com` | No | Yes |
 | Vipr | `vipr.im` | No | No |
 | VOE | `voe.sx` | No | No |
-| vTube | `vtube.network`, `vtbe.to`, `vtplayer.net`, `vtube.to` | No | No |
+| vTube | `vtube.network`, `vtbe.to`, `vtube.to` | No | No |
 | WayShare | `wayshare.cc` | Yes | Yes |
 | Webshare | `webshare.cz` | Yes | Yes |
 | WeTransfer | `wetransfer.com`, `we.tl`, `*.wetransfer.com` | No | No |

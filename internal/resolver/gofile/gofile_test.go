@@ -28,7 +28,6 @@ func TestEveryDomainAndLinkFormIsClaimedAndWrittenTheSameWay(t *testing.T) {
 	for raw, want := range map[string]string{
 		"https://gofile.io/d/AMZyDw":                               "https://gofile.io/d/AMZyDw",
 		"http://www.gofile.io/d/AMZyDw/":                           "https://gofile.io/d/AMZyDw",
-		"https://gofile.net/d/AMZyDw":                              "https://gofile.io/d/AMZyDw",
 		"https://gofile.io/?c=AMZyDw":                              "https://gofile.io/d/AMZyDw",
 		"https://gofile.io/d/de571ac1-5edc-42e2-8ec2-bdac83ad4a31": "https://gofile.io/d/de571ac1-5edc-42e2-8ec2-bdac83ad4a31",
 	} {
@@ -46,7 +45,7 @@ func TestEveryDomainAndLinkFormIsClaimedAndWrittenTheSameWay(t *testing.T) {
 
 func TestResolvingAsksNothing(t *testing.T) {
 	srv := gftest.New(t)
-	res, err := Resolver{Client: newClient(srv)}.Resolve(context.Background(), resolver.Request{URL: "https://gofile.net/d/AMZyDw"})
+	res, err := Resolver{Client: newClient(srv)}.Resolve(context.Background(), resolver.Request{URL: "http://www.gofile.io/d/AMZyDw/"})
 	if err != nil || res.DirectURL != "https://gofile.io/d/AMZyDw" || res.Connections != maxConns {
 		t.Errorf("Resolve = %+v, %v", res, err)
 	}

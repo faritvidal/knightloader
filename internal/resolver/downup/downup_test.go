@@ -25,7 +25,6 @@ func TestEveryDomainAndLinkFormIsClaimedAndWrittenTheSameWay(t *testing.T) {
 		"https://downup.me/lreqtk7aat44":                   "https://downup.me/lreqtk7aat44",
 		"https://downup.me/lreqtk7aat44.html":              "https://downup.me/lreqtk7aat44",
 		"http://www.downup.me/LREQTK7AAT44/Fox_Badger.pdf": "https://downup.me/lreqtk7aat44",
-		"https://downup.space/lreqtk7aat44":                "https://downup.me/lreqtk7aat44",
 		"https://dwp.la/lreqtk7aat44":                      "https://downup.me/lreqtk7aat44",
 		"https://downup.me/login/":                         "",
 		"https://downup.me/lreqtk7aat4":                    "",

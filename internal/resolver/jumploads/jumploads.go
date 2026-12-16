@@ -5,8 +5,8 @@
 // download over one connection without resuming. A Jumploads login in
 // JDownloader and a debrid service that carries Jumploads stay ahead of it.
 //
-// The link forms, the old goloady.com domain and the page's refusals follow
-// JDownloader's JumploadsCom plugin (GPLv3).
+// The link forms and the page's refusals follow JDownloader's JumploadsCom
+// plugin (GPLv3).
 package jumploads
 
 import (

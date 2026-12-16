@@ -33,7 +33,7 @@ func TestEveryDomainAndLinkFormIsClaimedAndWrittenTheSameWay(t *testing.T) {
 		{Keep2Share, "http://www.keep2share.cc/file/" + fileID + "/a.zip?site=example.com", "https://keep2share.cc/file/" + fileID},
 		{Keep2Share, "https://keep2s.cc/f/" + fileID, "https://keep2share.cc/file/" + fileID},
 		{Keep2Share, "https://k2share.cc/preview/" + fileID, "https://keep2share.cc/file/" + fileID},
-		{Keep2Share, "https://keep2.cc/file/info/" + fileID, "https://keep2share.cc/file/" + fileID},
+		{Keep2Share, "https://k2s.cc/file/info/" + fileID, "https://keep2share.cc/file/" + fileID},
 		{Keep2Share, "https://k2s.cc/file/9f3c1a4b7e2d0-b81c", "https://keep2share.cc/file/9f3c1a4b7e2d0-b81c"},
 		{FileBoom, "https://fboom.me/file/" + fileID + "/clip.mp4", "https://fileboom.me/file/" + fileID},
 		{FileBoom, "https://fileboom.me/file/" + fileID, "https://fileboom.me/file/" + fileID},
