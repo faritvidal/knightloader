@@ -1210,11 +1210,13 @@ player page (`/e/…`, `/embed-…`) and the download page (`/d/…`) all lead t
 same video. The link collector shows the video's name and whether it is still
 there.
 
-Where the site offers its own video download, KnightLoader takes the uploaded
-file in its best quality. Otherwise it reads the player: a video file goes to
-the download engine with the player page as referer, and an HLS stream goes to
-yt-dlp, which has to be running. On an image host KnightLoader takes the
-full-size picture, not the thumbnails around it. When a page shows nothing
+KnightLoader reads the player: a video file goes to the download engine with
+the player page as referer, and an HLS stream goes to yt-dlp, which has to be
+running. Where the player only plays an advert, KnightLoader takes the site's
+own video download instead, which hands out the uploaded file in its best
+quality. Some sites show the player only after a short wait on the file page,
+which KnightLoader sits out. On an image host KnightLoader takes the full-size
+picture, not the thumbnails around it. When a page shows nothing
 KnightLoader can read, or the video is a stream while yt-dlp is off, the link
 goes on to JDownloader. These hosters need no login.
 
@@ -1224,6 +1226,27 @@ goes on to JDownloader. These hosters need no login.
 | LuluStream | `lulustream.com`, `luluvdo.com`, `luluvid.com`, `lulu.st`, `lulu0.ovh`, `luluvdoo.com`, `lulust.com`, `luluvido.com`, `lplaygo.com`, `luplaylu.com` | The player plays an HLS stream, which yt-dlp fetches. |
 | mp4upload | `mp4upload.com` | The video comes from the player page, which skips the file page's countdown. Two connections. |
 | IMGPV | `imgpv.com` | The picture is saved under its title on the page. |
+| StreamWish | `embedwish.com`, `streamwish.com`, `streamwish.to`, `awish.pro`, `wishembed.pro`, `vidcloud.top`, `gdplry.online`, `jwplayerhls.com`, `wishonly.site`, `dwish.pro`, `cloudwish.xyz`, `playerwish.com`, `rapidplayers.com`, `streamhg.com`, `hlsflex.com`, `swiftplayers.com`, `ultpreplayer.com`, `recordplay.biz`, `hgplaycdn.com`, `hailindihg.com`, `auvexiug.com`, `davioad.com`, `habetar.com`, `hglink.to`, `kravaxxa.com`, `zuvioeb.com`, `tryzendm.com`, `yuguaab.com`, `xenolyzb.com`, `guxhag.com`, `dumbalag.com`, `haxloppd.com`, `medixiru.com`, `hgcloud.to`, `hgplayer.sbs`, `audinifer.com`, `vibuxer.com`, `hanerix.com`, `masukestin.com`, `playnixes.com`, `hglamioz.com`, `niramirus.com`, `huntrexus.com` | The player plays an HLS stream, which yt-dlp fetches. |
+| VidHide | `vidhideplus.com`, `vidhide.com`, `vidhidepro.com`, `vidhidehub.com`, `moflix-stream.click`, `javplaya.com`, `filelions.to`, `filelions.com`, `filelions.online`, `filelions.site`, `alions.pro`, `azipcdn.com`, `vidhidepre.com`, `dlions.pro`, `playrecord.biz`, `mycloudz.cc`, `nikaplayer.com`, `niikaplayerr.com`, `vidhidefast.com`, `seraphinapl.com`, `taylorplayer.com`, `dinisglows.com`, `dingtezuni.com`, `dintezuvio.com`, `dhtpre.com`, `callistanise.com`, `mivalyo.com`, `minochinos.com`, `morencius.com` | The player moves to the site's current mirror, and its HLS stream goes to yt-dlp. |
+| Uqload | `uqload.vc`, `uqload.is`, `uqload.bz`, `uqload.cx`, `uqload.net`, `uqload.ws`, `uqload.to`, `uqload.io`, `uqload.co`, `uqload.com`, `uqload.cc` | The player plays an HLS stream, which yt-dlp fetches. |
+| Abstream | `abstream.to` | The player plays an HLS stream, which yt-dlp fetches. |
+| AnaFast | `anafast.org` | The player plays an HLS stream, which yt-dlp fetches. |
+| CDNPlus | `cdnplus.org`, `cdnplus.buzz` | The player moves to `cdnplus.buzz`, and its HLS stream goes to yt-dlp. |
+| ClicknPlay | `clicknplay.to` | The player plays an MP4 file, which the download engine fetches. |
+| Fastream | `fastream.to` | The file page waits five seconds before it shows the player, whose HLS stream yt-dlp fetches. |
+| ImageTwist | `imagetwist.com`, `croea.com`, `imageshimage.com`, `imagexport.com`, `imagenpic.com`, `phun.imagetwist.com` | The full picture is saved under its own file name. |
+| Larhu | `larhu.website`, `larhu.com` | The player plays an HLS stream, which yt-dlp fetches. |
+| media.cm | `media.cm`, `cloudvideo.tv` | The player plays the uploaded file, which the download engine fetches. |
+| MP4Plus | `mp4plus.org` | The player plays an MP4 file, which the download engine fetches. |
+| NowPlay | `nowplay.to` | The player plays an HLS stream, which yt-dlp fetches. |
+| 1VID | `1vid.xyz` | The player plays an HLS stream, which yt-dlp fetches. |
+| StreamRuby | `streamruby.com` | The player plays an HLS stream, which yt-dlp fetches. |
+| VidMoly | `vidmoly.net`, `vidmoly.me`, `vidmoly.biz`, `vidmoly.to` | The player plays an HLS stream, which yt-dlp fetches. |
+| Vidoba | `vidoba.org`, `vidroba.com`, `vidoba.net` | The player plays an HLS stream, which yt-dlp fetches. |
+| Vipr | `vipr.im` | The full picture is saved under its own file name. |
+| vTube | `vtube.network`, `vtube.to`, `vtplayer.net`, `vtbe.to` | The player plays an HLS stream, which yt-dlp fetches. |
+| XVideoSharing | `xvideosharing.com` | The video comes from the player page, whose HLS stream yt-dlp fetches. |
+| VidSpeed | `vidspeed.space`, `vidspeed.org`, `vidspeeds.com`, `vidspeed.net`, `vidspeeds.org` | The player plays an HLS stream, which yt-dlp fetches. |
 
 ## Pixeldrain
 

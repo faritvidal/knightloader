@@ -20,12 +20,32 @@
       "captcha": false
     },
     {
+      "id": "abstream",
+      "name": "Abstream",
+      "package": "xfs",
+      "domains": [
+        "abstream.to"
+      ],
+      "login": false,
+      "captcha": false
+    },
+    {
       "id": "alfafile",
       "package": "alfafile",
       "domains": [
         "alfafile.net"
       ],
       "login": true,
+      "captcha": false
+    },
+    {
+      "id": "anafast",
+      "name": "AnaFast",
+      "package": "xfs",
+      "domains": [
+        "anafast.org"
+      ],
+      "login": false,
       "captcha": false
     },
     {
@@ -48,6 +68,19 @@
       ],
       "login": true,
       "captcha": true
+    },
+    {
+      "id": "bigwarp",
+      "name": "BigWarp",
+      "package": "xfs",
+      "domains": [
+        "bigwarp.pro",
+        "bigwarp.art",
+        "bigwarp.cc",
+        "bigwarp.io"
+      ],
+      "login": false,
+      "captcha": false
     },
     {
       "id": "bippupload",
@@ -88,6 +121,27 @@
       ],
       "login": true,
       "captcha": true
+    },
+    {
+      "id": "cdnplus",
+      "name": "CDNPlus",
+      "package": "xfs",
+      "domains": [
+        "cdnplus.org",
+        "cdnplus.buzz"
+      ],
+      "login": false,
+      "captcha": false
+    },
+    {
+      "id": "clicknplay",
+      "name": "ClicknPlay",
+      "package": "xfs",
+      "domains": [
+        "clicknplay.to"
+      ],
+      "login": false,
+      "captcha": false
     },
     {
       "id": "clicknupload",
@@ -389,6 +443,16 @@
       ],
       "login": true,
       "captcha": true
+    },
+    {
+      "id": "fastream",
+      "name": "Fastream",
+      "package": "xfs",
+      "domains": [
+        "fastream.to"
+      ],
+      "login": false,
+      "captcha": false
     },
     {
       "id": "fhscript",
@@ -724,6 +788,21 @@
       "captcha": false
     },
     {
+      "id": "imagetwist",
+      "name": "ImageTwist",
+      "package": "xfs",
+      "domains": [
+        "imagetwist.com",
+        "croea.com",
+        "imagenpic.com",
+        "imageshimage.com",
+        "imagexport.com",
+        "phun.imagetwist.com"
+      ],
+      "login": false,
+      "captcha": false
+    },
+    {
       "id": "imgporn",
       "name": "ImgPorn",
       "package": "yetishare",
@@ -733,6 +812,16 @@
       ],
       "login": true,
       "captcha": true
+    },
+    {
+      "id": "imgpv",
+      "name": "IMGPV",
+      "package": "xfs",
+      "domains": [
+        "imgpv.com"
+      ],
+      "login": false,
+      "captcha": false
     },
     {
       "id": "iosddl",
@@ -836,145 +925,12 @@
       "captcha": true
     },
     {
-      "id": "kvs",
-      "name": "Kernel Video Sharing",
-      "package": "kvs",
+      "id": "larhu",
+      "name": "Larhu",
+      "package": "xfs",
       "domains": [
-        "kvs-demo.com",
-        "3movs.com",
-        "adultdeepfakes.com",
-        "ah-me.com",
-        "alotporn.com",
-        "analdin.com",
-        "analdin.xxx",
-        "anyporn.com",
-        "anysex.com",
-        "babestube.com",
-        "foxytube.com",
-        "moviesand.com",
-        "submityourflicks.com",
-        "baddiesonly.tv",
-        "bigwank.com",
-        "bootyexpo.net",
-        "boundhub.com",
-        "bravoporn.com",
-        "bravoteens.com",
-        "bravotube.net",
-        "camstreams.tv",
-        "camvideos.org",
-        "camwhores.tv",
-        "camwhoresbay.com",
-        "cartoonporn.com",
-        "cartoontube.xxx",
-        "deviants.com",
-        "donkparty.com",
-        "extreme.adult",
-        "faapy.com",
-        "fapality.com",
-        "fapnow.xxx",
-        "fetishshrine.com",
-        "footstockings.com",
-        "fpo.xxx",
-        "freepornvideos.xxx",
-        "fyxxr.to",
-        "watchdirty.org",
-        "watchdirty.is",
-        "watchdirty.to",
-        "watchmdh.to",
-        "gayporntube.com",
-        "havefunporn.com",
-        "hdtube.porn",
-        "hoes.tube",
-        "japan-whores.com",
-        "javbangers.com",
-        "javwhores.com",
-        "justporn.com",
-        "katestube.com",
-        "lesbian8.com",
-        "maturetubehere.com",
-        "megatube.xxx",
-        "momvids.com",
-        "motherporno.com",
-        "mulherespeladasvip.com",
-        "mylust.com",
-        "mypornhere.com",
-        "needgayporn.com",
-        "neporn.com",
-        "nudeyoga.net",
-        "onlygayvideo.com",
-        "pervclips.com",
-        "pervertium.com",
-        "porndd.com",
-        "pornditt.com",
-        "porndr.com",
-        "porngem.com",
-        "porngo.com",
-        "pornicom.com",
-        "pornid.xxx",
-        "porntn.com",
-        "porntrex.com",
-        "porntry.com",
-        "pornve.com",
-        "pornwex.tv",
-        "pornwhite.com",
-        "privaterecords.life",
-        "private-records.com",
-        "webcamvau.com",
-        "privat-zapisi.biz",
-        "punishbang.com",
-        "rule34gen.com",
-        "severeporn.com",
-        "sexcams-24.com",
-        "webcamsbabe.com",
-        "sexvid.xxx",
-        "shameless.com",
-        "shemale6.com",
-        "sheshaft.com",
-        "shooshtime.com",
-        "sleazyneasy.com",
-        "tabootube.xxx",
-        "theclassicporn.com",
-        "theyarehuge.com",
-        "tryboobs.com",
-        "thothub.org",
-        "thothub.to",
-        "tubewolf.com",
-        "uiporn.com",
-        "urgayporn.com",
-        "veryfreeporn.com",
-        "videocelebs.net",
-        "vikiporn.com",
-        "vr.pornhat.com",
-        "wankoz.com",
-        "watcherotic.com",
-        "watchporn.to",
-        "whoreshub.com",
-        "wowxxx.to",
-        "wow.xxx",
-        "x-fetish.tube",
-        "x-tg.tube",
-        "x-video.tube",
-        "x-x-x.tube",
-        "xbabe.com",
-        "xcafe.com",
-        "xcum.com",
-        "xerotica.com",
-        "xfreehd.com",
-        "xgroovy.com",
-        "xhand.com",
-        "xhand.net",
-        "xmegadrive.com",
-        "xozilla.com",
-        "xozilla.xxx",
-        "xtits.com",
-        "xtits.xxx",
-        "xxbrits.com",
-        "xxxsexzoo.com",
-        "xxxshake.com",
-        "yeswegays.com",
-        "yogaporn.net",
-        "yourlust.com",
-        "zbporn.com"
+        "larhu.website",
+        "larhu.com"
       ],
       "login": false,
       "captcha": false
@@ -990,6 +946,36 @@
       ],
       "login": true,
       "captcha": true
+    },
+    {
+      "id": "lulustream",
+      "name": "LuluStream",
+      "package": "xfs",
+      "domains": [
+        "lulustream.com",
+        "lplaygo.com",
+        "lulu.st",
+        "lulu0.ovh",
+        "lulust.com",
+        "luluvdo.com",
+        "luluvdoo.com",
+        "luluvid.com",
+        "luluvido.com",
+        "luplaylu.com"
+      ],
+      "login": false,
+      "captcha": false
+    },
+    {
+      "id": "mediacm",
+      "name": "media.cm",
+      "package": "xfs",
+      "domains": [
+        "media.cm",
+        "cloudvideo.tv"
+      ],
+      "login": false,
+      "captcha": false
     },
     {
       "id": "mediafile",
@@ -1112,6 +1098,26 @@
       "captcha": true
     },
     {
+      "id": "mp4plus",
+      "name": "MP4Plus",
+      "package": "xfs",
+      "domains": [
+        "mp4plus.org"
+      ],
+      "login": false,
+      "captcha": false
+    },
+    {
+      "id": "mp4upload",
+      "name": "mp4upload",
+      "package": "xfs",
+      "domains": [
+        "mp4upload.com"
+      ],
+      "login": false,
+      "captcha": false
+    },
+    {
       "id": "mundofile",
       "name": "MundoFile",
       "package": "yetishare",
@@ -1141,6 +1147,16 @@
       ],
       "login": true,
       "captcha": true
+    },
+    {
+      "id": "nowplay",
+      "name": "NowPlay",
+      "package": "xfs",
+      "domains": [
+        "nowplay.to"
+      ],
+      "login": false,
+      "captcha": false
     },
     {
       "id": "onecloudfile",
@@ -1173,6 +1189,16 @@
       ],
       "login": true,
       "captcha": true
+    },
+    {
+      "id": "onevid",
+      "name": "1VID",
+      "package": "xfs",
+      "domains": [
+        "1vid.xyz"
+      ],
+      "login": false,
+      "captcha": false
     },
     {
       "id": "pixeldrain",
@@ -1362,6 +1388,16 @@
       "captcha": true
     },
     {
+      "id": "streamruby",
+      "name": "StreamRuby",
+      "package": "xfs",
+      "domains": [
+        "streamruby.com"
+      ],
+      "login": false,
+      "captcha": false
+    },
+    {
       "id": "streamtape",
       "name": "Streamtape",
       "package": "streamtape",
@@ -1385,6 +1421,58 @@
         "tapeadvertisement.com",
         "tpead.net",
         "watchadsontape.com"
+      ],
+      "login": false,
+      "captcha": false
+    },
+    {
+      "id": "streamwish",
+      "name": "StreamWish",
+      "package": "xfs",
+      "domains": [
+        "embedwish.com",
+        "audinifer.com",
+        "auvexiug.com",
+        "awish.pro",
+        "cloudwish.xyz",
+        "davioad.com",
+        "dumbalag.com",
+        "dwish.pro",
+        "gdplry.online",
+        "guxhag.com",
+        "habetar.com",
+        "hailindihg.com",
+        "hanerix.com",
+        "haxloppd.com",
+        "hgcloud.to",
+        "hglamioz.com",
+        "hglink.to",
+        "hgplaycdn.com",
+        "hgplayer.sbs",
+        "hlsflex.com",
+        "huntrexus.com",
+        "jwplayerhls.com",
+        "kravaxxa.com",
+        "masukestin.com",
+        "medixiru.com",
+        "niramirus.com",
+        "playerwish.com",
+        "playnixes.com",
+        "rapidplayers.com",
+        "recordplay.biz",
+        "streamhg.com",
+        "streamwish.com",
+        "streamwish.to",
+        "swiftplayers.com",
+        "tryzendm.com",
+        "ultpreplayer.com",
+        "vibuxer.com",
+        "vidcloud.top",
+        "wishembed.pro",
+        "wishonly.site",
+        "xenolyzb.com",
+        "yuguaab.com",
+        "zuvioeb.com"
       ],
       "login": false,
       "captcha": false
@@ -1639,6 +1727,26 @@
       "captcha": true
     },
     {
+      "id": "uqload",
+      "name": "Uqload",
+      "package": "xfs",
+      "domains": [
+        "uqload.vc",
+        "uqload.bz",
+        "uqload.cc",
+        "uqload.co",
+        "uqload.com",
+        "uqload.cx",
+        "uqload.io",
+        "uqload.is",
+        "uqload.net",
+        "uqload.to",
+        "uqload.ws"
+      ],
+      "login": false,
+      "captcha": false
+    },
+    {
       "id": "usersdrive",
       "name": "UsersDrive",
       "package": "xfs",
@@ -1649,6 +1757,83 @@
       "captcha": true
     },
     {
+      "id": "vidhide",
+      "name": "VidHide",
+      "package": "xfs",
+      "domains": [
+        "vidhideplus.com",
+        "alions.pro",
+        "azipcdn.com",
+        "callistanise.com",
+        "dhtpre.com",
+        "dingtezuni.com",
+        "dinisglows.com",
+        "dintezuvio.com",
+        "dlions.pro",
+        "filelions.com",
+        "filelions.online",
+        "filelions.site",
+        "filelions.to",
+        "javplaya.com",
+        "minochinos.com",
+        "mivalyo.com",
+        "moflix-stream.click",
+        "morencius.com",
+        "mycloudz.cc",
+        "niikaplayerr.com",
+        "nikaplayer.com",
+        "playrecord.biz",
+        "seraphinapl.com",
+        "taylorplayer.com",
+        "vidhide.com",
+        "vidhidefast.com",
+        "vidhidehub.com",
+        "vidhidepre.com",
+        "vidhidepro.com"
+      ],
+      "login": false,
+      "captcha": false
+    },
+    {
+      "id": "vidmoly",
+      "name": "VidMoly",
+      "package": "xfs",
+      "domains": [
+        "vidmoly.net",
+        "vidmoly.biz",
+        "vidmoly.me",
+        "vidmoly.to"
+      ],
+      "login": false,
+      "captcha": false
+    },
+    {
+      "id": "vidoba",
+      "name": "Vidoba",
+      "package": "xfs",
+      "domains": [
+        "vidoba.org",
+        "vidoba.net",
+        "vidroba.com"
+      ],
+      "login": false,
+      "captcha": false
+    },
+    {
+      "id": "vidspeed",
+      "name": "VidSpeed",
+      "package": "xfs",
+      "domains": [
+        "vidspeed.space",
+        "vidspeed.net",
+        "vidspeed.org",
+        "vidspeeds.com",
+        "vidspeeds.org"
+      ],
+      "login": false,
+      "captcha": false
+    },
+    {
       "id": "vikingfile",
       "name": "VikingFile",
       "package": "vikingfile",
@@ -1657,6 +1842,29 @@
       ],
       "login": false,
       "captcha": true
+    },
+    {
+      "id": "vipr",
+      "name": "Vipr",
+      "package": "xfs",
+      "domains": [
+        "vipr.im"
+      ],
+      "login": false,
+      "captcha": false
+    },
+    {
+      "id": "vtube",
+      "name": "vTube",
+      "package": "xfs",
+      "domains": [
+        "vtube.network",
+        "vtbe.to",
+        "vtplayer.net",
+        "vtube.to"
+      ],
+      "login": false,
+      "captcha": false
     },
     {
       "id": "webshare",
@@ -1728,6 +1936,16 @@
       ],
       "login": true,
       "captcha": true
+    },
+    {
+      "id": "xvideosharing",
+      "name": "XVideoSharing",
+      "package": "xfs",
+      "domains": [
+        "xvideosharing.com"
+      ],
+      "login": false,
+      "captcha": false
     },
     {
       "id": "yandexdisk",

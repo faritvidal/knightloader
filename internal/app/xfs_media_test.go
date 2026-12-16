@@ -2,6 +2,7 @@ package app
 
 import (
 	"bytes"
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -11,6 +12,8 @@ import (
 
 	"github.com/junkerderprovinz/knightloader/internal/confirm"
 	"github.com/junkerderprovinz/knightloader/internal/core"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/katfile"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/lulustream"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/xfs"
 )
 
@@ -70,13 +73,45 @@ func TestAVideoSitesPlayerFileIsSavedUnderTheVideosNameWithThePlayerAsReferer(t 
 
 func TestEveryVideoAndImageHostGoesToTheXFSClientUnderEachOfItsDomains(t *testing.T) {
 	for host, id := range map[string]string{
-		"bigwarp.pro":    "bigwarp",
-		"bigwarp.io":     "bigwarp",
-		"lulustream.com": "lulustream",
-		"luluvdo.com":    "lulustream",
-		"lulu0.ovh":      "lulustream",
-		"mp4upload.com":  "mp4upload",
-		"imgpv.com":      "imgpv",
+		"bigwarp.pro":       "bigwarp",
+		"bigwarp.io":        "bigwarp",
+		"lulustream.com":    "lulustream",
+		"luluvdo.com":       "lulustream",
+		"lulu0.ovh":         "lulustream",
+		"mp4upload.com":     "mp4upload",
+		"imgpv.com":         "imgpv",
+		"embedwish.com":     "streamwish",
+		"streamwish.com":    "streamwish",
+		"vidhideplus.com":   "vidhide",
+		"vidhide.com":       "vidhide",
+		"uqload.vc":         "uqload",
+		"uqload.is":         "uqload",
+		"abstream.to":       "abstream",
+		"anafast.org":       "anafast",
+		"cdnplus.org":       "cdnplus",
+		"cdnplus.buzz":      "cdnplus",
+		"clicknplay.to":     "clicknplay",
+		"fastream.to":       "fastream",
+		"imagetwist.com":    "imagetwist",
+		"croea.com":         "imagetwist",
+		"larhu.website":     "larhu",
+		"larhu.com":         "larhu",
+		"media.cm":          "mediacm",
+		"cloudvideo.tv":     "mediacm",
+		"mp4plus.org":       "mp4plus",
+		"nowplay.to":        "nowplay",
+		"1vid.xyz":          "onevid",
+		"streamruby.com":    "streamruby",
+		"vidmoly.net":       "vidmoly",
+		"vidmoly.me":        "vidmoly",
+		"vidoba.org":        "vidoba",
+		"vidroba.com":       "vidoba",
+		"vipr.im":           "vipr",
+		"vtube.network":     "vtube",
+		"vtube.to":          "vtube",
+		"xvideosharing.com": "xvideosharing",
+		"vidspeed.space":    "vidspeed",
+		"vidspeed.org":      "vidspeed",
 	} {
 		site := xfsSiteFor(host)
 		if site == nil || site.ID != id || site.Media == xfs.Files {
@@ -85,5 +120,19 @@ func TestEveryVideoAndImageHostGoesToTheXFSClientUnderEachOfItsDomains(t *testin
 	}
 	if site := xfsSiteFor("tnmr.org"); site != nil {
 		t.Errorf("the stream server tnmr.org went to %s", site.ID)
+	}
+}
+
+func TestTheHosterListMarksOnlyTheXFSSitesThatAskForACaptcha(t *testing.T) {
+	solve := func(context.Context, string, xfs.Captcha) (string, error) { return "", nil }
+	quiet := xfs.NewBackend(xfs.NewClient(lulustream.Site, "https://lulustream.com", &http.Client{}), nil, nil)
+	quiet.Solve = solve
+	if asksCaptchas(quiet) {
+		t.Error("LuluStream is listed with a captcha it never asks for")
+	}
+	asking := xfs.NewBackend(xfs.NewClient(katfile.Site, "https://katfile.com", &http.Client{}), nil, nil)
+	asking.Solve = solve
+	if !asksCaptchas(asking) {
+		t.Error("KatFile is listed without the captcha its free download asks for")
 	}
 }
