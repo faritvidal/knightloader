@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>Download {{.Name}}</title>
+</head>
+<body>
+{{if .SignedIn}}<ul><li><a href="https://downloadwella.com/?op=my_account">My Account</a></li><li><a href="https://downloadwella.com/?op=logout">Logout</a></li></ul>
+{{else}}<ul><li><a href="https://downloadwella.com/login.html">Login</a></li></ul>
+{{end}}			<div class="filepanel lft">
+				<div class="lft sec">
+					<img src="https://downloadwella.com/images/icon_down.png" id="icod" style="float: left;">
+					<div class="dfile">
+						<span class="dfilename">{{.Name}}</span>
+						<div class="clear"></div>
+						<div class="upinfo">
+							Uploaded on
+							<b>2026-10-12</b>
+							16:42:27
+						</div>
+					</div>
+				</div>
+				<div class="lft sec">
+					<span class="statd">size</span>
+					<span>{{.Size}}</span>
+				</div>
+			</div>
+			<div class="clear"></div>
+			<br>
+			<form name="F1" method="POST" action="">
+			<input type="hidden" name="op" value="download2">
+			<input type="hidden" name="id" value="{{.ID}}">
+			<input type="hidden" name="rand" value="{{.Rand}}">
+			<input type="hidden" name="referer" value="">
+			<input type="hidden" name="method_free" value="">
+			<input type="hidden" name="method_premium" value="">
+{{if .Password}}			<b>Password:</b> <input type="password" name="password" class="myForm">
+{{end}}			<div class="rightcol">
+				<div id="commonId" class="col-12 lft">
+				<center>
+{{if .Countdown}}				<span id="countdown"><span class="seconds">{{.Countdown}}</span></span>
+{{end}}{{if eq .Captcha "cf-turnstile" "g-recaptcha" "h-captcha"}}				<div class="{{.Captcha}}" data-sitekey="{{.SiteKey}}"></div>
+{{end}}				<button id="downloadbtn" class="downloadbtn">
+					<span class="bicon">
+						<img class="vanb" src="https://downloadwella.com/images/ico_down.png">
+					</span>
+					<span class="btext">Create download link</span>
+				</button>
+				</center>
+				</div>
+			</div>
+			</form>
+</body>
+</html>

@@ -22,12 +22,14 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/resolver/abstream"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/anafast"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/apkadmin"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/asfile"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/bigwarp"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/brupload"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/btafile"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/cdnplus"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/clicknupload"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/cloubix"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/cloudghost"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/cosmobox"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/dailyuploads"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/daofile"
@@ -37,10 +39,15 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/resolver/dlfile"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/doodstream"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/dosya"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/downloadani"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/downloadwella"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/downup"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/dupload"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/elitefile"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/exload"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/ezvn"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/fastbit"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/fastdown"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/fastfile"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/fastream"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/fileal"
@@ -130,6 +137,7 @@ var xfsSites = []*xfs.Site{
 	wipfiles.Site, cloubix.Site, filezz.Site, filoz.Site,
 	brupload.Site, dosya.Site, fileblade.Site, fileserve.Site, qtyfiles.Site, rapidcloud.Site, sakurafile.Site, transfaze.Site,
 	uploadcloud.Site, xubster.Site,
+	asfile.Site, cloudghost.Site, downloadani.Site, downloadwella.Site, dupload.Site, ezvn.Site, fastdown.Site,
 	btafile.Site, downup.Site, tstorage.Site, filedd.Site, uploadao.Site,
 	rarlink.Site, forafile.Site, mega4up.Site, thefileslocker.Site, silkfile.Site,
 	florenfile.Site, wayshare.Site, daofile.Site,
