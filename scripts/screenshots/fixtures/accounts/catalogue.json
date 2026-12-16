@@ -134,6 +134,13 @@
     "whereUrl": "https://opdeb.com/api"
   },
   {
+    "id": "prembox",
+    "label": "Prembox",
+    "kind": "usernamePassword",
+    "group": "debrid",
+    "whereUrl": "https://prembox.com/login.html"
+  },
+  {
     "id": "proleech",
     "label": "ProLeech",
     "kind": "usernamePassword",
