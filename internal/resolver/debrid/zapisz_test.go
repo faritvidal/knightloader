@@ -15,7 +15,7 @@ import (
 // The refusal for a bad key is what the live API sends; the other bodies
 // carry the fields JDownloader's ZapiszSe.java reads.
 
-const zapiszTestKey = "za_0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+const zapiszTestKey = "za_0000000000000000000000000000000000000000000000000000000000000000"
 
 func zapiszAt(base string) *Zapisz {
 	z := NewZapisz(zapiszTestKey)
