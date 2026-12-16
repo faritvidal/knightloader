@@ -10,17 +10,17 @@ require (
 	github.com/atotto/clipboard v0.1.4
 	github.com/bodgit/sevenzip v1.6.5
 	github.com/coder/websocket v1.8.16
-	github.com/dop251/goja v0.0.0-20261213222414-9017140e7b25
+	github.com/dop251/goja v0.0.0-20261216192833-0377b74bf6f1
 	github.com/dsnet/compress v0.0.2-0.20230904184137-39efe44ab707
 	github.com/go-ole/go-ole v1.3.0
 	github.com/jlaffaye/ftp v0.2.4
-	github.com/junkerderprovinz/parleyport v1.5.3
+	github.com/junkerderprovinz/parleyport v1.5.4
 	github.com/klauspost/compress v1.21.0
 	github.com/modelcontextprotocol/go-sdk v1.9.1
 	github.com/nwaples/rardecode/v2 v2.4.6
 	github.com/pkg/sftp v1.13.13
 	github.com/ulikunitz/xz v0.5.18
-	golang.org/x/crypto v0.61.0
+	golang.org/x/crypto v0.62.0
 	golang.org/x/image v0.49.0
 	golang.org/x/mod v0.44.0
 	golang.org/x/net v0.65.0
