@@ -157,6 +157,14 @@
     "passLabel": "apiKey"
   },
   {
+    "id": "rapidb",
+    "label": "Rapidb.it",
+    "kind": "usernamePassword",
+    "group": "debrid",
+    "whereUrl": "https://rapidb.it/login",
+    "userLabel": "email"
+  },
+  {
     "id": "rapideo",
     "label": "Rapideo",
     "kind": "usernamePassword",

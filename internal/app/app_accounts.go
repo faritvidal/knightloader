@@ -443,6 +443,7 @@ var debridServices = []struct {
 	// The API user and key, and the customer ID and key, are stored as username
 	// and password (accounts.Service.UserLabel).
 	{"proleech", 43, byLogin(func(u, p string) debrid.Service { return debrid.NewProLeech(u, p) })},
+	{"rapidb", 43, byLogin(func(u, p string) debrid.Service { return debrid.NewRapidb(u, p) })},
 	{"rapideo", 43, byLogin(func(u, p string) debrid.Service { return debrid.NewRapideo(u, p) })},
 	{"rpnet", 43, byLogin(func(u, p string) debrid.Service { return debrid.NewRPNet(u, p) })},
 	{"tb7", 43, byLogin(func(u, p string) debrid.Service { return debrid.NewTb7(u, p) })},

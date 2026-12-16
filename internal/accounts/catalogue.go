@@ -95,6 +95,7 @@ var Catalogue = []Service{
 	{ID: "nopremium", Label: "NoPremium", Kind: KindUsernamePassword, Group: GroupDebrid, WhereURL: "https://www.nopremium.pl/login"},
 	{ID: "pliko", Label: "pliko.pl", Kind: KindUsernamePassword, Group: GroupDebrid, WhereURL: "https://pliko.pl/login.html"},
 	{ID: "proleech", Label: "ProLeech", Kind: KindUsernamePassword, Group: GroupDebrid, WhereURL: "https://proleech.link/v2/jdownloader", UserLabel: FieldAPIUser, PassLabel: FieldAPIKey},
+	{ID: "rapidb", Label: "Rapidb.it", Kind: KindUsernamePassword, Group: GroupDebrid, WhereURL: "https://rapidb.it/login", UserLabel: FieldEmail},
 	{ID: "rapideo", Label: "Rapideo", Kind: KindUsernamePassword, Group: GroupDebrid, WhereURL: "https://www.rapideo.net/"},
 	{ID: "rpnet", Label: "RPNet", Kind: KindUsernamePassword, Group: GroupDebrid, WhereURL: "https://premium.rpnet.biz/account", UserLabel: FieldCustomerID, PassLabel: FieldAPIKey},
 	{ID: "tb7", Label: "tb7.pl", Kind: KindUsernamePassword, Group: GroupDebrid, WhereURL: "https://tb7.pl/login"},

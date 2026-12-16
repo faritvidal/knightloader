@@ -33,11 +33,12 @@ the Accounts page. None of them is required.
 
 Linksnappy and the smaller multihosters (BestDebrid, CocoLeech, CoolDebrid,
 DebridItalia, Deepbrid, FakirDebrid, gb7.pl, Mega-Debrid, MultiUp, MyDebrid,
-NeoDebrid, NoPremium, pliko.pl, ProLeech, Rapideo, RPNet, tb7.pl, TwojLimit,
-xt7.pl and Zevera) are entered on the Accounts page only. Linksnappy,
-DebridItalia, gb7.pl, Mega-Debrid, MultiUp, MyDebrid, NeoDebrid, NoPremium,
-pliko.pl, Rapideo, tb7.pl, TwojLimit and xt7.pl take the login the website
-takes; ProLeech and RPNet take the two values their API page shows. The full
+NeoDebrid, NoPremium, pliko.pl, ProLeech, Rapidb.it, Rapideo, RPNet, tb7.pl,
+TwojLimit, xt7.pl and Zevera) are entered on the Accounts page only.
+Linksnappy, DebridItalia, gb7.pl, Mega-Debrid, MultiUp, MyDebrid, NeoDebrid,
+NoPremium, pliko.pl, Rapidb.it, Rapideo, tb7.pl, TwojLimit and xt7.pl take the
+login the website takes; ProLeech and RPNet take the two values their API page
+shows. The full
 list of services, and where each one issues its key, is
 [`internal/accounts/catalogue.go`](https://github.com/junkerderprovinz/knightloader/blob/main/internal/accounts/catalogue.go).
 

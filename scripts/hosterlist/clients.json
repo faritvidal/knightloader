@@ -2226,6 +2226,14 @@
       "passAs": "apiKey"
     },
     {
+      "id": "rapidb",
+      "name": "Rapidb.it",
+      "site": "rapidb.it",
+      "url": "https://rapidb.it/",
+      "kind": "usernamePassword",
+      "userAs": "email"
+    },
+    {
       "id": "rapideo",
       "name": "Rapideo",
       "site": "rapideo.net",
