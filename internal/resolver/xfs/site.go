@@ -66,6 +66,16 @@ type Site struct {
 	// file's code, such as "/e/%s", for a site whose file page does not play
 	// the video itself.
 	Player string
+	// NoCaptcha is set for a site that puts no captcha in front of a
+	// download or a sign-in, which the hoster list then says.
+	NoCaptcha bool
+	// Original is set for a video site whose player plays only an advert or
+	// a preview, so the video comes through the script's own video download,
+	// which hands out the uploaded file.
+	Original bool
+	// CodeOffPage is set for a video site whose player page does not carry
+	// the file's code, so such a page still counts as the video's.
+	CodeOffPage bool
 	// Patterns are the site's own patterns. A field left nil is the
 	// script's, from Classic, or the video templates' for a video site.
 	Patterns Patterns

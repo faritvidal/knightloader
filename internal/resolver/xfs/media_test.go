@@ -18,16 +18,28 @@ import (
 
 var videoSite = &xfs.Site{ID: "examplevideo", Name: "Example Video", Host: "examplevideo.net", Media: xfs.Video, FreeConns: 2}
 
-// videoPages serves pages by path and keeps the forms posted to it.
+// videoPages serves pages by path, sends the paths in moved on, and keeps
+// the forms posted to it and the referer each page was asked for with.
 type videoPages struct {
-	mu    sync.Mutex
-	pages map[string]string
-	posts []url.Values
+	mu       sync.Mutex
+	pages    map[string]string
+	moved    map[string]string
+	status   map[string]int
+	posts    []url.Values
+	referers map[string]string
 }
 
 func (v *videoPages) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	v.mu.Lock()
 	defer v.mu.Unlock()
+	if v.referers == nil {
+		v.referers = map[string]string{}
+	}
+	v.referers[r.URL.Path] = r.Header.Get("Referer")
+	if to, ok := v.moved[r.URL.Path]; ok {
+		http.Redirect(w, r, to, http.StatusFound)
+		return
+	}
 	if r.Method == http.MethodPost {
 		_ = r.ParseForm()
 		v.posts = append(v.posts, r.PostForm)
@@ -40,6 +52,9 @@ func (v *videoPages) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		http.NotFound(w, r)
 		return
+	}
+	if code := v.status[r.URL.Path]; code != 0 {
+		w.WriteHeader(code)
 	}
 	_, _ = w.Write([]byte(body))
 }
@@ -70,6 +85,21 @@ func videoBackend(t *testing.T, pages map[string]string) (*xfs.Backend, *mediaEn
 	b.Sleep = h.sleep
 	b.Solve = h.solve
 	return b, eng, h, v, srv.URL
+}
+
+func originalBackend(t *testing.T, pages map[string]string) (*xfs.Backend, *mediaEngine, *harness, *videoPages) {
+	t.Helper()
+	site := *videoSite
+	site.Original = true
+	v := &videoPages{pages: pages}
+	srv := httptest.NewServer(v)
+	t.Cleanup(srv.Close)
+	eng := &mediaEngine{fakeEngine: fakeEngine{got: make(chan handoff, 1)}, streams: make(chan xfs.Stream, 1)}
+	h := &harness{}
+	b := xfs.NewBackend(xfs.NewClient(&site, srv.URL, srv.Client()), eng, h.add)
+	b.Sleep = h.sleep
+	b.Solve = h.solve
+	return b, eng, h, v
 }
 
 func awaitStream(t *testing.T, eng *mediaEngine, h *harness) xfs.Stream {
@@ -126,8 +156,8 @@ func TestThePlayersBestFileIsTakenOverItsSmallerOnesAndAStreamOfTheSameHeight(t 
 	}
 }
 
-func TestTheOriginalFileIsTakenThroughTheVideoDownloadWhereTheSiteOffersIt(t *testing.T) {
-	b, eng, h, pages, _ := videoBackend(t, map[string]string{
+func TestTheOriginalFileIsTakenThroughTheVideoDownloadOnASitesWhosePlayerPlaysAnAdvert(t *testing.T) {
+	b, eng, h, pages := originalBackend(t, map[string]string{
 		"/abcdefghijkl": `<title>Isle of Dogs</title>
 			<a href="https://examplevideo.net/d/abcdefghijkl_n">Normal quality</a>
 			<a href="https://examplevideo.net/d/abcdefghijkl_o">Original</a>
@@ -280,5 +310,149 @@ func TestAnImageHostsFullPictureIsTakenOverItsThumbnailsAndTheFormAroundIt(t *te
 	defer v.mu.Unlock()
 	if len(v.posts) != 0 {
 		t.Errorf("posted %v, want the picture taken off the page", v.posts)
+	}
+}
+
+func TestAPlayerMovedToAMirrorDomainIsFollowedThere(t *testing.T) {
+	mirror := &videoPages{pages: map[string]string{"/e/abcdefghijkl": `<title>Isle of Dogs</title>` + packedPlayer}}
+	msrv := httptest.NewServer(mirror)
+	t.Cleanup(msrv.Close)
+	b, eng, h, v, _ := videoBackend(t, nil)
+	v.moved = map[string]string{"/abcdefghijkl": msrv.URL + "/e/abcdefghijkl"}
+
+	b.Download("t1", "https://examplevideo.net/abcdefghijkl", nil, 1)
+	got := awaitStream(t, eng, h)
+
+	if got.Referer != msrv.URL+"/e/abcdefghijkl" || got.Title != "Isle of Dogs" {
+		t.Errorf("handed over %+v, want the mirror's player", got)
+	}
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	if ref := v.referers["/abcdefghijkl"]; ref != "" {
+		t.Errorf("the player page was asked for with referer %q, which some players refuse", ref)
+	}
+}
+
+func TestARedirectAwayFromTheCodeIsNoPlayer(t *testing.T) {
+	b, _, h, v, _ := videoBackend(t, nil)
+	v.moved = map[string]string{"/abcdefghijkl": "https://ads.example.org/landing"}
+
+	b.Download("t1", "https://examplevideo.net/abcdefghijkl", nil, 1)
+
+	if u := awaitFailure(t, h); !strings.Contains(u.Err, "ads.example.org") {
+		t.Errorf("failed with %+v, want the redirect named", u)
+	}
+}
+
+func TestThePlayerBehindTheProceedFormIsPlayedAfterItsCountdown(t *testing.T) {
+	b, eng, h, v, _ := videoBackend(t, map[string]string{
+		"/abcdefghijkl": `<Form method="POST" action='/abcdefghijkl'>
+			<input type="hidden" name="op" value="download1">
+			<input type="hidden" name="id" value="abcdefghijkl">
+			<input type="hidden" name="fname" value="Isle_of_Dogs.mp4">
+			<input type="hidden" name="hash" value="1-2">
+			<button type="submit" name="imhuman" value="Proceed to video" id="btn_download">Wait <span class="seconds">5</span> seconds</button></Form>`,
+		"POST /abcdefghijkl": `<title>Isle_of_Dogs.mp4</title>` + packedPlayer,
+	})
+
+	b.Download("t1", "https://examplevideo.net/abcdefghijkl", nil, 1)
+	got := awaitStream(t, eng, h)
+
+	if got.URL != "https://cdn.example.net/hls2/01/abcdefghijkl/master.m3u8" || got.FileName() != "Isle_of_Dogs.mp4" {
+		t.Errorf("handed over %+v as %q, want the player behind the form", got, got.FileName())
+	}
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	if len(v.posts) != 1 || v.posts[0].Get("imhuman") != "Proceed to video" {
+		t.Errorf("posted %v, want the form with its button", v.posts)
+	}
+	if w := h.waited(); w != 5*time.Second {
+		t.Errorf("waited %s before the form went in, want its five seconds", w)
+	}
+}
+
+func TestAPlayerPageWithoutTheCodeCountsOnASiteWhosePagesLeaveItOut(t *testing.T) {
+	quiet := *videoSite
+	quiet.CodeOffPage = true
+	v := &videoPages{pages: map[string]string{
+		"/embed-abcdefghijkl.html": `<script>jwplayer("flvplayer").setup({file:"https://play.example.net/d/xyz/video.mp4",image:"https://example.net/imgs/1.jpg"});</script>`,
+	}}
+	srv := httptest.NewServer(v)
+	t.Cleanup(srv.Close)
+	quiet.Player = "/embed-%s.html"
+	c := xfs.NewClient(&quiet, srv.URL, srv.Client())
+
+	p, err := c.Open(context.Background(), c.NewSession(), "https://examplevideo.net/abcdefghijkl")
+	if err != nil || p.Direct != "https://play.example.net/d/xyz/video.mp4" {
+		t.Fatalf("Open = %+v, %v; want the player's file", p, err)
+	}
+}
+
+func TestTheTitleLosesTheSiteNameAndTheSandboxNotice(t *testing.T) {
+	for page, want := range map[string]string{
+		`<title>Isle of Dogs - Example Video - Video Hosting Platform</title>`:  "Isle of Dogs.mp4",
+		`<h1>Disable sandbox to play the video</h1><title>Isle of Dogs</title>`: "Isle of Dogs.mp4",
+		`<title>Embed</title>`: "abcdefghijkl.mp4",
+	} {
+		v := &videoPages{pages: map[string]string{"/abcdefghijkl": page + packedPlayer}}
+		srv := httptest.NewServer(v)
+		c := xfs.NewClient(videoSite, srv.URL, srv.Client())
+		p, err := c.Open(context.Background(), c.NewSession(), "https://examplevideo.net/abcdefghijkl")
+		srv.Close()
+		if err != nil || p.Name != want {
+			t.Errorf("%s: named %+v, %v; want %q", page, p, err, want)
+		}
+	}
+}
+
+func TestAnImageHostsPictureWithItsNameBehindTheCodeIsTakenOverTheThumbnail(t *testing.T) {
+	pics := &xfs.Site{ID: "examplepics", Name: "Example Pics", Host: "examplepics.net", Media: xfs.Picture, FreeConns: 1}
+	v := &videoPages{pages: map[string]string{
+		"/abcdefghijkl": `<title>Fox in the snow</title>
+			<img src="https://img32.examplepics.net/th/32806/abcdefghijkl.jpg">
+			<a href="https://img32.examplepics.net/i/32806/abcdefghijkl.png/Fox.png"><img src="https://img32.examplepics.net/i/32806/abcdefghijkl.png/Fox.png" class="pic"></a>`,
+	}}
+	srv := httptest.NewServer(v)
+	t.Cleanup(srv.Close)
+	c := xfs.NewClient(pics, srv.URL, srv.Client())
+
+	p, err := c.Open(context.Background(), c.NewSession(), "https://examplepics.net/abcdefghijkl")
+	if err != nil || p.Direct != "https://img32.examplepics.net/i/32806/abcdefghijkl.png/Fox.png" || p.Name != "Fox in the snow.png" {
+		t.Errorf("Open = %+v, %v; want the full picture as a png", p, err)
+	}
+}
+
+func TestAPlayerLinkWrittenWithoutASlashAfterEmbIsTheVideo(t *testing.T) {
+	if got, ok := videoSite.Normalize("https://examplevideo.net/embabcdefghijkl"); got != "https://examplevideo.net/abcdefghijkl" || !ok {
+		t.Errorf("Normalize = %q, %v; want the video", got, ok)
+	}
+}
+
+func TestAVideoPageThatFailsIsAnErrorRatherThanGone(t *testing.T) {
+	b, _, h, v, _ := videoBackend(t, map[string]string{"/abcdefghijkl": "error code: 522"})
+	v.status = map[string]int{"/abcdefghijkl": 522}
+
+	b.Download("t1", "https://examplevideo.net/abcdefghijkl", nil, 1)
+
+	if u := awaitFailure(t, h); u.Reason == "gone" || !strings.Contains(u.Err, "522") {
+		t.Errorf("failed with %+v, want the site's answer named", u)
+	}
+}
+
+func TestThePlayerIsPlayedRatherThanTheVideoDownloadWhereItPlaysTheVideo(t *testing.T) {
+	b, eng, h, v, _ := videoBackend(t, map[string]string{
+		"/abcdefghijkl": `<title>Isle of Dogs</title><a href="/d/abcdefghijkl_n">Normal quality</a>` + packedPlayer,
+	})
+
+	b.Download("t1", "https://examplevideo.net/abcdefghijkl", nil, 1)
+	got := awaitStream(t, eng, h)
+
+	if got.URL != "https://cdn.example.net/hls2/01/abcdefghijkl/master.m3u8" {
+		t.Errorf("handed over %+v, want the player's stream", got)
+	}
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	if _, asked := v.referers["/d/abcdefghijkl_n"]; asked {
+		t.Error("the video download was opened, which on most sites asks for a captcha")
 	}
 }

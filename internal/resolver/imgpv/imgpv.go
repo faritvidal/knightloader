@@ -9,6 +9,7 @@ var Site = &xfs.Site{
 	ID:        "imgpv",
 	Name:      "IMGPV",
 	Host:      "imgpv.com",
+	NoCaptcha: true,
 	Media:     xfs.Picture,
 	FreeConns: 1,
 }

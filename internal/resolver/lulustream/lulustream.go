@@ -9,8 +9,9 @@ import "github.com/junkerderprovinz/knightloader/internal/resolver/xfs"
 
 // Site is LuluStream.
 var Site = &xfs.Site{
-	ID:    "lulustream",
-	Name:  "LuluStream",
-	Host:  "lulustream.com",
-	Media: xfs.Video,
+	ID:        "lulustream",
+	Name:      "LuluStream",
+	Host:      "lulustream.com",
+	NoCaptcha: true,
+	Media:     xfs.Video,
 }

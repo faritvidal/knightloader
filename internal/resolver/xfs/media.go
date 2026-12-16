@@ -20,9 +20,10 @@ type Media int
 const (
 	// Files is a file hoster, whose pages lead through the download forms.
 	Files Media = iota
-	// Video is a video hoster. Where the site offers the script's own video
-	// download, the client takes the original file through it. Otherwise it
-	// reads what the player plays: a file, or an HLS stream yt-dlp fetches.
+	// Video is a video hoster. The client takes what the player plays, a
+	// file or an HLS stream yt-dlp fetches, and the script's own video
+	// download where the player plays nothing it can read (see
+	// Site.Original).
 	Video
 	// Picture is an image host, whose page shows the picture in full.
 	Picture
@@ -96,8 +97,8 @@ type MediaDownloader interface {
 }
 
 // mediaPath is a video's or picture's link: the file page, the player page
-// under /e/ or /embed-, or the download page under /d/.
-var mediaPath = regexp.MustCompile(`^/(?:e/|d/|v/|f/|embed/|embed-)?([A-Za-z0-9]{12})(?:-\d+x\d+)?(?:\.html)?(?:/[^/]*)?$`)
+// under /e/, /emb or /embed-, or the download page under /d/.
+var mediaPath = regexp.MustCompile(`^/(?:e/|d/|v/|f/|embed/|embed-|emb)?([A-Za-z0-9]{12})(?:-\d+x\d+)?(?:\.html)?(?:/[^/]*)?$`)
 
 // openMedia reads the page of a video's or picture's link in s, the player
 // page where the site has one apart. It returns the step that sends the form
@@ -113,7 +114,13 @@ func (c *Client) openMedia(ctx context.Context, s *Session, link string) (*Page,
 	if c.site.Player != "" {
 		pageURL = c.base.String() + fmt.Sprintf(c.site.Player, code)
 	}
+	// Many sites move their players to mirror domains that keep the code.
+	// The pages go without a referer, which some players refuse when it is
+	// the site's own.
 	r, err := s.get(ctx, pageURL, "")
+	for hop := 0; err == nil && r.location != nil && hop < 3 && strings.Contains(strings.ToLower(r.location.Path), code); hop++ {
+		r, err = s.get(ctx, r.location.String(), "")
+	}
 	switch {
 	case err != nil:
 		return nil, err
@@ -123,13 +130,15 @@ func (c *Client) openMedia(ctx context.Context, s *Session, link string) (*Page,
 		return nil, fmt.Errorf("the video page sent the request on to %s", r.location.Host)
 	}
 	pg := readPage(r.body, c.pat)
+	switch {
+	case pg.gone:
+		return nil, ErrGone
+	case r.status != http.StatusOK:
+		return nil, fmt.Errorf("the video page answered %d", r.status)
 	// A page that never names the code is another video's, which some sites
 	// show for a code they do not know.
-	if pg.gone || !strings.Contains(strings.ToLower(r.body), code) {
+	case !c.site.CodeOffPage && !strings.Contains(strings.ToLower(r.body), code):
 		return nil, ErrGone
-	}
-	if r.status != http.StatusOK {
-		return nil, fmt.Errorf("the video page answered %d", r.status)
 	}
 	// The script's name for the file is cut short with an ellipsis on some
 	// templates, where the page title still has it whole.
@@ -140,35 +149,66 @@ func (c *Client) openMedia(ctx context.Context, s *Session, link string) (*Page,
 	if c.site.Media == Picture {
 		return picture(r.body, r.at, code, name)
 	}
-	if p, err := c.original(ctx, s, r.body, r.at, code); p != nil || err != nil {
-		if p != nil && p.Name == "" && name != "" {
-			p.Name = name
-			if trimExt(name) == name {
-				p.Name += ".mp4"
+	p, playing := played(r.body, r.at, code, name)
+	if playing && !c.site.Original {
+		return p, nil
+	}
+	if o, err := c.original(ctx, s, r.body, r.at, code); o != nil || err != nil {
+		if o != nil && o.Name == "" {
+			o.Name = cmp.Or(name, code)
+			if trimExt(o.Name) == o.Name {
+				o.Name += ".mp4"
 			}
 		}
-		return p, err
+		return o, err
 	}
-	st, ok := readPlayer(r.body, r.at)
+	if playing {
+		return p, nil
+	}
+	// Some sites play the video only after a form that asks the visitor to
+	// wait and go on.
+	if f := pg.downloadForm(false); f != nil {
+		p := &Page{Name: name, Countdown: pg.countdown, URL: r.at, body: r.body, s: s}
+		p.form = &Form{Op: f.Op, Action: f.Action, Fields: f.Fields, Password: f.Password, buttons: f.buttons, inner: f.inner}
+		p.Captcha = captchaOf(p.form, r.at)
+		if err := s.picture(ctx, p.Captcha); err != nil {
+			return nil, err
+		}
+		return p, nil
+	}
+	return &Page{Name: name, URL: r.at}, ErrNoPlayer
+}
+
+// played is the page of what the player on body plays, named name, false
+// when it plays nothing the client can read.
+func played(body, pageURL, code, name string) (*Page, bool) {
+	st, ok := readPlayer(body, pageURL)
 	if !ok {
-		return &Page{Name: name, URL: r.at}, ErrNoPlayer
+		return nil, false
 	}
 	st.ID, st.Title = code, trimExt(name)
 	if st.Title == "" {
 		st.Title = code
 	}
-	return &Page{Name: st.FileName(), Direct: st.URL, Stream: &st, URL: r.at}, nil
+	return &Page{Name: st.FileName(), Direct: st.URL, Stream: &st, URL: pageURL}, true
 }
 
 // picture is the page of a picture's full size on an image host's page at
 // pageURL. The full picture is named after the file's code, which sets it
-// apart from the thumbnails beside it.
+// apart from the thumbnails beside it, and a thumbnail named so sits under
+// /th/.
 func picture(body, pageURL, code, name string) (*Page, error) {
-	m := regexp.MustCompile(`["'](https?://[^"'<>\s]+/` + code + `\.(?:jpe?g|png|gif|webp|bmp))["']`).FindStringSubmatch(body)
-	if m == nil {
+	full := ""
+	for _, m := range regexp.MustCompile(`["'](https?://[^"'<>\s]+/`+code+`\.(?:jpe?g|png|gif|webp|bmp)(?:/[^"'<>\s]*)?)["']`).FindAllStringSubmatch(body, -1) {
+		if !strings.Contains(m[1], "/th/") {
+			full = m[1]
+			break
+		}
+	}
+	if full == "" {
 		return &Page{Name: name, URL: pageURL}, ErrNoPlayer
 	}
-	st := Stream{Title: trimExt(name), URL: m[1], Referer: pageURL, ID: code}
+	st := Stream{Title: trimExt(name), URL: full, Referer: pageURL, ID: code}
 	if st.Title == "" {
 		st.Title = code
 	}

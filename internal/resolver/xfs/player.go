@@ -30,7 +30,7 @@ var (
 	ogTitle   = regexp.MustCompile(`(?i)<meta\s+(?:property|name)="og:title"\s+content="([^"]*)"`)
 	heading   = regexp.MustCompile(`(?is)<h[1-3]\b[^>]*>\s*([^<>]+?)\s*</h[1-3]>`)
 	curName   = regexp.MustCompile(`var\s+curFileName\s*=\s*"([^"]+)"`)
-	nameNoise = regexp.MustCompile(`(?i)^(?:watch|download)\s+|^loading\.*$|^(?:no title|untitled|video player|play video)$`)
+	nameNoise = regexp.MustCompile(`(?i)^(?:watch|download)\s+|^loading\.*$|^(?:no title|untitled|video player|play video|embed|disable sandbox to play the video)$`)
 
 	// titleSeparators part a page title from the site name after it.
 	titleSeparators = []string{" - ", " | ", " \u2013 ", " \u2014 "}
@@ -185,13 +185,17 @@ func plainTitle(t string, site *Site) string {
 	label, _, _ := strings.Cut(site.Host, ".")
 	name := strings.ToLower(strings.ReplaceAll(site.Name, " ", ""))
 	for _, sep := range titleSeparators {
-		i := strings.LastIndex(t, sep)
-		if i < 0 {
-			continue
-		}
-		tail := strings.ToLower(strings.ReplaceAll(t[i+len(sep):], " ", ""))
-		if strings.Contains(tail, name) || strings.Contains(tail, label) {
-			t = strings.TrimSpace(t[:i])
+		for i := strings.Index(t, sep); i >= 0; {
+			tail := strings.ToLower(strings.ReplaceAll(t[i+len(sep):], " ", ""))
+			if strings.Contains(tail, name) || strings.Contains(tail, label) {
+				t = strings.TrimSpace(t[:i])
+				break
+			}
+			next := strings.Index(t[i+len(sep):], sep)
+			if next < 0 {
+				break
+			}
+			i += len(sep) + next
 		}
 	}
 	t = strings.TrimSpace(nameNoise.ReplaceAllString(t, ""))

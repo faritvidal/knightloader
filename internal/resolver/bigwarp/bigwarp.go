@@ -9,8 +9,10 @@ import "github.com/junkerderprovinz/knightloader/internal/resolver/xfs"
 
 // Site is BigWarp.
 var Site = &xfs.Site{
-	ID:    "bigwarp",
-	Name:  "BigWarp",
-	Host:  "bigwarp.pro",
-	Media: xfs.Video,
+	ID:        "bigwarp",
+	Name:      "BigWarp",
+	Host:      "bigwarp.pro",
+	NoCaptcha: true,
+	Media:     xfs.Video,
+	Original:  true,
 }

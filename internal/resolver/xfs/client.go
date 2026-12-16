@@ -447,7 +447,15 @@ func (p *Page) Send(ctx context.Context, in Input) (*Page, error) {
 	if f.Fields.Has("adblock_detected") {
 		f.Fields.Set("adblock_detected", "0")
 	}
-	if f.Op == "download1" {
+	switch {
+	case f.Op != "download1":
+	case p.s.c.site.Media != Files && !p.form.buttons.Has(buttonFor(false)):
+		// A video site's form goes on with its own button, such as one
+		// that says "Proceed to video".
+		for name := range p.form.buttons {
+			f.Fields.Set(name, p.form.buttons.Get(name))
+		}
+	default:
 		press(&f, p.form.buttons, p.s.signedIn())
 	}
 	if adjust := p.s.c.site.Adjust; adjust != nil {
@@ -486,6 +494,11 @@ func (p *Page) Send(ctx context.Context, in Input) (*Page, error) {
 	}
 	pat := p.s.c.pat
 	pg := readPage(r.body, pat)
+	if p.s.c.site.Media != Files && pg.link == "" {
+		if next, ok := played(r.body, at, p.form.Fields.Get("id"), p.Name); ok {
+			return next, nil
+		}
+	}
 	switch {
 	case pg.link != "":
 		return &Page{Direct: pg.link, URL: p.URL}, nil

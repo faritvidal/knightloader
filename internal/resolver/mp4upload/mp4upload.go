@@ -13,6 +13,7 @@ var Site = &xfs.Site{
 	ID:        "mp4upload",
 	Name:      "mp4upload",
 	Host:      "mp4upload.com",
+	NoCaptcha: true,
 	Media:     xfs.Video,
 	Player:    "/embed-%s.html",
 	FreeConns: 2,
