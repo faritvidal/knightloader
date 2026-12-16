@@ -441,6 +441,7 @@ var debridServices = []struct {
 	{"prembox", 43, byLogin(func(u, p string) debrid.Service { return debrid.NewPrembox(u, p) })},
 	// The API user and key, and the customer ID and key, are stored as username
 	// and password (accounts.Service.UserLabel).
+	{"premiumto", 43, byLogin(func(u, p string) debrid.Service { return debrid.NewPremiumTo(u, p) })},
 	{"proleech", 43, byLogin(func(u, p string) debrid.Service { return debrid.NewProLeech(u, p) })},
 	{"rpnet", 43, byLogin(func(u, p string) debrid.Service { return debrid.NewRPNet(u, p) })},
 	{"zevera", 43, byKey(func(k string) debrid.Service { return debrid.NewZevera(k) })},

@@ -141,6 +141,15 @@
     "whereUrl": "https://prembox.com/login.html"
   },
   {
+    "id": "premiumto",
+    "label": "premium.to",
+    "kind": "usernamePassword",
+    "group": "debrid",
+    "whereUrl": "https://premium.to/",
+    "userLabel": "apiUser",
+    "passLabel": "apiKey"
+  },
+  {
     "id": "proleech",
     "label": "ProLeech",
     "kind": "usernamePassword",
