@@ -14,6 +14,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"slices"
 	"strings"
@@ -119,18 +120,16 @@ func (t *Transport) browse(req *http.Request) (*http.Response, error) {
 	defer t.mu.Unlock()
 	ctx := req.Context()
 	origin := req.URL.Scheme + "://" + req.URL.Host
-	page := ""
 	for try := 0; ; try++ {
-		err := t.reach(ctx, origin, page)
+		err := t.reach(ctx, origin, "")
 		if err == nil {
 			var resp *http.Response
 			resp, err = t.window.Exchange(ctx, SiteID, req)
-			if err == nil && page == "" && req.Method == http.MethodGet && httpx.IsBrowserCheck(resp) {
-				// Some sites check a page of their own again, and only a
-				// page brought up in the window passes that check.
+			if err == nil && req.Method == http.MethodGet && httpx.IsBrowserCheck(resp) {
+				// Some sites check a page fetched from the page in front
+				// again, and pass it only as a page of its own.
 				resp.Body.Close()
-				page = req.URL.String()
-				continue
+				return t.show(req)
 			}
 			if err == nil {
 				return resp, nil
@@ -143,6 +142,43 @@ func (t *Transport) browse(req *http.Request) (*http.Response, error) {
 	}
 }
 
+// pageScript reads the page in front as it stands.
+const pageScript = `({url: location.href, html: '<!DOCTYPE html>' + document.documentElement.outerHTML})`
+
+// show brings req's page up in the window and answers with it, or with a
+// redirect to where the window ended up.
+func (t *Transport) show(req *http.Request) (*http.Response, error) {
+	ctx := req.Context()
+	if err := t.reach(ctx, req.URL.Scheme+"://"+req.URL.Host, req.URL.String()); err != nil {
+		return nil, err
+	}
+	raw, err := t.window.Evaluate(ctx, SiteID, pageScript)
+	if err != nil {
+		return nil, err
+	}
+	var shown struct {
+		URL  string `json:"url"`
+		HTML string `json:"html"`
+	}
+	if err := json.Unmarshal(raw, &shown); err != nil {
+		return nil, err
+	}
+	resp := &http.Response{
+		Proto: "HTTP/1.1", ProtoMajor: 1, ProtoMinor: 1,
+		StatusCode: http.StatusOK, Status: "200 OK",
+		Header:  http.Header{"Content-Type": {"text/html; charset=utf-8"}},
+		Body:    io.NopCloser(strings.NewReader(shown.HTML)),
+		Request: req,
+	}
+	resp.ContentLength = int64(len(shown.HTML))
+	if shown.URL != req.URL.String() {
+		resp.StatusCode, resp.Status = http.StatusFound, "302 Found"
+		resp.Header.Set("Location", shown.URL)
+		resp.Body, resp.ContentLength = http.NoBody, 0
+	}
+	return resp, nil
+}
+
 // state is how the page in front stands.
 type state struct {
 	Origin string `json:"origin"`
@@ -152,12 +188,12 @@ type state struct {
 
 // stateScript reads the page in front. A page past Cloudflare's check still
 // loads a script from its challenge platform, from another path than the
-// check page's.
+// check page's, and may keep the check's settings in window._cf_chl_opt.
 const stateScript = `({
 	origin: location.origin,
 	ready: document.readyState === 'complete',
-	check: !!window._cf_chl_opt ||
-		!!document.querySelector('#challenge-form, #cf-challenge-running, script[src*="/cdn-cgi/challenge-platform/h/"], script[src*="ddos-guard"]') ||
+	check: !!document.querySelector('#challenge-form, #challenge-error-text, #cf-challenge-running, ' +
+		'script[src*="/cdn-cgi/challenge-platform/h/"], script[src*="ddos-guard"]') ||
 		/^(Just a moment|DDoS-Guard)/i.test(document.title)
 })`
 
@@ -177,7 +213,11 @@ func (t *Transport) reach(ctx context.Context, origin, page string) error {
 		moved = true
 	}
 	if t.window.OpenSite() != SiteID {
-		site := sitelogin.Hoster(SiteID, "File hosters", strings.TrimPrefix(origin, "https://"), origin+"/", t.domains)
+		start := page
+		if start == "" {
+			start = origin + "/"
+		}
+		site := sitelogin.Hoster(SiteID, "File hosters", strings.TrimPrefix(origin, "https://"), start, t.domains)
 		if err := t.window.Open(ctx, site, 1280, 900, 1); err != nil {
 			return err
 		}

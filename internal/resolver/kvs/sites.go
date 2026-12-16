@@ -5,6 +5,7 @@ package kvs
 var Sites = []*Site{
 	{Domains: []string{"kvs-demo.com"}},
 	{Domains: []string{"3movs.com"}},
+	{Domains: []string{"4kporn.xxx"}, Browser: true},
 	{Domains: []string{"adultdeepfakes.com"}},
 	{Domains: []string{"ah-me.com"}},
 	{Domains: []string{"alotporn.com"}, Path: VideosOrNumberSlug},
@@ -45,6 +46,7 @@ var Sites = []*Site{
 	{Domains: []string{"justporn.com"}},
 	{Domains: []string{"katestube.com"}},
 	{Domains: []string{"lesbian8.com"}},
+	{Domains: []string{"love4porn.com"}, Browser: true},
 	{Domains: []string{"maturetubehere.com"}},
 	{Domains: []string{"megatube.xxx"}},
 	{Domains: []string{"momvids.com", "motherporno.com"}},
@@ -57,6 +59,7 @@ var Sites = []*Site{
 	{Domains: []string{"onlygayvideo.com"}},
 	{Domains: []string{"pervclips.com"}, Path: paths(`tube/videos/[\w-]+`)},
 	{Domains: []string{"pervertium.com"}},
+	{Domains: []string{"pisshamster.com"}, Path: paths(`\d+-[\w-]+`), Browser: true},
 	{Domains: []string{"porndd.com"}},
 	{Domains: []string{"pornditt.com"}},
 	{Domains: []string{"porndr.com"}},

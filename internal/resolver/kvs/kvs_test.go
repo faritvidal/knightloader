@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -324,6 +325,9 @@ func TestVideoLinksOfTheSitesAreClaimedAndNothingElse(t *testing.T) {
 		"https://kvs-demo.com/embed/105",
 		"http://www.kvs-demo.com/videos/105/sample-clip/?utm=x",
 		"https://de.kvs-demo.com/video/105/sample-clip/",
+		"https://4kporn.xxx/videos/1226999/professor-s-pet-project-a/",
+		"https://love4porn.com/videos/309/slender-18-year-old-meets-up-with-dude-from-the-internet/",
+		"https://pisshamster.com/129930-finished-and-pissed-in-her-mouth/",
 	} {
 		if !r.Match(raw) {
 			t.Errorf("Match(%q) = false", raw)
@@ -338,6 +342,7 @@ func TestVideoLinksOfTheSitesAreClaimedAndNothingElse(t *testing.T) {
 		"https://www.kvs-demo.com/get_file/1/73673bb9751a0a0a3db24910c53c7b2a/2000/2188/2188.mp4/",
 		"https://example.com/video/105/sample-clip/",
 		"ftp://www.kvs-demo.com/video/105/sample-clip/",
+		"https://pisshamster.com/latest-updates/",
 	} {
 		if r.Match(raw) {
 			t.Errorf("Match(%q) = true", raw)
@@ -356,6 +361,15 @@ func TestASiteOfItsOwnPathTakesItsVideosAndNotItsLists(t *testing.T) {
 	} {
 		if _, s := ix.page(raw); (s != nil) != want {
 			t.Errorf("page(%q) claimed = %v", raw, s != nil)
+		}
+	}
+}
+
+func TestTheSitesBehindABrowserCheckSayIt(t *testing.T) {
+	for _, s := range Sites {
+		want := slices.Contains([]string{"4kporn.xxx", "love4porn.com", "pisshamster.com"}, s.Name())
+		if s.Browser != want {
+			t.Errorf("%s: Browser = %v, want %v", s.Name(), s.Browser, want)
 		}
 	}
 }

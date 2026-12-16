@@ -55,6 +55,9 @@ type window struct {
 	// guarded pages answer an exchange with the check until the window was
 	// navigated to them.
 	guarded map[string]bool
+	// lands is where a page the window navigates to ends up, the page
+	// itself when empty.
+	lands string
 }
 
 func (w *window) Available() bool { return !w.none }
@@ -88,6 +91,13 @@ func (w *window) Evaluate(_ context.Context, siteID, expr string) (json.RawMessa
 			w.at = at.Scheme + "://" + at.Host
 		}
 		return json.RawMessage("null"), nil
+	}
+	if expr == pageScript {
+		shown := w.navigated[len(w.navigated)-1]
+		if w.lands != "" {
+			shown = w.lands
+		}
+		return json.Marshal(map[string]string{"url": shown, "html": "<html>shown at " + shown + "</html>"})
 	}
 	st := state{Origin: w.at, Ready: true}
 	if len(w.states) > 0 {
@@ -265,13 +275,32 @@ func TestTheHostIsTriedPlainAgainOnceTheHoldEnds(t *testing.T) {
 	}
 }
 
-func TestAPageWhoseCheckStopsTheBrowsersRequestIsOpenedInTheWindowFirst(t *testing.T) {
+func TestAPageWhoseCheckStopsTheBrowsersRequestIsReadFromTheWindow(t *testing.T) {
 	p := &plain{checked: map[string]bool{"files.example": true}}
 	w := &window{guarded: map[string]bool{"https://files.example/abc": true}}
-	if got, err := get(t, newTransport(p, w), "https://files.example/abc"); err != nil || got != "browser" {
-		t.Fatalf("got %q, %v", got, err)
+	req, _ := http.NewRequest(http.MethodGet, "https://files.example/abc", nil)
+	resp, err := newTransport(p, w).RoundTrip(req)
+	if err != nil {
+		t.Fatal(err)
 	}
-	if !slices.Contains(w.navigated, "https://files.example/abc") || len(w.exchanged) != 2 {
-		t.Errorf("navigated %v, exchanged %v; want the page opened, then asked again", w.navigated, w.exchanged)
+	b, _ := io.ReadAll(resp.Body)
+	if resp.StatusCode != http.StatusOK || !strings.Contains(string(b), "<html>shown at https://files.example/abc</html>") {
+		t.Errorf("answer = %d %q, want the page the window shows", resp.StatusCode, b)
+	}
+	if !slices.Contains(w.navigated, "https://files.example/abc") || len(w.exchanged) != 1 {
+		t.Errorf("navigated %v, exchanged %v; want the page brought up in the window", w.navigated, w.exchanged)
+	}
+}
+
+func TestAPageTheWindowLandsElsewhereOnComesBackAsARedirect(t *testing.T) {
+	p := &plain{checked: map[string]bool{"files.example": true}}
+	w := &window{guarded: map[string]bool{"https://files.example/abc": true}, lands: "https://files.example/abc/name.zip"}
+	req, _ := http.NewRequest(http.MethodGet, "https://files.example/abc", nil)
+	resp, err := newTransport(p, w).RoundTrip(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.StatusCode != http.StatusFound || resp.Header.Get("Location") != w.lands {
+		t.Errorf("answer = %d to %q", resp.StatusCode, resp.Header.Get("Location"))
 	}
 }
