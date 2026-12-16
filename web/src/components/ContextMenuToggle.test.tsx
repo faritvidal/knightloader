@@ -77,12 +77,10 @@ describe('a menu opened from a button', () => {
     expect(menus()).toEqual(['Two menu']);
   });
 
-  it('lights its entries in the accent under the pointer', () => {
+  it("draws GlimStone's menu, whose rows light in the accent under the pointer", () => {
     act(() => root.render(<Opener name="More" />));
     press(host.querySelector('button')!);
-    const entry = document.querySelector('[role="menuitem"]')!;
-    expect(entry.className).toMatch(/\bhover:bg-accentRaised\b/);
-    expect(entry.className).toMatch(/\bhover:text-accentContrast\b/);
-    expect(entry.className).not.toMatch(/\bhover:bg-hover\b/);
+    expect(document.querySelector('[role="menu"]')!.className).toMatch(/\bglim-menu\b/);
+    expect(document.querySelector('[role="menuitem"]')!.className).toBe('glim-menu-item');
   });
 });

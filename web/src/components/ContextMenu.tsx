@@ -1,9 +1,12 @@
 // The context menu shell: placement, closing and keyboard navigation, with
 // callers supplying groups of items. Every panel, the menu and each open
 // submenu, renders into <body> as a sibling so no overflow above can clip it,
-// and is placed against the viewport.
+// and is placed against the viewport. The rows are GlimStone's own
+// (.glim-menu, menuRowView), so they light up as its menus do.
+import { focusFirstMenuRow, menuRowView } from '@glimstone/core';
 import {
   createContext,
+  Fragment,
   useCallback,
   useContext,
   useEffect,
@@ -13,7 +16,7 @@ import {
   type ReactNode,
 } from 'react';
 import { createPortal } from 'react-dom';
-import { IconCheck } from '../lib/icons';
+import { IconCheck, IconExpand } from '../lib/icons';
 
 /** Where the menu was asked for, in viewport coordinates. */
 export interface MenuAnchor {
@@ -29,15 +32,19 @@ export interface MenuItem {
   id: string;
   label: string;
   icon?: ReactNode;
-  /** Quiet text at the end of the row: a count, a keyboard shortcut. */
+  /** Quiet text at the end of the row, such as a count or the choice a submenu holds. */
   detail?: string;
+  /** The key that does the same, shown as a key cap at the row's end. */
+  shortcut?: string;
+  /** A figure at the row's end, such as how many rows the entry acts on. */
+  count?: number;
   // No `danger` flag: a destructive entry looks like its neighbours, and the
   // dialog it opens does the warning.
   disabled?: boolean;
   /**
    * Marks the current value in a submenu of choices. Setting it at all turns
-   * the group into a radio set for screen readers; it is separate from `icon`
-   * because a row can need both.
+   * the group into a radio set, or into checkboxes in a group of `many`; it is
+   * separate from `icon` because a radio row can need both.
    */
   checked?: boolean;
   /** Absent on an item whose only job is its submenu. */
@@ -51,7 +58,11 @@ export interface MenuGroup {
   id: string;
   /** Quiet text above the run, for one that means something different from the runs above it. */
   heading?: string;
-  /** Its checked items switch on and off independently, as filter chips do, instead of being one choice. */
+  /**
+   * Its checked items switch on and off independently, as filter chips do,
+   * instead of being one choice. Such a row shows a box and leaves the menu
+   * open, so several can be ticked in a row.
+   */
   many?: boolean;
   items: MenuItem[];
 }
@@ -173,29 +184,11 @@ function submenuSpot(el: HTMLElement): Spot {
     : { x: r.right - 2, y: r.top - 4, flipAt: r.left + 2 };
 }
 
-// The submenu mark: a solid triangle, since GlimStone glyphs are filled, and
-// distinct from the fold entries' chevrons.
-function Caret({ rtl }: { rtl: boolean }) {
-  return (
-    <svg
-      viewBox="0 0 16 16"
-      width={12}
-      height={12}
-      fill="currentColor"
-      aria-hidden
-      focusable="false"
-      style={rtl ? { transform: 'scaleX(-1)' } : undefined}
-    >
-      <path d="M6 3.6 10.6 8 6 12.4Z" />
-    </svg>
-  );
-}
-
 interface OpenSub {
   id: string;
   spot: Spot;
-  groups: MenuGroup[];
-  label: string;
+  /** Whether the submenu takes the focus, as it does when a key or a press opened it. */
+  focus: boolean;
 }
 
 function Panel({
@@ -240,7 +233,8 @@ function Panel({
   const choices = flat.some((i) => i.checked !== undefined);
   // A list of choices opens on the one in force, as a native select does, so
   // the arrow keys start from where the value is.
-  const checked = flat.findIndex((i) => i.checked && !i.disabled);
+  const inForce = shown.flatMap((g) => (g.many ? [] : g.items)).find((i) => i.checked && !i.disabled);
+  const checked = inForce ? flat.indexOf(inForce) : -1;
   const first = Math.max(0, flat.findIndex((i) => !i.disabled));
   let last = flat.length - 1;
   while (last > 0 && flat[last].disabled) last--;
@@ -306,9 +300,12 @@ function Panel({
   }, [spot.x, spot.y, spot.flipAt, spot.above, flat.length]);
 
   // Once per open, so the arrow keys work at once; re-running on a changed
-  // firstEnabled would pull focus back to the top mid-navigation.
+  // firstEnabled would pull focus back to the top mid-navigation. A menu the
+  // pointer opened shows that focus only once a key is pressed in it.
   useEffect(() => {
-    if (!holdFocus) itemRefs.current[firstEnabled]?.focus();
+    if (holdFocus) return;
+    focusFirstMenuRow(ref.current!);
+    if (firstEnabled !== first) itemRefs.current[firstEnabled]?.focus();
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   function step(from: number, delta: number): void {
@@ -322,10 +319,12 @@ function Panel({
     itemRefs.current[i]?.focus();
   }
 
-  function openSub(item: MenuItem, el: HTMLElement | null): void {
+  function openSub(item: MenuItem, el: HTMLElement | null, focus: boolean): void {
     if (!item.submenu || !el) return;
     cancelClose();
-    setSub({ id: item.id, spot: submenuSpot(el), groups: item.submenu, label: item.label });
+    // The pointer passing over the open submenu's row again leaves it as it is.
+    if (sub?.id === item.id && !focus) return;
+    setSub({ id: item.id, spot: submenuSpot(el), focus });
   }
 
   function closeSub(refocus: boolean): void {
@@ -355,7 +354,7 @@ function Panel({
       step(active, -1);
     } else if (e.key === forward && item?.submenu) {
       e.preventDefault();
-      openSub(item, itemRefs.current[active]);
+      openSub(item, itemRefs.current[active], true);
     } else if (e.key === back && onDismiss) {
       e.preventDefault();
       onDismiss();
@@ -391,11 +390,11 @@ function Panel({
     }
   }
 
-  const rtl = typeof document !== 'undefined' && document.documentElement.dir === 'rtl';
   let index = -1;
-  // A menu of plain choices, such as a dropdown's, keeps no glyph gutter: it
-  // would only push every label in from the edge.
-  const gutter = shown.some((g) => g.items.some((item) => item.icon));
+  // A menu of plain choices, such as a dropdown's, keeps no glyph room before
+  // its labels: it would only push every label in from the edge.
+  const gutter = flat.some((item) => item.icon);
+  const subItem = sub ? flat.find((x) => x.id === sub.id) : undefined;
 
   return (
     <>
@@ -410,113 +409,120 @@ function Panel({
           onMouseLeave={pointerOut}
           onContextMenu={(e) => e.preventDefault()}
           style={{
-            position: 'fixed',
             top: pos?.top ?? spot.y,
             left: pos?.left ?? spot.x,
             // Not visibility: hidden, which would block the first item's focus.
             opacity: pos ? undefined : 0,
             // Inline, so it has to carry the class's own floor as well.
-            minWidth: minWidth ? `max(13rem, ${minWidth}px)` : undefined,
+            minWidth: minWidth ? `max(16rem, ${minWidth}px)` : undefined,
           }}
           // A long list of choices scrolls in a box about the size of a native
           // select's. A menu of actions is as tall as its entries and scrolls
           // only in a window shorter than that; the placement above moves it
           // up rather than letting it run off the bottom.
-          className={`glim-card glim-overlay glim-fade z-[60] ${choices ? 'max-h-[min(24rem,calc(100dvh-1rem))]' : 'max-h-[calc(100dvh-1rem)]'}
-            min-w-[13rem] max-w-[22rem] divide-y divide-stone-border/60 overflow-y-auto py-0.5`}
+          className={`glim-menu max-w-[22rem] ${choices ? 'max-h-[min(24rem,calc(100dvh-1rem))]' : ''}`}
         >
-          {shown.map((g) => (
-            <div key={g.id} role={g.heading ? 'group' : undefined} aria-label={g.heading} className="py-1">
-              {/* In line with the labels, past the glyph gutter where there is
-                  one. The group carries the name for a screen reader. */}
-              {g.heading && (
-                <div
-                  aria-hidden
-                  className={`pe-3 ${gutter ? 'ps-[38px]' : 'ps-3'} pb-1 pt-0.5 text-meta font-medium text-stone-textMuted`}
-                >
-                  {g.heading}
-                </div>
-              )}
-              {g.items.map((item) => {
-                index++;
-                const i = index;
-                const nested = !!item.submenu;
-                const openHere = sub?.id === item.id;
-                return (
-                  <button
-                    key={item.id}
-                    ref={(el) => {
-                      itemRefs.current[i] = el;
-                    }}
-                    role={item.checked === undefined ? 'menuitem' : g.many ? 'menuitemcheckbox' : 'menuitemradio'}
-                    aria-checked={item.checked}
-                    type="button"
-                    tabIndex={-1}
-                    disabled={item.disabled}
-                    aria-haspopup={nested ? 'menu' : undefined}
-                    aria-expanded={nested ? openHere : undefined}
-                    onMouseEnter={(e) => {
-                      setActive(i);
-                      // A plain entry starts the grace timer on an open submenu.
-                      if (nested) openSub(item, e.currentTarget);
-                      else if (sub) scheduleClose();
-                    }}
-                    onClick={(e) => {
-                      if (nested) {
-                        openSub(item, e.currentTarget);
-                        return;
-                      }
-                      // Closed first, so a dialog the entry opens is not covered.
-                      onClose();
-                      item.onSelect?.();
-                    }}
-                    className={`group flex w-full items-center gap-2.5 px-3 py-1.5 text-start text-[12px]
-                      transition-colors outline-none disabled:text-off disabled:pointer-events-none
-                      ${item.checked ? 'text-stone-text' : 'text-stone-textSub'}
-                      hover:bg-accentRaised hover:text-accentContrast
-                      focus-visible:bg-accentRaised focus-visible:text-accentContrast
-                      ${openHere ? 'bg-accentRaised text-accentContrast' : ''}`}
-                  >
-                    {/* The gutter sets every glyph to 14px whatever size the
-                        caller passed, and stays on a row without an icon so
-                        the labels of one menu line up. */}
-                    {gutter && (
-                      <span className="grid h-4 w-4 shrink-0 place-items-center [&_svg]:h-3.5 [&_svg]:w-3.5">
-                        {item.icon}
-                      </span>
-                    )}
-                    <span className="min-w-0 flex-1 truncate">{item.label}</span>
-                    {item.detail && (
-                      <span className="glim-num shrink-0 text-meta text-stone-textMuted group-hover:text-accentContrast group-focus-visible:text-accentContrast group-aria-expanded:text-accentContrast">
-                        {item.detail}
-                      </span>
-                    )}
-                    {/* In the caret's place, since a choice has no submenu. */}
-                    {item.checked && (
-                      <span className="shrink-0 text-accentGlyph group-hover:text-accentContrast group-focus-visible:text-accentContrast group-aria-expanded:text-accentContrast [&_svg]:h-3 [&_svg]:w-3">
-                        <IconCheck />
-                      </span>
-                    )}
-                    {nested && (
-                      <span className="shrink-0 text-stone-textMuted group-hover:text-accentContrast group-focus-visible:text-accentContrast group-aria-expanded:text-accentContrast">
-                        <Caret rtl={rtl} />
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
+          {shown.map((g, gi) => (
+            <Fragment key={g.id}>
+              {gi > 0 && <div className="glim-menu-sep" role="separator" />}
+              {/* The group carries the heading's name for a screen reader. */}
+              <div role={g.heading ? 'group' : undefined} aria-label={g.heading} className="flex flex-none flex-col">
+                {g.heading && (
+                  <div aria-hidden className="glim-menu-head">
+                    {g.heading}
+                  </div>
+                )}
+                {g.items.map((item) => {
+                  index++;
+                  const i = index;
+                  const nested = !!item.submenu;
+                  const view = menuRowView({
+                    label: item.label,
+                    glyph: item.icon,
+                    detail: item.detail,
+                    shortcut: item.shortcut,
+                    count: item.count,
+                    checked: item.checked,
+                    radio: !g.many,
+                    sub: item.submenu && [],
+                  });
+                  return (
+                    <button
+                      key={item.id}
+                      ref={(el) => {
+                        itemRefs.current[i] = el;
+                      }}
+                      role={view.role}
+                      aria-checked={view.role === 'menuitem' ? undefined : item.checked}
+                      type="button"
+                      tabIndex={-1}
+                      disabled={item.disabled}
+                      aria-haspopup={nested ? 'menu' : undefined}
+                      aria-expanded={nested ? sub?.id === item.id : undefined}
+                      onMouseEnter={(e) => {
+                        setActive(i);
+                        // A plain entry starts the grace timer on an open submenu.
+                        if (nested) openSub(item, e.currentTarget, false);
+                        else if (sub) scheduleClose();
+                      }}
+                      onClick={(e) => {
+                        if (nested) {
+                          openSub(item, e.currentTarget, true);
+                          return;
+                        }
+                        if (view.staysOpen) {
+                          item.onSelect?.();
+                          return;
+                        }
+                        // Closed first, so a dialog the entry opens is not covered.
+                        onClose();
+                        item.onSelect?.();
+                      }}
+                      className={view.current ? 'glim-menu-item glim-menu-item--current' : 'glim-menu-item'}
+                    >
+                      {view.lead === 'box' ? (
+                        <span className="glim-checkbox-box" aria-hidden>
+                          <IconCheck tight />
+                        </span>
+                      ) : (
+                        gutter && (
+                          <span className="glim-menu-glyph" aria-hidden>
+                            {item.icon}
+                          </span>
+                        )
+                      )}
+                      <span className="glim-menu-label">{item.label}</span>
+                      {view.detail && <span className="glim-menu-detail">{item.detail}</span>}
+                      {view.end === 'submenu' && (
+                        <span className="glim-menu-end glim-menu-caret" aria-hidden>
+                          <IconExpand tight />
+                        </span>
+                      )}
+                      {view.end === 'tick' && (
+                        <span className="glim-menu-end glim-menu-tick" aria-hidden>
+                          <IconCheck tight width={14} height={14} />
+                        </span>
+                      )}
+                      {view.end === 'shortcut' && <kbd className="glim-kbd glim-menu-end">{item.shortcut}</kbd>}
+                      {view.end === 'count' && <span className="glim-menu-end glim-menu-count glim-num">{item.count}</span>}
+                    </button>
+                  );
+                })}
+              </div>
+            </Fragment>
           ))}
         </div>,
         document.body,
       )}
 
-      {sub && (
+      {sub && subItem?.submenu && (
         <Panel
-          key={sub.id}
+          // A submenu the pointer opened takes the focus once a key asks for it.
+          key={`${sub.id}:${sub.focus}`}
           spot={sub.spot}
-          groups={sub.groups}
-          label={sub.label}
+          groups={subItem.submenu}
+          label={subItem.label}
+          holdFocus={!sub.focus}
           onClose={onClose}
           onDismiss={() => closeSub(true)}
           onPointerIn={pointerIn}

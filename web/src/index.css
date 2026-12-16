@@ -7778,6 +7778,7 @@ a.glim-version-license {
   .glim-menu-head-edit:focus-visible,
   .glim-tree-row:focus-visible,
   .glim-list-row:focus-visible { outline-offset: -2px; }
+  .glim-menu[data-pointer] :focus-visible { outline: none; }
   .glim-input:focus-visible,
   .glim-num-field:focus-visible,
   .glim-glyph-field-input:focus-visible { outline: none; }
@@ -8396,8 +8397,10 @@ a.glim-version-license {
   .glim-window--large {
     max-width: 45rem;
   }
-  /* GlimStone's own context menu, which a list row's More button opens. It
-     sits on the body, above the windows and below toasts and bubbles. */
+  /* The context menu and the menus of the bar (ContextMenu, MenuBar). Both sit
+     on the body, so no card or scroll box clips them, and a submenu is a menu
+     of its own beside its row: inside the first one, that menu's scrolling
+     would cut it off. Above windows, below toasts and bubbles. */
   .glim-menu {
     position: fixed;
     z-index: var(--z-menu);
@@ -8410,31 +8413,6 @@ a.glim-version-license {
     border-radius: var(--radius-card);
     background-color: var(--surface-overlay);
     box-shadow: var(--elevation-float), var(--hairline);
-  }
-  /* The row the pointer or the keys reach fills with the accent, so it reads
-     as the one a click takes. A menu the pointer opened carries data-pointer
-     until a key is pressed in it, so the first row it focused stays unlit. */
-  .glim-menu-item:not(:disabled):is(:hover, [aria-expanded="true"]),
-  .glim-menu:not([data-pointer]) .glim-menu-item:not(:disabled):focus-visible {
-    background-color: var(--accent-raised);
-    color: var(--accent-contrast);
-  }
-  .glim-menu-item--current { background-color: var(--accent-soft); }
-  .glim-menu-item--current > .glim-menu-glyph { color: var(--accent-glyph); }
-  /* On a lit row every mark takes the fill's ink, and a ticked box turns
-     over, ink for its ground and the accent for its tick, so it does not
-     vanish into the fill. */
-  :is(.glim-menu-item:not(:disabled):is(:hover, [aria-expanded="true"]), .glim-menu:not([data-pointer]) .glim-menu-item:not(:disabled):focus-visible, .glim-select-content--menu .glim-menu-item[data-highlighted]:not([data-disabled]))
-    :is(.glim-menu-glyph, .glim-menu-tick, .glim-menu-count, .glim-menu-caret, [data-search]) { color: inherit; }
-  :is(.glim-menu-item:not(:disabled):is(:hover, [aria-expanded="true"]), .glim-menu:not([data-pointer]) .glim-menu-item:not(:disabled):focus-visible)[aria-checked="true"] > .glim-checkbox-box {
-    background-color: var(--accent-contrast);
-    color: var(--accent-raised);
-  }
-  .glim-menu-sep {
-    flex: none;
-    height: 1px;
-    margin: var(--space-2) var(--space-3);
-    background-color: color-mix(in srgb, var(--stone-text) 9%, transparent);
   }
   .glim-menu-item {
     display: flex;
@@ -8449,10 +8427,27 @@ a.glim-version-license {
     white-space: nowrap;
     cursor: pointer;
   }
+  /* The row the pointer or the keys reach fills with the accent, so it reads
+     as the one a click takes, the same in every menu and every app. The raised
+     step is the accent itself unless the accent sits within a hair of the
+     menu's ground. A menu the pointer opened carries data-pointer until a key
+     is pressed in it, so the first row it focused stays unlit
+     (focusFirstMenuRow). */
+  .glim-menu-item:not(:disabled):is(:hover, [aria-expanded="true"]),
+  .glim-menu:not([data-pointer]) .glim-menu-item:not(:disabled):focus-visible {
+    background-color: var(--accent-raised);
+    color: var(--accent-contrast);
+  }
   .glim-menu-item:disabled {
     color: color-mix(in oklab, var(--stone-text) 38%, transparent);
     cursor: default;
   }
+  /* The current choice of a radio group, washed rather than filled, since the
+     tick at its end already says which. */
+  .glim-menu-item--current { background-color: var(--accent-soft); }
+  /* Also the empty room of a row without a glyph, so every label starts at one
+     edge. The glyph rests grey, takes the accent on the current choice and the
+     fill's ink when its row is lit (rule 21). */
   .glim-menu-glyph {
     display: inline-grid;
     flex: none;
@@ -8460,12 +8455,17 @@ a.glim-version-license {
     height: var(--glyph-m);
     color: var(--stone-text-muted);
   }
-  .glim-menu-item:disabled > .glim-menu-glyph {
-    color: inherit;
-  }
+  .glim-menu-item--current > .glim-menu-glyph { color: var(--accent-glyph); }
+  .glim-menu-item:disabled > .glim-menu-glyph { color: inherit; }
   .glim-menu-glyph > svg {
     width: 100%;
     height: 100%;
+  }
+  .glim-menu-dot {
+    flex: none;
+    width: 0.95rem;
+    height: 0.95rem;
+    border-radius: var(--radius-pill);
   }
   .glim-menu-label {
     flex: 1 1 auto;
@@ -8479,19 +8479,45 @@ a.glim-version-license {
     align-items: center;
     margin-inline-start: auto;
   }
-  .glim-menu-tick {
-    color: var(--accent-glyph);
+  /* A detail is a quiet value, so it takes the label's room only once the label has its own. */
+  .glim-menu-detail {
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 50%;
+    overflow: hidden;
+    padding-inline-start: var(--space-9);
+    font-size: var(--text-meta);
+    color: var(--stone-text-muted);
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
-  .glim-menu-caret {
+  .glim-menu-tick { color: var(--accent-glyph); }
+  .glim-menu-count {
+    padding-inline-start: var(--space-9);
+    font-size: var(--text-meta);
     color: var(--stone-text-muted);
   }
+  .glim-menu-caret { color: var(--stone-text-muted); }
   .glim-menu-caret svg {
     width: 0.7rem;
     height: 0.7rem;
     rotate: -90deg;
   }
-  .glim-menu-caret:dir(rtl) svg {
-    rotate: 90deg;
+  .glim-menu-caret:dir(rtl) svg { rotate: 90deg; }
+  /* On a lit row every mark takes the fill's ink, and a ticked box turns
+     over, ink for its ground and the accent for its tick, so it does not
+     vanish into the fill. */
+  :is(.glim-menu-item:not(:disabled):is(:hover, [aria-expanded="true"]), .glim-menu:not([data-pointer]) .glim-menu-item:not(:disabled):focus-visible, .glim-select-content--menu .glim-menu-item[data-highlighted]:not([data-disabled]))
+    :is(.glim-menu-glyph, .glim-menu-tick, .glim-menu-count, .glim-menu-detail, .glim-menu-caret, [data-search]) { color: inherit; }
+  :is(.glim-menu-item:not(:disabled):is(:hover, [aria-expanded="true"]), .glim-menu:not([data-pointer]) .glim-menu-item:not(:disabled):focus-visible)[aria-checked="true"] > .glim-checkbox-box {
+    background-color: var(--accent-contrast);
+    color: var(--accent-raised);
+  }
+  .glim-menu-sep {
+    flex: none;
+    height: 1px;
+    margin: var(--space-2) var(--space-3);
+    background-color: color-mix(in srgb, var(--stone-text) 9%, transparent);
   }
   .glim-menu-head {
     display: flex;
@@ -8504,6 +8530,55 @@ a.glim-version-license {
     letter-spacing: 0.14em;
     text-transform: uppercase;
     color: var(--stone-text-muted);
+  }
+  .glim-menu-head-edit {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 1.6rem;
+    height: 1.6rem;
+    margin-inline-start: auto;
+    border-radius: var(--radius-control);
+    color: var(--accent-glyph);
+    cursor: pointer;
+  }
+  .glim-menu-head-edit:hover,
+  .glim-menu:not([data-pointer]) .glim-menu-head-edit:focus-visible { background-color: var(--hover); }
+  .glim-menu-head-edit svg {
+    width: 0.85rem;
+    height: 0.85rem;
+  }
+  /* A key cap (Kbd), in the app's own type rather than the browser's monospace. */
+  .glim-kbd {
+    display: inline-grid;
+    place-items: center;
+    height: 1.2rem;
+    padding-inline: var(--space-3);
+    border-radius: var(--radius-control);
+    background-color: var(--stone-surface3);
+    font-family: inherit;
+    font-size: var(--text-meta);
+    color: var(--stone-text-sub);
+    white-space: nowrap;
+  }
+  /* The box of a row that switches on and off (a checkbox item of a menu). */
+  .glim-checkbox-box {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 1.125rem;
+    height: 1.125rem;
+    border-radius: min(var(--radius-control), 5px);
+    background-color: color-mix(in srgb, var(--stone-surface3) 60%, transparent);
+    color: transparent;
+  }
+  .glim-checkbox-box > svg {
+    width: 0.75rem;
+    height: 0.75rem;
+  }
+  [aria-checked="true"] > .glim-checkbox-box {
+    background-color: var(--accent);
+    color: var(--accent-contrast);
   }
   :where(.glim-pill) {
     background-color: var(--pill-ground, var(--stone-surface2));
@@ -8727,6 +8802,19 @@ a.glim-version-license {
       background-color: Highlight;
       color: HighlightText;
     }
+    .glim-checkbox-box {
+      forced-color-adjust: none;
+      border: 1px solid ButtonText;
+      background-color: ButtonFace;
+      color: ButtonText;
+    }
+    .glim-checkbox-box > svg { visibility: hidden; }
+    [aria-checked="true"] > .glim-checkbox-box {
+      border-color: Highlight;
+      background-color: Highlight;
+      color: HighlightText;
+    }
+    [aria-checked="true"] > .glim-checkbox-box > svg { visibility: visible; }
   }
 }
 @layer components {
