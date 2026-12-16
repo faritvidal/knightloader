@@ -1160,7 +1160,9 @@ function taskMenuGroups({
       detail: waitingIds.length < chosen.length ? String(waitingIds.length) : undefined,
       onSelect: guard(async () => ok(await restartTasks(waitingIds, base))),
     });
-  if (some((x) => x.status === 'done' || x.status === 'error'))
+  // A link stuck in any state can be started over; the server leaves the
+  // collector's links out.
+  if (some((x) => x.status !== 'collected'))
     transport.items.push({
       id: 'restart',
       label: t('task.restart'),

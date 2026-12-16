@@ -903,3 +903,24 @@ func (a *App) AbortExtraction(jobID string) error {
 		return fmt.Errorf("%s has already finished unpacking", j.Name)
 	}
 }
+
+// cancelUnpackLocked calls off the unpacking of taskID's archive. A running job
+// is settled by its worker, which removes its half-written output; a waiting
+// one is settled here and returned for the caller to broadcast. Caller holds
+// a.mu.
+func (a *App) cancelUnpackLocked(taskID string) (settled []ExtractJob) {
+	for _, j := range a.unpackLocked().jobs {
+		if j.TaskID != taskID {
+			continue
+		}
+		switch j.Status {
+		case ExtractRunning:
+			j.cancel()
+		case ExtractQueued:
+			j.Status = ExtractCancelled
+			j.EndedAt = time.Now()
+			settled = append(settled, j.ExtractJob)
+		}
+	}
+	return settled
+}

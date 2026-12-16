@@ -100,7 +100,7 @@ func registerTasks(reg *Registry, a *app.App) {
 	// to re-prove that twenty-one links are still dead. The values are
 	// core.Reason's, the empty string included, so the unclassified failures
 	// stay reachable as a group.
-	reg.Add(http.MethodPost, "/api/tasks/restart", "re-run finished or failed tasks from scratch (no ids = all errored); reasons narrows it to those causes",
+	reg.Add(http.MethodPost, "/api/tasks/restart", "re-run tasks from scratch, whatever their state (no ids = all errored); reasons narrows it to those causes",
 		func(w http.ResponseWriter, r *http.Request) {
 			var body struct {
 				Ids     []string      `json:"ids"`
