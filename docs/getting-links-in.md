@@ -1124,6 +1124,13 @@ else works as for ddownload.
 | Florenfile | `florenfile.com`, `lafile.com` | The site sits behind Cloudflare's browser check. The second form counts down ninety seconds and asks for an hCaptcha. A free download uses one connection without resume, a premium one up to four. |
 | WayShare | `wayshare.cc` | The site sits behind Cloudflare's browser check. Most files are videos kept for premium accounts, which wait for a premium login or a debrid service. One connection, free or premium. |
 | Daofile | `daofile.com`, `dsht.link` | The site sits behind Cloudflare's browser check. Most files are kept for premium accounts, which wait for a premium login or a debrid service. One connection, free or premium, and a free download cannot resume. |
+| ASFile.AL | `asfile.al` | The file page counts down a minute and asks for a reCAPTCHA straight away. Without premium the site hands out files up to 999 MB, and a bigger one waits for a premium login or a debrid service. A free download uses one connection, a premium one up to ten. |
+| CloudGhost | `cloudghost.net` | The file page shows no size, so the link collector shows the name only. No captcha and no countdown on the free download. A file over the free size limit waits for a premium login or a debrid service. |
+| DownloadAni.me | `downloadani.me` | The second form counts down three minutes and asks for an hCaptcha. A free download uses one connection without resume. |
+| DownloadWella | `downloadwella.com` | The file page holds the second form straight away, with no captcha and no countdown. |
+| DUpload | `dupload.net` | The file page holds the second form straight away, with no captcha and no countdown. A free download uses one connection. |
+| EZVN | `ezvn.net` | The file page shows no size, so the link collector shows the name only. The second form counts down a minute and asks for a Turnstile captcha. Files over 200 MB, and many smaller ones, are kept for premium accounts and wait for a premium login or a debrid service. |
+| Fast Down | `down.fast-down.com` | The second form counts down half a minute and asks for a Turnstile captcha. A free download uses one connection, a premium one as many as the settings allow. |
 | Uplod.ir | `uplod.ir` | The file page counts down ten seconds straight away, without a captcha. One connection, free or premium. |
 | UpZur | `upzur.com` | No captcha and no countdown on the free download, which uses one connection. |
 | WetaFiles | `wetafiles.com` | No captcha and no countdown on the free download, which uses one connection. The file page shows no size and cuts a long name short, so the link collector names a file only when its name fits. |

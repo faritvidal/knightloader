@@ -80,6 +80,16 @@
       "captcha": true
     },
     {
+      "id": "asfile",
+      "name": "ASFile.AL",
+      "package": "xfs",
+      "domains": [
+        "asfile.al"
+      ],
+      "login": true,
+      "captcha": true
+    },
+    {
       "id": "bigwarp",
       "name": "BigWarp",
       "package": "xfs",
@@ -184,6 +194,16 @@
       "package": "xfs",
       "domains": [
         "cloubix.com"
+      ],
+      "login": true,
+      "captcha": true
+    },
+    {
+      "id": "cloudghost",
+      "name": "CloudGhost",
+      "package": "xfs",
+      "domains": [
+        "cloudghost.net"
       ],
       "login": true,
       "captcha": true
@@ -341,6 +361,26 @@
       "captcha": true
     },
     {
+      "id": "downloadani",
+      "name": "DownloadAni.me",
+      "package": "xfs",
+      "domains": [
+        "downloadani.me"
+      ],
+      "login": true,
+      "captcha": true
+    },
+    {
+      "id": "downloadwella",
+      "name": "DownloadWella",
+      "package": "xfs",
+      "domains": [
+        "downloadwella.com"
+      ],
+      "login": true,
+      "captcha": true
+    },
+    {
       "id": "downup",
       "name": "DownUp",
       "package": "xfs",
@@ -362,6 +402,16 @@
       ],
       "login": false,
       "captcha": false
+    },
+    {
+      "id": "dupload",
+      "name": "DUpload",
+      "package": "xfs",
+      "domains": [
+        "dupload.net"
+      ],
+      "login": true,
+      "captcha": true
     },
     {
       "id": "elitefile",
@@ -395,11 +445,31 @@
       "captcha": true
     },
     {
+      "id": "ezvn",
+      "name": "EZVN",
+      "package": "xfs",
+      "domains": [
+        "ezvn.net"
+      ],
+      "login": true,
+      "captcha": true
+    },
+    {
       "id": "fastbit",
       "name": "FastBit",
       "package": "xfs",
       "domains": [
         "fastbit.cc"
+      ],
+      "login": true,
+      "captcha": true
+    },
+    {
+      "id": "fastdown",
+      "name": "Fast Down",
+      "package": "xfs",
+      "domains": [
+        "down.fast-down.com"
       ],
       "login": true,
       "captcha": true
