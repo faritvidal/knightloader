@@ -15,7 +15,6 @@ cdn.web-dl.eu.org	sends to another site (india.indexbd-in-xyz.workers.dev)
 chocolatebjs.com	sends to another site (agecheck.pervcity.com)
 clickndownload.xyz	parked or for sale
 clicknplay.to	abandoned (nothing new since 2019, sign-up closed)
-cloudghost.net	abandoned (not one file to be found, sign-up leads to the login only)
 cloudhunger.com	parked or for sale
 darkibox.com	sends to another site (hydracker.com)
 depositfiles.com	abandoned (every file link reports the file is gone)
@@ -23,7 +22,6 @@ desiupload.co	server behind the proxy is down (HTTP 526)
 dfiles.com	abandoned (every file link reports the file is gone)
 dj1234.com	sends to another site (www.djuu.com)
 douploads.net	sends to another site (l2kimi.com)
-downloadani.me	abandoned (every file link reports the file is gone)
 drop.download	server behind the proxy is down (HTTP 502)
 dropapk.to	server behind the proxy is down (HTTP 503)
 dufile.com	parked or for sale (www.dufile.com)
@@ -32,7 +30,6 @@ earn4files.com	parked or for sale (ww38.earn4files.com)
 easybytez.com	no answer within 10 s
 easybytez.eu	no DNS entry
 easybytez.me	no DNS entry
-ezvn.net	abandoned (every file link ends on an error page)
 fastclick.to	web host's default or suspended page
 faststore.org	parked or for sale (www.atom.com)
 fastupload.io	parked or for sale (forsale.dynadot.com)
