@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>Download {{.Name}}</title>
+</head>
+<body>
+{{if .SignedIn}}<a href="/?op=logout">Logout</a>
+{{end}}   <div id="container">
+   <section class="download-upgrade-page">
+	<div class="download-upgrade-card">
+		<div class="download-file-summary">
+			<div class="download-file-icon"><span class="glyphicon glyphicon-file"></span></div>
+			<div>
+				<h1>{{.Name}}</h1>
+				<p><span class="glyphicon glyphicon-hdd"></span> {{.Size}}</p>
+			</div>
+		</div>
+		<form method="POST" action="">
+			<input type="hidden" name="op" value="download1">
+			<input type="hidden" name="usr_login" value="">
+			<input type="hidden" name="id" value="{{.ID}}">
+			<input type="hidden" name="fname" value="{{.Name}}">
+			<input type="hidden" name="referer" value="">
+			<input type="submit" name="method_free" value="Free Download">
+		</form>
+	</div>
+   </section>
+   </div>
+</body>
+</html>
