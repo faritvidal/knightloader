@@ -2,7 +2,6 @@ package app
 
 import (
 	"github.com/junkerderprovinz/knightloader/internal/resolver/alfafile"
-	"github.com/junkerderprovinz/knightloader/internal/resolver/depositfiles"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/extmatrix"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/filefactory"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/filer"
@@ -42,8 +41,8 @@ var hosterLinks = func() []func(string) (string, bool) {
 		onefichier.Normalize, rapidgator.Normalize, nitroflare.Normalize, filer.Normalize,
 		gofile.Normalize, pixeldrain.Normalize, mediafire.Normalize, workupload.Normalize,
 		krakenfiles.Normalize, extmatrix.Normalize, vikingfile.Normalize, gigapeta.Normalize,
-		upstore.Normalize, webshare.Normalize, alfafile.Normalize, depositfiles.Normalize,
-		icerbox.Normalize, yandexdisk.Normalize, filefactory.Normalize, jumploads.Normalize,
+		upstore.Normalize, webshare.Normalize, alfafile.Normalize, icerbox.Normalize,
+		yandexdisk.Normalize, filefactory.Normalize, jumploads.Normalize,
 		mixdrop.Normalize, streamtape.Normalize, sendspace.Normalize, icloud.Normalize, kvs.Normalize,
 		megaLink,
 	}

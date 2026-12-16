@@ -92,9 +92,9 @@ func TestAYandexDiskFolderOpensIntoItsFilesOnTheOwnClientAheadOfJD(t *testing.T)
 	}
 }
 
-func TestTheNewHosterLoginsStayWithKnightLoaderUnderEveryDomain(t *testing.T) {
+func TestTheNewHosterLoginsStayWithKnightLoader(t *testing.T) {
 	var curated filehost.List
-	for _, host := range []string{"webshare.cz", "alfafile.net", "dfiles.com", "depositfiles.com", "depositfiles.org", "dfiles.eu", "icerbox.com"} {
+	for _, host := range []string{"webshare.cz", "alfafile.net", "icerbox.com"} {
 		if !ownLogin(host) {
 			t.Errorf("a login for %s goes to JD", host)
 		}

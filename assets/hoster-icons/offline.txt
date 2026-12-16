@@ -14,18 +14,25 @@ catshare.net	parked or for sale
 cdn.web-dl.eu.org	sends to another site (india.indexbd-in-xyz.workers.dev)
 chocolatebjs.com	sends to another site (agecheck.pervcity.com)
 clickndownload.xyz	parked or for sale
+clicknplay.to	abandoned (nothing new since 2019, sign-up closed)
+cloudghost.net	abandoned (not one file to be found, sign-up leads to the login only)
 cloudhunger.com	parked or for sale
 darkibox.com	sends to another site (hydracker.com)
+depositfiles.com	abandoned (every file link reports the file is gone)
 desiupload.co	server behind the proxy is down (HTTP 526)
+dfiles.com	abandoned (every file link reports the file is gone)
 dj1234.com	sends to another site (www.djuu.com)
 douploads.net	sends to another site (l2kimi.com)
+downloadani.me	abandoned (every file link reports the file is gone)
 drop.download	server behind the proxy is down (HTTP 502)
 dropapk.to	server behind the proxy is down (HTTP 503)
 dufile.com	parked or for sale (www.dufile.com)
+dz4up.com	abandoned (every file link ends on an error or ad page)
 earn4files.com	parked or for sale (ww38.earn4files.com)
 easybytez.com	no answer within 10 s
 easybytez.eu	no DNS entry
 easybytez.me	no DNS entry
+ezvn.net	abandoned (every file link ends on an error page)
 fastclick.to	web host's default or suspended page
 faststore.org	parked or for sale (www.atom.com)
 fastupload.io	parked or for sale (forsale.dynadot.com)
@@ -43,6 +50,7 @@ filepress.live	sends to another site (survey-twist.com)
 filepress.shop	sends to another site (l2kimi.com)
 filepress.today	sends to another site (l2kimi.com)
 filerio.com	parked or for sale
+filezog.com	abandoned (every file link reports the file was removed)
 fireget.com	no answer within 10 s
 flashbit.cc	server behind the proxy is down (HTTP 522)
 flashx.bz	no DNS entry
@@ -71,6 +79,7 @@ mexa.sh	server behind the proxy is down (HTTP 523)
 mexashare.com	server behind the proxy is down (HTTP 523)
 milehighmedia.com	sends to another site (www.adultmobile.com)
 mixshared.com	web host's default or suspended page
+mundofile.info	abandoned (every file link reports the file was removed)
 nelion.me	no answer within 10 s
 netnaijafiles.xyz	no DNS entry
 ninjastream.to	parked or for sale (ww38.ninjastream.to)
@@ -78,6 +87,7 @@ nowvideo.club	no DNS entry
 nowvideo.pw	no DNS entry
 oboom.com	server behind the proxy is down (HTTP 522)
 oraloverdose.com	sends to another site (agecheck.pervcity.com)
+pubg-file.si	abandoned (every file page asks for a login, and sign-up is closed)
 rapidu.net	server behind the proxy is down (HTTP 522)
 redbunker.net	no answer within 10 s
 robofile.net	server behind the proxy is down (HTTP 525)
@@ -133,6 +143,7 @@ vivo.st	no DNS entry
 vivo.sx	no DNS entry
 voyeur.takefile.link	no DNS entry
 vudeo.ws	parked or for sale (ww17.vudeo.ws)
+world-files.com	abandoned (nothing new since 2018, most file links are gone)
 worldbytez.com	no DNS entry
 worldbytez.net	parked or for sale
 worldbytez.xyz	no DNS entry

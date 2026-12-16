@@ -96,8 +96,6 @@ var canonical = map[string]string{
 	"downup.space": "downup.me",
 	"dwp.la":       "downup.me",
 
-	"elephantafiles.com": "cloudghost.net",
-
 	"mega4upload.com": "mega4upload.net",
 	"mega4up.org":     "mega4upload.net",
 	"mega4up.com":     "mega4upload.net",
@@ -386,10 +384,6 @@ var canonical = map[string]string{
 	"upsto.re":   "upstore.net",
 	"mfi.re":     "mediafire.com",
 
-	"depositfiles.com": "dfiles.com",
-	"depositfiles.org": "dfiles.com",
-	"dfiles.eu":        "dfiles.com",
-
 	"disk.yandex.ru":  "disk.yandex.net",
 	"disk.yandex.com": "disk.yandex.net",
 	"yadi.sk":         "disk.yandex.net",
@@ -408,10 +402,6 @@ var canonical = map[string]string{
 
 	"asdfiles.com":      "asdocs.net",
 	"cyberfile.su":      "cyberfile.me",
-	"dz4up1.com":        "dz4up.com",
-	"speed4up.com":      "dz4up.com",
-	"speed4up.net":      "dz4up.com",
-	"iceyfile.net":      "iceyfile.com",
 	"thotdrive.com":     "imgporn.to",
 	"loadedfiles.org":   "loadedfiles.net",
 	"loadedfiles.st":    "loadedfiles.net",
