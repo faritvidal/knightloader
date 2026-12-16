@@ -303,6 +303,8 @@ func TestEveryDebridServiceKnightLoaderHasIsRecognised(t *testing.T) {
 		"comprarpremium.com", "cooldebrid.com", "dailyleech.com", "debriditalia.com", "deepbrid.com",
 		"dropx.to", "esoubory.cz", "fakirdebrid.net", "get24.org", "high-way.me", "mega-debrid.eu",
 		"multiup.io", "mydebrid.com", "neodebrid.com", "proleech.link", "premium.rpnet.biz", "zevera.com",
+		"rapideo.net", "nopremium.pl", "twojlimit.pl", "tb7.pl", "xt7.pl", "gb7.pl", "pliko.pl",
+		"rapidb.it", "rapids.pl", "zapisz.se",
 		"linksvip.net", "opdeb.com", "prembox.com", "premium.to", "simply-premium.com", "storage-portal.com",
 		"uploadedpremiumlink.net",
 	} {

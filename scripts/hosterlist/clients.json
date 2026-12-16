@@ -2174,6 +2174,13 @@
       "kind": "apiKey"
     },
     {
+      "id": "gb7",
+      "name": "gb7.pl",
+      "site": "gb7.pl",
+      "url": "https://gb7.pl/",
+      "kind": "usernamePassword"
+    },
+    {
       "id": "linksvip",
       "name": "LinksVIP",
       "site": "linksvip.net",
@@ -2225,6 +2232,20 @@
       "userAs": "email"
     },
     {
+      "id": "nopremium",
+      "name": "NoPremium",
+      "site": "nopremium.pl",
+      "url": "https://www.nopremium.pl/",
+      "kind": "usernamePassword"
+    },
+    {
+      "id": "pliko",
+      "name": "pliko.pl",
+      "site": "pliko.pl",
+      "url": "https://pliko.pl/",
+      "kind": "usernamePassword"
+    },
+    {
       "id": "opdeb",
       "name": "Opdeb",
       "site": "opdeb.com",
@@ -2257,6 +2278,28 @@
       "passAs": "apiKey"
     },
     {
+      "id": "rapidb",
+      "name": "Rapidb.it",
+      "site": "rapidb.it",
+      "url": "https://rapidb.it/",
+      "kind": "usernamePassword",
+      "userAs": "email"
+    },
+    {
+      "id": "rapideo",
+      "name": "Rapideo",
+      "site": "rapideo.net",
+      "url": "https://www.rapideo.net/",
+      "kind": "usernamePassword"
+    },
+    {
+      "id": "rapids",
+      "name": "Rapids.pl",
+      "site": "rapids.pl",
+      "url": "https://rapids.pl/",
+      "kind": "usernamePassword"
+    },
+    {
       "id": "rpnet",
       "name": "RPNet",
       "site": "premium.rpnet.biz",
@@ -2264,6 +2307,34 @@
       "kind": "usernamePassword",
       "userAs": "customerId",
       "passAs": "apiKey"
+    },
+    {
+      "id": "tb7",
+      "name": "tb7.pl",
+      "site": "tb7.pl",
+      "url": "https://tb7.pl/",
+      "kind": "usernamePassword"
+    },
+    {
+      "id": "twojlimit",
+      "name": "TwojLimit",
+      "site": "twojlimit.pl",
+      "url": "https://www.twojlimit.pl/",
+      "kind": "usernamePassword"
+    },
+    {
+      "id": "xt7",
+      "name": "xt7.pl",
+      "site": "xt7.pl",
+      "url": "https://xt7.pl/",
+      "kind": "usernamePassword"
+    },
+    {
+      "id": "zapisz",
+      "name": "Zapisz.se",
+      "site": "zapisz.se",
+      "url": "https://zapisz.se/",
+      "kind": "apiKey"
     },
     {
       "id": "simplypremium",

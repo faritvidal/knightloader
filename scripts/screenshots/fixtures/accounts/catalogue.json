@@ -137,6 +137,13 @@
     "whereUrl": "https://fakirdebrid.net/api/login.php"
   },
   {
+    "id": "gb7",
+    "label": "gb7.pl",
+    "kind": "usernamePassword",
+    "group": "debrid",
+    "whereUrl": "https://gb7.pl/login"
+  },
+  {
     "id": "linksvip",
     "label": "LinksVIP",
     "kind": "usernamePassword",
@@ -188,6 +195,20 @@
     "userLabel": "email"
   },
   {
+    "id": "nopremium",
+    "label": "NoPremium",
+    "kind": "usernamePassword",
+    "group": "debrid",
+    "whereUrl": "https://www.nopremium.pl/login"
+  },
+  {
+    "id": "pliko",
+    "label": "pliko.pl",
+    "kind": "usernamePassword",
+    "group": "debrid",
+    "whereUrl": "https://pliko.pl/login.html"
+  },
+  {
     "id": "opdeb",
     "label": "Opdeb",
     "kind": "apiKey",
@@ -220,6 +241,28 @@
     "passLabel": "apiKey"
   },
   {
+    "id": "rapidb",
+    "label": "Rapidb.it",
+    "kind": "usernamePassword",
+    "group": "debrid",
+    "whereUrl": "https://rapidb.it/login",
+    "userLabel": "email"
+  },
+  {
+    "id": "rapideo",
+    "label": "Rapideo",
+    "kind": "usernamePassword",
+    "group": "debrid",
+    "whereUrl": "https://www.rapideo.net/"
+  },
+  {
+    "id": "rapids",
+    "label": "Rapids.pl",
+    "kind": "usernamePassword",
+    "group": "debrid",
+    "whereUrl": "https://rapids.pl/"
+  },
+  {
     "id": "rpnet",
     "label": "RPNet",
     "kind": "usernamePassword",
@@ -227,6 +270,34 @@
     "whereUrl": "https://premium.rpnet.biz/account",
     "userLabel": "customerId",
     "passLabel": "apiKey"
+  },
+  {
+    "id": "tb7",
+    "label": "tb7.pl",
+    "kind": "usernamePassword",
+    "group": "debrid",
+    "whereUrl": "https://tb7.pl/login"
+  },
+  {
+    "id": "twojlimit",
+    "label": "TwojLimit",
+    "kind": "usernamePassword",
+    "group": "debrid",
+    "whereUrl": "https://www.twojlimit.pl/"
+  },
+  {
+    "id": "xt7",
+    "label": "xt7.pl",
+    "kind": "usernamePassword",
+    "group": "debrid",
+    "whereUrl": "https://xt7.pl/login"
+  },
+  {
+    "id": "zapisz",
+    "label": "Zapisz.se",
+    "kind": "apiKey",
+    "group": "debrid",
+    "whereUrl": "https://zapisz.se/profile/api"
   },
   {
     "id": "simplypremium",
