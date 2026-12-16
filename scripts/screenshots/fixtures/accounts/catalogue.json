@@ -127,6 +127,13 @@
     "userLabel": "email"
   },
   {
+    "id": "opdeb",
+    "label": "Opdeb",
+    "kind": "apiKey",
+    "group": "debrid",
+    "whereUrl": "https://opdeb.com/api"
+  },
+  {
     "id": "proleech",
     "label": "ProLeech",
     "kind": "usernamePassword",
