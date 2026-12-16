@@ -2278,6 +2278,13 @@
       "kind": "usernamePassword"
     },
     {
+      "id": "zapisz",
+      "name": "Zapisz.se",
+      "site": "zapisz.se",
+      "url": "https://zapisz.se/",
+      "kind": "apiKey"
+    },
+    {
       "id": "zevera",
       "name": "Zevera",
       "site": "zevera.com",

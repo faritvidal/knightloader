@@ -64,6 +64,7 @@ var debridHosts = map[string]string{
 	"tb7.pl":            "tb7",
 	"twojlimit.pl":      "twojlimit",
 	"xt7.pl":            "xt7",
+	"zapisz.se":         "zapisz",
 	"zevera.com":        "zevera",
 }
 
@@ -78,6 +79,7 @@ var debridKeys = map[string]debridKey{
 	"cooldebrid":  {key: regexp.MustCompile(`^[a-zA-Z0-9]{40}$`)},
 	"deepbrid":    {key: regexp.MustCompile(`^[a-f0-9]{64}$`)},
 	"fakirdebrid": {key: regexp.MustCompile(`^[a-f0-9]{20,}$`)},
+	"zapisz":      {key: regexp.MustCompile(`^za_[a-f0-9]{64}$`)},
 }
 
 var debridLogins = map[string]debridLogin{

@@ -209,6 +209,13 @@
     "whereUrl": "https://xt7.pl/login"
   },
   {
+    "id": "zapisz",
+    "label": "Zapisz.se",
+    "kind": "apiKey",
+    "group": "debrid",
+    "whereUrl": "https://zapisz.se/profile/api"
+  },
+  {
     "id": "zevera",
     "label": "Zevera",
     "kind": "apiKey",

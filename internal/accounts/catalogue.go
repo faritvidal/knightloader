@@ -102,6 +102,7 @@ var Catalogue = []Service{
 	{ID: "tb7", Label: "tb7.pl", Kind: KindUsernamePassword, Group: GroupDebrid, WhereURL: "https://tb7.pl/login"},
 	{ID: "twojlimit", Label: "TwojLimit", Kind: KindUsernamePassword, Group: GroupDebrid, WhereURL: "https://www.twojlimit.pl/"},
 	{ID: "xt7", Label: "xt7.pl", Kind: KindUsernamePassword, Group: GroupDebrid, WhereURL: "https://xt7.pl/login"},
+	{ID: "zapisz", Label: "Zapisz.se", Kind: KindAPIKey, Group: GroupDebrid, WhereURL: "https://zapisz.se/profile/api"},
 	{ID: "zevera", Label: "Zevera", Kind: KindAPIKey, Group: GroupDebrid, WhereURL: "https://www.zevera.com/account"},
 	{ID: "2captcha", Label: "2Captcha", Kind: KindAPIKey, Group: GroupCaptchaSolver, WhereURL: "https://2captcha.com/enterpage"},
 	{ID: "anticaptcha", Label: "Anti-Captcha", Kind: KindAPIKey, Group: GroupCaptchaSolver, WhereURL: "https://anti-captcha.com/clients/settings/apisetup"},

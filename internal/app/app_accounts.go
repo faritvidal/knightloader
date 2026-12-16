@@ -450,6 +450,7 @@ var debridServices = []struct {
 	{"tb7", 43, byLogin(func(u, p string) debrid.Service { return debrid.NewTb7(u, p) })},
 	{"twojlimit", 43, byLogin(func(u, p string) debrid.Service { return debrid.NewTwojLimit(u, p) })},
 	{"xt7", 43, byLogin(func(u, p string) debrid.Service { return debrid.NewXt7(u, p) })},
+	{"zapisz", 43, byKey(func(k string) debrid.Service { return debrid.NewZapisz(k) })},
 	{"zevera", 43, byKey(func(k string) debrid.Service { return debrid.NewZevera(k) })},
 }
 
