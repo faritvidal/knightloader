@@ -202,8 +202,8 @@ it('takes a 204 as no icon and does not ask again', async () => {
   act(() =>
     root.render(
       <>
-        <HosterIcon host="novafile.org" />
-        <HosterIcon host="https://novafile.org/view/2" />
+        <HosterIcon host="nippyshare.com" />
+        <HosterIcon host="https://nippyshare.com/v/2" />
       </>,
     ),
   );
