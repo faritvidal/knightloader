@@ -1,10 +1,13 @@
 package app
 
 import (
+	"context"
 	"slices"
 	"testing"
 
 	"github.com/junkerderprovinz/knightloader/internal/core"
+	"github.com/junkerderprovinz/knightloader/internal/extract"
+	"github.com/junkerderprovinz/knightloader/internal/settings"
 )
 
 // stuckRows puts one waiting, one running and one paused download of backend
@@ -111,5 +114,43 @@ func TestResettingADownloadBeingUnpackedCancelsTheUnpacking(t *testing.T) {
 				t.Errorf("status %q with %d bytes after a reset, want queued with none", got.Status, got.Loaded)
 			}
 		})
+	}
+}
+
+func TestADownloadResetWhileUnpackingIsUnpackedAgainEvenIfItFinishesFirst(t *testing.T) {
+	a, _ := newRuleApp(t, func(s *settings.Settings, _ string) { s.Extract = true })
+	withBackend(a, "spy", &removalSpy{removed: map[string]bool{}})
+	putTask(t, a, core.Task{ID: "set", URL: "https://host.example/set.zip", Name: "set.zip",
+		Resolver: "spy", Status: core.StatusExtracting, Loaded: 10, Size: 10})
+	a.mu.Lock()
+	st := a.unpackLocked()
+	st.busy = true
+	old := &extractJob{ExtractJob: ExtractJob{ID: "old", TaskID: "set", Status: ExtractRunning, Parts: []string{"set"}},
+		cancel: func() {}}
+	st.jobs[old.ID] = old
+	st.order = append(st.order, old.ID)
+	a.mu.Unlock()
+
+	a.RestartTasks([]string{"set"})
+
+	// The new download lands before the worker has wound the old unpacking up.
+	a.mu.Lock()
+	task := a.tasks["set"]
+	task.Status, task.Resolver = core.StatusDone, "spy"
+	queued := a.extractNowLocked(task, a.Settings.Get()) != nil
+	a.mu.Unlock()
+	if !queued {
+		t.Fatal("the finished download was not queued for unpacking")
+	}
+
+	a.settleExtraction(old.ID, extract.Options{}, nil, nil, context.Canceled)
+
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if got := a.tasks["set"].Status; got != core.StatusExtracting {
+		t.Errorf("status %q once the old unpacking settled, want extracting", got)
+	}
+	if !a.unpackingLocked("set") {
+		t.Error("the new unpacking is gone once the old one settled")
 	}
 }
