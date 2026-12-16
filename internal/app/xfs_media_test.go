@@ -112,6 +112,11 @@ func TestEveryVideoAndImageHostGoesToTheXFSClientUnderEachOfItsDomains(t *testin
 		"xvideosharing.com": "xvideosharing",
 		"vidspeed.space":    "vidspeed",
 		"vidspeed.org":      "vidspeed",
+		"doodstream.com":    "doodstream",
+		"dood.re":           "doodstream",
+		"voe.sx":            "voe",
+		"savefiles.com":     "savefiles",
+		"upbolt.to":         "upbolt",
 	} {
 		site := xfsSiteFor(host)
 		if site == nil || site.ID != id || site.Media == xfs.Files {

@@ -1247,6 +1247,10 @@ goes on to JDownloader. These hosters need no login.
 | vTube | `vtube.network`, `vtube.to`, `vtplayer.net`, `vtbe.to` | The player plays an HLS stream, which yt-dlp fetches. |
 | XVideoSharing | `xvideosharing.com` | The video comes from the player page, whose HLS stream yt-dlp fetches. |
 | VidSpeed | `vidspeed.space`, `vidspeed.org`, `vidspeeds.com`, `vidspeed.net`, `vidspeeds.org` | The player plays an HLS stream, which yt-dlp fetches. |
+| DoodStream | `doodstream.com`, `dood.re`, `doods.pro`, `dood.so`, `dood.to`, `doodapi.com`, `dood.watch`, `dood.cx`, `doodstream.co`, `dood.la`, `dood.ws`, `dood.pm`, `dood.sh`, `dood.one`, `dood.tech`, `dood.wf`, `dood.yt`, `dooood.com`, `ds2play.com`, `ds2video.com`, `d0o0d.com`, `do0od.com`, `d0000d.com`, `d000d.com`, `dood.li`, `dood.work`, `dooodster.com`, `vidply.com`, `do7go.com`, `all3do.com`, `doply.net`, `vide0.net`, `vvide0.com`, `d-s.io`, `dsvplay.com`, `myvidplay.com`, `playmogo.com`, `my3cloud.com` | The player asks the site for the file's address with a token from the page, and the download engine fetches the MP4 file. |
+| VOE | `voe.sx` | The player page sends the browser on to a mirror, which keeps the player's settings encoded. KnightLoader decodes them, and yt-dlp fetches the HLS stream. |
+| SaveFiles | `savefiles.com` | The player page loads the player only once play is pressed, which KnightLoader does for you. yt-dlp fetches the HLS stream. |
+| Upbolt | `upbolt.to` | The player page loads the player only once play is pressed, which KnightLoader does for you. yt-dlp fetches the HLS stream. |
 
 ## Pixeldrain
 

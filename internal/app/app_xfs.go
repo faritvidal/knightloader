@@ -37,6 +37,7 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/resolver/datavaults"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/ddownload"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/dlfile"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/doodstream"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/dosya"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/downloadani"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/downup"
@@ -83,6 +84,7 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/resolver/rapidrar"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/rarlink"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/sakurafile"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/savefiles"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/sendnow"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/sharemods"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/silkfile"
@@ -97,6 +99,7 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/resolver/tstorage"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/ubiqfile"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/up4ever"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/upbolt"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/upload42"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/uploadao"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/uploadcloud"
@@ -110,6 +113,7 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/resolver/vidoba"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/vidspeed"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/vipr"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/voe"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/vtube"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/wipfiles"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/worldfiles"
@@ -136,6 +140,7 @@ var xfsSites = []*xfs.Site{
 	streamwish.Site, vidhide.Site, uqload.Site, abstream.Site, anafast.Site, cdnplus.Site, clicknplay.Site,
 	fastream.Site, imagetwist.Site, larhu.Site, mediacm.Site, mp4plus.Site, nowplay.Site, onevid.Site,
 	streamruby.Site, vidmoly.Site, vidoba.Site, vipr.Site, vtube.Site, xvideosharing.Site, vidspeed.Site,
+	doodstream.Site, voe.Site, savefiles.Site, upbolt.Site,
 }
 
 // hosterSessionService is the accounts.Store service a hoster client's
