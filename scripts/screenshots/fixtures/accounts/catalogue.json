@@ -98,6 +98,13 @@
     "whereUrl": "https://fakirdebrid.net/api/login.php"
   },
   {
+    "id": "linksvip",
+    "label": "LinksVIP",
+    "kind": "usernamePassword",
+    "group": "debrid",
+    "whereUrl": "https://linksvip.net/"
+  },
+  {
     "id": "megadebrid",
     "label": "Mega-Debrid",
     "kind": "usernamePassword",

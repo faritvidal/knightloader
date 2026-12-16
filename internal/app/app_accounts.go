@@ -433,6 +433,7 @@ var debridServices = []struct {
 	{"debriditalia", 43, byLogin(func(u, p string) debrid.Service { return debrid.NewDebridItalia(u, p) })},
 	{"deepbrid", 43, byKey(func(k string) debrid.Service { return debrid.NewDeepbrid(k) })},
 	{"fakirdebrid", 43, byKey(func(k string) debrid.Service { return debrid.NewFakirDebrid(k) })},
+	{"linksvip", 43, byLogin(func(u, p string) debrid.Service { return debrid.NewLinksVIP(u, p) })},
 	{"megadebrid", 43, byLogin(func(u, p string) debrid.Service { return debrid.NewMegaDebrid(u, p) })},
 	{"multiup", 43, byLogin(func(u, p string) debrid.Service { return debrid.NewMultiUp(u, p) })},
 	{"mydebrid", 43, byLogin(func(u, p string) debrid.Service { return debrid.NewMyDebrid(u, p) })},

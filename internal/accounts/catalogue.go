@@ -87,6 +87,7 @@ var Catalogue = []Service{
 	{ID: "debriditalia", Label: "DebridItalia", Kind: KindUsernamePassword, Group: GroupDebrid, WhereURL: "https://www.debriditalia.com/"},
 	{ID: "deepbrid", Label: "Deepbrid", Kind: KindAPIKey, Group: GroupDebrid, WhereURL: "https://www.deepbrid.com/devices"},
 	{ID: "fakirdebrid", Label: "FakirDebrid", Kind: KindAPIKey, Group: GroupDebrid, WhereURL: "https://fakirdebrid.net/api/login.php"},
+	{ID: "linksvip", Label: "LinksVIP", Kind: KindUsernamePassword, Group: GroupDebrid, WhereURL: "https://linksvip.net/"},
 	{ID: "megadebrid", Label: "Mega-Debrid", Kind: KindUsernamePassword, Group: GroupDebrid, WhereURL: "https://www.mega-debrid.eu/"},
 	{ID: "multiup", Label: "MultiUp", Kind: KindUsernamePassword, Group: GroupDebrid, WhereURL: "https://multiup.io/en/login"},
 	{ID: "mydebrid", Label: "MyDebrid", Kind: KindUsernamePassword, Group: GroupDebrid, WhereURL: "https://mydebrid.com/login"},
