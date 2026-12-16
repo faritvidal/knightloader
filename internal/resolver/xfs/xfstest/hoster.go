@@ -112,6 +112,9 @@ func (h Hoster) server(t *testing.T) *Server {
 	if h.Site.StartCountdown != "" {
 		srv.StartCountdown(h.Site.StartCountdown)
 	}
+	if h.Site.CaptchaPost != "" {
+		srv.CaptchaPost(h.Site.CaptchaPost)
+	}
 	return srv
 }
 
