@@ -376,7 +376,7 @@ export function Downloads() {
               {
                 id: 'retryFailed',
                 label: t('downloads.retryFailed'),
-                detail: String(counts.error),
+                count: counts.error,
                 icon: <IconRetry width={14} height={14} />,
                 onSelect: () => void retryFailed(),
               },

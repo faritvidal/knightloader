@@ -135,7 +135,7 @@ export function useArchiveMenu({
     items.push({
       id: 'unpack',
       label: t('archive.unpackNow'),
-      detail: finished.length > 1 ? String(finished.length) : undefined,
+      count: finished.length > 1 ? finished.length : undefined,
       icon: <IconPlay />,
       onSelect: () => {
         void startExtraction(
