@@ -168,6 +168,13 @@
     "passLabel": "apiKey"
   },
   {
+    "id": "simplypremium",
+    "label": "Simply-Premium",
+    "kind": "apiKey",
+    "group": "debrid",
+    "whereUrl": "https://www.simply-premium.com/profile"
+  },
+  {
     "id": "zevera",
     "label": "Zevera",
     "kind": "apiKey",

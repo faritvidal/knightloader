@@ -444,6 +444,7 @@ var debridServices = []struct {
 	{"premiumto", 43, byLogin(func(u, p string) debrid.Service { return debrid.NewPremiumTo(u, p) })},
 	{"proleech", 43, byLogin(func(u, p string) debrid.Service { return debrid.NewProLeech(u, p) })},
 	{"rpnet", 43, byLogin(func(u, p string) debrid.Service { return debrid.NewRPNet(u, p) })},
+	{"simplypremium", 43, byKey(func(k string) debrid.Service { return debrid.NewSimplyPremium(k) })},
 	{"zevera", 43, byKey(func(k string) debrid.Service { return debrid.NewZevera(k) })},
 }
 

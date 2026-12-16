@@ -96,6 +96,7 @@ var Catalogue = []Service{
 	{ID: "premiumto", Label: "premium.to", Kind: KindUsernamePassword, Group: GroupDebrid, WhereURL: "https://premium.to/", UserLabel: FieldAPIUser, PassLabel: FieldAPIKey},
 	{ID: "proleech", Label: "ProLeech", Kind: KindUsernamePassword, Group: GroupDebrid, WhereURL: "https://proleech.link/v2/jdownloader", UserLabel: FieldAPIUser, PassLabel: FieldAPIKey},
 	{ID: "rpnet", Label: "RPNet", Kind: KindUsernamePassword, Group: GroupDebrid, WhereURL: "https://premium.rpnet.biz/account", UserLabel: FieldCustomerID, PassLabel: FieldAPIKey},
+	{ID: "simplypremium", Label: "Simply-Premium", Kind: KindAPIKey, Group: GroupDebrid, WhereURL: "https://www.simply-premium.com/profile"},
 	{ID: "zevera", Label: "Zevera", Kind: KindAPIKey, Group: GroupDebrid, WhereURL: "https://www.zevera.com/account"},
 	{ID: "2captcha", Label: "2Captcha", Kind: KindAPIKey, Group: GroupCaptchaSolver, WhereURL: "https://2captcha.com/enterpage"},
 	{ID: "anticaptcha", Label: "Anti-Captcha", Kind: KindAPIKey, Group: GroupCaptchaSolver, WhereURL: "https://anti-captcha.com/clients/settings/apisetup"},
