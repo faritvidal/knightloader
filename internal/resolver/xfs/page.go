@@ -23,6 +23,7 @@ var (
 	attrPattern    = regexp.MustCompile(`(?s)([\w-]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))`)
 
 	widgetPattern = regexp.MustCompile(`<div\b[^>]*\bclass="[^"]*\b(cf-turnstile|g-recaptcha|h-captcha)\b[^"]*"[^>]*>`)
+	uuidKey       = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
 	imagePattern  = regexp.MustCompile(`(?i)<img\b[^>]*\bsrc="([^"]*/captchas/[^"]+)"`)
 	// The script's own captcha draws its digits as characters placed by their
 	// left padding, so their order on the page is not the order to type.
@@ -239,7 +240,14 @@ func buttonFor(premium bool) string {
 // itself, the script's own digits, goes straight into f.
 func captchaOf(f *Form, pageURL string) *Captcha {
 	if m := widgetPattern.FindStringSubmatch(f.inner); m != nil {
-		return &Captcha{Kind: widgetKinds[m[1]], SiteKey: attrs(m[0])["data-sitekey"], PageURL: pageURL}
+		key := attrs(m[0])["data-sitekey"]
+		kind := widgetKinds[m[1]]
+		// Some pages draw an hCaptcha with reCAPTCHA's class, which its
+		// script answers to as well. Only hCaptcha's keys are UUIDs.
+		if kind == Recaptcha && uuidKey.MatchString(key) {
+			kind = HCaptcha
+		}
+		return &Captcha{Kind: kind, SiteKey: key, PageURL: pageURL}
 	}
 	if m := imagePattern.FindStringSubmatch(f.inner); m != nil {
 		return &Captcha{Kind: Image, PageURL: pageURL, imageURL: html.UnescapeString(m[1])}
@@ -377,4 +385,35 @@ func ParseExpiry(s string) time.Time {
 		}
 	}
 	return time.Time{}
+}
+
+// scriptPost is what a page's script posts to an address of the site's own:
+// the fields it writes out and the one it fills from the captcha.
+type scriptPost struct {
+	fields url.Values
+	answer string
+}
+
+var scriptField = regexp.MustCompile(`(?:^|,)\s*["']?([\w-]+)["']?\s*:\s*(?:"([^"]*)"|'([^']*)'|([^,]*))`)
+
+// readScriptPost reads the $.post call of body to path, nil when there is
+// none. A field whose value the script works out rather than writes out is
+// the one the answer goes in.
+func readScriptPost(body, path string) *scriptPost {
+	call := regexp.MustCompile(`\$\.post\(\s*["']` + regexp.QuoteMeta(path) + `["']\s*,\s*\{([^{}]*)\}`).FindStringSubmatch(body)
+	if call == nil {
+		return nil
+	}
+	sp := &scriptPost{fields: url.Values{}}
+	for _, m := range scriptField.FindAllStringSubmatch(call[1], -1) {
+		if m[4] != "" {
+			sp.answer = m[1]
+		} else {
+			sp.fields.Set(m[1], m[2]+m[3])
+		}
+	}
+	if sp.answer == "" {
+		return nil
+	}
+	return sp
 }

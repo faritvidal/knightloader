@@ -60,6 +60,11 @@ type Site struct {
 	// answer carries new values for fields of the form, such as the token the
 	// site checks the wait against.
 	StartCountdown string
+	// CaptchaPost is where the page's own script posts the captcha's answer
+	// the moment it is solved, such as "/ddl", with the fields the script
+	// names. The countdown runs from then on, and only then does the form
+	// go in.
+	CaptchaPost string
 	// Patterns are the site's own patterns. A field left nil is the
 	// script's, from Classic.
 	Patterns Patterns

@@ -268,6 +268,9 @@ type Page struct {
 	body     string
 	s        *Session
 	signedIn bool
+	// check is what the page's script posts with the captcha's answer to the
+	// site's CaptchaPost, nil for a page that sends it with the form only.
+	check *scriptPost
 }
 
 // free reports whether the page is a free download's, with its countdown or
@@ -333,6 +336,9 @@ func (c *Client) step(ctx context.Context, s *Session, pg page, body, pageURL st
 	f.Fields = maps.Clone(f.Fields)
 	p.form = &f
 	p.Captcha = captchaOf(p.form, pageURL)
+	if c.site.CaptchaPost != "" && p.Captcha != nil {
+		p.check = readScriptPost(body, c.site.CaptchaPost)
+	}
 	if err := s.picture(ctx, p.Captcha); err != nil {
 		return nil, err
 	}
@@ -413,6 +419,31 @@ func (p page) hold(signedIn bool) error {
 		return ErrTraffic
 	case p.wait > 0:
 		return &WaitError{Wait: p.wait}
+	}
+	return nil
+}
+
+// confirm posts answer to the site's CaptchaPost as the page's script would.
+func (p *Page) confirm(ctx context.Context, answer string) error {
+	fields := maps.Clone(p.check.fields)
+	fields.Set(p.check.answer, answer)
+	target, err := url.Parse(p.URL)
+	if err == nil {
+		target, err = target.Parse(p.s.c.site.CaptchaPost)
+	}
+	if err != nil {
+		return err
+	}
+	r, err := p.s.do(ctx, http.MethodPost, target.String(), fields, p.URL)
+	switch {
+	case err != nil:
+		return err
+	case r.status != http.StatusOK:
+		return fmt.Errorf("the captcha check answered %d", r.status)
+	case strings.Contains(strings.ToLower(r.body), "wrong captcha"):
+		return ErrCaptchaRefused
+	case strings.HasPrefix(r.body, "ERROR"):
+		return fmt.Errorf("the captcha check answered %q", r.body)
 	}
 	return nil
 }
