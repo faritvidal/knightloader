@@ -75,6 +75,7 @@ const PRODUCT_NAMES: Record<string, string> = {
   streamtape: 'Streamtape',
   sendspace: 'Sendspace',
   icloud: 'iCloud Drive',
+  kvs: 'Kernel Video Sharing',
   sendnow: 'Send.now',
 };
 

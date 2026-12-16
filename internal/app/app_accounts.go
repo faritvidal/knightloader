@@ -42,6 +42,7 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/resolver/jd"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/jumploads"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/krakenfiles"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/kvs"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/mediafire"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/mega"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/mixdrop"
@@ -230,7 +231,8 @@ func (a *App) rewireBackends() {
 	// Pixeldrain, Gofile, Mediafire, Krakenfiles, Workupload, ExtMatrix and
 	// VikingFile, for free or with the key a stored Pixeldrain, Gofile or
 	// ExtMatrix login holds, and the shares of Google Drive, Dropbox,
-	// OneDrive, WeTransfer, SwissTransfer and Yandex Disk.
+	// OneDrive, WeTransfer, SwissTransfer and Yandex Disk, and the videos of
+	// the Kernel Video Sharing sites.
 	for _, h := range a.hosterClients(eng) {
 		a.Registry.Register(h.res)
 	}
@@ -739,7 +741,8 @@ type hosterClient struct {
 // hosterClients returns the app's clients for Pixeldrain, Gofile, Mediafire,
 // Krakenfiles, Workupload, Jumploads, ExtMatrix, VikingFile, Mixdrop,
 // Streamtape, Sendspace, Google Drive, Dropbox, OneDrive, WeTransfer,
-// SwissTransfer, Yandex Disk and iCloud Drive, made on first use.
+// SwissTransfer, Yandex Disk, iCloud Drive and the video sites built on
+// Kernel Video Sharing, made on first use.
 func (a *App) hosterClients(eng hoster.Downloader) map[string]hosterClient {
 	a.bmu.Lock()
 	defer a.bmu.Unlock()
@@ -766,6 +769,7 @@ func (a *App) hosterClients(eng hoster.Downloader) map[string]hosterClient {
 		st := swisstransfer.NewClient(swisstransfer.DefaultSite, hc)
 		yd := yandexdisk.NewClient(yandexdisk.DefaultAPI, hc)
 		ic := icloud.NewClient(icloud.DefaultAPI, hc)
+		kv := kvs.NewClient(kvs.Sites, hc)
 		a.hosters = map[string]hosterClient{
 			pixeldrain.ResolverID:    {pixeldrain.Resolver{Client: pd}, a.hosterBackend("Pixeldrain", "pixeldrain.com", pd, eng)},
 			gofile.ResolverID:        {gofile.Resolver{Client: gf}, a.hosterBackend("Gofile", "gofile.io", gf, eng)},
@@ -785,6 +789,7 @@ func (a *App) hosterClients(eng hoster.Downloader) map[string]hosterClient {
 			swisstransfer.ResolverID: {swisstransfer.Resolver{Client: st}, a.hosterBackend("SwissTransfer", "swisstransfer.com", st, eng)},
 			yandexdisk.ResolverID:    {yandexdisk.Resolver{Client: yd}, a.hosterBackend("Yandex Disk", yandexdisk.Site, yd, eng)},
 			icloud.ResolverID:        {icloud.Resolver{Client: ic}, a.hosterBackend("iCloud Drive", icloud.Site, ic, eng)},
+			kvs.ResolverID:           {kvs.Resolver{Client: kv}, a.hosterBackend("Kernel Video Sharing", "kvs-demo.com", kv, eng)},
 		}
 	}
 	return a.hosters
@@ -797,6 +802,7 @@ var hosterClientIDs = map[string]bool{
 	mixdrop.ResolverID: true, streamtape.ResolverID: true, sendspace.ResolverID: true,
 	googledrive.ResolverID: true, dropbox.ResolverID: true, onedrive.ResolverID: true,
 	wetransfer.ResolverID: true, swisstransfer.ResolverID: true, yandexdisk.ResolverID: true, icloud.ResolverID: true,
+	kvs.ResolverID: true,
 }
 
 // hosterClientID reports whether id is the resolver id of one of hosterClients.

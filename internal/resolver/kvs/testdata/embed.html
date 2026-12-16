@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html>
+<head>
+	<title>Sample clip / Embed Player</title>
+</head>
+<body>
+	<div id="kt_player"></div>
+	<script src="{{site}}/player/kt_player.js?v=13.11.13"></script>
+	<script>
+		var flashvars = {
+			video_id: "7",
+			license_code: "$708561623376686",
+			video_url: "{{site}}/get_file/2/0f1e2d3c4b5a69788796a5b4c3d2e1f0/0/7/7.mp4/",
+			video_url_text: "360p",
+			preview_url: "{{site}}/contents/videos_screenshots/0/7/preview.jpg"
+		};
+		kt_player('kt_player', '{{site}}/player/kt_player.swf', '100%', '100%', flashvars);
+	</script>
+</body>
+</html>
