@@ -4,7 +4,7 @@ import type { LogoTile } from './logoTile';
 
 export const HOSTER_LOGOS: ReadonlyMap<string, LogoTile> = new Map<string, LogoTile>([
   ['18vr.com', { tile: '#ff45bb', ink: '#ffffff' }],
-  ['1cloudfile.com', { tile: '#0653d3', ink: '#ffffff', rest: 'lift', lit: true, overCatalog: true }],
+  ['1cloudfile.com', { tile: '#0653d3', ink: '#ffffff', rest: 'lift' }],
   ['1drv.ms', { tile: '#1c91ff', ink: '#ffffff', lit: true }],
   ['1fichier.com', { tile: '#975c0b', ink: '#ffffff' }],
   ['1filesharing.com', { tile: '#00c8f8', ink: '#161616', rest: 'ink', lit: true, overCatalog: true }],
@@ -242,7 +242,7 @@ export const HOSTER_LOGOS: ReadonlyMap<string, LogoTile> = new Map<string, LogoT
   ['fhscript.com', { tile: '#4994ed', ink: '#ffffff', lit: true, wordmark: true, overCatalog: true }],
   ['fil.su', { tile: '#f32702', ink: '#ffffff' }],
   ['file-upload.org', { tile: '#fc5622', ink: '#ffffff', rest: 'lift', lit: true }],
-  ['file.al', { tile: '#161616', ink: '#ffffff', rest: 'ink', lit: true, overCatalog: true }],
+  ['file.al', { tile: '#000000', ink: '#ffffff', rest: 'ink' }],
   ['filebit.pl', { tile: '#0958a5', ink: '#ffffff', rest: 'lift' }],
   ['fileblade.com', { tile: '#510fa8', ink: '#ffffff', rest: 'ink', lit: true, overCatalog: true }],
   ['fileboom.me', { tile: '#18b15c', ink: '#ffffff', rest: 'lift', lit: true }],
