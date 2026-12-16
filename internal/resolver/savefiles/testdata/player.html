@@ -1,0 +1,145 @@
+<HTML>
+<HEAD>
+</HEAD>
+<BODY topmargin=0 leftmargin=0 style="background:transparent;">
+    <div style="position:relative;">
+		<div id="adbd" class="overdiv">
+			<div>Disable ADBlock plugin and allow pop-ups in your browser to watch video</div>
+		</div>
+		<div id="play_limit_box">
+		<a href="https://savefiles.com/premium.html" target="_blank">Upgrade you account</a> to watch videos with no limits!
+		</div>
+				<script type="b272ceaf44642e26ade1f23d-text/javascript">jwplayer.key="";</script>
+				<div id='vplayer' style="width:100%;height:100%;text-align:center;"><img src="https://img.savefiles.com/k3m9x2p7q1ab_xt.jpg" style="width:100%;height:100%;"></div>
+    </div>
+<script type="b272ceaf44642e26ade1f23d-text/javascript">
+  jwplayer("vplayer").setup({
+    sources: [{file:"https://s1.savefiles.com/hls2/01/00187/,k3m9x2p7q1ab_n,.urlset/master.m3u8?t=ERDHGLDPlU1UAmWNukw6wIFTKWK0W_ID15kHa3TzkpI&s=1797380264&e=43200&v=921922&i=0.0&sp=0"}],
+    //withCredentials: true,
+    image: "https://img.savefiles.com/k3m9x2p7q1ab_xt.jpg",
+    width: "100%", 
+    height: "100%",
+    stretching: "uniform",
+    duration: "1241.08",
+    fullscreenOrientationLock: "none",
+    //aspectratio: "16:9",
+    preload: 'auto',
+    //displayPlaybackLabel: true,
+    //horizontalVolumeSlider: true,
+    //allowFullscreen: false,
+    //"autoPause": { "viewability": true, "pauseAds": true },
+    //skin: {controlbar: {text:"#6F6", icons:"#6F6"}, timeslider:{progress:"#6F6"}, menus:{text:"#6F6"} },
+    //pipIcon: 'disabled',
+    androidhls: "true"
+    ,tracks: [{file: "https://s1.savefiles.com/vtt/01/00187/k3m9x2p7q1ab_sli.vtt", kind: "thumbnails"}]
+    ,captions: { 
+	    			userFontScale: 1, 
+	    			color: '#FFFFFF', 
+	    			backgroundColor: '#000000',
+	    			fontFamily:"Arial", 
+	    			backgroundOpacity: 90, 
+	    			fontOpacity: '100',
+    			},"advertising": {"tag": "https://rodexchange.com/adt/vd.php?pid=0RVTKF1RF7DBF",  "client": "vast", "vpaidmode": "disabled", "preloadAds": true},'qualityLabels':{"1604":"720p"},title:"Utena - La Chica Revolucionaria Cap 29 [Cast][2160p]", displaytitle:true,abouttext:"SaveFiles", aboutlink:"https://savefiles.com",logo: {file:"https://savefiles.com/images/logo-white.svg", link:"https://savefiles.com/make_money", position:"top-left", margin:"5",hide: true},autostart: 'viewable',cast: {},playbackRateControls: true, playbackRates: [1, 1.25, 1.5, 2],skin: {controlbar: {text:"#ffffff", icons:"#ffffff"}, timeslider:{progress:"#ffffff"}, menus:{text:"#ffffff"} },
+  });
+var vvplay,vvad;
+var vastdone1=0,vastdone2=0;
+var player = jwplayer();
+var prevt=0, tott=0, v2done=0, lastt=0;
+$.ajaxSetup({ headers: { 'Content-Cache': 'no-cache' } });
+player.on('time', function(x) { 
+    if(5>0 && x.position>=5 && vvad!=1){vvad=1;$('div.video_ad_fadein').fadeIn('slow');}
+    if(x.position>=lastt+5 || x.position<lastt){ lastt=x.position; ls.set('ttk3m9x2p7q1ab', Math.round(lastt), { ttl: 60*60*24*7 }); }
+});
+player.on('seek', function(x) { prevt=x.position; });
+player.on('play', function(x) { doPlay(x); });
+player.on('complete', function() { $('div.video_ad').show(); ls.remove('ttk3m9x2p7q1ab'); });
+player.on('pause', function(x) {  });
+//player.on('all', function(x) { console.log(x); });
+player.on('bufferChange', function(x) { 
+	//console.log(x); 
+	if(x.fragNum==5) createCookieSec('vid','921922',60*60*5);
+});
+function createCookieSec(name,value,sec) {
+	var date = new Date();
+	date.setTime(date.getTime()+(sec*1000));
+	document.cookie = name+"="+value+"; expires="+date.toGMTString()+"; domain=.savefiles.com; path=/; SameSite=None; Secure";
+}
+function doPlay(x)
+{
+	$('div.video_ad').hide();
+	$('#over_player_msg').hide();
+	if(vvplay)return;
+	vvplay=1;
+	adb=0;
+	if( window.adbon == 1 ){ adb=1; }
+	if(''!=''){
+		$.get('/dl?op=view&view_id=921922&hash=1797380264-3b51e2a8dab8d171d19a62f3664735c5&adb='+adb, function(data) {console.log('view:'+data);} );
+	}
+	var lastt = ls.get('ttk3m9x2p7q1ab'); if(lastt>0){ jwplayer().seek( lastt ); }
+}
+function set_audio_track()
+{
+  var tracks=player.getAudioTracks(track_name);
+  console.log(tracks);
+  if(tracks.length>1){
+  	for(i=0;i<tracks.length;i++){ if(tracks[i].name==track_name){ console.log('!!='+i); player.setCurrentAudioTrack(i); } }
+  }
+}
+    player.on('ready', function(){
+    		jwplayer().addButton(
+    '',
+    "Forward 10 sec", 
+    function() {
+        jwplayer().seek( jwplayer().getPosition()+10 );
+    },
+    "ff11"
+);
+$("div[button=ff11]").detach().insertAfter('.jw-icon-rewind');
+jwplayer().addButton(
+    '',
+    "Rewind 10 sec", 
+    function() {
+    	var tt = jwplayer().getPosition()-10;
+    	if(tt<0)tt=0;
+        jwplayer().seek( tt );
+    },
+    "ff00"
+);
+$("div[button=ff00]").detach().insertBefore('.jw-icon-playback');
+$("div.jw-icon-rewind").hide();
+    });
+		player.on("audioTracks",function(event){
+			var tracks=player.getAudioTracks();
+			if(tracks.length<2)return;
+			$('.jw-settings-topbar-buttons').mousedown(function() { 
+			$('#jw-settings-submenu-audioTracks').removeClass('jw-settings-submenu-active');
+			$('.jw-submenu-audioTracks').attr('aria-expanded','false');
+		});
+		player.addButton("/images/dualy.svg","Audio Track",function(){
+			$('.jw-controls').toggleClass('jw-settings-open');
+			$('.jw-settings-captions, .jw-settings-playbackRates').attr('aria-checked','false');
+			if( $('.jw-controls').hasClass('jw-settings-open') ){ 
+				$('.jw-submenu-audioTracks').attr('aria-checked','true');
+				$('.jw-submenu-audioTracks').attr('aria-expanded','true');
+				$('.jw-settings-submenu-quality').removeClass('jw-settings-submenu-active');
+				$('.jw-settings-submenu-audioTracks').addClass('jw-settings-submenu-active');
+			}
+			else {
+				$('.jw-submenu-audioTracks').attr('aria-checked','false');
+				$('.jw-submenu-audioTracks').attr('aria-expanded','false');
+				$('.jw-settings-submenu-audioTracks').removeClass('jw-settings-submenu-active');
+			}
+		},"dualSound");
+		player.on("audioTrackChanged", function(event){ localStorage.setItem('default_audio',event.tracks[event.currentTrack].name);  });
+		if( localStorage.getItem('default_audio') ){ setTimeout("audio_set(localStorage.getItem('default_audio'));", 300 ); }
+	});
+	var current_audio;
+	function audio_set(audio_name)
+	{
+		var tracks=player.getAudioTracks();
+		if(tracks.length>1){
+			for(i=0;i<tracks.length;i++){ if(tracks[i].name==audio_name){ if(i==current_audio){return;} current_audio=i; player.setCurrentAudioTrack(i); } }
+		}
+	}
+</script>
+</BODY></HTML>

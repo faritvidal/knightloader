@@ -14,6 +14,7 @@
 package xfs
 
 import (
+	"context"
 	"net/url"
 	"regexp"
 	"strings"
@@ -70,8 +71,28 @@ type Site struct {
 	// cookies that pass the check and how long the script waits before it
 	// reads the page again, ok false for a page that is no such check.
 	Challenge func(page string, cookies map[string]string) (pass map[string]string, wait time.Duration, ok bool)
+	// Media is what the site hosts, Files for a file hoster.
+	Media Media
+	// Player is the path of a video site's player page, with %s for the
+	// file's code, such as "/e/%s", for a site whose file page does not play
+	// the video itself.
+	Player string
+	// NoCaptcha is set for a site that puts no captcha in front of a
+	// download or a sign-in, which the hoster list then says.
+	NoCaptcha bool
+	// Original is set for a video site whose player plays only an advert or
+	// a preview, so the video comes through the script's own video download,
+	// which hands out the uploaded file.
+	Original bool
+	// CodeOffPage is set for a video site whose player page does not carry
+	// the file's code, so such a page still counts as the video's.
+	CodeOffPage bool
+	// Play reads the player of a site that hides what it plays, such as one
+	// that asks the site for the address or keeps it encoded. It returns
+	// ErrNoPlayer for a page it cannot read.
+	Play func(ctx context.Context, body, pageURL string, fetch Fetch) (Stream, error)
 	// Patterns are the site's own patterns. A field left nil is the
-	// script's, from Classic.
+	// script's, from Classic, or the video templates' for a video site.
 	Patterns Patterns
 	// ReadAccount reads the account page. Nil is ReadAccount.
 	ReadAccount func(body string, now time.Time) Account
@@ -190,8 +211,9 @@ func (p Patterns) with(base Patterns) Patterns {
 var filePath = regexp.MustCompile(`^/([A-Za-z0-9]{12})(?:\.html)?(?:/[^/]*)?$`)
 
 // Normalize writes a file link of any of the site's domains, with or without
-// the file name after the code, as https://Host/CODE. It reports false for
-// anything else.
+// the file name after the code, as https://Host/CODE. On a video or picture
+// site the player and download pages are links to the file too. It reports
+// false for anything else.
 func (s *Site) Normalize(raw string) (string, bool) {
 	u, err := url.Parse(strings.TrimSpace(raw))
 	if err != nil || (u.Scheme != "http" && u.Scheme != "https") {
@@ -201,6 +223,9 @@ func (s *Site) Normalize(raw string) (string, bool) {
 		return "", false
 	}
 	m := filePath.FindStringSubmatch(u.Path)
+	if m == nil && s.Media != Files {
+		m = mediaPath.FindStringSubmatch(u.Path)
+	}
 	if m == nil {
 		return "", false
 	}

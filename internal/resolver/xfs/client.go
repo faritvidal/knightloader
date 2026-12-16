@@ -85,7 +85,7 @@ func NewClient(site *Site, base string, hc *http.Client) *Client {
 	// A redirect is read rather than followed: the one that leaves the site
 	// is the download link.
 	c.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
-	return &Client{site: site, pat: site.Patterns.with(Classic), hc: &c, base: u}
+	return &Client{site: site, pat: site.Patterns.with(site.Media.base()), hc: &c, base: u}
 }
 
 // Site is the hoster the client reads.
@@ -301,6 +301,9 @@ type Page struct {
 	Direct string
 	// URL is the page's address.
 	URL string
+	// Stream is what a video site's player plays or an image host's page
+	// shows, when Direct is that. It is nil for a file the site hands out.
+	Stream *Stream
 
 	form     *Form
 	body     string
@@ -321,6 +324,9 @@ func (p *Page) free() bool {
 // *WaitError come with the page, which still names the file. Every other
 // error comes without one.
 func (c *Client) Open(ctx context.Context, s *Session, link string) (*Page, error) {
+	if c.site.Media != Files {
+		return c.openMedia(ctx, s, link)
+	}
 	norm, ok := c.site.Normalize(link)
 	if !ok {
 		return nil, fmt.Errorf("%s is not a link to a file", link)
@@ -510,7 +516,15 @@ func (p *Page) Send(ctx context.Context, in Input) (*Page, error) {
 	if f.Fields.Has("adblock_detected") {
 		f.Fields.Set("adblock_detected", "0")
 	}
-	if f.Op == "download1" {
+	switch {
+	case f.Op != "download1":
+	case p.s.c.site.Media != Files && !p.form.buttons.Has(buttonFor(false)):
+		// A video site's form goes on with its own button, such as one
+		// that says "Proceed to video".
+		for name := range p.form.buttons {
+			f.Fields.Set(name, p.form.buttons.Get(name))
+		}
+	default:
 		press(&f, p.form.buttons, p.s.signedIn())
 	}
 	if adjust := p.s.c.site.Adjust; adjust != nil {
@@ -549,6 +563,11 @@ func (p *Page) Send(ctx context.Context, in Input) (*Page, error) {
 	}
 	pat := p.s.c.pat
 	pg := readPage(r.body, pat)
+	if p.s.c.site.Media != Files && pg.link == "" {
+		if next, ok := played(r.body, at, p.form.Fields.Get("id"), p.Name); ok {
+			return next, nil
+		}
+	}
 	switch {
 	case pg.link != "":
 		return &Page{Direct: pg.link, URL: p.URL}, nil

@@ -2076,8 +2076,6 @@ export function Modal({
   height = 'content',
   wide = false,
   widest = false,
-  holdHeight = false,
-  right,
 }: {
   title: string;
   /** What the window is for, as the (i) in its title badge rather than a lead paragraph. */
@@ -2122,13 +2120,6 @@ export function Modal({
   /** The step past wide, for a form row whose selector has to stay on one
    *  line beside its name in every language. */
   widest?: boolean;
-  /**
-   * Keeps the height the window had before this turned on, so a picker does
-   * not shrink under its search while the tiles narrow.
-   */
-  holdHeight?: boolean;
-  /** What stands at the end of the title's row, such as a picker's search. */
-  right?: ReactNode;
 }) {
   const { t } = useT();
   const dialogs = useDialogMute();
@@ -2138,10 +2129,6 @@ export function Modal({
   closeRef.current = onClose;
   const backdrop = useRef<HTMLDivElement>(null);
   const card = useRef<HTMLDivElement>(null);
-  const freeHeight = useRef(0);
-  useLayoutEffect(() => {
-    if (!holdHeight) freeHeight.current = card.current!.offsetHeight;
-  });
   useEffect(() => {
     const me = backdrop.current;
     if (!me) return;
@@ -2199,7 +2186,6 @@ export function Modal({
         className={`glim-card ${hue !== undefined ? 'glim-hue ' : ''}glim-modal-card w-full p-5 flex flex-col gap-5 ${widest ? 'max-w-5xl' : wide ? 'max-w-3xl' : MODAL_WIDTH[height]} ${MODAL_HEIGHT[height]}`}
         style={{
           ...(hue !== undefined ? (hueVars(hue) as CSSProperties) : {}),
-          ...(holdHeight ? { height: freeHeight.current } : {}),
         }}
         role="dialog"
         aria-modal="true"
@@ -2211,7 +2197,7 @@ export function Modal({
             title as a badge, so one app does not carry two heading treatments.
             SectionTitle itself rather than a copy of its markup, which is the
             drift this file exists to prevent. */}
-        <SectionTitle id={titleId} hint={hint} right={right}>
+        <SectionTitle id={titleId} hint={hint}>
           {title}
         </SectionTitle>
         {height === 'content' ? (

@@ -1,15 +1,14 @@
 // A picker of brands (GlimStone, "Pickers and wizards"): one window, every
 // provider a tile in the shape of the README's buttons with its logo at the
-// start and its name beside it, and a search at the window's top right. The
-// debrid services, the captcha services, the hosters, the VPN providers and the
-// MCP clients are all picked from it, so their windows look the same. The tile is ReadmeButton's markup
-// without its fitting of long words, which several hundred hosters would each
-// pay for: a brand's name is cut with an ellipsis instead. Under the pointer a
-// tile lights up in its brand's colour, never the accent ("Brand tiles").
+// start and its name beside it. The debrid services, the captcha services, the
+// hosters, the VPN providers and the MCP clients are all picked from it, so
+// their windows look the same. The tile is ReadmeButton's markup without its
+// fitting of long words, which several hundred hosters would each pay for: a
+// brand's name is cut with an ellipsis instead. Under the pointer a tile
+// lights up in its brand's colour, never the accent ("Brand tiles").
 import { useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
-import { pickFirstTile, pickMatches, pickSearchKey, pickTileKey } from '../lib/picker';
+import { pickFirstTile, pickTileKey } from '../lib/picker';
 import { HosterIcon, hostPaint, monogramPaint, type Paint } from './HosterIcon';
-import { SearchBox } from './SearchBox';
 import { InfoBubble } from './ui';
 
 export interface Brand {
@@ -31,15 +30,9 @@ export interface Brand {
   paint?: Paint;
   /** Why the brand cannot be picked, behind an (i) on a greyed-out tile. */
   unavailable?: string;
-  /** Further words a search finds it by, such as another domain it answers on. */
-  terms?: readonly string[];
 }
 
-/** Whether every word typed turns up in the brand's name, id, second line, host or search words. */
-export const brandMatches = (b: Brand, query: string): boolean =>
-  pickMatches(query, [b.name, b.id, b.sub ?? '', b.host ?? '', ...(b.terms ?? [])]);
-
-/** The part of the window a picker's search and tiles share: every list of tiles in it. */
+/** The part of the window a picker's tiles share: every list of tiles in it. */
 const pickArea = (el: Element): HTMLElement | null => el.closest<HTMLElement>('[role="dialog"]');
 
 /** siteOf is the site an address belongs to, as a second line: its host without "www". */
@@ -53,7 +46,7 @@ export function siteOf(address: string): string {
 
 function tileKey(e: KeyboardEvent<HTMLUListElement>) {
   const area = pickArea(e.currentTarget) ?? e.currentTarget;
-  if (pickTileKey(e.key, e.target as Element, area, area.querySelector<HTMLElement>('.glim-picker-search input'))) e.preventDefault();
+  if (pickTileKey(e.key, e.target as Element, area)) e.preventDefault();
 }
 
 export function BrandPicker({
@@ -64,7 +57,7 @@ export function BrandPicker({
 }: {
   brands: Brand[];
   onPick: (id: string) => void;
-  /** What to say when the search leaves no brand. */
+  /** What to say when there is no brand to pick. */
   none: string;
   /** The brand picked before, which stands marked and takes the focus when Back leads from its form to the tiles. */
   selected?: string;
@@ -91,7 +84,6 @@ export function BrandPicker({
 function BrandTile({ brand: b, current, onPick }: { brand: Brand; current: boolean; onPick: (id: string) => void }) {
   const [read, setRead] = useState<Paint>();
   const button = useRef<HTMLButtonElement>(null);
-  // This runs after the search's autofocus, so the tile picked before keeps the focus.
   useLayoutEffect(() => {
     if (current) button.current?.focus();
   }, [current]);
@@ -139,38 +131,5 @@ function BrandTile({ brand: b, current, onPick }: { brand: Brand; current: boole
       </button>
       <span className="glim-readme-btn-sheen" aria-hidden />
     </li>
-  );
-}
-
-/**
- * PickerSearch is the search of a picker's window, a field from the start
- * since searching is what the window is mostly for. It takes the caret where
- * there is a pointer; under a finger the keyboard would cover the tiles.
- */
-export function PickerSearch({
-  value,
-  onChange,
-  placeholder,
-}: {
-  value: string;
-  onChange: (next: string) => void;
-  placeholder: string;
-}) {
-  const key = (e: KeyboardEvent<HTMLInputElement>) => {
-    if (!pickSearchKey(e.key, value, pickArea(e.currentTarget), () => onChange(''))) return;
-    // Escape empties the field and goes no further, so the window stays open.
-    e.preventDefault();
-    e.stopPropagation();
-  };
-  return (
-    <div data-new="picker-search-field" className="glim-picker-search w-64 max-w-full">
-      <SearchBox
-        value={value}
-        onChange={onChange}
-        label={placeholder}
-        onKeyDown={key}
-        autoFocus={!matchMedia('(hover: none)').matches}
-      />
-    </div>
   );
 }

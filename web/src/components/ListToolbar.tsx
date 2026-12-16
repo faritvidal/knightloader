@@ -1157,7 +1157,7 @@ function taskMenuGroups({
       label: t('task.retry.skip'),
       icon: <IconBolt />,
       // How many selected rows are waiting, when not all of them are.
-      detail: waitingIds.length < chosen.length ? String(waitingIds.length) : undefined,
+      count: waitingIds.length < chosen.length ? waitingIds.length : undefined,
       onSelect: guard(async () => ok(await restartTasks(waitingIds, base))),
     });
   if (some((x) => x.status === 'done' || x.status === 'error'))
@@ -1227,7 +1227,7 @@ function taskMenuGroups({
       {
         id: 'remove',
         label: t('task.remove'),
-        detail: formatShortcut('delete', t),
+        shortcut: formatShortcut('delete', t),
         icon: <IconTrash width={14} height={14} />,
         onSelect: () => void removal.removeNow(ids),
       },
@@ -1265,7 +1265,7 @@ function removeWithFilesItem(ids: string[], removal: Removal, t: (key: Translati
   return {
     id: 'removeFiles',
     label: t('task.removeWithFiles'),
-    detail: formatShortcut('shift+delete', t),
+    shortcut: formatShortcut('shift+delete', t),
     icon: <IconTrashFiles />,
     onSelect: () => removal.ask(ids, true),
   };
@@ -1401,7 +1401,7 @@ export function ListMenu({
         whole.push({
           id: 'selectNone',
           label: t('select.none'),
-          detail: String(selected.size),
+          count: selected.size,
           icon: <IconClearSelection />,
           onSelect: list.onSelectNone,
         });
@@ -1416,7 +1416,7 @@ export function ListMenu({
         fold.push({
           id: 'collapseAll',
           label: t('menu.collapseAll'),
-          detail: String(open.length),
+          count: open.length,
           icon: <IconCollapse />,
           onSelect: () => list.onCollapse(open),
         });
@@ -1424,7 +1424,7 @@ export function ListMenu({
         fold.push({
           id: 'expandAll',
           label: t('menu.expandAll'),
-          detail: String(folded.length),
+          count: folded.length,
           icon: <IconExpand />,
           onSelect: () => list.onExpand(folded),
         });
@@ -1452,7 +1452,7 @@ export function ListMenu({
       organise.push({
         id: 'rename',
         label: t('rename.menu'),
-        detail: rename?.shortcut,
+        shortcut: rename?.shortcut,
         icon: <IconPencil />,
         onSelect: renameThis,
       });

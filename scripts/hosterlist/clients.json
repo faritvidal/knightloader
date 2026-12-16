@@ -20,12 +20,32 @@
       "captcha": false
     },
     {
+      "id": "abstream",
+      "name": "Abstream",
+      "package": "xfs",
+      "domains": [
+        "abstream.to"
+      ],
+      "login": false,
+      "captcha": false
+    },
+    {
       "id": "alfafile",
       "package": "alfafile",
       "domains": [
         "alfafile.net"
       ],
       "login": true,
+      "captcha": false
+    },
+    {
+      "id": "anafast",
+      "name": "AnaFast",
+      "package": "xfs",
+      "domains": [
+        "anafast.org"
+      ],
+      "login": false,
       "captcha": false
     },
     {
@@ -58,6 +78,19 @@
       ],
       "login": true,
       "captcha": true
+    },
+    {
+      "id": "bigwarp",
+      "name": "BigWarp",
+      "package": "xfs",
+      "domains": [
+        "bigwarp.pro",
+        "bigwarp.art",
+        "bigwarp.cc",
+        "bigwarp.io"
+      ],
+      "login": false,
+      "captcha": false
     },
     {
       "id": "bippupload",
@@ -98,6 +131,27 @@
       ],
       "login": true,
       "captcha": true
+    },
+    {
+      "id": "cdnplus",
+      "name": "CDNPlus",
+      "package": "xfs",
+      "domains": [
+        "cdnplus.org",
+        "cdnplus.buzz"
+      ],
+      "login": false,
+      "captcha": false
+    },
+    {
+      "id": "clicknplay",
+      "name": "ClicknPlay",
+      "package": "xfs",
+      "domains": [
+        "clicknplay.to"
+      ],
+      "login": false,
+      "captcha": false
     },
     {
       "id": "clicknupload",
@@ -274,6 +328,53 @@
       "captcha": true
     },
     {
+      "id": "doodstream",
+      "name": "DoodStream",
+      "package": "xfs",
+      "domains": [
+        "doodstream.com",
+        "all3do.com",
+        "d-s.io",
+        "d0000d.com",
+        "d000d.com",
+        "d0o0d.com",
+        "do0od.com",
+        "do7go.com",
+        "dood.cx",
+        "dood.la",
+        "dood.li",
+        "dood.one",
+        "dood.pm",
+        "dood.re",
+        "dood.sh",
+        "dood.so",
+        "dood.tech",
+        "dood.to",
+        "dood.watch",
+        "dood.wf",
+        "dood.work",
+        "dood.ws",
+        "dood.yt",
+        "doodapi.com",
+        "doods.pro",
+        "doodstream.co",
+        "dooodster.com",
+        "dooood.com",
+        "doply.net",
+        "ds2play.com",
+        "ds2video.com",
+        "dsvplay.com",
+        "my3cloud.com",
+        "myvidplay.com",
+        "playmogo.com",
+        "vide0.net",
+        "vidply.com",
+        "vvide0.com"
+      ],
+      "login": false,
+      "captcha": false
+    },
+    {
       "id": "dosya",
       "name": "Dosya.co",
       "package": "xfs",
@@ -399,6 +500,16 @@
       ],
       "login": true,
       "captcha": true
+    },
+    {
+      "id": "fastream",
+      "name": "Fastream",
+      "package": "xfs",
+      "domains": [
+        "fastream.to"
+      ],
+      "login": false,
+      "captcha": false
     },
     {
       "id": "fhscript",
@@ -754,6 +865,21 @@
       "captcha": false
     },
     {
+      "id": "imagetwist",
+      "name": "ImageTwist",
+      "package": "xfs",
+      "domains": [
+        "imagetwist.com",
+        "croea.com",
+        "imagenpic.com",
+        "imageshimage.com",
+        "imagexport.com",
+        "phun.imagetwist.com"
+      ],
+      "login": false,
+      "captcha": false
+    },
+    {
       "id": "imgporn",
       "name": "ImgPorn",
       "package": "yetishare",
@@ -763,6 +889,16 @@
       ],
       "login": true,
       "captcha": true
+    },
+    {
+      "id": "imgpv",
+      "name": "IMGPV",
+      "package": "xfs",
+      "domains": [
+        "imgpv.com"
+      ],
+      "login": false,
+      "captcha": false
     },
     {
       "id": "iosddl",
@@ -1015,6 +1151,17 @@
       "captcha": false
     },
     {
+      "id": "larhu",
+      "name": "Larhu",
+      "package": "xfs",
+      "domains": [
+        "larhu.website",
+        "larhu.com"
+      ],
+      "login": false,
+      "captcha": false
+    },
+    {
       "id": "loadedfiles",
       "name": "LoadedFiles",
       "package": "yetishare",
@@ -1025,6 +1172,36 @@
       ],
       "login": true,
       "captcha": true
+    },
+    {
+      "id": "lulustream",
+      "name": "LuluStream",
+      "package": "xfs",
+      "domains": [
+        "lulustream.com",
+        "lplaygo.com",
+        "lulu.st",
+        "lulu0.ovh",
+        "lulust.com",
+        "luluvdo.com",
+        "luluvdoo.com",
+        "luluvid.com",
+        "luluvido.com",
+        "luplaylu.com"
+      ],
+      "login": false,
+      "captcha": false
+    },
+    {
+      "id": "mediacm",
+      "name": "media.cm",
+      "package": "xfs",
+      "domains": [
+        "media.cm",
+        "cloudvideo.tv"
+      ],
+      "login": false,
+      "captcha": false
     },
     {
       "id": "mediafile",
@@ -1167,6 +1344,26 @@
       "captcha": true
     },
     {
+      "id": "mp4plus",
+      "name": "MP4Plus",
+      "package": "xfs",
+      "domains": [
+        "mp4plus.org"
+      ],
+      "login": false,
+      "captcha": false
+    },
+    {
+      "id": "mp4upload",
+      "name": "mp4upload",
+      "package": "xfs",
+      "domains": [
+        "mp4upload.com"
+      ],
+      "login": false,
+      "captcha": false
+    },
+    {
       "id": "mundofile",
       "name": "MundoFile",
       "package": "yetishare",
@@ -1209,6 +1406,16 @@
       "captcha": true
     },
     {
+      "id": "nowplay",
+      "name": "NowPlay",
+      "package": "xfs",
+      "domains": [
+        "nowplay.to"
+      ],
+      "login": false,
+      "captcha": false
+    },
+    {
       "id": "onecloudfile",
       "name": "1Cloud File",
       "package": "yetishare",
@@ -1239,6 +1446,16 @@
       ],
       "login": true,
       "captcha": true
+    },
+    {
+      "id": "onevid",
+      "name": "1VID",
+      "package": "xfs",
+      "domains": [
+        "1vid.xyz"
+      ],
+      "login": false,
+      "captcha": false
     },
     {
       "id": "pixeldrain",
@@ -1358,6 +1575,16 @@
       "captcha": true
     },
     {
+      "id": "savefiles",
+      "name": "SaveFiles",
+      "package": "xfs",
+      "domains": [
+        "savefiles.com"
+      ],
+      "login": false,
+      "captcha": false
+    },
+    {
       "id": "sbupload",
       "name": "SBUpload",
       "package": "yetishare",
@@ -1438,6 +1665,16 @@
       "captcha": true
     },
     {
+      "id": "streamruby",
+      "name": "StreamRuby",
+      "package": "xfs",
+      "domains": [
+        "streamruby.com"
+      ],
+      "login": false,
+      "captcha": false
+    },
+    {
       "id": "streamtape",
       "name": "Streamtape",
       "package": "streamtape",
@@ -1461,6 +1698,58 @@
         "tapeadvertisement.com",
         "tpead.net",
         "watchadsontape.com"
+      ],
+      "login": false,
+      "captcha": false
+    },
+    {
+      "id": "streamwish",
+      "name": "StreamWish",
+      "package": "xfs",
+      "domains": [
+        "embedwish.com",
+        "audinifer.com",
+        "auvexiug.com",
+        "awish.pro",
+        "cloudwish.xyz",
+        "davioad.com",
+        "dumbalag.com",
+        "dwish.pro",
+        "gdplry.online",
+        "guxhag.com",
+        "habetar.com",
+        "hailindihg.com",
+        "hanerix.com",
+        "haxloppd.com",
+        "hgcloud.to",
+        "hglamioz.com",
+        "hglink.to",
+        "hgplaycdn.com",
+        "hgplayer.sbs",
+        "hlsflex.com",
+        "huntrexus.com",
+        "jwplayerhls.com",
+        "kravaxxa.com",
+        "masukestin.com",
+        "medixiru.com",
+        "niramirus.com",
+        "playerwish.com",
+        "playnixes.com",
+        "rapidplayers.com",
+        "recordplay.biz",
+        "streamhg.com",
+        "streamwish.com",
+        "streamwish.to",
+        "swiftplayers.com",
+        "tryzendm.com",
+        "ultpreplayer.com",
+        "vibuxer.com",
+        "vidcloud.top",
+        "wishembed.pro",
+        "wishonly.site",
+        "xenolyzb.com",
+        "yuguaab.com",
+        "zuvioeb.com"
       ],
       "login": false,
       "captcha": false
@@ -1642,6 +1931,16 @@
       "captcha": true
     },
     {
+      "id": "upbolt",
+      "name": "Upbolt",
+      "package": "xfs",
+      "domains": [
+        "upbolt.to"
+      ],
+      "login": false,
+      "captcha": false
+    },
+    {
       "id": "upload42",
       "name": "Upload42",
       "package": "xfs",
@@ -1715,6 +2014,26 @@
       "captcha": true
     },
     {
+      "id": "uqload",
+      "name": "Uqload",
+      "package": "xfs",
+      "domains": [
+        "uqload.vc",
+        "uqload.bz",
+        "uqload.cc",
+        "uqload.co",
+        "uqload.com",
+        "uqload.cx",
+        "uqload.io",
+        "uqload.is",
+        "uqload.net",
+        "uqload.to",
+        "uqload.ws"
+      ],
+      "login": false,
+      "captcha": false
+    },
+    {
       "id": "usersdrive",
       "name": "UsersDrive",
       "package": "xfs",
@@ -1725,6 +2044,83 @@
       "captcha": true
     },
     {
+      "id": "vidhide",
+      "name": "VidHide",
+      "package": "xfs",
+      "domains": [
+        "vidhideplus.com",
+        "alions.pro",
+        "azipcdn.com",
+        "callistanise.com",
+        "dhtpre.com",
+        "dingtezuni.com",
+        "dinisglows.com",
+        "dintezuvio.com",
+        "dlions.pro",
+        "filelions.com",
+        "filelions.online",
+        "filelions.site",
+        "filelions.to",
+        "javplaya.com",
+        "minochinos.com",
+        "mivalyo.com",
+        "moflix-stream.click",
+        "morencius.com",
+        "mycloudz.cc",
+        "niikaplayerr.com",
+        "nikaplayer.com",
+        "playrecord.biz",
+        "seraphinapl.com",
+        "taylorplayer.com",
+        "vidhide.com",
+        "vidhidefast.com",
+        "vidhidehub.com",
+        "vidhidepre.com",
+        "vidhidepro.com"
+      ],
+      "login": false,
+      "captcha": false
+    },
+    {
+      "id": "vidmoly",
+      "name": "VidMoly",
+      "package": "xfs",
+      "domains": [
+        "vidmoly.net",
+        "vidmoly.biz",
+        "vidmoly.me",
+        "vidmoly.to"
+      ],
+      "login": false,
+      "captcha": false
+    },
+    {
+      "id": "vidoba",
+      "name": "Vidoba",
+      "package": "xfs",
+      "domains": [
+        "vidoba.org",
+        "vidoba.net",
+        "vidroba.com"
+      ],
+      "login": false,
+      "captcha": false
+    },
+    {
+      "id": "vidspeed",
+      "name": "VidSpeed",
+      "package": "xfs",
+      "domains": [
+        "vidspeed.space",
+        "vidspeed.net",
+        "vidspeed.org",
+        "vidspeeds.com",
+        "vidspeeds.org"
+      ],
+      "login": false,
+      "captcha": false
+    },
+    {
       "id": "vikingfile",
       "name": "VikingFile",
       "package": "vikingfile",
@@ -1733,6 +2129,39 @@
       ],
       "login": false,
       "captcha": true
+    },
+    {
+      "id": "vipr",
+      "name": "Vipr",
+      "package": "xfs",
+      "domains": [
+        "vipr.im"
+      ],
+      "login": false,
+      "captcha": false
+    },
+    {
+      "id": "voe",
+      "name": "VOE",
+      "package": "xfs",
+      "domains": [
+        "voe.sx"
+      ],
+      "login": false,
+      "captcha": false
+    },
+    {
+      "id": "vtube",
+      "name": "vTube",
+      "package": "xfs",
+      "domains": [
+        "vtube.network",
+        "vtbe.to",
+        "vtplayer.net",
+        "vtube.to"
+      ],
+      "login": false,
+      "captcha": false
     },
     {
       "id": "webshare",
@@ -1804,6 +2233,16 @@
       ],
       "login": true,
       "captcha": true
+    },
+    {
+      "id": "xvideosharing",
+      "name": "XVideoSharing",
+      "package": "xfs",
+      "domains": [
+        "xvideosharing.com"
+      ],
+      "login": false,
+      "captcha": false
     },
     {
       "id": "yandexdisk",

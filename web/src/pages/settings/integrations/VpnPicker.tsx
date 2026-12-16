@@ -1,7 +1,6 @@
 import { useRef, useState } from 'react';
 import { Notice } from '@glimstone/react/Notice';
-import { PickerSearch, brandMatches } from '../../../components/BrandPicker';
-import { PickerGroups, catalogBrands, narrowGroups } from '../../../components/CatalogTiles';
+import { PickerGroups, catalogBrands } from '../../../components/CatalogTiles';
 import { Button, HintBubble, Modal, PasswordInput, TextArea, TextInput } from '../../../components/ui';
 import { ApiError, connectVpn, type VpnField, type VpnProvider, type VpnState } from '../../../lib/api';
 import { VPN_PROVIDERS, type VpnProviderId } from '../../../lib/catalogs/vpnProviders';
@@ -76,7 +75,6 @@ export function VpnPicker({
   const { toast } = useToast();
   const [picked, setPicked] = useState(editing ?? '');
   const [last, setLast] = useState<string>();
-  const [query, setQuery] = useState('');
   const [values, setValues] = useState<Values>({});
   const [missing, setMissing] = useState<VpnField | ''>('');
   const [busy, setBusy] = useState(false);
@@ -85,7 +83,7 @@ export function VpnPicker({
   const current = vpn.providers.find((x) => x.id === vpn.active);
 
   // The providers that keep WireGuard to their own app stay in view, greyed
-  // out, so nobody searches for them in vain.
+  // out, so nobody looks for them in vain.
   const offered = new Set<string>(vpn.providers.map((x) => x.id));
   const appOnly = VPN_PROVIDERS.entries.filter((e) => e.group === 'appOnly').map((e) => e.id);
   const groups = catalogBrands(
@@ -102,7 +100,6 @@ export function VpnPicker({
       return configured ? { sub: t('settings.vpn.state.saved'), held: true } : undefined;
     },
   );
-  const shown = narrowGroups(groups, (b) => brandMatches(b, query));
 
   async function connect() {
     if (!p) return;
@@ -135,9 +132,7 @@ export function VpnPicker({
       hue={hue}
       wide
       height="capped"
-      holdHeight={!p && query !== ''}
       closeOnBackdrop={!p}
-      right={!p && <PickerSearch value={query} onChange={setQuery} placeholder={t('search.placeholder')} />}
       onClose={onClose}
       footer={
         p ? (
@@ -154,7 +149,6 @@ export function VpnPicker({
                 title={t('onboarding.back')}
                 onClick={() => {
                   setPicked('');
-                  setQuery('');
                   setValues({});
                   setMissing('');
                 }}
@@ -175,8 +169,7 @@ export function VpnPicker({
     >
       {!p ? (
         <PickerGroups
-          groups={shown}
-          none={t('settings.vpn.noneFound')}
+          groups={groups}
           selected={last}
           onPick={(id) => {
             setLast(id);

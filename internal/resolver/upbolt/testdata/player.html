@@ -1,0 +1,211 @@
+<html>
+<head>
+  <title>Fantastic_Mr_Fox_2009-720p</title>
+  <meta property="og:title" content="Fantastic_Mr_Fox_2009-720p">
+</head>
+<body topmargin="0" leftmargin="0">
+  <div class="player-wrap">
+    <div id="adbd">
+      Please disable AdBlock and allow pop-ups in your browser to continue watching.
+    </div>
+    <div id="play_limit_box">
+      <a href="https://upbolt.to/premium.html" target="_blank" rel="noopener noreferrer">Upgrade to Premium</a>
+      for smoother playback, fewer limits, and a better viewing experience.
+    </div>
+				<script type="text/javascript">jwplayer.key="";</script>
+				<div id='vplayer' style="width:100%;height:100%;text-align:center;"><img src="https://i.upbolt.to/k3m9x2p7q1ab_xt.webp" style="width:100%;height:100%;"></div>
+  </div>
+<script type='text/javascript'>
+jwplayer("vplayer").setup({
+	sources: [{file:"https://s017.upbolt.to/hls2/01/00046/,k3m9x2p7q1ab_l,k3m9x2p7q1ab_n,k3m9x2p7q1ab_h,.urlset/master.m3u8?t=B4dMzhTD36NSsT-HqwsRWkjg4EfoPphj_CaIBd-ZGt8&s=1797380269&e=86400&v=53486477&i=0.3&sp=1000"}],
+	image: "https://i.upbolt.to/k3m9x2p7q1ab_xt.webp",
+	width: "100%", 
+	height: "100%",
+	stretching: "uniform",
+	duration: "1420.00",
+	fullscreenOrientationLock: "none",
+	//aspectratio: "16:9",
+	preload: 'metadata'
+	//displayPlaybackLabel: true,
+	//horizontalVolumeSlider: true,
+	//allowFullscreen: false,
+	//"autoPause": { "viewability": true, "pauseAds": true },
+	//skin: {controlbar: {text:"#6F6", icons:"#6F6"}, timeslider:{progress:"#6F6"}, menus:{text:"#6F6"} },
+	//pipIcon: 'disabled',
+	,tracks: [{file: "https://i.upbolt.to/k3m9x2p7q1ab_sli.vtt", kind: "thumbnails"},
+{file: "/srt/empty.srt", label: "Upload captions", kind: "captions"}]
+	,captions: { 
+	    			userFontScale: 1, 
+	    			color: '#FFFFFF', 
+	    			backgroundColor: '#303030',
+	    			fontFamily:"Tahoma", 
+	    			backgroundOpacity: 30, 
+	    			fontOpacity: '',
+    			},'qualityLabels':{"743":"720p (744 kbps)","652":"480p (653 kbps)","409":"360p (410 kbps)"},abouttext:"UpBolt", aboutlink:"https://upbolt.to",autostart: 'viewable',cast: {},playbackRateControls: true, playbackRates: [1, 1.25, 1.5, 2]
+	});
+var vvplay,vvad;
+var vastdone1=0,vastdone2=0;
+var player = jwplayer();
+var prevt=0, tott=0, v2done=0, lastt=0;
+$.ajaxSetup({ headers: { 'Content-Cache': 'no-cache' } });
+player.on('time', function(x) { 
+    if(5>0 && x.position>=5 && vvad!=1){vvad=1;$('div.video_ad_fadein').fadeIn('slow');}
+    if(x.position>=lastt+5 || x.position<lastt){ lastt=x.position; ls.set('ttk3m9x2p7q1ab', Math.round(lastt), { ttl: 60*60*24*7 }); }
+});
+player.on('seek', function(x) { prevt=x.position; });
+player.on('play', function(x) { doPlay(x); });
+player.on('complete', function() { $('div.video_ad').show(); ls.remove('ttk3m9x2p7q1ab'); });
+player.on('pause', function(x) {  });
+//player.on('all', function(x) { console.log(x); });
+player.on('bufferChange', function(x) { 
+	// enable withCredentials: true,
+	//console.log(x); 
+	//if(x.fragNum==5) createCookieSec('vid','53486477',60*60*5);
+});
+const readCookie = name => document.cookie.match(new RegExp(`(^| )${name}=([^;]+)`))?.at(2);
+function createCookieSec(name,value,sec) {
+	var date = new Date();
+	date.setTime(date.getTime()+(sec*1000));
+	document.cookie = name+"="+value+"; expires="+date.toGMTString()+"; domain=.upbolt.to; path=/; SameSite=None; Secure";
+}
+function doPlay(x)
+{
+	$('div.video_ad').hide();
+	$('#over_player_msg').hide();
+	if(vvplay)return;
+	vvplay=1;
+	setTimeout(function(){
+		var adbPayload = (typeof window.__adbPayload === 'function') ? window.__adbPayload() : {
+			adb: (window.adbon == 1 ? 1 : 0),
+			score: (window.__adbScore || 0),
+			level: (window.__adbLevel || 0),
+			reasons: ((window.__adbReasons || []).join(',')),
+			diagnostics: ((window.__adbDiagnostics || []).join(','))
+		};
+		var adb = (adbPayload.adb == 1 ? 1 : 0);
+		var adb_score = parseInt(adbPayload.score || 0, 10) || 0;
+		var adb_level = parseInt(adbPayload.level || 0, 10) || 0;
+		var adb_reasons = encodeURIComponent(adbPayload.reasons || '');
+		var adb_diag = encodeURIComponent(adbPayload.diagnostics || '');
+		if('1'!=''){
+			$.get('/dl?op=view&view_id=53486477&hash=1797380269-9ebf456d864885078fd254a1b4cc0264&adb='+adb+'&adb_score='+adb_score+'&adb_level='+adb_level+'&adb_reasons='+adb_reasons+'&adb_diag='+adb_diag, function(data) {console.log('view:'+data);} );
+		}
+	}, 2000);
+	var lastt = ls.get('ttk3m9x2p7q1ab'); if(lastt>0){ jwplayer().seek( lastt ); }
+		var audio_enabled_style='btn-warning';
+		var tracks = player.getAudioTracks();
+		var currentTrack = player.getCurrentAudioTrack();
+		var btns='';
+		tracks.forEach(function(tt, index) {
+			var bstyle='btn-outline-secondary';
+			if(index==currentTrack)bstyle=audio_enabled_style;
+			btns+=`<button data-audioid='${index}' class='btn btn-sm ${bstyle} m-1'>${tt.name}</button>`;
+		});
+		$('.jw-controlbar').prepend(`<div class="audio-buttons">${btns}</div>`);
+		$('body').on('click', '[data-audioid]', function(){
+			const aid = $(this).attr('data-audioid');
+			$('[data-audioid]').not(this).removeClass(audio_enabled_style).addClass('btn-outline-secondary');
+			$(this).removeClass('btn-outline-secondary').addClass(audio_enabled_style);
+			player.setCurrentAudioTrack(aid);
+		});
+}
+function set_audio_track()
+{
+  var tracks=player.getAudioTracks(track_name);
+  console.log(tracks);
+  if(tracks.length>1){
+  	for(i=0;i<tracks.length;i++){ if(tracks[i].name==track_name){ console.log('!!='+i); player.setCurrentAudioTrack(i); } }
+  }
+}
+    player.on('ready', function(){
+    		player.on('captionsChanged',function(tr){
+	if( RegExp('empty').test(tr.tracks[tr.track].id) )
+	{
+		jwplayer().pause(true);
+		jwplayer().setCurrentCaptions(0);
+		openIframeOverlay('/?op=upload_srt&file_code=k3m9x2p7q1ab');
+	}
+} );
+function openIframeOverlay(url)
+{
+var $dd=	$("<div />").css({
+   position: "absolute",
+    width: "100%",
+    height: "100%",
+    left: 0,
+    top: 0,
+    zIndex: 1000000,
+    background: "rgba(10%, 10%, 10%, 0.4)",
+    "text-align": "center"
+});
+$("<iframe />").css({
+    width: "60%",
+    height: "60%",
+    zIndex: 1000001,
+    "margin-top": "50px"
+}).prop({'src':url, 'frameborder':'0', 'scrolling':'no'}).appendTo($dd);
+ $dd.click(function (){ $(this).remove(); jwplayer().play(); });
+ $dd.appendTo( $('#vplayer') );
+}
+jwplayer().addButton(
+    '',
+    "Forward 10 sec", 
+    function() {
+        jwplayer().seek( jwplayer().getPosition()+10 );
+    },
+    "ff11"
+);
+$("div[button=ff11]").detach().insertAfter('.jw-icon-rewind');
+jwplayer().addButton(
+    '',
+    "Rewind 10 sec", 
+    function() {
+    	var tt = jwplayer().getPosition()-10;
+    	if(tt<0)tt=0;
+        jwplayer().seek( tt );
+    },
+    "ff00"
+);
+$("div[button=ff00]").detach().insertBefore('.jw-icon-playback');
+$("div.jw-icon-rewind").hide();
+    });
+		player.on("audioTracks",function(event){
+			var currentTrack = event.currentTrack;
+			//var tracks=player.getAudioTracks();
+			var tracks=event.tracks;
+			console.log(tracks);
+			if(tracks.length<2)return;
+			$('.jw-settings-topbar-buttons').mousedown(function() { 
+				$('#jw-settings-submenu-audioTracks').removeClass('jw-settings-submenu-active');
+				$('.jw-submenu-audioTracks').attr('aria-expanded','false');
+			});
+			player.addButton("/images/dualy.svg","Audio Track",function(){
+				$('.jw-controls').toggleClass('jw-settings-open');
+				$('.jw-settings-captions, .jw-settings-playbackRates').attr('aria-checked','false');
+				if( $('.jw-controls').hasClass('jw-settings-open') ){ 
+					$('.jw-submenu-audioTracks').attr('aria-checked','true');
+					$('.jw-submenu-audioTracks').attr('aria-expanded','true');
+					$('.jw-settings-submenu-quality').removeClass('jw-settings-submenu-active');
+					$('.jw-settings-submenu-audioTracks').addClass('jw-settings-submenu-active');
+					$('.jw-settings-menu :last-child').addClass('jw-settings-submenu-active');
+				}
+				else {
+					$('.jw-submenu-audioTracks').attr('aria-checked','false');
+					$('.jw-submenu-audioTracks').attr('aria-expanded','false');
+					$('.jw-settings-submenu-audioTracks').removeClass('jw-settings-submenu-active');
+				}
+			},"dualSound");
+			player.on("audioTrackChanged", function(event){ localStorage.setItem('default_audio',event.tracks[event.currentTrack].name);  });
+		if( localStorage.getItem('default_audio') ){ setTimeout("audio_set(localStorage.getItem('default_audio'));", 300 ); }
+	});
+	var current_audio;
+	function audio_set(audio_name)
+	{
+		var tracks=player.getAudioTracks();
+		if(tracks.length>1){
+			for(i=0;i<tracks.length;i++){ if(tracks[i].name==audio_name){ if(i==current_audio){return;} current_audio=i; player.setCurrentAudioTrack(i); } }
+		}
+	}
+</script>
+</body>
+</html>

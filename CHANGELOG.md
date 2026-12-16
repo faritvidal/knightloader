@@ -49,6 +49,7 @@ Firefox Add-ons and the app to Google Play, each only when it changed.
 - **The Status panel's quick filters show their whole name.** The panel is narrow, and its one-line strip cut each filter to a letter or two. The filters now wrap as chips with the same count. Thanks to @faritvidal for [#391](https://github.com/junkerderprovinz/knightloader/pull/391).
 - **Redrawn hoster and debrid logos.** Many hoster and debrid services get a sharper logo of their own that stays readable on light and dark buttons and when it lights up.
 - **GlimStone 5.2.2.** The web interface, the phone app and the browser extension follow GlimStone 5.2.2.
+- **Picker windows without a search field.** The windows where you choose a debrid service, a captcha service, a hoster, a VPN provider or an MCP client show only their tiles, and the first tile has the focus when the window opens.
 
 ### Improved
 

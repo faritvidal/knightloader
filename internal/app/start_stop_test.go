@@ -238,17 +238,23 @@ func TestAScheduledPauseIsReportedNotOverridden(t *testing.T) {
 		Status: core.StatusCollected, Enabled: true,
 	})
 
-	// A window covering every minute of every day, so the test does not depend
-	// on what time it runs at.
+	// Windows covering every minute of every day, so the test does not depend
+	// on what time it runs at. An End is the first minute outside the window,
+	// so one entry cannot reach midnight, and the second half runs up to it.
+	every := []time.Weekday{0, 1, 2, 3, 4, 5, 6}
 	cfg := a.Settings.Get()
-	cfg.Schedule = []schedule.Entry{{
-		Days:   []time.Weekday{0, 1, 2, 3, 4, 5, 6},
-		Start:  "00:00",
-		End:    "23:59",
-		Action: schedule.ActionPause,
-	}}
+	cfg.Schedule = []schedule.Entry{
+		{Days: every, Start: "00:00", End: "12:00", Action: schedule.ActionPause},
+		{Days: every, Start: "12:00", End: "00:00", Action: schedule.ActionPause},
+	}
 	if _, err := a.Settings.Set(cfg); err != nil {
 		t.Fatalf("settings: %v", err)
+	}
+	week := time.Date(2026, 1, 5, 0, 0, 0, 0, time.Local)
+	for at := week; at.Before(week.AddDate(0, 0, 7)); at = at.Add(time.Minute) {
+		if !schedule.Compile(cfg.Schedule).At(at, schedule.State{}).Paused {
+			t.Fatalf("the window leaves %s open", at.Format("Mon 15:04"))
+		}
 	}
 	a.mu.Lock()
 	a.halted, a.manualHalt = true, true
