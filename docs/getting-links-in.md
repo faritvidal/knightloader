@@ -1138,6 +1138,22 @@ else works as for ddownload.
 | TheFilesLocker | `thefileslocker.net`, `thefileslocker.com` | The file page shows no size, so the link collector shows the name only. The second form counts down ten seconds and asks for a reCAPTCHA. Up to eight connections, free or premium. |
 | SilkFiles | `silkfile.com`, `silkfiles.com` | The file page shows no size, so the link collector shows the name only. The second form counts down two minutes and shows the script's own digits, which KnightLoader types in itself. A file over 15 MB waits for a premium login or a debrid service. |
 
+## Novafile, FileFox, RareFile.net and Hotlink.cc
+
+These four run on the XFileSharing client too, so a free download needs no
+JDownloader. The link collector shows the name, the size and whether the file
+is still there. Their logins stay with JDownloader, so with a premium login
+there JDownloader goes first, and so does a debrid service that carries the
+hoster. Without either, KnightLoader downloads for free with the hoster's
+countdown and captcha.
+
+| Hoster | Domains | What is different |
+| --- | --- | --- |
+| Novafile | `novafile.org`, `novafile.com` | The file page asks for an hCaptcha first and then counts down a minute and a half. One connection. |
+| FileFox | `filefox.cc` | The file page asks for an hCaptcha first and then counts down a few minutes. Most files are kept for premium accounts and wait for a premium login or a debrid service. One connection. |
+| RareFile.net | `rarefile.net` | The site answers on plain HTTP only. The second form counts down a minute and shows a picture of digits to type in. A file whose server broke down shows as gone. One connection. |
+| Hotlink.cc | `hotlink.cc` | Now and then a script checks a visitor before the file page, and KnightLoader passes it the way the script does. The second form counts down a minute. Videos are kept for premium accounts, and an address gets one free download a day. One connection without resume. |
+
 ## Hosters on YetiShare
 
 These hosters run YetiShare, a file hosting script, and KnightLoader
@@ -1184,6 +1200,7 @@ The login's row shows premium or free and when the plan runs out.
 | KoramaUp | `koramaup.com` | None. |
 | LoadedFiles | `loadedfiles.net`, `loadedfiles.org`, `loadedfiles.st` | None. |
 | Mediafile | `mediafile.cc`, `mediafiles.cc`, `mediafile.cloud`, `mediafiles.club` | None. |
+| MegaDB | `megadb.net` | The site shows a file page only to a visitor coming from its own pages, and KnightLoader asks that way. |
 | MundoFile | `mundofile.com` | The site's HTTPS does not work, so KnightLoader talks to it over plain HTTP. One connection, free or premium. |
 | MundoFile.info | `mundofile.info` | Same as MundoFile. |
 | Rapidshare.io | `rapidshare.io` | None. |
@@ -1198,8 +1215,7 @@ The login's row shows premium or free and when the plan runs out.
 | Xenupload | `xenupload.com` | None. |
 
 Sharing.wtf, BRFiles, WDfiles, Dr-FarFar and FastUpload also run YetiShare
-and stay with JDownloader: Sharing.wtf checks its captcha at an address of its
-own, BRFiles shows pages of its own to premium members only, and the other
+and stay with JDownloader: Sharing.wtf lets only signed-in members download, BRFiles shows pages of its own to premium members only, and the other
 three sit behind a browser check.
 
 ## Pixeldrain
@@ -1390,6 +1406,18 @@ reason on its row. A file locked with a password fails with that reason.
 A folder link goes to JDownloader, and so does a Sendspace login. A login
 there and a debrid service that carries Sendspace go first. With **Allow free
 downloads** off, a Sendspace link waits for one of them.
+
+## MoonDL and Anonfile
+
+MoonDL and Anonfile run the newer XFileSharing front end, which builds its
+pages in the browser from the site's own JSON calls. KnightLoader makes the
+same calls, so a `moondl.com` or `anonfile.de` link needs no JDownloader. The
+link collector shows the name, the size and whether the file is still there.
+
+| Hoster | Domains | What is different |
+| --- | --- | --- |
+| MoonDL | `moondl.com` | The free download counts down half a minute and asks for a reCAPTCHA. One connection without resume. A premium login stays with JDownloader or a debrid service. |
+| Anonfile | `anonfile.de` | The free download counts down a few seconds and asks for a code of digits, which KnightLoader reads itself. The site spaces free downloads out by a couple of minutes, and the task waits that out. One connection. |
 
 ## Google Drive
 

@@ -29,6 +29,16 @@
       "captcha": false
     },
     {
+      "id": "anonfile",
+      "name": "Anonfile",
+      "package": "xfsapp",
+      "domains": [
+        "anonfile.de"
+      ],
+      "login": false,
+      "captcha": true
+    },
+    {
       "id": "apkadmin",
       "name": "APKadmin",
       "package": "xfs",
@@ -475,6 +485,16 @@
       "captcha": true
     },
     {
+      "id": "filefox",
+      "name": "FileFox",
+      "package": "xfs",
+      "domains": [
+        "filefox.cc"
+      ],
+      "login": false,
+      "captcha": true
+    },
+    {
       "id": "filekeeper",
       "name": "FileKeeper",
       "package": "xfs",
@@ -694,6 +714,16 @@
       "captcha": true
     },
     {
+      "id": "hotlink",
+      "name": "Hotlink.cc",
+      "package": "xfs",
+      "domains": [
+        "hotlink.cc"
+      ],
+      "login": false,
+      "captcha": true
+    },
+    {
       "id": "icerbox",
       "package": "icerbox",
       "domains": [
@@ -875,7 +905,9 @@
         "fetishshrine.com",
         "footstockings.com",
         "fpo.xxx",
+        "free4kporn.com",
         "freepornvideos.xxx",
+        "fullpornxxx.net",
         "fyxxr.to",
         "watchdirty.org",
         "watchdirty.is",
@@ -906,9 +938,11 @@
         "pervertium.com",
         "porndd.com",
         "pornditt.com",
+        "porndos.com",
         "porndr.com",
         "porngem.com",
         "porngo.com",
+        "porngrey.net",
         "pornicom.com",
         "pornid.xxx",
         "porntn.com",
@@ -934,6 +968,7 @@
         "sleazyneasy.com",
         "tabootube.xxx",
         "theclassicporn.com",
+        "thepornbang.com",
         "theyarehuge.com",
         "tryboobs.com",
         "thothub.org",
@@ -1039,6 +1074,16 @@
       "captcha": true
     },
     {
+      "id": "megadb",
+      "name": "MegaDB",
+      "package": "yetishare",
+      "domains": [
+        "megadb.net"
+      ],
+      "login": true,
+      "captcha": true
+    },
+    {
       "id": "megaup",
       "name": "MegaUp",
       "package": "yetishare",
@@ -1112,6 +1157,16 @@
       "captcha": true
     },
     {
+      "id": "moondl",
+      "name": "MoonDL",
+      "package": "xfsapp",
+      "domains": [
+        "moondl.com"
+      ],
+      "login": false,
+      "captcha": true
+    },
+    {
       "id": "mundofile",
       "name": "MundoFile",
       "package": "yetishare",
@@ -1140,6 +1195,17 @@
         "nitroflare.net"
       ],
       "login": true,
+      "captcha": true
+    },
+    {
+      "id": "novafile",
+      "name": "Novafile",
+      "package": "xfs",
+      "domains": [
+        "novafile.org",
+        "novafile.com"
+      ],
+      "login": false,
       "captcha": true
     },
     {
@@ -1259,6 +1325,16 @@
         "rapidstone.com"
       ],
       "login": true,
+      "captcha": true
+    },
+    {
+      "id": "rarefile",
+      "name": "RareFile.net",
+      "package": "xfs",
+      "domains": [
+        "rarefile.net"
+      ],
+      "login": false,
       "captcha": true
     },
     {
