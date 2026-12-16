@@ -2167,6 +2167,13 @@
       "kind": "apiKey"
     },
     {
+      "id": "linksvip",
+      "name": "LinksVIP",
+      "site": "linksvip.net",
+      "url": "https://linksvip.net/",
+      "kind": "usernamePassword"
+    },
+    {
       "id": "megadebrid",
       "name": "Mega-Debrid",
       "site": "mega-debrid.eu",
@@ -2196,6 +2203,29 @@
       "userAs": "email"
     },
     {
+      "id": "opdeb",
+      "name": "Opdeb",
+      "site": "opdeb.com",
+      "url": "https://opdeb.com/",
+      "kind": "apiKey"
+    },
+    {
+      "id": "prembox",
+      "name": "Prembox",
+      "site": "prembox.com",
+      "url": "https://prembox.com/",
+      "kind": "usernamePassword"
+    },
+    {
+      "id": "premiumto",
+      "name": "premium.to",
+      "site": "premium.to",
+      "url": "https://premium.to/",
+      "kind": "usernamePassword",
+      "userAs": "apiUser",
+      "passAs": "apiKey"
+    },
+    {
       "id": "proleech",
       "name": "ProLeech",
       "site": "proleech.link",
@@ -2212,6 +2242,27 @@
       "kind": "usernamePassword",
       "userAs": "customerId",
       "passAs": "apiKey"
+    },
+    {
+      "id": "simplypremium",
+      "name": "Simply-Premium",
+      "site": "simply-premium.com",
+      "url": "https://www.simply-premium.com/",
+      "kind": "apiKey"
+    },
+    {
+      "id": "storageportal",
+      "name": "Storage Portal",
+      "site": "storage-portal.com",
+      "url": "https://www.storage-portal.com/",
+      "kind": "apiKey"
+    },
+    {
+      "id": "uploadedpremiumlink",
+      "name": "Uploaded Premium Link",
+      "site": "uploadedpremiumlink.net",
+      "url": "https://www.uploadedpremiumlink.net/",
+      "kind": "apiKey"
     },
     {
       "id": "zevera",

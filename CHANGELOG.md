@@ -41,6 +41,7 @@ Firefox Add-ons and the app to Google Play, each only when it changed.
 ### Added
 
 - **41 more file hosters without JDownloader.** KnightLoader now fetches Turbobit, Hitfile, FileFactory, Webshare, Alfafile, DepositFiles, IcerBox, GigaPeta, Upstore, ExtMatrix, VikingFile, Jumploads, Yandex Disk and 28 XFileSharing sites such as Isra.cloud, File.al, RapidRAR, TakeFile and Up-4ever with clients of its own. A premium login goes under Accounts, and free downloads go through the site's captcha, countdown and waiting time. Free Alfafile and DepositFiles links stay with JDownloader, because their APIs only serve a signed-in account.
+- **Seven more debrid services.** KnightLoader talks to LinksVIP, Opdeb, premium.to, Prembox, Simply-Premium, Storage Portal and Uploaded Premium Link itself, with the key or login each one asks for. It reads which hosters each one supports, unlocks links through it and shows the plan on the Accounts page. With premium.to and Simply-Premium it downloads from file hosters only, not from their Usenet servers.
 - **Captchas of the hoster clients go out at once.** A captcha one of KnightLoader's own hoster clients meets goes to your captcha accounts and to the captcha window at the same moment, and the first answer wins. A solver still at work is called off when the download stops or the captcha runs out.
 - **The supported hosters in the README and the manual.** Both list every hoster KnightLoader downloads from itself and every debrid service it signs in to, with their logos. The list is written from the code, so it stays current.
 
