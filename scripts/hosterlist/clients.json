@@ -2210,6 +2210,13 @@
       "kind": "usernamePassword"
     },
     {
+      "id": "pliko",
+      "name": "pliko.pl",
+      "site": "pliko.pl",
+      "url": "https://pliko.pl/",
+      "kind": "usernamePassword"
+    },
+    {
       "id": "proleech",
       "name": "ProLeech",
       "site": "proleech.link",

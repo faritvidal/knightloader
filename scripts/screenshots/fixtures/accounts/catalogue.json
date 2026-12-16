@@ -141,6 +141,13 @@
     "whereUrl": "https://www.nopremium.pl/login"
   },
   {
+    "id": "pliko",
+    "label": "pliko.pl",
+    "kind": "usernamePassword",
+    "group": "debrid",
+    "whereUrl": "https://pliko.pl/login.html"
+  },
+  {
     "id": "proleech",
     "label": "ProLeech",
     "kind": "usernamePassword",
