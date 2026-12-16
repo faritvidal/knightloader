@@ -79,9 +79,9 @@
   <content_rating type="oars-1.1"/>
 
   <releases>
-    <release version="3.1.6" date="2026-12-15">
+    <release version="3.1.6" date="2026-12-16">
       <description>
-        <p>Downloads from 41 more file hosters such as Turbobit, FileFactory and Webshare without JDownloader, answers their captchas at once and opens more Filecrypt and Keeplinks pages in its own browser.</p>
+        <p>Downloads from 145 more file hosters such as Turbobit, FileFactory, Webshare, DoodStream and VOE without JDownloader, answers their captchas at once and opens more Filecrypt and Keeplinks pages in its own browser.</p>
       </description>
     </release>
     <release version="3.1.5" date="2026-12-15">

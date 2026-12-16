@@ -56,6 +56,10 @@ export const RELEASES: Release[] = [
       { id: 'own-hosters', text: 'whatsnew.change.ownHosters' },
       { id: 'captcha-desk', text: 'whatsnew.change.captchaDesk' },
       { id: 'protector-pages', text: 'whatsnew.change.protectorPages' },
+      { id: 'more-debrid', text: 'whatsnew.change.moreDebrid' },
+      { id: 'video-hosters', text: 'whatsnew.change.videoHosters' },
+      { id: 'kvs-sites', text: 'whatsnew.change.kvsSites' },
+      { id: 'browser-check', text: 'whatsnew.change.browserCheck' },
     ],
   },
   {
