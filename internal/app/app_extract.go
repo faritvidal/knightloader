@@ -95,6 +95,10 @@ type extractJob struct {
 	ExtractJob
 	path   string
 	cancel context.CancelFunc
+	// dropped marks a running job called off by a reset. The row belongs to
+	// the new download, which may finish and queue the next unpacking before
+	// this one has wound up.
+	dropped bool
 }
 
 // unpackState is the extraction worker. All of it, busy included, is guarded
@@ -447,7 +451,7 @@ func (a *App) unpackLocked() *unpackState {
 // queued or running. Caller holds a.mu.
 func (a *App) unpackingLocked(taskID string) bool {
 	for _, j := range a.unpackLocked().jobs {
-		if j.TaskID == taskID && (j.Status == ExtractQueued || j.Status == ExtractRunning) {
+		if j.TaskID == taskID && !j.dropped && (j.Status == ExtractQueued || j.Status == ExtractRunning) {
 			return true
 		}
 	}
@@ -631,14 +635,14 @@ func (a *App) publishExtractProgress(jobID string, p extract.Progress) {
 }
 
 // extractionTaskID returns the task an extraction job belongs to, or "" when
-// the job is gone.
-func (a *App) extractionTaskID(jobID string) string {
+// the job is gone, and whether a reset dropped the job.
+func (a *App) extractionTaskID(jobID string) (string, bool) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	if j := a.unpackLocked().jobs[jobID]; j != nil {
-		return j.TaskID
+		return j.TaskID, j.dropped
 	}
-	return ""
+	return "", false
 }
 
 // settleExtraction records how a job ended, returns the task to done, disposes
@@ -647,10 +651,12 @@ func (a *App) extractionTaskID(jobID string) string {
 // needed again. The move comes after disposal and before the job settles, so
 // the row shows where the files ended up.
 func (a *App) settleExtraction(jobID string, opts extract.Options, siblings []string, out *extract.Outcome, err error) {
-	cancelled := errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded)
 	// Read first so the disposal failures below can be tagged with the task for
 	// the per-download log card.
-	taskID := a.extractionTaskID(jobID)
+	taskID, dropped := a.extractionTaskID(jobID)
+	// A dropped job that finished anyway is not disposed of: its volumes are
+	// being fetched again.
+	cancelled := dropped || errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded)
 	var moved delivery
 	if err == nil && out != nil {
 		if derr := opts.Dispose(a.disposable(out.Volumes)); derr != nil {
@@ -720,7 +726,7 @@ func (a *App) settleExtraction(jobID string, opts extract.Options, siblings []st
 	snap := j.ExtractJob
 
 	touched := map[string]bool{}
-	if t := a.tasks[j.TaskID]; t != nil {
+	if t := a.tasks[j.TaskID]; t != nil && !j.dropped {
 		// The download itself finished, whatever the archive did.
 		if t.Status == core.StatusExtracting {
 			t.Status = core.StatusDone
@@ -902,4 +908,26 @@ func (a *App) AbortExtraction(jobID string) error {
 		a.mu.Unlock()
 		return fmt.Errorf("%s has already finished unpacking", j.Name)
 	}
+}
+
+// cancelUnpackLocked calls off the unpacking of taskID's archive. A running job
+// is settled by its worker, which removes its half-written output and leaves
+// the row alone; a waiting one is settled here and returned for the caller to
+// broadcast. Caller holds a.mu.
+func (a *App) cancelUnpackLocked(taskID string) (settled []ExtractJob) {
+	for _, j := range a.unpackLocked().jobs {
+		if j.TaskID != taskID {
+			continue
+		}
+		switch j.Status {
+		case ExtractRunning:
+			j.dropped = true
+			j.cancel()
+		case ExtractQueued:
+			j.Status = ExtractCancelled
+			j.EndedAt = time.Now()
+			settled = append(settled, j.ExtractJob)
+		}
+	}
+	return settled
 }

@@ -1528,7 +1528,8 @@ export const renamePackage = async (ids: string[], name: string, base = '/api') 
   json<BulkResult>(await ok(await post(`${base}/tasks/package/rename`, { ids, name })));
 
 /**
- * restartTasks re-runs finished or failed tasks (empty ids = all failed).
+ * restartTasks re-runs the named tasks from scratch, whatever their state
+ * (empty ids = all failed).
  * `reasons` narrows that to the named causes, '' being the unclassified group;
  * with ids as well, the server intersects the two.
  */

@@ -289,9 +289,11 @@ func (a *App) weighLocked(tasks []*core.Task, policy confirm.Config) ([]*core.Ta
 	return start, held
 }
 
-// RestartTasks re-runs finished or errored tasks from scratch: backend state
-// and resolver are cleared, and they re-enter the queue to be routed again.
-// Empty ids means every errored task.
+// RestartTasks re-runs tasks from scratch: backend state and resolver are
+// cleared, and they re-enter the queue to be routed again. Named tasks are
+// reset whatever their state, short of the link collector; one that is
+// transferring is stopped first and one being unpacked has its unpacking
+// called off. Empty ids means every errored task.
 func (a *App) RestartTasks(ids []string) { a.RestartTasksIn(ids, nil) }
 
 // RestartTasksIn is RestartTasks narrowed to failures with the given reasons, so
@@ -330,9 +332,11 @@ func (a *App) RestartTasksIn(ids []string, reasons []core.Reason) (left []string
 		taken bool
 	}
 	var targets []reset
+	var transferring []string
+	var unpacks []ExtractJob
 	for id, t := range a.tasks {
 		gone := t.Status == core.StatusDone && !all && a.nzbGoneLocked(t)
-		restartable := t.Status == core.StatusError || (t.Status == core.StatusDone && !all && !gone)
+		restartable := t.Status == core.StatusError || (t.Status != core.StatusCollected && !all && !gone)
 		if byReason && !wantReason[t.Reason] {
 			continue
 		}
@@ -343,7 +347,18 @@ func (a *App) RestartTasksIn(ids []string, reasons []core.Reason) (left []string
 			carry := t.Status == core.StatusError && a.carriesOnLocked(t)
 			targets = append(targets, reset{id, a.backendFor(t.Resolver), carry, a.movedFiles[id], a.usedByOtherLocked(id, t.File)})
 			delete(a.movedFiles, id)
+			if t.Status == core.StatusExtracting {
+				unpacks = append(unpacks, a.cancelUnpackLocked(id)...)
+			}
+			if a.active[id] {
+				transferring = append(transferring, id)
+			}
+			// Out of the queue until the backend has let go, so nothing starts
+			// it in between; requeueRestartedLocked puts it back. A Start now
+			// pressed for it still holds for the new attempt.
+			a.queue = slices.DeleteFunc(a.queue, func(q string) bool { return q == id })
 			t.Status = core.StatusQueued
+			t.StalledSince = time.Time{}
 			t.ClearFailure()
 			if !carry {
 				t.Loaded = 0
@@ -370,7 +385,13 @@ func (a *App) RestartTasksIn(ids []string, reasons []core.Reason) (left []string
 			delete(a.fellBack, id)
 		}
 	}
+	for _, id := range transferring {
+		a.awaitStartLocked(id)
+	}
 	a.mu.Unlock()
+	for _, j := range unpacks {
+		a.Hub.Broadcast("extract", j)
+	}
 
 	// Clear any leftover backend state before re-queuing.
 	for _, r := range targets {

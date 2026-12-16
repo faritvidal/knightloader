@@ -29,9 +29,17 @@ const task = (status, more = {}) => ({ id: `t${++n}`, status, priority: 0, enabl
 const offered = (tasks, opts = {}) =>
   offeredActions(tasks, { now, priorities: true, ...opts }).map((g) => g.map((o) => o.id));
 
-expect('a running link', offered([task('running')]), [['pause'], ['moveTop', 'moveBottom', 'priority'], ['remove']]);
-expect('a waiting link', offered([task('queued')]), [['force', 'pause'], ['moveTop', 'moveBottom', 'priority'], ['remove']]);
-expect('a paused link', offered([task('paused')]), [['force', 'resume'], ['moveTop', 'moveBottom', 'priority'], ['remove']]);
+expect('a running link', offered([task('running')]), [['pause', 'restart'], ['moveTop', 'moveBottom', 'priority'], ['remove']]);
+expect(
+  'a waiting link',
+  offered([task('queued')]),
+  [['force', 'pause', 'restart'], ['moveTop', 'moveBottom', 'priority'], ['remove']],
+);
+expect(
+  'a paused link',
+  offered([task('paused')]),
+  [['force', 'resume', 'restart'], ['moveTop', 'moveBottom', 'priority'], ['remove']],
+);
 expect(
   'a collected link',
   offered([task('collected')]),
@@ -57,13 +65,17 @@ expect(
 expect(
   'a link started ahead of the queue',
   offered([task('queued', { forced: true })]),
-  [['force', 'unforce', 'pause'], ['moveTop', 'moveBottom', 'priority'], ['remove']],
+  [['force', 'unforce', 'pause', 'restart'], ['moveTop', 'moveBottom', 'priority'], ['remove']],
 );
-expect('an unpacking link', offered([task('extracting')]), [['moveTop', 'moveBottom', 'priority'], ['remove']]);
+expect(
+  'an unpacking link, which a member may not erase by a reset',
+  offered([task('extracting')]),
+  [['moveTop', 'moveBottom', 'priority'], ['remove']],
+);
 expect(
   'no priority without the list of them',
   offered([task('queued')], { priorities: false }),
-  [['force', 'pause'], ['moveTop', 'moveBottom'], ['remove']],
+  [['force', 'pause', 'restart'], ['moveTop', 'moveBottom'], ['remove']],
 );
 expect('a finished package in its own part', offered([task('done'), task('done')], { settled: true }), [['remove']]);
 expect(
@@ -80,7 +92,7 @@ const pkg = [running, paused, failed];
 const byId = Object.fromEntries(offeredActions(pkg, { now, priorities: true }).flat().map((o) => [o.id, o.ids]));
 expect('a package pauses its running links', byId.pause, [running.id]);
 expect('and resumes its paused ones', byId.resume, [paused.id]);
-expect('and resets its failed ones', byId.restart, [failed.id]);
+expect('and resets every one of them', byId.restart, [running.id, paused.id, failed.id]);
 const finishedPart = offeredActions([task('done'), failed], { settled: true, now, priorities: true }).flat();
 expect('a reset leaves the finished links of a part alone', finishedPart.find((o) => o.id === 'restart')?.ids, [failed.id]);
 expect('and removes all of them', byId.remove, pkg.map((x) => x.id));
@@ -123,8 +135,10 @@ const calls = [
 for (const c of calls) {
   if (!allowed.has(`POST /api${c.path}`)) problems.push(`POST /api${c.path} is not on the relay's allow-list`);
 }
-if (!/"POST \/api\/tasks\/restart": func[\s\S]*?core\.StatusDone/.test(routes)) {
-  problems.push('group_routes.go lets a member restart a finished link, which the app relies on the instance refusing');
+for (const status of ['StatusDone', 'StatusExtracting']) {
+  if (!new RegExp(`"POST /api/tasks/restart": func[\\s\\S]*?core\\.${status}\\b`).test(routes)) {
+    problems.push(`group_routes.go lets a member restart a link in ${status}, which the app relies on the instance refusing`);
+  }
 }
 if (!/"POST \/api\/tasks\/delete": func[\s\S]*?return !b\.Files/.test(routes)) {
   problems.push('group_routes.go lets a member erase files with a removal, which the app relies on the relay refusing');
