@@ -111,6 +111,8 @@ type Server struct {
 	challenge    int
 	startQuery   string
 	started      map[string]bool
+	checkPath    string
+	checked      map[string]bool
 	signIns      int
 	codes        int
 	posts        []url.Values
@@ -128,7 +130,7 @@ func New(t *testing.T, host string, own fs.FS) *Server {
 		pages = template.Must(pages.ParseFS(own, "*.html"))
 	}
 	s := &Server{Host: host, pages: pages, files: map[string]File{}, accounts: map[string]Account{}, sessions: map[string]string{},
-		halfway: map[string]string{}, started: map[string]bool{}}
+		halfway: map[string]string{}, started: map[string]bool{}, checked: map[string]bool{}}
 	s.Server = httptest.NewServer(http.HandlerFunc(s.serve))
 	t.Cleanup(s.Close)
 	return s
@@ -186,6 +188,15 @@ func (s *Server) StartCountdown(query string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.startQuery = query
+}
+
+// CaptchaPost makes the second form's captcha go to path on its own, as the
+// page's script posts it there with the form's rand, as Novafile's does. The
+// form then counts as answered once its rand has been.
+func (s *Server) CaptchaPost(path string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.checkPath = path
 }
 
 // LoginCaptcha puts a Turnstile check on the sign-in form.
@@ -247,6 +258,12 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 		s.started[token] = true
 		w.Header().Set("Content-Type", "application/json")
 		fmt.Fprintf(w, `{"rand":%q,"ihtml":"<div class=\"h-captcha\"></div>"}`, token)
+	case s.checkPath != "" && r.URL.Path == s.checkPath:
+		if !s.answers(r.PostForm) {
+			fmt.Fprint(w, "ERROR: Wrong captcha")
+			return
+		}
+		s.checked[r.PostForm.Get("rand")] = true
 	case r.URL.Path == "/captchas/code.png":
 		w.Header().Set("Content-Type", "image/png")
 		_, _ = w.Write(Picture)
@@ -487,6 +504,14 @@ func (s *Server) post(w http.ResponseWriter, r *http.Request, f File, data map[s
 }
 
 func (s *Server) answered(form url.Values) bool {
+	if s.checkPath != "" {
+		return s.captcha == NoCaptcha || s.checked[form.Get("rand")]
+	}
+	return s.answers(form)
+}
+
+// answers reports whether form carries the answer to the captcha.
+func (s *Server) answers(form url.Values) bool {
 	switch s.captcha {
 	case Turnstile:
 		return form.Get("cf-turnstile-response") == Token

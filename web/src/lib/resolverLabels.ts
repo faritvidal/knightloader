@@ -76,6 +76,8 @@ const PRODUCT_NAMES: Record<string, string> = {
   sendspace: 'Sendspace',
   icloud: 'iCloud Drive',
   kvs: 'Kernel Video Sharing',
+  moondl: 'MoonDL',
+  anonfile: 'Anonfile',
   sendnow: 'Send.now',
 };
 
@@ -105,6 +107,7 @@ const YETISHARE_NAMES: Record<string, string> = {
   koramaup: 'KoramaUp',
   loadedfiles: 'LoadedFiles',
   mediafile: 'Mediafile',
+  megadb: 'MegaDB',
   mundofile: 'MundoFile',
   mundofileinfo: 'MundoFile.info',
   rapidshareio: 'Rapidshare.io',

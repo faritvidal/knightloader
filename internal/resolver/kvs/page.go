@@ -25,6 +25,9 @@ type video struct {
 	// embed is the site's own embed page the page shows its player in, for a
 	// page without the player's settings.
 	embed string
+	// relay is the page's call to generate_mp4, for a video the site relays
+	// from ok.ru.
+	relay *relay
 }
 
 // flashvars are the settings a page hands KVS's player: the video's links by
@@ -407,7 +410,7 @@ func (v *video) addPageStreams(body string, page *url.URL) {
 
 // readVideo reads what a video page at page offers.
 func readVideo(body string, page *url.URL) video {
-	v := video{title: title(body, page)}
+	v := video{title: title(body, page), relay: relayCall(body)}
 	if fv := flashvars(body); fv != nil {
 		if t := strings.TrimSpace(fv["video_title"]); t != "" {
 			v.title = t

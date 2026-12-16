@@ -513,6 +513,17 @@ func (b *Backend) pass(ctx context.Context, taskID string, p *Page, countdown fu
 	if p.Captcha == nil {
 		return "", sitOut(p.Countdown, countdown)
 	}
+	if p.check != nil {
+		b.onUpdate(taskID, core.Update{Status: core.StatusRunning, Note: "Waiting for the captcha " + b.site.Name + " asks for"})
+		answer, err := b.solve(ctx, taskID, *p.Captcha)
+		if err == nil {
+			err = p.confirm(ctx, answer)
+		}
+		if err != nil {
+			return "", err
+		}
+		return answer, sitOut(p.Countdown, countdown)
+	}
 	if err := sitOut(p.Countdown-answerLife, countdown); err != nil {
 		return "", err
 	}

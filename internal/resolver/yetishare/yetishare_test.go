@@ -463,3 +463,35 @@ func TestEverySiteHasItsOwnIDAndHost(t *testing.T) {
 		ids[s.ID], hosts[s.Host] = true, true
 	}
 }
+
+// MegaDB shows a file page only to a visit that comes from one of the
+// domains its owner approved, the site's own among them.
+func TestAFilePageThatWantsTheSiteAsRefererIsReadFromIt(t *testing.T) {
+	site := &Site{ID: "megadb", Name: "MegaDB", Host: "megadb.net", OwnReferer: true}
+	f := newFake(t, site)
+	f.on("GET /4zmj6tph752g", func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case !strings.HasPrefix(r.Referer(), f.srv.URL+"/"):
+			http.Redirect(w, r, "/error?e=Referrer+not+allowed.+The+domain++does+not+have+approval+to+link+to+this+file.", http.StatusFound)
+		case r.URL.Query().Get("pt") != "":
+			http.Redirect(w, r, fileStore, http.StatusFound)
+		default:
+			w.Write([]byte(f.page("megadb.html")))
+		}
+	})
+
+	var r run
+	direct, err := r.fetch(f.client(), "https://megadb.net/4zmj6tph752g")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if direct != fileStore {
+		t.Errorf("download link %q", direct)
+	}
+	if r.name != "ABRISS-SteamRIP.com.rar" || r.size != ParseSize("1.80", "GB") {
+		t.Errorf("file %q of %d bytes", r.name, r.size)
+	}
+	if len(r.waits) != 1 || r.waits[0] != 10*time.Second {
+		t.Errorf("sat out %v, want the 10s countdown", r.waits)
+	}
+}

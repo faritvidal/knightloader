@@ -61,6 +61,16 @@ type Site struct {
 	// answer carries new values for fields of the form, such as the token the
 	// site checks the wait against.
 	StartCountdown string
+	// CaptchaPost is where the page's own script posts the captcha's answer
+	// the moment it is solved, such as "/ddl", with the fields the script
+	// names. The countdown runs from then on, and only then does the form
+	// go in.
+	CaptchaPost string
+	// Challenge passes the check a site's script puts in front of a page now
+	// and then. Given the page and the session's cookies, it returns the
+	// cookies that pass the check and how long the script waits before it
+	// reads the page again, ok false for a page that is no such check.
+	Challenge func(page string, cookies map[string]string) (pass map[string]string, wait time.Duration, ok bool)
 	// Media is what the site hosts, Files for a file hoster.
 	Media Media
 	// Player is the path of a video site's player page, with %s for the

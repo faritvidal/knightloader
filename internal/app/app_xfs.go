@@ -53,6 +53,7 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/resolver/fileblade"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/filedd"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/filedot"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/filefox"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/filekeeper"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/fileq"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/fileserve"
@@ -65,6 +66,7 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/resolver/forafile"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/hexload"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/hot4share"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/hotlink"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/imagetwist"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/imgpv"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/isracloud"
@@ -77,12 +79,14 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/resolver/modsbase"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/mp4plus"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/mp4upload"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/novafile"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/nowplay"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/onevid"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/pubgfile"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/qtyfiles"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/rapidcloud"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/rapidrar"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/rarefile"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/rarlink"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/sakurafile"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/savefiles"
@@ -139,6 +143,7 @@ var xfsSites = []*xfs.Site{
 	btafile.Site, downup.Site, cloudghost.Site, downloadani.Site, ezvn.Site, tstorage.Site, filedd.Site, uploadao.Site,
 	rarlink.Site, forafile.Site, mega4up.Site, thefileslocker.Site, silkfile.Site,
 	florenfile.Site, wayshare.Site, daofile.Site,
+	novafile.Site, filefox.Site, rarefile.Site, hotlink.Site,
 	bigwarp.Site, lulustream.Site, mp4upload.Site, imgpv.Site,
 	streamwish.Site, vidhide.Site, uqload.Site, abstream.Site, anafast.Site, cdnplus.Site, clicknplay.Site,
 	fastream.Site, imagetwist.Site, larhu.Site, mediacm.Site, mp4plus.Site, nowplay.Site, onevid.Site,

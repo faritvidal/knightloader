@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>FileFox</title>
+</head>
+<body>
+<ul class="nav navbar-nav navbar-right">
+	<li><a href="/premium">Premium</a></li>
+	<li><a href="/">Login</a></li>
+</ul>
+<div class="row premium2-file-info">
+	<div class="col-sm-9">
+		<p>{{.Name}}</p>
+		<p class="file-size">{{.Size}}</p>
+		<div class="row">
+			<div class="col-sm-5 col-md-4 download-buttons">
+				<button class="btn btn-default" data-toggle="modal" data-target="#buy">
+					<span>High Speed Download</span>
+					<span class="dl-time">~1 minutes</span>
+				</button>
+			</div>
+			<form action="/{{.ID}}" method="post" name="F1">
+				<input type="hidden" name="op" value="download2">
+				<input type="hidden" name="id" value="{{.ID}}">
+				<input type="hidden" name="rand" value="{{.Rand}}">
+				<input type="hidden" name="referer" value="">
+				<input type="hidden" name="method_free" value="">
+				<input type="hidden" name="method_premium" value="">
+{{if .Password}}				<input type="password" name="password" class="form-control">
+{{end}}				<div class="col-sm-5 col-md-4 download-buttons" id="download0">
+					<button class="btn btn-default btn-download1">Slow Download</button>
+				</div>
+{{if eq .Captcha "cf-turnstile" "g-recaptcha" "h-captcha"}}				<div class="col-sm-5 col-md-4 download-buttons" id="recaptcha" style="display: none;"><script src="https://hcaptcha.com/1/api.js" async defer></script><div class="{{.Captcha}}" data-callback="imNotARobot" data-sitekey="{{.SiteKey}}"></div></div>
+{{end}}{{if .Countdown}}				<div class="col-sm-4 download-buttons" id="download1">
+					<button class="btn btn-default btn-download1">Slow Download
+						<span class="wait">Please Wait <span class="time-remain">{{.Countdown}}</span> seconds</span>
+					</button>
+				</div>
+{{end}}				<div class="col-sm-5 col-md-4 download-buttons" id="generate_dl">
+					<button class="btn btn-default btn-download1">Download File</button>
+				</div>
+			</form>
+		</div>
+	</div>
+</div>
+<script>
+	function imNotARobot()
+	{
+		var recaptcha_resp = $("textarea[id$='captcha-response']").val();
+		if (typeof recaptcha_resp === 'undefined') {
+			recaptcha_resp = $('iframe').data('hcaptcha-response');
+		}
+		$.post( "/ddl",
+			{
+				op: "captcha1",
+				"file_id": "13603536",
+				rand: "{{.Rand}}",
+				"g-recaptcha-response": recaptcha_resp
+			} );
+		$("#recaptcha").hide('normal');
+		$('#download1').show();
+	}
+</script>
+</body>
+</html>

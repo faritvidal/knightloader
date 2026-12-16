@@ -24,11 +24,13 @@ const maxPage = 4 << 20
 type Client struct {
 	hc    *http.Client
 	sites index
+	// videoAPI is where the videos a site relays from ok.ru are asked for.
+	videoAPI string
 }
 
 // NewClient reads the pages of sites, Sites outside tests, through hc.
 func NewClient(sites []*Site, hc *http.Client) *Client {
-	return &Client{hc: hc, sites: newIndex(sites)}
+	return &Client{hc: hc, sites: newIndex(sites), videoAPI: defaultVideoAPI}
 }
 
 // visit is one look at a video page, with the cookies the site hands out on
@@ -115,6 +117,11 @@ func (c *Client) Unlock(ctx context.Context, link, _ string) (hoster.Link, error
 	vid, at, err := v.open(ctx, page)
 	if err != nil {
 		return hoster.Link{}, err
+	}
+	if vid.relay != nil {
+		if vid.streams, err = v.relayedStreams(ctx, c.videoAPI, vid.relay); err != nil {
+			return hoster.Link{}, err
+		}
 	}
 	if len(vid.streams) == 0 {
 		return hoster.Link{}, fmt.Errorf("%s: the page shows no video KnightLoader can read", s.Name())

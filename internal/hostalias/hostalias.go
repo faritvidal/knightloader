@@ -72,6 +72,8 @@ var canonical = map[string]string{
 	"dailyuploads.io":  "dailyuploads.net",
 	"dailyuploads.vip": "dailyuploads.net",
 
+	"novafile.com": "novafile.org",
+
 	"filedot.to":  "filedot.sc",
 	"filedot.xyz": "filedot.sc",
 	"filedot.st":  "filedot.sc",
