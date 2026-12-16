@@ -138,8 +138,7 @@ jobs:
           cache: npm
           cache-dependency-path: mobile/package-lock.json
 
-      # F-Droid rebuilds this APK on JDK 21 and compares it byte for byte, and
-      # kotlin-tooling-metadata.json records the JDK that built it.
+      # F-Droid rebuilds this APK on JDK 21 and compares it byte for byte.
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
         with:
           distribution: temurin
