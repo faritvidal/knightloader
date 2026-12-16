@@ -286,7 +286,11 @@ func (c *Client) Open(ctx context.Context, s *Session, link string) (*Page, erro
 	if !ok {
 		return nil, fmt.Errorf("%s: %s is not a link to a file", c.site.Name, link)
 	}
-	r, err := s.get(ctx, c.base.String()+strings.TrimPrefix(norm, c.site.Origin()), "")
+	referer := ""
+	if c.site.OwnReferer {
+		referer = c.base.String() + "/"
+	}
+	r, err := s.get(ctx, c.base.String()+strings.TrimPrefix(norm, c.site.Origin()), referer)
 	if err != nil {
 		return nil, err
 	}

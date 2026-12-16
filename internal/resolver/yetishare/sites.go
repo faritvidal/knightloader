@@ -33,6 +33,7 @@ var Sites = []*Site{
 	{ID: "koramaup", Name: "KoramaUp", Host: "koramaup.com"},
 	{ID: "loadedfiles", Name: "LoadedFiles", Host: "loadedfiles.net"},
 	{ID: "mediafile", Name: "Mediafile", Host: "mediafile.cc"},
+	{ID: "megadb", Name: "MegaDB", Host: "megadb.net", OwnReferer: true},
 	{ID: "mundofile", Name: "MundoFile", Host: "mundofile.com", PlainHTTP: true, PremiumConns: 1},
 	{ID: "mundofileinfo", Name: "MundoFile.info", Host: "mundofile.info", PlainHTTP: true, PremiumConns: 1},
 	{ID: "rapidshareio", Name: "Rapidshare.io", Host: "rapidshare.io"},

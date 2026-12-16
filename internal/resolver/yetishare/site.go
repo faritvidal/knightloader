@@ -35,6 +35,9 @@ type Site struct {
 	WWW bool
 	// PlainHTTP is set for a site whose https does not work.
 	PlainHTTP bool
+	// OwnReferer is set for a site that shows a file page only to a visit
+	// coming from a domain the file's owner approved, its own among them.
+	OwnReferer bool
 	// PremiumConns caps the connections of a premium download, 0 for none.
 	// A free download gets one.
 	PremiumConns int

@@ -76,13 +76,14 @@ var (
 		regexp.MustCompile(`<div class\s*=\s*"[^"]*dl__name"[^>]*>\s*([^<]+?)\s*</div>`),
 		regexp.MustCompile(`>\s*(?:Information about|Informação sobre|Informacja o|Nazwa pliku) "([^"]+)"\s*<`),
 		regexp.MustCompile(`(?:Filename|Dateiname|Nome|Nazwa Pliku)\s*:\s*</td>\s*<td(?: class="responsiveInfoTable")?>\s*([^<>"]+?)\s*<`),
-		regexp.MustCompile(`<meta\s*name\s*=\s*"description[^"]*"\s*content\s*=\s*"\s*(?:Information about|informacje o)\s*([^<>"]+?)\s*"`),
+		regexp.MustCompile(`<meta\s*name\s*=\s*"description[^"]*"\s*content\s*=\s*"\s*(?:Information about|informacje o|Download file -)\s*([^<>"]+?)\s*"`),
 	}
 	sizePatterns = []*regexp.Regexp{
 		regexp.MustCompile(`"fileSize":\s*"([\d.,]+\s*[KMGT]?B)"`),
 		regexp.MustCompile(`<div class\s*=\s*"[^"]*dl__size"[^>]*>\s*([\d.,]+\s*[KMGT]?B)`),
 		regexp.MustCompile(`Filesize\s*:\s*</span>\s*<span>\s*([\d.,]+\s*[KMGT]?B)\s*<`),
 		regexp.MustCompile(`(?:Filesize|Dateigröße|Tamanho|Rozmiar Pliku)\s*:\s*</td>\s*<td(?:\s*class="responsiveInfoTable")?>\s*([\d.,]+\s*[KMGT]?B)\s*<`),
+		regexp.MustCompile(`<i class="fas fa-hdd"></i>\s*([\d.,]+\s*[KMGT]?B)\s*<`),
 	}
 	sizeText = regexp.MustCompile(`([\d.,]+)\s*([KMGT]?B)`)
 )
