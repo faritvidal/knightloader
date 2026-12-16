@@ -61,6 +61,7 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/resolver/hexload"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/hot4share"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/hotlink"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/hxfile"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/imagetwist"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/imgpv"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/isracloud"
@@ -101,6 +102,8 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/resolver/uploadhive"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/uploadrar"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/uploady"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/uplodir"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/upzur"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/uqload"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/usersdrive"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/vidhide"
@@ -111,6 +114,7 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/resolver/voe"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/vtube"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/wayshare"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/wetafiles"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/wipfiles"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/xfs"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/xubster"
@@ -137,6 +141,7 @@ var xfsSites = []*xfs.Site{
 	fastream.Site, imagetwist.Site, mediacm.Site, nowplay.Site, onevid.Site,
 	streamruby.Site, vidmoly.Site, vidoba.Site, vipr.Site, vtube.Site, vidspeed.Site,
 	doodstream.Site, voe.Site, savefiles.Site, upbolt.Site,
+	hxfile.Site, uplodir.Site, upzur.Site, wetafiles.Site,
 }
 
 // hosterSessionService is the accounts.Store service a hoster client's
