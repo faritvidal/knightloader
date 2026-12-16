@@ -31,6 +31,9 @@ type Site struct {
 	// Host is the domain links are written out with and a login is filed
 	// under. Its alias domains come from hostalias.
 	Host string
+	// Origin is where the site's pages are read from, "https://" + Host when
+	// empty, for a site that answers only on plain HTTP or under www.
+	Origin string
 	// Cookies are set on every visit beside the one that asks for English
 	// pages, for a site that wants more to keep to that.
 	Cookies map[string]string
@@ -65,6 +68,10 @@ type Site struct {
 	// Adjust changes a form of the site's before it goes in. page is the page
 	// the form is on.
 	Adjust func(f *Form, page string)
+	// Rewrite turns every page and answer the site sends into what the
+	// client reads, for a site whose own script builds a form or reads an
+	// answer the script's templates would write as plain HTML.
+	Rewrite func(page string) string
 }
 
 // Patterns are what the pages of a site are read with. Each list is tried in
@@ -190,8 +197,16 @@ func (s *Site) Normalize(raw string) (string, bool) {
 	return "https://" + s.Host + "/" + strings.ToLower(m[1]), true
 }
 
+// Home is where the site's pages are read from.
+func (s *Site) Home() string {
+	if s.Origin == "" {
+		return "https://" + s.Host
+	}
+	return s.Origin
+}
+
 // SignInPage is the site's own page with the sign-in form.
-func (s *Site) SignInPage() string { return "https://" + s.Host + s.loginPath() }
+func (s *Site) SignInPage() string { return s.Home() + s.loginPath() }
 
 func (s *Site) loginPath() string {
 	if s.LoginPath == "" {

@@ -112,6 +112,20 @@ func TestASolverIsHandedTheWidgetAsTheHosterShowsIt(t *testing.T) {
 	}
 }
 
+func TestAScoreBasedRecaptchaReachesTheSolverWithItsAction(t *testing.T) {
+	s := &fakeSolver{text: "token", seen: make(chan Challenge, 1)}
+	d := &Desk{Asks: NewAskSource(), Solvers: solvers(s)}
+
+	r := Request{Host: "mixdrop.ag", Kind: KindWidget, Vendor: VendorRecaptcha, SiteKey: "6Le", PageURL: "https://mixdrop.ag/f/abc?download", Action: "download"}
+	if _, err := d.Solve(context.Background(), r); err != nil {
+		t.Fatal(err)
+	}
+	p, ok := (<-s.seen).Payload.(*WidgetPayload)
+	if !ok || p.V3Action != "download" {
+		t.Errorf("the solver got %+v, want the action download", p)
+	}
+}
+
 func TestAPictureReachesThePromptAsADataURL(t *testing.T) {
 	d := &Desk{Asks: NewAskSource()}
 	done := solveInBackground(context.Background(), d, Request{Host: "h", Kind: KindImage, Image: []byte("\x89PNG\r\n\x1a\n")})

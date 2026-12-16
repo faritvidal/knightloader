@@ -29,6 +29,9 @@ type Captcha struct {
 	SiteKey string
 	// PageURL is the page the widget sits on, which it is solved for.
 	PageURL string
+	// Action is what a score-based reCAPTCHA hands to execute, "" for a
+	// widget that shows a box.
+	Action string
 	// Image is the picture of an image or click captcha.
 	Image []byte
 }

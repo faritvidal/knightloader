@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>
+            Download {{.Name}}
+    </title>
+</head>
+<body>
+<div id="container">
+<div class="container download_page pt30">
+		<div class="col-md-4">
+			<form name="F1" method="POST" action="">
+				<input type="hidden" name="op" value="download2">
+				<input type="hidden" name="id" value="{{.ID}}">
+				<input type="hidden" name="rand" value="{{.Rand}}">
+				<input type="hidden" name="referer" value="https://silkfile.com/{{.ID}}">
+				<input type="hidden" name="method_free" value="1">
+				<input type="hidden" name="method_premium" value="">
+				<div class="rightcol">
+						<div class="alert alert-danger">You can download files up to 15 Mb only.<br>Upgrade your account to download bigger files.</div><br>
+					<div id="commonId" class=" download_section">
+								<a href="/?op=payments" class="alert alert-success buyPremium">
+									Tired of waiting? Buy premium.
+								</a>
+					</div>
+				</div>
+			</form>
+		</div>
+</div>
+</div>
+</body>
+</html>

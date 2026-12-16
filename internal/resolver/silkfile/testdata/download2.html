@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>
+            Download {{.Name}}
+    </title>
+</head>
+<body>
+<nav class="navbar navbar-inverse navbar-fixed-top sf-account-shell">
+        <div id="navbar" class="navbar-collapse navbar-right collapse">
+            <ul class="nav navbar-nav">
+{{if .SignedIn}}                            <li><a class="logout" href="https://silkfile.com/logout">Logout</a></li>
+{{else}}                            <li>
+                                <a href="https://silkfile.com/login.html">
+                                    Login
+                                </a>
+                            </li>
+{{end}}            </ul>
+        </div>
+</nav>
+<div id="container">
+<div class="container download_page pt30">
+					<span class="statd">size</span>
+					<span>{{.Size}}</span>
+		<div class="col-md-8">
+					<div class="box">
+						<div class="tabcontent">
+							<textarea readonly="" class="form-control">[URL=https://silkfile.com/{{.ID}}]{{.Name}} -  {{.Bytes}}[/URL]</textarea>
+						</div>
+					</div>
+		</div>
+		<div class="col-md-4">
+			<form name="F1" method="POST" action="">
+				<input type="hidden" name="op" value="download2">
+				<input type="hidden" name="id" value="{{.ID}}">
+				<input type="hidden" name="rand" value="{{.Rand}}">
+				<input type="hidden" name="referer" value="https://silkfile.com/{{.ID}}">
+				<input type="hidden" name="method_free" value="{{if not .Premium}}1{{end}}">
+				<input type="hidden" name="method_premium" value="{{if .Premium}}1{{end}}">
+				<div class="rightcol">
+					<div id="commonId" class=" download_section">
+								<a href="/?op=payments" class="alert alert-success buyPremium">
+									Tired of waiting? Buy premium.
+								</a>
+{{if .Countdown}}									<span id="countdown">Wait <span class="seconds">{{.Countdown}}</span> seconds</span>
+{{end}}{{if .Password}}									<b>Password:</b> <input type="password" name="password">
+{{end}}{{if eq .Captcha "plain"}}								<div style="color: #C14E31;">
+									<br/><table><tr><td colspan=2><b>Enter code below:</b></td></tr>
+<tr>
+	<td align=right><div style='width:80px;height:26px;font:bold 13px Arial;background:#ccc;text-align:left;direction:ltr;'>{{range .Digits}}<span style='position:absolute;padding-left:{{.Left}}px;padding-top:6px;'>{{.Char}}</span>{{end}}</div></td>
+	<td align=left valign=middle><input type="text" name="code" class="captcha_code"></td>
+</tr>
+</table>
+								</div>
+{{else if eq .Captcha "cf-turnstile" "g-recaptcha" "h-captcha"}}								<div class="{{.Captcha}}" data-sitekey="{{.SiteKey}}"></div>
+{{end}}										<button id="downloadbtn" class="downloadbtn btn btn-primary btn-block">
+											Create download link
+										</button>
+					</div>
+				</div>
+			</form>
+		</div>
+</div>
+</div>
+</body>
+</html>

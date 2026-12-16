@@ -46,6 +46,7 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/resolver/upstore"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/webshare"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/xfs"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/yetishare"
 	"github.com/junkerderprovinz/knightloader/internal/rules"
 	"github.com/junkerderprovinz/knightloader/internal/script"
 	"github.com/junkerderprovinz/knightloader/internal/settings"
@@ -1403,7 +1404,7 @@ func (a *App) HonoursCollisionPolicy(resolverID string) bool {
 		*turbobit.Backend, *turbobit.FreeBackend,
 		*gigapeta.Backend, *gigapeta.FreeBackend, *upstore.Backend, *upstore.FreeBackend,
 		*webshare.Backend, *webshare.FreeBackend, *alfafile.Backend, *depositfiles.Backend, *icerbox.Backend,
-		*filefactory.Backend, *filefactory.FreeBackend:
+		*filefactory.Backend, *filefactory.FreeBackend, *yetishare.Backend, *yetishare.FreeBackend:
 		return true
 	}
 	return false

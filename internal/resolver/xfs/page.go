@@ -5,6 +5,7 @@ import (
 	"html"
 	"maps"
 	"math"
+	"net/http"
 	"net/url"
 	"regexp"
 	"slices"
@@ -63,6 +64,10 @@ type Form struct {
 	Fields url.Values
 	// Password names the password field, "" for none.
 	Password string
+	// Multipart and Header send the form the way a site's own script posts
+	// it: as multipart/form-data, with headers of its own.
+	Multipart bool
+	Header    http.Header
 	// buttons are the named submit buttons, which go in only when pressed.
 	buttons url.Values
 	inner   string

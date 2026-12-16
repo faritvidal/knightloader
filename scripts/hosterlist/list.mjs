@@ -121,7 +121,10 @@ export function load() {
     const name = names.get(h.id) ?? h.name;
     if (!name) missing.push(`hoster client "${h.id}" has no name, neither in the code nor in PRODUCT_NAMES of web/src/lib/resolverLabels.ts`);
     const site = h.domains.find((d) => !d.includes('*'));
-    return { ...h, name: name ?? h.id, site, url: `https://${site}/`, logo: logoFor(h.id, h.domains, marks, bundled) };
+    // The domains of the KVS client are sites of their own, not one hoster's
+    // aliases, so none of their logos stands for the client.
+    const logoDomains = h.package === 'kvs' ? [site] : h.domains;
+    return { ...h, name: name ?? h.id, site, url: `https://${site}/`, logo: logoFor(h.id, logoDomains, marks, bundled) };
   });
   const debrid = clients.debrid.map((d) => ({ ...d, logo: logoFor(d.id, [d.site], marks, bundled) }));
   for (const e of [...hosters, ...debrid]) e.paint = paint(e);
