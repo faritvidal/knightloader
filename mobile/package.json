@@ -45,6 +45,11 @@
   },
   "private": true,
   "expo": {
+    "autolinking": {
+      "android": {
+        "buildFromSource": [".*"]
+      }
+    },
     "install": {
       "exclude": [
         "@react-native-async-storage/async-storage",

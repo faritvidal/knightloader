@@ -184,6 +184,18 @@ jobs:
             console.log("version", version, "versionCode", code);
           '
 
+      # The same rewrite F-Droid's recipe makes before its own build, since its
+      # build server has no JDK 17 for the modules' toolchains. Without it the
+      # two APKs differ in their Java targets and F-Droid cannot verify ours.
+      - name: Target Java 21 like F-Droid
+        run: |
+          find node_modules -type f \( -name "*.gradle" -o -name "*.gradle.kts" -o -name "*.kt" \) -exec sed -i \
+            -e 's/JavaVersion.VERSION_17/JavaVersion.VERSION_21/g' \
+            -e 's/jvmToolchain(17)/jvmToolchain(21)/g' \
+            -e 's/JvmTarget.fromTarget("17")/JvmTarget.fromTarget("21")/g' \
+            -e 's/JvmTarget.JVM_17/JvmTarget.JVM_21/g' \
+            -e "s/jvmTarget = '17'/jvmTarget = '21'/g" {} +
+
       # android/ is generated, not committed. The signing config comes from
       # mobile/plugins/withReleaseSigning.js.
       - name: Generate the native project
