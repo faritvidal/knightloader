@@ -1170,7 +1170,6 @@ The login's row shows premium or free and when the plan runs out.
 | BippUpload | `bippupload.com` | None. |
 | BowFile | `bowfile.com` | None. |
 | Cnubis | `cnubis.com` | None. |
-| CyberFile | `cyberfile.me`, `cyberfile.su` | None. |
 | Devdrive | `devdrive.cloud` | A free download counts down ten seconds, then asks for a reCAPTCHA. |
 | FHScript | `fhscript.com` | The demo site of the YetiShare script itself. |
 | FileKnot | `fileknot.io` | None. |
@@ -1230,9 +1229,7 @@ goes on to JDownloader. These hosters need no login.
 | CDNPlus | `cdnplus.org`, `cdnplus.buzz` | The player moves to `cdnplus.buzz`, and its HLS stream goes to yt-dlp. |
 | Fastream | `fastream.to` | The file page waits five seconds before it shows the player, whose HLS stream yt-dlp fetches. |
 | ImageTwist | `imagetwist.com`, `croea.com`, `imageshimage.com`, `imagexport.com`, `imagenpic.com`, `phun.imagetwist.com` | The full picture is saved under its own file name. |
-| Larhu | `larhu.website`, `larhu.com` | The player plays an HLS stream, which yt-dlp fetches. |
 | media.cm | `media.cm`, `cloudvideo.tv` | The player plays the uploaded file, which the download engine fetches. |
-| MP4Plus | `mp4plus.org` | The player plays an MP4 file, which the download engine fetches. |
 | NowPlay | `nowplay.to` | The player plays an HLS stream, which yt-dlp fetches. |
 | 1VID | `1vid.xyz` | The player plays an HLS stream, which yt-dlp fetches. |
 | StreamRuby | `streamruby.com` | The player plays an HLS stream, which yt-dlp fetches. |

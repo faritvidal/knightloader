@@ -66,12 +66,10 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/resolver/isracloud"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/katfile"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/kenfiles"
-	"github.com/junkerderprovinz/knightloader/internal/resolver/larhu"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/lulustream"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/mediacm"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/mega4up"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/modsbase"
-	"github.com/junkerderprovinz/knightloader/internal/resolver/mp4plus"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/mp4upload"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/novafile"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/nowplay"
@@ -136,7 +134,7 @@ var xfsSites = []*xfs.Site{
 	novafile.Site, filefox.Site, rarefile.Site, hotlink.Site,
 	bigwarp.Site, lulustream.Site, mp4upload.Site, imgpv.Site,
 	streamwish.Site, vidhide.Site, uqload.Site, abstream.Site, anafast.Site, cdnplus.Site,
-	fastream.Site, imagetwist.Site, larhu.Site, mediacm.Site, mp4plus.Site, nowplay.Site, onevid.Site,
+	fastream.Site, imagetwist.Site, mediacm.Site, nowplay.Site, onevid.Site,
 	streamruby.Site, vidmoly.Site, vidoba.Site, vipr.Site, vtube.Site, vidspeed.Site,
 	doodstream.Site, voe.Site, savefiles.Site, upbolt.Site,
 }

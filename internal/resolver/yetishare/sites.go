@@ -16,7 +16,6 @@ var Sites = []*Site{
 	{ID: "bippupload", Name: "BippUpload", Host: "bippupload.com"},
 	{ID: "bowfile", Name: "BowFile", Host: "bowfile.com"},
 	{ID: "cnubis", Name: "Cnubis", Host: "cnubis.com"},
-	{ID: "cyberfile", Name: "CyberFile", Host: "cyberfile.me"},
 	{ID: "devdrive", Name: "Devdrive", Host: "devdrive.cloud"},
 	{ID: "fhscript", Name: "FHScript", Host: "fhscript.com"},
 	{ID: "fileknot", Name: "FileKnot", Host: "fileknot.io"},

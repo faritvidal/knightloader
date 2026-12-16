@@ -431,19 +431,19 @@ func TestReadAccount(t *testing.T) {
 }
 
 func TestNormalize(t *testing.T) {
-	cyber := &Site{Host: "cyberfile.me"}
+	loaded := &Site{Host: "loadedfiles.net"}
 	udrop := &Site{Host: "udrop.com", WWW: true}
 	mundo := &Site{Host: "mundofile.com", PlainHTTP: true}
 	for _, tc := range []struct {
 		site     *Site
 		raw, out string
 	}{
-		{cyber, "https://cyberfile.su/Ab3x/file.zip", "https://cyberfile.me/Ab3x"},
-		{cyber, "https://www.cyberfile.me/Ab3x~i", "https://cyberfile.me/Ab3x"},
-		{cyber, "https://cyberfile.me/account/login", ""},
-		{cyber, "https://cyberfile.me/folder/12/name", ""},
-		{cyber, "https://cyberfile.me/", ""},
-		{cyber, "https://example.com/Ab3x", ""},
+		{loaded, "https://loadedfiles.org/Ab3x/file.zip", "https://loadedfiles.net/Ab3x"},
+		{loaded, "https://www.loadedfiles.net/Ab3x~i", "https://loadedfiles.net/Ab3x"},
+		{loaded, "https://loadedfiles.net/account/login", ""},
+		{loaded, "https://loadedfiles.net/folder/12/name", ""},
+		{loaded, "https://loadedfiles.net/", ""},
+		{loaded, "https://example.com/Ab3x", ""},
 		{udrop, "https://udrop.com/Kx7/a.mkv", "https://www.udrop.com/Kx7"},
 		{mundo, "https://mundofile.com/9zz", "http://mundofile.com/9zz"},
 	} {

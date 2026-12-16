@@ -312,8 +312,6 @@ var canonical = map[string]string{
 	"imagenpic.com":       "imagetwist.com",
 	"phun.imagetwist.com": "imagetwist.com",
 
-	"larhu.com": "larhu.website",
-
 	"cloudvideo.tv": "media.cm",
 
 	"vidmoly.me":  "vidmoly.net",
@@ -398,7 +396,6 @@ var canonical = map[string]string{
 	"usercdn.com":                  "send.now",
 
 	"asdfiles.com":      "asdocs.net",
-	"cyberfile.su":      "cyberfile.me",
 	"thotdrive.com":     "imgporn.to",
 	"loadedfiles.org":   "loadedfiles.net",
 	"loadedfiles.st":    "loadedfiles.net",
