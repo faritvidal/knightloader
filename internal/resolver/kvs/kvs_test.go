@@ -46,6 +46,7 @@ func newServer(t *testing.T) *server {
 		"/videos/2/private-clip/":  "private.html",
 		"/videos/11/streamed-clip": "hls.html",
 		"/videos/12/linked-clip/":  "links.html",
+		"/videos/13/relayed-clip/": "okru.html",
 	}
 	s.Server = httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		s.mu.Lock()
@@ -56,6 +57,18 @@ func newServer(t *testing.T) *server {
 		switch {
 		case r.URL.Path == "/videos/5/moved-clip/":
 			http.Redirect(w, r, "/", http.StatusFound)
+		case r.URL.Path == "/fb.do":
+			s.videoHost(t, w, r)
+		case strings.HasPrefix(r.URL.Path, "/get_stream/"):
+			// The site's relay answers only once a browser's player has
+			// handed it the links of the video host.
+			w.Header().Set("Content-Type", "text/html; charset=UTF-8")
+			w.Write([]byte("error"))
+		case strings.HasPrefix(r.URL.Path, "/okcdn/") && code != 0:
+			http.Error(w, "no", code)
+		case strings.HasPrefix(r.URL.Path, "/okcdn/"):
+			w.Header().Set("Content-Type", "video/mp4")
+			w.Write([]byte(videoBody))
 		case strings.HasPrefix(r.URL.Path, "/get_file/") && code == playlist:
 			w.Header().Set("Content-Type", "application/vnd.apple.mpegurl")
 			w.Write([]byte("#EXTM3U\n#EXT-X-VERSION:3\n"))
@@ -79,7 +92,31 @@ func newServer(t *testing.T) *server {
 	return s
 }
 
-func (s *server) client() *Client { return NewClient([]*Site{testSite}, s.Client()) }
+func (s *server) client() *Client {
+	c := NewClient([]*Site{testSite}, s.Client())
+	c.videoAPI = s.URL + "/fb.do"
+	return c
+}
+
+// relaySession is what the page's sealed session key opens to with its key.
+const relaySession = "-s-71253yEZI1-712hI.95i38fcl64k00i9J3bdb4-bt2d2136"
+
+// videoHost answers the video host's API for the session and videos the
+// relayed page names, with the qualities in testdata/okru.json.
+func (s *server) videoHost(t *testing.T, w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	if q.Get("method") != "video.get" || q.Get("session_key") != relaySession || q.Get("vids") != "16914660862385,16914660862386" {
+		t.Errorf("the video host was asked %s", r.URL.RawQuery)
+		w.Write([]byte(`{"error_code":100,"error_msg":"PARAM"}`))
+		return
+	}
+	b, err := os.ReadFile("testdata/okru.json")
+	if err != nil {
+		t.Error(err)
+	}
+	w.Header().Set("Content-Type", "application/json;charset=utf-8")
+	w.Write([]byte(strings.ReplaceAll(string(b), "{{site}}", s.URL)))
+}
 
 func (s *server) refuseVideo(path string, code int) {
 	s.mu.Lock()
@@ -300,6 +337,9 @@ func TestVideoLinksOfTheSitesAreClaimedAndNothingElse(t *testing.T) {
 		"https://kvs-demo.com/embed/105",
 		"http://www.kvs-demo.com/videos/105/sample-clip/?utm=x",
 		"https://de.kvs-demo.com/video/105/sample-clip/",
+		"https://www.porndos.com/video/homemade-porn-where-a-guy-fucked-his-hot-stepmom_v1/",
+		"https://www.fullpornxxx.net/video/11495/stepsis-first-anal_v1/",
+		"https://www.thepornbang.com/video/the-housekeeper-jwz_v1/",
 	} {
 		if !r.Match(raw) {
 			t.Errorf("Match(%q) = false", raw)
@@ -379,5 +419,52 @@ func TestThePlayersSettingsAreReadPastScriptsAndSharingData(t *testing.T) {
 	fv := flashvars(page)
 	if fv["license_code"] != "$708561623376686" || fv["adv_pre_vast"] != "/vast/?keywords=" || fv["embed"] != "1" {
 		t.Errorf("flashvars = %v", fv)
+	}
+}
+
+func TestAVideoTheSiteRelaysComesFromItsVideoHost(t *testing.T) {
+	s := newServer(t)
+	l, err := unlock(t, s, "/videos/13/relayed-clip/")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := s.URL + "/okcdn/high/?expires=1797467093927&type=3&id=18192660695694"
+	if l.URL != want || l.Name != "Relayed clip.mp4" || l.Size != int64(len(videoBody)) {
+		t.Errorf("Unlock = %+v, want %s named Relayed clip.mp4", l, want)
+	}
+	for _, req := range s.requests() {
+		if strings.Contains(req, "/get_stream/") {
+			t.Errorf("the site's relay was asked: %s", req)
+		}
+	}
+}
+
+func TestTheVideoHostsNextQualityStandsInForOneThatDoesNotAnswer(t *testing.T) {
+	s := newServer(t)
+	s.refuseVideo("/okcdn/high/", http.StatusForbidden)
+	l, err := unlock(t, s, "/videos/13/relayed-clip/")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(l.URL, "/okcdn/medium/") {
+		t.Errorf("Unlock = %s, want the medium quality", l.URL)
+	}
+}
+
+func TestTheRelayedPagesSessionKeyOpensAsThePlayerOpensIt(t *testing.T) {
+	b, err := os.ReadFile("testdata/okru.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	call := relayCall(string(b))
+	if call == nil {
+		t.Fatal("the page's call to its relay was not found")
+	}
+	session, err := call.session()
+	if err != nil || session != relaySession {
+		t.Errorf("session = %q, %v; want %q", session, err, relaySession)
+	}
+	if call.videos != "16914660862385,16914660862386" {
+		t.Errorf("videos = %q", call.videos)
 	}
 }

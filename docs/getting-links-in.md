@@ -1524,7 +1524,10 @@ Many video sites run on Kernel Video Sharing (KVS), and a link to a video
 page on one of them needs neither JDownloader nor yt-dlp. KnightLoader reads
 the page, takes the links the page hands its player and fetches the best
 quality that answers. Some sites scramble those links with the site's licence
-code, and KnightLoader puts them right the way the player does. A page that shows
+code, and KnightLoader puts them right the way the player does. A few sites
+keep their videos on ok.ru and pass them through a relay of their own that
+only answers a browser's player. For those KnightLoader asks ok.ru for the
+qualities itself, with the key the page gives its player. A page that shows
 its player in an embed frame is read through that frame. The link collector
 names every video as it arrives and marks the ones that are gone.
 
