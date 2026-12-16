@@ -10,11 +10,13 @@ export const SIZE = 64;
 const FIT = { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } };
 
 // An SVG drawn at its own size is upscaled from a few pixels otherwise. A
-// wordmark is as high as a symbol and up to four times as wide.
+// wordmark is as high as a symbol and up to four times as wide, and no wider
+// than its letters, as the button sets it against its start.
 async function draw(sharp, input, wordmark = false) {
   const meta = await sharp(input).metadata();
   const density = meta.format === 'svg' ? Math.max(72, (72 * SIZE * 2) / Math.min(meta.width, meta.height)) : undefined;
-  return pixels(sharp(input, { density }).resize(wordmark ? SIZE * 4 : SIZE, SIZE, FIT));
+  const width = wordmark ? Math.min(SIZE * 4, Math.round((SIZE * meta.width) / meta.height)) : SIZE;
+  return pixels(sharp(input, { density }).resize(width, SIZE, FIT));
 }
 
 async function pixels(image) {
@@ -65,6 +67,52 @@ export async function litMask(sharp, input, tile, ink, wordmark = false) {
     px.data.set(k, i);
   }
   return encode(sharp, px);
+}
+
+// The side of the square a symbol's outline covers, the height of a
+// wordmark's letters, and the share of its outline a symbol inks on average.
+const SYMBOL_SIDE = 50;
+const WORDMARK_HEIGHT = 42;
+const MEAN_COVER = 0.45;
+
+/**
+ * balance scales a finished logo and its lit mask alike, so that every logo
+ * looks about as large as the next on its tile: a mark drawn with a margin
+ * looks small beside a favicon that runs to the edge, and a solid square large
+ * beside a line drawing. Wordmarks share the height of their letters instead.
+ * It returns null for a logo that is balanced already.
+ */
+export async function balance(sharp, png, lit, wordmark = false) {
+  const layers = [await pixels(sharp(png))];
+  if (lit) layers.push(await pixels(sharp(lit)));
+  const { width, height } = layers[0];
+  let [x0, y0, x1, y1, ink] = [width, height, -1, -1, 0];
+  for (const px of layers) {
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        const a = px.data[(y * width + x) * 4 + 3];
+        if (px === layers[0]) ink += a / 255;
+        if (a < 24) continue;
+        [x0, y0, x1, y1] = [Math.min(x0, x), Math.min(y0, y), Math.max(x1, x), Math.max(y1, y)];
+      }
+    }
+  }
+  if (x1 < 0) return null;
+  const [w, h] = [x1 - x0 + 1, y1 - y0 + 1];
+  const side = SYMBOL_SIDE * (MEAN_COVER / Math.max(0.05, ink / (w * h))) ** 0.15;
+  const scale = wordmark ? Math.min(WORDMARK_HEIGHT / h, (SIZE * 4) / w) : Math.min(side / Math.sqrt(w * h), SIZE / w, SIZE / h);
+  const [cw, ch] = [Math.max(1, Math.round(w * scale)), Math.max(1, Math.round(h * scale))];
+  const canvas = wordmark ? cw : SIZE;
+  const [left, top] = [Math.floor((canvas - cw) / 2), Math.floor((SIZE - ch) / 2)];
+  if (Math.abs(scale - 1) < 0.04 && width === canvas && Math.abs(x0 - left) <= 1 && Math.abs(y0 - top) <= 1) return null;
+  const fit = async (px) => {
+    const part = fromPixels(sharp, px).extract({ left: x0, top: y0, width: w, height: h });
+    const sized = await pixels(sharp(await part.png().toBuffer()).resize(cw, ch, { fit: 'fill', kernel: 'lanczos3' }));
+    const placed = sharp({ create: { width: canvas, height: SIZE, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } })
+      .composite([{ input: Buffer.from(sized.data), raw: { width: cw, height: ch, channels: 4 }, left, top }]);
+    return encode(sharp, await pixels(sharp(await placed.png().toBuffer())));
+  };
+  return { png: await fit(layers[0]), lit: lit ? await fit(layers[1]) : null };
 }
 
 /** entry writes a logo's LogoTile as an object literal for a generated list. */

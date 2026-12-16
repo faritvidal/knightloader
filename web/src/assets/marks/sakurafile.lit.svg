@@ -1,0 +1,11 @@
+<svg fill="#ffffff" xmlns="http://www.w3.org/2000/svg" viewBox="4 6 92 88"><style>:is(path,polygon,rect,circle,ellipse):not([stroke]):not([style*="stroke"]){stroke:#E0457B;stroke-width:3.08px}</style>
+<g fill="#ffffff">
+<path d="M50 50C36 41 33 22 42 7L50 15L58 7C67 22 64 41 50 50Z"/>
+<path d="M50 50C36 41 33 22 42 7L50 15L58 7C67 22 64 41 50 50Z" transform="rotate(72 50 50)"/>
+<path d="M50 50C36 41 33 22 42 7L50 15L58 7C67 22 64 41 50 50Z" transform="rotate(144 50 50)"/>
+<path d="M50 50C36 41 33 22 42 7L50 15L58 7C67 22 64 41 50 50Z" transform="rotate(216 50 50)"/>
+<path d="M50 50C36 41 33 22 42 7L50 15L58 7C67 22 64 41 50 50Z" transform="rotate(288 50 50)"/>
+</g>
+<circle fill="#E0457B" cx="50" cy="50" r="9"/>
+<circle fill="#ffffff" cx="50" cy="50" r="4.5"/>
+</svg>

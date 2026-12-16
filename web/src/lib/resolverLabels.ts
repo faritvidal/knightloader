@@ -89,7 +89,6 @@ const YETISHARE_NAMES: Record<string, string> = {
   bippupload: 'BippUpload',
   bowfile: 'BowFile',
   cnubis: 'Cnubis',
-  cyberfile: 'CyberFile',
   devdrive: 'Devdrive',
   fhscript: 'FHScript',
   fileknot: 'FileKnot',
