@@ -141,10 +141,16 @@ func TestTheHosterListNamesEveryClientAndService(t *testing.T) {
 
 // asksCaptchas reports whether b can put a captcha in front of the user. The
 // backends of the own clients take their captcha answerer as a field named
-// Solve, set only where the client has a captcha to ask.
+// Solve, set only where the client has a captcha to ask. Every XFileSharing
+// site gets one, so its site says whether it asks.
 func asksCaptchas(b backend) bool {
-	if hb, ok := b.(*hoster.Backend); ok {
-		return hb.AsksCaptchas()
+	switch b := b.(type) {
+	case *hoster.Backend:
+		return b.AsksCaptchas()
+	case *xfs.Backend:
+		if b.Client().Site().NoCaptcha {
+			return false
+		}
 	}
 	v := reflect.Indirect(reflect.ValueOf(b))
 	if v.Kind() != reflect.Struct {

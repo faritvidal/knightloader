@@ -97,6 +97,8 @@ type Backend struct {
 	mu   sync.Mutex
 	runs map[string]*runState
 	url  map[string]string // for resume
+	// streams are the tasks handed over as a stream with DownloadStream.
+	streams map[string]embedded
 	// parts is every file a task's runs said they wrote, kept across a pause
 	// until the task finishes, so a removal with files finds what an
 	// unfinished download left (see Remove). Each one also goes to the task
@@ -158,9 +160,10 @@ const concurrentFragments = 4
 func NewBackend(bin, dir string, onUpdate func(taskID string, u core.Update)) *Backend {
 	return &Backend{
 		bin: bin, dir: dir, onUpdate: onUpdate,
-		runs:  map[string]*runState{},
-		url:   map[string]string{},
-		parts: map[string]*taskParts{},
+		runs:    map[string]*runState{},
+		url:     map[string]string{},
+		streams: map[string]embedded{},
+		parts:   map[string]*taskParts{},
 	}
 }
 
@@ -386,7 +389,7 @@ func (b *Backend) attempt(ctx context.Context, r *runState, taskID, url, signIn 
 		return core.Update{Status: core.StatusError, Err: "yt-dlp: " + err.Error()}, true
 	}
 	target := url
-	stream, unwrapped, err := unwrap(ctx, b.client(), url)
+	stream, unwrapped, err := b.streamOf(ctx, taskID, url)
 	if err != nil {
 		if ctx.Err() != nil {
 			return core.Update{}, false // cancelled by Pause/Remove
@@ -1947,6 +1950,7 @@ func (b *Backend) Remove(taskID string, deleteFiles bool) {
 		r.discard = deleteFiles
 	}
 	delete(b.url, taskID)
+	delete(b.streams, taskID)
 	b.mu.Unlock()
 	if r != nil {
 		r.cancel()
