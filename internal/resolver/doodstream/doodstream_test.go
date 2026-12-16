@@ -19,6 +19,7 @@ func TestEveryDomainAndLinkFormIsClaimedAndWrittenTheSameWay(t *testing.T) {
 		"https://www.dood.to/e/k3m9x2p7q1ab":    "https://doodstream.com/k3m9x2p7q1ab",
 		"https://my3cloud.com/e/k3m9x2p7q1ab":   "https://doodstream.com/k3m9x2p7q1ab",
 		"https://myvidplay.com/e/k3m9x2p7q1ab":  "https://doodstream.com/k3m9x2p7q1ab",
+		"https://dood.cx/e/k3m9x2p7q1ab":        "https://doodstream.com/k3m9x2p7q1ab",
 		"https://doodstream.com/?op=register":   "",
 	} {
 		got, ok := Site.Normalize(in)

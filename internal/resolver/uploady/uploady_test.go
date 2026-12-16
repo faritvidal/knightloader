@@ -30,6 +30,7 @@ func TestEveryDomainAndLinkFormIsClaimedAndWrittenTheSameWay(t *testing.T) {
 		"https://uploady.io/3k8vq2zt5mna":                "https://uploady.io/3k8vq2zt5mna",
 		"https://uploady.io/3k8vq2zt5mna/Fox.Badger.mkv": "https://uploady.io/3k8vq2zt5mna",
 		"http://www.uploady.io/3K8VQ2ZT5MNA":             "https://uploady.io/3k8vq2zt5mna",
+		"https://uploady.to/3k8vq2zt5mna":                "https://uploady.io/3k8vq2zt5mna",
 		"https://uploadydl.com/3k8vq2zt5mna":             "",
 		"https://uploady.io/?op=registration":            "",
 		"https://uploady.io/3k8vq2zt5mn":                 "",

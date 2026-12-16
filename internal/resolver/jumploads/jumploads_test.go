@@ -41,6 +41,7 @@ func TestFileLinksAreClaimedAndWrittenTheSameWay(t *testing.T) {
 	for raw, want := range map[string]string{
 		"https://www.jumploads.com/file/a0NKMVJ4TWwwdEUwRE4xeVhnNVlPZz09":            "https://www.jumploads.com/file/a0NKMVJ4TWwwdEUwRE4xeVhnNVlPZz09",
 		"http://jumploads.com/file/-9fwppXyKBx0R5IiBZtonA/Moonrise-Kingdom.mkv":      "https://www.jumploads.com/file/-9fwppXyKBx0R5IiBZtonA",
+		"https://goloady.com/file/0_YKQp6459kBZYpTlnT4lw":                            "https://www.jumploads.com/file/0_YKQp6459kBZYpTlnT4lw",
 		"https://www.jumploads.com/folder/a0NKMVJ4TWwwdEUwRE4xeVhnNVlPZz09":          "",
 		"https://www.jumploads.com/premium":                                          "",
 		"https://www.jumploads.com/file/a0NKMVJ4TWwwdEUwRE4xeVhnNVlPZz09/a/b":        "",
@@ -80,7 +81,7 @@ func TestTheFilePageNamesAndSizesEveryFile(t *testing.T) {
 
 func TestAFreeDownloadTakesThePagesOwnLinkOverOneConnection(t *testing.T) {
 	srv := newSite(t, map[string]string{"free": "file.html"})
-	l, err := NewClient(srv.URL, srv.Client()).Unlock(context.Background(), "http://jumploads.com/file/free", "")
+	l, err := NewClient(srv.URL, srv.Client()).Unlock(context.Background(), "https://goloady.com/file/free", "")
 	if err != nil {
 		t.Fatal(err)
 	}

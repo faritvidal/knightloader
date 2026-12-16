@@ -438,8 +438,8 @@ func TestNormalize(t *testing.T) {
 		site     *Site
 		raw, out string
 	}{
+		{cyber, "https://cyberfile.su/Ab3x/file.zip", "https://cyberfile.me/Ab3x"},
 		{cyber, "https://www.cyberfile.me/Ab3x~i", "https://cyberfile.me/Ab3x"},
-		{cyber, "https://cyberfile.me/Ab3x/file.zip", "https://cyberfile.me/Ab3x"},
 		{cyber, "https://cyberfile.me/account/login", ""},
 		{cyber, "https://cyberfile.me/folder/12/name", ""},
 		{cyber, "https://cyberfile.me/", ""},

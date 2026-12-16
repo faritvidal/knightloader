@@ -16,6 +16,7 @@ func TestEveryDomainAndLinkFormIsClaimedAndWrittenTheSameWay(t *testing.T) {
 		"https://vidroba.com/k3m9x2p7q1ab":    "https://vidoba.org/k3m9x2p7q1ab",
 		"https://vidoba.org/k3m9x2p7q1ab":     "https://vidoba.org/k3m9x2p7q1ab",
 		"https://vidoba.org/?op=registration": "",
+		"https://vidoba.net/k3m9x2p7q1ab":     "https://vidoba.org/k3m9x2p7q1ab",
 	} {
 		got, ok := Site.Normalize(in)
 		if got != want || ok != (want != "") {

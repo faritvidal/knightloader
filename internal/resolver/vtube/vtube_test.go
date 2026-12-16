@@ -17,6 +17,7 @@ func TestEveryDomainAndLinkFormIsClaimedAndWrittenTheSameWay(t *testing.T) {
 		"https://vtube.network/k3m9x2p7q1ab":     "https://vtube.network/k3m9x2p7q1ab",
 		"https://vtube.network/?op=registration": "",
 		"https://vtube.to/k3m9x2p7q1ab":          "https://vtube.network/k3m9x2p7q1ab",
+		"https://vtplayer.net/k3m9x2p7q1ab":      "https://vtube.network/k3m9x2p7q1ab",
 	} {
 		got, ok := Site.Normalize(in)
 		if got != want || ok != (want != "") {

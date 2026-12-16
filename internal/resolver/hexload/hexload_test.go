@@ -23,9 +23,9 @@ func TestEveryDomainAndLinkFormIsClaimedAndWrittenTheSameWay(t *testing.T) {
 	for in, want := range map[string]string{
 		"https://hexload.com/wq7r2k9m4xza":            "https://hexload.com/wq7r2k9m4xza",
 		"https://hexload.com/wq7r2k9m4xza/a.rar.html": "https://hexload.com/wq7r2k9m4xza",
-		"https://hexload.com/wq7r2k9m4xza/a.rar":      "https://hexload.com/wq7r2k9m4xza",
 		"http://www.hexload.com/WQ7R2K9M4XZA":         "https://hexload.com/wq7r2k9m4xza",
 		"https://hexupload.net/wq7r2k9m4xza":          "https://hexload.com/wq7r2k9m4xza",
+		"https://hexupload.com/wq7r2k9m4xza/a.rar":    "https://hexload.com/wq7r2k9m4xza",
 		"https://hexload.com/embed-wq7r2k9m4xza.html": "",
 		"https://hexload.com/?op=registration":        "",
 		"https://hexload.com/wq7r2k9m4xz":             "",

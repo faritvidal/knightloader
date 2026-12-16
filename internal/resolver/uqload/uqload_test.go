@@ -13,10 +13,10 @@ var testdata embed.FS
 
 func TestEveryDomainAndLinkFormIsClaimedAndWrittenTheSameWay(t *testing.T) {
 	for in, want := range map[string]string{
+		"https://uqload.to/embed-k3m9x2p7q1ab.html": "https://uqload.vc/k3m9x2p7q1ab",
 		"https://uqload.vc/k3m9x2p7q1ab":            "https://uqload.vc/k3m9x2p7q1ab",
 		"https://uqload.vc/?op=registration":        "",
 		"https://uqload.is/k3m9x2p7q1ab":            "https://uqload.vc/k3m9x2p7q1ab",
-		"https://uqload.is/embed-k3m9x2p7q1ab.html": "https://uqload.vc/k3m9x2p7q1ab",
 		"https://uqload.bz/k3m9x2p7q1ab":            "https://uqload.vc/k3m9x2p7q1ab",
 		"https://uqload.com/k3m9x2p7q1ab.html":      "https://uqload.vc/k3m9x2p7q1ab",
 	} {
@@ -36,7 +36,7 @@ func TestTheVideoIsReadFromItsPage(t *testing.T) {
 		Site:   Site,
 		Pages:  pages,
 		Routes: map[string]string{"/k3m9x2p7q1ab": "file.html", "/g0n3g0n3g0n3": "gone.html"},
-		Link:   "https://uqload.is/embed-k3m9x2p7q1ab.html",
+		Link:   "https://uqload.to/embed-k3m9x2p7q1ab.html",
 		Gone:   "https://uqload.vc/g0n3g0n3g0n3",
 		Name:   "Fantastic Mr Fox 2009.mp4",
 		URL:    "https://strm9.uqload.vc/hls2/01/06520/k3m9x2p7q1ab_h/master.m3u8?t=a_5FHdd6iw8oSpIPfSbQSphLjRPgMQibpU69O1Nd42k&s=1797378438&e=14400&v=6390&i=0.0&sp=0",

@@ -162,7 +162,8 @@ func TestFileLinksAreClaimedAndWrittenTheSameWay(t *testing.T) {
 	for raw, want := range map[string]string{
 		"https://www.filefactory.com/file/0a1b2c3d4e5":                       "https://www.filefactory.com/file/0a1b2c3d4e5",
 		"http://filefactory.com/file/0A1B2C3D4E5/Rushmore.mkv":               "https://www.filefactory.com/file/0a1b2c3d4e5",
-		"https://www.filefactory.com/file/3qrmb0q1laln/n/Rushmore_mkv":       "https://www.filefactory.com/file/3qrmb0q1laln",
+		"https://classic.filefactory.com/file/3qrmb0q1laln/n/Rushmore_mkv":   "https://www.filefactory.com/file/3qrmb0q1laln",
+		"https://classic.filefactory.com/file/3qrmb0q1laln/Rushmore.mkv":     "https://www.filefactory.com/file/3qrmb0q1laln",
 		"https://www.filefactory.com/preview/0a1b2c3d4e5":                    "https://www.filefactory.com/file/0a1b2c3d4e5",
 		"https://www.filefactory.com/trafficshare/0123456789abcdef/3qrmb0q1": "",
 		"https://www.filefactory.com/pricing":                                "",

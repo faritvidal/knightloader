@@ -19,6 +19,7 @@ func TestEveryDomainAndLinkFormIsClaimedAndWrittenTheSameWay(t *testing.T) {
 		"https://streamwish.com/k3m9x2p7q1ab":     "https://embedwish.com/k3m9x2p7q1ab",
 		"https://streamwish.to/k3m9x2p7q1ab":      "https://embedwish.com/k3m9x2p7q1ab",
 		"https://hglink.to/e/K3M9X2P7Q1AB":        "https://embedwish.com/k3m9x2p7q1ab",
+		"https://awish.pro/e/k3m9x2p7q1ab":        "https://embedwish.com/k3m9x2p7q1ab",
 		"https://www.streamwish.com/k3m9x2p7q1ab": "https://embedwish.com/k3m9x2p7q1ab",
 		"https://embedwish.com/f/k3m9x2p7q1ab":    "https://embedwish.com/k3m9x2p7q1ab",
 	} {

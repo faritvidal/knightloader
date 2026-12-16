@@ -16,6 +16,8 @@ func TestEveryDomainAndLinkFormIsClaimedAndWrittenTheSameWay(t *testing.T) {
 	for in, want := range map[string]string{
 		"https://uploadrar.com/0wbd9tswzqph":            "https://uploadrar.com/0wbd9tswzqph",
 		"https://uploadrar.com/0wbd9tswzqph/a.rar.html": "https://uploadrar.com/0wbd9tswzqph",
+		"http://uploadrar.net/0WBD9TSWZQPH":             "https://uploadrar.com/0wbd9tswzqph",
+		"https://cloud.getpczone.com/0wbd9tswzqph":      "https://uploadrar.com/0wbd9tswzqph",
 		"https://uploadrar.com/register/":               "",
 		"https://uploadrar.com/0wbd9tswzqp":             "",
 		"https://getpczone.com/0wbd9tswzqph":            "",
