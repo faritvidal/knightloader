@@ -172,6 +172,13 @@
     "whereUrl": "https://www.rapideo.net/"
   },
   {
+    "id": "rapids",
+    "label": "Rapids.pl",
+    "kind": "usernamePassword",
+    "group": "debrid",
+    "whereUrl": "https://rapids.pl/"
+  },
+  {
     "id": "rpnet",
     "label": "RPNet",
     "kind": "usernamePassword",

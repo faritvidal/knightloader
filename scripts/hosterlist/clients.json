@@ -2241,6 +2241,13 @@
       "kind": "usernamePassword"
     },
     {
+      "id": "rapids",
+      "name": "Rapids.pl",
+      "site": "rapids.pl",
+      "url": "https://rapids.pl/",
+      "kind": "usernamePassword"
+    },
+    {
       "id": "rpnet",
       "name": "RPNet",
       "site": "premium.rpnet.biz",
