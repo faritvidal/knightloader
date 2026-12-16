@@ -33,7 +33,7 @@ require (
 	github.com/ulikunitz/xz v0.5.18 // indirect
 	github.com/wailsapp/wails/v3 v3.1.0 // indirect
 	go4.org v0.0.0-20260112195520-a5071408f32f // indirect
-	golang.org/x/crypto v0.61.0 // indirect
+	golang.org/x/crypto v0.62.0 // indirect
 	golang.org/x/term v0.49.0 // indirect
 	golang.org/x/text v0.45.0 // indirect
 )
