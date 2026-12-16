@@ -182,6 +182,13 @@
     "whereUrl": "https://www.storage-portal.com/profile"
   },
   {
+    "id": "uploadedpremiumlink",
+    "label": "Uploaded Premium Link",
+    "kind": "apiKey",
+    "group": "debrid",
+    "whereUrl": "https://www.uploadedpremiumlink.net/myaccount/"
+  },
+  {
     "id": "zevera",
     "label": "Zevera",
     "kind": "apiKey",
