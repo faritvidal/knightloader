@@ -98,6 +98,13 @@
     "whereUrl": "https://fakirdebrid.net/api/login.php"
   },
   {
+    "id": "gb7",
+    "label": "gb7.pl",
+    "kind": "usernamePassword",
+    "group": "debrid",
+    "whereUrl": "https://gb7.pl/login"
+  },
+  {
     "id": "megadebrid",
     "label": "Mega-Debrid",
     "kind": "usernamePassword",
@@ -159,11 +166,25 @@
     "passLabel": "apiKey"
   },
   {
+    "id": "tb7",
+    "label": "tb7.pl",
+    "kind": "usernamePassword",
+    "group": "debrid",
+    "whereUrl": "https://tb7.pl/login"
+  },
+  {
     "id": "twojlimit",
     "label": "TwojLimit",
     "kind": "usernamePassword",
     "group": "debrid",
     "whereUrl": "https://www.twojlimit.pl/"
+  },
+  {
+    "id": "xt7",
+    "label": "xt7.pl",
+    "kind": "usernamePassword",
+    "group": "debrid",
+    "whereUrl": "https://xt7.pl/login"
   },
   {
     "id": "zevera",

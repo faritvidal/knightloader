@@ -433,6 +433,7 @@ var debridServices = []struct {
 	{"debriditalia", 43, byLogin(func(u, p string) debrid.Service { return debrid.NewDebridItalia(u, p) })},
 	{"deepbrid", 43, byKey(func(k string) debrid.Service { return debrid.NewDeepbrid(k) })},
 	{"fakirdebrid", 43, byKey(func(k string) debrid.Service { return debrid.NewFakirDebrid(k) })},
+	{"gb7", 43, byLogin(func(u, p string) debrid.Service { return debrid.NewGb7(u, p) })},
 	{"megadebrid", 43, byLogin(func(u, p string) debrid.Service { return debrid.NewMegaDebrid(u, p) })},
 	{"multiup", 43, byLogin(func(u, p string) debrid.Service { return debrid.NewMultiUp(u, p) })},
 	{"mydebrid", 43, byLogin(func(u, p string) debrid.Service { return debrid.NewMyDebrid(u, p) })},
@@ -443,7 +444,9 @@ var debridServices = []struct {
 	{"proleech", 43, byLogin(func(u, p string) debrid.Service { return debrid.NewProLeech(u, p) })},
 	{"rapideo", 43, byLogin(func(u, p string) debrid.Service { return debrid.NewRapideo(u, p) })},
 	{"rpnet", 43, byLogin(func(u, p string) debrid.Service { return debrid.NewRPNet(u, p) })},
+	{"tb7", 43, byLogin(func(u, p string) debrid.Service { return debrid.NewTb7(u, p) })},
 	{"twojlimit", 43, byLogin(func(u, p string) debrid.Service { return debrid.NewTwojLimit(u, p) })},
+	{"xt7", 43, byLogin(func(u, p string) debrid.Service { return debrid.NewXt7(u, p) })},
 	{"zevera", 43, byKey(func(k string) debrid.Service { return debrid.NewZevera(k) })},
 }
 

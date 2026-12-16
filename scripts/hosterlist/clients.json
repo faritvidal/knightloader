@@ -2167,6 +2167,13 @@
       "kind": "apiKey"
     },
     {
+      "id": "gb7",
+      "name": "gb7.pl",
+      "site": "gb7.pl",
+      "url": "https://gb7.pl/",
+      "kind": "usernamePassword"
+    },
+    {
       "id": "megadebrid",
       "name": "Mega-Debrid",
       "site": "mega-debrid.eu",
@@ -2228,10 +2235,24 @@
       "passAs": "apiKey"
     },
     {
+      "id": "tb7",
+      "name": "tb7.pl",
+      "site": "tb7.pl",
+      "url": "https://tb7.pl/",
+      "kind": "usernamePassword"
+    },
+    {
       "id": "twojlimit",
       "name": "TwojLimit",
       "site": "twojlimit.pl",
       "url": "https://www.twojlimit.pl/",
+      "kind": "usernamePassword"
+    },
+    {
+      "id": "xt7",
+      "name": "xt7.pl",
+      "site": "xt7.pl",
+      "url": "https://xt7.pl/",
       "kind": "usernamePassword"
     },
     {
