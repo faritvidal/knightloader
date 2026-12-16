@@ -16,6 +16,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
+	"github.com/junkerderprovinz/knightloader/internal/browsercheck"
 	"log"
 	"net/http"
 	"net/netip"
@@ -617,6 +618,11 @@ type App struct {
 	// browsing is the protected page the sign-in browser opens, while one
 	// waits for a person to bring it up past its browser check.
 	browsing atomic.Pointer[string]
+	// browserCheckOnce builds browserChecks, which the hoster clients read
+	// the pages of a site behind a browser check through
+	// (app_browsercheck.go).
+	browserCheckOnce sync.Once
+	browserChecks    *browsercheck.Transport
 }
 
 // New opens the app in dataDir without an app key.

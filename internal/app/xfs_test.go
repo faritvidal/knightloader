@@ -616,6 +616,11 @@ func TestEveryXFSHosterIsSignedInByKnightLoaderUnderEachOfItsDomains(t *testing.
 		"thefileslocker.com": "thefileslocker",
 		"silkfile.com":       "silkfile",
 		"silkfiles.com":      "silkfile",
+		"florenfile.com":     "florenfile",
+		"lafile.com":         "florenfile",
+		"wayshare.cc":        "wayshare",
+		"daofile.com":        "daofile",
+		"dsht.link":          "daofile",
 	} {
 		site := xfsSiteFor(host)
 		if site == nil || site.ID != id {
@@ -626,7 +631,7 @@ func TestEveryXFSHosterIsSignedInByKnightLoaderUnderEachOfItsDomains(t *testing.
 			t.Errorf("a %s login would go to JDownloader", host)
 		}
 	}
-	for _, host := range []string{"filestore.to", "dailyuploads.cc", "rapidrar.xyz", "isracloud.com", "uploadydl.com", "prefiles.com", "hotlink.cc", "easybytez.org", "filefox.cc", "filejoker.net", "novafile.org", "wupfile.com", "megadb.net", "devuploads.com", "florenfile.com", "wayshare.cc", "myfiles.onl", "upzur.com"} {
+	for _, host := range []string{"filestore.to", "dailyuploads.cc", "rapidrar.xyz", "isracloud.com", "uploadydl.com", "prefiles.com", "hotlink.cc", "easybytez.org", "filefox.cc", "filejoker.net", "novafile.org", "wupfile.com", "megadb.net", "devuploads.com", "myfiles.onl", "upzur.com"} {
 		if site := xfsSiteFor(host); site != nil {
 			t.Errorf("xfsSiteFor(%q) = %s, want none", host, site.ID)
 		}

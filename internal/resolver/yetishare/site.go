@@ -41,6 +41,10 @@ type Site struct {
 	// Link finds the download link on a page that writes it in a way of the
 	// site's own, "" for none. The link may be relative to the page.
 	Link func(page string) string
+	// Browser is set for a site behind a browser check, whose pages
+	// KnightLoader's own Chromium reads once the check stops a plain request
+	// (see browsercheck).
+	Browser bool
 }
 
 // FreeID is the routing id of the free resolver and its backend.

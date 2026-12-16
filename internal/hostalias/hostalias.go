@@ -104,6 +104,10 @@ var canonical = map[string]string{
 
 	"silkfiles.com": "silkfile.com",
 
+	"lafile.com": "florenfile.com",
+
+	"dsht.link": "daofile.com",
+
 	"classic.filefactory.com": "filefactory.com",
 
 	"goloady.com": "jumploads.com",

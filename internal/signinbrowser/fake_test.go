@@ -36,6 +36,9 @@ type fakeChromium struct {
 	changed    chan struct{}
 	// page is what an expression evaluates to in the page in front.
 	page string
+	// answer, when set, evaluates an expression in the page in front in
+	// place of page. It runs beside the other calls, as a page's fetch does.
+	answer func(expr string) any
 }
 
 func newFakeChromium(args []string) *fakeChromium {
@@ -83,6 +86,17 @@ func (f *fakeChromium) serve() {
 		case "Target.attachToTarget":
 			result = map[string]any{"sessionId": "S-" + p["targetId"].(string)}
 		case "Runtime.evaluate":
+			f.mu.Lock()
+			answer := f.answer
+			f.mu.Unlock()
+			if m.SessionID == "S-T1" && answer != nil {
+				go func(id int64, expr string) {
+					raw, _ := json.Marshal(map[string]any{"result": map[string]any{"value": answer(expr)}})
+					reply, _ := json.Marshal(message{ID: id, Result: raw, SessionID: "S-T1"})
+					f.tr.in <- reply
+				}(m.ID, p["expression"].(string))
+				continue
+			}
 			if m.SessionID == "S-T1" {
 				f.mu.Lock()
 				result = map[string]any{"result": map[string]any{"value": f.page}}
@@ -148,6 +162,12 @@ func (f *fakeChromium) attach(target, opener, url string) {
 		info["openerId"] = opener
 	}
 	f.emit("", "Target.attachedToTarget", map[string]any{"sessionId": "S-" + target, "targetInfo": info, "waitingForDebugger": true})
+}
+
+func (f *fakeChromium) answerWith(answer func(expr string) any) {
+	f.mu.Lock()
+	f.answer = answer
+	f.mu.Unlock()
 }
 
 func (f *fakeChromium) setCookies(c ...map[string]any) {

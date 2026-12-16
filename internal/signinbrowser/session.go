@@ -214,6 +214,10 @@ func (m *Manager) Evaluate(ctx context.Context, siteID, expr string) (json.RawMe
 	if s == nil || s.site.ID != siteID {
 		return nil, ErrNotOpen
 	}
+	return s.evaluate(ctx, expr)
+}
+
+func (s *session) evaluate(ctx context.Context, expr string) (json.RawMessage, error) {
 	var res struct {
 		Result struct {
 			Value json.RawMessage `json:"value"`
@@ -339,6 +343,9 @@ func (m *Manager) start(ctx context.Context, site sitelogin.Site, vp viewport) (
 		lastInput: m.cfg.now(),
 		ready:     make(chan struct{}),
 		done:      make(chan struct{}),
+
+		exchangeOf: map[string]string{},
+		moved:      map[string]string{},
 	}
 	go s.handleEvents()
 	setupCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
@@ -381,6 +388,10 @@ type session struct {
 	lastInput time.Time
 	signedIn  bool
 	closed    bool
+	// exchangeOf maps the paused requests Exchange sent to their exchange,
+	// and moved notes where the site redirected an exchange.
+	exchangeOf map[string]string
+	moved      map[string]string
 
 	ready chan struct{}
 	done  chan struct{}
@@ -739,9 +750,17 @@ func (s *session) decide(raw json.RawMessage) {
 	}
 	ctx, cancel := context.WithTimeout(s.m.ctx, 10*time.Second)
 	defer cancel()
+	held, headers := s.holdExchange(ctx, raw)
+	if held {
+		return
+	}
 	top := s.isPage(ev.FrameID)
 	if s.guard.allows(ctx, ev.Request.URL, ev.ResourceType, top) {
-		_ = s.c.call(ctx, "", "Fetch.continueRequest", map[string]string{"requestId": ev.RequestID}, nil)
+		params := map[string]any{"requestId": ev.RequestID}
+		if headers != nil {
+			params["headers"], params["interceptResponse"] = headers, true
+		}
+		_ = s.c.call(ctx, "", "Fetch.continueRequest", params, nil)
 		return
 	}
 	if top && ev.ResourceType == "Document" {

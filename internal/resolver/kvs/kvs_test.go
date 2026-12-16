@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -32,6 +33,8 @@ type server struct {
 	refuse  map[string]int
 	asked   []string
 	referer map[string]string
+	// cdn sends get_file on to a download server of the site's own.
+	cdn bool
 }
 
 func newServer(t *testing.T) *server {
@@ -54,6 +57,11 @@ func newServer(t *testing.T) *server {
 		s.referer[r.URL.Path] = r.Header.Get("Referer")
 		s.mu.Unlock()
 		switch {
+		case s.cdn && strings.HasPrefix(r.URL.Path, "/get_file/"):
+			http.Redirect(w, r, "/cdn"+r.URL.RequestURI(), http.StatusFound)
+		case strings.HasPrefix(r.URL.Path, "/cdn/get_file/"):
+			w.Header().Set("Content-Type", "video/mp4")
+			w.Write([]byte(videoBody))
 		case r.URL.Path == "/videos/5/moved-clip/":
 			http.Redirect(w, r, "/", http.StatusFound)
 		case strings.HasPrefix(r.URL.Path, "/get_file/") && code == playlist:
@@ -119,6 +127,23 @@ func TestTheBestQualityOfThePlayerIsDownloaded(t *testing.T) {
 	}
 	if got := s.refererOf("/get_file/1/b4d0ee99b75759a6d7774c36ab1408ca/0/42/42_1080p.mp4/"); got != s.URL+"/videos/42/sample-clip/" {
 		t.Errorf("the quality was checked with referer %q", got)
+	}
+}
+
+func TestASiteBehindABrowserCheckHandsOnWhereTheVideoLinkLed(t *testing.T) {
+	s := newServer(t)
+	s.cdn = true
+	c := NewClient([]*Site{{Domains: []string{"127.0.0.1"}, Browser: true}}, s.Client())
+	l, err := c.Unlock(context.Background(), s.URL+"/videos/42/sample-clip/", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := s.URL + "/cdn/get_file/1/b4d0ee99b75759a6d7774c36ab1408ca/0/42/42_1080p.mp4/?v-acctoken=c"; l.URL != want {
+		t.Errorf("handed on %s, want %s", l.URL, want)
+	}
+	plain, err := unlock(t, s, "/videos/42/sample-clip/")
+	if err != nil || strings.Contains(plain.URL, "/cdn/") {
+		t.Errorf("a site without the check handed on %s, %v", plain.URL, err)
 	}
 }
 
@@ -300,6 +325,9 @@ func TestVideoLinksOfTheSitesAreClaimedAndNothingElse(t *testing.T) {
 		"https://kvs-demo.com/embed/105",
 		"http://www.kvs-demo.com/videos/105/sample-clip/?utm=x",
 		"https://de.kvs-demo.com/video/105/sample-clip/",
+		"https://4kporn.xxx/videos/1226999/professor-s-pet-project-a/",
+		"https://love4porn.com/videos/309/slender-18-year-old-meets-up-with-dude-from-the-internet/",
+		"https://pisshamster.com/129930-finished-and-pissed-in-her-mouth/",
 	} {
 		if !r.Match(raw) {
 			t.Errorf("Match(%q) = false", raw)
@@ -314,6 +342,7 @@ func TestVideoLinksOfTheSitesAreClaimedAndNothingElse(t *testing.T) {
 		"https://www.kvs-demo.com/get_file/1/73673bb9751a0a0a3db24910c53c7b2a/2000/2188/2188.mp4/",
 		"https://example.com/video/105/sample-clip/",
 		"ftp://www.kvs-demo.com/video/105/sample-clip/",
+		"https://pisshamster.com/latest-updates/",
 	} {
 		if r.Match(raw) {
 			t.Errorf("Match(%q) = true", raw)
@@ -332,6 +361,15 @@ func TestASiteOfItsOwnPathTakesItsVideosAndNotItsLists(t *testing.T) {
 	} {
 		if _, s := ix.page(raw); (s != nil) != want {
 			t.Errorf("page(%q) claimed = %v", raw, s != nil)
+		}
+	}
+}
+
+func TestTheSitesBehindABrowserCheckSayIt(t *testing.T) {
+	for _, s := range Sites {
+		want := slices.Contains([]string{"4kporn.xxx", "love4porn.com", "pisshamster.com"}, s.Name())
+		if s.Browser != want {
+			t.Errorf("%s: Browser = %v, want %v", s.Name(), s.Browser, want)
 		}
 	}
 }

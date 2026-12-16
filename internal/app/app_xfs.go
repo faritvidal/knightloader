@@ -18,7 +18,6 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/hostalias"
 	"github.com/junkerderprovinz/knightloader/internal/hoster"
 	"github.com/junkerderprovinz/knightloader/internal/hosterauth"
-	"github.com/junkerderprovinz/knightloader/internal/httpx"
 	"github.com/junkerderprovinz/knightloader/internal/ownlogin"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/abstream"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/anafast"
@@ -33,6 +32,7 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/resolver/cloudghost"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/cosmobox"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/dailyuploads"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/daofile"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/datanodes"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/datavaults"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/ddownload"
@@ -61,6 +61,7 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/resolver/filextras"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/filezz"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/filoz"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/florenfile"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/forafile"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/hexload"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/hot4share"
@@ -115,6 +116,7 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/resolver/vipr"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/voe"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/vtube"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/wayshare"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/wipfiles"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/worldfiles"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/xfs"
@@ -136,6 +138,7 @@ var xfsSites = []*xfs.Site{
 	uploadcloud.Site, xubster.Site,
 	btafile.Site, downup.Site, cloudghost.Site, downloadani.Site, ezvn.Site, tstorage.Site, filedd.Site, uploadao.Site,
 	rarlink.Site, forafile.Site, mega4up.Site, thefileslocker.Site, silkfile.Site,
+	florenfile.Site, wayshare.Site, daofile.Site,
 	bigwarp.Site, lulustream.Site, mp4upload.Site, imgpv.Site,
 	streamwish.Site, vidhide.Site, uqload.Site, abstream.Site, anafast.Site, cdnplus.Site, clicknplay.Site,
 	fastream.Site, imagetwist.Site, larhu.Site, mediacm.Site, mp4plus.Site, nowplay.Site, onevid.Site,
@@ -174,7 +177,7 @@ func (a *App) xfsBackend(site *xfs.Site, eng engineHandoff) *xfs.Backend {
 	if b := a.xfsBackends[site.ID]; b != nil {
 		return b
 	}
-	c := xfs.NewClient(site, site.Home(), httpx.New(httpx.Options{Class: httpx.ClassHosters, RefuseBrowserChecks: true}))
+	c := xfs.NewClient(site, site.Home(), a.hosterHTTP())
 	var d xfs.Downloader = eng
 	if site.Media != xfs.Files {
 		d = newMediaHandoff(eng)

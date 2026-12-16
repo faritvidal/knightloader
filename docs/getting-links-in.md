@@ -500,14 +500,26 @@ KnightLoader checks it once more and takes it back if its client works with it.
 
 ## When a hoster asks for a browser check
 
-Some hosters sit behind Cloudflare, which at times answers with a browser
-check ("Just a moment...") that only a browser running the page's scripts can
-pass. KnightLoader's own clients do not try to solve it. The download moves on
-to the next backend on the priority card, such as JDownloader or a debrid
-service that carries the hoster, and its row says that the hoster asked for a
-browser check. If no other backend can take the link, the download fails with
-that message. A stored login stays where it is, since the check says nothing
-about it.
+Some hosters sit behind Cloudflare or DDoS-Guard, which at times answer with
+a browser check ("Just a moment...") that only a browser running the page's
+scripts can pass. For the hosters that are known to do this, such as
+Florenfile, WayShare, Daofile and some Kernel Video Sharing sites,
+KnightLoader then opens the page in its own browser in the background, lets
+the check run there and reads that hoster's pages through the browser for
+the next half hour. Nothing shows in the web interface, and the downloads,
+captchas and logins run as they do for any other hoster. The browser is the
+one behind **Sign in here** (see
+[Sites signed in through the browser](#sites-signed-in-through-the-browser)),
+with a profile of its own for the hosters. Where there is none, the check is
+not tried.
+
+KnightLoader leaves a check alone when it wants a person to tick a box, or
+when the hoster is not one it reads through its browser. The download then
+moves on to the next backend on the priority card, such as JDownloader
+or a debrid service that carries the hoster, and its row says that the hoster
+asked for a browser check. If no other backend can take the link, the
+download fails with that message. A stored login stays where it is, since the
+check says nothing about it.
 
 ## Sites signed in through the browser
 
@@ -1137,6 +1149,9 @@ else works as for ddownload.
 | Mega4up | `mega4upload.net`, `mega4upload.com`, `mega4up.org`, `mega4up.com` | The second form counts down half a minute and asks for a Turnstile captcha. One connection, free or premium, and a free download cannot resume. |
 | TheFilesLocker | `thefileslocker.net`, `thefileslocker.com` | The file page shows no size, so the link collector shows the name only. The second form counts down ten seconds and asks for a reCAPTCHA. Up to eight connections, free or premium. |
 | SilkFiles | `silkfile.com`, `silkfiles.com` | The file page shows no size, so the link collector shows the name only. The second form counts down two minutes and shows the script's own digits, which KnightLoader types in itself. A file over 15 MB waits for a premium login or a debrid service. |
+| Florenfile | `florenfile.com`, `lafile.com` | The site sits behind Cloudflare's browser check. The second form counts down ninety seconds and asks for an hCaptcha. A free download uses one connection without resume, a premium one up to four. |
+| WayShare | `wayshare.cc` | The site sits behind Cloudflare's browser check. Most files are videos kept for premium accounts, which wait for a premium login or a debrid service. One connection, free or premium. |
+| Daofile | `daofile.com`, `dsht.link` | The site sits behind Cloudflare's browser check. Most files are kept for premium accounts, which wait for a premium login or a debrid service. One connection, free or premium, and a free download cannot resume. |
 
 ## Hosters on YetiShare
 
@@ -1197,10 +1212,11 @@ The login's row shows premium or free and when the plan runs out.
 | UltimBox | `ultimbox.org`, `ultimbox.com` | None. |
 | Xenupload | `xenupload.com` | None. |
 
-Sharing.wtf, BRFiles, WDfiles, Dr-FarFar and FastUpload also run YetiShare
-and stay with JDownloader: Sharing.wtf checks its captcha at an address of its
-own, BRFiles shows pages of its own to premium members only, and the other
-three sit behind a browser check.
+Sharing.wtf, BRFiles, WDfiles and Dr-FarFar also run YetiShare and stay with
+JDownloader: Sharing.wtf checks its captcha at an address of its own, BRFiles
+shows pages of its own to premium members only, WDfiles asks every visitor to
+click a button of a given colour, and Dr-FarFar's browser check wants a
+person to tick a box.
 
 ## Video and image hosters on the XFileSharing client
 
@@ -1576,7 +1592,10 @@ the page, takes the links the page hands its player and fetches the best
 quality that answers. Some sites scramble those links with the site's licence
 code, and KnightLoader puts them right the way the player does. A page that shows
 its player in an embed frame is read through that frame. The link collector
-names every video as it arrives and marks the ones that are gone.
+names every video as it arrives and marks the ones that are gone. 4K Porn,
+Love4Porn and Pisshamster sit behind a browser check, which KnightLoader
+passes in its own browser (see
+[When a hoster asks for a browser check](#when-a-hoster-asks-for-a-browser-check)).
 
 A private video fails with a note that it needs a signed-in account, and a
 video the site only streams in pieces fails as well, so you can hand it to

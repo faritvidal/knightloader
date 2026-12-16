@@ -245,6 +245,17 @@
       "captcha": true
     },
     {
+      "id": "daofile",
+      "name": "Daofile",
+      "package": "xfs",
+      "domains": [
+        "daofile.com",
+        "dsht.link"
+      ],
+      "login": true,
+      "captcha": true
+    },
+    {
       "id": "dasan",
       "name": "DASAN",
       "package": "yetishare",
@@ -716,6 +727,17 @@
       "captcha": true
     },
     {
+      "id": "florenfile",
+      "name": "Florenfile",
+      "package": "xfs",
+      "domains": [
+        "florenfile.com",
+        "lafile.com"
+      ],
+      "login": true,
+      "captcha": true
+    },
+    {
       "id": "forafile",
       "name": "Forafile",
       "package": "xfs",
@@ -978,6 +1000,7 @@
       "domains": [
         "kvs-demo.com",
         "3movs.com",
+        "4kporn.xxx",
         "adultdeepfakes.com",
         "ah-me.com",
         "alotporn.com",
@@ -1027,6 +1050,7 @@
         "justporn.com",
         "katestube.com",
         "lesbian8.com",
+        "love4porn.com",
         "maturetubehere.com",
         "megatube.xxx",
         "momvids.com",
@@ -1040,6 +1064,7 @@
         "onlygayvideo.com",
         "pervclips.com",
         "pervertium.com",
+        "pisshamster.com",
         "porndd.com",
         "pornditt.com",
         "porndr.com",
@@ -2086,6 +2111,16 @@
       ],
       "login": false,
       "captcha": false
+    },
+    {
+      "id": "wayshare",
+      "name": "WayShare",
+      "package": "xfs",
+      "domains": [
+        "wayshare.cc"
+      ],
+      "login": true,
+      "captcha": true
     },
     {
       "id": "webshare",

@@ -93,6 +93,10 @@ type Site struct {
 	// client reads, for a site whose own script builds a form or reads an
 	// answer the script's templates would write as plain HTML.
 	Rewrite func(page string) string
+	// Browser is set for a site behind a browser check, whose pages
+	// KnightLoader's own Chromium reads once the check stops a plain request
+	// (see browsercheck).
+	Browser bool
 }
 
 // Patterns are what the pages of a site are read with. Each list is tried in
