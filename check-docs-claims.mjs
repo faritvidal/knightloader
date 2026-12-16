@@ -652,6 +652,8 @@ for (const f of existsSync(join(here, HOSTER_OUT.logos)) ? readdirSync(join(here
 const readmeIcons = hosterReadmeIcons(hosterList);
 for (const { rel, content } of readmeIcons) {
   if (!existsSync(join(here, rel)) || read(...rel.split('/')).replace(/\r\n/g, '\n') !== content) fail(`${rel} is stale; ${regenerate}`);
+  // A prolog may only open a document, so one carried into the nested logo breaks the picture.
+  if (/<\?xml|<!DOCTYPE/i.test(content)) fail(`${rel} nests a logo with its XML declaration or DOCTYPE, which no browser draws`);
 }
 const shownIcons = new Set(readmeIcons.map((i) => i.rel));
 for (const f of existsSync(join(here, HOSTER_OUT.icons)) ? readdirSync(join(here, HOSTER_OUT.icons)) : []) {

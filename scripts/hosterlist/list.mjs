@@ -300,7 +300,7 @@ function logo(e, theme) {
 // two stay on one line, and as every picture is equally wide the entries of a
 // paragraph stand in columns.
 function item(e, theme) {
-  const svg = logo(e, theme).replace(/<\?xml[^>]*\?>\s*/, '');
+  const svg = logo(e, theme).replace(/^[\s\S]*?(?=<svg\b)/, '');
   const open = svg.match(/<svg\b[^>]*>/)[0];
   const [, , vw, vh] = open.match(/viewBox="([^"]+)"/)[1].trim().split(/[\s,]+/).map(Number);
   // A symbol sits in a box of its own, so the names of a column line up.
