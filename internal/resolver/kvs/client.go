@@ -144,7 +144,10 @@ func (v *visit) firstAnswering(ctx context.Context, streams []stream, referer st
 		if st.hls {
 			continue
 		}
-		size, err := v.probe(ctx, st.url, referer)
+		size, at, err := v.probe(ctx, st.url, referer)
+		if err == nil && v.site.Browser {
+			return at, size, nil
+		}
 		if err == nil {
 			return st.url, size, nil
 		}
@@ -160,17 +163,17 @@ func (v *visit) firstAnswering(ctx context.Context, streams []stream, referer st
 }
 
 // probe asks for the first bytes of link and reports the size of the video
-// behind it.
-func (v *visit) probe(ctx context.Context, link, referer string) (int64, error) {
+// behind it and where link led.
+func (v *visit) probe(ctx context.Context, link, referer string) (int64, string, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, link, nil)
 	if err != nil {
-		return 0, err
+		return 0, "", err
 	}
 	req.Header.Set("Referer", referer)
 	req.Header.Set("Range", "bytes=0-15")
 	resp, err := v.hc.Do(req)
 	if err != nil {
-		return 0, err
+		return 0, "", err
 	}
 	defer resp.Body.Close()
 	head := make([]byte, 16)
@@ -178,17 +181,17 @@ func (v *visit) probe(ctx context.Context, link, referer string) (int64, error) 
 	mt, _, _ := mime.ParseMediaType(resp.Header.Get("Content-Type"))
 	switch {
 	case resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusPartialContent:
-		return 0, fmt.Errorf("the video answered %d", resp.StatusCode)
+		return 0, "", fmt.Errorf("the video answered %d", resp.StatusCode)
 	case strings.Contains(mt, "mpegurl") || strings.HasPrefix(string(head[:n]), "#EXTM3U"):
-		return 0, errStream
+		return 0, "", errStream
 	case mt == "text/html" || strings.HasPrefix(mt, "image/"):
-		return 0, fmt.Errorf("the video answered with %s", mt)
+		return 0, "", fmt.Errorf("the video answered with %s", mt)
 	}
 	if _, total, ok := strings.Cut(resp.Header.Get("Content-Range"), "/"); ok {
 		n, _ := strconv.ParseInt(total, 10, 64)
-		return n, nil
+		return n, resp.Request.URL.String(), nil
 	}
-	return max(resp.ContentLength, 0), nil
+	return max(resp.ContentLength, 0), resp.Request.URL.String(), nil
 }
 
 // cookies is the Cookie header the visit's cookies make for link.

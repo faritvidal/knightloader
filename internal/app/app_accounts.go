@@ -747,7 +747,7 @@ func (a *App) hosterClients(eng hoster.Downloader) map[string]hosterClient {
 	a.bmu.Lock()
 	defer a.bmu.Unlock()
 	if a.hosters == nil {
-		hc := httpx.New(httpx.Options{Class: httpx.ClassHosters, RefuseBrowserChecks: true})
+		hc := a.hosterHTTP()
 		pd := pixeldrain.NewClient(pixeldrain.DefaultAPI, hc)
 		pd.Key = func() string { return a.hosterSecret("pixeldrain.com") }
 		gf := gofile.NewClient(gofile.DefaultAPI, gofile.DefaultSite, hc)

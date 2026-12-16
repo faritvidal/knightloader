@@ -14,6 +14,10 @@ type Site struct {
 	// Path matches the path of the site's video pages. Nil is Videos. An
 	// embed page, /embed/ID/, belongs to every site.
 	Path *regexp.Regexp
+	// Browser is set for a site behind a browser check, whose pages
+	// KnightLoader's own Chromium reads (see browsercheck). Its video links
+	// sit behind the check too, so the download goes to where they lead.
+	Browser bool
 }
 
 // Name is what notes and errors call the site.
