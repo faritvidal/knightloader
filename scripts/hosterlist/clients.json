@@ -209,17 +209,6 @@
       "captcha": true
     },
     {
-      "id": "cyberfile",
-      "name": "CyberFile",
-      "package": "yetishare",
-      "domains": [
-        "cyberfile.me",
-        "cyberfile.su"
-      ],
-      "login": true,
-      "captcha": true
-    },
-    {
       "id": "dailyuploads",
       "name": "DailyUploads",
       "package": "xfs",
@@ -1029,17 +1018,6 @@
       "captcha": false
     },
     {
-      "id": "larhu",
-      "name": "Larhu",
-      "package": "xfs",
-      "domains": [
-        "larhu.website",
-        "larhu.com"
-      ],
-      "login": false,
-      "captcha": false
-    },
-    {
       "id": "loadedfiles",
       "name": "LoadedFiles",
       "package": "yetishare",
@@ -1219,16 +1197,6 @@
       ],
       "login": false,
       "captcha": true
-    },
-    {
-      "id": "mp4plus",
-      "name": "MP4Plus",
-      "package": "xfs",
-      "domains": [
-        "mp4plus.org"
-      ],
-      "login": false,
-      "captcha": false
     },
     {
       "id": "mp4upload",

@@ -1,0 +1,7 @@
+<svg fill="#ffffff" xmlns="http://www.w3.org/2000/svg" viewBox="20 22 62 60"><style>:is(path,polygon,rect,circle,ellipse):not([stroke]):not([style*="stroke"]){stroke:#DD5418;stroke-width:3px}</style>
+<rect fill="#eeaa8c" x="23" y="25" width="34" height="50" rx="5" transform="rotate(-8 40 50)"/>
+<rect fill="#ffffff" x="40" y="30" width="40" height="50" rx="6"/>
+<rect fill="#DD5418" x="48" y="42" width="24" height="5" rx="2.5"/>
+<rect fill="#DD5418" x="48" y="52.5" width="24" height="5" rx="2.5"/>
+<rect fill="#DD5418" x="48" y="63" width="15" height="5" rx="2.5"/>
+</svg>
