@@ -1524,7 +1524,7 @@ func (a *App) afterSettingsChange() {
 		fn(applied)
 	}
 	// The queue state carries the upload limit, which only a save changes.
-	a.Hub.Broadcast("queue", a.Queue())
+	a.broadcastQueue()
 	// Other open tabs reload their settings pages and the modules list.
 	a.Hub.Broadcast("settings", nil)
 }

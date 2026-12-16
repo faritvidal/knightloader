@@ -234,7 +234,7 @@ func (a *App) startTasks(ids []string, byHand bool, answer confirm.Config) Start
 	// the extension, the phone) is told. Only on a change, to avoid redrawing
 	// it on every start.
 	if out.Released {
-		a.Hub.Broadcast("queue", a.Queue())
+		a.broadcastQueue()
 	}
 	return out
 }
@@ -1120,11 +1120,16 @@ func (a *App) announceRunningLocked() {
 	}
 	a.runningSent = len(a.active)
 	// Queue takes a.mu, which the caller holds.
-	a.spawn(func() {
-		a.queueSendMu.Lock()
-		defer a.queueSendMu.Unlock()
-		a.Hub.Broadcast("queue", a.Queue())
-	})
+	a.spawn(a.broadcastQueue)
+}
+
+// broadcastQueue sends the queue state to every open window. The state is read
+// and sent under one lock, so an older state cannot go out after a newer one
+// and leave a window's switches wrong until the next change.
+func (a *App) broadcastQueue() {
+	a.queueSendMu.Lock()
+	defer a.queueSendMu.Unlock()
+	a.Hub.Broadcast("queue", a.Queue())
 }
 
 // limitInForceLocked is the limit applyBudget shares out before the volume
@@ -1159,7 +1164,7 @@ func (a *App) SetHalted(halted bool) {
 	// dispatchLocked starts nothing while halted.
 	a.dispatchLocked()
 	a.mu.Unlock()
-	a.Hub.Broadcast("queue", a.Queue())
+	a.broadcastQueue()
 }
 
 // SetStopMark arms the queue to halt once this task finishes. An empty id
@@ -1170,7 +1175,7 @@ func (a *App) SetStopMark(id string) {
 		a.stopMark = id
 	}
 	a.mu.Unlock()
-	a.Hub.Broadcast("queue", a.Queue())
+	a.broadcastQueue()
 }
 
 // StopAll is the hard stop. SetHalted lets running transfers finish; this
@@ -1201,7 +1206,7 @@ func (a *App) StopAll() []string {
 		// play resumes it.
 		a.StopBack(id)
 	}
-	a.Hub.Broadcast("queue", a.Queue())
+	a.broadcastQueue()
 	return ids
 }
 
@@ -1460,7 +1465,7 @@ func (a *App) applySchedule(st schedule.State) {
 			log.Printf("quiet mode's upload limit not applied: %v", err)
 		}
 	}
-	a.Hub.Broadcast("queue", a.Queue())
+	a.broadcastQueue()
 }
 
 // ScheduleState is the timetable, what it says right now, and when that changes.

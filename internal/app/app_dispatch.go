@@ -2009,7 +2009,7 @@ func (a *App) onUpdate(id string, u core.Update) {
 	}
 	if hitStopMark {
 		log.Printf("stop mark reached at %s; the queue is halted", c.Name)
-		a.Hub.Broadcast("queue", a.Queue())
+		a.broadcastQueue()
 	}
 }
 
