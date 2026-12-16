@@ -34,7 +34,7 @@ import { useToast } from '../lib/toast';
 import { Button, EmptyState, LabelBadge, Modal, TextInput } from './ui';
 import { type AccountTraffic, ConnectionList, ServiceConnection, TrafficLine, planLine, switchAction } from './AccountConnection';
 import { IconBack, IconCheck, IconClose, IconSave, IconSignIn, IconTrash } from '../lib/icons';
-import { BrandPicker, PickerSearch, brandMatches, type Brand } from './BrandPicker';
+import { BrandPicker, type Brand } from './BrandPicker';
 import { catalogBrands } from './CatalogTiles';
 import { ownTile } from './OwnLogos';
 import { DOWNLOAD_PROVIDERS, type DownloadProviderId } from '../lib/catalogs/downloadProviders';
@@ -568,7 +568,6 @@ function HosterLoginDialog({
   onPickSite: (site: SiteLogin) => void;
 }) {
   const { t } = useT();
-  const [query, setQuery] = useState('');
   const [last, setLast] = useState<string>();
   const [picked, setPicked] = useState<HosterHost | null>(
     editing ? { id: editing.host, label: editing.host } : null,
@@ -701,9 +700,7 @@ function HosterLoginDialog({
       // an edit opens the same form in the same window.
       wide
       height="capped"
-      holdHeight={!picked && query !== ''}
       closeOnBackdrop={!picked}
-      right={!picked && <PickerSearch value={query} onChange={setQuery} placeholder={t('accounts.hoster.searchHosts')} />}
       onClose={onClose}
       footer={
         picked ? (
@@ -720,11 +717,7 @@ function HosterLoginDialog({
                 labelled
                 icon={<IconBack className="rtl:-scale-x-100" />}
                 title={t('onboarding.back')}
-                onClick={() => {
-                  // The list comes back whole, so the window can measure the height its search holds.
-                  setPicked(null);
-                  setQuery('');
-                }}
+                onClick={() => setPicked(null)}
               />
             )}
             <span className="flex-1" />
@@ -749,8 +742,8 @@ function HosterLoginDialog({
       {!picked ? (
         <div data-new="hoster-logos">
           <BrandPicker
-            brands={brands.filter((b) => brandMatches(b, query))}
-            none={t('accounts.noServicesFound')}
+            brands={brands}
+            none={t('accounts.hoster.noHosters')}
             selected={last}
             onPick={pick}
           />

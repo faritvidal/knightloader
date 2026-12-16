@@ -2,8 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { catalogPicker, type Catalog } from '../lib/catalogs/catalog';
 import { VPN_PROVIDERS } from '../lib/catalogs/vpnProviders';
-import { catalogBrands, narrowGroups } from './CatalogTiles';
-import { brandMatches } from './BrandPicker';
+import { catalogBrands } from './CatalogTiles';
 
 const CATALOG: Catalog<'a' | 'b'> = {
   groups: ['a', 'b'],
@@ -76,10 +75,6 @@ describe('catalogBrands', () => {
 
   it('keeps a provider that is not ready in view, greyed out with its reason', () => {
     expect(groups[1].brands[0]).toMatchObject({ id: 'beta', sub: 'Not yet', unavailable: 'Soon' });
-  });
-
-  it('finds a tile by its search words and drops the groups a search empties', () => {
-    expect(narrowGroups(groups, (b) => brandMatches(b, 'first')).map((g) => g.brands.map((b) => b.id))).toEqual([['alpha']]);
   });
 });
 

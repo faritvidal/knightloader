@@ -9,6 +9,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/GopeedLab/gopeed/pkg/base"
+	"github.com/GopeedLab/gopeed/pkg/download"
+
 	"github.com/junkerderprovinz/knightloader/internal/core"
 )
 
@@ -94,6 +97,66 @@ func TestAReleasedTransferStaysStoppedWithoutResume(t *testing.T) {
 	waitUntil(t, "the download finishing", func() bool { return u.last().Status == core.StatusDone })
 	if got := u.last().File; got != filepath.Join(to, "f.bin") {
 		t.Errorf("the resumed download reports %q, want the file in its new folder", got)
+	}
+}
+
+// A Pause while a transfer is held is the last word: a Release asked to resume
+// leaves the transfer stopped.
+func TestAPauseWhileHeldOutlastsTheRelease(t *testing.T) {
+	e, _, _, dir := startSlow(t)
+	if !e.Hold("t1") {
+		t.Fatal("a running HTTP download was not held")
+	}
+	e.Pause("t1")
+	e.Release("t1", moveInto(dir, dir), true)
+
+	e.mu.Lock()
+	gid := e.toGopeed["t1"]
+	e.mu.Unlock()
+	running := []base.Status{base.DownloadStatusRunning}
+	if len(e.d.GetTasksByFilter(&download.TaskFilter{IDs: []string{gid}, Statuses: running})) > 0 {
+		t.Error("a download paused while held was resumed by its release")
+	}
+}
+
+// A Pause the library has not reported yet when a Hold starts reaches the app,
+// even when the report comes in while the Hold waits at the library's locked
+// task list.
+func TestAPauseReportedWhileAHoldPausesReachesTheApp(t *testing.T) {
+	p := pauseUnreported(t)
+	held := make(chan bool, 1)
+	go func() { held <- p.e.Hold("t1") }()
+	waitUntil(t, "the hold pausing the task", func() bool {
+		p.e.mu.Lock()
+		defer p.e.mu.Unlock()
+		h := p.e.holds["t1"]
+		return h != nil && h.pausing
+	})
+	p.letGo()
+	<-p.passed
+	p.second.open()
+
+	if !<-held {
+		t.Error("a paused HTTP download was not held")
+	}
+	if !p.first.saw(core.StatusPaused) {
+		t.Error("the app never heard of the pause")
+	}
+}
+
+// A Pause the library reports only once a Hold of the stopped download has
+// returned reaches the app.
+func TestAPauseReportedAfterAHoldReachesTheApp(t *testing.T) {
+	p := pauseUnreported(t)
+	p.second.open()
+	if !p.e.Hold("t1") {
+		t.Fatal("a paused HTTP download was not held")
+	}
+	p.letGo()
+	<-p.passed
+
+	if !p.first.saw(core.StatusPaused) {
+		t.Error("the app never heard of the pause")
 	}
 }
 

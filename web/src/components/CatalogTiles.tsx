@@ -81,7 +81,6 @@ export function catalogBrands<G extends string, I extends string>(
           id: item.id,
           name: item.label,
           sub: item.status ?? item.sub,
-          terms: item.terms,
           mark: isTileMark(mark) ? <TileMarkView mark={mark} /> : <GlyphMark>{mark}</GlyphMark>,
           wordmark: (isTileMark(mark) && mark.wordmark) || undefined,
           paint: lit,
@@ -94,11 +93,6 @@ export function catalogBrands<G extends string, I extends string>(
   }));
 }
 
-/** The groups a search leaves a tile in, each with only the tiles it found. */
-export function narrowGroups(groups: BrandGroup[], keep: (b: Brand) => boolean): BrandGroup[] {
-  return groups.map((g) => ({ ...g, brands: g.brands.filter(keep) })).filter((g) => g.brands.length > 0);
-}
-
 /**
  * PickerGroups is a picker's tiles in their groups, each under its eyebrow
  * where the group has one. The arrow keys cross from one group to the next.
@@ -106,16 +100,12 @@ export function narrowGroups(groups: BrandGroup[], keep: (b: Brand) => boolean):
 export function PickerGroups({
   groups,
   onPick,
-  none,
   selected,
 }: {
   groups: BrandGroup[];
   onPick: (id: string) => void;
-  /** What to say when the search leaves no tile. */
-  none: string;
   selected?: string;
 }) {
-  if (groups.length === 0) return <BrandPicker brands={[]} none={none} onPick={onPick} />;
   return (
     <div data-new="picker-look" className="flex flex-col gap-4">
       {groups.map((g) => (
