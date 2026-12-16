@@ -32,10 +32,10 @@ concurrency:
 
 jobs:
   pommelporter:
-    uses: junkerderprovinz/junkerderprovinz/.github/workflows/pommelporter-current.yml@d5d63f9c441ac99ea63ada2d54a378716ab8303f # main
+    uses: junkerderprovinz/junkerderprovinz/.github/workflows/pommelporter-current.yml@f8fde74b7a7af7e58c24ee6ee7c024effa596b08 # main
 
   glimstone:
-    uses: junkerderprovinz/junkerderprovinz/.github/workflows/glimstone-current.yml@d5d63f9c441ac99ea63ada2d54a378716ab8303f # main
+    uses: junkerderprovinz/junkerderprovinz/.github/workflows/glimstone-current.yml@f8fde74b7a7af7e58c24ee6ee7c024effa596b08 # main
 
   # The checks stop a tag here, before the long builds.
   tag:
