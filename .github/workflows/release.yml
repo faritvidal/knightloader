@@ -124,13 +124,26 @@ jobs:
     needs: tag
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    # The native libraries carry the paths they were built under, so the build
+    # runs where F-Droid's build server builds, or its copy never matches ours.
     env:
       SIGNED: ${{ github.event_name == 'push' && github.ref_type == 'tag' }}
+      BUILD_DIR: /home/vagrant/build/knightloader.halleluja.design
+      GRADLE_USER_HOME: /home/vagrant/.gradle
     defaults:
       run:
-        working-directory: mobile
+        working-directory: /home/vagrant/build/knightloader.halleluja.design/mobile
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      # A bind mount rather than a symlink, which the compiler would resolve
+      # back to the workspace.
+      - name: Build at F-Droid's path
+        working-directory: ${{ github.workspace }}
+        run: |
+          sudo mkdir -p "$BUILD_DIR" "$GRADLE_USER_HOME"
+          sudo chown -R "$(id -u):$(id -g)" /home/vagrant
+          sudo mount --bind "$GITHUB_WORKSPACE" "$BUILD_DIR"
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
@@ -216,7 +229,7 @@ jobs:
       # takes nothing else.
       - name: Build the APK and the app bundle
         run: ./gradlew assembleRelease bundleRelease --no-daemon
-        working-directory: mobile/android
+        working-directory: ${{ env.BUILD_DIR }}/mobile/android
         env:
           KL_ANDROID_KEYSTORE: ${{ env.SIGNED == 'true' && format('{0}/release.jks', runner.temp) || '' }}
           KL_ANDROID_STORE_PASSWORD: ${{ env.SIGNED == 'true' && secrets.ANDROID_KEYSTORE_PASSWORD || '' }}
@@ -243,7 +256,7 @@ jobs:
       # F-Droid scans the dex code for these class names and rejects the app for
       # a mere reference, which a compileOnly dependency leaves behind.
       - name: The APK names no ML Kit or Play services class
-        working-directory: mobile/android/app/build/outputs/apk/release
+        working-directory: ${{ env.BUILD_DIR }}/mobile/android/app/build/outputs/apk/release
         run: |
           mkdir dex
           unzip -q app-release.apk 'classes*.dex' -d dex
