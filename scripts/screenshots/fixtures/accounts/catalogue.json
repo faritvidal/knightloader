@@ -175,6 +175,13 @@
     "whereUrl": "https://www.simply-premium.com/profile"
   },
   {
+    "id": "storageportal",
+    "label": "Storage Portal",
+    "kind": "apiKey",
+    "group": "debrid",
+    "whereUrl": "https://www.storage-portal.com/profile"
+  },
+  {
     "id": "zevera",
     "label": "Zevera",
     "kind": "apiKey",
