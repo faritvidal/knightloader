@@ -20,9 +20,14 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/hosterauth"
 	"github.com/junkerderprovinz/knightloader/internal/httpx"
 	"github.com/junkerderprovinz/knightloader/internal/ownlogin"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/abstream"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/anafast"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/apkadmin"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/bigwarp"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/brupload"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/btafile"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/cdnplus"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/clicknplay"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/clicknupload"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/cloubix"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/cloudghost"
@@ -32,6 +37,7 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/resolver/datavaults"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/ddownload"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/dlfile"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/doodstream"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/dosya"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/downloadani"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/downup"
@@ -41,6 +47,7 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/resolver/fastbit"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/fastdown"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/fastfile"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/fastream"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/fileal"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/fileaxa"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/fileblade"
@@ -57,20 +64,32 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/resolver/forafile"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/hexload"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/hot4share"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/imagetwist"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/imgpv"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/isracloud"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/katfile"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/kenfiles"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/larhu"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/lulustream"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/mediacm"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/mega4up"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/modsbase"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/mp4plus"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/mp4upload"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/nowplay"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/onevid"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/pubgfile"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/qtyfiles"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/rapidcloud"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/rapidrar"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/rarlink"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/sakurafile"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/savefiles"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/sendnow"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/sharemods"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/silkfile"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/streamruby"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/streamwish"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/subyshare"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/takefile"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/terabytez"
@@ -80,17 +99,27 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/resolver/tstorage"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/ubiqfile"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/up4ever"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/upbolt"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/upload42"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/uploadao"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/uploadcloud"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/uploadhive"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/uploadrar"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/uploady"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/uqload"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/usersdrive"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/vidhide"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/vidmoly"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/vidoba"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/vidspeed"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/vipr"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/voe"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/vtube"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/wipfiles"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/worldfiles"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/xfs"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/xubster"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/xvideosharing"
 	"github.com/junkerderprovinz/knightloader/internal/sitelogin"
 )
 
@@ -107,6 +136,11 @@ var xfsSites = []*xfs.Site{
 	uploadcloud.Site, xubster.Site,
 	btafile.Site, downup.Site, cloudghost.Site, downloadani.Site, ezvn.Site, tstorage.Site, filedd.Site, uploadao.Site,
 	rarlink.Site, forafile.Site, mega4up.Site, thefileslocker.Site, silkfile.Site,
+	bigwarp.Site, lulustream.Site, mp4upload.Site, imgpv.Site,
+	streamwish.Site, vidhide.Site, uqload.Site, abstream.Site, anafast.Site, cdnplus.Site, clicknplay.Site,
+	fastream.Site, imagetwist.Site, larhu.Site, mediacm.Site, mp4plus.Site, nowplay.Site, onevid.Site,
+	streamruby.Site, vidmoly.Site, vidoba.Site, vipr.Site, vtube.Site, xvideosharing.Site, vidspeed.Site,
+	doodstream.Site, voe.Site, savefiles.Site, upbolt.Site,
 }
 
 // hosterSessionService is the accounts.Store service a hoster client's
@@ -134,14 +168,18 @@ func xfsSiteFor(host string) *xfs.Site {
 }
 
 // xfsBackend returns the app's backend for site, made on first use.
-func (a *App) xfsBackend(site *xfs.Site, eng xfs.Downloader) *xfs.Backend {
+func (a *App) xfsBackend(site *xfs.Site, eng engineHandoff) *xfs.Backend {
 	a.bmu.Lock()
 	defer a.bmu.Unlock()
 	if b := a.xfsBackends[site.ID]; b != nil {
 		return b
 	}
 	c := xfs.NewClient(site, site.Home(), httpx.New(httpx.Options{Class: httpx.ClassHosters, RefuseBrowserChecks: true}))
-	b := a.newXFSBackend(c, eng)
+	var d xfs.Downloader = eng
+	if site.Media != xfs.Files {
+		d = newMediaHandoff(eng)
+	}
+	b := a.newXFSBackend(c, d)
 	if a.xfsBackends == nil {
 		a.xfsBackends = map[string]*xfs.Backend{}
 	}
