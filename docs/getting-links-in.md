@@ -1124,10 +1124,13 @@ else works as for ddownload.
 | Florenfile | `florenfile.com`, `lafile.com` | The site sits behind Cloudflare's browser check. The second form counts down ninety seconds and asks for an hCaptcha. A free download uses one connection without resume, a premium one up to four. |
 | WayShare | `wayshare.cc` | The site sits behind Cloudflare's browser check. Most files are videos kept for premium accounts, which wait for a premium login or a debrid service. One connection, free or premium. |
 | Daofile | `daofile.com`, `dsht.link` | The site sits behind Cloudflare's browser check. Most files are kept for premium accounts, which wait for a premium login or a debrid service. One connection, free or premium, and a free download cannot resume. |
+| Uplod.ir | `uplod.ir` | The file page counts down ten seconds straight away, without a captcha. One connection, free or premium. |
+| UpZur | `upzur.com` | No captcha and no countdown on the free download, which uses one connection. |
+| WetaFiles | `wetafiles.com` | No captcha and no countdown on the free download, which uses one connection. The file page shows no size and cuts a long name short, so the link collector names a file only when its name fits. |
 
-## Novafile, FileFox, RareFile.net and Hotlink.cc
+## Novafile, FileFox, RareFile.net, Hotlink.cc and Hxfile
 
-These four run on the XFileSharing client too, so a free download needs no
+These five run on the XFileSharing client too, so a free download needs no
 JDownloader. The link collector shows the name, the size and whether the file
 is still there. Their logins stay with JDownloader, so with a premium login
 there JDownloader goes first, and so does a debrid service that carries the
@@ -1140,6 +1143,7 @@ countdown and captcha.
 | FileFox | `filefox.cc` | The file page asks for an hCaptcha first and then counts down a few minutes. Most files are kept for premium accounts and wait for a premium login or a debrid service. One connection. |
 | RareFile.net | `rarefile.net` | The site answers on plain HTTP only. The second form counts down a minute and shows a picture of digits to type in. A file whose server broke down shows as gone. One connection. |
 | Hotlink.cc | `hotlink.cc` | Now and then a script checks a visitor before the file page, and KnightLoader passes it the way the script does. The second form counts down a minute. Videos are kept for premium accounts, and an address gets one free download a day. One connection without resume. |
+| Hxfile | `hxfile.co` | The file page counts down a few seconds and asks for a reCAPTCHA straight away. Its sign-in page sits behind Cloudflare's browser check, which is why the login stays with JDownloader. One connection. |
 
 ## Hosters on YetiShare
 

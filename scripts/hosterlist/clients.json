@@ -740,6 +740,16 @@
       "captcha": true
     },
     {
+      "id": "hxfile",
+      "name": "Hxfile",
+      "package": "xfs",
+      "domains": [
+        "hxfile.co"
+      ],
+      "login": false,
+      "captcha": true
+    },
+    {
       "id": "icerbox",
       "package": "icerbox",
       "domains": [
@@ -1831,11 +1841,31 @@
       "captcha": true
     },
     {
+      "id": "uplodir",
+      "name": "Uplod.ir",
+      "package": "xfs",
+      "domains": [
+        "uplod.ir"
+      ],
+      "login": true,
+      "captcha": true
+    },
+    {
       "id": "upstore",
       "package": "upstore",
       "domains": [
         "upstore.net",
         "upsto.re"
+      ],
+      "login": true,
+      "captcha": true
+    },
+    {
+      "id": "upzur",
+      "name": "UpZur",
+      "package": "xfs",
+      "domains": [
+        "upzur.com"
       ],
       "login": true,
       "captcha": true
@@ -2004,6 +2034,16 @@
       "package": "webshare",
       "domains": [
         "webshare.cz"
+      ],
+      "login": true,
+      "captcha": true
+    },
+    {
+      "id": "wetafiles",
+      "name": "WetaFiles",
+      "package": "xfs",
+      "domains": [
+        "wetafiles.com"
       ],
       "login": true,
       "captcha": true

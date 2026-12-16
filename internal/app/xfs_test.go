@@ -611,6 +611,9 @@ func TestEveryXFSHosterIsSignedInByKnightLoaderUnderEachOfItsDomains(t *testing.
 		"wayshare.cc":        "wayshare",
 		"daofile.com":        "daofile",
 		"dsht.link":          "daofile",
+		"uplod.ir":           "uplodir",
+		"upzur.com":          "upzur",
+		"wetafiles.com":      "wetafiles",
 	} {
 		site := xfsSiteFor(host)
 		if site == nil || site.ID != id {
@@ -621,7 +624,7 @@ func TestEveryXFSHosterIsSignedInByKnightLoaderUnderEachOfItsDomains(t *testing.
 			t.Errorf("a %s login would go to JDownloader", host)
 		}
 	}
-	for _, host := range []string{"filestore.to", "dailyuploads.cc", "rapidrar.xyz", "isracloud.com", "uploadydl.com", "prefiles.com", "easybytez.org", "filejoker.net", "wupfile.com", "megadb.net", "devuploads.com", "myfiles.onl", "upzur.com"} {
+	for _, host := range []string{"filestore.to", "dailyuploads.cc", "rapidrar.xyz", "isracloud.com", "uploadydl.com", "prefiles.com", "easybytez.org", "filejoker.net", "wupfile.com", "megadb.net", "devuploads.com", "myfiles.onl"} {
 		if site := xfsSiteFor(host); site != nil {
 			t.Errorf("xfsSiteFor(%q) = %s, want none", host, site.ID)
 		}
@@ -636,6 +639,7 @@ func TestXFSHostersWhoseLoginStaysWithJDownloaderAreStillDownloadedFree(t *testi
 		"rarefile.net":     "rarefile",
 		"www.rarefile.net": "rarefile",
 		"hotlink.cc":       "hotlink",
+		"hxfile.co":        "hxfile",
 	} {
 		site := xfsSiteFor(host)
 		if site == nil || site.ID != id {
