@@ -34,6 +34,7 @@ func TestEveryDomainAndLinkFormIsClaimedAndWrittenTheSameWay(t *testing.T) {
 		"http://www.send.now/NUAZFXWH18G4/Wino.zip":         "https://send.now/nuazfxwh18g4",
 		"https://tusfiles.com/nuazfxwh18g4":                 "https://send.now/nuazfxwh18g4",
 		"https://userscloud.com/nuazfxwh18g4.html":          "https://send.now/nuazfxwh18g4",
+		"https://usersfiles.com/nuazfxwh18g4":               "https://send.now/nuazfxwh18g4",
 		"https://send.now/d/abc":                            "",
 		"https://send.now/s/folder":                         "",
 		"https://dl9750.usercdn.com/d/nryutd7t6cosj4/a.mkv": "",

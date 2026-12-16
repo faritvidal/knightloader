@@ -144,16 +144,6 @@
       "captcha": false
     },
     {
-      "id": "clicknplay",
-      "name": "ClicknPlay",
-      "package": "xfs",
-      "domains": [
-        "clicknplay.to"
-      ],
-      "login": false,
-      "captcha": false
-    },
-    {
       "id": "clicknupload",
       "name": "Clicknupload",
       "package": "xfs",
@@ -179,7 +169,6 @@
         "clicknupload.one",
         "clicknupload.online",
         "clicknupload.org",
-        "clicknupload.red",
         "clicknupload.site",
         "clicknupload.space",
         "clicknupload.to",
@@ -195,17 +184,6 @@
       "package": "xfs",
       "domains": [
         "cloubix.com"
-      ],
-      "login": true,
-      "captcha": true
-    },
-    {
-      "id": "cloudghost",
-      "name": "CloudGhost",
-      "package": "xfs",
-      "domains": [
-        "cloudghost.net",
-        "elephantafiles.com"
       ],
       "login": true,
       "captcha": true
@@ -266,16 +244,6 @@
       "captcha": true
     },
     {
-      "id": "dasan",
-      "name": "DASAN",
-      "package": "yetishare",
-      "domains": [
-        "dasan.co"
-      ],
-      "login": true,
-      "captcha": true
-    },
-    {
       "id": "datanodes",
       "name": "DataNodes",
       "package": "xfs",
@@ -302,18 +270,6 @@
       "domains": [
         "ddownload.com",
         "ddl.to"
-      ],
-      "login": true,
-      "captcha": true
-    },
-    {
-      "id": "depositfiles",
-      "package": "depositfiles",
-      "domains": [
-        "dfiles.com",
-        "depositfiles.com",
-        "depositfiles.org",
-        "dfiles.eu"
       ],
       "login": true,
       "captcha": true
@@ -396,16 +352,6 @@
       "captcha": true
     },
     {
-      "id": "downloadani",
-      "name": "DownloadAni.me",
-      "package": "xfs",
-      "domains": [
-        "downloadani.me"
-      ],
-      "login": true,
-      "captcha": true
-    },
-    {
       "id": "downup",
       "name": "DownUp",
       "package": "xfs",
@@ -427,19 +373,6 @@
       ],
       "login": false,
       "captcha": false
-    },
-    {
-      "id": "dz4up",
-      "name": "DZ4Up",
-      "package": "yetishare",
-      "domains": [
-        "dz4up.com",
-        "dz4up1.com",
-        "speed4up.com",
-        "speed4up.net"
-      ],
-      "login": true,
-      "captcha": true
     },
     {
       "id": "elitefile",
@@ -473,31 +406,11 @@
       "captcha": true
     },
     {
-      "id": "ezvn",
-      "name": "EZVN",
-      "package": "xfs",
-      "domains": [
-        "ezvn.net"
-      ],
-      "login": true,
-      "captcha": true
-    },
-    {
       "id": "fastbit",
       "name": "FastBit",
       "package": "xfs",
       "domains": [
         "fastbit.cc"
-      ],
-      "login": true,
-      "captcha": true
-    },
-    {
-      "id": "fastdown",
-      "name": "Fast Down",
-      "package": "xfs",
-      "domains": [
-        "down.fast-down.com"
       ],
       "login": true,
       "captcha": true
@@ -538,16 +451,6 @@
       "package": "xfs",
       "domains": [
         "file.al"
-      ],
-      "login": true,
-      "captcha": true
-    },
-    {
-      "id": "fileaxa",
-      "name": "FileAxa",
-      "package": "xfs",
-      "domains": [
-        "fileaxa.com"
       ],
       "login": true,
       "captcha": true
@@ -677,16 +580,6 @@
       "captcha": true
     },
     {
-      "id": "filestank",
-      "name": "FilesTank",
-      "package": "yetishare",
-      "domains": [
-        "filestank.com"
-      ],
-      "login": true,
-      "captcha": true
-    },
-    {
       "id": "filestoreme",
       "name": "FileStore.me",
       "package": "xfs",
@@ -702,16 +595,6 @@
       "package": "xfs",
       "domains": [
         "filextras.com"
-      ],
-      "login": true,
-      "captcha": true
-    },
-    {
-      "id": "filezog",
-      "name": "FileZOG",
-      "package": "yetishare",
-      "domains": [
-        "filezog.com"
       ],
       "login": true,
       "captcha": true
@@ -866,17 +749,6 @@
       "captcha": true
     },
     {
-      "id": "iceyfile",
-      "name": "IceyFile",
-      "package": "yetishare",
-      "domains": [
-        "iceyfile.com",
-        "iceyfile.net"
-      ],
-      "login": true,
-      "captcha": true
-    },
-    {
       "id": "icloud",
       "name": "iCloud Drive",
       "package": "icloud",
@@ -1004,16 +876,6 @@
       "captcha": true
     },
     {
-      "id": "koramaup",
-      "name": "KoramaUp",
-      "package": "yetishare",
-      "domains": [
-        "koramaup.com"
-      ],
-      "login": true,
-      "captcha": true
-    },
-    {
       "id": "krakenfiles",
       "name": "Krakenfiles",
       "package": "krakenfiles",
@@ -1068,17 +930,12 @@
         "freepornvideos.xxx",
         "fullpornxxx.net",
         "fyxxr.to",
-        "watchdirty.org",
-        "watchdirty.is",
-        "watchdirty.to",
-        "watchmdh.to",
         "gayporntube.com",
         "havefunporn.com",
         "hdtube.porn",
         "hoes.tube",
         "japan-whores.com",
         "javbangers.com",
-        "javwhores.com",
         "justporn.com",
         "katestube.com",
         "lesbian8.com",
@@ -1086,8 +943,6 @@
         "maturetubehere.com",
         "megatube.xxx",
         "momvids.com",
-        "motherporno.com",
-        "mulherespeladasvip.com",
         "mylust.com",
         "mypornhere.com",
         "needgayporn.com",
@@ -1114,7 +969,6 @@
         "pornwhite.com",
         "privaterecords.life",
         "private-records.com",
-        "webcamvau.com",
         "privat-zapisi.biz",
         "punishbang.com",
         "rule34gen.com",
@@ -1165,7 +1019,6 @@
         "xtits.com",
         "xtits.xxx",
         "xxbrits.com",
-        "xxxsexzoo.com",
         "xxxshake.com",
         "yeswegays.com",
         "yogaporn.net",
@@ -1268,7 +1121,6 @@
       "package": "xfs",
       "domains": [
         "mega4upload.net",
-        "mega4up.com",
         "mega4up.org",
         "mega4upload.com"
       ],
@@ -1399,16 +1251,6 @@
       "captcha": true
     },
     {
-      "id": "mundofileinfo",
-      "name": "MundoFile.info",
-      "package": "yetishare",
-      "domains": [
-        "mundofile.info"
-      ],
-      "login": true,
-      "captcha": true
-    },
-    {
       "id": "nitroflare",
       "package": "nitroflare",
       "domains": [
@@ -1499,16 +1341,6 @@
       "captcha": false
     },
     {
-      "id": "pubgfile",
-      "name": "Pubg-File",
-      "package": "xfs",
-      "domains": [
-        "pubg-file.si"
-      ],
-      "login": true,
-      "captcha": true
-    },
-    {
       "id": "qtyfiles",
       "name": "QtyFiles",
       "package": "xfs",
@@ -1555,16 +1387,6 @@
       "package": "yetishare",
       "domains": [
         "rapidshare.io"
-      ],
-      "login": true,
-      "captcha": true
-    },
-    {
-      "id": "rapidstone",
-      "name": "Rapid Stone",
-      "package": "yetishare",
-      "domains": [
-        "rapidstone.com"
       ],
       "login": true,
       "captcha": true
@@ -1820,16 +1642,6 @@
       "captcha": true
     },
     {
-      "id": "terabytez",
-      "name": "TeraBytez",
-      "package": "xfs",
-      "domains": [
-        "terabytez.org"
-      ],
-      "login": true,
-      "captcha": true
-    },
-    {
       "id": "tezfiles",
       "package": "keep2share",
       "domains": [
@@ -1866,16 +1678,6 @@
       "package": "xfs",
       "domains": [
         "transfaze.com"
-      ],
-      "login": true,
-      "captcha": true
-    },
-    {
-      "id": "truefile",
-      "name": "TrueFile",
-      "package": "yetishare",
-      "domains": [
-        "truefile.cc"
       ],
       "login": true,
       "captcha": true
@@ -2075,7 +1877,6 @@
       "domains": [
         "vidhideplus.com",
         "alions.pro",
-        "azipcdn.com",
         "callistanise.com",
         "dhtpre.com",
         "dingtezuni.com",
@@ -2240,16 +2041,6 @@
       "captcha": false
     },
     {
-      "id": "worldfiles",
-      "name": "World-Files",
-      "package": "xfs",
-      "domains": [
-        "world-files.com"
-      ],
-      "login": true,
-      "captcha": true
-    },
-    {
       "id": "xenupload",
       "name": "Xenupload",
       "package": "yetishare",
@@ -2268,16 +2059,6 @@
       ],
       "login": true,
       "captcha": true
-    },
-    {
-      "id": "xvideosharing",
-      "name": "XVideoSharing",
-      "package": "xfs",
-      "domains": [
-        "xvideosharing.com"
-      ],
-      "login": false,
-      "captcha": false
     },
     {
       "id": "yandexdisk",

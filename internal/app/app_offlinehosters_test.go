@@ -73,6 +73,29 @@ func TestAnOfflineHosterThatAnswersAgainReappears(t *testing.T) {
 	}
 }
 
+func TestAnAbandonedHosterStaysHiddenThoughItsSiteAnswers(t *testing.T) {
+	a := offlineSidecar(t)
+	prevAbandoned, prevReason := abandonedHosters, hostOfflineReason
+	abandonedHosters = map[string]bool{"gone.example.com": true}
+	hostOfflineReason = func(context.Context, string) string { return "" }
+	t.Cleanup(func() { abandonedHosters, hostOfflineReason = prevAbandoned, prevReason })
+
+	a.recheckOfflineHosters(context.Background())
+	if offered(a)["gone.example.com"] {
+		t.Error("an abandoned hoster is back in the picker because its front page answers")
+	}
+}
+
+func TestTheOfflineListTellsAbandonedHostersApart(t *testing.T) {
+	offline, abandoned := parseOfflineHosters("gone.example\tno DNS entry\nquiet.example\tabandoned (every file link reports the file is gone)\n")
+	if !offline["gone.example"] || !offline["quiet.example"] {
+		t.Errorf("offline = %v, want both hosts", offline)
+	}
+	if abandoned["gone.example"] || !abandoned["quiet.example"] {
+		t.Errorf("abandoned = %v, want quiet.example alone", abandoned)
+	}
+}
+
 func TestAnOfflineHosterWhoseDomainIsParkedStaysHidden(t *testing.T) {
 	a := offlineSidecar(t)
 	fakeSites(t, map[string]http.HandlerFunc{
@@ -183,9 +206,8 @@ func TestOfflineReasonTellsAHosterFromWhatAnswersInItsPlace(t *testing.T) {
 		"closed.example":       page(410, `<html><head><title>Fermeture définitive</title></head><body><p>C'est la fin d'une aventure.</p></body></html>`),
 		"empty.example":        page(200, "  \n"),
 		"stock404.example":     page(200, `<html><head><title>404 Not Found</title></head><body><center><h1>404 Not Found</h1></center><hr><center>nginx</center></body></html>`),
-		"depositfiles.com":     redirect("http://dfiles.com/"),
-		"dfiles.com":           page(200, hosterFront),
-		"depositfiles.org":     redirect("http://dfiles.com/"),
+		"upload-4ever.com":     redirect("http://up-4ever.net/"),
+		"up-4ever.net":         page(200, hosterFront),
 		"pornfile.cz":          redirect("http://uloz.to/"),
 		"uloz.to":              page(200, hosterFront),
 		"parkingserver.example": func(w http.ResponseWriter, r *http.Request) {
@@ -222,8 +244,7 @@ func TestOfflineReasonTellsAHosterFromWhatAnswersInItsPlace(t *testing.T) {
 		{"closed.example", OfflineGone + " (HTTP 410)"},
 		{"empty.example", OfflineEmpty},
 		{"stock404.example", OfflineHostingPage},
-		{"depositfiles.com", ""},
-		{"depositfiles.org", ""},
+		{"upload-4ever.com", ""},
 		{"pornfile.cz", ""},
 		{"parkingserver.example", OfflineParked},
 		{"ddosguard.example", OfflineServerDown + " (HTTP 503)"},

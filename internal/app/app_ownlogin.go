@@ -27,7 +27,6 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/ownlogin"
 	"github.com/junkerderprovinz/knightloader/internal/resolver"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/alfafile"
-	"github.com/junkerderprovinz/knightloader/internal/resolver/depositfiles"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/filefactory"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/filer"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/gigapeta"
@@ -53,9 +52,9 @@ type ownBackend interface {
 
 // ownHoster is one hoster KnightLoader signs in to itself, on the user's own
 // premium login, rather than handing the login to JD: Rapidgator, a site of
-// the Keep2Share family, Nitroflare, filer.net, Turbobit, Hitfile, GigaPeta, Upstore, Webshare, Alfafile,
-// DepositFiles, IcerBox or FileFactory. It downloads its links on
-// the stored login and names every link of its host in the collector. The
+// the Keep2Share family, Nitroflare, filer.net, Turbobit, Hitfile, GigaPeta,
+// Upstore, Webshare, Alfafile, IcerBox or FileFactory. It downloads its links
+// on the stored login and names every link of its host in the collector. The
 // login is kept from JD (see ownLogin), and its row on the priority card
 // stands for the resolver (see dynamicPrio).
 type ownHoster struct {
@@ -130,7 +129,7 @@ var ownSites = func() map[string]string {
 	m := map[string]string{
 		rapidgator.ResolverID: rapidgator.Site, nitroflare.ResolverID: nitroflare.Site, filer.ResolverID: filer.Site,
 		gigapeta.ResolverID: gigapeta.Site, upstore.ResolverID: upstore.Site,
-		webshare.ResolverID: webshare.Site, alfafile.ResolverID: alfafile.Site, depositfiles.ResolverID: depositfiles.Site,
+		webshare.ResolverID: webshare.Site, alfafile.ResolverID: alfafile.Site,
 		icerbox.ResolverID: icerbox.Site, filefactory.ResolverID: filefactory.Site,
 	}
 	for _, h := range keep2share.Hosts {
@@ -242,11 +241,6 @@ func (a *App) ownHosters(eng ownlogin.Downloader) []*ownHoster {
 	af.Checked, af.Moved, af.Saved = a.refreshPremiumHolds, a.ownLoginMoved, a.keepOwnSession(alfafile.Site)
 	a.own = append(a.own, &ownHoster{id: alfafile.ResolverID, site: alfafile.Site,
 		normalize: alfafile.Normalize, be: af, res: alfafile.Resolver{Backend: af}})
-	df := depositfiles.NewBackend(depositfiles.NewClient(depositfiles.DefaultSite, hc), eng, a.onUpdate)
-	df.Checked, df.Moved, df.Saved = a.refreshPremiumHolds, a.ownLoginMoved, a.keepOwnSession(depositfiles.Site)
-	df.Solve = a.solveFor(depositfiles.Site)
-	a.own = append(a.own, &ownHoster{id: depositfiles.ResolverID, site: depositfiles.Site,
-		normalize: depositfiles.Normalize, be: df, res: depositfiles.Resolver{Backend: df}})
 	ib := icerbox.NewBackend(icerbox.NewClient(icerbox.DefaultSite, hc), eng, a.onUpdate)
 	ib.Checked, ib.Moved, ib.Saved = a.refreshPremiumHolds, a.ownLoginMoved, a.keepOwnSession(icerbox.Site)
 	ib.Solve = a.solveFor(icerbox.Site)

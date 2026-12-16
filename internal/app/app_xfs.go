@@ -26,10 +26,8 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/resolver/brupload"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/btafile"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/cdnplus"
-	"github.com/junkerderprovinz/knightloader/internal/resolver/clicknplay"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/clicknupload"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/cloubix"
-	"github.com/junkerderprovinz/knightloader/internal/resolver/cloudghost"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/cosmobox"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/dailyuploads"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/daofile"
@@ -39,17 +37,13 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/resolver/dlfile"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/doodstream"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/dosya"
-	"github.com/junkerderprovinz/knightloader/internal/resolver/downloadani"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/downup"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/elitefile"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/exload"
-	"github.com/junkerderprovinz/knightloader/internal/resolver/ezvn"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/fastbit"
-	"github.com/junkerderprovinz/knightloader/internal/resolver/fastdown"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/fastfile"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/fastream"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/fileal"
-	"github.com/junkerderprovinz/knightloader/internal/resolver/fileaxa"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/fileblade"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/filedd"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/filedot"
@@ -82,7 +76,6 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/resolver/novafile"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/nowplay"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/onevid"
-	"github.com/junkerderprovinz/knightloader/internal/resolver/pubgfile"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/qtyfiles"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/rapidcloud"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/rapidrar"
@@ -97,7 +90,6 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/resolver/streamwish"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/subyshare"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/takefile"
-	"github.com/junkerderprovinz/knightloader/internal/resolver/terabytez"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/thefileslocker"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/theuser"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/transfaze"
@@ -122,10 +114,8 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/resolver/vtube"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/wayshare"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/wipfiles"
-	"github.com/junkerderprovinz/knightloader/internal/resolver/worldfiles"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/xfs"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/xubster"
-	"github.com/junkerderprovinz/knightloader/internal/resolver/xvideosharing"
 	"github.com/junkerderprovinz/knightloader/internal/sitelogin"
 )
 
@@ -133,21 +123,21 @@ import (
 var xfsSites = []*xfs.Site{
 	ddownload.Site, katfile.Site, clicknupload.Site, filespace.Site, uploadrar.Site, sendnow.Site,
 	isracloud.Site, dailyuploads.Site, fileal.Site, rapidrar.Site, filestoreme.Site, filextras.Site,
-	terabytez.Site, worldfiles.Site, usersdrive.Site, ubiqfile.Site, filedot.Site, hexload.Site, uploady.Site,
+	usersdrive.Site, ubiqfile.Site, filedot.Site, hexload.Site, uploady.Site,
 	datavaults.Site, exload.Site, fileq.Site, takefile.Site, up4ever.Site, fastbit.Site, fastfile.Site,
-	modsbase.Site, sharemods.Site, elitefile.Site, fileaxa.Site, hot4share.Site, kenfiles.Site, subyshare.Site, upload42.Site,
+	modsbase.Site, sharemods.Site, elitefile.Site, hot4share.Site, kenfiles.Site, subyshare.Site, upload42.Site,
 	datanodes.Site, filekeeper.Site, uploadhive.Site, dlfile.Site, apkadmin.Site, theuser.Site, cosmobox.Site,
-	wipfiles.Site, cloubix.Site, fastdown.Site, filezz.Site, filoz.Site, pubgfile.Site,
+	wipfiles.Site, cloubix.Site, filezz.Site, filoz.Site,
 	brupload.Site, dosya.Site, fileblade.Site, fileserve.Site, qtyfiles.Site, rapidcloud.Site, sakurafile.Site, transfaze.Site,
 	uploadcloud.Site, xubster.Site,
-	btafile.Site, downup.Site, cloudghost.Site, downloadani.Site, ezvn.Site, tstorage.Site, filedd.Site, uploadao.Site,
+	btafile.Site, downup.Site, tstorage.Site, filedd.Site, uploadao.Site,
 	rarlink.Site, forafile.Site, mega4up.Site, thefileslocker.Site, silkfile.Site,
 	florenfile.Site, wayshare.Site, daofile.Site,
 	novafile.Site, filefox.Site, rarefile.Site, hotlink.Site,
 	bigwarp.Site, lulustream.Site, mp4upload.Site, imgpv.Site,
-	streamwish.Site, vidhide.Site, uqload.Site, abstream.Site, anafast.Site, cdnplus.Site, clicknplay.Site,
+	streamwish.Site, vidhide.Site, uqload.Site, abstream.Site, anafast.Site, cdnplus.Site,
 	fastream.Site, imagetwist.Site, larhu.Site, mediacm.Site, mp4plus.Site, nowplay.Site, onevid.Site,
-	streamruby.Site, vidmoly.Site, vidoba.Site, vipr.Site, vtube.Site, xvideosharing.Site, vidspeed.Site,
+	streamruby.Site, vidmoly.Site, vidoba.Site, vipr.Site, vtube.Site, vidspeed.Site,
 	doodstream.Site, voe.Site, savefiles.Site, upbolt.Site,
 }
 

@@ -20,6 +20,7 @@ func TestEveryDomainAndLinkFormIsClaimedAndWrittenTheSameWay(t *testing.T) {
 		"https://vidhidepro.com/k3m9x2p7q1ab":      "https://vidhideplus.com/k3m9x2p7q1ab",
 		"https://vidhide.com/embed/k3m9x2p7q1ab":   "https://vidhideplus.com/k3m9x2p7q1ab",
 		"https://callistanise.com/v/k3m9x2p7q1ab":  "https://vidhideplus.com/k3m9x2p7q1ab",
+		"https://azipcdn.com/v/k3m9x2p7q1ab":       "",
 		"https://vidhidepro.com/f/k3m9x2p7q1ab":    "https://vidhideplus.com/k3m9x2p7q1ab",
 	} {
 		got, ok := Site.Normalize(in)

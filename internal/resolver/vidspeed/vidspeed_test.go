@@ -18,6 +18,7 @@ func TestEveryDomainAndLinkFormIsClaimedAndWrittenTheSameWay(t *testing.T) {
 		"https://vidspeed.space/?op=registration": "",
 		"https://vidspeed.org/k3m9x2p7q1ab":       "https://vidspeed.space/k3m9x2p7q1ab",
 		"https://vidspeeds.com/k3m9x2p7q1ab":      "https://vidspeed.space/k3m9x2p7q1ab",
+		"https://vidspeed.net/k3m9x2p7q1ab":       "https://vidspeed.space/k3m9x2p7q1ab",
 	} {
 		got, ok := Site.Normalize(in)
 		if got != want || ok != (want != "") {

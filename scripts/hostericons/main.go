@@ -37,6 +37,7 @@ import (
 	"image/png"
 	"io"
 	"log"
+	"maps"
 	"net"
 	"net/http"
 	"net/url"
@@ -227,18 +228,26 @@ var otherLogo = map[string]string{
 // checkOffline asks whether each host's site answers, for the picker's hosts
 // and those already in the list at path, which an instance leaves out of
 // the picker. It writes the offline ones back to path and returns them
-// with the reason.
+// with the reason. A host the list names as abandoned is kept without asking,
+// since its site still answers.
 func checkOffline(hosts []string, path string) (map[string]string, error) {
 	listed, err := os.ReadFile(path)
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return nil, err
 	}
 	check := slices.Clone(hosts)
+	abandoned := map[string]string{}
 	for _, line := range strings.Split(string(listed), "\n") {
-		if host, _, _ := strings.Cut(strings.TrimSpace(line), "\t"); host != "" {
+		host, why, _ := strings.Cut(strings.TrimSpace(line), "\t")
+		switch {
+		case host == "":
+		case strings.HasPrefix(why, app.OfflineAbandoned):
+			abandoned[host] = why
+		default:
 			check = append(check, host)
 		}
 	}
+	check = slices.DeleteFunc(check, func(h string) bool { return abandoned[h] != "" })
 	slices.Sort(check)
 	check = slices.Compact(check)
 
@@ -279,14 +288,13 @@ func checkOffline(hosts []string, path string) (map[string]string, error) {
 		}
 	}
 	ask(again, 4)
+	maps.Copy(out, abandoned)
 
 	var b strings.Builder
-	for _, h := range check {
-		if why := out[h]; why != "" {
-			fmt.Fprintf(&b, "%s\t%s\n", h, why)
-		}
+	for _, h := range slices.Sorted(maps.Keys(out)) {
+		fmt.Fprintf(&b, "%s\t%s\n", h, out[h])
 	}
-	log.Printf("%d of %d hosts are offline", len(out), len(check))
+	log.Printf("%d of %d hosts are offline", len(out), len(check)+len(abandoned))
 	return out, os.WriteFile(path, []byte(b.String()), 0o644)
 }
 

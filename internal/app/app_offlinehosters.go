@@ -28,19 +28,25 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/hostalias"
 )
 
-// offlineHosters are the hosters the shipped list names, by bare domain.
-var offlineHosters = parseOfflineHosters(hostericons.Offline)
+// offlineHosters are the hosters the shipped list names, by bare domain, and
+// abandonedHosters those of them listed as abandoned.
+var offlineHosters, abandonedHosters = parseOfflineHosters(hostericons.Offline)
 
 // parseOfflineHosters reads the shipped list: one host per line, then a tab
 // and the reason.
-func parseOfflineHosters(list string) map[string]bool {
-	out := map[string]bool{}
+func parseOfflineHosters(list string) (offline, abandoned map[string]bool) {
+	offline, abandoned = map[string]bool{}, map[string]bool{}
 	for _, line := range strings.Split(list, "\n") {
-		if host, _, _ := strings.Cut(strings.TrimSpace(line), "\t"); host != "" {
-			out[host] = true
+		host, why, _ := strings.Cut(strings.TrimSpace(line), "\t")
+		if host == "" {
+			continue
+		}
+		offline[host] = true
+		if strings.HasPrefix(why, OfflineAbandoned) {
+			abandoned[host] = true
 		}
 	}
-	return out
+	return offline, abandoned
 }
 
 // The first check waits a few minutes after start, out of the way of
@@ -64,11 +70,15 @@ func (a *App) StartOfflineHosterCheck() {
 var hostOfflineReason = OfflineReason
 
 // recheckOfflineHosters asks every offline hoster's site once, a few at a
-// time, and keeps which of them answer.
+// time, and keeps which of them answer. An abandoned hoster's site still
+// answers, so it is not asked.
 func (a *App) recheckOfflineHosters(ctx context.Context) {
 	slots := make(chan struct{}, 8)
 	var wg sync.WaitGroup
 	for host := range offlineHosters {
+		if abandonedHosters[host] {
+			continue
+		}
 		wg.Go(func() {
 			slots <- struct{}{}
 			back := hostOfflineReason(ctx, host) == ""
@@ -120,6 +130,11 @@ const (
 	OfflineOtherSite   = "another site on the domain"
 	OfflineClosed      = "closed, the site shows its farewell notice"
 )
+
+// OfflineAbandoned starts the reason of a hoster whose front page answers
+// while every file link tried was gone. The front page cannot show that, so
+// neither the weekly check nor scripts/hostericons brings such a hoster back.
+const OfflineAbandoned = "abandoned"
 
 // reachTimeout is how long one address of a site gets to answer. Cloudflare
 // takes about 20 seconds to give up on the server behind it and answer 522.
@@ -342,8 +357,6 @@ func bounceTarget(body []byte) string {
 // hostalias nor the name itself ties to them but that is still the hoster or
 // its owner, from looking at the sites.
 var knownMoves = map[string]string{
-	"depositfiles.com":   "dfiles.com",
-	"depositfiles.org":   "dfiles.com",
 	"massengeschmack.tv": "orangeflix.de",
 	"pornfile.cz":        "uloz.to",
 	"upload-4ever.com":   "up-4ever.net",
