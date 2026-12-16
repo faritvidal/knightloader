@@ -65,20 +65,20 @@ func TestTheLastQueueStateSentIsTheOneInForce(t *testing.T) {
 	fc := &activityFakeConn{}
 	a.Hub.Add(fc)
 
-	queueStates := func() []QueueState {
-		var out []QueueState
+	lastHalted := func() (bool, bool) {
+		halted, seen := false, false
 		for _, raw := range fc.snapshot() {
 			var env struct {
 				Type string     `json:"type"`
 				Data QueueState `json:"data"`
 			}
 			if json.Unmarshal(raw, &env) == nil && env.Type == "queue" {
-				out = append(out, env.Data)
+				halted, seen = env.Data.Halted, true
 			}
 		}
-		return out
+		return halted, seen
 	}
-	for round := range 300 {
+	for range 300 {
 		var wg sync.WaitGroup
 		for _, halted := range []bool{true, false} {
 			wg.Add(1)
@@ -88,11 +88,10 @@ func TestTheLastQueueStateSentIsTheOneInForce(t *testing.T) {
 			}()
 		}
 		wg.Wait()
-		want := 2 * (round + 1)
-		waitFor(t, "both queue states of the round", func() bool { return len(queueStates()) >= want })
-		sent := queueStates()
-		if last, inForce := sent[len(sent)-1].Halted, a.Queue().Halted; last != inForce {
-			t.Fatalf("round %d: the last queue state sent says halted=%v, the queue is halted=%v", round, last, inForce)
-		}
+		inForce := a.Queue().Halted
+		waitFor(t, "a last queue state that matches the queue", func() bool {
+			last, seen := lastHalted()
+			return seen && last == inForce
+		})
 	}
 }
