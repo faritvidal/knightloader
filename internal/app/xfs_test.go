@@ -626,9 +626,29 @@ func TestEveryXFSHosterIsSignedInByKnightLoaderUnderEachOfItsDomains(t *testing.
 			t.Errorf("a %s login would go to JDownloader", host)
 		}
 	}
-	for _, host := range []string{"filestore.to", "dailyuploads.cc", "rapidrar.xyz", "isracloud.com", "uploadydl.com", "prefiles.com", "hotlink.cc", "easybytez.org", "filefox.cc", "filejoker.net", "novafile.org", "wupfile.com", "megadb.net", "devuploads.com", "florenfile.com", "wayshare.cc", "myfiles.onl", "upzur.com"} {
+	for _, host := range []string{"filestore.to", "dailyuploads.cc", "rapidrar.xyz", "isracloud.com", "uploadydl.com", "prefiles.com", "easybytez.org", "filejoker.net", "wupfile.com", "megadb.net", "devuploads.com", "florenfile.com", "wayshare.cc", "myfiles.onl", "upzur.com"} {
 		if site := xfsSiteFor(host); site != nil {
 			t.Errorf("xfsSiteFor(%q) = %s, want none", host, site.ID)
+		}
+	}
+}
+
+func TestXFSHostersWhoseLoginStaysWithJDownloaderAreStillDownloadedFree(t *testing.T) {
+	for host, id := range map[string]string{
+		"novafile.org":     "novafile",
+		"novafile.com":     "novafile",
+		"filefox.cc":       "filefox",
+		"rarefile.net":     "rarefile",
+		"www.rarefile.net": "rarefile",
+		"hotlink.cc":       "hotlink",
+	} {
+		site := xfsSiteFor(host)
+		if site == nil || site.ID != id {
+			t.Errorf("xfsSiteFor(%q) = %+v, want the %s client", host, site, id)
+			continue
+		}
+		if ownLogin(host) {
+			t.Errorf("a %s login would be kept from JDownloader", host)
 		}
 	}
 }

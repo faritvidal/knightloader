@@ -46,6 +46,7 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/resolver/fileblade"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/filedd"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/filedot"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/filefox"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/filekeeper"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/fileq"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/fileserve"
@@ -57,15 +58,18 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/resolver/forafile"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/hexload"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/hot4share"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/hotlink"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/isracloud"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/katfile"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/kenfiles"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/mega4up"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/modsbase"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/novafile"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/pubgfile"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/qtyfiles"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/rapidcloud"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/rapidrar"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/rarefile"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/rarlink"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/sakurafile"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/sendnow"
@@ -107,6 +111,7 @@ var xfsSites = []*xfs.Site{
 	uploadcloud.Site, xubster.Site,
 	btafile.Site, downup.Site, cloudghost.Site, downloadani.Site, ezvn.Site, tstorage.Site, filedd.Site, uploadao.Site,
 	rarlink.Site, forafile.Site, mega4up.Site, thefileslocker.Site, silkfile.Site,
+	novafile.Site, filefox.Site, rarefile.Site, hotlink.Site,
 }
 
 // hosterSessionService is the accounts.Store service a hoster client's
