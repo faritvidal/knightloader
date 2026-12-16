@@ -833,8 +833,14 @@ func requestProxy(r proxycfg.Route) *base.RequestProxy {
 // library ever runs it. It waits for a Reconnect of the same task to finish
 // first, or the resume half of it would undo this pause. No Reconnect starts
 // while it runs: one that began after the look would pause the task first,
-// leave this pause nothing to do, and then resume it.
+// leave this pause nothing to do, and then resume it. A held task stays
+// stopped when it is released.
 func (e *Engine) Pause(taskID string) {
+	e.mu.Lock()
+	if h := e.holds[taskID]; h != nil {
+		h.stopped = true
+	}
+	e.mu.Unlock()
 	if e.pauseMend(taskID) || e.markStart(taskID, (*start).pause) {
 		return
 	}
@@ -877,12 +883,14 @@ func (e *Engine) Resume(taskID string) {
 }
 
 // reconnect is one Reconnect under way. paused and started are closed when
-// the library reports that step done, done when Reconnect returns. resumed
-// is set once the task is continued: a start the library reports before that
-// belongs to the run being paused. Guarded by Engine.mu.
+// the library reports that step done, done when Reconnect returns. pausing is
+// set once the task was found still running: a pause the library reports
+// before that is a Pause that came first. resumed is set once the task is
+// continued: a start the library reports before that belongs to the run being
+// paused. Guarded by Engine.mu.
 type reconnect struct {
 	paused, started, done chan struct{}
-	resumed               bool
+	pausing, resumed      bool
 }
 
 // closeOnce closes ch unless it is closed already, and reports whether it did.
@@ -976,6 +984,15 @@ func (e *Engine) reconnect(taskID string, between func(gid string) error) bool {
 			return false
 		}
 	}
+	// A Pause that looked before r was in place has stopped the task by now,
+	// though the library may report it only later.
+	stopped := []base.Status{base.DownloadStatusPause, base.DownloadStatusError, base.DownloadStatusDone}
+	if len(e.d.GetTasksByFilter(&download.TaskFilter{IDs: []string{gid}, NotStatuses: stopped})) == 0 {
+		return false
+	}
+	e.mu.Lock()
+	r.pausing = true
+	e.mu.Unlock()
 	if e.d.Pause(&download.TaskFilter{IDs: []string{gid}}) != nil || !landed(r.paused) {
 		return false
 	}
@@ -1075,14 +1092,14 @@ func (e *Engine) onEvent(ev *download.Event) {
 	// The pauses Reconnect and Hold make are not pauses of the task, so they
 	// are not passed on.
 	var own bool
-	if r := e.reconnecting[ev.Task.ID]; r != nil && ev.Key == download.EventKeyPause {
+	if r := e.reconnecting[ev.Task.ID]; r != nil && r.pausing && ev.Key == download.EventKeyPause {
 		own = closeOnce(r.paused)
 	}
 	// A resume that failed is as far as the reconnect gets.
 	if r := e.reconnecting[ev.Task.ID]; r != nil && r.resumed && ev.Key == download.EventKeyError {
 		closeOnce(r.started)
 	}
-	if h := e.holds[taskID]; h != nil && ok && ev.Key == download.EventKeyPause {
+	if h := e.holds[taskID]; h != nil && h.pausing && ok && ev.Key == download.EventKeyPause {
 		own = closeOnce(h.paused)
 	}
 	// A transfer Close keeps is still running as far as the app knows, so it
