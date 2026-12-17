@@ -319,6 +319,11 @@ body {
 :root:has(.glim-window-bar) .glim-shell {
   padding-top: 0;
 }
+/* Layout.tsx pulls main up into that gutter, which is gone here, and the
+   shell would cut off what sits in main's top padding. */
+:root:has(.glim-window-bar) .glim-shell > main {
+  margin-top: 0;
+}
 .glim-modal-backdrop {
   top: var(--window-bar);
 }

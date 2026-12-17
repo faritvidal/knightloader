@@ -443,6 +443,9 @@ jobs:
       - name: Modal scrim
         run: node check-scrim.mjs
 
+      - name: The page starts under the window bar
+        run: node check-window-bar-top.mjs
+
       - name: Theme tokens
         run: node check-theme-tokens.mjs
 
