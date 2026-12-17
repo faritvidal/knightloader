@@ -988,7 +988,7 @@ export const ro: Dict = {
   'backup.confirm': 'Înlocuiești toate instanțele și toate setările cu {file}? Configurația actuală dispare atunci și revine doar dacă ai o copie a ei.',
   'backup.password': 'Parolă',
   'backup.passwordRepeat': 'Repetă parola',
-  'backup.passwordHint': 'Opțional. O parolă blochează cheile instanțelor tale în fișier. Fără ea, cheile rămân pe dinafară, iar la restaurare scrii din nou cele douăsprezece cuvinte ale fiecărui grup.',
+  'backup.passwordHint': 'Cu parolă, totul intră în fișier criptat, inclusiv parolele și datele de acces. Fără parolă, doar setările tale.',
   'backup.passwordMismatch': 'Cele două parole nu se potrivesc.',
   'backup.locked': 'Această copie de rezervă are o parolă. Introdu-o și instanțele tale revin împreună cu setările.',
   'backup.wrongPassword': 'Parola aceasta nu deschide copia de rezervă.',

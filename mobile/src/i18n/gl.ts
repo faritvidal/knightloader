@@ -989,7 +989,7 @@ export const gl: Dict = {
   'backup.confirm': 'Queres substituír todas as instancias e todos os axustes por {file}? Os axustes actuais desaparecen e só volven se tes unha copia deles.',
   'backup.password': 'Contrasinal',
   'backup.passwordRepeat': 'Repite o contrasinal',
-  'backup.passwordHint': 'Opcional. Un contrasinal protexe as claves das túas instancias dentro do ficheiro. Sen el, as claves quedan fóra e ao restaurar volves escribir as doce palabras de cada grupo.',
+  'backup.passwordHint': 'Con contrasinal, todo vai ao ficheiro cifrado, tamén os contrasinais e os datos de acceso. Sen el, só os teus axustes.',
   'backup.passwordMismatch': 'Os dous contrasinais non coinciden.',
   'backup.locked': 'Esta copia ten contrasinal. Escríbeo e as túas instancias volven cos axustes.',
   'backup.wrongPassword': 'Ese contrasinal non abre esta copia.',

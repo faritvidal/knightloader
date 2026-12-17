@@ -990,7 +990,7 @@ export const ms: Dict = {
   'backup.confirm': 'Gantikan setiap tika dan setiap tetapan dengan {file}? Persediaan semasa akan hilang, dan hanya boleh kembali jika anda ada salinannya.',
   'backup.password': 'Kata laluan',
   'backup.passwordRepeat': 'Kata laluan sekali lagi',
-  'backup.passwordHint': 'Pilihan. Kata laluan melindungi kunci tika anda di dalam fail. Tanpanya, kunci tidak dimasukkan, dan anda menaip dua belas perkataan setiap kumpulan sekali lagi semasa memulihkan.',
+  'backup.passwordHint': 'Dengan kata laluan, semuanya masuk ke dalam fail secara disulitkan, termasuk kata laluan dan butiran log masuk. Tanpanya, hanya tetapan anda.',
   'backup.passwordMismatch': 'Kedua-dua kata laluan tidak sepadan.',
   'backup.locked': 'Sandaran ini ada kata laluan. Masukkannya dan tika anda kembali bersama tetapan.',
   'backup.wrongPassword': 'Kata laluan itu tidak dapat membuka sandaran ini.',

@@ -987,7 +987,7 @@ export const lv: Dict = {
   'backup.confirm': 'Aizstāt visas instances un visus iestatījumus ar {file}? Pašreizējie iestatījumi tad pazudīs un atgriezīsies tikai tad, ja tev ir to kopija.',
   'backup.password': 'Parole',
   'backup.passwordRepeat': 'Parole vēlreiz',
-  'backup.passwordHint': 'Nav obligāti. Parole aizslēdz tavu instanču atslēgas failā. Bez tās atslēgas failā nenonāk, un atjaunojot katras grupas divpadsmit vārdi būs jāievada vēlreiz.',
+  'backup.passwordHint': 'Ar paroli failā viss nonāk šifrēts, arī paroles un piekļuves dati. Bez paroles tikai tavi iestatījumi.',
   'backup.passwordMismatch': 'Paroles nesakrīt.',
   'backup.locked': 'Šim dublējumam ir parole. Ievadi to, un tavas instances atgriezīsies kopā ar iestatījumiem.',
   'backup.wrongPassword': 'Šī parole neatver šo dublējumu.',

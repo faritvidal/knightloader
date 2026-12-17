@@ -987,7 +987,7 @@ export const fi: Dict = {
   'backup.confirm': 'Korvataanko kaikki instanssit ja kaikki asetukset tiedostolla {file}? Nykyiset asetuksesi katoavat silloin, ja saat ne takaisin vain, jos sinulla on niistä kopio.',
   'backup.password': 'Salasana',
   'backup.passwordRepeat': 'Salasana uudelleen',
-  'backup.passwordHint': 'Vapaaehtoinen. Salasana lukitsee instanssiesi avaimet tiedoston sisään. Ilman salasanaa avaimet jäävät pois, ja kirjoitat palautuksen yhteydessä jokaisen ryhmän kaksitoista sanaa uudelleen.',
+  'backup.passwordHint': 'Salasanalla kaikki menee tiedostoon salattuna, myös salasanat ja kirjautumistiedot. Ilman sitä vain asetuksesi.',
   'backup.passwordMismatch': 'Salasanat eivät täsmää.',
   'backup.locked': 'Tällä varmuuskopiolla on salasana. Anna se, niin instanssisi palaavat asetusten mukana.',
   'backup.wrongPassword': 'Tämä salasana ei avaa tätä varmuuskopiota.',

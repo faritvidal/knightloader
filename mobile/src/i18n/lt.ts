@@ -987,7 +987,7 @@ export const lt: Dict = {
   'backup.confirm': 'Pakeisti visus egzempliorius ir visus nustatymus failu {file}? Dabartiniai nustatymai tada dings ir sugrįš tik tada, jei turi jų kopiją.',
   'backup.password': 'Slaptažodis',
   'backup.passwordRepeat': 'Pakartok slaptažodį',
-  'backup.passwordHint': 'Neprivaloma. Slaptažodis užrakina tavo egzempliorių raktus faile. Be jo raktai į failą nepatenka, ir atkuriant kiekvienos grupės dvylika žodžių reikės įvesti iš naujo.',
+  'backup.passwordHint': 'Su slaptažodžiu į failą viskas patenka užšifruota, įskaitant slaptažodžius ir prisijungimo duomenis. Be jo tik tavo nustatymai.',
   'backup.passwordMismatch': 'Slaptažodžiai nesutampa.',
   'backup.locked': 'Ši atsarginė kopija turi slaptažodį. Įvesk jį, ir tavo egzemplioriai sugrįš kartu su nustatymais.',
   'backup.wrongPassword': 'Šis slaptažodis neatidaro šios atsarginės kopijos.',

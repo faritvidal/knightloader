@@ -989,7 +989,7 @@ export const ca: Dict = {
   'backup.confirm': 'Vols substituir totes les instàncies i tota la configuració per {file}? La configuració actual desapareixerà i només la podràs recuperar si en tens una còpia.',
   'backup.password': 'Contrasenya',
   'backup.passwordRepeat': 'Repeteix la contrasenya',
-  'backup.passwordHint': 'Opcional. Una contrasenya protegeix les claus de les teves instàncies dins del fitxer. Sense contrasenya, les claus en queden fora i, en restaurar, hauràs de tornar a escriure les dotze paraules de cada grup.',
+  'backup.passwordHint': 'Amb contrasenya, tot va al fitxer xifrat, també les contrasenyes i les credencials. Sense, només hi van els teus ajustos.',
   'backup.passwordMismatch': 'Les dues contrasenyes no coincideixen.',
   'backup.locked': 'Aquesta còpia té contrasenya. Escriu-la i les teves instàncies tornaran amb la configuració.',
   'backup.wrongPassword': 'Aquesta contrasenya no obre aquesta còpia.',

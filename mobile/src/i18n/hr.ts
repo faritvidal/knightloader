@@ -987,7 +987,7 @@ export const hr: Dict = {
   'backup.confirm': 'Zamijeniti sve instance i sve postavke sadržajem datoteke {file}? Trenutačne postavke tada nestaju i vraćaju se samo ako imaš njihovu kopiju.',
   'backup.password': 'Lozinka',
   'backup.passwordRepeat': 'Ponovi lozinku',
-  'backup.passwordHint': 'Nije obavezno. Lozinka zaključava ključeve tvojih instanci u datoteci. Bez nje ključevi ostaju izvan datoteke, a pri vraćanju ponovno upisuješ dvanaest riječi svake grupe.',
+  'backup.passwordHint': 'S lozinkom sve ide u datoteku šifrirano, uključujući lozinke i pristupne podatke. Bez nje samo tvoje postavke.',
   'backup.passwordMismatch': 'Lozinke se ne podudaraju.',
   'backup.locked': 'Ova sigurnosna kopija ima lozinku. Upiši je i tvoje se instance vraćaju zajedno s postavkama.',
   'backup.wrongPassword': 'Ta lozinka ne otvara ovu sigurnosnu kopiju.',

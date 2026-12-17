@@ -987,7 +987,7 @@ export const tr: Dict = {
   'backup.confirm': 'Tüm örnekler ve tüm ayarlar {file} ile değiştirilsin mi? Şu anki kurulumun o zaman silinir ve yalnızca bir kopyası sende varsa geri gelir.',
   'backup.password': 'Parola',
   'backup.passwordRepeat': 'Parola tekrar',
-  'backup.passwordHint': 'İsteğe bağlı. Parola, örneklerinin anahtarlarını dosyanın içinde kilitler. Parola olmadan anahtarlar dosyaya girmez ve geri yüklerken her grubun on iki kelimesini yeniden yazarsın.',
+  'backup.passwordHint': 'Parolayla her şey dosyaya şifreli olarak girer, parolalar ve giriş bilgileri de dahil. Parolasız yalnızca ayarların.',
   'backup.passwordMismatch': 'İki parola aynı değil.',
   'backup.locked': 'Bu yedeğin bir parolası var. Parolayı gir, örneklerin de ayarlarla birlikte geri gelsin.',
   'backup.wrongPassword': 'Bu parola bu yedeği açmıyor.',

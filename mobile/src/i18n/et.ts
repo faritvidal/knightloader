@@ -987,7 +987,7 @@ export const et: Dict = {
   'backup.confirm': 'Kas asendada kõik eksemplarid ja kõik seaded failiga {file}? Praegused seaded kaovad siis ja tulevad tagasi ainult siis, kui sul on neist koopia.',
   'backup.password': 'Parool',
   'backup.passwordRepeat': 'Parool uuesti',
-  'backup.passwordHint': 'Valikuline. Parool lukustab sinu eksemplaride võtmed faili sisse. Ilma selleta jäävad võtmed välja ja taastamisel sisestad iga rühma kaksteist sõna uuesti.',
+  'backup.passwordHint': 'Parooliga läheb faili kõik krüpteeritult, ka paroolid ja sisselogimisandmed. Ilma paroolita ainult sinu seaded.',
   'backup.passwordMismatch': 'Paroolid ei ühti.',
   'backup.locked': 'Sellel varukoopial on parool. Sisesta see ja sinu eksemplarid tulevad koos seadetega tagasi.',
   'backup.wrongPassword': 'See parool ei ava seda varukoopiat.',

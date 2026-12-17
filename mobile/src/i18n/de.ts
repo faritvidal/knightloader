@@ -988,7 +988,7 @@ export const de: Dict = {
   'backup.confirm': 'Alle Instanzen und Einstellungen durch {file} ersetzen? Was jetzt eingerichtet ist, ist dann weg und kommt nur zurück, wenn du eine Kopie davon hast.',
   'backup.password': 'Passwort',
   'backup.passwordRepeat': 'Passwort wiederholen',
-  'backup.passwordHint': 'Optional. Ein Passwort sperrt die Schlüssel deiner Instanzen in der Datei. Ohne Passwort bleiben die Schlüssel draußen, und du tippst beim Wiederherstellen die zwölf Wörter jeder Gruppe noch einmal ein.',
+  'backup.passwordHint': 'Mit Passwort kommt alles verschlüsselt in die Datei, auch Passwörter und Zugangsdaten. Ohne Passwort nur deine Einstellungen.',
   'backup.passwordMismatch': 'Die beiden Passwörter stimmen nicht überein.',
   'backup.locked': 'Diese Sicherung hat ein Passwort. Gib es ein, dann kommen deine Instanzen mit den Einstellungen zurück.',
   'backup.wrongPassword': 'Mit diesem Passwort lässt sich die Sicherung nicht öffnen.',

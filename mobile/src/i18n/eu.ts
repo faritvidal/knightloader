@@ -990,7 +990,7 @@ export const eu: Dict = {
   'backup.confirm': '{file} fitxategiarekin ordeztu nahi dituzu instantzia eta ezarpen guztiak? Uneko ezarpenak desagertu egingo dira, eta haien kopia bat baduzu bakarrik itzuliko dira.',
   'backup.password': 'Pasahitza',
   'backup.passwordRepeat': 'Errepikatu pasahitza',
-  'backup.passwordHint': 'Aukerakoa. Pasahitzak zure instantzien gakoak fitxategiaren barruan blokeatzen ditu. Pasahitzik gabe, gakoak kanpoan geratzen dira, eta leheneratzean talde bakoitzaren hamabi hitzak berriro idatzi beharko dituzu.',
+  'backup.passwordHint': 'Pasahitzarekin, dena zifratuta doa fitxategira, pasahitzak eta sarbide datuak barne. Gabe, zure ezarpenak bakarrik.',
   'backup.passwordMismatch': 'Bi pasahitzak ez datoz bat.',
   'backup.locked': 'Babeskopia honek pasahitza du. Idatzi, eta zure instantziak ezarpenekin batera itzuliko dira.',
   'backup.wrongPassword': 'Pasahitz horrek ez du babeskopia hau irekitzen.',

@@ -990,7 +990,7 @@ export const fr: Dict = {
   'backup.confirm': 'Remplacer toutes les instances et tous les paramètres par {file} ? La configuration actuelle sera alors perdue, et elle ne reviendra que si vous en avez une copie.',
   'backup.password': 'Mot de passe',
   'backup.passwordRepeat': 'Confirmer le mot de passe',
-  'backup.passwordHint': 'Facultatif. Un mot de passe protège les clés de vos instances dans le fichier. Sans mot de passe, les clés n’y sont pas, et vous saisirez de nouveau les douze mots de chaque groupe lors de la restauration.',
+  'backup.passwordHint': 'Avec un mot de passe, tout va dans le fichier chiffré, mots de passe et identifiants compris. Sans, seulement tes réglages.',
   'backup.passwordMismatch': 'Les deux mots de passe ne correspondent pas.',
   'backup.locked': 'Cette sauvegarde est protégée par un mot de passe. Saisissez-le et vos instances reviendront avec les paramètres.',
   'backup.wrongPassword': 'Ce mot de passe n’ouvre pas cette sauvegarde.',

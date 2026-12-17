@@ -987,7 +987,7 @@ export const hu: Dict = {
   'backup.confirm': 'Lecseréled az összes példányt és minden beállítást erre: {file}? A mostani beállításaid ekkor elvesznek, és csak akkor kapod vissza őket, ha van róluk másolatod.',
   'backup.password': 'Jelszó',
   'backup.passwordRepeat': 'Jelszó még egyszer',
-  'backup.passwordHint': 'Nem kötelező. A jelszó a fájlba zárja a példányaid kulcsait. Jelszó nélkül a kulcsok kimaradnak, és visszaállításkor újra beírod minden csoport tizenkét szavát.',
+  'backup.passwordHint': 'Jelszóval minden titkosítva kerül a fájlba, a jelszavak és belépési adatok is. Jelszó nélkül csak a beállításaid.',
   'backup.passwordMismatch': 'A két jelszó nem egyezik.',
   'backup.locked': 'Ez a mentés jelszóval védett. Írd be, és a példányaid a beállításokkal együtt visszatérnek.',
   'backup.wrongPassword': 'Ez a jelszó nem nyitja meg ezt a mentést.',

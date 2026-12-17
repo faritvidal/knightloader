@@ -989,7 +989,7 @@ export const no: Dict = {
   'backup.confirm': 'Vil du erstatte alle instanser og alle innstillinger med {file}? Da forsvinner oppsettet du har nå, og det kommer bare tilbake hvis du har en kopi av det.',
   'backup.password': 'Passord',
   'backup.passwordRepeat': 'Gjenta passordet',
-  'backup.passwordHint': 'Valgfritt. Et passord låser nøklene til instansene dine inne i filen. Uten passord blir nøklene utenfor, og du skriver inn de tolv ordene for hver gruppe på nytt når du gjenoppretter.',
+  'backup.passwordHint': 'Med passord går alt kryptert inn i filen, også passord og påloggingsdata. Uten bare innstillingene dine.',
   'backup.passwordMismatch': 'De to passordene er ikke like.',
   'backup.locked': 'Denne sikkerhetskopien har et passord. Skriv det inn, så kommer instansene dine tilbake sammen med innstillingene.',
   'backup.wrongPassword': 'Det passordet åpner ikke denne sikkerhetskopien.',

@@ -986,7 +986,7 @@ export const sk: Dict = {
   'backup.confirm': 'Nahradiť všetky inštancie a všetky nastavenia súborom {file}? Súčasná konfigurácia potom zmizne a vráti sa, len ak máš jej kópiu.',
   'backup.password': 'Heslo',
   'backup.passwordRepeat': 'Heslo znova',
-  'backup.passwordHint': 'Nepovinné. Heslo zamkne kľúče tvojich inštancií vnútri súboru. Bez hesla kľúče zostanú vonku a pri obnove znova napíšeš dvanásť slov každej skupiny.',
+  'backup.passwordHint': 'S heslom ide do súboru všetko zašifrované, vrátane hesiel a prihlasovacích údajov. Bez hesla len tvoje nastavenia.',
   'backup.passwordMismatch': 'Heslá sa nezhodujú.',
   'backup.locked': 'Táto záloha má heslo. Zadaj ho a tvoje inštancie sa vrátia spolu s nastaveniami.',
   'backup.wrongPassword': 'Toto heslo túto zálohu neotvorí.',

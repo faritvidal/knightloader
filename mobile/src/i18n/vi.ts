@@ -987,7 +987,7 @@ export const vi: Dict = {
   'backup.confirm': 'Thay mọi phiên bản và mọi cài đặt bằng {file}? Thiết lập hiện tại sẽ mất, và chỉ lấy lại được nếu bạn có một bản sao của nó.',
   'backup.password': 'Mật khẩu',
   'backup.passwordRepeat': 'Nhập lại mật khẩu',
-  'backup.passwordHint': 'Không bắt buộc. Mật khẩu sẽ bảo vệ khóa của các phiên bản bên trong tệp. Nếu không có, khóa sẽ không được đưa vào, và khi khôi phục bạn nhập lại mười hai từ của từng nhóm.',
+  'backup.passwordHint': 'Có mật khẩu thì mọi thứ được mã hóa vào tệp, kể cả mật khẩu và thông tin đăng nhập. Không có thì chỉ có cài đặt của bạn.',
   'backup.passwordMismatch': 'Hai mật khẩu không khớp.',
   'backup.locked': 'Bản sao lưu này có mật khẩu. Nhập mật khẩu để các phiên bản của bạn trở lại cùng với cài đặt.',
   'backup.wrongPassword': 'Mật khẩu này không mở được bản sao lưu này.',

@@ -988,7 +988,7 @@ export const id: Dict = {
   'backup.confirm': 'Ganti semua instans dan semua pengaturan dengan {file}? Pengaturan saat ini akan hilang dan hanya bisa kembali kalau kamu punya salinannya.',
   'backup.password': 'Kata sandi',
   'backup.passwordRepeat': 'Ulangi kata sandi',
-  'backup.passwordHint': 'Opsional. Kata sandi mengunci kunci instansmu di dalam berkas. Tanpa kata sandi, kunci tidak ikut disimpan, dan kamu mengetik ulang dua belas kata tiap grup saat memulihkan.',
+  'backup.passwordHint': 'Dengan kata sandi, semuanya masuk ke file dalam keadaan terenkripsi, termasuk kata sandi dan data login. Tanpa kata sandi, hanya pengaturanmu.',
   'backup.passwordMismatch': 'Kedua kata sandi tidak cocok.',
   'backup.locked': 'Cadangan ini memakai kata sandi. Masukkan kata sandinya, dan instansmu kembali bersama pengaturannya.',
   'backup.wrongPassword': 'Kata sandi itu tidak membuka cadangan ini.',

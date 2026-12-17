@@ -988,7 +988,7 @@ export const pt: Dict = {
   'backup.confirm': 'Substituir todas as instâncias e todas as configurações por {file}? A configuração atual perde-se, e só a recuperas se tiveres uma cópia dela.',
   'backup.password': 'Senha',
   'backup.passwordRepeat': 'Repete a senha',
-  'backup.passwordHint': 'Opcional. Uma senha protege as chaves das tuas instâncias dentro do ficheiro. Sem ela, as chaves ficam de fora e voltas a escrever as doze palavras de cada grupo ao restaurar.',
+  'backup.passwordHint': 'Com senha, tudo vai para o arquivo criptografado, incluindo senhas e credenciais. Sem ela, só as suas configurações.',
   'backup.passwordMismatch': 'As duas senhas não coincidem.',
   'backup.locked': 'Esta cópia tem senha. Escreve-a e as tuas instâncias voltam com as configurações.',
   'backup.wrongPassword': 'Essa senha não abre esta cópia.',

@@ -970,7 +970,7 @@ export const zh: Dict = {
   'backup.confirm': '要用 {file} 替换所有实例和所有设置吗？当前的配置会被清除，只有你留有副本时才能找回。',
   'backup.password': '密码',
   'backup.passwordRepeat': '再次输入密码',
-  'backup.passwordHint': '可选。设置密码后，实例的密钥会锁在文件里。不设密码，密钥就不会放进去，恢复时需要重新输入每个组的十二个词。',
+  'backup.passwordHint': '设置密码后，所有内容都会加密写入文件，包括密码和登录信息。不设密码则只包含你的设置。',
   'backup.passwordMismatch': '两次输入的密码不一致。',
   'backup.locked': '这个备份设有密码。输入密码后，你的实例会和设置一起回来。',
   'backup.wrongPassword': '这个密码打不开这个备份。',

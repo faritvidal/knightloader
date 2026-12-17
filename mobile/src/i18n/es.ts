@@ -989,7 +989,7 @@ export const es: Dict = {
   'backup.confirm': '¿Reemplazar todas las instancias y todos los ajustes por {file}? La configuración actual se perderá, y solo podrás recuperarla si tienes una copia.',
   'backup.password': 'Contraseña',
   'backup.passwordRepeat': 'Repite la contraseña',
-  'backup.passwordHint': 'Opcional. Una contraseña protege las claves de tus instancias dentro del archivo. Sin ella, las claves se quedan fuera y tendrás que escribir de nuevo las doce palabras de cada grupo al restaurar.',
+  'backup.passwordHint': 'Con contraseña, todo va al archivo cifrado, también las contraseñas y los datos de acceso. Sin ella, solo tus ajustes.',
   'backup.passwordMismatch': 'Las dos contraseñas no coinciden.',
   'backup.locked': 'Esta copia tiene contraseña. Escríbela y tus instancias volverán junto con los ajustes.',
   'backup.wrongPassword': 'Esa contraseña no abre esta copia.',

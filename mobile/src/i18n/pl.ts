@@ -988,7 +988,7 @@ export const pl: Dict = {
   'backup.confirm': 'Zastąpić wszystkie instancje i wszystkie ustawienia plikiem {file}? Obecna konfiguracja przepadnie i wróci tylko wtedy, gdy masz jej kopię.',
   'backup.password': 'Hasło',
   'backup.passwordRepeat': 'Powtórz hasło',
-  'backup.passwordHint': 'Opcjonalne. Hasło zabezpiecza klucze twoich instancji w pliku. Bez niego klucze nie trafiają do pliku, a przy przywracaniu wpiszesz ponownie dwanaście słów każdej grupy.',
+  'backup.passwordHint': 'Z hasłem wszystko trafia do pliku zaszyfrowane, także hasła i dane logowania. Bez hasła tylko twoje ustawienia.',
   'backup.passwordMismatch': 'Hasła nie są takie same.',
   'backup.locked': 'Ta kopia ma hasło. Wpisz je, a twoje instancje wrócą razem z ustawieniami.',
   'backup.wrongPassword': 'To hasło nie otwiera tej kopii.',

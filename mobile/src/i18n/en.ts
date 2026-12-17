@@ -990,7 +990,7 @@ export const en = {
   'backup.password': 'Password',
   'backup.passwordRepeat': 'Password again',
   'backup.passwordHint':
-    "Optional. A password locks the keys of your instances inside the file. Without one, the keys stay out, and you type each group's twelve words again when you restore.",
+    'With a password, everything goes into the file encrypted, passwords and credentials included. Without one, only your settings go in.',
   'backup.passwordMismatch': "The two passwords don't match.",
   'backup.locked': 'This backup has a password. Enter it and your instances come back with the settings.',
   'backup.wrongPassword': "That password doesn't open this backup.",

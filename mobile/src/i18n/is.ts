@@ -988,7 +988,7 @@ export const is: Dict = {
   'backup.confirm': 'Skipta út öllum tilvikum og öllum stillingum fyrir {file}? Núverandi uppsetning hverfur þá og kemur aðeins aftur ef þú átt afrit af henni.',
   'backup.password': 'Lykilorð',
   'backup.passwordRepeat': 'Lykilorð aftur',
-  'backup.passwordHint': 'Valfrjálst. Lykilorð læsir lykla tilvikanna þinna inni í skránni. Án þess fylgja lyklarnir ekki með og þú slærð orðin tólf fyrir hvern hóp inn aftur þegar þú endurheimtir.',
+  'backup.passwordHint': 'Með lykilorði fer allt dulkóðað í skrána, líka lykilorð og innskráningarupplýsingar. Án þess aðeins stillingarnar þínar.',
   'backup.passwordMismatch': 'Lykilorðin stemma ekki.',
   'backup.locked': 'Þetta afrit er með lykilorði. Sláðu það inn og tilvikin þín koma aftur með stillingunum.',
   'backup.wrongPassword': 'Þetta lykilorð opnar ekki þetta afrit.',

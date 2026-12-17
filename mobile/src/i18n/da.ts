@@ -988,7 +988,7 @@ export const da: Dict = {
   'backup.confirm': 'Vil du erstatte alle instanser og alle indstillinger med {file}? Din nuværende opsætning forsvinder så, og den kommer kun tilbage, hvis du har en kopi af den.',
   'backup.password': 'Adgangskode',
   'backup.passwordRepeat': 'Gentag adgangskoden',
-  'backup.passwordHint': 'Valgfri. En adgangskode låser dine instansers nøgler inde i filen. Uden en bliver nøglerne udenfor, og du skriver hver gruppes tolv ord igen, når du gendanner.',
+  'backup.passwordHint': 'Med en adgangskode kommer alt krypteret med i filen, også adgangskoder og loginoplysninger. Uden kun dine indstillinger.',
   'backup.passwordMismatch': 'De to adgangskoder er ikke ens.',
   'backup.locked': 'Denne sikkerhedskopi har en adgangskode. Skriv den, så kommer dine instanser tilbage sammen med indstillingerne.',
   'backup.wrongPassword': 'Den adgangskode åbner ikke denne sikkerhedskopi.',

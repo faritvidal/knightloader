@@ -975,7 +975,7 @@ export const ko: Dict = {
   'backup.confirm': '모든 인스턴스와 설정을 {file}(으)로 바꿀까요? 지금 설정은 사라지며, 사본이 있어야만 되돌릴 수 있습니다.',
   'backup.password': '비밀번호',
   'backup.passwordRepeat': '비밀번호 확인',
-  'backup.passwordHint': '선택 사항입니다. 비밀번호를 정하면 인스턴스의 키가 파일 안에 잠겨서 들어갑니다. 비밀번호가 없으면 키는 빠지고, 복원할 때 그룹마다 열두 단어를 다시 입력합니다.',
+  'backup.passwordHint': '비밀번호를 설정하면 비밀번호와 로그인 정보를 포함한 모든 것이 암호화되어 파일에 들어갑니다. 비밀번호가 없으면 설정만 들어갑니다.',
   'backup.passwordMismatch': '두 비밀번호가 서로 다릅니다.',
   'backup.locked': '이 백업에는 비밀번호가 있습니다. 입력하면 설정과 함께 인스턴스도 돌아옵니다.',
   'backup.wrongPassword': '이 비밀번호로는 백업이 열리지 않습니다.',

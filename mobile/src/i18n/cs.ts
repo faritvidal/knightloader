@@ -986,7 +986,7 @@ export const cs: Dict = {
   'backup.confirm': 'Nahradit všechny instance a všechna nastavení souborem {file}? Současné nastavení pak zmizí a vrátí se jen tehdy, když máš jeho kopii.',
   'backup.password': 'Heslo',
   'backup.passwordRepeat': 'Heslo znovu',
-  'backup.passwordHint': 'Nepovinné. Heslo zamkne klíče tvých instancí uvnitř souboru. Bez hesla klíče v souboru nebudou a při obnovení znovu zadáš dvanáct slov každé skupiny.',
+  'backup.passwordHint': 'S heslem jde do souboru všechno zašifrovaně, včetně hesel a přihlašovacích údajů. Bez hesla jen tvoje nastavení.',
   'backup.passwordMismatch': 'Hesla se neshodují.',
   'backup.locked': 'Tahle záloha má heslo. Zadej ho a tvé instance se vrátí i s nastavením.',
   'backup.wrongPassword': 'Tímhle heslem se tahle záloha neotevře.',

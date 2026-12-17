@@ -989,7 +989,7 @@ export const nl: Dict = {
   'backup.confirm': 'Alle instanties en alle instellingen vervangen door {file}? De huidige opstelling is dan weg en komt alleen terug als je er een kopie van hebt.',
   'backup.password': 'Wachtwoord',
   'backup.passwordRepeat': 'Wachtwoord herhalen',
-  'backup.passwordHint': 'Optioneel. Een wachtwoord vergrendelt de sleutels van je instanties in het bestand. Zonder wachtwoord blijven de sleutels erbuiten en typ je bij het terugzetten de twaalf woorden van elke groep opnieuw.',
+  'backup.passwordHint': 'Met een wachtwoord gaat alles versleuteld in het bestand, ook wachtwoorden en inloggegevens. Zonder alleen je instellingen.',
   'backup.passwordMismatch': 'De twee wachtwoorden komen niet overeen.',
   'backup.locked': 'Deze back-up heeft een wachtwoord. Vul het in en je instanties komen terug met de instellingen.',
   'backup.wrongPassword': 'Dat wachtwoord opent deze back-up niet.',

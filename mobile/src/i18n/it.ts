@@ -989,7 +989,7 @@ export const it: Dict = {
   'backup.confirm': 'Sostituire tutte le istanze e tutte le impostazioni con {file}? La configurazione attuale andrà persa, e potrai riaverla solo se ne hai una copia.',
   'backup.password': 'Password',
   'backup.passwordRepeat': 'Ripeti la password',
-  'backup.passwordHint': 'Facoltativa. Una password protegge le chiavi delle tue istanze dentro il file. Senza, le chiavi restano fuori e al ripristino dovrai digitare di nuovo le dodici parole di ogni gruppo.',
+  'backup.passwordHint': 'Con una password, tutto finisce nel file cifrato, password e credenziali comprese. Senza, solo le tue impostazioni.',
   'backup.passwordMismatch': 'Le due password non coincidono.',
   'backup.locked': 'Questo backup ha una password. Inseriscila e le tue istanze tornano insieme alle impostazioni.',
   'backup.wrongPassword': 'Questa password non apre questo backup.',

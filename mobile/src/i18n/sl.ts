@@ -987,7 +987,7 @@ export const sl: Dict = {
   'backup.confirm': 'Želiš vse primerke in vse nastavitve zamenjati z datoteko {file}? Trenutna ureditev potem izgine in se vrne samo, če imaš njeno kopijo.',
   'backup.password': 'Geslo',
   'backup.passwordRepeat': 'Ponovi geslo',
-  'backup.passwordHint': 'Neobvezno. Geslo zaklene ključe tvojih primerkov v datoteko. Brez gesla ključi ostanejo zunaj in pri obnovi znova vpišeš dvanajst besed vsake skupine.',
+  'backup.passwordHint': 'Z geslom gre v datoteko vse šifrirano, tudi gesla in podatki za prijavo. Brez gesla samo tvoje nastavitve.',
   'backup.passwordMismatch': 'Gesli se ne ujemata.',
   'backup.locked': 'Ta varnostna kopija ima geslo. Vpiši ga in tvoji primerki se vrnejo skupaj z nastavitvami.',
   'backup.wrongPassword': 'To geslo ne odpre te varnostne kopije.',

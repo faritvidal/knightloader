@@ -988,7 +988,7 @@ export const sv: Dict = {
   'backup.confirm': 'Ersätta alla instanser och alla inställningar med {file}? Den nuvarande uppsättningen försvinner då och kommer bara tillbaka om du har en kopia av den.',
   'backup.password': 'Lösenord',
   'backup.passwordRepeat': 'Upprepa lösenordet',
-  'backup.passwordHint': 'Valfritt. Ett lösenord låser in nycklarna till dina instanser i filen. Utan lösenord stannar nycklarna utanför, och du skriver in varje grupps tolv ord igen när du återställer.',
+  'backup.passwordHint': 'Med lösenord hamnar allt krypterat i filen, även lösenord och inloggningsuppgifter. Utan bara dina inställningar.',
   'backup.passwordMismatch': 'De två lösenorden stämmer inte överens.',
   'backup.locked': 'Den här säkerhetskopian har ett lösenord. Ange det så kommer dina instanser tillbaka med inställningarna.',
   'backup.wrongPassword': 'Det lösenordet öppnar inte den här säkerhetskopian.',
