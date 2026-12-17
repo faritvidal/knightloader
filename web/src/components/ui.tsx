@@ -1273,6 +1273,7 @@ export function NumberInput({
   min,
   max,
   step = 1,
+  unit,
   className = '',
   ...rest
 }: {
@@ -1281,6 +1282,8 @@ export function NumberInput({
   min?: number;
   max?: number;
   step?: number;
+  /** What the figure counts, shown inside the field after it as UnitNumberInput shows its own. */
+  unit?: string;
   className?: string;
 } & Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange' | 'className'>) {
   const field = useRef<HTMLInputElement>(null);
@@ -1305,6 +1308,28 @@ export function NumberInput({
     if (clamped !== value) onValue(clamped);
   });
 
+  const upDisabled = max !== undefined && value >= max;
+  const downDisabled = min !== undefined && value <= min;
+
+  if (unit) {
+    return (
+      <UnitBox unit={unit} onStep={nudge} upDisabled={upDisabled} downDisabled={downDisabled}>
+        <input
+          ref={field}
+          type="number"
+          aria-valuetext={`${value} ${unit}`}
+          className={`${UNIT_FIGURE} glim-num-hide-spin ${className}`}
+          value={value}
+          min={min}
+          max={max}
+          step={step}
+          onChange={(e) => onValue(Number(e.target.value))}
+          {...rest}
+        />
+      </UnitBox>
+    );
+  }
+
   return (
     <span className="relative inline-block w-full">
       <input
@@ -1321,9 +1346,47 @@ export function NumberInput({
       <Steppers
         className="absolute inset-y-0 end-1.5"
         onStep={nudge}
-        upDisabled={max !== undefined && value >= max}
-        downDisabled={min !== undefined && value <= min}
+        upDisabled={upDisabled}
+        downDisabled={downDisabled}
       />
+    </span>
+  );
+}
+
+/** The input inside a UnitBox, which draws the field around it. */
+const UNIT_FIGURE =
+  'glim-focus-drawn glim-num h-full min-w-0 flex-1 bg-transparent ps-3 text-sm outline-none rtl:text-right';
+
+/**
+ * UnitBox is a number field with its unit inside, between the figure and the
+ * arrows, which NumberInput and UnitNumberInput share so every such field in a
+ * card reads alike.
+ */
+function UnitBox({
+  unit,
+  onStep,
+  upDisabled,
+  downDisabled,
+  children,
+}: {
+  unit: string;
+  onStep: (up: boolean) => void;
+  upDisabled: boolean;
+  downDisabled: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <span
+      className={`${FIELD_BOX} flex w-full items-center overflow-hidden has-[input:focus]:bg-stone-surface3`}
+    >
+      {/* The figure and its unit read left to right in every language, like
+          every other figure with a unit, while the arrows keep the end of the
+          field as NumberInput's do. */}
+      <span dir="ltr" className="flex h-full min-w-0 flex-1 items-center">
+        {children}
+        <span className="shrink-0 ps-1.5 text-sm text-stone-textSub rtl:pe-3">{unit}</span>
+      </span>
+      <Steppers className="shrink-0 px-1.5" onStep={onStep} upDisabled={upDisabled} downDisabled={downDisabled} />
     </span>
   );
 }
@@ -1444,43 +1507,29 @@ export function UnitNumberInput({
   useFocusWheel(field, step);
 
   return (
-    <span
-      className={`${FIELD_BOX} flex w-full items-center overflow-hidden has-[input:focus]:bg-stone-surface3`}
-    >
-      {/* The figure and its unit read left to right in every language, like
-          every other figure with a unit, while the arrows keep the end of the
-          field as NumberInput's do. */}
-      <span dir="ltr" className="flex h-full min-w-0 flex-1 items-center">
-        <input
-          ref={field}
-          type="text"
-          inputMode="decimal"
-          autoComplete="off"
-          role="spinbutton"
-          aria-valuenow={value}
-          aria-valuemin={min}
-          aria-valuemax={Number.isFinite(max) ? max : undefined}
-          aria-valuetext={`${typed ? typed.amount : text} ${symbol}`}
-          className="glim-focus-drawn glim-num h-full min-w-0 flex-1 bg-transparent ps-3 text-sm outline-none rtl:text-right"
-          value={text}
-          onChange={(e) => type(e.target.value)}
-          onBlur={() => setDraft(null)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') setDraft(null);
-            if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
-            e.preventDefault();
-            step(e.key === 'ArrowUp');
-          }}
-        />
-        <span className="shrink-0 ps-1.5 text-sm text-stone-textSub rtl:pe-3">{symbol}</span>
-      </span>
-      <Steppers
-        className="shrink-0 px-1.5"
-        onStep={step}
-        upDisabled={value >= max}
-        downDisabled={value <= min}
+    <UnitBox unit={symbol} onStep={step} upDisabled={value >= max} downDisabled={value <= min}>
+      <input
+        ref={field}
+        type="text"
+        inputMode="decimal"
+        autoComplete="off"
+        role="spinbutton"
+        aria-valuenow={value}
+        aria-valuemin={min}
+        aria-valuemax={Number.isFinite(max) ? max : undefined}
+        aria-valuetext={`${typed ? typed.amount : text} ${symbol}`}
+        className={UNIT_FIGURE}
+        value={text}
+        onChange={(e) => type(e.target.value)}
+        onBlur={() => setDraft(null)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') setDraft(null);
+          if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+          e.preventDefault();
+          step(e.key === 'ArrowUp');
+        }}
       />
-    </span>
+    </UnitBox>
   );
 }
 

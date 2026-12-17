@@ -121,6 +121,7 @@ export function DownloadsSettings() {
           <SettingRow control="short" label={t('settings.keepFinishedDays')} hint={t('settings.keepFinishedDaysHint')}>
             <NumberInput
               value={cfg.keepFinishedDays}
+              unit={t('fieldUnit.days')}
               min={0}
               max={3650}
               onValue={(v) => patch({ keepFinishedDays: Math.max(0, v) })}

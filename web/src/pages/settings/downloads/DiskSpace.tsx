@@ -56,6 +56,7 @@ export function DiskSpaceCard({ hue }: { hue: number }) {
       >
         <NumberInput
           value={toGB(cfg.diskReserve)}
+          unit="GB"
           min={0}
           max={MAX_GB}
           step={STEP_GB}
@@ -73,6 +74,7 @@ export function DiskSpaceCard({ hue }: { hue: number }) {
         >
           <NumberInput
             value={toGB(cfg.diskLowSpace)}
+            unit="GB"
             min={lowFloorGB}
             max={MAX_GB}
             step={STEP_GB}
@@ -89,6 +91,7 @@ export function DiskSpaceCard({ hue }: { hue: number }) {
         >
           <NumberInput
             value={toGB(cfg.diskCriticalSpace)}
+            unit="GB"
             min={0}
             max={MAX_GB}
             step={STEP_GB}

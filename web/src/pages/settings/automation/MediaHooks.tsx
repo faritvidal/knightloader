@@ -347,6 +347,7 @@ export function MediaHooksCard({ hue }: { hue: number }) {
             >
               <NumberInput
                 value={draft.waitSeconds}
+                unit={t('fieldUnit.seconds')}
                 min={0}
                 max={3600}
                 step={30}

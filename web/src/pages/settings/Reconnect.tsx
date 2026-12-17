@@ -830,6 +830,7 @@ function CheckFields({ rc, write }: FieldProps) {
           >
             <NumberInput
               value={interval}
+              unit={t('fieldUnit.seconds')}
               min={INTERVAL.lo}
               max={INTERVAL.hi}
               onValue={(v) => write({ intervalSeconds: v })}
@@ -845,6 +846,7 @@ function CheckFields({ rc, write }: FieldProps) {
           >
             <NumberInput
               value={timeout}
+              unit={t('fieldUnit.seconds')}
               min={TIMEOUT.lo}
               max={TIMEOUT.hi}
               onValue={(v) => write({ timeoutSeconds: v })}

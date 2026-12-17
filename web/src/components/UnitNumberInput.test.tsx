@@ -4,7 +4,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { SpeedLimitField } from '../pages/settings/downloads/SpeedLimit';
-import { UnitNumberInput, type FieldUnit } from './ui';
+import { NumberInput, UnitNumberInput, type FieldUnit } from './ui';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -186,5 +186,38 @@ describe('UnitNumberInput', () => {
     expect(latest()).toBe(90);
     press('Enter');
     expect(shown()).toBe('1.5 min');
+  });
+});
+
+describe('NumberInput with a unit', () => {
+  function Days() {
+    const [value, setValue] = useState(7);
+    return (
+      <NumberInput
+        value={value}
+        unit="days"
+        min={0}
+        max={10}
+        step={0.5}
+        onValue={(v) => {
+          sent.push(v);
+          setValue(v);
+        }}
+      />
+    );
+  }
+
+  it('shows the unit inside the field and reads it with the figure', () => {
+    act(() => root.render(<Days />));
+    expect(host.textContent).toContain('days');
+    expect(shown()).toBe('7 days');
+  });
+
+  it('sends a typed figure as it is, without clamping it', () => {
+    act(() => root.render(<Days />));
+    type('2.5');
+    expect(latest()).toBe(2.5);
+    type('12');
+    expect(latest()).toBe(12);
   });
 });

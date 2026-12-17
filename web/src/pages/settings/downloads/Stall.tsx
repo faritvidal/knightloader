@@ -59,6 +59,7 @@ export function StallCard({ hue }: { hue: number }) {
         <SettingRow control="short" label={t('settings.stall.timeout')} hint={t('settings.stall.timeoutHint')}>
           <NumberInput
             value={cfg.stallTimeout}
+            unit={t('fieldUnit.seconds')}
             min={MIN_TIMEOUT}
             max={MAX_TIMEOUT}
             step={60}

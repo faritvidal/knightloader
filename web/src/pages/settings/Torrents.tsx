@@ -166,17 +166,13 @@ export function Torrents() {
             label={t('settings.torrents.seedDuration')}
             hint={t('settings.torrents.seedDurationHint')}
           >
-            <div className="flex items-center gap-2">
-              <NumberInput
-                value={seedHours}
-                min={0}
-                max={8760}
-                onValue={(v) => write({ seedDurationSeconds: Math.max(0, v) * 3600 })}
-              />
-              <span className="glim-num shrink-0 text-xs text-stone-textMuted">
-                {t('settings.torrents.seedDurationUnit')}
-              </span>
-            </div>
+            <NumberInput
+              value={seedHours}
+              unit={t('fieldUnit.hours')}
+              min={0}
+              max={8760}
+              onValue={(v) => write({ seedDurationSeconds: Math.max(0, v) * 3600 })}
+            />
           </SettingRow>
         </div>
         {/* How fast it is given back stands with how much. */}
@@ -277,21 +273,17 @@ export function Torrents() {
           hint={t('settings.torrents.cachedOnlyHint')}
         />
         <SettingRow
-          control="long"
+          control="short"
           label={t('settings.torrents.debridStall')}
           hint={t('settings.torrents.debridStallHint')}
         >
-          <div className="flex items-center gap-2">
-            <NumberInput
-              value={tr.debridStallMinutes}
-              min={0}
-              max={DEBRID_STALL_MAX}
-              onValue={(v) => write({ debridStallMinutes: Math.max(0, Math.min(DEBRID_STALL_MAX, v)) })}
-            />
-            <span className="glim-num shrink-0 text-xs text-stone-textMuted">
-              {t('settings.torrents.debridStallUnit')}
-            </span>
-          </div>
+          <NumberInput
+            value={tr.debridStallMinutes}
+            unit={t('fieldUnit.minutes')}
+            min={0}
+            max={DEBRID_STALL_MAX}
+            onValue={(v) => write({ debridStallMinutes: Math.max(0, Math.min(DEBRID_STALL_MAX, v)) })}
+          />
         </SettingRow>
         <ToggleRow
           checked={tr.seedAfterDebrid}

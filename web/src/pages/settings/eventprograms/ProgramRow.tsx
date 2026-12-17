@@ -197,6 +197,7 @@ export function ProgramRow({
               <NumberInput
                 dir="ltr"
                 value={command.timeoutSeconds || TIMEOUT.fallback}
+                unit={t('fieldUnit.seconds')}
                 min={TIMEOUT.lo}
                 max={TIMEOUT.hi}
                 step={1}

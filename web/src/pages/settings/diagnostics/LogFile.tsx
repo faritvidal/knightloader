@@ -66,6 +66,7 @@ export function LogFileSection({ hue, capacity }: { hue: number; capacity: numbe
             >
               <NumberInput
                 value={file.maxMb}
+                unit="MB"
                 min={1}
                 max={1000}
                 onValue={(maxMb) => patch({ logFile: { ...file, maxMb } })}

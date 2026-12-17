@@ -486,6 +486,7 @@ export function Resolvers() {
               >
                 <NumberInput
                   value={measure.shortPercent || 90}
+                  unit="%"
                   min={1}
                   max={100}
                   step={1}
@@ -532,6 +533,7 @@ export function Resolvers() {
               >
                 <NumberInput
                   value={live.maxMinutes}
+                  unit={t('fieldUnit.minutes')}
                   min={0}
                   max={10080}
                   step={1}
@@ -545,6 +547,7 @@ export function Resolvers() {
               >
                 <NumberInput
                   value={live.maxMB}
+                  unit="MB"
                   min={0}
                   step={1}
                   onValue={(v) => patchLive({ maxMB: Math.max(0, v) })}

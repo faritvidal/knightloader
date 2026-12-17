@@ -233,6 +233,7 @@ export function IdleActionCard({ hue }: { hue: number }) {
         >
           <NumberInput
             value={cfg.idleAction.delaySeconds}
+            unit={t('fieldUnit.seconds')}
             min={DELAY.lo}
             max={DELAY.hi}
             onValue={(v) => patch({ idleAction: { ...cfg.idleAction, delaySeconds: v } })}
@@ -273,6 +274,7 @@ export function IdleActionCard({ hue }: { hue: number }) {
           >
             <NumberInput
               value={command.timeoutSeconds}
+              unit={t('fieldUnit.seconds')}
               min={TIMEOUT.lo}
               max={TIMEOUT.hi}
               onValue={(v) => setCommand({ timeoutSeconds: v })}

@@ -59,17 +59,15 @@ export function DriveCard({ hue }: { hue: number }) {
         label={t('settings.accounts.driveRefresh')}
         hint={t('settings.accounts.driveRefreshHint')}
       >
-        <div className="flex items-center gap-2">
-          <NumberInput
-            value={drive.refreshMinutes}
-            min={1}
-            max={REFRESH_MAX}
-            // No floor, so a field emptied to type a new figure is not refilled
-            // with 1. The server takes 0 for its default.
-            onValue={(v) => write({ refreshMinutes: Math.min(REFRESH_MAX, Math.round(v)) })}
-          />
-          <span className="glim-num shrink-0 text-xs text-stone-textMuted">{t('settings.accounts.driveRefreshUnit')}</span>
-        </div>
+        <NumberInput
+          value={drive.refreshMinutes}
+          unit={t('fieldUnit.minutes')}
+          min={1}
+          max={REFRESH_MAX}
+          // No floor, so a field emptied to type a new figure is not refilled
+          // with 1. The server takes 0 for its default.
+          onValue={(v) => write({ refreshMinutes: Math.min(REFRESH_MAX, Math.round(v)) })}
+        />
       </SettingRow>
 
       <div className="flex flex-wrap items-end justify-between gap-3">
