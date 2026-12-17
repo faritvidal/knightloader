@@ -143,10 +143,17 @@ const others = Object.entries(sources).filter(([path]) => !path.endsWith('/Searc
 
 // The places a field stands without a button before it: the settings bar that
 // slides in on scrolling up, the command palette, which is nothing but its
-// field and opens with the caret in it, a picker's window, which is mostly
-// searched, a list's search, which typing in the list opens, and the indexer
-// search, whose window exists for its field.
-const FIELD_FIRST = ['/SettingsSearch.tsx', '/CommandPalette.tsx', '/BrandPicker.tsx', '/SearchField.tsx', '/IndexerSearch.tsx'];
+// field and opens with the caret in it, the brand and folder pickers, which
+// are mostly searched, a list's search, which typing in the list opens, and the
+// indexer search, whose window exists for its field.
+const FIELD_FIRST = [
+  '/SettingsSearch.tsx',
+  '/CommandPalette.tsx',
+  '/BrandPicker.tsx',
+  '/FolderPicker.tsx',
+  '/SearchField.tsx',
+  '/IndexerSearch.tsx',
+];
 
 // Menus that name the search without being a button for it: the long press on
 // a list's heads, the way in on a touch screen, where nobody types in a list.
