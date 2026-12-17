@@ -347,3 +347,25 @@ func TestALockedBackupAsksNothingMoreWithoutALoginPassword(t *testing.T) {
 		t.Errorf("setting the backup password without a login password = %d %.120s, want 200", code, raw)
 	}
 }
+
+// With a backup password stored, a download that names none is locked with
+// the stored one, so the export asks for nothing a schedule already knows.
+func TestADownloadWithoutAPasswordIsLockedWithTheStoredOne(t *testing.T) {
+	t.Parallel()
+	_, srv := backupServer(t)
+	code, _, raw := sendJSON(t, http.DefaultClient, http.MethodPut, srv.URL+"/api/system/backup-password",
+		map[string]string{"password": lockPassword, "loginPassword": backupPassword})
+	if code != http.StatusOK {
+		t.Fatalf("PUT backup-password = %d %s", code, raw)
+	}
+	if resp, body := postBackup(t, srv.URL, map[string]string{"password": ""}); resp.StatusCode != http.StatusForbidden || !bytes.Contains(body, []byte("signInAgain")) {
+		t.Errorf("a download locked with the stored password without signing in again = %d %.120s, want 403 signInAgain", resp.StatusCode, body)
+	}
+	resp, locked := downloadLocked(t, srv.URL, "")
+	if !strings.Contains(resp.Header.Get("Content-Disposition"), "-locked") {
+		t.Errorf("the download is called %q, want a locked one", resp.Header.Get("Content-Disposition"))
+	}
+	if _, err := backup.Open(locked, lockPassword); err != nil {
+		t.Errorf("the stored password does not open the download: %v", err)
+	}
+}

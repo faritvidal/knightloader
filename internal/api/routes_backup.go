@@ -28,10 +28,14 @@ import (
 
 func registerBackup(reg *Registry, a *app.App) {
 	reg.Add(http.MethodPost, "/api/system/backup",
-		"download the store and settings as one archive. With a password in the body every stored password goes in, locked with it, and without one they stay out. With a password and a login password set, the login password has to be entered again in loginPassword, unless the sign-in is from moments ago",
+		"download the store and settings as one archive. With a password in the body, or else the backup password when one is set, every stored password goes in, locked with it, and without either they stay out. With a lock and a login password set, the login password has to be entered again in loginPassword, unless the sign-in is from moments ago",
 		func(w http.ResponseWriter, r *http.Request) {
 			var body backupPasswordBody
-			if !decodeJSONUpTo(w, r, &body, maxPasswordBody) || !body.allowed(a, w, r) {
+			if !decodeJSONUpTo(w, r, &body, maxPasswordBody) {
+				return
+			}
+			body.Password = a.ExportPassword(body.Password)
+			if !body.allowed(a, w, r) {
 				return
 			}
 			downloadBackup(w, a, body.Password)

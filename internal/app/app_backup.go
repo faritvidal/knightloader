@@ -218,6 +218,17 @@ func (a *App) SetBackupPassword(password string) error {
 	return a.BackupLock.Set(password)
 }
 
+// ExportPassword is the password a download is locked with: typed when one
+// was, otherwise the backup password, so the export locks what the schedule
+// would without asking for it again.
+func (a *App) ExportPassword(typed string) string {
+	if typed != "" {
+		return typed
+	}
+	password, _ := a.backupPassword()
+	return password
+}
+
 // backupPassword is the backup password, empty when none is set. One that
 // does not open comes back as none, with why: the backup then goes without
 // the secrets rather than not at all.
