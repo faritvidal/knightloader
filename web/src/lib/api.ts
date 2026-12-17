@@ -4316,9 +4316,14 @@ export async function requestRestart(): Promise<{ status: string }> {
   return json(await fetch('/api/system/restart', { method: 'POST' }));
 }
 
-/** Where a backup archive streams from. Opened directly so the browser handles
- *  a download of several hundred MB. */
-export const BACKUP_DOWNLOAD_URL = '/api/system/backup';
+/** downloadBackup fetches a backup archive and the name the server gives it.
+ *  With a password every stored password goes in, locked with it; without one
+ *  they stay out. The password goes in the body, never in the address. */
+export async function downloadBackup(password: string): Promise<{ blob: Blob; name: string }> {
+  const r = await ok(await post('/api/system/backup', { password }));
+  const name = /filename="([^"]+)"/.exec(r.headers.get('Content-Disposition') ?? '')?.[1] ?? 'knightloader-backup.zip';
+  return { blob: await r.blob(), name };
+}
 
 /** One automatic backup in the data folder. */
 export interface AutoBackupFile {
@@ -4336,6 +4341,8 @@ export interface AutoBackupRun {
   skipped?: string;
   freeBytes?: number;
   floorBytes?: number;
+  /** Why a backup written while a backup password is set holds no stored passwords. */
+  secretsLeftOut?: string;
 }
 
 export interface AutoBackupState {
@@ -4349,10 +4356,24 @@ export interface AutoBackupState {
   /** Null while the schedule is off. */
   nextRunAt: string | null;
   last: AutoBackupRun | null;
+  /** Whether a backup password locks the stored passwords in each backup. */
+  locked: boolean;
 }
 
 export async function fetchAutoBackups(): Promise<AutoBackupState> {
   return json<AutoBackupState>(await fetch('/api/system/backups'));
+}
+
+/** setBackupPassword sets the password the automatic backups are locked with,
+ *  or removes it when it is empty. */
+export async function setBackupPassword(password: string): Promise<AutoBackupState> {
+  return json(
+    await fetch('/api/system/backup-password', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ password }),
+    }),
+  );
 }
 
 /** autoBackupHref is the download address of one automatic backup, used as a
@@ -4374,23 +4395,36 @@ export interface RestoreReport {
   /** restored: the backup's login password takes over. kept: this instance keeps
    *  its own. none: the instance has no login password after the restore. */
   login: 'restored' | 'kept' | 'none';
+  /** Whether the backup was made without its stored passwords. */
+  withoutSecrets?: boolean;
+  /** What such a backup left out that this instance has nothing of to keep:
+   *  'accounts' or a group of the settings. */
+  reEnter?: string[];
+}
+
+/** How a backup is opened: the KL_APP_KEY of the instance that made one
+ *  sealed under another key, and the password of one locked with a password. */
+export interface RestoreKeys {
+  appKey?: string;
+  backupPassword?: string;
+}
+
+function restoreForm(file: File, keys: RestoreKeys): FormData {
+  const body = new FormData();
+  if (keys.appKey?.trim()) body.append('appKey', keys.appKey.trim());
+  if (keys.backupPassword) body.append('backupPassword', keys.backupPassword);
+  body.append('file', file);
+  return body;
 }
 
 /** checkRestore validates a backup without staging it. */
-export async function checkRestore(file: File, appKey = ''): Promise<RestoreReport> {
-  const body = new FormData();
-  if (appKey.trim()) body.append('appKey', appKey.trim());
-  body.append('file', file);
-  return json(await fetch('/api/system/restore/check', { method: 'POST', body }));
+export async function checkRestore(file: File, keys: RestoreKeys = {}): Promise<RestoreReport> {
+  return json(await fetch('/api/system/restore/check', { method: 'POST', body: restoreForm(file, keys) }));
 }
 
-/** uploadRestore stages a backup. appKey is the KL_APP_KEY of the instance
- *  that made it, for one sealed under another key than this instance's. */
-export async function uploadRestore(file: File, appKey = ''): Promise<RestoreResult> {
-  const body = new FormData();
-  if (appKey.trim()) body.append('appKey', appKey.trim());
-  body.append('file', file);
-  return json(await fetch('/api/system/restore', { method: 'POST', body }));
+/** uploadRestore stages a backup. */
+export async function uploadRestore(file: File, keys: RestoreKeys = {}): Promise<RestoreResult> {
+  return json(await fetch('/api/system/restore', { method: 'POST', body: restoreForm(file, keys) }));
 }
 
 /** Why a JDownloader item stays behind or changes on the way in. `code` keys

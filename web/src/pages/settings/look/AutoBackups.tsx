@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import type { AutoBackupSettings } from '@glimstone/core';
 import { componentText } from '@glimstone/core/componentTexts';
 import { AutoBackupCard } from '@glimstone/react/AutoBackupCard';
-import { autoBackupHref, fetchAccess, fetchAutoBackups, type AutoBackupState, type Settings } from '../../../lib/api';
+import { autoBackupHref, fetchAutoBackups, setBackupPassword, type AutoBackupState, type Settings } from '../../../lib/api';
 import { useT } from '../../../lib/i18n';
 import { fmtBytes, fmtDate } from '../../../lib/format';
 import { useResource } from '../../../lib/useResource';
@@ -14,24 +14,16 @@ import { useDraft, useFieldError } from '../context';
 /**
  * AutoBackupsCard schedules the same archive Download backup makes, drawn by
  * GlimStone's automatic backups card. The schedule belongs to the shared
- * draft; the files and the last run are read from the server. The archive is
- * sealed with the app key where the install has one, so the card has no
- * password of its own and no time of day, since a run follows the newest file.
+ * draft; the files, the last run and whether a backup password is set are
+ * read from the server, which keeps the password. There is no time of day,
+ * since a run follows the newest file.
  */
 export function AutoBackupsCard({ hue }: { hue: number }) {
   const { t, lang } = useT();
   const { cfg, patch, dirty } = useDraft();
   const folderError = useFieldError('backupDir');
   const { data, failed, loading, reload, setData } = useResource<AutoBackupState>(fetchAutoBackups);
-  const [keyed, setKeyed] = useState(true);
   const [picking, setPicking] = useState<((path: string | null) => void) | null>(null);
-
-  useEffect(() => {
-    fetchAccess().then(
-      (a) => setKeyed(a.appKey),
-      () => undefined,
-    );
-  }, []);
 
   // A save can switch the schedule on or move its folder, so the state is re-read then.
   const wasDirty = useRef(dirty);
@@ -82,7 +74,7 @@ export function AutoBackupsCard({ hue }: { hue: number }) {
     keepHint: t('settings.autoBackup.keepHint'),
     folder: t('settings.autoBackup.where'),
     folderHint: t('settings.autoBackup.whereHint'),
-    ...(keyed ? {} : { sealed: t('settings.autoBackup.unsealed'), sealedHint: t('settings.autoBackup.unsealedHint', { page: t('settings.nav.access') }) }),
+    passwordHint: t('settings.autoBackup.passwordHint'),
   };
 
   const failures = [folderError, lastFailure(data, t)].filter((line): line is string => !!line);
@@ -93,6 +85,8 @@ export function AutoBackupsCard({ hue }: { hue: number }) {
       <AutoBackupCard
         value={value}
         onChange={change}
+        locked={data.locked}
+        onPassword={(password) => setBackupPassword(password).then(setData)}
         latest={newest ? new Date(newest.createdAt) : null}
         text={text}
         app="KnightLoader"
@@ -158,6 +152,7 @@ export function AutoBackupsCard({ hue }: { hue: number }) {
 function lastFailure(state: AutoBackupState, t: ReturnType<typeof useT>['t']): string | undefined {
   const last = state.last;
   if (state.running || !last) return undefined;
+  if (last.secretsLeftOut) return t('settings.autoBackup.secretsLeftOut', { when: fmtDate(last.at), error: last.secretsLeftOut });
   if (last.error) return t('settings.autoBackup.failed', { when: fmtDate(last.at), error: last.error });
   if (last.skipped) {
     return t('settings.autoBackup.lowSpace', {
