@@ -451,7 +451,7 @@ function HostRuleRow({
                 label={t('settings.hostRules.retryDelay')}
                 hint={t('settings.hostRules.retryDelayHint')}
                 value={delay}
-                unit={t('fieldUnit.seconds')}
+                unit={t('fieldUnit.seconds', { n: delay })}
                 max={MAX_WAIT}
                 onValue={(v) => setRetry({ delay: v })}
               />
@@ -460,7 +460,7 @@ function HostRuleRow({
                 label={t('settings.hostRules.retryMax')}
                 hint={t('settings.hostRules.retryMaxHint')}
                 value={ceiling}
-                unit={t('fieldUnit.seconds')}
+                unit={t('fieldUnit.seconds', { n: ceiling })}
                 max={MAX_WAIT}
                 raisedTo={raisedTo}
                 onValue={(v) => setRetry({ max: v })}

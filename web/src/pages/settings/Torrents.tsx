@@ -168,7 +168,7 @@ export function Torrents() {
           >
             <NumberInput
               value={seedHours}
-              unit={t('fieldUnit.hours')}
+              unit={t('fieldUnit.hours', { n: seedHours })}
               min={0}
               max={8760}
               onValue={(v) => write({ seedDurationSeconds: Math.max(0, v) * 3600 })}
@@ -279,7 +279,7 @@ export function Torrents() {
         >
           <NumberInput
             value={tr.debridStallMinutes}
-            unit={t('fieldUnit.minutes')}
+            unit={t('fieldUnit.minutes', { n: tr.debridStallMinutes })}
             min={0}
             max={DEBRID_STALL_MAX}
             onValue={(v) => write({ debridStallMinutes: Math.max(0, Math.min(DEBRID_STALL_MAX, v)) })}

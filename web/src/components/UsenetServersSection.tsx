@@ -463,7 +463,7 @@ function ServerDialog({
           <SettingRow control="short" label={t('accounts.usenet.retention')} hint={t('accounts.usenet.retentionHint')}>
             <NumberInput
               value={s.retentionDays}
-              unit={t('fieldUnit.days')}
+              unit={t('fieldUnit.days', { n: s.retentionDays })}
               min={0}
               onValue={(n) => set({ retentionDays: n })}
             />

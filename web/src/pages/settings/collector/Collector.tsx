@@ -42,7 +42,7 @@ export function CollectorCard({ hue }: { hue: number }) {
         >
           <NumberInput
             value={delay}
-            unit={t('fieldUnit.seconds')}
+            unit={t('fieldUnit.seconds', { n: delay })}
             min={0}
             max={86400}
             step={1}

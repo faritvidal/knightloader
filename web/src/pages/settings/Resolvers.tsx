@@ -533,7 +533,7 @@ export function Resolvers() {
               >
                 <NumberInput
                   value={live.maxMinutes}
-                  unit={t('fieldUnit.minutes')}
+                  unit={t('fieldUnit.minutes', { n: live.maxMinutes })}
                   min={0}
                   max={10080}
                   step={1}

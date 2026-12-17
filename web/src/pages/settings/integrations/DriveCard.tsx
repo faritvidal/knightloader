@@ -61,7 +61,7 @@ export function DriveCard({ hue }: { hue: number }) {
       >
         <NumberInput
           value={drive.refreshMinutes}
-          unit={t('fieldUnit.minutes')}
+          unit={t('fieldUnit.minutes', { n: drive.refreshMinutes })}
           min={1}
           max={REFRESH_MAX}
           // No floor, so a field emptied to type a new figure is not refilled
