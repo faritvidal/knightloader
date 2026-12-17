@@ -171,6 +171,9 @@ expect('a group nobody gave the words for stays out', file.joinKeys(back.connect
 expect('a file of another kind is refused', file.readSettingsFile(JSON.stringify({ kind: 'arrowloop-settings', version: 1 })), { refused: 'kind' });
 expect('a file that is no JSON is refused', file.readSettingsFile('***** luckyBackup *****'), { refused: 'kind' });
 expect('a file of another version is refused', file.readSettingsFile(JSON.stringify({ ...written, version: 2 })), { refused: 'version' });
+const heavy = Buffer.from(restanza(`-> scrypt ${stanza[1]} 30`)).toString('base64');
+expect('a lock that asks for too much work is refused when the file is read, before any password', file.readSettingsFile(JSON.stringify({ ...written, secrets: { age: heavy } })), { refused: 'damaged' });
+expect('a lock that is no age at all is refused when the file is read', file.readSettingsFile(JSON.stringify({ ...written, secrets: { age: 'bm90IGFnZQ==' } })), { refused: 'damaged' });
 expect('a value of the wrong type is dropped, not trusted', file.readSettingsFile(JSON.stringify({ ...written, deviceName: 7, dismissed: [1, 'i4'] })).backup?.deviceName, '');
 
 if (problems.length) {

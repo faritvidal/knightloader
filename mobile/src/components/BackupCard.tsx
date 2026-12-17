@@ -34,6 +34,8 @@ type Step =
   | { ask: 'password'; backup: SettingsBackup; error?: string }
   | { ask: 'words'; backup: SettingsBackup; secrets: Secrets; index: number; error?: string };
 
+const REFUSED = { kind: 'backup.notOurs', version: 'backup.otherVersion', damaged: 'backup.damaged' } as const;
+
 /**
  * useSettingsBackup is the export and the restore of the settings backup, for
  * the settings card and for the overview a fresh install opens on. A password
@@ -71,7 +73,7 @@ export function useSettingsBackup(onRestored: (language: string | null) => void)
       const file = await pickBackup();
       if (!file) return;
       const read = readSettingsFile(file.text);
-      if ('refused' in read) setSaid(t(read.refused === 'kind' ? 'backup.notOurs' : 'backup.otherVersion'));
+      if ('refused' in read) setSaid(t(REFUSED[read.refused]));
       else setStep({ ask: 'replace', name: file.name, backup: read.backup });
     } catch (e) {
       setSaid(failure(e));

@@ -89,12 +89,14 @@ export async function lockAge(
   return concatBytes(utf8ToBytes(`${header} ${unpadded(headerMac(fileKey, header))}\n`), nonce, ...chunks);
 }
 
+type Header = { workFactor: number; salt: Uint8Array; wrapped: Uint8Array; macStart: number; macLine: string; at: number };
+
 /**
- * openAge opens a file lockAge or age wrote with password. It throws
- * WrongPassword when the password does not fit, and DamagedAge for anything
- * else, a file that asks for more work than MAX_WORK_FACTOR included.
+ * readHeader reads the header of a password-locked age file without spending
+ * any work on it, and throws DamagedAge for anything openAge would refuse
+ * before the password counts, a work factor above MAX_WORK_FACTOR included.
  */
-export async function openAge(file: Uint8Array, password: string): Promise<Uint8Array> {
+export function readHeader(file: Uint8Array): Header {
   let at = 0;
   const line = (): string => {
     const end = file.indexOf(10, at);
@@ -119,7 +121,16 @@ export async function openAge(file: Uint8Array, password: string): Promise<Uint8
   const salt = decoded(stanza[1], 'the salt');
   const wrapped = decoded(body, 'the key');
   if (wrapped.length !== 32) throw new DamagedAge('the key has the wrong length');
+  return { workFactor, salt, wrapped, macStart, macLine, at };
+}
 
+/**
+ * openAge opens a file lockAge or age wrote with password. It throws
+ * WrongPassword when the password does not fit, and DamagedAge for anything
+ * else, a file that asks for more work than MAX_WORK_FACTOR included.
+ */
+export async function openAge(file: Uint8Array, password: string): Promise<Uint8Array> {
+  const { workFactor, salt, wrapped, macStart, macLine, at } = readHeader(file);
   const unwrap = chacha20poly1305(await wrappingKey(password, salt, workFactor), new Uint8Array(12));
   let fileKey: Uint8Array;
   try {

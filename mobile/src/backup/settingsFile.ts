@@ -1,7 +1,7 @@
 import type { ServerConnection } from '../api/types';
 import type { NotifyPrefs } from '../watch/prefs';
 import { base64Decode, base64Encode, bytesToUtf8, utf8ToBytes } from '../api/base64';
-import { DamagedAge, lockAge, openAge } from './age';
+import { DamagedAge, lockAge, openAge, readHeader } from './age';
 
 // The settings backup as one JSON file. The keys of the connections never go
 // into it in the clear: they travel locked with age to a password, or not at
@@ -191,10 +191,11 @@ export function settingsFile(settings: PhoneSettings, lockedSecrets?: string): s
   return JSON.stringify(file, null, 2);
 }
 
-export type ReadFile = { backup: SettingsBackup } | { refused: 'kind' | 'version' };
+export type ReadFile = { backup: SettingsBackup } | { refused: 'kind' | 'version' | 'damaged' };
 
-/** readSettingsFile reads a backup this app wrote, and refuses any other file
- *  and any other version. A value of the wrong type is left out. */
+/** readSettingsFile reads a backup this app wrote, and refuses any other file,
+ *  any other version and a lock it could not open with any password. A value
+ *  of the wrong type is left out. */
 export function readSettingsFile(text: string): ReadFile {
   let raw: unknown;
   try {
@@ -222,7 +223,14 @@ export function readSettingsFile(text: string): ReadFile {
     defaultConnection: typeof raw.defaultConnection === 'string' ? raw.defaultConnection : null,
     dismissed: Array.isArray(raw.dismissed) ? raw.dismissed.filter((id): id is string => typeof id === 'string') : [],
   };
-  if (isRecord(raw.secrets) && typeof raw.secrets.age === 'string') backup.secrets = { age: raw.secrets.age };
+  if (isRecord(raw.secrets) && typeof raw.secrets.age === 'string') {
+    try {
+      readHeader(Uint8Array.from(base64Decode(raw.secrets.age)));
+    } catch {
+      return { refused: 'damaged' };
+    }
+    backup.secrets = { age: raw.secrets.age };
+  }
   return { backup };
 }
 

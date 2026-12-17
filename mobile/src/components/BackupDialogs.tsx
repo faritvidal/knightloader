@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { Modal, Pressable, StyleSheet, View } from 'react-native';
+import { KeyboardAvoidingView, Modal, Pressable, StyleSheet, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { checkPhrase } from '../api/phraseWords';
 import { useT } from '../i18n/I18nContext';
@@ -18,14 +18,18 @@ function FieldWindow({ visible, title, onClose, children }: { visible: boolean; 
   return (
     <Modal visible={visible} transparent animationType={motion === 'off' ? 'none' : 'fade'} onRequestClose={onClose}>
       <NoArrival>
-        <Pressable style={[styles.scrim, { backgroundColor: c.scrim }]} onPress={onClose}>
-          {/* Swallows the press so a tap on the card itself closes nothing. */}
-          <Pressable style={styles.window} onPress={() => {}} accessibilityViewIsModal>
-            <NotchCard title={title} floating style={styles.flush}>
-              {children}
-            </NotchCard>
+        {/* A modal gets a window of its own, which the keyboard covers rather
+            than resizes, so the card moves up by itself. */}
+        <KeyboardAvoidingView behavior="padding" style={styles.lift}>
+          <Pressable style={[styles.scrim, { backgroundColor: c.scrim }]} onPress={onClose}>
+            {/* Swallows the press so a tap on the card itself closes nothing. */}
+            <Pressable style={styles.window} onPress={() => {}} accessibilityViewIsModal>
+              <NotchCard title={title} floating style={styles.flush}>
+                {children}
+              </NotchCard>
+            </Pressable>
           </Pressable>
-        </Pressable>
+        </KeyboardAvoidingView>
       </NoArrival>
     </Modal>
   );
@@ -148,11 +152,14 @@ export function PhraseDialog({
   const { c } = useAppearance();
   const field = useField();
   const [words, setWords] = useState('');
-  useEffect(() => setWords(''), [visible, names]);
+  const group = names.join(', ');
+  // The overview polls and hands over a fresh array each time, so the field
+  // empties only when the dialog opens or asks for another group.
+  useEffect(() => setWords(''), [visible, group]);
   const check = checkPhrase(words);
   return (
     <FieldWindow visible={visible} title={t('backup.phraseTitle')} onClose={onSkip}>
-      <Text style={[styles.message, { color: c.textSub }]}>{t('backup.phraseAsk', { names: names.join(', ') })}</Text>
+      <Text style={[styles.message, { color: c.textSub }]}>{t('backup.phraseAsk', { names: group })}</Text>
       <TextInput
         style={[field, styles.gap, styles.words]}
         value={words}
@@ -191,6 +198,7 @@ export function PhraseDialog({
 }
 
 const styles = StyleSheet.create({
+  lift: { flex: 1 },
   scrim: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
   window: { width: '100%', maxWidth: 420 },
   flush: { marginTop: 0 },
