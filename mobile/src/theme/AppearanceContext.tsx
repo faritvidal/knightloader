@@ -34,6 +34,7 @@ import { buildLoop } from './discoLoop';
 import { useMotion } from './MotionContext';
 import { useSystemTones, watchSystemAccent } from './systemAccent';
 import { TYPE, cornersFor, inkFor, paletteFor, type Corners, type Palette } from './tokens';
+import type { FiledLook } from '../backup/settingsFile';
 
 // Where the app's look comes from, and in which order.
 //
@@ -153,6 +154,10 @@ export interface Appearance {
   snapshotAsLocal: () => void;
   /** Called by whatever knows the active connection. */
   setInstanceAppearance: (a: InstanceAppearance | undefined) => void;
+  /** The look chosen on this phone, as a settings backup carries it. */
+  filedLook: Omit<FiledLook, 'motion'>;
+  /** Takes on the look of a settings backup. */
+  restoreLook: (look: Omit<FiledLook, 'motion'>) => void;
 }
 
 interface Override {
@@ -494,6 +499,15 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
         });
       },
       setInstanceAppearance: setInstance,
+      filedLook: { look: { ...override }, shelf: shelf && { ...shelf }, disco, oled },
+      // Read through the same sanitiser as the stored look, since a backup is
+      // a file anybody can edit.
+      restoreLook: (filed) => {
+        persist(sanitise(filed.look as Override));
+        shelve(filed.shelf && sanitise(filed.shelf as Override));
+        setDisco(filed.disco);
+        setOled(filed.oled);
+      },
     };
   }, [override, shelf, instance, system, persist, shelve, rainbow, walking, walk, steps, loop, disco, setDisco, oled, setOled, tones]);
 
