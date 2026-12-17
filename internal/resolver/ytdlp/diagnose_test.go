@@ -16,6 +16,14 @@ const (
 		"for how to manually pass cookies. Also see  https://github.com/yt-dlp/yt-dlp/wiki/Extractors#exporting-youtube-cookies  " +
 		"for tips on effectively exporting YouTube cookies"
 
+	cloudflareStderr = `ERROR: [generic] Got HTTP Error 403 caused by Cloudflare anti-bot challenge; ` +
+		`try again with  --extractor-args "generic:impersonate"`
+
+	// The same refusal from a yt-dlp that has nothing to impersonate a browser with.
+	cloudflareBareStderr = `ERROR: [generic] Got HTTP Error 403 caused by Cloudflare anti-bot challenge; ` +
+		`see  https://github.com/yt-dlp/yt-dlp#impersonation  for how to install the required impersonation ` +
+		`dependency, and try again with  --extractor-args "generic:impersonate"`
+
 	membersOnlyStderr = "ERROR: [youtube] AbC123dEf45: Join this channel to get access to members-only content " +
 		"like this video, and other exclusive perks."
 
