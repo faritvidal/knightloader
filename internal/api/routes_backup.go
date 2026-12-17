@@ -1,18 +1,18 @@
 package api
 
 // Backup and restore. The archive bundles the SQLite store and settings.json,
-// which is also where the rule sets and the timetable live, and is sealed with
-// the app key when the install has one. The automatic backups are the same
-// archive, written into the data directory on a schedule. See internal/backup
-// for why a restore validates everything up front but applies nothing until
-// the next process start.
+// which is also where the rule sets and the timetable live. It carries the
+// secrets only locked with a password, and leaves them out without one. The
+// automatic backups are the same archive, written into the data directory on
+// a schedule and locked with the backup password. See internal/backup for why
+// a restore validates everything up front but applies nothing until the next
+// process start.
 
 import (
 	"bytes"
 	"errors"
 	"fmt"
 	"io"
-	"log"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -27,10 +27,28 @@ import (
 )
 
 func registerBackup(reg *Registry, a *app.App) {
-	reg.Add(http.MethodGet, "/api/system/backup",
-		"download the store and settings as one archive, every stored password included",
+	reg.Add(http.MethodPost, "/api/system/backup",
+		"download the store and settings as one archive. With a password in the body every stored password goes in, locked with it, and without one they stay out. With a password and a login password set, the login password has to be entered again in loginPassword, unless the sign-in is from moments ago",
 		func(w http.ResponseWriter, r *http.Request) {
-			downloadBackup(w, a)
+			var body backupPasswordBody
+			if !decodeJSONUpTo(w, r, &body, maxPasswordBody) || !body.allowed(a, w, r) {
+				return
+			}
+			downloadBackup(w, a, body.Password)
+		})
+
+	reg.Add(http.MethodPut, "/api/system/backup-password",
+		"set the password the automatic backups are locked with, or remove it with an empty one; without it they leave every stored password out. Setting one wants the login password as the download does",
+		func(w http.ResponseWriter, r *http.Request) {
+			var body backupPasswordBody
+			if !decodeJSONUpTo(w, r, &body, maxPasswordBody) || !body.allowed(a, w, r) {
+				return
+			}
+			if err := a.SetBackupPassword(body.Password); err != nil {
+				http.Error(w, err.Error(), http.StatusInternalServerError)
+				return
+			}
+			writeJSON(w, a.AutoBackupState())
 		})
 
 	reg.Add(http.MethodGet, "/api/system/backups",
@@ -40,13 +58,13 @@ func registerBackup(reg *Registry, a *app.App) {
 		})
 
 	reg.Add(http.MethodGet, "/api/system/backups/{name}",
-		"download one automatic backup, every stored password included",
+		"download one automatic backup, locked with the backup password or without the stored passwords",
 		func(w http.ResponseWriter, r *http.Request) {
 			downloadAutoBackup(w, r, a)
 		})
 
 	reg.Add(http.MethodPost, "/api/system/restore/check",
-		"validate an uploaded backup without staging it, and say whether it comes from an instance in a pairing group and what becomes of the login",
+		"validate an uploaded backup without staging it, and say whether it comes from an instance in a pairing group, what becomes of the login and which secrets a backup without them leaves to enter again",
 		func(w http.ResponseWriter, r *http.Request) {
 			data, ok := readUpload(w, r, a)
 			if !ok {
@@ -58,46 +76,60 @@ func registerBackup(reg *Registry, a *app.App) {
 		})
 
 	reg.Add(http.MethodPost, "/api/system/restore",
-		"validate an uploaded backup and stage it; a restart applies it. With a login password set it has to be entered again in the form field password, unless the sign-in is from moments ago",
+		"validate an uploaded backup and stage it; a restart applies it. A locked backup needs its password in the form field backupPassword. With a login password set it has to be entered again in the form field password, unless the sign-in is from moments ago",
 		func(w http.ResponseWriter, r *http.Request) {
 			uploadRestore(w, r, a)
 		})
 }
 
-func downloadBackup(w http.ResponseWriter, a *app.App) {
-	// Unredacted. Unlike GET /api/settings this is never served to a page on
-	// load, only to whoever asked for the download.
-	parts, err := a.PrepareBackup()
+// maxPasswordBody bounds the body that carries a backup password.
+const maxPasswordBody = 64 << 10
+
+// backupPasswordBody is what the download and the backup password take.
+type backupPasswordBody struct {
+	Password      string `json:"password"`
+	LoginPassword string `json:"loginPassword"`
+}
+
+// allowed reports whether every stored password may leave for this request,
+// and answers it otherwise. A password lets them leave, so it wants a fresh
+// sign-in, as a restore does: a session on a screen nobody watches could
+// otherwise pick one of its own and take every secret, app key or not.
+func (b backupPasswordBody) allowed(a *app.App, w http.ResponseWriter, r *http.Request) bool {
+	return b.Password == "" || freshSignIn(a, w, r, b.LoginPassword)
+}
+
+// downloadBackup sends the archive. The password comes in the body, never in
+// the address, which access logs and the browser's history keep.
+func downloadBackup(w http.ResponseWriter, a *app.App, password string) {
+	parts, err := a.PrepareBackup(password)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
 	defer parts.Discard()
 
-	filename := fmt.Sprintf("knightloader-backup-%s.zip", time.Now().UTC().Format("20060102-150405"))
-	if a.AppKey != nil {
-		// Sealing needs the whole archive, so unlike the plain download a
-		// failure can still be answered as one.
-		var buf bytes.Buffer
-		if err := a.WriteBackup(&buf, parts); err != nil {
-			http.Error(w, "could not build the backup: "+err.Error(), http.StatusInternalServerError)
-			return
-		}
-		w.Header().Set("Content-Type", "application/octet-stream")
-		w.Header().Set("X-Content-Type-Options", "nosniff")
-		w.Header().Set("Content-Disposition", `attachment; filename="`+filename+backup.SealedExt+`"`)
-		_, _ = w.Write(buf.Bytes())
+	// Locking needs the whole archive, so a failure can still be answered
+	// as one.
+	var buf bytes.Buffer
+	if err := a.WriteBackup(&buf, parts); err != nil {
+		http.Error(w, "could not build the backup: "+err.Error(), http.StatusInternalServerError)
 		return
 	}
-	w.Header().Set("Content-Type", "application/zip")
+	name := backup.DownloadName(time.Now(), parts.Locked())
+	w.Header().Set("Content-Type", backupType(name))
 	w.Header().Set("X-Content-Type-Options", "nosniff")
-	w.Header().Set("Content-Disposition", `attachment; filename="`+filename+`"`)
-	if err := a.WriteBackup(w, parts); err != nil {
-		// Too late for http.Error: the headers and part of the zip are
-		// already on the wire, so the client has a truncated archive under
-		// a 200 and only the log says otherwise.
-		log.Printf("backup: the archive did not finish writing to the response: %v", err)
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("Content-Disposition", `attachment; filename="`+name+`"`)
+	_, _ = w.Write(buf.Bytes())
+}
+
+// backupType is the content type of a backup file by its name.
+func backupType(name string) string {
+	if strings.HasSuffix(name, ".zip") {
+		return "application/zip"
 	}
+	return "application/octet-stream"
 }
 
 // downloadAutoBackup sends one automatic backup from the backups folder. The
@@ -115,19 +147,15 @@ func downloadAutoBackup(w http.ResponseWriter, r *http.Request, a *app.App) {
 		return
 	}
 	defer f.Close()
-	contentType := "application/zip"
-	if strings.HasSuffix(name, backup.SealedExt) {
-		contentType = "application/octet-stream"
-	}
-	w.Header().Set("Content-Type", contentType)
+	w.Header().Set("Content-Type", backupType(name))
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Header().Set("Content-Disposition", `attachment; filename="`+name+`"`)
 	// Too late for http.Error once this starts, as with the log files.
 	_, _ = io.Copy(w, f)
 }
 
-// readUpload reads and unseals the backup a restore route was sent, and
-// answers the request itself when it cannot.
+// readUpload reads and opens the backup a restore route was sent, and answers
+// the request itself when it cannot.
 func readUpload(w http.ResponseWriter, r *http.Request, a *app.App) ([]byte, bool) {
 	r.Body = http.MaxBytesReader(w, r.Body, backup.MaxUploadBytes+1<<20)
 	file, _, err := r.FormFile("file")
@@ -155,27 +183,33 @@ func readUpload(w http.ResponseWriter, r *http.Request, a *app.App) ([]byte, boo
 			return nil, false
 		}
 	}
-	data, err = backup.Unseal(data, a.AppKey, uploadKey)
+	data, err = backup.Open(data, r.FormValue("backupPassword"), a.AppKey, uploadKey)
 	switch {
+	case err == nil:
+		return data, true
 	case errors.Is(err, backup.ErrNeedsKey):
 		writeRefusal(w, http.StatusBadRequest, "restore.appKeyMissing", err.Error(), nil)
-		return nil, false
 	case errors.Is(err, backup.ErrWrongKey):
 		writeRefusal(w, http.StatusBadRequest, "restore.appKeyWrong", err.Error(), nil)
-		return nil, false
+	case errors.Is(err, backup.ErrLocked):
+		writeRefusal(w, http.StatusBadRequest, "restore.backupLocked", err.Error(), nil)
+	case errors.Is(err, backup.ErrLockPassword):
+		writeRefusal(w, http.StatusBadRequest, "restore.backupPasswordWrong", err.Error(), nil)
+	default:
+		http.Error(w, err.Error(), http.StatusBadRequest)
 	}
-	return data, true
+	return nil, false
 }
 
 // checkUpload validates an upload as a restore would take it, and answers the
 // request itself when it cannot.
 func checkUpload(w http.ResponseWriter, a *app.App, data []byte) (backup.Report, bool) {
-	live, err := a.Store.SignInHasPassword()
+	live, err := a.RestoreLive()
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return backup.Report{}, false
 	}
-	report, err := backup.Check(data, buildinfo.Version, a.AppKey, live)
+	report, err := backup.Check(data, buildinfo.Version, live)
 	return report, refuseStage(w, err)
 }
 

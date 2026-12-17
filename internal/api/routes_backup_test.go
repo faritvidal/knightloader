@@ -12,6 +12,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -47,78 +48,30 @@ func openBackupServer(t *testing.T) (*app.App, *httptest.Server) {
 	return a, srv
 }
 
-// TestDownloadBackupIsARestorableArchive is the route end to end: what a GET
-// produces has to be what internal/backup.Stage accepts, carrying the three
-// entries a restore needs and naming a task that was in the store at the time.
+// TestDownloadBackupIsARestorableArchive is the route end to end: what a POST
+// produces opens to what internal/backup.Stage accepts, carrying the three
+// entries a restore needs and the real secrets.
 func TestDownloadBackupIsARestorableArchive(t *testing.T) {
 	t.Parallel()
 	a, srv := backupServer(t)
 	if err := a.Store.Save(&core.Task{ID: "t1", Name: "file.bin", CreatedAt: time.Now()}); err != nil {
 		t.Fatal(err)
 	}
+	withRouterPassword(t, a)
 
-	resp, err := http.Get(srv.URL + "/api/system/backup")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		t.Fatalf("GET backup = %d", resp.StatusCode)
-	}
-	if ct := resp.Header.Get("Content-Type"); ct != "application/zip" {
-		t.Errorf("Content-Type = %q, want application/zip", ct)
-	}
-	if resp.Header.Get("X-Content-Type-Options") != "nosniff" {
-		t.Error("missing X-Content-Type-Options: nosniff")
-	}
-	if cd := resp.Header.Get("Content-Disposition"); cd == "" || !bytes.Contains([]byte(cd), []byte("attachment")) {
+	resp, raw := downloadArchive(t, srv.URL)
+	if cd := resp.Header.Get("Content-Disposition"); !strings.HasPrefix(cd, "attachment") {
 		t.Errorf("Content-Disposition = %q, want an attachment", cd)
 	}
-
-	raw, err := io.ReadAll(resp.Body)
-	if err != nil {
-		t.Fatal(err)
-	}
-	zr, err := zip.NewReader(bytes.NewReader(raw), int64(len(raw)))
-	if err != nil {
-		t.Fatalf("the response body is not a valid zip: %v", err)
-	}
-	names := map[string]bool{}
-	for _, f := range zr.File {
-		names[f.Name] = true
-	}
 	for _, want := range []string{"manifest.json", "settings.json", "knightloader.db"} {
-		if !names[want] {
+		if archiveEntry(t, raw, want) == nil {
 			t.Errorf("archive is missing %s", want)
 		}
 	}
 
-	// An unredacted backup: a restored settings.json carries the real secret,
-	// not the placeholder GET /api/settings would show a browser.
-	s := a.Settings.Get()
-	s.Reconnect.Password = "correct-router-password"
-	if _, err := a.ApplySettings(s); err != nil {
-		t.Fatal(err)
-	}
-	resp2, err := http.Get(srv.URL + "/api/system/backup")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer resp2.Body.Close()
-	raw2, _ := io.ReadAll(resp2.Body)
-	zr2, err := zip.NewReader(bytes.NewReader(raw2), int64(len(raw2)))
-	if err != nil {
-		t.Fatal(err)
-	}
-	f, err := zr2.Open("settings.json")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer f.Close()
-	settingsBytes, err := io.ReadAll(f)
-	if err != nil {
-		t.Fatal(err)
-	}
+	// Unredacted: a restored settings.json carries the real secret, not the
+	// placeholder GET /api/settings would show a browser.
+	settingsBytes := archiveEntry(t, raw, "settings.json")
 	if !bytes.Contains(settingsBytes, []byte("correct-router-password")) {
 		t.Error("the backup does not carry the real router password; a restore from it could not put it back")
 	}
@@ -139,15 +92,7 @@ func TestUploadRestoreStagesAValidBackup(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	resp, err := http.Get(srv.URL + "/api/system/backup")
-	if err != nil {
-		t.Fatal(err)
-	}
-	archive, err := io.ReadAll(resp.Body)
-	resp.Body.Close()
-	if err != nil {
-		t.Fatal(err)
-	}
+	_, archive := downloadArchive(t, srv.URL)
 
 	code, body := postRestore(t, srv.URL+"/api/system/restore", archive, map[string]string{"password": backupPassword})
 	if code != http.StatusAccepted {
@@ -188,15 +133,7 @@ func TestUploadRestoreStagesAValidBackup(t *testing.T) {
 func TestUploadRestoreTriggersRequestExit(t *testing.T) {
 	t.Parallel()
 	a, srv := backupServer(t)
-	resp, err := http.Get(srv.URL + "/api/system/backup")
-	if err != nil {
-		t.Fatal(err)
-	}
-	archive, err := io.ReadAll(resp.Body)
-	resp.Body.Close()
-	if err != nil {
-		t.Fatal(err)
-	}
+	_, archive := downloadArchive(t, srv.URL)
 
 	var restartCalled bool
 	a.RequestExit = func(restart bool) bool { restartCalled = restart; return true }

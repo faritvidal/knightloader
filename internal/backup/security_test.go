@@ -34,7 +34,7 @@ func TestABackupWithoutAPasswordKeepsTheLiveOne(t *testing.T) {
 				archive = rebuildWithout(t, archive, auth.FileName)
 			}
 			target, _ := liveInstance(t, "target-key", "target-password")
-			report, err := Check(archive, "v1.2.3", nil, true)
+			report, err := Check(archive, "v1.2.3", Live{Password: true})
 			if err != nil || report.Login != LoginKept {
 				t.Errorf("Check = %+v, %v; want the login kept", report, err)
 			}
@@ -64,7 +64,7 @@ func TestCheckSaysWhatBecomesOfTheLogin(t *testing.T) {
 		"no password, over none":             {without, false, LoginNone},
 	} {
 		t.Run(name, func(t *testing.T) {
-			report, err := Check(archiveOfInstance(t, c.source), "v1.2.3", nil, c.livePassword)
+			report, err := Check(archiveOfInstance(t, c.source), "v1.2.3", Live{Password: c.livePassword})
 			if err != nil || report.Login != c.want {
 				t.Errorf("Check = %+v, %v; want login %s", report, err, c.want)
 			}
@@ -81,11 +81,11 @@ func TestCheckWarnsWhenTheRestoreLeavesNoPassword(t *testing.T) {
 	manifest.KeyID = "another-key"
 	archive := withManifest(t, archiveOfInstance(t, source), manifest)
 	archive = rebuildWith(t, archive, auth.FileName, []byte(`{"hash":"argon2id$19456$2$1$c2FsdA$c3Vt","key":"00"}`))
-	report, err := Check(archive, "v1.2.3", nil, false)
+	report, err := Check(archive, "v1.2.3", Live{})
 	if err != nil || report.Login != LoginNone {
 		t.Errorf("Check = %+v, %v; want login none", report, err)
 	}
-	if report, _ := Check(archive, "v1.2.3", nil, true); report.Login != LoginKept {
+	if report, _ := Check(archive, "v1.2.3", Live{Password: true}); report.Login != LoginKept {
 		t.Errorf("over an instance with a password Check = %+v; want login kept", report)
 	}
 }

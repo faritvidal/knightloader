@@ -103,8 +103,10 @@ func TestAnImportIsRefusedWithAReasonAndChangesNothing(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	source.AppKey = key
-	sealed := readExport(t, source)
+	sealed, err := backup.Seal(key, readExport(t, source))
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	for _, c := range []struct {
 		name string

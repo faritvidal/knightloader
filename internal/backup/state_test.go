@@ -268,7 +268,7 @@ func TestCheckSaysWhetherTheBackupCameFromAPairedInstance(t *testing.T) {
 			if c.group != "" {
 				archive = rebuildWith(t, appendEntry(t, plain, "group.json"), "group.json", []byte(c.group))
 			}
-			report, err := Check(archive, "v1.2.3", nil, false)
+			report, err := Check(archive, "v1.2.3", Live{})
 			if err != nil || report.Paired != c.paired {
 				t.Errorf("Check = %+v, %v; want paired %v", report, err, c.paired)
 			}

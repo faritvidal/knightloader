@@ -1,17 +1,24 @@
 package api
 
 import (
+	"archive/zip"
 	"bytes"
 	"encoding/json"
 	"io"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/junkerderprovinz/knightloader/internal/access"
+	"github.com/junkerderprovinz/knightloader/internal/app"
 	"github.com/junkerderprovinz/knightloader/internal/appkey"
+	"github.com/junkerderprovinz/knightloader/internal/backup"
 )
+
+// lockPassword is the password the tests lock a downloaded backup with.
+const lockPassword = "a-backup-password"
 
 func newAppKey(t *testing.T) *appkey.Key {
 	t.Helper()
@@ -22,9 +29,11 @@ func newAppKey(t *testing.T) *appkey.Key {
 	return k
 }
 
-func downloadArchive(t *testing.T, base string) (*http.Response, []byte) {
+// postBackup asks for a backup with the JSON body given.
+func postBackup(t *testing.T, base string, body map[string]string) (*http.Response, []byte) {
 	t.Helper()
-	resp, err := http.Get(base + "/api/system/backup")
+	payload, _ := json.Marshal(body)
+	resp, err := http.Post(base+"/api/system/backup", "application/json", bytes.NewReader(payload))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -33,41 +42,204 @@ func downloadArchive(t *testing.T, base string) (*http.Response, []byte) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	return resp, raw
+}
+
+// downloadLocked downloads a backup locked with password, or one without the
+// secrets when password is empty, as it arrives. The login password of
+// backupServer goes along, as the web's password question would send it.
+func downloadLocked(t *testing.T, base, password string) (*http.Response, []byte) {
+	t.Helper()
+	resp, raw := postBackup(t, base, map[string]string{"password": password, "loginPassword": backupPassword})
 	if resp.StatusCode != http.StatusOK {
-		t.Fatalf("GET backup = %d: %s", resp.StatusCode, raw)
+		t.Fatalf("POST backup = %d: %s", resp.StatusCode, raw)
 	}
 	return resp, raw
 }
 
-func TestWithAnAppKeyTheBackupIsSealedAndRestoresWithIt(t *testing.T) {
-	t.Parallel()
-	a, srv := backupServer(t)
-	a.AppKey = newAppKey(t)
+// downloadArchive downloads a backup with every secret in it and opens it,
+// which leaves the plain archive older builds wrote.
+func downloadArchive(t *testing.T, base string) (*http.Response, []byte) {
+	t.Helper()
+	resp, raw := downloadLocked(t, base, lockPassword)
+	archive, err := backup.Open(raw, lockPassword)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return resp, archive
+}
+
+func archiveEntry(t *testing.T, archive []byte, name string) []byte {
+	t.Helper()
+	zr, err := zip.NewReader(bytes.NewReader(archive), int64(len(archive)))
+	if err != nil {
+		t.Fatalf("not a zip: %v", err)
+	}
+	f, err := zr.Open(name)
+	if err != nil {
+		return nil
+	}
+	defer f.Close()
+	data, err := io.ReadAll(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return data
+}
+
+func withRouterPassword(t *testing.T, a *app.App) {
+	t.Helper()
 	s := a.Settings.Get()
 	s.Reconnect.Password = "correct-router-password"
 	if _, err := a.ApplySettings(s); err != nil {
 		t.Fatal(err)
 	}
+}
 
-	resp, archive := downloadArchive(t, srv.URL)
-	if bytes.HasPrefix(archive, []byte("PK")) || bytes.Contains(archive, []byte("correct-router-password")) {
-		t.Fatal("with an app key the backup is still a readable zip")
+func TestADownloadWithAPasswordIsLockedAndRestoresOnlyWithIt(t *testing.T) {
+	t.Parallel()
+	a, srv := backupServer(t)
+	withRouterPassword(t, a)
+
+	resp, locked := downloadLocked(t, srv.URL, lockPassword)
+	if !backup.IsLocked(locked) || bytes.Contains(locked, []byte("correct-router-password")) {
+		t.Fatal("a backup downloaded with a password is readable without it")
 	}
-	if cd := resp.Header.Get("Content-Disposition"); !strings.Contains(cd, ".zip.sealed") {
-		t.Errorf("Content-Disposition = %q, want a .zip.sealed name", cd)
+	if cd := resp.Header.Get("Content-Disposition"); !strings.HasSuffix(cd, `-locked.age"`) {
+		t.Errorf("Content-Disposition = %q, want a -locked.age name", cd)
+	}
+	if ct := resp.Header.Get("Content-Type"); ct != "application/octet-stream" || resp.Header.Get("X-Content-Type-Options") != "nosniff" {
+		t.Errorf("Content-Type = %q with nosniff %q", ct, resp.Header.Get("X-Content-Type-Options"))
 	}
 
-	code, body := postRestore(t, srv.URL+"/api/system/restore", archive, map[string]string{"password": backupPassword})
-	if code != http.StatusAccepted {
-		t.Fatalf("restoring the sealed backup with its own key = %d: %s", code, body)
+	for password, want := range map[string]string{"": "restore.backupLocked", "not-it": "restore.backupPasswordWrong"} {
+		for _, route := range []string{"/api/system/restore/check", "/api/system/restore"} {
+			status, body := postRestore(t, srv.URL+route, locked, map[string]string{"backupPassword": password, "password": backupPassword})
+			if status != http.StatusBadRequest || refusalCode(body) != want {
+				t.Errorf("%s with backup password %q = %d %s, want 400 %s", route, password, status, body, want)
+			}
+		}
+	}
+	status, body := postRestore(t, srv.URL+"/api/system/restore", locked, map[string]string{"backupPassword": lockPassword, "password": backupPassword})
+	if status != http.StatusAccepted {
+		t.Fatalf("restoring with the backup password = %d: %s", status, body)
+	}
+}
+
+func TestADownloadWithoutAPasswordLeavesTheSecretsOut(t *testing.T) {
+	t.Parallel()
+	a, srv := backupServer(t)
+	withRouterPassword(t, a)
+
+	resp, archive := downloadLocked(t, srv.URL, "")
+	if cd := resp.Header.Get("Content-Disposition"); !strings.HasSuffix(cd, `-without-passwords.zip"`) {
+		t.Errorf("Content-Disposition = %q, want a -without-passwords.zip name", cd)
+	}
+	if ct := resp.Header.Get("Content-Type"); ct != "application/zip" {
+		t.Errorf("Content-Type = %q, want application/zip", ct)
+	}
+	if bytes.Contains(archiveEntry(t, archive, "settings.json"), []byte("correct-router-password")) {
+		t.Error("a backup without a password carries the router password")
+	}
+	for _, name := range backup.SecretFiles {
+		if archiveEntry(t, archive, name) != nil {
+			t.Errorf("a backup without a password carries %s", name)
+		}
+	}
+
+	status, body := postMultipartFile(t, srv.URL+"/api/system/restore/check", "file", "backup.zip", archive)
+	var report backup.Report
+	if err := json.Unmarshal(body, &report); status != http.StatusOK || err != nil {
+		t.Fatalf("check = %d %s", status, body)
+	}
+	if !report.WithoutSecrets || len(report.ReEnter) != 0 {
+		t.Errorf("checked on its own instance = %+v, want without secrets and nothing to enter again", report)
+	}
+
+	_, fresh := backupServer(t)
+	_, body = postMultipartFile(t, fresh.URL+"/api/system/restore/check", "file", "backup.zip", archive)
+	if err := json.Unmarshal(body, &report); err != nil || !slices.Contains(report.ReEnter, "router") {
+		t.Errorf("checked on another instance = %s, want the router to enter again", body)
+	}
+}
+
+// Every stored password leaves only for a sign-in from moments ago, as a
+// restore does, since a session on a screen nobody watches or a token could
+// otherwise pick a password of its own and take them all.
+func TestALockedBackupWantsTheLoginPasswordTypedAgain(t *testing.T) {
+	t.Parallel()
+	_, srv := backupServer(t)
+	for login, want := range map[string]string{"": "signInAgain", "not-it": "passwordWrong"} {
+		resp, body := postBackup(t, srv.URL, map[string]string{"password": lockPassword, "loginPassword": login})
+		if resp.StatusCode != http.StatusForbidden || !bytes.Contains(body, []byte(want)) {
+			t.Errorf("a locked download with login password %q = %d %.120s, want 403 %s", login, resp.StatusCode, body, want)
+		}
+		code, _, raw := sendJSON(t, http.DefaultClient, http.MethodPut, srv.URL+"/api/system/backup-password",
+			map[string]string{"password": lockPassword, "loginPassword": login})
+		if code != http.StatusForbidden || !bytes.Contains(raw, []byte(want)) {
+			t.Errorf("setting the backup password with login password %q = %d %.120s, want 403 %s", login, code, raw, want)
+		}
+	}
+	if resp, body := postBackup(t, srv.URL, map[string]string{"password": ""}); resp.StatusCode != http.StatusOK {
+		t.Errorf("a download without the stored passwords = %d %.120s, want 200", resp.StatusCode, body)
+	}
+	if code, _, raw := sendJSON(t, http.DefaultClient, http.MethodPut, srv.URL+"/api/system/backup-password", map[string]string{"password": ""}); code != http.StatusOK {
+		t.Errorf("removing the backup password = %d %.120s, want 200", code, raw)
+	}
+}
+
+func TestTheBackupDownloadTakesNoPasswordInTheAddress(t *testing.T) {
+	t.Parallel()
+	_, srv := backupServer(t)
+	resp, err := http.Get(srv.URL + "/api/system/backup?password=" + lockPassword)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode < 400 {
+		t.Errorf("GET backup = %d, want a refusal", resp.StatusCode)
+	}
+}
+
+func TestTheBackupPasswordIsShownOnlyAsSet(t *testing.T) {
+	t.Parallel()
+	a, srv := backupServer(t)
+	put := func(password string) app.AutoBackupState {
+		t.Helper()
+		code, _, body := sendJSON(t, http.DefaultClient, http.MethodPut, srv.URL+"/api/system/backup-password",
+			map[string]string{"password": password, "loginPassword": backupPassword})
+		if code != http.StatusOK {
+			t.Fatalf("PUT backup-password = %d %s", code, body)
+		}
+		if password != "" && bytes.Contains(body, []byte(password)) {
+			t.Fatal("the answer carries the backup password")
+		}
+		var st app.AutoBackupState
+		if err := json.Unmarshal(body, &st); err != nil {
+			t.Fatal(err)
+		}
+		return st
+	}
+	if st := put(lockPassword); !st.Locked || !a.BackupLock.On() {
+		t.Fatal("a backup password set is not shown as locked")
+	}
+	if a.AutoBackupState().Locked != true {
+		t.Error("GET backups does not say the backups are locked")
+	}
+	if st := put(""); st.Locked || a.BackupLock.On() {
+		t.Fatal("removing the backup password left it set")
 	}
 }
 
 func TestASealedBackupIsRefusedWithoutItsKey(t *testing.T) {
 	t.Parallel()
-	a, srv := backupServer(t)
-	a.AppKey = newAppKey(t)
+	_, srv := backupServer(t)
+	key := newAppKey(t)
 	_, archive := downloadArchive(t, srv.URL)
+	sealed, err := backup.Seal(key, archive)
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	for _, tc := range []struct {
 		name string
@@ -79,7 +251,7 @@ func TestASealedBackupIsRefusedWithoutItsKey(t *testing.T) {
 	} {
 		b, other := backupServer(t)
 		b.AppKey = tc.key
-		status, body := postMultipartFile(t, other.URL+"/api/system/restore", "file", "backup.zip.sealed", archive)
+		status, body := postMultipartFile(t, other.URL+"/api/system/restore", "file", "backup.zip.sealed", sealed)
 		var refusal struct {
 			Code  string `json:"code"`
 			Error string `json:"error"`
@@ -92,14 +264,11 @@ func TestASealedBackupIsRefusedWithoutItsKey(t *testing.T) {
 			t.Errorf("%s: the refusal %q does not say which key is needed", tc.name, refusal.Error)
 		}
 	}
-}
 
-func TestWithoutAnAppKeyTheBackupStaysAZip(t *testing.T) {
-	t.Parallel()
-	_, srv := backupServer(t)
-	resp, archive := downloadArchive(t, srv.URL)
-	if !bytes.HasPrefix(archive, []byte("PK")) || resp.Header.Get("Content-Type") != "application/zip" {
-		t.Fatal("without an app key the backup is no longer the plain zip it was")
+	b, same := backupServer(t)
+	b.AppKey = key
+	if status, body := postRestore(t, same.URL+"/api/system/restore", sealed, map[string]string{"password": backupPassword}); status != http.StatusAccepted {
+		t.Errorf("restoring a sealed backup with its own key = %d %s", status, body)
 	}
 }
 
@@ -142,20 +311,24 @@ func TestTheSecurityPageSaysWhetherAnAppKeyIsSet(t *testing.T) {
 
 func TestASealedBackupRestoresElsewhereWithItsKeyGiven(t *testing.T) {
 	t.Parallel()
-	a, srv := backupServer(t)
-	a.AppKey = newAppKey(t)
+	_, srv := backupServer(t)
+	key := newAppKey(t)
 	_, archive := downloadArchive(t, srv.URL)
+	sealed, err := backup.Seal(key, archive)
+	if err != nil {
+		t.Fatal(err)
+	}
 
-	for name, key := range map[string]*appkey.Key{"another key": newAppKey(t), "no key": nil} {
-		b, other := backupServer(t)
-		b.AppKey = key
-		if status, body := postRestore(t, other.URL+"/api/system/restore", archive, map[string]string{"appKey": a.AppKey.Hex(), "password": backupPassword}); status != http.StatusAccepted {
+	for name, other := range map[string]*appkey.Key{"another key": newAppKey(t), "no key": nil} {
+		b, srv := backupServer(t)
+		b.AppKey = other
+		if status, body := postRestore(t, srv.URL+"/api/system/restore", sealed, map[string]string{"appKey": key.Hex(), "password": backupPassword}); status != http.StatusAccepted {
 			t.Errorf("%s: restore with the source's key = %d %s", name, status, body)
 		}
 	}
 
 	_, other := backupServer(t)
-	status, body := postRestore(t, other.URL+"/api/system/restore", archive, map[string]string{"appKey": "not a key"})
+	status, body := postRestore(t, other.URL+"/api/system/restore", sealed, map[string]string{"appKey": "not a key"})
 	if status != http.StatusBadRequest || !strings.Contains(string(body), "restore.appKeyInvalid") {
 		t.Errorf("a key that does not parse = %d %s, want restore.appKeyInvalid", status, body)
 	}
