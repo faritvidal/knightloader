@@ -1,4 +1,5 @@
 import { FieldGroup, IconBadge, NumberInput, TextInput, ToggleRow, useTooltip } from '../../../components/ui';
+import { RunStrip } from '../../../components/RunStrip';
 import { Tabs } from '../../../components/Tabs';
 import { IconTrash } from '../../../lib/icons';
 import { useT } from '../../../lib/i18n';
@@ -21,8 +22,8 @@ import { TargetHealth } from './TargetHealth';
 import { TargetProbe } from './TargetProbe';
 
 /**
- * TargetRow shows one channel as its name, kind and host, and everything about
- * it in the window the row opens.
+ * TargetRow shows one channel as its name, kind and host with its last
+ * messages at the end, and everything about it in the window the row opens.
  */
 export function TargetRow({
   row,
@@ -76,15 +77,20 @@ export function TargetRow({
             </span>
           )}
         </button>
-        <IconBadge
-          icon={<IconTrash width={16} height={16} />}
-          hue={index}
-          title={t('settings.eventTargets.remove')}
-          aria-label={t('settings.eventTargets.remove')}
-          // No blur, so no commit happens in front of the removal.
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={onRemove}
-        />
+        <span className="flex shrink-0 items-center gap-1.5">
+          <span className="me-2.5 hidden sm:flex">
+            <RunStrip recent={status?.recent ?? []} />
+          </span>
+          <IconBadge
+            icon={<IconTrash width={16} height={16} />}
+            hue={index}
+            title={t('settings.eventTargets.remove')}
+            aria-label={t('settings.eventTargets.remove')}
+            // No blur, so no commit happens in front of the removal.
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={onRemove}
+          />
+        </span>
       </div>
       <RowRefusal field={`notifyChannels.${index}`} />
 

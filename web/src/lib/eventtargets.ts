@@ -53,6 +53,13 @@ export interface Channel {
   healthchecks?: { url?: string; byKey?: Record<string, string> };
 }
 
+/** How one message to a channel went. Waiting is one still being sent, its retries included. */
+export interface Delivery {
+  /** RFC3339: when it was settled, or when it was started while it waits. */
+  at: string;
+  outcome: 'delivered' | 'failed' | 'waiting';
+}
+
 /** GET /api/eventtargets: the configured channels joined onto live health. */
 export interface EventTargetStatus {
   id: string;
@@ -70,6 +77,8 @@ export interface EventTargetStatus {
   attempts: number;
   sent: number;
   dropped: number;
+  /** The last ten messages, newest first. */
+  recent: Delivery[];
 }
 
 /** POST /api/eventtargets/test, answered with 200 even when the far end refused. */

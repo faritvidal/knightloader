@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { BrandPicker } from '../../components/BrandPicker';
+import { RunLegend } from '../../components/RunStrip';
 import { catalogBrands } from '../../components/CatalogTiles';
 import { Button, EmptyState, Modal } from '../../components/ui';
 import { NOTIFY_PROVIDERS } from '../../lib/catalogs/notifyProviders';
@@ -143,6 +144,11 @@ export function EventTargetsCard({ hue }: { hue: number }) {
               />
             ))}
           </ul>
+        )}
+        {rows.length > 0 && (
+          <div className="hidden border-t border-stone-border/60 pt-3 sm:block">
+            <RunLegend />
+          </div>
         )}
       </div>
       {picking && (
