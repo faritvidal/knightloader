@@ -60,8 +60,7 @@ password is hashed with Argon2id and peppered with the key. The session key,
 the second factor and its recovery codes, the key that seals the stored
 accounts, every password, token and command line in `settings.json`, and the
 archive and download passwords stored with each download are sealed with it,
-and so are the backups: the one you download from Settings and the ones
-written on a schedule. Somebody who
+and so is the backup password of the automatic backups. Somebody who
 copies the appdata folder, through a backup plugin for instance, gets nothing
 they can use.
 
@@ -87,11 +86,18 @@ the next time you sign in. Without the variable everything works as before. On
 the Security page the info bubble beside **Encryption key** says what the key does and
 how to add one.
 
-A sealed backup ends in `.zip.sealed`. On an instance with another key or none,
-enter the key of the instance that made it with the upload; everything in it
-is then sealed again with the key of the instance it lands on. Backups made
-before the key still restore. A backup without a key holds every password
-readable.
+Backups do not depend on the key. A backup carries the stored passwords only
+locked with a password of its own, the one typed for a download or the backup
+password of the automatic backups, so it restores on an instance with any key
+or none. That backup password is kept in `backup-lock.json` in the data
+folder, sealed with the key. Without a key it is stored as it is, readable
+only by the account KnightLoader runs as, like every other secret in the
+folder then, and it never goes into a backup.
+
+Older backups sealed with the key end in `.zip.sealed`. On an instance with
+another key or none, enter the key of the instance that made it with the
+upload. Everything in it is then sealed again with the key of the instance it
+lands on. Older backups made without a key hold every password readable.
 
 ### Behind a reverse proxy
 
@@ -278,7 +284,7 @@ On Linux the window needs WebKitGTK: `libwebkit2gtk-4.1-0`. The
 The desktop app makes its own [encryption key](#encryption-key) at the first start and keeps
 it in the operating system's credential store (Windows Credential Manager, the
 macOS Keychain, the Secret Service on Linux) as `app-key` under `KnightLoader`.
-Its data folder and its backups then open only with that key. To move them to
+Its data folder then opens only with that key. To move them to
 another computer, copy the value and, before KnightLoader first starts there,
 store it under the same name or set it as `KL_APP_KEY`. Without a usable
 credential store the app runs without a key, as before.
@@ -290,10 +296,10 @@ password instead of in the credential store. The key is then wrapped in
 `master-key.json` in the data folder: Argon2id with 64 MiB, three passes and
 four lanes turns the password into a key, and AES-256-GCM seals the app key
 with it. The app asks for the password at every start, and without it the
-stored logins, API keys, tokens, cookies, VPN logins and the backups it makes
-from then on stay sealed. A forgotten master password cannot be recovered, so
-those are gone with it. Backups made before the app had a key hold the logins
-in readable form. Make a new one and delete them.
+stored logins, API keys, tokens, cookies and VPN logins stay sealed. A
+forgotten master password cannot be recovered, so those are gone with it.
+Older backups made before the app had a key hold the logins in readable form.
+Make a new one and delete them.
 
 Downloaded files, the download list and history in the database, and the log
 files are not encrypted, and neither are the files the window's web view keeps.
