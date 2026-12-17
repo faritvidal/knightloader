@@ -333,3 +333,17 @@ func TestASealedBackupRestoresElsewhereWithItsKeyGiven(t *testing.T) {
 		t.Errorf("a key that does not parse = %d %s, want restore.appKeyInvalid", status, body)
 	}
 }
+
+// Without a login password there is nothing to type again, so a locked
+// download and the backup password go through as they are.
+func TestALockedBackupAsksNothingMoreWithoutALoginPassword(t *testing.T) {
+	t.Parallel()
+	_, srv := openBackupServer(t)
+	if resp, body := postBackup(t, srv.URL, map[string]string{"password": lockPassword}); resp.StatusCode != http.StatusOK {
+		t.Errorf("a locked download without a login password = %d %.120s, want 200", resp.StatusCode, body)
+	}
+	code, _, raw := sendJSON(t, http.DefaultClient, http.MethodPut, srv.URL+"/api/system/backup-password", map[string]string{"password": lockPassword})
+	if code != http.StatusOK {
+		t.Errorf("setting the backup password without a login password = %d %.120s, want 200", code, raw)
+	}
+}
