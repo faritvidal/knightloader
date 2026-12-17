@@ -66,7 +66,7 @@ expect('a file locked by age in Go opens with its password', text(await age.open
 await refusal('a wrong password is refused as one', () => age.openAge(fixture, 'tilting at giants'), age.WrongPassword);
 
 const locked = await age.lockAge(bytes('the keys of the group'), 'swordfish', random);
-expect('the app locks at work factor 18, as age does', /^-> scrypt [A-Za-z0-9+/]{22} 18$/m.test(text(locked.slice(0, 80))), true);
+expect('the app locks at work factor 16, as ArrowLoop and BombVault do', /^-> scrypt [A-Za-z0-9+/]{22} 16$/m.test(text(locked.slice(0, 80))), true);
 expect('what the app locks opens again', text(await age.openAge(locked, 'swordfish')), 'the keys of the group');
 
 const quick = await age.lockAge(bytes('a short text'), 'swordfish', random, QUICK);

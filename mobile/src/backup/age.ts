@@ -15,9 +15,9 @@ const VERSION = 'age-encryption.org/v1';
 const CHUNK = 64 * 1024;
 const TAG = 16;
 
-/** WORK_FACTOR is what the app locks at, age's own default. Each step doubles
- *  the time and the memory scrypt takes, 256 MiB at 18. */
-export const WORK_FACTOR = 18;
+/** WORK_FACTOR is what the app locks at, the same as ArrowLoop and BombVault.
+ *  Each step doubles the time and the memory scrypt takes, 64 MiB at 16. */
+export const WORK_FACTOR = 16;
 
 /** MAX_WORK_FACTOR is the most a file may ask for. A file names its own cost,
  *  and one asking for more could hold the phone for gigabytes. */
