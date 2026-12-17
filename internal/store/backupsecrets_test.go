@@ -111,3 +111,42 @@ func TestARestoreKeepsTheTaskPasswordsTheInstanceHas(t *testing.T) {
 		t.Errorf("a task the instance never had got %q", got["c"].Password)
 	}
 }
+
+func TestASnapshotWithoutSecretsKeepsTheLinksButNotTheirLogins(t *testing.T) {
+	dir := t.TempDir()
+	live := openAt(t, filepath.Join(dir, "live.db"), newKey(t))
+	defer live.Close()
+	const login = "https://member:link-login-secret@host.example/file.bin?tp=tracker-passkey"
+	task := &core.Task{ID: "a", URL: login, Name: login, Source: login, Status: core.StatusDone, CreatedAt: time.Now()}
+	if err := live.Save(task); err != nil {
+		t.Fatal(err)
+	}
+	snapshot := filepath.Join(dir, "snapshot.db")
+	if err := live.BackupTo(snapshot); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := StripSecretsIn(snapshot); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(snapshot)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if bytes.Contains(raw, []byte("link-login-secret")) {
+		t.Error("the snapshot still holds the login of a link")
+	}
+	stripped := openAt(t, snapshot, nil)
+	defer stripped.Close()
+	got, err := stripped.All()
+	if err != nil || len(got) != 1 {
+		t.Fatalf("the snapshot has %d tasks, %v", len(got), err)
+	}
+	const want = "https://host.example/file.bin?tp=tracker-passkey"
+	if got[0].URL != want || got[0].Source != want || got[0].Name != want {
+		t.Errorf("the task reads %q, %q, %q, want %q for each", got[0].URL, got[0].Source, got[0].Name, want)
+	}
+	if history, err := stripped.History(10); err != nil || len(history) != 1 || history[0].URL != want {
+		t.Errorf("the history reads %+v, %v, want one entry at %q", history, err, want)
+	}
+}
