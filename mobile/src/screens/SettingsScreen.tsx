@@ -457,7 +457,7 @@ export default function SettingsScreen({
   }, [relayCopied]);
 
   return (
-    <MovingScroll style={{ backgroundColor: c.bg }} contentContainerStyle={styles.container}>
+    <MovingScroll style={{ backgroundColor: c.bg }} contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
       <View style={[styles.topBar, { paddingTop: top }]}>
         {/* A square badge, the one the overview's top bar uses, rather than a
             bare chevron: a single glyph makes the touchable about 12 by 22

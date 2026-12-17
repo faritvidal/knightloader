@@ -369,6 +369,7 @@ export default function ConnectionsScreen({
       </View>
 
       <MovingList
+        keyboardShouldPersistTaps="handled"
         data={connections}
         /* The rows read `stats` and `why`, two pieces of state the
            list knows nothing about, while `connections` is set once and never
