@@ -987,7 +987,7 @@ export const sr: Dict = {
   'backup.confirm': 'Заменити све инстанце и сва подешавања садржајем датотеке {file}? Тренутна подешавања тада нестају и враћају се само ако имаш њихову копију.',
   'backup.password': 'Лозинка',
   'backup.passwordRepeat': 'Понови лозинку',
-  'backup.passwordHint': 'Sa lozinkom sve ide u datoteku šifrovano, uključujući lozinke i pristupne podatke. Bez nje samo tvoja podešavanja.',
+  'backup.passwordHint': 'Са лозинком све иде у датотеку шифровано, укључујући лозинке и приступне податке. Без ње само твоја подешавања.',
   'backup.passwordMismatch': 'Лозинке се не поклапају.',
   'backup.locked': 'Ова резервна копија има лозинку. Унеси је и твоје инстанце се враћају заједно са подешавањима.',
   'backup.wrongPassword': 'Та лозинка не отвара ову резервну копију.',
