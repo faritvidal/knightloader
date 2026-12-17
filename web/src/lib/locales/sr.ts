@@ -1993,7 +1993,7 @@ export const sr: Dict = {
   'settings.system.restoreNewerSchema': 'База података у овој резервној копији потиче из новије верзије KnightLoader-а. Прво ажурирај ову инстанцу, па поново врати.',
   'settings.system.restoreStaged': '{status}',
   'settings.system.backupPassword': 'Лозинка',
-  'settings.system.backupPasswordHint': 'Sa lozinkom sve ide u datoteku šifrovano, uključujući lozinke i pristupne podatke. Bez nje samo tvoja podešavanja.',
+  'settings.system.backupPasswordHint': 'Са лозинком све иде у датотеку шифровано, укључујући лозинке и приступне податке. Без ње само твоја подешавања.',
   'settings.system.backupPasswordAgain': 'Понови лозинку',
   'settings.system.backupPasswordMismatch': 'Лозинке се не поклапају. Унеси, молим те, исту лозинку два пута.',
   'settings.system.backupDownload': 'Преузми',

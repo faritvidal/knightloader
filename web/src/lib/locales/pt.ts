@@ -1985,7 +1985,7 @@ export const pt: Dict = {
   'settings.system.restoreNewerSchema': 'A base de dados deste backup vem de uma versão mais recente do KnightLoader. Atualize primeiro esta instância e volte a restaurar.',
   'settings.system.restoreStaged': '{status}',
   'settings.system.backupPassword': 'Palavra-passe',
-  'settings.system.backupPasswordHint': 'Com senha, tudo vai para o arquivo criptografado, incluindo senhas e credenciais. Sem ela, só as suas configurações.',
+  'settings.system.backupPasswordHint': 'Com palavra-passe, tudo vai cifrado para o ficheiro, incluindo palavras-passe e dados de acesso. Sem palavra-passe, só as tuas definições.',
   'settings.system.backupPasswordAgain': 'Repetir a palavra-passe',
   'settings.system.backupPasswordMismatch': 'As duas palavras-passe não coincidem. Escreve a mesma duas vezes, por favor.',
   'settings.system.backupDownload': 'Transferir',
