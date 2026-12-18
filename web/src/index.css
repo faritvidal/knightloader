@@ -4482,13 +4482,18 @@ div:has(> .kl-net-wide) {
    text colour for its brightest marks, and the settled green. The accent and
    green shades are their colour mixed toward black. The stone shade sinks
    toward the ground, since black on the light ramp turns a stripe into a heavy
-   band, and the brightest marks take the text colour, since the surface
+   band. On the dark ramps it sinks only a quarter of the way, since halfway
+   lands on a window's surface and the shaded half of a picture there
+   disappears. The brightest marks take the text colour, since the surface
    vanishes into the stone on the dark ramp. */
 .glim-art {
   --art-accent: color-mix(in oklab, var(--accent), var(--accent-ink));
   --art-accent-shade: color-mix(in oklab, var(--art-accent) 76%, black);
   --art-stone: var(--stone-surface3);
-  --art-stone-shade: color-mix(in oklab, var(--art-stone) 55%, var(--art-deep));
+  --art-stone-shade: light-dark(
+    color-mix(in oklab, var(--art-stone) 55%, var(--art-deep)),
+    color-mix(in oklab, var(--art-stone) 75%, var(--art-deep))
+  );
   --art-deep: var(--stone-ground);
   --art-detail: var(--stone-text-muted);
   --art-cut: var(--stone-text);
