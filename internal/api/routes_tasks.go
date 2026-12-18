@@ -217,6 +217,27 @@ func registerTasks(reg *Registry, a *app.App) {
 			a.Resume(r.PathValue("id"))
 			w.WriteHeader(http.StatusNoContent)
 		})
+	reg.Add(http.MethodPost, "/api/tasks/{id}/conflict", "answer a download waiting on a file of its name already in its folder: keep the existing file, the new download, or both",
+		func(w http.ResponseWriter, r *http.Request) {
+			var body struct {
+				Keep string `json:"keep"`
+			}
+			if !decodeJSON(w, r, &body) {
+				return
+			}
+			if err := a.ResolveConflict(r.PathValue("id"), body.Keep); err != nil {
+				status := http.StatusInternalServerError
+				switch {
+				case errors.Is(err, app.ErrUnknownAnswer):
+					status = http.StatusBadRequest
+				case errors.Is(err, app.ErrNoConflict), errors.Is(err, app.ErrConflictChanged):
+					status = http.StatusConflict
+				}
+				http.Error(w, err.Error(), status)
+				return
+			}
+			w.WriteHeader(http.StatusNoContent)
+		})
 	reg.Add(http.MethodGet, "/api/tasks/{id}/torrent-files", "the files of one torrent task, which of them it fetches and how many bytes of each are here; empty for a magnet whose file list has not arrived",
 		func(w http.ResponseWriter, r *http.Request) {
 			files, err := a.TorrentFiles(r.PathValue("id"))

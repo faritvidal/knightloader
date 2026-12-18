@@ -123,9 +123,9 @@ func TestARefusedDrawerSaysWhy(t *testing.T) {
 			wants: "neither an id nor a name",
 		},
 		{
-			name:  "a collision rule nothing can answer",
-			body:  `{"categories":[{"name":"Filme","collision":"ask"}]}`,
-			wants: "rename, skip or overwrite",
+			name:  "a collision rule this build does not know",
+			body:  `{"categories":[{"name":"Filme","collision":"prompt"}]}`,
+			wants: "rename, skip, overwrite or ask",
 		},
 		{
 			name:  "a folder nobody can locate",

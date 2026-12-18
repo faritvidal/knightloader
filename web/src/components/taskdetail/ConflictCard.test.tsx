@@ -1,0 +1,105 @@
+// @vitest-environment jsdom
+import { act } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+
+import type { FileConflict, Task } from '../../lib/api';
+import { I18nProvider } from '../../lib/i18n';
+import { en } from '../../lib/locales/en';
+import { ToastProvider } from '../../lib/toast';
+import { ConflictCard, newerSide } from './ConflictCard';
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+let root: Root;
+let host: HTMLDivElement;
+
+beforeEach(() => {
+  host = document.createElement('div');
+  document.body.append(host);
+  root = createRoot(host);
+});
+
+afterEach(() => {
+  act(() => root.unmount());
+  host.remove();
+  vi.unstubAllGlobals();
+});
+
+const waiting = {
+  id: 't1',
+  url: 'https://files.example/Handbuch.pdf',
+  name: 'Handbuch.pdf',
+  package: 'Handbuch',
+  resolver: 'direct',
+  status: 'queued',
+  waiting: 'conflict',
+  size: 19_100_000,
+  loaded: 0,
+  enabled: true,
+  createdAt: '2026-12-18T10:12:00Z',
+} as unknown as Task;
+
+const inTheWay: FileConflict = {
+  path: '/downloads/Handbuch.pdf',
+  size: 18_400_000,
+  modified: '2026-12-07T21:41:00Z',
+  bothName: 'Handbuch (2).pdf',
+};
+
+function show(task: Task, conflict: FileConflict) {
+  act(() =>
+    root.render(
+      <I18nProvider>
+        <ToastProvider>
+          <ConflictCard task={task} conflict={conflict} base="/api" />
+        </ToastProvider>
+      </I18nProvider>,
+    ),
+  );
+}
+
+const side = (which: 'existing' | 'incoming') => host.querySelector<HTMLElement>(`[data-side="${which}"]`)!;
+
+it('sets the file in the folder beside the new download, each with its own button', () => {
+  show(waiting, inTheWay);
+
+  expect(side('existing').textContent).toContain(en['conflict.existing']);
+  expect(side('existing').textContent).toContain('/downloads/');
+  expect(side('incoming').textContent).toContain(en['conflict.incoming']);
+  expect(side('incoming').textContent).toContain('files.example');
+  for (const s of [side('existing'), side('incoming')]) {
+    expect(s.querySelector('button')?.textContent).toContain(en['conflict.keepThis']);
+  }
+  expect(host.textContent).toContain('Handbuch (2).pdf');
+});
+
+it('lights the newer side and marks the sizes that differ', () => {
+  show(waiting, inTheWay);
+
+  expect(side('incoming').textContent).toContain(en['conflict.newer']);
+  expect(side('existing').textContent).not.toContain(en['conflict.newer']);
+  expect(side('existing').querySelectorAll('mark')).toHaveLength(2);
+});
+
+it('calls the file in the folder newer when it changed after the link was added', () => {
+  expect(newerSide(waiting, { ...inTheWay, modified: '2026-12-18T11:00:00Z' })).toBe('existing');
+  expect(newerSide(waiting, inTheWay)).toBe('incoming');
+});
+
+it('says the size of the new download is not known yet rather than showing a dash', () => {
+  show({ ...waiting, size: 0 }, inTheWay);
+
+  expect(side('incoming').textContent).toContain(en['conflict.unknown']);
+  expect(side('incoming').querySelector('mark')?.textContent).not.toContain(en['conflict.unknown']);
+});
+
+it('sends the answer of the button that was pressed', async () => {
+  const fetch = vi.fn(async () => new Response(null, { status: 204 }));
+  vi.stubGlobal('fetch', fetch);
+  show(waiting, inTheWay);
+
+  await act(async () => side('existing').querySelector('button')!.click());
+
+  expect(fetch).toHaveBeenCalledWith('/api/tasks/t1/conflict', expect.objectContaining({ method: 'POST', body: '{"keep":"existing"}' }));
+});

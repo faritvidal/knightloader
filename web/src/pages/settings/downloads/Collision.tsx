@@ -20,10 +20,9 @@ export function CollisionCard({ hue }: { hue: number }) {
   const { tx } = useTx();
   const { cfg, patch } = useDraft();
 
-  // The ids come from GET /api/options, which withholds collide.Ask because a
-  // download has nobody to ask. Without an answer the strips stay out rather
-  // than offering a guess: reclaim.ParseTrust folds an unknown value onto a
-  // looser tier.
+  // The ids come from GET /api/options. Without an answer the strips stay out
+  // rather than offering a guess: reclaim.ParseTrust folds an unknown value
+  // onto a looser tier.
   const { data: options } = useResource(fetchOptions);
   const policies = options?.collisionPolicies ?? [];
   // The tiers come strictest first.

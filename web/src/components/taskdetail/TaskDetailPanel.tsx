@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { isLocalBase, taskFileHead, type Task, type TaskFileHead } from '../../lib/api';
 import { useT } from '../../lib/i18n';
 import { reachable as taskFileReachable } from '../FileActions';
+import { ConflictCard } from './ConflictCard';
 import { FailureCard } from './FailureCard';
 import { LinkCard } from './LinkCard';
 import { LogCard } from './LogCard';
@@ -35,6 +36,10 @@ export function TaskDetailPanel({ task, base, hue }: { task: Task; base: string;
       onContextMenu={(e) => e.stopPropagation()}
       className="flex flex-col gap-4"
     >
+      {/* First, since the download waits on nothing else. */}
+      {task.status === 'queued' && task.waiting === 'conflict' && task.conflict && (
+        <ConflictCard task={task} conflict={task.conflict} base={base} hue={at(7)} />
+      )}
       <LinkCard task={task} base={base} head={head} hue={at(0)} />
       <PiecesCard task={task} base={base} hue={at(1)} />
       <TimesCard task={task} hue={at(2)} />

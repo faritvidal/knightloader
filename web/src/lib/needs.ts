@@ -30,6 +30,8 @@ interface NeedBase {
 export type Need = NeedBase &
   (
     | { kind: 'captcha'; challenge: CaptchaChallenge }
+    /** A download stopped before writing over a file of its name, until somebody picks the one to keep. */
+    | { kind: 'conflict'; task: Task }
     /** Downloads of one package that failed and will not be tried again by themselves. */
     | { kind: 'failed'; tasks: Task[] }
     /** Finished downloads of one package whose archive did not unpack. */
@@ -102,7 +104,8 @@ function endsSoon(expiry: string, now: number): boolean {
 
 /**
  * needsOf lists everything that waits for the person: a captcha first, since
- * it runs out, then what has failed, then what only warns.
+ * it runs out, then a download waiting on a file in its way, then what has
+ * failed, then what only warns.
  */
 export function needsOf(src: NeedSources): Need[] {
   const fails: Need[] = [];
@@ -113,6 +116,12 @@ export function needsOf(src: NeedSources): Need[] {
     // Nothing waits on a test captcha the instance drew itself.
     .filter((c) => !c.test)
     .map((c) => ({ kind: 'captcha', key: `captcha:${c.id}`, covers: [], tone: 'warn', challenge: c }));
+
+  // Each waits on an answer only the person can give, as a captcha does, and
+  // "Done" would leave the download waiting.
+  const conflicts: Need[] = src.tasks
+    .filter((t) => t.status === 'queued' && t.waiting === 'conflict' && t.conflict)
+    .map((t) => ({ kind: 'conflict', key: `conflict:${t.id}`, covers: [], tone: 'warn', task: t }));
 
   for (const v of diskNeeds(src)) (v.tone === 'fail' ? fails : warns).push(v);
 
@@ -180,14 +189,15 @@ export function needsOf(src: NeedSources): Need[] {
     (tone === 'fail' ? fails : warns).push({ kind: 'health', key, covers: [key], tone, part });
   }
 
-  return [...captchas, ...fails, ...warns];
+  return [...captchas, ...conflicts, ...fails, ...warns];
 }
 
 /** What settles a need, which is how the overview's summary counts them. */
-export type NeedGroupId = 'captcha' | 'failed' | 'unpack' | 'accounts' | 'limits' | 'health';
+export type NeedGroupId = 'captcha' | 'conflict' | 'failed' | 'unpack' | 'accounts' | 'limits' | 'health';
 
 const GROUP_OF: Record<Need['kind'], NeedGroupId> = {
   captcha: 'captcha',
+  conflict: 'conflict',
   failed: 'failed',
   unpack: 'unpack',
   account: 'accounts',
@@ -197,7 +207,7 @@ const GROUP_OF: Record<Need['kind'], NeedGroupId> = {
   volumeCap: 'limits',
   health: 'health',
 };
-const GROUP_ORDER: readonly NeedGroupId[] = ['captcha', 'failed', 'unpack', 'accounts', 'limits', 'health'];
+const GROUP_ORDER: readonly NeedGroupId[] = ['captcha', 'conflict', 'failed', 'unpack', 'accounts', 'limits', 'health'];
 
 export interface NeedGroup {
   id: NeedGroupId;

@@ -1174,3 +1174,15 @@ func removedHere(t *testing.T, a *app.App, id string) bool {
 	_, gone := groupOf(t, a).Roster().Removed[id]
 	return gone
 }
+
+func TestAMemberAnswersAConflictAnyWay(t *testing.T) {
+	t.Parallel()
+	_, _, _, member, _ := groupServer(t)
+
+	for _, keep := range []string{"existing", "new", "both"} {
+		status, body := member(http.MethodPost, "/api/tasks/x/conflict", `{"keep":"`+keep+`"}`)
+		if status != http.StatusConflict {
+			t.Errorf("a member keeping %s = %d (%s), want it to reach the task, which is not waiting", keep, status, body)
+		}
+	}
+}
