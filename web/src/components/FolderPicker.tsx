@@ -447,7 +447,7 @@ export function FolderPicker({
         />
 
         {/* Bounded height, so the buttons stay put while browsing. */}
-        <ul className="glim-well flex max-h-80 min-h-32 flex-col overflow-y-auto p-1.5">
+        <ul className="glim-well flex h-[min(20rem,50dvh)] flex-col overflow-y-auto p-1.5">
           {data?.parent && (
             <li data-new="folder-back">
               <button

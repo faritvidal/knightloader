@@ -8888,7 +8888,42 @@ a.glim-version-license {
     [aria-checked="true"] > .glim-checkbox-box > svg { visibility: visible; }
   }
 }
+/* GlimStone's TimePicker: one field with the segments in it, filled and sunk
+   like the other fields. A time is data, so it runs left to right in every
+   language. */
 @layer components {
+  .glim-time {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    width: max-content;
+    max-width: 100%;
+    height: var(--btn-h);
+    padding-inline: var(--space-4);
+    border-radius: var(--radius-control);
+    background-color: var(--field-rest);
+    box-shadow: var(--field-sink);
+    color: var(--stone-text);
+    direction: ltr;
+    font-size: var(--text-body);
+    font-variant-numeric: tabular-nums;
+    cursor: text;
+  }
+  .glim-time:focus-within { background-color: var(--field-focus); }
+  .glim-time[data-disabled] {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+  .glim-time-half {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+  }
+  .glim-time-colon { color: var(--stone-text-muted); }
+  .glim-time-to {
+    padding-inline: var(--space-3);
+    color: var(--stone-text-sub);
+  }
   .glim-time-seg {
     min-width: 2ch;
     padding: var(--space-1) var(--space-2);
