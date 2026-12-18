@@ -314,7 +314,6 @@ export const he: Dict = {
   'pairing.fortressAction.uiOpen': 'לפתוח את הדפים שלה',
   'pairing.fortressAction.mcpAct': 'שימוש בכלים שלה לעוזרים',
   'pairing.movedTitle': 'צימוד במבצר',
-  'pairing.moved': 'המופעים, הטלפונים ותוספי הדפדפן שלך מצומדים עם ביטוי המבצר. תמצא אותו למטה, תחת מבצר.',
   'pairing.oldPhrase': 'עדיין על הביטוי הישן: {names}. הם יעברו בעצמם ברגע שיהיו מחוברים.',
   'relay.title': 'ממסר',
   'relay.project': 'ParleyPort',

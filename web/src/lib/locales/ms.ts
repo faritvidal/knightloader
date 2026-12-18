@@ -312,7 +312,6 @@ export const ms: Dict = {
   'pairing.fortressAction.uiOpen': 'Buka halamannya',
   'pairing.fortressAction.mcpAct': 'Menggunakan alatnya untuk pembantu',
   'pairing.movedTitle': 'Gandingan dalam kubu',
-  'pairing.moved': 'Instans, telefon dan sambungan pelayar anda digandingkan dengan frasa kubu. Anda boleh menemuinya di bawah, dalam Kubu.',
   'pairing.oldPhrase': 'Masih pada frasa lama: {names}. Mereka akan menyusul sendiri sebaik sahaja dalam talian.',
   'relay.title': 'Relay',
   'relay.project': 'ParleyPort',

@@ -527,20 +527,23 @@ describe('PairingGroup in a fortress', () => {
       ),
     );
 
-  it('says the pairing runs on the fortress phrase, names who has not followed and offers no phrase of its own', () => {
+  it('holds Show phrase and Change at the top of the card, above who has not followed', () => {
     drawMoved({}, ['attic', 'pixel']);
-    expect(host.textContent).toContain(en['pairing.movedTitle']);
-    expect(host.textContent).toContain(en['pairing.moved']);
-    expect(host.textContent).toContain(en['pairing.oldPhrase'].replace('{names}', 'attic and pixel'));
+    const row = host.querySelector('[data-fortress="show"]')!.closest('.glim-field-row')!;
+    expect([...row.querySelectorAll('button')].map((b) => b.textContent)).toEqual(['Show phrase', 'Change']);
+    const card = row.closest('.glim-card')!;
+    expect(card.textContent).toContain(en['pairing.movedTitle']);
+    const left = [...card.querySelectorAll('p')].find((p) => p.textContent === en['pairing.oldPhrase'].replace('{names}', 'attic and pixel'))!;
+    expect(row.compareDocumentPosition(left) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     const words = [...host.querySelectorAll('button')].map((b) => b.textContent);
-    expect(words).not.toContain(en['pairing.show']);
+    expect(words.filter((w) => w === en['pairing.show'])).toHaveLength(1);
     expect(words).not.toContain(en['pairing.leave']);
     expect(tiles()).toHaveLength(0);
   });
 
   it('says nothing about the old phrase once everybody followed, and still lists the group', () => {
     drawMoved({ active: false, members: [{ id: 'm1', name: 'attic', deployment: 'container', direct: true, relay: false }] }, []);
-    expect(host.textContent).toContain(en['pairing.moved']);
+    expect(host.textContent).toContain(en['pairing.movedTitle']);
     expect(host.textContent).not.toContain('old phrase');
     expect(tiles()).toHaveLength(0);
     expect(host.textContent).toContain('attic');

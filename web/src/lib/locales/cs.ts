@@ -312,7 +312,6 @@ export const cs: Dict = {
   'pairing.fortressAction.uiOpen': 'Otevírat její stránky',
   'pairing.fortressAction.mcpAct': 'Používat jeho nástroje pro asistenty',
   'pairing.movedTitle': 'Párování v pevnosti',
-  'pairing.moved': 'Vaše instance, telefony a rozšíření prohlížeče jsou spárované frází pevnosti. Najdete ji níže pod Pevnost.',
   'pairing.oldPhrase': 'Ještě na staré frázi: {names}. Připojí se samy, jakmile budou online.',
   'relay.title': 'Přeposílač',
   'relay.project': 'ParleyPort',

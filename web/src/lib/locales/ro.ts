@@ -312,7 +312,6 @@ export const ro: Dict = {
   'pairing.fortressAction.uiOpen': 'Să îi deschidă paginile',
   'pairing.fortressAction.mcpAct': 'Folosirea instrumentelor sale pentru asistenți',
   'pairing.movedTitle': 'Împerechere în fortăreață',
-  'pairing.moved': 'Instanțele, telefoanele și extensiile de browser ale tale sunt împerecheate cu fraza fortăreței. O găsești mai jos, la Fortăreață.',
   'pairing.oldPhrase': 'Încă pe fraza veche: {names}. Vor urma singure imediat ce sunt online.',
   'relay.title': 'Relay',
   'relay.project': 'ParleyPort',

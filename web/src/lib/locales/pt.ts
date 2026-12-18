@@ -306,7 +306,6 @@ export const pt: Dict = {
   'pairing.fortressAction.uiOpen': 'Abrir as suas páginas',
   'pairing.fortressAction.mcpAct': 'Usar as suas ferramentas para assistentes',
   'pairing.movedTitle': 'Emparelhamento na fortaleza',
-  'pairing.moved': 'As suas instâncias, telemóveis e extensões do navegador estão emparelhados com a frase da fortaleza. Encontra-a mais abaixo, em Fortaleza.',
   'pairing.oldPhrase': 'Ainda na frase antiga: {names}. Seguem sozinhos assim que estiverem online.',
   'relay.title': 'Relay',
   'relay.project': 'ParleyPort',

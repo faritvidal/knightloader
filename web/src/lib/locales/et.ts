@@ -312,7 +312,6 @@ export const et: Dict = {
   'pairing.fortressAction.uiOpen': 'Avada selle lehti',
   'pairing.fortressAction.mcpAct': 'Kasutada selle tööriistu assistentidele',
   'pairing.movedTitle': 'Sidumine kindluses',
-  'pairing.moved': 'Sinu eksemplarid, telefonid ja brauserilaiendused on seotud kindluse fraasiga. Selle leiad allpool jaotisest Kindlus.',
   'pairing.oldPhrase': 'Veel vana fraasi peal: {names}. Need tulevad ise järele, kui on võrgus.',
   'relay.title': 'Edastaja',
   'relay.project': 'ParleyPort',

@@ -592,8 +592,9 @@ export const SETTINGS_INDEX: Record<string, SettingsCard[]> = {
       // nobody has come to opens.
       body: ['pairing.lead', 'pairing.keyNote', 'pairing.wordsTip', 'pairing.twoBody'],
     },
-    // The card in the phrase card's place once the pairing is in a fortress.
-    { title: 'pairing.movedTitle', rows: [], body: ['pairing.moved'] },
+    // The card in the phrase card's place once the pairing is in a fortress,
+    // with the (i) of its Change.
+    { title: 'pairing.movedTitle', rows: [], body: ['pairing.fortressChangePhraseAbout'] },
     {
       title: 'instances.title',
       hint: 'pairing.groupHint',

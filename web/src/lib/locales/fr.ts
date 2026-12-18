@@ -306,7 +306,6 @@ export const fr: Dict = {
   'pairing.fortressAction.uiOpen': 'Ouvrir ses pages',
   'pairing.fortressAction.mcpAct': 'Utiliser ses outils pour assistants',
   'pairing.movedTitle': 'Appairage dans la forteresse',
-  'pairing.moved': 'Vos instances, téléphones et extensions de navigateur sont appairés avec la phrase de la forteresse. Vous la trouverez plus bas, sous Forteresse.',
   'pairing.oldPhrase': "Encore sur l'ancienne phrase : {names}. Ils suivront d'eux-mêmes dès qu'ils seront en ligne.",
   'relay.title': 'Relais',
   'relay.project': 'ParleyPort',

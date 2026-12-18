@@ -1,12 +1,13 @@
 // FortressSection is KnightLoader's place in the fortress, on the Pairing page:
-// the card where the phrase shows and changes and KnightLoader leaves, the name
-// of this server, then GlimStone's fortress with the other apps and their
-// permissions, or the twelve words to join one. Open on another app's card
-// shows its pages in a new tab through the fortress, or the status of an app
-// without pages of its own. Remove takes another app out, and since the
-// fortress then takes no new app until its phrase changes, it offers a new
-// one right after. Once a member says the phrase changed and nobody in reach
-// hands the new one over, the Fortress card asks for the new words.
+// the card where KnightLoader leaves and the other apps are switched on, the
+// name of this server, then GlimStone's fortress with the other apps and their
+// permissions, or the twelve words to join one. PhraseRow shows and changes
+// the phrase on the group's card. Open on another app's card shows its pages
+// in a new tab through the fortress, or the status of an app without pages of
+// its own. Remove takes another app out, and since the fortress then takes no
+// new app until its phrase changes, it offers a new one right after. Once a
+// member says the phrase changed and nobody in reach hands the new one over,
+// the Fortress card asks for the new words.
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import {
   createFortressFlow,
@@ -15,6 +16,8 @@ import {
   joinRefusalText,
   openRefusalText,
   phraseReady,
+  storedShowOthers,
+  storeShowOthers,
   type ChangeAnswer,
   type FortressAnswer,
   type FortressApp,
@@ -30,6 +33,7 @@ import { FortressStatusWindow } from '@glimstone/react/FortressStatusWindow';
 import { glyphFor } from '@glimstone/react/glyphs';
 import { PasswordField } from '@glimstone/react/PasswordField';
 import { Window } from '@glimstone/react/Window';
+import { FortressPhraseRow, FortressSwitchRow } from '../../../components/FortressRows';
 import { Card, SectionTitle, TextInput } from '../../../components/ui';
 import {
   ApiError,
@@ -69,29 +73,15 @@ const refusalCode = (e: unknown) => (e instanceof ApiError && e.code ? e.code : 
 // The name saves itself after a pause in typing, as the settings do.
 const SAVE_AFTER_MS = 800;
 
-export function FortressSection({
-  view,
-  onView,
-  onRefresh,
-  group,
-  hueStart,
-}: {
-  view: FortressState;
-  onView: (v: FortressState) => void;
-  /** Asks for the whole page again: joining and leaving move the pairing too. */
-  onRefresh: () => void;
-  /** The group, whose relay the QR code beside the phrase names for the Android app. */
-  group: ConnectInfo | null;
-  hueStart: number;
-}) {
+/** useFortressText is GlimStone's fortress words as the Pairing page says them. */
+function useFortressText(): FortressText {
   const { t, lang } = useT();
-  const { toast } = useToast();
   // GlimStone words the fortress for an Instances tab. On this page the
   // group's card has an Enter phrase too, so the fortress's says what it
   // joins, and the hints do not send anybody to Instances. GlimStone's change
   // texts tell members out of reach that they need the new phrase, but the
   // kit lets them follow on the old one for 30 days.
-  const text = useMemo(() => {
+  return useMemo(() => {
     const own = fortressText(lang);
     return {
       ...own,
@@ -104,23 +94,14 @@ export function FortressSection({
       changedLeft: t('pairing.fortressChangedLeft'),
     };
   }, [lang, t]);
+}
+
+/** usePhrase is what showing and changing the phrase need, and the window
+ *  that asks for the password before a change. */
+function usePhrase(view: FortressState, onRefresh: () => void, text: FortressText) {
+  const { t } = useT();
   // The step that waits for the password before a new phrase is made.
   const [asking, setAsking] = useState<((answer: ChangeAnswer) => void) | null>(null);
-  const [shown, setShown] = useState<Shown | null>(null);
-
-  const apps = fortressApps(view.members, (unix) => fmtDate(new Date(unix * 1000).toISOString()));
-
-  const onJoin = async (words: string[]): Promise<FortressAnswer> => {
-    try {
-      onView(await joinFortress(words.join(' ')));
-      onRefresh();
-      return { ok: true };
-    } catch (e) {
-      if (e instanceof ApiError && e.code === 'fortress.inFortress') return { error: t('pairing.fortressInFortress') };
-      if (e instanceof ApiError && e.code === 'closedUntilNewPhrase') return { code: e.code };
-      return { error: refusalText(t, e) };
-    }
-  };
   const onShowPhrase = async (password?: string): Promise<PhraseAnswer> => {
     try {
       const r = await showFortressPhrase(password ?? '');
@@ -138,6 +119,79 @@ export function FortressSection({
           if (answer.words) onRefresh();
           return answer;
         });
+  const window = asking && (
+    <ChangePassword
+      text={text}
+      onAnswer={(answer) => {
+        setAsking(null);
+        if (answer.words) onRefresh();
+        asking(answer);
+      }}
+    />
+  );
+  return { onShowPhrase, onChangePhrase, window };
+}
+
+/** PhraseRow is Show phrase and Change on the group's card while KnightLoader is in a fortress. */
+export function PhraseRow({ view, group, onRefresh }: { view: FortressState; group: ConnectInfo | null; onRefresh: () => void }) {
+  const { lang } = useT();
+  const text = useFortressText();
+  const phrase = usePhrase(view, onRefresh, text);
+  return (
+    <>
+      <FortressPhraseRow
+        text={text}
+        lang={lang}
+        app={SELF}
+        onShowPhrase={view.phrase ? phrase.onShowPhrase : undefined}
+        phrasePassword={view.passwordSet}
+        phraseQr={group ? (words) => phraseCode(words, group) : undefined}
+        onChangePhrase={view.phrase ? phrase.onChangePhrase : undefined}
+      />
+      {phrase.window}
+    </>
+  );
+}
+
+export function FortressSection({
+  view,
+  onView,
+  onRefresh,
+  group,
+  hueStart,
+}: {
+  view: FortressState;
+  onView: (v: FortressState) => void;
+  /** Asks for the whole page again: joining and leaving move the pairing too. */
+  onRefresh: () => void;
+  /** The group, whose relay the QR code beside the phrase names for the Android app. */
+  group: ConnectInfo | null;
+  hueStart: number;
+}) {
+  const { t, lang } = useT();
+  const { toast } = useToast();
+  const text = useFortressText();
+  const phrase = usePhrase(view, onRefresh, text);
+  const [shown, setShown] = useState<Shown | null>(null);
+  const [showOthers, setOthers] = useState(storedShowOthers);
+  const setShowOthers = (on: boolean) => {
+    storeShowOthers(on);
+    setOthers(on);
+  };
+
+  const apps = fortressApps(view.members, (unix) => fmtDate(new Date(unix * 1000).toISOString()));
+
+  const onJoin = async (words: string[]): Promise<FortressAnswer> => {
+    try {
+      onView(await joinFortress(words.join(' ')));
+      onRefresh();
+      return { ok: true };
+    } catch (e) {
+      if (e instanceof ApiError && e.code === 'fortress.inFortress') return { error: t('pairing.fortressInFortress') };
+      if (e instanceof ApiError && e.code === 'closedUntilNewPhrase') return { code: e.code };
+      return { error: refusalText(t, e) };
+    }
+  };
   const onLeave = async (): Promise<FortressAnswer> => {
     try {
       onView(await leaveFortress());
@@ -195,13 +249,10 @@ export function FortressSection({
             text={{ ...text, pairing: t('pairing.fortressTitle') }}
             lang={lang}
             app={SELF}
-            onShowPhrase={view.phrase ? onShowPhrase : undefined}
-            phrasePassword={view.passwordSet}
-            phraseQr={group ? (words) => phraseCode(words, group) : undefined}
-            onChangePhrase={view.phrase ? onChangePhrase : undefined}
             onLeave={onLeave}
             pairedWith={view.pairedWith}
             hueIndex={hueStart}
+            after={<FortressSwitchRow text={text} lang={lang} apps={apps} on={showOthers} onChange={setShowOthers} />}
           >
             {view.phraseChanged && <NewWords text={text} onJoin={onJoin} />}
           </FortressPairing>
@@ -213,13 +264,15 @@ export function FortressSection({
         lang={lang}
         app={SELF}
         joined={view.joined}
+        hideSwitch
+        showOthers={showOthers}
         apps={apps}
         permissions={fortressPermissions(view.permissions, view.members, t)}
         onPermission={onPermission}
         notify={(message, severity) => toast(message, TONE[severity])}
         onJoin={onJoin}
         onRemove={onRemove}
-        onChangePhrase={view.phrase ? onChangePhrase : undefined}
+        onChangePhrase={view.phrase ? phrase.onChangePhrase : undefined}
         removed={view.removed.map((r) => fill(text.memberOn, { app: r.name, device: r.device }))}
         removedHere={view.removedHere}
         onOpen={onOpen}
@@ -239,16 +292,7 @@ export function FortressSection({
           onClose={() => setShown(null)}
         />
       )}
-      {asking && (
-        <ChangePassword
-          text={text}
-          onAnswer={(answer) => {
-            setAsking(null);
-            if (answer.words) onRefresh();
-            asking(answer);
-          }}
-        />
-      )}
+      {phrase.window}
     </section>
   );
 }
