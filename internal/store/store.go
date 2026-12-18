@@ -265,6 +265,14 @@ var migrations = []string{
 	// downloads carry the owner's site sessions. Nothing else says so after a
 	// restart.
 	`ALTER TABLE tasks ADD COLUMN added_by_admin INTEGER NOT NULL DEFAULT 0`,
+	// How unpacking and the checksum came out for a finished download, which
+	// the overview's history names under its day after the task is gone.
+	`ALTER TABLE history ADD COLUMN unpack TEXT NOT NULL DEFAULT ''`,
+	`ALTER TABLE history ADD COLUMN checksum TEXT NOT NULL DEFAULT ''`,
+	`UPDATE history SET
+	   unpack = (SELECT unpack FROM tasks WHERE tasks.id = history.id),
+	   checksum = (SELECT checksum FROM tasks WHERE tasks.id = history.id)
+	 WHERE id IN (SELECT id FROM tasks)`,
 }
 
 // ErrNewerSchema is the refusal to open a database a newer build has written.
