@@ -11,6 +11,7 @@ import { FolderPicker } from './FolderPicker';
 let root: Root;
 let host: HTMLDivElement;
 let asked: string[];
+let made: { parent: string; name: string }[];
 let roots: string[];
 
 const shares = {
@@ -22,7 +23,10 @@ const shares = {
   roots: ['/'],
   entries: [
     { name: 'appdata', path: '/mnt/user/appdata', target: '/mnt/cache/appdata' },
-    { name: 'media', path: '/mnt/user/media' },
+    { name: 'archive', path: '/mnt/user/archive', folders: 1000, more: true },
+    { name: '.cache', path: '/mnt/user/.cache', folders: 0 },
+    { name: 'locked', path: '/mnt/user/locked', folders: 0, unread: true },
+    { name: 'media', path: '/mnt/user/media', folders: 2, hidden: 1 },
   ],
   truncated: false,
 };
@@ -37,9 +41,15 @@ const appdata = {
 /** Answers every listing with the one for the path asked, as the server would. */
 function serve() {
   asked = [];
+  made = [];
   vi.stubGlobal(
     'fetch',
-    vi.fn((url: string) => {
+    vi.fn((url: string, init?: RequestInit) => {
+      if (init?.method === 'POST') {
+        const body = JSON.parse(String(init.body)) as { parent: string; name: string };
+        made.push(body);
+        return Promise.resolve(new Response(JSON.stringify({ path: `${body.parent}/${body.name}` }), { status: 201 }));
+      }
       const path = new URL(url, 'http://kl').searchParams.get('path') ?? '';
       asked.push(path);
       const body = path === '/mnt/user/appdata' ? appdata : shares;
@@ -63,8 +73,20 @@ async function open(value: string, missingHint?: string) {
 const text = () => document.body.textContent ?? '';
 const button = (label: string) =>
   [...document.querySelectorAll('button')].find((b) => b.textContent?.includes(label));
+const named = (label: string) => [...document.querySelectorAll('button')].find((b) => b.textContent === label);
+const rows = () => [...document.querySelectorAll('li button')].map((b) => b.textContent);
+
+async function type(field: HTMLInputElement, value: string) {
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(field, value);
+    field.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+}
+
+const search = () => document.querySelector<HTMLInputElement>('input[aria-label="Search folders"]')!;
 
 beforeEach(() => {
+  localStorage.clear();
   roots = ['/'];
   serve();
   host = document.createElement('div');
@@ -131,4 +153,84 @@ it('picks a root from GlimStone’s selector, where the arrow keys move only the
 
   await act(async () => radios[1]!.click());
   expect(asked[asked.length - 1]).toBe('/srv');
+});
+
+it('opens any folder on the chosen path from its name', async () => {
+  await open('/mnt/user');
+  expect(named('user')).toBeUndefined();
+
+  await act(async () => named('mnt')!.click());
+  expect(asked[asked.length - 1]).toBe('/mnt');
+
+  await act(async () => named('/')!.click());
+  expect(asked[asked.length - 1]).toBe('/');
+});
+
+it('lists one level up first and a new folder last', async () => {
+  await open('/mnt/user');
+  const listed = rows();
+  expect(listed[0]).toBe('Up one level');
+  expect(listed[listed.length - 1]).toBe('New folder');
+
+  await act(async () => button('Up one level')!.click());
+  expect(asked[asked.length - 1]).toBe('/mnt');
+});
+
+it('narrows the list to the folders whose name holds the search', async () => {
+  await open('/mnt/user');
+  await type(search(), 'MED');
+  expect(button('media')).toBeDefined();
+  expect(button('appdata')).toBeUndefined();
+
+  await type(search(), 'films');
+  expect(text()).toContain('No folder matches.');
+});
+
+it('opens a full path typed into the search on Enter', async () => {
+  await open('/mnt/user');
+  await type(search(), '/srv/films');
+  expect(button('media')).toBeDefined();
+
+  await act(async () => search().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })));
+  expect(asked[asked.length - 1]).toBe('/srv/films');
+  expect(search().value).toBe('');
+});
+
+it('creates a new folder inside the listed one and opens it', async () => {
+  await open('/mnt/user');
+  await act(async () => button('New folder')!.click());
+  await type(document.querySelector<HTMLInputElement>('input[aria-label="Name of the new folder"]')!, 'films');
+  await act(async () => button('Create')!.click());
+
+  expect(made).toEqual([{ parent: '/mnt/user', name: 'films' }]);
+  expect(asked[asked.length - 1]).toBe('/mnt/user/films');
+  expect(named('films')).toBeUndefined();
+  expect(text()).toContain('films');
+});
+
+it('keeps hidden folders out of the list until the switch shows them, and remembers the switch', async () => {
+  await open('/mnt/user');
+  expect(button('.cache')).toBeUndefined();
+
+  const toggle = document.querySelector<HTMLButtonElement>('[role="switch"]')!;
+  expect(toggle.textContent).toBe('Show hidden folders');
+  await act(async () => toggle.click());
+  expect(button('.cache')).toBeDefined();
+
+  act(() => root.unmount());
+  root = createRoot(host);
+  await open('/mnt/user');
+  expect(document.querySelector('[role="switch"]')?.getAttribute('aria-checked')).toBe('true');
+  expect(button('.cache')).toBeDefined();
+});
+
+it('counts the folders inside each row, the hidden ones only while the switch shows them', async () => {
+  await open('/mnt/user');
+  expect(button('media')?.textContent).toContain('2 folders');
+  expect(button('archive')?.textContent).toContain('1000+ folders');
+  expect(button('locked')?.textContent).toBe('locked›');
+
+  await act(async () => document.querySelector<HTMLButtonElement>('[role="switch"]')!.click());
+  expect(button('media')?.textContent).toContain('3 folders');
+  expect(button('.cache')?.textContent).toContain('empty');
 });

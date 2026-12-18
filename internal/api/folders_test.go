@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -318,6 +319,74 @@ func TestOnlyFoldersAreListed(t *testing.T) {
 	}
 	if got.Entries[0].Path != filepath.Join(base, "keep") {
 		t.Errorf("the entry's path is %q, which is not what the next request should ask for", got.Entries[0].Path)
+	}
+}
+
+// mkdirs makes each folder named, parents included.
+func mkdirs(t *testing.T, paths ...string) {
+	t.Helper()
+	for _, p := range paths {
+		if err := os.MkdirAll(p, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+func TestEachFolderCountsTheFoldersInside(t *testing.T) {
+	t.Parallel()
+	base := t.TempDir()
+	films := filepath.Join(base, "films")
+	mkdirs(t, filepath.Join(films, "a"), filepath.Join(films, "b"), filepath.Join(films, ".trash"), filepath.Join(base, "empty"))
+	if err := os.WriteFile(filepath.Join(films, "notes.txt"), []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	_, srv := foldersServer(t)
+
+	counts := map[string]folderEntry{}
+	for _, e := range getFolders(t, srv, base).Entries {
+		counts[e.Name] = e
+	}
+	if e := counts["films"]; e.Folders != 2 || e.Hidden != 1 || e.More || e.Unread {
+		t.Errorf("films counts %+v, want 2 folders and 1 hidden", e)
+	}
+	if e := counts["empty"]; e.Folders != 0 || e.Hidden != 0 || e.Unread {
+		t.Errorf("an empty folder counts %+v, want nothing", e)
+	}
+}
+
+func TestAFolderCountStopsAtTheCap(t *testing.T) {
+	t.Parallel()
+	full := filepath.Join(t.TempDir(), "full")
+	for i := range maxSubfolderCount + 1 {
+		mkdirs(t, filepath.Join(full, strconv.Itoa(i)))
+	}
+
+	shown, hidden, more, ok := countFolders(full)
+	if !ok || !more || shown+hidden != maxSubfolderCount {
+		t.Errorf("counted %d folders, more %v, ok %v, want %d and more", shown+hidden, more, ok, maxSubfolderCount)
+	}
+
+	if err := os.Remove(filepath.Join(full, "0")); err != nil {
+		t.Fatal(err)
+	}
+	if shown, _, more, _ := countFolders(full); more || shown != maxSubfolderCount {
+		t.Errorf("exactly %d folders counted %d with more %v", maxSubfolderCount, shown, more)
+	}
+}
+
+func TestAFolderThatMayNotBeReadIsListedWithoutACount(t *testing.T) {
+	base := t.TempDir()
+	locked := filepath.Join(base, "locked")
+	mkdirs(t, filepath.Join(locked, "inner"))
+	lockFolder(t, locked)
+	_, srv := foldersServer(t)
+
+	entries := getFolders(t, srv, base).Entries
+	if len(entries) != 1 || entries[0].Name != "locked" {
+		t.Fatalf("entries are %+v, want the locked folder", entries)
+	}
+	if !entries[0].Unread {
+		t.Errorf("a folder nobody may read counts %d folders", entries[0].Folders)
 	}
 }
 
