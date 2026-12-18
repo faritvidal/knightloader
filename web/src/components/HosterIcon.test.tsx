@@ -51,6 +51,7 @@ afterEach(() => {
   observers.clear();
   vi.useRealTimers();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 const img = () => host.querySelector('img');
@@ -179,6 +180,41 @@ it('draws a bundled wordmark four times as wide as it is high', () => {
   const logo = host.querySelector<HTMLElement>('.glim-logo');
   expect(logo?.classList.contains('glim-logo--wordmark')).toBe(true);
   expect([logo?.style.width, logo?.style.height]).toEqual(['100px', '25px']);
+});
+
+it('lights a wordmark in its own shape rather than squeezed into a square', async () => {
+  // jsdom draws nothing, so the canvas reports the size it was given and the picture its own.
+  vi.stubGlobal(
+    'Image',
+    class {
+      naturalWidth = 400;
+      naturalHeight = 100;
+      onload?: () => void;
+      set src(_: string) {
+        queueMicrotask(() => this.onload?.());
+      }
+    },
+  );
+  vi.stubGlobal('ImageData', class {});
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(function (this: HTMLCanvasElement) {
+    const canvas = this;
+    return {
+      drawImage() {},
+      putImageData() {},
+      getImageData: () => ({ data: new Uint8ClampedArray(canvas.width * canvas.height * 4) }),
+    } as unknown as CanvasRenderingContext2D;
+  });
+  vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL').mockImplementation(function (this: HTMLCanvasElement) {
+    return `data:image/png;size=${this.width}x${this.height}`;
+  });
+  const wordmark = [...HOSTER_LOGOS].find(([, info]) => info.wordmark)![0];
+  act(() => root.render(<HosterIcon host={wordmark} size={25} lit />));
+  await act(async () => {
+    for (let i = 0; i < 10; i++) await Promise.resolve();
+  });
+  const mask = host.querySelector<HTMLElement>('.glim-mark-hover')?.style.getPropertyValue('--logo-mask');
+  const [width, height] = mask!.match(/size=(\d+)x(\d+)/)!.slice(1).map(Number);
+  expect(width / height).toBe(4);
 });
 
 it('takes a bundled logo from the domain above when the subdomain has none', () => {
