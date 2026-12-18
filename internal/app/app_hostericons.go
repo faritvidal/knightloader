@@ -132,6 +132,9 @@ func (a *App) HosterIcon(host string) ([]byte, string, error) {
 	if b, ct, ok := shippedIcon(host); ok {
 		return b, ct, nil
 	}
+	if _, other := hostericons.OtherIcon[strings.TrimPrefix(host, "www.")]; other {
+		return nil, "", errors.New("no icon of its own")
+	}
 	b, ct, known := a.cachedHosterIcon(host)
 	if !known {
 		a.fetchHosterIcon(host)

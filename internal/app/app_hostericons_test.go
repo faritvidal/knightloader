@@ -739,6 +739,26 @@ func TestALocalNetworkNameIsNeverFetched(t *testing.T) {
 	<-a.fetchHosterIcon("dl.example.com")
 }
 
+// Some sites serve another brand's icon as their own, which would put that
+// brand on their tile. They keep the monogram.
+func TestASiteWithABorrowedIconIsNotFetched(t *testing.T) {
+	var calls atomic.Int32
+	stubIconFetch(t, func(context.Context, string) ([]byte, string, error) {
+		calls.Add(1)
+		return pngBytes(32, 32), "image/png", nil
+	})
+	a := iconApp(t.TempDir())
+
+	for _, host := range []string{"imgnova.cc", "www.mooncloud.site"} {
+		if _, _, err := a.HosterIcon(host); err == nil || errors.Is(err, ErrIconPending) {
+			t.Errorf("HosterIcon(%q) = %v, want no icon without a fetch", host, err)
+		}
+	}
+	if n := calls.Load(); n != 0 {
+		t.Errorf("borrowed icons started %d fetches, want none", n)
+	}
+}
+
 // Anybody who may read can ask for made-up host names, and every name is a
 // fetch of its own, so the queue of fetches waiting for a slot has a bound.
 func TestMadeUpHostsQueueABoundedNumberOfFetches(t *testing.T) {
