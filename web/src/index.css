@@ -4227,7 +4227,7 @@ div:has(> .kl-net-wide) {
 /* A picker of brands (components/BrandPicker.tsx): the same button as a tile
    that fills its cell of the grid, so the logos stand in columns, three across
    a picker window and two on a phone. A brand's name that is too long for its
-   tile is cut rather than shrunk. A brand too numerous for a class of its own
+   tile is set smaller. A brand too numerous for a class of its own
    sets --tile and --tile-ink on its list item. */
 .glim-provider-pick {
   display: grid;
@@ -4508,6 +4508,11 @@ div:has(> .kl-net-wide) {
   --art-cut: var(--stone-text);
   --art-ok: var(--status-ok-solid);
   --art-ok-shade: color-mix(in oklab, var(--status-ok-solid) 78%, black);
+}
+/* On OLED the ground is black, so a quarter of the way lands next to the
+   window's surface again and halfway keeps the two apart. */
+[data-oled] .glim-art {
+  --art-stone-shade: color-mix(in oklab, var(--art-stone) 55%, var(--art-deep));
 }
 .glim-art-fill-accent { fill: var(--art-accent); }
 .glim-art-stroke-accent { stroke: var(--art-accent); }
