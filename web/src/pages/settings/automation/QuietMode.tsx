@@ -389,6 +389,7 @@ function PlaybackPanel({
         >
           <NumberInput
             value={playback.pausedMinutes}
+            unit={t('fieldUnit.minutes', { n: playback.pausedMinutes })}
             min={0}
             max={1440}
             step={5}

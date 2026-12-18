@@ -4,7 +4,11 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { SpeedLimitField } from '../pages/settings/downloads/SpeedLimit';
-import { UnitNumberInput, type FieldUnit } from './ui';
+import { interpolate } from '../lib/interpolate';
+import { de } from '../lib/locales/de';
+import { en } from '../lib/locales/en';
+import { ru } from '../lib/locales/ru';
+import { NumberInput, UnitNumberInput, type FieldUnit } from './ui';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -186,5 +190,68 @@ describe('UnitNumberInput', () => {
     expect(latest()).toBe(90);
     press('Enter');
     expect(shown()).toBe('1.5 min');
+  });
+});
+
+describe('NumberInput with a unit', () => {
+  afterEach(() => document.documentElement.removeAttribute('lang'));
+
+  /** Days in a field, the unit worded for the figure as the settings pages word it. */
+  function Days({ unit = en['fieldUnit.days'] }: { unit?: string }) {
+    const [value, setValue] = useState(7);
+    return (
+      <NumberInput
+        value={value}
+        unit={interpolate(unit, { n: value })}
+        min={0}
+        max={10}
+        step={0.5}
+        onValue={(v) => {
+          sent.push(v);
+          setValue(v);
+        }}
+      />
+    );
+  }
+
+  it('shows the unit inside the field and reads it with the figure', () => {
+    act(() => root.render(<Days />));
+    expect(host.textContent).toContain('days');
+    expect(shown()).toBe('7 days');
+  });
+
+  it('sends a typed figure as it is, without clamping it', () => {
+    act(() => root.render(<Days />));
+    type('2.5');
+    expect(latest()).toBe(2.5);
+    type('12');
+    expect(latest()).toBe(12);
+  });
+
+  it('names the unit in the form the figure takes', () => {
+    document.documentElement.lang = 'en';
+    act(() => root.render(<Days />));
+    type('1');
+    expect(shown()).toBe('1 day');
+    type('2');
+    expect(shown()).toBe('2 days');
+  });
+
+  it('uses the forms of the page language', () => {
+    document.documentElement.lang = 'de';
+    act(() => root.render(<Days unit={de['fieldUnit.days']} />));
+    type('1');
+    expect(shown()).toBe('1 Tag');
+    type('2');
+    expect(shown()).toBe('2 Tage');
+
+    document.documentElement.lang = 'ru';
+    act(() => root.render(<Days unit={ru['fieldUnit.days']} />));
+    type('1');
+    expect(shown()).toBe('1 день');
+    type('2');
+    expect(shown()).toBe('2 дня');
+    type('5');
+    expect(shown()).toBe('5 дней');
   });
 });

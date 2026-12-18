@@ -283,6 +283,7 @@ export function Archives() {
             >
               <NumberInput
                 value={cfg.trashRetentionDays ?? 0}
+                unit={t('fieldUnit.days', { n: cfg.trashRetentionDays ?? 0 })}
                 min={0}
                 max={365}
                 onValue={(v) => patch({ trashRetentionDays: v })}

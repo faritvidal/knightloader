@@ -461,7 +461,12 @@ function ServerDialog({
             <NumberInput value={s.level} min={0} max={9} onValue={(n) => set({ level: n })} />
           </SettingRow>
           <SettingRow control="short" label={t('accounts.usenet.retention')} hint={t('accounts.usenet.retentionHint')}>
-            <NumberInput value={s.retentionDays} min={0} onValue={(n) => set({ retentionDays: n })} />
+            <NumberInput
+              value={s.retentionDays}
+              unit={t('fieldUnit.days', { n: s.retentionDays })}
+              min={0}
+              onValue={(n) => set({ retentionDays: n })}
+            />
           </SettingRow>
           <ToggleRow
             label={t('accounts.usenet.optional')}

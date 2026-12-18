@@ -139,6 +139,7 @@ export function CaptchaPriorityCard({
             <SettingRow control="short" label={t('settings.captcha.wait')} hint={t('settings.captcha.waitHint')}>
               <NumberInput
                 value={cfg.captchaSolverWait}
+                unit={t('fieldUnit.seconds', { n: cfg.captchaSolverWait })}
                 min={MIN_WAIT}
                 max={MAX_WAIT}
                 step={10}

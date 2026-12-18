@@ -344,17 +344,15 @@ function ScriptRow({
               />
             </SettingRow>
             <SettingRow control="short" label={t('settings.scripts.timeout')} hint={t('settings.scripts.timeoutHint')}>
-              <div className="flex items-center gap-2">
-                <NumberInput
-                  dir="ltr"
-                  value={draft.timeoutMs ?? 0}
-                  onValue={(n) => update({ timeoutMs: Math.max(0, n) })}
-                  min={0}
-                  max={30000}
-                  step={100}
-                />
-                <span className="glim-num shrink-0 text-xs text-stone-textMuted">{t('settings.scripts.timeoutUnit')}</span>
-              </div>
+              <NumberInput
+                dir="ltr"
+                value={draft.timeoutMs ?? 0}
+                unit={t('fieldUnit.ms')}
+                onValue={(n) => update({ timeoutMs: Math.max(0, n) })}
+                min={0}
+                max={30000}
+                step={100}
+              />
             </SettingRow>
           </div>
 

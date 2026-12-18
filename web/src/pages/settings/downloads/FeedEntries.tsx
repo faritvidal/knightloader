@@ -133,6 +133,7 @@ export function LengthFields({ row, onChange }: { row: FeedSubscription; onChang
       <SettingRow control="short" label={t('settings.feeds.minMinutes')} hint={t('settings.feeds.minMinutesHint')}>
         <NumberInput
           value={min}
+          unit={t('fieldUnit.minutes', { n: min })}
           min={0}
           step={1}
           aria-invalid={wrong && blame === 'min'}
@@ -147,6 +148,7 @@ export function LengthFields({ row, onChange }: { row: FeedSubscription; onChang
       <SettingRow control="short" label={t('settings.feeds.maxMinutes')} hint={t('settings.feeds.maxMinutesHint')}>
         <NumberInput
           value={max}
+          unit={t('fieldUnit.minutes', { n: max })}
           min={0}
           step={1}
           aria-invalid={wrong && blame === 'max'}

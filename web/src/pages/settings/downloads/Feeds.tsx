@@ -719,6 +719,7 @@ function FeedRow({
             <SettingRow control="short" label={t('settings.feeds.interval')} hint={t('settings.feeds.intervalHint')}>
               <NumberInput
                 value={row.intervalMinutes}
+                unit={t('fieldUnit.minutes', { n: row.intervalMinutes })}
                 min={0}
                 max={MAX_INTERVAL_MINUTES}
                 step={1}

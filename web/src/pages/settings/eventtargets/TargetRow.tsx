@@ -157,6 +157,7 @@ export function TargetRow({
                 <NumberInput
                   dir="ltr"
                   value={row.timeoutSeconds ?? 0}
+                  unit={t('fieldUnit.seconds', { n: row.timeoutSeconds ?? 0 })}
                   min={0}
                   max={MAX_TIMEOUT_SECONDS}
                   step={1}
