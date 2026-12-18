@@ -10,6 +10,12 @@ import { Modal } from './ui';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
+/** The one call of node:fs used here; the web build carries no Node types. */
+interface NodeFs {
+  readFileSync(path: string, encoding: 'utf8'): string;
+}
+const fs = (globalThis as unknown as { process: { getBuiltinModule(id: 'node:fs'): NodeFs } }).process.getBuiltinModule('node:fs');
+
 let root: Root;
 let host: HTMLDivElement;
 
@@ -83,6 +89,22 @@ it('lights a tile in its brand colour, never the accent', () => {
     expect(tile.className).not.toContain('glim-tile-house');
     expect(tile.getAttribute('style') ?? '').not.toContain('accent');
   }
+});
+
+it('sets a long name smaller to fit its tile rather than cutting it', () => {
+  act(() =>
+    root.render(
+      <I18nProvider>
+        <BrandPicker brands={[{ id: 'kvs', name: 'discuss.eroscripts.com', host: 'discuss.eroscripts.com' }]} onPick={() => {}} none="" />
+      </I18nProvider>,
+    ),
+  );
+  const name = host.querySelector<HTMLElement>('.glim-readme-btn-name')!;
+  expect(name.style.getPropertyValue('--chars')).toBe('22');
+  const css = fs.readFileSync('src/index.css', 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  const rule = css.slice(css.indexOf('.glim-provider-pick .glim-readme-btn-name {'));
+  expect(rule.slice(0, rule.indexOf('}'))).toContain('var(--chars');
+  expect(css).not.toMatch(/\.glim-provider-pick [^{]*glim-readme-btn-name[^{]*\{[^}]*ellipsis/);
 });
 
 it('leaves a greyed-out brand without anything to light', () => {

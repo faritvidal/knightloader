@@ -4250,7 +4250,16 @@ div:has(> .kl-net-wide) {
   flex: 1;
   width: auto;
 }
-.glim-provider-pick :is(.glim-readme-btn-name, .glim-readme-btn-sub) {
+/* A name too long for its tile is set smaller rather than cut, since a cut
+   domain no longer says which site it is. The tile carries the name's length
+   in --chars, and a bold letter is about 0.62em wide. */
+.glim-provider-pick .glim-readme-btn-text {
+  container-type: inline-size;
+}
+.glim-provider-pick .glim-readme-btn-name {
+  font-size: min(var(--text-body), calc(100cqi / (var(--chars, 1) * 0.62)));
+}
+.glim-provider-pick .glim-readme-btn-sub {
   text-overflow: ellipsis;
 }
 /* The tile picked before keeps a ring in the colour it lights up in. */

@@ -4,7 +4,7 @@
 // hosters, the VPN providers and the MCP clients are all picked from it, so
 // their windows look the same. The tile is ReadmeButton's markup without its
 // fitting of long words, which several hundred hosters would each pay for: a
-// brand's name is cut with an ellipsis instead. Under the pointer a tile
+// long name is set smaller by its length instead. Under the pointer a tile
 // lights up in its brand's colour, never the accent ("Brand tiles").
 import { useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
 import { pickFirstTile, pickTileKey } from '../lib/picker';
@@ -96,7 +96,9 @@ function BrandTile({ brand: b, current, onPick }: { brand: Brand; current: boole
         {b.mark ?? <HosterIcon host={b.host ?? ''} size={25} lit={!b.unavailable} onPaint={setRead} />}
       </span>
       <span className="glim-readme-btn-text">
-        <span className="glim-readme-btn-name">{b.name}</span>
+        <span className="glim-readme-btn-name" style={{ '--chars': b.name.length } as CSSProperties}>
+          {b.name}
+        </span>
         {b.sub && <span className="glim-readme-btn-sub">{b.sub}</span>}
       </span>
     </>
