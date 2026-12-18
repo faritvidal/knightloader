@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, useState } from 'react';
+import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -7,7 +7,7 @@ import type { HosterLogin } from '../lib/api';
 import { I18nProvider } from '../lib/i18n';
 import { en } from '../lib/locales/en';
 import { ToastProvider } from '../lib/toast';
-import { HosterLoginSection, useHosterLogins } from './HosterLoginSection';
+import { HosterLoginRows, HosterLoginWindows, useHosterLogins } from './HosterLoginSection';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -93,13 +93,13 @@ afterEach(() => {
 
 function HosterCard() {
   const data = useHosterLogins();
-  const [adding, setAdding] = useState(false);
   return (
     <>
-      <button type="button" onClick={() => setAdding(true)}>
+      <button type="button" onClick={() => data.setOpen({ kind: 'add' })}>
         Add
       </button>
-      <HosterLoginSection data={data} adding={adding} onAddClose={() => setAdding(false)} />
+      <HosterLoginRows data={data} />
+      <HosterLoginWindows data={data} />
     </>
   );
 }

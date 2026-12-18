@@ -1,7 +1,7 @@
-// What the accounts page's cards share to draw a connected service as a
-// ConnectionRow: the service's mark, its plan and how long it runs as the
-// status line, what is left of its allowance as a line under it, and the
-// switch that every stored account has beside Test, Edit and Remove.
+// What the accounts page's rows share to draw a connected service as a
+// ConnectionRow: the service's mark, where it leads as the status line, what
+// is left of its allowance as a bar under it, and the switch that every stored
+// account has beside Test, Edit and Remove.
 import { useState, type ComponentProps, type ReactNode } from 'react';
 import type { TileMark } from '../lib/catalogs/catalog';
 import { fmtBytes, fmtClock, fmtDate, fmtDateFull, fmtGB, fmtTotal } from '../lib/format';
@@ -10,7 +10,7 @@ import { IconPower } from '../lib/icons';
 import { ConnectionRow, type ConnectionAction } from './ConnectionRow';
 import { HosterIcon, hostPaint, type Paint } from './HosterIcon';
 import { ownLogo } from './OwnLogos';
-import { ProgressBar } from './ProgressBar';
+import { SloshPops } from './ProgressBar';
 import { useTooltip } from './ui';
 
 type Translate = ReturnType<typeof useT>['t'];
@@ -62,10 +62,22 @@ export function ServiceConnection({
   );
 }
 
-/** ConnectionList holds one card's rows, named after the card. */
+/** The palette places of the accounts page's two cards, which the windows opened from them wear. */
+export const ADD_HUE = 0;
+export const LIST_HUE = 1;
+
+/**
+ * ConnectionList holds the page's rows, named after its card. Every row is at
+ * least as tall as one with an allowance bar, so the colour bands line up.
+ */
 export function ConnectionList({ label, children, ...rest }: { label: string; children: ReactNode } & ComponentProps<'div'>) {
   return (
-    <div role="group" aria-label={label} className="flex flex-col gap-2" {...rest}>
+    <div
+      role="group"
+      aria-label={label}
+      className="flex flex-col gap-2 [&>.glim-connection]:min-h-[7rem] [&>.glim-connection>.glim-connection-main]:justify-center"
+      {...rest}
+    >
       {children}
     </div>
   );
@@ -89,6 +101,14 @@ export function planLine(t: Translate, tier?: string, expiry?: string): string |
   return [plan, until].filter(Boolean).join(' · ') || undefined;
 }
 
+/**
+ * placeLine is the status line of a row: where the account leads, left out
+ * where the row's name already says it.
+ */
+export function placeLine(name: string, place?: string): string | undefined {
+  return place && place !== name ? place : undefined;
+}
+
 /** switchAction is the row's button that disables a stored account or enables it again. */
 export function switchAction(t: Translate, enabled: boolean, onToggle: (enabled: boolean) => void): ConnectionAction {
   return {
@@ -100,9 +120,9 @@ export function switchAction(t: Translate, enabled: boolean, onToggle: (enabled:
 }
 
 /**
- * TrafficLine is what is left of an allowance, as a short bar of what is used
- * beside the words, or nothing for a service that reports none. Byte figures
- * use fmtGB, the unit vendors advertise in.
+ * TrafficLine is what is left of an allowance, as a bar of what is used with
+ * both figures under it, or nothing for a service that reports none. Byte
+ * figures use fmtGB, the unit vendors advertise in.
  */
 export function TrafficLine({ traffic }: { traffic?: AccountTraffic }) {
   const { t } = useT();
@@ -121,47 +141,81 @@ export function TrafficLine({ traffic }: { traffic?: AccountTraffic }) {
   if (limit > 0) {
     const used = Math.min(traffic.used ?? 0, limit);
     return (
-      <>
-        <Allowance percent={(used / limit) * 100} words={trafficCaption(limit - used, limit, t)} />
-        <QuotaReset at={traffic.resetsAt} />
-      </>
+      <Allowance
+        share={used / limit}
+        used={t('accounts.page.used', { used: sized(used, limit) })}
+        left={trafficCaption(limit - used, limit, t)}
+        resetsAt={traffic.resetsAt}
+      />
     );
   }
   if (traffic.leftKnown) {
     // No total, so no bar: the remainder alone, with when it refills.
     return (
-      <>
+      <span className="flex flex-wrap items-center gap-x-2">
         <span className="glim-num">{t('accounts.trafficLeft', { left: fmtTotal(traffic.left ?? 0) })}</span>
         <QuotaReset at={traffic.resetsAt} />
-      </>
+      </span>
     );
   }
   if (traffic.percentKnown) {
     const usedPct = Math.max(0, Math.min(100, traffic.usedPercent ?? 0));
-    return <Allowance percent={usedPct} words={t('accounts.trafficLeftPercent', { n: Math.floor(100 - usedPct) })} />;
+    return (
+      <Allowance
+        share={usedPct / 100}
+        used={t('accounts.page.usedPercent', { n: Math.ceil(usedPct) })}
+        left={t('accounts.trafficLeftPercent', { n: Math.floor(100 - usedPct) })}
+      />
+    );
   }
   return null;
 }
 
-function Allowance({ percent, words }: { percent: number; words: string }) {
+/**
+ * Allowance is how much of a quota is used, as a short bar that turns amber
+ * and then red as it fills, with what is used at its start and what is left at
+ * its end. The fill sloshes at its end like every fill level.
+ */
+function Allowance({ share, used, left, resetsAt }: { share: number; used: string; left: string; resetsAt?: string }) {
+  const percent = Math.round(share * 100);
+  const fill = share >= 0.9 ? 'bg-statusFailSolid' : share >= 0.75 ? 'bg-statusWarnSolid' : 'bg-accent';
   return (
-    <span className="flex items-center gap-2">
-      <span className="w-24 shrink-0">
-        <ProgressBar active level percent={percent} />
+    <span className="mt-1 flex w-full max-w-[26rem] flex-col gap-1.5">
+      <span
+        role="meter"
+        aria-label={left}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={percent}
+        className="block h-2 w-full overflow-hidden rounded-[var(--radius-pill)] bg-[color-mix(in_srgb,var(--stone-text-muted)_18%,transparent)]"
+      >
+        <span className={`glim-slosh-edge relative block h-full ${fill}`} style={{ width: `${Math.max(percent, 2)}%` }}>
+          <SloshPops />
+        </span>
       </span>
-      <span className="glim-num min-w-0">{words}</span>
+      <span className="glim-num flex justify-between gap-4 text-meta">
+        <span>{used}</span>
+        <span className="flex gap-2">
+          <span>{left}</span>
+          <QuotaReset at={resetsAt} />
+        </span>
+      </span>
     </span>
   );
 }
 
-/** trafficCaption is what is left beside the bar, in the app's translated
+/** sized is a figure of an allowance in the unit its plan is sold in, or in
+ *  the units every size uses where gigabytes would round it away. */
+function sized(n: number, limit: number): string {
+  return limit < 1e9 || n < 1e8 ? fmtTotal(n) : fmtGB(n);
+}
+
+/** trafficCaption is what is left of the total, in the app's translated
  *  "left of total" words. A plan sold in GB keeps that unit; a plan below a
  *  gigabyte, or a remainder of a few megabytes, uses fmtTotal so it does not
  *  collapse to "< 0.1 GB". */
 function trafficCaption(left: number, limit: number, t: Translate): string {
-  if (limit < 1e9) return t('accounts.trafficLeftOf', { left: fmtTotal(left), total: fmtBytes(limit) });
-  const remain = left < 1e8 ? fmtTotal(left) : fmtGB(left);
-  return t('accounts.trafficLeftOf', { left: remain, total: fmtGB(limit) });
+  return t('accounts.trafficLeftOf', { left: sized(left, limit), total: limit < 1e9 ? fmtBytes(limit) : fmtGB(limit) });
 }
 
 /** fmtReset is the clock time the allowance comes back, in the app's locale,

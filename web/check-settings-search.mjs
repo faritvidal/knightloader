@@ -59,7 +59,9 @@ const FILE_PAGES = [
   { file: 'src/pages/settings/accounts/', pages: ['accounts'] },
   // The Free downloads card, which the Accounts page draws under both entries.
   { file: 'src/components/FreeDownloadsCard.tsx', pages: ['accounts'] },
-  // The Usenet servers card on the Accounts page.
+  // The Accounts page itself, which the tab draws whole, and the window of
+  // its Usenet servers.
+  { file: 'src/pages/Accounts.tsx', pages: ['accounts'] },
   { file: 'src/components/UsenetServersSection.tsx', pages: ['accounts'] },
   { file: 'src/pages/settings/Instances.tsx', pages: ['instances'] },
   { file: 'src/pages/settings/Access.tsx', pages: ['access'] },
@@ -114,6 +116,11 @@ const EXCLUDED = new Map([
     'the whole-page LoadingCard four settings pages show while their own fetch is in flight. Page furniture, on no card at all',
   ],
   ['settings.rules.testRunning', "the same, for the Rules page's dry run"],
+  [
+    'accounts.connected',
+    "a row's state badge on the accounts list, which says how an account stands and names no setting",
+  ],
+  ['accounts.unchecked', 'the same badge, for an account nobody has tested yet'],
   [
     'accounts.routing.dragHandle',
     "the accessible name of a row's grip in the captcha account order, which names the row's service. The card's title already leads there",

@@ -149,9 +149,10 @@ describe("a connection row's tile", () => {
     expect(rule('[dir="rtl"] .glim-connection-tile')).toMatch(/box-shadow:\s*inset 1px 0 0 var\(--tile-edge, transparent\);/);
   });
 
-  it('puts the badges right after the name, which grows no further than its words', () => {
-    expect(rule('.glim-connection-head')).toMatch(/justify-content:\s*flex-start/);
-    expect(rule('.glim-connection-name')).toMatch(/flex:\s*0 1 auto/);
+  it('puts the state badge at the top end of the row, across from the name that takes the room', () => {
+    expect(css).toMatch(/\.glim-connection-head,\s*\.glim-connection-foot\s*\{[^}]*justify-content:\s*flex-end/);
+    expect(rule('.glim-connection-head')).not.toMatch(/justify-content/);
+    expect(rule('.glim-connection-name')).toMatch(/flex:\s*1 1 12rem/);
   });
 
   it('keeps a badge a size below the buttons beside it', () => {

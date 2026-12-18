@@ -6,7 +6,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { I18nProvider } from '../lib/i18n';
 import { ToastProvider } from '../lib/toast';
 import { USENET_PROVIDERS } from '../lib/usenetProviders';
-import { UsenetServersSection } from './UsenetServersSection';
+import { UsenetServerWindows, useUsenetServers } from './UsenetServersSection';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -31,12 +31,18 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+/** The servers with the window for a new one open. */
+function Adding() {
+  const data = useUsenetServers();
+  return <UsenetServerWindows data={{ ...data, open: { kind: 'add' } }} />;
+}
+
 it('picks a new server from a handful of tiles with no search, the first one focused', () => {
   act(() =>
     root.render(
       <I18nProvider>
         <ToastProvider>
-          <UsenetServersSection hue={0} onChanged={() => {}} add={null} adding onAddClose={() => {}} />
+          <Adding />
         </ToastProvider>
       </I18nProvider>,
     ),

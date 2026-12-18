@@ -58,8 +58,19 @@ it('shows a spent remainder as zero rather than as missing', async () => {
   expect(await line({ leftKnown: true, left: 0 })).toBe('0 B left');
 });
 
-it('words a small allowance as what is left of its total', async () => {
-  expect(await line({ limit: 98_828_288, used: 98_828_288 - 88_348_718 })).toBe('88 MB of 99 MB left');
+it('words a small allowance as what is used and what is left of its total', async () => {
+  expect(await line({ limit: 98_828_288, used: 98_828_288 - 88_348_718 })).toBe('10 MB used88 MB of 99 MB left');
+});
+
+it('fills the allowance bar in the accent, then amber, then red as it runs out', async () => {
+  const fill = async (used: number) => {
+    await line({ limit: 100e9, used });
+    return host.querySelector('[role="meter"] > span')!.className;
+  };
+  expect(await fill(50e9)).toContain('bg-accent');
+  expect(await fill(80e9)).toContain('bg-statusWarnSolid');
+  expect(await fill(95e9)).toContain('bg-statusFailSolid');
+  expect(host.querySelector('[role="meter"]')!.getAttribute('aria-valuenow')).toBe('95');
 });
 
 it("names a reset later today as a time in the app's language", async () => {
