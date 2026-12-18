@@ -4333,8 +4333,10 @@ div:has(> .kl-net-wide) {
 [dir="rtl"] .glim-pick-window .glim-provider-pick .glim-readme-btn-mark--wordmark > * {
   transform-origin: right center;
 }
+/* The same fit as a card's tile, from a larger start: --chars is the name's
+   length and 100cqi the room beside the logo. */
 .glim-pick-window .glim-provider-pick .glim-readme-btn-name {
-  font-size: var(--text-title);
+  font-size: min(var(--text-title), calc(100cqi / (var(--chars, 1) * 0.62)));
 }
 @media (min-width: 68rem) {
   .glim-modal-card.glim-pick-window { max-width: 64rem; }
