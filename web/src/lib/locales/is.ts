@@ -1571,7 +1571,7 @@ export const is: Dict = {
     'Felur tilkynningar um árangur og upplýsingar. Villa, captcha sem bíður eftir þér eða frystur aðgangur birtast samt.',
   'task.tooltip.url': 'URL',
   'task.tooltip.changed': 'Síðast breytt',
-  'task.tooltip.infoHash': 'Kjötkássa',
+  'task.tooltip.infoHash': 'Info-hash',
   'task.tooltip.trackers': 'Rekjarar',
   'task.tooltip.swarm': 'Jafningjar / seeds / hlutfall',
   'task.tooltip.swarmDetail': '{peers} jafningjar, {seeds} seeds, hlutfall {ratio}',
