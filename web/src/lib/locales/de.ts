@@ -465,6 +465,7 @@ export const de: Dict = {
   'accounts.paused.otherUntil': 'Nach einem Fehler pausiert bis {until}.',
   'accounts.paused.otherHostUntil': 'Für {host} pausiert bis {until}.',
   'accounts.paused.retry': 'Mit Aktualisieren probierst du das Konto sofort wieder.',
+  'accounts.hosterSpent': '{host} aufgebraucht bis {until}',
   'accounts.hosts': 'unterstützte Hoster',
   'task.recheck': 'Erneut prüfen',
   'task.online': 'Online',

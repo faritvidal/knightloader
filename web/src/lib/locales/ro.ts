@@ -4625,6 +4625,7 @@ export const ro: Dict = {
   'accounts.paused.otherUntil': 'Paused after a failure until {until}.',
   'accounts.paused.otherHostUntil': 'Not used for {host} until {until}.',
   'accounts.paused.retry': 'Refresh tries the account again right away.',
+  'accounts.hosterSpent': '{host}: volum epuizat până la {until}',
   'siteLogins.hint': 'Unele site-uri îi arată lui yt-dlp postările doar când ești conectat. Conectează-te pe site în browser ca de obicei, iar KnightLoader preia singur conectarea. După asta, linkurile de pe site se încarcă în numele tău.',
   'siteLogins.signedInAs': 'Conectat ca {account}',
   'siteLogins.test': 'Testează',

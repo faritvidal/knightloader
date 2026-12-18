@@ -4615,6 +4615,7 @@ export const th: Dict = {
   'accounts.paused.otherUntil': 'Paused after a failure until {until}.',
   'accounts.paused.otherHostUntil': 'Not used for {host} until {until}.',
   'accounts.paused.retry': 'Refresh tries the account again right away.',
+  'accounts.hosterSpent': '{host} ใช้ครบแล้วจนถึง {until}',
   'siteLogins.hint': 'บางเว็บจะแสดงโพสต์ให้ yt-dlp เห็นก็ต่อเมื่อคุณเข้าสู่ระบบแล้วเท่านั้น เข้าสู่ระบบเว็บนั้นในเบราว์เซอร์ตามปกติ แล้ว KnightLoader จะรับการเข้าสู่ระบบไปเอง หลังจากนั้นลิงก์จากเว็บนั้นจะโหลดในนามของคุณ',
   'siteLogins.signedInAs': 'เข้าสู่ระบบเป็น {account}',
   'siteLogins.test': 'ทดสอบ',

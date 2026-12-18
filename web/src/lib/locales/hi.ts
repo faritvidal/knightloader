@@ -4617,6 +4617,7 @@ export const hi: Dict = {
   'accounts.paused.otherUntil': 'Paused after a failure until {until}.',
   'accounts.paused.otherHostUntil': 'Not used for {host} until {until}.',
   'accounts.paused.retry': 'Refresh tries the account again right away.',
+  'accounts.hosterSpent': '{host}: वॉल्यूम {until} तक समाप्त',
   'siteLogins.hint': 'कुछ साइटें yt-dlp को अपनी पोस्ट तभी दिखाती हैं जब आप साइन इन हों। अपने ब्राउज़र में हमेशा की तरह साइट पर साइन इन करें, KnightLoader साइन इन अपने आप ले लेता है। उसके बाद साइट के लिंक आपके नाम से लोड होते हैं।',
   'siteLogins.signedInAs': '{account} के रूप में साइन इन',
   'siteLogins.test': 'जाँचें',

@@ -4606,6 +4606,7 @@ export const pt: Dict = {
   'accounts.paused.otherUntil': 'Paused after a failure until {until}.',
   'accounts.paused.otherHostUntil': 'Not used for {host} until {until}.',
   'accounts.paused.retry': 'Refresh tries the account again right away.',
+  'accounts.hosterSpent': '{host}: volume esgotado até {until}',
   'siteLogins.hint': 'Alguns sites só mostram as publicações ao yt-dlp quando tens sessão iniciada. Inicia sessão no site pelo navegador como de costume e o KnightLoader apanha a sessão sozinho. A partir daí, os links do site carregam em teu nome.',
   'siteLogins.signedInAs': 'Sessão iniciada como {account}',
   'siteLogins.test': 'Testar',

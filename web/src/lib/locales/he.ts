@@ -4633,6 +4633,7 @@ export const he: Dict = {
   'accounts.paused.otherUntil': 'Paused after a failure until {until}.',
   'accounts.paused.otherHostUntil': 'Not used for {host} until {until}.',
   'accounts.paused.retry': 'Refresh tries the account again right away.',
+  'accounts.hosterSpent': '{host}: הנפח נוצל עד {until}',
   'siteLogins.hint': 'חלק מהאתרים מציגים ל-yt-dlp את הפוסטים שלהם רק כשאתה מחובר. התחבר לאתר בדפדפן כרגיל, ו-KnightLoader יקלוט את ההתחברות בעצמו. מאותו רגע, קישורים מהאתר נטענים בשמך.',
   'siteLogins.signedInAs': 'מחובר בתור {account}',
   'siteLogins.test': 'בדוק',

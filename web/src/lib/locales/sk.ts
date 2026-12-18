@@ -4626,6 +4626,7 @@ export const sk: Dict = {
   'accounts.paused.otherUntil': 'Paused after a failure until {until}.',
   'accounts.paused.otherHostUntil': 'Not used for {host} until {until}.',
   'accounts.paused.retry': 'Refresh tries the account again right away.',
+  'accounts.hosterSpent': '{host}: objem vyčerpaný do {until}',
   'siteLogins.hint': 'Niektoré weby ukážu yt-dlp svoje príspevky, len keď si prihlásený. Prihlás sa na webe v prehliadači ako zvyčajne a KnightLoader si prihlásenie prevezme sám. Potom sa odkazy z webu načítavajú za teba.',
   'siteLogins.signedInAs': 'Prihlásené ako {account}',
   'siteLogins.test': 'Otestovať',

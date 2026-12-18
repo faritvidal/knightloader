@@ -4630,6 +4630,7 @@ export const sr: Dict = {
   'accounts.paused.otherUntil': 'Paused after a failure until {until}.',
   'accounts.paused.otherHostUntil': 'Not used for {host} until {until}.',
   'accounts.paused.retry': 'Refresh tries the account again right away.',
+  'accounts.hosterSpent': '{host}: обим потрошен до {until}',
   'siteLogins.hint': 'Неки сајтови показују своје објаве yt-dlp-у само кад си пријављен. Пријави се на сајт у прегледачу као и обично, а KnightLoader сам покупи пријаву. После тога се линкови са сајта учитавају као ти.',
   'siteLogins.signedInAs': 'Пријава као {account}',
   'siteLogins.test': 'Тестирај',

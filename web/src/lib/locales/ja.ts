@@ -4613,6 +4613,7 @@ export const ja: Dict = {
   'accounts.paused.otherUntil': 'Paused after a failure until {until}.',
   'accounts.paused.otherHostUntil': 'Not used for {host} until {until}.',
   'accounts.paused.retry': 'Refresh tries the account again right away.',
+  'accounts.hosterSpent': '{host}: {until} まで容量切れ',
   'siteLogins.hint': '一部のサイトは、サインインしているときにしか yt-dlp に投稿を見せません。いつもどおりブラウザーでそのサイトにサインインすれば、KnightLoader がサインインを自動で引き継ぎます。それ以降、そのサイトのリンクはあなたとして読み込まれます。',
   'siteLogins.signedInAs': '{account} としてサインイン中',
   'siteLogins.test': 'テスト',

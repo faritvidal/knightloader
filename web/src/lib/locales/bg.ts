@@ -4617,6 +4617,7 @@ export const bg: Dict = {
   'accounts.paused.otherUntil': 'Paused after a failure until {until}.',
   'accounts.paused.otherHostUntil': 'Not used for {host} until {until}.',
   'accounts.paused.retry': 'Refresh tries the account again right away.',
+  'accounts.hosterSpent': '{host}: обемът е изчерпан до {until}',
   'siteLogins.hint': 'Някои сайтове показват публикациите си на yt-dlp само когато си влязъл. Влез в сайта в браузъра както обикновено и KnightLoader сам ще вземе входа. След това връзките от сайта се зареждат от твое име.',
   'siteLogins.signedInAs': 'Вход като {account}',
   'siteLogins.test': 'Тест',

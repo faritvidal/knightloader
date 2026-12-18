@@ -29,6 +29,8 @@ import { useT, type TranslationKey } from '../lib/i18n';
 import { useToast } from '../lib/toast';
 import { message } from '../lib/intake';
 import { fmtDate } from '../lib/format';
+import { isolate } from '../lib/bidi';
+import { pageLocale } from '../lib/region';
 import { resolverLabel } from '../lib/resolverLabels';
 import { Button, Card, EmptyState, ErrorCard, LabelBadge, LinkBadge, LoadingCard, Modal, PageHeader, PasswordInput, SectionTitle, TextInput, Toggle } from '../components/ui';
 import { EmptyPicture, type EmptyKind } from '../components/pictures/emptyArt';
@@ -481,7 +483,8 @@ interface RowActions {
  * AccountRow is one stored account as a connection row, with the site of its
  * service, or an own server's hostname, as where it leads. A debrid account's
  * badge carries its plan and how long it runs, and a bar shows what is left of
- * its allowance; a failed check says why under the name. An own server's
+ * its allowance, with a line under it for each hoster whose own volume is
+ * spent; a failed check says why under the name. An own server's
  * login is only tried by a download, so its row has no test, and a solver's
  * key has no plan to renew.
  */
@@ -548,6 +551,7 @@ function AccountRow({
     >
       {failed && <p className="glim-connection-status">{a.detail}</p>}
       {!server && !solver && <TrafficLine traffic={a.traffic} />}
+      <SpentHosters pauses={a.paused} />
       {a.fromEnv && <p className="glim-connection-status">{t('accounts.credentialFromEnv', { env: a.envVar ?? '' })}</p>}
     </ServiceConnection>
   );
@@ -565,7 +569,7 @@ export function PausedBadge({ pauses }: { pauses: AccountPause[] }) {
     ? t(whole.volume ? 'accounts.paused.volume' : 'accounts.paused.other')
     : t('accounts.paused.someHosts');
   const lines = pauses.map((p) => {
-    const vars = { host: p.host ?? '', until: fmtDate(p.until) };
+    const vars = { host: p.host ? hosterName(p.host) : '', until: fmtDate(p.until) };
     if (p.volume) return t(p.host ? 'accounts.paused.volumeHostUntil' : 'accounts.paused.volumeUntil', vars);
     const line = t(p.host ? 'accounts.paused.otherHostUntil' : 'accounts.paused.otherUntil', vars);
     return p.detail ? `${line} ${p.detail}` : line;
@@ -584,6 +588,36 @@ export function PausedBadge({ pauses }: { pauses: AccountPause[] }) {
       />
     </span>
   );
+}
+
+/**
+ * SpentHosters is a line under the allowance for each hoster whose own volume
+ * the account has used up, with the time it comes back. The list is as old as
+ * the page's last load, so a bench that has run out since is left out. A
+ * hoster the service switched off stays in the badge alone.
+ */
+function SpentHosters({ pauses }: { pauses?: AccountPause[] }) {
+  const { t } = useT();
+  const now = Date.now();
+  return (pauses ?? [])
+    .filter((p) => p.volume && p.host && Date.parse(p.until) > now)
+    .map((p) => (
+      <p key={p.host} className="glim-connection-status">
+        {t('accounts.hosterSpent', { host: hosterName(p.host!), until: backAt(p.until) })}
+      </p>
+    ));
+}
+
+/** hosterName is how the download catalog names a hoster's site, or the site itself. */
+function hosterName(site: string): string {
+  return catalogEntry(DOWNLOAD_PROVIDERS, site)?.name ?? site;
+}
+
+/** backAt is the time of day a hoster comes back, with the date as well when that is not today. */
+function backAt(iso: string): string {
+  const d = new Date(iso);
+  if (d.toDateString() !== new Date().toDateString()) return fmtDate(iso);
+  return isolate(new Intl.DateTimeFormat(pageLocale() || undefined, { timeStyle: 'short' }).format(d));
 }
 
 /**

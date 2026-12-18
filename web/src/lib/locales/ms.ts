@@ -4616,6 +4616,7 @@ export const ms: Dict = {
   'accounts.paused.otherUntil': 'Paused after a failure until {until}.',
   'accounts.paused.otherHostUntil': 'Not used for {host} until {until}.',
   'accounts.paused.retry': 'Refresh tries the account again right away.',
+  'accounts.hosterSpent': '{host} habis sehingga {until}',
   'siteLogins.hint': 'Sesetengah laman hanya menunjukkan siarannya kepada yt-dlp apabila anda sudah log masuk. Log masuk ke laman itu dalam pelayar seperti biasa dan KnightLoader akan mengambil log masuk itu sendiri. Selepas itu, pautan dari laman itu dimuatkan sebagai anda.',
   'siteLogins.signedInAs': 'Log masuk sebagai {account}',
   'siteLogins.test': 'Uji',

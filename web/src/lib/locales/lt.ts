@@ -4618,6 +4618,7 @@ export const lt: Dict = {
   'accounts.paused.otherUntil': 'Paused after a failure until {until}.',
   'accounts.paused.otherHostUntil': 'Not used for {host} until {until}.',
   'accounts.paused.retry': 'Refresh tries the account again right away.',
+  'accounts.hosterSpent': '{host}: apimtis išnaudota iki {until}',
   'siteLogins.hint': 'Kai kurios svetainės savo įrašus yt-dlp rodo tik tada, kai esi prisijungęs. Prisijunk prie svetainės naršyklėje kaip įprasta, ir KnightLoader prisijungimą perims pats. Po to svetainės nuorodos įkeliamos tavo vardu.',
   'siteLogins.signedInAs': 'Prisijungta kaip {account}',
   'siteLogins.test': 'Tikrinti',

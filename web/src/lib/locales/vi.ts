@@ -4616,6 +4616,7 @@ export const vi: Dict = {
   'accounts.paused.otherUntil': 'Paused after a failure until {until}.',
   'accounts.paused.otherHostUntil': 'Not used for {host} until {until}.',
   'accounts.paused.retry': 'Refresh tries the account again right away.',
+  'accounts.hosterSpent': '{host} đã hết dung lượng đến {until}',
   'siteLogins.hint': 'Một số trang chỉ cho yt-dlp xem bài đăng khi bạn đã đăng nhập. Hãy đăng nhập trang đó trong trình duyệt như thường lệ, KnightLoader sẽ tự nhận phiên đăng nhập. Sau đó, liên kết từ trang này sẽ tải với tư cách của bạn.',
   'siteLogins.signedInAs': 'Đã đăng nhập với {account}',
   'siteLogins.test': 'Kiểm tra',

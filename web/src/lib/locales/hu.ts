@@ -4617,6 +4617,7 @@ export const hu: Dict = {
   'accounts.paused.otherUntil': 'Paused after a failure until {until}.',
   'accounts.paused.otherHostUntil': 'Not used for {host} until {until}.',
   'accounts.paused.retry': 'Refresh tries the account again right away.',
+  'accounts.hosterSpent': '{host}: elfogyott, újra elérhető: {until}',
   'siteLogins.hint': 'Néhány oldal csak akkor mutatja meg a bejegyzéseit a yt-dlp-nek, ha be vagy jelentkezve. Jelentkezz be az oldalra a böngésződben a szokásos módon, és a KnightLoader magától átveszi a bejelentkezést. Ezután az oldal linkjei a te nevedben töltődnek be.',
   'siteLogins.signedInAs': 'Bejelentkezve: {account}',
   'siteLogins.test': 'Teszt',
