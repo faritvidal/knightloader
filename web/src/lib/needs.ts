@@ -66,7 +66,7 @@ const taskDone = (t: Task) => `task:${t.id}`;
 const unpackDone = (t: Task) => `unpack:${t.id}`;
 
 /** failedForGood is a failed download no scheduled retry is coming for. */
-function failedForGood(t: Task, now: number): boolean {
+export function failedForGood(t: Task, now: number): boolean {
   if (t.status !== 'error' || t.enabled === false) return false;
   const retry = retryStateOf(t, now)?.kind;
   return retry !== 'waiting' && retry !== 'due';

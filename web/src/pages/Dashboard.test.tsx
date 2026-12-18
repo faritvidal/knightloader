@@ -11,11 +11,15 @@ import {
   fetchAccounts,
   fetchCaptchas,
   fetchHealthReport,
+  fetchHistory,
+  fetchVolumeCurve,
   restartTasks,
   type Account,
   type CaptchaChallenge,
   type HealthReport,
+  type HistoryEntry,
   type Task,
+  type VolumeCurve,
 } from '../lib/api';
 import { I18nProvider } from '../lib/i18n';
 import { usePhoneLayout } from '../lib/phoneLayout';
@@ -34,6 +38,12 @@ vi.mock('../lib/api', async (importOriginal) => ({
   fetchAccountCatalogue: vi.fn(async () => []),
   fetchHosterLogins: vi.fn(async () => []),
   fetchVolumeUsage: vi.fn(async () => ({ used: 0, cap: 0, action: 'report', throttle: 0, periodStart: '', periodEnd: '', reached: false })),
+  fetchHistory: vi.fn(async () => []),
+  fetchVolumeCurve: vi.fn(async () => ({ unit: 'day', buckets: [], timeZone: 'UTC', trimmed: false })),
+  fetchDiskSpace: vi.fn(async () => ({
+    volumes: [{ role: 'downloads', dir: '/mnt/user/downloads', known: true, free: 1.8e12, used: 0, total: 4e12, tasks: 0, queued: 0 }],
+    truncated: false,
+  })),
   restartTasks: vi.fn(async () => new Response('{}')),
   deleteTasks: vi.fn(async () => ({ count: 2, undo: 'u1', undoMs: 10000 })),
 }));
@@ -88,6 +98,26 @@ const task = (over: Partial<Task>): Task =>
     ...over,
   }) as Task;
 
+/** A moment today or yesterday at the given hour, in the reader's own calendar. */
+const at = (daysBack: number, hour: number) => {
+  const d = new Date();
+  d.setDate(d.getDate() - daysBack);
+  d.setHours(hour, 0, 0, 0);
+  return d.toISOString();
+};
+const today = (hour: number) => at(0, hour);
+const yesterday = (hour: number) => at(1, hour);
+
+const finished = (id: string, when: string, over: Partial<HistoryEntry> = {}): HistoryEntry => ({
+  taskId: id,
+  url: `https://files.example/${id}.bin`,
+  name: `${id}.bin`,
+  size: 1000,
+  createdAt: when,
+  finishedAt: when,
+  ...over,
+});
+
 async function render(withRail = false) {
   await act(async () =>
     root.render(
@@ -107,7 +137,9 @@ const main = () => host.querySelector('main')!;
 const heading = () => main().querySelector('.glim-status-summary-title')!.textContent;
 const detail = () => main().querySelector('.glim-status-summary-detail')!.textContent!;
 const summaryTone = () => main().querySelector('[data-glim="StatusSummary"]')!.getAttribute('data-tone');
-const needRows = () => [...main().querySelectorAll('.glim-status-summary-need')];
+/** The tiles beside the head's sentence, each read as its figure, label and action. */
+const tiles = () => [...main().querySelectorAll<HTMLElement>('[data-testid="overview-head"] li')];
+const tileTexts = () => tiles().map((li) => li.textContent);
 /** The rows of the window a count opens, which stands on the body. */
 const windowRows = () => [...document.querySelectorAll<HTMLElement>('[data-need]')];
 const button = (text: string, within: Element = main()) =>
@@ -133,6 +165,7 @@ afterEach(() => {
   vi.mocked(fetchCaptchas).mockResolvedValue([]);
   vi.mocked(fetchAccounts).mockResolvedValue([]);
   vi.mocked(fetchHealthReport).mockResolvedValue({ status: 'ok', subsystems: [], volumes: [] } as unknown as HealthReport);
+  vi.mocked(fetchHistory).mockResolvedValue([]);
   writeUIState('overview.cards', undefined);
   writeUIState('overview.needsDone', undefined);
 });
@@ -141,13 +174,15 @@ describe('the head of the overview', () => {
   it('says that nothing is in the list yet', async () => {
     await render();
     expect(heading()).toBe('No downloads yet.');
-    expect(needRows()).toHaveLength(0);
+    expect(summaryTone()).toBe('ok');
   });
 
   it('says that everything is downloaded only when nothing runs, waits or needs the person', async () => {
     vi.mocked(useTasks).mockReturnValue({ a: task({}) });
     await render();
-    expect(heading()).toBe('Everything is downloaded');
+    expect(heading()).toBe('All is well');
+    expect(detail()).toBe('Everything is downloaded');
+    expect(summaryTone()).toBe('ok');
   });
 
   it('counts the running downloads and gives the speed, the time left and the queue', async () => {
@@ -156,7 +191,8 @@ describe('the head of the overview', () => {
       b: task({ id: 'b', status: 'queued', loaded: 0, size: 0 }),
     });
     await render();
-    expect(heading()).toBe('1 download is running');
+    expect(heading()).toBe('All is well');
+    expect(detail()).toContain('1 download is running');
     expect(detail()).toContain('kB/s');
     expect(detail()).toContain('1min left');
     expect(detail()).toContain('1 in the queue');
@@ -175,8 +211,8 @@ describe('what needs the person', () => {
       volumes: [],
     } as unknown as HealthReport);
     await render(true);
-    expect(heading()).toBe('2 things need you');
-    expect(needRows().map((row) => row.querySelector('.glim-status-summary-count')!.textContent)).toEqual(['1', '1']);
+    expect(heading()).toBe('Waiting for you');
+    expect(tileTexts()).toEqual(['1FailedShow', '1HealthShow']);
     expect(summaryTone()).toBe('fail');
     // The rail's badge waits for its count to hold still.
     await vi.waitFor(() => expect(host.querySelector('nav a[href="/"] .kl-count')?.textContent).toBe('2'));
@@ -189,9 +225,8 @@ describe('what needs the person', () => {
       d: task({ id: 'd', status: 'error', gaveUp: true, package: 'Films' }),
     });
     await render();
-    const row = needRows()[0];
-    expect(row.querySelector('.glim-status-summary-count')!.textContent).toBe('2');
-    expect(row.querySelector('.glim-status-summary-label')!.textContent).toBe('failed downloads');
+    const row = tiles()[0];
+    expect(row.textContent).toBe('2FailedShow');
     expect(windowRows()).toHaveLength(0);
     await act(async () => button('Show', row)!.click());
     const [broken, films] = windowRows();
@@ -209,7 +244,7 @@ describe('what needs the person', () => {
       d: task({ id: 'd', status: 'error', gaveUp: true, package: 'Films' }),
     });
     await render();
-    await act(async () => button('Show', needRows()[0])!.click());
+    await act(async () => button('Show', tiles()[0])!.click());
     const end = windowRows()[0].querySelector('.glim-list-row-end')!;
     const labels = [...end.querySelectorAll('button')].map((b) => b.getAttribute('aria-label') || b.textContent);
     expect(labels.indexOf('Remove')).toBe(labels.indexOf('More') + 1);
@@ -222,29 +257,30 @@ describe('what needs the person', () => {
       { id: 'x', service: 'realdebrid', account: '', label: '', enabled: true, configured: true, ok: false, detail: 'bad token' } as Account,
     ]);
     await render();
-    await act(async () => button('Show', needRows()[0])!.click());
+    await act(async () => button('Check', tiles()[0])!.click());
     expect(button('Remove', windowRows()[0])).toBeUndefined();
   });
 
   it('sets a need aside with Done from its menu, and the counts follow', async () => {
     vi.mocked(useTasks).mockReturnValue(failed);
     await render(true);
-    await act(async () => button('Show', needRows()[0])!.click());
+    await act(async () => button('Show', tiles()[0])!.click());
     await act(async () => button('More', windowRows()[0])!.click());
     const done = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((b) => b.textContent === 'Done')!;
     await act(async () => done.click());
     expect(windowRows()).toHaveLength(0);
-    expect(needRows()).toHaveLength(0);
-    expect(heading()).toBe('Everything is downloaded');
+    expect(heading()).toBe('All is well');
+    expect(tileTexts().some((text) => text?.includes('Failed'))).toBe(false);
     await vi.waitFor(() => expect(host.querySelector('nav a[href="/"] .kl-count')).toBeNull());
   });
 
-  it('says one calm sentence and lists nothing while nothing waits', async () => {
+  it('turns green with what finished today and the room left once nothing waits', async () => {
     vi.mocked(useTasks).mockReturnValue({ b: task({ id: 'b' }) });
+    vi.mocked(fetchHistory).mockResolvedValue([finished('h1', today(9)), finished('h2', today(10)), finished('h3', yesterday(22))]);
     await render();
-    expect(heading()).toBe('Everything is downloaded');
-    expect(needRows()).toHaveLength(0);
+    expect(heading()).toBe('All is well');
     expect(summaryTone()).toBe('ok');
+    expect(tileTexts()).toEqual(['2Done todayShow', '1.8 TBFree on diskdownloads']);
   });
 
   it('brings a waiting captcha to the front from its row', async () => {
@@ -252,12 +288,30 @@ describe('what needs the person', () => {
       { id: 'c1', source: 'jd', host: 'files.example', kind: 'image', expiresAt: '0001-01-01T00:00:00Z' } as CaptchaChallenge,
     ]);
     await render();
-    expect(heading()).toBe('1 thing needs you');
-    expect(needRows()[0].textContent).toContain('captcha to solve');
+    expect(heading()).toBe('Waiting for you');
+    expect(tileTexts()).toEqual(['1CaptchaSolve']);
     expect(summaryTone()).toBe('warn');
     // A captcha cannot be set aside, so its count solves it at once.
     await act(async () => button('Solve')!.click());
     expect(showCaptcha).toHaveBeenCalledWith('c1');
+  });
+
+  it('shows the three most pressing things as tiles and counts the rest in the line', async () => {
+    vi.mocked(useTasks).mockReturnValue({
+      a: task({ status: 'error', gaveUp: true }),
+      b: task({ id: 'b', unpack: 'password', name: 'locked.rar' }),
+    });
+    vi.mocked(fetchCaptchas).mockResolvedValue([
+      { id: 'c1', source: 'jd', host: 'files.example', kind: 'image', expiresAt: '0001-01-01T00:00:00Z' } as CaptchaChallenge,
+    ]);
+    vi.mocked(fetchAccounts).mockResolvedValue([
+      { id: 'x', service: 'realdebrid', account: '', label: '', enabled: true, configured: true, ok: false, detail: 'bad token' } as Account,
+    ]);
+    await render();
+    expect(heading()).toBe('Waiting for you');
+    expect(summaryTone()).toBe('fail');
+    expect(tileTexts()).toEqual(['1FailedShow', '1CaptchaSolve', '1ArchiveEnter password']);
+    expect(detail()).toContain('1 more thing waits');
   });
 
   it('lists an account that stopped working', async () => {
@@ -265,8 +319,8 @@ describe('what needs the person', () => {
       { id: 'x', service: 'realdebrid', account: '', label: '', enabled: true, configured: true, ok: false, detail: 'bad token' } as Account,
     ]);
     await render();
-    expect(needRows()[0].textContent).toContain('account to check');
-    await act(async () => button('Show', needRows()[0])!.click());
+    expect(tileTexts()).toEqual(['1AccountsCheck']);
+    await act(async () => button('Check', tiles()[0])!.click());
     expect(windowRows()[0].textContent).toContain('realdebrid is not working');
     expect(windowRows()[0].textContent).toContain('bad token');
     expect(button('Open', windowRows()[0])).toBeDefined();
@@ -290,7 +344,7 @@ describe('the cards of the overview', () => {
     const recent = main().querySelector('[data-ov-card="recent"]')!;
     await act(async () => button('Hide', recent)!.click());
     expect(cards().map(([id]) => id)).not.toContain('recent');
-    await act(async () => button('Recent')!.click());
+    await act(async () => button('History')!.click());
     expect(cards().map(([id]) => id)).toContain('recent');
   });
 
@@ -299,7 +353,8 @@ describe('the cards of the overview', () => {
     await act(async () => button('Customize')!.click());
     await act(async () => button('Torrents')!.click());
     expect(main().querySelector('[data-ov-card="torrents"]')!.textContent).toContain('Nothing to show right now.');
-    await act(async () => button('Done')!.click());
+    // The head's "Done today" tile says Done too, so the arranging is ended by its own switch.
+    await act(async () => main().querySelector<HTMLElement>('[data-new="overview-customize"]')!.click());
     expect(cards().map(([id]) => id)).not.toContain('torrents');
   });
 
@@ -338,5 +393,74 @@ describe('the cards of the overview', () => {
       ['instances', ''],
       ['volume', ''],
     ]);
+  });
+});
+
+describe('the history of the overview', () => {
+  const day = (key: string) => main().querySelector<HTMLElement>(`[data-day="${key}"]`)!;
+  const lines = (el: HTMLElement) => [...el.querySelectorAll<HTMLElement>('li[data-note]')].map((li) => li.dataset.note);
+  const keyOf = (iso: string) => {
+    const d = new Date(iso);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  };
+
+  it('sorts the downloads into days and folds the plain ones of a day into one line', async () => {
+    vi.mocked(useTasks).mockReturnValue({
+      gone: task({ id: 'gone', status: 'error', gaveUp: true, name: 'concert.mkv', errorCode: 'gone', changedAt: today(10) }),
+    });
+    vi.mocked(fetchHistory).mockResolvedValue([
+      finished('p1', today(11), { package: 'Holiday photos', unpack: 'done' }),
+      finished('p2', today(11), { package: 'Holiday photos', unpack: 'done' }),
+      finished('q1', today(9)),
+      finished('q2', today(8)),
+      finished('iso', yesterday(22), { unpack: 'password', name: 'distro.iso' }),
+      finished('q3', yesterday(20)),
+    ]);
+    vi.mocked(fetchVolumeCurve).mockResolvedValue({
+      unit: 'day',
+      buckets: [
+        { key: 'a', bytes: 5000, count: 5, unsized: 0, byHost: null, byResolver: null },
+        { key: 'b', bytes: 2000, count: 2, unsized: 0, byHost: null, byResolver: null },
+      ],
+      timeZone: 'UTC',
+      trimmed: false,
+    } as VolumeCurve);
+    await render();
+
+    const band = main().querySelector('[data-testid="history-band"]')!;
+    expect(band.textContent).toContain('7 downloads in the last 30 days');
+    expect(band.textContent).toContain('1 failed');
+
+    const first = day(keyOf(today(11)));
+    expect(first.querySelector('h3')!.textContent).toContain('Today');
+    expect(first.querySelector('h3')!.textContent).toContain('5 downloads');
+    expect(lines(first)).toEqual(['unpacked', 'failed']);
+    expect(first.textContent).toContain('Holiday photos');
+    expect(first.textContent).toContain('2 files · unpacked');
+    expect(first.textContent).toContain('The source says this is not there any more.');
+    expect(first.textContent).toContain('2 more downloads, nothing to note');
+
+    const before = day(keyOf(yesterday(22)));
+    expect(before.querySelector('h3')!.textContent).toContain('Yesterday');
+    expect(lines(before)).toEqual(['password']);
+    expect(before.textContent).toContain('Needs a password');
+    expect(before.textContent).toContain('1 more download, nothing to note');
+  });
+
+  it('opens the plain downloads of a day on a click', async () => {
+    vi.mocked(fetchHistory).mockResolvedValue([finished('q1', today(9)), finished('q2', today(8))]);
+    await render();
+    const first = day(keyOf(today(9)));
+    expect(first.textContent).toContain('2 downloads, nothing to note');
+    expect(lines(first)).toEqual([]);
+    await act(async () => button('Show', first)!.click());
+    expect(lines(first)).toEqual(['plain', 'plain']);
+    expect(first.textContent).toContain('q1.bin');
+  });
+
+  it('keeps today at the top when nothing has finished yet', async () => {
+    vi.mocked(fetchHistory).mockResolvedValue([finished('q3', yesterday(20))]);
+    await render();
+    expect(main().querySelector('[data-testid="history-days"]')!.textContent).toContain('Nothing has finished today yet.');
   });
 });
