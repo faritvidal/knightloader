@@ -90,7 +90,7 @@ export const fi: Dict = {
   'overview.history.title': 'Historia',
   'overview.history.window': '{n|one:# lataus|other:# latausta} viimeisen {days} päivän aikana',
   'overview.history.loaded': '{size} ladattu',
-  'overview.history.failed': '{n} epäonnistui',
+  'overview.history.failed': 'niistä {n} epäonnistui',
   'overview.history.last': 'viimeksi {day} klo {time}',
   'overview.history.today': 'Tänään',
   'overview.history.yesterday': 'Eilen',

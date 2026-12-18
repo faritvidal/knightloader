@@ -90,7 +90,7 @@ export const cs: Dict = {
   'overview.history.title': 'Historie',
   'overview.history.window': '{n|one:# stahování|few:# stahování|many:# stahování|other:# stahování} za posledních {days} dní',
   'overview.history.loaded': 'Staženo {size}',
-  'overview.history.failed': 'Nezdařilo se: {n}',
+  'overview.history.failed': 'Z toho nezdařených: {n}',
   'overview.history.last': 'naposledy {day} v {time}',
   'overview.history.today': 'Dnes',
   'overview.history.yesterday': 'Včera',

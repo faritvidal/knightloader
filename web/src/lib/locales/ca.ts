@@ -90,7 +90,7 @@ export const ca: Dict = {
   'overview.history.title': 'Historial',
   'overview.history.window': '{n|one:# baixada|other:# baixades} els últims {days} dies',
   'overview.history.loaded': '{size} baixats',
-  'overview.history.failed': '{n} fallides',
+  'overview.history.failed': 'de les quals, {n} fallides',
   'overview.history.last': 'l’última {day} a les {time}',
   'overview.history.today': 'Avui',
   'overview.history.yesterday': 'Ahir',

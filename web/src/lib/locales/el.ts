@@ -90,7 +90,7 @@ export const el: Dict = {
   'overview.history.title': 'Ιστορικό',
   'overview.history.window': '{n|one:# λήψη|other:# λήψεις} τις τελευταίες {days} ημέρες',
   'overview.history.loaded': '{size} λήφθηκαν',
-  'overview.history.failed': '{n} απέτυχαν',
+  'overview.history.failed': '{n} από αυτές απέτυχαν',
   'overview.history.last': 'τελευταία {day} στις {time}',
   'overview.history.today': 'Σήμερα',
   'overview.history.yesterday': 'Χθες',

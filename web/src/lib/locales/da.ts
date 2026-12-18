@@ -90,7 +90,7 @@ export const da: Dict = {
   'overview.history.title': 'Historik',
   'overview.history.window': '{n|one:# download|other:# downloads} de seneste {days} dage',
   'overview.history.loaded': '{size} hentet',
-  'overview.history.failed': '{n} mislykkede',
+  'overview.history.failed': '{n} af dem mislykkedes',
   'overview.history.last': 'senest {day} kl. {time}',
   'overview.history.today': 'I dag',
   'overview.history.yesterday': 'I går',

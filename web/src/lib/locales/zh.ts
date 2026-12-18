@@ -90,7 +90,7 @@ export const zh: Dict = {
   'overview.history.title': '历史',
   'overview.history.window': '最近 {days} 天 {n|other:# 个下载}',
   'overview.history.loaded': '已下载 {size}',
-  'overview.history.failed': '{n} 个失败',
+  'overview.history.failed': '其中 {n} 个失败',
   'overview.history.last': '最近一次 {day} {time}',
   'overview.history.today': '今天',
   'overview.history.yesterday': '昨天',

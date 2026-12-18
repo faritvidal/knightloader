@@ -90,7 +90,7 @@ export const hu: Dict = {
   'overview.history.title': 'Előzmények',
   'overview.history.window': '{n|one:# letöltés|other:# letöltés} az elmúlt {days} napban',
   'overview.history.loaded': '{size} letöltve',
-  'overview.history.failed': '{n} sikertelen',
+  'overview.history.failed': 'ebből {n} sikertelen',
   'overview.history.last': 'legutóbb: {day}, {time}',
   'overview.history.today': 'Ma',
   'overview.history.yesterday': 'Tegnap',

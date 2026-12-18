@@ -87,7 +87,7 @@ export const ru: Dict = {
   'overview.history.title': 'История',
   'overview.history.window': '{n|one:# загрузка|few:# загрузки|many:# загрузок|other:# загрузки} за последние {days} дней',
   'overview.history.loaded': 'Загружено {size}',
-  'overview.history.failed': 'Неудачных: {n}',
+  'overview.history.failed': 'Из них неудачных: {n}',
   'overview.history.last': 'последняя {day} в {time}',
   'overview.history.today': 'Сегодня',
   'overview.history.yesterday': 'Вчера',

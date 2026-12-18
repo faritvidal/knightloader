@@ -90,7 +90,7 @@ export const sk: Dict = {
   'overview.history.title': 'História',
   'overview.history.window': '{n|one:# sťahovanie|few:# sťahovania|many:# sťahovania|other:# sťahovaní} za posledných {days} dní',
   'overview.history.loaded': 'Stiahnuté {size}',
-  'overview.history.failed': 'Neúspešné: {n}',
+  'overview.history.failed': 'Z toho neúspešné: {n}',
   'overview.history.last': 'naposledy {day} o {time}',
   'overview.history.today': 'Dnes',
   'overview.history.yesterday': 'Včera',

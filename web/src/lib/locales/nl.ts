@@ -87,7 +87,7 @@ export const nl: Dict = {
   'overview.history.title': 'Geschiedenis',
   'overview.history.window': '{n|one:# download|other:# downloads} in de afgelopen {days} dagen',
   'overview.history.loaded': '{size} binnengehaald',
-  'overview.history.failed': '{n} mislukt',
+  'overview.history.failed': 'waarvan {n} mislukt',
   'overview.history.last': 'laatst {day} om {time}',
   'overview.history.today': 'Vandaag',
   'overview.history.yesterday': 'Gisteren',

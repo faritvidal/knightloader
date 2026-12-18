@@ -87,7 +87,7 @@ export const pt: Dict = {
   'overview.history.title': 'Histórico',
   'overview.history.window': '{n|one:# transferência|other:# transferências} nos últimos {days} dias',
   'overview.history.loaded': '{size} transferidos',
-  'overview.history.failed': '{n} falhadas',
+  'overview.history.failed': '{n} delas falhadas',
   'overview.history.last': 'a última {day} às {time}',
   'overview.history.today': 'Hoje',
   'overview.history.yesterday': 'Ontem',

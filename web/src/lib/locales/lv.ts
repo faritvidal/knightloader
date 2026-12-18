@@ -90,7 +90,7 @@ export const lv: Dict = {
   'overview.history.title': 'Vēsture',
   'overview.history.window': '{n|zero:# lejupielāžu|one:# lejupielāde|other:# lejupielādes} pēdējās {days} dienās',
   'overview.history.loaded': 'Lejupielādēts {size}',
-  'overview.history.failed': 'Neizdevās: {n}',
+  'overview.history.failed': 'No tiem neizdevās: {n}',
   'overview.history.last': 'pēdējā {day} plkst. {time}',
   'overview.history.today': 'Šodien',
   'overview.history.yesterday': 'Vakar',

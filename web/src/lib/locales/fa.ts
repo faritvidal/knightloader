@@ -90,7 +90,7 @@ export const fa: Dict = {
   'overview.history.title': 'تاریخچه',
   'overview.history.window': '{n|one:# دانلود|other:# دانلود} در {days} روز گذشته',
   'overview.history.loaded': '{size} دانلود شد',
-  'overview.history.failed': 'ناموفق: {n}',
+  'overview.history.failed': 'ناموفق از این میان: {n}',
   'overview.history.last': 'آخرین: {day} ساعت {time}',
   'overview.history.today': 'امروز',
   'overview.history.yesterday': 'دیروز',

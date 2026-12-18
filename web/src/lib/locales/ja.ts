@@ -90,7 +90,7 @@ export const ja: Dict = {
   'overview.history.title': '履歴',
   'overview.history.window': '過去 {days} 日間で {n|other:# 件のダウンロード}',
   'overview.history.loaded': '{size} をダウンロード',
-  'overview.history.failed': '失敗 {n} 件',
+  'overview.history.failed': 'うち失敗 {n} 件',
   'overview.history.last': '最終 {day} {time}',
   'overview.history.today': '今日',
   'overview.history.yesterday': '昨日',

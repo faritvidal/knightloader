@@ -90,7 +90,7 @@ export const hi: Dict = {
   'overview.history.title': 'इतिहास',
   'overview.history.window': 'पिछले {days} दिनों में {n|one:# डाउनलोड|other:# डाउनलोड}',
   'overview.history.loaded': '{size} डाउनलोड हुआ',
-  'overview.history.failed': '{n} विफल',
+  'overview.history.failed': 'इनमें से {n} विफल',
   'overview.history.last': 'आख़िरी {day} {time} बजे',
   'overview.history.today': 'आज',
   'overview.history.yesterday': 'कल',

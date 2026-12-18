@@ -90,7 +90,7 @@ export const is: Dict = {
   'overview.history.title': 'Ferill',
   'overview.history.window': '{n|one:# niðurhal|other:# niðurhöl} síðustu {days} daga',
   'overview.history.loaded': '{size} sótt',
-  'overview.history.failed': '{n} mistókust',
+  'overview.history.failed': 'þar af {n} mistókust',
   'overview.history.last': 'síðast {day} kl. {time}',
   'overview.history.today': 'Í dag',
   'overview.history.yesterday': 'Í gær',

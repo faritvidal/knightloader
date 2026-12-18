@@ -77,13 +77,13 @@ export function OverviewHistory({
   );
 }
 
-/** The month at a glance: how many downloads finished, how much they came to, how many failed and when the last one finished. */
+/** The month at a glance: how many downloads there were, how much they came to, how many of them failed and when the last one finished. */
 function HistoryBand({ volume, failed, latest }: { volume: VolumeCurve; failed: Task[]; latest?: string }) {
   const { t, locale } = useT();
-  const count = volume.buckets.reduce((sum, b) => sum + b.count, 0);
   const bytes = volume.buckets.reduce((sum, b) => sum + b.bytes, 0);
   const since = Date.now() - HISTORY_WINDOW_DAYS * DAY_MS;
   const failures = failed.filter((x) => (failedAt(x) ?? 0) >= since).length;
+  const count = volume.buckets.reduce((sum, b) => sum + b.count, 0) + failures;
   const sub = [
     bytes > 0 && t('overview.history.loaded', { size: fmtTotal(bytes) }),
     failures > 0 && t('overview.history.failed', { n: failures }),
@@ -202,9 +202,10 @@ function DayHead({ day, now, total }: { day: Date; now: Date; total?: string }) 
   );
 }
 
-/** One package or file on its day: a dot for how it went, its name, what there is to say, its size and when. */
+/** One package or file on its day: a dot for how it went, its name, what there is to say, its size and when. A failure has no size, so its reason takes that room. */
 function DayLine({ item }: { item: HistoryItem }) {
   const { locale } = useT();
+  const failed = item.note === 'failed';
   return (
     <li
       data-note={item.note}
@@ -214,12 +215,16 @@ function DayLine({ item }: { item: HistoryItem }) {
       <span dir="auto" className="min-w-0 flex-1 truncate text-body font-semibold text-stone-text">
         {item.name}
       </span>
-      <span className="min-w-0 text-subline @max-xl:order-last @max-xl:basis-full @max-xl:ps-[calc(7px+1rem)]">
+      <span
+        className={`min-w-0 text-subline @max-xl:order-last @max-xl:basis-full @max-xl:ps-[calc(7px+1rem)]${failed ? ' @xl:col-span-2' : ''}`}
+      >
         <ItemSummary item={item} />
       </span>
-      <span className="glim-num shrink-0 whitespace-nowrap text-end text-subline text-stone-textSub">
-        {item.note !== 'failed' && item.size > 0 ? fmtTotal(item.size) : ''}
-      </span>
+      {!failed && (
+        <span className="glim-num shrink-0 whitespace-nowrap text-end text-subline text-stone-textSub">
+          {item.size > 0 ? fmtTotal(item.size) : ''}
+        </span>
+      )}
       <span className="glim-num shrink-0 whitespace-nowrap text-end text-subline font-medium text-stone-text">
         {clock(new Date(item.at), locale)}
       </span>

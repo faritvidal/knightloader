@@ -90,7 +90,7 @@ export const sl: Dict = {
   'overview.history.title': 'Zgodovina',
   'overview.history.window': '{n|one:# prenos|two:# prenosa|few:# prenosi|other:# prenosov} v zadnjih {days} dneh',
   'overview.history.loaded': 'Preneseno {size}',
-  'overview.history.failed': 'Neuspešni: {n}',
+  'overview.history.failed': 'Od tega neuspešni: {n}',
   'overview.history.last': 'zadnji {day} ob {time}',
   'overview.history.today': 'Danes',
   'overview.history.yesterday': 'Včeraj',

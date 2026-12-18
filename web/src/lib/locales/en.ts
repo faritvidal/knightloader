@@ -111,7 +111,7 @@ export const en = {
   'overview.history.title': 'History',
   'overview.history.window': '{n|one:# download|other:# downloads} in the last {days} days',
   'overview.history.loaded': '{size} loaded',
-  'overview.history.failed': '{n} failed',
+  'overview.history.failed': '{n} of them failed',
   'overview.history.last': 'last {day} at {time}',
   'overview.history.today': 'Today',
   'overview.history.yesterday': 'Yesterday',

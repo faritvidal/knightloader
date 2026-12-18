@@ -90,7 +90,7 @@ export const sv: Dict = {
   'overview.history.title': 'Historik',
   'overview.history.window': '{n|one:# nedladdning|other:# nedladdningar} de senaste {days} dagarna',
   'overview.history.loaded': '{size} hämtat',
-  'overview.history.failed': '{n} misslyckade',
+  'overview.history.failed': 'varav {n} misslyckade',
   'overview.history.last': 'senast {day} kl. {time}',
   'overview.history.today': 'I dag',
   'overview.history.yesterday': 'I går',

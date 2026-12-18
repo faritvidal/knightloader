@@ -90,7 +90,7 @@ export const tr: Dict = {
   'overview.history.title': 'Geçmiş',
   'overview.history.window': 'Son {days} günde {n|one:# indirme|other:# indirme}',
   'overview.history.loaded': '{size} indirildi',
-  'overview.history.failed': '{n} başarısız',
+  'overview.history.failed': 'bunlardan {n} tanesi başarısız',
   'overview.history.last': 'son: {day}, {time}',
   'overview.history.today': 'Bugün',
   'overview.history.yesterday': 'Dün',

@@ -90,7 +90,7 @@ export const id: Dict = {
   'overview.history.title': 'Riwayat',
   'overview.history.window': '{n|other:# unduhan} dalam {days} hari terakhir',
   'overview.history.loaded': '{size} diunduh',
-  'overview.history.failed': '{n} gagal',
+  'overview.history.failed': '{n} di antaranya gagal',
   'overview.history.last': 'terakhir {day} pukul {time}',
   'overview.history.today': 'Hari ini',
   'overview.history.yesterday': 'Kemarin',

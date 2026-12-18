@@ -90,7 +90,7 @@ export const ms: Dict = {
   'overview.history.title': 'Sejarah',
   'overview.history.window': '{n|other:# muat turun} dalam {days} hari lepas',
   'overview.history.loaded': '{size} dimuat turun',
-  'overview.history.failed': '{n} gagal',
+  'overview.history.failed': '{n} daripadanya gagal',
   'overview.history.last': 'terakhir {day} pada {time}',
   'overview.history.today': 'Hari ini',
   'overview.history.yesterday': 'Semalam',

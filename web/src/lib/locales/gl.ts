@@ -90,7 +90,7 @@ export const gl: Dict = {
   'overview.history.title': 'Historial',
   'overview.history.window': '{n|one:# descarga|other:# descargas} nos últimos {days} días',
   'overview.history.loaded': '{size} descargados',
-  'overview.history.failed': '{n} falladas',
+  'overview.history.failed': '{n} delas falladas',
   'overview.history.last': 'a última {day} ás {time}',
   'overview.history.today': 'Hoxe',
   'overview.history.yesterday': 'Onte',

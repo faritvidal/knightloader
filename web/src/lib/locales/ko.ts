@@ -90,7 +90,7 @@ export const ko: Dict = {
   'overview.history.title': '기록',
   'overview.history.window': '최근 {days}일 동안 다운로드 {n|other:#개}',
   'overview.history.loaded': '{size} 다운로드됨',
-  'overview.history.failed': '{n}개 실패',
+  'overview.history.failed': '그중 {n}개 실패',
   'overview.history.last': '마지막 {day} {time}',
   'overview.history.today': '오늘',
   'overview.history.yesterday': '어제',

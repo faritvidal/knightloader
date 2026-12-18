@@ -92,7 +92,7 @@ export const no: Dict = {
   'overview.history.title': 'Historikk',
   'overview.history.window': '{n|one:# nedlasting|other:# nedlastinger} de siste {days} dagene',
   'overview.history.loaded': '{size} lastet ned',
-  'overview.history.failed': '{n} mislyktes',
+  'overview.history.failed': '{n} av dem mislyktes',
   'overview.history.last': 'sist {day} kl. {time}',
   'overview.history.today': 'I dag',
   'overview.history.yesterday': 'I går',

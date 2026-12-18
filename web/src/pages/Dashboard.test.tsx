@@ -441,8 +441,8 @@ describe('the history of the overview', () => {
     await render();
 
     const band = main().querySelector('[data-testid="history-band"]')!;
-    expect(band.textContent).toContain('7 downloads in the last 30 days');
-    expect(band.textContent).toContain('1 failed');
+    expect(band.textContent).toContain('8 downloads in the last 30 days');
+    expect(band.textContent).toContain('1 of them failed');
 
     const first = day(keyOf(today(11)));
     expect(first.querySelector('h3')!.textContent).toContain('Today');
@@ -458,6 +458,19 @@ describe('the history of the overview', () => {
     expect(lines(before)).toEqual(['password']);
     expect(before.textContent).toContain('Needs a password');
     expect(before.textContent).toContain('1 more download, nothing to note');
+  });
+
+  it('gives a failed line the size column for its reason, since it has no size', async () => {
+    vi.mocked(useTasks).mockReturnValue({
+      gone: task({ id: 'gone', status: 'error', gaveUp: true, name: 'concert.mkv', errorCode: 'gone', changedAt: today(10) }),
+    });
+    vi.mocked(fetchHistory).mockResolvedValue([finished('q1', today(9))]);
+    await render();
+    const line = day(keyOf(today(10))).querySelector<HTMLElement>('li[data-note="failed"]')!;
+    const cells = [...line.children] as HTMLElement[];
+    expect(cells).toHaveLength(4);
+    expect(cells[2].textContent).toContain('The source says this is not there any more.');
+    expect(cells[2].className).toContain('@xl:col-span-2');
   });
 
   it('opens the plain downloads of a day on a click', async () => {

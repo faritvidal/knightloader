@@ -90,7 +90,7 @@ export const vi: Dict = {
   'overview.history.title': 'Lịch sử',
   'overview.history.window': '{n|other:# lượt tải} trong {days} ngày qua',
   'overview.history.loaded': 'Đã tải {size}',
-  'overview.history.failed': '{n} thất bại',
+  'overview.history.failed': '{n} trong số đó thất bại',
   'overview.history.last': 'gần nhất {day} lúc {time}',
   'overview.history.today': 'Hôm nay',
   'overview.history.yesterday': 'Hôm qua',

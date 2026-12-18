@@ -90,7 +90,7 @@ export const ro: Dict = {
   'overview.history.title': 'Istoric',
   'overview.history.window': '{n|one:# descărcare|few:# descărcări|other:# de descărcări} în ultimele {days} zile',
   'overview.history.loaded': '{size} descărcați',
-  'overview.history.failed': 'Eșuate: {n}',
+  'overview.history.failed': 'Dintre ele eșuate: {n}',
   'overview.history.last': 'ultima {day} la {time}',
   'overview.history.today': 'Azi',
   'overview.history.yesterday': 'Ieri',

@@ -90,7 +90,7 @@ export const eu: Dict = {
   'overview.history.title': 'Historia',
   'overview.history.window': '{n|one:# deskarga|other:# deskarga} azken {days} egunetan',
   'overview.history.loaded': '{size} deskargatuta',
-  'overview.history.failed': '{n} huts eginda',
+  'overview.history.failed': 'horietatik {n} huts eginda',
   'overview.history.last': 'azkena: {day}, {time}',
   'overview.history.today': 'Gaur',
   'overview.history.yesterday': 'Atzo',

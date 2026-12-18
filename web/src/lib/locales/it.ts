@@ -87,7 +87,7 @@ export const it: Dict = {
   'overview.history.title': 'Cronologia',
   'overview.history.window': '{n|one:# download|other:# download} negli ultimi {days} giorni',
   'overview.history.loaded': '{size} scaricati',
-  'overview.history.failed': '{n} non riusciti',
+  'overview.history.failed': 'di cui {n} non riusciti',
   'overview.history.last': 'l’ultimo {day} alle {time}',
   'overview.history.today': 'Oggi',
   'overview.history.yesterday': 'Ieri',

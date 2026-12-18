@@ -90,7 +90,7 @@ export const bg: Dict = {
   'overview.history.title': 'История',
   'overview.history.window': '{n|one:# изтегляне|other:# изтегляния} за последните {days} дни',
   'overview.history.loaded': 'Изтеглени {size}',
-  'overview.history.failed': 'Неуспешни: {n}',
+  'overview.history.failed': 'Неуспешни от тях: {n}',
   'overview.history.last': 'последно {day} в {time}',
   'overview.history.today': 'Днес',
   'overview.history.yesterday': 'Вчера',

@@ -90,7 +90,7 @@ export const et: Dict = {
   'overview.history.title': 'Ajalugu',
   'overview.history.window': '{n|one:# allalaadimine|other:# allalaadimist} viimase {days} päeva jooksul',
   'overview.history.loaded': '{size} laaditud',
-  'overview.history.failed': '{n} nurjus',
+  'overview.history.failed': '{n} neist nurjus',
   'overview.history.last': 'viimati {day} kell {time}',
   'overview.history.today': 'Täna',
   'overview.history.yesterday': 'Eile',

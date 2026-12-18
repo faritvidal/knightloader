@@ -90,7 +90,7 @@ export const uk: Dict = {
   'overview.history.title': 'Історія',
   'overview.history.window': '{n|one:# завантаження|few:# завантаження|many:# завантажень|other:# завантаження} за останні {days} днів',
   'overview.history.loaded': 'Завантажено {size}',
-  'overview.history.failed': 'Невдалих: {n}',
+  'overview.history.failed': 'З них невдалих: {n}',
   'overview.history.last': 'останнє {day} о {time}',
   'overview.history.today': 'Сьогодні',
   'overview.history.yesterday': 'Учора',

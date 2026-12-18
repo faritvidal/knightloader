@@ -92,7 +92,7 @@ export const ar: Dict = {
   'overview.history.title': 'السجل',
   'overview.history.window': '{n|zero:لا تنزيلات|one:تنزيل واحد|two:تنزيلان|few:# تنزيلات|many:# تنزيلًا|other:# تنزيل} في آخر {days} يومًا',
   'overview.history.loaded': 'تم تنزيل {size}',
-  'overview.history.failed': 'فشل: {n}',
+  'overview.history.failed': 'فشل منها: {n}',
   'overview.history.last': 'آخرها {day} عند {time}',
   'overview.history.today': 'اليوم',
   'overview.history.yesterday': 'أمس',

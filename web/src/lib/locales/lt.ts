@@ -90,7 +90,7 @@ export const lt: Dict = {
   'overview.history.title': 'Istorija',
   'overview.history.window': '{n|one:# atsisiuntimas|few:# atsisiuntimai|many:# atsisiuntimo|other:# atsisiuntimų} per paskutines {days} dienų',
   'overview.history.loaded': 'Atsisiųsta {size}',
-  'overview.history.failed': 'Nepavyko: {n}',
+  'overview.history.failed': 'Iš jų nepavyko: {n}',
   'overview.history.last': 'paskutinis {day} {time}',
   'overview.history.today': 'Šiandien',
   'overview.history.yesterday': 'Vakar',

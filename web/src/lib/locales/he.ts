@@ -92,7 +92,7 @@ export const he: Dict = {
   'overview.history.title': 'היסטוריה',
   'overview.history.window': '{n|one:הורדה אחת|other:# הורדות} ב־{days} הימים האחרונים',
   'overview.history.loaded': '{size} הורדו',
-  'overview.history.failed': 'נכשלו: {n}',
+  'overview.history.failed': 'מתוכן נכשלו: {n}',
   'overview.history.last': 'האחרונה {day} ב־{time}',
   'overview.history.today': 'היום',
   'overview.history.yesterday': 'אתמול',

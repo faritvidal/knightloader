@@ -90,7 +90,7 @@ export const th: Dict = {
   'overview.history.title': 'ประวัติ',
   'overview.history.window': '{n|other:# รายการดาวน์โหลด} ใน {days} วันที่ผ่านมา',
   'overview.history.loaded': 'ดาวน์โหลดแล้ว {size}',
-  'overview.history.failed': 'ล้มเหลว {n} รายการ',
+  'overview.history.failed': 'ในจำนวนนี้ล้มเหลว {n} รายการ',
   'overview.history.last': 'ล่าสุด {day} เวลา {time}',
   'overview.history.today': 'วันนี้',
   'overview.history.yesterday': 'เมื่อวาน',
