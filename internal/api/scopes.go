@@ -346,6 +346,7 @@ var routeScopes = map[string]apitoken.Scope{
 	"POST /api/tasks/undo-delete":        apitoken.ScopeControl,
 	"POST /api/tasks/unpacked-weight":    apitoken.ScopeRead,
 	"DELETE /api/tasks/{id}":             apitoken.ScopeControl,
+	"POST /api/tasks/{id}/conflict":      apitoken.ScopeControl,
 	"GET /api/tasks/{id}/file":           apitoken.ScopeRead,
 	"POST /api/tasks/{id}/pause":         apitoken.ScopeControl,
 	"GET /api/tasks/{id}/pieces":         apitoken.ScopeRead,

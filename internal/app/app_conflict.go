@@ -1,0 +1,145 @@
+package app
+
+import (
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"slices"
+	"time"
+
+	"github.com/junkerderprovinz/knightloader/internal/collide"
+	"github.com/junkerderprovinz/knightloader/internal/core"
+	"github.com/junkerderprovinz/knightloader/internal/settings"
+)
+
+// The answers to a conflict, by the version that stays.
+const (
+	KeepExisting = "existing"
+	KeepNew      = "new"
+	KeepBoth     = "both"
+)
+
+// ErrNoConflict is an answer for a download that is not waiting on a file in
+// its way.
+var ErrNoConflict = errors.New("the download is not waiting for a decision about a file in its way")
+
+// ErrConflictChanged is an answer about a file that has changed since it was
+// shown, so the answer may not be about the file that is there now.
+var ErrConflictChanged = errors.New("the file in the way has changed since it was shown")
+
+// ErrUnknownAnswer is an answer other than KeepExisting, KeepNew or KeepBoth.
+var ErrUnknownAnswer = errors.New("keep must be existing, new or both")
+
+// collisionFor is the policy t's download runs under: the answer somebody gave
+// about its file, or else its category's rule. CollisionFor resolves that
+// rule, since ParsePolicy alone would turn an unset category rule into rename.
+func collisionFor(t *core.Task, cfg settings.Settings) collide.Policy {
+	if t.Collision != "" {
+		return collide.ParsePolicy(t.Collision)
+	}
+	return collide.ParsePolicy(cfg.CollisionFor(t.Category))
+}
+
+// conflictTarget is where t's file lands in dir, under the name that would
+// actually be written.
+func conflictTarget(dir string, t *core.Task) string {
+	return filepath.Join(dir, diskName(collide.SafeName(t.Name)))
+}
+
+// conflictAt describes the file at target, and reports false when there is
+// none. A folder of that name does not count: it is no version of the download
+// to keep or replace, and the download fails on it as under skip.
+func conflictAt(target string, maxAttempts int) (core.Conflict, bool) {
+	fi, err := os.Stat(target)
+	if err != nil || !fi.Mode().IsRegular() {
+		return core.Conflict{}, false
+	}
+	c := core.Conflict{Path: target, Size: fi.Size(), Modified: fi.ModTime().UTC()}
+	if maxAttempts <= 0 {
+		maxAttempts = collide.DefaultMaxAttempts
+	}
+	// The name collide.Rename would claim, counting from 2 as it does.
+	dir, name := filepath.Split(target)
+	for n := 2; n <= maxAttempts; n++ {
+		candidate := collide.Counted(name, n)
+		if _, err := os.Lstat(filepath.Join(dir, candidate)); errors.Is(err, fs.ErrNotExist) {
+			c.BothName = candidate
+			break
+		}
+	}
+	return c, true
+}
+
+// askAgainLocked puts a download back in the queue when its backend met a
+// file in its way under the policy to ask, which happens when only the server
+// named the file. The next dispatch pass then finds the file and asks. It
+// reports false, leaving the failure as it is, when no such file is there.
+// Caller holds a.mu.
+func (a *App) askAgainLocked(t *core.Task) bool {
+	if collisionFor(t, a.Settings.Get()) != collide.Ask {
+		return false
+	}
+	target := conflictTarget(a.dirFor(t), t)
+	if _, ok := conflictAt(target, 0); !ok || a.ownFileLocked(t).at(target) {
+		return false
+	}
+	t.Status = core.StatusQueued
+	t.ClearFailure()
+	t.Loaded, t.Speed = 0, 0
+	t.Note = ""
+	t.StalledSince = time.Time{}
+	delete(a.active, t.ID)
+	delete(a.started, t.ID)
+	if !slices.Contains(a.queue, t.ID) {
+		a.queue = append(a.queue, t.ID)
+	}
+	return true
+}
+
+// ResolveConflict answers a download waiting on a file in its way. Keeping
+// the existing file settles the download as skip does, keeping the new one
+// deletes the file and starts the download, and keeping both writes the
+// download under the next free numbered name.
+func (a *App) ResolveConflict(id, keep string) error {
+	if keep != KeepExisting && keep != KeepNew && keep != KeepBoth {
+		return ErrUnknownAnswer
+	}
+	a.mu.Lock()
+	t := a.tasks[id]
+	if t == nil || t.Status != core.StatusQueued || t.Waiting != core.WaitingConflict || t.Conflict == nil {
+		a.mu.Unlock()
+		return ErrNoConflict
+	}
+	shown := *t.Conflict
+	now, ok := conflictAt(shown.Path, a.Settings.Get().CollisionMaxAttempts)
+	if !ok || now.Size != shown.Size || !now.Modified.Equal(shown.Modified) {
+		a.mu.Unlock()
+		return ErrConflictChanged
+	}
+	switch keep {
+	case KeepExisting:
+		a.dequeueLocked(id)
+		t.Status = core.StatusError
+		t.ClearFailure()
+		t.SetError("not downloaded: "+shown.Path+" already exists", core.CodeFileExists,
+			map[string]string{"file": filepath.Base(shown.Path)})
+		t.Waiting, t.Conflict = core.WaitingNone, nil
+	case KeepNew:
+		// Deleted here rather than left to the overwrite policy, which only
+		// the engine honours: JDownloader and yt-dlp name their own files.
+		if err := os.Remove(shown.Path); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			a.mu.Unlock()
+			return fmt.Errorf("could not remove %s: %w", shown.Path, err)
+		}
+		t.Collision = string(collide.Overwrite)
+	case KeepBoth:
+		t.Collision = string(collide.Rename)
+	}
+	a.dispatchLocked()
+	c := a.copyLocked(t)
+	a.mu.Unlock()
+	a.publish(&c)
+	return nil
+}

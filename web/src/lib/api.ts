@@ -175,7 +175,10 @@ export interface Task {
    * server updates whenever an account or the settings change. Callers fall
    * back for values a newer server may add.
    */
-  waiting?: 'slot' | 'host' | 'forced' | 'disabled' | 'spare' | 'captcha' | 'account' | 'quota' | 'halted' | 'disk' | 'volumeCap' | 'module' | 'premium' | 'ffmpeg' | 'connection';
+  waiting?: 'slot' | 'host' | 'forced' | 'disabled' | 'spare' | 'captcha' | 'account' | 'quota' | 'halted' | 'disk' | 'volumeCap' | 'module' | 'premium' | 'ffmpeg' | 'connection' | 'conflict';
+  /** The file already in the folder under this download's name, while it waits
+   *  on that ('conflict') for somebody to say which one stays. */
+  conflict?: FileConflict;
   /**
    * When the bytes stopped, so the age of a stall is computed on every render.
    * Not persisted: it describes a connection this process holds open.
@@ -1540,6 +1543,21 @@ export const restartTasks = (ids: string[], base = '/api', reasons?: Reason[]) =
     // Omitted when empty, so an older instance sees the body it expects.
     body: JSON.stringify(reasons && reasons.length > 0 ? { ids, reasons } : { ids }),
   });
+
+/** A file of a download's name already in its folder (core.Conflict). */
+export interface FileConflict {
+  path: string;
+  size: number;
+  modified: string;
+  /** The name the download gets if both are kept, absent when every numbered name is taken. */
+  bothName?: string;
+}
+
+/** Which version of a file in a download's way stays (app.KeepExisting and its siblings). */
+export type ConflictAnswer = 'existing' | 'new' | 'both';
+
+export const resolveConflict = async (id: string, keep: ConflictAnswer, base = '/api') =>
+  ok(await post(`${base}/tasks/${id}/conflict`, { keep }));
 
 export const pause = (id: string, base = '/api') =>
   fetch(`${base}/tasks/${id}/pause`, { method: 'POST' });

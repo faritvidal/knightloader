@@ -112,13 +112,6 @@ type Category struct {
 	// Collision is what happens when this drawer's destination file already
 	// exists, as collide.Policy's string form. Empty takes the global
 	// CollisionPolicy.
-	//
-	// collide.Ask is refused here rather than only left out of a menu: it parks
-	// the task until a human answers, and with no status for that and no way to
-	// answer, a task set to it sits in the queue forever with nothing saying
-	// why. The API withholds it from the global menu for the same reason (see
-	// options() in routes_settings.go), and a category is the second door into
-	// the same field.
 	Collision string `json:"collision,omitempty"`
 	// Notify is the stored address called once a package filed in this drawer
 	// has finished and its files have been moved into place, a media library
@@ -411,10 +404,9 @@ func clampCategoryPriority(p *int) *int {
 func normalizeCategoryCollision(raw string) string {
 	p := collide.Policy(strings.ToLower(strings.TrimSpace(raw)))
 	switch p {
-	case collide.Rename, collide.Skip, collide.Overwrite:
+	case collide.Rename, collide.Skip, collide.Overwrite, collide.Ask:
 		return string(p)
 	}
-	// collide.Ask lands here with the typos. See Category.Collision.
 	return ""
 }
 
@@ -525,7 +517,7 @@ func validateCategory(c Category, i int, known map[string]bool) error {
 		return fmt.Errorf("category %q: a speed limit of %d bytes per second is not a limit", id, c.SpeedLimit)
 	}
 	if raw := strings.TrimSpace(c.Collision); raw != "" && normalizeCategoryCollision(raw) == "" {
-		return fmt.Errorf("category %q: %q is not a collision rule this build can apply; use rename, skip or overwrite", id, raw)
+		return fmt.Errorf("category %q: %q is not a collision rule this build can apply; use rename, skip, overwrite or ask", id, raw)
 	}
 	return nil
 }

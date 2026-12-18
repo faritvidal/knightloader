@@ -46,6 +46,7 @@ export const COLLISION_LABEL: Partial<Record<string, TranslationKey>> = {
   overwrite: 'settings.archives.collision.overwrite',
   rename: 'settings.archives.collision.rename',
   skip: 'settings.archives.collision.skip',
+  ask: 'conflict.policyAsk',
 };
 
 export const DISPOSAL_LABEL: Partial<Record<string, TranslationKey>> = {

@@ -167,6 +167,15 @@ function NeedsWindow({ needs, feed, onClose }: { needs: Need[]; feed: NeedsFeed;
           main: { label: t('overview.needs.solve'), icon: <IconCaptcha />, run: solve },
         };
       }
+      case 'conflict': {
+        const show = () => reveal(need.task);
+        return {
+          name: need.task.name,
+          sub: t('conflict.needSub'),
+          open: show,
+          main: { label: t('events.jump'), icon: <IconEye />, run: show },
+        };
+      }
       case 'failed': {
         const first = need.tasks[0];
         const why = explainFailure(t, first, failureFallback(first, t))?.line ?? t('status.error');

@@ -643,7 +643,11 @@ func (e *Engine) resolveStart(j *Job, s *start) (rr *download.ResolveResult, aga
 		// Report the name with the failure, so the app can pre-empt the
 		// collision on a retry.
 		if e.proceed(s, *j) {
-			e.emit(j.TaskID, core.Update{Status: core.StatusError, Name: name, Err: err.Error()})
+			u := core.Update{Status: core.StatusError, Name: name, Err: err.Error()}
+			if errors.Is(err, collide.ErrNeedsDecision) {
+				u.Code, u.Params = core.CodeFileExists, map[string]string{"file": name}
+			}
+			e.emit(j.TaskID, u)
 		}
 		return nil, false
 	}
@@ -787,8 +791,14 @@ func place(j Job, res *base.Resource, opts *base.Options) (string, error) {
 // placeFolder is place for a multi-file resource. The task keeps the first
 // file's name.
 func placeFolder(j Job, res *base.Resource, opts *base.Options) error {
+	// The question is asked about one file, by the name the task shows, and a
+	// folder in the way is not that file.
+	policy := j.Collision
+	if policy == collide.Ask {
+		policy = collide.Rename
+	}
 	r, err := collide.Options{MaxAttempts: j.MaxCollisionAttempts}.
-		HandoverFolder(filepath.Join(opts.Path, fileName(res.Name)), j.Collision)
+		HandoverFolder(filepath.Join(opts.Path, fileName(res.Name)), policy)
 	if err != nil {
 		return err
 	}
