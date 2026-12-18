@@ -413,9 +413,11 @@ function NeedsWindow({ needs, feed, onClose }: { needs: Need[]; feed: NeedsFeed;
 
   return (
     <>
+      {/* Wide, so a reason reads in a line or two beside the row's buttons. */}
       <Modal
         title={t('overview.needs.title')}
         onClose={onClose}
+        wide
         footer={<Button kind="primary" labelled icon={<IconClose />} title={t('common.close')} onClick={onClose} />}
       >
         <div className="-mx-2 flex flex-col">

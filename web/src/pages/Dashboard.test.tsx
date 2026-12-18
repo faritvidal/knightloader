@@ -218,6 +218,13 @@ describe('what needs the person', () => {
     await vi.waitFor(() => expect(host.querySelector('nav a[href="/"] .kl-count')?.textContent).toBe('2'));
   });
 
+  it('opens a window of needs wide enough for a reason beside its buttons', async () => {
+    vi.mocked(useTasks).mockReturnValue(failed);
+    await render();
+    await act(async () => button('Show', tiles()[0])!.click());
+    expect(document.querySelector('[role="dialog"]')!.classList).toContain('max-w-3xl');
+  });
+
   it('opens the failed downloads from their count and retries one package from its row', async () => {
     vi.mocked(useTasks).mockReturnValue({
       ...failed,
