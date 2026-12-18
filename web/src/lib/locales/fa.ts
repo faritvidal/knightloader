@@ -4605,6 +4605,7 @@ export const fa: Dict = {
   'accounts.paused.otherUntil': 'Paused after a failure until {until}.',
   'accounts.paused.otherHostUntil': 'Not used for {host} until {until}.',
   'accounts.paused.retry': 'Refresh tries the account again right away.',
+  'accounts.hosterSpent': '{host}: حجم تا {until} تمام شده است',
   'siteLogins.hint': 'بعضی سایت‌ها پست‌هایشان را فقط وقتی به yt-dlp نشان می‌دهند که وارد شده باشی. مثل همیشه در مرورگرت وارد سایت شو و KnightLoader خودش ورود را برمی‌دارد. از آن به بعد پیوندهای آن سایت به نام تو بارگذاری می‌شوند.',
   'siteLogins.signedInAs': 'واردشده با {account}',
   'siteLogins.test': 'آزمایش',

@@ -4614,6 +4614,7 @@ export const ar: Dict = {
   'accounts.paused.otherUntil': 'Paused after a failure until {until}.',
   'accounts.paused.otherHostUntil': 'Not used for {host} until {until}.',
   'accounts.paused.retry': 'Refresh tries the account again right away.',
+  'accounts.hosterSpent': '{host}: نفد الحجم حتى {until}',
   'siteLogins.hint': 'بعض المواقع لا تعرض منشوراتها على yt-dlp إلا إذا كنت مسجّل الدخول. سجّل الدخول إلى الموقع في متصفحك كالمعتاد، وسيلتقط KnightLoader تسجيل الدخول بنفسه. بعدها تُحمَّل روابط الموقع باسمك.',
   'siteLogins.signedInAs': 'مسجّل الدخول باسم {account}',
   'siteLogins.test': 'اختبار',

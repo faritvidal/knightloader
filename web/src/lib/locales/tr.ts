@@ -4615,6 +4615,7 @@ export const tr: Dict = {
   'accounts.paused.otherUntil': 'Paused after a failure until {until}.',
   'accounts.paused.otherHostUntil': 'Not used for {host} until {until}.',
   'accounts.paused.retry': 'Refresh tries the account again right away.',
+  'accounts.hosterSpent': '{host} kotası doldu, dönüş: {until}',
   'siteLogins.hint': 'Bazı siteler gönderilerini yt-dlp’ye yalnızca oturum açtığında gösterir. Tarayıcında sitede her zamanki gibi oturum aç, KnightLoader oturumu kendiliğinden alır. Ondan sonra sitedeki bağlantılar senin adına yüklenir.',
   'siteLogins.signedInAs': '{account} olarak oturum açıldı',
   'siteLogins.test': 'Sına',

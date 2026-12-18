@@ -4607,6 +4607,7 @@ export const lv: Dict = {
   'accounts.paused.otherUntil': 'Paused after a failure until {until}.',
   'accounts.paused.otherHostUntil': 'Not used for {host} until {until}.',
   'accounts.paused.retry': 'Refresh tries the account again right away.',
+  'accounts.hosterSpent': '{host}: apjoms izlietots līdz {until}',
   'siteLogins.hint': 'Dažas vietnes rāda yt-dlp savus ierakstus tikai tad, kad esi pierakstījies. Pieraksties vietnē pārlūkā kā parasti, un KnightLoader pierakstīšanos pārņems pats. Pēc tam saites no vietnes ielādējas tavā vārdā.',
   'siteLogins.signedInAs': 'Pierakstījies kā {account}',
   'siteLogins.test': 'Pārbaudīt',

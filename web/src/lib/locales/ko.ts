@@ -4604,6 +4604,7 @@ export const ko: Dict = {
   'accounts.paused.otherUntil': 'Paused after a failure until {until}.',
   'accounts.paused.otherHostUntil': 'Not used for {host} until {until}.',
   'accounts.paused.retry': 'Refresh tries the account again right away.',
+  'accounts.hosterSpent': '{host}: {until}까지 용량 소진',
   'siteLogins.hint': '일부 사이트는 로그인했을 때만 yt-dlp에 게시물을 보여 줍니다. 평소처럼 브라우저에서 사이트에 로그인하면 KnightLoader가 로그인을 알아서 가져옵니다. 그다음부터 이 사이트의 링크는 내 계정으로 불러옵니다.',
   'siteLogins.signedInAs': '{account}(으)로 로그인됨',
   'siteLogins.test': '테스트',

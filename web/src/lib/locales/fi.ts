@@ -4617,6 +4617,7 @@ export const fi: Dict = {
   'accounts.paused.otherUntil': 'Paused after a failure until {until}.',
   'accounts.paused.otherHostUntil': 'Not used for {host} until {until}.',
   'accounts.paused.retry': 'Refresh tries the account again right away.',
+  'accounts.hosterSpent': '{host}: kiintiö käytetty {until} asti',
   'siteLogins.hint': 'Jotkin sivustot näyttävät julkaisunsa yt-dlp:lle vain, kun olet kirjautunut sisään. Kirjaudu sivustolle selaimessa tavalliseen tapaan, niin KnightLoader poimii kirjautumisen itse. Sen jälkeen sivuston linkit latautuvat sinun nimissäsi.',
   'siteLogins.signedInAs': 'Kirjautunut tilillä {account}',
   'siteLogins.test': 'Testaa',

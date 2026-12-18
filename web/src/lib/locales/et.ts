@@ -4607,6 +4607,7 @@ export const et: Dict = {
   'accounts.paused.otherUntil': 'Paused after a failure until {until}.',
   'accounts.paused.otherHostUntil': 'Not used for {host} until {until}.',
   'accounts.paused.retry': 'Refresh tries the account again right away.',
+  'accounts.hosterSpent': '{host}: maht otsas kuni {until}',
   'siteLogins.hint': 'Mõni sait näitab oma postitusi yt-dlp-le ainult siis, kui oled sisse logitud. Logi brauseris saidile tavapäraselt sisse ja KnightLoader võtab sisselogimise ise üle. Pärast seda laaditakse saidi lingid sinu nimel.',
   'siteLogins.signedInAs': 'Sisse logitud kui {account}',
   'siteLogins.test': 'Testi',

@@ -4599,6 +4599,7 @@ export const nl: Dict = {
   'accounts.paused.otherUntil': 'Paused after a failure until {until}.',
   'accounts.paused.otherHostUntil': 'Not used for {host} until {until}.',
   'accounts.paused.retry': 'Refresh tries the account again right away.',
+  'accounts.hosterSpent': '{host} opgebruikt tot {until}',
   'siteLogins.hint': 'Sommige sites laten yt-dlp hun berichten alleen zien als je bent ingelogd. Log zoals altijd in je browser in bij de site, dan neemt KnightLoader de login vanzelf over. Daarna laden links van die site alsof jij het bent.',
   'siteLogins.signedInAs': 'Aangemeld als {account}',
   'siteLogins.test': 'Testen',

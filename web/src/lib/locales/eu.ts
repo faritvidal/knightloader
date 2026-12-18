@@ -4612,6 +4612,7 @@ export const eu: Dict = {
   'accounts.paused.otherUntil': 'Paused after a failure until {until}.',
   'accounts.paused.otherHostUntil': 'Not used for {host} until {until}.',
   'accounts.paused.retry': 'Refresh tries the account again right away.',
+  'accounts.hosterSpent': '{host}: bolumena agortuta {until} arte',
   'siteLogins.hint': 'Gune batzuek saioa hasita duzunean bakarrik erakusten dizkiote beren argitalpenak yt-dlp-ri. Hasi saioa gunean nabigatzailean ohi bezala, eta KnightLoaderrek berak hartuko du saioa. Hortik aurrera, guneko estekak zure izenean kargatzen dira.',
   'siteLogins.signedInAs': 'Saioa hasita {account} gisa',
   'siteLogins.test': 'Probatu',

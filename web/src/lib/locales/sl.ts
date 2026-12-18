@@ -4615,6 +4615,7 @@ export const sl: Dict = {
   'accounts.paused.otherUntil': 'Paused after a failure until {until}.',
   'accounts.paused.otherHostUntil': 'Not used for {host} until {until}.',
   'accounts.paused.retry': 'Refresh tries the account again right away.',
+  'accounts.hosterSpent': '{host}: količina porabljena do {until}',
   'siteLogins.hint': 'Nekatere strani pokažejo svoje objave yt-dlp le, ko si prijavljen. V brskalniku se kot običajno prijavi na stran in KnightLoader bo prijavo prevzel sam. Potem se povezave s strani nalagajo v tvojem imenu.',
   'siteLogins.signedInAs': 'Prijava kot {account}',
   'siteLogins.test': 'Preizkusi',

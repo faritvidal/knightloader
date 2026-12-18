@@ -4600,6 +4600,7 @@ export const zh: Dict = {
   'accounts.paused.otherUntil': 'Paused after a failure until {until}.',
   'accounts.paused.otherHostUntil': 'Not used for {host} until {until}.',
   'accounts.paused.retry': 'Refresh tries the account again right away.',
+  'accounts.hosterSpent': '{host} 额度已用完，{until} 恢复',
   'siteLogins.hint': '有些站点只在你登录后才向 yt-dlp 显示帖子。像平常一样在浏览器里登录这个站点，KnightLoader 会自己接手登录状态。之后，这个站点的链接都会以你的身份加载。',
   'siteLogins.signedInAs': '已登录为 {account}',
   'siteLogins.test': '测试',

@@ -4617,6 +4617,7 @@ export const el: Dict = {
   'accounts.paused.otherUntil': 'Paused after a failure until {until}.',
   'accounts.paused.otherHostUntil': 'Not used for {host} until {until}.',
   'accounts.paused.retry': 'Refresh tries the account again right away.',
+  'accounts.hosterSpent': '{host}: ο όγκος εξαντλήθηκε έως {until}',
   'siteLogins.hint': 'Κάποιοι ιστότοποι δείχνουν τις αναρτήσεις τους στο yt-dlp μόνο όταν είσαι συνδεδεμένος. Συνδέσου στον ιστότοπο από τον περιηγητή σου όπως πάντα και το KnightLoader παίρνει μόνο του τη σύνδεση. Από εκεί και πέρα, οι σύνδεσμοι του ιστότοπου φορτώνουν σαν εσένα.',
   'siteLogins.signedInAs': 'Συνδεδεμένος ως {account}',
   'siteLogins.test': 'Δοκιμή',

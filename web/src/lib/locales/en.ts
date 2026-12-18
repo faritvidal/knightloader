@@ -488,6 +488,7 @@ export const en = {
   'accounts.paused.otherUntil': 'Paused after a failure until {until}.',
   'accounts.paused.otherHostUntil': 'Not used for {host} until {until}.',
   'accounts.paused.retry': 'Refresh tries the account again right away.',
+  'accounts.hosterSpent': '{host} used up until {until}',
   'accounts.hosts': 'supported hosters',
   'task.recheck': 'Recheck',
   'task.online': 'Online',

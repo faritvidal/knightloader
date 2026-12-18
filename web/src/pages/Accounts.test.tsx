@@ -772,6 +772,27 @@ describe('every connected service as a connection row', () => {
     expect(buttons('Real-Debrid')).toEqual(['Renew', 'Disable', 'Refresh', 'Edit', 'Remove']);
   });
 
+  it('names each hoster whose own volume is spent under the allowance, with the time it comes back', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 9, 30, 9, 0));
+    const back = new Date(2026, 9, 30, 13, 0).toISOString();
+    answers['/api/accounts'] = [
+      account({
+        paused: [
+          { volume: true, until: back },
+          { volume: true, host: 'down.example', until: back },
+          { host: 'off.example', until: back },
+          { volume: true, host: 'over.example', until: new Date(2026, 9, 30, 8, 0).toISOString() },
+          { volume: true, host: 'rapidgator.net', until: back },
+        ],
+      }),
+    ];
+    await act(async () => root.render(page));
+    vi.useRealTimers();
+    const lines = statuses('Real-Debrid').slice(1).map((s) => s?.replace(/\s/g, ' '));
+    expect(lines).toEqual(['down.example used up until 1:00 PM', 'Rapidgator used up until 1:00 PM']);
+  });
+
   it('puts a debrid account’s plan and how long it runs behind its badge', async () => {
     answers['/api/accounts'] = [account({ expiry: later })];
     await act(async () => root.render(page));

@@ -4612,6 +4612,7 @@ export const is: Dict = {
   'accounts.paused.otherUntil': 'Paused after a failure until {until}.',
   'accounts.paused.otherHostUntil': 'Not used for {host} until {until}.',
   'accounts.paused.retry': 'Refresh tries the account again right away.',
+  'accounts.hosterSpent': '{host}: magnið búið til {until}',
   'siteLogins.hint': 'Sumar síður sýna yt-dlp færslurnar sínar aðeins þegar þú hefur skráð þig inn. Skráðu þig inn á síðuna í vafranum eins og venjulega og KnightLoader nær í innskráninguna sjálfkrafa. Eftir það hlaðast tenglar af síðunni inn sem þú.',
   'siteLogins.signedInAs': 'Innskráning sem {account}',
   'siteLogins.test': 'Prófa',

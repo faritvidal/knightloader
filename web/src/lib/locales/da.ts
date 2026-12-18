@@ -4602,6 +4602,7 @@ export const da: Dict = {
   'accounts.paused.otherUntil': 'Paused after a failure until {until}.',
   'accounts.paused.otherHostUntil': 'Not used for {host} until {until}.',
   'accounts.paused.retry': 'Refresh tries the account again right away.',
+  'accounts.hosterSpent': '{host}: opbrugt indtil {until}',
   'siteLogins.hint': 'Nogle sider viser kun yt-dlp deres opslag, når du er logget ind. Log ind på siden i din browser som normalt, så henter KnightLoader selv dit login. Derefter indlæses links fra siden som dig.',
   'siteLogins.signedInAs': 'Logget ind som {account}',
   'siteLogins.test': 'Test',

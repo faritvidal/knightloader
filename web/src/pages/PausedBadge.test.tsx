@@ -46,6 +46,6 @@ it('names a used-up volume, how long it lasts and how to try again', async () =>
 it('says a hoster volume leaves the other hosters on the account', async () => {
   const { word, bubble } = await show([{ volume: true, host: 'rapidgator.net', until: '2026-10-30T12:00:00Z' }]);
   expect(word).toContain('Paused for some hosters');
-  expect(bubble).toContain('The download volume for rapidgator.net is used up until');
+  expect(bubble).toContain('The download volume for Rapidgator is used up until');
   expect(bubble).toContain('Other hosters keep using this account.');
 });
