@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { Button, Card, FieldError, Modal, PasswordInput, SectionTitle, TextInput } from '../../../components/ui';
+import { Button, FieldError, Modal, PasswordInput, TextInput } from '../../../components/ui';
 import { IconClose, IconConfirm, IconDownload, IconUpload } from '../../../lib/icons';
 import { useT, type TranslationKey } from '../../../lib/i18n';
 import { ApiError, checkRestore, downloadBackup, uploadRestore, type RestoreKeys, type RestoreReport } from '../../../lib/api';
@@ -8,11 +8,12 @@ import { passwordPath, useNoPassword } from '../../../lib/noPassword';
 import { SettingRow } from '../controls';
 
 /**
- * SettingsTransfer saves this box and puts a saved one back: one archive of
- * the whole install, restored wholesale at the next start. A restore that
- * restarts the server reports through `onShutdown`.
+ * SettingsTransfer is the foot of the backup card, which saves this box and
+ * puts a saved one back: one archive of the whole install, restored wholesale
+ * at the next start. A restore that restarts the server reports through
+ * `onShutdown`.
  */
-export function SettingsTransfer({ hue, onShutdown }: { hue: number; onShutdown: () => void }) {
+export function SettingsTransfer({ onShutdown }: { onShutdown: () => void }) {
   const { t, lang } = useT();
   const { toast } = useToast();
 
@@ -115,9 +116,7 @@ export function SettingsTransfer({ hue, onShutdown }: { hue: number; onShutdown:
   }
 
   return (
-    <Card hue={hue} className="flex flex-col gap-4">
-      <SectionTitle hint={t('settings.transfer.cardHint')}>{t('settings.transfer.cardTitle')}</SectionTitle>
-
+    <div className="flex flex-col gap-4">
       <input
         ref={fileInput}
         type="file"
@@ -131,7 +130,7 @@ export function SettingsTransfer({ hue, onShutdown }: { hue: number; onShutdown:
         }}
       />
 
-      <div data-new="backup-everything" className="flex flex-wrap items-center gap-3">
+      <div data-new="backup-everything" className="flex flex-wrap items-center justify-end gap-3">
         <Button
           kind="secondary"
           icon={<IconDownload width={16} height={16} />}
@@ -305,7 +304,7 @@ export function SettingsTransfer({ hue, onShutdown }: { hue: number; onShutdown:
           )}
         </Modal>
       )}
-    </Card>
+    </div>
   );
 }
 

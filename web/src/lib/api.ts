@@ -733,6 +733,10 @@ export interface Settings {
   backupAuto: boolean;
   /** Days between automatic backups, counted from the newest one in the folder. At least 1. */
   backupIntervalDays: number;
+  /** The time of day an automatic backup runs, as "HH:MM" on the server's clock. */
+  backupAt: string;
+  /** Whether automatic backups take the stored passwords and keys, which needs a backup password. On by default. */
+  backupCredentials: boolean;
   /** How many automatic backups stay; the oldest go first. At least 1. */
   backupKeep: number;
   /** Where automatic backups go. Empty is the backups folder in the data folder. */

@@ -161,6 +161,75 @@ func TestWithABackupPasswordTheAutomaticBackupIsLocked(t *testing.T) {
 	}
 }
 
+func switchCredentials(t *testing.T, a *App, on bool) {
+	t.Helper()
+	cfg := a.Settings.Get()
+	cfg.BackupCredentials = on
+	if _, err := a.Settings.Set(cfg); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestWithTheCredentialsSwitchedOffAnAutomaticBackupLeavesThemOut(t *testing.T) {
+	t.Parallel()
+	a := backupApp(t, t.TempDir(), 1, 7)
+	a.AppKey = newKey(t)
+	withSecrets(t, a)
+	if err := a.SetBackupPassword("open sesame"); err != nil {
+		t.Fatal(err)
+	}
+	switchCredentials(t, a, false)
+
+	st := sweepBackup(t, a)
+	if st.Last == nil || st.Last.Error != "" || st.Last.SecretsLeftOut != "" {
+		t.Fatalf("the run reads %+v", st.Last)
+	}
+	if !strings.HasSuffix(st.Files[0].Name, "-without-passwords.zip") {
+		t.Fatalf("the backup is %v", fileNames(st.Files))
+	}
+	archive := newestBackup(t, st)
+	for _, secret := range secretsOfAnInstance {
+		if holds(t, archive, secret) {
+			t.Errorf("the backup carries %q with the credentials switched off", secret)
+		}
+	}
+	if !st.Locked {
+		t.Error("switching the credentials off dropped the backup password")
+	}
+}
+
+func TestTheFortressExportFollowsTheCredentialsSwitch(t *testing.T) {
+	t.Parallel()
+	a, _ := newImportApp(t)
+	withSecrets(t, a)
+	if err := a.SetBackupPassword("open sesame"); err != nil {
+		t.Fatal(err)
+	}
+	switchCredentials(t, a, false)
+
+	if export := readExport(t, a); holds(t, export, "router-password") {
+		t.Error("the export holds the router password with the credentials switched off")
+	}
+}
+
+// A download asks for its own password, and with none typed it is locked with
+// the backup password whatever the switch for the automatic backups says.
+func TestADownloadIgnoresTheCredentialsSwitch(t *testing.T) {
+	t.Parallel()
+	a, _ := newImportApp(t)
+	if err := a.SetBackupPassword("open sesame"); err != nil {
+		t.Fatal(err)
+	}
+	switchCredentials(t, a, false)
+
+	if got := a.ExportPassword(""); got != "open sesame" {
+		t.Errorf("ExportPassword with none typed = %q, want the backup password", got)
+	}
+	if got := a.ExportPassword("typed"); got != "typed" {
+		t.Errorf("ExportPassword = %q, want the typed one", got)
+	}
+}
+
 // A password sealed under another app key does not stop the backups, which
 // then go without the secrets and say why.
 func TestABackupPasswordThatDoesNotOpenLeavesTheSecretsOut(t *testing.T) {

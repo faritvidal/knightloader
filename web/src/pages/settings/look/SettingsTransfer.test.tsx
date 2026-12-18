@@ -74,7 +74,7 @@ async function open() {
     root.render(
       <I18nProvider>
         <SettingsProvider draft={draft} features={features}>
-          <SettingsTransfer hue={0} onShutdown={() => {}} />
+          <SettingsTransfer onShutdown={() => {}} />
         </SettingsProvider>
       </I18nProvider>,
     ),

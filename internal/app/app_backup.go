@@ -3,10 +3,11 @@ package app
 // Backups: what goes into the archive, shared by the download route, the
 // fortress and the schedule, and the schedule itself. An archive carries the
 // secrets only locked with a password: the one typed for a download, or the
-// backup password (backup.Lock) for an automatic backup and the fortress.
-// Without one they stay out. The schedule keeps no record of its own: when
-// the next backup is due is read off the newest file in its folder, so a
-// restart changes nothing about it.
+// backup password (backup.Lock) for an automatic backup and the fortress
+// while settings.BackupCredentials lets them in. Without one they stay out.
+// The schedule keeps no record of its own: when the next backup is due is
+// read off the newest file in its folder, so a restart changes nothing about
+// it.
 
 import (
 	"bytes"
@@ -240,6 +241,16 @@ func (a *App) backupPassword() (password, leftOut string) {
 	return password, ""
 }
 
+// autoBackupPassword is what an automatic backup is locked with: the backup
+// password, or none while settings.BackupCredentials keeps the secrets out of
+// them.
+func (a *App) autoBackupPassword() (password, leftOut string) {
+	if !a.Settings.Get().BackupCredentials {
+		return "", ""
+	}
+	return a.backupPassword()
+}
+
 // RestoreLive is what a restore check needs to know of this instance.
 func (a *App) RestoreLive() (backup.Live, error) {
 	password, err := a.Store.SignInHasPassword()
@@ -264,7 +275,7 @@ func (a *App) RestoreLive() (backup.Live, error) {
 // backup password, or without the secrets. It is staged next to the snapshot
 // because the kit needs its length before it streams.
 func (a *App) FortressExport(ctx context.Context, from kitfortress.Caller) (io.ReadCloser, int64, error) {
-	password, leftOut := a.backupPassword()
+	password, leftOut := a.autoBackupPassword()
 	if leftOut != "" {
 		log.Printf("backup: the backup for %s on %s goes without the secrets: %s", from.App, from.Device, leftOut)
 	}
@@ -461,7 +472,7 @@ func (a *App) AutoBackupState() AutoBackupState {
 		out.Last = &last
 	}
 	if cfg.BackupAuto {
-		next := backup.NextAuto(files, cfg.BackupIntervalDays)
+		next := backup.NextAuto(files, autoSchedule(cfg), time.Local)
 		if r.retryAt.After(next) {
 			next = r.retryAt
 		}
@@ -495,7 +506,7 @@ func (a *App) runAutoBackupIfDue() {
 		a.finishAutoBackup(AutoBackupRun{At: now, Error: err.Error()})
 		return
 	}
-	if now.Before(backup.NextAuto(files, cfg.BackupIntervalDays)) {
+	if now.Before(backup.NextAuto(files, autoSchedule(cfg), time.Local)) {
 		return
 	}
 	// An unmeasurable disk is not a full one, so the run goes ahead then.
@@ -510,12 +521,19 @@ func (a *App) runAutoBackupIfDue() {
 	a.spawn(func() { a.finishAutoBackup(a.makeAutoBackup(dir, cfg.BackupKeep)) })
 }
 
+// autoSchedule is the schedule cfg sets. Settings are sanitised on every load
+// and save, so BackupAt always reads.
+func autoSchedule(cfg settings.Settings) backup.AutoSchedule {
+	at, _ := time.Parse(settings.BackupClockLayout, cfg.BackupAt)
+	return backup.AutoSchedule{EveryDays: cfg.BackupIntervalDays, Hour: at.Hour(), Minute: at.Minute()}
+}
+
 // makeAutoBackup writes one automatic backup and removes the oldest beyond
 // keep. A failed removal is logged and does not fail the run, since the new
 // backup is there.
 func (a *App) makeAutoBackup(dir string, keep int) AutoBackupRun {
 	run := AutoBackupRun{At: time.Now()}
-	password, leftOut := a.backupPassword()
+	password, leftOut := a.autoBackupPassword()
 	run.SecretsLeftOut = leftOut
 	file, err := backup.WriteAuto(dir, run.At, password != "", func(w io.Writer) error {
 		parts, err := a.PrepareBackup(password)
@@ -538,6 +556,8 @@ func (a *App) makeAutoBackup(dir string, keep int) AutoBackupRun {
 	switch {
 	case leftOut != "":
 		log.Printf("backup: %s holds no passwords or keys, since the backup password does not open: %s", file.Name, leftOut)
+	case password == "" && !a.Settings.Get().BackupCredentials:
+		log.Printf("backup: %s holds no passwords or keys, since the credentials are switched off for automatic backups", file.Name)
 	case password == "":
 		log.Printf("backup: %s holds no passwords or keys, since no backup password is set", file.Name)
 	}
