@@ -2021,6 +2021,29 @@ export async function fetchVolumeUsage(): Promise<VolumeUsage> {
   return json<VolumeUsage>(await fetch('/api/stats/volume/usage'));
 }
 
+/** One finished download as GET /api/history keeps it (store.HistoryEntry). */
+export interface HistoryEntry {
+  /** The task it was fetched as, which may have left the list long ago. */
+  taskId: string;
+  url: string;
+  name: string;
+  package?: string;
+  host?: string;
+  resolver?: string;
+  size: number;
+  createdAt: string;
+  finishedAt: string;
+  /** How unpacking the file's archive ended, absent when nothing was unpacked. */
+  unpack?: 'done' | 'error' | 'password';
+  checksum?: 'ok' | 'failed';
+  removed?: boolean;
+}
+
+/** GET /api/history: the newest `limit` finished downloads, newest first. */
+export async function fetchHistory(limit: number): Promise<HistoryEntry[]> {
+  return json<HistoryEntry[]>(await fetch(`/api/history?limit=${limit}`));
+}
+
 /** One of the torrents sending most right now (app.TorrentUploader). */
 export interface TorrentUploader {
   id: string;

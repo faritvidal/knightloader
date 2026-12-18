@@ -21,7 +21,7 @@ import (
 )
 
 // historyColumns is the row, in the order every statement here uses.
-const historyColumns = `id,url,name,package,host,resolver,size,created_at,finished_at`
+const historyColumns = `id,url,name,package,host,resolver,size,created_at,finished_at,unpack,checksum`
 
 // HistoryEntry is one finished download as the history keeps it.
 type HistoryEntry struct {
@@ -39,6 +39,10 @@ type HistoryEntry struct {
 	// long the download took.
 	CreatedAt  time.Time `json:"createdAt"`
 	FinishedAt time.Time `json:"finishedAt"`
+	// Unpack and Checksum are how unpacking the file's archive and verifying
+	// the file came out, as on the task, empty for neither.
+	Unpack   core.UnpackResult `json:"unpack,omitempty"`
+	Checksum string            `json:"checksum,omitempty"`
 	// Removed is set once somebody removed the download from the list, which
 	// lets the link be added again (see App.downloadedVerdict).
 	Removed bool `json:"removed,omitempty"`
@@ -91,13 +95,14 @@ func (s *Store) recordFinished(t *core.Task) error {
 		return nil
 	}
 	_, err := s.db.Exec(
-		`INSERT INTO history (`+historyColumns+`) VALUES (?,?,?,?,?,?,?,?,?)
+		`INSERT INTO history (`+historyColumns+`) VALUES (?,?,?,?,?,?,?,?,?,?,?)
 		 ON CONFLICT(id) DO UPDATE SET
 		   url=excluded.url, name=excluded.name, package=excluded.package,
 		   host=excluded.host, resolver=excluded.resolver, size=excluded.size,
-		   created_at=excluded.created_at, finished_at=excluded.finished_at`,
+		   created_at=excluded.created_at, finished_at=excluded.finished_at,
+		   unpack=excluded.unpack, checksum=excluded.checksum`,
 		t.ID, t.URL, t.Name, t.Package, t.Host, t.Resolver, t.Size,
-		t.CreatedAt.UnixMilli(), t.FinishedAt.UnixMilli())
+		t.CreatedAt.UnixMilli(), t.FinishedAt.UnixMilli(), string(t.Unpack), t.Checksum)
 	s.historyRev.Add(1)
 	return err
 }
@@ -126,7 +131,7 @@ func (s *Store) History(limit int) ([]HistoryEntry, error) {
 		var e HistoryEntry
 		var created, finished int64
 		if err := rows.Scan(&e.TaskID, &e.URL, &e.Name, &e.Package, &e.Host,
-			&e.Resolver, &e.Size, &created, &finished, &e.Removed); err != nil {
+			&e.Resolver, &e.Size, &created, &finished, &e.Unpack, &e.Checksum, &e.Removed); err != nil {
 			return nil, err
 		}
 		e.CreatedAt = time.UnixMilli(created)
