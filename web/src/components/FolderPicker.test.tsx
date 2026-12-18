@@ -23,8 +23,10 @@ const shares = {
   roots: ['/'],
   entries: [
     { name: 'appdata', path: '/mnt/user/appdata', target: '/mnt/cache/appdata' },
-    { name: '.cache', path: '/mnt/user/.cache' },
-    { name: 'media', path: '/mnt/user/media' },
+    { name: 'archive', path: '/mnt/user/archive', folders: 1000, more: true },
+    { name: '.cache', path: '/mnt/user/.cache', folders: 0 },
+    { name: 'locked', path: '/mnt/user/locked', folders: 0, unread: true },
+    { name: 'media', path: '/mnt/user/media', folders: 2, hidden: 1 },
   ],
   truncated: false,
 };
@@ -220,4 +222,15 @@ it('keeps hidden folders out of the list until the switch shows them, and rememb
   await open('/mnt/user');
   expect(document.querySelector('[role="switch"]')?.getAttribute('aria-checked')).toBe('true');
   expect(button('.cache')).toBeDefined();
+});
+
+it('counts the folders inside each row, the hidden ones only while the switch shows them', async () => {
+  await open('/mnt/user');
+  expect(button('media')?.textContent).toContain('2 folders');
+  expect(button('archive')?.textContent).toContain('1000+ folders');
+  expect(button('locked')?.textContent).toBe('locked›');
+
+  await act(async () => document.querySelector<HTMLButtonElement>('[role="switch"]')!.click());
+  expect(button('media')?.textContent).toContain('3 folders');
+  expect(button('.cache')?.textContent).toContain('empty');
 });

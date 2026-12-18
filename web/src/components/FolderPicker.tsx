@@ -8,7 +8,7 @@ import { createPortal } from 'react-dom';
 import { Selector } from '@glimstone/react/Selector';
 import { ApiError, json } from '../lib/api';
 import { useT, type TranslationKey } from '../lib/i18n';
-import { IconAdd, IconApply, IconBack, IconClose, IconFolder, IconFolderAdd } from '../lib/icons';
+import { IconAdd, IconBack, IconCheck, IconClose, IconFolder, IconFolderAdd } from '../lib/icons';
 import { SearchBox } from './SearchBox';
 import { Button, FieldError, InfoBubble, Modal, TextInput, Toggle } from './ui';
 
@@ -17,6 +17,13 @@ interface FolderEntry {
   path: string;
   /** Where a link that leads nowhere points, set only for such a link. */
   target?: string;
+  /** The folders inside, the hidden ones apart. */
+  folders: number;
+  hidden?: number;
+  /** Set when counting stopped before the end. */
+  more?: boolean;
+  /** Set when the folder could not be read, which leaves it uncounted. */
+  unread?: boolean;
 }
 
 /**
@@ -351,6 +358,12 @@ export function FolderPicker({
     (e) => (hidden || !e.name.startsWith('.')) && (!needle || e.name.toLowerCase().includes(needle)),
   );
 
+  function countText(e: FolderEntry): string {
+    const n = e.folders + (hidden ? (e.hidden ?? 0) : 0);
+    if (e.more) return t('folders.window.countMore', { n });
+    return n === 0 ? t('folders.window.none') : t('folders.window.count', { n });
+  }
+
   return (
     <Modal
       title={title ?? t('folders.title')}
@@ -363,7 +376,7 @@ export function FolderPicker({
             <Toggle checked={hidden} label={t('folders.window.hidden')} onChange={showHidden} />
           </span>
           <Button kind="secondary" labelled icon={<IconClose />} title={t('common.cancel')} onClick={onClose} />
-          <Button icon={<IconApply />} onClick={() => onPick(joinTail(text, tail))} disabled={text.trim() === '' || !!shown?.link}>
+          <Button icon={<IconCheck />} onClick={() => onPick(joinTail(text, tail))} disabled={text.trim() === '' || !!shown?.link}>
             {t('folders.use')}
           </Button>
         </>
@@ -456,7 +469,7 @@ export function FolderPicker({
                 className={`${ROW} text-sm ${e.target ? 'text-stone-textMuted' : 'text-stone-text'}`}
               >
                 <FolderMark />
-                <span dir="ltr" className="min-w-0 truncate font-medium">
+                <span dir="ltr" className="min-w-0 flex-1 truncate font-medium">
                   {e.name}
                 </span>
                 {e.target && (
@@ -464,7 +477,10 @@ export function FolderPicker({
                     {e.target}
                   </span>
                 )}
-                <span aria-hidden className="ms-auto inline-block text-stone-textSub rtl:-scale-x-100">
+                {!e.target && !e.unread && (
+                  <span className="glim-num shrink-0 text-xs text-stone-textSub">{countText(e)}</span>
+                )}
+                <span aria-hidden className="inline-block text-stone-textSub rtl:-scale-x-100">
                   ›
                 </span>
               </button>
