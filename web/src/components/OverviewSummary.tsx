@@ -79,7 +79,7 @@ const TILE: Record<TileTone, { ground: string; ink: string }> = {
 /** The head shows this many tiles at most, the most pressing first. */
 const TILES_SHOWN = 3;
 
-const TILE_ORDER: readonly NeedGroupId[] = ['failed', 'captcha', 'unpack', 'accounts', 'limits', 'health'];
+const TILE_ORDER: readonly NeedGroupId[] = ['failed', 'captcha', 'conflict', 'unpack', 'accounts', 'limits', 'health'];
 
 /** How one count of needs stands as a tile: its colour, its name and the step it offers. */
 function needTile(group: NeedGroup, t: Translate): Pick<TileProps, 'tone' | 'label' | 'action'> {
@@ -89,6 +89,8 @@ function needTile(group: NeedGroup, t: Translate): Pick<TileProps, 'tone' | 'lab
       return { tone: 'fail', label: t('overview.tile.failed'), action: t('common.show') };
     case 'captcha':
       return { tone: 'warn', label: t('overview.tile.captcha', n), action: t('overview.needs.solve') };
+    case 'conflict':
+      return { tone: 'warn', label: t('conflict.existing'), action: t('common.show') };
     case 'unpack': {
       const password = group.needs.some((need) => need.kind === 'unpack' && need.password);
       return password

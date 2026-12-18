@@ -296,6 +296,19 @@ describe('what needs the person', () => {
     expect(showCaptcha).toHaveBeenCalledWith('c1');
   });
 
+  it('shows a download that waits for a choice about a file already in the folder', async () => {
+    vi.mocked(useTasks).mockReturnValue({
+      a: task({
+        status: 'queued',
+        waiting: 'conflict',
+        conflict: { path: '/downloads/a.zip', size: 100, modified: '2026-10-10T10:00:00Z', bothName: 'a (1).zip' },
+      }),
+    });
+    await render();
+    expect(heading()).toBe('Waiting for you');
+    expect(tileTexts()).toEqual(['1Already in the folderShow']);
+  });
+
   it('shows the three most pressing things as tiles and counts the rest in the line', async () => {
     vi.mocked(useTasks).mockReturnValue({
       a: task({ status: 'error', gaveUp: true }),
