@@ -72,8 +72,9 @@ function Tile({ label, hint, children }: { label: string; hint?: string; childre
   return (
     // A well, so the field in it takes the next surface up and stays visible,
     // with label and field on one line so the tile is no taller than its field.
+    // Tiles wrap at 12rem, so a phone stacks them and a desktop card holds three.
     <div
-      style={{ ...inset, paddingBlock: 'var(--space-6)', gap: 'var(--space-4)' }}
+      style={{ ...inset, flex: '1 1 12rem', paddingBlock: 'var(--space-6)', gap: 'var(--space-4)' }}
       className="glim-well flex min-w-0 flex-wrap items-center justify-between"
       data-glim-label={label}
     >
@@ -220,13 +221,7 @@ export function BackupCardDraft({
 
         {value.on && (
           <>
-            <div
-              className="grid"
-              style={{
-                gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
-                gap: 'var(--space-6)',
-              }}
-            >
+            <div className="flex flex-wrap" style={{ gap: 'var(--space-6)' }}>
               <Tile label={t('settings.backupCard.everyDays')} hint={text.everyDaysHint}>
                 <UnitField
                   label={text.everyDays}
