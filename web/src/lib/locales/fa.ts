@@ -2917,7 +2917,6 @@ export const fa: Dict = {
   'settings.backupCard.later': 'بعدی {day} ساعت {at}',
   'settings.backupCard.kept': '{n} از {of} نگه داشته شده',
   'settings.backupCard.everyDays': 'پشتیبان هر',
-  'settings.backupCard.days': 'روز',
   'settings.backupCard.keep': 'نگه‌داشتن',
   'settings.backupCard.folder': 'پوشه',
   'settings.backupCard.sealed': 'با رمز محافظت می‌شود',

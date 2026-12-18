@@ -2927,7 +2927,6 @@ export const tr: Dict = {
   'settings.backupCard.later': 'sıradaki {day} {at}',
   'settings.backupCard.kept': '{n}/{of} saklanıyor',
   'settings.backupCard.everyDays': 'Yedekleme aralığı',
-  'settings.backupCard.days': 'gün',
   'settings.backupCard.keep': 'Sakla',
   'settings.backupCard.folder': 'Klasör',
   'settings.backupCard.sealed': 'Parolayla korunuyor',

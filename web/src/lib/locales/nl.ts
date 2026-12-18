@@ -2911,7 +2911,6 @@ export const nl: Dict = {
   'settings.backupCard.later': 'volgende op {day} om {at}',
   'settings.backupCard.kept': '{n} van {of} bewaard',
   'settings.backupCard.everyDays': 'Back-up elke',
-  'settings.backupCard.days': 'dagen',
   'settings.backupCard.keep': 'Bewaren',
   'settings.backupCard.folder': 'Map',
   'settings.backupCard.sealed': 'Beveiligd met een wachtwoord',

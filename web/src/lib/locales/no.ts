@@ -2931,7 +2931,6 @@ export const no: Dict = {
   'settings.backupCard.later': 'neste {day} kl. {at}',
   'settings.backupCard.kept': '{n} av {of} beholdt',
   'settings.backupCard.everyDays': 'Sikkerhetskopi hver',
-  'settings.backupCard.days': 'dager',
   'settings.backupCard.keep': 'Behold',
   'settings.backupCard.folder': 'Mappe',
   'settings.backupCard.sealed': 'Beskyttet med passord',

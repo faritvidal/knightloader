@@ -2928,7 +2928,6 @@ export const hu: Dict = {
   'settings.backupCard.later': 'következő {day}, {at}',
   'settings.backupCard.kept': '{n} / {of} megőrizve',
   'settings.backupCard.everyDays': 'Mentés gyakorisága',
-  'settings.backupCard.days': 'nap',
   'settings.backupCard.keep': 'Megőrzés',
   'settings.backupCard.folder': 'Mappa',
   'settings.backupCard.sealed': 'Jelszóval védve',

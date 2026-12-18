@@ -3282,7 +3282,6 @@ export const de: Dict = {
   'settings.backupCard.later': 'nächste am {day} um {at}',
   'settings.backupCard.kept': '{n} von {of} aufbewahrt',
   'settings.backupCard.everyDays': 'Sichern alle',
-  'settings.backupCard.days': 'Tage',
   'settings.backupCard.keep': 'Behalten',
   'settings.backupCard.folder': 'Ordner',
   'settings.backupCard.sealed': 'Mit Passwort geschützt',

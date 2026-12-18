@@ -114,7 +114,7 @@ describe('what needs the person', () => {
       task({ id: 'x', package: 'P', waiting: 'conflict', conflict }),
       task({ id: 'y', package: 'P', waiting: 'conflict', conflict }),
       task({ id: 'z', status: 'error' }),
-      // Paused, it no longer waits on the answer.
+      // A paused download is not waiting on the answer.
       task({ id: 'p', status: 'paused', waiting: 'conflict', conflict }),
     ];
     const needs = needsOf(sources({ tasks, captchas: [captcha] }));

@@ -2919,7 +2919,6 @@ export const et: Dict = {
   'settings.backupCard.later': 'järgmine {day} kell {at}',
   'settings.backupCard.kept': '{n}/{of} alles',
   'settings.backupCard.everyDays': 'Varukoopia iga',
-  'settings.backupCard.days': 'päeva',
   'settings.backupCard.keep': 'Hoia alles',
   'settings.backupCard.folder': 'Kaust',
   'settings.backupCard.sealed': 'Parooliga kaitstud',

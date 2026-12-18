@@ -2928,7 +2928,6 @@ export const ja: Dict = {
   'settings.backupCard.later': '次回 {day} {at}',
   'settings.backupCard.kept': '{of} 件中 {n} 件を保持',
   'settings.backupCard.everyDays': 'バックアップ間隔',
-  'settings.backupCard.days': '日',
   'settings.backupCard.keep': '保持数',
   'settings.backupCard.folder': 'フォルダー',
   'settings.backupCard.sealed': 'パスワードで保護',

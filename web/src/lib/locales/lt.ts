@@ -2929,7 +2929,6 @@ export const lt: Dict = {
   'settings.backupCard.later': 'kita {day} {at}',
   'settings.backupCard.kept': '{n} iš {of} laikoma',
   'settings.backupCard.everyDays': 'Kopija kas',
-  'settings.backupCard.days': 'd.',
   'settings.backupCard.keep': 'Laikyti',
   'settings.backupCard.folder': 'Aplankas',
   'settings.backupCard.sealed': 'Apsaugota slaptažodžiu',

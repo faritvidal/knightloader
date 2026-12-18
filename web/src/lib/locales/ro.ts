@@ -2936,7 +2936,6 @@ export const ro: Dict = {
   'settings.backupCard.later': 'următoarea pe {day} la {at}',
   'settings.backupCard.kept': '{n} din {of} păstrate',
   'settings.backupCard.everyDays': 'Copie la fiecare',
-  'settings.backupCard.days': 'zile',
   'settings.backupCard.keep': 'Păstrează',
   'settings.backupCard.folder': 'Dosar',
   'settings.backupCard.sealed': 'Protejat cu parolă',

@@ -2927,7 +2927,6 @@ export const sl: Dict = {
   'settings.backupCard.later': 'naslednja {day} ob {at}',
   'settings.backupCard.kept': 'Hranjenih {n} od {of}',
   'settings.backupCard.everyDays': 'Kopija vsakih',
-  'settings.backupCard.days': 'dni',
   'settings.backupCard.keep': 'Hrani',
   'settings.backupCard.folder': 'Mapa',
   'settings.backupCard.sealed': 'Zaščiteno z geslom',

@@ -2946,7 +2946,6 @@ export const he: Dict = {
   'settings.backupCard.later': 'הבא ב־{day} ב־{at}',
   'settings.backupCard.kept': '{n} מתוך {of} נשמרים',
   'settings.backupCard.everyDays': 'גיבוי כל',
-  'settings.backupCard.days': 'ימים',
   'settings.backupCard.keep': 'לשמור',
   'settings.backupCard.folder': 'תיקייה',
   'settings.backupCard.sealed': 'מוגן בסיסמה',

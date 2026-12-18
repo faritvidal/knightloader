@@ -2925,7 +2925,6 @@ export const gl: Dict = {
   'settings.backupCard.later': 'seguinte o {day} ás {at}',
   'settings.backupCard.kept': '{n} de {of} gardadas',
   'settings.backupCard.everyDays': 'Copia cada',
-  'settings.backupCard.days': 'días',
   'settings.backupCard.keep': 'Conservar',
   'settings.backupCard.folder': 'Cartafol',
   'settings.backupCard.sealed': 'Protexida con contrasinal',

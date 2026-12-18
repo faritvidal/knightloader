@@ -2919,7 +2919,6 @@ export const ko: Dict = {
   'settings.backupCard.later': '다음 백업 {day} {at}',
   'settings.backupCard.kept': '{of}개 중 {n}개 보관',
   'settings.backupCard.everyDays': '백업 간격',
-  'settings.backupCard.days': '일',
   'settings.backupCard.keep': '보관',
   'settings.backupCard.folder': '폴더',
   'settings.backupCard.sealed': '비밀번호로 보호됨',

@@ -2929,7 +2929,6 @@ export const uk: Dict = {
   'settings.backupCard.later': 'наступна {day} о {at}',
   'settings.backupCard.kept': 'Зберігається {n} з {of}',
   'settings.backupCard.everyDays': 'Копія раз на',
-  'settings.backupCard.days': 'дн.',
   'settings.backupCard.keep': 'Зберігати',
   'settings.backupCard.folder': 'Тека',
   'settings.backupCard.sealed': 'Захищено паролем',

@@ -2924,7 +2924,6 @@ export const is: Dict = {
   'settings.backupCard.later': 'næsta {day} kl. {at}',
   'settings.backupCard.kept': '{n} af {of} geymd',
   'settings.backupCard.everyDays': 'Bil milli afrita',
-  'settings.backupCard.days': 'dagar',
   'settings.backupCard.keep': 'Geyma',
   'settings.backupCard.folder': 'Mappa',
   'settings.backupCard.sealed': 'Varið með lykilorði',

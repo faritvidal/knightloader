@@ -2923,7 +2923,6 @@ export const eu: Dict = {
   'settings.backupCard.later': 'hurrengoa {day}, {at}',
   'settings.backupCard.kept': '{n} / {of} gordeta',
   'settings.backupCard.everyDays': 'Babeskopien tartea',
-  'settings.backupCard.days': 'egun',
   'settings.backupCard.keep': 'Gorde',
   'settings.backupCard.folder': 'Karpeta',
   'settings.backupCard.sealed': 'Pasahitzarekin babestua',

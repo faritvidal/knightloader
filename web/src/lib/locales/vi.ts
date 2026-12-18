@@ -2928,7 +2928,6 @@ export const vi: Dict = {
   'settings.backupCard.later': 'bản tiếp theo ngày {day} lúc {at}',
   'settings.backupCard.kept': 'Giữ {n} trên {of}',
   'settings.backupCard.everyDays': 'Sao lưu mỗi',
-  'settings.backupCard.days': 'ngày',
   'settings.backupCard.keep': 'Giữ lại',
   'settings.backupCard.folder': 'Thư mục',
   'settings.backupCard.sealed': 'Được bảo vệ bằng mật khẩu',

@@ -2915,7 +2915,6 @@ export const zh: Dict = {
   'settings.backupCard.later': '下一次 {day} {at}',
   'settings.backupCard.kept': '已保留 {n}/{of}',
   'settings.backupCard.everyDays': '备份间隔',
-  'settings.backupCard.days': '天',
   'settings.backupCard.keep': '保留',
   'settings.backupCard.folder': '文件夹',
   'settings.backupCard.sealed': '已用密码保护',

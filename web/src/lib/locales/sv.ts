@@ -2928,7 +2928,6 @@ export const sv: Dict = {
   'settings.backupCard.later': 'nästa den {day} kl. {at}',
   'settings.backupCard.kept': '{n} av {of} sparade',
   'settings.backupCard.everyDays': 'Säkerhetskopia var',
-  'settings.backupCard.days': 'dagar',
   'settings.backupCard.keep': 'Behåll',
   'settings.backupCard.folder': 'Mapp',
   'settings.backupCard.sealed': 'Skyddad med lösenord',

@@ -2938,7 +2938,6 @@ export const cs: Dict = {
   'settings.backupCard.later': 'další {day} v {at}',
   'settings.backupCard.kept': 'Uchováno {n} z {of}',
   'settings.backupCard.everyDays': 'Záloha každých',
-  'settings.backupCard.days': 'dní',
   'settings.backupCard.keep': 'Uchovat',
   'settings.backupCard.folder': 'Složka',
   'settings.backupCard.sealed': 'Chráněno heslem',

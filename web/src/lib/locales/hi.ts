@@ -2929,7 +2929,6 @@ export const hi: Dict = {
   'settings.backupCard.later': 'अगला {day} को {at} बजे',
   'settings.backupCard.kept': '{of} में से {n} रखे गए',
   'settings.backupCard.everyDays': 'बैकअप का अंतराल',
-  'settings.backupCard.days': 'दिन',
   'settings.backupCard.keep': 'रखें',
   'settings.backupCard.folder': 'फ़ोल्डर',
   'settings.backupCard.sealed': 'पासवर्ड से सुरक्षित',

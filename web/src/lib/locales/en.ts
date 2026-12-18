@@ -3639,7 +3639,6 @@ export const en = {
   'settings.backupCard.later': 'next on {day} at {at}',
   'settings.backupCard.kept': '{n} of {of} kept',
   'settings.backupCard.everyDays': 'Back up every',
-  'settings.backupCard.days': 'days',
   'settings.backupCard.keep': 'Keep',
   'settings.backupCard.folder': 'Folder',
   'settings.backupCard.sealed': 'Protected by a password',

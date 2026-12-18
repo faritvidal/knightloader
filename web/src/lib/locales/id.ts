@@ -2928,7 +2928,6 @@ export const id: Dict = {
   'settings.backupCard.later': 'berikutnya {day} pukul {at}',
   'settings.backupCard.kept': '{n} dari {of} disimpan',
   'settings.backupCard.everyDays': 'Cadangkan setiap',
-  'settings.backupCard.days': 'hari',
   'settings.backupCard.keep': 'Simpan',
   'settings.backupCard.folder': 'Folder',
   'settings.backupCard.sealed': 'Dilindungi kata sandi',

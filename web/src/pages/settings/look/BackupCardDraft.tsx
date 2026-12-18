@@ -232,7 +232,7 @@ export function BackupCardDraft({
               <Tile label={t('settings.backupCard.everyDays')} hint={text.everyDaysHint}>
                 <UnitField
                   label={text.everyDays}
-                  unit={t('settings.backupCard.days')}
+                  unit={t('fieldUnit.days', { n: value.everyDays })}
                   min={1}
                   max={365}
                   value={value.everyDays}

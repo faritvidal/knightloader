@@ -2908,7 +2908,6 @@ export const ru: Dict = {
   'settings.backupCard.later': 'следующая {day} в {at}',
   'settings.backupCard.kept': 'Хранится {n} из {of}',
   'settings.backupCard.everyDays': 'Копия раз в',
-  'settings.backupCard.days': 'дн.',
   'settings.backupCard.keep': 'Хранить',
   'settings.backupCard.folder': 'Папка',
   'settings.backupCard.sealed': 'Защищено паролем',

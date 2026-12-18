@@ -2929,7 +2929,6 @@ export const fi: Dict = {
   'settings.backupCard.later': 'seuraava {day} klo {at}',
   'settings.backupCard.kept': '{n}/{of} säilytetty',
   'settings.backupCard.everyDays': 'Varmuuskopioinnin väli',
-  'settings.backupCard.days': 'päivää',
   'settings.backupCard.keep': 'Säilytä',
   'settings.backupCard.folder': 'Kansio',
   'settings.backupCard.sealed': 'Suojattu salasanalla',

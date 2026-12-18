@@ -117,11 +117,11 @@ describe('the backup card', () => {
     expect(tile(en['settings.backupCard.folder'])!.querySelector('input')!.placeholder).toBe('/data/backups');
   });
 
-  it('shows the days inside the interval field, which lines up with the count beside it', async () => {
-    await open({ backupAuto: true, backupIntervalDays: 3, backupKeep: 5, backupDir: '' });
+  it('shows the day inside the interval field, which lines up with the count beside it', async () => {
+    await open({ backupAuto: true, backupIntervalDays: 1, backupKeep: 5, backupDir: '' });
     const days = tile(en['settings.backupCard.everyDays'])!;
     const unit = days.querySelector('.glim-rate-unit')!;
-    expect(unit.textContent).toBe(en['settings.backupCard.days']);
+    expect(unit.textContent).toBe('day');
     expect(days.querySelector('input')!.getAttribute('aria-describedby')).toBe(unit.id);
     expect(days.querySelector('.glim-rate')!.className).toBe(tile(en['settings.backupCard.keep'])!.querySelector('.glim-rate')!.className);
   });

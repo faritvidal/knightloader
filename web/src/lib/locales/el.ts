@@ -2928,7 +2928,6 @@ export const el: Dict = {
   'settings.backupCard.later': 'επόμενο την {day} στις {at}',
   'settings.backupCard.kept': '{n} από {of} διατηρούνται',
   'settings.backupCard.everyDays': 'Αντίγραφο κάθε',
-  'settings.backupCard.days': 'ημέρες',
   'settings.backupCard.keep': 'Διατήρηση',
   'settings.backupCard.folder': 'Φάκελος',
   'settings.backupCard.sealed': 'Προστατεύεται με κωδικό',

@@ -2927,7 +2927,6 @@ export const ar: Dict = {
   'settings.backupCard.later': 'التالية في {day} الساعة {at}',
   'settings.backupCard.kept': '{n} من {of} محفوظة',
   'settings.backupCard.everyDays': 'نسخة كل',
-  'settings.backupCard.days': 'أيام',
   'settings.backupCard.keep': 'الاحتفاظ',
   'settings.backupCard.folder': 'المجلد',
   'settings.backupCard.sealed': 'محمية بكلمة مرور',

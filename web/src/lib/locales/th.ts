@@ -2927,7 +2927,6 @@ export const th: Dict = {
   'settings.backupCard.later': 'ครั้งถัดไป {day} เวลา {at}',
   'settings.backupCard.kept': 'เก็บไว้ {n} จาก {of}',
   'settings.backupCard.everyDays': 'สำรองทุก',
-  'settings.backupCard.days': 'วัน',
   'settings.backupCard.keep': 'เก็บไว้',
   'settings.backupCard.folder': 'โฟลเดอร์',
   'settings.backupCard.sealed': 'ป้องกันด้วยรหัสผ่าน',

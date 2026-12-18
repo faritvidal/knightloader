@@ -2914,7 +2914,6 @@ export const ca: Dict = {
   'settings.backupCard.later': 'següent el {day} a les {at}',
   'settings.backupCard.kept': '{n} de {of} conservades',
   'settings.backupCard.everyDays': 'Còpia cada',
-  'settings.backupCard.days': 'dies',
   'settings.backupCard.keep': 'Conserva',
   'settings.backupCard.folder': 'Carpeta',
   'settings.backupCard.sealed': 'Protegida amb contrasenya',

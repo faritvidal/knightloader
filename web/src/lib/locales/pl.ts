@@ -2913,7 +2913,6 @@ export const pl: Dict = {
   'settings.backupCard.later': 'następna {day} o {at}',
   'settings.backupCard.kept': 'Zachowano {n} z {of}',
   'settings.backupCard.everyDays': 'Kopia co',
-  'settings.backupCard.days': 'dni',
   'settings.backupCard.keep': 'Zachowaj',
   'settings.backupCard.folder': 'Folder',
   'settings.backupCard.sealed': 'Chronione hasłem',

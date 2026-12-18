@@ -2919,7 +2919,6 @@ export const lv: Dict = {
   'settings.backupCard.later': 'nākamais {day} {at}',
   'settings.backupCard.kept': '{n} no {of} saglabāti',
   'settings.backupCard.everyDays': 'Dublēt ik pēc',
-  'settings.backupCard.days': 'dienām',
   'settings.backupCard.keep': 'Saglabāt',
   'settings.backupCard.folder': 'Mape',
   'settings.backupCard.sealed': 'Aizsargāts ar paroli',
