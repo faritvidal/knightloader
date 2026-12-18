@@ -3975,7 +3975,7 @@ export const ro: Dict = {
   'conflict.unknown': 'Încă necunoscut',
   'conflict.keepThis': 'Păstrează-l pe acesta',
   'conflict.keepExisting': 'Păstrează fișierul din dosar și sari peste această descărcare',
-  'conflict.keepNew': 'Șterge fișierul din dosar și descarcă-l pe acesta',
+  'conflict.keepNew': 'Mută fișierul din dosar la coș și descarcă-l pe acesta',
   'conflict.bothHint': 'Dacă le păstrezi pe amândouă, descărcarea nouă se salvează ca {name}.',
   'conflict.needSub': 'Alege pe care îl păstrezi.',
   'failure.dataFolder.line': '{path} se află în dosarul de date al KnightLoader, iar descărcările nu au voie să ajungă acolo.',

@@ -3961,7 +3961,7 @@ export const es: Dict = {
   'conflict.unknown': 'Aún no se sabe',
   'conflict.keepThis': 'Conservar este',
   'conflict.keepExisting': 'Conservar el archivo de la carpeta y omitir esta descarga',
-  'conflict.keepNew': 'Borrar el archivo de la carpeta y descargar este',
+  'conflict.keepNew': 'Mover el archivo de la carpeta a la papelera y descargar este',
   'conflict.bothHint': 'Si conservas ambos, la descarga nueva se guarda como {name}.',
   'conflict.needSub': 'Elige cuál conservar.',
   'failure.dataFolder.line': '{path} está en la carpeta de datos de KnightLoader, y las descargas no pueden ir ahí.',

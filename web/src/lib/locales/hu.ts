@@ -3967,7 +3967,7 @@ export const hu: Dict = {
   'conflict.unknown': 'Még nem ismert',
   'conflict.keepThis': 'Ezt tartsd meg',
   'conflict.keepExisting': 'A mappában lévő fájl megtartása és a letöltés kihagyása',
-  'conflict.keepNew': 'A mappában lévő fájl törlése és ennek letöltése',
+  'conflict.keepNew': 'A mappában lévő fájl kukába helyezése és ennek letöltése',
   'conflict.bothHint': 'Ha mindkettőt megtartod, az új letöltés {name} néven kerül mentésre.',
   'conflict.needSub': 'Válaszd ki, melyiket tartod meg.',
   'failure.dataFolder.line': '{path} a KnightLoader adatmappájában van, ahová letöltés nem kerülhet.',

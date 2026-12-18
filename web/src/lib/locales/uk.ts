@@ -3968,7 +3968,7 @@ export const uk: Dict = {
   'conflict.unknown': 'Поки невідомо',
   'conflict.keepThis': 'Лишити цей',
   'conflict.keepExisting': 'Лишити файл у теці й пропустити це завантаження',
-  'conflict.keepNew': 'Видалити файл у теці й завантажити цей',
+  'conflict.keepNew': 'Перемістити файл із теки до кошика й завантажити цей',
   'conflict.bothHint': 'Якщо лишити обидва, нове завантаження збережеться як {name}.',
   'conflict.needSub': 'Виберіть, який лишити.',
   'failure.dataFolder.line': '{path} лежить у теці даних KnightLoader, а завантаженням туди не можна.',

@@ -3966,7 +3966,7 @@ export const th: Dict = {
   'conflict.unknown': 'ยังไม่ทราบ',
   'conflict.keepThis': 'เก็บอันนี้',
   'conflict.keepExisting': 'เก็บไฟล์ในโฟลเดอร์ไว้และข้ามการดาวน์โหลดนี้',
-  'conflict.keepNew': 'ลบไฟล์ในโฟลเดอร์และดาวน์โหลดอันนี้',
+  'conflict.keepNew': 'ย้ายไฟล์ในโฟลเดอร์ไปถังขยะและดาวน์โหลดอันนี้',
   'conflict.bothHint': 'ถ้าเก็บไว้ทั้งคู่ ดาวน์โหลดใหม่จะถูกบันทึกเป็น {name}',
   'conflict.needSub': 'เลือกว่าจะเก็บอันไหน',
   'failure.dataFolder.line': '{path} อยู่ในโฟลเดอร์ข้อมูลของ KnightLoader และห้ามนำการดาวน์โหลดไปไว้ที่นั่น',

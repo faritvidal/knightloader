@@ -3958,7 +3958,7 @@ export const et: Dict = {
   'conflict.unknown': 'Veel teadmata',
   'conflict.keepThis': 'Hoia see alles',
   'conflict.keepExisting': 'Hoia kaustas olev fail alles ja jäta see allalaadimine vahele',
-  'conflict.keepNew': 'Kustuta kaustas olev fail ja laadi see alla',
+  'conflict.keepNew': 'Liiguta kaustas olev fail prügikasti ja laadi see alla',
   'conflict.bothHint': 'Kui hoiad mõlemad alles, salvestatakse uus allalaadimine nimega {name}.',
   'conflict.needSub': 'Vali, kumma alles hoiad.',
   'failure.dataFolder.line': '{path} asub KnightLoaderi andmekaustas ja sinna ei tohi allalaadimised minna.',

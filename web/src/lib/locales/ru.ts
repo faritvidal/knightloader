@@ -3947,7 +3947,7 @@ export const ru: Dict = {
   'conflict.unknown': 'Пока неизвестен',
   'conflict.keepThis': 'Оставить этот',
   'conflict.keepExisting': 'Оставить файл в папке и пропустить эту загрузку',
-  'conflict.keepNew': 'Удалить файл в папке и загрузить этот',
+  'conflict.keepNew': 'Переместить файл из папки в корзину и загрузить этот',
   'conflict.bothHint': 'Если оставить оба, новая загрузка сохранится как {name}.',
   'conflict.needSub': 'Выберите, какой оставить.',
   'failure.dataFolder.line': '{path} находится в папке данных KnightLoader, а загрузкам туда нельзя.',

@@ -3977,7 +3977,7 @@ export const cs: Dict = {
   'conflict.unknown': 'Zatím neznámá',
   'conflict.keepThis': 'Nechat tento',
   'conflict.keepExisting': 'Nechat soubor ve složce a toto stahování přeskočit',
-  'conflict.keepNew': 'Smazat soubor ve složce a stáhnout tento',
+  'conflict.keepNew': 'Přesunout soubor ve složce do koše a stáhnout tento',
   'conflict.bothHint': 'Když necháš oba, nové stahování se uloží jako {name}.',
   'conflict.needSub': 'Vyber, který chceš nechat.',
   'failure.dataFolder.line': '{path} je v datové složce KnightLoaderu a stahování tam nesmí.',

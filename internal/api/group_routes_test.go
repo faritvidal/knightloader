@@ -1175,14 +1175,14 @@ func removedHere(t *testing.T, a *app.App, id string) bool {
 	return gone
 }
 
-func TestAMemberCannotAnswerAConflictByDeletingTheFile(t *testing.T) {
+func TestAMemberAnswersAConflictAnyWay(t *testing.T) {
 	t.Parallel()
 	_, _, _, member, _ := groupServer(t)
 
-	if status, body := member(http.MethodPost, "/api/tasks/x/conflict", `{"keep":"new"}`); !refusedForGroup(status, body) {
-		t.Errorf("a member keeping the new download = %d (%s), want ownLoginNeeded", status, body)
-	}
-	if status, body := member(http.MethodPost, "/api/tasks/x/conflict", `{"keep":"both"}`); status != http.StatusConflict {
-		t.Errorf("a member keeping both = %d (%s), want it to reach the task, which is not waiting", status, body)
+	for _, keep := range []string{"existing", "new", "both"} {
+		status, body := member(http.MethodPost, "/api/tasks/x/conflict", `{"keep":"`+keep+`"}`)
+		if status != http.StatusConflict {
+			t.Errorf("a member keeping %s = %d (%s), want it to reach the task, which is not waiting", keep, status, body)
+		}
 	}
 }

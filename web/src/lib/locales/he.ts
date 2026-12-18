@@ -3985,7 +3985,7 @@ export const he: Dict = {
   'conflict.unknown': 'עוד לא ידוע',
   'conflict.keepThis': 'לשמור את זה',
   'conflict.keepExisting': 'לשמור את הקובץ שבתיקייה ולדלג על ההורדה הזאת',
-  'conflict.keepNew': 'למחוק את הקובץ שבתיקייה ולהוריד את זה',
+  'conflict.keepNew': 'להעביר את הקובץ שבתיקייה לאשפה ולהוריד את זה',
   'conflict.bothHint': 'אם תשמור את שניהם, ההורדה החדשה תישמר בשם {name}.',
   'conflict.needSub': 'בחר איזה לשמור.',
   'failure.dataFolder.line': '{path} נמצאת בתיקיית הנתונים של KnightLoader, ואסור שהורדות יגיעו לשם.',

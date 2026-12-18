@@ -3964,7 +3964,7 @@ export const gl: Dict = {
   'conflict.unknown': 'Aínda non se sabe',
   'conflict.keepThis': 'Conservar este',
   'conflict.keepExisting': 'Conservar o ficheiro do cartafol e omitir esta descarga',
-  'conflict.keepNew': 'Borrar o ficheiro do cartafol e descargar este',
+  'conflict.keepNew': 'Mover o ficheiro do cartafol ao lixo e descargar este',
   'conflict.bothHint': 'Se conservas ambos, a descarga nova gárdase como {name}.',
   'conflict.needSub': 'Escolle cal conservar.',
   'failure.dataFolder.line': '{path} está no cartafol de datos de KnightLoader, e as descargas non poden ir aí.',

@@ -3966,7 +3966,7 @@ export const tr: Dict = {
   'conflict.unknown': 'Henüz bilinmiyor',
   'conflict.keepThis': 'Bunu tut',
   'conflict.keepExisting': 'Klasördeki dosyayı tut ve bu indirmeyi atla',
-  'conflict.keepNew': 'Klasördeki dosyayı sil ve bunu indir',
+  'conflict.keepNew': 'Klasördeki dosyayı çöpe taşı ve bunu indir',
   'conflict.bothHint': 'İkisini de tutarsan yeni indirme {name} adıyla kaydedilir.',
   'conflict.needSub': 'Hangisini tutacağını seç.',
   'failure.dataFolder.line': '{path}, KnightLoader veri klasöründe ve indirmeler oraya gidemez.',

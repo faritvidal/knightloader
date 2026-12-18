@@ -3953,7 +3953,7 @@ export const da: Dict = {
   'conflict.unknown': 'Endnu ukendt',
   'conflict.keepThis': 'Behold denne',
   'conflict.keepExisting': 'Behold filen i mappen og spring denne download over',
-  'conflict.keepNew': 'Slet filen i mappen og hent denne',
+  'conflict.keepNew': 'Flyt filen i mappen til papirkurven og hent denne',
   'conflict.bothHint': 'Hvis du beholder begge, gemmes den nye download som {name}.',
   'conflict.needSub': 'Vælg, hvilken du vil beholde.',
   'failure.dataFolder.line': '{path} ligger i KnightLoaders datamappe, og downloads må ikke havne der.',

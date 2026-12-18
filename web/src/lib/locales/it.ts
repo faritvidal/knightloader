@@ -3951,7 +3951,7 @@ export const it: Dict = {
   'conflict.unknown': 'Non ancora nota',
   'conflict.keepThis': 'Tieni questo',
   'conflict.keepExisting': 'Tieni il file nella cartella e salta questo download',
-  'conflict.keepNew': 'Elimina il file nella cartella e scarica questo',
+  'conflict.keepNew': 'Sposta il file nella cartella nel cestino e scarica questo',
   'conflict.bothHint': 'Se li tieni entrambi, il nuovo download viene salvato come {name}.',
   'conflict.needSub': 'Scegli quale tenere.',
   'failure.dataFolder.line': '{path} si trova nella cartella dei dati di KnightLoader, e lì i download non possono andare.',

@@ -3442,7 +3442,7 @@ export const en = {
   'conflict.unknown': 'Not known yet',
   'conflict.keepThis': 'Keep this one',
   'conflict.keepExisting': 'Keep the file in the folder and skip this download',
-  'conflict.keepNew': 'Delete the file in the folder and download this one',
+  'conflict.keepNew': 'Move the file in the folder to the trash and download this one',
   'conflict.bothHint': 'If you keep both, the new download is saved as {name}.',
   'conflict.needSub': 'Choose which one to keep.',
   'failure.dataFolder.line': "{path} is in KnightLoader's data folder, and downloads may not go there.",

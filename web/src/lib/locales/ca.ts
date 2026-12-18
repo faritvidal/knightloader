@@ -3953,7 +3953,7 @@ export const ca: Dict = {
   'conflict.unknown': 'Encara no se sap',
   'conflict.keepThis': 'Conserva aquest',
   'conflict.keepExisting': 'Conserva el fitxer de la carpeta i omet aquesta baixada',
-  'conflict.keepNew': 'Esborra el fitxer de la carpeta i baixa aquest',
+  'conflict.keepNew': 'Mou el fitxer de la carpeta a la paperera i baixa aquest',
   'conflict.bothHint': 'Si els conserves tots dos, la baixada nova es desa com a {name}.',
   'conflict.needSub': 'Tria quin vols conservar.',
   'failure.dataFolder.line': '{path} és a la carpeta de dades de KnightLoader, i les baixades no hi poden anar.',

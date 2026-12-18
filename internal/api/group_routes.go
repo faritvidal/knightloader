@@ -201,14 +201,6 @@ var groupLimits = map[string]func(a *app.App, r *http.Request, body []byte) bool
 	"DELETE /api/tasks/{id}": func(_ *app.App, r *http.Request, _ []byte) bool {
 		return r.URL.Query().Get("files") != "1"
 	},
-	// Keeping the new download deletes the file that was there.
-	"POST /api/tasks/{id}/conflict": func(_ *app.App, _ *http.Request, body []byte) bool {
-		var b struct {
-			Keep string `json:"keep"`
-		}
-		_ = json.NewDecoder(bytes.NewReader(body)).Decode(&b)
-		return b.Keep != app.KeepNew
-	},
 	// A finished download, unpacked or still being unpacked, is erased before
 	// it is fetched again, and the hoster may no longer have it.
 	"POST /api/tasks/restart": func(a *app.App, _ *http.Request, body []byte) bool {

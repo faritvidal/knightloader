@@ -3968,7 +3968,7 @@ export const hi: Dict = {
   'conflict.unknown': 'अभी पता नहीं',
   'conflict.keepThis': 'इसे रखें',
   'conflict.keepExisting': 'फ़ोल्डर वाली फ़ाइल रखें और यह डाउनलोड छोड़ दें',
-  'conflict.keepNew': 'फ़ोल्डर वाली फ़ाइल मिटाएँ और यह डाउनलोड करें',
+  'conflict.keepNew': 'फ़ोल्डर वाली फ़ाइल कूड़ेदान में डालें और यह डाउनलोड करें',
   'conflict.bothHint': 'अगर आप दोनों रखते हैं, तो नया डाउनलोड {name} नाम से सहेजा जाता है।',
   'conflict.needSub': 'चुनें कि कौन-सी रखनी है।',
   'failure.dataFolder.line': '{path} KnightLoader के डेटा फ़ोल्डर में है, और डाउनलोड वहाँ नहीं जा सकते।',

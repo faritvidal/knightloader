@@ -3970,7 +3970,7 @@ export const no: Dict = {
   'conflict.unknown': 'Ikke kjent ennå',
   'conflict.keepThis': 'Behold denne',
   'conflict.keepExisting': 'Behold fila i mappen og hopp over denne nedlastingen',
-  'conflict.keepNew': 'Slett fila i mappen og last ned denne',
+  'conflict.keepNew': 'Flytt fila i mappen til papirkurven og last ned denne',
   'conflict.bothHint': 'Hvis du beholder begge, lagres den nye nedlastingen som {name}.',
   'conflict.needSub': 'Velg hvilken du vil beholde.',
   'failure.dataFolder.line': '{path} ligger i datamappen til KnightLoader, og nedlastinger får ikke havne der.',

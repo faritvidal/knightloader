@@ -3968,7 +3968,7 @@ export const bg: Dict = {
   'conflict.unknown': 'Още не е известен',
   'conflict.keepThis': 'Запази този',
   'conflict.keepExisting': 'Запази файла в папката и пропусни това изтегляне',
-  'conflict.keepNew': 'Изтрий файла в папката и изтегли този',
+  'conflict.keepNew': 'Премести файла в папката в кошчето и изтегли този',
   'conflict.bothHint': 'Ако запазиш и двата, новото изтегляне се записва като {name}.',
   'conflict.needSub': 'Избери кой да запазиш.',
   'failure.dataFolder.line': '{path} е в папката с данните на KnightLoader, а там не бива да отиват изтегляния.',

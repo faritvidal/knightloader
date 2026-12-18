@@ -3963,7 +3963,7 @@ export const is: Dict = {
   'conflict.unknown': 'Ekki vitað enn',
   'conflict.keepThis': 'Halda þessari',
   'conflict.keepExisting': 'Halda skránni í möppunni og sleppa þessu niðurhali',
-  'conflict.keepNew': 'Eyða skránni í möppunni og sækja þessa',
+  'conflict.keepNew': 'Færa skrána í möppunni í ruslið og sækja þessa',
   'conflict.bothHint': 'Ef þú heldur báðum er nýja niðurhalið vistað sem {name}.',
   'conflict.needSub': 'Veldu hvorri þú heldur.',
   'failure.dataFolder.line': '{path} er í gagnamöppu KnightLoader og niðurhal má ekki fara þangað.',

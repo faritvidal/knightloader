@@ -3981,7 +3981,7 @@ export const hr: Dict = {
   'conflict.unknown': 'Još nepoznato',
   'conflict.keepThis': 'Zadrži ovu',
   'conflict.keepExisting': 'Zadrži datoteku u mapi i preskoči ovo preuzimanje',
-  'conflict.keepNew': 'Izbriši datoteku u mapi i preuzmi ovu',
+  'conflict.keepNew': 'Premjesti datoteku iz mape u smeće i preuzmi ovu',
   'conflict.bothHint': 'Ako zadržiš obje, novo preuzimanje sprema se kao {name}.',
   'conflict.needSub': 'Odaberi koju zadržavaš.',
   'failure.dataFolder.line': '{path} je u mapi s podacima KnightLoadera, a preuzimanja ne smiju ići onamo.',

@@ -3965,7 +3965,7 @@ export const ja: Dict = {
   'conflict.unknown': 'まだ不明',
   'conflict.keepThis': 'こちらを残す',
   'conflict.keepExisting': 'フォルダーのファイルを残し、このダウンロードをスキップします',
-  'conflict.keepNew': 'フォルダーのファイルを削除し、こちらをダウンロードします',
+  'conflict.keepNew': 'フォルダーのファイルをごみ箱へ移動し、こちらをダウンロードします',
   'conflict.bothHint': '両方残すと、新しいダウンロードは {name} として保存されます。',
   'conflict.needSub': 'どちらを残すか選んでください。',
   'failure.dataFolder.line': '{path} は KnightLoader のデータフォルダーの中にあり、ダウンロードはそこに置けません。',

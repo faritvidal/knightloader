@@ -3952,7 +3952,7 @@ export const pl: Dict = {
   'conflict.unknown': 'Jeszcze nieznany',
   'conflict.keepThis': 'Zachowaj ten',
   'conflict.keepExisting': 'Zachowaj plik z folderu i pomiń to pobranie',
-  'conflict.keepNew': 'Usuń plik z folderu i pobierz ten',
+  'conflict.keepNew': 'Przenieś plik z folderu do kosza i pobierz ten',
   'conflict.bothHint': 'Jeśli zachowasz oba, nowe pobranie zostanie zapisane jako {name}.',
   'conflict.needSub': 'Wybierz, który zachować.',
   'failure.dataFolder.line': '{path} leży w folderze danych KnightLoadera, a pobierane pliki nie mogą tam trafiać.',

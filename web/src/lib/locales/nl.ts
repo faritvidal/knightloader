@@ -3950,7 +3950,7 @@ export const nl: Dict = {
   'conflict.unknown': 'Nog niet bekend',
   'conflict.keepThis': 'Deze houden',
   'conflict.keepExisting': 'Het bestand in de map houden en deze download overslaan',
-  'conflict.keepNew': 'Het bestand in de map verwijderen en deze downloaden',
+  'conflict.keepNew': 'Het bestand in de map naar de prullenbak verplaatsen en deze downloaden',
   'conflict.bothHint': 'Als je allebei houdt, wordt de nieuwe download opgeslagen als {name}.',
   'conflict.needSub': 'Kies welke je houdt.',
   'failure.dataFolder.line': '{path} staat in de datamap van KnightLoader, en daar mogen geen downloads heen.',

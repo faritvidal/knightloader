@@ -3967,7 +3967,7 @@ export const vi: Dict = {
   'conflict.unknown': 'Chưa biết',
   'conflict.keepThis': 'Giữ cái này',
   'conflict.keepExisting': 'Giữ tệp trong thư mục và bỏ qua lượt tải này',
-  'conflict.keepNew': 'Xóa tệp trong thư mục và tải cái này',
+  'conflict.keepNew': 'Chuyển tệp trong thư mục vào thùng rác và tải cái này',
   'conflict.bothHint': 'Nếu bạn giữ cả hai, lượt tải mới được lưu thành {name}.',
   'conflict.needSub': 'Chọn cái muốn giữ.',
   'failure.dataFolder.line': '{path} nằm trong thư mục dữ liệu của KnightLoader, và các lượt tải không được đặt ở đó.',

@@ -3952,7 +3952,7 @@ export const zh: Dict = {
   'conflict.unknown': '尚不清楚',
   'conflict.keepThis': '保留这个',
   'conflict.keepExisting': '保留文件夹里的文件并跳过这个下载',
-  'conflict.keepNew': '删除文件夹里的文件并下载这个',
+  'conflict.keepNew': '将文件夹里的文件移入回收站并下载这个',
   'conflict.bothHint': '如果两个都留，新下载会保存为 {name}。',
   'conflict.needSub': '选择要保留哪一个。',
   'failure.dataFolder.line': '{path} 位于 KnightLoader 的数据文件夹里，下载不能放在那里。',

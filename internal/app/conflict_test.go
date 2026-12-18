@@ -9,6 +9,7 @@ import (
 
 	"github.com/junkerderprovinz/knightloader/internal/collide"
 	"github.com/junkerderprovinz/knightloader/internal/core"
+	"github.com/junkerderprovinz/knightloader/internal/extract"
 	"github.com/junkerderprovinz/knightloader/internal/settings"
 )
 
@@ -79,7 +80,7 @@ func TestAskStartsADownloadWithNothingInItsWay(t *testing.T) {
 	}
 }
 
-func TestKeepingTheExistingFileSettlesTheDownloadAsSkipped(t *testing.T) {
+func TestKeepingTheExistingFileFinishesTheDownloadWithoutWriting(t *testing.T) {
 	t.Parallel()
 	a, stub, dir := delegated(t, collide.Ask)
 	dispatchOne(a, "c4", "https://elsewhere.example/clash.bin")
@@ -90,8 +91,11 @@ func TestKeepingTheExistingFileSettlesTheDownloadAsSkipped(t *testing.T) {
 	expectNone(t, stub.got)
 
 	got := waitingOn(a, "c4")
-	if got.Status != core.StatusError || got.ErrorCode != core.CodeFileExists {
-		t.Fatalf("status %q, code %q; want it settled with %q", got.Status, got.ErrorCode, core.CodeFileExists)
+	if got.Status != core.StatusDone || got.ErrorCode != "" || got.Error != "" {
+		t.Fatalf("status %q, code %q, error %q; want it done, since keeping the file was a choice", got.Status, got.ErrorCode, got.Error)
+	}
+	if size := int64(len("already here")); got.Size != size || got.Loaded != size {
+		t.Errorf("size %d, loaded %d; want both %d, the file that was kept", got.Size, got.Loaded, size)
 	}
 	if got.Waiting != core.WaitingNone || got.Conflict != nil {
 		t.Errorf("waiting %q, conflict %+v; the question is answered", got.Waiting, got.Conflict)
@@ -99,9 +103,16 @@ func TestKeepingTheExistingFileSettlesTheDownloadAsSkipped(t *testing.T) {
 	if b, err := os.ReadFile(filepath.Join(dir, "clash.bin")); err != nil || string(b) != "already here" {
 		t.Errorf("the file that was kept reads %q, %v", b, err)
 	}
+
+	// The file was there before the download, so removing the row with its
+	// files leaves it.
+	a.Remove("c4", true)
+	if _, err := os.Stat(filepath.Join(dir, "clash.bin")); err != nil {
+		t.Errorf("removing the download took the kept file: %v", err)
+	}
 }
 
-func TestKeepingTheNewDownloadRemovesTheFileAndStarts(t *testing.T) {
+func TestKeepingTheNewDownloadTrashesTheFileAndStarts(t *testing.T) {
 	t.Parallel()
 	a, stub, dir := delegated(t, collide.Ask)
 	dispatchOne(a, "c5", "https://elsewhere.example/clash.bin")
@@ -113,6 +124,9 @@ func TestKeepingTheNewDownloadRemovesTheFileAndStarts(t *testing.T) {
 
 	if _, err := os.Stat(filepath.Join(dir, "clash.bin")); !errors.Is(err, os.ErrNotExist) {
 		t.Errorf("the replaced file is still there: %v", err)
+	}
+	if b, err := os.ReadFile(filepath.Join(dir, extract.TrashName, "clash.bin")); err != nil || string(b) != "already here" {
+		t.Errorf("the replaced file in the trash reads %q, %v", b, err)
 	}
 	if got := waitingOn(a, "c5"); got.Collision != string(collide.Overwrite) {
 		t.Errorf("collision = %q, want the engine told to overwrite", got.Collision)

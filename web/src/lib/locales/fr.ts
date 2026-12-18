@@ -3955,7 +3955,7 @@ export const fr: Dict = {
   'conflict.unknown': 'Pas encore connue',
   'conflict.keepThis': 'Garder celui-ci',
   'conflict.keepExisting': 'Garder le fichier du dossier et ignorer ce téléchargement',
-  'conflict.keepNew': 'Supprimer le fichier du dossier et télécharger celui-ci',
+  'conflict.keepNew': 'Mettre le fichier du dossier à la corbeille et télécharger celui-ci',
   'conflict.bothHint': 'Si vous gardez les deux, le nouveau téléchargement est enregistré sous {name}.',
   'conflict.needSub': 'Choisissez celui à garder.',
   'failure.dataFolder.line': '{path} se trouve dans le dossier de données de KnightLoader, et les téléchargements ne doivent pas y aller.',

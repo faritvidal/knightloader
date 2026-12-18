@@ -3962,7 +3962,7 @@ export const eu: Dict = {
   'conflict.unknown': 'Oraindik ez da ezagutzen',
   'conflict.keepThis': 'Gorde hau',
   'conflict.keepExisting': 'Gorde karpetako fitxategia eta saltatu deskarga hau',
-  'conflict.keepNew': 'Ezabatu karpetako fitxategia eta deskargatu hau',
+  'conflict.keepNew': 'Eraman karpetako fitxategia zakarrontzira eta deskargatu hau',
   'conflict.bothHint': 'Biak gordetzen badituzu, deskarga berria {name} izenarekin gordeko da.',
   'conflict.needSub': 'Aukeratu zein gorde.',
   'failure.dataFolder.line': '{path} KnightLoader-en datuen karpetan dago, eta deskargak ezin dira hara joan.',

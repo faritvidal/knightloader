@@ -3977,7 +3977,7 @@ export const sk: Dict = {
   'conflict.unknown': 'Zatiaľ neznáma',
   'conflict.keepThis': 'Nechať tento',
   'conflict.keepExisting': 'Nechať súbor v priečinku a toto sťahovanie preskočiť',
-  'conflict.keepNew': 'Zmazať súbor v priečinku a stiahnuť tento',
+  'conflict.keepNew': 'Presunúť súbor v priečinku do koša a stiahnuť tento',
   'conflict.bothHint': 'Ak necháš oba, nové sťahovanie sa uloží ako {name}.',
   'conflict.needSub': 'Vyber, ktorý chceš nechať.',
   'failure.dataFolder.line': '{path} je v dátovom priečinku KnightLoadera a sťahovanie tam nesmie.',

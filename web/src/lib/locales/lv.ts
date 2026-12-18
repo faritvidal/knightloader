@@ -3958,7 +3958,7 @@ export const lv: Dict = {
   'conflict.unknown': 'Vēl nav zināms',
   'conflict.keepThis': 'Paturēt šo',
   'conflict.keepExisting': 'Paturēt mapē esošo failu un izlaist šo lejupielādi',
-  'conflict.keepNew': 'Dzēst mapē esošo failu un lejupielādēt šo',
+  'conflict.keepNew': 'Pārvietot mapē esošo failu uz atkritni un lejupielādēt šo',
   'conflict.bothHint': 'Ja paturēsi abus, jaunā lejupielāde tiks saglabāta kā {name}.',
   'conflict.needSub': 'Izvēlies, kuru paturēt.',
   'failure.dataFolder.line': '{path} atrodas KnightLoader datu mapē, un lejupielādes tur nedrīkst nonākt.',

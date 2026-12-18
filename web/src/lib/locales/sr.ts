@@ -3981,7 +3981,7 @@ export const sr: Dict = {
   'conflict.unknown': 'Још непознато',
   'conflict.keepThis': 'Задржи ову',
   'conflict.keepExisting': 'Задржи датотеку у фасцикли и прескочи ово преузимање',
-  'conflict.keepNew': 'Обриши датотеку у фасцикли и преузми ову',
+  'conflict.keepNew': 'Премести датотеку из фасцикле у смеће и преузми ову',
   'conflict.bothHint': 'Ако задржиш обе, ново преузимање се чува као {name}.',
   'conflict.needSub': 'Изабери коју задржаваш.',
   'failure.dataFolder.line': '{path} је у фасцикли са подацима KnightLoader-а, а преузимања тамо не смеју.',

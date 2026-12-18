@@ -3968,7 +3968,7 @@ export const fi: Dict = {
   'conflict.unknown': 'Ei vielä tiedossa',
   'conflict.keepThis': 'Säilytä tämä',
   'conflict.keepExisting': 'Säilytä kansiossa oleva tiedosto ja ohita tämä lataus',
-  'conflict.keepNew': 'Poista kansiossa oleva tiedosto ja lataa tämä',
+  'conflict.keepNew': 'Siirrä kansiossa oleva tiedosto roskakoriin ja lataa tämä',
   'conflict.bothHint': 'Jos säilytät molemmat, uusi lataus tallennetaan nimellä {name}.',
   'conflict.needSub': 'Valitse, kumman säilytät.',
   'failure.dataFolder.line': '{path} on KnightLoaderin datakansiossa, eikä latauksia saa viedä sinne.',

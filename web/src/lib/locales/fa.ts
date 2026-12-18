@@ -3956,7 +3956,7 @@ export const fa: Dict = {
   'conflict.unknown': 'هنوز معلوم نیست',
   'conflict.keepThis': 'همین را نگه دار',
   'conflict.keepExisting': 'فایل داخل پوشه را نگه دار و از این دانلود بگذر',
-  'conflict.keepNew': 'فایل داخل پوشه را پاک کن و این یکی را دانلود کن',
+  'conflict.keepNew': 'فایل داخل پوشه را به زباله‌دان ببر و این یکی را دانلود کن',
   'conflict.bothHint': 'اگر هر دو را نگه داری، دانلود تازه با نام {name} ذخیره می‌شود.',
   'conflict.needSub': 'انتخاب کن کدام را نگه داری.',
   'failure.dataFolder.line': '{path} داخل پوشهٔ دادهٔ KnightLoader است و دانلودها نباید آن‌جا بروند.',

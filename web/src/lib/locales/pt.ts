@@ -3956,7 +3956,7 @@ export const pt: Dict = {
   'conflict.unknown': 'Ainda desconhecido',
   'conflict.keepThis': 'Manter este',
   'conflict.keepExisting': 'Manter o ficheiro da pasta e ignorar esta transferência',
-  'conflict.keepNew': 'Apagar o ficheiro da pasta e transferir este',
+  'conflict.keepNew': 'Mover o ficheiro da pasta para o lixo e transferir este',
   'conflict.bothHint': 'Se mantiveres ambos, a nova transferência é guardada como {name}.',
   'conflict.needSub': 'Escolhe qual manter.',
   'failure.dataFolder.line': '{path} está na pasta de dados do KnightLoader, e as transferências não podem ir para lá.',

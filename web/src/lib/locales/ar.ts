@@ -3966,7 +3966,7 @@ export const ar: Dict = {
   'conflict.unknown': 'غير معروف بعد',
   'conflict.keepThis': 'الإبقاء على هذا',
   'conflict.keepExisting': 'أبقِ الملف الموجود في المجلد وتخطَّ هذا التنزيل',
-  'conflict.keepNew': 'احذف الملف الموجود في المجلد ونزّل هذا',
+  'conflict.keepNew': 'انقل الملف الموجود في المجلد إلى السلة ونزّل هذا',
   'conflict.bothHint': 'إن أبقيت الاثنين، يُحفظ التنزيل الجديد باسم {name}.',
   'conflict.needSub': 'اختر أيهما تُبقي.',
   'failure.dataFolder.line': '{path} داخل مجلد بيانات KnightLoader، ولا يجوز أن تذهب التنزيلات إليه.',

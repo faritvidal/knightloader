@@ -11,6 +11,7 @@ import (
 
 	"github.com/junkerderprovinz/knightloader/internal/collide"
 	"github.com/junkerderprovinz/knightloader/internal/core"
+	"github.com/junkerderprovinz/knightloader/internal/extract"
 	"github.com/junkerderprovinz/knightloader/internal/settings"
 )
 
@@ -99,9 +100,9 @@ func (a *App) askAgainLocked(t *core.Task) bool {
 }
 
 // ResolveConflict answers a download waiting on a file in its way. Keeping
-// the existing file settles the download as skip does, keeping the new one
-// deletes the file and starts the download, and keeping both writes the
-// download under the next free numbered name.
+// the existing file finishes the download with that file and writes nothing,
+// keeping the new one moves the file to the trash and starts the download, and
+// keeping both writes the download under the next free numbered name.
 func (a *App) ResolveConflict(id, keep string) error {
 	if keep != KeepExisting && keep != KeepNew && keep != KeepBoth {
 		return ErrUnknownAnswer
@@ -120,18 +121,24 @@ func (a *App) ResolveConflict(id, keep string) error {
 	}
 	switch keep {
 	case KeepExisting:
+		// Finished the way a reclaimed download is, without extraction or
+		// scripts, since nothing was fetched. File stays empty: the file was
+		// there before the download, and removing the row with its files must
+		// not take it.
 		a.dequeueLocked(id)
-		t.Status = core.StatusError
+		t.Status = core.StatusDone
+		t.Size, t.Loaded, t.Speed = shown.Size, shown.Size, 0
 		t.ClearFailure()
-		t.SetError("not downloaded: "+shown.Path+" already exists", core.CodeFileExists,
-			map[string]string{"file": filepath.Base(shown.Path)})
 		t.Waiting, t.Conflict = core.WaitingNone, nil
+		t.Retries, t.NextTry, t.MaxTries = 0, time.Time{}, 0
+		t.ChangedAt = time.Now()
+		a.forgetLinkLocked(t)
 	case KeepNew:
-		// Deleted here rather than left to the overwrite policy, which only
-		// the engine honours: JDownloader and yt-dlp name their own files.
-		if err := os.Remove(shown.Path); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		// Moved here rather than left to the overwrite policy, which only the
+		// engine honours: JDownloader and yt-dlp name their own files.
+		if err := extract.Trash(shown.Path, a.trashRootFor(t)); err != nil {
 			a.mu.Unlock()
-			return fmt.Errorf("could not remove %s: %w", shown.Path, err)
+			return fmt.Errorf("could not move %s to the trash: %w", shown.Path, err)
 		}
 		t.Collision = string(collide.Overwrite)
 	case KeepBoth:

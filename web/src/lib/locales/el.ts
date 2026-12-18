@@ -3967,7 +3967,7 @@ export const el: Dict = {
   'conflict.unknown': 'Άγνωστο ακόμα',
   'conflict.keepThis': 'Κράτα αυτό',
   'conflict.keepExisting': 'Κράτα το αρχείο του φακέλου και παράλειψε αυτή τη λήψη',
-  'conflict.keepNew': 'Διάγραψε το αρχείο του φακέλου και κατέβασε αυτό',
+  'conflict.keepNew': 'Μετακίνησε το αρχείο του φακέλου στον κάδο και κατέβασε αυτό',
   'conflict.bothHint': 'Αν κρατήσεις και τα δύο, η νέα λήψη αποθηκεύεται ως {name}.',
   'conflict.needSub': 'Διάλεξε ποιο θα κρατήσεις.',
   'failure.dataFolder.line': 'Το {path} βρίσκεται στον φάκελο δεδομένων του KnightLoader, και εκεί δεν επιτρέπεται να πηγαίνουν λήψεις.',

@@ -3083,7 +3083,7 @@ export const de: Dict = {
   'conflict.unknown': 'Noch nicht bekannt',
   'conflict.keepThis': 'Diese behalten',
   'conflict.keepExisting': 'Die Datei im Ordner behalten und diesen Download überspringen',
-  'conflict.keepNew': 'Die Datei im Ordner löschen und diesen Download laden',
+  'conflict.keepNew': 'Die Datei im Ordner in den Papierkorb legen und diesen Download laden',
   'conflict.bothHint': 'Wenn du beide behältst, wird der neue Download als {name} gespeichert.',
   'conflict.needSub': 'Wähl, welche du behalten willst.',
   'failure.dataFolder.line': '{path} liegt im Datenordner von KnightLoader, und dort dürfen keine Downloads hin.',

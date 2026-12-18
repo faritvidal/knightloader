@@ -3967,7 +3967,7 @@ export const sv: Dict = {
   'conflict.unknown': 'Inte känt än',
   'conflict.keepThis': 'Behåll den här',
   'conflict.keepExisting': 'Behåll filen i mappen och hoppa över den här nedladdningen',
-  'conflict.keepNew': 'Radera filen i mappen och ladda ner den här',
+  'conflict.keepNew': 'Flytta filen i mappen till papperskorgen och ladda ner den här',
   'conflict.bothHint': 'Om du behåller båda sparas den nya nedladdningen som {name}.',
   'conflict.needSub': 'Välj vilken du behåller.',
   'failure.dataFolder.line': '{path} ligger i KnightLoaders datamapp, och nedladdningar får inte hamna där.',

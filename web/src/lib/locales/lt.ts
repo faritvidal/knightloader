@@ -3968,7 +3968,7 @@ export const lt: Dict = {
   'conflict.unknown': 'Dar nežinoma',
   'conflict.keepThis': 'Palikti šį',
   'conflict.keepExisting': 'Palikti aplanke esantį failą ir praleisti šį atsisiuntimą',
-  'conflict.keepNew': 'Ištrinti aplanke esantį failą ir atsisiųsti šį',
+  'conflict.keepNew': 'Perkelti aplanke esantį failą į šiukšlinę ir atsisiųsti šį',
   'conflict.bothHint': 'Jei paliksi abu, naujas atsisiuntimas bus įrašytas kaip {name}.',
   'conflict.needSub': 'Pasirink, kurį palikti.',
   'failure.dataFolder.line': '{path} yra KnightLoader duomenų aplanke, o atsisiuntimai ten negali patekti.',

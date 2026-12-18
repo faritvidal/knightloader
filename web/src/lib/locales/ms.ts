@@ -3966,7 +3966,7 @@ export const ms: Dict = {
   'conflict.unknown': 'Belum diketahui',
   'conflict.keepThis': 'Simpan yang ini',
   'conflict.keepExisting': 'Simpan fail dalam folder dan langkau muat turun ini',
-  'conflict.keepNew': 'Padam fail dalam folder dan muat turun yang ini',
+  'conflict.keepNew': 'Pindah fail dalam folder ke tong sampah dan muat turun yang ini',
   'conflict.bothHint': 'Jika anda menyimpan kedua-duanya, muat turun baharu disimpan sebagai {name}.',
   'conflict.needSub': 'Pilih yang mana hendak disimpan.',
   'failure.dataFolder.line': '{path} berada dalam folder data KnightLoader, dan muat turun tidak boleh pergi ke situ.',

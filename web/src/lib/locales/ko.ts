@@ -3956,7 +3956,7 @@ export const ko: Dict = {
   'conflict.unknown': '아직 모름',
   'conflict.keepThis': '이것 두기',
   'conflict.keepExisting': '폴더의 파일을 두고 이 다운로드는 건너뜁니다',
-  'conflict.keepNew': '폴더의 파일을 지우고 이것을 다운로드합니다',
+  'conflict.keepNew': '폴더의 파일을 휴지통으로 옮기고 이것을 다운로드합니다',
   'conflict.bothHint': '둘 다 두면 새 다운로드는 {name}(으)로 저장됩니다.',
   'conflict.needSub': '어느 것을 둘지 고르세요.',
   'failure.dataFolder.line': '{path}은(는) KnightLoader 데이터 폴더 안에 있으며, 다운로드는 그곳에 둘 수 없습니다.',

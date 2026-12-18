@@ -3966,7 +3966,7 @@ export const sl: Dict = {
   'conflict.unknown': 'Še neznano',
   'conflict.keepThis': 'Obdrži to',
   'conflict.keepExisting': 'Obdrži datoteko v mapi in preskoči ta prenos',
-  'conflict.keepNew': 'Izbriši datoteko v mapi in prenesi to',
+  'conflict.keepNew': 'Premakni datoteko iz mape v koš in prenesi to',
   'conflict.bothHint': 'Če obdržiš obe, se nov prenos shrani kot {name}.',
   'conflict.needSub': 'Izberi, katero obdržiš.',
   'failure.dataFolder.line': '{path} je v mapi s podatki KnightLoaderja, prenosi pa tja ne smejo.',

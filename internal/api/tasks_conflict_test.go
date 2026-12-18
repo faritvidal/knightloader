@@ -55,8 +55,8 @@ func TestTheConflictRouteKeepsTheExistingFile(t *testing.T) {
 		t.Fatalf("answered %d (%s), want 204", code, body)
 	}
 	for _, task := range tasksNow(t, base) {
-		if task.ID == id && (task.Status != core.StatusError || task.ErrorCode != core.CodeFileExists) {
-			t.Fatalf("status %q, code %q; want the download settled as skipped", task.Status, task.ErrorCode)
+		if task.ID == id && (task.Status != core.StatusDone || task.ErrorCode != "") {
+			t.Fatalf("status %q, code %q; want the download done with the file that was there", task.Status, task.ErrorCode)
 		}
 	}
 

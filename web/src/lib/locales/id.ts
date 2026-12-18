@@ -3967,7 +3967,7 @@ export const id: Dict = {
   'conflict.unknown': 'Belum diketahui',
   'conflict.keepThis': 'Simpan yang ini',
   'conflict.keepExisting': 'Simpan berkas di folder dan lewati unduhan ini',
-  'conflict.keepNew': 'Hapus berkas di folder dan unduh yang ini',
+  'conflict.keepNew': 'Pindahkan berkas di folder ke tempat sampah dan unduh yang ini',
   'conflict.bothHint': 'Jika kamu menyimpan keduanya, unduhan baru disimpan sebagai {name}.',
   'conflict.needSub': 'Pilih mana yang disimpan.',
   'failure.dataFolder.line': '{path} ada di folder data KnightLoader, dan unduhan tidak boleh ke sana.',
