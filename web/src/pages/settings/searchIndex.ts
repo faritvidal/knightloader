@@ -447,12 +447,13 @@ export const SETTINGS_INDEX: Record<string, SettingsCard[]> = {
         'settings.modules.reason.captchaNoJD',
       ],
     },
-    // The fields are in the window a server row opens, so they lead to the card.
+    // The fields are in the windows the tiles open, so they lead to the card.
     {
-      title: 'accounts.usenet.title',
-      hint: 'accounts.usenet.hint',
+      title: 'accounts.newAccount',
       rows: [],
       also: [
+        'accounts.accountLabel',
+        'accounts.server.hostField',
         'accounts.usenet.host',
         'accounts.usenet.port',
         'accounts.usenet.tls',
@@ -465,6 +466,15 @@ export const SETTINGS_INDEX: Record<string, SettingsCard[]> = {
         'accounts.usenet.test',
       ],
       body: [
+        'accounts.debrid.hint',
+        'accounts.captcha.hint',
+        'accounts.captcha.jd',
+        'accounts.server.hint',
+        'accounts.server.hostHint',
+        'accounts.accountLabelHint',
+        'accounts.keyLabel',
+        'accounts.keyHint',
+        'accounts.usenet.hint',
         'accounts.usenet.hostHint',
         'accounts.usenet.portHint',
         'accounts.usenet.tlsHint',
@@ -474,6 +484,12 @@ export const SETTINGS_INDEX: Record<string, SettingsCard[]> = {
         'accounts.usenet.retentionHint',
         'accounts.usenet.optionalHint',
       ],
+    },
+    {
+      title: 'accounts.routing.priorityTitle',
+      hint: 'accounts.routing.orderHint',
+      rows: [],
+      body: ['accounts.routing.orderHintTorrents', 'accounts.routing.priorityIntro', 'accounts.routing.priorityAutoHint'],
     },
   ],
 

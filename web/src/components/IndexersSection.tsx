@@ -1,8 +1,9 @@
-// The accounts page's card for the Newznab indexers the link collector
-// searches. An indexer is a settings row plus an API key sealed on the
-// instance (internal/api/routes_indexers.go), edited through its own routes
-// like the Usenet servers beside it.
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+// The Newznab indexers the link collector searches, on the accounts page. An
+// indexer is a settings row plus an API key sealed on the instance
+// (internal/api/routes_indexers.go), edited through its own routes like the
+// Usenet servers. useIndexers holds the indexers and the window open over
+// them, so the rows can stand in the page's one list of accounts.
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   REDACTED_HEADER,
   type UsenetIndexerRow,
@@ -16,35 +17,40 @@ import { useT } from '../lib/i18n';
 import { useToast } from '../lib/toast';
 import { message } from '../lib/intake';
 import { IconCheck, IconClose, IconSave, IconTrash } from '../lib/icons';
-import { ConnectionList, ServiceConnection, switchAction } from './AccountConnection';
+import { ADD_HUE, LIST_HUE, ServiceConnection, placeLine, switchAction } from './AccountConnection';
 import type { ConnectionTest } from './ConnectionRow';
 import { TestButton } from './TestButton';
-import { Button, EmptyState, ErrorCard, LabelBadge, Modal, PasswordInput, SectionTitle, TextInput, type ButtonVerdict } from './ui';
+import { Button, ErrorCard, LabelBadge, Modal, PasswordInput, TextInput, type ButtonVerdict } from './ui';
 import { SettingRow } from '../pages/settings/controls';
-import { AccountSwitches } from './AccountSwitches';
 
 type Checked = { ok: boolean; detail: string };
 
 const BLANK: UsenetIndexerSave = { id: '', name: '', url: '', enabled: true, apiKey: '' };
 
-export function IndexersSection({
-  hue,
-  add,
-  adding,
-  onAddClose,
-}: {
-  hue: number;
-  /** The Add button at the end of the card's heading. */
-  add: ReactNode;
-  adding: boolean;
-  onAddClose: () => void;
-}) {
+/** The window open over the indexers. */
+export type IndexerWindow = { kind: 'add' } | { kind: 'edit'; indexer: UsenetIndexerSave } | { kind: 'remove'; indexer: UsenetIndexerRow };
+
+export interface Indexers {
+  rows: UsenetIndexerRow[] | null;
+  failed: boolean;
+  checked: Record<string, Checked>;
+  testing: ReadonlySet<string>;
+  open: IndexerWindow | null;
+  setOpen: (open: IndexerWindow | null) => void;
+  load: () => Promise<void>;
+  toggle: (row: UsenetIndexerRow, enabled: boolean) => Promise<void>;
+  toggleAll: (enabled: boolean) => Promise<void>;
+  test: (row: UsenetIndexerRow) => Promise<void>;
+  save: (indexer: UsenetIndexerSave) => Promise<void>;
+  remove: (row: UsenetIndexerRow) => Promise<void>;
+}
+
+export function useIndexers(): Indexers {
   const { t } = useT();
   const { toast } = useToast();
   const [rows, setRows] = useState<UsenetIndexerRow[] | null>(null);
   const [failed, setFailed] = useState(false);
-  const [editing, setEditing] = useState<UsenetIndexerSave | null>(null);
-  const [confirming, setConfirming] = useState<UsenetIndexerRow | null>(null);
+  const [open, setOpen] = useState<IndexerWindow | null>(null);
   const [checked, setChecked] = useState<Record<string, Checked>>({});
   const [testing, setTesting] = useState<ReadonlySet<string>>(new Set());
 
@@ -61,7 +67,7 @@ export function IndexersSection({
     void load();
   }, [load]);
 
-  async function onToggle(r: UsenetIndexerRow, enabled: boolean) {
+  async function toggle(r: UsenetIndexerRow, enabled: boolean) {
     setRows((cur) => cur?.map((x) => (x.id === r.id ? { ...x, enabled } : x)) ?? cur);
     try {
       setRows(await saveIndexer({ ...asSave(r), enabled }));
@@ -71,11 +77,11 @@ export function IndexersSection({
     }
   }
 
-  async function onAll(enabled: boolean) {
-    for (const r of rows ?? []) if (r.enabled !== enabled) await onToggle(r, enabled);
+  async function toggleAll(enabled: boolean) {
+    for (const r of rows ?? []) if (r.enabled !== enabled) await toggle(r, enabled);
   }
 
-  async function onTest(r: UsenetIndexerRow) {
+  async function test(r: UsenetIndexerRow) {
     setTesting((s) => new Set(s).add(r.id));
     try {
       const res = await testIndexer(asSave(r));
@@ -91,8 +97,17 @@ export function IndexersSection({
     }
   }
 
-  async function doRemove(r: UsenetIndexerRow) {
-    setConfirming(null);
+  async function save(x: UsenetIndexerSave) {
+    setRows(await saveIndexer(x));
+    setChecked((c) => {
+      const next = { ...c };
+      delete next[x.id];
+      return next;
+    });
+  }
+
+  async function remove(r: UsenetIndexerRow) {
+    setOpen(null);
     try {
       await deleteIndexer(r.id);
       toast(t('accounts.removed'), 'info');
@@ -102,92 +117,63 @@ export function IndexersSection({
     }
   }
 
-  const form = editing ?? (adding ? BLANK : null);
+  return { rows, failed, checked, testing, open, setOpen, load, toggle, toggleAll, test, save, remove };
+}
 
-  return (
-    <>
-      <SectionTitle
-        hint={t('indexers.hint')}
-        right={
-          <span className="flex items-center gap-2">
-            <AccountSwitches
-              hue={hue}
-              accounts={(rows ?? []).map((r) => ({
-                key: r.id,
-                label: r.name,
-                iconHost: hostOf(r.url),
-                enabled: r.enabled,
-                onToggle: (v) => void onToggle(r, v),
-              }))}
-              onAll={(v) => void onAll(v)}
-            />
-            {add}
-          </span>
+/** IndexerRows is the indexers as rows of the page's list, or a way to load them again. */
+export function IndexerRows({ data }: { data: Indexers }) {
+  const { t } = useT();
+  if (data.rows === null) {
+    return data.failed ? (
+      <ErrorCard nested message={t('common.loadFailed')} retry={() => void data.load()} retryLabel={t('common.retry')} />
+    ) : null;
+  }
+  return data.rows.map((r) => (
+    <IndexerConnection
+      key={r.id}
+      row={r}
+      checked={data.checked[r.id]}
+      busy={data.testing.has(r.id)}
+      onTest={() => void data.test(r)}
+      onToggle={(v) => void data.toggle(r, v)}
+      onEdit={() => data.setOpen({ kind: 'edit', indexer: asSave(r) })}
+      onRemove={() => data.setOpen({ kind: 'remove', indexer: r })}
+    />
+  ));
+}
+
+/** IndexerWindows is the window open over the indexers, if any. */
+export function IndexerWindows({ data }: { data: Indexers }) {
+  const { t } = useT();
+  const { open, setOpen } = data;
+  if (!open) return null;
+  if (open.kind === 'remove') {
+    return (
+      <Modal
+        title={t('accounts.remove')}
+        hue={LIST_HUE}
+        onClose={() => setOpen(null)}
+        footer={
+          <>
+            <span className="flex-1" />
+            <Button kind="secondary" labelled icon={<IconClose />} title={t('common.cancel')} onClick={() => setOpen(null)} />
+            <Button kind="secondary" icon={<IconTrash width={16} height={16} />} onClick={() => void data.remove(open.indexer)}>
+              {t('accounts.remove')}
+            </Button>
+          </>
         }
       >
-        {t('indexers.title')}
-      </SectionTitle>
-      {rows === null && failed ? (
-        <ErrorCard nested message={t('common.loadFailed')} retry={() => void load()} retryLabel={t('common.retry')} />
-      ) : rows === null ? (
-        <p className="text-sm text-stone-textMuted">{t('common.loading')}</p>
-      ) : rows.length === 0 ? (
-        <EmptyState art="search" nested title={t('indexers.empty')} />
-      ) : (
-        <ConnectionList label={t('indexers.title')}>
-          {rows.map((r) => (
-            <IndexerConnection
-              key={r.id}
-              row={r}
-              checked={checked[r.id]}
-              busy={testing.has(r.id)}
-              onTest={() => void onTest(r)}
-              onToggle={(v) => void onToggle(r, v)}
-              onEdit={() => setEditing(asSave(r))}
-              onRemove={() => setConfirming(r)}
-            />
-          ))}
-        </ConnectionList>
-      )}
-
-      {form && (
-        <IndexerDialog
-          hue={hue}
-          initial={form}
-          onClose={() => {
-            setEditing(null);
-            onAddClose();
-          }}
-          onSave={async (x) => {
-            setRows(await saveIndexer(x));
-            setChecked((c) => {
-              const next = { ...c };
-              delete next[x.id];
-              return next;
-            });
-          }}
-        />
-      )}
-
-      {confirming && (
-        <Modal
-          title={t('accounts.remove')}
-          hue={hue}
-          onClose={() => setConfirming(null)}
-          footer={
-            <>
-              <span className="flex-1" />
-              <Button kind="secondary" labelled icon={<IconClose />} title={t('common.cancel')} onClick={() => setConfirming(null)} />
-              <Button kind="secondary" icon={<IconTrash width={16} height={16} />} onClick={() => void doRemove(confirming)}>
-                {t('accounts.remove')}
-              </Button>
-            </>
-          }
-        >
-          <p className="text-sm text-stone-text">{t('accounts.removeConfirm', { name: confirming.name })}</p>
-        </Modal>
-      )}
-    </>
+        <p className="text-sm text-stone-text">{t('accounts.removeConfirm', { name: open.indexer.name })}</p>
+      </Modal>
+    );
+  }
+  return (
+    <IndexerDialog
+      hue={open.kind === 'add' ? ADD_HUE : LIST_HUE}
+      initial={open.kind === 'add' ? BLANK : open.indexer}
+      onClose={() => setOpen(null)}
+      onSave={data.save}
+    />
   );
 }
 
@@ -231,24 +217,31 @@ function IndexerConnection({
         : checked && (checked.ok ? { tone: 'ok', title: t('accounts.ok') } : { tone: 'danger', title: checked.detail }),
     [busy, checked, t],
   );
+  const failed = checked && !checked.ok;
   const badge = !row.enabled ? (
     <LabelBadge label={t('accounts.disabled')} />
+  ) : !checked ? (
+    <LabelBadge label={t('accounts.unchecked')} />
+  ) : checked.ok ? (
+    <LabelBadge tone="ok" label={t('accounts.connected')} />
   ) : (
-    checked && !checked.ok && <LabelBadge tone="fail" label={t('accounts.failed')} />
+    <LabelBadge tone="fail" label={t('accounts.failed')} />
   );
   return (
     <ServiceConnection
       name={row.name}
       host={hostOf(row.url)}
-      status={!checked ? t('accounts.unchecked') : checked.ok ? t('accounts.ok') : checked.detail}
-      badges={badge || undefined}
+      status={placeLine(row.name, hostOf(row.url))}
+      badges={badge}
       test={test}
       text={{ test: t('indexers.test'), edit: t('siteLogins.edit'), remove: t('accounts.remove') }}
       actions={[switchAction(t, row.enabled, onToggle)]}
       onTest={onTest}
       onEdit={onEdit}
       onRemove={onRemove}
-    />
+    >
+      {failed && <p className="glim-connection-status">{checked.detail}</p>}
+    </ServiceConnection>
   );
 }
 

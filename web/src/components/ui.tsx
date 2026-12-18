@@ -2125,6 +2125,7 @@ export function Modal({
   height = 'content',
   wide = false,
   widest = false,
+  pick = false,
 }: {
   title: string;
   /** What the window is for, as the (i) in its title badge rather than a lead paragraph. */
@@ -2169,6 +2170,9 @@ export function Modal({
   /** The step past wide, for a form row whose selector has to stay on one
    *  line beside its name in every language. */
   widest?: boolean;
+  /** A picker of brands, with the form of the one picked in the same window:
+   *  its width and its room round the tiles are the pick window's (index.css). */
+  pick?: boolean;
 }) {
   const { t } = useT();
   const dialogs = useDialogMute();
@@ -2232,7 +2236,7 @@ export function Modal({
           motion. Two windows in one app must not arrive in two ways. */}
       <div
         ref={card}
-        className={`glim-card ${hue !== undefined ? 'glim-hue ' : ''}glim-modal-card w-full p-5 flex flex-col gap-5 ${widest ? 'max-w-5xl' : wide ? 'max-w-3xl' : MODAL_WIDTH[height]} ${MODAL_HEIGHT[height]}`}
+        className={`glim-card ${hue !== undefined ? 'glim-hue ' : ''}glim-modal-card w-full flex flex-col ${pick ? 'glim-pick-window p-6 gap-6' : `p-5 gap-5 ${widest ? 'max-w-5xl' : wide ? 'max-w-3xl' : MODAL_WIDTH[height]}`} ${MODAL_HEIGHT[height]}`}
         style={{
           ...(hue !== undefined ? (hueVars(hue) as CSSProperties) : {}),
         }}

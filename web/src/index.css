@@ -3100,15 +3100,15 @@ div:has(> .kl-net-wide) {
       var(--art-idle-from),
       var(--art-idle-from);
   }
-  /* A picture in an empty state is drawn small, so its accent idles quicker
-     and further: slower, it would be hard to see, and Firefox would leave its
-     drift standing between whole pixels. */
-  :root:not([data-motion='off']) .glim-empty-art .glim-art .glim-art-pop.glim-art-idle {
+  /* A picture in a choice tile or an empty state is drawn small, so its
+     accent idles quicker and further: slower, it would be hard to see, and
+     Firefox would leave its drift standing between whole pixels. */
+  :root:not([data-motion='off']) :is(.glim-choice-art, .glim-empty-art) .glim-art .glim-art-pop.glim-art-idle {
     --art-idle-round: calc(var(--motion-art-dur) * 4.5);
     --art-idle-x: 14px;
     --art-idle-y: -12px;
   }
-  :root:not([data-motion='off']) .glim-empty-art .glim-art .glim-art-pop.glim-art-idle-x {
+  :root:not([data-motion='off']) :is(.glim-choice-art, .glim-empty-art) .glim-art .glim-art-pop.glim-art-idle-x {
     --art-idle-x: 15px;
     --art-idle-y: 0px;
   }
@@ -3832,8 +3832,9 @@ div:has(> .kl-net-wide) {
   min-width: 0;
   padding: 0.75rem 1rem;
 }
-/* The badges follow the name and move under it before it ends in an ellipsis,
-   and the buttons keep to the end of the row under the status. */
+/* The state badge stands at the row's top end, across from the name, and
+   moves under it before the name ends in an ellipsis; the buttons keep to the
+   end of the row under the status. */
 .glim-connection-head,
 .glim-connection-foot {
   display: flex;
@@ -3842,10 +3843,10 @@ div:has(> .kl-net-wide) {
   justify-content: flex-end;
   min-width: 0;
 }
-.glim-connection-head { justify-content: flex-start; gap: 0.25rem 0.75rem; }
+.glim-connection-head { gap: 0.25rem 0.75rem; }
 .glim-connection-foot { gap: 0.5rem 1rem; }
 .glim-connection-name {
-  flex: 0 1 auto;
+  flex: 1 1 12rem;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -3910,6 +3911,53 @@ div:has(> .kl-net-wide) {
   .glim-connection-mark--wordmark { width: calc(100% - 0.75rem); }
   .glim-connection-main { padding-inline: 0.75rem; }
 }
+/* A choice tile (GlimStone's .glim-choice): one of a few large ways forward,
+   such as the kinds of account to add. Under the pointer or the keyboard its
+   surface takes a wash of the accent, and its picture rises a little, so the
+   way about to be taken is plain before the click. */
+.glim-choice {
+  --choice-wash: 14%;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-7);
+  width: 100%;
+  padding: var(--space-8);
+  border-radius: var(--radius-control);
+  background-color: var(--stone-surface2);
+  color: var(--stone-text);
+  text-align: start;
+  cursor: pointer;
+  transition: background-color var(--motion-control-dur) var(--motion-ease);
+}
+.glim-choice:is(:hover, :focus-visible):not(:disabled) {
+  background-color: color-mix(in oklab, var(--accent) var(--choice-wash), var(--stone-surface2));
+}
+.glim-choice-art {
+  display: flex;
+  width: 4.5rem;
+  transition: translate var(--motion-control-dur) var(--motion-ease);
+}
+.glim-choice-art > svg {
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+.glim-choice:is(:hover, :focus-visible):not(:disabled) .glim-choice-art { translate: 0 -2px; }
+.glim-choice-title {
+  display: block;
+  font-size: var(--text-title);
+  font-weight: 600;
+  line-height: 1.375;
+}
+.glim-choice-sub {
+  display: block;
+  margin-top: var(--space-1);
+  font-size: var(--text-subline);
+  line-height: 1.375;
+  color: var(--stone-text-sub);
+}
+
 /* A contrast theme forces the ground and the glyphs but not a mark's inline
    fills, which would stay white on its white. */
 @media (forced-colors: active) {
@@ -4257,6 +4305,29 @@ div:has(> .kl-net-wide) {
 .glim-provider-pick .glim-readme-btn[aria-current="true"] {
   outline: 2px solid var(--tile);
   outline-offset: 2px;
+}
+
+/* A picker's window (Modal's pick): its tiles half again as tall, with the
+   mark grown to match, four to a row where the screen has room for a wider
+   window. A fetched logo keeps its size and stands in the mark's middle. */
+.glim-modal-card.glim-pick-window { max-width: 48rem; }
+.glim-pick-window .glim-provider-pick .glim-readme-btn { height: 4.375rem; }
+.glim-pick-window .glim-provider-pick .glim-readme-btn-mark:not(.glim-readme-btn-mark--wordmark) {
+  inset-inline-start: 1rem;
+  width: 2.5rem;
+  height: 2rem;
+  align-items: center;
+  justify-content: center;
+}
+.glim-pick-window .glim-provider-pick .glim-readme-btn-mark:not(.glim-readme-btn-mark--wordmark) ~ .glim-readme-btn-text {
+  inset-inline-start: 4rem;
+}
+@media (min-width: 68rem) {
+  .glim-modal-card.glim-pick-window { max-width: 64rem; }
+  .glim-pick-window .glim-provider-pick {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: var(--space-4);
+  }
 }
 
 .glim-readme-btn-hint {
