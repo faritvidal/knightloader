@@ -277,14 +277,14 @@ func TestVersionFiveLoadsTheFileDetailsForItsLink(t *testing.T) {
 }
 
 func TestADownloadLinkWrittenIntoThePageIsTaken(t *testing.T) {
-	site := &Site{ID: "rapidshareio", Name: "Rapidshare.io", Host: "rapidshare.io"}
+	site := &Site{ID: "ultimbox", Name: "UltimBox", Host: "ultimbox.org"}
 	f := newFake(t, site)
 	f.html("GET /x9", `<html><body><script>
 setTimeout(function(){ openUrl('https://fs3.example/x9/a.bin?download_token=f00d'); }, 10);
 </script></body></html>`)
 
 	var r run
-	direct, err := r.fetch(f.client(), "https://rapidshare.io/x9")
+	direct, err := r.fetch(f.client(), "https://ultimbox.org/x9")
 	if err != nil || direct != "https://fs3.example/x9/a.bin?download_token=f00d" {
 		t.Fatalf("got %q, %v", direct, err)
 	}

@@ -212,7 +212,6 @@ var otherLogo = map[string]string{
 	"filepv.com":      "KatFile's",
 	"mundofile.com":   "the file-sharing script's default",
 	"nxtfiledrop.com": "a menu arrow",
-	"sharing.wtf":     "a shuffle button",
 	"wayshare.cc":     "a sign-in button",
 }
 

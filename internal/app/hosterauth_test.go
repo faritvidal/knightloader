@@ -89,9 +89,24 @@ func TestHosterPickerOffersNoMultihoster(t *testing.T) {
 // file sites are built on keep none.
 func TestHosterPickerOffersOnlySitesThatKeepFiles(t *testing.T) {
 	others := []string{"eweka.nl", "newshosting.com", "genericusenet", "world-debrid.com", "seedr.cc", "put.io",
-		"zbigz.com", "imagetyperz.com", "xfilesharing.com", "fhscript.com", "test.takefile.link", "workers.dev", "gopro.com"}
+		"zbigz.com", "imagetyperz.com", "xfilesharing.com", "fhscript.com", "workers.dev", "gopro.com"}
 	offered := pickerFromJD(t, append(others, "ddownload.com")...)
 	for _, host := range others {
+		if _, ok := offered[host]; ok {
+			t.Errorf("%s is offered as a hoster login", host)
+		}
+	}
+	if _, ok := offered["ddownload.com"]; !ok {
+		t.Error("ddownload.com is missing from the picker")
+	}
+}
+
+// A login buys nothing on a site yt-dlp takes media from without one, and
+// TakeFile is left out with every subdomain it runs.
+func TestHosterPickerLeavesOutSitesThatNeedNoLogin(t *testing.T) {
+	dropped := []string{"facebook.com", "soundcloud.com", "imgur.com", "takefile.link", "webcam.takefile.link"}
+	offered := pickerFromJD(t, append(dropped, "ddownload.com")...)
+	for _, host := range dropped {
 		if _, ok := offered[host]; ok {
 			t.Errorf("%s is offered as a hoster login", host)
 		}
@@ -105,7 +120,7 @@ func TestHosterPickerOffersOnlySitesThatKeepFiles(t *testing.T) {
 // client goes by, and the domain where there is none.
 func TestHosterPickerNamesAHosterByItsOwnName(t *testing.T) {
 	offered := pickerFromJD(t, "ddownload.com", "wetafiles.com", "k2s.cc", "turbobit.net", "camwhores.tv", "nofiles.example",
-		"webcam.takefile.link", "vip.takefile.link", "mega-rip.takefile.link")
+		"webcam.wetafiles.com", "vip.wetafiles.com", "mega-rip.wetafiles.com")
 	for host, want := range map[string]string{
 		"ddownload.com":   "ddownload",
 		"wetafiles.com":   "WetaFiles",
@@ -114,9 +129,9 @@ func TestHosterPickerNamesAHosterByItsOwnName(t *testing.T) {
 		"camwhores.tv":    "camwhores.tv",
 		"nofiles.example": "nofiles.example",
 
-		"webcam.takefile.link":   "TakeFile Webcam",
-		"vip.takefile.link":      "TakeFile VIP",
-		"mega-rip.takefile.link": "TakeFile Mega-Rip",
+		"webcam.wetafiles.com":   "WetaFiles Webcam",
+		"vip.wetafiles.com":      "WetaFiles VIP",
+		"mega-rip.wetafiles.com": "WetaFiles Mega-Rip",
 	} {
 		if got := offered[host].Label; got != want {
 			t.Errorf("%s is named %q, want %q", host, got, want)

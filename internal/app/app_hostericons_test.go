@@ -749,7 +749,7 @@ func TestASiteWithABorrowedIconIsNotFetched(t *testing.T) {
 	})
 	a := iconApp(t.TempDir())
 
-	for _, host := range []string{"imgnova.cc", "www.mooncloud.site"} {
+	for _, host := range []string{"oraloverdose.com", "www.oraloverdose.com"} {
 		if _, _, err := a.HosterIcon(host); err == nil || errors.Is(err, ErrIconPending) {
 			t.Errorf("HosterIcon(%q) = %v, want no icon without a fetch", host, err)
 		}

@@ -22,10 +22,12 @@ desiupload.co	server behind the proxy is down (HTTP 526)
 dfiles.com	abandoned (every file link reports the file is gone)
 dj1234.com	sends to another site (www.djuu.com)
 douploads.net	sends to another site (l2kimi.com)
+drive.sgpedia.com	no DNS entry
 drop.download	server behind the proxy is down (HTTP 502)
 dropapk.to	server behind the proxy is down (HTTP 503)
 dufile.com	parked or for sale (www.dufile.com)
 dz4up.com	abandoned (every file link ends on an error or ad page)
+dz4up1.com	sends to another site (araplhn.org)
 earn4files.com	parked or for sale (ww38.earn4files.com)
 easybytez.com	no answer within 10 s
 easybytez.eu	no DNS entry
@@ -64,6 +66,7 @@ grab8.com	parked or for sale
 gulf-up.com	server behind the proxy is down (HTTP 522)
 harefile.com	parked or for sale (www.hugedomains.com)
 heroupload.com	sends to another site (vikingtoto.com)
+hulkshare.com	no answer within 15 s
 hyperfileshare.com	no answer within 10 s
 inclouddrive.com	no DNS entry
 indishare.me	sends to another site (zipiwu.com)
@@ -84,9 +87,11 @@ nowvideo.club	no DNS entry
 nowvideo.pw	no DNS entry
 oboom.com	server behind the proxy is down (HTTP 522)
 oraloverdose.com	sends to another site (agecheck.pervcity.com)
+osakamotion.net	no answer within 15 s
 pubg-file.si	abandoned (every file page asks for a login, and sign-up is closed)
 rapidu.net	server behind the proxy is down (HTTP 522)
 redbunker.net	no answer within 10 s
+repackcloud.com	sends to another site (fasttrackfuture.surf)
 robofile.net	server behind the proxy is down (HTTP 525)
 rockfile.co	parked or for sale
 rockfile.eu	server behind the proxy is down (HTTP 502)
@@ -121,6 +126,7 @@ uploaded.to	server behind the proxy is down (HTTP 522)
 uploadev.org	parked or for sale
 uploadgood.online	web host's default or suspended page
 uploadhub.dad	no DNS entry
+uploadscloud.com	parked or for sale
 uppit.com	sends to another site (www.uppit.com, which has no DNS entry)
 upstream.to	server behind the proxy is down (HTTP 503)
 uptobox.com	server behind the proxy is down (HTTP 522)
@@ -130,6 +136,8 @@ uptostream.com	server behind the proxy is down (HTTP 522)
 uptostream.eu	server behind the proxy is down (HTTP 522)
 uptostream.fr	server behind the proxy is down (HTTP 522)
 uupbom.com	seized (www.alliance4creativity.com)
+vedbam.xyz	parked or for sale (ww38.vedbam.xyz)
+veev.to	server behind the proxy is down (HTTP 521)
 vidcloud.co	sends to another site (l2kimi.com)
 vidcloud.ru	another site on the domain (casino ads)
 vidello.net	sends to another site (nowplay.to)

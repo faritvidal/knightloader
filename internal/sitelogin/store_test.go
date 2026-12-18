@@ -75,19 +75,19 @@ func TestTheMarkNotToUseTheBrowserIsKeptPerSite(t *testing.T) {
 
 func TestASiteIsAddedUntilItIsRemoved(t *testing.T) {
 	s := openStore(t)
-	if s.Added("instagram") {
+	if s.Added("vimeo") {
 		t.Fatal("a site starts out added")
 	}
-	if err := s.SetAdded("instagram", true); err != nil {
+	if err := s.SetAdded("vimeo", true); err != nil {
 		t.Fatal(err)
 	}
-	if !s.Added("instagram") || s.Added("patreon") {
-		t.Errorf("instagram %v, patreon %v; want only instagram added", s.Added("instagram"), s.Added("patreon"))
+	if !s.Added("vimeo") || s.Added("patreon") {
+		t.Errorf("vimeo %v, patreon %v; want only vimeo added", s.Added("vimeo"), s.Added("patreon"))
 	}
-	if err := s.SetAdded("instagram", false); err != nil {
+	if err := s.SetAdded("vimeo", false); err != nil {
 		t.Fatal(err)
 	}
-	if s.Added("instagram") {
+	if s.Added("vimeo") {
 		t.Error("removing kept the site")
 	}
 	if err := s.SetAdded("example", true); err == nil {

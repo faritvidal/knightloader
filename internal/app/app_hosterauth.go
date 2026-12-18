@@ -58,9 +58,9 @@ func (a *App) StartHosterAuth() {
 // are left out because KnightLoader speaks to each of them itself, on the
 // debrid card, and a login handed to JD would route the same service a second
 // way. Offline hosters are left out too (app_offlinehosters.go), and so is
-// every host that keeps no files (pickerLeftOut) or is no domain, such as
-// JD's genericusenet. A host KnightLoader has a client for goes by that
-// client's name.
+// every host that keeps no files (pickerLeftOut), needs no login
+// (pickerDropped) or is no domain, such as JD's genericusenet. A host
+// KnightLoader has a client for goes by that client's name.
 func (a *App) HosterHosts(ctx context.Context) []hosterauth.Host {
 	skip := debridServiceDomains()
 	names := a.hosterNames()
@@ -68,7 +68,7 @@ func (a *App) HosterHosts(ctx context.Context) []hosterauth.Host {
 	out := make([]hosterauth.Host, 0, len(all))
 	for _, h := range all {
 		key := serviceKey(h.ID)
-		if key == "" || skip[key] || multihostersLeftOut[key] || pickerLeftOut[key] || a.hiddenOffline(key) {
+		if key == "" || skip[key] || multihostersLeftOut[key] || pickerLeftOut[key] || droppedFromPicker(key) || a.hiddenOffline(key) {
 			continue
 		}
 		if name := hostName(key, names); name != "" {

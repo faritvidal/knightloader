@@ -58,13 +58,12 @@ const youtube: SiteLogin = {
   readsBrowsers: true,
   listed: true,
 };
-const instagram: SiteLogin = {
-  id: 'instagram',
-  name: 'Instagram',
-  host: 'instagram.com',
-  loginUrl: 'https://www.instagram.com/accounts/login/',
-  domains: ['instagram.com'],
-  links: ['instagr.am'],
+const twitch: SiteLogin = {
+  id: 'twitch',
+  name: 'Twitch',
+  host: 'twitch.tv',
+  loginUrl: 'https://www.twitch.tv/login',
+  domains: ['twitch.tv'],
   state: 'signedOut',
   unreadable: [],
   readsBrowsers: true,
@@ -226,11 +225,11 @@ it('names the browsers KnightLoader cannot read once, under the list', async () 
 });
 
 it('shows a row only for a site that was added', async () => {
-  sites = [patreon, notAdded(youtube), instagram];
+  sites = [patreon, notAdded(youtube), twitch];
   await renderCard();
   expect(row('Patreon')).toBeDefined();
   expect(row('YouTube')).toBeUndefined();
-  expect(row('Instagram')).toBeUndefined();
+  expect(row('Twitch')).toBeUndefined();
 });
 
 it('lists the sites by name under the hoster accounts', async () => {
@@ -266,26 +265,26 @@ it('turns the test red and puts the badge on the row once the site no longer tak
 });
 
 it('offers the sites not added in the picker by name and opens the window of one picked', async () => {
-  sites = [patreon, notAdded(youtube), instagram];
+  sites = [patreon, notAdded(youtube), twitch];
   await renderCard();
   await act(async () => button('Add')!.click());
   expect(tile('Rapidgator')).toBeDefined();
   expect(tile('Patreon')).toBeUndefined();
   expect(tile('YouTube')).toBeDefined();
-  expect(tile('Instagram')?.querySelector('.glim-readme-btn-sub')).toBeNull();
-  await act(async () => tile('Instagram')!.querySelector('button')!.click());
-  expect(calls.some((c) => c.url === '/api/sitelogins/instagram/add' && c.method === 'POST')).toBe(true);
-  expect(document.querySelector('[role="dialog"]')?.textContent).toContain('Sign in to Instagram');
-  expect(row('Instagram')).toBeDefined();
+  expect(tile('Twitch')?.querySelector('.glim-readme-btn-sub')).toBeNull();
+  await act(async () => tile('Twitch')!.querySelector('button')!.click());
+  expect(calls.some((c) => c.url === '/api/sitelogins/twitch/add' && c.method === 'POST')).toBe(true);
+  expect(document.querySelector('[role="dialog"]')?.textContent).toContain('Sign in to Twitch');
+  expect(row('Twitch')).toBeDefined();
 });
 
 it('opens the sign-in browser straight away for a site picked on an instance that reads no browser', async () => {
-  sites = [patreon, notAdded(instagram)].map((s) => ({ ...s, readsBrowsers: false }));
+  sites = [patreon, notAdded(twitch)].map((s) => ({ ...s, readsBrowsers: false }));
   await renderCard();
   await act(async () => button('Add')!.click());
-  await act(async () => tile('Instagram')!.querySelector('button')!.click());
-  expect(calls.some((c) => c.url === '/api/sitelogins/instagram/add' && c.method === 'POST')).toBe(true);
-  expect(calls.some((c) => c.url === '/api/signinbrowser/instagram/open')).toBe(true);
+  await act(async () => tile('Twitch')!.querySelector('button')!.click());
+  expect(calls.some((c) => c.url === '/api/sitelogins/twitch/add' && c.method === 'POST')).toBe(true);
+  expect(calls.some((c) => c.url === '/api/signinbrowser/twitch/open')).toBe(true);
   expect(document.querySelector('[role="dialog"]')?.textContent).not.toContain('Status');
 });
 

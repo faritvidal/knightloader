@@ -31,7 +31,51 @@ var pickerLeftOut = map[string]bool{
 	"imagetyperz.com": true,
 
 	"cdnplus.org": true, "fhscript.com": true, "gopro.com": true, "oracle.com": true,
-	"test.takefile.link": true, "workers.dev": true, "xfilesharing.com": true, "xvideosharing.com": true,
+	"workers.dev": true, "xfilesharing.com": true, "xvideosharing.com": true,
+}
+
+// pickerDropped are hosts JD keeps accounts for that the picker leaves out
+// because a login there buys nothing: yt-dlp takes their media without one,
+// anyone may download what they keep, or the site is gone. TakeFile goes
+// with every subdomain it runs.
+var pickerDropped = map[string]bool{
+	"anime-ultime.net": true, "bdsmlr.com": true, "bezsms.org": true, "chomikuj.pl": true,
+	"crockdown.com": true, "dailymotion.com": true, "deltabit.co": true,
+	"digitalcomicmuseum.com": true, "dosyaupload.com": true, "dr-farfar.net": true,
+	"drive.sgpedia.com": true, "dz4up1.com": true, "embedrise.com": true, "eroprofile.com": true,
+	"eroticavipclub.com": true, "errotica-archives.com": true, "eternaldesire.com": true,
+	"europeup.com": true, "f95zone.to": true, "facebook.com": true, "fappic.com": true,
+	"fast2share.com": true, "filesmonster.com": true, "filespayout.com": true, "firefiles.org": true,
+	"flexy.stream": true, "flickr.com": true, "flyfiles.net": true, "freedisc.pl": true,
+	"gelbooru.com": true, "goddessnudes.com": true, "grabitshare.com": true, "hanime.tv": true,
+	"hatfile.com": true, "hd-vk.com": true, "hdbestvd.online": true, "hulkshare.com": true,
+	"hypnotube.com": true, "icerbox.biz": true, "imgnova.cc": true, "imgs.aventertainments.com": true,
+	"imgur.com": true, "instagram.com": true, "jianguoyun.com": true, "julesjordan.com": true,
+	"livemixtapes.com": true, "makinamania.net": true, "metartnetwork.com": true, "metartx.com": true,
+	"miravd.com": true, "mooncloud.site": true, "mwdy.cc": true, "myqloud.org": true,
+	"nicovideo.jp": true, "old-games.com": true, "opendrive.com": true, "osakamotion.net": true,
+	"otr.datenkeller.net": true, "pan.baidu.com": true, "parteeey.de": true, "peekvids.com": true,
+	"pinterest.com": true, "pixabay.com": true, "pluralsight.com": true, "pobieraj.to": true,
+	"pornbox.com": true, "pornflip.com": true, "pornoid.cz": true, "pornportal.com": true,
+	"powv1deo.cc": true, "prem.link": true, "rapidfileshare.net": true, "rapidshare.io": true,
+	"rapidx.cloud": true, "rarefile.net": true, "reddit.com": true, "repackcloud.com": true,
+	"romhustler.org": true, "sankakucomplex.com": true, "save.tv": true, "sdilej.cz": true,
+	"shahid.mbc.net": true, "sharing.wtf": true, "site-ma.touchmywife.com": true,
+	"slideshare.net": true, "soundcloud.com": true, "spicevids.com": true, "streama2z.com": true,
+	"stunning18.com": true, "supervideo.cc": true, "terabytez.org": true, "thisvid.com": true,
+	"tiktok.com": true, "transsensual.com": true, "trinimixzone.com": true, "tropicshare.com": true,
+	"tube8.com": true, "tumblr.com": true, "up4stream.com": true, "uploadflix.cc": true,
+	"uploadmall.com": true, "uploadscloud.com": true, "uptomega.net": true, "uxlo.com": true,
+	"vedbam.xyz": true, "veeosync.com": true, "veev.to": true, "video.fc2.com": true,
+	"video.laxd.com": true, "vsco.co": true, "wallhaven.cc": true, "whatboyswant.com": true,
+	"windfiles.com": true, "wipfiles.net": true, "wrzuta.net": true, "wushare.com": true,
+	"x.com": true, "zerotolerancefilms.com": true,
+}
+
+// droppedFromPicker reports whether the picker leaves host out (see
+// pickerDropped).
+func droppedFromPicker(host string) bool {
+	return pickerDropped[host] || host == "takefile.link" || strings.HasSuffix(host, ".takefile.link")
 }
 
 // ownNames name the hosters whose client code carries no name.
@@ -94,8 +138,8 @@ func (a *App) hosterNames() map[string]string {
 	return out
 }
 
-// hostName is what the picker calls host. A subdomain JD keeps apart, such as
-// TakeFile's webcam.takefile.link, takes the hoster's name and its own.
+// hostName is what the picker calls host. A subdomain JD keeps apart as a
+// host of its own takes the hoster's name and its own.
 func hostName(host string, names map[string]string) string {
 	if name := names[host]; name != "" {
 		return name

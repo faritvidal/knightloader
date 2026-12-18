@@ -218,17 +218,17 @@ it('lights a wordmark in its own shape rather than squeezed into a square', asyn
 });
 
 it('takes a bundled logo from the domain above when the subdomain has none', () => {
-  expect(serviceMark('hdmusic.takefile.link')?.src).toBe(serviceMark('takefile.link')?.src);
-  expect(serviceMark('files.takefile.link')?.src).not.toBe(serviceMark('takefile.link')?.src);
+  expect(serviceMark('vip.imagetwist.com')?.src).toBe(serviceMark('imagetwist.com')?.src);
+  expect(serviceMark('phun.imagetwist.com')?.src).not.toBe(serviceMark('imagetwist.com')?.src);
   expect(serviceMark('www.rapidgator.net')?.src).toBe(serviceMark('rapidgator.net')?.src);
 });
 
 it('draws the icon the instance has', async () => {
   vi.useFakeTimers();
   const fetch = answers(200);
-  act(() => root.render(<HosterIcon host="https://uptomega.net/file/1" />));
+  act(() => root.render(<HosterIcon host="https://beatexs.com/file/1" />));
   await settle();
-  expect(fetch).toHaveBeenCalledWith('/api/hosters/icons?host=uptomega.net');
+  expect(fetch).toHaveBeenCalledWith('/api/hosters/icons?host=beatexs.com');
   expect(img()?.getAttribute('src')).toBe(ICON);
 });
 
