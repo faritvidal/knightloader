@@ -665,6 +665,21 @@ const DRAWN_MARKS = {
   'rapidstone.com': { mark: 'rapidstone.png', tile: '#000000', rest: 'ink', wordmark: true },
   'shesfreaky.com': { mark: 'shesfreaky.png', tile: '#fa0e31', wordmark: true },
   'youtv.de': { mark: 'youtv.svg', tile: '#00a09a', wordmark: true },
+  'biempire.com': { mark: 'biempire.png', tile: '#c84898', rest: 'lift', wordmark: true },
+  'boyfriendtv.com': { mark: 'boyfriendtv.svg', tile: '#f5b400' },
+  'brazzers.com': { mark: 'brazzers.svg', tile: '#fbcb29', rest: 'lift', wordmark: true },
+  'brfiles.com': { mark: 'brfiles.svg', tile: '#fed000' },
+  'chunkzer.com': { mark: 'chunkzer.svg', tile: '#000000', rest: 'lift' },
+  'copycase.com': { mark: 'copycase.svg', tile: '#0451f9' },
+  'czechav.com': { mark: 'czechav.svg', tile: '#da2616', rest: 'ink', wordmark: true },
+  'dasan.co': { mark: 'dasan.png', tile: '#0878f8' },
+  'devuploads.com': { mark: 'devuploads.svg', tile: '#16bae1' },
+  'dropgalaxy.com': { mark: 'dropgalaxy.png', tile: '#3878d8' },
+  'fakehub.com': { mark: 'fakehub.svg', tile: '#fec62d' },
+  'naughtyamerica.com': { mark: 'naughtyamerica.svg', tile: '#072c6b' },
+  'pornhub.com': { mark: 'pornhub.svg', tile: '#ff9000', rest: 'deepen', wordmark: true },
+  'rylskyart.com': { mark: 'rylskyart.svg', tile: '#1f7dc6', rest: 'deepen', wordmark: true },
+  'wicked.com': { mark: 'wicked.svg', tile: '#000000', rest: 'ink', wordmark: true },
 };
 
 const update = process.argv[2] === '--update';
