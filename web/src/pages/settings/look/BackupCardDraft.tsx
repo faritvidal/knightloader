@@ -70,20 +70,18 @@ function Slots({ copies, keep, on }: { copies: BackupCopy[]; keep: number; on: b
 
 function Tile({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
   return (
-    // A well, so the field in it takes the next surface up and stays visible.
-    <div style={inset} className="glim-well flex min-w-0 flex-col" data-glim-label={label}>
-      <span
-        className="flex items-center gap-1.5"
-        style={{
-          ...sub,
-          color: 'var(--stone-text)',
-          marginBottom: 'var(--space-4)',
-        }}
-      >
+    // A well, so the field in it takes the next surface up and stays visible,
+    // with label and field on one line so the tile is no taller than its field.
+    <div
+      style={{ ...inset, paddingBlock: 'var(--space-6)', gap: 'var(--space-4)' }}
+      className="glim-well flex min-w-0 flex-wrap items-center justify-between"
+      data-glim-label={label}
+    >
+      <span className="flex items-center gap-1.5" style={{ ...sub, color: 'var(--stone-text)' }}>
         {label}
         {hint && <InfoBubble tip={hint} />}
       </span>
-      <div>{children}</div>
+      <div className="flex-none">{children}</div>
     </div>
   );
 }

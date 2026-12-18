@@ -4320,7 +4320,21 @@ div:has(> .kl-net-wide) {
   justify-content: center;
 }
 .glim-pick-window .glim-provider-pick .glim-readme-btn-mark:not(.glim-readme-btn-mark--wordmark) ~ .glim-readme-btn-text {
-  inset-inline-start: 4rem;
+  inset-inline-start: 4.5rem;
+}
+/* A window's tiles carry a larger logo and name than a card's. Scale grows a
+   fetched logo, sized in pixels, and a drawn one, which fills the mark, alike. */
+.glim-pick-window .glim-provider-pick .glim-readme-btn-mark > * {
+  scale: 1.25;
+}
+.glim-pick-window .glim-provider-pick .glim-readme-btn-mark--wordmark > * {
+  transform-origin: left center;
+}
+[dir="rtl"] .glim-pick-window .glim-provider-pick .glim-readme-btn-mark--wordmark > * {
+  transform-origin: right center;
+}
+.glim-pick-window .glim-provider-pick .glim-readme-btn-name {
+  font-size: var(--text-title);
 }
 @media (min-width: 68rem) {
   .glim-modal-card.glim-pick-window { max-width: 64rem; }
