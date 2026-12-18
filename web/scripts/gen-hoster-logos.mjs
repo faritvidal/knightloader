@@ -76,7 +76,7 @@ const DRAWN_MARKS = {
   'clicknupload.click': { mark: 'clicknupload.svg', tile: '#86c351' },
   'filespace.com': { mark: 'filespace.svg', tile: '#52aee0' },
   'dailyuploads.net': { mark: 'dailyuploads.svg', tile: '#e3000f' },
-  'filedot.sc': { mark: 'filedot.svg', tile: '#2b2b2b' },
+  'filedot.sc': { mark: 'filedot.svg', tile: '#2b2b2b', rest: 'deepen' },
   'filestore.me': { mark: 'filestoreme.svg', tile: '#00ffff' },
   'filextras.com': { mark: 'filextras.svg', tile: '#003399' },
   'isra.cloud': { mark: 'isracloud.svg', tile: '#f29a32' },
@@ -103,7 +103,7 @@ const DRAWN_MARKS = {
   'elitefile.net': { mark: 'elitefile.svg', tile: '#9030d0' },
   'elfile.net': { mark: 'elitefile.svg', tile: '#9030d0' },
   'ex-load.com': { mark: 'exload.svg', tile: '#0864e2' },
-  'extmatrix.com': { mark: 'extmatrix.svg', tile: '#f1870d' },
+  'extmatrix.com': { mark: 'extmatrix.svg', tile: '#f1870d', rest: 'lift' },
   'fastbit.cc': { mark: 'fastbit.svg', tile: '#455a64' },
   'fastfile.cc': { mark: 'fastfile.svg', tile: '#10559e' },
   'filefactory.com': { mark: 'filefactory.svg', tile: '#d43739' },
@@ -656,6 +656,19 @@ const DRAWN_MARKS = {
   'xt7.pl': { mark: 'xt7.svg', tile: '#f9651e', rest: 'ink', overCatalog: true },
   'xubster.com': { mark: 'xubster.svg', tile: '#ff7f57', overCatalog: true },
   'zapisz.se': { mark: 'zapisz.svg', tile: '#118785', overCatalog: true },
+  'anonzip.com': { mark: 'anonzip.png', tile: '#243d4f', rest: 'ink', wordmark: true },
+  'boyztube.com': { mark: 'boyztube.png', tile: '#ed4c45', wordmark: true },
+  'data.hu': { mark: 'datahu.png', tile: '#ebd950', rest: 'ink', wordmark: true },
+  'fil.su': { mark: 'filsu.png', tile: '#f22702' },
+  'byt.su': { mark: 'filsu.png', tile: '#f22702' },
+  'fileris.com': { mark: 'fileris.png', tile: '#0072d3', rest: 'lift', wordmark: true },
+  'mixcloud.com': { mark: 'mixcloud.svg', tile: '#5000ff', rest: 'ink', wordmark: true },
+  'mulherespeladasvip.com': { mark: 'mulherespeladasvip.png', tile: '#9dda3d', wordmark: true },
+  'newgrounds.com': { mark: 'newgrounds.png', tile: '#fd8a2b', rest: 'ink' },
+  'otr-files.de': { mark: 'otrfiles.png', tile: '#f68508', wordmark: true },
+  'rapidstone.com': { mark: 'rapidstone.png', tile: '#000000', rest: 'ink', wordmark: true },
+  'shesfreaky.com': { mark: 'shesfreaky.png', tile: '#fa0e31', wordmark: true },
+  'youtv.de': { mark: 'youtv.svg', tile: '#00a09a', wordmark: true },
 };
 
 const update = process.argv[2] === '--update';
@@ -732,8 +745,9 @@ for (const [name, { mark, tile, rest, wordmark, overCatalog }] of Object.entries
   const path = join(marks, mark);
   const { png, info } = await prepare(sharp, await readFile(path), { lift: false, wordmark });
   const ink = inkOn(tile);
-  const litPath = path.replace(/\.svg$/, '.lit.svg');
-  const lit = existsSync(litPath) ? await litMask(sharp, await readFile(litPath), tile, ink, wordmark) : null;
+  // Only a vector mark has a drawing of its lit tile beside it.
+  const litPath = path.endsWith('.svg') && path.replace(/\.svg$/, '.lit.svg');
+  const lit = litPath && existsSync(litPath) ? await litMask(sharp, await readFile(litPath), tile, ink, wordmark) : null;
   await writeFile(join(out, `${name}.png`), png);
   await rm(join(out, `${name}.lit.png`), { force: true });
   if (lit) await writeFile(join(out, `${name}.lit.png`), lit);

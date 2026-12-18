@@ -226,9 +226,9 @@ it('takes a bundled logo from the domain above when the subdomain has none', () 
 it('draws the icon the instance has', async () => {
   vi.useFakeTimers();
   const fetch = answers(200);
-  act(() => root.render(<HosterIcon host="https://rapidfileshare.net/file/1" />));
+  act(() => root.render(<HosterIcon host="https://uptomega.net/file/1" />));
   await settle();
-  expect(fetch).toHaveBeenCalledWith('/api/hosters/icons?host=rapidfileshare.net');
+  expect(fetch).toHaveBeenCalledWith('/api/hosters/icons?host=uptomega.net');
   expect(img()?.getAttribute('src')).toBe(ICON);
 });
 
