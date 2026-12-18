@@ -62,11 +62,11 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-async function open(cfg: Partial<Settings>) {
+async function open(cfg: Partial<Settings>, saved: Partial<Settings> = cfg) {
   patch = vi.fn();
   const draft = {
     cfg,
-    saved: cfg,
+    saved,
     patch,
     dirty: false,
     fieldError: () => undefined,
@@ -108,12 +108,13 @@ describe('the backup card', () => {
     expect(button(en['settings.system.restoreButton'])).toBeDefined();
   });
 
-  it('asks for the days, the count and the folder, with no time of day', async () => {
-    await open({ backupAuto: true, backupIntervalDays: 3, backupKeep: 5, backupDir: '' });
+  it('asks for the days, the time, the count and the folder', async () => {
+    await open({ backupAuto: true, backupIntervalDays: 3, backupAt: '22:30', backupKeep: 5, backupDir: '' });
     expect(tile(en['settings.backupCard.everyDays'])!.querySelector('input')!.value).toBe('3');
+    const at = tile(en['settings.backupCard.at'])!.querySelectorAll('[role="spinbutton"]');
+    expect([...at].map((seg) => seg.textContent)).toEqual(['22', '30']);
     expect(tile(en['settings.backupCard.keep'])!.querySelector('input')!.value).toBe('5');
     expect(tile(en['settings.backupCard.folder'])!.querySelector('input')!.placeholder).toBe('/data/backups');
-    expect(host.querySelector('[data-glim="TimePicker"]')).toBeNull();
   });
 
   it('shows the days inside the interval field, which lines up with the count beside it', async () => {
@@ -139,6 +140,15 @@ describe('the backup card', () => {
     state = { ...state, nextRunAt: next.toISOString() };
     await open({ backupAuto: true });
     expect(host.textContent).toMatch(/next tomorrow at 0?3:00/);
+  });
+
+  it('counts an unsaved time into the next backup', async () => {
+    const newest = new Date();
+    newest.setHours(1, 0, 0, 0);
+    state = { ...state, files: [file('knightloader-auto-x.age', newest.toISOString())], nextRunAt: newest.toISOString() };
+    const draft = { backupAuto: true, backupIntervalDays: 1, backupAt: '21:15' };
+    await open(draft, { ...draft, backupAt: '03:00' });
+    expect(host.textContent).toMatch(/next tomorrow at (21:15|0?9:15\sPM)/);
   });
 
   it('says a backup is being written while one runs', async () => {
@@ -183,11 +193,37 @@ describe('the backup card', () => {
     await open({ backupAuto: true });
     await act(async () => button(en['settings.backupCard.remove'])!.click());
     expect(calls.some((c) => c.path === '/api/system/backup-password')).toBe(false);
-    await act(async () => band().querySelector('button')!.click());
+    await act(async () => band().querySelector<HTMLElement>('[data-glim="ConfirmButton"] button')!.click());
 
     const sent = calls.find((c) => c.path === '/api/system/backup-password')!;
     expect(JSON.parse(String(sent.init?.body))).toEqual({ password: '' });
     expect(band().textContent).toContain(en['settings.backupCard.open']);
+  });
+
+  it('holds the sign-ins switch off until a backup password is set', async () => {
+    await open({ backupAuto: true, backupCredentials: true });
+    const carry = band().querySelector<HTMLElement>('[role="switch"]')!;
+    expect(carry.getAttribute('aria-checked')).toBe('false');
+    expect(band().textContent).toContain(en['settings.backupCard.credentialsWaiting']);
+    await act(async () => carry.click());
+    expect(patch).not.toHaveBeenCalled();
+  });
+
+  it('stores the sign-ins switch and says the sign-ins stay out', async () => {
+    state = { ...state, locked: true };
+    await open({ backupAuto: true, backupCredentials: false });
+    const carry = band().querySelector<HTMLElement>('[role="switch"]')!;
+    expect(carry.getAttribute('aria-checked')).toBe('false');
+    expect(band().textContent).toContain(en['settings.backupCard.leftOut']);
+    await act(async () => carry.click());
+    expect(patch).toHaveBeenLastCalledWith({ backupCredentials: true });
+  });
+
+  it('says the sign-ins go in while the switch is on and a password is set', async () => {
+    state = { ...state, locked: true };
+    await open({ backupAuto: true, backupCredentials: true });
+    expect(band().querySelector('[role="switch"]')!.getAttribute('aria-checked')).toBe('true');
+    expect(band().textContent).toContain(en['settings.backupCard.carried']);
   });
 
   it('says when a backup went without the stored passwords', async () => {

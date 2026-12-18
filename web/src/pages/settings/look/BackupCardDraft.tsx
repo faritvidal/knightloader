@@ -7,6 +7,7 @@ import { ConfirmButton } from '@glimstone/react/ConfirmButton';
 import { InfoBubble } from '@glimstone/react/InfoBubble';
 import { PasswordField } from '@glimstone/react/PasswordField';
 import { PathField } from '@glimstone/react/PathField';
+import { TimePicker } from '@glimstone/react/TimePicker';
 import { Toggle } from '@glimstone/react/Toggle';
 import { useT } from '../../../lib/i18n';
 import { timeAgo } from '../../../lib/versionCards';
@@ -87,6 +88,15 @@ function Tile({ label, hint, children }: { label: string; hint?: string; childre
   );
 }
 
+/**
+ * backupCredentialsRow stands in for GlimStone's for an app that takes a
+ * password: the switch counts only while one is set, and says why it is off
+ * until then.
+ */
+function backupCredentialsRow(on: boolean, locked: boolean, waiting: string): { checked: boolean; refused?: string } {
+  return locked ? { checked: on } : { checked: false, refused: waiting };
+}
+
 function Lock() {
   return (
     <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden style={{ color: 'var(--accent)', flexShrink: 0 }}>
@@ -100,14 +110,15 @@ function Lock() {
  * BackupCardDraft is the automatic backups card as a status head with a strip
  * of the kept copies, the schedule, the password band and the app's own
  * buttons at the foot. It stands in for GlimStone's card of the same name
- * until a release carries it, minus the time of day and the switch for
- * credentials, which KnightLoader's schedule does not have.
+ * until a release carries it.
  */
 export function BackupCardDraft({
   value,
   onChange,
   locked,
   onPassword,
+  credentials,
+  onCredentials,
   latest,
   next,
   running,
@@ -127,6 +138,9 @@ export function BackupCardDraft({
   onChange: (next: AutoBackupSettings) => void;
   locked: boolean;
   onPassword: (password: string) => Promise<unknown>;
+  /** Whether the copies take the stored sign-ins while a password is set. */
+  credentials: boolean;
+  onCredentials: (on: boolean) => void;
   latest: Date | null;
   /** When the server writes the next copy, or null while it has none planned. */
   next: Date | null;
@@ -150,6 +164,7 @@ export function BackupCardDraft({
   const [refused, setRefused] = useState<string>();
   const set = (part: Partial<AutoBackupSettings>) => onChange({ ...value, ...part });
   const row = backupPasswordRow(locked, typed, busy);
+  const carry = backupCredentialsRow(credentials, locked, t('settings.backupCard.credentialsWaiting'));
 
   function lock(password: string) {
     setBusy(true);
@@ -168,6 +183,8 @@ export function BackupCardDraft({
   if (value.on && running) status = `${last} · ${t('settings.backupCard.running')}`;
   else if (value.on && next) status = `${last} · ${nextLine(next, now, t, locale || lang)}`;
   const kept = copies.slice(0, value.keep);
+  let protection = t('settings.backupCard.openHint');
+  if (locked) protection = carry.checked ? t('settings.backupCard.carried') : t('settings.backupCard.leftOut');
 
   return (
     <Card title={text.title} hint={hint} hueIndex={hueIndex}>
@@ -208,7 +225,7 @@ export function BackupCardDraft({
             <div
               className="grid"
               style={{
-                gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+                gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
                 gap: 'var(--space-6)',
               }}
             >
@@ -220,6 +237,14 @@ export function BackupCardDraft({
                   max={365}
                   value={value.everyDays}
                   onChange={(n) => backupCount(String(n), 365) !== null && set({ everyDays: n })}
+                />
+              </Tile>
+              <Tile label={t('settings.backupCard.at')} hint={text.atHint}>
+                <TimePicker
+                  label={text.at}
+                  value={value.at ?? null}
+                  onChange={(at) => at && set({ at })}
+                  text={text.timePicker}
                 />
               </Tile>
               <Tile label={t('settings.backupCard.keep')} hint={text.keepHint}>
@@ -267,9 +292,19 @@ export function BackupCardDraft({
               {locked ? t('settings.backupCard.sealed') : t('settings.backupCard.open')}
             </p>
             <p style={{ ...sub, marginTop: 'var(--space-2)' }}>
-              {locked ? t('settings.backupCard.carried') : t('settings.backupCard.openHint')}
+              {protection}
             </p>
           </div>
+          <span className="flex items-center gap-x-3">
+            <span style={{ ...sub, color: 'var(--stone-text)' }}>{t('settings.backupCard.credentials')}</span>
+            <Toggle
+              checked={carry.checked}
+              refused={carry.refused}
+              onChange={onCredentials}
+              label={t('settings.backupCard.credentials')}
+              hideLabel
+            />
+          </span>
           {locked ? (
             <ConfirmButton
               label={t('settings.backupCard.remove')}

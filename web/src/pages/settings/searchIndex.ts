@@ -294,18 +294,20 @@ export const SETTINGS_INDEX: Record<string, SettingsCard[]> = {
         'settings.system.lifecycleNoteContainer',
       ],
     },
-    // The backup card, whose rows are its two tiles and the folder.
+    // The backup card, whose rows are its three tiles and the folder.
     {
       title: 'settings.autoBackup.title',
       hint: 'settings.autoBackup.titleHint',
       rows: [
         { key: 'settings.backupCard.everyDays', hint: 'settings.autoBackup.intervalHint' },
+        { key: 'settings.backupCard.at', hint: 'settings.backupCard.atHint' },
         { key: 'settings.backupCard.keep', hint: 'settings.autoBackup.keepHint' },
         { key: 'settings.backupCard.folder', hint: 'settings.autoBackup.whereHint' },
       ],
-      // Buttons, with no anchor of their own. The restore's strings stay out:
-      // its dialog exists only once a file is chosen.
+      // The sign-ins switch and the buttons, with no anchor of their own. The
+      // restore's strings stay out: its dialog exists only once a file is chosen.
       also: [
+        'settings.backupCard.credentials',
         'settings.backupCard.set',
         'settings.backupCard.remove',
         'settings.system.backupButton',

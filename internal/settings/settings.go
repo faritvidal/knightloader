@@ -634,16 +634,22 @@ type Settings struct {
 	MaintenanceCompactOnSchedule bool `json:"maintenanceCompactOnSchedule"`
 
 	// BackupAuto writes the archive Download backup produces into BackupDir
-	// every BackupIntervalDays, counted from the newest one there. Off as
-	// shipped.
+	// at BackupAt on the day BackupIntervalDays after the newest one there.
+	// Off as shipped.
 	BackupAuto         bool `json:"backupAuto"`
 	BackupIntervalDays int  `json:"backupIntervalDays"`
+	// BackupAt is the time of day as HH:MM on this machine's clock.
+	BackupAt string `json:"backupAt"`
 	// BackupKeep is how many of those automatic backups stay; the oldest go
 	// first, and nothing else in the folder is ever deleted.
 	BackupKeep int `json:"backupKeep"`
 	// BackupDir is where they are written. Empty is the backups folder in the
 	// data directory.
 	BackupDir string `json:"backupDir"`
+	// BackupCredentials takes the stored passwords and keys into the
+	// automatic backups, locked with the backup password. Without that
+	// password they stay out either way.
+	BackupCredentials bool `json:"backupCredentials"`
 
 	// LogFile is the optional copy of this process's own log output on disk:
 	// whether it is written at all, how big one file may get, and how many
@@ -905,7 +911,9 @@ func Defaults() Settings {
 		MaintenanceCompactOnSchedule: false,
 		BackupAuto:                   false,
 		BackupIntervalDays:           DefaultBackupIntervalDays,
+		BackupAt:                     DefaultBackupAt,
 		BackupKeep:                   DefaultBackupKeep,
+		BackupCredentials:            true,
 		LogFile:                      DefaultLogFile(),
 		ReclaimTrust:                 string(reclaim.DefaultTrust),
 		// Quiet mode ships with a slot count and no speed. The box has no idea

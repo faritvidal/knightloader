@@ -73,12 +73,34 @@ func TestADueBackupWritesTheArchiveARestoreAccepts(t *testing.T) {
 	if _, err := backup.Stage(t.TempDir(), raw, buildinfo.Version, nil); err != nil {
 		t.Errorf("a restore refuses the automatic backup: %v", err)
 	}
-	if st.NextRunAt == nil || st.NextRunAt.Before(time.Now().Add(23*time.Hour)) {
-		t.Errorf("nextRunAt = %v, want a day after the backup", st.NextRunAt)
+	made := st.Files[0].CreatedAt.Local()
+	want := time.Date(made.Year(), made.Month(), made.Day()+1, 3, 0, 0, 0, time.Local)
+	if st.NextRunAt == nil || !st.NextRunAt.Equal(want) {
+		t.Errorf("nextRunAt = %v, want %v, the day after the backup at three", st.NextRunAt, want)
 	}
 
 	if again := sweepBackup(t, a); len(again.Files) != 1 {
 		t.Errorf("a second sweep the same day wrote another backup: %v", fileNames(again.Files))
+	}
+}
+
+func TestTheNextBackupIsDueAtTheTimeOfDaySet(t *testing.T) {
+	t.Parallel()
+	a := backupApp(t, t.TempDir(), 2, 7)
+	cfg := a.Settings.Get()
+	cfg.BackupAt = "22:30"
+	if _, err := a.Settings.Set(cfg); err != nil {
+		t.Fatal(err)
+	}
+
+	st := sweepBackup(t, a)
+	if len(st.Files) != 1 {
+		t.Fatalf("the first sweep wrote %v", fileNames(st.Files))
+	}
+	made := st.Files[0].CreatedAt.Local()
+	want := time.Date(made.Year(), made.Month(), made.Day()+2, 22, 30, 0, 0, time.Local)
+	if st.NextRunAt == nil || !st.NextRunAt.Equal(want) {
+		t.Errorf("nextRunAt = %v, want %v", st.NextRunAt, want)
 	}
 }
 

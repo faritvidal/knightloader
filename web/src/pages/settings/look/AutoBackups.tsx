@@ -17,11 +17,11 @@ import { SettingsTransfer } from './SettingsTransfer';
  * AutoBackupsCard schedules the archive Download backup makes and holds the
  * buttons that download and upload one by hand. The schedule belongs to the
  * shared draft; the files, the last run and the password state come from the
- * server. There is no time of day, since a run follows the newest file.
+ * server.
  */
 export function AutoBackupsCard({ hue, onShutdown }: { hue: number; onShutdown: () => void }) {
   const { t, lang } = useT();
-  const { cfg, patch, dirty } = useDraft();
+  const { cfg, saved, patch, dirty } = useDraft();
   const folderError = useFieldError('backupDir');
   const { data, failed, loading, reload, setData } = useResource<AutoBackupState>(fetchAutoBackups);
   const [picking, setPicking] = useState<((path: string | null) => void) | null>(null);
@@ -61,6 +61,7 @@ export function AutoBackupsCard({ hue, onShutdown }: { hue: number; onShutdown: 
   const value: AutoBackupSettings = {
     on: cfg.backupAuto ?? false,
     everyDays: cfg.backupIntervalDays ?? 1,
+    at: cfg.backupAt ?? '03:00',
     keep: cfg.backupKeep ?? 7,
     folder: cfg.backupDir ?? '',
   };
@@ -68,6 +69,7 @@ export function AutoBackupsCard({ hue, onShutdown }: { hue: number; onShutdown: 
     const changed: Partial<Settings> = {};
     if (next.on !== value.on) changed.backupAuto = next.on;
     if (next.everyDays !== value.everyDays) changed.backupIntervalDays = next.everyDays;
+    if (next.at !== value.at) changed.backupAt = next.at;
     if (next.keep !== value.keep) changed.backupKeep = next.keep;
     if (next.folder !== value.folder) changed.backupDir = next.folder;
     patch(changed);
@@ -79,6 +81,7 @@ export function AutoBackupsCard({ hue, onShutdown }: { hue: number; onShutdown: 
     title: t('settings.autoBackup.title'),
     everyDays: t('settings.autoBackup.interval'),
     everyDaysHint: t('settings.autoBackup.intervalHint'),
+    atHint: t('settings.backupCard.atHint'),
     keep: t('settings.autoBackup.keep'),
     keepHint: t('settings.autoBackup.keepHint'),
     folder: t('settings.autoBackup.where'),
@@ -88,6 +91,14 @@ export function AutoBackupsCard({ hue, onShutdown }: { hue: number; onShutdown: 
   // The folder field is gone while the switch is off, so its refusal moves up with the others.
   const failures = [value.on ? undefined : folderError, lastFailure(data, t)].filter((line): line is string => !!line);
   const newest = data.files[0];
+  const latest = newest ? new Date(newest.createdAt) : null;
+  // The server's time takes a retry after a failed run into account, so it
+  // stands until the schedule is edited. An unsaved edit is counted here.
+  const asSaved =
+    saved.backupAuto && (saved.backupIntervalDays ?? 1) === value.everyDays && (saved.backupAt ?? '03:00') === value.at;
+  let next: Date | null = null;
+  if (value.on && asSaved) next = data.nextRunAt ? new Date(data.nextRunAt) : null;
+  else if (value.on) next = plannedRun(latest, value.everyDays, value.at ?? '03:00', new Date());
 
   return (
     <div data-new="auto-backups">
@@ -96,8 +107,10 @@ export function AutoBackupsCard({ hue, onShutdown }: { hue: number; onShutdown: 
         onChange={change}
         locked={data.locked}
         onPassword={(password) => setBackupPassword(password).then(setData)}
-        latest={newest ? new Date(newest.createdAt) : null}
-        next={value.on && data.nextRunAt ? new Date(data.nextRunAt) : null}
+        credentials={cfg.backupCredentials ?? true}
+        onCredentials={(on) => patch({ backupCredentials: on })}
+        latest={latest}
+        next={next}
         running={data.running}
         copies={data.files.map((f) => ({
           href: autoBackupHref(f.name),
@@ -134,6 +147,14 @@ export function AutoBackupsCard({ hue, onShutdown }: { hue: number; onShutdown: 
         )}
     </div>
   );
+}
+
+/** When the server runs a schedule: everyDays after the newest copy's day at the time set, or now once that has passed. */
+function plannedRun(newest: Date | null, everyDays: number, at: string, now: Date): Date {
+  if (!newest) return now;
+  const [hour, minute] = at.split(':').map(Number);
+  const next = new Date(newest.getFullYear(), newest.getMonth(), newest.getDate() + everyDays, hour, minute);
+  return next < now ? now : next;
 }
 
 /** Why the last run wrote nothing, or nothing when it wrote its file. */
