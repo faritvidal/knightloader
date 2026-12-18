@@ -133,7 +133,6 @@ import { TileOrderRow } from './TileOrderRow';
 import { same } from './paths';
 import { NotificationsCard } from './look/Notifications';
 import { BrowserWindowCard, WindowCard } from './appearance/WindowCard';
-import { SettingsTransfer } from './look/SettingsTransfer';
 import { AutoBackupsCard } from './look/AutoBackups';
 import { JDImportCard } from './look/JDImport';
 
@@ -993,7 +992,7 @@ export function Look({ section = 'general' }: { section?: LookSection } = {}) {
 
       {general && <MutedDialogsCard hue={1} />}
       {general && <SystemCards hue={2} />}
-      {general && <JDImportCard hue={5} />}
+      {general && <JDImportCard hue={4} />}
     </div>
   );
 }
@@ -1064,10 +1063,10 @@ function RegionField() {
 }
 
 /**
- * SystemCards holds the card to quit and restart, the transfer card and the
- * automatic backups, on `hue` and the two after it. Lifecycle does the
- * deployment fetch alone, so a slow /api/deployment hides no card; it and the
- * transfer card share `shuttingDown`, since a restore can restart the server.
+ * SystemCards holds the card to quit and restart and the backup card, on `hue`
+ * and the one after it. Lifecycle does the deployment fetch alone, so a slow
+ * /api/deployment hides no card; it and the backup card share `shuttingDown`,
+ * since a restore can restart the server.
  */
 function SystemCards({ hue }: { hue: number }) {
   const [shuttingDown, setShuttingDown] = useState(false);
@@ -1076,8 +1075,7 @@ function SystemCards({ hue }: { hue: number }) {
       <Card hue={hue} className="flex flex-col gap-4">
         <Lifecycle shuttingDown={shuttingDown} onShutdown={() => setShuttingDown(true)} />
       </Card>
-      <SettingsTransfer hue={hue + 1} onShutdown={() => setShuttingDown(true)} />
-      <AutoBackupsCard hue={hue + 2} />
+      <AutoBackupsCard hue={hue + 1} onShutdown={() => setShuttingDown(true)} />
     </>
   );
 }
