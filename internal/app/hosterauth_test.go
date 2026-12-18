@@ -101,10 +101,11 @@ func TestHosterPickerOffersOnlySitesThatKeepFiles(t *testing.T) {
 	}
 }
 
-// A login buys nothing on a site yt-dlp takes media from without one, and
-// TakeFile is left out with every subdomain it runs.
+// A login buys nothing on a site yt-dlp or a client of KnightLoader's own takes
+// files from without one, and TakeFile is left out with every subdomain it runs.
 func TestHosterPickerLeavesOutSitesThatNeedNoLogin(t *testing.T) {
-	dropped := []string{"facebook.com", "soundcloud.com", "imgur.com", "takefile.link", "webcam.takefile.link"}
+	dropped := []string{"facebook.com", "soundcloud.com", "imgur.com", "spankbang.com", "drive.google.com", "dropbox.com",
+		"takefile.link", "webcam.takefile.link"}
 	offered := pickerFromJD(t, append(dropped, "ddownload.com")...)
 	for _, host := range dropped {
 		if _, ok := offered[host]; ok {

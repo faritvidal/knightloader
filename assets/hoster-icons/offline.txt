@@ -10,6 +10,7 @@ bdupload.asia	parked or for sale (ww38.bdupload.asia)
 bdupload.in	another site on the domain (torrent mirror list)
 big4shared.com	no DNS entry
 brainzaps.tv	no DNS entry
+byt.su	sends to another site (2bay.ru)
 catshare.net	parked or for sale
 cdn.web-dl.eu.org	sends to another site (india.indexbd-in-xyz.workers.dev)
 chocolatebjs.com	sends to another site (agecheck.pervcity.com)
@@ -25,6 +26,7 @@ douploads.net	sends to another site (l2kimi.com)
 drive.sgpedia.com	no DNS entry
 drop.download	server behind the proxy is down (HTTP 502)
 dropapk.to	server behind the proxy is down (HTTP 503)
+dropload.io	parked or for sale
 dufile.com	parked or for sale (www.dufile.com)
 dz4up.com	abandoned (every file link ends on an error or ad page)
 dz4up1.com	sends to another site (araplhn.org)
@@ -49,6 +51,7 @@ filepress.live	sends to another site (survey-twist.com)
 filepress.shop	sends to another site (l2kimi.com)
 filepress.today	sends to another site (l2kimi.com)
 filerio.com	parked or for sale
+fileupload.pw	no answer within 15 s
 filezog.com	abandoned (every file link reports the file was removed)
 fireget.com	no answer within 10 s
 flashbit.cc	server behind the proxy is down (HTTP 522)
@@ -59,6 +62,7 @@ flashx.pw	no DNS entry
 flashx.tv	no DNS entry
 flashx.ws	parked or for sale (www.website.ws)
 fs.aflam.watch	no DNS entry
+fsvid.lol	no answer within 15 s
 genericusenet	no DNS entry
 goodstream.one	server behind the proxy is down (HTTP 522)
 gounlimited.to	parked or for sale
@@ -80,6 +84,7 @@ mexashare.com	server behind the proxy is down (HTTP 523)
 milehighmedia.com	sends to another site (www.adultmobile.com)
 mixshared.com	web host's default or suspended page
 mundofile.info	abandoned (every file link reports the file was removed)
+myfiles.onl	no answer within 15 s
 nelion.me	no answer within 10 s
 netnaijafiles.xyz	no DNS entry
 ninjastream.to	parked or for sale (ww38.ninjastream.to)
@@ -116,6 +121,7 @@ unibytes.com	parked or for sale
 up-load.io	server behind the proxy is down (HTTP 526)
 up4fun.top	server behind the proxy is down (HTTP 502)
 upherasshole.com	sends to another site (agecheck.pervcity.com)
+upload.tn	no answer within 15 s
 uploadbox.io	no answer within 10 s
 uploadboy.com	parked or for sale
 uploadboy.me	parked or for sale
@@ -144,6 +150,7 @@ vidello.net	sends to another site (nowplay.to)
 videobin.co	no DNS entry
 vidlox.tv	parked or for sale
 vidshar.org	sends to another site (lakberendezom.com)
+vidzy.org	empty page
 vivo.st	no DNS entry
 vivo.sx	no DNS entry
 voyeur.takefile.link	no DNS entry
