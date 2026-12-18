@@ -105,6 +105,37 @@ func TestShareOutGivesOneWorkingMeterTheWholeLimit(t *testing.T) {
 	}
 }
 
+// A limit below the floor still holds: a lone meter gets exactly the limit and
+// several share it without going over.
+func TestShareOutKeepsALimitBelowTheFloor(t *testing.T) {
+	const limit = 2 << 10 // 2 KiB/s
+	cases := []struct {
+		name string
+		now  budgetTick
+	}{
+		{"only the engine", meters(1<<10, -1, -1)},
+		{"only yt-dlp", meters(-1, -1, 0)},
+		{"two", meters(1<<10, 1<<10, -1)},
+		{"all three", meters(0, 1<<10, 1<<10)},
+	}
+	for _, c := range cases {
+		got := shareOut(limit, c.now, budgetTick{})
+		var sum int64
+		for i, v := range got {
+			sum += v
+			if c.now.working[i] && v <= 0 {
+				t.Errorf("%s: working meter %d got nothing: %v", c.name, i, got)
+			}
+		}
+		if sum > limit {
+			t.Errorf("%s: shares %v add up to %d, over the limit of %d", c.name, got, sum, limit)
+		}
+	}
+	if got := shareOut(limit, meters(1<<10, -1, -1), budgetTick{}); got[familyEngine] != limit {
+		t.Errorf("the only working meter got %d of %d", got[familyEngine], limit)
+	}
+}
+
 // When one of two downloading meters finishes, the other gets everything at
 // once, even while its averaged speed still shows the half it had.
 func TestShareOutGivesTheSurvivorTheWholeLimit(t *testing.T) {
