@@ -5,6 +5,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -158,5 +159,64 @@ func TestSetKeepsTheHealthOfAChannelThatStays(t *testing.T) {
 	d.Set([]kit.Channel{ch})
 	if h := d.Health(); len(h) != 0 {
 		t.Errorf("a switched off channel keeps health %+v", h)
+	}
+}
+
+// healthOf waits until the channel's health passes ready and returns it.
+func healthOf(t *testing.T, d *Dispatcher, id string, ready func(Health) bool) Health {
+	t.Helper()
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		for _, h := range d.Health() {
+			if h.ChannelID == id && ready(h) {
+				return h
+			}
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("health of %s = %+v", id, d.Health())
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+}
+
+func TestRecentListsEachMessageNewestFirst(t *testing.T) {
+	status := http.StatusOK
+	var mu sync.Mutex
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		defer mu.Unlock()
+		w.WriteHeader(status)
+	}))
+	t.Cleanup(srv.Close)
+	d := dispatcher(t)
+	d.Set([]kit.Channel{webhook("1", srv.URL, kit.OnAlways)})
+
+	d.On(taskDone("a"))
+	healthOf(t, d, "1", func(h Health) bool { return h.Sent == 1 })
+	mu.Lock()
+	status = http.StatusUnauthorized
+	mu.Unlock()
+	d.On(taskDone("b"))
+	h := healthOf(t, d, "1", func(h Health) bool { return h.Attempts == 2 })
+
+	if got, want := outcomes(h.Recent), []Outcome{OutcomeFailed, OutcomeDelivered}; !slices.Equal(got, want) {
+		t.Errorf("recent = %v, want %v", got, want)
+	}
+}
+
+func TestAMessageBeingSentIsWaiting(t *testing.T) {
+	release := make(chan struct{})
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		<-release
+	}))
+	t.Cleanup(srv.Close)
+	t.Cleanup(func() { close(release) })
+	d := dispatcher(t)
+	d.Set([]kit.Channel{webhook("1", srv.URL, kit.OnAlways)})
+
+	d.On(taskDone("a"))
+	h := healthOf(t, d, "1", func(h Health) bool { return len(h.Recent) == 1 })
+	if h.Recent[0].Outcome != OutcomeWaiting || h.Recent[0].At.IsZero() {
+		t.Errorf("recent = %+v, want one waiting message", h.Recent)
 	}
 }
