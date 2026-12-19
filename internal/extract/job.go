@@ -350,11 +350,20 @@ func (s *sink) run(ctx context.Context, req Request) (*Outcome, error) {
 		}
 		s.open(cur.path, cur.depth)
 		mark := s.recorded()
+		attempt := s.checkpoint()
 
 		res, err := extractInto(cur.path, o.into(dest), o.Passwords)
 		if err != nil {
 			if cur.depth == 0 {
 				return nil, err
+			}
+			// Source trees ship broken archives as test data for their own
+			// decompressors. The release around them opened fine, so they stay
+			// files rather than failing it.
+			if errors.Is(err, ErrDamaged) {
+				s.rewind(attempt)
+				out.Nested--
+				continue
 			}
 			// Named at depth, because the job is no longer about the file the
 			// user pointed at: "no password fits" on its own sends them back to

@@ -881,3 +881,35 @@ func TestOutermostDropsWhatIsInsideAnotherPath(t *testing.T) {
 		t.Errorf("outermost = %v, want %s and %s", got, rel, other)
 	}
 }
+
+// Source trees carry broken archives on purpose, as test data for their own
+// decompressors. The release that holds them opened fine, so they stay as
+// files and the rest of the job goes on.
+func TestADamagedArchiveInsideStaysAFile(t *testing.T) {
+	dir := t.TempDir()
+	broken := []byte{0x1f, 0x8b, 0x08, 0, 0, 0, 0, 0, 0, 0x03, 0, 0, 0, 0, 0, 0, 0, 0}
+	inner := zipBytes(t, entry{"deep.txt", []byte("bottom")})
+	write(t, filepath.Join(dir, "src.zip"), zipBytes(t,
+		entry{"test/corrupt.gz", broken},
+		entry{"test/inner.zip", inner},
+		entry{"README", []byte("top")},
+	))
+
+	out, err := Run(context.Background(), Request{Path: filepath.Join(dir, "src.zip")})
+	if err != nil {
+		t.Fatalf("a broken archive inside failed the whole job: %v", err)
+	}
+	kept := filepath.Join(dir, "src", "test", "corrupt.gz")
+	if got, err := os.ReadFile(kept); err != nil || !bytes.Equal(got, broken) {
+		t.Errorf("the broken archive did not stay as it was: %v", err)
+	}
+	if exists(filepath.Join(dir, "src", "test", "corrupt")) {
+		t.Error("the broken archive left a half-written file beside it")
+	}
+	if slices.Contains(out.Volumes, kept) {
+		t.Error("the broken archive counts as a volume, so deleting the archives would take it")
+	}
+	if body, err := os.ReadFile(filepath.Join(dir, "src", "test", "inner", "deep.txt")); err != nil || string(body) != "bottom" {
+		t.Errorf("the sound archive beside it was not unpacked: %q, %v", body, err)
+	}
+}
