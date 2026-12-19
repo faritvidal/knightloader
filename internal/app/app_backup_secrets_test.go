@@ -265,8 +265,8 @@ func TestTheRestoreCheckKnowsWhatTheInstanceKeeps(t *testing.T) {
 	}
 }
 
-// withoutCredentials switches off that backups and exports carry the
-// stored passwords.
+// withoutCredentials keeps the stored passwords out of a's backups and
+// exports.
 func withoutCredentials(t *testing.T, a *App) {
 	t.Helper()
 	cfg := a.Settings.Get()
