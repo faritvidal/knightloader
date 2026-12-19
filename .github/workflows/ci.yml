@@ -773,6 +773,9 @@ jobs:
       - name: Untranslated ledger
         run: node check-untranslated.mjs
 
+      - name: No key left in English in every language
+        run: node check-untranslated-keys.mjs
+
       - name: FlatList extraData
         run: node check-extradata.mjs
 
