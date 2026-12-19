@@ -677,6 +677,7 @@ const DRAWN_MARKS = {
   'pornhub.com': { mark: 'pornhub.svg', tile: '#ff9000', rest: 'deepen', wordmark: true },
   'rylskyart.com': { mark: 'rylskyart.svg', tile: '#1f7dc6', rest: 'deepen', wordmark: true },
   'wicked.com': { mark: 'wicked.svg', tile: '#000000', rest: 'ink', wordmark: true },
+  'xhamster.com': { mark: 'xhamster.svg', tile: '#000000' },
 };
 
 const update = process.argv[2] === '--update';

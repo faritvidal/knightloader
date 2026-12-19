@@ -781,7 +781,7 @@ export const HOSTER_LOGOS: ReadonlyMap<string, LogoTile> = new Map<string, LogoT
   ['xfilesharing.com', { tile: '#308af7', ink: '#ffffff' }],
   ['xfreehd.com', { tile: '#0062f8', ink: '#ffffff', lit: true, overCatalog: true }],
   ['xgroovy.com', { tile: '#0062f8', ink: '#ffffff', lit: true, overCatalog: true }],
-  ['xhamster.com', { tile: '#000000', ink: '#ffffff' }],
+  ['xhamster.com', { tile: '#000000', ink: '#ffffff', lit: true }],
   ['xhand.com', { tile: '#0062f8', ink: '#ffffff', lit: true, overCatalog: true }],
   ['xhand.net', { tile: '#0062f8', ink: '#ffffff', lit: true, overCatalog: true }],
   ['xmegadrive.com', { tile: '#0062f8', ink: '#ffffff', lit: true, overCatalog: true }],
