@@ -1,1 +1,1 @@
-Die oberen Leisten rutschen nicht mehr unter eine hohe Statusleiste, und die App folgt GlimStone 5.2.2.
+Die oberen Leisten rutschen nicht mehr unter eine hohe Statusleiste, die Einstellungen lassen sich sichern und wiederherstellen, und die App folgt GlimStone 5.2.3.

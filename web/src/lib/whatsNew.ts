@@ -60,6 +60,10 @@ export const RELEASES: Release[] = [
       { id: 'video-hosters', text: 'whatsnew.change.videoHosters' },
       { id: 'kvs-sites', text: 'whatsnew.change.kvsSites' },
       { id: 'browser-check', text: 'whatsnew.change.browserCheck' },
+      { id: 'overview-tiles', text: 'whatsnew.change.overviewTiles' },
+      { id: 'backup-schedule', text: 'whatsnew.change.backupSchedule' },
+      { id: 'ask-overwrite', text: 'whatsnew.change.askOverwrite', names: { ask: 'conflict.policyAsk' } },
+      { id: 'binary-sizes', text: 'whatsnew.change.binarySizes' },
     ],
   },
   {

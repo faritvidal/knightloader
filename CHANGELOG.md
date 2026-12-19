@@ -36,28 +36,42 @@ release is a fixed download. Once a release is out and is the newest one,
 `stores.yml` sends the extension to the Chrome Web Store, Edge Add-ons and
 Firefox Add-ons and the app to Google Play, each only when it changed.
 
-## [3.1.6] - 2026-12-16
+## [3.1.6] - 2026-12-19
 
 ### Added
 
-- **145 more file hosters without JDownloader.** KnightLoader now has clients of its own for Turbobit, Hitfile, FileFactory, Webshare, Alfafile, IcerBox, GigaPeta, Upstore, ExtMatrix, VikingFile, Jumploads, Yandex Disk, Mixdrop, Streamtape, Sendspace and iCloud Drive, for 99 XFileSharing sites such as Isra.cloud, File.al, RapidRAR, TakeFile and Up-4ever, and for 27 YetiShare sites such as Fireload, MegaUp and SharePlace. A premium login goes under Accounts, and free downloads go through the site's captcha, countdown and waiting time. Free Alfafile links stay with JDownloader, because its API only serves a signed-in account.
+- **141 more file hosters without JDownloader.** KnightLoader now has clients of its own for Turbobit, Hitfile, FileFactory, Webshare, Alfafile, IcerBox, GigaPeta, Upstore, ExtMatrix, VikingFile, Jumploads, Yandex Disk, Mixdrop, Streamtape, Sendspace and iCloud Drive, for 96 XFileSharing sites such as Isra.cloud, File.al, RapidRAR and Up-4ever, and for 26 YetiShare sites such as Fireload, MegaUp and SharePlace. A premium login goes under Accounts, and free downloads go through the site's captcha, countdown and waiting time. Free Alfafile links stay with JDownloader, because its API only serves a signed-in account.
 - **24 more debrid services without JDownloader.** KnightLoader signs in to Boxbit, ComprarPremium, DailyLeech, DropX, eSoubory, GeT24, High-Way, LinksVIP, Opdeb, premium.to, Prembox, Simply-Premium, Storage Portal and Uploaded Premium Link, and to the Polish multihosters Rapideo, NoPremium, TwojLimit, tb7.pl, xt7.pl, gb7.pl, pliko.pl, Rapidb.it, Rapids.pl and Zapisz.se. Each one takes the key or login its website shows, brings its list of hosters and shows the plan or the transfer left on the Accounts page. pliko.pl, Rapidb.it, Rapids.pl and Zapisz.se fetch a file to their own server first, and KnightLoader waits for it.
 - **Video and image hosters.** Among the new sites are DoodStream, VOE, StreamWish, VidHide, LuluStream, mp4upload, ImageTwist and IMGPV. KnightLoader follows their players to the file, also when a player only loads on play, hides behind a redirect or sends you on to a mirror.
 - **Videos from 134 Kernel Video Sharing sites.** KnightLoader reads the player of a KVS tube site, decodes its scrambled links and fetches the best quality that answers, including videos the site relays from ok.ru. Pages that only stream in pieces go to yt-dlp.
 - **Hosters behind a browser check.** When a hoster sits behind a strict Cloudflare check, its requests go through a Chromium window of KnightLoader's own, so the download still works without JDownloader.
 - **Captchas of the hoster clients go out at once.** A captcha one of KnightLoader's own hoster clients meets goes to your captcha accounts and to the captcha window at the same moment, and the first answer wins. A solver still at work is called off when the download stops or the captcha runs out.
+- **Ask before a file is overwritten.** A fourth collision policy, Ask, holds a download whose file name is already taken in the folder until you choose. The detail panel shows both files side by side, and you keep the existing one, the new one or both. A replaced file goes to the extraction trash, and a JDownloader download asks the same way.
+- **Backups at a set time and behind a password.** Automatic backups run at a time of day you choose. Stored passwords, the sign-in and the pairing go into a backup only when it is locked with a backup password, and a setting keeps them out even then.
+- **Export and restore the phone app's settings.** The phone app saves its settings to a file and reads them back. The keys of its connections go in only locked with a password, and without one a restore asks for each group's twelve words.
 - **The supported hosters in the README and the manual.** Both list every hoster KnightLoader downloads from itself and every debrid service it signs in to, with their logos. The list is written from the code, so it stays current.
 
 ### Design
 
+- **A new overview.** What waits for you, such as a file waiting for your choice, stands as tiles at the top, and the history shows each day with what finished, what failed and why. An archive that wanted a password or a file whose checksum failed stays under its day after it leaves the list.
+- **One backup card.** The automatic backups, the backup password, Download backup and Upload backup sit on one card. A strip shows the kept backups, and each one downloads with a click.
+- **Accounts as add tiles over one list.** The Accounts page opens with a tile for each kind of account to add and lists every account below in one list. A hoster whose own volume is spent says so on its row.
+- **A calmer folder picker.** The chosen folder stands on top with every part of its path clickable. A search narrows the list or opens a typed path, each folder says how many folders it holds, and hidden folders show only when you switch them on.
+- **Units inside the number fields.** Days, minutes, gigabytes, percent and the other units stand inside their fields, so the fields of a card line up.
+- **The last ten messages of each event target.** Every event target shows its last ten messages as a strip, so a channel that stopped answering stands out.
+- **Offline in the status column only.** A download whose file the source has removed says Offline in the status column, with no retry count and no second line under its name.
 - **The Status panel's quick filters show their whole name.** The panel is narrow, and its one-line strip cut each filter to a letter or two. The filters now wrap as chips with the same count. Thanks to @faritvidal for [#391](https://github.com/junkerderprovinz/knightloader/pull/391).
-- **Redrawn hoster and debrid logos.** Many hoster and debrid services get a sharper logo of their own that stays readable on light and dark buttons and when it lights up.
+- **Redrawn hoster and debrid logos.** Every hoster and debrid service has a sharp logo of its own that stays readable on light and dark tiles and when it lights up. A tile under the pointer lights up in its colour, with no sheen crossing it.
 - **Context menus follow GlimStone.** The right-click menus of the download list and the link collector use GlimStone's menu rows, so a row under the pointer and an open submenu stay readable.
 - **Picker windows without a search field.** The windows where you choose a debrid service, a captcha service, a hoster, a VPN provider or an MCP client show only their tiles, and the first tile has the focus when the window opens. A picker with nothing left to add says so in one line.
-- **GlimStone 5.2.2.** The web interface, the phone app and the browser extension follow GlimStone 5.2.2.
+- **GlimStone 5.2.3.** The web interface, the phone app and the browser extension follow GlimStone 5.2.3.
 
 ### Improved
 
+- **Sizes count in steps of 1024.** Sizes and speeds are counted the way most systems show them, so a 4 TB disk reads 3.6 TB, and the size and speed columns make room for four digits. Limits saved in steps of 1000 are converted once.
+- **A failure KnightLoader does not know shows its own words.** Instead of saying the error is unknown, the row shows the message the backend gave, without yt-dlp's prefixes, on the web and in the phone app.
+- **A second try past Cloudflare's bot check.** When yt-dlp meets Cloudflare's check on a page, the download or the title check tries once more the way a browser would.
+- **The login picker offers only file hosts a login helps with.** Sites a login buys nothing on, Usenet servers, leech and torrent services and the scripts file sites run on stay out of it, and a host KnightLoader has a client for shows that client's name. Their links still download through yt-dlp or JDownloader.
 - **Reset works on every download.** Reset also takes waiting, running, paused and unpacking downloads, so a link stuck waiting can start over. It stops what runs and calls off an unpacking first.
 - **Link checks ask the hoster's own client first.** A check goes to KnightLoader's client for the hoster, on a recheck to a debrid service that takes the link, and to JDownloader only for what neither could judge. A link nobody can judge is marked as uncheckable.
 - **KnightLoader keeps its own list of file hosters.** The direct download, the HTTP fallback and yt-dlp no longer take a hoster's landing page for the file when JDownloader is away. KnightLoader knows the sites of its own clients, the hosts of your debrid services and a built-in list.
@@ -69,10 +83,21 @@ Firefox Add-ons and the app to Google Play, each only when it changed.
 ### Fixed
 
 - **Top bars on phones with a tall status bar.** On a phone whose status bar is taller than usual, the top bar of every screen slid under it. The space now comes from the phone's real inset. Thanks to @jkoch22 for the report in [#392](https://github.com/junkerderprovinz/knightloader/issues/392).
+- **The top of the page in the desktop app.** Under the desktop window bar, the top of each page was cut off, and with it half of the speed badge on the Downloads page.
+- **A restarted download shows its new finish time at once.** The list kept the old time until the page was loaded again.
+- **A speed limit below 16 KiB/s.** Such a limit raised every download to 16 KiB/s instead of holding it below.
+- **The list stays put on the first click.** The line for the selection keeps its place while nothing is picked, so selecting a row no longer moves the list under the pointer.
+- **A damaged archive inside a download stays a file.** Source packages ship broken archives as test data, and these no longer fail the unpacking of the package around them.
+- **The first tap in a backup window counts.** On a phone, the first tap on a button in a backup window only closed the keyboard.
 - **A debrid service that is only down keeps its links.** When a debrid account is benched for an outage, such as an expired server certificate, its links wait for it instead of falling to a free download that asks for a captcha. A spent volume still lets them go on.
 - **A pause no longer gets lost.** A pause given just before or while a download was moved or reconnected could go unnoticed, and the download carried on. It now stays paused.
 - **A reset download unpacks.** A download that was reset and finished before its old unpacking had settled was left packed.
 - **The queue switches show the current state.** When two changes to the queue came at the same moment, a window could keep the older state until the next change.
+
+### Translations
+
+- **European Portuguese.** The Portuguese translation of the web interface and the phone app follows European Portuguese throughout.
+- **Every line translated.** The lines about skipped links, paused accounts and spent volume are translated in every language.
 
 ## [3.1.5] - 2026-12-15
 

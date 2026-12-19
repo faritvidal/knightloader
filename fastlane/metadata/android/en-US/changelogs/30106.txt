@@ -1,1 +1,1 @@
-Top bars no longer slide under a tall status bar, and the app follows GlimStone 5.2.2.
+Top bars no longer slide under a tall status bar, the phone settings export and restore, and the app follows GlimStone 5.2.3.
