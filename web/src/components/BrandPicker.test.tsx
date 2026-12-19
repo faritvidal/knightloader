@@ -112,6 +112,17 @@ it('sets a long name smaller to fit its tile rather than cutting it', () => {
   expect(css).not.toMatch(/\.glim-provider-pick [^{]*glim-readme-btn-name[^{]*\{[^}]*ellipsis/);
 });
 
+it('lights a tile under the pointer without a sheen crossing it', () => {
+  act(() =>
+    root.render(
+      <I18nProvider>
+        <BrandPicker brands={BRANDS} onPick={() => {}} none="" />
+      </I18nProvider>,
+    ),
+  );
+  expect(host.querySelector('.glim-readme-btn-sheen')).toBeNull();
+});
+
 it('leaves a greyed-out brand without anything to light', () => {
   act(() =>
     root.render(

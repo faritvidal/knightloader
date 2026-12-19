@@ -131,7 +131,6 @@ function BrandTile({ brand: b, current, onPick }: { brand: Brand; current: boole
       >
         {face}
       </button>
-      <span className="glim-readme-btn-sheen" aria-hidden />
     </li>
   );
 }
