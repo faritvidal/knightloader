@@ -56,6 +56,11 @@ type Health struct {
 	Attempts int `json:"attempts"`
 	Sent     int `json:"sent"`
 	Dropped  int `json:"dropped"`
+	// Recent is the last messages' outcomes, newest first. A message the
+	// queue turned away never had one.
+	Recent []Delivery `json:"recent"`
+
+	recent deliveries
 }
 
 // Options is what a Dispatcher needs from the app.
@@ -220,7 +225,9 @@ func (d *Dispatcher) Health() []Health {
 	defer d.healthMu.Unlock()
 	out := make([]Health, 0, len(d.health))
 	for _, h := range d.health {
-		out = append(out, *h)
+		row := *h
+		row.Recent = h.recent.list()
+		out = append(out, row)
 	}
 	return out
 }
@@ -264,6 +271,22 @@ func (d *Dispatcher) forget(id string) {
 	delete(d.health, id)
 }
 
+func (d *Dispatcher) sending(id string) {
+	d.healthMu.Lock()
+	defer d.healthMu.Unlock()
+	d.entry(id).recent.push(Delivery{At: time.Now(), Outcome: OutcomeWaiting})
+}
+
+// unsent clears the waiting mark of a message that ended without a result. It
+// looks the channel up rather than adding it, as a removed one has no health.
+func (d *Dispatcher) unsent(id string) {
+	d.healthMu.Lock()
+	defer d.healthMu.Unlock()
+	if h, ok := d.health[id]; ok {
+		h.recent.unwait()
+	}
+}
+
 func (d *Dispatcher) record(id string, r kit.Result) {
 	now := time.Now()
 	d.healthMu.Lock()
@@ -274,10 +297,12 @@ func (d *Dispatcher) record(id string, r kit.Result) {
 	h.LastStatus, h.LastCode, h.LastError = r.Status, r.Code, ""
 	if r.Err != nil {
 		h.LastError = r.Err.Error()
+		h.recent.settle(Delivery{At: now, Outcome: OutcomeFailed})
 		return
 	}
 	h.LastOK = now
 	h.Sent++
+	h.recent.settle(Delivery{At: now, Outcome: OutcomeDelivered})
 }
 
 func (w *worker) run() {
@@ -299,6 +324,8 @@ func (w *worker) deliver(j job) {
 		return
 	}
 	s := w.cfg.Load()
+	w.d.sending(w.id)
+	defer w.d.unsent(w.id)
 	for _, r := range s.d.Send(w.ctx, Event(j.f, w.d.name())) {
 		if w.ctx.Err() != nil {
 			return

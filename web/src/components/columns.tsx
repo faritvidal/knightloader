@@ -988,6 +988,7 @@ const waitingKey: Partial<Record<NonNullable<Task['waiting']>, TranslationKey>> 
   premium: 'task.waiting.premium',
   ffmpeg: 'task.waiting.ffmpeg',
   connection: 'task.waiting.connection',
+  conflict: 'task.waiting.conflict',
 };
 
 // A full slot count and a stopped queue hold every waiting row alike, and the

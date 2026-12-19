@@ -364,6 +364,9 @@ func (a *App) setWaitingLocked(ids []string, only core.Waiting, per ...map[strin
 				want = w
 			}
 		}
+		if want != core.WaitingConflict {
+			t.Conflict = nil
+		}
 		if t.Waiting == want {
 			continue
 		}
@@ -1103,7 +1106,7 @@ func (a *App) dispatchLocked() {
 				continue
 			}
 		}
-		prev := t.Resolver
+		prev, prevMode := t.Resolver, t.Mode
 		t.Resolver = res.Info().ID
 		t.Mode = a.modeForLocked(t, t.Resolver)
 		// a.ctx, because a.mu is held: a hanging resolver must not keep the
@@ -1133,10 +1136,8 @@ func (a *App) dispatchLocked() {
 			settled = append(settled, a.copyLocked(t))
 			continue
 		}
-		// One collision policy for both the skip check and the engine.
-		// CollisionFor resolves the category's rule; ParsePolicy alone would
-		// turn an unset category rule into rename.
-		policy := collide.ParsePolicy(cfg.CollisionFor(t.Category))
+		// One collision policy for the skip and ask checks and the engine.
+		policy := collisionFor(t, cfg)
 		// What an earlier attempt of this task left. The library would find it
 		// under the task's name and write this attempt beside it as
 		// "name (1).ext", once per restart, so it goes before the backend
@@ -1152,7 +1153,7 @@ func (a *App) dispatchLocked() {
 		if policy == collide.Skip && filename(t) != "" && !ownPlace {
 			// The sanitised name is what would land on disk. The task's own
 			// leftover is not in its way.
-			target := filepath.Join(dir, diskName(collide.SafeName(t.Name)))
+			target := conflictTarget(dir, t)
 			if taken, err := collide.Check(target); err == nil && taken && !own.at(target) {
 				// Availability is untouched: this is about the folder, not the
 				// link.
@@ -1161,6 +1162,23 @@ func (a *App) dispatchLocked() {
 				t.SetError("not downloaded: "+target+" already exists", core.CodeFileExists,
 					map[string]string{"file": filepath.Base(target)})
 				settled = append(settled, a.copyLocked(t))
+				continue
+			}
+		}
+		// Ask is decided here for the same reason, and the engine asks again
+		// about a name only the server gives (see askAgainLocked).
+		if policy == collide.Ask && filename(t) != "" && !ownPlace {
+			target := conflictTarget(dir, t)
+			if c, ok := conflictAt(target, cfg.CollisionMaxAttempts); ok && !own.at(target) {
+				// Nothing started, so the backend it was on is still its own.
+				t.Resolver, t.Mode = prev, prevMode
+				if t.Conflict == nil || *t.Conflict != c {
+					t.Conflict = &c
+					// So setWaitingLocked sees a change and sends the figures.
+					t.Waiting = core.WaitingNone
+				}
+				waiting[id] = core.WaitingConflict
+				rest = append(rest, id)
 				continue
 			}
 		}
@@ -1253,7 +1271,7 @@ func (a *App) engineJobLocked(t *core.Task, cfg settings.Settings, url string, h
 	job := engine.Job{
 		TaskID: t.ID, URL: url, Headers: headers, Conns: conns,
 		Dir: a.dirFor(t), WorkDir: a.stagedDirFor(t),
-		Collision: collide.ParsePolicy(cfg.CollisionFor(t.Category)), MaxCollisionAttempts: cfg.CollisionMaxAttempts,
+		Collision: collisionFor(t, cfg), MaxCollisionAttempts: cfg.CollisionMaxAttempts,
 		// These take a link by its look or its origin alone, without knowing
 		// it is a file, and a playlist behind it goes on to yt-dlp.
 		PassOnPlaylists: t.Resolver == "direct" || t.Resolver == "http" || t.Resolver == hostheaders.ResolverID,
@@ -1663,6 +1681,13 @@ func (a *App) onUpdate(id string, u core.Update) {
 	}
 	// The ffmpeg being fetched mends this, so the row waits for it.
 	if u.Status == core.StatusError && t.Reason == core.ReasonNoFFmpeg && a.awaitFFmpegLocked(t) {
+		a.dispatchLocked()
+		c := a.copyLocked(t)
+		a.mu.Unlock()
+		a.publish(&c)
+		return
+	}
+	if u.Status == core.StatusError && t.ErrorCode == core.CodeFileExists && a.askAgainLocked(t) {
 		a.dispatchLocked()
 		c := a.copyLocked(t)
 		a.mu.Unlock()

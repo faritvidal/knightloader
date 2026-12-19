@@ -14,6 +14,7 @@ package api
 
 import (
 	"errors"
+	"io"
 	"io/fs"
 	"net/http"
 	"os"
@@ -35,6 +36,10 @@ const envBrowseRoots = "KL_BROWSE_ROOTS"
 // interface can point at the path box instead.
 const maxFolderEntries = 2000
 
+// maxSubfolderCount caps the count of folders inside each listed folder, which
+// costs one directory read per entry.
+const maxSubfolderCount = 1000
+
 // folderEntry is one directory offered for the next click. Path is built here
 // because the interface does not know this host's separator.
 type folderEntry struct {
@@ -43,6 +48,14 @@ type folderEntry struct {
 	// Target is set on a link whose target is not there and names that
 	// target, so the entry can be shown as one this process cannot open.
 	Target string `json:"target,omitempty"`
+	// Folders and Hidden count the folders inside, the hidden ones apart, so
+	// the interface can count what its switch shows. More says counting
+	// stopped at maxSubfolderCount, and Unread that the folder could not be
+	// read, which leaves it without a count.
+	Folders int  `json:"folders"`
+	Hidden  int  `json:"hidden,omitempty"`
+	More    bool `json:"more,omitempty"`
+	Unread  bool `json:"unread,omitempty"`
 }
 
 // folderLink is a link on the way to the asked folder that leads to a folder
@@ -382,10 +395,48 @@ func readFolders(real, display string, b boundary) ([]folderEntry, bool, error) 
 		return nil, false, err
 	}
 	out := folderEntries(items, real, display, b)
-	if len(out) > maxFolderEntries {
-		return out[:maxFolderEntries], true, nil
+	truncated := len(out) > maxFolderEntries
+	if truncated {
+		out = out[:maxFolderEntries]
 	}
-	return out, false, nil
+	for i, e := range out {
+		if e.Target != "" {
+			continue
+		}
+		shown, hidden, more, ok := countFolders(filepath.Join(real, e.Name))
+		out[i].Folders, out[i].Hidden, out[i].More, out[i].Unread = shown, hidden, more, !ok
+	}
+	return out, truncated, nil
+}
+
+// countFolders counts the folders in dir by their entries alone, so a link is
+// not followed, and reports whether there were more than maxSubfolderCount.
+// ok is false when dir cannot be read to the end.
+func countFolders(dir string) (shown, hidden int, more, ok bool) {
+	f, err := os.Open(dir)
+	if err != nil {
+		return 0, 0, false, false
+	}
+	defer f.Close()
+	for {
+		items, err := f.ReadDir(256)
+		for _, it := range items {
+			if !it.IsDir() {
+				continue
+			}
+			if shown+hidden == maxSubfolderCount {
+				return shown, hidden, true, true
+			}
+			if strings.HasPrefix(it.Name(), ".") {
+				hidden++
+			} else {
+				shown++
+			}
+		}
+		if err != nil {
+			return shown, hidden, false, errors.Is(err, io.EOF)
+		}
+	}
 }
 
 // folderEntries keeps the folders among the items read from real, named

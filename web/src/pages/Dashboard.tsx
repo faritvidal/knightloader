@@ -1,10 +1,20 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { type Instance, type Settings, fetchInstances, fetchSettings } from '../lib/api';
+import {
+  type HistoryEntry,
+  type Instance,
+  type Settings,
+  type VolumeCurve,
+  fetchHistory,
+  fetchInstances,
+  fetchSettings,
+  fetchVolumeCurve,
+} from '../lib/api';
 import { hueVars } from '../lib/appearance';
 import { useTasks } from '../lib/useTasks';
 import { useResource } from '../lib/useResource';
-import { fmtBytes, fmtRate, pct } from '../lib/format';
+import { fmtRate } from '../lib/format';
+import { dayKey } from '../lib/historyDays';
 import { useT, type TranslationKey } from '../lib/i18n';
 import { countTasks } from '../lib/needs';
 import { uploadOf } from '../lib/speedHistory';
@@ -33,10 +43,9 @@ import { SpeedGraph } from '../components/SpeedGraph';
 import { VolumeCard } from '../components/VolumeCard';
 import { Counters } from '../components/Counters';
 import { DiskSpaceTile } from '../components/DiskSpaceTile';
-import { ProgressBar } from '../components/ProgressBar';
-import { StatusPill, rowState } from '../components/StatusPill';
 import { InstanceRow } from '../components/InstanceCard';
 import { TorrentCard } from '../components/TorrentCard';
+import { HISTORY_LIMIT, HISTORY_WINDOW_DAYS, OverviewHistory } from '../components/OverviewHistory';
 import { OverviewSummary } from '../components/OverviewSummary';
 import { AppUpdateNotice } from '../components/AppUpdateNotice';
 import { TransferFlow } from '../components/pictures/TransferFlow';
@@ -57,7 +66,7 @@ import {
 const CARD_NAME: Record<OverviewCard, TranslationKey> = {
   speed: 'overview.totalSpeed',
   flow: 'overview.flow.title',
-  recent: 'overview.recent',
+  recent: 'overview.history.title',
   disk: 'disk.title',
   instances: 'overview.instances',
   torrents: 'overview.torrents.title',
@@ -116,14 +125,23 @@ export function Dashboard() {
   const upload = useMemo(() => uploadOf(list), [list]);
   const flow = useTransferFlow(list, '/api');
 
-  const recent = useMemo(
+  // The history is read again whenever a download finishes or its archive or
+  // checksum settles, which is when a line of it changes.
+  const settled = useMemo(
     () =>
       list
-        .filter((x) => x.status !== 'collected')
-        .sort((a, b) => (a.createdAt > b.createdAt ? -1 : 1))
-        .slice(0, 6),
+        .filter((x) => x.status === 'done')
+        .map((x) => `${x.id}:${x.unpack ?? ''}:${x.checksum ?? ''}`)
+        .join(','),
     [list],
   );
+  const { data: history } = useResource<HistoryEntry[]>(() => fetchHistory(HISTORY_LIMIT), settled);
+  const { data: volume } = useResource<VolumeCurve>(() => fetchVolumeCurve(`${HISTORY_WINDOW_DAYS}d`), settled);
+  const doneToday = useMemo(() => {
+    if (!history) return undefined;
+    const today = dayKey(new Date());
+    return history.filter((e) => dayKey(new Date(e.finishedAt)) === today).length;
+  }, [history]);
 
   // A phone keeps one order, with what needs the person first, and every card
   // takes the full width; the person's order and widths are for wider windows.
@@ -174,36 +192,7 @@ export function Dashboard() {
           </Card>
         );
       case 'recent':
-        return (
-          // SectionTitle's badge is positioned against a `.glim-card`.
-          <Card hue={hue} className="flex flex-col gap-3">
-            <SectionTitle>{t('overview.recent')}</SectionTitle>
-            {recent.length === 0 ? (
-              <EmptyState art="downloads" nested title={t('overview.noDownloads')} />
-            ) : (
-              <div className="glim-well divide-y divide-stone-border/60 p-0">
-                {recent.map((x) => (
-                  <div key={x.id} className="flex items-center gap-4 px-5 py-3">
-                    <div className="min-w-0 flex-1">
-                      <div className="truncate text-sm text-stone-text">{x.name || x.url}</div>
-                      <div className="mt-1.5 max-w-xs">
-                        <ProgressBar
-                          percent={pct(x.loaded, x.size, x.status === 'done')}
-                          active={x.status !== 'error'}
-                          indeterminate={x.status === 'running' && x.size <= 0}
-                          moving={x.status === 'running' || x.status === 'extracting'}
-                          tone={x.status === 'done' ? 'ok' : 'accent'}
-                        />
-                      </div>
-                    </div>
-                    <span className="glim-num text-xs text-stone-textSub">{fmtBytes(x.size)}</span>
-                    <StatusPill status={rowState(x)} />
-                  </div>
-                ))}
-              </div>
-            )}
-          </Card>
-        );
+        return <OverviewHistory entries={history} volume={volume} tasks={list} hue={hue} />;
       case 'instances':
         return (
           <Card hue={hue} className="flex flex-col gap-3">
@@ -285,7 +274,7 @@ export function Dashboard() {
     <div className="flex flex-col gap-10">
       <PageHeader title={t('overview.title')} />
 
-      <OverviewSummary tasks={list} feed={feed} />
+      <OverviewSummary tasks={list} feed={feed} doneToday={doneToday} />
       <AppUpdateNotice />
 
       {editing && (

@@ -1,10 +1,11 @@
-// The accounts page's card for the own Usenet servers. A server is a settings
-// row plus a sealed login (internal/api/routes_usenetservers.go), so it is
-// edited here through its own routes rather than the catalogue's credential
-// dialog: it has a host, a port and limits that no debrid key has. The Add
-// button the page hands in opens the window for a new one through `adding`,
-// which starts on the tiles of lib/usenetProviders.ts.
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+// The own Usenet servers on the accounts page. A server is a settings row
+// plus a sealed login (internal/api/routes_usenetservers.go), so it is edited
+// through its own routes rather than the catalogue's credential dialog: it has
+// a host, a port and limits that no debrid key has. useUsenetServers holds the
+// servers and the window open over them, so the rows can stand in the page's
+// one list of accounts while the windows stay put; a new server's window
+// starts on the tiles of lib/usenetProviders.ts.
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   REDACTED_HEADER,
   type UsenetServerRow,
@@ -19,13 +20,12 @@ import { useToast } from '../lib/toast';
 import { message } from '../lib/intake';
 import { IconBack, IconCheck, IconClose, IconGlobe, IconSave, IconTrash } from '../lib/icons';
 import { USENET_PROVIDERS, type UsenetProvider } from '../lib/usenetProviders';
-import { ConnectionList, ServiceConnection, switchAction } from './AccountConnection';
+import { ADD_HUE, LIST_HUE, ServiceConnection, placeLine, switchAction } from './AccountConnection';
 import type { ConnectionTest } from './ConnectionRow';
 import { BrandPicker, type Brand } from './BrandPicker';
 import { TestButton } from './TestButton';
-import { Button, EmptyState, ErrorCard, InfoBubble, LabelBadge, Modal, NumberInput, PasswordInput, SectionTitle, TextInput, ToggleRow, type ButtonVerdict } from './ui';
+import { Button, ErrorCard, LabelBadge, Modal, NumberInput, PasswordInput, TextInput, ToggleRow, type ButtonVerdict } from './ui';
 import { SettingRow } from '../pages/settings/controls';
-import { AccountSwitches } from './AccountSwitches';
 
 /** A server's last test on this page, kept until the page is left. */
 type Checked = { ok: boolean; detail: string };
@@ -44,27 +44,31 @@ const BLANK: UsenetServerSave = {
   password: '',
 };
 
-export function UsenetServersSection({
-  hue,
-  onChanged,
-  add,
-  adding,
-  onAddClose,
-}: {
-  hue: number;
-  onChanged: () => void;
-  /** The Add button at the end of the card's heading. */
-  add: ReactNode;
-  /** The page asked for a new server's window. */
-  adding: boolean;
-  onAddClose: () => void;
-}) {
+/** The window open over the servers. */
+export type UsenetWindow = { kind: 'add' } | { kind: 'edit'; server: UsenetServerSave } | { kind: 'remove'; server: UsenetServerRow };
+
+export interface UsenetServers {
+  rows: UsenetServerRow[] | null;
+  failed: boolean;
+  checked: Record<string, Checked>;
+  testing: ReadonlySet<string>;
+  open: UsenetWindow | null;
+  setOpen: (open: UsenetWindow | null) => void;
+  load: () => Promise<void>;
+  toggle: (row: UsenetServerRow, enabled: boolean) => Promise<void>;
+  toggleAll: (enabled: boolean) => Promise<void>;
+  test: (row: UsenetServerRow) => Promise<void>;
+  save: (server: UsenetServerSave) => Promise<void>;
+  remove: (row: UsenetServerRow) => Promise<void>;
+}
+
+/** useUsenetServers loads the servers. onChanged hears every saved change, which the priority card follows. */
+export function useUsenetServers(onChanged?: () => void): UsenetServers {
   const { t } = useT();
   const { toast } = useToast();
   const [rows, setRows] = useState<UsenetServerRow[] | null>(null);
   const [failed, setFailed] = useState(false);
-  const [editing, setEditing] = useState<UsenetServerSave | null>(null);
-  const [confirming, setConfirming] = useState<UsenetServerRow | null>(null);
+  const [open, setOpen] = useState<UsenetWindow | null>(null);
   const [checked, setChecked] = useState<Record<string, Checked>>({});
   const [testing, setTesting] = useState<ReadonlySet<string>>(new Set());
 
@@ -73,7 +77,7 @@ export function UsenetServersSection({
       setRows(await fetchUsenetServers());
       setFailed(false);
     } catch {
-      // The rows already shown stay; an empty card would read as no servers.
+      // The rows already shown stay; an empty list would read as no servers.
       setFailed(true);
     }
   }, []);
@@ -82,15 +86,15 @@ export function UsenetServersSection({
     void load();
   }, [load]);
 
-  async function save(s: UsenetServerSave, enabled = s.enabled) {
+  async function store(s: UsenetServerSave, enabled = s.enabled) {
     setRows(await saveUsenetServer({ ...s, enabled }));
-    onChanged();
+    onChanged?.();
   }
 
-  async function onToggle(r: UsenetServerRow, enabled: boolean) {
+  async function toggle(r: UsenetServerRow, enabled: boolean) {
     setRows((cur) => cur?.map((x) => (x.id === r.id ? { ...x, enabled } : x)) ?? cur);
     try {
-      await save(asSave(r), enabled);
+      await store(asSave(r), enabled);
     } catch {
       toast(t('common.loadFailed'), 'fail');
       await load();
@@ -98,12 +102,12 @@ export function UsenetServersSection({
   }
 
   // One after another, since every save answers with the whole list.
-  async function onAll(enabled: boolean) {
-    for (const r of rows ?? []) if (r.enabled !== enabled) await onToggle(r, enabled);
+  async function toggleAll(enabled: boolean) {
+    for (const r of rows ?? []) if (r.enabled !== enabled) await toggle(r, enabled);
   }
 
   // A test that could not run at all reads as a failure on the row's button.
-  async function onTest(r: UsenetServerRow) {
+  async function test(r: UsenetServerRow) {
     setTesting((s) => new Set(s).add(r.id));
     try {
       const res = await testUsenetServer(asSave(r));
@@ -119,110 +123,91 @@ export function UsenetServersSection({
     }
   }
 
-  async function doRemove(r: UsenetServerRow) {
-    setConfirming(null);
+  async function save(s: UsenetServerSave) {
+    await store(s);
+    setChecked((c) => {
+      const next = { ...c };
+      delete next[s.id];
+      return next;
+    });
+  }
+
+  async function remove(r: UsenetServerRow) {
+    setOpen(null);
     try {
       await deleteUsenetServer(r.id);
       toast(t('accounts.removed'), 'info');
       await load();
-      onChanged();
+      onChanged?.();
     } catch {
       toast(t('common.loadFailed'), 'fail');
     }
   }
 
-  const form = editing ?? (adding ? BLANK : null);
-  const rowLabel = (r: UsenetServerRow) =>
-    r.level > 0 ? `${r.host} · ${t('accounts.usenet.levelShort', { n: r.level })}` : r.host;
+  return { rows, failed, checked, testing, open, setOpen, load, toggle, toggleAll, test, save, remove };
+}
 
-  return (
-    <>
-      <SectionTitle
-        hint={t('accounts.usenet.hint')}
-        right={
-          <span className="flex items-center gap-2">
-            <AccountSwitches
-              hue={hue}
-              accounts={(rows ?? []).map((r) => ({
-                key: r.id,
-                label: rowLabel(r),
-                iconHost: r.host,
-                enabled: r.enabled,
-                onToggle: (v) => void onToggle(r, v),
-              }))}
-              onAll={(v) => void onAll(v)}
-            />
-            {add}
-          </span>
+/** usenetName is a server's name: its provider's, or its address, with its level where it has one. */
+export function usenetName(t: ReturnType<typeof useT>['t'], r: UsenetServerRow): string {
+  const name = USENET_PROVIDERS.find((p) => p.host === r.host)?.name ?? r.host;
+  return r.level > 0 ? `${name} · ${t('accounts.usenet.levelShort', { n: r.level })}` : name;
+}
+
+/** UsenetServerRows is the servers as rows of the page's list, or a way to load them again. */
+export function UsenetServerRows({ data }: { data: UsenetServers }) {
+  const { t } = useT();
+  if (data.rows === null) {
+    return data.failed ? (
+      <ErrorCard nested message={t('common.loadFailed')} retry={() => void data.load()} retryLabel={t('common.retry')} />
+    ) : null;
+  }
+  return data.rows.map((r) => (
+    <UsenetConnection
+      key={r.id}
+      server={r}
+      name={usenetName(t, r)}
+      checked={data.checked[r.id]}
+      busy={data.testing.has(r.id)}
+      onTest={() => void data.test(r)}
+      onToggle={(v) => void data.toggle(r, v)}
+      onEdit={() => data.setOpen({ kind: 'edit', server: asSave(r) })}
+      onRemove={() => data.setOpen({ kind: 'remove', server: r })}
+    />
+  ));
+}
+
+/** UsenetServerWindows is the window open over the servers, if any. */
+export function UsenetServerWindows({ data }: { data: UsenetServers }) {
+  const { t } = useT();
+  const { open, setOpen } = data;
+  if (!open) return null;
+  if (open.kind === 'remove') {
+    return (
+      <Modal
+        title={t('accounts.remove')}
+        hue={LIST_HUE}
+        onClose={() => setOpen(null)}
+        footer={
+          <>
+            <span className="flex-1" />
+            <Button kind="secondary" labelled icon={<IconClose />} title={t('common.cancel')} onClick={() => setOpen(null)} />
+            <Button kind="secondary" icon={<IconTrash width={16} height={16} />} onClick={() => void data.remove(open.server)}>
+              {t('accounts.remove')}
+            </Button>
+          </>
         }
       >
-        {t('accounts.usenet.title')}
-      </SectionTitle>
-      {rows === null && failed ? (
-        <ErrorCard nested message={t('common.loadFailed')} retry={() => void load()} retryLabel={t('common.retry')} />
-      ) : rows === null ? (
-        <p className="text-sm text-stone-textMuted">{t('common.loading')}</p>
-      ) : rows.length === 0 ? (
-        <EmptyState art="server"
-          nested
-          title={t('accounts.usenet.empty')}
-        />
-      ) : (
-        <ConnectionList label={t('accounts.usenet.title')}>
-          {rows.map((r) => (
-            <UsenetConnection
-              key={r.id}
-              server={r}
-              name={rowLabel(r)}
-              checked={checked[r.id]}
-              busy={testing.has(r.id)}
-              onTest={() => void onTest(r)}
-              onToggle={(v) => void onToggle(r, v)}
-              onEdit={() => setEditing(asSave(r))}
-              onRemove={() => setConfirming(r)}
-            />
-          ))}
-        </ConnectionList>
-      )}
-
-      {form && (
-        <ServerDialog
-          hue={hue}
-          initial={form}
-          onClose={() => {
-            setEditing(null);
-            onAddClose();
-          }}
-          onSave={async (s) => {
-            await save(s);
-            setChecked((c) => {
-              const next = { ...c };
-              delete next[s.id];
-              return next;
-            });
-          }}
-        />
-      )}
-
-      {confirming && (
-        <Modal
-          title={t('accounts.remove')}
-          hue={hue}
-          onClose={() => setConfirming(null)}
-          footer={
-            <>
-              <span className="flex-1" />
-              <Button kind="secondary" labelled icon={<IconClose />} title={t('common.cancel')} onClick={() => setConfirming(null)} />
-              <Button kind="secondary" icon={<IconTrash width={16} height={16} />} onClick={() => void doRemove(confirming)}>
-                {t('accounts.remove')}
-              </Button>
-            </>
-          }
-        >
-          <p className="text-sm text-stone-text">{t('accounts.removeConfirm', { name: confirming.host })}</p>
-        </Modal>
-      )}
-    </>
+        <p className="text-sm text-stone-text">{t('accounts.removeConfirm', { name: open.server.host })}</p>
+      </Modal>
+    );
+  }
+  return (
+    <ServerDialog
+      hue={open.kind === 'add' ? ADD_HUE : LIST_HUE}
+      initial={open.kind === 'add' ? BLANK : open.server}
+      onClose={() => setOpen(null)}
+      onSave={data.save}
+    />
   );
 }
 
@@ -235,7 +220,7 @@ function asSave(r: UsenetServerRow): UsenetServerSave {
 
 /**
  * UsenetConnection is one server as a connection row. A server is checked only
- * when its Test button asks, so the row says how the last test on this page
+ * when its Test button asks, so its badge says how the last test on this page
  * came out, and the button turns with it.
  */
 function UsenetConnection({
@@ -270,22 +255,28 @@ function UsenetConnection({
   const failed = checked && !checked.ok;
   const badge = !server.enabled ? (
     <LabelBadge label={t('accounts.disabled')} />
+  ) : !checked ? (
+    <LabelBadge label={t('accounts.unchecked')} />
+  ) : checked.ok ? (
+    <LabelBadge tone="ok" label={t('accounts.connected')} />
   ) : (
-    failed && <LabelBadge tone="fail" label={t('accounts.failed')} />
+    <LabelBadge tone="fail" label={t('accounts.failed')} />
   );
   return (
     <ServiceConnection
       name={name}
       host={provider?.site ?? server.host}
-      status={!checked ? t('accounts.unchecked') : checked.ok ? t('accounts.ok') : checked.detail}
-      badges={badge || undefined}
+      status={placeLine(name, server.host)}
+      badges={badge}
       test={test}
       text={{ test: t('accounts.usenet.test'), edit: t('siteLogins.edit'), remove: t('accounts.remove') }}
       actions={[switchAction(t, server.enabled, onToggle)]}
       onTest={onTest}
       onEdit={onEdit}
       onRemove={onRemove}
-    />
+    >
+      {failed && <p className="glim-connection-status">{checked.detail}</p>}
+    </ServiceConnection>
   );
 }
 
@@ -385,7 +376,7 @@ function ServerDialog({
       hint={initial.id ? undefined : t('accounts.usenet.hint')}
       hue={hue}
       // The picker's window, which the form of the picked provider stays in.
-      wide={!initial.id}
+      pick={!initial.id}
       height={initial.id ? 'content' : 'capped'}
       closeOnBackdrop={picking}
       onClose={onClose}
@@ -461,7 +452,12 @@ function ServerDialog({
             <NumberInput value={s.level} min={0} max={9} onValue={(n) => set({ level: n })} />
           </SettingRow>
           <SettingRow control="short" label={t('accounts.usenet.retention')} hint={t('accounts.usenet.retentionHint')}>
-            <NumberInput value={s.retentionDays} min={0} onValue={(n) => set({ retentionDays: n })} />
+            <NumberInput
+              value={s.retentionDays}
+              unit={t('fieldUnit.days', { n: s.retentionDays })}
+              min={0}
+              onValue={(n) => set({ retentionDays: n })}
+            />
           </SettingRow>
           <ToggleRow
             label={t('accounts.usenet.optional')}

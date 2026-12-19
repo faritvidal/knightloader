@@ -1,6 +1,8 @@
+import { RunStrip } from '@glimstone/react/RunStrip';
 import { FieldGroup, IconBadge, NumberInput, TextInput, ToggleRow, useTooltip } from '../../../components/ui';
 import { Tabs } from '../../../components/Tabs';
 import { IconTrash } from '../../../lib/icons';
+import { deliveryMarks, useDeliveryRunsText } from '../../../lib/deliveryRuns';
 import { useT } from '../../../lib/i18n';
 import {
   DEFAULT_TIMEOUT_SECONDS,
@@ -21,8 +23,8 @@ import { TargetHealth } from './TargetHealth';
 import { TargetProbe } from './TargetProbe';
 
 /**
- * TargetRow shows one channel as its name, kind and host, and everything about
- * it in the window the row opens.
+ * TargetRow shows one channel as its name, kind and host with its last
+ * messages at the end, and everything about it in the window the row opens.
  */
 export function TargetRow({
   row,
@@ -50,6 +52,7 @@ export function TargetRow({
   onRemove: () => void;
 }) {
   const { t } = useT();
+  const runsText = useDeliveryRunsText();
   const kindName = useKindName();
   // Only the host, since ntfy and Gotify can take their credential in the query.
   const host = hostOf(addressOf(row)) || addressOf(row);
@@ -76,15 +79,20 @@ export function TargetRow({
             </span>
           )}
         </button>
-        <IconBadge
-          icon={<IconTrash width={16} height={16} />}
-          hue={index}
-          title={t('settings.eventTargets.remove')}
-          aria-label={t('settings.eventTargets.remove')}
-          // No blur, so no commit happens in front of the removal.
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={onRemove}
-        />
+        <span className="flex shrink-0 items-center gap-1.5">
+          <span className="glim-list-row-runs">
+            <RunStrip runs={deliveryMarks(status?.recent ?? [])} text={runsText} />
+          </span>
+          <IconBadge
+            icon={<IconTrash width={16} height={16} />}
+            hue={index}
+            title={t('settings.eventTargets.remove')}
+            aria-label={t('settings.eventTargets.remove')}
+            // No blur, so no commit happens in front of the removal.
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={onRemove}
+          />
+        </span>
       </div>
       <RowRefusal field={`notifyChannels.${index}`} />
 
@@ -157,6 +165,7 @@ export function TargetRow({
                 <NumberInput
                   dir="ltr"
                   value={row.timeoutSeconds ?? 0}
+                  unit={t('fieldUnit.seconds', { n: row.timeoutSeconds ?? 0 })}
                   min={0}
                   max={MAX_TIMEOUT_SECONDS}
                   step={1}

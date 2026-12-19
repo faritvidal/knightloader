@@ -38,6 +38,7 @@ export function VolumeCapCard({ hue }: { hue: number }) {
         <SettingRow control="short" label={t('settings.volume.cap')} hint={t('settings.volume.capHint')}>
           <NumberInput
             value={inGB(cfg.volumeCap)}
+            unit="GB"
             min={0}
             step={STEP_GB}
             onValue={(v) => patch({ volumeCap: fromGB(v) })}

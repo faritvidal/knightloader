@@ -234,7 +234,7 @@ it('keeps an exclude pattern that does not compile out of the draft', () => {
 it('refuses a shortest length above the longest', () => {
   mount([{ url: 'https://example.org/feed.xml', intervalMinutes: 0, maxMinutes: 10 }]);
   openRow(0);
-  const shortest = field('Shortest (minutes)');
+  const shortest = field('Shortest');
   typeAndLeave(shortest, '30');
   expect(reason(shortest)).toBe('This is longer than the longest length, so nothing would be taken. It is not saved.');
   expect(stored[0].minMinutes).toBeUndefined();

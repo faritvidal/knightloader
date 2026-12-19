@@ -294,24 +294,25 @@ export const SETTINGS_INDEX: Record<string, SettingsCard[]> = {
         'settings.system.lifecycleNoteContainer',
       ],
     },
-    // GlimStone's automatic backups card, worded in its own texts but for its
-    // title, hint and the fields below. Its tiles show GlimStone's short names
-    // and carry these as their fields' names, with no caption to jump to, and
-    // Download backup and Upload backup stand at its end with no anchor of
-    // their own. The restore window's strings stay out: it opens only once a
-    // file is chosen.
+    // The backup card, whose rows are its three tiles and the folder.
     {
       title: 'settings.autoBackup.title',
       hint: 'settings.autoBackup.titleHint',
-      rows: [],
+      rows: [
+        { key: 'settings.backupCard.everyDays', hint: 'settings.autoBackup.intervalHint' },
+        { key: 'settings.backupCard.at', hint: 'settings.backupCard.atHint' },
+        { key: 'settings.backupCard.keep', hint: 'settings.autoBackup.keepHint' },
+        { key: 'settings.backupCard.folder', hint: 'settings.autoBackup.whereHint' },
+      ],
+      // The sign-ins switch and the buttons, with no anchor of their own. The
+      // restore's strings stay out: its dialog exists only once a file is chosen.
       also: [
-        'settings.autoBackup.interval',
-        'settings.autoBackup.keep',
-        'settings.autoBackup.where',
+        'settings.backupCard.credentials',
+        'settings.backupCard.set',
+        'settings.backupCard.remove',
         'settings.system.backupButton',
         'settings.system.restoreButton',
       ],
-      body: ['settings.autoBackup.intervalHint', 'settings.autoBackup.keepHint', 'settings.autoBackup.whereHint'],
     },
     {
       title: 'settings.jdimport.cardTitle',
@@ -446,12 +447,13 @@ export const SETTINGS_INDEX: Record<string, SettingsCard[]> = {
         'settings.modules.reason.captchaNoJD',
       ],
     },
-    // The fields are in the window a server row opens, so they lead to the card.
+    // The fields are in the windows the tiles open, so they lead to the card.
     {
-      title: 'accounts.usenet.title',
-      hint: 'accounts.usenet.hint',
+      title: 'accounts.newAccount',
       rows: [],
       also: [
+        'accounts.accountLabel',
+        'accounts.server.hostField',
         'accounts.usenet.host',
         'accounts.usenet.port',
         'accounts.usenet.tls',
@@ -464,6 +466,15 @@ export const SETTINGS_INDEX: Record<string, SettingsCard[]> = {
         'accounts.usenet.test',
       ],
       body: [
+        'accounts.debrid.hint',
+        'accounts.captcha.hint',
+        'accounts.captcha.jd',
+        'accounts.server.hint',
+        'accounts.server.hostHint',
+        'accounts.accountLabelHint',
+        'accounts.keyLabel',
+        'accounts.keyHint',
+        'accounts.usenet.hint',
         'accounts.usenet.hostHint',
         'accounts.usenet.portHint',
         'accounts.usenet.tlsHint',
@@ -473,6 +484,12 @@ export const SETTINGS_INDEX: Record<string, SettingsCard[]> = {
         'accounts.usenet.retentionHint',
         'accounts.usenet.optionalHint',
       ],
+    },
+    {
+      title: 'accounts.routing.priorityTitle',
+      hint: 'accounts.routing.orderHint',
+      rows: [],
+      body: ['accounts.routing.orderHintTorrents', 'accounts.routing.priorityIntro', 'accounts.routing.priorityAutoHint'],
     },
   ],
 

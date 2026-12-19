@@ -302,6 +302,9 @@ func TestWithoutCredentialsTheAutomaticBackupLeavesTheSecretsOutDespiteThePasswo
 	if carriesAccounts(t, raw) {
 		t.Error("the backup carries the stored accounts")
 	}
+	if !st.Locked {
+		t.Error("switching the credentials off dropped the backup password")
+	}
 }
 
 func TestWithoutCredentialsTheFortressExportLeavesTheSecretsOut(t *testing.T) {

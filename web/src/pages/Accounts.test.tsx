@@ -39,20 +39,23 @@ const button = (text: string) =>
 const card = (title: string) =>
   [...host.querySelectorAll('.glim-card')].find((c) => c.querySelector('h2')?.textContent?.startsWith(title))!;
 
-/** The Add button at the end of a card's heading. */
-const adder = (title: string) =>
-  [...card(title).querySelectorAll<HTMLButtonElement>('button')].find((b) => /^Add /.test(b.textContent ?? ''));
+/** The list of every account there is. */
+const list = () => host.querySelector<HTMLElement>('[role="group"][aria-label="Your accounts"]');
 
-/** The gear at the end of a card's heading, beside its Add button. */
-const gear = (title: string) => card(title).querySelector<HTMLButtonElement>('button[aria-label="Card actions"]');
+/** The tile that adds an account of the kind titled `title`. */
+const addTile = (title: string) =>
+  [...host.querySelectorAll<HTMLButtonElement>('.glim-choice')].find((b) => b.querySelector('.glim-choice-title')?.textContent === title);
+
+/** The gear at the end of the list's heading. */
+const gear = () => card('Your accounts').querySelector<HTMLButtonElement>('button[aria-label="Card actions"]');
 
 /** The entry of the open menu reading `text`. */
 const entry = (text: string) =>
   [...document.querySelectorAll<HTMLButtonElement>('[role="menu"] button')].find((b) => b.textContent === text)!;
 
-/** openSwitches opens the list of a card's accounts from the gear on its heading. */
-async function openSwitches(title: string) {
-  await act(async () => gear(title)!.click());
+/** openSwitches opens the list of every account from the gear on the list's heading. */
+async function openSwitches() {
+  await act(async () => gear()!.click());
   await act(async () => entry('Enable or disable accounts').click());
 }
 
@@ -60,9 +63,9 @@ async function openSwitches(title: string) {
 const accountSwitch = (name: string) =>
   document.querySelector<HTMLButtonElement>(`[role="dialog"] [role="switch"][aria-label="Enable ${name}"]`)!;
 
-/** addIn presses the Add button of the card headed `title`. */
+/** addIn presses the tile that adds an account of the kind titled `title`. */
 async function addIn(title: string) {
-  await act(async () => adder(title)!.click());
+  await act(async () => addTile(title)!.click());
 }
 
 // jsdom has no SMIL clock for the priority pictures to hold.
@@ -100,7 +103,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-it('lists a stored captcha account in its own section, apart from the debrid accounts', async () => {
+it('lists a stored captcha account among the accounts, and only the accounts there are', async () => {
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: string) => {
@@ -137,11 +140,9 @@ it('lists a stored captcha account in its own section, apart from the debrid acc
       </I18nProvider>,
     ),
   );
-  const solvers = host.querySelector('[aria-label="Captcha accounts"]');
-  expect(solvers?.textContent).toContain('CapSolver');
-  const debrid = host.querySelector('[aria-label="Debrid accounts"]');
-  expect(debrid).toBeNull();
-  expect(host.textContent).toContain('No debrid accounts yet');
+  const rows = [...list()!.querySelectorAll('[data-glim="ConnectionRow"]')].map((r) => r.getAttribute('aria-label'));
+  expect(rows).toEqual(['CapSolver']);
+  expect(host.textContent).not.toContain('No debrid accounts yet');
 });
 
 it('offers Allow free downloads on the Accounts page itself, not only on its settings tab', async () => {
@@ -174,7 +175,7 @@ it('offers Allow free downloads on the Accounts page itself, not only on its set
   expect(toggle!.getAttribute('aria-checked')).toBe('false');
 });
 
-it('lists a multihoster login kept for JDownloader with the hoster accounts, not the debrid ones', async () => {
+it('lists a multihoster login kept for JDownloader as a hoster login', async () => {
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: string) => {
@@ -204,8 +205,9 @@ it('lists a multihoster login kept for JDownloader with the hoster accounts, not
       </I18nProvider>,
     ),
   );
-  expect(host.querySelector('[aria-label="Hoster accounts"]')?.textContent).toContain('leechall.io');
-  expect(host.querySelector('[aria-label="Debrid accounts"]')).toBeNull();
+  const row = list()!.querySelector('[data-glim="ConnectionRow"][aria-label="leechall.io"]')!;
+  expect(row.querySelector('.glim-connection-badges')?.textContent).toBe('Connected');
+  expect(row.querySelector('[data-connection="test"]')).toBeNull();
   expect(host.textContent).not.toContain('through JDownloader');
 });
 
@@ -250,7 +252,7 @@ it('adds a seedbox login under its hostname, cut from a pasted link', async () =
       </I18nProvider>,
     ),
   );
-  expect(host.querySelector('[aria-label="Seedboxes"]')?.textContent).toContain('nas.lan');
+  expect(list()?.textContent).toContain('nas.lan');
 
   const field = (caption: string) =>
     [...document.querySelectorAll('label')].find((l) => l.textContent?.startsWith(caption))!.querySelector('input')!;
@@ -259,7 +261,7 @@ it('adds a seedbox login under its hostname, cut from a pasted link', async () =
     act(() => input.dispatchEvent(new Event('input', { bubbles: true })));
   };
 
-  await addIn('Seedboxes');
+  await addIn('Own server');
   type(field('Hostname'), 'ftp://Seedbox.Example.net:2121/files/');
   type(field('Username'), 'knight');
   type(field('Password'), 'hunter2');
@@ -311,7 +313,7 @@ it('saves a seedbox only under a name a host can have', async () => {
     act(() => input.dispatchEvent(new Event('input', { bubbles: true })));
   };
 
-  await addIn('Seedboxes');
+  await addIn('Own server');
   type(field('Username'), 'knight');
   type(field('Password'), 'hunter2');
   for (const name of ['nas!box', 'nas"box', 'nas{box}', 'two words']) {
@@ -324,7 +326,7 @@ it('saves a seedbox only under a name a host can have', async () => {
   expect(posted).toEqual([{ service: 'remotefs', account: 'fe80::1', username: 'knight', password: 'hunter2' }]);
 });
 
-it('lists the own Usenet servers in their own section and saves a switch without the stored password', async () => {
+it('lists the own Usenet servers with their level and saves a switch without the stored password', async () => {
   const posted: unknown[] = [];
   const server = {
     id: 'news.example.com',
@@ -363,9 +365,9 @@ it('lists the own Usenet servers in their own section and saves a switch without
       </I18nProvider>,
     ),
   );
-  const table = host.querySelector('[aria-label="Usenet servers"]');
-  expect(table?.textContent).toContain('news.example.com · Level 1');
-  await openSwitches('Usenet servers');
+  const row = list()!.querySelector('[data-glim="ConnectionRow"][aria-label="news.example.com · Level 1"]')!;
+  expect(row.querySelector('.glim-connection-status')?.textContent).toBe('news.example.com');
+  await openSwitches();
   await act(async () => accountSwitch('news.example.com · Level 1').click());
   expect(posted).toEqual([
     expect.objectContaining({ id: 'news.example.com', enabled: false, username: 'reader', password: '********' }),
@@ -405,69 +407,167 @@ function stubCatalogue(catalogue: unknown[], hosts = [{ id: 'rapidgator.net', la
 
 const windowTitle = () => document.querySelector('[role="dialog"] h2')?.textContent;
 
-it('gives every card its own Add button at the end of its heading', async () => {
+it('offers a tile for every kind of account and no other way to add one', async () => {
   stubCatalogue(services);
   await act(async () => root.render(page));
 
-  const titles = ['Debrid accounts', 'Hoster accounts', 'Usenet servers', 'Seedboxes', 'Captcha accounts'];
-  expect(titles.map((t) => adder(t)?.textContent)).toEqual([
-    'Add an account',
-    'Add an account',
-    'Add a server',
-    'Add a seedbox',
-    'Add an account',
+  expect([...host.querySelectorAll('.glim-choice-title')].map((t) => t.textContent)).toEqual([
+    'Debrid account',
+    'Hoster account',
+    'Usenet server',
+    'Usenet indexer',
+    'Own server',
+    'Captcha account',
   ]);
-  const loose = [...document.querySelectorAll('button')].filter(
-    (b) => /^Add /.test(b.textContent ?? '') && !b.closest('.glim-card'),
-  );
+  const loose = [...document.querySelectorAll('button')].filter((b) => /^Add /.test(b.textContent ?? ''));
   expect(loose).toEqual([]);
 });
 
-it('puts the hoster accounts right under the debrid ones, each card at the next palette place', async () => {
+it('shows the tiles alone while there is no account, and the list under them once there is one', async () => {
   stubCatalogue(services);
   await act(async () => root.render(page));
+  expect(card('Your accounts')).toBeUndefined();
 
-  const cards = [...host.querySelectorAll<HTMLElement>('.glim-card')].slice(0, 6);
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string) => {
+      if (url === '/api/accounts/catalogue') return reply(services);
+      if (url === '/api/usenet/indexers') return reply([{ id: 'geek', name: 'NZBgeek', url: 'https://api.nzbgeek.info', enabled: true, hasKey: true }]);
+      if (url === '/api/settings') return reply({ premiumOnly: false });
+      if (url === '/api/features') return reply({ modules: [], pages: [] });
+      return reply([]);
+    }),
+  );
+  act(() => root.unmount());
+  root = createRoot(host);
+  await act(async () => root.render(page));
+  const cards = [...host.querySelectorAll<HTMLElement>('.glim-card')].slice(0, 2);
   expect(cards.map((c) => c.querySelector('h2')?.textContent)).toEqual([
-    expect.stringMatching(/^Debrid accounts/),
-    expect.stringMatching(/^Hoster accounts/),
-    expect.stringMatching(/^Usenet servers/),
-    expect.stringMatching(/^Usenet indexers/),
-    expect.stringMatching(/^Seedboxes/),
-    expect.stringMatching(/^Captcha accounts/),
+    expect.stringMatching(/^Add an account/),
+    expect.stringMatching(/^Your accounts/),
   ]);
-  expect(cards.map((c) => c.style.getPropertyValue('--item-hue'))).toEqual([0, 1, 2, 3, 4, 5].map((n) => `var(--rb-${n})`));
+  expect(cards.map((c) => c.style.getPropertyValue('--item-hue'))).toEqual([0, 1].map((n) => `var(--rb-${n})`));
+  expect(list()?.querySelector('[data-glim="ConnectionRow"][aria-label="NZBgeek"]')).not.toBeNull();
 });
 
-it('says on the captcha accounts card that JDownloader answers its own captchas with them too', async () => {
+it('lists every kind of account in one list, the debrid accounts first and the captcha solvers last', async () => {
+  const stored = (service: string, account = '') => ({
+    id: account ? `${service}:${account}` : service,
+    service,
+    account,
+    label: '',
+    enabled: true,
+    configured: true,
+    fromEnv: false,
+    ok: true,
+    detail: 'ok',
+    hosts: 0,
+  });
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string) => {
+      if (url === '/api/accounts/catalogue') return reply(services);
+      if (url === '/api/accounts') return reply([stored('capsolver'), stored('remotefs', 'nas.lan'), stored('torbox')]);
+      if (url === '/api/hosterauth/logins') return reply([{ host: 'rapidgator.net', username: 'maria', status: 'active', enabled: true }]);
+      if (url === '/api/usenet/servers') {
+        return reply([{ id: 'eweka', host: 'news.eweka.nl', port: 563, tls: true, connections: 8, level: 0, enabled: true, hasPassword: true }]);
+      }
+      if (url === '/api/usenet/indexers') return reply([{ id: 'geek', name: 'NZBgeek', url: 'https://api.nzbgeek.info', enabled: true, hasKey: true }]);
+      if (url === '/api/settings') return reply({ premiumOnly: false });
+      if (url === '/api/features') return reply({ modules: [], pages: [] });
+      return reply([]);
+    }),
+  );
+  await act(async () => root.render(page));
+  const rows = [...list()!.querySelectorAll('[data-glim="ConnectionRow"]')];
+  expect(rows.map((r) => r.getAttribute('aria-label'))).toEqual(['TorBox', 'rapidgator.net', 'Eweka', 'NZBgeek', 'nas.lan', 'CapSolver']);
+  // Each says where it leads, unless its name says that already.
+  expect(rows.map((r) => r.querySelector('.glim-connection-status')?.textContent)).toEqual([
+    'torbox.app',
+    undefined,
+    'news.eweka.nl',
+    'api.nzbgeek.info',
+    undefined,
+    'dashboard.capsolver.com',
+  ]);
+  // The badge stands in the row's head, across from the name.
+  expect(rows.map((r) => r.querySelector('.glim-connection-head .glim-connection-badges')?.textContent)).toEqual([
+    'Connected',
+    'Connected',
+    'Not checked',
+    'Not checked',
+    'Not checked',
+    'Connected',
+  ]);
+});
+
+it('says on the captcha accounts\' window that JDownloader answers its own captchas with them too', async () => {
   stubCatalogue(services);
   await act(async () => root.render(page));
-
-  const card = [...host.querySelectorAll<HTMLElement>('.glim-card')].find((c) => c.querySelector('h2')?.textContent?.startsWith('Captcha accounts'));
-  expect(card?.querySelector('[role="note"]')?.getAttribute('aria-label')).toContain(en['accounts.captcha.jd']);
+  await addIn('Captcha account');
+  expect(document.querySelector('[role="dialog"] [role="note"]')?.getAttribute('aria-label')).toContain(en['accounts.captcha.jd']);
 });
 
-it('offers no seedbox card where the instance has no such service', async () => {
+it('names the browsers KnightLoader cannot read once, under the list', async () => {
+  const site = (id: string, name: string) => ({
+    id,
+    name,
+    host: `${id}.com`,
+    loginUrl: '',
+    domains: [`${id}.com`],
+    state: 'signedOut',
+    unreadable: ['Chrome'],
+    readsBrowsers: true,
+    listed: true,
+  });
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string) => {
+      if (url === '/api/sitelogins') return reply([site('patreon', 'Patreon'), site('youtube', 'YouTube')]);
+      if (url === '/api/settings') return reply({ premiumOnly: false });
+      if (url === '/api/features') return reply({ modules: [], pages: [] });
+      return reply([]);
+    }),
+  );
+  await act(async () => root.render(page));
+  const yours = card('Your accounts');
+  expect((yours.textContent ?? '').split('cannot read sign-ins from Chrome').length).toBe(2);
+  expect(list()!.textContent).not.toContain('cannot read sign-ins');
+});
+
+it('offers no tile for an own server where the instance has no such service', async () => {
   stubCatalogue(services.filter((s) => s.group !== 'remoteServer'));
   await act(async () => root.render(page));
-  expect(card('Seedboxes')).toBeUndefined();
+  expect(addTile('Own server')).toBeUndefined();
+  expect(addTile('Captcha account')).toBeDefined();
 });
 
-it('opens the picker of its own kind from a card, in one window', async () => {
+it('opens the picker in a window of its own, with taller tiles and the same room on every side', async () => {
   stubCatalogue(services);
   await act(async () => root.render(page));
-  await addIn('Captcha accounts');
+  await addIn('Debrid account');
+  const window = document.querySelector('[role="dialog"]')!;
+  expect(window.classList).toContain('glim-pick-window');
+  expect(window.className).toMatch(/\bp-6\b/);
+  expect(window.className).toMatch(/\bgap-6\b/);
+  expect(window.className).not.toMatch(/max-w-/);
+});
+
+it('opens the picker of its own kind from a tile, in one window', async () => {
+  stubCatalogue(services);
+  await act(async () => root.render(page));
+  await addIn('Captcha account');
   expect(document.querySelectorAll('[role="dialog"]')).toHaveLength(1);
   expect(document.querySelector('[data-new="account-picker"]')?.textContent).toContain('CapSolver');
   expect(document.querySelector('[data-new="account-picker"]')?.textContent).not.toContain('TorBox');
   expect(document.querySelector('[role="dialog"] input[type="search"]')).toBeNull();
 });
 
-it('opens the list of services from the debrid card, and a new account leads back to it', async () => {
+it('opens the list of services from the debrid tile, and a new account leads back to it', async () => {
   stubCatalogue(services);
   await act(async () => root.render(page));
 
-  await addIn('Debrid accounts');
+  await addIn('Debrid account');
   expect(windowTitle()).toContain('Choose a debrid account');
   expect(document.querySelector('[role="dialog"] input[type="search"]')).toBeNull();
   // A tile without a key is the brand's name alone, under the pointer too.
@@ -485,7 +585,7 @@ it('opens the list of services from the debrid card, and a new account leads bac
   expect(windowTitle()).toContain('Choose a debrid account');
 
   await act(async () => button('Cancel').click());
-  await addIn('Captcha accounts');
+  await addIn('Captcha account');
   expect(windowTitle()).toContain('Choose a captcha account');
 });
 
@@ -493,31 +593,31 @@ it('says there is nothing to add when no service or hoster is offered', async ()
   stubCatalogue(services.filter((s) => s.group !== 'debrid'), []);
   await act(async () => root.render(page));
 
-  await addIn('Debrid accounts');
+  await addIn('Debrid account');
   expect(document.querySelector('[role="dialog"]')?.textContent).toContain('No services available.');
   await act(async () => button('Cancel').click());
-  await addIn('Hoster accounts');
+  await addIn('Hoster account');
   expect(document.querySelector('[role="dialog"]')?.textContent).toContain('No hosters available.');
 });
 
-it('opens the window of the cards that keep their own, each time it is asked for', async () => {
+it('opens the window of the kinds that keep their own, each time it is asked for', async () => {
   stubCatalogue(services);
   await act(async () => root.render(page));
 
-  await addIn('Usenet servers');
+  await addIn('Usenet server');
   expect(windowTitle()).toContain('Choose a Usenet provider');
   await act(async () => button('Cancel').click());
   expect(document.querySelector('[role="dialog"]')).toBeNull();
-  await addIn('Usenet servers');
+  await addIn('Usenet server');
   expect(windowTitle()).toContain('Choose a Usenet provider');
   await act(async () => button('Cancel').click());
 
-  await addIn('Hoster accounts');
+  await addIn('Hoster account');
   expect(windowTitle()).toContain('Choose a hoster account');
   expect(document.querySelector('[role="dialog"] input[type="search"]')).toBeNull();
   await act(async () => button('Cancel').click());
   expect(document.querySelector('[role="dialog"]')).toBeNull();
-  await addIn('Hoster accounts');
+  await addIn('Hoster account');
   expect(windowTitle()).toContain('Choose a hoster account');
 });
 
@@ -549,7 +649,7 @@ describe('a new Usenet server', () => {
       }),
     );
     await act(async () => root.render(page));
-    await addIn('Usenet servers');
+    await addIn('Usenet server');
     expect(tile('Eweka').textContent).toBe('Eweka');
 
     await act(async () => tile('Eweka').click());
@@ -570,7 +670,7 @@ describe('a new Usenet server', () => {
   it('keeps an empty form for any other server', async () => {
     stubCatalogue(services);
     await act(async () => root.render(page));
-    await addIn('Usenet servers');
+    await addIn('Usenet server');
     await act(async () => tile('Other server').click());
     expect(windowTitle()).toContain('New Usenet server');
     expect(field('Server').value).toBe('');
@@ -580,7 +680,7 @@ describe('a new Usenet server', () => {
   it('leads back from a provider\'s form to the tiles', async () => {
     stubCatalogue(services);
     await act(async () => root.render(page));
-    await addIn('Usenet servers');
+    await addIn('Usenet server');
     await act(async () => tile('Newshosting').click());
     await act(async () => button('Back').click());
     expect(windowTitle()).toContain('Choose a Usenet provider');
@@ -604,7 +704,7 @@ it('offers an account’s options as buttons on its row, Remove last', async () 
     }),
   );
   await act(async () => root.render(page));
-  const row = host.querySelector('[aria-label="Debrid accounts"] [data-glim="ConnectionRow"][aria-label="TorBox"]')!;
+  const row = list()!.querySelector('[data-glim="ConnectionRow"][aria-label="TorBox"]')!;
   const words = [...row.querySelectorAll('.glim-connection-actions button')].map((b) => b.textContent);
   expect(words).toEqual(['Disable', 'Refresh', 'Edit', 'Remove']);
 
@@ -651,22 +751,59 @@ describe('every connected service as a connection row', () => {
 
   const row = (name: string) => host.querySelector<HTMLElement>(`[data-glim="ConnectionRow"][aria-label="${name}"]`)!;
   const status = (name: string) => row(name).querySelector('.glim-connection-status')?.textContent;
+  const statuses = (name: string) => [...row(name).querySelectorAll('.glim-connection-status')].map((p) => p.textContent);
   const buttons = (name: string) => [...row(name).querySelectorAll('.glim-connection-actions button')].map((b) => b.textContent);
 
-  it('says a debrid account’s plan, how long it runs and what is left of its traffic, and offers to renew it', async () => {
+  /** What the bubble on a row's badge says, once the pointer is on it. */
+  async function badgeBubble(name: string): Promise<string> {
+    const note = row(name).querySelector('.glim-connection-badges [role="note"]')!;
+    await act(async () => note.dispatchEvent(new MouseEvent('mouseover', { bubbles: true })));
+    return document.querySelector('[role="tooltip"]')?.textContent ?? '';
+  }
+
+  it('says where a debrid account leads, shows its traffic as a bar and offers to renew it', async () => {
     answers['/api/accounts'] = [account({ expiry: later })];
     await act(async () => root.render(page));
-    expect(status('Real-Debrid')).toMatch(/^Premium · Runs until .*2027/);
+    expect(status('Real-Debrid')).toBe('real-debrid.com');
+    expect(row('Real-Debrid').querySelector('[role="meter"]')?.getAttribute('aria-valuenow')).toBe('30');
+    expect(row('Real-Debrid').textContent).toContain('30 GB used');
     expect(row('Real-Debrid').textContent).toContain('70 GB of 100 GB left');
-    expect(row('Real-Debrid').querySelector('.glim-connection-badges')).toBeNull();
+    expect(row('Real-Debrid').querySelector('.glim-connection-badges')?.textContent).toBe('Connected');
     expect(buttons('Real-Debrid')).toEqual(['Renew', 'Disable', 'Refresh', 'Edit', 'Remove']);
   });
 
-  it('puts a failed check in a badge after the name and its reason in the status line', async () => {
+  it('names each hoster whose own volume is spent under the allowance, with the time it comes back', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 9, 30, 9, 0));
+    const back = new Date(2026, 9, 30, 13, 0).toISOString();
+    answers['/api/accounts'] = [
+      account({
+        paused: [
+          { volume: true, until: back },
+          { volume: true, host: 'down.example', until: back },
+          { host: 'off.example', until: back },
+          { volume: true, host: 'over.example', until: new Date(2026, 9, 30, 8, 0).toISOString() },
+          { volume: true, host: 'rapidgator.net', until: back },
+        ],
+      }),
+    ];
+    await act(async () => root.render(page));
+    vi.useRealTimers();
+    const lines = statuses('Real-Debrid').slice(1).map((s) => s?.replace(/\s/g, ' '));
+    expect(lines).toEqual(['down.example used up until 1:00 PM', 'Rapidgator used up until 1:00 PM']);
+  });
+
+  it('puts a debrid account’s plan and how long it runs behind its badge', async () => {
+    answers['/api/accounts'] = [account({ expiry: later })];
+    await act(async () => root.render(page));
+    expect(await badgeBubble('Real-Debrid')).toMatch(/^Premium · Runs until .*2027/);
+  });
+
+  it('puts a failed check in the badge and its reason under where the account leads', async () => {
     answers['/api/accounts'] = [account({ ok: false, detail: 'The key was refused (401)' })];
     await act(async () => root.render(page));
     expect(row('Real-Debrid').querySelector('.glim-connection-badges')?.textContent).toBe('Not working');
-    expect(status('Real-Debrid')).toBe('The key was refused (401)');
+    expect(statuses('Real-Debrid')).toEqual(['real-debrid.com', 'The key was refused (401)']);
   });
 
   it('turns the Refresh button red with the reason when the account still fails', async () => {
@@ -700,16 +837,18 @@ describe('every connected service as a connection row', () => {
     answers['/api/accounts'] = [account({ id: 'remotefs:nas.lan', service: 'remotefs', account: 'nas.lan', detail: '', tier: 'unknown' })];
     await act(async () => root.render(page));
     expect(buttons('nas.lan')).toEqual(['Disable', 'Edit', 'Remove']);
-    expect(status('nas.lan')).toContain('only when it downloads from it');
+    expect(row('nas.lan').querySelector('.glim-connection-badges')?.textContent).toBe('Not checked');
+    expect(await badgeBubble('nas.lan')).toContain('only when it downloads from it');
   });
 
-  it('says a hoster login’s plan and traffic and offers no test, which JD has none of', async () => {
+  it('shows a hoster login’s traffic, puts its plan behind its badge and offers no test, which JD has none of', async () => {
     answers['/api/hosterauth/logins'] = [
       { host: 'rapidgator.net', username: 'maria', status: 'active', enabled: true, tier: 'free', expiry: later, trafficLeft: 3 * 1024 ** 3, trafficMax: 10 * 1024 ** 3 },
     ];
     await act(async () => root.render(page));
-    expect(status('rapidgator.net')).toMatch(/^Free · Runs until /);
+    expect(row('rapidgator.net').textContent).toContain('7.0 GB used');
     expect(row('rapidgator.net').textContent).toContain('3.0 GB of 10 GB left');
+    expect(await badgeBubble('rapidgator.net')).toMatch(/^Free · Runs until /);
     expect(buttons('rapidgator.net')).toEqual(['Disable', 'Edit', 'Remove']);
   });
 
@@ -745,9 +884,10 @@ describe('every connected service as a connection row', () => {
       }),
     );
     await act(async () => root.render(page));
-    expect(status('news.example.com')).toBe('Not checked');
+    expect(row('news.example.com').querySelector('.glim-connection-badges')?.textContent).toBe('Not checked');
+    expect(statuses('news.example.com')).toEqual([]);
     await act(async () => row('news.example.com').querySelector<HTMLButtonElement>('[data-connection="test"]')!.click());
-    expect(status('news.example.com')).toBe('481 authentication failed');
+    expect(statuses('news.example.com')).toEqual(['481 authentication failed']);
     expect(row('news.example.com').querySelector('.glim-connection-badges')?.textContent).toBe('Not working');
   });
 });
@@ -769,12 +909,12 @@ it('offers to load the Usenet servers again when the list does not come, instead
     }),
   );
   await act(async () => root.render(page));
-  const usenet = card('Usenet servers');
+  const usenet = card('Your accounts');
   expect(usenet.textContent).not.toContain('No Usenet servers yet');
   expect(usenet.textContent).toContain('Could not load this.');
   up = true;
   await act(async () => [...usenet.querySelectorAll('button')].find((b) => b.textContent === 'Try again')!.click());
-  expect(card('Usenet servers').textContent).toContain('news.example.com');
+  expect(list()?.textContent).toContain('news.example.com');
 });
 
 describe('enabling and disabling accounts', () => {
@@ -814,18 +954,18 @@ describe('enabling and disabling accounts', () => {
     );
   });
 
-  const row = (name: string) => host.querySelector(`[aria-label="Debrid accounts"] [data-glim="ConnectionRow"][aria-label="${name}"]`)!;
+  const row = (name: string) => list()!.querySelector(`[data-glim="ConnectionRow"][aria-label="${name}"]`)!;
 
   it('leaves the switch out of the rows and says in its row that an account is disabled', async () => {
     await act(async () => root.render(page));
-    expect(card('Debrid accounts').querySelector('[role="switch"]')).toBeNull();
+    expect(card('Your accounts').querySelector('[role="switch"]')).toBeNull();
     expect(row('Real-Debrid').textContent).toContain('Disabled');
     expect(row('TorBox').textContent).not.toContain('Disabled');
   });
 
-  it('switches one account at a time in the list behind the gear on its card', async () => {
+  it('switches one account at a time in the list behind the gear on the list', async () => {
     await act(async () => root.render(page));
-    await openSwitches('Debrid accounts');
+    await openSwitches();
     expect(accountSwitch('TorBox').getAttribute('aria-checked')).toBe('true');
     expect(accountSwitch('Real-Debrid').getAttribute('aria-checked')).toBe('false');
     await act(async () => accountSwitch('Real-Debrid').click());
@@ -833,9 +973,9 @@ describe('enabling and disabling accounts', () => {
     expect(accountSwitch('Real-Debrid').getAttribute('aria-checked')).toBe('true');
   });
 
-  it('enables every account of a card at once from its gear, and leaves the ones already on alone', async () => {
+  it('enables every account at once from the gear, and leaves the ones already on alone', async () => {
     await act(async () => root.render(page));
-    await act(async () => gear('Debrid accounts')!.click());
+    await act(async () => gear()!.click());
     expect(entry('Disable all').disabled).toBe(false);
     await act(async () => entry('Enable all').click());
     expect(switched).toEqual([{ service: 'realdebrid', account: '', enabled: true }]);
@@ -844,9 +984,9 @@ describe('enabling and disabling accounts', () => {
 
   it('offers to enable all only while one is disabled', async () => {
     await act(async () => root.render(page));
-    await act(async () => gear('Debrid accounts')!.click());
+    await act(async () => gear()!.click());
     await act(async () => entry('Disable all').click());
-    await act(async () => gear('Debrid accounts')!.click());
+    await act(async () => gear()!.click());
     expect(entry('Disable all').disabled).toBe(true);
     expect(entry('Enable all').disabled).toBe(false);
   });
@@ -924,7 +1064,7 @@ it.each([
     }),
   );
   await act(async () => root.render(page));
-  const row = card('Hoster accounts').querySelector('[data-glim="ConnectionRow"][aria-label="rapidgator.net"]')!;
+  const row = list()!.querySelector('[data-glim="ConnectionRow"][aria-label="rapidgator.net"]')!;
   expect(row.querySelector('.glim-connection-status')?.textContent).toBe(words);
 });
 
@@ -1097,7 +1237,7 @@ describe('a hoster login with two-factor sign-in', () => {
 
   async function openNewLogin() {
     await act(async () => root.render(page));
-    await addIn('Hoster accounts');
+    await addIn('Hoster account');
     const tile = [...document.querySelectorAll<HTMLButtonElement>('[data-new="hoster-logos"] button')].find((b) =>
       b.textContent?.startsWith('Rapidgator'),
     )!;
@@ -1108,7 +1248,7 @@ describe('a hoster login with two-factor sign-in', () => {
 
   async function openStored() {
     await act(async () => root.render(page));
-    const row = card('Hoster accounts').querySelector('[data-glim="ConnectionRow"][aria-label="rapidgator.net"]')!;
+    const row = list()!.querySelector('[data-glim="ConnectionRow"][aria-label="rapidgator.net"]')!;
     await act(async () => row.querySelector<HTMLButtonElement>('[data-connection="edit"]')!.click());
   }
 

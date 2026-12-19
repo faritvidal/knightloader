@@ -1,15 +1,15 @@
 // Hoster logins for the headless JD sidecar (see internal/hosterauth). Saving
 // writes the credential into JD's account config through its Remote API, and
 // JD's hoster plugin performs the login; JD's own UI is never shown. Each login
-// is a connection row that says what JD makes of it, and this file adds the
-// host picker. The picker offers no debrid service: KnightLoader speaks to
-// each of those itself. The card's Add button on the accounts page opens the
-// picker through `adding`.
+// is a connection row in the accounts page's list that says what JD makes of
+// it, and this file adds the host picker. The picker offers no debrid service:
+// KnightLoader speaks to each of those itself. useHosterLogins holds the
+// window open over the logins, so the rows and the windows can stand apart.
 //
 // The sites signed into through the browser (internal/sitelogin) are added
-// from the same picker and stand under the logins: each says who it signs in
-// as and where from, or how to sign in, tests its session, signs in again in
-// the sign-in browser, and opens SiteLoginDialog rather than a password form.
+// from the same picker and stand under the logins: each says where it signs
+// in, or how to sign in, tests its session, signs in again in the sign-in
+// browser, and opens SiteLoginDialog rather than a password form.
 import { pageLang } from '../lib/picker';
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import {
@@ -29,10 +29,10 @@ import {
 import { useT, type TranslationKey } from '../lib/i18n';
 import { en } from '../lib/locales/en';
 import { fmtDate } from '../lib/format';
-import { type SignInWays, nextStep, siteForHost, signedIn, sourceNote, stateNote, readsBrowsers, unreadableBrowsers } from '../lib/siteLogins';
+import { type SignInWays, nextStep, siteForHost, signedIn, sourceNote, stateNote, readsBrowsers } from '../lib/siteLogins';
 import { useToast } from '../lib/toast';
-import { Button, EmptyState, LabelBadge, Modal, TextInput } from './ui';
-import { type AccountTraffic, ConnectionList, ServiceConnection, TrafficLine, planLine, switchAction } from './AccountConnection';
+import { Button, LabelBadge, Modal, TextInput } from './ui';
+import { type AccountTraffic, ADD_HUE, LIST_HUE, ServiceConnection, TrafficLine, placeLine, planLine, switchAction } from './AccountConnection';
 import { IconBack, IconCheck, IconClose, IconSave, IconSignIn, IconTrash } from '../lib/icons';
 import { BrandPicker, type Brand } from './BrandPicker';
 import { catalogBrands } from './CatalogTiles';
@@ -57,6 +57,16 @@ const POLL_MS = 8000;
 // somebody is looking at it.
 const TEST_POLL_MS = 2000;
 
+/** The window open over the logins and the sites. */
+export type HosterWindow =
+  | { kind: 'add' }
+  | { kind: 'edit'; login: HosterLogin }
+  | { kind: 'site'; site: SiteLogin }
+  | { kind: 'browseSite'; site: SiteLogin }
+  | { kind: 'browseLogin'; login: HosterLogin }
+  | { kind: 'removeLogin'; login: HosterLogin }
+  | { kind: 'removeSite'; site: SiteLogin };
+
 /** HosterLogins is the logins, the sites signed into through the browser and the host list. */
 export interface HosterLogins {
   logins: HosterLogin[] | null;
@@ -72,6 +82,10 @@ export interface HosterLogins {
   /** addSite gives a site its row and answers with it, or with nothing when that failed. */
   addSite: (site: SiteLogin) => Promise<SiteLogin | undefined>;
   removeSite: (site: SiteLogin) => Promise<void>;
+  open: HosterWindow | null;
+  setOpen: (open: HosterWindow | null) => void;
+  /** openSite opens a site's window, or the sign-in browser where that is the only way in. */
+  openSite: (site: SiteLogin) => void;
 }
 
 /**
@@ -85,6 +99,7 @@ export function useHosterLogins(onEnabledHosts?: (hosts: string) => void): Hoste
   const [logins, setLogins] = useState<HosterLogin[] | null>(null);
   const [sites, setSites] = useState<SiteLogin[]>([]);
   const [hosts, setHosts] = useState<HosterHost[]>([]);
+  const [open, setOpen] = useState<HosterWindow | null>(null);
 
   const load = useCallback(async () => {
     void fetchSiteLogins().then(setSites, () => {});
@@ -164,7 +179,11 @@ export function useHosterLogins(onEnabledHosts?: (hosts: string) => void): Hoste
   }
 
   const ways = { readsBrowsers: readsBrowsers(sites) };
-  return { logins, sites, ways, hosts, load, toggle, toggleAll, remove, putSite, addSite, removeSite };
+  // Where KnightLoader reads no browser, the sign-in window is the only way in,
+  // so a site nobody signed in to opens it at once instead of a window that points to it.
+  const openSite = (site: SiteLogin) =>
+    setOpen(!ways.readsBrowsers && !signedIn(site) ? { kind: 'browseSite', site } : { kind: 'site', site });
+  return { logins, sites, ways, hosts, load, toggle, toggleAll, remove, putSite, addSite, removeSite, open, setOpen, openSite };
 }
 
 /**
@@ -202,143 +221,92 @@ function hosterTraffic(row: HosterLogin): AccountTraffic | undefined {
   };
 }
 
-/** HosterLoginSection is the hoster card. */
-export function HosterLoginSection({
-  data,
-  adding,
-  onAddClose,
-}: {
-  data: HosterLogins;
-  /** The page asked for the window that adds a login. */
-  adding: boolean;
-  onAddClose: () => void;
-}) {
-  const { t, lang } = useT();
-  const [editing, setEditing] = useState<HosterLogin | null>(null);
-  const [editingSite, setEditingSite] = useState<SiteLogin | null>(null);
-  // The login or site awaiting removal confirmation.
-  const [confirming, setConfirming] = useState<HosterLogin | null>(null);
-  const [confirmingSite, setConfirmingSite] = useState<SiteLogin | null>(null);
-  const [browsingSite, setBrowsingSite] = useState<SiteLogin | null>(null);
-  const [browsingLogin, setBrowsingLogin] = useState<HosterLogin | null>(null);
+/** HosterLoginRows is the logins and the sites signed into as rows of the page's list. */
+export function HosterLoginRows({ data }: { data: HosterLogins }) {
   const browserHere = useSignInBrowserAvailable();
-  // Where KnightLoader reads no browser, the sign-in window is the only way in,
-  // so a site nobody signed in to opens it at once instead of a window that points to it.
-  const openSite = (site: SiteLogin) => {
-    if (!data.ways.readsBrowsers && !signedIn(site)) setBrowsingSite(site);
-    else setEditingSite(site);
-  };
-
-  const rows = data.logins ?? [];
-  const added = data.sites.filter((s) => s.listed);
-  const hasRows = rows.length > 0 || added.length > 0;
-  const unreadable = unreadableBrowsers(added);
-
+  const { setOpen } = data;
   return (
-    <div className="flex flex-col gap-3">
-      {hasRows && (
-        <ConnectionList label={t('accounts.hoster.title')} data-new="site-logins">
-          {[...rows].sort(byHost).map((row) => (
-            <HosterConnection
-              key={row.host}
-              login={row}
-              onToggle={(v) => void data.toggle(row, v)}
-              onEdit={() => setEditing(row)}
-              onRemove={() => setConfirming(row)}
-              onSignInHere={browserHere && row.signInSite ? () => setBrowsingLogin(row) : undefined}
-            />
-          ))}
-          {[...added].sort(byName).map((site) => (
-            <SiteConnection
-              key={site.id}
-              site={site}
-              ways={data.ways}
-              onChanged={data.putSite}
-              onEdit={() => openSite(site)}
-              onRemove={() => setConfirmingSite(site)}
-              onSignInHere={browserHere ? () => setBrowsingSite(site) : undefined}
-            />
-          ))}
-        </ConnectionList>
-      )}
-
-      {unreadable.length > 0 && (
-        <p className="text-xs text-stone-textMuted">
-          {t('siteLogins.unreadable', { browsers: new Intl.ListFormat(lang, { type: 'conjunction' }).format(unreadable) })}
-        </p>
-      )}
-
-      {!hasRows && (
-        <EmptyState art="account"
-          nested
-          title={t('accounts.hoster.empty')}
+    <>
+      {[...(data.logins ?? [])].sort(byHost).map((login) => (
+        <HosterConnection
+          key={login.host}
+          login={login}
+          onToggle={(v) => void data.toggle(login, v)}
+          onEdit={() => setOpen({ kind: 'edit', login })}
+          onRemove={() => setOpen({ kind: 'removeLogin', login })}
+          onSignInHere={browserHere && login.signInSite ? () => setOpen({ kind: 'browseLogin', login }) : undefined}
         />
-      )}
+      ))}
+      {data.sites
+        .filter((s) => s.listed)
+        .sort(byName)
+        .map((site) => (
+          <SiteConnection
+            key={site.id}
+            site={site}
+            ways={data.ways}
+            onChanged={data.putSite}
+            onEdit={() => data.openSite(site)}
+            onRemove={() => setOpen({ kind: 'removeSite', site })}
+            onSignInHere={browserHere ? () => setOpen({ kind: 'browseSite', site }) : undefined}
+          />
+        ))}
+    </>
+  );
+}
 
-      {(editing || adding) && (
+/** HosterLoginWindows is the window open over the logins and the sites, if any. */
+export function HosterLoginWindows({ data }: { data: HosterLogins }) {
+  const { open, setOpen } = data;
+  const close = () => setOpen(null);
+  switch (open?.kind) {
+    case 'add':
+    case 'edit':
+      return (
         <HosterLoginDialog
           hosts={data.hosts}
           sites={data.sites}
-          existing={rows}
-          editing={editing ?? undefined}
-          onClose={() => {
-            setEditing(null);
-            onAddClose();
-          }}
+          existing={data.logins ?? []}
+          editing={open.kind === 'edit' ? open.login : undefined}
+          onClose={close}
           onSaved={data.load}
           onPickSite={(site) => {
-            onAddClose();
-            void data.addSite(site).then((next) => next && openSite(next));
+            close();
+            void data.addSite(site).then((next) => next && data.openSite(next));
           }}
         />
-      )}
-
-      {editingSite && (
-        <SiteLoginDialog
-          site={editingSite}
-          ways={data.ways}
-          hue={1}
-          onChanged={data.putSite}
-          onClose={() => setEditingSite(null)}
-        />
-      )}
-
-      {browsingSite && (
-        <SignInBrowserWindow site={browsingSite} hue={1} onChanged={data.putSite} onClose={() => setBrowsingSite(null)} />
-      )}
-
-      {browsingLogin && (
-        <SignInBrowserWindow
-          site={signInPageOf(browsingLogin)}
-          hue={1}
-          onChanged={() => void data.load()}
-          onClose={() => setBrowsingLogin(null)}
-        />
-      )}
-
-      {confirming && (
+      );
+    case 'site':
+      return <SiteLoginDialog site={open.site} ways={data.ways} hue={LIST_HUE} onChanged={data.putSite} onClose={close} />;
+    case 'browseSite':
+      return <SignInBrowserWindow site={open.site} hue={LIST_HUE} onChanged={data.putSite} onClose={close} />;
+    case 'browseLogin':
+      return <SignInBrowserWindow site={signInPageOf(open.login)} hue={LIST_HUE} onChanged={() => void data.load()} onClose={close} />;
+    case 'removeLogin':
+      return (
         <ConfirmRemoveLogin
-          name={confirming.host}
-          onCancel={() => setConfirming(null)}
+          name={open.login.host}
+          onCancel={close}
           onConfirm={() => {
-            setConfirming(null);
-            void data.remove(confirming.host);
+            close();
+            void data.remove(open.login.host);
           }}
         />
-      )}
-
-      {confirmingSite && (
+      );
+    case 'removeSite':
+      return (
         <ConfirmRemoveLogin
-          name={confirmingSite.name}
-          onCancel={() => setConfirmingSite(null)}
+          name={open.site.name}
+          onCancel={close}
           onConfirm={() => {
-            setConfirmingSite(null);
-            void data.removeSite(confirmingSite);
+            close();
+            void data.removeSite(open.site);
           }}
         />
-      )}
-    </div>
-  );
+      );
+    default:
+      return null;
+  }
 }
 
 function byHost(a: HosterLogin, b: HosterLogin): number {
@@ -363,7 +331,7 @@ function ConfirmRemoveLogin({
   return (
     <Modal
       title={t('accounts.remove')}
-      hue={1}
+      hue={LIST_HUE}
       onClose={onCancel}
       footer={
         <>
@@ -392,9 +360,10 @@ function loginDetail(t: (key: TranslationKey) => string, login: HosterLogin): st
 
 /**
  * SiteConnection is a site signed into through the browser as a connection
- * row: who its session signs in as and where the session came from, or, without
- * a working one, the one step that signs it in. Test asks the site whether the
- * session still holds.
+ * row: its badge says whether its session works, with who it signs in as and
+ * where the session came from behind it, and a row without a working session
+ * says the one step that signs it in. Test asks the site whether the session
+ * still holds.
  */
 function SiteConnection({
   site,
@@ -433,12 +402,27 @@ function SiteConnection({
     }
   }
 
+  const about = [
+    t(note.key, note.vars),
+    from && t(from.key, from.vars),
+    site.expires && t('siteLogins.runsUntil', { date: fmtDate(site.expires) }),
+  ].filter((line): line is string => !!line);
   return (
     <ServiceConnection
       name={site.name}
       host={site.host}
-      status={working ? t(note.key, note.vars) : step && t(step.key, step.vars)}
-      badges={!working && <LabelBadge tone="fail" label={t(note.key, note.vars)} />}
+      status={placeLine(site.name, site.host)}
+      badges={
+        working ? (
+          <LabelBadge tone="ok" label={t('siteLogins.signedIn')} tip={about.map((line) => (
+              <span key={line} className="block">
+                {line}
+              </span>
+            ))} />
+        ) : (
+          <LabelBadge tone="fail" label={t(note.key, note.vars)} />
+        )
+      }
       test={test}
       text={{ test: t('siteLogins.test'), edit: t('siteLogins.edit'), remove: t('accounts.remove') }}
       actions={
@@ -448,17 +432,18 @@ function SiteConnection({
       onEdit={onEdit}
       onRemove={onRemove}
     >
-      {from && <span>{t(from.key, from.vars)}</span>}
-      {working && site.expires && <span className="glim-num">{t('siteLogins.runsUntil', { date: fmtDate(site.expires) })}</span>}
+      {!working && from && <p className="glim-connection-status">{t(from.key, from.vars)}</p>}
+      {step && <p className="glim-connection-status">{t(step.key, step.vars)}</p>}
     </ServiceConnection>
   );
 }
 
 /**
- * HosterConnection is one login as a connection row: its plan, how long it
- * runs and what is left of its traffic once JD has signed in with it, or why
- * not. A login waiting for a code or a sign-in has its own word, since that
- * names the person's next step.
+ * HosterConnection is one login as a connection row: once JD has signed in
+ * with it, its badge says so with the plan and how long it runs behind it, and
+ * a bar shows what is left of its traffic; otherwise the row says why not. A
+ * login waiting for a code or a sign-in has its own word, since that names the
+ * person's next step.
  */
 function HosterConnection({
   login,
@@ -481,26 +466,27 @@ function HosterConnection({
     : login.askCode
       ? 'accounts.hoster.status.needsCode'
       : 'accounts.hoster.status.rejected';
+  const plan = planLine(t, login.tier, login.expiry);
   const badge = off ? (
     <LabelBadge label={t('accounts.disabled')} />
   ) : login.status === 'rejected' ? (
     <span data-new="login-waits" className="inline-flex">
       <LabelBadge tone="fail" label={t(refused)} />
     </span>
-  ) : (
+  ) : login.status === 'queued' ? (
     // 'queued' covers both "not yet confirmed" and "not yet validated" by
-    // JD; the status line says which.
-    login.status === 'queued' && <LabelBadge label={t('accounts.hoster.status.queued')} />
+    // JD; the line under the name says which.
+    <LabelBadge label={t('accounts.hoster.status.queued')} />
+  ) : (
+    <LabelBadge tone="ok" label={t('accounts.connected')} tip={plan} />
   );
-  const plan = planLine(t, login.tier, login.expiry);
-  const status = login.status === 'active' ? (plan ?? t('accounts.hoster.status.active')) : off ? plan : loginDetail(t, login);
+  const why = !off && login.status !== 'active' ? loginDetail(t, login) : undefined;
   return (
     <ServiceConnection
       name={login.host}
       catalogMark={catalogEntry(DOWNLOAD_PROVIDERS, login.host)?.mark}
       host={login.host}
-      status={status}
-      badges={badge || undefined}
+      badges={badge}
       text={{ test: t('siteLogins.test'), edit: t('siteLogins.edit'), remove: t('accounts.remove') }}
       actions={[
         ...(onSignInHere ? [{ id: 'sign-in-here', label: t('signInBrowser.signInHere'), icon: <IconSignIn />, onClick: onSignInHere }] : []),
@@ -509,11 +495,12 @@ function HosterConnection({
       onEdit={onEdit}
       onRemove={onRemove}
     >
+      {why && <p className="glim-connection-status">{why}</p>}
       {/* JD reports bytes left and max. A hoster that names only the remainder,
           Keep2Share's daily traffic, still shows that figure and when it refills. */}
       <TrafficLine traffic={hosterTraffic(login)} />
       {/* Why JD has a login KnightLoader signs in with itself. */}
-      {login.handedOver && <span>{t('accounts.hoster.handedOver', { host: login.host })}</span>}
+      {login.handedOver && <p className="glim-connection-status">{t('accounts.hoster.handedOver', { host: login.host })}</p>}
     </ServiceConnection>
   );
 }
@@ -701,10 +688,11 @@ function HosterLoginDialog({
       title={title}
       // While adding, the window says what the card it fills is for.
       hint={editing ? undefined : t('accounts.hoster.hint')}
-      hue={1}
+      hue={editing ? LIST_HUE : ADD_HUE}
       // The picker's window, which the form of the picked hoster stays in, and
       // an edit opens the same form in the same window.
       wide
+      pick={!editing}
       height="capped"
       closeOnBackdrop={!picked}
       onClose={onClose}
@@ -796,7 +784,7 @@ function HosterLoginDialog({
               <p className="min-w-0 flex-[1_1_12.5rem] text-sm text-stone-textMuted">{t('accounts.hoster.signInHereHint')}</p>
               <SignInHereButton
                 site={signInPageOf(editing)}
-                hue={1}
+                hue={LIST_HUE}
                 disabled={saving}
                 onChanged={(s) => {
                   if (s.state === 'signedIn') void onSaved();

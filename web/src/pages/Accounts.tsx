@@ -1,15 +1,9 @@
-// The accounts page: one row per configured service and account, as read from
-// internal/accounts/catalogue.go and internal/app/app_accounts.go. Debrid
-// accounts come first, the hoster logins below them (the sites signed into
-// through the browser among them), then the own Usenet servers, the logins for
-// the user's own servers and the captcha solvers' keys; the section follows the
-// catalogue's Group field, and every card lists its accounts as connection
-// rows. Under them comes the Allow free downloads switch, since whether a link
-// may be fetched for free is a question of which accounts there are, and last
-// the two priority cards side by side, one for the download backends and one
-// for the captcha accounts.
-// Every card adds its own kind through the Add button at the end of its
-// heading, as every other list card in the app does.
+// The accounts page: a card of tiles, one for each kind of account to add,
+// and under it one list of every account there is, as
+// internal/accounts/catalogue.go and internal/app/app_accounts.go describe
+// them. Below the list come the Allow free downloads switch, since whether a
+// link may be fetched for free depends on which accounts there are, and the
+// two priority cards.
 import { pageLang } from '../lib/picker';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import {
@@ -35,20 +29,23 @@ import { useT, type TranslationKey } from '../lib/i18n';
 import { useToast } from '../lib/toast';
 import { message } from '../lib/intake';
 import { fmtDate } from '../lib/format';
+import { isolate } from '../lib/bidi';
+import { pageLocale } from '../lib/region';
 import { resolverLabel } from '../lib/resolverLabels';
 import { Button, Card, EmptyState, ErrorCard, LabelBadge, LinkBadge, LoadingCard, Modal, PageHeader, PasswordInput, SectionTitle, TextInput, Toggle } from '../components/ui';
-import { ConnectionList, ServiceConnection, TrafficLine, planLine, switchAction } from '../components/AccountConnection';
+import { EmptyPicture, type EmptyKind } from '../components/pictures/emptyArt';
+import { ADD_HUE, ConnectionList, LIST_HUE, ServiceConnection, TrafficLine, placeLine, planLine, switchAction } from '../components/AccountConnection';
 import type { ConnectionTest } from '../components/ConnectionRow';
 import { AccountSwitches, type SwitchableAccount } from '../components/AccountSwitches';
 import { FreeDownloadsCard } from '../components/FreeDownloadsCard';
-import { HosterLoginSection, useHosterLogins } from '../components/HosterLoginSection';
-import { UsenetServersSection } from '../components/UsenetServersSection';
-import { IndexersSection } from '../components/IndexersSection';
+import { HosterLoginRows, HosterLoginWindows, useHosterLogins } from '../components/HosterLoginSection';
+import { UsenetServerRows, UsenetServerWindows, usenetName, useUsenetServers } from '../components/UsenetServersSection';
+import { IndexerRows, IndexerWindows, useIndexers } from '../components/IndexersSection';
+import { unreadableBrowsers } from '../lib/siteLogins';
 import { CaptchaPriorityCard } from './settings/accounts/CaptchaPriorityCard';
 import { LiveSettings } from './settings/accounts/LiveSettings';
 import { SettingRow } from './settings/controls';
 import {
-  IconAdd,
   IconBack,
   IconCaptcha,
   IconClose,
@@ -57,7 +54,7 @@ import {
   IconSave,
   IconTrash,
 } from '../lib/icons';
-import { BrandPicker, type Brand } from '../components/BrandPicker';
+import { BrandPicker, siteOf, type Brand } from '../components/BrandPicker';
 import { PriorityCard, PriorityLadder } from '../components/PriorityLadder';
 import { catalogBrands, GlyphMark } from '../components/CatalogTiles';
 import { hasOwnLogo, ownTile } from '../components/OwnLogos';
@@ -112,7 +109,7 @@ function serverHost(raw: string): string {
 }
 
 export function Accounts() {
-  const { t } = useT();
+  const { t, lang } = useT();
   const { toast } = useToast();
   const [accounts, setAccounts] = useState<Account[] | null>(null);
   const [catalogue, setCatalogue] = useState<CatalogueService[]>([]);
@@ -124,10 +121,9 @@ export function Accounts() {
   // Bumped on every change to the Usenet servers, whose row on the priority
   // card comes and goes with them.
   const [usenetSaves, setUsenetSaves] = useState(0);
-  // The two cards that keep their own windows open the add one when their
-  // Add button asks for it.
-  const [adding, setAdding] = useState<'usenet' | 'indexer' | 'hoster' | null>(null);
   const hoster = useHosterLogins(setLoginHosts);
+  const usenet = useUsenetServers(() => setUsenetSaves((n) => n + 1));
+  const indexers = useIndexers();
 
   const load = useCallback(async () => {
     try {
@@ -203,12 +199,17 @@ export function Accounts() {
   const byId = new Map(catalogue.map((s) => [s.id, s]));
   // Hoster logins come from internal/hosterauth (HosterLoginSection), not the
   // catalogue, since any host JDownloader knows can have one.
-  const debridIds = new Set(catalogue.filter((s) => s.group === 'debrid').map((s) => s.id));
-  const debridRows = accounts.filter((a) => debridIds.has(a.service));
-  const solverIds = new Set(catalogue.filter((s) => s.group === 'captchaSolver').map((s) => s.id));
-  const solverRows = accounts.filter((a) => solverIds.has(a.service));
+  const inGroup = (group: string) => {
+    const ids = new Set(catalogue.filter((s) => s.group === group).map((s) => s.id));
+    return accounts.filter((a) => ids.has(a.service));
+  };
+  const debridRows = inGroup('debrid');
+  const solverRows = inGroup('captchaSolver');
   const serverService = catalogue.find((s) => s.group === 'remoteServer');
-  const serverRows = accounts.filter((a) => a.service === serverService?.id);
+  const serverRows = inGroup('remoteServer');
+  const ownRows = [...debridRows, ...serverRows, ...solverRows];
+  const sites = hoster.sites.filter((s) => s.listed);
+  const unreadable = unreadableBrowsers(sites);
 
   const labelOf = (a: Account) => byId.get(a.service)?.label ?? a.service;
 
@@ -234,134 +235,126 @@ export function Accounts() {
         onToggle: (enabled) => void onToggle([a], enabled),
       };
     });
-  const switches = (hue: number, rows: Account[]) => (
-    <AccountSwitches hue={hue} accounts={switchable(rows)} onAll={(enabled) => void onToggle(rows, enabled)} />
-  );
-  const hosterSwitches = (
-    <AccountSwitches
-      hue={1}
-      accounts={(hoster.logins ?? []).map((l) => ({
-        key: l.host,
-        label: l.host,
-        iconHost: l.host,
-        enabled: l.enabled,
-        onToggle: (enabled) => void hoster.toggle(l, enabled),
-      }))}
-      onAll={(enabled) => void hoster.toggleAll(enabled)}
-    />
-  );
+  // The gear lists the accounts kind by kind, as the rows stand; a site
+  // signed into through the browser has no switch.
+  const switches: SwitchableAccount[] = [
+    ...switchable(debridRows),
+    ...(hoster.logins ?? []).map((l) => ({
+      key: `login:${l.host}`,
+      label: l.host,
+      iconHost: l.host,
+      enabled: l.enabled,
+      onToggle: (enabled: boolean) => void hoster.toggle(l, enabled),
+    })),
+    ...(usenet.rows ?? []).map((r) => ({
+      key: `usenet:${r.id}`,
+      label: usenetName(t, r),
+      iconHost: r.host,
+      enabled: r.enabled,
+      onToggle: (enabled: boolean) => void usenet.toggle(r, enabled),
+    })),
+    ...(indexers.rows ?? []).map((r) => ({
+      key: `indexer:${r.id}`,
+      label: r.name,
+      iconHost: r.url,
+      enabled: r.enabled,
+      onToggle: (enabled: boolean) => void indexers.toggle(r, enabled),
+    })),
+    ...switchable([...serverRows, ...solverRows]),
+  ];
+  const switchAll = (enabled: boolean) => {
+    void onToggle(ownRows, enabled);
+    void hoster.toggleAll(enabled);
+    void usenet.toggleAll(enabled);
+    void indexers.toggleAll(enabled);
+  };
 
-  const captchaOrder = t('settings.captcha.orderTitle');
-  const add = (label: string, open: () => void) => (
-    <Button kind="secondary" icon={<IconAdd width={16} height={16} />} data-new="accounts-card-add" onClick={open}>
-      {label}
-    </Button>
-  );
-  // The gear comes first and the Add button ends the heading, as on every list card.
-  const heading = (gear: ReactNode, adder: ReactNode) => (
-    <span className="flex items-center gap-2">
-      {gear}
-      {adder}
-    </span>
-  );
+  // The list shows once there is a row in it, or a list that did not load
+  // and offers to load again.
+  const listed =
+    ownRows.length > 0 ||
+    (hoster.logins?.length ?? 0) > 0 ||
+    sites.length > 0 ||
+    !!usenet.rows?.length ||
+    !!indexers.rows?.length ||
+    (usenet.rows === null && usenet.failed) ||
+    (indexers.rows === null && indexers.failed);
 
+  const yours = t('accounts.page.yours');
   return (
     <div className="flex flex-col gap-10">
       <PageHeader title={t('accounts.title')} />
 
-      <Card hue={0} data-new="import-gone" className="flex flex-col gap-3">
-        <SectionTitle
-          hint={t('accounts.debrid.hint')}
-          right={heading(
-            switches(0, debridRows),
-            add(t('accounts.newAccount'), () => setDialog({ mode: 'new', group: 'debrid' })),
-          )}
-        >
-          {t('accounts.debrid.title')}
-        </SectionTitle>
-        {debridRows.length > 0 ? (
-          <AccountRows data-new="account-rows" label={t('accounts.debrid.title')} rows={debridRows} {...rowProps} />
-        ) : (
-          <EmptyState art="account"
-            nested
-            title={t('accounts.debrid.empty')}
+      {/* Each tile opens the picker of its kind, which says what that kind is for. */}
+      <Card hue={ADD_HUE} data-new="accounts-card-add" className="flex flex-col gap-3">
+        <SectionTitle>{t('accounts.newAccount')}</SectionTitle>
+        <div className="glim-choice-grid">
+          <AddTile
+            art="account"
+            title={t('accounts.page.debrid')}
+            sub={t('accounts.page.debridSub')}
+            data-new="import-gone"
+            onClick={() => setDialog({ mode: 'new', group: 'debrid' })}
           />
-        )}
-      </Card>
-
-      <Card hue={1} className="flex flex-col gap-3">
-        <SectionTitle
-          hint={t('accounts.hoster.hint')}
-          right={heading(hosterSwitches, add(t('accounts.newAccount'), () => setAdding('hoster')))}
-        >
-          {t('accounts.hoster.title')}
-        </SectionTitle>
-        <HosterLoginSection data={hoster} adding={adding === 'hoster'} onAddClose={() => setAdding(null)} />
-      </Card>
-
-      <Card hue={2} data-new="usenet-tiles" className="flex flex-col gap-3">
-        <UsenetServersSection
-          hue={2}
-          onChanged={() => setUsenetSaves((n) => n + 1)}
-          add={add(t('accounts.usenet.add'), () => setAdding('usenet'))}
-          adding={adding === 'usenet'}
-          onAddClose={() => setAdding(null)}
-        />
-      </Card>
-
-      <Card hue={3} data-new="indexer-search" className="flex flex-col gap-3">
-        <IndexersSection
-          hue={3}
-          add={add(t('indexers.add'), () => setAdding('indexer'))}
-          adding={adding === 'indexer'}
-          onAddClose={() => setAdding(null)}
-        />
-      </Card>
-
-      {serverService && (
-        <Card hue={4} className="flex flex-col gap-3">
-          <SectionTitle
-            hint={t('accounts.server.hint')}
-            right={heading(
-              switches(4, serverRows),
-              add(t('accounts.server.add'), () => setDialog({ mode: 'server', service: serverService, host: null })),
-            )}
-          >
-            {t('accounts.server.title')}
-          </SectionTitle>
-          {serverRows.length > 0 ? (
-            <AccountRows label={t('accounts.server.title')} rows={serverRows} {...rowProps} />
-          ) : (
-            <EmptyState art="server"
-              nested
-              title={t('accounts.server.empty')}
+          <AddTile
+            art="account"
+            title={t('accounts.page.hoster')}
+            sub={t('accounts.page.hosterSub')}
+            data-new="site-logins"
+            onClick={() => hoster.setOpen({ kind: 'add' })}
+          />
+          <AddTile
+            art="server"
+            title={t('accounts.page.usenet')}
+            sub={t('accounts.page.usenetSub')}
+            data-new="usenet-tiles"
+            onClick={() => usenet.setOpen({ kind: 'add' })}
+          />
+          <AddTile
+            art="search"
+            title={t('accounts.page.indexer')}
+            sub={t('accounts.page.indexerSub')}
+            data-new="indexer-search"
+            onClick={() => indexers.setOpen({ kind: 'add' })}
+          />
+          {serverService && (
+            <AddTile
+              art="server"
+              title={t('accounts.page.server')}
+              sub={t('accounts.page.serverSub')}
+              onClick={() => setDialog({ mode: 'server', service: serverService, host: null })}
             />
+          )}
+          <AddTile
+            art="captcha"
+            title={t('accounts.page.captcha')}
+            sub={t('accounts.page.captchaSub')}
+            onClick={() => setDialog({ mode: 'new', group: 'captchaSolver' })}
+          />
+        </div>
+      </Card>
+
+      {listed && (
+        <Card hue={LIST_HUE} className="flex flex-col gap-3">
+          <SectionTitle right={<AccountSwitches hue={LIST_HUE} accounts={switches} onAll={switchAll} />}>{yours}</SectionTitle>
+          <ConnectionList label={yours} data-new="account-rows">
+            {debridRows.map((a) => (
+              <AccountRow key={a.id} account={a} {...rowProps} />
+            ))}
+            <HosterLoginRows data={hoster} />
+            <UsenetServerRows data={usenet} />
+            <IndexerRows data={indexers} />
+            {[...serverRows, ...solverRows].map((a) => (
+              <AccountRow key={a.id} account={a} {...rowProps} />
+            ))}
+          </ConnectionList>
+          {unreadable.length > 0 && (
+            <p className="text-xs text-stone-textMuted">
+              {t('siteLogins.unreadable', { browsers: new Intl.ListFormat(lang, { type: 'conjunction' }).format(unreadable) })}
+            </p>
           )}
         </Card>
       )}
-
-      {/* A solver's key unlocks no link, so these rows have no import and
-          nothing to renew. The order they are tried in is the captcha
-          priority card below. */}
-      <Card hue={5} className="flex flex-col gap-3">
-        <SectionTitle
-          hint={`${t('accounts.captcha.hint', { order: captchaOrder })} ${t('accounts.captcha.jd')}`}
-          right={heading(
-            switches(5, solverRows),
-            add(t('accounts.newAccount'), () => setDialog({ mode: 'new', group: 'captchaSolver' })),
-          )}
-        >
-          {t('accounts.captcha.title')}
-        </SectionTitle>
-        {solverRows.length > 0 ? (
-          <AccountRows label={t('accounts.captcha.title')} rows={solverRows} {...rowProps} />
-        ) : (
-          <EmptyState art="captcha"
-            nested
-            title={t('accounts.captcha.empty')}
-          />
-        )}
-      </Card>
 
       {/* The signature, so RoutingSection looks again only when the set of
           services or switched-on logins changes, not on every poll. The
@@ -373,12 +366,14 @@ export function Accounts() {
         signature={`${(accounts ?? []).map((a) => a.service).sort().join(',')}|${loginHosts}|${usenetSaves}`}
         captcha={
           <LiveSettings>
-            <CaptchaPriorityCard hue={8} accounts={accounts} catalogue={catalogue} />
+            <CaptchaPriorityCard hue={4} accounts={accounts} catalogue={catalogue} />
           </LiveSettings>
         }
       />
 
-      {/* The windows below belong to a card, so they wear its colour. */}
+      <HosterLoginWindows data={hoster} />
+      <UsenetServerWindows data={usenet} />
+      <IndexerWindows data={indexers} />
       {dialog?.mode === 'server' && (
         <ServerDialog
           service={dialog.service}
@@ -408,7 +403,7 @@ export function Accounts() {
       {confirming && (
         <Modal
           title={t('accounts.remove')}
-          hue={0}
+          hue={LIST_HUE}
           onClose={() => setConfirming(null)}
           footer={
             <>
@@ -440,6 +435,42 @@ export function Accounts() {
   );
 }
 
+/**
+ * AddTile is one kind of account to add, as a tile with the picture its empty
+ * card used to show. A What's new mark that waits on the picker it opens
+ * stands on the tile.
+ */
+function AddTile({
+  art,
+  title,
+  sub,
+  onClick,
+  'data-new': mark,
+}: {
+  art: EmptyKind;
+  title: string;
+  sub: string;
+  onClick: () => void;
+  'data-new'?: string;
+}) {
+  return (
+    <button
+      type="button"
+      data-new={mark}
+      onClick={onClick}
+      className="glim-choice glim-choice--stacked"
+    >
+      <span className="glim-choice-art">
+        <EmptyPicture kind={art} />
+      </span>
+      <span>
+        <span className="glim-choice-title">{title}</span>
+        <span className="glim-choice-sub">{sub}</span>
+      </span>
+    </button>
+  );
+}
+
 interface RowActions {
   catalogue: Map<string, CatalogueService>;
   onRefresh: (a: Account) => Promise<Account | undefined>;
@@ -448,21 +479,14 @@ interface RowActions {
   onEdit: (a: Account) => void;
 }
 
-function AccountRows({ label, rows, 'data-new': news, ...actions }: RowActions & { label: string; rows: Account[]; 'data-new'?: string }) {
-  return (
-    <ConnectionList label={label} data-new={news}>
-      {rows.map((a) => (
-        <AccountRow key={a.id} account={a} {...actions} />
-      ))}
-    </ConnectionList>
-  );
-}
-
 /**
- * AccountRow is one stored account as a connection row. A debrid account says
- * its plan, how long it runs and what is left of its allowance; a failed check
- * says why. An own server's login is only tried by a download, so its row has
- * no test, and a solver's key has no plan to renew.
+ * AccountRow is one stored account as a connection row, with the site of its
+ * service, or an own server's hostname, as where it leads. A debrid account's
+ * badge carries its plan and how long it runs, and a bar shows what is left of
+ * its allowance, with a line under it for each hoster whose own volume is
+ * spent; a failed check says why under the name. An own server's
+ * login is only tried by a download, so its row has no test, and a solver's
+ * key has no plan to renew.
  */
 function AccountRow({
   account: a,
@@ -495,14 +519,13 @@ function AccountRow({
     <PausedBadge pauses={a.paused} />
   ) : failed ? (
     <LabelBadge tone="fail" label={t('accounts.failed')} />
+  ) : server ? (
+    <LabelBadge label={t('accounts.unchecked')} tip={t('accounts.server.uncheckedHint')} />
+  ) : a.detail ? (
+    <LabelBadge tone="ok" label={t('accounts.connected')} tip={planLine(t, a.tier, a.expiry)} />
   ) : (
-    !server && !a.detail && <LabelBadge label={t('accounts.unchecked')} />
+    <LabelBadge label={t('accounts.unchecked')} />
   );
-  const status = server
-    ? t('accounts.server.uncheckedHint')
-    : failed
-      ? a.detail
-      : (planLine(t, a.tier, a.expiry) ?? (a.ok && a.detail ? t('accounts.ok') : undefined));
   const renew =
     !server && !solver && a.expiry && svc?.whereUrl
       ? [{ id: 'renew', label: t('accounts.renew'), icon: <IconExternalLink />, onClick: () => openExternal(svc.whereUrl) }]
@@ -516,8 +539,8 @@ function AccountRow({
       // An own server shows its own icon, any other service the one of the
       // site its "where do I get a key" link points to.
       host={server ? a.account : (svc?.whereUrl ?? '')}
-      status={status}
-      badges={badge || undefined}
+      status={placeLine(name, server ? a.account : siteOf(svc?.whereUrl ?? ''))}
+      badges={badge}
       test={test}
       text={{ test: t('accounts.refresh'), edit: t('siteLogins.edit'), remove: t('accounts.remove') }}
       actions={[...renew, switchAction(t, a.enabled, (on) => onToggle(a, on))]}
@@ -526,8 +549,10 @@ function AccountRow({
       // A credential from the container's environment cannot be removed here.
       onRemove={a.fromEnv ? undefined : () => onRemove(a)}
     >
+      {failed && <p className="glim-connection-status">{a.detail}</p>}
       {!server && !solver && <TrafficLine traffic={a.traffic} />}
-      {a.fromEnv && <span>{t('accounts.credentialFromEnv', { env: a.envVar ?? '' })}</span>}
+      <SpentHosters pauses={a.paused} />
+      {a.fromEnv && <p className="glim-connection-status">{t('accounts.credentialFromEnv', { env: a.envVar ?? '' })}</p>}
     </ServiceConnection>
   );
 }
@@ -544,7 +569,7 @@ export function PausedBadge({ pauses }: { pauses: AccountPause[] }) {
     ? t(whole.volume ? 'accounts.paused.volume' : 'accounts.paused.other')
     : t('accounts.paused.someHosts');
   const lines = pauses.map((p) => {
-    const vars = { host: p.host ?? '', until: fmtDate(p.until) };
+    const vars = { host: p.host ? hosterName(p.host) : '', until: fmtDate(p.until) };
     if (p.volume) return t(p.host ? 'accounts.paused.volumeHostUntil' : 'accounts.paused.volumeUntil', vars);
     const line = t(p.host ? 'accounts.paused.otherHostUntil' : 'accounts.paused.otherUntil', vars);
     return p.detail ? `${line} ${p.detail}` : line;
@@ -563,6 +588,36 @@ export function PausedBadge({ pauses }: { pauses: AccountPause[] }) {
       />
     </span>
   );
+}
+
+/**
+ * SpentHosters is a line under the allowance for each hoster whose own volume
+ * the account has used up, with the time it comes back. The list is as old as
+ * the page's last load, so a bench that has run out since is left out. A
+ * hoster the service switched off stays in the badge alone.
+ */
+function SpentHosters({ pauses }: { pauses?: AccountPause[] }) {
+  const { t } = useT();
+  const now = Date.now();
+  return (pauses ?? [])
+    .filter((p) => p.volume && p.host && Date.parse(p.until) > now)
+    .map((p) => (
+      <p key={p.host} className="glim-connection-status">
+        {t('accounts.hosterSpent', { host: hosterName(p.host!), until: backAt(p.until) })}
+      </p>
+    ));
+}
+
+/** hosterName is how the download catalog names a hoster's site, or the site itself. */
+function hosterName(site: string): string {
+  return catalogEntry(DOWNLOAD_PROVIDERS, site)?.name ?? site;
+}
+
+/** backAt is the time of day a hoster comes back, with the date as well when that is not today. */
+function backAt(iso: string): string {
+  const d = new Date(iso);
+  if (d.toDateString() !== new Date().toDateString()) return fmtDate(iso);
+  return isolate(new Intl.DateTimeFormat(pageLocale() || undefined, { timeStyle: 'short' }).format(d));
 }
 
 /**
@@ -611,7 +666,7 @@ function ServerDialog({
     <Modal
       title={host ? t('accounts.editCredentialTitle', { service: host }) : t('accounts.server.add')}
       hint={host ? undefined : t('accounts.server.hint')}
-      hue={4}
+      hue={host ? LIST_HUE : ADD_HUE}
       closeOnBackdrop={false}
       onClose={onClose}
       footer={
@@ -789,10 +844,11 @@ function CredentialDialog({
             : t('accounts.debrid.hint')
           : undefined
       }
-      hue={solver ? 5 : 0}
+      hue={mode === 'new' ? ADD_HUE : LIST_HUE}
       // The picker's window, which the form of the picked brand stays in, and
       // an edit opens the same form in the same window.
       wide
+      pick={mode === 'new'}
       height="capped"
       closeOnBackdrop={!picked}
       onClose={onClose}
@@ -1067,11 +1123,11 @@ function RoutingSection({
       {/* The state of the backend that loads for free is on the Health page,
           and its revision on the card of built-in parts. */}
       <div data-new="free-first" className="sm:col-span-2">
-        <FreeDownloadsCard hue={6} />
+        <FreeDownloadsCard hue={2} />
       </div>
 
       <PriorityCard
-        hue={7}
+        hue={3}
         data-new="priority-flow"
         title={title}
         hint={`${t('accounts.routing.orderHint')}

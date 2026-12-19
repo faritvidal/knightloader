@@ -637,10 +637,12 @@ type Settings struct {
 	MaintenanceCompactOnSchedule bool `json:"maintenanceCompactOnSchedule"`
 
 	// BackupAuto writes the archive Download backup produces into BackupDir
-	// every BackupIntervalDays, counted from the newest one there. Off as
-	// shipped.
+	// at BackupAt on the day BackupIntervalDays after the newest one there.
+	// Off as shipped.
 	BackupAuto         bool `json:"backupAuto"`
 	BackupIntervalDays int  `json:"backupIntervalDays"`
+	// BackupAt is the time of day as HH:MM on this machine's clock.
+	BackupAt string `json:"backupAt"`
 	// BackupKeep is how many of those automatic backups stay; the oldest go
 	// first, and nothing else in the folder is ever deleted.
 	BackupKeep int `json:"backupKeep"`
@@ -913,6 +915,7 @@ func Defaults() Settings {
 		MaintenanceCompactOnSchedule: false,
 		BackupAuto:                   false,
 		BackupIntervalDays:           DefaultBackupIntervalDays,
+		BackupAt:                     DefaultBackupAt,
 		BackupKeep:                   DefaultBackupKeep,
 		BackupCredentials:            true,
 		LogFile:                      DefaultLogFile(),

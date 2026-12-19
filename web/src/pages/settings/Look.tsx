@@ -992,7 +992,7 @@ export function Look({ section = 'general' }: { section?: LookSection } = {}) {
 
       {general && <MutedDialogsCard hue={1} />}
       {general && <SystemCards hue={2} />}
-      {general && <JDImportCard hue={5} />}
+      {general && <JDImportCard hue={4} />}
     </div>
   );
 }
@@ -1063,10 +1063,10 @@ function RegionField() {
 }
 
 /**
- * SystemCards holds the card to quit and restart and the backups card, on
- * `hue` and the one after it. Lifecycle does the deployment fetch alone, so a
- * slow /api/deployment hides no card; it and the backups card share
- * `shuttingDown`, since a restore can restart the server.
+ * SystemCards holds the card to quit and restart and the backup card, on `hue`
+ * and the one after it. Lifecycle does the deployment fetch alone, so a slow
+ * /api/deployment hides no card; it and the backup card share `shuttingDown`,
+ * since a restore can restart the server.
  */
 function SystemCards({ hue }: { hue: number }) {
   const [shuttingDown, setShuttingDown] = useState(false);

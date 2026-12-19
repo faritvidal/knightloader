@@ -451,6 +451,7 @@ function HostRuleRow({
                 label={t('settings.hostRules.retryDelay')}
                 hint={t('settings.hostRules.retryDelayHint')}
                 value={delay}
+                unit={t('fieldUnit.seconds', { n: delay })}
                 max={MAX_WAIT}
                 onValue={(v) => setRetry({ delay: v })}
               />
@@ -459,6 +460,7 @@ function HostRuleRow({
                 label={t('settings.hostRules.retryMax')}
                 hint={t('settings.hostRules.retryMaxHint')}
                 value={ceiling}
+                unit={t('fieldUnit.seconds', { n: ceiling })}
                 max={MAX_WAIT}
                 raisedTo={raisedTo}
                 onValue={(v) => setRetry({ max: v })}
@@ -487,6 +489,7 @@ function RetryNumber({
   label,
   hint,
   value,
+  unit,
   max,
   raisedTo,
   onValue,
@@ -494,6 +497,7 @@ function RetryNumber({
   label: string;
   hint: string;
   value: number;
+  unit?: string;
   max: number;
   raisedTo?: number;
   onValue: (n: number) => void;
@@ -501,7 +505,7 @@ function RetryNumber({
   return (
     <SettingRow control="short" label={label} hint={hint}>
       <span className="block">
-        <NumberInput value={value} min={0} max={max} onValue={(v) => onValue(clampInt(v, max))} />
+        <NumberInput value={value} unit={unit} min={0} max={max} onValue={(v) => onValue(clampInt(v, max))} />
         {raisedTo !== undefined && (
           <span className="mt-1 flex items-center gap-1 text-xs text-statusWarn">
             <IconWarning width={12} height={12} />

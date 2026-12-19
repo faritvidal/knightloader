@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, useState } from 'react';
+import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -8,7 +8,7 @@ import { I18nProvider } from '../lib/i18n';
 import { en } from '../lib/locales/en';
 import { ToastProvider } from '../lib/toast';
 import { FailureAdvice } from './FailureAdvice';
-import { HosterLoginSection, useHosterLogins } from './HosterLoginSection';
+import { HosterLoginRows, HosterLoginWindows, useHosterLogins } from './HosterLoginSection';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -92,8 +92,15 @@ const row = (label: string) => host.querySelector<HTMLElement>(`[data-glim="Conn
 const rowButton = (label: string, which: 'sign-in-here' | 'test' | 'edit' | 'remove') =>
   row(label)?.querySelector<HTMLButtonElement>(`[data-connection="${which}"]`) ?? undefined;
 
-/** The badge after a row's name that says its sign-in does not work. */
+/** The badge at the top of a row that says its sign-in does not work. */
 const failBadge = (label: string) => row(label)?.querySelector('.glim-connection-badges .bg-statusFailBg') ?? null;
+
+/** What the bubble on a row's badge says, once the pointer is on it. */
+async function badgeBubble(label: string): Promise<string> {
+  const note = row(label)!.querySelector('.glim-connection-badges [role="note"]')!;
+  await act(async () => note.dispatchEvent(new MouseEvent('mouseover', { bubbles: true })));
+  return document.querySelector('[role="tooltip"]')?.textContent ?? '';
+}
 
 /** The picker's tile for a brand. */
 const tile = (name: string) =>
@@ -148,13 +155,13 @@ afterEach(() => {
 
 function HosterCard() {
   const data = useHosterLogins();
-  const [adding, setAdding] = useState(false);
   return (
     <>
-      <button type="button" onClick={() => setAdding(true)}>
+      <button type="button" onClick={() => data.setOpen({ kind: 'add' })}>
         Add
       </button>
-      <HosterLoginSection data={data} adding={adding} onAddClose={() => setAdding(false)} />
+      <HosterLoginRows data={data} />
+      <HosterLoginWindows data={data} />
     </>
   );
 }
@@ -171,38 +178,42 @@ async function renderCard() {
   });
 }
 
-it('shows a signed-in site as a connection row, saying who it signs in as and where from', async () => {
+it('shows a signed-in site as a connection row with its address, and who it signs in as and where from on its badge', async () => {
   await renderCard();
-  expect(row('Patreon')?.querySelector('.glim-connection-status')?.textContent).toBe('Signed in as Jane Doe');
-  expect(row('Patreon')?.textContent).toContain('from Firefox (default-release)');
+  expect(row('Patreon')?.querySelector('.glim-connection-status')?.textContent).toBe('patreon.com');
+  expect(row('Patreon')?.querySelector('.glim-connection-badges .bg-statusOkBg')?.textContent).toBe('Signed in');
+  const bubble = await badgeBubble('Patreon');
+  expect(bubble).toContain('Signed in as Jane Doe');
+  expect(bubble).toContain('from Firefox (default-release)');
   expect(failBadge('Patreon')).toBeNull();
 });
 
 it('says until when a session runs where the site says so', async () => {
   sites = [{ ...patreon, expires: '2026-12-24T10:00:00Z' }];
   await renderCard();
-  expect(row('Patreon')?.textContent).toContain('Session runs until');
+  expect(await badgeBubble('Patreon')).toContain('Session runs until');
 });
 
 it('says when the browser extension passed a session on', async () => {
   sites = [{ ...youtube, state: 'signedIn' }];
   await renderCard();
-  expect(row('YouTube')?.textContent).toContain('from the browser extension');
+  expect(await badgeBubble('YouTube')).toContain('from the browser extension');
 });
 
 it('marks the row of a site whose sign-in ran out with a red badge and says how to sign in again', async () => {
   await renderCard();
   expect(failBadge('YouTube')?.textContent).toBe('Sign-in ran out');
-  expect(row('YouTube')?.querySelector('.glim-connection-status')?.textContent).toContain('KnightLoader picks it up by itself.');
+  expect(row('YouTube')?.textContent).toContain('KnightLoader picks it up by itself.');
 });
 
 it('lists a site nobody signed in to with the one step that signs it in', async () => {
   sites = [signedOut(patreon)];
   await renderCard();
   expect(failBadge('Patreon')?.textContent).toBe('Not signed in');
-  expect(row('Patreon')?.querySelector('.glim-connection-status')?.textContent).toBe(
+  expect([...row('Patreon')!.querySelectorAll('.glim-connection-status')].map((p) => p.textContent)).toEqual([
+    'patreon.com',
     'Sign in to Patreon in your browser. KnightLoader picks it up by itself.',
-  );
+  ]);
   expect(rowButton('Patreon', 'test')).toBeUndefined();
 });
 
@@ -213,15 +224,6 @@ it('points at the sign-in window on an instance that reads no browser, with or w
   expect(row('Patreon')?.textContent).toContain('in the window here');
   expect(row('Patreon')?.textContent).not.toContain('extension');
   expect(row('Patreon')?.textContent).not.toContain('picks it up by itself');
-});
-
-it('names the browsers KnightLoader cannot read once, under the list', async () => {
-  sites = [
-    { ...patreon, unreadable: ['Chrome'] },
-    { ...signedOut(youtube), unreadable: ['Chrome'] },
-  ];
-  await renderCard();
-  expect((host.textContent ?? '').split('cannot read sign-ins from Chrome').length).toBe(2);
 });
 
 it('shows a row only for a site that was added', async () => {
@@ -412,7 +414,7 @@ it('names the browser whose session the site turned down', async () => {
 it("says when KnightLoader's own sign-in browser passed a session on", async () => {
   sites = [{ ...youtube, state: 'signedIn', source: 'kl-browser' }];
   await renderCard();
-  expect(row('YouTube')?.textContent).toContain("from KnightLoader's sign-in browser");
+  expect(await badgeBubble('YouTube')).toContain("from KnightLoader's sign-in browser");
 });
 
 const failed: Task = {

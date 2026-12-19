@@ -349,7 +349,7 @@ func (o Options) Dispose(paths []string) error {
 	for _, p := range paths {
 		var err error
 		if disposal == DisposalTrash {
-			err = o.trash(p)
+			err = Trash(p, o.TrashRoot)
 		} else {
 			err = os.Remove(p)
 		}
@@ -360,10 +360,10 @@ func (o Options) Dispose(paths []string) error {
 	return errors.Join(errs...)
 }
 
-// trash moves one file into the trash folder and stamps it with the moment it
-// got there.
-func (o Options) trash(path string) error {
-	dir, err := o.trashDir(path)
+// Trash moves one file into the trash folder under root and stamps it with
+// the moment it got there, so SweepTrash ages it from then.
+func Trash(path, root string) error {
+	dir, err := trashDir(path, root)
 	if err != nil {
 		return err
 	}
@@ -389,15 +389,15 @@ func (o Options) trash(path string) error {
 
 // trashDir is the folder to move a file into, created if it is not there yet.
 //
-// TrashRoot is normally the download folder, so there is one trash to look in
+// root is normally the download folder, so there is one trash to look in
 // rather than one per release. It is not always reachable by a rename: a
 // container with several bind mounts puts the archive and the download folder
 // on different filesystems often enough, and os.Rename cannot cross that. The
 // fallback is a trash folder beside the archive, never a delete, which would
 // turn the one reversible policy into the one that is not.
-func (o Options) trashDir(path string) (string, error) {
+func trashDir(path, root string) (string, error) {
 	beside := filepath.Join(filepath.Dir(path), TrashName)
-	root := strings.TrimSpace(o.TrashRoot)
+	root = strings.TrimSpace(root)
 	if root == "" {
 		return beside, os.MkdirAll(beside, filemode.Dir)
 	}

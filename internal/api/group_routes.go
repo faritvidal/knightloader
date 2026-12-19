@@ -110,6 +110,7 @@ var groupRoutes = map[string]bool{
 	"POST /api/tasks/start":              true,
 	"POST /api/tasks/undo-delete":        true,
 	"DELETE /api/tasks/{id}":             true,
+	"POST /api/tasks/{id}/conflict":      true,
 	"GET /api/tasks/{id}/file":           true,
 	"POST /api/tasks/{id}/pause":         true,
 	"GET /api/tasks/{id}/pieces":         true,

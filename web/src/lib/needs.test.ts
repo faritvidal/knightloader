@@ -107,6 +107,27 @@ describe('what needs the person', () => {
     expect(needsOf(sources(src))[0].covers).toEqual([]);
   });
 
+  it('lists a download waiting on a file in its way after a captcha, one row each', () => {
+    const conflict = { path: '/downloads/a.zip', size: 10, modified: '2026-10-09T10:00:00Z' };
+    const captcha = { id: 'c', source: 'jd', host: 'files.example', kind: 'image', expiresAt: GO_ZERO } as CaptchaChallenge;
+    const tasks = [
+      task({ id: 'x', package: 'P', waiting: 'conflict', conflict }),
+      task({ id: 'y', package: 'P', waiting: 'conflict', conflict }),
+      task({ id: 'z', status: 'error' }),
+      // A paused download is not waiting on the answer.
+      task({ id: 'p', status: 'paused', waiting: 'conflict', conflict }),
+    ];
+    const needs = needsOf(sources({ tasks, captchas: [captcha] }));
+    expect(needs.map((n) => n.key)).toEqual(['captcha:c', 'conflict:x', 'conflict:y', 'failed:z']);
+    // Nobody can set it aside: the download would go on waiting.
+    expect(needs[1].covers).toEqual([]);
+    expect(needGroups(needs).map((g) => [g.id, g.count, g.tone])).toEqual([
+      ['captcha', 1, 'warn'],
+      ['conflict', 2, 'warn'],
+      ['failed', 1, 'fail'],
+    ]);
+  });
+
   it('warns below the start floor and fails below the stop floor', () => {
     const report = health({
       volumes: [

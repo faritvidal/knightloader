@@ -110,17 +110,27 @@ func ListAuto(dir string) ([]AutoFile, error) {
 	return files, nil
 }
 
-// NextAuto is when the next automatic backup is due: intervalDays after the
-// newest of files, as ListAuto returns them. It is the zero time when there
-// is none, which is due at once.
+// AutoSchedule is when automatic backups are due: at Hour:Minute on the day
+// EveryDays days after the newest one.
+type AutoSchedule struct {
+	EveryDays    int
+	Hour, Minute int
+}
+
+// NextAuto is when the next automatic backup is due after the newest of
+// files, as ListAuto returns them. It is the zero time when there is none,
+// which is due at once. Days are counted on the calendar in loc, so the time
+// holds when the clocks change.
 //
 // The schedule is read off the files rather than kept anywhere, so a process
-// that restarts every night neither backs up on every start nor never.
-func NextAuto(files []AutoFile, intervalDays int) time.Time {
+// that restarts every night neither backs up on every start nor never, and
+// days missed while it was off add up to one backup, not several.
+func NextAuto(files []AutoFile, s AutoSchedule, loc *time.Location) time.Time {
 	if len(files) == 0 {
 		return time.Time{}
 	}
-	return files[0].CreatedAt.AddDate(0, 0, intervalDays)
+	day := files[0].CreatedAt.In(loc)
+	return time.Date(day.Year(), day.Month(), day.Day()+s.EveryDays, s.Hour, s.Minute, 0, 0, loc)
 }
 
 // WriteAuto writes the automatic backup made at t into dir, from what write

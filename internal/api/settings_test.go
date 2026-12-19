@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"net/http"
+	"slices"
 	"testing"
 
 	"github.com/junkerderprovinz/knightloader/internal/collide"
@@ -233,9 +234,7 @@ func TestRefusedRowsComeBackWithAReason(t *testing.T) {
 }
 
 // TestOptionsOnlyOffersWhatTheAppHonours stops the settings form from listing
-// a value nothing acts on. collide.Ask parks a task until a human answers, and
-// there is neither a status for that nor a way to answer, so a task set to it
-// would sit in the queue with nothing saying why.
+// a value nothing acts on.
 func TestOptionsOnlyOffersWhatTheAppHonours(t *testing.T) {
 	t.Parallel()
 	srv, _ := testServer(t)
@@ -284,14 +283,11 @@ func TestOptionsOnlyOffersWhatTheAppHonours(t *testing.T) {
 			t.Errorf("%s is back in /api/options; the grammar route is the one source", gone)
 		}
 	}
-	for _, p := range body["collisionPolicies"] {
-		if p == string(collide.Ask) {
-			t.Error("the collision dropdown offers a policy the app cannot honour")
-		}
+	if !slices.Contains(body["collisionPolicies"], string(collide.Ask)) {
+		t.Error("the collision chooser leaves out asking, which a waiting download can answer")
 	}
-	// The same rule one layer along: an extraction has even less of a way to
-	// ask than a download does, and a job parked on a question nobody can see
-	// never finishes and never says why.
+	// An extraction has no way to ask, and a job parked on a question nobody
+	// can see never finishes and never says why.
 	for _, p := range body["archiveCollisions"] {
 		if p == string(collide.Ask) {
 			t.Error("the archive collision chooser offers a policy an extraction cannot honour")

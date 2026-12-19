@@ -1,5 +1,5 @@
 import { ListRow, type ListRowAction, type ListRowMenu } from '@glimstone/react/ListRow';
-import { StatusSummary, type StatusNeed } from '@glimstone/react/StatusSummary';
+import { StatusSummary, type StatusNeed, type StatusTile } from '@glimstone/react/StatusSummary';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ok, restartTasks, type HosterLogin, type Task } from '../lib/api';
@@ -28,7 +28,7 @@ import { requestReveal } from '../lib/reveal';
 import { explainFailure } from '../lib/taskError';
 import { taskRefusal } from '../lib/taskRefusal';
 import { useToast } from '../lib/toast';
-import { folderName } from '../lib/useDiskSpace';
+import { downloadsVolume, folderName, useDiskSpace } from '../lib/useDiskSpace';
 import { healthLabel } from '../lib/useHealthReport';
 import type { NeedsFeed } from '../lib/useNeeds';
 import { requestJump } from '../pages/settings/jump';
@@ -65,16 +65,52 @@ function loginDetail(t: Translate, login: HosterLogin): string {
 /** A package's name, or the file's own for a link outside any package. */
 const titleOf = (tasks: Task[]): string => tasks[0].package || tasks[0].name || tasks[0].url;
 
+/** The head shows this many tiles at most, the most pressing first. */
+const TILES_SHOWN = 3;
+
+const TILE_ORDER: readonly NeedGroupId[] = ['failed', 'captcha', 'conflict', 'unpack', 'accounts', 'limits', 'health'];
+
+/** How one count of needs stands as a tile: its colour, its name and the step it offers. */
+function needTile(group: NeedGroup, t: Translate): { tone: 'fail' | 'warn'; label: string; action: string } {
+  const n = { n: group.count };
+  switch (group.id) {
+    case 'failed':
+      return { tone: 'fail', label: t('overview.tile.failed'), action: t('common.show') };
+    case 'captcha':
+      return { tone: 'warn', label: t('overview.tile.captcha', n), action: t('overview.needs.solve') };
+    case 'conflict':
+      return { tone: 'warn', label: t('conflict.existing'), action: t('common.show') };
+    case 'unpack': {
+      const password = group.needs.some((need) => need.kind === 'unpack' && need.password);
+      return password
+        ? { tone: 'warn', label: t('overview.tile.unpack', n), action: t('overview.tile.password') }
+        : { tone: 'fail', label: t('overview.tile.unpack', n), action: t('common.show') };
+    }
+    case 'accounts':
+      return { tone: group.tone, label: t('nav.accounts'), action: t('overview.tile.check') };
+    case 'limits': {
+      const disk = group.needs.every((need) => need.kind === 'disk');
+      return { tone: group.tone, label: disk ? t('overview.tile.disk') : t('overview.tile.limits', n), action: t('common.show') };
+    }
+    case 'health':
+      return { tone: group.tone, label: t('settings.health.stateTitle'), action: t('common.show') };
+  }
+}
+
 /**
- * OverviewSummary opens the overview (GlimStone's status summary): one
- * sentence and the live figures under it, and below them only the counts that
- * want something. A count opens a window with each of its needs and the step
- * that settles it. The captchas are solved straight from theirs.
+ * OverviewSummary opens the overview: a mark and one sentence with what is
+ * loading right now under it, and beside them a tile for each of the three
+ * most pressing things that wait for the person. A tile opens a window with
+ * each of its needs and the step that settles it, and the captchas are solved
+ * straight from theirs. With nothing waiting the head turns green and its
+ * tiles say what finished today and how much room is left.
  */
-export function OverviewSummary({ tasks, feed }: { tasks: Task[]; feed: NeedsFeed }) {
+export function OverviewSummary({ tasks, feed, doneToday }: { tasks: Task[]; feed: NeedsFeed; doneToday?: number }) {
   const { t } = useT();
+  const navigate = useNavigate();
   const figures = useMemo(() => queueFigures(tasks, Date.now()), [tasks]);
   const groups = useMemo(() => needGroups(feed.needs), [feed.needs]);
+  const disk = downloadsVolume(useDiskSpace());
   const [open, setOpen] = useState<NeedGroupId | null>(null);
   const shown = groups.find((g) => g.id === open);
   // The window closes once the last of its needs is settled, so a count that
@@ -83,47 +119,63 @@ export function OverviewSummary({ tasks, feed }: { tasks: Task[]; feed: NeedsFee
     if (open && !shown) setOpen(null);
   }, [open, shown]);
 
-  const n = feed.needs.length;
-  const state = headState(n, figures);
-  const count = (one: TranslationKey, many: TranslationKey, of: number) => (of === 1 ? t(one) : t(many, { n: of }));
-  const title =
-    state === 'needs'
-      ? count('overview.hero.needsOne', 'overview.hero.needs', n)
-      : state === 'running'
-        ? count('overview.hero.runningOne', 'overview.hero.running', figures.running)
-        : state === 'waiting'
-          ? count('overview.hero.waitingOne', 'overview.hero.waiting', figures.waiting)
-          : state === 'empty'
-            ? t('overview.noDownloads')
-            : t('overview.hero.allDone');
-
-  const line: string[] = [
-    figures.running > 0 ? fmtRate(figures.speed) : t(figures.halted ? 'task.waiting.halted' : 'tray.idle'),
-  ];
+  const state = headState(feed.needs.length, figures);
+  const calm = state !== 'needs';
+  const line: string[] = [];
+  if (figures.running > 0) {
+    line.push(
+      figures.running === 1 ? t('overview.hero.runningOne') : t('overview.hero.running', { n: figures.running }),
+      fmtRate(figures.speed),
+    );
+  } else if (state === 'done') line.push(t('overview.hero.allDone'));
+  else if (state !== 'empty') line.push(t(figures.halted ? 'task.waiting.halted' : 'tray.idle'));
   if (figures.eta !== null) line.push(t('overview.hero.timeLeft', { time: fmtUptime(figures.eta) }));
-  // The sentence above already counts them in the waiting state.
-  if (figures.waiting > 0 && state !== 'waiting') line.push(t('overview.hero.inQueue', { n: figures.waiting }));
+  if (figures.waiting > 0) line.push(t('overview.hero.inQueue', { n: figures.waiting }));
 
-  const stepOf = (group: NeedGroup) => {
+  const ranked = TILE_ORDER.flatMap((id) => groups.find((g) => g.id === id) ?? []);
+  const unseen = ranked.slice(TILES_SHOWN).reduce((sum, g) => sum + g.count, 0);
+  if (unseen > 0) line.push(t('overview.head.more', { n: unseen }));
+
+  const openGroup = (group: NeedGroup) => {
     const first = group.needs[0];
-    if (first.kind === 'captcha') {
-      return { label: t('overview.needs.solve'), glyph: <IconCaptcha />, onClick: () => showCaptcha(first.challenge.id) };
-    }
-    return { label: t('common.show'), glyph: <IconEye />, onClick: () => setOpen(group.id) };
+    if (first.kind === 'captcha') showCaptcha(first.challenge.id);
+    else setOpen(group.id);
   };
-  const counted: StatusNeed[] = groups.map((group) => ({
-    count: group.count,
-    label: t(`overview.summary.${group.id}`, { n: group.count }),
-    tone: group.tone,
-    action: { labelKey: null, ...stepOf(group) },
-  }));
-  const tone = counted.some((x) => x.tone === 'fail') ? 'fail' : counted.length > 0 ? 'warn' : 'ok';
+  const calmTiles: StatusTile[] = [
+    ...(doneToday !== undefined
+      ? [
+          {
+            figure: doneToday,
+            tone: 'ok' as const,
+            label: t('overview.tile.doneToday'),
+            action: { label: t('common.show'), labelKey: null, onClick: () => navigate('/downloads') },
+          },
+        ]
+      : []),
+    ...(disk?.known ? [{ figure: fmtTotal(disk.free), label: t('overview.tile.free'), note: folderName(disk.dir) }] : []),
+  ];
+  const needs: StatusNeed[] = ranked.slice(0, TILES_SHOWN).map((group) => {
+    const tile = needTile(group, t);
+    return {
+      count: group.count,
+      tone: tile.tone,
+      label: tile.label,
+      action: { label: tile.action, labelKey: null, onClick: () => openGroup(group) },
+    };
+  });
 
   return (
-    <div data-new="overview-head" className="px-1 pt-1.5">
-      <StatusSummary tone={tone} title={title} detail={line.join(' · ')} needs={counted} />
+    <section data-testid="overview-head" data-new="overview-head">
+      <StatusSummary
+        tiles
+        tone={calm ? 'ok' : groups.some((g) => g.tone === 'fail') ? 'fail' : 'warn'}
+        title={state === 'needs' ? t('overview.head.needs') : state === 'empty' ? t('overview.noDownloads') : t('overview.head.fine')}
+        detail={line.join(' · ') || undefined}
+        needs={calm ? undefined : needs}
+        calm={calm ? calmTiles : undefined}
+      />
       {shown && <NeedsWindow needs={shown.needs} feed={feed} onClose={() => setOpen(null)} />}
-    </div>
+    </section>
   );
 }
 
@@ -165,6 +217,15 @@ function NeedsWindow({ needs, feed, onClose }: { needs: Need[]; feed: NeedsFeed;
           sub: t('health.remedy.captcha.waiting'),
           open: solve,
           main: { label: t('overview.needs.solve'), icon: <IconCaptcha />, run: solve },
+        };
+      }
+      case 'conflict': {
+        const show = () => reveal(need.task);
+        return {
+          name: need.task.name,
+          sub: t('conflict.needSub'),
+          open: show,
+          main: { label: t('events.jump'), icon: <IconEye />, run: show },
         };
       }
       case 'failed': {
@@ -290,9 +351,11 @@ function NeedsWindow({ needs, feed, onClose }: { needs: Need[]; feed: NeedsFeed;
 
   return (
     <>
+      {/* Wide, so a reason reads in a line or two beside the row's buttons. */}
       <Modal
         title={t('overview.needs.title')}
         onClose={onClose}
+        wide
         footer={<Button kind="primary" labelled icon={<IconClose />} title={t('common.close')} onClick={onClose} />}
       >
         <div className="-mx-2 flex flex-col">
