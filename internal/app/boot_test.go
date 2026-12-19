@@ -522,6 +522,39 @@ func TestADownloadFinishedAgainCountsFromTheNewFinish(t *testing.T) {
 	}
 }
 
+// The list a client reads shows a finish as soon as the row has it, without
+// waiting for the next sweep.
+func TestARestartedDownloadShowsItsNewFinishAtOnce(t *testing.T) {
+	a := newQueueApp(t)
+	a.SetHalted(true)
+	first := time.UnixMilli(time.Now().Add(-time.Hour).UnixMilli())
+	live := putTask(t, a, core.Task{
+		ID: "again", URL: "https://host.example/f.bin", Name: "f.bin",
+		Status: core.StatusDone, FinishedAt: first, Enabled: true,
+	})
+	c := *live
+	if err := a.Store.Save(&c); err != nil {
+		t.Fatal(err)
+	}
+
+	a.RestartTasks([]string{"again"})
+	a.onUpdate("again", core.Update{Status: core.StatusDone})
+
+	times, err := a.Store.FinishTimes([]string{"again"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var listed time.Time
+	for _, task := range a.Tasks() {
+		if task.ID == "again" {
+			listed = task.FinishedAt
+		}
+	}
+	if !listed.Equal(times["again"]) {
+		t.Errorf("the list shows it finished at %v, the row says %v", listed, times["again"])
+	}
+}
+
 // A queue stopped at boot marks every waiting row with the halt as its reason.
 // At boot the halt and the queue arrive together, unlike in a running app.
 func TestAQueueStoppedByTheBootSaysSoOnEveryRow(t *testing.T) {

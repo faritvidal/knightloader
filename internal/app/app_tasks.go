@@ -1113,7 +1113,22 @@ func (a *App) publish(c *taskCopy) {
 	}
 	a.saved[c.ID] = c.rev
 	_ = a.Store.Save(&c.Task)
+	a.keepFinishTime(c)
 	a.showLocked(c)
+}
+
+// keepFinishTime gives the live task the finish time the store stamped on c,
+// so the list a client reads agrees with the row and with the broadcast. A
+// task that has moved on since c was taken keeps what it has.
+func (a *App) keepFinishTime(c *taskCopy) {
+	if c.FinishedAt.IsZero() {
+		return
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if t := a.tasks[c.ID]; t != nil && t.Status == core.StatusDone && t.FinishedAt.IsZero() {
+		t.FinishedAt = c.FinishedAt
+	}
 }
 
 func (a *App) publishTasks(copies []taskCopy) {

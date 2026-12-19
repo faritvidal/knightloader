@@ -183,9 +183,10 @@ func (a *App) sweep() {
 }
 
 // reconcileFinishTimes copies the store's finish times onto the live tasks.
-// The store stamps the copy it is given on save, never the live task, so
-// without this the API would show no finish time for a fresh download. It
-// broadcasts nothing, since clients already received the stamped copy.
+// The store stamps the copy it is given on save, never the live task. publish
+// hands that stamp back, and this catches the saves that go past it, such as
+// the write-back at boot. It broadcasts nothing, since clients already
+// received the stamped copy.
 func (a *App) reconcileFinishTimes() {
 	a.mu.Lock()
 	var ask []string
