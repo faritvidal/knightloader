@@ -48,10 +48,21 @@ describe('explainFailure', () => {
     expect(got?.line).toBe('film.part1.rar is damaged.');
   });
 
-  it('gives a failure nothing recognised the general sentence beside its own words', () => {
+  it('shows a failure nothing recognised in the backend\'s own words', () => {
     const got = explainFailure(t, { error: 'rapidgator: error code 7731' });
-    expect(got?.line).toBe(en['failure.unknown.line']);
+    expect(got?.line).toBe('rapidgator: error code 7731');
+    expect(got?.next).toBe(en['failure.unknown.next']);
     expect(got?.raw).toBe('rapidgator: error code 7731');
+  });
+
+  it('leaves yt-dlp\'s own prefixes off the line', () => {
+    const error =
+      'yt-dlp: ERROR: [generic] Got HTTP Error 403 caused by Cloudflare anti-bot challenge; try again with  --extractor-args "generic:impersonate"';
+    const got = explainFailure(t, { error });
+    expect(got?.line).toBe(
+      'Got HTTP Error 403 caused by Cloudflare anti-bot challenge; try again with  --extractor-args "generic:impersonate"',
+    );
+    expect(got?.raw).toBe(error);
   });
 
   it('reads a row stored before codes existed by its reason', () => {
@@ -64,8 +75,13 @@ describe('explainFailure', () => {
     expect(got?.line).toBe(en['failure.timeout.line']);
   });
 
-  it('gives a code from a newer server the general sentence', () => {
+  it('shows a code from a newer server in the server\'s own words', () => {
     const got = explainFailure(t, { error: 'x', errorCode: 'somethingNew', reason: 'gone' });
+    expect(got?.line).toBe('x');
+  });
+
+  it('gives a code from a newer server that sent no words the general sentence', () => {
+    const got = explainFailure(t, { errorCode: 'somethingNew' });
     expect(got?.line).toBe(en['failure.unknown.line']);
   });
 
