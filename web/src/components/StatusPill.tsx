@@ -111,6 +111,13 @@ export function StatusPill({ status }: { status: RowState }) {
   return <Pill tone={s.tone} glyph={statusGlyph[status] ?? IconQueued} label={t(s.key)} />;
 }
 
+/** OfflinePill is a failed row's status when the source says the file is gone,
+ *  the one failure whose cause is its whole story. */
+export function OfflinePill() {
+  const { t } = useT();
+  return <Pill tone="fail" glyph={IconWarning} label={t('task.offline')} />;
+}
+
 /**
  * Where the unpacking of a finished file's archive stands, as its row names it
  * in place of "Done". A failure for want of a password is its own state

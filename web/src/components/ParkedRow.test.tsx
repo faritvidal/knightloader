@@ -63,7 +63,7 @@ describe('a parked row', () => {
   });
 
   it('greys the failure line of a disabled link as well', () => {
-    const { parked } = nameCell(task({ enabled: false, status: 'error', reason: 'gone', error: 'not found' }));
+    const { parked } = nameCell(task({ enabled: false, status: 'error', reason: 'auth', error: 'login failed' }));
     expect(parked).toHaveLength(2);
   });
 

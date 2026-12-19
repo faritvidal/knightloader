@@ -65,6 +65,7 @@ import { FailureAdvice } from './FailureAdvice';
 import { HosterIcon } from './HosterIcon';
 import { ProgressBar } from './ProgressBar';
 import {
+  OfflinePill,
   RepairPill,
   ResolverBadge,
   StatusPill,
@@ -762,6 +763,9 @@ function NameCell({ task, ctx }: { task: Task; ctx: CellContext }) {
   // stay one line tall: the cause rides on the name's line and its sentence
   // waits in the tag's bubble. The status dot already says the link is dead.
   const slim = ctx.profile === 'collector' && !!failure && !!reason;
+  // A link the source took down says Offline in the status column, and the
+  // name line would only repeat it.
+  const offline = !slim && task.status === 'error' && task.reason === 'gone';
   // The typed cause is a tag rather than a second sentence: a column reading
   // "disk full" four times is one fact about this box, where four hoster
   // sentences that each mean it are four things to read. Quiet eyebrow type
@@ -822,7 +826,7 @@ function NameCell({ task, ctx }: { task: Task; ctx: CellContext }) {
       {whyOpen && reason && (
         <FailureAdvice task={task} base={base} reasonLabel={reason} onClose={() => setWhyOpen(false)} />
       )}
-      {failure && !slim && (
+      {failure && !slim && !offline && (
         // No box of its own, because the shade step is the separation.
         <div className={`mt-0.5 flex items-center gap-1.5 text-meta ${parked}`}>
           {tag}
@@ -1021,6 +1025,14 @@ function StatusCell({
   // The backend only says that it waits for a captcha, and a Turnstile never
   // comes up on this page, so the row says where to answer it.
   const note = phoneCaptcha && task.status === 'running' ? t('captcha.phoneOnly') : task.note;
+  // No retry count beside it: nothing brings a removed file back.
+  if (task.status === 'error' && task.reason === 'gone') {
+    return (
+      <span className={STATUS_LINE}>
+        <OfflinePill />
+      </span>
+    );
+  }
   return (
     <span className={STATUS_LINE}>
       {task.status === 'done' && task.repair ? (
