@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { I18nProvider } from '../../../lib/i18n';
 import { en } from '../../../lib/locales/en';
 import { SettingsProvider, type SettingsDraft } from '../context';
-import { SettingsTransfer } from './SettingsTransfer';
+import { BackupButtons } from './BackupButtons';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -74,7 +74,7 @@ async function open() {
     root.render(
       <I18nProvider>
         <SettingsProvider draft={draft} features={features}>
-          <SettingsTransfer hue={0} onShutdown={() => {}} />
+          <BackupButtons locked={false} onShutdown={() => {}} />
         </SettingsProvider>
       </I18nProvider>,
     ),
@@ -121,7 +121,7 @@ describe('backup and transfer', () => {
     expect(host.textContent).not.toContain(en['settings.transfer.noPasswordNote'].split('{path}')[0]);
   });
 
-  it('asks for a password before every download and says what it changes', async () => {
+  it('asks for a password before a download without a backup password and says what it changes', async () => {
     await open();
     await press(en['settings.system.backupButton']);
 

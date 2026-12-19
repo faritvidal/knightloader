@@ -38,9 +38,16 @@ beforeEach(() => {
       if (path === '/api/system/backup-password') {
         state = { ...state, locked: JSON.parse(String(init?.body)).password !== '' };
       }
+      if (path === '/api/system/backup') {
+        return Promise.resolve(
+          new Response('archive', { headers: { 'Content-Disposition': 'attachment; filename="knightloader-backup-locked.age"' } }),
+        );
+      }
       return Promise.resolve(json(state));
     }),
   );
+  URL.createObjectURL = () => 'blob:backup';
+  URL.revokeObjectURL = () => {};
   host = document.createElement('div');
   document.body.append(host);
   root = createRoot(host);
@@ -67,7 +74,7 @@ async function open(cfg: Partial<Settings>) {
     root.render(
       <I18nProvider>
         <SettingsProvider draft={draft} features={features}>
-          <AutoBackupsCard hue={0} />
+          <AutoBackupsCard hue={0} onShutdown={() => {}} />
         </SettingsProvider>
       </I18nProvider>,
     ),
@@ -77,6 +84,8 @@ async function open(cfg: Partial<Settings>) {
 const card = () => host.querySelector('[data-glim="AutoBackupCard"]');
 const field = (label: string) => host.querySelector<HTMLInputElement>(`input[aria-label="${label}"]`);
 const guard = () => host.querySelector<HTMLElement>('.glim-backup-guard');
+const button = (label: string) => [...host.querySelectorAll('button')].find((b) => b.textContent?.trim() === label);
+const carry = () => host.querySelector<HTMLElement>('.glim-backup-carry [role="switch"]');
 const downloads = () =>
   [...host.querySelectorAll('a')].filter((a) => a.textContent === en['settings.diagnostics.fileDownload']);
 
@@ -138,5 +147,41 @@ describe('the automatic backups card', () => {
     state = { ...state, last: { at: '2026-10-02T03:00:00Z', error: 'disk full' } };
     await open({ backupAuto: true });
     expect(host.querySelector('.glim-backup-said')!.textContent).toContain('disk full');
+  });
+
+  it('switches whether the backups carry the stored passwords', async () => {
+    state = { ...state, locked: true };
+    await open({ backupAuto: true, backupCredentials: true });
+    expect(carry()!.getAttribute('aria-checked')).toBe('true');
+    await act(async () => carry()!.click());
+    expect(patch).toHaveBeenLastCalledWith({ backupCredentials: false });
+  });
+
+  it('holds the credentials back until a backup password is set', async () => {
+    await open({ backupAuto: true, backupCredentials: true });
+    expect(carry()!.getAttribute('aria-checked')).toBe('false');
+  });
+
+  it('holds Download backup and Upload backup at its end', async () => {
+    await open({ backupAuto: false });
+    const more = host.querySelector('.glim-backup-more')!;
+    expect(more.textContent).toContain(en['settings.system.backupButton']);
+    expect(more.textContent).toContain(en['settings.system.restoreButton']);
+  });
+
+  it('downloads right away, locked with the backup password, once one is set', async () => {
+    state = { ...state, locked: true };
+    await open({ backupAuto: true });
+    await act(async () => button(en['settings.system.backupButton'])!.click());
+    const sent = calls.find((c) => c.path === '/api/system/backup')!;
+    expect(JSON.parse(String(sent.init?.body))).toEqual({ password: '' });
+    expect(host.ownerDocument.querySelector('[role="dialog"]')).toBeNull();
+  });
+
+  it('asks for a password of its own to download without a backup password', async () => {
+    await open({ backupAuto: true });
+    await act(async () => button(en['settings.system.backupButton'])!.click());
+    expect(calls.find((c) => c.path === '/api/system/backup')).toBeUndefined();
+    expect(host.ownerDocument.body.textContent).toContain(en['settings.system.backupPasswordHint']);
   });
 });

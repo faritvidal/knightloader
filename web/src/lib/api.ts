@@ -734,6 +734,8 @@ export interface Settings {
   backupKeep: number;
   /** Where automatic backups go. Empty is the backups folder in the data folder. */
   backupDir: string;
+  /** Whether backups and downloads without a typed password carry the stored passwords, locked with the backup password. On by default. */
+  backupCredentials: boolean;
 
   /**
    * The optional log file. Off by default so an update does not start writing
