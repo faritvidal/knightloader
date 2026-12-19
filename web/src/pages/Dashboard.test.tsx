@@ -137,8 +137,8 @@ const main = () => host.querySelector('main')!;
 const heading = () => main().querySelector('.glim-status-summary-title')!.textContent;
 const detail = () => main().querySelector('.glim-status-summary-detail')!.textContent!;
 const summaryTone = () => main().querySelector('[data-glim="StatusSummary"]')!.getAttribute('data-tone');
-/** The tiles beside the head's sentence, each read as its figure, label and action. */
-const tiles = () => [...main().querySelectorAll<HTMLElement>('[data-testid="overview-head"] li')];
+/** GlimStone's tiles beside the head's sentence, each read as its figure, label and action. */
+const tiles = () => [...main().querySelectorAll<HTMLElement>('[data-testid="overview-head"] .glim-status-summary-tiles > li')];
 const tileTexts = () => tiles().map((li) => li.textContent);
 /** The rows of the window a count opens, which stands on the body. */
 const windowRows = () => [...document.querySelectorAll<HTMLElement>('[data-need]')];
@@ -234,6 +234,7 @@ describe('what needs the person', () => {
     await render();
     const row = tiles()[0];
     expect(row.textContent).toBe('2FailedShow');
+    expect(row.querySelector('.glim-status-tile')!.getAttribute('data-tone')).toBe('fail');
     expect(windowRows()).toHaveLength(0);
     await act(async () => button('Show', row)!.click());
     const [broken, films] = windowRows();
@@ -417,14 +418,13 @@ describe('the cards of the overview', () => {
 });
 
 describe('the history of the overview', () => {
-  const day = (key: string) => main().querySelector<HTMLElement>(`[data-day="${key}"]`)!;
-  const lines = (el: HTMLElement) => [...el.querySelectorAll<HTMLElement>('li[data-note]')].map((li) => li.dataset.note);
-  const keyOf = (iso: string) => {
-    const d = new Date(iso);
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-  };
+  const day = (name: string) =>
+    [...main().querySelectorAll<HTMLElement>('[data-glim="RunDays"] .glim-run-day')].find(
+      (el) => el.querySelector('.glim-run-day-name')!.textContent === name,
+    )!;
+  const states = (el: HTMLElement) => [...el.querySelectorAll<HTMLElement>('.glim-run-row-dot')].map((dot) => dot.dataset.state);
 
-  it('sorts the downloads into days and folds the plain ones of a day into one line', async () => {
+  it("sorts the downloads into GlimStone's run days under the band of the month", async () => {
     vi.mocked(useTasks).mockReturnValue({
       gone: task({ id: 'gone', status: 'error', gaveUp: true, name: 'concert.mkv', errorCode: 'gone', changedAt: today(10) }),
     });
@@ -447,53 +447,38 @@ describe('the history of the overview', () => {
     } as VolumeCurve);
     await render();
 
-    const band = main().querySelector('[data-testid="history-band"]')!;
+    const band = main().querySelector('[data-glim="RunsBand"]')!;
     expect(band.textContent).toContain('8 downloads in the last 30 days');
     expect(band.textContent).toContain('1 of them failed');
+    expect(band.querySelectorAll('.glim-runs-band-day')).toHaveLength(30);
 
-    const first = day(keyOf(today(11)));
-    expect(first.querySelector('h3')!.textContent).toContain('Today');
-    expect(first.querySelector('h3')!.textContent).toContain('5 downloads');
-    expect(lines(first)).toEqual(['unpacked', 'failed']);
+    const first = day('Today');
+    expect(first.querySelector('.glim-run-day-total')!.textContent).toBe('4 downloads');
+    expect(states(first)).toEqual(['ok', 'fail', 'ok', 'ok']);
     expect(first.textContent).toContain('Holiday photos');
-    expect(first.textContent).toContain('2 files · unpacked');
-    expect(first.textContent).toContain('The source says this is not there any more.');
-    expect(first.textContent).toContain('2 more downloads, nothing to note');
+    expect(first.textContent).toContain('2 files');
+    expect(first.textContent).toContain('unpacked');
+    expect(first.querySelector('.glim-run-row-failure')!.textContent).toBe('The source says this is not there any more.');
 
-    const before = day(keyOf(yesterday(22)));
-    expect(before.querySelector('h3')!.textContent).toContain('Yesterday');
-    expect(lines(before)).toEqual(['password']);
-    expect(before.textContent).toContain('Needs a password');
-    expect(before.textContent).toContain('1 more download, nothing to note');
+    const before = day('Yesterday');
+    expect(states(before)).toEqual(['warn', 'ok']);
+    expect(before.querySelector('.glim-run-part--warn')!.textContent).toBe('Needs a password');
   });
 
-  it('gives a failed line the size column for its reason, since it has no size', async () => {
-    vi.mocked(useTasks).mockReturnValue({
-      gone: task({ id: 'gone', status: 'error', gaveUp: true, name: 'concert.mkv', errorCode: 'gone', changedAt: today(10) }),
-    });
-    vi.mocked(fetchHistory).mockResolvedValue([finished('q1', today(9))]);
+  it('folds the plain downloads of a busy day into one line that opens on a click', async () => {
+    vi.mocked(fetchHistory).mockResolvedValue(Array.from({ length: 6 }, (_, i) => finished(`q${i}`, today(9))));
     await render();
-    const line = day(keyOf(today(10))).querySelector<HTMLElement>('li[data-note="failed"]')!;
-    const cells = [...line.children] as HTMLElement[];
-    expect(cells).toHaveLength(4);
-    expect(cells[2].textContent).toContain('The source says this is not there any more.');
-    expect(cells[2].className).toContain('@xl:col-span-2');
-  });
-
-  it('opens the plain downloads of a day on a click', async () => {
-    vi.mocked(fetchHistory).mockResolvedValue([finished('q1', today(9)), finished('q2', today(8))]);
-    await render();
-    const first = day(keyOf(today(9)));
-    expect(first.textContent).toContain('2 downloads, nothing to note');
-    expect(lines(first)).toEqual([]);
+    const first = day('Today');
+    expect(first.textContent).toContain('6 downloads, nothing to note');
+    expect(states(first)).toEqual([]);
     await act(async () => button('Show', first)!.click());
-    expect(lines(first)).toEqual(['plain', 'plain']);
+    expect(states(first)).toHaveLength(6);
     expect(first.textContent).toContain('q1.bin');
   });
 
   it('keeps today at the top when nothing has finished yet', async () => {
     vi.mocked(fetchHistory).mockResolvedValue([finished('q3', yesterday(20))]);
     await render();
-    expect(main().querySelector('[data-testid="history-days"]')!.textContent).toContain('Nothing has finished today yet.');
+    expect(day('Today').querySelector('.glim-run-day-empty')!.textContent).toBe('Nothing has finished today yet.');
   });
 });

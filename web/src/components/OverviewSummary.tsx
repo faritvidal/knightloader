@@ -1,5 +1,5 @@
 import { ListRow, type ListRowAction, type ListRowMenu } from '@glimstone/react/ListRow';
-import { StatusSummary } from '@glimstone/react/StatusSummary';
+import { StatusSummary, type StatusNeed, type StatusTile } from '@glimstone/react/StatusSummary';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ok, restartTasks, type HosterLogin, type Task } from '../lib/api';
@@ -14,7 +14,6 @@ import {
   IconConfirm,
   IconExternalLink,
   IconEye,
-  IconForward,
   IconHealth,
   IconHelp,
   IconRetry,
@@ -66,23 +65,13 @@ function loginDetail(t: Translate, login: HosterLogin): string {
 /** A package's name, or the file's own for a link outside any package. */
 const titleOf = (tasks: Task[]): string => tasks[0].package || tasks[0].name || tasks[0].url;
 
-type TileTone = 'fail' | 'warn' | 'info' | 'ok' | 'neutral';
-
-const TILE: Record<TileTone, { ground: string; ink: string }> = {
-  fail: { ground: 'bg-statusFailBg hover:bg-statusFailWashHover', ink: 'text-statusFail' },
-  warn: { ground: 'bg-statusWarnBg hover:bg-statusWarnWashHover', ink: 'text-statusWarn' },
-  info: { ground: 'bg-statusInfoBg hover:bg-[color-mix(in_srgb,var(--status-info-solid)_22%,transparent)]', ink: 'text-statusInfo' },
-  ok: { ground: 'bg-statusOkBg hover:bg-statusOkWashHover', ink: 'text-statusOk' },
-  neutral: { ground: 'bg-statusNeutralBg', ink: 'text-stone-text' },
-};
-
 /** The head shows this many tiles at most, the most pressing first. */
 const TILES_SHOWN = 3;
 
 const TILE_ORDER: readonly NeedGroupId[] = ['failed', 'captcha', 'conflict', 'unpack', 'accounts', 'limits', 'health'];
 
 /** How one count of needs stands as a tile: its colour, its name and the step it offers. */
-function needTile(group: NeedGroup, t: Translate): Pick<TileProps, 'tone' | 'label' | 'action'> {
+function needTile(group: NeedGroup, t: Translate): { tone: 'fail' | 'warn'; label: string; action: string } {
   const n = { n: group.count };
   switch (group.id) {
     case 'failed':
@@ -152,92 +141,41 @@ export function OverviewSummary({ tasks, feed, doneToday }: { tasks: Task[]; fee
     if (first.kind === 'captcha') showCaptcha(first.challenge.id);
     else setOpen(group.id);
   };
-  const tiles: TileProps[] = calm
-    ? [
-        ...(doneToday !== undefined
-          ? [
-              {
-                count: doneToday,
-                tone: 'ok' as const,
-                label: t('overview.tile.doneToday'),
-                action: t('common.show'),
-                onOpen: () => navigate('/downloads'),
-              },
-            ]
-          : []),
-        ...(disk?.known
-          ? [{ figure: fmtTotal(disk.free), tone: 'neutral' as const, label: t('overview.tile.free'), action: folderName(disk.dir) }]
-          : []),
-      ]
-    : ranked.slice(0, TILES_SHOWN).map((group) => ({
-        count: group.count,
-        ...needTile(group, t),
-        onOpen: () => openGroup(group),
-      }));
+  const calmTiles: StatusTile[] = [
+    ...(doneToday !== undefined
+      ? [
+          {
+            figure: doneToday,
+            tone: 'ok' as const,
+            label: t('overview.tile.doneToday'),
+            action: { label: t('common.show'), labelKey: null, onClick: () => navigate('/downloads') },
+          },
+        ]
+      : []),
+    ...(disk?.known ? [{ figure: fmtTotal(disk.free), label: t('overview.tile.free'), note: folderName(disk.dir) }] : []),
+  ];
+  const needs: StatusNeed[] = ranked.slice(0, TILES_SHOWN).map((group) => {
+    const tile = needTile(group, t);
+    return {
+      count: group.count,
+      tone: tile.tone,
+      label: tile.label,
+      action: { label: tile.action, labelKey: null, onClick: () => openGroup(group) },
+    };
+  });
 
   return (
-    <section
-      data-testid="overview-head"
-      data-new="overview-head"
-      className="glim-card flex flex-col gap-5 p-5 sm:p-6 lg:flex-row lg:items-center lg:gap-8"
-    >
+    <section data-testid="overview-head" data-new="overview-head">
       <StatusSummary
-        className="min-w-0 flex-1"
+        tiles
         tone={calm ? 'ok' : groups.some((g) => g.tone === 'fail') ? 'fail' : 'warn'}
         title={state === 'needs' ? t('overview.head.needs') : state === 'empty' ? t('overview.noDownloads') : t('overview.head.fine')}
         detail={line.join(' · ') || undefined}
+        needs={calm ? undefined : needs}
+        calm={calm ? calmTiles : undefined}
       />
-      {tiles.length > 0 && (
-        <ul className="grid grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] gap-3 lg:flex">
-          {tiles.map((tile) => (
-            <Tile key={tile.label} {...tile} />
-          ))}
-        </ul>
-      )}
       {shown && <NeedsWindow needs={shown.needs} feed={feed} onClose={() => setOpen(null)} />}
     </section>
-  );
-}
-
-type TileProps = {
-  tone: TileTone;
-  label: string;
-  /** What the tile offers, or the quiet line of a tile that leads nowhere. */
-  action: string;
-  count?: number;
-  /** Text in the number's place, such as a size. */
-  figure?: string;
-  onOpen?: () => void;
-};
-
-/** One count at the size of the head, in the colour of its state. */
-function Tile({ tone, label, action, count, figure, onOpen }: TileProps) {
-  const look = TILE[tone];
-  const body = (
-    <>
-      <span className={`glim-num text-heading font-bold leading-tight ${look.ink}`}>{figure ?? count}</span>
-      <span className="text-body font-semibold text-stone-text">{label}</span>
-      {onOpen ? (
-        <span className={`mt-1.5 flex items-center gap-1 text-subline font-medium ${look.ink}`}>
-          {action}
-          <IconForward aria-hidden className="h-3 w-3 rtl:-scale-x-100" />
-        </span>
-      ) : (
-        <span className="mt-1.5 truncate text-subline text-stone-textSub">{action}</span>
-      )}
-    </>
-  );
-  const box = `flex h-full w-full flex-col items-start gap-0.5 rounded-control px-4 py-3.5 text-start lg:w-[10.5rem] ${look.ground}`;
-  return (
-    <li>
-      {onOpen ? (
-        <button type="button" className={`${box} cursor-pointer transition-colors`} onClick={onOpen}>
-          {body}
-        </button>
-      ) : (
-        <div className={box}>{body}</div>
-      )}
-    </li>
   );
 }
 
