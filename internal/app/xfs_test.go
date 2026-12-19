@@ -552,7 +552,6 @@ func TestEveryXFSHosterIsSignedInByKnightLoaderUnderEachOfItsDomains(t *testing.
 		"datavaults.co":    "datavaults",
 		"ex-load.com":      "exload",
 		"fileq.net":        "fileq",
-		"takefile.link":    "takefile",
 		"up-4ever.net":     "up4ever",
 		"upload-4ever.com": "up4ever",
 		"fastbit.cc":       "fastbit",
@@ -574,7 +573,6 @@ func TestEveryXFSHosterIsSignedInByKnightLoaderUnderEachOfItsDomains(t *testing.
 		"apkadmin.com":       "apkadmin",
 		"theuser.cloud":      "theuser",
 		"cosmobox.org":       "cosmobox",
-		"wipfiles.net":       "wipfiles",
 		"cloubix.com":        "cloubix",
 		"filezz.cloud":       "filezz",
 		"filoz.net":          "filoz",
@@ -642,13 +640,11 @@ func TestEveryXFSHosterIsSignedInByKnightLoaderUnderEachOfItsDomains(t *testing.
 
 func TestXFSHostersWhoseLoginStaysWithJDownloaderAreStillDownloadedFree(t *testing.T) {
 	for host, id := range map[string]string{
-		"novafile.org":     "novafile",
-		"novafile.com":     "novafile",
-		"filefox.cc":       "filefox",
-		"rarefile.net":     "rarefile",
-		"www.rarefile.net": "rarefile",
-		"hotlink.cc":       "hotlink",
-		"hxfile.co":        "hxfile",
+		"novafile.org": "novafile",
+		"novafile.com": "novafile",
+		"filefox.cc":   "filefox",
+		"hotlink.cc":   "hotlink",
+		"hxfile.co":    "hxfile",
 	} {
 		site := xfsSiteFor(host)
 		if site == nil || site.ID != id {

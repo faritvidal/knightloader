@@ -528,8 +528,7 @@ they do not take a user name and password from a program: Patreon wants a
 captcha and a code it mails you. So KnightLoader borrows the sign-in of your
 own browser instead.
 
-This works for Patreon, YouTube, Instagram, X, Facebook, TikTok, Twitch,
-Vimeo and Reddit. Add the site under **Hoster accounts** like any account:
+This works for Patreon, YouTube, Twitch and Vimeo. Add the site under **Hoster accounts** like any account:
 click **Add an account** on the card and pick it from the list, where it shows its
 domain under its name. Its window opens right away. Sign in to the site in
 your browser as you always do, and KnightLoader picks the sign-in up by
@@ -572,7 +571,7 @@ that browser holds, never what you typed, and the row says "from
 KnightLoader's sign-in browser". A sign-in there also takes back a
 **Remove**, and signing out of the site in that window signs KnightLoader out
 too. The window opens only the site and the pages it signs you in with, such
-as Google, Apple or Facebook for Patreon or TikTok, and never an address in your own
+as Google, Apple or Facebook for Patreon, and never an address in your own
 network. It closes after five minutes without input. Google sometimes turns a
 browser away that it does not know. The window then says so, and YouTube's
 sign-in works through the extension.
@@ -1079,7 +1078,6 @@ else works as for ddownload.
 | DataVaults | `datavaults.co` | The second form counts down and asks for a reCAPTCHA. One connection, free or premium. |
 | Ex-Load | `ex-load.com` | The file page counts down and asks for an hCaptcha straight away. Some files are kept for premium accounts. The sign-in asks for an hCaptcha. Two connections, free or premium. |
 | FileQ | `fileq.net` | The file page counts down and asks for a Turnstile captcha straight away. One connection, free or premium. |
-| TakeFile | `takefile.link` | Most files are kept for premium accounts. Without a login the link collector still names and sizes them, and the download waits for a premium login or a debrid service. The sign-in asks for an hCaptcha. Two connections, free or premium. |
 | Up-4ever | `up-4ever.net`, `up-4ever.org`, `up-4ever.com`, `upload-4ever.com`, `up-4.net` | The free download counts down and asks for a Turnstile captcha. One connection, free or premium. |
 | FastBit | `fastbit.cc` | Every file is kept for premium accounts. Without a login the link collector still names and sizes the file, and the download waits for a premium login or a debrid service. The sign-in asks for a reCAPTCHA. |
 | FastFile | `fastfile.cc` | The site turns a free download of a video away as premium only, so it waits for a premium login or a debrid service. One connection, free or premium. |
@@ -1097,7 +1095,6 @@ else works as for ddownload.
 | APKadmin | `apkadmin.com` | The file page counts down a few seconds, without a captcha. A free download cannot resume. One connection, free or premium. |
 | Theuser.cloud | `theuser.cloud` | The captcha is a row of digits on the page, which KnightLoader reads by itself. A free download uses one connection, a premium one as many as the settings allow. |
 | Cosmobox | `cosmobox.org` | The second form counts down a minute and asks for a reCAPTCHA. A free download cannot resume. One connection, free or premium. |
-| WipFiles | `wipfiles.net` | The second form counts down a minute and asks for a reCAPTCHA. Two connections, free or premium. |
 | Cloubix | `cloubix.com` | The second form counts down a few seconds and asks for a Turnstile captcha. A free download uses one connection, a premium one as many as the settings allow. |
 | Filezz | `filezz.cloud` | Files go to premium accounts or to a login that pays the file's price. Without a login the link collector still names and sizes them, and the download waits for your login or a debrid service. |
 | Filoz | `filoz.net` | Every file link sends a visitor without a login to the sign-in page, so a Filoz link is checked and downloaded on your login only. |
@@ -1135,9 +1132,9 @@ else works as for ddownload.
 | UpZur | `upzur.com` | No captcha and no countdown on the free download, which uses one connection. |
 | WetaFiles | `wetafiles.com` | No captcha and no countdown on the free download, which uses one connection. The file page shows no size and cuts a long name short, so the link collector names a file only when its name fits. |
 
-## Novafile, FileFox, RareFile.net, Hotlink.cc and Hxfile
+## Novafile, FileFox, Hotlink.cc and Hxfile
 
-These five run on the XFileSharing client too, so a free download needs no
+These four run on the XFileSharing client too, so a free download needs no
 JDownloader. The link collector shows the name, the size and whether the file
 is still there. Their logins stay with JDownloader, so with a premium login
 there JDownloader goes first, and so does a debrid service that carries the
@@ -1148,7 +1145,6 @@ countdown and captcha.
 | --- | --- | --- |
 | Novafile | `novafile.org`, `novafile.com` | The file page asks for an hCaptcha first and then counts down a minute and a half. One connection. |
 | FileFox | `filefox.cc` | The file page asks for an hCaptcha first and then counts down a few minutes. Most files are kept for premium accounts and wait for a premium login or a debrid service. One connection. |
-| RareFile.net | `rarefile.net` | The site answers on plain HTTP only. The second form counts down a minute and shows a picture of digits to type in. A file whose server broke down shows as gone. One connection. |
 | Hotlink.cc | `hotlink.cc` | Now and then a script checks a visitor before the file page, and KnightLoader passes it the way the script does. The second form counts down a minute. Videos are kept for premium accounts, and an address gets one free download a day. One connection without resume. |
 | Hxfile | `hxfile.co` | The file page counts down a few seconds and asks for a reCAPTCHA straight away. Its sign-in page sits behind Cloudflare's browser check, which is why the login stays with JDownloader. One connection. |
 
@@ -1193,7 +1189,6 @@ The login's row shows premium or free and when the plan runs out.
 | Mediafile | `mediafile.cc`, `mediafiles.cc`, `mediafile.cloud`, `mediafiles.club` | None. |
 | MegaDB | `megadb.net` | The site shows a file page only to a visitor coming from its own pages, and KnightLoader asks that way. |
 | MundoFile | `mundofile.com` | The site's HTTPS does not work, so KnightLoader talks to it over plain HTTP. One connection, free or premium. |
-| Rapidshare.io | `rapidshare.io` | None. |
 | SBUpload | `sbupload.com`, `usersdownload.com` | The sign-in asks for a reCAPTCHA. |
 | SharePlace | `shareplace.org`, `shareplace.com` | A premium download uses up to ten connections. |
 | SQZFILE | `sqzfile.com` | One connection, free or premium. |

@@ -10,6 +10,12 @@ import { Modal } from './ui';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
+/** The one call of node:fs used here; the web build carries no Node types. */
+interface NodeFs {
+  readFileSync(path: string, encoding: 'utf8'): string;
+}
+const fs = (globalThis as unknown as { process: { getBuiltinModule(id: 'node:fs'): NodeFs } }).process.getBuiltinModule('node:fs');
+
 let root: Root;
 let host: HTMLDivElement;
 
@@ -83,6 +89,27 @@ it('lights a tile in its brand colour, never the accent', () => {
     expect(tile.className).not.toContain('glim-tile-house');
     expect(tile.getAttribute('style') ?? '').not.toContain('accent');
   }
+});
+
+it('sets a long name smaller to fit its tile rather than cutting it', () => {
+  // jsdom lays nothing out, so the name reports twice the width its tile gives it.
+  const widths = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(100);
+  const scroll = vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockImplementation(function (this: HTMLElement) {
+    return this.classList.contains('glim-readme-btn-name') ? 200 : 100;
+  });
+  act(() =>
+    root.render(
+      <I18nProvider>
+        <BrandPicker brands={[{ id: 'kvs', name: 'discuss.eroscripts.com', host: 'discuss.eroscripts.com' }]} onPick={() => {}} none="" />
+      </I18nProvider>,
+    ),
+  );
+  widths.mockRestore();
+  scroll.mockRestore();
+  const name = host.querySelector<HTMLElement>('.glim-readme-btn-name')!;
+  expect(name.style.fontSize).not.toBe('');
+  const css = fs.readFileSync('src/index.css', 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  expect(css).not.toMatch(/\.glim-provider-pick [^{]*glim-readme-btn-name[^{]*\{[^}]*ellipsis/);
 });
 
 it('leaves a greyed-out brand without anything to light', () => {

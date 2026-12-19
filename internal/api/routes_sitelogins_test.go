@@ -193,15 +193,10 @@ func TestTheHandOverListNamesEachSitesSignInCookies(t *testing.T) {
 	t.Parallel()
 	_, _, _, _, owner := groupServer(t)
 	want := map[string]string{
-		"facebook":  "c_user,xs",
-		"instagram": "sessionid",
-		"patreon":   "session_id",
-		"reddit":    "reddit_session",
-		"tiktok":    "sessionid,sessionid_ss,sid_tt",
-		"twitch":    "auth-token",
-		"vimeo":     "vimeo",
-		"x":         "auth_token",
-		"youtube":   "SID,__Secure-1PSID,__Secure-3PSID,LOGIN_INFO",
+		"patreon": "session_id",
+		"twitch":  "auth-token",
+		"vimeo":   "vimeo",
+		"youtube": "SID,__Secure-1PSID,__Secure-3PSID,LOGIN_INFO",
 	}
 	for id := range want {
 		addSite(t, owner, id)
@@ -243,14 +238,14 @@ func TestTheHandOverListNamesOnlyTheSitesAdded(t *testing.T) {
 	if got := listed(); got != "" {
 		t.Fatalf("a new instance lists %q for hand-over, want none", got)
 	}
-	addSite(t, owner, "instagram")
+	addSite(t, owner, "twitch")
 	addSite(t, owner, "patreon")
-	if got := listed(); got != "instagram,patreon" {
-		t.Errorf("the hand-over list = %q, want instagram,patreon", got)
+	if got := listed(); got != "patreon,twitch" {
+		t.Errorf("the hand-over list = %q, want patreon,twitch", got)
 	}
-	owner(http.MethodPost, "/api/sitelogins/instagram/remove", "")
+	owner(http.MethodPost, "/api/sitelogins/twitch/remove", "")
 	if got := listed(); got != "patreon" {
-		t.Errorf("after removing instagram the list = %q, want patreon", got)
+		t.Errorf("after removing twitch the list = %q, want patreon", got)
 	}
 	if status, body := owner(http.MethodPost, "/api/sitelogins/youtube/handover", ytHandover); status != http.StatusConflict {
 		t.Errorf("handing over a site that is not added = %d (%s), want 409", status, body)

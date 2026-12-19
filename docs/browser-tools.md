@@ -255,7 +255,7 @@ nothing about this shape blocks it later.
 ### Passing sign-ins on
 
 For the sites signed into through the browser (`internal/sitelogin`,
-Patreon, YouTube, Instagram, X, Facebook, TikTok, Twitch, Vimeo and Reddit,
+Patreon, YouTube, Twitch and Vimeo,
 each once it is added on the accounts page), the desktop app reads the session from the
 browsers on its own computer. Everywhere else, and for a browser the desktop
 app cannot read (Chrome on Windows, for one), the extension passes it on

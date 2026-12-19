@@ -36,7 +36,7 @@ import { type AccountTraffic, ConnectionList, ServiceConnection, TrafficLine, pl
 import { IconBack, IconCheck, IconClose, IconSave, IconSignIn, IconTrash } from '../lib/icons';
 import { BrandPicker, type Brand } from './BrandPicker';
 import { catalogBrands } from './CatalogTiles';
-import { ownTile } from './OwnLogos';
+import { ownLogo, ownTile } from './OwnLogos';
 import { DOWNLOAD_PROVIDERS, type DownloadProviderId } from '../lib/catalogs/downloadProviders';
 import { catalogEntry } from '../lib/catalogs/catalog';
 import { IconCloud } from '../lib/glyphs';
@@ -617,6 +617,8 @@ function HosterLoginDialog({
   const configured = new Set(existing.map((e) => e.host));
   const offered = hosts.filter((h) => !configured.has(h.id) && !siteForHost(h.id, sites));
   const known = new Set<string>(DOWNLOAD_PROVIDERS.entries.filter((e) => e.group === 'hoster').map((e) => e.id));
+  // A bundled wordmark is drawn four times as wide as a mark, so its tile has to make room.
+  const wide = (site: string) => !!ownLogo(site)?.info.wordmark;
   const brands: Brand[] = [
     ...catalogBrands(
       DOWNLOAD_PROVIDERS,
@@ -629,8 +631,12 @@ function HosterLoginDialog({
       undefined,
       (id, mark) => ownTile(mark, id),
     ).flatMap((g) => g.brands),
-    ...offered.filter((h) => !known.has(h.id)).map((h) => ({ id: h.id, name: h.label, host: h.id })),
-    ...sites.filter((s) => !s.listed).map((s) => ({ id: SITE_BRAND + s.id, name: s.name, host: s.host })),
+    ...offered
+      .filter((h) => !known.has(h.id))
+      .map((h) => ({ id: h.id, name: h.label, host: h.id, wordmark: wide(h.id) })),
+    ...sites
+      .filter((s) => !s.listed)
+      .map((s) => ({ id: SITE_BRAND + s.id, name: s.name, host: s.host, wordmark: wide(s.host) })),
   ].sort((a, b) => a.name.localeCompare(b.name, pageLang(), { sensitivity: 'base' }));
 
   const pick = (id: string) => {

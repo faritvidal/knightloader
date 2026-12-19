@@ -74,7 +74,11 @@ beforeEach(() => {
         return reply(saved);
       }
       if (url === '/api/hosterauth/logins') return reply(listed);
-      if (url === '/api/hosterauth/hosts') return reply([{ id: 'rapidgator.net', label: 'rapidgator.net' }]);
+      if (url === '/api/hosterauth/hosts')
+        return reply([
+          { id: 'rapidgator.net', label: 'rapidgator.net' },
+          { id: 'wetafiles.com', label: 'wetafiles.com' },
+        ]);
       if (url === '/api/connect') return reply({ active: true, apps: [] });
       return reply([]);
     }),
@@ -138,6 +142,14 @@ describe('the hoster login window', () => {
   it('shows a hoster’s name alone on its tile, as the debrid and cloud pickers do', async () => {
     await openPicker();
     expect(rapidgatorTile().querySelector('.glim-readme-btn-sub')).toBeNull();
+  });
+
+  it('gives a hoster outside the catalog its bundled wordmark the width of one', async () => {
+    await openPicker();
+    const tile = [...document.querySelectorAll<HTMLElement>('.glim-readme-btn-unit')].find(
+      (li) => li.querySelector('.glim-readme-btn-name')?.textContent === 'wetafiles.com',
+    )!;
+    expect(tile.querySelector('.glim-readme-btn-mark--wordmark')).not.toBeNull();
   });
 
   it('stays open after Save and says Connected once the hoster takes the login', async () => {

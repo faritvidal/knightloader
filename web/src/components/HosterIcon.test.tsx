@@ -51,6 +51,7 @@ afterEach(() => {
   observers.clear();
   vi.useRealTimers();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 const img = () => host.querySelector('img');
@@ -181,18 +182,53 @@ it('draws a bundled wordmark four times as wide as it is high', () => {
   expect([logo?.style.width, logo?.style.height]).toEqual(['100px', '25px']);
 });
 
+it('lights a wordmark in its own shape rather than squeezed into a square', async () => {
+  // jsdom draws nothing, so the canvas reports the size it was given and the picture its own.
+  vi.stubGlobal(
+    'Image',
+    class {
+      naturalWidth = 400;
+      naturalHeight = 100;
+      onload?: () => void;
+      set src(_: string) {
+        queueMicrotask(() => this.onload?.());
+      }
+    },
+  );
+  vi.stubGlobal('ImageData', class {});
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(function (this: HTMLCanvasElement) {
+    const canvas = this;
+    return {
+      drawImage() {},
+      putImageData() {},
+      getImageData: () => ({ data: new Uint8ClampedArray(canvas.width * canvas.height * 4) }),
+    } as unknown as CanvasRenderingContext2D;
+  });
+  vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL').mockImplementation(function (this: HTMLCanvasElement) {
+    return `data:image/png;size=${this.width}x${this.height}`;
+  });
+  const wordmark = [...HOSTER_LOGOS].find(([, info]) => info.wordmark)![0];
+  act(() => root.render(<HosterIcon host={wordmark} size={25} lit />));
+  await act(async () => {
+    for (let i = 0; i < 10; i++) await Promise.resolve();
+  });
+  const mask = host.querySelector<HTMLElement>('.glim-mark-hover')?.style.getPropertyValue('--logo-mask');
+  const [width, height] = mask!.match(/size=(\d+)x(\d+)/)!.slice(1).map(Number);
+  expect(width / height).toBe(4);
+});
+
 it('takes a bundled logo from the domain above when the subdomain has none', () => {
-  expect(serviceMark('hdmusic.takefile.link')?.src).toBe(serviceMark('takefile.link')?.src);
-  expect(serviceMark('files.takefile.link')?.src).not.toBe(serviceMark('takefile.link')?.src);
+  expect(serviceMark('vip.imagetwist.com')?.src).toBe(serviceMark('imagetwist.com')?.src);
+  expect(serviceMark('phun.imagetwist.com')?.src).not.toBe(serviceMark('imagetwist.com')?.src);
   expect(serviceMark('www.rapidgator.net')?.src).toBe(serviceMark('rapidgator.net')?.src);
 });
 
 it('draws the icon the instance has', async () => {
   vi.useFakeTimers();
   const fetch = answers(200);
-  act(() => root.render(<HosterIcon host="https://rapidfileshare.net/file/1" />));
+  act(() => root.render(<HosterIcon host="https://beatexs.com/file/1" />));
   await settle();
-  expect(fetch).toHaveBeenCalledWith('/api/hosters/icons?host=rapidfileshare.net');
+  expect(fetch).toHaveBeenCalledWith('/api/hosters/icons?host=beatexs.com');
   expect(img()?.getAttribute('src')).toBe(ICON);
 });
 

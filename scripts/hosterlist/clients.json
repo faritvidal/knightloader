@@ -1430,26 +1430,6 @@
       "captcha": true
     },
     {
-      "id": "rapidshareio",
-      "name": "Rapidshare.io",
-      "package": "yetishare",
-      "domains": [
-        "rapidshare.io"
-      ],
-      "login": true,
-      "captcha": true
-    },
-    {
-      "id": "rarefile",
-      "name": "RareFile.net",
-      "package": "xfs",
-      "domains": [
-        "rarefile.net"
-      ],
-      "login": false,
-      "captcha": true
-    },
-    {
       "id": "rarlink",
       "name": "Rarlink",
       "package": "xfs",
@@ -1675,16 +1655,6 @@
       "package": "yetishare",
       "domains": [
         "syncs.online"
-      ],
-      "login": true,
-      "captcha": true
-    },
-    {
-      "id": "takefile",
-      "name": "TakeFile",
-      "package": "xfs",
-      "domains": [
-        "takefile.link"
       ],
       "login": true,
       "captcha": true
@@ -2097,16 +2067,6 @@
       ],
       "login": false,
       "captcha": false
-    },
-    {
-      "id": "wipfiles",
-      "name": "WipFiles",
-      "package": "xfs",
-      "domains": [
-        "wipfiles.net"
-      ],
-      "login": true,
-      "captcha": true
     },
     {
       "id": "workupload",

@@ -28,7 +28,6 @@ var Sites = []*Site{
 	{ID: "mediafile", Name: "Mediafile", Host: "mediafile.cc"},
 	{ID: "megadb", Name: "MegaDB", Host: "megadb.net", OwnReferer: true},
 	{ID: "mundofile", Name: "MundoFile", Host: "mundofile.com", PlainHTTP: true, PremiumConns: 1},
-	{ID: "rapidshareio", Name: "Rapidshare.io", Host: "rapidshare.io"},
 	{ID: "sbupload", Name: "SBUpload", Host: "sbupload.com"},
 	{ID: "shareplace", Name: "SharePlace", Host: "shareplace.org", PremiumConns: 10},
 	{ID: "sqzfile", Name: "SQZFILE", Host: "sqzfile.com", PremiumConns: 1},

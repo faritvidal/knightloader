@@ -125,7 +125,6 @@ const YETISHARE_NAMES: Record<string, string> = {
   mediafile: 'Mediafile',
   megadb: 'MegaDB',
   mundofile: 'MundoFile',
-  rapidshareio: 'Rapidshare.io',
   sbupload: 'SBUpload',
   shareplace: 'SharePlace',
   sqzfile: 'SQZFILE',

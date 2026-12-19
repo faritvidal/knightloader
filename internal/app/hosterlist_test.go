@@ -16,7 +16,6 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/hoster"
 	"github.com/junkerderprovinz/knightloader/internal/resolver"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/xfs"
-	"github.com/junkerderprovinz/knightloader/internal/resolver/yetishare"
 )
 
 // hosterListFile is what scripts/hosterlist draws the README's logo grid and
@@ -77,14 +76,7 @@ func TestTheHosterListNamesEveryClientAndService(t *testing.T) {
 		}
 		// The web interface names every backend. These are the names the code
 		// has, for a client the interface does not know yet.
-		var name string
-		if r, ok := res.(xfs.Resolver); ok {
-			name = r.Site.Name
-		} else if r, ok := res.(yetishare.Resolver); ok {
-			name = r.Backend.Client().Site().Name
-		} else if hb, ok := be.(*hoster.Backend); ok {
-			name = hb.Name
-		}
+		name := clientName(res, be)
 		captcha := asksCaptchas(be)
 		if h := a.ownHosterFor(id); h != nil && h.free != nil {
 			captcha = captcha || asksCaptchas(h.free.be)
