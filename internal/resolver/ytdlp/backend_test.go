@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -40,6 +41,13 @@ func TestMain(m *testing.M) {
 			}
 		}
 		fmt.Fprintln(os.Stderr, membersOnlyStderr)
+		os.Exit(1)
+	case "cloudflare":
+		if slices.Contains(os.Args, "generic:impersonate") {
+			fmt.Println(`{"title":"Behind Cloudflare","formats":[]}`)
+			os.Exit(0)
+		}
+		fmt.Fprintln(os.Stderr, cloudflareStderr)
 		os.Exit(1)
 	case "formats":
 		// Two video-only tracks, one audio-only and one progressive track
@@ -262,6 +270,17 @@ func TestProbeTitleWithoutASignInSessionReportsTheFailure(t *testing.T) {
 	b := fakeYtdlpBackend(t, "signin")
 	if _, err := b.ProbeTitle(context.Background(), "https://www.youtube.com/watch?v=members", nil); err == nil {
 		t.Fatal("ProbeTitle of a members-only video without a session succeeded")
+	}
+}
+
+func TestProbeTitleFetchesAPageCloudflareHoldsBackAsABrowser(t *testing.T) {
+	b := fakeYtdlpBackend(t, "cloudflare")
+	got, err := b.ProbeTitle(context.Background(), "https://videos.example/watch/1", nil)
+	if err != nil {
+		t.Fatalf("ProbeTitle: %v", err)
+	}
+	if got.Title != "Behind Cloudflare" {
+		t.Errorf("ProbeTitle().Title = %q, want the answer of the second try", got.Title)
 	}
 }
 

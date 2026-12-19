@@ -364,6 +364,19 @@ func ytdlpHelper(mode string) {
 		}
 		fmt.Fprintln(os.Stderr, membersOnlyStderr)
 		os.Exit(1)
+	case "cloudflare", "cloudflarebare":
+		// Turned away by Cloudflare unless the page is fetched as a browser
+		// would. Every run leaves a line in runs.txt.
+		f, _ := os.OpenFile(filepath.Join(dir, "runs.txt"), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
+		fmt.Fprintln(f, "run")
+		f.Close()
+		if mode == "cloudflare" && slices.Contains(os.Args, "generic:impersonate") {
+			fmt.Println("[download] Destination: " + final)
+			_ = os.WriteFile(final, []byte("bytes"), 0o644)
+			os.Exit(0)
+		}
+		fmt.Fprintln(os.Stderr, map[string]string{"cloudflare": cloudflareStderr, "cloudflarebare": cloudflareBareStderr}[mode])
+		os.Exit(1)
 	case "cookies":
 		// Records the argv and the jar the child could read.
 		_ = os.WriteFile(filepath.Join(dir, "argv.txt"), []byte(strings.Join(os.Args[1:], "\n")), 0o644)
@@ -1010,6 +1023,40 @@ func TestAFailureNoSignInClearsIsNotTriedAgain(t *testing.T) {
 	b.SignIn = func(string) string { t.Error("a failure no sign-in clears asked for one"); return signedInJar }
 	b.MaySignIn = func(string) bool { return true }
 	b.run("task-1", "https://example.invalid/watch?v=x")
+}
+
+// Cloudflare turns the generic extractor's plain request away, and yt-dlp gets
+// through when it fetches the page as a browser would.
+func TestAPageCloudflareHoldsBackIsFetchedOnceMoreAsABrowser(t *testing.T) {
+	t.Setenv(runHelperEnv, "cloudflare:full")
+	dir := t.TempDir()
+	rec := &recorder{}
+	b := NewBackend(os.Args[0], dir, rec.add)
+	b.Options = func(string) Options { return Options{} }
+	b.run("task-1", "https://videos.example/watch/1")
+
+	if got := rec.last(); got.Status != core.StatusDone {
+		t.Fatalf("last update = %+v, want Done after the second try", got)
+	}
+	if runs := runsOf(t, dir); runs != 2 {
+		t.Errorf("yt-dlp ran %d times, want twice", runs)
+	}
+}
+
+func TestWithNothingToImpersonateWithTheCloudflareFailureStands(t *testing.T) {
+	t.Setenv(runHelperEnv, "cloudflarebare:full")
+	dir := t.TempDir()
+	rec := &recorder{}
+	b := NewBackend(os.Args[0], dir, rec.add)
+	b.Options = func(string) Options { return Options{} }
+	b.run("task-1", "https://videos.example/watch/1")
+
+	if got := rec.last(); got.Status != core.StatusError || !strings.Contains(got.Err, "Cloudflare") {
+		t.Errorf("last update = %+v, want the Cloudflare failure", got)
+	}
+	if runs := runsOf(t, dir); runs != 1 {
+		t.Errorf("yt-dlp ran %d times, want once", runs)
+	}
 }
 
 // Halt stops yt-dlp without a word to the app and returns once it has exited,

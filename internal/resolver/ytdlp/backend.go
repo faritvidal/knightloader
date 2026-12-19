@@ -337,10 +337,14 @@ func (b *Backend) run(taskID, url string) {
 // a task off a backend that gave up on its link from inside that update, and a
 // Remove that waits for the run would otherwise wait for itself.
 func (b *Backend) runAs(ctx context.Context, r *runState, taskID, url string) {
-	u, report := b.attempt(ctx, r, taskID, url, "")
+	u, report := b.attempt(ctx, r, taskID, url, "", false)
+	browser := report && u.Status == core.StatusError && heldByCloudflare(u.Err)
+	if browser {
+		u, report = b.attempt(ctx, r, taskID, url, "", true)
+	}
 	if report && u.Status == core.StatusError && NeedsSignIn(u.Reason) && b.maySignIn(taskID) {
 		if jar := b.signInSession(url); jar != "" {
-			u, report = b.attempt(ctx, r, taskID, url, jar)
+			u, report = b.attempt(ctx, r, taskID, url, jar, browser)
 		}
 	}
 	r.cancel()
@@ -363,8 +367,8 @@ func (b *Backend) runAs(ctx context.Context, r *runState, taskID, url string) {
 // attempt runs yt-dlp once and returns the update it ended with, or false when
 // a Pause or Remove stopped it and there is nothing to report. signIn, when
 // set, is the session it runs with in place of the one that always goes
-// along.
-func (b *Backend) attempt(ctx context.Context, r *runState, taskID, url, signIn string) (core.Update, bool) {
+// along. browser has the page fetched as a browser would (see asBrowser).
+func (b *Backend) attempt(ctx context.Context, r *runState, taskID, url, signIn string, browser bool) (core.Update, bool) {
 	cancel := r.cancel
 	dir := b.dir
 	if b.Dir != nil {
@@ -427,6 +431,9 @@ func (b *Backend) attempt(ctx context.Context, r *runState, taskID, url, signIn 
 		args = append(args, "--cookies", path)
 	}
 	args = append(args, browserArgs(sent)...)
+	if browser {
+		args = append(args, asBrowser...)
+	}
 	args = append(args, b.proxyArgs()...)
 	args = append(args, b.ffmpegArgs()...)
 	args = append(args, b.denoArgs()...)
@@ -1269,23 +1276,31 @@ func (b *Backend) signInSession(rawurl string) string {
 // sent are the headers a browser handed over with the link, or nil; they go to
 // yt-dlp as they do for the download (see browserArgs).
 func (b *Backend) ProbeTitle(ctx context.Context, url string, sent map[string]string) (ProbeResult, error) {
-	if !SignInAllowed(ctx) {
-		res, _, err := b.probeTitle(ctx, url, sent, "")
-		return res, err
+	jar := ""
+	if SignInAllowed(ctx) {
+		jar = b.session(url)
 	}
-	res, reason, err := b.probeTitle(ctx, url, sent, b.session(url))
-	if err != nil && NeedsSignIn(reason) {
+	res, reason, err := b.probeTitle(ctx, url, sent, jar, false)
+	browser := err != nil && heldByCloudflare(err.Error())
+	if browser {
+		res, reason, err = b.probeTitle(ctx, url, sent, jar, true)
+	}
+	if err != nil && SignInAllowed(ctx) && NeedsSignIn(reason) {
 		if jar := b.signInSession(url); jar != "" {
-			res, _, err = b.probeTitle(ctx, url, sent, jar)
+			res, _, err = b.probeTitle(ctx, url, sent, jar, browser)
 		}
 	}
 	return res, err
 }
 
-// probeTitle is one ProbeTitle run with the session jar, which may be empty.
-// A failure comes with its reason (see Diagnose).
-func (b *Backend) probeTitle(ctx context.Context, url string, sent map[string]string, jar string) (ProbeResult, core.Reason, error) {
+// probeTitle is one ProbeTitle run with the session jar, which may be empty,
+// and with the page fetched as a browser would when browser is set. A failure
+// comes with its reason (see Diagnose).
+func (b *Backend) probeTitle(ctx context.Context, url string, sent map[string]string, jar string, browser bool) (ProbeResult, core.Reason, error) {
 	args := []string{"--skip-download", "--no-warnings", "-j"}
+	if browser {
+		args = append(args, asBrowser...)
+	}
 	if jar := withBrowserCookies(jar, url, sent["Cookie"], time.Now()); jar != "" {
 		path, cleanup, err := writeCookieFile("", jar)
 		defer cleanup()
