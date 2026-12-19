@@ -2914,7 +2914,6 @@ export const fi: Dict = {
   'settings.autoBackup.where': 'Sijainti',
   'settings.autoBackup.whereHint': 'Tyhjä tarkoittaa datakansion backups-kansiota. Ilman tallennettuja salasanojakin varmuuskopio sisältää latauslistasi ja historiasi, joten valitse kansio, jota muut eivät voi lukea.',
   'settings.autoBackup.missing': 'Tätä kansiota ei vielä ole. Ensimmäinen varmuuskopio luo sen, tai luot sen nyt painikkeella Uusi kansio.',
-  'settings.autoBackup.next': 'Seuraava: {when}',
   'settings.autoBackup.running': 'Kirjoitetaan varmuuskopiota…',
   'settings.autoBackup.failed': 'Varmuuskopio {when} epäonnistui: {error}. KnightLoader yrittää uudelleen tunnin kuluttua.',
   'settings.autoBackup.lowSpace': 'Odottaa tilaa: datakansiossa on vapaana vain {free}, vähemmän kuin Lataukset-sivun Älä käynnistä alle -arvo {floor}.',

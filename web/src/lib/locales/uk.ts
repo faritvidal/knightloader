@@ -2914,7 +2914,6 @@ export const uk: Dict = {
   'settings.autoBackup.where': 'Місце зберігання',
   'settings.autoBackup.whereHint': 'Порожнє означає теку backups у теці з даними. Навіть без збережених паролів копія містить твій список завантажень та історію, тож вибери теку, яку не можуть читати інші.',
   'settings.autoBackup.missing': 'Цієї теки ще немає. Її створить перша копія, або створи її зараз кнопкою «Нова тека».',
-  'settings.autoBackup.next': 'Наступна: {when}',
   'settings.autoBackup.running': 'Записується резервна копія…',
   'settings.autoBackup.failed': 'Копія від {when} не вдалася: {error}. KnightLoader спробує знову за годину.',
   'settings.autoBackup.lowSpace': 'Чекає місця: у теці з даними вільно лише {free}, менше ніж {floor} у полі «Не запускати нижче» на сторінці Завантаження.',

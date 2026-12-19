@@ -3621,7 +3621,6 @@ export const en = {
   'settings.autoBackup.where': 'Location',
   'settings.autoBackup.whereHint': 'Empty means the backups folder in the data folder. Even without stored passwords a backup holds your download list and history, so pick a folder others cannot read.',
   'settings.autoBackup.missing': 'This folder does not exist yet. The first backup creates it, or New folder creates it now.',
-  'settings.autoBackup.next': 'Next one: {when}',
   'settings.autoBackup.running': 'Writing a backup…',
   'settings.autoBackup.failed': 'The backup at {when} failed: {error}. KnightLoader tries again an hour later.',
   'settings.autoBackup.lowSpace': 'Waiting for room: the data folder has {free} free, less than the {floor} set for Do not start below on the Downloads page.',

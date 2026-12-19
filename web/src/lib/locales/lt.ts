@@ -2914,7 +2914,6 @@ export const lt: Dict = {
   'settings.autoBackup.where': 'Vieta',
   'settings.autoBackup.whereHint': 'Tuščia reiškia aplanką backups duomenų aplanke. Net be išsaugotų slaptažodžių kopijoje yra tavo atsisiuntimų sąrašas ir istorija, todėl rinkis aplanką, kurio kiti negali skaityti.',
   'settings.autoBackup.missing': 'Šio aplanko dar nėra. Jį sukurs pirmoji kopija, arba sukurk jį dabar mygtuku „Naujas aplankas“.',
-  'settings.autoBackup.next': 'Kita: {when}',
   'settings.autoBackup.running': 'Rašoma atsarginė kopija…',
   'settings.autoBackup.failed': 'Kopija {when} nepavyko: {error}. KnightLoader bandys dar kartą po valandos.',
   'settings.autoBackup.lowSpace': 'Laukiama vietos: duomenų aplanke laisva tik {free}, mažiau nei {floor} ties „Nepradėti, kai mažiau nei“ puslapyje Atsisiuntimai.',

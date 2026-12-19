@@ -2893,7 +2893,6 @@ export const ru: Dict = {
   'settings.autoBackup.where': 'Место хранения',
   'settings.autoBackup.whereHint': 'Пусто означает папку backups в папке с данными. Даже без сохранённых паролей в копии есть твой список загрузок и история, поэтому выбери папку, которую не могут читать другие.',
   'settings.autoBackup.missing': 'Этой папки ещё нет. Её создаст первая копия, или создай её сейчас кнопкой «Новая папка».',
-  'settings.autoBackup.next': 'Следующая: {when}',
   'settings.autoBackup.running': 'Записывается резервная копия…',
   'settings.autoBackup.failed': 'Копия от {when} не удалась: {error}. KnightLoader попробует снова через час.',
   'settings.autoBackup.lowSpace': 'Ждёт места: в папке с данными свободно только {free}, меньше, чем {floor} в поле «Не запускать ниже» на странице Загрузки.',

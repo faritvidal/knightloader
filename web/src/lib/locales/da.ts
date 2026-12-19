@@ -2899,7 +2899,6 @@ export const da: Dict = {
   'settings.autoBackup.where': 'Placering',
   'settings.autoBackup.whereHint': 'Tom betyder mappen backups i datamappen. Selv uden gemte adgangskoder indeholder en sikkerhedskopi din downloadliste og historik, så vælg en mappe, andre ikke kan læse.',
   'settings.autoBackup.missing': 'Denne mappe findes ikke endnu. Den første sikkerhedskopi opretter den, eller du opretter den nu med Ny mappe.',
-  'settings.autoBackup.next': 'Næste: {when}',
   'settings.autoBackup.running': 'Skriver en sikkerhedskopi…',
   'settings.autoBackup.failed': 'Sikkerhedskopien {when} mislykkedes: {error}. KnightLoader prøver igen en time senere.',
   'settings.autoBackup.lowSpace': 'Venter på plads: datamappen har kun {free} fri, mindre end de {floor} under Start ikke under på siden Downloads.',

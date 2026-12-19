@@ -146,10 +146,10 @@ describe('the backup card', () => {
     expect(host.querySelector('.glim-backup-line')!.textContent).toMatch(/^Last backup .* · next tomorrow at 21:15$/);
   });
 
-  it('says when the server writes the next backup', async () => {
+  it("names the next backup only in the card's status line", async () => {
     state = { ...state, nextRunAt: '2026-10-02T03:00:00Z' };
     await open({ backupAuto: true });
-    expect(host.textContent).toContain(en['settings.autoBackup.next'].split('{when}')[0]);
+    expect(host.textContent!.match(/next/gi) ?? []).toHaveLength(1);
   });
 
   it('says a backup is being written while one runs', async () => {

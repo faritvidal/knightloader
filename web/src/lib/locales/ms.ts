@@ -2912,7 +2912,6 @@ export const ms: Dict = {
   'settings.autoBackup.where': 'Lokasi',
   'settings.autoBackup.whereHint': 'Kosong bermaksud folder backups dalam folder data. Walaupun tanpa kata laluan yang disimpan, sandaran tetap mengandungi senarai muat turun dan sejarah kamu, jadi pilih folder yang tidak boleh dibaca orang lain.',
   'settings.autoBackup.missing': 'Folder ini belum wujud. Sandaran pertama menciptanya, atau cipta sekarang dengan Folder baharu.',
-  'settings.autoBackup.next': 'Seterusnya: {when}',
   'settings.autoBackup.running': 'Menulis sandaran…',
   'settings.autoBackup.failed': 'Sandaran pada {when} gagal: {error}. KnightLoader cuba lagi sejam kemudian.',
   'settings.autoBackup.lowSpace': 'Menunggu ruang: folder data hanya ada {free} kosong, kurang daripada {floor} pada Jangan mula di bawah di halaman Muat turun.',

@@ -2913,7 +2913,6 @@ export const sv: Dict = {
   'settings.autoBackup.where': 'Plats',
   'settings.autoBackup.whereHint': 'Tomt betyder mappen backups i datamappen. Även utan sparade lösenord innehåller en säkerhetskopia din nedladdningslista och historik, så välj en mapp som andra inte kan läsa.',
   'settings.autoBackup.missing': 'Den här mappen finns inte än. Den första säkerhetskopian skapar den, eller så skapar du den nu med Ny mapp.',
-  'settings.autoBackup.next': 'Nästa: {when}',
   'settings.autoBackup.running': 'Skriver en säkerhetskopia…',
   'settings.autoBackup.failed': 'Säkerhetskopian {when} misslyckades: {error}. KnightLoader försöker igen en timme senare.',
   'settings.autoBackup.lowSpace': 'Väntar på utrymme: datamappen har bara {free} ledigt, mindre än {floor} under Starta inte under på sidan Nedladdningar.',

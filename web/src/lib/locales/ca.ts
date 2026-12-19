@@ -2899,7 +2899,6 @@ export const ca: Dict = {
   'settings.autoBackup.where': 'Ubicació',
   'settings.autoBackup.whereHint': 'Buit vol dir la carpeta backups dins de la carpeta de dades. Encara que no porti contrasenyes desades, una còpia conté la teva llista de baixades i l’historial, així que tria una carpeta que els altres no puguin llegir.',
   'settings.autoBackup.missing': 'Aquesta carpeta encara no existeix. La primera còpia la crea, o la crees ara amb «Carpeta nova».',
-  'settings.autoBackup.next': 'La propera: {when}',
   'settings.autoBackup.running': 'S’està escrivint una còpia…',
   'settings.autoBackup.failed': 'La còpia de {when} ha fallat: {error}. KnightLoader ho torna a provar al cap d’una hora.',
   'settings.autoBackup.lowSpace': 'Esperant espai: la carpeta de dades només té {free} lliures, menys que els {floor} de «No comencis per sota de» a la pàgina Baixades.',

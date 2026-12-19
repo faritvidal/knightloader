@@ -2914,7 +2914,6 @@ export const bg: Dict = {
   'settings.autoBackup.where': 'Място за съхранение',
   'settings.autoBackup.whereHint': 'Празно означава папката backups в папката с данни. Дори без запазени пароли копието съдържа списъка ти с изтегляния и историята, затова избери папка, която другите не могат да четат.',
   'settings.autoBackup.missing': 'Тази папка още не съществува. Първото копие я създава, или я създаваш сега с „Нова папка“.',
-  'settings.autoBackup.next': 'Следващо: {when}',
   'settings.autoBackup.running': 'Записва се резервно копие…',
   'settings.autoBackup.failed': 'Копието от {when} не успя: {error}. KnightLoader опитва отново след час.',
   'settings.autoBackup.lowSpace': 'Чака място: в папката с данни има само {free} свободни, по-малко от {floor} в „Не започвай под“ на страница Изтегляния.',

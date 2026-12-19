@@ -2913,7 +2913,6 @@ export const hu: Dict = {
   'settings.autoBackup.where': 'Hely',
   'settings.autoBackup.whereHint': 'Üresen az adatmappán belüli backups mappát jelenti. Tárolt jelszavak nélkül is benne van egy mentésben a letöltési listád és az előzményeid, ezért olyan mappát válassz, amelyet mások nem olvashatnak.',
   'settings.autoBackup.missing': 'Ez a mappa még nem létezik. Az első mentés létrehozza, vagy most létrehozod az Új mappa gombbal.',
-  'settings.autoBackup.next': 'A következő: {when}',
   'settings.autoBackup.running': 'Mentés írása…',
   'settings.autoBackup.failed': 'A(z) {when} mentés nem sikerült: {error}. A KnightLoader egy órával később újra próbálkozik.',
   'settings.autoBackup.lowSpace': 'Helyre vár: az adatmappában csak {free} szabad, kevesebb, mint a Letöltések oldalon a Ne induljon el ez alatt mezőben megadott {floor}.',

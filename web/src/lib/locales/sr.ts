@@ -2927,7 +2927,6 @@ export const sr: Dict = {
   'settings.autoBackup.where': 'Локација',
   'settings.autoBackup.whereHint': 'Празно значи фасциклу backups у фасцикли са подацима. И без сачуваних лозинки резервна копија садржи твоју листу преузимања и историју, па изабери фасциклу коју други не могу да читају.',
   'settings.autoBackup.missing': 'Ова фасцикла још не постоји. Прва копија је прави, или је одмах направиш са „Нова фасцикла”.',
-  'settings.autoBackup.next': 'Следећа: {when}',
   'settings.autoBackup.running': 'Записује се копија…',
   'settings.autoBackup.failed': 'Копија од {when} није успела: {error}. KnightLoader покушава поново сат касније.',
   'settings.autoBackup.lowSpace': 'Чека простор: у фасцикли са подацима слободно је само {free}, мање од {floor} код „Не покрећи испод” на страници Преузимања.',

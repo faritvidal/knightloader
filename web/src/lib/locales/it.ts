@@ -2897,7 +2897,6 @@ export const it: Dict = {
   'settings.autoBackup.where': 'Posizione',
   'settings.autoBackup.whereHint': 'Vuoto significa la cartella backups dentro la cartella dei dati. Anche senza password salvate un backup contiene l’elenco dei download e la cronologia, quindi scegli una cartella che gli altri non possano leggere.',
   'settings.autoBackup.missing': 'Questa cartella non esiste ancora. La crea il primo backup, oppure la crei subito con «Nuova cartella».',
-  'settings.autoBackup.next': 'Il prossimo: {when}',
   'settings.autoBackup.running': 'Scrittura del backup…',
   'settings.autoBackup.failed': 'Il backup del {when} non è riuscito: {error}. KnightLoader riprova un’ora dopo.',
   'settings.autoBackup.lowSpace': 'In attesa di spazio: nella cartella dei dati ci sono solo {free} liberi, meno dei {floor} di «Non avviare sotto» nella pagina Download.',

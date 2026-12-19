@@ -2923,7 +2923,6 @@ export const cs: Dict = {
   'settings.autoBackup.where': 'Umístění',
   'settings.autoBackup.whereHint': 'Prázdné znamená složku backups v datové složce. I bez uložených hesel obsahuje záloha tvůj seznam stahování a historii, tak vyber složku, kterou ostatní nemohou číst.',
   'settings.autoBackup.missing': 'Tato složka zatím neexistuje. Vytvoří ji první záloha, nebo ji hned vytvoříš tlačítkem „Nová složka“.',
-  'settings.autoBackup.next': 'Další: {when}',
   'settings.autoBackup.running': 'Zapisuje se záloha…',
   'settings.autoBackup.failed': 'Záloha z {when} selhala: {error}. KnightLoader to zkusí znovu za hodinu.',
   'settings.autoBackup.lowSpace': 'Čeká na místo: v datové složce je volných jen {free}, méně než {floor} u „Nezačínat pod“ na stránce Stahování.',

@@ -2902,7 +2902,6 @@ export const pt: Dict = {
   'settings.autoBackup.where': 'Local',
   'settings.autoBackup.whereHint': 'Vazio significa a pasta backups dentro da pasta de dados. Mesmo sem palavras-passe guardadas, um backup contém a tua lista de transferências e o histórico, por isso escolhe uma pasta que outros não consigam ler.',
   'settings.autoBackup.missing': 'Esta pasta ainda não existe. O primeiro backup cria-a, ou crias já com «Nova pasta».',
-  'settings.autoBackup.next': 'A próxima: {when}',
   'settings.autoBackup.running': 'A escrever um backup…',
   'settings.autoBackup.failed': 'O backup de {when} falhou: {error}. O KnightLoader tenta outra vez uma hora depois.',
   'settings.autoBackup.lowSpace': 'À espera de espaço: a pasta de dados só tem {free} livres, menos do que os {floor} de «Não arrancar abaixo de» na página Transferências.',

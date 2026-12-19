@@ -2904,7 +2904,6 @@ export const et: Dict = {
   'settings.autoBackup.where': 'Asukoht',
   'settings.autoBackup.whereHint': 'Tühi tähendab andmekaustas olevat kausta backups. Ka ilma salvestatud paroolideta sisaldab varukoopia sinu allalaadimiste loendit ja ajalugu, nii et vali kaust, mida teised lugeda ei saa.',
   'settings.autoBackup.missing': 'Seda kausta veel pole. Esimene varukoopia loob selle, või loo see kohe nupuga „Uus kaust“.',
-  'settings.autoBackup.next': 'Järgmine: {when}',
   'settings.autoBackup.running': 'Kirjutan varukoopiat…',
   'settings.autoBackup.failed': 'Varukoopia {when} ebaõnnestus: {error}. KnightLoader proovib tunni pärast uuesti.',
   'settings.autoBackup.lowSpace': 'Ootab ruumi: andmekaustas on vaba ainult {free}, vähem kui lehe Allalaadimised „Ära käivita alla“ väärtus {floor}.',

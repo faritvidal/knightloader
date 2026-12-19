@@ -2907,7 +2907,6 @@ export const es: Dict = {
   'settings.autoBackup.where': 'Ubicación',
   'settings.autoBackup.whereHint': 'Vacío significa la carpeta backups dentro de la carpeta de datos. Aunque no lleve contraseñas guardadas, una copia contiene tu lista de descargas y el historial, así que elige una carpeta que otros no puedan leer.',
   'settings.autoBackup.missing': 'Esta carpeta aún no existe. La crea la primera copia, o la creas ahora con «Nueva carpeta».',
-  'settings.autoBackup.next': 'La próxima: {when}',
   'settings.autoBackup.running': 'Escribiendo una copia…',
   'settings.autoBackup.failed': 'La copia de {when} falló: {error}. KnightLoader lo vuelve a intentar una hora después.',
   'settings.autoBackup.lowSpace': 'Esperando espacio: la carpeta de datos solo tiene {free} libres, menos que los {floor} de «No empezar por debajo de» en la página Descargas.',

@@ -2923,7 +2923,6 @@ export const sk: Dict = {
   'settings.autoBackup.where': 'Umiestnenie',
   'settings.autoBackup.whereHint': 'Prázdne znamená priečinok backups v dátovom priečinku. Aj bez uložených hesiel obsahuje záloha tvoj zoznam sťahovania a históriu, takže vyber priečinok, ktorý ostatní nemôžu čítať.',
   'settings.autoBackup.missing': 'Tento priečinok zatiaľ neexistuje. Vytvorí ho prvá záloha, alebo ho hneď vytvoríš tlačidlom „Nový priečinok“.',
-  'settings.autoBackup.next': 'Ďalšia: {when}',
   'settings.autoBackup.running': 'Zapisuje sa záloha…',
   'settings.autoBackup.failed': 'Záloha z {when} zlyhala: {error}. KnightLoader to skúsi znova o hodinu.',
   'settings.autoBackup.lowSpace': 'Čaká na miesto: v dátovom priečinku je voľných len {free}, menej ako {floor} pri „Nespúšťať pod“ na stránke Sťahovanie.',

@@ -2900,7 +2900,6 @@ export const zh: Dict = {
   'settings.autoBackup.where': '存储位置',
   'settings.autoBackup.whereHint': '留空表示数据文件夹中的 backups 文件夹。即使不含已保存的密码，备份里也有你的下载列表和历史记录，所以请选择别人无法读取的文件夹。',
   'settings.autoBackup.missing': '这个文件夹还不存在。第一份备份会创建它，你也可以现在用“新建文件夹”创建。',
-  'settings.autoBackup.next': '下一次：{when}',
   'settings.autoBackup.running': '正在写入备份…',
   'settings.autoBackup.failed': '{when} 的备份失败：{error}。KnightLoader 会在一小时后重试。',
   'settings.autoBackup.lowSpace': '等待空间：数据文件夹只剩 {free} 可用，少于下载页“低于此值不再开始”设定的 {floor}。',

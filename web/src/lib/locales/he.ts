@@ -2931,7 +2931,6 @@ export const he: Dict = {
   'settings.autoBackup.where': 'מיקום',
   'settings.autoBackup.whereHint': 'ריק פירושו התיקייה backups בתוך תיקיית הנתונים. גם בלי סיסמאות שמורות, גיבוי מכיל את רשימת ההורדות וההיסטוריה שלך, אז בחר תיקייה שאחרים לא יכולים לקרוא.',
   'settings.autoBackup.missing': 'התיקייה הזו עדיין לא קיימת. הגיבוי הראשון ייצור אותה, או שתיצור אותה עכשיו עם „תיקייה חדשה”.',
-  'settings.autoBackup.next': 'הבא: {when}',
   'settings.autoBackup.running': 'כותב גיבוי…',
   'settings.autoBackup.failed': 'הגיבוי ב־{when} נכשל: {error}. KnightLoader ינסה שוב בעוד שעה.',
   'settings.autoBackup.lowSpace': 'ממתין למקום: בתיקיית הנתונים פנויים רק {free}, פחות מה־{floor} שב„לא להתחיל מתחת ל־” בעמוד הורדות.',

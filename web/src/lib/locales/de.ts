@@ -3264,7 +3264,6 @@ export const de: Dict = {
   'settings.autoBackup.where': 'Speicherort',
   'settings.autoBackup.whereHint': 'Leer heißt: der Ordner für Sicherungen im Datenordner. Auch ohne gespeicherte Passwörter enthält eine Sicherung deine Download-Liste und den Verlauf, nimm also einen Ordner, den andere nicht lesen können.',
   'settings.autoBackup.missing': 'Diesen Ordner gibt es noch nicht. Die erste Sicherung legt ihn an, oder du legst ihn mit „Neuer Ordner“ gleich an.',
-  'settings.autoBackup.next': 'Nächste: {when}',
   'settings.autoBackup.running': 'Sicherung wird geschrieben…',
   'settings.autoBackup.failed': 'Die Sicherung am {when} ist fehlgeschlagen: {error}. KnightLoader versucht es eine Stunde später noch einmal.',
   'settings.autoBackup.lowSpace': 'Wartet auf Platz: Im Datenordner sind nur {free} frei, weniger als die {floor} bei „Nicht starten unter“ auf der Seite Downloads.',

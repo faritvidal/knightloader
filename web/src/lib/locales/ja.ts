@@ -2913,7 +2913,6 @@ export const ja: Dict = {
   'settings.autoBackup.where': '保存場所',
   'settings.autoBackup.whereHint': '空欄のときはデータフォルダー内の backups フォルダーです。保存済みのパスワードがなくても、バックアップにはダウンロード一覧と履歴が入っているので、他人が読めないフォルダーを選んでください。',
   'settings.autoBackup.missing': 'このフォルダーはまだありません。最初のバックアップで作成されます。「新しいフォルダー」で今すぐ作ることもできます。',
-  'settings.autoBackup.next': '次回: {when}',
   'settings.autoBackup.running': 'バックアップを書き込み中…',
   'settings.autoBackup.failed': '{when} のバックアップに失敗しました: {error}。KnightLoader は 1 時間後にもう一度試します。',
   'settings.autoBackup.lowSpace': '空き容量待ち: データフォルダーの空きは {free} だけで、ダウンロードページの「これを下回ったら開始しない」の {floor} を下回っています。',

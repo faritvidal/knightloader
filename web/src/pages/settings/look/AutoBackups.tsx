@@ -147,13 +147,7 @@ export function AutoBackupsCard({ hue, onShutdown }: { hue: number; onShutdown: 
       >
         {/* One item, so the slot's row does not squeeze the file list beside the buttons. */}
         <div className="flex w-full flex-col gap-3">
-          {value.on && (data.running || data.nextRunAt) && (
-            <p className="text-meta text-stone-textMuted">
-              {data.running
-                ? t('settings.autoBackup.running')
-                : t('settings.autoBackup.next', { when: fmtDate(data.nextRunAt!) })}
-            </p>
-          )}
+          {value.on && data.running && <p className="text-meta text-stone-textMuted">{t('settings.autoBackup.running')}</p>}
           {/* Kept while the switch is off, so the backups already written can still be fetched. */}
           {data.files.length > 0 && (
             <ul className="flex flex-col gap-2">

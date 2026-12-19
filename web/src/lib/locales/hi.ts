@@ -2914,7 +2914,6 @@ export const hi: Dict = {
   'settings.autoBackup.where': 'स्थान',
   'settings.autoBackup.whereHint': 'खाली का मतलब डेटा फ़ोल्डर में backups फ़ोल्डर है। सहेजे गए पासवर्ड के बिना भी बैकअप में आपकी डाउनलोड सूची और इतिहास रहता है, इसलिए ऐसा फ़ोल्डर चुनें जिसे दूसरे न पढ़ सकें।',
   'settings.autoBackup.missing': 'यह फ़ोल्डर अभी मौजूद नहीं है। पहला बैकअप इसे बना देगा, या आप इसे अभी "नया फ़ोल्डर" से बना सकते हैं।',
-  'settings.autoBackup.next': 'अगला: {when}',
   'settings.autoBackup.running': 'बैकअप लिखा जा रहा है…',
   'settings.autoBackup.failed': '{when} का बैकअप विफल रहा: {error}। KnightLoader एक घंटे बाद फिर कोशिश करेगा।',
   'settings.autoBackup.lowSpace': 'जगह की प्रतीक्षा: डेटा फ़ोल्डर में केवल {free} खाली है, जो डाउनलोड पेज पर "इससे कम पर शुरू न करें" के {floor} से कम है।',

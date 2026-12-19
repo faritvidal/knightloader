@@ -2921,7 +2921,6 @@ export const ro: Dict = {
   'settings.autoBackup.where': 'Locație',
   'settings.autoBackup.whereHint': 'Gol înseamnă dosarul pentru copii de rezervă din dosarul de date. Chiar și fără parole salvate, o copie de rezervă conține lista de descărcări și istoricul, așa că alege un dosar pe care alții nu îl pot citi.',
   'settings.autoBackup.missing': 'Acest dosar nu există încă. Îl creează prima copie de rezervă, sau îl creezi acum cu „Dosar nou”.',
-  'settings.autoBackup.next': 'Următorul: {when}',
   'settings.autoBackup.running': 'Se scrie o copie de rezervă…',
   'settings.autoBackup.failed': 'Copia de rezervă de la {when} a eșuat: {error}. KnightLoader încearcă din nou peste o oră.',
   'settings.autoBackup.lowSpace': 'Așteaptă spațiu: dosarul de date are doar {free} liberi, mai puțin decât cei {floor} de la „Nu porni sub” pe pagina Descărcări.',

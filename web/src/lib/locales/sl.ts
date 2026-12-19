@@ -2912,7 +2912,6 @@ export const sl: Dict = {
   'settings.autoBackup.where': 'Lokacija',
   'settings.autoBackup.whereHint': 'Prazno pomeni mapo backups v podatkovni mapi. Tudi brez shranjenih gesel varnostna kopija vsebuje tvoj seznam prenosov in zgodovino, zato izberi mapo, ki je drugi ne morejo brati.',
   'settings.autoBackup.missing': 'Ta mapa še ne obstaja. Ustvari jo prva kopija, ali pa jo ustvariš zdaj z »Nova mapa«.',
-  'settings.autoBackup.next': 'Naslednja: {when}',
   'settings.autoBackup.running': 'Zapisovanje kopije…',
   'settings.autoBackup.failed': 'Kopija ob {when} ni uspela: {error}. KnightLoader poskusi znova čez eno uro.',
   'settings.autoBackup.lowSpace': 'Čaka na prostor: v podatkovni mapi je prostih le {free}, manj kot {floor} pri »Ne začenjaj pod« na strani Prenosi.',

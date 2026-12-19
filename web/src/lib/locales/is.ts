@@ -2909,7 +2909,6 @@ export const is: Dict = {
   'settings.autoBackup.where': 'Staðsetning',
   'settings.autoBackup.whereHint': 'Autt þýðir mappan backups í gagnamöppunni. Jafnvel án vistaðra lykilorða geymir afrit niðurhalslistann þinn og ferilinn, svo veldu möppu sem aðrir geta ekki lesið.',
   'settings.autoBackup.missing': 'Þessi mappa er ekki til enn. Fyrsta afritið býr hana til, eða þú býrð hana til núna með Ný mappa.',
-  'settings.autoBackup.next': 'Næsta: {when}',
   'settings.autoBackup.running': 'Skrifa öryggisafrit…',
   'settings.autoBackup.failed': 'Öryggisafritið {when} mistókst: {error}. KnightLoader reynir aftur klukkustund síðar.',
   'settings.autoBackup.lowSpace': 'Bíður eftir plássi: gagnamappan hefur aðeins {free} laus, minna en {floor} í Ekki byrja undir á síðunni Niðurhal.',

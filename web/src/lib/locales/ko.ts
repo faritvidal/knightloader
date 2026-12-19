@@ -2904,7 +2904,6 @@ export const ko: Dict = {
   'settings.autoBackup.where': '저장 위치',
   'settings.autoBackup.whereHint': '비워 두면 데이터 폴더의 backups 폴더입니다. 저장된 비밀번호가 없어도 백업에는 다운로드 목록과 기록이 들어 있으니, 다른 사람이 읽을 수 없는 폴더를 골라 주세요.',
   'settings.autoBackup.missing': '이 폴더는 아직 없습니다. 첫 백업이 만들거나, 지금 "새 폴더"로 만들 수 있습니다.',
-  'settings.autoBackup.next': '다음 백업: {when}',
   'settings.autoBackup.running': '백업을 쓰는 중…',
   'settings.autoBackup.failed': '{when} 백업이 실패했습니다: {error}. KnightLoader가 한 시간 뒤에 다시 시도합니다.',
   'settings.autoBackup.lowSpace': '공간을 기다리는 중: 데이터 폴더의 여유 공간이 {free}뿐이라 다운로드 페이지의 "이 아래면 시작하지 않음" 값 {floor}보다 적습니다.',

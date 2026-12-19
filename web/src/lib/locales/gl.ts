@@ -2910,7 +2910,6 @@ export const gl: Dict = {
   'settings.autoBackup.where': 'Localización',
   'settings.autoBackup.whereHint': 'Baleiro significa o cartafol backups dentro do cartafol de datos. Mesmo sen contrasinais gardados, unha copia leva a túa lista de descargas e o historial, así que escolle un cartafol que outros non poidan ler.',
   'settings.autoBackup.missing': 'Este cartafol aínda non existe. Créao a primeira copia, ou créalo agora con «Novo cartafol».',
-  'settings.autoBackup.next': 'A seguinte: {when}',
   'settings.autoBackup.running': 'Escribindo unha copia…',
   'settings.autoBackup.failed': 'A copia de {when} fallou: {error}. KnightLoader volve tentalo unha hora despois.',
   'settings.autoBackup.lowSpace': 'Á espera de espazo: o cartafol de datos só ten {free} libres, menos ca os {floor} de «Non arrancar por debaixo de» na páxina Descargas.',

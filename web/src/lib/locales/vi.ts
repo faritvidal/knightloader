@@ -2913,7 +2913,6 @@ export const vi: Dict = {
   'settings.autoBackup.where': 'Vị trí',
   'settings.autoBackup.whereHint': 'Để trống nghĩa là thư mục backups trong thư mục dữ liệu. Ngay cả khi không có mật khẩu đã lưu, bản sao lưu vẫn chứa danh sách tải xuống và lịch sử của bạn, nên hãy chọn thư mục người khác không đọc được.',
   'settings.autoBackup.missing': 'Thư mục này chưa có. Bản sao lưu đầu tiên sẽ tạo nó, hoặc tạo ngay bằng Thư mục mới.',
-  'settings.autoBackup.next': 'Bản tiếp theo: {when}',
   'settings.autoBackup.running': 'Đang ghi bản sao lưu…',
   'settings.autoBackup.failed': 'Bản sao lưu lúc {when} thất bại: {error}. KnightLoader thử lại sau một giờ.',
   'settings.autoBackup.lowSpace': 'Đang chờ dung lượng: thư mục dữ liệu chỉ còn trống {free}, ít hơn {floor} đặt ở Không bắt đầu khi dưới trên trang Tải xuống.',

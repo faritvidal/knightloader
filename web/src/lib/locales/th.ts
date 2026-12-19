@@ -2912,7 +2912,6 @@ export const th: Dict = {
   'settings.autoBackup.where': 'ตำแหน่งที่เก็บ',
   'settings.autoBackup.whereHint': 'เว้นว่างหมายถึงโฟลเดอร์ backups ในโฟลเดอร์ข้อมูล แม้ไม่มีรหัสผ่านที่บันทึกไว้ ข้อมูลสำรองก็ยังมีรายการดาวน์โหลดและประวัติของคุณ จึงควรเลือกโฟลเดอร์ที่ผู้อื่นอ่านไม่ได้',
   'settings.autoBackup.missing': 'ยังไม่มีโฟลเดอร์นี้ ข้อมูลสำรองแรกจะสร้างให้ หรือสร้างตอนนี้ด้วย "โฟลเดอร์ใหม่"',
-  'settings.autoBackup.next': 'ครั้งถัดไป: {when}',
   'settings.autoBackup.running': 'กำลังเขียนข้อมูลสำรอง…',
   'settings.autoBackup.failed': 'การสำรองเมื่อ {when} ล้มเหลว: {error} KnightLoader จะลองใหม่ในอีกหนึ่งชั่วโมง',
   'settings.autoBackup.lowSpace': 'กำลังรอพื้นที่: โฟลเดอร์ข้อมูลเหลือว่างเพียง {free} น้อยกว่า {floor} ที่ตั้งไว้ใน "ไม่เริ่มเมื่อต่ำกว่า" บนหน้าการดาวน์โหลด',

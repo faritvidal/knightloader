@@ -2901,7 +2901,6 @@ export const fr: Dict = {
   'settings.autoBackup.where': 'Emplacement',
   'settings.autoBackup.whereHint': 'Vide signifie le dossier backups dans le dossier de données. Même sans mots de passe enregistrés, une sauvegarde contient ta liste de téléchargements et ton historique, choisis donc un dossier que d’autres ne peuvent pas lire.',
   'settings.autoBackup.missing': 'Ce dossier n’existe pas encore. La première sauvegarde le crée, ou tu le crées tout de suite avec « Nouveau dossier ».',
-  'settings.autoBackup.next': 'La prochaine : {when}',
   'settings.autoBackup.running': 'Écriture d’une sauvegarde…',
   'settings.autoBackup.failed': 'La sauvegarde du {when} a échoué : {error}. KnightLoader réessaie une heure plus tard.',
   'settings.autoBackup.lowSpace': 'En attente de place : le dossier de données n’a que {free} de libre, moins que les {floor} de « Ne rien démarrer en dessous de » sur la page Téléchargements.',

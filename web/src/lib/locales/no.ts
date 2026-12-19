@@ -2916,7 +2916,6 @@ export const no: Dict = {
   'settings.autoBackup.where': 'Plassering',
   'settings.autoBackup.whereHint': 'Tom betyr mappen backups i datamappen. Selv uten lagrede passord inneholder en sikkerhetskopi nedlastingslisten og historikken din, så velg en mappe andre ikke kan lese.',
   'settings.autoBackup.missing': 'Denne mappen finnes ikke ennå. Den første sikkerhetskopien oppretter den, eller du oppretter den nå med Ny mappe.',
-  'settings.autoBackup.next': 'Neste: {when}',
   'settings.autoBackup.running': 'Skriver en sikkerhetskopi…',
   'settings.autoBackup.failed': 'Sikkerhetskopien {when} mislyktes: {error}. KnightLoader prøver igjen en time senere.',
   'settings.autoBackup.lowSpace': 'Venter på plass: datamappen har bare {free} ledig, mindre enn {floor} under Ikke start under på siden Nedlastinger.',

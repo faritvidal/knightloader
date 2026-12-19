@@ -2913,7 +2913,6 @@ export const id: Dict = {
   'settings.autoBackup.where': 'Lokasi',
   'settings.autoBackup.whereHint': 'Kosong berarti folder backups di dalam folder data. Meski tanpa kata sandi tersimpan, cadangan tetap berisi daftar unduhan dan riwayatmu, jadi pilih folder yang tidak bisa dibaca orang lain.',
   'settings.autoBackup.missing': 'Folder ini belum ada. Cadangan pertama membuatnya, atau buat sekarang dengan Folder baru.',
-  'settings.autoBackup.next': 'Berikutnya: {when}',
   'settings.autoBackup.running': 'Menulis cadangan…',
   'settings.autoBackup.failed': 'Cadangan pada {when} gagal: {error}. KnightLoader mencoba lagi satu jam kemudian.',
   'settings.autoBackup.lowSpace': 'Menunggu ruang: folder data hanya punya {free} kosong, kurang dari {floor} pada Jangan mulai di bawah di halaman Unduhan.',

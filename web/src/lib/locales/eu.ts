@@ -2908,7 +2908,6 @@ export const eu: Dict = {
   'settings.autoBackup.where': 'Kokapena',
   'settings.autoBackup.whereHint': 'Hutsik datu-karpetako backups karpeta esan nahi du. Gordetako pasahitzik gabe ere, babeskopiak zure deskarga-zerrenda eta historia ditu, beraz aukeratu besteek irakurri ezin duten karpeta bat.',
   'settings.autoBackup.missing': 'Karpeta hau ez dago oraindik. Lehen babeskopiak sortzen du, edo orain sortzen duzu «Karpeta berria» botoiarekin.',
-  'settings.autoBackup.next': 'Hurrengoa: {when}',
   'settings.autoBackup.running': 'Babeskopia idazten…',
   'settings.autoBackup.failed': '{when}(e)ko babeskopiak huts egin du: {error}. KnightLoaderrek ordu bat geroago saiatuko da berriro.',
   'settings.autoBackup.lowSpace': 'Lekuaren zain: datu-karpetak {free} libre ditu soilik, Deskargak orriko «Ez hasi honen azpitik» aukeraren {floor} baino gutxiago.',

@@ -2896,7 +2896,6 @@ export const nl: Dict = {
   'settings.autoBackup.where': 'Locatie',
   'settings.autoBackup.whereHint': 'Leeg betekent de map voor back-ups in de datamap. Ook zonder opgeslagen wachtwoorden bevat een back-up je downloadlijst en geschiedenis, dus kies een map die anderen niet kunnen lezen.',
   'settings.autoBackup.missing': 'Deze map bestaat nog niet. De eerste back-up maakt hem aan, of je maakt hem nu aan met Nieuwe map.',
-  'settings.autoBackup.next': 'Volgende: {when}',
   'settings.autoBackup.running': 'Back-up wordt geschreven…',
   'settings.autoBackup.failed': 'De back-up van {when} is mislukt: {error}. KnightLoader probeert het een uur later opnieuw.',
   'settings.autoBackup.lowSpace': 'Wacht op ruimte: de datamap heeft maar {free} vrij, minder dan de {floor} bij Niet starten onder op de pagina Downloads.',

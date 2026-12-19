@@ -2912,7 +2912,6 @@ export const ar: Dict = {
   'settings.autoBackup.where': 'مكان الحفظ',
   'settings.autoBackup.whereHint': 'الحقل الفارغ يعني مجلد backups داخل مجلد البيانات. حتى بدون كلمات مرور محفوظة تحمل النسخة الاحتياطية قائمة تنزيلاتك والسجل، فاختر مجلدًا لا يستطيع الآخرون قراءته.',
   'settings.autoBackup.missing': 'هذا المجلد غير موجود بعد. تنشئه أول نسخة احتياطية، أو تنشئه الآن بزر «مجلد جديد».',
-  'settings.autoBackup.next': 'النسخة التالية: {when}',
   'settings.autoBackup.running': 'جارٍ كتابة نسخة احتياطية…',
   'settings.autoBackup.failed': 'فشلت النسخة الاحتياطية في {when}: {error}. سيحاول KnightLoader مرة أخرى بعد ساعة.',
   'settings.autoBackup.lowSpace': 'بانتظار مساحة: في مجلد البيانات {free} فارغة فقط، وهذا أقل من {floor} المحددة في «لا تبدأ تحت» في صفحة التنزيلات.',

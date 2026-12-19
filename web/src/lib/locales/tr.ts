@@ -2912,7 +2912,6 @@ export const tr: Dict = {
   'settings.autoBackup.where': 'Konum',
   'settings.autoBackup.whereHint': 'Boş bırakılırsa veri klasöründeki backups klasörü kullanılır. Kayıtlı parolalar olmasa bile bir yedek indirme listeni ve geçmişini içerir, bu yüzden başkalarının okuyamayacağı bir klasör seç.',
   'settings.autoBackup.missing': 'Bu klasör henüz yok. İlk yedek onu oluşturur ya da şimdi Yeni klasör ile oluşturursun.',
-  'settings.autoBackup.next': 'Sonraki: {when}',
   'settings.autoBackup.running': 'Yedek yazılıyor…',
   'settings.autoBackup.failed': '{when} yedeği başarısız oldu: {error}. KnightLoader bir saat sonra yeniden dener.',
   'settings.autoBackup.lowSpace': 'Yer bekleniyor: veri klasöründe yalnızca {free} boş, İndirmeler sayfasındaki Şunun altında başlatma değeri {floor} değerinden az.',

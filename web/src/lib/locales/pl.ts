@@ -2898,7 +2898,6 @@ export const pl: Dict = {
   'settings.autoBackup.where': 'Lokalizacja',
   'settings.autoBackup.whereHint': 'Puste oznacza folder backups w folderze danych. Nawet bez zapisanych haseł kopia zawiera twoją listę pobierania i historię, więc wybierz folder, którego inni nie mogą czytać.',
   'settings.autoBackup.missing': 'Tego folderu jeszcze nie ma. Utworzy go pierwsza kopia albo utworzysz go teraz przyciskiem „Nowy folder”.',
-  'settings.autoBackup.next': 'Następna: {when}',
   'settings.autoBackup.running': 'Zapisywanie kopii…',
   'settings.autoBackup.failed': 'Kopia z {when} nie powiodła się: {error}. KnightLoader spróbuje ponownie za godzinę.',
   'settings.autoBackup.lowSpace': 'Czeka na miejsce: w folderze danych wolne jest tylko {free}, mniej niż {floor} przy „Nie zaczynaj poniżej” na stronie Pobieranie.',

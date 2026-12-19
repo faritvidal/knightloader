@@ -2902,7 +2902,6 @@ export const fa: Dict = {
   'settings.autoBackup.where': 'محل ذخیره',
   'settings.autoBackup.whereHint': 'خالی یعنی پوشهٔ backups در پوشهٔ داده‌ها. پشتیبان حتی بدون گذرواژه‌های ذخیره‌شده هم فهرست دانلودها و تاریخچه‌ات را دارد، پس پوشه‌ای انتخاب کن که دیگران نتوانند بخوانند.',
   'settings.autoBackup.missing': 'این پوشه هنوز وجود ندارد. اولین پشتیبان آن را می‌سازد، یا همین حالا با «پوشهٔ تازه» بسازش.',
-  'settings.autoBackup.next': 'بعدی: {when}',
   'settings.autoBackup.running': 'در حال نوشتن پشتیبان…',
   'settings.autoBackup.failed': 'پشتیبان {when} ناموفق بود: {error}. KnightLoader یک ساعت بعد دوباره تلاش می‌کند.',
   'settings.autoBackup.lowSpace': 'در انتظار فضا: پوشهٔ داده‌ها فقط {free} فضای خالی دارد، کمتر از {floor} که در «زیر این مقدار شروع نکن» در صفحهٔ دانلودها تنظیم شده.',

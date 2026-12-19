@@ -2904,7 +2904,6 @@ export const lv: Dict = {
   'settings.autoBackup.where': 'Atrašanās vieta',
   'settings.autoBackup.whereHint': 'Tukšs nozīmē mapi backups datu mapē. Arī bez saglabātajām parolēm dublējumā ir tavs lejupielāžu saraksts un vēsture, tāpēc izvēlies mapi, ko citi nevar lasīt.',
   'settings.autoBackup.missing': 'Šīs mapes vēl nav. To izveido pirmais dublējums, vai izveido to tūlīt ar „Jauna mape“.',
-  'settings.autoBackup.next': 'Nākamais: {when}',
   'settings.autoBackup.running': 'Raksta dublējumu…',
   'settings.autoBackup.failed': 'Dublējums {when} neizdevās: {error}. KnightLoader mēģinās vēlreiz pēc stundas.',
   'settings.autoBackup.lowSpace': 'Gaida vietu: datu mapē brīvi tikai {free}, mazāk nekā {floor} pie „Nesākt zem“ lapā Lejupielādes.',
