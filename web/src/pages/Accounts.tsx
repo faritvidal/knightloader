@@ -288,7 +288,7 @@ export function Accounts() {
       {/* Each tile opens the picker of its kind, which says what that kind is for. */}
       <Card hue={ADD_HUE} data-new="accounts-card-add" className="flex flex-col gap-3">
         <SectionTitle>{t('accounts.newAccount')}</SectionTitle>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="glim-choice-grid">
           <AddTile
             art="account"
             title={t('accounts.page.debrid')}
@@ -458,7 +458,7 @@ function AddTile({
       type="button"
       data-new={mark}
       onClick={onClick}
-      className="glim-choice grid-cols-1 content-start justify-items-start gap-4"
+      className="glim-choice glim-choice--stacked"
     >
       <span className="glim-choice-art">
         <EmptyPicture kind={art} />
