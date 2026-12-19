@@ -1,7 +1,8 @@
+import { RunStrip } from '@glimstone/react/RunStrip';
 import { FieldGroup, IconBadge, NumberInput, TextInput, ToggleRow, useTooltip } from '../../../components/ui';
-import { RunStrip } from '../../../components/RunStrip';
 import { Tabs } from '../../../components/Tabs';
 import { IconTrash } from '../../../lib/icons';
+import { deliveryMarks, useDeliveryRunsText } from '../../../lib/deliveryRuns';
 import { useT } from '../../../lib/i18n';
 import {
   DEFAULT_TIMEOUT_SECONDS,
@@ -51,6 +52,7 @@ export function TargetRow({
   onRemove: () => void;
 }) {
   const { t } = useT();
+  const runsText = useDeliveryRunsText();
   const kindName = useKindName();
   // Only the host, since ntfy and Gotify can take their credential in the query.
   const host = hostOf(addressOf(row)) || addressOf(row);
@@ -78,8 +80,8 @@ export function TargetRow({
           )}
         </button>
         <span className="flex shrink-0 items-center gap-1.5">
-          <span className="me-2.5 hidden sm:flex">
-            <RunStrip recent={status?.recent ?? []} />
+          <span className="glim-list-row-runs">
+            <RunStrip runs={deliveryMarks(status?.recent ?? [])} text={runsText} />
           </span>
           <IconBadge
             icon={<IconTrash width={16} height={16} />}
