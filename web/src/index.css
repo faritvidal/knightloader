@@ -8206,6 +8206,9 @@ a.glim-version-license {
   @media (prefers-reduced-motion: no-preference) {
     .glim-num-field[data-roll="up"] { animation: glim-roll-up var(--motion-wipe-dur) var(--motion-spring); }
     .glim-num-field[data-roll="down"] { animation: glim-roll-down var(--motion-wipe-dur) var(--motion-spring); }
+  }
+  @keyframes glim-roll-up { from { translate: 0 6px; opacity: 0.2; } }
+  @keyframes glim-roll-down { from { translate: 0 -6px; opacity: 0.2; } }
 }
 @layer components {
   @media (prefers-reduced-motion: reduce) {
