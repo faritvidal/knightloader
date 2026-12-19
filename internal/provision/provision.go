@@ -256,6 +256,10 @@ func (p *Provisioner) WriteAPIConfig() error {
 // GraphicalUserInterfaceSettings and ConfirmLinksContextAction, which
 // ConfirmLinksContextAction.confirmSelection reads on every confirm, the
 // automatic one included.
+//
+// iffileexistsaction answers a file of the link's name already in the folder.
+// JD's own question would hold the download at zero bytes, so it skips, and
+// the jd backend hands the failure to KnightLoader's collision policy.
 var confirmAnswers = map[string]map[string]json.RawMessage{
 	"org.jdownloader.gui.views.linkgrabber.addlinksdialog.LinkgrabberSettings.json": {
 		"defaultonaddeddupeslinksaction":   json.RawMessage(`"INCLUDE"`),
@@ -263,6 +267,9 @@ var confirmAnswers = map[string]map[string]json.RawMessage{
 	},
 	"org.jdownloader.settings.GraphicalUserInterfaceSettings.json": {
 		"confirmincompletearchiveaction": json.RawMessage(`"MOVE_TO_DOWNLOADLIST"`),
+	},
+	"org.jdownloader.settings.GeneralSettings.json": {
+		"iffileexistsaction": json.RawMessage(`"SKIP_FILE"`),
 	},
 }
 

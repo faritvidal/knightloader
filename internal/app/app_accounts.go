@@ -360,6 +360,7 @@ func (a *App) jdBackend(base string) *jd.Backend {
 	if a.jdRuns == nil || a.jdRunsBase != base {
 		jb := jd.NewBackend(base, a.onUpdate)
 		jb.Dir = a.taskDir
+		jb.FreeName = a.freeName
 		a.jdRuns, a.jdRunsBase = jb, base
 	}
 	return a.jdRuns

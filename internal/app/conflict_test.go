@@ -206,3 +206,26 @@ func TestABackendThatMeetsTheFileUnderAskSendsTheDownloadBackToAsk(t *testing.T)
 		t.Errorf("error code %q stayed on a download that only waits", got.ErrorCode)
 	}
 }
+
+// A backend that names its own files, such as JDownloader, is told the
+// numbered name to write once the answer was to keep both.
+func TestKeepingBothGivesABackendThatNamesItsFilesTheNextFreeName(t *testing.T) {
+	t.Parallel()
+	a, stub, dir := delegated(t, collide.Ask)
+	if err := os.WriteFile(filepath.Join(dir, "clash (2).bin"), []byte("also here"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	dispatchOne(a, "c9", "https://elsewhere.example/clash.bin")
+	if name, ok := a.freeName("c9", "clash.bin"); ok {
+		t.Errorf("freeName = %q before any answer, want nothing renamed", name)
+	}
+
+	if err := a.ResolveConflict("c9", KeepBoth); err != nil {
+		t.Fatal(err)
+	}
+	collect(t, stub.got, 1)
+
+	if name, ok := a.freeName("c9", "clash.bin"); !ok || name != "clash (3).bin" {
+		t.Errorf("freeName = %q, %v; want clash (3).bin", name, ok)
+	}
+}

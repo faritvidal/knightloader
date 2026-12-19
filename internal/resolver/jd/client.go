@@ -518,6 +518,18 @@ func (c *Client) RemoveLinks(linkIDs, packageIDs []int64) error {
 	return err
 }
 
+// RenameLink gives a link in the download list the file name it writes.
+func (c *Client) RenameLink(linkID int64, name string) error {
+	_, err := c.call("/downloadsV2/renameLink", linkID, name)
+	return err
+}
+
+// ResetLinks starts links in the download list over, as if never tried.
+func (c *Client) ResetLinks(linkIDs []int64) error {
+	_, err := c.call("/downloadsV2/resetLinks", linkIDs, []int64{})
+	return err
+}
+
 // SetEnabled pauses (false) or resumes (true) links in the download list.
 func (c *Client) SetEnabled(enabled bool, linkIDs []int64) error {
 	_, err := c.call("/downloadsV2/setEnabled", enabled, linkIDs, []int64{})

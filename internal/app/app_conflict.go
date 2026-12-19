@@ -99,6 +99,34 @@ func (a *App) askAgainLocked(t *core.Task) bool {
 	return true
 }
 
+// freeName is the name a task's file takes beside one called name that is in
+// its way, under the policy to keep both, for a backend that names its files
+// itself. It reports false under any other policy or with no name left.
+func (a *App) freeName(taskID, name string) (string, bool) {
+	cfg := a.Settings.Get()
+	a.mu.Lock()
+	t := a.tasks[taskID]
+	if t == nil || collisionFor(t, cfg) != collide.Rename {
+		a.mu.Unlock()
+		return "", false
+	}
+	c := *t
+	a.mu.Unlock()
+	dir := a.dirFor(&c)
+	name = diskName(collide.SafeName(name))
+	max := cfg.CollisionMaxAttempts
+	if max <= 0 {
+		max = collide.DefaultMaxAttempts
+	}
+	for n := 2; n <= max; n++ {
+		candidate := collide.Counted(name, n)
+		if _, err := os.Lstat(filepath.Join(dir, candidate)); errors.Is(err, fs.ErrNotExist) {
+			return candidate, true
+		}
+	}
+	return "", false
+}
+
 // ResolveConflict answers a download waiting on a file in its way. Keeping
 // the existing file finishes the download with that file and writes nothing,
 // keeping the new one moves the file to the trash and starts the download, and

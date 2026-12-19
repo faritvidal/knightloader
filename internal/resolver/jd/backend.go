@@ -31,6 +31,12 @@ type Backend struct {
 	// shared backend interface carries no destination.
 	Dir func(taskID string) string
 
+	// FreeName returns the name a task's file takes when one called name is
+	// in its way and the task keeps both, and false when it does not. JD has
+	// no such policy of its own for one link. Nil keeps no file beside
+	// another.
+	FreeName func(taskID, name string) (string, bool)
+
 	mu   sync.Mutex
 	stop map[string]chan struct{} // taskID -> poll stopper
 	// held counts the link-grabber packages in use, by name; Download and its
@@ -719,7 +725,34 @@ var finalStates = []struct {
 	{"fatal error", core.ReasonUnknown},
 	{"crc error", core.ReasonUnknown},
 	{"hash mismatch", core.ReasonUnknown},
-	{"file already exists", core.ReasonUnknown},
+}
+
+// inTheWay reports whether JD stopped on a link because a file of its name is
+// already in the folder: "File exists" as a failed final state, "Skipped -
+// File already exists" when its question about the file went unanswered.
+func inTheWay(status string) bool {
+	return strings.Contains(status, "file exists") || strings.Contains(status, "file already exists")
+}
+
+// keptBeside starts the links stopped by a file in their way again under the
+// name FreeName gives, and reports whether it did.
+func (b *Backend) keptBeside(taskID string, links []DownloadLink, renamed map[int64]bool) bool {
+	if b.FreeName == nil {
+		return false
+	}
+	var again []int64
+	for _, l := range links {
+		if renamed[l.UUID] || !inTheWay(strings.ToLower(strings.TrimSpace(l.Status))) {
+			continue
+		}
+		name, ok := b.FreeName(taskID, l.Name)
+		if !ok || b.c.RenameLink(l.UUID, name) != nil {
+			continue
+		}
+		renamed[l.UUID] = true
+		again = append(again, l.UUID)
+	}
+	return len(again) > 0 && b.c.ResetLinks(again) == nil
 }
 
 // gaveUp returns the failure of a link JD will not take any further: one in a
@@ -733,6 +766,12 @@ func gaveUp(links []DownloadLink) (core.Update, bool) {
 		}
 		s := strings.ToLower(strings.TrimSpace(l.Status))
 		u := core.Update{Status: core.StatusError, Err: "jd: " + l.Status}
+		if inTheWay(s) {
+			// With the code and the name, the app can ask about the file.
+			u.Name = l.Name
+			u.Code, u.Params = core.CodeFileExists, map[string]string{"file": l.Name}
+			return u, true
+		}
 		if s == "offline" {
 			u.Reason = core.ReasonGone
 			return u, true
@@ -805,6 +844,8 @@ func (b *Backend) poll(taskID string, stop chan struct{}) {
 	appearBy := time.Now().Add(appearLimit)
 	var seen bool
 	var pinned bool
+	// Links renamed once fail on a second file in their way.
+	renamed := map[int64]bool{}
 	var lastBytes int64
 	// lastActive is lastMoved or the last poll with a cool-down, whichever
 	// came later.
@@ -906,6 +947,9 @@ func (b *Backend) poll(taskID string, stop chan struct{}) {
 				}
 			}
 			seen = true
+			if b.keptBeside(taskID, links, renamed) {
+				continue
+			}
 			if u, over := gaveUp(links); over {
 				b.onUpdate(taskID, u)
 				return
