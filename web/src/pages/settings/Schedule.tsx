@@ -8,7 +8,6 @@ import {
   IconBadge,
   SectionTitle,
   TextInput,
-  UnitNumberInput,
 } from '../../components/ui';
 import { Dropdown } from '../../components/Dropdown';
 import { DayCurve, planOf, todayOf } from '../../components/pictures/DayCurve';
@@ -29,7 +28,8 @@ import {
   IconTrash,
 } from '../../lib/icons';
 import { fetchOptions } from '../../lib/api';
-import { RATE_UNITS, fmtRateValue, splitRate } from '../../lib/format';
+import { RateInput } from '../../components/RateInput';
+import { fmtRateValue, splitRate } from '../../lib/format';
 import { useT, type TranslationKey } from '../../lib/i18n';
 import { fetchSpeedDay } from '../../lib/speedHistory';
 import { useResource } from '../../lib/useResource';
@@ -830,7 +830,7 @@ function EntryRow({
 
           {entry.action === 'limit' && (
             <SettingRow control="short" label={t('settings.schedule.limit')}>
-              <UnitNumberInput value={entry.limit ?? 0} units={RATE_UNITS} onValue={(limit) => onChange({ limit })} />
+              <RateInput value={entry.limit ?? 0} onValue={(limit) => onChange({ limit })} label={t('settings.schedule.limit')} />
             </SettingRow>
           )}
 

@@ -9,7 +9,6 @@ import {
   SectionTitle,
   TextInput,
   ToggleRow,
-  UnitNumberInput,
   type ButtonVerdict,
 } from '../../../components/ui';
 import { BrandPicker, type Brand } from '../../../components/BrandPicker';
@@ -26,7 +25,7 @@ import {
 } from '../../../lib/icons';
 import { withBase } from '../../../lib/basePath';
 import { MEDIA_SERVERS } from '../../../lib/mediaServers';
-import { RATE_UNITS } from '../../../lib/format';
+import { RateInput } from '../../../components/RateInput';
 import { useT, type TranslationKey } from '../../../lib/i18n';
 import {
   connectWS,
@@ -127,10 +126,10 @@ export function QuietModeCard({ hue }: { hue: number }) {
       <SectionTitle hint={t('settings.quietmode.hint')}>{t('settings.quietmode.title')}</SectionTitle>
       <div className="flex flex-col gap-4">
         <SettingRow control="short" label={t('settings.quietmode.speedLimit')} hint={t('settings.quietmode.speedLimitHint')}>
-          <UnitNumberInput
+          <RateInput
             value={quiet.speedLimit}
-            units={RATE_UNITS}
             onValue={(speedLimit) => setQuietLimits({ speedLimit })}
+            label={t('settings.quietmode.speedLimit')}
           />
         </SettingRow>
         <SettingRow
@@ -151,10 +150,10 @@ export function QuietModeCard({ hue }: { hue: number }) {
             label={t('settings.quietmode.uploadLimit')}
             hint={t('settings.quietmode.uploadLimitHint')}
           >
-            <UnitNumberInput
+            <RateInput
               value={quiet.uploadLimit}
-              units={RATE_UNITS}
               onValue={(uploadLimit) => setQuietLimits({ uploadLimit })}
+              label={t('settings.quietmode.uploadLimit')}
             />
           </SettingRow>
         </div>

@@ -147,8 +147,8 @@ right there.
 
 ### 1337
 
-**Gesture:** set the speed limit to exactly 1337 kB/s, by typing 1337 while
-the field shows kB/s. The line of the speed curve on the Overview page
+**Gesture:** set the speed limit to exactly 1337 KB/s, by typing 1337 while
+the field shows KB/s. The line of the speed curve on the Overview page
 breathes on the storm level's pulse for as long as the limit stands.
 
 **Where:** `isLeet()` in `web/src/lib/leet.ts` is the whole condition, read by
@@ -167,8 +167,8 @@ field's own column it landed exactly where this page's hints and error lines
 live, and the joke read as a complaint about the value above it.
 
 **The unit is the trap.** `speedLimit` is bytes per second everywhere it travels,
-and the field that edits it shows kB/s or MB/s. The comparison is against
-1337 of the field's kB/s, 1024 bytes each; against a bare `1337` it would be
+and the field that edits it shows KB/s or MB/s. The comparison is against
+1337 of the field's KB/s, 1024 bytes each; against a bare `1337` it would be
 listening for 1337 B/s, which nobody would ever set and nobody would ever find.
 Typing 1.31 while the field shows MB/s comes close and misses, since that is
 1373635 bytes.

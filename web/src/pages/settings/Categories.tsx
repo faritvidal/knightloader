@@ -7,7 +7,6 @@ import {
   IconBadge,
   SectionTitle,
   TextInput,
-  UnitNumberInput,
 } from '../../components/ui';
 import { Dropdown } from '../../components/Dropdown';
 import { PathInput } from '../../components/FolderPicker';
@@ -21,7 +20,8 @@ import {
   type MediaHook,
   type PriorityChoice,
 } from '../../lib/api';
-import { RATE_UNITS, fmtSpeed } from '../../lib/format';
+import { RateInput } from '../../components/RateInput';
+import { fmtSpeed } from '../../lib/format';
 import { IconAdd, IconMoveDown, IconMoveUp, IconTrash } from '../../lib/icons';
 import { useT, type TranslationKey } from '../../lib/i18n';
 import { COLLISION_LABEL } from './Archives';
@@ -648,10 +648,10 @@ function CategoryRow({
             label={t('settings.categories.speedLimit')}
             hint={t('settings.categories.speedLimitHint')}
           >
-            <UnitNumberInput
+            <RateInput
               value={cat.speedLimit ?? 0}
-              units={RATE_UNITS}
               onValue={(speedLimit) => onChange({ ...cat, speedLimit })}
+              label={t('settings.categories.speedLimit')}
             />
           </SettingRow>
 

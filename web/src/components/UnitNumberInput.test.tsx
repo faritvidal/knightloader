@@ -3,7 +3,7 @@ import { act, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { SpeedLimitField } from '../pages/settings/downloads/SpeedLimit';
+import { RATE_UNITS } from '../lib/format';
 import { UnitNumberInput, type FieldUnit } from './ui';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -27,12 +27,13 @@ afterEach(() => {
   host.remove();
 });
 
-/** The speed limit field over a value it owns, as the settings page keeps one. */
+/** The field over speeds and a value it owns, as a settings page keeps one. */
 function Limit({ start }: { start: number }) {
   const [value, setValue] = useState(start);
   return (
-    <SpeedLimitField
+    <UnitNumberInput
       value={value}
+      units={RATE_UNITS}
       onValue={(v) => {
         sent.push(v);
         setValue(v);

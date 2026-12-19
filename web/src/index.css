@@ -7011,6 +7011,7 @@ a.glim-version-license {
   --field-hover: light-dark(rgba(0, 0, 0, 0.07), rgba(255, 255, 255, 0.095));
   --field-focus: light-dark(#ffffff, rgba(255, 255, 255, 0.13));
   --field-sink: inset 0 1px 0 light-dark(rgba(0, 0, 0, 0.05), rgba(0, 0, 0, 0.28));
+  --field-part-strong: light-dark(rgba(0, 0, 0, 0.09), rgba(255, 255, 255, 0.12));
 }
 @layer components {
   :is(.glim-modal-foot, .glim-window-actions) > :is(.glim-btn-sm, .glim-btn-md, .glim-btn-lg),
@@ -8079,6 +8080,132 @@ a.glim-version-license {
   .glim-num-step:focus {
     outline: none;
   }
+}
+@layer components {
+
+  /* The number field's box (NumberField): the wrapper is the field's shell,
+     so the digits can roll inside it. The width belongs to the input and has
+     to be definite, since the arrows sit against its end. */
+  .glim-num-field {
+    width: 6rem;
+    height: var(--btn-h);
+    padding-inline-start: var(--space-6);
+    border-radius: var(--radius-control);
+    background-color: transparent;
+    color: var(--stone-text);
+    font-size: var(--text-body);
+    line-height: 1.25rem;
+    caret-color: var(--accent-ink);
+  }
+  .glim-num-field:focus { outline: none; }
+  .glim-num-field:disabled { cursor: not-allowed; }
+  .glim-num-wrap:has(> .glim-num-field) { overflow: hidden; }
+  .glim-num-wrap:has(> .glim-num-field:disabled) { opacity: 0.5; }
+
+  /* A unit inside the number field (NumberField's unit, RateField): in the
+     quieter ink against the steppers, so the amount reads first and the field
+     says what it counts. Such a field is wider, and in a group every number
+     field takes that width, so the fields of a card line up. An empty field
+     shows its placeholder, such as No limit, in the unit's place. */
+  .glim-num-wrap:has(> .glim-num-unit) {
+    --num-unit-end: var(--space-12);
+    --num-unit-room: 2.75rem;
+  }
+  .glim-num-unit {
+    position: absolute;
+    inset-block-start: 50%;
+    inset-inline-end: var(--num-unit-end);
+    translate: 0 -50%;
+    color: var(--stone-text-sub);
+    font-size: var(--text-body);
+    white-space: nowrap;
+    pointer-events: none;
+  }
+  .glim-num-wrap:has(> .glim-num-unit) > .glim-num-field,
+  .glim-field-row-group:has(.glim-num-unit) .glim-num-field { width: 9rem; }
+  .glim-num-wrap:has(> .glim-num-unit) > .glim-num-field:not(:placeholder-shown) { padding-inline-end: calc(var(--num-unit-end) + var(--num-unit-room)); }
+  .glim-num-wrap > .glim-num-field:placeholder-shown + .glim-num-unit { display: none; }
+  /* Under a coarse pointer the two arrows stand side by side, each 2rem wide. */
+  @media (pointer: coarse) {
+    .glim-num-wrap:has(> .glim-num-unit) { --num-unit-end: calc(4rem + var(--space-4)); }
+    .glim-num-wrap:has(> .glim-num-unit) > .glim-num-field,
+    .glim-field-row-group:has(.glim-num-unit) .glim-num-field { width: 11.5rem; }
+  }
+
+  /* The rate field (RateField) is such a field with KB/s or MB/s inside. A
+     timetable stands as the app wrote it, in the mono face, beside the button
+     that sets one limit. */
+  .glim-rate {
+    display: inline-flex;
+    align-items: center;
+    max-width: 100%;
+  }
+  .glim-rate--timetable {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: var(--space-4) var(--space-6);
+  }
+  .glim-rate-timetable {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: var(--space-1);
+    min-width: 0;
+  }
+  .glim-rate-timetable-said {
+    color: var(--stone-text-sub);
+    font-size: var(--text-subline);
+  }
+  .glim-rate-timetable code {
+    color: var(--stone-text);
+    font-family: ui-monospace, "Cascadia Code", Menlo, Consolas, monospace;
+    font-size: var(--text-body);
+    overflow-wrap: anywhere;
+  }
+
+  /* GlimStone's shell for a number field's wrapper: a text field's fill and
+     its sink, brightest while it has the keys. */
+  .glim-num-wrap:has(> .glim-num-field) {
+    border-radius: var(--radius-control);
+    background-color: var(--field-rest);
+    box-shadow: var(--field-sink);
+    color: var(--stone-text);
+  }
+  .glim-num-wrap:has(> .glim-num-field):focus-within { background-color: var(--field-focus); }
+  @media (prefers-reduced-motion: no-preference) {
+    .glim-num-wrap:has(> .glim-num-field) { transition: background-color var(--motion-content-dur) var(--motion-ease); }
+  }
+
+
+  /* Under a mouse the arrows of a NumberField are one column at the field's
+     end, two halves of its full height, each with a hover ground of its own
+     and a press that sinks its glyph. The digits roll in from the side they
+     count towards (numberField.ts sets data-roll). */
+  @media not (pointer: coarse) {
+    .glim-num-wrap:has(> .glim-num-field) > .glim-num-steppers {
+      inset-block: 0;
+      inset-inline-end: 0;
+      width: 1.5rem;
+      gap: 0;
+      justify-content: stretch;
+    }
+    .glim-num-wrap:has(> .glim-num-field) .glim-num-step {
+      flex: 1 1 0;
+      width: 100%;
+      height: auto;
+      transition: background-color var(--motion-control-dur) var(--motion-ease), color var(--motion-control-dur) var(--motion-ease);
+    }
+    .glim-num-wrap:has(> .glim-num-field) .glim-num-step:hover:not(:disabled) {
+      background-color: var(--hover);
+      color: var(--stone-text);
+    }
+    .glim-num-wrap:has(> .glim-num-field) .glim-num-step:active:not(:disabled) { background-color: var(--field-part-strong); }
+    .glim-num-wrap:has(> .glim-num-field) .glim-num-step:active:not(:disabled) > svg { translate: 0 1px; }
+    .glim-num-field { padding-inline-end: var(--space-12); }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .glim-num-field[data-roll="up"] { animation: glim-roll-up var(--motion-wipe-dur) var(--motion-spring); }
+    .glim-num-field[data-roll="down"] { animation: glim-roll-down var(--motion-wipe-dur) var(--motion-spring); }
 }
 @layer components {
   @media (prefers-reduced-motion: reduce) {

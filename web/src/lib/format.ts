@@ -116,9 +116,10 @@ export const fmtPct = (n: number): string => ltr(`${n}%`);
 export const fmtUnit = (n: number | string, unit: string): string => ltr(`${n} ${unit}`);
 
 /**
- * The units a speed is entered in, smallest first, each stepping by a round
- * amount of its own, four steps of 256 kB/s to the megabyte. Every speed field
- * in the app is a UnitNumberInput over these, so they all read and step alike.
+ * The units a speed is written in, smallest first, each stepping by a round
+ * amount of its own, four steps of 256 kB/s to the megabyte. The speed limit
+ * fields are GlimStone's rate field (RateInput), which reads in KB/s and MB/s
+ * and steps by its own marks.
  */
 export const RATE_UNITS = [
   { label: 'kB/s', factor: 1024, step: 256 * 1024 },
