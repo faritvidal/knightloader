@@ -219,8 +219,8 @@ func (a *App) SetBackupPassword(password string) error {
 }
 
 // ExportPassword is the password a download is locked with: typed when one
-// was, otherwise the backup password, so the export locks what the schedule
-// would without asking for it again.
+// was, otherwise what the schedule would lock with, so the export asks for
+// nothing the schedule already knows.
 func (a *App) ExportPassword(typed string) string {
 	if typed != "" {
 		return typed
@@ -229,10 +229,15 @@ func (a *App) ExportPassword(typed string) string {
 	return password
 }
 
-// backupPassword is the backup password, empty when none is set. One that
-// does not open comes back as none, with why: the backup then goes without
-// the secrets rather than not at all.
+// backupPassword is what the automatic backups and the fortress export lock
+// with: the backup password while backups carry the stored passwords
+// (settings.BackupCredentials), and none otherwise. One that does not open
+// comes back as none, with why: the backup then goes without the secrets
+// rather than not at all.
 func (a *App) backupPassword() (password, leftOut string) {
+	if !a.Settings.Get().BackupCredentials {
+		return "", ""
+	}
 	password, err := a.BackupLock.Password()
 	if err != nil {
 		return "", err.Error()
@@ -313,7 +318,7 @@ func (a *App) FortressImport(ctx context.Context, from kitfortress.Caller, r io.
 	if len(data) > backup.MaxUploadBytes {
 		return &kitfortress.Refusal{Status: http.StatusRequestEntityTooLarge, Code: "too_large"}
 	}
-	password, _ := a.backupPassword()
+	password, _ := a.BackupLock.Password()
 	data, err = backup.Open(data, password, a.AppKey)
 	switch {
 	case errors.Is(err, backup.ErrNeedsKey):

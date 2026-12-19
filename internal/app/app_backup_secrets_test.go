@@ -264,3 +264,94 @@ func TestTheRestoreCheckKnowsWhatTheInstanceKeeps(t *testing.T) {
 		t.Errorf("the instance keeps %+v", live)
 	}
 }
+
+// withoutCredentials switches off that backups and exports carry the
+// stored passwords.
+func withoutCredentials(t *testing.T, a *App) {
+	t.Helper()
+	cfg := a.Settings.Get()
+	cfg.BackupCredentials = false
+	if _, err := a.Settings.Set(cfg); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestWithoutCredentialsTheAutomaticBackupLeavesTheSecretsOutDespiteThePassword(t *testing.T) {
+	t.Parallel()
+	a := backupApp(t, t.TempDir(), 1, 7)
+	a.AppKey = newKey(t)
+	withSecrets(t, a)
+	withoutCredentials(t, a)
+	if err := a.SetBackupPassword("open sesame"); err != nil {
+		t.Fatal(err)
+	}
+
+	st := sweepBackup(t, a)
+	if !strings.HasSuffix(st.Files[0].Name, "-without-passwords.zip") {
+		t.Fatalf("the backup is %v", fileNames(st.Files))
+	}
+	if st.Last == nil || st.Last.SecretsLeftOut != "" {
+		t.Errorf("a backup left without the secrets by choice reads %+v", st.Last)
+	}
+	raw := newestBackup(t, st)
+	for _, secret := range secretsOfAnInstance {
+		if holds(t, raw, secret) {
+			t.Errorf("the backup holds %q", secret)
+		}
+	}
+	if carriesAccounts(t, raw) {
+		t.Error("the backup carries the stored accounts")
+	}
+}
+
+func TestWithoutCredentialsTheFortressExportLeavesTheSecretsOut(t *testing.T) {
+	t.Parallel()
+	a, _ := newImportApp(t)
+	withSecrets(t, a)
+	withoutCredentials(t, a)
+	if err := a.SetBackupPassword("open sesame"); err != nil {
+		t.Fatal(err)
+	}
+	if holds(t, readExport(t, a), "router-password") {
+		t.Error("the export holds the router password")
+	}
+}
+
+func TestADownloadWithoutAPasswordIsLockedWithTheBackupPasswordOnlyWithCredentials(t *testing.T) {
+	t.Parallel()
+	a, _ := newImportApp(t)
+	if err := a.SetBackupPassword("stored"); err != nil {
+		t.Fatal(err)
+	}
+	if got := a.ExportPassword(""); got != "stored" {
+		t.Errorf("with credentials an empty password locks with %q", got)
+	}
+	withoutCredentials(t, a)
+	if got := a.ExportPassword(""); got != "" {
+		t.Errorf("without credentials an empty password locks with %q", got)
+	}
+	if got := a.ExportPassword("typed"); got != "typed" {
+		t.Errorf("without credentials a typed password locks with %q", got)
+	}
+}
+
+func TestALockedBackupHandedBackOpensWithoutCredentials(t *testing.T) {
+	t.Parallel()
+	source, _ := newImportApp(t)
+	if err := source.SetBackupPassword("open sesame"); err != nil {
+		t.Fatal(err)
+	}
+	locked := readExport(t, source)
+
+	a, dir := newImportApp(t)
+	withoutCredentials(t, a)
+	if err := a.SetBackupPassword("open sesame"); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.FortressImport(context.Background(), vault, bytes.NewReader(locked), int64(len(locked))); err != nil {
+		t.Fatalf("FortressImport = %v", err)
+	}
+	if !restoreWaits(t, dir) {
+		t.Error("the backup is not staged")
+	}
+}

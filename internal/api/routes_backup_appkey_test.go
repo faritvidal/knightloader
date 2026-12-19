@@ -369,3 +369,29 @@ func TestADownloadWithoutAPasswordIsLockedWithTheStoredOne(t *testing.T) {
 		t.Errorf("the stored password does not open the download: %v", err)
 	}
 }
+
+func TestADownloadWithoutAPasswordLeavesTheSecretsOutWithoutCredentials(t *testing.T) {
+	t.Parallel()
+	a, srv := backupServer(t)
+	code, _, raw := sendJSON(t, http.DefaultClient, http.MethodPut, srv.URL+"/api/system/backup-password",
+		map[string]string{"password": lockPassword, "loginPassword": backupPassword})
+	if code != http.StatusOK {
+		t.Fatalf("PUT backup-password = %d %s", code, raw)
+	}
+	cfg := a.Settings.Get()
+	cfg.BackupCredentials = false
+	if _, err := a.Settings.Set(cfg); err != nil {
+		t.Fatal(err)
+	}
+
+	resp, plain := downloadLocked(t, srv.URL, "")
+	if !strings.Contains(resp.Header.Get("Content-Disposition"), "-without-passwords") {
+		t.Errorf("the download is called %q, want one without passwords", resp.Header.Get("Content-Disposition"))
+	}
+	if _, err := backup.Open(plain, ""); err != nil {
+		t.Errorf("the download is locked: %v", err)
+	}
+	if _, typed := downloadLocked(t, srv.URL, "typed"); func() bool { _, err := backup.Open(typed, "typed"); return err != nil }() {
+		t.Error("a typed password does not lock the download")
+	}
+}
