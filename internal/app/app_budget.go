@@ -18,9 +18,9 @@ import (
 // flood JD with updates.
 const budgetInterval = 3 * time.Second
 
-// budgetFloor is the smallest share a working backend gets, in bytes per
-// second, so a meter that has been quiet for a while can still show it wants
-// more.
+// budgetFloor is the least a working backend is offered when it reads below
+// its share, in bytes per second, so a meter that has been quiet for a while
+// can still show it wants more.
 const budgetFloor = 16 * 1024
 
 // budgetTick is one look at the meters and the shares it handed out. raised
@@ -92,16 +92,15 @@ func meterFor(resolverID string) budgetFamily {
 //  2. A meter with nothing running gets 0. With nothing running anywhere,
 //     every meter gets the whole limit.
 //  3. A working meter pulling under nine tenths of its last share has no use
-//     for more and is offered a quarter more than its pull. Every other
-//     working meter is offered all it can get: its share is what holds it
-//     back; or it reads 0 for the first time, which is a meter unlocking,
-//     connecting or between two files rather than one with nothing to pull; or
-//     its share was raised on the last tick, and its speed, averaged over
-//     seconds, still trails the raise.
+//     for more and is offered a quarter more than its pull, at least
+//     budgetFloor. Every other working meter is offered all it can get: its
+//     share is what holds it back; or it reads 0 for the first time, which
+//     is a meter unlocking, connecting or between two files rather than one
+//     with nothing to pull; or its share was raised on the last tick, and its
+//     speed, averaged over seconds, still trails the raise.
 //  4. Offers are granted smallest first, and the meters left over split what
 //     remains evenly. What nobody was offered goes to the working meters, so
 //     a lone meter always gets the whole limit.
-//  5. Every working meter gets at least budgetFloor.
 //
 // A quarter more and nine tenths are far enough apart that a meter held back
 // by its server reads four fifths of its share on the next tick and stays
@@ -110,7 +109,8 @@ func meterFor(resolverID string) budgetFamily {
 // once a raise has passed through its average, and a quarter more than nine
 // tenths of a share is more than the share, so a raise is never taken back.
 //
-// The sum exceeds limit only when the floor forces it, below 48 KiB/s.
+// Every working meter gets at least an even split, so the sum stays within
+// limit even when the limit is below the floor.
 func shareOut(limit int64, now, last budgetTick) [familyCount]int64 {
 	var out [familyCount]int64
 	if limit <= 0 {
@@ -183,11 +183,6 @@ func shareOut(limit int64, now, last budgetTick) [familyCount]int64 {
 			if takers[i] {
 				out[i] += left / int64(k)
 			}
-		}
-	}
-	for i := range out {
-		if now.working[i] && out[i] < budgetFloor {
-			out[i] = budgetFloor
 		}
 	}
 	return out
