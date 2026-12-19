@@ -189,7 +189,8 @@ var groupRefused = []string{
 
 	// The system: backups, restore, restart, maintenance, diagnostics and the
 	// readings of this machine.
-	"GET /api/system/backup",
+	"POST /api/system/backup",
+	"PUT /api/system/backup-password",
 	"GET /api/system/backups",
 	"GET /api/system/backups/{name}",
 	"GET /api/system/deployment",

@@ -33,6 +33,7 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/afterdownload"
 	"github.com/junkerderprovinz/knightloader/internal/apitoken"
 	"github.com/junkerderprovinz/knightloader/internal/appkey"
+	"github.com/junkerderprovinz/knightloader/internal/backup"
 	"github.com/junkerderprovinz/knightloader/internal/buildinfo"
 	"github.com/junkerderprovinz/knightloader/internal/clipwatch"
 	"github.com/junkerderprovinz/knightloader/internal/cnl"
@@ -196,9 +197,13 @@ type App struct {
 	// directory itself, since internal/backup stages a restore beside it.
 	DataDir string
 
-	// AppKey seals the secrets in DataDir and the backup archive; nil leaves
-	// them unsealed (see app_appkey.go).
+	// AppKey seals the secrets in DataDir; nil leaves them unsealed (see
+	// app_appkey.go).
 	AppKey *appkey.Key
+
+	// BackupLock is the password the automatic backups and the fortress
+	// export lock the secrets with.
+	BackupLock *backup.Lock
 
 	// MasterLock is the desktop app's master password, which locks the
 	// window and the API; nil on a server.
@@ -661,6 +666,7 @@ func NewWithKey(dataDir string, key *appkey.Key) (*App, error) {
 		ClipWatch:    clipwatch.Open(filepath.Join(dataDir, "clipwatch.json"), time.Now()),
 		DataDir:      dataDir,
 		AppKey:       key,
+		BackupLock:   backup.OpenLock(dataDir, key),
 		dlDir:        filepath.Join(dataDir, settings.DownloadsDirName),
 		Throttle:     throttle.New(),
 		tasks:        map[string]*core.Task{},

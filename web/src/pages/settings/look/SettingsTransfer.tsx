@@ -1,10 +1,9 @@
 import { useRef, useState } from 'react';
-import { Button, Card, Modal, SectionTitle, TextInput } from '../../../components/ui';
+import { Button, Card, FieldError, Modal, PasswordInput, SectionTitle, TextInput } from '../../../components/ui';
 import { IconClose, IconConfirm, IconDownload, IconUpload } from '../../../lib/icons';
-import { useT } from '../../../lib/i18n';
-import { ApiError, BACKUP_DOWNLOAD_URL, checkRestore, uploadRestore, type RestoreReport } from '../../../lib/api';
+import { useT, type TranslationKey } from '../../../lib/i18n';
+import { ApiError, checkRestore, downloadBackup, uploadRestore, type RestoreKeys, type RestoreReport } from '../../../lib/api';
 import { useToast } from '../../../lib/toast';
-import { withBase } from '../../../lib/basePath';
 import { passwordPath, useNoPassword } from '../../../lib/noPassword';
 import { SettingRow } from '../controls';
 
@@ -14,15 +13,16 @@ import { SettingRow } from '../controls';
  * restarts the server reports through `onShutdown`.
  */
 export function SettingsTransfer({ hue, onShutdown }: { hue: number; onShutdown: () => void }) {
-  const { t } = useT();
+  const { t, lang } = useT();
   const { toast } = useToast();
 
   const fileInput = useRef<HTMLInputElement>(null);
   const [pendingFile, setPendingFile] = useState<File | null>(null);
-  // Whether the chosen file is sealed, which is when another instance's app
-  // key may be needed to open it.
-  const [pendingSealed, setPendingSealed] = useState(false);
+  // How the chosen file is locked: sealed with an app key, which may be
+  // another instance's, or locked with a password.
+  const [pendingLock, setPendingLock] = useState<'sealed' | 'password' | null>(null);
   const [sourceKey, setSourceKey] = useState('');
+  const [sourcePassword, setSourcePassword] = useState('');
   // What the chosen backup brings, said before the restore is confirmed. A
   // check that fails leaves it unknown; the restore itself names the problem.
   const [report, setReport] = useState<RestoreReport | null>(null);
@@ -32,21 +32,61 @@ export function SettingsTransfer({ hue, onShutdown }: { hue: number; onShutdown:
   const [restoreShake, setRestoreShake] = useState(0);
   // Upload pulses once a restore is staged.
   const [restored, setRestored] = useState(0);
-  // A backup carries every stored password, and without a login password it
-  // goes to whoever reaches the port, which is worth a word beside the button.
+  // Without a login password whoever reaches the port can download a backup
+  // with every stored password in it, which is worth a word beside the button.
   const noPassword = useNoPassword();
 
-  async function choose(file: File) {
-    setPendingSealed(new TextDecoder().decode(await file.slice(0, SEALED_MAGIC.length).arrayBuffer()) === SEALED_MAGIC);
-    setSourceKey('');
-    setReport(null);
-    setPendingFile(file);
-    void check(file, '');
+  const [downloading, setDownloading] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [password, setPassword] = useState('');
+  const [passwordAgain, setPasswordAgain] = useState('');
+  const [mismatch, setMismatch] = useState(false);
+  const [downloadShake, setDownloadShake] = useState(0);
+
+  function closeDownload() {
+    setDownloading(false);
+    setPassword('');
+    setPasswordAgain('');
+    setMismatch(false);
   }
 
-  async function check(file: File, key: string) {
+  async function download() {
+    if (password !== passwordAgain) {
+      setMismatch(true);
+      setDownloadShake((n) => n + 1);
+      return;
+    }
+    setBusy(true);
     try {
-      setReport(await checkRestore(file, key));
+      const { blob, name } = await downloadBackup(password);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = name;
+      a.click();
+      URL.revokeObjectURL(url);
+      closeDownload();
+    } catch (e) {
+      toast(t('settings.system.backupFailed', { error: String(e).replace(/^Error:\s*/, '') }), 'fail');
+      setDownloadShake((n) => n + 1);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function choose(file: File) {
+    const head = new TextDecoder().decode(await file.slice(0, Math.max(SEALED_MAGIC.length, LOCKED_MAGIC.length)).arrayBuffer());
+    setPendingLock(head.startsWith(SEALED_MAGIC) ? 'sealed' : head.startsWith(LOCKED_MAGIC) ? 'password' : null);
+    setSourceKey('');
+    setSourcePassword('');
+    setReport(null);
+    setPendingFile(file);
+    void check(file, {});
+  }
+
+  async function check(file: File, keys: RestoreKeys) {
+    try {
+      setReport(await checkRestore(file, keys));
     } catch {
       setReport(null);
     }
@@ -56,7 +96,7 @@ export function SettingsTransfer({ hue, onShutdown }: { hue: number; onShutdown:
     if (!pendingFile) return;
     setRestoring(true);
     try {
-      const res = await uploadRestore(pendingFile, sourceKey);
+      const res = await uploadRestore(pendingFile, { appKey: sourceKey, backupPassword: sourcePassword });
       setRestoreStatus(res.status);
       setRestored((n) => n + 1);
       if (res.restarting) onShutdown();
@@ -81,7 +121,7 @@ export function SettingsTransfer({ hue, onShutdown }: { hue: number; onShutdown:
       <input
         ref={fileInput}
         type="file"
-        accept="application/zip,.zip,.sealed"
+        accept="application/zip,.zip,.sealed,.age"
         className="hidden"
         onChange={(e) => {
           const f = e.target.files?.[0];
@@ -95,10 +135,7 @@ export function SettingsTransfer({ hue, onShutdown }: { hue: number; onShutdown:
         <Button
           kind="secondary"
           icon={<IconDownload width={16} height={16} />}
-          onClick={() => {
-            // Opened rather than fetched, so the browser owns the save dialog.
-            window.location.href = withBase(BACKUP_DOWNLOAD_URL);
-          }}
+          onClick={() => setDownloading(true)}
         >
           {t('settings.system.backupButton')}
         </Button>
@@ -120,6 +157,73 @@ export function SettingsTransfer({ hue, onShutdown }: { hue: number; onShutdown:
         <span className="text-sm text-stone-textSub">
           {t('settings.transfer.noPasswordNote', { path: passwordPath(t) })}
         </span>
+      )}
+
+      {downloading && (
+        <Modal
+          title={t('settings.system.backupButton')}
+          closeOnBackdrop={false}
+          onClose={() => (busy ? undefined : closeDownload())}
+          footer={
+            <>
+              <span className="flex-1" />
+              <Button
+                kind="secondary"
+                labelled
+                icon={<IconClose />}
+                title={t('settings.system.confirmCancel')}
+                onClick={closeDownload}
+                disabled={busy}
+              />
+              <Button
+                icon={<IconDownload width={16} height={16} />}
+                shake={downloadShake}
+                kind="secondary"
+                onClick={() => void download()}
+                disabled={busy}
+              >
+                {t('settings.system.backupDownload')}
+              </Button>
+            </>
+          }
+        >
+          <div className="flex flex-col gap-4">
+            <SettingRow control="long" label={t('settings.system.backupPassword')}>
+              <PasswordInput
+                autoComplete="new-password"
+                value={password}
+                onChange={(v) => {
+                  setPassword(v);
+                  setMismatch(false);
+                }}
+                showLabel={t('common.showPassword')}
+                hideLabel={t('common.hidePassword')}
+                autoFocus
+              />
+            </SettingRow>
+            {/* In the open rather than behind an (i), since it decides what the file holds. */}
+            <p className="-mt-2 text-sm text-stone-textSub">{t('settings.system.backupPasswordHint')}</p>
+            <SettingRow control="long" label={t('settings.system.backupPasswordAgain')}>
+              <PasswordInput
+                autoComplete="new-password"
+                value={passwordAgain}
+                onChange={(v) => {
+                  setPasswordAgain(v);
+                  setMismatch(false);
+                }}
+                showLabel={t('common.showPassword')}
+                hideLabel={t('common.hidePassword')}
+                invalid={mismatch}
+                describedBy={mismatch ? 'backup-password-mismatch' : undefined}
+              />
+            </SettingRow>
+            {mismatch && (
+              <FieldError id="backup-password-mismatch" role="alert">
+                {t('settings.system.backupPasswordMismatch')}
+              </FieldError>
+            )}
+          </div>
+        </Modal>
       )}
 
       {pendingFile && (
@@ -157,7 +261,35 @@ export function SettingsTransfer({ hue, onShutdown }: { hue: number; onShutdown:
             </p>
           )}
           {report?.paired && <p className="mt-2 text-sm text-statusWarn">{t('settings.system.restorePairing')}</p>}
-          {pendingSealed && (
+          {report?.withoutSecrets && (
+            <p className="mt-2 text-sm text-stone-text">{t('settings.system.restoreWithoutSecrets')}</p>
+          )}
+          {report?.reEnter && report.reEnter.length > 0 && (
+            <p className="mt-2 text-sm text-statusWarn">
+              {t('settings.system.restoreReEnter', {
+                list: new Intl.ListFormat(lang, { type: 'conjunction' }).format(
+                  report.reEnter.map((g) => (SECRET_GROUP[g] ? t(SECRET_GROUP[g]) : g)),
+                ),
+              })}
+            </p>
+          )}
+          {pendingLock === 'password' && (
+            // Checked again once the password is in, so the confirmation can
+            // say what the backup brings.
+            <div className="mt-4" onBlur={() => void check(pendingFile, { backupPassword: sourcePassword })}>
+              <SettingRow control="long" label={t('settings.system.restorePasswordLabel')} hint={t('settings.system.restorePasswordHint')}>
+                <PasswordInput
+                  autoComplete="off"
+                  value={sourcePassword}
+                  onChange={setSourcePassword}
+                  showLabel={t('common.showPassword')}
+                  hideLabel={t('common.hidePassword')}
+                  autoFocus
+                />
+              </SettingRow>
+            </div>
+          )}
+          {pendingLock === 'sealed' && (
             <div className="mt-4">
               <SettingRow control="long" label={t('settings.system.restoreKeyLabel')} hint={t('settings.system.restoreKeyHint')}>
                 <TextInput
@@ -166,7 +298,7 @@ export function SettingsTransfer({ hue, onShutdown }: { hue: number; onShutdown:
                   autoComplete="off"
                   value={sourceKey}
                   onChange={(e) => setSourceKey(e.target.value)}
-                  onBlur={() => void check(pendingFile, sourceKey)}
+                  onBlur={() => void check(pendingFile, { appKey: sourceKey })}
                 />
               </SettingRow>
             </div>
@@ -179,6 +311,23 @@ export function SettingsTransfer({ hue, onShutdown }: { hue: number; onShutdown:
 
 /** The first line of a sealed backup (internal/backup's sealedMagic). */
 const SEALED_MAGIC = 'KnightLoader sealed backup 1\n';
+
+/** The first line of a backup locked with a password, age's own header
+ *  (internal/backup's lockMagic). */
+const LOCKED_MAGIC = 'age-encryption.org/v1\n';
+
+/** The words for what a backup without its passwords leaves to enter again,
+ *  by the names internal/settings and internal/backup give them. */
+const SECRET_GROUP: Record<string, TranslationKey> = {
+  accounts: 'settings.system.secretsAccounts',
+  router: 'settings.system.secretsRouter',
+  proxies: 'settings.system.secretsProxies',
+  torrent: 'settings.system.secretsTorrent',
+  feeds: 'settings.system.secretsFeeds',
+  notifications: 'settings.system.secretsNotifications',
+  programs: 'settings.system.secretsPrograms',
+  archivePasswords: 'settings.system.secretsArchivePasswords',
+};
 
 /** What the confirmation says about the login, by RestoreReport.login. */
 const LOGIN_OUTCOME: Record<
@@ -199,11 +348,15 @@ const RESTORE_REFUSAL: Record<
   | 'settings.system.restoreKeyWrong'
   | 'settings.system.restoreKeyInvalid'
   | 'settings.system.restoreNewerSchema'
+  | 'settings.system.restoreLocked'
+  | 'settings.system.restorePasswordWrong'
   | 'signin.errors.signInAgain'
 > = {
   'restore.appKeyMissing': 'settings.system.restoreKeyMissing',
   'restore.appKeyWrong': 'settings.system.restoreKeyWrong',
   'restore.appKeyInvalid': 'settings.system.restoreKeyInvalid',
   'restore.newerSchema': 'settings.system.restoreNewerSchema',
+  'restore.backupLocked': 'settings.system.restoreLocked',
+  'restore.backupPasswordWrong': 'settings.system.restorePasswordWrong',
   signInAgain: 'signin.errors.signInAgain',
 };

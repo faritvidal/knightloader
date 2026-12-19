@@ -156,3 +156,17 @@ func TestMaskURLShowsEachHiddenPartAsAnEllipsis(t *testing.T) {
 		}
 	}
 }
+
+func TestWithoutSignInTakesOnlyTheLoginOutOfEveryAddress(t *testing.T) {
+	t.Parallel()
+	for in, want := range map[string]string{
+		"https://user:p@ss@host.example/f?passkey=XYZ":           "https://host.example/f?passkey=XYZ",
+		"see ftp://me@host.example/f, and https://t.example/PK/": "see ftp://host.example/f, and https://t.example/PK/",
+		"https://host.example/@user/video":                       "https://host.example/@user/video",
+		"mail me at me@host.example":                             "mail me at me@host.example",
+	} {
+		if got := WithoutSignIn(in); got != want {
+			t.Errorf("WithoutSignIn(%q) = %q, want %q", in, got, want)
+		}
+	}
+}

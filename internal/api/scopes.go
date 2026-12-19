@@ -304,7 +304,8 @@ var routeScopes = map[string]apitoken.Scope{
 	"GET /api/stats/volume":       apitoken.ScopeRead,
 	"GET /api/stats/volume/usage": apitoken.ScopeRead,
 
-	"GET /api/system/backup":          apitoken.ScopeAdmin,
+	"POST /api/system/backup":         apitoken.ScopeAdmin,
+	"PUT /api/system/backup-password": apitoken.ScopeAdmin,
 	"GET /api/system/backups":         apitoken.ScopeAdmin,
 	"GET /api/system/backups/{name}":  apitoken.ScopeAdmin,
 	"GET /api/system/deployment":      apitoken.ScopeAdmin,

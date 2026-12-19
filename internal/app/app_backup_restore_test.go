@@ -36,8 +36,12 @@ func openApp(t *testing.T, dir string, key *appkey.Key) *App {
 	return a
 }
 
+// sourceBackupPassword is the password sourceBackup locks its archive with.
+const sourceBackupPassword = "source-backup-password"
+
 // sourceBackup fills an instance on key with one of everything a restore has
-// to bring back and returns its backup archive and API token.
+// to bring back and returns its backup archive, locked with
+// sourceBackupPassword, and API token.
 func sourceBackup(t *testing.T, key *appkey.Key) (archive []byte, token string) {
 	t.Helper()
 	a := openApp(t, t.TempDir(), key)
@@ -59,7 +63,7 @@ func sourceBackup(t *testing.T, key *appkey.Key) (archive []byte, token string) 
 	}
 	token = kitToken(t, a, session)
 
-	parts, err := a.PrepareBackup()
+	parts, err := a.PrepareBackup(sourceBackupPassword)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -81,7 +85,7 @@ func restoreOnto(t *testing.T, archive []byte, sourceKey, key *appkey.Key) *App 
 	setPassword(t, before, "target-login-password")
 	before.Close()
 
-	plain, err := backup.Unseal(archive, key, sourceKey)
+	plain, err := backup.Open(archive, sourceBackupPassword, key, sourceKey)
 	if err != nil {
 		t.Fatal(err)
 	}

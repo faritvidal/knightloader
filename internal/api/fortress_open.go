@@ -163,10 +163,11 @@ var tunnelShut = map[string]bool{
 	"/api/fortress/v1/status": true,
 	"/api/fortress/v1/log":    true,
 
-	"GET /api/system/backup":         true,
-	"GET /api/system/backups/{name}": true,
-	"POST /api/system/restore":       true,
-	"POST /api/system/restore/check": true,
+	"POST /api/system/backup":         true,
+	"PUT /api/system/backup-password": true,
+	"GET /api/system/backups/{name}":  true,
+	"POST /api/system/restore":        true,
+	"POST /api/system/restore/check":  true,
 
 	"POST /api/fortress/open/{id}": true,
 	"POST /api/group/call":         true,
