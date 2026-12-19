@@ -47,6 +47,9 @@ type Settings struct {
 	MaxPerHost    int   `json:"maxPerHost"`    // simultaneous downloads per host
 	SpeedLimit    int64 `json:"speedLimit"`    // bytes/s, 0 = unlimited
 	Extract       bool  `json:"extract"`       // extract archives after download
+	// SizeUnit is the step the sizes and speeds below count in, 1024. A file
+	// without it was written in steps of 1000, see rescaleSizes.
+	SizeUnit int64 `json:"sizeUnit"`
 
 	// Quiet is the second set of the two numbers above: what the queue may do
 	// while quiet mode is on, switched in with one press or by a timetable
@@ -844,6 +847,7 @@ func Defaults() Settings {
 		MaxConcurrent: 4,
 		MaxPerHost:    2,
 		SpeedLimit:    0,
+		SizeUnit:      sizeUnit,
 		Extract:       true,
 		MaxRetries:    3,
 		Crawl:         true,
@@ -1282,5 +1286,6 @@ func sanitize(n Settings) Settings {
 	n = sanitizeTrustedProxies(n)
 	n = sanitizeRelay(n)
 	n.ModulesOff = cleanModulesOff(n.ModulesOff)
+	n.SizeUnit = sizeUnit
 	return n
 }

@@ -33,6 +33,7 @@ import (
 	"github.com/GopeedLab/gopeed/pkg/base"
 	"github.com/GopeedLab/gopeed/pkg/download"
 	fhttp "github.com/GopeedLab/gopeed/pkg/protocol/http"
+	"github.com/junkerderprovinz/knightloader/internal/bytesize"
 	"github.com/junkerderprovinz/knightloader/internal/core"
 	"github.com/junkerderprovinz/knightloader/internal/httpx"
 )
@@ -618,16 +619,16 @@ func (e *Engine) probeRest(j Job, t *download.Task) error {
 		// An expired link can answer with a page of its own, as in fetch:
 		// only the whole file settles that the server ignores ranges.
 		if resp.ContentLength >= 0 && resp.ContentLength != size {
-			return fmt.Errorf("the server answered with %s, not the %s this download began with", mb(resp.ContentLength), mb(size))
+			return fmt.Errorf("the server answered with %s, not the %s this download began with", bytesize.Text(resp.ContentLength), bytesize.Text(size))
 		}
 		return otherFile("the server sends this file only from the start")
 	case http.StatusRequestedRangeNotSatisfiable:
-		return otherFile(fmt.Sprintf("the file on the server is not the %s this download began with", mb(size)))
+		return otherFile(fmt.Sprintf("the file on the server is not the %s this download began with", bytesize.Text(size)))
 	default:
 		return fmt.Errorf("the server answered a request for part of the file with HTTP %d", resp.StatusCode)
 	}
 	if start, total, ok := contentRange(resp.Header.Get("Content-Range")); !ok || start != 0 || total != size {
-		return otherFile(fmt.Sprintf("the file on the server is not the %s this download began with", mb(size)))
+		return otherFile(fmt.Sprintf("the file on the server is not the %s this download began with", bytesize.Text(size)))
 	}
 	// Another link may come from another server with its own dates, as in
 	// fetch.

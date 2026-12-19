@@ -187,7 +187,7 @@ describe('the head of the overview', () => {
 
   it('counts the running downloads and gives the speed, the time left and the queue', async () => {
     vi.mocked(useTasks).mockReturnValue({
-      a: task({ status: 'running', speed: 1000, loaded: 0, size: 60000 }),
+      a: task({ status: 'running', speed: 2048, loaded: 0, size: 120 * 1024 }),
       b: task({ id: 'b', status: 'queued', loaded: 0, size: 0 }),
     });
     await render();
@@ -287,7 +287,7 @@ describe('what needs the person', () => {
     await render();
     expect(heading()).toBe('All is well');
     expect(summaryTone()).toBe('ok');
-    expect(tileTexts()).toEqual(['2Done todayShow', '1.8 TBFree on diskdownloads']);
+    expect(tileTexts()).toEqual(['2Done todayShow', '1.6 TBFree on diskdownloads']);
   });
 
   it('brings a waiting captcha to the front from its row', async () => {

@@ -1,7 +1,7 @@
 import { Card, NumberInput, SectionTitle, UnitNumberInput } from '../../../components/ui';
 import { Tabs } from '../../../components/Tabs';
 import { VolumeUsageRow } from '../../../components/VolumeMeter';
-import { RATE_UNITS } from '../../../lib/format';
+import { RATE_UNITS, fromGB, inGB } from '../../../lib/format';
 import { useT, type TranslationKey } from '../../../lib/i18n';
 import type { VolumeCapAction } from '../../../lib/api';
 import { useDraft } from '../context';
@@ -11,14 +11,8 @@ import { SettingRow } from '../controls';
 // happens once it has. A cap of 0 is off. The figure sums the sizes hosters
 // announced for finished downloads, not the traffic on the line.
 
-// Gigabytes, the unit providers sell allowances in.
-const GB = 1e9;
-
-// Rounded for display only, so opening the page does not rewrite the draft.
-const toGB = (b: number) => Math.round((b / GB) * 100) / 100;
-// The server reads a negative as 0, so none is sent.
-const fromGB = (v: number) => Math.max(0, Math.round(v * GB));
-
+// Gigabytes, the unit providers sell allowances in. inGB rounds for display
+// only, so opening the page does not rewrite the draft.
 const STEP_GB = 10;
 
 // A literal list, since a new action needs a build that knows how to carry it
@@ -42,7 +36,7 @@ export function VolumeCapCard({ hue }: { hue: number }) {
       <div className="flex flex-col gap-4">
         <SettingRow control="short" label={t('settings.volume.cap')} hint={t('settings.volume.capHint')}>
           <NumberInput
-            value={toGB(cfg.volumeCap)}
+            value={inGB(cfg.volumeCap)}
             unit="GB"
             min={0}
             step={STEP_GB}

@@ -1813,7 +1813,7 @@ export const COLUMNS: ColumnDef[] = [
     // their cells show, and the rest goes to the name. The measurements are in
     // check-column-widths.mjs.
     width: 80,
-    minWidth: 72,
+    minWidth: 74,
     align: 'end',
     numeric: true,
     hideable: true,
@@ -1864,7 +1864,7 @@ export const COLUMNS: ColumnDef[] = [
     id: 'speed',
     labelKey: 'columns.speed',
     width: 88,
-    minWidth: 76,
+    minWidth: 84,
     align: 'end',
     numeric: true,
     hideable: true,
@@ -2297,7 +2297,7 @@ const HEAD_PAD = 16;
 /**
  * useHeadWidths is the width each column's head needs to show its word whole
  * in the reader's language. A default width is one number for 42 languages,
- * sized for what the cells hold: the speed column's 88px carry "1000 MB/s",
+ * sized for what the cells hold: the speed column's 88px carry "1,024 MB/s",
  * and its German head, "Geschwindigkeit", needs 133. A default wide enough for
  * the longest head would take that room from the name in every language.
  * Empty until measured, and where nothing is laid out.

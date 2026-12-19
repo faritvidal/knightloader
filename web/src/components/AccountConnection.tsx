@@ -4,7 +4,7 @@
 // account has beside Test, Edit and Remove.
 import { useState, type ComponentProps, type ReactNode } from 'react';
 import type { TileMark } from '../lib/catalogs/catalog';
-import { fmtBytes, fmtClock, fmtDate, fmtDateFull, fmtGB, fmtTotal } from '../lib/format';
+import { GB, fmtBytes, fmtClock, fmtDate, fmtDateFull, fmtGB, fmtTotal } from '../lib/format';
 import { useT } from '../lib/i18n';
 import { IconPower } from '../lib/icons';
 import { ConnectionRow, type ConnectionAction } from './ConnectionRow';
@@ -207,7 +207,7 @@ function Allowance({ share, used, left, resetsAt }: { share: number; used: strin
 /** sized is a figure of an allowance in the unit its plan is sold in, or in
  *  the units every size uses where gigabytes would round it away. */
 function sized(n: number, limit: number): string {
-  return limit < 1e9 || n < 1e8 ? fmtTotal(n) : fmtGB(n);
+  return limit < GB || n < GB / 10 ? fmtTotal(n) : fmtGB(n);
 }
 
 /** trafficCaption is what is left of the total, in the app's translated
@@ -215,7 +215,7 @@ function sized(n: number, limit: number): string {
  *  gigabyte, or a remainder of a few megabytes, uses fmtTotal so it does not
  *  collapse to "< 0.1 GB". */
 function trafficCaption(left: number, limit: number, t: Translate): string {
-  return t('accounts.trafficLeftOf', { left: sized(left, limit), total: limit < 1e9 ? fmtBytes(limit) : fmtGB(limit) });
+  return t('accounts.trafficLeftOf', { left: sized(left, limit), total: limit < GB ? fmtBytes(limit) : fmtGB(limit) });
 }
 
 /** fmtReset is the clock time the allowance comes back, in the app's locale,

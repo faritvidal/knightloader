@@ -101,7 +101,7 @@ const (
 	// MaxArticle bounds one article's body in memory. Posted articles run to a
 	// few MB, and a server sending far more would otherwise fill the memory,
 	// once per connection.
-	MaxArticle = 16_000_000
+	MaxArticle = 16 << 20
 	// maxLine bounds a status line, which RFC 3977 keeps to 512 bytes.
 	maxLine = 4 << 10
 )
@@ -282,7 +282,7 @@ func (c *conn) body(ctx context.Context, id string, cp Copier) ([]byte, error) {
 	}
 	// The rest stays unread, so the connection is closed with this error.
 	if b.Len() > MaxArticle {
-		return nil, fmt.Errorf("%w: article %s is larger than %d MB", yenc.ErrFormat, id, MaxArticle/1_000_000)
+		return nil, fmt.Errorf("%w: article %s is larger than %d MB", yenc.ErrFormat, id, MaxArticle>>20)
 	}
 	return b.Bytes(), nil
 }

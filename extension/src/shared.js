@@ -368,7 +368,7 @@ function statusLine(s) {
   // download appears.
   parts.push(`${c.files ?? 0} ${tn('instance.files', c.files ?? 0)}`);
   if ((c.remaining ?? 0) > 0) parts.push(`${fmtBytes(c.remaining)} ${t('instance.left')}`);
-  if ((c.speed ?? 0) > 0) parts.push(`${fmtBytes(c.speed)}/s`);
+  if ((c.speed ?? 0) > 0) parts.push(fmtBytes(c.speed, true));
   return parts.join(' · ');
 }
 
@@ -388,17 +388,25 @@ function livePulse(el) {
   if (period > 0) el.style.animationDelay = `-${Math.round(performance.now() % period)}ms`;
 }
 
-/** Decimal units, as the web UI's fmtBytes. */
-function fmtBytes(n) {
-  if (!Number.isFinite(n) || n <= 0) return '0 B';
-  const units = ['B', 'kB', 'MB', 'GB', 'TB'];
-  let i = 0;
-  let v = n;
-  while (v >= 1000 && i < units.length - 1) {
-    v /= 1000;
-    i++;
+const SIZE_UNITS = ['byte', 'kilobyte', 'megabyte', 'gigabyte', 'terabyte'];
+
+/**
+ * A size, or with perSecond a speed, as GlimStone's formatFileSize writes it
+ * and the web UI shows it: steps of 1024 in the extension's language.
+ */
+function fmtBytes(n, perSecond = false) {
+  let unit = 0;
+  let value = Number.isFinite(n) && n > 0 ? n : 0;
+  while (value >= 1024 && unit < SIZE_UNITS.length - 1) {
+    value /= 1024;
+    unit++;
   }
-  return `${v >= 100 || i === 0 ? Math.round(v) : v.toFixed(1)} ${units[i]}`;
+  return new Intl.NumberFormat(currentLanguage(), {
+    style: 'unit',
+    unit: perSecond ? `${SIZE_UNITS[unit]}-per-second` : SIZE_UNITS[unit],
+    unitDisplay: 'short',
+    maximumFractionDigits: unit === 0 || value >= 100 ? 0 : 1,
+  }).format(value);
 }
 
 /**
