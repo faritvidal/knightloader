@@ -71,38 +71,41 @@ async function open(cfg: Partial<Settings>) {
 }
 
 const card = () => host.querySelector('[data-glim="AutoBackupCard"]');
-const rowOf = (label: string) =>
-  [...host.querySelectorAll<HTMLElement>('.glim-field-row')].find((r) => r.textContent?.includes(label));
+const field = (label: string) => host.querySelector<HTMLInputElement>(`input[aria-label="${label}"]`);
+const guard = () => host.querySelector<HTMLElement>('.glim-backup-guard');
 const downloads = () =>
   [...host.querySelectorAll('a')].filter((a) => a.textContent === en['settings.diagnostics.fileDownload']);
 
 describe('the automatic backups card', () => {
-  it("is GlimStone's card, which keeps only the latest backup and the files while the switch is off", async () => {
-    await open({ backupAuto: false });
+  it("is GlimStone's card, which keeps only the status and the files while the switch is off", async () => {
+    await open({ backupAuto: false, backupKeep: 7 });
     expect(card()).not.toBeNull();
-    expect(rowOf(en['settings.autoBackup.interval'])).toBeUndefined();
-    expect(rowOf('Latest backup')).toBeDefined();
+    expect(field(en['settings.autoBackup.interval'])).toBeNull();
+    expect(host.querySelector('.glim-backup-line')!.textContent).toMatch(/^Backed up /);
+    expect(host.querySelectorAll('.glim-backup-slot[data-slot="kept"]')).toHaveLength(1);
     expect(downloads()).toHaveLength(1);
   });
 
   it('asks for the days, the count and the folder, with no time of day, and says the app key locks the files', async () => {
     await open({ backupAuto: true, backupIntervalDays: 3, backupKeep: 5, backupDir: '' });
-    expect(rowOf(en['settings.autoBackup.interval'])!.querySelector('input')!.value).toBe('3');
-    expect(rowOf(en['settings.autoBackup.keep'])!.querySelector('input')!.value).toBe('5');
-    expect(rowOf(en['settings.autoBackup.where'])!.querySelector('input')!.placeholder).toBe('/data/backups');
-    expect(rowOf('Time of day')).toBeUndefined();
-    expect(rowOf('Backup password')!.textContent).toContain('Locked by KnightLoader');
+    expect(field(en['settings.autoBackup.interval'])!.value).toBe('3');
+    expect(field(en['settings.autoBackup.keep'])!.value).toBe('5');
+    expect(field(en['settings.autoBackup.where'])!.placeholder).toBe('/data/backups');
+    expect(host.querySelectorAll('.glim-backup-tile')).toHaveLength(2);
+    expect(guard()!.classList.contains('glim-backup-guard--warn')).toBe(false);
+    expect(guard()!.textContent).toContain('Locked by KnightLoader');
   });
 
-  it('says the files are not locked on an install without an app key', async () => {
+  it('warns that the files are not locked on an install without an app key', async () => {
     keyed = false;
     await open({ backupAuto: true });
-    expect(rowOf('Backup password')!.textContent).toContain(en['settings.autoBackup.unsealed']);
+    expect(guard()!.classList.contains('glim-backup-guard--warn')).toBe(true);
+    expect(guard()!.textContent).toContain(en['settings.autoBackup.unsealed']);
   });
 
   it('stores the switch and the days in the settings draft', async () => {
     await open({ backupAuto: true, backupIntervalDays: 1, backupKeep: 7, backupDir: '' });
-    const days = rowOf(en['settings.autoBackup.interval'])!.querySelector('input')!;
+    const days = field(en['settings.autoBackup.interval'])!;
     await act(async () => {
       const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
       set.call(days, '4');

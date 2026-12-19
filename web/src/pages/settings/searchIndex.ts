@@ -304,15 +304,14 @@ export const SETTINGS_INDEX: Record<string, SettingsCard[]> = {
       // file is chosen.
     },
     // GlimStone's automatic backups card, worded in its own texts but for its
-    // title, hint and the rows below.
+    // title, hint and the fields below. Its tiles show GlimStone's short names
+    // and carry these as their fields' names, with no caption to jump to.
     {
       title: 'settings.autoBackup.title',
       hint: 'settings.autoBackup.titleHint',
-      rows: [
-        { key: 'settings.autoBackup.interval', hint: 'settings.autoBackup.intervalHint' },
-        { key: 'settings.autoBackup.keep', hint: 'settings.autoBackup.keepHint' },
-        { key: 'settings.autoBackup.where', hint: 'settings.autoBackup.whereHint' },
-      ],
+      rows: [],
+      also: ['settings.autoBackup.interval', 'settings.autoBackup.keep', 'settings.autoBackup.where'],
+      body: ['settings.autoBackup.intervalHint', 'settings.autoBackup.keepHint', 'settings.autoBackup.whereHint'],
     },
     {
       title: 'settings.jdimport.cardTitle',
