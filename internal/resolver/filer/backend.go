@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/junkerderprovinz/knightloader/internal/bytesize"
 	"github.com/junkerderprovinz/knightloader/internal/core"
 	"github.com/junkerderprovinz/knightloader/internal/ownlogin"
 )
@@ -73,7 +74,7 @@ func (b *Backend) unlock(ctx context.Context, taskID, link string, _ func(time.D
 	}
 	if s.Account.TrafficMax > 0 && f.Size > s.Account.TrafficLeft {
 		return "", 0, fmt.Errorf("%w for this file, which is %s while %s are left", ErrTraffic,
-			ownlogin.SizeText(f.Size), ownlogin.SizeText(s.Account.TrafficLeft))
+			bytesize.Text(f.Size), bytesize.Text(s.Account.TrafficLeft))
 	}
 	direct, err := b.client.Link(ctx, s.User, s.Password, id)
 	if errors.Is(err, ErrTraffic) {

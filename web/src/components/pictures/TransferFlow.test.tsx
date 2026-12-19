@@ -13,8 +13,8 @@ import { TransferFlow } from './TransferFlow';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-const MB = 1_000_000;
-const GB = 1000 * MB;
+const MB = 1024 ** 2;
+const GB = 1024 * MB;
 
 let root: Root;
 let host: HTMLDivElement;
@@ -156,7 +156,7 @@ describe('the line from the hoster to the disk', () => {
     );
     const words = wide().getAttribute('aria-label')!.replace(/[⁦-⁩]/g, '');
     expect(words).toBe(
-      'From hoster to disk: files.example over Direct into downloads: 2.0 MB/s; Peers into downloads: Standing still',
+      'From hoster to disk: files.example over Direct into downloads: 2 MB/s; Peers into downloads: Standing still',
     );
   });
 

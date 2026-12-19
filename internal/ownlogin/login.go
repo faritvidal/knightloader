@@ -8,7 +8,6 @@ package ownlogin
 import (
 	"context"
 	"errors"
-	"fmt"
 	"sync"
 	"time"
 
@@ -393,18 +392,4 @@ func (l *Login) Bench(d time.Duration) {
 	if l.Checked != nil {
 		l.Checked()
 	}
-}
-
-// SizeText writes a size in binary units, as the hosters do.
-func SizeText(n int64) string {
-	const unit = 1024
-	if n < unit {
-		return fmt.Sprintf("%d B", n)
-	}
-	v, i := float64(n)/unit, 0
-	for v >= unit && i < 3 {
-		v /= unit
-		i++
-	}
-	return fmt.Sprintf("%.1f %cB", v, "KMGT"[i])
 }

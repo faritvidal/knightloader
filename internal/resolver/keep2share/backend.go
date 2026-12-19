@@ -9,6 +9,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/junkerderprovinz/knightloader/internal/bytesize"
 	"github.com/junkerderprovinz/knightloader/internal/core"
 	"github.com/junkerderprovinz/knightloader/internal/hoster"
 	"github.com/junkerderprovinz/knightloader/internal/ownlogin"
@@ -287,7 +288,7 @@ func (b *Backend) fileTooBig(ctx context.Context, token string, size int64, traf
 		return nil
 	}
 	return &ownlogin.PauseError{Wait: wait, Msg: fmt.Sprintf("%s: the file (%s) does not fit in the %s of traffic left today, so it waits while smaller files go on",
-		b.host.Name, ownlogin.SizeText(size), ownlogin.SizeText(acct.TrafficLeft))}
+		b.host.Name, bytesize.Text(size), bytesize.Text(acct.TrafficLeft))}
 }
 
 // reason is the cause a failed download is reported with.

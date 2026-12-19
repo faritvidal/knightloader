@@ -266,12 +266,23 @@ function videoPickTotal(sel, offer) {
   return bytes ? { bytes, atLeast } : undefined;
 }
 
-/** A size in bytes as the menu shows it, in megabytes or from a thousand on
- *  in gigabytes, with a decimal below ten. */
+const VIDEO_SIZE_UNITS = ['byte', 'kilobyte', 'megabyte', 'gigabyte', 'terabyte'];
+
+/** A size in bytes as the menu shows it: GlimStone's formatFileSize, in steps
+ *  of 1024, since video.js is injected without shared.js. */
 function videoSize(bytes, lang) {
-  const mb = Math.max(bytes / 1e6, 0.1);
-  const [n, unit] = mb >= 1000 ? [mb / 1000, 'gigabyte'] : [mb, 'megabyte'];
-  return new Intl.NumberFormat(lang, { style: 'unit', unit, unitDisplay: 'short', maximumFractionDigits: n < 10 ? 1 : 0 }).format(n);
+  let unit = 0;
+  let value = bytes;
+  while (value >= 1024 && unit < VIDEO_SIZE_UNITS.length - 1) {
+    value /= 1024;
+    unit++;
+  }
+  return new Intl.NumberFormat(lang, {
+    style: 'unit',
+    unit: VIDEO_SIZE_UNITS[unit],
+    unitDisplay: 'short',
+    maximumFractionDigits: unit === 0 || value >= 100 ? 0 : 1,
+  }).format(value);
 }
 
 /** Whether a video offers a part. One the instance could not say about

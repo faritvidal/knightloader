@@ -24,6 +24,7 @@ import (
 	"time"
 
 	"github.com/junkerderprovinz/knightloader/internal/accounts"
+	"github.com/junkerderprovinz/knightloader/internal/bytesize"
 	"github.com/junkerderprovinz/knightloader/internal/core"
 	"github.com/junkerderprovinz/knightloader/internal/hostalias"
 	"github.com/junkerderprovinz/knightloader/internal/hoster"
@@ -1230,7 +1231,7 @@ func fmtTrafficLeft(t TrafficState) string {
 		if remaining < 0 {
 			remaining = 0
 		}
-		return fmtBytes(remaining)
+		return bytesize.Text(remaining)
 	}
 	// Services that meter in percent show what is left, rounded down so 99.6%
 	// spent reads "0 %".
@@ -1242,25 +1243,6 @@ func fmtTrafficLeft(t TrafficState) string {
 		return fmt.Sprintf("%d %%", int(left))
 	}
 	return ""
-}
-
-// fmtBytes matches web/src/lib/format.ts's fmtBytes (decimal units, one
-// decimal below 10), so byte figures read the same wherever they are formatted.
-func fmtBytes(n int64) string {
-	if n <= 0 {
-		return "0 B"
-	}
-	units := [...]string{"B", "kB", "MB", "GB", "TB"}
-	v := float64(n)
-	i := 0
-	for v >= 1000 && i < len(units)-1 {
-		v /= 1000
-		i++
-	}
-	if v < 10 && i > 0 {
-		return fmt.Sprintf("%.1f %s", v, units[i])
-	}
-	return fmt.Sprintf("%.0f %s", v, units[i])
 }
 
 // accountHealthInterval is how often the ticker rereads every enabled

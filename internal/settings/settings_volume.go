@@ -33,12 +33,12 @@ const (
 	VolumeCapThrottle = "throttle"
 )
 
-// maxVolumeCapBytes is a petabyte, a typo guard rather than a policy like
+// maxVolumeCapBytes is a pebibyte, a typo guard rather than a policy like
 // maxDiskBytes next door. A cap nothing could reach is the same as no cap, and
 // costs nobody anything; a cap of "500" typed into a box that stores a byte
 // count is reached by one download and pauses a queue with no explanation on
 // screen anybody would recognise.
-const maxVolumeCapBytes = 1_000_000_000_000_000
+const maxVolumeCapBytes = 1 << 50
 
 func sanitizeVolume(n Settings) Settings {
 	n.VolumeCap = clampVolumeBytes(n.VolumeCap)

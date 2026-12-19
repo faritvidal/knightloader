@@ -113,10 +113,10 @@ func TestLiveGuardStopsAtTheMinuteLimit(t *testing.T) {
 func TestLiveGuardStopsAtTheSizeLimit(t *testing.T) {
 	g := newLiveGuard(Live{Enabled: true, MaxMB: 100})
 	g.begin(time.Now())
-	if reason := g.exceeded(99_999_999); reason != "" {
+	if reason := g.exceeded(100<<20 - 1); reason != "" {
 		t.Errorf("stopped just short of 100 MB: %q", reason)
 	}
-	reason := g.exceeded(100_000_000)
+	reason := g.exceeded(100 << 20)
 	if !strings.Contains(reason, "100 MB") {
 		t.Errorf("reason = %q, want it to name the limit and the number", reason)
 	}

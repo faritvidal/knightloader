@@ -626,7 +626,7 @@ describe('every connected service as a connection row', () => {
     detail: 'ok',
     hosts: 0,
     tier: 'premium',
-    traffic: { used: 30e9, limit: 100e9, unlimited: false },
+    traffic: { used: 30 * 1024 ** 3, limit: 100 * 1024 ** 3, unlimited: false },
     ...extra,
   });
   const catalogue = [
@@ -705,7 +705,7 @@ describe('every connected service as a connection row', () => {
 
   it('says a hoster login’s plan and traffic and offers no test, which JD has none of', async () => {
     answers['/api/hosterauth/logins'] = [
-      { host: 'rapidgator.net', username: 'maria', status: 'active', enabled: true, tier: 'free', expiry: later, trafficLeft: 3e9, trafficMax: 10e9 },
+      { host: 'rapidgator.net', username: 'maria', status: 'active', enabled: true, tier: 'free', expiry: later, trafficLeft: 3 * 1024 ** 3, trafficMax: 10 * 1024 ** 3 },
     ];
     await act(async () => root.render(page));
     expect(status('rapidgator.net')).toMatch(/^Free · Runs until /);

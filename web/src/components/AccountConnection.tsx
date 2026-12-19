@@ -4,7 +4,7 @@
 // switch that every stored account has beside Test, Edit and Remove.
 import { useState, type ComponentProps, type ReactNode } from 'react';
 import type { TileMark } from '../lib/catalogs/catalog';
-import { fmtBytes, fmtClock, fmtDate, fmtDateFull, fmtGB, fmtTotal } from '../lib/format';
+import { GB, fmtBytes, fmtClock, fmtDate, fmtDateFull, fmtGB, fmtTotal } from '../lib/format';
 import { useT } from '../lib/i18n';
 import { IconPower } from '../lib/icons';
 import { ConnectionRow, type ConnectionAction } from './ConnectionRow';
@@ -159,8 +159,8 @@ function Allowance({ percent, words }: { percent: number; words: string }) {
  *  gigabyte, or a remainder of a few megabytes, uses fmtTotal so it does not
  *  collapse to "< 0.1 GB". */
 function trafficCaption(left: number, limit: number, t: Translate): string {
-  if (limit < 1e9) return t('accounts.trafficLeftOf', { left: fmtTotal(left), total: fmtBytes(limit) });
-  const remain = left < 1e8 ? fmtTotal(left) : fmtGB(left);
+  if (limit < GB) return t('accounts.trafficLeftOf', { left: fmtTotal(left), total: fmtBytes(limit) });
+  const remain = left < GB / 10 ? fmtTotal(left) : fmtGB(left);
   return t('accounts.trafficLeftOf', { left: remain, total: fmtGB(limit) });
 }
 
