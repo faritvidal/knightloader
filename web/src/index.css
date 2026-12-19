@@ -3911,10 +3911,11 @@ div:has(> .kl-net-wide) {
   .glim-connection-mark--wordmark { width: calc(100% - 0.75rem); }
   .glim-connection-main { padding-inline: 0.75rem; }
 }
-/* A choice tile (GlimStone's .glim-choice): one of a few large ways forward,
-   such as the kinds of account to add. Under the pointer or the keyboard its
-   surface takes a wash of the accent, and its picture rises a little, so the
-   way about to be taken is plain before the click. */
+
+/* A choice tile: one of a few large ways forward, such as a first start's
+   "this computer alone" and "connect to my server". Under the pointer or the
+   keyboard its surface takes a wash of the accent, so the way about to be
+   taken is plain before the click. */
 .glim-choice {
   --choice-wash: 14%;
   display: grid;
@@ -3933,6 +3934,33 @@ div:has(> .kl-net-wide) {
 .glim-choice:is(:hover, :focus-visible):not(:disabled) {
   background-color: color-mix(in oklab, var(--accent) var(--choice-wash), var(--stone-surface2));
 }
+.glim-choice:disabled {
+  background-color: light-dark(rgb(0 0 0 / 0.05), rgb(255 255 255 / 0.06));
+  color: color-mix(in oklab, var(--stone-text) 38%, transparent);
+  cursor: not-allowed;
+}
+/* The glyph rests in the accent's ink on a chip and fills with the accent as the
+   tile lights. A picture (.glim-choice-art) takes the chip's place and rises
+   a little instead, so the tile under the pointer is the one about to be
+   taken. */
+.glim-choice-glyph {
+  display: grid;
+  place-items: center;
+  width: 3rem;
+  height: 3rem;
+  border-radius: var(--radius-control);
+  background-color: var(--stone-surface);
+  color: var(--accent-glyph);
+  transition: background-color var(--motion-control-dur) var(--motion-ease), color var(--motion-control-dur) var(--motion-ease);
+}
+.glim-choice-glyph > svg {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+.glim-choice:is(:hover, :focus-visible):not(:disabled) .glim-choice-glyph {
+  background-color: var(--accent);
+  color: var(--accent-contrast);
+}
 .glim-choice-art {
   display: flex;
   width: 4.5rem;
@@ -3944,6 +3972,11 @@ div:has(> .kl-net-wide) {
   overflow: visible;
 }
 .glim-choice:is(:hover, :focus-visible):not(:disabled) .glim-choice-art { translate: 0 -2px; }
+.glim-choice:disabled .glim-choice-art { opacity: 0.45; }
+.glim-choice:disabled .glim-choice-glyph {
+  background-color: light-dark(rgb(0 0 0 / 0.05), rgb(255 255 255 / 0.06));
+  color: inherit;
+}
 .glim-choice-title {
   display: block;
   font-size: var(--text-title);
@@ -3956,6 +3989,20 @@ div:has(> .kl-net-wide) {
   font-size: var(--text-subline);
   line-height: 1.375;
   color: var(--stone-text-sub);
+}
+.glim-choice:disabled .glim-choice-sub { color: inherit; }
+/* Several ways to add one thing, such as a storage target, stand as stacked
+   tiles side by side: the picture over the words, as many to a line as fit. */
+.glim-choice--stacked {
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  justify-items: start;
+  gap: var(--space-8);
+}
+.glim-choice-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: var(--space-6);
 }
 
 /* A contrast theme forces the ground and the glyphs but not a mark's inline
@@ -9264,6 +9311,445 @@ a.glim-version-license {
   @media (forced-colors: active) {
     :is(.glim-status-summary-mark, .glim-status-summary-count) { border: 1px solid CanvasText; }
   }
+
+  /* The tiles look (StatusSummary with tiles): one card, the sentence on the
+     left and on the right a large tile for each count that wants something,
+     leading to where it is taken care of. Below a wide window the tiles stand
+     under the sentence across the card's width. The tiles already count, so the head
+     carries no ring or meter of its own beside the mark. */
+  .glim-status-summary--tiles {
+    padding: var(--space-9);
+  }
+  @media (min-width: 40rem) {
+    .glim-status-summary--tiles { padding: var(--space-10); }
+  }
+  .glim-status-summary-body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-9);
+  }
+  .glim-status-summary-body > .glim-status-summary-line {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  .glim-status-summary-tiles {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+    gap: var(--space-6);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  @media (min-width: 64rem) {
+    .glim-status-summary-body {
+      flex-direction: row;
+      align-items: center;
+      gap: var(--space-12);
+    }
+    .glim-status-summary-tiles { display: flex; flex: none; }
+    .glim-status-summary-tiles .glim-status-tile { width: 10.5rem; }
+  }
+  .glim-status-tile {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-1);
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: var(--space-7) var(--space-8);
+    border: 0;
+    border-radius: var(--radius-control);
+    background-color: var(--status-neutral-bg);
+    color: var(--stone-text);
+    font: inherit;
+    text-align: start;
+  }
+  button.glim-status-tile {
+    cursor: pointer;
+    transition: background-color var(--motion-control-dur) var(--motion-ease);
+  }
+  .glim-status-tile-figure {
+    font-size: var(--text-status);
+    font-weight: var(--font-weight-strong);
+    line-height: 1.25;
+  }
+  .glim-status-tile-label {
+    font-size: var(--text-body);
+    font-weight: 600;
+    color: var(--stone-text);
+  }
+  .glim-status-tile-action {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin-top: var(--space-3);
+    font-size: var(--text-subline);
+    font-weight: 500;
+  }
+  .glim-status-tile-action > svg {
+    width: 0.75rem;
+    height: 0.75rem;
+  }
+  .glim-status-tile-action:dir(rtl) > svg { scale: -1 1; }
+  .glim-status-tile-note {
+    margin-top: var(--space-3);
+    font-size: var(--text-subline);
+    color: var(--stone-text-sub);
+  }
+  .glim-status-tile[data-tone="fail"] { background-color: var(--status-fail-bg); }
+  .glim-status-tile[data-tone="warn"] { background-color: var(--status-warn-bg); }
+  .glim-status-tile[data-tone="info"] { background-color: var(--status-info-bg); }
+  .glim-status-tile[data-tone="ok"] { background-color: var(--status-ok-bg); }
+  .glim-status-tile[data-tone="fail"] :is(.glim-status-tile-figure, .glim-status-tile-action) { color: var(--status-fail-text); }
+  .glim-status-tile[data-tone="warn"] :is(.glim-status-tile-figure, .glim-status-tile-action) { color: var(--status-warn-text); }
+  .glim-status-tile[data-tone="info"] :is(.glim-status-tile-figure, .glim-status-tile-action) { color: var(--status-info-text); }
+  .glim-status-tile[data-tone="ok"] :is(.glim-status-tile-figure, .glim-status-tile-action) { color: var(--status-ok-text); }
+  button.glim-status-tile[data-tone="fail"]:not(:disabled):hover { background-color: var(--status-fail-wash-hover); }
+  button.glim-status-tile[data-tone="warn"]:not(:disabled):hover { background-color: var(--status-warn-wash-hover); }
+  button.glim-status-tile[data-tone="info"]:not(:disabled):hover { background-color: color-mix(in srgb, var(--status-info-solid) 22%, transparent); }
+  button.glim-status-tile[data-tone="ok"]:not(:disabled):hover { background-color: var(--status-ok-wash-hover); }
+  button.glim-status-tile[data-tone="neutral"]:not(:disabled):hover { background-color: var(--hover); }
+  @media (forced-colors: active) {
+    .glim-status-tile { border: 1px solid CanvasText; }
+  }
+
+  /* Runs ("Runs" in the design language). The strip holds the last ten, a pill
+     each, oldest on the left in every language, and an item that has run less
+     often shows faint grey pills in front. It stands just before More in a
+     list row, and a phone leaves it out for the name's room. The pills keep
+     their colours under forced colours, since the colour is what they say. */
+  .glim-run-strip {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: var(--space-1);
+    direction: ltr;
+  }
+  .glim-run-pill {
+    flex: none;
+    width: 0.375rem;
+    height: 1.125rem;
+    border-radius: 2px;
+    background-color: color-mix(in srgb, var(--stone-text-muted) 16%, transparent);
+    forced-color-adjust: none;
+  }
+  .glim-run-pill[data-mark="ok"] { background-color: var(--status-ok-solid); }
+  .glim-run-pill[data-mark="fail"] { background-color: var(--status-fail-solid); }
+  .glim-run-pill[data-mark="warn"] { background-color: var(--status-warn-solid); }
+  .glim-run-pill[data-mark="stopped"] { background-color: var(--status-neutral-solid); }
+  .glim-list-row-runs {
+    display: flex;
+    margin-inline-end: var(--space-7);
+  }
+  @media (max-width: 39.99rem) {
+    .glim-list-row-runs { display: none; }
+  }
+  .glim-run-legend {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-9);
+    color: var(--stone-text-sub);
+    font-size: var(--text-meta);
+  }
+  .glim-run-legend-item {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+  }
+  .glim-run-legend-item > .glim-run-pill { height: 0.75rem; }
+  .glim-run-legend-order { margin-inline-start: auto; }
+
+  /* The band over a window of runs: a column a day, scaled against the busiest
+     one, the failures on top in red and the rest in the accent, so under
+     rainbow the card's own hue. Today stands in a frame of the accent. */
+  .glim-runs-band {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-8);
+    padding: var(--space-9);
+    border-radius: var(--radius-card);
+    background-color: var(--stone-surface2);
+  }
+  .glim-runs-band-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--space-4) var(--space-10);
+  }
+  .glim-runs-band-words {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+  }
+  .glim-runs-band-title {
+    color: var(--stone-text);
+    font-size: var(--text-body);
+    font-weight: 600;
+  }
+  .glim-runs-band-sub {
+    color: var(--stone-text-sub);
+    font-size: var(--text-subline);
+  }
+  .glim-runs-band-legend {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-8);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    color: var(--stone-text-sub);
+    font-size: var(--text-meta);
+  }
+  .glim-runs-band-legend > li {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+  }
+  .glim-runs-band-legend > li::before {
+    content: "";
+    width: 0.625rem;
+    height: 0.625rem;
+    border-radius: 3px;
+    background-color: var(--accent);
+    forced-color-adjust: none;
+  }
+  .glim-runs-band-legend > li[data-key="failed"]::before { background-color: var(--status-fail-solid); }
+  .glim-runs-band-legend > li[data-key="today"]::before {
+    box-sizing: border-box;
+    border: 1px solid var(--accent);
+    background-color: var(--accent-soft);
+  }
+  .glim-runs-band-plot {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+  }
+  .glim-runs-band-chart,
+  .glim-runs-band-dates {
+    display: flex;
+    gap: var(--space-3);
+  }
+  .glim-runs-band-chart { align-items: flex-end; }
+  .glim-runs-band-day {
+    display: flex;
+    flex: 1 1 0;
+    align-items: flex-end;
+    min-width: 4px;
+    height: 100%;
+  }
+  .glim-runs-band-day[data-today] {
+    box-sizing: border-box;
+    padding: 3px;
+    border: 1px solid var(--accent);
+    border-radius: 6px;
+    background-color: var(--accent-soft);
+  }
+  .glim-runs-band-bars {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    gap: 3px;
+    width: 100%;
+  }
+  .glim-runs-band-failed {
+    border-radius: 9999px;
+    background-color: var(--status-fail-solid);
+    forced-color-adjust: none;
+  }
+  .glim-runs-band-fine {
+    border-radius: 3px;
+    background-color: var(--accent);
+    forced-color-adjust: none;
+  }
+  .glim-runs-band-none {
+    height: 3px;
+    border-radius: 9999px;
+    background-color: var(--stone-surface3);
+  }
+  .glim-runs-band-dates {
+    color: var(--stone-text-sub);
+    font-size: var(--text-meta);
+  }
+  .glim-runs-band-date {
+    position: relative;
+    flex: 1 1 0;
+    min-width: 4px;
+    height: 1rem;
+  }
+  .glim-runs-band-label {
+    position: absolute;
+    top: 0;
+    white-space: nowrap;
+  }
+  .glim-runs-band-label[data-align="start"] { inset-inline-start: 0; }
+  .glim-runs-band-label[data-align="middle"] {
+    inset-inline-start: 50%;
+    translate: -50% 0;
+  }
+  .glim-runs-band-label[data-align="middle"]:dir(rtl) { translate: 50% 0; }
+  .glim-runs-band-label[data-align="end"] { inset-inline-end: 0; }
+  .glim-runs-band-label[data-today] {
+    color: var(--stone-text);
+    font-weight: 600;
+  }
+
+  /* The runs by day: a list a day under its name, each run one row with a dot
+     for how it went, and on a busy day one row that holds the quiet runs. On a
+     phone what a run did moves to a line of its own under the name. */
+  .glim-run-days {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-9);
+  }
+  .glim-run-day {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+  }
+  .glim-run-day-head {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-4);
+    margin: 0;
+    padding-inline: var(--space-2);
+    font-size: var(--text-subline);
+    font-weight: 400;
+  }
+  .glim-run-day-name {
+    color: var(--stone-text);
+    font-size: var(--text-body);
+    font-weight: 600;
+  }
+  .glim-run-day-date { color: var(--stone-text-sub); }
+  .glim-run-day-total {
+    margin-inline-start: auto;
+    color: var(--stone-text-sub);
+  }
+  .glim-run-day-list {
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    border-radius: var(--radius-card);
+    background-color: var(--stone-surface2);
+    list-style: none;
+  }
+  .glim-run-day-list > li + li { border-top: 1px solid var(--stone-border); }
+  :is(.glim-run-row, .glim-run-fold, .glim-run-day-empty) {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2) var(--space-8);
+    width: 100%;
+    min-height: 2.75rem;
+    margin: 0;
+    padding: var(--space-4) var(--space-8);
+    border: 0;
+    background: none;
+    color: var(--stone-text-sub);
+    font: inherit;
+    font-size: var(--text-subline);
+    text-align: start;
+  }
+  :is(.glim-run-row, .glim-run-fold) { cursor: pointer; }
+  :is(.glim-run-row, .glim-run-fold):hover { background-color: var(--hover); }
+  .glim-run-row { flex-wrap: wrap; row-gap: var(--space-1); }
+  .glim-run-day-empty {
+    gap: var(--space-6);
+    border-radius: var(--radius-card);
+    background-color: var(--stone-surface2);
+  }
+  .glim-run-fold { gap: var(--space-6); }
+  .glim-run-day-empty::before,
+  :is(.glim-run-row-dot, .glim-run-fold-dot) {
+    flex: none;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+  }
+  .glim-run-day-empty::before {
+    content: "";
+    box-sizing: border-box;
+    border: 1px solid var(--stone-text-muted);
+  }
+  .glim-run-fold-dot {
+    box-sizing: border-box;
+    border: 1px solid var(--status-ok-solid);
+  }
+  .glim-run-row-dot { background-color: var(--status-ok-solid); }
+  .glim-run-row-dot[data-state="running"] { background-color: var(--accent); }
+  .glim-run-row-dot[data-state="fail"] { background-color: var(--status-fail-solid); }
+  .glim-run-row-dot[data-state="warn"] { background-color: var(--status-warn-solid); }
+  .glim-run-row-dot[data-state="stopped"] { background-color: var(--status-neutral-solid); }
+  .glim-run-row-name {
+    flex: 1 1 0;
+    min-width: 0;
+    overflow: hidden;
+    color: var(--stone-text);
+    font-size: var(--text-body);
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .glim-run-row-summary {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-3);
+    order: 1;
+    flex-basis: 100%;
+    min-width: 0;
+    padding-inline-start: calc(7px + var(--space-8));
+  }
+  .glim-run-part { white-space: nowrap; }
+  .glim-run-part--warn {
+    color: var(--status-warn-text);
+    font-weight: 600;
+  }
+  .glim-run-row-failure {
+    color: var(--status-fail-text);
+    overflow-wrap: anywhere;
+  }
+  :is(.glim-run-row-took, .glim-run-row-time) {
+    flex: none;
+    text-align: end;
+    white-space: nowrap;
+  }
+  .glim-run-row-time {
+    color: var(--stone-text);
+    font-weight: 500;
+  }
+  .glim-run-fold-words {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  .glim-run-fold-toggle {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: var(--space-2);
+    color: var(--stone-text);
+  }
+  .glim-run-fold-toggle > svg {
+    width: 0.75rem;
+    height: 0.75rem;
+    transition: rotate var(--motion-control-dur) var(--motion-ease);
+  }
+  .glim-run-fold[aria-expanded="true"] .glim-run-fold-toggle > svg { rotate: 180deg; }
+  @media (min-width: 40rem) {
+    .glim-run-row {
+      display: grid;
+      grid-template-columns: auto minmax(6rem, 13rem) minmax(0, 1fr) 4rem 6rem;
+    }
+    .glim-run-row-summary {
+      order: 0;
+      padding-inline-start: 0;
+    }
+  }
 }
 
 /* GlimStone's colour rows (@glimstone/react's AccentChoice and ToneChoice) and
@@ -9980,6 +10466,113 @@ a.glim-version-license {
     margin: 0;
     font-size: var(--text-subline);
     color: var(--status-fail-text);
+  }
+  /* The two versions of a file in conflict (ConflictSides): side by side from
+     a tablet's width on, each with its values and its own Keep, the newer one
+     lit with the accent's soft tint. A value that differs from the other side
+     wears a mark of the accent, so the eye finds the difference first. Keeping
+     both stands centred under the two. */
+  .glim-conflict {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-8);
+    min-width: 0;
+  }
+  .glim-conflict-sides {
+    display: grid;
+    gap: var(--space-6);
+  }
+  @media (min-width: 40rem) {
+    .glim-conflict-sides { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  .glim-conflict-side {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: var(--space-8);
+    min-width: 0;
+    padding: var(--space-8);
+    border-radius: var(--radius-card);
+    background-color: var(--stone-surface2);
+  }
+  .glim-conflict-side--newer { background-color: var(--accent-soft); }
+  .glim-conflict-holds {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    min-width: 0;
+  }
+  .glim-conflict-head {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+  }
+  .glim-conflict-place-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-4);
+  }
+  .glim-conflict-place {
+    font-size: var(--text-body);
+    font-weight: 600;
+    color: var(--stone-text);
+    text-align: start;
+    overflow-wrap: anywhere;
+  }
+  .glim-conflict-values {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: var(--space-1) var(--space-6);
+    margin: 0;
+    font-size: var(--text-subline);
+  }
+  .glim-conflict-values dt { color: var(--stone-text-sub); }
+  .glim-conflict-values dd {
+    margin: 0;
+    color: var(--stone-text);
+  }
+  .glim-conflict-name {
+    font-family: ui-monospace, "Cascadia Code", Menlo, Consolas, monospace;
+    text-align: start;
+    overflow-wrap: anywhere;
+  }
+  .glim-conflict-differs {
+    padding-inline: var(--space-3);
+    border-radius: 4px;
+    background-color: color-mix(in srgb, var(--accent) 24%, transparent);
+    color: var(--stone-text);
+    font-weight: 600;
+  }
+  /* A disabled Keep sits in its bubble's wrapper, which takes the width too. */
+  .glim-conflict-keep,
+  .glim-conflict-side > .glim-tip-wrap { width: 100%; }
+  .glim-conflict-both {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-4);
+  }
+  .glim-conflict-trash {
+    font-size: var(--text-subline);
+    color: var(--stone-text-muted);
+    text-align: center;
+  }
+  /* A phone's half is narrow, and a long translation of Keep wraps rather
+     than lose its end to an ellipsis. */
+  :is(.glim-conflict-keep, .glim-conflict-both .glim-btn) {
+    --btn-pad-x: var(--space-5);
+    height: auto;
+    min-height: var(--btn-h);
+    min-width: 0;
+    max-width: 100%;
+    padding-block: var(--space-3);
+  }
+  :is(.glim-conflict-keep, .glim-conflict-both .glim-btn) .glim-btn-label {
+    white-space: normal;
+    overflow-wrap: break-word;
+    hyphens: auto;
+    text-align: start;
   }
   /* A path and its picker's button (PathField). */
   .glim-path {
