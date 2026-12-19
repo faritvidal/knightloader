@@ -28,12 +28,11 @@ import {
   type PhraseAnswer,
 } from '@glimstone/core';
 import { Button } from '@glimstone/react/Button';
-import { Fortress, FortressPairing } from '@glimstone/react/Fortress';
+import { Fortress, FortressPairing, FortressPhraseRow, FortressSwitchRow } from '@glimstone/react/Fortress';
 import { FortressStatusWindow } from '@glimstone/react/FortressStatusWindow';
 import { glyphFor } from '@glimstone/react/glyphs';
 import { PasswordField } from '@glimstone/react/PasswordField';
 import { Window } from '@glimstone/react/Window';
-import { FortressPhraseRow, FortressSwitchRow } from '../../../components/FortressRows';
 import { Card, SectionTitle, TextInput } from '../../../components/ui';
 import {
   ApiError,
