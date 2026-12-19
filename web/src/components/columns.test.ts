@@ -140,8 +140,8 @@ describe('resolveLayout', () => {
   });
 
   it('leaves a dragged column narrower than its head', () => {
-    const layout = resolveLayout('downloads', { order: [], hidden: [], widths: { speed: 80 }, v: 3 }, { speed: 133 });
-    expect(layout.widthOf('speed')).toBe(80);
+    const layout = resolveLayout('downloads', { order: [], hidden: [], widths: { speed: 86 }, v: 3 }, { speed: 133 });
+    expect(layout.widthOf('speed')).toBe(86);
   });
 });
 

@@ -10,7 +10,7 @@ import { ceilingOf, labelTops, limitMark, meterWindow, Plot, spanLabel, SpeedLeg
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-const MB = 1_000_000;
+const MB = 1024 ** 2;
 const MUTED = 'var(--stone-text-muted)';
 
 describe('spanLabel', () => {

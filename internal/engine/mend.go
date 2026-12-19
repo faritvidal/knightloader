@@ -34,6 +34,7 @@ import (
 	"github.com/GopeedLab/gopeed/pkg/download"
 	fhttp "github.com/GopeedLab/gopeed/pkg/protocol/http"
 	"github.com/GopeedLab/gopeed/pkg/util"
+	"github.com/junkerderprovinz/knightloader/internal/bytesize"
 	"github.com/junkerderprovinz/knightloader/internal/core"
 )
 
@@ -229,7 +230,7 @@ func (e *Engine) startMend(taskID string, t *download.Task, file string, gaps []
 	size := t.Meta.Res.Size
 	if len(gaps) == 0 {
 		e.emit(taskID, core.Update{Status: core.StatusError, File: file, Err: fmt.Sprintf(
-			"the download stopped short of its full %s, and the download library did not say which part is missing", mb(size))})
+			"the download stopped short of its full %s, and the download library did not say which part is missing", bytesize.Text(size))})
 		return
 	}
 	e.mu.Lock()
@@ -243,7 +244,7 @@ func (e *Engine) startMend(taskID string, t *download.Task, file string, gaps []
 		m.modified = *fs[0].Ctime
 	}
 	e.mends[taskID] = m
-	log.Printf("%s of %s never arrived (%d ranges); asking for it again (task %s)", mb(m.missing()), file, len(gaps), taskID)
+	log.Printf("%s of %s never arrived (%d ranges); asking for it again (task %s)", bytesize.Text(m.missing()), file, len(gaps), taskID)
 	e.runMendLocked(taskID, m)
 }
 
@@ -294,7 +295,7 @@ func (e *Engine) mendRun(ctx context.Context, taskID string, m *mend, ended chan
 			e.layouts.kept.forget(taskID)
 		}
 		e.emit(taskID, core.Update{Status: core.StatusError, File: m.file, Err: fmt.Sprintf(
-			"the server stopped sending part of the file: %s never arrived, and asking for it again failed: %v", mb(short), err)})
+			"the server stopped sending part of the file: %s never arrived, and asking for it again failed: %v", bytesize.Text(short), err)})
 	default:
 		if e.layouts.kept != nil {
 			e.layouts.kept.forget(taskID)
@@ -356,7 +357,7 @@ func (e *Engine) takeUpMend(j Job, s *start) bool {
 			m.failed = false
 			m.job, m.url = j, j.URL
 			e.jobs[j.TaskID] = j
-			log.Printf("%s of %s still missing; asking a fresh link for it (task %s)", mb(m.missing()), m.file, j.TaskID)
+			log.Printf("%s of %s still missing; asking a fresh link for it (task %s)", bytesize.Text(m.missing()), m.file, j.TaskID)
 			e.runMendLocked(j.TaskID, m)
 			return true
 		case !errors.As(err, &other):
@@ -479,13 +480,13 @@ func (e *Engine) fetch(ctx context.Context, client *http.Client, f *os.File, url
 			return fmt.Errorf("the server answered with a different part of the file (%s)", resp.Header.Get("Content-Range"))
 		}
 		if total >= 0 && total != m.size {
-			return otherFile(fmt.Sprintf("the file on the server is %s, not the %s this download began with", mb(total), mb(m.size)))
+			return otherFile(fmt.Sprintf("the file on the server is %s, not the %s this download began with", bytesize.Text(total), bytesize.Text(m.size)))
 		}
 	case resp.StatusCode == http.StatusOK && g.from == 0:
 		// An expired link can answer with a page of its own, so another
 		// length here does not settle that the file changed.
 		if resp.ContentLength >= 0 && resp.ContentLength != m.size {
-			return fmt.Errorf("the server answered with %s, not the %s this download began with", mb(resp.ContentLength), mb(m.size))
+			return fmt.Errorf("the server answered with %s, not the %s this download began with", bytesize.Text(resp.ContentLength), bytesize.Text(m.size))
 		}
 	case resp.StatusCode == http.StatusOK:
 		return errors.New("the server can only send the whole file")
@@ -533,7 +534,7 @@ func (e *Engine) fetch(ctx context.Context, client *http.Client, f *os.File, url
 		}
 	}
 	if off <= g.to {
-		return fmt.Errorf("the server's answer ended %s early", mb(g.to-off+1))
+		return fmt.Errorf("the server's answer ended %s early", bytesize.Text(g.to-off+1))
 	}
 	return nil
 }
@@ -686,9 +687,4 @@ func (e *Engine) dropMend(taskID string) {
 	if m != nil {
 		<-m.ended
 	}
-}
-
-// mb is n in megabytes for a sentence.
-func mb(n int64) string {
-	return fmt.Sprintf("%.1f MB", float64(n)/1e6)
 }

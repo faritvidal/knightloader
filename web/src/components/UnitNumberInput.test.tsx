@@ -8,8 +8,8 @@ import { UnitNumberInput, type FieldUnit } from './ui';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-const KB = 1000;
-const MB = 1000 * KB;
+const KB = 1024;
+const MB = 1024 * KB;
 
 let root: Root;
 let host: HTMLDivElement;
@@ -67,19 +67,19 @@ describe('UnitNumberInput', () => {
     expect(latest()).toBe(1337 * KB);
 
     press('Enter');
-    expect(shown()).toBe('1.34 MB/s');
+    expect(shown()).toBe('1.31 MB/s');
     expect(latest()).toBe(1337 * KB);
   });
 
   it('crosses the unit boundary when stepped either way', () => {
-    act(() => root.render(<Limit start={750 * KB} />));
+    act(() => root.render(<Limit start={768 * KB} />));
     press('ArrowUp');
     expect(shown()).toBe('1 MB/s');
     expect(latest()).toBe(MB);
 
     press('ArrowDown');
-    expect(shown()).toBe('750 kB/s');
-    expect(latest()).toBe(750 * KB);
+    expect(shown()).toBe('768 kB/s');
+    expect(latest()).toBe(768 * KB);
   });
 
   it('steps a typed value to the next whole step of its unit', () => {
@@ -122,21 +122,21 @@ describe('UnitNumberInput', () => {
     type('1.5 MB');
     expect(latest()).toBe(1.5 * MB);
     type('3 GB/s');
-    expect(latest()).toBe(3 * 1000 * MB);
+    expect(latest()).toBe(3 * 1024 * MB);
     type('640 KB/s');
     expect(latest()).toBe(640 * KB);
   });
 
-  it('takes a limit typed in MB/s as that many million bytes a second', () => {
+  it('takes a limit typed in MB/s as that many times 1024 kB a second', () => {
     act(() => root.render(<Limit start={0} />));
     type('30 MB/s');
-    expect(latest()).toBe(30_000_000);
+    expect(latest()).toBe(30 * 1024 ** 2);
     press('Enter');
     expect(field().value).toBe('30');
     expect(shown()).toBe('30 MB/s');
   });
 
-  it('reads a binary spelling as the decimal unit beside it', () => {
+  it('reads a binary spelling as the unit the field shows', () => {
     act(() => root.render(<Limit start={0} />));
     type('2 MiB/s');
     expect(latest()).toBe(2 * MB);

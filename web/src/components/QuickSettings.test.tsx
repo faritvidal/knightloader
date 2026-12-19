@@ -16,7 +16,7 @@ globalThis.ResizeObserver ??= class {
   disconnect() {}
 };
 
-const torrent = { seedRatioTarget: 1, seedDurationSeconds: 7200, uploadLimit: 250_000, port: 6881, dhtEnabled: false, pexEnabled: true };
+const torrent = { seedRatioTarget: 1, seedDurationSeconds: 7200, uploadLimit: 250 * 1024, port: 6881, dhtEnabled: false, pexEnabled: true };
 
 const settings = {
   speedLimit: 0,
@@ -125,7 +125,7 @@ describe('the upload limit in the quick settings', () => {
     await act(async () => {
       await new Promise((r) => setTimeout(r, 700));
     });
-    expect(patches).toEqual([{ torrent: { ...torrent, uploadLimit: 30_000_000 } }]);
+    expect(patches).toEqual([{ torrent: { ...torrent, uploadLimit: 30 * 1024 ** 2 } }]);
   });
 
   it('is left out while the torrent engine is switched off', async () => {

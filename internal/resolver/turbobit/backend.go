@@ -8,6 +8,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/junkerderprovinz/knightloader/internal/bytesize"
 	"github.com/junkerderprovinz/knightloader/internal/core"
 	"github.com/junkerderprovinz/knightloader/internal/hoster"
 	"github.com/junkerderprovinz/knightloader/internal/ownlogin"
@@ -149,7 +150,7 @@ func (b *Backend) unlock(ctx context.Context, taskID, link string, _ func(time.D
 		}
 		if s.Account.TrafficKnown && size > s.Account.TrafficLeft {
 			return "", 0, b.named(fmt.Errorf("%w for this file, which is %s while %s are left", ErrTraffic,
-				ownlogin.SizeText(size), ownlogin.SizeText(s.Account.TrafficLeft)))
+				bytesize.Text(size), bytesize.Text(s.Account.TrafficLeft)))
 		}
 		links := info.Links
 		if info.NeedCaptcha {

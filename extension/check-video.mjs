@@ -524,9 +524,24 @@ function loadBackground(chrome) {
   ]) {
     if (totalOf(sel) !== JSON.stringify(want)) fail(`the pick ${JSON.stringify(sel)} weighs ${totalOf(sel)} in all, want ${JSON.stringify(want)}`);
   }
-  for (const [bytes, lang, want] of [[412000000, 'en', '412 MB'], [3400000, 'en', '3.4 MB'], [1234000000, 'de', '1,2 GB'], [20000, 'en', '0.1 MB']]) {
+  // Both read a size as GlimStone's formatFileSize does, in steps of 1024: the
+  // menu here and the instance card through shared.js, which video.js is
+  // injected without.
+  const card = vm.createContext({ currentLanguage: () => 'en' });
+  vm.runInContext(read('src', 'shared.js'), card, { filename: 'shared.js' });
+  for (const [bytes, lang, want] of [
+    [412 * 1024 ** 2, 'en', '412 MB'],
+    [3.4 * 1024 ** 2, 'en', '3.4 MB'],
+    [1.2 * 1024 ** 3, 'de', '1,2 GB'],
+    [20000, 'en', '19.5 kB'],
+    [4e12, 'en', '3.6 TB'],
+    [512, 'en', '512 byte'],
+  ]) {
     const got = run(`videoSize(${bytes}, '${lang}')`).replace(/ /g, ' ');
     if (got !== want) fail(`${bytes} bytes read ${got} in ${lang}, want ${want}`);
+    vm.runInContext(`currentLanguage = () => '${lang}'`, card);
+    const shown = vm.runInContext(`fmtBytes(${bytes})`, card).replace(/ /g, ' ');
+    if (shown !== want) fail(`${bytes} bytes read ${shown} on the instance card in ${lang}, want ${want}`);
   }
 
   // The defaults start the menu as they are: Best stays Best, a quality the
@@ -1151,7 +1166,7 @@ const PAGE_LABELS = {
     known: true, videoConversions: [], qualities: ['1080p', '720p'], audio: true, videoTracks: ['1080p mp4 avc1', '1080p webm vp9', '720p mp4 avc1'],
     audioTracks: ['opus 160k', 'aac 128k'], audioLangs: [], subtitles: ['de'], autoCaptions: ['en-orig'], subtitleFormats: ['vtt'],
     thumbnail: { width: 1280, height: 720, ext: 'webp' }, description: false,
-    videoSizes: { best: 404000000, '1080p': 303000000, '720p': 90000000 }, audioSizes: { 'aac 128k': 3000000 },
+    videoSizes: { best: 404 * 1024 ** 2, '1080p': 303 * 1024 ** 2, '720p': 90 * 1024 ** 2 }, audioSizes: { 'aac 128k': 3 * 1024 ** 2 },
   });
   await settle();
   const listed = '[Video]|Quality|Best|404 MB|[1080p]|303 MB|720p|90 MB|Format|H.264|MP4|[VP9]|WebM|Audio|[Subtitles]|Language|[German]|English|auto|Format|[SRT]|converted|WebVTT|TTML|Thumbnail|Download|· 303 MB';
@@ -1690,7 +1705,7 @@ for (const converts of [true, false]) {
       return {
         known: true, qualities: ['1080p', '720p'], audio: true, videoTracks: ['1080p mp4 avc1', '720p mp4 avc1'], audioTracks: ['opus 160k'], audioLangs: [],
         subtitles: [], autoCaptions: [], subtitleFormats: [], thumbnail: null, description: false,
-        videoSizes: { '1080p': 9000000, '720p': 4000000 }, audioSizes: { best: 3000000 },
+        videoSizes: { '1080p': 9 * 1024 ** 2, '720p': 4 * 1024 ** 2 }, audioSizes: { best: 3 * 1024 ** 2 },
         videoConversions: converts ? ['mkv hevc'] : [],
       };
     }
@@ -1738,7 +1753,7 @@ for (const converts of [true, false]) {
     if (msg.type === 'knightloader-video-formats') {
       return {
         known: true, videoConversions: [], qualities: ['1080p', '720p'], audio: false, videoTracks: ['1080p60hdr mp4 avc1', '1080p60 mp4 avc1', '1080p mp4 avc1', '720p50 mp4 avc1'], audioTracks: [], audioLangs: [],
-        subtitles: [], autoCaptions: [], subtitleFormats: [], thumbnail: null, description: false, videoSizes: { '1080p60 mp4 avc1': 9000000 },
+        subtitles: [], autoCaptions: [], subtitleFormats: [], thumbnail: null, description: false, videoSizes: { '1080p60 mp4 avc1': 9 * 1024 ** 2 },
       };
     }
     return undefined;

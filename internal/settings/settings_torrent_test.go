@@ -82,8 +82,8 @@ func TestAnUploadLimitInKiBsLoadsAsTheSameSpeed(t *testing.T) {
 		want int64
 	}{
 		{`{"torrent":{"uploadLimitKiBs":512}}`, 512 * 1024},
-		{`{"torrent":{"uploadLimitKiBs":512,"uploadLimit":30000000}}`, 30_000_000},
-		{`{"torrent":{"uploadLimit":500000}}`, 500_000},
+		{`{"torrent":{"uploadLimitKiBs":512,"uploadLimit":30000000},"sizeUnit":1024}`, 30_000_000},
+		{`{"torrent":{"uploadLimit":500000},"sizeUnit":1024}`, 500_000},
 		{`{"torrent":{"uploadLimitKiBs":-3}}`, 0},
 	} {
 		dir := t.TempDir()

@@ -52,9 +52,10 @@ const wave = (t: Animated.Value, f: (angle: number) => number) =>
 
 /** EmptyPicture is the picture of one kind of empty card. */
 export function EmptyPicture({ kind }: { kind: EmptyKind }) {
-  const { c, accent, accentInk } = useAppearance();
+  const { c, accent, accentInk, dark, oled } = useAppearance();
   const { n } = useMotion();
-  const paint = useMemo(() => artPalette(c, accent, accentInk), [c, accent, accentInk]);
+  const look = dark ? (oled ? 'oled' : 'dark') : 'light';
+  const paint = useMemo(() => artPalette(c, accent, accentInk, look), [c, accent, accentInk, look]);
   const { pieces, plus, mote } = DRAWINGS[kind]();
 
   const moteRound = useRound(n.artIdle ? n.artDur * MOTE_ROUND : 0);

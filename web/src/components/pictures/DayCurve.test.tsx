@@ -24,7 +24,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const MB = 1_000_000;
+const MB = 1024 ** 2;
 // A Wednesday.
 const WED = 3;
 const noon = new Date(2026, 9, 7, 12, 0);

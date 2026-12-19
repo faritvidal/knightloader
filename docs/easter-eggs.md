@@ -161,16 +161,17 @@ page and the shell bar's quick settings both draw; `.kl-storm-curve` in
 
 **The number stays in the field while it is typed.** A field that does not show
 what was typed into it is a bug for one second before it is a joke, so the field
-moves to MB/s only once it lets go, and then reads 1.34 MB/s, the same limit.
+moves to MB/s only once it lets go, and then reads 1.31 MB/s, the same limit.
 The word stands to the *right* of the number, not under it: dropped into the
 field's own column it landed exactly where this page's hints and error lines
 live, and the joke read as a complaint about the value above it.
 
 **The unit is the trap.** `speedLimit` is bytes per second everywhere it travels,
 and the field that edits it shows kB/s or MB/s. The comparison is against
-`1337 * 1000`; against a bare `1337` it would be listening for 1337 B/s, which
-nobody would ever set and nobody would ever find. Typing 1.34 while the field
-shows MB/s comes close and misses, since that is 1340000 bytes.
+1337 of the field's kB/s, 1024 bytes each; against a bare `1337` it would be
+listening for 1337 B/s, which nobody would ever set and nobody would ever find.
+Typing 1.31 while the field shows MB/s comes close and misses, since that is
+1373635 bytes.
 
 **It scopes the level, it does not choose it.** `data-motion` on `<html>` keeps
 saying whatever the reader set, because the picker, the boot reader and the phone

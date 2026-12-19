@@ -172,23 +172,23 @@ export const actionLabel = (t: Translate, id: string) => named(t, 'settings.rule
 export const categoryLabel = (t: Translate, id: string) => named(t, 'settings.rules.category.', id);
 export const variableLabel = (t: Translate, id: string) => named(t, 'settings.rules.var.', id);
 
-// The engine takes plain bytes, so sizes like "700 MB" are parsed here.
-// Decimal like fmtBytes; a binary unit typed out, such as GiB, keeps its own
-// meaning.
+// The engine takes plain bytes, so sizes like "700 MB" are parsed here, in
+// steps of 1024 like fmtBytes. GiB and the other binary spellings name the
+// same units.
 const SIZE_UNITS: Record<string, number> = {
   '': 1,
   b: 1,
-  k: 1000,
-  kb: 1000,
+  k: 1024,
+  kb: 1024,
   kib: 1024,
-  m: 1000 ** 2,
-  mb: 1000 ** 2,
+  m: 1024 ** 2,
+  mb: 1024 ** 2,
   mib: 1024 ** 2,
-  g: 1000 ** 3,
-  gb: 1000 ** 3,
+  g: 1024 ** 3,
+  gb: 1024 ** 3,
   gib: 1024 ** 3,
-  t: 1000 ** 4,
-  tb: 1000 ** 4,
+  t: 1024 ** 4,
+  tb: 1024 ** 4,
   tib: 1024 ** 4,
 };
 
@@ -208,15 +208,16 @@ export function parseSize(text: string): number | null {
 }
 
 /**
- * formatSize renders a stored byte count in decimal units, so a size saved as
- * 10 GiB reads 10.74 GB. The stored value changes only once the box is edited.
+ * formatSize renders a stored byte count in the units parseSize reads, so a
+ * size saved as 10 000 000 000 bytes reads 9.31 GB. The stored value changes
+ * only once the box is edited.
  */
 export function formatSize(n: number | undefined): string {
   if (!n) return '';
   const units: [string, number][] = [
-    ['GB', 1000 ** 3],
-    ['MB', 1000 ** 2],
-    ['kB', 1000],
+    ['GB', 1024 ** 3],
+    ['MB', 1024 ** 2],
+    ['kB', 1024],
   ];
   for (const [label, factor] of units) {
     if (n >= factor) return `${Number((n / factor).toFixed(2))} ${label}`;
