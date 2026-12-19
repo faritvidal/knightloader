@@ -1,1 +1,1 @@
-Die oberen Leisten rutschen nicht mehr unter eine hohe Statusleiste, die Einstellungen lassen sich sichern und wiederherstellen, und die App folgt GlimStone 5.2.3.
+Die App packt jetzt ihren Koffer selbst: Die Einstellungen lassen sich sichern und auf einem neuen Handy wieder einspielen. Die obere Leiste versteckt sich nicht mehr unter hohen Statusleisten, und GlimStone 5.2.3 bringt einen frischen Anstrich.
