@@ -128,6 +128,16 @@ const EXCLUDED = new Map([
   ],
   ['settings.system.restoreKeyHint', 'its explanation, in the same window'],
   [
+    'settings.system.restorePasswordLabel',
+    'the password field in the same window, which opens only once a backup locked with a password is chosen',
+  ],
+  ['settings.system.restorePasswordHint', 'its explanation, in the same window'],
+  [
+    'settings.system.backupPassword',
+    'the password field in the window Download backup opens. The button that opens it is indexed',
+  ],
+  ['settings.system.backupPasswordAgain', 'the second field in the same window'],
+  [
     'auth.reset.repeat',
     'the second field of the password card, which stands only while a new password is typed. The card is indexed by its own title and the first field',
   ],

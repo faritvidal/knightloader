@@ -39,14 +39,14 @@ func writeArchive(w io.Writer) error {
 	return err
 }
 
-func TestAutoNamesSortByTimeAndSayTheyAreAutomatic(t *testing.T) {
+func TestAutoNamesSortByTimeAndSayWhatTheyHold(t *testing.T) {
 	early := AutoName(at(0), false)
 	late := AutoName(at(1), true)
-	if early != "knightloader-auto-20261001-030000.zip" {
+	if early != "knightloader-auto-20261001-030000-without-passwords.zip" {
 		t.Errorf("AutoName = %q", early)
 	}
-	if late != "knightloader-auto-20261002-030000.zip.sealed" {
-		t.Errorf("sealed AutoName = %q", late)
+	if late != "knightloader-auto-20261002-030000-locked.age" {
+		t.Errorf("locked AutoName = %q", late)
 	}
 	if !(early < late) {
 		t.Errorf("%q does not sort before %q", early, late)
@@ -56,12 +56,21 @@ func TestAutoNamesSortByTimeAndSayTheyAreAutomatic(t *testing.T) {
 	if got := AutoName(local, false); got != early {
 		t.Errorf("AutoName in another zone = %q, want %q", got, early)
 	}
+	if got := DownloadName(at(0), true); got != "knightloader-backup-20261001-030000-locked.age" {
+		t.Errorf("DownloadName = %q", got)
+	}
+	if got := DownloadName(at(0), false); got != "knightloader-backup-20261001-030000-without-passwords.zip" {
+		t.Errorf("DownloadName without a password = %q", got)
+	}
 }
 
 func TestParseAutoNameTakesOnlyWhatAutoNameMakes(t *testing.T) {
 	for _, name := range []string{
 		AutoName(at(0), false),
 		AutoName(at(0), true),
+		// The names of the versions before the password.
+		"knightloader-auto-20261001-030000.zip",
+		"knightloader-auto-20261001-030000.zip.sealed",
 	} {
 		got, ok := ParseAutoName(name)
 		if !ok || !got.Equal(at(0)) {
@@ -70,9 +79,12 @@ func TestParseAutoNameTakesOnlyWhatAutoNameMakes(t *testing.T) {
 	}
 	for _, name := range []string{
 		"knightloader-backup-20261001-030000.zip",
+		DownloadName(at(0), true),
 		"knightloader-auto-20261001-030000.zip.tmp",
 		".knightloader-auto-20261001-030000.zip.tmp",
 		"knightloader-auto-20261001-030000.tar",
+		"knightloader-auto-20261001-030000.age",
+		"knightloader-auto-20261001-030000-locked.zip",
 		"knightloader-auto-2026101-030000.zip",
 		"knightloader-auto-20261001-030000-copy.zip",
 		"knightloader-auto-../../etc/passwd.zip",

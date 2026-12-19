@@ -5,6 +5,7 @@ go 1.27.3
 toolchain go1.27.5
 
 require (
+	filippo.io/age v1.4.0
 	github.com/GopeedLab/gopeed v1.9.3
 	github.com/ProtonMail/go-crypto v1.5.2
 	github.com/atotto/clipboard v0.1.4
@@ -35,7 +36,6 @@ require (
 
 require (
 	dario.cat/mergo v1.0.1 // indirect
-	filippo.io/age v1.4.0 // indirect
 	filippo.io/edwards25519 v1.2.0 // indirect
 	filippo.io/hpke v0.4.0 // indirect
 	github.com/Arceliar/phony v0.0.0-20220903101357-530938a4b13d // indirect

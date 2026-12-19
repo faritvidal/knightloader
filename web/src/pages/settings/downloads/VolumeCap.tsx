@@ -1,7 +1,8 @@
-import { Card, NumberInput, SectionTitle, UnitNumberInput } from '../../../components/ui';
+import { Card, NumberInput, SectionTitle } from '../../../components/ui';
+import { RateInput } from '../../../components/RateInput';
 import { Tabs } from '../../../components/Tabs';
 import { VolumeUsageRow } from '../../../components/VolumeMeter';
-import { RATE_UNITS, fromGB, inGB } from '../../../lib/format';
+import { fromGB, inGB } from '../../../lib/format';
 import { useT, type TranslationKey } from '../../../lib/i18n';
 import type { VolumeCapAction } from '../../../lib/api';
 import { useDraft } from '../context';
@@ -72,10 +73,10 @@ export function VolumeCapCard({ hue }: { hue: number }) {
         <SettingRow control="short" label={t('settings.volume.throttle')} hint={t('settings.volume.throttleHint')}>
           {/* The speed limit's field. Its floor of 0 is what a fresh install
               stores. */}
-          <UnitNumberInput
+          <RateInput
             value={cfg.volumeCapThrottle}
-            units={RATE_UNITS}
             onValue={(volumeCapThrottle) => patch({ volumeCapThrottle })}
+            label={t('settings.volume.throttle')}
           />
         </SettingRow>
       )}

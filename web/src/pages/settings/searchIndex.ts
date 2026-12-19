@@ -294,23 +294,23 @@ export const SETTINGS_INDEX: Record<string, SettingsCard[]> = {
         'settings.system.lifecycleNoteContainer',
       ],
     },
-    {
-      title: 'settings.transfer.cardTitle',
-      hint: 'settings.transfer.cardHint',
-      rows: [],
-      // Buttons, with no anchor of their own.
-      also: ['settings.system.backupButton', 'settings.system.restoreButton'],
-      // The import preview's strings stay out: its dialog exists only once a
-      // file is chosen.
-    },
     // GlimStone's automatic backups card, worded in its own texts but for its
     // title, hint and the fields below. Its tiles show GlimStone's short names
-    // and carry these as their fields' names, with no caption to jump to.
+    // and carry these as their fields' names, with no caption to jump to, and
+    // Download backup and Upload backup stand at its end with no anchor of
+    // their own. The restore window's strings stay out: it opens only once a
+    // file is chosen.
     {
       title: 'settings.autoBackup.title',
       hint: 'settings.autoBackup.titleHint',
       rows: [],
-      also: ['settings.autoBackup.interval', 'settings.autoBackup.keep', 'settings.autoBackup.where'],
+      also: [
+        'settings.autoBackup.interval',
+        'settings.autoBackup.keep',
+        'settings.autoBackup.where',
+        'settings.system.backupButton',
+        'settings.system.restoreButton',
+      ],
       body: ['settings.autoBackup.intervalHint', 'settings.autoBackup.keepHint', 'settings.autoBackup.whereHint'],
     },
     {

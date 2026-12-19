@@ -20,7 +20,6 @@ import (
 	"github.com/junkerderprovinz/parleyport/kit/lan"
 	"github.com/junkerderprovinz/parleyport/kit/member"
 
-	"github.com/junkerderprovinz/knightloader/internal/appkey"
 	"github.com/junkerderprovinz/knightloader/internal/backup"
 	"github.com/junkerderprovinz/knightloader/internal/buildinfo"
 )
@@ -62,32 +61,6 @@ func TestTheFortressExportIsTheBackupARestoreAccepts(t *testing.T) {
 	}
 	if left, _ := filepath.Glob(filepath.Join(dir, backupSnapshotPrefix+"*")); len(left) != 0 {
 		t.Errorf("the export left %v in the data directory", left)
-	}
-}
-
-func TestWithAnAppKeyTheFortressExportIsSealed(t *testing.T) {
-	t.Parallel()
-	a, err := newApp(t.TempDir())
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { a.Close() })
-	key, err := appkey.Generate()
-	if err != nil {
-		t.Fatal(err)
-	}
-	a.AppKey = key
-
-	raw := readExport(t, a)
-	if _, err := backup.Unseal(raw, nil); err == nil {
-		t.Fatal("the export opens without the app key")
-	}
-	archive, err := backup.Unseal(raw, key)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := backup.Stage(t.TempDir(), archive, buildinfo.Version, nil); err != nil {
-		t.Errorf("a restore with the key refuses the export: %v", err)
 	}
 }
 

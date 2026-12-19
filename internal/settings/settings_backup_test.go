@@ -140,3 +140,14 @@ func TestABackupFolderWithDotDotIsCheckedWhereItLeads(t *testing.T) {
 		t.Errorf("the folder is stored as %q, want %q", got, empty)
 	}
 }
+
+// A file from before the switch keeps backing up the stored passwords wherever
+// a backup password locks them.
+func TestBackupsCarryTheStoredPasswordsUntilToldNotTo(t *testing.T) {
+	if !loadFrom(t, `{}`).BackupCredentials {
+		t.Error("a file that says nothing leaves the stored passwords out")
+	}
+	if loadFrom(t, `{"backupCredentials":false}`).BackupCredentials {
+		t.Error("backupCredentials false keeps the stored passwords in")
+	}
+}

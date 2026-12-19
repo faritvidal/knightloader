@@ -203,6 +203,19 @@ export function removeAllConnections(): Promise<void> {
   });
 }
 
+/** replaceConnections puts a restored list in place of every saved
+ *  connection, with its default and the instances kept off the list. */
+export function replaceConnections(list: ServerConnection[], defaultId: string | null, dismissed: string[]): Promise<void> {
+  return oneAtATime(async () => {
+    closeAllRelayClients();
+    await saveList(list);
+    await saveDismissed(dismissed);
+    await setActiveConnectionId(null);
+    if (defaultId && list.some((c) => c.id === defaultId)) await setDefaultConnectionId(defaultId);
+    else await SecureStore.deleteItemAsync(DEFAULT_KEY);
+  });
+}
+
 export async function getActiveConnectionId(): Promise<string | null> {
   return (await SecureStore.getItemAsync(ACTIVE_KEY)) || null;
 }

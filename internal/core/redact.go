@@ -177,6 +177,18 @@ func RedactText(s string) string {
 	})
 }
 
+// WithoutSignIn is s with the sign-in taken out of every address in it and
+// nothing else changed, so a tracker's passkey stays where it is.
+func WithoutSignIn(s string) string {
+	if !strings.Contains(s, "@") {
+		return s
+	}
+	return addressInText.ReplaceAllStringFunc(s, func(addr string) string {
+		bare := strings.TrimRight(addr, `"'()<>[]{},.;:!?`)
+		return userinfo.ReplaceAllString(bare, "$1") + addr[len(bare):]
+	})
+}
+
 func redactValues(m map[string]string) map[string]string {
 	if m == nil {
 		return nil

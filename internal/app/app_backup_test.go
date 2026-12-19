@@ -8,7 +8,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/junkerderprovinz/knightloader/internal/appkey"
 	"github.com/junkerderprovinz/knightloader/internal/backup"
 	"github.com/junkerderprovinz/knightloader/internal/buildinfo"
 	"github.com/junkerderprovinz/knightloader/internal/diskspace"
@@ -331,35 +330,6 @@ func TestAChosenFolderThatCannotBeMadeFailsTheRun(t *testing.T) {
 	}
 }
 
-func TestWithAnAppKeyTheAutomaticBackupIsSealed(t *testing.T) {
-	t.Parallel()
-	a := backupApp(t, t.TempDir(), 1, 7)
-	key, err := appkey.Generate()
-	if err != nil {
-		t.Fatal(err)
-	}
-	a.AppKey = key
-
-	st := sweepBackup(t, a)
-	if len(st.Files) != 1 || filepath.Ext(st.Files[0].Name) != backup.SealedExt {
-		t.Fatalf("with an app key the backup is %v", fileNames(st.Files))
-	}
-	raw, err := os.ReadFile(filepath.Join(st.Dir, st.Files[0].Name))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := backup.Unseal(raw, nil); err == nil {
-		t.Error("the sealed backup opens without the key")
-	}
-	archive, err := backup.Unseal(raw, key)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := backup.Stage(t.TempDir(), archive, buildinfo.Version, nil); err != nil {
-		t.Errorf("a restore with the key refuses the backup: %v", err)
-	}
-}
-
 // The snapshot holds the task passwords in the clear, so it is made in a
 // private folder of the data directory and gone once the backup is written,
 // and one a crash left behind goes at the next start.
@@ -375,7 +345,7 @@ func TestTheSnapshotNeverOutlivesTheBackup(t *testing.T) {
 		t.Errorf("the snapshot a crash left behind is still there: %v", err)
 	}
 
-	parts, err := a.PrepareBackup()
+	parts, err := a.PrepareBackup("")
 	if err != nil {
 		t.Fatal(err)
 	}

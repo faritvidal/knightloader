@@ -14,29 +14,40 @@ import { AutoBackupsCard } from './AutoBackups';
 let root: Root;
 let host: HTMLDivElement;
 let state: AutoBackupState;
-let keyed: boolean;
+let calls: { path: string; init?: RequestInit }[];
 let patch: ReturnType<typeof vi.fn>;
 
 const json = (body: unknown) => new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json' } });
 
 beforeEach(() => {
-  keyed = true;
+  calls = [];
   state = {
     dir: '/data/backups',
     defaultDir: '/data/backups',
-    files: [{ name: 'knightloader-auto-20261001-030000.zip.sealed', bytes: 2048, createdAt: '2026-10-01T03:00:00Z' }],
+    files: [{ name: 'knightloader-auto-20261001-030000-locked.age', bytes: 2048, createdAt: '2026-10-01T03:00:00Z' }],
     running: false,
     nextRunAt: null,
     last: null,
+    locked: false,
   };
   vi.stubGlobal(
     'fetch',
-    vi.fn((input: RequestInfo | URL) => {
+    vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
       const path = String(input);
-      if (path === '/api/system/access') return Promise.resolve(json({ appKey: keyed, behindProxy: false }));
+      calls.push({ path, init });
+      if (path === '/api/system/backup-password') {
+        state = { ...state, locked: JSON.parse(String(init?.body)).password !== '' };
+      }
+      if (path === '/api/system/backup') {
+        return Promise.resolve(
+          new Response('archive', { headers: { 'Content-Disposition': 'attachment; filename="knightloader-backup-locked.age"' } }),
+        );
+      }
       return Promise.resolve(json(state));
     }),
   );
+  URL.createObjectURL = () => 'blob:backup';
+  URL.revokeObjectURL = () => {};
   host = document.createElement('div');
   document.body.append(host);
   root = createRoot(host);
@@ -63,7 +74,7 @@ async function open(cfg: Partial<Settings>) {
     root.render(
       <I18nProvider>
         <SettingsProvider draft={draft} features={features}>
-          <AutoBackupsCard hue={0} />
+          <AutoBackupsCard hue={0} onShutdown={() => {}} />
         </SettingsProvider>
       </I18nProvider>,
     ),
@@ -73,6 +84,8 @@ async function open(cfg: Partial<Settings>) {
 const card = () => host.querySelector('[data-glim="AutoBackupCard"]');
 const field = (label: string) => host.querySelector<HTMLInputElement>(`input[aria-label="${label}"]`);
 const guard = () => host.querySelector<HTMLElement>('.glim-backup-guard');
+const button = (label: string) => [...host.querySelectorAll('button')].find((b) => b.textContent?.trim() === label);
+const carry = () => host.querySelector<HTMLElement>('.glim-backup-carry [role="switch"]');
 const downloads = () =>
   [...host.querySelectorAll('a')].filter((a) => a.textContent === en['settings.diagnostics.fileDownload']);
 
@@ -86,21 +99,35 @@ describe('the automatic backups card', () => {
     expect(downloads()).toHaveLength(1);
   });
 
-  it('asks for the days, the count and the folder, with no time of day, and says the app key locks the files', async () => {
+  it('asks for the days, the count, the folder and a backup password, with no time of day', async () => {
     await open({ backupAuto: true, backupIntervalDays: 3, backupKeep: 5, backupDir: '' });
     expect(field(en['settings.autoBackup.interval'])!.value).toBe('3');
     expect(field(en['settings.autoBackup.keep'])!.value).toBe('5');
     expect(field(en['settings.autoBackup.where'])!.placeholder).toBe('/data/backups');
     expect(host.querySelectorAll('.glim-backup-tile')).toHaveLength(2);
-    expect(guard()!.classList.contains('glim-backup-guard--warn')).toBe(false);
-    expect(guard()!.textContent).toContain('Locked by KnightLoader');
+    expect(guard()!.querySelector('input[type="password"]')).not.toBeNull();
   });
 
-  it('warns that the files are not locked on an install without an app key', async () => {
-    keyed = false;
+  it('sets the backup password and shows only that one is set', async () => {
     await open({ backupAuto: true });
-    expect(guard()!.classList.contains('glim-backup-guard--warn')).toBe(true);
-    expect(guard()!.textContent).toContain(en['settings.autoBackup.unsealed']);
+    const input = guard()!.querySelector<HTMLInputElement>('input[type="password"]')!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, 'a-backup-password');
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    const save = [...guard()!.querySelectorAll('button')].find((b) => !b.disabled && b.textContent?.trim())!;
+    await act(async () => save.click());
+
+    const sent = calls.find((c) => c.path === '/api/system/backup-password')!;
+    expect(sent.init?.method).toBe('PUT');
+    expect(JSON.parse(String(sent.init?.body))).toEqual({ password: 'a-backup-password' });
+    expect(guard()!.querySelector('input[type="password"]')).toBeNull();
+  });
+
+  it('says when a backup went without the stored passwords', async () => {
+    state = { ...state, locked: true, last: { at: '2026-10-02T03:00:00Z', file: 'x', secretsLeftOut: 'it does not open' } };
+    await open({ backupAuto: true });
+    expect(host.querySelector('.glim-backup-said')!.textContent).toContain('it does not open');
   });
 
   it('stores the switch and the days in the settings draft', async () => {
@@ -120,5 +147,41 @@ describe('the automatic backups card', () => {
     state = { ...state, last: { at: '2026-10-02T03:00:00Z', error: 'disk full' } };
     await open({ backupAuto: true });
     expect(host.querySelector('.glim-backup-said')!.textContent).toContain('disk full');
+  });
+
+  it('switches whether the backups carry the stored passwords', async () => {
+    state = { ...state, locked: true };
+    await open({ backupAuto: true, backupCredentials: true });
+    expect(carry()!.getAttribute('aria-checked')).toBe('true');
+    await act(async () => carry()!.click());
+    expect(patch).toHaveBeenLastCalledWith({ backupCredentials: false });
+  });
+
+  it('holds the credentials back until a backup password is set', async () => {
+    await open({ backupAuto: true, backupCredentials: true });
+    expect(carry()!.getAttribute('aria-checked')).toBe('false');
+  });
+
+  it('holds Download backup and Upload backup at its end', async () => {
+    await open({ backupAuto: false });
+    const more = host.querySelector('.glim-backup-more')!;
+    expect(more.textContent).toContain(en['settings.system.backupButton']);
+    expect(more.textContent).toContain(en['settings.system.restoreButton']);
+  });
+
+  it('downloads right away, locked with the backup password, once one is set', async () => {
+    state = { ...state, locked: true };
+    await open({ backupAuto: true });
+    await act(async () => button(en['settings.system.backupButton'])!.click());
+    const sent = calls.find((c) => c.path === '/api/system/backup')!;
+    expect(JSON.parse(String(sent.init?.body))).toEqual({ password: '' });
+    expect(host.ownerDocument.querySelector('[role="dialog"]')).toBeNull();
+  });
+
+  it('asks for a password of its own to download without a backup password', async () => {
+    await open({ backupAuto: true });
+    await act(async () => button(en['settings.system.backupButton'])!.click());
+    expect(calls.find((c) => c.path === '/api/system/backup')).toBeUndefined();
+    expect(host.ownerDocument.body.textContent).toContain(en['settings.system.backupPasswordHint']);
   });
 });

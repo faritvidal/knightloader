@@ -319,6 +319,10 @@ function Shell() {
                     // a property of one instance, and a gear inside one would
                     // suggest they were.
                     onOpenSettings={() => navigation.navigate('Settings')}
+                    onRestored={() => {
+                      setConn(null);
+                      refreshStandard();
+                    }}
                   />
                 )}
               </Stack.Screen>
@@ -437,6 +441,10 @@ function Shell() {
                     onBack={() => navigation.goBack()}
                     onOpenLanguagePicker={() => navigation.navigate('LanguagePicker')}
                     onOpenSubscriptions={(c) => navigation.navigate('Subscriptions', { conn: c })}
+                    onRestored={() => {
+                      setConn(null);
+                      refreshStandard();
+                    }}
                     onRemovedAllConnections={() => {
                       setConn(null);
                       setStandard(null);
