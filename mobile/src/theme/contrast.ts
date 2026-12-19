@@ -169,6 +169,12 @@ export function mixOklab(a: string, b: string, share = 0.5): string {
   return srgbOf([0, 1, 2].map((i) => x[i] * share + y[i] * (1 - share)) as Oklab);
 }
 
+/** deepen is `hex` with its OKLab lightness times `share` and its hue and chroma kept. */
+export function deepen(hex: string, share: number): string {
+  const [l, a, b] = oklabOf(hex);
+  return srgbOf([l * share, a, b]);
+}
+
 /** darkenTo is `hex` moved toward black in OKLab until its lightness is at most `lightness`. */
 export function darkenTo(hex: string, lightness: number): string {
   const [l, a, b] = oklabOf(hex);

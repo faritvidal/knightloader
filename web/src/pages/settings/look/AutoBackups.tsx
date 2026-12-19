@@ -82,7 +82,8 @@ export function AutoBackupsCard({ hue }: { hue: number }) {
     keepHint: t('settings.autoBackup.keepHint'),
     folder: t('settings.autoBackup.where'),
     folderHint: t('settings.autoBackup.whereHint'),
-    ...(keyed ? {} : { sealed: t('settings.autoBackup.unsealed'), sealedHint: t('settings.autoBackup.unsealedHint', { page: t('settings.nav.access') }) }),
+    unlocked: t('settings.autoBackup.unsealed'),
+    unlockedHint: t('settings.autoBackup.unsealedHint', { page: t('settings.nav.access') }),
   };
 
   const failures = [folderError, lastFailure(data, t)].filter((line): line is string => !!line);
@@ -93,7 +94,9 @@ export function AutoBackupsCard({ hue }: { hue: number }) {
       <AutoBackupCard
         value={value}
         onChange={change}
+        sealed={keyed}
         latest={newest ? new Date(newest.createdAt) : null}
+        stored={data.files.length}
         text={text}
         app="KnightLoader"
         lang={lang}

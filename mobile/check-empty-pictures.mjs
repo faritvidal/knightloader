@@ -91,11 +91,11 @@ const { artPalette } = await load('src', 'pictures', 'palette.ts');
 const ROLES = ['accent', 'accent-shade', 'stone', 'stone-shade', 'deep', 'detail', 'cut', 'ok', 'ok-shade'];
 const PRESETS = ['#FCC419', '#1D99F3', '#6FDC8C', '#FF8389', '#BE95FF', '#FF832B', '#3DDBD9', '#FF7EB6'];
 const hex = (v) => typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v);
-const sample = artPalette(paletteFor('dark', PRESETS[0]), PRESETS[0], '#FCC419');
+const sample = artPalette(paletteFor('dark', PRESETS[0]), PRESETS[0], '#FCC419', 'dark');
 for (const look of ['light', 'dark', 'oled']) {
   for (const accent of PRESETS) {
     const c = paletteFor(look, accent);
-    const paint = artPalette(c, accent, accent);
+    const paint = artPalette(c, accent, accent, look);
     const at = `${look} ${accent}`;
     check(`${at}: the roles are ${Object.keys(paint).sort()}`, JSON.stringify(Object.keys(paint).sort()) === JSON.stringify([...ROLES].sort()));
     for (const role of ROLES) check(`${at}: ${role} is ${paint[role]}, not a colour`, hex(paint[role]));
