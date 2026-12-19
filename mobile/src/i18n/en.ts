@@ -976,6 +976,32 @@ export const en = {
   'indexerSearch.fail.notNewznab': '{indexer} did not answer with a Newznab feed',
   'indexerSearch.fail.notNzb': '{indexer} handed over something that is not an .nzb',
   'indexerSearch.gone': 'the result is too old to add. Search again.',
+  'backup.title': 'Settings backup',
+  'backup.hint':
+    "One file with your instances, notifications, look and language. The keys of your instances only go into it locked with a password. Without one, the app asks for each group's twelve words when you restore.",
+  'backup.export': 'Export',
+  'backup.import': 'Import',
+  'backup.importTitle': 'Import settings',
+  'backup.exported': 'Saved to {path}',
+  'backup.restored': 'Settings restored.',
+  'backup.leftOut': 'Left out for now: {names}. Add them again with their twelve words.',
+  'backup.confirm':
+    'Replace every instance and every setting with {file}? The current setup is gone then, and it only comes back if you have a copy of it.',
+  'backup.password': 'Password',
+  'backup.passwordRepeat': 'Password again',
+  'backup.passwordHint':
+    'With a password, everything goes into the file encrypted, passwords and credentials included. Without one, only your settings go in.',
+  'backup.passwordMismatch': "The two passwords don't match.",
+  'backup.locked': 'This backup has a password. Enter it and your instances come back with the settings.',
+  'backup.wrongPassword': "That password doesn't open this backup.",
+  'backup.notOurs': "This file isn't a KnightLoader settings backup.",
+  'backup.otherVersion': "This backup comes from a KnightLoader version this app can't read. Update the app and try again.",
+  'backup.damaged': "This backup can't be opened. It may be damaged.",
+  'backup.phraseTitle': 'Add your instances again',
+  'backup.phraseAsk': 'This backup carries no keys. Type or paste the twelve words of the group with {names}.',
+  'backup.phraseSkip': 'Skip',
+  'welcome.restore': 'Restore settings',
+  'welcome.before': 'Have you used KnightLoader before? "Restore settings" brings back your instances and settings from a backup file.',
 } as const;
 
 export type Dict = { [K in keyof typeof en]: string };

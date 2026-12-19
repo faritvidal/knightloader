@@ -91,6 +91,7 @@ import { MovingScroll } from '../components/Moving';
 import { NotificationsCard } from '../components/NotificationsCard';
 import { CnlCard } from '../components/CnlCard';
 import { SubscriptionsCard } from '../components/SubscriptionsCard';
+import { BackupCard } from '../components/BackupCard';
 
 const GITHUB_URL = 'https://github.com/junkerderprovinz/knightloader';
 const REPO_URL = GITHUB_URL;
@@ -204,6 +205,7 @@ export default function SettingsScreen({
   onRefreshAppearance,
   onSetPalette,
   onOpenSubscriptions,
+  onRestored,
 }: {
   onBack: () => void;
   onOpenLanguagePicker: () => void;
@@ -216,6 +218,8 @@ export default function SettingsScreen({
    *  (GlimStone 1.16.0), and a capability the environment withholds owes the
    *  reader a sentence in its place (1.15.0). */
   onSetPalette?: (palette: string[] | null) => Promise<void>;
+  /** After a backup replaced the connections and the settings. */
+  onRestored: () => void;
 }) {
   const { t, lang } = useT();
   const appVersion = Constants.expoConfig?.version ?? '';
@@ -419,6 +423,8 @@ export default function SettingsScreen({
   // underneath LanguagePickerScreen, so coming back from it with a changed
   // override needs a re-read on every return.
   const [connections, setConnections] = useState<ServerConnection[]>([]);
+  // Counts restores, so the cards that read their settings once read them again.
+  const [restored, setRestored] = useState(0);
   useFocusEffect(
     useCallback(() => {
       getLanguageOverride().then(setOverride);
@@ -451,7 +457,7 @@ export default function SettingsScreen({
   }, [relayCopied]);
 
   return (
-    <MovingScroll style={{ backgroundColor: c.bg }} contentContainerStyle={styles.container}>
+    <MovingScroll style={{ backgroundColor: c.bg }} contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
       <View style={[styles.topBar, { paddingTop: top }]}>
         {/* A square badge, the one the overview's top bar uses, rather than a
             bare chevron: a single glyph makes the touchable about 12 by 22
@@ -851,12 +857,24 @@ export default function SettingsScreen({
       </NotchCard>
 
       {/* Position 9 is the next free one, so no other card changes colour. */}
-      <NotificationsCard hue={9} />
+      <NotificationsCard key={restored} hue={9} />
 
       {/* Position 12 is the next free one. */}
       <CnlCard hue={12} />
 
       <SubscriptionsCard hue={11} connections={connections} onOpen={onOpenSubscriptions} />
+
+      {/* Position 13 is the next free one. */}
+      <BackupCard
+        hue={13}
+        onRestored={(language) => {
+          setRestored((n) => n + 1);
+          setOverride(language);
+          setNameDraft(chosenDeviceName());
+          void listConnections().then(setConnections);
+          onRestored();
+        }}
+      />
 
       {/* The other ways to run KnightLoader, as the web interface's Apps page
           offers them, under its card names and hints and in the README's

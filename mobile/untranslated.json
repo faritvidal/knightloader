@@ -1496,7 +1496,8 @@
       "subs.sb.intro",
       "settings.layout",
       "settings.hue.magenta",
-      "settings.picker.hex"
+      "settings.picker.hex",
+      "backup.password"
     ],
     "ja": [
       "addDownload.placeholder",
@@ -1593,7 +1594,8 @@
       "subs.sb.intro",
       "settings.hue.magenta",
       "settings.toneStrength.neutral",
-      "settings.picker.hex"
+      "settings.picker.hex",
+      "backup.import"
     ],
     "nl": [
       "downloads.tabDownloads",

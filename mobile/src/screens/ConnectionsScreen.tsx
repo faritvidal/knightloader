@@ -16,7 +16,8 @@ import { useAppearance } from '../theme/AppearanceContext';
 import { contentMax, useScreenTop, useWide } from '../theme/layout';
 import { TYPE } from '../theme/tokens';
 import { useT } from '../i18n/I18nContext';
-import IconBadge, { Gear, Plus } from '../components/IconBadge';
+import IconBadge, { Gear, Plus, Restore } from '../components/IconBadge';
+import { useSettingsBackup } from '../components/BackupCard';
 import SpeedGraph from '../components/SpeedGraph';
 import { CardButton, DefaultBadge, EmptyState, GlimButton, StatusBadge, ThisDeviceBadge } from '../components/glim';
 import { aggregate, fetchInstanceStats, fmtBytes, fmtSpeed, type InstanceStats } from '../api/stats';
@@ -181,10 +182,13 @@ export default function ConnectionsScreen({
   onActivate,
   onAddPress,
   onOpenSettings,
+  onRestored,
 }: {
   onActivate: (conn: ServerConnection) => void;
   onAddPress: () => void;
   onOpenSettings: () => void;
+  /** After a backup replaced the connections and the settings. */
+  onRestored: () => void;
 }) {
   const { t, lang } = useT();
   const { c, card, accent, corners, hueAt, rainbow } = useAppearance();
@@ -284,6 +288,11 @@ export default function ConnectionsScreen({
     });
   }, [load]);
 
+  const backup = useSettingsBackup(() => {
+    refresh();
+    onRestored();
+  });
+
   // Only while the screen is in front, and at once when it comes back: from
   // another screen, from the background, or when a relay connects or sees an
   // instance arrive or go. An approval sends this phone nothing, so the poll
@@ -360,6 +369,7 @@ export default function ConnectionsScreen({
       </View>
 
       <MovingList
+        keyboardShouldPersistTaps="handled"
         data={connections}
         /* The rows read `stats` and `why`, two pieces of state the
            list knows nothing about, while `connections` is set once and never
@@ -644,14 +654,25 @@ export default function ConnectionsScreen({
             <EmptyState
               art="server"
               title={t('connections.empty')}
+              hint={backup.said || t('welcome.before')}
               style={styles.empty}
               foot={
+                <>
+                <GlimButton
+                  tone="quiet"
+                  label={t('welcome.restore')}
+                  icon={(ink) => <Restore color={ink} />}
+                  busy={backup.busy}
+                  onPress={backup.restore}
+                />
                 <GlimButton
                   hue={0}
                   label={t('connections.emptyButton')}
                   icon={(ink) => <Plus color={ink} />}
                   onPress={onAddPress}
                 />
+                {backup.dialogs}
+                </>
               }
             />
           ) : undefined

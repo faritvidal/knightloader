@@ -2,6 +2,7 @@ import * as SecureStore from 'expo-secure-store';
 import { getRandomBytes } from 'expo-crypto';
 import { fromHex } from '../api/sha256';
 import { fingerprint, memberId, memberPublicKey } from '../api/memberKey';
+import type { Identity } from '../backup/settingsFile';
 
 // This device's own id on a relay, and the member key it signs its calls with.
 //
@@ -115,6 +116,29 @@ export async function leaveGroupIdentity(relayKey: string, inOtherGroups: boolea
     // A key that could not be forgotten keeps its revoked id; the phone is out
     // of the group either way and is told so on its next call.
   }
+}
+
+/** storedIdentity is the member keys the keychain holds, for a backup. */
+export async function storedIdentity(): Promise<Identity> {
+  const { seed } = await deviceIdentity();
+  return { memberKey: seed ? toHex(seed) : null, groupKeys: await storedGroupSeeds() };
+}
+
+/**
+ * restoreIdentity takes on the member keys of a backup, so every instance
+ * that approved the phone they came from knows this one. Without a device
+ * key in the backup this phone keeps its own.
+ */
+export async function restoreIdentity(identity: Identity): Promise<void> {
+  const seed = identity.memberKey;
+  if (seed && /^[0-9a-f]{64}$/.test(seed)) await SecureStore.setItemAsync(MEMBER_KEY, JSON.stringify({ seed }));
+  if (Object.keys(identity.groupKeys).length > 0) {
+    await SecureStore.setItemAsync(GROUP_KEYS, JSON.stringify(identity.groupKeys));
+  } else {
+    await SecureStore.deleteItemAsync(GROUP_KEYS);
+  }
+  cached = null;
+  groups = null;
 }
 
 /** This device's identity in the group with relayKey, in the shape
