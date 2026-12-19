@@ -25,23 +25,23 @@ export function ListNarrowing({
   const { t } = useT();
   return (
     <div className="flex flex-col gap-2">
-      {(narrowed || selection) && (
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
-          {narrowed && (
-            <span className="flex items-center gap-2">
-              <span className="glim-num text-stone-textSub">{t('search.shown', { n: shown, total })}</span>
-              <Button
-                kind="secondary"
-                icon={<IconClose />}
-                title={t('views.clearAll')}
-                aria-label={t('views.clearAll')}
-                onClick={onClear}
-              />
-            </span>
-          )}
-          {selection}
-        </div>
-      )}
+      {/* Held open while empty: the list sits under this card, and a line that
+          arrived with the first click would move the row a double click aimed at. */}
+      <div data-line="narrowing" className="flex min-h-[var(--btn-h)] flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+        {narrowed && (
+          <span className="flex items-center gap-2">
+            <span className="glim-num text-stone-textSub">{t('search.shown', { n: shown, total })}</span>
+            <Button
+              kind="secondary"
+              icon={<IconClose />}
+              title={t('views.clearAll')}
+              aria-label={t('views.clearAll')}
+              onClick={onClear}
+            />
+          </span>
+        )}
+        {selection}
+      </div>
       {views}
     </div>
   );
