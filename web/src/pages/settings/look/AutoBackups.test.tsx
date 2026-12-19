@@ -84,10 +84,13 @@ async function open(cfg: Partial<Settings>, saved: Partial<Settings> = cfg) {
   );
 }
 
-const tile = (label: string) => host.querySelector<HTMLElement>(`[data-glim-label="${label}"]`);
+const card = () => host.querySelector<HTMLElement>('[data-glim="AutoBackupCard"]');
+const tile = (label: string) =>
+  [...host.querySelectorAll<HTMLElement>('.glim-backup-tile')].find((el) => el.querySelector('.glim-backup-tile-label')!.textContent === label);
+const field = (label: string) => host.querySelector<HTMLInputElement>(`input[aria-label="${label}"]`);
 const button = (label: string) => [...host.querySelectorAll('button')].find((b) => b.textContent === label);
-const band = () => host.querySelector<HTMLElement>('[data-testid="backup-protection"]')!;
-const slots = () => [...host.querySelectorAll<HTMLAnchorElement>('a[download]')];
+const band = () => host.querySelector<HTMLElement>('.glim-backup-guard')!;
+const copies = () => [...host.querySelectorAll<HTMLAnchorElement>('a[download]')];
 
 async function type(input: HTMLInputElement, value: string) {
   await act(async () => {
@@ -97,82 +100,59 @@ async function type(input: HTMLInputElement, value: string) {
 }
 
 describe('the backup card', () => {
-  it('keeps the status, the kept backups, the password band and the buttons while the switch is off', async () => {
+  it("is GlimStone's card, which keeps the status, the kept backups, the password band and the buttons while the switch is off", async () => {
     await open({ backupAuto: false, backupKeep: 7 });
-    expect(host.textContent).toContain(en['settings.backupCard.off']);
-    expect(host.textContent).toContain('1 of 7 kept');
-    expect(tile(en['settings.backupCard.everyDays'])).toBeNull();
-    expect(tile(en['settings.backupCard.folder'])).toBeNull();
+    expect(card()).not.toBeNull();
+    expect(host.querySelector('.glim-backup-state')!.textContent).toBe(en['settings.backupCard.off']);
+    expect(host.querySelector('.glim-backup-kept')!.textContent).toBe('1 of 7 kept');
+    expect(host.querySelectorAll('.glim-backup-slot[data-slot="kept"]')).toHaveLength(1);
+    expect(host.querySelector('.glim-backup-tile')).toBeNull();
     expect(band().textContent).toContain(en['settings.backupCard.open']);
     expect(button(en['settings.system.backupButton'])).toBeDefined();
     expect(button(en['settings.system.restoreButton'])).toBeDefined();
   });
 
-  it('asks for the days, the time, the count and the folder', async () => {
+  it('asks for the days, the time, the count and the folder in tiles named in its short words', async () => {
     await open({ backupAuto: true, backupIntervalDays: 3, backupAt: '22:30', backupKeep: 5, backupDir: '' });
-    expect(tile(en['settings.backupCard.everyDays'])!.querySelector('input')!.value).toBe('3');
+    expect(tile(en['settings.backupCard.everyDays'])).toBeDefined();
+    expect(field(en['settings.autoBackup.interval'])!.value).toBe('3');
     const at = tile(en['settings.backupCard.at'])!.querySelectorAll('[role="spinbutton"]');
     expect([...at].map((seg) => seg.textContent)).toEqual(['22', '30']);
-    expect(tile(en['settings.backupCard.keep'])!.querySelector('input')!.value).toBe('5');
-    expect(tile(en['settings.backupCard.folder'])!.querySelector('input')!.placeholder).toBe('/data/backups');
-  });
-
-  it('shows the day inside the interval field, which lines up with the count beside it', async () => {
-    await open({ backupAuto: true, backupIntervalDays: 1, backupKeep: 5, backupDir: '' });
-    const days = tile(en['settings.backupCard.everyDays'])!;
-    const unit = days.querySelector('.glim-rate-unit')!;
-    expect(unit.textContent).toBe('day');
-    expect(days.querySelector('input')!.getAttribute('aria-describedby')).toBe(unit.id);
-    expect(days.querySelector('.glim-rate')!.className).toBe(tile(en['settings.backupCard.keep'])!.querySelector('.glim-rate')!.className);
+    expect(tile(en['settings.backupCard.keep'])).toBeDefined();
+    expect(field(en['settings.autoBackup.keep'])!.value).toBe('5');
+    expect(host.querySelector('.glim-backup-folder-label')!.textContent).toBe(en['settings.backupCard.folder']);
+    expect(host.querySelector<HTMLInputElement>('.glim-backup-folder input')!.placeholder).toBe('/data/backups');
   });
 
   it('puts the download and upload buttons last, under the password band', async () => {
     await open({ backupAuto: true });
     const download = button(en['settings.system.backupButton'])!;
     expect(band().compareDocumentPosition(download) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(host.textContent).not.toContain('Backup & transfer');
+    expect(download.closest('.glim-backup-more')).not.toBeNull();
   });
 
-  it('says when the next backup is due', async () => {
-    const next = new Date();
-    next.setDate(next.getDate() + 1);
-    next.setHours(3, 0, 0, 0);
-    state = { ...state, nextRunAt: next.toISOString() };
-    await open({ backupAuto: true });
-    expect(host.textContent).toMatch(/next tomorrow at 0?3:00/);
-  });
-
-  it('counts an unsaved time into the next backup', async () => {
+  it('says when the next backup is due from the newest copy and the time set', async () => {
     const newest = new Date();
     newest.setHours(1, 0, 0, 0);
-    state = { ...state, files: [file('knightloader-auto-x.age', newest.toISOString())], nextRunAt: newest.toISOString() };
-    const draft = { backupAuto: true, backupIntervalDays: 1, backupAt: '21:15' };
-    await open(draft, { ...draft, backupAt: '03:00' });
-    expect(host.textContent).toMatch(/next tomorrow at (21:15|0?9:15\sPM)/);
+    state = { ...state, files: [file('knightloader-auto-x.age', newest.toISOString())] };
+    await open({ backupAuto: true, backupIntervalDays: 1, backupAt: '21:15' });
+    expect(host.querySelector('.glim-backup-line')!.textContent).toMatch(/^Last backup .* · next tomorrow at 21:15$/);
   });
 
-  it('says a backup is being written while one runs', async () => {
-    state = { ...state, running: true };
-    await open({ backupAuto: true });
-    expect(host.textContent).toContain(en['settings.backupCard.running']);
-  });
-
-  it('offers each kept backup for download behind its slot, oldest first', async () => {
+  it('offers each kept backup for download, newest first', async () => {
     state = {
       ...state,
       files: [
         file('knightloader-auto-20261003-030000-locked.age', '2026-10-03T03:00:00Z'),
         file('knightloader-auto-20261002-030000-locked.age', '2026-10-02T03:00:00Z'),
-        file('knightloader-auto-20261001-030000-locked.age', '2026-10-01T03:00:00Z'),
       ],
     };
     await open({ backupAuto: true, backupKeep: 7 });
-    expect(slots().map((a) => a.getAttribute('href'))).toEqual([
-      '/api/system/backups/knightloader-auto-20261001-030000-locked.age',
-      '/api/system/backups/knightloader-auto-20261002-030000-locked.age',
+    expect(copies().map((a) => a.getAttribute('href'))).toEqual([
       '/api/system/backups/knightloader-auto-20261003-030000-locked.age',
+      '/api/system/backups/knightloader-auto-20261002-030000-locked.age',
     ]);
-    expect(slots()[0].getAttribute('aria-label')).toContain(fmtBytes(2048));
+    expect(copies()[0].closest('li')!.textContent).toContain(fmtBytes(2048));
   });
 
   it('sets the backup password and then offers to remove it', async () => {
@@ -185,15 +165,16 @@ describe('the backup card', () => {
     expect(JSON.parse(String(sent.init?.body))).toEqual({ password: 'a-backup-password' });
     expect(band().textContent).toContain(en['settings.backupCard.sealed']);
     expect(band().querySelector('input[type="password"]')).toBeNull();
-    expect(button(en['settings.backupCard.remove'])).toBeDefined();
+    expect(band().textContent).toContain(en['settings.backupCard.remove']);
   });
 
   it('removes the backup password only on a second press', async () => {
     state = { ...state, locked: true };
     await open({ backupAuto: true });
-    await act(async () => button(en['settings.backupCard.remove'])!.click());
+    const remove = () => band().querySelector<HTMLElement>('[data-glim="ConfirmButton"] button')!;
+    await act(async () => remove().click());
     expect(calls.some((c) => c.path === '/api/system/backup-password')).toBe(false);
-    await act(async () => band().querySelector<HTMLElement>('[data-glim="ConfirmButton"] button')!.click());
+    await act(async () => remove().click());
 
     const sent = calls.find((c) => c.path === '/api/system/backup-password')!;
     expect(JSON.parse(String(sent.init?.body))).toEqual({ password: '' });
@@ -204,7 +185,7 @@ describe('the backup card', () => {
     await open({ backupAuto: true, backupCredentials: true });
     const carry = band().querySelector<HTMLElement>('[role="switch"]')!;
     expect(carry.getAttribute('aria-checked')).toBe('false');
-    expect(band().textContent).toContain(en['settings.backupCard.credentialsWaiting']);
+    expect(band().textContent).toContain(en['settings.backupCard.openHint']);
     await act(async () => carry.click());
     expect(patch).not.toHaveBeenCalled();
   });
@@ -215,6 +196,7 @@ describe('the backup card', () => {
     const carry = band().querySelector<HTMLElement>('[role="switch"]')!;
     expect(carry.getAttribute('aria-checked')).toBe('false');
     expect(band().textContent).toContain(en['settings.backupCard.leftOut']);
+    expect(band().querySelector('.glim-backup-carry')!.textContent).toContain(en['settings.backupCard.credentials']);
     await act(async () => carry.click());
     expect(patch).toHaveBeenLastCalledWith({ backupCredentials: true });
   });
@@ -234,7 +216,7 @@ describe('the backup card', () => {
 
   it('stores the switch and the days in the settings draft', async () => {
     await open({ backupAuto: true, backupIntervalDays: 1, backupKeep: 7, backupDir: '' });
-    await type(tile(en['settings.backupCard.everyDays'])!.querySelector('input')!, '4');
+    await type(field(en['settings.autoBackup.interval'])!, '4');
     expect(patch).toHaveBeenLastCalledWith({ backupIntervalDays: 4 });
     await act(async () => host.querySelector<HTMLElement>('[role="switch"]')!.click());
     expect(patch).toHaveBeenLastCalledWith({ backupAuto: false });

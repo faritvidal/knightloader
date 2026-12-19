@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { AutoBackupSettings } from '@glimstone/core';
 import { componentText } from '@glimstone/core/componentTexts';
+import { AutoBackupCard } from '@glimstone/react/AutoBackupCard';
 import { Card } from '@glimstone/react/Card';
 import { autoBackupHref, fetchAutoBackups, setBackupPassword, type AutoBackupState, type Settings } from '../../../lib/api';
 import { useT } from '../../../lib/i18n';
@@ -10,7 +11,6 @@ import { useResource } from '../../../lib/useResource';
 import { FolderPicker } from '../../../components/FolderPicker';
 import { ErrorCard, LoadingCard } from '../../../components/ui';
 import { useDraft, useFieldError } from '../context';
-import { BackupCardDraft } from './BackupCardDraft';
 import { SettingsTransfer } from './SettingsTransfer';
 
 /**
@@ -20,8 +20,8 @@ import { SettingsTransfer } from './SettingsTransfer';
  * server.
  */
 export function AutoBackupsCard({ hue, onShutdown }: { hue: number; onShutdown: () => void }) {
-  const { t, lang } = useT();
-  const { cfg, saved, patch, dirty } = useDraft();
+  const { t, lang, locale } = useT();
+  const { cfg, patch, dirty } = useDraft();
   const folderError = useFieldError('backupDir');
   const { data, failed, loading, reload, setData } = useResource<AutoBackupState>(fetchAutoBackups);
   const [picking, setPicking] = useState<((path: string | null) => void) | null>(null);
@@ -75,59 +75,94 @@ export function AutoBackupsCard({ hue, onShutdown }: { hue: number; onShutdown: 
     patch(changed);
   }
 
-  // The hints say how this app's schedule counts and what a file holds.
+  // The card's words are this app's, and GlimStone's where it has none. A
+  // sentence GlimStone fills in itself keeps its placeholders.
   const text = {
     ...componentText(lang).autoBackupCard,
     title: t('settings.autoBackup.title'),
+    hint: t('settings.autoBackup.titleHint'),
+    running: t('settings.backupCard.on'),
+    stopped: t('settings.backupCard.off'),
+    last: t('settings.backupCard.last', { when: '{when}' }),
+    none: t('settings.backupCard.none'),
+    nextToday: t('settings.backupCard.today', { at: '{at}' }),
+    nextTomorrow: t('settings.backupCard.tomorrow', { at: '{at}' }),
+    nextOn: t('settings.backupCard.later', { day: '{day}', at: '{at}' }),
+    kept: t('settings.backupCard.kept', { n: '{count}', of: '{keep}' }),
     everyDays: t('settings.autoBackup.interval'),
+    everyDaysShort: t('settings.backupCard.everyDays'),
     everyDaysHint: t('settings.autoBackup.intervalHint'),
+    atShort: t('settings.backupCard.at'),
     atHint: t('settings.backupCard.atHint'),
     keep: t('settings.autoBackup.keep'),
+    keepShort: t('settings.backupCard.keep'),
     keepHint: t('settings.autoBackup.keepHint'),
     folder: t('settings.autoBackup.where'),
+    folderShort: t('settings.backupCard.folder'),
     folderHint: t('settings.autoBackup.whereHint'),
+    passwordSave: t('settings.backupCard.set'),
+    passwordRemove: t('settings.backupCard.remove'),
+    guarded: t('settings.backupCard.sealed'),
+    carried: t('settings.backupCard.carried'),
+    leftOut: t('settings.backupCard.leftOut'),
+    open: t('settings.backupCard.open'),
+    openHint: t('settings.backupCard.openHint'),
+    credentials: t('settings.backupCard.credentials'),
+    credentialsShort: t('settings.backupCard.credentials'),
+    credentialsWaiting: t('settings.backupCard.credentialsWaiting'),
   };
 
   // The folder field is gone while the switch is off, so its refusal moves up with the others.
   const failures = [value.on ? undefined : folderError, lastFailure(data, t)].filter((line): line is string => !!line);
   const newest = data.files[0];
-  const latest = newest ? new Date(newest.createdAt) : null;
-  // The server's time takes a retry after a failed run into account, so it
-  // stands until the schedule is edited. An unsaved edit is counted here.
-  const asSaved =
-    saved.backupAuto && (saved.backupIntervalDays ?? 1) === value.everyDays && (saved.backupAt ?? '03:00') === value.at;
-  let next: Date | null = null;
-  if (value.on && asSaved) next = data.nextRunAt ? new Date(data.nextRunAt) : null;
-  else if (value.on) next = plannedRun(latest, value.everyDays, value.at ?? '03:00', new Date());
 
   return (
     <div data-new="auto-backups">
-      <BackupCardDraft
+      <AutoBackupCard
         value={value}
         onChange={change}
         locked={data.locked}
         onPassword={(password) => setBackupPassword(password).then(setData)}
         credentials={cfg.backupCredentials ?? true}
         onCredentials={(on) => patch({ backupCredentials: on })}
-        latest={latest}
-        next={next}
-        running={data.running}
-        copies={data.files.map((f) => ({
-          href: autoBackupHref(f.name),
-          label: t('settings.backupCard.fetch', { when: fmtDate(f.createdAt), size: fmtBytes(f.bytes) }),
-        }))}
+        latest={newest ? new Date(newest.createdAt) : null}
+        stored={data.files.length}
         text={text}
-        hint={t('settings.autoBackup.titleHint')}
+        app="KnightLoader"
+        lang={locale || lang}
         pickFolder={() => new Promise<string | null>((resolve) => setPicking(() => resolve))}
         folderPlaceholder={data.defaultDir}
         folderError={value.on ? folderError : undefined}
         failures={failures}
         hueIndex={hue}
-        saveKey="settings.backupCard.set"
-        removeKey="settings.backupCard.remove"
+        labelKeys={{ save: 'settings.backupCard.set', remove: 'settings.backupCard.remove' }}
       >
+        {/* Kept while the switch is off, so the backups already written can still be fetched. */}
+        {data.files.length > 0 && (
+          <ul className="mb-6 flex flex-col gap-2">
+            {data.files.map((f) => (
+              <li key={f.name} className="flex flex-wrap items-center gap-3 text-sm">
+                <span className="min-w-0 break-all text-stone-textSub" dir="ltr">
+                  {f.name}
+                </span>
+                <span className="glim-num text-stone-text">{fmtBytes(f.bytes)}</span>
+                <span className="flex-1" />
+                {/* An anchor for its download attribute, drawn as a badge. */}
+                <a
+                  href={autoBackupHref(f.name)}
+                  download
+                  aria-label={t('settings.backupCard.fetch', { when: fmtDate(f.createdAt), size: fmtBytes(f.bytes) })}
+                  className="inline-flex h-[var(--btn-h)] shrink-0 items-center rounded-[var(--radius-pill)] bg-stone-surface2
+                    px-2.5 text-xs font-medium text-stone-textSub transition-colors hover:bg-hover hover:text-stone-text"
+                >
+                  {t('settings.diagnostics.fileDownload')}
+                </a>
+              </li>
+            ))}
+          </ul>
+        )}
         {transfer}
-      </BackupCardDraft>
+      </AutoBackupCard>
       {picking &&
         createPortal(
           <FolderPicker
@@ -147,14 +182,6 @@ export function AutoBackupsCard({ hue, onShutdown }: { hue: number; onShutdown: 
         )}
     </div>
   );
-}
-
-/** When the server runs a schedule: everyDays after the newest copy's day at the time set, or now once that has passed. */
-function plannedRun(newest: Date | null, everyDays: number, at: string, now: Date): Date {
-  if (!newest) return now;
-  const [hour, minute] = at.split(':').map(Number);
-  const next = new Date(newest.getFullYear(), newest.getMonth(), newest.getDate() + everyDays, hour, minute);
-  return next < now ? now : next;
 }
 
 /** Why the last run wrote nothing, or nothing when it wrote its file. */
