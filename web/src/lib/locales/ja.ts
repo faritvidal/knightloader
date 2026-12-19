@@ -312,7 +312,6 @@ export const ja: Dict = {
   'pairing.fortressAction.uiOpen': 'そのページを開く',
   'pairing.fortressAction.mcpAct': 'アシスタント向けのツールを使う',
   'pairing.movedTitle': '要塞でのペアリング',
-  'pairing.moved': 'インスタンス、スマートフォン、ブラウザ拡張機能は要塞のフレーズでペアリングされています。フレーズは下の「要塞」にあります。',
   'pairing.oldPhrase': 'まだ古いフレーズのまま: {names}。オンラインになれば自動で移ります。',
   'relay.title': 'リレー',
   'relay.project': 'ParleyPort',

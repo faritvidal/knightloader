@@ -312,7 +312,6 @@ export const sv: Dict = {
   'pairing.fortressAction.uiOpen': 'Öppna dess sidor',
   'pairing.fortressAction.mcpAct': 'Använda dess verktyg för assistenter',
   'pairing.movedTitle': 'Parkoppling i fästningen',
-  'pairing.moved': 'Dina instanser, telefoner och webbläsartillägg är parkopplade med fästningens fras. Du hittar den längre ner under Fästning.',
   'pairing.oldPhrase': 'Fortfarande på den gamla frasen: {names}. De följer efter av sig själva så fort de är online.',
   'relay.title': 'Relä',
   'relay.project': 'ParleyPort',

@@ -312,7 +312,6 @@ export const sl: Dict = {
   'pairing.fortressAction.uiOpen': 'Odpirati njene strani',
   'pairing.fortressAction.mcpAct': 'Uporabljati njegova orodja za pomočnike',
   'pairing.movedTitle': 'Seznanjanje v trdnjavi',
-  'pairing.moved': 'Tvoje instance, telefoni in razširitve za brskalnik so seznanjeni s frazo trdnjave. Najdeš jo spodaj pod Trdnjava.',
   'pairing.oldPhrase': 'Še na stari frazi: {names}. Sledili bodo sami, takoj ko bodo povezani.',
   'relay.title': 'Relay',
   'relay.project': 'ParleyPort',

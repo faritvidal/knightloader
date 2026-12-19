@@ -312,7 +312,6 @@ export const zh: Dict = {
   'pairing.fortressAction.uiOpen': '打开它的页面',
   'pairing.fortressAction.mcpAct': '使用它为助手提供的工具',
   'pairing.movedTitle': '堡垒中的配对',
-  'pairing.moved': '你的实例、手机和浏览器扩展已用堡垒口令配对。口令在下方的堡垒部分。',
   'pairing.oldPhrase': '仍在使用旧口令：{names}。它们一上线就会自动跟上。',
   'relay.title': '中继',
   'relay.project': 'ParleyPort',

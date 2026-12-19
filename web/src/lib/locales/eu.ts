@@ -312,7 +312,6 @@ export const eu: Dict = {
   'pairing.fortressAction.uiOpen': 'Bere orriak irekitzea',
   'pairing.fortressAction.mcpAct': 'Laguntzaileentzako bere tresnak erabili',
   'pairing.movedTitle': 'Parekatzea gotorlekuan',
-  'pairing.moved': 'Zure instantziak, telefonoak eta nabigatzaile-luzapenak gotorlekuaren esaldiarekin daude parekatuta. Behean aurkituko duzu, Gotorlekua atalean.',
   'pairing.oldPhrase': 'Oraindik esaldi zaharrarekin: {names}. Berez etorriko dira konektatu bezain laster.',
   'relay.title': 'Bitartekaria',
   'relay.project': 'ParleyPort',

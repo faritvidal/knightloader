@@ -1,7 +1,7 @@
 // PairingGroup is the two cards about the group itself: the phrase, and who
 // came with it. Both read the same stage, so it is worked out once here. In a
-// fortress the pairing lives under the fortress phrase, so the fortress's card
-// is the one place for a phrase and the group's card says where it went.
+// fortress the pairing lives under the fortress phrase, so the group's card
+// shows and changes that one.
 import { useEffect, useState } from 'react';
 import type { ConnectInfo, FortressState } from '../../../lib/api';
 import { GroupCard } from './GroupCard';
@@ -51,7 +51,7 @@ export function PairingGroup({
   return (
     <>
       {moved ? (
-        <MovedCard left={fortress.left} hue={hues?.[0]} />
+        <MovedCard view={fortress} group={group} onRefresh={onRefresh} hue={hues?.[0]} />
       ) : (
         <PhraseCard
           group={group}

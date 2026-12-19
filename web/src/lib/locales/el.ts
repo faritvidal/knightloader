@@ -312,7 +312,6 @@ export const el: Dict = {
   'pairing.fortressAction.uiOpen': 'Να ανοίγει τις σελίδες της',
   'pairing.fortressAction.mcpAct': 'Χρήση των εργαλείων του για βοηθούς',
   'pairing.movedTitle': 'Σύζευξη στο φρούριο',
-  'pairing.moved': 'Οι εγκαταστάσεις, τα τηλέφωνα και οι επεκτάσεις προγράμματος περιήγησης σας είναι συζευγμένα με τη φράση του φρουρίου. Θα τη βρείτε παρακάτω, στο Φρούριο.',
   'pairing.oldPhrase': 'Ακόμη με την παλιά φράση: {names}. Θα ακολουθήσουν μόνα τους μόλις συνδεθούν.',
   'relay.title': 'Αναμεταδότης',
   'relay.project': 'ParleyPort',

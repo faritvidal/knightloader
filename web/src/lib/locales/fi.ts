@@ -312,7 +312,6 @@ export const fi: Dict = {
   'pairing.fortressAction.uiOpen': 'Avata sen sivut',
   'pairing.fortressAction.mcpAct': 'Käyttää sen työkaluja avustajille',
   'pairing.movedTitle': 'Pariliitos linnoituksessa',
-  'pairing.moved': 'Instanssisi, puhelimesi ja selainlaajennuksesi on pariliitetty linnoituksen lauseella. Löydät sen alempaa kohdasta Linnoitus.',
   'pairing.oldPhrase': 'Vielä vanhalla lauseella: {names}. Ne seuraavat itse heti, kun ovat verkossa.',
   'relay.title': 'Rele',
   'relay.project': 'ParleyPort',

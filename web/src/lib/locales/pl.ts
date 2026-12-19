@@ -306,7 +306,6 @@ export const pl: Dict = {
   'pairing.fortressAction.uiOpen': 'Otwierać jej strony',
   'pairing.fortressAction.mcpAct': 'Używać jego narzędzi dla asystentów',
   'pairing.movedTitle': 'Parowanie w twierdzy',
-  'pairing.moved': 'Twoje instancje, telefony i rozszerzenia przeglądarki są sparowane frazą twierdzy. Znajdziesz ją niżej, w sekcji Twierdza.',
   'pairing.oldPhrase': 'Wciąż na starej frazie: {names}. Dołączą same, gdy tylko będą online.',
   'relay.title': 'Relay',
   'relay.project': 'ParleyPort',
