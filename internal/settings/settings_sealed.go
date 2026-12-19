@@ -28,7 +28,7 @@ const sealPurpose = "settings"
 func LoadWithKey(dir string, key *appkey.Key) (*Store, error) {
 	s := &Store{path: filepath.Join(dir, FileName), cur: Defaults(), appKey: key}
 	b, err := os.ReadFile(s.path)
-	stale := false
+	stale, rescaled := false, false
 	if err == nil {
 		stale = holdsRetiredKey(b)
 		// Unmarshal over defaults so new fields keep their default value.
@@ -36,6 +36,7 @@ func LoadWithKey(dir string, key *appkey.Key) (*Store, error) {
 			s.keepUnreadable(b, err)
 		}
 		s.cur = migrate(b, s.cur)
+		s.cur, rescaled = rescaleSizes(b, s.cur)
 	}
 	plain, err := s.cur.mapSecrets(func(v string) (string, error) {
 		if !appkey.IsSealed(v) {
@@ -56,7 +57,7 @@ func LoadWithKey(dir string, key *appkey.Key) (*Store, error) {
 	plain, migrated := migrateEventTargets(b, plain)
 	s.cur = loadInstanceID(dir, plain)
 	s.cur = sanitize(s.cur)
-	if unsealed || stale || migrated {
+	if unsealed || stale || migrated || rescaled {
 		b, err := s.encode(s.cur)
 		if err == nil {
 			err = fsretry.Replace(s.path, b, 0o600)
