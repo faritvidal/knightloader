@@ -2,10 +2,11 @@
 // provider a tile in the shape of the README's buttons with its logo at the
 // start and its name beside it. The debrid services, the captcha services, the
 // hosters, the VPN providers and the MCP clients are all picked from it, so
-// their windows look the same. The tile is ReadmeButton's markup without its
-// fitting of long words, which several hundred hosters would each pay for: a
-// long name is set smaller by its length instead. Under the pointer a tile
-// lights up in its brand's colour, never the accent ("Brand tiles").
+// their windows look the same. The tile is ReadmeButton's markup, with one
+// fitting of long names for the whole window rather than one per tile, since
+// several hundred hosters would each pay for their own. Under the pointer a
+// tile lights up in its brand's colour, never the accent ("Brand tiles").
+import { keepReadmeFit } from '@glimstone/core';
 import { useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
 import { pickFirstTile, pickTileKey } from '../lib/picker';
 import { HosterIcon, hostPaint, monogramPaint, type Paint } from './HosterIcon';
@@ -67,6 +68,7 @@ export function BrandPicker({
     const area = list.current && pickArea(list.current);
     if (area) pickFirstTile(area)?.focus();
   }, []);
+  useLayoutEffect(() => (list.current ? keepReadmeFit(list.current) : undefined), [brands]);
   if (brands.length === 0) return <p className="px-2 py-6 text-center text-sm text-stone-textMuted">{none}</p>;
   return (
     <ul ref={list} data-new="account-picker" className="glim-provider-pick" onKeyDown={tileKey}>
@@ -96,9 +98,7 @@ function BrandTile({ brand: b, current, onPick }: { brand: Brand; current: boole
         {b.mark ?? <HosterIcon host={b.host ?? ''} size={25} lit={!b.unavailable} onPaint={setRead} />}
       </span>
       <span className="glim-readme-btn-text">
-        <span className="glim-readme-btn-name" style={{ '--chars': b.name.length } as CSSProperties}>
-          {b.name}
-        </span>
+        <span className="glim-readme-btn-name">{b.name}</span>
         {b.sub && <span className="glim-readme-btn-sub">{b.sub}</span>}
       </span>
     </>

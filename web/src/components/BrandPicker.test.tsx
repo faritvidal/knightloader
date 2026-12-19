@@ -92,6 +92,11 @@ it('lights a tile in its brand colour, never the accent', () => {
 });
 
 it('sets a long name smaller to fit its tile rather than cutting it', () => {
+  // jsdom lays nothing out, so the name reports twice the width its tile gives it.
+  const widths = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(100);
+  const scroll = vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockImplementation(function (this: HTMLElement) {
+    return this.classList.contains('glim-readme-btn-name') ? 200 : 100;
+  });
   act(() =>
     root.render(
       <I18nProvider>
@@ -99,11 +104,11 @@ it('sets a long name smaller to fit its tile rather than cutting it', () => {
       </I18nProvider>,
     ),
   );
+  widths.mockRestore();
+  scroll.mockRestore();
   const name = host.querySelector<HTMLElement>('.glim-readme-btn-name')!;
-  expect(name.style.getPropertyValue('--chars')).toBe('22');
+  expect(name.style.fontSize).not.toBe('');
   const css = fs.readFileSync('src/index.css', 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
-  const rule = css.slice(css.indexOf('.glim-provider-pick .glim-readme-btn-name {'));
-  expect(rule.slice(0, rule.indexOf('}'))).toContain('var(--chars');
   expect(css).not.toMatch(/\.glim-provider-pick [^{]*glim-readme-btn-name[^{]*\{[^}]*ellipsis/);
 });
 

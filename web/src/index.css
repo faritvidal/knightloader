@@ -4250,15 +4250,6 @@ div:has(> .kl-net-wide) {
   flex: 1;
   width: auto;
 }
-/* A name too long for its tile is set smaller rather than cut, since a cut
-   domain no longer says which site it is. The tile carries the name's length
-   in --chars, and a bold letter is about 0.62em wide. */
-.glim-provider-pick .glim-readme-btn-text {
-  container-type: inline-size;
-}
-.glim-provider-pick .glim-readme-btn-name {
-  font-size: min(var(--text-body), calc(100cqi / (var(--chars, 1) * 0.62)));
-}
 .glim-provider-pick .glim-readme-btn-sub {
   text-overflow: ellipsis;
 }
@@ -4493,11 +4484,11 @@ div:has(> .kl-net-wide) {
    turns a yellow olive. The ink is deepened first, because a dark accent is
    its own ink there and would get no shade. On the dark ramps the accent
    leans toward its lifted ink and the shade mixes toward black, as the green
-   shade does. The stone shade sinks
-   toward the ground, since black on the light ramp turns a stripe into a heavy
-   band. On the dark ramps it sinks only a quarter of the way, since halfway
-   lands on a window's surface and the shaded half of a picture there
-   disappears. The brightest marks take the text colour, since the surface
+   shade does. The stone shade sinks toward the ground, since black on the
+   light ramp turns a stripe into a heavy band. On the dark ramp it keeps more
+   of the stone, or it lands on a window's surface and half the picture
+   vanishes there. On OLED the black ground already pulls it well under the
+   window. The brightest marks take the text colour, since the surface
    vanishes into the stone on the dark ramp. */
 .glim-art {
   --art-accent: light-dark(var(--accent), color-mix(in oklab, var(--accent), var(--accent-ink)));
@@ -4513,8 +4504,6 @@ div:has(> .kl-net-wide) {
   --art-ok: var(--status-ok-solid);
   --art-ok-shade: color-mix(in oklab, var(--status-ok-solid) 78%, black);
 }
-/* On OLED the ground is black, so a quarter of the way lands next to the
-   window's surface again and halfway keeps the two apart. */
 [data-oled] .glim-art {
   --art-stone-shade: color-mix(in oklab, var(--art-stone) 55%, var(--art-deep));
 }
