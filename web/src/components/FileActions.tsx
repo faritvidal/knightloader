@@ -2,6 +2,7 @@
 // opening the folder work only in the desktop build, which is the only place
 // they are offered: a browser has no file manager to hand them to.
 import { type Task, taskFileURL } from '../lib/api';
+import { copyToClipboard } from '../lib/clipboard';
 import { useT } from '../lib/i18n';
 import { useToast } from '../lib/toast';
 import { isDesktop, openFolder, openNatively, openURL } from '../lib/desktop';
@@ -73,10 +74,9 @@ export function useFileMenu({
       label: t('menu.copyLinks'),
       icon: <IconCopy width={14} height={14} />,
       onSelect: () =>
-        void navigator.clipboard
-          .writeText(chosen.map((x) => x.url).join('\n'))
-          .then(() => toast(t('menu.linksCopied', { n: chosen.length }), 'ok'))
-          .catch(fail),
+        void copyToClipboard(chosen.map((x) => x.url).join('\n')).then((ok) =>
+          ok ? toast(t('menu.linksCopied', { n: chosen.length }), 'ok') : toast(t('detail.copyFailed'), 'fail'),
+        ),
     },
   ];
   if (chosen.length === 1 && webLink(chosen[0].url)) {

@@ -4741,4 +4741,7 @@ export const ja: Dict = {
   'collector.filtered.reason.downloadedIn': 'すでに {finished} に「{name}」として {folder} にダウンロード済みです',
   'collector.filtered.downloadAnyway': 'それでもダウンロード',
   'collector.filtered.origin.feed': '購読',
+  'overview.needs.diskFull': '{folder} is full',
+  'overview.needs.diskWaitHint': '{free} free. Downloads stopped for lack of space: {n}. Free up space there or choose another download folder.',
+  'task.waiting.quota': 'Not enough traffic left',
 };

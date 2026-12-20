@@ -167,6 +167,8 @@ func (a *App) ownHosters(eng ownlogin.Downloader) []*ownHoster {
 		site := h.Site
 		id := h.ID
 		b.OnQuota = func(until time.Time) { a.holdOwnQuota(id, site, until) }
+		b.SetAllowance(a.loadAllowance(site))
+		b.OnAllowance = func(al keep2share.Allowance) { a.saveAllowance(site, al) }
 		fb := keep2share.NewFreeBackend(h, keep2share.NewClient(h.API, hc), eng, a.onUpdate)
 		a.own = append(a.own, &ownHoster{id: h.ID, site: h.Site, normalize: h.Normalize, be: b, res: keep2share.Resolver{Backend: b},
 			free: a.newOwnFree(h.ID+"-free", h.Site, keep2share.FreeResolver{Host: h, Skip: b.QuotaHeld}, fb.Free, fb, b.Handed)})
@@ -448,21 +450,15 @@ func (a *App) restoreQuotaHolds() {
 		log.Printf("could not read the daily allowance holds: %v", err)
 		return
 	}
+	// Restoring a hold only keeps its own site out of routing
+	// (quotaBlocksLocked). A queue the start policy stopped stays stopped:
+	// resumeOnStart is the user's word for every other host.
 	a.mu.Lock()
-	restored := false
 	for _, r := range recs {
 		if r.Site == "" || r.Until.IsZero() {
 			continue
 		}
 		a.quotaHold[r.Site] = ownQuota{until: r.Until, resolver: r.Resolver}
-		restored = true
-	}
-	if restored {
-		// A queue the boot policy stopped was waiting for the hoster, not for
-		// somebody to press play. Another host may still have links to fetch,
-		// so the dispatcher runs: quotaBlocksLocked leaves the held site's
-		// links waiting while the rest of the queue continues.
-		a.liftBootHaltLocked()
 	}
 	a.mu.Unlock()
 	for _, r := range recs {
@@ -487,6 +483,17 @@ func (a *App) quotaBlocksLocked(resolverID, url string) bool {
 		return false
 	}
 	return resolverID == h.resolver || resolverID == h.resolver+"-free" || resolverID == "jd"
+}
+
+// accountWaitLocked is why a link whose backends are all unusable waits:
+// WaitingQuota while its host waits for the daily allowance, so the row reads
+// as short of traffic rather than as an account problem, and WaitingAccount
+// otherwise. Caller holds a.mu.
+func (a *App) accountWaitLocked(url string) core.Waiting {
+	if h, ok := a.quotaHold[siteOf(url)]; ok && time.Now().Before(h.until) {
+		return core.WaitingQuota
+	}
+	return core.WaitingAccount
 }
 
 // holdOwnQuota makes resolverID's host wait until until, or lets it run when

@@ -4735,4 +4735,7 @@ export const lv: Dict = {
   'collector.filtered.reason.downloadedIn': 'jau lejupielādēta {finished} kā „{name}“ mapē {folder}',
   'collector.filtered.downloadAnyway': 'Tomēr lejupielādēt',
   'collector.filtered.origin.feed': 'abonements',
+  'overview.needs.diskFull': '{folder} is full',
+  'overview.needs.diskWaitHint': '{free} free. Downloads stopped for lack of space: {n}. Free up space there or choose another download folder.',
+  'task.waiting.quota': 'Not enough traffic left',
 };
