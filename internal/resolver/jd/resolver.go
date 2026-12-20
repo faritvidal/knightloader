@@ -5,7 +5,6 @@ import (
 	"net/url"
 	"sync"
 
-	"github.com/junkerderprovinz/knightloader/internal/core"
 	"github.com/junkerderprovinz/knightloader/internal/hostalias"
 	"github.com/junkerderprovinz/knightloader/internal/resolver"
 )
@@ -16,11 +15,7 @@ const basePrio = 10
 
 // Resolver routes links to the JD backend. It is the lowest-priority catch-all
 // for hoster links no other backend claims.
-type Resolver struct {
-	// Backend is the running JD sidecar that Check asks. Nil makes every link
-	// uncheckable.
-	Backend *Backend
-}
+type Resolver struct{}
 
 func (Resolver) Info() resolver.Info { return resolver.Info{ID: "jd", Prio: basePrio} }
 
@@ -39,22 +34,6 @@ func (Resolver) Resolve(_ context.Context, req resolver.Request) (resolver.Resul
 	// JD fetches the bytes; the backend hands DirectURL to addLinks, and the
 	// real name and size arrive through its poll loop.
 	return resolver.Result{DirectURL: req.URL, Name: req.URL}, nil
-}
-
-// Check asks JD's hoster plugins about a batch of links through
-// Backend.CheckLinks. It writes to JD's linkgrabber and removes the entries
-// again on a best-effort basis, but JD's plugins are the only thing that can
-// tell a premium hoster's "file gone" from a login page without KnightLoader
-// growing hoster-specific code.
-func (r Resolver) Check(ctx context.Context, urls []string) ([]core.Availability, error) {
-	if r.Backend == nil {
-		return resolver.Answers(nil, len(urls)), nil
-	}
-	got, err := r.Backend.CheckLinks(ctx, urls)
-	if err != nil {
-		return nil, err
-	}
-	return resolver.Answers(got, len(urls)), nil
 }
 
 // The priorities PriorityFor can answer with. A confirmed native login at the

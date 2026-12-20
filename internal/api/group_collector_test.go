@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/junkerderprovinz/knightloader/internal/apitoken"
 	"github.com/junkerderprovinz/knightloader/internal/app"
 	"github.com/junkerderprovinz/knightloader/internal/core"
 	"github.com/junkerderprovinz/knightloader/internal/rules"
@@ -117,4 +118,37 @@ func TestAMemberIsNotServedTheHoldingAreaOnItsOwn(t *testing.T) {
 	if status, body := member(http.MethodGet, "/api/collector/filtered", ""); !refusedForGroup(status, body) {
 		t.Errorf("a member reading the holding area = %d (%s), want ownLoginNeeded", status, body)
 	}
+}
+
+func TestHeldLinksReachANarrowTokenAndAMemberWithoutTheirCredentials(t *testing.T) {
+	t.Parallel()
+	const link = "https://user:HELDPW@host.example/sample.mkv?apikey=HELDKEY"
+	srv, a := testServer(t)
+	defer srv.Close()
+	setPassword(t, a, "a-good-password")
+	_, read, err := scopedToken(a, "dashboard", []apitoken.Scope{apitoken.ScopeRead, apitoken.ScopeControl})
+	if err != nil {
+		t.Fatal(err)
+	}
+	held := heldBy(t, a, link)
+	leaks := func(who string, body []byte) {
+		t.Helper()
+		for _, leak := range []string{"HELDPW", "HELDKEY"} {
+			if strings.Contains(string(body), leak) {
+				t.Errorf("%s was shown %q: %s", who, leak, body)
+			}
+		}
+		if !strings.Contains(string(body), "host.example") {
+			t.Errorf("%s got no held link: %s", who, body)
+		}
+	}
+	_, body := call(t, read, http.MethodGet, srv.URL+"/api/collector/filtered", nil)
+	leaks("a read token listing the held links", body)
+	_, body = call(t, read, http.MethodPost, srv.URL+"/api/collector/filtered/restore", map[string][]string{"ids": {held[0].ID}})
+	leaks("a control token restoring a held link", body)
+
+	g, _, _, member, _ := groupServer(t)
+	held = heldBy(t, g, link)
+	_, body = member(http.MethodPost, "/api/collector/filtered/restore", `{"ids":["`+held[0].ID+`"]}`)
+	leaks("a member restoring a held link", body)
 }

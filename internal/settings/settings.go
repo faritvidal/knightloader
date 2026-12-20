@@ -47,6 +47,9 @@ type Settings struct {
 	MaxPerHost    int   `json:"maxPerHost"`    // simultaneous downloads per host
 	SpeedLimit    int64 `json:"speedLimit"`    // bytes/s, 0 = unlimited
 	Extract       bool  `json:"extract"`       // extract archives after download
+	// SizeUnit is the step the sizes and speeds below count in, 1024. A file
+	// without it was written in steps of 1000, see rescaleSizes.
+	SizeUnit int64 `json:"sizeUnit"`
 
 	// Quiet is the second set of the two numbers above: what the queue may do
 	// while quiet mode is on, switched in with one press or by a timetable
@@ -69,13 +72,14 @@ type Settings struct {
 	AutoConfirmDelay int  `json:"autoConfirmDelay"`
 	AutoStart        bool `json:"autoStart"`
 
-	// OnDupes and OnOffline are the confirm-time policies for a link that
-	// duplicates one already in the list, or one a check has already found
+	// DupesOnStart and OfflineOnStart are the confirm-time policies for a link
+	// that duplicates one already in the list, or one a check has already found
 	// gone (internal/confirm.Policy, stored as its string form like
-	// MirrorPolicy and CollisionPolicy). A batch may carry its own override of
+	// MirrorPolicy and CollisionPolicy). They decide what the Start buttons do
+	// too, see app.StartTasksByHand. A batch may carry its own override of
 	// either, see internal/app.ConfirmTasks; these are the fallback.
-	OnDupes   string `json:"onDupes"`
-	OnOffline string `json:"onOffline"`
+	DupesOnStart   string `json:"dupesOnStart"`
+	OfflineOnStart string `json:"offlineOnStart"`
 	// AddAtTop puts a batch leaving the collector at the front of the wait
 	// order instead of the back.
 	AddAtTop bool `json:"addAtTop"`
@@ -335,6 +339,17 @@ type Settings struct {
 	// interface keeps its choice per browser; this copy is what a client that
 	// follows the instance's look, such as the browser extension, takes.
 	Theme string `json:"theme"`
+	// Light, Glyphs and Layout are GlimStone's light on the edges, glyph style
+	// and card layout, one of the Light*, Glyphs* and Layout* words. They sit
+	// with the instance like Shape, so every client follows one look.
+	Light  string `json:"light"`
+	Glyphs string `json:"glyphs"`
+	Layout string `json:"layout"`
+	// Tone is the colour the stone leans toward, as #rrggbb, and empty to
+	// follow the accent. ToneStrength is how far it leans, one of the Tone*
+	// words.
+	Tone         string `json:"tone"`
+	ToneStrength string `json:"toneStrength"`
 
 	// Rainbow replaces the single accent with a palette handed out by position,
 	// so a long list of downloads reads as distinct rows instead of one gold
@@ -552,6 +567,10 @@ type Settings struct {
 	// Empty, the default, leaves every .nzb to TorBox, Premiumize.me or
 	// Deepbrid. No omitempty, see CrawlInclude.
 	UsenetServers []UsenetServer `json:"usenetServers"`
+	// UsenetIndexers are the Newznab indexers the link collector searches,
+	// see settings_usenet.go. The API keys are sealed in accounts.Store. No
+	// omitempty, see CrawlInclude.
+	UsenetIndexers []UsenetIndexer `json:"usenetIndexers"`
 
 	// Reconnect gets the box a new public address when a hoster's free-user limit
 	// is keyed to the one it has. Off by default: it runs a program or talks to
@@ -618,16 +637,22 @@ type Settings struct {
 	MaintenanceCompactOnSchedule bool `json:"maintenanceCompactOnSchedule"`
 
 	// BackupAuto writes the archive Download backup produces into BackupDir
-	// every BackupIntervalDays, counted from the newest one there. Off as
-	// shipped.
+	// at BackupAt on the day BackupIntervalDays after the newest one there.
+	// Off as shipped.
 	BackupAuto         bool `json:"backupAuto"`
 	BackupIntervalDays int  `json:"backupIntervalDays"`
+	// BackupAt is the time of day as HH:MM on this machine's clock.
+	BackupAt string `json:"backupAt"`
 	// BackupKeep is how many of those automatic backups stay; the oldest go
 	// first, and nothing else in the folder is ever deleted.
 	BackupKeep int `json:"backupKeep"`
 	// BackupDir is where they are written. Empty is the backups folder in the
 	// data directory.
 	BackupDir string `json:"backupDir"`
+	// BackupCredentials says whether backups and exports carry the stored
+	// passwords and keys, locked with the backup password. On by default, so
+	// a file from before the switch keeps them wherever a password is set.
+	BackupCredentials bool `json:"backupCredentials"`
 
 	// LogFile is the optional copy of this process's own log output on disk:
 	// whether it is written at all, how big one file may get, and how many
@@ -822,6 +847,7 @@ func Defaults() Settings {
 		MaxConcurrent: 4,
 		MaxPerHost:    2,
 		SpeedLimit:    0,
+		SizeUnit:      sizeUnit,
 		Extract:       true,
 		MaxRetries:    3,
 		Crawl:         true,
@@ -839,9 +865,12 @@ func Defaults() Settings {
 		// three that is not, so that confirming a link still starts it.
 		AutoStart: true,
 		// Never ExcludeAndRemove, see confirm.DefaultPolicy.
-		OnDupes:         string(confirm.DefaultPolicy),
-		OnOffline:       string(confirm.DefaultPolicy),
+		DupesOnStart:    string(confirm.Ask),
+		OfflineOnStart:  string(confirm.Ask),
 		Shape:           DefaultShape,
+		Light:           LightEdge,
+		Glyphs:          GlyphsFilled,
+		Layout:          LayoutCards,
 		ButtonLabels:    LabelsBoth,
 		SidebarLabels:   LabelsBoth,
 		TabLabels:       LabelsBoth,
@@ -886,7 +915,9 @@ func Defaults() Settings {
 		MaintenanceCompactOnSchedule: false,
 		BackupAuto:                   false,
 		BackupIntervalDays:           DefaultBackupIntervalDays,
+		BackupAt:                     DefaultBackupAt,
 		BackupKeep:                   DefaultBackupKeep,
+		BackupCredentials:            true,
 		LogFile:                      DefaultLogFile(),
 		ReclaimTrust:                 string(reclaim.DefaultTrust),
 		// Quiet mode ships with a slot count and no speed. The box has no idea
@@ -989,6 +1020,7 @@ func (s *Store) Path() string { return s.path }
 func migrate(raw []byte, n Settings) Settings {
 	n = migrateArchiveDisposal(raw, n)
 	n = migrateAutoStart(raw, n)
+	n = migrateStartPolicies(raw, n)
 	n = migrateStall(raw, n)
 	n = migrateLabels(raw, n)
 	n = migrateUploadLimit(raw, n)
@@ -1109,6 +1141,19 @@ func (s *Store) SetPartial(patch map[string]json.RawMessage) (Settings, error) {
 		return s.cur, err
 	}
 	return s.setLocked(merged)
+}
+
+// Update lets change edit the stored settings under the same lock that writes
+// them back, for a change built from the current value, like an addition to a
+// list. Nothing is written when change reports no change.
+func (s *Store) Update(change func(*Settings) bool) (Settings, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	n := s.cur
+	if !change(&n) {
+		return s.cur, nil
+	}
+	return s.setLocked(n)
 }
 
 // setLocked is Set's body, factored out so SetPartial can build its merged
@@ -1241,5 +1286,6 @@ func sanitize(n Settings) Settings {
 	n = sanitizeTrustedProxies(n)
 	n = sanitizeRelay(n)
 	n.ModulesOff = cleanModulesOff(n.ModulesOff)
+	n.SizeUnit = sizeUnit
 	return n
 }

@@ -2,6 +2,7 @@ name: Style
 
 on:
   push:
+    branches: [main]
   pull_request:
 
 permissions:
@@ -9,4 +10,4 @@ permissions:
 
 jobs:
   comments:
-    uses: junkerderprovinz/junkerderprovinz/.github/workflows/comment-style.yml@f5937a675c3b6a983563f2c59ae05493a2efb8d5 # main
+    uses: junkerderprovinz/junkerderprovinz/.github/workflows/comment-style.yml@f8fde74b7a7af7e58c24ee6ee7c024effa596b08 # main

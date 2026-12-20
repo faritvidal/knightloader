@@ -7,6 +7,7 @@ package app
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
 	"path/filepath"
@@ -24,9 +25,13 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/proxycfg"
 	"github.com/junkerderprovinz/knightloader/internal/reconnect"
 	"github.com/junkerderprovinz/knightloader/internal/resolver"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/alfafile"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/debrid"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/filefactory"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/filer"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/gigapeta"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/hostheaders"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/icerbox"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/jd"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/keep2share"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/mega"
@@ -36,7 +41,11 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/resolver/remotefs"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/torbox"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/torrent"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/turbobit"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/upstore"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/webshare"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/xfs"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/yetishare"
 	"github.com/junkerderprovinz/knightloader/internal/rules"
 	"github.com/junkerderprovinz/knightloader/internal/script"
 	"github.com/junkerderprovinz/knightloader/internal/settings"
@@ -101,7 +110,32 @@ func (a *App) modeForLocked(t *core.Task, resolverID string) core.DownloadMode {
 // An order entry names a service and moves all of its account slots, so a
 // second key is not left behind at its automatic priority. An entry naming a
 // full slot id is honoured as written.
+//
+// One of KnightLoader's own clients that downloads for free never ranks below
+// JD's free mode, which fetches the same link but shows nobody its captchas.
+// The card has no row for such a client, so wherever an order puts it, nobody
+// placed it there.
 func dynamicPrio(res resolver.Resolver, url string, order []string) int {
+	prio := orderedPrio(res, url, order)
+	if freeOwnClient(res) && jd.LoginHost(url) == "" {
+		// On a tie the registry puts the client, with its higher priority,
+		// ahead of JD.
+		return max(prio, orderedPrio(jd.Resolver{}, url, order))
+	}
+	return prio
+}
+
+// freeOwnClient reports whether res is one of KnightLoader's own hoster
+// clients and is not downloading on a login.
+func freeOwnClient(res resolver.Resolver) bool {
+	if l, ok := res.(resolver.LoginHoster); ok && l.LoginHost() != "" {
+		return false
+	}
+	return ownHosterID(res.Info().ID)
+}
+
+// orderedPrio is dynamicPrio before it keeps a free own client above JD.
+func orderedPrio(res resolver.Resolver, url string, order []string) int {
 	id := res.Info().ID
 	switch id {
 	case hostheaders.ResolverID, remotefs.ResolverID:
@@ -329,6 +363,9 @@ func (a *App) setWaitingLocked(ids []string, only core.Waiting, per ...map[strin
 			if w, ok := m[id]; ok {
 				want = w
 			}
+		}
+		if want != core.WaitingConflict {
+			t.Conflict = nil
 		}
 		if t.Waiting == want {
 			continue
@@ -709,19 +746,25 @@ func (a *App) nextResolverLocked(t *core.Task) string {
 	return ""
 }
 
+// errConnectionBusy is every connection that may carry a host being at its
+// download limit, or banned for that host. The download waits for one.
+var errConnectionBusy = errors.New("every connection that may carry this host is busy")
+
 // routeForLocked picks the outbound connection for a task and returns its id.
 // A download whose kind goes through the VPN goes there and nowhere else. Then
 // the task's own choice wins; otherwise the picker applies this host's list,
-// filters, per-connection limits and bans. No picker, no usable entry, or an
-// entry whose Route fails all mean the machine's own address. Caller holds
-// a.mu.
-func (a *App) routeForLocked(t *core.Task, host string) (proxycfg.Route, string) {
+// filters, per-connection limits and bans. No picker, or no entry claiming the
+// host, means the machine's own address. A host whose connections are all busy
+// gets errConnectionBusy, and an entry no download can use gets an
+// *unusableConnection; neither ever falls back to the machine's own address,
+// which would bypass the proxy the user chose. Caller holds a.mu.
+func (a *App) routeForLocked(t *core.Task, host string) (proxycfg.Route, string, error) {
 	if r, ok := a.vpnRoute(t); ok {
-		return r, vpnRouteID
+		return r, vpnRouteID, nil
 	}
 	p := a.picker
 	if p == nil {
-		return proxycfg.Route{}, ""
+		return proxycfg.Route{}, "", nil
 	}
 	// Current load per connection, counted over running tasks, so limits hold.
 	inUse := map[string]int{}
@@ -732,16 +775,42 @@ func (a *App) routeForLocked(t *core.Task, host string) (proxycfg.Route, string)
 	}
 	e, ok := p.PickFor(t.Connection, host, inUse)
 	if !ok {
-		return proxycfg.Route{}, ""
+		return proxycfg.Route{}, "", errConnectionBusy
 	}
 	r, err := e.Route()
 	if err != nil {
-		// Sanitize already refuses malformed entries, so this is a bug; it
-		// should not take the download down with it.
-		log.Printf("connection %s is unusable, going out directly: %v", e.ID, err)
-		return proxycfg.Route{}, ""
+		return proxycfg.Route{}, "", &unusableConnection{entry: e, err: err}
 	}
-	return r, e.ID
+	return r, e.ID, nil
+}
+
+// unusableConnection is a connection the picker chose that no download can go
+// through, such as a SOCKS4 proxy.
+type unusableConnection struct {
+	entry proxycfg.Entry
+	err   error
+}
+
+func (u *unusableConnection) Error() string {
+	return fmt.Sprintf("not downloaded: connection %s cannot carry downloads: %v", u.entry, u.err)
+}
+
+func (u *unusableConnection) Unwrap() error { return u.err }
+
+// failOn records on t that its connection cannot carry it.
+func (u *unusableConnection) failOn(t *core.Task) {
+	u.log(t.ID)
+	t.Status = core.StatusError
+	t.Reason = core.ReasonUnknown
+	t.SetError(u.Error(), core.CodeConnectionUnusable, u.params())
+}
+
+func (u *unusableConnection) log(taskID string) {
+	log.Printf("connection %s cannot carry downloads, so task %s was not started: %v", u.entry.ID, taskID, u.err)
+}
+
+func (u *unusableConnection) params() map[string]string {
+	return map[string]string{"connection": u.entry.String()}
 }
 
 // maxForcedDownloads bounds the pool forced tasks run in, on top of the
@@ -959,6 +1028,21 @@ func (a *App) dispatchLocked() {
 			settled = append(settled, a.copyLocked(t))
 			continue
 		}
+		// The copies of one file are compared once more before bytes move, for
+		// rows stored with both sizes known or sized under another mirror
+		// policy. A copy that has not started is parked as a spare.
+		if parked := a.foldLateMirrorsLocked(t, true); len(parked) > 0 {
+			for _, p := range parked {
+				if p.Status == core.StatusQueued {
+					waiting[p.ID] = core.WaitingDisabled
+				}
+				settled = append(settled, a.copyLocked(p))
+			}
+			if !t.Enabled {
+				rest = append(rest, id)
+				continue
+			}
+		}
 		// The recorded resolver is honoured, since after a fallback it is not
 		// the best match.
 		res := a.resolverForTaskLocked(t)
@@ -1000,7 +1084,29 @@ func (a *App) dispatchLocked() {
 			settled = append(settled, a.copyLocked(t))
 			continue
 		}
-		prev := t.Resolver
+		// The connection is settled before the link is resolved, so a link
+		// that has to wait for one is not unlocked again on every pass.
+		be := a.backendFor(res.Info().ID)
+		var route proxycfg.Route
+		chosen := ""
+		if be == a.Engine {
+			// The engine is all a route reaches. A backend that hands its
+			// link on to it is routed there (see handedJobLocked).
+			var err error
+			route, chosen, err = a.routeForLocked(t, h)
+			var unusable *unusableConnection
+			switch {
+			case errors.Is(err, errConnectionBusy):
+				waiting[id] = core.WaitingConnection
+				rest = append(rest, id)
+				continue
+			case errors.As(err, &unusable):
+				unusable.failOn(t)
+				settled = append(settled, a.copyLocked(t))
+				continue
+			}
+		}
+		prev, prevMode := t.Resolver, t.Mode
 		t.Resolver = res.Info().ID
 		t.Mode = a.modeForLocked(t, t.Resolver)
 		// a.ctx, because a.mu is held: a hanging resolver must not keep the
@@ -1030,11 +1136,8 @@ func (a *App) dispatchLocked() {
 			settled = append(settled, a.copyLocked(t))
 			continue
 		}
-		be := a.backendFor(t.Resolver)
-		// One collision policy for both the skip check and the engine.
-		// CollisionFor resolves the category's rule; ParsePolicy alone would
-		// turn an unset category rule into rename.
-		policy := collide.ParsePolicy(cfg.CollisionFor(t.Category))
+		// One collision policy for the skip and ask checks and the engine.
+		policy := collisionFor(t, cfg)
 		// What an earlier attempt of this task left. The library would find it
 		// under the task's name and write this attempt beside it as
 		// "name (1).ext", once per restart, so it goes before the backend
@@ -1050,7 +1153,7 @@ func (a *App) dispatchLocked() {
 		if policy == collide.Skip && filename(t) != "" && !ownPlace {
 			// The sanitised name is what would land on disk. The task's own
 			// leftover is not in its way.
-			target := filepath.Join(dir, diskName(collide.SafeName(t.Name)))
+			target := conflictTarget(dir, t)
 			if taken, err := collide.Check(target); err == nil && taken && !own.at(target) {
 				// Availability is untouched: this is about the folder, not the
 				// link.
@@ -1059,6 +1162,23 @@ func (a *App) dispatchLocked() {
 				t.SetError("not downloaded: "+target+" already exists", core.CodeFileExists,
 					map[string]string{"file": filepath.Base(target)})
 				settled = append(settled, a.copyLocked(t))
+				continue
+			}
+		}
+		// Ask is decided here for the same reason, and the engine asks again
+		// about a name only the server gives (see askAgainLocked).
+		if policy == collide.Ask && filename(t) != "" && !ownPlace {
+			target := conflictTarget(dir, t)
+			if c, ok := conflictAt(target, cfg.CollisionMaxAttempts); ok && !own.at(target) {
+				// Nothing started, so the backend it was on is still its own.
+				t.Resolver, t.Mode = prev, prevMode
+				if t.Conflict == nil || *t.Conflict != c {
+					t.Conflict = &c
+					// So setWaitingLocked sees a change and sends the figures.
+					t.Waiting = core.WaitingNone
+				}
+				waiting[id] = core.WaitingConflict
+				rest = append(rest, id)
 				continue
 			}
 		}
@@ -1082,12 +1202,6 @@ func (a *App) dispatchLocked() {
 			}
 		}
 		conns := connsFor(t, cfg, result.Connections, hostCapFor(res, h))
-		route, chosen := a.routeForLocked(t, h)
-		if be != a.Engine {
-			// The engine is all a route reaches. A backend that hands its link
-			// on to it records the route there (see handedJobLocked).
-			chosen = ""
-		}
 		t.Connection = chosen
 		// The new attempt reports the file it writes itself. A torrent the
 		// torrent engine takes up again lands where it was, and a magnet's
@@ -1157,7 +1271,7 @@ func (a *App) engineJobLocked(t *core.Task, cfg settings.Settings, url string, h
 	job := engine.Job{
 		TaskID: t.ID, URL: url, Headers: headers, Conns: conns,
 		Dir: a.dirFor(t), WorkDir: a.stagedDirFor(t),
-		Collision: collide.ParsePolicy(cfg.CollisionFor(t.Category)), MaxCollisionAttempts: cfg.CollisionMaxAttempts,
+		Collision: collisionFor(t, cfg), MaxCollisionAttempts: cfg.CollisionMaxAttempts,
 		// These take a link by its look or its origin alone, without knowing
 		// it is a file, and a playlist behind it goes on to yt-dlp.
 		PassOnPlaylists: t.Resolver == "direct" || t.Resolver == "http" || t.Resolver == hostheaders.ResolverID,
@@ -1303,7 +1417,11 @@ func (a *App) HonoursCollisionPolicy(resolverID string) bool {
 	switch a.backendFor(resolverID).(type) {
 	case *engine.Engine, *debrid.Backend, *debrid.TorrentBackend, *torbox.Backend, *usenet.Files,
 		*onefichier.Backend, *xfs.Backend, *hoster.Backend, *rapidgator.Backend, *keep2share.Backend, *nitroflare.Backend,
-		*filer.Backend, *rapidgator.FreeBackend, *keep2share.FreeBackend, *filer.FreeBackend:
+		*filer.Backend, *rapidgator.FreeBackend, *keep2share.FreeBackend, *filer.FreeBackend,
+		*turbobit.Backend, *turbobit.FreeBackend,
+		*gigapeta.Backend, *gigapeta.FreeBackend, *upstore.Backend, *upstore.FreeBackend,
+		*webshare.Backend, *webshare.FreeBackend, *alfafile.Backend, *icerbox.Backend,
+		*filefactory.Backend, *filefactory.FreeBackend, *yetishare.Backend, *yetishare.FreeBackend:
 		return true
 	}
 	return false
@@ -1339,10 +1457,17 @@ func (a *App) backendFor(resolverID string) backend {
 		return a.hosters[resolverID].be
 	case resolverID == "jd" && a.jd != nil:
 		return a.jd
+	// JD and yt-dlp answer through the backend that started their downloads
+	// even while a rewire leaves them unwired, since the engine knows nothing
+	// of those transfers.
+	case resolverID == "jd" && a.jdRuns != nil:
+		return a.jdRuns
 	case resolverID == "torbox" && a.torbox != nil:
 		return a.torbox
 	case resolverID == "ytdlp" && a.ytdlp != nil:
 		return a.ytdlp
+	case resolverID == "ytdlp" && a.ytdlpRuns != nil:
+		return a.ytdlpRuns
 	case resolverID == usenet.ResolverID:
 		return a.usenetStateFor().files
 	case resolverID == local.ResolverID:
@@ -1370,6 +1495,30 @@ func (a *App) ReconnectState() ReconnectState {
 // before every automatic attempt.
 func (a *App) reconnectConfigured() bool {
 	return a.Settings.Get().Reconnect.Validate() == nil
+}
+
+// wentOutDirectlyLocked reports whether t's download reached the internet
+// over the machine's own address, the one a router reconnect changes. Caller
+// holds a.mu.
+func (a *App) wentOutDirectlyLocked(t *core.Task) bool {
+	if a.through(trafficOf(t)) {
+		return false
+	}
+	switch t.Connection {
+	case "", proxycfg.DirectID:
+		return true
+	case vpnRouteID:
+		return false
+	}
+	if a.picker != nil {
+		for _, e := range a.picker.Entries() {
+			if e.ID == t.Connection {
+				r, err := e.Route()
+				return err == nil && !r.Proxied()
+			}
+		}
+	}
+	return false
 }
 
 // Reconnect runs one reconnect immediately. Every run goes through here, so
@@ -1422,7 +1571,9 @@ func (a *App) onUpdate(id string, u core.Update) {
 	stale := u.Status != core.StatusDone && u.Status != core.StatusError && (!a.active[id] || closing)
 	// The name comes from the download server or the backend's service, and
 	// the task's file is found by joining it to a folder.
+	nameLearned := false
 	if name := collide.BaseName(u.Name); name != "" {
+		nameLearned = name != t.Name
 		t.Name = name
 	}
 	sizeLearned := u.Size > 0 && u.Size != t.Size
@@ -1512,8 +1663,13 @@ func (a *App) onUpdate(id string, u core.Update) {
 			t.Reason = regionRefusal(t.URL, classify(f))
 		}
 		code, params := codeFor(f, t.Reason)
-		if code == "" {
+		// A backend that names the cause and its code knows more than the
+		// sentence, such as a hoster login whose traffic does not cover the file.
+		if code == "" || u.Reason != "" && u.Code != "" {
 			code, params = u.Code, u.Params
+		}
+		if code == core.CodeQuotaUsed && params["host"] == "" {
+			params = map[string]string{"host": siteOf(t.URL)}
 		}
 		var resets time.Time
 		code, params, resets = a.quotaFailureLocked(t, u.Err, code, params)
@@ -1525,6 +1681,13 @@ func (a *App) onUpdate(id string, u core.Update) {
 	}
 	// The ffmpeg being fetched mends this, so the row waits for it.
 	if u.Status == core.StatusError && t.Reason == core.ReasonNoFFmpeg && a.awaitFFmpegLocked(t) {
+		a.dispatchLocked()
+		c := a.copyLocked(t)
+		a.mu.Unlock()
+		a.publish(&c)
+		return
+	}
+	if u.Status == core.StatusError && t.ErrorCode == core.CodeFileExists && a.askAgainLocked(t) {
 		a.dispatchLocked()
 		c := a.copyLocked(t)
 		a.mu.Unlock()
@@ -1665,6 +1828,11 @@ func (a *App) onUpdate(id string, u core.Update) {
 			why = t.Resolver + " has switched off " + siteOf(t.URL)
 		}
 		next := a.nextResolverLocked(t)
+		if next != "" && a.freeRefusedLocked(t, next) {
+			// Handed to it, the link would count the service above as passed
+			// and never wait for it.
+			next = ""
+		}
 		if next != "" {
 			log.Printf("task %s: %s, trying %s", id, why, next)
 		} else {
@@ -1687,6 +1855,11 @@ func (a *App) onUpdate(id string, u core.Update) {
 		// Refiled with the name and size the backend reported, so mirrors can
 		// be matched on them.
 		a.dupes.Add(linkEntry(t))
+		if nameLearned || sizeLearned {
+			for _, p := range a.foldLateMirrorsLocked(t, false) {
+				named = append(named, a.copyLocked(p))
+			}
+		}
 	}
 
 	// Failures are retried a bounded number of times with growing delays,
@@ -1761,10 +1934,20 @@ func (a *App) onUpdate(id string, u core.Update) {
 	// ReasonLimit also covers used-up account allowances, where a reconnect
 	// does not help, but a wasted reconnect is the cheaper mistake. The one
 	// allowance known to be an account's is left out. Never while the queue is
-	// halted.
+	// halted, and never for a download the hoster saw coming from a proxy or
+	// the VPN, whose address a reconnect does not change.
 	limitHit := (u.Retry > 0 || t.Reason == core.ReasonLimit) && t.ErrorCode != core.CodeQuotaUsed
+	// A proxy the hoster refused is passed over for that host while another
+	// connection may carry it (see proxycfg.Picker.Pick).
+	if u.Status == core.StatusError && t.ErrorCode == core.CodeAccessDenied {
+		switch t.Connection {
+		case "", proxycfg.DirectID, vpnRouteID:
+		default:
+			a.bans.Ban(t.Connection, hostOf(t.URL))
+		}
+	}
 	reconnectFor := ""
-	if retryIn > 0 && limitHit && !a.halted && addressMayHelp(t.Reason) && a.reconnectConfigured() {
+	if retryIn > 0 && limitHit && !a.halted && addressMayHelp(t.Reason) && a.reconnectConfigured() && a.wentOutDirectlyLocked(t) {
 		reconnectFor = id
 	}
 	// "Start now" holds through a fallback and a retry, which put the link back
@@ -1851,7 +2034,7 @@ func (a *App) onUpdate(id string, u core.Update) {
 	}
 	if hitStopMark {
 		log.Printf("stop mark reached at %s; the queue is halted", c.Name)
-		a.Hub.Broadcast("queue", a.Queue())
+		a.broadcastQueue()
 	}
 }
 
@@ -1941,9 +2124,14 @@ func retryDelay(attempt int, base, ceiling time.Duration) time.Duration {
 
 // retryAfter restarts a failed task after d, but only while the task still
 // carries the deadline this timer was armed for. Otherwise an older timer
-// could restart a task in the middle of a newer, longer wait.
+// could restart a task in the middle of a newer, longer wait. The retry runs
+// as tracked work, so one that comes due while the app closes does nothing.
 func (a *App) retryAfter(id string, d time.Duration, due time.Time) {
 	time.AfterFunc(d, func() {
+		if !a.track() {
+			return
+		}
+		defer a.wg.Done()
 		a.mu.Lock()
 		t := a.tasks[id]
 		mine := t != nil && t.Status == core.StatusError && !t.NextTry.IsZero() && t.NextTry.Equal(due)

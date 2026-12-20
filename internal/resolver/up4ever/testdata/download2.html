@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Download {{.Name}}</title>
+</head>
+<body>
+{{if .SignedIn}}<a class="u4-nav__link" href="https://www.up-4ever.net/?op=logout">Logout</a>
+{{end}}  <section class="u4-sec">
+    <div class="u4-wrap">
+      <h1 class="uW1-title">{{.Name}}</h1>
+      <form name="F1" method="POST" action="" class="uW1-stage">
+        <input type="hidden" name="op" value="download2">
+        <input type="hidden" name="id" value="{{.ID}}">
+        <input type="hidden" name="rand" value="{{.Rand}}">
+        <input type="hidden" name="referer" value="">
+        <input type="hidden" name="method_free" value="{{if not .Premium}}Free Download{{end}}">
+        <input type="hidden" name="method_premium" value="{{if .Premium}}1{{end}}">
+          <input type="hidden" id="adblock_detected" name="adblock_detected" value="0">
+          <input type="hidden" id="adblock_gate" name="adblock_gate" value="0">
+{{if .Password}}          <div class="uW1-pass"><input type="password" name="password" class="uW1-input"></div>
+{{end}}{{if eq .Captcha "cf-turnstile" "g-recaptcha" "h-captcha"}}          <div class="uW1-verify">
+            <div class="uW1-verify__head"><i class="ph-fill ph-seal-check"></i> <span>Verify you're human</span></div>
+            <div class="uW1-verify__body"><div class="{{.Captcha}}" data-sitekey="{{.SiteKey}}"></div>
+</div>
+          </div>
+{{end}}            <button id="downloadbtn" class="uW1-bigbtn downloadbtn" type="submit">
+              <span class="uW1-bigbtn__body">
+                <strong>Create download link</strong>
+                <small>Size: {{.Size}}</small>
+              </span>
+{{if .Countdown}}                <span class="uW1-bigbtn__timer" id="countdown" data-status="disabled">
+                  <span class="countdown">Wait <span id="seconds">{{.Countdown}}</span> seconds</span>
+                </span>
+{{end}}            </button>
+      </form>
+    </div>
+  </section>
+</body>
+</html>

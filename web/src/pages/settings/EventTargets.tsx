@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
+import { RunLegend } from '@glimstone/react/RunLegend';
 import { BrandPicker } from '../../components/BrandPicker';
 import { catalogBrands } from '../../components/CatalogTiles';
-import { Button, Modal } from '../../components/ui';
+import { Button, EmptyState, Modal } from '../../components/ui';
 import { NOTIFY_PROVIDERS } from '../../lib/catalogs/notifyProviders';
+import { useDeliveryRunsText } from '../../lib/deliveryRuns';
 import { IconAdd, IconClose, IconLink } from '../../lib/icons';
 import { useT } from '../../lib/i18n';
 import {
@@ -78,6 +80,7 @@ function useVocabulary(): { triggers: string[]; placeholders: Placeholder[] } {
 
 export function EventTargetsCard({ hue }: { hue: number }) {
   const { t } = useT();
+  const runsText = useDeliveryRunsText();
   const kindName = useKindName();
   const { cfg, saved, patch } = useDraft();
 
@@ -124,10 +127,7 @@ export function EventTargetsCard({ hue }: { hue: number }) {
     >
       <div>
         {rows.length === 0 ? (
-          <p className="py-6 text-center text-sm text-carbon-textSub">
-            {t('settings.eventTargets.empty')}
-            <span className="mt-1 block text-meta text-carbon-textMuted">{t('settings.eventTargets.emptyHint')}</span>
-          </p>
+          <EmptyState art="events" nested title={t('settings.eventTargets.empty')} />
         ) : (
           <ul className="flex flex-col">
             {rows.map((row, i) => (
@@ -146,6 +146,11 @@ export function EventTargetsCard({ hue }: { hue: number }) {
               />
             ))}
           </ul>
+        )}
+        {rows.length > 0 && (
+          <div className="hidden border-t border-stone-border/60 pt-3 sm:block">
+            <RunLegend text={runsText} />
+          </div>
         )}
       </div>
       {picking && (

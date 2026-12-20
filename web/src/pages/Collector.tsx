@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { recheckTasks, type Task } from '../lib/api';
+import { ok, recheckTasks, type Task } from '../lib/api';
+import { message } from '../lib/intake';
+import { taskRefusal } from '../lib/taskRefusal';
 import { useTasks } from '../lib/useTasks';
 import { useStartTasks } from '../lib/useStartTasks';
 import { useReportListView } from '../lib/listview';
@@ -53,11 +55,7 @@ import { SelectionReach } from '../components/SelectionReach';
 import {
   IconCheck,
   IconClearSelection,
-  IconClose,
-  IconCollector,
   IconPlay,
-  IconSearch,
-  IconTrash,
   IconUndo,
 } from '../lib/icons';
 
@@ -166,6 +164,7 @@ export function Collector() {
   }, [selected, reach, toast, t]);
 
   const removal = useRemoval({ all, selected, base: '/api', drawn, onDone: clearSelection });
+  const removeRows = useCallback((ids: string[]) => void removal.removeNow(ids), [removal.removeNow]);
   // Every staged link of a package, rows the filters and facets hide included.
   const members = useCallback((pkg: string) => collected.filter((x) => (x.package || '') === pkg), [collected]);
   const rename = useRename({ all, base: '/api', members, command: 'collector.rename' });
@@ -267,10 +266,13 @@ export function Collector() {
           label: t('collector.checkAll'),
           icon: <IconCheck width={14} height={14} />,
           disabled: collected.length === 0,
-          onSelect: () => {
-            recheckTasks([]);
-            toast(t('task.recheck'), 'info');
-          },
+          onSelect: () =>
+            void recheckTasks([])
+              .then(ok)
+              .then(
+                () => toast(t('task.recheck'), 'info'),
+                (e: unknown) => toast(taskRefusal(e, t) ?? t('list.failed', { error: message(e) }), 'fail'),
+              ),
         },
       ],
     },
@@ -349,10 +351,8 @@ export function Collector() {
       <PageHeader title={t('nav.collector')} />
 
       {/* Two cards of equal height through the row's default stretch, as low
-          as the form needs; AddLinksForm takes the free width. The cards sit
-          deeper than .glim-column-top reaches in index.css, so the row keeps
-          the room their badges overhang the top edge by. */}
-      <div className="flex min-w-0 shrink-0 flex-col gap-4 pt-3 lg:flex-row">
+          as the form needs; AddLinksForm takes the free width. */}
+      <div className="flex min-w-0 shrink-0 flex-col gap-4 lg:flex-row">
         <div className="min-w-0 flex-1">
           <AddLinksForm
             pkg={pkg}
@@ -425,14 +425,12 @@ export function Collector() {
         >
         <ListSearch value={search} onChange={narrowing.setSearch} handle={searchHandle} area={listArea} />
         {collected.length === 0 ? (
-          <EmptyState
+          <EmptyState art="collector"
             fill
-            icon={<IconCollector width={26} height={26} />}
             title={t('empty.collectorTitle')}
-            hint={t('empty.collectorHint')}
           />
         ) : filtered.length === 0 ? (
-          <EmptyState fill icon={<IconSearch width={26} height={26} />} title={t('downloads.noMatch')} />
+          <EmptyState art="search" fill title={t('downloads.noMatch')} />
         ) : (
           // A flex column, since h-full on TaskListCard does not resolve through
           // a flex-grown overflow box. pt-3 keeps the card's title badge inside
@@ -446,6 +444,7 @@ export function Collector() {
               profile="collector"
               // As in Downloads.tsx: one removal question for the whole page.
               onRemovePackage={removal.ask}
+              onRemove={removeRows}
               rename={rename}
               stopMark={queueVerbs.stopMark}
               title={narrowedTitle(filters, t, t('collector.listTitle'))}

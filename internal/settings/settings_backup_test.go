@@ -19,6 +19,44 @@ func TestAutomaticBackupsShipOffWithADayAndAWeekKept(t *testing.T) {
 	}
 }
 
+func TestAutomaticBackupsShipAtThreeWithTheCredentials(t *testing.T) {
+	d := Defaults()
+	if d.BackupAt != "03:00" || !d.BackupCredentials {
+		t.Errorf("the schedule ships at %q with credentials %v; want 03:00 and true", d.BackupAt, d.BackupCredentials)
+	}
+}
+
+func TestSanitizeBackupKeepsAClockTimeAndDropsAnythingElse(t *testing.T) {
+	for in, want := range map[string]string{
+		"22:30":  "22:30",
+		" 7:05 ": "07:05",
+		"00:00":  "00:00",
+		"24:00":  DefaultBackupAt,
+		"3 pm":   DefaultBackupAt,
+		"":       DefaultBackupAt,
+	} {
+		if got := sanitize(Settings{BackupAt: in}).BackupAt; got != want {
+			t.Errorf("backupAt %q sanitised to %q, want %q", in, got, want)
+		}
+	}
+}
+
+// A settings file without the switch takes the default, which keeps the
+// credentials in where a backup password is set.
+func TestAnOlderSettingsFileKeepsTheCredentialsInTheBackups(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, FileName), []byte(`{"backupAuto": true}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	s, err := Load(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := s.Get(); !got.BackupCredentials || got.BackupAt != DefaultBackupAt {
+		t.Errorf("an older file loads with credentials %v at %q; want true at %s", got.BackupCredentials, got.BackupAt, DefaultBackupAt)
+	}
+}
+
 func TestSanitizeBackupClampsBothNumbers(t *testing.T) {
 	for _, c := range []struct {
 		interval, keep         int
@@ -138,5 +176,16 @@ func TestABackupFolderWithDotDotIsCheckedWhereItLeads(t *testing.T) {
 	}
 	if got := sanitize(Settings{BackupDir: dir}).BackupDir; got != empty {
 		t.Errorf("the folder is stored as %q, want %q", got, empty)
+	}
+}
+
+// A file from before the switch keeps backing up the stored passwords wherever
+// a backup password locks them.
+func TestBackupsCarryTheStoredPasswordsUntilToldNotTo(t *testing.T) {
+	if !loadFrom(t, `{}`).BackupCredentials {
+		t.Error("a file that says nothing leaves the stored passwords out")
+	}
+	if loadFrom(t, `{"backupCredentials":false}`).BackupCredentials {
+		t.Error("backupCredentials false keeps the stored passwords in")
 	}
 }

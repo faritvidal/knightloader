@@ -90,6 +90,7 @@ func registerAll(reg *Registry, a *app.App) {
 	registerPlayback(reg, a)
 	registerDebridDrive(reg, a)
 	registerUsenetServers(reg, a)
+	registerIndexers(reg, a)
 	registerVPN(reg, a)
 	registerMCP(reg, a)
 }

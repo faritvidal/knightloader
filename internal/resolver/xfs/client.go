@@ -1,17 +1,23 @@
 package xfs
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"maps"
+	"mime/multipart"
 	"net/http"
 	"net/http/cookiejar"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 
+	"github.com/junkerderprovinz/knightloader/internal/hostalias"
+	"github.com/junkerderprovinz/knightloader/internal/hoster"
 	"github.com/junkerderprovinz/knightloader/internal/ownlogin"
 )
 
@@ -68,8 +74,8 @@ type Client struct {
 	base *url.URL
 }
 
-// NewClient reads site's pages from base, "https://" + site.Host outside
-// tests, through hc.
+// NewClient reads site's pages from base, site.Home() outside tests,
+// through hc.
 func NewClient(site *Site, base string, hc *http.Client) *Client {
 	u, err := url.Parse(strings.TrimSuffix(base, "/"))
 	if err != nil {
@@ -79,7 +85,7 @@ func NewClient(site *Site, base string, hc *http.Client) *Client {
 	// A redirect is read rather than followed: the one that leaves the site
 	// is the download link.
 	c.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
-	return &Client{site: site, pat: site.Patterns.with(Classic), hc: &c, base: u}
+	return &Client{site: site, pat: site.Patterns.with(site.Media.base()), hc: &c, base: u}
 }
 
 // Site is the hoster the client reads.
@@ -143,12 +149,17 @@ type reply struct {
 	status   int
 	body     string
 	location *url.URL
+	// at is the address get read the answer from, after the redirects it
+	// followed.
+	at string
 }
 
 // onSite reports whether u is one of the site's pages rather than a
-// download, which the download servers and some sites themselves serve.
+// download, which the download servers and some sites themselves serve. The
+// site's other domains count as its own, since these hosters move between
+// them and redirect the old address to the new one.
 func (s *Session) onSite(u *url.URL) bool {
-	if !strings.EqualFold(u.Host, s.c.base.Host) {
+	if !strings.EqualFold(u.Host, s.c.base.Host) && hostalias.Canonical(u.Host) != hostalias.Canonical(s.c.base.Host) {
 		return false
 	}
 	return first(s.c.pat.Link, `"`+u.String()+`"`) == nil
@@ -162,16 +173,42 @@ func signInWall(u *url.URL) bool {
 }
 
 func (s *Session) do(ctx context.Context, method, target string, fields url.Values, referer string) (reply, error) {
+	if fields == nil {
+		return s.send(ctx, method, target, nil, referer)
+	}
+	return s.send(ctx, method, target, &Form{Fields: fields}, referer)
+}
+
+// send is do for a whole form, nil for none.
+func (s *Session) send(ctx context.Context, method, target string, f *Form, referer string) (reply, error) {
 	var body io.Reader
-	if fields != nil {
-		body = strings.NewReader(fields.Encode())
+	contentType := ""
+	switch {
+	case f == nil:
+	case f.Multipart:
+		var b bytes.Buffer
+		w := multipart.NewWriter(&b)
+		for _, name := range slices.Sorted(maps.Keys(f.Fields)) {
+			for _, v := range f.Fields[name] {
+				if err := w.WriteField(name, v); err != nil {
+					return reply{}, err
+				}
+			}
+		}
+		if err := w.Close(); err != nil {
+			return reply{}, err
+		}
+		body, contentType = &b, w.FormDataContentType()
+	default:
+		body, contentType = strings.NewReader(f.Fields.Encode()), "application/x-www-form-urlencoded"
 	}
 	req, err := http.NewRequestWithContext(ctx, method, target, body)
 	if err != nil {
 		return reply{}, err
 	}
-	if fields != nil {
-		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	if f != nil {
+		maps.Copy(req.Header, f.Header)
+		req.Header.Set("Content-Type", contentType)
 	}
 	if referer != "" {
 		req.Header.Set("Referer", referer)
@@ -191,14 +228,26 @@ func (s *Session) do(ctx context.Context, method, target string, fields url.Valu
 		return reply{}, err
 	}
 	r.body = string(b)
+	if rewrite := s.c.site.Rewrite; rewrite != nil {
+		r.body = rewrite(r.body)
+	}
 	return r, nil
 }
 
 // get reads target, following redirects within the site. A redirect to the
 // sign-in page is errSignedOut, one off the site comes back as it is.
 func (s *Session) get(ctx context.Context, target, referer string) (reply, error) {
+	checked := false
 	for range 4 {
 		r, err := s.do(ctx, http.MethodGet, target, nil, referer)
+		r.at = target
+		if err == nil && r.location == nil {
+			var again bool
+			if again, err = s.pass(ctx, r.body, checked); again {
+				checked = true
+				continue
+			}
+		}
 		if err != nil || r.location == nil || !s.onSite(r.location) {
 			return r, err
 		}
@@ -208,6 +257,35 @@ func (s *Session) get(ctx context.Context, target, referer string) (reply, error
 		referer, target = target, r.location.String()
 	}
 	return reply{}, errors.New("the site sent the request round in circles")
+}
+
+// errChallenge is a site whose script check turned the client away even
+// after it was passed.
+var errChallenge = errors.New("the site's script check did not let the client through")
+
+// pass passes the site's Challenge on page, reporting whether the page is to
+// be read again. checked is set for a page read after the check was passed.
+func (s *Session) pass(ctx context.Context, page string, checked bool) (bool, error) {
+	if s.c.site.Challenge == nil {
+		return false, nil
+	}
+	cookies := map[string]string{}
+	for _, ck := range s.jar.Cookies(s.c.base) {
+		cookies[ck.Name] = ck.Value
+	}
+	set, wait, ok := s.c.site.Challenge(page, cookies)
+	switch {
+	case !ok:
+		return false, nil
+	case checked:
+		return false, errChallenge
+	}
+	var list []*http.Cookie
+	for name, value := range set {
+		list = append(list, &http.Cookie{Name: name, Value: value, Path: "/"})
+	}
+	s.jar.SetCookies(s.c.base, list)
+	return true, hoster.Sleep(ctx, wait)
 }
 
 // Page is one step of a download: a page with the form that takes it on, or
@@ -223,11 +301,17 @@ type Page struct {
 	Direct string
 	// URL is the page's address.
 	URL string
+	// Stream is what a video site's player plays or an image host's page
+	// shows, when Direct is that. It is nil for a file the site hands out.
+	Stream *Stream
 
 	form     *Form
 	body     string
 	s        *Session
 	signedIn bool
+	// check is what the page's script posts with the captcha's answer to the
+	// site's CaptchaPost, nil for a page that sends it with the form only.
+	check *scriptPost
 }
 
 // free reports whether the page is a free download's, with its countdown or
@@ -240,6 +324,9 @@ func (p *Page) free() bool {
 // *WaitError come with the page, which still names the file. Every other
 // error comes without one.
 func (c *Client) Open(ctx context.Context, s *Session, link string) (*Page, error) {
+	if c.site.Media != Files {
+		return c.openMedia(ctx, s, link)
+	}
 	norm, ok := c.site.Normalize(link)
 	if !ok {
 		return nil, fmt.Errorf("%s is not a link to a file", link)
@@ -256,6 +343,7 @@ func (c *Client) Open(ctx context.Context, s *Session, link string) (*Page, erro
 	case r.status == http.StatusNotFound || r.status == http.StatusGone:
 		return nil, ErrGone
 	}
+	pageURL = r.at
 	pg := readPage(r.body, c.pat)
 	if pg.gone {
 		return nil, ErrGone
@@ -292,10 +380,44 @@ func (c *Client) step(ctx context.Context, s *Session, pg page, body, pageURL st
 	f.Fields = maps.Clone(f.Fields)
 	p.form = &f
 	p.Captcha = captchaOf(p.form, pageURL)
+	if c.site.CaptchaPost != "" && p.Captcha != nil {
+		p.check = readScriptPost(body, c.site.CaptchaPost)
+	}
 	if err := s.picture(ctx, p.Captcha); err != nil {
 		return nil, err
 	}
+	if c.site.StartCountdown != "" && p.form.Op == "download1" && p.Countdown > 0 {
+		if err := s.startCountdown(ctx, pageURL, p.form); err != nil {
+			return nil, err
+		}
+	}
 	return p, nil
+}
+
+// startCountdown reads the site's StartCountdown from the free page at
+// pageURL and puts the fields its answer names into f.
+func (s *Session) startCountdown(ctx context.Context, pageURL string, f *Form) error {
+	u, err := url.Parse(pageURL)
+	if err == nil {
+		u, err = u.Parse(s.c.site.StartCountdown)
+	}
+	if err != nil {
+		return err
+	}
+	r, err := s.do(ctx, http.MethodGet, u.String(), nil, pageURL)
+	if err != nil {
+		return err
+	}
+	var fields map[string]any
+	if r.status != http.StatusOK || json.Unmarshal([]byte(r.body), &fields) != nil {
+		return fmt.Errorf("the site did not start the countdown (%d)", r.status)
+	}
+	for name, value := range fields {
+		if f.Fields.Has(name) {
+			f.Fields.Set(name, fmt.Sprint(value))
+		}
+	}
+	return nil
 }
 
 // picture reads the picture of an image captcha into it. Any other check
@@ -345,6 +467,31 @@ func (p page) hold(signedIn bool) error {
 	return nil
 }
 
+// confirm posts answer to the site's CaptchaPost as the page's script would.
+func (p *Page) confirm(ctx context.Context, answer string) error {
+	fields := maps.Clone(p.check.fields)
+	fields.Set(p.check.answer, answer)
+	target, err := url.Parse(p.URL)
+	if err == nil {
+		target, err = target.Parse(p.s.c.site.CaptchaPost)
+	}
+	if err != nil {
+		return err
+	}
+	r, err := p.s.do(ctx, http.MethodPost, target.String(), fields, p.URL)
+	switch {
+	case err != nil:
+		return err
+	case r.status != http.StatusOK:
+		return fmt.Errorf("the captcha check answered %d", r.status)
+	case strings.Contains(strings.ToLower(r.body), "wrong captcha"):
+		return ErrCaptchaRefused
+	case strings.HasPrefix(r.body, "ERROR"):
+		return fmt.Errorf("the captcha check answered %q", r.body)
+	}
+	return nil
+}
+
 // Input is what goes into a form beside the fields it carries.
 type Input struct {
 	// Password is the download password, for a form with a password field.
@@ -369,7 +516,15 @@ func (p *Page) Send(ctx context.Context, in Input) (*Page, error) {
 	if f.Fields.Has("adblock_detected") {
 		f.Fields.Set("adblock_detected", "0")
 	}
-	if f.Op == "download1" {
+	switch {
+	case f.Op != "download1":
+	case p.s.c.site.Media != Files && !p.form.buttons.Has(buttonFor(false)):
+		// A video site's form goes on with its own button, such as one
+		// that says "Proceed to video".
+		for name := range p.form.buttons {
+			f.Fields.Set(name, p.form.buttons.Get(name))
+		}
+	default:
 		press(&f, p.form.buttons, p.s.signedIn())
 	}
 	if adjust := p.s.c.site.Adjust; adjust != nil {
@@ -382,7 +537,7 @@ func (p *Page) Send(ctx context.Context, in Input) (*Page, error) {
 	if err != nil {
 		return nil, fmt.Errorf("the download form goes nowhere: %w", err)
 	}
-	r, err := p.s.do(ctx, http.MethodPost, action.String(), f.Fields, p.URL)
+	r, err := p.s.send(ctx, http.MethodPost, action.String(), &f, p.URL)
 	if err != nil {
 		return nil, err
 	}
@@ -398,6 +553,7 @@ func (p *Page) Send(ctx context.Context, in Input) (*Page, error) {
 		if r, err = p.s.get(ctx, at, p.URL); err != nil {
 			return nil, err
 		}
+		at = r.at
 		if r.location != nil {
 			return &Page{Direct: r.location.String(), URL: p.URL}, nil
 		}
@@ -407,6 +563,11 @@ func (p *Page) Send(ctx context.Context, in Input) (*Page, error) {
 	}
 	pat := p.s.c.pat
 	pg := readPage(r.body, pat)
+	if p.s.c.site.Media != Files && pg.link == "" {
+		if next, ok := played(r.body, at, p.form.Fields.Get("id"), p.Name); ok {
+			return next, nil
+		}
+	}
 	switch {
 	case pg.link != "":
 		return &Page{Direct: pg.link, URL: p.URL}, nil

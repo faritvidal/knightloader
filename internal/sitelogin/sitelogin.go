@@ -60,26 +60,6 @@ const (
 // yt-dlp's extractor for the site takes a sign-in from.
 var Sites = []Site{
 	{
-		ID:       "facebook",
-		Name:     "Facebook",
-		Host:     "facebook.com",
-		LoginURL: "https://www.facebook.com/login/",
-		Domains:  []string{"facebook.com"},
-		Links:    []string{"fb.watch"},
-		Use:      OnNeed,
-		signIn:   []string{"c_user", "xs"},
-	},
-	{
-		ID:       "instagram",
-		Name:     "Instagram",
-		Host:     "instagram.com",
-		LoginURL: "https://www.instagram.com/accounts/login/",
-		Domains:  []string{"instagram.com"},
-		Links:    []string{"instagr.am"},
-		Use:      OnNeed,
-		signIn:   []string{"sessionid"},
-	},
-	{
 		ID:       "patreon",
 		Name:     "Patreon",
 		Host:     "patreon.com",
@@ -89,28 +69,6 @@ var Sites = []Site{
 		signIn:   []string{"session_id"},
 		checkURL: "https://www.patreon.com/api/current_user",
 		account:  patreonAccount,
-	},
-	{
-		ID:       "reddit",
-		Name:     "Reddit",
-		Host:     "reddit.com",
-		LoginURL: "https://www.reddit.com/login/",
-		Domains:  []string{"reddit.com"},
-		Links:    []string{"redd.it", "v.redd.it"},
-		Use:      OnNeed,
-		signIn:   []string{"reddit_session"},
-	},
-	{
-		ID:       "tiktok",
-		Name:     "TikTok",
-		Host:     "tiktok.com",
-		LoginURL: "https://www.tiktok.com/login",
-		Domains:  []string{"tiktok.com"},
-		Links:    []string{"www.tiktokv.com"},
-		Use:      OnNeed,
-		signIn:   []string{"sessionid", "sessionid_ss", "sid_tt"},
-		checkURL: "https://www.tiktok.com/passport/web/account/info/",
-		account:  tiktokAccount,
 	},
 	{
 		ID:       "twitch",
@@ -131,17 +89,6 @@ var Sites = []Site{
 		signIn:   []string{"vimeo"},
 		checkURL: "https://vimeo.com/_next/viewer",
 		account:  vimeoAccount,
-	},
-	{
-		// yt-dlp asks api.x.com, so only a session on x.com signs it in, while
-		// twitter.com still holds the cookies of an older sign-in.
-		ID:       "x",
-		Name:     "X",
-		Host:     "x.com",
-		LoginURL: "https://x.com/i/flow/login",
-		Domains:  []string{"x.com", "twitter.com"},
-		Use:      OnNeed,
-		signIn:   []string{"auth_token"},
 	},
 	{
 		// YouTube has no endpoint that names the account and is meant to be
@@ -390,33 +337,6 @@ func patreonAccount(body io.Reader) (string, State) {
 	}
 	a := doc.Data.Attributes
 	return firstName(a.FullName, a.FirstName, a.Vanity), SignedIn
-}
-
-// tiktokSessionExpired is the error_code TikTok's account info answers a
-// session it does not take with, still with a 200.
-const tiktokSessionExpired = 13
-
-// tiktokAccount reads TikTok's account info.
-func tiktokAccount(body io.Reader) (string, State) {
-	var doc struct {
-		Message string `json:"message"`
-		Data    struct {
-			ScreenName string `json:"screen_name"`
-			Username   string `json:"username"`
-			Name       string `json:"name"`
-			ErrorCode  int    `json:"error_code"`
-		} `json:"data"`
-	}
-	if err := json.NewDecoder(body).Decode(&doc); err != nil {
-		return "", Unchecked
-	}
-	switch {
-	case doc.Message == "success":
-		return firstName(doc.Data.ScreenName, doc.Data.Username), SignedIn
-	case doc.Data.ErrorCode == tiktokSessionExpired || doc.Data.Name == "session_expired":
-		return "", Expired
-	}
-	return "", Unchecked
 }
 
 // vimeoAccount reads the viewer Vimeo's own pages start from, whose user is

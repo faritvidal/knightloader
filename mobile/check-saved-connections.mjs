@@ -6,11 +6,15 @@
 // types and these checks call the real function.
 //
 // Run by hand and by CI, from mobile/: `node check-saved-connections.mjs`
+import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const { splitSaved, offersPeerAuth } = await import(pathToFileURL(join(here, 'src', 'api', 'savedConnections.ts')).href);
+const saved = await import(pathToFileURL(join(here, 'src', 'api', 'savedConnections.ts')).href);
+const { offersPeerAuth, currentRelay } = saved;
+const PROJECT = 'wss://parleyport.halleluja.design/relay/connect';
+const splitSaved = (raw) => saved.splitSaved(raw, PROJECT);
 
 const problems = [];
 const expect = (what, got, want) => {
@@ -28,6 +32,20 @@ expect('connections by address go and are named', splitSaved([byAddress, relay, 
 expect('nothing saved yet', splitSaved(null), { kept: [], dropped: [] });
 expect('a list that does not read', splitSaved('not a list'), { kept: [], dropped: [] });
 expect('an entry that is no connection', splitSaved([relay, null, 7]), { kept: [relay], dropped: [] });
+
+// The project relay answers under its earlier names too, and a connection
+// saved under one is the same group as one saved under the current name.
+const knightloaderApp = { ...relay, relayUrl: 'wss://relay.knightloader.app/relay/connect' };
+const hallelujaDesign = { ...relay, id: 'r2', relayUrl: 'wss://relay.halleluja.design/relay/connect' };
+expect(
+  'a connection saved under an earlier name of the project relay takes its current one',
+  splitSaved([knightloaderApp, hallelujaDesign]).kept.map((c) => c.relayUrl),
+  [PROJECT, PROJECT],
+);
+expect('an own relay keeps its name', splitSaved([relay]).kept[0].relayUrl, 'wss://r');
+expect('a typed earlier name searches the project relay', currentRelay('wss://relay.halleluja.design/relay/connect', PROJECT), PROJECT);
+const seedphrase = readFileSync(join(here, 'src', 'api', 'seedphrase.ts'), 'utf8');
+expect('the project relay is the one the app dials', seedphrase.includes(`DEFAULT_RELAY_URL = '${PROJECT}'`), true);
 
 const keyed = { ...relay, peerAuthKey: 'aa' };
 expect('every connection keeps the key of the local network', offersPeerAuth([keyed, { ...keyed, id: 'r2' }]), false);

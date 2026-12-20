@@ -44,6 +44,7 @@ import {
 import { fetchDownloadFolders, fetchPriorities, type PriorityChoice } from '../api/taskEdit';
 import { useT, type TranslationKey } from '../i18n/I18nContext';
 import { useAppearance } from '../theme/AppearanceContext';
+import { useScreenTop } from '../theme/layout';
 import { useMotion } from '../theme/MotionContext';
 import { TYPE, type Palette } from '../theme/tokens';
 import { ConfirmDialog } from './ConfirmDialog';
@@ -91,6 +92,7 @@ export function SubscriptionEdit({
 }) {
   const { t, lang } = useT();
   const { c, corners } = useAppearance();
+  const top = useScreenTop();
   const { motion } = useMotion();
   const insets = useSafeAreaInsets();
   const [row, setRow] = useState<Subscription | null>(open?.row ?? null);
@@ -200,7 +202,7 @@ export function SubscriptionEdit({
     <Modal visible animationType={motion === 'off' ? 'none' : 'slide'} onRequestClose={onClose}>
       <NoArrival>
         <View style={[styles.page, { backgroundColor: c.bg }]}>
-          <View style={styles.topBar}>
+          <View style={[styles.topBar, { paddingTop: top }]}>
             <IconBadge icon={<Back color={c.textSub} />} onPress={onClose} accessibilityLabel={t('subs.cancel')} />
             <View style={styles.titles}>
               <Text style={[styles.title, { color: c.text }]} numberOfLines={1}>
@@ -665,7 +667,7 @@ const capped = { width: '100%' as const, maxWidth: 640, alignSelf: 'center' as c
 
 const styles = StyleSheet.create({
   page: { flex: 1 },
-  topBar: { ...capped, flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16, paddingTop: 56 },
+  topBar: { ...capped, flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16 },
   titles: { flex: 1, minWidth: 0 },
   title: { fontSize: TYPE.status, fontWeight: '600' },
   status: { fontSize: TYPE.subline, marginTop: 2 },

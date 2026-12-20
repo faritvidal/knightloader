@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -55,17 +57,6 @@ func TestPlanHostMatchIsCaseAndWWWInsensitive(t *testing.T) {
 	p := plan(desired, actual, map[string]time.Time{}, time.Now())
 	if len(p.Add) != 0 {
 		t.Errorf("Add = %v, want none; www. and case must not make this look missing", p.Add)
-	}
-}
-
-func TestCuratedKnowsAHosterByItsAliasDomains(t *testing.T) {
-	for _, host := range []string{"rapidgator.net", "rg.to", "www.rg.to", "ul.to", "desfichiers.com", "fboom.me", "publish2.me", "nitroflare.net"} {
-		if !Curated(host) {
-			t.Errorf("Curated(%q) = false, want true", host)
-		}
-	}
-	if Curated("example.com") {
-		t.Error("Curated(example.com) = true, want false")
 	}
 }
 
@@ -573,5 +564,39 @@ func TestALoginKnightLoaderSignsInWithItselfIsKeptFromJD(t *testing.T) {
 	r.Enabled = func(string) bool { return false }
 	if got := row(); got.Status != StatusOff || got.Code != codeOwnOff || got.Enabled {
 		t.Errorf("switched-off row = %+v, want off without naming JD", got)
+	}
+}
+
+func TestALoginWhoseCredentialWillNotOpenKeepsItsJDAccount(t *testing.T) {
+	dir := t.TempDir()
+	acc, err := accounts.Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := NewStore(acc).Set("rapidgator.net", accounts.Credential{Username: "u", Password: "p"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, accounts.KeyringName), []byte("damaged"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	reopened, err := accounts.Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	store := NewStore(reopened)
+	if _, err := store.Get("rapidgator.net"); err == nil {
+		t.Fatal("setup: the credential still opens under the new key")
+	}
+
+	fake := &fakeJD{accounts: []jdAccount{{UUID: 5, Hostname: "rapidgator.net", InfoMap: &jdAccountInfo{Username: "u", Valid: true}}}}
+	r, _ := newTestReconciler(t, fake)
+	r.store = store
+	t.Cleanup(func() { jdresolver.SetHostActive("rapidgator.net", false) })
+
+	if _, err := r.Reconcile(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if len(fake.removedIDs) != 0 || len(fake.added) != 0 {
+		t.Errorf("JD removed %v and was given %+v, want its account left alone", fake.removedIDs, fake.added)
 	}
 }

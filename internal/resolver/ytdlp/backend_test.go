@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -40,6 +41,13 @@ func TestMain(m *testing.M) {
 			}
 		}
 		fmt.Fprintln(os.Stderr, membersOnlyStderr)
+		os.Exit(1)
+	case "cloudflare":
+		if slices.Contains(os.Args, "generic:impersonate") {
+			fmt.Println(`{"title":"Behind Cloudflare","formats":[]}`)
+			os.Exit(0)
+		}
+		fmt.Fprintln(os.Stderr, cloudflareStderr)
 		os.Exit(1)
 	case "formats":
 		// Two video-only tracks, one audio-only and one progressive track
@@ -96,6 +104,29 @@ func TestMain(m *testing.M) {
 	case "waslive":
 		// A finished stream, which is an ordinary recording.
 		fmt.Println(`{"title":"Yesterday's Stream","was_live":true,"live_status":"was_live","duration":7200,"formats":[]}`)
+		os.Exit(0)
+	case "kvs":
+		// A page with a KVS player: the html5 embed finds the <noscript>
+		// copy first, while the generic extractor reads both qualities from
+		// the player's flashvars.
+		if hasArg(os.Args, "--use-extractors") {
+			fmt.Println(`{"title":"Clip","extractor_key":"Generic","id":"clip","format_id":"720p","formats":[` +
+				`{"format_id":"480p","ext":"mp4","height":480,"protocol":"https"},` +
+				`{"format_id":"720p","ext":"mp4","height":720,"protocol":"https"}]}`)
+			os.Exit(0)
+		}
+		fmt.Println(`{"title":"Clip","extractor_key":"HTML5MediaEmbed","id":"clip","format_id":"0",` +
+			`"formats":[{"format_id":"0","ext":"mp4","protocol":"https"}]}`)
+		os.Exit(0)
+	case "html5video":
+		// A page whose only video is a plain <video> tag, which nothing but
+		// the html5 embed finds.
+		if hasArg(os.Args, "--use-extractors") {
+			fmt.Fprintln(os.Stderr, "ERROR: Unsupported URL: https://example.com/clip")
+			os.Exit(1)
+		}
+		fmt.Println(`{"title":"Clip","extractor_key":"HTML5MediaEmbed","id":"clip","format_id":"0",` +
+			`"formats":[{"format_id":"0","ext":"mp4","protocol":"https"}]}`)
 		os.Exit(0)
 	case "plainfile":
 		// The generic extractor on a text file served without an extension:
@@ -239,6 +270,17 @@ func TestProbeTitleWithoutASignInSessionReportsTheFailure(t *testing.T) {
 	b := fakeYtdlpBackend(t, "signin")
 	if _, err := b.ProbeTitle(context.Background(), "https://www.youtube.com/watch?v=members", nil); err == nil {
 		t.Fatal("ProbeTitle of a members-only video without a session succeeded")
+	}
+}
+
+func TestProbeTitleFetchesAPageCloudflareHoldsBackAsABrowser(t *testing.T) {
+	b := fakeYtdlpBackend(t, "cloudflare")
+	got, err := b.ProbeTitle(context.Background(), "https://videos.example/watch/1", nil)
+	if err != nil {
+		t.Fatalf("ProbeTitle: %v", err)
+	}
+	if got.Title != "Behind Cloudflare" {
+		t.Errorf("ProbeTitle().Title = %q, want the answer of the second try", got.Title)
 	}
 }
 
@@ -418,5 +460,28 @@ func TestFirstLineSkipsBlankLines(t *testing.T) {
 		if got := firstLine(in); got != want {
 			t.Errorf("firstLine(%q) = %q, want %q", in, got, want)
 		}
+	}
+}
+
+func TestProbeTitleReadsThePlayerTheHTML5EmbedHides(t *testing.T) {
+	got, err := fakeYtdlpBackend(t, "kvs").ProbeTitle(context.Background(), "https://example.com/clip", nil)
+	if err != nil {
+		t.Fatalf("ProbeTitle: %v", err)
+	}
+	if tracks := VideoTracks(got.Formats); len(tracks) != 2 {
+		t.Errorf("the probe offers %v, want the player's 480p and 720p", tracks)
+	}
+	if got.Extractor != "Generic" {
+		t.Errorf("the probe names extractor %q, want Generic", got.Extractor)
+	}
+}
+
+func TestProbeTitleKeepsAPlainVideoTag(t *testing.T) {
+	got, err := fakeYtdlpBackend(t, "html5video").ProbeTitle(context.Background(), "https://example.com/clip", nil)
+	if err != nil {
+		t.Fatalf("ProbeTitle: %v", err)
+	}
+	if len(got.Formats) != 1 || got.Extractor != "HTML5MediaEmbed" {
+		t.Errorf("the probe answers %q with %+v, want the html5 embed's one format", got.Extractor, got.Formats)
 	}
 }

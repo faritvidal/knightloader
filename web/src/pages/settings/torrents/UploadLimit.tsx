@@ -1,5 +1,4 @@
-import { UnitNumberInput } from '../../../components/ui';
-import { RATE_UNITS } from '../../../lib/format';
+import { RateInput } from '../../../components/RateInput';
 import { useT } from '../../../lib/i18n';
 import { SettingRow } from '../controls';
 
@@ -16,7 +15,7 @@ export function UploadLimitField({ value, onValue }: { value: number; onValue: (
       label={t('settings.torrents.uploadLimit')}
       hint={t('settings.torrents.uploadLimitHint')}
     >
-      <UnitNumberInput value={value} units={RATE_UNITS} onValue={onValue} />
+      <RateInput value={value} onValue={onValue} label={t('settings.torrents.uploadLimit')} />
     </SettingRow>
   );
 }

@@ -11,12 +11,11 @@ import {
   unpackProgress,
   type UnpackProgress,
 } from '../api/taskState';
-import TaskRow, { STATE_KEYS, statusColor } from './TaskRow';
+import TaskRow, { STATE_KEYS, StatusWord } from './TaskRow';
 import DragList, { type DragRow } from './DragList';
 import IconBadge, { Folder, More, Power, Trash } from './IconBadge';
 import { ConfirmDialog } from './ConfirmDialog';
-import { NotchLabel } from './glim';
-import { Arrive } from './Moving';
+import { EmptyState, NotchLabel } from './glim';
 import { useAppearance } from '../theme/AppearanceContext';
 import { NUM, TYPE } from '../theme/tokens';
 import { useT } from '../i18n/I18nContext';
@@ -25,6 +24,7 @@ import { Text } from './Text';
 import { TorrentFiles, hasTorrentFiles } from './TorrentFiles';
 import { hasSomethingToPlay, mediaKind } from '../api/media';
 import { canSave } from '../api/saveCopy';
+import type { EmptyKind } from '../pictures/emptyArt';
 
 /**
  * The task list, grouped into the packages the instance already put it in.
@@ -88,6 +88,7 @@ export default function PackageList({
   onDeletePackage,
   onReorder,
   empty,
+  emptyArt,
   header,
   lineKey,
   onLoadFiles,
@@ -128,6 +129,9 @@ export default function PackageList({
    *  write. DragList holds the dropped order until the promise settles. */
   onReorder?: (ids: string[]) => Promise<void>;
   empty: string;
+  /** The picture over that sentence, where the list is empty rather than
+   *  still waiting for the instance. Without one the folder glyph stands there. */
+  emptyArt?: EmptyKind;
   /** Which tab the rows belong to, so switching tabs lets the new rows arrive. */
   lineKey?: string;
   /** A torrent's files, asked for while its card is open. */
@@ -154,7 +158,7 @@ export default function PackageList({
   onSaveFile?: (task: Task, files: TorrentFileView[], index: number) => void;
 }) {
   const { t } = useT();
-  const { c, corners, accentInk } = useAppearance();
+  const { c, card, corners, accent, layout } = useAppearance();
   const packages = groupByPackage(tasks);
 
   /** Which packages are open. Closed is the default, so the state records the
@@ -408,7 +412,7 @@ export default function PackageList({
         const seeds = onSeeding ? pkg.tasks.filter(seedingOn) : [];
         const stopped = onSeeding ? pkg.tasks.filter(seedingOff) : [];
         return (
-          <View style={[styles.header, { backgroundColor: c.surface2, ...corners.control }]}>
+          <View style={[styles.header, corners.control, layout === 'flat' ? null : { backgroundColor: card.surface2 }]}>
             {/* The whole caption is the hit target, not the chevron: a folder
                 you open by hitting a 12-point glyph is a folder you miss. */}
             <TouchableOpacity
@@ -427,9 +431,13 @@ export default function PackageList({
                   {pkg.name || t('packages.loose')}
                 </Text>
                 {state.word && (
-                  <Text style={[styles.headerState, { color: statusColor(state.word, c, accentInk, allOff) }]}>
-                    {t(STATE_KEYS[state.word])}
-                  </Text>
+                  <StatusWord
+                    word={state.word}
+                    label={t(STATE_KEYS[state.word])}
+                    hue={accent}
+                    parked={allOff}
+                    style={styles.headerState}
+                  />
                 )}
               </View>
               {/* The speed goes on the header as well as on the rows inside,
@@ -454,9 +462,23 @@ export default function PackageList({
                 )}
               </Text>
             </TouchableOpacity>
+            {onActions && (
+              <IconBadge
+                icon={<More color={c.textSub} />}
+                onPress={() => scharf || onActions(pkg.tasks, pkg.name || t('packages.loose'), { settled, pkg: true })}
+                accessibilityLabel={t('actions.more')}
+              />
+            )}
+            {onDeletePackage && (
+              <IconBadge
+                icon={<Trash color={c.textSub} />}
+                onPress={() => scharf || confirmDelete(pkg)}
+                accessibilityLabel={t('packages.delete')}
+              />
+            )}
             {onSetEnabled && (
               <IconBadge
-                icon={<Power color={c.textSub} hole={c.surface2} />}
+                icon={<Power color={c.textSub} hole={c.quiet} />}
                 onPress={() => scharf || onSetEnabled(pkg.tasks, allOff)}
                 accessibilityLabel={t(allOff ? 'packages.enable' : 'packages.disable')}
               />
@@ -484,20 +506,6 @@ export default function PackageList({
                 />
               )
             )}
-            {onDeletePackage && (
-              <IconBadge
-                icon={<Trash color={c.textSub} />}
-                onPress={() => scharf || confirmDelete(pkg)}
-                accessibilityLabel={t('packages.delete')}
-              />
-            )}
-            {onActions && (
-              <IconBadge
-                icon={<More color={c.textSub} />}
-                onPress={() => scharf || onActions(pkg.tasks, pkg.name || t('packages.loose'), { settled, pkg: true })}
-                accessibilityLabel={t('actions.more')}
-              />
-            )}
           </View>
         );
   };
@@ -511,24 +519,11 @@ export default function PackageList({
         header={header}
         lineKey={lineKey}
         /**
-         * A list with nothing in it gets a card, a muted glyph at reduced
-         * opacity and a muted title rather than blank space. One sentence
-         * floating in the middle of an empty screen reads as a screen that
-         * failed to load, and this is the first thing a new install shows
-         * anybody.
-         *
-         * The sentence is the caller's, because empty means nothing queued in
-         * one tab and nothing collected in the other, while the shape is the
-         * same.
+         * The first thing a new install shows anybody. The sentence is the
+         * caller's, because empty means nothing queued in one tab and nothing
+         * collected in the other, while the shape is the same.
          */
-        empty={
-          <Arrive style={[styles.empty, { backgroundColor: c.surface, ...corners.card }]}>
-            <View style={styles.emptyGlyph}>
-              <Folder color={c.textMuted} size={44} />
-            </View>
-            <Text style={[styles.emptyText, { color: c.textMuted }]}>{empty}</Text>
-          </Arrive>
-        }
+        empty={<EmptyState art={emptyArt} glyph={Folder} title={empty} style={styles.empty} />}
       />
       <ConfirmDialog
         visible={confirming !== null}
@@ -574,18 +569,13 @@ const styles = StyleSheet.create({
   headerTop: { flexDirection: 'row', alignItems: 'center', gap: 8, minWidth: 0 },
   chevron: { fontSize: 17, lineHeight: 20, width: 12, textAlign: 'center' },
   chevronOpen: { transform: [{ rotate: '90deg' }] },
-  // Body, off the table. 15 is not a step of the scale, and one 15 beside the
-  // 14s around it is how a four-step scale grows a fifth step nobody chose.
+  // Body, the size of the rows under it. The section step is for a group's
+  // title on a card, and a package header is one more row of the list.
   headerName: { fontSize: TYPE.body, fontWeight: '600', flexShrink: 1 },
   // The row's status word, as TaskRow sets it, after the name.
-  headerState: { fontSize: TYPE.meta, fontWeight: '600', textTransform: 'uppercase', marginStart: 'auto' },
+  headerState: { marginStart: 'auto' },
   // Tabular figures: a file count, a size and a live speed, in a line repeated
   // once per folder down the screen.
   headerLine: { fontSize: TYPE.meta, marginStart: 20, ...NUM },
-  empty: { marginTop: 40, paddingVertical: 32, paddingHorizontal: 24, alignItems: 'center', gap: 12 },
-  // The reduced opacity sits on the glyph rather than on the card, so the words
-  // under it stay at full strength: opacity applies to a whole subtree and a
-  // child cannot be less transparent than its parent.
-  emptyGlyph: { opacity: 0.45 },
-  emptyText: { textAlign: 'center', fontSize: TYPE.body },
+  empty: { marginTop: 40 },
 });

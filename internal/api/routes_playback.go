@@ -16,6 +16,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
 	"strings"
 
 	"github.com/junkerderprovinz/knightloader/internal/accounts"
@@ -82,6 +83,14 @@ func registerPlayback(reg *Registry, a *app.App) {
 			if err := playback.ValidateServers(next); err != nil {
 				http.Error(w, err.Error(), http.StatusBadRequest)
 				return
+			}
+			if body.Token == accounts.Redacted {
+				for _, stored := range cfg.PlaybackServers {
+					if stored.ID == s.ID && !keepsOrigin(stored.URL, s.URL) {
+						http.Error(w, "token: the server's address changed, so enter the token again", http.StatusBadRequest)
+						return
+					}
+				}
 			}
 			// The token first: a sealed token no row names is inert, while a row
 			// without its token would be asked and refused.
@@ -201,4 +210,12 @@ func patchPlaybackServers(w http.ResponseWriter, a *app.App, next []playback.Ser
 		return false
 	}
 	return true
+}
+
+// keepsOrigin reports whether next names the scheme, host and port of stored,
+// the only place a secret saved for stored may go without being typed again.
+func keepsOrigin(stored, next string) bool {
+	a, errA := url.Parse(stored)
+	b, errB := url.Parse(next)
+	return errA == nil && errB == nil && strings.EqualFold(a.Scheme, b.Scheme) && strings.EqualFold(a.Host, b.Host)
 }

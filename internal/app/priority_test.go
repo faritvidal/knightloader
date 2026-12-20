@@ -203,10 +203,14 @@ func TestResolverPriorityReportsWhatDispatchWalks(t *testing.T) {
 	}
 }
 
+// cardIDs are the rows as the card shows them, without the own hoster clients
+// it hides.
 func cardIDs(rows []resolver.Info) []string {
-	ids := make([]string, len(rows))
-	for i, r := range rows {
-		ids[i] = r.ID
+	var ids []string
+	for _, r := range rows {
+		if !r.OwnHoster {
+			ids = append(ids, r.ID)
+		}
 	}
 	return ids
 }
@@ -351,7 +355,7 @@ func TestDirectOnTopLeavesCuratedAndDebridListedHosters(t *testing.T) {
 	a.Registry.Register(jd.Resolver{})
 	const listed = "listed.priority-app-test.example"
 	a.Registry.Register(fakeResolver{id: "fakedebrid", prio: 45, host: listed})
-	a.claims.set(map[string]bool{listed: true}, nil)
+	a.claims.hosters.SetServices(map[string]bool{listed: true})
 	jd.SetKnownHosts(nil)
 
 	if _, err := a.SaveResolverOrder([]string{"direct", "fakedebrid", "jd"}); err != nil {
@@ -417,8 +421,8 @@ func TestALoginRowSavedUnderAnAliasRoutesTheMainDomain(t *testing.T) {
 func TestVideoSitesStayWithYtdlpAndFilehostersWithJD(t *testing.T) {
 	a := newQueueApp(t)
 	a.Registry.Register(jd.Resolver{})
-	a.Registry.Register(ytdlp.Resolver{Leave: a.claims.fileHoster})
-	a.claims.set(nil, map[string]bool{"videosite.priority-app-test.example": true})
+	a.Registry.Register(ytdlp.Resolver{Leave: a.claims.hosters.Hoster})
+	a.claims.setMedia(map[string]bool{"videosite.priority-app-test.example": true})
 	t.Cleanup(func() { jd.SetKnownHosts(nil) })
 	jd.SetKnownHosts([]string{"filehoster.priority-app-test.example"})
 
@@ -440,7 +444,7 @@ func TestVideoSitesStayWithYtdlpAndFilehostersWithJD(t *testing.T) {
 	}
 
 	// Without yt-dlp a video site's file is a file like any other.
-	a.claims.set(nil, nil)
+	a.claims.setMedia(nil)
 	if got := resolverIDOf(a.resolverForTaskLocked(video)); got != "direct" {
 		t.Errorf("with yt-dlp gone a video site's file goes to %q, want direct", got)
 	}
@@ -466,13 +470,13 @@ func TestTheUsersOwnServerStaysAboveEveryRow(t *testing.T) {
 // Each switched-on hoster login is a row of its own on the priority card.
 func TestPriorityCardListsEachConnectedHosterLogin(t *testing.T) {
 	a := newQueueApp(t)
-	if err := a.SetHosterLogin("turbobit.net", "user", "secret"); err != nil {
+	if err := a.SetHosterLogin("uploaded.net", "user", "secret"); err != nil {
 		t.Fatal(err)
 	}
 
 	rows := a.ResolverPriority("")
-	if !slices.ContainsFunc(rows, func(r resolver.Info) bool { return r.ID == "login:turbobit.net" }) {
-		t.Fatalf("ResolverPriority = %+v, want a row for the turbobit.net login", rows)
+	if !slices.ContainsFunc(rows, func(r resolver.Info) bool { return r.ID == "login:uploaded.net" }) {
+		t.Fatalf("ResolverPriority = %+v, want a row for the uploaded.net login", rows)
 	}
 }
 
@@ -482,10 +486,10 @@ func TestPriorityCardListsEachConnectedHosterLogin(t *testing.T) {
 func TestALoginRowDecidesBetweenTheOwnAccountAndADebrid(t *testing.T) {
 	a := newQueueApp(t)
 	a.Registry.Register(jd.Resolver{})
-	a.Registry.Register(fakeResolver{id: "fakedebrid", prio: 50, host: "turbobit.net"})
-	t.Cleanup(func() { jd.SetHostActive("turbobit.net", false) })
-	jd.SetHostActive("turbobit.net", true)
-	link := &core.Task{URL: "https://turbobit.net/abc123/movie.mkv"}
+	a.Registry.Register(fakeResolver{id: "fakedebrid", prio: 50, host: "uploaded.net"})
+	t.Cleanup(func() { jd.SetHostActive("uploaded.net", false) })
+	jd.SetHostActive("uploaded.net", true)
+	link := &core.Task{URL: "https://uploaded.net/file/abc123/movie.mkv"}
 
 	route := func(order ...string) string {
 		t.Helper()
@@ -494,16 +498,16 @@ func TestALoginRowDecidesBetweenTheOwnAccountAndADebrid(t *testing.T) {
 		}
 		return resolverIDOf(a.resolverForTaskLocked(link))
 	}
-	if got := route("login:turbobit.net", "fakedebrid"); got != "jd" {
+	if got := route("login:uploaded.net", "fakedebrid"); got != "jd" {
 		t.Errorf("login above the debrid: link goes to %q, want jd", got)
 	}
-	if got := route("fakedebrid", "login:turbobit.net"); got != "fakedebrid" {
+	if got := route("fakedebrid", "login:uploaded.net"); got != "fakedebrid" {
 		t.Errorf("debrid above the login: link goes to %q, want fakedebrid", got)
 	}
-	if got := route("login:turbobit.net", "fakedebrid", "jd"); got != "jd" {
+	if got := route("login:uploaded.net", "fakedebrid", "jd"); got != "jd" {
 		t.Errorf("login above the debrid, JD's own row below it: link goes to %q, want jd", got)
 	}
-	if got := route("jd", "fakedebrid", "login:turbobit.net"); got != "fakedebrid" {
+	if got := route("jd", "fakedebrid", "login:uploaded.net"); got != "fakedebrid" {
 		t.Errorf("JD's own row on top, the login below the debrid: link goes to %q, want fakedebrid", got)
 	}
 }
@@ -515,22 +519,22 @@ func TestALoginRowTheOrderDoesNotNameSitsBelowJD(t *testing.T) {
 	t.Setenv("KL_JD", "")
 	a := newQueueApp(t)
 	a.Registry.Register(jd.Resolver{})
-	a.Registry.Register(fakeResolver{id: "fakedebrid", prio: 50, host: "turbobit.net"})
+	a.Registry.Register(fakeResolver{id: "fakedebrid", prio: 50, host: "uploaded.net"})
 	if _, err := a.SaveResolverOrder([]string{"jd", "fakedebrid", "direct"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := a.SetHosterLogin("turbobit.net", "user", "secret"); err != nil {
+	if err := a.SetHosterLogin("uploaded.net", "user", "secret"); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { jd.SetHostActive("turbobit.net", false) })
-	jd.SetHostActive("turbobit.net", true)
-	link := &core.Task{URL: "https://turbobit.net/abc123/movie.mkv"}
+	t.Cleanup(func() { jd.SetHostActive("uploaded.net", false) })
+	jd.SetHostActive("uploaded.net", true)
+	link := &core.Task{URL: "https://uploaded.net/file/abc123/movie.mkv"}
 
 	if got := resolverIDOf(a.resolverForTaskLocked(link)); got != "jd" {
 		t.Fatalf("fixture broken: the link goes to %q, want jd", got)
 	}
 	card := cardIDs(a.ResolverPriority(""))
-	if j, l, d := slices.Index(card, "jd"), slices.Index(card, "login:turbobit.net"), slices.Index(card, "fakedebrid"); j < 0 || l != j+1 || d < l {
+	if j, l, d := slices.Index(card, "jd"), slices.Index(card, "login:uploaded.net"), slices.Index(card, "fakedebrid"); j < 0 || l != j+1 || d < l {
 		t.Errorf("card = %q, want the login right below jd and above fakedebrid", card)
 	}
 	if _, err := a.SaveResolverOrder(card); err != nil {

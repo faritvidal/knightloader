@@ -524,9 +524,24 @@ function loadBackground(chrome) {
   ]) {
     if (totalOf(sel) !== JSON.stringify(want)) fail(`the pick ${JSON.stringify(sel)} weighs ${totalOf(sel)} in all, want ${JSON.stringify(want)}`);
   }
-  for (const [bytes, lang, want] of [[412000000, 'en', '412 MB'], [3400000, 'en', '3.4 MB'], [1234000000, 'de', '1,2 GB'], [20000, 'en', '0.1 MB']]) {
+  // Both read a size as GlimStone's formatFileSize does, in steps of 1024: the
+  // menu here and the instance card through shared.js, which video.js is
+  // injected without.
+  const card = vm.createContext({ currentLanguage: () => 'en' });
+  vm.runInContext(read('src', 'shared.js'), card, { filename: 'shared.js' });
+  for (const [bytes, lang, want] of [
+    [412 * 1024 ** 2, 'en', '412 MB'],
+    [3.4 * 1024 ** 2, 'en', '3.4 MB'],
+    [1.2 * 1024 ** 3, 'de', '1,2 GB'],
+    [20000, 'en', '19.5 kB'],
+    [4e12, 'en', '3.6 TB'],
+    [512, 'en', '512 byte'],
+  ]) {
     const got = run(`videoSize(${bytes}, '${lang}')`).replace(/ /g, ' ');
     if (got !== want) fail(`${bytes} bytes read ${got} in ${lang}, want ${want}`);
+    vm.runInContext(`currentLanguage = () => '${lang}'`, card);
+    const shown = vm.runInContext(`fmtBytes(${bytes})`, card).replace(/ /g, ' ');
+    if (shown !== want) fail(`${bytes} bytes read ${shown} on the instance card in ${lang}, want ${want}`);
   }
 
   // The defaults start the menu as they are: Best stays Best, a quality the
@@ -673,6 +688,7 @@ function loadBackground(chrome) {
   // The page cannot read whether this browser joined a group, so the labels
   // say it, with the words the menu shows when it has not.
   ctx.readPhrase = async () => 'words';
+  ctx.readMovedKeys = async () => null;
   const labels = await vm.runInContext('videoLabels', ctx)();
   if (!labels.mark?.startsWith('<svg')) fail('the button gets no mark to show');
   if (labels.paired !== true) fail(`with a phrase stored the button hears paired ${labels.paired}, want true`);
@@ -680,6 +696,11 @@ function loadBackground(chrome) {
   const unpairedLabels = await vm.runInContext('videoLabels', ctx)();
   if (unpairedLabels.paired !== false) fail(`without a phrase the button hears paired ${unpairedLabels.paired}, want false`);
   for (const k of ['pairTitle', 'pairBody', 'pairOpen']) if (!unpairedLabels[k] || unpairedLabels[k] === k) fail(`the button gets no "${k}" words for a browser without a group`);
+  // A browser that followed its group into a fortress holds keys and no words.
+  ctx.readMovedKeys = async () => ({ groupKey: 'a'.repeat(64), frameKey: 'b'.repeat(64), peerAuthKey: 'c'.repeat(64) });
+  const followedLabels = await vm.runInContext('videoLabels', ctx)();
+  if (followedLabels.paired !== true) fail(`a browser that followed its group into a fortress hears paired ${followedLabels.paired}, want true`);
+  ctx.readMovedKeys = async () => null;
   ctx.readPhrase = async () => 'words';
   if (Object.keys(labels.parts ?? {}).join() !== 'video,audio,subtitle,thumbnail,description') fail('the button gets no name for every part');
 
@@ -879,6 +900,31 @@ function loadBackground(chrome) {
   ctx.withGroup = async () => { asked++; return null; };
   await vm.runInContext('videoCheck', ctx)('https://www.clips.example.org/watch/7', { href: 'https://www.clips.example.org/watch/7' });
   if (!asked) fail('with all other sites off a page of an added site is not checked');
+
+  const posted = [];
+  ctx.withGroup = async (work) => work({
+    siblings: [{ instanceId: 'inst-1' }],
+    call: async (target, method, path) => {
+      posted.push(`${method} ${path}`);
+      return { status: 200, body: '{"tasks":[{"id":"a"}],"listed":[]}' };
+    },
+  });
+  const page = 'https://www.clips.example.org/watch/7';
+  const sent = await vm.runInContext('sendVideo', ctx)(page, { href: page, pick: { parts: ['video'] } });
+  if (sent?.result !== 'sent' || !posted.includes('POST /api/links')) fail(`with all other sites off a click on an added site answers ${JSON.stringify(sent)} and sends ${JSON.stringify(posted)}, want the video sent`);
+}
+
+// A site added while the access to all websites is already there runs at
+// once, and the button is registered on it without anything else changing.
+{
+  const store = makeStore({ videoButtonHidden: ['other'] });
+  const { chrome, live } = makeChrome(store);
+  const ctx = loadBackground(chrome);
+  await vm.runInContext('applyVideoButton', ctx)();
+  await store.local.set({ videoCustomSites: ['example.net'] });
+  await settle();
+  const matches = live.get('video-button')?.matches ?? [];
+  if (!matches.includes('*://example.net/*')) fail(`a site added with the access already there is not registered: the button runs on ${matches.join(', ')}`);
 }
 
 /** A small stand-in for the DOM, enough for the button. */
@@ -1120,7 +1166,7 @@ const PAGE_LABELS = {
     known: true, videoConversions: [], qualities: ['1080p', '720p'], audio: true, videoTracks: ['1080p mp4 avc1', '1080p webm vp9', '720p mp4 avc1'],
     audioTracks: ['opus 160k', 'aac 128k'], audioLangs: [], subtitles: ['de'], autoCaptions: ['en-orig'], subtitleFormats: ['vtt'],
     thumbnail: { width: 1280, height: 720, ext: 'webp' }, description: false,
-    videoSizes: { best: 404000000, '1080p': 303000000, '720p': 90000000 }, audioSizes: { 'aac 128k': 3000000 },
+    videoSizes: { best: 404 * 1024 ** 2, '1080p': 303 * 1024 ** 2, '720p': 90 * 1024 ** 2 }, audioSizes: { 'aac 128k': 3 * 1024 ** 2 },
   });
   await settle();
   const listed = '[Video]|Quality|Best|404 MB|[1080p]|303 MB|720p|90 MB|Format|H.264|MP4|[VP9]|WebM|Audio|[Subtitles]|Language|[German]|English|auto|Format|[SRT]|converted|WebVTT|TTML|Thumbnail|Download|· 303 MB';
@@ -1202,10 +1248,20 @@ const PAGE_LABELS = {
   if (!/background: var\(--accent\)/.test(head) || !/color: var\(--accent-contrast\)/.test(head) || !/text-transform: uppercase/.test(head) || !/border-radius: min\(var\(--radius\), 6px\)/.test(head)) fail('a part\'s name is not a filled heading badge with rounded corners');
   if (/opacity|var\(--sub\)/.test(head) || /\.switch\[aria-checked="(true|false)"\]\s*\{/.test(css)) fail('a part\'s heading badge changes with its switch');
   // Nothing in the menu draws a line round itself: sub-cards, tiles, format
-  // rails, switches and the download button part by their fill alone. The
-  // one line left is the window's hairline, GlimStone's card edge.
+  // rails, switches and the download button part by their fill alone, and
+  // the window stands off the video by its step and its shadow.
   const lined = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter(([, , body]) => /inset 0 0 0 1px|(^|[;\s])border(-top|-bottom|-left|-right)?:/.test(body)).map(([, sel]) => sel.replace(/\/\*[\s\S]*?\*\//g, '').trim());
-  if (lined.join() !== '.menu') fail(`inside the menu these draw a line: ${lined.filter((s) => s !== '.menu').join(', ')}`);
+  if (lined.length) fail(`these draw a line round themselves: ${lined.join(', ')}`);
+  // Disabled keeps a faint wash with its words at 38%, never see-through, and
+  // every transition reads the motion tokens.
+  const disabled = rule('.menu .segments button:disabled');
+  if (/opacity/.test(disabled) || !/var\(--disabled-wash\)/.test(disabled) || !/var\(--disabled-text\)/.test(disabled)) fail('a disabled format is dimmed with opacity, not the wash and the 38% words');
+  for (const m of css.matchAll(/(?<![\w-])transition\s*:\s*([^;}]+)/g)) {
+    if (m[1].trim() === 'none') continue;
+    for (const part of m[1].split(/,(?![^(]*\))/)) {
+      if (/\d(ms|s)\b/.test(part.replace(/var\([^)]*\)/g, '')) || !/var\(--motion-/.test(part)) fail(`"transition: ${part.trim()}" has a time or a curve of its own`);
+    }
+  }
   if (!/background: var\(--surface3\)/.test(rule('.segments')) || !/padding: 0\.2rem/.test(rule('.segments'))) fail('a format rail is not the groove one surface below its sub-card, padded 0.2rem');
   // A list is plain rows packed close, unfilled at rest and lit in the
   // accent's hover under the pointer; only the picked rows are filled.
@@ -1499,9 +1555,21 @@ for (const reduced of [false, true]) {
   const ratio = vm.runInContext('contrastRatio', ctx);
   const ink = vm.runInContext('contrastOn(DEFAULT_ACCENT)', ctx);
   const css = read('src', 'video-button.js');
+  // A token is a hex, a stone step tinted toward the accent, worked out here
+  // for the default one, or a fixed OKLCH colour.
+  const colour = (value) => {
+    const stone = /^oklch\(from var\(--accent\) ([\d.]+) min\(calc\(c \* ([\d.]+)\), ([\d.]+)\) h\)$/.exec(value);
+    if (stone) return vm.runInContext(`stoneOf(DEFAULT_ACCENT, ${stone[1]}, ${stone[2]}, ${stone[3]})`, ctx);
+    const fixed = /^oklch\(([\d.]+) ([\d.]+) ([\d.]+)\)$/.exec(value);
+    if (fixed) {
+      const [l, c, h] = fixed.slice(1).map(Number);
+      return vm.runInContext(`inkSrgb([${l}, ${c * Math.cos((h * Math.PI) / 180)}, ${c * Math.sin((h * Math.PI) / 180)}])`, ctx);
+    }
+    return /^#[0-9a-f]{6}$/i.test(value) ? value : undefined;
+  };
   const tokens = (selector) => {
     const block = css.slice(css.indexOf(selector)).split('}')[0];
-    return Object.fromEntries([...block.matchAll(/--([a-z0-9]+): (#[0-9a-f]{6})/g)].map((m) => [m[1], m[2]]));
+    return Object.fromEntries([...block.matchAll(/--([a-z0-9]+): ([^;]+);/g)].map((m) => [m[1], colour(m[2].trim())]).filter(([, v]) => v));
   };
   for (const [theme, t] of [['dark', tokens('.kl {')], ['light', tokens('.kl[data-theme="light"] {')]]) {
     for (const k of ['text', 'sub', 'ok', 'fail']) {
@@ -1512,9 +1580,10 @@ for (const reduced of [false, true]) {
     for (const [k, ground] of [['sub', 'surface2'], ['text', 'surface2'], ['sub', 'surface3'], ['text', 'raised']]) {
       if (!t[ground] || ratio(t[k], t[ground]) < 4.5) fail(`in the ${theme} theme --${k} on --${ground} is ${t[ground] ? ratio(t[k], t[ground]).toFixed(2) : 'missing'}`);
     }
-    // A switch's knob shows whether it is on, so on its sub-card it needs the
-    // 3:1 a control's outline does.
-    if (ratio(t.knob, t.surface2) < 3) fail(`in the ${theme} theme the knob on a sub-card is ${ratio(t.knob, t.surface2).toFixed(2)}:1, want 3:1`);
+    // A switch that is off reads by its track on the sub-card and by its knob
+    // on the track, each at the 3:1 a control's outline needs.
+    if (ratio(t.track, t.surface2) < 3) fail(`in the ${theme} theme the track on a sub-card is ${ratio(t.track, t.surface2).toFixed(2)}:1, want 3:1`);
+    if (ratio(t.knob, t.track) < 3) fail(`in the ${theme} theme the knob on its track is ${ratio(t.knob, t.track).toFixed(2)}:1, want 3:1`);
   }
   const gold = vm.runInContext('DEFAULT_ACCENT', ctx);
   if (ratio(ink, gold) < 4.5) fail(`the label on the accent is ${ratio(ink, gold).toFixed(2)}:1`);
@@ -1636,7 +1705,7 @@ for (const converts of [true, false]) {
       return {
         known: true, qualities: ['1080p', '720p'], audio: true, videoTracks: ['1080p mp4 avc1', '720p mp4 avc1'], audioTracks: ['opus 160k'], audioLangs: [],
         subtitles: [], autoCaptions: [], subtitleFormats: [], thumbnail: null, description: false,
-        videoSizes: { '1080p': 9000000, '720p': 4000000 }, audioSizes: { best: 3000000 },
+        videoSizes: { '1080p': 9 * 1024 ** 2, '720p': 4 * 1024 ** 2 }, audioSizes: { best: 3 * 1024 ** 2 },
         videoConversions: converts ? ['mkv hevc'] : [],
       };
     }
@@ -1684,7 +1753,7 @@ for (const converts of [true, false]) {
     if (msg.type === 'knightloader-video-formats') {
       return {
         known: true, videoConversions: [], qualities: ['1080p', '720p'], audio: false, videoTracks: ['1080p60hdr mp4 avc1', '1080p60 mp4 avc1', '1080p mp4 avc1', '720p50 mp4 avc1'], audioTracks: [], audioLangs: [],
-        subtitles: [], autoCaptions: [], subtitleFormats: [], thumbnail: null, description: false, videoSizes: { '1080p60 mp4 avc1': 9000000 },
+        subtitles: [], autoCaptions: [], subtitleFormats: [], thumbnail: null, description: false, videoSizes: { '1080p60 mp4 avc1': 9 * 1024 ** 2 },
       };
     }
     return undefined;

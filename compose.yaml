@@ -22,7 +22,7 @@ services:
       context: .
       dockerfile: Dockerfile
       args:
-        VERSION: "2.9.9"
+        VERSION: "3.1.6"
         COMMIT: "local-build"
         KL_DLC_KEY: ${KL_DLC_KEY}
         KL_DLC_IV: ${KL_DLC_IV}

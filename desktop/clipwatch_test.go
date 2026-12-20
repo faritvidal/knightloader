@@ -521,7 +521,7 @@ var nasID = strings.Repeat("d", 40)
 type servedMember struct{ url string }
 
 func (servedMember) Members() []group.Member {
-	return []group.Member{{ID: nasID, Kind: member.KindInstance, Name: "nas", Relay: true}}
+	return []group.Member{{ID: nasID, Kind: member.KindInstance, Name: "nas", Relay: true, State: group.StateApproved}}
 }
 func (servedMember) RelayConnected() bool { return true }
 func (servedMember) Close() error         { return nil }

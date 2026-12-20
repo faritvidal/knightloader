@@ -16,6 +16,7 @@ import (
 	"golang.org/x/text/collate"
 	"golang.org/x/text/language"
 
+	"github.com/junkerderprovinz/knightloader/internal/confirm"
 	"github.com/junkerderprovinz/knightloader/internal/core"
 	"github.com/junkerderprovinz/knightloader/internal/dedupe"
 	"github.com/junkerderprovinz/knightloader/internal/rules"
@@ -42,27 +43,63 @@ type StartResult struct {
 	// are queued and wait for the window to end. It is a separate flag because
 	// the interface says a different sentence for it.
 	Blocked bool `json:"blocked"`
+	// AskOffline and AskDupes are how many offline links and links already in
+	// the list wait on a person's answer. When either is set nothing has moved,
+	// and Others is how many links start whatever the answers are.
+	AskOffline int `json:"askOffline"`
+	AskDupes   int `json:"askDupes"`
+	Others     int `json:"others"`
+	// The links that stayed in the collector, and those taken out of the list,
+	// as the answers or the settings said. A link that is both offline and a
+	// duplicate counts as offline.
+	OfflineLeft    int `json:"offlineLeft"`
+	OfflineRemoved int `json:"offlineRemoved"`
+	DupesLeft      int `json:"dupesLeft"`
+	DupesRemoved   int `json:"dupesRemoved"`
 }
 
 // StartTasks moves collected tasks into the download queue and dispatches them.
-// An empty id list starts every collected task.
+// An empty id list starts every collected task, offline links and duplicates
+// included.
 //
 // This is the entrance for automation (auto-confirm, a watch folder, a forced
 // selection), and it never touches the master switch; otherwise a link arriving
 // from the browser extension would restart a stopped queue.
 // StartTasksByHand is the one that releases a halt.
 func (a *App) StartTasks(ids []string) StartResult {
-	return a.startTasks(ids, false)
+	return a.startTasks(ids, false, confirm.Config{OnDupes: confirm.Include, OnOffline: confirm.Include})
 }
 
 // StartTasksByHand is StartTasks for a start somebody pressed: it also releases
 // a halt they set by hand, since pressing start on a queue they stopped asks
 // for exactly that. A schedule window is never overridden, only reported.
-func (a *App) StartTasksByHand(ids []string) StartResult {
-	return a.startTasks(ids, true)
+//
+// answer is their answer about the duplicates and the offline links among the
+// start. A field set to confirm.Ask lets the setting decide and, where it says
+// Ask, nothing moves and the result counts the links to ask about. An empty
+// field follows the setting for a caller with nobody to ask.
+func (a *App) StartTasksByHand(ids []string, answer confirm.Config) StartResult {
+	return a.startTasks(ids, true, answer)
 }
 
-func (a *App) startTasks(ids []string, byHand bool) StartResult {
+// StartTasksUnattended is StartTasks for a caller that has not weighed the
+// duplicates and offline links itself, such as an agent's tool call: they go as
+// the settings say, and their Ask leaves them in the collector.
+func (a *App) StartTasksUnattended(ids []string) StartResult {
+	return a.startTasks(ids, false, confirm.Config{})
+}
+
+// startPolicy settles what a start does with one kind of link. Only an answer
+// of Ask can bring a question back, and only when the setting is Ask too.
+// Every other start has nobody to put it to.
+func startPolicy(answer, setting confirm.Policy) confirm.Policy {
+	if answer == confirm.Ask {
+		return confirm.Resolve(confirm.UseGlobal, setting, true)
+	}
+	return confirm.Resolve(answer, setting, false)
+}
+
+func (a *App) startTasks(ids []string, byHand bool, answer confirm.Config) StartResult {
 	want := map[string]bool{}
 	for _, id := range ids {
 		want[id] = true
@@ -72,6 +109,10 @@ func (a *App) startTasks(ids []string, byHand bool) StartResult {
 	// about a.tasks.
 	cfg := a.Settings.Get()
 	addAtTop := cfg.AddAtTop
+	policy := confirm.Config{
+		OnDupes:   startPolicy(answer.OnDupes, confirm.Policy(cfg.DupesOnStart)),
+		OnOffline: startPolicy(answer.OnOffline, confirm.Policy(cfg.OfflineOnStart)),
+	}
 	// The timetable's answer without the manual switch, which tells a halt the
 	// user set from a configured window.
 	scheduledPause := a.sched.Suspension().At(schedule.Compile(cfg.Schedule), time.Now(), schedule.State{Limit: cfg.SpeedLimit}).Paused
@@ -100,6 +141,11 @@ func (a *App) startTasks(ids []string, byHand bool) StartResult {
 			continue
 		}
 		toStart = append(toStart, t)
+	}
+	toStart, held := a.weighLocked(toStart, policy)
+	if held.askOffline+held.askDupes > 0 {
+		a.mu.Unlock()
+		return StartResult{AskOffline: held.askOffline, AskDupes: held.askDupes, Others: len(toStart)}
 	}
 	// toStart was filled from a map, so equal stamps need a tiebreak that
 	// does not change from one run to the next.
@@ -176,6 +222,9 @@ func (a *App) startTasks(ids []string, byHand bool) StartResult {
 	for _, id := range stranded {
 		a.removeTask(id, false)
 	}
+	out.OfflineLeft, out.DupesLeft = len(held.offlineLeft), len(held.dupesLeft)
+	out.OfflineRemoved = len(a.RemoveTasks(held.offlineRemoved, false))
+	out.DupesRemoved = len(a.RemoveTasks(held.dupesRemoved, false))
 	if len(toStart) > 0 {
 		// Links left the collector, which may be all a countdown was waiting
 		// for.
@@ -185,14 +234,66 @@ func (a *App) startTasks(ids []string, byHand bool) StartResult {
 	// the extension, the phone) is told. Only on a change, to avoid redrawing
 	// it on every start.
 	if out.Released {
-		a.Hub.Broadcast("queue", a.Queue())
+		a.broadcastQueue()
 	}
 	return out
 }
 
-// RestartTasks re-runs finished or errored tasks from scratch: backend state
-// and resolver are cleared, and they re-enter the queue to be routed again.
-// Empty ids means every errored task.
+// heldBack is what a start's policies kept from a start, by kind of link.
+type heldBack struct {
+	askOffline, askDupes         int
+	offlineLeft, dupesLeft       []string
+	offlineRemoved, dupesRemoved []string
+}
+
+// weighLocked applies a start's duplicate and offline policies to the tasks it
+// would start, through confirm.Evaluate, so a link that is both is settled once
+// under the stricter answer. It returns the tasks that start and what was held
+// back. Caller holds a.mu.
+func (a *App) weighLocked(tasks []*core.Task, policy confirm.Config) ([]*core.Task, heldBack) {
+	var held heldBack
+	if policy.OnDupes == confirm.Include && policy.OnOffline == confirm.Include {
+		return tasks, held
+	}
+	byID := make(map[string]*core.Task, len(tasks))
+	for _, t := range tasks {
+		byID[t.ID] = t
+	}
+	var start []*core.Task
+	for _, o := range confirm.Evaluate(a.confirmItemsLocked(tasks), policy).Outcomes {
+		offline := slices.Contains(o.Reasons, confirm.ReasonOffline)
+		switch o.Verdict {
+		case confirm.Include:
+			start = append(start, byID[o.ID])
+		case confirm.Ask:
+			if offline {
+				held.askOffline++
+			}
+			if slices.Contains(o.Reasons, confirm.ReasonDuplicate) {
+				held.askDupes++
+			}
+		case confirm.Exclude:
+			if offline {
+				held.offlineLeft = append(held.offlineLeft, o.ID)
+			} else {
+				held.dupesLeft = append(held.dupesLeft, o.ID)
+			}
+		case confirm.ExcludeAndRemove:
+			if offline {
+				held.offlineRemoved = append(held.offlineRemoved, o.ID)
+			} else {
+				held.dupesRemoved = append(held.dupesRemoved, o.ID)
+			}
+		}
+	}
+	return start, held
+}
+
+// RestartTasks re-runs tasks from scratch: backend state and resolver are
+// cleared, and they re-enter the queue to be routed again. Named tasks are
+// reset whatever their state, short of the link collector; one that is
+// transferring is stopped first and one being unpacked has its unpacking
+// called off. Empty ids means every errored task.
 func (a *App) RestartTasks(ids []string) { a.RestartTasksIn(ids, nil) }
 
 // RestartTasksIn is RestartTasks narrowed to failures with the given reasons, so
@@ -231,9 +332,11 @@ func (a *App) RestartTasksIn(ids []string, reasons []core.Reason) (left []string
 		taken bool
 	}
 	var targets []reset
+	var transferring []string
+	var unpacks []ExtractJob
 	for id, t := range a.tasks {
 		gone := t.Status == core.StatusDone && !all && a.nzbGoneLocked(t)
-		restartable := t.Status == core.StatusError || (t.Status == core.StatusDone && !all && !gone)
+		restartable := t.Status == core.StatusError || (t.Status != core.StatusCollected && !all && !gone)
 		if byReason && !wantReason[t.Reason] {
 			continue
 		}
@@ -244,7 +347,18 @@ func (a *App) RestartTasksIn(ids []string, reasons []core.Reason) (left []string
 			carry := t.Status == core.StatusError && a.carriesOnLocked(t)
 			targets = append(targets, reset{id, a.backendFor(t.Resolver), carry, a.movedFiles[id], a.usedByOtherLocked(id, t.File)})
 			delete(a.movedFiles, id)
+			if t.Status == core.StatusExtracting {
+				unpacks = append(unpacks, a.cancelUnpackLocked(id)...)
+			}
+			if a.active[id] {
+				transferring = append(transferring, id)
+			}
+			// Out of the queue until the backend has let go, so nothing starts
+			// it in between; requeueRestartedLocked puts it back. A Start now
+			// pressed for it still holds for the new attempt.
+			a.queue = slices.DeleteFunc(a.queue, func(q string) bool { return q == id })
 			t.Status = core.StatusQueued
+			t.StalledSince = time.Time{}
 			t.ClearFailure()
 			if !carry {
 				t.Loaded = 0
@@ -271,7 +385,13 @@ func (a *App) RestartTasksIn(ids []string, reasons []core.Reason) (left []string
 			delete(a.fellBack, id)
 		}
 	}
+	for _, id := range transferring {
+		a.awaitStartLocked(id)
+	}
 	a.mu.Unlock()
+	for _, j := range unpacks {
+		a.Hub.Broadcast("extract", j)
+	}
 
 	// Clear any leftover backend state before re-queuing.
 	for _, r := range targets {
@@ -1000,11 +1120,16 @@ func (a *App) announceRunningLocked() {
 	}
 	a.runningSent = len(a.active)
 	// Queue takes a.mu, which the caller holds.
-	a.spawn(func() {
-		a.queueSendMu.Lock()
-		defer a.queueSendMu.Unlock()
-		a.Hub.Broadcast("queue", a.Queue())
-	})
+	a.spawn(a.broadcastQueue)
+}
+
+// broadcastQueue sends the queue state to every open window. The state is read
+// and sent under one lock, so an older state cannot go out after a newer one
+// and leave a window's switches wrong until the next change.
+func (a *App) broadcastQueue() {
+	a.queueSendMu.Lock()
+	defer a.queueSendMu.Unlock()
+	a.Hub.Broadcast("queue", a.Queue())
 }
 
 // limitInForceLocked is the limit applyBudget shares out before the volume
@@ -1027,9 +1152,6 @@ func (a *App) SetHalted(halted bool) {
 	// so a release inside a pause window holds until the next boundary.
 	a.manualHalt = halted
 	a.halted = halted
-	// The switch is the user's newer word on the queue, so a boot policy or a
-	// quota release no longer speaks for it.
-	a.bootHalt = false
 	// The switch is the newer word on the whole queue, so a link still
 	// waiting on "Start now" waits for it too.
 	clear(a.startNow)
@@ -1042,7 +1164,7 @@ func (a *App) SetHalted(halted bool) {
 	// dispatchLocked starts nothing while halted.
 	a.dispatchLocked()
 	a.mu.Unlock()
-	a.Hub.Broadcast("queue", a.Queue())
+	a.broadcastQueue()
 }
 
 // SetStopMark arms the queue to halt once this task finishes. An empty id
@@ -1053,7 +1175,7 @@ func (a *App) SetStopMark(id string) {
 		a.stopMark = id
 	}
 	a.mu.Unlock()
-	a.Hub.Broadcast("queue", a.Queue())
+	a.broadcastQueue()
 }
 
 // StopAll is the hard stop. SetHalted lets running transfers finish; this
@@ -1071,7 +1193,6 @@ func (a *App) StopAll() []string {
 	a.mu.Lock()
 	a.manualHalt = true
 	a.halted = true
-	a.bootHalt = false
 	clear(a.startNow)
 	ids := make([]string, 0, len(a.active))
 	for id := range a.active {
@@ -1085,7 +1206,7 @@ func (a *App) StopAll() []string {
 		// play resumes it.
 		a.StopBack(id)
 	}
-	a.Hub.Broadcast("queue", a.Queue())
+	a.broadcastQueue()
 	return ids
 }
 
@@ -1344,21 +1465,40 @@ func (a *App) applySchedule(st schedule.State) {
 			log.Printf("quiet mode's upload limit not applied: %v", err)
 		}
 	}
-	a.Hub.Broadcast("queue", a.Queue())
+	a.broadcastQueue()
 }
 
 // ScheduleState is the timetable, what it says right now, and when that changes.
 type ScheduleState struct {
 	Entries []schedule.Entry `json:"entries"`
 	State   schedule.State   `json:"state"`
-	// Next is when the answer changes, so a UI can say "throttled until
-	// 06:00"; nil when it never changes, as with an empty timetable.
+	// Next is when the answer changes or a confirm row starts the collector,
+	// so a UI can say "throttled until 06:00"; nil when nothing ever happens,
+	// as with an empty timetable.
 	Next *time.Time `json:"next"`
 	// Suspended says the timetable is set aside (SuspendSchedule), and
 	// SuspendedUntil when it applies again by itself; nil while it waits to be
 	// lifted by hand.
 	Suspended      bool       `json:"suspended"`
 	SuspendedUntil *time.Time `json:"suspendedUntil,omitempty"`
+}
+
+// nextConfirm is the first moment after now at which a confirm row fires
+// with the suspension leaving the timetable in force.
+func nextConfirm(s schedule.Schedule, sp schedule.Suspension, now time.Time) (time.Time, bool) {
+	for t := now; ; {
+		c, ok := s.NextConfirm(t)
+		if !ok {
+			return time.Time{}, false
+		}
+		if !sp.Covers(c) {
+			return c, true
+		}
+		if sp.Until.IsZero() {
+			return time.Time{}, false
+		}
+		t = c
+	}
 }
 
 // ScheduleState reports the timetable and the state it currently implies. The
@@ -1373,6 +1513,11 @@ func (a *App) ScheduleState() ScheduleState {
 	out := ScheduleState{Entries: entries, State: sp.At(s, now, base)}
 	if n, ok := sp.Next(s, now, base); ok {
 		out.Next = &n
+	}
+	// Starting the collector changes the queue as much as a window edge does,
+	// so a timetable of confirm rows alone still has a next change to show.
+	if c, ok := nextConfirm(s, sp, now); ok && (out.Next == nil || c.Before(*out.Next)) {
+		out.Next = &c
 	}
 	if sp.Covers(now) {
 		out.Suspended = true

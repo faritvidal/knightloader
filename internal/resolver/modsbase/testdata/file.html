@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Download {{.Name}}</title>
+</head>
+<body>
+{{if .SignedIn}}<div class="usr-bar"><a href="https://modsbase.com/?op=my_account">My account</a> <a class="usr-logout-btn" href="https://modsbase.com/?op=logout">Logout</a></div>
+{{else}}<a href="https://modsbase.com/login.html">Login</a>
+{{end}}        <form name="F1" method="POST" action="">
+          <input type="hidden" name="op" value="download2">
+          <input type="hidden" name="id" value="{{.ID}}">
+          <input type="hidden" name="rand" value="{{.Rand}}">
+          <input type="hidden" name="referer" value="">
+          <input type="hidden" name="method_free" value="">
+          <input type="hidden" name="method_premium" value="{{if .Premium}}1{{end}}">
+          <div class="dl-page-heading">
+            <h1>Download</h1>
+          </div>
+          <div class="dl-strip">
+            <div class="dl-strip-info">
+              <span class="dl-strip-name">{{.Name}}</span>
+              <span class="dl-strip-size">{{.Size}}</span>
+            </div>
+            <div class="dl-strip-meta">
+              <a href="https://modsbase.com/report_file?id={{.ID}}" name="report-abuse">Report</a>
+            </div>
+          </div>
+          <div class="dl-zone">
+            <!-- Captcha -->
+{{if eq .Captcha "cf-turnstile" "g-recaptcha" "h-captcha"}}            <div class="dl-captcha"><div class="{{.Captcha}}" data-sitekey="{{.SiteKey}}"></div></div>
+{{end}}            <!-- Password -->
+{{if .Password}}            <div class="dl-pass"><input type="password" name="password" class="form-control"></div>
+{{end}}            <div class="dl-btn-wrap">
+{{if .Countdown}}              <div id="countdown" class="dl-countdown" data-total="{{.Countdown}}">
+                <div class="dl-countdown-text">Wait <b id="seconds">{{.Countdown}}</b> seconds</div>
+              </div>
+{{end}}                <button id="downloadbtn" class="btn btn-primary download-btn downloadbtn dl-waiting">
+                  <span class="dl-btn-text">
+                    <span class="dl-btn-label">Create download link</span>
+                    <span class="dl-btn-size">size: {{.Size}}</span>
+                  </span>
+                </button>
+            </div>
+          </div>
+        </form>
+</body>
+</html>

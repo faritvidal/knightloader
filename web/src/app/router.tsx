@@ -1,6 +1,7 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { Layout } from './Layout';
 import { AuthGate } from './AuthGate';
+import { MasterLockGate } from './MasterLockGate';
 import { PageBoundary } from './PageBoundary';
 import { Dashboard } from '../pages/Dashboard';
 import { Collector } from '../pages/Collector';
@@ -16,6 +17,7 @@ import { ToastProvider } from '../lib/toast';
 import { I18nProvider } from '../lib/i18n';
 import { TabIndicator } from '../components/TabIndicator';
 import { WindowBar } from '../components/WindowBar';
+import { StartQuestionProvider } from '../components/StartQuestion';
 import { RainbowProvider } from '../lib/useRainbow';
 import { basePath, withBase } from '../lib/basePath';
 import { useHidden } from '../lib/sidebarPrefs';
@@ -53,7 +55,11 @@ export function AppRouter() {
         from the sign-in screen and from a page that failed. */}
     <WindowBar />
     <ToastProvider>
+      {/* Ahead of the sign-in: a locked desktop app answers nothing else. */}
+      <MasterLockGate>
       <AuthGate>
+        {/* Around every route, so each Start puts the same questions. */}
+        <StartQuestionProvider>
         {/* Outside the router: the tab title and favicon need no route. */}
         <TabIndicator />
         <BrowserRouter basename={basePath()}>
@@ -78,7 +84,9 @@ export function AppRouter() {
           </Routes>
           </PageBoundary>
         </BrowserRouter>
+        </StartQuestionProvider>
       </AuthGate>
+      </MasterLockGate>
     </ToastProvider>
     </I18nProvider>
     </RainbowProvider>

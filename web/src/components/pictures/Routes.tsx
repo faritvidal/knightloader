@@ -1,11 +1,11 @@
-import { useLayoutEffect, useRef, useState, type ComponentType, type SVGProps } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import logoUrl from '../../assets/logo.svg';
 import type { Task } from '../../lib/api';
 import { DIRECT_ID, addressOf, type Connection } from '../../lib/connections';
 import { useT } from '../../lib/i18n';
-import { IconCheck, IconClose, IconGlobe, IconNetwork, IconShieldOn } from '../../lib/icons';
 import type { ButtonVerdict } from '../ui';
-import { FAIL, FILL, GROUND, HUE, OK, QUIET, SURFACE, TRAVEL, useStage } from './scene';
+import { ART, Kit, Lit, Part, Pop, fitWidth, type KitName } from './art';
+import { FAIL, HUE, OK, QUIET, TRAVEL, useStage } from './scene';
 import { HubLabel, SpokeLabel, Stream, lineOf, spokeLayout, type Spoke, type SpokeShape } from './spokes';
 
 /** One way out of this machine: its own connection, a row of the connection list, or the interface torrents are tied to. */
@@ -115,11 +115,13 @@ export interface RouteTest {
   verdicts: Record<string, ButtonVerdict>;
 }
 
-const SIZES = { pitch: 54, hub: 30, node: 17 };
-const GLYPH: Record<Route['kind'], ComponentType<SVGProps<SVGSVGElement>>> = {
-  direct: IconGlobe,
-  proxy: IconNetwork,
-  interface: IconShieldOn,
+const SIZES = { pitch: 58, hub: 30, node: 19 };
+// The things a way out stands for: the internet itself, the server a proxy
+// is, and the guarded tunnel of an interface.
+const THING: Record<Route['kind'], { name: KitName; only?: string[] }> = {
+  direct: { name: 'globe' },
+  proxy: { name: 'server' },
+  interface: { name: 'shield', only: ['shield-body', 'shield-lock'] },
 };
 // How many hosts a label names before it counts the rest.
 const NAMED = 2;
@@ -176,7 +178,7 @@ export function Routes({
       {(['wide', 'narrow'] as const).map((shape) => (
         <Net key={shape} shape={shape} drawn={drawn} test={test} alt={alt} onPick={onPick} />
       ))}
-      {more && <p className="mt-2 text-center text-meta text-carbon-textMuted">{more}</p>}
+      {more && <p className="mt-2 text-center text-meta text-stone-textMuted">{more}</p>}
     </div>
   );
 }
@@ -209,15 +211,19 @@ function Net({
       viewBox={`0 0 ${width} ${height}`}
       role="group"
       aria-label={alt}
-      className={`mx-auto w-full overflow-visible ${
-        shape === 'wide' ? 'hidden max-w-[50rem] @[42rem]:block' : 'block max-w-[26rem] @[42rem]:hidden'
+      className={`${ART} mx-auto w-full overflow-visible ${
+        shape === 'wide' ? 'kl-net-wide kl-net-42 max-w-[50rem]' : 'kl-net-narrow kl-net-42 max-w-[26rem]'
       }`}
     >
       {drawn.map((d, i) => (
-        <RouteSpoke key={d.route.id} {...d} spoke={spokes[i]} lead={0.2 + (i % 3) * 0.3} still={still} test={test} onPick={onPick} />
+        <RouteSpoke key={d.route.id} {...d} index={i} spoke={spokes[i]} lead={0.2 + (i % 3) * 0.3} still={still} test={test} onPick={onPick} />
       ))}
       {/* The app's own mark stands for the app. */}
-      <image href={logoUrl} x={hub.x - 17} y={hub.y - 27} width="34" height="54" className="kl-pic-lift" />
+      <Part name="app" layer={1}>
+        <Pop x={hub.x} y={hub.y}>
+          <image href={logoUrl} x={-17} y={-27} width="34" height="54" />
+        </Pop>
+      </Part>
       <HubLabel at={hubLabel}>{t('instances.thisInstance')}</HubLabel>
     </svg>
   );
@@ -225,6 +231,7 @@ function Net({
 
 function RouteSpoke({
   route,
+  index,
   name,
   sub,
   spoke,
@@ -233,13 +240,14 @@ function RouteSpoke({
   test,
   onPick,
 }: Drawn & {
+  index: number;
   spoke: Spoke;
   lead: number;
   still: boolean;
   test: RouteTest;
   onPick: (id: string) => void;
 }) {
-  const packet = useRef<SVGCircleElement>(null);
+  const packet = useRef<SVGGElement>(null);
   // The run whose packet has reached the route.
   const [landed, setLanded] = useState(0);
   const tested = route.probe !== undefined && test.run > 0;
@@ -268,24 +276,23 @@ function RouteSpoke({
   // The answer shows once the packet is there, so the line never turns ahead of it.
   const verdict = tested && (still || landed === test.run) ? test.verdicts[route.id] : undefined;
   const paint = verdict === 'ok' ? OK : verdict ? FAIL : route.on ? HUE : QUIET;
-  const Glyph = GLYPH[route.kind];
-  const Mark = verdict === 'ok' ? IconCheck : IconClose;
+  const thing = THING[route.kind];
   // The machine's own connection is set up nowhere.
   const opens = route.id !== DIRECT_ID;
 
   return (
-    <g data-route={route.id} data-state={verdict ?? (route.on ? 'on' : 'off')}>
-      <path
-        d={lineOf(spoke)}
-        fill="none"
-        stroke={paint}
-        strokeOpacity={route.on ? undefined : 0.6}
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeDasharray={route.on ? undefined : '2 7'}
-      />
+    <g data-part={`route-${index + 1}`} className={`glim-art-l${2 + (index % 4)}`} data-route={route.id} data-state={verdict ?? (route.on ? 'on' : 'off')}>
+      {route.on || verdict ? (
+        <path d={lineOf(spoke)} fill="none" stroke={paint} strokeWidth="2" strokeLinecap="round" />
+      ) : (
+        <path d={lineOf(spoke)} className="kl-art-track" />
+      )}
       {route.busy && !still && <Stream from={spoke.from} to={spoke.to} lead={lead} />}
-      {tested && !still && !verdict && <circle ref={packet} r="4.5" fill={FILL} />}
+      {tested && !still && !verdict && (
+        <g ref={packet}>
+          <Lit tone="accent" shape={{ cx: 0, cy: 0, r: 4.5 }} />
+        </g>
+      )}
       <g
         className={opens ? 'kl-net-node' : undefined}
         tabIndex={opens ? 0 : undefined}
@@ -303,17 +310,23 @@ function RouteSpoke({
         }
       >
         {opens && <circle className="kl-net-ring" cx={spoke.x} cy={spoke.y} r={SIZES.node + 5} />}
-        <circle cx={spoke.x} cy={spoke.y} r={SIZES.node} fill={GROUND} />
-        <g color={route.on ? HUE : QUIET} opacity={route.on ? undefined : 0.7}>
-          <Glyph x={spoke.x - 9} y={spoke.y - 9} width={18} height={18} />
+        <circle cx={spoke.x} cy={spoke.y} r={SIZES.node} fill="none" pointerEvents="visibleFill" />
+        <g opacity={route.on ? undefined : 0.4}>
+          <Kit name={thing.name} only={thing.only} x={spoke.x} y={spoke.y} width={fitWidth(thing.name, SIZES.node * 2)} />
         </g>
       </g>
       {verdict && (
-        <g transform={`translate(${spoke.x + 12} ${spoke.y - 12})`}>
-          <circle r="7" fill={paint} stroke={SURFACE} strokeWidth="1.5" />
-          <g color={SURFACE}>
-            <Mark x={-4.5} y={-4.5} width={9} height={9} />
-          </g>
+        <g data-verdict={verdict} transform={`translate(${spoke.x + 14} ${spoke.y - 14})`}>
+          <circle r="7.5" className={verdict === 'ok' ? 'glim-art-fill-ok-shade' : 'kl-art-fill-fail-shade'} />
+          <path d="M-5.3 5.3A7.5 7.5 0 0 1 5.3 -5.3Z" className={verdict === 'ok' ? 'glim-art-fill-ok' : 'kl-art-fill-fail'} />
+          <path
+            d={verdict === 'ok' ? 'M-3.5 .2L-1 2.7L3.6 -2.3' : 'M-2.6 -2.6L2.6 2.6M2.6 -2.6L-2.6 2.6'}
+            fill="none"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            className="glim-art-stroke-cut"
+          />
         </g>
       )}
       <SpokeLabel at={spoke.label} name={name} sub={sub} faint={!route.on} ltr={route.kind !== 'direct'} />

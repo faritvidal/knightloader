@@ -16,7 +16,8 @@ import qrcode from 'qrcode-generator';
 import { useAppearance } from '../theme/AppearanceContext';
 import { useConfirm, useMotion } from '../theme/MotionContext';
 import { contrastOn } from '../theme/appearance';
-import { TYPE, inkFor } from '../theme/tokens';
+import { accentLift, accentLight, controlShadow } from '../theme/light';
+import { TYPE } from '../theme/tokens';
 import { useT } from '../i18n/I18nContext';
 import { CRYPTO_COINS, type CryptoCoin, type CryptoNetwork } from '../donate';
 import { GlimButton, NotchCard } from './glim';
@@ -54,7 +55,7 @@ const COIN_MARKS: Record<CryptoCoin['id'], number> = {
  */
 export function CryptoDonate({ visible, onClose }: { visible: boolean; onClose: () => void }) {
   const { t } = useT();
-  const { c, dark, corners, accent, hueAt, rainbow } = useAppearance();
+  const { c, dark, corners, accent, hueAt, light } = useAppearance();
   const { motion } = useMotion();
   const { style: copiedStyle, confirm: confirmCopied } = useConfirm();
   const { height } = useWindowDimensions();
@@ -75,13 +76,10 @@ export function CryptoDonate({ visible, onClose }: { visible: boolean; onClose: 
     const fill = hueAt(i) ?? accent;
     return { fill, ink: contrastOn(fill) };
   };
-  // At rest a tile's mark takes its position as ink, as the web's glim-hue-icon
-  // does; reactive rests neutral.
-  const restingMark = (i: number) => {
-    const hue = rainbow.reactive ? undefined : hueAt(i);
-    return hue ? inkFor(hue, dark) : c.textSub;
-  };
   const coinIndex = CRYPTO_COINS.indexOf(coin);
+  // Chips and tiles wear the quiet button's fill and edge at rest and the
+  // accent's light once chosen, so they read as something to press.
+  const resting = controlShadow(light, dark);
 
   return (
     <Modal visible={visible} transparent animationType={motion === 'off' ? 'none' : 'fade'} onRequestClose={onClose}>
@@ -89,7 +87,7 @@ export function CryptoDonate({ visible, onClose }: { visible: boolean; onClose: 
         <Pressable style={[styles.scrim, { backgroundColor: c.scrim }]} onPress={onClose}>
           {/* Swallows the press so a tap inside the window closes nothing. */}
           <Pressable style={styles.window} onPress={() => {}} accessibilityViewIsModal>
-            <NotchCard title={t('settings.cryptoTitle')} info={t('settings.cryptoIntro')} style={styles.flush}>
+            <NotchCard title={t('settings.cryptoTitle')} info={t('settings.cryptoIntro')} floating style={styles.flush}>
               {/* Only the body scrolls, so the title and the bottom row stay in
                   place on a short screen (rule 15). */}
               <ScrollView style={{ maxHeight: height * 0.66 }} contentContainerStyle={styles.body}>
@@ -100,7 +98,7 @@ export function CryptoDonate({ visible, onClose }: { visible: boolean; onClose: 
                       apps a donor holds. The plate takes the card radius, which is
                       safe because the outer four modules are the quiet zone. */}
                   <View style={[styles.plate, { ...corners.card }]}>
-                    <QrCode rows={rows} size={168} label={network.address} />
+                    <QrCode rows={rows} size={240} label={network.address} />
                   </View>
                   {/* The whole address, wrapping rather than shortened, since it
                       is checked by eye before anybody sends to it. */}
@@ -125,7 +123,11 @@ export function CryptoDonate({ visible, onClose }: { visible: boolean; onClose: 
                           accessibilityState={{ selected: on }}
                           style={({ pressed }) => [
                             styles.chip,
-                            { ...corners.pill, backgroundColor: on ? fill : pressed ? c.hoverRaised : c.surface3 },
+                            {
+                              ...corners.pill,
+                              backgroundColor: on ? fill : pressed ? c.hoverRaised : c.surface3,
+                              boxShadow: on ? accentLight(light, fill) : resting,
+                            },
                           ]}
                         >
                           <Text style={[styles.chipText, { color: on ? ink : c.textSub }]}>{n.name}</Text>
@@ -166,7 +168,6 @@ export function CryptoDonate({ visible, onClose }: { visible: boolean; onClose: 
                 <View style={styles.tiles}>
                   {CRYPTO_COINS.map((k, i) => {
                     const on = k.id === coin.id;
-                    const { fill, ink } = chosen(i);
                     return (
                       <Pressable
                         key={k.id}
@@ -179,24 +180,28 @@ export function CryptoDonate({ visible, onClose }: { visible: boolean; onClose: 
                         }}
                         accessibilityRole="button"
                         accessibilityState={{ selected: on }}
-                        accessibilityLabel={`${k.name} (${k.symbol})`}
+                        accessibilityLabel={`${k.symbol}, ${k.name}`}
                         style={({ pressed }) => [
                           styles.tile,
                           {
                             ...corners.control,
                             // A press stands in for the web's hover, and lights the
                             // tile in the coin's own colour as a hover does there.
-                            backgroundColor: on ? fill : pressed ? k.tile.color : c.surface2,
+                            // The chosen coin keeps that colour, so the tile still
+                            // names it.
+                            backgroundColor: on || pressed ? k.tile.color : c.surface3,
+                            boxShadow: on ? accentLift(light) : resting,
                           },
                         ]}
                       >
                         {({ pressed }) => {
                           // A filled tile paints its mark in its fill's ink, never
                           // in a colour nobody can predict the contrast of. The
-                          // coin's symbol is a hole in the bitmap, so on a pressed
+                          // coin's symbol is a hole in the bitmap, so on a lit
                           // tile it shows the coin's colour as a cut-out.
-                          const markInk = on ? ink : pressed ? k.tile.ink : restingMark(i);
-                          const wordInk = on ? ink : pressed ? markInk : c.textSub;
+                          // At rest the mark is grey, as a glyph on a hued button rests.
+                          const markInk = on || pressed ? k.tile.ink : c.textSub;
+                          const wordInk = on || pressed ? markInk : c.textSub;
                           return (
                             <>
                               <Image source={COIN_MARKS[k.id]} style={styles.mark} tintColor={markInk} resizeMode="contain" />

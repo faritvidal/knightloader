@@ -99,6 +99,10 @@ async function writePhrase(phrase) {
 
 /** Leaves the group, dropping the phrase or the keys handed over, the member key, and with it the member id, and the default target. */
 async function forgetGroup() {
+  // The watch sends to the group, so it ends with it rather than fail on every
+  // copy, or carry on in the next group joined without asking who else watches.
+  const { clipWatch } = await chrome.storage.local.get('clipWatch');
+  if (clipWatch === true) await chrome.storage.local.set({ clipWatch: false, clipNotice: 'noGroup' });
   await secretStore('readwrite', (s) => {
     s.delete('memberKey');
     s.delete('keys');
@@ -551,6 +555,7 @@ const REFUSAL_KEYS = {
   groupJoinsBusy: 'refusal.groupJoinsBusy',
   memberNotPinned: 'refusal.memberNotPinned',
   ownLoginNeeded: 'refusal.ownLoginNeeded',
+  desktopLocked: 'refusal.desktopLocked',
 };
 
 /** refusalKey is the catalogue key for why an instance refused a call: its

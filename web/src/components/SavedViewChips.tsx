@@ -65,7 +65,7 @@ export function SavedViewChips({
   );
 
   function openMenu(el: HTMLButtonElement | null): void {
-    menu.openAt(anchorBelow(el));
+    menu.openAt(anchorBelow(el), el ?? undefined);
   }
 
   // One entry per view, each with a rename and delete submenu.

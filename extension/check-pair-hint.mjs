@@ -102,7 +102,7 @@ async function openPopup({ phrase, siblings = [] }) {
     groupInstances: async () => { groupAsked++; return siblings; },
     groupStatus: async () => siblings,
     readDefaultTarget: async () => '', defaultOf: (s) => s[0]?.instanceId ?? '',
-    instanceCard: () => new El(), staggerRows() {}, fitSegments() {}, replay() {}, shake() {},
+    instanceCard: () => new El(), staggerRows() {}, fitSegments() {}, clearSegments() {}, watchSegThumb() {}, replay() {}, shake() {},
     CLIP_LINK_RULE: /^https?:\/\//,
   });
   vm.runInContext(read('src', 'popup.js'), ctx, { filename: 'popup.js' });
@@ -139,7 +139,12 @@ async function openPopup({ phrase, siblings = [] }) {
   const sections = [...html.matchAll(/<section [^>]*>/g)].map((m) => m[0]);
   if (!/id="pairNotice"/.test(sections[0] ?? '')) fail(`the options page opens with ${sections[0]}, want the notice to connect an instance first`);
   else if (!/ hidden>$/.test(sections[0])) fail('the options page shows the notice before it knows whether a phrase is stored');
-  for (const id of ['pairNoticeHeading', 'pairNoticeBody', 'pairNoticeOpen']) if (!html.includes(`id="${id}"`)) fail(`the options page's notice has no #${id}`);
+  for (const id of ['pairNoticeHeading', 'pairNoticeGlyph', 'pairNoticeTitle', 'pairNoticeOpen']) if (!html.includes(`id="${id}"`)) fail(`the options page's notice has no #${id}`);
+  // GlimStone's fortress card outside a fortress: the explanation behind the
+  // heading's (i), an empty state, and the way in at the foot.
+  if (!/glimSetInfo\('pairNoticeHeading', t\('options\.pairBody'\)\)/.test(options)) fail('the options page\'s notice does not put its explanation behind the heading\'s (i)');
+  const notice = html.match(/<section [^>]*id="pairNotice"[\s\S]*?<\/section>/)?.[0] ?? '';
+  if (!/class="glim-empty"[\s\S]*id="pairNoticeTitle"[\s\S]*class="glim-empty-foot"[\s\S]*id="pairNoticeOpen"/.test(notice)) fail('the options page\'s notice is not an empty state with its button in a glim-empty-foot row');
 
   const renderGroup = options.match(/\nasync function renderGroup\([\s\S]*?\n\}\n/)?.[0];
   const onOpen = options.match(/\npairNoticeOpenEl\.addEventListener\('click',[\s\S]*?\n\}\);\n/)?.[0];
@@ -154,7 +159,7 @@ async function openPopup({ phrase, siblings = [] }) {
       document: doc, console, setTimeout, clearTimeout,
       pairNoticeEl: el('pairNotice'), pairNoticeOpenEl: el('pairNoticeOpen'), phraseInput: el('phrase'),
       leaveBtn: el('leave'), refreshBtn: el('refreshGroup'), joinBtn: el('join'), list: el('list'), ownKeyEl: el('ownKey'), status: el('status'),
-      t: (key) => key, glimGlyph: () => new El(), say() {}, recheckGroup() {}, showOwnKey: async () => {}, instancesGlyph: () => new El(),
+      t: (key) => key, glimGlyph: () => new El(), say() {}, recheckGroup() {}, showOwnKey: async () => {},
       phraseMovedEl: el('phraseMoved'), followedIntoFortress: async () => false,
       relayAddressEl: el('relayAddress'), readRelayAddress: async () => relay,
       readPhrase: async () => phrase, readDefaultTarget: async () => '', groupView: async () => ({ instances: [], apps: [], away: [] }),

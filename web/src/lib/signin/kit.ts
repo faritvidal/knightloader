@@ -82,8 +82,8 @@ function pathOf(input: RequestInfo | URL): string {
 async function wantsPassword(r: Response): Promise<boolean> {
   if (r.status !== 403) return false;
   try {
-    const p = (await r.clone().json()) as { code?: string; params?: { askPassword?: boolean } };
-    return p.code === 'signInAgain' && p.params?.askPassword === true;
+    const p = (await r.clone().json()) as { error?: string; askPassword?: boolean };
+    return p.error === 'signInAgain' && p.askPassword === true;
   } catch {
     return false;
   }

@@ -1,12 +1,21 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Button, Card, FIELD_TRIGGER, IconBadge, SectionTitle, TextInput, UnitNumberInput } from '../../components/ui';
+import {
+  Button,
+  Card,
+  EmptyState,
+  FIELD_TRIGGER,
+  IconBadge,
+  SectionTitle,
+  TextInput,
+} from '../../components/ui';
 import { Dropdown } from '../../components/Dropdown';
 import { DayCurve, planOf, todayOf } from '../../components/pictures/DayCurve';
 import { WeekBand } from '../../components/pictures/WeekBand';
 import { Tabs } from '../../components/Tabs';
 import {
   IconAdd,
+  IconCollector,
   IconMoveDown,
   IconMoveUp,
   IconPause,
@@ -19,7 +28,8 @@ import {
   IconTrash,
 } from '../../lib/icons';
 import { fetchOptions } from '../../lib/api';
-import { RATE_UNITS, fmtRateValue, splitRate } from '../../lib/format';
+import { RateInput } from '../../components/RateInput';
+import { fmtRateValue, splitRate } from '../../lib/format';
 import { useT, type TranslationKey } from '../../lib/i18n';
 import { fetchSpeedDay } from '../../lib/speedHistory';
 import { useResource } from '../../lib/useResource';
@@ -43,9 +53,9 @@ import { ModuleCard } from './ModuleToggle';
 
 // Mirrors schedule.Action, left open so an unknown value from a newer server
 // still renders as its raw string.
-type ScheduleAction = 'pause' | 'resume' | 'limit' | (string & {});
+type ScheduleAction = 'pause' | 'resume' | 'limit' | 'quiet' | 'confirm' | (string & {});
 
-const KNOWN_ACTIONS: ScheduleAction[] = ['pause', 'resume', 'limit', 'quiet'];
+const KNOWN_ACTIONS: ScheduleAction[] = ['pause', 'resume', 'limit', 'quiet', 'confirm'];
 
 /** Mirrors schedule.Entry. Days are 0 = Sunday .. 6 = Saturday, as in both time.Weekday and Date.getDay(). */
 interface ScheduleEntry {
@@ -159,10 +169,6 @@ function shortWeekdayLabels(locale: string): string[] {
   return Array.from({ length: 7 }, (_, d) => fmt.format(new Date(sunday + d * 86_400_000)));
 }
 
-function uiLocale(): string {
-  return document.documentElement.lang || '';
-}
-
 function parseClock(s: string): { h: number; m: number } | null {
   const m = /^(\d{1,2}):(\d{2})/.exec(s.trim());
   if (!m) return null;
@@ -174,7 +180,8 @@ function parseClock(s: string): { h: number; m: number } | null {
 
 /** isActiveNow mirrors rule.covers in schedule.go, in the reader's local time, as a hint. */
 function isActiveNow(entry: ScheduleEntry, now: Date): boolean {
-  if (entry.disabled) return false;
+  // A confirm row is a moment and is never in force.
+  if (entry.disabled || entry.action === 'confirm') return false;
   const days = entry.days;
   const start = parseClock(entry.start);
   const end = parseClock(entry.end);
@@ -273,8 +280,7 @@ const NEW_ROW = (): ScheduleEntry => ({
 
 /** The status banner takes `hue` and the timetable the one after it. */
 export function ScheduleCards({ hue }: { hue: number }) {
-  const { t } = useT();
-  const locale = uiLocale();
+  const { t, locale } = useT();
   const dayLabels = useMemo(() => shortWeekdayLabels(locale), [locale]);
   const { toast } = useToast();
 
@@ -496,10 +502,7 @@ export function ScheduleCards({ hue }: { hue: number }) {
         }
       >
         {rows.length === 0 ? (
-          <p className="py-6 text-center text-sm text-carbon-textSub">
-            {t('settings.schedule.empty')}
-            <span className="mt-1 block text-meta text-carbon-textMuted">{t('settings.schedule.emptyHint')}</span>
-          </p>
+          <EmptyState art="clock" nested title={t('settings.schedule.empty')} />
         ) : (
           <>
             {/* The band draws the rows as they stand on screen, so it follows an
@@ -553,7 +556,7 @@ export function ScheduleCards({ hue }: { hue: number }) {
 }
 
 function LoadingState({ label }: { label: string }) {
-  return <div className="glim-card p-10 text-center text-sm text-carbon-textMuted">{label}</div>;
+  return <div className="glim-card p-10 text-center text-sm text-stone-textMuted">{label}</div>;
 }
 
 function ErrorState({ message, retry, retryLabel }: { message: string; retry: () => void; retryLabel: string }) {
@@ -606,12 +609,12 @@ function StateBanner({
       <SectionTitle>{t('settings.schedule.statusTitle')}</SectionTitle>
       <div className="flex min-w-0 items-center gap-3">
         <span
-          className={`h-2 w-2 shrink-0 rounded-[var(--radius-pill)] ${active ? 'bg-accent' : 'bg-carbon-textMuted'}`}
+          className={`h-2 w-2 shrink-0 rounded-[var(--radius-pill)] ${active ? 'bg-accent' : 'bg-stone-textMuted'}`}
           aria-hidden
         />
         <div className="flex min-w-0 flex-col gap-0.5">
-          <span className="text-sm text-carbon-text">{nowText}</span>
-          <span className="text-xs text-carbon-textMuted">{changeText}</span>
+          <span className="text-sm text-stone-text">{nowText}</span>
+          <span className="text-xs text-stone-textMuted">{changeText}</span>
         </div>
       </div>
       <ScheduleSuspendField
@@ -635,6 +638,7 @@ function actionIcon(action: ScheduleAction) {
   if (action === 'resume') return <IconPlay width={16} height={16} />;
   if (action === 'limit') return <IconSliders width={16} height={16} />;
   if (action === 'quiet') return <IconSleep width={16} height={16} />;
+  if (action === 'confirm') return <IconCollector width={16} height={16} />;
   return <IconSchedules width={16} height={16} />;
 }
 
@@ -691,11 +695,13 @@ function EntryRow({
         ? t('settings.schedule.next', { when: fmtWhen(next, locale) })
         : t('settings.schedule.never');
 
-  const description = entry.name?.trim() || `${actionLabel(entry.action)} · ${entry.start}-${entry.end}`;
+  const moment = entry.action === 'confirm';
+  const description =
+    entry.name?.trim() || `${actionLabel(entry.action)} · ${moment ? entry.start : `${entry.start}-${entry.end}`}`;
   const preset = presetOf(entry.days);
 
   return (
-    <li className={last ? '' : 'border-b border-carbon-border/60'}>
+    <li className={last ? '' : 'border-b border-stone-border/60'}>
       {/* The actions wrap onto a line of their own when the card is too narrow
           for them beside the summary, so a labelled row never squeezes the
           name and its times to nothing. */}
@@ -713,11 +719,11 @@ function EntryRow({
           aria-label={t('settings.schedule.edit')}
           className={`flex min-w-0 flex-1 basis-48 items-center gap-3 text-start ${entry.disabled ? 'opacity-55' : ''}`}
         >
-          <span className="glim-num w-5 shrink-0 text-xs text-carbon-textMuted">{index + 1}</span>
-          <span className="shrink-0 text-carbon-textMuted">{actionIcon(entry.action)}</span>
+          <span className="glim-num w-5 shrink-0 text-xs text-stone-textMuted">{index + 1}</span>
+          <span className="shrink-0 text-stone-textMuted">{actionIcon(entry.action)}</span>
           <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-            <span className="truncate text-sm text-carbon-text">{description}</span>
-            <span className="flex min-w-0 gap-3 text-xs text-carbon-textMuted">
+            <span className="truncate text-sm text-stone-text">{description}</span>
+            <span className="flex min-w-0 gap-3 text-xs text-stone-textMuted">
               <span className="min-w-0 truncate">
                 {preset !== 'custom' ? t(`settings.schedule.preset.${preset}`) : daysSummary(entry.days, labels)}
               </span>
@@ -800,29 +806,35 @@ function EntryRow({
           <DayPicker days={entry.days} labels={labels} onChange={(days) => onChange({ days })} />
 
           <div className="flex flex-col gap-4">
-            <SettingRow control="short" label={t('settings.schedule.start')}>
+            <SettingRow
+              control="short"
+              label={t('settings.schedule.start')}
+              hint={moment ? t('settings.schedule.confirmHint') : undefined}
+            >
               <TimePicker
                 label={t('settings.schedule.start')}
                 value={entry.start}
                 onChange={(start) => onChange({ start })}
               />
             </SettingRow>
-            <SettingRow control="short" label={t('settings.schedule.end')} hint={t('settings.schedule.endHint')}>
-              <TimePicker
-                label={t('settings.schedule.end')}
-                value={entry.end}
-                onChange={(end) => onChange({ end })}
-              />
-            </SettingRow>
+            {!moment && (
+              <SettingRow control="short" label={t('settings.schedule.end')} hint={t('settings.schedule.endHint')}>
+                <TimePicker
+                  label={t('settings.schedule.end')}
+                  value={entry.end}
+                  onChange={(end) => onChange({ end })}
+                />
+              </SettingRow>
+            )}
           </div>
 
           {entry.action === 'limit' && (
             <SettingRow control="short" label={t('settings.schedule.limit')}>
-              <UnitNumberInput value={entry.limit ?? 0} units={RATE_UNITS} onValue={(limit) => onChange({ limit })} />
+              <RateInput value={entry.limit ?? 0} onValue={(limit) => onChange({ limit })} label={t('settings.schedule.limit')} />
             </SettingRow>
           )}
 
-          {entry.disabled && <p className="text-xs text-carbon-textMuted">{t('settings.schedule.disabledOff')}</p>}
+          {entry.disabled && <p className="text-xs text-stone-textMuted">{t('settings.schedule.disabledOff')}</p>}
         </Sheet>
       )}
     </li>
@@ -986,7 +998,7 @@ function TimePicker({ value, onChange, label }: { value: string; onChange: (v: s
         className={`${FIELD_TRIGGER} glim-num flex w-full items-center gap-2 ps-3 pe-2.5 text-start text-sm`}
       >
         <span className="min-w-0 flex-1">{shown}</span>
-        <IconSchedules width={16} height={16} className="shrink-0 text-carbon-textSub" />
+        <IconSchedules width={16} height={16} className="shrink-0 text-stone-textSub" />
       </button>
       {open &&
         createPortal(
@@ -995,7 +1007,7 @@ function TimePicker({ value, onChange, label }: { value: string; onChange: (v: s
             dir="ltr"
             role="dialog"
             aria-label={label}
-            className="glim-card fixed z-[2147483647] flex gap-1 p-1"
+            className="glim-card glim-overlay fixed z-[2147483647] flex gap-1 p-1"
             style={{
               left: at?.left ?? 0,
               top: at?.top ?? 0,
@@ -1114,7 +1126,7 @@ function TimeColumn({
       role="listbox"
       aria-label={name}
       onKeyDown={onKeyDown}
-      className="glim-num h-44 w-14 overflow-y-auto rounded-[var(--radius-control)] bg-carbon-surface2 p-1"
+      className="glim-num h-44 w-14 overflow-y-auto rounded-[var(--radius-control)] bg-stone-surface2 p-1"
     >
       {values.map((v) => {
         const on = v === value;
@@ -1130,7 +1142,7 @@ function TimeColumn({
             className={`block w-full rounded-[var(--radius-control)] px-1.5 py-1 text-center text-sm transition-colors ${
               on
                 ? 'bg-accent text-accentContrast'
-                : 'text-carbon-textSub hover:bg-hover hover:text-carbon-text'
+                : 'text-stone-textSub hover:bg-hover hover:text-stone-text'
             }`}
           >
             {pad2(v)}

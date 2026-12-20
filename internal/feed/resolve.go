@@ -2,9 +2,11 @@ package feed
 
 // Turning whatever somebody pasted into a subscription row: a YouTube channel
 // or playlist page into its feed, a MediathekViewWeb search into a search
-// row, and anything else into a feed once a test fetch shows it is one.
+// row, a web page into the feeds it names, and anything else into a feed once
+// a test fetch shows it is one.
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -19,10 +21,13 @@ import (
 )
 
 // Resolved is a subscription ready to save, plus the channel listing of the
-// same channel, which also reaches its older videos.
+// same channel, which also reaches its older videos. A web page that names
+// several feeds lists them all in Feeds, and the row itself is the first, for
+// an app that offers no choice.
 type Resolved struct {
 	Subscription
 	Channel *Subscription `json:"channel,omitempty"`
+	Feeds   []Found       `json:"feeds,omitempty"`
 }
 
 // AddressError is a pasted address this process will not fetch at all, as
@@ -62,10 +67,22 @@ func Resolve(ctx context.Context, src Sources, raw string) (Resolved, error) {
 	if isYouTube(u) {
 		return resolveYouTube(ctx, src, u)
 	}
-	f, err := fetch(ctx, src.HTTP, raw)
-	if err == nil {
-		sub.Title = f.Title
-		return Resolved{Subscription: sub}, nil
+	body, page, err := readPage(ctx, src.HTTP, raw)
+	if err == nil && isWebPage(body) {
+		var found []Found
+		if found, err = discover(ctx, src.HTTP, page, body); err == nil {
+			res := Resolved{Subscription: found[0].Subscription}
+			if len(found) > 1 {
+				res.Feeds = found
+			}
+			return res, nil
+		}
+	} else if err == nil {
+		var f Feed
+		if f, err = Parse(raw, bytes.NewReader(body)); err == nil {
+			sub.Title = f.Title
+			return Resolved{Subscription: sub}, nil
+		}
 	}
 	if src.Lister != nil {
 		if l, lerr := src.Lister.List(ctx, raw, ListQuery{Limit: 1}); lerr == nil && len(l.Items) > 0 {

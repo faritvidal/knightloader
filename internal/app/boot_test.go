@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/junkerderprovinz/knightloader/internal/core"
+	"github.com/junkerderprovinz/knightloader/internal/crossseed"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/jd"
 	"github.com/junkerderprovinz/knightloader/internal/settings"
 	"github.com/junkerderprovinz/knightloader/internal/workdir"
@@ -521,6 +522,39 @@ func TestADownloadFinishedAgainCountsFromTheNewFinish(t *testing.T) {
 	}
 }
 
+// The list a client reads shows a finish as soon as the row has it, without
+// waiting for the next sweep.
+func TestARestartedDownloadShowsItsNewFinishAtOnce(t *testing.T) {
+	a := newQueueApp(t)
+	a.SetHalted(true)
+	first := time.UnixMilli(time.Now().Add(-time.Hour).UnixMilli())
+	live := putTask(t, a, core.Task{
+		ID: "again", URL: "https://host.example/f.bin", Name: "f.bin",
+		Status: core.StatusDone, FinishedAt: first, Enabled: true,
+	})
+	c := *live
+	if err := a.Store.Save(&c); err != nil {
+		t.Fatal(err)
+	}
+
+	a.RestartTasks([]string{"again"})
+	a.onUpdate("again", core.Update{Status: core.StatusDone})
+
+	times, err := a.Store.FinishTimes([]string{"again"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var listed time.Time
+	for _, task := range a.Tasks() {
+		if task.ID == "again" {
+			listed = task.FinishedAt
+		}
+	}
+	if !listed.Equal(times["again"]) {
+		t.Errorf("the list shows it finished at %v, the row says %v", listed, times["again"])
+	}
+}
+
 // A queue stopped at boot marks every waiting row with the halt as its reason.
 // At boot the halt and the queue arrive together, unlike in a running app.
 func TestAQueueStoppedByTheBootSaysSoOnEveryRow(t *testing.T) {
@@ -589,5 +623,72 @@ func TestADownloadRunningAtShutdownComesBackQueued(t *testing.T) {
 	b := bootFixture{dataDir: dataDir}.boot(t)
 	if got := taskOf(t, b, id); got.Status != core.StatusQueued {
 		t.Errorf("status = %q, want queued", got.Status)
+	}
+}
+
+// A torrent the boot ages out of the list is forgotten by cross-seeding as
+// well, so adding it again searches for its twins again.
+func TestATorrentTheBootAgesOutIsForgottenByCrossSeeding(t *testing.T) {
+	const hash = "0123456789abcdef0123456789abcdef01234567"
+	old := time.Now().Add(-72 * time.Hour)
+	f := newBootFixture(t,
+		func(s *settings.Settings) { s.KeepFinishedDays = 1 },
+		core.Task{ID: "aged", URL: "magnet:?xt=urn:btih:" + hash, Name: "set", Resolver: "torrent",
+			InfoHash: hash, Status: core.StatusDone, SeedingOver: true, Size: 4096, Loaded: 4096,
+			CreatedAt: old, FinishedAt: old, Enabled: true},
+	)
+	asked := crossseed.OpenHistory(filepath.Join(f.dataDir, crossSeedAskedFile))
+	asked.Note(crossseed.RED.Name, hash, crossseed.Answer{Result: crossseed.ResultNone})
+	if err := asked.Save(); err != nil {
+		t.Fatal(err)
+	}
+
+	a := f.boot(t)
+	a.mu.Lock()
+	_, listed := a.tasks["aged"]
+	a.mu.Unlock()
+	if listed {
+		t.Fatal("fixture broken: the aged torrent is still in the list")
+	}
+	if crossseed.OpenHistory(filepath.Join(f.dataDir, crossSeedAskedFile)).Asked(crossseed.RED.Name, hash) {
+		t.Error("cross-seeding still remembers the torrent the boot took out of the list")
+	}
+}
+
+// Rows stored with a backend's unlock note as their name match each other as
+// copies of one file. Those still to download get their link back and leave
+// the park; a finished row keeps the name its file has on disk.
+func TestABootTakesTheUnlockNoteOffTheRowsItNamed(t *testing.T) {
+	dl := t.TempDir()
+	f := newBootFixture(t, nil,
+		core.Task{ID: "p1", URL: "https://rapidgator.net/file/1", Name: "film.part1.rar", Dir: dl,
+			Status: core.StatusDone, Enabled: true, Origin: OriginCnL},
+		core.Task{ID: "p2", URL: "https://rapidgator.net/file/2", Name: "unlocking via Debrid-Link…",
+			Filename: "unlocking via Debrid-Link…", Dir: dl, Status: core.StatusQueued,
+			MirrorOf: "p1", Enabled: false, Origin: OriginCnL},
+		core.Task{ID: "p3", URL: "https://rapidgator.net/file/3", Name: "unlocking via Debrid-Link…",
+			Filename: "film.part3.rar", Dir: dl, Status: core.StatusQueued,
+			MirrorOf: "p1", Enabled: false, Origin: OriginCnL},
+		core.Task{ID: "done", URL: "https://rapidgator.net/file/4", Name: "unlocking via Debrid-Link… (2)",
+			Filename: "unlocking via Debrid-Link…", Dir: dl, Status: core.StatusDone, Enabled: true, Origin: OriginCnL},
+	)
+
+	a := f.boot(t)
+
+	p2 := taskOf(t, a, "p2")
+	if p2.Name != p2.URL || p2.Filename != "" {
+		t.Errorf("p2 name %q, filename %q; want its link and no requested name", p2.Name, p2.Filename)
+	}
+	p3 := taskOf(t, a, "p3")
+	if p3.Name != p3.URL || p3.Filename != "film.part3.rar" {
+		t.Errorf("p3 name %q, filename %q; want its link and the name it was given", p3.Name, p3.Filename)
+	}
+	for _, p := range []core.Task{p2, p3} {
+		if !p.Enabled || p.MirrorOf != "" {
+			t.Errorf("%s enabled %v, mirror of %q; want it back in the queue", p.ID, p.Enabled, p.MirrorOf)
+		}
+	}
+	if d := taskOf(t, a, "done"); d.Name != "unlocking via Debrid-Link… (2)" {
+		t.Errorf("finished row reads %q, want the name its file has", d.Name)
 	}
 }

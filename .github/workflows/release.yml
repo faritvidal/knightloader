@@ -24,18 +24,28 @@ on:
 permissions:
   contents: read
 
+# A moved tag cancels the run for its old commit, which would otherwise go on
+# to push its image under the same version.
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   pommelporter:
-    uses: junkerderprovinz/junkerderprovinz/.github/workflows/pommelporter-current.yml@f5937a675c3b6a983563f2c59ae05493a2efb8d5 # main
+    uses: junkerderprovinz/junkerderprovinz/.github/workflows/pommelporter-current.yml@f8fde74b7a7af7e58c24ee6ee7c024effa596b08 # main
 
   glimstone:
-    uses: junkerderprovinz/junkerderprovinz/.github/workflows/glimstone-current.yml@f5937a675c3b6a983563f2c59ae05493a2efb8d5 # main
+    uses: junkerderprovinz/junkerderprovinz/.github/workflows/glimstone-current.yml@f8fde74b7a7af7e58c24ee6ee7c024effa596b08 # main
 
   # The checks stop a tag here, before the long builds.
   tag:
     needs: [pommelporter, glimstone]
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    # Long enough to wait for ci on a commit pushed together with its tag.
+    timeout-minutes: 50
+    permissions:
+      contents: read
+      actions: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
@@ -84,6 +94,14 @@ jobs:
             exit 1
           fi
 
+      # Last, as it can wait a while. The release builds and checks far less
+      # than ci does: no Go tests, no web/dist check, no mobile checks.
+      - name: ci passed on this commit
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/scripts/ci-passed.sh
+
   desktop:
     needs: tag
     uses: ./.github/workflows/desktop.yml
@@ -106,25 +124,43 @@ jobs:
     needs: tag
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    # The native libraries carry the paths they were built under, so the build
+    # runs where F-Droid's build server builds and finds the SDK where it does,
+    # or its copy never matches ours.
     env:
       SIGNED: ${{ github.event_name == 'push' && github.ref_type == 'tag' }}
+      BUILD_DIR: /home/vagrant/build/knightloader.halleluja.design
+      GRADLE_USER_HOME: /home/vagrant/.gradle
+      ANDROID_HOME: /opt/android-sdk
+      ANDROID_SDK_ROOT: /opt/android-sdk
     defaults:
       run:
-        working-directory: mobile
+        working-directory: /home/vagrant/build/knightloader.halleluja.design/mobile
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+      # A bind mount rather than a symlink, which the compiler would resolve
+      # back to the workspace.
+      - name: Build at F-Droid's path
+        working-directory: ${{ github.workspace }}
+        run: |
+          sudo mkdir -p "$BUILD_DIR" "$GRADLE_USER_HOME"
+          sudo chown -R "$(id -u):$(id -g)" /home/vagrant
+          sudo mount --bind "$GITHUB_WORKSPACE" "$BUILD_DIR"
+          sudo mkdir -p "$ANDROID_HOME"
+          sudo mount --bind /usr/local/lib/android/sdk "$ANDROID_HOME"
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: "24"
           cache: npm
           cache-dependency-path: mobile/package-lock.json
 
-      # 17 is what the Gradle plugin of this Expo SDK expects.
+      # F-Droid rebuilds this APK on JDK 21 and compares it byte for byte.
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
         with:
           distribution: temurin
-          java-version: "17"
+          java-version: "21"
 
       - name: Install
         run: npm ci
@@ -166,6 +202,18 @@ jobs:
             console.log("version", version, "versionCode", code);
           '
 
+      # The same rewrite F-Droid's recipe makes before its own build, since its
+      # build server has no JDK 17 for the modules' toolchains. Without it the
+      # two APKs differ in their Java targets and F-Droid cannot verify ours.
+      - name: Target Java 21 like F-Droid
+        run: |
+          find node_modules -type f \( -name "*.gradle" -o -name "*.gradle.kts" -o -name "*.kt" \) -exec sed -i \
+            -e 's/JavaVersion.VERSION_17/JavaVersion.VERSION_21/g' \
+            -e 's/jvmToolchain(17)/jvmToolchain(21)/g' \
+            -e 's/JvmTarget.fromTarget("17")/JvmTarget.fromTarget("21")/g' \
+            -e 's/JvmTarget.JVM_17/JvmTarget.JVM_21/g' \
+            -e "s/jvmTarget = '17'/jvmTarget = '21'/g" {} +
+
       # android/ is generated, not committed. The signing config comes from
       # mobile/plugins/withReleaseSigning.js.
       - name: Generate the native project
@@ -186,7 +234,7 @@ jobs:
       # takes nothing else.
       - name: Build the APK and the app bundle
         run: ./gradlew assembleRelease bundleRelease --no-daemon
-        working-directory: mobile/android
+        working-directory: ${{ env.BUILD_DIR }}/mobile/android
         env:
           KL_ANDROID_KEYSTORE: ${{ env.SIGNED == 'true' && format('{0}/release.jks', runner.temp) || '' }}
           KL_ANDROID_STORE_PASSWORD: ${{ env.SIGNED == 'true' && secrets.ANDROID_KEYSTORE_PASSWORD || '' }}
@@ -213,7 +261,7 @@ jobs:
       # F-Droid scans the dex code for these class names and rejects the app for
       # a mere reference, which a compileOnly dependency leaves behind.
       - name: The APK names no ML Kit or Play services class
-        working-directory: mobile/android/app/build/outputs/apk/release
+        working-directory: ${{ env.BUILD_DIR }}/mobile/android/app/build/outputs/apk/release
         run: |
           mkdir dex
           unzip -q app-release.apk 'classes*.dex' -d dex
@@ -239,12 +287,14 @@ jobs:
   # are repeated here and a release cannot skip them.
   extension:
     needs: tag
-    runs-on: ubuntu-latest
+    # While GitHub's runners are all busy, GitHub-Runner sets CI_RUNNER and own
+    # events run on its fallback runner. Pull requests from forks never do.
+    runs-on: ${{ (contains(fromJSON('["push", "release", "workflow_dispatch", "schedule"]'), github.event_name) || github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) && vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: "24"
 
@@ -276,6 +326,10 @@ jobs:
     needs: [desktop, flatpak, android, extension, images]
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    # One release at a time, so each one decides latest knowing the other.
+    concurrency:
+      group: release-publish
+      cancel-in-progress: false
     permissions:
       contents: write
       packages: read
@@ -490,6 +544,11 @@ jobs:
     if: github.event_name == 'push' && github.ref_type == 'tag'
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    # Shared with os-updates.yml, whose refresh pushes to every tag it found on
+    # latest and would move them back if it ran across this.
+    concurrency:
+      group: knightloader-image-tags
+      cancel-in-progress: false
     permissions:
       contents: read
       packages: write

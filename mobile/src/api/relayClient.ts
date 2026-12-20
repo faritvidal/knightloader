@@ -25,6 +25,9 @@ export interface RelaySibling {
   /** True for a connection that uses the relay without being an instance, such
    *  as another phone, which is never a target worth offering. */
   client?: boolean;
+  /** Whether the announce opened under the group's frame key. Only such a
+   *  sibling, or one an instance lists, is saved as a connection. */
+  sealed?: boolean;
 }
 
 export interface RelayProxyResult {
@@ -41,6 +44,13 @@ const MIN_BACKOFF_MS = 1000;
 const MAX_BACKOFF_MS = 60_000;
 const STABLE_SESSION_MS = 30_000;
 const PROXY_TIMEOUT_MS = 15_000;
+
+// relay.framingParts: the caller takes an answer larger than a part in
+// frames of a part each. One frame of a film's piece would have to cross a
+// slow upload inside a single wait.
+const FRAMING_PARTS = 1;
+// readLimit / partBytes in kit/relay.
+const MAX_PARTS = 16;
 
 // Frame type discriminators - relay.TypeHello and friends.
 const T_CHALLENGE = 'challenge';
@@ -97,6 +107,11 @@ interface Pending {
   resolve: (r: RelayProxyResult) => void;
   reject: (e: Error) => void;
   timer: ReturnType<typeof setTimeout>;
+  // Gives the call its whole wait again, as every part of the answer does.
+  restart: () => void;
+  // The parts of an answer that comes in parts, and how many it said it has.
+  parts: number[][];
+  of: number;
 }
 
 export interface RelayClientOptions {
@@ -116,8 +131,9 @@ export interface RelayClientOptions {
   /** The seed of this device's member key, which signs every call as selfId;
    *  null sends them unsigned. */
   memberSeed: Uint8Array | null;
-  /** What siblings would call this device, if they listed it; they do not. */
-  selfName: string;
+  /** The name this device goes by on every instance's Instances page, read
+   *  at each hello so a rename needs no new client. */
+  selfName: () => string;
 }
 
 // How long a call waits for a connection that is still coming up. Without it
@@ -138,6 +154,10 @@ export class RelayClient {
   private backoff = MIN_BACKOFF_MS;
   private retryTimer: ReturnType<typeof setTimeout> | null = null;
   private openedAt = 0;
+  private heardAt = 0;
+  // A hello that went out under a name since changed, to be said again once
+  // the calls in flight are answered.
+  private stale = false;
   private sibs: RelaySibling[] = [];
   private pending = new Map<string, Pending>();
   // A set, not a single callback: one client is shared by every connection
@@ -175,6 +195,28 @@ export class RelayClient {
     // leave the timer to dial again as well, and two sockets racing under one
     // identity end with the relay dropping one of them for good.
     if (this.closed || this.socket || this.retryTimer) return;
+    this.connect();
+  }
+
+  /** reintroduce says hello again under the current name, once no call is
+   *  waiting for an answer on the socket it would drop. */
+  reintroduce(): void {
+    if (this.closed) return;
+    this.stale = true;
+    this.redialIfStale();
+  }
+
+  private redialIfStale(): void {
+    if (!this.stale || this.pending.size > 0) return;
+    this.stale = false;
+    const s = this.socket;
+    // A socket that has not said hello yet will say it under the new name.
+    if (!s || !this.open) return;
+    this.socket = null;
+    this.open = false;
+    this.sibs = [];
+    this.emitChange();
+    s.close();
     this.connect();
   }
 
@@ -216,10 +258,21 @@ export class RelayClient {
    * client's Proxy. An answer counts only signed by the key target's id is
    * made from: anybody holding the words can seal one, a "removed" that makes
    * this phone leave its group included, but only the target can sign it.
+   * An aborted signal fails the call at once and leaves the socket alone.
    */
-  async proxy(target: string, method: string, path: string, body?: string): Promise<RelayProxyResult> {
-    if (!this.open) await this.waitForConnection();
+  async proxy(
+    target: string,
+    method: string,
+    path: string,
+    body?: string,
+    signal?: AbortSignal,
+  ): Promise<RelayProxyResult> {
+    if (!this.open && !signal?.aborted) await this.waitForConnection();
     return new Promise<RelayProxyResult>((resolve, reject) => {
+      if (signal?.aborted) {
+        reject(new Error('relay: the call was given up'));
+        return;
+      }
       if (!this.open || !this.socket) {
         reject(new Error('relay: not connected'));
         return;
@@ -228,17 +281,47 @@ export class RelayClient {
       // an id somebody else can predict is one they can send first.
       const requestId = Array.from(getRandomBytes(16), (b) => b.toString(16).padStart(2, '0')).join('');
       const socket = this.socket;
-      const timer = setTimeout(() => {
+      let since = Date.now();
+      const expire = () => {
         this.pending.delete(requestId);
         reject(new Error('relay: the instance did not answer in time'));
         // This side sends no pings, so a socket dropped without a close stays
-        // open here and swallows every call. An unanswered call is the only
-        // sign of that.
+        // open here and swallows every call. A wait in which nothing at all
+        // came in is the only sign of that; one that heard other frames is on
+        // a live socket, and the other calls on it go on.
+        if (this.heardAt > since) {
+          this.redialIfStale();
+          return;
+        }
         this.lost(socket, 'a call through this connection went unanswered');
         socket.close();
-      }, PROXY_TIMEOUT_MS);
-      const pending: Pending = { target, sealed: [], resolve, reject, timer };
+      };
+      const pending: Pending = {
+        target,
+        sealed: [],
+        resolve,
+        reject,
+        timer: setTimeout(expire, PROXY_TIMEOUT_MS),
+        restart: () => {
+          clearTimeout(pending.timer);
+          since = Date.now();
+          pending.timer = setTimeout(expire, PROXY_TIMEOUT_MS);
+        },
+        parts: [],
+        of: 0,
+      };
       this.pending.set(requestId, pending);
+      signal?.addEventListener(
+        'abort',
+        () => {
+          if (this.pending.get(requestId) !== pending) return;
+          this.pending.delete(requestId);
+          clearTimeout(pending.timer);
+          reject(new Error('relay: the call was given up'));
+          this.redialIfStale();
+        },
+        { once: true },
+      );
 
       try {
         // Everything except the two routing fields goes inside the seal, so
@@ -261,9 +344,9 @@ export class RelayClient {
           });
         }
         pending.sealed = base64Decode(sealed);
-        this.send(T_PROXY_REQUEST, { requestId, target, sealed });
+        this.send(T_PROXY_REQUEST, { requestId, target, sealed, framing: FRAMING_PARTS });
       } catch (err) {
-        clearTimeout(timer);
+        clearTimeout(pending.timer);
         this.pending.delete(requestId);
         reject(err instanceof Error ? err : new Error(String(err)));
       }
@@ -276,7 +359,10 @@ export class RelayClient {
    * timeout here means "carry on and fail properly".
    */
   private waitForConnection(): Promise<void> {
-    this.start(); // a no-op if already connected or already retrying
+    // A caller is waiting, so a backoff that has grown past CONNECT_WAIT_MS
+    // would fail it for nothing once the network is back.
+    this.wake();
+    this.start();
     return new Promise<void>((resolve) => {
       let done = false;
       const finish = () => {
@@ -322,7 +408,9 @@ export class RelayClient {
 
     socket.onmessage = (event) => {
       if (this.socket !== socket) return;
+      this.heardAt = Date.now();
       this.handle(String(event.data));
+      this.redialIfStale();
     };
 
     socket.onerror = () => {
@@ -390,7 +478,7 @@ export class RelayClient {
           // list of instances to call, where it would answer 501 to
           // everything.
           sealed: sealIdentity(this.opts.frameKey, this.opts.selfId, {
-            name: this.opts.selfName,
+            name: this.opts.selfName(),
             deployment: 'mobile',
             client: true,
           }),
@@ -430,15 +518,17 @@ export class RelayClient {
         // that announce, like one whose seal does not open, is listed under its
         // bare id rather than hidden: a roster that disagrees with the relay
         // hides the one symptom that lets anybody diagnose a key mismatch.
-        const id =
-          (typeof data.sealed === 'string' && data.sealed
+        const opened =
+          typeof data.sealed === 'string' && data.sealed
             ? openIdentity(this.opts.frameKey, data.instanceId, data.sealed)
-            : null) ?? {};
+            : null;
+        const id = opened ?? {};
         const sib: RelaySibling = {
           instanceId: data.instanceId,
           name: typeof id.name === 'string' ? id.name : '',
           deployment: typeof id.deployment === 'string' ? id.deployment : '',
           client: id.client === true,
+          sealed: opened !== null,
         };
         // An announce for an id already known is that instance reconnecting,
         // not a second one - replace rather than append.
@@ -458,6 +548,8 @@ export class RelayClient {
         if (typeof data.requestId !== 'string') return;
         const p = this.pending.get(data.requestId);
         if (!p) return;
+        const sealed = this.joinParts(p, data);
+        if (sealed === undefined) return;
         this.pending.delete(data.requestId);
         clearTimeout(p.timer);
         // Error is set only when the relay answered instead of the target
@@ -473,10 +565,7 @@ export class RelayClient {
           p.reject(new Error(`relay: ${data.error}`));
           return;
         }
-        const result =
-          typeof data.sealed === 'string'
-            ? openResult(this.opts.frameKey, data.requestId, data.sealed)
-            : null;
+        const result = sealed ? openResult(this.opts.frameKey, data.requestId, sealed) : null;
         if (!result) {
           // On this key, but not holding this group's secret - or something
           // rewrote the frame on the way. Neither is an answer, and neither
@@ -537,6 +626,28 @@ export class RelayClient {
         // frames, so unknown types are ignored rather than treated as errors.
         return;
     }
+  }
+
+  /**
+   * joinParts takes one frame of p's answer, mirroring relay's waiting.take.
+   * It returns the sealed answer once whole, null for one that cannot be
+   * whole, and undefined while parts are still to come.
+   */
+  private joinParts(p: Pending, data: any): string | null | undefined {
+    const sealed = typeof data.sealed === 'string' ? data.sealed : null;
+    const of = typeof data.parts === 'number' ? data.parts : 0;
+    if (of === 0 || (typeof data.error === 'string' && data.error)) return sealed;
+    const part = typeof data.part === 'number' ? data.part : 0;
+    if (sealed === null || of > MAX_PARTS || (p.of !== 0 && of !== p.of) || part !== p.parts.length) return null;
+    p.of = of;
+    p.parts.push(base64Decode(sealed));
+    if (p.parts.length < p.of) {
+      p.restart();
+      return undefined;
+    }
+    const whole: number[] = [];
+    for (const bytes of p.parts) for (const b of bytes) whole.push(b);
+    return base64Encode(whole);
   }
 
   private failAllPending(reason: string): void {
@@ -600,6 +711,11 @@ export function closeRelayClient(url: string, key: string): void {
   const id = keyOf(url, key);
   clients.get(id)?.close();
   clients.delete(id);
+}
+
+/** Introduces this device to every relay again, as for a new name. */
+export function reintroduceRelayClients(): void {
+  for (const [, c] of clients) c.reintroduce();
 }
 
 /** Closes every shared client. Used by Settings' "remove all connections". */

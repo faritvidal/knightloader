@@ -37,6 +37,7 @@ const {
 } = await load('api', 'narrowing.ts');
 const { heldOf, heldReason, originWord, restoreWord, skippedReason } = await load('api', 'notAdded.ts');
 const { amountIn, bytesOf, countOf, stepCount, unitFor } = await load('components', 'limitForm.ts');
+const { rateText, sizeText } = await load('api', 'sizeText.ts');
 
 const problems = [];
 const expect = (what, got, want) => {
@@ -120,7 +121,8 @@ expect('the collector filters are the web list', COLLECTOR_FILTERS, listOf('COLL
   const found = (q) => [film, sample].filter((t) => matchesSearch(t, parseSearch(q), now)).map((t) => t.name);
   expect('a word matches anywhere, without case', found('FILM'), ['Film.2026.mkv', 'film-sample.mkv']);
   expect('a minus leaves a word out', found('film -sample'), ['Film.2026.mkv']);
-  expect('a size compares in decimal units', found('>1gb'), ['Film.2026.mkv']);
+  expect('a size compares in steps of 1024', found('>1gb'), ['Film.2026.mkv']);
+  expect('2 000 000 000 bytes are under 1.9 GB', found('>1.9gb'), []);
   expect('an age reads days', found('older:3d'), ['Film.2026.mkv']);
   expect('host: reads the server host, then the address', found('host:files'), ['film-sample.mkv']);
   expect('a half-typed prefix is text', found('host:'), []);
@@ -224,9 +226,10 @@ expect('the collector filters are the web list', COLLECTOR_FILTERS, listOf('COLL
 {
   expect('nothing is shown in kB/s', unitFor(0).label, 'kB/s');
   expect('a limit is shown in the largest unit it fills', unitFor(2_500_000).label, 'MB/s');
-  expect('two decimals at most', amountIn(1_234_567, unitFor(1_234_567)), '1.23');
-  expect('a decimal comma is read', bytesOf('1,5', unitFor(2e6)), 1_500_000);
-  expect('a bare amount counts in the unit on show', bytesOf('750', unitFor(1)), 750_000);
+  expect('two decimals at most', amountIn(1_234_567, unitFor(1_234_567)), '1.18');
+  expect('a decimal comma is read', bytesOf('1,5', unitFor(2e6)), 1.5 * 1024 ** 2);
+  expect('a bare amount counts in the unit on show', bytesOf('750', unitFor(1)), 750 * 1024);
+  expect('a megabyte is 1024 kB', unitFor(1000 * 1024).label, 'kB/s');
   expect('a word is no amount', bytesOf('fast', unitFor(1)), null);
   expect('a negative is no amount', bytesOf('-1', unitFor(1)), null);
   expect('the count stops at the top', stepCount(64, 1), 64);
@@ -238,6 +241,19 @@ expect('the collector filters are the web list', COLLECTOR_FILTERS, listOf('COLL
   const go = readFileSync(join(here, '..', 'internal', 'settings', 'settings_queue.go'), 'utf8');
   const ceiling = Number(go.match(/if n\.MaxConcurrent > (\d+)/)?.[1]);
   expect("the top is the server's", countOf(String(ceiling + 1)), ceiling);
+}
+
+// Sizes and speeds read as GlimStone's formatFileSize writes them on an
+// English page, in steps of 1024.
+{
+  expect('bytes keep their word', sizeText(512), '512 byte');
+  expect('a size takes the largest unit that keeps it at one or more', sizeText(2_458), '2.4 kB');
+  expect('one decimal below a hundred', sizeText(16_043_213), '15.3 MB');
+  expect('a whole amount drops its decimal', sizeText(3 * 1024 ** 3), '3 GB');
+  expect('three digits need none after the point', sizeText(245.6 * 1024 ** 2), '246 MB');
+  expect('a 4 TB disk reads 3.6 TB', sizeText(4e12), '3.6 TB');
+  expect('nothing is 0 byte', sizeText(0), '0 byte');
+  expect('a speed is a size a second', rateText(30 * 1024 ** 2), '30 MB/s');
 }
 
 // A repeat's row carries its button under the reason, so the long history

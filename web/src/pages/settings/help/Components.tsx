@@ -3,6 +3,7 @@ import { Button, InfoBubble } from '../../../components/ui';
 import {
   fetchComponentUpdate,
   fetchJDStatus,
+  fetchKitComponents,
   fetchMediaTools,
   fetchQBittorrentStatus,
   restartQBittorrent,
@@ -12,6 +13,7 @@ import {
   type ComponentUpdate,
   type DeploymentInfo,
   type JDStatus,
+  type KitComponent,
   type MediaTool,
   type MediaToolsStatus,
   type QBittorrentStatus,
@@ -28,7 +30,8 @@ import { InfoComponentsCard, type ComponentsCardRow } from './cards';
 // button where there is something to do, and its version. yt-dlp, ffmpeg,
 // Deno, Java and the JDownloader backend share the one switch below them, and
 // Update components at the foot of the card updates them all at once.
-// qBittorrent stays at the version picked on its row.
+// qBittorrent stays at the version picked on its row, and Yggdrasil and age
+// come with the build.
 
 type Translate = ReturnType<typeof useT>['t'];
 
@@ -68,10 +71,11 @@ const errorText = (e: unknown) => String(e).replace(/^(Error|ApiError):\s*/, '')
  * them and the button that updates them now.
  */
 export function ComponentsCard({ deployment, hue }: { deployment: DeploymentInfo; hue: number }) {
-  const { t, lang } = useT();
+  const { t, locale } = useT();
   const { cfg, patch } = useDraft();
   const [tools, setTools] = useState<MediaToolsStatus | null>(null);
   const [jd, setJd] = useState<JDStatus | null>(null);
+  const [kit, setKit] = useState<KitComponent[]>([]);
   const [run, setRun] = useState<ComponentUpdate | null>(null);
   const [running, setRunning] = useState(false);
   const [shake, setShake] = useState(0);
@@ -137,6 +141,7 @@ export function ComponentsCard({ deployment, hue }: { deployment: DeploymentInfo
   useEffect(() => {
     mounted.current = true;
     void loadTools();
+    void fetchKitComponents().then((next) => mounted.current && setKit(next ?? []), () => {});
     void fetchJDStatus().then(followJD, () => {});
     // An update started before the page opened is still shown.
     void fetchComponentUpdate()
@@ -180,16 +185,21 @@ export function ComponentsCard({ deployment, hue }: { deployment: DeploymentInfo
   const rows: ComponentsCardRow[] = [
     ytdlpRow(t, tools, results['yt-dlp']),
     toolRow(t, 'FFmpeg', tools?.ffmpeg, results.ffmpeg, {
+      'data-new': 'component-licences',
       hint: t('componentsCard.about.ffmpeg'),
       releasePage: 'https://ffmpeg.org/download.html',
+      ...ffmpegLicense(tools?.ffmpeg, deployment),
     }),
     toolRow(t, 'Deno', tools?.deno, results.deno, {
       hint: t('componentsCard.about.deno'),
       repoUrl: 'https://github.com/denoland/deno',
+      license: 'MIT',
+      licenseUrl: 'https://github.com/denoland/deno/blob/main/LICENSE.md',
     }),
     ...(jd?.runtime ? [javaRow(t, jd, results.java)] : []),
-    jdRow(t, lang, jd, results.jdownloader, () => void onRetrySetup()),
+    jdRow(t, locale, jd, results.jdownloader, () => void onRetrySetup()),
     qbit,
+    ...kit.flatMap((c) => kitRow(t, c)),
     ...(installer
       ? [
           {
@@ -198,6 +208,8 @@ export function ComponentsCard({ deployment, hue }: { deployment: DeploymentInfo
             hint: t('componentsCard.installer'),
             version: installer,
             repoUrl: 'https://github.com/junkerderprovinz/pommelporter',
+            license: 'AGPL-3.0',
+            licenseUrl: 'https://github.com/junkerderprovinz/pommelporter/blob/main/LICENSE',
           },
         ]
       : []),
@@ -288,6 +300,8 @@ function ytdlpRow(t: Translate, tools: MediaToolsStatus | null, result?: Compone
     hint: t('componentsCard.about.ytdlp'),
     version: ytdlp?.found ? (ytdlp.version ?? '') : '',
     repoUrl: 'https://github.com/yt-dlp/yt-dlp',
+    license: 'Unlicense',
+    licenseUrl: 'https://github.com/yt-dlp/yt-dlp/blob/master/LICENSE',
     ...status(s),
   };
 }
@@ -298,11 +312,46 @@ function toolRow(
   name: string,
   tool: MediaTool | undefined,
   result: ComponentResult | undefined,
-  where: Pick<ComponentsCardRow, 'hint' | 'repoUrl' | 'releasePage'>,
+  where: Pick<ComponentsCardRow, 'hint' | 'repoUrl' | 'releasePage' | 'license' | 'licenseUrl' | 'data-new'>,
 ): ComponentsCardRow {
   let s = runStatus(t, result);
   if (!s && tool && !tool.found) s = { text: t('settings.resolvers.toolsNotFound'), tone: 'fail' };
   return { name, version: tool?.found ? (tool.version ?? '') : '', ...where, ...status(s) };
+}
+
+/**
+ * ffmpegLicense is the licence of the FFmpeg that runs: the fetched builds are
+ * the LGPL ones, and the container's own is Alpine's, built with the GPL
+ * parts. One the desktop finds on its PATH could be either, so it names none.
+ */
+function ffmpegLicense(tool: MediaTool | undefined, deployment: DeploymentInfo): Pick<ComponentsCardRow, 'license' | 'licenseUrl'> {
+  const licenseUrl = 'https://ffmpeg.org/legal.html';
+  if (tool?.source === 'managed') return { license: 'LGPL-2.1-or-later', licenseUrl };
+  if (deployment.deployment === 'container') return { license: 'GPL-2.0-or-later', licenseUrl };
+  return {};
+}
+
+/** What each program ParleyPort brings along does, behind the (i) beside its name. */
+const KIT_HINTS = {
+  Yggdrasil: 'componentsCard.about.yggdrasil',
+  age: 'componentsCard.about.age',
+} as const;
+
+/** kitRow is Yggdrasil or age at the version the build carries. A name this card has no words for stays out. */
+function kitRow(t: Translate, c: KitComponent): ComponentsCardRow[] {
+  const hint = KIT_HINTS[c.name as keyof typeof KIT_HINTS];
+  if (!hint) return [];
+  return [
+    {
+      name: c.name,
+      'data-new': 'kit-components',
+      hint: t(hint),
+      version: c.version,
+      repoUrl: c.repoUrl,
+      license: c.license,
+      licenseUrl: c.licenseUrl,
+    },
+  ];
 }
 
 /**
@@ -318,6 +367,8 @@ function javaRow(t: Translate, jd: JDStatus, result?: ComponentResult): Componen
     hint: t('componentsCard.about.java'),
     version: jd.runtime?.version ?? '',
     releasePage: 'https://adoptium.net/temurin/releases/',
+    license: 'GPL-2.0 WITH Classpath-exception-2.0',
+    licenseUrl: 'https://openjdk.org/legal/gplv2+ce.html',
     ...status(s),
   };
 }
@@ -327,7 +378,7 @@ function javaRow(t: Translate, jd: JDStatus, result?: ComponentResult): Componen
  * build sets up its own, with how far the download of the Java runtime that
  * runs it has come, and why a setup failed.
  */
-function jdMissing(t: Translate, lang: string, jd: JDStatus): Status {
+function jdMissing(t: Translate, locale: string, jd: JDStatus): Status {
   switch (jd.setup) {
     case 'starting': {
       const text = t('settings.resolvers.toolsJdStarting');
@@ -336,7 +387,7 @@ function jdMissing(t: Translate, lang: string, jd: JDStatus): Status {
       if (total <= 0 || done >= total) return { text };
       // Floored, so it never says 100 % before the last byte is in.
       const share = Math.floor((done * 100) / total) / 100;
-      return { text: `${text} · ${new Intl.NumberFormat(lang, { style: 'percent' }).format(share)}` };
+      return { text: `${text} · ${new Intl.NumberFormat(locale, { style: 'percent' }).format(share)}` };
     }
     case 'failed':
       return {
@@ -354,10 +405,10 @@ function jdMissing(t: Translate, lang: string, jd: JDStatus): Status {
  * has it install a waiting update, after which the card waits until it
  * answers again and shows its new revision.
  */
-function jdRow(t: Translate, lang: string, jd: JDStatus | null, result: ComponentResult | undefined, onRetry: () => void): ComponentsCardRow {
+function jdRow(t: Translate, locale: string, jd: JDStatus | null, result: ComponentResult | undefined, onRetry: () => void): ComponentsCardRow {
   // While the desktop build sets up its own JDownloader, or after that failed,
   // the row says so.
-  let s = jd && !jd.configured ? jdMissing(t, lang, jd) : null;
+  let s = jd && !jd.configured ? jdMissing(t, locale, jd) : null;
   if (!s) s = runStatus(t, result);
   if (!s && jd && !jd.reachable) s = { text: t('health.state.failed'), tone: 'fail' };
   else if (!s && jd?.updateWaits) s = { text: t('settings.info.updatesFound', { n: 1 }), tone: 'warn' };
@@ -367,6 +418,8 @@ function jdRow(t: Translate, lang: string, jd: JDStatus | null, result: Componen
     hint: t('componentsCard.about.jd'),
     version: jd?.configured && jd.reachable && jd.version ? String(jd.version) : '',
     releasePage: 'https://jdownloader.org/',
+    license: 'GPL-3.0-or-later',
+    licenseUrl: 'https://www.gnu.org/licenses/gpl-3.0.html',
     ...status(s),
     actions: jd?.setup === 'failed' && (
       <Button kind="secondary" icon={<IconRetry />} title={t('common.retry')} aria-label={t('common.retry')} onClick={onRetry} />
@@ -457,6 +510,8 @@ function useQBittorrentRow(): ComponentsCardRow {
     hint: t('componentsCard.about.qbit'),
     version: st?.state === 'running' ? (st.version ?? '') : '',
     releasePage: 'https://www.qbittorrent.org/news',
+    license: 'GPL-3.0-or-later',
+    licenseUrl: 'https://github.com/qbittorrent/qBittorrent/blob/master/COPYING',
     ...status(qbitStatus(t, st)),
     actions: (stopped || picks) && (
       <>

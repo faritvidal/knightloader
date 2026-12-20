@@ -1,6 +1,7 @@
 import { fetchQueue, request } from './client';
 import type { ServerConnection } from './types';
 import { ltr } from '../i18n/bidi';
+import { rateText, sizeText } from './sizeText';
 
 /**
  * What one instance is doing, in the figures the whole family shows. The
@@ -85,24 +86,11 @@ export function aggregate(all: (InstanceStats | null)[]): InstanceStats & {
   };
 }
 
-function bytes(n: number): string {
-  if (!Number.isFinite(n) || n <= 0) return '0 B';
-  const units = ['B', 'kB', 'MB', 'GB', 'TB'];
-  let v = n;
-  let i = 0;
-  while (v >= 1000 && i < units.length - 1) {
-    v /= 1000;
-    i++;
-  }
-  return `${v.toFixed(v < 10 && i > 0 ? 1 : 0)} ${units[i]}`;
-}
-
 /**
- * Decimal units, the same ladder the web UI and the extension walk, rounded as
- * the web UI rounds them: one decimal below 10, none above. The figure and its
- * unit keep their order in a right-to-left line (i18n/bidi.ts).
+ * A size in steps of 1024, as the web UI and the extension write it. The figure
+ * and its unit keep their order in a right-to-left line (i18n/bidi.ts).
  */
-export const fmtBytes = (n: number): string => ltr(bytes(n));
+export const fmtBytes = (n: number): string => ltr(sizeText(n));
 
 /** A transfer rate, one token with its unit for the same reason. */
-export const fmtSpeed = (n: number): string => ltr(`${bytes(n)}/s`);
+export const fmtSpeed = (n: number): string => ltr(rateText(n));

@@ -157,6 +157,9 @@ func (r *Runs) Resume(taskID string) {
 }
 
 func (r *Runs) Remove(taskID string, deleteFiles bool) {
+	// A carried retry that failed before handing its link on, as when the
+	// hoster had no traffic left, still has the engine's kept transfer.
+	held := r.Holds(taskID)
 	r.mu.Lock()
 	if cancel := r.cancel[taskID]; cancel != nil {
 		cancel()
@@ -167,7 +170,7 @@ func (r *Runs) Remove(taskID string, deleteFiles bool) {
 	delete(r.conns, taskID)
 	delete(r.handed, taskID)
 	r.mu.Unlock()
-	if handed {
+	if handed || held {
 		r.eng.Remove(taskID, deleteFiles)
 	}
 }

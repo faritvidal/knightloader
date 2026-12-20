@@ -17,9 +17,11 @@ import {
 import { singleLink, type LinkChoice } from '../api/videoPick';
 import type { Instance, ServerConnection } from '../api/types';
 import { useAppearance } from '../theme/AppearanceContext';
+import { useScreenTop } from '../theme/layout';
 import { TYPE } from '../theme/tokens';
 import { useT } from '../i18n/I18nContext';
 import { AddFileSection } from '../components/AddFileSection';
+import { IndexerSearchSection } from '../components/IndexerSearchSection';
 import { CardButton, GlimButton, GlimRow, GlimToggle, WellSelector } from '../components/glim';
 import { Cross, Plus } from '../components/IconBadge';
 import { EditBox, EditField, PickChips, categoryOptions } from '../components/TaskEdit';
@@ -39,6 +41,7 @@ export default function AddDownloadScreen({
 }) {
   const { t } = useT();
   const { c, corners } = useAppearance();
+  const top = useScreenTop();
   const base = peer ? `/api/instances/${encodeURIComponent(peer.name)}` : '/api';
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
@@ -77,7 +80,7 @@ export default function AddDownloadScreen({
     // field, so the button that adds stays within reach.
     <ScrollView
       style={{ flex: 1, backgroundColor: c.bg }}
-      contentContainerStyle={styles.container}
+      contentContainerStyle={[styles.container, { paddingTop: top }]}
       keyboardShouldPersistTaps="handled"
     >
       {/* How the field wants its links is an explanation, so it hangs off an
@@ -93,7 +96,7 @@ export default function AddDownloadScreen({
       {/* Filled and borderless, as every field in the family is: a surface is
           told apart by its shade, never by a drawn line. */}
       <TextInput
-        style={[styles.textArea, { backgroundColor: c.surface, color: c.text, ...corners.control }]}
+        style={[styles.textArea, { backgroundColor: c.field, boxShadow: c.fieldSink, color: c.text, ...corners.control }]}
         multiline
         placeholder={t('addDownload.placeholder')}
         placeholderTextColor={c.fieldPlaceholder}
@@ -106,6 +109,7 @@ export default function AddDownloadScreen({
 
       <AddOptionsSection conn={conn} base={base} value={options} onChange={setOptions} />
       <AddFileSection conn={conn} base={base} pkg={options.package} onAdded={() => void startWatch()} />
+      <IndexerSearchSection conn={conn} base={base} pkg={options.package} onAdded={() => void startWatch()} />
       <VideoChoice conn={conn} base={base} url={video} onChoice={setChoice} />
 
       {error && <Text style={[styles.error, { color: c.statusFailSolid }]}>{error}</Text>}
@@ -253,7 +257,7 @@ export function AddOptionsSection({
 // Colours and radii are applied inline from the resolved tokens rather than
 // baked in here: a stylesheet is built once and cannot follow a theme change.
 const styles = StyleSheet.create({
-  container: { flexGrow: 1, padding: 24, paddingTop: 56 },
+  container: { flexGrow: 1, padding: 24 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 16 },
   title: { fontSize: TYPE.status, fontWeight: '600', flexShrink: 1 },
   textArea: {

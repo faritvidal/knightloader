@@ -169,6 +169,19 @@ which answers only the formats and bitrates the web reads from `/api/options`,
 and are offered as conversions. A link the instance does not give yt-dlp is
 added as it is.
 
+## Click'n'Load
+
+A download site's Click'n'Load button posts its links to `127.0.0.1:9666`, the
+address of the device the browser runs on. With the switch in Settings on, the
+app listens there (`src/cnl/listener.ts`) and answers as the instance's own
+listener does (`src/cnl/cnlHttp.ts`, checked by `check-cnl.mjs`). A foreground
+service in `modules/watch` (`CnlService`) keeps the app from being frozen while
+the browser is in front. Links never go out by themselves, since any page can
+post there: they wait in a notification, and its tap opens the share screen
+with the links and the site's archive passwords, where an instance is picked.
+The first time a site reaches for the phone, the browser may ask whether it
+may talk to other apps on the device. Nothing arrives until that is allowed.
+
 ## Live updates
 
 The task list is polled, as above. `pollTasks` in `src/api/client.ts` drops
@@ -271,9 +284,9 @@ itself. The banner then says so, as the web UI's toast does.
 
 **Notifications while the app is closed.** `modules/watch` is a small native
 module with an Android foreground service. The service runs one pass of
-`src/watch/watch.ts` as a headless JavaScript task: every 10 to 30 seconds
-while a download runs or a captcha waits, once a minute while nothing does. A
-pass reads `/api/tasks/watch` and `/api/captcha?watch=0` from every saved
+`src/watch/watch.ts` as a headless JavaScript task once a minute, and once
+more ten seconds after a look that found a change. A pass reads
+`/api/tasks/watch` and `/api/captcha?watch=0&payload=0` from every saved
 instance, over the same direct or relay transport the screens use, and posts a
 notification for a captcha that arrived, a package or lone download that
 finished, and a download that failed for good. It also reads `/api/extract`
@@ -291,7 +304,9 @@ something changes, so a long history costs a few bytes a look. An instance from
 before that route is read through `/api/tasks`. A look that gets no answer
 within 20 seconds counts as one the instance missed. The relay carries no
 socket, so asking is the only way to hear about anything, and `watch=0` keeps a
-phone in a pocket from holding the captcha accounts back. Nothing here comes from Firebase or any
+phone in a pocket from holding the captcha accounts back. `payload=0` leaves
+each captcha's picture out of the answer, which a look needs only to tell which
+captchas wait. Nothing here comes from Firebase or any
 other Google service.
 
 "Stay connected", on by default, keeps the service running for as long as an
@@ -308,14 +323,13 @@ is open and something is running, and when a download is added. Nothing is
 announced for what finished while nobody looked, after the service stopped or
 while the app was away without it: the next look starts over like the first.
 
-While a download runs or a captcha waits, the service holds a partial wake lock
-and a handler times the passes, since that clock stops while the phone sleeps;
-the pace drops to one look every 30 seconds while nothing changes. While
-nothing runs, it lets go of the lock and an inexact alarm that is allowed while
-idle wakes the phone for the next look, so an idle phone sleeps between looks.
-A download that stands still and a torrent a debrid service is still fetching
-count as nothing running here, since either can stay that way for hours, but
-with "Stay connected" off they still keep the service going.
+For the quick look after a change the service holds a partial wake lock and a
+handler times it, since that clock stops while the phone sleeps. Otherwise it
+lets go of the lock and an inexact alarm that is allowed while idle wakes the
+phone for the next look, so the phone sleeps between looks, and its radio with
+it, however long a download runs or a captcha waits. With "Stay connected" off,
+a download that stands still and a torrent a debrid service is still fetching
+keep the service going.
 The first time the service starts with "Stay connected", the app offers
 Android's battery optimisation list once, and the settings card keeps a button
 to it while the app is optimised. It opens the list rather than asking for the
@@ -379,6 +393,12 @@ stop, how fast to look) live in `src/watch/rules.ts`, which
   screen's top bar (add, settings) - text glyphs, not an icon font/SVG set,
   matching `QRScanner`'s own "QR" label and the back chevron already used
   elsewhere.
+- `src/pictures/`: the pictures an empty card shows, the web interface's
+  empty pictures drawn with `react-native-svg`. `kit.ts` is written by
+  `copy-kit.mjs` from `web/src/components/pictures/kit`, `emptyArt.ts` holds
+  the web's drawings word for word, and `palette.ts` works the picture
+  colours out of the resolved tokens. `check-empty-pictures.mjs` keeps all
+  three in step with the web.
 - `src/screens/`: Connections (the overview of saved connections and the
   app's landing screen), RelayConnect (the phrase, the one way to add
   connections), Downloads (one instance's live queue), Add Download, Captchas,

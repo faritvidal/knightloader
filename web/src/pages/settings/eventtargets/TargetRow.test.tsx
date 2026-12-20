@@ -15,7 +15,7 @@ it('names the kind and the host of the address, without its query', () => {
   document.body.append(host);
   const root = createRoot(host);
   const draft = { cfg: {}, fieldError: () => undefined, showRefusalsAt: () => () => {} } as unknown as SettingsDraft;
-  const status: EventTargetStatus = { id: '1', name: 'ntfy', kind: 'ntfy', enabled: true, lastStatus: 0, attempts: 1, sent: 1, dropped: 0 };
+  const status: EventTargetStatus = { id: '1', name: 'ntfy', kind: 'ntfy', enabled: true, lastStatus: 0, attempts: 1, sent: 1, dropped: 0, recent: [] };
   act(() =>
     root.render(
       <I18nProvider>

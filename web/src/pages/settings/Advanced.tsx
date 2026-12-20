@@ -5,6 +5,7 @@ import { reasonKey } from '../../components/columns';
 import { Dropdown, type DropdownOption } from '../../components/Dropdown';
 import {
   Card,
+  EmptyState,
   FieldError,
   IconBadge,
   InfoBubble,
@@ -19,7 +20,6 @@ import { ScrapeCard } from './advanced/Scrape';
 import { SearchToggle } from '../../components/SearchToggle';
 import { IconRefresh } from '../../lib/icons';
 import { COLLISION_LABEL, DISPOSAL_LABEL } from './Archives';
-import { CONFIRM_LABEL } from './collector/Collector';
 import { useDraft, useFieldError } from './context';
 import { NeutralSwitch, SettingRow, SubCard } from './controls';
 import { fetchSettingsSchema, type SettingsSchema } from './features';
@@ -81,8 +81,8 @@ const CHOICE_ROWS: Partial<Record<string, { list: ChoiceList; name: Namer }>> = 
   archiveDisposal: { list: 'archiveDisposals', name: fromMap(DISPOSAL_LABEL) },
   collisionPolicy: { list: 'collisionPolicies', name: fromMap(COLLISION_LABEL) },
   mirrorPolicy: { list: 'mirrorPolicies', name: fromPrefix('settings.advanced.mirror.') },
-  onDupes: { list: 'confirmPolicies', name: fromMap(CONFIRM_LABEL) },
-  onOffline: { list: 'confirmPolicies', name: fromPrefix('settings.advanced.offline.') },
+  dupesOnStart: { list: 'confirmPolicies', name: fromPrefix('settings.downloads.onStart.') },
+  offlineOnStart: { list: 'confirmPolicies', name: fromPrefix('settings.downloads.onStart.') },
   reclaimTrust: { list: 'reclaimTrustModes', name: fromPrefix('settings.advanced.reclaim.') },
   resumeOnStart: { list: 'resumeModes', name: fromPrefix('settings.resume.') },
 };
@@ -195,7 +195,7 @@ export function Advanced() {
             disabled={!schema}
             name={tx('settings.advanced.onlyModified')}
           />
-          <span className="text-xs text-carbon-textSub">{tx('settings.advanced.onlyModified')}</span>
+          <span className="text-xs text-stone-textSub">{tx('settings.advanced.onlyModified')}</span>
           {schemaFailed && (
             <span className="text-xs text-statusWarn">{tx('settings.advanced.defaultsUnavailable')}</span>
           )}
@@ -217,7 +217,7 @@ export function Advanced() {
           <div className="overflow-x-auto">
             <div className="min-w-[34rem]">
               {shown.length === 0 ? (
-                <p className="p-6 text-center text-sm text-carbon-textMuted">{tx('settings.advanced.noMatch')}</p>
+                <EmptyState art="search" nested title={tx('settings.advanced.noMatch')} />
               ) : (
                 shown.map((r, i) => (
                   <KeyRow
@@ -261,19 +261,19 @@ function KeyRow({
   const refused = useFieldError(row.path, true);
 
   return (
-    <div className="flex flex-col gap-2 px-4 py-3 odd:bg-carbon-surface2/30 sm:flex-row sm:items-center sm:gap-4">
+    <div className="flex flex-col gap-2 px-4 py-3 odd:bg-stone-surface2/30 sm:flex-row sm:items-center sm:gap-4">
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="flex items-center">
           {/* A key path stays left to right, or RTL would move the dots. */}
-          <code dir="ltr" className="truncate text-xs text-carbon-text">
+          <code dir="ltr" className="truncate text-xs text-stone-text">
             {row.path}
           </code>
           {secret && <InfoBubble tip={tx('settings.advanced.secret')} />}
           {row.kind === 'list' && <InfoBubble tip={tx('settings.advanced.listHint')} />}
         </span>
-        <span className="flex items-center gap-2 text-meta text-carbon-textMuted">
+        <span className="flex items-center gap-2 text-meta text-stone-textMuted">
           {tx(`settings.advanced.type.${row.kind}` as `settings.advanced.type.${ValueKind}`)}
-          {modified && <span className="text-carbon-textSub">· {tx('settings.advanced.modified')}</span>}
+          {modified && <span className="text-stone-textSub">· {tx('settings.advanced.modified')}</span>}
         </span>
       </div>
 

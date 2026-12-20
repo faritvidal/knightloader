@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"os"
 	"path/filepath"
 	"slices"
 	"sort"
@@ -94,6 +95,10 @@ type extractJob struct {
 	ExtractJob
 	path   string
 	cancel context.CancelFunc
+	// dropped marks a running job called off by a reset. The row belongs to
+	// the new download, which may finish and queue the next unpacking before
+	// this one has wound up.
+	dropped bool
 }
 
 // unpackState is the extraction worker. All of it, busy included, is guarded
@@ -163,13 +168,48 @@ func (a *App) extractCandidateLocked(done *core.Task) (*core.Task, string) {
 		}
 	}
 	if first == nil {
-		return nil, ""
+		return a.firstPartOnDiskLocked(key, set)
 	}
 	if _, _, split := extract.SplitPart(first.Name); split && len(set) < 2 {
 		// A single numbered file without siblings is not a split file.
 		return nil, ""
 	}
 	return first, a.setPathLocked(first, len(set))
+}
+
+// firstPartOnDiskLocked finds the volume a set starts at beside its parts when
+// no download in the list holds it, which happens when the package that
+// fetched the first part was removed and a replacement brought the rest. The
+// job belongs to the earliest part in the list. Caller holds a.mu.
+func (a *App) firstPartOnDiskLocked(key string, set []*core.Task) (*core.Task, string) {
+	owner := slices.MinFunc(set, func(x, y *core.Task) int {
+		if volumeBefore(x, y) {
+			return -1
+		}
+		return 1
+	})
+	dir := filepath.Dir(a.fileOfLocked(owner))
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return nil, ""
+	}
+	start := ""
+	for _, e := range entries {
+		name := e.Name()
+		if !e.Type().IsRegular() || !extract.Startable(name) {
+			continue
+		}
+		if k, ok := setKey(name); !ok || k != key {
+			continue
+		}
+		if start == "" || extract.VolumeRank(name) < extract.VolumeRank(start) {
+			start = name
+		}
+	}
+	if start == "" {
+		return nil, ""
+	}
+	return owner, filepath.Join(dir, start)
 }
 
 // volumeBefore orders two parts of one set the way the archive is read.
@@ -181,16 +221,42 @@ func volumeBefore(x, y *core.Task) bool {
 	return x.Name < y.Name
 }
 
-// membersLocked returns every task in one set within one folder. Caller holds
-// a.mu.
+// membersLocked returns the parts of one set within one folder, one task per
+// part. Of the copies of a part on several hosters only the one that brings it
+// counts, so a parked spare neither holds the extraction back nor is handed to
+// it as a volume of its own. Caller holds a.mu.
 func (a *App) membersLocked(key, dir string) []*core.Task {
 	var out []*core.Task
+	at := map[string]int{}
 	for _, t := range a.tasks {
-		if k, ok := setKey(t.Name); ok && k == key && a.dirFor(t) == dir {
+		if k, ok := setKey(t.Name); !ok || k != key || a.dirFor(t) != dir {
+			continue
+		}
+		root := mirrorRoot(a.tasks, t.ID)
+		i, seen := at[root]
+		switch {
+		case !seen:
+			at[root] = len(out)
 			out = append(out, t)
+		case partStanding(t) > partStanding(out[i]):
+			out[i] = t
 		}
 	}
 	return out
+}
+
+// partStanding ranks the copies of one part by what each brings to the set: the
+// file, a download on its way, the original's failure, or nothing.
+func partStanding(t *core.Task) int {
+	switch {
+	case t.Status == core.StatusDone || t.Status == core.StatusExtracting:
+		return 3
+	case t.Enabled && t.Status != core.StatusError:
+		return 2
+	case t.MirrorOf == "":
+		return 1
+	}
+	return 0
 }
 
 // volumeSetLocked returns every part of t's archive, t included; a file that
@@ -385,7 +451,7 @@ func (a *App) unpackLocked() *unpackState {
 // queued or running. Caller holds a.mu.
 func (a *App) unpackingLocked(taskID string) bool {
 	for _, j := range a.unpackLocked().jobs {
-		if j.TaskID == taskID && (j.Status == ExtractQueued || j.Status == ExtractRunning) {
+		if j.TaskID == taskID && !j.dropped && (j.Status == ExtractQueued || j.Status == ExtractRunning) {
 			return true
 		}
 	}
@@ -569,14 +635,14 @@ func (a *App) publishExtractProgress(jobID string, p extract.Progress) {
 }
 
 // extractionTaskID returns the task an extraction job belongs to, or "" when
-// the job is gone.
-func (a *App) extractionTaskID(jobID string) string {
+// the job is gone, and whether a reset dropped the job.
+func (a *App) extractionTaskID(jobID string) (string, bool) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	if j := a.unpackLocked().jobs[jobID]; j != nil {
-		return j.TaskID
+		return j.TaskID, j.dropped
 	}
-	return ""
+	return "", false
 }
 
 // settleExtraction records how a job ended, returns the task to done, disposes
@@ -585,10 +651,12 @@ func (a *App) extractionTaskID(jobID string) string {
 // needed again. The move comes after disposal and before the job settles, so
 // the row shows where the files ended up.
 func (a *App) settleExtraction(jobID string, opts extract.Options, siblings []string, out *extract.Outcome, err error) {
-	cancelled := errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded)
 	// Read first so the disposal failures below can be tagged with the task for
 	// the per-download log card.
-	taskID := a.extractionTaskID(jobID)
+	taskID, dropped := a.extractionTaskID(jobID)
+	// A dropped job that finished anyway is not disposed of: its volumes are
+	// being fetched again.
+	cancelled := dropped || errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded)
 	var moved delivery
 	if err == nil && out != nil {
 		if derr := opts.Dispose(a.disposable(out.Volumes)); derr != nil {
@@ -658,7 +726,7 @@ func (a *App) settleExtraction(jobID string, opts extract.Options, siblings []st
 	snap := j.ExtractJob
 
 	touched := map[string]bool{}
-	if t := a.tasks[j.TaskID]; t != nil {
+	if t := a.tasks[j.TaskID]; t != nil && !j.dropped {
 		// The download itself finished, whatever the archive did.
 		if t.Status == core.StatusExtracting {
 			t.Status = core.StatusDone
@@ -840,4 +908,26 @@ func (a *App) AbortExtraction(jobID string) error {
 		a.mu.Unlock()
 		return fmt.Errorf("%s has already finished unpacking", j.Name)
 	}
+}
+
+// cancelUnpackLocked calls off the unpacking of taskID's archive. A running job
+// is settled by its worker, which removes its half-written output and leaves
+// the row alone; a waiting one is settled here and returned for the caller to
+// broadcast. Caller holds a.mu.
+func (a *App) cancelUnpackLocked(taskID string) (settled []ExtractJob) {
+	for _, j := range a.unpackLocked().jobs {
+		if j.TaskID != taskID {
+			continue
+		}
+		switch j.Status {
+		case ExtractRunning:
+			j.dropped = true
+			j.cancel()
+		case ExtractQueued:
+			j.Status = ExtractCancelled
+			j.EndedAt = time.Now()
+			settled = append(settled, j.ExtractJob)
+		}
+	}
+	return settled
 }

@@ -8,7 +8,7 @@ import {
   type TestCaptchaKind,
 } from '../../../lib/api';
 import { type TranslationKey, useT } from '../../../lib/i18n';
-import { IconCaptcha, IconSendTest } from '../../../lib/icons';
+import { IconSendTest } from '../../../lib/icons';
 import { useToast } from '../../../lib/toast';
 import { EmptyState, NumberInput, ToggleRow, type ButtonVerdict } from '../../../components/ui';
 import { PriorityCard, PriorityLadder } from '../../../components/PriorityLadder';
@@ -105,9 +105,8 @@ export function CaptchaPriorityCard({
     >
       <div data-new="priority-accounts">
         {solvers.length === 0 ? (
-          <EmptyState
+          <EmptyState art="captcha"
             nested
-            icon={<IconCaptcha width={26} height={26} />}
             title={t('settings.captcha.orderEmpty')}
           />
         ) : (
@@ -117,7 +116,7 @@ export function CaptchaPriorityCard({
             entry={t('settings.captcha.orderEntry')}
             labelFor={(id) => labelOf.get(id) ?? id}
             troubleFor={troubleFor}
-            glyph={IconCaptcha}
+            thing="robot"
             onReorder={reorder}
           />
         )}
@@ -140,6 +139,7 @@ export function CaptchaPriorityCard({
             <SettingRow control="short" label={t('settings.captcha.wait')} hint={t('settings.captcha.waitHint')}>
               <NumberInput
                 value={cfg.captchaSolverWait}
+                unit={t('fieldUnit.seconds', { n: cfg.captchaSolverWait })}
                 min={MIN_WAIT}
                 max={MAX_WAIT}
                 step={10}

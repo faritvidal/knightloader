@@ -141,6 +141,44 @@ func TestADdownloadLinkGoesFreeBelowDebridAndOnAPremiumLoginAboveIt(t *testing.T
 	}
 }
 
+// The priority card shows no row for a free hoster client, so a saved order
+// never placed it on purpose: it either predates the client or holds the place
+// the card kept for it. Either way JD's free mode, which shows nobody its
+// captchas, must not get the link first.
+func TestADdownloadLinkReachesItsOwnClientBeforeJDUnderASavedOrder(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		order []string
+	}{
+		{"an order saved before the client existed", []string{"zevera", "direct", "jd"}},
+		{"an order that kept the client below JD", []string{"zevera", "direct", "jd", ddownload.Site.ID}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			srv := ddltest.New(t)
+			a := newCrawlApp(t, false)
+			useDdownload(a, srv)
+			a.Registry.Register(jd.Resolver{})
+			a.Registry.Register(debrid.Resolver{ServiceID: "zevera", Prio: 43, Hosts: map[string]bool{"ddownload.com": true}})
+			jd.SetKnownHosts([]string{"ddownload.com"})
+			t.Cleanup(func() { jd.SetKnownHosts(nil) })
+			if _, err := a.SaveResolverOrder(tc.order); err != nil {
+				t.Fatal(err)
+			}
+
+			const link = "https://ddownload.com/k3m9x2p7q1ab"
+			if got := chainIDs(a, link); !slices.Equal(got[:3], []string{"zevera", ddownload.Site.ID, "jd"}) {
+				t.Errorf("chain = %v, want the debrid service, then the ddownload client, then JD", got)
+			}
+			rows := a.ResolverPriority("")
+			own := slices.IndexFunc(rows, func(r resolver.Info) bool { return r.ID == ddownload.Site.ID })
+			jdRow := slices.IndexFunc(rows, func(r resolver.Info) bool { return r.ID == "jd" })
+			if own < 0 || own > jdRow {
+				t.Errorf("the card's rows = %v, want the hidden ddownload row above JD, where a save keeps it", rows)
+			}
+		})
+	}
+}
+
 func TestADdownloadFileIsNamedInTheCollectorAndDownloadedForFree(t *testing.T) {
 	if raceEnabled {
 		t.Skip("gopeed v1.9.3 races on a task's status when a real transfer starts")
@@ -182,6 +220,27 @@ func TestADdownloadFileIsNamedInTheCollectorAndDownloadedForFree(t *testing.T) {
 	got, err := os.ReadFile(file)
 	if err != nil || !bytes.Equal(got, body) {
 		t.Errorf("%s does not hold the file (%v)", file, err)
+	}
+}
+
+func TestADdownloadTurnstileNobodyAnswersFailsAsOneOnlyThePhoneAppShows(t *testing.T) {
+	srv := ddltest.New(t)
+	a := newCrawlApp(t, false)
+	useDdownload(a, srv)
+	a.captchaStateFor().asks.TTL = 200 * time.Millisecond
+	link := srv.Add("k3m9x2p7q1ab", ddltest.File{Name: "a.bin", Body: make([]byte, 4096)})
+
+	id := a.AddLinks([]string{link}, "")[0].ID
+	a.ConfirmTasks([]string{id}, confirm.Config{}, confirm.TriggerManual)
+	var got core.Task
+	waitFor(t, "the download failing", func() bool {
+		a.mu.Lock()
+		defer a.mu.Unlock()
+		got = *a.tasks[id]
+		return got.Status == core.StatusError
+	})
+	if got.Reason != core.ReasonCaptcha || got.ErrorCode != core.CodeCaptchaPhone {
+		t.Errorf("failed as %q %q (%s), want a Turnstile only the phone app shows", got.Reason, got.ErrorCode, got.Error)
 	}
 }
 
@@ -434,5 +493,166 @@ func TestAKatFileSessionFromTheSitesOwnPageThatEndedAcrossARestartAsksForASignIn
 	}
 	if n := srv.SignIns(); n != 0 {
 		t.Errorf("the password went to KatFile %d times, want never", n)
+	}
+}
+
+func TestTheFirstLookAtTheXFSLoginsWaitsForTheBinaryToStartIt(t *testing.T) {
+	dir := t.TempDir()
+	st, err := accounts.Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// With no login stored, the first look forgets this session.
+	if err := st.SetCredential(hosterSessionService, katfile.Site.Host, accounts.Credential{Username: sitePageMark, APIKey: "xfss=kept"}); err != nil {
+		t.Fatal(err)
+	}
+	kept := func(a *App) bool {
+		cred, _ := a.Accounts.GetCredential(hosterSessionService, katfile.Site.Host)
+		return !cred.IsZero()
+	}
+
+	a, err := New(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Close waits for whatever the app left running.
+	a.Close()
+	if !kept(a) {
+		t.Fatal("New looked at KatFile's login and forgot the session kept for it")
+	}
+
+	a, err = New(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.StartXFSLogins()
+	a.Close()
+	if kept(a) {
+		t.Error("the look StartXFSLogins starts kept the session of a login that is gone")
+	}
+}
+
+func TestEveryXFSHosterIsSignedInByKnightLoaderUnderEachOfItsDomains(t *testing.T) {
+	for host, id := range map[string]string{
+		"isra.cloud":       "isracloud",
+		"dailyuploads.net": "dailyuploads",
+		"dailyuploads.vip": "dailyuploads",
+		"file.al":          "fileal",
+		"rapidrar.com":     "rapidrar",
+		"filestore.me":     "filestoreme",
+		"filextras.com":    "filextras",
+		"usersdrive.com":   "usersdrive",
+		"ubiqfile.com":     "ubiqfile",
+		"filedot.to":       "filedot",
+		"www.filedot.sc":   "filedot",
+		"hexload.com":      "hexload",
+		"hexupload.net":    "hexload",
+		"uploady.io":       "uploady",
+		"uploady.to":       "uploady",
+		"datavaults.co":    "datavaults",
+		"ex-load.com":      "exload",
+		"fileq.net":        "fileq",
+		"up-4ever.net":     "up4ever",
+		"upload-4ever.com": "up4ever",
+		"fastbit.cc":       "fastbit",
+		"fastfile.cc":      "fastfile",
+		"modsbase.com":     "modsbase",
+		"uploadfiles.eu":   "modsbase",
+		"sharemods.com":    "sharemods",
+		"elitefile.net":    "elitefile",
+		"elfile.net":       "elitefile",
+		"hot4share.com":    "hot4share",
+		"kenfiles.com":     "kenfiles",
+		"subyshare.com":    "subyshare",
+		"upload42.com":     "upload42",
+
+		"datanodes.to":       "datanodes",
+		"filekeeper.net":     "filekeeper",
+		"uploadhive.com":     "uploadhive",
+		"dl-file.com":        "dlfile",
+		"apkadmin.com":       "apkadmin",
+		"theuser.cloud":      "theuser",
+		"cosmobox.org":       "cosmobox",
+		"cloubix.com":        "cloubix",
+		"filezz.cloud":       "filezz",
+		"filoz.net":          "filoz",
+		"brupload.net":       "brupload",
+		"dosya.co":           "dosya",
+		"fileblade.com":      "fileblade",
+		"fileserve.com":      "fileserve",
+		"qtyfiles.com":       "qtyfiles",
+		"rapidcloud.cc":      "rapidcloud",
+		"sakurafile.com":     "sakurafile",
+		"transfaze.com":      "transfaze",
+		"uploadcloud.pro":    "uploadcloud",
+		"xubster.com":        "xubster",
+		"btafile.com":        "btafile",
+		"downup.me":          "downup",
+		"downup.space":       "downup",
+		"dwp.la":             "downup",
+		"tstorage.info":      "tstorage",
+		"filedd.com":         "filedd",
+		"www.filedd.com":     "filedd",
+		"uploadao.com":       "uploadao",
+		"rarlink.com":        "rarlink",
+		"www.rarlink.com":    "rarlink",
+		"forafile.com":       "forafile",
+		"mega4upload.net":    "mega4up",
+		"mega4upload.com":    "mega4up",
+		"mega4up.org":        "mega4up",
+		"thefileslocker.net": "thefileslocker",
+		"thefileslocker.com": "thefileslocker",
+		"silkfile.com":       "silkfile",
+		"silkfiles.com":      "silkfile",
+		"florenfile.com":     "florenfile",
+		"lafile.com":         "florenfile",
+		"wayshare.cc":        "wayshare",
+		"daofile.com":        "daofile",
+		"dsht.link":          "daofile",
+
+		"asfile.al":          "asfile",
+		"cloudghost.net":     "cloudghost",
+		"www.cloudghost.net": "cloudghost",
+		"down.fast-down.com": "fastdown",
+		"downloadani.me":     "downloadani",
+		"downloadwella.com":  "downloadwella",
+		"dupload.net":        "dupload",
+		"ezvn.net":           "ezvn",
+		"uplod.ir":           "uplodir",
+		"upzur.com":          "upzur",
+		"wetafiles.com":      "wetafiles",
+	} {
+		site := xfsSiteFor(host)
+		if site == nil || site.ID != id {
+			t.Errorf("xfsSiteFor(%q) = %+v, want the %s client", host, site, id)
+			continue
+		}
+		if !ownLogin(host) {
+			t.Errorf("a %s login would go to JDownloader", host)
+		}
+	}
+	for _, host := range []string{"filestore.to", "dailyuploads.cc", "rapidrar.xyz", "isracloud.com", "uploadydl.com", "prefiles.com", "easybytez.org", "filejoker.net", "wupfile.com", "megadb.net", "devuploads.com", "myfiles.onl"} {
+		if site := xfsSiteFor(host); site != nil {
+			t.Errorf("xfsSiteFor(%q) = %s, want none", host, site.ID)
+		}
+	}
+}
+
+func TestXFSHostersWhoseLoginStaysWithJDownloaderAreStillDownloadedFree(t *testing.T) {
+	for host, id := range map[string]string{
+		"novafile.org": "novafile",
+		"novafile.com": "novafile",
+		"filefox.cc":   "filefox",
+		"hotlink.cc":   "hotlink",
+		"hxfile.co":    "hxfile",
+	} {
+		site := xfsSiteFor(host)
+		if site == nil || site.ID != id {
+			t.Errorf("xfsSiteFor(%q) = %+v, want the %s client", host, site, id)
+			continue
+		}
+		if ownLogin(host) {
+			t.Errorf("a %s login would be kept from JDownloader", host)
+		}
 	}
 }

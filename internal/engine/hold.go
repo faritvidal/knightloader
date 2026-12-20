@@ -12,14 +12,19 @@ import (
 	"time"
 
 	"github.com/GopeedLab/gopeed/pkg/download"
+
+	"github.com/junkerderprovinz/knightloader/internal/core"
 )
 
 // hold is a transfer stopped for its files to move. paused is closed once the
 // library has stopped writing, and running says whether it was fetching when
-// it was stopped, so Release knows whether to carry on.
+// it was stopped, so Release knows whether to carry on. pausing is set while
+// the pause the library reports may be Hold's own. Any other is the task's.
+// stopped is set by a Pause of the task while it is held, which Release then
+// leaves stopped.
 type hold struct {
-	paused  chan struct{}
-	running bool
+	paused                    chan struct{}
+	pausing, running, stopped bool
 }
 
 // holdWait bounds the wait for the library to report a pause, as
@@ -50,6 +55,12 @@ func (e *Engine) Hold(taskID string) bool {
 		return true
 	}
 	e.mu.Lock()
+	// A start paused before it created its transfer writes nothing, and
+	// Release points it at the new folder for its resume.
+	if _, parked := e.parked[taskID]; parked {
+		e.mu.Unlock()
+		return true
+	}
 	gid := cmp.Or(e.toGopeed[taskID], e.restored[taskID])
 	if gid == "" || e.closed || e.holds[taskID] != nil {
 		e.mu.Unlock()
@@ -62,9 +73,20 @@ func (e *Engine) Hold(taskID string) bool {
 	if r != nil {
 		<-r.done
 	}
+	e.mu.Lock()
+	h.pausing = true
+	e.mu.Unlock()
 	// The library refuses to pause what has already stopped, and reports
-	// nothing then.
+	// nothing then. A report taken meanwhile was of the pause that stopped it.
 	if e.d.Pause(&download.TaskFilter{IDs: []string{gid}}) != nil {
+		e.mu.Lock()
+		h.pausing = false
+		taken := !closeOnce(h.paused)
+		file := e.files[gid]
+		e.mu.Unlock()
+		if taken {
+			e.emit(taskID, core.Update{Status: core.StatusPaused, File: file})
+		}
 		return true
 	}
 	e.mu.Lock()
@@ -96,6 +118,9 @@ func (e *Engine) holdMend(taskID string) bool {
 	ended := m.ended
 	e.mu.Unlock()
 	<-ended
+	// Release moves the record along with the file, and a release without
+	// resume leaves the mend stopped.
+	e.keepMend(taskID)
 	return true
 }
 
@@ -135,7 +160,7 @@ func (e *Engine) Release(taskID string, moved func(string) string, resume bool) 
 			}
 		}
 	}
-	if h == nil || !h.running || !resume {
+	if h == nil || !h.running || h.stopped || !resume {
 		return
 	}
 	if m != nil {

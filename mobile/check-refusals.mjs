@@ -9,7 +9,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const { refusedCall, errorText } = await import(pathToFileURL(join(here, 'src', 'api', 'refusal.ts')).href);
+const { refusedCall, errorText, desktopLocked } = await import(pathToFileURL(join(here, 'src', 'api', 'refusal.ts')).href);
 const { en } = await import(pathToFileURL(join(here, 'src', 'i18n', 'en.ts')).href);
 
 const problems = [];
@@ -25,9 +25,12 @@ expect('a phone taken out of the group', errorText(t, refusedCall(410, 'removed'
 expect('a refusal with no code', errorText(t, refusedCall(500, 'disk full')), 'disk full');
 expect('a refused save names the field it is about', refusedCall(400, '{"error":"bad pattern","field":"feeds.2"}').field, 'feeds.2');
 expect('a refusal about no field names none', refusedCall(400, '{"error":"bad"}').field, undefined);
+expect('a locked desktop app', desktopLocked(refusedCall(423, '{"error":"the desktop app is locked","code":"desktopLocked"}')), true);
+expect('an instance that does not answer is not locked', desktopLocked(new Error('timeout')), false);
+expect('an instance that waits for approval is not locked', desktopLocked(refusedCall(403, '{"error":"pending","code":"memberPending"}')), false);
 
 if (problems.length) {
   console.error(problems.join('\n'));
   process.exit(1);
 }
-console.log("ok: a refusal the app knows reads in its own words, every other one keeps the server's, and a refused field is named");
+console.log("ok: a refusal the app knows reads in its own words, every other one keeps the server's, a refused field is named, and a locked desktop app is told apart");

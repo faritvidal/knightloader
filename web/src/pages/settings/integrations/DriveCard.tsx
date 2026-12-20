@@ -59,17 +59,15 @@ export function DriveCard({ hue }: { hue: number }) {
         label={t('settings.accounts.driveRefresh')}
         hint={t('settings.accounts.driveRefreshHint')}
       >
-        <div className="flex items-center gap-2">
-          <NumberInput
-            value={drive.refreshMinutes}
-            min={1}
-            max={REFRESH_MAX}
-            // No floor, so a field emptied to type a new figure is not refilled
-            // with 1. The server takes 0 for its default.
-            onValue={(v) => write({ refreshMinutes: Math.min(REFRESH_MAX, Math.round(v)) })}
-          />
-          <span className="glim-num shrink-0 text-xs text-carbon-textMuted">{t('settings.accounts.driveRefreshUnit')}</span>
-        </div>
+        <NumberInput
+          value={drive.refreshMinutes}
+          unit={t('fieldUnit.minutes', { n: drive.refreshMinutes })}
+          min={1}
+          max={REFRESH_MAX}
+          // No floor, so a field emptied to type a new figure is not refilled
+          // with 1. The server takes 0 for its default.
+          onValue={(v) => write({ refreshMinutes: Math.min(REFRESH_MAX, Math.round(v)) })}
+        />
       </SettingRow>
 
       <div className="flex flex-wrap items-end justify-between gap-3">
@@ -80,14 +78,14 @@ export function DriveCard({ hue }: { hue: number }) {
       <div className="flex flex-col gap-1.5">
         <span
           data-glim-label={t('settings.accounts.driveRclone')}
-          className="flex items-center text-meta text-carbon-textMuted"
+          className="flex items-center text-meta text-stone-textMuted"
         >
           {t('settings.accounts.driveRclone')}
           <InfoBubble tip={t('settings.accounts.driveRcloneHint')} />
         </span>
         <pre
           dir="ltr"
-          className="overflow-x-auto whitespace-pre rounded-[var(--radius-control)] bg-carbon-surface2 p-3 font-mono text-meta leading-relaxed text-carbon-textSub"
+          className="overflow-x-auto whitespace-pre rounded-[var(--radius-control)] bg-stone-surface2 p-3 font-mono text-meta leading-relaxed text-stone-textSub"
         >
           {snippet}
         </pre>

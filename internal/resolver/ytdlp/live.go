@@ -145,7 +145,7 @@ func (g *liveGuard) exceeded(loaded int64) string {
 			return fmt.Sprintf("live recording stopped at the %d minute limit", g.limits.MaxMinutes)
 		}
 	}
-	if g.limits.MaxMB > 0 && loaded >= int64(g.limits.MaxMB)*1_000_000 {
+	if g.limits.MaxMB > 0 && loaded >= int64(g.limits.MaxMB)<<20 {
 		return fmt.Sprintf("live recording stopped at the %d MB limit", g.limits.MaxMB)
 	}
 	return ""

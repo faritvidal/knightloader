@@ -112,5 +112,5 @@ func (l LogFile) Sanitized() LogFile {
 // that the conversion happens in one place rather than at every call site that
 // wants to hand the figure to internal/logring.
 func (l LogFile) MaxBytes() int64 {
-	return int64(l.Sanitized().MaxMB) * 1_000_000
+	return int64(l.Sanitized().MaxMB) << 20
 }

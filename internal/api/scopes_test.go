@@ -434,3 +434,22 @@ func TestModuleRowsNoticeTokensWithoutTheRightsTheModuleNeeds(t *testing.T) {
 	}
 	rows("downloadclientReadyBoth", "metricsReady")
 }
+
+func TestAKitTokenIsTakenWhateverTheCaseOfItsScheme(t *testing.T) {
+	t.Parallel()
+	srv, a := testServer(t)
+	t.Cleanup(srv.Close)
+	secret := kitTokenWith(t, a, setPassword(t, a, "a-good-password"), "read")
+	for _, scheme := range []string{"Bearer", "bearer", "BEARER"} {
+		req, _ := http.NewRequest(http.MethodGet, srv.URL+"/api/tasks", nil)
+		req.Header.Set("Authorization", scheme+" "+secret)
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		if resp.StatusCode != http.StatusOK {
+			t.Errorf("GET /api/tasks with the scheme %q answered %d, want 200", scheme, resp.StatusCode)
+		}
+	}
+}

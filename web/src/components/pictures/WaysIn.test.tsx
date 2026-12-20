@@ -4,7 +4,6 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { I18nProvider } from '../../lib/i18n';
-import { IconLink, IconPaste, IconPhone } from '../../lib/icons';
 import { WaysIn, type Way } from './WaysIn';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -37,10 +36,10 @@ afterEach(() => {
 });
 
 const ways: Way[] = [
-  { id: 'paste', name: 'Add links', glyph: IconPaste, state: 'on' },
-  { id: 'cnl', name: "Click'n'Load", glyph: IconLink, state: 'off' },
-  { id: 'phone', name: 'Phone app', glyph: IconPhone, state: 'unset' },
-  { id: 'watch', name: 'Watch folder', glyph: IconLink, state: 'on', detail: '/watch' },
+  { id: 'paste', name: 'Add links', thing: 'clipboard', state: 'on' },
+  { id: 'cnl', name: "Click'n'Load", thing: 'link', state: 'off' },
+  { id: 'phone', name: 'Phone app', thing: 'phone', state: 'unset' },
+  { id: 'watch', name: 'Watch folder', thing: 'folder', state: 'on', detail: '/watch' },
 ];
 
 describe('the picture of the ways into the collector', () => {
@@ -55,18 +54,16 @@ describe('the picture of the ways into the collector', () => {
   const way = (id: string) => host.querySelector(`[data-way="${id}"]`)!;
   const line = (id: string) => way(id).querySelector('path')!;
 
-  it('draws a way that is open in colour and one that is not in grey, with the reason', async () => {
+  it('draws a way that is open in colour and one that is not as a dotted track, with the reason', async () => {
     await draw();
     expect(line('paste').getAttribute('stroke')).toBe('var(--accent-glyph)');
-    expect(line('paste').getAttribute('stroke-dasharray')).toBeNull();
     expect(way('watch').textContent).toBe('Watch folder/watch');
 
     for (const [id, word] of [
       ['cnl', 'Off'],
       ['phone', 'Not set up'],
     ]) {
-      expect(line(id).getAttribute('stroke')).toBe('var(--carbon-text-muted)');
-      expect(line(id).getAttribute('stroke-dasharray')).toBe('2 7');
+      expect(line(id).getAttribute('class')).toBe('kl-art-track');
       expect(way(id).textContent).toContain(word);
     }
   });
@@ -76,11 +73,10 @@ describe('the picture of the ways into the collector', () => {
     const svg = host.querySelector('svg')!;
     expect(svg.textContent).toContain('Link collector');
     // Each line starts at the rim of the hub, and the hub stands where they meet.
-    const hub = svg.querySelector('circle[fill="var(--accent)"]')!;
+    const [hx, hy] = /translate\(([\d.]+) ([\d.]+)\)/.exec(svg.querySelector('[data-hub] g')!.getAttribute('transform')!)!.slice(1).map(Number);
     const starts = ways.map((w) => /^M([\d.]+) ([\d.]+)/.exec(line(w.id).getAttribute('d')!)!.slice(1).map(Number));
     for (const [x, y] of starts) {
-      const away = Math.hypot(x - Number(hub.getAttribute('cx')), y - Number(hub.getAttribute('cy')));
-      expect(away).toBeCloseTo(35, 0);
+      expect(Math.hypot(x - hx, y - hy)).toBeCloseTo(39, 0);
     }
   });
 
@@ -116,7 +112,7 @@ describe('the picture of the ways into the collector', () => {
     const width = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(1200);
     await draw();
     const wide = host.querySelector('[data-new="ways-in"] > svg')!;
-    const nodes = [...wide.querySelectorAll('[data-way] circle[fill="var(--carbon-surface2)"]')].map((c) =>
+    const nodes = [...wide.querySelectorAll('[data-way] circle[pointer-events="visibleFill"]')].map((c) =>
       Number(c.getAttribute('cx')),
     );
     // Each side keeps room for its names and nothing more.

@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/junkerderprovinz/knightloader/internal/bencode"
+	"github.com/junkerderprovinz/knightloader/internal/core"
 )
 
 // DaemonKey is the cross-seed daemon's name in the history.
@@ -255,8 +256,11 @@ func (r *Runner) ask(tracker, key string, src Source, find func(ctx context.Cont
 	case r.ctx.Err() != nil, errors.Is(err, ErrNotGazelle), errors.Is(err, ErrSameSite):
 		return
 	case err != nil:
-		r.o.History.Note(key, src.Hash, Answer{Result: ResultError, Reason: err.Error()})
-		r.o.Log.Add(Entry{Tracker: tracker, Name: src.Name, InfoHash: src.Hash, Result: ResultError, Reason: err.Error()})
+		// Both are kept on disk and shown in the app, so an address quoted
+		// in the error must not carry an indexer's key there.
+		reason := core.RedactText(err.Error())
+		r.o.History.Note(key, src.Hash, Answer{Result: ResultError, Reason: reason})
+		r.o.Log.Add(Entry{Tracker: tracker, Name: src.Name, InfoHash: src.Hash, Result: ResultError, Reason: reason})
 		return
 	case f == nil:
 		r.o.History.Note(key, src.Hash, Answer{Result: ResultNone})

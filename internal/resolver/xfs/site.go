@@ -14,6 +14,7 @@
 package xfs
 
 import (
+	"context"
 	"net/url"
 	"regexp"
 	"strings"
@@ -31,6 +32,9 @@ type Site struct {
 	// Host is the domain links are written out with and a login is filed
 	// under. Its alias domains come from hostalias.
 	Host string
+	// Origin is where the site's pages are read from, "https://" + Host when
+	// empty, for a site that answers only on plain HTTP or under www.
+	Origin string
 	// Cookies are set on every visit beside the one that asks for English
 	// pages, for a site that wants more to keep to that.
 	Cookies map[string]string
@@ -52,14 +56,57 @@ type Site struct {
 	// DailyTraffic is what a premium plan gets per day, in bytes, when the
 	// account page does not say. 0 is not known.
 	DailyTraffic int64
+	// StartCountdown is a query, such as "?start_countdown=1", that a site
+	// wants read from the free page before its countdown counts. The JSON
+	// answer carries new values for fields of the form, such as the token the
+	// site checks the wait against.
+	StartCountdown string
+	// CaptchaPost is where the page's own script posts the captcha's answer
+	// the moment it is solved, such as "/ddl", with the fields the script
+	// names. The countdown runs from then on, and only then does the form
+	// go in.
+	CaptchaPost string
+	// Challenge passes the check a site's script puts in front of a page now
+	// and then. Given the page and the session's cookies, it returns the
+	// cookies that pass the check and how long the script waits before it
+	// reads the page again, ok false for a page that is no such check.
+	Challenge func(page string, cookies map[string]string) (pass map[string]string, wait time.Duration, ok bool)
+	// Media is what the site hosts, Files for a file hoster.
+	Media Media
+	// Player is the path of a video site's player page, with %s for the
+	// file's code, such as "/e/%s", for a site whose file page does not play
+	// the video itself.
+	Player string
+	// NoCaptcha is set for a site that puts no captcha in front of a
+	// download or a sign-in, which the hoster list then says.
+	NoCaptcha bool
+	// Original is set for a video site whose player plays only an advert or
+	// a preview, so the video comes through the script's own video download,
+	// which hands out the uploaded file.
+	Original bool
+	// CodeOffPage is set for a video site whose player page does not carry
+	// the file's code, so such a page still counts as the video's.
+	CodeOffPage bool
+	// Play reads the player of a site that hides what it plays, such as one
+	// that asks the site for the address or keeps it encoded. It returns
+	// ErrNoPlayer for a page it cannot read.
+	Play func(ctx context.Context, body, pageURL string, fetch Fetch) (Stream, error)
 	// Patterns are the site's own patterns. A field left nil is the
-	// script's, from Classic.
+	// script's, from Classic, or the video templates' for a video site.
 	Patterns Patterns
 	// ReadAccount reads the account page. Nil is ReadAccount.
 	ReadAccount func(body string, now time.Time) Account
 	// Adjust changes a form of the site's before it goes in. page is the page
 	// the form is on.
 	Adjust func(f *Form, page string)
+	// Rewrite turns every page and answer the site sends into what the
+	// client reads, for a site whose own script builds a form or reads an
+	// answer the script's templates would write as plain HTML.
+	Rewrite func(page string) string
+	// Browser is set for a site behind a browser check, whose pages
+	// KnightLoader's own Chromium reads once the check stops a plain request
+	// (see browsercheck).
+	Browser bool
 }
 
 // Patterns are what the pages of a site are read with. Each list is tried in
@@ -168,8 +215,9 @@ func (p Patterns) with(base Patterns) Patterns {
 var filePath = regexp.MustCompile(`^/([A-Za-z0-9]{12})(?:\.html)?(?:/[^/]*)?$`)
 
 // Normalize writes a file link of any of the site's domains, with or without
-// the file name after the code, as https://Host/CODE. It reports false for
-// anything else.
+// the file name after the code, as https://Host/CODE. On a video or picture
+// site the player and download pages are links to the file too. It reports
+// false for anything else.
 func (s *Site) Normalize(raw string) (string, bool) {
 	u, err := url.Parse(strings.TrimSpace(raw))
 	if err != nil || (u.Scheme != "http" && u.Scheme != "https") {
@@ -179,14 +227,25 @@ func (s *Site) Normalize(raw string) (string, bool) {
 		return "", false
 	}
 	m := filePath.FindStringSubmatch(u.Path)
+	if m == nil && s.Media != Files {
+		m = mediaPath.FindStringSubmatch(u.Path)
+	}
 	if m == nil {
 		return "", false
 	}
 	return "https://" + s.Host + "/" + strings.ToLower(m[1]), true
 }
 
+// Home is where the site's pages are read from.
+func (s *Site) Home() string {
+	if s.Origin == "" {
+		return "https://" + s.Host
+	}
+	return s.Origin
+}
+
 // SignInPage is the site's own page with the sign-in form.
-func (s *Site) SignInPage() string { return "https://" + s.Host + s.loginPath() }
+func (s *Site) SignInPage() string { return s.Home() + s.loginPath() }
 
 func (s *Site) loginPath() string {
 	if s.LoginPath == "" {

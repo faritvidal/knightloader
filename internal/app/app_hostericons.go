@@ -132,6 +132,9 @@ func (a *App) HosterIcon(host string) ([]byte, string, error) {
 	if b, ct, ok := shippedIcon(host); ok {
 		return b, ct, nil
 	}
+	if _, other := hostericons.OtherIcon[strings.TrimPrefix(host, "www.")]; other {
+		return nil, "", errors.New("no icon of its own")
+	}
 	b, ct, known := a.cachedHosterIcon(host)
 	if !known {
 		a.fetchHosterIcon(host)
@@ -688,7 +691,7 @@ func attrValue(re *regexp.Regexp, tag []byte) string {
 // it was finally served from. An error means the page did not answer at all;
 // an error status or a body that is not HTML declares nothing.
 func declaredIcons(ctx context.Context, pageURL string) ([]iconCandidate, *url.URL, error) {
-	resp, err := iconGet(ctx, pageURL, "text/html,application/xhtml+xml")
+	resp, err := browserGet(ctx, iconClient, pageURL, "text/html,application/xhtml+xml")
 	if err != nil {
 		return nil, nil, err
 	}
@@ -740,7 +743,7 @@ func declaredIcons(ctx context.Context, pageURL string) ([]iconCandidate, *url.U
 // manifestIcons returns the icons a web app manifest lists, largest first. It
 // is the only place some single-page apps name a working icon (alsscan.com).
 func manifestIcons(ctx context.Context, manifestURL string) []iconCandidate {
-	resp, err := iconGet(ctx, manifestURL, "application/manifest+json,application/json")
+	resp, err := browserGet(ctx, iconClient, manifestURL, "application/manifest+json,application/json")
 	if err != nil {
 		return nil
 	}
@@ -812,15 +815,15 @@ func resolveIconURL(base *url.URL, href string) string {
 	return abs.String()
 }
 
-// iconGet sends a GET through iconClient with a browser's User-Agent.
-func iconGet(ctx context.Context, rawURL, accept string) (*http.Response, error) {
+// browserGet sends a GET through c with a browser's User-Agent.
+func browserGet(ctx context.Context, c *http.Client, rawURL, accept string) (*http.Response, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
 	if err != nil {
 		return nil, err
 	}
 	req.Header.Set("Accept", accept)
 	req.Header.Set("User-Agent", iconUserAgent)
-	return iconClient.Do(req)
+	return c.Do(req)
 }
 
 // svgRoot matches the start of an SVG document: an optional byte order mark,
@@ -828,7 +831,7 @@ func iconGet(ctx context.Context, rawURL, accept string) (*http.Response, error)
 var svgRoot = regexp.MustCompile(`^\x{FEFF}?(?:\s*<[?!][^>]*>)*\s*<svg[\s/>]`)
 
 func fetchIconAt(ctx context.Context, rawURL string) ([]byte, string, error) {
-	res, err := iconGet(ctx, rawURL, "image/*,*/*;q=0.8")
+	res, err := browserGet(ctx, iconClient, rawURL, "image/*,*/*;q=0.8")
 	if err != nil {
 		return nil, "", err
 	}

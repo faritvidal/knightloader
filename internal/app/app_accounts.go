@@ -24,6 +24,7 @@ import (
 	"time"
 
 	"github.com/junkerderprovinz/knightloader/internal/accounts"
+	"github.com/junkerderprovinz/knightloader/internal/bytesize"
 	"github.com/junkerderprovinz/knightloader/internal/core"
 	"github.com/junkerderprovinz/knightloader/internal/hostalias"
 	"github.com/junkerderprovinz/knightloader/internal/hoster"
@@ -34,22 +35,32 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/resolver"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/debrid"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/dropbox"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/extmatrix"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/gofile"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/googledrive"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/hostheaders"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/icloud"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/jd"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/jumploads"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/krakenfiles"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/kvs"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/mediafire"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/mega"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/mixdrop"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/onedrive"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/onefichier"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/pixeldrain"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/remotefs"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/sendspace"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/streamtape"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/swisstransfer"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/torbox"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/vikingfile"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/wetransfer"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/workupload"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/xfs"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/xfsapp"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/yandexdisk"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/ytdlp"
 	"github.com/junkerderprovinz/knightloader/internal/workdir"
 )
@@ -63,7 +74,12 @@ import (
 // at the same priority in routedAccounts' order, so the fallback chain tries a
 // second key of a service before moving on to the next service.
 func (a *App) rewireBackends() {
+	// One pass at a time, so a slow pass that read the accounts earlier cannot
+	// publish its older view over a later one.
+	a.rewireMu.Lock()
+	defer a.rewireMu.Unlock()
 	eng := engineHandoff{a.Engine, a}
+	a.spawn(a.syncJDSolvers)
 
 	// The first routed TorBox key is used to ask which hosts TorBox supports.
 	// The list is the same for every key, so it is fetched once.
@@ -214,9 +230,11 @@ func (a *App) rewireBackends() {
 		a.Registry.Register(xfs.Resolver{Site: site, Client: b.Client(), Premium: b.Premium})
 	}
 
-	// Pixeldrain, Gofile, Mediafire, Krakenfiles and Workupload, for free or
-	// with the key a stored Pixeldrain or Gofile login holds, and the shares
-	// of Google Drive, Dropbox, OneDrive, WeTransfer and SwissTransfer.
+	// Pixeldrain, Gofile, Mediafire, Krakenfiles, Workupload, ExtMatrix and
+	// VikingFile, for free or with the key a stored Pixeldrain, Gofile or
+	// ExtMatrix login holds, and the shares of Google Drive, Dropbox,
+	// OneDrive, WeTransfer, SwissTransfer and Yandex Disk, and the videos of
+	// the Kernel Video Sharing sites.
 	for _, h := range a.hosterClients(eng) {
 		a.Registry.Register(h.res)
 	}
@@ -231,7 +249,7 @@ func (a *App) rewireBackends() {
 	var newYtdlp backend
 	if ytdlpRunning {
 		newYtdlp = yb
-		a.Registry.Register(ytdlp.Resolver{ExcludeHosts: ytdlpExclude, Leave: a.claims.fileHoster})
+		a.Registry.Register(ytdlp.Resolver{ExcludeHosts: ytdlpExclude, Leave: a.claims.hosters.Hoster})
 		// The source explains why this binary was chosen over the others.
 		log.Printf("yt-dlp backend enabled: %s (%s)", ytbin, ytsource)
 		if ytdetail != "" {
@@ -275,14 +293,15 @@ func (a *App) rewireBackends() {
 		media = mediaSites
 	}
 	jd.SetMediaHosts(media)
-	a.claims.set(claimed, media)
+	a.claims.setMedia(media)
+	a.claims.hosters.SetServices(claimed)
+	a.claims.setClients(a.Registry.List())
 
 	// Optional headless-JD backend: the lowest-priority catch-all for hoster
 	// links nothing else claims.
 	var newJD backend
 	if jdBase != "" {
-		jb := jd.NewBackend(jdBase, a.onUpdate)
-		jb.Dir = a.taskDir
+		jb := a.jdBackend(jdBase)
 		if err := jb.Reachable(); err != nil {
 			log.Printf("KL_JD set but JD unreachable (%v); skipping JD backend", err)
 		} else {
@@ -293,7 +312,7 @@ func (a *App) rewireBackends() {
 				log.Printf("could not set JD's download folder to %s (%v); JD downloads may fail", a.defaultDir(), err)
 			}
 			newJD = jb
-			a.Registry.Register(jd.Resolver{Backend: jb})
+			a.Registry.Register(jd.Resolver{})
 			log.Printf("headless JD backend enabled: %s (downloads to %s)", jdBase, a.defaultDir())
 		}
 	}
@@ -331,6 +350,20 @@ func (a *App) rewireBackends() {
 	// A new account may be the way down a link held for premium only was
 	// waiting for.
 	a.refreshPremiumHolds()
+}
+
+// jdBackend returns the app's one JD backend for base. Only another address
+// gets a new one.
+func (a *App) jdBackend(base string) *jd.Backend {
+	a.bmu.Lock()
+	defer a.bmu.Unlock()
+	if a.jdRuns == nil || a.jdRunsBase != base {
+		jb := jd.NewBackend(base, a.onUpdate)
+		jb.Dir = a.taskDir
+		jb.FreeName = a.freeName
+		a.jdRuns, a.jdRunsBase = jb, base
+	}
+	return a.jdRuns
 }
 
 // ytdlpBackend returns the app's one yt-dlp backend, set to start bin from
@@ -397,19 +430,43 @@ var debridServices = []struct {
 	})},
 	{"offcloud", 44, byKey(func(k string) debrid.Service { return debrid.NewOffcloud(k) })},
 	{"bestdebrid", 43, byKey(func(k string) debrid.Service { return debrid.NewBestDebrid(k) })},
+	{"boxbit", 43, byLogin(func(u, p string) debrid.Service { return debrid.NewBoxbit(u, p) })},
 	{"cocoleech", 43, byKey(func(k string) debrid.Service { return debrid.NewCocoLeech(k) })},
+	{"comprarpremium", 43, byLogin(func(u, p string) debrid.Service { return debrid.NewComprarPremium(u, p) })},
 	{"cooldebrid", 43, byKey(func(k string) debrid.Service { return debrid.NewCoolDebrid(k) })},
+	{"dailyleech", 43, byLogin(func(u, p string) debrid.Service { return debrid.NewDailyLeech(u, p) })},
 	{"debriditalia", 43, byLogin(func(u, p string) debrid.Service { return debrid.NewDebridItalia(u, p) })},
 	{"deepbrid", 43, byKey(func(k string) debrid.Service { return debrid.NewDeepbrid(k) })},
+	{"dropx", 43, byKey(func(k string) debrid.Service { return debrid.NewDropX(k) })},
+	{"esoubory", 43, byLogin(func(u, p string) debrid.Service { return debrid.NewESoubory(u, p) })},
 	{"fakirdebrid", 43, byKey(func(k string) debrid.Service { return debrid.NewFakirDebrid(k) })},
+	{"gb7", 43, byLogin(func(u, p string) debrid.Service { return debrid.NewGb7(u, p) })},
+	{"linksvip", 43, byLogin(func(u, p string) debrid.Service { return debrid.NewLinksVIP(u, p) })},
+	{"get24", 43, byLogin(func(u, p string) debrid.Service { return debrid.NewGeT24(u, p) })},
+	{"highway", 43, byLogin(func(u, p string) debrid.Service { return debrid.NewHighWay(u, p) })},
 	{"megadebrid", 43, byLogin(func(u, p string) debrid.Service { return debrid.NewMegaDebrid(u, p) })},
 	{"multiup", 43, byLogin(func(u, p string) debrid.Service { return debrid.NewMultiUp(u, p) })},
 	{"mydebrid", 43, byLogin(func(u, p string) debrid.Service { return debrid.NewMyDebrid(u, p) })},
 	{"neodebrid", 43, byLogin(func(u, p string) debrid.Service { return debrid.NewNeoDebrid(u, p) })},
+	{"nopremium", 43, byLogin(func(u, p string) debrid.Service { return debrid.NewNoPremium(u, p) })},
+	{"pliko", 43, byLogin(func(u, p string) debrid.Service { return debrid.NewPliko(u, p) })},
+	{"opdeb", 43, byKey(func(k string) debrid.Service { return debrid.NewOpdeb(k) })},
+	{"prembox", 43, byLogin(func(u, p string) debrid.Service { return debrid.NewPrembox(u, p) })},
 	// The API user and key, and the customer ID and key, are stored as username
 	// and password (accounts.Service.UserLabel).
+	{"premiumto", 43, byLogin(func(u, p string) debrid.Service { return debrid.NewPremiumTo(u, p) })},
 	{"proleech", 43, byLogin(func(u, p string) debrid.Service { return debrid.NewProLeech(u, p) })},
+	{"rapidb", 43, byLogin(func(u, p string) debrid.Service { return debrid.NewRapidb(u, p) })},
+	{"rapideo", 43, byLogin(func(u, p string) debrid.Service { return debrid.NewRapideo(u, p) })},
+	{"rapids", 43, byLogin(func(u, p string) debrid.Service { return debrid.NewRapids(u, p) })},
 	{"rpnet", 43, byLogin(func(u, p string) debrid.Service { return debrid.NewRPNet(u, p) })},
+	{"tb7", 43, byLogin(func(u, p string) debrid.Service { return debrid.NewTb7(u, p) })},
+	{"twojlimit", 43, byLogin(func(u, p string) debrid.Service { return debrid.NewTwojLimit(u, p) })},
+	{"xt7", 43, byLogin(func(u, p string) debrid.Service { return debrid.NewXt7(u, p) })},
+	{"zapisz", 43, byKey(func(k string) debrid.Service { return debrid.NewZapisz(k) })},
+	{"simplypremium", 43, byKey(func(k string) debrid.Service { return debrid.NewSimplyPremium(k) })},
+	{"storageportal", 43, byKey(func(k string) debrid.Service { return debrid.NewStoragePortal(k) })},
+	{"uploadedpremiumlink", 43, byKey(func(k string) debrid.Service { return debrid.NewUploadedPremiumLink(k) })},
 	{"zevera", 43, byKey(func(k string) debrid.Service { return debrid.NewZevera(k) })},
 }
 
@@ -709,13 +766,15 @@ type hosterClient struct {
 }
 
 // hosterClients returns the app's clients for Pixeldrain, Gofile, Mediafire,
-// Krakenfiles, Workupload, Google Drive, Dropbox, OneDrive, WeTransfer and
-// SwissTransfer, made on first use.
+// Krakenfiles, Workupload, Jumploads, ExtMatrix, VikingFile, Mixdrop,
+// Streamtape, Sendspace, Google Drive, Dropbox, OneDrive, WeTransfer,
+// SwissTransfer, Yandex Disk, iCloud Drive and the video sites built on
+// Kernel Video Sharing, made on first use.
 func (a *App) hosterClients(eng hoster.Downloader) map[string]hosterClient {
 	a.bmu.Lock()
 	defer a.bmu.Unlock()
 	if a.hosters == nil {
-		hc := httpx.New(httpx.Options{Class: httpx.ClassHosters, RefuseBrowserChecks: true})
+		hc := a.hosterHTTP()
 		pd := pixeldrain.NewClient(pixeldrain.DefaultAPI, hc)
 		pd.Key = func() string { return a.hosterSecret("pixeldrain.com") }
 		gf := gofile.NewClient(gofile.DefaultAPI, gofile.DefaultSite, hc)
@@ -723,22 +782,45 @@ func (a *App) hosterClients(eng hoster.Downloader) map[string]hosterClient {
 		mf := mediafire.NewClient(mediafire.DefaultSite, hc)
 		kf := krakenfiles.NewClient(krakenfiles.DefaultSite, hc)
 		wu := workupload.NewClient(workupload.DefaultSite, hc)
+		em := extmatrix.NewClient(extmatrix.DefaultSite, extmatrix.DefaultAPI, hc)
+		em.Key = func() string { return a.hosterSecret("extmatrix.com") }
+		vf := vikingfile.NewClient(vikingfile.DefaultSite, hc)
+		jl := jumploads.NewClient(jumploads.DefaultSite, hc)
+		md := mixdrop.NewClient(mixdrop.DefaultSite, hc)
+		stp := streamtape.NewClient(streamtape.DefaultSite, hc)
+		ss := sendspace.NewClient(sendspace.DefaultSite, hc)
 		gd := googledrive.NewClient(googledrive.DefaultSites, hc)
 		db := dropbox.NewClient(dropbox.DefaultSite, hc)
 		od := onedrive.NewClient("", hc)
 		wt := wetransfer.NewClient(wetransfer.DefaultSite, hc)
 		st := swisstransfer.NewClient(swisstransfer.DefaultSite, hc)
+		yd := yandexdisk.NewClient(yandexdisk.DefaultAPI, hc)
+		ic := icloud.NewClient(icloud.DefaultAPI, hc)
+		kv := kvs.NewClient(kvs.Sites, hc)
 		a.hosters = map[string]hosterClient{
 			pixeldrain.ResolverID:    {pixeldrain.Resolver{Client: pd}, a.hosterBackend("Pixeldrain", "pixeldrain.com", pd, eng)},
 			gofile.ResolverID:        {gofile.Resolver{Client: gf}, a.hosterBackend("Gofile", "gofile.io", gf, eng)},
 			mediafire.ResolverID:     {mediafire.Resolver{Client: mf}, a.hosterBackend("Mediafire", "mediafire.com", mf, eng)},
 			krakenfiles.ResolverID:   {krakenfiles.Resolver{Client: kf}, a.hosterBackend("Krakenfiles", "krakenfiles.com", kf, eng)},
 			workupload.ResolverID:    {workupload.Resolver{Client: wu}, a.hosterBackend("Workupload", "workupload.com", wu, eng)},
+			extmatrix.ResolverID:     {extmatrix.Resolver{Client: em}, a.hosterBackend("ExtMatrix", "extmatrix.com", em, eng)},
+			vikingfile.ResolverID:    {vikingfile.Resolver{Client: vf}, a.hosterBackend("VikingFile", "vikingfile.com", vf, eng)},
+			jumploads.ResolverID:     {jumploads.Resolver{Client: jl}, a.hosterBackend("Jumploads", "jumploads.com", jl, eng)},
+			mixdrop.ResolverID:       {mixdrop.Resolver{Client: md}, a.hosterBackend("Mixdrop", "mixdrop.ag", md, eng)},
+			streamtape.ResolverID:    {streamtape.Resolver{Client: stp}, a.hosterBackend("Streamtape", "streamtape.com", stp, eng)},
+			sendspace.ResolverID:     {sendspace.Resolver{Client: ss}, a.hosterBackend("Sendspace", "sendspace.com", ss, eng)},
 			googledrive.ResolverID:   {googledrive.Resolver{Client: gd}, a.hosterBackend("Google Drive", "drive.google.com", gd, eng)},
 			dropbox.ResolverID:       {dropbox.Resolver{Client: db}, a.hosterBackend("Dropbox", "dropbox.com", db, eng)},
 			onedrive.ResolverID:      {onedrive.Resolver{Client: od}, a.hosterBackend("OneDrive", "onedrive.live.com", od, eng)},
 			wetransfer.ResolverID:    {wetransfer.Resolver{Client: wt}, a.hosterBackend("WeTransfer", "wetransfer.com", wt, eng)},
 			swisstransfer.ResolverID: {swisstransfer.Resolver{Client: st}, a.hosterBackend("SwissTransfer", "swisstransfer.com", st, eng)},
+			yandexdisk.ResolverID:    {yandexdisk.Resolver{Client: yd}, a.hosterBackend("Yandex Disk", yandexdisk.Site, yd, eng)},
+			icloud.ResolverID:        {icloud.Resolver{Client: ic}, a.hosterBackend("iCloud Drive", icloud.Site, ic, eng)},
+			kvs.ResolverID:           {kvs.Resolver{Client: kv}, a.hosterBackend("Kernel Video Sharing", "kvs-demo.com", kv, eng)},
+		}
+		for _, s := range xfsapp.Sites {
+			c := xfsapp.NewClient(s, s.Origin(), hc)
+			a.hosters[s.ID] = hosterClient{xfsapp.Resolver{Client: c}, a.hosterBackend(s.Name, s.Host, c, eng)}
 		}
 	}
 	return a.hosters
@@ -747,9 +829,17 @@ func (a *App) hosterClients(eng hoster.Downloader) map[string]hosterClient {
 // hosterClientIDs are the resolver ids of hosterClients.
 var hosterClientIDs = map[string]bool{
 	pixeldrain.ResolverID: true, gofile.ResolverID: true, mediafire.ResolverID: true,
-	krakenfiles.ResolverID: true, workupload.ResolverID: true,
+	krakenfiles.ResolverID: true, workupload.ResolverID: true, jumploads.ResolverID: true, extmatrix.ResolverID: true, vikingfile.ResolverID: true,
+	mixdrop.ResolverID: true, streamtape.ResolverID: true, sendspace.ResolverID: true,
 	googledrive.ResolverID: true, dropbox.ResolverID: true, onedrive.ResolverID: true,
-	wetransfer.ResolverID: true, swisstransfer.ResolverID: true,
+	wetransfer.ResolverID: true, swisstransfer.ResolverID: true, yandexdisk.ResolverID: true, icloud.ResolverID: true,
+	kvs.ResolverID: true,
+}
+
+func init() {
+	for _, s := range xfsapp.Sites {
+		hosterClientIDs[s.ID] = true
+	}
 }
 
 // hosterClientID reports whether id is the resolver id of one of hosterClients.
@@ -1142,7 +1232,7 @@ func fmtTrafficLeft(t TrafficState) string {
 		if remaining < 0 {
 			remaining = 0
 		}
-		return fmtBytes(remaining)
+		return bytesize.Text(remaining)
 	}
 	// Services that meter in percent show what is left, rounded down so 99.6%
 	// spent reads "0 %".
@@ -1154,25 +1244,6 @@ func fmtTrafficLeft(t TrafficState) string {
 		return fmt.Sprintf("%d %%", int(left))
 	}
 	return ""
-}
-
-// fmtBytes matches web/src/lib/format.ts's fmtBytes (decimal units, one
-// decimal below 10), so byte figures read the same wherever they are formatted.
-func fmtBytes(n int64) string {
-	if n <= 0 {
-		return "0 B"
-	}
-	units := [...]string{"B", "kB", "MB", "GB", "TB"}
-	v := float64(n)
-	i := 0
-	for v >= 1000 && i < len(units)-1 {
-		v /= 1000
-		i++
-	}
-	if v < 10 && i > 0 {
-		return fmt.Sprintf("%.1f %s", v, units[i])
-	}
-	return fmt.Sprintf("%.0f %s", v, units[i])
 }
 
 // accountHealthInterval is how often the ticker rereads every enabled

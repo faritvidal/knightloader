@@ -7,7 +7,9 @@
 # browser stores only when something under extension/src changed since the
 # previous release, and the app goes to Google Play only when something under
 # mobile/ did. The version fields themselves are left out of the comparison.
-# FORCE=true sends both.
+# The previous release is the newest published one below this tag, not the
+# tag before it, which may never have been released and so never reached a
+# store. FORCE=true sends both.
 set -euo pipefail
 
 tag=$GITHUB_REF_NAME
@@ -47,7 +49,9 @@ changed() {
 
 extension=true
 app=true
-prev=$(git describe --tags --abbrev=0 --match 'v[0-9]*.[0-9]*.[0-9]*' "$tag^" 2>/dev/null || true)
+published=$(gh release list --repo "$GITHUB_REPOSITORY" --exclude-drafts --limit 1000 --json tagName -q '.[].tagName')
+prev=$(printf '%s\n%s\n' "$published" "$tag" | { grep -E '^v[0-9]+[.][0-9]+[.][0-9]+$' || true; } |
+  sort -uV | awk -v tag="$tag" '$0 == tag { print last; exit } { last = $0 }')
 if [ "${FORCE:-false}" = true ]; then
   echo "sending everything, as asked"
 elif [ -z "$prev" ]; then

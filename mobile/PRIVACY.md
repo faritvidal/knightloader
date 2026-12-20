@@ -91,9 +91,9 @@ These travel through the relay, and only your instances can read them:
   links and packages on or off, removing packages, and your answers to captchas.
 
 In the background, even after you close the app or restart the phone, it also
-asks your instances for their download list and the waiting captchas: every 10
-to 30 seconds while a download runs or a captcha waits, and once a minute
-otherwise. With "Stay connected" off, it does so only while something runs. It builds the
+asks your instances for their download list and the waiting captchas, without
+their pictures: once a minute, and ten seconds after a look that found a
+change. With "Stay connected" off, it does so only while something runs. It builds the
 notifications from the answers on the phone. No push service, Google's included,
 takes part.
 
@@ -135,8 +135,8 @@ The app makes no other network requests.
 | Camera | Scanning the QR code of your phrase. Asked for when you open the scanner and press "Allow access". |
 | Internet | Reaching the relay and your instances. |
 | Network state | Letting the app's libraries see whether the phone is online. |
-| Notifications | Telling you about a captcha that waits for an answer and a download that finished or failed. Asked once, the first time the app starts its connection, and switchable per kind in Settings. |
-| Foreground service | Keeping the connection to your instances. Android shows a quiet notification for as long as it runs. With "Stay connected" off, it stops once nothing is running. |
+| Notifications | Telling you about a captcha that waits for an answer and a download that finished or failed, and showing links a web page handed over through Click'n'Load. Asked once, the first time the app starts its connection or when you switch Click'n'Load on, and switchable per kind in Settings. |
+| Foreground service | Keeping the connection to your instances. Android shows a quiet notification for as long as it runs. With "Stay connected" off, it stops once nothing is running. With Click'n'Load switched on, a second one keeps the app listening on the phone's own address `127.0.0.1:9666`, which only apps on the same phone can reach. Links that arrive there stay on the phone until you tap one of your instances. |
 | Keep awake | Letting that connection look again while the screen is off. Held only while a download runs or a captcha waits. |
 | Run at startup | Starting the connection again after the phone restarts or the app is updated, only with "Stay connected" on and at least one instance saved. |
 

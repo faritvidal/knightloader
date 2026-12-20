@@ -6,12 +6,12 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/settings"
 )
 
-// globalConfirmConfig returns the instance's own OnDupes/OnOffline pair, which
+// globalConfirmConfig returns the instance's own DupesOnStart/OfflineOnStart pair, which
 // settings has already sanitized.
 func globalConfirmConfig(s settings.Settings) confirm.Config {
 	return confirm.Config{
-		OnDupes:   confirm.Policy(s.OnDupes),
-		OnOffline: confirm.Policy(s.OnOffline),
+		OnDupes:   confirm.Policy(s.DupesOnStart),
+		OnOffline: confirm.Policy(s.OfflineOnStart),
 	}
 }
 
@@ -67,6 +67,12 @@ func (a *App) ConfirmTasks(ids []string, batch confirm.Config, trigger confirm.T
 		a.RemoveTasks(result.Remove, false)
 	}
 	return result
+}
+
+// confirmScheduled is what a timetable row set to confirm does when it comes
+// due: everything in the collector is confirmed as if nobody were watching.
+func (a *App) confirmScheduled() {
+	a.ConfirmTasks(nil, confirm.Config{}, confirm.TriggerSchedule)
 }
 
 // confirmableLocked lists the tasks a confirm of ids acts on: those still in

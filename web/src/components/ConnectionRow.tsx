@@ -45,6 +45,7 @@ export function ConnectionRow({
   name,
   mark,
   paint,
+  wordmark,
   status,
   badges,
   children,
@@ -61,6 +62,8 @@ export function ConnectionRow({
   mark: TileMark | ReactNode;
   /** The colours a mark that is not a catalog's lights its tile in, such as a site's logo. */
   paint?: Paint;
+  /** A mark that is not a catalog's writes the name out, so it takes a name's width. */
+  wordmark?: boolean;
   /** One quiet line under the name, such as who is signed in. */
   status?: string;
   /** Badges after the name, for a state that is not the normal case. */
@@ -93,7 +96,7 @@ export function ConnectionRow({
   return (
     <div data-glim="ConnectionRow" role="group" aria-label={name} className="glim-well glim-connection">
       <span className="glim-connection-tile" style={tile} aria-hidden>
-        <span className={`glim-connection-mark ${isTileMark(mark) && mark.wordmark ? 'glim-connection-mark--wordmark' : ''}`}>
+        <span className={`glim-connection-mark ${(isTileMark(mark) && mark.wordmark) || wordmark ? 'glim-connection-mark--wordmark' : ''}`}>
           {isTileMark(mark) ? <TileMarkView mark={mark} /> : mark}
         </span>
       </span>

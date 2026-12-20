@@ -1,4 +1,5 @@
-// A relay call that times out redials, and the call after it is answered.
+// A relay call that times out redials, and the call after it is answered. A
+// call made while the client waits out its backoff dials at once.
 //
 // The phone sends no pings, so a socket the relay or the network dropped
 // without a close stays open on this side: every call through it waits out its
@@ -88,7 +89,7 @@ const client = new RelayClient({
   frameKey: new Uint8Array(32),
   selfId: 'phone-1',
   memberSeed: null,
-  selfName: 'Phone',
+  selfName: () => 'Phone',
 });
 const joinRelay = async (socket) => {
   socket.onopen();
@@ -129,6 +130,25 @@ await flush();
 answer(sockets[1], 200, '[]');
 const result = await later;
 expect('the next call is answered', [result.status, result.body], [200, '[]']);
+
+// Dials that keep failing stretch the wait before the next one past the
+// time a call waits for a connection, so a call has to dial at once.
+sockets[1].onclose();
+await advance(2_000);
+sockets[2].onclose();
+await advance(4_000);
+sockets[3].onclose();
+const dialled = sockets.length;
+let waited = null;
+client.proxy('instance-1', 'GET', '/api/tasks').catch((e) => (waited = e.message));
+await flush();
+expect('a call during a long backoff dials at once', sockets.length, dialled + 1);
+if (sockets.length > dialled) {
+  await joinRelay(sockets[dialled]);
+  answer(sockets[dialled], 200, '[]');
+  await flush();
+  expect('and is answered', waited, null);
+}
 
 client.close();
 globalThis.setTimeout = realSetTimeout;

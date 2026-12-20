@@ -4,8 +4,14 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
+	"net"
 	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -317,6 +323,23 @@ func TestAPremiumLoginSkipsTheFirstFormAndTheCaptcha(t *testing.T) {
 	}
 }
 
+func TestAPremiumLoginWithNoTrafficLeftIsNotRoutedAsPremium(t *testing.T) {
+	for _, mb := range []int{0, -512} {
+		srv := xfstest.New(t, site.Host, nil)
+		srv.AddAccount("fox", xfstest.Account{Password: "badger", Premium: true, Until: time.Now().AddDate(0, 2, 0), TrafficMB: mb})
+		b, _, h := newBackend(srv)
+		h.user, h.pass = "fox", "badger"
+
+		b.CheckLogin(context.Background(), true)
+		if b.Premium() {
+			t.Errorf("%d MB left: the login reads as premium", mb)
+		}
+		if st, _ := b.LoginStatus(); !st.Premium || !st.TrafficKnown {
+			t.Errorf("%d MB left: status %+v, want a premium plan with its traffic known", mb, st.Account)
+		}
+	}
+}
+
 func TestAPremiumFormThatAsksForACaptchaToo(t *testing.T) {
 	own := *site
 	own.PremiumCaptcha = true
@@ -472,7 +495,7 @@ func TestTheScriptsAccountPageNamesThePlanItsEndAndTheTrafficLeft(t *testing.T) 
 		{
 			name: "premium",
 			page: `<tr><td>Premium account expire:</td><td><b>12 January 2027</b></td></tr><tr><td>Traffic available today:</td><td><b>50 GB</b></td></tr>`,
-			want: xfs.Account{Premium: true, Expires: time.Date(2027, 1, 12, 23, 59, 59, 0, time.UTC), TrafficLeft: 50 << 30, TrafficMax: 50 << 30},
+			want: xfs.Account{Premium: true, Expires: time.Date(2027, 1, 12, 23, 59, 59, 0, time.UTC), TrafficLeft: 50 << 30, TrafficMax: 50 << 30, TrafficKnown: true},
 		},
 		{
 			name: "premium to the second",
@@ -508,6 +531,22 @@ func TestLinksOfTheSitesDomainsAreWrittenTheSameWay(t *testing.T) {
 		if got != want || ok != (want != "") {
 			t.Errorf("Normalize(%q) = %q, %v; want %q", in, got, ok, want)
 		}
+	}
+}
+
+func TestASiteOnPlainHTTPIsReadAndSignedInThereWhileItsLinksStayTheSame(t *testing.T) {
+	plain := &xfs.Site{Host: "example.net", Origin: "http://www.example.net", LoginPath: "/login.html"}
+	if got := plain.Home(); got != "http://www.example.net" {
+		t.Errorf("Home = %q, want the origin", got)
+	}
+	if got := plain.SignInPage(); got != "http://www.example.net/login.html" {
+		t.Errorf("SignInPage = %q, want it on the origin", got)
+	}
+	if got, _ := plain.Normalize("http://www.example.net/k3m9x2p7q1ab"); got != "https://example.net/k3m9x2p7q1ab" {
+		t.Errorf("Normalize = %q, want the link as every site writes it", got)
+	}
+	if got := site.Home(); got != "https://example.net" {
+		t.Errorf("Home = %q, want the host over HTTPS", got)
 	}
 }
 
@@ -560,7 +599,7 @@ func TestTheCodeGoesIntoTheFormThePasswordBroughtUp(t *testing.T) {
 
 func TestAWrongCodeAsksAgainAndTheNextGoesIntoTheSameSession(t *testing.T) {
 	srv := xfstest.New(t, site.Host, nil)
-	srv.AddAccount("fox", xfstest.Account{Password: "badger", Premium: true, Until: time.Now().AddDate(0, 2, 0), TwoFactor: true})
+	srv.AddAccount("fox", xfstest.Account{Password: "badger", Premium: true, Until: time.Now().AddDate(0, 2, 0), TrafficMB: 51200, TwoFactor: true})
 	b, _, h := newBackend(srv)
 	h.user, h.pass = "fox", "badger"
 	b.CheckLogin(context.Background(), true)
@@ -585,7 +624,7 @@ func TestAWrongCodeAsksAgainAndTheNextGoesIntoTheSameSession(t *testing.T) {
 
 func TestACodeWithNoFormInHandGoesInRightAfterThePassword(t *testing.T) {
 	srv := xfstest.New(t, site.Host, nil)
-	srv.AddAccount("fox", xfstest.Account{Password: "badger", Premium: true, Until: time.Now().AddDate(0, 2, 0), TwoFactor: true})
+	srv.AddAccount("fox", xfstest.Account{Password: "badger", Premium: true, Until: time.Now().AddDate(0, 2, 0), TrafficMB: 51200, TwoFactor: true})
 	b, _, h := newBackend(srv)
 	h.user, h.pass = "fox", "badger"
 
@@ -723,5 +762,230 @@ func TestAfterARestartAnEndedSessionFromTheSitesOwnPageAsksForASignInWithoutTheP
 				t.Errorf("the password went to the site %d times, want never: some sites mail a code for every try", n)
 			}
 		})
+	}
+}
+
+func TestARedirectToAnotherDomainOfTheSiteIsReadAsItsPage(t *testing.T) {
+	moved := &xfs.Site{ID: "katfile", Name: "Katfile", Host: "katfile.com", FreeConns: 1}
+	files := xfstest.New(t, moved.Host, nil)
+	link := files.Add("k3m9x2p7q1ab", xfstest.File{Name: "a.bin", Body: make([]byte, 1024)})
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Host == "katfile.com" {
+			http.Redirect(w, r, "http://katfile.cloud"+r.URL.Path, http.StatusMovedPermanently)
+			return
+		}
+		files.Config.Handler.ServeHTTP(w, r)
+	}))
+	t.Cleanup(srv.Close)
+	hc := &http.Client{Transport: &http.Transport{DialContext: func(ctx context.Context, network, _ string) (net.Conn, error) {
+		return (&net.Dialer{}).DialContext(ctx, network, srv.Listener.Addr().String())
+	}}}
+
+	c := xfs.NewClient(moved, "http://katfile.com", hc)
+	p, err := c.Open(context.Background(), c.NewSession(), link)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.Direct != "" {
+		t.Fatalf("took the move to %s for the download link", p.Direct)
+	}
+	if !strings.HasPrefix(p.URL, "http://katfile.cloud/") {
+		t.Errorf("page URL %q, want the page the site moved to", p.URL)
+	}
+}
+
+func TestTheForumCodeOfAFilePageNamesAndSizesTheFile(t *testing.T) {
+	for page, want := range map[string]struct {
+		name string
+		size int64
+	}{
+		`<textarea>[URL=https://example.net/k3m9x2p7q1ab/a.apk.html]Trophies-0.2.9.apk -  3116960970[/URL]</textarea>`: {"Trophies-0.2.9.apk", 3116960970},
+		`<textarea>[URL=https://example.net/k3m9x2p7q1ab/b.zip.html]New Holland - T4 - 14.1 MB[/URL]</textarea>`:       {"New Holland - T4", 14784922},
+		`<textarea>[URL=https://example.net/k3m9x2p7q1ab.html]Fox 2019 - 700 Kb[/URL]</textarea>`:                      {"Fox 2019", 700 << 10},
+	} {
+		name := xfs.ForumName.FindStringSubmatch(page)
+		size := xfs.ForumSize.FindStringSubmatch(page)
+		if name == nil || size == nil || name[1] != want.name || xfs.ParseSize(size[1], size[2]) != want.size {
+			t.Errorf("%s: read %q and %q, want %q of %d bytes", page, name, size, want.name, want.size)
+		}
+	}
+}
+
+// A site whose script builds the second form from an element of its own and
+// reads the link from a JSON answer, as DataNodes does.
+func TestARewrittenPageAndAMultipartFormWithAHeaderTakeTheDownloadOn(t *testing.T) {
+	var got struct {
+		contentType, header string
+		fields              map[string][]string
+	}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodGet {
+			fmt.Fprint(w, `<h2>Download File fox.rar</h2><x-step code="k3m9x2p7q1ab" rand="r4nd"></x-step>`)
+			return
+		}
+		got.contentType, got.header = r.Header.Get("Content-Type"), r.Header.Get("X-Step")
+		if err := r.ParseMultipartForm(1 << 20); err == nil {
+			got.fields = r.MultipartForm.Value
+		}
+		fmt.Fprint(w, `{"url":"https%3A%2F%2Fdl.example.net%2Ffox.rar"}`)
+	}))
+	defer srv.Close()
+	step := regexp.MustCompile(`<x-step code="(\w+)" rand="(\w+)"></x-step>`)
+	answer := regexp.MustCompile(`^\{"url":"([^"]+)"\}$`)
+	scripted := &xfs.Site{ID: "scripted", Name: "Scripted", Host: "example.net", FreeConns: 1,
+		Rewrite: func(page string) string {
+			if m := answer.FindStringSubmatch(page); m != nil {
+				link, _ := url.QueryUnescape(m[1])
+				return `<a href="` + link + `">` + link + `</a>`
+			}
+			return step.ReplaceAllString(page, `<form method="POST"><input type="hidden" name="op" value="download2"><input type="hidden" name="id" value="$1"><input type="hidden" name="rand" value="$2"></form>`)
+		},
+		Adjust: func(f *xfs.Form, _ string) {
+			f.Multipart = true
+			f.Header = http.Header{"X-Step": {"1"}}
+		},
+		Patterns: xfs.Patterns{Link: []*regexp.Regexp{regexp.MustCompile(`href="(https://dl\.example\.net/[^"]+)"`)}},
+	}
+	c := xfs.NewClient(scripted, srv.URL, srv.Client())
+	ctx := context.Background()
+
+	p, err := c.Open(ctx, c.NewSession(), "https://example.net/k3m9x2p7q1ab")
+	if err == nil {
+		p, err = p.Send(ctx, xfs.Input{})
+	}
+	if err != nil || p.Direct != "https://dl.example.net/fox.rar" {
+		t.Fatalf("the download ended in %+v, %v", p, err)
+	}
+	if !strings.HasPrefix(got.contentType, "multipart/form-data;") || got.header != "1" ||
+		got.fields["op"][0] != "download2" || got.fields["id"][0] != "k3m9x2p7q1ab" || got.fields["rand"][0] != "r4nd" {
+		t.Errorf("the form went in as %q with header %q and fields %v", got.contentType, got.header, got.fields)
+	}
+}
+
+// novaPage is a file page whose script posts the captcha's answer to /ddl
+// the moment it is solved, as Novafile's and FileFox's do. Its widget is an
+// hCaptcha drawn with reCAPTCHA's class.
+const novaPage = `<div class="name">fox.epub</div>
+<form action="/k3m9x2p7q1ab" method="post" name="F1">
+<input type="hidden" name="op" value="download2"><input type="hidden" name="id" value="k3m9x2p7q1ab">
+<input type="hidden" name="rand" value="r4nd">
+<div class="g-recaptcha" data-callback="imNotARobot" data-sitekey="10000000-ffff-ffff-ffff-000000000001"></div>
+<input type="hidden" name="down_direct" value="1">
+</form>
+<p>Please wait <span id="count" class="alert-success-invert">90</span> seconds</p>
+<script>
+function imNotARobot() {
+   $.post( "/ddl", { op:"captcha1", "file_id": "4529464", rand: "r4nd", "g-recaptcha-response": $("textarea[name='g-recaptcha-response']").val() } );
+}
+</script>`
+
+func TestACaptchaThePagePostsOnItsOwnGoesThereBeforeTheCountdown(t *testing.T) {
+	var (
+		mu      sync.Mutex
+		checked url.Values
+		h       *harness
+		waited  time.Duration
+	)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		defer mu.Unlock()
+		switch {
+		case r.Method == http.MethodGet:
+			fmt.Fprint(w, novaPage)
+		case r.URL.Path == "/ddl":
+			_ = r.ParseForm()
+			checked, waited = r.PostForm, h.waited()
+			if checked.Get("g-recaptcha-response") != xfstest.Token {
+				fmt.Fprint(w, "ERROR: Wrong captcha")
+			}
+		case checked == nil:
+			fmt.Fprint(w, novaPage+`<div class="err">Wrong captcha</div>`)
+		default:
+			http.Redirect(w, r, "https://s12.example.org/d/fox.epub", http.StatusFound)
+		}
+	}))
+	defer srv.Close()
+	nova := &xfs.Site{ID: "nova", Name: "Nova", Host: "example.net", FreeConns: 1, CaptchaPost: "/ddl",
+		Patterns: xfs.Patterns{Countdown: []*regexp.Regexp{regexp.MustCompile(`id="count"[^>]*>(\d+)<`)}}}
+	eng := &fakeEngine{got: make(chan handoff, 4)}
+	h = &harness{answer: xfstest.Token}
+	b := xfs.NewBackend(xfs.NewClient(nova, srv.URL, srv.Client()), eng, h.add)
+	b.Sleep, b.Solve = h.sleep, h.solve
+
+	b.Download("t1", "https://example.net/k3m9x2p7q1ab", nil, 1)
+	got := awaitHandoff(t, eng)
+
+	if got.url != "https://s12.example.org/d/fox.epub" {
+		t.Errorf("handed on %q, want the link the form answered with", got.url)
+	}
+	if len(h.captchas) != 1 || h.captchas[0].Kind != xfs.HCaptcha || h.captchas[0].SiteKey != "10000000-ffff-ffff-ffff-000000000001" {
+		t.Errorf("captchas asked %+v, want the hCaptcha behind reCAPTCHA's class", h.captchas)
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if checked.Get("op") != "captcha1" || checked.Get("file_id") != "4529464" || checked.Get("rand") != "r4nd" {
+		t.Errorf("the answer went to /ddl as %v, want the fields the script posts", checked)
+	}
+	if waited != 0 || h.waited() != 90*time.Second {
+		t.Errorf("waited %s before the answer went in and %s in all, want the whole countdown after it", waited, h.waited())
+	}
+}
+
+func TestAnAnswerThePagesOwnCheckTurnsDownIsAskedAgain(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodGet {
+			fmt.Fprint(w, novaPage)
+			return
+		}
+		fmt.Fprint(w, "ERROR: Wrong captcha")
+	}))
+	defer srv.Close()
+	nova := &xfs.Site{ID: "nova", Name: "Nova", Host: "example.net", FreeConns: 1, CaptchaPost: "/ddl"}
+	h := &harness{answer: "wrong"}
+	b := xfs.NewBackend(xfs.NewClient(nova, srv.URL, srv.Client()), &fakeEngine{got: make(chan handoff, 4)}, h.add)
+	b.Sleep, b.Solve = h.sleep, h.solve
+
+	b.Download("t1", "https://example.net/k3m9x2p7q1ab", nil, 1)
+	u := awaitFailure(t, h)
+
+	if u.Reason != core.ReasonCaptcha || len(h.captchas) != 3 {
+		t.Errorf("failed with %+v after %d captchas, want a captcha failure after three", u, len(h.captchas))
+	}
+}
+
+// A site whose script checks a visitor now and then before the page: it sets
+// a cookie, works one out from it and reloads.
+func TestAScriptCheckInFrontOfAPageIsPassedAndThePageReadAgain(t *testing.T) {
+	var reads int
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		reads++
+		if ck, err := r.Cookie("pass"); err != nil || ck.Value != "41" {
+			http.SetCookie(w, &http.Cookie{Name: "seed", Value: "40", Path: "/"})
+			fmt.Fprint(w, `<script>setTimeout(function(){window.location.reload()}, 1 * 1000);</script>`)
+			return
+		}
+		fmt.Fprint(w, `<h2>Download File fox.rar</h2><form method="POST"><input type="hidden" name="op" value="download2"><input type="hidden" name="id" value="k3m9x2p7q1ab"></form>`)
+	}))
+	defer srv.Close()
+	var waited time.Duration
+	checked := &xfs.Site{ID: "checked", Name: "Checked", Host: "example.net", FreeConns: 1,
+		Challenge: func(page string, cookies map[string]string) (map[string]string, time.Duration, bool) {
+			if !strings.Contains(page, "window.location.reload") {
+				return nil, 0, false
+			}
+			waited += time.Second
+			seed, _ := strconv.Atoi(cookies["seed"])
+			return map[string]string{"pass": strconv.Itoa(seed + 1)}, time.Millisecond, true
+		},
+	}
+	c := xfs.NewClient(checked, srv.URL, srv.Client())
+
+	p, err := c.Open(context.Background(), c.NewSession(), "https://example.net/k3m9x2p7q1ab")
+
+	if err != nil || p.Name != "fox.rar" {
+		t.Fatalf("Open = %+v, %v; want the file page behind the check", p, err)
+	}
+	if reads != 2 || waited != time.Second {
+		t.Errorf("read the page %d times and passed %s of checks, want twice and one", reads, waited)
 	}
 }

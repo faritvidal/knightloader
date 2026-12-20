@@ -1,11 +1,14 @@
 package app
 
 import (
+	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
 	"testing"
+
+	"github.com/junkerderprovinz/knightloader/internal/resolver/jd"
 )
 
 // hangingYtdlpStub answers --version and otherwise runs until it is killed,
@@ -47,5 +50,65 @@ func TestAYtdlpDownloadCanStillBeStoppedAfterARewire(t *testing.T) {
 	}
 	if !halter.Halt("task-1") {
 		t.Fatal("the backend yt-dlp tasks go to after the rewire does not know the running download")
+	}
+}
+
+// A rewire leaves yt-dlp unwired while its binary is still being checked or
+// missed the quick check. The downloads it already runs still stop through it.
+func TestAYtdlpDownloadCanStillBeStoppedWhileTheBinaryIsUnchecked(t *testing.T) {
+	t.Setenv("KL_YTDLP", hangingYtdlpStub(t))
+	a, err := newApp(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { a.Close() })
+
+	a.backendFor("ytdlp").Download("task-1", "https://media.example/watch?v=1", nil, 0)
+	a.bmu.Lock()
+	a.ytdlp = nil
+	a.bmu.Unlock()
+
+	halter, ok := a.backendFor("ytdlp").(interface{ Halt(string) bool })
+	if !ok || !halter.Halt("task-1") {
+		t.Fatal("a running yt-dlp download went out of reach once yt-dlp was unwired")
+	}
+}
+
+// JD restarting for an update is unreachable at a rewire. The downloads it
+// ran before stay with the backend that polls them, not with the engine.
+func TestJDownloadsStayWithTheirBackendWhileJDIsUnreachable(t *testing.T) {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	addr := ln.Addr().String()
+	ln.Close()
+	t.Setenv("KL_JD", "http://"+addr)
+	a, err := newApp(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { a.Close() })
+
+	if _, ok := a.backendFor("jd").(*jd.Backend); !ok {
+		t.Fatal("JD tasks go to the engine while JD does not answer")
+	}
+}
+
+// yt-dlp is a process of its own. Closing the app ends it, or it would go on
+// writing the file the next start downloads again.
+func TestClosingTheAppStopsItsYtdlpDownloads(t *testing.T) {
+	t.Setenv("KL_YTDLP", hangingYtdlpStub(t))
+	a, err := newApp(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.backendFor("ytdlp").Download("task-1", "https://media.example/watch?v=1", nil, 0)
+
+	if err := a.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if a.ytdlpRuns.Halt("task-1") {
+		t.Error("yt-dlp was still running after the app closed")
 	}
 }

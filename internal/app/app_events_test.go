@@ -2,6 +2,7 @@ package app
 
 import (
 	"encoding/json"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -306,5 +307,49 @@ func TestAccountExpiredFiresOnTheCrossingNotTheState(t *testing.T) {
 	}
 	if got[0].Service != "alldebrid" || got[0].Tier != "premium" {
 		t.Errorf("first firing = %+v, want the alldebrid premium account", got[0])
+	}
+}
+
+// A package whose last archive was still unpacking when the process ended is
+// finished by the boot itself. It is announced once, while a package that
+// finished in the earlier run stays quiet.
+func TestPackageDoneFiresForAPackageTheBootFinishes(t *testing.T) {
+	f := newBootFixture(t, nil,
+		core.Task{ID: "unpacking", Package: "Set", URL: "https://host.example/set.rar", Name: "set.rar",
+			Status: core.StatusExtracting, Size: 4096, Loaded: 4096, Enabled: true},
+		core.Task{ID: "old", Package: "Old", URL: "https://host.example/old.bin", Name: "old.bin",
+			Status: core.StatusDone, Size: 10, Loaded: 10, Enabled: true},
+	)
+	a := f.boot(t)
+	fc := &activityFakeConn{}
+	a.Hub.Add(fc)
+	if _, err := a.Scripts.SaveScript(script.Script{
+		Name:    "announce package",
+		Trigger: script.TriggerPackageDone,
+		Enabled: true,
+		Code:    `notify(pkg.name);`,
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	announced := func() []string {
+		var names []string
+		for _, raw := range fc.snapshot() {
+			var env struct {
+				Type string       `json:"type"`
+				Data script.Event `json:"data"`
+			}
+			if json.Unmarshal(raw, &env) == nil && env.Type == "script" && env.Data.Kind == "notify" {
+				names = append(names, env.Data.Message)
+			}
+		}
+		return names
+	}
+	waitFor(t, "package.done for the package the boot finished", func() bool {
+		return slices.Contains(announced(), "Set")
+	})
+	time.Sleep(scriptPackagePoll + 500*time.Millisecond)
+	if got := announced(); !slices.Equal(got, []string{"Set"}) {
+		t.Errorf("package.done announced %v, want only Set, once", got)
 	}
 }

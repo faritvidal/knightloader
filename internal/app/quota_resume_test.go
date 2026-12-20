@@ -5,10 +5,12 @@ package app
 // it again, the way JDownloader waits out its own accounts' traffic.
 
 import (
+	"slices"
 	"testing"
 	"time"
 
 	"github.com/junkerderprovinz/knightloader/internal/core"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/rapidgator"
 	"github.com/junkerderprovinz/knightloader/internal/settings"
 )
 
@@ -97,6 +99,53 @@ func TestALinkThatMetASpentHosterVolumeGoesBackToTheServiceOnceItIsBack(t *testi
 	}
 }
 
+// withRapidgatorFree puts KnightLoader's own free Rapidgator client between
+// Debrid-Link and JDownloader, where it ranks.
+func withRapidgatorFree(a *App, events chan string) {
+	isolateResolvers(a,
+		sitesResolver{id: "debridlink", prio: 50, sites: []string{"rapidgator.net"}},
+		sitesResolver{id: rapidgator.FreeResolverID, prio: 42, sites: []string{"rapidgator.net"}},
+		sitesResolver{id: "jd", prio: 10, sites: []string{"rapidgator.net"}},
+	)
+	own := slices.Clone(a.ownHosters(engineHandoff{a.Engine, a}))
+	for i, h := range own {
+		if h.id == rapidgator.ResolverID {
+			free := *h
+			free.free = &ownFree{id: rapidgator.FreeResolverID, be: &routeSpy{name: rapidgator.FreeResolverID, events: events}}
+			own[i] = &free
+		}
+	}
+	a.bmu.Lock()
+	a.own = own
+	a.bmu.Unlock()
+}
+
+func TestACaptchaOnTheOwnFreeClientBehindASpentHosterVolumeWaitsForTheService(t *testing.T) {
+	a, events := rapidgatorApp(t)
+	withRapidgatorFree(a, events)
+	old := volumeRecheck
+	volumeRecheck = 300 * time.Millisecond
+	t.Cleanup(func() { volumeRecheck = old })
+
+	queueForSite(a, "r1", "rapidgator.net", "")
+	dispatchNow(a)
+	awaitEvents(t, events, 2*time.Second, "debridlink download r1")
+
+	a.onUpdate("r1", core.Update{Status: core.StatusError, Err: rapidgatorSpent})
+	awaitEvents(t, events, 2*time.Second, "debridlink remove r1", "rapidgator-free download r1")
+
+	a.onUpdate("r1", core.Update{Status: core.StatusError, Err: "nobody answered the captcha", Reason: core.ReasonCaptcha})
+	got := liveTask(a, "r1")
+	if got.ErrorCode != core.CodeQuotaUsed || got.GaveUp || got.NextTry.IsZero() {
+		t.Fatalf("code %q, gave up %v, next try %v; want a wait for Debrid-Link's volume", got.ErrorCode, got.GaveUp, got.NextTry)
+	}
+	if got.ErrorParams["service"] != "Debrid-Link" || got.ErrorParams["host"] != "rapidgator.net" || got.Note != "" {
+		t.Fatalf("params %v, note %q; want Debrid-Link's spent volume for rapidgator.net and no captcha note", got.ErrorParams, got.Note)
+	}
+
+	awaitEvents(t, events, 3*time.Second, "rapidgator-free remove r1", "debridlink download r1")
+}
+
 func TestATaskPinnedToASpentHosterVolumeKeepsWaitingForIt(t *testing.T) {
 	a, events := rapidgatorApp(t)
 	queueForSite(a, "p1", "rapidgator.net", "debridlink")
@@ -112,4 +161,34 @@ func TestATaskPinnedToASpentHosterVolumeKeepsWaitingForIt(t *testing.T) {
 		}
 		runAgain(a, "p1")
 	}
+}
+
+// debridlinkServerDown is how a download from one of Debrid-Link's servers
+// fails while their certificate has run out: the service is down for a while,
+// its volume is not spent.
+const debridlinkServerDown = `Get "https://dl119-4.debrid.link/dl/abc/file.part02.rar": tls: failed to verify certificate: x509: certificate has expired or is not yet valid`
+
+func TestALinkWaitsOutADebridOutageRatherThanAskingForACaptcha(t *testing.T) {
+	a, events := rapidgatorApp(t)
+	withRapidgatorFree(a, events)
+
+	queueForSite(a, "r1", "rapidgator.net", "")
+	dispatchNow(a)
+	awaitEvents(t, events, 2*time.Second, "debridlink download r1")
+
+	a.onUpdate("r1", core.Update{Status: core.StatusError, Err: debridlinkServerDown})
+	awaitEvents(t, events, 2*time.Second, "debridlink remove r1")
+	dispatchNow(a)
+	select {
+	case e := <-events:
+		t.Fatalf("%s while Debrid-Link is only down; want the link held for it", e)
+	case <-time.After(300 * time.Millisecond):
+	}
+	if got := liveTask(a, "r1"); got.Status != core.StatusQueued {
+		t.Fatalf("status %q; want the link queued until Debrid-Link is back", got.Status)
+	}
+
+	a.acctHealthTracker().ReportSuccess("debridlink", "")
+	dispatchNow(a)
+	awaitEvents(t, events, 2*time.Second, "debridlink download r1")
 }

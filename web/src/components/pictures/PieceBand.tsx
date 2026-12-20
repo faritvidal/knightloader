@@ -102,6 +102,18 @@ export function PieceBand({ map, label, mending = false }: { map: PieceMap; labe
         {band.written.map((s) => (
           <rect key={s.from} data-piece="written" width="1" height={BAND} fill={FILL} style={{ transform: placed(s), transition: glide }} />
         ))}
+        {/* The shade band along the lower edge of what is written, as the bodies of the pictures have one. */}
+        {band.written.map((s) => (
+          <rect
+            key={`shade-${s.from}`}
+            data-piece="written-shade"
+            y={BAND * 0.62}
+            width="1"
+            height={BAND * 0.38}
+            fill="color-mix(in oklab, var(--accent) 76%, black)"
+            style={{ transform: placed(s), transition: glide }}
+          />
+        ))}
         <g data-mending={mending || undefined}>
           {mending && !still && (
             <animate attributeName="opacity" values="1;.45;1" keyTimes="0;.5;1" dur="1.6s" repeatCount="indefinite" />

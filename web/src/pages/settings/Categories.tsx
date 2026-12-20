@@ -1,5 +1,13 @@
 import { useEffect, useState } from 'react';
-import { Button, Card, FieldError, IconBadge, SectionTitle, TextInput, UnitNumberInput } from '../../components/ui';
+import {
+  Button,
+  Card,
+  EmptyState,
+  FieldError,
+  IconBadge,
+  SectionTitle,
+  TextInput,
+} from '../../components/ui';
 import { Dropdown } from '../../components/Dropdown';
 import { PathInput } from '../../components/FolderPicker';
 import { Tabs } from '../../components/Tabs';
@@ -12,7 +20,8 @@ import {
   type MediaHook,
   type PriorityChoice,
 } from '../../lib/api';
-import { RATE_UNITS, fmtSpeed } from '../../lib/format';
+import { RateInput } from '../../components/RateInput';
+import { fmtSpeed } from '../../lib/format';
 import { IconAdd, IconMoveDown, IconMoveUp, IconTrash } from '../../lib/icons';
 import { useT, type TranslationKey } from '../../lib/i18n';
 import { COLLISION_LABEL } from './Archives';
@@ -38,7 +47,7 @@ import { FileSelectionFields } from './Torrents';
  * Mirrors settings.CategoryID to preview a key and find duplicates; the server
  * alone decides the stored key.
  */
-const LETTER_OR_DIGIT = /[\p{L}\p{N}]/u;
+const LETTER_OR_DIGIT = /[\p{L}\p{Nd}]/u;
 
 /** The Go side cuts on a rune boundary at 64 bytes, so this counts bytes. */
 const CATEGORY_ID_MAX_BYTES = 64;
@@ -62,11 +71,13 @@ function categoryID(raw: string): string {
   // A run of non-alphanumerics becomes one dash, and only after something was
   // kept, so no leading or trailing dash appears.
   let pending = false;
-  for (const ch of raw.trim().toLowerCase()) {
+  for (const ch of raw.trim()) {
     if (LETTER_OR_DIGIT.test(ch)) {
       if (pending && out !== '') out += '-';
       pending = false;
-      out += ch;
+      // unicode.ToLower maps one rune to one rune, where toLowerCase turns
+      // 'İ' into 'i' and a combining dot.
+      out += [...ch.toLowerCase()][0];
     } else {
       pending = true;
     }
@@ -281,17 +292,11 @@ export function CategoriesCard({ hue }: { hue: number }) {
       </SectionTitle>
 
       {/* Shown at the ceiling, where the disabled Add would read as a fault. */}
-      {full && <p className="text-xs text-carbon-textMuted">{t('settings.categories.full', { max })}</p>}
+      {full && <p className="text-xs text-stone-textMuted">{t('settings.categories.full', { max })}</p>}
       {listRefused && <FieldError>{listRefused}</FieldError>}
 
       {cats.length === 0 && !pending ? (
-        // Inside the card rather than an EmptyState, which would hide Add.
-        <p className="py-6 text-center text-sm text-carbon-textSub">
-          {t('settings.categories.empty')}
-          <span className="mt-1 block text-meta text-carbon-textMuted">
-            {t('settings.categories.emptyHint')}
-          </span>
-        </p>
+        <EmptyState art="rules" nested title={t('settings.categories.empty')} />
       ) : (
         <ul data-new="row-window" className="flex flex-col">
           {cats.map((cat, i) => (
@@ -452,7 +457,7 @@ function CategoryRow({
   };
 
   return (
-    <li className={last ? '' : 'border-b border-carbon-border/60'}>
+    <li className={last ? '' : 'border-b border-stone-border/60'}>
       {/* The actions wrap onto a line of their own where the card is too
           narrow for them beside the summary. */}
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 py-2.5">
@@ -462,13 +467,13 @@ function CategoryRow({
           aria-haspopup="dialog"
           className="flex min-w-0 flex-1 basis-48 items-center gap-3 text-start"
         >
-          <span className="glim-num w-5 shrink-0 text-xs text-carbon-textMuted">{index + 1}</span>
+          <span className="glim-num w-5 shrink-0 text-xs text-stone-textMuted">{index + 1}</span>
           <span className="min-w-0 flex-1">
-            <span className="block truncate text-sm text-carbon-text">
+            <span className="block truncate text-sm text-stone-text">
               {/* A new row stands under the muted name placeholder. */}
-              {title || <span className="text-carbon-textMuted">{t('settings.categories.name')}</span>}
+              {title || <span className="text-stone-textMuted">{t('settings.categories.name')}</span>}
             </span>
-            <span className="block truncate text-meta text-carbon-textMuted">
+            <span className="block truncate text-meta text-stone-textMuted">
               {summarise(t, cat, priorities)}
             </span>
           </span>
@@ -560,7 +565,7 @@ function CategoryRow({
 
           {/* The server's ladder plus "no opinion"; ValidateCategories refuses
               anything outside -3..3. */}
-          <SettingRow label={t('props.priority')} hint={t('settings.categories.priorityHint')}>
+          <SettingRow fit label={t('props.priority')} hint={t('settings.categories.priorityHint')}>
             <Tabs
               variant="well"
               size="sm"
@@ -643,10 +648,10 @@ function CategoryRow({
             label={t('settings.categories.speedLimit')}
             hint={t('settings.categories.speedLimitHint')}
           >
-            <UnitNumberInput
+            <RateInput
               value={cat.speedLimit ?? 0}
-              units={RATE_UNITS}
               onValue={(speedLimit) => onChange({ ...cat, speedLimit })}
+              label={t('settings.categories.speedLimit')}
             />
           </SettingRow>
 
@@ -659,7 +664,7 @@ function CategoryRow({
           >
             {hooks.length === 0 && !cat.notify ? (
               // A sentence instead of an empty select.
-              <span className="text-xs text-carbon-textSub">{t('settings.categories.notifyEmpty')}</span>
+              <span className="text-xs text-stone-textSub">{t('settings.categories.notifyEmpty')}</span>
             ) : (
               <NotifySelect
                 value={cat.notify ?? ''}

@@ -2,7 +2,8 @@
 // its own. The pictures of the routes out and of the ways into the collector
 // share the arrangement, the labels and the packet that walks a line.
 import type { ReactNode } from 'react';
-import { FILL, keyed, trip } from './scene';
+import { Lit } from './art';
+import { keyed, trip } from './scene';
 import { Answer, loopOf } from './station';
 
 export type SpokeShape = 'wide' | 'narrow';
@@ -88,7 +89,7 @@ export function HubLabel({ at, children }: { at: { x: number; y: number; width: 
   return (
     <foreignObject {...at}>
       <div className="flex h-full justify-center">
-        <span className="max-w-full truncate rounded-[var(--radius-control)] bg-carbon-surface px-1 text-meta font-semibold leading-[18px] text-carbon-textSub">
+        <span className="max-w-full truncate rounded-[var(--radius-control)] bg-stone-surface px-1 text-meta font-semibold leading-[18px] text-stone-textSub">
           {children}
         </span>
       </div>
@@ -123,11 +124,11 @@ export function SpokeLabel({
       >
         <b
           dir={ltr ? 'ltr' : 'auto'}
-          className={`truncate text-[13px] font-semibold ${faint ? 'text-carbon-textMuted' : 'text-carbon-text'}`}
+          className={`truncate text-[13px] font-semibold ${faint ? 'text-stone-textMuted' : 'text-stone-text'}`}
         >
           {name}
         </b>
-        <span dir="auto" className="truncate text-meta text-carbon-textMuted">
+        <span dir="auto" className="truncate text-meta text-stone-textMuted">
           {sub}
         </span>
       </div>
@@ -154,10 +155,11 @@ export function Stream({ from, to, lead }: { from: [number, number]; to: [number
       <g transform={`translate(${round(to[0])} ${round(to[1])})`}>
         <Answer radius={4} at={arrive} loop={loop} />
       </g>
-      <circle r="4" fill={FILL} opacity="0">
+      <g opacity="0">
         <animateMotion {...walk.motion} calcMode="linear" {...loop.smil} />
         <animate attributeName="opacity" {...keyed([[0, 0], [leave - step, 0], [leave, 1], [arrive, 1], [arrive + step, 0], [1, 0]])} {...loop.smil} />
-      </circle>
+        <Lit tone="accent" shape={{ cx: 0, cy: 0, r: 4.5 }} />
+      </g>
     </g>
   );
 }

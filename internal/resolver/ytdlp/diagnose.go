@@ -92,6 +92,19 @@ func NeedsSignIn(r core.Reason) bool {
 	return r == core.ReasonBotCheck || r == core.ReasonMembersOnly || r == core.ReasonSignInRequired
 }
 
+// heldByCloudflare reports whether msg is the generic extractor turned away by
+// Cloudflare's bot check while yt-dlp could impersonate a browser, which is
+// what yt-dlp itself advises for it.
+func heldByCloudflare(msg string) bool {
+	low := strings.ToLower(msg)
+	return strings.Contains(low, "cloudflare anti-bot challenge") && !strings.Contains(low, "yt-dlp#impersonation")
+}
+
+// asBrowser has the generic extractor fetch the page with a browser's TLS and
+// headers. yt-dlp leaves it off unless asked, because it trips up other sites
+// (yt-dlp/yt-dlp#11335).
+var asBrowser = []string{"--extractor-args", "generic:impersonate"}
+
 // Diagnose names the cause of a failed yt-dlp run from its whole stderr, or
 // returns core.ReasonUnknown. It reads the whole buffer because which line
 // comes last depends on which post-processors ran.

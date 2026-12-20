@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Button, Card, EmptyState, Modal, SectionTitle } from '../../components/ui';
-import { IconClose, IconKeyboard, IconPencil, IconRefresh } from '../../lib/icons';
+import { IconClose, IconPencil, IconRefresh } from '../../lib/icons';
 import { useT, type TranslationKey } from '../../lib/i18n';
 import { en } from '../../lib/locales/en';
 import { allCommands } from '../../lib/commands/allCommands';
-import { formatShortcut } from '../../lib/commands/shortcuts';
+import { formatShortcut, keyToken } from '../../lib/commands/shortcuts';
 import { effectiveShortcut, findConflict, useShortcutOverrides, type ShortcutOverrides } from '../../lib/commands/overrides';
 import type { Command } from '../../lib/commands/types';
 import { ListKeysCard } from './shortcuts/ListKeys';
@@ -68,7 +68,7 @@ export function Shortcuts() {
   return (
     <div className="flex flex-col gap-10">
       {groups.length === 0 && (
-        <EmptyState icon={<IconKeyboard width={28} height={28} />} title={t('settings.shortcuts.empty')} />
+        <EmptyState art="keyboard" title={t('settings.shortcuts.empty')} />
       )}
 
       {groups.map(([group, cmds], i) => (
@@ -99,7 +99,7 @@ export function Shortcuts() {
                 {groupLabel(t, group)}
               </SectionTitle>
             </div>
-            <div className="flex flex-col divide-y divide-carbon-border/60">
+            <div className="flex flex-col divide-y divide-stone-border/60">
               {cmds.map((cmd) => (
                 <ShortcutRow
                   key={cmd.id}
@@ -149,7 +149,7 @@ export function Shortcuts() {
             </>
           }
         >
-          <p className="text-sm text-carbon-text">{t('settings.shortcuts.resetAllConfirmBody')}</p>
+          <p className="text-sm text-stone-text">{t('settings.shortcuts.resetAllConfirmBody')}</p>
         </Modal>
       )}
     </div>
@@ -180,11 +180,11 @@ function ShortcutRow({
     // the keys and the buttons move under it and keep the row's end.
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-4 py-2.5">
       <span className="flex min-w-[min(100%,11rem)] flex-1 items-center gap-3">
-        {Icon && <Icon className="h-4 w-4 shrink-0 text-carbon-textMuted" />}
-        <span className="min-w-0 text-sm text-carbon-text">{t(cmd.labelKey)}</span>
+        {Icon && <Icon className="h-4 w-4 shrink-0 text-stone-textMuted" />}
+        <span className="min-w-0 text-sm text-stone-text">{t(cmd.labelKey)}</span>
       </span>
       <span className="ms-auto flex items-center gap-3">
-        <kbd className="glim-num shrink-0 rounded-[var(--radius-control)] bg-carbon-surface2 px-2 py-1 text-meta font-medium text-carbon-textSub">
+        <kbd className="glim-num shrink-0 rounded-[var(--radius-control)] bg-stone-surface2 px-2 py-1 text-meta font-medium text-stone-textSub">
           {bound ? formatShortcut(bound, t) : ''}
         </kbd>
         {/* Reset, then Change, which moves the row on. JSX order, so the pair
@@ -213,8 +213,7 @@ function comboFromKeydown(e: KeyboardEvent): string | null {
   if (e.ctrlKey || e.metaKey) parts.push('mod');
   if (e.altKey) parts.push('alt');
   if (e.shiftKey) parts.push('shift');
-  const key = e.key.toLowerCase();
-  parts.push(key === ' ' ? 'space' : key);
+  parts.push(keyToken(e.key));
   return parts.join('+');
 }
 
@@ -272,7 +271,7 @@ function CaptureModal({
         </>
       }
     >
-      <p className="text-sm text-carbon-textSub">{t('settings.shortcuts.captureHint')}</p>
+      <p className="text-sm text-stone-textSub">{t('settings.shortcuts.captureHint')}</p>
       {error && <p className="text-sm text-statusFail">{error}</p>}
     </Modal>
   );

@@ -82,7 +82,7 @@ func relayCallOnce(t *testing.T, relayURL string, secret []byte, id, target stri
 	}
 	write(relay.TypeHello, relay.Hello{Key: federation.Domain.GroupKey(secret), Announce: relay.Announce{InstanceID: id, Sealed: sealedID}})
 	requestID := hex.EncodeToString([]byte(time.Now().Format(time.RFC3339Nano)))
-	sealed, err := relay.SealCall(frameKey, requestID, target, signedFor(key, requestID, target, call))
+	sealed, err := relay.SealCall(frameKey, nil, requestID, target, signedFor(key, requestID, target, call))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -106,7 +106,7 @@ func relayCallOnce(t *testing.T, relayURL string, secret []byte, id, target stri
 		if resp.Error != "" {
 			t.Fatalf("the relay answered for %s: %s", target, resp.Error)
 		}
-		res, err := relay.OpenResult(frameKey, requestID, resp.Sealed)
+		res, err := relay.OpenResult(frameKey, nil, requestID, resp.Sealed)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -124,8 +124,8 @@ func waitForMember(t *testing.T, a *app.App, id string) {
 	t.Helper()
 	deadline := time.Now().Add(10 * time.Second)
 	for time.Now().Before(deadline) {
-		for _, m := range a.Federation.List() {
-			if m.RelayID == id {
+		for _, m := range a.Federation.GroupMembers() {
+			if m.ID == id && m.Online() {
 				return
 			}
 		}

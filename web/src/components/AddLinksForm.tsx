@@ -16,22 +16,24 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties } from 're
 import { hueVars } from '../lib/appearance';
 import {
   addLinksWithOptions,
+  type LinkReport,
   priorityChoices,
   type PriorityChoice,
-  type Task,
 } from '../lib/api';
 import { useT, type TranslationKey } from '../lib/i18n';
 import { useToast } from '../lib/toast';
+import { stagedReport } from '../lib/intake';
 import { useUIState } from '../lib/uistate';
 import { useCategories } from '../lib/useCategories';
 import { Dropdown } from './Dropdown';
 import { PathInput } from './FolderPicker';
 import { AnchoredPanel } from './AnchoredPanel';
 import { LinkIntakeButtons } from './LinkIntakeButtons';
+import { IndexerSearchDialog, useIndexerNames } from './IndexerSearch';
 import { Tabs } from './Tabs';
 import { Button, Field, IconBadge, SectionTitle, TextArea, TextInput, ToggleRow } from './ui';
 import { SettingRow } from '../pages/settings/controls';
-import { IconAdd, IconCollector, IconFolder, IconGear } from '../lib/icons';
+import { IconAdd, IconCollector, IconFolder, IconGear, IconGlobe } from '../lib/icons';
 
 // The same number JD keeps.
 const DESTINATION_HISTORY_MAX = 25;
@@ -67,36 +69,13 @@ function pushRecent(list: string[], value: string): string[] {
   return next.slice(0, DESTINATION_HISTORY_MAX);
 }
 
-/**
- * useStagedReport says what became of a batch the form sent, for onStaged:
- * how many links were staged, how many the link filter rejected and how many
- * were known already.
- */
-export function useStagedReport(): (created: Task[], submittedCount: number) => void {
+/** useStagedReport toasts stagedReport for a batch the form sent, for onStaged. */
+export function useStagedReport(): (report: LinkReport, submittedCount: number) => void {
   const { t } = useT();
   const { toast } = useToast();
-  return (created, submittedCount) => {
-    if (!created.length) {
-      toast(t('collector.toastNone'), 'fail');
-      return;
-    }
-    // A held link comes back in `created` but was not staged.
-    const heldNow = created.filter((x) => x.skipped).length;
-    const staged = created.length - heldNow;
-    const skipped = Math.max(0, submittedCount - created.length);
-    if (heldNow) {
-      toast(
-        staged
-          ? t('collector.filtered.toastHeldBack', { n: staged, held: heldNow })
-          : t('collector.filtered.toastAllHeldBack', { held: heldNow }),
-        staged ? 'ok' : 'info',
-      );
-      return;
-    }
-    toast(
-      skipped ? t('collector.toastSkipped', { n: staged, skipped }) : t('collector.toastStaged', { n: staged }),
-      'ok',
-    );
+  return (report, submittedCount) => {
+    const { text, tone } = stagedReport(t, report.tasks, submittedCount, report.opening.length);
+    toast(text, tone);
   };
 }
 
@@ -112,7 +91,7 @@ export function AddLinksForm({
   onPkgChange: (v: string) => void;
   /** `created` is what the server staged; `submittedCount` is how many distinct
    *  URL lines the box held, for the "already known" toast. */
-  onStaged: (created: Task[], submittedCount: number) => void;
+  onStaged: (report: LinkReport, submittedCount: number) => void;
   /** Opens FileDrop's file picker. */
   onChooseFile: () => void;
   /** Hands dropped files to FileDrop, since this box is the only drop target. */
@@ -131,6 +110,8 @@ export function AddLinksForm({
   const [shake, setShake] = useState(0);
 
   const [optionsOpen, setOptionsOpen] = useState(false);
+  const [searching, setSearching] = useState(false);
+  const indexers = useIndexerNames();
   const closeOptions = useCallback(() => setOptionsOpen(false), []);
   const optionsAnchor = useRef<HTMLSpanElement>(null);
   const [recent, setRecent] = useUIState<string[]>(DESTINATION_HISTORY_KEY, []);
@@ -158,7 +139,7 @@ export function AddLinksForm({
 
     setBusy(true);
     try {
-      const created = await addLinksWithOptions(links, {
+      const report = await addLinksWithOptions(links, {
         package: pkg,
         dir: dir.trim() || undefined,
         password: password.trim() || undefined,
@@ -176,7 +157,7 @@ export function AddLinksForm({
       setPassword('');
       setDownloadPassword('');
       if (dir.trim()) setRecent(pushRecent(recent, dir.trim()));
-      onStaged(created, submittedCount);
+      onStaged(report, submittedCount);
     } catch (e) {
       toast(t('list.failed', { error: e instanceof Error ? e.message : String(e) }), 'fail', 'action-failed');
       setShake((n) => n + 1);
@@ -207,7 +188,7 @@ export function AddLinksForm({
       onDragLeave={() => setDragOver(false)}
       onDrop={onDrop}
       className={`relative rounded-[var(--radius-control)] m-3 flex-1 transition-colors ${
-        dragOver ? 'bg-accentSoft shadow-[0_0_0_var(--focus-ring-width)_var(--focus-ring)]' : 'bg-carbon-surface2'
+        dragOver ? 'bg-accentSoft shadow-[0_0_0_var(--focus-ring-width)_var(--focus-ring)]' : 'bg-stone-surface2'
       }`}
     >
       <textarea
@@ -219,7 +200,7 @@ export function AddLinksForm({
         onKeyDown={(e) => {
           if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') void onAdd();
         }}
-        className="h-full min-h-[6rem] w-full resize-y rounded-[var(--radius-control)] bg-transparent px-4 py-3 text-sm text-carbon-text outline-none"
+        className="h-full min-h-[6rem] w-full resize-y rounded-[var(--radius-control)] bg-transparent px-4 py-3 text-sm text-stone-text outline-none"
       />
       {dragOver && (
         <div className="pointer-events-none absolute inset-0 grid place-items-center rounded-[var(--radius-control)]">
@@ -272,6 +253,17 @@ export function AddLinksForm({
       </span>
       <LinkIntakeButtons hue={1} />
       <div className="ms-auto flex flex-wrap items-center justify-end gap-3">
+        {indexers.length > 0 && (
+          <IconBadge
+            labelled
+            icon={<IconGlobe width={16} height={16} />}
+            hue={2}
+            title={t('indexerSearch.open')}
+            aria-label={t('indexerSearch.open')}
+            aria-haspopup="dialog"
+            onClick={() => setSearching(true)}
+          />
+        )}
         <IconBadge
           labelled
           icon={<IconFolder width={16} height={16} />}
@@ -309,7 +301,7 @@ export function AddLinksForm({
       </SettingRow>
       {recent.length > 0 && (
         <div className="flex flex-col gap-1.5">
-          <span className="glim-eyebrow text-carbon-textSub">{t('collector.destinationRecent')}</span>
+          <span className="glim-eyebrow text-stone-textSub">{t('collector.destinationRecent')}</span>
           <div dir="ltr" className="flex flex-wrap gap-1.5">
             {recent.map((d) => (
               <Button
@@ -341,18 +333,20 @@ export function AddLinksForm({
         </SettingRow>
       )}
 
-      <SettingRow label={t('props.priority')} hint={t('props.priorityHint')}>
-        <Tabs
-          variant="well"
-          size="sm"
-          inline
-          hug
-          label={t('props.priority')}
-          active={priority}
-          onSelect={setPriority}
-          items={priorities.map((p) => ({ id: p.id, label: p.label }))}
-        />
-      </SettingRow>
+      <div data-new="batch-priority-inherit">
+        <SettingRow fit label={t('props.priority')} hint={t('props.priorityHint')}>
+          <Tabs
+            variant="well"
+            size="sm"
+            inline
+            hug
+            label={t('props.priority')}
+            active={priority ?? 'inherit'}
+            onSelect={(id) => setPriority(id === 'inherit' ? null : id)}
+            items={[{ id: 'inherit', label: t('props.inherit') }, ...priorities]}
+          />
+        </SettingRow>
+      </div>
 
       <SettingRow label={t('props.autoExtract')} hint={t('props.autoExtractHint')}>
         <Tabs
@@ -371,10 +365,6 @@ export function AddLinksForm({
         />
       </SettingRow>
 
-      <Field label={t('props.comment')} hint={t('props.commentHint')}>
-        <TextArea rows={2} value={comment} onChange={(e) => setComment(e.target.value)} />
-      </Field>
-
       <SettingRow control="long" label={t('task.password')} hint={t('collector.archivePasswordHint')}>
         <TextInput value={password} onChange={(e) => setPassword(e.target.value)} />
       </SettingRow>
@@ -388,6 +378,10 @@ export function AddLinksForm({
         label={t('collector.overrule')}
         hint={t('collector.overruleHint')}
       />
+
+      <Field label={t('props.comment')} hint={t('props.commentHint')}>
+        <TextArea rows={2} value={comment} onChange={(e) => setComment(e.target.value)} />
+      </Field>
     </>
   );
 
@@ -416,6 +410,7 @@ export function AddLinksForm({
       </div>
 
       {optionsWindow}
+      {searching && <IndexerSearchDialog pkg={pkg} hue={2} onClose={() => setSearching(false)} />}
     </div>
   );
 }

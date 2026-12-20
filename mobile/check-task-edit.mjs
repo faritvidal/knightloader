@@ -66,7 +66,9 @@ const view = {
   '../api/taskEdit': api,
   '../i18n/I18nContext': { useT: () => ({ t }) },
   '../theme/AppearanceContext': { useAppearance: () => ({ c: {}, corners: {} }) },
+  '../theme/layout': { useScreenTop: () => 56 },
   '../theme/MotionContext': { useMotion: () => ({ motion: 'off' }) },
+  '../theme/light': { selection: () => ({ fill: {}, ink: '' }) },
   '../theme/tokens': { TYPE: {} },
 };
 const edit = compile(join(here, 'src', 'components', 'TaskEdit.tsx'), {
@@ -246,6 +248,7 @@ const add = compile(join(here, 'src', 'screens', 'AddDownloadScreen.tsx'), {
   '../components/IconBadge': { Cross: 'Cross', Plus: 'Plus' },
   '../components/TaskEdit': edit,
   '../components/AddFileSection': { AddFileSection: 'AddFileSection' },
+  '../components/IndexerSearchSection': { IndexerSearchSection: 'IndexerSearchSection' },
   '../api/videoPick': { singleLink: () => null },
   '../components/VideoChoice': { VideoChoice: 'VideoChoice' },
   '../components/InfoTip': { InfoTip: 'InfoTip' },

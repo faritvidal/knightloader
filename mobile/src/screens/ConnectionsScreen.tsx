@@ -2,6 +2,7 @@ import { useCallback, useRef, useState, type ReactNode } from 'react';
 import { AppState, Image, StyleSheet, View, type StyleProp, type TextStyle } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { errorText, setQueueHalted } from '../api/client';
+import { desktopLocked } from '../api/refusal';
 import type { GroupApp } from '../api/groupApps';
 import { followGroups } from '../api/groupSync';
 import { awayFor, type AwayInstance, type BehindDevice } from '../api/away';
@@ -12,12 +13,13 @@ import { InfoTip } from '../components/InfoTip';
 import { listConnections, loadDefaultConnection, setActiveConnectionId } from '../storage/connections';
 import type { ServerConnection } from '../api/types';
 import { useAppearance } from '../theme/AppearanceContext';
-import { contentMax, useWide } from '../theme/layout';
+import { contentMax, useScreenTop, useWide } from '../theme/layout';
 import { TYPE } from '../theme/tokens';
 import { useT } from '../i18n/I18nContext';
-import IconBadge, { Connect, Gear, Plus, boxForInk } from '../components/IconBadge';
+import IconBadge, { Gear, Plus, Restore } from '../components/IconBadge';
+import { useSettingsBackup } from '../components/BackupCard';
 import SpeedGraph from '../components/SpeedGraph';
-import { CardButton, DefaultBadge, GlimButton, StatusBadge, ThisDeviceBadge } from '../components/glim';
+import { CardButton, DefaultBadge, EmptyState, GlimButton, StatusBadge, ThisDeviceBadge } from '../components/glim';
 import { aggregate, fetchInstanceStats, fmtBytes, fmtSpeed, type InstanceStats } from '../api/stats';
 import { Text } from '../components/Text';
 import { Arrive, MovingList } from '../components/Moving';
@@ -110,7 +112,7 @@ function rgb(hex: string): { r: number; g: number; b: number } | null {
   return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 };
 }
 
-type ConnStatus = 'checking' | 'online' | 'offline' | 'inactive';
+type ConnStatus = 'checking' | 'online' | 'offline' | 'inactive' | 'locked';
 
 // An extension dials the relay only while somebody uses it, so one that is not
 // live but approved is paired, not lost. A phone that is not live is away,
@@ -131,13 +133,13 @@ function behindKind(t: ReturnType<typeof useT>['t'], d: BehindDevice): string {
 
 /** The card of a phone, an extension or a device left behind. */
 function DeviceCard({ name, hue, badges, line }: { name: string; hue?: string; badges: ReactNode; line: string }) {
-  const { c, corners, rainbow } = useAppearance();
+  const { c, card, corners, rainbow } = useAppearance();
   return (
     <View
       style={[
         styles.row,
-        { backgroundColor: c.surface, ...corners.card },
-        hue && !rainbow.reactive ? { backgroundColor: blend(c.surface, hue, 0.16) } : null,
+        { backgroundColor: card.surface, ...corners.card },
+        hue && !rainbow.reactive ? { backgroundColor: blend(card.surface, hue, 0.16) } : null,
       ]}
     >
       <View style={styles.rowMark}>
@@ -180,18 +182,23 @@ export default function ConnectionsScreen({
   onActivate,
   onAddPress,
   onOpenSettings,
+  onRestored,
 }: {
   onActivate: (conn: ServerConnection) => void;
   onAddPress: () => void;
   onOpenSettings: () => void;
+  /** After a backup replaced the connections and the settings. */
+  onRestored: () => void;
 }) {
   const { t, lang } = useT();
-  const { c, accent, corners, hueAt, rainbow } = useAppearance();
+  const { c, card, accent, corners, hueAt, rainbow } = useAppearance();
+  const top = useScreenTop();
   const wide = useWide();
   const [connections, setConnections] = useState<ServerConnection[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [stats, setStats] = useState<Record<string, InstanceStats | null>>({});
   const [why, setWhy] = useState<Record<string, string>>({});
+  const [locked, setLocked] = useState<Record<string, boolean>>({});
   const [busy, setBusy] = useState(false);
   /** What the last start or stop did, when it did not work. Shown rather than
    *  swallowed: a control that reports nothing cannot be told apart from a
@@ -201,7 +208,7 @@ export default function ConnectionsScreen({
 
   const [defaultId, setDefaultId] = useState<string | null>(null);
   // The group's phones and browser extensions, listed by an instance, and
-  // this phone's own id among them.
+  // this phone's own ids among them, one for each group it is in.
   const [apps, setApps] = useState<GroupApp[]>([]);
   // The instances approved in the group that are not there now, such as a
   // desktop app that was closed.
@@ -209,7 +216,7 @@ export default function ConnectionsScreen({
   // The devices that did not follow the group into its fortress before the
   // old pairing closed.
   const [behind, setBehind] = useState<BehindDevice[]>([]);
-  const [selfId, setSelfId] = useState('');
+  const [selfIds, setSelfIds] = useState<string[]>([]);
 
   // The numbers behind every card and behind the summary above them. Polled
   // rather than streamed, since a socket per instance is a lot of machinery for
@@ -221,10 +228,11 @@ export default function ConnectionsScreen({
   // mounted under the stack, so instances paired or removed on another screen
   // would otherwise be missing here, or shown with a badge nobody updates.
   const load = useCallback(async () => {
-    const [list, standard, me] = await Promise.all([listConnections(), loadDefaultConnection(), memberOptions()]);
+    const [list, standard] = await Promise.all([listConnections(), loadDefaultConnection()]);
+    const mine = await Promise.all([...new Set(list.map((c) => c.relayKey))].map((key) => memberOptions(key)));
     setConnections(list);
     setDefaultId(standard?.id ?? null);
-    setSelfId(me.selfId);
+    setSelfIds(mine.map((m) => m.selfId));
     setLoaded(true);
     const figures = async (conns: ServerConnection[]) => {
       const results = await Promise.all(conns.map((conn) => fetchInstanceStats(conn)));
@@ -233,12 +241,15 @@ export default function ConnectionsScreen({
         // The reason, kept rather than dropped: see stats.ts. A swallowed
         // failure leaves a button that refuses looking like a button that
         // does nothing.
-        return r.ok ? { conn, stats: r.stats, why: '' } : { conn, stats: null, why: errorText(t, r.error) };
+        return r.ok
+          ? { conn, stats: r.stats, why: '', locked: false }
+          : { conn, stats: null, why: errorText(t, r.error), locked: desktopLocked(r.error) };
       });
     };
     const show = (rows: Awaited<ReturnType<typeof figures>>) => {
       setStats((was) => ({ ...was, ...Object.fromEntries(rows.map((r) => [r.conn.id, r.stats])) }));
       setWhy((was) => ({ ...was, ...Object.fromEntries(rows.map((r) => [r.conn.id, r.why])) }));
+      setLocked((was) => ({ ...was, ...Object.fromEntries(rows.map((r) => [r.conn.id, r.locked])) }));
     };
     const rows = await figures(list);
     show(rows);
@@ -276,6 +287,11 @@ export default function ConnectionsScreen({
       }
     });
   }, [load]);
+
+  const backup = useSettingsBackup(() => {
+    refresh();
+    onRestored();
+  });
 
   // Only while the screen is in front, and at once when it comes back: from
   // another screen, from the background, or when a relay connects or sees an
@@ -337,7 +353,7 @@ export default function ConnectionsScreen({
 
   return (
     <View style={[styles.container, { backgroundColor: c.bg }]}>
-      <View style={styles.topBar}>
+      <View style={[styles.topBar, { paddingTop: top }]}>
         <View style={styles.brand}>
           <Image source={MARK} style={styles.mark} resizeMode="contain" />
           <Text style={[styles.title, { color: c.text }]}>KnightLoader</Text>
@@ -353,6 +369,7 @@ export default function ConnectionsScreen({
       </View>
 
       <MovingList
+        keyboardShouldPersistTaps="handled"
         data={connections}
         /* The rows read `stats` and `why`, two pieces of state the
            list knows nothing about, while `connections` is set once and never
@@ -363,7 +380,7 @@ export default function ConnectionsScreen({
            takes from hueAt and the rainbow is such state: without them a
            palette change, or disco's walk, leaves the rows in their old
            colours. */
-        extraData={[stats, why, away, behind, hueAt, rainbow.reactive, defaultId]}
+        extraData={[stats, why, locked, away, behind, hueAt, rainbow.reactive, defaultId]}
         // The group's phones and extensions under the instances, in the same
         // cards. They are not pressable: there is nothing to open on a phone,
         // and taking one out of the group is done on an instance.
@@ -386,7 +403,7 @@ export default function ConnectionsScreen({
                             line={facts.join(' · ')}
                             badges={
                               <>
-                                {a.id === selfId && <ThisDeviceBadge />}
+                                {selfIds.includes(a.id) && <ThisDeviceBadge />}
                                 <StatusBadge status={status} />
                                 {status === 'paired' && <InfoTip text={t('devices.pairedHint')} />}
                               </>
@@ -441,11 +458,13 @@ export default function ConnectionsScreen({
                   the top line and the graph sits under them inside the same
                   card, so the group's numbers and the group's curve are one
                   object rather than two saying the same thing. */}
-              <Arrive style={[styles.summary, { backgroundColor: c.surface, ...corners.card }]}>
+              <Arrive style={[styles.summary, { backgroundColor: card.surface, ...corners.card }]}>
                 <View style={styles.summaryTop}>
                   <View style={styles.summaryText}>
                     <Text style={[styles.summaryTitle, { color: c.text }]}>{t('overview.title')}</Text>
-                    <FiguresLine style={[styles.summaryLine, { color: c.textMuted }]} speed={gesamt.speed}>
+                    {/* The graph below carries the speed, so the figures may
+                        take a second line and never lose a word. */}
+                    <Text style={[styles.summaryLine, { color: c.textMuted }]} numberOfLines={2}>
                       {[
                         t('overview.connected', { n: gesamt.online, total: gesamt.total }),
                         gesamt.files === 1 ? t('instance.filesOne') : t('instance.files', { n: gesamt.files }),
@@ -453,7 +472,7 @@ export default function ConnectionsScreen({
                       ]
                         .filter(Boolean)
                         .join(' · ')}
-                    </FiguresLine>
+                    </Text>
                   </View>
                   {/* Only offered when at least one instance answered: a start
                       button over a group that is entirely unreachable promises
@@ -530,7 +549,15 @@ export default function ConnectionsScreen({
           // back reads Connected with its next answer and the badge never
           // contradicts the line under it.
           const s: ConnStatus =
-            st === undefined ? 'checking' : gone || left ? 'inactive' : st === null ? 'offline' : 'online';
+            st === undefined
+              ? 'checking'
+              : gone || left
+                ? 'inactive'
+                : st === null
+                  ? locked[item.id]
+                    ? 'locked'
+                    : 'offline'
+                  : 'online';
           /* This list is a set of equal members, so each card owns a position
              in the palette - the thing that turns "rainbow mode" from one
              wired list into a property of the app. It is also the longest list
@@ -557,9 +584,9 @@ export default function ConnectionsScreen({
               <CardButton
                 style={[
                   styles.row,
-                  { backgroundColor: c.surface, ...corners.card },
+                  { backgroundColor: card.surface, ...corners.card },
                   hue && (!rainbow.reactive || laeuft)
-                    ? { backgroundColor: blend(c.surface, hue, laeuft ? 0.22 : 0.16) }
+                    ? { backgroundColor: blend(card.surface, hue, laeuft ? 0.22 : 0.16) }
                     : null,
                 ]}
                 onPress={() => activate(item)}
@@ -621,28 +648,33 @@ export default function ConnectionsScreen({
             </Arrive>
           );
         }}
-        /* The shared empty state: a card, a muted glyph at reduced opacity, a
-           muted line, the one action. Without the card the screen a fresh
-           install shows is text floating on the page ground, while every other
-           surface in the app is built out of cards.
-
-           The glyph's size is the role's own number, 26 points of ink as an
-           empty state takes in the web UI, converted through boxForInk because
-           a drawn glyph fills less than the box it is handed. */
+        /* What a fresh install shows, with the one way on from it. */
         ListEmptyComponent={
           loaded ? (
-            <Arrive style={[styles.empty, { backgroundColor: c.surface, ...corners.card }]}>
-              <View style={styles.emptyIcon}>
-                <Connect color={c.textMuted} size={boxForInk(26)} />
-              </View>
-              <Text style={[styles.emptyText, { color: c.textMuted }]}>{t('connections.empty')}</Text>
-              <GlimButton
-                hue={0}
-                label={t('connections.emptyButton')}
-                icon={(ink) => <Plus color={ink} />}
-                onPress={onAddPress}
-              />
-            </Arrive>
+            <EmptyState
+              art="server"
+              title={t('connections.empty')}
+              hint={backup.said || t('welcome.before')}
+              style={styles.empty}
+              foot={
+                <>
+                <GlimButton
+                  tone="quiet"
+                  label={t('welcome.restore')}
+                  icon={(ink) => <Restore color={ink} />}
+                  busy={backup.busy}
+                  onPress={backup.restore}
+                />
+                <GlimButton
+                  hue={0}
+                  label={t('connections.emptyButton')}
+                  icon={(ink) => <Plus color={ink} />}
+                  onPress={onAddPress}
+                />
+                {backup.dialogs}
+                </>
+              }
+            />
           ) : undefined
         }
       />
@@ -665,7 +697,6 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     padding: 16,
-    paddingTop: 56,
   },
   // The list's header block. No width, cap or horizontal margin: it lives
   // inside the list's own content container, which carries all three, and a
@@ -711,7 +742,7 @@ const styles = StyleSheet.create({
   // under it because this top bar also holds the badges. A wordmark stands
   // outside the type scale, and 20 is the size the web interface's rail gives
   // the same name.
-  title: { fontSize: 20, fontWeight: '700', letterSpacing: -0.5 },
+  title: { fontSize: 20, fontWeight: '600', letterSpacing: -0.5 },
   badgeRow: { flexDirection: 'row', gap: 10 },
   list: { ...capped, paddingHorizontal: 16, paddingBottom: 32, gap: 8 },
   // The cell is what two cards on a tablet's line share. The card fills it, so
@@ -727,7 +758,7 @@ const styles = StyleSheet.create({
   },
   columns: { gap: 8 },
   devices: { marginTop: 16 },
-  devicesTitle: { fontSize: TYPE.meta, fontWeight: '600', textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 8 },
+  devicesTitle: { fontSize: TYPE.section, fontWeight: '600', marginBottom: 8 },
   devicesHead: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 8 },
   devicesHeadTitle: { marginBottom: 0 },
   deviceColumn: { gap: 8 },
@@ -754,9 +785,5 @@ const styles = StyleSheet.create({
   figures: { flexDirection: 'row' },
   figuresRest: { flexShrink: 1 },
   figuresSpeed: { flexShrink: 0 },
-  // The empty state's own card. The padding is the card's; the ground and the
-  // radius are applied at the call site from the resolved tokens.
-  empty: { alignItems: 'center', marginTop: 48, gap: 14, paddingVertical: 28, paddingHorizontal: 24 },
-  emptyIcon: { opacity: 0.5 },
-  emptyText: { fontSize: TYPE.body, textAlign: 'center' },
+  empty: { marginTop: 48 },
 });

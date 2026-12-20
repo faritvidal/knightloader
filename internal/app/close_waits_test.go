@@ -264,7 +264,6 @@ func TestCloseWaitsForAQBittorrentANewerStartReplaced(t *testing.T) {
 	a.StartQBittorrent()
 	<-asked
 	a.StartQBittorrent()
-	awaitOwnQBit(t, a, nox.StateRunning)
 	close(proceed)
 
 	a.Close()

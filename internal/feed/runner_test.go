@@ -367,6 +367,35 @@ func TestAServerErrorIsNotAnEmptyFeed(t *testing.T) {
 	}
 }
 
+// A web page saved as a subscription would otherwise poll as a feed that
+// never has anything new.
+func TestAWebPageIsNotAnEmptyFeed(t *testing.T) {
+	page, err := os.ReadFile("testdata/blog-page.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		_, _ = w.Write(page)
+	}))
+	t.Cleanup(srv.Close)
+	st := newState()
+	rec := &sink{}
+	r, err := New(Options{Subscriptions: []Subscription{{URL: srv.URL}}, OnJob: rec.add, State: st, HTTP: srv.Client()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = r.Close() })
+
+	pollAll(r)
+	if _, known, _ := st.Seen(srv.URL); known {
+		t.Fatal("a web page was written down as a polled feed")
+	}
+	if _, err := fetch(context.Background(), srv.Client(), srv.URL); !errors.Is(err, errNotAFeed) {
+		t.Errorf("fetch = %v, want the page refused as not a feed", err)
+	}
+}
+
 func TestAnUnreadableMemoryStopsThePollRatherThanEmptyingIt(t *testing.T) {
 	srv := newServer(t, item(1, "Folge 1"))
 	r, rec := build(t, srv, brokenState{}, Subscription{})

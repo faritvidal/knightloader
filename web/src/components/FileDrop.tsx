@@ -38,6 +38,7 @@ function ContainerHandedProgress({
   file,
   expiresIn,
   startedAt,
+  landedBefore,
   landedAt,
   onExpire,
 }: {
@@ -45,6 +46,8 @@ function ContainerHandedProgress({
   expiresIn: number;
   /** Stamped when the handover response arrived; the server keeps no start. */
   startedAt: number;
+  /** landedAt as it stood when the upload went out. */
+  landedBefore: number;
   /** When a container link last landed in the collector, in epoch ms, or 0. */
   landedAt: number;
   onExpire: () => void;
@@ -55,7 +58,9 @@ function ContainerHandedProgress({
     return () => clearInterval(id);
   }, []);
   const elapsed = Math.max(0, Math.round((now - startedAt) / 1000));
-  const landed = landedAt > startedAt;
+  // Both are the server's createdAt, so a browser clock that runs off cannot
+  // end the bar early or keep it running.
+  const landed = landedAt > landedBefore;
   useEffect(() => {
     if (landed || elapsed >= expiresIn) onExpire();
   }, [landed, elapsed, expiresIn, onExpire]);
@@ -63,10 +68,10 @@ function ContainerHandedProgress({
     <div className="flex flex-col gap-1.5">
       {/* The bar gets its own full-width line. */}
       <div className="flex items-baseline gap-2">
-        <Tip dir="ltr" tip={file} className="min-w-0 flex-1 truncate text-xs text-carbon-textSub">
+        <Tip dir="ltr" tip={file} className="min-w-0 flex-1 truncate text-xs text-stone-textSub">
           {file}
         </Tip>
-        <span className="glim-num shrink-0 text-meta text-carbon-textMuted">{fmtElapsed(elapsed)}</span>
+        <span className="glim-num shrink-0 text-meta text-stone-textMuted">{fmtElapsed(elapsed)}</span>
       </div>
       <ProgressBar active percent={0} indeterminate />
     </div>
@@ -107,7 +112,7 @@ const isNZB = (name: string) => name.toLowerCase().endsWith('.nzb');
 // Structured, so the sentence follows a language change after the upload.
 type Outcome =
   | { file: string; kind: 'container-staged'; links: number; created: number; pkg: string }
-  | { file: string; kind: 'container-handed'; expiresIn: number; startedAt: number }
+  | { file: string; kind: 'container-handed'; expiresIn: number; startedAt: number; landedBefore: number }
   | { file: string; kind: 'nzb-sent'; service: string; own: boolean }
   | { file: string; kind: 'torrent-staged'; task: Task }
   | { file: string; kind: 'torrent-held'; task: Task }
@@ -122,13 +127,13 @@ function Result({ o, landedAt, onExpire }: { o: Outcome; landedAt: number; onExp
   }
   if (o.kind === 'nzb-sent') {
     return (
-      <p className="text-xs text-carbon-textSub">
+      <p className="text-xs text-stone-textSub">
         {o.own ? t('container.usenetOwn', { file: o.file }) : t('container.usenet', { file: o.file, service: o.service })}
       </p>
     );
   }
   if (o.kind === 'torrent-duplicate') {
-    return <p className="text-xs text-carbon-textSub">{t('torrent.duplicate', { file: o.file })}</p>;
+    return <p className="text-xs text-stone-textSub">{t('torrent.duplicate', { file: o.file })}</p>;
   }
   if (o.kind === 'torrent-held') {
     const reason = rejectionReason(t, o.task.skipCode, o.task.skipParams, o.task.skipReason);
@@ -148,6 +153,7 @@ function Result({ o, landedAt, onExpire }: { o: Outcome; landedAt: number; onExp
         file={o.file}
         expiresIn={o.expiresIn}
         startedAt={o.startedAt}
+        landedBefore={o.landedBefore}
         landedAt={landedAt}
         onExpire={onExpire}
       />
@@ -155,7 +161,7 @@ function Result({ o, landedAt, onExpire }: { o: Outcome; landedAt: number; onExp
   }
   // Every link was already in the list.
   if (o.created === 0) {
-    return <p className="text-xs text-carbon-textSub">{t('container.allKnown', { file: o.file, n: o.links })}</p>;
+    return <p className="text-xs text-stone-textSub">{t('container.allKnown', { file: o.file, n: o.links })}</p>;
   }
   const known = o.links - o.created;
   return (
@@ -190,11 +196,11 @@ function TorrentFileRow({
   onToggle: () => void;
 }) {
   return (
-    <label className="flex w-full cursor-pointer items-center gap-2 px-2.5 py-1.5 text-xs text-carbon-textSub transition-colors hover:bg-hover">
+    <label className="flex w-full cursor-pointer items-center gap-2 px-2.5 py-1.5 text-xs text-stone-textSub transition-colors hover:bg-hover">
       <Tip dir="ltr" tip={path} className="min-w-0 flex-1 truncate text-start">
         {path}
       </Tip>
-      <span className="glim-num shrink-0 text-carbon-textMuted">{fmtBytes(size)}</span>
+      <span className="glim-num shrink-0 text-stone-textMuted">{fmtBytes(size)}</span>
       <Toggle hideLabel label={path} checked={checked} onChange={onToggle} hue={hue} />
     </label>
   );
@@ -231,15 +237,15 @@ function TorrentTreeCard({
     <div className="glim-well flex flex-col gap-3 p-4">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <Tip tip={pending.tree.name} className="block truncate text-sm font-medium text-carbon-text">
+          <Tip tip={pending.tree.name} className="block truncate text-sm font-medium text-stone-text">
             {pending.tree.name}
           </Tip>
-          <p className="text-xs text-carbon-textSub">
+          <p className="text-xs text-stone-textSub">
             {t('torrent.tree.summary', { n: selectedCount, total: pending.tree.files.length, size: fmtBytes(selectedSize) })}
           </p>
         </div>
         {pending.tree.private && (
-          <span className="shrink-0 rounded-[var(--radius-pill)] bg-carbon-surface3 px-2 py-0.5 text-meta text-carbon-textSub">
+          <span className="shrink-0 rounded-[var(--radius-pill)] bg-stone-surface3 px-2 py-0.5 text-meta text-stone-textSub">
             {t('torrent.tree.private')}
           </span>
         )}
@@ -255,7 +261,7 @@ function TorrentTreeCard({
       </div>
 
       {/* Hairlines rather than a fill, which would vanish on the surface2 well. */}
-      <div className="max-h-64 divide-y divide-carbon-border/60 overflow-y-auto rounded-[var(--radius-control)]">
+      <div className="max-h-64 divide-y divide-stone-border/60 overflow-y-auto rounded-[var(--radius-control)]">
         {pending.tree.files.map((f, i) => (
           <TorrentFileRow
             key={f.path}
@@ -293,6 +299,9 @@ export const FileDrop = forwardRef<FileDropHandle, { pkg?: string; landedAt?: nu
   const [busy, setBusy] = useState(false);
   const [results, setResults] = useState<Outcome[]>([]);
   const [pending, setPending] = useState<Pending | null>(null);
+  // Read when an upload goes out, which may be renders after the drop.
+  const lastLanded = useRef(landedAt);
+  lastLanded.current = landedAt;
 
   useImperativeHandle(ref, () => ({
     // Same guard as sendFiles, so the picker does not open when its files
@@ -353,9 +362,10 @@ export const FileDrop = forwardRef<FileDropHandle, { pkg?: string; landedAt?: nu
       return { file: f.name, kind: 'failed', reason: t('container.tooBig', { max: fmtBytes(MAX_CONTAINER_BYTES) }) };
     }
     try {
+      const landedBefore = lastLanded.current;
       const r = await uploadContainer(f, pkg);
       if (r.handedTo === 'jd') {
-        return { file: f.name, kind: 'container-handed', expiresIn: r.expiresIn, startedAt: Date.now() };
+        return { file: f.name, kind: 'container-handed', expiresIn: r.expiresIn, startedAt: Date.now(), landedBefore };
       }
       if (r.handedTo === 'usenet') {
         return { file: f.name, kind: 'nzb-sent', service: r.service, own: !!r.own };
@@ -414,7 +424,7 @@ export const FileDrop = forwardRef<FileDropHandle, { pkg?: string; landedAt?: nu
         }}
       />
 
-      {busy && <p className="px-1 text-xs text-carbon-textMuted">{t('container.uploading')}</p>}
+      {busy && <p className="px-1 text-xs text-stone-textMuted">{t('container.uploading')}</p>}
 
       {pending && (
         <TorrentTreeCard

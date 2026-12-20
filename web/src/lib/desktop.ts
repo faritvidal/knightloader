@@ -369,6 +369,15 @@ export function onUpdateReady(callback: (version: string) => void): () => void {
   return listen('updateReady', (version) => callback(String(version)));
 }
 
+/**
+ * onMasterLock calls back whenever the master password locks or unlocks the
+ * desktop app; masterLockEvent in desktop/unlock.go.
+ */
+export function onMasterLock(callback: (locked: boolean) => void): () => void {
+  if (!isDesktop()) return () => {};
+  return listen('masterLock', (locked) => callback(locked === true));
+}
+
 /** How the desktop app's window and tray icon behave; WindowPrefs in desktop/tray.go. */
 export interface WindowPrefs {
   startHidden: boolean;

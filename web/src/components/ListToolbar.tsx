@@ -48,7 +48,9 @@ import {
 import { seedingOff, seedingOn } from '../lib/listCards';
 import { happened } from '../lib/countdown';
 import { useDialogMute, type DialogId } from '../lib/dialogmute';
+import { menuIsOpen } from '@glimstone/core/menu';
 import { useToast } from '../lib/toast';
+import { windowIsOpen } from '../lib/windowStack';
 import { taskRefusal } from '../lib/taskRefusal';
 import { useStartTasks } from '../lib/useStartTasks';
 import { useCategories } from '../lib/useCategories';
@@ -381,16 +383,16 @@ function ConfirmRemove({
         </>
       }
     >
-      <div className="flex flex-col gap-2 text-sm text-carbon-textSub">
+      <div className="flex flex-col gap-2 text-sm text-stone-textSub">
         {what && <p>{what}</p>}
         {/* Above the count it qualifies. */}
         {reach && (
           <SelectionReach mode="removal" total={weight.count} hidden={reach.hidden} onReduce={reach.onReduce} />
         )}
-        <p className="glim-num text-carbon-text">{t('remove.count', { n: weight.count })}</p>
+        <p className="glim-num text-stone-text">{t('remove.count', { n: weight.count })}</p>
         {weight.files === 0 && <p>{t('remove.noFiles')}</p>}
         {files && <ToggleRow hue={1} label={t('remove.alsoFiles')} checked={withFiles} onChange={setWithFiles} />}
-        {note && <p className="text-carbon-textMuted">{note}</p>}
+        {note && <p className="text-stone-textMuted">{note}</p>}
       </div>
     </Modal>
   );
@@ -593,6 +595,8 @@ export function useRemoval({
       if (e.key !== 'Delete' || e.altKey || e.ctrlKey || e.metaKey) return;
       const el = e.target as HTMLElement | null;
       if (el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName))) return;
+      // The selection sits behind a window or a menu then, out of reach.
+      if (windowIsOpen() || menuIsOpen()) return;
       e.preventDefault();
       const ids = [...selected];
       if (e.shiftKey) ask(ids, true);
@@ -1153,10 +1157,12 @@ function taskMenuGroups({
       label: t('task.retry.skip'),
       icon: <IconBolt />,
       // How many selected rows are waiting, when not all of them are.
-      detail: waitingIds.length < chosen.length ? String(waitingIds.length) : undefined,
+      count: waitingIds.length < chosen.length ? waitingIds.length : undefined,
       onSelect: guard(async () => ok(await restartTasks(waitingIds, base))),
     });
-  if (some((x) => x.status === 'done' || x.status === 'error'))
+  // A link stuck in any state can be started over; the server leaves the
+  // collector's links out.
+  if (some((x) => x.status !== 'collected'))
     transport.items.push({
       id: 'restart',
       label: t('task.restart'),
@@ -1223,7 +1229,7 @@ function taskMenuGroups({
       {
         id: 'remove',
         label: t('task.remove'),
-        detail: 'Del',
+        shortcut: formatShortcut('delete', t),
         icon: <IconTrash width={14} height={14} />,
         onSelect: () => void removal.removeNow(ids),
       },
@@ -1261,7 +1267,7 @@ function removeWithFilesItem(ids: string[], removal: Removal, t: (key: Translati
   return {
     id: 'removeFiles',
     label: t('task.removeWithFiles'),
-    detail: 'Shift+Del',
+    shortcut: formatShortcut('shift+delete', t),
     icon: <IconTrashFiles />,
     onSelect: () => removal.ask(ids, true),
   };
@@ -1397,7 +1403,7 @@ export function ListMenu({
         whole.push({
           id: 'selectNone',
           label: t('select.none'),
-          detail: String(selected.size),
+          count: selected.size,
           icon: <IconClearSelection />,
           onSelect: list.onSelectNone,
         });
@@ -1412,7 +1418,7 @@ export function ListMenu({
         fold.push({
           id: 'collapseAll',
           label: t('menu.collapseAll'),
-          detail: String(open.length),
+          count: open.length,
           icon: <IconCollapse />,
           onSelect: () => list.onCollapse(open),
         });
@@ -1420,7 +1426,7 @@ export function ListMenu({
         fold.push({
           id: 'expandAll',
           label: t('menu.expandAll'),
-          detail: String(folded.length),
+          count: folded.length,
           icon: <IconExpand />,
           onSelect: () => list.onExpand(folded),
         });
@@ -1448,7 +1454,7 @@ export function ListMenu({
       organise.push({
         id: 'rename',
         label: t('rename.menu'),
-        detail: rename?.shortcut,
+        shortcut: rename?.shortcut,
         icon: <IconPencil />,
         onSelect: renameThis,
       });
@@ -1534,7 +1540,7 @@ export function ListMenu({
           onClose={() => setMovePkg(null)}
           onApply={(name) => {
             setMovePkg(null);
-            setPackage(movePkg.map((x) => x.id), name, base).catch(fail);
+            setPackage(movePkg.map((x) => x.id), name, base).then(ok).catch(fail);
           }}
         />
       )}

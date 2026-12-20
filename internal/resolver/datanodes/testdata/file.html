@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Download {{.Name}}</title>
+</head>
+<body>
+{{if .SignedIn}}<a href="/logout">Logout</a>{{else}}<a href="/login">Login</a>{{end}}
+<main id="main" tabindex="-1" class="outline-none">
+<h1 class="dl-fname m-0 text-lg md:text-xl font-semibold text-gray-900 leading-snug break-words [overflow-wrap:anywhere]" title="{{.Name}}" v-pre>{{.Name}}</h1>
+<div class="meta-row mt-1.5">
+	<span><b>{{.Size}}</b></span>
+	<span>Added Dec 11, 2026</span>
+	<span><b>8</b> downloads</span>
+</div>
+<form method="POST" action='' id="downloadForm" class="m-0 w-full">
+	<input type="hidden" name="op" value="download1">
+	<input type="hidden" name="usr_login" value="">
+	<input type="hidden" name="id" value="{{.ID}}">
+	<input type="hidden" name="fname" value="{{.Name}}">
+	<input type="hidden" name="referer" value="">
+	<button class="btn btn-lg btn-block btn-blue" type="submit" id="method_free" name="method_free" disabled value="Free Download >>">
+		Continue
+	</button>
+</form>
+</main>
+</body>
+</html>

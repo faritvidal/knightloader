@@ -36,8 +36,7 @@ func NewBans() *Bans {
 }
 
 // Ban records that host refused the connection with this id. It is idempotent.
-// The direct gateway and a blank id are never banned, so a host whose proxies
-// were all refused still has a way out.
+// The direct gateway and a blank id are never banned.
 func (b *Bans) Ban(id, host string) {
 	if b == nil || id == "" || id == DirectID {
 		return

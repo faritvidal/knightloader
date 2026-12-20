@@ -39,12 +39,6 @@ function glyph(d, size = 14, box = '0 0 16 16') {
   return svg;
 }
 const G_SEND = 'M1.3 7.1 14.2 1.4c.6-.3 1.2.3.9.9L9.4 15.2c-.3.6-1.1.5-1.3-.1l-1.4-4.3-4.3-1.4c-.6-.2-.7-1-.1-1.3z';
-// GlimStone's IconFleet for the other instances, Streamline's
-// interface-essential/hierarchy-2.svg (CC BY 4.0), in a box with the margin
-// the glyphs above have.
-const G_FLEET =
-  'M6.5 0.5C5.67157 0.5 5 1.17157 5 2v1c0 0.74325 0.54057 1.36024 1.25 1.47926V6.25H3c-0.9665 0 -1.75 0.7835 -1.75 1.75v1.52074C0.540572 9.63976 0 10.2568 0 11v1c0 0.8284 0.671573 1.5 1.5 1.5h1c0.82843 0 1.5 -0.6716 1.5 -1.5v-1c0 -0.7432 -0.54057 -1.36024 -1.25 -1.47926V8c0 -0.13807 0.11193 -0.25 0.25 -0.25h3.25v1.77074C5.54057 9.63976 5 10.2568 5 11v1c0 0.8284 0.67157 1.5 1.5 1.5h1c0.82843 0 1.5 -0.6716 1.5 -1.5v-1c0 -0.7432 -0.54057 -1.36024 -1.25 -1.47926V7.75H11c0.1381 0 0.25 0.11193 0.25 0.25v1.52074C10.5406 9.63976 10 10.2568 10 11v1c0 0.8284 0.6716 1.5 1.5 1.5h1c0.8284 0 1.5 -0.6716 1.5 -1.5v-1c0 -0.7432 -0.5406 -1.36024 -1.25 -1.47926V8c0 -0.9665 -0.7835 -1.75 -1.75 -1.75H7.75V4.47926C8.45943 4.36024 9 3.74325 9 3V2C9 1.17157 8.32843 0.5 7.5 0.5h-1Z';
-const G_FLEET_BOX = '-1 -1 16 16';
 // The web sidebar's IconCollector (web/src/lib/icons.tsx), so the collector
 // wears one drawing in both places.
 const G_COLLECTOR = [
@@ -58,6 +52,7 @@ function label(btn, text, icon) {
 }
 const statusEl = document.getElementById('status');
 const openOptionsBtn = document.getElementById('openOptions');
+openOptionsBtn.replaceChildren(glimGlyph('IconGear', 16));
 openOptionsBtn.addEventListener('click', () => chrome.runtime.openOptionsPage());
 
 let group = [];
@@ -99,18 +94,18 @@ function paintHues() {
   // right-click or a video's button that needs a choice) takes precedence
   // over the current tab. It is read once, so a popup closed without choosing
   // cannot resend it later.
-  const { pendingSend } = await chrome.storage.session.get('pendingSend');
+  const { pendingSend: peeked } = await chrome.storage.session.get('pendingSend');
   // The port closing with the window tells the worker that a video's button
   // was left without a pick. It opens before the send leaves storage, so no
   // close goes unheard.
-  if (pendingSend?.payload?.kind === 'video') chrome.runtime.connect({ name: 'knightloader-video-pick' }).postMessage(pendingSend.payload);
-  await chrome.storage.session.remove('pendingSend');
-  pending = pendingSend ?? null;
+  const holdVideo = (payload) => chrome.runtime.connect({ name: 'knightloader-video-pick' }).postMessage(payload);
+  if (peeked?.payload?.kind === 'video') holdVideo(peeked.payload);
+  // The worker takes it in the chain it parks in, so a batch parked meanwhile
+  // comes along instead of being removed unseen. It also sees to the badge.
+  pending = peeked ? ((await chrome.runtime.sendMessage({ type: 'knightloader-take-parked' }).catch(() => null)) ?? null) : null;
+  if (pending?.payload?.kind === 'video' && JSON.stringify(pending.payload) !== JSON.stringify(peeked.payload)) holdVideo(pending.payload);
 
   if (pending) {
-    // Clear the "something is waiting" badge now that the popup is open.
-    chrome.action?.setBadgeText?.({ text: '' });
-    chrome.action?.setTitle?.({ title: '' });
     // The roster the service worker decided with comes along, so the choice is
     // offered over the same list.
     group = pending.siblings ?? [];
@@ -227,10 +222,13 @@ async function loadStatus() {
   } catch {
     return;
   }
-  const byId = new Map(rows.map((r) => [r.instanceId, r.status]));
+  const byId = new Map(rows.map((r) => [r.instanceId, r]));
   // Only for instances already drawn, so a changed roster does not reshuffle
   // the list under the reader.
-  group = group.map((g) => (byId.has(g.instanceId) ? { ...g, status: byId.get(g.instanceId) } : g));
+  group = group.map((g) => {
+    const row = byId.get(g.instanceId);
+    return row ? { ...g, status: row.status, refusal: row.refusal } : g;
+  });
   await renderTargets();
 }
 
@@ -334,8 +332,8 @@ cancelBtn.addEventListener('click', () => cancelCountdown());
 async function takeLateCnl(changes, area) {
   const late = changes.pendingSend?.newValue;
   if (area !== 'session' || late?.origin !== 'cnl' || pending?.origin !== 'cnl' || sendBtn.disabled) return;
-  pending = { ...pending, payload: joinCnlBatches(pending.payload, late.payload) };
-  await chrome.storage.session.remove('pendingSend');
+  const taken = await chrome.runtime.sendMessage({ type: 'knightloader-take-parked', cnl: true }).catch(() => null);
+  if (taken) pending = { ...pending, payload: joinCnlBatches(pending.payload, taken.payload) };
 }
 
 /**
@@ -351,10 +349,10 @@ function renderTabs() {
     return;
   }
   tabsEl.hidden = false;
-  tabsEl.innerHTML = '';
-  for (const [i, [value, label, d, box]] of [
-    ['send', t('popup.tabInstances'), G_FLEET, G_FLEET_BOX],
-    ['collector', t('popup.tabCollector'), G_COLLECTOR, G_COLLECTOR_BOX],
+  clearSegments(tabsEl);
+  for (const [i, [value, label, icon]] of [
+    ['send', t('popup.tabInstances'), () => glimGlyph('IconFleet', 14)],
+    ['collector', t('popup.tabCollector'), () => glyph(G_COLLECTOR, 14, G_COLLECTOR_BOX)],
   ].entries()) {
     const b = document.createElement('button');
     b.type = 'button';
@@ -362,7 +360,7 @@ function renderTabs() {
     setHue(b, i);
     const words = document.createElement('span');
     words.textContent = label;
-    b.replaceChildren(glyph(d, 14, box), words);
+    b.replaceChildren(icon(), words);
     b.setAttribute('aria-pressed', String(value === pane));
     b.addEventListener('click', () => {
       cancelCountdown();
@@ -378,6 +376,7 @@ function renderTabs() {
     tabsEl.appendChild(b);
   }
   fitSegments(tabsEl);
+  watchSegThumb(tabsEl);
 }
 
 function showPane() {
@@ -397,10 +396,7 @@ async function renderCnlAccess() {
   document.getElementById('cnlAccessTitle').textContent = t('options.cnlAccessHeading');
   document.getElementById('cnlAccessReason').textContent = t('popup.cnlAccess');
   // The header's cog, so the button and the badge beside the name agree.
-  const cog = openOptionsBtn.querySelector('svg').cloneNode(true);
-  cog.setAttribute('width', '14');
-  cog.setAttribute('height', '14');
-  cnlAccessOpenEl.replaceChildren(cog, document.createTextNode(t('common.settings')));
+  cnlAccessOpenEl.replaceChildren(glimGlyph('IconGear', 14), document.createTextNode(t('common.settings')));
 }
 
 // The popup closes on its own once the options tab takes the focus.

@@ -174,7 +174,7 @@ export const WATCHED = ['image', 'click', 'widget', 'turnstile'] as const;
 
 /** Whether `ch` can be answered on this phone. */
 export function answerableHere(ch: CaptchaChallenge): boolean {
-  return ch.kind === 'widget' ? widgetRuns(ch) : ch.kind === 'image' || ch.kind === 'click';
+  return ch.kind === 'widget' ? widgetRuns(ch) : ch.kind === 'image' || ch.kind === 'click' || ch.kind === 'password';
 }
 
 /** A catalogue line and what fills it in. */

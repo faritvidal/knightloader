@@ -28,19 +28,25 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/hostalias"
 )
 
-// offlineHosters are the hosters the shipped list names, by bare domain.
-var offlineHosters = parseOfflineHosters(hostericons.Offline)
+// offlineHosters are the hosters the shipped list names, by bare domain, and
+// abandonedHosters those of them listed as abandoned.
+var offlineHosters, abandonedHosters = parseOfflineHosters(hostericons.Offline)
 
 // parseOfflineHosters reads the shipped list: one host per line, then a tab
 // and the reason.
-func parseOfflineHosters(list string) map[string]bool {
-	out := map[string]bool{}
+func parseOfflineHosters(list string) (offline, abandoned map[string]bool) {
+	offline, abandoned = map[string]bool{}, map[string]bool{}
 	for _, line := range strings.Split(list, "\n") {
-		if host, _, _ := strings.Cut(strings.TrimSpace(line), "\t"); host != "" {
-			out[host] = true
+		host, why, _ := strings.Cut(strings.TrimSpace(line), "\t")
+		if host == "" {
+			continue
+		}
+		offline[host] = true
+		if strings.HasPrefix(why, OfflineAbandoned) {
+			abandoned[host] = true
 		}
 	}
-	return out
+	return offline, abandoned
 }
 
 // The first check waits a few minutes after start, out of the way of
@@ -64,11 +70,15 @@ func (a *App) StartOfflineHosterCheck() {
 var hostOfflineReason = OfflineReason
 
 // recheckOfflineHosters asks every offline hoster's site once, a few at a
-// time, and keeps which of them answer.
+// time, and keeps which of them answer. An abandoned hoster's site still
+// answers, so it is not asked.
 func (a *App) recheckOfflineHosters(ctx context.Context) {
 	slots := make(chan struct{}, 8)
 	var wg sync.WaitGroup
 	for host := range offlineHosters {
+		if abandonedHosters[host] {
+			continue
+		}
 		wg.Go(func() {
 			slots <- struct{}{}
 			back := hostOfflineReason(ctx, host) == ""
@@ -108,7 +118,7 @@ type offlineHosterState struct {
 // The reasons OfflineReason gives for a site that is offline.
 const (
 	OfflineNoDNS    = "no DNS entry"
-	OfflineNoAnswer = "no answer within 10 s"
+	OfflineNoAnswer = "no answer within 30 s"
 	OfflineParked   = "parked or for sale"
 
 	OfflineElsewhere   = "sends to another site"
@@ -117,10 +127,26 @@ const (
 	OfflineServerDown  = "server behind the proxy is down"
 	OfflineGone        = "front page gone"
 	OfflineEmpty       = "empty page"
+	OfflineOtherSite   = "another site on the domain"
+	OfflineClosed      = "closed, the site shows its farewell notice"
 )
 
-// reachTimeout is how long one address of a site gets to answer.
-const reachTimeout = 10 * time.Second
+// OfflineAbandoned starts the reason of a hoster whose front page answers
+// while every file link tried was gone. The front page cannot show that, so
+// neither the weekly check nor scripts/hostericons brings such a hoster back.
+const OfflineAbandoned = "abandoned"
+
+// reachTimeout is how long one address of a site gets to answer. Cloudflare
+// takes about 20 seconds to give up on the server behind it and answer 522.
+const reachTimeout = 30 * time.Second
+
+// reachClient is iconClient without its shorter limits, so reachTimeout
+// alone decides.
+var reachClient = &http.Client{Transport: &http.Transport{
+	DialContext:         iconDialer.DialContext,
+	TLSHandshakeTimeout: 10 * time.Second,
+	MaxIdleConnsPerHost: 2,
+}}
 
 // OfflineReason says why host's site is offline, or "" when it answers as the
 // hoster. A challenge or login page counts as the hoster, since a browser
@@ -143,7 +169,7 @@ func answers(ctx context.Context, origins ...string) string {
 			continue
 		}
 		ctx, cancel := context.WithTimeout(ctx, reachTimeout)
-		resp, err := iconGet(ctx, origin+"/", "text/html,application/xhtml+xml")
+		resp, err := browserGet(ctx, reachClient, origin+"/", "text/html,application/xhtml+xml")
 		if err != nil {
 			cancel()
 			continue
@@ -157,12 +183,15 @@ func answers(ctx context.Context, origins ...string) string {
 }
 
 // frontPage judges the page a request for asked's front page ended at. A
-// redirect to another site says more than the challenge waiting there, and a
-// challenge page carries scripts that would read as a redirect, hence the
-// order.
+// redirect to another site, or a title that names one, says more than the
+// challenge waiting there or the bot check script Cloudflare adds to any page,
+// and a challenge page carries scripts that would read as a redirect, hence
+// the order.
 func frontPage(asked string, resp *http.Response, body []byte) string {
 	final := resp.Request.URL.Hostname()
-	if parkedPage(resp.Request.URL, body) {
+	// One parking service sends no page to speak of and names itself only
+	// in the Server header.
+	if parkedPage(resp.Request.URL, body) || strings.HasPrefix(resp.Header.Get("Server"), "Parking/") {
 		if final != asked {
 			return OfflineParked + " (" + final + ")"
 		}
@@ -170,6 +199,16 @@ func frontPage(asked string, resp *http.Response, body []byte) string {
 	}
 	if final != asked && !sameHoster(asked, final) {
 		return OfflineElsewhere + " (" + final + ")"
+	}
+	title := pageTitle(body)
+	if farewell.MatchString(title) {
+		return OfflineClosed
+	}
+	if what := otherSite(title); what != "" {
+		return OfflineOtherSite + " (" + what + ")"
+	}
+	if resp.StatusCode >= 500 && proxyError.Match(body) {
+		return fmt.Sprintf("%s (HTTP %d)", OfflineServerDown, resp.StatusCode)
 	}
 	if resp.StatusCode == http.StatusUnauthorized || challenge.Match(body) {
 		return ""
@@ -183,7 +222,7 @@ func frontPage(asked string, resp *http.Response, body []byte) string {
 	if to := bounceTarget(body); to != "" && !sameHoster(asked, to) {
 		return OfflineElsewhere + " (" + to + ")"
 	}
-	if slices.ContainsFunc(headings(body), hostingPage.MatchString) {
+	if slices.ContainsFunc(headings(body), hostingPage.MatchString) || cpanelDefault.Match(body) {
 		return OfflineHostingPage
 	}
 	if expired.Match(body) {
@@ -200,8 +239,10 @@ func frontPage(asked string, resp *http.Response, body []byte) string {
 const emptyBelow = 64
 
 // forSale finds what a parking or domain sale page says or loads. GoDaddy's
-// parked domains send the browser on to /lander with a script.
-var forSale = regexp.MustCompile(`(?i)\b(?:this domain (?:name )?(?:is|may be) for sale|buy this domain|domain (?:name )?(?:is )?for sale|parkingcrew|sedoparking|bodis\.com|dan\.com|afternic|hugedomains)|location\.href\s*=\s*["']/lander|//parking\.[a-z0-9-]+\.[a-z]+|lander\.parity\.domains|\bparked (?:domain|free)|domain is parked`)
+// parked domains send the browser on to /lander with a script, ParkLogic's
+// ask its router where to send it, and the .ws registry frames its own
+// landing page.
+var forSale = regexp.MustCompile(`(?i)\b(?:this domain (?:name )?(?:is|may be) for sale|buy this domain|domain (?:name )?(?:is )?for sale|parkingcrew|sedoparking|bodis\.com|dan\.com|afternic|hugedomains)|location\.href\s*=\s*["']/lander|//parking\.[a-z0-9-]+\.[a-z]+|lander\.parity\.domains|\bparked (?:domain|free)|domain is parked|router\.parklogic\.com|assets\.abovedomains\.com/javascript/forsale|website\.ws/wc_landing`)
 
 // parkingSubdomain is the wwNN. host that parking services move a domain's
 // visitors to.
@@ -217,6 +258,40 @@ func parkedPage(final *url.URL, body []byte) bool {
 // Cloudflare, Imperva, DDoS-Guard, Sucuri and Anubis.
 var challenge = regexp.MustCompile(`(?i)challenge-platform|cf[-_]chl|<title>\s*just a moment\.\.\.\s*</title>|attention required! \| cloudflare|_incapsula_resource|ddos-guard|sucuri_cloudproxy|making sure you(?:'|&#39;|’)re not a bot|checking your browser`)
 
+// proxyError finds the page DDoS-Guard shows in place of a site whose server
+// does not answer. It shares the bot check's name and paths, so the challenge
+// pattern alone would take it for a live site.
+var proxyError = regexp.MustCompile(`/\.well-known/ddos-guard/wrongip\.`)
+
+// cpanelDefault finds the refresh to cPanel's page for an account without a
+// site.
+var cpanelDefault = regexp.MustCompile(`(?i)/cgi-sys/defaultwebpage\.cgi`)
+
+// farewell matches the title of a hoster's own closing notice.
+var farewell = regexp.MustCompile(`(?i)\bnow defunct\b`)
+
+// otherSites are titles of what took over a hoster's domain, from looking at
+// such domains, with what each is. Only the title is read, since a hoster's
+// front page may list a file of any name.
+var otherSites = []struct {
+	title *regexp.Regexp
+	what  string
+}{
+	{regexp.MustCompile(`(?i)\bcasino\b|казино`), "casino ads"},
+	{regexp.MustCompile(`(?i)^kickass torrents\b`), "torrent mirror list"},
+}
+
+// otherSite says what took over a hoster's domain, going by its page title,
+// or "".
+func otherSite(title string) string {
+	for _, s := range otherSites {
+		if s.title.MatchString(title) {
+			return s.what
+		}
+	}
+	return ""
+}
+
 // hostingPage matches the title or main heading of a web server's or web
 // host's page for a site that is not set up or has been switched off. Only
 // those two are read, as a hoster's help pages may well mention a suspended
@@ -227,6 +302,7 @@ var expired = regexp.MustCompile(`(?i)\b(?:domain (?:name )?(?:has |is )?expired
 
 var (
 	headingTag = regexp.MustCompile(`(?is)<(?:title|h1)\b[^>]*>(.*?)</(?:title|h1)>`)
+	titleTag   = regexp.MustCompile(`(?is)<title\b[^>]*>(.*?)</title>`)
 	anyTag     = regexp.MustCompile(`<[^>]*>`)
 )
 
@@ -234,10 +310,23 @@ var (
 func headings(body []byte) []string {
 	var out []string
 	for _, m := range headingTag.FindAllSubmatch(body, 8) {
-		text := html.UnescapeString(anyTag.ReplaceAllString(string(m[1]), " "))
-		out = append(out, strings.Join(strings.Fields(text), " "))
+		out = append(out, elementText(m[1]))
 	}
 	return out
+}
+
+// pageTitle returns the text of the page's title, or "".
+func pageTitle(body []byte) string {
+	if m := titleTag.FindSubmatch(body); m != nil {
+		return elementText(m[1])
+	}
+	return ""
+}
+
+// elementText returns an element's content as plain text on one line.
+func elementText(inner []byte) string {
+	text := html.UnescapeString(anyTag.ReplaceAllString(string(inner), " "))
+	return strings.Join(strings.Fields(text), " ")
 }
 
 // bounce finds a script or meta refresh that sends the browser to an
@@ -268,8 +357,8 @@ func bounceTarget(body []byte) string {
 // hostalias nor the name itself ties to them but that is still the hoster or
 // its owner, from looking at the sites.
 var knownMoves = map[string]string{
-	"depositfiles.com":   "dfiles.com",
 	"massengeschmack.tv": "orangeflix.de",
+	"pornfile.cz":        "uloz.to",
 	"upload-4ever.com":   "up-4ever.net",
 	"workers.dev":        "cloudflare.com",
 }

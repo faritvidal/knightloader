@@ -1,0 +1,29 @@
+<HTML>
+<HEAD>
+<meta charset="utf-8">
+<TITLE>Download {{.Name}}</TITLE>
+</HEAD>
+<BODY>
+<ul>
+{{if .SignedIn}}<li><a href="https://rapidrar.com/?op=my_account">My Account</a></li><li><a href="https://rapidrar.com/?op=logout">Logout</a></li>
+{{else}}<li><a href="https://rapidrar.com/login.html">Login</a>&nbsp; &nbsp;</li>
+{{end}}</ul>
+<center>
+<span style="font-size:20px">Download File {{.Name}}</span><br>
+<font style="font-size:12px;">You have requested <span style="color:#767676">https://rapidrar.com/{{.ID}}/{{.Name}}</span> ({{.Size}})</font>
+<br>
+<table cellpadding="3" cellspacing="1" class="tbl1" width="850">
+<tr align="center"><td align=right><b>Max upload file size</b></td><td>1 Mb</td><td>11000 Mb</td></tr>
+</table>
+<Form method="POST" action=''>
+<input type="hidden" name="op" value="download1">
+<input type="hidden" name="usr_login" value="">
+<input type="hidden" name="id" value="{{.ID}}">
+<input type="hidden" name="fname" value="{{.Name}}">
+<input type="hidden" name="referer" value="">
+<input type="submit" name="method_premium" value="Premium Download"> &nbsp; &nbsp; &nbsp; &nbsp;
+<input type="submit" name="method_free" value="Free Download">
+</Form>
+</center>
+</BODY>
+</HTML>

@@ -25,7 +25,7 @@ type challengeTransport struct {
 
 func (t *challengeTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	resp, err := t.base.RoundTrip(req)
-	if err != nil || !browserCheck(resp) {
+	if err != nil || !IsBrowserCheck(resp) {
 		return resp, err
 	}
 	resp.Body.Close()
@@ -38,11 +38,11 @@ func (t *challengeTransport) CloseIdleConnections() {
 	}
 }
 
-// browserCheck reports whether resp is Cloudflare's challenge. Cloudflare
+// IsBrowserCheck reports whether resp is Cloudflare's challenge. Cloudflare
 // marks it with the cf-mitigated header; without that, a 403 or 503 from
 // Cloudflare whose page loads the challenge is one too. A page that is not
 // is put back for the caller to read.
-func browserCheck(resp *http.Response) bool {
+func IsBrowserCheck(resp *http.Response) bool {
 	if resp.Header.Get("Cf-Mitigated") == "challenge" {
 		return true
 	}

@@ -101,25 +101,25 @@ func registerLifecycle(reg *Registry, a *app.App) {
 				return
 			}
 			if a.UpdateReady == nil || a.UpdateReady() == "" {
-				writeJSONStatus(w, http.StatusConflict, map[string]string{"status": "no update waits for a restart"})
+				writeRefusal(w, http.StatusConflict, "notReady", "no update waits for a restart", nil)
 				return
 			}
 			if !a.RestartIntoUpdate() {
-				writeJSONStatus(w, http.StatusConflict, map[string]string{"status": "a shutdown is already in progress"})
+				writeRefusal(w, http.StatusConflict, "shuttingDown", "a shutdown is already in progress", nil)
 				return
 			}
 			writeJSONStatus(w, http.StatusAccepted, map[string]string{"status": "restarting"})
 		})
 
 	reg.Add(http.MethodPost, "/api/system/update-install",
-		"desktop: download the newest release now and put it in place for the next start or a restart",
+		"desktop: download the newest release now, put it in place and restart into it",
 		func(w http.ResponseWriter, r *http.Request) {
 			if a.InstallUpdate == nil {
 				http.Error(w, "only the desktop build installs its own updates", http.StatusNotImplemented)
 				return
 			}
 			if err := a.InstallUpdate(); err != nil {
-				writeJSONStatus(w, http.StatusConflict, map[string]string{"status": err.Error()})
+				writeRefusal(w, http.StatusConflict, update.Code(err), err.Error(), nil)
 				return
 			}
 			writeJSONStatus(w, http.StatusAccepted, a.UpdateProgress())

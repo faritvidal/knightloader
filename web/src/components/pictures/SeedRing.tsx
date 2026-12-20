@@ -1,5 +1,6 @@
 import { useT } from '../../lib/i18n';
-import { HUE, INK, OK, QUIET, useStage } from './scene';
+import { Glint, Lit, Part, Pop } from './art';
+import { HUE, OK, QUIET, useStage } from './scene';
 
 const RADIUS = 27;
 const AROUND = 2 * Math.PI * RADIUS;
@@ -33,7 +34,7 @@ export function SeedRing({
       viewBox="0 0 64 64"
       width={size}
       height={size}
-      className="shrink-0"
+      className="glim-art shrink-0 overflow-visible"
       data-new="seed-ring"
       role={aimed ? 'progressbar' : 'img'}
       aria-label={aimed ? label : `${label} ${ratio.toFixed(2)}`}
@@ -42,6 +43,11 @@ export function SeedRing({
       aria-valuenow={aimed ? Math.min(ratio, target) : undefined}
       aria-valuetext={aimed ? `${ratio.toFixed(2)} / ${target.toFixed(2)}` : undefined}
     >
+      {/* The ring lies on a flat disc with its shade band. */}
+      <Part name="disc" layer={1}>
+        <Lit tone="stone" shape={{ cx: 32, cy: 32, r: 31 }} />
+      </Part>
+      <Part name="ring" layer={2}>
       <g transform="rotate(-90 32 32)" fill="none" strokeWidth="6">
         {/* The track is a wash of the text colour, which shows on a card and on the overview's darker tile alike. */}
         <circle cx="32" cy="32" r={RADIUS} stroke={QUIET} strokeOpacity={aimed ? 0.3 : 0.5} strokeDasharray={aimed ? undefined : '3 6'} />
@@ -69,10 +75,20 @@ export function SeedRing({
           </circle>
         )}
       </g>
+      </Part>
       {size >= 40 && (
-        <text x="32" y="37" textAnchor="middle" fontSize="15" fontWeight="700" fill={INK} className="glim-num">
-          {ratio.toFixed(2)}
-        </text>
+        <Part name="figure" layer={3}>
+          <Pop x={32} y={32}>
+            <text y="5" textAnchor="middle" fontSize="15" fontWeight="700" className="glim-num glim-art-fill-cut">
+              {ratio.toFixed(2)}
+            </text>
+          </Pop>
+        </Part>
+      )}
+      {reached && (
+        <Part name="glint" layer={7}>
+          <Glint x={58} y={8} size={9} />
+        </Part>
       )}
     </svg>
   );
@@ -86,7 +102,7 @@ export function SeedGauge({ ratio, target }: { ratio: number; target: number }) 
       <SeedRing ratio={ratio} target={target} label={t('columns.ratio')} />
       <div className="min-w-0">
         <div className="glim-eyebrow truncate">{t('columns.ratio')}</div>
-        <div className="glim-num mt-1 truncate text-xs text-carbon-textMuted">
+        <div className="glim-num mt-1 truncate text-xs text-stone-textMuted">
           {target > 0 ? t('picture.seed.target', { ratio: target.toFixed(2) }) : t('overview.torrents.noTarget')}
         </div>
       </div>

@@ -8,20 +8,6 @@ import { useNavigate } from 'react-router-dom';
 import type { Way } from '../../../components/pictures/WaysIn';
 import { fetchConnect } from '../../../lib/api';
 import { useT, type TranslationKey } from '../../../lib/i18n';
-import {
-  IconAdd,
-  IconApp,
-  IconBrowser,
-  IconFleet,
-  IconFolderOpen,
-  IconGlobe,
-  IconLink,
-  IconNotifications,
-  IconPaste,
-  IconPhone,
-  IconPin,
-  IconUpload,
-} from '../../../lib/icons';
 import { useResource } from '../../../lib/useResource';
 import { useFeatures } from '../context';
 import type { Feature } from '../features';
@@ -63,8 +49,8 @@ export function useWays(watch: boolean): { ways: Way[]; open: (id: string) => vo
   const { data: group } = useResource(fetchConnect);
 
   const ways: Way[] = [
-    { id: 'paste', name: t('collector.add'), glyph: IconAdd, state: 'on' },
-    { id: 'file', name: t('picture.intake.file'), glyph: IconUpload, state: 'on' },
+    { id: 'paste', name: t('collector.add'), thing: 'clipboard', state: 'on' },
+    { id: 'file', name: t('picture.intake.file'), thing: 'sheet', state: 'on' },
   ];
 
   const shipped = (id: string) => features.modules.find((m) => m.id === id && m.verdict === 'shipped');
@@ -73,14 +59,14 @@ export function useWays(watch: boolean): { ways: Way[]; open: (id: string) => vo
     return { state: m.switch === 'parked' && !m.parked ? 'unset' : 'off' };
   };
   const cnl = shipped('cnl');
-  if (cnl) ways.push({ id: 'cnl', name: t('settings.module.cnl'), glyph: IconLink, ...switched(cnl) });
-  ways.push({ id: 'clipboard', name: t('intake.clipboardWatch'), glyph: IconPaste, state: watch ? 'on' : 'off' });
+  if (cnl) ways.push({ id: 'cnl', name: t('settings.module.cnl'), thing: 'link', ...switched(cnl) });
+  ways.push({ id: 'clipboard', name: t('intake.clipboardWatch'), thing: 'eye', state: watch ? 'on' : 'off' });
   const folder = shipped('watch');
-  if (folder) ways.push({ id: 'watch', name: t('settings.module.watch'), glyph: IconFolderOpen, ...switched(folder) });
+  if (folder) ways.push({ id: 'watch', name: t('settings.module.watch'), thing: 'folder', ...switched(folder) });
   const crawler = shipped('crawler');
-  if (crawler) ways.push({ id: 'crawler', name: t('settings.module.crawler'), glyph: IconGlobe, ...switched(crawler) });
+  if (crawler) ways.push({ id: 'crawler', name: t('settings.module.crawler'), thing: 'globe', ...switched(crawler) });
   const feeds = shipped('feeds');
-  if (feeds) ways.push({ id: 'feeds', name: t('settings.module.feeds'), glyph: IconNotifications, ...switched(feeds) });
+  if (feeds) ways.push({ id: 'feeds', name: t('settings.module.feeds'), thing: 'feed', ...switched(feeds) });
 
   // A phone or a browser sends links once it has joined the group.
   const apps = group?.apps ?? [];
@@ -90,15 +76,15 @@ export function useWays(watch: boolean): { ways: Way[]; open: (id: string) => vo
     {
       id: 'extension',
       name: t('settings.browsertools.extensionTitle'),
-      glyph: IconBrowser,
+      thing: 'puzzle',
       state: extensions.length > 0 ? 'on' : 'unset',
       detail: names(extensions),
     },
-    { id: 'bookmarklet', name: t('settings.browsertools.bookmarkletTitle'), glyph: IconPin, state: 'on' },
+    { id: 'bookmarklet', name: t('settings.browsertools.bookmarkletTitle'), thing: 'tag', state: 'on' },
     {
       id: 'phone',
       name: t('settings.browsertools.phoneTitle'),
-      glyph: IconPhone,
+      thing: 'phone',
       state: phones.length > 0 ? 'on' : 'unset',
       detail: names(phones),
     },
@@ -110,7 +96,7 @@ export function useWays(watch: boolean): { ways: Way[]; open: (id: string) => vo
     ways.push({
       id: 'instances',
       name: t('settings.module.federation'),
-      glyph: IconFleet,
+      thing: 'computer',
       state: !federation.enabled ? 'off' : others.length > 0 ? 'on' : 'unset',
       detail: names(others),
     });
@@ -118,7 +104,7 @@ export function useWays(watch: boolean): { ways: Way[]; open: (id: string) => vo
 
   const client = shipped('downloadclient');
   if (client) {
-    ways.push({ id: 'downloadclient', name: t('settings.module.downloadclient'), glyph: IconApp, ...switched(client) });
+    ways.push({ id: 'downloadclient', name: t('settings.module.downloadclient'), thing: 'plug', ...switched(client) });
   }
 
   const open = (id: string) => {

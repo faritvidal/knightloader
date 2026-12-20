@@ -14,6 +14,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/junkerderprovinz/knightloader/internal/core"
 )
@@ -298,4 +299,62 @@ func TestTheProbeNamesTheStreamAfterThePage(t *testing.T) {
 	if len(res.Formats) != 1 || res.Formats[0].FormatID != playmateMaster {
 		t.Errorf("formats = %+v, want the one the stream %q offers", res.Formats, playmateMaster)
 	}
+}
+
+func TestAStreamHandedOverIsFetchedUnderItsTitleWithThePlayersReferer(t *testing.T) {
+	t.Setenv(runHelperEnv, "cookies:full")
+	dir := t.TempDir()
+	rec := &recorder{}
+	b := NewBackend(os.Args[0], dir, rec.add)
+	b.Options = func(string) Options { return Options{} }
+	const master = "https://cdn.example.invalid/hls/abc/master.m3u8?t=1"
+	b.DownloadStream("task-1", Stream{URL: master, Title: "A Film", ID: "abcdefghijkl", Referer: "https://videos.example.invalid/e/abcdefghijkl"})
+	deadline := time.Now().Add(30 * time.Second)
+	for rec.last().Status == "" || rec.last().Status == core.StatusRunning {
+		if time.Now().After(deadline) {
+			t.Fatal("the run never ended")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	raw, err := os.ReadFile(filepath.Join(dir, "argv.txt"))
+	if err != nil {
+		t.Fatalf("the helper recorded no argv: %v", err)
+	}
+	argv := strings.Split(strings.TrimSpace(string(raw)), "\n")
+	if argv[len(argv)-1] != master {
+		t.Errorf("yt-dlp was given %q, want the stream", argv[len(argv)-1])
+	}
+	for _, want := range [][]string{
+		{"--add-header", "Referer:https://videos.example.invalid/e/abcdefghijkl"},
+		{"--replace-in-metadata", "title", ".+", "A Film"},
+		{"--replace-in-metadata", "id", ".+", "abcdefghijkl"},
+	} {
+		if !containsRun(argv, want) {
+			t.Errorf("argv %q lacks %q", argv, want)
+		}
+	}
+
+	b.mu.Lock()
+	_, kept := b.streams["task-1"]
+	b.mu.Unlock()
+	if !kept {
+		t.Error("the stream was forgotten before the task was, so a resume would fetch the bare playlist")
+	}
+	b.Remove("task-1", false)
+	b.mu.Lock()
+	_, kept = b.streams["task-1"]
+	b.mu.Unlock()
+	if kept {
+		t.Error("the stream outlived the task")
+	}
+}
+
+// containsRun reports whether want appears in list as one unbroken run.
+func containsRun(list, want []string) bool {
+	for i := 0; i+len(want) <= len(list); i++ {
+		if slices.Equal(list[i:i+len(want)], want) {
+			return true
+		}
+	}
+	return false
 }

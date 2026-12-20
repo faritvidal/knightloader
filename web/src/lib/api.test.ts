@@ -1,6 +1,19 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { ApiError, fetchTasks, runCleanup, setEnabled, type Task } from './api';
+import {
+  addLinksWithOptions,
+  ApiError,
+  approveDevice,
+  fetchTasks,
+  leaveConnect,
+  onUnauthorized,
+  refuseDevice,
+  removeApp,
+  removeMember,
+  runCleanup,
+  setEnabled,
+  type Task,
+} from './api';
 
 const reply = (body: unknown) =>
   new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } });
@@ -92,5 +105,53 @@ describe('a cleanup', () => {
     const err = await runCleanup('offline', 'old').catch((e: unknown) => e);
     expect(err).toBeInstanceOf(ApiError);
     expect((err as ApiError).code).toBe('cleanupChanged');
+  });
+});
+
+describe('a refused change to the pairing group', () => {
+  const calls: [string, () => Promise<void>][] = [
+    ['removeApp', () => removeApp('p1')],
+    ['removeMember', () => removeMember('m1')],
+    ['approveDevice', () => approveDevice('d1')],
+    ['refuseDevice', () => refuseDevice('d1')],
+    ['leaveConnect', () => leaveConnect()],
+  ];
+
+  it.each(calls)('%s keeps the refusal code instead of the raw body', async (_name, call) => {
+    vi.stubGlobal('fetch', async () =>
+      Response.json({ error: 'that id belongs to an instance of the group', code: 'memberIsInstance' }, { status: 409 }),
+    );
+    const e = await call().catch((x: unknown) => x);
+    expect(e).toBeInstanceOf(ApiError);
+    expect(e).toMatchObject({ code: 'memberIsInstance', message: 'that id belongs to an instance of the group' });
+  });
+
+  it.each(calls)('%s brings the sign-in back when the session ended', async (_name, call) => {
+    vi.stubGlobal('fetch', async () => new Response('unauthorized', { status: 401 }));
+    const ended = vi.fn();
+    const stop = onUnauthorized(ended);
+    await call().catch(() => {});
+    stop();
+    expect(ended).toHaveBeenCalledOnce();
+  });
+});
+
+describe('a batch of links', () => {
+  it('asks for the report and names the pages being opened', async () => {
+    const sent: unknown[] = [];
+    vi.stubGlobal('fetch', async (_url: string, init: RequestInit) => {
+      sent.push(JSON.parse(String(init.body)));
+      return reply({ tasks: [], listed: [], opening: ['https://www.keeplinks.org/p16/abc'] });
+    });
+    const got = await addLinksWithOptions('https://www.keeplinks.org/p16/abc', {});
+    expect(sent).toEqual([{ links: 'https://www.keeplinks.org/p16/abc', report: true }]);
+    expect(got).toEqual({ tasks: [], listed: [], opening: ['https://www.keeplinks.org/p16/abc'] });
+  });
+
+  it('reads the bare list a peer on an older build answers with', async () => {
+    vi.stubGlobal('fetch', async () => reply([task({})]));
+    const got = await addLinksWithOptions('https://files.example/a', {});
+    expect(got.tasks.map((x) => x.id)).toEqual(['a']);
+    expect(got.opening).toEqual([]);
   });
 });

@@ -164,7 +164,11 @@ if (m) {
     if (sn.wiggleTilt !== 0 || sn.wiggleLift !== 0 || sn.wiggleDur !== 0) {
       fail(`${MOTION_MODULE}: the storm's wiggle still loops under reduced motion - the exemption stops at anything continuous`);
     }
-    for (const k of Object.keys(st).filter((k) => !k.startsWith('wiggle'))) {
+    if (sn.artIdle !== 0) {
+      fail(`${MOTION_MODULE}: a picture's drift still loops in the storm under reduced motion - the exemption stops at anything continuous`);
+    }
+    const loops = (k) => k.startsWith('wiggle') || k === 'artIdle';
+    for (const k of Object.keys(st).filter((k) => !loops(k))) {
       if (sn[k] !== st[k]) {
         fail(
           `${MOTION_MODULE}: under reduced motion the storm's ${k} is ${JSON.stringify(sn[k])}, not its own ${JSON.stringify(st[k])} - ` +
@@ -221,13 +225,19 @@ if (m) {
         }
       }
       // Somebody who asked for less movement asked for less movement, not for a
-      // faster bounce: only the top two levels may overshoot at all.
-      for (const level of ['off', 'subtle']) {
-        for (const k of ['damping', 'bounce']) {
-          if (table[level]?.[k] < 1) {
-            fail(`${MOTION_MODULE}: level '${level}' overshoots (${k} ${table[level][k]} < 1) - a quieter level is not a bouncier one`);
-          }
+      // faster bounce. Off never overshoots. The gentle level's layout springs
+      // as GlimStone 5 has every level spring, but settles no bouncier than the
+      // wild one, and its press and arrival stay still.
+      for (const k of ['damping', 'bounce']) {
+        if (table.off?.[k] < 1) {
+          fail(`${MOTION_MODULE}: level 'off' overshoots (${k} ${table.off[k]} < 1) - a quieter level is not a bouncier one`);
         }
+      }
+      if (table.subtle?.bounce < 1) {
+        fail(`${MOTION_MODULE}: level 'subtle' overshoots (bounce ${table.subtle.bounce} < 1) - a quieter level is not a bouncier one`);
+      }
+      if (table.subtle?.damping < table.wild?.damping) {
+        fail(`${MOTION_MODULE}: level 'subtle' springs bouncier than 'wild' (damping ${table.subtle.damping} < ${table.wild.damping})`);
       }
     }
   }

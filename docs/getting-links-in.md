@@ -28,6 +28,28 @@ where a mail client broke it across two lines. Beyond that:
   here is handed to the JDownloader backend, which is provisioned on first run
   by default (`KL_PROVISION_JD`). With no backend at all, such a file is
   refused, with the missing backend named as the reason.
+- **A Filecrypt or Keeplinks page**: paste it like any other link.
+  KnightLoader opens the page itself in the background, and a moment later
+  the links behind it arrive in the collector, packaged under the folder's
+  name. On Filecrypt it takes the Click'n'Load data where the page has it,
+  then the DLC, and only then the single links, one request at a time. A
+  captcha on the way comes up in the captcha window and the phone app, and
+  your captcha accounts can answer it too, just as they do for a hoster.
+  The web interface shows picture, click, reCAPTCHA and hCaptcha captchas.
+  A Cloudflare Turnstile shows only in the phone app. For a folder password
+  it tries the **Link password** from the add-links form first, then your
+  archive password list, and after that it asks in the captcha window, up to
+  three times. The password that opens the folder also becomes the archive
+  password of its files. Filecrypt often answers anything that is not a
+  browser with Cloudflare's browser check. Then the captcha window offers to
+  open the page in KnightLoader's own browser, where you get past the check
+  and the folder's captcha and password yourself, and KnightLoader reads the
+  links from that browser. The phone app cannot show this browser and points
+  you to the web interface. A page KnightLoader cannot read goes to the
+  JDownloader backend if one is set up: one behind the browser check where
+  there is no browser to open it in, one with a captcha it cannot show such
+  as Filecrypt's Cutcaptcha, or a layout it does not know. Without a backend
+  it is listed under the links that were not added, along with the reason.
 - **An `.nzb`**: upload it the same way and it goes to Usenet, see below.
 - **A seedbox**: see below.
 - **Sonarr and Radarr**: they hand their grabs over as if KnightLoader were
@@ -347,6 +369,33 @@ While an `.nzb` waits for an account or is being fetched by a service, the
 status strip counts it under Usenet. One the service gives up on is listed
 with the links that were not added, together with the service's reason.
 
+### Searching your indexers
+
+KnightLoader can search your Newznab indexers itself, so you do not have to
+open the indexer's site to find an `.nzb`. Add each one under Accounts, Usenet
+indexers: a name, the API address and your API key. The address is the one
+Sonarr asks for, such as `https://api.nzbgeek.info`, and `/api` is added when
+it is missing. A feed from Prowlarr works too, with the address Prowlarr shows
+for it, such as `http://prowlarr:9696/1/api`. The key is stored encrypted on
+the instance and never shown again, and it stays with the address it was saved
+for: change the address and you enter the key again. "Test indexer" asks the
+indexer what it can do, which checks the address and the key with one call.
+
+With at least one indexer switched on, the link collector's card has a
+**Search indexers** button, and the Add links screen of the phone app has the
+same search. It asks every switched-on indexer at once, each for at most 15
+seconds, and lists what they found newest first, with the indexer, the size,
+the date and, where the indexer counts them, the grabs. TV and Movies use the
+indexers' TV and movie search, Music and Books their standard categories. An
+indexer that does not answer or refuses the search is named above the results
+with its reason, and the others' results are shown all the same.
+
+**Add** fetches the result's `.nzb` from the indexer and hands it on like an
+uploaded one: to your own Usenet servers or the first debrid account that
+takes it, with the package name from the add form. The links of the results
+carry your API key, so they never leave the instance. The browser and the app
+only see an id, which stays valid for an hour; after that, search again.
+
 ## Seedboxes (FTP, SFTP, WebDAV)
 
 A seedbox is a rented server that downloads torrents for you, and KnightLoader
@@ -364,6 +413,12 @@ written into a URL is refused rather than quietly stripped, because it would be
 saved to the task list in plain text. KnightLoader logs in only when it
 downloads, so a wrong password shows up on that download and not when you save
 the login.
+
+**A stored password crosses the internet only encrypted.** For a seedbox outside
+your local network, an `ftp://` link with a stored login is fetched over FTPS,
+and a plain `webdav://` link with a stored login is refused. Use `webdavs://`
+instead. On your local network and on this machine, plain FTP and WebDAV work
+as before, and an anonymous FTP login needs no encryption anywhere.
 
 A plain `https://` link is claimed as WebDAV only when an account exists for that
 exact host, so no ordinary download is ever taken over. Public FTP archives need
@@ -419,9 +474,10 @@ have no such waits, so both go first. With **Allow free downloads** off, a
 
 ## When KnightLoader cannot use a login
 
-Rapidgator, Keep2Share, FileBoom, TezFiles, Nitroflare, filer.net, ddownload,
-KatFile, Clicknupload, FileSpace and Uploadrar logins stay with KnightLoader,
-which signs in to these hosters itself, and JDownloader never sees them. If
+Rapidgator, Keep2Share, FileBoom, TezFiles, Nitroflare, filer.net, Turbobit,
+Hitfile, GigaPeta, Upstore, Webshare, Alfafile, IcerBox,
+FileFactory, ddownload, KatFile, Clicknupload, FileSpace and Uploadrar logins
+stay with KnightLoader,
 KnightLoader's own client cannot use one of them, because the hoster answers
 in a way the client does not understand or keeps failing three times in a row
 without saying why, the login goes back to JDownloader, which signs in through
@@ -444,14 +500,26 @@ KnightLoader checks it once more and takes it back if its client works with it.
 
 ## When a hoster asks for a browser check
 
-Some hosters sit behind Cloudflare, which at times answers with a browser
-check ("Just a moment...") that only a browser running the page's scripts can
-pass. KnightLoader's own clients do not try to solve it. The download moves on
-to the next backend on the priority card, such as JDownloader or a debrid
-service that carries the hoster, and its row says that the hoster asked for a
-browser check. If no other backend can take the link, the download fails with
-that message. A stored login stays where it is, since the check says nothing
-about it.
+Some hosters sit behind Cloudflare or DDoS-Guard, which at times answer with
+a browser check ("Just a moment...") that only a browser running the page's
+scripts can pass. For the hosters that are known to do this, such as
+Florenfile, WayShare, Daofile and some Kernel Video Sharing sites,
+KnightLoader then opens the page in its own browser in the background, lets
+the check run there and reads that hoster's pages through the browser for
+the next half hour. Nothing shows in the web interface, and the downloads,
+captchas and logins run as they do for any other hoster. The browser is the
+one behind **Sign in here** (see
+[Sites signed in through the browser](#sites-signed-in-through-the-browser)),
+with a profile of its own for the hosters. Where there is none, the check is
+not tried.
+
+KnightLoader leaves a check alone when it wants a person to tick a box, or
+when the hoster is not one it reads through its browser. The download then
+moves on to the next backend on the priority card, such as JDownloader
+or a debrid service that carries the hoster, and its row says that the hoster
+asked for a browser check. If no other backend can take the link, the
+download fails with that message. A stored login stays where it is, since the
+check says nothing about it.
 
 ## Sites signed in through the browser
 
@@ -460,8 +528,7 @@ they do not take a user name and password from a program: Patreon wants a
 captcha and a code it mails you. So KnightLoader borrows the sign-in of your
 own browser instead.
 
-This works for Patreon, YouTube, Instagram, X, Facebook, TikTok, Twitch,
-Vimeo and Reddit. Add the site under **Hoster accounts** like any account:
+This works for Patreon, YouTube, Twitch and Vimeo. Add the site under **Hoster accounts** like any account:
 click **Add an account** on the card and pick it from the list, where it shows its
 domain under its name. Its window opens right away. Sign in to the site in
 your browser as you always do, and KnightLoader picks the sign-in up by
@@ -504,7 +571,7 @@ that browser holds, never what you typed, and the row says "from
 KnightLoader's sign-in browser". A sign-in there also takes back a
 **Remove**, and signing out of the site in that window signs KnightLoader out
 too. The window opens only the site and the pages it signs you in with, such
-as Google, Apple or Facebook for Patreon or TikTok, and never an address in your own
+as Google, Apple or Facebook for Patreon, and never an address in your own
 network. It closes after five minutes without input. Google sometimes turns a
 browser away that it does not know. The window then says so, and YouTube's
 sign-in works through the extension.
@@ -712,9 +779,173 @@ task, then the file over one connection. When filer.net lets an address have
 only so many free downloads an hour, the task waits out the hour. The free
 client ranks below every debrid service and above JDownloader's free mode.
 
-FileFactory, Fikper and Upstore logins still go to JDownloader. FileFactory
-has no public API any more, Fikper's API did not answer while KnightLoader's
-client was being written, and Upstore has no API at all.
+## Turbobit and Hitfile
+
+Turbobit and Hitfile belong to one company and run the same website, but each
+keeps its own accounts. With your premium login for one of them saved under
+**Hoster accounts** on the Accounts page, that site's links need no
+JDownloader. KnightLoader signs in the way the site's own pages do, asks for
+the download link and fetches the file over as many connections as you have
+set. Turbobit links work under `turbobit.net`, `turbobit.cc`, `turb.to`,
+`turb.cc`, `turb.pw`, `turbo.to`, `trbt.cc`, `trbbt.net`, `turbobif.com`,
+`torbobit.net`, `tourbobit.net` and `wayupload.com`, Hitfile links under
+`hitfile.net`, `hil.to`, `hitf.to`, `hitf.cc`, `htfl.net`, `htfl.to` and
+`htfl.cc`. The login stays with KnightLoader and is not handed to
+JDownloader. KnightLoader keeps the session for as long as the site accepts
+it, because signing in too often makes the site ask for a captcha. When it
+does, the phone app or one of your captcha accounts can answer it. The
+login's row shows what the site says about it: premium or free, when the plan
+runs out and how much of today's traffic is left.
+
+The link collector names every link of these sites as soon as it arrives and
+says whether it is still online, with or without a login. A whole paste goes
+out as one question. The site's link checker names no size, so the size shows
+once the download starts.
+
+A download fails with a clear reason when the site turns the login down, when
+the account has no premium, when today's or this month's traffic is used up
+or does not cover the file, when the site has blocked premium on the account
+for now, and when the file is gone. Once the traffic is used up, that site's
+links go to the next backend on the priority card until the site says the
+traffic is back, or for an hour when it does not say.
+
+Without a premium login a link of these sites downloads for free, the way the
+site's free download page does it: a captcha, mostly Cloudflare Turnstile,
+which the phone app or one of your captcha accounts can answer, then the
+countdown the site sets, shown on the task, then the file over one
+connection. When the site makes the address wait between free downloads, the
+task keeps running, shows the time left and starts again once it is over. A
+wait of more than three hours fails the download, which is tried again once
+the wait is over. A file only premium accounts may download fails with that
+reason. The free client ranks below every debrid service and above
+JDownloader's free mode.
+
+Fikper logins still go to JDownloader. Fikper's API did not answer while
+KnightLoader's client was being written.
+
+## GigaPeta
+
+A `gigapeta.com/dl/…` link needs no JDownloader. GigaPeta has no API, so
+KnightLoader reads its pages the way a browser does. The link collector shows
+the name, the size and whether the file is still there.
+
+With your GigaPeta premium login saved under **Hoster accounts**, KnightLoader
+signs in itself, keeps the session and downloads over up to six connections.
+The login is not handed to JDownloader, and its row shows whether GigaPeta
+calls the account premium and when the plan runs out.
+
+Without a premium login the download is free: GigaPeta shows a picture with
+six digits, which the phone app or one of your captcha accounts can read, and
+then the file comes over one connection. When GigaPeta makes an address wait
+before its next free download, or takes only one free download at a time, the
+task waits with the time on its row and then tries again. A file GigaPeta
+hands out to signed-in users only waits for a login or a debrid service.
+
+## Upstore
+
+An `upstore.net/…` link needs no JDownloader, and neither does one on
+`upsto.re`. Upstore has no API, so KnightLoader goes through its pages as a
+browser does, and the link collector shows the name, the size and whether
+the file is still there.
+
+With your Upstore premium login saved under **Hoster accounts**, KnightLoader
+signs in itself and the login does not go to JDownloader. When Upstore asks
+for the picture captcha of its sign-in form, the phone app or one of your
+captcha accounts can answer it. The login's row shows premium or free, when
+the plan runs out and how much of the daily traffic is left. A premium
+download opens as many connections as the task allows. Once the daily traffic
+is used up, Upstore links go to the next backend on the priority card for an
+hour, and then the login is tried again.
+
+Without a premium login the download is free and slow: KnightLoader accepts
+Upstore's terms as its download page asks, sits out the countdown with the
+time on the task's row, and then asks for an hCaptcha through the phone app or
+your captcha accounts. The file comes over one connection. When Upstore makes
+an address wait between free downloads, the task waits that long, up to three
+hours. A file Upstore keeps for premium accounts, such as one larger than
+2 GB, waits for a premium login or a debrid service.
+
+## Webshare
+
+A `webshare.cz` link needs no JDownloader, with or without a login. Links
+written as `webshare.cz/#/file/…`, `webshare.cz/file/…` and the short form
+all work. KnightLoader asks Webshare's own API, the one its website runs on,
+so the link collector names every Webshare link with its size and whether it
+is still there as soon as it arrives.
+
+With your Webshare login saved under **Hoster accounts**, KnightLoader signs
+in itself, the same way Webshare's website does, and keeps the session, so a
+restart needs no new sign-in. The login stays with KnightLoader and is not
+handed to JDownloader. Its row shows the VIP time left, or the credits of an
+account without VIP, which Webshare also downloads at full speed. Without VIP
+or credits the login does not take the links.
+
+Without a login a Webshare link downloads for free through the same API, over
+one connection and at the speed Webshare gives free downloads. The free client
+ranks below every debrid service and above JDownloader's free mode. A file
+locked with a password fails with that reason, and a deleted file fails as
+gone.
+
+## Alfafile
+
+With your Alfafile premium login saved under **Hoster accounts**, an
+`alfafile.net/file/…` link needs no JDownloader. KnightLoader signs in through
+Alfafile's own API, asks it for the download link and fetches the file over up
+to five connections, as JDownloader does on a premium account. The login stays
+with KnightLoader and is not handed to JDownloader. Its row shows premium or
+free, when the plan runs out and how much traffic is left.
+
+The link collector names Alfafile links through Alfafile's own link checker,
+with or without a login, fifty links to a question.
+
+A download fails with a clear reason when Alfafile turns the login down, when
+the account has no premium, when its traffic does not cover the file and when
+the file is gone. Once the traffic has run out, Alfafile links go to the next
+backend on the priority card for an hour, and then the login is tried again.
+Alfafile's API serves premium accounts only, so free Alfafile links stay with
+JDownloader.
+
+## IcerBox
+
+With your IcerBox premium login saved under **Hoster accounts**, an
+`icerbox.com` link needs no JDownloader. KnightLoader signs in through the API
+IcerBox's website runs on, asks it for a download ticket and fetches the file.
+The login stays with KnightLoader and is not handed to JDownloader. Its row
+shows premium or free, when the plan runs out and how much traffic is left for
+the day.
+
+The link collector names every IcerBox link with its size and whether it is
+still there, with or without a login.
+
+IcerBox asks for a reCAPTCHA at sign-in and sometimes before a download. The
+phone app or one of your captcha accounts can answer it. A download fails with
+a clear reason when IcerBox turns the login down, when the account has no
+premium, when its traffic does not cover the file and when the file is gone.
+IcerBox gives files to premium accounts only, so without a login an IcerBox
+link waits for a debrid service or for JDownloader.
+
+## FileFactory
+
+A `filefactory.com/file/…` link needs no JDownloader. KnightLoader reads the
+file page for the name and the size, asks FileFactory's download API for the
+link and fetches the file. The link collector names every FileFactory link as
+soon as it arrives and marks the ones that are gone. Links from before
+FileFactory's relaunch, with twelve-character ids, are all gone.
+
+With your FileFactory premium login saved under **Hoster accounts**, the
+download skips the countdown and goes over as many connections as you
+have set.
+The login stays with KnightLoader and is not handed to JDownloader. The
+login's row shows what FileFactory says about it: premium or free and when the
+plan runs out.
+
+Without a premium login the download is free, the way FileFactory's own page
+does it: a countdown of about two minutes, shown on the task, then the file
+over one connection. FileFactory asks no captcha for it. When FileFactory has
+had enough downloads from your address, the task waits an hour. A file
+FileFactory keeps for premium accounts and a file locked with a password fail
+with that reason. The free client ranks below every debrid service and above
+JDownloader's free mode.
 
 ## ddownload
 
@@ -822,6 +1053,202 @@ API key, so with a premium login there JDownloader goes first, and so does a
 debrid service that carries Send.now. A short link (`send.now/d/…`) and a
 folder go to JDownloader as well.
 
+## More hosters on the XFileSharing client
+
+These hosters run on the same client as ddownload, so their links need no
+JDownloader either. The link collector shows the name, the size and whether
+the file is still there. KnightLoader signs in with a login saved under
+hoster accounts, and the login does not go to JDownloader. Without premium
+the download is free, with the hoster's countdown and captcha. Everything
+else works as for ddownload.
+
+| Hoster | Domains | What is different |
+| --- | --- | --- |
+| Isra.cloud | `isra.cloud` | Every file is kept for premium accounts, which Isra.cloud calls Isra Pass. Without a login the link collector still names and sizes the file, and the download waits for a premium login or a debrid service. The sign-in asks for the site's own digit captcha, which KnightLoader reads off the page. A premium download uses up to two connections. |
+| DailyUploads | `dailyuploads.net`, `dailyuploads.im`, `dailyuploads.io`, `dailyuploads.vip` | One connection, free or premium. |
+| File.al | `file.al` | The sign-in asks for a reCAPTCHA. A free download counts down for a minute and asks for a reCAPTCHA on the file page itself. |
+| RapidRAR | `rapidrar.com` | One connection, free or premium. |
+| FileStore.me | `filestore.me` | One connection, free or premium. A `filestore.to` link belongs to another hoster and still goes to JDownloader. |
+| Filextras | `filextras.com` | One connection, free or premium. |
+| UsersDrive | `usersdrive.com` | The file page counts down and asks for a Turnstile captcha straight away. Two connections, free or premium. |
+| UbiqFile | `ubiqfile.com` | Videos are kept for premium accounts. |
+| Filedot | `filedot.sc`, `filedot.to`, `filedot.xyz`, `filedot.st`, `filedot.top` | The file page shows no size, so the link collector shows the name only. |
+| Hexload | `hexload.com`, `hexupload.net`, `hexupload.com` | The second form counts down half a minute and asks for a Turnstile captcha. The sign-in asks for one too. One connection, free or premium. |
+| Uploady | `uploady.io`, `uploady.to` | A free download counts down two minutes on the file page, then the second form asks for an hCaptcha. A free download cannot resume. One connection, free or premium. |
+| DataVaults | `datavaults.co` | The second form counts down and asks for a reCAPTCHA. One connection, free or premium. |
+| Ex-Load | `ex-load.com` | The file page counts down and asks for an hCaptcha straight away. Some files are kept for premium accounts. The sign-in asks for an hCaptcha. Two connections, free or premium. |
+| FileQ | `fileq.net` | The file page counts down and asks for a Turnstile captcha straight away. One connection, free or premium. |
+| Up-4ever | `up-4ever.net`, `up-4ever.org`, `up-4ever.com`, `upload-4ever.com`, `up-4.net` | The free download counts down and asks for a Turnstile captcha. One connection, free or premium. |
+| FastBit | `fastbit.cc` | Every file is kept for premium accounts. Without a login the link collector still names and sizes the file, and the download waits for a premium login or a debrid service. The sign-in asks for a reCAPTCHA. |
+| FastFile | `fastfile.cc` | The site turns a free download of a video away as premium only, so it waits for a premium login or a debrid service. One connection, free or premium. |
+| ModsBase | `modsbase.com`, `uploadfiles.eu` | The file page counts down a few seconds, without a captcha. One connection, free or premium. |
+| ShareMods | `sharemods.com` | No captcha on the free download. KnightLoader signs in on the site's plain sign-in form, since its usual sign-in page sits behind Cloudflare's browser check. One connection, free or premium. |
+| EliteFile | `elitefile.net`, `elfile.net` | Files are usually kept for premium accounts, so a download waits for a premium login or a debrid service. The sign-in asks for a reCAPTCHA. |
+| Hot4Share | `hot4share.com` | The file page shows no size, so the link collector shows the name only. Many files are kept for premium accounts and wait for a premium login or a debrid service. A free download uses one connection without resume. |
+| KenFiles | `kenfiles.com` | The second form counts down and asks for a Turnstile captcha. A free download uses one connection without resume, a premium one up to two. |
+| SubyShare | `subyshare.com` | The second form counts down and asks for a picture captcha of six characters. A file over the free size limit waits for a premium login or a debrid service. One connection, free or premium. |
+| Upload42 | `upload42.com` | The file page counts down a minute straight away. One connection, free or premium. |
+| DataNodes | `datanodes.to` | The second form counts down a few seconds and asks for a Turnstile captcha. A free download uses one connection, a premium one as many as the settings allow. |
+| FileKeeper | `filekeeper.net` | The download page counts down a few seconds before the link. A free download uses one connection, a premium one as many as the settings allow. |
+| UploadHive | `uploadhive.com` | No captcha and no countdown on the free download, which uses one connection. A premium download uses as many as the settings allow. |
+| DL-file | `dl-file.com` | No captcha and no countdown on the free download. One connection, free or premium. |
+| APKadmin | `apkadmin.com` | The file page counts down a few seconds, without a captcha. A free download cannot resume. One connection, free or premium. |
+| Theuser.cloud | `theuser.cloud` | The captcha is a row of digits on the page, which KnightLoader reads by itself. A free download uses one connection, a premium one as many as the settings allow. |
+| Cosmobox | `cosmobox.org` | The second form counts down a minute and asks for a reCAPTCHA. A free download cannot resume. One connection, free or premium. |
+| Cloubix | `cloubix.com` | The second form counts down a few seconds and asks for a Turnstile captcha. A free download uses one connection, a premium one as many as the settings allow. |
+| Filezz | `filezz.cloud` | Files go to premium accounts or to a login that pays the file's price. Without a login the link collector still names and sizes them, and the download waits for your login or a debrid service. |
+| Filoz | `filoz.net` | Every file link sends a visitor without a login to the sign-in page, so a Filoz link is checked and downloaded on your login only. |
+| BRupload | `brupload.net` | The file page shows no size, so the link collector shows the name only. Without premium the site hands out files up to 1 GB, and a bigger one waits for a premium login or a debrid service. A free download uses one connection. |
+| Dosya.co | `dosya.co` | The file page counts down a few seconds straight away, without a captcha. |
+| FileBlade | `fileblade.com` | An owner can keep files over 1 MB from free downloads, and such a file waits for a premium login or a debrid service. |
+| FileServe | `fileserve.com` | The second form counts down and asks for an hCaptcha. |
+| QtyFiles | `qtyfiles.com` | No captcha and no countdown on the free download, which uses one connection without resume. A premium download uses up to ten. |
+| RapidCloud | `rapidcloud.cc` | The file page counts down a minute and asks for an hCaptcha straight away. A file the site sells on its own waits for a premium login or a debrid service. One connection, free or premium, and a free download cannot resume. |
+| SakuraFile | `sakurafile.com` | The second form counts down and asks for a reCAPTCHA. One connection, free or premium, and a free download cannot resume. |
+| TransFaze | `transfaze.com` | The second form counts down a minute, without a captcha. A free download uses one connection. |
+| UploadCloud | `uploadcloud.pro` | The second form counts down and asks for an hCaptcha. One connection, free or premium, and a free download cannot resume. |
+| Xubster | `xubster.com` | The second form asks for a picture captcha. Bigger files are kept for premium accounts and wait for a premium login or a debrid service. A free download uses one connection, a premium one two. |
+| BtaFile | `btafile.com` | The second form counts down 45 seconds and shows the script's own digits, which KnightLoader types in itself. One connection, free or premium, and a free download cannot resume. |
+| DownUp | `downup.me`, `downup.space`, `dwp.la` | The second form counts down a minute and asks for a Turnstile captcha. |
+| TStorage | `tstorage.info` | The file page holds the second form straight away, without a captcha. A free download uses one connection. |
+| Filedd | `filedd.com` | The site answers on plain HTTP only. The file page counts down two minutes and shows the script's own digits, which KnightLoader types in itself. A file over the free size limit waits for a premium login or a debrid service. One connection, free or premium, and a free download cannot resume. |
+| Uploadao | `uploadao.com` | The second form counts down a minute and asks for a Turnstile captcha. |
+| Rarlink | `rarlink.com` | The second form counts down two minutes and asks for a Turnstile captcha. One connection, free or premium, and a free download cannot resume. |
+| Forafile | `forafile.com` | The file page holds the second form straight away, with no captcha and no countdown. |
+| Mega4up | `mega4upload.net`, `mega4upload.com`, `mega4up.org` | The second form counts down half a minute and asks for a Turnstile captcha. One connection, free or premium, and a free download cannot resume. |
+| TheFilesLocker | `thefileslocker.net`, `thefileslocker.com` | The file page shows no size, so the link collector shows the name only. The second form counts down ten seconds and asks for a reCAPTCHA. Up to eight connections, free or premium. |
+| SilkFiles | `silkfile.com`, `silkfiles.com` | The file page shows no size, so the link collector shows the name only. The second form counts down two minutes and shows the script's own digits, which KnightLoader types in itself. A file over 15 MB waits for a premium login or a debrid service. |
+| Florenfile | `florenfile.com`, `lafile.com` | The site sits behind Cloudflare's browser check. The second form counts down ninety seconds and asks for an hCaptcha. A free download uses one connection without resume, a premium one up to four. |
+| WayShare | `wayshare.cc` | The site sits behind Cloudflare's browser check. Most files are videos kept for premium accounts, which wait for a premium login or a debrid service. One connection, free or premium. |
+| Daofile | `daofile.com`, `dsht.link` | The site sits behind Cloudflare's browser check. Most files are kept for premium accounts, which wait for a premium login or a debrid service. One connection, free or premium, and a free download cannot resume. |
+| ASFile.AL | `asfile.al` | The file page counts down a minute and asks for a reCAPTCHA straight away. Without premium the site hands out files up to 999 MB, and a bigger one waits for a premium login or a debrid service. A free download uses one connection, a premium one up to ten. |
+| CloudGhost | `cloudghost.net` | The file page shows no size, so the link collector shows the name only. No captcha and no countdown on the free download. A file over the free size limit waits for a premium login or a debrid service. |
+| DownloadAni.me | `downloadani.me` | The second form counts down three minutes and asks for an hCaptcha. A free download uses one connection without resume. |
+| DownloadWella | `downloadwella.com` | The file page holds the second form straight away, with no captcha and no countdown. |
+| DUpload | `dupload.net` | The file page holds the second form straight away, with no captcha and no countdown. A free download uses one connection. |
+| EZVN | `ezvn.net` | The file page shows no size, so the link collector shows the name only. The second form counts down a minute and asks for a Turnstile captcha. Files over 200 MB, and many smaller ones, are kept for premium accounts and wait for a premium login or a debrid service. |
+| Fast Down | `down.fast-down.com` | The second form counts down half a minute and asks for a Turnstile captcha. A free download uses one connection, a premium one as many as the settings allow. |
+| Uplod.ir | `uplod.ir` | The file page counts down ten seconds straight away, without a captcha. One connection, free or premium. |
+| UpZur | `upzur.com` | No captcha and no countdown on the free download, which uses one connection. |
+| WetaFiles | `wetafiles.com` | No captcha and no countdown on the free download, which uses one connection. The file page shows no size and cuts a long name short, so the link collector names a file only when its name fits. |
+
+## Novafile, FileFox, Hotlink.cc and Hxfile
+
+These four run on the XFileSharing client too, so a free download needs no
+JDownloader. The link collector shows the name, the size and whether the file
+is still there. Their logins stay with JDownloader, so with a premium login
+there JDownloader goes first, and so does a debrid service that carries the
+hoster. Without either, KnightLoader downloads for free with the hoster's
+countdown and captcha.
+
+| Hoster | Domains | What is different |
+| --- | --- | --- |
+| Novafile | `novafile.org`, `novafile.com` | The file page asks for an hCaptcha first and then counts down a minute and a half. One connection. |
+| FileFox | `filefox.cc` | The file page asks for an hCaptcha first and then counts down a few minutes. Most files are kept for premium accounts and wait for a premium login or a debrid service. One connection. |
+| Hotlink.cc | `hotlink.cc` | Now and then a script checks a visitor before the file page, and KnightLoader passes it the way the script does. The second form counts down a minute. Videos are kept for premium accounts, and an address gets one free download a day. One connection without resume. |
+| Hxfile | `hxfile.co` | The file page counts down a few seconds and asks for a reCAPTCHA straight away. Its sign-in page sits behind Cloudflare's browser check, which is why the login stays with JDownloader. One connection. |
+
+## Hosters on YetiShare
+
+These hosters run YetiShare, a file hosting script, and KnightLoader
+downloads from all of them on one client, so their links need no JDownloader.
+The link collector shows the name, the size and whether the file is still
+there.
+
+Without a login the download is free, the way the site's own page does it:
+the countdown, shown on the task, then the captcha the site asks for, then
+the file over one connection. When a site makes your address wait between
+free downloads, or says its free downloads are used up, the task waits. A file
+the site keeps for premium or registered members fails with that reason, and
+so does a file locked with a password.
+
+With a premium login saved under **Hoster accounts**, KnightLoader signs in on
+the site's sign-in form, answers a captcha there when the site shows one, and
+downloads over as many connections as you have set, unless the table says
+otherwise. The login stays with KnightLoader and is not handed to JDownloader.
+The login's row shows premium or free and when the plan runs out.
+
+| Hoster | Domains | What is different |
+| --- | --- | --- |
+| MegaUp | `megaup.net` | The file page puts the download link together in a script, and KnightLoader builds it the same way. |
+| 1Cloud File | `1cloudfile.com` | The file page writes the download link in code, which KnightLoader decodes. |
+| 1FileSharing | `1filesharing.com` | None. |
+| ASDocs | `asdocs.net`, `asdfiles.com` | A free download counts down about six minutes. |
+| BippUpload | `bippupload.com` | None. |
+| BowFile | `bowfile.com` | None. |
+| Cnubis | `cnubis.com` | None. |
+| Devdrive | `devdrive.cloud` | A free download counts down ten seconds, then asks for a reCAPTCHA. |
+| FHScript | `fhscript.com` | The demo site of the YetiShare script itself. |
+| FileKnot | `fileknot.io` | None. |
+| Fireload | `fireload.com` | None. |
+| GFXFile | `gfxfile.com` | One connection, free or premium. |
+| ImgPorn | `imgporn.to`, `thotdrive.com` | The download button asks the site for the link with the file's hash, and KnightLoader does the same. |
+| iOSddl | `iosddl.net` | A premium download uses up to two connections. |
+| iwara.zip | `iwara.zip` | None. |
+| LoadedFiles | `loadedfiles.net`, `loadedfiles.org`, `loadedfiles.st` | None. |
+| Mediafile | `mediafile.cc`, `mediafiles.cc`, `mediafile.cloud`, `mediafiles.club` | None. |
+| MegaDB | `megadb.net` | The site shows a file page only to a visitor coming from its own pages, and KnightLoader asks that way. |
+| MundoFile | `mundofile.com` | The site's HTTPS does not work, so KnightLoader talks to it over plain HTTP. One connection, free or premium. |
+| SBUpload | `sbupload.com`, `usersdownload.com` | The sign-in asks for a reCAPTCHA. |
+| SharePlace | `shareplace.org`, `shareplace.com` | A premium download uses up to ten connections. |
+| SQZFILE | `sqzfile.com` | One connection, free or premium. |
+| Syncs Online | `syncs.online` | One connection, free or premium. |
+| udrop | `udrop.com` | None. |
+| UltimBox | `ultimbox.org`, `ultimbox.com` | None. |
+| Xenupload | `xenupload.com` | None. |
+
+Sharing.wtf, BRFiles, WDfiles and Dr-FarFar also run YetiShare and stay with
+JDownloader: Sharing.wtf lets only signed-in members download, BRFiles
+shows pages of its own to premium members only, WDfiles asks every visitor to
+click a button of a given colour, and Dr-FarFar's browser check wants a
+person to tick a box.
+
+## Video and image hosters on the XFileSharing client
+
+Some video and image hosters run the XFileSharing script too, and
+KnightLoader reads their links on the same client. Links to the file page, the
+player page (`/e/…`, `/embed-…`) and the download page (`/d/…`) all lead to the
+same video. The link collector shows the video's name and whether it is still
+there.
+
+KnightLoader reads the player: a video file goes to the download engine with
+the player page as referer, and an HLS stream goes to yt-dlp, which has to be
+running. Where the player only plays an advert, KnightLoader takes the site's
+own video download instead, which hands out the uploaded file in its best
+quality. Some sites show the player only after a short wait on the file page,
+which KnightLoader sits out. On an image host KnightLoader takes the full-size
+picture, not the thumbnails around it. When a page shows nothing
+KnightLoader can read, or the video is a stream while yt-dlp is off, the link
+goes on to JDownloader. These hosters need no login.
+
+| Hoster | Domains | Notes |
+| --- | --- | --- |
+| BigWarp | `bigwarp.pro`, `bigwarp.io`, `bigwarp.art`, `bigwarp.cc` | The player only plays an advert, so the video comes through the site's own download, which waits five seconds before it hands out the link. |
+| LuluStream | `lulustream.com`, `luluvdo.com`, `luluvid.com`, `lulu.st`, `lulu0.ovh`, `luluvdoo.com`, `lulust.com`, `luluvido.com`, `lplaygo.com`, `luplaylu.com` | The player plays an HLS stream, which yt-dlp fetches. |
+| mp4upload | `mp4upload.com` | The video comes from the player page, which skips the file page's countdown. Two connections. |
+| IMGPV | `imgpv.com` | The picture is saved under its title on the page. |
+| StreamWish | `embedwish.com`, `streamwish.com`, `streamwish.to`, `awish.pro`, `wishembed.pro`, `vidcloud.top`, `gdplry.online`, `jwplayerhls.com`, `wishonly.site`, `dwish.pro`, `cloudwish.xyz`, `playerwish.com`, `rapidplayers.com`, `streamhg.com`, `hlsflex.com`, `swiftplayers.com`, `ultpreplayer.com`, `recordplay.biz`, `hgplaycdn.com`, `hailindihg.com`, `auvexiug.com`, `davioad.com`, `habetar.com`, `hglink.to`, `kravaxxa.com`, `zuvioeb.com`, `tryzendm.com`, `yuguaab.com`, `xenolyzb.com`, `guxhag.com`, `dumbalag.com`, `haxloppd.com`, `medixiru.com`, `hgcloud.to`, `hgplayer.sbs`, `audinifer.com`, `vibuxer.com`, `hanerix.com`, `masukestin.com`, `playnixes.com`, `hglamioz.com`, `niramirus.com`, `huntrexus.com` | The player plays an HLS stream, which yt-dlp fetches. |
+| VidHide | `vidhideplus.com`, `vidhide.com`, `vidhidepro.com`, `vidhidehub.com`, `moflix-stream.click`, `javplaya.com`, `filelions.to`, `filelions.com`, `filelions.online`, `filelions.site`, `alions.pro`, `vidhidepre.com`, `dlions.pro`, `playrecord.biz`, `mycloudz.cc`, `nikaplayer.com`, `niikaplayerr.com`, `vidhidefast.com`, `seraphinapl.com`, `taylorplayer.com`, `dinisglows.com`, `dingtezuni.com`, `dintezuvio.com`, `dhtpre.com`, `callistanise.com`, `mivalyo.com`, `minochinos.com`, `morencius.com` | The player moves to the site's current mirror, and its HLS stream goes to yt-dlp. |
+| Uqload | `uqload.vc`, `uqload.is`, `uqload.bz`, `uqload.cx`, `uqload.net`, `uqload.ws`, `uqload.to`, `uqload.io`, `uqload.co`, `uqload.com`, `uqload.cc` | The player plays an HLS stream, which yt-dlp fetches. |
+| Abstream | `abstream.to` | The player plays an HLS stream, which yt-dlp fetches. |
+| AnaFast | `anafast.org` | The player plays an HLS stream, which yt-dlp fetches. |
+| CDNPlus | `cdnplus.org`, `cdnplus.buzz` | The player moves to `cdnplus.buzz`, and its HLS stream goes to yt-dlp. |
+| Fastream | `fastream.to` | The file page waits five seconds before it shows the player, whose HLS stream yt-dlp fetches. |
+| ImageTwist | `imagetwist.com`, `croea.com`, `imageshimage.com`, `imagexport.com`, `imagenpic.com`, `phun.imagetwist.com` | The full picture is saved under its own file name. |
+| media.cm | `media.cm`, `cloudvideo.tv` | The player plays the uploaded file, which the download engine fetches. |
+| NowPlay | `nowplay.to` | The player plays an HLS stream, which yt-dlp fetches. |
+| 1VID | `1vid.xyz` | The player plays an HLS stream, which yt-dlp fetches. |
+| StreamRuby | `streamruby.com` | The player plays an HLS stream, which yt-dlp fetches. |
+| VidMoly | `vidmoly.net`, `vidmoly.me`, `vidmoly.biz`, `vidmoly.to` | The player plays an HLS stream, which yt-dlp fetches. |
+| Vidoba | `vidoba.org`, `vidroba.com`, `vidoba.net` | The player plays an HLS stream, which yt-dlp fetches. |
+| Vipr | `vipr.im` | The full picture is saved under its own file name. |
+| vTube | `vtube.network`, `vtube.to`, `vtplayer.net`, `vtbe.to` | The player plays an HLS stream, which yt-dlp fetches. |
+| VidSpeed | `vidspeed.space`, `vidspeed.org`, `vidspeeds.com`, `vidspeed.net`, `vidspeeds.org` | The player plays an HLS stream, which yt-dlp fetches. |
+| DoodStream | `doodstream.com`, `dood.re`, `doods.pro`, `dood.so`, `dood.to`, `doodapi.com`, `dood.watch`, `dood.cx`, `doodstream.co`, `dood.la`, `dood.ws`, `dood.pm`, `dood.sh`, `dood.one`, `dood.tech`, `dood.wf`, `dood.yt`, `dooood.com`, `ds2play.com`, `ds2video.com`, `d0o0d.com`, `do0od.com`, `d0000d.com`, `d000d.com`, `dood.li`, `dood.work`, `dooodster.com`, `vidply.com`, `do7go.com`, `all3do.com`, `doply.net`, `vide0.net`, `vvide0.com`, `d-s.io`, `dsvplay.com`, `myvidplay.com`, `playmogo.com`, `my3cloud.com` | The player asks the site for the file's address with a token from the page, and the download engine fetches the MP4 file. |
+| VOE | `voe.sx` | The player page sends the browser on to a mirror, which keeps the player's settings encoded. KnightLoader decodes them, and yt-dlp fetches the HLS stream. |
+| SaveFiles | `savefiles.com` | The player page loads the player only once play is pressed, which KnightLoader does for you. yt-dlp fetches the HLS stream. |
+| Upbolt | `upbolt.to` | The player page loads the player only once play is pressed, which KnightLoader does for you. yt-dlp fetches the HLS stream. |
+
 ## Pixeldrain
 
 A Pixeldrain file link (`pixeldrain.com/u/…`) needs no JDownloader, and
@@ -926,6 +1353,103 @@ An archive link (`workupload.com/archive/…`) goes to JDownloader, and a debrid
 service that carries Workupload goes first. With **Allow free downloads** off,
 a Workupload link waits for one.
 
+## ExtMatrix
+
+An `extmatrix.com/files/…` link needs no JDownloader, in the old form and in
+the `/v2/files/…` form of ExtMatrix's new site. The link collector asks
+ExtMatrix's link checker about a whole paste at once and shows each file's
+name, size and state.
+
+To use an ExtMatrix premium account, add an ExtMatrix login under **Hoster
+accounts** with the API key from your ExtMatrix account as the password. The
+user name does not matter. KnightLoader asks ExtMatrix's API for the download
+link with it, and the key is not handed to JDownloader. With a key stored,
+ExtMatrix links rank where the login's row sits on the priority card.
+
+Without a key, or when the API hands out no link for it, the download is free:
+ExtMatrix's countdown runs first, then a Cloudflare Turnstile captcha goes to
+the phone app or one of your captcha accounts, and the file comes over one
+connection. When ExtMatrix says an address has had its free downloads for now,
+the task waits with the reason on its row. A file ExtMatrix keeps for premium
+accounts waits for a key or a debrid service.
+
+## VikingFile
+
+A `vikingfile.com/f/…` link needs no JDownloader. KnightLoader asks
+VikingFile's API for the name, the size and the state of every file in a
+paste. Before a download VikingFile wants a Cloudflare Turnstile captcha,
+which the phone app or one of your captcha accounts can answer, and the file
+then comes over one connection.
+
+VikingFile opens its file pages on mirror domains that change from time to
+time. KnightLoader follows a `vikingfile.com` link there, but leaves a link
+written with a mirror domain to the other backends. A VikingFile login stays
+with JDownloader, and a debrid service that carries VikingFile goes first.
+
+## Jumploads
+
+A `jumploads.com/file/…` link needs no JDownloader, and neither does one
+written with the old `goloady.com` domain. The link collector shows the name,
+the size and whether the file is still there. The free download takes the
+link Jumploads' own page holds, without a captcha or a wait, and goes over one
+connection, since Jumploads' servers do not resume a free download. Jumploads
+allows an address one free file a day; after that the task waits six hours
+with the reason on its row. A file Jumploads keeps for premium accounts, a
+private file and a file locked with a password fail with that reason.
+
+A folder link goes to JDownloader, and so does a Jumploads login. A login
+there and a debrid service that carries Jumploads go first. With **Allow free
+downloads** off, a Jumploads link waits for one of them.
+
+## Mixdrop
+
+A Mixdrop link needs no JDownloader, in its file form (`mixdrop.ag/f/…`) and
+its embed form (`/e/…`), and on any of the many domains Mixdrop moves
+between, such as `mixdrop.co`, `mxdrop.to` or `m1xdrop.bz`. KnightLoader asks
+for every link at `mixdrop.ag`, which sends it on to wherever the site lives
+now. The link collector shows the name, the size and whether the file is
+still there.
+
+Before a download Mixdrop runs an invisible reCAPTCHA. It comes up in the
+captcha window and the phone app, and your captcha accounts can answer it
+too. The file then comes over one connection. A debrid service that carries Mixdrop goes first, and with
+**Allow free downloads** off a Mixdrop link waits for one.
+
+## Streamtape
+
+A Streamtape link (`streamtape.com/v/…` or `/e/…`, also on its other domains
+such as `streamtape.cc` or `strcloud.link`) needs no JDownloader. The link
+collector shows the video's name, its size and whether it is still there.
+Streamtape asks no captcha and no wait. Its page builds the download link in
+a script, and KnightLoader builds it the same way. A debrid service that
+carries Streamtape goes first, and with **Allow free downloads** off a
+Streamtape link waits for one.
+
+## Sendspace
+
+A `sendspace.com/file/…` link needs no JDownloader. The link collector shows
+the name, the size and whether the file is still there, and the download
+takes the link on the page's own button over one connection, with no captcha
+and no wait. When Sendspace says an address has had its free downloads for
+the day or the hour, the task waits as long as Sendspace says, with the
+reason on its row. A file locked with a password fails with that reason.
+
+A folder link goes to JDownloader, and so does a Sendspace login. A login
+there and a debrid service that carries Sendspace go first. With **Allow free
+downloads** off, a Sendspace link waits for one of them.
+
+## MoonDL and Anonfile
+
+MoonDL and Anonfile run the newer XFileSharing front end, which builds its
+pages in the browser from the site's own JSON calls. KnightLoader makes the
+same calls, so a `moondl.com` or `anonfile.de` link needs no JDownloader. The
+link collector shows the name, the size and whether the file is still there.
+
+| Hoster | Domains | What is different |
+| --- | --- | --- |
+| MoonDL | `moondl.com` | The free download counts down half a minute and asks for a reCAPTCHA. One connection without resume. A premium login stays with JDownloader or a debrid service. |
+| Anonfile | `anonfile.de` | The free download counts down a few seconds and asks for a code of digits, which KnightLoader reads itself. The site spaces free downloads out by a couple of minutes, and the task waits that out. One connection. |
+
 ## Google Drive
 
 A Google Drive file link needs no JDownloader, in any of its forms:
@@ -1029,6 +1553,50 @@ sender allowed, fail as gone.
 
 A debrid service that carries SwissTransfer goes first. With **Allow free
 downloads** off, a SwissTransfer link waits for one.
+
+## Yandex Disk
+
+A Yandex Disk link (`disk.yandex.ru/d/…`, also on `disk.yandex.com`,
+`disk.yandex.net` and the short `yadi.sk`) needs no JDownloader. KnightLoader
+asks Yandex's public Disk API, which needs no login and shows none of the
+captchas the website does. A shared folder stages one task per file, and its
+subfolders become packages. The link collector names every file as it
+arrives, and a deleted share fails as gone.
+
+When Yandex says a file has been downloaded too often for the day, the task
+waits an hour and tries again. A debrid service that carries Yandex Disk goes
+first. With **Allow free downloads** off, a Yandex Disk link waits for one.
+
+## iCloud Drive
+
+A file shared from iCloud Drive with a public link
+(`icloud.com/iclouddrive/…`) needs no JDownloader and no Apple account.
+KnightLoader asks iCloud the way its own web page does, for the file's name,
+its size and a download link. The link collector asks about a whole paste at
+once, and a share that has been taken back fails as gone. A shared folder
+fails with that reason, and photo links on `icloud.com` still go to
+JDownloader.
+
+## Kernel Video Sharing sites
+
+Many video sites run on Kernel Video Sharing (KVS), and a link to a video
+page on one of them needs neither JDownloader nor yt-dlp. KnightLoader reads
+the page, takes the links the page hands its player and fetches the best
+quality that answers. Some sites scramble those links with the site's licence
+code, and KnightLoader puts them right the way the player does. A few sites
+keep their videos on ok.ru and pass them through a relay of their own that
+only answers a browser's player. For those KnightLoader asks ok.ru for the
+qualities itself, with the key the page gives its player. A page that shows
+its player in an embed frame is read through that frame. The link collector
+names every video as it arrives and marks the ones that are gone. 4K Porn,
+Love4Porn and Pisshamster sit behind a browser check, which KnightLoader
+passes in its own browser (see
+[When a hoster asks for a browser check](#when-a-hoster-asks-for-a-browser-check)).
+
+A private video fails with a note that it needs a signed-in account, and a
+video the site only streams in pieces fails as well, so you can hand it to
+yt-dlp. The sites are listed on the [hoster page](hosters.md). A debrid
+service that carries one of them goes first.
 
 ## Sonarr and Radarr
 

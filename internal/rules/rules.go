@@ -617,7 +617,13 @@ func (cd cond) match(c Candidate) bool {
 	return false
 }
 
+// matchSize tests a size, where 0 is one not known yet. No condition holds
+// for that, as in JDownloader, or a filter on small files would take every
+// link whose size has not come in.
 func (cd cond) matchSize(n int64) bool {
+	if n == 0 {
+		return false
+	}
 	switch cd.op {
 	case OpBetween:
 		return n >= cd.min && (!cd.hasMax || n <= cd.max)
@@ -703,7 +709,7 @@ func compileSize(c Condition, out cond) (cond, error) {
 			return cond{}, errors.New("is-between: a negative size can never match")
 		}
 		// Both bounds empty means any size, which would match every link. A
-		// real range sets at least one; "exactly nothing" is equals 0.
+		// real range sets at least one.
 		if c.Min == 0 && c.Max == 0 {
 			return cond{}, errors.New("is-between has no bounds; an empty range would match every link")
 		}

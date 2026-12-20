@@ -88,12 +88,15 @@ func (p *Picker) Limit(e Entry) int {
 //	Direct(), true:  no entry claims this host, so download normally. An
 //	                 empty list or a mistyped filter must not freeze the queue.
 //	Entry{}, false:  an entry claims this host but none that does can take the
-//	                 download now, because it is at its limit or banned. Wait
-//	                 and ask again; going direct would bypass the proxy the
-//	                 user chose for this host.
+//	                 download now, because it is at its limit. Wait and ask
+//	                 again; going direct would bypass the proxy the user chose
+//	                 for this host.
 //
 // Entries are walked in order from where the previous pick stopped, so
-// downloads spread across the list.
+// downloads spread across the list. An entry the host has refused is passed
+// over while another one may carry it. Once the host has refused them all,
+// they carry it as if nothing had been refused: a ban steers downloads, and
+// nothing on any page would explain a download held up by one.
 func (p *Picker) Pick(host string, inUse map[string]int) (Entry, bool) {
 	host = normalizeHost(host)
 	n := len(p.entries)
@@ -112,26 +115,30 @@ func (p *Picker) Pick(host string, inUse map[string]int) (Entry, bool) {
 			break
 		}
 	}
+	// A claimed host considers only filtered entries, any other host only
+	// unfiltered ones.
+	candidate := func(e Entry) bool {
+		return e.usable() && (len(e.Filter) > 0) == claimed && (!claimed || e.Matches(host))
+	}
+	refusedAll := true
+	for _, e := range p.entries {
+		if candidate(e) && !p.bans.Banned(e.ID, host) {
+			refusedAll = false
+			break
+		}
+	}
 
 	candidates := 0
 	for k := 0; k < n; k++ {
 		i := (p.cursor + k) % n
 		e := p.entries[i]
-		if !e.usable() {
+		if !candidate(e) {
 			continue
 		}
-		// A claimed host considers only filtered entries, any other host only
-		// unfiltered ones.
-		if (len(e.Filter) > 0) != claimed {
-			continue
-		}
-		if claimed && !e.Matches(host) {
-			continue
-		}
-		// Counted before the ban and limit checks, so a host whose only proxy
-		// is banned waits instead of falling through to direct.
+		// Counted before the ban and limit checks, so a host whose proxies are
+		// busy waits instead of falling through to direct.
 		candidates++
-		if p.bans.Banned(e.ID, host) {
+		if !refusedAll && p.bans.Banned(e.ID, host) {
 			continue
 		}
 		if inUse[e.ID] >= p.Limit(e) {
@@ -152,8 +159,9 @@ func (p *Picker) Pick(host string, inUse map[string]int) (Entry, bool) {
 //
 //	"":          nothing was chosen, so the rotation decides (Pick).
 //	DirectID:    the direct gateway; no filter, limit or ban applies to it.
-//	a live row:  that row if it can take the download, otherwise wait. It is
-//	             never swapped for another connection.
+//	a live row:  that row if it has room, otherwise wait. It is never swapped
+//	             for another connection, and a ban does not apply to it: the
+//	             user's choice wins over a refusal the app noticed.
 //	anything     the row was deleted, switched off or never existed, so the
 //	else:        rotation decides.
 //
@@ -171,7 +179,7 @@ func (p *Picker) PickFor(id, host string, inUse map[string]int) (Entry, bool) {
 	if !found {
 		return p.Pick(host, inUse)
 	}
-	if p.bans.Banned(e.ID, host) || inUse[e.ID] >= p.Limit(e) {
+	if inUse[e.ID] >= p.Limit(e) {
 		return Entry{}, false
 	}
 	return e, true

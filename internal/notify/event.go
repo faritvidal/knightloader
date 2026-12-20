@@ -9,6 +9,7 @@ import (
 
 	kit "github.com/junkerderprovinz/parleyport/kit/notify"
 
+	"github.com/junkerderprovinz/knightloader/internal/bytesize"
 	"github.com/junkerderprovinz/knightloader/internal/script"
 )
 
@@ -148,14 +149,5 @@ func sizeText(n int64) string {
 	if n <= 0 {
 		return ""
 	}
-	const unit = 1024
-	if n < unit {
-		return strconv.FormatInt(n, 10) + " B"
-	}
-	div, exp := int64(unit), 0
-	for m := n / unit; m >= unit; m /= unit {
-		div *= unit
-		exp++
-	}
-	return fmt.Sprintf("%.1f %ciB", float64(n)/float64(div), "KMGTPE"[exp])
+	return bytesize.Text(n)
 }

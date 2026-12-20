@@ -34,6 +34,10 @@ type ContainerAdder interface {
 	AddContainerCnL(data []byte, pkg string) error
 }
 
+// ErrBusy is what a ContainerAdder answers while it is opening another
+// container.
+var ErrBusy = errors.New("another container is being opened")
+
 // Server is the CnL listener.
 type Server struct {
 	adder Adder
@@ -138,7 +142,11 @@ func (s *Server) handler() http.Handler {
 		// (org.jdownloader.api.cnl2.ExternInterfaceImpl#addcrypted).
 		fixed := strings.ReplaceAll(strings.TrimSpace(raw), " ", "+")
 		if err := ca.AddContainerCnL([]byte(fixed), packageOf(r)); err != nil {
-			http.Error(w, "addcrypted (v1): "+err.Error(), http.StatusBadGateway)
+			status := http.StatusBadGateway
+			if errors.Is(err, ErrBusy) {
+				status = http.StatusTooManyRequests
+			}
+			http.Error(w, "addcrypted (v1): "+err.Error(), status)
 			return
 		}
 		_, _ = fmt.Fprint(w, "success\r\n")
@@ -180,7 +188,8 @@ func withCORS(next http.Handler) http.Handler {
 		h := w.Header()
 		h.Set("Access-Control-Allow-Origin", "*")
 		h.Set("Access-Control-Allow-Methods", "POST, GET, OPTIONS")
-		h.Set("Access-Control-Allow-Headers", "Content-Type")
+		// Some buttons add their own headers to the fetch, hide.cx an X-Referer.
+		h.Set("Access-Control-Allow-Headers", "*")
 		if r.Method == http.MethodOptions {
 			// Chrome's Private Network Access check lets a public page reach
 			// 127.0.0.1 only if the preflight opts in. Without it fetch-based

@@ -8,10 +8,9 @@ package app
 
 import (
 	"context"
-	"encoding/base64"
+	"errors"
+	"fmt"
 	"log"
-	"net/http"
-	"net/url"
 	"time"
 
 	"github.com/junkerderprovinz/knightloader/internal/accounts"
@@ -19,20 +18,136 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/hostalias"
 	"github.com/junkerderprovinz/knightloader/internal/hoster"
 	"github.com/junkerderprovinz/knightloader/internal/hosterauth"
-	"github.com/junkerderprovinz/knightloader/internal/httpx"
 	"github.com/junkerderprovinz/knightloader/internal/ownlogin"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/abstream"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/anafast"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/apkadmin"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/asfile"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/bigwarp"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/brupload"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/btafile"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/cdnplus"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/clicknupload"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/cloubix"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/cloudghost"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/cosmobox"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/dailyuploads"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/daofile"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/datanodes"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/datavaults"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/ddownload"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/dlfile"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/doodstream"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/dosya"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/downloadani"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/downloadwella"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/downup"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/dupload"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/elitefile"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/exload"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/ezvn"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/fastbit"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/fastdown"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/fastfile"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/fastream"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/fileal"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/fileblade"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/filedd"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/filedot"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/filefox"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/filekeeper"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/fileq"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/fileserve"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/filespace"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/filestoreme"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/filextras"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/filezz"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/filoz"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/florenfile"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/forafile"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/hexload"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/hot4share"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/hotlink"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/hxfile"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/imagetwist"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/imgpv"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/isracloud"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/katfile"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/kenfiles"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/lulustream"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/mediacm"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/mega4up"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/modsbase"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/mp4upload"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/novafile"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/nowplay"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/onevid"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/qtyfiles"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/rapidcloud"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/rapidrar"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/rarlink"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/sakurafile"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/savefiles"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/sendnow"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/sharemods"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/silkfile"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/streamruby"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/streamwish"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/subyshare"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/thefileslocker"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/theuser"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/transfaze"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/tstorage"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/ubiqfile"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/up4ever"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/upbolt"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/upload42"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/uploadao"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/uploadcloud"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/uploadhive"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/uploadrar"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/uploady"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/uplodir"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/upzur"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/uqload"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/usersdrive"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/vidhide"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/vidmoly"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/vidoba"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/vidspeed"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/vipr"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/voe"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/vtube"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/wayshare"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/wetafiles"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/xfs"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/xubster"
 	"github.com/junkerderprovinz/knightloader/internal/sitelogin"
 )
 
 // xfsSites are the XFileSharing hosters KnightLoader downloads from itself.
-var xfsSites = []*xfs.Site{ddownload.Site, katfile.Site, clicknupload.Site, filespace.Site, uploadrar.Site, sendnow.Site}
+var xfsSites = []*xfs.Site{
+	ddownload.Site, katfile.Site, clicknupload.Site, filespace.Site, uploadrar.Site, sendnow.Site,
+	isracloud.Site, dailyuploads.Site, fileal.Site, rapidrar.Site, filestoreme.Site, filextras.Site,
+	usersdrive.Site, ubiqfile.Site, filedot.Site, hexload.Site, uploady.Site,
+	datavaults.Site, exload.Site, fileq.Site, up4ever.Site, fastbit.Site, fastfile.Site,
+	modsbase.Site, sharemods.Site, elitefile.Site, hot4share.Site, kenfiles.Site, subyshare.Site, upload42.Site,
+	datanodes.Site, filekeeper.Site, uploadhive.Site, dlfile.Site, apkadmin.Site, theuser.Site, cosmobox.Site,
+	cloubix.Site, filezz.Site, filoz.Site,
+	brupload.Site, dosya.Site, fileblade.Site, fileserve.Site, qtyfiles.Site, rapidcloud.Site, sakurafile.Site, transfaze.Site,
+	uploadcloud.Site, xubster.Site,
+	asfile.Site, cloudghost.Site, downloadani.Site, downloadwella.Site, dupload.Site, ezvn.Site, fastdown.Site,
+	btafile.Site, downup.Site, tstorage.Site, filedd.Site, uploadao.Site,
+	rarlink.Site, forafile.Site, mega4up.Site, thefileslocker.Site, silkfile.Site,
+	florenfile.Site, wayshare.Site, daofile.Site,
+	novafile.Site, filefox.Site, hotlink.Site,
+	bigwarp.Site, lulustream.Site, mp4upload.Site, imgpv.Site,
+	streamwish.Site, vidhide.Site, uqload.Site, abstream.Site, anafast.Site, cdnplus.Site,
+	fastream.Site, imagetwist.Site, mediacm.Site, nowplay.Site, onevid.Site,
+	streamruby.Site, vidmoly.Site, vidoba.Site, vipr.Site, vtube.Site, vidspeed.Site,
+	doodstream.Site, voe.Site, savefiles.Site, upbolt.Site,
+	hxfile.Site, uplodir.Site, upzur.Site, wetafiles.Site,
+}
 
 // hosterSessionService is the accounts.Store service a hoster client's
 // signed-in session is sealed under, with the host as account.
@@ -58,23 +173,23 @@ func xfsSiteFor(host string) *xfs.Site {
 	return nil
 }
 
-// xfsBackend returns the app's backend for site, made on first use, which
-// also starts the first look at a stored login.
-func (a *App) xfsBackend(site *xfs.Site, eng xfs.Downloader) *xfs.Backend {
+// xfsBackend returns the app's backend for site, made on first use.
+func (a *App) xfsBackend(site *xfs.Site, eng engineHandoff) *xfs.Backend {
 	a.bmu.Lock()
 	defer a.bmu.Unlock()
 	if b := a.xfsBackends[site.ID]; b != nil {
 		return b
 	}
-	c := xfs.NewClient(site, "https://"+site.Host, httpx.New(httpx.Options{Class: httpx.ClassHosters, RefuseBrowserChecks: true}))
-	b := a.newXFSBackend(c, eng)
+	c := xfs.NewClient(site, site.Home(), a.hosterHTTP())
+	var d xfs.Downloader = eng
+	if site.Media != xfs.Files {
+		d = newMediaHandoff(eng)
+	}
+	b := a.newXFSBackend(c, d)
 	if a.xfsBackends == nil {
 		a.xfsBackends = map[string]*xfs.Backend{}
 	}
 	a.xfsBackends[site.ID] = b
-	if site.OwnLogin {
-		a.spawn(func() { a.checkXFSLogin(site, true) })
-	}
 	return b
 }
 
@@ -146,6 +261,18 @@ func (a *App) checkXFSLogin(site *xfs.Site, signIn bool) {
 	b.CheckLogin(a.ctx, signIn)
 }
 
+// StartXFSLogins has every site KnightLoader signs in to itself look at its
+// stored login once, signing in if it has to. It is called from the binaries
+// rather than New, because tests build Apps with New and a sign-in is a real
+// request to the hoster.
+func (a *App) StartXFSLogins() {
+	for _, site := range xfsSites {
+		if site.OwnLogin {
+			a.spawn(func() { a.checkXFSLogin(site, true) })
+		}
+	}
+}
+
 // watchXFSLogins looks at every login again each loginCheckInterval until the
 // app closes.
 func (a *App) watchXFSLogins() {
@@ -200,6 +327,7 @@ func (a *App) xfsLoginState(site *xfs.Site) hosterauth.OwnState {
 	default:
 		own.Checked, own.Premium, own.Expiry = true, st.Premium, st.Expires
 		own.TrafficLeft, own.TrafficMax = max(st.TrafficLeft, 0), st.TrafficMax
+		own.TrafficKnown = st.TrafficKnown
 	}
 	return own
 }
@@ -312,28 +440,26 @@ func (a *App) solveFor(host string) hoster.Solve {
 }
 
 // askCaptcha puts a captcha one of KnightLoader's own hoster clients met at
-// host in front of the captcha prompts and solvers, and waits for the answer.
-// taskID is the download waiting on it, "" for none.
+// host in front of the paid solvers and the captcha prompts, and waits for the
+// answer. taskID is the download waiting on it, "" for none.
 func (a *App) askCaptcha(ctx context.Context, host, taskID string, ch hoster.Captcha) (string, error) {
-	c := captcha.Challenge{Host: host, TaskID: taskID}
-	if ch.Kind == hoster.Image {
-		c.Kind = captcha.KindImage
-		c.Payload = &captcha.ImagePayload{
-			DataURL: "data:" + http.DetectContentType(ch.Image) + ";base64," + base64.StdEncoding.EncodeToString(ch.Image),
-		}
-	} else {
-		origin := ch.PageURL
-		if u, err := url.Parse(ch.PageURL); err == nil {
-			origin = u.Scheme + "://" + u.Host
-		}
-		c.Kind = captcha.KindWidget
-		c.Payload = &captcha.WidgetPayload{
-			Vendor:     string(ch.Kind),
-			SiteKey:    ch.SiteKey,
-			SiteURL:    ch.PageURL,
-			ContextURL: origin,
-		}
+	r := captcha.Request{Host: host, TaskID: taskID, SiteKey: ch.SiteKey, PageURL: ch.PageURL, Action: ch.Action, Image: ch.Image}
+	switch ch.Kind {
+	case hoster.Image:
+		r.Kind = captcha.KindImage
+	case hoster.Click:
+		r.Kind = captcha.KindClick
+	default:
+		r.Kind, r.Vendor = captcha.KindWidget, string(ch.Kind)
 	}
 	a.ensureCaptchaPoller()
-	return a.captchaStateFor().asks.Ask(ctx, c)
+	text, err := a.captchaStateFor().desk.Solve(ctx, r)
+	if ch.Kind == hoster.Turnstile && errors.Is(err, captcha.ErrUnanswered) {
+		err = fmt.Errorf("%w (%s)", err, phoneOnlyCaptcha)
+	}
+	return text, err
 }
+
+// phoneOnlyCaptcha closes the sentence of a Turnstile nobody answered, which
+// codeFor reads back as core.CodeCaptchaPhone.
+const phoneOnlyCaptcha = "a Cloudflare Turnstile, which KnightLoader shows only in the phone app"

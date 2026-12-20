@@ -180,7 +180,26 @@ const (
 	// the desktop app was fetching one. It starts again once the fetch is
 	// over, and settles as ReasonNoFFmpeg if the fetch failed.
 	WaitingFFmpeg Waiting = "ffmpeg"
+	// WaitingConnection is every proxy that may carry the task's host being
+	// at its download limit. Going out over the machine's own address instead
+	// would bypass the proxy the user chose for that host.
+	WaitingConnection Waiting = "connection"
+	// WaitingConflict is a file of the download's name already in its folder
+	// while the collision policy is to ask. Task.Conflict describes that file,
+	// and the download starts once a person has answered or the file is gone.
+	WaitingConflict Waiting = "conflict"
 )
+
+// Conflict is the file a download would replace, as it stood when the
+// dispatcher found it in the way.
+type Conflict struct {
+	Path     string    `json:"path"`
+	Size     int64     `json:"size"`
+	Modified time.Time `json:"modified"`
+	// BothName is the name the download is written under if both are kept,
+	// empty when every numbered name is taken.
+	BothName string `json:"bothName,omitempty"`
+}
 
 // Origin is the intake path a link arrived by: the paste box, the watch
 // folder, Click'n'Load, a container upload. Rules and the list use it; no
@@ -713,6 +732,13 @@ type Task struct {
 	// Waiting is why a queued task has not started. It is recomputed by every
 	// dispatch pass.
 	Waiting Waiting `json:"waiting,omitempty"`
+	// Conflict is the file in the way while Waiting is WaitingConflict, and
+	// nil otherwise. Not persisted: the next dispatch pass looks again.
+	Conflict *Conflict `json:"conflict,omitempty"`
+	// Collision is a person's answer to that conflict, as a collide.Policy's
+	// string form, and it outranks the category's policy for this task. Not
+	// persisted, so a restart asks again about a file still in the way.
+	Collision string `json:"-"`
 	// Note is the backend's own word for what is happening now, such as
 	// "Captcha recognition". See Update.Note.
 	Note string `json:"note,omitempty"`

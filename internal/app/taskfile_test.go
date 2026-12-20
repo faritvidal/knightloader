@@ -3,6 +3,8 @@ package app
 import (
 	"bytes"
 	"context"
+	"errors"
+	"io"
 	"log"
 	"net/http"
 	"net/http/httptest"
@@ -92,9 +94,11 @@ func TestAFileAnotherTaskRecordedIsNotDeleted(t *testing.T) {
 	a, stub, dir := delegatedFileApp(t)
 	shared := fileBytes(t, filepath.Join(dir, "film.mkv"), 2048)
 	a.mu.Lock()
+	// Of another size, since a copy of the same file would be parked as a spare
+	// rather than started.
 	a.tasks["2"] = &core.Task{
 		ID: "2", URL: "https://elsewhere.example/mirror/film.mkv", Name: "film.mkv",
-		Status: core.StatusDone, Enabled: true, Size: 2048, File: shared,
+		Status: core.StatusDone, Enabled: true, Size: 4096, File: shared,
 	}
 	a.mu.Unlock()
 
@@ -715,6 +719,21 @@ func TestADebridDownloadLandsInTheFolderTheListShows(t *testing.T) {
 	}
 }
 
+// expiringBody reads like its Reader up to cut and fails from there, the way
+// a link that expires mid-transfer stops sending.
+type expiringBody struct {
+	*bytes.Reader
+	cut int64
+}
+
+func (b expiringBody) Read(p []byte) (int, error) {
+	left := b.cut - (b.Size() - int64(b.Len()))
+	if left <= 0 {
+		return 0, errors.New("the link has expired")
+	}
+	return b.Reader.Read(p[:min(int64(len(p)), left)])
+}
+
 // A debrid link that stops answering part way through: the part it refused is
 // fetched from a fresh unlock, and only then is the download done.
 func TestADebridDownloadWhoseLinkExpiresIsFinishedFromAFreshUnlock(t *testing.T) {
@@ -726,27 +745,32 @@ func TestADebridDownloadWhoseLinkExpiresIsFinishedFromAFreshUnlock(t *testing.T)
 	for i := range body {
 		body[i] = byte(i * 7)
 	}
+	half := len(body) / 2
 	var refused atomic.Int32
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		// The first link refuses the second half of the file, as an expired
-		// one does part way through.
+		var content io.ReadSeeker = bytes.NewReader(body)
+		// The first link expires half way through the file: its answers stop
+		// there, and a range that starts after it is refused. The library
+		// reads ahead from the answer to its first request, so that answer
+		// has to stop too, or on a fast line it carries the whole file.
 		if r.URL.Path == "/old/set.part3.rar" {
 			if rg, ok := strings.CutPrefix(r.Header.Get("Range"), "bytes="); ok {
 				start, _, _ := strings.Cut(rg, "-")
-				if n, _ := strconv.Atoi(start); n >= len(body)/2 {
+				if n, _ := strconv.Atoi(start); n >= half {
 					refused.Add(1)
 					w.WriteHeader(http.StatusForbidden)
 					return
 				}
 			}
+			content = expiringBody{bytes.NewReader(body), int64(half)}
 		}
-		http.ServeContent(w, r, "set.part3.rar", time.Time{}, bytes.NewReader(body))
+		http.ServeContent(w, r, "set.part3.rar", time.Time{}, content)
 	}))
 	defer srv.Close()
 	svc := fakeDebrid{url: srv.URL + "/old/set.part3.rar", fresh: srv.URL + "/fresh/set.part3.rar", size: int64(len(body)), unlocks: new(atomic.Int32)}
 	wireDebrid(a, svc)
 
-	// Two connections, so the refused range is the second one's.
+	// Two connections, so the hole can span both of their ranges.
 	live := debridTask(t, a, core.Task{Name: "set.part3.rar", Size: int64(len(body)), Chunks: 2})
 
 	if live.Status != core.StatusDone {
@@ -1252,5 +1276,35 @@ func TestADeletedDownloadOutsideItsOwnFolderTakesNoFolderWithIt(t *testing.T) {
 	}
 	if !fileExists(filepath.Join(elsewhere, "NA")) {
 		t.Error("a folder outside the folder the task was told to use was removed")
+	}
+}
+
+// A set whose first part is on disk but no longer in the list, because the
+// package that downloaded it was removed and a replacement brought the rest,
+// unpacks from that file.
+func TestASetUnpacksFromAFirstPartThatIsOnlyOnDisk(t *testing.T) {
+	a, base := newRuleApp(t, func(s *settings.Settings, _ string) { s.Extract, s.VerifyChecksums = false, false })
+	movie := bytes.Repeat([]byte("m"), 2500)
+	paths := extracttest.WriteRarSet(t, base, "set", extracttest.RarSet(1024,
+		extracttest.File{Name: "movie.bin", Body: movie},
+	))
+	if len(paths) < 3 {
+		t.Fatalf("the fixture cut %d volumes, want at least 3", len(paths))
+	}
+	stageDone(t, a, "2", "set.part2.rar")
+	stageDone(t, a, "3", "set.part3.rar")
+
+	if err := a.StartExtraction([]string{"3"}); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "the job settling", func() bool {
+		j, ok := jobFor(a, "2")
+		return ok && (j.Status == ExtractDone || j.Status == ExtractFailed)
+	})
+	if j, _ := jobFor(a, "2"); j.Status != ExtractDone {
+		t.Fatalf("the job ended %q (%s), want the set unpacked", j.Status, j.Error)
+	}
+	if got, err := os.ReadFile(filepath.Join(base, "set", "movie.bin")); err != nil || !bytes.Equal(got, movie) {
+		t.Errorf("movie.bin came out as %d bytes, %v", len(got), err)
 	}
 }

@@ -299,9 +299,14 @@ func TestEveryDebridServiceKnightLoaderHasIsRecognised(t *testing.T) {
 	mapped := map[string]bool{}
 	for _, host := range []string{
 		"torbox.app", "alldebrid.com", "real-debrid.com", "debrid-link.com", "debrid-link.fr",
-		"premiumize.me", "linksnappy.com", "offcloud.com", "bestdebrid.com", "cocoleech.com",
-		"cooldebrid.com", "debriditalia.com", "deepbrid.com", "fakirdebrid.net", "mega-debrid.eu",
+		"premiumize.me", "linksnappy.com", "offcloud.com", "bestdebrid.com", "boxbit.app", "cocoleech.com",
+		"comprarpremium.com", "cooldebrid.com", "dailyleech.com", "debriditalia.com", "deepbrid.com",
+		"dropx.to", "esoubory.cz", "fakirdebrid.net", "get24.org", "high-way.me", "mega-debrid.eu",
 		"multiup.io", "mydebrid.com", "neodebrid.com", "proleech.link", "premium.rpnet.biz", "zevera.com",
+		"rapideo.net", "nopremium.pl", "twojlimit.pl", "tb7.pl", "xt7.pl", "gb7.pl", "pliko.pl",
+		"rapidb.it", "rapids.pl", "zapisz.se",
+		"linksvip.net", "opdeb.com", "prembox.com", "premium.to", "simply-premium.com", "storage-portal.com",
+		"uploadedpremiumlink.net",
 	} {
 		id, ok := jdimport.DebridService(host)
 		if !ok {
@@ -344,6 +349,12 @@ func TestDebridCredentialsComeFromWhereEachPluginKeepsThem(t *testing.T) {
 		{"Offcloud from before its key login", "offcloud",
 			jdimport.Account{User: "bob@example.org", Password: "a website password"},
 			accounts.Credential{}, false},
+		{"DropX key typed as the password", "dropx",
+			jdimport.Account{Password: "dxp_aB3-_aB3-_aB3-_aB3-_aB3-_aB3-_aB3-_aB3-_aB3-_aB3-_aB3-_aB3-_aB3-_aB3-_"},
+			accounts.Credential{APIKey: "dxp_aB3-_aB3-_aB3-_aB3-_aB3-_aB3-_aB3-_aB3-_aB3-_aB3-_aB3-_aB3-_aB3-_aB3-_"}, true},
+		{"DropX with something else in the password", "dropx",
+			jdimport.Account{User: "bob", Password: "a website password"},
+			accounts.Credential{}, false},
 		{"Linksnappy logs in as typed", "linksnappy",
 			jdimport.Account{User: "bob", Password: "pw"},
 			accounts.Credential{Username: "bob", Password: "pw"}, true},
@@ -353,6 +364,18 @@ func TestDebridCredentialsComeFromWhereEachPluginKeepsThem(t *testing.T) {
 		{"ProLeech website login with the pair in the properties", "proleech",
 			jdimport.Account{User: "bob", Password: "website", Properties: map[string]any{"apiuser": "u1", "apikey": "k1"}},
 			accounts.Credential{Username: "u1", Password: "k1"}, true},
+		{"Opdeb key keeps its dashes", "opdeb",
+			jdimport.Account{Password: "aaaaaaaaaa-bbbbbbbbbb-cccccccccc-dddddddddd"},
+			accounts.Credential{APIKey: "aaaaaaaaaa-bbbbbbbbbb-cccccccccc-dddddddddd"}, true},
+		{"Storage Portal key with its prefix", "storageportal",
+			jdimport.Account{Password: "obb_aaaaaaaabbbbbbbbccccccccdddddddd"},
+			accounts.Credential{APIKey: "obb_aaaaaaaabbbbbbbbccccccccdddddddd"}, true},
+		{"Uploaded Premium Link from a website password", "uploadedpremiumlink",
+			jdimport.Account{User: "bob", Password: "a website password"},
+			accounts.Credential{}, false},
+		{"premium.to takes the API user and key as typed", "premiumto",
+			jdimport.Account{User: "1234", Password: "apikey"},
+			accounts.Credential{Username: "1234", Password: "apikey"}, true},
 	}
 	for _, c := range cases {
 		got, ok := jdimport.DebridCredential(c.service, c.acc)

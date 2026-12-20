@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/junkerderprovinz/knightloader/internal/store"
+	"github.com/junkerderprovinz/parleyport/kit/group"
 )
 
 // lifecycleApp is an App with only the parts spawn and Close touch: the context
@@ -137,5 +138,41 @@ func TestApp_CloseWaitsForWhatItAcceptedAndRefusesTheRest(t *testing.T) {
 	}
 	if ran.Load() {
 		t.Fatal("a goroutine spawned after Close returned ran anyway")
+	}
+}
+
+// closingGroup is a group that only records whether it was closed.
+type closingGroup struct{ closed atomic.Bool }
+
+func (g *closingGroup) Members() []group.Member { return nil }
+func (g *closingGroup) Call(context.Context, string, string, string, []byte) (int, []byte, error) {
+	return 0, nil, nil
+}
+func (g *closingGroup) RelayConnected() bool { return false }
+func (g *closingGroup) Close() error {
+	g.closed.Store(true)
+	return nil
+}
+
+// A regroup Close waits for, such as leaving after another member took this
+// instance out, can open a group after Close left the old one. That group is
+// closed too, so its state is saved and its relay link ends with the app.
+func TestCloseAlsoLeavesAGroupOpenedWhileItWaited(t *testing.T) {
+	a, err := newApp(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	g := &closingGroup{}
+	a.Go(func() {
+		<-a.ctx.Done()
+		time.Sleep(50 * time.Millisecond)
+		a.Federation.SetGroup(g)
+	})
+
+	if err := a.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if !g.closed.Load() {
+		t.Error("the group a regroup opened during Close was left open")
 	}
 }

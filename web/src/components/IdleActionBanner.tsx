@@ -78,7 +78,7 @@ export function idleProblemText(
 
 /** FailedRun is the banner's sentence. It is its own component so the account
  *  is only asked for once a run has failed, not on every page load. */
-function FailedRun({ failed }: { failed: IdleRun }) {
+function FailedRun({ failed, timeoutSeconds }: { failed: IdleRun; timeoutSeconds?: number }) {
   const { t } = useT();
   const runsAs = useRunsAs();
   return (
@@ -88,6 +88,7 @@ function FailedRun({ failed }: { failed: IdleRun }) {
         action: failed.action,
         code: failed.exitCode,
         output: failed.output,
+        seconds: timeoutSeconds,
         runsAs,
       })}
     </>
@@ -163,16 +164,16 @@ export function IdleActionBanner() {
     if (!failed || dismissed === failed.at) return null;
     return (
       <div className="fixed bottom-[calc(1.25rem+var(--phone-bar-space))] start-5 z-40 max-w-sm">
-        <div role="status" aria-live="polite" className="glim-card glim-fade flex items-start gap-3 px-4 py-3 text-xs">
+        <div role="status" aria-live="polite" className="glim-card glim-overlay glim-fade flex items-start gap-3 px-4 py-3 text-xs">
           <span className="text-statusWarn" aria-hidden="true">
             <IconWarning width={15} height={15} />
           </span>
           <span className="flex flex-col gap-1">
-            <span className="text-carbon-text">{t('idleAction.failedTitle')}</span>
+            <span className="text-stone-text">{t('idleAction.failedTitle')}</span>
             {/* No deployment, which would cost a request on every page load;
                 the linked settings card gives the container-specific text. */}
-            <span className="text-carbon-textSub">
-              <FailedRun failed={failed} />
+            <span className="text-stone-textSub">
+              <FailedRun failed={failed} timeoutSeconds={state?.config.command.timeoutSeconds} />
             </span>
             <Button
               kind="secondary"
@@ -220,12 +221,12 @@ export function IdleActionBanner() {
         aria-live="polite"
         className="glim-card glim-fade flex items-center gap-3 px-4 py-3 text-xs"
       >
-        <span className="text-carbon-textMuted" aria-hidden="true">
+        <span className="text-stone-textMuted" aria-hidden="true">
           {actionIcon[state.action ?? ''] ?? <IconSchedules width={15} height={15} />}
         </span>
         <span className="flex flex-col gap-0.5">
-          <span className="text-carbon-text">{t('idleAction.title')}</span>
-          <span className="glim-num text-carbon-textSub">
+          <span className="text-stone-text">{t('idleAction.title')}</span>
+          <span className="glim-num text-stone-textSub">
             {actionLabel} {remaining !== null && t('idleAction.in', { countdown: fmtCountdown(remaining) })}
           </span>
         </span>

@@ -263,10 +263,15 @@ func (s *fileSink) openLocked() error {
 // write appends one already-formatted record. It never returns anything,
 // because there is no caller in a position to do something about a failure -
 // see rule 1 at the top of this file.
-func (s *fileSink) write(p []byte) {
+// write reports whether p is in the file.
+func (s *fileSink) write(p []byte) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.f == nil {
+		return false
+	}
 	s.writeLocked(p)
+	return s.f != nil
 }
 
 func (s *fileSink) writeLocked(p []byte) {

@@ -352,3 +352,37 @@ func TestRenamingAPackageTakesJDownloadersDownloadsAlong(t *testing.T) {
 		}
 	}
 }
+
+// The downloads JD runs stay within reach after a rewire, which every account
+// save and the periodic host refresh run: a rename still stops JD's transfer
+// before it moves the folder.
+func TestARewireKeepsJDownloadersRunningDownloadsWithinReach(t *testing.T) {
+	fake := &renameJD{}
+	srv := httptest.NewServer(fake.handler())
+	defer srv.Close()
+	t.Setenv("KL_JD", srv.URL)
+	a, base := newPackageApp(t)
+	fake.mu.Lock()
+	fake.moved = filepath.Join(base, "Film", "film.part3.rar.part")
+	fake.mu.Unlock()
+	old := oldPackage(t, a, base)
+	if err := os.WriteFile(filepath.Join(old, "film.part3.rar.part"), []byte("forty bytes"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	runningIn(t, a, "jd", "jd")
+	a.backendFor("jd").Resume("jd")
+	defer func() { a.backendFor("jd").Remove("jd", false) }()
+	waitFor(t, "JD pinning the package to its folder", func() bool { return slices.Contains(fake.seen(), "move Old") })
+
+	a.rewireBackends()
+	before := len(fake.seen())
+	if _, err := a.RenamePackage([]string{"part1", "part2", "jd"}, "Film"); err != nil {
+		t.Fatal(err)
+	}
+
+	got := fake.seen()[before:]
+	want := []string{"enable false", "move Film", "enable true", "start"}
+	if len(got) < len(want) || !slices.Equal(got[:len(want)], want) {
+		t.Errorf("JD was asked %v after a rewire, want %v first", got, want)
+	}
+}

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"sync"
 	"testing"
 )
 
@@ -54,4 +55,43 @@ func TestTheQueueStateFollowsTransfersStartingAndStopping(t *testing.T) {
 	waitFor(t, "a queue state with nothing in flight", func() bool {
 		return lastQueueRunning(fc) == 0
 	})
+}
+
+// Several changes to the queue can be announced at once. Whatever order their
+// messages go out in, the last one a window hears has to be the state in
+// force, or its switches stay wrong until the next change.
+func TestTheLastQueueStateSentIsTheOneInForce(t *testing.T) {
+	a := newQueueApp(t)
+	fc := &activityFakeConn{}
+	a.Hub.Add(fc)
+
+	lastHalted := func() (bool, bool) {
+		halted, seen := false, false
+		for _, raw := range fc.snapshot() {
+			var env struct {
+				Type string     `json:"type"`
+				Data QueueState `json:"data"`
+			}
+			if json.Unmarshal(raw, &env) == nil && env.Type == "queue" {
+				halted, seen = env.Data.Halted, true
+			}
+		}
+		return halted, seen
+	}
+	for range 300 {
+		var wg sync.WaitGroup
+		for _, halted := range []bool{true, false} {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				a.SetHalted(halted)
+			}()
+		}
+		wg.Wait()
+		inForce := a.Queue().Halted
+		waitFor(t, "a last queue state that matches the queue", func() bool {
+			last, seen := lastHalted()
+			return seen && last == inForce
+		})
+	}
 }

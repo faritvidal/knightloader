@@ -144,6 +144,7 @@ func mcpToolDefs(a *app.App) []mcpToolDef {
 			tool: actTool("start_collector", "Start collected links",
 				"Moves links from the link collector into the download queue: named ids, every link of the named packages, or with all true the whole collector. "+
 					"Links a filter holds back and links that are switched off stay where they are, and the answer counts them. "+
+					"Links a check found offline go as the instance's setting for them says, and stay in the collector where it says to ask. "+
 					"A halted queue stays halted; set_queue releases it.",
 				objectSchema(map[string]any{
 					"ids":      idsProp("The ids of collected links, as list_collector reports them."),
@@ -198,10 +199,10 @@ func mcpToolDefs(a *app.App) []mcpToolDef {
 	}
 }
 
-// newMCPServer builds the one server every client talks to. The tool list is
+// newOwnMCPServer is the server of KnightLoader's own tools. The tool list is
 // the same for every token; a right is checked when a tool is called, so a
 // token's rights decide on the next call rather than on the next reconnect.
-func newMCPServer(a *app.App) *mcp.Server {
+func newOwnMCPServer(a *app.App) *mcp.Server {
 	srv := mcp.NewServer(&mcp.Implementation{
 		Name:    "knightloader",
 		Title:   "KnightLoader",
@@ -604,13 +605,15 @@ func mcpStartCollector(_ context.Context, a *app.App, args json.RawMessage) *mcp
 	} else {
 		ids = nil
 	}
-	res := a.StartTasks(ids)
+	res := a.StartTasksUnattended(ids)
 	return mcpOK(map[string]any{
-		"started":  res.Started,
-		"held":     res.Skipped,
-		"disabled": res.Disabled,
-		"waiting":  res.Blocked,
-		"queue":    map[string]any{"running": !a.Queue().Halted},
+		"started":         res.Started,
+		"held":            res.Skipped,
+		"disabled":        res.Disabled,
+		"offline_left":    res.OfflineLeft,
+		"offline_removed": res.OfflineRemoved,
+		"waiting":         res.Blocked,
+		"queue":           map[string]any{"running": !a.Queue().Halted},
 	})
 }
 

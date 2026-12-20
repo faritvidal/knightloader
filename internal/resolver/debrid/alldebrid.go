@@ -1,8 +1,10 @@
 package debrid
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -200,15 +202,86 @@ func (a *AllDebrid) Account(ctx context.Context) (AccountInfo, error) {
 
 func (a *AllDebrid) Unlock(ctx context.Context, link string) (Direct, error) {
 	var data struct {
-		Link     string `json:"link"`
-		Filename string `json:"filename"`
-		Filesize int64  `json:"filesize"`
+		adLink
+		ID      string `json:"id"`
+		Streams []struct {
+			ID       string `json:"id"`
+			Filesize int64  `json:"filesize"`
+		} `json:"streams"`
 	}
 	if err := a.get(ctx, "/link/unlock", url.Values{"link": {link}}, &data); err != nil {
 		return Direct{}, err
+	}
+	if data.Link == "" && data.delayedID() == "" && len(data.Streams) > 0 {
+		best := data.Streams[0]
+		for _, s := range data.Streams[1:] {
+			if s.Filesize > best.Filesize {
+				best = s
+			}
+		}
+		name := data.Filename
+		data.adLink = adLink{}
+		if err := a.get(ctx, "/link/streaming", url.Values{"id": {data.ID}, "stream": {best.ID}}, &data.adLink); err != nil {
+			return Direct{}, err
+		}
+		data.Filename = cmp.Or(data.Filename, name)
+	}
+	if id := data.delayedID(); data.Link == "" && id != "" {
+		l, err := a.awaitDelayed(ctx, id)
+		if err != nil {
+			return Direct{}, err
+		}
+		data.Link = l
 	}
 	if data.Link == "" {
 		return Direct{}, fmt.Errorf("alldebrid: no direct link returned")
 	}
 	return Direct{URL: data.Link, Name: data.Filename, Size: data.Filesize}, nil
+}
+
+// adLink is what /link/unlock and /link/streaming answer: the link, or the id
+// of one AllDebrid is still generating.
+type adLink struct {
+	Link     string          `json:"link"`
+	Filename string          `json:"filename"`
+	Filesize int64           `json:"filesize"`
+	Delayed  json.RawMessage `json:"delayed"`
+}
+
+// delayedID is the delayed id as text, "" for none. AllDebrid sends a number.
+func (l adLink) delayedID() string {
+	id := strings.Trim(string(l.Delayed), `"`)
+	if id == "null" || id == "0" {
+		return ""
+	}
+	return id
+}
+
+// adDelayedEvery paces the questions about a delayed link, as often as
+// AllDebrid's documentation allows. Tests shorten it.
+var adDelayedEvery = 5 * time.Second
+
+// awaitDelayed waits for the link AllDebrid generates under id, for as long as
+// ctx allows.
+func (a *AllDebrid) awaitDelayed(ctx context.Context, id string) (string, error) {
+	for {
+		var d struct {
+			Status int    `json:"status"`
+			Link   string `json:"link"`
+		}
+		if err := a.get(ctx, "/link/delayed", url.Values{"id": {id}}, &d); err != nil {
+			return "", err
+		}
+		switch d.Status {
+		case 2:
+			return d.Link, nil
+		case 3:
+			return "", errors.New("alldebrid: the download link could not be generated")
+		}
+		select {
+		case <-ctx.Done():
+			return "", ctx.Err()
+		case <-time.After(adDelayedEvery):
+		}
+	}
 }

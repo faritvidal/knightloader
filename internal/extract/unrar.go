@@ -75,15 +75,20 @@ var UnrarVersion = sync.OnceValue(func() string {
 	if bin == "" {
 		return ""
 	}
+	return UnrarVersionOf(bin)
+})
+
+// UnrarVersionOf is the version the UnRAR at bin prints, or "" when it does
+// not start.
+func UnrarVersionOf(bin string) string {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	cmd := nowindow.CommandContext(ctx, bin)
-	out, _ := cmd.Output()
+	out, _ := nowindow.CommandContext(ctx, bin).Output()
 	if m := unrarVersionLine.FindSubmatch(out); m != nil {
 		return string(m[1])
 	}
 	return ""
-})
+}
 
 // errUnrarDidNotStart is an UnRAR that could not be started at all, which
 // sends the archive to rardecode instead.
@@ -295,12 +300,21 @@ func placeStaged(stage string, dest target, res *Result) error {
 			}
 			return os.MkdirAll(dir, filemode.Dir)
 		}
+		// UnRAR restores links, and judges a relative one against the stage:
+		// with the root folder taken off, a link it found safe points one
+		// level higher. Links are left behind, as unpackTar leaves them.
+		if !d.Type().IsRegular() {
+			return nil
+		}
 		dst, err := dest.file(name)
 		if err != nil {
 			return err
 		}
 		if err := os.MkdirAll(filepath.Dir(dst), filemode.Dir); err != nil {
 			return err
+		}
+		if !missing(dst) {
+			replacedWatched(dst)
 		}
 		if err := os.Rename(p, dst); err != nil {
 			return err

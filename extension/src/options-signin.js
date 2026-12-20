@@ -14,10 +14,10 @@ let signinSites = [];
 let signinRefused = false;
 
 async function renderSignin() {
-  const [state, phrase] = await Promise.all([signinState(), readPhrase()]);
+  const [state, joined] = await Promise.all([signinState(), inGroup()]);
   signinSites = state.sites;
   const names = siteNames(state.sites);
-  const known = !!phrase && state.sites.length > 0;
+  const known = joined && state.sites.length > 0;
 
   document.getElementById('signinAccessHeading').textContent = t('signin.askTitle');
   document.getElementById('signinAccessBody').textContent = t('signin.askBody', { sites: names });

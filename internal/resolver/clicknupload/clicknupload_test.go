@@ -18,6 +18,8 @@ func TestEveryDomainAndLinkFormIsClaimedAndWrittenTheSameWay(t *testing.T) {
 		"https://clicknupload.org/ses53quzv5rb/foo.txt.html": "https://clicknupload.click/ses53quzv5rb",
 		"https://www.clicknupload.name/4PAV6577ESOE":         "https://clicknupload.click/4pav6577esoe",
 		"https://clickndownload.org/4pav6577esoe":            "https://clicknupload.click/4pav6577esoe",
+		"https://clicknupload.xyz/0hhlflto0sva":              "https://clicknupload.click/0hhlflto0sva",
+		"https://clicknupload.red/0hhlflto0sva":              "",
 		"https://clicknupload.click/?op=login":               "",
 		"https://clicknupload.click/0hhlflto0sv":             "",
 		"https://clicknuploads.com/0hhlflto0sva":             "",

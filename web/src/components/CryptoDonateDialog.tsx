@@ -58,21 +58,19 @@ export function CryptoDonateDialog({ onClose }: { onClose: () => void }) {
         />
       }
     >
-      <p className="text-sm text-carbon-text">{t('settings.about.donateAppeal')}</p>
-      <div className="flex flex-col items-center gap-3 rounded-[var(--radius-card)] bg-carbon-surface2 p-4">
-        <QRCode matrix={matrix} label={network.address} size={168} />
+      <p className="text-sm text-stone-text">{t('settings.about.donateAppeal')}</p>
+      <div className="glim-give-well">
+        <QRCode matrix={matrix} label={network.address} size={240} />
         {/* Never shortened: an address is checked by eye before sending. */}
-        <p dir="ltr" className="glim-num w-full break-all text-center font-mono text-xs text-carbon-text">
+        <p dir="ltr" className="glim-give-address glim-num">
           {network.address}
         </p>
         {/* Shown even for a single network, since it names the address's chain.
-            Chain names have no symbol, so they stay words in every label mode. */}
-        <div
-          className="flex flex-wrap justify-center gap-2"
-          role="listbox"
-          aria-label={t('settings.about.cryptoNetworks')}
-        >
-          {coin.networks.map((n, i) => (
+            Chain names have no symbol, so they stay words in every label mode.
+            The chosen chain wears its coin's colour, since another hue would
+            name another coin. */}
+        <div className="glim-give-networks" role="listbox" aria-label={t('settings.about.cryptoNetworks')}>
+          {coin.networks.map((n) => (
             <button
               key={n.id}
               type="button"
@@ -82,22 +80,15 @@ export function CryptoDonateDialog({ onClose }: { onClose: () => void }) {
                 setNetwork(n);
                 setCopied(false);
               }}
-              style={hueVars(i) as CSSProperties}
-              // The pill token, not rounded-full, so the square shape setting applies.
-              className={`glim-hue rounded-[var(--radius-pill)] px-3 py-1 text-xs font-medium transition-colors ${
-                n.id === network.id
-                  ? 'bg-accent text-accentContrast'
-                  : 'bg-carbon-surface3 text-carbon-textSub hover:bg-hover hover:text-carbon-text'
-              }`}
+              style={coinColour(coin)}
+              className={`glim-give-network glim-hue${n.id === network.id ? ' glim-active glim-give-network--own' : ''}`}
             >
               {n.name}
             </button>
           ))}
         </div>
         {/* Such as "no memo needed", which exchanges train people to look for. */}
-        {network.noteKey && (
-          <p className="text-center text-xs text-statusWarn">{t(network.noteKey)}</p>
-        )}
+        {network.noteKey && <p className="glim-give-note">{t(network.noteKey)}</p>}
         <Button
           icon={copied ? <IconCheckDrawn /> : <IconCopy />}
           kind="primary"
@@ -110,16 +101,11 @@ export function CryptoDonateDialog({ onClose }: { onClose: () => void }) {
       </div>
 
       {/* Tiles, since a coin's mark is recognised faster than its name. */}
-      <div
-        className="grid grid-cols-4 gap-2"
-        role="listbox"
-        aria-label={t('settings.about.cryptoTitle')}
-      >
-        {CRYPTO_COINS.map((c, i) => (
+      <div className="glim-give-coins" role="listbox" aria-label={t('settings.about.cryptoTitle')}>
+        {CRYPTO_COINS.map((c) => (
           <CoinTile
             key={c.id}
             coin={c}
-            hue={i}
             selected={c.id === coin.id}
             showMark={showMark}
             showTicker={showTicker}
@@ -140,15 +126,23 @@ const HIDDEN_TICKER =
   'glim-label-reactive glim-label-reactive-y leading-[1.4] max-h-0 opacity-0 group-hover:max-h-[1.4em] ' +
   'group-hover:opacity-100 group-focus-visible:max-h-[1.4em] group-focus-visible:opacity-100';
 
+/** A coin's rainbow position and its own colour, which its tile and its chosen chain both wear. */
+function coinColour(coin: CryptoCoin): CSSProperties {
+  return {
+    ...hueVars(CRYPTO_COINS.indexOf(coin)),
+    '--tile': coin.tile.color,
+    '--tile-ink': coin.tile.ink,
+  } as CSSProperties;
+}
+
 /**
  * CoinTile is one coin as a square tile with the mark at half its height, like
  * BrowserTools' tiles, and like them it lights up in the coin's own colour
- * under the pointer. The picked coin keeps the accent instead. It is a
- * component of its own because useTooltip is a hook.
+ * under the pointer. The picked coin keeps that colour, with the accent's lift
+ * around it. It is a component of its own because useTooltip is a hook.
  */
 function CoinTile({
   coin,
-  hue,
   selected,
   showMark,
   showTicker,
@@ -156,7 +150,6 @@ function CoinTile({
   onPick,
 }: {
   coin: CryptoCoin;
-  hue: number;
   selected: boolean;
   showMark: boolean;
   showTicker: boolean;
@@ -172,21 +165,13 @@ function CoinTile({
         type="button"
         role="option"
         aria-selected={selected}
-        aria-label={`${coin.name} (${coin.symbol})`}
+        aria-label={`${coin.symbol}, ${coin.name}`}
         onClick={onPick}
-        style={
-          {
-            ...hueVars(hue),
-            ...(!selected && { '--tile': coin.tile.color, '--tile-ink': coin.tile.ink }),
-          } as CSSProperties
-        }
+        style={coinColour(coin)}
         {...tipHoverProps}
-        className={`group flex aspect-square flex-col items-center justify-center gap-1 rounded-[var(--radius-control)]
-          px-2 ${showTicker ? 'glim-hue glim-hue-icon' : 'glim-hue'} ${
-            selected
-              ? 'glim-active bg-accent text-accentContrast transition-colors'
-              : 'glim-brand-tile bg-carbon-surface2 text-carbon-textSub'
-          }`}
+        className={`glim-give-coin group ${showTicker ? 'glim-hue glim-hue-icon' : 'glim-hue'} ${
+          selected ? 'glim-active glim-give-coin--own' : 'glim-brand-tile'
+        }`}
       >
         {showMark && (
           // CSS overrides the svg's size attributes to half the tile.
@@ -195,9 +180,7 @@ function CoinTile({
           </span>
         )}
         {showTicker && (
-          <span
-            className={`text-xs font-medium ${tickerOnHover && !selected ? HIDDEN_TICKER : ''}`}
-          >
+          <span className={`glim-give-ticker ${tickerOnHover && !selected ? HIDDEN_TICKER : ''}`}>
             {coin.symbol}
           </span>
         )}

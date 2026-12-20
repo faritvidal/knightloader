@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/ed25519"
 	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -72,6 +73,10 @@ var groupRefused = []string{
 	"POST /api/usenet/servers",
 	"POST /api/usenet/servers/test",
 	"DELETE /api/usenet/servers/{id}",
+	"GET /api/usenet/indexers",
+	"POST /api/usenet/indexers",
+	"POST /api/usenet/indexers/test",
+	"DELETE /api/usenet/indexers/{id}",
 	"GET /api/vpn",
 	"POST /api/vpn/{id}/connect",
 	"POST /api/vpn/disconnect",
@@ -178,12 +183,14 @@ var groupRefused = []string{
 	"POST /api/mediatools/ytdlp/update",
 	"GET /api/components/update",
 	"POST /api/components/update",
+	"GET /api/components/kit",
 	"GET /api/components/qbittorrent",
 	"POST /api/components/qbittorrent/start",
 
 	// The system: backups, restore, restart, maintenance, diagnostics and the
 	// readings of this machine.
-	"GET /api/system/backup",
+	"POST /api/system/backup",
+	"PUT /api/system/backup-password",
 	"GET /api/system/backups",
 	"GET /api/system/backups/{name}",
 	"GET /api/system/deployment",
@@ -237,6 +244,7 @@ var groupRefused = []string{
 	"POST /api/captcha/{id}/unanswerable",
 	"DELETE /api/captcha/{id}/unanswerable",
 	"GET /api/captcha/{id}/widget",
+	"GET /api/captcha/phone",
 	"GET /api/hosters/icon",
 	"GET /api/hosters/icons",
 	"GET /api/browser-extension/version",
@@ -256,6 +264,8 @@ var groupRefused = []string{
 	"/mcp",
 	"POST /api/group/call",
 	"GET /relay/connect",
+	"GET /relay/bridge",
+	"GET /relay/ygg",
 }
 
 func TestEveryRouteIsDecidedForTheGroup(t *testing.T) {
@@ -498,6 +508,25 @@ func TestAMemberPicksOnlyAmongTheDownloadFolders(t *testing.T) {
 	}
 	if status, body := member(http.MethodPost, "/api/tasks/options", `{"ids":["`+id+`"],"comment":"from the phone"}`); status != http.StatusNoContent {
 		t.Errorf("a member changing a task without a folder = %d (%s), want 204", status, body)
+	}
+}
+
+func TestAMemberRetriesAFailedDownloadButCannotRestartAFinishedOne(t *testing.T) {
+	t.Parallel()
+	failed := &core.Task{ID: "failed", URL: "https://host.example/film.mkv", Name: "film.mkv", Status: core.StatusError, CreatedAt: time.Now()}
+	done := &core.Task{ID: "done", URL: "https://host.example/show.mkv", Name: "show.mkv", Status: core.StatusDone, CreatedAt: time.Now()}
+	a, _, _, member, _ := groupServer(t, failed, done)
+	if status, body := member(http.MethodPost, "/api/tasks/restart", `{"ids":["failed","done"]}`); !refusedForGroup(status, body) {
+		t.Errorf("a member restarting a finished download = %d (%s), want ownLoginNeeded", status, body)
+	}
+	if got := a.TasksOf([]string{"done"}); len(got) != 1 || got[0].Status != core.StatusDone {
+		t.Errorf("the refused restart reset the finished download: %+v", got)
+	}
+	if status, body := member(http.MethodPost, "/api/tasks/restart", `{"ids":["failed"]}`); status != http.StatusNoContent {
+		t.Fatalf("a member retrying a failed download = %d (%s), want 204", status, body)
+	}
+	if got := a.TasksOf([]string{"failed"}); len(got) != 1 || got[0].Status == core.StatusError {
+		t.Errorf("the failed download was not reset: %+v", got)
 	}
 }
 
@@ -776,6 +805,68 @@ func TestARemovalThatArrivesDuringAResetDoesNotEndTheNewGroup(t *testing.T) {
 	}
 }
 
+// TestClosingWaitsForTheLeaveOfAnInstanceTakenOut holds the leave back behind
+// a reset while the app shuts down. Close waits for it, since the leave writes
+// the phrase, the member key and the group file, and a closed app writes
+// nothing.
+func TestClosingWaitsForTheLeaveOfAnInstanceTakenOut(t *testing.T) {
+	t.Parallel()
+	const secret = "abababababababababababababababab"
+	for _, c := range []struct {
+		name    string
+		takeOut func(t *testing.T, a *app.App)
+	}{
+		{"by an instance on an older release", func(t *testing.T, a *app.App) {
+			instance := signedMember(t, a, "instance-b", member.KindInstance)
+			if status, body := instance(http.MethodDelete, "/api/connect/members/"+groupID(a)); status != http.StatusNoContent {
+				t.Fatalf("the instance taking this one out = %d (%s), want 204", status, body)
+			}
+		}},
+		{"through the group", func(t *testing.T, a *app.App) {
+			seed, _ := hex.DecodeString(secret)
+			heard := make(chan struct{})
+			// kit/group runs OnRemoved on a goroutine of its own.
+			go func() {
+				leaveWhenTakenOut(a, seed)()
+				close(heard)
+			}()
+			select {
+			case <-heard:
+			case <-time.After(time.Second):
+			}
+		}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			a, _, _, _, _ := groupServer(t)
+			if err := a.Accounts.Set(federation.SeedAccount, secret); err != nil {
+				t.Fatal(err)
+			}
+			// A reset holds what ends KnightLoader's own ways in, which the
+			// leave waits for.
+			a.Ending.Lock()
+			c.takeOut(t, a)
+			closed := make(chan struct{})
+			go func() {
+				a.Close()
+				close(closed)
+			}()
+			select {
+			case <-closed:
+				t.Error("Close returned while the leave was still waiting for the reset")
+			case <-time.After(200 * time.Millisecond):
+			}
+			a.Ending.Unlock()
+			<-closed
+			accounts := filepath.Join(a.DataDir, "accounts.json")
+			before, _ := os.ReadFile(accounts)
+			time.Sleep(200 * time.Millisecond)
+			if after, _ := os.ReadFile(accounts); !bytes.Equal(before, after) {
+				t.Error("the leave wrote accounts.json after Close returned")
+			}
+		})
+	}
+}
+
 func TestTheOwnerTakesAnotherInstanceOutButNotAPhoneThatWay(t *testing.T) {
 	t.Parallel()
 	a, _, _, _, owner := groupServer(t)
@@ -979,6 +1070,49 @@ func TestAMemberListsThePhonesAndBrowsersOfTheGroup(t *testing.T) {
 	}
 }
 
+// A phone names its version and whether it shows a Turnstile on every call,
+// and its row says what to update to while it is older than the server needs.
+func TestAPhoneRowNamesTheVersionToUpdateTo(t *testing.T) {
+	t.Parallel()
+	a, _, _, _, _ := groupServer(t)
+	caller := idAs("phone-member", member.KindMobile)
+	a.Federation.SetGroup(listedGroup{
+		{ID: caller, Kind: member.KindMobile, Name: "Pixel 8", State: group.StateApproved, Relay: true},
+	})
+	// Read as the owner's page reads it, since a read as the phone is a call
+	// of its own.
+	row := func() map[string]any {
+		w := httptest.NewRecorder()
+		a.SelfServeHandler().ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/api/group/apps", nil))
+		var got struct {
+			Apps []map[string]any `json:"apps"`
+		}
+		if err := json.Unmarshal(w.Body.Bytes(), &got); err != nil || len(got.Apps) != 1 {
+			t.Fatalf("GET /api/group/apps answered %d %s", w.Code, w.Body.Bytes())
+		}
+		return got.Apps[0]
+	}
+
+	var tasks any
+	readAsPhone(t, a, "/api/tasks?appVersion=2.9.10", &tasks)
+	if r := row(); r["version"] != "2.9.10" || r["update"] != app.MinPhoneApp {
+		t.Errorf("the row of a 2.9.10 phone = %v, want its version and %s to update to", r, app.MinPhoneApp)
+	}
+
+	readAsPhone(t, a, "/api/tasks?appVersion="+app.MinPhoneApp+"&appCan=turnstile", &tasks)
+	if r := row(); r["version"] != app.MinPhoneApp || r["update"] != nil {
+		t.Errorf("the row of a current phone = %v, want no update", r)
+	}
+	if seen, ok := a.AppSeen(caller); !ok || !seen.Turnstile {
+		t.Errorf("the phone's Turnstile was not kept: %+v", seen)
+	}
+
+	readAsPhone(t, a, "/api/tasks", &tasks)
+	if r := row(); r["version"] != nil || r["update"] != app.MinPhoneApp {
+		t.Errorf("the row of a phone that names no version = %v, want %s to update to", r, app.MinPhoneApp)
+	}
+}
+
 // rosterOf is what GET /api/group/apps tells a member about the instances of
 // the group.
 type rosterOf struct {
@@ -1039,4 +1173,16 @@ func removedHere(t *testing.T, a *app.App, id string) bool {
 	t.Helper()
 	_, gone := groupOf(t, a).Roster().Removed[id]
 	return gone
+}
+
+func TestAMemberAnswersAConflictAnyWay(t *testing.T) {
+	t.Parallel()
+	_, _, _, member, _ := groupServer(t)
+
+	for _, keep := range []string{"existing", "new", "both"} {
+		status, body := member(http.MethodPost, "/api/tasks/x/conflict", `{"keep":"`+keep+`"}`)
+		if status != http.StatusConflict {
+			t.Errorf("a member keeping %s = %d (%s), want it to reach the task, which is not waiting", keep, status, body)
+		}
+	}
 }

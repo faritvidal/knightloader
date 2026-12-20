@@ -8,7 +8,7 @@ class QrScannerModule : Module() {
     Name("QrScanner")
 
     View(QrScannerView::class) {
-      Events("onCode")
+      Events("onCode", "onFailed")
     }
   }
 }

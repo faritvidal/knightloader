@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/GopeedLab/gopeed/pkg/download"
 	"github.com/junkerderprovinz/knightloader/internal/collide"
 	"github.com/junkerderprovinz/knightloader/internal/core"
 )
@@ -306,5 +307,31 @@ func TestAStartPausedAndResumedWhileAskingForSourcesDownloads(t *testing.T) {
 	}
 	if !bytes.Equal(got, body) {
 		t.Errorf("the resumed download wrote %d bytes, want %d", len(got), len(body))
+	}
+}
+
+// A transfer short enough to end inside Create, before the start has mapped
+// its id, still reports its end once the id is mapped.
+func TestATransferThatEndsBeforeItsIDIsMappedStillReportsItsEnd(t *testing.T) {
+	var got []core.Update
+	e, err := New(t.TempDir(), func(_ string, u core.Update) { got = append(got, u) })
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { e.Close() })
+	j := Job{TaskID: "t1"}
+	s := e.beginStart(j, false)
+	if !e.proceed(s, j) {
+		t.Fatal("the start did not go on to create its task")
+	}
+	dir := t.TempDir()
+
+	e.onEvent(&download.Event{Key: download.EventKeyDone, Task: libraryTask(t, dir, "f.bin", "f.bin")})
+	e.created(j, "g1")
+	e.startEnded(j.TaskID, s)
+
+	want := filepath.Join(dir, "f.bin")
+	if len(got) != 1 || got[0].Status != core.StatusDone || got[0].File != want {
+		t.Fatalf("reported %+v, want one done update naming %s", got, want)
 	}
 }

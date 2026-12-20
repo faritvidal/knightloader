@@ -66,7 +66,7 @@ export function causeItems(causes: Cause[], base: string): MenuItem[] {
   return causes.map((c) => ({
     id: c.key || 'other',
     label: c.label,
-    detail: String(c.count),
+    count: c.count,
     icon: <IconRetry width={14} height={14} />,
     onSelect: () => void restartTasks([], base, c.reasons),
   }));

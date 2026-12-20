@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/junkerderprovinz/knightloader/internal/accounts"
+	"github.com/junkerderprovinz/knightloader/internal/bytesize"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/debrid"
 )
 
@@ -56,26 +57,28 @@ func TestUnlimitedTrafficNeverFabricatesALimit(t *testing.T) {
 	}
 
 	// The plain-text column (fmtTrafficLeft) must read as unlimited, never
-	// as "0 B", which would look like no traffic left.
+	// as "0 byte", which would look like no traffic left.
 	if got := fmtTrafficLeft(h.Traffic); got != "∞" {
 		t.Fatalf("fmtTrafficLeft(unlimited) = %q, want the unlimited symbol, not a byte figure or empty string", got)
 	}
 
-	// A finite reading still shows its figure.
-	finite := TrafficState{Used: 300, Limit: 1000}
-	if got := fmtTrafficLeft(finite); got != "700 B" {
-		t.Fatalf("fmtTrafficLeft(finite) = %q, want %q", got, "700 B")
-	}
-	// Below 10 units one decimal, matching fmtBytes in web/src/lib/format.ts.
-	if got := fmtTrafficLeft(TrafficState{Used: 0, Limit: 5_500_000}); got != "5.5 MB" {
-		t.Fatalf("fmtTrafficLeft(under 10 MB) = %q, want %q", got, "5.5 MB")
-	}
-	// At or above 10 units the decimal drops, again matching fmtBytes.
-	if got := fmtTrafficLeft(TrafficState{Used: 0, Limit: 200_000_000}); got != "200 MB" {
-		t.Fatalf("fmtTrafficLeft(200 MB) = %q, want %q", got, "200 MB")
+	// A finite reading shows its figure as web/src/lib/format.ts's fmtBytes
+	// does, in steps of 1024.
+	for _, c := range []struct {
+		state TrafficState
+		want  string
+	}{
+		{TrafficState{Used: 300, Limit: 1000}, "700 byte"},
+		{TrafficState{Limit: 5*bytesize.MB + bytesize.MB/2}, "5.5 MB"},
+		{TrafficState{Limit: 200 * bytesize.MB}, "200 MB"},
+		{TrafficState{Limit: 200_000_000}, "191 MB"},
+	} {
+		if got := fmtTrafficLeft(c.state); got != c.want {
+			t.Fatalf("fmtTrafficLeft(%+v) = %q, want %q", c.state, got, c.want)
+		}
 	}
 
-	// A row never fetched must not read as "0 B" either, which would look like
+	// A row never fetched must not read as "0 byte" either, which would look like
 	// confirmed zero traffic.
 	if got := fmtTrafficLeft(TrafficState{}); got != "" {
 		t.Fatalf("fmtTrafficLeft(never fetched) = %q, want empty; Accounts.tsx renders that as a dash", got)

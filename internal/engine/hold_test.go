@@ -9,6 +9,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/GopeedLab/gopeed/pkg/base"
+	"github.com/GopeedLab/gopeed/pkg/download"
+
 	"github.com/junkerderprovinz/knightloader/internal/core"
 )
 
@@ -97,6 +100,66 @@ func TestAReleasedTransferStaysStoppedWithoutResume(t *testing.T) {
 	}
 }
 
+// A Pause while a transfer is held is the last word: a Release asked to resume
+// leaves the transfer stopped.
+func TestAPauseWhileHeldOutlastsTheRelease(t *testing.T) {
+	e, _, _, dir := startSlow(t)
+	if !e.Hold("t1") {
+		t.Fatal("a running HTTP download was not held")
+	}
+	e.Pause("t1")
+	e.Release("t1", moveInto(dir, dir), true)
+
+	e.mu.Lock()
+	gid := e.toGopeed["t1"]
+	e.mu.Unlock()
+	running := []base.Status{base.DownloadStatusRunning}
+	if len(e.d.GetTasksByFilter(&download.TaskFilter{IDs: []string{gid}, Statuses: running})) > 0 {
+		t.Error("a download paused while held was resumed by its release")
+	}
+}
+
+// A Pause the library has not reported yet when a Hold starts reaches the app,
+// even when the report comes in while the Hold waits at the library's locked
+// task list.
+func TestAPauseReportedWhileAHoldPausesReachesTheApp(t *testing.T) {
+	p := pauseUnreported(t)
+	held := make(chan bool, 1)
+	go func() { held <- p.e.Hold("t1") }()
+	waitUntil(t, "the hold pausing the task", func() bool {
+		p.e.mu.Lock()
+		defer p.e.mu.Unlock()
+		h := p.e.holds["t1"]
+		return h != nil && h.pausing
+	})
+	p.letGo()
+	<-p.passed
+	p.second.open()
+
+	if !<-held {
+		t.Error("a paused HTTP download was not held")
+	}
+	if !p.first.saw(core.StatusPaused) {
+		t.Error("the app never heard of the pause")
+	}
+}
+
+// A Pause the library reports only once a Hold of the stopped download has
+// returned reaches the app.
+func TestAPauseReportedAfterAHoldReachesTheApp(t *testing.T) {
+	p := pauseUnreported(t)
+	p.second.open()
+	if !p.e.Hold("t1") {
+		t.Fatal("a paused HTTP download was not held")
+	}
+	p.letGo()
+	<-p.passed
+
+	if !p.first.saw(core.StatusPaused) {
+		t.Error("the app never heard of the pause")
+	}
+}
+
 // What the engine has no transfer for, or only a torrent, is not held.
 func TestHoldLeavesWhatItCannotCarryOver(t *testing.T) {
 	e, err := New(t.TempDir(), func(string, core.Update) {})
@@ -177,5 +240,52 @@ func TestAPausedDownloadMovedToAnotherFolderCarriesOnAfterARestart(t *testing.T)
 				t.Errorf("the finished file (%d bytes) is not what was served (%d bytes)", len(got), len(o.data))
 			}
 		})
+	}
+}
+
+// A start paused while its link resolves has no transfer yet, but its folder
+// can still move, and the resume downloads into the new one.
+func TestAStartPausedWhileResolvingFollowsItsFolder(t *testing.T) {
+	if raceEnabled {
+		t.Skip("gopeed v1.9.3 has internal data races in every real HTTP transfer; see startSlow")
+	}
+	body := bytes.Repeat([]byte("moved "), 1000)
+	o := newGatedOrigin(t, body)
+	u := &updates{}
+	base := t.TempDir()
+	from, to := filepath.Join(base, "Package"), filepath.Join(base, "Renamed")
+	e, err := New(base, u.add)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { e.Close() })
+	e.Start(Job{TaskID: "t1", URL: o.url, Conns: 1, Dir: from})
+	waitUntil(t, "the start resolving", func() bool {
+		e.mu.Lock()
+		defer e.mu.Unlock()
+		return e.starting["t1"] != nil
+	})
+	e.Pause("t1")
+	o.open()
+	startOver(t, e)
+
+	if !e.Hold("t1") {
+		t.Fatal("the paused start was not held, so nothing tells it where its folder went")
+	}
+	if err := os.MkdirAll(from, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(from, to); err != nil {
+		t.Fatal(err)
+	}
+	e.Release("t1", moveInto(from, to), false)
+	e.Resume("t1")
+	waitUntil(t, "the resumed download finishing", func() bool { return u.last().Status == core.StatusDone })
+
+	if got, err := os.ReadFile(filepath.Join(to, "f.bin")); err != nil || !bytes.Equal(got, body) {
+		t.Errorf("the download is not in the renamed folder (%v)", err)
+	}
+	if _, err := os.Stat(from); err == nil {
+		t.Error("the resume made the old folder again")
 	}
 }

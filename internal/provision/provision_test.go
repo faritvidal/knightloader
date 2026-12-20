@@ -50,6 +50,7 @@ func TestWriteAPIConfig(t *testing.T) {
 const (
 	linkgrabberFile = "org.jdownloader.gui.views.linkgrabber.addlinksdialog.LinkgrabberSettings.json"
 	interfaceFile   = "org.jdownloader.settings.GraphicalUserInterfaceSettings.json"
+	generalFile     = "org.jdownloader.settings.GeneralSettings.json"
 )
 
 // jdConfig writes one of JD's config files the way JD left it.
@@ -131,6 +132,25 @@ func TestConfirmAnswersMoveIncompleteArchivesWithoutAsking(t *testing.T) {
 	}
 }
 
+// A file already in the folder would have JD wait on a question nobody sees,
+// with the download standing at nothing. Skipped, it fails in words the jd
+// backend reads, and KnightLoader asks about the file itself.
+func TestConfirmAnswersSkipAFileAlreadyThereWithoutAsking(t *testing.T) {
+	dir := t.TempDir()
+	jdConfig(t, dir, generalFile, `{"iffileexistsaction":"ASK_FOR_EACH_FILE","defaultdownloadfolder":"/downloads"}`)
+
+	if err := New(dir).WriteConfirmAnswers(); err != nil {
+		t.Fatal(err)
+	}
+	cfg := readJDConfig(t, dir, generalFile)
+	if got := string(cfg["iffileexistsaction"]); got != `"SKIP_FILE"` {
+		t.Errorf("iffileexistsaction = %s, want SKIP_FILE", got)
+	}
+	if got := string(cfg["defaultdownloadfolder"]); got != `"/downloads"` {
+		t.Errorf("defaultdownloadfolder = %s, want JD's own /downloads kept", got)
+	}
+}
+
 // JD's own values go back exactly as JD wrote them. A number past what a
 // float64 holds, or one written in a form Go would print differently, must not
 // change on the way through.
@@ -161,6 +181,7 @@ func TestConfirmAnswersOnAFreshInstall(t *testing.T) {
 			"defaultonaddedofflinelinksaction": `"EXCLUDE_OFFLINE"`,
 		},
 		interfaceFile: {"confirmincompletearchiveaction": `"MOVE_TO_DOWNLOADLIST"`},
+		generalFile:   {"iffileexistsaction": `"SKIP_FILE"`},
 	}
 	for file, keys := range want {
 		cfg := readJDConfig(t, dir, file)

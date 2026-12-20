@@ -11,6 +11,7 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/access"
 	"github.com/junkerderprovinz/knightloader/internal/appkey"
 	"github.com/junkerderprovinz/knightloader/internal/auth"
+	"github.com/junkerderprovinz/knightloader/internal/masterkey"
 )
 
 type memKeyStore struct {
@@ -32,6 +33,30 @@ func (m *memKeyStore) Get(service, user string) (string, error) {
 func (m *memKeyStore) Set(service, user, secret string) error {
 	m.values[service+"/"+user] = secret
 	return nil
+}
+
+func (m *memKeyStore) Delete(service, user string) error {
+	if _, ok := m.values[service+"/"+user]; !ok {
+		return keyring.ErrNotFound
+	}
+	delete(m.values, service+"/"+user)
+	return nil
+}
+
+func TestAFolderWithAMasterPasswordWaitsForIt(t *testing.T) {
+	t.Setenv(appkey.EnvVar, "")
+	dir := t.TempDir()
+	key, _ := appkey.Generate()
+	if err := masterkey.Wrap(dir, "long enough", key, masterkey.DefaultLockAfter); err != nil {
+		t.Fatal(err)
+	}
+	store := &memKeyStore{values: map[string]string{}}
+	if k, err := loadAppKey(store, dir); k != nil || !errors.Is(err, errNeedsPassword) {
+		t.Fatalf("loadAppKey = %v, %v; want it to wait for the password", k, err)
+	}
+	if len(store.values) > 0 {
+		t.Fatal("a new key was made over a folder with a master password")
+	}
 }
 
 func TestTheFirstStartMakesAKeyAndLaterStartsReuseIt(t *testing.T) {

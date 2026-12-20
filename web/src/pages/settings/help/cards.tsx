@@ -7,6 +7,7 @@ import {
   checkButton,
   componentRows,
   designRow,
+  licenseLink,
   numberLink,
   updateAction,
   updateLine,
@@ -20,7 +21,7 @@ import {
 } from '../../../lib/versionCards';
 
 // GlimStone's InfoVersionCard and InfoComponentsCard (packages/react/src/
-// AboutCard.tsx), drawn with this UI's own Card, Button and ToggleRow. The
+// InfoTile.tsx), drawn with this UI's own Card, Button and ToggleRow. The
 // classes are the ones tokens.css gives them, copied into index.css.
 
 /**
@@ -54,6 +55,28 @@ export function VersionNumber({ row, unreleased }: { row: Pick<ComponentRow, 've
   );
 }
 
+/** The licence's short name, opening its text where the row names one. */
+function LicenseName({ row }: { row: ComponentRow }) {
+  const license = licenseLink(row);
+  if (!license) return null;
+  const { shown, href } = license;
+  if (!href) return <span className="glim-version-license">{shown}</span>;
+  return (
+    <a
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+      onClick={(e: MouseEvent<HTMLAnchorElement>) => {
+        e.preventDefault();
+        openExternal(href);
+      }}
+      className="glim-version-license"
+    >
+      {shown}
+    </a>
+  );
+}
+
 const ACTION_GLYPH = { update: <IconInstall />, restart: <IconRetry />, guide: <IconBook /> };
 
 /** The dot before "What's new": green while something is unseen, grey once nothing is. */
@@ -81,6 +104,8 @@ export interface InfoVersionCardProps {
   unseen?: number;
   autoUpdate?: boolean;
   onAutoUpdateChange?: (on: boolean) => void;
+  /** Why the app cannot replace itself, such as in a container. When set, the switch stands refused with it. */
+  autoRefused?: string;
   hue?: number;
   'data-new'?: string;
 }
@@ -106,12 +131,13 @@ export function InfoVersionCard({
   unseen = 0,
   autoUpdate,
   onAutoUpdateChange,
+  autoRefused,
   hue,
   'data-new': mark,
 }: InfoVersionCardProps) {
   const face = updateLine(state, text);
   const action = updateAction(route, state, text);
-  const toggle = autoSwitch(route, text);
+  const toggle = autoSwitch(route, text, autoRefused);
   const check = checkButton(route, state);
   const press = () => {
     if (action?.kind === 'guide') {
@@ -126,13 +152,14 @@ export function InfoVersionCard({
         <span className="glim-version-app">{name}</span>
         <VersionNumber row={{ version, repoUrl }} unreleased={text.unreleased} />
       </div>
-      {toggle && autoUpdate !== undefined && (
+      {toggle && (toggle.refused || autoUpdate !== undefined) && (
         <div data-new="update-switch">
           <ToggleRow
             label={toggle.label}
             hint={withApp(toggle.hint, name)}
-            checked={autoUpdate}
+            checked={!toggle.refused && !!autoUpdate}
             onChange={(on) => onAutoUpdateChange?.(on)}
+            refused={toggle.refused}
           />
         </div>
       )}
@@ -236,6 +263,7 @@ export function InfoComponentsCard({
               )}
               <span className="glim-version-tail">
                 {row.actions && <span className="glim-version-row-actions">{row.actions}</span>}
+                <LicenseName row={row} />
                 <VersionNumber row={row} unreleased={text.unreleased} />
               </span>
             </span>

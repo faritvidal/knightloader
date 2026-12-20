@@ -293,6 +293,15 @@ func (a *App) scheduleProbe(service, account string, until time.Time) {
 	})
 }
 
+// resumeBenchProbes schedules the probe for every bench recorded before a
+// restart. Their timers died with the last run, and nothing else would route
+// to a benched account to clear it; one whose end has passed is probed at once.
+func (a *App) resumeBenchProbes() {
+	for _, b := range a.acctHealthTracker().Benched() {
+		a.scheduleProbe(b.Service, b.Account, b.Until)
+	}
+}
+
 // probeCredential is replaced in tests so they spend no real API call.
 var probeCredential = checkCredential
 

@@ -110,6 +110,14 @@ func registerMediaHooks(reg *Registry, a *app.App) {
 			// The value first: if the row write then fails, a sealed value no
 			// row names is inert, while a row without its value would be called
 			// and refused.
+			if body.HeaderValue == accounts.Redacted {
+				for _, stored := range cfg.MediaHooks {
+					if stored.ID == id && !keepsOrigin(stored.URL, hook.URL) {
+						http.Error(w, "headerValue: the address changed to another server, so enter the header value again", http.StatusBadRequest)
+						return
+					}
+				}
+			}
 			store := a.MediaHookStore()
 			if body.HeaderValue != accounts.Redacted {
 				if err := store.SetValue(id, body.HeaderValue); err != nil {

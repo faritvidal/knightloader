@@ -113,6 +113,35 @@ func TestTheOwnHosterClientsGoBelowDebridAndAJDLoginAndAboveJDsFreeMode(t *testi
 	}
 }
 
+// A new client joins the hoster list by naming its sites, or the direct
+// download would take its links whenever JD does not know the host.
+func TestEveryOwnHosterClientNamesItsSites(t *testing.T) {
+	a := newCrawlApp(t, false)
+	for _, res := range a.Registry.List() {
+		if _, ok := res.(resolver.Inspector); !ok {
+			continue
+		}
+		c, ok := res.(resolver.HosterClient)
+		if !ok || len(c.Domains()) == 0 {
+			t.Errorf("%s inspects links but names no sites", res.Info().ID)
+		}
+	}
+}
+
+func TestAPlainGetLeavesEveryOwnClientsSiteWithoutJD(t *testing.T) {
+	a := newCrawlApp(t, false)
+	jd.SetKnownHosts(nil)
+	for _, host := range []string{
+		"rapidgator.net", "nitroflare.com", "filer.net", "k2s.cc", "fileboom.me", "tezfiles.com",
+		"ddownload.com", "katfile.com", "clicknupload.click", "filespace.com", "uploadrar.com", "send.now",
+		"mega.nz", "1fichier.com", "pixeldrain.com", "gofile.io", "mediafire.com", "krakenfiles.com", "workupload.com",
+	} {
+		if !a.claims.pageOnly(host) {
+			t.Errorf("a plain GET would take links of %s", host)
+		}
+	}
+}
+
 // staged waits for the collector to hold n rows and returns them.
 func staged(t *testing.T, a *App, created []*core.Task, n int) []*core.Task {
 	t.Helper()

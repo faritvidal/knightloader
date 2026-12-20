@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>{{.Name}} - Dosya.co</title>
+</head>
+<body>
+<div class="navbar navbar-fixed-top" id="__topbar">
+	<div class="pull-right nav nav-menu">
+		<ul class="pull-right">
+{{if .SignedIn}}			<li><a href="https://dosya.co/?op=my_account">My Account</a>&nbsp; &nbsp;</li>
+			<li><a href="https://dosya.co/?op=logout">Logout</a>&nbsp; &nbsp;</li>
+{{else}}			<li><a href="https://dosya.co/login.html">Login</a>&nbsp; &nbsp;</li>
+			<li><a href="https://dosya.co/?op=registration">Sign Up</a>&nbsp; &nbsp;</li>
+{{end}}		</ul>
+	</div>
+</div>
+<div class="dlp">
+<div class="container">
+<div class="dlp-card">
+<div class="dlp-hero-row">
+<div class="dlp-hero-main">
+	<div class="dlp-head">
+		<div class="dlp-badge" id="dlp-ext">FILE</div>
+		<div class="dlp-info">
+			<h1 class="dlp-title" id="dlp-name">{{.Name}}</h1>
+		</div>
+		<a class="dlp-report" href="https://dosya.co/?op=report_file&amp;id={{.ID}}" title="Report abuse (Telif / Kötüye Kullanım Bildir)">
+			<span>Dosyayı Şikayet Et</span>
+		</a>
+	</div>
+	<div class="dlp-grid dlp-hero-stats">
+		<div class="dlp-cell">
+			<h6>Dosya Boyutu</h6>
+			<p>{{.Size}}</p>
+		</div>
+		<div class="dlp-cell">
+			<h6>Yüklenme Tarihi</h6>
+			<p>2026-11-28 13:03:06</p>
+		</div>
+	</div>
+	<form name="F1" method="POST" action="" class="dlp-form"
+		onsubmit="if(document.getElementById('btn_download').disabled)return false;document.getElementById('btn_download').disabled=true;return true;">
+		<input type="hidden" name="op" value="download2">
+		<input type="hidden" name="id" value="{{.ID}}">
+		<input type="hidden" name="rand" value="{{.Rand}}">
+		<input type="hidden" name="dt" value="1797372152.5.y.405de13d1bf492a47a122aeb1c3f0f49b300f140">
+		<input type="hidden" name="referer" value="">
+		<input type="hidden" name="method_free" value="">
+		<input type="hidden" name="method_premium" value="">
+{{if .Password}}		<b>Password:</b> <input type="password" name="password" class="myForm">
+{{end}}{{if eq .Captcha "cf-turnstile" "g-recaptcha" "h-captcha"}}		<div class="{{.Captcha}}" data-sitekey="{{.SiteKey}}"></div>
+{{end}}{{if .Countdown}}		<div id="countdown_str" style="text-align: center;" class="dlp-countdown">
+			<i class="bi bi-clock"></i>
+			<span>Wait
+				<strong><span id="4yagu4">{{.Countdown}}</span></strong>
+				seconds</span>
+		</div>
+{{end}}		<input type="hidden" name="down_script" value="1">
+		<button type="submit" id="btn_download" class="dlp-btn">
+			<i class="bi bi-cloud-arrow-down"></i>Download File
+		</button>
+	</form>
+</div>
+</div>
+</div>
+</div>
+</div>
+</body>
+</html>

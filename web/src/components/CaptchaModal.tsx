@@ -1,16 +1,21 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { createPortal } from 'react-dom';
 import {
   answerCaptcha,
   captchaWidgetUrl,
   connectWS,
+  fetchCaptchaPhone,
   fetchCaptchas,
+  phoneOnly,
   refreshCaptchas,
   reportCaptchaUnanswerable,
   skipCaptcha,
   withdrawCaptchaUnanswerable,
   type CaptchaAbortScope,
+  type CaptchaBrowserPayload,
   type CaptchaChallenge,
   type CaptchaImagePayload,
+  type CaptchaPasswordPayload,
   type CaptchaResolution,
   type CaptchaSolverRefusal,
   type CaptchaSolverReport,
@@ -19,7 +24,8 @@ import {
   type TestCaptchaResult,
 } from '../lib/api';
 import { Button, InfoBubble, Modal, TextInput } from './ui';
-import { IconCaptchaTimer, IconClose, IconEmpty, IconForward, IconRetry, IconStopAsking } from '../lib/icons';
+import { SignInBrowserWindow } from './SignInBrowserWindow';
+import { IconCaptchaTimer, IconClose, IconEmpty, IconForward, IconGlobe, IconRetry, IconStopAsking } from '../lib/icons';
 import { isDesktop } from '../lib/desktop';
 import { useT, type TranslationKey } from '../lib/i18n';
 import { captchaIsNew, forgetCaptcha, seedCaptchasSeen } from '../lib/notify';
@@ -89,6 +95,31 @@ function onPick(l: () => void): () => void {
   return () => pickListeners.delete(l);
 }
 
+// The downloads, by task id, whose captcha in this window only the phone app
+// can show. The window is mounted once and already holds the list, so the rows
+// of the download list read it from here.
+let phoneTasks: ReadonlySet<string> = new Set();
+const phoneListeners = new Set<() => void>();
+
+function setPhoneTasks(next: ReadonlySet<string>) {
+  if (next.size === phoneTasks.size && [...next].every((id) => phoneTasks.has(id))) return;
+  phoneTasks = next;
+  for (const l of phoneListeners) l();
+}
+
+function onPhoneTasks(l: () => void): () => void {
+  phoneListeners.add(l);
+  return () => phoneListeners.delete(l);
+}
+
+/** usePhoneCaptchas is the downloads, by task id, waiting on a captcha only the phone app can show. */
+export function usePhoneCaptchas(): ReadonlySet<string> {
+  return useSyncExternalStore(onPhoneTasks, () => phoneTasks, () => phoneTasks);
+}
+
+// How often the window asks again whether a phone for a Turnstile is about.
+const PHONE_POLL_MS = 30_000;
+
 // The widget page's error details that mean the vendor was never reached, as
 // opposed to a code the vendor sent back.
 const UNREACHABLE = ['script', 'timeout', 'network'];
@@ -153,7 +184,7 @@ export function SolverStatus({
   const lines = (report.refusals ?? []).map(line);
 
   return (
-    <p className="flex items-center gap-1.5 text-meta text-carbon-textMuted">
+    <p className="flex items-center gap-1.5 text-meta text-stone-textMuted">
       <span dir="auto">{text}</span>
       {(hint || lines.length > 0) && (
         <InfoBubble
@@ -191,8 +222,7 @@ export function CaptchaModal() {
   const [now, setNow] = useState(() => Date.now());
   const [answer, setAnswer] = useState('');
   const [points, setPoints] = useState<ClickPoint[]>([]);
-  const [focused, setFocused] = useState(false);
-  const [frozenRemaining, setFrozenRemaining] = useState<number | null>(null);
+  const [browsing, setBrowsing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [widgetStatus, setWidgetStatus] = useState<'loading' | 'ready' | 'expired' | 'error' | 'unsolvable'>(
     'loading',
@@ -212,12 +242,42 @@ export function CaptchaModal() {
   const answering = useRef(new Map<string, TestCaptchaResult | null>());
   const shownHere = useRef(new Set<string>());
 
+  useEffect(() => {
+    setPhoneTasks(new Set(Object.values(challenges).flatMap((c) => (c.taskId && phoneOnly(c) ? [c.taskId] : []))));
+  }, [challenges]);
+  useEffect(() => () => setPhoneTasks(new Set()), []);
+
   const front = useSyncExternalStore(onPick, () => picked);
   const current = useMemo(
     () => (front !== null ? challenges[front] : undefined) ?? pickCurrent(challenges),
     [challenges, front],
   );
   const moreWaiting = Math.max(0, Object.keys(challenges).length - (current ? 1 : 0));
+
+  // A Turnstile waits for a phone, so the window says when none that shows one
+  // has called lately. Asked again now and then, since a phone may turn up.
+  const waitsForPhone = current !== undefined && phoneOnly(current);
+  const [phoneAbout, setPhoneAbout] = useState(true);
+  useEffect(() => {
+    if (!waitsForPhone) return;
+    let live = true;
+    const read = () =>
+      fetchCaptchaPhone().then(
+        (r) => live && setPhoneAbout(r.turnstile === true),
+        () => {},
+      );
+    read();
+    const timer = setInterval(read, PHONE_POLL_MS);
+    return () => {
+      live = false;
+      clearInterval(timer);
+    };
+  }, [waitsForPhone]);
+
+  // The socket below opens once, and t changes when a language finishes
+  // loading or is switched, so its handler reads the current one from here.
+  const words = useRef(t);
+  words.current = t;
 
   // "snapshot" arrives on every reconnect without a subscription (Hub.SendTo),
   // and refetching then drops challenges resolved while the socket was down.
@@ -232,6 +292,7 @@ export function CaptchaModal() {
     fetchCaptchas().then(applyList);
     const close = connectWS(
       (type, data) => {
+        const t = words.current;
         if (type === 'snapshot') {
           fetchCaptchas().then(applyList);
         } else if (type === 'captcha') {
@@ -282,10 +343,9 @@ export function CaptchaModal() {
   useEffect(() => {
     setAnswer('');
     setPoints([]);
+    setBrowsing(false);
     setWidgetStatus('loading');
     setWidgetError(null);
-    setFocused(false);
-    setFrozenRemaining(null);
     setWidgetKey((k) => k + 1);
   }, [current?.id]);
 
@@ -346,11 +406,10 @@ export function CaptchaModal() {
 
   if (!current) return null;
 
-  const rawRemaining = (() => {
+  const remaining = (() => {
     const em = expiryMs(current.expiresAt);
     return em === null ? null : Math.max(0, Math.round((em - now) / 1000));
   })();
-  const displayRemaining = focused && frozenRemaining !== null ? frozenRemaining : rawRemaining;
 
   function submitText(): string {
     if (current!.kind !== 'click') return answer;
@@ -420,14 +479,26 @@ export function CaptchaModal() {
     }
   }
 
-  const showContinue = current.kind === 'image' || current.kind === 'click';
-  const continueDisabled = busy || (current.kind === 'image' ? answer.trim() === '' : points.length === 0);
-  const title = moreWaiting > 0 ? t('captcha.titleMore', { n: moreWaiting }) : t('captcha.title');
+  const password = current.kind === 'password' ? (current.payload as CaptchaPasswordPayload | undefined) : undefined;
+  const typed = current.kind === 'image' || current.kind === 'password';
+  const showContinue = typed || current.kind === 'click';
+  const continueDisabled = busy || (typed ? answer.trim() === '' : points.length === 0);
+  const title =
+    moreWaiting > 0
+      ? t('captcha.titleMore', { n: moreWaiting })
+      : t(
+          current.kind === 'password'
+            ? 'captcha.passwordTitle'
+            : current.kind === 'browser'
+              ? 'captcha.browserTitle'
+              : 'captcha.title',
+        );
+  const page = current.kind === 'browser' ? (current.payload as CaptchaBrowserPayload | undefined) : undefined;
   const widget = current.kind === 'widget' ? (current.payload as CaptchaWidgetPayload | undefined) : undefined;
   // Under this instance's address the widget page renders reCAPTCHA and
   // hCaptcha only, so a Turnstile is left to the phone app and the solvers
   // without loading it.
-  const turnstile = widget?.vendor === 'turnstile';
+  const turnstile = phoneOnly(current);
   const unsolvable = turnstile || widgetStatus === 'unsolvable';
   const why = turnstile
     ? 'captcha.unsolvableTurnstile'
@@ -440,6 +511,10 @@ export function CaptchaModal() {
   const hint =
     current.kind === 'click'
       ? t('captcha.clickHint')
+      : current.kind === 'password'
+        ? t('captcha.passwordHint')
+      : current.kind === 'browser'
+        ? t('captcha.browserHint')
       : current.kind === 'widget' && !turnstile
         ? widgetHint
         : current.kind === 'unsupported' || turnstile
@@ -451,10 +526,10 @@ export function CaptchaModal() {
       footer={
         <>
           {/* The forward button ends the row, so the clock goes first. */}
-          {displayRemaining !== null && (
-            <span className="inline-flex shrink-0 items-center gap-1 text-meta text-carbon-textMuted">
+          {remaining !== null && (
+            <span className="inline-flex shrink-0 items-center gap-1 text-meta text-stone-textMuted">
               <IconCaptchaTimer width={12} height={12} />
-              {fmtCountdown(displayRemaining)}
+              {fmtCountdown(remaining)}
             </span>
           )}
           <span className="flex-1" />
@@ -467,15 +542,22 @@ export function CaptchaModal() {
             disabled={busy}
           />
           {/* Refresh neither answers nor cancels, so it sits between them. */}
-          <Button
-            data-new="captcha-refresh"
-            kind="secondary"
-            icon={<IconRetry width={16} height={16} />}
-            onClick={handleRefresh}
-            disabled={busy}
-          >
-            {t('captcha.refresh')}
-          </Button>
+          {current.kind !== 'browser' && (
+            <Button
+              data-new="captcha-refresh"
+              kind="secondary"
+              icon={<IconRetry width={16} height={16} />}
+              onClick={handleRefresh}
+              disabled={busy}
+            >
+              {t('captcha.refresh')}
+            </Button>
+          )}
+          {page && (
+            <Button kind="primary" icon={<IconGlobe />} onClick={() => setBrowsing(true)} disabled={busy || browsing}>
+              {t('captcha.browserOpen')}
+            </Button>
+          )}
           {showContinue && (
             <Button kind="primary" icon={<IconForward />} onClick={handleContinue} disabled={continueDisabled}>
               {t('captcha.continue')}
@@ -485,13 +567,19 @@ export function CaptchaModal() {
       }
     >
       <div className="flex flex-col gap-1">
-        <p className="text-sm text-carbon-text" dir="auto">
+        <p className="text-sm text-stone-text" dir="auto">
           {current.test
             ? t(current.kind === 'widget' ? 'captcha.testForWidget' : 'captcha.testFor')
-            : t('captcha.forHost', { host: current.host || '?' })}
+            : current.kind === 'password'
+              ? password?.folder
+                ? t('captcha.passwordFor', { host: current.host || '?', folder: password.folder })
+                : t('captcha.passwordForUnnamed', { host: current.host || '?' })
+              : current.kind === 'browser'
+                ? t('captcha.browserFor', { host: current.host || '?' })
+                : t('captcha.forHost', { host: current.host || '?' })}
         </p>
         {current.prompt && (
-          <p className="text-xs text-carbon-textSub" dir="auto">
+          <p className="text-xs text-stone-textSub" dir="auto">
             {current.prompt}
           </p>
         )}
@@ -510,16 +598,56 @@ export function CaptchaModal() {
           <TextInput
             value={answer}
             onChange={(e) => setAnswer(e.target.value)}
-            onFocus={() => {
-              setFocused(true);
-              setFrozenRemaining(rawRemaining);
-            }}
-            onBlur={() => setFocused(false)}
             onKeyDown={(e) => {
               if (e.key === 'Enter' && !continueDisabled) handleContinue();
             }}
             placeholder={t('captcha.answerPlaceholder')}
             aria-label={t('captcha.answerLabel')}
+            ref={answerRef}
+          />
+        </div>
+      )}
+
+      {/* Out to <body>, as the sign-in button opens it: a window drawn
+          inside this one would be held to its box. */}
+      {page &&
+        browsing &&
+        createPortal(
+          <SignInBrowserWindow
+            site={{
+              id: page.site,
+              name: current.host,
+              host: current.host,
+              loginUrl: page.url,
+              domains: [],
+              state: 'signedOut',
+              unreadable: [],
+              readsBrowsers: false,
+              listed: false,
+            }}
+            title={t('captcha.browserWindowTitle', { host: current.host || '?' })}
+            hint={t('captcha.browserHint')}
+            onClose={() => setBrowsing(false)}
+          />,
+          document.body,
+        )}
+
+      {current.kind === 'password' && (
+        <div className="flex flex-col gap-2">
+          {password?.wrong && (
+            <p className="text-xs text-statusFail" role="alert">
+              {t('captcha.passwordWrong')}
+            </p>
+          )}
+          <TextInput
+            type="password"
+            autoComplete="off"
+            value={answer}
+            onChange={(e) => setAnswer(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && !continueDisabled) handleContinue();
+            }}
+            aria-label={t('captcha.passwordLabel')}
             ref={answerRef}
           />
         </div>
@@ -553,7 +681,7 @@ export function CaptchaModal() {
             </div>
           </div>
           <div className="flex items-center gap-3">
-            <span className="text-meta text-carbon-textMuted">{t('captcha.clickCount', { n: points.length })}</span>
+            <span className="text-meta text-stone-textMuted">{t('captcha.clickCount', { n: points.length })}</span>
             {points.length > 0 && (
               <Button kind="secondary" icon={<IconEmpty />} onClick={() => setPoints([])}>
                 {t('captcha.clickClear')}
@@ -592,14 +720,15 @@ export function CaptchaModal() {
       )}
 
       {current.kind === 'widget' && unsolvable && (
-        <p className="flex items-center gap-1.5 text-sm text-carbon-text">
-          {t('captcha.unsolvable')}
+        <p className="flex items-center gap-1.5 text-sm text-stone-text">
+          {t(turnstile ? 'captcha.phoneOnly' : 'captcha.unsolvable')}
           {why && <InfoBubble tip={t(why)} />}
         </p>
       )}
+      {turnstile && !phoneAbout && <p className="text-sm text-statusFail">{t('captcha.noPhone')}</p>}
 
       {current.kind === 'unsupported' && (
-        <p className="text-sm text-carbon-text">
+        <p className="text-sm text-stone-text">
           {t('captcha.unsupported', { vendor: (current.payload as CaptchaUnsupportedPayload | undefined)?.vendor || '?' })}
         </p>
       )}

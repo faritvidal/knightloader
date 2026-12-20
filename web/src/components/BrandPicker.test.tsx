@@ -1,22 +1,25 @@
 // @vitest-environment jsdom
-import { act, useState } from 'react';
+import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { HOSTER_LOGOS } from '../lib/hosterLogos';
 import { I18nProvider } from '../lib/i18n';
-import { BrandPicker, PickerSearch, brandMatches, siteOf, type Brand } from './BrandPicker';
+import { BrandPicker, siteOf, type Brand } from './BrandPicker';
 import { Modal } from './ui';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
+/** The one call of node:fs used here; the web build carries no Node types. */
+interface NodeFs {
+  readFileSync(path: string, encoding: 'utf8'): string;
+}
+const fs = (globalThis as unknown as { process: { getBuiltinModule(id: 'node:fs'): NodeFs } }).process.getBuiltinModule('node:fs');
+
 let root: Root;
 let host: HTMLDivElement;
-let touch = false;
 
 beforeEach(() => {
-  touch = false;
-  vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === '(hover: none)' && touch }));
   // The settings behind the window come from the server, which is not here.
   vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})));
   // The logos are fetched for tiles in view, which jsdom has none of.
@@ -49,39 +52,17 @@ function Window({
   onClose?: () => void;
   selected?: string;
 }) {
-  const [query, setQuery] = useState('');
   return (
     <I18nProvider>
-      <Modal
-        title="Pick a service"
-        height="capped"
-        holdHeight={query !== ''}
-        right={<PickerSearch value={query} onChange={setQuery} placeholder="Search this list" />}
-        onClose={onClose}
-      >
-        <BrandPicker
-          brands={BRANDS.filter((b) => brandMatches(b, query))}
-          onPick={onPick}
-          none="Nothing matches"
-          selected={selected}
-        />
+      <Modal title="Pick a service" height="capped" onClose={onClose}>
+        <BrandPicker brands={BRANDS} onPick={onPick} none="Nothing here" selected={selected} />
       </Modal>
     </I18nProvider>
   );
 }
 
 const tiles = () => [...host.querySelectorAll('li')];
-const field = () => host.querySelector<HTMLInputElement>('input[type="search"]');
-const escape = () => act(() => field()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
-
-function type(text: string) {
-  const input = host.querySelector('input')!;
-  const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
-  act(() => {
-    set.call(input, text);
-    input.dispatchEvent(new Event('input', { bubbles: true }));
-  });
-}
+const field = () => host.querySelector('input[type="search"]');
 
 it('lights a tile in its brand colour, never the accent', () => {
   act(() =>
@@ -108,6 +89,38 @@ it('lights a tile in its brand colour, never the accent', () => {
     expect(tile.className).not.toContain('glim-tile-house');
     expect(tile.getAttribute('style') ?? '').not.toContain('accent');
   }
+});
+
+it('sets a long name smaller to fit its tile rather than cutting it', () => {
+  // jsdom lays nothing out, so the name reports twice the width its tile gives it.
+  const widths = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(100);
+  const scroll = vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockImplementation(function (this: HTMLElement) {
+    return this.classList.contains('glim-readme-btn-name') ? 200 : 100;
+  });
+  act(() =>
+    root.render(
+      <I18nProvider>
+        <BrandPicker brands={[{ id: 'kvs', name: 'discuss.eroscripts.com', host: 'discuss.eroscripts.com' }]} onPick={() => {}} none="" />
+      </I18nProvider>,
+    ),
+  );
+  widths.mockRestore();
+  scroll.mockRestore();
+  const name = host.querySelector<HTMLElement>('.glim-readme-btn-name')!;
+  expect(name.style.fontSize).not.toBe('');
+  const css = fs.readFileSync('src/index.css', 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  expect(css).not.toMatch(/\.glim-provider-pick [^{]*glim-readme-btn-name[^{]*\{[^}]*ellipsis/);
+});
+
+it('lights a tile under the pointer without a sheen crossing it', () => {
+  act(() =>
+    root.render(
+      <I18nProvider>
+        <BrandPicker brands={BRANDS} onPick={() => {}} none="" />
+      </I18nProvider>,
+    ),
+  );
+  expect(host.querySelector('.glim-readme-btn-sheen')).toBeNull();
 });
 
 it('leaves a greyed-out brand without anything to light', () => {
@@ -140,60 +153,23 @@ it('keeps a second line that says a state in view', () => {
   expect(tiles().map((t) => t.className.includes('glim-readme-btn-unit--note'))).toEqual([true, false]);
 });
 
-it('opens with its search as a field that has the caret and narrows the tiles', () => {
+it('opens without a search field, its first tile focused', () => {
   act(() => root.render(<Window onPick={() => {}} />));
-  expect(host.querySelector('button[aria-label="Search"]')).toBeNull();
-  expect(document.activeElement).toBe(field());
-  type('all');
-  expect(tiles()).toHaveLength(1);
-  type('nothing like it');
-  expect(host.textContent).toContain('Nothing matches');
+  expect(field()).toBeNull();
+  expect(document.activeElement).toBe(buttons()[0]);
+});
+
+it('closes on the first Escape', () => {
+  const close = vi.fn();
+  act(() => root.render(<Window onPick={() => {}} onClose={close} />));
+  key(buttons()[0], 'Escape');
+  expect(close).toHaveBeenCalledOnce();
 });
 
 it('marks the brand picked before and hands it the focus on the way back from its form', () => {
   act(() => root.render(<Window onPick={() => {}} selected="alldebrid" />));
   expect(buttons().map((b) => b.getAttribute('aria-current'))).toEqual([null, 'true']);
   expect(document.activeElement).toBe(buttons()[1]);
-});
-
-it('leaves the caret out of the field under a finger, where the keyboard would cover the tiles', () => {
-  touch = true;
-  act(() => root.render(<Window onPick={() => {}} />));
-  expect(field()).not.toBeNull();
-  expect(document.activeElement).not.toBe(field());
-});
-
-it('empties its search on Escape and closes on the next one', () => {
-  const close = vi.fn();
-  act(() => root.render(<Window onPick={() => {}} onClose={close} />));
-  type('all');
-  escape();
-  expect(field()!.value).toBe('');
-  expect(tiles()).toHaveLength(2);
-  expect(close).not.toHaveBeenCalled();
-  escape();
-  expect(close).toHaveBeenCalledOnce();
-});
-
-it('keeps the height it had before the search narrowed the tiles', () => {
-  const height = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetHeight')!;
-  Object.defineProperty(HTMLElement.prototype, 'offsetHeight', {
-    configurable: true,
-    get(this: HTMLElement) {
-      return 100 + this.querySelectorAll('li').length * 40;
-    },
-  });
-  try {
-    act(() => root.render(<Window onPick={() => {}} />));
-    const dialog = host.querySelector<HTMLElement>('[role="dialog"]')!;
-    expect(dialog.style.height).toBe('');
-    type('all');
-    expect(dialog.style.height).toBe('180px');
-    type('');
-    expect(dialog.style.height).toBe('');
-  } finally {
-    Object.defineProperty(HTMLElement.prototype, 'offsetHeight', height);
-  }
 });
 
 it('names the site an address belongs to', () => {
@@ -204,15 +180,7 @@ it('names the site an address belongs to', () => {
 const key = (el: Element, k: string) => act(() => el.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true })));
 const buttons = () => [...host.querySelectorAll<HTMLButtonElement>('li button')];
 
-it('finds a brand by any of its words, without minding accents or hyphens', () => {
-  const brand: Brand = { id: 'zeitplaene', name: 'Zeitpläne Off-site', sub: 'example.org' };
-  expect(brandMatches(brand, 'zeitplane offsite')).toBe(true);
-  expect(brandMatches(brand, 'example')).toBe(true);
-  expect(brandMatches(brand, 'zeitplaene')).toBe(true);
-  expect(brandMatches(brand, 'other')).toBe(false);
-});
-
-it('moves across the tiles with the arrow keys and up into the search', () => {
+it('moves across the tiles with the arrow keys and stays on the first row going up', () => {
   act(() => root.render(<Window onPick={() => {}} />));
   buttons()[0].focus();
   key(buttons()[0], 'ArrowRight');
@@ -220,15 +188,6 @@ it('moves across the tiles with the arrow keys and up into the search', () => {
   key(buttons()[1], 'Home');
   expect(document.activeElement).toBe(buttons()[0]);
   key(buttons()[0], 'ArrowUp');
-  expect(document.activeElement).toBe(field());
+  expect(document.activeElement).toBe(buttons()[0]);
 });
 
-it('goes down from the search into the tiles, and Enter picks the one tile a query leaves', () => {
-  const picked: string[] = [];
-  act(() => root.render(<Window onPick={(id) => picked.push(id)} />));
-  key(field()!, 'ArrowDown');
-  expect(document.activeElement).toBe(buttons()[0]);
-  type('alldeb');
-  key(field()!, 'Enter');
-  expect(picked).toEqual(['alldebrid']);
-});

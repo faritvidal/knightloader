@@ -61,6 +61,10 @@ extra:
         - { text: What it does, link: features/ }
         - { text: Source code, link: "https://github.com/junkerderprovinz/knightloader" }
 
+# The hoster page's brand buttons; docs-theme is shared by every repo's manual.
+extra_css:
+  - assets/hosterlist/buttons.css
+
 markdown_extensions:
   - admonition
   - attr_list
@@ -79,6 +83,7 @@ nav:
   - Start here: index.md
   - Installing: installing.md
   - What it does: features.md
+  - Supported hosters and debrid services: hosters.md
   - Configuration: configuration.md
   - Getting links in: getting-links-in.md
   - Subscriptions: subscriptions.md

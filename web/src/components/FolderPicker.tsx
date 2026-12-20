@@ -5,17 +5,25 @@
 // ever dropping the tail.
 import { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { Selector } from '@glimstone/react/Selector';
 import { ApiError, json } from '../lib/api';
 import { useT, type TranslationKey } from '../lib/i18n';
-import { IconApply, IconBack, IconClose, IconFolder, IconFolderAdd } from '../lib/icons';
-import { Button, FieldError, InfoBubble, Modal, TextInput } from './ui';
-import { Tabs } from './Tabs';
+import { IconAdd, IconBack, IconCheck, IconClose, IconFolder, IconFolderAdd } from '../lib/icons';
+import { SearchBox } from './SearchBox';
+import { Button, FieldError, InfoBubble, Modal, TextInput, Toggle } from './ui';
 
 interface FolderEntry {
   name: string;
   path: string;
   /** Where a link that leads nowhere points, set only for such a link. */
   target?: string;
+  /** The folders inside, the hidden ones apart. */
+  folders: number;
+  hidden?: number;
+  /** Set when counting stopped before the end. */
+  more?: boolean;
+  /** Set when the folder could not be read, which leaves it uncounted. */
+  unread?: boolean;
 }
 
 /**
@@ -199,6 +207,39 @@ export function PathInput({
   );
 }
 
+type Crumb = { label: string; path: string };
+
+/**
+ * crumbsOf cuts a path into the folders that lead to it, each with the path
+ * that opens it. The first is the root, a drive or a network share.
+ */
+function crumbsOf(path: string): Crumb[] {
+  const [, head = '', rest = ''] = /^(\\\\[^\\]+\\[^\\]+\\?|[A-Za-z]:[\\/]?|[\\/])?([\s\S]*)$/.exec(path) ?? [];
+  const sep = path.includes('\\') ? '\\' : '/';
+  const names = rest.split(/[\\/]/).filter(Boolean);
+  const crumbs: Crumb[] = head ? [{ label: head, path: head }] : [];
+  names.forEach((name, i) => crumbs.push({ label: name, path: head + names.slice(0, i + 1).join(sep) }));
+  return crumbs;
+}
+
+// No folder name holds a separator, so a search that does is a path to open.
+const isPath = (q: string) => /[\\/]/.test(q);
+
+const HIDDEN_KEY = 'kl-folders-hidden';
+
+// Filled in either glyph set, since the accent folder is what tells a folder
+// row from the rows around it.
+function FolderMark() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 14 14" fill="currentColor" aria-hidden="true" className="shrink-0 text-accent">
+      <path d="M6.12675 0.805269c-0.2708 -0.205804 -0.60343 -0.313418 -0.9433 -0.305333H1.5c-0.39782 0 -0.779356 0.158035 -1.06066 0.43934C0.158035 1.22058 0 1.60211 0 1.99994v9.99996c0 0.3979 0.158035 0.7794 0.43934 1.0607 0.281304 0.2813 0.66283 0.4393 1.06066 0.4393h11c0.3978 0 0.7794 -0.158 1.0607 -0.4393S14 12.3978 14 11.9999V3.99994c0 -0.39783 -0.158 -0.77936 -0.4393 -1.06066 -0.2813 -0.28131 -0.6629 -0.43934 -1.0607 -0.43934H6.89039l-0.21495 -0.85979c-0.08224 -0.33249 -0.27599 -0.62762 -0.54869 -0.834881Z" />
+    </svg>
+  );
+}
+
+const ROW =
+  'flex w-full items-center gap-3 rounded-[var(--radius-control)] px-3 py-2.5 text-start transition-colors hover:bg-hover disabled:pointer-events-none disabled:text-off';
+
 /**
  * FolderPicker is the browsing dialog on its own. `value` is the field's
  * contents, template included, and `onPick` receives the chosen folder with
@@ -222,9 +263,9 @@ export function FolderPicker({
   missingHint?: string;
 }) {
   const { t } = useT();
-  // The box is the answer, typed or browsed; the listing only helps.
+  // The folder that is chosen, which a failed listing does not take back.
   const [text, setText] = useState('');
-  const [query, setQuery] = useState(value);
+  const [asked, setAsked] = useState(value);
   const [data, setData] = useState<Listing | null>(null);
   // The raw refusal, worded at render so it follows the language.
   const [error, setError] = useState<unknown>(null);
@@ -233,6 +274,8 @@ export function FolderPicker({
   // which the server reports an empty tail.
   const [tail, setTail] = useState('');
   const seeded = useRef(false);
+  const [search, setSearch] = useState('');
+  const [hidden, setHidden] = useState(() => localStorage.getItem(HIDDEN_KEY) === '1');
   // The row that names a new folder, in place of its button while open.
   const [naming, setNaming] = useState(false);
   const [name, setName] = useState('');
@@ -244,7 +287,7 @@ export function FolderPicker({
   useEffect(() => {
     let live = true;
     setBusy(true);
-    fetchFolders(query)
+    fetchFolders(asked)
       .then((d) => {
         if (!live) return;
         setData(d);
@@ -265,19 +308,18 @@ export function FolderPicker({
     return () => {
       live = false;
     };
-  }, [query]);
-
-  // Typing browses too, once it pauses.
-  useEffect(() => {
-    if (!seeded.current) return;
-    if (data && sameFolder(text, data.path)) return;
-    const id = setTimeout(() => setQuery(text), 300);
-    return () => clearTimeout(id);
-  }, [text, data]);
+  }, [asked]);
 
   function navigate(path: string) {
     setText(path);
-    setQuery(path);
+    setAsked(path);
+    // A filter typed for one folder rarely fits the next.
+    setSearch('');
+  }
+
+  function showHidden(next: boolean) {
+    setHidden(next);
+    localStorage.setItem(HIDDEN_KEY, next ? '1' : '0');
   }
 
   // The row takes the button's place, so focus has to be handed back to it
@@ -309,182 +351,234 @@ export function FolderPicker({
     data?.roots.filter((r) => under(r, text)).sort((a, b) => b.length - a.length)[0] ?? null;
 
   const shown = data && sameFolder(text, data.path) ? data : null;
+  const crumbs = crumbsOf(text);
+  const sep = text.includes('\\') ? '\\' : '/';
+  const needle = isPath(search) ? '' : search.trim().toLowerCase();
+  const listed = (data?.entries ?? []).filter(
+    (e) => (hidden || !e.name.startsWith('.')) && (!needle || e.name.toLowerCase().includes(needle)),
+  );
+
+  function countText(e: FolderEntry): string {
+    const n = e.folders + (hidden ? (e.hidden ?? 0) : 0);
+    if (e.more) return t('folders.window.countMore', { n });
+    return n === 0 ? t('folders.window.none') : t('folders.window.count', { n });
+  }
 
   return (
     <Modal
       title={title ?? t('folders.title')}
       closeOnBackdrop={false}
       onClose={onClose}
+      wide
       footer={
         <>
+          <span className="me-auto">
+            <Toggle checked={hidden} label={t('folders.window.hidden')} onChange={showHidden} />
+          </span>
           <Button kind="secondary" labelled icon={<IconClose />} title={t('common.cancel')} onClick={onClose} />
-          <span className="flex-1" />
-          <Button icon={<IconApply />} onClick={() => onPick(joinTail(text, tail))} disabled={text.trim() === '' || !!shown?.link}>
+          <Button icon={<IconCheck />} onClick={() => onPick(joinTail(text, tail))} disabled={text.trim() === '' || !!shown?.link}>
             {t('folders.use')}
           </Button>
         </>
       }
     >
-      <form
-        className="flex items-center gap-2"
-        onSubmit={(e) => {
-          e.preventDefault();
-          setQuery(text);
-        }}
-      >
-        <span data-new="folder-back" className="shrink-0">
-          <Button
-            type="button"
-            kind="secondary"
-            icon={<IconBack width={16} height={16} className="rtl:-scale-x-100" />}
-            title={t('folders.up')}
-            aria-label={t('folders.up')}
-            disabled={!data?.parent}
-            onClick={() => data?.parent && navigate(data.parent)}
-          />
-        </span>
-        <TextInput
-          dir="ltr"
-          autoFocus
-          value={text}
-          spellCheck={false}
-          aria-label={t('folders.path')}
-          onChange={(e) => setText(e.target.value)}
-        />
-      </form>
+      <div className="flex flex-col gap-3">
+        <div
+          className="flex min-h-11 items-center gap-3 rounded-[var(--radius-nested)] px-3.5 py-2.5"
+          style={{ background: 'color-mix(in oklab, var(--accent) 12%, var(--stone-surface2))' }}
+        >
+          <FolderMark />
+          <span className="shrink-0 text-xs text-stone-textSub">{t('folders.window.chosen')}</span>
+          <span dir="ltr" className="flex min-w-0 flex-wrap items-baseline font-mono text-sm" title={text}>
+            {crumbs.map((c, i) => {
+              const glue = i > 0 && !/[\\/]$/.test(crumbs[i - 1]!.label) ? sep : '';
+              return (
+                <span key={c.path} className="whitespace-pre">
+                  {i > 0 && <span className="px-0.5 text-stone-textSub">{glue}</span>}
+                  {i === crumbs.length - 1 ? (
+                    <span className="font-semibold text-stone-text">{c.label}</span>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => navigate(c.path)}
+                      className="text-accentInk underline decoration-dotted underline-offset-4 transition hover:decoration-solid"
+                    >
+                      {c.label}
+                    </button>
+                  )}
+                </span>
+              );
+            })}
+          </span>
+        </div>
 
-      {tail && (
-        <p className="flex min-w-0 items-center gap-2 text-xs">
-          <span className="glim-eyebrow shrink-0">{t('folders.tail')}</span>
-          <code dir="ltr" className="truncate text-xs text-carbon-text">
-            {tail}
-          </code>
-          <InfoBubble tip={t('folders.tailHint')} />
-        </p>
-      )}
-
-      {data && data.roots.length > 1 && (
-        <Tabs
-          label={t('folders.roots')}
-          size="sm"
-          items={data.roots.map((r) => ({ id: r, label: r }))}
-          active={activeRoot}
-          // Each selection lists a whole root, so arrow keys only move focus.
-          activateOnFocus={false}
-          onSelect={navigate}
-        />
-      )}
-
-      {/* Bounded height, so the buttons stay put while browsing. */}
-      <div dir="ltr" className="glim-well max-h-64 min-h-32 overflow-y-auto py-1">
-        {!data && busy && (
-          <p className="px-3 py-6 text-center text-xs text-carbon-textMuted">{t('common.loading')}</p>
+        {tail && (
+          <p className="flex min-w-0 items-center gap-2 text-xs">
+            <span className="glim-eyebrow shrink-0">{t('folders.tail')}</span>
+            <code dir="ltr" className="truncate text-xs text-stone-text">
+              {tail}
+            </code>
+            <InfoBubble tip={t('folders.tailHint')} />
+          </p>
         )}
-        {data?.entries.map((e) => (
-          <button
-            key={e.path}
-            type="button"
-            onClick={() => navigate(e.path)}
-            className={`flex w-full items-center gap-2 px-3 py-1.5 text-start text-sm
-              transition-colors hover:bg-hover ${e.target ? 'text-carbon-textMuted' : 'text-carbon-text'}`}
-          >
-            <IconFolder width={16} height={16} className="shrink-0 text-carbon-textMuted" />
-            <span className="truncate">{e.name}</span>
-            {e.target && <span className="truncate text-xs">{e.target}</span>}
-          </button>
-        ))}
-        {data && data.entries.length === 0 && (
-          <p className="px-3 py-6 text-center text-xs text-carbon-textMuted">{t('folders.empty')}</p>
+
+        {data && data.roots.length > 1 && (
+          <Selector
+            label={t('folders.roots')}
+            size="sm"
+            items={data.roots.map((r) => ({ id: r, label: r }))}
+            value={activeRoot}
+            // Each selection lists a whole root, so arrow keys only move focus.
+            activation="manual"
+            onChange={navigate}
+          />
+        )}
+
+        <SearchBox
+          value={search}
+          onChange={setSearch}
+          label={t('folders.window.search')}
+          hint={t('folders.window.searchHint')}
+          autoFocus
+          spellCheck={false}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && isPath(search)) navigate(search.trim());
+          }}
+        />
+
+        {/* Bounded height, so the buttons stay put while browsing. */}
+        <ul className="glim-well flex h-[min(20rem,50dvh)] flex-col overflow-y-auto p-1.5">
+          {data?.parent && (
+            <li data-new="folder-back">
+              <button
+                type="button"
+                onClick={() => navigate(data.parent)}
+                className={`${ROW} text-xs text-stone-textSub hover:text-stone-text`}
+              >
+                <IconBack width={14} height={14} className="shrink-0 rtl:-scale-x-100" />
+                {t('folders.up')}
+              </button>
+            </li>
+          )}
+          {!data && busy && <li className="px-3 py-2.5 text-sm text-stone-textMuted">{t('common.loading')}</li>}
+          {listed.map((e) => (
+            <li key={e.path}>
+              <button
+                type="button"
+                onClick={() => navigate(e.path)}
+                className={`${ROW} text-sm ${e.target ? 'text-stone-textMuted' : 'text-stone-text'}`}
+              >
+                <FolderMark />
+                <span dir="ltr" className="min-w-0 flex-1 truncate font-medium">
+                  {e.name}
+                </span>
+                {e.target && (
+                  <span dir="ltr" className="min-w-0 truncate text-xs">
+                    {e.target}
+                  </span>
+                )}
+                {!e.target && !e.unread && (
+                  <span className="glim-num shrink-0 text-xs text-stone-textSub">{countText(e)}</span>
+                )}
+                <span aria-hidden className="inline-block text-stone-textSub rtl:-scale-x-100">
+                  ›
+                </span>
+              </button>
+            </li>
+          ))}
+          {data && listed.length === 0 && (
+            <li className="px-3 py-2.5 text-sm text-stone-textMuted">
+              {needle ? t('folders.window.noMatch') : t('folders.empty')}
+            </li>
+          )}
+          <li>
+            {naming ? (
+              <form
+                className="flex items-center gap-2 p-1"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void create();
+                }}
+              >
+                <TextInput
+                  autoFocus
+                  dir="auto"
+                  value={name}
+                  spellCheck={false}
+                  aria-label={t('folders.newName')}
+                  placeholder={t('folders.newName')}
+                  aria-invalid={nameError ? true : undefined}
+                  aria-describedby={nameError ? errorId : undefined}
+                  onChange={(e) => {
+                    setName(e.target.value);
+                    setNameError('');
+                  }}
+                  onKeyDown={(e) => {
+                    // Escape gives up the name, not the whole chooser.
+                    if (e.key === 'Escape') {
+                      e.stopPropagation();
+                      closeNaming();
+                    }
+                  }}
+                />
+                <Button
+                  type="button"
+                  kind="secondary"
+                  className="shrink-0"
+                  icon={<IconClose width={16} height={16} />}
+                  title={t('common.cancel')}
+                  onClick={closeNaming}
+                />
+                {/* Secondary, since "Use this folder" is the window's one accent button. */}
+                <Button
+                  type="submit"
+                  kind="secondary"
+                  className="shrink-0"
+                  icon={<IconFolderAdd width={16} height={16} />}
+                  disabled={name.trim() === '' || making}
+                >
+                  {t('folders.create')}
+                </Button>
+              </form>
+            ) : (
+              <button
+                type="button"
+                id={newId}
+                disabled={!data || !!data.link}
+                onClick={() => setNaming(true)}
+                className={`${ROW} text-sm text-stone-textSub hover:text-stone-text`}
+              >
+                <IconAdd width={16} height={16} className="shrink-0" />
+                {t('folders.newFolder')}
+              </button>
+            )}
+          </li>
+        </ul>
+
+        {nameError && (
+          <FieldError id={errorId} role="alert">
+            {nameError}
+          </FieldError>
+        )}
+        {error !== null && (
+          <p dir="auto" className="text-xs text-statusFail">
+            {refusalText(t, error)}
+          </p>
+        )}
+        {shown?.link && (
+          <p data-new="exclusive-shares" className="text-xs text-statusWarn">
+            {t('folders.deadLink', { target: shown.link.target, missing: shown.link.missing })}
+          </p>
+        )}
+        {shown && !shown.exists && !shown.link && (
+          <p className="text-xs text-statusWarn">{missingHint ?? t('folders.new')}</p>
+        )}
+        {data?.truncated && (
+          <p className="glim-num text-xs text-stone-textMuted">
+            {t('folders.truncated', { n: data.entries.length })}
+          </p>
         )}
       </div>
-
-      {naming ? (
-        <form
-          className="flex items-center gap-2"
-          onSubmit={(e) => {
-            e.preventDefault();
-            void create();
-          }}
-        >
-          <TextInput
-            autoFocus
-            dir="auto"
-            value={name}
-            spellCheck={false}
-            aria-label={t('folders.newName')}
-            placeholder={t('folders.newName')}
-            aria-invalid={nameError ? true : undefined}
-            aria-describedby={nameError ? errorId : undefined}
-            onChange={(e) => {
-              setName(e.target.value);
-              setNameError('');
-            }}
-            onKeyDown={(e) => {
-              // Escape gives up the name, not the whole chooser.
-              if (e.key === 'Escape') {
-                e.stopPropagation();
-                closeNaming();
-              }
-            }}
-          />
-          <Button
-            type="button"
-            kind="secondary"
-            className="shrink-0"
-            icon={<IconClose width={16} height={16} />}
-            title={t('common.cancel')}
-            onClick={closeNaming}
-          />
-          {/* Secondary, since "Use this folder" is the window's one accent button. */}
-          <Button
-            type="submit"
-            kind="secondary"
-            className="shrink-0"
-            icon={<IconFolderAdd width={16} height={16} />}
-            disabled={name.trim() === '' || making}
-          >
-            {t('folders.create')}
-          </Button>
-        </form>
-      ) : (
-        <div>
-          <Button
-            type="button"
-            id={newId}
-            kind="secondary"
-            icon={<IconFolderAdd width={16} height={16} />}
-            hint={t('folders.newFolderHint')}
-            disabled={!data || !!data.link}
-            onClick={() => setNaming(true)}
-          >
-            {t('folders.newFolder')}
-          </Button>
-        </div>
-      )}
-      {nameError && (
-        <FieldError id={errorId} role="alert">
-          {nameError}
-        </FieldError>
-      )}
-
-      {error !== null && (
-        <p dir="auto" className="text-xs text-statusFail">
-          {refusalText(t, error)}
-        </p>
-      )}
-      {shown?.link && (
-        <p data-new="exclusive-shares" className="text-xs text-statusWarn">
-          {t('folders.deadLink', { target: shown.link.target, missing: shown.link.missing })}
-        </p>
-      )}
-      {shown && !shown.exists && !shown.link && (
-        <p className="text-xs text-statusWarn">{missingHint ?? t('folders.new')}</p>
-      )}
-      {data?.truncated && (
-        <p className="glim-num text-xs text-carbon-textMuted">
-          {t('folders.truncated', { n: data.entries.length })}
-        </p>
-      )}
     </Modal>
   );
 }

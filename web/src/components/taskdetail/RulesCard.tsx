@@ -21,7 +21,7 @@ export function RulesCard({ task, hue }: { task: Task; hue?: number }) {
 
       {rules.length === 0 ? (
         // Kept even when empty: "no rule touched this link" is an answer.
-        <EmptyState nested title={t('detail.noRules')} />
+        <EmptyState art="rules" nested title={t('detail.noRules')} />
       ) : (
         <div className="flex flex-wrap gap-2">
           {rules.map((name, i) => (
@@ -31,9 +31,9 @@ export function RulesCard({ task, hue }: { task: Task; hue?: number }) {
               to={`/settings/rules?rule=${encodeURIComponent(name)}`}
               title={t('detail.openRule')}
               dir="ltr"
-              className="inline-flex h-8 shrink-0 items-center rounded-[var(--radius-pill)] bg-carbon-surface2
-                px-3 text-meta font-medium text-carbon-textSub transition duration-150
-                hover:bg-hover hover:text-carbon-text motion-safe:active:scale-[.97]"
+              className="inline-flex h-8 shrink-0 items-center rounded-[var(--radius-pill)] bg-stone-surface2
+                px-3 text-meta font-medium text-stone-textSub transition
+                hover:bg-hover hover:text-stone-text motion-safe:active:scale-[.97]"
             >
               {name}
             </Link>

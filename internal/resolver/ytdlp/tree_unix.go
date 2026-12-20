@@ -15,6 +15,7 @@ type processTree struct {
 
 func newProcessTree(cmd *exec.Cmd) (*processTree, error) {
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	tieToParent(cmd.SysProcAttr)
 	return &processTree{cmd: cmd}, nil
 }
 

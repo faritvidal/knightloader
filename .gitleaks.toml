@@ -72,7 +72,12 @@ description = "Invented credentials that are test fixtures for the parsers that 
 # internal/resolver/nitroflare/client.go carries the site key of Nitroflare's
 # reCAPTCHA, and the k2stest fake the one its page shows. A site key is public,
 # it sits in the page of every visitor. The fakes of both take a made-up
-# reCAPTCHA answer.
+# reCAPTCHA answer. internal/resolver/icerbox/client.go carries the two site
+# keys of IcerBox's pages in the same way.
+#
+# internal/resolver/webshare/wstest holds the hash Webshare's sign-in sends for
+# the fake's made-up password, as openssl writes it, which the client's
+# MD5-crypt is checked against.
 regexes = [
   '''demo:s3cret''',
   '''49d9b435b124f28a7945db16a27bd58ae8e44a03aa7140c0583a42da69fca3ef''',
@@ -91,6 +96,9 @@ regexes = [
   '''AIzaInventedSecondKeyOfTheGdtestPage000''',
   '''6Lenx_USAAAAAF5L1pmTWvWcH73dipAEzNnmNLgy''',
   '''6LcYcN0SAAAAABtMlxKj7X0hRxOY8_2U86kI1vbb''',
+  '''6LcKRRITAAAAAExk3Pb2MfEBMP7HGTk8HG4cRBXv''',
+  '''6LcQQB8TAAAAAKE6GDqeD-sVOkJtG3DSTjx0sH3v''',
+  '''97765e862c493ce0a73f97bbcc76099ce0a80954''',
   '''03AFcWeA-solved''',
   '''gTl3Dqh9F19Wo1Rmw0x\+zMuNipG07jeiXfYPW4/Js5Q=''',
   '''ypOsFwUYcHHWe4PH/w7\+gQjo7EUwV113JoeTM9vavnw=''',

@@ -8,7 +8,7 @@
 //            --mark-cut, turns the brand tokens its marks paint from to the
 //            ink, and swaps a .glim-mark-rest for its .glim-mark-hover, all
 //            behind @media (hover: hover).
-//   grey     nothing is left of the grey hover: no --carbon-tile-hover or
+//   grey     nothing is left of the grey hover: no --stone-tile-hover or
 //            --brand-*-hover in index.css, no tileHover class in a source.
 //   colours  every .glim-tile-* and .kl-tile-* class and every coin in
 //            lib/donate.ts names a colour and the ink the rule gives it: white
@@ -35,6 +35,7 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { stoneOf } from '@glimstone/core/oklab';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const src = join(here, 'src');
@@ -53,7 +54,15 @@ const fail = (message) => {
   process.exit(1);
 };
 
-function rgb(hex) {
+// A stone step leans toward the ground tone, which follows the accent at the
+// soft strength until told otherwise, so the rest is measured on the built-in
+// accent at that strength.
+const STONE = /^oklch\(from var\(--tone\) ([\d.]+) calc\(min\(calc\(c \* ([\d.]+)\), ([\d.]+)\) \* var\(--tone-strength\)\) h\)$/;
+const BUILT_IN_ACCENT = '#FCC419';
+
+function rgb(value) {
+  const stone = STONE.exec(value.trim());
+  const hex = stone ? stoneOf(BUILT_IN_ACCENT, ...stone.slice(1).map(Number)) : value;
   let h = hex.trim().replace('#', '');
   if (h.length === 3) h = [...h].map((c) => c + c).join('');
   if (!/^[0-9a-f]{6}$/i.test(h)) return null;
@@ -137,7 +146,7 @@ if (!/(^|\n)\.glim-mark-hover\s*\{\s*display\s*:\s*none\s*;?\s*\}/.test(css)) {
 }
 
 // The grey.
-for (const m of css.matchAll(/--carbon-tile-hover[\w-]*|--brand-[a-z-]+-hover\b/g)) {
+for (const m of css.matchAll(/--stone-tile-hover[\w-]*|--brand-[a-z-]+-hover\b/g)) {
   problems.push(`index.css:${css.slice(0, m.index).split('\n').length}: ${m[0]} belongs to the grey hover`);
 }
 
@@ -153,7 +162,7 @@ function sources(dir) {
 const show = (path) => path.slice(src.length + 1).split('\\').join('/');
 for (const path of sources(src)) {
   const text = readFileSync(path, 'utf8');
-  const m = /\bcarbon-tileHover\w*/.exec(text);
+  const m = /\bstone-tileHover\w*/.exec(text);
   if (m) problems.push(`${show(path)}:${text.slice(0, m.index).split('\n').length}: ${m[0]} belongs to the grey hover`);
 }
 
@@ -224,11 +233,14 @@ const dialogFile = read('components', 'CryptoDonateDialog.tsx');
 // The ticker's classes and the tile, apart from the network chips above them.
 const dialog = dialogFile.slice(dialogFile.indexOf('const HIDDEN_TICKER'));
 if (!/function CoinTile\b/.test(dialog)) fail('CoinTile was not found after HIDDEN_TICKER in CryptoDonateDialog.tsx.');
-const picked = /'glim-active bg-accent[^']*'/.exec(dialog)?.[0];
+const picked = /'glim-active\b[^']*'/.exec(dialog)?.[0];
 if (!picked) fail('the picked coin tile\'s classes were not found in CryptoDonateDialog.tsx.');
 if (!/'glim-brand-tile\b[^']*'/.test(dialog)) problems.push('CryptoDonateDialog.tsx: an unpicked coin tile is no .glim-brand-tile');
 const moving = /\btransition(?:-all|-colors)?(?![\w-])/.exec(dialog.replace(picked, ''));
 if (moving) problems.push(`CryptoDonateDialog.tsx: ${moving[0]} moves a coin tile's colours`);
+const coinRule = /(^|\n)\s*\.glim-give-coin\s*\{([^}]*)\}/.exec(css)?.[2];
+if (coinRule === undefined) fail('index.css has no .glim-give-coin rule.');
+if (/\btransition\b/.test(coinRule)) problems.push('index.css: .glim-give-coin moves an unpicked coin tile\'s colours');
 if (!/'--tile': coin\.tile\.color/.test(dialog) || !/'--tile-ink': coin\.tile\.ink/.test(dialog)) {
   problems.push('CryptoDonateDialog.tsx: a coin tile does not take its coin\'s --tile and --tile-ink');
 }
@@ -361,11 +373,11 @@ for (const block of BLOCKS) {
   const body = blockBody(block.open);
   if (body === null) fail(`the "${block.name}" theme block was not found in src/index.css.`);
   const value = (token) => rgb(new RegExp(`${token}\\s*:\\s*([^;]+);`).exec(body)?.[1] ?? '');
-  const ground = value('--carbon-surface2');
+  const ground = value('--stone-surface2');
   for (const [mark, tokens] of REST) {
     const colours = tokens.map(value);
     if (!ground || colours.some((c) => !c)) {
-      problems.push(`index.css: a token of the ${mark} mark or --carbon-surface2 is missing in the ${block.name} block`);
+      problems.push(`index.css: a token of the ${mark} mark or --stone-surface2 is missing in the ${block.name} block`);
       continue;
     }
     const best = Math.max(...colours.map((c) => contrast(c, ground)));

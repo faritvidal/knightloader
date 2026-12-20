@@ -10,6 +10,7 @@ import (
 	"bytes"
 	"crypto/rand"
 	"embed"
+	"encoding/base64"
 	"fmt"
 	"html"
 	"io/fs"
@@ -108,6 +109,10 @@ type Server struct {
 	loginCaptcha bool
 	premiumCode  bool
 	challenge    int
+	startQuery   string
+	started      map[string]bool
+	checkPath    string
+	checked      map[string]bool
 	signIns      int
 	codes        int
 	posts        []url.Values
@@ -125,7 +130,7 @@ func New(t *testing.T, host string, own fs.FS) *Server {
 		pages = template.Must(pages.ParseFS(own, "*.html"))
 	}
 	s := &Server{Host: host, pages: pages, files: map[string]File{}, accounts: map[string]Account{}, sessions: map[string]string{},
-		halfway: map[string]string{}}
+		halfway: map[string]string{}, started: map[string]bool{}, checked: map[string]bool{}}
 	s.Server = httptest.NewServer(http.HandlerFunc(s.serve))
 	t.Cleanup(s.Close)
 	return s
@@ -177,6 +182,23 @@ func (s *Server) Challenge(status int) {
 	s.challenge = status
 }
 
+// StartCountdown makes the first form of a free download take only a rand
+// that the file page read with query handed out, as Uploady's does.
+func (s *Server) StartCountdown(query string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.startQuery = query
+}
+
+// CaptchaPost makes the second form's captcha go to path on its own, as the
+// page's script posts it there with the form's rand, as Novafile's does. The
+// form then counts as answered once its rand has been.
+func (s *Server) CaptchaPost(path string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.checkPath = path
+}
+
 // LoginCaptcha puts a Turnstile check on the sign-in form.
 func (s *Server) LoginCaptcha() {
 	s.mu.Lock()
@@ -224,17 +246,28 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.requests = append(s.requests, r.Method+" "+r.URL.RequestURI())
-	_ = r.ParseForm()
+	_ = r.ParseMultipartForm(1 << 20)
 
 	switch {
 	case s.challenge != 0 && r.Method == http.MethodPost:
 		cloudflaretest.Challenge(w, s.challenge)
 	case strings.HasPrefix(r.URL.Path, "/d/"):
 		s.download(w, r)
+	case s.startQuery != "" && r.Method == http.MethodGet && "?"+r.URL.RawQuery == s.startQuery:
+		token := rand.Text()
+		s.started[token] = true
+		w.Header().Set("Content-Type", "application/json")
+		fmt.Fprintf(w, `{"rand":%q,"ihtml":"<div class=\"h-captcha\"></div>"}`, token)
+	case s.checkPath != "" && r.URL.Path == s.checkPath:
+		if !s.answers(r.PostForm) {
+			fmt.Fprint(w, "ERROR: Wrong captcha")
+			return
+		}
+		s.checked[r.PostForm.Get("rand")] = true
 	case r.URL.Path == "/captchas/code.png":
 		w.Header().Set("Content-Type", "image/png")
 		_, _ = w.Write(Picture)
-	case r.URL.Path == "/login.html":
+	case r.URL.Path == "/login.html", r.Method == http.MethodGet && r.URL.Path == "/" && r.URL.Query().Get("op") == "login":
 		s.render(w, "login.html", s.loginData())
 	case r.URL.Path == "/" && r.PostForm.Get("op") == "login" && r.PostForm.Has("code"):
 		s.secondFactor(w, r)
@@ -391,6 +424,7 @@ func (s *Server) file(w http.ResponseWriter, r *http.Request) {
 		"Password": f.Password != "",
 		"SiteKey":  SiteKey,
 		"Link":     link,
+		"Link64":   base64.StdEncoding.EncodeToString([]byte(link)),
 		"SignedIn": user != "",
 		"Premium":  premium,
 	}
@@ -420,6 +454,9 @@ func (s *Server) file(w http.ResponseWriter, r *http.Request) {
 		s.render(w, "file.html", data)
 	case op == "download1" && (r.PostForm.Get("method_free") == "" || r.PostForm.Has("method_premium")):
 		data["Notice"] = "Choose a free or a premium download"
+		s.render(w, "notice.html", data)
+	case op == "download1" && s.startQuery != "" && !s.started[r.PostForm.Get("rand")]:
+		data["Notice"] = "Skipped countdown"
 		s.render(w, "notice.html", data)
 	case op == "download1":
 		s.second(w, data, true)
@@ -467,6 +504,14 @@ func (s *Server) post(w http.ResponseWriter, r *http.Request, f File, data map[s
 }
 
 func (s *Server) answered(form url.Values) bool {
+	if s.checkPath != "" {
+		return s.captcha == NoCaptcha || s.checked[form.Get("rand")]
+	}
+	return s.answers(form)
+}
+
+// answers reports whether form carries the answer to the captcha.
+func (s *Server) answers(form url.Values) bool {
 	switch s.captcha {
 	case Turnstile:
 		return form.Get("cf-turnstile-response") == Token

@@ -109,6 +109,12 @@ func CheckHoster(t *testing.T, h Hoster) {
 func (h Hoster) server(t *testing.T) *Server {
 	srv := New(t, h.Site.Host, h.Pages)
 	srv.GoneStatus = h.GoneStatus
+	if h.Site.StartCountdown != "" {
+		srv.StartCountdown(h.Site.StartCountdown)
+	}
+	if h.Site.CaptchaPost != "" {
+		srv.CaptchaPost(h.Site.CaptchaPost)
+	}
 	return srv
 }
 

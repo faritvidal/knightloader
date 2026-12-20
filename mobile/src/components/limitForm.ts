@@ -9,11 +9,11 @@ export interface RateUnit {
   factor: number;
 }
 
-/** Decimal, as the speed graph prints rates. Untranslated symbols. */
+/** Steps of 1024, as the speed graph prints rates. Untranslated symbols. */
 export const RATE_UNITS: RateUnit[] = [
-  { label: 'kB/s', factor: 1e3 },
-  { label: 'MB/s', factor: 1e6 },
-  { label: 'GB/s', factor: 1e9 },
+  { label: 'kB/s', factor: 1024 },
+  { label: 'MB/s', factor: 1024 ** 2 },
+  { label: 'GB/s', factor: 1024 ** 3 },
 ];
 
 /** The settings page's own bounds for how many downloads run at once. */

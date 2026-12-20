@@ -18,17 +18,25 @@ import (
 // written to.
 const AutoDirName = "backups"
 
-// An automatic backup is named after the moment it was made, in UTC, so the
-// names sort by time and a backup made by hand, which the browser saves as
-// knightloader-backup-..., is never mistaken for one.
+// A backup is named after the moment it was made, in UTC, so the names sort
+// by time, and after what it holds. An automatic one is never mistaken for one
+// made by hand, which the browser saves as knightloader-backup-....
 const (
-	autoPrefix = "knightloader-auto-"
-	autoStamp  = "20060102-150405"
-	autoExt    = ".zip"
+	autoPrefix     = "knightloader-auto-"
+	downloadPrefix = "knightloader-backup-"
+	autoStamp      = "20060102-150405"
+	// lockedSuffix ends a backup locked with a password, the secrets in it,
+	// and plainSuffix one made without them.
+	lockedSuffix = "-locked" + LockedExt
+	plainSuffix  = "-without-passwords.zip"
 	// tempSuffix ends every file a run writes before it is complete. The dot
 	// in front of the name keeps those files out of a file browser's view.
 	tempSuffix = ".tmp"
 )
+
+// autoSuffixes are the ends of every name an automatic backup has had: locked,
+// without its secrets, and the plain and sealed zip older builds wrote.
+var autoSuffixes = []string{lockedSuffix, plainSuffix, ".zip", ".zip" + SealedExt}
 
 // AutoFile is one automatic backup on disk.
 type AutoFile struct {
@@ -37,14 +45,22 @@ type AutoFile struct {
 	CreatedAt time.Time `json:"createdAt"`
 }
 
-// AutoName is the file name of an automatic backup made at t, sealed with the
-// app key or not.
-func AutoName(t time.Time, sealed bool) string {
-	name := autoPrefix + t.UTC().Format(autoStamp) + autoExt
-	if sealed {
-		name += SealedExt
+// AutoName is the file name of an automatic backup made at t, locked with a
+// password or made without its secrets.
+func AutoName(t time.Time, locked bool) string {
+	return autoPrefix + backupName(t, locked)
+}
+
+// DownloadName is the file name of a backup downloaded at t.
+func DownloadName(t time.Time, locked bool) string {
+	return downloadPrefix + backupName(t, locked)
+}
+
+func backupName(t time.Time, locked bool) string {
+	if locked {
+		return t.UTC().Format(autoStamp) + lockedSuffix
 	}
-	return name
+	return t.UTC().Format(autoStamp) + plainSuffix
 }
 
 // ParseAutoName reports when the automatic backup called name was made. It
@@ -56,11 +72,10 @@ func ParseAutoName(name string) (time.Time, bool) {
 	if !ok {
 		return time.Time{}, false
 	}
-	rest = strings.TrimSuffix(rest, SealedExt)
-	stamp, ok := strings.CutSuffix(rest, autoExt)
-	if !ok || len(stamp) != len(autoStamp) {
+	if len(rest) <= len(autoStamp) || !slices.Contains(autoSuffixes, rest[len(autoStamp):]) {
 		return time.Time{}, false
 	}
+	stamp := rest[:len(autoStamp)]
 	t, err := time.ParseInLocation(autoStamp, stamp, time.UTC)
 	if err != nil {
 		return time.Time{}, false
@@ -95,17 +110,27 @@ func ListAuto(dir string) ([]AutoFile, error) {
 	return files, nil
 }
 
-// NextAuto is when the next automatic backup is due: intervalDays after the
-// newest of files, as ListAuto returns them. It is the zero time when there
-// is none, which is due at once.
+// AutoSchedule is when automatic backups are due: at Hour:Minute on the day
+// EveryDays days after the newest one.
+type AutoSchedule struct {
+	EveryDays    int
+	Hour, Minute int
+}
+
+// NextAuto is when the next automatic backup is due after the newest of
+// files, as ListAuto returns them. It is the zero time when there is none,
+// which is due at once. Days are counted on the calendar in loc, so the time
+// holds when the clocks change.
 //
 // The schedule is read off the files rather than kept anywhere, so a process
-// that restarts every night neither backs up on every start nor never.
-func NextAuto(files []AutoFile, intervalDays int) time.Time {
+// that restarts every night neither backs up on every start nor never, and
+// days missed while it was off add up to one backup, not several.
+func NextAuto(files []AutoFile, s AutoSchedule, loc *time.Location) time.Time {
 	if len(files) == 0 {
 		return time.Time{}
 	}
-	return files[0].CreatedAt.AddDate(0, 0, intervalDays)
+	day := files[0].CreatedAt.In(loc)
+	return time.Date(day.Year(), day.Month(), day.Day()+s.EveryDays, s.Hour, s.Minute, 0, 0, loc)
 }
 
 // WriteAuto writes the automatic backup made at t into dir, from what write
@@ -113,16 +138,16 @@ func NextAuto(files []AutoFile, intervalDays int) time.Time {
 //
 // The archive is renamed to its real name only once it is complete and
 // synced, so a failed or killed run never leaves a file that looks finished,
-// and whatever such a run left is removed first. It carries every secret in
-// the settings, so like settings.json only this account can read it.
-func WriteAuto(dir string, t time.Time, sealed bool, write func(w io.Writer) error) (AutoFile, error) {
+// and whatever such a run left is removed first. Even without its secrets it
+// holds the download list and the history, so only this account can read it.
+func WriteAuto(dir string, t time.Time, locked bool, write func(w io.Writer) error) (AutoFile, error) {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return AutoFile{}, fmt.Errorf("backup: could not create %s: %w", dir, err)
 	}
 	if err := removeTemps(dir); err != nil {
 		return AutoFile{}, err
 	}
-	name := AutoName(t, sealed)
+	name := AutoName(t, locked)
 	final := filepath.Join(dir, name)
 	tmp := filepath.Join(dir, "."+name+tempSuffix)
 

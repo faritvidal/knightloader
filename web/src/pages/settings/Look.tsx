@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
+import { SYSTEM_ACCENT, dismissedNoticeCount, restoreNotices, subscribeNotices } from '@glimstone/core';
+import { componentText } from '@glimstone/core/componentTexts';
+import { AccentChoice } from '@glimstone/react/AccentChoice';
+import { ColorChoice } from '@glimstone/react/ColorChoice';
+import { LanguagePicker } from '@glimstone/react/LanguagePicker';
+import { RegionPicker } from '@glimstone/react/RegionPicker';
+import { ToneChoice } from '@glimstone/react/ToneChoice';
 import {
   Button,
   Card,
@@ -13,7 +20,6 @@ import {
 import { Tabs } from '../../components/Tabs';
 import { openColorPickerPopover, type ColorPickerText } from '../../lib/colorPicker';
 import { setHidden } from '../../lib/sidebarPrefs';
-import { LanguagePicker } from '../../components/LanguagePicker';
 import {
   type DeploymentInfo,
   fetchDeploymentInfo,
@@ -21,17 +27,25 @@ import {
   requestRestart,
 } from '../../lib/api';
 import {
-  IconAccentSystem,
   IconClose,
   IconConfirm,
   IconCornerLeaf,
   IconCornerRound,
   IconCornerSoft,
   IconCornerSquare,
+  IconGlyphsFilled,
+  IconGlyphsLine,
   IconLabelGlyph,
   IconLabelReactive,
   IconLabelText,
   IconLabelTextGlyph,
+  IconLayoutCards,
+  IconLayoutFlat,
+  IconLightEdge,
+  IconLightGlow,
+  IconLightOff,
+  IconLightStone,
+  IconEye,
   IconMoon,
   IconMotionOff,
   IconMotionStorm,
@@ -48,6 +62,9 @@ import {
   IconSignOut,
   IconSun,
   IconThemeSystem,
+  IconToneNeutral,
+  IconToneSoft,
+  IconToneStrong,
 } from '../../lib/icons';
 import type { GlyphProps } from '../../lib/glyphs';
 import { useToast } from '../../lib/toast';
@@ -69,22 +86,33 @@ import { ROW_HEIGHTS, setRowHeight, useRowHeight, type RowHeight } from '../../l
 import { LIST_SHADES, setListShade, useListShade, type ListShade } from '../../lib/listShade';
 import { useResource } from '../../lib/useResource';
 import {
-  ACCENTS,
   DEFAULT_ACCENT,
+  GLYPH_STYLES,
+  LAYOUTS,
+  LIGHT_LEVELS,
   MOTION_LEVELS,
   RAINBOW,
   SHAPES,
+  TONE_STRENGTHS,
   SHAPES_STORED,
+  type GlyphStyle,
+  type Layout,
+  type Light,
   type Motion,
   type Shape,
+  type ToneStrength,
   applyAccent,
+  applyGlyphs,
+  applyLayout,
+  applyLight,
   applyMotion,
   applyRainbow,
   applyShape,
+  applyTone,
+  applyToneStrength,
   cacheAppearance,
   cacheDisco,
   cacheMotionIntensity,
-  contrastOn,
   followsSystemAccent,
   hueVars,
   leafTap,
@@ -92,6 +120,7 @@ import {
   readCachedDisco,
   readCachedMotionIntensity,
   setFollowsSystemAccent,
+  stoneTap,
   stormTap,
   subscribeSystemAccent,
   systemAccent,
@@ -100,50 +129,22 @@ import { applyDisco, discoTap } from '../../lib/disco';
 import { applySpeedLines, lineColours, linesFromSettings } from '../../lib/speedLines';
 import { useDraft } from './context';
 import { SettingRow, SubHead } from './controls';
+import { TileOrderRow } from './TileOrderRow';
 import { same } from './paths';
 import { NotificationsCard } from './look/Notifications';
 import { BrowserWindowCard, WindowCard } from './appearance/WindowCard';
-import { SettingsTransfer } from './look/SettingsTransfer';
+import { AutoBackupsCard } from './look/AutoBackups';
 import { JDImportCard } from './look/JDImport';
-
-/**
- * accentSlot returns which of the eight preset positions a colour belongs to:
- * its own when it is a preset, otherwise the nearest by squared RGB distance.
- * It matches the extension's accentSlot (src/appearance.js), so a colour lands
- * in the same slot in both.
- */
-function accentSlot(hex: string): number {
-  const p = (h: string) => {
-    const n = parseInt(h.slice(1), 16);
-    return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
-  };
-  if (!/^#[0-9a-fA-F]{6}$/.test(hex)) return 0;
-  const [r, g, b] = p(hex);
-  let best = 0;
-  let bestD = Infinity;
-  ACCENTS.forEach((a, i) => {
-    const [pr, pg, pb] = p(a.hex);
-    const d = (r - pr) ** 2 + (g - pg) ** 2 + (b - pb) ** 2;
-    if (d < bestD) {
-      bestD = d;
-      best = i;
-    }
-  });
-  return best;
-}
-
-/**
- * The accent row's own memory: which circle was pressed and what each circle
- * was mixed to. The settings document carries only the accent in force, so
- * this stays in localStorage like the app's local override layer; another
- * browser adopts the accent into its nearest circle.
- */
-const SLOTS_KEY = 'kl-accent-slots';
 
 /** The appearance fields this page saves on every change. */
 const LOOK_KEYS = [
   'shape',
   'accent',
+  'light',
+  'glyphs',
+  'layout',
+  'tone',
+  'toneStrength',
   'rainbow',
   'rainbowReactive',
   'rainbowRotate',
@@ -174,6 +175,35 @@ const MOTION_GLYPHS: Record<Motion, (p: GlyphProps) => ReactNode> = {
   subtle: IconMotionSubtle,
   wild: IconMotionWild,
   storm: IconMotionStorm,
+};
+
+const LIGHT_GLYPHS: Record<Light, (p: GlyphProps) => ReactNode> = {
+  off: IconLightOff,
+  edge: IconLightEdge,
+  glow: IconLightGlow,
+  stone: IconLightStone,
+};
+
+const GLYPH_STYLE_GLYPHS: Record<GlyphStyle, (p: GlyphProps) => ReactNode> = {
+  filled: IconGlyphsFilled,
+  line: IconGlyphsLine,
+};
+
+const LAYOUT_GLYPHS: Record<Layout, (p: GlyphProps) => ReactNode> = {
+  cards: IconLayoutCards,
+  flat: IconLayoutFlat,
+};
+
+const TONE_STRENGTH_GLYPHS: Record<ToneStrength, (p: GlyphProps) => ReactNode> = {
+  neutral: IconToneNeutral,
+  soft: IconToneSoft,
+  strong: IconToneStrong,
+};
+
+const TONE_STRENGTH_NAMES: Record<ToneStrength, TranslationKey> = {
+  neutral: 'settings.toneNeutral',
+  soft: 'settings.toneSoft',
+  strong: 'settings.toneStrong',
 };
 
 const ROW_GLYPHS: Record<RowHeight, (p: GlyphProps) => ReactNode> = {
@@ -209,140 +239,6 @@ const LABEL_MODE_GLYPHS: Record<LabelMode, (p: GlyphProps) => ReactNode> = {
   hover: IconLabelReactive,
 };
 
-interface SlotMemory {
-  /**
-   * The chosen slot, stored rather than derived from the colour, since two
-   * circles mixed to the same colour would otherwise both be marked. Undefined
-   * until a circle is pressed in this browser.
-   */
-  slot?: number;
-  /** Mixed colours by slot index, as strings because that is what JSON returns. */
-  customs: Record<string, string>;
-}
-
-/**
- * readSlotMemory keeps only six-digit hex values against real slot numbers,
- * since other code on this origin may use the same key.
- */
-function readSlotMemory(): SlotMemory {
-  try {
-    const raw = localStorage.getItem(SLOTS_KEY);
-    if (!raw) return { customs: {} };
-    const parsed = JSON.parse(raw) as { slot?: unknown; customs?: unknown };
-    const customs: Record<string, string> = {};
-    if (parsed.customs && typeof parsed.customs === 'object') {
-      for (const [k, v] of Object.entries(parsed.customs as Record<string, unknown>)) {
-        const i = Number(k);
-        if (!Number.isInteger(i) || i < 0 || i >= ACCENTS.length) continue;
-        if (typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v)) customs[String(i)] = v;
-      }
-    }
-    const slot = parsed.slot;
-    const chosen =
-      typeof slot === 'number' && Number.isInteger(slot) && slot >= 0 && slot < ACCENTS.length ? slot : undefined;
-    return { slot: chosen, customs };
-  } catch {
-    // An unreadable memory falls back to the presets, like a fresh browser.
-    return { customs: {} };
-  }
-}
-
-function writeSlotMemory(m: SlotMemory): void {
-  try {
-    localStorage.setItem(SLOTS_KEY, JSON.stringify(m));
-  } catch {
-    // Storage may be unavailable; the colour is applied and saved regardless.
-  }
-}
-
-/**
- * RingSwatch is a round colour button: a click selects it, and a click on the
- * selected one opens the picker. The selected state is a shadow rather than a
- * ring, matching the extension's .glim-swatch.
- */
-function RingSwatch({
-  color,
-  label,
-  selected,
-  dim,
-  onPick,
-  onEdit,
-}: {
-  color: string;
-  label: string;
-  selected: boolean;
-  /** Dims the circle only, so the caption and its (i) keep full strength. */
-  dim?: boolean;
-  onPick: () => void;
-  onEdit?: (el: HTMLElement) => void;
-}) {
-  // The house tooltip rather than a native title.
-  const tip = useTooltip<HTMLButtonElement>(label);
-  const { role: _tipRole, tabIndex: _tipTabIndex, ...tipHoverProps } = tip.triggerProps;
-  return (
-    <>
-      <button
-        type="button"
-        aria-label={label}
-        aria-pressed={selected}
-        onClick={(e) => (selected && onEdit ? onEdit(e.currentTarget) : onPick())}
-        // `--btn-h`, the app's one square size, shared with the palette row and
-        // the reset badges.
-        className={`h-[var(--btn-h)] w-[var(--btn-h)] shrink-0 cursor-pointer rounded-[var(--radius-pill)] transition-transform hover:scale-110 ${
-          selected ? 'shadow-[0_0_0_2px_var(--carbon-surface),0_0_0_4px_var(--carbon-text)]' : ''
-        } ${dim ? 'opacity-45' : ''}`}
-        style={{ backgroundColor: color }}
-        {...tipHoverProps}
-      />
-      {tip.node}
-    </>
-  );
-}
-
-/**
- * SystemSwatch is the device's own colour wearing the wand (GlimStone's rule
- * 44). It holds nothing to edit, so a click only chooses it.
- */
-function SystemSwatch({
-  color,
-  label,
-  hint,
-  selected,
-  dim,
-  onPick,
-}: {
-  color: string;
-  label: string;
-  hint: string;
-  selected: boolean;
-  dim?: boolean;
-  onPick: () => void;
-}) {
-  const tip = useTooltip<HTMLButtonElement>(`${label}. ${hint}`);
-  const { role: _tipRole, tabIndex: _tipTabIndex, ...tipHoverProps } = tip.triggerProps;
-  return (
-    <>
-      <button
-        type="button"
-        data-new="system-accent"
-        aria-label={label}
-        aria-description={hint}
-        aria-pressed={selected}
-        onClick={onPick}
-        // RingSwatch's size and ring, so the wand reads as one of the row.
-        className={`inline-flex h-[var(--btn-h)] w-[var(--btn-h)] shrink-0 cursor-pointer items-center justify-center rounded-[var(--radius-pill)] transition-transform hover:scale-110 ${
-          selected ? 'shadow-[0_0_0_2px_var(--carbon-surface),0_0_0_4px_var(--carbon-text)]' : ''
-        } ${dim ? 'opacity-45' : ''}`}
-        style={{ backgroundColor: color, color: contrastOn(color) }}
-        {...tipHoverProps}
-      >
-        <IconAccentSystem width={16} height={16} />
-      </button>
-      {tip.node}
-    </>
-  );
-}
-
 /**
  * PaletteSwatch is one rainbow palette position, opening the picker on its
  * colour. A component, because the tooltip is a hook.
@@ -362,7 +258,7 @@ function PaletteSwatch({ color, name, onEdit }: { color: string; name: string; o
       <button
         type="button"
         aria-label={name}
-        // The app's one square size, as in RingSwatch.
+        // The app's one square size, as on the reset badge.
         className="relative h-[var(--btn-h)] w-[var(--btn-h)] shrink-0 cursor-pointer overflow-hidden rounded-[var(--radius-pill)]"
         style={{ backgroundColor: color }}
         onClick={(e) => onEdit(e.currentTarget)}
@@ -383,7 +279,7 @@ function ResetBadge({ label, dim, onClick }: { label: string; dim?: boolean; onC
         type="button"
         aria-label={label}
         onClick={onClick}
-        className={`inline-flex h-[var(--btn-h)] w-[var(--btn-h)] shrink-0 items-center justify-center rounded-[var(--radius-pill)] bg-carbon-surface2 text-carbon-textSub transition-colors hover:text-carbon-text ${
+        className={`inline-flex h-[var(--btn-h)] w-[var(--btn-h)] shrink-0 items-center justify-center rounded-[var(--radius-pill)] bg-stone-surface2 text-stone-textSub transition-colors hover:text-stone-text ${
           dim ? 'opacity-45' : ''
         }`}
         {...tipHoverProps}
@@ -395,50 +291,33 @@ function ResetBadge({ label, dim, onClick }: { label: string; dim?: boolean; onC
   );
 }
 
-/**
- * LineRow picks the colour of one line of the speed graphs from the accent
- * circles. A mixed colour is worn by the circle nearest to it, so the row needs
- * no memory of its own; pressing the chosen circle opens the picker, and the
- * reset goes back to the default.
- */
+/** LineRow picks the colour of one line of the speed graphs, away from the default that follows the accent. */
 function LineRow({
   label,
   hint,
-  colour,
-  onPick,
+  value,
+  fallback,
+  onChange,
 }: {
   label: string;
   hint: string;
-  /** The colour the line is drawn in, the default filled in. */
-  colour: string;
+  /** The colour stored, '' for the default. */
+  value: string | undefined;
+  fallback: string;
   /** Stores a colour, or '' for the default. */
-  onPick: (hex: string) => void;
+  onChange: (hex: string) => void;
 }) {
-  const { t } = useT();
-  const slot = accentSlot(colour);
+  const { lang } = useT();
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3">
-      <span className="flex shrink-0 items-center gap-1.5 text-sm text-carbon-text">
-        {label}
-        <InfoBubble tip={hint} />
-      </span>
-      <div className="flex flex-wrap items-center gap-2">
-        {ACCENTS.map((a, i) => {
-          const shown = i === slot ? colour : a.hex;
-          return (
-            <RingSwatch
-              key={a.hex}
-              color={shown}
-              label={shown.toLowerCase() !== a.hex.toLowerCase() ? shown.toUpperCase() : a.name}
-              selected={i === slot}
-              onPick={() => onPick(shown)}
-              onEdit={(el) => openColorPickerPopover(el, shown, onPick, pickerText(t))}
-            />
-          );
-        })}
-        <ResetBadge label={t('settings.accentReset')} onClick={() => onPick('')} />
-      </div>
-    </div>
+    <SettingRow label={label} hint={hint}>
+      <ColorChoice
+        label={label}
+        value={value || undefined}
+        defaultValue={fallback}
+        text={componentText(lang).colorChoice}
+        onChange={(next) => onChange(next ?? '')}
+      />
+    </SettingRow>
   );
 }
 
@@ -452,7 +331,8 @@ type LookSection = 'general' | 'appearance';
 export function Look({ section = 'general' }: { section?: LookSection } = {}) {
   const appearance = section === 'appearance';
   const general = section === 'general';
-  const { t } = useT();
+  const { t, lang } = useT();
+  const words = componentText(lang);
   const { cfg, saved, patch, patchNow } = useDraft();
   const { toast } = useToast();
 
@@ -499,6 +379,14 @@ export function Look({ section = 'general' }: { section?: LookSection } = {}) {
   }, [cfg.shape]);
   const leafTaps = useRef({ taps: 0 });
 
+  // The stone, the light's hidden level, is found and offered by the storm's
+  // rule. Like the leaf it arrives with the settings.
+  const [stoneFound, setStoneFound] = useState(false);
+  useEffect(() => {
+    if (cfg.light === 'stone') setStoneFound(true);
+  }, [cfg.light]);
+  const stoneTaps = useRef({ taps: 0 });
+
   // Disco, the colour engine's egg (lib/disco.ts's discoTap), found by
   // turning rainbow mode on five times in quick succession. The switch is
   // stored per browser; having found it is state of this screen, like the
@@ -523,10 +411,20 @@ export function Look({ section = 'general' }: { section?: LookSection } = {}) {
     applyRainbow(rainbow);
     applyDisco(disco);
     applyMotion(motion);
-    cacheAppearance(cfg.shape, cfg.accent, rainbow);
+    applyLight(cfg.light);
+    applyGlyphs(cfg.glyphs);
+    applyLayout(cfg.layout);
+    applyToneStrength(cfg.toneStrength);
+    applyTone(cfg.tone);
+    cacheAppearance(cfg.shape, cfg.accent, rainbow, undefined, cfg.light, cfg.glyphs, cfg.layout, cfg.tone, cfg.toneStrength);
   }, [
     cfg.shape,
     cfg.accent,
+    cfg.light,
+    cfg.glyphs,
+    cfg.layout,
+    cfg.tone,
+    cfg.toneStrength,
     cfg.rainbow,
     cfg.rainbowReactive,
     cfg.rainbowRotate,
@@ -555,6 +453,11 @@ export function Look({ section = 'general' }: { section?: LookSection } = {}) {
       patchNow({
         shape: cfg.shape,
         accent: cfg.accent,
+        light: cfg.light,
+        glyphs: cfg.glyphs,
+        layout: cfg.layout,
+        tone: cfg.tone,
+        toneStrength: cfg.toneStrength,
         rainbow: cfg.rainbow,
         rainbowReactive: cfg.rainbowReactive,
         rainbowRotate: cfg.rainbowRotate,
@@ -574,6 +477,11 @@ export function Look({ section = 'general' }: { section?: LookSection } = {}) {
   }, [
     cfg.shape,
     cfg.accent,
+    cfg.light,
+    cfg.glyphs,
+    cfg.layout,
+    cfg.tone,
+    cfg.toneStrength,
     cfg.rainbow,
     cfg.rainbowReactive,
     cfg.rainbowRotate,
@@ -588,85 +496,30 @@ export function Look({ section = 'general' }: { section?: LookSection } = {}) {
   const system = useSyncExternalStore(subscribeSystemAccent, systemAccent);
   const wearsSystem = useSyncExternalStore(subscribeSystemAccent, followsSystemAccent) && system !== undefined;
 
-  const accentLive = live(cfg.accent);
-  const lines = lineColours(linesFromSettings(cfg), cfg.accent);
-
-  // Mirrored into a ref so each writer sees the last write at once; the picker
-  // fires on every drag frame.
-  const [slots, setSlots] = useState<SlotMemory>(readSlotMemory);
-  const liveSlots = useRef(slots);
-  liveSlots.current = slots;
-  const persistSlots = useCallback((update: (prev: SlotMemory) => SlotMemory) => {
-    const next = update(liveSlots.current);
-    // The ref first, so a second call in the same tick builds on this one.
-    liveSlots.current = next;
-    setSlots(next);
-    writeSlotMemory(next);
-  }, []);
-
-  /** shownAt is what circle `i` shows: its mixed colour or its preset. */
-  const shownAt = (i: number) => slots.customs[String(i)] ?? ACCENTS[i].hex;
-  const wearsAccent = (i: number) => shownAt(i).toLowerCase() === accentLive;
-
-  // An accent that no circle holds, such as one mixed in another browser, is
-  // adopted by its nearest circle when that one is empty; a mixed colour is
-  // never overwritten.
-  useEffect(() => {
-    if (!cfg.accent) return;
-    // Through the ref, so this does not re-run for its own writes.
-    const memory = liveSlots.current;
-    const held = (i: number) => memory.customs[String(i)] ?? ACCENTS[i].hex;
-    if (ACCENTS.some((_, i) => held(i).toLowerCase() === accentLive)) return;
-    const i = accentSlot(accentLive);
-    if (memory.customs[String(i)] !== undefined) return;
-    persistSlots((p) => ({ slot: i, customs: { ...p.customs, [String(i)]: accentLive } }));
-  }, [cfg.accent, accentLive, persistSlots]);
-
-  // The marked circle: the stored choice while it still wears the accent, else
-  // any circle wearing the accent exactly, else the nearest preset. The last
-  // case can mark a circle mixed to another colour rather than overwrite it.
-  // While the wand is worn no circle is, so a click on one chooses it rather
-  // than opening the picker.
-  const worn = ACCENTS.findIndex((_, i) => wearsAccent(i));
-  const markedSlot = wearsSystem
-    ? -1
-    : slots.slot !== undefined && wearsAccent(slots.slot)
-      ? slots.slot
-      : worn >= 0
-        ? worn
-        : accentSlot(accentLive);
-
-  /** chooseSlot makes a circle the chosen one and wears what it shows. */
-  const chooseSlot = (i: number, hex: string) => {
-    persistSlots((p) => ({ ...p, slot: i }));
-    setFollowsSystemAccent(false);
-    patch({ accent: hex });
+  // The wand is chosen in this browser alone, so the instance's accent, which
+  // every other client wears, stays as it is.
+  const chooseAccent = (next: string) => {
+    setFollowsSystemAccent(next === SYSTEM_ACCENT);
+    if (next !== SYSTEM_ACCENT) patch({ accent: next });
   };
 
-  /** mixSlot stores a picked colour in its slot and wears it at once. */
-  const mixSlot = (i: number, hex: string) => {
-    persistSlots((p) => ({ ...p, slot: i, customs: { ...p.customs, [String(i)]: hex } }));
-    setFollowsSystemAccent(false);
-    patch({ accent: hex });
-  };
+  const lineDefaults = lineColours({}, cfg.accent);
 
   return (
     <div className="flex flex-col gap-10">
       {/* What decides how the app looks to the person using it, one row each
-          with its selector at the row's end. The language comes first, and its
-          trigger is a field, as tall as one. */}
+          with its selector at the row's end. The language comes first. */}
       {appearance && (
       <Card hue={0} data-new="display-card" className="flex flex-col gap-4">
         <SectionTitle>{t('settings.look.displayTitle')}</SectionTitle>
         <SettingRow label={t('lang.label')}>
-          {/* standalone: OnboardingWizard mounts a second instance at the same
-              time (see LanguagePicker.tsx). */}
-          <LanguagePicker
-            direction="down"
-            standalone
-            className="glim-well flex h-[var(--btn-h)] w-fit min-w-[12rem] items-center gap-2.5 px-3 text-sm text-carbon-text"
-          />
+          <LanguageField />
         </SettingRow>
+        <div data-new="region">
+          <SettingRow label={t('settings.region')} hint={t('settings.regionHint')}>
+            <RegionField />
+          </SettingRow>
+        </div>
         {/* One group, so theme, shape and motion share one dot for what
             changed in them. */}
         <div data-new="look-glyphs" className="flex flex-col gap-4">
@@ -707,6 +560,24 @@ export function Look({ section = 'general' }: { section?: LookSection } = {}) {
               }}
             />
           </div>
+          {/* The strength tints the design chosen above, so it stands under it.
+              The tone's colours stay with the accent. */}
+          <SettingRow label={t('settings.toneStrength')}>
+            <Tabs
+              label={t('settings.toneStrength')}
+              variant="well"
+              size="sm"
+              inline
+              hug
+              labelled
+              active={cfg.toneStrength}
+              onSelect={(id) => patch({ toneStrength: id as ToneStrength })}
+              items={TONE_STRENGTHS.map((level) => {
+                const Glyph = TONE_STRENGTH_GLYPHS[level];
+                return { id: level, label: t(TONE_STRENGTH_NAMES[level]), icon: <Glyph width={16} height={16} /> };
+              })}
+            />
+          </SettingRow>
           {/* The leaf joins the shapes only while it has just been found or is
               in force. */}
           <SettingRow label={t('settings.shape')} hint={t('settings.shapeHint')}>
@@ -759,6 +630,61 @@ export function Look({ section = 'general' }: { section?: LookSection } = {}) {
             />
           </SettingRow>
         </div>
+        <div className="flex flex-col gap-4">
+          <SettingRow label={t('settings.light.title')} hint={t('settings.light.hint')}>
+            <Tabs
+              label={t('settings.light.title')}
+              variant="well"
+              size="sm"
+              inline
+              hug
+              labelled
+              active={cfg.light}
+              onSelect={(id) => {
+                const found = stoneTap(stoneTaps.current, id, cfg.light);
+                if (found) setStoneFound(true);
+                patch({ light: found ?? (id as Light) });
+              }}
+              items={(stoneFound || cfg.light === 'stone' ? [...LIGHT_LEVELS, 'stone' as Light] : LIGHT_LEVELS).map((l) => {
+                const Glyph = LIGHT_GLYPHS[l];
+                return { id: l, label: t(`settings.light.${l}` as TranslationKey), icon: <Glyph width={16} height={16} /> };
+              })}
+            />
+          </SettingRow>
+          <SettingRow label={t('settings.glyphs.title')} hint={t('settings.glyphs.hint')}>
+            <Tabs
+              label={t('settings.glyphs.title')}
+              variant="well"
+              size="sm"
+              inline
+              hug
+              labelled
+              active={cfg.glyphs}
+              onSelect={(id) => patch({ glyphs: id as GlyphStyle })}
+              items={GLYPH_STYLES.map((g) => {
+                const Glyph = GLYPH_STYLE_GLYPHS[g];
+                return { id: g, label: t(`settings.glyphs.${g}` as TranslationKey), icon: <Glyph width={16} height={16} /> };
+              })}
+            />
+          </SettingRow>
+          <SettingRow label={t('settings.layout.title')} hint={t('settings.layout.hint')}>
+            <Tabs
+              label={t('settings.layout.title')}
+              variant="well"
+              size="sm"
+              inline
+              hug
+              labelled
+              active={cfg.layout}
+              onSelect={(id) => patch({ layout: id as Layout })}
+              items={LAYOUTS.map((g) => {
+                const Glyph = LAYOUT_GLYPHS[g];
+                return { id: g, label: t(`settings.layout.${g}` as TranslationKey), icon: <Glyph width={16} height={16} /> };
+              })}
+            />
+          </SettingRow>
+        </div>
+        <TileOrderRow />
         {/* How tall a row of the download and collector lists is, per browser
             like the motion level (lib/rowHeight.ts). */}
         <SettingRow label={t('settings.rowHeight.title')} hint={t('settings.rowHeight.hint')}>
@@ -886,13 +812,11 @@ export function Look({ section = 'general' }: { section?: LookSection } = {}) {
       <Card hue={3} className="flex flex-col gap-4">
         <SectionTitle>{t('settings.colours')}</SectionTitle>
 
-        {/* Label on the left, circles on the right. While rainbow mode is on
-            the accent still paints controls outside any palette position, so
-            the row stays and the circles dim but stay pressable; the dimming
-            sits on the circles so the (i), which then explains who is in
-            charge, keeps full strength. */}
+        {/* While rainbow mode is on the accent still paints controls outside
+            any palette position, so the row stays and its (i) says who is in
+            charge. */}
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <span className="flex shrink-0 items-center gap-1.5 text-sm text-carbon-text">
+          <span className="flex shrink-0 items-center gap-1.5 text-sm text-stone-text">
             {t('settings.accent')}
             <InfoBubble
               tip={
@@ -902,61 +826,34 @@ export function Look({ section = 'general' }: { section?: LookSection } = {}) {
               }
             />
           </span>
-          {/* Eight circles and a reset, like the palette row. Every circle opens
-              the picker once selected. */}
-          <div className="flex flex-wrap items-center gap-2">
-            {/* Chosen in this browser alone, so the instance's accent, which
-                every other client wears, stays as it is. */}
-            {system && (
-              <SystemSwatch
-                color={system}
-                label={t('settings.accentSystem')}
-                hint={t('settings.accentSystemHint')}
-                selected={wearsSystem}
-                dim={cfg.rainbow}
-                onPick={() => setFollowsSystemAccent(true)}
-              />
-            )}
-            {ACCENTS.map((a, i) => {
-              // Each circle wears what it was last mixed to (SlotMemory).
-              const shown = shownAt(i);
-              const mine = i === markedSlot;
-              return (
-                <RingSwatch
-                  // Keyed by the preset: a key that followed the colour would
-                  // replace the node on the first drag frame and break the
-                  // picker's outside-click handling (lib/colorPicker.ts).
-                  key={a.hex}
-                  color={shown}
-                  // The preset's name while it wears it, else its hex.
-                  label={shown.toLowerCase() !== a.hex.toLowerCase() ? shown.toUpperCase() : a.name}
-                  selected={mine}
-                  dim={cfg.rainbow}
-                  onPick={() => chooseSlot(i, shown)}
-                  // Opens on the circle's own colour.
-                  onEdit={(el) => openColorPickerPopover(el, shown, (hex) => mixSlot(i, hex), pickerText(t))}
-                />
-              );
-            })}
-            {/* Always shown. It forgets every mixed colour and the accent
-                with them. */}
-            <ResetBadge
-              label={t('settings.accentReset')}
-              dim={cfg.rainbow}
-              onClick={() => {
-                persistSlots(() => ({ customs: {} }));
-                setFollowsSystemAccent(false);
-                patch({ accent: '' });
-              }}
+          <div data-new="system-accent">
+            <AccentChoice
+              label={t('settings.accent')}
+              text={words.accentChoice}
+              value={wearsSystem ? SYSTEM_ACCENT : cfg.accent || undefined}
+              onChange={chooseAccent}
             />
           </div>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <span className="flex shrink-0 items-center gap-1.5 text-sm text-stone-text">
+            {t('settings.tone')}
+            <InfoBubble tip={t('settings.toneHint')} />
+          </span>
+          <ToneChoice
+            label={t('settings.tone')}
+            text={words.toneChoice}
+            value={cfg.tone || undefined}
+            onChange={(next) => patch({ tone: next ?? '' })}
+          />
         </div>
 
         <div className="flex flex-col gap-3">
           {/* The master switch and its two sub-switches form their own hue
               sequence. */}
           <div className="glim-hue flex items-start justify-between gap-4" style={hueVars(0) as CSSProperties}>
-            <span className="flex items-center gap-1.5 text-sm text-carbon-text">
+            <span className="flex items-center gap-1.5 text-sm text-stone-text">
               {t('settings.rainbow')}
               <InfoBubble tip={t('settings.rainbowHint')} />
             </span>
@@ -982,7 +879,7 @@ export function Look({ section = 'general' }: { section?: LookSection } = {}) {
           {cfg.rainbow && (
           <div className="flex flex-col gap-3">
             <div className="glim-hue flex items-start justify-between gap-4" style={hueVars(1) as CSSProperties}>
-              <span className="flex items-center gap-1.5 text-sm text-carbon-text">
+              <span className="flex items-center gap-1.5 text-sm text-stone-text">
                 {t('settings.rainbowReactive')}
                 <InfoBubble tip={t('settings.rainbowReactiveHint')} />
               </span>
@@ -994,7 +891,7 @@ export function Look({ section = 'general' }: { section?: LookSection } = {}) {
               />
             </div>
             <div className="glim-hue flex items-start justify-between gap-4" style={hueVars(2) as CSSProperties}>
-              <span className="flex items-center gap-1.5 text-sm text-carbon-text">
+              <span className="flex items-center gap-1.5 text-sm text-stone-text">
                 {t('settings.rainbowRotate')}
                 <InfoBubble tip={t('settings.rainbowRotateHint')} />
               </span>
@@ -1015,7 +912,7 @@ export function Look({ section = 'general' }: { section?: LookSection } = {}) {
                 this screen closes with it off. */}
             {(discoFound || disco) && (
               <div className="glim-hue flex items-start justify-between gap-4" style={hueVars(3) as CSSProperties}>
-                <span className="flex items-center gap-1.5 text-sm text-carbon-text">
+                <span className="flex items-center gap-1.5 text-sm text-stone-text">
                   {t('settings.rainbowDisco')}
                   <InfoBubble tip={t('settings.rainbowDiscoGlideHint')} />
                 </span>
@@ -1034,7 +931,7 @@ export function Look({ section = 'general' }: { section?: LookSection } = {}) {
             {/* Label on the left, eight squares and a reset on the right, like
                 the accent row. */}
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <span className="flex shrink-0 items-center gap-1.5 text-sm text-carbon-text">
+              <span className="flex shrink-0 items-center gap-1.5 text-sm text-stone-text">
                 {t('settings.rainbowPaletteLabel')}
                 <InfoBubble tip={t('settings.rainbowPaletteHint')} />
               </span>
@@ -1066,21 +963,23 @@ export function Look({ section = 'general' }: { section?: LookSection } = {}) {
           )}
         </div>
 
-        {/* The speed graphs' two lines, each from the same circles, under a
-            heading of their own: they colour one picture, not the app. */}
+        {/* The speed graphs' two lines, under a heading of their own: they
+            colour one picture, not the app. */}
         <section data-new="line-section" className="flex flex-col gap-3 pt-2">
           <SubHead label={t('settings.lines.title')} />
           <LineRow
             label={t('settings.lines.download')}
             hint={t('settings.lines.downloadHint')}
-            colour={lines.download}
-            onPick={(hex) => patch({ downloadLine: hex })}
+            value={cfg.downloadLine}
+            fallback={lineDefaults.download}
+            onChange={(hex) => patch({ downloadLine: hex })}
           />
           <LineRow
             label={t('settings.lines.seeding')}
             hint={t('settings.lines.seedingHint')}
-            colour={lines.seeding}
-            onPick={(hex) => patch({ seedingLine: hex })}
+            value={cfg.seedingLine}
+            fallback={lineDefaults.seeding}
+            onChange={(hex) => patch({ seedingLine: hex })}
           />
         </section>
       </Card>
@@ -1103,9 +1002,10 @@ export function Look({ section = 'general' }: { section?: LookSection } = {}) {
  * one switch each. It is absent while nothing is silenced.
  */
 function MutedDialogsCard({ hue }: { hue: number }) {
-  const { t } = useT();
+  const { t, lang } = useT();
   const dialogs = useDialogMute();
-  if (dialogs.muted.length === 0) return null;
+  const hiddenNotices = useSyncExternalStore(subscribeNotices, dismissedNoticeCount);
+  if (dialogs.muted.length === 0 && hiddenNotices === 0) return null;
 
   return (
     <Card hue={hue} data-new="silenced-list" className="flex flex-col gap-3">
@@ -1119,15 +1019,54 @@ function MutedDialogsCard({ hue }: { hue: number }) {
           onChange={() => dialogs.setMuted(d.id, false)}
         />
       ))}
+      {hiddenNotices > 0 && (
+        <div>
+          <Button kind="secondary" icon={<IconEye width={16} height={16} />} onClick={restoreNotices}>
+            {componentText(lang).notice.restore}
+          </Button>
+        </div>
+      )}
     </Card>
   );
 }
 
 /**
- * SystemCards holds the card to quit and restart and the transfer card, on
- * `hue` and the one after it. Lifecycle does the deployment fetch alone, so a
- * slow /api/deployment hides no card; it and the transfer card share
- * `shuttingDown`, since a restore can restart the server.
+ * LanguageField picks the app's language, kept in this browser like the
+ * region below it. Both are as wide as the value they show, so the rows match.
+ */
+function LanguageField() {
+  const { t, lang, setLang, languages } = useT();
+  useEffect(() => {
+    void import('@glimstone/core/flags.css');
+  }, []);
+  const options = useMemo(() => languages.map(({ code, label, flag }) => ({ value: code, label, flag })), [languages]);
+  return <LanguagePicker value={lang} onChange={setLang} languages={options} label={t('lang.label')} hideLabel width="hug" />;
+}
+
+/** RegionField picks the country dates, times and numbers follow. */
+function RegionField() {
+  const { t, lang, region, setRegion } = useT();
+  useEffect(() => {
+    void import('@glimstone/core/flags.css');
+  }, []);
+  return (
+    <RegionPicker
+      value={region}
+      onChange={setRegion}
+      lang={lang}
+      text={componentText(lang).region}
+      label={t('settings.region')}
+      hideLabel
+      width="hug"
+    />
+  );
+}
+
+/**
+ * SystemCards holds the card to quit and restart and the backup card, on `hue`
+ * and the one after it. Lifecycle does the deployment fetch alone, so a slow
+ * /api/deployment hides no card; it and the backup card share `shuttingDown`,
+ * since a restore can restart the server.
  */
 function SystemCards({ hue }: { hue: number }) {
   const [shuttingDown, setShuttingDown] = useState(false);
@@ -1136,7 +1075,7 @@ function SystemCards({ hue }: { hue: number }) {
       <Card hue={hue} className="flex flex-col gap-4">
         <Lifecycle shuttingDown={shuttingDown} onShutdown={() => setShuttingDown(true)} />
       </Card>
-      <SettingsTransfer hue={hue + 1} onShutdown={() => setShuttingDown(true)} />
+      <AutoBackupsCard hue={hue + 1} onShutdown={() => setShuttingDown(true)} />
     </>
   );
 }
@@ -1188,7 +1127,7 @@ function Lifecycle({ shuttingDown, onShutdown }: { shuttingDown: boolean; onShut
     return (
       <>
         <SectionTitle>{t('settings.system.shuttingDownTitle')}</SectionTitle>
-        <p className="text-sm text-carbon-text">{t('settings.system.shuttingDown')}</p>
+        <p className="text-sm text-stone-text">{t('settings.system.shuttingDown')}</p>
       </>
     );
   }
@@ -1252,7 +1191,7 @@ function Lifecycle({ shuttingDown, onShutdown }: { shuttingDown: boolean; onShut
             </>
           }
         >
-          <p className="text-sm text-carbon-text">{t('settings.system.quitConfirmBody', { note: data.note })}</p>
+          <p className="text-sm text-stone-text">{t('settings.system.quitConfirmBody', { note: data.note })}</p>
         </Modal>
       )}
     </>

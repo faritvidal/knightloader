@@ -121,7 +121,7 @@ func TestAKeep2ShareLoginDownloadsNativelyWhereItsJDLoginSat(t *testing.T) {
 	if _, err := a.SaveResolverOrder([]string{"jd", "alldebrid"}); err != nil {
 		t.Fatal(err)
 	}
-	if ids := priorityIDs(a); slices.Contains(ids, keep2share.Keep2Share.ID) || slices.Index(ids, loginRowID("k2s.cc")) != slices.Index(ids, "jd")-1 {
+	if ids := cardIDs(a.ResolverPriority("")); slices.Contains(ids, keep2share.Keep2Share.ID) || slices.Index(ids, loginRowID("k2s.cc")) != slices.Index(ids, "jd")-1 {
 		t.Errorf("the card shows %v, want the login's row right above JD, where its links go, and no row for the client", ids)
 	}
 
@@ -379,5 +379,21 @@ func TestAFreeFilerLinkGoesToTheFreeClientBelowTheDebridServicesAndAboveJD(t *te
 	b.Fail(errors.New("filer.net: something new"), core.ReasonUnknown)
 	if got := chainIDs(a, link); slices.Contains(got, filer.FreeResolverID) || slices.Contains(got, filer.ResolverID) {
 		t.Errorf("chain = %v, want both clients standing aside while JD has the login", got)
+	}
+}
+
+func TestGigaPetaUpstoreAndExtMatrixLoginsStayWithKnightLoaderUnderEachOfTheirDomains(t *testing.T) {
+	for _, host := range []string{"gigapeta.com", "www.gigapeta.com", "upstore.net", "upsto.re", "extmatrix.com", "www.extmatrix.com"} {
+		if !ownLogin(host) {
+			t.Errorf("a %s login would go to JDownloader", host)
+		}
+	}
+	if ownLogin("vikingfile.com") {
+		t.Error("a VikingFile login would stay with KnightLoader, which does not sign in there")
+	}
+	for _, id := range []string{"gigapeta-free", "upstore-free"} {
+		if !ownFreeID(id) {
+			t.Errorf("%s is not known as a free client", id)
+		}
 	}
 }

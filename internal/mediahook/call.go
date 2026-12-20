@@ -207,23 +207,30 @@ func ClassifyStatus(status int, method string) (string, map[string]any, string) 
 // before any proxy was involved, and a certificate that will not verify is a
 // certificate whether or not a proxy carried the bytes.
 func ClassifyError(err error, req *http.Request) (string, map[string]any, string) {
+	// The client's error quotes the whole address, and Plex's refresh call
+	// carries its token in the query string, so only the cause is kept.
+	msg := err.Error()
+	var ue *url.Error
+	if errors.As(err, &ue) {
+		msg = ue.Err.Error()
+	}
 	var dns *net.DNSError
 	if errors.As(err, &dns) {
-		return CodeDNS, nil, err.Error()
+		return CodeDNS, nil, msg
 	}
 	if isTLS(err) {
-		return CodeTLS, nil, err.Error()
+		return CodeTLS, nil, msg
 	}
 	if proxied(req) {
-		return CodeProxy, nil, err.Error()
+		return CodeProxy, nil, msg
 	}
 	if errors.Is(err, context.DeadlineExceeded) || isTimeout(err) {
-		return CodeTimeout, map[string]any{"seconds": int(CallTimeout / time.Second)}, err.Error()
+		return CodeTimeout, map[string]any{"seconds": int(CallTimeout / time.Second)}, msg
 	}
 	if isRefused(err) {
-		return CodeRefused, nil, err.Error()
+		return CodeRefused, nil, msg
 	}
-	return CodeUnknown, nil, err.Error()
+	return CodeUnknown, nil, msg
 }
 
 // proxied reports whether the environment would send this request through a

@@ -58,8 +58,6 @@ export interface VersionCardText {
   direct: string;
   auto: string;
   autoHint: string;
-  autoCheck: string;
-  autoCheckHint: string;
   unreleased: (version: string) => string;
 }
 
@@ -75,14 +73,14 @@ export interface ComponentsCardText {
 }
 
 /** A time before now in the language's words: "3 minutes ago", "yesterday". Without RelativeTimeFormat, the time of day or the date. */
-export function timeAgo(at: Date, lang: string, now: Date = new Date()): string {
+export function timeAgo(at: Date, locale: string, now: Date = new Date()): string {
   if (!intlHas('RelativeTimeFormat')) {
     return at.toDateString() === now.toDateString()
-      ? at.toLocaleTimeString(lang, { hour: 'numeric', minute: '2-digit' })
-      : at.toLocaleDateString(lang, { day: 'numeric', month: 'short' });
+      ? at.toLocaleTimeString(locale, { hour: 'numeric', minute: '2-digit' })
+      : at.toLocaleDateString(locale, { day: 'numeric', month: 'short' });
   }
   const seconds = Math.round((at.getTime() - now.getTime()) / 1000);
-  const format = new Intl.RelativeTimeFormat(lang, { numeric: 'auto' });
+  const format = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' });
   const steps: [Intl.RelativeTimeFormatUnit, number][] = [
     ['second', 60],
     ['minute', 60],
@@ -97,37 +95,32 @@ export function timeAgo(at: Date, lang: string, now: Date = new Date()): string 
   return format.format(value, 'day');
 }
 
-/**
- * The Version card's words in the page's language. The hints of the two
- * switches are KnightLoader's own: a container and a Flatpak look only when
- * this page opens, never once a day.
- */
-export function versionCardText(t: Translate, lang: string, autoCheckHint: string): VersionCardText {
+/** The Version card's words in the page's language. */
+export function versionCardText(t: Translate, locale: string): VersionCardText {
   return {
     title: t('versionCard.title'),
     hint: t('versionCard.hint'),
     whatsNew: t('versionCard.whatsNew'),
-    count: (n) => n.toLocaleString(lang),
+    count: (n) => n.toLocaleString(locale),
     check: t('versionCard.check'),
     checking: t('versionCard.checking'),
     unchecked: t('versionCard.unchecked'),
     current: t('versionCard.current'),
-    checked: (at, now) => t('versionCard.checked', { when: timeAgo(at, lang, now) }),
+    checked: (at, now) => t('versionCard.checked', { when: timeAgo(at, locale, now) }),
     available: (version) => t('versionCard.available', { version }),
     failed: t('versionCard.failed'),
     downloading: (percent) =>
-      t('versionCard.downloading', { percent: (percent / 100).toLocaleString(lang, { style: 'percent' }) }),
+      t('versionCard.downloading', { percent: (percent / 100).toLocaleString(locale, { style: 'percent' }) }),
     ready: (version) => t('versionCard.ready', { version }),
     update: t('versionCard.update'),
-    restart: (version) => t('versionCard.restart', { version }),
+    // The line beside the button names the version already.
+    restart: () => t('versionCard.restartNow'),
     guide: t('versionCard.guide'),
     store: (store) => t('versionCard.store', { store }),
     anyStore: t('versionCard.anyStore'),
     direct: t('versionCard.direct'),
     auto: t('versionCard.auto'),
     autoHint: t('versionCard.autoHint'),
-    autoCheck: t('versionCard.autoCheck'),
-    autoCheckHint,
     unreleased: (version) => t('versionCard.unreleased', { version }),
   };
 }
@@ -208,10 +201,14 @@ export function checkButton(route: UpdateRoute, state: UpdateState): { busy: boo
   return null;
 }
 
-/** The switch above the last row: an app that installs updates itself, or one that only looks for them. */
-export function autoSwitch(route: UpdateRoute, text: VersionCardText): { label: string; hint: string } | null {
+/**
+ * The one switch above the last row, "Update automatically". A copy that
+ * cannot replace itself, such as one in a container, shows it refused with the
+ * reason it gives, so nobody looks for the switch elsewhere.
+ */
+export function autoSwitch(route: UpdateRoute, text: VersionCardText, refused?: string): { label: string; hint: string; refused?: string } | null {
+  if (refused) return { label: text.auto, hint: text.autoHint, refused };
   if (route === 'install') return { label: text.auto, hint: text.autoHint };
-  if (route === 'guide') return { label: text.autoCheck, hint: text.autoCheckHint };
   return null;
 }
 
@@ -238,6 +235,10 @@ export interface ComponentRow {
   hint?: string;
   /** Where the newest release is told about, for a project that publishes no releases in its repository. */
   releasePage?: string;
+  /** The licence's short name, an SPDX identifier where there is one, such as "MIT". */
+  license?: string;
+  /** The licence text the name opens. */
+  licenseUrl?: string;
   /** A short state before the number, such as "Done" or "Not found". */
   status?: string;
   tone?: UpdateTone;
@@ -245,17 +246,17 @@ export interface ComponentRow {
   detail?: string;
 }
 
-const KIND_ORDER: ComponentKind[] = ['part', 'tool', 'design', 'installer'];
+const RANKS = ['part', 'tool', 'installer', 'parleyport', 'design'] as const;
 
 /**
  * The rows in the card's fixed order: the app's own parts as the app lists
- * them, then the programs it brings along by name, then the design language,
- * then the installer.
+ * them, the programs it brings along by name, the installer, then ParleyPort
+ * and GlimStone at the foot, the two every app of the family shares.
  */
 export function componentRows<R extends ComponentRow>(rows: R[]): R[] {
-  const rank = (r: ComponentRow) => KIND_ORDER.indexOf(r.kind ?? 'tool');
+  const rank = (r: ComponentRow) => RANKS.indexOf(r.name === 'ParleyPort' ? 'parleyport' : (r.kind ?? 'tool'));
   return rows
-    .map((row, at) => ({ row, at }))
+    .map((row, at) => ({ row: row.hint ? { ...row, hint: asSentence(row.hint) } : row, at }))
     .sort((a, b) => {
       const byKind = rank(a.row) - rank(b.row);
       if (byKind) return byKind;
@@ -265,9 +266,39 @@ export function componentRows<R extends ComponentRow>(rows: R[]): R[] {
     .map(({ row }) => row);
 }
 
+// The full stop a hint closes with, by the script its last letter is written in.
+// Thai closes a sentence with a space, so a Thai hint stays as it is.
+const FULL_STOPS: [RegExp, string][] = [
+  [/\p{Script=Thai}$/u, ''],
+  [/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]$/u, '。'],
+  [/\p{Script=Devanagari}$/u, '।'],
+];
+
+/** A hint as the (i) shows it: always a sentence, so one without its closing mark gets the language's full stop. */
+function asSentence(hint: string): string {
+  const text = hint.trimEnd();
+  if (/\p{P}$/u.test(text)) return text;
+  const stop = FULL_STOPS.find(([script]) => script.test(text));
+  return text + (stop ? stop[1] : '.');
+}
+
 /** The design language's row, read from the copied version file, so it is never typed in. */
 export function designRow(text: ComponentsCardText): ComponentRow {
-  return { name: 'GlimStone', hint: text.design, version: GLIMSTONE_VERSION, repoUrl: GLIMSTONE_REPO, kind: 'design' };
+  return {
+    name: 'GlimStone',
+    hint: text.design,
+    version: GLIMSTONE_VERSION,
+    repoUrl: GLIMSTONE_REPO,
+    license: 'AGPL-3.0',
+    licenseUrl: `${GLIMSTONE_REPO}/blob/main/LICENSE`,
+    kind: 'design',
+  };
+}
+
+/** The licence a row names, and the text it opens where the app knows one. */
+export function licenseLink(row: ComponentRow): { shown: string; href?: string } | null {
+  if (!row.license) return null;
+  return row.licenseUrl ? { shown: row.license, href: row.licenseUrl } : { shown: row.license };
 }
 
 /** The tag behind a running version string: for `v8.3.1+feature.59b73a6` it is the part before the build metadata. */

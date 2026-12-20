@@ -273,7 +273,7 @@ button in the popup.
 
 ## Passing sign-ins on
 
-Some sites, such as Patreon, YouTube, Instagram or TikTok, let a download
+Some sites, such as Patreon, YouTube, Twitch or Vimeo, let a download
 through only for a signed-in visitor, and do not let a program sign in with a
 password. Your instances list the ones you added there, and the extension can
 pass your browser's sign-in on to them, so you only sign in on the site as you

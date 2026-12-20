@@ -1,7 +1,7 @@
 # KnightLoader: one static Go binary with the UI embedded, plus yt-dlp, ffmpeg
 # and Deno for the media path. web/dist is committed, so there is no Node stage.
 
-FROM golang:1.27-alpine@sha256:70bd7ddea8b6cbe5d6943cde279d6b67feb10cc924fb9100d1d8757c1575b280 AS build
+FROM golang:1.27-alpine@sha256:116c17d8c68fa18fe4d06e6701246279c4640780f2b45d91282fa33b3bc8e3b1 AS build
 WORKDIR /src
 
 # Warm the module cache first so source edits don't refetch dependencies.
@@ -59,7 +59,7 @@ RUN --mount=type=secret,id=kl_dlc_key --mount=type=secret,id=kl_dlc_iv \
 # publishes: its Linux binary exists for x86-64 only and is linked against
 # glibc. The licence allows UnRAR inside other software and goes into the image
 # with it.
-FROM alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf AS unrar
+FROM alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc AS unrar
 # unrarsrc-7.2.7 is UnRAR 7.23, the release the desktop builds ship
 # (desktop/unrar.json).
 ARG UNRAR_VERSION=7.2.7
@@ -82,14 +82,14 @@ RUN apk add --no-cache g++ make curl \
 # from distroless, kept in /usr/local/lib/glibc apart from Alpine's musl ones,
 # and patchelf points its loader and library path there, as denoland/deno's own
 # Alpine image does.
-FROM gcr.io/distroless/cc-debian13:latest@sha256:e8343d4a7da8bb210df0c3ea29de38bbadbba6c773bed0cd8bde506fca3a5c44 AS glibc
+FROM gcr.io/distroless/cc-debian13:latest@sha256:d3060f1f46d2e4b2e11b5dfc1244df4402ec9f3e3cc2ecca5eae6bd1ee76890a AS glibc
 
-FROM alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf AS deno
+FROM alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc AS deno
 # Deno's GitHub releases are immutable, so the .sha256sum beside the zip holds
 # it as firmly as a checksum written here, and a version bump is all an update
 # takes.
 # renovate: datasource=github-releases depName=denoland/deno
-ARG DENO_VERSION=2.9.8
+ARG DENO_VERSION=2.9.9
 ARG TARGETARCH
 WORKDIR /tmp
 RUN --mount=type=bind,from=glibc,source=/usr/lib,target=/glibc \
@@ -116,9 +116,9 @@ RUN --mount=type=bind,from=glibc,source=/usr/lib,target=/glibc \
 # yt-dlp from its own releases, because Alpine's package trails the fixes the
 # big video sites keep forcing. The musl builds run on Alpine without python3
 # and carry yt-dlp's YouTube solver scripts (yt-dlp-ejs).
-FROM alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf AS ytdlp
+FROM alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc AS ytdlp
 # renovate: datasource=github-releases depName=yt-dlp/yt-dlp versioning=loose extractVersion=^(?<version>.+)$
-ARG YTDLP_VERSION=2026.11.23
+ARG YTDLP_VERSION=2026.12.12
 ARG TARGETARCH
 # The sums are signed with yt-dlp's release key, the same file and fingerprint
 # the app checks its own yt-dlp updates with (internal/mediatools/signature.go).
@@ -143,7 +143,7 @@ RUN apk add --no-cache gpg gpgv curl \
     && install -Dm755 "${asset}" /out/yt-dlp \
     && [ "$(/out/yt-dlp --version)" = "${YTDLP_VERSION}" ]
 
-FROM alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
+FROM alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
 # The JRE runs the private headless JDownloader that KL_PROVISION_JD starts by
 # default, which DLC and other container links need. tini is PID 1 so the
 # ffmpeg left behind when a yt-dlp download is stopped gets reaped. yt-dlp
@@ -181,7 +181,7 @@ ENV KL_DATA=/data \
     KL_DENO=/usr/local/bin/deno \
     KL_CHROMIUM=/usr/lib/chromium/chromium
 VOLUME ["/data"]
-EXPOSE 8749
+EXPOSE 8749 8749/udp
 
 # The container opens no Click'n'Load port unless KL_CNL is set: 127.0.0.1 in
 # here is not the one a browser posts to, short of host networking, and the
@@ -193,7 +193,12 @@ EXPOSE 8749
 # starts as root, gives the empty folders it was just handed to PUID:PGID
 # (knight, 1000:1000, by default) and switches to that account before it does
 # anything else (internal/privdrop). --user skips all of that, as on Unraid.
+
+# The health check asks the address KL_ADDR names, with loopback for an empty
+# or wildcard host.
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s \
-  CMD wget -qO- http://127.0.0.1:8749/api/health >/dev/null 2>&1 || exit 1
+  CMD addr="${KL_ADDR:-:8749}"; host="${addr%:*}"; host="${host#[}"; host="${host%]}"; \
+    case "$host" in ""|0.0.0.0|::) host=127.0.0.1 ;; *:*) host="[$host]" ;; esac; \
+    wget -qO- "http://$host:${addr##*:}/api/health" >/dev/null 2>&1 || exit 1
 # -s keeps the reaping when docker run --init puts its own init in front.
 ENTRYPOINT ["/sbin/tini", "-s", "--", "/usr/local/bin/knightloader"]

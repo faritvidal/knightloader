@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Download {{.Name}}</title>
+</head>
+<body>
+{{if .SignedIn}}<a class="nav-link" href="https://fileq.net/?op=my_account">My Account</a> <a class="nav-link" href="https://fileq.net/?op=logout">Logout</a>
+{{else}}<a class="nav-link" href="https://fileq.net/login.html">Login</a> <a class="nav-link" href="https://fileq.net/?op=registration">Sign Up</a>
+{{end}}  <script src="https://fileq.net/js/countdown.js?v=13"></script>
+<div class="container">
+        <form name="F1" method="POST" action="">
+          <input type="hidden" name="op" value="download2">
+          <input type="hidden" name="id" value="{{.ID}}">
+          <input type="hidden" name="rand" value="{{.Rand}}">
+          <input type="hidden" name="referer" value="">
+          <input type="hidden" name="method_free" value="">
+          <input type="hidden" name="method_premium" value="">
+            <input type="hidden" id="adblock_detected" name="adblock_detected">
+            <div class="adsbox"></div>
+{{if .Password}}          <b>Password:</b> <input type="password" name="password" class="form-control">
+{{end}}          <div class="download mb-4">
+            <div class="block rounded-4 border p-0">
+              <div class="row align-items-center g-3 p-4">
+                <div class="col-auto flex-grow-1 flex-shrink-1">
+                  <h1 class="download-title d-inline text-truncate mb-2 fs-5">
+                    <div class="float-start">{{.Name}}</div>
+					<span>&nbsp;</span>
+                  </h1>
+                  <div class="download-meta mt-2">
+				  	<div class="d-flex flex-wrap align-items-center text-muted">
+						<!--<span>ZIP Archive</span>
+						<span class="opacity-50">&bull;</span>-->
+						<span>{{.Size}}</span>
+						<span class="opacity-50">&bull;</span>
+						<span>13 downloads</span>
+					</div>
+                  </div>
+                </div>
+				<div class="col-auto">
+					<div class="text-center small">
+					  <button id="downloadbtn" class="btn btn-gradient-upload download-btn downloadbtn rounded-4 small text-white px-4 py-3">
+						<div class="row align-items-center g-2" data-status="active">
+						  <div class="col-auto">
+							<div class="large fw-600">Download</div>
+						  </div>
+						</div>
+{{if .Countdown}}						  <div id="countdown" class="row align-items-center g-3 text-white" data-status="disabled">
+							<div class="col-auto">
+							  <div class="large fw-600 countdown">
+								  Wait <span id="seconds">{{.Countdown}}</span>s
+							  </div>
+							</div>
+						  </div>
+{{end}}					  </button>
+					</div>
+				</div>
+              </div>
+              <div class="bg-warning rounded-bottom-4 bg-opacity-10 p-3 px-4">
+                <a href="https://fileq.net/report_file?id={{.ID}}" name="report-abuse">Report</a>
+              </div>
+            </div>
+          </div>
+{{if eq .Captcha "cf-turnstile" "g-recaptcha" "h-captcha"}}            <div class="text-center mb-4">
+              <div class="d-inline-block">
+                <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" defer></script>
+<div class="{{.Captcha}}" data-sitekey="{{.SiteKey}}"></div>
+              </div>
+            </div>
+{{end}}      </form>
+</div>
+</body>
+</html>

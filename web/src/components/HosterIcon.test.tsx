@@ -51,6 +51,7 @@ afterEach(() => {
   observers.clear();
   vi.useRealTimers();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 const img = () => host.querySelector('img');
@@ -174,18 +175,60 @@ it('draws a hoster from its bundled logo without asking the instance', () => {
   expect(fetch).not.toHaveBeenCalled();
 });
 
+it('draws a bundled wordmark four times as wide as it is high', () => {
+  act(() => root.render(<HosterIcon host="jumploads.com" size={25} />));
+  const logo = host.querySelector<HTMLElement>('.glim-logo');
+  expect(logo?.classList.contains('glim-logo--wordmark')).toBe(true);
+  expect([logo?.style.width, logo?.style.height]).toEqual(['100px', '25px']);
+});
+
+it('lights a wordmark in its own shape rather than squeezed into a square', async () => {
+  // jsdom draws nothing, so the canvas reports the size it was given and the picture its own.
+  vi.stubGlobal(
+    'Image',
+    class {
+      naturalWidth = 400;
+      naturalHeight = 100;
+      onload?: () => void;
+      set src(_: string) {
+        queueMicrotask(() => this.onload?.());
+      }
+    },
+  );
+  vi.stubGlobal('ImageData', class {});
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(function (this: HTMLCanvasElement) {
+    const canvas = this;
+    return {
+      drawImage() {},
+      putImageData() {},
+      getImageData: () => ({ data: new Uint8ClampedArray(canvas.width * canvas.height * 4) }),
+    } as unknown as CanvasRenderingContext2D;
+  });
+  vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL').mockImplementation(function (this: HTMLCanvasElement) {
+    return `data:image/png;size=${this.width}x${this.height}`;
+  });
+  const wordmark = [...HOSTER_LOGOS].find(([, info]) => info.wordmark)![0];
+  act(() => root.render(<HosterIcon host={wordmark} size={25} lit />));
+  await act(async () => {
+    for (let i = 0; i < 10; i++) await Promise.resolve();
+  });
+  const mask = host.querySelector<HTMLElement>('.glim-mark-hover')?.style.getPropertyValue('--logo-mask');
+  const [width, height] = mask!.match(/size=(\d+)x(\d+)/)!.slice(1).map(Number);
+  expect(width / height).toBe(4);
+});
+
 it('takes a bundled logo from the domain above when the subdomain has none', () => {
-  expect(serviceMark('hdmusic.takefile.link')?.src).toBe(serviceMark('takefile.link')?.src);
-  expect(serviceMark('files.takefile.link')?.src).not.toBe(serviceMark('takefile.link')?.src);
+  expect(serviceMark('vip.imagetwist.com')?.src).toBe(serviceMark('imagetwist.com')?.src);
+  expect(serviceMark('phun.imagetwist.com')?.src).not.toBe(serviceMark('imagetwist.com')?.src);
   expect(serviceMark('www.rapidgator.net')?.src).toBe(serviceMark('rapidgator.net')?.src);
 });
 
 it('draws the icon the instance has', async () => {
   vi.useFakeTimers();
   const fetch = answers(200);
-  act(() => root.render(<HosterIcon host="https://rapidfileshare.net/file/1" />));
+  act(() => root.render(<HosterIcon host="https://beatexs.com/file/1" />));
   await settle();
-  expect(fetch).toHaveBeenCalledWith('/api/hosters/icons?host=rapidfileshare.net');
+  expect(fetch).toHaveBeenCalledWith('/api/hosters/icons?host=beatexs.com');
   expect(img()?.getAttribute('src')).toBe(ICON);
 });
 
@@ -195,8 +238,8 @@ it('takes a 204 as no icon and does not ask again', async () => {
   act(() =>
     root.render(
       <>
-        <HosterIcon host="novafile.org" />
-        <HosterIcon host="https://novafile.org/view/2" />
+        <HosterIcon host="nippyshare.com" />
+        <HosterIcon host="https://nippyshare.com/v/2" />
       </>,
     ),
   );
@@ -253,7 +296,7 @@ it('keeps asking while a long queue of icons drains on the instance', async () =
 it('asks less often the longer an icon takes and gives up in the end', async () => {
   vi.useFakeTimers();
   const fetch = answers(202);
-  act(() => root.render(<HosterIcon host="depositfiles.com" />));
+  act(() => root.render(<HosterIcon host="mexa.sh" />));
   await settle();
 
   await wait(60_000);
@@ -264,7 +307,7 @@ it('asks less often the longer an icon takes and gives up in the end', async () 
   await wait(RETRY_GIVE_UP_MS);
   expect(fetch).toHaveBeenCalledTimes(asked);
   expect(img()).toBeNull();
-  expect(host.textContent).toBe('d');
+  expect(host.textContent).toBe('m');
 });
 
 it('asks again after the instance did not answer at all', async () => {
@@ -285,7 +328,7 @@ it('asks only once the row is scrolled into view', async () => {
   vi.useFakeTimers();
   inView = false;
   const fetch = answers(200);
-  act(() => root.render(<HosterIcon host="tezfiles.com" />));
+  act(() => root.render(<HosterIcon host="katfile.com" />));
   await settle();
   expect(fetch).not.toHaveBeenCalled();
   expect(host.textContent).toBe('');

@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>Download {{.Name}}</title>
+</head>
+<body>
+<ul class="nav navbar-nav">
+{{if .SignedIn}}	<li><a href="https://dupload.net/?op=my_account">My Account</a></li>
+	<li><a href="https://dupload.net/?op=logout">Logout</a></li>
+{{else}}	<li><a href="https://dupload.net/login.html"><i class="fas fa-sign-in-alt"></i> Login</a></li>
+	<li><a class="logout" href="https://dupload.net/register.html"><i class="fas fa-user-plus"></i> Sign Up</a></li>
+{{end}}</ul>
+				<div class="info">
+					<div class="dfile">
+						<span class="dfilename">{{.Name}}</span>
+						<span class="report">
+							<a href="https://dupload.net/?op=report_file&amp;id={{.ID}}">Report abuse</a>
+						</span>
+						<div class="clear"></div>
+						<div class="upinfo">
+							Uploaded on
+								<b>2025-03-24</b>
+								08:08:11
+						</div>
+					</div>
+				</div>
+				<div class="downloads">
+					<span class="statd">Downloaded</span>
+					<span>896 times</span>
+				</div>
+				<div class="size">
+					<span class="statd">size</span>
+					<span>{{.Size}}</span>
+				</div>
+			<form id="down" name="F1" method="POST" action="">
+				<input type="hidden" name="op" value="download2">
+				<input type="hidden" name="id" value="{{.ID}}">
+				<input type="hidden" name="rand" value="{{.Rand}}">
+				<input type="hidden" name="referer" value="">
+				<input type="hidden" name="method_free" value="">
+				<input type="hidden" name="method_premium" value="">
+					<input type="hidden" id="adblock_detected" name="adblock_detected">
+					<div class="adsbox"></div>
+{{if .Password}}				<b>Password:</b> <input type="password" name="password" class="myForm">
+{{end}}				<div class="rightcol">
+					<div id="commonId" class="download_section">
+						<a href="/?op=payments" class="alert alert-success buyPremium">
+							Don't want to see ads - Now buy premium
+						</a>
+{{if .Countdown}}						<span id="countdown"><span class="seconds">{{.Countdown}}</span></span>
+{{end}}{{if eq .Captcha "cf-turnstile" "g-recaptcha" "h-captcha"}}						<div class="{{.Captcha}}" data-sitekey="{{.SiteKey}}"></div>
+{{end}}								<button id="downloadbtn" type="button" class="downloadbtn btn btn-primary btn-block">
+									Create download link
+								</button>
+					</div>
+				</div>
+			</form>
+</body>
+</html>

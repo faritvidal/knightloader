@@ -1,20 +1,20 @@
-import { useEffect, useLayoutEffect, useRef, type ComponentType, type ReactNode, type RefObject, type SVGProps } from 'react';
+import { useEffect, useLayoutEffect, useRef, type ReactNode, type RefObject } from 'react';
 import type { Settings } from '../../lib/api';
 import { fmtRate, fmtTotal } from '../../lib/format';
 import { useT } from '../../lib/i18n';
-import { IconAccounts, IconForward, IconGlobe, IconMore, IconNetwork } from '../../lib/icons';
 import { density, type Flow, type FlowFolder, type FlowRoute, type FlowSource } from '../../lib/transferFlow';
 import { floorMarks, floorTone } from '../DiskSpaceTile';
 import { HosterIcon } from '../HosterIcon';
-import { FILL, GROUND, HUE, QUIET, SURFACE, TRAVEL, useStage } from './scene';
+import { ART, Kit, Lit, Part, fitWidth, type KitName } from './art';
+import { HUE, TRAVEL, useStage } from './scene';
 import { splash, Vessel } from './Vessel';
 
-type Glyph = ComponentType<SVGProps<SVGSVGElement>>;
-
-const ROUTE_GLYPH: Record<FlowRoute['kind'], Glyph> = {
-  direct: IconForward,
-  proxy: IconNetwork,
-  account: IconAccounts,
+// What carries a download: the machine's own router, a proxy's server, or
+// the account of a debrid service.
+const ROUTE_THING: Record<FlowRoute['kind'], KitName> = {
+  direct: 'router',
+  proxy: 'server',
+  account: 'card',
 };
 
 type Point = [x: number, y: number];
@@ -102,7 +102,11 @@ function Packets({ line, speed, still, size }: { line: Run; speed: number; still
       <g data-packets={count}>
         {Array.from({ length: count }, (_, i) => {
           const [x, y] = line.at((i + 0.5) / count);
-          return <circle key={i} cx={x} cy={y} r={size} fill={FILL} />;
+          return (
+            <g key={i} transform={`translate(${x.toFixed(2)} ${y.toFixed(2)})`}>
+              <Lit tone="accent" shape={{ cx: 0, cy: 0, r: size }} />
+            </g>
+          );
         })}
       </g>
     );
@@ -129,7 +133,7 @@ function Packets({ line, speed, still, size }: { line: Run; speed: number; still
             keyTimes={`0;${fixed(share)}`}
             {...timing}
           />
-          <circle r={size} fill={FILL} />
+          <Lit tone="accent" shape={{ cx: 0, cy: 0, r: size }} />
         </g>
       ))}
     </g>
@@ -157,15 +161,11 @@ function Line({
   const moving = speed > 0;
   return (
     <g data-line={moving ? 'moving' : 'still'} data-to={to}>
-      <path
-        d={line.d}
-        fill="none"
-        stroke={moving ? HUE : QUIET}
-        strokeOpacity={moving ? 0.75 : 0.6}
-        strokeWidth={fine ? 1.5 : moving ? 2.5 : 2}
-        strokeLinecap="round"
-        strokeDasharray={moving ? undefined : fine ? '1.5 5' : '2 7'}
-      />
+      {moving ? (
+        <path d={line.d} fill="none" stroke={HUE} strokeOpacity={0.75} strokeWidth={fine ? 1.5 : 2.5} strokeLinecap="round" />
+      ) : (
+        <path d={line.d} className="kl-art-track" />
+      )}
       <Packets line={line} speed={speed} still={still} size={fine ? 2.4 : 4} />
     </g>
   );
@@ -187,7 +187,7 @@ const WIDE: Arrangement = {
   route: 308,
   folder: 546,
   caption: 136,
-  className: 'hidden max-w-[44rem] @[36rem]:block',
+  className: 'kl-net-wide kl-net-36 max-w-[44rem]',
 };
 
 const NARROW: Arrangement = {
@@ -196,7 +196,7 @@ const NARROW: Arrangement = {
   route: 164,
   folder: 282,
   caption: 90,
-  className: 'block max-w-[24rem] @[36rem]:hidden',
+  className: 'kl-net-narrow kl-net-36 max-w-[24rem]',
 };
 
 // How much room one figure takes with its words, and half the height of the figure itself.
@@ -224,7 +224,7 @@ export function TransferFlow({ flow, title, cfg }: { flow: Flow; title: string; 
     <div data-new="transfer-flow" className="@container flex flex-col gap-2">
       <Stage arrangement={WIDE} flow={flow} label={label} cfg={cfg} />
       <Stage arrangement={NARROW} flow={flow} label={label} cfg={cfg} />
-      {flow.sources.length === 0 && <p className="text-center text-sm text-carbon-textMuted">{t('picture.flow.idle')}</p>}
+      {flow.sources.length === 0 && <p className="text-center text-sm text-stone-textMuted">{t('picture.flow.idle')}</p>}
     </div>
   );
 }
@@ -355,23 +355,30 @@ function Stage({
       role="img"
       aria-label={label}
       data-state={idle ? 'idle' : 'loading'}
-      className={`mx-auto w-full overflow-visible ${a.className}`}
+      className={`${ART} mx-auto w-full overflow-visible ${a.className}`}
     >
-      {idle && <Rest a={a} y={height / 2} folder={flow.folders.length > 0} />}
+      <Part name="ways">
+        {idle && <Rest a={a} y={height / 2} folder={flow.folders.length > 0} />}
+        {drawn.map(({ link: l, line }) => (
+          <Line key={`${l.from}\n${l.to}`} line={line} speed={l.speed} still={still} to={l.to} />
+        ))}
+      </Part>
 
-      {drawn.map(({ link: l, line }) => (
-        <Line key={`${l.from}\n${l.to}`} line={line} speed={l.speed} still={still} to={l.to} />
-      ))}
-
-      {flow.sources.map((s, i) => (
-        <SourceFigure key={s.id} source={s} x={a.source} y={sourceY(i)} caption={a.caption} />
-      ))}
-      {flow.routes.map((r, i) => (
-        <RouteFigure key={r.id} route={r} x={a.route} y={routeY(i)} caption={a.caption} />
-      ))}
-      {flow.folders.map((f, i) => (
-        <FolderFigure key={f.id} folder={f} x={a.folder} y={folderY(i)} caption={a.caption} cfg={cfg} />
-      ))}
+      <Part name="sources" layer={1}>
+        {flow.sources.map((s, i) => (
+          <SourceFigure key={s.id} source={s} x={a.source} y={sourceY(i)} caption={a.caption} />
+        ))}
+      </Part>
+      <Part name="carriers" layer={2}>
+        {flow.routes.map((r, i) => (
+          <RouteFigure key={r.id} route={r} x={a.route} y={routeY(i)} caption={a.caption} />
+        ))}
+      </Part>
+      <Part name="folders" layer={3}>
+        {flow.folders.map((f, i) => (
+          <FolderFigure key={f.id} folder={f} x={a.folder} y={folderY(i)} caption={a.caption} cfg={cfg} />
+        ))}
+      </Part>
     </svg>
   );
 }
@@ -382,26 +389,29 @@ function Stage({
  * report names it, and an empty place too until then.
  */
 function Rest({ a, y, folder }: { a: Arrangement; y: number; folder: boolean }) {
-  const ghost = { fill: 'none', stroke: QUIET, strokeOpacity: 0.6, strokeDasharray: '3 4' };
   return (
     <g>
-      <circle cx={a.source} cy={y} r="12" {...ghost} />
-      <path
-        d={`M${a.source + 20} ${y}H${a.folder - 30}`}
-        stroke={QUIET}
-        strokeOpacity=".6"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeDasharray="2 7"
-      />
-      {!folder && <rect x={a.folder - 14} y={y - 18} width="28" height="36" rx="7" {...ghost} />}
+      <circle cx={a.source} cy={y} r="12" fill="none" className="kl-art-place" />
+      <path d={`M${a.source + 20} ${y}H${a.folder - 30}`} className="kl-art-track" />
+      {!folder && <rect x={a.folder - 14} y={y - 18} width="28" height="36" rx="7" fill="none" className="kl-art-place" />}
     </g>
+  );
+}
+
+/** More places than the picture has room for: three dots on a stone disc. */
+function More({ x, y, r }: { x: number; y: number; r: number }) {
+  return (
+    <>
+      <Lit tone="stone" shape={{ cx: x, cy: y, r }} />
+      {[-1, 0, 1].map((k) => (
+        <circle key={k} cx={x + k * r * 0.42} cy={y} r={r * 0.13} className="glim-art-fill-detail" />
+      ))}
+    </>
   );
 }
 
 function SourceFigure({ source, x, y, caption }: { source: FlowSource; x: number; y: number; caption: number }) {
   const { t } = useT();
-  const Mark = source.id === 's:+' ? IconMore : IconGlobe;
   return (
     <g data-source={source.id}>
       {source.host ? (
@@ -411,20 +421,17 @@ function SourceFigure({ source, x, y, caption }: { source: FlowSource; x: number
             <HosterIcon host={source.host} size={24} />
           </div>
         </foreignObject>
+      ) : source.id === 's:+' ? (
+        <More x={x} y={y} r={12} />
       ) : (
-        <>
-          <circle cx={x} cy={y} r="12" fill={GROUND} />
-          <g color={QUIET}>
-            <Mark x={x - 7} y={y - 7} width={14} height={14} />
-          </g>
-        </>
+        <Kit name="globe" x={x} y={y} width={26} />
       )}
       <Caption x={x} y={y + SOURCE.half + 5} width={caption}>
         {/* dir="auto": a host name stays left to right in every language. */}
-        <span dir="auto" className="max-w-full truncate text-carbon-text">
+        <span dir="auto" className="max-w-full truncate text-stone-text">
           {source.name}
         </span>
-        <span className="glim-num text-carbon-textMuted">
+        <span className="glim-num text-stone-textMuted">
           {source.speed > 0 ? fmtRate(source.speed) : t('picture.flow.still')}
         </span>
       </Caption>
@@ -433,21 +440,20 @@ function SourceFigure({ source, x, y, caption }: { source: FlowSource; x: number
 }
 
 function RouteFigure({ route, x, y, caption }: { route: FlowRoute; x: number; y: number; caption: number }) {
-  const Mark = route.id === 'r:+' ? IconMore : ROUTE_GLYPH[route.kind];
+  const thing = ROUTE_THING[route.kind];
   const carrying = route.speed > 0;
   return (
     <g data-route={route.id} data-kind={route.kind}>
-      <circle cx={x} cy={y} r={ROUTE.half} fill={carrying ? FILL : GROUND} />
-      {/* A detail inside the filled shape is cut out in the colour of the surface behind. */}
-      <g color={carrying ? SURFACE : QUIET}>
-        <Mark x={x - 9} y={y - 9} width={18} height={18} />
+      {/* What carries nothing at the moment stands set back. */}
+      <g opacity={carrying ? undefined : 0.45}>
+        {route.id === 'r:+' ? <More x={x} y={y} r={ROUTE.half} /> : <Kit name={thing} x={x} y={y} width={fitWidth(thing, ROUTE.half * 2.3)} />}
       </g>
       <Caption x={x} y={y + ROUTE.half + 5} width={caption}>
-        <span dir="auto" className="max-w-full truncate text-carbon-text">
+        <span dir="auto" className="max-w-full truncate text-stone-text">
           {route.name}
         </span>
         {route.via && (
-          <span dir="ltr" className="max-w-full truncate text-carbon-textMuted">
+          <span dir="ltr" className="max-w-full truncate text-stone-textMuted">
             {route.via}
           </span>
         )}
@@ -483,11 +489,11 @@ function FolderFigure({
       </foreignObject>
       <Caption x={x} y={y + FOLDER.half + 5} width={caption}>
         {/* dir="auto": a path can be in a right-to-left script. */}
-        <span dir="auto" className="max-w-full truncate text-carbon-text">
+        <span dir="auto" className="max-w-full truncate text-stone-text">
           {folder.name}
         </span>
         {measured && (
-          <span className="glim-num max-w-full truncate text-carbon-textMuted">
+          <span className="glim-num max-w-full truncate text-stone-textMuted">
             {t('disk.free')} {fmtTotal(v.free)}
           </span>
         )}

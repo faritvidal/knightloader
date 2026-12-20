@@ -1,17 +1,35 @@
 package app
 
 import (
+	"github.com/junkerderprovinz/knightloader/internal/resolver/alfafile"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/extmatrix"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/filefactory"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/filer"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/gigapeta"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/gofile"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/icerbox"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/icloud"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/jumploads"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/keep2share"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/krakenfiles"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/kvs"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/mediafire"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/mega"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/mixdrop"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/nitroflare"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/onefichier"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/pixeldrain"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/rapidgator"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/sendspace"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/streamtape"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/turbobit"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/upstore"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/vikingfile"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/webshare"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/workupload"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/xfsapp"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/yandexdisk"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/yetishare"
 )
 
 // hosterLinks are the hosters' own spellings of a file link, each reducing
@@ -22,12 +40,25 @@ var hosterLinks = func() []func(string) (string, bool) {
 	out := []func(string) (string, bool){
 		onefichier.Normalize, rapidgator.Normalize, nitroflare.Normalize, filer.Normalize,
 		gofile.Normalize, pixeldrain.Normalize, mediafire.Normalize, workupload.Normalize,
-		krakenfiles.Normalize, megaLink,
+		krakenfiles.Normalize, extmatrix.Normalize, vikingfile.Normalize, gigapeta.Normalize,
+		upstore.Normalize, webshare.Normalize, alfafile.Normalize, icerbox.Normalize,
+		yandexdisk.Normalize, filefactory.Normalize, jumploads.Normalize,
+		mixdrop.Normalize, streamtape.Normalize, sendspace.Normalize, icloud.Normalize, kvs.Normalize,
+		megaLink,
 	}
 	for _, h := range keep2share.Hosts {
 		out = append(out, h.Normalize)
 	}
+	for _, h := range turbobit.Hosts {
+		out = append(out, h.Normalize)
+	}
 	for _, s := range xfsSites {
+		out = append(out, s.Normalize)
+	}
+	for _, s := range yetishare.Sites {
+		out = append(out, s.Normalize)
+	}
+	for _, s := range xfsapp.Sites {
 		out = append(out, s.Normalize)
 	}
 	return out

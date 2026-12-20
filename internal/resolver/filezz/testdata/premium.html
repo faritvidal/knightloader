@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Download {{.Name}}</title>
+</head>
+<body>
+<a class="nav-link rounded-md p-2" href="/auth/login">Login</a>
+<main class="flex-grow-1">
+<nav class="navbar navbar-expand-lg navbar-dark bg-secondary">
+  <div class="container">
+    <a class="navbar-brand" href="#"><i class="fas fa-file me-2"></i>{{.Name}}</a>
+	 <span class="statd">size : {{.Size}}</span> </span>
+    <a href="/upload" class="btn btn-outline-light ms-auto">Upload</a>
+  </div>
+</nav>
+<section id="contact" class="content-section rounded-lg shadow-md">
+	File price: $100.00 <br>
+	<div class="mt-0 mb-3 text-center alert alert-secondary" role="alert">
+	<p class="mb-0">
+      You are not logged in OR You don't have sufficient funds in your account to cover this file price.<br>You can <a href='/topup_money'>add funds</a>  and start download again or use an alternative payment options below.
+	</p>
+	</div>
+</section>
+</main>
+</body>
+</html>

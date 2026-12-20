@@ -11,6 +11,7 @@
 // The glide itself follows the motion engine: with reduced motion, or at the
 // "off" level, disco steps one colour at a time instead.
 import { applyRainbow, contrastOn, rainbowState, RAINBOW } from './appearance';
+import { raisedCss } from './contrast';
 import { buildLoop, colourAt, type Loop } from './discoLoop';
 
 /** The walk covers one palette colour's worth of loop every 2.4 seconds, so a
@@ -49,6 +50,7 @@ function paint(): void {
     painted[i] = colour;
     root.style.setProperty(`--rb-${i}`, colour);
     root.style.setProperty(`--rb-ink-${i}`, contrastOn(colour));
+    root.style.setProperty(`--rb-raised-${i}`, raisedCss(colour));
   }
 }
 

@@ -28,6 +28,7 @@ const TILES = {
   mos: 'glim-tile-mos',
   zimaos: 'glim-tile-zimaos',
   umbrel: 'glim-tile-umbrel',
+  truenas: 'glim-tile-truenas',
   zip: 'glim-tile-zip',
   github: 'glim-tile-github',
   discord: 'glim-tile-discord',
@@ -189,7 +190,7 @@ export function ReadmeButton({
       {/* A sibling of the buttons, so pressing it starts nothing. onColor, so
           the (i) takes the lit unit's ink through the hint's own colour. */}
       {hint && (
-        <span className="glim-readme-btn-hint text-carbon-textSub">
+        <span className="glim-readme-btn-hint text-stone-textSub">
           <InfoBubble tip={hint} label={hintLabel} onColor />
         </span>
       )}

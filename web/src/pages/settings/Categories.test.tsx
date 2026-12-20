@@ -89,3 +89,21 @@ describe('a category', () => {
     });
   });
 });
+
+describe('two categories', () => {
+  it('count as one name when they differ only in a capital İ, as the server folds them', async () => {
+    await mount([
+      { id: 'indirilenler', name: 'indirilenler' },
+      { id: '', name: 'İndirilenler' },
+    ]);
+    expect(document.body.textContent).toContain('There is already a category with this name.');
+  });
+
+  it('count as one name when one only adds a fraction, which the server reads as a separator', async () => {
+    await mount([
+      { id: 'mix', name: 'Mix' },
+      { id: '', name: 'Mix ½' },
+    ]);
+    expect(document.body.textContent).toContain('There is already a category with this name.');
+  });
+});

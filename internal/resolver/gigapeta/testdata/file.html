@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html>
+<head><title>GigaPeta.com</title></head>
+<body>
+<div id="header">
+	<form id="authdata" method="post" action="/">
+		<input class="text" type="text" name="auth_login" placeholder="login" />
+		<input class="text" type="password" name="auth_passwd" placeholder="password" />
+		<input type="hidden" name="auth_token" value="0123456789abcdef0123456789abcdef" />
+		<input type="submit" value="enter &raquo;" />
+	</form>
+</div>
+<div id="content">
+	<table id="download">
+		<tr>
+			<th class="name"><img src="/img/icons/archive.png" alt="file" />-->Field Recordings &amp; Notes.zip</td>
+		</tr>
+		<tr>
+			<th>Size</th>
+			<td>349.5 MB</td>
+		</tr>
+		<tr>
+			<th>Uploaded</th>
+			<td>02.11.2026</td>
+		</tr>
+	</table>
+	<form method="post" action="/dl/3a8c1f0b2d">
+		<input type="hidden" name="s" value="7" />
+		<img src="/img/captcha.gif" alt="captcha" />
+		<input type="text" name="captcha" />
+		<input type="submit" name="download" value="Download" />
+	</form>
+</div>
+</body>
+</html>

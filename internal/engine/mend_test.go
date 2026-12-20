@@ -195,6 +195,39 @@ func TestMissingRangesComeFromAFreshLink(t *testing.T) {
 	}
 }
 
+// A fresh link bound to a new session comes with that session's headers, and
+// the missing ranges go out with them.
+func TestAFreshLinkIsFetchedWithTheHeadersThatCameWithIt(t *testing.T) {
+	o := newRefusingOrigin(t, 1<<20, -1)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/fresh" && r.Header.Get("Cookie") != "session=new" {
+			w.WriteHeader(http.StatusForbidden)
+			return
+		}
+		o.serve(w, r)
+	}))
+	t.Cleanup(srv.Close)
+	e, u := mendingEngine(t, Job{
+		URL:     srv.URL + "/old",
+		Headers: map[string]string{"Cookie": "session=old"},
+		RelinkHeaders: func(context.Context) (string, map[string]string, error) {
+			return srv.URL + "/fresh", map[string]string{"Cookie": "session=new"}, nil
+		},
+	})
+	file := holedFile(t, o)
+	half := int64(len(o.data) / 2)
+
+	e.startMend("t1", finishedTask(t, len(o.data)), file, []span{{half, int64(len(o.data)) - 1}})
+
+	waitUntil(t, "the task settling", func() bool { _, ok := u.settled(); return ok })
+	if last, _ := u.settled(); last.Status != core.StatusDone {
+		t.Fatalf("the task ended %q: %s", last.Status, last.Err)
+	}
+	if got, _ := os.ReadFile(file); !bytes.Equal(got, o.data) {
+		t.Error("the file is not the one the server has")
+	}
+}
+
 // A 403 that meant too many connections is gone once the others have
 // finished, so the URL the transfer had is asked first.
 func TestMissingRangesComeFromTheSameLinkWhenItAnswersAgain(t *testing.T) {
@@ -233,7 +266,7 @@ func TestMissingRangesTheServerKeepsRefusingFailTheTask(t *testing.T) {
 	if last.Status != core.StatusError {
 		t.Fatalf("the task ended %q, want a failure", last.Status)
 	}
-	if !strings.Contains(last.Err, "0.5 MB never arrived") || !strings.Contains(last.Err, "HTTP 403") {
+	if !strings.Contains(last.Err, "512 kB never arrived") || !strings.Contains(last.Err, "HTTP 403") {
 		t.Errorf("the failure reads %q, want the missing size and the server's answer", last.Err)
 	}
 	if last.File != file {
@@ -259,12 +292,47 @@ func TestAFreshLinkToAnotherFileIsNotSplicedIn(t *testing.T) {
 	if last.Status != core.StatusError {
 		t.Fatalf("the task ended %q, want a failure", last.Status)
 	}
-	if !strings.Contains(last.Err, "not the 1.0 MB this download began with") {
+	if !strings.Contains(last.Err, "not the 1 MB this download began with") {
 		t.Errorf("the failure reads %q, want the size that did not match", last.Err)
 	}
 	got, _ := os.ReadFile(file)
 	if !bytes.Equal(got[half:], make([]byte, len(got)-half)) {
 		t.Error("bytes of the other file were written into the gaps")
+	}
+}
+
+// A link that has expired and answers with a page instead of the file says
+// nothing about the file, so the gap is fetched from a fresh link.
+func TestAPageFromAnExpiredLinkLeavesTheGapToAFreshLink(t *testing.T) {
+	data := make([]byte, 1<<20)
+	_, _ = cryptorand.Read(data)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/expired" {
+			_, _ = w.Write([]byte("<html>This link has expired.</html>"))
+			return
+		}
+		http.ServeContent(w, r, "f.bin", time.Time{}, bytes.NewReader(data))
+	}))
+	t.Cleanup(srv.Close)
+	e, u := mendingEngine(t, Job{URL: srv.URL + "/expired", Relink: func(context.Context) (string, error) {
+		return srv.URL + "/fresh", nil
+	}})
+	half := len(data) / 2
+	file := filepath.Join(t.TempDir(), "f.bin")
+	b := append([]byte(nil), data...)
+	clear(b[:half])
+	if err := os.WriteFile(file, b, 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	e.startMend("t1", finishedTask(t, len(data)), file, []span{{0, int64(half) - 1}})
+
+	waitUntil(t, "the task settling", func() bool { _, ok := u.settled(); return ok })
+	if last, _ := u.settled(); last.Status != core.StatusDone {
+		t.Fatalf("the task ended %q: %s", last.Status, last.Err)
+	}
+	if got, _ := os.ReadFile(file); !bytes.Equal(got, data) {
+		t.Error("the file is not the one the server has")
 	}
 }
 

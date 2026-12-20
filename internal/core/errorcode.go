@@ -75,11 +75,24 @@ const (
 	// folder, from where an archive or a package naming the folders in between
 	// would write into it. Params: "path", that folder. No Reason.
 	CodeHoldsDataFolder ErrorCode = "holdsDataFolder"
+	// CodeConnectionUnusable is a download whose connection is of a kind no
+	// download can go through, such as a SOCKS4 proxy. It is not sent out
+	// directly instead. Params: "connection", the proxy. No Reason.
+	CodeConnectionUnusable ErrorCode = "connectionUnusable"
 	// CodeDebridImport is a download an earlier version imported from a debrid
 	// account, which nothing fetches any more. No Reason.
 	CodeDebridImport ErrorCode = "debridImport"
 	CodeCaptcha      ErrorCode = "captcha"   // ReasonCaptcha
 	CodeCancelled    ErrorCode = "cancelled" // ReasonCancelled
+	// CodeCaptchaPhone is a Cloudflare Turnstile one of KnightLoader's own
+	// clients asked for and nobody answered in time. Only the phone app and
+	// the captcha accounts can answer one. ReasonCaptcha.
+	CodeCaptchaPhone ErrorCode = "captchaPhone"
+	// CodeJDCaptcha is a captcha JDownloader asked for and gave up on. The
+	// headless JDownloader KnightLoader starts passes its captchas on to
+	// nobody, so no person and no captcha account could have answered it.
+	// ReasonCaptcha.
+	CodeJDCaptcha ErrorCode = "jdCaptcha"
 
 	// The causes a backend names itself, one code each, as their Reasons.
 	CodeBotCheck          ErrorCode = "botCheck"

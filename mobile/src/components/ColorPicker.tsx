@@ -197,13 +197,14 @@ export default function ColorPicker({
           stylesheet is built once and cannot follow a theme change. */}
       <Pressable style={[styles.scrim, { backgroundColor: c.scrim }]} onPress={onClose}>
         <Pressable
-          style={[styles.panel, { backgroundColor: c.surface, ...corners.card }]}
+          style={[styles.panel, { backgroundColor: c.overlay, ...corners.card }]}
           onPress={() => {}}
         >
           {/* The pad: saturation left to right, value bottom to top, at the
               hue chosen on the rail below. */}
           <View
             ref={padRef}
+            accessibilityLabel={t('settings.picker.area')}
             style={[styles.pad, { ...corners.control }]}
             // measureInWindow rather than the layout event's own x/y, which
             // are relative to the parent while the gesture reports screen
@@ -239,7 +240,7 @@ export default function ColorPicker({
 
           {/* The hue rail. Tapped rather than dragged: it is 24 wide targets in
               a row, and a tap lands on the one you meant. */}
-          <View style={[styles.rail, { ...corners.control }]}>
+          <View accessibilityLabel={t('settings.picker.hue')} style={[styles.rail, { ...corners.control }]}>
             {Array.from({ length: HUES }, (_, i) => {
               const h = (i * 360) / HUES;
               return (
@@ -261,12 +262,12 @@ export default function ColorPicker({
           <View style={styles.foot}>
             <View style={[styles.preview, { backgroundColor: current, ...corners.pill }]} />
             <TextInput
-              style={[styles.hex, { backgroundColor: c.surface2, color: c.text, ...corners.control }]}
+              style={[styles.hex, { backgroundColor: c.field, boxShadow: c.fieldSink, color: c.text, ...corners.control }]}
               value={current.toUpperCase()}
               autoCapitalize="characters"
               autoCorrect={false}
               maxLength={7}
-              accessibilityLabel="Hex"
+              accessibilityLabel={t('settings.picker.hex')}
               onChangeText={(text) => {
                 const n = normalizeHex(text);
                 if (!n) return;

@@ -88,6 +88,8 @@ var (
 
 func (Resolver) Info() resolver.Info { return resolver.Info{ID: ResolverID, Prio: prio} }
 
+func (Resolver) Domains() []string { return []string{site} }
+
 // LoginHost is the host of the stored Gofile login while there is an account
 // token to send, "" without one. Token reads only the stored logins, so the
 // app may ask while holding its lock.

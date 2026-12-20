@@ -5,6 +5,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -158,6 +159,25 @@ func TestNothingListeningIsToldApartFromEverythingElse(t *testing.T) {
 	}
 	if res.Code != CodeRefused {
 		t.Errorf("code = %q (%s), want %q", res.Code, res.Error, CodeRefused)
+	}
+}
+
+func TestAFailedCallDoesNotQuoteATokenInTheAddress(t *testing.T) {
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	addr := l.Addr().String()
+	if err := l.Close(); err != nil {
+		t.Fatal(err)
+	}
+	h := hookAt("http://"+addr+"/library/sections/all/refresh?X-Plex-Token=PLEXSECRET", MethodGet)
+	res := Call(context.Background(), NewClient(), h, "")
+	if res.OK || res.Error == "" {
+		t.Fatalf("a call to a closed port came back as %+v", res)
+	}
+	if strings.Contains(res.problem(), "PLEXSECRET") {
+		t.Errorf("the problem quotes the token: %s", res.problem())
 	}
 }
 

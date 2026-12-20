@@ -61,6 +61,16 @@ const (
 	FortressRemovedHereAccount = "fortress-removed-here"
 )
 
+// PairingAccounts are the services above: what the pairing keeps in the
+// credential store, beside the accounts somebody entered.
+var PairingAccounts = []string{
+	SeedAccount, RelayKeyAccount, MemberAccount, GroupAccount,
+	SeedPreviousAccount, SeedChangedAccount, GroupPreviousAccount,
+	FortressAccount, FortressPreviousAccount, FortressPreviousSinceAccount,
+	FortressGroupAccount, FortressPairingAccount,
+	FortressRemovedAccount, FortressRemovedHereAccount,
+}
+
 // LAN is where KnightLoader instances announce themselves on their network,
 // and the port a sweep tries on every neighbour.
 var LAN = lan.Config{

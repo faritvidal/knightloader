@@ -4,6 +4,8 @@ import { useT } from '../i18n/I18nContext';
 import { LANGUAGES, flagEmoji } from '../i18n/catalogue';
 import { getLanguageOverride } from '../storage/languagePreference';
 import { useAppearance } from '../theme/AppearanceContext';
+import { useScreenTop } from '../theme/layout';
+import { selection } from '../theme/light';
 import { TYPE } from '../theme/tokens';
 import { Text } from '../components/Text';
 import { CardButton } from '../components/glim';
@@ -12,7 +14,9 @@ import { Arrive, MovingList } from '../components/Moving';
 
 export default function LanguagePickerScreen({ onBack }: { onBack: () => void }) {
   const { t, lang, setLanguage } = useT();
-  const { c, accentInk, corners } = useAppearance();
+  const { c, accent, light, corners } = useAppearance();
+  const top = useScreenTop();
+  const pick = selection(accent, light);
   const [override, setOverride] = useState<string | null>(null);
 
   useEffect(() => {
@@ -25,7 +29,7 @@ export default function LanguagePickerScreen({ onBack }: { onBack: () => void })
   // selecting that row says it outright.
   const rows = LANGUAGES.map((l) => ({ code: l.code, label: l.label, flag: flagEmoji(l.flag) }));
 
-  const pick = (code: string | null) => {
+  const choose = (code: string | null) => {
     setLanguage(code);
     onBack();
   };
@@ -34,7 +38,7 @@ export default function LanguagePickerScreen({ onBack }: { onBack: () => void })
     <View style={[styles.container, { backgroundColor: c.bg }]}>
       {/* The settings page's own top bar, so the way back sits where it sat
           one step before. */}
-      <View style={styles.topBar}>
+      <View style={[styles.topBar, { paddingTop: top }]}>
         <IconBadge icon={<Back color={c.textSub} />} onPress={onBack} accessibilityLabel={t('settings.back')} />
         <Text style={[styles.title, { color: c.text }]}>{t('settings.language')}</Text>
       </View>
@@ -54,16 +58,19 @@ export default function LanguagePickerScreen({ onBack }: { onBack: () => void })
               <CardButton
                 style={[
                   styles.row,
-                  // The chosen row is a deeper fill with accent ink rather than
-                  // an outline: this language separates by shade, and a ring
-                  // here would be the one drawn border on the screen.
-                  { backgroundColor: isSelected ? c.surface2 : c.surface, ...corners.card },
+                  // The chosen row is filled with the accent rather than
+                  // outlined: a ring here would be the one drawn line on the
+                  // screen.
+                  corners.card,
+                  isSelected ? pick.fill : { backgroundColor: c.surface },
                 ]}
-                onPress={() => pick(item.code)}
+                onPress={() => choose(item.code)}
               >
                 <Text style={styles.flag}>{item.flag}</Text>
-                <Text style={[styles.rowLabel, { color: c.text }]}>{item.label}</Text>
-                {isSelected && <Check color={accentInk} size={18} />}
+                <Text style={[styles.rowLabel, isSelected && styles.chosenLabel, { color: isSelected ? pick.ink : c.text }]}>
+                  {item.label}
+                </Text>
+                {isSelected && <Check color={pick.ink} size={18} />}
               </CardButton>
             </Arrive>
           );
@@ -77,7 +84,7 @@ export default function LanguagePickerScreen({ onBack }: { onBack: () => void })
 // baked in here: a stylesheet is built once and cannot follow a theme change.
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  topBar: { paddingHorizontal: 16, paddingTop: 56, paddingBottom: 16, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  topBar: { paddingHorizontal: 16, paddingBottom: 16, flexDirection: 'row', alignItems: 'center', gap: 12 },
   title: { fontSize: TYPE.status, fontWeight: '600' },
   list: { paddingHorizontal: 16, paddingBottom: 32 },
   row: {
@@ -94,4 +101,5 @@ const styles = StyleSheet.create({
   // is why it stays a number while the heading beside it does not.
   flag: { fontSize: 20, width: 30 },
   rowLabel: { fontSize: TYPE.body, flex: 1 },
+  chosenLabel: { fontWeight: '600' },
 });

@@ -18,6 +18,8 @@
 // the library would pass on empty, so the plugin puts the file's text there.
 // A file that gives no text, empty or not readable, gets a marker instead, and
 // the share screen says what happened rather than the app dropping it.
+// A shared Filecrypt or Keeplinks page is opened by the instance in the
+// background, so the screen says so rather than that nothing was added.
 // That part runs the plugin over the MainActivity.kt prebuild starts from.
 //
 // The check compiles both screens with the Babel that Expo already installs
@@ -82,6 +84,8 @@ const element = (type, props) => ({ type, props });
 let connections = [];
 let sent = [];
 let sendFails = null;
+// What the instance answers a shared text with.
+let shared = { tasks: [{ id: 't1' }], opening: [] };
 // What the instance says a link offers: null for a link it does not give
 // yt-dlp, as GET /api/ytdlp/link answers one with a 400.
 let menus = null;
@@ -107,7 +111,7 @@ const modules = {
     addSharedText: async (conn, text, title) => {
       sent.push({ conn: conn.id, text, title });
       if (sendFails) throw sendFails;
-      return [{ id: 't1' }];
+      return shared;
     },
     // client.ts's errorText for an error with no code the app words itself.
     errorText: (_t, e) => (e instanceof Error ? e.message : String(e)),
@@ -133,7 +137,8 @@ const modules = {
   '../components/VideoChoice': { VideoChoice: 'VideoChoice', VideoPicker: 'VideoPicker' },
   '../storage/connections': { listConnections: async () => connections },
   '../watch/watch': { startWatch: async () => {} },
-  '../theme/AppearanceContext': { useAppearance: () => ({ c: {}, corners: { card: {} } }) },
+  '../theme/AppearanceContext': { useAppearance: () => ({ c: {}, card: {}, corners: { card: {} } }) },
+  '../theme/layout': { useScreenTop: () => 56 },
   '../theme/tokens': { TYPE: {} },
   '../i18n/I18nContext': { useT: () => ({ t }) },
   '../components/glim': {
@@ -146,6 +151,7 @@ const modules = {
   },
   '../components/TaskEdit': {},
   '../components/AddFileSection': { AddFileSection: 'AddFileSection' },
+  '../components/IndexerSearchSection': { IndexerSearchSection: 'IndexerSearchSection' },
   '../components/IconBadge': { Connect: 'Connect', Cross: 'Cross', Plus: 'Plus' },
   '../components/InfoTip': { InfoTip: 'InfoTip' },
   '../components/Moving': { Arrive: 'Arrive' },
@@ -271,6 +277,17 @@ const office = { id: 'office', name: 'Office', transport: 'relay' };
 
 {
   sendFails = null;
+  shared = { tasks: [], opening: ['https://www.keeplinks.org/p16/abc'] };
+  const s = await open([home]);
+  (await s.settle()).presses.find((p) => p.type === 'CardButton')?.props.onPress();
+  const said = (await s.settle()).words.join(' ');
+  shared = { tasks: [{ id: 't1' }], opening: [] };
+  if (said.includes(t('share.none'))) fail(`a shared protected page says "${said}" although the instance is opening it`);
+  if (!said.includes(t('share.opening', { name: 'Home' }))) fail(`a shared protected page says "${said}" instead of that the instance is opening it`);
+}
+
+{
+  sendFails = null;
   const s = await open([home], () => ShareScreen({ text: UNREADABLE_FILE, onOpen() {}, onConnect() {}, onClose() {} }));
   const shown = await s.settle();
   const said = shown.words.join(' ');
@@ -392,5 +409,5 @@ if (problems.length) {
 console.log(
   'ok: a share waits for a tap on an instance, also with one paired, a failed share keeps its reason, ' +
     'a title sent as the subject names the package, a shared text file arrives as its text, ' +
-    'a shared file with no text says so, and a video is offered its formats before it goes in',
+    'a shared file with no text says so, a shared protected page says the instance is opening it, and a video is offered its formats before it goes in',
 );

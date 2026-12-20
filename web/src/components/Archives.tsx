@@ -12,6 +12,8 @@ import {
 } from '../lib/api';
 import { useT } from '../lib/i18n';
 import { useToast } from '../lib/toast';
+import { message } from '../lib/intake';
+import { taskRefusal } from '../lib/taskRefusal';
 import { type MenuGroup } from './ContextMenu';
 import { IconArchive, IconPlay, IconStop } from '../lib/icons';
 
@@ -29,9 +31,15 @@ export function useExtractJobs(instance: string, unpacking: boolean): ExtractJob
   useEffect(() => {
     setJobs([]);
     if (instance) return;
-    const load = () => fetchExtractJobs().then(setJobs).catch(() => setJobs([]));
+    // A load still out when a peer is picked must not fill the peer's list.
+    let live = true;
+    const load = () =>
+      fetchExtractJobs().then(
+        (j) => live && setJobs(j),
+        () => live && setJobs([]),
+      );
     void load();
-    return connectWS(
+    const close = connectWS(
       (type, data) => {
         // The server greets every connection with a snapshot, a reconnect
         // included. Loading the jobs again then catches up on one that ended
@@ -53,16 +61,27 @@ export function useExtractJobs(instance: string, unpacking: boolean): ExtractJob
       },
       ['extract'],
     );
+    return () => {
+      live = false;
+      close();
+    };
   }, [instance]);
   // Every read of a peer's jobs goes through the forward to the peer, so it
   // is asked while an archive of it unpacks, and once more when that ends.
   useEffect(() => {
     if (!instance) return;
-    const load = () => fetchExtractJobs(apiBase(instance)).then(setJobs).catch(() => setJobs([]));
+    let live = true;
+    const load = () =>
+      fetchExtractJobs(apiBase(instance)).then(
+        (j) => live && setJobs(j),
+        () => live && setJobs([]),
+      );
     void load();
-    if (!unpacking) return;
-    const iv = setInterval(() => void load(), 2000);
-    return () => clearInterval(iv);
+    const iv = unpacking ? setInterval(() => void load(), 2000) : undefined;
+    return () => {
+      live = false;
+      clearInterval(iv);
+    };
   }, [instance, unpacking]);
   return jobs;
 }
@@ -101,6 +120,7 @@ export function useArchiveMenu({
 }): MenuGroup[] {
   const { t } = useT();
   const { toast } = useToast();
+  const failed = (e: unknown) => taskRefusal(e, t) ?? t('list.failed', { error: message(e) });
 
   const ids = new Set(chosen.map((x) => x.id));
   const running = jobs.filter((j) => live(j) && partsOf(j).some((id) => ids.has(id)));
@@ -115,13 +135,13 @@ export function useArchiveMenu({
     items.push({
       id: 'unpack',
       label: t('archive.unpackNow'),
-      detail: finished.length > 1 ? String(finished.length) : undefined,
+      count: finished.length > 1 ? finished.length : undefined,
       icon: <IconPlay />,
       onSelect: () => {
         void startExtraction(
           finished.map((x) => x.id),
           base,
-        ).catch((e: unknown) => toast(String(e instanceof Error ? e.message : e), 'fail', 'extraction-failed'));
+        ).catch((e: unknown) => toast(failed(e), 'fail', 'extraction-failed'));
       },
     });
   }
@@ -132,9 +152,7 @@ export function useArchiveMenu({
       icon: <IconStop />,
       onSelect: () => {
         for (const j of running) {
-          void abortExtraction(j.id, base).catch((e: unknown) =>
-            toast(String(e instanceof Error ? e.message : e), 'fail', 'extraction-failed'),
-          );
+          void abortExtraction(j.id, base).catch((e: unknown) => toast(failed(e), 'fail', 'extraction-failed'));
         }
       },
     });

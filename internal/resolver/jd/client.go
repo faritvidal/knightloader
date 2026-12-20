@@ -210,6 +210,8 @@ type DownloadLink struct {
 	// Running is whether JD is transferring the link right now. JD leaves
 	// the field out when it is false.
 	Running bool `json:"running"`
+	// Skipped is a link JD has set aside until somebody starts it again.
+	Skipped bool `json:"skipped"`
 }
 
 // done reports whether JD has finished the link.
@@ -227,6 +229,7 @@ func (c *Client) QueryDownloads(packageUUID int64) ([]DownloadLink, error) {
 		"finished":     true,
 		"name":         true,
 		"running":      true,
+		"skipped":      true,
 		"packageUUIDs": []int64{packageUUID},
 	})
 	if err != nil {
@@ -328,7 +331,7 @@ func (c *Client) AddContainerLinks(url, packageName string) (int64, error) {
 }
 
 // AddPlainLinks stages plain links under one marker package without starting
-// them, for Backend.CheckLinks. Like AddContainerLinks it pins the name
+// them, for Backend.InspectLinks. Like AddContainerLinks it pins the name
 // against the user's packagizer rules and returns the job id as a second
 // anchor.
 func (c *Client) AddPlainLinks(links, packageName string) (int64, error) {
@@ -512,6 +515,18 @@ func (c *Client) RemoveLinks(linkIDs, packageIDs []int64) error {
 		packageIDs = []int64{}
 	}
 	_, err := c.call("/downloadsV2/removeLinks", linkIDs, packageIDs)
+	return err
+}
+
+// RenameLink gives a link in the download list the file name it writes.
+func (c *Client) RenameLink(linkID int64, name string) error {
+	_, err := c.call("/downloadsV2/renameLink", linkID, name)
+	return err
+}
+
+// ResetLinks starts links in the download list over, as if never tried.
+func (c *Client) ResetLinks(linkIDs []int64) error {
+	_, err := c.call("/downloadsV2/resetLinks", linkIDs, []int64{})
 	return err
 }
 

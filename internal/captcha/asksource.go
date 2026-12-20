@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"errors"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -55,6 +56,13 @@ func IsAsked(id string) bool { return strings.HasPrefix(id, askIDPrefix) }
 // ErrSkipped when the captcha is skipped, ErrUnanswered when its time runs
 // out, and ctx's error when the download that asked stops.
 func (s *AskSource) Ask(ctx context.Context, c Challenge) (string, error) {
+	a := s.open(c)
+	defer s.close(a)
+	return s.wait(ctx, a)
+}
+
+// open lists c under a fresh id until close.
+func (s *AskSource) open(c Challenge) *ask {
 	c.ID = askIDPrefix + rand.Text()
 	c.Source = SourceAsk
 	c.ExpiresAt = s.now().Add(s.TTL)
@@ -63,14 +71,11 @@ func (s *AskSource) Ask(ctx context.Context, c Challenge) (string, error) {
 	s.pending[c.ID] = a
 	s.mu.Unlock()
 	s.changed()
-	defer func() {
-		s.mu.Lock()
-		delete(s.pending, c.ID)
-		s.mu.Unlock()
-		s.changed()
-	}()
+	return a
+}
 
-	t := time.NewTimer(s.TTL)
+func (s *AskSource) wait(ctx context.Context, a *ask) (string, error) {
+	t := time.NewTimer(a.c.ExpiresAt.Sub(s.now()))
 	defer t.Stop()
 	select {
 	case text := <-a.answer:
@@ -82,6 +87,29 @@ func (s *AskSource) Ask(ctx context.Context, c Challenge) (string, error) {
 	case <-ctx.Done():
 		return "", ctx.Err()
 	}
+}
+
+func (s *AskSource) close(a *ask) {
+	s.mu.Lock()
+	delete(s.pending, a.c.ID)
+	s.mu.Unlock()
+	s.changed()
+}
+
+// waiting reports whether a still waits for its answer.
+func (s *AskSource) waiting(a *ask) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.pending[a.c.ID] == a
+}
+
+// report puts r on a for the prompts to show.
+func (s *AskSource) report(a *ask, r SolverReport) {
+	r.Refusals = slices.Clone(r.Refusals)
+	s.mu.Lock()
+	a.c.Solver = &r
+	s.mu.Unlock()
+	s.changed()
 }
 
 // List returns every captcha still waiting for its answer.

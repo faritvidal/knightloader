@@ -46,3 +46,51 @@ func TestAShapeNoPickerOffersFallsBackToSoft(t *testing.T) {
 		}
 	}
 }
+
+func TestAStoredLightGlyphStyleAndLayoutAreKept(t *testing.T) {
+	for _, light := range []string{LightOff, LightEdge, LightGlow, LightStone} {
+		if got := loadFrom(t, `{"light":"`+light+`"}`).Light; got != light {
+			t.Errorf("a stored light %q loads as %q", light, got)
+		}
+	}
+	for _, glyphs := range []string{GlyphsFilled, GlyphsLine} {
+		if got := loadFrom(t, `{"glyphs":"`+glyphs+`"}`).Glyphs; got != glyphs {
+			t.Errorf("stored glyphs %q load as %q", glyphs, got)
+		}
+	}
+	for _, layout := range []string{LayoutCards, LayoutFlat} {
+		if got := loadFrom(t, `{"layout":"`+layout+`"}`).Layout; got != layout {
+			t.Errorf("a stored layout %q loads as %q", layout, got)
+		}
+	}
+}
+
+func TestAnUnknownOrMissingLookFallsBackToGlimStonesDefaults(t *testing.T) {
+	for _, doc := range []string{`{}`, `{"light":"","glyphs":"","layout":""}`, `{"light":"neon","glyphs":"outline","layout":"grid"}`} {
+		s := loadFrom(t, doc)
+		if s.Light != LightEdge || s.Glyphs != GlyphsFilled || s.Layout != LayoutCards {
+			t.Errorf("%s loads as light %q, glyphs %q, layout %q, want edge, filled, cards", doc, s.Light, s.Glyphs, s.Layout)
+		}
+	}
+}
+
+func TestAStoredGroundToneAndStrengthAreKept(t *testing.T) {
+	s := loadFrom(t, `{"tone":"#3DDBD9","toneStrength":"strong"}`)
+	if s.Tone != "#3DDBD9" || s.ToneStrength != ToneStrong {
+		t.Errorf("loads as tone %q, strength %q, want #3DDBD9, strong", s.Tone, s.ToneStrength)
+	}
+	for _, strength := range []string{ToneNeutral, ToneSoft, ToneStrong} {
+		if got := loadFrom(t, `{"toneStrength":"`+strength+`"}`).ToneStrength; got != strength {
+			t.Errorf("a stored strength %q loads as %q", strength, got)
+		}
+	}
+}
+
+func TestAGroundToneThatIsNoColourFollowsTheAccentAtSoft(t *testing.T) {
+	for _, doc := range []string{`{}`, `{"tone":"","toneStrength":""}`, `{"tone":"red;}","toneStrength":"loud"}`} {
+		s := loadFrom(t, doc)
+		if s.Tone != "" || s.ToneStrength != ToneSoft {
+			t.Errorf("%s loads as tone %q, strength %q, want none, soft", doc, s.Tone, s.ToneStrength)
+		}
+	}
+}

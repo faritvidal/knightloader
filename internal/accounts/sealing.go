@@ -24,10 +24,12 @@ func OpenWithKey(dir string, key *appkey.Key) (*Store, error) {
 		data:    map[string]string{},
 		appKey:  key,
 	}
-	if err := s.loadKey(); err != nil {
+	// The credentials are read first, so loadKey knows whether a missing key
+	// is a fresh install or a copy that left the key behind.
+	if err := s.load(); err != nil {
 		return nil, err
 	}
-	if err := s.load(); err != nil {
+	if err := s.loadKey(); err != nil {
 		return nil, err
 	}
 	return s, nil

@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { PickerSearch, brandMatches } from '../../../components/BrandPicker';
-import { PickerGroups, TileMarkView, catalogBrands, narrowGroups } from '../../../components/CatalogTiles';
+import { PickerGroups, TileMarkView, catalogBrands } from '../../../components/CatalogTiles';
 import {
   Button,
   Card,
@@ -181,14 +180,12 @@ export function McpCard() {
         </SectionTitle>
         {failed && <p className="text-sm text-statusWarn">{t('settings.access.mcp.loadFailed')}</p>}
         {clients.length === 0 ? (
-          <EmptyState
+          <EmptyState art="plug"
             nested
-            icon={<IconLink width={26} height={26} />}
             title={t('settings.access.mcp.empty')}
-            hint={t('settings.access.mcp.emptyHint')}
           />
         ) : (
-          <div className="flex flex-col divide-y divide-carbon-border/40">
+          <div className="flex flex-col divide-y divide-stone-border/40">
             {clients.map((row) => {
               const client = clientById(row.kind);
               return (
@@ -200,8 +197,8 @@ export function McpCard() {
                     <ClientMark client={client} />
                   </span>
                   <div className="min-w-[10rem] flex-1">
-                    <div className="truncate text-sm text-carbon-text">{nameOf(client)}</div>
-                    <div className="text-meta text-carbon-textMuted">
+                    <div className="truncate text-sm text-stone-text">{nameOf(client)}</div>
+                    <div className="text-meta text-stone-textMuted">
                       {row.tokenGone ? '' : `${row.tokenName} · `}
                       {row.lastCall
                         ? t('settings.access.mcp.lastCall', { when: fmtDate(row.lastCall) })
@@ -272,7 +269,7 @@ export function McpCard() {
           }
         >
           <div className="flex flex-col gap-4">
-            <p className="text-sm text-carbon-textSub">
+            <p className="text-sm text-stone-textSub">
               {t(
                 snippetFor(reopened, reopenedInput).includes(TOKEN_PLACEHOLDER)
                   ? 'settings.access.mcp.configHint'
@@ -311,7 +308,7 @@ export function McpCard() {
             </>
           }
         >
-          <p className="text-sm text-carbon-text">
+          <p className="text-sm text-stone-text">
             {t('settings.access.mcp.removeConfirm', { name: nameOf(clientById(removing.kind)) })}
           </p>
         </Modal>
@@ -339,7 +336,6 @@ function AddClientWindow({
 }) {
   const { t } = useT();
   const { toast } = useToast();
-  const [query, setQuery] = useState('');
   const [picked, setPicked] = useState<McpClient | null>(null);
   const [last, setLast] = useState<string>();
   const [name, setName] = useState('');
@@ -369,7 +365,9 @@ function AddClientWindow({
       onCreated(res.client);
     } catch (e) {
       // The window stays open with the typed name; the reason goes to the toast.
-      toast(t('settings.access.tokens.createFailed', { error: String(e).replace(/^Error:\s*/, '') }), 'fail');
+      const reason =
+        e instanceof Error && e.message === 'signInAgain' ? t('signin.errors.signInAgain') : String(e).replace(/^Error:\s*/, '');
+      toast(t('settings.access.tokens.createFailed', { error: reason }), 'fail');
       setShake((n) => n + 1);
     } finally {
       inFlight.current = false;
@@ -377,24 +375,21 @@ function AddClientWindow({
     }
   }
 
-  const groups = narrowGroups(
-    catalogBrands(
-      MCP_PROVIDERS,
-      {
-        ids: [...LOCAL_CLIENTS, ...CLOUD_CLIENTS, OTHER_CLIENT].map((c) => c.id as McpProviderId),
-        // The web chats call from their own servers, so only they need the internet.
-        titles: Object.fromEntries(
-          MCP_PROVIDERS.groups.map((g) => [
-            g,
-            g === 'web' ? { title: t(GROUP_TITLE[g]), hint: t('settings.access.mcp.cloudHint') } : t(GROUP_TITLE[g]),
-          ]),
-        ) as Record<McpGroup, string | { title: string; hint: string }>,
-        glyph: () => <IconLink width={18} height={18} />,
-        lang: pageLang(),
-        own: (e) => (e.id === 'other' ? { label: t('settings.access.mcp.other') } : undefined),
-      },
-    ),
-    (b) => brandMatches(b, query),
+  const groups = catalogBrands(
+    MCP_PROVIDERS,
+    {
+      ids: [...LOCAL_CLIENTS, ...CLOUD_CLIENTS, OTHER_CLIENT].map((c) => c.id as McpProviderId),
+      // The web chats call from their own servers, so only they need the internet.
+      titles: Object.fromEntries(
+        MCP_PROVIDERS.groups.map((g) => [
+          g,
+          g === 'web' ? { title: t(GROUP_TITLE[g]), hint: t('settings.access.mcp.cloudHint') } : t(GROUP_TITLE[g]),
+        ]),
+      ) as Record<McpGroup, string | { title: string; hint: string }>,
+      glyph: () => <IconLink width={18} height={18} />,
+      lang: pageLang(),
+      own: (e) => (e.id === 'other' ? { label: t('settings.access.mcp.other') } : undefined),
+    },
   );
 
   let title = t('settings.access.mcp.add');
@@ -416,10 +411,7 @@ function AddClientWindow({
           labelled
           icon={<IconBack className="rtl:-scale-x-100" />}
           title={t('onboarding.back')}
-          onClick={() => {
-            setPicked(null);
-            setQuery('');
-          }}
+          onClick={() => setPicked(null)}
           disabled={creating}
         />
         <span className="flex-1" />
@@ -449,17 +441,15 @@ function AddClientWindow({
       hue={HUE}
       wide
       height="capped"
-      holdHeight={!picked && query !== ''}
       closeOnBackdrop={!picked}
-      right={!picked && <PickerSearch value={query} onChange={setQuery} placeholder={t('settings.access.mcp.search')} />}
       onClose={() => (creating ? undefined : onClose())}
       footer={footer}
     >
-      {!picked && <PickerGroups groups={groups} none={t('settings.access.mcp.noMatch')} selected={last} onPick={pick} />}
+      {!picked && <PickerGroups groups={groups} selected={last} onPick={pick} />}
 
       {picked && !made && (
         <div className="flex flex-col gap-4">
-          {picked.note && <p className="text-sm text-carbon-textSub">{t(picked.note)}</p>}
+          {picked.note && <p className="text-sm text-stone-textSub">{t(picked.note)}</p>}
           <SettingRow control="long" label={t('settings.access.tokens.name')} hint={t('settings.access.mcp.nameHint')}>
             <TextInput
               autoFocus
@@ -503,13 +493,13 @@ function TokenField({ secret }: { secret: string }) {
   const [copies, setCopies] = useState(0);
   return (
     <div className="flex flex-col gap-1.5">
-      <span className="flex items-center gap-1.5 text-sm text-carbon-text">
+      <span className="flex items-center gap-1.5 text-sm text-stone-text">
         {t('settings.access.mcp.tokenLabel')}
         <InfoBubble tip={t('settings.access.mcp.tokenHint')} />
       </span>
       <div className="flex items-center gap-2">
-        <div className="min-w-0 flex-1 rounded-[var(--radius-control)] bg-carbon-surface2 px-3 py-2">
-          <code className="glim-num block overflow-x-auto whitespace-nowrap text-xs text-carbon-text" dir="ltr">
+        <div className="min-w-0 flex-1 rounded-[var(--radius-control)] bg-stone-surface2 px-3 py-2">
+          <code className="glim-num block overflow-x-auto whitespace-nowrap text-xs text-stone-text" dir="ltr">
             {secret}
           </code>
         </div>
@@ -568,32 +558,32 @@ function ClientSetup({ client, input }: { client: McpClient; input: McpSnippetIn
           />
         }
       />
-      <p className="text-sm text-carbon-textSub">
+      <p className="text-sm text-stone-textSub">
         {intro}
         {client.node && ` ${t('settings.access.mcp.setupNeedsNode', { app })}`}
       </p>
       <pre
         dir="ltr"
-        className="overflow-x-auto whitespace-pre-wrap rounded-[var(--radius-control)] bg-carbon-surface2 px-3 py-2 text-start font-mono text-xs leading-relaxed text-carbon-text [overflow-wrap:anywhere]"
+        className="overflow-x-auto whitespace-pre-wrap rounded-[var(--radius-control)] bg-stone-surface2 px-3 py-2 text-start font-mono text-xs leading-relaxed text-stone-text [overflow-wrap:anywhere]"
       >
         <code>{snippet}</code>
       </pre>
       {setup.kind === 'file' && (
         <div className="flex flex-col gap-1 pt-1">
-          <span className="text-xs text-carbon-textSub">{t('settings.access.mcp.where')}</span>
+          <span className="text-xs text-stone-textSub">{t('settings.access.mcp.where')}</span>
           <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-xs">
             {OS_PATHS.filter(([os]) => setup.paths[os]).map(([os, label]) => (
               <div key={os} className="contents">
-                <dt className="text-carbon-textMuted">{label}</dt>
-                <dd dir="ltr" className="min-w-0 break-all text-start font-mono text-carbon-text">
+                <dt className="text-stone-textMuted">{label}</dt>
+                <dd dir="ltr" className="min-w-0 break-all text-start font-mono text-stone-text">
                   {setup.paths[os]}
                 </dd>
               </div>
             ))}
           </dl>
-          {setup.ui && <p className="text-sm text-carbon-textSub">{t('settings.access.mcp.setupFileUi', { app, ui: setup.ui })}</p>}
+          {setup.ui && <p className="text-sm text-stone-textSub">{t('settings.access.mcp.setupFileUi', { app, ui: setup.ui })}</p>}
           {setup.paste && (
-            <p className="text-sm text-carbon-textSub">{t('settings.access.mcp.setupPaste', { app, ui: setup.paste })}</p>
+            <p className="text-sm text-stone-textSub">{t('settings.access.mcp.setupPaste', { app, ui: setup.paste })}</p>
           )}
         </div>
       )}
@@ -639,7 +629,7 @@ function TokenLine({ client, app }: { client: McpClient; app: string }) {
       line = t('settings.access.mcp.tokenOther');
   }
   return (
-    <p className="pt-1 text-sm text-carbon-textSub">
+    <p className="pt-1 text-sm text-stone-textSub">
       {line}
       {tip && (
         <span className="ms-1 inline-flex align-[-0.125rem]">
@@ -666,11 +656,11 @@ function FirstCall({ client, row }: { client: McpClient; row: McpClientRow | und
     );
   }
   return (
-    <p role="status" className="flex items-start gap-2 text-sm text-carbon-text">
+    <p role="status" className="flex items-start gap-2 text-sm text-stone-text">
       <span className="mt-1.5 inline-block h-2 w-2 shrink-0 rounded-full bg-accent" />
       <span>
         <strong className="font-semibold">{t('settings.access.mcp.waiting')}</strong>{' '}
-        <span className="text-carbon-textSub">{t('settings.access.mcp.waitingHint', { app })}</span>
+        <span className="text-stone-textSub">{t('settings.access.mcp.waitingHint', { app })}</span>
       </span>
     </p>
   );

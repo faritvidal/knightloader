@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react';
 import logoUrl from '../../assets/logo.svg';
 import { useT } from '../../lib/i18n';
-import { IconGlobe } from '../../lib/icons';
-import { FILL, GROUND, HUE, LABEL, QUIET, SURFACE, TRAVEL, keyed, trip, useStage } from './scene';
+import { ART, Kit, Lit, Part, Pop } from './art';
+import { HUE, SURFACE, TRAVEL, keyed, trip, useStage } from './scene';
 import { Answer, Hop, Traveller, litFrom, loopOf } from './station';
 
 // The line of the picture: this app on the left, the router in the middle,
@@ -12,6 +12,11 @@ const APP = 40;
 const ROUTER = 180;
 const NET = 318;
 const LOOP = 7.6;
+// The router is drawn this wide; its lights stand where the kit's router has them.
+const BOX = 78;
+const SCALE = BOX / 260;
+const LIGHTS = [56, 88, 120].map((x) => ROUTER - BOX / 2 + x * SCALE);
+const LIGHT_Y = Y - 4 - (170 * SCALE) / 2 + 110 * SCALE;
 
 /** A walk between two figures that sets off `leaves` seconds into the loop and fills the rest of it. */
 function leg(from: number, to: number, leaves: number) {
@@ -60,49 +65,56 @@ export function ReconnectScene({
       aria-label={off ? t('settings.reconnect.offState') : t('picture.reconnect.alt')}
       data-state={off ? 'off' : 'on'}
       data-new="reconnect-scene"
-      className="mx-auto block w-full max-w-[30rem] overflow-visible"
+      className={`${ART} mx-auto block w-full max-w-[30rem] overflow-visible`}
     >
-      <path d={`M${APP + 24} ${Y}H${ROUTER - 36}`} stroke={QUIET} strokeOpacity=".6" strokeWidth="2" strokeLinecap="round" strokeDasharray="2 7" />
-      <path d={`M${ROUTER + 36} ${Y}H${NET - 26}`} stroke={QUIET} strokeOpacity=".6" strokeWidth="2" strokeLinecap="round" strokeDasharray="2 7" />
-      {!off && (
-        <path d={`M${ROUTER + 36} ${Y}H${NET - 26}`} stroke={HUE} strokeWidth="2.5" strokeLinecap="round">
-          {!still && <animate attributeName="opacity" {...online} {...loop.smil} />}
-        </path>
-      )}
+      <Part name="ways">
+        <path d={`M${APP + 24} ${Y}H${ROUTER - 42}M${ROUTER + 42} ${Y}H${NET - 30}`} className="kl-art-track" />
+        {!off && (
+          <path d={`M${ROUTER + 42} ${Y}H${NET - 30}`} stroke={HUE} strokeWidth="2.5" strokeLinecap="round">
+            {!still && <animate attributeName="opacity" {...online} {...loop.smil} />}
+          </path>
+        )}
+      </Part>
 
       {/* The app's own mark stands for the app. */}
-      <image href={logoUrl} x={APP - 17} y={Y - 27} width="34" height="54" opacity={off ? 0.45 : undefined} />
+      <Part name="app" layer={1}>
+        <image href={logoUrl} x={APP - 17} y={Y - 27} width="34" height="54" opacity={off ? 0.45 : undefined} />
+      </Part>
 
-      <g transform={`translate(${ROUTER} ${Y})`}>
-        {!still && <Answer radius={30} at={asked} loop={loop} />}
-        {!still && <Answer radius={30} at={back} loop={loop} />}
-        <g>
-          {!still && <Hop at={asked} loop={loop} />}
-          <path d="M-20 -18v-14M20 -18v-14" stroke={QUIET} strokeWidth="2.5" strokeLinecap="round" />
-          <rect x="-32" y="-18" width="64" height="36" rx="10" fill={GROUND} />
-          {[-16, -6, 4].map((x) => (
-            <circle key={x} cx={x} cy="0" r="2.6" fill={QUIET} />
-          ))}
-          {!off && (
+      <Part name="router" layer={2}>
+        <Pop x={ROUTER} y={Y}>
+          <g>
+            {!still && <Answer radius={34} at={asked} loop={loop} />}
+            {!still && <Answer radius={34} at={back} loop={loop} />}
             <g>
-              {!still && <animate attributeName="opacity" {...online} {...loop.smil} />}
-              {[-16, -6, 4].map((x) => (
-                <circle key={x} cx={x} cy="0" r="2.6" fill={HUE} />
-              ))}
+              {!still && <Hop at={asked} loop={loop} />}
+              <g transform={`translate(${-ROUTER} ${-Y})`}>
+                <Kit name="router" only={['router-body']} x={ROUTER} y={Y - 4} width={BOX} />
+                {LIGHTS.map((x) => (
+                  <circle key={x} cx={x} cy={LIGHT_Y} r="2.7" className="glim-art-fill-stone-shade" />
+                ))}
+                {!off && (
+                  <g>
+                    {!still && <animate attributeName="opacity" {...online} {...loop.smil} />}
+                    {LIGHTS.map((x) => (
+                      <Lit key={x} tone="ok" shape={{ cx: x, cy: LIGHT_Y, r: 2.7 }} />
+                    ))}
+                  </g>
+                )}
+              </g>
             </g>
-          )}
-        </g>
-      </g>
+          </g>
+        </Pop>
+      </Part>
       <Caption x={ROUTER}>{t('picture.reconnect.router')}</Caption>
 
-      <circle cx={NET} cy={Y} r="24" fill={GROUND} />
-      <g color={LABEL}>
-        <IconGlobe x={NET - 15} y={Y - 15} width={30} height={30} />
-      </g>
+      <Part name="internet" layer={3}>
+        <Kit name="globe" x={NET} y={Y} width={48} />
+      </Part>
       <Caption x={NET}>{t('picture.reconnect.internet')}</Caption>
 
       {!off && (
-        <>
+        <Part name="address" layer={4}>
           {/* The old address rises off the line and is gone; the still frame shows the new one alone. */}
           {!still && (
             <g>
@@ -120,21 +132,21 @@ export function ReconnectScene({
             {!still && <animate attributeName="opacity" {...litFrom(back, loop)} {...loop.smil} />}
             <Address fresh>{to ?? t('picture.reconnect.newAddress')}</Address>
           </g>
-        </>
+        </Part>
       )}
 
       {!still && (
-        <>
+        <Part name="travellers" layer={6}>
           <Traveller trip={ask} loop={loop} taking={ask.stops} stays>
-            <circle r="10" fill={FILL} />
+            <Lit tone="accent" shape={{ cx: 0, cy: 0, r: 10 }} />
             <g color={SURFACE} transform="translate(-7 -7) scale(.875)">
               {glyph}
             </g>
           </Traveller>
           <Traveller trip={answer} loop={loop} taking={answer.stops} stays>
-            <rect x="-9" y="-5" width="18" height="10" rx="5" fill={FILL} />
+            <Lit tone="accent" shape={{ x: -9, y: -5, width: 18, height: 10, rx: 5 }} />
           </Traveller>
-        </>
+        </Part>
       )}
     </svg>
   );
@@ -143,21 +155,21 @@ export function ReconnectScene({
 function Caption({ x, children }: { x: number; children: string }) {
   return (
     <foreignObject x={x - 50} y={Y + 30} width="100" height="18">
-      <div className="truncate text-center text-meta leading-[18px] text-carbon-textSub">{children}</div>
+      <div className="truncate text-center text-meta leading-[18px] text-stone-textSub">{children}</div>
     </foreignObject>
   );
 }
 
-// The address the router holds, over the line it holds it on. Outlined, so its
-// words read in every accent.
+// The address the router holds, over the line it holds it on, on the accent
+// with its own ink while it is fresh.
 function Address({ fresh = false, children }: { fresh?: boolean; children: string }) {
   return (
     <foreignObject x={ROUTER + 28} y={Y - 44} width={NET - ROUTER - 30} height="24">
       <div className="flex h-full items-center justify-center">
         <span
           dir="auto"
-          className={`glim-num max-w-full truncate rounded-[var(--radius-pill)] border px-2 text-meta leading-[18px] ${
-            fresh ? 'border-accentInk text-carbon-text' : 'border-carbon-textMuted text-carbon-textMuted'
+          className={`glim-num max-w-full truncate rounded-[var(--radius-pill)] px-2 text-meta leading-[18px] ${
+            fresh ? 'bg-accent text-accentContrast' : 'bg-stone-surface3 text-stone-textMuted'
           }`}
         >
           {children}

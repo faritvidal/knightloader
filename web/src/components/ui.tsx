@@ -2,6 +2,8 @@
 // the shared tokens in index.css, so a sibling app inherits the look by adopting
 // that file.
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { EmptyState as GlimEmptyState } from '@glimstone/react/EmptyState';
+import { EmptyPicture, type EmptyKind } from './pictures/emptyArt';
 import { createPortal } from 'react-dom';
 import type { ButtonHTMLAttributes, CSSProperties, InputHTMLAttributes, ReactNode, Ref, RefObject } from 'react';
 import { hueVars } from '../lib/appearance';
@@ -33,8 +35,8 @@ type ButtonKind = 'primary' | 'secondary' | 'ghost';
  */
 const kindClass: Record<ButtonKind, string> = {
   primary: 'bg-accent text-accentContrast hover:bg-accentHover',
-  secondary: 'glim-btn-subtle bg-carbon-surface2 text-carbon-text hover:bg-hover',
-  ghost: 'glim-btn-bare text-carbon-textSub hover:bg-hover hover:text-carbon-text',
+  secondary: 'glim-btn-subtle bg-stone-surface2 text-stone-text hover:bg-hover',
+  ghost: 'glim-btn-bare text-stone-textSub hover:bg-hover hover:text-stone-text',
 };
 
 /**
@@ -45,8 +47,8 @@ const kindClass: Record<ButtonKind, string> = {
  */
 const pressedClass: Record<ButtonKind, string> = {
   primary: 'glim-active bg-accent text-accentContrast',
-  secondary: 'bg-carbon-surface3 text-carbon-text',
-  ghost: 'bg-carbon-hover text-carbon-text',
+  secondary: 'bg-stone-surface3 text-stone-text',
+  ghost: 'bg-hover text-stone-text',
 };
 
 /**
@@ -58,9 +60,9 @@ const pressedClass: Record<ButtonKind, string> = {
 export type ButtonVerdict = 'ok' | 'fail' | 'warn';
 
 const verdictClass: Record<ButtonVerdict, string> = {
-  ok: 'bg-statusOkSolid text-carbon-background hover:bg-statusOkHover',
-  fail: 'bg-statusFailSolid text-carbon-background hover:bg-statusFailHover',
-  warn: 'bg-statusWarnSolid text-carbon-background hover:bg-statusWarnHover',
+  ok: 'bg-statusOkWash text-statusOk hover:bg-statusOkWashHover',
+  fail: 'bg-statusFailWash text-statusFail hover:bg-statusFailWashHover',
+  warn: 'bg-statusWarnWash text-statusWarn hover:bg-statusWarnWashHover',
 };
 
 /**
@@ -187,7 +189,7 @@ export function Button({
       : pressed
         ? pressedClass[kind]
         : kindClass[kind];
-  const ink = verdict ? 'text-carbon-background' : hued ? 'text-accentContrast' : kindInk[kind];
+  const ink = verdict ? 'text-stone-ground' : hued ? 'text-accentContrast' : kindInk[kind];
   const slotted = !!hint && !iconOnly;
   // A disabled button takes no pointer events, so a square's name, which is all
   // it shows, is held by a box around it; see IconBadge.
@@ -207,7 +209,7 @@ export function Button({
   const button = (
     <button
       className={`glim-btn inline-flex items-center justify-center gap-2 rounded-[var(--radius-pill)] text-sm font-medium
-        transition duration-150 select-none disabled:opacity-35 disabled:pointer-events-none
+        transition select-none disabled:bg-off disabled:text-off disabled:pointer-events-none
         motion-safe:active:scale-[.97] ${
           transport
             ? 'glim-btn-transport'
@@ -251,8 +253,8 @@ export function Button({
 /** The ink of each kind, for the (i) HintSlot lays over the button. */
 const kindInk: Record<ButtonKind, string> = {
   primary: 'text-accentContrast',
-  secondary: 'text-carbon-text',
-  ghost: 'text-carbon-textSub',
+  secondary: 'text-stone-text',
+  ghost: 'text-stone-textSub',
 };
 
 /** The empty end of a button that HintSlot lays its (i) over, as wide as the glyph. */
@@ -329,7 +331,7 @@ export function NamedHint({ name, hint }: { name?: string; hint: string }) {
  * hue-tinted tile.
  */
 const iconBadgeClass =
-  'glim-btn-subtle bg-carbon-surface2 text-carbon-textSub hover:bg-hover hover:text-carbon-text';
+  'glim-btn-subtle bg-stone-surface2 text-stone-textSub hover:bg-hover hover:text-stone-text';
 
 /**
  * IconTile is IconBadge's inert twin: the same square, the same `--btn-h`
@@ -355,7 +357,7 @@ export function IconTile({
     <span
       aria-hidden
       className={`glim-btn-icon glim-row-tile flex ${BTN_SQUARE} shrink-0 items-center justify-center
-        rounded-[var(--radius-pill)] bg-carbon-surface2 text-carbon-textSub transition-colors duration-150
+        rounded-[var(--radius-pill)] bg-stone-surface2 text-stone-textSub transition-colors
         ${hued ? 'glim-tint-badge' : ''} ${className}`}
       style={hued ? (hueVars(hue) as CSSProperties) : undefined}
     >
@@ -399,7 +401,7 @@ export function LabelBadge({
   onClick?: () => void;
 }) {
   const hued = hue !== undefined && !tone;
-  const toneClass = tone ? LABEL_TONE[tone] : 'bg-carbon-surface2 text-carbon-textSub';
+  const toneClass = tone ? LABEL_TONE[tone] : 'bg-stone-surface2 text-stone-textSub';
   // A badge that is pressed hovers by a colour step, as a button does. A wash
   // mixes a little of its own ink into itself, so it keeps the state it
   // reports. The neutral badge takes the next tier of the ramp, and the hue
@@ -410,8 +412,8 @@ export function LabelBadge({
     <Tag
       {...(onClick ? { type: 'button' as const, onClick } : {})}
       className={`glim-badge inline-flex ${BTN_H} shrink-0 items-center gap-1.5 rounded-[var(--radius-pill)] px-3
-        text-meta font-medium transition duration-150
-        ${hued ? 'glim-tint-badge bg-carbon-surface2 text-carbon-textSub' : toneClass}
+        text-meta font-medium transition
+        ${hued ? 'glim-tint-badge bg-stone-surface2 text-stone-textSub' : toneClass}
         ${onClick ? `motion-safe:active:scale-[.97] ${hoverClass}` : ''}`}
       style={hued ? (hueVars(hue) as CSSProperties) : undefined}
     >
@@ -515,7 +517,7 @@ export function IconBadge({
       // takes the width its words need, so the width, the padding and the
       // glyph size all fork on that.
       className={`flex ${BTN_H} shrink-0 items-center justify-center gap-1.5 rounded-[var(--radius-pill)]
-        transition duration-150 select-none disabled:opacity-35 disabled:pointer-events-none
+        transition select-none disabled:bg-off disabled:text-off disabled:pointer-events-none
         motion-safe:active:scale-[.97]
         ${showText ? 'px-2.5 text-xs font-medium' : 'glim-btn-icon'}
         ${hued ? (toggle ? 'glim-hue' : 'glim-tint-badge') : ''} ${quiet ? 'glim-badge-quiet' : ''}
@@ -547,7 +549,7 @@ export function IconBadge({
       <HintSlot
         tip={hint}
         label={title}
-        ink={engaged ? 'text-accentContrast' : 'text-carbon-textSub'}
+        ink={engaged ? 'text-accentContrast' : 'text-stone-textSub'}
         end="end-2.5"
         hueCss={engaged && hued ? (hueVars(hue) as CSSProperties) : undefined}
       >
@@ -571,7 +573,7 @@ export function IconBadge({
  */
 export function linkBadgeClass(showText: boolean): string {
   return `flex ${BTN_H} shrink-0 items-center justify-center gap-1.5 rounded-[var(--radius-pill)]
-    transition duration-150 select-none motion-safe:active:scale-[.97]
+    transition select-none motion-safe:active:scale-[.97]
     ${showText ? 'px-2.5 text-xs font-medium' : 'glim-btn-icon'} ${iconBadgeClass}`;
 }
 
@@ -680,7 +682,7 @@ function Caption({ label, hint }: { label: string; hint?: Hint }) {
     // compares against; pages/settings/jump.ts reads the property rather than
     // building a `[data-glim-label="…"]` selector out of it, because a caption
     // may contain a quote in any of 42 languages.
-    <span data-glim-label={label} className="flex max-w-full shrink-0 items-center text-xs text-carbon-textSub">
+    <span data-glim-label={label} className="flex max-w-full shrink-0 items-center text-xs text-stone-textSub">
       {label}
       <HintBubble hint={hint} />
     </span>
@@ -840,7 +842,7 @@ export function InfoBubble({
           justify-center rounded-[var(--radius-pill)] align-middle transition-opacity ${
             onColor
               ? 'text-current opacity-80 hover:opacity-100 focus-visible:opacity-100'
-              : 'text-carbon-textMuted hover:text-carbon-textSub focus-visible:text-carbon-textSub'
+              : 'text-stone-textMuted hover:text-stone-textSub focus-visible:text-stone-textSub'
           } ${className}`}
       >
         <svg viewBox="0 0 16 16" width={15} height={15} aria-hidden focusable="false">
@@ -1075,10 +1077,10 @@ export function useTooltip<T extends Element = HTMLElement>(
  */
 export const segBase = 'rounded-[var(--radius-pill)] font-medium transition-colors';
 export const segOn = 'bg-accent text-accentContrast';
-// bg-carbon-surface2 at rest, not transparent: every tab is a badge, not just
+// bg-stone-surface2 at rest, not transparent: every tab is a badge, not just
 // the selected one, or the strip reads as unfinished. See GlimStone's
 // design-language.md.
-export const segOff = 'bg-carbon-surface2 text-carbon-textMuted hover:bg-hover hover:text-carbon-text';
+export const segOff = 'bg-stone-surface2 text-stone-textMuted hover:bg-hover hover:text-stone-text';
 
 /**
  * hueStyle is how one member of a set claims a palette position: the element
@@ -1101,7 +1103,7 @@ export function hueStyle(index: number | undefined): CSSProperties {
  * one step up the ramp to stay visible.
  */
 const FIELD_LOOK =
-  'glim-field rounded-[var(--radius-control)] bg-carbon-surface2 text-carbon-text outline-none transition-colors';
+  'glim-field rounded-[var(--radius-control)] bg-stone-surface2 text-stone-text outline-none transition-colors';
 
 /**
  * A one-line field, or a control standing in for one, at `--btn-h`: the height
@@ -1114,14 +1116,14 @@ export const FIELD_BOX = `${FIELD_LOOK} h-[var(--btn-h)]`;
  * field it answers the pointer, with the accent's hover (rule 21). index.css
  * repeats it for a trigger inside a well.
  */
-export const FIELD_TRIGGER = `${FIELD_BOX} cursor-pointer hover:bg-hover disabled:pointer-events-none disabled:opacity-40`;
+export const FIELD_TRIGGER = `${FIELD_BOX} cursor-pointer hover:bg-hover disabled:pointer-events-none disabled:bg-off disabled:text-off`;
 
 /**
  * A field that takes text shows its focus by stepping its fill up the ramp,
  * with the caret, and without the ring (rule 14). A trigger keeps the ring,
  * since it has no caret to show where the keys go.
  */
-const TYPED = 'glim-focus-drawn focus:bg-carbon-surface3';
+const TYPED = 'glim-focus-drawn focus:bg-stone-surface3';
 
 /** FIELD_INPUT is a one-line text field for an input that draws itself. */
 export const FIELD_INPUT = `${FIELD_BOX} ${TYPED}`;
@@ -1177,8 +1179,8 @@ export function TextArea({
  * property that got the native spinner removed, one layer down.
  */
 const STEPPER =
-  'flex h-3.5 w-4 items-center justify-center text-carbon-textMuted transition-colors ' +
-  'hover:text-accentGlyph disabled:opacity-35 disabled:hover:text-carbon-textMuted';
+  'flex h-3.5 w-4 items-center justify-center text-stone-textMuted transition-colors ' +
+  'hover:text-accentGlyph disabled:text-off disabled:hover:text-off';
 
 /**
  * Solid triangles with rounded corners, not two-stroke chevrons (GlimStone
@@ -1271,6 +1273,7 @@ export function NumberInput({
   min,
   max,
   step = 1,
+  unit,
   className = '',
   ...rest
 }: {
@@ -1279,6 +1282,8 @@ export function NumberInput({
   min?: number;
   max?: number;
   step?: number;
+  /** What the figure counts, shown inside the field after it as UnitNumberInput shows its own. */
+  unit?: string;
   className?: string;
 } & Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange' | 'className'>) {
   const field = useRef<HTMLInputElement>(null);
@@ -1303,6 +1308,28 @@ export function NumberInput({
     if (clamped !== value) onValue(clamped);
   });
 
+  const upDisabled = max !== undefined && value >= max;
+  const downDisabled = min !== undefined && value <= min;
+
+  if (unit) {
+    return (
+      <UnitBox unit={unit} onStep={nudge} upDisabled={upDisabled} downDisabled={downDisabled}>
+        <input
+          ref={field}
+          type="number"
+          aria-valuetext={`${value} ${unit}`}
+          className={`${UNIT_FIGURE} glim-num-hide-spin ${className}`}
+          value={value}
+          min={min}
+          max={max}
+          step={step}
+          onChange={(e) => onValue(Number(e.target.value))}
+          {...rest}
+        />
+      </UnitBox>
+    );
+  }
+
   return (
     <span className="relative inline-block w-full">
       <input
@@ -1319,9 +1346,47 @@ export function NumberInput({
       <Steppers
         className="absolute inset-y-0 end-1.5"
         onStep={nudge}
-        upDisabled={max !== undefined && value >= max}
-        downDisabled={min !== undefined && value <= min}
+        upDisabled={upDisabled}
+        downDisabled={downDisabled}
       />
+    </span>
+  );
+}
+
+/** The input inside a UnitBox, which draws the field around it. */
+const UNIT_FIGURE =
+  'glim-focus-drawn glim-num h-full min-w-0 flex-1 bg-transparent ps-3 text-sm outline-none rtl:text-right';
+
+/**
+ * UnitBox is a number field with its unit inside, between the figure and the
+ * arrows, which NumberInput and UnitNumberInput share so every such field in a
+ * card reads alike.
+ */
+function UnitBox({
+  unit,
+  onStep,
+  upDisabled,
+  downDisabled,
+  children,
+}: {
+  unit: string;
+  onStep: (up: boolean) => void;
+  upDisabled: boolean;
+  downDisabled: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <span
+      className={`${FIELD_BOX} flex w-full items-center overflow-hidden has-[input:focus]:bg-stone-surface3`}
+    >
+      {/* The figure and its unit read left to right in every language, like
+          every other figure with a unit, while the arrows keep the end of the
+          field as NumberInput's do. */}
+      <span dir="ltr" className="flex h-full min-w-0 flex-1 items-center">
+        {children}
+        <span className="shrink-0 ps-1.5 text-sm text-stone-textSub rtl:pe-3">{unit}</span>
+      </span>
+      <Steppers className="shrink-0 px-1.5" onStep={onStep} upDisabled={upDisabled} downDisabled={downDisabled} />
     </span>
   );
 }
@@ -1442,43 +1507,29 @@ export function UnitNumberInput({
   useFocusWheel(field, step);
 
   return (
-    <span
-      className={`${FIELD_BOX} flex w-full items-center overflow-hidden has-[input:focus]:bg-carbon-surface3`}
-    >
-      {/* The figure and its unit read left to right in every language, like
-          every other figure with a unit, while the arrows keep the end of the
-          field as NumberInput's do. */}
-      <span dir="ltr" className="flex h-full min-w-0 flex-1 items-center">
-        <input
-          ref={field}
-          type="text"
-          inputMode="decimal"
-          autoComplete="off"
-          role="spinbutton"
-          aria-valuenow={value}
-          aria-valuemin={min}
-          aria-valuemax={Number.isFinite(max) ? max : undefined}
-          aria-valuetext={`${typed ? typed.amount : text} ${symbol}`}
-          className="glim-focus-drawn glim-num h-full min-w-0 flex-1 bg-transparent ps-3 text-sm outline-none rtl:text-right"
-          value={text}
-          onChange={(e) => type(e.target.value)}
-          onBlur={() => setDraft(null)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') setDraft(null);
-            if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
-            e.preventDefault();
-            step(e.key === 'ArrowUp');
-          }}
-        />
-        <span className="shrink-0 ps-1.5 text-sm text-carbon-textSub rtl:pe-3">{symbol}</span>
-      </span>
-      <Steppers
-        className="shrink-0 px-1.5"
-        onStep={step}
-        upDisabled={value >= max}
-        downDisabled={value <= min}
+    <UnitBox unit={symbol} onStep={step} upDisabled={value >= max} downDisabled={value <= min}>
+      <input
+        ref={field}
+        type="text"
+        inputMode="decimal"
+        autoComplete="off"
+        role="spinbutton"
+        aria-valuenow={value}
+        aria-valuemin={min}
+        aria-valuemax={Number.isFinite(max) ? max : undefined}
+        aria-valuetext={`${typed ? typed.amount : text} ${symbol}`}
+        className={UNIT_FIGURE}
+        value={text}
+        onChange={(e) => type(e.target.value)}
+        onBlur={() => setDraft(null)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') setDraft(null);
+          if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+          e.preventDefault();
+          step(e.key === 'ArrowUp');
+        }}
       />
-    </span>
+    </UnitBox>
   );
 }
 
@@ -1545,7 +1596,7 @@ export function PasswordInput({
         onClick={() => setReveal((r) => !r)}
         aria-label={label}
         {...tipHoverProps}
-        className="absolute inset-y-0 end-0 flex w-[var(--btn-h)] items-center justify-center text-carbon-textMuted transition-colors hover:text-accentGlyph"
+        className="absolute inset-y-0 end-0 flex w-[var(--btn-h)] items-center justify-center text-stone-textMuted transition-colors hover:text-accentGlyph"
       >
         {reveal ? <IconEyeOff width={16} height={16} /> : <IconEye width={16} height={16} />}
       </button>
@@ -1602,23 +1653,25 @@ export function Toggle({
           tip.triggerProps.ref.current = el;
         }}
         onClick={() => (refused ? setShakes((n) => n + 1) : onChange(!checked))}
-        className={`${hue !== undefined ? 'glim-hue' : ''} flex items-center gap-3 text-start text-sm text-carbon-text select-none`}
+        className={`${hue !== undefined ? 'glim-hue' : ''} flex items-center gap-3 text-start text-sm text-stone-text select-none`}
         style={hue !== undefined ? (hueVars(hue) as CSSProperties) : undefined}
       >
         <span
           className={`glim-toggle-track relative h-5 w-9 shrink-0 rounded-[var(--radius-pill)] transition-colors ${
-            checked ? 'bg-accent' : 'bg-toggleOff'
-          } ${refused ? 'opacity-50' : ''}`}
+            checked ? (refused ? 'bg-accent/50' : 'bg-accent') : refused ? 'bg-toggleOff/50' : 'bg-toggleOff'
+          }`}
         >
           {/* start-0 is load-bearing: without it the knob starts from its static
               position, which a button's inherited text-align centres, and slides
               out past the pill. Tailwind v4 animates `translate` here, not
-              `transform`. Off, the knob is the page's own ground. On the accent
-              it takes the fill's ink, or the light ramp's pale ground would
-              vanish into a yellow or a green. */}
+              `transform`. The knob keeps 3px of track on every side. Off, it is
+              white on light and a dark stone on dark. On the accent it takes the
+              fill's ink, which holds 3:1 on every preset. */}
           <span
-            className={`glim-toggle-thumb absolute start-0 top-0.5 h-4 w-4 rounded-[var(--radius-pill)] shadow-sm transition-[translate] duration-150 ${
-              checked ? 'bg-accentContrast translate-x-4 rtl:-translate-x-4' : 'bg-carbon-background translate-x-0.5 rtl:-translate-x-0.5'
+            className={`glim-toggle-thumb absolute start-0 top-[3px] h-3.5 w-3.5 rounded-[var(--radius-pill)] shadow-[var(--toggle-knob-shadow)] transition-[translate] ${
+              checked
+                ? 'bg-accentContrast translate-x-[19px] rtl:-translate-x-[19px]'
+                : 'bg-[var(--toggle-knob)] translate-x-[3px] rtl:-translate-x-[3px]'
             }`}
           />
         </span>
@@ -1646,7 +1699,7 @@ export function Checkbox({
   className?: string;
 }) {
   return (
-    <label className={`inline-flex cursor-pointer items-center gap-2 text-sm text-carbon-textSub ${className}`}>
+    <label className={`inline-flex cursor-pointer items-center gap-2 text-sm text-stone-textSub ${className}`}>
       <input
         type="checkbox"
         className="h-4 w-4 shrink-0 cursor-pointer accent-[var(--accent)]"
@@ -1711,14 +1764,14 @@ export function ToggleRow({
           data-glim-label for the reason Caption carries it: a ToggleRow draws
           its caption inline, so without this the settings search could find
           every switch but never scroll to it. */}
-      <span data-glim-label={label} className="pointer-events-auto min-w-0 text-sm text-carbon-text">
+      <span data-glim-label={label} className="pointer-events-auto min-w-0 text-sm text-stone-text">
         <RowLabel label={label} hint={hint} dim={disabled || resting} />
       </span>
       <span className={`flex ${disabled ? 'opacity-40' : ''}`}>
         <Toggle hideLabel label={label} checked={checked} onChange={onChange} hue={hue} refused={refused} />
       </span>
       {/* A finger has no bubble to show, so a touch screen reads the reason here. */}
-      {refused && <span className="glim-refusal-line basis-full pt-1 text-xs text-carbon-textSub">{refused}</span>}
+      {refused && <span className="glim-refusal-line basis-full pt-1 text-xs text-stone-textSub">{refused}</span>}
     </div>
   );
 }
@@ -1761,7 +1814,7 @@ export function Card({
       // interpolation: an expression glued to the class before it fuses into
       // one nonsense name and drops both.
       className={`glim-card ${hue !== undefined ? 'glim-hue ' : ''}${padding === 'normal' ? 'p-5' : ''} ${
-        hover ? 'transition-transform duration-150 motion-safe:hover:-translate-y-0.5' : ''
+        hover ? 'transition-transform motion-safe:hover:-translate-y-0.5' : ''
       } ${className}`}
       style={hue !== undefined ? (hueVars(hue) as CSSProperties) : undefined}
     >
@@ -1803,7 +1856,7 @@ export function PageHeader({
     <header className="flex items-center gap-4">
       <div className="min-w-0">
         <h1 className="sr-only">{title}</h1>
-        {subtitle && <p className="text-carbon-textSub text-sm">{subtitle}</p>}
+        {subtitle && <p className="text-stone-textSub text-sm">{subtitle}</p>}
       </div>
       <span className="flex-1" />
       {right}
@@ -1811,48 +1864,36 @@ export function PageHeader({
   );
 }
 
-// One treatment for "there is nothing here", used everywhere so an empty app
-// never looks broken and, where it makes sense, offers the way out.
-//
-// `nested` swaps the raised .glim-card surface for the quieter .glim-well one,
-// because this is called both as a whole-page replacement and from inside an
-// existing Card as that card's own empty state. A card with its own drop shadow
-// inside another card is what index.css forbids.
-//
-// `fill` is for a page whose list takes the rest of the window: standing in for
-// that list, the card takes the same height, so the page keeps its shape.
+// GlimStone's empty state, the one look of every list or card that holds
+// nothing: a picture of what is missing in its picture slot over one line,
+// with nothing to read beyond it. `nested` stands it inside a card, which
+// already gives it a surface. `fill` is for a page whose list takes the rest
+// of the window: standing in for that list, the card takes the same height,
+// so the page keeps its shape. `action` is for a way out the page offers
+// nowhere else.
 export function EmptyState({
-  icon,
+  art,
   title,
-  hint,
   action,
   nested,
   fill,
 }: {
-  icon?: ReactNode;
+  art?: EmptyKind;
   title: string;
-  hint?: string;
   action?: ReactNode;
   nested?: boolean;
   fill?: boolean;
 }) {
-  return (
-    <div
-      className={`${nested ? 'glim-well' : 'glim-card'} flex flex-col items-center gap-2 p-10 text-center ${
-        fill ? 'glim-actions-room flex-1 justify-center' : ''
-      }`}
-    >
-      {/* The sleeping knight (docs/easter-eggs.md): the mark itself blinks,
-          twice and slowly, because every caller hands this slot a house glyph
-          rather than a figure with eyes to close. One CSS animation-delay, no
-          timer and no state, and at motion "off" or under reduced motion the
-          rule is never reached. See .kl-doze in index.css. */}
-      {icon && <div className="kl-doze text-carbon-textMuted/60">{icon}</div>}
-      <div className="text-sm text-carbon-textSub">{title}</div>
-      {hint && <div className="text-meta text-carbon-textMuted">{hint}</div>}
-      {action && <div className="mt-2">{action}</div>}
-    </div>
+  // The sleeping knight (docs/easter-eggs.md): left alone long enough, the
+  // picture nods off. One CSS animation-delay, no timer and no state, and at
+  // motion "off" or under reduced motion the rule is never reached. See .kl-doze.
+  const picture = art && (
+    <span className="glim-empty-art kl-doze">
+      <EmptyPicture kind={art} />
+    </span>
   );
+  const empty = <GlimEmptyState glyph={picture} title={title} action={action} nested={nested} />;
+  return fill ? <div className="glim-actions-room flex flex-1 flex-col *:flex-1 *:justify-center">{empty}</div> : empty;
 }
 
 /**
@@ -1887,8 +1928,8 @@ export function UnavailableNotice({
 }) {
   return (
     <div className="rounded-[var(--radius-card)] bg-statusWarnBgSoft px-4 py-3">
-      <p className="text-sm font-medium text-carbon-text">{title}</p>
-      <p className="mt-1 text-sm text-carbon-textSub">{reason}</p>
+      <p className="text-sm font-medium text-stone-text">{title}</p>
+      <p className="mt-1 text-sm text-stone-textSub">{reason}</p>
       {action && <div className="mt-3">{action}</div>}
     </div>
   );
@@ -1900,7 +1941,7 @@ export function UnavailableNotice({
 // split applies.
 export function LoadingCard({ label, nested }: { label: string; nested?: boolean }) {
   return (
-    <div className={`${nested ? 'glim-well' : 'glim-card'} glim-busy-wait p-10 text-center text-sm text-carbon-textMuted`}>
+    <div className={`${nested ? 'glim-well' : 'glim-card'} glim-busy-wait p-10 text-center text-sm text-stone-textMuted`}>
       {label}
     </div>
   );
@@ -2084,8 +2125,7 @@ export function Modal({
   height = 'content',
   wide = false,
   widest = false,
-  holdHeight = false,
-  right,
+  pick = false,
 }: {
   title: string;
   /** What the window is for, as the (i) in its title badge rather than a lead paragraph. */
@@ -2130,13 +2170,9 @@ export function Modal({
   /** The step past wide, for a form row whose selector has to stay on one
    *  line beside its name in every language. */
   widest?: boolean;
-  /**
-   * Keeps the height the window had before this turned on, so a picker does
-   * not shrink under its search while the tiles narrow.
-   */
-  holdHeight?: boolean;
-  /** What stands at the end of the title's row, such as a picker's search. */
-  right?: ReactNode;
+  /** A picker of brands, with the form of the one picked in the same window:
+   *  its width and its room round the tiles are the pick window's (index.css). */
+  pick?: boolean;
 }) {
   const { t } = useT();
   const dialogs = useDialogMute();
@@ -2146,10 +2182,6 @@ export function Modal({
   closeRef.current = onClose;
   const backdrop = useRef<HTMLDivElement>(null);
   const card = useRef<HTMLDivElement>(null);
-  const freeHeight = useRef(0);
-  useLayoutEffect(() => {
-    if (!holdHeight) freeHeight.current = card.current!.offsetHeight;
-  });
   useEffect(() => {
     const me = backdrop.current;
     if (!me) return;
@@ -2204,10 +2236,9 @@ export function Modal({
           motion. Two windows in one app must not arrive in two ways. */}
       <div
         ref={card}
-        className={`glim-card ${hue !== undefined ? 'glim-hue ' : ''}glim-modal-card w-full p-5 flex flex-col gap-5 ${widest ? 'max-w-5xl' : wide ? 'max-w-3xl' : MODAL_WIDTH[height]} ${MODAL_HEIGHT[height]}`}
+        className={`glim-card ${hue !== undefined ? 'glim-hue ' : ''}glim-modal-card w-full flex flex-col ${pick ? 'glim-pick-window p-6 gap-6' : `p-5 gap-5 ${widest ? 'max-w-5xl' : wide ? 'max-w-3xl' : MODAL_WIDTH[height]}`} ${MODAL_HEIGHT[height]}`}
         style={{
           ...(hue !== undefined ? (hueVars(hue) as CSSProperties) : {}),
-          ...(holdHeight ? { height: freeHeight.current } : {}),
         }}
         role="dialog"
         aria-modal="true"
@@ -2219,7 +2250,7 @@ export function Modal({
             title as a badge, so one app does not carry two heading treatments.
             SectionTitle itself rather than a copy of its markup, which is the
             drift this file exists to prevent. */}
-        <SectionTitle id={titleId} hint={hint} right={right}>
+        <SectionTitle id={titleId} hint={hint}>
           {title}
         </SectionTitle>
         {height === 'content' ? (

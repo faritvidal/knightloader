@@ -16,11 +16,14 @@ import { MOVED_PATH, askDue, currentConnection, parseMoved, rememberMove } from 
 import { fromHex } from './sha256';
 import type { InstanceAppearance } from '../theme/appearance';
 import type { CardSwitches } from './taskState';
-import { memberOptions, resetRelayIdentity } from '../storage/relayIdentity';
-import { followConnections, removeGroupConnections } from '../storage/connections';
-import { deviceName } from './deviceName';
+import type { StartChoice } from './startQuestion';
+import { leaveGroupIdentity, memberOptions } from '../storage/relayIdentity';
+import { followConnections, listConnections, removeGroupConnections } from '../storage/connections';
+import { deviceName, loadDeviceName } from './deviceName';
 import type { TranslationKey } from '../i18n/en';
 import { ApiError, errorText, refusedCall } from './refusal';
+import { withAppVersion } from './appCalls';
+import Constants from 'expo-constants';
 
 export { ApiError, errorText } from './refusal';
 
@@ -47,7 +50,7 @@ async function answer(saved: ServerConnection, base: string, path: string, init?
   if (!conn.relayFrameKey) {
     throw new ApiError('this connection has to be added again with the phrase', 0, 'addAgain');
   }
-  const r = await relayRequest(conn, conn.relayFrameKey, base + path, init);
+  const r = await relayRequest(conn, conn.relayFrameKey, withAppVersion(base + path, Constants.expoConfig?.version ?? ''), init);
   if (askDue(conn, Date.now())) void followIfMoved(conn, conn.relayFrameKey);
   if (r.status < 200 || r.status >= 300) throw refusedCall(r.status, r.body || `relay ${r.status}`);
   return r;
@@ -78,12 +81,13 @@ export function onRemovedFromGroup(handler: () => void): void {
 
 /** relayClientOf is the shared relay client of conn's group. */
 export async function relayClientOf(conn: ServerConnection, frameKey: string): Promise<RelayClient> {
+  await loadDeviceName();
   return relayClientFor({
     url: conn.relayUrl,
     key: conn.relayKey,
     frameKey: fromHex(frameKey),
-    ...(await memberOptions()),
-    selfName: deviceName(),
+    ...(await memberOptions(conn.relayKey)),
+    selfName: deviceName,
   });
 }
 
@@ -97,15 +101,16 @@ async function relayRequest(
 ): Promise<RelayProxyResult> {
   const client = await relayClientOf(conn, frameKey);
   const body = typeof init?.body === 'string' ? init.body : undefined;
-  const r = await client.proxy(conn.instanceId, init?.method ?? 'GET', path, body);
+  const r = await client.proxy(conn.instanceId, init?.method ?? 'GET', path, body, init?.signal ?? undefined);
   // A transport failure or an answer the instance did not sign throws out of
   // proxy() and never reaches here, so anything with a status is the
   // instance's own answer.
   if (r.status === 410 && r.body === 'removed') {
     // Every connection into the group goes, and a new relay id makes the
-    // next scan of the phrase a new phone rather than the removed one.
+    // next scan of the phrase a new phone rather than the removed one. The
+    // groups that still hold the phone keep the id they approved.
     await removeGroupConnections(conn.relayUrl, conn.relayKey);
-    await resetRelayIdentity();
+    await leaveGroupIdentity(conn.relayKey, (await listConnections()).length > 0);
     removedHandler?.();
   }
   return r;
@@ -131,16 +136,34 @@ export async function addLinks(conn: ServerConnection, links: string[], base = '
   });
 }
 
+/**
+ * What a share came to: the rows it created, and the Filecrypt or Keeplinks
+ * pages the instance opens in the background, whose links arrive later.
+ */
+export interface SharedResult {
+  tasks: Task[];
+  opening: string[];
+}
+
 // addSharedText stages what another app shared, as the web UI's quick-add page
 // does: the server picks the links out of the text, and a title the sharing
 // app sent names the package. The share sheet takes text and text files only:
 // a container or a .torrent is picked on the Add links screen
 // (api/fileIntake.ts).
-export async function addSharedText(conn: ServerConnection, text: string, title?: string): Promise<Task[]> {
-  return request<Task[]>(conn, '/api', '/links', {
+export async function addSharedText(
+  conn: ServerConnection,
+  text: string,
+  title?: string,
+  from?: { passwords?: string[]; origin: 'cnl' },
+): Promise<SharedResult> {
+  const body = await request<{ tasks: Task[]; opening?: string[] } | Task[]>(conn, '/api', '/links', {
     method: 'POST',
-    body: JSON.stringify({ links: text, package: title || undefined }),
+    body: JSON.stringify({ links: text, package: title || undefined, report: true, ...from }),
   });
+  // An instance on an older build answers with the bare list, or with a
+  // report that has no pages being opened.
+  if (Array.isArray(body)) return { tasks: body, opening: [] };
+  return { tasks: body.tasks, opening: body.opening ?? [] };
 }
 
 export async function setTasksEnabled(conn: ServerConnection, ids: string[], enabled: boolean, base = '/api'): Promise<void> {
@@ -241,10 +264,15 @@ export async function fetchSpeedHistory(conn: ServerConnection): Promise<{ down:
  * nothing until somebody says go. This is that go, per package or for the whole
  * collector, and the route the web UI's Start button calls.
  */
-export async function startTasks(conn: ServerConnection, ids: string[], base = '/api'): Promise<StartResult> {
+export async function startTasks(
+  conn: ServerConnection,
+  ids: string[],
+  base = '/api',
+  choice?: StartChoice,
+): Promise<StartResult> {
   const r = await request<StartResult | undefined>(conn, base, '/tasks/start', {
     method: 'POST',
-    body: JSON.stringify({ ids }),
+    body: JSON.stringify({ ids, ...choice }),
   });
   // An instance too old for this answer replies 204 with no body, which request
   // turns into undefined. Read as "it started something and had nothing to
@@ -267,6 +295,17 @@ export interface StartResult {
   released: boolean;
   /** A schedule window is holding the queue; the tasks are queued and waiting. */
   blocked: boolean;
+  /** Offline links and links already in the list waiting on an answer, in
+   *  which case nothing moved, and how many links start whatever the answers
+   *  are (startQuestion.ts). */
+  askOffline?: number;
+  askDupes?: number;
+  others?: number;
+  /** Links kept in the link collector, and taken out of the list, by kind. */
+  offlineLeft?: number;
+  offlineRemoved?: number;
+  dupesLeft?: number;
+  dupesRemoved?: number;
 }
 
 /**
@@ -411,10 +450,11 @@ export async function fetchCaptchas(conn: ServerConnection): Promise<CaptchaChal
   return (await request<CaptchaChallenge[] | null>(conn, '/api', `/captcha?watch=${watch}`)) ?? [];
 }
 
-/** The same list read without watching, for the background watch: a phone in
- *  somebody's pocket must not hold the paid solvers back. */
+/** The same list read without watching and without the pictures, for the
+ *  background watch: a phone in somebody's pocket must not hold the paid
+ *  solvers back, nor fetch a picture it does not show on every look. */
 export async function fetchCaptchasUnwatched(conn: ServerConnection, signal?: AbortSignal): Promise<CaptchaChallenge[]> {
-  return (await request<CaptchaChallenge[] | null>(conn, '/api', '/captcha?watch=0', { signal })) ?? [];
+  return (await request<CaptchaChallenge[] | null>(conn, '/api', '/captcha?watch=0&payload=0', { signal })) ?? [];
 }
 
 /** What the instance downloads at, in bytes a second, read off the queue's
@@ -489,9 +529,9 @@ export function captchaErrorText(t: (key: TranslationKey) => string, e: unknown)
 }
 
 /**
- * fetchAppearance reads the accent, the shape and the rainbow state an instance
- * is configured with, so the app shows the same product as that instance's own
- * web UI.
+ * fetchAppearance reads the accent, the shape, the light, the glyph style, the
+ * layout, the ground tone and the rainbow state an instance is configured
+ * with, so the app shows the same product as that instance's own web UI.
  *
  * It reads GET /api/appearance rather than picking the fields out of
  * /api/settings, which would hand a sibling every download path and connection
@@ -504,16 +544,7 @@ export function captchaErrorText(t: (key: TranslationKey) => string, e: unknown)
  */
 export async function fetchAppearance(conn: ServerConnection): Promise<InstanceAppearance | undefined> {
   try {
-    const s = await request<Record<string, unknown>>(conn, '/api', '/appearance');
-    return {
-      shape: typeof s.shape === 'string' ? s.shape : undefined,
-      accent: typeof s.accent === 'string' ? s.accent : undefined,
-      rainbow: !!s.rainbow,
-      rainbowReactive: !!s.rainbowReactive,
-      rainbowRotate: !!s.rainbowRotate,
-      rainbowSeed: typeof s.rainbowSeed === 'number' ? s.rainbowSeed : 0,
-      rainbowPalette: Array.isArray(s.rainbowPalette) ? (s.rainbowPalette as string[]) : undefined,
-    };
+    return appearanceOf(await request<Record<string, unknown>>(conn, '/api', '/appearance'));
   } catch {
     return undefined;
   }
@@ -556,9 +587,20 @@ export async function setRainbowPalette(
     method: 'POST',
     body: JSON.stringify({ rainbowPalette: palette }),
   });
+  return appearanceOf(s);
+}
+
+/** appearanceOf keeps the fields of an /api/appearance answer that have the type they should. */
+function appearanceOf(s: Record<string, unknown>): InstanceAppearance {
+  const text = (v: unknown) => (typeof v === 'string' ? v : undefined);
   return {
-    shape: typeof s.shape === 'string' ? s.shape : undefined,
-    accent: typeof s.accent === 'string' ? s.accent : undefined,
+    shape: text(s.shape),
+    accent: text(s.accent),
+    light: text(s.light),
+    glyphs: text(s.glyphs),
+    layout: text(s.layout),
+    tone: text(s.tone),
+    toneStrength: text(s.toneStrength),
     rainbow: !!s.rainbow,
     rainbowReactive: !!s.rainbowReactive,
     rainbowRotate: !!s.rainbowRotate,

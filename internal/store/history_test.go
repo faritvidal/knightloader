@@ -359,3 +359,76 @@ func TestHistoryRevisionMovesWithEveryChangeToTheHistory(t *testing.T) {
 	}
 	moved("clearing the history")
 }
+
+// TestHistoryKeepsHowUnpackingAndTheChecksumCameOut: the overview names a
+// download whose archive wanted a password after the task has left the list.
+func TestHistoryKeepsHowUnpackingAndTheChecksumCameOut(t *testing.T) {
+	s, err := Open(filepath.Join(t.TempDir(), "tasks.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+
+	task := core.Task{ID: "locked", URL: "https://host.example/locked.rar", Name: "locked.rar",
+		Status: core.StatusDone, CreatedAt: time.Now()}
+	if err := s.Save(&task); err != nil {
+		t.Fatal(err)
+	}
+	task.Unpack = core.UnpackPassword
+	task.Checksum = "failed"
+	if err := s.Save(&task); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Delete(task.ID); err != nil {
+		t.Fatal(err)
+	}
+	hist, err := s.History(0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(hist) != 1 || hist[0].Unpack != core.UnpackPassword || hist[0].Checksum != "failed" {
+		t.Fatalf("history %+v, want one entry with unpack %q and checksum failed", hist, core.UnpackPassword)
+	}
+}
+
+// TestUpgradeCopiesUnpackingIntoTheHistory: a download finished before the
+// history kept the outcome still shows it after the upgrade.
+func TestUpgradeCopiesUnpackingIntoTheHistory(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "tasks.db")
+	s, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	task := core.Task{ID: "old", URL: "https://host.example/old.rar", Name: "old.rar",
+		Status: core.StatusDone, CreatedAt: time.Now(), Unpack: core.UnpackFailed}
+	if err := s.Save(&task); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.db.Exec(`UPDATE history SET unpack='', checksum=''`); err != nil {
+		t.Fatal(err)
+	}
+	// Back to the schema before the two columns, which the next open runs forward.
+	if _, err := s.db.Exec(`ALTER TABLE history DROP COLUMN unpack`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.db.Exec(`ALTER TABLE history DROP COLUMN checksum`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.db.Exec(fmt.Sprintf(`PRAGMA user_version = %d`, len(migrations)-3)); err != nil {
+		t.Fatal(err)
+	}
+	s.Close()
+
+	s, err = Open(path)
+	if err != nil {
+		t.Fatalf("upgrade failed: %v", err)
+	}
+	defer s.Close()
+	hist, err := s.History(0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(hist) != 1 || hist[0].Unpack != core.UnpackFailed {
+		t.Fatalf("history %+v, want the download with its failed unpacking", hist)
+	}
+}

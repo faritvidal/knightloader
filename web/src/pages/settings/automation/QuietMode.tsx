@@ -2,22 +2,30 @@ import { useCallback, useEffect, useState } from 'react';
 import {
   Button,
   Card,
+  EmptyState,
   IconBadge,
   Modal,
   NumberInput,
   SectionTitle,
   TextInput,
   ToggleRow,
-  UnitNumberInput,
   type ButtonVerdict,
 } from '../../../components/ui';
 import { BrandPicker, type Brand } from '../../../components/BrandPicker';
 import { Logo, Monogram } from '../../../components/HosterIcon';
 import { TestButton } from '../../../components/TestButton';
-import { IconAdd, IconBack, IconCheck, IconClose, IconPower, IconSave, IconTrash } from '../../../lib/icons';
+import {
+  IconAdd,
+  IconBack,
+  IconCheck,
+  IconClose,
+  IconPower,
+  IconSave,
+  IconTrash,
+} from '../../../lib/icons';
 import { withBase } from '../../../lib/basePath';
 import { MEDIA_SERVERS } from '../../../lib/mediaServers';
-import { RATE_UNITS } from '../../../lib/format';
+import { RateInput } from '../../../components/RateInput';
 import { useT, type TranslationKey } from '../../../lib/i18n';
 import {
   connectWS,
@@ -118,10 +126,10 @@ export function QuietModeCard({ hue }: { hue: number }) {
       <SectionTitle hint={t('settings.quietmode.hint')}>{t('settings.quietmode.title')}</SectionTitle>
       <div className="flex flex-col gap-4">
         <SettingRow control="short" label={t('settings.quietmode.speedLimit')} hint={t('settings.quietmode.speedLimitHint')}>
-          <UnitNumberInput
+          <RateInput
             value={quiet.speedLimit}
-            units={RATE_UNITS}
             onValue={(speedLimit) => setQuietLimits({ speedLimit })}
+            label={t('settings.quietmode.speedLimit')}
           />
         </SettingRow>
         <SettingRow
@@ -142,10 +150,10 @@ export function QuietModeCard({ hue }: { hue: number }) {
             label={t('settings.quietmode.uploadLimit')}
             hint={t('settings.quietmode.uploadLimitHint')}
           >
-            <UnitNumberInput
+            <RateInput
               value={quiet.uploadLimit}
-              units={RATE_UNITS}
               onValue={(uploadLimit) => setQuietLimits({ uploadLimit })}
+              label={t('settings.quietmode.uploadLimit')}
             />
           </SettingRow>
         </div>
@@ -265,7 +273,7 @@ function PlaybackPanel({
     <div className="flex flex-col gap-5">
       <div className="flex flex-col gap-2">
         <div data-new="quiet-waive" className="flex items-center gap-3">
-          <p dir="auto" className="min-w-0 flex-1 text-sm text-carbon-textSub">
+          <p dir="auto" className="min-w-0 flex-1 text-sm text-stone-textSub">
             {!active
               ? t('settings.playback.statusIdle')
               : waived
@@ -309,16 +317,13 @@ function PlaybackPanel({
           </Button>
         </SettingRow>
         {servers.length === 0 ? (
-          <p className="py-4 text-center text-sm text-carbon-textSub">
-            {t('settings.playback.empty')}
-            <span className="mt-1 block text-meta text-carbon-textMuted">{t('settings.playback.emptyHint')}</span>
-          </p>
+          <EmptyState art="clock" nested title={t('settings.playback.empty')} />
         ) : (
           <ul className="flex flex-col">
             {servers.map((s, i) => (
               <li
                 key={s.id}
-                className={`flex flex-col gap-1 py-2.5 ${i === servers.length - 1 ? '' : 'border-b border-carbon-border/60'}`}
+                className={`flex flex-col gap-1 py-2.5 ${i === servers.length - 1 ? '' : 'border-b border-stone-border/60'}`}
               >
                 <div className="flex items-center gap-3">
                   <button
@@ -331,11 +336,11 @@ function PlaybackPanel({
                     }}
                   >
                     <MediaMark kind={s.kind} size={20} />
-                    <span className="shrink-0 text-sm text-carbon-text">{s.name || KIND_NAMES[s.kind]}</span>
-                    <span dir="ltr" className="min-w-0 flex-1 truncate text-xs text-carbon-textSub">
+                    <span className="shrink-0 text-sm text-stone-text">{s.name || KIND_NAMES[s.kind]}</span>
+                    <span dir="ltr" className="min-w-0 flex-1 truncate text-xs text-stone-textSub">
                       {s.host}
                     </span>
-                    <span className="shrink-0 text-meta text-carbon-textMuted">{KIND_NAMES[s.kind]}</span>
+                    <span className="shrink-0 text-meta text-stone-textMuted">{KIND_NAMES[s.kind]}</span>
                   </button>
                   <TestButton
                     icon={<IconCheck />}
@@ -355,7 +360,7 @@ function PlaybackPanel({
                     onClick={() => setConfirming(s)}
                   />
                 </div>
-                <p dir="auto" className="text-meta text-carbon-textMuted">
+                <p dir="auto" className="text-meta text-stone-textMuted">
                   {stateLine(s)}
                 </p>
               </li>
@@ -383,6 +388,7 @@ function PlaybackPanel({
         >
           <NumberInput
             value={playback.pausedMinutes}
+            unit={t('fieldUnit.minutes', { n: playback.pausedMinutes })}
             min={0}
             max={1440}
             step={5}
@@ -443,7 +449,7 @@ function PlaybackPanel({
             </>
           }
         >
-          <p className="text-sm text-carbon-textSub">
+          <p className="text-sm text-stone-textSub">
             {t('settings.playback.deleteConfirm', { name: confirming.name || KIND_NAMES[confirming.kind] })}
           </p>
         </Modal>
@@ -461,16 +467,16 @@ function StreamRow({ stream, last }: { stream: PlaybackStream; last: boolean }) 
       ? t('settings.playback.paused')
       : '';
   return (
-    <li className={`flex items-center gap-3 py-2 ${last ? '' : 'border-b border-carbon-border/60'}`}>
-      <span dir="auto" className="min-w-0 flex-1 truncate text-sm text-carbon-text">
+    <li className={`flex items-center gap-3 py-2 ${last ? '' : 'border-b border-stone-border/60'}`}>
+      <span dir="auto" className="min-w-0 flex-1 truncate text-sm text-stone-text">
         {stream.series ? `${stream.series}: ${stream.title}` : stream.title}
       </span>
       {who !== '' && (
-        <span dir="auto" className="min-w-0 truncate text-xs text-carbon-textSub">
+        <span dir="auto" className="min-w-0 truncate text-xs text-stone-textSub">
           {who}
         </span>
       )}
-      {note !== '' && <span className="shrink-0 text-meta text-carbon-textMuted">{note}</span>}
+      {note !== '' && <span className="shrink-0 text-meta text-stone-textMuted">{note}</span>}
     </li>
   );
 }
@@ -576,7 +582,7 @@ function ServerWindow({
       <div data-new="picker-form" className="flex flex-col gap-4">
         <div className="flex items-center gap-3">
           <MediaMark kind={kind} size={36} />
-          <p className="text-sm text-carbon-textSub">{t(TOKEN_HINTS[kind])}</p>
+          <p className="text-sm text-stone-textSub">{t(TOKEN_HINTS[kind])}</p>
         </div>
         <SettingRow control="long" label={t('settings.playback.name')} hint={t('settings.playback.nameHint')}>
           <TextInput

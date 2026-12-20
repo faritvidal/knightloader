@@ -3,13 +3,17 @@ import { act, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { SpeedLimitField } from '../pages/settings/downloads/SpeedLimit';
-import { UnitNumberInput, type FieldUnit } from './ui';
+import { RATE_UNITS } from '../lib/format';
+import { interpolate } from '../lib/interpolate';
+import { de } from '../lib/locales/de';
+import { en } from '../lib/locales/en';
+import { ru } from '../lib/locales/ru';
+import { NumberInput, UnitNumberInput, type FieldUnit } from './ui';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-const KB = 1000;
-const MB = 1000 * KB;
+const KB = 1024;
+const MB = 1024 * KB;
 
 let root: Root;
 let host: HTMLDivElement;
@@ -27,12 +31,13 @@ afterEach(() => {
   host.remove();
 });
 
-/** The speed limit field over a value it owns, as the settings page keeps one. */
+/** The field over speeds and a value it owns, as a settings page keeps one. */
 function Limit({ start }: { start: number }) {
   const [value, setValue] = useState(start);
   return (
-    <SpeedLimitField
+    <UnitNumberInput
       value={value}
+      units={RATE_UNITS}
       onValue={(v) => {
         sent.push(v);
         setValue(v);
@@ -67,19 +72,19 @@ describe('UnitNumberInput', () => {
     expect(latest()).toBe(1337 * KB);
 
     press('Enter');
-    expect(shown()).toBe('1.34 MB/s');
+    expect(shown()).toBe('1.31 MB/s');
     expect(latest()).toBe(1337 * KB);
   });
 
   it('crosses the unit boundary when stepped either way', () => {
-    act(() => root.render(<Limit start={750 * KB} />));
+    act(() => root.render(<Limit start={768 * KB} />));
     press('ArrowUp');
     expect(shown()).toBe('1 MB/s');
     expect(latest()).toBe(MB);
 
     press('ArrowDown');
-    expect(shown()).toBe('750 kB/s');
-    expect(latest()).toBe(750 * KB);
+    expect(shown()).toBe('768 kB/s');
+    expect(latest()).toBe(768 * KB);
   });
 
   it('steps a typed value to the next whole step of its unit', () => {
@@ -122,21 +127,21 @@ describe('UnitNumberInput', () => {
     type('1.5 MB');
     expect(latest()).toBe(1.5 * MB);
     type('3 GB/s');
-    expect(latest()).toBe(3 * 1000 * MB);
+    expect(latest()).toBe(3 * 1024 * MB);
     type('640 KB/s');
     expect(latest()).toBe(640 * KB);
   });
 
-  it('takes a limit typed in MB/s as that many million bytes a second', () => {
+  it('takes a limit typed in MB/s as that many times 1024 kB a second', () => {
     act(() => root.render(<Limit start={0} />));
     type('30 MB/s');
-    expect(latest()).toBe(30_000_000);
+    expect(latest()).toBe(30 * 1024 ** 2);
     press('Enter');
     expect(field().value).toBe('30');
     expect(shown()).toBe('30 MB/s');
   });
 
-  it('reads a binary spelling as the decimal unit beside it', () => {
+  it('reads a binary spelling as the unit the field shows', () => {
     act(() => root.render(<Limit start={0} />));
     type('2 MiB/s');
     expect(latest()).toBe(2 * MB);
@@ -186,5 +191,68 @@ describe('UnitNumberInput', () => {
     expect(latest()).toBe(90);
     press('Enter');
     expect(shown()).toBe('1.5 min');
+  });
+});
+
+describe('NumberInput with a unit', () => {
+  afterEach(() => document.documentElement.removeAttribute('lang'));
+
+  /** Days in a field, the unit worded for the figure as the settings pages word it. */
+  function Days({ unit = en['fieldUnit.days'] }: { unit?: string }) {
+    const [value, setValue] = useState(7);
+    return (
+      <NumberInput
+        value={value}
+        unit={interpolate(unit, { n: value })}
+        min={0}
+        max={10}
+        step={0.5}
+        onValue={(v) => {
+          sent.push(v);
+          setValue(v);
+        }}
+      />
+    );
+  }
+
+  it('shows the unit inside the field and reads it with the figure', () => {
+    act(() => root.render(<Days />));
+    expect(host.textContent).toContain('days');
+    expect(shown()).toBe('7 days');
+  });
+
+  it('sends a typed figure as it is, without clamping it', () => {
+    act(() => root.render(<Days />));
+    type('2.5');
+    expect(latest()).toBe(2.5);
+    type('12');
+    expect(latest()).toBe(12);
+  });
+
+  it('names the unit in the form the figure takes', () => {
+    document.documentElement.lang = 'en';
+    act(() => root.render(<Days />));
+    type('1');
+    expect(shown()).toBe('1 day');
+    type('2');
+    expect(shown()).toBe('2 days');
+  });
+
+  it('uses the forms of the page language', () => {
+    document.documentElement.lang = 'de';
+    act(() => root.render(<Days unit={de['fieldUnit.days']} />));
+    type('1');
+    expect(shown()).toBe('1 Tag');
+    type('2');
+    expect(shown()).toBe('2 Tage');
+
+    document.documentElement.lang = 'ru';
+    act(() => root.render(<Days unit={ru['fieldUnit.days']} />));
+    type('1');
+    expect(shown()).toBe('1 день');
+    type('2');
+    expect(shown()).toBe('2 дня');
+    type('5');
+    expect(shown()).toBe('5 дней');
   });
 });

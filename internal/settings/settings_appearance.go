@@ -31,6 +31,30 @@ const (
 	ThemeLight  = "light"
 )
 
+// GlimStone's light, glyph style and layout. The light picker offers the first
+// three; stone is found like the leaf and kept like it. Anything else, the
+// empty string of an older settings.json included, takes GlimStone's default.
+const (
+	LightOff   = "off"
+	LightEdge  = "edge"
+	LightGlow  = "glow"
+	LightStone = "stone"
+
+	GlyphsFilled = "filled"
+	GlyphsLine   = "line"
+
+	LayoutCards = "cards"
+	LayoutFlat  = "flat"
+)
+
+// How far the stone leans toward the ground tone: neutral leaves it grey, soft
+// is the lean it always had, and strong triples it.
+const (
+	ToneNeutral = "neutral"
+	ToneSoft    = "soft"
+	ToneStrong  = "strong"
+)
+
 // How much of a control is drawn, the value of each of the four label
 // settings.
 //
@@ -145,11 +169,28 @@ func sanitizeAppearance(n Settings) Settings {
 	default:
 		n.Theme = ""
 	}
+	switch n.Light {
+	case LightOff, LightEdge, LightGlow, LightStone:
+	default:
+		n.Light = LightEdge
+	}
+	if n.Glyphs != GlyphsLine {
+		n.Glyphs = GlyphsFilled
+	}
+	if n.Layout != LayoutFlat {
+		n.Layout = LayoutCards
+	}
 	n.ButtonLabels = labelMode(n.ButtonLabels)
 	n.SidebarLabels = labelMode(n.SidebarLabels)
 	n.TabLabels = labelMode(n.TabLabels)
 	n.BottomBarLabels = labelMode(n.BottomBarLabels)
+	switch n.ToneStrength {
+	case ToneNeutral, ToneSoft, ToneStrong:
+	default:
+		n.ToneStrength = ToneSoft
+	}
 	n.Accent = hexOrEmpty(n.Accent)
+	n.Tone = hexOrEmpty(n.Tone)
 	n.DownloadLine = hexOrEmpty(n.DownloadLine)
 	n.SeedingLine = hexOrEmpty(n.SeedingLine)
 	n.RainbowPalette = sanitizePalette(n.RainbowPalette)

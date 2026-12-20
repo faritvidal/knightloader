@@ -345,18 +345,11 @@ func TestSanitizeKeepsTheFirstOfTwoDrawersSharingAnID(t *testing.T) {
 	}
 }
 
-// collide.Ask parks a task until a human answers, with no status for that and
-// no way to answer, so a task set to it sits in the queue forever. The API
-// withholds Ask from the global menu, and a category is the second door into
-// the same field.
-func TestSanitizeRefusesTheOneCollisionRuleNothingCanAnswer(t *testing.T) {
+func TestSanitizeKeepsACategoryThatAsks(t *testing.T) {
 	n := sanitizeCategories(Settings{Categories: []Category{{ID: "filme", Collision: string(collide.Ask)}}})
-	if got := n.Categories[0].Collision; got != "" {
-		t.Errorf("collision = %q, want it dropped so the instance's own rule applies", got)
-	}
 	s := Settings{CollisionPolicy: string(collide.Rename), Categories: n.Categories}
-	if got := s.CollisionFor("filme"); got != string(collide.Rename) {
-		t.Errorf("CollisionFor = %q, want the instance's own %q", got, collide.Rename)
+	if got := s.CollisionFor("filme"); got != string(collide.Ask) {
+		t.Errorf("CollisionFor = %q, want the category's own %q", got, collide.Ask)
 	}
 }
 

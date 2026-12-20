@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { regionFlag } from '@glimstone/core';
 import { useT } from '../lib/i18n';
 import { setLangPickerOpen, toggleLangPickerOpen, useLangPickerOpen } from '../lib/langPickerOpen';
 import { useTooltip } from './ui';
@@ -33,9 +34,9 @@ export function LanguagePicker({
   const tip = useTooltip<HTMLButtonElement>(t('lang.label'));
   const { role: _tipRole, tabIndex: _tipTabIndex, ...tipHoverProps } = tip.triggerProps;
 
-  // Loaded lazily so half a megabyte of flags stays out of the first paint.
+  // Loaded lazily so the flag sheet stays out of the first paint.
   useEffect(() => {
-    void import('../flags.css');
+    void import('@glimstone/core/flags.css');
   }, []);
 
   useEffect(() => {
@@ -74,7 +75,7 @@ export function LanguagePicker({
         <div
           role="listbox"
           aria-label={t('lang.label')}
-          className={`glim-card absolute start-0 z-50 max-h-72 w-52 overflow-y-auto p-1 ${
+          className={`glim-card glim-overlay absolute start-0 z-50 max-h-72 w-52 overflow-y-auto p-1 ${
             direction === 'up' ? 'bottom-full mb-2' : 'top-full mt-2'
           }`}
         >
@@ -89,8 +90,8 @@ export function LanguagePicker({
               }}
               className={`flex w-full items-center gap-2.5 rounded-[var(--radius-control)] px-2.5 py-1.5 text-start text-sm transition-colors ${
                 l.code === lang
-                  ? 'bg-carbon-surface2 text-carbon-text'
-                  : 'text-carbon-textSub hover:bg-hover hover:text-carbon-text'
+                  ? 'bg-stone-surface2 text-stone-text'
+                  : 'text-stone-textSub hover:bg-hover hover:text-stone-text'
               }`}
             >
               <Flag code={l.flag} />
@@ -104,11 +105,10 @@ export function LanguagePicker({
 }
 
 function Flag({ code }: { code: string }) {
+  const { flag, text } = regionFlag(code);
   return (
-    <span
-      className={`fi fi-${code} shrink-0 rounded-[2px]`}
-      style={{ width: '1.25em', height: '1em', display: 'inline-block' }}
-      aria-hidden
-    />
+    <span className="glim-flag shrink-0 rounded-[2px]" data-flag={flag} aria-hidden>
+      {text}
+    </span>
   );
 }

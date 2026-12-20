@@ -23,7 +23,7 @@ type watchingMember struct {
 }
 
 func (m *watchingMember) Members() []group.Member {
-	return []group.Member{{Kind: member.KindInstance, Relay: true, ID: desktopID, Name: "Workshop laptop", Deployment: "desktop"}}
+	return []group.Member{{Kind: member.KindInstance, Relay: true, ID: desktopID, Name: "Workshop laptop", Deployment: "desktop", State: group.StateApproved}}
 }
 func (m *watchingMember) RelayConnected() bool { return true }
 func (m *watchingMember) Close() error         { return nil }
@@ -222,7 +222,7 @@ var (
 )
 
 func (m *twoMembers) Members() []group.Member {
-	return []group.Member{{Kind: member.KindInstance, Relay: true, ID: aardvarkID, Name: "Aardvark"}, {Kind: member.KindInstance, Relay: true, ID: zebraID, Name: "Zebra"}}
+	return []group.Member{{Kind: member.KindInstance, Relay: true, ID: aardvarkID, Name: "Aardvark", State: group.StateApproved}, {Kind: member.KindInstance, Relay: true, ID: zebraID, Name: "Zebra", State: group.StateApproved}}
 }
 func (m *twoMembers) RelayConnected() bool { return true }
 func (m *twoMembers) Close() error         { return nil }

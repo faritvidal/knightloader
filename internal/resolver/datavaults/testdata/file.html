@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Download {{.Name}}</title>
+</head>
+<body>
+{{if .SignedIn}}        <a href="https://datavaults.co/?op=my_account" class="btn me-2 px-4 rounded-5">My Account</a>
+        <a href="https://datavaults.co/?op=logout" class="btn me-2 px-4 rounded-5">Logout</a>
+{{else}}        <a href="https://datavaults.co/login/" class="btn me-2 login-btn link-body-emphasis px-4 rounded-5">Login</a>
+{{end}}<div class="container">
+    <Form method="POST" action=''>
+      <input type="hidden" name="op" value="download1">
+      <input type="hidden" name="usr_login" value="">
+      <input type="hidden" name="id" value="{{.ID}}">
+      <input type="hidden" name="fname" value="{{.Name}}">
+      <input type="hidden" name="referer" value="">
+	  <div class="rounded">
+	  	<div class="row p-0">
+		  <div class="col col-lg-9">
+			  <h1 class="text-start fs-4 text-white m-4 d-flex text-truncate">
+			  	  <div class="text-white">
+				  	<span class="fs-6">Downloading</span><br />
+				    <span class="fw-bold fs-4" style="color:#f18e3d">{{.Name}}</span>
+				  </div>
+			  </h1>
+		  </div>
+		  <div class="col col-lg-3">
+			<button style="min-width:260px;line-height:20px;" type="submit" class="btn btn-primary d-block w-100 h-100 btn-premDownload text-end p-4" name="method_premium" value="Premium Download">
+				<span class="fw-bold fs-4 text-end" style="color:#f18e3d">Go Premium</span><br />
+			  	<span class="fs-6 text-end"><small>Ads free, instant download</small></span>
+			</button>
+		  </div>
+	  </div>
+	  </div>
+	  <div class="block p-3 mt-4">
+		<div class="col-12 my-3 my-lg-0">
+			<p class="mb-2 text-truncate text-center"><span class="fs-5 fw-bold">{{.Name}}</span></p>
+			<p class="mb-4 text-center">
+				<span class="fs-6 fw-600">Size:</span> {{.Size}}<br />
+				<span class="fs-6 fw-600">Uploaded:</span> 2025-11-04<br />
+			</p>
+			  <div class="text-start mb-4 col-lg-4 mx-auto">
+				<button style="min-width: 260px; " id="original" type="submit" class="btn btn-primary btn-prem w-100 shadow-sm mt-5 py-2 p-3 text-start btn-regDownload" name="method_free" value="Free Download">
+				  Click Here To Continue Download
+				  	</button>
+			  </div>
+		</div>
+	  </div>
+    </Form>
+</div>
+</body>
+</html>

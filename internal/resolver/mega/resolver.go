@@ -6,6 +6,7 @@ package mega
 import (
 	"context"
 	"errors"
+	"maps"
 	"path"
 	"slices"
 	"sort"
@@ -35,6 +36,8 @@ type Resolver struct {
 var _ resolver.Resolver = Resolver{}
 
 func (Resolver) Info() resolver.Info { return resolver.Info{ID: ResolverID, Prio: prio} }
+
+func (Resolver) Domains() []string { return slices.Sorted(maps.Keys(hosts)) }
 
 // Match claims every link Parse reads, and also one whose key is cut short,
 // so that it fails with that said rather than somewhere down the chain.

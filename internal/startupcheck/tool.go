@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/junkerderprovinz/knightloader/internal/nowindow"
+	"github.com/junkerderprovinz/knightloader/internal/execx"
 )
 
 // Tool finds one binary and runs it once for its version.
@@ -62,12 +62,14 @@ func Tool(ctx context.Context, t ToolTarget, timeout time.Duration) Check {
 	runCtx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 
-	// CombinedOutput and not Output, because `java -version` prints to
-	// stderr: it is the two-dash `--version` (JDK 9+) that goes to stdout,
-	// and reading stdout alone would report "found, version unknown" for
-	// every healthy JVM in the shipped image.
-	out, runErr := nowindow.CommandContext(runCtx, path, t.Args...).CombinedOutput()
-	line := firstLine(string(out))
+	// Both streams, because `java -version` prints to stderr: it is the
+	// two-dash `--version` (JDK 9+) that goes to stdout, and reading stdout
+	// alone would report "found, version unknown" for every healthy JVM in the
+	// shipped image. execx kills the whole tree at the deadline and stops
+	// waiting for output a child left open, so a wrapper script whose child
+	// hangs cannot hold the pass, and shutdown with it.
+	out, runErr := execx.Run(runCtx, path, t.Args, nil)
+	line := firstLine(out)
 
 	if runCtx.Err() != nil {
 		// Checked before runErr and without asking which of the two

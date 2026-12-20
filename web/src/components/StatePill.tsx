@@ -11,19 +11,18 @@ const TONE: Record<Tone, string> = {
   warn: 'bg-statusWarnBg text-statusWarn',
   fail: 'bg-statusFailBg text-statusFail',
   // Two tiers up, so it shows on a surface2 tile as well as on a card.
-  neutral: 'bg-carbon-surface3 text-carbon-textSub',
+  neutral: 'bg-stone-surface3 text-stone-textSub',
   run: 'bg-accentSoft text-accentInk',
 };
 
-/** StatePill says in a word or two where something stands. `tip` holds the
- *  sentence behind the word. */
+/** StatePill says in a word or two where something stands, by its wash and
+ *  ink alone. `tip` holds the sentence behind the word. */
 export function StatePill({ label, tone, tip }: { label: string; tone: Tone; tip?: string }) {
   return (
     <span
       className={`inline-flex h-[22px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[min(6px,var(--radius-pill))] px-[9px]
         text-xs font-semibold ${TONE[tone]}`}
     >
-      {tone === 'run' && <span aria-hidden="true" className="glim-live h-1.5 w-1.5 rounded-full bg-current" />}
       {label}
       {tip && <InfoBubble tip={tip} onColor />}
     </span>
@@ -34,7 +33,7 @@ export function StatePill({ label, tone, tip }: { label: string; tone: Tone; tip
  *  a middle dot between its parts. */
 export function OkState({ parts }: { parts: string[] }) {
   return (
-    <span className="glim-num inline-flex shrink-0 items-center gap-2 whitespace-nowrap text-[13px] text-carbon-textSub">
+    <span className="glim-num inline-flex shrink-0 items-center gap-2 whitespace-nowrap text-[13px] text-stone-textSub">
       <span aria-hidden="true" className="h-[7px] w-[7px] shrink-0 rounded-full bg-statusOkSolid" />
       {parts.map((part, i) => (
         <Fragment key={i}>

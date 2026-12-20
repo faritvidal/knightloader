@@ -1,6 +1,8 @@
+import { RunStrip } from '@glimstone/react/RunStrip';
 import { FieldGroup, IconBadge, NumberInput, TextInput, ToggleRow, useTooltip } from '../../../components/ui';
 import { Tabs } from '../../../components/Tabs';
 import { IconTrash } from '../../../lib/icons';
+import { deliveryMarks, useDeliveryRunsText } from '../../../lib/deliveryRuns';
 import { useT } from '../../../lib/i18n';
 import {
   DEFAULT_TIMEOUT_SECONDS,
@@ -21,8 +23,8 @@ import { TargetHealth } from './TargetHealth';
 import { TargetProbe } from './TargetProbe';
 
 /**
- * TargetRow shows one channel as its name, kind and host, and everything about
- * it in the window the row opens.
+ * TargetRow shows one channel as its name, kind and host with its last
+ * messages at the end, and everything about it in the window the row opens.
  */
 export function TargetRow({
   row,
@@ -50,6 +52,7 @@ export function TargetRow({
   onRemove: () => void;
 }) {
   const { t } = useT();
+  const runsText = useDeliveryRunsText();
   const kindName = useKindName();
   // Only the host, since ntfy and Gotify can take their credential in the query.
   const host = hostOf(addressOf(row)) || addressOf(row);
@@ -58,33 +61,38 @@ export function TargetRow({
   const title = row.name?.trim() || kindName(row.kind);
 
   return (
-    <li className={last ? '' : 'border-b border-carbon-border/60'}>
+    <li className={last ? '' : 'border-b border-stone-border/60'}>
       <div className="grid grid-cols-[1fr_auto] items-center gap-3 py-2.5">
         <button type="button" onClick={onToggle} aria-haspopup="dialog" className="flex min-w-0 items-center gap-3 text-start">
-          <span className="glim-num w-5 shrink-0 text-xs text-carbon-textMuted">{index + 1}</span>
+          <span className="glim-num w-5 shrink-0 text-xs text-stone-textMuted">{index + 1}</span>
           <span className="min-w-0 flex-1">
-            <span className="block truncate text-sm text-carbon-text">{title}</span>
-            <span dir="ltr" className="block truncate text-meta text-carbon-textMuted">
+            <span className="block truncate text-sm text-stone-text">{title}</span>
+            <span dir="ltr" className="block truncate text-meta text-stone-textMuted">
               {host ? `${kindName(row.kind)} · ${host}` : kindName(row.kind)}
             </span>
           </span>
           {ticked > 0 && <TickedCount n={ticked} />}
           {/* Only the off state is marked. */}
           {!row.enabled && (
-            <span className="hidden shrink-0 text-meta uppercase tracking-wider text-carbon-textMuted sm:block">
+            <span className="hidden shrink-0 text-meta uppercase tracking-wider text-stone-textMuted sm:block">
               {t('settings.modules.off')}
             </span>
           )}
         </button>
-        <IconBadge
-          icon={<IconTrash width={16} height={16} />}
-          hue={index}
-          title={t('settings.eventTargets.remove')}
-          aria-label={t('settings.eventTargets.remove')}
-          // No blur, so no commit happens in front of the removal.
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={onRemove}
-        />
+        <span className="flex shrink-0 items-center gap-1.5">
+          <span className="glim-list-row-runs">
+            <RunStrip runs={deliveryMarks(status?.recent ?? [])} text={runsText} />
+          </span>
+          <IconBadge
+            icon={<IconTrash width={16} height={16} />}
+            hue={index}
+            title={t('settings.eventTargets.remove')}
+            aria-label={t('settings.eventTargets.remove')}
+            // No blur, so no commit happens in front of the removal.
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={onRemove}
+          />
+        </span>
       </div>
       <RowRefusal field={`notifyChannels.${index}`} />
 
@@ -102,7 +110,7 @@ export function TargetRow({
           </SettingRow>
 
           <ChannelFields row={row} onChange={onChange} />
-          {host !== '' && <p className="text-xs text-carbon-textMuted">{t('settings.eventTargets.leavesTheBox', { host })}</p>}
+          {host !== '' && <p className="text-xs text-stone-textMuted">{t('settings.eventTargets.leavesTheBox', { host })}</p>}
 
           <SettingRow label={t('settings.eventTargets.on')} hint={t('settings.eventTargets.onHint')}>
             <Tabs
@@ -147,7 +155,7 @@ export function TargetRow({
                   step={1}
                   onValue={(v) => onChange({ ...row, attempts: clamp(v, MAX_ATTEMPTS) })}
                 />
-                <span className="shrink-0 text-meta text-carbon-textMuted">
+                <span className="shrink-0 text-meta text-stone-textMuted">
                   {(row.attempts ?? 0) === 0 ? t('settings.eventTargets.attemptsDefault') : String(row.attempts)}
                 </span>
               </div>
@@ -157,12 +165,13 @@ export function TargetRow({
                 <NumberInput
                   dir="ltr"
                   value={row.timeoutSeconds ?? 0}
+                  unit={t('fieldUnit.seconds', { n: row.timeoutSeconds ?? 0 })}
                   min={0}
                   max={MAX_TIMEOUT_SECONDS}
                   step={1}
                   onValue={(v) => onChange({ ...row, timeoutSeconds: clamp(v, MAX_TIMEOUT_SECONDS) })}
                 />
-                <span className="glim-num shrink-0 text-meta text-carbon-textMuted">
+                <span className="glim-num shrink-0 text-meta text-stone-textMuted">
                   {(row.timeoutSeconds ?? 0) === 0 ? DEFAULT_TIMEOUT_SECONDS : row.timeoutSeconds}
                 </span>
               </div>
@@ -193,7 +202,7 @@ function TickedCount({ n }: { n: number }) {
   const { role: _tipRole, tabIndex: _tipTabIndex, ...tipHoverProps } = tip.triggerProps;
   return (
     <>
-      <span {...tipHoverProps} className="glim-num hidden shrink-0 text-xs text-carbon-textSub sm:block">
+      <span {...tipHoverProps} className="glim-num hidden shrink-0 text-xs text-stone-textSub sm:block">
         {n}
       </span>
       {tip.node}
@@ -209,8 +218,8 @@ function PlaceholderChip({ name, tip: tipText, unused }: { name: string; tip: st
       <code
         dir="ltr"
         {...tip.triggerProps}
-        className={`rounded-[var(--radius-pill)] bg-carbon-surface2 px-1.5 py-0.5 text-meta ${
-          unused ? 'text-carbon-textMuted line-through' : 'text-carbon-textSub'
+        className={`rounded-[var(--radius-pill)] bg-stone-surface2 px-1.5 py-0.5 text-meta ${
+          unused ? 'text-stone-textMuted line-through' : 'text-stone-textSub'
         }`}
       >
         {name}

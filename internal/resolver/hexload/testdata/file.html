@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Hexload - Secure Private Cloud Storage and CDN for Creators</title>
+</head>
+<body>
+{{if .SignedIn}}<a class="dropdown-item" href="https://hexload.com/?op=logout">Logout</a>
+{{else}}<a href="https://hexload.com/login.html" class="btn btn-sm">Login</a>
+{{end}}<div class="container">
+  <div class="card shadow p-2 pt-3 text-center">
+   <div class="">
+    <h2 style="word-break: break-all;" class="myspan3 text-break">
+     {{.Name}}
+    </h2>
+    <font style="font-size:12px;">
+     You have requested
+      <font color="red" class="myspan4">https://hexload.com/{{.ID}}</font>
+    </font>
+    <br/>
+    <a href="https://hexload.com/?op=report_file&id={{.ID}}" target="_blank" class="btn btn-danger btn-sm rounded mt-4 "><i class="fad fa-flag h5 text-white"></i> Report Abuse</a>
+    <br/>
+    <span class="mt-4"><i class="fad fa-file h5"></i> File Size:  {{.Size}}</span>
+    <br/>
+   </div>
+  </div>
+  <div class="card shadow p-2 text-center">
+   <div class="">
+     <p class="mt-4">
+      <a href="#" target="_blank" class="animated-button2 random-ad-btn">
+       <i class="fa fa-download me-2"></i>  Download Now
+      </a>
+     </p>
+    <div class="" id="mypdownload">
+     <form name="F1" method="POST" action="">
+       <input type="hidden" name="op" value="download1">
+       <input type="hidden" name="usr_login" value="">
+       <input type="hidden" name="id" value="{{.ID}}">
+       <input type="hidden" name="fname" value="{{.Name}}">
+       <input type="hidden" name="referer" value="">
+       <div class="single-blog">
+         <button type="button" name="method_free" id="btn_download"
+                 value="Free Download"
+                 class="btn btn-success rounded d-block mt-4 mb-4 text-white mx-auto">
+          <i class="fad fa-download text-white h5"></i> <span class="h5">Free Download</span></button><br>
+       </div>
+     </form>
+    </div>
+   </div>
+  </div>
+</div>
+</body>
+</html>

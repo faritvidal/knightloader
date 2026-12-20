@@ -52,7 +52,7 @@ func TestACutOffSettingsFileIsKeptBeforeTheNextSave(t *testing.T) {
 // One hand-edited value of the wrong type costs that value and nothing else.
 func TestAMistypedValueCostsOnlyItsOwnSetting(t *testing.T) {
 	dir := t.TempDir()
-	writeSettings(t, dir, `{"maxConcurrent": "three", "speedLimit": 5000}`)
+	writeSettings(t, dir, `{"maxConcurrent": "three", "speedLimit": 5000, "sizeUnit": 1024}`)
 
 	s, err := Load(dir)
 	if err != nil {

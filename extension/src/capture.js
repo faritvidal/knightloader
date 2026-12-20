@@ -78,6 +78,13 @@ async function releaseFeature(key) {
   if (signin.on) keep.add('cookies');
   if (cnl.on) CNL_ACCESS.origins.forEach((o) => keep.add(o));
   if (video.running.includes(VIDEO_OTHER.id)) VIDEO_OTHER.origins.forEach((o) => keep.add(o));
+  // A video site or sign-in switched on while all websites were granted asked
+  // for nothing, so it runs on that grant until it holds its own.
+  const leaning = [...videoAccess(video.running).origins, ...(signin.on ? signinAccess(signin.sites).origins : [])];
+  if (leaning.length) {
+    const held = new Set((await chrome.permissions.getAll()).origins ?? []);
+    if (leaning.some((o) => !held.has(o))) keep.add('<all_urls>');
+  }
   for (const [state, access] of [
     [takeover, TAKEOVER_ACCESS],
     [media, MEDIA_ACCESS],
@@ -170,7 +177,7 @@ function takeoverVerdict(item, rules, now = Date.now(), bypassUntil = 0) {
     const name = downloadName(item).toLowerCase();
     if (!types.some((ext) => name.endsWith('.' + ext))) return { take: false, why: 'type' };
   }
-  const min = Number(rules.minSizeMb) * 1e6;
+  const min = Number(rules.minSizeMb) * 1024 ** 2;
   if (min > 0) {
     const size = Number(item.totalBytes) > 0 ? Number(item.totalBytes) : Number(item.fileSize);
     if (!(size >= min)) return { take: false, why: 'size' };

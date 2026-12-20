@@ -190,9 +190,10 @@ func (m *Manager) List() []Instance {
 	return out
 }
 
-// reachable returns every member addressable now, keyed by its id, together
-// with the group, from one snapshot so a member never outlives its group. A
-// member is listed only under an id shaped like an instance's.
+// reachable returns every approved member addressable now, keyed by its id,
+// together with the group, from one snapshot so a member never outlives its
+// group. A member is listed only under an id shaped like an instance's. One
+// that only holds the words waits on the Pairing card until it is approved.
 func (m *Manager) reachable() (map[string]Instance, GroupView) {
 	m.mu.Lock()
 	g := m.grp
@@ -202,7 +203,7 @@ func (m *Manager) reachable() (map[string]Instance, GroupView) {
 		return out, nil
 	}
 	for _, mb := range g.Members() {
-		if mb.Kind != member.KindInstance || !mb.Online() || !relay.ValidInstanceID(mb.ID) {
+		if mb.Kind != member.KindInstance || mb.State != group.StateApproved || !mb.Online() || !relay.ValidInstanceID(mb.ID) {
 			continue
 		}
 		in := Instance{Name: mb.ID, RelayID: mb.ID, Address: mb.Address, Deployment: mb.Deployment, direct: mb.Direct, viaRelay: mb.Relay}

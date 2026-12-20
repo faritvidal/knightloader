@@ -51,8 +51,112 @@ const INTEGRATIONS = ['/settings/integrations'];
 /** Every release that brought something new, newest first. */
 export const RELEASES: Release[] = [
   {
-    version: '2.9.9',
+    version: '3.1.6',
     changes: [
+      { id: 'own-hosters', text: 'whatsnew.change.ownHosters' },
+      { id: 'captcha-desk', text: 'whatsnew.change.captchaDesk' },
+      { id: 'protector-pages', text: 'whatsnew.change.protectorPages' },
+      { id: 'more-debrid', text: 'whatsnew.change.moreDebrid' },
+      { id: 'video-hosters', text: 'whatsnew.change.videoHosters' },
+      { id: 'kvs-sites', text: 'whatsnew.change.kvsSites' },
+      { id: 'browser-check', text: 'whatsnew.change.browserCheck' },
+      { id: 'overview-tiles', text: 'whatsnew.change.overviewTiles' },
+      { id: 'backup-schedule', text: 'whatsnew.change.backupSchedule' },
+      { id: 'ask-overwrite', text: 'whatsnew.change.askOverwrite', names: { ask: 'conflict.policyAsk' } },
+      { id: 'binary-sizes', text: 'whatsnew.change.binarySizes' },
+    ],
+  },
+  {
+    version: '3.1.5',
+    changes: [{ id: 'phone-cnl', text: 'whatsnew.change.phoneCnl' }],
+  },
+  {
+    version: '3.1.4',
+    changes: [
+      { id: 'link-protectors', text: 'whatsnew.change.linkProtectors' },
+      { id: 'protector-browser', text: 'whatsnew.change.protectorBrowser' },
+      {
+        id: 'indexer-search',
+        to: ACCOUNTS,
+        text: 'whatsnew.change.indexerSearch',
+        names: { name: 'indexers.title', search: 'indexerSearch.open' },
+      },
+      {
+        id: 'feed-opml',
+        to: ['/settings/downloads'],
+        text: 'whatsnew.change.feedOpml',
+        names: { name: 'settings.module.feeds', import: 'settings.feeds.import', export: 'settings.feeds.export' },
+      },
+      // Drawn only while the subscriptions module is on.
+      { id: 'feed-discovery', to: ['/settings/downloads'], text: 'whatsnew.change.feedDiscovery', names: { add: 'settings.feeds.add' } },
+      // The card is drawn in the desktop app only, so a server shows no way there.
+      { id: 'master-password', text: 'whatsnew.change.masterPassword', names: { name: 'master.title', page: 'settings.nav.access' } },
+      { id: 'picture-style', text: 'whatsnew.change.pictureStyle' },
+      { id: 'app-lock', text: 'whatsnew.change.appLock' },
+    ],
+  },
+  {
+    version: '3.1.0',
+    changes: [
+      { id: 'region', to: ['/settings/appearance'], text: 'whatsnew.change.regionFormat', names: { name: 'settings.region' } },
+      // Drawn only while no login password is set.
+      {
+        id: 'notices-dismiss',
+        to: ['/settings/pairing'],
+        text: 'whatsnew.change.noticesDismiss',
+        names: { name: 'settings.dialogs.title' },
+      },
+      { id: 'fortress-tools', text: 'whatsnew.change.fortressTools', names: { name: 'pairing.fortressAction.mcpAct' } },
+      { id: 'component-licences', to: ['/settings/help'], text: 'whatsnew.change.componentLicences', names: { name: 'componentsCard.title' } },
+      { id: 'own-relay-run', to: ['/settings/pairing'], text: 'whatsnew.change.ownRelayRun', names: { name: 'relay.own' } },
+      { id: 'batch-priority-inherit', to: ['/collector'], text: 'whatsnew.change.batchPriorityInherit', names: { name: 'props.inherit' } },
+      { id: 'project-relay-yggdrasil', text: 'whatsnew.change.projectRelayYggdrasil' },
+      {
+        id: 'crypto-lightning',
+        to: ['/settings/help'],
+        text: 'whatsnew.change.cryptoLightning',
+        names: { name: 'settings.about.cryptoTitle' },
+      },
+      { id: 'yggdrasil-links', text: 'whatsnew.change.yggdrasilLinks' },
+      { id: 'relay-yggdrasil', text: 'whatsnew.change.relayYggdrasil', names: { name: 'relay.serve' } },
+      {
+        id: 'kit-components',
+        to: ['/settings/help'],
+        text: 'whatsnew.change.kitComponents',
+        names: { name: 'componentsCard.title' },
+      },
+    ],
+  },
+  {
+    version: '3.0.0',
+    changes: [
+      {
+        id: 'light-icons-layout',
+        text: 'whatsnew.change.lightIconsLayout',
+        names: { page: 'settings.nav.appearance', light: 'settings.light.title', icons: 'settings.glyphs.title', layout: 'settings.layout.title' },
+      },
+      {
+        id: 'collector-schedule',
+        text: 'whatsnew.change.collectorSchedule',
+        names: { action: 'settings.schedule.action.confirm', startAll: 'collector.startAll' },
+      },
+      { id: 'keep2share-traffic', text: 'whatsnew.change.keep2shareTraffic' },
+      {
+        id: 'start-questions',
+        to: ['/settings/collector'],
+        text: 'whatsnew.change.startQuestions',
+        names: {
+          offline: 'settings.downloads.offlineOnStart',
+          dupes: 'settings.downloads.dupesOnStart',
+          page: 'settings.nav.collector',
+        },
+      },
+      {
+        id: 'phone-app-update',
+        text: 'whatsnew.change.phoneAppUpdate',
+        names: { page: 'nav.overview', notice: 'notice.appUpdate.title' },
+      },
+      { id: 'captcha-keys-jd', text: 'whatsnew.change.captchaKeysJD' },
       { id: 'channel-subscriptions', text: 'whatsnew.change.channelSubscriptions', names: { downloads: 'settings.nav.downloads' } },
       { id: 'mediathek-subscriptions', text: 'whatsnew.change.mediathekSubscriptions', names: { search: 'settings.feeds.subscribeSearch' } },
       { id: 'subscription-downloads', text: 'whatsnew.change.subscriptionDownloads', names: { start: 'settings.feeds.autoStart' } },
@@ -65,11 +169,6 @@ export const RELEASES: Release[] = [
       },
       { id: 'media-repeats', text: 'whatsnew.change.mediaRepeats', names: { anyway: 'collector.filtered.downloadAnyway' } },
       { id: 'app-subscriptions', text: 'whatsnew.change.appSubscriptions' },
-    ],
-  },
-  {
-    version: '2.9.8',
-    changes: [
       { id: 'extension-relay', text: 'whatsnew.change.extensionRelay', names: { relay: 'relay.title' } },
       { id: 'app-relay', text: 'whatsnew.change.appRelay', names: { relay: 'relay.title' } },
       { id: 'app-actions', text: 'whatsnew.change.appActions', names: { more: 'menu.more' } },
@@ -82,11 +181,6 @@ export const RELEASES: Release[] = [
       { id: 'app-video-format', text: 'whatsnew.change.appVideoFormat' },
       { id: 'app-notifications', text: 'whatsnew.change.appNotifications' },
       { id: 'app-routes', text: 'whatsnew.change.appRoutes' },
-    ],
-  },
-  {
-    version: '2.9.6',
-    changes: [
       { id: 'signin-service', text: 'whatsnew.change.signInService', names: { page: 'settings.nav.access' } },
       { id: 'account-ends', text: 'whatsnew.change.accountEnds' },
       { id: 'phrase-rotates', text: 'whatsnew.change.phraseRotates' },
@@ -104,15 +198,7 @@ export const RELEASES: Release[] = [
       { id: 'backup-app', text: 'whatsnew.change.backupApp' },
       { id: 'dashboards', text: 'whatsnew.change.dashboards' },
       { id: 'more-event-targets', text: 'whatsnew.change.moreEventTargets' },
-    ],
-  },
-  {
-    version: '2.9.5',
-    changes: [{ id: 'version-card', text: 'whatsnew.change.versionCard', names: { name: 'versionCard.title' } }],
-  },
-  {
-    version: '2.9.3',
-    changes: [
+      { id: 'version-card', text: 'whatsnew.change.versionCard', names: { name: 'versionCard.title' } },
       { id: 'appimage', to: ['/settings/browsertools'], text: 'whatsnew.change.appImage' },
       {
         id: 'connection-rows',
@@ -120,20 +206,10 @@ export const RELEASES: Release[] = [
         names: { signIn: 'signInBrowser.signInHere', test: 'siteLogins.test', edit: 'siteLogins.edit', remove: 'accounts.remove' },
       },
       { id: 'parked-band', text: 'whatsnew.change.parkedBand' },
-    ],
-  },
-  {
-    version: '2.9.2',
-    changes: [
       // Drawn in the VPN and MCP client windows.
       { id: 'picker-look', to: INTEGRATIONS, text: 'whatsnew.change.pickerLook' },
       // Drawn in the folder window, on a share the container cannot follow.
       { id: 'exclusive-shares', to: ['/settings/look'], text: 'whatsnew.change.exclusiveShares' },
-    ],
-  },
-  {
-    version: '2.9.1',
-    changes: [
       {
         id: 'qbittorrent',
         to: ['/settings/help'],
@@ -307,7 +383,8 @@ export const RELEASES: Release[] = [
         text: 'whatsnew.change.oled',
         names: { oled: 'settings.oled', theme: 'settings.theme' },
       },
-      // Drawn only where the device has a colour, and its sentence says so.
+      // The marker sits on the whole accent row: the wand inside it is drawn
+      // only where the device has a colour, and the sentence says so.
       {
         id: 'system-accent',
         to: ['/settings/appearance'],
@@ -407,7 +484,7 @@ export const RELEASES: Release[] = [
         id: 'auto-backups',
         to: ['/settings/look'],
         text: 'whatsnew.change.autoBackups',
-        names: { name: 'settings.autoBackup.title', card: 'settings.transfer.cardTitle' },
+        names: { name: 'settings.autoBackup.title', card: 'settings.autoBackup.title' },
       },
       {
         id: 'backup-everything',
@@ -568,7 +645,6 @@ export const RELEASES: Release[] = [
       { id: 'overview-head', to: ['/'], text: 'whatsnew.change.overviewHead', names: { name: 'nav.overview' } },
       {
         id: 'overview-needs',
-        to: ['/'],
         text: 'whatsnew.change.overviewNeeds',
         names: { name: 'overview.needs.title' },
       },
@@ -747,7 +823,7 @@ export const RELEASES: Release[] = [
           log: 'settings.diagnostics.logTitle',
         },
       },
-      { id: 'picker-search-field', to: ACCOUNTS, text: 'whatsnew.change.pickerSearch' },
+      { id: 'picker-search-field', text: 'whatsnew.change.pickerSearch' },
       { id: 'picker-form', to: ACCOUNTS, text: 'whatsnew.change.pickerForm' },
       {
         id: 'display-card',

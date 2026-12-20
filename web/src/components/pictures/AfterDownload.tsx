@@ -1,17 +1,8 @@
-import type { ComponentType, SVGProps } from 'react';
 import { useT } from '../../lib/i18n';
 import { useTooltip } from '../ui';
-import {
-  IconArchive,
-  IconCheck,
-  IconDownload,
-  IconFolderOpen,
-  IconShield,
-  IconShieldOn,
-  IconTrash,
-} from '../../lib/icons';
-import { FILL, GROUND, OK, QUIET, SURFACE, trip, useStage, type Trip } from './scene';
-import { Answer, Hop, Traveller, litFrom, loopOf, type Loop } from './station';
+import { ART, Kit, Lit, Part, Pop, fitWidth, type KitName } from './art';
+import { trip, useStage, type Trip } from './scene';
+import { Hop, Traveller, litFrom, loopOf, type Loop } from './station';
 
 /** Which of the steps after a download are switched on. The download itself always happens. */
 export interface AfterDownloadSteps {
@@ -34,7 +25,8 @@ export type StationWays = Partial<Record<keyof AfterDownloadSteps, StationWay>>;
 interface Station {
   id: string;
   label: string;
-  glyph: ComponentType<SVGProps<SVGSVGElement>>;
+  /** What stands at the station, and which groups of it. */
+  thing: { name: KitName; only?: string[] };
   on: boolean;
   way?: StationWay;
 }
@@ -56,16 +48,19 @@ interface Arrangement {
   cell: (i: number) => Box;
   captionClass: string;
   className: string;
+  /** How big a station's thing stands. */
+  size: number;
 }
 
 const ROW: Arrangement = {
   width: 616,
-  height: 98,
-  at: (i) => [44 + i * 88, 30],
-  caption: (i) => ({ x: 2 + i * 88, y: 54, width: 84, height: 44 }),
-  cell: (i) => ({ x: 2 + i * 88, y: 4, width: 84, height: 94 }),
+  height: 104,
+  at: (i) => [44 + i * 88, 28],
+  caption: (i) => ({ x: 2 + i * 88, y: 58, width: 84, height: 44 }),
+  cell: (i) => ({ x: 2 + i * 88, y: 2, width: 84, height: 100 }),
   captionClass: 'items-center text-center',
-  className: 'hidden max-w-[44rem] @[38rem]:block',
+  className: 'kl-net-wide kl-net-38 max-w-[44rem]',
+  size: 46,
 };
 
 const COLUMN: Arrangement = {
@@ -75,7 +70,8 @@ const COLUMN: Arrangement = {
   caption: (i) => ({ x: 56, y: 8 + i * 40, width: 230, height: 36 }),
   cell: (i) => ({ x: 2, y: 6 + i * 40, width: 286, height: 40 }),
   captionClass: 'justify-center',
-  className: 'block max-w-[20rem] @[38rem]:hidden',
+  className: 'kl-net-narrow kl-net-38 max-w-[20rem]',
+  size: 30,
 };
 
 const RADIUS = 17;
@@ -99,12 +95,12 @@ export function AfterDownload({
 }) {
   const { t } = useT();
   const stations: Station[] = [
-    { id: 'download', label: t('status.running'), glyph: IconDownload, on: true },
-    { id: 'verify', label: t('status.verifying'), glyph: IconShieldOn, on: steps.verify, way: ways.verify },
-    { id: 'repair', label: t('status.repairing'), glyph: IconShield, on: steps.repair, way: ways.repair },
-    { id: 'unpack', label: t('status.extracting'), glyph: IconArchive, on: steps.unpack, way: ways.unpack },
-    { id: 'move', label: t('picture.journey.move'), glyph: IconFolderOpen, on: steps.move, way: ways.move },
-    { id: 'cleanup', label: t('picture.journey.cleanup'), glyph: IconTrash, on: steps.cleanup, way: ways.cleanup },
+    { id: 'download', label: t('status.running'), thing: { name: 'cloud' }, on: true },
+    { id: 'verify', label: t('status.verifying'), thing: { name: 'shield', only: ['shield-body', 'shield-check'] }, on: steps.verify, way: ways.verify },
+    { id: 'repair', label: t('status.repairing'), thing: { name: 'shield', only: ['shield-body', 'shield-plaster'] }, on: steps.repair, way: ways.repair },
+    { id: 'unpack', label: t('status.extracting'), thing: { name: 'zip' }, on: steps.unpack, way: ways.unpack },
+    { id: 'move', label: t('picture.journey.move'), thing: { name: 'folder' }, on: steps.move, way: ways.move },
+    { id: 'cleanup', label: t('picture.journey.cleanup'), thing: { name: 'bin' }, on: steps.cleanup, way: ways.cleanup },
   ];
   // Read out as the steps that run, since the picture says no more than that.
   const label = `${title}: ${stations.filter((s) => s.on).map((s) => s.label).join(', ')}`;
@@ -134,49 +130,33 @@ function Walk({ arrangement, stations, label }: { arrangement: Arrangement; stat
       // One image, until a part of it can be pressed.
       role={stations.some((s) => s.way) ? 'group' : 'img'}
       aria-label={label}
-      className={`mx-auto w-full overflow-visible ${arrangement.className}`}
+      className={`${ART} mx-auto w-full overflow-visible ${arrangement.className}`}
     >
-      <path
-        d={walk.motion.path}
-        fill="none"
-        stroke={QUIET}
-        strokeOpacity=".6"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeDasharray="2 7"
-      />
+      <Part name="way">
+        <path d={walk.motion.path} className="kl-art-track" />
+      </Part>
 
       {stations.map((s, i) => (
         <StationMark key={s.id} station={s} index={i} arrangement={arrangement} walk={walk} loop={loop} still={still} />
       ))}
 
-      <rect
-        x={endX - 13}
-        y={endY - 16}
-        width="26"
-        height="32"
-        rx="6"
-        fill="none"
-        stroke={QUIET}
-        strokeOpacity=".6"
-        strokeDasharray="3 4"
-      />
-      {still ? (
-        <g transform={`translate(${endX} ${endY})`}>
-          <Sheet />
-        </g>
-      ) : (
-        <Traveller trip={walk} loop={loop} taking={walk.stops.filter((_, i) => stations[i]?.on)}>
-          <Sheet />
-        </Traveller>
-      )}
-      <g transform={`translate(${endX + 11} ${endY - 14})`} opacity={still ? undefined : 0}>
-        {!still && <animate attributeName="opacity" {...litFrom(walk.stops[finish].arrive, loop)} {...loop.smil} />}
-        <circle r="7" fill={OK} stroke={SURFACE} strokeWidth="1.5" />
-        <g color={SURFACE}>
-          <IconCheck x={-4.5} y={-4.5} width={9} height={9} />
-        </g>
-      </g>
+      {/* Where the finished file comes to rest: the disk, with the seal it earns. */}
+      <Part name="disk" layer={3}>
+        <Pop x={endX} y={endY}>
+          <Kit name="drive" x={0} y={0} width={fitWidth('drive', arrangement.size)} />
+        </Pop>
+      </Part>
+      <Part name="sheet" layer={5}>
+        {/* The still frame has the file arrived, which the seal on the disk says. */}
+        {!still && (
+          <Traveller trip={walk} loop={loop} taking={walk.stops.filter((_, i) => stations[i]?.on)}>
+            <Sheet />
+          </Traveller>
+        )}
+      </Part>
+      <Part name="seal" layer={6}>
+        <Check x={endX} y={endY} size={arrangement.size} at={walk.stops[finish].arrive} loop={loop} still={still} />
+      </Part>
 
       <Caption box={arrangement.caption(finish)} className={arrangement.captionClass} name={t('status.done')} on />
     </svg>
@@ -201,30 +181,26 @@ function StationMark({
 }) {
   const [x, y] = arrangement.at(index);
   const { arrive } = walk.stops[index];
-  const Glyph = s.glyph;
-  const glyph = <Glyph x={-9} y={-9} width={18} height={18} />;
   const tip = useTooltip<SVGGElement>(s.way?.leadsTo ?? null);
+  const size = arrangement.size;
+  const radius = size / 2 + 3;
+  const width = fitWidth(s.thing.name, s.on ? size : size - 6);
 
   const drawn = (
     <>
-      <g transform={`translate(${x} ${y})`} data-station={s.id} data-state={s.on ? 'on' : 'off'}>
-        {s.way && <circle className="kl-station-ring" r={RADIUS + 5} />}
-        {s.on && !still && <Answer radius={RADIUS} at={arrive} loop={loop} />}
-        <g>
-          {s.on && !still && <Hop at={arrive} loop={loop} />}
-          <circle r={RADIUS} fill={GROUND} stroke={s.on ? undefined : QUIET} strokeOpacity=".6" strokeDasharray="3 4" />
-          <g color={QUIET} opacity={s.on ? undefined : 0.6}>
-            {glyph}
-          </g>
-          {s.on && (
-            <g opacity={still ? undefined : 0}>
-              {!still && <animate attributeName="opacity" {...litFrom(arrive, loop)} {...loop.smil} />}
-              <circle r={RADIUS} fill={FILL} />
-              <g color={SURFACE}>{glyph}</g>
+      <Part name={s.id} layer={index === 0 ? 1 : 2}>
+        <g transform={`translate(${x} ${y})`} data-station={s.id} data-state={s.on ? 'on' : 'off'}>
+          {s.way && <circle className="kl-station-ring" r={radius + 4} />}
+          <g>
+            {s.on && !still && <Hop at={arrive} loop={loop} />}
+            {/* A station that is off has its thing set back. */}
+            <g opacity={s.on ? undefined : 0.35}>
+              <Kit name={s.thing.name} only={s.thing.only} x={0} y={0} width={width} />
             </g>
-          )}
+            {s.on && <Check x={0} y={0} size={size} at={arrive} loop={loop} still={still} />}
+          </g>
         </g>
-      </g>
+      </Part>
       <Caption box={arrangement.caption(index)} className={arrangement.captionClass} name={s.label} on={s.on} />
     </>
   );
@@ -246,7 +222,7 @@ function StationMark({
       }}
     >
       {/* Unpainted, so the gap between a station and its name answers the pointer too. */}
-      <rect {...arrangement.cell(index)} fill="none" pointerEvents="all" />
+      <rect {...arrangement.cell(index)} fill="none" pointerEvents="visibleFill" />
       {drawn}
       {tip.node}
     </g>
@@ -258,7 +234,7 @@ function Caption({ box, className, name, on }: { box: Box; className: string; na
   return (
     <foreignObject {...box}>
       <div
-        className={`flex h-full flex-col text-meta leading-tight ${className} ${on ? 'text-carbon-text' : 'text-carbon-textMuted'}`}
+        className={`flex h-full flex-col text-meta leading-tight ${className} ${on ? 'text-stone-text' : 'text-stone-textMuted'}`}
       >
         <span className="max-w-full break-words">{name}</span>
         {!on && <span>{t('settings.modules.off')}</span>}
@@ -267,13 +243,19 @@ function Caption({ box, className, name, on }: { box: Box; className: string; na
   );
 }
 
-/** The file: a filled sheet with its lines of text cut out. */
-function Sheet() {
+/** Check is the small green seal on a thing's upper right that says its step is done. */
+function Check({ x, y, size, at, loop, still }: { x: number; y: number; size: number; at: number; loop: Loop; still: boolean }) {
+  const k = size / 46;
   return (
-    <g transform="scale(.8)">
-      <path d="M-10 -13h13l7 7v19h-20z" fill={FILL} />
-      <path d="M3 -13v7h7" fill="none" stroke={SURFACE} strokeOpacity=".6" />
-      <path d="M-6 0h12M-6 4h12M-6 8h7" stroke={SURFACE} strokeWidth="1.6" strokeLinecap="round" />
+    <g data-lit transform={`translate(${x + 12 * k} ${y - 13 * k}) scale(${k})`} opacity={still ? undefined : 0}>
+      {!still && <animate attributeName="opacity" {...litFrom(at, loop)} {...loop.smil} />}
+      <Lit tone="ok" shape={{ cx: 0, cy: 0, r: 7.5 }} />
+      <path d="M-3.5 .2L-1 2.7L3.6 -2.3" fill="none" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="glim-art-stroke-cut" />
     </g>
   );
+}
+
+/** The file on its way: a sheet of paper. */
+function Sheet() {
+  return <Kit name="sheet" x={0} y={0} width={15} />;
 }

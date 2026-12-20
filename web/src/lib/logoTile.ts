@@ -25,6 +25,10 @@ export interface LogoTile {
   rest?: 'ink' | 'lift' | 'deepen';
   /** The lit tile needs a mask of its own, with the parts that lie on other parts cut out. */
   lit?: boolean;
+  /** The logo writes the name out, so it stands in the name's place. */
+  wordmark?: boolean;
+  /** The bundled mark stands in for the catalog's own until GlimStone carries it. */
+  overCatalog?: boolean;
 }
 
 type RGB = [number, number, number];
@@ -34,7 +38,7 @@ export const DARK_INK = '#161616';
 /** White is the ink while it reaches this contrast on the fill. */
 export const INK_FLOOR = 2;
 
-// The tiles a logo rests on, --carbon-surface2 of the two themes, and the
+// The tiles a logo rests on, --stone-surface2 of the two themes, and the
 // contrast GlimStone asks of a mark at rest on each.
 const SURFACE_DARK: RGB = [0x39, 0x39, 0x39];
 const SURFACE_LIGHT: RGB = [0xe8, 0xe8, 0xe8];

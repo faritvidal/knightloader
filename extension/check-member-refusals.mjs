@@ -4,9 +4,10 @@
 // something the browser could fix.
 //
 // The codes are read from the server (kitRefusals in
-// internal/federation/wire_test.go, which holds the codes of kit/group, and
-// internal/api/group_routes.go), so a code added there fails this check until
-// it is mapped in src/group.js or listed below as one no browser can meet.
+// internal/federation/wire_test.go, which holds the codes of kit/group,
+// internal/api/group_routes.go and internal/api/masterlock.go), so a code
+// added there fails this check until it is mapped in src/group.js or listed
+// below as one no browser can meet.
 //
 // Run by CI and by hand: `node extension/check-member-refusals.mjs`.
 import { readFileSync } from 'node:fs';
@@ -44,10 +45,19 @@ const UNREACHABLE = {
   uploadBusy: 'the browser uploads nothing',
   uploadDirectOnly: 'the browser uploads nothing',
   uploadFromInstance: 'the browser uploads nothing',
+  // A member is refused the master password's routes before they answer.
+  lockAfterRange: 'a member never reaches the master password',
+  masterWrong: 'a member never reaches the master password',
+  masterTooShort: 'a member never reaches the master password',
+  masterKeyFromEnv: 'a member never reaches the master password',
+  masterNoStore: 'a member never reaches the master password',
+  masterNotSet: 'a member never reaches the master password',
+  masterDamaged: 'a member never reaches the master password',
+  masterFailed: 'a member never reaches the master password',
 };
 
 const wire = read('..', 'internal', 'federation', 'wire_test.go');
-const routes = read('..', 'internal', 'api', 'group_routes.go');
+const routes = read('..', 'internal', 'api', 'group_routes.go') + read('..', 'internal', 'api', 'masterlock.go');
 const kit = wire.match(/var kitRefusals = \[\]string\{([\s\S]*?)\n\}/);
 const codes = new Set([
   ...[...(kit?.[1] ?? '').matchAll(/"([A-Za-z]+)"/g)].map((m) => m[1]),

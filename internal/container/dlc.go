@@ -69,6 +69,33 @@ func Open(ctx context.Context, name string, data []byte) ([]string, error) {
 	return links, nil
 }
 
+// Contents is what a container opened into. A DLC records each link's file
+// name and size, kept in Files, and may name its package.
+type Contents struct {
+	Links   []string
+	Files   []DLCFile
+	Package string
+}
+
+// Read opens a container the same way whichever way it arrived: a DLC this
+// build carries the key for through the DLC service, keeping what it records
+// of each file, and every other file as Open does, with Open's errors.
+func Read(ctx context.Context, name string, data []byte) (Contents, error) {
+	if Detect(name, data) != KindDLC || !CanOpenDLC() || ValidateDLC(data) != nil {
+		links, err := Open(ctx, name, data)
+		return Contents{Links: links}, err
+	}
+	dlc, err := OpenDLCContents(ctx, data)
+	if err != nil {
+		return Contents{}, fmt.Errorf("%w: %w", ErrNeedsBackend, err)
+	}
+	c := Contents{Files: dlc.Files, Package: dlc.Package}
+	for _, f := range dlc.Files {
+		c.Links = append(c.Links, f.URL)
+	}
+	return c, nil
+}
+
 // OpenDLC returns the links in a DLC, at the cost of one request to the DLC
 // service.
 func OpenDLC(ctx context.Context, data []byte) ([]string, error) {
