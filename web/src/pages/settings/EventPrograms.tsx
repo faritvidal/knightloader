@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Button } from '../../components/ui';
+import { Button, EmptyState } from '../../components/ui';
 import { fetchDeploymentInfo } from '../../lib/api';
 import {
   TIMEOUT,
@@ -69,11 +69,7 @@ export function EventProgramsCard({ hue }: { hue: number }) {
     >
       <div>
         {rows.length === 0 ? (
-          // Inside the card rather than an EmptyState, which would hide Add.
-          <p className="py-6 text-center text-sm text-carbon-textSub">
-            {t('settings.eventPrograms.empty')}
-            <span className="mt-1 block text-meta text-carbon-textMuted">{t('settings.eventPrograms.emptyHint')}</span>
-          </p>
+          <EmptyState art="script" nested title={t('settings.eventPrograms.empty')} />
         ) : (
           <ul className="flex flex-col">
             {rows.map((row, i) => (

@@ -90,36 +90,6 @@ function glyph(d, size, box = '0 0 16 16', fill = 'currentColor') {
   svg.appendChild(path);
   return svg;
 }
-/**
- * The web UI's IconInstances (web/src/lib/icons.tsx), copied shape for shape so
- * "instances" looks the same everywhere. Used for the empty group list.
- */
-function instancesGlyph(size) {
-  const svg = document.createElementNS(NS, 'svg');
-  svg.setAttribute('viewBox', '0 0 20 20');
-  svg.setAttribute('width', String(size));
-  svg.setAttribute('height', String(size));
-  svg.setAttribute('fill', 'currentColor');
-  svg.setAttribute('aria-hidden', 'true');
-  for (const [x, y, o] of [[2.5, 3, '.55'], [2.5, 12, '.55']]) {
-    const r = document.createElementNS(NS, 'rect');
-    r.setAttribute('x', String(x));
-    r.setAttribute('y', String(y));
-    r.setAttribute('width', '15');
-    r.setAttribute('height', '5');
-    r.setAttribute('rx', '1.5');
-    r.setAttribute('opacity', o);
-    svg.appendChild(r);
-  }
-  for (const cy of ['5.5', '14.5']) {
-    const c = document.createElementNS(NS, 'circle');
-    c.setAttribute('cx', '5.5');
-    c.setAttribute('cy', cy);
-    c.setAttribute('r', '1');
-    svg.appendChild(c);
-  }
-  return svg;
-}
 
 // PayPal from Simple Icons, CC0 1.0, on a 24-unit grid, the mark the web UI's
 // About card draws (web/src/components/donateMarks.tsx).
@@ -285,15 +255,11 @@ function labelWords(id, text) {
  * setRefused(), since pointer-events: none would still let the keyboard press
  * it.
  *
- * Callers pass the label's words and the controls, not the row, so the "(i)"
- * keeps full strength. The empty string hands the value back to the
- * stylesheet.
+ * Callers pass the label's words, not the row, so the "(i)" keeps full
+ * strength.
  */
 function setDimmed(parts, off) {
-  for (const el of parts) {
-    if (!el) continue;
-    el.style.opacity = off ? '.5' : '';
-  }
+  for (const el of parts) el?.classList.toggle('glim-dim', off);
 }
 
 /**
@@ -380,6 +346,8 @@ function applyStaticText() {
   document.getElementById('displayHeading').textContent = t('options.displayHeading');
 
   rowLabel('accentLabel', t('options.accentLabel'), t('options.accentHint'));
+  rowLabel('toneLabel', t('options.toneLabel'), t('options.toneHint'));
+  rowLabel('toneStrengthLabel', t('options.toneStrengthLabel'));
   rowLabel('rainbowLabel', t('options.rainbow'), t('options.rainbowHint'), rainbowOnEl);
   rowLabel('rainbowReactiveLabel', t('options.rainbowReactive'), t('options.rainbowReactiveHint'), rainbowReactiveEl);
   rowLabel('rainbowRotateLabel', t('options.rainbowRotate'), t('options.rainbowRotateHint'), rainbowRotateEl);
@@ -389,9 +357,14 @@ function applyStaticText() {
   rowLabel('themeLabel', t('options.themeLabel'), t('options.themeHint', { system: t('options.themeSystem') }));
   rowLabel('oledLabel', t('options.oled'), t('options.oledHint'), oledEl);
   rowLabel('shapeLabel', t('options.shapeLabel'), t('options.shapeHint'));
+  rowLabel('lightLabel', t('options.lightLabel'), t('options.lightHint', { edge: t('options.lightEdge'), glow: t('options.lightGlow') }));
+  rowLabel('glyphsLabel', t('options.glyphsLabel'), t('options.glyphsHint'));
+  rowLabel('layoutLabel', t('options.layoutLabel'), t('options.layoutHint'));
 
   document.getElementById('pairNoticeHeading').textContent = t('common.pairTitle');
-  document.getElementById('pairNoticeBody').textContent = t('options.pairBody');
+  glimSetInfo('pairNoticeHeading', t('options.pairBody'));
+  document.getElementById('pairNoticeGlyph').replaceChildren(glimGlyph('IconLink', 20));
+  document.getElementById('pairNoticeTitle').textContent = t('options.pairEmptyTitle');
   pairNoticeOpenEl.replaceChildren(glimGlyph('IconLink', 14), document.createTextNode(t('common.pairOpen')));
 
   const pinHeading = document.getElementById('pinHeading');
@@ -585,7 +558,10 @@ async function renderGroup({ quiet = false } = {}) {
     // and without an action button, since connect and refresh sit right above.
     const empty = document.createElement('div');
     empty.className = 'emptyState glim-content-fade';
-    empty.appendChild(instancesGlyph(28));
+    const glyph = document.createElement('span');
+    glyph.className = 'emptyGlyph';
+    glyph.appendChild(glimGlyph('IconFleet', 20));
+    empty.appendChild(glyph);
     const title = document.createElement('span');
     title.textContent = t('options.groupEmpty');
     empty.appendChild(title);
@@ -817,6 +793,9 @@ leaveConfirmEl.addEventListener('click', (event) => {
 leaveConfirmCommitEl.addEventListener('click', async () => {
   // Focus goes to Connect, since renderGroup() hides the bin.
   closeLeaveConfirm(joinBtn);
+  // The instances drop this browser's watch lease while the keys still reach
+  // them; once they are gone the lease can only run out.
+  if ((await clipState()).wanted) await leaveClipLease();
   await forgetGroup();
   // A group joined later arrives afresh, even with the same instances in it.
   rosterArrivals.clear();
@@ -1209,6 +1188,11 @@ const discoTaps = { taps: 0, last: 0 };
 let leafFound = false;
 const leafTaps = { taps: 0 };
 
+/** The same for the stone, the light found by tapping a chosen glow five more
+ *  times (stoneTap in appearance.js). */
+let stoneFound = false;
+const stoneTaps = { taps: 0 };
+
 /** Wires a rainbow switch: write, apply, redraw. */
 function wireRainbowSwitch(el, key) {
   el.addEventListener('click', async () => {
@@ -1297,6 +1281,9 @@ async function applyStoredLook() {
   const next = await readAppearance();
   applyTheme(next.theme);
   applyShape(next.shape);
+  applyLight(next.light);
+  applyGlyphs(next.glyphs);
+  applyLayout(next.layout);
   wipeColours();
   applyAccent(next.accent);
   applyRainbow(next.rainbow);
@@ -1307,8 +1294,8 @@ async function applyStoredLook() {
  * the stash keeps.
  */
 const ADOPTED_KEYS = [
-  'theme', 'accent', 'accentSlotChosen', 'accentCustoms',
-  'shape', 'rainbow', 'rainbowReactive', 'rainbowRotate', 'rainbowSeed', 'rainbowPalette',
+  'theme', 'accent', 'tone', 'toneStrength',
+  'shape', 'light', 'glyphs', 'layout', 'rainbow', 'rainbowReactive', 'rainbowRotate', 'rainbowSeed', 'rainbowPalette',
 ];
 
 async function stashLocalLook() {
@@ -1337,7 +1324,12 @@ async function restoreLocalLook() {
 
 const themeSeg = document.getElementById('themeSeg');
 const shapeSeg = document.getElementById('shapeSeg');
-const accentSwatches = document.getElementById('accentSwatches');
+const lightSeg = document.getElementById('lightSeg');
+const glyphsSeg = document.getElementById('glyphsSeg');
+const layoutSeg = document.getElementById('layoutSeg');
+const toneSeg = document.getElementById('toneSeg');
+const accentChoice = document.getElementById('accentChoice');
+const toneChoice = document.getElementById('toneChoice');
 
 oledEl.addEventListener('click', async () => {
   if (oledEl.getAttribute('aria-disabled') === 'true') return shake(oledEl);
@@ -1357,14 +1349,6 @@ addEventListener('focus', async () => {
   await renderAppearance();
 });
 
-/** The wand of GlimStone's IconAccentSystem, boxed as segGlyph boxes the others. */
-const D_WAND =
-  'M0.793 11.793L6.893 5.693A1 1 0 0 1 8.307 7.107L2.207 13.207A1 1 0 0 1 0.793 11.793Z' +
-  'M10.5 0.5Q11 3 13.5 3.5Q11 4 10.5 6.5Q10 4 7.5 3.5Q10 3 10.5 0.5Z' +
-  'M3.75 2.25Q4.1 3.65 5.5 4Q4.1 4.35 3.75 5.75Q3.4 4.35 2 4Q3.4 3.65 3.75 2.25Z' +
-  'M11 9Q11.35 10.4 12.75 10.75Q11.35 11.1 11 12.5Q10.65 11.1 9.25 10.75Q10.65 10.4 11 9Z';
-const WAND_BOX = '-1.667 -1.667 17.333 17.333';
-
 /**
  * paintHues gives every card a palette position and the rainbow rows their own
  * run. A position points at the root's colours, so a palette change or a
@@ -1377,38 +1361,130 @@ function paintHues() {
   setHues([rainbowRow, rainbowReactiveRow, rainbowRotateRow, rainbowDiscoRow]);
   // Every selector that sets a value wears a colour of its own on its chosen
   // segment, counted in the order they stand (GlimStone 3.5.0).
-  setHues([themeSeg, shapeSeg]);
+  setHues([themeSeg, shapeSeg, lightSeg, glyphsSeg, layoutSeg, toneSeg]);
 }
 
+let openPicker = null;
+
 /**
- * swatch builds one round colour button. A click selects a swatch that is not
- * in force and opens the picker on the one that is; without `onPick`, as in
- * the palette row where all colours are in force, a click always edits.
+ * pickColour floats GlimStone's picker under `anchor`. Every move is taken at
+ * once, so backing out with Escape or a click beside it hands `revert` the
+ * colour it opened on. A second click on the anchor leaves the open one be.
  */
-function swatch(hex, { label: name, pressed, onPick, onEdit, onEditClose }) {
+function pickColour(anchor, start, { take, revert, onClose }) {
+  if (openPicker?.anchor === anchor) return;
+  const picker = GlimStone.mountColorPicker(document.body, {
+    value: start,
+    anchor,
+    names: false,
+    text: GlimStone.componentText(currentLanguage()).colorPicker,
+    onInput: take,
+    onApply: take,
+    onCancel: revert,
+    onClose: () => {
+      if (openPicker?.picker === picker) openPicker = null;
+      onClose();
+    },
+  });
+  openPicker = { anchor, picker };
+}
+
+/** swatch builds one round button of the rainbow palette, which opens the picker on its colour. */
+function swatch(hex, { label: name, onEdit, onEditClose }) {
   const b = document.createElement('button');
   b.type = 'button';
   b.className = 'glim-swatch';
   b.style.backgroundColor = hex;
   b.setAttribute('data-tip', name);
   b.setAttribute('aria-label', name);
-  if (pressed !== undefined) b.setAttribute('aria-pressed', String(pressed));
-  b.addEventListener('click', () => {
-    if (onPick && !pressed) {
-      onPick();
-      return;
-    }
-    if (onEdit) {
-      openColorPickerPopover(b, hex, onEdit, onEditClose, {
-        area: t('options.pickerArea'),
-        hue: t('options.pickerHue'),
-      });
-    }
-    else onPick?.();
-  });
+  b.addEventListener('click', () => pickColour(b, hex, { take: onEdit, revert: () => onEdit(hex), onClose: onEditClose }));
   return b;
 }
 
+/** The presets' names, by the name ACCENTS gives them. */
+const PRESET_WORDS = {
+  Sunflower: 'options.hueSunflower',
+  Blue: 'options.hueBlue',
+  Green: 'options.hueGreen',
+  Red: 'options.hueRed',
+  Purple: 'options.huePurple',
+  Orange: 'options.hueOrange',
+  Teal: 'options.hueTeal',
+  Magenta: 'options.hueMagenta',
+};
+
+/** presetName is what a preset is called in the page's language. */
+function presetName(hex) {
+  const at = ACCENTS.findIndex((a) => a.hex.toLowerCase() === hex.toLowerCase());
+  return t(PRESET_WORDS[ACCENTS[at].name]);
+}
+
+const TONE_STRENGTH_WORDS = { neutral: 'options.toneNeutral', soft: 'options.toneSoft', strong: 'options.toneStrong' };
+const TONE_STRENGTH_GLYPHS = { neutral: 'IconToneNeutral', soft: 'IconToneSoft', strong: 'IconToneStrong' };
+
+/**
+ * hueRow draws GlimStone's AccentChoice or ToneChoice into `host`: a radio
+ * group of discs with the arrows moving round it, then the swatch of one's own
+ * that opens the picker. `disc` says how a choice is drawn and named, and
+ * `was` is the stored value a picker closed without a choice goes back to.
+ */
+function hueRow(host, { label, choices, checked, disc, onChoose, own, ownStart, was, onMix }) {
+  host.replaceChildren();
+  const group = document.createElement('div');
+  group.setAttribute('role', 'radiogroup');
+  group.setAttribute('aria-label', label);
+  group.style.display = 'contents';
+  const radios = choices.map((choice, at) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.setAttribute('role', 'radio');
+    b.setAttribute('aria-checked', String(at === checked));
+    b.tabIndex = at === Math.max(checked, 0) ? 0 : -1;
+    b.className = 'glim-hue-disc';
+    const face = document.createElement('span');
+    b.appendChild(face);
+    const name = disc(choice, b, face);
+    b.setAttribute('aria-label', name);
+    b.setAttribute('data-tip', name);
+    b.addEventListener('click', () => onChoose(choice));
+    b.addEventListener('keydown', (e) => {
+      const next = hueChoiceStep(e.key, at, choices.length, getComputedStyle(b).direction === 'rtl');
+      if (next === undefined) return;
+      e.preventDefault();
+      // The row is drawn again, so the focus goes to the new one by its place.
+      void Promise.resolve(onChoose(choices[next])).then(() => host.querySelectorAll('[role="radio"]')[next]?.focus());
+    });
+    group.appendChild(b);
+    return b;
+  });
+  const mine = document.createElement('button');
+  mine.type = 'button';
+  mine.className = 'glim-hue-disc glim-hue-disc--own';
+  const mineFace = document.createElement('span');
+  mine.appendChild(mineFace);
+  const nameOwn = (hex) => {
+    const name = hex ? `${t('options.hueOwn')} ${hex}` : t('options.hueOwn');
+    mine.setAttribute('aria-label', name);
+    mine.setAttribute('data-tip', hex ? name : t('options.hueOwnHint'));
+    mine.setAttribute('aria-pressed', String(!!hex));
+    mineFace.style.background = hex ?? '';
+  };
+  nameOwn(own);
+  mine.addEventListener('click', () => {
+    pickColour(mine, ownStart, {
+      take: async (hex) => {
+        // The swatch follows the drag itself, since drawing the row again would
+        // take away the button the picker hangs from.
+        nameOwn(hex);
+        for (const r of radios) r.setAttribute('aria-checked', 'false');
+        await onMix(hex);
+      },
+      revert: () => onMix(was),
+      onClose: () => void renderAppearance(),
+    });
+  });
+  host.append(group, mine);
+}
 /** The reset badge, at the badge size the swatches follow. */
 function resetBadge(onClick) {
   const b = document.createElement('button');
@@ -1422,52 +1498,24 @@ function resetBadge(onClick) {
   return b;
 }
 
-/**
- * The selectors' glyphs, the web UI's (web/src/lib/glyphs.tsx) path for path.
- * Each is drawn on a 14-unit grid, and the box is the one its glyph() helper
- * works out: the ink's longer side spans three quarters of it.
- */
-const SEG_BOX = '-2.333 -2.333 18.667 18.667';
+/** The glyph each selector value wears, GlimStone's drawing for that meaning. */
 const SEG_GLYPHS = {
-  dark: {
-    box: '-2.348 -2.333 18.667 18.667',
-    d: 'M9 0a7 7 0 0 0 0 14l0.004 0a7.079 7.079 0 0 0 2.657 -0.538 0.5 0.5 0 0 0 0.061 -0.894A6.5 6.5 0 0 1 8.5 7a6.5 6.5 0 0 1 3.194 -5.568 0.5 0.5 0 0 0 -0.063 -0.893A7.08 7.08 0 0 0 9.006 0H9Z',
-  },
-  light: {
-    box: SEG_BOX,
-    d:
-      'M7 0c0.41421 0 0.75 0.335786 0.75 0.75v1c0 0.41421 -0.33579 0.75 -0.75 0.75s-0.75 -0.33579 -0.75 -0.75v-1C6.25 0.335786 6.58579 0 7 0Z' +
-      'm2.25 7c0 1.24264 -1.00736 2.25 -2.25 2.25S4.75 8.24264 4.75 7 5.75736 4.75 7 4.75 9.25 5.75736 9.25 7Z' +
-      'm-1.5 5.25c0 -0.4142 -0.33579 -0.75 -0.75 -0.75s-0.75 0.3358 -0.75 0.75v1c0 0.4142 0.33579 0.75 0.75 0.75s0.75 -0.3358 0.75 -0.75v-1Z' +
-      'M11.5 7c0 -0.41421 0.3358 -0.75 0.75 -0.75h1c0.4142 0 0.75 0.33579 0.75 0.75s-0.3358 0.75 -0.75 0.75h-1c-0.4142 0 -0.75 -0.33579 -0.75 -0.75Z' +
-      'M0.75 6.25C0.335786 6.25 0 6.58579 0 7s0.335786 0.75 0.75 0.75h1c0.41421 0 0.75 -0.33579 0.75 -0.75s-0.33579 -0.75 -0.75 -0.75h-1Z' +
-      'm1.30024 -4.19976c0.29289 -0.2929 0.76776 -0.2929 1.06066 0l0.86066 0.86066c0.29289 0.29289 0.29289 0.76776 0 1.06066 -0.2929 0.29289 -0.76777 0.29289 -1.06066 0l-0.86066 -0.86066c-0.2929 -0.2929 -0.2929 -0.76777 0 -1.06066Z' +
-      'm9.03886 7.97806c-0.2929 -0.29293 -0.7678 -0.29293 -1.0607 0 -0.29285 0.2929 -0.29285 0.7677 0 1.0606l0.8607 0.8607c0.2929 0.2929 0.7678 0.2929 1.0607 0 0.2929 -0.2929 0.2929 -0.7678 0 -1.0607l-0.8607 -0.8606Z' +
-      'm0.8607 -7.97806c0.2929 0.29289 0.2929 0.76776 0 1.06066l-0.8607 0.86066c-0.2929 0.29289 -0.7678 0.29289 -1.0607 0 -0.29285 -0.2929 -0.29285 -0.76777 0 -1.06066l0.8607 -0.86066c0.2929 -0.2929 0.7678 -0.2929 1.0607 0Z' +
-      'M3.97156 11.0889c0.29289 -0.2929 0.29289 -0.7677 0 -1.0606 -0.2929 -0.29293 -0.76777 -0.29293 -1.06066 0l-0.86066 0.8606c-0.2929 0.2929 -0.2929 0.7678 0 1.0607 0.29289 0.2929 0.76776 0.2929 1.06066 0l0.86066 -0.8607Z',
-  },
-  system: { box: SEG_BOX, d: 'M7 0a7 7 0 1 0 0 14A7 7 0 1 0 7 0ZM7 2A5 5 0 0 0 7 12Z' },
-  round: {
-    box: SEG_BOX,
-    d: 'M6 0H8A6 6 0 0 1 14 6V8A6 6 0 0 1 8 14H6A6 6 0 0 1 0 8V6A6 6 0 0 1 6 0ZM6 2H8A4 4 0 0 1 12 6V8A4 4 0 0 1 8 12H6A4 4 0 0 1 2 8V6A4 4 0 0 1 6 2Z',
-  },
-  soft: {
-    box: SEG_BOX,
-    d: 'M3 0H11A3 3 0 0 1 14 3V11A3 3 0 0 1 11 14H3A3 3 0 0 1 0 11V3A3 3 0 0 1 3 0ZM3 2H11A1 1 0 0 1 12 3V11A1 1 0 0 1 11 12H3A1 1 0 0 1 2 11V3A1 1 0 0 1 3 2Z',
-  },
-  square: { box: SEG_BOX, d: 'M0 0H14V14H0ZM2 2H12V12H2Z' },
-  leaf: {
-    box: SEG_BOX,
-    d: 'M6 0H14V8A6 6 0 0 1 8 14H0V6A6 6 0 0 1 6 0ZM6 2H12V8A4 4 0 0 1 8 12H2V6A4 4 0 0 1 6 2Z',
-  },
+  dark: 'IconMoon',
+  light: 'IconSun',
+  system: 'IconThemeSystem',
+  round: 'IconCornerRound',
+  soft: 'IconCornerSoft',
+  square: 'IconCornerSquare',
+  leaf: 'IconCornerLeaf',
+  off: 'IconLightOff',
+  edge: 'IconLightEdge',
+  glow: 'IconLightGlow',
+  stone: 'IconLightStone',
+  filled: 'IconGlyphsFilled',
+  line: 'IconGlyphsLine',
+  cards: 'IconLayoutCards',
+  flat: 'IconLayoutFlat',
 };
-
-/** segGlyph draws one of SEG_GLYPHS at 16px, with its gaps carved by evenodd. */
-function segGlyph(name) {
-  const svg = glyph(SEG_GLYPHS[name].d, 16, SEG_GLYPHS[name].box);
-  svg.firstChild.setAttribute('fill-rule', 'evenodd');
-  return svg;
-}
 
 /**
  * segment builds a "well" selector, the web UI's Tabs with variant="well".
@@ -1475,33 +1523,25 @@ function segGlyph(name) {
  * alike.
  */
 function segment(host, options, current, onPick) {
-  host.replaceChildren();
+  clearSegments(host);
   for (const o of options) {
     const b = document.createElement('button');
     b.type = 'button';
     const words = document.createElement('span');
     words.textContent = o.label;
-    b.append(segGlyph(o.value), words);
+    b.append(glimGlyph(o.glyph ?? SEG_GLYPHS[o.value], 16), words);
     b.setAttribute('aria-pressed', String(o.value === current));
     b.addEventListener('click', () => onPick(o.value));
     host.appendChild(b);
   }
   fitSegments(host);
+  watchSegThumb(host);
 }
 
 /**
- * The mixed colour of each slot, updated on every drag frame, like the app's
- * liveOverride (mobile/src/theme/AppearanceContext.tsx). Reading the map back
- * from storage each frame could miss the previous frame's write and lose a
- * mix. renderAppearance reseeds it on every render.
- */
-let liveAccentCustoms = {};
-
-/**
- * The rainbow palette as the swatches show it, updated on every drag frame for
- * the reason liveAccentCustoms is: a frame that read the palette back from
- * storage could miss the frame before it and write that colour back over its
- * edit. renderAppearance reseeds it.
+ * The rainbow palette as the swatches show it, updated on every drag frame: a
+ * frame that read the palette back from storage could miss the frame before it
+ * and write that colour back over its edit. renderAppearance reseeds it.
  */
 let livePalette = [];
 
@@ -1523,7 +1563,6 @@ async function editPaletteColour(i, hex) {
 
 async function renderAppearance() {
   const a = await readAppearance();
-  liveAccentCustoms = { ...a.accentCustoms };
   livePalette = a.rainbow.palette.slice();
 
   segment(
@@ -1564,6 +1603,56 @@ async function renderAppearance() {
     },
   );
 
+  if (a.light === 'stone') stoneFound = true;
+  segment(
+    lightSeg,
+    [
+      { value: 'off', label: t('options.lightOff') },
+      { value: 'edge', label: t('options.lightEdge') },
+      { value: 'glow', label: t('options.lightGlow') },
+      ...(stoneFound ? [{ value: 'stone', label: t('options.lightStone') }] : []),
+    ],
+    a.light,
+    async (v) => {
+      // Taps on a chosen glow count toward the hidden level.
+      const found = stoneTap(stoneTaps, v, a.light);
+      if (found) stoneFound = true;
+      const next = found ?? v;
+      await writeAppearance({ light: next });
+      applyLight(next);
+      await renderAppearance();
+    },
+  );
+
+  segment(
+    glyphsSeg,
+    [
+      { value: 'filled', label: t('options.glyphsFilled') },
+      { value: 'line', label: t('options.glyphsLine') },
+    ],
+    a.glyphs,
+    async (v) => {
+      await writeAppearance({ glyphs: v });
+      applyGlyphs(v);
+      await renderAppearance();
+    },
+  );
+
+  segment(
+    layoutSeg,
+    [
+      { value: 'cards', label: t('options.layoutCards') },
+      { value: 'flat', label: t('options.layoutFlat') },
+    ],
+    a.layout,
+    async (v) => {
+      await writeAppearance({ layout: v });
+      wipeColours();
+      applyLayout(v);
+      await renderAppearance();
+    },
+  );
+
   // OLED keeps its state while light shows, where it does nothing, so its
   // words rest dimmed then. With Light chosen it refuses and says why.
   oledEl.setAttribute('aria-checked', String(a.oled));
@@ -1579,82 +1668,75 @@ async function renderAppearance() {
     oledEl.removeAttribute('data-tip');
   }
 
-  // The system's colour, in Firefox and Safari. While it is worn no slot is.
+  // The system's colour, in Firefox and Safari, wears the wand before the
+  // presets.
   const system = browserAccent();
-  const wearsSystem = a.accent === SYSTEM_ACCENT && system !== undefined;
-  const live = (a.accent || DEFAULT_ACCENT).toLowerCase();
-  // The stored choice wins; the nearest preset is only the fresh-install
-  // fallback, since once two slots hold the same colour the choice cannot be
-  // derived. The app does the same (mobile/src/screens/SettingsScreen.tsx).
-  const liveSlot = wearsSystem ? -1 : a.accentChosen !== undefined ? a.accentChosen : accentSlot(live);
-  const customs = a.accentCustoms;
-
-  accentSwatches.innerHTML = '';
-  if (system) {
-    const b = swatch(system, {
-      label: t('options.accentSystem'),
-      pressed: wearsSystem,
-      onPick: async () => {
-        await writeAppearance({ accent: SYSTEM_ACCENT });
-        applyAccent(SYSTEM_ACCENT);
-        await renderAppearance();
-      },
-    });
-    b.classList.add('glim-swatch--system');
-    b.style.color = contrastOn(system);
-    b.setAttribute('data-tip', `${t('options.accentSystem')}. ${t('options.accentSystemHint')}`);
-    b.appendChild(glyph(D_WAND, 16, WAND_BOX));
-    accentSwatches.appendChild(b);
-  }
-  const pick = async (v) => {
+  const pickAccent = async (v) => {
     await writeAppearance({ accent: v });
     applyAccent(v);
-    await renderAppearance();
   };
-  /**
-   * chooseSlot makes a slot's remembered colour the accent and stores the slot
-   * as chosen.
-   */
-  const chooseSlot = async (i, hex) => {
-    await writeAppearance({ accent: hex, accentSlotChosen: i });
-    applyAccent(hex);
-    await renderAppearance();
-  };
-  ACCENTS.forEach((x, i) => {
-    // Each slot shows the colour it was last mixed to, so several slots can
-    // hold mixes at once.
-    const shown = (customs[String(i)] ?? x.hex).toLowerCase();
-    const mine = i === liveSlot;
-    // A ring marks the chosen slot; a tick would need its own ink on all eight
-    // colours.
-    const b = swatch(shown, {
-      // A mixed slot is labelled with its value rather than the preset name.
-      label: shown !== x.hex.toLowerCase() ? shown.toUpperCase() : x.name,
-      pressed: mine,
-      onPick: () => void chooseSlot(i, shown),
-      onEdit: async (next) => {
-        // Editing a slot also chooses it.
-        const cust = { ...liveAccentCustoms, [String(i)]: next };
-        liveAccentCustoms = cust;
-        await writeAppearance({ accent: next, accentSlotChosen: i, accentCustoms: cust });
-        applyAccent(next);
-        // The swatch follows the drag directly, since redrawing the row would
-        // replace the button the popover is anchored to.
-        b.style.backgroundColor = next;
-      },
-      // The row is redrawn once the popover closes.
-      onEditClose: () => void renderAppearance(),
-    });
-    accentSwatches.appendChild(b);
+  hueRow(accentChoice, {
+    label: t('options.accentLabel'),
+    choices: accentChoices(system),
+    checked: accentChecked(a.accent, system),
+    disc: (choice, b, face) => {
+      if (choice !== SYSTEM_ACCENT) {
+        face.style.background = choice;
+        return presetName(choice);
+      }
+      b.classList.add('glim-accent-system');
+      face.style.background = system;
+      face.style.color = contrastOn(system);
+      face.appendChild(glimGlyph('IconAccentSystem', 14));
+      return t('options.accentSystem');
+    },
+    onChoose: async (v) => {
+      await pickAccent(v);
+      await renderAppearance();
+    },
+    own: ownColour(a.accent),
+    ownStart: (a.accent === SYSTEM_ACCENT ? system : a.accent) || DEFAULT_ACCENT,
+    was: a.accent,
+    onMix: pickAccent,
   });
-  // The reset is always shown, like the palette's, so it can be found before
-  // experimenting.
-  accentSwatches.appendChild(
-    resetBadge(async () => {
-      // Removed rather than set to undefined, which chrome.storage would keep.
-      await chrome.storage.local.remove(['accentSlotChosen', 'accentCustoms']);
-      await pick('');
-    }),
+
+  // The ground tone follows the accent, drawn as a ring, until a colour of its
+  // own is picked.
+  const pickTone = async (v) => {
+    await writeAppearance({ tone: v });
+    applyTone(v);
+  };
+  hueRow(toneChoice, {
+    label: t('options.toneLabel'),
+    choices: toneChoices(),
+    checked: toneChecked(a.tone),
+    disc: (choice, b, face) => {
+      if (choice) {
+        face.style.background = choice;
+        return presetName(choice);
+      }
+      b.classList.add('glim-tone-follow');
+      return t('options.toneFollow');
+    },
+    onChoose: async (v) => {
+      await pickTone(v);
+      await renderAppearance();
+    },
+    own: ownColour(a.tone),
+    ownStart: a.tone || DEFAULT_ACCENT,
+    was: a.tone,
+    onMix: pickTone,
+  });
+
+  segment(
+    toneSeg,
+    TONE_STRENGTHS.map((s) => ({ value: s, label: t(TONE_STRENGTH_WORDS[s]), glyph: TONE_STRENGTH_GLYPHS[s] })),
+    a.toneStrength,
+    async (v) => {
+      await writeAppearance({ toneStrength: v });
+      applyToneStrength(v);
+      await renderAppearance();
+    },
   );
 
   // The rainbow, with the same three switches in the same order as the web
@@ -1715,9 +1797,10 @@ async function renderAppearance() {
   // While the instance decides the look, its settings are shown but refused
   // through the controls' own `disabled`. The labels' words are dimmed so the
   // "(i)" stays readable.
-  setRefused([themeSeg, shapeSeg], following);
-  setDimmed([labelWordsOf(document.getElementById('themeLabel'))], following);
-  setDimmed([labelWordsOf(document.getElementById('shapeLabel'))], following);
+  setRefused([themeSeg, shapeSeg, lightSeg, glyphsSeg, layoutSeg, toneSeg], following);
+  for (const label of ['themeLabel', 'shapeLabel', 'lightLabel', 'glyphsLabel', 'layoutLabel', 'toneLabel', 'toneStrengthLabel']) {
+    setDimmed([labelWordsOf(document.getElementById(label))], following);
+  }
   setRefused([rainbowOnEl, rainbowReactiveEl, rainbowRotateEl], following);
   setRefused([paletteSwatches], following);
   setDimmed([labelWordsOf(rainbowLabelEl)], following);
@@ -1729,8 +1812,8 @@ async function renderAppearance() {
   // collector buttons, so the row is dimmed but stays usable, and its bubble
   // says the rainbow is in charge (GlimStone 1.16.0), with the web UI's
   // sentence. Following the instance refuses it outright.
-  setDimmed([labelWordsOf(accentLabelEl), accentSwatches], following || a.rainbow.on);
-  setRefused([accentSwatches], following);
+  setDimmed([labelWordsOf(accentLabelEl)], following || a.rainbow.on);
+  setRefused([accentChoice, toneChoice], following);
   glimSetInfo(
     'accentLabel',
     a.rainbow.on ? `${t('options.accentHint')} ${t('options.accentRainbowOwns')}` : t('options.accentHint'),
@@ -1959,7 +2042,7 @@ function renderCrypto() {
   cryptoTitleEl.textContent = t('options.cryptoTitle');
   glimSetInfo('cryptoHeading', t('options.cryptoIntro'));
   document.getElementById('cryptoAppeal').textContent = t('options.donateAppeal');
-  cryptoQrEl.replaceChildren(qrSvg(cryptoNetwork.address, 168));
+  cryptoQrEl.replaceChildren(qrSvg(cryptoNetwork.address, 216));
   cryptoAddressEl.textContent = cryptoNetwork.address;
 
   // Shown for a coin with one chain as well: it also says which network the
@@ -2004,7 +2087,7 @@ function renderCrypto() {
       const on = c.id === cryptoCoin.id;
       b.setAttribute('aria-selected', String(on));
       b.classList.toggle('glim-active', on);
-      b.setAttribute('aria-label', `${c.name} (${c.symbol})`);
+      b.setAttribute('aria-label', `${c.symbol}, ${c.name}`);
       b.setAttribute('data-tip', c.name);
       const mark = COIN_MARKS[c.id];
       const ticker = document.createElement('span');

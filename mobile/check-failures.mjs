@@ -5,7 +5,7 @@
 // src/api/taskError.ts imports nothing at run time, so node strips its types
 // and these checks call the real function with the English catalogue. Every
 // code the instance can send is read from the Go source, so a code added there
-// without words here fails the check instead of reading as the general sentence.
+// without words here fails the check instead of reading untranslated.
 //
 // Run by hand and by CI, from mobile/: `node check-failures.mjs`
 import { readFileSync } from 'node:fs';
@@ -50,9 +50,14 @@ expect(
   'film.part1.rar is damaged.',
 );
 expect(
-  'nothing recognised reads as the general sentence',
+  'nothing recognised reads in the instance\'s own words',
   explainFailure(t, { error: 'rapidgator: error code 7731' })?.line,
-  en['failure.unknown.line'],
+  'rapidgator: error code 7731',
+);
+expect(
+  'yt-dlp\'s own prefixes stay off the line',
+  explainFailure(t, { error: 'yt-dlp: ERROR: [generic] Got HTTP Error 403 caused by Cloudflare anti-bot challenge' })?.line,
+  'Got HTTP Error 403 caused by Cloudflare anti-bot challenge',
 );
 expect(
   'a row stored before codes existed reads by its reason',
@@ -60,8 +65,13 @@ expect(
   en['failure.gone.line'],
 );
 expect(
-  'a code from a newer instance reads as the general sentence',
+  'a code from a newer instance reads in its own words',
   explainFailure(t, { error: 'x', errorCode: 'somethingNew', reason: 'gone' })?.line,
+  'x',
+);
+expect(
+  'a code from a newer instance without words reads as the general sentence',
+  explainFailure(t, { errorCode: 'somethingNew' })?.line,
   en['failure.unknown.line'],
 );
 expect('a row that has not failed says nothing', explainFailure(t, {}), null);

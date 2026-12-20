@@ -48,7 +48,7 @@ func callUnder(t *testing.T, relayURL, relayKey string, frameKey []byte, target 
 	requestID := hex.EncodeToString([]byte(time.Now().Format(time.RFC3339Nano)))
 	call.From, call.Kind = self, member.KindMobile
 	call = signedFor(key, requestID, target, call)
-	sealed, err := relay.SealCall(frameKey, requestID, target, call)
+	sealed, err := relay.SealCall(frameKey, nil, requestID, target, call)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -66,7 +66,7 @@ func callUnder(t *testing.T, relayURL, relayKey string, frameKey []byte, target 
 		if err := env.Into(&resp); err != nil || resp.Error != "" {
 			return 0, nil, false
 		}
-		res, err := relay.OpenResult(frameKey, requestID, resp.Sealed)
+		res, err := relay.OpenResult(frameKey, nil, requestID, resp.Sealed)
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -8,7 +8,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/junkerderprovinz/knightloader/internal/appkey"
 	"github.com/junkerderprovinz/knightloader/internal/backup"
 	"github.com/junkerderprovinz/knightloader/internal/buildinfo"
 	"github.com/junkerderprovinz/knightloader/internal/diskspace"
@@ -74,12 +73,34 @@ func TestADueBackupWritesTheArchiveARestoreAccepts(t *testing.T) {
 	if _, err := backup.Stage(t.TempDir(), raw, buildinfo.Version, nil); err != nil {
 		t.Errorf("a restore refuses the automatic backup: %v", err)
 	}
-	if st.NextRunAt == nil || st.NextRunAt.Before(time.Now().Add(23*time.Hour)) {
-		t.Errorf("nextRunAt = %v, want a day after the backup", st.NextRunAt)
+	made := st.Files[0].CreatedAt.Local()
+	want := time.Date(made.Year(), made.Month(), made.Day()+1, 3, 0, 0, 0, time.Local)
+	if st.NextRunAt == nil || !st.NextRunAt.Equal(want) {
+		t.Errorf("nextRunAt = %v, want %v, the day after the backup at three", st.NextRunAt, want)
 	}
 
 	if again := sweepBackup(t, a); len(again.Files) != 1 {
 		t.Errorf("a second sweep the same day wrote another backup: %v", fileNames(again.Files))
+	}
+}
+
+func TestTheNextBackupIsDueAtTheTimeOfDaySet(t *testing.T) {
+	t.Parallel()
+	a := backupApp(t, t.TempDir(), 2, 7)
+	cfg := a.Settings.Get()
+	cfg.BackupAt = "22:30"
+	if _, err := a.Settings.Set(cfg); err != nil {
+		t.Fatal(err)
+	}
+
+	st := sweepBackup(t, a)
+	if len(st.Files) != 1 {
+		t.Fatalf("the first sweep wrote %v", fileNames(st.Files))
+	}
+	made := st.Files[0].CreatedAt.Local()
+	want := time.Date(made.Year(), made.Month(), made.Day()+2, 22, 30, 0, 0, time.Local)
+	if st.NextRunAt == nil || !st.NextRunAt.Equal(want) {
+		t.Errorf("nextRunAt = %v, want %v", st.NextRunAt, want)
 	}
 }
 
@@ -217,6 +238,42 @@ func TestAChosenFolderGetsTheBackupsAndKeepsEverythingElse(t *testing.T) {
 	}
 }
 
+// A run can end after the state has read the folder but before it looks at
+// the run. Once the state says the run is over, it lists what the run left.
+func TestTheStateListsWhatARunThatEndedDuringTheReadLeft(t *testing.T) {
+	t.Parallel()
+	a := backupApp(t, t.TempDir(), 1, 1)
+	dir := a.AutoBackupDir()
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	old := backup.AutoName(time.Now().AddDate(0, 0, -3), false)
+	if err := os.WriteFile(filepath.Join(dir, old), []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	r := &a.autoBackup
+	r.mu.Lock()
+	r.running = true
+	r.mu.Unlock()
+	var run AutoBackupRun
+	r.list = func(dir string) ([]backup.AutoFile, error) {
+		files, err := backup.ListAuto(dir)
+		if run.At.IsZero() {
+			run = a.makeAutoBackup(dir, 1)
+			a.finishAutoBackup(run)
+		}
+		return files, err
+	}
+
+	st := a.AutoBackupState()
+	if run.File == "" {
+		t.Fatalf("the run wrote nothing: %s", run.Error)
+	}
+	if got := fileNames(st.Files); st.Running || !slices.Equal(got, []string{run.File}) {
+		t.Errorf("after the run the state reads running %v with %v, want %s alone", st.Running, got, run.File)
+	}
+}
+
 func TestABackupBelowTheLowSpaceFloorIsSkippedAndSaysWhy(t *testing.T) {
 	t.Parallel()
 	a := backupApp(t, t.TempDir(), 1, 7)
@@ -295,35 +352,6 @@ func TestAChosenFolderThatCannotBeMadeFailsTheRun(t *testing.T) {
 	}
 }
 
-func TestWithAnAppKeyTheAutomaticBackupIsSealed(t *testing.T) {
-	t.Parallel()
-	a := backupApp(t, t.TempDir(), 1, 7)
-	key, err := appkey.Generate()
-	if err != nil {
-		t.Fatal(err)
-	}
-	a.AppKey = key
-
-	st := sweepBackup(t, a)
-	if len(st.Files) != 1 || filepath.Ext(st.Files[0].Name) != backup.SealedExt {
-		t.Fatalf("with an app key the backup is %v", fileNames(st.Files))
-	}
-	raw, err := os.ReadFile(filepath.Join(st.Dir, st.Files[0].Name))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := backup.Unseal(raw, nil); err == nil {
-		t.Error("the sealed backup opens without the key")
-	}
-	archive, err := backup.Unseal(raw, key)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := backup.Stage(t.TempDir(), archive, buildinfo.Version, nil); err != nil {
-		t.Errorf("a restore with the key refuses the backup: %v", err)
-	}
-}
-
 // The snapshot holds the task passwords in the clear, so it is made in a
 // private folder of the data directory and gone once the backup is written,
 // and one a crash left behind goes at the next start.
@@ -339,7 +367,7 @@ func TestTheSnapshotNeverOutlivesTheBackup(t *testing.T) {
 		t.Errorf("the snapshot a crash left behind is still there: %v", err)
 	}
 
-	parts, err := a.PrepareBackup()
+	parts, err := a.PrepareBackup("")
 	if err != nil {
 		t.Fatal(err)
 	}

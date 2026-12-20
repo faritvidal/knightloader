@@ -68,6 +68,7 @@ var routeScopes = map[string]apitoken.Scope{
 	"POST /api/captcha/{id}/answer":      apitoken.ScopeControl,
 	"POST /api/captcha/{id}/skip":        apitoken.ScopeControl,
 	"GET /api/captcha/{id}/widget":       apitoken.ScopeRead,
+	"GET /api/captcha/phone":             apitoken.ScopeRead,
 	"GET /api/captcha/{id}/widget/phone": apitoken.ScopeRead,
 	// They answer and skip nothing. Like a read of the list, which counts as
 	// watching, they only say whether this viewer holds the solvers back.
@@ -143,6 +144,8 @@ var routeScopes = map[string]apitoken.Scope{
 	"GET /api/feeds":                      apitoken.ScopeAdmin,
 	"POST /api/feeds/test":                apitoken.ScopeAdmin,
 	"POST /api/feeds/resolve":             apitoken.ScopeAdmin,
+	"GET /api/feeds/opml":                 apitoken.ScopeAdmin,
+	"POST /api/feeds/opml":                apitoken.ScopeAdmin,
 	"GET /api/feeds/subscriptions":        apitoken.ScopeAdmin,
 	"PUT /api/feeds/subscriptions":        apitoken.ScopeAdmin,
 	"GET /api/fileowner":                  apitoken.ScopeAdmin,
@@ -181,6 +184,7 @@ var routeScopes = map[string]apitoken.Scope{
 	// rest.
 	"GET /api/components/update":             apitoken.ScopeAdmin,
 	"POST /api/components/update":            apitoken.ScopeAdmin,
+	"GET /api/components/kit":                apitoken.ScopeAdmin,
 	"GET /api/components/qbittorrent":        apitoken.ScopeAdmin,
 	"POST /api/components/qbittorrent/start": apitoken.ScopeAdmin,
 
@@ -300,7 +304,8 @@ var routeScopes = map[string]apitoken.Scope{
 	"GET /api/stats/volume":       apitoken.ScopeRead,
 	"GET /api/stats/volume/usage": apitoken.ScopeRead,
 
-	"GET /api/system/backup":          apitoken.ScopeAdmin,
+	"POST /api/system/backup":         apitoken.ScopeAdmin,
+	"PUT /api/system/backup-password": apitoken.ScopeAdmin,
 	"GET /api/system/backups":         apitoken.ScopeAdmin,
 	"GET /api/system/backups/{name}":  apitoken.ScopeAdmin,
 	"GET /api/system/deployment":      apitoken.ScopeAdmin,
@@ -341,6 +346,7 @@ var routeScopes = map[string]apitoken.Scope{
 	"POST /api/tasks/undo-delete":        apitoken.ScopeControl,
 	"POST /api/tasks/unpacked-weight":    apitoken.ScopeRead,
 	"DELETE /api/tasks/{id}":             apitoken.ScopeControl,
+	"POST /api/tasks/{id}/conflict":      apitoken.ScopeControl,
 	"GET /api/tasks/{id}/file":           apitoken.ScopeRead,
 	"POST /api/tasks/{id}/pause":         apitoken.ScopeControl,
 	"GET /api/tasks/{id}/pieces":         apitoken.ScopeRead,
@@ -372,6 +378,14 @@ var routeScopes = map[string]apitoken.Scope{
 	"POST /api/usenet/servers":        apitoken.ScopeAdmin,
 	"DELETE /api/usenet/servers/{id}": apitoken.ScopeAdmin,
 	"POST /api/usenet/servers/test":   apitoken.ScopeAdmin,
+	// The indexers' keys likewise. A search spends the indexers' daily
+	// allowance and exists to add what it finds, so it needs add.
+	"GET /api/usenet/indexers":         apitoken.ScopeAdmin,
+	"POST /api/usenet/indexers":        apitoken.ScopeAdmin,
+	"DELETE /api/usenet/indexers/{id}": apitoken.ScopeAdmin,
+	"POST /api/usenet/indexers/test":   apitoken.ScopeAdmin,
+	"GET /api/usenet/search":           apitoken.ScopeAdd,
+	"POST /api/usenet/search/add":      apitoken.ScopeAdd,
 
 	"GET /api/vpn":               apitoken.ScopeAdmin,
 	"POST /api/vpn/{id}/connect": apitoken.ScopeAdmin,

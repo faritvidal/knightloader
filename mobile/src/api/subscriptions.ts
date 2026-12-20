@@ -98,9 +98,29 @@ export interface FeedTest {
 }
 
 /** What POST /api/feeds/resolve makes of a pasted link. A YouTube channel
- *  comes as its feed, with the channel itself beside it for older videos. */
+ *  comes as its feed, with the channel itself beside it for older videos. A
+ *  web page that names several feeds lists them, the first as the row itself,
+ *  each with the page's own name for it. */
 export interface Resolved extends Partial<Subscription> {
   channel?: Partial<Subscription>;
+  feeds?: (Partial<Subscription> & { label?: string })[];
+}
+
+/** What GET /api/feeds/opml answers. A member is not given the feeds whose
+ *  address holds a credential, and `hidden` counts them. */
+export interface OpmlExport {
+  opml: string;
+  exported: number;
+  leftOut: number;
+  hidden: number;
+}
+
+/** What POST /api/feeds/opml did, with the rows as stored afterwards. */
+export interface OpmlImport {
+  added: number;
+  duplicates: number;
+  unusable: number;
+  subscriptions: Subscription[] | null;
 }
 
 /** A row refused before anything was sent, with what to say. */
@@ -187,6 +207,33 @@ export async function resolveSubscription(conn: ServerConnection, pasted: string
     method: 'POST',
     body: JSON.stringify({ url: pasted.trim() }),
   });
+}
+
+export async function exportOpml(conn: ServerConnection): Promise<OpmlExport> {
+  return request<OpmlExport>(conn, '/api', '/feeds/opml');
+}
+
+export async function importOpml(conn: ServerConnection, opml: string): Promise<OpmlImport> {
+  return request<OpmlImport>(conn, '/api', '/feeds/opml', { method: 'POST', body: JSON.stringify({ opml }) });
+}
+
+/** importText says what an import added and skipped, or why it was refused. */
+export function importText(t: T, r: OpmlImport): string {
+  return t('subs.imported', { added: r.added, skipped: r.duplicates + r.unusable });
+}
+
+export function importRefusal(t: T, e: unknown): string {
+  if (e instanceof ApiError && e.code === 'opmlInvalid') return t('subs.opmlInvalid');
+  if (e instanceof ApiError && e.code === 'opmlEmpty') return t('subs.opmlEmpty');
+  return errorText(t, e);
+}
+
+/** exportText says how many feeds went into the file and what stayed out. */
+export function exportText(t: T, r: OpmlExport): string {
+  const said = [t('subs.exported', { n: r.exported })];
+  if (r.leftOut > 0) said.push(t('subs.exportLeftOut', { n: r.leftOut }));
+  if (r.hidden > 0) said.push(t('subs.exportHidden', { n: r.hidden }));
+  return said.join(' ');
 }
 
 export function kindOf(row: Pick<Subscription, 'kind'>): Kind {
@@ -323,11 +370,12 @@ export function saveRefusal(t: T, e: unknown, row: Subscription): { field: 'dir'
 
 export interface Offer {
   key: TranslationKey;
+  vars?: Record<string, string>;
   row: Subscription;
 }
 
 function asRow(r: Partial<Subscription>, fallbackUrl: string): Subscription {
-  const { channel: _alternative, ...rest } = r as Resolved;
+  const { channel: _alternative, feeds: _feeds, label: _label, ...rest } = r as Resolved & { label?: string };
   return { ...rest, url: rest.url || fallbackUrl, intervalMinutes: rest.intervalMinutes ?? 0 };
 }
 
@@ -335,10 +383,18 @@ function asRow(r: Partial<Subscription>, fallbackUrl: string): Subscription {
  * offersOf turns a look-up into what the person can subscribe to. A channel
  * offers its feed, which brings new videos only, and the channel itself, which
  * can bring older ones too. A Mediathek search keeps the link that was pasted
- * as its address when the instance names none.
+ * as its address when the instance names none. A page that names several
+ * feeds offers each of them by its name.
  */
 export function offersOf(found: Resolved, pasted: string): Offer[] {
   const url = pasted.trim();
+  if (found.feeds && found.feeds.length > 1) {
+    return found.feeds.map((f) => ({
+      key: 'subs.offerPick',
+      vars: { name: f.label?.trim() || f.title?.trim() || f.url || '' },
+      row: asRow(f, url),
+    }));
+  }
   if (found.kind === 'mediathek') return [{ key: 'subs.offerSearch', row: asRow(found, url) }];
   if (found.channel) {
     return [

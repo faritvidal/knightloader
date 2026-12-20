@@ -4,6 +4,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/junkerderprovinz/knightloader/internal/confirm"
 	"github.com/junkerderprovinz/knightloader/internal/core"
 	"github.com/junkerderprovinz/knightloader/internal/schedule"
 )
@@ -164,7 +165,7 @@ func TestStartReleasesAHaltSetByHand(t *testing.T) {
 
 	a.SetHalted(true)
 
-	res := a.StartTasksByHand([]string{task.ID})
+	res := a.StartTasksByHand([]string{task.ID}, confirm.Config{})
 
 	if !res.Released {
 		t.Error("Released = false, want the manual halt to be reported as lifted")
@@ -190,7 +191,7 @@ func TestStartReportsAFilteredTaskInsteadOfSwallowingIt(t *testing.T) {
 		Skipped: true, SkipReason: `ueber dem Limit (link filter rule "zu gross")`,
 	})
 
-	res := a.StartTasksByHand([]string{task.ID})
+	res := a.StartTasksByHand([]string{task.ID}, confirm.Config{})
 
 	if res.Started != 0 {
 		t.Errorf("Started = %d, want 0; the filter still holds", res.Started)
@@ -237,23 +238,29 @@ func TestAScheduledPauseIsReportedNotOverridden(t *testing.T) {
 		Status: core.StatusCollected, Enabled: true,
 	})
 
-	// A window covering every minute of every day, so the test does not depend
-	// on what time it runs at.
+	// Windows covering every minute of every day, so the test does not depend
+	// on what time it runs at. An End is the first minute outside the window,
+	// so one entry cannot reach midnight, and the second half runs up to it.
+	every := []time.Weekday{0, 1, 2, 3, 4, 5, 6}
 	cfg := a.Settings.Get()
-	cfg.Schedule = []schedule.Entry{{
-		Days:   []time.Weekday{0, 1, 2, 3, 4, 5, 6},
-		Start:  "00:00",
-		End:    "23:59",
-		Action: schedule.ActionPause,
-	}}
+	cfg.Schedule = []schedule.Entry{
+		{Days: every, Start: "00:00", End: "12:00", Action: schedule.ActionPause},
+		{Days: every, Start: "12:00", End: "00:00", Action: schedule.ActionPause},
+	}
 	if _, err := a.Settings.Set(cfg); err != nil {
 		t.Fatalf("settings: %v", err)
+	}
+	week := time.Date(2026, 1, 5, 0, 0, 0, 0, time.Local)
+	for at := week; at.Before(week.AddDate(0, 0, 7)); at = at.Add(time.Minute) {
+		if !schedule.Compile(cfg.Schedule).At(at, schedule.State{}).Paused {
+			t.Fatalf("the window leaves %s open", at.Format("Mon 15:04"))
+		}
 	}
 	a.mu.Lock()
 	a.halted, a.manualHalt = true, true
 	a.mu.Unlock()
 
-	res := a.StartTasksByHand([]string{task.ID})
+	res := a.StartTasksByHand([]string{task.ID}, confirm.Config{})
 
 	if res.Released {
 		t.Error("Released = true, want a schedule window to hold")
@@ -275,7 +282,7 @@ func TestStartWithNothingToStartLeavesTheHaltAlone(t *testing.T) {
 	a := newCaptchaTestApp(t)
 	a.SetHalted(true)
 
-	res := a.StartTasksByHand([]string{"no-such-id"})
+	res := a.StartTasksByHand([]string{"no-such-id"}, confirm.Config{})
 
 	if res.Released {
 		t.Error("Released = true, want an empty start to leave the switch alone")

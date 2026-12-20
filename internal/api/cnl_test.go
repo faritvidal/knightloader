@@ -14,6 +14,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/junkerderprovinz/parleyport/kit/member"
+
 	"github.com/junkerderprovinz/knightloader/internal/app"
 	"github.com/junkerderprovinz/knightloader/internal/cnl"
 )
@@ -204,5 +206,25 @@ func TestReleaseClosesThisListener(t *testing.T) {
 	h.ServeHTTP(rec, jsonRequest(http.MethodPost, "/api/cnl/release", ""))
 	if rec.Code != http.StatusNoContent || a.CnL.Port() != 0 {
 		t.Errorf("release answered %d and the listener is on %d, want 204 and closed", rec.Code, a.CnL.Port())
+	}
+}
+
+// Only another KnightLoader on this computer takes the port over, so a phone
+// or a browser of the group cannot switch the listener off.
+func TestAPhoneOfTheGroupCannotReleaseTheListener(t *testing.T) {
+	port := freeLoopbackPort(t)
+	a := testApp(t)
+	a.CnL = cnl.NewListener(a, port)
+	t.Cleanup(a.CnL.Stop)
+	if err := a.CnL.Start(); err != nil {
+		t.Fatal(err)
+	}
+	call := signedBody(t, a, "phone", member.KindMobile)
+
+	if code, raw := call(http.MethodPost, "/api/cnl/release", nil); code != http.StatusForbidden {
+		t.Errorf("a phone's release answered %d %s, want 403", code, raw)
+	}
+	if a.CnL.Port() == 0 {
+		t.Error("a phone of the group closed the Click'n'Load listener")
 	}
 }

@@ -3,6 +3,7 @@
 import { useMemo } from 'react';
 import { peekUIState, useUIState } from '../uistate';
 import { pageId } from '../../pages/settings/folded';
+import { normalizeShortcut } from './shortcuts';
 import type { Command } from './types';
 
 const OPEN_PAGE = 'settings.open.';
@@ -49,7 +50,8 @@ export function readShortcutOverrides(): ShortcutOverrides {
 
 /** The binding actually in effect for a command: its override if it has one, else its default. */
 export function effectiveShortcut(cmd: Command, overrides: ShortcutOverrides): string | undefined {
-  return overrides[cmd.id] ?? cmd.defaultShortcut;
+  const combo = overrides[cmd.id] ?? cmd.defaultShortcut;
+  return combo === undefined ? undefined : normalizeShortcut(combo);
 }
 
 /**
@@ -63,5 +65,6 @@ export function findConflict(
   combo: string,
   excludeId: string,
 ): Command | undefined {
-  return commands.find((c) => c.id !== excludeId && effectiveShortcut(c, overrides) === combo);
+  const wanted = normalizeShortcut(combo);
+  return commands.find((c) => c.id !== excludeId && effectiveShortcut(c, overrides) === wanted);
 }

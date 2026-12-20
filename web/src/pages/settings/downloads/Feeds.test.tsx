@@ -27,6 +27,10 @@ let tested: unknown;
 let testAnswer: unknown;
 /** What GET /api/feeds answers; unanswered while undefined. */
 let feedTable: unknown;
+/** The body of the last POST /api/feeds/opml, and what both OPML routes answer. */
+let imported: unknown;
+let importAnswer: unknown;
+let exportAnswer: unknown;
 
 const OPTIONS = {
   ytdlpQualities: ['best', '1080p', '720p'],
@@ -42,6 +46,7 @@ beforeEach(() => {
   tested = undefined;
   testAnswer = { title: '', entries: [], total: 0, matched: 0 };
   feedTable = undefined;
+  imported = undefined;
   vi.stubGlobal(
     'fetch',
     vi.fn((input: string, init?: RequestInit) => {
@@ -55,6 +60,11 @@ beforeEach(() => {
         }
         return reply({ error: 'No feed was found at this address.' }, 400);
       }
+      if (path === '/api/feeds/opml' && init?.method === 'POST') {
+        imported = body;
+        return reply(importAnswer, (importAnswer as { code?: string }).code ? 400 : 200);
+      }
+      if (path === '/api/feeds/opml') return reply(exportAnswer);
       if (path === '/api/feeds/test') {
         tested = body;
         return reply(testAnswer);
@@ -82,6 +92,9 @@ function Harness({ feeds }: { feeds: FeedSubscription[] }) {
   const draft = {
     cfg,
     patch: (fields: Partial<Settings>) => setCfg((c) => ({ ...c, ...fields })),
+    patchNow: async (fields: Partial<Settings>) => setCfg((c) => ({ ...c, ...fields })),
+    reseed: (applied: Settings, keys: string[]) =>
+      setCfg((c) => ({ ...c, ...Object.fromEntries(keys.map((k) => [k, (applied as unknown as Record<string, unknown>)[k]])) })),
     fieldError: () => undefined,
     showRefusalsAt: () => () => {},
   } as unknown as SettingsDraft;
@@ -221,7 +234,7 @@ it('keeps an exclude pattern that does not compile out of the draft', () => {
 it('refuses a shortest length above the longest', () => {
   mount([{ url: 'https://example.org/feed.xml', intervalMinutes: 0, maxMinutes: 10 }]);
   openRow(0);
-  const shortest = field('Shortest (minutes)');
+  const shortest = field('Shortest');
   typeAndLeave(shortest, '30');
   expect(reason(shortest)).toBe('This is longer than the longest length, so nothing would be taken. It is not saved.');
   expect(stored[0].minMinutes).toBeUndefined();
@@ -478,4 +491,70 @@ it('counts one remembered entry in the singular', async () => {
   await act(async () => {});
   openRow(0);
   expect(document.body.textContent).toContain('1 entry remembered');
+});
+
+it('lets a page that names several feeds pick the one to follow', async () => {
+  resolved['https://kellerfunk.example/blog/'] = {
+    kind: 'rss',
+    url: 'https://kellerfunk.example/blog/feed.xml',
+    title: 'Kellerfunk',
+    feeds: [
+      { kind: 'rss', url: 'https://kellerfunk.example/blog/feed.xml', title: 'Kellerfunk', label: 'Folgen' },
+      { kind: 'rss', url: 'https://kellerfunk.example/blog/comments.atom', title: 'Kommentare', label: 'Kommentare' },
+    ],
+  };
+  addRow();
+  await paste(field('Feed address'), 'https://kellerfunk.example/blog/');
+  expect(document.body.textContent).toContain('This page names several feeds');
+  expect(stored).toEqual([]);
+  click('Subscribe to Kommentare');
+  expect(stored).toEqual([{ url: 'https://kellerfunk.example/blog/comments.atom', intervalMinutes: 0, kind: 'rss', title: 'Kommentare' }]);
+});
+
+it('imports an OPML file and says what it added and skipped', async () => {
+  importAnswer = {
+    added: 1,
+    duplicates: 2,
+    unusable: 1,
+    subscriptions: [{ url: 'https://a.example/feed.xml', intervalMinutes: 0 }, { url: 'https://b.example/feed.xml', intervalMinutes: 0 }],
+  };
+  mount([{ url: 'https://a.example/feed.xml', intervalMinutes: 0 }]);
+  const input = document.querySelector<HTMLInputElement>('input[type="file"]')!;
+  const file = new File(['<opml version="2.0"><body/></opml>'], 'feeds.opml', { type: 'text/x-opml' });
+  Object.defineProperty(input, 'files', { value: [file], configurable: true });
+  await act(async () => {
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+    await new Promise((r) => setTimeout(r, 0));
+  });
+  expect(imported).toEqual({ opml: '<opml version="2.0"><body/></opml>' });
+  expect(stored.map((r) => r.url)).toEqual(['https://a.example/feed.xml', 'https://b.example/feed.xml']);
+  expect(document.body.textContent).toContain('Import done. Added: 1. Skipped as already here or unusable: 3.');
+});
+
+it('says in its own words that a file is no OPML', async () => {
+  importAnswer = { error: 'feed: this file is not an OPML subscription list', code: 'opmlInvalid' };
+  mount();
+  const input = document.querySelector<HTMLInputElement>('input[type="file"]')!;
+  Object.defineProperty(input, 'files', { value: [new File(['x'], 'x.xml')], configurable: true });
+  await act(async () => {
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+    await new Promise((r) => setTimeout(r, 0));
+  });
+  expect(document.body.textContent).toContain('The file could not be imported: This is not an OPML subscription list.');
+});
+
+it('exports the feeds and says how many were left out', async () => {
+  exportAnswer = { opml: '<opml/>', exported: 2, leftOut: 1, hidden: 0 };
+  const made = vi.fn(() => 'blob:feeds');
+  vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: made, revokeObjectURL: vi.fn() }));
+  const clicked = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+  mount([{ url: 'https://a.example/feed.xml', intervalMinutes: 0 }]);
+  await act(async () => {
+    button('Export')!.click();
+    await new Promise((r) => setTimeout(r, 0));
+  });
+  expect(made).toHaveBeenCalledTimes(1);
+  expect(clicked).toHaveBeenCalledTimes(1);
+  expect(document.body.textContent).toContain('Feeds in the file: 2. Left out for having no feed address: 1.');
+  clicked.mockRestore();
 });

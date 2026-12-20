@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import {
   Button,
   Card,
+  EmptyState,
   ErrorCard,
   IconBadge,
   InfoBubble,
@@ -29,7 +30,15 @@ import {
   type Rule,
   type RuleSet,
 } from '../../components/RuleEditor';
-import { IconAdd, IconCopy, IconExport, IconImport, IconMoveDown, IconMoveUp, IconTrash } from '../../lib/icons';
+import {
+  IconAdd,
+  IconCopy,
+  IconExport,
+  IconImport,
+  IconMoveDown,
+  IconMoveUp,
+  IconTrash,
+} from '../../lib/icons';
 import type { Category as Drawer } from '../../lib/api';
 import { rejectionReason } from '../../lib/rejectionReason';
 import { useT, type TranslationKey } from '../../lib/i18n';
@@ -276,7 +285,7 @@ function RuleCards() {
       setOpenRule(-1);
       setNotice(t('settings.rules.importedCount', { n: parsed.rules?.length ?? 0 }));
     } catch (e: unknown) {
-      setNotice(t('settings.rules.importFailed', { reason: e instanceof Error ? e.message : String(e) }));
+      setNotice(t('settings.rules.importFailed', { reason: t(ruleImportReason(e)) }));
     }
   }
 
@@ -358,21 +367,13 @@ function RuleCards() {
           }}
         />
 
-        {notice && <p className="text-meta text-carbon-textSub">{notice}</p>}
+        {notice && <p className="text-meta text-stone-textSub">{notice}</p>}
         {previewError && (
           <p className="text-meta text-statusFail">{t('settings.rules.testFailed', { reason: previewError })}</p>
         )}
 
         {rules.length === 0 ? (
-          // Inside the card rather than an EmptyState, which would hide Add.
-          <p className="py-6 text-center text-sm text-carbon-textSub">
-            {t('settings.rules.empty')}
-            <span className="mt-1 block text-meta text-carbon-textMuted">
-              {flavour === 'packagizer'
-                ? t('settings.rules.emptyPackagizer')
-                : t('settings.rules.emptyFilter')}
-            </span>
-          </p>
+          <EmptyState art="rules" nested title={t('settings.rules.empty')} />
         ) : view === 'picture' ? (
           <>
             {/* Most rules read the file name, which a link does not say by itself. */}
@@ -492,25 +493,41 @@ function landingOf(
   };
 }
 
+type ImportProblem = 'notJson' | 'noRules' | 'badRule';
+
+class RuleSetProblem extends Error {
+  constructor(readonly problem: ImportProblem) {
+    super(problem);
+  }
+}
+
 /**
  * parseRuleSet accepts a whole set or a bare array of rules. The shape check
  * stays shallow, since the dry run reports every unusable rule right after.
  */
-function parseRuleSet(text: string): RuleSet {
-  const raw: unknown = JSON.parse(text);
+export function parseRuleSet(text: string): RuleSet {
+  let raw: unknown;
+  try {
+    raw = JSON.parse(text);
+  } catch {
+    throw new RuleSetProblem('notJson');
+  }
   const set: unknown = Array.isArray(raw) ? { rules: raw } : raw;
-  if (!set || typeof set !== 'object') throw new Error('not an object');
-  const rules = (set as RuleSet).rules;
-  if (!Array.isArray(rules)) throw new Error('no rules in it');
+  const rules = set && typeof set === 'object' ? (set as RuleSet).rules : undefined;
+  if (!Array.isArray(rules)) throw new RuleSetProblem('noRules');
   for (const r of rules) {
-    if (!r || typeof r !== 'object') throw new Error('a rule is not an object');
-    if (r.conditions !== undefined && !Array.isArray(r.conditions)) {
-      throw new Error('a rule’s conditions are not a list');
-    }
+    if (!r || typeof r !== 'object') throw new RuleSetProblem('badRule');
+    if (r.conditions !== undefined && !Array.isArray(r.conditions)) throw new RuleSetProblem('badRule');
   }
   // Only the three fields this page owns, so unknown fields are not saved.
   const s = set as RuleSet;
   return { rules, disabled: Boolean(s.disabled), stopAfterMatch: Boolean(s.stopAfterMatch) };
+}
+
+/** ruleImportReason is the text key of what parseRuleSet found wrong. */
+export function ruleImportReason(e: unknown): TranslationKey {
+  const problem = e instanceof RuleSetProblem ? e.problem : 'notJson';
+  return `settings.rules.importReason.${problem}`;
 }
 
 function RuleRow({
@@ -545,7 +562,7 @@ function RuleRow({
   const name = rule.name?.trim() || t('settings.rules.unnamed', { n: index + 1 });
 
   return (
-    <li className={last ? '' : 'border-b border-carbon-border/60'}>
+    <li className={last ? '' : 'border-b border-stone-border/60'}>
       {/* The actions wrap onto a line of their own where the card is too
           narrow for them beside the summary. */}
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 py-2.5">
@@ -561,16 +578,16 @@ function RuleRow({
           aria-haspopup="dialog"
           className="flex min-w-0 flex-1 basis-48 items-center gap-3 text-start"
         >
-          <span className="glim-num w-5 shrink-0 text-xs text-carbon-textMuted">{index + 1}</span>
+          <span className="glim-num w-5 shrink-0 text-xs text-stone-textMuted">{index + 1}</span>
           <span className="min-w-0 flex-1">
-            <span className="block truncate text-sm text-carbon-text">{name}</span>
-            <span className="block truncate text-meta text-carbon-textMuted">
+            <span className="block truncate text-sm text-stone-text">{name}</span>
+            <span className="block truncate text-meta text-stone-textMuted">
               {ruleSummary(t, rule, flavour)}
             </span>
           </span>
           {/* Shown only once there are samples, or "0 of 0" reads as broken. */}
           {samples > 0 && !broken && (
-            <span className="glim-num hidden shrink-0 text-meta text-carbon-textMuted sm:block">
+            <span className="glim-num hidden shrink-0 text-meta text-stone-textMuted sm:block">
               {t('settings.rules.matchedCount', { n: matched, total: samples })}
             </span>
           )}
@@ -721,7 +738,7 @@ function Outcomes({
 }) {
   const { t } = useT();
   if (!report || report.links.length === 0) {
-    return <p className="text-meta text-carbon-textMuted">{t('settings.rules.testEmpty')}</p>;
+    return <p className="text-meta text-stone-textMuted">{t('settings.rules.testEmpty')}</p>;
   }
 
   return (
@@ -749,12 +766,12 @@ function Outcomes({
             <div className="flex flex-wrap items-center gap-2">
               <span
                 className={`rounded-[var(--radius-pill)] px-2 py-0.5 text-meta ${
-                  rejected ? 'bg-statusFailBg text-statusFail' : 'text-carbon-textSub'
+                  rejected ? 'bg-statusFailBg text-statusFail' : 'text-stone-textSub'
                 }`}
               >
                 {rejected ? t('settings.rules.resultRejected') : t('settings.rules.resultAccepted')}
               </span>
-              <span dir="ltr" className="min-w-0 flex-1 truncate text-carbon-textMuted">
+              <span dir="ltr" className="min-w-0 flex-1 truncate text-stone-textMuted">
                 {l.filename || l.url}
               </span>
             </div>
@@ -769,7 +786,7 @@ function Outcomes({
               </p>
             )}
 
-            <p className="text-meta text-carbon-textSub">
+            <p className="text-meta text-stone-textSub">
               {names.length === 0
                 ? t('settings.rules.resultNone')
                 : `${t('settings.rules.resultMatched')}: ${names.join(' → ')}`}
@@ -779,33 +796,33 @@ function Outcomes({
                 list would do. */}
             {flavour === 'packagizer' && (
               <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-meta">
-                <dt className="text-carbon-textMuted">{t('settings.rules.resultPackage')}</dt>
-                <dd dir="ltr" className="truncate text-carbon-text">
+                <dt className="text-stone-textMuted">{t('settings.rules.resultPackage')}</dt>
+                <dd dir="ltr" className="truncate text-stone-text">
                   {l.result.package || '-'}
                 </dd>
-                <dt className="text-carbon-textMuted">{t('settings.rules.resultFolder')}</dt>
-                <dd dir="ltr" className="flex min-w-0 items-center truncate text-carbon-text">
+                <dt className="text-stone-textMuted">{t('settings.rules.resultFolder')}</dt>
+                <dd dir="ltr" className="flex min-w-0 items-center truncate text-stone-text">
                   {l.effect.dir ? (
                     l.effect.dir
                   ) : (
                     // No rule named a folder. The real folder is not computed
                     // here, since a second copy of that logic would drift.
                     <>
-                      <span className="text-carbon-textMuted">
+                      <span className="text-stone-textMuted">
                         {downloadDir || t('settings.rules.folderFromSettings')}
                       </span>
                       <InfoBubble tip={t('settings.rules.folderFromSettingsHint')} />
                     </>
                   )}
                 </dd>
-                <dt className="text-carbon-textMuted">{t('settings.rules.resultFilename')}</dt>
-                <dd dir="ltr" className="truncate text-carbon-text">
+                <dt className="text-stone-textMuted">{t('settings.rules.resultFilename')}</dt>
+                <dd dir="ltr" className="truncate text-stone-text">
                   {l.result.filename || '-'}
                 </dd>
                 {extras.length > 0 && (
                   <>
-                    <dt className="text-carbon-textMuted">{t('settings.rules.alsoSets')}</dt>
-                    <dd className="truncate text-carbon-text">{extras.join(' · ')}</dd>
+                    <dt className="text-stone-textMuted">{t('settings.rules.alsoSets')}</dt>
+                    <dd className="truncate text-stone-text">{extras.join(' · ')}</dd>
                   </>
                 )}
               </dl>
@@ -813,7 +830,7 @@ function Outcomes({
           </li>
         );
       })}
-      {report.disabled && <li className="text-meta text-carbon-textMuted">{t('settings.rules.setOff')}</li>}
+      {report.disabled && <li className="text-meta text-stone-textMuted">{t('settings.rules.setOff')}</li>}
     </ul>
   );
 }

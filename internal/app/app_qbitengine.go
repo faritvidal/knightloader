@@ -38,6 +38,9 @@ type qbitRunner interface {
 // qbitState is embedded on App so its fields stay in this file.
 type qbitState struct {
 	qbitMu sync.Mutex
+	// qbitSwap lets one bring-up at a time stop the running qBittorrent and
+	// start its own, since two would hold the same profile and port.
+	qbitSwap sync.Mutex
 	// qbitGen counts the bring-ups, so one overtaken by a later choice of
 	// version starts nothing.
 	qbitGen    int
@@ -190,6 +193,8 @@ func (a *App) bringUpQBit(gen int, v nox.Version) {
 		}
 		a.qbitMu.Unlock()
 	})
+	a.qbitSwap.Lock()
+	defer a.qbitSwap.Unlock()
 	a.qbitMu.Lock()
 	if gen != a.qbitGen || a.ctx.Err() != nil {
 		a.qbitMu.Unlock()

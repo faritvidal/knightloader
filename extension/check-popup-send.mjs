@@ -152,7 +152,7 @@ if (sendAt < 0) {
       chrome: {
         storage: {
           session: {
-            get: async (k) => (await later(), { [k]: store[k] }),
+            get: async (keys) => (await later(), Object.fromEntries([].concat(keys).filter((k) => k in store).map((k) => [k, store[k]]))),
             set: async (o) => (await later(), Object.assign(store, o)),
           },
         },

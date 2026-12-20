@@ -270,6 +270,38 @@ func TestSkipRefusesToStartAndSaysWhat(t *testing.T) {
 	}
 }
 
+func TestAskStopsBeforeWritingOverAFile(t *testing.T) {
+	dir := t.TempDir()
+	writeFile(t, filepath.Join(dir, "movie.mkv"))
+
+	opts := optsIn(dir)
+	name, err := place(Job{Collision: collide.Ask}, oneFile("movie.mkv"), opts)
+	if !errors.Is(err, collide.ErrNeedsDecision) {
+		t.Fatalf("place = %v, want the question for a person", err)
+	}
+	if name != "movie.mkv" || opts.Name != "" {
+		t.Fatalf("name %q, Options.Name %q; want the name reported and nothing reserved", name, opts.Name)
+	}
+	if b, _ := os.ReadFile(filepath.Join(dir, "movie.mkv")); string(b) != "already here" {
+		t.Fatalf("the file in the way reads %q", b)
+	}
+}
+
+func TestAskWritesAFolderInTheWayBesideIt(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.Mkdir(filepath.Join(dir, "Show.S01"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	res := &base.Resource{Name: "Show.S01", Files: []*base.FileInfo{{Name: "ep01.mkv"}}}
+	opts := optsIn(dir)
+	if _, err := place(Job{Collision: collide.Ask}, res, opts); err != nil {
+		t.Fatal(err)
+	}
+	if opts.Name != "Show.S01 (2)" {
+		t.Fatalf("Options.Name = %q, want the folder counted up", opts.Name)
+	}
+}
+
 // TestNoPolicyLeavesTheLibraryToNameTheFile: an empty policy is no policy
 // here, although collide reads it as Rename.
 func TestNoPolicyLeavesTheLibraryToNameTheFile(t *testing.T) {

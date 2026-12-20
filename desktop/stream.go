@@ -22,6 +22,9 @@ type HubBridge struct {
 	// emit sends one event to the named window only, so the main window and
 	// the tray window each get the streams they opened.
 	emit func(window, name string, data ...any)
+	// locked reports the master password's lock, under which no stream
+	// opens; nil without one.
+	locked func() bool
 
 	mu sync.Mutex
 	// pages names the page instance in each window whose streams are open. A
@@ -39,6 +42,9 @@ func newHubBridge(a *app.App, emit func(window, name string, data ...any)) *HubB
 // Open starts stream id for page in window. Its messages arrive as the Wails
 // event "hub:<id>", and "hub:<id>:closed" says the hub dropped it.
 func (b *HubBridge) Open(window, page, id string) {
+	if b.locked != nil && b.locked() {
+		return
+	}
 	b.mu.Lock()
 	if b.stopped {
 		b.mu.Unlock()
@@ -88,6 +94,14 @@ func (b *HubBridge) Close(id string) {
 func (b *HubBridge) stop() {
 	b.mu.Lock()
 	b.stopped = true
+	b.mu.Unlock()
+	b.dropAll()
+}
+
+// dropAll ends every open stream without telling the pages, which reconnect
+// only once they are let in again.
+func (b *HubBridge) dropAll() {
+	b.mu.Lock()
 	streams := b.streams
 	b.streams = map[string]*bridgeStream{}
 	b.mu.Unlock()

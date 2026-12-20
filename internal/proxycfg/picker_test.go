@@ -398,9 +398,12 @@ func TestPickSkipsABannedEntry(t *testing.T) {
 	}
 }
 
-// TestPickWaitsRatherThanLeakWhenEveryClaimingEntryIsBanned: a host filtered
-// onto a proxy that it refused must not fall through to a plain download.
-func TestPickWaitsRatherThanLeakWhenEveryClaimingEntryIsBanned(t *testing.T) {
+// TestAHostThatRefusedEveryClaimingEntryKeepsUsingThem: a ban steers
+// downloads to the connections a host has not refused. When it has refused
+// all that claim it, they carry on as they would without a ban list, never
+// falling through to a plain download and never left waiting on a ban nobody
+// can see.
+func TestAHostThatRefusedEveryClaimingEntryKeepsUsingThem(t *testing.T) {
 	bans := NewBans()
 	p := NewPicker([]Entry{
 		{ID: "claims", Kind: KindHTTP, Host: "proxy.lan", Port: 8080, Filter: []string{"example.org"}, Enabled: true},
@@ -408,9 +411,8 @@ func TestPickWaitsRatherThanLeakWhenEveryClaimingEntryIsBanned(t *testing.T) {
 	}, Options{Bans: bans})
 	bans.Ban("claims", "dl2.example.org")
 
-	got, ok := p.Pick("dl2.example.org", nil)
-	if ok {
-		t.Fatalf("Pick = %+v, want no answer rather than a download around the ban", got)
+	if got, ok := p.Pick("dl2.example.org", nil); !ok || got.ID != "claims" {
+		t.Fatalf("Pick = %q,%v, want the claiming proxy, banned or not", got.ID, ok)
 	}
 	// Unrelated hosts are unaffected: the catch-all still serves them.
 	if got, ok := p.Pick("elsewhere.net", nil); !ok || got.ID != "other" {
@@ -452,20 +454,23 @@ func TestPickForTheDirectGateway(t *testing.T) {
 	}
 }
 
-// TestPickForWaitsWhenTheNamedConnectionCannotTakeIt: a busy or refused named
-// connection is never swapped for another.
-func TestPickForWaitsWhenTheNamedConnectionCannotTakeIt(t *testing.T) {
-	bans := NewBans()
-	p := NewPicker([]Entry{catchAll("a", "a.lan"), catchAll("b", "b.lan")}, Options{
-		DefaultMaxDownloads: 1,
-		Bans:                bans,
-	})
+// TestPickForWaitsWhenTheNamedConnectionIsFull: a busy named connection is
+// never swapped for another.
+func TestPickForWaitsWhenTheNamedConnectionIsFull(t *testing.T) {
+	p := NewPicker([]Entry{catchAll("a", "a.lan"), catchAll("b", "b.lan")}, Options{DefaultMaxDownloads: 1})
 	if got, ok := p.PickFor("a", "example.org", map[string]int{"a": 1}); ok {
 		t.Fatalf("PickFor on a full connection = %+v, want no answer", got)
 	}
+}
+
+// TestPickForKeepsTheNamedConnectionAHostRefused: a ban steers the rotation
+// only. A connection the user named for a download stays the user's choice.
+func TestPickForKeepsTheNamedConnectionAHostRefused(t *testing.T) {
+	bans := NewBans()
+	p := NewPicker([]Entry{catchAll("a", "a.lan"), catchAll("b", "b.lan")}, Options{Bans: bans})
 	bans.Ban("a", "example.org")
-	if got, ok := p.PickFor("a", "example.org", nil); ok {
-		t.Fatalf("PickFor on a banned connection = %+v, want no answer", got)
+	if got, ok := p.PickFor("a", "example.org", nil); !ok || got.ID != "a" {
+		t.Fatalf("PickFor on a banned connection = %q,%v, want that connection", got.ID, ok)
 	}
 }
 

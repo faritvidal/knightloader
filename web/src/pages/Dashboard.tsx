@@ -1,10 +1,20 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { type Instance, type Settings, fetchInstances, fetchSettings } from '../lib/api';
+import {
+  type HistoryEntry,
+  type Instance,
+  type Settings,
+  type VolumeCurve,
+  fetchHistory,
+  fetchInstances,
+  fetchSettings,
+  fetchVolumeCurve,
+} from '../lib/api';
 import { hueVars } from '../lib/appearance';
 import { useTasks } from '../lib/useTasks';
 import { useResource } from '../lib/useResource';
-import { fmtBytes, fmtRate, pct } from '../lib/format';
+import { fmtRate } from '../lib/format';
+import { dayKey } from '../lib/historyDays';
 import { useT, type TranslationKey } from '../lib/i18n';
 import { countTasks } from '../lib/needs';
 import { uploadOf } from '../lib/speedHistory';
@@ -33,19 +43,17 @@ import { SpeedGraph } from '../components/SpeedGraph';
 import { VolumeCard } from '../components/VolumeCard';
 import { Counters } from '../components/Counters';
 import { DiskSpaceTile } from '../components/DiskSpaceTile';
-import { ProgressBar } from '../components/ProgressBar';
-import { StatusPill, rowState } from '../components/StatusPill';
 import { InstanceRow } from '../components/InstanceCard';
 import { TorrentCard } from '../components/TorrentCard';
-import { NeedsCard } from '../components/NeedsCard';
-import { OverviewHero } from '../components/OverviewHero';
+import { HISTORY_LIMIT, HISTORY_WINDOW_DAYS, OverviewHistory } from '../components/OverviewHistory';
+import { OverviewSummary } from '../components/OverviewSummary';
+import { AppUpdateNotice } from '../components/AppUpdateNotice';
 import { TransferFlow } from '../components/pictures/TransferFlow';
 import { PageAction, PageActions } from '../components/PageActions';
 import { Tabs } from '../components/Tabs';
 import { useReorder } from '../components/dragLift';
 import {
   IconConfirm,
-  IconDownload,
   IconEye,
   IconEyeOff,
   IconGrip,
@@ -56,10 +64,9 @@ import {
 } from '../lib/icons';
 
 const CARD_NAME: Record<OverviewCard, TranslationKey> = {
-  needs: 'overview.needs.title',
   speed: 'overview.totalSpeed',
   flow: 'overview.flow.title',
-  recent: 'overview.recent',
+  recent: 'overview.history.title',
   disk: 'disk.title',
   instances: 'overview.instances',
   torrents: 'overview.torrents.title',
@@ -118,14 +125,23 @@ export function Dashboard() {
   const upload = useMemo(() => uploadOf(list), [list]);
   const flow = useTransferFlow(list, '/api');
 
-  const recent = useMemo(
+  // The history is read again whenever a download finishes or its archive or
+  // checksum settles, which is when a line of it changes.
+  const settled = useMemo(
     () =>
       list
-        .filter((x) => x.status !== 'collected')
-        .sort((a, b) => (a.createdAt > b.createdAt ? -1 : 1))
-        .slice(0, 6),
+        .filter((x) => x.status === 'done')
+        .map((x) => `${x.id}:${x.unpack ?? ''}:${x.checksum ?? ''}`)
+        .join(','),
     [list],
   );
+  const { data: history } = useResource<HistoryEntry[]>(() => fetchHistory(HISTORY_LIMIT), settled);
+  const { data: volume } = useResource<VolumeCurve>(() => fetchVolumeCurve(`${HISTORY_WINDOW_DAYS}d`), settled);
+  const doneToday = useMemo(() => {
+    if (!history) return undefined;
+    const today = dayKey(new Date());
+    return history.filter((e) => dayKey(new Date(e.finishedAt)) === today).length;
+  }, [history]);
 
   // A phone keeps one order, with what needs the person first, and every card
   // takes the full width; the person's order and widths are for wider windows.
@@ -147,8 +163,6 @@ export function Dashboard() {
 
   function body(id: OverviewCard, hue: number): ReactNode {
     switch (id) {
-      case 'needs':
-        return <NeedsCard feed={feed} hue={hue} />;
       case 'speed':
         return (
           // A hand-rolled card, so the hue class and properties are set here
@@ -159,7 +173,7 @@ export function Dashboard() {
           >
             <div>
               <div className="glim-eyebrow">{t('overview.totalSpeed')}</div>
-              <div className="glim-num mt-1 text-[38px] font-semibold leading-none tracking-tight text-carbon-text">
+              <div className="glim-num mt-1 text-[38px] font-semibold leading-none tracking-tight text-stone-text">
                 {fmtRate(counts.speed)}
               </div>
               <div className="mt-4">
@@ -178,41 +192,12 @@ export function Dashboard() {
           </Card>
         );
       case 'recent':
-        return (
-          // SectionTitle's badge is positioned against a `.glim-card`.
-          <Card hue={hue} className="flex flex-col gap-3">
-            <SectionTitle>{t('overview.recent')}</SectionTitle>
-            {recent.length === 0 ? (
-              <EmptyState nested icon={<IconDownload width={26} height={26} />} title={t('overview.noDownloads')} />
-            ) : (
-              <div className="glim-well divide-y divide-carbon-border/60 p-0">
-                {recent.map((x) => (
-                  <div key={x.id} className="flex items-center gap-4 px-5 py-3">
-                    <div className="min-w-0 flex-1">
-                      <div className="truncate text-sm text-carbon-text">{x.name || x.url}</div>
-                      <div className="mt-1.5 max-w-xs">
-                        <ProgressBar
-                          percent={pct(x.loaded, x.size, x.status === 'done')}
-                          active={x.status !== 'error'}
-                          indeterminate={x.status === 'running' && x.size <= 0}
-                          moving={x.status === 'running' || x.status === 'extracting'}
-                          tone={x.status === 'done' ? 'ok' : 'accent'}
-                        />
-                      </div>
-                    </div>
-                    <span className="glim-num text-xs text-carbon-textSub">{fmtBytes(x.size)}</span>
-                    <StatusPill status={rowState(x)} />
-                  </div>
-                ))}
-              </div>
-            )}
-          </Card>
-        );
+        return <OverviewHistory entries={history} volume={volume} tasks={list} hue={hue} />;
       case 'instances':
         return (
           <Card hue={hue} className="flex flex-col gap-3">
             <SectionTitle>{t('overview.instances')}</SectionTitle>
-            <div className="glim-well divide-y divide-carbon-border/60 p-0">
+            <div className="glim-well divide-y divide-stone-border/60 p-0">
               <InstanceRow name={settings?.instanceName || t('instances.thisInstance')} base="/api" local />
               {(instances ?? []).map((i) => (
                 <InstanceRow
@@ -242,7 +227,7 @@ export function Dashboard() {
         <span
           aria-hidden
           onPointerDown={(e) => drag.press(e, id)}
-          className="flex h-[var(--btn-h)] w-6 shrink-0 cursor-grab touch-none items-center justify-center text-carbon-textMuted"
+          className="flex h-[var(--btn-h)] w-6 shrink-0 cursor-grab touch-none items-center justify-center text-stone-textMuted"
         >
           <IconGrip width={14} height={14} />
         </span>
@@ -289,12 +274,13 @@ export function Dashboard() {
     <div className="flex flex-col gap-10">
       <PageHeader title={t('overview.title')} />
 
-      <OverviewHero tasks={list} needs={feed.needs} done={feed.done} />
+      <OverviewSummary tasks={list} feed={feed} doneToday={doneToday} />
+      <AppUpdateNotice />
 
       {editing && (
         <div className="flex flex-wrap items-center justify-end gap-3">
           {!phone && (
-            <p className="min-w-0 flex-1 basis-64 text-[13px] text-carbon-textMuted">{t('overview.customize.hint')}</p>
+            <p className="min-w-0 flex-1 basis-64 text-[13px] text-stone-textMuted">{t('overview.customize.hint')}</p>
           )}
           <Button kind="secondary" icon={<IconRefresh />} onClick={() => setStored(DEFAULT_LAYOUT)}>
             {t('overview.customize.reset')}
@@ -315,7 +301,7 @@ export function Dashboard() {
               key={id}
               data-ov-card={id}
               className={`min-w-0 flex-col ${at < 0 ? 'hidden' : 'flex'} ${drag.look(id)} ${
-                editing ? 'rounded-[var(--radius-card)] outline-2 outline-offset-[6px] outline-dashed outline-carbon-border' : ''
+                editing ? 'rounded-[var(--radius-card)] outline-2 outline-offset-[6px] outline-dashed outline-stone-border' : ''
               }`}
               style={phone || at < 0 ? undefined : { gridColumn: `span ${spans[at]}` }}
             >
@@ -327,7 +313,7 @@ export function Dashboard() {
               {editing && empty.has(id) && (
                 <Card hue={hue} className="flex grow flex-col gap-3">
                   <SectionTitle>{t(CARD_NAME[id])}</SectionTitle>
-                  <p className="text-sm text-carbon-textMuted">{t('overview.customize.empty')}</p>
+                  <EmptyState art="dashboard" nested title={t('overview.customize.empty')} />
                 </Card>
               )}
             </div>
@@ -336,7 +322,7 @@ export function Dashboard() {
       </div>
 
       {editing && layout.hidden.length > 0 && (
-        <div className="relative rounded-[var(--radius-card)] border border-dashed border-carbon-border px-4 pb-4 pt-6">
+        <div className="relative rounded-[var(--radius-card)] border border-dashed border-stone-border px-4 pb-4 pt-6">
           <SectionTitle>{t('overview.customize.hidden')}</SectionTitle>
           <div className="flex flex-wrap gap-2">
             {layout.hidden.map((id) => (

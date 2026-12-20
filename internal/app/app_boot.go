@@ -84,6 +84,30 @@ func cutStoredName(t *core.Task) bool {
 	return true
 }
 
+// dropUnlockNote gives a row still to download its link back as its name when
+// it was stored with the note a debrid backend shows while it unlocks, and
+// reports whether it did. Such names match each other as copies of one file,
+// so a row parked as a copy goes back to the queue. A finished row keeps the
+// name its file has on disk.
+func dropUnlockNote(t *core.Task) bool {
+	if t.Status == core.StatusDone || !unlockNote(t.Name) {
+		return false
+	}
+	t.Name = t.URL
+	if unlockNote(t.Filename) {
+		t.Filename = ""
+	}
+	if t.MirrorOf != "" && !t.Enabled {
+		t.MirrorOf = ""
+		t.Enabled = true
+	}
+	return true
+}
+
+func unlockNote(name string) bool {
+	return strings.HasPrefix(name, "unlocking via ") && strings.HasSuffix(name, "…")
+}
+
 // holdOnBoot reports whether the queue should come up halted, given the resume
 // policy and whether anything was in flight when the process ended.
 func holdOnBoot(resume string, queueWasLive bool) bool {
@@ -159,9 +183,10 @@ func (a *App) sweep() {
 }
 
 // reconcileFinishTimes copies the store's finish times onto the live tasks.
-// The store stamps the copy it is given on save, never the live task, so
-// without this the API would show no finish time for a fresh download. It
-// broadcasts nothing, since clients already received the stamped copy.
+// The store stamps the copy it is given on save, never the live task. publish
+// hands that stamp back, and this catches the saves that go past it, such as
+// the write-back at boot. It broadcasts nothing, since clients already
+// received the stamped copy.
 func (a *App) reconcileFinishTimes() {
 	a.mu.Lock()
 	var ask []string

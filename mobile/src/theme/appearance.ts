@@ -11,6 +11,7 @@
 // rounding a luminance constant is how two apps on one design language stop
 // looking like one product.
 
+import { SYSTEM_ACCENT } from './accentSource';
 import { colourAt, type Loop } from './discoLoop';
 
 export { contrastOn } from './contrast';
@@ -57,57 +58,164 @@ export function leafTap(state: { taps: number }, tapped: string, current: string
 }
 
 /**
+ * How light falls on the stone. `edge` draws a light top edge on every raised
+ * surface, `glow` also lets the accent fill, a selection and an on switch catch
+ * light and glow softly, and `off` leaves the plain shadows. `stone` is glow
+ * with a fine grain over the page, a real level no picker offers; stoneTap
+ * reveals it.
+ */
+export type Light = 'off' | 'edge' | 'glow' | 'stone';
+
+/** The levels a picker shows. */
+export const LIGHT_LEVELS: Light[] = ['off', 'edge', 'glow'];
+
+/** The levels a stored value may hold, so a found stone survives a restart. */
+export const LIGHT_STORED: Light[] = [...LIGHT_LEVELS, 'stone'];
+
+export const DEFAULT_LIGHT: Light = 'edge';
+
+/** How many taps on `glow`, once it is chosen, reveal the stone. */
+export const STONE_TAPS = 5;
+
+/**
+ * stoneTap counts the gesture that reveals the stone, the storm's gesture on
+ * the light picker: with the light at `glow`, tap `glow` five more times. The
+ * count lives in the state of the screen that found it, never in storage.
+ *
+ * Returns the level to switch to, or undefined when the tap was not the fifth.
+ */
+export function stoneTap(state: { taps: number }, tapped: string, current: string): Light | undefined {
+  if (tapped !== 'glow' || current !== 'glow') {
+    state.taps = 0;
+    return undefined;
+  }
+  state.taps += 1;
+  if (state.taps < STONE_TAPS) return undefined;
+  state.taps = 0;
+  return 'stone';
+}
+
+/** Whether glyphs are drawn as filled shapes or as lines. Brand marks stay filled. */
+export type GlyphStyle = 'filled' | 'line';
+
+export const GLYPH_STYLES: GlyphStyle[] = ['filled', 'line'];
+
+export const DEFAULT_GLYPHS: GlyphStyle = 'filled';
+
+/**
+ * Whether what lies on the page is drawn as surfaces of its own. With `cards`
+ * every group of settings stands on a card; with `flat` the card draws no
+ * surface and its title alone marks the group.
+ */
+export type Layout = 'cards' | 'flat';
+
+export const LAYOUTS: Layout[] = ['cards', 'flat'];
+
+/** Cards, because a filled group tells one set of settings from the next at a glance. */
+export const DEFAULT_LAYOUT: Layout = 'cards';
+
+/**
+ * How far the stone leans toward the ground tone: `neutral` leaves it grey,
+ * `soft` is the usual lean and `strong` triples it. A wire format shared with
+ * the instance's settings and storage, like the other axes.
+ */
+export type ToneStrength = 'neutral' | 'soft' | 'strong';
+
+export const TONE_STRENGTHS: ToneStrength[] = ['neutral', 'soft', 'strong'];
+
+/** Soft, so a page warms or cools with its colour without looking coloured. */
+export const DEFAULT_TONE_STRENGTH: ToneStrength = 'soft';
+
+export function asToneStrength(v: string | undefined): ToneStrength | undefined {
+  return TONE_STRENGTHS.includes(v as ToneStrength) ? (v as ToneStrength) : undefined;
+}
+
+export function asLight(v: string | undefined): Light | undefined {
+  return LIGHT_STORED.includes(v as Light) ? (v as Light) : undefined;
+}
+
+export function asGlyphs(v: string | undefined): GlyphStyle | undefined {
+  return GLYPH_STYLES.includes(v as GlyphStyle) ? (v as GlyphStyle) : undefined;
+}
+
+export function asLayout(v: string | undefined): Layout | undefined {
+  return LAYOUTS.includes(v as Layout) ? (v as Layout) : undefined;
+}
+
+/**
  * The accent before anyone touches the picker. A fresh install of every app in
  * the family opens in this colour, so they look like one product from the
  * first launch rather than after a settings visit.
  */
 export const DEFAULT_ACCENT = '#FCC419';
 
-// All eight the web UI and the extension offer. A shorter list here leaves an
-// accent chosen in a browser with no swatch to be marked on.
-export const ACCENTS: { name: string; hex: string }[] = [
-  { name: 'Sunflower', hex: '#FCC419' },
-  { name: 'Blue', hex: '#1D99F3' },
-  { name: 'Green', hex: '#6FDC8C' },
-  { name: 'Red', hex: '#FF8389' },
-  { name: 'Purple', hex: '#BE95FF' },
-  { name: 'Orange', hex: '#FF832B' },
-  { name: 'Teal', hex: '#3DDBD9' },
-  { name: 'Pink', hex: '#FF7EB6' },
+/** The names GlimStone gives the eight presets, which pick their words. */
+export type HueName = 'sunflower' | 'blue' | 'green' | 'red' | 'purple' | 'orange' | 'teal' | 'magenta';
+
+// All eight the web UI and the extension offer, as fixed examples: a preset
+// cannot be painted over, and Sunflower is the way back.
+export const ACCENTS: { name: HueName; hex: string }[] = [
+  { name: 'sunflower', hex: '#FCC419' },
+  { name: 'blue', hex: '#1D99F3' },
+  { name: 'green', hex: '#6FDC8C' },
+  { name: 'red', hex: '#FF8389' },
+  { name: 'purple', hex: '#BE95FF' },
+  { name: 'orange', hex: '#FF832B' },
+  { name: 'teal', hex: '#3DDBD9' },
+  { name: 'magenta', hex: '#FF7EB6' },
 ];
 
+// The accent row and the ground tone row, GlimStone's accentChoice.ts and
+// toneChoice.ts. An accent setting is a hex, SYSTEM_ACCENT, or nothing for the
+// default; a tone setting is a hex, or nothing to follow the accent.
+
+const presetAt = (value: string) => ACCENTS.findIndex((a) => a.hex.toLowerCase() === value.toLowerCase());
+
+/** The preset an accent setting marks, or undefined for the system colour and an own one. An untouched setting marks the default. */
+export function accentPlace(value: string | undefined): number | undefined {
+  const at = presetAt(value || DEFAULT_ACCENT);
+  return at < 0 ? undefined : at;
+}
+
+export function accentOwn(value: string | undefined): string | undefined {
+  return valid(value) && accentPlace(value) === undefined ? value.toLowerCase() : undefined;
+}
+
+/** The accent row's choices: the system word where the device gives a colour, then the presets. */
+export function accentChoices(system: string | undefined): string[] {
+  return [...(system ? [SYSTEM_ACCENT] : []), ...ACCENTS.map((a) => a.hex)];
+}
+
 /**
- * accentSlot is which of the eight preset positions a colour belongs to.
- *
- * An exact preset answers with itself; anything else answers with the nearest,
- * and that is what gives a hand-mixed accent a home: the row marks one slot
- * whatever the colour is, and that slot wears the live value and re-opens the
- * picker on it. Without it, a colour off the presets is in force everywhere and
- * drawn nowhere.
- *
- * Plain squared RGB distance rather than a perceptual metric: it only has to be
- * stable and unsurprising for eight widely separated hues. Identical to the
- * extension's accentSlot (src/appearance.js) and the web's (Look.tsx), so one
- * colour lands in one slot on all three.
+ * The place in accentChoices(system) of the choice in force, or -1 for an own
+ * colour. The system word on a device without a colour paints the default, so
+ * it checks Sunflower.
  */
-export function accentSlot(hex: string): number {
-  const rgb = (h: string) => {
-    const n = parseInt(h.slice(1), 16);
-    return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
-  };
-  if (!/^#[0-9a-fA-F]{6}$/.test(hex)) return 0;
-  const [r, g, b] = rgb(hex);
-  let best = 0;
-  let bestD = Infinity;
-  ACCENTS.forEach((a, i) => {
-    const [pr, pg, pb] = rgb(a.hex);
-    const d = (r - pr) ** 2 + (g - pg) ** 2 + (b - pb) ** 2;
-    if (d < bestD) {
-      bestD = d;
-      best = i;
-    }
-  });
-  return best;
+export function accentChecked(value: string | undefined, system: string | undefined): number {
+  if (value === SYSTEM_ACCENT) return 0;
+  const at = accentPlace(value);
+  return at === undefined ? -1 : at + (system ? 1 : 0);
+}
+
+export function toneOwn(value: string | undefined): string | undefined {
+  return valid(value) && presetAt(value) < 0 ? value.toLowerCase() : undefined;
+}
+
+/** The tone row's choices: the empty string for the accent, then the presets. */
+export function toneChoices(): string[] {
+  return ['', ...ACCENTS.map((a) => a.hex)];
+}
+
+/** The place in toneChoices() of the choice in force, or -1 for an own tone. */
+export function toneChecked(value: string | undefined): number {
+  if (!value) return 0;
+  const at = presetAt(value);
+  return at < 0 ? -1 : at + 1;
+}
+
+/** The preset's name for a hex, or undefined for a colour of one's own. */
+export function presetName(hex: string): HueName | undefined {
+  return ACCENTS[presetAt(hex)]?.name;
 }
 
 /**
@@ -248,6 +356,12 @@ export function softOn(hex: string, alpha = 0.14): string {
 export interface InstanceAppearance {
   shape?: string;
   accent?: string;
+  light?: string;
+  glyphs?: string;
+  layout?: string;
+  /** The ground tone, empty to follow the accent. */
+  tone?: string;
+  toneStrength?: string;
   rainbow?: boolean;
   rainbowReactive?: boolean;
   rainbowRotate?: boolean;

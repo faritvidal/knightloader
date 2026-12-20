@@ -70,6 +70,17 @@ for (const loc of locales) {
   }
 }
 
+// The rule above misses short strings. A key seeded in English into every
+// catalogue reads the same in all of them but de, which is written by hand.
+const SAME_EVERYWHERE = new Set(['options.aboutDiscord', 'options.aboutGithub', 'options.aboutPaypal', 'options.keyAlt', 'options.oled']);
+const seeded = locales.filter((l) => l !== 'en' && l !== 'de');
+for (const k of english) {
+  const en = JSON.stringify(MESSAGES.en[k]);
+  if (!SAME_EVERYWHERE.has(k) && seeded.every((l) => JSON.stringify(MESSAGES[l][k]) === en)) {
+    problems.push(`${k} is still the English text in all ${seeded.length} seeded catalogues`);
+  }
+}
+
 // A key that nothing reads leaves its label in English on the page. A substring
 // search is enough because every key is spelled out at its t() call; a key
 // assembled at runtime would show up here as unread.

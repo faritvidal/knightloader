@@ -1,0 +1,13 @@
+{{if eq .Notice "Wrong captcha"}}{"error":"The robot check did not go through. The page reloads for a new one.","reload":1}
+{{else if eq .Notice "Wrong password"}}{"error":"Wrong password"}
+{{else}}<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Download {{.Name}}</title>
+</head>
+<body>
+<div class="err">{{.Notice}}</div>
+</body>
+</html>
+{{end}}

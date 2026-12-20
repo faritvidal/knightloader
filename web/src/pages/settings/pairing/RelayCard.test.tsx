@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { ConnectInfo, RelayConfig } from '../../../lib/api';
 import { I18nProvider } from '../../../lib/i18n';
-import { RelayCard } from './RelayCard';
+import { RELAY_RUN_COMMAND, RelayCard } from './RelayCard';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -65,32 +65,29 @@ function draw(g: Partial<ConnectInfo>, r: Partial<RelayConfig> = {}) {
   );
 }
 
-const state = () => host.querySelector('[data-testid="relay-state"]')!.textContent;
+const state = () => host.querySelector('[data-relay="state"]')!.textContent;
+const address = () => host.querySelector<HTMLInputElement>('[data-relay="address"] input')!;
+const picture = () => host.querySelector('svg[role="img"]')!.getAttribute('aria-label');
 
 describe('RelayCard', () => {
-  it('says there is no group yet instead of Not reachable before a phrase', () => {
+  it('says there is no group yet instead of not reachable before a phrase', () => {
     draw({});
     expect(state()).toBe('No group yet');
-    // The sentence behind the word stands in the state's (i).
-    const why = host.querySelector('[data-testid="relay-state"] [role="note"]')!;
-    expect(why.getAttribute('aria-label')).toBe('The relay connects as soon as this instance has a phrase.');
-    expect(host.textContent).not.toContain('What to check');
   });
 
   it('reports the connection once there is a group', () => {
     draw({ active: true });
-    expect(state()).toBe('Not reachable');
+    expect(state()).toBe('No connection');
     draw({ active: true }, { connected: true });
     expect(state()).toBe('Connected');
-    expect(host.querySelector('[data-testid="relay-state"] [role="note"]')).toBeNull();
   });
 
-  it('says No relay when none is picked, group or not', () => {
+  it('reads a relay stored as off as ParleyPort', () => {
     draw({ relayMode: 'off' }, { mode: 'off' });
-    expect(state()).toBe('No relay');
+    expect(picked('ParleyPort')).toBe(true);
   });
 
-  it('lists what to check while a group cannot reach its relay', () => {
+  it('keeps what to check in the window behind its button and checks again on the card', () => {
     const onRefresh = vi.fn();
     act(() =>
       root.render(
@@ -99,49 +96,31 @@ describe('RelayCard', () => {
         </I18nProvider>,
       ),
     );
-    expect(host.textContent).toContain('What to check');
-    expect(host.textContent).toContain('parleyport.halleluja.design');
-    act(() => [...host.querySelectorAll('button')].find((b) => b.textContent === 'Check again')!.click());
+    expect(document.body.textContent).not.toContain('What you can check');
+    act(() => button('Info & setup').click());
+    expect(windowPart('check')).toContain('What you can check');
+    act(() => button('Check again').click());
     expect(onRefresh).toHaveBeenCalledTimes(1);
-
-    draw({ active: true }, { connected: true });
-    expect(host.textContent).not.toContain('What to check');
   });
 
   it('draws the route that is picked, and this instance as the relay once it serves one', () => {
-    const drawn = () => host.querySelector('svg[role="img"]')!.textContent;
     draw({});
-    expect(drawn()).toContain('ParleyPort');
-    expect(drawn()).not.toContain('Own relay');
-
-    draw({ relayMode: 'own' }, { mode: 'own' });
-    expect(drawn()).toContain('ParleyPort');
-    expect(drawn()).toContain('Own relay');
-
-    draw({ relayMode: 'own' }, { mode: 'own', serve: true });
-    expect(drawn()).not.toContain('ParleyPort');
-    expect(drawn()).toContain('Relay');
-
-    draw({ relayMode: 'off' }, { mode: 'off' });
-    expect(drawn()).toBe('Your networkOther network');
+    expect(picture()).toContain('through the relay');
+    draw({ relayMode: 'project' }, { mode: 'project', serve: true });
+    expect(picture()).toContain('One KnightLoader is the relay itself');
   });
 
-  it('offers serving the relay as a route of its own beside the other three', () => {
+  it('offers three ways and asks for an address only on the self-hosted one', () => {
     draw({});
-    const routes = [...host.querySelectorAll('[role="tab"]')].map((b) => b.textContent);
-    expect(routes).toEqual(['Project relay', 'Own relay', 'Instance as relay', 'No relay']);
-    // The two places an own relay comes from hold no switch.
+    const routes = [...host.querySelectorAll('[role="radio"]')].map((b) => b.textContent);
+    expect(routes).toEqual(['ParleyPort', 'Self-hosted', 'This instance']);
+    expect(host.querySelector('[data-relay="address"]')).toBeNull();
     draw({ relayMode: 'own' }, { mode: 'own' });
-    expect(tab('Own relay').getAttribute('aria-selected')).toBe('true');
-    expect(host.querySelector('[data-testid="own-relay"] [role="switch"]')).toBeNull();
-  });
-
-  it('shows an instance that serves the relay on that route, with who is connected to it', () => {
-    draw({ relayMode: 'own', active: true }, { mode: 'own', serve: true, serveClients: 2, connected: true });
-    expect(tab('Instance as relay').getAttribute('aria-selected')).toBe('true');
-    expect(host.textContent).toContain('Connected right now: 2');
-    expect(host.querySelector<HTMLInputElement>('#relay-address')!.placeholder).toBe('https://knightloader.example.org');
-    expect(host.querySelector('[data-testid="own-relay"]')).toBeNull();
+    expect(picked('Self-hosted')).toBe(true);
+    expect(address().placeholder).toBe('relay.example.org:8760');
+    draw({}, { serve: true });
+    expect(picked('This instance')).toBe(true);
+    expect(host.querySelector('[data-relay="address"]')).toBeNull();
   });
 
   it('stores the switch with the route, on for serving and off for every other one', async () => {
@@ -161,41 +140,45 @@ describe('RelayCard', () => {
         </I18nProvider>,
       ),
     );
-    await act(async () => tab('Instance as relay').click());
-    expect(sent[sent.length - 1]).toMatchObject({ mode: 'own', serve: true });
-    expect(tab('Instance as relay').getAttribute('aria-selected')).toBe('true');
+    await act(async () => tab('This instance').click());
+    expect(sent[sent.length - 1]).toMatchObject({ mode: 'project', serve: true });
+    expect(picked('This instance')).toBe(true);
 
-    await act(async () => tab('Own relay').click());
+    await act(async () => tab('Self-hosted').click());
     expect(sent[sent.length - 1]).toMatchObject({ mode: 'own', serve: false });
-    expect(tab('Own relay').getAttribute('aria-selected')).toBe('true');
+    expect(picked('Self-hosted')).toBe(true);
 
-    await act(async () => tab('Instance as relay').click());
-    await act(async () => tab('Project relay').click());
+    await act(async () => tab('This instance').click());
+    await act(async () => tab('ParleyPort').click());
     expect(sent[sent.length - 1]).toMatchObject({ mode: 'project', serve: false });
   });
 
-  it('says what the relay sees in a window, and for no relay only that there is none', () => {
-    const dialog = () => document.body.querySelector('[role="dialog"]');
-    const open = () => act(() => [...host.querySelectorAll('button')].find((b) => b.textContent === 'What the relay sees')!.click());
-    draw({});
-    open();
-    expect(dialog()!.textContent).toContain('The relay sees:');
-    expect(dialog()!.textContent).toContain('The relay does not see:');
-    act(() => [...dialog()!.querySelectorAll('button')].find((b) => b.textContent === 'Close')!.click());
-    expect(dialog()).toBeNull();
+  it('offers the command that starts an own relay in the window of the self-hosted way', () => {
+    draw({ active: true }, { mode: 'own', relayUrl: 'wss://relay.example' });
+    act(() => button('Info & setup').click());
+    expect(document.body.querySelector<HTMLInputElement>('[data-relay="command"] input')!.value).toBe(RELAY_RUN_COMMAND);
+  });
 
-    draw({ relayMode: 'off' }, { mode: 'off' });
-    open();
-    expect(dialog()!.textContent).toContain('The relay sees:');
-    expect(dialog()!.textContent).not.toContain('The relay does not see:');
+  it('says in its window what the relay sees and what it does not', () => {
+    draw({});
+    expect(document.body.querySelector('[role="dialog"]')).toBeNull();
+    act(() => button('Info & setup').click());
+    expect(windowPart('sees')).toContain('What the relay sees');
+    expect(windowPart('hidden')).not.toBe('');
+  });
+
+  it("draws KnightLoader's logo for both instances in the route picture", () => {
+    draw({});
+    const marks = host.querySelectorAll('.glim-relay-pic image');
+    expect(marks.length).toBeGreaterThanOrEqual(2);
   });
 
   it('goes back to the stored mode when picking another one fails', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response('the settings could not be saved', { status: 500 })));
     draw({ active: true });
-    await act(async () => tab('Own relay').click());
-    expect(tab('Project relay').getAttribute('aria-selected')).toBe('true');
-    expect(host.querySelector('[data-testid="own-relay"]')).toBeNull();
+    await act(async () => tab('Self-hosted').click());
+    expect(picked('ParleyPort')).toBe(true);
+    expect(host.querySelector('[data-relay="address"]')).toBeNull();
   });
 
   it('keeps what is typed while an earlier address is being saved', async () => {
@@ -216,19 +199,24 @@ describe('RelayCard', () => {
           </I18nProvider>,
         ),
       );
-      const input = () => host.querySelector<HTMLInputElement>('#relay-address')!;
-      type(input(), 'https://relay.example');
+      type(address(), 'https://relay.example');
       await act(async () => vi.advanceTimersByTime(800));
-      type(input(), 'https://relay.example.org');
+      type(address(), 'https://relay.example.org');
       await act(async () => answers[0]({ ...relay, mode: 'own', relayUrl: 'https://relay.example' }));
-      expect(input().value).toBe('https://relay.example.org');
+      expect(address().value).toBe('https://relay.example.org');
     } finally {
       vi.useRealTimers();
     }
   });
 });
 
-const tab = (name: string) => [...host.querySelectorAll<HTMLButtonElement>('[role="tab"]')].find((b) => b.textContent === name)!;
+const button = (name: string) =>
+  [...document.body.querySelectorAll<HTMLButtonElement>('button')].find(
+    (b) => b.textContent === name || b.getAttribute('aria-label') === name,
+  )!;
+const windowPart = (part: string) => document.body.querySelector(`[role="dialog"] [data-relay="${part}"]`)?.textContent ?? '';
+const tab = (name: string) => [...host.querySelectorAll<HTMLButtonElement>('[role="radio"]')].find((b) => b.textContent === name)!;
+const picked = (name: string) => tab(name).getAttribute('aria-checked') === 'true';
 
 /** RelayCard with the page's own state around it, so a save's answer reaches the card. */
 function Stateful({ start = { ...relay, mode: 'own' } }: { start?: RelayConfig }) {

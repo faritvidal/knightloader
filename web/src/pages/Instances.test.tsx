@@ -338,6 +338,19 @@ describe('Instances', () => {
     expect(open).toHaveBeenCalledWith('http://192.168.20.86:8749', '_blank', 'noopener,noreferrer');
   });
 
+  it('opens a member that announced anything but a web address here instead of handing it on', async () => {
+    const open = vi.fn();
+    serve({ ...noGroup, active: true }, [
+      { name: 'id-odd', relayId: 'id-odd', displayName: 'Odd', address: 'javascript:alert(1)' },
+    ]);
+    vi.stubGlobal('open', open);
+    await draw();
+
+    const cards = [...host.querySelectorAll('button')].filter((b) => b.textContent === 'Open');
+    await act(async () => cards[1].click());
+    expect(open).not.toHaveBeenCalled();
+  });
+
   it('names the instances that were added by their address once, until the note is put away', async () => {
     serve({ ...noGroup, active: true, droppedInstances: ['cellar', 'attic'] });
     await draw();
@@ -363,6 +376,22 @@ describe('Instances', () => {
     await draw();
     expect(card('Laptop').textContent).toContain('Not approved yet');
     expect(card('Laptop').textContent).not.toContain('Not connected');
+  });
+
+  it('says when a desktop app of the group is locked rather than not reachable', async () => {
+    serve({ ...noGroup, active: true }, [{ name: 'id-desk', relayId: 'id-desk', displayName: 'Desk', deployment: 'desktop' }]);
+    const answer = vi.mocked(fetch).getMockImplementation()!;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string, init?: RequestInit) =>
+        url.startsWith('/api/instances/id-desk/tasks')
+          ? Promise.resolve(Response.json({ code: 'desktopLocked', error: 'the desktop app is locked' }, { status: 423 }))
+          : answer(url, init),
+      ),
+    );
+    await draw();
+    expect(card('Desk').textContent).toContain('Locked');
+    expect(card('Desk').textContent).not.toContain('Not reachable');
   });
 
   it('gives the Pairing button no info bubble', async () => {

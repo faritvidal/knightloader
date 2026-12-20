@@ -52,17 +52,32 @@ describe('the logos KnightLoader keeps until GlimStone carries them', () => {
       paint: undefined,
       tile: undefined,
       host: 'https://bestdebrid.com/profile',
+      wordmark: false,
     });
   });
 
+  it('gives a service its bundled picture where that picture stands in for the catalog mark', () => {
+    expect(ownTile(catalogEntry(DOWNLOAD_PROVIDERS, 'alldebrid')?.mark, 'https://alldebrid.com/apikeys')).toEqual({
+      mark: undefined,
+      paint: undefined,
+      tile: undefined,
+      host: 'https://alldebrid.com/apikeys',
+      wordmark: false,
+    });
+  });
+
+  it('lets a bundled wordmark stand in the name\'s place', () => {
+    expect(ownTile(undefined, 'jumploads.com')?.wordmark).toBe(true);
+  });
+
   it('leaves a service with neither a mark nor a bundled picture to the glyph', () => {
-    expect(ownTile(undefined, 'https://proleech.link/v2/jdownloader')).toBeUndefined();
-    expect(hasOwnLogo('https://proleech.link/v2/jdownloader')).toBe(false);
+    expect(ownTile(undefined, 'https://mydebrid.com/account')).toBeUndefined();
+    expect(hasOwnLogo('https://mydebrid.com/account')).toBe(false);
     expect(hasOwnLogo('https://linksnappy.com/myaccount')).toBe(true);
   });
 
   it('leaves a service the catalog has a mark for to that mark', () => {
-    expect(ownTile(catalogEntry(DOWNLOAD_PROVIDERS, 'alldebrid')?.mark, 'https://alldebrid.com/apikeys')).toBeUndefined();
+    expect(ownTile(catalogEntry(DOWNLOAD_PROVIDERS, 'cocoleech')?.mark, 'https://cocoleech.com/')).toBeUndefined();
     expect(ownTile(catalogEntry(CAPTCHA_PROVIDERS, 'anticaptcha')?.mark, 'https://anti-captcha.com/')).toBeUndefined();
   });
 });

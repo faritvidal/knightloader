@@ -20,13 +20,18 @@ import { PageBoundary } from './PageBoundary';
 import { connectWS, fetchSettings, patchSettings, type Task } from '../lib/api';
 import {
   applyAccent,
+  applyGlyphs,
+  applyLayout,
+  applyLight,
   applyRainbow,
   applyShape,
+  applyTone,
+  applyToneStrength,
   cacheAppearance,
   rainbowFromSettings,
   readCachedDisco,
 } from '../lib/appearance';
-import { onShowPage, onUpdateReady, useTrayWords } from '../lib/desktop';
+import { onShowPage, useTrayWords } from '../lib/desktop';
 import { applyDisco } from '../lib/disco';
 import { InstanceProvider, useInstanceScope } from '../lib/instance';
 import { setListCards } from '../lib/listCards';
@@ -35,6 +40,7 @@ import { uploadOf } from '../lib/speedHistory';
 import { applySpeedLines, linesFromSettings } from '../lib/speedLines';
 import { useToast } from '../lib/toast';
 import { useExtractionToasts } from '../lib/useExtractionToasts';
+import { useUpdateReadyToast } from '../lib/useUpdateReadyToast';
 import { useTasks } from '../lib/useTasks';
 import { useT } from '../lib/i18n';
 
@@ -71,8 +77,9 @@ function useCompletionToasts() {
   }, [toast, t]);
 }
 
-// Shape and accent are server settings, so they follow the instance. They are
-// applied here at the top so every page gets them, not just the settings page.
+// Shape, accent, light, glyph style and layout are server settings, so they
+// follow the instance. They are applied here at the top so every page gets
+// them, not just the settings page.
 // Motion and disco are stored in the browser and applyCachedAppearance has
 // already applied them.
 function useAppearance() {
@@ -84,13 +91,18 @@ function useAppearance() {
         const rainbow = rainbowFromSettings(s);
         applyShape(s.shape);
         applyAccent(s.accent);
+        applyLight(s.light);
+        applyGlyphs(s.glyphs);
+        applyLayout(s.layout);
+        applyToneStrength(s.toneStrength);
+        applyTone(s.tone);
         applySpeedLines(linesFromSettings(s), s.accent);
         applyRainbow(rainbow);
         // A running walk takes up the server's palette where it is.
         applyDisco(readCachedDisco());
         // Cached so the next load paints the chosen look immediately instead of
         // flashing the default while this request is in flight.
-        cacheAppearance(s.shape, s.accent, rainbow);
+        cacheAppearance(s.shape, s.accent, rainbow, undefined, s.light, s.glyphs, s.layout, s.tone, s.toneStrength);
         // An instance older than the switches has both cards on.
         setListCards({ finished: s.finishedCard !== false, torrents: s.torrentCard !== false });
         // An instance that holds no theme yet takes this browser's.
@@ -131,14 +143,17 @@ function ShellSpeed({ instance }: { instance: string }) {
   return <SpeedMeter value={speed} upload={uploadOf(Object.values(tasks))} instance={instance} />;
 }
 
+// The page's side padding. Beside the rail the start tops the frame's 1rem
+// gutter up to the 2rem GlimStone keeps between the settings list and its page
+// (--space-12), so every page stands as far from the rail as that page from
+// its list.
+const pageInset = 'sm:px-6 md:ps-[calc(var(--space-12)-var(--page-gutter))] md:pe-8';
+
 /**
  * The download page's head card with the transport controls and the speed
  * curve. It sits above the keyed page div, which remounts on navigation, so
  * the controls keep their state; outside Downloads it is hidden rather than
  * unmounted for the same reason.
- *
- * The 0.75rem above it is the room its badge and the totals card's need, as
- * pages give the first card with a badge (index.css, glim-column-top).
  *
  * It is as tall as its content: the squares, or the meter with its two lines of
  * figures, whichever is taller. The meter sets a height of its own and reaches
@@ -157,7 +172,7 @@ function ShellBar({ visible, side }: { visible: boolean; side: Ref<HTMLDivElemen
   // The settings and volume routes are not forwarded to peers.
   const local = instance === '';
   return (
-    <div className={`mt-3 mb-6 flex-wrap gap-6 sm:mx-6 md:mx-8 md:mb-8 ${visible ? 'flex' : 'hidden'}`}>
+    <div className={`mb-6 flex-wrap gap-6 md:mb-8 ${pageInset} ${visible ? 'flex' : 'hidden'}`}>
       <div
         role="region"
         aria-label={t('shell.bar')}
@@ -173,7 +188,7 @@ function ShellBar({ visible, side }: { visible: boolean; side: Ref<HTMLDivElemen
           <span className="flex items-center gap-2">
             <span className="glim-eyebrow">{t('shell.scope')}</span>
             {/* dir="auto": the peer's name may be in a right-to-left script. */}
-            <span className="text-xs font-medium text-carbon-text" dir="auto">
+            <span className="text-xs font-medium text-stone-text" dir="auto">
               {instance}
             </span>
             <InfoBubble tip={t('shell.scopeHint')} />
@@ -195,15 +210,6 @@ function ShellBar({ visible, side }: { visible: boolean; side: Ref<HTMLDivElemen
       <div ref={side} className="flex max-w-full flex-none flex-col empty:hidden" />
     </div>
   );
-}
-
-// The desktop build downloads a newer release in the background and says so
-// once it waits for the next start, which reaches people who never open
-// Settings.
-function useUpdateReadyToast() {
-  const { toast } = useToast();
-  const { t } = useT();
-  useEffect(() => onUpdateReady((version) => toast(t('settings.look.updatesReady', { version }), 'info')), [toast, t]);
 }
 
 // A click on the desktop app's corner popup brings the window up on the
@@ -250,12 +256,13 @@ export function Layout() {
     <InstanceProvider>
       {/* The frame holds the spacing (GlimStone 1.8.0: the rail is a card, 1rem
           all round), so the gap between rail and content and the gap around
-          both are one number. The content column therefore only has
-          horizontal padding. On a phone the rail is a bar under the page, and
-          the dynamic height keeps it above the browser's own toolbar. */}
-      <div className="glim-shell flex h-[calc(100dvh-var(--window-bar))] flex-col gap-4 overflow-hidden bg-carbon-background p-4 md:flex-row">
+          both are one number. On a phone the rail is a bar under the page,
+          and the dynamic height keeps it above the browser's own toolbar. */}
+      <div className="glim-shell flex h-[calc(100dvh-var(--window-bar))] flex-col gap-[var(--page-gutter)] overflow-hidden bg-stone-ground p-[var(--page-gutter)] md:flex-row">
         <Sidebar />
-        <main className={`flex min-w-0 flex-1 flex-col ${ownsFrame ? 'overflow-hidden' : 'overflow-y-auto'}`}>
+        <main
+          className={`-mt-[var(--page-gutter)] flex min-w-0 flex-1 flex-col ${ownsFrame ? 'overflow-hidden' : 'overflow-y-auto pt-[var(--page-gutter)]'}`}
+        >
           <ShellBar visible={section === 'downloads'} side={setSideSlot} />
           {/* flex flex-col lets a fitted page fill the height with flex-grow
               (Downloads.tsx, Collector.tsx), which a percentage height would
@@ -263,10 +270,11 @@ export function Layout() {
               scrolls past a fitted page whose content is taller than the
               window.
 
-              No vertical padding, so the first and last cards line up with
-              the sidebar; the frame's 1rem keeps them off the window edge.
-              glim-column-top gives the room a section badge's notch needs to
-              the first card that has one (index.css). */}
+              The column reaches up through the gutter and pads its top by
+              the same 1rem, so the first card's edge meets the sidebar's top
+              line and the badge rising over that edge stays whole. No bottom
+              padding, so the last card ends level with the sidebar. Settings
+              pads its own scrolling column the same way. */}
           <PageActionsProvider slot={actionSlot}>
             <ShellSideProvider slot={sideSlot}>
               <div
@@ -274,7 +282,7 @@ export function Layout() {
                 className={
                   ownsFrame
                     ? 'glim-page-enter flex h-full w-full min-h-0 flex-col'
-                    : `glim-page-enter glim-column-top flex w-full flex-col sm:px-6 md:px-8 ${height}`
+                    : `glim-page-enter flex w-full flex-col ${pageInset} ${height}`
                 }
               >
                 <PageBoundary>
@@ -287,7 +295,7 @@ export function Layout() {
               they end where its cards end. No height: every page here reaches
               the foot of the column. Settings holds a slot of its own in the
               column it scrolls. */}
-          {!ownsFrame && <PageActionsSlot ref={setActionSlot} className="h-0 sm:px-6 md:px-8" />}
+          {!ownsFrame && <PageActionsSlot ref={setActionSlot} className={`h-0 ${pageInset}`} />}
         </main>
       </div>
       {/* Mounted once, outside the keyed page div, so navigation does not

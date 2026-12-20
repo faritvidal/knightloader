@@ -14,10 +14,15 @@ const DARK_INK = '#161616';
 const WHITE = '#FFFFFF';
 const BLACK = '#000000';
 
-// The card of each theme in tokens.ts, where accent text mostly sits. OLED's
-// card is darker than dark's, so the dark ink holds there as well.
-const LIGHT_CARD = '#FFFFFF';
-const DARK_CARD = '#262626';
+/**
+ * The stone steps the inks are measured on, as stone.ts writes them: each
+ * ramp's card, where accent text mostly sits. OLED's darker card only adds to
+ * the dark figure, so the dark ink holds there as well.
+ */
+export const STONE = {
+  lightCard: [0.997, 0.01, 0.002],
+  darkCard: [0.235, 0.07, 0.011],
+} as const;
 
 // The share of the accent in the accent's wash, the web's --accent-soft.
 const SOFT_SHARE = 0.14;
@@ -128,6 +133,11 @@ function oklabOf(hex: string): Oklab {
 
 // Each channel is clipped into sRGB, as the browser does: a step toward white
 // can leave it by a hair.
+/** lightnessOf is the OKLab lightness of `hex`, from 0 for black to 1 for white. */
+export function lightnessOf(hex: string): number {
+  return oklabOf(hex)[0];
+}
+
 function srgbOf([L, a, b]: Oklab): string {
   const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3;
   const m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3;
@@ -138,6 +148,31 @@ function srgbOf([L, a, b]: Oklab): string {
     -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s,
   ];
   return hexOf(c.map((v) => Math.round(Math.min(1, Math.max(0, gamma(v))) * 255)) as Rgb);
+}
+
+/**
+ * stoneOf is a stone step as tokens.css paints it for the ground tone `hex`:
+ * `lightness` in OKLab, in the tone's hue, with `share` of its chroma and at
+ * most `cap`, both times `strength`.
+ */
+export function stoneOf(hex: string, lightness: number, share: number, cap: number, strength = 1): string {
+  const [, a, b] = oklabOf(hex);
+  const c = Math.hypot(a, b);
+  const k = c === 0 ? 0 : (Math.min(c * share, cap) * strength) / c;
+  return srgbOf([lightness, a * k, b * k]);
+}
+
+/** mixOklab is `share` of `a` and the rest of `b`, as color-mix() in oklab mixes. */
+export function mixOklab(a: string, b: string, share = 0.5): string {
+  const x = oklabOf(a);
+  const y = oklabOf(b);
+  return srgbOf([0, 1, 2].map((i) => x[i] * share + y[i] * (1 - share)) as Oklab);
+}
+
+/** deepen is `hex` with its OKLab lightness times `share` and its hue and chroma kept. */
+export function deepen(hex: string, share: number): string {
+  const [l, a, b] = oklabOf(hex);
+  return srgbOf([l * share, a, b]);
 }
 
 /** darkenTo is `hex` moved toward black in OKLab until its lightness is at most `lightness`. */
@@ -157,8 +192,8 @@ export function lightenTo(hex: string, lightness: number): string {
 }
 
 /**
- * accentInks is the accent as text on each theme where the OKLab step falls
- * short of 4.5:1 on that theme's card or on the accent's own wash there (a
+ * accentInks is the accent as text on each ramp where the OKLab step falls
+ * short of 4.5:1 on that ramp's stone card or on the accent's own wash there (a
  * picked row or a selected badge), and undefined where the step holds, which
  * it does for every preset. Each starts from the step and, should that fall
  * short, goes on in sRGB: the light ink toward black, the dark one toward
@@ -169,13 +204,15 @@ export function accentInks(hex: string): { light: string | undefined; dark: stri
   const accent = rgb(hex);
   const light = rgb(darkenTo(hex, INK_LIGHTNESS.light));
   const dark = rgb(lightenTo(hex, INK_LIGHTNESS.dark));
-  // The wash darkens white and lightens the dark card, so it is the tighter
-  // ground on either theme.
-  const lightWash = mix(rgb(LIGHT_CARD), accent, SOFT_SHARE).map(Math.round) as Rgb;
-  const darkWash = mix(rgb(DARK_CARD), accent, SOFT_SHARE).map(Math.round) as Rgb;
+  const lightCard = rgb(stoneOf(hex, ...STONE.lightCard));
+  const darkCard = rgb(stoneOf(hex, ...STONE.darkCard));
+  // The wash darkens the light card and lightens the dark one, so it is the
+  // tighter ground on either ramp.
+  const lightWash = mix(lightCard, accent, SOFT_SHARE).map(Math.round) as Rgb;
+  const darkWash = mix(darkCard, accent, SOFT_SHARE).map(Math.round) as Rgb;
   const reads = (ink: Rgb, card: Rgb, wash: Rgb) => Math.min(ratio(ink, card), ratio(ink, wash)) >= MIN_TEXT_CONTRAST;
   return {
-    light: reads(light, rgb(LIGHT_CARD), lightWash) ? undefined : pushed(light, rgb(BLACK), lightWash),
-    dark: reads(dark, rgb(DARK_CARD), darkWash) ? undefined : pushed(dark, rgb(WHITE), darkWash),
+    light: reads(light, lightCard, lightWash) ? undefined : pushed(light, rgb(BLACK), lightWash),
+    dark: reads(dark, darkCard, darkWash) ? undefined : pushed(dark, rgb(WHITE), darkWash),
   };
 }

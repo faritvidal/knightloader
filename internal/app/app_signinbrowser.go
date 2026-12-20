@@ -90,6 +90,9 @@ func (a *App) signInSiteFor(id string) (sitelogin.Site, bool) {
 	if site := xfsOwnLoginSite(id); site != nil {
 		return xfsSignInSite(site), true
 	}
+	if id == protectorSite {
+		return a.browsedSite()
+	}
 	return sitelogin.Site{}, false
 }
 
@@ -97,6 +100,9 @@ func (a *App) signInSiteFor(id string) (sitelogin.Site, bool) {
 func (a *App) signInState(site sitelogin.Site) SiteLoginState {
 	if xs := xfsOwnLoginSite(site.ID); xs != nil {
 		return a.xfsSignInState(xs)
+	}
+	if site.ID == protectorSite {
+		return SiteLoginState{Site: site}
 	}
 	return a.siteLoginState(site, false)
 }
@@ -132,6 +138,9 @@ func (a *App) CloseSignInBrowser(ctx context.Context) (SiteLoginState, bool) {
 func (a *App) signInBrowserSession(site sitelogin.Site, jar string) any {
 	if xs := xfsOwnLoginSite(site.ID); xs != nil {
 		return a.xfsSignedIn(xs, jar)
+	}
+	if site.ID == protectorSite {
+		return a.signInState(site)
 	}
 	if jar == "" {
 		if a.fromSignInBrowser(site.ID, a.siteStore().Session(site.ID)) {

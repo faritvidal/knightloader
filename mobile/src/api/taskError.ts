@@ -16,8 +16,8 @@ interface Words {
 
 /**
  * Every code the instance sends, one entry each, but for quotaUsed, whose words
- * depend on its params (see quotaWords). A code from a newer instance reads as
- * the general sentence.
+ * depend on its params (see quotaWords). A code from a newer instance reads in
+ * the instance's own sentence.
  */
 const WORDS: Record<string, Words> = {
   gone: { line: 'failure.gone.line', next: 'failure.gone.next' },
@@ -39,7 +39,10 @@ const WORDS: Record<string, Words> = {
   dataFolder: { line: 'failure.dataFolder.line', next: 'failure.dataFolder.next' },
   holdsDataFolder: { line: 'failure.holdsDataFolder.line', next: 'failure.holdsDataFolder.next' },
   debridImport: { line: 'failure.debridImport.line', next: 'failure.debridImport.next' },
+  connectionUnusable: { line: 'failure.connectionUnusable.line', next: 'failure.connectionUnusable.next' },
   captcha: { line: 'failure.captcha.line', next: 'failure.captcha.next' },
+  captchaPhone: { line: 'failure.captchaPhone.line', next: 'failure.captchaPhone.next' },
+  jdCaptcha: { line: 'failure.jdCaptcha.line', next: 'failure.jdCaptcha.next' },
   cancelled: { line: 'failure.cancelled.line', next: 'failure.cancelled.next' },
   botCheck: { line: 'failure.botCheck.line', next: 'failure.botCheck.next' },
   membersOnly: { line: 'failure.membersOnly.line', next: 'failure.membersOnly.next' },
@@ -57,6 +60,10 @@ const WORDS: Record<string, Words> = {
 };
 
 const GENERAL: Words = { line: 'failure.unknown.line', next: 'failure.unknown.next' };
+
+// What yt-dlp puts before the error itself: its own name, the log level and
+// the extractor, as in "yt-dlp: ERROR: [generic] Got HTTP Error 403".
+const TOOL_PREFIX = /^(?:yt-dlp: |ERROR: |\[[^\]\s]+\] )+/;
 
 // The reasons whose code has another name, as core.Reason.Code maps them. A
 // task stored before codes existed has only its reason.
@@ -105,7 +112,10 @@ export function explainFailure(
   const code = f.errorCode || (f.reason && (REASON_CODE[f.reason] ?? f.reason));
   const vars = { ...fallback, ...f.errorParams };
   if (code === 'quotaUsed') return { ...quotaWords(t, f.errorParams ?? {}, vars), raw };
-  const words = (code && WORDS[code]) || GENERAL;
+  const words = code && WORDS[code];
+  if (!words) {
+    return { line: raw.replace(TOOL_PREFIX, '') || t(GENERAL.line, vars), next: t(GENERAL.next, vars), raw };
+  }
   // UnRAR may well open the archive, so installing it is the first remedy.
   const next = f.errorParams?.unrar === 'none' ? 'failure.noUnrar.next' : words.next;
   return { line: t(words.line, vars), next: t(next, vars), raw };

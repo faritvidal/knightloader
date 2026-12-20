@@ -40,6 +40,9 @@ func TestFindIP(t *testing.T) {
 		{"octet out of range", "999.999.999.999", ""},
 		{"three octets", "203.0.113", ""},
 		{"hex word", "deadbeef", ""},
+		{"css pseudo-element", "li::after { content: '' }", ""},
+		{"css pseudo-element before the address", "<style>a::before{content:''}</style><body>Your IP: 203.0.113.7</body>", "203.0.113.7"},
+		{"glued to a word", "build2001:db8::1", ""},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -104,6 +107,7 @@ func TestPublicIP(t *testing.T) {
 		// The SSDP group. 224.0.0.0/24 would be named link-local, which it
 		// also is.
 		{name: "multicast", body: "239.255.255.250", names: "multicast"},
+		{name: "v6 outside 2000::/3", body: "4000::1", names: "global unicast"},
 
 		// The edges of the two ranges carved out of public space.
 		{name: "just below cgnat", body: "100.63.255.255", want: "100.63.255.255"},

@@ -2,8 +2,8 @@
 // not read before once it is.
 //
 // A phone that waits for approval gets every call refused with memberPending.
-// The screen shows that refusal under its "connecting" line rather than
-// "connecting" alone, and when the list comes through after the approval it
+// The screen shows that refusal in place of its "connecting" line, since the
+// instance answered, and when the list comes through after the approval it
 // reads the saved views, the card switches and the skipped links again, and
 // tells the app, which reads the instance's look again. A transport failure
 // leaves the line as it is.
@@ -59,7 +59,8 @@ const { default: DownloadsScreen } = compile(join(here, 'src', 'screens', 'Downl
   '../components/TaskEdit': { TaskEdit: 'TaskEdit' },
   '../components/glim': { GlimButton: 'GlimButton', WellSelector: 'WellSelector' },
   '../components/CaptchaWatch': { useCaptchas: () => ({ list: [] }) },
-  '../theme/AppearanceContext': { useAppearance: () => ({ c: {}, accent: '', accentInk: '', accentContrast: '', corners: {} }) },
+  '../theme/AppearanceContext': { useAppearance: () => ({ c: {}, card: {}, accent: '', accentInk: '', accentContrast: '', corners: {} }) },
+  '../theme/layout': { useScreenTop: () => 56 },
   '../theme/tokens': { TYPE: {} },
   '../i18n/I18nContext': { useT: () => ({ t: (key) => key }) },
   '../components/IconBadge': { __esModule: true, default: 'IconBadge', Back: 'Back', SpeedLimit: 'SpeedLimit', Trash: 'Trash' },
@@ -71,6 +72,8 @@ const { default: DownloadsScreen } = compile(join(here, 'src', 'screens', 'Downl
   '../components/ListNarrowing': { ListNarrowing: 'ListNarrowing' },
   '../components/NotAdded': { HeldLinks: 'HeldLinks', SkippedLinks: 'SkippedLinks' },
   '../components/QueueLimits': { QueueLimits: 'QueueLimits' },
+  '../components/StartQuestion': { StartQuestion: 'StartQuestion' },
+  '../api/startQuestion': { keptLine: () => null, startWithQuestion: nothing },
   '../api/narrowing': { COLLECTOR_FILTERS: [], DOWNLOAD_FILTERS: [], NOTHING_NARROWED: {}, isNarrowed: () => false, narrow: (l) => l },
   '../api/notAdded': { heldOf: () => [] },
   '../api/listActions': {
@@ -108,8 +111,8 @@ await screen.settle();
 
 poll.onError(new ApiError('this device waits for approval on an instance of the group', 403, 'memberPending'));
 await screen.settle();
-expect('a pending phone is told so under the connecting line', words().includes('error.memberPending'), true);
-expect('and still reads as connecting', words().includes('downloads.connecting'), true);
+expect('a pending phone is told so', words().includes('error.memberPending'), true);
+expect('and does not read as connecting', words().includes('downloads.connecting'), false);
 const before = { ...reads };
 
 poll.onSnapshot([]);

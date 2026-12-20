@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>Download {{.Name}}</title>
+</head>
+<body>
+{{if .SignedIn}}<a class="nav-link" href="https://filestore.me/?op=my_account">My Account</a> <a class="nav-link" href="https://filestore.me/?op=logout">Logout</a>
+{{else}}<a class="nav-link position-relative" href="https://filestore.me/login/">Login</a>
+{{end}}<div class="container py-5 download-page">
+		<!--<div class="col-md-9 mb-4">
+			<div class="file-info">
+			<!--<div class="icon">
+					<i class="fad fa-file-download"></i>
+				</div>-->
+				<!--<div class="name">
+					<h4>{{.Name}}</h4>
+					<span>Uploaded on 2025-11-26</span>
+					<span>Size {{.Size}}</span>
+					<span>17 Downloads</span>
+				</div>
+			</div>
+		</div>-->
+		<center><div class="col-md-3">
+			<form method="POST" action='' class="mt-4">
+				<input type="hidden" name="op" value="download1">
+				<input type="hidden" name="usr_login" value="">
+				<input type="hidden" name="id" value="{{.ID}}">
+				<input type="hidden" name="fname" value="{{.Name}}">
+				<input type="hidden" name="referer" value="">
+				<input type="submit" class="btn btn-primary" id="method_free" name="method_free" value="Free Download">
+			</form>
+		</div></center>
+		<div class="col-md-12 mt-4">
+			<div class="premium-page mb-4">
+				<li>500 GB traffic/daily</li>
+			</div>
+		</div>
+</div>
+</body>
+</html>

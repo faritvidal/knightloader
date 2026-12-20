@@ -45,6 +45,7 @@ const FILE_PAGES = [
   { file: 'src/pages/settings/Archives.tsx', pages: ['archives'] },
   // One component, two rail entries, split by `{appearance && (` / `{general && (`.
   { file: 'src/pages/settings/Look.tsx', pages: ['look', 'appearance'] },
+  { file: 'src/pages/settings/TileOrderRow.tsx', pages: ['appearance'] },
   { file: 'src/pages/settings/look/', pages: ['look'] },
   { file: 'src/pages/settings/appearance/', pages: ['appearance'] },
   // The Info tile: the Version, Components, Help and About cards, whose
@@ -58,7 +59,9 @@ const FILE_PAGES = [
   { file: 'src/pages/settings/accounts/', pages: ['accounts'] },
   // The Free downloads card, which the Accounts page draws under both entries.
   { file: 'src/components/FreeDownloadsCard.tsx', pages: ['accounts'] },
-  // The Usenet servers card on the Accounts page.
+  // The Accounts page itself, which the tab draws whole, and the window of
+  // its Usenet servers.
+  { file: 'src/pages/Accounts.tsx', pages: ['accounts'] },
   { file: 'src/components/UsenetServersSection.tsx', pages: ['accounts'] },
   { file: 'src/pages/settings/Instances.tsx', pages: ['instances'] },
   { file: 'src/pages/settings/Access.tsx', pages: ['access'] },
@@ -114,6 +117,11 @@ const EXCLUDED = new Map([
   ],
   ['settings.rules.testRunning', "the same, for the Rules page's dry run"],
   [
+    'accounts.connected',
+    "a row's state badge on the accounts list, which says how an account stands and names no setting",
+  ],
+  ['accounts.unchecked', 'the same badge, for an account nobody has tested yet'],
+  [
     'accounts.routing.dragHandle',
     "the accessible name of a row's grip in the captcha account order, which names the row's service. The card's title already leads there",
   ],
@@ -126,6 +134,16 @@ const EXCLUDED = new Map([
     'the encryption key field in the window that confirms a restore, which opens only once a sealed backup is chosen',
   ],
   ['settings.system.restoreKeyHint', 'its explanation, in the same window'],
+  [
+    'settings.system.restorePasswordLabel',
+    'the password field in the same window, which opens only once a backup locked with a password is chosen',
+  ],
+  ['settings.system.restorePasswordHint', 'its explanation, in the same window'],
+  [
+    'settings.system.backupPassword',
+    'the password field in the window Download backup opens. The button that opens it is indexed',
+  ],
+  ['settings.system.backupPasswordAgain', 'the second field in the same window'],
   [
     'auth.reset.repeat',
     'the second field of the password card, which stands only while a new password is typed. The card is indexed by its own title and the first field',
@@ -288,6 +306,7 @@ const NOT_PAGE_SOURCES = new Map([
   ['controls.tsx', 'NeutralSwitch, a control. Its labels come from its callers'],
   ['ModuleToggle.tsx', "a module's switch, the card it folds and the badge that leads to it. The switch's label and the card's title are read where a page draws them, from `<ModuleToggle id=\"x\"` and `<ModuleCard id=\"x\"`"],
   ['pageIcons.tsx', 'the glyph of each page in the rail, no catalogue text'],
+  ['groups.ts', 'the groups the navigation shows the pages in. Their titles name no setting'],
   ['Empty.tsx', 'the registered-but-not-built placeholder, which is not a card on any page'],
   ['Appearance.tsx', 'three lines: it renders <Look section="appearance" />, and Look.tsx is mapped'],
   ['SettingsSearch.tsx', 'the search box itself. It sits above the pages rather than on one, and indexing it would make it a result in its own list'],

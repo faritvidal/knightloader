@@ -33,6 +33,8 @@ export interface SettingsCard {
   also?: TranslationKey[];
   /** Prose on the card; searched, never shown as a result's text. */
   body?: TranslationKey[];
+  /** A card only the desktop app draws, so a browser tab does not offer it. */
+  desktop?: true;
 }
 
 /**
@@ -65,8 +67,8 @@ export const SETTINGS_INDEX: Record<string, SettingsCard[]> = {
       title: 'settings.downloads.collectorTitle',
       rows: [
         { key: 'settings.downloads.autoConfirmDelay', hint: 'settings.downloads.autoConfirmDelayHint' },
-        { key: 'settings.downloads.onDupes', hint: 'settings.downloads.onDupesHint' },
-        { key: 'settings.advanced.onOffline', hint: 'settings.advanced.onOfflineHint' },
+        { key: 'settings.downloads.dupesOnStart', hint: 'settings.downloads.dupesOnStartHint' },
+        { key: 'settings.downloads.offlineOnStart', hint: 'settings.downloads.offlineOnStartHint' },
         { key: 'settings.downloads.addAtTop', hint: 'settings.downloads.addAtTopHint' },
       ],
       // What the countdown row reads while its switch is off.
@@ -190,6 +192,8 @@ export const SETTINGS_INDEX: Record<string, SettingsCard[]> = {
       title: 'settings.module.feeds',
       hint: 'settings.feeds.titleHint',
       rows: [
+        { key: 'settings.feeds.import', hint: 'settings.feeds.importHint' },
+        { key: 'settings.feeds.export', hint: 'settings.feeds.exportHint' },
         { key: 'settings.feeds.kind', hint: 'settings.feeds.kindHint' },
         { key: 'settings.feeds.url', hint: 'settings.feeds.urlHint' },
         { key: 'settings.feeds.channelUrl', hint: 'settings.feeds.channelUrlHint' },
@@ -290,20 +294,25 @@ export const SETTINGS_INDEX: Record<string, SettingsCard[]> = {
         'settings.system.lifecycleNoteContainer',
       ],
     },
-    // The download, the upload and the schedule share one card.
+    // The backup card, whose rows are its three tiles and the folder.
     {
-      title: 'settings.transfer.cardTitle',
-      hint: 'settings.transfer.cardHint',
+      title: 'settings.autoBackup.title',
+      hint: 'settings.autoBackup.titleHint',
       rows: [
-        { key: 'settings.autoBackup.title', hint: 'settings.autoBackup.titleHint' },
-        { key: 'settings.autoBackup.interval', hint: 'settings.autoBackup.intervalHint' },
-        { key: 'settings.autoBackup.keep', hint: 'settings.autoBackup.keepHint' },
-        { key: 'settings.autoBackup.where', hint: 'settings.autoBackup.whereHint' },
+        { key: 'settings.backupCard.everyDays', hint: 'settings.autoBackup.intervalHint' },
+        { key: 'settings.backupCard.at', hint: 'settings.backupCard.atHint' },
+        { key: 'settings.backupCard.keep', hint: 'settings.autoBackup.keepHint' },
+        { key: 'settings.backupCard.folder', hint: 'settings.autoBackup.whereHint' },
       ],
-      // Buttons, with no anchor of their own.
-      also: ['settings.system.backupButton', 'settings.system.restoreButton'],
-      // The import preview's strings stay out: its dialog exists only once a
-      // file is chosen.
+      // The sign-ins switch and the buttons, with no anchor of their own. The
+      // restore's strings stay out: its dialog exists only once a file is chosen.
+      also: [
+        'settings.backupCard.credentials',
+        'settings.backupCard.set',
+        'settings.backupCard.remove',
+        'settings.system.backupButton',
+        'settings.system.restoreButton',
+      ],
     },
     {
       title: 'settings.jdimport.cardTitle',
@@ -343,13 +352,20 @@ export const SETTINGS_INDEX: Record<string, SettingsCard[]> = {
       title: 'settings.look.displayTitle',
       rows: [
         { key: 'lang.label' },
+        { key: 'settings.region', hint: 'settings.regionHint' },
         { key: 'settings.theme', hint: 'settings.themeHint' },
         { key: 'settings.oled', hint: 'settings.oledHint' },
+        { key: 'settings.toneStrength' },
         { key: 'settings.shape', hint: 'settings.shapeHint' },
         { key: 'settings.motion.title', hint: 'settings.motion.hint' },
+        { key: 'settings.light.title', hint: 'settings.light.hint' },
+        { key: 'settings.glyphs.title', hint: 'settings.glyphs.hint' },
+        { key: 'settings.layout.title', hint: 'settings.layout.hint' },
+        { key: 'settings.tileOrder.title', hint: 'settings.tileOrder.hint' },
         { key: 'settings.rowHeight.title', hint: 'settings.rowHeight.hint' },
         { key: 'settings.listShade.title', hint: 'settings.listShade.hint' },
       ],
+      also: ['settings.toneNeutral', 'settings.toneSoft', 'settings.toneStrong'],
       // The choice the theme's hint is filled with.
       body: ['theme.system'],
     },
@@ -378,7 +394,7 @@ export const SETTINGS_INDEX: Record<string, SettingsCard[]> = {
       // The other rows are captions beside a bare Toggle, with no anchor.
       also: [
         'settings.accent',
-        'settings.accentSystem',
+        'settings.tone',
         'settings.rainbow',
         'settings.rainbowOn',
         'settings.rainbowReactive',
@@ -390,8 +406,7 @@ export const SETTINGS_INDEX: Record<string, SettingsCard[]> = {
       ],
       body: [
         'settings.accentHint',
-        // The wand swatch's tooltip, drawn where the device has a colour.
-        'settings.accentSystemHint',
+        'settings.toneHint',
         'settings.lines.downloadHint',
         'settings.lines.seedingHint',
         // The accent's (i) while rainbow mode owns the colours.
@@ -432,12 +447,13 @@ export const SETTINGS_INDEX: Record<string, SettingsCard[]> = {
         'settings.modules.reason.captchaNoJD',
       ],
     },
-    // The fields are in the window a server row opens, so they lead to the card.
+    // The fields are in the windows the tiles open, so they lead to the card.
     {
-      title: 'accounts.usenet.title',
-      hint: 'accounts.usenet.hint',
+      title: 'accounts.newAccount',
       rows: [],
       also: [
+        'accounts.accountLabel',
+        'accounts.server.hostField',
         'accounts.usenet.host',
         'accounts.usenet.port',
         'accounts.usenet.tls',
@@ -450,7 +466,15 @@ export const SETTINGS_INDEX: Record<string, SettingsCard[]> = {
         'accounts.usenet.test',
       ],
       body: [
-        'accounts.usenet.emptyHint',
+        'accounts.debrid.hint',
+        'accounts.captcha.hint',
+        'accounts.captcha.jd',
+        'accounts.server.hint',
+        'accounts.server.hostHint',
+        'accounts.accountLabelHint',
+        'accounts.keyLabel',
+        'accounts.keyHint',
+        'accounts.usenet.hint',
         'accounts.usenet.hostHint',
         'accounts.usenet.portHint',
         'accounts.usenet.tlsHint',
@@ -460,6 +484,12 @@ export const SETTINGS_INDEX: Record<string, SettingsCard[]> = {
         'accounts.usenet.retentionHint',
         'accounts.usenet.optionalHint',
       ],
+    },
+    {
+      title: 'accounts.routing.priorityTitle',
+      hint: 'accounts.routing.orderHint',
+      rows: [],
+      body: ['accounts.routing.orderHintTorrents', 'accounts.routing.priorityIntro', 'accounts.routing.priorityAutoHint'],
     },
   ],
 
@@ -478,7 +508,6 @@ export const SETTINGS_INDEX: Record<string, SettingsCard[]> = {
       // The empty card, and the picker's window, which opens from Add.
       body: [
         'settings.vpn.empty',
-        'settings.vpn.emptyHint',
         'settings.vpn.pickHint',
         'settings.vpn.portForwardingHint',
         'settings.vpn.noPortForwardingHint',
@@ -531,7 +560,6 @@ export const SETTINGS_INDEX: Record<string, SettingsCard[]> = {
         'settings.access.tokens.rights',
       ],
       body: [
-        'settings.access.mcp.emptyHint',
         'settings.access.mcp.pickHint',
         'settings.access.mcp.cloudHint', 'settings.access.mcp.nameHint', 'settings.access.mcp.rightsHint'],
     },
@@ -580,8 +608,9 @@ export const SETTINGS_INDEX: Record<string, SettingsCard[]> = {
       // nobody has come to opens.
       body: ['pairing.lead', 'pairing.keyNote', 'pairing.wordsTip', 'pairing.twoBody'],
     },
-    // The card in the phrase card's place once the pairing is in a fortress.
-    { title: 'pairing.movedTitle', rows: [], body: ['pairing.moved'] },
+    // The card in the phrase card's place once the pairing is in a fortress,
+    // with the (i) of its Change.
+    { title: 'pairing.movedTitle', rows: [], body: ['pairing.fortressChangePhraseAbout'] },
     {
       title: 'instances.title',
       hint: 'pairing.groupHint',
@@ -598,29 +627,11 @@ export const SETTINGS_INDEX: Record<string, SettingsCard[]> = {
     },
     {
       title: 'relay.title',
-      hint: 'relay.hint',
-      rows: [{ key: 'relay.addressLabel', hint: 'relay.addressTip' }],
-      // The route picker, the state in the header, the window behind the
-      // button beside it, the facts line and the sub-cards.
-      also: [
-        'pairing.relayCheckOpen',
-        'relay.containerName',
-        'relay.instanceName',
-        'relay.project',
-        'relay.own',
-        'relay.serve',
-        'relay.off',
-        'relay.noGroup',
-        'instances.connected',
-        'instances.notReachable',
-        'relay.seesTitle',
-        'relay.seesLabel',
-        'relay.notSeesLabel',
-        'relay.needLabel',
-      ],
-      // The rest of the card's (i), the (i) of serving the relay and the (i)
-      // of what to check.
-      body: ['relay.lead', 'relay.serveHint', 'pairing.relayCheckTip'],
+      rows: [{ key: 'relay.addressLabel' }],
+      // GlimStone's relay card, worded in its own texts but for these: the
+      // way picker, the state on the picture and the window behind its
+      // button.
+      also: ['relay.project', 'relay.own', 'relay.noGroup', 'pairing.relayCheckOpen', 'relay.seesTitle'],
     },
     // GlimStone's fortress below the relay, worded in its own texts but for
     // these, which say where the phrase comes from.
@@ -634,6 +645,14 @@ export const SETTINGS_INDEX: Record<string, SettingsCard[]> = {
 
   access: [
     // The sign-in tile above it is GlimStone's and draws its own cards.
+    {
+      title: 'master.title',
+      desktop: true,
+      rows: [
+        { key: 'master.title', hint: 'master.hint' },
+        { key: 'master.lockAfter', hint: 'master.lockAfterHint' },
+      ],
+    },
     {
       title: 'settings.appKeyTitle',
       rows: [
@@ -1076,12 +1095,12 @@ export const SETTINGS_INDEX: Record<string, SettingsCard[]> = {
       rows: [
         { key: 'settings.schedule.name' },
         { key: 'settings.schedule.action' },
-        { key: 'settings.schedule.start' },
+        { key: 'settings.schedule.start', hint: 'settings.schedule.confirmHint' },
         { key: 'settings.schedule.end', hint: 'settings.schedule.endHint' },
         { key: 'settings.schedule.limit' },
         { key: 'settings.schedule.days', hint: 'settings.schedule.daysHint' },
       ],
-      body: ['settings.schedule.empty', 'settings.schedule.emptyHint'],
+      body: ['settings.schedule.empty'],
     },
     {
       title: 'settings.quietmode.title',
@@ -1100,7 +1119,7 @@ export const SETTINGS_INDEX: Record<string, SettingsCard[]> = {
         { key: 'settings.playback.holdExtraction', hint: 'settings.playback.holdExtractionHint' },
       ],
       also: ['settings.playback.add', 'settings.playback.kindHint', 'settings.playback.test', 'settings.playback.waive'],
-      body: ['settings.playback.empty', 'settings.playback.emptyHint', 'settings.playback.statusIdle'],
+      body: ['settings.playback.empty', 'settings.playback.statusIdle'],
     },
     {
       title: 'settings.downloads.idleTitle',
@@ -1154,7 +1173,6 @@ export const SETTINGS_INDEX: Record<string, SettingsCard[]> = {
       ],
       body: [
         'settings.mediahook.empty',
-        'settings.mediahook.emptyHint',
         'settings.mediahook.goesTo',
         'settings.mediahook.goesToForeign',
         'settings.mediahook.waitImmediate',
@@ -1210,7 +1228,6 @@ export const SETTINGS_INDEX: Record<string, SettingsCard[]> = {
       // names them.
       body: [
         'settings.eventTargets.empty',
-        'settings.eventTargets.emptyHint',
         'settings.eventTargets.pickHint',
         'settings.eventTargets.discordUrlHint',
         'settings.eventTargets.slackUrlHint',
@@ -1250,7 +1267,6 @@ export const SETTINGS_INDEX: Record<string, SettingsCard[]> = {
       also: ['settings.eventPrograms.add', 'settings.eventPrograms.remove'],
       body: [
         'settings.eventPrograms.empty',
-        'settings.eventPrograms.emptyHint',
         'settings.eventPrograms.eventsNone',
         'settings.eventPrograms.eventsBurst',
         'settings.eventPrograms.statusUnknown',
@@ -1270,7 +1286,7 @@ export const SETTINGS_INDEX: Record<string, SettingsCard[]> = {
         { key: 'settings.scripts.code' },
       ],
       also: ['settings.scripts.run'],
-      body: ['settings.modules.about.scripting', 'settings.scripts.empty', 'settings.scripts.emptyHint'],
+      body: ['settings.modules.about.scripting', 'settings.scripts.empty'],
     },
   ],
 
@@ -1380,12 +1396,9 @@ export const SETTINGS_INDEX: Record<string, SettingsCard[]> = {
     {
       title: 'versionCard.title',
       hint: 'versionCard.hint',
-      rows: [
-        { key: 'versionCard.auto', hint: 'versionCard.autoHint' },
-        { key: 'versionCard.autoCheck', hint: 'settings.look.updatesAutoUpdateContainerHint' },
-      ],
-      // The Flatpak's switch says how Flatpak installs its updates.
-      body: ['settings.look.updatesAutoUpdateStoreHint'],
+      rows: [{ key: 'versionCard.auto', hint: 'versionCard.autoHint' }],
+      // Why a container and a Flatpak refuse the switch.
+      body: ['settings.look.updatesRefusedContainer', 'settings.look.updatesRefusedStore'],
       also: ['versionCard.whatsNew', 'versionCard.check', 'versionCard.update', 'versionCard.guide'],
     },
     {

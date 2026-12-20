@@ -29,6 +29,7 @@ import (
 	"time"
 
 	kitfortress "github.com/junkerderprovinz/parleyport/kit/fortress"
+	"github.com/junkerderprovinz/parleyport/kit/fortressmcp"
 	"github.com/junkerderprovinz/parleyport/kit/group"
 	"github.com/junkerderprovinz/parleyport/kit/member"
 	"github.com/junkerderprovinz/parleyport/kit/signin"
@@ -39,7 +40,7 @@ import (
 )
 
 // fortressUses is every action KnightLoader calls at the other members.
-var fortressUses = append(slices.Clone(afterdownload.Uses), kitfortress.OpenAction)
+var fortressUses = append(slices.Clone(afterdownload.Uses), kitfortress.OpenAction, fortressmcp.ActAction)
 
 // printLength is how much of a member's id names it in the log, as much as
 // the bar above an opened tab shows.
@@ -141,7 +142,8 @@ func fortressTabs(a *app.App, next http.Handler) http.Handler {
 // tunnelShut are the routes a page opened through the fortress never reaches,
 // by pattern: resetting the password, the credentials other programs sign in
 // with and the doors they use, the dashboards' reading, the archives that
-// carry every stored secret, and the fortress's own ways in.
+// carry every stored secret and the restore that can replace the login, and
+// the fortress's own ways in.
 var tunnelShut = map[string]bool{
 	"/mcp":                         true,
 	"GET /api/mcp":                 true,
@@ -161,12 +163,17 @@ var tunnelShut = map[string]bool{
 	"/api/fortress/v1/status": true,
 	"/api/fortress/v1/log":    true,
 
-	"GET /api/system/backup":         true,
-	"GET /api/system/backups/{name}": true,
+	"POST /api/system/backup":         true,
+	"PUT /api/system/backup-password": true,
+	"GET /api/system/backups/{name}":  true,
+	"POST /api/system/restore":        true,
+	"POST /api/system/restore/check":  true,
 
 	"POST /api/fortress/open/{id}": true,
 	"POST /api/group/call":         true,
 	"GET /relay/connect":           true,
+	"GET /relay/bridge":            true,
+	"GET /relay/ygg":               true,
 }
 
 // shutInTunnel reports whether r came through the fortress for a route that

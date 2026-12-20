@@ -131,3 +131,13 @@ function splitCnlLinks(text) {
     .map((s) => s.slice(Math.max(0, s.search(CNL_SCHEME))))
     .filter((s) => CLIP_LINK_RULE.test(s) && !/^magnet:/i.test(s));
 }
+
+/** cnlPasswords mirrors passwordsOf in internal/cnl: the archive passwords a
+ *  submission names, one per line, in `passwords` or the older `password`. */
+function cnlPasswords(fields) {
+  const raw = String(fields.passwords ?? '').trim() ? fields.passwords : String(fields.password ?? '');
+  return raw
+    .split(/[\r\n]+/)
+    .map((p) => p.trim())
+    .filter(Boolean);
+}

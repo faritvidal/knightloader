@@ -20,6 +20,9 @@ var ErrNotPublic = errors.New("reconnect: the check response holds a non-public 
 // reconnect cannot change the address that matters.
 var cgnat = netip.MustParsePrefix("100.64.0.0/10")
 
+// globalUnicast6 is where every public IPv6 address is handed out from.
+var globalUnicast6 = netip.MustParsePrefix("2000::/3")
+
 // PublicIP reads this box's public address out of a check response: FindIP
 // plus the check that the address could be public. The caller adds the check
 // URL to the error.
@@ -55,6 +58,8 @@ func nonPublicReason(addr netip.Addr) string {
 		return "a unique-local address (fc00::/7)"
 	case addr.IsPrivate():
 		return "a private address (RFC 1918)"
+	case addr.Is6() && !globalUnicast6.Contains(addr):
+		return "outside the global unicast range (2000::/3)"
 	}
 	return ""
 }
@@ -67,6 +72,10 @@ const maxLiteral = 46
 // FindIP returns the first IP address literal in s. It errs towards finding
 // nothing, since a wrong address read from an IP-check page looks like a
 // successful reconnect. It reads plain text, HTML and JSON alike.
+//
+// A literal has to stand apart from the words around it. Inside a stylesheet,
+// "a::before" holds "a::bef", which parses as an IPv6 address and would be
+// read on every check, whatever the line's address is.
 func FindIP(s string) (netip.Addr, bool) {
 	for i := 0; i < len(s); {
 		if !isAddrByte(s[i]) {
@@ -77,7 +86,8 @@ func FindIP(s string) (netip.Addr, bool) {
 		for j < len(s) && isAddrByte(s[j]) {
 			j++
 		}
-		if j-i <= maxLiteral {
+		apart := (i == 0 || !isWordByte(s[i-1])) && (j == len(s) || !isWordByte(s[j]))
+		if apart && j-i <= maxLiteral {
 			if addr, ok := parseLiteral(s[i:j]); ok {
 				return addr, true
 			}
@@ -100,6 +110,12 @@ func isAddrByte(c byte) bool {
 		return true
 	}
 	return false
+}
+
+// isWordByte reports whether a byte that cannot be part of an address
+// continues a word, as the "o" of "before" does.
+func isWordByte(c byte) bool {
+	return c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c == '_'
 }
 
 // parseLiteral reads one candidate run: whole, as host:port, or without

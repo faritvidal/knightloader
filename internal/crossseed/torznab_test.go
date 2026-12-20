@@ -3,6 +3,7 @@ package crossseed
 import (
 	"context"
 	"fmt"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -148,5 +149,23 @@ func TestTheCapsCallTestsTheIndexer(t *testing.T) {
 	}
 	if err := NewTorznab("x", srv.URL+"/api", "wrong").Caps(context.Background()); err == nil || !strings.Contains(err.Error(), "Incorrect user credentials") {
 		t.Fatalf("a wrong key gave %v", err)
+	}
+}
+
+func TestAnIndexerThatCannotBeReachedIsNotQuotedWithItsKey(t *testing.T) {
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	addr := l.Addr().String()
+	l.Close()
+	ix := NewTorznab("prowlarr", "http://"+addr+"/1/api", "SECRETKEY")
+	_, err = ix.Find(context.Background(), "Some.Release", nil, nil)
+	if err == nil || strings.Contains(err.Error(), "SECRETKEY") {
+		t.Errorf("Find failed with %v", err)
+	}
+	_, err = ix.fetch(context.Background(), "http://"+addr+"/1/download?apikey=SECRETKEY&link=x")
+	if err == nil || strings.Contains(err.Error(), "SECRETKEY") {
+		t.Errorf("fetch failed with %v", err)
 	}
 }

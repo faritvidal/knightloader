@@ -5,11 +5,11 @@
 import { useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type RefObject } from 'react';
 import { hueVars } from '../../lib/appearance';
 
-export const INK = 'var(--carbon-text)';
-export const LABEL = 'var(--carbon-text-sub)';
-export const QUIET = 'var(--carbon-text-muted)';
-export const SURFACE = 'var(--carbon-surface)';
-export const GROUND = 'var(--carbon-surface2)';
+export const INK = 'var(--stone-text)';
+export const LABEL = 'var(--stone-text-sub)';
+export const QUIET = 'var(--stone-text-muted)';
+export const SURFACE = 'var(--stone-surface)';
+export const GROUND = 'var(--stone-surface2)';
 /** The accent as a fill. A detail drawn inside it is cut out in the colour of the surface behind. */
 export const FILL = 'var(--accent)';
 /**
@@ -60,9 +60,12 @@ export function useStill(): boolean {
 }
 
 /**
- * useStage holds a picture on its first frame until half of it is on screen,
- * so nobody scrolls into the middle of a scene. `take` names what is playing;
- * a new take starts over.
+ * useStage starts a picture's scene over once half of it is on screen, so
+ * nobody scrolls into the middle of a scene. The scene is never paused
+ * meanwhile: Chromium stops painting a paused svg, which would leave the
+ * parts' way in from their depths on its first frame, and a picture nobody
+ * scrolls to, or one captured with its whole page, has to stand complete.
+ * `take` names what is playing; a new take starts over.
  */
 export function useStage(take = ''): { stage: RefObject<SVGSVGElement | null>; still: boolean } {
   const stage = useRef<SVGSVGElement>(null);
@@ -70,13 +73,12 @@ export function useStage(take = ''): { stage: RefObject<SVGSVGElement | null>; s
   useLayoutEffect(() => {
     const svg = stage.current;
     if (still || !svg) return;
-    svg.pauseAnimations();
     svg.setCurrentTime(0);
     const watch = new IntersectionObserver(
       (seen) => {
         if (!seen.some((s) => s.isIntersecting)) return;
         watch.disconnect();
-        svg.unpauseAnimations();
+        svg.setCurrentTime(0);
       },
       { threshold: 0.5 },
     );

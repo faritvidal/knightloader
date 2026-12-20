@@ -1,12 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import {
+  autoSwitch,
   checkButton,
   componentRows,
+  designRow,
+  licenseLink,
   numberLink,
   timeAgo,
   updateAction,
   updateLine,
   whatsNewLabel,
+  type ComponentRow,
+  type ComponentsCardText,
   type VersionCardText,
 } from './versionCards';
 
@@ -27,6 +32,8 @@ const T = {
   restart: (v: string) => `Restart for ${v}`,
   guide: 'How to update',
   store: (s: string) => `Updates come through ${s}.`,
+  auto: 'Update automatically',
+  autoHint: 'Once a day {app} looks for a new version.',
 } as unknown as VersionCardText;
 
 describe('the Version card logic', () => {
@@ -44,6 +51,16 @@ describe('the Version card logic', () => {
     expect(checkButton('guide', { kind: 'checking' })).toEqual({ busy: true });
     expect(checkButton('install', { kind: 'available', version: '2.0.0' })).toBeNull();
     expect(checkButton('store', { kind: 'current' })).toBeNull();
+  });
+
+  it('keeps one switch for updates, refused with its reason where the app cannot replace itself', () => {
+    expect(autoSwitch('install', T)).toEqual({ label: 'Update automatically', hint: 'Once a day {app} looks for a new version.' });
+    expect(autoSwitch('guide', T)).toBeNull();
+    expect(autoSwitch('guide', T, 'A container cannot replace itself.')).toEqual({
+      label: 'Update automatically',
+      hint: 'Once a day {app} looks for a new version.',
+      refused: 'A container cannot replace itself.',
+    });
   });
 
   it('says it has not looked yet until a check found something', () => {
@@ -84,19 +101,61 @@ describe('the Version card logic', () => {
 });
 
 describe('the Components card logic', () => {
-  it('sorts parts first, then the programs by name, the design language and the installer', () => {
+  it('sorts parts first, then the programs by name, the installer and the design language', () => {
     const rows = componentRows([
       { name: 'PommelPorter', version: '1.2.5', kind: 'installer' },
       { name: 'yt-dlp', version: '1' },
       { name: 'GlimStone', version: '4.8.2', kind: 'design' },
       { name: 'Deno', version: '2' },
     ]);
-    expect(rows.map((r) => r.name)).toEqual(['Deno', 'yt-dlp', 'GlimStone', 'PommelPorter']);
+    expect(rows.map((r) => r.name)).toEqual(['Deno', 'yt-dlp', 'PommelPorter', 'GlimStone']);
+  });
+
+  it('ends with ParleyPort and then GlimStone, the two the family shares', () => {
+    const rows = componentRows([
+      { name: 'GlimStone', version: '5.0.8', kind: 'design' },
+      { name: 'ParleyPort', version: '1.5.0' },
+      { name: 'PommelPorter', version: '1.2.5', kind: 'installer' },
+      { name: 'age', version: '1.4.0' },
+    ]);
+    expect(rows.map((r) => r.name)).toEqual(['age', 'PommelPorter', 'ParleyPort', 'GlimStone']);
   });
 
   it('leads a release to the newest one and a stamp nowhere', () => {
     expect(numberLink({ version: 'v2.9.4', repoUrl: 'https://x/y' })).toEqual({ shown: '2.9.4', released: true, href: 'https://x/y/releases/latest' });
     expect(numberLink({ version: 'dev', repoUrl: 'https://x/y' })).toEqual({ shown: 'dev', released: false });
     expect(numberLink({ version: '50123', releasePage: 'https://jdownloader.org/' }).href).toBe('https://jdownloader.org/');
+  });
+});
+
+describe('the licence of a component', () => {
+  it('is named, and linked to its text where the app knows it', () => {
+    expect(licenseLink({ name: 'age', version: '1.4.0', license: 'BSD-3-Clause', licenseUrl: 'https://example.org/age/LICENSE' })).toEqual({
+      shown: 'BSD-3-Clause',
+      href: 'https://example.org/age/LICENSE',
+    });
+    expect(licenseLink({ name: '7-Zip', version: '26.01', license: 'LGPL-2.1' })).toEqual({ shown: 'LGPL-2.1' });
+    expect(licenseLink({ name: 'Engine', version: '3.9.2' })).toBeNull();
+  });
+
+  it('of GlimStone is the one it ships under', () => {
+    expect(licenseLink(designRow({ design: 'Design system' } as ComponentsCardText))).toEqual({
+      shown: 'AGPL-3.0',
+      href: 'https://github.com/junkerderprovinz/glimstone/blob/main/LICENSE',
+    });
+  });
+});
+
+describe('the hints of the components card', () => {
+  const hints = (rows: ComponentRow[]) => componentRows(rows).map((r) => r.hint);
+
+  it('end as a sentence, with the full stop of their script', () => {
+    expect(hints([{ name: 'age', version: '1.4.0', hint: 'Encrypts the backups' }])).toEqual(['Encrypts the backups.']);
+    expect(hints([{ name: 'rclone', version: '1.75.2', hint: 'Talks to cloud storage.' }])).toEqual(['Talks to cloud storage.']);
+    expect(hints([{ name: 'Relay', version: '0.5.15', hint: 'Used for your own relay?' }])).toEqual(['Used for your own relay?']);
+    expect(hints([{ name: 'GlimStone', version: '5.0.4', kind: 'design', hint: 'デザインシステム' }])).toEqual(['デザインシステム。']);
+    expect(hints([{ name: 'GlimStone', version: '5.0.4', kind: 'design', hint: 'डिज़ाइन सिस्टम' }])).toEqual(['डिज़ाइन सिस्टम।']);
+    expect(hints([{ name: 'GlimStone', version: '5.0.4', kind: 'design', hint: 'ระบบการออกแบบ' }])).toEqual(['ระบบการออกแบบ']);
+    expect(hints([{ name: 'Engine', version: '3.9.2' }])).toEqual([undefined]);
   });
 });

@@ -16,6 +16,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
+	"github.com/junkerderprovinz/knightloader/internal/browsercheck"
 	"log"
 	"net/http"
 	"net/netip"
@@ -32,6 +33,7 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/afterdownload"
 	"github.com/junkerderprovinz/knightloader/internal/apitoken"
 	"github.com/junkerderprovinz/knightloader/internal/appkey"
+	"github.com/junkerderprovinz/knightloader/internal/backup"
 	"github.com/junkerderprovinz/knightloader/internal/buildinfo"
 	"github.com/junkerderprovinz/knightloader/internal/clipwatch"
 	"github.com/junkerderprovinz/knightloader/internal/cnl"
@@ -49,6 +51,7 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/hub"
 	"github.com/junkerderprovinz/knightloader/internal/idleaction"
 	"github.com/junkerderprovinz/knightloader/internal/jre"
+	"github.com/junkerderprovinz/knightloader/internal/masterkey"
 	"github.com/junkerderprovinz/knightloader/internal/mcpclient"
 	"github.com/junkerderprovinz/knightloader/internal/mediahook"
 	"github.com/junkerderprovinz/knightloader/internal/mediatools"
@@ -56,11 +59,13 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/notify"
 	"github.com/junkerderprovinz/knightloader/internal/pathvars"
 	"github.com/junkerderprovinz/knightloader/internal/playback"
+	"github.com/junkerderprovinz/knightloader/internal/protector"
 	"github.com/junkerderprovinz/knightloader/internal/proxycfg"
 	"github.com/junkerderprovinz/knightloader/internal/reconnect"
 	"github.com/junkerderprovinz/knightloader/internal/resolver"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/debrid"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/hostheaders"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/jd"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/mega"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/onefichier"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/remotefs"
@@ -192,9 +197,17 @@ type App struct {
 	// directory itself, since internal/backup stages a restore beside it.
 	DataDir string
 
-	// AppKey seals the secrets in DataDir and the backup archive; nil leaves
-	// them unsealed (see app_appkey.go).
+	// AppKey seals the secrets in DataDir; nil leaves them unsealed (see
+	// app_appkey.go).
 	AppKey *appkey.Key
+
+	// BackupLock is the password the automatic backups and the fortress
+	// export lock the secrets with.
+	BackupLock *backup.Lock
+
+	// MasterLock is the desktop app's master password, which locks the
+	// window and the API; nil on a server.
+	MasterLock *masterkey.Guard
 
 	// RequestExit is how the quit, restart and restore routes ask whatever
 	// embeds this App to stop the process; App owns no server or signal loop.
@@ -294,12 +307,21 @@ type App struct {
 	closeMu sync.Mutex
 	closing bool
 
+	// rewireMu serializes rewireBackends. bmu cannot, since a rewire waits on
+	// the network and every backendFor would wait with it.
+	rewireMu sync.Mutex
+
 	jd    backend // headless-JD backend, nil unless KL_JD is set and reachable
 	ytdlp backend // yt-dlp media backend, nil unless the yt-dlp binary is present
 	// ytdlpRuns is the one yt-dlp backend, which ytdlp is while the binary
 	// runs. Every rewire keeps it, since the downloads it started are paused
 	// and removed through it.
 	ytdlpRuns *ytdlp.Backend
+	// jdRuns is the one JD backend for the address in jdRunsBase, which jd is
+	// while JD answers. A rewire keeps it for the same reason as ytdlpRuns:
+	// its pollers follow the downloads it started.
+	jdRuns     *jd.Backend
+	jdRunsBase string
 	// torbox is the default TorBox account's backend, nil unless configured.
 	// Every TorBox account is also in debrid under its slot id, which
 	// backendFor reads first, so this only answers for a task recorded as the
@@ -345,6 +367,9 @@ type App struct {
 	usenetDial  *usenetDialer
 	// usenetVPN is whether Usenet went through the VPN when applyVPN last ran.
 	usenetVPN atomic.Bool
+	// cnlContainer is set while a container posted through Click'n'Load is
+	// being opened.
+	cnlContainer atomic.Bool
 
 	// wmu serialises changes to watcher, which is replaced whenever the watched
 	// folders change. The pointer itself is atomic so that a reader never waits
@@ -364,6 +389,8 @@ type App struct {
 	// exactly as this instance answers its own UI.
 	smu       sync.RWMutex
 	selfServe http.Handler
+	// applyMu serializes afterSettingsChange.
+	applyMu sync.Mutex
 	// savedHooks run after every saved settings document; see OnSettingsSaved.
 	hookMu     sync.Mutex
 	savedHooks []func(settings.Settings)
@@ -413,11 +440,6 @@ type App struct {
 	// evaluated against, so a stop made at 03:00 is still in force when a window
 	// ends at 06:00 instead of being lifted by it.
 	manualHalt bool
-	// bootHalt is the halt holdOnBoot set because the resume policy said nothing
-	// should start by itself. A daily allowance that ran out before the restart
-	// lifts it when it comes back: those downloads were waiting for the hoster,
-	// not for somebody to press play.
-	bootHalt bool
 	// budget is the speed limit shared out between the backends (see
 	// app_budget.go).
 	budget budget
@@ -526,8 +548,13 @@ type App struct {
 	// other hosts are not in the map. Under mu.
 	quotaHold map[string]ownQuota
 	// quotaResumed is a host whose downloads were put back once this process
-	// saw traffic, so a later reading does not start them all again.
+	// saw traffic, so a later reading does not start them all again. Under mu.
 	quotaResumed map[string]bool
+	// listLoaded is set once the boot has put every stored task into tasks,
+	// for an account check that answers sooner. Under mu.
+	listLoaded bool
+	// quotaTimer is the armed release of each held host. Under mu.
+	quotaTimer map[string]*time.Timer
 	// stamps hands out the CreatedAt of every link that enters the list. It
 	// has its own lock.
 	stamps stagedAt
@@ -589,6 +616,18 @@ type App struct {
 	// pause and remove them (app_accounts.go).
 	debridHandovers perSlot[debrid.Handovers]
 	torboxHandovers perSlot[torbox.Handovers]
+	// protectorOnce builds protectors, which opens Filecrypt and Keeplinks
+	// pages (app_protector.go).
+	protectorOnce sync.Once
+	protectors    *protector.Opener
+	// browsing is the protected page the sign-in browser opens, while one
+	// waits for a person to bring it up past its browser check.
+	browsing atomic.Pointer[string]
+	// browserCheckOnce builds browserChecks, which the hoster clients read
+	// the pages of a site behind a browser check through
+	// (app_browsercheck.go).
+	browserCheckOnce sync.Once
+	browserChecks    *browsercheck.Transport
 }
 
 // New opens the app in dataDir without an app key.
@@ -627,6 +666,7 @@ func NewWithKey(dataDir string, key *appkey.Key) (*App, error) {
 		ClipWatch:    clipwatch.Open(filepath.Join(dataDir, "clipwatch.json"), time.Now()),
 		DataDir:      dataDir,
 		AppKey:       key,
+		BackupLock:   backup.OpenLock(dataDir, key),
 		dlDir:        filepath.Join(dataDir, settings.DownloadsDirName),
 		Throttle:     throttle.New(),
 		tasks:        map[string]*core.Task{},
@@ -641,6 +681,7 @@ func NewWithKey(dataDir string, key *appkey.Key) (*App, error) {
 		siteBench:    map[serviceSite]siteBan{},
 		quotaHold:    map[string]ownQuota{},
 		quotaResumed: map[string]bool{},
+		quotaTimer:   map[string]*time.Timer{},
 		debrid:       map[string]backend{},
 	}
 	a.usenetDial = &usenetDialer{a}
@@ -665,6 +706,9 @@ func NewWithKey(dataDir string, key *appkey.Key) (*App, error) {
 	a.Probe = httpx.New(httpx.Options{Timeout: probeTimeout, Class: httpx.ClassHosters})
 	a.DebridDrive = a.newDebridDrive()
 	a.ctx, a.cancel = context.WithCancel(context.Background())
+	// JD fetches every hoster on its plugin list, in free mode without a
+	// login, so a plain GET leaves those to it as well.
+	a.claims.hosters.Consult(jd.FileHoster)
 	a.Registry.Register(resolver.Direct{Leave: a.claims.pageOnly})
 	a.Registry.Register(resolver.HTTPFallback{Leave: a.claims.pageOnly})
 	// Torrents need no account, so unlike the resolvers in app_accounts.go this
@@ -696,8 +740,10 @@ func NewWithKey(dataDir string, key *appkey.Key) (*App, error) {
 	rc, err := reconnect.New(reconnect.Options{
 		Config: func() reconnect.Config { return a.Settings.Get().Reconnect },
 		// The shared redirect rule keeps a LiveHeader script that redirects off
-		// the router from carrying the router password along.
-		HTTP: httpx.New(httpx.Options{}),
+		// the router from carrying the router password along. The router, the
+		// gateway and the address check are all reached over the line being
+		// reconnected, never through an operator's HTTP_PROXY.
+		HTTP: httpx.New(httpx.Options{Proxy: httpx.NoProxy}),
 	})
 	if err != nil {
 		st.Close()
@@ -708,6 +754,7 @@ func NewWithKey(dataDir string, key *appkey.Key) (*App, error) {
 		Entries:    s.Schedule,
 		Base:       a.scheduleBase,
 		Apply:      a.applySchedule,
+		Confirm:    a.confirmScheduled,
 		Suspension: a.storedSuspension(time.Now()),
 	})
 	if err != nil {
@@ -822,8 +869,10 @@ func NewWithKey(dataDir string, key *appkey.Key) (*App, error) {
 		return nil, err
 	}
 	// Checked before any row is rewritten: whether the last process was
-	// downloading decides the resume policy.
-	queueWasLive := false
+	// downloading decides the resume policy. A queue whose downloads waited
+	// only on a spent daily allowance was playing too.
+	holds := a.readQuotaHolds()
+	queueWasLive := slices.ContainsFunc(holds, func(r quotaHoldRecord) bool { return r.Waited })
 	for _, t := range existing {
 		if t.Status == core.StatusRunning {
 			queueWasLive = true
@@ -831,11 +880,13 @@ func NewWithKey(dataDir string, key *appkey.Key) (*App, error) {
 		}
 	}
 	a.recheckSeed = handOverTorrents(dataDir, existing)
+	stillPending := unfinishedPackages(existing)
 	resume := settings.ParseResumeOnStart(s.ResumeOnStart)
 	var revived []core.Task
 	var requeue []string
 	for _, t := range existing {
-		named := cutStoredName(t)
+		unlocking := dropUnlockNote(t)
+		named := cutStoredName(t) || unlocking
 		changed, enqueue := a.reviveOnBoot(t, resume, queueWasLive)
 		// A row a container or a watched list named before Filename existed
 		// keeps that name explicitly from here on, so the engine writes it from
@@ -861,17 +912,17 @@ func NewWithKey(dataDir string, key *appkey.Key) (*App, error) {
 		countTorrentFiles(t)
 		// An account check started by the rewire above can already be running,
 		// and its pass over the list (refreshPremiumHolds) walks this map. The
-		// lock keeps that walk from meeting a write, which the runtime treats
-		// as fatal.
+		// lock keeps that walk, and anything it files in dupes, from meeting a
+		// write here, which the runtime treats as fatal.
 		a.mu.Lock()
 		a.tasks[t.ID] = t
-		a.mu.Unlock()
-		a.restoreServiceJob(t)
 		// Only live tasks are filed: pasting a finished or failed download again
 		// is a second attempt, not a duplicate.
 		if t.Status != core.StatusDone && t.Status != core.StatusError {
 			a.dupes.Add(linkEntry(t))
 		}
+		a.mu.Unlock()
+		a.restoreServiceJob(t)
 	}
 	stored := make(map[string]bool, len(existing))
 	for _, t := range existing {
@@ -891,23 +942,24 @@ func NewWithKey(dataDir string, key *appkey.Key) (*App, error) {
 	// Housekeeping runs once now so the list is trimmed when first opened. It
 	// runs before the queue is filled and the scheduler starts, since removing
 	// a task dispatches and could ignore a pause window.
+	a.openCrossSeed(cfg.Get().Torrent.CrossSeed)
 	a.sweep()
 	// Under the lock because the watcher started above is already running.
 	a.mu.Lock()
 	a.queue = append(a.queue, requeue...)
+	a.listLoaded = true
 	// The queue comes up stopped when the resume policy says nothing should
 	// start by itself. manualHalt is set too, since the schedule's first pass
 	// recomputes halted from it.
 	if len(requeue) > 0 && holdOnBoot(resume, queueWasLive) {
 		a.halted = true
 		a.manualHalt = true
-		a.bootHalt = true
 	}
 	a.mu.Unlock()
 	// A spent daily allowance outlives the process that noticed it. The holds
 	// are read back before the scheduler's first pass, so the queue does not
 	// start on a hoster whose allowance is still gone.
-	a.restoreQuotaHolds()
+	a.restoreQuotaHolds(holds)
 	// After the list is whole, so an account check that already saw traffic
 	// can put back the downloads it had nothing to put back earlier.
 	a.resumeHeldQuotas()
@@ -943,7 +995,7 @@ func NewWithKey(dataDir string, key *appkey.Key) (*App, error) {
 	a.spawn(a.watchQueueIdleForScripts)
 	// Its first pass records which packages are already complete, so it must
 	// not see a half-loaded list.
-	a.spawn(a.watchPackagesForScripts)
+	a.spawn(func() { a.watchPackagesForScripts(stillPending) })
 	// The speed record starts at boot so the first visitor already sees a
 	// curve (see app_speedhistory.go).
 	a.spawn(a.sampleSpeedLoop)
@@ -959,6 +1011,7 @@ func NewWithKey(dataDir string, key *appkey.Key) (*App, error) {
 	a.rearmAutoConfirm()
 	// Spawned so the boot does not wait on yt-dlp calls.
 	a.spawn(a.backfillYtdlpProbes)
+	a.resumeBenchProbes()
 	a.startUsenet()
 	if key != nil {
 		a.spawn(a.sweepKeyCopies)
@@ -1041,6 +1094,10 @@ func (a *App) spawn(f func()) {
 	}()
 }
 
+// Context ends when Close begins, for what a caller outside this package has
+// to stop with the instance.
+func (a *App) Context() context.Context { return a.ctx }
+
 // Go is spawn for callers outside this package whose background work writes
 // to the instance's data folder, such as leaving the group.
 func (a *App) Go(f func()) { a.spawn(f) }
@@ -1120,21 +1177,23 @@ func (a *App) Close() error {
 	if a.cancel != nil {
 		a.cancel()
 	}
-	// Leave the group and stop announcing on the network.
-	if a.Federation != nil {
-		a.Federation.SetGroup(nil)
-		a.Federation.SetRetired(nil, time.Time{})
-	}
-	a.smu.Lock()
-	disc := a.discovery
-	a.discovery = nil
-	a.smu.Unlock()
-	if disc != nil {
-		_ = disc.Close()
-	}
+	a.stopQuotaReleases()
+	// After the releases stop, or one could write the holds back unmarked.
+	a.markQuotaWaits()
+	a.leaveGroup()
 	// Before the engine and the store, since a sweep in flight removes tasks
 	// from both.
 	a.wg.Wait()
+	// Again, since a regroup it waited for can have opened a group meanwhile.
+	a.leaveGroup()
+	// yt-dlp runs as a process of its own, which would go on writing a file
+	// the next start downloads again.
+	a.bmu.RLock()
+	yr := a.ytdlpRuns
+	a.bmu.RUnlock()
+	if yr != nil {
+		yr.HaltAll()
+	}
 	// Before qBittorrent, which an injection under way talks to.
 	a.stopCrossSeed()
 	a.stopQBit()
@@ -1203,6 +1262,21 @@ func (a *App) Close() error {
 		_ = a.SignIn.Close()
 	}
 	return a.Store.Close()
+}
+
+// leaveGroup leaves the group and stops announcing on the network.
+func (a *App) leaveGroup() {
+	if a.Federation != nil {
+		a.Federation.SetGroup(nil)
+		a.Federation.SetRetired(nil, time.Time{})
+	}
+	a.smu.Lock()
+	disc := a.discovery
+	a.discovery = nil
+	a.smu.Unlock()
+	if disc != nil {
+		_ = disc.Close()
+	}
 }
 
 // endSeeding records the end of seeding on every torrent still seeding, with
@@ -1377,7 +1451,7 @@ func (a *App) ApplySettings(s settings.Settings) (settings.Settings, error) {
 	if err != nil {
 		return applied, err
 	}
-	a.afterSettingsChange(applied)
+	a.afterSettingsChange()
 	return applied, nil
 }
 
@@ -1390,14 +1464,18 @@ func (a *App) PatchSettings(patch map[string]json.RawMessage) (settings.Settings
 	if err != nil {
 		return applied, err
 	}
-	a.afterSettingsChange(applied)
+	a.afterSettingsChange()
 	return applied, nil
 }
 
 // afterSettingsChange applies every runtime effect of a saved settings
 // document. ApplySettings and PatchSettings share it so they cannot drift
-// apart.
-func (a *App) afterSettingsChange(applied settings.Settings) {
+// apart. It applies the stored document, one save at a time, so of two saves
+// that overlap the later one stays in force.
+func (a *App) afterSettingsChange() {
+	a.applyMu.Lock()
+	defer a.applyMu.Unlock()
+	applied := a.Settings.Get()
 	a.applyRuleSets(applied)
 	// The speed limit goes through the timetable, never straight to the
 	// limiter, so a save cannot lift a nightly cap still in force. Set
@@ -1452,7 +1530,7 @@ func (a *App) afterSettingsChange(applied settings.Settings) {
 		fn(applied)
 	}
 	// The queue state carries the upload limit, which only a save changes.
-	a.Hub.Broadcast("queue", a.Queue())
+	a.broadcastQueue()
 	// Other open tabs reload their settings pages and the modules list.
 	a.Hub.Broadcast("settings", nil)
 }

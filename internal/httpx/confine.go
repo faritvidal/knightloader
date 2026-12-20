@@ -76,6 +76,22 @@ func ScopeOfHost(ctx context.Context, host string) Scope {
 	return s
 }
 
+// ScopeOfHostFor is ScopeOfHost for a request of class c. While c has a class
+// proxy, such as the one into the VPN tunnel, a name is resolved at the far
+// end and nowhere else, so it counts as public instead of being looked up
+// here, where the local resolver would see every host the tunnel hides.
+func ScopeOfHostFor(ctx context.Context, c Class, host string) Scope {
+	if _, err := netip.ParseAddr(host); err != nil && c != "" {
+		classMu.Lock()
+		tunnelled := classProxies[c] != nil
+		classMu.Unlock()
+		if tunnelled {
+			return ScopePublic
+		}
+	}
+	return ScopeOfHost(ctx, host)
+}
+
 type confineKey struct{}
 
 // Confine returns a context under which a client from this package connects to
@@ -117,8 +133,12 @@ func checkAddr(ctx context.Context, address string) error {
 
 // proxies is what a transport has been told to proxy through. The connection
 // to the proxy is the operator's choice, so it is not held to a request's
-// confinement.
-type proxies struct{ addrs sync.Map }
+// confinement. class is the transport's class, whose proxy resolves names
+// itself.
+type proxies struct {
+	addrs sync.Map
+	class Class
+}
 
 func (p *proxies) proxy(next func(*http.Request) (*url.URL, error)) func(*http.Request) (*url.URL, error) {
 	return func(req *http.Request) (*url.URL, error) {
@@ -127,7 +147,7 @@ func (p *proxies) proxy(next func(*http.Request) (*url.URL, error)) func(*http.R
 			return u, err
 		}
 		if limit, ok := confinement(req.Context()); ok {
-			if ScopeOfHost(req.Context(), req.URL.Hostname()) > limit {
+			if ScopeOfHostFor(req.Context(), p.class, req.URL.Hostname()) > limit {
 				return nil, fmt.Errorf("%w (%s)", ErrRefused, req.URL.Hostname())
 			}
 		}

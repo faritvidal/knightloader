@@ -40,7 +40,9 @@ func registerPortmap(reg *Registry, a *app.App) {
 			res, err := portmap.AttemptPort(r.Context(), portmap.Request{
 				InternalPort: body.Port,
 				Location:     pinned,
-				HTTP:         httpx.New(httpx.Options{}),
+				// The gateway is on the LAN, where an operator's HTTP_PROXY
+				// cannot reach it.
+				HTTP: httpx.New(httpx.Options{Proxy: httpx.NoProxy}),
 			})
 			if err != nil {
 				// AttemptPort only errors on a malformed request, which the

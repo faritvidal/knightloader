@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"net/url"
 	"strings"
 )
 
@@ -149,5 +150,87 @@ func sanitizeUsenet(n Settings) Settings {
 		out = append(out, srv)
 	}
 	n.UsenetServers = out
+	return sanitizeIndexers(n)
+}
+
+// IndexerService is the pseudo catalogue id the indexers' API keys are sealed
+// under, beside the server logins.
+const IndexerService = "newznab"
+
+// MaxUsenetIndexers bounds the indexer table; every search asks each of them.
+const MaxUsenetIndexers = 20
+
+// UsenetIndexer is one Newznab indexer the link collector searches. The API key
+// is sealed in accounts.Store under IndexerService and the row's id.
+type UsenetIndexer struct {
+	ID      string `json:"id"`
+	Name    string `json:"name"`
+	URL     string `json:"url"`
+	Enabled bool   `json:"enabled"`
+}
+
+// IndexerURL turns raw into an http or https address with a host, or "" when
+// it cannot be one.
+func IndexerURL(raw string) string {
+	s := strings.TrimSpace(raw)
+	u, err := url.Parse(s)
+	if err != nil || u.Host == "" || (u.Scheme != "http" && u.Scheme != "https") || strings.ContainsAny(s, " \t\r\n") {
+		return ""
+	}
+	return s
+}
+
+// Validate reports the first thing wrong with one row, in words meant for the
+// form.
+func (x UsenetIndexer) Validate() error {
+	switch {
+	case UsenetServerID(x.ID) == "":
+		return errors.New("id: letters, digits and - _ . only, at most 64 characters")
+	case IndexerURL(x.URL) == "":
+		return errors.New("url: the indexer's API address, such as https://indexer.example/api")
+	case strings.TrimSpace(x.Name) == "" || len(x.Name) > 100:
+		return errors.New("name: up to 100 characters")
+	}
+	return nil
+}
+
+// ValidateUsenetIndexers checks every row and that no id is used twice.
+func (s Settings) ValidateUsenetIndexers() error {
+	if len(s.UsenetIndexers) > MaxUsenetIndexers {
+		return &FieldError{Field: "usenetIndexers", Err: fmt.Errorf("there are %d indexers; the limit is %d", len(s.UsenetIndexers), MaxUsenetIndexers)}
+	}
+	seen := map[string]bool{}
+	for i, x := range s.UsenetIndexers {
+		if err := x.Validate(); err != nil {
+			return &FieldError{Field: fmt.Sprintf("usenetIndexers.%d", i), Err: err}
+		}
+		if seen[x.ID] {
+			return &FieldError{Field: fmt.Sprintf("usenetIndexers.%d", i), Err: fmt.Errorf("id: %q is used twice", x.ID)}
+		}
+		seen[x.ID] = true
+	}
+	return nil
+}
+
+// sanitizeIndexers drops rows that could never be asked and names a row
+// without a name after its host.
+func sanitizeIndexers(n Settings) Settings {
+	out := n.UsenetIndexers[:0:0]
+	seen := map[string]bool{}
+	for _, x := range n.UsenetIndexers {
+		x.ID = UsenetServerID(x.ID)
+		x.URL = IndexerURL(x.URL)
+		x.Name = strings.TrimSpace(x.Name)
+		if x.ID == "" || x.URL == "" || seen[x.ID] || len(out) == MaxUsenetIndexers {
+			continue
+		}
+		if x.Name == "" {
+			u, _ := url.Parse(x.URL)
+			x.Name = u.Hostname()
+		}
+		seen[x.ID] = true
+		out = append(out, x)
+	}
+	n.UsenetIndexers = out
 	return n
 }

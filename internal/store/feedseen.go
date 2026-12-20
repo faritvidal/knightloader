@@ -5,7 +5,9 @@ package store
 // before it still opens a database that has it.
 
 import (
+	"crypto/sha256"
 	"database/sql"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -16,12 +18,25 @@ import (
 const feedSeenTable = "feed_seen"
 
 // feedSeenBucket is the interface-state bucket the memory was kept in before
-// it had a table. It is read once and left in place, since the build before
-// still reads it.
+// it had a table. It is taken over once and then deleted, since it is keyed by
+// the feeds' addresses.
 const feedSeenBucket = "feeds"
 
+// feedKeyPrefix marks a row keyed by feedKey rather than by the address an
+// older build wrote.
+const feedKeyPrefix = "sha256:"
+
+// feedKey is what the table knows a subscription by: a digest of its address,
+// which can carry an indexer's API key that settings.json keeps sealed.
+func feedKey(url string) string {
+	sum := sha256.Sum256([]byte(url))
+	return feedKeyPrefix + hex.EncodeToString(sum[:])
+}
+
 // openFeedSeen creates the table on first use and takes over the bucket in
-// the same transaction, so the import happens exactly once.
+// the same transaction, so the import happens exactly once. Rows an older
+// build keyed by the address are then keyed by its digest, and the bucket
+// goes.
 func openFeedSeen(db *sql.DB) error {
 	tx, err := db.Begin()
 	if err != nil {
@@ -32,39 +47,98 @@ func openFeedSeen(db *sql.DB) error {
 	if err := tx.QueryRow(`SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name = ?`, feedSeenTable).Scan(&n); err != nil {
 		return fmt.Errorf("store: feed memory: %w", err)
 	}
-	if n > 0 {
-		return nil
+	if n == 0 {
+		if err := createFeedSeen(tx); err != nil {
+			return fmt.Errorf("store: feed memory: %w", err)
+		}
 	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("store: feed memory: %w", err)
+	}
+	// The downloads matter more than the memory: a row that cannot be keyed
+	// anew is read by nobody, and its feed seeds again.
+	if err := keyFeedsByDigest(db); err != nil {
+		log.Printf("the feeds' record of what they had already added could not be stored without their addresses: %v", err)
+	}
+	return nil
+}
+
+// createFeedSeen creates the table with what the bucket holds.
+func createFeedSeen(tx *sql.Tx) error {
 	if _, err := tx.Exec(`CREATE TABLE ` + feedSeenTable + ` (
 	   url        TEXT PRIMARY KEY,
 	   keys       TEXT NOT NULL,
 	   changed_at INTEGER NOT NULL DEFAULT 0
 	 )`); err != nil {
-		return fmt.Errorf("store: feed memory: %w", err)
+		return err
 	}
 	var bucket string
-	err = tx.QueryRow(`SELECT value FROM uistate WHERE key = ?`, feedSeenBucket).Scan(&bucket)
+	err := tx.QueryRow(`SELECT value FROM uistate WHERE key = ?`, feedSeenBucket).Scan(&bucket)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
-		return fmt.Errorf("store: feed memory: %w", err)
+		return err
 	}
-	if bucket != "" {
-		doc := map[string][]string{}
-		if err := json.Unmarshal([]byte(bucket), &doc); err != nil {
-			// The downloads matter more than the memory; those feeds seed
-			// again rather than keep the store shut.
-			log.Printf("the feeds' record of what they had already added could not be read, so they start afresh: %v", err)
-			doc = nil
+	if bucket == "" {
+		return nil
+	}
+	doc := map[string][]string{}
+	if err := json.Unmarshal([]byte(bucket), &doc); err != nil {
+		// The downloads matter more than the memory; those feeds seed
+		// again rather than keep the store shut.
+		log.Printf("the feeds' record of what they had already added could not be read, so they start afresh: %v", err)
+		doc = nil
+	}
+	now := time.Now().UnixMilli()
+	for u, keys := range doc {
+		b, err := json.Marshal(nonNil(keys))
+		if err != nil {
+			return err
 		}
-		now := time.Now().UnixMilli()
-		for u, keys := range doc {
-			b, err := json.Marshal(nonNil(keys))
-			if err != nil {
-				return err
-			}
-			if _, err := tx.Exec(`INSERT INTO `+feedSeenTable+` (url,keys,changed_at) VALUES (?,?,?)`, u, string(b), now); err != nil {
-				return fmt.Errorf("store: feed memory: %w", err)
-			}
+		if _, err := tx.Exec(`INSERT INTO `+feedSeenTable+` (url,keys,changed_at) VALUES (?,?,?)`, feedKey(u), string(b), now); err != nil {
+			return err
 		}
+	}
+	return nil
+}
+
+// keyFeedsByDigest keys every row still keyed by its address by the digest of
+// that address, and deletes the bucket.
+func keyFeedsByDigest(db *sql.DB) error {
+	tx, err := db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	type row struct {
+		url, keys string
+		changed   int64
+	}
+	rows, err := tx.Query(`SELECT url, keys, changed_at FROM `+feedSeenTable+` WHERE url NOT LIKE ?`, feedKeyPrefix+"%")
+	if err != nil {
+		return err
+	}
+	var plain []row
+	for rows.Next() {
+		var r row
+		if err := rows.Scan(&r.url, &r.keys, &r.changed); err != nil {
+			rows.Close()
+			return err
+		}
+		plain = append(plain, r)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	for _, r := range plain {
+		if _, err := tx.Exec(`INSERT OR REPLACE INTO `+feedSeenTable+` (url,keys,changed_at) VALUES (?,?,?)`, feedKey(r.url), r.keys, r.changed); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(`DELETE FROM `+feedSeenTable+` WHERE url = ?`, r.url); err != nil {
+			return err
+		}
+	}
+	if _, err := tx.Exec(`DELETE FROM uistate WHERE key = ?`, feedSeenBucket); err != nil {
+		return err
 	}
 	return tx.Commit()
 }
@@ -81,7 +155,7 @@ func nonNil(keys []string) []string {
 // against an empty feed is not taken for one that never ran.
 func (s *Store) FeedSeen(url string) (keys []string, known bool, err error) {
 	var raw string
-	err = s.db.QueryRow(`SELECT keys FROM `+feedSeenTable+` WHERE url = ?`, url).Scan(&raw)
+	err = s.db.QueryRow(`SELECT keys FROM `+feedSeenTable+` WHERE url = ?`, feedKey(url)).Scan(&raw)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, false, nil
 	}
@@ -101,7 +175,7 @@ func (s *Store) SetFeedSeen(url string, keys []string) error {
 		return err
 	}
 	_, err = s.db.Exec(`INSERT OR REPLACE INTO `+feedSeenTable+` (url,keys,changed_at) VALUES (?,?,?)`,
-		url, string(b), time.Now().UnixMilli())
+		feedKey(url), string(b), time.Now().UnixMilli())
 	if err != nil {
 		return fmt.Errorf("store: feed memory: %w", err)
 	}
@@ -113,7 +187,7 @@ func (s *Store) SetFeedSeen(url string, keys []string) error {
 func (s *Store) KeepFeedSeen(urls []string) error {
 	keep := make(map[string]bool, len(urls))
 	for _, u := range urls {
-		keep[u] = true
+		keep[feedKey(u)] = true
 	}
 	rows, err := s.db.Query(`SELECT url FROM ` + feedSeenTable)
 	if err != nil {

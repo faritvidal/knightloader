@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 // The fortress on the Pairing page: outside one, the twelve words join it;
-// inside, the Fortress card on top shows the phrase behind the password with
-// its QR code, changes it and lets KnightLoader leave. Open on another app's
-// card shows its pages in a new tab, or its status where it has no pages.
+// inside, the phrase row shows the phrase behind the password with its QR code
+// and changes it, and the Fortress card lets KnightLoader leave and holds the
+// switch for the other apps. Open on another app's card shows its pages in a
+// new tab, or its status where it has no pages.
 import { act, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -12,7 +13,7 @@ import type { ConnectInfo, FortressState } from '../../../lib/api';
 import { I18nProvider } from '../../../lib/i18n';
 import { interpolate } from '../../../lib/interpolate';
 import { en } from '../../../lib/locales/en';
-import { FortressSection } from './FortressSection';
+import { FortressSection, PhraseRow } from './FortressSection';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -104,10 +105,17 @@ function state(over: Partial<FortressState> = {}): FortressState {
 const joined = (over: Partial<FortressState> = {}) => state({ joined: true, phrase: true, ...over });
 const GROUP = { relayMode: 'project', relayUrl: '', projectRelayUrl: 'wss://parleyport.halleluja.design/relay/connect' } as ConnectInfo;
 
-/** The section with the page's state around it, so an answer reaches it. */
+/** The section with the page's state around it, so an answer reaches it, and
+ *  the phrase row the group's card holds in a fortress. */
 function Host({ start }: { start: FortressState }) {
   const [view, setView] = useState(start);
-  return <FortressSection view={view} onView={setView} onRefresh={() => server.calls.push('refresh')} group={GROUP} hueStart={7} />;
+  const refresh = () => server.calls.push('refresh');
+  return (
+    <>
+      {view.joined && <PhraseRow view={view} group={GROUP} onRefresh={refresh} />}
+      <FortressSection view={view} onView={setView} onRefresh={refresh} group={GROUP} hueStart={7} />
+    </>
+  );
 }
 
 let root: Root;
@@ -178,6 +186,8 @@ const typeInto = async (field: HTMLInputElement, value: string) => {
 const passwordField = () => document.querySelector<HTMLInputElement>('input[aria-label="Password of KnightLoader"]')!;
 const alertText = () => document.querySelector('[role="alert"]')?.textContent;
 const page = () => document.body.textContent ?? '';
+/** What the (i) beside the fortress card's name says while KnightLoader is outside. */
+const outInfo = () => hook('out')?.querySelector('[data-glim="InfoBubble"]')?.getAttribute('aria-label');
 
 describe('FortressSection', () => {
   it('joins with the twelve words pasted into the first field and reads the page again', async () => {
@@ -231,7 +241,7 @@ describe('FortressSection', () => {
 
   it('says where the phrase comes from in words that fit this page', async () => {
     await draw(state());
-    expect(page()).toContain(interpolate(en['pairing.fortressOutHint'], { app: 'KnightLoader' }));
+    expect(outInfo()).toBe(interpolate(en['pairing.fortressOutHint'], { app: 'KnightLoader' }));
     await press('open-join');
     expect(page()).toContain(en['pairing.fortressPhraseWhere']);
     expect(page()).not.toMatch(/under Instances|instances of KnightLoader show up here/);
@@ -245,13 +255,19 @@ describe('FortressSection', () => {
     );
   });
 
-  it('holds showing, changing and leaving in the Fortress card above the other apps', async () => {
+  it('holds Show phrase and Change in a row of their own, and Leave with the switch in the Fortress card', async () => {
     await draw(joined());
     const card = document.querySelector('[data-glim="FortressPairing"]')!;
     expect(card.textContent).toContain(en['pairing.fortressTitle']);
-    expect(card.contains(hook('show'))).toBe(true);
-    expect(card.contains(hook('open-change'))).toBe(true);
-    expect(card.contains(hook('open-leave'))).toBe(true);
+    expect(card.contains(hook('show'))).toBe(false);
+    expect(card.contains(hook('open-change'))).toBe(false);
+    const phraseRow = hook('show')!.closest('.glim-field-row')!;
+    expect([...phraseRow.querySelectorAll('button')].map((b) => b.textContent)).toEqual(['Show phrase', 'Change']);
+    const rows = card.querySelectorAll('.glim-field-row');
+    expect(rows).toHaveLength(2);
+    expect(rows[0].contains(hook('open-leave'))).toBe(true);
+    expect(rows[1].contains(hook('others'))).toBe(true);
+    expect(document.querySelector('.glim-fortress-switch')).toBeNull();
     const fortress = document.querySelector('[data-glim="Fortress"]')!;
     expect(card.compareDocumentPosition(fortress) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(fortress.querySelector('[data-fortress="show"]')).toBeNull();
@@ -477,6 +493,6 @@ describe('FortressSection', () => {
   it('says another app removed KnightLoader until it joins again', async () => {
     await draw(state({ removedHere: true }));
     expect(page()).toContain('Removed from the fortress');
-    expect(page()).toContain('Another app in the fortress removed KnightLoader. Once the phrase has changed, the new one gets you back in.');
+    expect(outInfo()).toBe('Another app in the fortress removed KnightLoader. Once the phrase has changed, the new one gets you back in.');
   });
 });

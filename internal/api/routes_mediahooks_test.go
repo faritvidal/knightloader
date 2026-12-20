@@ -346,3 +346,24 @@ func TestTheSecondAddressDoesNotReplaceTheFirst(t *testing.T) {
 		t.Errorf("the edit did not land: %q", rows[0].Name)
 	}
 }
+
+func TestThePlaceholderDoesNotFollowTheAddressToAnotherHost(t *testing.T) {
+	t.Parallel()
+	a, srv := mediaHookServer(t)
+	storeHook(t, srv, jellyfinBody())
+
+	moved := jellyfinBody()
+	moved["url"] = "https://elsewhere.example/Library/Refresh"
+	moved["headerValue"] = accounts.Redacted
+	if code, raw := postJSON(t, http.MethodPost, srv.URL+"/api/mediahooks", moved); code != http.StatusBadRequest {
+		t.Errorf("moving the address with the placeholder answered %d: %s, want 400", code, raw)
+	}
+	if rows := decodeRows(t, listHooks(t, srv)); len(rows) != 1 || rows[0].URL != jellyfinBody()["url"] {
+		t.Errorf("the refused save moved the address: %+v", rows)
+	}
+	moved["headerValue"] = "a-new-token"
+	storeHook(t, srv, moved)
+	if got := a.MediaHookStore().Value("jellyfin"); got != "a-new-token" {
+		t.Errorf("the value typed again for the new address is %q", got)
+	}
+}

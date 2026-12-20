@@ -4,8 +4,10 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"net"
 	"net/http"
 	"net/http/httptest"
+	"net/netip"
 	"net/url"
 	"os"
 	"strings"
@@ -80,10 +82,8 @@ func TestARealChromiumSignsInAndHandsTheSessionOver(t *testing.T) {
 		return httpx.ScopeOfHost(ctx, host)
 	}
 	m.cfg.every = 500 * time.Millisecond
-	m.cfg.args = []string{
-		"--host-resolver-rules=MAP signin.test 127.0.0.1:" + port + ", MAP away.test 127.0.0.1:" + port,
-		"--ignore-certificate-errors",
-	}
+	servedAt(m, srv.Listener.Addr().String(), map[string]string{"signin.test": "203.0.113.7", "away.test": "203.0.113.8"})
+	m.cfg.args = []string{"--ignore-certificate-errors"}
 	if err := m.Open(context.Background(), s, 800, 600, 1); err != nil {
 		t.Fatal(err)
 	}
@@ -230,4 +230,91 @@ func lastHost(m *Manager) string {
 	}
 	u, _ := url.Parse(h.Entries[h.CurrentIndex].URL)
 	return u.Hostname()
+}
+
+// A page on the list reaches neither this machine nor the LAN by a WebSocket,
+// which the DevTools protocol never pauses for the guard, nor by a name the
+// guard placed on the internet that leads here when Chromium connects.
+func TestARealChromiumPageReachesNothingHereByWebSocketOrByAName(t *testing.T) {
+	bin := os.Getenv("KL_CHROMIUM")
+	if bin == "" {
+		t.Skip("KL_CHROMIUM names no Chromium to run")
+	}
+	reached := make(chan string, 8)
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/login":
+			fmt.Fprint(w, `<!doctype html><title>Sign in</title>`)
+		case "/favicon.ico":
+			w.WriteHeader(http.StatusNoContent)
+		default:
+			select {
+			case reached <- r.Host + r.URL.Path:
+			default:
+			}
+			w.WriteHeader(http.StatusNoContent)
+		}
+	}))
+	defer srv.Close()
+	addr := srv.Listener.Addr().String()
+	port := addr[strings.LastIndex(addr, ":")+1:]
+
+	s, _ := sitelogin.Lookup("patreon")
+	s.Domains = append(s.Domains, "signin.test")
+	s.LoginURL = "https://signin.test/login"
+	m := NewManager(context.Background(), Config{Binary: bin, Profile: t.TempDir(), Session: func(sitelogin.Site, string) any { return "ok" }})
+	// rebind.test passes the guard's lookup as public and leads here.
+	m.cfg.lookup = func(ctx context.Context, host string) httpx.Scope {
+		if host == "signin.test" || host == "rebind.test" {
+			return httpx.ScopePublic
+		}
+		return httpx.ScopeOfHost(ctx, host)
+	}
+	servedAt(m, addr, map[string]string{"signin.test": "203.0.113.7", "rebind.test": "127.0.0.1"})
+	m.cfg.args = []string{"--ignore-certificate-errors"}
+	if err := m.Open(context.Background(), s, 800, 600, 1); err != nil {
+		t.Fatal(err)
+	}
+	defer m.Close(context.Background())
+	v := newViewer()
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go func() { _ = m.Watch(ctx, v) }()
+	waitHost(t, v, "signin.test")
+	waitFor(t, m, "document.readyState === 'complete'")
+
+	evaluate(m, `new WebSocket("wss://127.0.0.1:`+port+`/ws-loopback");
+		new WebSocket("wss://rebind.test:`+port+`/ws-rebind");
+		fetch("https://rebind.test:`+port+`/fetch-rebind").catch(() => {})`)
+	time.Sleep(3 * time.Second)
+	select {
+	case got := <-reached:
+		t.Errorf("the page reached this machine at %s", got)
+	default:
+	}
+}
+
+// servedAt has the window's proxy resolve each name of names to its address
+// and reach every public one of those at addr, where the test serves them.
+func servedAt(m *Manager, addr string, names map[string]string) {
+	m.cfg.resolve = func(ctx context.Context, host string) ([]netip.Addr, error) {
+		if a, ok := names[host]; ok {
+			return []netip.Addr{netip.MustParseAddr(a)}, nil
+		}
+		return net.DefaultResolver.LookupNetIP(ctx, "ip", host)
+	}
+	m.cfg.connect = func(ctx context.Context, network, address string) (net.Conn, error) {
+		host, _, _ := net.SplitHostPort(address)
+		for _, a := range names {
+			if a == host {
+				address = addr
+			}
+		}
+		var d net.Dialer
+		return d.DialContext(ctx, network, address)
+	}
+}
+
+func evaluate(m *Manager, expr string) {
+	_ = m.current().c.call(context.Background(), m.current().front().session, "Runtime.evaluate", map[string]any{"expression": expr}, nil)
 }

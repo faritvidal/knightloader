@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <title>Login - File Upload Script</title>
+</head>
+<body>
+    <form class="nv-form" method="post" action="https://fhscript.com/account/login" autocomplete="off"
+          data-nv-auth="login" data-twofa-url="https://fhscript.com/account/login-2fa">
+        <input type="hidden" name="_csrf_token" value="5c0f3a9e1d2b4c6a8e7f9d1b3a5c7e9f0a2b4c6d8e1f3a5b7c9d0e2f4a6b8c1d">
+        <div class="nv-field">
+            <label class="nv-label" for="username">Username</label>
+            <input class="nv-input" name="username" id="username" type="text" autocomplete="username" autofocus value=""/>
+        </div>
+        <div class="nv-field">
+            <label class="nv-label" for="password">Password</label>
+            <input class="nv-input" name="password" id="password" type="password" autocomplete="current-password" value=""/>
+        </div>
+                <button class="nv-btn nv-btn--primary nv-btn--block" type="submit" data-loading="please wait">Login</button>
+        <input type="hidden" value="1" name="submitme"/>
+    </form>
+</body>
+</html>

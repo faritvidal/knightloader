@@ -34,6 +34,7 @@ import (
 	"github.com/GopeedLab/gopeed/pkg/download"
 	fhttp "github.com/GopeedLab/gopeed/pkg/protocol/http"
 	"github.com/GopeedLab/gopeed/pkg/util"
+	"github.com/junkerderprovinz/knightloader/internal/bytesize"
 	"github.com/junkerderprovinz/knightloader/internal/core"
 )
 
@@ -61,8 +62,11 @@ type mend struct {
 	file string
 	size int64
 	// modified is the Last-Modified the transfer's own resolve was answered
-	// with, zero when there was none.
+	// with, zero when there was none, and origin the link the transfer ran
+	// on. Only origin is held to modified: a start that carries the mend on
+	// gives it a fresh link from a server with dates of its own.
 	modified time.Time
+	origin   string
 	// gaps is what is still missing, in file order. It shrinks under e.mu as
 	// bytes land, so a pause keeps what was fetched.
 	gaps []span
@@ -226,7 +230,7 @@ func (e *Engine) startMend(taskID string, t *download.Task, file string, gaps []
 	size := t.Meta.Res.Size
 	if len(gaps) == 0 {
 		e.emit(taskID, core.Update{Status: core.StatusError, File: file, Err: fmt.Sprintf(
-			"the download stopped short of its full %s, and the download library did not say which part is missing", mb(size))})
+			"the download stopped short of its full %s, and the download library did not say which part is missing", bytesize.Text(size))})
 		return
 	}
 	e.mu.Lock()
@@ -235,12 +239,12 @@ func (e *Engine) startMend(taskID string, t *download.Task, file string, gaps []
 		return
 	}
 	j := e.jobs[taskID]
-	m := &mend{job: j, url: j.URL, file: file, size: size, gaps: gaps}
+	m := &mend{job: j, url: j.URL, origin: j.URL, file: file, size: size, gaps: gaps}
 	if fs := t.Meta.Res.Files; len(fs) > 0 && fs[0] != nil && fs[0].Ctime != nil {
 		m.modified = *fs[0].Ctime
 	}
 	e.mends[taskID] = m
-	log.Printf("%s of %s never arrived (%d ranges); asking for it again (task %s)", mb(m.missing()), file, len(gaps), taskID)
+	log.Printf("%s of %s never arrived (%d ranges); asking for it again (task %s)", bytesize.Text(m.missing()), file, len(gaps), taskID)
 	e.runMendLocked(taskID, m)
 }
 
@@ -266,8 +270,12 @@ func (e *Engine) mendRun(ctx context.Context, taskID string, m *mend, ended chan
 	e.mu.Lock()
 	stopped := ctx.Err() != nil
 	m.cancel = nil
+	// A mend whose file changed on the server is not kept: the bytes on disk
+	// belong to a file that is gone, and the next start begins afresh.
+	var other otherFile
+	kept := err != nil && !errors.As(err, &other)
 	if !stopped && e.mends[taskID] == m {
-		if err != nil {
+		if kept {
 			m.failed = true
 		} else {
 			delete(e.mends, taskID)
@@ -281,9 +289,13 @@ func (e *Engine) mendRun(ctx context.Context, taskID string, m *mend, ended chan
 	case err != nil:
 		// Before the app hears of the failure, which may start the task
 		// again at once.
-		e.keepMend(taskID)
+		if kept {
+			e.keepMend(taskID)
+		} else if e.layouts.kept != nil {
+			e.layouts.kept.forget(taskID)
+		}
 		e.emit(taskID, core.Update{Status: core.StatusError, File: m.file, Err: fmt.Sprintf(
-			"the server stopped sending part of the file: %s never arrived, and asking for it again failed: %v", mb(short), err)})
+			"the server stopped sending part of the file: %s never arrived, and asking for it again failed: %v", bytesize.Text(short), err)})
 	default:
 		if e.layouts.kept != nil {
 			e.layouts.kept.forget(taskID)
@@ -292,8 +304,9 @@ func (e *Engine) mendRun(ctx context.Context, taskID string, m *mend, ended chan
 	}
 }
 
-// keepMend writes the record of the transfer behind taskID's failed mend, as
-// a pause, so a restart carries it on as well. The library's layout still has
+// keepMend writes the record of the transfer behind taskID's mend, as a
+// pause, so a restart carries it on as well. The library calls the transfer
+// finished and keeps no record of it. The library's layout still has
 // the ranges the mend has fetched since as missing, so the record claims no
 // byte that is not on disk; after a restart they are fetched once more.
 func (e *Engine) keepMend(taskID string) {
@@ -311,8 +324,9 @@ func (e *Engine) keepMend(taskID string) {
 // takeUpMend carries on taskID's failed mend from j's link, and reports
 // whether the start is over: carried on, failed with the mend kept for the
 // next start, or ended by a pause or a removal meanwhile. Otherwise the mend is
-// gone with its file, when its link no longer sends that file in parts or j
-// writes elsewhere, and the start begins afresh.
+// gone, with its file if that was still whole, when the file was deleted or
+// replaced by hand, its link does not send that file in parts or j writes
+// elsewhere, and the start begins afresh.
 func (e *Engine) takeUpMend(j Job, s *start) bool {
 	e.mu.Lock()
 	m := e.mends[j.TaskID]
@@ -322,7 +336,12 @@ func (e *Engine) takeUpMend(j Job, s *start) bool {
 		return false
 	}
 	t := e.d.GetTask(gid)
-	if t != nil && resumable(t) && filepath.Clean(filepath.Dir(m.file)) == filepath.Clean(j.writeDir()) {
+	// The file must still be the whole preallocated one, as heldFile asks of
+	// a kept transfer: a half file deleted or cut by hand starts over, and one
+	// put there by hand is somebody's own and stays.
+	ours := wholeFile(m.file, m.size)
+	if t != nil && resumable(t) && ours &&
+		filepath.Clean(filepath.Dir(m.file)) == filepath.Clean(j.writeDir()) {
 		err := e.servesRest(&j, t)
 		var other otherFile
 		switch {
@@ -338,7 +357,7 @@ func (e *Engine) takeUpMend(j Job, s *start) bool {
 			m.failed = false
 			m.job, m.url = j, j.URL
 			e.jobs[j.TaskID] = j
-			log.Printf("%s of %s still missing; asking a fresh link for it (task %s)", mb(m.missing()), m.file, j.TaskID)
+			log.Printf("%s of %s still missing; asking a fresh link for it (task %s)", bytesize.Text(m.missing()), m.file, j.TaskID)
 			e.runMendLocked(j.TaskID, m)
 			return true
 		case !errors.As(err, &other):
@@ -355,7 +374,7 @@ func (e *Engine) takeUpMend(j Job, s *start) bool {
 	delete(e.toKL, gid)
 	e.mu.Unlock()
 	if gid != "" {
-		_ = e.d.Delete(&download.TaskFilter{IDs: []string{gid}}, true)
+		_ = e.d.Delete(&download.TaskFilter{IDs: []string{gid}}, ours)
 	}
 	return false
 }
@@ -373,7 +392,7 @@ func (e *Engine) fill(ctx context.Context, taskID string, m *mend) error {
 	var last error
 	for try := range mendTries {
 		if try > 0 {
-			url, err := e.nextURL(ctx, m)
+			url, headers, err := e.nextURL(ctx, m)
 			if ctx.Err() != nil {
 				return ctx.Err()
 			}
@@ -382,12 +401,17 @@ func (e *Engine) fill(ctx context.Context, taskID string, m *mend) error {
 				continue
 			}
 			e.mu.Lock()
-			m.url = url
+			m.url, m.job.Headers = url, headers
 			e.mu.Unlock()
 		}
 		last = e.fetchGaps(ctx, client, f, taskID, m)
 		if last == nil || ctx.Err() != nil {
 			return ctx.Err()
+		}
+		// No other link sends a file other than the one this began with.
+		var other otherFile
+		if errors.As(last, &other) {
+			return last
 		}
 	}
 	return last
@@ -407,21 +431,26 @@ func (e *Engine) fetchGaps(ctx context.Context, client *http.Client, f *os.File,
 	return nil
 }
 
-// nextURL is a fresh link from the job's backend, or the same URL again after
-// a moment when the backend has none to give: a 403 that meant too many
-// connections is gone once the others have finished.
-func (e *Engine) nextURL(ctx context.Context, m *mend) (string, error) {
-	if m.job.Relink != nil {
-		return m.job.Relink(ctx)
+// nextURL is a fresh link from the job's backend with the headers it goes
+// with, or the same URL again after a moment when the backend has none to
+// give: a 403 that meant too many connections is gone once the others have
+// finished.
+func (e *Engine) nextURL(ctx context.Context, m *mend) (string, map[string]string, error) {
+	switch {
+	case m.job.RelinkHeaders != nil:
+		return m.job.RelinkHeaders(ctx)
+	case m.job.Relink != nil:
+		url, err := m.job.Relink(ctx)
+		return url, m.job.Headers, err
 	}
 	select {
 	case <-ctx.Done():
-		return "", ctx.Err()
+		return "", nil, ctx.Err()
 	case <-time.After(mendWait):
 	}
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	return m.url, nil
+	return m.url, m.job.Headers, nil
 }
 
 // fetch asks url for one gap and writes what arrives into f, taking the bytes
@@ -451,11 +480,13 @@ func (e *Engine) fetch(ctx context.Context, client *http.Client, f *os.File, url
 			return fmt.Errorf("the server answered with a different part of the file (%s)", resp.Header.Get("Content-Range"))
 		}
 		if total >= 0 && total != m.size {
-			return fmt.Errorf("the file on the server is %s, not the %s this download began with", mb(total), mb(m.size))
+			return otherFile(fmt.Sprintf("the file on the server is %s, not the %s this download began with", bytesize.Text(total), bytesize.Text(m.size)))
 		}
 	case resp.StatusCode == http.StatusOK && g.from == 0:
+		// An expired link can answer with a page of its own, so another
+		// length here does not settle that the file changed.
 		if resp.ContentLength >= 0 && resp.ContentLength != m.size {
-			return fmt.Errorf("the file on the server is %s, not the %s this download began with", mb(resp.ContentLength), mb(m.size))
+			return fmt.Errorf("the server answered with %s, not the %s this download began with", bytesize.Text(resp.ContentLength), bytesize.Text(m.size))
 		}
 	case resp.StatusCode == http.StatusOK:
 		return errors.New("the server can only send the whole file")
@@ -464,9 +495,9 @@ func (e *Engine) fetch(ctx context.Context, client *http.Client, f *os.File, url
 	}
 	// Another link may come from another server with its own dates, so only
 	// the URL the transfer was resolved from is held to its date.
-	if url == m.job.URL && !m.modified.IsZero() {
+	if url == m.origin && !m.modified.IsZero() {
 		if lm, err := http.ParseTime(resp.Header.Get("Last-Modified")); err == nil && !lm.Equal(m.modified) {
-			return errors.New("the file on the server has changed since this download began")
+			return otherFile("the file on the server has changed since this download began")
 		}
 	}
 
@@ -503,7 +534,7 @@ func (e *Engine) fetch(ctx context.Context, client *http.Client, f *os.File, url
 		}
 	}
 	if off <= g.to {
-		return fmt.Errorf("the server's answer ended %s early", mb(g.to-off+1))
+		return fmt.Errorf("the server's answer ended %s early", bytesize.Text(g.to-off+1))
 	}
 	return nil
 }
@@ -597,26 +628,37 @@ func (e *Engine) userAgent() string {
 }
 
 // pauseMend stops a mend under way and reports whether taskID had one. What
-// was fetched stays, and resumeMend carries on from there.
+// was fetched stays, and resumeMend carries on from there; the record a
+// restart carries on from is written as for a failed mend. A failed mend is
+// not under way: it waits for the task's next start, which a pause reaches
+// through markStart while takeUpMend checks the new link.
 func (e *Engine) pauseMend(taskID string) bool {
 	e.mu.Lock()
-	defer e.mu.Unlock()
 	m := e.mends[taskID]
-	if m == nil {
+	if m == nil || m.failed {
+		e.mu.Unlock()
 		return false
 	}
 	if m.cancel != nil {
 		m.cancel()
 		m.cancel = nil
 	}
+	e.mu.Unlock()
+	e.keepMend(taskID)
 	return true
 }
 
 // resumeMend starts a paused mend again, once its last run has wound down, and
-// reports whether taskID had one.
+// reports whether taskID had one. A failed mend is left to the task's start,
+// as in pauseMend, so a Pause and a Resume while it checks the new link start
+// a single run.
 func (e *Engine) resumeMend(taskID string) bool {
 	e.mu.Lock()
 	m := e.mends[taskID]
+	if m != nil && m.failed {
+		e.mu.Unlock()
+		return false
+	}
 	if m == nil || m.cancel != nil {
 		e.mu.Unlock()
 		return m != nil
@@ -645,9 +687,4 @@ func (e *Engine) dropMend(taskID string) {
 	if m != nil {
 		<-m.ended
 	}
-}
-
-// mb is n in megabytes for a sentence.
-func mb(n int64) string {
-	return fmt.Sprintf("%.1f MB", float64(n)/1e6)
 }

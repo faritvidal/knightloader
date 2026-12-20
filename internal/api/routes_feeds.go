@@ -15,6 +15,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -112,9 +113,12 @@ func registerFeeds(reg *Registry, a *app.App) {
 			_, member := memberOf(r)
 			if member && strings.Contains(sub.URL, "…") {
 				// The masked address a member reads stands for the stored one.
-				if real, ok := unmasked(sub.URL, a.Settings.Get().Feeds); ok {
-					sub.URL = real
+				real, ok := unmasked(sub.URL, a.Settings.Get().Feeds, -1)
+				if !ok {
+					http.Error(w, "the address holds a hidden part (…) that names no single subscription; type the whole address", http.StatusBadRequest)
+					return
 				}
+				sub.URL = real
 			}
 			if err := sub.Validate(); err != nil {
 				// A 400, unlike a failed fetch: the row itself is wrong.
@@ -132,6 +136,15 @@ func registerFeeds(reg *Registry, a *app.App) {
 				}
 				writeJSON(w, failed)
 				return
+			}
+			if member {
+				// An indexer or a private tracker puts the same key in every
+				// entry's link as in the feed's address.
+				p.Title = core.RedactText(p.Title)
+				for i := range p.Entries {
+					p.Entries[i].Title = core.RedactText(p.Entries[i].Title)
+					p.Entries[i].Link = core.MaskURL(p.Entries[i].Link)
+				}
 			}
 			writeJSON(w, feedTest{Preview: p})
 		})
@@ -185,10 +198,10 @@ func registerFeeds(reg *Registry, a *app.App) {
 					if !strings.Contains(rows[i].URL, "…") {
 						continue
 					}
-					real, found := unmasked(strings.TrimSpace(rows[i].URL), stored)
+					real, found := unmasked(strings.TrimSpace(rows[i].URL), stored, i)
 					if !found {
 						writeJSONStatus(w, http.StatusBadRequest, map[string]any{
-							"error": fmt.Sprintf("feed row %d still holds a hidden part (…) of an address no subscription has; "+
+							"error": fmt.Sprintf("feed row %d still holds a hidden part (…) that names no single subscription; "+
 								"type the whole address", i+1),
 							"field": fmt.Sprintf("feeds.%d", i),
 						})
@@ -211,32 +224,117 @@ func registerFeeds(reg *Registry, a *app.App) {
 					}
 				}
 			}
-			raw, err := json.Marshal(rows)
-			if err != nil {
-				http.Error(w, err.Error(), http.StatusBadRequest)
-				return
+			if applied, ok := saveFeeds(w, a, rows); ok {
+				writeJSON(w, subscriptionsFor(r, applied))
 			}
-			patch := map[string]json.RawMessage{"feeds": raw}
-			preview, err := settings.ApplyPatch(a.Settings.Get(), patch)
-			if err != nil {
-				http.Error(w, err.Error(), http.StatusBadRequest)
-				return
+		})
+
+	reg.Add(http.MethodGet, "/api/feeds/opml",
+		"the feed subscriptions as an OPML file, with how many went in and how many were left out for having no feed address; a member gets no feed whose address holds a credential, and the count of those",
+		func(w http.ResponseWriter, r *http.Request) {
+			subs := a.Settings.Get().Feeds
+			hidden := 0
+			if _, member := memberOf(r); member {
+				// A masked address in the file would be a feed nobody can read.
+				open := make([]feed.Subscription, 0, len(subs))
+				for _, s := range subs {
+					if u, ok := feed.FeedAddress(s); ok && core.MaskURL(u) != u {
+						hidden++
+						continue
+					}
+					open = append(open, s)
+				}
+				subs = open
 			}
-			if err := settings.CheckFolders(a.DataDir, preview, patched(patch)); err != nil {
-				writeValidationError(w, err)
-				return
-			}
-			if err := validateRows(a.DataDir, preview, patched(patch)); err != nil {
-				writeValidationError(w, err)
-				return
-			}
-			applied, err := a.PatchSettings(patch)
-			if err != nil {
+			outlines, leftOut := feed.Export(subs)
+			var doc strings.Builder
+			if err := feed.WriteOPML(&doc, "KnightLoader subscriptions", time.Now(), outlines); err != nil {
 				http.Error(w, err.Error(), http.StatusInternalServerError)
 				return
 			}
-			writeJSON(w, subscriptionsFor(r, applied.Feeds))
+			writeJSON(w, opmlExport{OPML: doc.String(), Exported: len(outlines), LeftOut: leftOut, Hidden: hidden})
 		})
+
+	reg.Add(http.MethodPost, "/api/feeds/opml",
+		"add the feeds of an OPML file as subscriptions, folders read flat, skipping those already subscribed and those without an http or https address; answers the counts and the rows as stored",
+		func(w http.ResponseWriter, r *http.Request) {
+			var body struct {
+				OPML string `json:"opml"`
+			}
+			if !decodeJSON(w, r, &body) {
+				return
+			}
+			outlines, err := feed.ReadOPML(strings.NewReader(body.OPML))
+			if err != nil {
+				writeJSONStatus(w, http.StatusBadRequest, map[string]string{"error": err.Error(), "code": "opmlInvalid"})
+				return
+			}
+			if len(outlines) == 0 {
+				writeJSONStatus(w, http.StatusBadRequest, map[string]string{"error": "the file names no feed", "code": "opmlEmpty"})
+				return
+			}
+			stored := a.Settings.Get().Feeds
+			added, skipped := feed.Import(stored, outlines)
+			if len(added) > 0 {
+				// The runner seeds each new row on its first poll like any other
+				// new subscription, so an import fetches no back catalogue.
+				applied, ok := saveFeeds(w, a, append(slices.Clone(stored), added...))
+				if !ok {
+					return
+				}
+				stored = applied
+			}
+			writeJSON(w, opmlImport{Added: len(added), Skipped: skipped, Subscriptions: subscriptionsFor(r, stored)})
+		})
+}
+
+// opmlExport is the answer of GET /api/feeds/opml.
+type opmlExport struct {
+	OPML     string `json:"opml"`
+	Exported int    `json:"exported"`
+	// LeftOut have no feed address of their own: a Mediathek search, or a
+	// channel on a site other than YouTube.
+	LeftOut int `json:"leftOut"`
+	// Hidden are feeds a member was not given, since their address holds a
+	// credential.
+	Hidden int `json:"hidden"`
+}
+
+// opmlImport is the answer of POST /api/feeds/opml.
+type opmlImport struct {
+	Added int `json:"added"`
+	feed.Skipped
+	Subscriptions []feed.Subscription `json:"subscriptions"`
+}
+
+// saveFeeds checks rows like a settings save of feeds and stores them. On a
+// refusal it writes the answer and reports false.
+func saveFeeds(w http.ResponseWriter, a *app.App, rows []feed.Subscription) ([]feed.Subscription, bool) {
+	raw, err := json.Marshal(rows)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return nil, false
+	}
+	patch := map[string]json.RawMessage{"feeds": raw}
+	preview, err := settings.ApplyPatch(a.Settings.Get(), patch)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return nil, false
+	}
+	if err := settings.CheckFolders(a.DataDir, preview, patched(patch)); err != nil {
+		writeValidationError(w, err)
+		return nil, false
+	}
+	if err := validateRows(a.DataDir, preview, patched(patch)); err != nil {
+		writeValidationError(w, err)
+		return nil, false
+	}
+	applied, err := a.PatchSettings(patch)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return nil, false
+	}
+	return applied.Feeds, true
 }
 
 // subscriptionsFor is the subscription rows as caller r may read them: whole
@@ -253,12 +351,23 @@ func subscriptionsFor(r *http.Request, subs []feed.Subscription) []feed.Subscrip
 	return out
 }
 
-// unmasked finds the stored address a member's masked one stands for.
-func unmasked(masked string, stored []feed.Subscription) (string, bool) {
-	for _, s := range stored {
-		if core.MaskURL(s.URL) == masked {
-			return s.URL, true
-		}
+// unmasked finds the stored address a member's masked one stands for: the
+// row at position at when its mask matches, otherwise the one row whose mask
+// does. Feeds that differ only in their credentials mask alike, and a guess
+// between them would save one over the other.
+func unmasked(masked string, stored []feed.Subscription, at int) (string, bool) {
+	if at >= 0 && at < len(stored) && core.MaskURL(stored[at].URL) == masked {
+		return stored[at].URL, true
 	}
-	return "", false
+	found := ""
+	for _, s := range stored {
+		if core.MaskURL(s.URL) != masked {
+			continue
+		}
+		if found != "" && found != s.URL {
+			return "", false
+		}
+		found = s.URL
+	}
+	return found, found != ""
 }

@@ -5,11 +5,13 @@ package api
 // tasks are in routes_bulk.go.
 
 import (
+	"encoding/json"
 	"errors"
 	"net/http"
 	"strings"
 
 	"github.com/junkerderprovinz/knightloader/internal/app"
+	"github.com/junkerderprovinz/knightloader/internal/confirm"
 	"github.com/junkerderprovinz/knightloader/internal/core"
 	"github.com/junkerderprovinz/knightloader/internal/engine"
 )
@@ -25,12 +27,35 @@ func registerTasks(reg *Registry, a *app.App) {
 		})
 	reg.Add(http.MethodGet, "/api/tasks/watch", "what a background watch compares between two looks: each task's state without its progress, or only the tag when ?tag= names the list as it still is",
 		serveTaskWatch(a.Tasks))
-	reg.Add(http.MethodPost, "/api/tasks/start", "move collected tasks into the download queue (no ids = all collected)",
+	reg.Add(http.MethodPost, "/api/tasks/start", "move collected tasks into the download queue (no ids = all collected); offline and dupes answer for the offline links and the links already in the list among them (ask, include, exclude or exclude-and-remove, none follows the setting), and remember keeps each include or exclude as its setting",
 		func(w http.ResponseWriter, r *http.Request) {
 			var body struct {
-				Ids []string `json:"ids"`
+				Ids      []string `json:"ids"`
+				Offline  string   `json:"offline"`
+				Dupes    string   `json:"dupes"`
+				Remember bool     `json:"remember"`
 			}
-			_ = decodeBody(r, &body) // empty/absent = start all collected
+			if !decodeOptional(w, r, &body) { // no body starts every collected link
+				return
+			}
+			answer := confirm.Config{OnOffline: confirm.Policy(body.Offline), OnDupes: confirm.Policy(body.Dupes)}
+			for _, p := range []confirm.Policy{answer.OnOffline, answer.OnDupes} {
+				if p != "" && !p.Valid() {
+					http.Error(w, "offline and dupes are each one of ask, include, exclude and exclude-and-remove", http.StatusBadRequest)
+					return
+				}
+			}
+			if body.Remember {
+				patch, err := rememberedAnswers(answer)
+				if err != nil {
+					http.Error(w, err.Error(), http.StatusBadRequest)
+					return
+				}
+				if _, err := a.PatchSettings(patch); err != nil {
+					http.Error(w, err.Error(), http.StatusInternalServerError)
+					return
+				}
+			}
 			// Answers with what it did, because "nothing started" has three
 			// causes: a halted queue, a link filter holding the named tasks,
 			// or ids matching nothing.
@@ -38,7 +63,7 @@ func registerTasks(reg *Registry, a *app.App) {
 			// ByHand, because this route is the button and the only entry that
 			// releases a halt somebody set themselves. The automatic callers
 			// go through StartTasks and leave the switch where it was.
-			writeJSON(w, a.StartTasksByHand(body.Ids))
+			writeJSON(w, a.StartTasksByHand(body.Ids, answer))
 		})
 	reg.Add(http.MethodPost, "/api/tasks/package", "move tasks into a package (an empty name ungroups them)",
 		func(w http.ResponseWriter, r *http.Request) {
@@ -75,13 +100,15 @@ func registerTasks(reg *Registry, a *app.App) {
 	// to re-prove that twenty-one links are still dead. The values are
 	// core.Reason's, the empty string included, so the unclassified failures
 	// stay reachable as a group.
-	reg.Add(http.MethodPost, "/api/tasks/restart", "re-run finished or failed tasks from scratch (no ids = all errored); reasons narrows it to those causes",
+	reg.Add(http.MethodPost, "/api/tasks/restart", "re-run tasks from scratch, whatever their state (no ids = all errored); reasons narrows it to those causes",
 		func(w http.ResponseWriter, r *http.Request) {
 			var body struct {
 				Ids     []string      `json:"ids"`
 				Reasons []core.Reason `json:"reasons"`
 			}
-			_ = decodeBody(r, &body) // empty/absent = restart all errored
+			if !decodeOptional(w, r, &body) { // no body restarts every failed task
+				return
+			}
 			if left := a.RestartTasksIn(body.Ids, body.Reasons); len(left) > 0 {
 				names := strings.Join(left, ", ")
 				writeRefusal(w, http.StatusConflict, "nzbGone",
@@ -95,7 +122,9 @@ func registerTasks(reg *Registry, a *app.App) {
 			var body struct {
 				Ids []string `json:"ids"`
 			}
-			_ = decodeBody(r, &body)    // empty/absent = recheck all collected
+			if !decodeOptional(w, r, &body) { // no body rechecks the whole collector
+				return
+			}
 			go a.RecheckTasks(body.Ids) // probing hosts can take a while
 			w.WriteHeader(http.StatusAccepted)
 		})
@@ -188,6 +217,27 @@ func registerTasks(reg *Registry, a *app.App) {
 			a.Resume(r.PathValue("id"))
 			w.WriteHeader(http.StatusNoContent)
 		})
+	reg.Add(http.MethodPost, "/api/tasks/{id}/conflict", "answer a download waiting on a file of its name already in its folder: keep the existing file, the new download, or both",
+		func(w http.ResponseWriter, r *http.Request) {
+			var body struct {
+				Keep string `json:"keep"`
+			}
+			if !decodeJSON(w, r, &body) {
+				return
+			}
+			if err := a.ResolveConflict(r.PathValue("id"), body.Keep); err != nil {
+				status := http.StatusInternalServerError
+				switch {
+				case errors.Is(err, app.ErrUnknownAnswer):
+					status = http.StatusBadRequest
+				case errors.Is(err, app.ErrNoConflict), errors.Is(err, app.ErrConflictChanged):
+					status = http.StatusConflict
+				}
+				http.Error(w, err.Error(), status)
+				return
+			}
+			w.WriteHeader(http.StatusNoContent)
+		})
 	reg.Add(http.MethodGet, "/api/tasks/{id}/torrent-files", "the files of one torrent task, which of them it fetches and how many bytes of each are here; empty for a magnet whose file list has not arrived",
 		func(w http.ResponseWriter, r *http.Request) {
 			files, err := a.TorrentFiles(r.PathValue("id"))
@@ -258,4 +308,24 @@ func writeTaskRefusal(w http.ResponseWriter, err error) {
 		return
 	}
 	http.Error(w, err.Error(), http.StatusBadRequest)
+}
+
+// rememberedAnswers is the settings patch that keeps a start's answers. Only
+// the two answers the question offers can be kept, and neither deletes
+// anything, so a token that may start links may keep them.
+func rememberedAnswers(answer confirm.Config) (map[string]json.RawMessage, error) {
+	patch := map[string]json.RawMessage{}
+	for key, p := range map[string]confirm.Policy{"offlineOnStart": answer.OnOffline, "dupesOnStart": answer.OnDupes} {
+		switch p {
+		case "":
+		case confirm.Include, confirm.Exclude:
+			patch[key], _ = json.Marshal(p)
+		default:
+			return nil, errors.New("only include or exclude can be remembered")
+		}
+	}
+	if len(patch) == 0 {
+		return nil, errors.New("remember needs an answer to keep")
+	}
+	return patch, nil
 }

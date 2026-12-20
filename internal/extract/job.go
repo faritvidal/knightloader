@@ -161,6 +161,15 @@ func copyWatched(f *os.File, r io.Reader) (int64, error) {
 	return io.Copy(f, r)
 }
 
+// pipeWatched is copyWatched for a file that is not yet under its own name:
+// the bytes are counted, and the file is recorded once it has its name.
+func pipeWatched(f *os.File, r io.Reader) (int64, error) {
+	if s := bound.Load(); s != nil {
+		return s.pipe(f, r)
+	}
+	return io.Copy(f, r)
+}
+
 // noteWatched records a file an external program wrote for the job, as
 // copyWatched does for the files the readers write.
 func noteWatched(path string) {
@@ -169,8 +178,9 @@ func noteWatched(path string) {
 	}
 }
 
-// replacedWatched records that a reader is about to write over a file that is
-// already there, which the job then does not count among what it created.
+// replacedWatched records that a reader is about to put a file in the place of
+// one that is already there, which the job then does not count among what it
+// created and never removes.
 func replacedWatched(path string) {
 	if s := bound.Load(); s != nil {
 		s.mu.Lock()
@@ -340,11 +350,20 @@ func (s *sink) run(ctx context.Context, req Request) (*Outcome, error) {
 		}
 		s.open(cur.path, cur.depth)
 		mark := s.recorded()
+		attempt := s.checkpoint()
 
 		res, err := extractInto(cur.path, o.into(dest), o.Passwords)
 		if err != nil {
 			if cur.depth == 0 {
 				return nil, err
+			}
+			// Source trees ship broken archives as test data for their own
+			// decompressors. The release around them opened fine, so they stay
+			// files rather than failing it.
+			if errors.Is(err, ErrDamaged) {
+				s.rewind(attempt)
+				out.Nested--
+				continue
 			}
 			// Named at depth, because the job is no longer about the file the
 			// user pointed at: "no password fits" on its own sends them back to
@@ -651,9 +670,12 @@ func (s *sink) rewind(c checkpoint) {
 		s.written = s.written[:c.written]
 	}
 	s.files, s.bytes = c.files, c.bytes
+	kept := s.replacedSet()
 	s.mu.Unlock()
 	for _, f := range gone {
-		_ = os.Remove(f)
+		if !kept[f] {
+			_ = os.Remove(f)
+		}
 	}
 }
 
@@ -731,15 +753,26 @@ func (s *sink) emit(force bool) {
 	s.report(p)
 }
 
+// replacedSet is s.replaced as a set. The caller holds s.mu.
+func (s *sink) replacedSet() map[string]bool {
+	set := make(map[string]bool, len(s.replaced))
+	for _, f := range s.replaced {
+		set[f] = true
+	}
+	return set
+}
+
 // undo removes what this job wrote and nothing else: the folders it created,
 // and the individual files it put into folders that were already there. A
 // folder that existed before the job started is never removed whole, because
 // the payload of a single compressed stream lands next to the archive, which in
-// a download folder means next to everything else the user owns.
+// a download folder means next to everything else the user owns. A file the
+// job replaced stays, since what it held before is gone either way.
 func (s *sink) undo() {
 	s.mu.Lock()
 	dirs := append([]string(nil), s.owned...)
 	files := append([]string(nil), s.written...)
+	kept := s.replacedSet()
 	s.mu.Unlock()
 	// Folders first: the files inside them go with them, and the per-file pass
 	// then has nothing left to do for the common case.
@@ -747,7 +780,9 @@ func (s *sink) undo() {
 		_ = os.RemoveAll(d)
 	}
 	for _, f := range files {
-		_ = os.Remove(f)
+		if !kept[f] {
+			_ = os.Remove(f)
+		}
 	}
 }
 

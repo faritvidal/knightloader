@@ -1,5 +1,6 @@
 import { DiskVolumeRow } from '../../../components/DiskSpaceTile';
 import { Card, NumberInput, SectionTitle } from '../../../components/ui';
+import { fromGB, inGB } from '../../../lib/format';
 import { useT } from '../../../lib/i18n';
 import { downloadsVolume, spaceHint, useDiskSpace } from '../../../lib/useDiskSpace';
 import { useDraft } from '../context';
@@ -10,16 +11,11 @@ import { SettingRow } from '../controls';
 // where the platform cannot report free space, since the settings travel with
 // the instance.
 
-// GB in the boxes, bytes on the wire, decimal like every byte count in the app.
-const GB = 1e9;
+// GB in the boxes, bytes on the wire. inGB rounds for display only, so opening
+// the page does not rewrite the draft.
 
-// Rounded for display only, so opening the page does not rewrite the draft.
-const toGB = (b: number) => Math.round((b / GB) * 100) / 100;
-// clampDiskBytes reads a negative as 0, so none is sent.
-const fromGB = (v: number) => Math.max(0, Math.round(v * GB));
-
-// The server's maxDiskBytes, a petabyte, in GB.
-const MAX_GB = 1e6;
+// The server's maxDiskBytes, a pebibyte, in GB.
+const MAX_GB = 1024 ** 2;
 
 // Half a GB, also the reserve's shipped value.
 const STEP_GB = 0.5;
@@ -30,7 +26,7 @@ export function DiskSpaceCard({ hue }: { hue: number }) {
 
   // sanitizeDiskSpace raises the start floor to the stop floor, or the watcher
   // and the dispatcher would stop and restart a transfer every fifteen seconds.
-  const lowFloorGB = toGB(cfg.diskCriticalSpace);
+  const lowFloorGB = inGB(cfg.diskCriticalSpace);
 
   // Only the download folder; the Overview tile shows the others.
   const report = useDiskSpace();
@@ -55,7 +51,8 @@ export function DiskSpaceCard({ hue }: { hue: number }) {
         hint={t('settings.downloads.diskReserveHint')}
       >
         <NumberInput
-          value={toGB(cfg.diskReserve)}
+          value={inGB(cfg.diskReserve)}
+          unit="GB"
           min={0}
           max={MAX_GB}
           step={STEP_GB}
@@ -72,7 +69,8 @@ export function DiskSpaceCard({ hue }: { hue: number }) {
           hint={t('settings.downloads.diskLowSpaceHint')}
         >
           <NumberInput
-            value={toGB(cfg.diskLowSpace)}
+            value={inGB(cfg.diskLowSpace)}
+            unit="GB"
             min={lowFloorGB}
             max={MAX_GB}
             step={STEP_GB}
@@ -88,7 +86,8 @@ export function DiskSpaceCard({ hue }: { hue: number }) {
           hint={t('settings.downloads.diskCriticalSpaceHint')}
         >
           <NumberInput
-            value={toGB(cfg.diskCriticalSpace)}
+            value={inGB(cfg.diskCriticalSpace)}
+            unit="GB"
             min={0}
             max={MAX_GB}
             step={STEP_GB}

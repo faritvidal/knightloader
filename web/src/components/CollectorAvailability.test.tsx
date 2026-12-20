@@ -63,10 +63,20 @@ it('calls a link the source reports as gone Offline beside its name, on one line
   expect(host.textContent).not.toContain(en['failure.gone.line']);
 });
 
-it('keeps the sentence under a gone download in the download list, under the same Offline tag', () => {
+it('leaves a gone download in the download list with its name alone', () => {
   render(COLUMN_BY_ID.get('name')?.render(gone({ status: 'error' }), ctxFor('downloads')));
-  expect(host.textContent).toContain(en['task.offline']);
-  expect(host.textContent).toContain(en['failure.gone.line']);
+  expect(host.textContent).toBe('clip.mkv');
+});
+
+it('says Offline in the status column of a gone download, with no retry count beside it', () => {
+  const spent = gone({ status: 'error', retries: 3, maxTries: 3 });
+  render(COLUMN_BY_ID.get('status')?.render(spent, ctxFor('downloads')));
+  expect(host.textContent).toBe(en['task.offline']);
+});
+
+it('keeps the word for any other failure in the status column', () => {
+  render(COLUMN_BY_ID.get('status')?.render(link('online', { status: 'error', reason: 'auth' }), ctxFor('downloads')));
+  expect(host.textContent).toContain(en['status.error']);
 });
 
 it('names the collector dot by its verdict alone', () => {

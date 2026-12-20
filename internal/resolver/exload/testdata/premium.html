@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Download {{.Name}}</title>
+</head>
+<body>
+		<a href="https://ex-load.com/login/" class="btn btn-outline-soft btn-sm">Login</a>
+<div class="container">
+    <div class="block p-4 p-md-5 reveal">
+        <div class="d-flex flex-column flex-sm-row gap-3 align-items-start">
+          <div>
+            <h1 class="fw-display fw-bold fs-3 mb-1">{{.Name}}</h1>
+            <div class="d-flex gap-2 align-items-center flex-wrap">
+              <span class="small-mono text-secondary">{{.Size}}</span>
+              <span class="badge badge-soft-amber rounded-pill px-2"><i class="bi bi-star-fill me-1"></i>Premium Only</span>
+            </div>
+          </div>
+        </div>
+        <div id="premium-msg" class="mt-4 mb-4 p-3 rounded-3 d-flex align-items-center gap-3">
+          <i class="bi bi-lock-fill" style="font-size:1.5rem; color:var(--amber);"></i>
+          <div class="fw-semibold">This file is available for <span style="color:var(--amber);">Premium Users only</span>.</div>
+        </div>
+        <div id="become-premium-btn" class="text-center">
+          <a href="https://ex-load.com/premium/" class="btn btn-grad px-4 py-3">Become a Premium User now</a>
+        </div>
+    </div>
+</div>
+</body>
+</html>

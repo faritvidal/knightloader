@@ -35,13 +35,36 @@ Paste a link into the address field. KnightLoader works out what it is:
   without a mark go to the topic, or to the title when the search names a
   topic as well. A search in the description has no field here and is left
   out.
-- Anything else is fetched once as a feed. When it is no feed but yt-dlp can
-  list it, it becomes a channel subscription.
+- A web page, such as the front page of a blog or a podcast, is searched for
+  the feeds it names. With one, that feed is taken. With several, you pick
+  the one to follow, so a site's posts and its comments stay apart. A
+  YouTube page never gets this far, since it is read as a channel or a
+  playlist first.
+- Anything else is fetched once as a feed. When it is no feed, or a web page
+  that names none, but yt-dlp can list it, it becomes a channel
+  subscription.
 
 **Test** fetches the subscription once and shows its first ten entries, with
 their length where it is known, and for each one it would skip, why: **No
 title match**, **Excluded**, **Too short**, **Too long** or **Downloaded
 before**. A test adds nothing and marks nothing as seen.
+
+## Importing and exporting
+
+Feed readers and podcast apps trade their subscriptions as OPML files.
+**Import** in the Subscriptions card, or under **Feed list (OPML)** in the
+phone app, adds every feed of such a file, folders or not. A feed you
+already follow is skipped, and so is a YouTube feed whose channel you follow
+with its older videos. KnightLoader then says how many feeds it added and how
+many it skipped. Each new feed starts like any other new subscription: its
+first check marks what is there as seen, so an import fetches no back
+catalogues.
+
+**Export** saves your feeds as an OPML file. A YouTube channel or playlist
+goes in as its feed. A Mediathek search and a channel on another site have no
+feed address and stay out, and KnightLoader says how many. The phone app
+only sees a private feed's address with its key hidden, so it leaves such
+feeds out and counts them. Export those from the web interface.
 
 ## The first check
 

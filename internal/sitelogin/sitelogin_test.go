@@ -40,7 +40,7 @@ func TestEverySiteOnOfferHasWhatThePageAndTheExtensionNeed(t *testing.T) {
 			t.Errorf("%s draws its logo for %s, which is none of its domains %v", s.ID, s.Host, s.Domains)
 		}
 	}
-	want := "facebook,instagram,patreon,reddit,tiktok,twitch,vimeo,x,youtube"
+	want := "patreon,twitch,vimeo,youtube"
 	if strings.Join(ids, ",") != want {
 		t.Errorf("sites = %v, want %s", ids, want)
 	}
@@ -50,15 +50,10 @@ func TestEverySiteOnOfferHasWhatThePageAndTheExtensionNeed(t *testing.T) {
 // for the site checks them.
 func TestEachSiteKnowsTheCookiesItsSignInIsKeptIn(t *testing.T) {
 	for id, want := range map[string]string{
-		"facebook":  "c_user,xs",
-		"instagram": "sessionid",
-		"patreon":   "session_id",
-		"reddit":    "reddit_session",
-		"tiktok":    "sessionid,sessionid_ss,sid_tt",
-		"twitch":    "auth-token",
-		"vimeo":     "vimeo",
-		"x":         "auth_token",
-		"youtube":   "SID,__Secure-1PSID,__Secure-3PSID,LOGIN_INFO",
+		"patreon": "session_id",
+		"twitch":  "auth-token",
+		"vimeo":   "vimeo",
+		"youtube": "SID,__Secure-1PSID,__Secure-3PSID,LOGIN_INFO",
 	} {
 		site, ok := Lookup(id)
 		if !ok {
@@ -86,30 +81,18 @@ func TestTheSiteListingNamesTheHostsItsLinksComeFrom(t *testing.T) {
 
 func TestALinkFindsTheSiteOfItsHostOrAParentDomain(t *testing.T) {
 	for link, want := range map[string]string{
-		"https://www.patreon.com/posts/a-post-123":              "patreon",
-		"https://patreon.com/c/someone":                         "patreon",
-		"https://music.youtube.com/watch?v=x":                   "youtube",
-		"https://youtu.be/abc":                                  "youtube",
-		"https://www.instagram.com/reel/abc/":                   "instagram",
-		"https://instagr.am/p/abc/":                             "instagram",
-		"https://x.com/someone/status/1":                        "x",
-		"https://mobile.twitter.com/someone/status/1":           "x",
-		"https://www.facebook.com/watch/?v=1":                   "facebook",
-		"https://m.facebook.com/reel/1":                         "facebook",
-		"https://fb.watch/abc/":                                 "facebook",
-		"https://player.vimeo.com/video/1":                      "vimeo",
-		"https://www.tiktok.com/@someone/video/1":               "tiktok",
-		"https://vm.tiktok.com/ZTR45GpSF/":                      "tiktok",
-		"https://www.tiktokv.com/share/video/1/":                "tiktok",
-		"https://clips.twitch.tv/SomeClip":                      "twitch",
-		"https://www.twitch.tv/videos/1":                        "twitch",
-		"https://old.reddit.com/r/videos/comments/abc/a_title/": "reddit",
-		"https://redd.it/abc":                                   "reddit",
-		"https://v.redd.it/abc":                                 "reddit",
-		"https://t.co/abc":                                      "",
-		"https://notpatreon.com/posts/1":                        "",
-		"https://example.com/":                                  "",
-		"not a link":                                            "",
+		"https://www.patreon.com/posts/a-post-123": "patreon",
+		"https://patreon.com/c/someone":            "patreon",
+		"https://music.youtube.com/watch?v=x":      "youtube",
+		"https://youtu.be/abc":                     "youtube",
+		"https://player.vimeo.com/video/1":         "vimeo",
+		"https://clips.twitch.tv/SomeClip":         "twitch",
+		"https://www.twitch.tv/videos/1":           "twitch",
+		"https://www.instagram.com/reel/abc/":      "",
+		"https://t.co/abc":                         "",
+		"https://notpatreon.com/posts/1":           "",
+		"https://example.com/":                     "",
+		"not a link":                               "",
 	} {
 		got := ""
 		if s, ok := ForURL(link); ok {
@@ -274,10 +257,10 @@ func TestOnlyPatreonsSessionAlwaysGoesAlong(t *testing.T) {
 
 // A site without an endpoint that names the account goes by its sign-in
 // cookies, as YouTube does.
-func TestOnlyPatreonTikTokAndVimeoAreAskedWhoIsSignedIn(t *testing.T) {
+func TestOnlyPatreonAndVimeoAreAskedWhoIsSignedIn(t *testing.T) {
 	for _, site := range Sites {
 		asked := site.checkURL != ""
-		want := site.ID == "patreon" || site.ID == "tiktok" || site.ID == "vimeo"
+		want := site.ID == "patreon" || site.ID == "vimeo"
 		if asked != want {
 			t.Errorf("%s asks who is signed in: %v, want %v", site.ID, asked, want)
 		}
@@ -300,16 +283,12 @@ func siteAt(t *testing.T, id string, status int, body string) Site {
 	return site
 }
 
-func TestTikTokAndVimeoSayWhoTheSessionBelongsTo(t *testing.T) {
+func TestVimeoSaysWhoTheSessionBelongsTo(t *testing.T) {
 	later := now.Add(30 * 24 * time.Hour)
 	for _, c := range []struct {
 		id, cookie, body string
 		want             Status
 	}{
-		{"tiktok", "sessionid", `{"data":{"user_id":7,"username":"jane.doe","screen_name":"Jane Doe"},"message":"success"}`, Status{State: SignedIn, Account: "Jane Doe"}},
-		{"tiktok", "sid_tt", `{"data":{"user_id":7,"username":"jane.doe","screen_name":""},"message":"success"}`, Status{State: SignedIn, Account: "jane.doe"}},
-		{"tiktok", "sessionid", `{"data":{"description":"session expired, please sign in again","error_code":13,"name":"session_expired"},"message":"error"}`, Status{State: Expired}},
-		{"tiktok", "sessionid", `{"data":{"error_code":7,"name":"something_else"},"message":"error"}`, Status{State: Unchecked}},
 		{"vimeo", "vimeo", `{"user":{"id":7,"name":"Jane Doe"},"jwt":"x","xsrft":"y"}`, Status{State: SignedIn, Account: "Jane Doe"}},
 		{"vimeo", "vimeo", `{"user":null,"jwt":"x","xsrft":"y"}`, Status{State: Expired}},
 		{"vimeo", "vimeo", `{"jwt":"x"}`, Status{State: Unchecked}},
@@ -325,7 +304,7 @@ func TestTikTokAndVimeoSayWhoTheSessionBelongsTo(t *testing.T) {
 
 // A challenge page in place of an answer says nothing of the session.
 func TestAPageInsteadOfAnAnswerLeavesTheSessionUnchecked(t *testing.T) {
-	for _, id := range []string{"tiktok", "vimeo"} {
+	for _, id := range []string{"patreon", "vimeo"} {
 		site := siteAt(t, id, http.StatusOK, "<html><body>checking your browser</body></html>")
 		got := Check(context.Background(), http.DefaultClient, site, jar(jarLine("."+site.Host, site.signIn[0], "S", now.Add(time.Hour))), now)
 		if got.State != Unchecked {
@@ -336,11 +315,7 @@ func TestAPageInsteadOfAnAnswerLeavesTheSessionUnchecked(t *testing.T) {
 
 func TestASiteWithoutACheckGoesByItsSignInCookies(t *testing.T) {
 	for _, c := range []struct{ id, domain, cookie string }{
-		{"instagram", ".instagram.com", "sessionid"},
-		{"x", ".x.com", "auth_token"},
-		{"facebook", ".facebook.com", "xs"},
 		{"twitch", ".twitch.tv", "auth-token"},
-		{"reddit", ".reddit.com", "reddit_session"},
 	} {
 		site, _ := Lookup(c.id)
 		ends := now.Add(90 * 24 * time.Hour)
@@ -351,20 +326,6 @@ func TestASiteWithoutACheckGoesByItsSignInCookies(t *testing.T) {
 		if got := Check(context.Background(), nil, site, jar(jarLine(c.domain, "csrftoken", "C", ends)), now); got.State != Expired {
 			t.Errorf("%s without its sign-in cookie = %+v, want expired", c.id, got)
 		}
-	}
-}
-
-// yt-dlp asks api.x.com, while an older sign-in may sit on twitter.com, so
-// the jar holds the cookies of both.
-func TestXReadsTheCookiesOfXAndTwitter(t *testing.T) {
-	site, _ := Lookup("x")
-	got := JarFromCookies(site, []BrowserCookie{
-		{Domain: ".x.com", Path: "/", Secure: true, Expires: 2e9, Name: "auth_token", Value: "ON-X"},
-		{Domain: ".twitter.com", Path: "/", Secure: true, Expires: 2e9, Name: "auth_token", Value: "ON-TWITTER"},
-		{Domain: ".t.co", Path: "/", Expires: 2e9, Name: "muc", Value: "NOT-X"},
-	}, now)
-	if !strings.Contains(got, "ON-X") || !strings.Contains(got, "ON-TWITTER") || strings.Contains(got, "NOT-X") {
-		t.Errorf("the X jar is:\n%s", got)
 	}
 }
 

@@ -3,7 +3,7 @@
 import type { LabelMode } from './labelModes';
 import type { EventProgramRow } from './eventprograms';
 import type { Channel } from './eventtargets';
-import type { Shape } from './appearance';
+import type { GlyphStyle, Layout, Light, Shape, ToneStrength } from './appearance';
 import type { Theme } from './theme';
 import { socketURL, withBase } from './basePath';
 import { type LiveStream, type StreamHandlers, openDesktopStream } from './desktop';
@@ -175,7 +175,10 @@ export interface Task {
    * server updates whenever an account or the settings change. Callers fall
    * back for values a newer server may add.
    */
-  waiting?: 'slot' | 'host' | 'forced' | 'disabled' | 'spare' | 'captcha' | 'account' | 'quota' | 'halted' | 'disk' | 'volumeCap' | 'module' | 'premium' | 'ffmpeg';
+  waiting?: 'slot' | 'host' | 'forced' | 'disabled' | 'spare' | 'captcha' | 'account' | 'quota' | 'halted' | 'disk' | 'volumeCap' | 'module' | 'premium' | 'ffmpeg' | 'connection' | 'conflict';
+  /** The file already in the folder under this download's name, while it waits
+   *  on that ('conflict') for somebody to say which one stays. */
+  conflict?: FileConflict;
   /**
    * When the bytes stopped, so the age of a stall is computed on every render.
    * Not persisted: it describes a connection this process holds open.
@@ -560,10 +563,11 @@ export interface Settings {
   /** Whether a confirmed batch starts right away (the default) or waits in the queue. */
   autoStart: boolean;
   /** confirm.Policy ("include"|"exclude"|"exclude-and-remove"|"ask") for a
-   *  link that duplicates one already in the list. */
-  onDupes: string;
-  /** Same shape as onDupes, for a link already known offline at confirm time. */
-  onOffline: string;
+   *  link that duplicates one already in the list when it is started, by hand
+   *  or by itself. "ask" asks whoever pressed Start. */
+  dupesOnStart: string;
+  /** Same shape as dupesOnStart, for a link already known offline. */
+  offlineOnStart: string;
   /** Places a newly confirmed batch at the front of the queue. */
   addAtTop: boolean;
   downloadDir: string;
@@ -592,6 +596,7 @@ export interface Settings {
   /** The own Usenet servers; the accounts page edits them through their own
    *  routes. Null on a fresh install. */
   usenetServers: UsenetServer[] | null;
+  usenetIndexers: UsenetIndexer[] | null;
   archivePasswords: string[];
 
   /** Where extractions go; empty means beside the archive. May be a pathvars
@@ -728,10 +733,14 @@ export interface Settings {
   backupAuto: boolean;
   /** Days between automatic backups, counted from the newest one in the folder. At least 1. */
   backupIntervalDays: number;
+  /** The time of day an automatic backup runs, as "HH:MM" on the server's clock. */
+  backupAt: string;
   /** How many automatic backups stay; the oldest go first. At least 1. */
   backupKeep: number;
   /** Where automatic backups go. Empty is the backups folder in the data folder. */
   backupDir: string;
+  /** Whether backups and downloads without a typed password carry the stored passwords, locked with the backup password. On by default. */
+  backupCredentials: boolean;
 
   /**
    * The optional log file. Off by default so an update does not start writing
@@ -785,6 +794,13 @@ export interface Settings {
   /** The theme last chosen in this interface, empty until one is (app/Layout.tsx).
    *  Each browser keeps its own; the extension follows this one. */
   theme?: Theme | '';
+  /** GlimStone's light, glyph style and layout, held by the instance like the shape. */
+  light: Light;
+  glyphs: GlyphStyle;
+  layout: Layout;
+  /** The ground tone as #rrggbb, empty to follow the accent, and how far the stone leans toward it. */
+  tone: string;
+  toneStrength: ToneStrength;
   rainbow: boolean;
   rainbowReactive: boolean;
   rainbowRotate: boolean;
@@ -1215,6 +1231,18 @@ export class ApiError extends Error {
 }
 
 const unauthorizedListeners = new Set<() => void>();
+const lockedListeners = new Set<() => void>();
+
+/**
+ * onDesktopLocked calls fn whenever a call is answered with 423, which the
+ * desktop app sends while its master password has locked it.
+ */
+export function onDesktopLocked(fn: () => void): () => void {
+  lockedListeners.add(fn);
+  return () => {
+    lockedListeners.delete(fn);
+  };
+}
 
 /**
  * onUnauthorized calls fn whenever a call is answered with 401, and returns
@@ -1235,6 +1263,7 @@ export function onUnauthorized(fn: () => void): () => void {
  */
 export async function refusal(r: Response): Promise<ApiError> {
   if (r.status === 401) for (const fn of unauthorizedListeners) fn();
+  if (r.status === 423) for (const fn of lockedListeners) fn();
   const body = (await r.text()).trim();
   try {
     const p = JSON.parse(body) as {
@@ -1406,21 +1435,36 @@ export interface AddLinksOptions {
 }
 
 /**
- * addLinksWithOptions is addLinks plus the per-batch fields. An unusable
- * destination refuses the whole batch with an ApiError, which callers have to
- * show to whoever typed the path.
+ * What a batch of links came to: the rows it created, the rows already listed
+ * that its links were folded into, and the Filecrypt or Keeplinks pages the
+ * server opens in the background, whose links arrive later.
+ */
+export interface LinkReport {
+  tasks: Task[];
+  listed: Task[];
+  opening: string[];
+}
+
+/**
+ * addLinksWithOptions is addLinks plus the per-batch fields, answered with
+ * the whole report. An unusable destination refuses the whole batch with an
+ * ApiError, which callers have to show to whoever typed the path.
  */
 export async function addLinksWithOptions(
   links: string,
   opts: AddLinksOptions,
   base = '/api',
-): Promise<Task[]> {
+): Promise<LinkReport> {
   const r = await fetch(`${base}/links`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ links, ...opts }),
+    body: JSON.stringify({ links, ...opts, report: true }),
   });
-  return (await json<Task[]>(r)) ?? [];
+  const body = await json<Omit<LinkReport, 'opening'> & { opening?: string[] } | Task[]>(r);
+  // A peer on an older build answers with the bare list, or with a report
+  // that has no pages being opened.
+  if (Array.isArray(body)) return { tasks: body, listed: [], opening: [] };
+  return { ...body, opening: body.opening ?? [] };
 }
 
 /**
@@ -1437,14 +1481,34 @@ export interface StartResult {
   released: boolean;
   /** A schedule window is holding the queue; the tasks are queued and waiting. */
   blocked: boolean;
+  /** Offline links and links already in the list waiting on an answer, in
+   *  which case nothing moved. Others is how many links start whatever the
+   *  answers are. */
+  askOffline?: number;
+  askDupes?: number;
+  others?: number;
+  /** Links kept in the link collector, and taken out of the list, by kind. */
+  offlineLeft?: number;
+  offlineRemoved?: number;
+  dupesLeft?: number;
+  dupesRemoved?: number;
 }
 
+/**
+ * What a start does with the offline links and the links already in the list
+ * among it: offer to ask whoever pressed Start, or give their answers. Without
+ * an answer the instance follows its setting as for a start nobody watches.
+ */
+export type StartChoice =
+  | { offline: 'ask'; dupes: 'ask' }
+  | { offline?: 'include' | 'exclude'; dupes?: 'include' | 'exclude'; remember: boolean };
+
 // startTasks moves collected tasks into the download queue (empty = start all).
-export const startTasks = async (ids: string[], base = '/api'): Promise<StartResult> => {
+export const startTasks = async (ids: string[], base = '/api', choice?: StartChoice): Promise<StartResult> => {
   const r = await fetch(`${base}/tasks/start`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ ids }),
+    body: JSON.stringify({ ids, ...choice }),
   });
   // An older instance answers 204 with no body.
   return (
@@ -1471,7 +1535,8 @@ export const renamePackage = async (ids: string[], name: string, base = '/api') 
   json<BulkResult>(await ok(await post(`${base}/tasks/package/rename`, { ids, name })));
 
 /**
- * restartTasks re-runs finished or failed tasks (empty ids = all failed).
+ * restartTasks re-runs the named tasks from scratch, whatever their state
+ * (empty ids = all failed).
  * `reasons` narrows that to the named causes, '' being the unclassified group;
  * with ids as well, the server intersects the two.
  */
@@ -1482,6 +1547,21 @@ export const restartTasks = (ids: string[], base = '/api', reasons?: Reason[]) =
     // Omitted when empty, so an older instance sees the body it expects.
     body: JSON.stringify(reasons && reasons.length > 0 ? { ids, reasons } : { ids }),
   });
+
+/** A file of a download's name already in its folder (core.Conflict). */
+export interface FileConflict {
+  path: string;
+  size: number;
+  modified: string;
+  /** The name the download gets if both are kept, absent when every numbered name is taken. */
+  bothName?: string;
+}
+
+/** Which version of a file in a download's way stays (app.KeepExisting and its siblings). */
+export type ConflictAnswer = 'existing' | 'new' | 'both';
+
+export const resolveConflict = async (id: string, keep: ConflictAnswer, base = '/api') =>
+  ok(await post(`${base}/tasks/${id}/conflict`, { keep }));
 
 export const pause = (id: string, base = '/api') =>
   fetch(`${base}/tasks/${id}/pause`, { method: 'POST' });
@@ -1963,6 +2043,29 @@ export async function fetchVolumeUsage(): Promise<VolumeUsage> {
   return json<VolumeUsage>(await fetch('/api/stats/volume/usage'));
 }
 
+/** One finished download as GET /api/history keeps it (store.HistoryEntry). */
+export interface HistoryEntry {
+  /** The task it was fetched as, which may have left the list long ago. */
+  taskId: string;
+  url: string;
+  name: string;
+  package?: string;
+  host?: string;
+  resolver?: string;
+  size: number;
+  createdAt: string;
+  finishedAt: string;
+  /** How unpacking the file's archive ended, absent when nothing was unpacked. */
+  unpack?: 'done' | 'error' | 'password';
+  checksum?: 'ok' | 'failed';
+  removed?: boolean;
+}
+
+/** GET /api/history: the newest `limit` finished downloads, newest first. */
+export async function fetchHistory(limit: number): Promise<HistoryEntry[]> {
+  return json<HistoryEntry[]>(await fetch(`/api/history?limit=${limit}`));
+}
+
 /** One of the torrents sending most right now (app.TorrentUploader). */
 export interface TorrentUploader {
   id: string;
@@ -2170,13 +2273,16 @@ export async function fetchSettings(): Promise<Settings> {
 /**
  * patchSettings updates only the named top-level fields, so a concurrent edit
  * to another field survives. A named object field such as reconnect is still
- * replaced whole.
+ * replaced whole. With keepalive the request outlives a closing tab, for a
+ * body within the 64 KiB the fetch spec allows.
  */
-export async function patchSettings(patch: Partial<Settings>): Promise<Settings> {
+export async function patchSettings(patch: Partial<Settings>, keepalive = false): Promise<Settings> {
+  const body = JSON.stringify(patch);
   const r = await fetch('/api/settings', {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(patch),
+    body,
+    keepalive: keepalive && body.length <= 64 << 10,
   });
   return json<Settings>(r);
 }
@@ -2470,6 +2576,21 @@ export interface QBittorrentStatus {
 
 export async function fetchQBittorrentStatus(): Promise<QBittorrentStatus> {
   return json(await fetch('/api/components/qbittorrent'));
+}
+
+/** A program ParleyPort brings along, as kit/components names it. */
+export interface KitComponent {
+  name: string;
+  /** The release the build carries, or the release a fork builds on. */
+  version: string;
+  repoUrl: string;
+  license: string;
+  licenseUrl: string;
+}
+
+/** Yggdrasil and age, each only where the build carries it. */
+export async function fetchKitComponents(): Promise<KitComponent[]> {
+  return json(await fetch('/api/components/kit'));
 }
 
 /** Fetches and starts the qBittorrent again after a try that failed. */
@@ -3044,6 +3165,77 @@ export async function testUsenetServer(s: UsenetServerSave): Promise<{ ok: boole
   return json<{ ok: boolean; detail: string }>(await post('/api/usenet/servers/test', s));
 }
 
+/** UsenetIndexer is one Newznab indexer as settings.UsenetIndexer stores it. */
+export interface UsenetIndexer {
+  id: string;
+  name: string;
+  url: string;
+  enabled: boolean;
+}
+
+/** One indexer as the accounts page lists it: whether a key is stored, never the key. */
+export interface UsenetIndexerRow extends UsenetIndexer {
+  hasKey: boolean;
+}
+
+/** An indexer as the form saves or tests it. REDACTED_HEADER keeps the stored key. */
+export interface UsenetIndexerSave extends UsenetIndexer {
+  apiKey: string;
+}
+
+export async function fetchIndexers(): Promise<UsenetIndexerRow[]> {
+  return (await json<UsenetIndexerRow[]>(await fetch('/api/usenet/indexers'))) ?? [];
+}
+
+/** saveIndexer stores or adds one indexer and answers the whole listing. */
+export async function saveIndexer(x: UsenetIndexerSave): Promise<UsenetIndexerRow[]> {
+  return json<UsenetIndexerRow[]>(await post('/api/usenet/indexers', x));
+}
+
+export async function deleteIndexer(id: string): Promise<void> {
+  await ok(await fetch(`/api/usenet/indexers/${encodeURIComponent(id)}`, { method: 'DELETE' }));
+}
+
+/** testIndexer asks the indexer as the form has it. A refusal still answers 200. */
+export async function testIndexer(x: UsenetIndexerSave): Promise<{ ok: boolean; detail: string }> {
+  return json<{ ok: boolean; detail: string }>(await post('/api/usenet/indexers/test', x));
+}
+
+/** One release an indexer listed (newznab.Result). The id stands for its link. */
+export interface IndexerResult {
+  id: string;
+  title: string;
+  indexer: string;
+  indexerId: string;
+  size: number;
+  published?: string;
+  grabs?: number;
+}
+
+/** An indexer a search could not ask, with the newznab error code. */
+export interface IndexerFailure {
+  indexer: string;
+  code: string;
+  detail?: string;
+}
+
+export interface IndexerSearch {
+  indexers: string[];
+  results: IndexerResult[];
+  failures: IndexerFailure[];
+}
+
+/** searchIndexers asks every switched-on indexer. Without text it only names them. */
+export async function searchIndexers(q: string, params: Record<string, string> = {}): Promise<IndexerSearch> {
+  const query = new URLSearchParams({ q, ...params });
+  return json<IndexerSearch>(await fetch(`/api/usenet/search?${query}`));
+}
+
+/** addIndexerResult hands a result's .nzb to Usenet, as an uploaded one. */
+export async function addIndexerResult(id: string, pkg = ''): Promise<ContainerSentToUsenet> {
+  return json<ContainerSentToUsenet>(await post('/api/usenet/search/add', { id, package: pkg }));
+}
+
 /**
  * FeedStatus is one subscription as GET /api/feeds reports it. The health
  * table lives in memory, so while `lastPolledAt` is absent, `seeded` and
@@ -3106,10 +3298,46 @@ export async function testFeed(row: FeedSubscription): Promise<FeedTest> {
   return (await json<FeedTest>(r)) ?? { title: '', entries: [], total: 0, matched: 0 };
 }
 
+/** One feed a web page names. `label` is the page's own name for it. */
+export interface FeedFound extends Partial<FeedSubscription> {
+  label?: string;
+}
+
 /** A ready subscription for a pasted address. A YouTube channel comes as its
- *  feed, with the channel kind beside it for older videos. */
+ *  feed, with the channel kind beside it for older videos. A web page that
+ *  names several feeds lists them in `feeds`, the first as the row itself. */
 export interface FeedResolved extends Partial<FeedSubscription> {
   channel?: Partial<FeedSubscription>;
+  feeds?: FeedFound[];
+}
+
+/** What GET /api/feeds/opml answers: the file, and how many subscriptions
+ *  had no feed address to put in it. */
+export interface FeedExport {
+  opml: string;
+  exported: number;
+  leftOut: number;
+  hidden: number;
+}
+
+/** What POST /api/feeds/opml did. */
+export interface FeedImport {
+  added: number;
+  duplicates: number;
+  unusable: number;
+  /** The rows as stored afterwards. */
+  subscriptions: FeedSubscription[] | null;
+}
+
+export async function exportFeeds(): Promise<FeedExport> {
+  return json<FeedExport>(await fetch('/api/feeds/opml'));
+}
+
+/** importFeeds adds the feeds of an OPML file the instance is not subscribed
+ *  to yet. A file that is no OPML throws with the code opmlInvalid, one that
+ *  names no feed with opmlEmpty. */
+export async function importFeeds(opml: string): Promise<FeedImport> {
+  return json<FeedImport>(await post('/api/feeds/opml', { opml }));
 }
 
 /** resolveFeed turns a pasted address into a subscription, or throws the
@@ -3210,7 +3438,7 @@ export async function removeHosterLogin(host: string): Promise<void> {
 // download can continue. CaptchaChallenge mirrors captcha.Challenge and
 // CaptchaResolution mirrors app.CaptchaResolution.
 
-export type CaptchaKind = 'image' | 'click' | 'widget' | 'unsupported';
+export type CaptchaKind = 'image' | 'click' | 'widget' | 'unsupported' | 'password' | 'browser';
 
 /** The payload for 'image' and 'click'; the kind alone decides between a
  *  text box and a click surface. */
@@ -3234,6 +3462,19 @@ export interface CaptchaWidgetPayload {
   secureToken?: string;
 }
 
+/** The payload for 'password': the folder a link protector locks with one. */
+export interface CaptchaPasswordPayload {
+  folder?: string;
+  /** Set once a password for this folder was turned down. */
+  wrong?: boolean;
+}
+
+/** The payload for 'browser': a page behind a browser check, opened in the sign-in browser as site. */
+export interface CaptchaBrowserPayload {
+  site: string;
+  url: string;
+}
+
 /** The payload for 'unsupported'. */
 export interface CaptchaUnsupportedPayload {
   /** JD's own challenge class name. */
@@ -3252,7 +3493,12 @@ export interface CaptchaChallenge {
   kind: CaptchaKind;
   /** Instructions a human reads, in whatever language the hoster wrote them. */
   prompt?: string;
-  payload?: CaptchaImagePayload | CaptchaWidgetPayload | CaptchaUnsupportedPayload;
+  payload?:
+    | CaptchaImagePayload
+    | CaptchaWidgetPayload
+    | CaptchaUnsupportedPayload
+    | CaptchaPasswordPayload
+    | CaptchaBrowserPayload;
   /** When this stops being answerable. The zero time "0001-01-01T00:00:00Z"
    *  means the source could not say, not that it has expired. */
   expiresAt: string;
@@ -3405,8 +3651,25 @@ export function captchaWidgetUrl(ch: CaptchaChallenge, lang: string): string {
   return withBase(`/api/captcha/${encodeURIComponent(ch.id)}/widget?${q.toString()}`);
 }
 
+/** fetchCaptchaPhone says whether a phone app that shows a Turnstile called
+ *  the instance lately. */
+export async function fetchCaptchaPhone(): Promise<{ turnstile: boolean }> {
+  return json(await fetch('/api/captcha/phone'));
+}
+
+/**
+ * phoneOnly reports whether only the phone app can show ch: a Cloudflare
+ * Turnstile runs only on the addresses its key names, which the app's page
+ * takes on and a tab on this instance cannot.
+ */
+export function phoneOnly(ch: CaptchaChallenge): boolean {
+  return ch.kind === 'widget' && (ch.payload as CaptchaWidgetPayload | undefined)?.vendor === 'turnstile';
+}
+
 /** What guards the instance besides the sign-in, for the Security page. */
 export interface AccessState {
+  /** Whether the install has an app key, which seals its backups. */
+  appKey: boolean;
   /** When the copies of the files from before the encryption key are deleted, while
    *  they are still in the data folder. */
   appKeyCopiesUntil?: string;
@@ -3546,7 +3809,10 @@ export interface UpdateProgress {
   done?: number;
   /** -1 while the size is unknown. */
   total?: number;
+  /** English, for the log. */
   error?: string;
+  /** Names a failure the card words in the reader's language. */
+  code?: string;
 }
 
 export async function fetchUpdateProgress(): Promise<UpdateProgress> {
@@ -4095,9 +4361,14 @@ export async function requestRestart(): Promise<{ status: string }> {
   return json(await fetch('/api/system/restart', { method: 'POST' }));
 }
 
-/** Where a backup archive streams from. Opened directly so the browser handles
- *  a download of several hundred MB. */
-export const BACKUP_DOWNLOAD_URL = '/api/system/backup';
+/** downloadBackup fetches a backup archive and the name the server gives it.
+ *  With a password every stored password goes in, locked with it; without one
+ *  they stay out. The password goes in the body, never in the address. */
+export async function downloadBackup(password: string): Promise<{ blob: Blob; name: string }> {
+  const r = await ok(await post('/api/system/backup', { password }));
+  const name = /filename="([^"]+)"/.exec(r.headers.get('Content-Disposition') ?? '')?.[1] ?? 'knightloader-backup.zip';
+  return { blob: await r.blob(), name };
+}
 
 /** One automatic backup in the data folder. */
 export interface AutoBackupFile {
@@ -4115,6 +4386,8 @@ export interface AutoBackupRun {
   skipped?: string;
   freeBytes?: number;
   floorBytes?: number;
+  /** Why a backup written while a backup password is set holds no stored passwords. */
+  secretsLeftOut?: string;
 }
 
 export interface AutoBackupState {
@@ -4128,10 +4401,24 @@ export interface AutoBackupState {
   /** Null while the schedule is off. */
   nextRunAt: string | null;
   last: AutoBackupRun | null;
+  /** Whether a backup password locks the stored passwords in each backup. */
+  locked: boolean;
 }
 
 export async function fetchAutoBackups(): Promise<AutoBackupState> {
   return json<AutoBackupState>(await fetch('/api/system/backups'));
+}
+
+/** setBackupPassword sets the password the automatic backups are locked with,
+ *  or removes it when it is empty. */
+export async function setBackupPassword(password: string): Promise<AutoBackupState> {
+  return json(
+    await fetch('/api/system/backup-password', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ password }),
+    }),
+  );
 }
 
 /** autoBackupHref is the download address of one automatic backup, used as a
@@ -4153,23 +4440,36 @@ export interface RestoreReport {
   /** restored: the backup's login password takes over. kept: this instance keeps
    *  its own. none: the instance has no login password after the restore. */
   login: 'restored' | 'kept' | 'none';
+  /** Whether the backup was made without its stored passwords. */
+  withoutSecrets?: boolean;
+  /** What such a backup left out that this instance has nothing of to keep:
+   *  'accounts' or a group of the settings. */
+  reEnter?: string[];
+}
+
+/** How a backup is opened: the KL_APP_KEY of the instance that made one
+ *  sealed under another key, and the password of one locked with a password. */
+export interface RestoreKeys {
+  appKey?: string;
+  backupPassword?: string;
+}
+
+function restoreForm(file: File, keys: RestoreKeys): FormData {
+  const body = new FormData();
+  if (keys.appKey?.trim()) body.append('appKey', keys.appKey.trim());
+  if (keys.backupPassword) body.append('backupPassword', keys.backupPassword);
+  body.append('file', file);
+  return body;
 }
 
 /** checkRestore validates a backup without staging it. */
-export async function checkRestore(file: File, appKey = ''): Promise<RestoreReport> {
-  const body = new FormData();
-  if (appKey.trim()) body.append('appKey', appKey.trim());
-  body.append('file', file);
-  return json(await fetch('/api/system/restore/check', { method: 'POST', body }));
+export async function checkRestore(file: File, keys: RestoreKeys = {}): Promise<RestoreReport> {
+  return json(await fetch('/api/system/restore/check', { method: 'POST', body: restoreForm(file, keys) }));
 }
 
-/** uploadRestore stages a backup. appKey is the KL_APP_KEY of the instance
- *  that made it, for one sealed under another key than this instance's. */
-export async function uploadRestore(file: File, appKey = ''): Promise<RestoreResult> {
-  const body = new FormData();
-  if (appKey.trim()) body.append('appKey', appKey.trim());
-  body.append('file', file);
-  return json(await fetch('/api/system/restore', { method: 'POST', body }));
+/** uploadRestore stages a backup. */
+export async function uploadRestore(file: File, keys: RestoreKeys = {}): Promise<RestoreResult> {
+  return json(await fetch('/api/system/restore', { method: 'POST', body: restoreForm(file, keys) }));
 }
 
 /** Why a JDownloader item stays behind or changes on the way in. `code` keys
@@ -4403,6 +4703,12 @@ export interface GroupApp {
   approved: boolean;
   /** Unix seconds. */
   lastSeen: number;
+  /** What a phone said it runs on its last call; absent for one too old to
+   *  say or not heard from since the server started. */
+  version?: string;
+  /** The version a phone heard from has to update to; absent when it needs
+   *  none. */
+  update?: string;
 }
 
 /**
@@ -4489,16 +4795,14 @@ export async function revealConnect(password: string): Promise<{ phrase: string;
  *  instance of it; the phrase entered again brings it back as a new device
  *  that waits for approval. */
 export async function removeApp(id: string): Promise<void> {
-  const r = await fetch(`/api/connect/apps/${encodeURIComponent(id)}`, { method: 'DELETE' });
-  if (!r.ok) throw new Error(await r.text());
+  await ok(await fetch(`/api/connect/apps/${encodeURIComponent(id)}`, { method: 'DELETE' }));
 }
 
 /** removeMember takes another instance out of the group on every instance of
  *  it. It forgets the phrase, and entered there again the phrase brings it
  *  back as a new device that waits for approval. */
 export async function removeMember(id: string): Promise<void> {
-  const r = await fetch(`/api/connect/members/${encodeURIComponent(id)}`, { method: 'DELETE' });
-  if (!r.ok) throw new Error(await r.text());
+  await ok(await fetch(`/api/connect/members/${encodeURIComponent(id)}`, { method: 'DELETE' }));
 }
 
 /** approveDevice lets a device that entered the words act in the group, on
@@ -4509,7 +4813,7 @@ export async function approveDevice(id: string): Promise<void> {
     headers: { 'Content-Type': 'application/json' },
     body: '{}',
   });
-  if (!r.ok) throw new Error(await r.text());
+  await ok(r);
 }
 
 /** refuseDevice turns such a device away on every instance; its key is
@@ -4520,13 +4824,12 @@ export async function refuseDevice(id: string): Promise<void> {
     headers: { 'Content-Type': 'application/json' },
     body: '{}',
   });
-  if (!r.ok) throw new Error(await r.text());
+  await ok(r);
 }
 
 /** leaveConnect forgets the secret and stops dialling the relay. */
 export async function leaveConnect(): Promise<void> {
-  const r = await fetch('/api/connect', { method: 'DELETE' });
-  if (!r.ok) throw new Error(await r.text());
+  await ok(await fetch('/api/connect', { method: 'DELETE' }));
 }
 
 /** Another instance of the fortress that said which app it runs. */
@@ -4706,6 +5009,7 @@ export function connectWS(
   onMessage: (type: string, data: any) => void,
   kinds?: string[],
   reportVisibility = false,
+  onDown?: () => void,
 ): () => void {
   let stream: LiveStream | null = null;
   let closed = false;
@@ -4726,7 +5030,9 @@ export function connectWS(
       }
     },
     onClose: () => {
-      if (!closed) setTimeout(open, 1500);
+      if (closed) return;
+      onDown?.();
+      setTimeout(open, 1500);
     },
   };
   const open = () => {
@@ -4805,7 +5111,7 @@ export interface VpnProvider {
   /** Why the last connect failed or the tunnel dropped. English, from the server. */
   error?: string;
   /** `error` as a value the interface words itself: vpn-config-invalid,
-   *  vpn-login-refused, vpn-timeout, vpn-dropped, vpn-device-limit,
+   *  vpn-config-no-dns, vpn-login-refused, vpn-timeout, vpn-dropped, vpn-device-limit,
    *  vpn-account-expired, vpn-location-unknown or vpn-resume-failed. */
   errorCode?: string;
 }

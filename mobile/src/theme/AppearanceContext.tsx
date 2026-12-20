@@ -2,27 +2,39 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { useColorScheme } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
-  ACCENTS,
   DEFAULT_ACCENT,
+  DEFAULT_GLYPHS,
+  DEFAULT_LAYOUT,
+  DEFAULT_LIGHT,
   DEFAULT_SHAPE,
+  DEFAULT_TONE_STRENGTH,
   DISCO_FRAME_MS,
   DISCO_TICK_MS,
+  asGlyphs,
+  asLayout,
+  asLight,
   asShape,
+  asToneStrength,
   contrastOn,
   rainbowColor,
   rainbowFromSettings,
   softOn,
   valid,
   walkedColour,
+  type GlyphStyle,
   type InstanceAppearance,
+  type Layout,
+  type Light,
   type RainbowState,
   type Shape,
+  type ToneStrength,
 } from './appearance';
 import { SYSTEM_ACCENT, resolveAccent } from './accentSource';
 import { buildLoop } from './discoLoop';
 import { useMotion } from './MotionContext';
 import { useSystemTones, watchSystemAccent } from './systemAccent';
-import { DARK, LIGHT, OLED, TYPE, cornersFor, inkFor, type Corners, type Palette } from './tokens';
+import { TYPE, cornersFor, inkFor, paletteFor, type Corners, type Palette } from './tokens';
+import type { FiledLook } from '../backup/settingsFile';
 
 // Where the app's look comes from, and in which order.
 //
@@ -32,11 +44,14 @@ import { DARK, LIGHT, OLED, TYPE, cornersFor, inkFor, type Corners, type Palette
 // covers the accent and the shape: the web UI and the app open side by side on
 // one instance and should be the same product.
 //
+// The ground tone and its strength follow the same layers.
+//
 // Three layers, first hit wins:
 //
 //   1. a local override, where somebody has set one here
 //   2. whatever the active instance reports
-//   3. GlimStone's defaults, Sunflower and soft
+//   3. GlimStone's defaults: Sunflower, soft, edge, filled and cards, with the
+//      stone leaning softly toward the accent
 //
 // Light and dark have only layers 1 and 3: an instance carries no theme
 // setting, on the web either, where it follows the device through
@@ -79,31 +94,51 @@ export interface Appearance {
   /** Whether OLED is switched on. It shows whenever dark does. */
   oled: boolean;
   setOled: (on: boolean) => void;
+  /** How light falls on the stone; `stone` stays hidden until found. */
+  light: Light;
+  setLight: (l: Light) => void;
+  /** Whether glyphs are drawn filled or as lines. */
+  glyphs: GlyphStyle;
+  setGlyphs: (g: GlyphStyle) => void;
+  /** Whether a card draws a surface of its own, or its groups lie on the page. */
+  layout: Layout;
+  setLayout: (l: Layout) => void;
+  /** The ground tone, or undefined while the stone follows the accent. */
+  tone: string | undefined;
+  /** A colour of its own for the stone, or undefined to follow the accent. */
+  setTone: (hex: string | undefined) => void;
+  /** How far the stone leans toward the tone. */
+  toneStrength: ToneStrength;
+  setToneStrength: (s: ToneStrength) => void;
+  /** The palette inside a card without cards, which lies on the ground. */
+  flatPalette: Palette;
+  /** The palette in a window, which stands on the card's step. */
+  windowPalette: Palette;
+  /** The palette on what floats over the page, such as a toast. */
+  floatingPalette: Palette;
+  /** The palette of a card or a list row the page draws by hand: without
+   *  cards its surface is the ground, so the row rests without a fill. */
+  card: Palette;
 
   /** True when a local override is in force for that axis. */
-  overridden: { accent: boolean; shape: boolean; theme: boolean; rainbow: boolean };
-  setAccent: (hex: string | undefined) => void;
+  overridden: {
+    accent: boolean;
+    shape: boolean;
+    theme: boolean;
+    rainbow: boolean;
+    light: boolean;
+    glyphs: boolean;
+    layout: boolean;
+    tone: boolean;
+  };
+  /** The accent setting the row marks: a hex, SYSTEM_ACCENT, or undefined for the default. */
+  accentSetting: string | undefined;
+  /** A hex, or SYSTEM_ACCENT to wear the system's colour here while the
+   *  instance's accent stays as it is. */
+  setAccent: (value: string) => void;
   /** Material You's colour for the theme that shows, or undefined on a phone
    *  without one, where the wand swatch stays away. */
   systemAccent: string | undefined;
-  /** Whether the accent is the system's colour and the phone has one. */
-  wearsSystemAccent: boolean;
-  /** Choose the system's colour here; the instance's accent stays as it is. */
-  chooseSystemAccent: () => void;
-  /** What each preset slot has been mixed to, empty for the ones nobody
-   *  touched. The accent row reads this so an edited swatch keeps its colour
-   *  when another one is chosen. */
-  accentCustoms: Record<string, string>;
-  /** Which preset slot is chosen, or undefined while nobody has picked one and
-   *  the nearest-preset arithmetic still answers. */
-  accentSlotChosen: number | undefined;
-  /** Choose slot `i` and wear the colour it shows. */
-  chooseAccentSlot: (i: number, hex: string) => void;
-  /** Remember `hex` against preset slot `i`, and wear it. Passing undefined
-   *  gives that one slot its preset back. */
-  setAccentCustom: (i: number, hex: string | undefined) => void;
-  /** Every mixed colour forgotten, and the accent with them: the row's reset. */
-  clearAccentCustoms: () => void;
   setShape: (s: Shape | undefined) => void;
   setTheme: (t: 'light' | 'dark' | undefined) => void;
   /** Turn the rainbow on or off for this app; undefined follows the instance
@@ -119,29 +154,23 @@ export interface Appearance {
   snapshotAsLocal: () => void;
   /** Called by whatever knows the active connection. */
   setInstanceAppearance: (a: InstanceAppearance | undefined) => void;
+  /** The look chosen on this phone, as a settings backup carries it. */
+  filedLook: Omit<FiledLook, 'motion'>;
+  /** Takes on the look of a settings backup. */
+  restoreLook: (look: Omit<FiledLook, 'motion'>) => void;
 }
 
 interface Override {
   accent?: string;
   shape?: Shape;
+  light?: Light;
+  glyphs?: GlyphStyle;
+  layout?: Layout;
+  /** A ground tone, or the empty string where the stone follows the accent by choice here. */
+  tone?: string;
+  toneStrength?: ToneStrength;
   theme?: 'light' | 'dark';
   rainbow?: boolean;
-  /**
-   * Which slot is chosen, as its own fact rather than derived from the accent
-   * by nearest preset. Mix two swatches to the same red and the arithmetic
-   * marks both, so the row shows two chosen swatches and a press on either
-   * opens the picker instead of choosing.
-   */
-  slot?: number;
-  /**
-   * A colour somebody mixed, remembered against the preset slot they mixed it
-   * in. Keyed by slot index as a string, because that is what JSON gives back.
-   *
-   * Without it the row holds one mixed colour, the accent itself drawn over
-   * whichever preset it sits nearest, so choosing another swatch throws the
-   * mixed one away.
-   */
-  customs?: Record<string, string>;
 }
 
 const STORE_KEY = 'glim-appearance-override';
@@ -192,24 +221,14 @@ function sanitise(p: Override): Override {
         ? p.accent
         : undefined,
     shape: asShape(p.shape),
+    light: asLight(p.light),
+    glyphs: asGlyphs(p.glyphs),
+    layout: asLayout(p.layout),
+    tone: p.tone === '' || valid(p.tone) ? p.tone : undefined,
+    toneStrength: asToneStrength(p.toneStrength),
     theme: p.theme === 'light' || p.theme === 'dark' ? p.theme : undefined,
     rainbow: typeof p.rainbow === 'boolean' ? p.rainbow : undefined,
-    slot: Number.isInteger(p.slot) && p.slot! >= 0 && p.slot! < ACCENTS.length ? p.slot : undefined,
-    customs: sanitiseCustoms(p.customs),
   };
-}
-
-/** Only real hex against a real slot number survives a read, so the row never
- *  has to defend itself against a value the picker could not have produced. */
-function sanitiseCustoms(raw: unknown): Record<string, string> | undefined {
-  if (!raw || typeof raw !== 'object') return undefined;
-  const out: Record<string, string> = {};
-  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
-    const i = Number(k);
-    if (!Number.isInteger(i) || i < 0 || i >= ACCENTS.length) continue;
-    if (typeof v === 'string' && valid(v)) out[String(i)] = v;
-  }
-  return Object.keys(out).length > 0 ? out : undefined;
 }
 
 /** Whether an override leaves every axis the instance leads to the instance,
@@ -219,9 +238,12 @@ function followsInstance(o: Override): boolean {
   return (
     o.accent === undefined &&
     o.shape === undefined &&
-    o.rainbow === undefined &&
-    o.slot === undefined &&
-    o.customs === undefined
+    o.light === undefined &&
+    o.glyphs === undefined &&
+    o.layout === undefined &&
+    o.tone === undefined &&
+    o.toneStrength === undefined &&
+    o.rainbow === undefined
   );
 }
 
@@ -361,16 +383,29 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
     // light system has made a decision nobody asked for. So this axis has two
     // layers: a local choice, or the system.
     const dark = override.theme ? override.theme === 'dark' : system !== 'light';
-    // OLED counts whenever dark shows, chosen or from the phone, and waits
-    // through light without being switched off.
-    const c = dark ? (oled ? OLED : DARK) : LIGHT;
-
     // The accent is used as given, in both themes. Darkening belongs to the
     // ink rather than to the colour; see accentInk below and tokens.inkFor.
     const systemAccent = tones?.[dark ? 'dark' : 'light'];
     const accent = resolveAccent(override.accent, instance?.accent, systemAccent) ?? DEFAULT_ACCENT;
 
+    // The stone takes a faint share of the ground tone's hue, which is the
+    // accent's until somebody picks one of its own. OLED counts whenever dark
+    // shows, chosen or from the phone, and waits through light without being
+    // switched off.
+    const tone =
+      override.tone !== undefined ? override.tone || undefined : valid(instance?.tone) ? instance.tone : undefined;
+    const toneStrength = override.toneStrength ?? asToneStrength(instance?.toneStrength) ?? DEFAULT_TONE_STRENGTH;
+    const stone = { tone: tone ?? accent, strength: toneStrength };
+    const look = dark ? (oled ? 'oled' : 'dark') : 'light';
+    const c = paletteFor(look, accent, 'card', stone);
+    const flatPalette = paletteFor(look, accent, 'flat', stone);
+    const windowPalette = paletteFor(look, accent, 'window', stone);
+    const floatingPalette = paletteFor(look, accent, 'floating', stone);
+
     const shape = override.shape ?? asShape(instance?.shape) ?? DEFAULT_SHAPE;
+    const light = override.light ?? asLight(instance?.light) ?? DEFAULT_LIGHT;
+    const glyphs = override.glyphs ?? asGlyphs(instance?.glyphs) ?? DEFAULT_GLYPHS;
+    const layout = override.layout ?? asLayout(instance?.layout) ?? DEFAULT_LAYOUT;
 
     // What disco draws: each position walked along the loop from the colour it
     // has at rest, rotation included, so switching it on moves nothing until
@@ -396,35 +431,34 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
       setDisco,
       oled,
       setOled,
+      light,
+      setLight: (l) => persist((p) => ({ ...p, light: l })),
+      glyphs,
+      setGlyphs: (g) => persist((p) => ({ ...p, glyphs: g })),
+      layout,
+      setLayout: (l) => persist((p) => ({ ...p, layout: l })),
+      tone,
+      setTone: (hex) => persist((p) => ({ ...p, tone: valid(hex) ? hex : '' })),
+      toneStrength,
+      setToneStrength: (s) => persist((p) => ({ ...p, toneStrength: s })),
+      flatPalette,
+      windowPalette,
+      floatingPalette,
+      card: layout === 'flat' ? flatPalette : c,
       overridden: {
         accent: override.accent !== undefined,
         shape: override.shape !== undefined,
         theme: override.theme !== undefined,
         rainbow: override.rainbow !== undefined,
+        light: override.light !== undefined,
+        glyphs: override.glyphs !== undefined,
+        layout: override.layout !== undefined,
+        tone: override.tone !== undefined || override.toneStrength !== undefined,
       },
-      setAccent: (hex) => persist((p) => ({ ...p, accent: valid(hex) ? hex : undefined })),
+      accentSetting: override.accent ?? (valid(instance?.accent) ? instance?.accent : undefined),
+      setAccent: (value) =>
+        persist((p) => ({ ...p, accent: value === SYSTEM_ACCENT || valid(value) ? value : p.accent })),
       systemAccent,
-      wearsSystemAccent: override.accent === SYSTEM_ACCENT && systemAccent !== undefined,
-      // The slot goes, since the system's colour belongs to no preset.
-      chooseSystemAccent: () => persist((p) => ({ ...p, accent: SYSTEM_ACCENT, slot: undefined })),
-      accentCustoms: override.customs ?? {},
-      accentSlotChosen: override.slot,
-      chooseAccentSlot: (i, hex) =>
-        persist((p) => ({ ...p, slot: i, accent: valid(hex) ? hex : p.accent })),
-      setAccentCustom: (i, hex) =>
-        persist((p) => {
-          const next = { ...(p.customs ?? {}) };
-          if (valid(hex)) next[String(i)] = hex;
-          else delete next[String(i)];
-          return {
-            ...p,
-            slot: i,
-            accent: valid(hex) ? hex : p.accent,
-            customs: Object.keys(next).length > 0 ? next : undefined,
-          };
-        }),
-      clearAccentCustoms: () =>
-        persist((p) => ({ ...p, accent: undefined, slot: undefined, customs: undefined })),
       setShape: (s) => persist({ ...override, shape: s }),
       setTheme: (t) => persist({ ...override, theme: t }),
       setRainbow: (on) => persist({ ...override, rainbow: on }),
@@ -452,9 +486,28 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
         // hands over what is on screen, so turning the switch off changes
         // nothing visible and leaves something to edit from. The theme is not
         // the instance's to give, so it stays as the device has it.
-        persist({ accent, shape, rainbow: rainbow.on, theme: override.theme });
+        persist({
+          accent,
+          shape,
+          light,
+          glyphs,
+          layout,
+          tone: tone ?? '',
+          toneStrength,
+          rainbow: rainbow.on,
+          theme: override.theme,
+        });
       },
       setInstanceAppearance: setInstance,
+      filedLook: { look: { ...override }, shelf: shelf && { ...shelf }, disco, oled },
+      // Read through the same sanitiser as the stored look, since a backup is
+      // a file anybody can edit.
+      restoreLook: (filed) => {
+        persist(sanitise(filed.look as Override));
+        shelve(filed.shelf && sanitise(filed.shelf as Override));
+        setDisco(filed.disco);
+        setOled(filed.oled);
+      },
     };
   }, [override, shelf, instance, system, persist, shelve, rainbow, walking, walk, steps, loop, disco, setDisco, oled, setOled, tones]);
 
@@ -465,4 +518,35 @@ export function useAppearance(): Appearance {
   const v = useContext(AppearanceCtx);
   if (!v) throw new Error('useAppearance must be used inside AppearanceProvider');
   return v;
+}
+
+/**
+ * The palette inside a card without cards, where the card lies on the ground
+ * and what stood on its surface stands on the page. With cards it hands
+ * the palette on unchanged.
+ */
+export function CardPalette({ children }: { children: ReactNode }) {
+  const a = useAppearance();
+  const value = useMemo(() => (a.layout === 'flat' ? { ...a, c: a.flatPalette, card: a.flatPalette } : a), [a]);
+  return <AppearanceCtx.Provider value={value}>{children}</AppearanceCtx.Provider>;
+}
+
+/**
+ * The palette in a window, in either layout, since a window is never flat. It
+ * stands on the card's step, so what lies in it stands off it as on a card.
+ */
+export function WindowPalette({ children }: { children: ReactNode }) {
+  const a = useAppearance();
+  const value = useMemo(() => ({ ...a, c: a.windowPalette, card: a.windowPalette }), [a]);
+  return <AppearanceCtx.Provider value={value}>{children}</AppearanceCtx.Provider>;
+}
+
+/**
+ * The palette on what floats over the page, such as a toast, in either
+ * layout. A quiet button there rests on FLOATING_QUIET.
+ */
+export function FloatingPalette({ children }: { children: ReactNode }) {
+  const a = useAppearance();
+  const value = useMemo(() => ({ ...a, c: a.floatingPalette }), [a]);
+  return <AppearanceCtx.Provider value={value}>{children}</AppearanceCtx.Provider>;
 }

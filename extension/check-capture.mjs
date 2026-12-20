@@ -68,6 +68,7 @@ function makeChrome({ chromium = true, granted = true } = {}) {
     permissions: {
       onAdded: event(), onRemoved: event(),
       contains: async (p) => access.granted && (p.permissions ?? []).every((x) => access.permissions.has(x)) && (p.origins ?? []).every((x) => access.origins.has(x)),
+      getAll: async () => ({ permissions: [...access.permissions], origins: [...access.origins] }),
       remove: async (p) => {
         calls.removed.push(...(p.permissions ?? []), ...(p.origins ?? []));
         for (const x of p.permissions ?? []) access.permissions.delete(x);
@@ -123,7 +124,8 @@ function load(chrome) {
     [{ ...base, filename: 'C:\\Users\\me\\film.MKV' }, true, 'the type list ignores case and dots'],
     [{ ...base, filename: 'notes.pdf' }, false, 'type'],
     [{ ...base, totalBytes: 5e6 }, false, 'size'],
-    [{ ...base, totalBytes: 10e6 }, true, 'ten megabytes reach a minimum of 10 MB'],
+    [{ ...base, totalBytes: 10 * 1024 ** 2 }, true, 'ten megabytes reach a minimum of 10 MB'],
+    [{ ...base, totalBytes: 10e6 }, false, 'size'],
     [{ ...base, totalBytes: -1, fileSize: 0 }, false, 'size'],
     [{ ...base, url: 'https://cdn.skip.example/film.mkv' }, false, 'skipped'],
     [{ ...base, referrer: 'https://skip.example/page' }, false, 'skipped'],
@@ -342,6 +344,24 @@ for (const chromium of [true, false]) {
   store.videoButtonHidden = ['other'];
   await vm.runInContext('releaseFeature', ctx)('mediaEnabled');
   if (access.origins.size) fail('with everything off the extension kept access');
+}
+
+// The video button on its named sites and passing sign-ins on can run on the
+// access to all websites alone, when it was there before they were switched
+// on. Switching Click'n'Load off keeps that access until they hold their own.
+{
+  const { chrome, store, access } = makeChrome();
+  const covers = (o) => access.origins.has(o) || (access.origins.has('<all_urls>') && /^https?:\/\//.test(o));
+  chrome.permissions.contains = async (p) => (p.permissions ?? []).every((x) => access.permissions.has(x)) && (p.origins ?? []).every(covers);
+  const ctx = load(chrome);
+  Object.assign(store, { takeoverEnabled: false, mediaEnabled: false, videoButtonHidden: ['other'] });
+  const release = vm.runInContext('releaseFeature', ctx);
+  await release('cnlEnabled');
+  if (!access.origins.has('<all_urls>')) fail('switching Click\'n\'Load off took the access the video button on YouTube had through it');
+  const running = (await vm.runInContext('videoButtonState', ctx)()).running;
+  for (const o of vm.runInContext('videoAccess', ctx)(running).origins) access.origins.add(o);
+  await release('cnlEnabled');
+  if (access.origins.has('<all_urls>')) fail('switching Click\'n\'Load off kept the access to all websites though the video button holds its own');
 }
 
 if (problems.length) {

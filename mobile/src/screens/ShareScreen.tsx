@@ -6,6 +6,7 @@ import { addVideo, fetchLinkMenus } from '../api/videoLink';
 import { offersChoice, singleLink, type LinkChoice, type LinkMenus } from '../api/videoPick';
 import { listConnections } from '../storage/connections';
 import { useAppearance } from '../theme/AppearanceContext';
+import { useScreenTop } from '../theme/layout';
 import { TYPE } from '../theme/tokens';
 import { useT } from '../i18n/I18nContext';
 import { CardButton, DefaultBadge, GlimButton } from '../components/glim';
@@ -28,7 +29,7 @@ type Phase =
   | { kind: 'probing'; conn: ServerConnection }
   | { kind: 'choose'; conn: ServerConnection; menus: LinkMenus }
   | { kind: 'busy'; conn: ServerConnection }
-  | { kind: 'done'; conn: ServerConnection; count: number }
+  | { kind: 'done'; conn: ServerConnection; count: number; opening: number }
   | { kind: 'error'; conn: ServerConnection; message: string };
 
 /**
@@ -39,6 +40,8 @@ type Phase =
 export default function ShareScreen({
   text,
   title,
+  passwords,
+  cnl,
   defaultId,
   onOpen,
   onConnect,
@@ -46,13 +49,18 @@ export default function ShareScreen({
 }: {
   text: string;
   title?: string;
+  /** Archive passwords a Click'n'Load submission brought along. */
+  passwords?: string[];
+  /** The links came from a page through Click'n'Load rather than a share. */
+  cnl?: boolean;
   defaultId?: string;
   onOpen: (conn: ServerConnection) => void;
   onConnect: () => void;
   onClose: () => void;
 }) {
   const { t } = useT();
-  const { c, corners } = useAppearance();
+  const { c, card, corners } = useAppearance();
+  const top = useScreenTop();
   const unreadable = text === UNREADABLE_FILE;
   const [phase, setPhase] = useState<Phase>({ kind: unreadable ? 'unreadable' : 'loading' });
 
@@ -66,14 +74,16 @@ export default function ShareScreen({
     async (conn: ServerConnection, picked: LinkChoice | null) => {
       setPhase({ kind: 'busy', conn });
       try {
-        const created =
-          video && picked ? await addVideo(conn, video, picked, '/api', title) : await addSharedText(conn, text, title);
-        setPhase({ kind: 'done', conn, count: created.length });
+        const { tasks, opening } =
+          video && picked
+            ? { tasks: await addVideo(conn, video, picked, '/api', title), opening: [] }
+            : await addSharedText(conn, text, title, cnl ? { passwords, origin: 'cnl' } : undefined);
+        setPhase({ kind: 'done', conn, count: tasks.length, opening: opening.length });
       } catch (err) {
         setPhase({ kind: 'error', conn, message: errorText(t, err) });
       }
     },
-    [video, text, title, t],
+    [video, text, title, passwords, cnl, t],
   );
 
   // A shared video asks the instance what it offers first, and the choice of
@@ -96,13 +106,13 @@ export default function ShareScreen({
   }, [unreadable]);
 
   const result = (p: Extract<Phase, { kind: 'done' }>) => {
-    if (p.count === 0) return t('share.none');
+    if (p.count === 0) return p.opening ? t('share.opening', { name: p.conn.name }) : t('share.none');
     if (p.count === 1) return t('share.added', { name: p.conn.name });
     return t('share.addedCount', { n: p.count, name: p.conn.name });
   };
 
   return (
-    <View style={[styles.container, { backgroundColor: c.bg }]}>
+    <View style={[styles.container, { paddingTop: top, backgroundColor: c.bg }]}>
       <View style={styles.titleRow}>
         <Text style={[styles.title, { color: c.text }]}>{t('share.title')}</Text>
         <InfoTip text={t('share.hint')} />
@@ -116,7 +126,7 @@ export default function ShareScreen({
 
       {phase.kind === 'unreadable' && (
         <>
-          <Arrive style={[styles.card, { backgroundColor: c.surface, ...corners.card }]}>
+          <Arrive style={[styles.card, { backgroundColor: card.surface, ...corners.card }]}>
             <Text style={[styles.message, { color: c.textMuted }]}>{t('share.fileUnreadable')}</Text>
           </Arrive>
           <View style={styles.actions}>
@@ -128,7 +138,7 @@ export default function ShareScreen({
       {phase.kind === 'loading' && <ActivityIndicator color={c.textMuted} />}
 
       {phase.kind === 'unpaired' && (
-        <Arrive style={[styles.card, { backgroundColor: c.surface, ...corners.card }]}>
+        <Arrive style={[styles.card, { backgroundColor: card.surface, ...corners.card }]}>
           <Connect color={c.textMuted} />
           <Text style={[styles.message, { color: c.textMuted }]}>{t('share.noConnection')}</Text>
           <GlimButton
@@ -147,7 +157,7 @@ export default function ShareScreen({
             {phase.list.map((conn) => (
               <Arrive key={conn.id}>
                 <CardButton
-                  style={[styles.row, { backgroundColor: c.surface, ...corners.card }]}
+                  style={[styles.row, { backgroundColor: card.surface, ...corners.card }]}
                   onPress={() => void send(conn)}
                 >
                   <Image source={MARK} style={styles.rowMark} resizeMode="contain" />
@@ -166,7 +176,7 @@ export default function ShareScreen({
       )}
 
       {phase.kind === 'probing' && (
-        <Arrive style={[styles.card, { backgroundColor: c.surface, ...corners.card }]}>
+        <Arrive style={[styles.card, { backgroundColor: card.surface, ...corners.card }]}>
           <ActivityIndicator color={c.textMuted} />
           <Text style={[styles.message, { color: c.textMuted }]}>{t('video.probing')}</Text>
         </Arrive>
@@ -189,7 +199,7 @@ export default function ShareScreen({
       )}
 
       {phase.kind === 'busy' && (
-        <Arrive style={[styles.card, { backgroundColor: c.surface, ...corners.card }]}>
+        <Arrive style={[styles.card, { backgroundColor: card.surface, ...corners.card }]}>
           <ActivityIndicator color={c.textMuted} />
           <Text style={[styles.message, { color: c.textMuted }]}>{t('share.adding')}</Text>
         </Arrive>
@@ -197,7 +207,7 @@ export default function ShareScreen({
 
       {phase.kind === 'done' && (
         <>
-          <Arrive style={[styles.card, { backgroundColor: c.surface, ...corners.card }]}>
+          <Arrive style={[styles.card, { backgroundColor: card.surface, ...corners.card }]}>
             <Text style={[styles.message, { color: phase.count > 0 ? c.statusOkText : c.textMuted }]}>{result(phase)}</Text>
           </Arrive>
           <View style={styles.actions}>
@@ -209,7 +219,7 @@ export default function ShareScreen({
 
       {phase.kind === 'error' && (
         <>
-          <Arrive style={[styles.card, { backgroundColor: c.surface, ...corners.card }]}>
+          <Arrive style={[styles.card, { backgroundColor: card.surface, ...corners.card }]}>
             <Text style={[styles.message, { color: c.statusFailSolid }]}>
               {t('share.failed', { error: phase.message })}
             </Text>
@@ -233,7 +243,7 @@ export default function ShareScreen({
 // Colours and radii are applied inline from the resolved tokens, because a
 // stylesheet is built once and cannot follow a theme change.
 const styles = StyleSheet.create({
-  container: { flex: 1, padding: 24, paddingTop: 56, gap: 16 },
+  container: { flex: 1, padding: 24, gap: 16 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   title: { fontSize: TYPE.status, fontWeight: '600', flexShrink: 1 },
   shared: { fontSize: TYPE.subline },

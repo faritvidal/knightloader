@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Daily Uploads - Easy way to share your files</title>
+</head>
+<body>
+{{if .SignedIn}}<a href="https://dailyuploads.net/?op=my_account">My Account</a> <a href="https://dailyuploads.net/?op=logout">Logout</a>
+{{else}}<a href="https://dailyuploads.net/login/">Login</a> <a href="https://dailyuploads.net/register/">Sign Up</a>
+{{end}}<div class="container du-dl-wrap">
+    <div class="du-dl-file">
+      <div class="du-dl-file-ico">
+        <span class="du-dl-ext" data-du-ext>FILE</span>
+      </div>
+      <div class="du-dl-file-main">
+        <div class="du-dl-name download-title" data-du-name>{{.Name}}</div>
+        <div class="du-dl-meta download-meta">
+          <span class="du-dl-chip">
+            size: <b>{{.Size}}</b>
+          </span>
+          <span class="du-dl-chip">
+            Uploaded on 2025-04-04
+          </span>
+        </div>
+      </div>
+    </div>
+    <Form method="POST" action=''>
+      <input type="hidden" name="op" value="download1">
+      <input type="hidden" name="usr_login" value="">
+      <input type="hidden" name="id" value="{{.ID}}">
+      <input type="hidden" name="fname" value="{{.Name}}">
+      <input type="hidden" name="referer" value="">
+      <div class="du-dl-choice">
+        <button type="submit" class="du-dl-opt is-prem" name="method_premium" value="Premium Download">
+          <span class="du-dl-opt-head">Premium Download</span>
+          <ul class="du-dl-opt-list">
+            <li> Up to 80 GB / file</li>
+          </ul>
+        </button>
+        <button type="submit" class="du-dl-opt is-free" name="method_free" value="Free Download">
+          <span class="du-dl-opt-head">Free Download</span>
+          <ul class="du-dl-opt-list">
+            <li> Only 2 GB / file</li>
+          </ul>
+        </button>
+      </div>
+    </Form>
+</div>
+</body>
+</html>

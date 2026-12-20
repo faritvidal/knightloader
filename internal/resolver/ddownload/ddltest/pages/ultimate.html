@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Download {{.Name}}</title>
+<style>
+.dk-prem-card { display: flex; }
+.dk-prem-alert { color: #b42318; }
+</style>
+</head>
+<body>
+<a class="nav-link" href="/account">Dashboard</a>
+<div class="dk-prem-wrap">
+    <form name="F1" method="POST" action="">
+        <input type="hidden" name="op" value="download2">
+        <input type="hidden" name="id" value="{{.ID}}">
+        <input type="hidden" name="rand" value="peuv6q6exky5ffomzxh6ywxlvh4coqma6iol7rqriq">
+        <input type="hidden" name="referer" value="">
+        <input type="hidden" name="method_free" value="">
+        <input type="hidden" name="method_premium" value="1">
+        <div class="dk-prem-card">
+            <div class="dk-prem-icon" data-fn="{{.Name}}"></div>
+            <h1 class="dk-prem-name" title="{{.Name}}">{{.Name}}</h1>
+            <p class="dk-prem-size">{{.Size}}</p>
+            {{if .Password}}<div class="dk-prem-password">
+                <label>This file is protected by a password</label>
+                <input type="password" name="password" value="">
+            </div>
+            {{end}}<div class="dk-prem-actions">
+                <button type="button" id="downloadbtn" class="dk-prem-btn">Download</button>
+                <button type="button" id="dkImportBtn" class="dk-prem-btn dk-prem-btn--import" data-code="{{.ID}}">
+                    <span id="dkImportLabel">Import into my account</span>
+                </button>
+                <p class="dk-prem-import-hint" id="dkImportHint"></p>
+            </div>
+            <a href="/abuse" class="dk-prem-report">Report file</a>
+        </div>
+    </form>
+</div>
+</body>
+</html>

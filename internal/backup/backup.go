@@ -3,9 +3,11 @@
 //
 // The snapshot is the SQLite store, settings.json, which also holds the rule
 // sets and the schedule, and the state files that make up the rest of the
-// instance (StateFiles). Every secret in it is in the clear, so it restores
-// under another app key or none; the archive as a whole is sealed instead. A
-// restore never replaces the live files, since the running process holds them
+// instance (StateFiles). With a password every secret in it is in the clear,
+// so it restores under another app key or none, and the archive as a whole is
+// locked with the password instead (LockArchive). Without one the secrets
+// stay out (LeftOut), and its restore keeps the instance's own. A restore
+// never replaces the live files, since the running process holds them
 // open (Windows refuses the replacement, and the single-connection store
 // cannot be told to reopen). Stage validates an upload against a throwaway
 // copy and leaves the result for ApplyPending to put in place at the next
@@ -74,10 +76,14 @@ const (
 	// previousDirName holds the live files a restore replaces until every new
 	// one is in place, so a failed swap can put them back.
 	previousDirName = "restore-previous"
-	// pendingArchive is the one file in pendingDirName: the validated bundle,
+	// pendingArchive is the file in pendingDirName: the validated bundle,
 	// sealed with the instance's key when it has one, since it holds every
 	// secret of the backup in the clear.
 	pendingArchive = "archive"
+	// appliedMarker joins pendingArchive once the restore is in place. A
+	// staged copy that could not be removed then is only cleared at the next
+	// start-up, never applied over what has changed since.
+	appliedMarker = "applied"
 )
 
 // Manifest identifies one bundle: what build made it and when.
@@ -91,13 +97,34 @@ type Manifest struct {
 	// KeyID is the ID of the app key the login password was set under
 	// (appkey.Key.ID), empty without a key.
 	KeyID string `json:"keyId,omitempty"`
+	// LeftOut is set on a bundle made without its secrets.
+	LeftOut *LeftOut `json:"leftOut,omitempty"`
 }
+
+// LeftOut is what a bundle made without its secrets did not carry. Its
+// restore keeps the instance's own where the instance has them, and Check
+// says which of the others have to be entered again.
+type LeftOut struct {
+	// Settings are the groups of secrets settings.json held
+	// (settings.Settings.SecretGroups).
+	Settings []string `json:"settings,omitempty"`
+	// Tasks are the tasks whose archive or download password stayed out.
+	Tasks []string `json:"tasks,omitempty"`
+	// Accounts is whether the instance kept stored accounts.
+	Accounts bool `json:"accounts,omitempty"`
+}
+
+// ReEnterAccounts is the stored accounts in Report.ReEnter, beside the groups
+// of settings.SecretGroups. The task passwords count as
+// settings.SecretsArchivePasswords.
+const ReEnterAccounts = "accounts"
 
 // Build writes one backup archive to w.
 //
-// settingsJSON and files carry every secret in the clear, because a restore
-// that cannot put them back is not a restore. The caller's route is
-// responsible for requiring a session. dbPath must be a consistent snapshot
+// settingsJSON and files carry every secret in the clear, unless the manifest
+// says they were left out, because a restore that cannot put them back is not
+// a restore. The caller locks the archive. Its route is responsible for
+// requiring a session. dbPath must be a consistent snapshot
 // from store.Store.BackupTo, not the live file. files maps names out of
 // StateFiles to their content.
 func Build(w io.Writer, manifest Manifest, settingsJSON []byte, dbPath string, files map[string][]byte) (err error) {
@@ -188,24 +215,76 @@ type Report struct {
 	Paired bool `json:"paired"`
 	// Login is LoginRestored, LoginKept or LoginNone.
 	Login string `json:"login"`
+	// WithoutSecrets is whether the backup was made without its secrets.
+	WithoutSecrets bool `json:"withoutSecrets,omitempty"`
+	// ReEnter names the secrets such a backup left out that this instance
+	// has none of to keep: ReEnterAccounts and groups of
+	// settings.SecretGroups.
+	ReEnter []string `json:"reEnter,omitempty"`
+}
+
+// Live is what Check needs to know of the instance a restore would replace.
+type Live struct {
+	Key *appkey.Key
+	// Password is whether it has a login password.
+	Password bool
+	Settings settings.Settings
+	// Accounts is whether it keeps stored accounts.
+	Accounts bool
+	// TaskPasswords are the tasks that keep a password.
+	TaskPasswords []string
 }
 
 // Check validates an uploaded bundle as Stage does and writes nothing, so a
-// restore can be confirmed knowing what it brings. key and livePassword are
-// the instance's app key and whether it has a login password.
-func Check(zipBytes []byte, runningVersion string, key *appkey.Key, livePassword bool) (Report, error) {
+// restore can be confirmed knowing what it brings.
+func Check(zipBytes []byte, runningVersion string, live Live) (Report, error) {
 	u, err := validate(zipBytes, runningVersion)
 	if err != nil {
 		return Report{}, err
 	}
+	lo := u.manifest.LeftOut
+	if lo != nil {
+		reEnter, err := secretsToEnter(u, lo, live)
+		if err != nil {
+			return Report{}, err
+		}
+		login := LoginNone
+		if live.Password {
+			login = LoginKept
+		}
+		return Report{Manifest: u.manifest, Login: login, WithoutSecrets: true, ReEnter: reEnter}, nil
+	}
 	login := LoginRestored
 	if !u.signIn {
-		if login, err = loginOutcome(u.files[auth.FileName], u.manifest.KeyID, key, livePassword); err != nil {
+		if login, err = loginOutcome(u.files[auth.FileName], u.manifest.KeyID, live.Key, live.Password); err != nil {
 			return Report{}, err
 		}
 	}
 	group, ok := u.files["group.json"]
 	return Report{Manifest: u.manifest, Paired: ok && federation.GroupJoined(group), Login: login}, nil
+}
+
+// secretsToEnter is Report.ReEnter: what lo says stayed out that live cannot
+// fill in, in the order the confirmation lists it.
+func secretsToEnter(u upload, lo *LeftOut, live Live) ([]string, error) {
+	_, missing, err := settings.KeepSecrets(u.settings, live.Settings)
+	if err != nil {
+		return nil, fmt.Errorf("the backup's settings.json cannot be read: %w", err)
+	}
+	var out []string
+	if lo.Accounts && !live.Accounts {
+		out = append(out, ReEnterAccounts)
+	}
+	for _, group := range lo.Settings {
+		if slices.Contains(missing, group) && !slices.Contains(out, group) {
+			out = append(out, group)
+		}
+	}
+	lost := slices.ContainsFunc(lo.Tasks, func(id string) bool { return !slices.Contains(live.TaskPasswords, id) })
+	if lost && !slices.Contains(out, settings.SecretsArchivePasswords) {
+		out = append(out, settings.SecretsArchivePasswords)
+	}
+	return out, nil
 }
 
 // loginOutcome decides what a restore does with the login, from the backup's
@@ -595,6 +674,12 @@ func ApplyPending(dataDir string, key *appkey.Key) (applied bool, manifest Manif
 	} else if statErr != nil {
 		return false, Manifest{}, fmt.Errorf("restore: could not check for a staged restore: %w", statErr)
 	}
+	if _, err := os.Stat(filepath.Join(pending, appliedMarker)); err == nil {
+		if err := removeStaged(pending); err != nil {
+			return false, Manifest{}, fmt.Errorf("restore: could not clear the staged copy of the restore applied before: %w", err)
+		}
+		return false, Manifest{}, nil
+	}
 	if err := undoSwap(dataDir); err != nil {
 		return false, Manifest{}, fmt.Errorf("restore: could not put back the files of an interrupted restore: %w", err)
 	}
@@ -620,13 +705,22 @@ func ApplyPending(dataDir string, key *appkey.Key) (applied bool, manifest Manif
 		return false, manifest, fmt.Errorf("restore: could not put the restored files in place, and the old ones are back: %w", err)
 	}
 
-	if err := os.RemoveAll(pending); err != nil {
+	// Creating a file works where removing one that is held open does not.
+	if err := os.WriteFile(filepath.Join(pending, appliedMarker), nil, 0o600); err != nil {
 		return true, manifest, fmt.Errorf(
-			"restore: applied, but could not clear the staged copy (%w); "+
-				"it is harmless and will be re-applied, identically, next start-up", err)
+			"restore: applied, but the staged copy in %s could not be marked as applied (%w); "+
+				"remove that folder before the next start-up, or the restore is applied again", pending, err)
+	}
+	if err := removeStaged(pending); err != nil {
+		return true, manifest, fmt.Errorf(
+			"restore: applied, but could not clear the staged copy (%w); it is cleared at the next start-up", err)
 	}
 	return true, manifest, nil
 }
+
+// removeStaged removes the staged copy once it is in place. Tests stand in a
+// file system that refuses, as a scanner holding the archive open does.
+var removeStaged = os.RemoveAll
 
 // openPending opens the archive Stage left in pending.
 func openPending(pending string, key *appkey.Key) (*zip.Reader, error) {
@@ -662,8 +756,10 @@ func readStaged(zr *zip.Reader, name string) ([]byte, error) {
 // The database is stripped again and brought to this build's schema, and
 // given the live database's passkeys in place of its own: the passkeys of the
 // running server stay. Its login stays too unless the backup brings a
-// password this instance can check (see loginOutcome).
+// password this instance can check (see loginOutcome). A bundle made without
+// its secrets keeps every secret the instance has (keepOwnSettings).
 func prepare(staged *zip.Reader, ready, dataDir string, key *appkey.Key, manifest Manifest) (install, remove []string, err error) {
+	withoutSecrets := manifest.LeftOut != nil
 	if err := os.RemoveAll(ready); err != nil {
 		return nil, nil, err
 	}
@@ -685,20 +781,28 @@ func prepare(staged *zip.Reader, ready, dataDir string, key *appkey.Key, manifes
 		}
 	}
 
-	if err := prepareDatabase(filepath.Join(ready, dbEntry), filepath.Join(dataDir, dbEntry), key); err != nil {
+	if err := prepareDatabase(filepath.Join(ready, dbEntry), filepath.Join(dataDir, dbEntry), key, withoutSecrets); err != nil {
 		return nil, nil, fmt.Errorf("%s: %w", dbEntry, err)
+	}
+	if withoutSecrets {
+		if err := keepOwnSettings(ready, dataDir, key); err != nil {
+			return nil, nil, fmt.Errorf("%s: %w", settingsEntry, err)
+		}
 	}
 	if _, err := settings.LoadWithKey(ready, key); err != nil {
 		return nil, nil, err
 	}
 
-	login, err := takeSignIn(ready, dataDir, key, manifest.KeyID)
+	login, err := takeSignIn(ready, dataDir, key, manifest.KeyID, withoutSecrets)
 	if err != nil {
 		return nil, nil, err
 	}
 	// A sign-in the restore does not take keeps the live one, with the key
 	// it is sealed under and the old auth.json it may still import.
 	keep := func(n string) bool {
+		if withoutSecrets && slices.Contains(SecretFiles, n) {
+			return true
+		}
 		switch login {
 		case signInFromBackup:
 			return false
@@ -729,14 +833,17 @@ const (
 // readies the database in ready for it. A backup's sign-in replaces the live
 // one only when it has a password, the kit's or an old auth.json's this
 // instance can check, since no password would leave the instance open to
-// whoever reaches it. A sign-in from the backup comes without its passkeys,
-// as a restore always did.
-func takeSignIn(ready, dataDir string, key *appkey.Key, keyID string) (int, error) {
+// whoever reaches it, and never from a bundle made without its secrets. A
+// sign-in from the backup comes without its passkeys.
+func takeSignIn(ready, dataDir string, key *appkey.Key, keyID string, withoutSecrets bool) (int, error) {
 	s, err := store.Open(filepath.Join(ready, dbEntry))
 	if err != nil {
 		return 0, err
 	}
 	defer s.Close()
+	if withoutSecrets {
+		return signInLive, s.ReplaceSignInFrom(filepath.Join(dataDir, dbEntry))
+	}
 	kit, err := s.SignInHasPassword()
 	if err != nil {
 		return 0, err
@@ -781,7 +888,10 @@ func livePassword(dataDir string, key *appkey.Key) (bool, error) {
 	return auth.HasPassword(dataDir, key)
 }
 
-func prepareDatabase(ready, live string, key *appkey.Key) error {
+// prepareDatabase readies the restored database at ready. One from a bundle
+// made without its secrets gets the live database's task passwords as well,
+// where it has the same task.
+func prepareDatabase(ready, live string, key *appkey.Key, withoutSecrets bool) error {
 	if err := stripDatabase(ready); err != nil {
 		return err
 	}
@@ -789,11 +899,38 @@ func prepareDatabase(ready, live string, key *appkey.Key) error {
 	if err != nil {
 		return err
 	}
-	if err := s.ReplacePasskeysFrom(live); err != nil {
+	err = s.ReplacePasskeysFrom(live)
+	if err == nil && withoutSecrets {
+		err = s.KeepPasswordsFrom(live)
+	}
+	if err != nil {
 		s.Close()
 		return err
 	}
 	return s.Close()
+}
+
+// keepOwnSettings writes the live instance's secrets into the restored
+// settings.json in ready, where it has the same entry (settings.KeepSecrets).
+// Live settings that cannot be read give none, so a restore can still mend an
+// instance whose settings are broken.
+func keepOwnSettings(ready, dataDir string, key *appkey.Key) error {
+	path := filepath.Join(ready, settingsEntry)
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return err
+	}
+	live := settings.Defaults()
+	if st, err := settings.LoadWithKey(dataDir, key); err == nil {
+		live = st.Get()
+	} else {
+		log.Printf("restore: the live settings cannot be read, so none of their secrets are kept: %v", err)
+	}
+	merged, _, err := settings.KeepSecrets(raw, live)
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(path, merged, 0o600)
 }
 
 // renameFile is os.Rename, replaced by a test that makes one fail.

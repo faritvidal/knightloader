@@ -1,23 +1,32 @@
-import { useEffect, useRef } from 'react';
-import { autoBackupHref, fetchAutoBackups, type AutoBackupState } from '../../../lib/api';
+import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import type { AutoBackupSettings } from '@glimstone/core';
+import { componentText } from '@glimstone/core/componentTexts';
+import { AutoBackupCard } from '@glimstone/react/AutoBackupCard';
+import { Card } from '@glimstone/react/Card';
+import { autoBackupHref, fetchAutoBackups, setBackupPassword, type AutoBackupState, type Settings } from '../../../lib/api';
 import { useT } from '../../../lib/i18n';
 import { fmtBytes, fmtDate } from '../../../lib/format';
 import { useResource } from '../../../lib/useResource';
-import { ErrorCard, LoadingCard, NumberInput, ToggleRow } from '../../../components/ui';
-import { useDraft } from '../context';
-import { SettingPathInput, SettingRow } from '../controls';
+import { FolderPicker } from '../../../components/FolderPicker';
+import { ErrorCard, LoadingCard } from '../../../components/ui';
+import { useDraft, useFieldError } from '../context';
+import { BackupButtons } from './BackupButtons';
 
 /**
- * AutoBackupSection schedules the same archive the download button makes and
- * lists what the schedule has written. The switch and its three rows belong to
- * the shared draft; the files and the last run are read from the server.
+ * AutoBackupsCard schedules the same archive Download backup makes, drawn by
+ * GlimStone's automatic backups card, with Download backup and Upload backup
+ * at its end. The schedule and whether the stored passwords go along belong
+ * to the shared draft; the files, the last run and whether a backup password
+ * is set are read from the server, which keeps the password. A restore that
+ * restarts the server reports through `onShutdown`.
  */
-export function AutoBackupSection({ hue }: { hue: number }) {
-  const { t } = useT();
+export function AutoBackupsCard({ hue, onShutdown }: { hue: number; onShutdown: () => void }) {
+  const { t, lang, locale } = useT();
   const { cfg, patch, dirty } = useDraft();
+  const folderError = useFieldError('backupDir');
   const { data, failed, loading, reload, setData } = useResource<AutoBackupState>(fetchAutoBackups);
-
-  const on = cfg.backupAuto ?? false;
+  const [picking, setPicking] = useState<((path: string | null) => void) | null>(null);
 
   // A save can switch the schedule on or move its folder, so the state is re-read then.
   const wasDirty = useRef(dirty);
@@ -36,122 +45,168 @@ export function AutoBackupSection({ hue }: { hue: number }) {
     return () => window.clearInterval(id);
   }, [due, setData]);
 
-  if (loading) return <LoadingCard nested label={t('common.loading')} />;
+  const credentialsLabel = t('settings.backupCard.credentials');
+  const hint = t('settings.autoBackup.titleHint', {
+    download: t('settings.system.backupButton'),
+    upload: t('settings.system.restoreButton'),
+    credentials: credentialsLabel,
+  });
+
+  if (loading) return <LoadingCard label={t('common.loading')} />;
   if (failed || !data) {
+    // The buttons do not need the schedule, so they stay when it cannot be read.
+    // Whether a backup password is set is unknown then, so a download asks for one.
     return (
-      <ErrorCard nested message={t('settings.autoBackup.loadFailed')} retry={reload} retryLabel={t('common.retry')} />
+      <Card title={t('settings.autoBackup.title')} hint={hint} hueIndex={hue}>
+        <div className="flex flex-col gap-4">
+          <ErrorCard nested message={t('settings.autoBackup.loadFailed')} retry={reload} retryLabel={t('common.retry')} />
+          <BackupButtons locked={false} onShutdown={onShutdown} />
+        </div>
+      </Card>
     );
   }
 
+  const value: AutoBackupSettings = {
+    on: cfg.backupAuto ?? false,
+    everyDays: cfg.backupIntervalDays ?? 1,
+    at: cfg.backupAt ?? '03:00',
+    keep: cfg.backupKeep ?? 7,
+    folder: cfg.backupDir ?? '',
+  };
+  function change(next: AutoBackupSettings) {
+    const changed: Partial<Settings> = {};
+    if (next.on !== value.on) changed.backupAuto = next.on;
+    if (next.everyDays !== value.everyDays) changed.backupIntervalDays = next.everyDays;
+    if (next.at !== value.at) changed.backupAt = next.at;
+    if (next.keep !== value.keep) changed.backupKeep = next.keep;
+    if (next.folder !== value.folder) changed.backupDir = next.folder;
+    patch(changed);
+  }
+
+  // The card's words are this app's, and GlimStone's where it has none. A
+  // sentence GlimStone fills in itself keeps its placeholders.
+  const text = {
+    ...componentText(lang).autoBackupCard,
+    title: t('settings.autoBackup.title'),
+    hint,
+    running: t('settings.backupCard.on'),
+    stopped: t('settings.backupCard.off'),
+    last: t('settings.backupCard.last', { when: '{when}' }),
+    none: t('settings.backupCard.none'),
+    nextToday: t('settings.backupCard.today', { at: '{at}' }),
+    nextTomorrow: t('settings.backupCard.tomorrow', { at: '{at}' }),
+    nextOn: t('settings.backupCard.later', { day: '{day}', at: '{at}' }),
+    kept: t('settings.backupCard.kept', { n: '{count}', of: '{keep}' }),
+    everyDays: t('settings.autoBackup.interval'),
+    everyDaysShort: t('settings.backupCard.everyDays'),
+    everyDaysHint: t('settings.autoBackup.intervalHint'),
+    atShort: t('settings.backupCard.at'),
+    atHint: t('settings.backupCard.atHint'),
+    keep: t('settings.autoBackup.keep'),
+    keepShort: t('settings.backupCard.keep'),
+    keepHint: t('settings.autoBackup.keepHint'),
+    folder: t('settings.autoBackup.where'),
+    folderShort: t('settings.backupCard.folder'),
+    folderHint: t('settings.autoBackup.whereHint'),
+    passwordSave: t('settings.backupCard.set'),
+    passwordRemove: t('settings.backupCard.remove'),
+    guarded: t('settings.backupCard.sealed'),
+    carried: t('settings.backupCard.carried'),
+    leftOut: t('settings.backupCard.leftOut'),
+    open: t('settings.backupCard.open'),
+    openHint: t('settings.backupCard.openHint'),
+    credentials: credentialsLabel,
+    credentialsShort: credentialsLabel,
+    credentialsWaiting: t('settings.backupCard.credentialsWaiting'),
+  };
+
+  // The folder field is gone while the switch is off, so its refusal moves up with the others.
+  const failures = [value.on ? undefined : folderError, lastFailure(data, t)].filter((line): line is string => !!line);
   const newest = data.files[0];
+
   return (
-    <div className="flex flex-col gap-4">
-      <div data-new="auto-backups">
-        <ToggleRow
-          hue={hue}
-          label={t('settings.autoBackup.title')}
-          hint={t('settings.autoBackup.titleHint')}
-          checked={on}
-          onChange={(backupAuto) => patch({ backupAuto })}
-        />
-      </div>
-
-      {on && (
-        <>
-          <SettingRow control="short" label={t('settings.autoBackup.interval')} hint={t('settings.autoBackup.intervalHint')}>
-            <NumberInput
-              value={cfg.backupIntervalDays ?? 1}
-              min={1}
-              max={365}
-              onValue={(v) => patch({ backupIntervalDays: Math.max(1, v) })}
-            />
-          </SettingRow>
-
-          <SettingRow control="short" label={t('settings.autoBackup.keep')} hint={t('settings.autoBackup.keepHint')}>
-            <NumberInput
-              value={cfg.backupKeep ?? 7}
-              min={1}
-              max={1000}
-              onValue={(v) => patch({ backupKeep: Math.max(1, v) })}
-            />
-          </SettingRow>
-
-          <SettingRow control="long" label={t('settings.autoBackup.where')} hint={t('settings.autoBackup.whereHint')}>
-            <SettingPathInput
-              field="backupDir"
-              value={cfg.backupDir ?? ''}
-              onValue={(backupDir) => patch({ backupDir })}
-              placeholder={data.defaultDir}
-              title={t('settings.autoBackup.where')}
-              label={t('settings.autoBackup.where')}
-              missingHint={t('settings.autoBackup.missing')}
-            />
-          </SettingRow>
-
-          <div className="flex flex-col gap-1">
-            <span className="text-sm text-carbon-textSub">
-              {newest ? t('settings.autoBackup.last', { when: fmtDate(newest.createdAt) }) : t('settings.autoBackup.none')}
-            </span>
-            <LastRun state={data} />
-            {data.nextRunAt && !data.running && (
-              <span className="text-meta text-carbon-textMuted">
-                {t('settings.autoBackup.next', { when: fmtDate(data.nextRunAt) })}
-              </span>
-            )}
-          </div>
-        </>
-      )}
-
-      {/* Kept while the switch is off, so the backups already written can still be fetched. */}
-      {data.files.length > 0 && (
-        <div className="flex flex-col gap-2">
-          {data.files.map((f) => (
-            <div key={f.name} className="flex flex-wrap items-center gap-3 text-sm">
-              <span className="min-w-0 break-all text-carbon-textSub" dir="ltr">
-                {f.name}
-              </span>
-              <span className="glim-num text-carbon-text">{fmtBytes(f.bytes)}</span>
-              <span className="flex-1" />
-              {/* An anchor for its download attribute, drawn as a badge. */}
-              <a
-                href={autoBackupHref(f.name)}
-                download
-                className="inline-flex h-[var(--btn-h)] shrink-0 items-center rounded-[var(--radius-pill)] bg-carbon-surface2
-                  px-2.5 text-xs font-medium text-carbon-textSub transition-colors hover:bg-hover hover:text-carbon-text"
-              >
-                {t('settings.diagnostics.fileDownload')}
-              </a>
-            </div>
-          ))}
+    <div data-new="auto-backups">
+      <AutoBackupCard
+        value={value}
+        onChange={change}
+        locked={data.locked}
+        onPassword={(password) => setBackupPassword(password).then(setData)}
+        credentials={cfg.backupCredentials ?? true}
+        onCredentials={(on) => patch({ backupCredentials: on })}
+        latest={newest ? new Date(newest.createdAt) : null}
+        stored={data.files.length}
+        text={text}
+        app="KnightLoader"
+        lang={locale || lang}
+        pickFolder={() => new Promise<string | null>((resolve) => setPicking(() => resolve))}
+        folderPlaceholder={data.defaultDir}
+        folderError={value.on ? folderError : undefined}
+        failures={failures}
+        hueIndex={hue}
+        labelKeys={{ save: 'settings.backupCard.set', remove: 'settings.backupCard.remove' }}
+      >
+        {/* One item, so the slot's row does not squeeze the file list beside the buttons. */}
+        <div className="flex w-full flex-col gap-3">
+          {value.on && data.running && <p className="text-meta text-stone-textMuted">{t('settings.autoBackup.running')}</p>}
+          {/* Kept while the switch is off, so the backups already written can still be fetched. */}
+          {data.files.length > 0 && (
+            <ul className="flex flex-col gap-2">
+              {data.files.map((f) => (
+                <li key={f.name} className="flex flex-wrap items-center gap-3 text-sm">
+                  <span className="min-w-0 break-all text-stone-textSub" dir="ltr">
+                    {f.name}
+                  </span>
+                  <span className="glim-num text-stone-text">{fmtBytes(f.bytes)}</span>
+                  <span className="flex-1" />
+                  {/* An anchor for its download attribute, drawn as a badge. */}
+                  <a
+                    href={autoBackupHref(f.name)}
+                    download
+                    aria-label={t('settings.backupCard.fetch', { when: fmtDate(f.createdAt), size: fmtBytes(f.bytes) })}
+                    className="inline-flex h-[var(--btn-h)] shrink-0 items-center rounded-[var(--radius-pill)] bg-stone-surface2
+                      px-2.5 text-xs font-medium text-stone-textSub transition-colors hover:bg-hover hover:text-stone-text"
+                  >
+                    {t('settings.diagnostics.fileDownload')}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          )}
+          <BackupButtons locked={data.locked} onShutdown={onShutdown} />
         </div>
-      )}
+      </AutoBackupCard>
+      {picking &&
+        createPortal(
+          <FolderPicker
+            value={value.folder || data.defaultDir}
+            title={t('settings.autoBackup.where')}
+            missingHint={t('settings.autoBackup.missing')}
+            onClose={() => {
+              picking(null);
+              setPicking(null);
+            }}
+            onPick={(path) => {
+              picking(path);
+              setPicking(null);
+            }}
+          />,
+          document.body,
+        )}
     </div>
   );
 }
 
-/** LastRun says what is going on now, or why the last run wrote nothing. */
-function LastRun({ state }: { state: AutoBackupState }) {
-  const { t } = useT();
+/** Why the last run wrote nothing, or nothing when it wrote its file. */
+function lastFailure(state: AutoBackupState, t: ReturnType<typeof useT>['t']): string | undefined {
   const last = state.last;
-  if (state.running) {
-    return <span className="text-sm text-carbon-textSub">{t('settings.autoBackup.running')}</span>;
+  if (state.running || !last) return undefined;
+  if (last.secretsLeftOut) return t('settings.autoBackup.secretsLeftOut', { when: fmtDate(last.at), error: last.secretsLeftOut });
+  if (last.error) return t('settings.autoBackup.failed', { when: fmtDate(last.at), error: last.error });
+  if (last.skipped) {
+    return t('settings.autoBackup.lowSpace', {
+      free: fmtBytes(last.freeBytes ?? 0),
+      floor: fmtBytes(last.floorBytes ?? 0),
+    });
   }
-  if (last?.error) {
-    return (
-      <span className="text-sm text-statusFail">
-        {t('settings.autoBackup.failed', { when: fmtDate(last.at), error: last.error })}
-      </span>
-    );
-  }
-  if (last?.skipped) {
-    return (
-      <span className="text-sm text-statusWarn">
-        {t('settings.autoBackup.lowSpace', {
-          free: fmtBytes(last.freeBytes ?? 0),
-          floor: fmtBytes(last.floorBytes ?? 0),
-        })}
-      </span>
-    );
-  }
-  return null;
+  return undefined;
 }

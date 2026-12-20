@@ -54,7 +54,7 @@ func (a *App) ClientCategory(name, dir string) (string, error) {
 	}
 	if created {
 		log.Printf("category %q created for a download client's grabs, with the folder %s", name, dir)
-		a.afterSettingsChange(a.Settings.Get())
+		a.afterSettingsChange()
 	}
 	return id, nil
 }

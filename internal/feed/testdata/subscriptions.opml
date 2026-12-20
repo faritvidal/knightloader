@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<opml version="2.0">
+  <head>
+    <title>Abonnements</title>
+  </head>
+  <body>
+    <outline text="Podcasts" title="Podcasts">
+      <outline type="rss" text="Kellerfunk" title="Kellerfunk" xmlUrl="https://kellerfunk.example/feed.xml" htmlUrl="https://kellerfunk.example/"/>
+      <outline text="Wissen">
+        <outline type="rss" text="Kurzgesagt" xmlUrl="https://www.youtube.com/feeds/videos.xml?channel_id=UCsXVk37bltHxD1rDPwtNM8Q"/>
+        <outline type="rss" text="Raumzeit &amp; Co" xmlurl="https://raumzeit.example/feed/mp3?a=1&amp;b=2"/>
+      </outline>
+    </outline>
+    <outline type="rss" text="Kellerfunk again" xmlUrl="https://kellerfunk.example/feed.xml"/>
+    <outline type="rss" text="Releases" xmlUrl="  https://github.example/owner/repo/releases.atom  "/>
+    <outline type="rss" text="Old FTP" xmlUrl="ftp://files.example/feed.xml"/>
+    <outline text="A link without a feed" htmlUrl="https://nofeed.example/"/>
+  </body>
+</opml>

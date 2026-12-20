@@ -65,6 +65,7 @@ import { FailureAdvice } from './FailureAdvice';
 import { HosterIcon } from './HosterIcon';
 import { ProgressBar } from './ProgressBar';
 import {
+  OfflinePill,
   RepairPill,
   ResolverBadge,
   StatusPill,
@@ -188,6 +189,11 @@ export interface CellContext {
    */
   onRemovePackage?: (ids: string[]) => void;
   /**
+   * Takes rows off the list at once, with the undo in the toast, as Del does.
+   * Without it a row shows no Remove button.
+   */
+  onRemove?: (ids: string[]) => void;
+  /**
    * The latest unpacking of each file's archive, keyed by task id, with every
    * part of a set pointing at its archive's job (Archives.tsx's
    * extractionsByTask). Absent in the collector, where nothing is unpacked.
@@ -195,6 +201,8 @@ export interface CellContext {
   extractions?: ReadonlyMap<string, ExtractJob>;
   /** The task the queue halts after (QueueState.stopMark), when one is marked. */
   stopMark?: string;
+  /** The downloads waiting on a captcha only the phone app can show. */
+  phoneCaptchas?: ReadonlySet<string>;
 }
 
 export interface ColumnDef {
@@ -329,16 +337,16 @@ export function RowSwitch({
         }}
         disabled={busy}
         onClick={onFlip}
-        className={`relative h-3.5 w-7 shrink-0 rounded-[var(--radius-pill)] transition-colors disabled:opacity-40 ${
-          on ? 'bg-carbon-surface3' : 'bg-carbon-surface2'
+        className={`relative h-3.5 w-7 shrink-0 rounded-[var(--radius-pill)] transition-colors disabled:bg-off ${
+          on ? 'bg-stone-surface3' : 'bg-stone-surface2'
         }`}
       >
         {/* start-0 is load-bearing: without it the knob starts from its static
             position, which the button's inherited text-align centres, and the
             knob then slides out past the track. */}
         <span
-          className={`absolute start-0 top-0.5 h-2.5 w-2.5 rounded-[var(--radius-pill)] shadow-sm transition-[translate] duration-150 ${
-            on ? 'translate-x-4 rtl:-translate-x-4 bg-carbon-textSub' : 'translate-x-0.5 rtl:-translate-x-0.5 bg-carbon-textMuted'
+          className={`absolute start-0 top-0.5 h-2.5 w-2.5 rounded-[var(--radius-pill)] shadow-sm transition-[translate] ${
+            on ? 'translate-x-4 rtl:-translate-x-4 bg-stone-textSub' : 'translate-x-0.5 rtl:-translate-x-0.5 bg-stone-textMuted'
           }`}
         />
       </button>
@@ -396,7 +404,7 @@ export const reasonKey: Record<string, TranslationKey> = {
 const availChip: Record<Exclude<Availability, ''>, { key: TranslationKey; tone: string }> = {
   online: { key: 'task.online', tone: 'text-statusOk' },
   offline: { key: 'task.offline', tone: 'text-statusFail' },
-  uncheckable: { key: 'task.uncheckable', tone: 'text-carbon-textMuted' },
+  uncheckable: { key: 'task.uncheckable', tone: 'text-stone-textMuted' },
 };
 
 // The same verdict as availChip, as a dot rather than a word, for the name cell
@@ -456,7 +464,7 @@ function TooltipField({ label, children, ltr }: { label: string; children: React
   return (
     <div className="min-w-0">
       <div className="glim-eyebrow">{label}</div>
-      <div dir={ltr ? 'ltr' : undefined} className="text-carbon-text [overflow-wrap:anywhere]">
+      <div dir={ltr ? 'ltr' : undefined} className="text-stone-text [overflow-wrap:anywhere]">
         {children}
       </div>
     </div>
@@ -482,9 +490,9 @@ export function failureFallback(task: Task, t: Translate): Record<string, string
 function FailureDetail({ failure, t }: { failure: Explained; t: Translate }) {
   return (
     <div className="flex flex-col gap-1.5">
-      <div className="font-medium text-carbon-text [overflow-wrap:anywhere]">{failure.line}</div>
+      <div className="font-medium text-stone-text [overflow-wrap:anywhere]">{failure.line}</div>
       <TooltipField label={t('failure.next')}>{failure.next}</TooltipField>
-      {failure.raw && <div className="text-carbon-textMuted">{t('failure.rawInDetails')}</div>}
+      {failure.raw && <div className="text-stone-textMuted">{t('failure.rawInDetails')}</div>}
     </div>
   );
 }
@@ -521,10 +529,10 @@ function RowTooltipContent({ task, t, base }: { task: Task; t: Translate; base: 
       {/* text-xs, the scale's 12px dense row: the type scale is a fixed
           four-row table (20/14/12/11), and a fifth size is a bug to fix rather
           than a row to add. */}
-      <div dir="ltr" className="break-words text-xs font-semibold text-carbon-text">
+      <div dir="ltr" className="break-words text-xs font-semibold text-stone-text">
         {name}
       </div>
-      <div className="flex flex-col gap-1.5 border-t border-carbon-border/60 pt-2">
+      <div className="flex flex-col gap-1.5 border-t border-stone-border/60 pt-2">
         {showUrl && (
           <TooltipField label={t('task.tooltip.url')} ltr>
             {task.url}
@@ -665,7 +673,7 @@ export function PriorityTag({ value, names, t }: { value: number; names: Map<num
     <Tip
       tip={label}
       label={label}
-      className={`inline-flex shrink-0 leading-none ${value > 0 ? 'text-accentGlyph' : 'text-carbon-textMuted'}`}
+      className={`inline-flex shrink-0 leading-none ${value > 0 ? 'text-accentGlyph' : 'text-stone-textMuted'}`}
     >
       <PriorityGlyph steps={value} />
     </Tip>
@@ -705,7 +713,7 @@ export function RowMarks({ items, ctx }: { items: Task[]; ctx: CellContext }) {
   if (items.every((x) => !!x.forced))
     marks.push({ id: 'forced', label: t('task.forced'), icon: <IconBolt />, ink: 'text-accentGlyph' });
   if (items.every((x) => !x.enabled))
-    marks.push({ id: 'off', label: t('task.waiting.disabled'), icon: <IconPower />, ink: 'text-carbon-textSub' });
+    marks.push({ id: 'off', label: t('task.waiting.disabled'), icon: <IconPower />, ink: 'text-stone-textSub' });
   return marks.map((m) => (
     <Tip
       key={m.id}
@@ -721,7 +729,7 @@ export function RowMarks({ items, ctx }: { items: Task[]; ctx: CellContext }) {
 /** FileKindGlyph is the glyph before a link's name that says what kind of file it is. */
 function FileKindGlyph({ kind }: { kind: FileKind }) {
   const Glyph = FILE_KIND_GLYPH[kind];
-  return <Glyph width={14} height={14} className="shrink-0 text-carbon-textMuted" data-file-kind={kind} data-new="file-kinds" />;
+  return <Glyph width={14} height={14} className="shrink-0 text-stone-textMuted" data-file-kind={kind} data-new="file-kinds" />;
 }
 
 function NameCell({ task, ctx }: { task: Task; ctx: CellContext }) {
@@ -755,6 +763,9 @@ function NameCell({ task, ctx }: { task: Task; ctx: CellContext }) {
   // stay one line tall: the cause rides on the name's line and its sentence
   // waits in the tag's bubble. The status dot already says the link is dead.
   const slim = ctx.profile === 'collector' && !!failure && !!reason;
+  // A link the source took down says Offline in the status column, and the
+  // name line would only repeat it.
+  const offline = !slim && task.status === 'error' && task.reason === 'gone';
   // The typed cause is a tag rather than a second sentence: a column reading
   // "disk full" four times is one fact about this box, where four hoster
   // sentences that each mean it are four things to read. Quiet eyebrow type
@@ -773,8 +784,8 @@ function NameCell({ task, ctx }: { task: Task; ctx: CellContext }) {
         <button
           type="button"
           {...openHover}
-          className="glim-eyebrow max-w-[45%] shrink-0 truncate rounded-[var(--radius-pill)] bg-carbon-surface2 px-1.5 py-0.5
-            transition-colors hover:bg-hover hover:text-carbon-textSub"
+          className="glim-eyebrow max-w-[45%] shrink-0 truncate rounded-[var(--radius-pill)] bg-stone-surface2 px-1.5 py-0.5
+            transition-colors hover:bg-hover hover:text-stone-textSub"
           onClick={() => setWhyOpen(true)}
         >
           {t(reason)}
@@ -800,7 +811,7 @@ function NameCell({ task, ctx }: { task: Task; ctx: CellContext }) {
           <FileKindGlyph kind={fileKindOf(task)} />
           {/* text-sm is the scale's body row; a half-pixel value is not a step
               the four-row table has. */}
-          <div dir="ltr" {...tip.triggerProps} className="min-w-0 truncate text-start text-sm text-carbon-text">
+          <div dir="ltr" {...tip.triggerProps} className="min-w-0 truncate text-start text-sm text-stone-text">
             {/* task.ext is a display-only hint (see core.Task.Ext), never
                 appended to task.name itself: Name stays the resolved-versus-
                 placeholder sentinel the backend's rename and probe guards key
@@ -815,7 +826,7 @@ function NameCell({ task, ctx }: { task: Task; ctx: CellContext }) {
       {whyOpen && reason && (
         <FailureAdvice task={task} base={base} reasonLabel={reason} onClose={() => setWhyOpen(false)} />
       )}
-      {failure && !slim && (
+      {failure && !slim && !offline && (
         // No box of its own, because the shade step is the separation.
         <div className={`mt-0.5 flex items-center gap-1.5 text-meta ${parked}`}>
           {tag}
@@ -836,7 +847,7 @@ function NameCell({ task, ctx }: { task: Task; ctx: CellContext }) {
               Not the accent, because a retry that has not happened yet is
               waiting rather than activity. */}
           {retrying && (
-            <Tip tip={t('task.retryPending')} label={t('task.retryPending')} className="shrink-0 text-carbon-textMuted">
+            <Tip tip={t('task.retryPending')} label={t('task.retryPending')} className="shrink-0 text-stone-textMuted">
               <IconRetry width={11} height={11} />
             </Tip>
           )}
@@ -870,7 +881,7 @@ export function ProgressCell({
     : { loaded, size, done, active, live };
   const p = pct(bar.loaded, bar.size, bar.done);
   // A failed row draws no bar, and keeps how far it got.
-  if (!bar.active) return <span className="glim-num text-meta text-carbon-textMuted">{fmtPct(p)}</span>;
+  if (!bar.active) return <span className="glim-num text-meta text-stone-textMuted">{fmtPct(p)}</span>;
   return (
     // `live` answers both of the bar's "is anything happening" questions,
     // because it is the same question: a bar with no size behind it loops, a
@@ -901,7 +912,7 @@ function AvailDot({ avail, title, mixed }: { avail: Availability | undefined; ti
         // Mixed is the package's third answer and outranks the verdict below. A
         // folder with one dead link among nine good ones is neither green nor
         // red, and painting it either way hides the row somebody has to act on.
-        mixed ? 'bg-statusWarnSolid' : avail ? availDot[avail] : 'bg-carbon-textMuted/40'
+        mixed ? 'bg-statusWarnSolid' : avail ? availDot[avail] : 'bg-stone-textMuted/40'
       }`}
     />
   );
@@ -949,7 +960,7 @@ function AvailCell({ task, t }: { task: Task; t: Translate }) {
   return (
     <span className={STATUS_LINE}>
       {dot}
-      <Tip tip={t('task.waiting.premium')} className="min-w-0 truncate text-meta text-carbon-textMuted">
+      <Tip tip={t('task.waiting.premium')} className="min-w-0 truncate text-meta text-stone-textMuted">
         {t('task.waiting.premium')}
       </Tip>
     </span>
@@ -980,6 +991,8 @@ const waitingKey: Partial<Record<NonNullable<Task['waiting']>, TranslationKey>> 
   module: 'task.waiting.module',
   premium: 'task.waiting.premium',
   ffmpeg: 'task.waiting.ffmpeg',
+  connection: 'task.waiting.connection',
+  conflict: 'task.waiting.conflict',
 };
 
 // A full slot count and a stopped queue hold every waiting row alike, and the
@@ -992,13 +1005,34 @@ const queueWideWaiting = new Set<NonNullable<Task['waiting']>>(['slot', 'halted'
 // which cuts mid-word with no ellipsis and no way to read the rest.
 const STATUS_LINE = 'inline-flex min-w-0 max-w-full items-center gap-2';
 
-function StatusCell({ task, t, unpack }: { task: Task; t: Translate; unpack: Unpacking | null }) {
+function StatusCell({
+  task,
+  t,
+  unpack,
+  phoneCaptcha,
+}: {
+  task: Task;
+  t: Translate;
+  unpack: Unpacking | null;
+  phoneCaptcha: boolean;
+}) {
   // A staged row can still turn up in the download list's history views, where
   // the availability dot is the only honest reading: the transfer has not begun
   // and the row has no state of its own yet.
   if (task.status === 'collected') return <AvailCell task={task} t={t} />;
   const state = rowState(task);
   const shown = unpack && !seedingOutranks(state, unpack) ? unpack : null;
+  // The backend only says that it waits for a captcha, and a Turnstile never
+  // comes up on this page, so the row says where to answer it.
+  const note = phoneCaptcha && task.status === 'running' ? t('captcha.phoneOnly') : task.note;
+  // No retry count beside it: nothing brings a removed file back.
+  if (task.status === 'error' && task.reason === 'gone') {
+    return (
+      <span className={STATUS_LINE}>
+        <OfflinePill />
+      </span>
+    );
+  }
   return (
     <span className={STATUS_LINE}>
       {task.status === 'done' && task.repair ? (
@@ -1017,35 +1051,35 @@ function StatusCell({ task, t, unpack }: { task: Task; t: Translate; unpack: Unp
           moving", which is the question somebody asks while looking at the
           status. Muted and truncating, since it is a sentence from somebody
           else's program and may be long. */}
-      {task.note && (
-        <Tip tip={task.note} className="min-w-0 truncate text-meta text-carbon-textMuted">
-          {task.note}
+      {note && (
+        <Tip tip={note} className="min-w-0 truncate text-meta text-stone-textMuted">
+          {note}
         </Tip>
       )}
       {/* A debrid service fetching a torrent onto its own servers, whose
           progress the bar shows until the files start coming here. */}
-      {!task.note && task.status === 'running' && task.remote && <RemoteNote task={task} remote={task.remote} t={t} />}
+      {!note && task.status === 'running' && task.remote && <RemoteNote task={task} remote={task.remote} t={t} />}
       {/* Why JDownloader has a download KnightLoader's own client for the
           hoster started: the client could not use the login. */}
-      {!task.note && task.takeover && task.status !== 'done' && (
+      {!note && task.takeover && task.status !== 'done' && (
         <Tip
           tip={t('task.takeover', { host: task.takeover })}
-          className="min-w-0 truncate text-meta text-carbon-textMuted"
+          className="min-w-0 truncate text-meta text-stone-textMuted"
         >
           {t('task.takeover', { host: task.takeover })}
         </Tip>
       )}
       {/* Why another backend has a download KnightLoader's own client for the
           hoster started: the hoster asked for a browser check. */}
-      {!task.note && !task.takeover && task.browserCheck && task.status !== 'done' && task.status !== 'error' && (
-        <Tip tip={browserCheckNote(task, t)} className="min-w-0 truncate text-meta text-carbon-textMuted">
+      {!note && !task.takeover && task.browserCheck && task.status !== 'done' && task.status !== 'error' && (
+        <Tip tip={browserCheckNote(task, t)} className="min-w-0 truncate text-meta text-stone-textMuted">
           {browserCheckNote(task, t)}
         </Tip>
       )}
       {/* Why a torrent a debrid service was given first is with another
           backend now, which otherwise only the log says. */}
-      {!task.note && !task.remote && !task.takeover && !task.browserCheck && task.declined && task.status === 'running' && (
-        <Tip tip={declinedHint(task.declined, t)} className="min-w-0 truncate text-meta text-carbon-textMuted">
+      {!note && !task.remote && !task.takeover && !task.browserCheck && task.declined && task.status === 'running' && (
+        <Tip tip={declinedHint(task.declined, t)} className="min-w-0 truncate text-meta text-stone-textMuted">
           {t('task.declined', { service: resolverLabel(task.declined.service, t) })}
         </Tip>
       )}
@@ -1058,13 +1092,13 @@ function StatusCell({ task, t, unpack }: { task: Task; t: Translate; unpack: Unp
           Only when there is no note: a backend's sentence about what it is
           doing right now is more specific than our reason for not having
           started it, and two greys on one line stop the cell being readable. */}
-      {!task.note && !task.takeover && !task.browserCheck && task.waiting && !queueWideWaiting.has(task.waiting) && (
+      {!note && !task.takeover && !task.browserCheck && task.waiting && !queueWideWaiting.has(task.waiting) && (
         // A bubble for the same reason task.note has one: this column is narrow
         // by default and several of these reasons are longer in German than the
         // space they get, so the ellipsis needs somewhere to lead.
         <Tip
           tip={t(task.waiting === 'spare' ? 'task.waiting.spareHint' : (waitingKey[task.waiting] ?? 'task.waiting.slot'))}
-          className="min-w-0 truncate text-meta text-carbon-textMuted"
+          className="min-w-0 truncate text-meta text-stone-textMuted"
         >
           {t(waitingKey[task.waiting] ?? 'task.waiting.slot')}
         </Tip>
@@ -1075,7 +1109,7 @@ function StatusCell({ task, t, unpack }: { task: Task; t: Translate; unpack: Unp
           compete for the line. Compact here because this column is 148px by
           default and 90px at its floor; the whole sentence is one hover away in
           the row tooltip. */}
-      {!task.note && <RetryNote task={task} form="compact" />}
+      {!note && <RetryNote task={task} form="compact" />}
       {/* Only a real verdict is shown. An unverified download stays unmarked,
           because a tick that also means "not checked" is worse than none. */}
       {task.checksum === 'ok' && (
@@ -1123,7 +1157,7 @@ function RemoteNote({ task, remote, t }: { task: Task; remote: RemoteFetch; t: T
   const hint = [t('task.remoteHint', { service, percent })];
   if (remote.seeds) hint.push(t('task.remoteSeeds', { n: remote.seeds }));
   return (
-    <Tip tip={hint.join(' ')} className="min-w-0 truncate text-meta text-carbon-textMuted">
+    <Tip tip={hint.join(' ')} className="min-w-0 truncate text-meta text-stone-textMuted">
       {line}
     </Tip>
   );
@@ -1223,11 +1257,11 @@ function UnpackStatus({
     <Tip tip={detail} className={STATUS_LINE}>
       <UnpackPill state={state} percent={percent} />
       {tally && (
-        <span className="glim-num shrink-0 text-meta text-carbon-textMuted">{`${tally.done}/${tally.total}`}</span>
+        <span className="glim-num shrink-0 text-meta text-stone-textMuted">{`${tally.done}/${tally.total}`}</span>
       )}
       {/* flex-1 from a zero basis: the cause takes what the word leaves and
           never squeezes the word itself. */}
-      {failure && <span className="min-w-0 flex-1 truncate text-meta text-carbon-textMuted">{failure.line}</span>}
+      {failure && <span className="min-w-0 flex-1 truncate text-meta text-stone-textMuted">{failure.line}</span>}
     </Tip>
   );
 }
@@ -1250,7 +1284,7 @@ function ConnectionCell({ task, t, base }: { task: Task; t: Translate; base: str
   const label = useConnectionLabel(task, t, base);
   if (!label) return null;
   return (
-    <Tip dir="ltr" tip={label.hint} className="block truncate text-meta text-carbon-textMuted">
+    <Tip dir="ltr" tip={label.hint} className="block truncate text-meta text-stone-textMuted">
       {label.text}
     </Tip>
   );
@@ -1486,7 +1520,7 @@ function RemoteRate({ task, t }: { task: Task; t: Translate }) {
   const service = resolverLabel(task.resolver.split('#')[0], t);
   return (
     <span data-remote-rate className="inline-flex max-w-full align-middle">
-      <Tip tip={t('task.remote', { service })} className="truncate text-carbon-textMuted">
+      <Tip tip={t('task.remote', { service })} className="truncate text-stone-textMuted">
         {fmtSpeed(remoteRate(task))}
       </Tip>
     </span>
@@ -1698,7 +1732,7 @@ function VarianteCell({ task, ctx }: { task: Task; ctx: CellContext }) {
   const source = menuSourceOf({ formats, collected: task.status === 'collected', probeError: task.probeError });
   if (picked && source === 'waiting') {
     return (
-      <span className="flex min-w-0 flex-wrap items-center gap-1.5 text-meta text-carbon-textMuted">
+      <span className="flex min-w-0 flex-wrap items-center gap-1.5 text-meta text-stone-textMuted">
         <span className="shrink-0">{label}</span>
         <span aria-busy="true" className="animate-pulse motion-reduce:animate-none">
           {ctx.t('columns.variant.probing')}
@@ -1745,7 +1779,7 @@ function VarianteCell({ task, ctx }: { task: Task; ctx: CellContext }) {
     // Wrapping rather than shrinking: somebody who narrows this column past
     // what two pickers need gets them on two lines, which is readable, instead
     // of two boxes with one letter in each, which is not.
-    <span className="flex min-w-0 flex-wrap items-center gap-1.5 text-meta text-carbon-textMuted">
+    <span className="flex min-w-0 flex-wrap items-center gap-1.5 text-meta text-stone-textMuted">
       <span className="shrink-0">{label}</span>
       {pair && <VariantDropdown picker={pair[0]} busy={busy} shake={shakeFirst} />}
       {pair?.[1] && <VariantDropdown picker={pair[1]} busy={busy} shake={shakeSecond} />}
@@ -1791,7 +1825,7 @@ export const COLUMNS: ColumnDef[] = [
     // their cells show, and the rest goes to the name. The measurements are in
     // check-column-widths.mjs.
     width: 80,
-    minWidth: 72,
+    minWidth: 74,
     align: 'end',
     numeric: true,
     hideable: true,
@@ -1842,7 +1876,7 @@ export const COLUMNS: ColumnDef[] = [
     id: 'speed',
     labelKey: 'columns.speed',
     width: 88,
-    minWidth: 76,
+    minWidth: 84,
     align: 'end',
     numeric: true,
     hideable: true,
@@ -1893,7 +1927,12 @@ export const COLUMNS: ColumnDef[] = [
       ctx.profile === 'collector' ? (
         <AvailCell task={task} t={ctx.t} />
       ) : (
-        <StatusCell task={task} t={ctx.t} unpack={unpackingOf(task, ctx)} />
+        <StatusCell
+          task={task}
+          t={ctx.t}
+          unpack={unpackingOf(task, ctx)}
+          phoneCaptcha={ctx.phoneCaptchas?.has(task.id) ?? false}
+        />
       ),
     // A package that shows nothing in the status column looks like a spacer. It
     // gets the same pill as a link, over the whole package, or in the collector
@@ -2270,7 +2309,7 @@ const HEAD_PAD = 16;
 /**
  * useHeadWidths is the width each column's head needs to show its word whole
  * in the reader's language. A default width is one number for 42 languages,
- * sized for what the cells hold: the speed column's 88px carry "1000 MB/s",
+ * sized for what the cells hold: the speed column's 88px carry "1,024 MB/s",
  * and its German head, "Geschwindigkeit", needs 133. A default wide enough for
  * the longest head would take that room from the name in every language.
  * Empty until measured, and where nothing is laid out.

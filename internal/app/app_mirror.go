@@ -7,12 +7,24 @@ package app
 // parked copy is enabled when that download dies and takes over its folder,
 // package and priority. Failover has its own switch, off by default, because it
 // starts a transfer from a hoster the user did not pick.
+//
+// A link whose size is not known yet at paste matches nothing under the
+// default policy, so the copies of one file are compared again once a link
+// check or a backend has sized them, and when the queue starts one. A copy
+// found then is parked the same way, whatever KeepMirrors says: it is a row
+// the user can already see, and dropping it would look like losing a link.
 
 import (
+	"cmp"
+	"log"
+	"os"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/junkerderprovinz/knightloader/internal/core"
 	"github.com/junkerderprovinz/knightloader/internal/dedupe"
+	"github.com/junkerderprovinz/knightloader/internal/usenet/local"
 )
 
 // keepsAsSibling reports whether a match is one the user asked to keep. A
@@ -52,6 +64,186 @@ func (a *App) putSibling(t *core.Task) {
 	c := a.copyLocked(t)
 	a.mu.Unlock()
 	a.publish(&c)
+}
+
+// foldLateMirrorsLocked finds the copies of t's file in the list, t included,
+// and parks those that have not started, all but the one that keeps the
+// download. A copy that runs beside that one in its package is stopped and
+// parked too (see standDownLocked). It returns the parked tasks for the caller
+// to save and broadcast. starting is set when the dispatcher is about to start
+// t, which then beats a copy that has not started. Caller holds a.mu.
+//
+// The mirror set cannot do this: it compares a link once, as it is added, and
+// lets go of a finished download, which the list still shows.
+func (a *App) foldLateMirrorsLocked(t *core.Task, starting bool) []*core.Task {
+	if !a.carriesLocked(t) {
+		return nil
+	}
+	m := dedupe.NewMatcher(a.dupes.Policy(), linkEntry(t))
+	if m.Blind() {
+		return nil
+	}
+	root := mirrorRoot(a.tasks, t.ID)
+	copies := []*core.Task{t}
+	dir := ""
+	for _, o := range a.tasks {
+		if o == t || !a.carriesLocked(o) || mirrorRoot(a.tasks, o.ID) == root {
+			continue
+		}
+		// The mirror set lets go of a finished download so the file can be
+		// added again on purpose, and another package is where that lands.
+		if (finished(o) || finished(t)) && o.Package != t.Package {
+			continue
+		}
+		e := linkEntry(o)
+		if _, ok := m.Mirror(e); ok {
+			copies = append(copies, o)
+			continue
+		}
+		// A size read off a hoster page is rounded, the one a download reports
+		// is exact. Taken for one file only where the two would land in one
+		// folder, since there the second becomes "name (2)" anyway.
+		if _, ok := m.Rounded(e); ok {
+			if dir == "" {
+				dir = a.dirFor(t)
+			}
+			if a.dirFor(o) == dir {
+				copies = append(copies, o)
+			}
+		}
+	}
+	if len(copies) == 1 {
+		return nil
+	}
+	rank := func(c *core.Task) int {
+		switch {
+		case finished(c):
+			return 3
+		case a.started[c.ID]:
+			return 2
+		case starting && c == t:
+			return 1
+		}
+		return 0
+	}
+	// The copy furthest along keeps the download, and of two that run the one
+	// with more bytes; among equals the earliest paste, as at paste time, with
+	// the id breaking ties so the choice does not depend on map order.
+	keep := slices.MaxFunc(copies, func(x, y *core.Task) int {
+		if d := rank(x) - rank(y); d != 0 {
+			return d
+		}
+		if rank(x) == 2 {
+			if d := cmp.Compare(x.Loaded, y.Loaded); d != 0 {
+				return d
+			}
+		}
+		if c := y.CreatedAt.Compare(x.CreatedAt); c != 0 {
+			return c
+		}
+		return strings.Compare(y.ID, x.ID)
+	})
+	var parked []*core.Task
+	for _, c := range copies {
+		if c == keep {
+			continue
+		}
+		switch {
+		case a.foldableLocked(c):
+		case a.stoppableLocked(c, keep):
+			a.standDownLocked(c)
+		default:
+			continue
+		}
+		c.MirrorOf = keep.ID
+		c.Enabled = false
+		parked = append(parked, c)
+	}
+	return parked
+}
+
+// stoppableLocked reports whether c is a transfer the fold may stop because
+// keep runs beside it: both under way, in one package, where c would land as
+// "name (2)". A forced copy and a copy that was released stay. Caller holds
+// a.mu.
+func (a *App) stoppableLocked(c, keep *core.Task) bool {
+	if c.Forced || c.MirrorOf != "" || c.Package != keep.Package {
+		return false
+	}
+	return a.active[c.ID] && a.started[c.ID] && a.active[keep.ID] && a.started[keep.ID]
+}
+
+// standDownLocked takes a running copy off its transfer, so it waits like a
+// copy that never started. Off a.mu the backend lets go of it before its files
+// are deleted, and a path another task recorded stays. Caller holds a.mu.
+func (a *App) standDownLocked(c *core.Task) {
+	id := c.ID
+	be := a.backendFor(c.Resolver)
+	own := a.ownFileLocked(c)
+	part, usenetPart := a.partFileLocked(c), a.usenetPartLocked(c)
+	backendFiles := !a.movedFiles[id] && !a.usedByOtherLocked(id, c.File)
+	delete(a.movedFiles, id)
+	delete(a.active, id)
+	delete(a.started, id)
+	delete(a.fellBack, id)
+	c.Status = core.StatusQueued
+	c.Speed, c.Loaded = 0, 0
+	c.StalledSince = time.Time{}
+	// A path left on the parked row would count as shared and keep the file
+	// from going with the copy that keeps it.
+	c.File = ""
+	a.spawn(func() {
+		a.mu.Lock()
+		a.awaitStartLocked(id)
+		a.mu.Unlock()
+		be.Remove(id, backendFiles)
+		own.drop(id)
+		if part != "" {
+			if err := os.Remove(part); err != nil && !os.IsNotExist(err) {
+				log.Printf("could not delete %s: %v%s", part, err, taskTag(id))
+			}
+		}
+		if usenetPart != "" {
+			local.RemovePart(usenetPart)
+		}
+		// The slot is free once the backend has let go.
+		a.mu.Lock()
+		a.dispatchLocked()
+		a.mu.Unlock()
+	})
+}
+
+func finished(t *core.Task) bool {
+	return t.Status == core.StatusDone || t.Status == core.StatusExtracting
+}
+
+// foldableLocked reports whether t can still be parked without stopping a
+// transfer or overruling somebody: enabled, never started, neither held nor
+// forced, and not a copy that was released. A yt-dlp row is left out, since
+// its name and size describe a pick rather than a file on a hoster. Caller
+// holds a.mu.
+func (a *App) foldableLocked(t *core.Task) bool {
+	if !t.Enabled || t.Skipped || t.Forced || t.MirrorOf != "" || t.Variant != "" || a.started[t.ID] {
+		return false
+	}
+	return t.Status == core.StatusCollected || t.Status == core.StatusQueued
+}
+
+// carriesLocked reports whether o has brought its file or still will: finished,
+// on its way, or waiting enabled in the collector or the queue. A failure with
+// no retry left brings nothing, and neither does a link found offline or a
+// parked or held row. Caller holds a.mu.
+func (a *App) carriesLocked(o *core.Task) bool {
+	if o.Skipped || o.Variant != "" {
+		return false
+	}
+	switch o.Status {
+	case core.StatusDone, core.StatusExtracting:
+		return true
+	case core.StatusError:
+		return o.Enabled && !o.NextTry.IsZero()
+	}
+	return o.Enabled && o.Online != core.AvailOffline
 }
 
 // mirrorCanHelp reports whether a second hoster could plausibly get past a
@@ -182,7 +374,9 @@ func (a *App) parkedMirrorLocked(dead *core.Task) *core.Task {
 // failed. The sibling starts with a full retry budget, since it is a different
 // host.
 func (a *App) handOverToMirrorLocked(dead *core.Task, retryIn time.Duration) (*taskCopy, time.Duration) {
-	if !a.Settings.Get().MirrorFailover || !mirrorCanHelp(dead.Reason) {
+	// Kept copies are what the switch is offered for. A copy parked late with
+	// them switched off stays parked.
+	if s := a.Settings.Get(); !s.KeepMirrors || !s.MirrorFailover || !mirrorCanHelp(dead.Reason) {
 		return nil, retryIn
 	}
 	if retryIn > 0 && dead.Reason != core.ReasonGone {

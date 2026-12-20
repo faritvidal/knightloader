@@ -1,9 +1,11 @@
 package app
 
 import (
+	"encoding/json"
 	"testing"
 
 	"github.com/junkerderprovinz/knightloader/internal/core"
+	"github.com/junkerderprovinz/knightloader/internal/dedupe"
 	"github.com/junkerderprovinz/knightloader/internal/settings"
 )
 
@@ -137,4 +139,22 @@ func newQueueApp(t *testing.T) *App {
 		t.Fatal(err)
 	}
 	return a
+}
+
+// Two saves can finish their runtime work out of order. Whichever applies
+// last puts the stored document in force, the later save's.
+func TestALateApplyPutsTheStoredSettingsInForce(t *testing.T) {
+	a := newQueueApp(t)
+	if _, err := a.Settings.SetPartial(map[string]json.RawMessage{"mirrorPolicy": json.RawMessage(`"hash-only"`)}); err != nil {
+		t.Fatal(err)
+	}
+
+	a.afterSettingsChange()
+
+	a.mu.Lock()
+	got := a.dupes.Policy()
+	a.mu.Unlock()
+	if got != dedupe.PolicyHashOnly {
+		t.Errorf("the mirror policy in force is %q, want the stored %q", got, dedupe.PolicyHashOnly)
+	}
 }

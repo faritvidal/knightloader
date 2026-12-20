@@ -6,7 +6,10 @@
 // stands on the card below (GroupCard.tsx).
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Button, Card, IconBadge, InfoBubble, Modal, PasswordInput, SectionTitle } from '../../../components/ui';
+import { componentText } from '@glimstone/core/componentTexts';
+import { Notice } from '@glimstone/react/Notice';
+import { useDismissed } from '@glimstone/react/useDismissed';
+import { Button, Card, InfoBubble, Modal, PasswordInput, SectionTitle } from '../../../components/ui';
 import {
   ApiError,
   PhraseRejected,
@@ -30,7 +33,6 @@ import {
   IconPencil,
   IconRetry,
   IconUnlink,
-  IconWarning,
 } from '../../../lib/icons';
 import { useShake } from '../../../lib/useShake';
 import { useToast } from '../../../lib/toast';
@@ -44,27 +46,11 @@ type T = ReturnType<typeof useT>['t'];
 
 // The note about a missing password is put away per browser. Several
 // instances can share an origin behind one proxy, so the key carries the path.
-const NO_PASSWORD_DISMISSED = `kl.pairing.noPasswordHint.dismissed:${basePath()}`;
+const NO_PASSWORD_NOTICE = `pairing-no-password:${basePath()}`;
 
 // How far two polls may place the same join apart: joinedAgo is whole seconds,
 // and each answer is a request old by the time it is read.
 const JOIN_SLACK_MS = 5000;
-
-function noPasswordDismissed(): boolean {
-  try {
-    return localStorage.getItem(NO_PASSWORD_DISMISSED) === '1';
-  } catch {
-    return false;
-  }
-}
-
-function dismissNoPassword() {
-  try {
-    localStorage.setItem(NO_PASSWORD_DISMISSED, '1');
-  } catch {
-    // Private mode or storage switched off: it is put away for this visit.
-  }
-}
 
 /** refusalText says what is wrong with a phrase or a request the server
  *  turned down, in the reader's language. */
@@ -76,6 +62,8 @@ export function refusalText(t: T, e: unknown): string {
   }
   if (e instanceof ApiError) {
     if (e.code === 'passwordWrong') return t('pairing.passwordWrong');
+    // The kit's envelope carries its code where others carry the sentence.
+    if (e.message === 'signInAgain') return t('signin.errors.signInAgain');
     if (e.code === 'phraseExists') return t('pairing.errExists');
   }
   return e instanceof Error && e.message ? e.message : t('pairing.actionError');
@@ -89,7 +77,7 @@ function WordGrid({ phrase, qr, bare = false, t }: { phrase: string; qr: QRMatri
     <div className="flex flex-col gap-2">
       <WordSlots words={phrase.split(/\s+/)} label={t('pairing.wordsLabel')} qr={qr} />
       {(qr || !bare) && (
-        <p className="flex items-center justify-end gap-1.5 text-subline text-carbon-textMuted">
+        <p className="flex items-center justify-end gap-1.5 text-subline text-stone-textMuted">
           {qr && t('pairing.qrCaption')}
           {!bare && <InfoBubble tip={t('pairing.wordsTip')} />}
         </p>
@@ -161,14 +149,14 @@ export function PhraseCard({
   onRefresh: () => void;
   hue?: number;
 }) {
-  const { t } = useT();
+  const { t, lang } = useT();
   const { toast } = useToast();
   const [phrase, setPhrase] = useState<string | null>(null);
   const [qr, setQr] = useState<QRMatrix | null>(null);
   // The window over the card: the words to read out, the field for the words
   // of a first instance, or the field for another group's words.
   const [shown, setShown] = useState<'words' | 'enter' | 'join' | null>(null);
-  const [noteGone, setNoteGone] = useState(noPasswordDismissed);
+  const [noPasswordDismissed, dismissNoPassword] = useDismissed(NO_PASSWORD_NOTICE);
   const navigate = useNavigate();
   const [password, setPassword] = useState('');
   const [confirmLeave, setConfirmLeave] = useState(false);
@@ -258,28 +246,26 @@ export function PhraseCard({
     else setShake((n) => n + 1);
   }
 
-  const noPasswordNote = !group.passwordSet && !noteGone && (
-    <div className="flex flex-wrap items-center gap-3 rounded-[var(--radius-control)] bg-statusWarnBgSoft px-3 py-2.5">
-      <p className="min-w-0 flex-[1_1_18rem] text-subline leading-relaxed text-carbon-text">{t('pairing.noPasswordHint')}</p>
-      <span className="flex items-center gap-2">
-        <Button kind="secondary" icon={<IconKey />} onClick={() => navigate('/settings/access')}>
-          {t('settings.setPassword')}
-        </Button>
-        <IconBadge
-          icon={<IconClose width={16} height={16} />}
-          title={t('common.dismiss')}
-          onClick={() => {
-            dismissNoPassword();
-            setNoteGone(true);
-          }}
-        />
-      </span>
+  const noPasswordNote = !group.passwordSet && !noPasswordDismissed && (
+    <div data-new="notices-dismiss">
+      <Notice
+        tone="warn"
+        action={
+          <Button kind="secondary" icon={<IconKey />} onClick={() => navigate('/settings/access')}>
+            {t('settings.setPassword')}
+          </Button>
+        }
+        onDismiss={() => dismissNoPassword(true)}
+        text={componentText(lang).notice}
+      >
+        {t('pairing.noPasswordHint')}
+      </Notice>
     </div>
   );
 
   const passwordPrompt = (
     <div className="flex flex-col gap-1.5">
-      <span className="flex items-center gap-1.5 text-xs font-semibold text-carbon-textSub">
+      <span className="flex items-center gap-1.5 text-xs font-semibold text-stone-textSub">
         {t('pairing.passwordLabel')}
         <InfoBubble tip={t('pairing.passwordTip')} />
       </span>
@@ -301,18 +287,16 @@ export function PhraseCard({
   // Nobody else reaches the desktop window, so only a browser is told who
   // else can read the words.
   const wordsOpen = !group.passwordSet && !isDesktop() && (
-    <div
-      className="flex flex-wrap items-center gap-3 rounded-[var(--radius-control)] bg-statusWarnBgSoft px-3 py-2.5"
-      data-testid="words-open"
+    <Notice
+      tone="warn"
+      action={
+        <Button kind="secondary" icon={<IconKey />} onClick={() => navigate('/settings/access')}>
+          {t('settings.setPassword')}
+        </Button>
+      }
     >
-      <span className="text-statusWarn [&>svg]:h-4.5 [&>svg]:w-4.5">
-        <IconWarning />
-      </span>
-      <p className="min-w-0 flex-[1_1_18rem] text-subline leading-relaxed text-carbon-text">{t('pairing.wordsNoPassword')}</p>
-      <Button kind="secondary" icon={<IconKey />} onClick={() => navigate('/settings/access')}>
-        {t('settings.setPassword')}
-      </Button>
-    </div>
+      {t('pairing.wordsNoPassword')}
+    </Notice>
   );
 
   const openWords = () => {
@@ -362,21 +346,20 @@ export function PhraseCard({
   // The relay card below lists what to check; here it is one line beside the
   // stage it explains.
   const relayDown = (stage === 'alone' || stage === 'gone') && group.relayMode !== 'off' && !group.connected && (
-    <div className="flex flex-wrap items-center gap-2 rounded-[var(--radius-control)] bg-statusWarnBgSoft px-3 py-2.5 text-sm">
-      <span className="text-statusWarn [&>svg]:h-4.5 [&>svg]:w-4.5">
-        <IconWarning />
-      </span>
-      <span className="font-semibold text-carbon-text">{t('relay.notConnected')}</span>
-      <InfoBubble tip={t('pairing.relayCheckTip')} />
-      <span className="ms-auto">
+    <Notice
+      tone="warn"
+      action={
         <Button kind="secondary" icon={<IconRetry />} onClick={onRefresh}>
           {t('pairing.checkAgain')}
         </Button>
-      </span>
-    </div>
+      }
+    >
+      {t('relay.notConnected')}
+      <InfoBubble tip={t('pairing.relayCheckTip')} />
+    </Notice>
   );
 
-  const lead = (text: string) => <p className="text-subline text-carbon-textMuted">{text}</p>;
+  const lead = (text: string) => <p className="text-subline text-stone-textMuted">{text}</p>;
 
   const windows =
     shown === 'words' ? (
@@ -458,7 +441,7 @@ export function PhraseCard({
         <WordGrid phrase={phrase} qr={qr} t={t} />
         <NextStep t={t} />
         <div className="flex flex-wrap items-center justify-end gap-2.5">
-          <span className="min-w-0 flex-[1_1_10rem] text-subline text-carbon-textMuted">{t('pairing.notFirst')}</span>
+          <span className="min-w-0 flex-[1_1_10rem] text-subline text-stone-textMuted">{t('pairing.notFirst')}</span>
           <Button kind="secondary" icon={<IconPencil />} onClick={() => void leave(() => setShown('enter'))} disabled={busy}>
             {t('pairing.enter')}
           </Button>
@@ -488,7 +471,7 @@ export function PhraseCard({
         </div>
         {group.relayMode === 'off' && (
           <SubCard className="gap-2.5" label={t('pairing.otherNetTitle')}>
-            <p className="text-subline text-carbon-textSub">{t('pairing.otherNetBody')}</p>
+            <p className="text-subline text-stone-textSub">{t('pairing.otherNetBody')}</p>
           </SubCard>
         )}
         {relayDown}
@@ -544,14 +527,14 @@ function Choice({
       data-choice
       disabled={disabled}
       onClick={onClick}
-      className="grid grid-cols-[44px_minmax(0,1fr)] items-center gap-3.5 rounded-[var(--radius-control)] bg-carbon-surface2 p-4
-        text-start transition-colors enabled:hover:bg-hover disabled:cursor-not-allowed disabled:opacity-45
+      className="grid grid-cols-[44px_minmax(0,1fr)] items-center gap-3.5 rounded-[var(--radius-control)] bg-stone-surface2 p-4
+        text-start transition-colors enabled:hover:bg-hover disabled:cursor-not-allowed disabled:bg-off disabled:text-off
         focus-visible:shadow-[0_0_0_var(--focus-ring-width)_var(--focus-ring)] focus-visible:outline-none"
     >
       <span className="grid h-11 w-11 place-items-center rounded-[var(--radius-control)] bg-accent text-accentContrast">{glyph}</span>
       <span>
-        <span className="block text-sm font-semibold text-carbon-text">{title}</span>
-        <span className="mt-0.5 block text-subline leading-[1.35] text-carbon-textSub">{sub}</span>
+        <span className="block text-sm font-semibold text-stone-text">{title}</span>
+        <span className="mt-0.5 block text-subline leading-[1.35] text-stone-textSub">{sub}</span>
       </span>
     </button>
   );
@@ -566,16 +549,16 @@ function NextStep({ t }: { t: T }) {
       <span className="row-span-2 grid h-7 w-7 place-items-center rounded-full bg-accent text-accentContrast">
         <PhraseGlyph kind="arrow" size={16} className="rtl:-scale-x-100" />
       </span>
-      <strong className="text-sm font-semibold text-carbon-text">{t('pairing.nextTitle')}</strong>
-      <p className="flex flex-wrap items-center gap-1 text-sm text-carbon-textSub">
+      <strong className="text-sm font-semibold text-stone-text">{t('pairing.nextTitle')}</strong>
+      <p className="flex flex-wrap items-center gap-1 text-sm text-stone-textSub">
         {path.map((step, i) => (
           <span key={i} className="inline-flex items-center gap-1">
             {i > 0 && (
-              <span className="text-carbon-textMuted">
+              <span className="text-stone-textMuted">
                 <PhraseGlyph kind="chevron" size={12} className="rtl:-scale-x-100" />
               </span>
             )}
-            <span className={i === path.length - 1 ? 'font-semibold text-carbon-text' : undefined}>{step}</span>
+            <span className={i === path.length - 1 ? 'font-semibold text-stone-text' : undefined}>{step}</span>
           </span>
         ))}
         <span>{t('pairing.nextTail')}</span>

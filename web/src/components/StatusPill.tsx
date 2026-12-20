@@ -111,6 +111,13 @@ export function StatusPill({ status }: { status: RowState }) {
   return <Pill tone={s.tone} glyph={statusGlyph[status] ?? IconQueued} label={t(s.key)} />;
 }
 
+/** OfflinePill is a failed row's status when the source says the file is gone,
+ *  the one failure whose cause is its whole story. */
+export function OfflinePill() {
+  const { t } = useT();
+  return <Pill tone="fail" glyph={IconWarning} label={t('task.offline')} />;
+}
+
 /**
  * Where the unpacking of a finished file's archive stands, as its row names it
  * in place of "Done". A failure for want of a password is its own state
@@ -244,7 +251,7 @@ export function ResolverBadge({ task }: { task: Pick<Task, 'resolver' | 'url' | 
   const site = DEBRID_SITES[id];
   const Glyph = BACKEND_GLYPH[id] ?? IconLink;
   return (
-    <span className="flex min-w-0 items-center gap-1.5 text-meta text-carbon-textMuted">
+    <span className="flex min-w-0 items-center gap-1.5 text-meta text-stone-textMuted">
       {site ? <HosterIcon host={site} size={16} /> : <Glyph width={16} height={16} />}
       <span className="truncate">
         {resolverLabel(id, t)}

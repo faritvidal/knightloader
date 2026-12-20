@@ -460,6 +460,40 @@ func TestAPinnedBackendSurvivesARestart(t *testing.T) {
 	}
 }
 
+// A link the owner added may carry the owner's site sessions, and keeps that
+// after a restart, or a download queued behind others would run signed out.
+func TestALinkTheOwnerAddedStaysTheOwnersAfterARestart(t *testing.T) {
+	dir := t.TempDir()
+	s, err := Open(filepath.Join(dir, "tasks.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, task := range []core.Task{
+		{ID: "owner", URL: "https://www.youtube.com/watch?v=members", CreatedAt: time.Now(), AddedByAdmin: true},
+		{ID: "member", URL: "https://www.youtube.com/watch?v=public", CreatedAt: time.Now()},
+	} {
+		if err := s.Save(&task); err != nil {
+			t.Fatal(err)
+		}
+	}
+	s.Close()
+
+	again, err := Open(filepath.Join(dir, "tasks.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer again.Close()
+	all, err := again.All()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, got := range all {
+		if want := got.ID == "owner"; got.AddedByAdmin != want {
+			t.Errorf("%s: added by the owner = %v after a restart, want %v", got.ID, got.AddedByAdmin, want)
+		}
+	}
+}
+
 // What an unpacking created is all a removal with files after a restart has to
 // go by: every file it wrote, and the removals that kept it.
 func TestWhatAnUnpackingCreatedSurvivesARestart(t *testing.T) {

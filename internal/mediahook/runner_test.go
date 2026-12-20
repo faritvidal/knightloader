@@ -174,6 +174,23 @@ func TestTheCallWaitsForTheFilesToLand(t *testing.T) {
 	eventually(t, "the call once the file has been moved", func() bool { return srv.hits.Load() == 1 })
 }
 
+func TestACoalescedCallWaitsForEveryPackageToLand(t *testing.T) {
+	srv := countingServer(t)
+	hook := Hook{ID: "jellyfin", URL: srv.srv.URL, Method: MethodGet}
+	var showLanded atomic.Bool
+	r := startedRunner(t, Options{
+		Hooks: func() []Hook { return []Hook{hook} },
+		Ready: func(pkg string) bool { return pkg == "Album" || showLanded.Load() },
+	})
+
+	r.Enqueue("jellyfin", "Show.S01E02")
+	r.Enqueue("jellyfin", "Album")
+	never(t, "the call while one package is still being moved", func() bool { return srv.hits.Load() > 0 })
+
+	showLanded.Store(true)
+	eventually(t, "the call once both packages have landed", func() bool { return srv.hits.Load() == 1 })
+}
+
 // A move can fail permanently (no room on the target volume, a collision
 // policy of "skip", a read-only mount) and the app then leaves the file where
 // it is. Without a ceiling the scan would never be asked for and nothing on

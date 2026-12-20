@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Download {{.Name}}</title>
+</head>
+<body>
+{{if .SignedIn}}<a href="/?op=logout">Logout</a>{{else}}<a href="/login.html">Login</a>{{end}}
+<form name="F1" method="POST" class="mt-5" action="">
+<input type="hidden" name="op" value="download2">
+<input type="hidden" name="id" value="{{.ID}}">
+<input type="hidden" name="rand" value="{{.Rand}}">
+<input type="hidden" name="referer" value="">
+<input type="hidden" name="method_free" value="{{if not .Premium}}Free Download{{end}}">
+<input type="hidden" name="method_premium" value="{{if .Premium}}1{{end}}">
+<input type="hidden" id="adblock_detected" name="adblock_detected">
+{{if .Password}}<b>Password:</b> <input type="password" name="password" class="myForm">
+{{end}}{{if .Countdown}}<div class="countdown flex items-center gap-3" id="countdown">
+	<span class="text-sm">Wait</span>
+	<span class="seconds !text-xs">{{.Countdown}}</span>
+</div>
+{{end}}{{if eq .Captcha "cf-turnstile" "g-recaptcha" "h-captcha"}}<div class="{{.Captcha}}" data-sitekey="{{.SiteKey}}"></div>
+{{end}}<button id="downloadbtn" class="w-full">Create download link</button>
+</form>
+</body>
+</html>

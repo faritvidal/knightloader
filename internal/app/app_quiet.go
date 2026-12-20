@@ -145,5 +145,5 @@ func (a *App) afterQuietChange() {
 		log.Printf("quiet mode's upload limit not applied: %v", err)
 	}
 	a.publishHeldExtractions()
-	a.Hub.Broadcast("queue", a.Queue())
+	a.broadcastQueue()
 }

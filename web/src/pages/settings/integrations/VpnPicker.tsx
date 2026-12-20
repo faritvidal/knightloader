@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
-import { PickerSearch, brandMatches } from '../../../components/BrandPicker';
-import { PickerGroups, catalogBrands, narrowGroups } from '../../../components/CatalogTiles';
+import { Notice } from '@glimstone/react/Notice';
+import { PickerGroups, catalogBrands } from '../../../components/CatalogTiles';
 import { Button, HintBubble, Modal, PasswordInput, TextArea, TextInput } from '../../../components/ui';
 import { ApiError, connectVpn, type VpnField, type VpnProvider, type VpnState } from '../../../lib/api';
 import { VPN_PROVIDERS, type VpnProviderId } from '../../../lib/catalogs/vpnProviders';
@@ -75,7 +75,6 @@ export function VpnPicker({
   const { toast } = useToast();
   const [picked, setPicked] = useState(editing ?? '');
   const [last, setLast] = useState<string>();
-  const [query, setQuery] = useState('');
   const [values, setValues] = useState<Values>({});
   const [missing, setMissing] = useState<VpnField | ''>('');
   const [busy, setBusy] = useState(false);
@@ -84,7 +83,7 @@ export function VpnPicker({
   const current = vpn.providers.find((x) => x.id === vpn.active);
 
   // The providers that keep WireGuard to their own app stay in view, greyed
-  // out, so nobody searches for them in vain.
+  // out, so nobody looks for them in vain.
   const offered = new Set<string>(vpn.providers.map((x) => x.id));
   const appOnly = VPN_PROVIDERS.entries.filter((e) => e.group === 'appOnly').map((e) => e.id);
   const groups = catalogBrands(
@@ -101,7 +100,6 @@ export function VpnPicker({
       return configured ? { sub: t('settings.vpn.state.saved'), held: true } : undefined;
     },
   );
-  const shown = narrowGroups(groups, (b) => brandMatches(b, query));
 
   async function connect() {
     if (!p) return;
@@ -134,9 +132,7 @@ export function VpnPicker({
       hue={hue}
       wide
       height="capped"
-      holdHeight={!p && query !== ''}
       closeOnBackdrop={!p}
-      right={!p && <PickerSearch value={query} onChange={setQuery} placeholder={t('search.placeholder')} />}
       onClose={onClose}
       footer={
         p ? (
@@ -153,7 +149,6 @@ export function VpnPicker({
                 title={t('onboarding.back')}
                 onClick={() => {
                   setPicked('');
-                  setQuery('');
                   setValues({});
                   setMissing('');
                 }}
@@ -174,8 +169,7 @@ export function VpnPicker({
     >
       {!p ? (
         <PickerGroups
-          groups={shown}
-          none={t('settings.vpn.noneFound')}
+          groups={groups}
           selected={last}
           onPick={(id) => {
             setLast(id);
@@ -221,22 +215,20 @@ function ConnectForm({
     <div data-new="picker-form" className="flex flex-col gap-4">
       <div className="flex items-center gap-3">
         <VpnMark id={p.id} size={36} />
-        <p className="text-sm text-carbon-textSub">
+        <p className="text-sm text-stone-textSub">
           {t(p.portForwarding ? 'settings.vpn.portForwardingHint' : 'settings.vpn.noPortForwardingHint', { name })}
         </p>
       </div>
-      {note && <p className="text-sm text-carbon-textSub">{t(note, { name })}</p>}
+      {note && <p className="text-sm text-stone-textSub">{t(note, { name })}</p>}
       {p.state === 'failed' && (
         <p role="status" className="text-sm text-statusFail">
           {failureOf(t, p)}
         </p>
       )}
       {current && current.id !== p.id && (
-        <p className="rounded-[var(--radius-card)] bg-statusWarnBgSoft px-3 py-2.5 text-sm text-carbon-text">
-          {t('settings.vpn.replaces', { name, current: current.name })}
-        </p>
+        <Notice tone="warn">{t('settings.vpn.replaces', { name, current: current.name })}</Notice>
       )}
-      {p.configured && <p className="text-meta text-carbon-textSub">{t('settings.vpn.keepSaved')}</p>}
+      {p.configured && <p className="text-meta text-stone-textSub">{t('settings.vpn.keepSaved')}</p>}
       {p.fields.map((f) => (
         <div key={f} className="flex flex-col gap-1.5">
           {f === 'config' ? (
@@ -285,7 +277,7 @@ function ConfigField({ hint, value, onValue }: { hint: string; value: string; on
   return (
     <>
       <span className="flex flex-wrap items-center justify-between gap-2">
-        <span data-glim-label={label} className="flex items-center gap-1.5 text-sm text-carbon-text">
+        <span data-glim-label={label} className="flex items-center gap-1.5 text-sm text-stone-text">
           {label}
           <HintBubble hint={hint} />
         </span>

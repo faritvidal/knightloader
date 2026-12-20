@@ -210,9 +210,6 @@ var deepbridDomains = map[string][]string{
 	"4shared":      {"4shared.com", "4shared-china.com", "4s.io"},
 	"dailyuploads": {"dailyuploads.net", "dailyuploads.cc", "dailyuploads.im", "dailyuploads.in", "dailyuploads.io"},
 	"ddownload":    {"ddownload.com", "ddl.to"},
-	// JDownloader serves depositfiles and dfiles with one plugin.
-	"depositfiles": {"depositfiles.com", "depositfiles.org", "dfiles.com", "dfiles.eu", "dfiles.ru"},
-	"dfiles":       {"depositfiles.com", "depositfiles.org", "dfiles.com", "dfiles.eu", "dfiles.ru"},
 	"dropapk":      {"drop.download", "dropapk.com", "dropapk.to", "fastclick.to", "mixloads.com", "upstream.to"},
 	"easybytez": {"easybytez.com", "easybytez.co", "easybytez.eu", "easybytez.me", "easybytez.to",
 		"ebytez.com", "easyload.to", "ezbytez.com", "zingload.com"},
@@ -241,7 +238,6 @@ var deepbridDomains = map[string][]string{
 	"syncs":       {"syncs.online"},
 	"terabox": {"terabox.com", "1024tera.com", "1024terabox.com", "4funbox.com", "dubox.com", "gibibox.com",
 		"goaibox.com", "mirrobox.com", "terabox.app", "teraboxapp.com", "teraearn.com"},
-	"terabytez": {"terabytez.org"},
 	"turbobit": {"turbobit.net", "fayloobmennik.com", "filemaster.ru", "hotshare.biz", "kilofile.com",
 		"rapidfile.tk", "torbobit.net", "tourbobit.com", "trbt.cc", "trubobit.com", "turb.cc", "turb.to",
 		"turbo.to", "turbobeet.net", "turbobi.pw", "turbobif.com", "turbobit.cc", "turbobita.net",

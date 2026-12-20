@@ -13,6 +13,8 @@ import { addressPath } from '../../lib/signin/path';
 import { TOKEN_LEVELS, words } from '../../lib/signin/words';
 import { useToast, type ToastTone } from '../../lib/toast';
 import { unusedProxyRanges } from '../../lib/trustedProxies';
+import { isDesktop } from '../../lib/desktop';
+import { MasterPassword } from './access/MasterPassword';
 import { useDraft } from './context';
 import { ListArea, RowRefusal, SettingRow } from './controls';
 import { ModuleToggle } from './ModuleToggle';
@@ -46,6 +48,7 @@ export function Access() {
         arrived={arrived}
         time={(iso) => fmtDate(iso)}
       />
+      {isDesktop() && <MasterPassword />}
       <KeyAndProxies />
     </div>
   );
@@ -76,7 +79,7 @@ function KeyAndProxies() {
         </SettingRow>
       </div>
       {access?.appKeyCopiesUntil && (
-        <span className="text-sm text-carbon-textSub">
+        <span className="text-sm text-stone-textSub">
           {t('settings.appKeyCopies', { date: fmtDate(access.appKeyCopiesUntil) })}
         </span>
       )}

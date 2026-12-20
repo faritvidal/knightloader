@@ -16,7 +16,7 @@ import (
 
 func startFake(t *testing.T, mode, profile string) *Instance {
 	t.Helper()
-	in := Start(Options{Binary: fakeBinary(t, mode), Profile: profile})
+	in := Start(Options{Binary: fakeBinary(t, mode), Profile: profile, Logf: t.Logf})
 	t.Cleanup(func() { _ = in.Stop() })
 	return in
 }
@@ -73,6 +73,21 @@ func TestOneThatDiesIsStartedAgain(t *testing.T) {
 	}
 }
 
+// Outgoing connections take their local port from the ephemeral range (32768
+// up on Linux, 49152 up on Windows and macOS), and one of them can hold the
+// saved port by the time qBittorrent comes back.
+func TestItsPortLiesBelowThePortsOutgoingConnectionsBorrow(t *testing.T) {
+	for range 50 {
+		p, err := pickPort()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if p < 1024 || p >= 32768 {
+			t.Fatalf("picked port %d", p)
+		}
+	}
+}
+
 func TestOneThatIgnoresTheShutdownIsEndedAnyway(t *testing.T) {
 	defer func(g time.Duration) { stopGrace = g }(stopGrace)
 	stopGrace = 500 * time.Millisecond
@@ -96,6 +111,15 @@ func TestOneThatIgnoresTheShutdownIsEndedAnyway(t *testing.T) {
 }
 
 func TestALeftoverFromALastRunIsAskedToQuitBeforeTheNextStarts(t *testing.T) {
+	for name, mode := range map[string]string{
+		"that answers the shutdown":  fakeGood,
+		"whose answer does not come": fakeQuitsUnanswered,
+	} {
+		t.Run(name, func(t *testing.T) { leftoverQuitsBeforeTheNextStarts(t, mode) })
+	}
+}
+
+func leftoverQuitsBeforeTheNextStarts(t *testing.T, mode string) {
 	profile := t.TempDir()
 	// What a crash leaves: a qBittorrent on the saved port with the saved
 	// login, which nobody supervises.
@@ -110,7 +134,7 @@ func TestALeftoverFromALastRunIsAskedToQuitBeforeTheNextStarts(t *testing.T) {
 	if err := WriteConfig(profile, Config{Port: l.Port, Username: l.Username, Password: l.Password}); err != nil {
 		t.Fatal(err)
 	}
-	leftover := exec.Command(fakeBinary(t, fakeGood), "--profile="+profile)
+	leftover := exec.Command(fakeBinary(t, mode), "--profile="+profile)
 	if err := leftover.Start(); err != nil {
 		t.Fatal(err)
 	}

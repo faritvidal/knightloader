@@ -53,6 +53,7 @@ const REFUSALS: Partial<Record<string, TranslationKey>> = {
   federationOff: 'error.federationOff',
   addAgain: 'error.addAgain',
   groupReset: 'error.groupReset',
+  desktopLocked: 'error.desktopLocked',
   ownLoginNeeded: 'error.ownLoginNeeded',
   memberPending: 'error.memberPending',
   memberKeyChanged: 'error.memberKeyChanged',
@@ -63,6 +64,12 @@ const REFUSALS: Partial<Record<string, TranslationKey>> = {
   memberNotPinned: 'error.memberNotPinned',
   answerTooLarge: 'error.answerTooLarge',
 };
+
+/** desktopLocked reports whether a call failed because the desktop app it went
+ *  to is locked with its master password, which answers rather than being away. */
+export function desktopLocked(e: unknown): boolean {
+  return e instanceof ApiError && e.code === 'desktopLocked';
+}
 
 /** errorText is what a failed call shows: translated where the code is known. */
 export function errorText(t: (key: TranslationKey) => string, e: unknown): string {

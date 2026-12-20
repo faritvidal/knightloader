@@ -38,7 +38,7 @@ const KIND_GLYPHS: Record<string, (p: GlyphProps) => ReactNode> = {
   extension: IconBrowser,
 };
 
-/** kindGlyph is the glyph a card and a node of the net show for a kind of
+/** kindGlyph is the glyph an instance card shows for a kind of
  *  instance or device, undefined for a kind nobody announced. */
 export function kindGlyph(deployment: string | undefined): ((p: GlyphProps) => ReactNode) | undefined {
   return deployment ? KIND_GLYPHS[deployment] : undefined;
@@ -52,15 +52,18 @@ interface Stats {
    */
   /** Whether the instance answered that it has not approved this one yet. */
   waiting: boolean;
+  /** Whether it is a desktop app whose window waits for the master password. */
+  locked: boolean;
   active: number;
   total: number;
   speed: number;
 }
 
-// usePeerStats polls one instance for its live figures.
-export function usePeerStats(base: string): Stats | null {
+// usePeerStats polls one instance for its live figures; a null base polls nothing.
+export function usePeerStats(base: string | null): Stats | null {
   const [stats, setStats] = useState<Stats | null>(null);
   useEffect(() => {
+    if (base === null) return;
     let alive = true;
     const load = async () => {
       try {
@@ -68,10 +71,11 @@ export function usePeerStats(base: string): Stats | null {
         if (!alive) return;
         const running = list.filter((x) => x.status === 'running' || x.status === 'extracting').length;
         const speed = list.reduce((s, x) => s + (x.status === 'running' ? x.speed : 0), 0);
-        setStats({ online: true, waiting: false, active: running, total: list.length, speed });
+        setStats({ online: true, waiting: false, locked: false, active: running, total: list.length, speed });
       } catch (e) {
         const waiting = e instanceof ApiError && e.code === 'memberPending';
-        if (alive) setStats({ online: false, waiting, active: 0, total: 0, speed: 0 });
+        const locked = e instanceof ApiError && e.code === 'desktopLocked';
+        if (alive) setStats({ online: false, waiting, locked, active: 0, total: 0, speed: 0 });
       }
     };
     load();
@@ -99,9 +103,11 @@ export function InstanceRow({
   local?: boolean;
 }) {
   const { t } = useT();
-  const stats = usePeerStats(base);
+  // This instance answers whoever shows the row, so it has nothing to ask.
+  const stats = usePeerStats(local ? null : base);
   const online = local || (stats?.online ?? false);
   const waiting = !local && (stats?.waiting ?? false);
+  const locked = !local && (stats?.locked ?? false);
   const checking = !local && stats === null;
   const state = online
     ? t('instances.connected')
@@ -109,16 +115,18 @@ export function InstanceRow({
       ? t('instances.checking')
       : waiting
         ? t('instances.notApproved')
-        : t('instances.notReachable');
+        : locked
+          ? t('instances.locked')
+          : t('instances.notReachable');
 
   const body = (
     <>
-      <span className="min-w-0 flex-1 truncate text-[14px] text-carbon-text">{name}</span>
+      <span className="min-w-0 flex-1 truncate text-[14px] text-stone-text">{name}</span>
       <LabelBadge
         label={state}
-        tip={waiting ? t('instances.notApprovedTip') : undefined}
-        tone={online ? 'ok' : checking || waiting ? undefined : 'fail'}
-        hue={waiting ? 3 : undefined}
+        tip={waiting ? t('instances.notApprovedTip') : locked ? t('instances.lockedTip') : undefined}
+        tone={online ? 'ok' : checking || waiting || locked ? undefined : 'fail'}
+        hue={waiting || locked ? 3 : undefined}
       />
     </>
   );
@@ -189,14 +197,14 @@ function Tile({
           {/* The name is never cut short: the badges move under it when the
               two do not fit one line. */}
           <div data-new="card-names" className="flex flex-wrap items-start gap-x-2.5 gap-y-1.5">
-            <span className="min-w-0 max-w-full font-semibold text-carbon-text [overflow-wrap:anywhere]">{name}</span>
+            <span className="min-w-0 max-w-full font-semibold text-stone-text [overflow-wrap:anywhere]">{name}</span>
             <span className="ms-auto flex py-px">{state}</span>
           </div>
           {(eyebrow || said.length > 0) && (
             <div className="-mt-3 flex flex-col gap-1">
               {eyebrow && <span className="glim-eyebrow">{eyebrow}</span>}
               {said.length > 0 && (
-                <div className="text-xs text-carbon-textMuted">
+                <div className="text-xs text-stone-textMuted">
                   {said.map((fact, i) => (
                     <span key={i}>
                       {i > 0 && ' · '}
@@ -253,7 +261,7 @@ const lastSeenOf = (t: ReturnType<typeof useT>['t'], unix: number) =>
 // The kind's badge is a square of the state pill's height, corner and quiet
 // ground, so the two read as one pair.
 const KIND_BADGE = `inline-grid h-[22px] w-[22px] shrink-0 place-items-center rounded-[min(6px,var(--radius-pill))]
-  bg-carbon-surface3 text-carbon-textSub`;
+  bg-stone-surface3 text-stone-textSub`;
 
 /**
  * KindMark stands beside the state and shows what kind of instance a card is,
@@ -298,7 +306,7 @@ function KindButton({ label, onOpen, children }: { label: string; onOpen: () => 
         {...hover}
         aria-label={label}
         onClick={onOpen}
-        className={`${KIND_BADGE} outline-none transition-colors hover:bg-hover hover:text-carbon-text
+        className={`${KIND_BADGE} outline-none transition-colors hover:bg-hover hover:text-stone-text
           focus-visible:shadow-[0_0_0_var(--focus-ring-width)_var(--focus-ring)]`}
       >
         {children}
@@ -321,7 +329,7 @@ function StateWithKind({ kind, onOpen, children }: { kind?: string; onOpen?: () 
 function Figure({ value, label }: { value: ReactNode; label: string }) {
   return (
     <div className="shrink-0">
-      <div className="glim-num text-sm font-semibold text-carbon-text">{value}</div>
+      <div className="glim-num text-sm font-semibold text-stone-text">{value}</div>
       <div className="glim-eyebrow">{label}</div>
     </div>
   );
@@ -329,9 +337,9 @@ function Figure({ value, label }: { value: ReactNode; label: string }) {
 
 function DetailRow({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="flex items-baseline justify-between gap-4 border-t border-carbon-border py-2.5 first:border-t-0 first:pt-0">
-      <dt className="shrink-0 text-sm text-carbon-textSub">{label}</dt>
-      <dd className="min-w-0 break-words text-end text-sm text-carbon-text">{children}</dd>
+    <div className="flex items-baseline justify-between gap-4 border-t border-stone-border py-2.5 first:border-t-0 first:pt-0">
+      <dt className="shrink-0 text-sm text-stone-textSub">{label}</dt>
+      <dd className="min-w-0 break-words text-end text-sm text-stone-text">{children}</dd>
     </div>
   );
 }
@@ -383,19 +391,22 @@ export function InstanceCard({
   const [details, setDetails] = useState(false);
   const online = local || (stats?.online ?? false);
   const waiting = !local && (stats?.waiting ?? false);
+  const locked = !local && (stats?.locked ?? false);
   const answered = stats !== null;
   useEffect(() => {
     if (answered) onReach?.(online);
   }, [answered, online]);
 
-  // "Not approved yet" is neither up nor down: the instance is there and waits
-  // for its owner, which the (i) says.
+  // "Not approved yet" and "Locked" are neither up nor down: the instance is
+  // there and waits for its owner, which the (i) says.
   const state = online ? (
     <StatePill label={t('instances.connected')} tone="ok" />
   ) : !answered ? (
     <CheckingState />
   ) : waiting ? (
     <StatePill label={t('instances.notApproved')} tone="warn" tip={t('instances.notApprovedTip')} />
+  ) : locked ? (
+    <StatePill label={t('instances.locked')} tone="warn" tip={t('instances.lockedTip')} />
   ) : (
     <StatePill label={t('instances.notReachable')} tone="fail" />
   );
@@ -464,8 +475,8 @@ export function InstanceCard({
             {kind && <DetailRow label={t('events.filterLabel')}>{kind}</DetailRow>}
             {route && <DetailRow label={t('columns.connection')}>{route}</DetailRow>}
           </dl>
-          {waiting && <p className="text-sm text-carbon-textSub">{t('instances.notApprovedTip')}</p>}
-          <div className="flex flex-wrap items-baseline gap-x-7 gap-y-3 rounded-[var(--radius-control)] bg-carbon-surface2 px-4 py-3">
+          {waiting && <p className="text-sm text-stone-textSub">{t('instances.notApprovedTip')}</p>}
+          <div className="flex flex-wrap items-baseline gap-x-7 gap-y-3 rounded-[var(--radius-control)] bg-stone-surface2 px-4 py-3">
             {figures}
           </div>
         </Modal>

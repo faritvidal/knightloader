@@ -11,7 +11,9 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"log"
+	"net/http"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -23,6 +25,7 @@ import (
 
 	"github.com/junkerderprovinz/knightloader/internal/api"
 	"github.com/junkerderprovinz/knightloader/internal/app"
+	"github.com/junkerderprovinz/knightloader/internal/appkey"
 	"github.com/junkerderprovinz/knightloader/internal/backup"
 	"github.com/junkerderprovinz/knightloader/internal/buildinfo"
 	"github.com/junkerderprovinz/knightloader/internal/cnl"
@@ -30,6 +33,7 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/flatpak"
 	"github.com/junkerderprovinz/knightloader/internal/keepawake"
 	"github.com/junkerderprovinz/knightloader/internal/logring"
+	"github.com/junkerderprovinz/knightloader/internal/masterkey"
 	"github.com/junkerderprovinz/knightloader/internal/provision"
 )
 
@@ -44,7 +48,8 @@ func main() {
 		}
 		return
 	}
-	waitForPrevious(os.Args)
+	useAppImageLoaders()
+	restarted, unlocked := waitForPrevious(os.Args)
 
 	// Must be set before app.New; the default is "container".
 	buildinfo.Deployment = "desktop"
@@ -57,7 +62,49 @@ func main() {
 		log.Fatalf("data dir: %v", err)
 	}
 
+	// The window comes first because the boot below assumes it has the data
+	// folder to itself. A second launch brings the first window back and
+	// exits here, inside application.New, since two copies would share one
+	// data folder and one Click'n'Load port. The installer finds the running
+	// copy by this lock and closes it before replacing it. The interface and
+	// the services join once the app exists.
+	var shown atomic.Pointer[Tray]
+	assets := &lateHandler{}
+	wails := application.New(application.Options{
+		Name:        "KnightLoader",
+		Description: "Self-hosted, cross-platform download manager",
+		Icon:        appIcon,
+		// The API is the whole asset server, the interface included, so the
+		// window opens no port of its own.
+		Assets: application.AssetOptions{Handler: assets},
+		// The close button decides alone whether the program ends; see
+		// Tray.closing.
+		Windows: application.WindowsOptions{
+			DisableQuitOnLastWindowClosed: true,
+			WebviewUserDataPath:           webviewDataDir(),
+		},
+		Linux: linuxOptions(),
+		SingleInstance: &application.SingleInstanceOptions{
+			UniqueID: instanceID(dataDir),
+			OnSecondInstanceLaunch: func(application.SecondInstanceData) {
+				if t := shown.Load(); t != nil {
+					t.ShowMain()
+				}
+			},
+		},
+	})
+
 	key, err := loadAppKey(osKeyStore{}, dataDir)
+	if errors.Is(err, errNeedsPassword) && unlocked {
+		if key, err = readHandedKey(os.Stdin, dataDir); err != nil {
+			log.Printf("master password: %v", err)
+			err = errNeedsPassword
+		}
+	}
+	if errors.Is(err, errNeedsPassword) {
+		askForPassword(wails, assets, dataDir)
+		return
+	}
 	if err != nil {
 		log.Fatalf("start: %v", err)
 	}
@@ -73,6 +120,11 @@ func main() {
 	if err != nil {
 		log.Fatalf("start: %v", err)
 	}
+	// Before api.Handler, which puts the lock in front of every route.
+	lock := masterkey.Running(dataDir, key, credentialStore(osKeyStore{}), os.Getenv(appkey.EnvVar) != "")
+	a.MasterLock = lock
+	lockCtx, stopLock := context.WithCancel(context.Background())
+	go lock.Run(lockCtx)
 
 	// A private headless JDownloader gives full hoster coverage out of the box.
 	// Its first run downloads and updates JD for minutes, so it comes up in the
@@ -107,6 +159,7 @@ func main() {
 	a.StartYtdlpAutoUpdate()
 	// A site signed in to in a browser here is signed in to in the app.
 	a.StartBrowserSessions()
+	a.StartXFSLogins()
 	// A JD named in KL_JD is kept current here too; without one the daily run
 	// has nothing to ask.
 	a.StartJDAutoUpdate()
@@ -139,6 +192,7 @@ func main() {
 		}
 	}
 	up := newUpdater(log.Printf, func(version string) { tray.emit(updateReadyEvent, version) })
+	up.restart = func() bool { return a.RestartIntoUpdate() }
 	a.UpdateReady = up.readyVersion
 	updateCtx, stopUpdates := context.WithCancel(context.Background())
 	a.InstallUpdate = func() error { return up.install(updateCtx, installed) }
@@ -179,39 +233,30 @@ func main() {
 	// web/src/lib/desktop.ts.
 	desktopFiles := newDesktopFiles(a)
 	hubBridge := newHubBridge(a, tray.emitTo)
+	hubBridge.locked = lock.Locked
+	// A locked window gets no more of the list, and every page shows the
+	// unlock screen at once.
+	lock.OnChange(func(locked bool) {
+		if locked {
+			hubBridge.dropAll()
+		}
+		tray.emit(masterLockEvent, locked)
+	})
 	signInBridge := newSignInBridge(a, tray.emitTo)
 	popup := newLinkPopup(a, tray)
 
-	wails := application.New(application.Options{
-		Name:        "KnightLoader",
-		Description: "Self-hosted, cross-platform download manager",
-		Icon:        appIcon,
-		Services: []application.Service{
-			application.NewService(desktopFiles),
-			application.NewService(hubBridge),
-			application.NewService(signInBridge),
-			application.NewService(tray),
-			application.NewService(popup),
-			application.NewService(&Accent{}),
-		},
-		// The API is the whole asset server, the interface included, so the
-		// window opens no port of its own.
-		Assets: application.AssetOptions{Handler: api.Handler(a)},
-		// The close button decides alone whether the program ends; see
-		// Tray.closing.
-		Windows: application.WindowsOptions{
-			DisableQuitOnLastWindowClosed: true,
-			WebviewUserDataPath:           webviewDataDir(),
-		},
-		Linux: linuxOptions(),
-		// A second launch brings the first window back, since two copies would
-		// share one data folder and one Click'n'Load port. The installer finds
-		// the running copy by this lock and closes it before replacing it.
-		SingleInstance: &application.SingleInstanceOptions{
-			UniqueID:               instanceID(dataDir),
-			OnSecondInstanceLaunch: func(application.SecondInstanceData) { tray.ShowMain() },
-		},
-	})
+	for _, svc := range []application.Service{
+		application.NewService(desktopFiles),
+		application.NewService(hubBridge),
+		application.NewService(signInBridge),
+		application.NewService(tray),
+		application.NewService(popup),
+		application.NewService(&Accent{}),
+	} {
+		wails.RegisterService(svc)
+	}
+	assets.Handler = api.Handler(a)
+	shown.Store(tray)
 	// MinWidth leaves the page the 768px that keep it out of the phone layout
 	// (web/src/lib/phoneLayout.ts), since the settings here have no row for its
 	// bottom bar, with 16px to spare for a display scale that rounds down.
@@ -230,7 +275,8 @@ func main() {
 		Frameless:        runtime.GOOS != "darwin",
 		BackgroundColour: tray.ground(),
 		URL:              startURL(installerLanguage()),
-		Hidden:           tray.effectiveStartHidden(),
+		// A restart comes from a click in the window, which comes back.
+		Hidden: tray.effectiveStartHidden() && !restarted,
 	})
 	tray.attach(wails, window)
 	popup.attach(wails, tray)
@@ -246,6 +292,9 @@ func main() {
 	// Wails reads the clipboard on the main thread, so the watch starts once
 	// the app runs.
 	clip := newClipWatch(a, wails.Clipboard.Text, func(o clipOutcome) {
+		if lock.Locked() {
+			return
+		}
 		tray.emitTo("main", clipWatchEvent, o)
 		popup.offer(o)
 	})
@@ -255,6 +304,7 @@ func main() {
 	})
 
 	wails.OnShutdown(func() {
+		stopLock()
 		stopClip()
 		clip.stop()
 		hubBridge.stop()
@@ -283,6 +333,10 @@ func main() {
 		}
 	}
 }
+
+// lateHandler serves through the API handler, which exists only once the app
+// has booted. The window asks for nothing before then.
+type lateHandler struct{ http.Handler }
 
 // dataDir follows product, so the test build keeps its downloads, accounts and
 // group apart from a real installation on the same machine.

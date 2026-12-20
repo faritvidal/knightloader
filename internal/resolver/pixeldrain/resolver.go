@@ -107,6 +107,8 @@ var (
 
 func (Resolver) Info() resolver.Info { return resolver.Info{ID: ResolverID, Prio: prio} }
 
+func (Resolver) Domains() []string { return []string{site} }
+
 // LoginHost is the host of the stored Pixeldrain login while there is a key
 // to send, "" without one. Key reads only the stored logins, so the app may
 // ask while holding its lock.

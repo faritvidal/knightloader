@@ -1,32 +1,52 @@
 // Human-readable formatting for sizes, speeds, durations and dates. Every value
 // comes back ready to render anywhere: a number with its unit keeps its order
-// in right-to-left text (lib/bidi.ts). Sizes and speeds are decimal, 1 MB being
-// 1000 kB, the way disks, lines and hosters count them.
+// in right-to-left text (lib/bidi.ts). Sizes and speeds count in steps of 1024,
+// as GlimStone's formatFileSize and the systems the app runs on do, so a 4 TB
+// disk reads 3.6 TB here as it does in its own tools.
+
+import { formatFileSize } from '@glimstone/core/fileUpload';
 
 import { isolate, ltr } from './bidi';
+import { pageLocale } from './region';
 
-function bytes(n: number): string {
-  const u = ['B', 'kB', 'MB', 'GB', 'TB'];
-  let i = 0;
-  let v = n;
-  while (v >= 1000 && i < u.length - 1) {
-    v /= 1000;
-    i++;
+/** A gigabyte, the unit the disk and volume thresholds are typed in. */
+export const GB = 1024 ** 3;
+
+// index.html declares English until the language picker sets one.
+const locale = (): string => pageLocale() || 'en';
+
+const size = (n: number): string => formatFileSize(n, locale());
+
+const INTL_UNITS = ['byte', 'kilobyte', 'megabyte', 'gigabyte', 'terabyte'];
+
+// formatFileSize's arithmetic with "per second" on its unit, so a speed takes
+// the page's own symbol for it ("Mo/s", "МБ/c") the way a size does.
+function rate(n: number): string {
+  let unit = 0;
+  let value = n;
+  while (value >= 1024 && unit < INTL_UNITS.length - 1) {
+    value /= 1024;
+    unit++;
   }
-  return `${v.toFixed(v < 10 && i > 0 ? 1 : 0)} ${u[i]}`;
+  return new Intl.NumberFormat(locale(), {
+    style: 'unit',
+    unit: `${INTL_UNITS[unit]}-per-second`,
+    unitDisplay: 'short',
+    maximumFractionDigits: unit === 0 || value >= 100 ? 0 : 1,
+  }).format(value);
 }
 
 /** fmtBytes prints a size, or a dash for none. */
 export function fmtBytes(n: number): string {
   if (!n || n < 0) return '-';
-  return ltr(bytes(n));
+  return ltr(size(n));
 }
 
 /**
  * fmtTotal prints a size where zero is an answer, such as a full disk or
- * nothing loaded yet: "0 B", where fmtBytes's dash would read as missing data.
+ * nothing loaded yet: "0 byte", where fmtBytes's dash would read as missing data.
  */
-export const fmtTotal = (n: number): string => ltr(n > 0 ? bytes(n) : '0 B');
+export const fmtTotal = (n: number): string => ltr(size(Math.max(0, n)));
 
 /**
  * fmtGB prints an allowance in gigabytes whatever its size, so accounts read
@@ -34,18 +54,24 @@ export const fmtTotal = (n: number): string => ltr(n > 0 ? bytes(n) : '0 B');
  */
 export function fmtGB(n: number): string {
   if (!n || n < 0) return ltr('0 GB');
-  const gb = n / 1e9;
-  if (gb >= 1000) return ltr(`${Math.round(gb).toLocaleString()} GB`);
+  const gb = n / GB;
+  if (gb >= 1000) return ltr(`${Math.round(gb).toLocaleString(pageLocale() || undefined)} GB`);
   // "0.0 GB" for a few megabytes looks like a broken column.
   if (gb > 0 && gb < 0.1) return ltr('< 0.1 GB');
   return ltr(`${gb.toFixed(gb < 10 ? 1 : 0)} GB`);
 }
 
-/** fmtSpeed prints a transfer rate, or nothing for a transfer at rest. */
-export const fmtSpeed = (n: number): string => (n > 0 ? ltr(`${bytes(n)}/s`) : '');
+/** inGB is a byte count as the number a GB field shows, to two decimals. */
+export const inGB = (bytes: number): number => Math.round((bytes / GB) * 100) / 100;
 
-/** fmtRate is fmtSpeed where standing still is a reading too: "0 B/s". */
-export const fmtRate = (n: number): string => fmtSpeed(n) || ltr('0 B/s');
+/** fromGB is the byte count a number typed into a GB field stands for. */
+export const fromGB = (v: number): number => Math.max(0, Math.round(v * GB));
+
+/** fmtSpeed prints a transfer rate, or nothing for a transfer at rest. */
+export const fmtSpeed = (n: number): string => (n > 0 ? ltr(rate(n)) : '');
+
+/** fmtRate is fmtSpeed where standing still is a reading too: "0 byte/s". */
+export const fmtRate = (n: number): string => fmtSpeed(n) || ltr(rate(0));
 
 export function fmtEta(loaded: number, size: number, speed: number): string {
   if (speed <= 0 || size <= 0 || loaded >= size) return '';
@@ -90,14 +116,15 @@ export const fmtPct = (n: number): string => ltr(`${n}%`);
 export const fmtUnit = (n: number | string, unit: string): string => ltr(`${n} ${unit}`);
 
 /**
- * The units a speed is entered in, smallest first, each stepping by a round
- * amount of its own. Every speed field in the app is a UnitNumberInput over
- * these, so they all read and step alike.
+ * The units a speed is written in, smallest first, each stepping by a round
+ * amount of its own, four steps of 256 kB/s to the megabyte. The speed limit
+ * fields are GlimStone's rate field (RateInput), which reads in KB/s and MB/s
+ * and steps by its own marks.
  */
 export const RATE_UNITS = [
-  { label: 'kB/s', factor: 1000, step: 250_000 },
-  { label: 'MB/s', factor: 1e6, step: 1e6 },
-  { label: 'GB/s', factor: 1e9, step: 1e9 },
+  { label: 'kB/s', factor: 1024, step: 256 * 1024 },
+  { label: 'MB/s', factor: 1024 ** 2, step: 1024 ** 2 },
+  { label: 'GB/s', factor: GB, step: GB },
 ] as const;
 
 /** The units a file size is entered in, RATE_UNITS without the "/s". */
@@ -107,7 +134,7 @@ export type RateUnit = (typeof RATE_UNITS)[number]['label'];
 
 /**
  * splitRate turns a stored bytes-per-second limit into the number and unit a
- * person would have typed: "1.5 MB/s" rather than "1500 kB/s", but 900 kB/s
+ * person would have typed: "1.5 MB/s" rather than "1536 kB/s", but 900 kB/s
  * rather than 0.9 MB/s.
  */
 export function splitRate(bytesPerSecond: number): { value: number; unit: RateUnit } {
@@ -140,12 +167,6 @@ const GO_ZERO_YEAR = 1;
 // long lists stutter.
 const dateFormats = new Map<string, { short: Intl.DateTimeFormat; year: Intl.DateTimeFormat }>();
 
-// <html lang> follows the language picker, which spares this module the i18n
-// provider. Empty means the runtime's default.
-function uiLocale(): string {
-  return document.documentElement.lang || '';
-}
-
 function dateFormat(locale: string) {
   let f = dateFormats.get(locale);
   if (!f) {
@@ -164,7 +185,7 @@ function dateFormat(locale: string) {
  * in full. Absent, unparseable and Go zero timestamps print as empty rather
  * than as "Invalid Date" or year one.
  */
-export function fmtDate(iso: string | undefined, locale = uiLocale()): string {
+export function fmtDate(iso: string | undefined, locale = pageLocale()): string {
   if (!iso) return '';
   const d = new Date(iso);
   if (Number.isNaN(d.getTime()) || d.getUTCFullYear() <= GO_ZERO_YEAR) return '';
@@ -191,7 +212,7 @@ export function fmtDateFull(iso: string | undefined): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime()) || d.getUTCFullYear() <= GO_ZERO_YEAR) return '';
   return isolate(
-    new Intl.DateTimeFormat(uiLocale() || undefined, { dateStyle: 'full', timeStyle: 'medium' }).format(d),
+    new Intl.DateTimeFormat(pageLocale() || undefined, { dateStyle: 'full', timeStyle: 'medium' }).format(d),
   );
 }
 
@@ -212,7 +233,7 @@ function clockFormat(locale: string): Intl.DateTimeFormat {
  * event log, whose rows all fall within the tab's lifetime and need no date.
  * Empty for anything that is not a moment.
  */
-export function fmtClock(ms: number, locale = uiLocale()): string {
+export function fmtClock(ms: number, locale = pageLocale()): string {
   if (!Number.isFinite(ms) || ms <= 0) return '';
   return isolate(clockFormat(locale).format(new Date(ms)));
 }

@@ -39,14 +39,14 @@ func writeArchive(w io.Writer) error {
 	return err
 }
 
-func TestAutoNamesSortByTimeAndSayTheyAreAutomatic(t *testing.T) {
+func TestAutoNamesSortByTimeAndSayWhatTheyHold(t *testing.T) {
 	early := AutoName(at(0), false)
 	late := AutoName(at(1), true)
-	if early != "knightloader-auto-20261001-030000.zip" {
+	if early != "knightloader-auto-20261001-030000-without-passwords.zip" {
 		t.Errorf("AutoName = %q", early)
 	}
-	if late != "knightloader-auto-20261002-030000.zip.sealed" {
-		t.Errorf("sealed AutoName = %q", late)
+	if late != "knightloader-auto-20261002-030000-locked.age" {
+		t.Errorf("locked AutoName = %q", late)
 	}
 	if !(early < late) {
 		t.Errorf("%q does not sort before %q", early, late)
@@ -56,12 +56,21 @@ func TestAutoNamesSortByTimeAndSayTheyAreAutomatic(t *testing.T) {
 	if got := AutoName(local, false); got != early {
 		t.Errorf("AutoName in another zone = %q, want %q", got, early)
 	}
+	if got := DownloadName(at(0), true); got != "knightloader-backup-20261001-030000-locked.age" {
+		t.Errorf("DownloadName = %q", got)
+	}
+	if got := DownloadName(at(0), false); got != "knightloader-backup-20261001-030000-without-passwords.zip" {
+		t.Errorf("DownloadName without a password = %q", got)
+	}
 }
 
 func TestParseAutoNameTakesOnlyWhatAutoNameMakes(t *testing.T) {
 	for _, name := range []string{
 		AutoName(at(0), false),
 		AutoName(at(0), true),
+		// The names of the versions before the password.
+		"knightloader-auto-20261001-030000.zip",
+		"knightloader-auto-20261001-030000.zip.sealed",
 	} {
 		got, ok := ParseAutoName(name)
 		if !ok || !got.Equal(at(0)) {
@@ -70,9 +79,12 @@ func TestParseAutoNameTakesOnlyWhatAutoNameMakes(t *testing.T) {
 	}
 	for _, name := range []string{
 		"knightloader-backup-20261001-030000.zip",
+		DownloadName(at(0), true),
 		"knightloader-auto-20261001-030000.zip.tmp",
 		".knightloader-auto-20261001-030000.zip.tmp",
 		"knightloader-auto-20261001-030000.tar",
+		"knightloader-auto-20261001-030000.age",
+		"knightloader-auto-20261001-030000-locked.zip",
 		"knightloader-auto-2026101-030000.zip",
 		"knightloader-auto-20261001-030000-copy.zip",
 		"knightloader-auto-../../etc/passwd.zip",
@@ -119,9 +131,31 @@ func TestListAutoOfAMissingFolderIsEmpty(t *testing.T) {
 	}
 }
 
+// weekly is a backup every seven days at three, the time at() gives.
+var weekly = AutoSchedule{EveryDays: 7, Hour: 3}
+
+func TestTheNextBackupIsDueAtTheSetTimeOnTheDayTheIntervalReaches(t *testing.T) {
+	files := []AutoFile{{CreatedAt: at(0).Add(11 * time.Hour)}}
+	want := time.Date(2026, 10, 2, 22, 30, 0, 0, time.UTC)
+	if got := NextAuto(files, AutoSchedule{EveryDays: 1, Hour: 22, Minute: 30}, time.UTC); !got.Equal(want) {
+		t.Errorf("NextAuto = %v, want %v", got, want)
+	}
+}
+
+// A backup made late in the evening counts for the day it was made on this
+// machine's clock, not for the day it already was in UTC.
+func TestTheDaysCountOnTheLocalCalendar(t *testing.T) {
+	east := time.FixedZone("UTC+2", 2*60*60)
+	files := []AutoFile{{CreatedAt: time.Date(2026, 10, 1, 23, 30, 0, 0, time.UTC)}}
+	want := time.Date(2026, 10, 3, 3, 0, 0, 0, east)
+	if got := NextAuto(files, AutoSchedule{EveryDays: 1, Hour: 3}, east); !got.Equal(want) {
+		t.Errorf("NextAuto = %v, want %v", got, want)
+	}
+}
+
 func TestTheNextBackupIsAnIntervalAfterTheNewestOnDisk(t *testing.T) {
 	dir := t.TempDir()
-	if next := NextAuto(nil, 7); !next.IsZero() {
+	if next := NextAuto(nil, weekly, time.UTC); !next.IsZero() {
 		t.Errorf("with no backup on disk the next one is due at once, got %v", next)
 	}
 	touch(t, dir, AutoName(at(0), false))
@@ -133,7 +167,7 @@ func TestTheNextBackupIsAnIntervalAfterTheNewestOnDisk(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := NextAuto(files, 7); !got.Equal(at(10)) {
+	if got := NextAuto(files, weekly, time.UTC); !got.Equal(at(10)) {
 		t.Errorf("NextAuto = %v, want %v", got, at(10))
 	}
 }
@@ -150,7 +184,7 @@ func TestARestartBeforeTheIntervalMakesNoExtraBackup(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if boot := at(day).Add(time.Hour); !boot.Before(NextAuto(files, 7)) {
+		if boot := at(day).Add(time.Hour); !boot.Before(NextAuto(files, weekly, time.UTC)) {
 			t.Errorf("a start on day %d found a backup due", day)
 		}
 	}
@@ -158,7 +192,7 @@ func TestARestartBeforeTheIntervalMakesNoExtraBackup(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if at(7).Before(NextAuto(files, 7)) {
+	if at(7).Before(NextAuto(files, weekly, time.UTC)) {
 		t.Error("a week after the last backup none is due")
 	}
 }

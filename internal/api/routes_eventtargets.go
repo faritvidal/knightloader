@@ -55,7 +55,7 @@ func enabledEventTargets(s settings.Settings) int {
 
 func registerEventTargets(reg *Registry, a *app.App) {
 	reg.Add(http.MethodGet, "/api/eventtargets",
-		"every configured channel with when it last tried, when one last arrived, the last refusal and how many were dropped",
+		"every configured channel with when it last tried, when one last arrived, the last refusal, how many were dropped and how its last ten messages went",
 		func(w http.ResponseWriter, r *http.Request) {
 			live := map[string]notify.Health{}
 			for _, h := range a.EventTargetHealth() {
@@ -67,6 +67,9 @@ func registerEventTargets(reg *Registry, a *app.App) {
 			for _, c := range channels {
 				h := live[c.ID]
 				h.ChannelID = c.ID
+				if h.Recent == nil {
+					h.Recent = []notify.Delivery{}
+				}
 				rows = append(rows, eventTargetRow{ID: c.ID, Name: c.Name, Kind: c.Kind, Enabled: c.Enabled, Health: h})
 			}
 			writeJSON(w, rows)

@@ -1,7 +1,26 @@
 import { describe, expect, it } from 'vitest';
 
 import { ACCENTS, RAINBOW } from './appearance';
-import { INK_LIGHTNESS, MIN_TEXT_CONTRAST, accentHovers, accentInks, contrastOn, contrastRatio, darkenTo, lightenTo } from './contrast';
+import {
+  HOVER_RAISED,
+  INK_LIGHTNESS,
+  MIN_HOVER_STEP,
+  MIN_MARK_CONTRAST,
+  MIN_TEXT_CONTRAST,
+  OVERLAY,
+  STONE,
+  accentHovers,
+  accentInks,
+  accentRaised,
+  contrastOn,
+  contrastRatio,
+  darkenTo,
+  lightenTo,
+  markColours,
+  oklabOf,
+  raisedCss,
+  srgbOf,
+} from './contrast';
 
 const EXTREMES = {
   'near white': '#FAFAFA',
@@ -155,11 +174,101 @@ describe('the hover of an accent fill', () => {
     expect(dark).toBeUndefined();
   });
 
-  it('keeps the stylesheet hover on every preset', () => {
-    for (const a of ACCENTS) expect(accentHovers(a.hex), a.name).toEqual({ light: undefined, dark: undefined });
+  it('steps a light accent toward its ink on the dark theme, where the step toward the text would barely move it', () => {
+    const { light, dark } = accentHovers('#FCC419');
+    expect(light).toBeUndefined();
+    expect(contrastRatio('#FCC419', dark!)).toBeGreaterThanOrEqual(MIN_HOVER_STEP);
+    expect(contrastRatio(contrastOn('#FCC419'), dark!)).toBeGreaterThanOrEqual(MIN_TEXT_CONTRAST);
+  });
+
+  it('hovers every preset a visible step on both themes and keeps its ink', () => {
+    for (const a of ACCENTS) {
+      for (const hover of Object.values(accentHovers(a.hex))) {
+        if (hover === undefined) continue;
+        expect(contrastRatio(a.hex, hover), a.name).toBeGreaterThanOrEqual(MIN_HOVER_STEP);
+        expect(contrastRatio(contrastOn(a.hex), hover), a.name).toBeGreaterThanOrEqual(MIN_TEXT_CONTRAST);
+      }
+    }
   });
 
   it('sets nothing for a colour that is not a six-digit hex', () => {
     expect(accentHovers('red')).toEqual({ light: undefined, dark: undefined });
+  });
+});
+
+// --hover-raised for an accent as index.css paints it, at one theme's lightness.
+const raisedHover = (hex: string, lightness: number) => {
+  const [, a, b] = oklabOf(hex);
+  return srgbOf([lightness, a * HOVER_RAISED.chroma, b * HOVER_RAISED.chroma]);
+};
+const lighter = (a: string, b: string) => contrastRatio(a, '#000000') > contrastRatio(b, '#000000');
+
+describe('the fill of a quiet button on the raised hover', () => {
+  it('takes Sunflower a deeper step on the light theme and leaves it alone on the dark ones', () => {
+    const { light, dark } = accentRaised('#FCC419');
+    expect(lighter('#FCC419', light!)).toBe(true);
+    expect(contrastRatio(light!, raisedHover('#FCC419', HOVER_RAISED.light))).toBeGreaterThanOrEqual(MIN_HOVER_STEP);
+    expect(contrastRatio(contrastOn('#FCC419'), light!)).toBeGreaterThanOrEqual(MIN_TEXT_CONTRAST);
+    expect(dark).toBeUndefined();
+  });
+
+  it('leaves every other preset alone', () => {
+    for (const a of ACCENTS.filter((a) => a.name !== 'Sunflower')) {
+      expect(accentRaised(a.hex), a.name).toEqual({ light: undefined, dark: undefined });
+    }
+  });
+
+  it("stands every colour a visible step off the raised hover and the menu's ground, the way the theme goes, and keeps its ink", () => {
+    const themes = [
+      ['light', [HOVER_RAISED.light], [OVERLAY.light], false],
+      ['dark', [HOVER_RAISED.dark, HOVER_RAISED.oled], [OVERLAY.dark, OVERLAY.oled], true],
+    ] as const;
+    const misses: string[] = [];
+    for (let r = 0; r < 256; r += 15) {
+      for (let g = 0; g < 256; g += 15) {
+        for (let b = 0; b < 256; b += 15) {
+          const hex = '#' + [r, g, b].map((v) => v.toString(16).padStart(2, '0')).join('').toUpperCase();
+          const ink = contrastOn(hex);
+          const raised = accentRaised(hex);
+          for (const [theme, steps, overlays, up] of themes) {
+            const grounds = [...steps.map((l) => raisedHover(hex, l)), ...overlays.map((l) => srgbOf([l, 0, 0]))];
+            const clears = (c: string) => grounds.every((ground) => contrastRatio(c, ground) >= MIN_HOVER_STEP);
+            const fill = raised[theme] ?? hex;
+            if (!clears(fill)) misses.push(`${hex} on ${theme}: ${fill} within a hair of its ground`);
+            if (raised[theme] && clears(hex)) misses.push(`${hex} on ${theme}: moved though it stood clear`);
+            if (raised[theme] && lighter(fill, hex) !== up) misses.push(`${hex} on ${theme}: moved against the theme`);
+            if (contrastRatio(ink, fill) < MIN_TEXT_CONTRAST) misses.push(`${hex} on ${theme}: its ink at ${contrastRatio(ink, fill).toFixed(2)}:1`);
+          }
+        }
+      }
+    }
+    expect(misses).toEqual([]);
+  });
+
+  it('hands a rainbow position one value for both themes, the colour itself where it stands clear', () => {
+    expect(raisedCss('#1D99F3')).toBe('#1D99F3');
+    expect(raisedCss('#FCC419')).toBe(`light-dark(${accentRaised('#FCC419').light}, #FCC419)`);
+  });
+});
+
+describe('a mark in a colour of its own', () => {
+  const darkCard = srgbOf([STONE.darkCard[0], 0, 0]);
+  const lightCard = srgbOf([STONE.lightCard[0], 0, 0]);
+
+  it('keeps its colour on a card where it already stands out', () => {
+    expect(markColours('#E5484D')).toEqual({ light: '#E5484D', dark: '#E5484D' });
+  });
+
+  it('is lifted on the dark card and deepened on the light one just far enough to stand out', () => {
+    for (const hex of ['#111111', '#1A2B8C']) {
+      const dark = markColours(hex).dark;
+      expect(contrastRatio(dark, darkCard)).toBeGreaterThanOrEqual(MIN_MARK_CONTRAST);
+      expect(contrastRatio(dark, darkCard)).toBeLessThan(MIN_MARK_CONTRAST + 0.4);
+    }
+    for (const hex of ['#F5F5F5', '#FFE066']) {
+      const light = markColours(hex).light;
+      expect(contrastRatio(light, lightCard)).toBeGreaterThanOrEqual(MIN_MARK_CONTRAST);
+      expect(contrastRatio(light, lightCard)).toBeLessThan(MIN_MARK_CONTRAST + 0.4);
+    }
   });
 });

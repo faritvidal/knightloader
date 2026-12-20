@@ -14,6 +14,8 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"net"
+	"net/netip"
 	"net/url"
 	"os"
 	"os/exec"
@@ -68,11 +70,13 @@ type Config struct {
 	// window.
 	Session func(site sitelogin.Site, jar string) any
 
-	start  func(ctx context.Context, args []string) (transport, func(), error)
-	lookup func(context.Context, string) httpx.Scope
-	now    func() time.Time
-	every  time.Duration
-	args   []string
+	start   func(ctx context.Context, args []string) (transport, func(), error)
+	lookup  func(context.Context, string) httpx.Scope
+	resolve func(ctx context.Context, host string) ([]netip.Addr, error)
+	connect func(ctx context.Context, network, address string) (net.Conn, error)
+	now     func() time.Time
+	every   time.Duration
+	args    []string
 }
 
 // Manager runs one sign-in window at a time.
@@ -96,6 +100,14 @@ func NewManager(ctx context.Context, cfg Config) *Manager {
 	}
 	if cfg.lookup == nil {
 		cfg.lookup = httpx.ScopeOfHost
+	}
+	if cfg.resolve == nil {
+		cfg.resolve = func(ctx context.Context, host string) ([]netip.Addr, error) {
+			return net.DefaultResolver.LookupNetIP(ctx, "ip", host)
+		}
+	}
+	if cfg.connect == nil {
+		cfg.connect = (&net.Dialer{Timeout: 30 * time.Second, KeepAlive: 30 * time.Second}).DialContext
 	}
 	if cfg.now == nil {
 		cfg.now = time.Now
@@ -195,6 +207,35 @@ func (m *Manager) Jar(ctx context.Context, siteID string) (string, bool) {
 	return s.jar(ctx)
 }
 
+// Evaluate runs expr in the page in front of the window open for siteID,
+// waiting for it when it is a promise, and returns its value as JSON.
+func (m *Manager) Evaluate(ctx context.Context, siteID, expr string) (json.RawMessage, error) {
+	s := m.current()
+	if s == nil || s.site.ID != siteID {
+		return nil, ErrNotOpen
+	}
+	return s.evaluate(ctx, expr)
+}
+
+func (s *session) evaluate(ctx context.Context, expr string) (json.RawMessage, error) {
+	var res struct {
+		Result struct {
+			Value json.RawMessage `json:"value"`
+		} `json:"result"`
+		ExceptionDetails *struct {
+			Text string `json:"text"`
+		} `json:"exceptionDetails"`
+	}
+	params := map[string]any{"expression": expr, "awaitPromise": true, "returnByValue": true}
+	if err := s.c.call(ctx, s.front().session, "Runtime.evaluate", params, &res); err != nil {
+		return nil, err
+	}
+	if res.ExceptionDetails != nil {
+		return nil, errors.New("signinbrowser: the page threw: " + res.ExceptionDetails.Text)
+	}
+	return res.Result.Value, nil
+}
+
 func (m *Manager) watchClock(s *session) {
 	t := time.NewTicker(m.cfg.every)
 	defer t.Stop()
@@ -275,20 +316,36 @@ func (m *Manager) start(ctx context.Context, site sitelogin.Site, vp viewport) (
 	for _, name := range []string{"SingletonLock", "SingletonSocket", "SingletonCookie"} {
 		_ = os.Remove(filepath.Join(m.cfg.Profile, name))
 	}
-	tr, kill, err := m.cfg.start(m.ctx, m.switches())
+	out, err := startEgress(m.cfg.resolve, m.cfg.connect)
 	if err != nil {
 		return nil, err
+	}
+	// Chromium connects to loopback directly unless told otherwise, and
+	// WebRTC would send its UDP past the proxy.
+	args := append(m.switches(), "--proxy-server="+out.url(), "--proxy-bypass-list=<-loopback>",
+		"--force-webrtc-ip-handling-policy=disable_non_proxied_udp")
+	tr, kill, err := m.cfg.start(m.ctx, args)
+	if err != nil {
+		out.close()
+		return nil, err
+	}
+	stop := func() {
+		kill()
+		out.close()
 	}
 	s := &session{
 		m:         m,
 		site:      site,
 		guard:     newGuard(site, m.cfg.lookup),
 		c:         newClient(tr),
-		kill:      kill,
+		kill:      stop,
 		vp:        vp,
 		lastInput: m.cfg.now(),
 		ready:     make(chan struct{}),
 		done:      make(chan struct{}),
+
+		exchangeOf: map[string]string{},
+		moved:      map[string]string{},
 	}
 	go s.handleEvents()
 	setupCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
@@ -331,6 +388,10 @@ type session struct {
 	lastInput time.Time
 	signedIn  bool
 	closed    bool
+	// exchangeOf maps the paused requests Exchange sent to their exchange,
+	// and moved notes where the site redirected an exchange.
+	exchangeOf map[string]string
+	moved      map[string]string
 
 	ready chan struct{}
 	done  chan struct{}
@@ -689,9 +750,17 @@ func (s *session) decide(raw json.RawMessage) {
 	}
 	ctx, cancel := context.WithTimeout(s.m.ctx, 10*time.Second)
 	defer cancel()
+	held, headers := s.holdExchange(ctx, raw)
+	if held {
+		return
+	}
 	top := s.isPage(ev.FrameID)
 	if s.guard.allows(ctx, ev.Request.URL, ev.ResourceType, top) {
-		_ = s.c.call(ctx, "", "Fetch.continueRequest", map[string]string{"requestId": ev.RequestID}, nil)
+		params := map[string]any{"requestId": ev.RequestID}
+		if headers != nil {
+			params["headers"], params["interceptResponse"] = headers, true
+		}
+		_ = s.c.call(ctx, "", "Fetch.continueRequest", params, nil)
 		return
 	}
 	if top && ev.ResourceType == "Document" {

@@ -396,3 +396,48 @@ func TestTheProxyTellsWhyItCouldNotReachAServer(t *testing.T) {
 		t.Fatalf("Unreachable = %v once the server answered again", err)
 	}
 }
+
+// The proxy into the VPN tunnel takes nobody who lacks its credentials, so
+// another program on the machine cannot send its traffic through the user's
+// tunnel.
+func TestTheProxyIntoATunnelWantsItsCredentials(t *testing.T) {
+	origin := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte("through the tunnel"))
+	}))
+	defer origin.Close()
+	px, err := StartVia(throttle.New(), (&net.Dialer{}).DialContext)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer px.Close()
+
+	conn, err := net.Dial("tcp", px.Addr())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	target := strings.TrimPrefix(origin.URL, "https://")
+	fmt.Fprintf(conn, "CONNECT %s HTTP/1.1\r\nHost: %s\r\n\r\n", target, target)
+	resp, err := http.ReadResponse(bufio.NewReader(conn), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusProxyAuthRequired {
+		t.Fatalf("a CONNECT without credentials got %s, want 407", resp.Status)
+	}
+
+	c := &http.Client{Timeout: 20 * time.Second, Transport: &http.Transport{
+		Proxy:           http.ProxyURL(px.URL()),
+		TLSClientConfig: origin.Client().Transport.(*http.Transport).TLSClientConfig,
+	}}
+	got, err := c.Get(origin.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, _ := io.ReadAll(got.Body)
+	got.Body.Close()
+	if string(b) != "through the tunnel" {
+		t.Errorf("with its credentials the proxy answered %q", b)
+	}
+}

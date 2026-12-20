@@ -11,7 +11,9 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"log"
+	"net"
 	"net/http"
+	"os"
 	"strings"
 	"sync"
 	"time"
@@ -25,6 +27,7 @@ import (
 	"github.com/junkerderprovinz/parleyport/kit/lan"
 	"github.com/junkerderprovinz/parleyport/kit/member"
 	"github.com/junkerderprovinz/parleyport/kit/phrase"
+	"github.com/junkerderprovinz/parleyport/kit/punch"
 	"github.com/junkerderprovinz/parleyport/kit/relay"
 )
 
@@ -58,6 +61,14 @@ const (
 // address, as relay clients dial it.
 const relaySocketPath = "/relay/connect"
 
+// relayBridgePath is where this instance's relay joins two members for a
+// stream or an upload, beside the socket.
+const relayBridgePath = "/relay/bridge"
+
+// relayYggPath is where the members' Yggdrasil nodes link to the node this
+// instance's relay runs for their group.
+const relayYggPath = "/relay/ygg"
+
 func registerRelay(reg *Registry, a *app.App) {
 	dropRelayKey(a)
 
@@ -78,21 +89,13 @@ func registerRelay(reg *Registry, a *app.App) {
 		}
 		return idOf(a, g.identity())
 	}
-	// A hello proves an id only to the relay it names. This one goes by the
-	// name a connection reached it under, when nobody outside the local
-	// network can point that name here, and by its known domains, which stay
-	// right behind a proxy that rewrites the Host header.
-	srv.Names = func(r *http.Request) []string {
-		var names []string
-		if ownHost(a, r.Host) {
-			names = append(names, relay.RelayHost(r.Host))
-		}
-		for _, d := range a.Settings.Get().KnownDomains {
-			names = append(names, relay.RelayHost(d))
-		}
-		return names
-	}
+	srv.Names = func(r *http.Request) []string { return relayNames(a, r) }
 	srv.TrustedProxies = trustedProxies(a)
+	servedRelays.Store(a, srv)
+	context.AfterFunc(a.Context(), func() {
+		servedRelays.Delete(a)
+		srv.Close()
+	})
 	reg.AddOpen(http.MethodGet, relaySocketPath,
 		"the relay socket, when this instance is serving one - authorised by the relay key in the first frame, never by a session",
 		func(w http.ResponseWriter, r *http.Request) {
@@ -103,6 +106,24 @@ func registerRelay(reg *Registry, a *app.App) {
 				return
 			}
 			srv.ServeHTTP(w, r)
+		})
+	reg.AddOpen(http.MethodGet, relayBridgePath,
+		"the relay's bridge, where two members of a group splice a stream or an upload that the relay alone connects them for",
+		func(w http.ResponseWriter, r *http.Request) {
+			if !a.Settings.Get().RelayServe {
+				http.Error(w, "no such endpoint: "+r.Method+" "+r.URL.Path, http.StatusNotFound)
+				return
+			}
+			srv.ServeBridge(w, r)
+		})
+	reg.AddOpen(http.MethodGet, relayYggPath,
+		"the relay's Yggdrasil node, which the members of a group link their own nodes to",
+		func(w http.ResponseWriter, r *http.Request) {
+			if !a.Settings.Get().RelayServe {
+				http.Error(w, "no such endpoint: "+r.Method+" "+r.URL.Path, http.StatusNotFound)
+				return
+			}
+			srv.ServeYggdrasil(w, r)
 		})
 
 	// A member on the same network calls here instead of over the relay. The
@@ -194,6 +215,27 @@ func registerRelay(reg *Registry, a *app.App) {
 		})
 }
 
+// ServeSTUN tells the members of the relay this instance serves which address
+// their packets reach it from, so two of them can punch a direct path to each
+// other. It returns once c is closed.
+func ServeSTUN(a *app.App, c net.PacketConn) error {
+	return punch.ServeSTUN(whileServing{c, a})
+}
+
+// whileServing answers only while the relay switch is on, so the port stays
+// as quiet as /relay/connect is without it.
+type whileServing struct {
+	net.PacketConn
+	a *app.App
+}
+
+func (c whileServing) WriteTo(p []byte, addr net.Addr) (int, error) {
+	if !c.a.Settings.Get().RelayServe {
+		return len(p), nil
+	}
+	return c.PacketConn.WriteTo(p, addr)
+}
+
 // dropRelayKey forgets a relay key typed in by hand, which older releases
 // paired instances by without a phrase. An instance that was in such a
 // group is left alone in none, and its Pairing card says why.
@@ -218,18 +260,80 @@ func dropRelayKey(a *app.App) {
 	}
 }
 
+// relayNames is what the relay this instance serves goes by, one of which a
+// hello's proof has to name: the name a connection reached it under when that
+// names this machine, its known domains, which stay right behind a proxy that
+// rewrites the Host header, and the relay address the group dials. The Host
+// header is written by whoever opens the socket, which may be another relay
+// passing a member's proof on, so an address or a name of the local network
+// counts only when it is this machine's own.
+func relayNames(a *app.App, r *http.Request) []string {
+	cfg := a.Settings.Get()
+	var names []string
+	if r.Host != "" && machineHost(r, hostName(r.Host)) {
+		names = append(names, relay.RelayHost(r.Host))
+	}
+	for _, d := range cfg.KnownDomains {
+		names = append(names, relay.RelayHost(d))
+	}
+	if cfg.RelayURL != "" {
+		names = append(names, relay.RelayHost(cfg.RelayURL))
+	}
+	return names
+}
+
+// machineHost reports whether host is one of this machine's addresses, the
+// address r reached it on, or its own name, alone or under a suffix of the
+// local network.
+func machineHost(r *http.Request, host string) bool {
+	if ip := net.ParseIP(host); ip != nil {
+		if ip.IsLoopback() {
+			return true
+		}
+		if local, ok := r.Context().Value(http.LocalAddrContextKey).(net.Addr); ok {
+			if tcp, ok := local.(*net.TCPAddr); ok && tcp.IP.Equal(ip) {
+				return true
+			}
+		}
+		addrs, _ := net.InterfaceAddrs()
+		for _, addr := range addrs {
+			if n, ok := addr.(*net.IPNet); ok && n.IP.Equal(ip) {
+				return true
+			}
+		}
+		return false
+	}
+	if host == "localhost" || strings.HasSuffix(host, ".localhost") {
+		return true
+	}
+	for _, s := range localSuffixes {
+		host = strings.TrimSuffix(host, s)
+	}
+	if strings.Contains(host, ".") {
+		return false
+	}
+	machine, _ := os.Hostname()
+	return host != "" && (strings.EqualFold(host, machine) || strings.EqualFold(host, unraidHost()))
+}
+
 // servesKey reports whether the relay this instance serves admits key: the
-// one its phrase group dials with, or the one of the group it left at a
-// reset.
+// one its phrase group dials with, the one of the phrase before a change while
+// that is kept for the members to follow, or the one of the group it left at
+// a reset.
 func servesKey(a *app.App, key string) bool {
 	var served []string
 	if secret := groupSecret(a); secret != nil {
 		served = append(served, federation.Domain.GroupKey(secret))
 	}
+	if previous, _ := previousPhrase(a); previous != nil {
+		served = append(served, federation.Domain.GroupKey(previous))
+	}
 	// The pairing in a fortress dials under the fortress phrase, and so do
 	// the apps of the fortress.
-	if secret := fortressSecret(a); secret != nil {
-		served = append(served, federation.Domain.GroupKey(secret), fortress.Domain.GroupKey(secret))
+	for _, secret := range [][]byte{fortressSecret(a), fortressPrevious(a)} {
+		if secret != nil {
+			served = append(served, federation.Domain.GroupKey(secret), fortress.Domain.GroupKey(secret))
+		}
 	}
 	if g, ok := retiredOf(a, time.Now()); ok {
 		served = append(served, g.Key)
@@ -293,10 +397,17 @@ func applyRelay(a *app.App) {
 	}
 }
 
+// servedRelays holds the relay each instance serves, which drops the members
+// whose key it no longer admits whenever the group or the switch changes.
+var servedRelays sync.Map
+
 // regroup closes the group, runs change, when there is one, and opens the
 // group from what is stored then.
 func regroup(a *app.App, change func() error) error {
 	applyRetired(a)
+	if srv, ok := servedRelays.Load(a); ok {
+		defer srv.(*relay.Server).Revoke()
+	}
 	err := a.Federation.Reopen(func() (federation.GroupView, error) {
 		var changeErr error
 		if change != nil {
@@ -358,16 +469,7 @@ func openPhraseGroup(a *app.App, network *lan.Service) (*group.Group, error) {
 		cfg.Previous, _ = previousPhrase(a)
 		cfg.OnNewPhrase = takeNewPhrase(a)
 	}
-	// The owner of an instance that was taken out leaves only the group it
-	// was taken out of: a reset in between put it in a group of its own,
-	// which nobody else may make it leave.
-	cfg.OnRemoved = func() {
-		err := whileStill(a, func() bool { return subtle.ConstantTimeCompare(groupSecret(a), secret) == 1 },
-			func() error { return enterGroup(a, nil) })
-		if err != nil {
-			log.Printf("connect: did not leave the group after an instance of it took this one out: %v", err)
-		}
-	}
+	cfg.OnRemoved = leaveWhenTakenOut(a, secret)
 	g, err := group.Open(cfg, members)
 	if err != nil {
 		return nil, err
@@ -380,6 +482,22 @@ func openPhraseGroup(a *app.App, network *lan.Service) (*group.Group, error) {
 		}
 	}
 	return g, nil
+}
+
+// leaveWhenTakenOut leaves the group on secret once another instance took
+// this one out of it. A reset in between put the instance in a group of its
+// own, which nobody else may make it leave. Close waits for the leave, since
+// it writes the phrase, the member key and the group file.
+func leaveWhenTakenOut(a *app.App, secret []byte) func() {
+	return func() {
+		a.Go(func() {
+			err := whileStill(a, func() bool { return subtle.ConstantTimeCompare(groupSecret(a), secret) == 1 },
+				func() error { return enterGroup(a, nil) })
+			if err != nil {
+				log.Printf("connect: did not leave the group after an instance of it took this one out: %v", err)
+			}
+		})
+	}
 }
 
 // pairingConfig is how KnightLoader pairs its own instances, phones and

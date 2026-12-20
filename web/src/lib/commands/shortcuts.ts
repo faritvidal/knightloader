@@ -38,8 +38,28 @@ const TEXT_KEY: Record<string, { fallback: string; i18nKey: string }> = {
   delete: { fallback: 'Del', i18nKey: 'settings.shortcuts.key.delete' },
 };
 
+// The browser's KeyboardEvent.key names, by the shorter names bindings use.
+const KEY_ALIAS: Record<string, string> = {
+  arrowup: 'up',
+  arrowdown: 'down',
+  arrowleft: 'left',
+  arrowright: 'right',
+  ' ': 'space',
+};
+
+/** keyToken is the binding token for a KeyboardEvent.key: "ArrowUp" is "up". */
+export function keyToken(key: string): string {
+  const lower = key.toLowerCase();
+  return KEY_ALIAS[lower] ?? lower;
+}
+
 function tokens(shortcut: string): string[] {
-  return shortcut.split('+').map((s) => s.trim().toLowerCase());
+  return shortcut.split('+').map((s) => keyToken(s.trim()));
+}
+
+/** normalizeShortcut spells a binding the way recorded ones are, so "alt+arrowup" equals "alt+up". */
+export function normalizeShortcut(shortcut: string): string {
+  return tokens(shortcut).join('+');
 }
 
 function label(key: string, t?: (key: TranslationKey) => string): string {
@@ -77,5 +97,5 @@ export function matchesShortcut(e: KeyboardEvent, shortcut: string): boolean {
   if (e.metaKey !== needMeta) return false;
   if (e.shiftKey !== mods.has('shift')) return false;
   if (e.altKey !== mods.has('alt')) return false;
-  return e.key.toLowerCase() === key;
+  return keyToken(e.key) === key;
 }

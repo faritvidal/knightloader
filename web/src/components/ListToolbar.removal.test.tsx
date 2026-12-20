@@ -107,4 +107,29 @@ describe('the removal dialog', () => {
     const dialog = await openDialog(true, parts, ['p1']);
     expect(buttons(dialog)).toContain('Remove and delete the files');
   });
+
+  const pressDelete = () =>
+    act(async () => document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete', bubbles: true })));
+  const removals = () =>
+    fetchMock.mock.calls.filter(([url, init]) => init?.method === 'POST' && url.includes('/tasks/delete'));
+
+  it('removes the selection on Delete while no window is open', async () => {
+    await act(async () =>
+      root.render(
+        <I18nProvider>
+          <ToastProvider>
+            <Harness withFiles={false} all={[task]} ids={[task.id]} />
+          </ToastProvider>
+        </I18nProvider>,
+      ),
+    );
+    await pressDelete();
+    expect(removals()).toHaveLength(1);
+  });
+
+  it('leaves the selection alone on Delete while a window is open over the list', async () => {
+    await openDialog(true);
+    await pressDelete();
+    expect(removals()).toHaveLength(0);
+  });
 });

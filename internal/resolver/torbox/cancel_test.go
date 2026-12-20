@@ -182,3 +182,73 @@ func TestARebuiltBackendRemovesWhatTheOldOneHandedOn(t *testing.T) {
 		t.Fatal("the removal never reached the engine")
 	}
 }
+
+// preparingTorBox answers TorBox's API in-process with a web download that is
+// still being fetched, and counts the ones it was asked to create.
+type preparingTorBox struct {
+	mu      sync.Mutex
+	creates int
+	polls   int
+}
+
+func (p *preparingTorBox) RoundTrip(r *http.Request) (*http.Response, error) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	w := httptest.NewRecorder()
+	switch r.URL.Path {
+	case "/api/webdl/createwebdownload":
+		p.creates++
+		writeEnv(w, `{"webdownload_id":42}`)
+	case "/api/webdl/mylist":
+		p.polls++
+		writeEnv(w, `{"id":42,"name":"movie.mkv","size":1000,"download_present":false,"download_state":"downloading"}`)
+	default:
+		writeEnv(w, `null`)
+	}
+	return w.Result(), nil
+}
+
+func (p *preparingTorBox) count() (creates, polls int) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.creates, p.polls
+}
+
+// A pause while TorBox is still fetching the file leaves its web download on
+// the account, and the resume goes on with that one rather than adding
+// another, which would count against the plan's active downloads.
+func TestAResumeGoesOnWithTheWebDownloadTorBoxIsFetching(t *testing.T) {
+	orig := pollEvery
+	pollEvery = 10 * time.Millisecond
+	t.Cleanup(func() { pollEvery = orig })
+	p := &preparingTorBox{}
+	c := NewClient("test-key")
+	c.base = "https://api.torbox.test"
+	c.hc = &http.Client{Transport: p}
+	b := NewBackend(c, &fakeEngine{got: make(chan string, 1)}, NewHandovers(), func(string, core.Update) {})
+
+	waitPolls := func(n int) {
+		t.Helper()
+		deadline := time.Now().Add(5 * time.Second)
+		for time.Now().Before(deadline) {
+			if _, polls := p.count(); polls >= n {
+				return
+			}
+			time.Sleep(5 * time.Millisecond)
+		}
+		t.Fatalf("TorBox was never polled %d times", n)
+	}
+	b.Download("t1", "https://rapidgator.net/file/abc", nil, 0)
+	defer b.Remove("t1", false)
+	waitPolls(1)
+	for range 3 {
+		b.Pause("t1")
+		_, polls := p.count()
+		b.Resume("t1")
+		waitPolls(polls + 1)
+	}
+
+	if creates, _ := p.count(); creates != 1 {
+		t.Errorf("TorBox was asked for %d web downloads, want the one it is fetching", creates)
+	}
+}

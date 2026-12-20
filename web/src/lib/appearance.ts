@@ -7,9 +7,43 @@
 // useRainbow.ts. The reference copy lives at
 // https://github.com/junkerderprovinz/glimstone/blob/main/reference/appearance.ts
 
-import { accentHovers, accentInks, contrastOn, inkCss, validHex as valid } from './contrast';
+// The modules by name rather than the package's index, which wires up the
+// components' document listeners as it loads.
+import {
+  applyLayout,
+  applyLight,
+  applyTone,
+  applyToneStrength,
+  DEFAULT_LAYOUT,
+  DEFAULT_LIGHT,
+  DEFAULT_TONE_STRENGTH,
+  LAYOUTS,
+  LIGHT_STORED,
+  setSystemAccent as feedSystemAccent,
+  TONE_STRENGTHS,
+  type Layout,
+  type Light,
+  type ToneStrength,
+} from '@glimstone/core/appearance';
+import { applyGlyphs, DEFAULT_GLYPHS, GLYPH_STYLES, type GlyphStyle } from '@glimstone/core/glyphStyle';
+import { accentHovers, accentInks, accentRaised, contrastOn, inkCss, raisedCss, validHex as valid } from './contrast';
 
 export { contrastOn };
+export {
+  applyGlyphs,
+  applyLayout,
+  applyLight,
+  applyTone,
+  applyToneStrength,
+  GLYPH_STYLES,
+  LAYOUTS,
+  TONE_STRENGTHS,
+  type GlyphStyle,
+  type Layout,
+  type Light,
+  type ToneStrength,
+};
+export { LIGHT_LEVELS, stoneTap } from '@glimstone/core/appearance';
 
 /**
  * The corner shapes. Like the motion levels these strings are a wire format:
@@ -186,6 +220,8 @@ export function setSystemAccent(hex: string | undefined): void {
   if (next === systemColour) return;
   systemColour = next;
   store(SYSTEM_COLOUR, next);
+  // GlimStone's accent row draws the wand from its own copy of the colour.
+  feedSystemAccent(next);
   if (followsSystem) paintAccent(resolveAccent(instanceAccent, followsSystem, systemColour));
   for (const fn of systemListeners) fn();
 }
@@ -216,7 +252,8 @@ function store(key: string, value: string | undefined): void {
  * with an OKLab step, and where that step would fall short of 4.5:1 on a
  * theme's card, the theme's own ink is set here as --accent-ink-light or
  * --accent-ink-dark. The same goes for a hover the ink would not read on
- * (--accent-hover-light, -dark).
+ * (--accent-hover-light, -dark) and for a quiet button's fill that would sit
+ * within a hair of --hover-raised (--accent-raised-light, -dark).
  */
 function paintAccent(hex: string | undefined): void {
   const root = document.documentElement.style;
@@ -229,6 +266,12 @@ function paintAccent(hex: string | undefined): void {
   for (const [theme, hover] of Object.entries(hovers)) {
     if (hover) root.setProperty(`--accent-hover-${theme}`, hover);
     else root.removeProperty(`--accent-hover-${theme}`);
+  }
+  // The theme's gold barely leaves --hover-raised on the light theme, so its
+  // raised fill is worked out too.
+  for (const [theme, raised] of Object.entries(accentRaised(valid(hex) ? hex : DEFAULT_ACCENT))) {
+    if (raised) root.setProperty(`--accent-raised-${theme}`, raised);
+    else root.removeProperty(`--accent-raised-${theme}`);
   }
   if (!valid(hex)) {
     root.removeProperty('--accent');
@@ -266,9 +309,9 @@ let wipeTimeout: ReturnType<typeof setTimeout> | undefined;
 
 /**
  * applyRainbow stores the new state, mirrors it onto the document root and
- * wakes the readers. The `--rb-N` and `--rb-ink-N` properties are set even when
- * the mode is off, because hueVars() points every hued element at them;
- * `data-rainbow` turns the look on.
+ * wakes the readers. The `--rb-N`, `--rb-ink-N` and `--rb-raised-N` properties
+ * are set even when the mode is off, because hueVars() points every hued
+ * element at them; `data-rainbow` turns the look on.
  */
 export function applyRainbow(next: Partial<RainbowState> | undefined): void {
   const merged: RainbowState = { ...RAINBOW_OFF, ...next };
@@ -280,6 +323,7 @@ export function applyRainbow(next: Partial<RainbowState> | undefined): void {
   for (let i = 0; i < RAINBOW.length; i++) {
     root.style.setProperty(`--rb-${i}`, rainbowAt(i));
     root.style.setProperty(`--rb-ink-${i}`, contrastOn(rainbowAt(i)));
+    root.style.setProperty(`--rb-raised-${i}`, raisedCss(rainbowAt(i)));
   }
   const mode: 'off' | 'on' | 'reactive' = !merged.on ? 'off' : merged.reactive ? 'reactive' : 'on';
   if (mode === 'off') root.removeAttribute('data-rainbow');
@@ -378,6 +422,9 @@ export function hueVars(i: number): Record<string, string> {
     // focus ring, so no gold ring appears around a teal tab.
     '--item-hue-glyph': inkCss(hue),
     '--item-hue-ring': 'var(--item-hue-glyph)',
+    // A quiet button's fill under the pointer on a lit row, the hue itself on a
+    // root that sets only --rb-N.
+    '--item-hue-raised': `var(--rb-raised-${n}, ${hue})`,
   };
 }
 
@@ -450,11 +497,71 @@ interface Cached {
   shape?: string;
   accent?: string;
   rainbow?: RainbowState;
+  light?: Light;
+  glyphs?: GlyphStyle;
+  layout?: Layout;
+  tone?: string;
+  toneStrength?: ToneStrength;
 }
 
-export function cacheAppearance(shape: string, accent: string, rainbow?: RainbowState): void {
+/** The cached light, glyph style, layout and ground tone, painted before the instance answers. */
+interface CachedLook {
+  light: Light;
+  glyphs: GlyphStyle;
+  layout: Layout;
+  tone: string;
+  toneStrength: ToneStrength;
+}
+
+function readCache(): Cached {
   try {
-    localStorage.setItem(CACHE, JSON.stringify({ shape, accent, rainbow } satisfies Cached));
+    return (JSON.parse(localStorage.getItem(CACHE) ?? '{}') as Cached | null) ?? {};
+  } catch {
+    return {};
+  }
+}
+
+/** readCachedLook is the last look the instance sent, each axis falling back to GlimStone's default. */
+function readCachedLook(): CachedLook {
+  const { light, glyphs, layout, tone, toneStrength } = readCache();
+  return {
+    light: light && LIGHT_STORED.includes(light) ? light : DEFAULT_LIGHT,
+    glyphs: glyphs && GLYPH_STYLES.includes(glyphs) ? glyphs : DEFAULT_GLYPHS,
+    layout: layout && LAYOUTS.includes(layout) ? layout : DEFAULT_LAYOUT,
+    tone: valid(tone) ? tone : '',
+    toneStrength: toneStrength && TONE_STRENGTHS.includes(toneStrength) ? toneStrength : DEFAULT_TONE_STRENGTH,
+  };
+}
+
+/**
+ * cacheAppearance takes GlimStone's arguments, with the density this app has
+ * none of. A light, glyph style, layout, tone or strength left out keeps the
+ * one cached.
+ */
+export function cacheAppearance(
+  shape: string,
+  accent: string,
+  rainbow?: RainbowState,
+  _density?: undefined,
+  light?: Light,
+  glyphs?: GlyphStyle,
+  layout?: Layout,
+  tone?: string,
+  toneStrength?: ToneStrength,
+): void {
+  const kept = readCachedLook();
+  const look: Cached = {
+    shape,
+    accent,
+    rainbow,
+    light: light ?? kept.light,
+    glyphs: glyphs ?? kept.glyphs,
+    layout: layout ?? kept.layout,
+    tone: tone ?? kept.tone,
+    toneStrength: toneStrength ?? kept.toneStrength,
+  };
+  try {
+    localStorage.setItem(CACHE, JSON.stringify(look));
   } catch {
     // A browser with storage disabled simply pays one flash per load.
   }
@@ -466,10 +573,17 @@ export function cacheAppearance(shape: string, accent: string, rainbow?: Rainbow
  */
 export function applyCachedAppearance(): void {
   applyMotion(readCachedMotionIntensity());
+  const look = readCachedLook();
+  applyLight(look.light);
+  applyGlyphs(look.glyphs);
+  applyLayout(look.layout);
+  applyToneStrength(look.toneStrength);
+  applyTone(look.tone);
   try {
     followsSystem = localStorage.getItem(SYSTEM_CHOICE) === SYSTEM_ACCENT;
     const colour = localStorage.getItem(SYSTEM_COLOUR) ?? undefined;
     systemColour = valid(colour) ? colour : undefined;
+    feedSystemAccent(systemColour);
     const raw = localStorage.getItem(CACHE);
     if (raw) {
       const { shape, accent, rainbow } = JSON.parse(raw) as Cached;

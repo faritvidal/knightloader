@@ -75,6 +75,10 @@ type Options struct {
 	// one of ThumbnailFormats. Empty converts to jpg. A row's own choice,
 	// like VideoPick.
 	ThumbnailFormat string `json:"-"`
+	// SkipHTML5Embed leaves yt-dlp's html5 embed out of the run, for a page
+	// whose probe found more through the generic extractor without it (see
+	// probeTitle). Like VideoPick it has no settings key.
+	SkipHTML5Embed bool `json:"-"`
 	// VideoConvert is the format a video row's file is converted to once it
 	// is downloaded, ConvertHEVC or empty for none. A row's own choice, like
 	// VideoPick.

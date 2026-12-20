@@ -1,6 +1,6 @@
-// What waits for the person, and how the queue stands. The overview's head,
-// its "Needs you" card and the count on the rail's Overview entry all read
-// needsOf, so the three cannot disagree.
+// What waits for the person, and how the queue stands. The overview's
+// summary, the window behind its counts and the count on the rail's Overview
+// entry all read needsOf, so the three cannot disagree.
 
 import { retryStateOf } from '../components/RetryCountdown';
 import type {
@@ -30,6 +30,8 @@ interface NeedBase {
 export type Need = NeedBase &
   (
     | { kind: 'captcha'; challenge: CaptchaChallenge }
+    /** A download stopped before writing over a file of its name, until somebody picks the one to keep. */
+    | { kind: 'conflict'; task: Task }
     /** Downloads of one package that failed and will not be tried again by themselves. */
     | { kind: 'failed'; tasks: Task[] }
     /** Finished downloads of one package whose archive did not unpack. */
@@ -66,7 +68,7 @@ const taskDone = (t: Task) => `task:${t.id}`;
 const unpackDone = (t: Task) => `unpack:${t.id}`;
 
 /** failedForGood is a failed download no scheduled retry is coming for. */
-function failedForGood(t: Task, now: number): boolean {
+export function failedForGood(t: Task, now: number): boolean {
   if (t.status !== 'error' || t.enabled === false) return false;
   const retry = retryStateOf(t, now)?.kind;
   return retry !== 'waiting' && retry !== 'due';
@@ -102,7 +104,8 @@ function endsSoon(expiry: string, now: number): boolean {
 
 /**
  * needsOf lists everything that waits for the person: a captcha first, since
- * it runs out, then what has failed, then what only warns.
+ * it runs out, then a download waiting on a file in its way, then what has
+ * failed, then what only warns.
  */
 export function needsOf(src: NeedSources): Need[] {
   const fails: Need[] = [];
@@ -113,6 +116,12 @@ export function needsOf(src: NeedSources): Need[] {
     // Nothing waits on a test captcha the instance drew itself.
     .filter((c) => !c.test)
     .map((c) => ({ kind: 'captcha', key: `captcha:${c.id}`, covers: [], tone: 'warn', challenge: c }));
+
+  // Each waits on an answer only the person can give, as a captcha does, and
+  // "Done" would leave the download waiting.
+  const conflicts: Need[] = src.tasks
+    .filter((t) => t.status === 'queued' && t.waiting === 'conflict' && t.conflict)
+    .map((t) => ({ kind: 'conflict', key: `conflict:${t.id}`, covers: [], tone: 'warn', task: t }));
 
   for (const v of diskNeeds(src)) (v.tone === 'fail' ? fails : warns).push(v);
 
@@ -180,7 +189,46 @@ export function needsOf(src: NeedSources): Need[] {
     (tone === 'fail' ? fails : warns).push({ kind: 'health', key, covers: [key], tone, part });
   }
 
-  return [...captchas, ...fails, ...warns];
+  return [...captchas, ...conflicts, ...fails, ...warns];
+}
+
+/** What settles a need, which is how the overview's summary counts them. */
+export type NeedGroupId = 'captcha' | 'conflict' | 'failed' | 'unpack' | 'accounts' | 'limits' | 'health';
+
+const GROUP_OF: Record<Need['kind'], NeedGroupId> = {
+  captcha: 'captcha',
+  conflict: 'conflict',
+  failed: 'failed',
+  unpack: 'unpack',
+  account: 'accounts',
+  login: 'accounts',
+  expiry: 'accounts',
+  disk: 'limits',
+  volumeCap: 'limits',
+  health: 'health',
+};
+const GROUP_ORDER: readonly NeedGroupId[] = ['captcha', 'conflict', 'failed', 'unpack', 'accounts', 'limits', 'health'];
+
+export interface NeedGroup {
+  id: NeedGroupId;
+  /** One per need, so the counts add up to the head's. */
+  count: number;
+  tone: 'fail' | 'warn';
+  needs: Need[];
+}
+
+/** needGroups counts the needs by the place that settles them, leaving out a place with none. */
+export function needGroups(needs: readonly Need[]): NeedGroup[] {
+  const groups = new Map<NeedGroupId, NeedGroup>();
+  for (const need of needs) {
+    const id = GROUP_OF[need.kind];
+    const group = groups.get(id) ?? { id, count: 0, tone: 'warn', needs: [] };
+    group.count++;
+    if (need.tone === 'fail') group.tone = 'fail';
+    group.needs.push(need);
+    groups.set(id, group);
+  }
+  return GROUP_ORDER.flatMap((id) => groups.get(id) ?? []);
 }
 
 /**
@@ -225,59 +273,6 @@ function diskNeeds(src: NeedSources): Need[] {
   if (src.done.has(key)) return out;
   out.push({ kind: 'disk', key, covers: [key], tone: 'fail', volume: v, stopped: false, waiting });
   return out;
-}
-
-/** A kind's state on the ring, worst first. Green only once everything of the kind is loaded. */
-export type KindTone = 'fail' | 'warn' | 'run' | 'neutral' | 'ok';
-const TONE_RANK: readonly KindTone[] = ['fail', 'warn', 'run', 'neutral', 'ok'];
-
-/** The waits a person can end; a full slot or a host's own limit pass by themselves. */
-const HELD = new Set(['captcha', 'account', 'disk', 'volumeCap', 'module', 'premium']);
-
-export interface KindSegment {
-  /** The backend's id, as resolverLabel names it. */
-  id: string;
-  tone: KindTone;
-  /** For a warning, the wait that holds the kind back (core.Waiting), if one does. */
-  held?: string;
-}
-
-/** A backend's id without the account it runs under. */
-export const kindOf = (t: Task): string => t.resolver.split('#')[0];
-
-/**
- * kindSegments is the ring: one segment per backend that has a download in the
- * list, coloured by the worst state among them. A failure marked as done
- * counts as settled.
- */
-export function kindSegments(tasks: readonly Task[], done: ReadonlySet<string>, now: number): KindSegment[] {
-  const kinds = new Map<string, KindSegment>();
-  for (const t of tasks) {
-    const id = kindOf(t);
-    if (!id || t.status === 'collected' || t.enabled === false) continue;
-    let tone: KindTone = 'neutral';
-    let held: string | undefined;
-    const failed = failedForGood(t, now);
-    if (failed || unpackFailed(t)) {
-      tone = done.has(failed ? taskDone(t) : unpackDone(t)) ? 'ok' : 'fail';
-    } else if (t.status === 'error') {
-      tone = 'warn';
-    } else if (t.status === 'queued' && t.waiting && HELD.has(t.waiting)) {
-      tone = 'warn';
-      held = t.waiting;
-    } else if (t.status === 'running' || t.status === 'extracting' || t.repair) {
-      tone = 'run';
-    } else if (t.status === 'done') {
-      tone = 'ok';
-    }
-    const cur = kinds.get(id);
-    if (!cur) kinds.set(id, { id, tone, held });
-    else if (TONE_RANK.indexOf(tone) < TONE_RANK.indexOf(cur.tone)) {
-      cur.tone = tone;
-      cur.held = held;
-    }
-  }
-  return [...kinds.values()].sort((a, b) => (a.id < b.id ? -1 : 1));
 }
 
 /**

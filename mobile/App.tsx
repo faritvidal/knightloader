@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, BackHandler, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, BackHandler, Image, StyleSheet, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFonts } from 'expo-font';
@@ -37,7 +37,12 @@ import { I18nProvider, useT } from './src/i18n/I18nContext';
 import { HouseFontReady } from './src/components/Text';
 import { HOUSE_FONTS, familyFor } from './src/theme/font';
 import { onBatteryAsk, useOpenRequests, useWatch } from './src/watch/watch';
+import { takeCnl } from './src/cnl/listener';
+import { useCnl } from './src/cnl/useCnl';
 import { KnightWatch, type OpenRequest } from './modules/watch';
+import { instanceStack, onScreen } from './src/routes';
+import { useAppLock } from './src/lock/useAppLock';
+import { LockScreen } from './src/lock/LockScreen';
 
 type RootStackParamList = {
   Connections: undefined;
@@ -49,7 +54,7 @@ type RootStackParamList = {
   LanguagePicker: undefined;
   Subscriptions: { conn: ServerConnection };
   // `at` tells two shares of the same text apart, so the second one is sent too.
-  Share: { text: string; title?: string; at: number };
+  Share: { text: string; title?: string; passwords?: string[]; cnl?: boolean; at: number };
 };
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
@@ -79,7 +84,7 @@ export default function App() {
 }
 
 function Shell() {
-  const { c, accent, accentInk, dark, setInstanceAppearance } = useAppearance();
+  const { c, accent, accentInk, dark, light, setInstanceAppearance } = useAppearance();
   // Android draws every app edge to edge, so with three-button navigation the
   // bar covers the foot of each screen unless the screens stop above it.
   const insets = useSafeAreaInsets();
@@ -92,16 +97,17 @@ function Shell() {
   // The first screen waits for the house font as it waits for the saved
   // connection, so no label is drawn in the system font and then redrawn.
   const [fontLoaded, fontError] = useFonts(HOUSE_FONTS);
-  // The screen the navigator opens on: Downloads if a connection was left
-  // active last time, Connections otherwise. Opening the connect form on an
-  // empty list would put a form in front of somebody who has not seen the app
-  // yet, and ConnectionsScreen's empty state offers the same action.
-  const [initialRoute, setInitialRoute] = useState<keyof RootStackParamList>('Connections');
+  // The navigator opens on an instance's downloads if one was left active last
+  // time, and on the overview otherwise. Opening the connect form on an empty
+  // list would put a form in front of somebody who has not seen the app yet,
+  // and ConnectionsScreen's empty state offers the same action.
+  const [initialState, setInitialState] = useState<ReturnType<typeof instanceStack>>();
   // The captcha banner sits over every screen and opens the list from any of
   // them, and it steps aside while the list is the screen in front.
   const nav = useNavigationContainerRef<RootStackParamList>();
   const [screen, setScreen] = useState<string | undefined>();
-  const { t } = useT();
+  const { t, lang } = useT();
+  const lock = useAppLock(t('lock.title'), t('lock.detail'));
   // Set when an instance has taken this phone out of its group.
   const [removed, setRemoved] = useState(false);
   // The names of the connections an older build saved by address, which the
@@ -132,14 +138,22 @@ function Shell() {
   const connRef = useRef(conn);
   connRef.current = conn;
 
-  useWatch(conn?.id ?? null);
+  useWatch(onScreen(screen, conn?.id ?? null));
   useOpenRequests(setOpening);
+  useCnl();
   const [askBattery, setAskBattery] = useState(false);
   useEffect(() => onBatteryAsk(() => setAskBattery(true)), []);
 
   useEffect(() => {
     if (!opening || loading || !navReady) return;
     setOpening(null);
+    if (opening.open === 'cnl') {
+      const sent = takeCnl();
+      if (sent) {
+        nav.navigate('Share', { text: sent.links.join('\n'), title: sent.package, passwords: sent.passwords, cnl: true, at: Date.now() });
+      }
+      return;
+    }
     void (async () => {
       // The service's own notification names no instance and opens the one
       // that is open already.
@@ -148,8 +162,7 @@ function Shell() {
         : connRef.current;
       if (!target) return;
       setConn(target);
-      if (opening.open === 'captcha') nav.navigate('Captchas');
-      else nav.navigate('Downloads', {});
+      nav.reset(instanceStack(opening.open === 'captcha' ? 'Captchas' : 'Downloads'));
     })();
   }, [opening, loading, navReady, nav]);
 
@@ -171,7 +184,7 @@ function Shell() {
       const opening = standardConn ?? active;
       if (opening) {
         setConn(opening);
-        setInitialRoute('Downloads');
+        setInitialState(instanceStack());
       }
       setLoading(false);
     })();
@@ -269,6 +282,7 @@ function Shell() {
       >
         <NavigationContainer
           ref={nav}
+          initialState={initialState}
           onReady={() => {
             setScreen(nav.getCurrentRoute()?.name);
             setNavReady(true);
@@ -287,12 +301,12 @@ function Shell() {
               border: c.border,
               notification: accent,
             },
-            fonts: navFonts,
+            fonts: navFonts(lang),
           }}
         >
           <StatusBar style={dark ? 'light' : 'dark'} />
           <View style={{ flex: 1, paddingBottom: insets.bottom, backgroundColor: c.bg }}>
-            <Stack.Navigator initialRouteName={initialRoute} screenOptions={{ headerShown: false }}>
+            <Stack.Navigator initialRouteName="Connections" screenOptions={{ headerShown: false }}>
               <Stack.Screen name="Connections">
                 {({ navigation }) => (
                   <ConnectionsScreen
@@ -305,6 +319,10 @@ function Shell() {
                     // a property of one instance, and a gear inside one would
                     // suggest they were.
                     onOpenSettings={() => navigation.navigate('Settings')}
+                    onRestored={() => {
+                      setConn(null);
+                      refreshStandard();
+                    }}
                   />
                 )}
               </Stack.Screen>
@@ -320,7 +338,8 @@ function Shell() {
                     onConnected={(c) => {
                       setConn(c);
                       refreshStandard();
-                      navigation.navigate('Downloads', {});
+                      // In place of this screen, which still shows the words.
+                      navigation.reset(instanceStack());
                     }}
                     // goBack rather than navigate('Connections'): this screen is
                     // reached from the overview and from its empty state, and back
@@ -340,7 +359,7 @@ function Shell() {
                       onAddPress={() => navigation.navigate('AddDownload', { peer: route.params?.peer })}
                       onSwitchConnection={async () => {
                         await setActiveConnectionId(null);
-                        navigation.navigate('Connections');
+                        navigation.popTo('Connections');
                       }}
                       onOpenCaptchas={() => navigation.navigate('Captchas')}
                       isDefault={standard?.id === conn.id}
@@ -395,16 +414,15 @@ function Shell() {
                     key={route.params.at}
                     text={route.params.text}
                     title={route.params.title}
+                    passwords={route.params.passwords}
+                    cnl={route.params.cnl}
                     defaultId={standard?.id}
                     onOpen={async (c) => {
                       await setActiveConnectionId(c.id);
                       setConn(c);
                       // A fresh Downloads screen, so it opens on the collector
                       // whichever instance was on screen before.
-                      navigation.reset({
-                        index: 1,
-                        routes: [{ name: 'Connections' }, { name: 'Downloads', params: { tab: 'collector' } }],
-                      });
+                      navigation.reset(instanceStack('Downloads', 'collector'));
                     }}
                     onConnect={() => navigation.navigate('RelayConnect')}
                     // Back to the app the share came from.
@@ -423,6 +441,10 @@ function Shell() {
                     onBack={() => navigation.goBack()}
                     onOpenLanguagePicker={() => navigation.navigate('LanguagePicker')}
                     onOpenSubscriptions={(c) => navigation.navigate('Subscriptions', { conn: c })}
+                    onRestored={() => {
+                      setConn(null);
+                      refreshStandard();
+                    }}
                     onRemovedAllConnections={() => {
                       setConn(null);
                       setStandard(null);
@@ -463,23 +485,38 @@ function Shell() {
           </View>
         </NavigationContainer>
       </CaptchaWatch>
+      {/* Android draws the app under the status bar, so the page's ground
+          stands behind the clock and a scrolled page passes under it instead
+          of running through it. */}
+      <View pointerEvents="none" style={[styles.statusGround, { height: insets.top, backgroundColor: c.bg }]} />
+      {/* The stone, the light's hidden level: a fine grain over every screen,
+          out of the finger's way. Each speck lightens or darkens what is under
+          it, so the page keeps its colours. */}
+      {light === 'stone' && (
+        <Image source={GRAIN} resizeMode="repeat" pointerEvents="none" style={styles.grain} />
+      )}
+      {lock.locked && <LockScreen onUnlock={lock.unlock} />}
     </HouseFontReady>
   );
 }
 
 // The navigator draws its own text, outside components/Text.tsx, so each entry
-// names its Noto cut itself. The weight is left at normal because the cut
+// names its house font cut itself. The weight is left at normal because the cut
 // already carries it, and on Android a bold weight on top of a runtime-loaded
 // family falls back to the system font.
-const navFonts = {
-  regular: { fontFamily: familyFor(400), fontWeight: 'normal' as const },
-  medium: { fontFamily: familyFor(500), fontWeight: 'normal' as const },
-  bold: { fontFamily: familyFor(700), fontWeight: 'normal' as const },
-  heavy: { fontFamily: familyFor(900), fontWeight: 'normal' as const },
-};
+const navFonts = (lang: string) => ({
+  regular: { fontFamily: familyFor(400, lang), fontWeight: 'normal' as const },
+  medium: { fontFamily: familyFor(500, lang), fontWeight: 'normal' as const },
+  bold: { fontFamily: familyFor(600, lang), fontWeight: 'normal' as const },
+  heavy: { fontFamily: familyFor(600, lang), fontWeight: 'normal' as const },
+});
+
+const GRAIN = require('./assets/grain.png');
 
 const styles = StyleSheet.create({
   // The ground colour is applied inline from the resolved tokens rather than
   // baked in here: a stylesheet is built once and cannot follow a theme change.
   loading: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  statusGround: { position: 'absolute', top: 0, left: 0, right: 0 },
+  grain: { position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', opacity: 0.1, mixBlendMode: 'overlay' },
 });

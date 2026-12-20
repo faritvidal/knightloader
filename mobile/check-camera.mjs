@@ -1,4 +1,5 @@
-// The QR scanner follows the camera permission back from Android's settings.
+// The QR scanner follows the camera permission back from Android's settings,
+// and says so when the camera will not start.
 //
 // After a second refusal Android stops asking, and only its settings page can
 // grant the camera. The tap that meets that refusal turns the button into the
@@ -77,6 +78,13 @@ expect('back from settings without the camera, the button still leads there', !!
 phone.allowed = true;
 await comeBack();
 expect('back from settings with the camera allowed, the scanner opens', scanning(), true);
+scanner.shown().elements.find((e) => e.type === 'QrScannerView')?.props.onFailed?.({ nativeEvent: {} });
+await scanner.settle();
+expect(
+  'a camera that does not start says so in place of the scanner',
+  [scanning(), scanner.shown().words.includes('qr.cameraFailed')],
+  [false, true],
+);
 scanner.unmount();
 expect('a closed scanner stops listening for the app coming back', phone.listeners.size, 0);
 

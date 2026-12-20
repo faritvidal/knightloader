@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"maps"
 	"path"
 	"path/filepath"
 	"runtime"
@@ -522,12 +523,18 @@ func (e *Engine) pollTorrents() {
 	}
 }
 
-// readTorrents reads every torrent in one call and reports each run.
+// readTorrents reads every torrent in one call and reports each run. Only the
+// runs there before the call are reported: one launched while it was on its
+// way can be missing from it, and would be taken for a torrent the client
+// lost.
 func (e *Engine) readTorrents() {
 	bt := e.client()
 	if bt == nil {
 		return
 	}
+	e.mu.Lock()
+	runs := maps.Clone(e.runs)
+	e.mu.Unlock()
 	ctx, cancel := context.WithTimeout(e.ctx, clientWait)
 	readings, err := bt.Readings(ctx)
 	cancel()
@@ -538,17 +545,13 @@ func (e *Engine) readTorrents() {
 		return
 	}
 	e.mu.Lock()
-	ids := make([]string, 0, len(e.runs))
-	for id := range e.runs {
-		ids = append(ids, id)
-	}
 	watch := e.watch
 	e.mu.Unlock()
 	if watch != nil {
 		watch(readings)
 	}
-	for _, id := range ids {
-		e.report(bt, id, readings)
+	for id, run := range runs {
+		e.report(bt, id, run, readings)
 	}
 }
 
@@ -558,10 +561,9 @@ func (e *Engine) readTorrents() {
 // an event (rename, checksum sweep, re-dispatch), and a seeding torrent would
 // fire all of that every poll. Neither does it carry a speed, which is the
 // download's.
-func (e *Engine) report(bt torrents.Client, taskID string, readings map[string]torrents.Reading) {
+func (e *Engine) report(bt torrents.Client, taskID string, run *torrentRun, readings map[string]torrents.Reading) {
 	e.mu.Lock()
-	run := e.runs[taskID]
-	if run == nil || run.closed {
+	if e.runs[taskID] != run || run.closed {
 		e.mu.Unlock()
 		return
 	}

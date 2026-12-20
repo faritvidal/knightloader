@@ -1,6 +1,7 @@
 // Package collide decides what happens when a download would land on a name
-// that is already taken. A headless server has nobody to ask, so the answer is
-// a policy chosen in advance.
+// that is already taken. A headless server mostly has nobody to ask, so the
+// answer is a policy chosen in advance, and Ask is the one that waits for a
+// person.
 //
 // Reserve never reports a name it has not already claimed: it creates the
 // file with O_CREATE|O_EXCL and returns the open handle, so two downloads

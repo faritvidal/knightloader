@@ -12,6 +12,8 @@ import { Accounts } from '../../pages/Accounts';
 import { DiskVolumeRow } from '../DiskSpaceTile';
 import { ProgressBar } from '../ProgressBar';
 import { AfterDownload, type AfterDownloadSteps } from './AfterDownload';
+import { EmptyPicture, type EmptyKind } from './emptyArt';
+import { FinishedArt, WelcomeArt } from './Onboarding';
 import { PriorityFlow } from './PriorityFlow';
 import { ReconnectScene } from './ReconnectScene';
 import { TRAVEL, trip } from './scene';
@@ -57,24 +59,43 @@ describe('a vessel', () => {
     const quarter = surface();
     await draw(<Vessel share={0.75} label="Used" />);
     expect(surface()).toBeLessThan(quarter);
-    // The floor is at 35.5 and the line for full at 8.
-    expect(surface()).toBeCloseTo(35.5 - 0.75 * 27.5, 1);
+    // The floor is at 36 and the brim at 12.3.
+    expect(surface()).toBeCloseTo(36 - 0.75 * 23.7, 1);
     expect(host.querySelector('[role="progressbar"]')!.getAttribute('aria-valuenow')).toBe('75');
   });
 
   it('draws a mark as a line at the level it names', async () => {
     await draw(<Vessel share={0.5} label="Used" marks={[{ at: 0.9, tone: 'fail', label: 'Everything stops below here' }]} />);
     const line = host.querySelector('path[stroke="var(--status-fail-solid)"]')!;
-    expect(line.getAttribute('d')).toBe('M3 10.75H31');
+    const [, x0, y, x1] = /^M([\d.]+) ([\d.]+)H([\d.]+)$/.exec(line.getAttribute('d')!)!.map(Number);
+    expect(y).toBeCloseTo(36 - 0.9 * 23.7, 1);
+    // Inside the walls, which stand 13 from the middle at the brim.
+    expect(x0).toBeGreaterThan(17 - 13);
+    expect(x1).toBeLessThan(17 + 13);
     const words = host.querySelector<HTMLElement>('[role="img"][aria-label="Everything stops below here"]')!;
-    expect(parseFloat(words.style.top)).toBeCloseTo((10.75 / 40) * 100, 3);
+    expect(parseFloat(words.style.top)).toBeCloseTo((y / 40) * 100, 1);
   });
 
-  it('stands open, with no line for full, when nothing says how much it holds', async () => {
+  it('stands with its liquid low and its rim plain when nothing says how much it holds', async () => {
     await draw(<Vessel share={null} label="Volume" />);
     expect(host.querySelector('[role="progressbar"]')).toBeNull();
     expect(host.querySelector('[role="img"]')!.getAttribute('aria-label')).toBe('Volume');
-    expect(host.querySelector('path[stroke-dasharray="2.5 2.5"]')).toBeNull();
+    expect(host.querySelector('.kl-vessel-full')).toBeNull();
+    expect(host.querySelector('[stroke-dasharray]')).toBeNull();
+  });
+
+  it('stands as a bucket seen a little from above, with a rim and a handle and no line for full', async () => {
+    await draw(<Vessel share={0.5} label="Used" />);
+    expect(host.querySelector('.kl-vessel-rim')).not.toBeNull();
+    expect(host.querySelector('.kl-vessel-handle')).not.toBeNull();
+    expect(host.querySelector('.kl-vessel-full')).toBeNull();
+    for (const part of host.querySelectorAll('[data-part="tank"] *')) expect(part.getAttribute('stroke')).toBeNull();
+    expect(host.querySelector('[stroke-dasharray]')).toBeNull();
+  });
+
+  it('says it is full by its rim once the liquid reaches it', async () => {
+    await draw(<Vessel share={0.99} label="Used" />);
+    expect(host.querySelector('svg.kl-vessel-full')).not.toBeNull();
   });
 
   it("keeps its liquid sloshing through the stylesheet's motion dials rather than a loop of its own", async () => {
@@ -90,7 +111,7 @@ describe('a vessel', () => {
   it('gives the stylesheet the depth its bubbles rise through', async () => {
     await draw(<Vessel share={0.5} label="Used" />);
     const svg = host.querySelector<SVGSVGElement>('svg')!;
-    expect(Number(svg.style.getPropertyValue('--liquid-depth'))).toBeCloseTo(0.5 * 27.5, 1);
+    expect(Number(svg.style.getPropertyValue('--liquid-depth'))).toBeCloseTo(0.5 * 23.7, 1);
     await draw(<Vessel share={null} label="Volume" />);
     expect(Number(svg.style.getPropertyValue('--liquid-depth'))).toBeGreaterThan(0);
   });
@@ -116,6 +137,21 @@ describe('a vessel', () => {
         'glim-slosh-pop-drop',
       ]);
     }
+  });
+});
+
+describe('an empty picture', () => {
+  it('stands its thing on nothing that reads as a line under it', async () => {
+    for (const kind of ['downloads', 'collector', 'search', 'router'] as EmptyKind[]) {
+      await draw(<EmptyPicture kind={kind} />);
+      expect(host.querySelector('[data-part="plinth"]')).toBeNull();
+    }
+  });
+
+  it('draws the plug without a cable running along the floor', async () => {
+    await draw(<EmptyPicture kind="plug" />);
+    expect(host.querySelector('[data-kit="plug-body"]')).not.toBeNull();
+    expect(host.querySelector('[data-kit="plug-cable"]')).toBeNull();
   });
 });
 
@@ -175,7 +211,7 @@ describe('a target folder', () => {
 
   it('turns the liquid red once the free space is under the stop floor', async () => {
     await draw(<DiskVolumeRow v={folder(60 * GB)} cfg={floors} />);
-    const liquid = () => host.querySelector('g[clip-path] path')!.getAttribute('fill');
+    const liquid = () => host.querySelector('.glim-slosh-back')!.getAttribute('fill');
     expect(liquid()).toBe('var(--accent)');
     await draw(<DiskVolumeRow v={folder(2 * GB)} cfg={floors} />);
     expect(liquid()).toBe('var(--status-fail-solid)');
@@ -185,7 +221,7 @@ describe('a target folder', () => {
 describe('the scene after a download', () => {
   const all: AfterDownloadSteps = { verify: true, repair: true, unpack: true, move: true, cleanup: true };
   const station = (id: string) => host.querySelector(`[data-station="${id}"]`)!;
-  const lit = (id: string) => station(id).querySelector('circle[fill="var(--accent)"]') !== null;
+  const lit = (id: string) => station(id).querySelector('[data-lit]') !== null;
 
   it('leaves a switched-off station grey and says it is off', async () => {
     await draw(<AfterDownload title="After a download" steps={{ ...all, verify: false, cleanup: false }} />);
@@ -203,6 +239,15 @@ describe('the scene after a download', () => {
     expect(host.querySelector('[role="img"]')!.getAttribute('aria-label')).toBe(
       'After a download: Downloading, Verifying, Unpacking, Cleaning up',
     );
+  });
+
+  it('keeps the thing at a station in its own colours and marks a done step with a green check', async () => {
+    await draw(<AfterDownload title="After a download" steps={{ ...all, verify: false }} />);
+    const check = station('unpack').querySelector('[data-lit]')!;
+    expect(check.querySelector('.glim-art-fill-ok')).not.toBeNull();
+    expect(check.querySelector('path.glim-art-stroke-cut')).not.toBeNull();
+    expect(check.querySelector('svg')).toBeNull();
+    expect(station('verify').querySelector('[data-lit]')).toBeNull();
   });
 
   it('lights a station again when its step is switched on', async () => {
@@ -410,6 +455,10 @@ describe('the week band', () => {
     ]);
   });
 
+  it('draws no stretch for a row that starts the link collector at a moment', () => {
+    expect(stretches([{ days: [1], start: '02:00', end: '06:00', action: 'confirm' }])).toEqual([]);
+  });
+
   it('keeps two schedules that overlap on lines of their own', () => {
     const both = stretches([
       { days: [1], start: '08:00', end: '12:00', action: 'pause' },
@@ -519,18 +568,18 @@ describe('the motion gate', () => {
   const moving = () => host.querySelectorAll('animate, animateMotion, animateTransform').length;
 
   let paused: number;
-  let resumed: number;
+  let restarts: number;
   let comeIntoView: () => void;
 
   beforeEach(() => {
     paused = 0;
-    resumed = 0;
+    restarts = 0;
     comeIntoView = () => {};
     // jsdom has no SMIL clock.
     Object.assign(SVGSVGElement.prototype, {
       pauseAnimations: () => void paused++,
-      unpauseAnimations: () => void resumed++,
-      setCurrentTime: () => {},
+      unpauseAnimations: () => {},
+      setCurrentTime: (at: number) => void (at === 0 && restarts++),
     });
     vi.stubGlobal(
       'IntersectionObserver',
@@ -563,13 +612,13 @@ describe('the motion gate', () => {
     expect(moving()).toBeGreaterThan(0);
   });
 
-  it('holds a scene on its first frame until it is on screen', async () => {
+  it('starts a scene over once it is on screen, never pausing it meanwhile', async () => {
     reducedMotion(false);
     await draw(<SeedRing ratio={1} target={2} label="Ratio" />);
     expect(moving()).toBeGreaterThan(0);
-    expect([paused, resumed]).toEqual([1, 0]);
+    expect([paused, restarts]).toEqual([0, 1]);
     comeIntoView();
-    expect(resumed).toBe(1);
+    expect(restarts).toBe(2);
   });
 
   it('sends the request to the router with the glyph of the chosen method', async () => {
@@ -587,5 +636,29 @@ describe('the motion gate', () => {
     const row = host.querySelector('svg')!;
     expect(row.querySelector('[data-station="repair"]')!.querySelectorAll('animate, animateTransform')).toHaveLength(0);
     expect(row.querySelector('[data-station="verify"]')!.querySelectorAll('animate, animateTransform').length).toBeGreaterThan(0);
+  });
+});
+
+describe('the pictures of the first-run tour', () => {
+  it('welcomes with the knight between the hoster and the folder, without a seal', async () => {
+    await draw(<WelcomeArt label="Welcome" />);
+    const svg = host.querySelector('svg')!;
+    expect(svg.getAttribute('aria-label')).toBe('Welcome');
+    expect(svg.querySelector('[data-part="knight"] image')).not.toBeNull();
+    expect(svg.querySelector('[data-part="cloud"]')).not.toBeNull();
+    expect(svg.querySelector('[data-part="seal"]')).toBeNull();
+  });
+
+  it('closes with the green seal at the knight', async () => {
+    await draw(<FinishedArt label="All set" />);
+    const svg = host.querySelector('svg')!;
+    expect(svg.getAttribute('aria-label')).toBe('All set');
+    expect(svg.querySelector('[data-part="seal"]')).not.toBeNull();
+    expect(svg.querySelector('[data-part="card"]')).not.toBeNull();
+  });
+
+  it('draws no animation of its own, so only the motion engine moves it', async () => {
+    await draw(<WelcomeArt label="Welcome" />);
+    expect(host.querySelectorAll('animate, animateTransform, animateMotion')).toHaveLength(0);
   });
 });

@@ -179,3 +179,42 @@ func TestTrackerNamedAccountsAreIndependent(t *testing.T) {
 		t.Fatal("a third, unrelated named account was affected by a different one's failure")
 	}
 }
+
+func TestAFailureAfterTheBenchEndsStartsTheNextEpisode(t *testing.T) {
+	tr := OpenTracker(t.TempDir())
+	if _, started := tr.ReportFailure("alldebrid", "", HealthTempDisabled, "first", -time.Second); !started {
+		t.Fatal("first bench: started = false, want true")
+	}
+
+	rec, started := tr.ReportFailure("alldebrid", "", HealthTempDisabled, "probe failed", 30*time.Minute)
+	if !started {
+		t.Fatal("failure after the bench ended: started = false, want true, or no probe is ever scheduled again")
+	}
+	if !rec.BenchedUntil.After(time.Now()) {
+		t.Fatalf("BenchedUntil = %v, want a new end in the future", rec.BenchedUntil)
+	}
+	if rec.BenchCount != 2 {
+		t.Fatalf("BenchCount = %d, want 2 so the bench grows", rec.BenchCount)
+	}
+}
+
+func TestBenchedListsEveryTempDisabledAccount(t *testing.T) {
+	dir := t.TempDir()
+	tr := OpenTracker(dir)
+	tr.ReportFailure("alldebrid", "", HealthTempDisabled, "down", time.Minute)
+	tr.ReportFailure("realdebrid", "work", HealthTempDisabled, "down", time.Minute)
+	tr.ReportFailure("torbox", "", HealthInvalid, "bad key", 0)
+
+	got := map[string]time.Time{}
+	for _, b := range OpenTracker(dir).Benched() {
+		got[b.Service+"/"+b.Account] = b.Until
+	}
+	if len(got) != 2 {
+		t.Fatalf("Benched() = %v, want the two benched accounts", got)
+	}
+	for _, k := range []string{"alldebrid/", "realdebrid/work"} {
+		if got[k].IsZero() {
+			t.Errorf("Benched() has no end for %s", k)
+		}
+	}
+}

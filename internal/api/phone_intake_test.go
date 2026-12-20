@@ -50,6 +50,24 @@ func TestAMemberStagesAContainerFileFromThePhone(t *testing.T) {
 	}
 }
 
+func TestAMemberIsAnsweredAContainersLinksWithoutTheirCredentials(t *testing.T) {
+	t.Parallel()
+	a, _, _, member, _ := groupServer(t)
+	list := "https://user:LISTPW@host.example/film.mkv?apikey=LISTKEY\n"
+	status, body := member(http.MethodPost, "/api/containers/phone", pickedFile(t, "links.txt", []byte(list), ""))
+	if status != http.StatusOK || len(a.Tasks()) != 1 {
+		t.Fatalf("a member sending a link list = %d (%s), want its link staged", status, body)
+	}
+	for _, leak := range []string{"LISTPW", "LISTKEY"} {
+		if strings.Contains(string(body), leak) {
+			t.Errorf("a member was shown %q: %s", leak, body)
+		}
+	}
+	if a.Tasks()[0].URL != strings.TrimSpace(list) {
+		t.Errorf("the staged link is %q, want it whole", a.Tasks()[0].URL)
+	}
+}
+
 func TestAMemberReviewsAndStagesATorrentFromThePhone(t *testing.T) {
 	t.Parallel()
 	a, _, _, member, _ := groupServer(t)

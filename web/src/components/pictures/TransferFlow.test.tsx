@@ -13,8 +13,8 @@ import { TransferFlow } from './TransferFlow';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-const MB = 1_000_000;
-const GB = 1000 * MB;
+const MB = 1024 ** 2;
+const GB = 1024 * MB;
 
 let root: Root;
 let host: HTMLDivElement;
@@ -100,11 +100,11 @@ describe('the line from the hoster to the disk', () => {
     expect(lines('moving')).toHaveLength(2);
     expect(lines('still')).toHaveLength(2);
     for (const line of lines('moving')) {
-      expect(line.querySelector('path')!.getAttribute('stroke-dasharray')).toBeNull();
+      expect(line.querySelector('path')!.getAttribute('class')).toBeNull();
       expect(packets(line)).toBeGreaterThan(0);
     }
     for (const line of lines('still')) {
-      expect(line.querySelector('path')!.getAttribute('stroke-dasharray')).toBe('2 7');
+      expect(line.querySelector('path')!.getAttribute('class')).toBe('kl-art-track');
       expect(line.querySelector('[data-packets]')).toBeNull();
     }
   });
@@ -127,7 +127,7 @@ describe('the line from the hoster to the disk', () => {
     expect(wide().querySelectorAll('animateMotion').length).toBeGreaterThan(0);
   });
 
-  it('fills the station that carries data and leaves a waiting one grey', async () => {
+  it('stands the station that carries data forward and sets a waiting one back', async () => {
     await draw(
       <TransferFlow
         title="From hoster to disk"
@@ -135,9 +135,9 @@ describe('the line from the hoster to the disk', () => {
         flow={flow(task({}), task({ id: 'b', url: 'https://slow.example/b.zip', connection: 'p1', speed: 0 }))}
       />,
     );
-    const fill = (kind: string) => wide().querySelector(`[data-kind="${kind}"] circle`)!.getAttribute('fill');
-    expect(fill('direct')).toBe('var(--accent)');
-    expect(fill('proxy')).toBe('var(--carbon-surface2)');
+    const set = (kind: string) => wide().querySelector(`[data-kind="${kind}"] > g`)!.getAttribute('opacity');
+    expect(set('direct')).toBeNull();
+    expect(set('proxy')).toBe('0.45');
   });
 
   it('shows the folder as a vessel at the level of its disk', async () => {
@@ -156,7 +156,7 @@ describe('the line from the hoster to the disk', () => {
     );
     const words = wide().getAttribute('aria-label')!.replace(/[⁦-⁩]/g, '');
     expect(words).toBe(
-      'From hoster to disk: files.example over Direct into downloads: 2.0 MB/s; Peers into downloads: Standing still',
+      'From hoster to disk: files.example over Direct into downloads: 2 MB/s; Peers into downloads: Standing still',
     );
   });
 

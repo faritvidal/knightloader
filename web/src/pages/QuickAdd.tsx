@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { addLinksWithOptions, remove, type Task } from '../lib/api';
 import { useT } from '../lib/i18n';
+import { stagedReport } from '../lib/intake';
 import { Button, Card, Field, TextArea } from '../components/ui';
 import { IconAdd, IconClose, IconCollector, IconDownload, IconUndo } from '../lib/icons';
 
@@ -16,7 +17,14 @@ import { IconAdd, IconClose, IconCollector, IconDownload, IconUndo } from '../li
  * is what tells a share from a drive-by.
  */
 
-type Phase = { kind: 'form' } | { kind: 'busy' } | { kind: 'done'; created: Task[] } | { kind: 'error'; message: string } | { kind: 'undone' };
+// `staged` leaves out what the link filter or the download history held back,
+// which `held` puts in words, since this window never shows the held area.
+type Phase =
+  | { kind: 'form' }
+  | { kind: 'busy' }
+  | { kind: 'done'; staged: Task[]; held: string | null }
+  | { kind: 'error'; message: string }
+  | { kind: 'undone' };
 
 export function QuickAdd() {
   const { t } = useT();
@@ -42,8 +50,17 @@ export function QuickAdd() {
   async function stage(blob: string) {
     setPhase({ kind: 'busy' });
     try {
-      const created = await addLinksWithOptions(blob, { package: title || undefined }, apiBase);
-      setPhase(created.length ? { kind: 'done', created } : { kind: 'error', message: t('quickadd.none') });
+      const { tasks: created, opening } = await addLinksWithOptions(blob, { package: title || undefined }, apiBase);
+      if (!created.length) {
+        setPhase(
+          opening.length
+            ? { kind: 'done', staged: [], held: t('collector.opening', { n: opening.length }) }
+            : { kind: 'error', message: t('quickadd.none') },
+        );
+        return;
+      }
+      const staged = created.filter((x) => !x.skipped);
+      setPhase({ kind: 'done', staged, held: staged.length < created.length ? stagedReport(t, created).text : null });
     } catch (e) {
       setPhase({ kind: 'error', message: t('quickadd.failed', { error: String(e).replace(/^Error:\s*/, '') }) });
     }
@@ -66,15 +83,15 @@ export function QuickAdd() {
   }
 
   return (
-    <div className="flex min-h-[calc(100dvh-var(--window-bar))] items-center justify-center bg-carbon-background p-6">
+    <div className="flex min-h-[calc(100dvh-var(--window-bar))] items-center justify-center bg-stone-ground p-6">
       <div className="flex w-full max-w-sm flex-col gap-4">
         <div className="flex items-center gap-2">
           <IconDownload width={20} height={20} className="text-accentGlyph" />
-          <span className="text-title font-semibold text-carbon-text">{t('quickadd.title')}</span>
+          <span className="text-title font-semibold text-stone-text">{t('quickadd.title')}</span>
         </div>
 
         {/* A link bound for another machine always names it. */}
-        {to !== '' && <p className="-mt-2 text-xs text-carbon-textMuted">{t('quickadd.toPeer', { name: to })}</p>}
+        {to !== '' && <p className="-mt-2 text-xs text-stone-textMuted">{t('quickadd.toPeer', { name: to })}</p>}
 
         <Card className="flex flex-col gap-4">
           {phase.kind === 'form' && (
@@ -100,26 +117,34 @@ export function QuickAdd() {
             </>
           )}
 
-          {phase.kind === 'busy' && <p className="text-sm text-carbon-textSub">{t('quickadd.adding')}</p>}
+          {phase.kind === 'busy' && <p className="text-sm text-stone-textSub">{t('quickadd.adding')}</p>}
 
           {phase.kind === 'done' && (
             <>
-              <p className="text-sm text-statusOk">
-                {phase.created.length === 1
-                  ? phase.created[0].name
-                    ? t('quickadd.stagedNamed', { name: phase.created[0].name })
-                    : t('quickadd.staged')
-                  : t('quickadd.stagedCount', { n: phase.created.length })}
-              </p>
+              {phase.held !== null ? (
+                <p className={`text-sm ${phase.staged.length > 0 ? 'text-statusOk' : 'text-stone-textSub'}`}>
+                  {phase.held}
+                </p>
+              ) : (
+                <p className="text-sm text-statusOk">
+                  {phase.staged.length === 1
+                    ? phase.staged[0].name
+                      ? t('quickadd.stagedNamed', { name: phase.staged[0].name })
+                      : t('quickadd.staged')
+                    : t('quickadd.stagedCount', { n: phase.staged.length })}
+                </p>
+              )}
               <div className="flex flex-wrap items-center gap-3">
-                <Button
-                  kind="secondary"
-                  icon={<IconUndo />}
-                  className="px-2.5 text-xs"
-                  onClick={() => void undo(phase.created)}
-                >
-                  {t('quickadd.undo')}
-                </Button>
+                {phase.staged.length > 0 && (
+                  <Button
+                    kind="secondary"
+                    icon={<IconUndo />}
+                    className="px-2.5 text-xs"
+                    onClick={() => void undo(phase.staged)}
+                  >
+                    {t('quickadd.undo')}
+                  </Button>
+                )}
                 {isPopup ? (
                   <Button
                     kind="secondary"
@@ -143,7 +168,7 @@ export function QuickAdd() {
             </>
           )}
 
-          {phase.kind === 'undone' && <p className="text-sm text-carbon-textSub">{t('quickadd.undone')}</p>}
+          {phase.kind === 'undone' && <p className="text-sm text-stone-textSub">{t('quickadd.undone')}</p>}
 
           {phase.kind === 'error' && (
             <>

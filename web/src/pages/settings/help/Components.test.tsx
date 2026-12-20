@@ -188,17 +188,25 @@ describe('the Version card', () => {
   });
 
   it('asks nobody on opening while its switch is off, and once while it is on', async () => {
-    await draw();
+    await draw({}, DESKTOP);
     expect(asked).not.toContain('GET /api/system/update-check');
     expect(line()).toBe('Not checked yet');
     expect(buttons(card('Version'))).toEqual(["What's new", 'Check for updates']);
 
     act(() => root.unmount());
     root = createRoot(host);
-    await draw({ autoUpdate: true });
+    await draw({ autoUpdate: true }, DESKTOP);
     expect(asked.filter((a) => a === 'GET /api/system/update-check')).toHaveLength(1);
     expect(line()).toBe('Up to date');
     expect(note()).toBe('Last checked now');
+  });
+
+  it('leaves a container to look by hand, since it cannot update itself', async () => {
+    await draw({ autoUpdate: true });
+    expect(asked).not.toContain('GET /api/system/update-check');
+    expect(line()).toBe('Not checked yet');
+    await checkNow();
+    expect(line()).toBe('Up to date');
   });
 
   it('says a check that failed and keeps offering it', async () => {
@@ -235,22 +243,24 @@ describe('the Version card', () => {
     expect(open.news).toBe(1);
   });
 
-  it('gives a container the switch that only looks, with its own sentence', async () => {
-    const patch = await draw();
-    expect(switches(card('Version'))).toEqual(['Check for updates automatically']);
-    const tip = card('Version').querySelector('[data-glim-label="Check for updates automatically"] [role="note"]');
-    expect(tip?.getAttribute('aria-label')).toBe(en['settings.look.updatesAutoUpdateContainerHint']);
-    await act(async () => card('Version').querySelector<HTMLButtonElement>('[role="switch"]')!.click());
-    expect(patch.mock.calls).toEqual([[{ autoUpdate: true }]]);
+  it('shows a container the one update switch, refused with the reason', async () => {
+    const patch = await draw({ autoUpdate: true });
+    expect(switches(card('Version'))).toEqual(['Update automatically']);
+    const toggle = card('Version').querySelector<HTMLButtonElement>('[role="switch"]')!;
+    expect(toggle.getAttribute('aria-disabled')).toBe('true');
+    expect(toggle.getAttribute('aria-checked')).toBe('false');
+    expect(card('Version').querySelector('.glim-refusal-line')?.textContent).toBe(en['settings.look.updatesRefusedContainer']);
+    await act(async () => toggle.click());
+    expect(patch).not.toHaveBeenCalled();
   });
 
   it('leaves a Flatpak to Flatpak and leads to how it is updated', async () => {
     answers['/api/system/update-check'] = { checked: true, available: true, current: 'v1.8.4', latest: 'v1.9.0' };
     await draw({ autoUpdate: true }, FLATPAK);
+    expect(switches(card('Version'))).toEqual(['Update automatically']);
+    expect(card('Version').querySelector('.glim-refusal-line')?.textContent).toBe(en['settings.look.updatesRefusedStore']);
+    await checkNow();
     expect(asked).not.toContain('GET /api/system/update-install');
-    expect(switches(card('Version'))).toEqual(['Check for updates automatically']);
-    const tip = card('Version').querySelector('[data-glim-label="Check for updates automatically"] [role="note"]');
-    expect(tip?.getAttribute('aria-label')).toBe(en['settings.look.updatesAutoUpdateStoreHint']);
     await act(async () => button(card('Version'), 'How to update').click());
     expect(open.urls).toEqual(['https://junkerderprovinz.github.io/knightloader/installing/#the-flatpak']);
   });
@@ -286,7 +296,7 @@ describe('updating the desktop build from the Version card', () => {
     answers['/api/system/update-install'] = { state: 'ready', version: '1.9.0' };
     await wait(600);
     expect(line()).toBe('1.9.0 is ready');
-    expect(buttons(card('Version'))).toEqual(["What's new", 'Restart for 1.9.0']);
+    expect(buttons(card('Version'))).toEqual(["What's new", 'Restart now']);
   });
 
   it('offers to restart into a downloaded version', async () => {
@@ -294,14 +304,15 @@ describe('updating the desktop build from the Version card', () => {
     answers['POST /api/system/update-restart'] = { status: 'restarting' };
     await draw({ autoUpdate: true }, DESKTOP);
     expect(line()).toBe('1.9.0 is ready');
-    expect(buttons(card('Version'))).toEqual(["What's new", 'Restart for 1.9.0']);
-    await act(async () => button(actions(card('Version')), 'Restart for 1.9.0').click());
+    expect(buttons(card('Version'))).toEqual(["What's new", 'Restart now']);
+    await act(async () => button(actions(card('Version')), 'Restart now').click());
     expect(asked).toContain('POST /api/system/update-restart');
   });
 
   it('keeps a container and a Flatpak from offering a restart', async () => {
     answers['/api/system/update-check'] = { checked: true, available: false, current: 'v1.8.4', ready: 'v1.9.0' };
     await draw({ autoUpdate: true }, FLATPAK);
+    await checkNow();
     expect(buttons(card('Version'))).toEqual(["What's new", 'Check for updates']);
   });
 
@@ -311,23 +322,44 @@ describe('updating the desktop build from the Version card', () => {
     expect(line()).toBe('Downloading … 25%');
   });
 
-  it('says why an update did not work, and a refused one in the same place', async () => {
+  it('says why an update did not work in the reader’s words, and a refused one in the same place', async () => {
     await draw({}, DESKTOP);
     await checkNow();
-    answers['/api/system/update-install'] = { state: 'failed', error: 'permission to run it was refused' };
+    answers['/api/system/update-install'] = { state: 'failed', error: 'permission to run it was refused', code: 'refused' };
     await act(async () => button(card('Version'), 'Update now').click());
     expect(line()).toBe('Check failed');
-    expect(note()).toBe('permission to run it was refused');
+    expect(note()).toBe(en['settings.info.updateError.refused']);
 
     act(() => root.unmount());
     root = createRoot(host);
-    refusals['POST /api/system/update-install'] = { status: 409, body: { status: 'an update is already under way' } };
+    refusals['POST /api/system/update-install'] = { status: 409, body: { error: 'an update is already under way', code: 'busy' } };
     answers['/api/system/update-install'] = { state: '' };
     await draw({}, DESKTOP);
     await checkNow();
     await act(async () => button(card('Version'), 'Update now').click());
     expect(line()).toBe('Check failed');
-    expect(note()).not.toBe('');
+    expect(note()).toBe(en['settings.info.updateError.busy']);
+  });
+
+  it('says in general words that an update did not work when the reason has no code', async () => {
+    await draw({}, DESKTOP);
+    await checkNow();
+    answers['/api/system/update-install'] = { state: 'failed', error: 'not updating to v1.9.0: dial tcp: no route to host' };
+    await act(async () => button(card('Version'), 'Update now').click());
+    expect(line()).toBe('Check failed');
+    expect(note()).toBe(en['settings.info.updateError.unknown']);
+  });
+
+  it('offers Update now again after a failed update once the next check finds the release', async () => {
+    await draw({}, DESKTOP);
+    await checkNow();
+    answers['/api/system/update-install'] = { state: 'failed', error: 'the update task ended' };
+    await act(async () => button(card('Version'), 'Update now').click());
+    expect(line()).toBe('Check failed');
+
+    await checkNow();
+    expect(line()).toBe('Update to 1.9.0 available');
+    expect(buttons(card('Version'))).toEqual(["What's new", 'Update now']);
   });
 });
 
@@ -341,18 +373,56 @@ describe('the Components card', () => {
     expect(version('JDownloader backend').textContent).toBe('50123');
   });
 
-  it('ends the desktop build with its installer', async () => {
+  it('lists Yggdrasil and age from what the build carries, with what each does behind the (i)', async () => {
+    answers['/api/components/kit'] = [
+      {
+        name: 'Yggdrasil',
+        version: 'v0.5.15',
+        build: 'v0.5.16-0.20261204003708-324425816798',
+        repoUrl: 'https://github.com/yggdrasil-network/yggdrasil-go',
+        license: 'LGPL-3.0 with a linking exception',
+        licenseUrl: 'https://github.com/junkerderprovinz/parleyport/blob/main/kit/ygg/LICENSE.yggdrasil-go',
+        hint: { en: 'kit text', de: 'Kit-Text' },
+      },
+      {
+        name: 'age',
+        version: 'v1.4.0',
+        build: 'v1.4.0',
+        repoUrl: 'https://github.com/FiloSottile/age',
+        license: 'BSD-3-Clause',
+        licenseUrl: 'https://github.com/FiloSottile/age/blob/main/LICENSE',
+        hint: { en: 'kit text', de: 'Kit-Text' },
+      },
+    ];
+    await draw();
+    expect(names()).toEqual(['age', 'Deno', 'FFmpeg', 'JDownloader backend', 'qBittorrent', 'Yggdrasil', 'yt-dlp', 'GlimStone']);
+    expect(version('age').textContent).toBe('1.4.0');
+    expect(href('age')).toBe('https://github.com/FiloSottile/age/releases/latest');
+    expect(about('age')).toBe('Seals calls for the device they are meant for, with post-quantum keys.');
+    expect(version('Yggdrasil').textContent).toBe('0.5.15');
+    expect(href('Yggdrasil')).toBe('https://github.com/yggdrasil-network/yggdrasil-go/releases/latest');
+    expect(about('Yggdrasil')).toBe('Used when devices connect directly, through the project relay or your own.');
+  });
+
+  it('leaves Yggdrasil and age out of a build that carries neither', async () => {
+    answers['/api/components/kit'] = [];
+    await draw();
+    expect(names()).not.toContain('age');
+    expect(names()).not.toContain('Yggdrasil');
+  });
+
+  it('puts the installer of the desktop build after its programs and before GlimStone', async () => {
     await draw({}, DESKTOP);
-    expect(names().slice(-1)).toEqual(['PommelPorter']);
-    expect(about('PommelPorter')).toBe('Installer');
+    expect(names().slice(-2)).toEqual(['PommelPorter', 'GlimStone']);
+    expect(about('PommelPorter')).toBe('Installer.');
     expect(version('PommelPorter').textContent).toBe('1.2.5');
     expect(href('PommelPorter')).toBe('https://github.com/junkerderprovinz/pommelporter/releases/latest');
   });
 
-  it('says what each component is in the (i) beside its name', async () => {
+  it('says what each component is in the (i) beside its name, as a sentence', async () => {
     await draw();
-    expect(about('yt-dlp')).toBe(en['componentsCard.about.ytdlp']);
-    expect(about('GlimStone')).toBe('Design system');
+    expect(about('yt-dlp')).toBe(`${en['componentsCard.about.ytdlp']}.`);
+    expect(about('GlimStone')).toBe('Design system.');
     expect(card('Components').querySelector('.glim-version-name .glim-version-sub')).toBeNull();
   });
 
@@ -364,6 +434,55 @@ describe('the Components card', () => {
     expect(href('Deno')).toBe('https://github.com/denoland/deno/releases/latest');
     expect(href('JDownloader backend')).toBe('https://jdownloader.org/');
     expect(href('qBittorrent')).toBe('https://www.qbittorrent.org/news');
+  });
+
+  it("names each component's licence between its status and its number, opening the licence text", async () => {
+    answers['/api/components/kit'] = [
+      {
+        name: 'age',
+        version: 'v1.4.0',
+        build: 'v1.4.0',
+        repoUrl: 'https://github.com/FiloSottile/age',
+        license: 'BSD-3-Clause',
+        licenseUrl: 'https://github.com/FiloSottile/age/blob/main/LICENSE',
+      },
+    ];
+    await draw({}, DESKTOP);
+    const licence = (name: string) => row(name).querySelector('.glim-version-license')!;
+    const shown = Object.fromEntries(names().map((n) => [n, licence(n!)?.textContent]));
+    expect(shown).toEqual({
+      age: 'BSD-3-Clause',
+      Deno: 'MIT',
+      FFmpeg: undefined,
+      'JDownloader backend': 'GPL-3.0-or-later',
+      qBittorrent: 'GPL-3.0-or-later',
+      'yt-dlp': 'Unlicense',
+      PommelPorter: 'AGPL-3.0',
+      GlimStone: 'AGPL-3.0',
+    });
+    expect(licence('age').getAttribute('href')).toBe('https://github.com/FiloSottile/age/blob/main/LICENSE');
+    const tail = row('yt-dlp').querySelector('.glim-version-tail')!;
+    expect(tail.lastElementChild!.classList.contains('glim-version-number')).toBe(true);
+    expect(tail.lastElementChild!.previousElementSibling!.classList.contains('glim-version-license')).toBe(true);
+    await act(async () => (licence('yt-dlp') as HTMLElement).click());
+    expect(open.urls).toEqual(['https://github.com/yt-dlp/yt-dlp/blob/master/LICENSE']);
+  });
+
+  it("names the licence of the FFmpeg build that runs: the fetched one's, or the container's own", async () => {
+    answers['/api/mediatools'] = {
+      ...(answers['/api/mediatools'] as object),
+      ffmpeg: { found: true, version: '8.1.2', source: 'managed' },
+    };
+    await draw();
+    expect(row('FFmpeg').querySelector('.glim-version-license')!.textContent).toBe('LGPL-2.1-or-later');
+    act(() => root.unmount());
+    root = createRoot(host);
+    answers['/api/mediatools'] = {
+      ...(answers['/api/mediatools'] as object),
+      ffmpeg: { found: true, version: '6.1.2', source: 'path' },
+    };
+    await draw();
+    expect(row('FFmpeg').querySelector('.glim-version-license')!.textContent).toBe('GPL-2.0-or-later');
   });
 
   it('gives the components one switch and writes it to their setting', async () => {

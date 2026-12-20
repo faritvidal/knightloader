@@ -41,6 +41,29 @@ var StateFiles = []string{
 	"captcha-order-checked",
 }
 
+// SecretFiles are the state files that hold secrets or belong with them: the
+// sign-in's key, the old login, and the credential store with its key, the
+// accounts' labels and the pairing, whose phrase and keys it keeps. A backup
+// made without its secrets leaves them out, and its restore keeps the
+// instance's own.
+var SecretFiles = []string{
+	auth.FileName,
+	access.KeyFile,
+	accounts.KeyringName,
+	"accounts.json",
+	"account_meta.json",
+	"group.json",
+	"instances.json",
+}
+
+// StateFilesWithoutSecrets are the state files a backup made without its
+// secrets speaks for: StateFiles less SecretFiles.
+func StateFilesWithoutSecrets() []string {
+	return slices.DeleteFunc(slices.Clone(StateFiles), func(name string) bool {
+		return slices.Contains(SecretFiles, name)
+	})
+}
+
 // checkStateNames refuses a manifest naming a file outside StateFiles, which
 // a restore would otherwise write or remove anywhere.
 func checkStateNames(names []string) error {

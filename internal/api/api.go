@@ -5,6 +5,7 @@ package api
 
 import (
 	"bytes"
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -23,6 +24,7 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/apitoken"
 	"github.com/junkerderprovinz/knightloader/internal/app"
 	"github.com/junkerderprovinz/knightloader/internal/buildinfo"
+	"github.com/junkerderprovinz/knightloader/internal/core"
 	"github.com/junkerderprovinz/knightloader/internal/hub"
 	"github.com/junkerderprovinz/knightloader/web"
 	"github.com/junkerderprovinz/parleyport/kit/group"
@@ -37,7 +39,11 @@ func Handler(a *app.App) http.Handler {
 	mux := http.NewServeMux()
 	reg.attach(mux, spaHandler())
 	a.OnSignInEnded(signInEnded(a))
-	h := withBasePath(a.SignIn.Guard(fortressTabs(a, reg.proxySeen.note(sameOrigin(signInRoutes(a, guard(a, reg, mux)))))))
+	var inner http.Handler = bearerScheme(a.SignIn.Guard(fortressTabs(a, reg.proxySeen.note(sameOrigin(signInRoutes(a, guard(a, reg, mux)))))))
+	if a.MasterLock != nil {
+		inner = masterGate(a.MasterLock, inner)
+	}
+	h := withBasePath(inner)
 
 	// A member's call is answered by this same handler, so it cannot drift
 	// from what a browser or an API token gets. Opening the group here means a
@@ -78,6 +84,21 @@ func addsAsAdmin(a *app.App, r *http.Request) bool {
 	}
 	tok, ok := caller(a, r)
 	return ok && (tok == nil || tok.Has(apitoken.ScopeAdmin))
+}
+
+// noteAppCall keeps what a phone said about itself on r: the version it runs
+// and whether it shows a Cloudflare Turnstile. The relay carries no headers,
+// so a phone puts both on the query. One that lists the Turnstile among the
+// captchas it watches can show one too.
+func noteAppCall(a *app.App, r *http.Request) {
+	c, ok := memberOf(r)
+	if !ok || c.Kind != member.KindMobile {
+		return
+	}
+	q := r.URL.Query()
+	turnstile := slices.Contains(strings.Split(q.Get("appCan"), ","), "turnstile") ||
+		r.URL.Path == "/api/captcha" && slices.Contains(strings.Split(q.Get("watch"), ","), "turnstile")
+	a.NoteAppCall(c.ID, q.Get("appVersion"), turnstile)
 }
 
 // bearerToken reads the RFC 6750 Authorization header, which is how scripts,
@@ -128,6 +149,7 @@ func guard(a *app.App, reg *Registry, next http.Handler) http.Handler {
 		// Before the open routes, which a member reaches only when they are
 		// on its list too.
 		if fromGroup(r) {
+			noteAppCall(a, r)
 			if reg.admitGroup(a, w, r) {
 				next.ServeHTTP(w, r)
 			}
@@ -225,8 +247,28 @@ func serveWS(a *app.App, w http.ResponseWriter, r *http.Request) {
 		a.Hub.Remove(c)
 		c.CloseNow()
 	}()
+	ctx, cancel := context.WithCancel(r.Context())
+	defer cancel()
+	go func() {
+		t := time.NewTicker(streamRecheck)
+		defer t.Stop()
+		for {
+			select {
+			case <-t.C:
+				if !stillAdmitted(a, r) {
+					// The read loop unregisters the stream once the handshake
+					// ends. Removing it here first would let the hub's writer
+					// drop the socket before the close frame is out.
+					c.Close(websocket.StatusPolicyViolation, "unauthorized")
+					return
+				}
+			case <-ctx.Done():
+				return
+			}
+		}
+	}()
 	for {
-		_, data, err := c.Read(r.Context())
+		_, data, err := c.Read(ctx)
 		if err != nil {
 			return
 		}
@@ -242,23 +284,22 @@ func OpenStream(a *app.App, c hub.Conn) { openStream(a, c, false) }
 // openStream is OpenStream for a stream that gets only the redacted form of
 // what the settings hide and of the tasks' credentials when restricted is set.
 func openStream(a *app.App, c hub.Conn, restricted bool) {
-	if restricted {
-		a.Hub.AddRestricted(c)
-	} else {
-		a.Hub.Add(c)
-	}
-	// Queued through the hub rather than written to the socket, so a task
-	// event sent after Add cannot overtake the older snapshot. The activity
-	// snapshot gives a reconnecting client the current counters instead of
-	// whatever its last broadcast said.
-	tasks := a.Tasks()
-	if restricted {
-		for i, t := range tasks {
-			shown := t.WithoutCredentials()
-			tasks[i] = &shown
+	// Queued through the hub rather than written to the socket, and while no
+	// task change goes out, so no change reaches the stream ahead of the
+	// snapshot it is missing from. The activity snapshot gives a reconnecting
+	// client the current counters instead of whatever its last broadcast said.
+	a.WithTasks(func(tasks []*core.Task) {
+		if restricted {
+			a.Hub.AddRestricted(c)
+			for i, t := range tasks {
+				shown := t.WithoutCredentials()
+				tasks[i] = &shown
+			}
+		} else {
+			a.Hub.Add(c)
 		}
-	}
-	a.Hub.SendTo(c, "snapshot", tasks)
+		a.Hub.SendTo(c, "snapshot", tasks)
+	})
 	a.Hub.SendTo(c, "activitySnapshot", a.ActivitySnapshot())
 }
 
@@ -454,6 +495,22 @@ func body(r *http.Request) io.Reader {
 // what makes a bare POST work.
 func decodeBody(r *http.Request, v any) error {
 	return json.NewDecoder(io.LimitReader(body(r), maxJSONBody)).Decode(v)
+}
+
+// decodeOptional is decodeJSON for a route where an empty body means every
+// task. A body that does not decode is refused rather than read as empty.
+func decodeOptional(w http.ResponseWriter, r *http.Request, v any) bool {
+	err := json.NewDecoder(http.MaxBytesReader(w, io.NopCloser(body(r)), maxJSONBody)).Decode(v)
+	if err == nil || errors.Is(err, io.EOF) {
+		return true
+	}
+	var tooLarge *http.MaxBytesError
+	if errors.As(err, &tooLarge) {
+		http.Error(w, "request body too large", http.StatusRequestEntityTooLarge)
+		return false
+	}
+	http.Error(w, "bad json", http.StatusBadRequest)
+	return false
 }
 
 // requireIDs refuses a request that names no tasks, for the routes where

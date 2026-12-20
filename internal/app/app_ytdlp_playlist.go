@@ -85,7 +85,7 @@ func (a *App) ytdlpListing(u, pin string, signIn bool) (ytdlp.Playlist, bool) {
 	// they do not flash it.
 	a.beginActivity(ActivityCrawl, 1)
 	defer a.endActivity(ActivityCrawl, 1)
-	ctx, cancel := context.WithTimeout(context.Background(), ytdlpPlaylistTimeout)
+	ctx, cancel := context.WithTimeout(a.ctx, ytdlpPlaylistTimeout)
 	defer cancel()
 	if signIn {
 		ctx = ytdlp.WithSignIn(ctx)

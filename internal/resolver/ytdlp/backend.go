@@ -97,6 +97,8 @@ type Backend struct {
 	mu   sync.Mutex
 	runs map[string]*runState
 	url  map[string]string // for resume
+	// streams are the tasks handed over as a stream with DownloadStream.
+	streams map[string]embedded
 	// parts is every file a task's runs said they wrote, kept across a pause
 	// until the task finishes, so a removal with files finds what an
 	// unfinished download left (see Remove). Each one also goes to the task
@@ -158,9 +160,10 @@ const concurrentFragments = 4
 func NewBackend(bin, dir string, onUpdate func(taskID string, u core.Update)) *Backend {
 	return &Backend{
 		bin: bin, dir: dir, onUpdate: onUpdate,
-		runs:  map[string]*runState{},
-		url:   map[string]string{},
-		parts: map[string]*taskParts{},
+		runs:    map[string]*runState{},
+		url:     map[string]string{},
+		streams: map[string]embedded{},
+		parts:   map[string]*taskParts{},
 	}
 }
 
@@ -334,10 +337,14 @@ func (b *Backend) run(taskID, url string) {
 // a task off a backend that gave up on its link from inside that update, and a
 // Remove that waits for the run would otherwise wait for itself.
 func (b *Backend) runAs(ctx context.Context, r *runState, taskID, url string) {
-	u, report := b.attempt(ctx, r, taskID, url, "")
+	u, report := b.attempt(ctx, r, taskID, url, "", false)
+	browser := report && u.Status == core.StatusError && heldByCloudflare(u.Err)
+	if browser {
+		u, report = b.attempt(ctx, r, taskID, url, "", true)
+	}
 	if report && u.Status == core.StatusError && NeedsSignIn(u.Reason) && b.maySignIn(taskID) {
 		if jar := b.signInSession(url); jar != "" {
-			u, report = b.attempt(ctx, r, taskID, url, jar)
+			u, report = b.attempt(ctx, r, taskID, url, jar, browser)
 		}
 	}
 	r.cancel()
@@ -360,8 +367,8 @@ func (b *Backend) runAs(ctx context.Context, r *runState, taskID, url string) {
 // attempt runs yt-dlp once and returns the update it ended with, or false when
 // a Pause or Remove stopped it and there is nothing to report. signIn, when
 // set, is the session it runs with in place of the one that always goes
-// along.
-func (b *Backend) attempt(ctx context.Context, r *runState, taskID, url, signIn string) (core.Update, bool) {
+// along. browser has the page fetched as a browser would (see asBrowser).
+func (b *Backend) attempt(ctx context.Context, r *runState, taskID, url, signIn string, browser bool) (core.Update, bool) {
 	cancel := r.cancel
 	dir := b.dir
 	if b.Dir != nil {
@@ -386,7 +393,7 @@ func (b *Backend) attempt(ctx context.Context, r *runState, taskID, url, signIn 
 		return core.Update{Status: core.StatusError, Err: "yt-dlp: " + err.Error()}, true
 	}
 	target := url
-	stream, unwrapped, err := unwrap(ctx, b.client(), url)
+	stream, unwrapped, err := b.streamOf(ctx, taskID, url)
 	if err != nil {
 		if ctx.Err() != nil {
 			return core.Update{}, false // cancelled by Pause/Remove
@@ -424,6 +431,9 @@ func (b *Backend) attempt(ctx context.Context, r *runState, taskID, url, signIn 
 		args = append(args, "--cookies", path)
 	}
 	args = append(args, browserArgs(sent)...)
+	if browser {
+		args = append(args, asBrowser...)
+	}
 	args = append(args, b.proxyArgs()...)
 	args = append(args, b.ffmpegArgs()...)
 	args = append(args, b.denoArgs()...)
@@ -1266,23 +1276,31 @@ func (b *Backend) signInSession(rawurl string) string {
 // sent are the headers a browser handed over with the link, or nil; they go to
 // yt-dlp as they do for the download (see browserArgs).
 func (b *Backend) ProbeTitle(ctx context.Context, url string, sent map[string]string) (ProbeResult, error) {
-	if !SignInAllowed(ctx) {
-		res, _, err := b.probeTitle(ctx, url, sent, "")
-		return res, err
+	jar := ""
+	if SignInAllowed(ctx) {
+		jar = b.session(url)
 	}
-	res, reason, err := b.probeTitle(ctx, url, sent, b.session(url))
-	if err != nil && NeedsSignIn(reason) {
+	res, reason, err := b.probeTitle(ctx, url, sent, jar, false)
+	browser := err != nil && heldByCloudflare(err.Error())
+	if browser {
+		res, reason, err = b.probeTitle(ctx, url, sent, jar, true)
+	}
+	if err != nil && SignInAllowed(ctx) && NeedsSignIn(reason) {
 		if jar := b.signInSession(url); jar != "" {
-			res, _, err = b.probeTitle(ctx, url, sent, jar)
+			res, _, err = b.probeTitle(ctx, url, sent, jar, browser)
 		}
 	}
 	return res, err
 }
 
-// probeTitle is one ProbeTitle run with the session jar, which may be empty.
-// A failure comes with its reason (see Diagnose).
-func (b *Backend) probeTitle(ctx context.Context, url string, sent map[string]string, jar string) (ProbeResult, core.Reason, error) {
+// probeTitle is one ProbeTitle run with the session jar, which may be empty,
+// and with the page fetched as a browser would when browser is set. A failure
+// comes with its reason (see Diagnose).
+func (b *Backend) probeTitle(ctx context.Context, url string, sent map[string]string, jar string, browser bool) (ProbeResult, core.Reason, error) {
 	args := []string{"--skip-download", "--no-warnings", "-j"}
+	if browser {
+		args = append(args, asBrowser...)
+	}
 	if jar := withBrowserCookies(jar, url, sent["Cookie"], time.Now()); jar != "" {
 		path, cleanup, err := writeCookieFile("", jar)
 		defer cleanup()
@@ -1303,6 +1321,24 @@ func (b *Backend) probeTitle(ctx context.Context, url string, sent map[string]st
 	args = append(args, b.proxyArgs()...)
 	args = append(args, b.ffmpegArgs()...)
 	args = append(args, b.denoArgs()...)
+	res, reason, err := b.probeRun(ctx, args, url)
+	// The generic extractor tries yt-dlp's html5 embed before a site's own
+	// player, so a page that keeps a <noscript> copy of the video next to a
+	// KVS player offers that one copy and none of the player's qualities.
+	if err == nil && res.Extractor == "HTML5MediaEmbed" {
+		other, _, err := b.probeRun(ctx, slices.Concat(args, skipHTML5Embed), url)
+		if err == nil && len(VideoTracks(other.Formats)) > len(VideoTracks(res.Formats)) {
+			return other, core.ReasonUnknown, nil
+		}
+	}
+	return res, reason, err
+}
+
+// skipHTML5Embed leaves yt-dlp's html5 embed out of a run.
+var skipHTML5Embed = []string{"--use-extractors", "default,-html5"}
+
+// probeRun is one yt-dlp run of a probe with args, and reads its answer.
+func (b *Backend) probeRun(ctx context.Context, args []string, url string) (ProbeResult, core.Reason, error) {
 	cmd := nowindow.CommandContext(ctx, b.binary(), append(args, url)...)
 	cmd.Env = append(os.Environ(), "PYTHONIOENCODING=utf-8")
 	out, err := cmd.Output()
@@ -1504,6 +1540,9 @@ func buildArgs(dir string, o Options) []string {
 	}
 	if !o.Playlist {
 		args = append(args, "--no-playlist")
+	}
+	if o.SkipHTML5Embed {
+		args = append(args, skipHTML5Embed...)
 	}
 	// Each variant (video, audio, thumbnail, subtitles, description) is its
 	// own task with its own arguments.
@@ -1897,6 +1936,23 @@ func (b *Backend) Halt(taskID string) bool {
 	return true
 }
 
+// HaltAll stops every running yt-dlp, as Halt does one, and returns once all
+// of them have exited. The processes would otherwise outlive the app.
+func (b *Backend) HaltAll() {
+	b.mu.Lock()
+	runs := make([]*runState, 0, len(b.runs))
+	for _, r := range b.runs {
+		runs = append(runs, r)
+	}
+	b.mu.Unlock()
+	for _, r := range runs {
+		r.cancel()
+	}
+	for _, r := range runs {
+		<-r.ended
+	}
+}
+
 // Remove stops the task's yt-dlp and forgets the task. With deleteFiles it
 // waits for the process to exit and deletes what the task's unfinished runs
 // wrote; the file of a finished download is the app's to delete, by the path
@@ -1909,6 +1965,7 @@ func (b *Backend) Remove(taskID string, deleteFiles bool) {
 		r.discard = deleteFiles
 	}
 	delete(b.url, taskID)
+	delete(b.streams, taskID)
 	b.mu.Unlock()
 	if r != nil {
 		r.cancel()

@@ -171,7 +171,8 @@ export function HosterIcon({
   const clean = hostOf(host);
   const box = { width: size, height: size };
   const mark = serviceMark(clean);
-  if (mark) return <Logo src={mark.src} mask={mark.mask} info={mark.info} box={box} lit={lit} />;
+  // A wordmark is drawn four times as wide as it is high, as the generator draws it.
+  if (mark) return <Logo src={mark.src} mask={mark.mask} info={mark.info} box={mark.info.wordmark ? { width: size * 4, height: size } : box} lit={lit} />;
   if (!mayHaveSiteIcon(clean)) return <Monogram name={clean} box={box} />;
   // Keyed by host: React keeps the retry state per element, not per host.
   return <SiteIcon key={clean} host={clean} box={box} lit={lit} onPaint={onPaint} />;
@@ -201,7 +202,7 @@ export function Logo({
 }: {
   src: string;
   mask: string;
-  info: Pick<LogoTile, 'rest' | 'ink'>;
+  info: Pick<LogoTile, 'rest' | 'ink' | 'wordmark'>;
   box: { width: number; height: number };
   lit?: boolean;
 }) {
@@ -221,7 +222,7 @@ export function Logo({
   const { rest } = info;
   const tone = rest === 'lift' ? 'glim-mark-lift' : rest === 'deepen' ? 'glim-mark-deepen' : '';
   return (
-    <span ref={self} aria-hidden style={box} className={`glim-logo ${tone}`}>
+    <span ref={self} aria-hidden style={box} className={`glim-logo ${info.wordmark ? 'glim-logo--wordmark' : ''} ${tone}`}>
       {rest === 'ink' ? (
         <span className="glim-mark-rest glim-logo-ink" style={inkOf(mask)} />
       ) : (
@@ -274,8 +275,10 @@ function litPicture(src: string, mask: string, ink: string): Promise<LitURL | nu
   if (!picture) {
     picture = Promise.all([loaded(src), loaded(mask)])
       .then(([logo, cut]) => {
+        // Drawn in the logo's own shape, so a wordmark lights as wide as it rests.
+        const frame = shapeOf(logo.naturalWidth || READ_SIZE, logo.naturalHeight || READ_SIZE);
         const [drawnLogo, drawnCut] = [logo, cut].map((image) =>
-          drawContained(image, image.naturalWidth || READ_SIZE, image.naturalHeight || READ_SIZE),
+          drawContained(image, image.naturalWidth || READ_SIZE, image.naturalHeight || READ_SIZE, frame),
         );
         if (!drawnLogo || !drawnCut) return null;
         const found = litPictureOf(drawnLogo.pixels, drawnCut.pixels, ink);
@@ -332,17 +335,31 @@ function readIcon(src: string): Promise<ReadLogo | null> {
 
 const READ_SIZE = 64;
 
-/** drawContained draws a picture into a canvas of READ_SIZE, whole and centred. */
-function drawContained(source: CanvasImageSource, width: number, height: number) {
+type Frame = { width: number; height: number };
+
+/** shapeOf is a canvas of a picture's shape whose short side is READ_SIZE. */
+function shapeOf(width: number, height: number): Frame {
+  return width >= height
+    ? { width: Math.round((READ_SIZE * width) / height), height: READ_SIZE }
+    : { width: READ_SIZE, height: Math.round((READ_SIZE * height) / width) };
+}
+
+/** drawContained draws a picture into a canvas of the frame, whole and centred. */
+function drawContained(
+  source: CanvasImageSource,
+  width: number,
+  height: number,
+  frame: Frame = { width: READ_SIZE, height: READ_SIZE },
+) {
   const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = READ_SIZE;
+  [canvas.width, canvas.height] = [frame.width, frame.height];
   const context = canvas.getContext('2d', { willReadFrequently: true });
   if (!context || !width || !height) return null;
-  const scale = READ_SIZE / Math.max(width, height);
+  const scale = Math.min(frame.width / width, frame.height / height);
   const [w, h] = [width * scale, height * scale];
-  context.drawImage(source, (READ_SIZE - w) / 2, (READ_SIZE - h) / 2, w, h);
-  const { data } = context.getImageData(0, 0, READ_SIZE, READ_SIZE);
-  return { pixels: { width: READ_SIZE, height: READ_SIZE, data }, url: canvas.toDataURL() };
+  context.drawImage(source, (frame.width - w) / 2, (frame.height - h) / 2, w, h);
+  const { data } = context.getImageData(0, 0, frame.width, frame.height);
+  return { pixels: { width: frame.width, height: frame.height, data }, url: canvas.toDataURL() };
 }
 
 /** trimmed is a logo lifted off its plate, drawn to the full size again. */
@@ -463,7 +480,7 @@ export function Monogram({ name, box }: { name: string; box: { width: number; he
       aria-hidden
       style={{ ...box, ...hueVars(monogramHue(name)), fontSize: Math.max(9, Math.round(box.height * 0.55)) }}
       className="glim-monogram inline-flex shrink-0 items-center justify-center rounded-[var(--radius-control)]
-        bg-[var(--item-hue-soft)] font-semibold uppercase leading-none text-carbon-text"
+        bg-[var(--item-hue-soft)] font-semibold uppercase leading-none text-stone-text"
     >
       {name.charAt(0) || '?'}
     </span>

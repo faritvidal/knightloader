@@ -135,6 +135,10 @@ type waiting struct {
 	// name a different package on every run.
 	first string
 	count int
+	// pkgs is every package folded in. The call waits for all of their
+	// files, or a small package landing first would start the scan before a
+	// large one has been moved.
+	pkgs map[string]bool
 	// fireAt is when the coalesce window closes.
 	fireAt time.Time
 	// giveUpAt is when the delivery wait stops holding the call back.
@@ -315,10 +319,12 @@ func (r *Runner) arm(pending map[string]*waiting, a armed) {
 			// package a minute for an hour would never call at all.
 			fireAt:   a.arrived.Add(time.Duration(h.WaitSeconds) * time.Second),
 			giveUpAt: a.arrived.Add(r.grace),
+			pkgs:     map[string]bool{},
 		}
 		pending[a.hookID] = w
 	}
 	w.count++
+	w.pkgs[a.pkg] = true
 	if w.first == "" || (a.pkg != "" && a.pkg < w.first) {
 		w.first = a.pkg
 	}
@@ -339,7 +345,7 @@ func (r *Runner) due(pending map[string]*waiting, now time.Time) {
 		if now.Before(w.fireAt) {
 			continue
 		}
-		if !r.filesLanded(w.first) && now.Before(w.giveUpAt) {
+		if !r.allLanded(w.pkgs) && now.Before(w.giveUpAt) {
 			continue
 		}
 		delete(pending, id)
@@ -384,6 +390,15 @@ func (r *Runner) filesLanded(pkg string) bool {
 		return true
 	}
 	return r.ready(pkg)
+}
+
+func (r *Runner) allLanded(pkgs map[string]bool) bool {
+	for pkg := range pkgs {
+		if !r.filesLanded(pkg) {
+			return false
+		}
+	}
+	return true
 }
 
 // hook looks one address up in the live list.

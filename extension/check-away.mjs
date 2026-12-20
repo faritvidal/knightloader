@@ -3,8 +3,11 @@
 // once it is back on the relay it is listed once, as an instance. It reads
 // Not reachable, in the web interface's words, which are GlimStone's. One that
 // did not follow the group into a fortress is listed as left behind, not away.
+// A desktop app locked with its master password answers, and its card reads
+// Locked, again in the web interface's words.
 //
-// groupView runs for real against a stand-in relay session.
+// groupView runs for real against a stand-in relay session, and the card of
+// src/shared.js against a stand-in DOM.
 //
 // Run by CI and by hand: `node extension/check-away.mjs`.
 import { readFileSync } from 'node:fs';
@@ -56,11 +59,40 @@ const moved = await view([nas], { apps: [], away: [desktop], behind: [phone, sta
 expect('a device that did not follow into the fortress is listed as left behind', moved.behind, [phone, stayed]);
 expect('an instance left behind is not listed as away as well', moved.away, []);
 
+ctx.session = {
+  siblings: [{ instanceId: 'desk', name: 'Zathallia', deployment: 'desktop' }],
+  call: async () => ({ status: 423, body: JSON.stringify({ code: 'desktopLocked', error: 'the desktop app is locked' }) }),
+};
+const [locked] = (await ctx.groupView('')).instances;
+expect('a locked desktop app says why it does not serve', [locked.status, locked.refusal], [null, 'refusal.desktopLocked']);
+
+class El {
+  constructor() {
+    this.className = '';
+    this.textContent = '';
+    this.children = [];
+    this.dataset = {};
+    this.classList = { add() {}, toggle() {} };
+    this.style = { setProperty() {} };
+  }
+  append(...nodes) { this.children.push(...nodes); }
+  appendChild(node) { this.children.push(node); return node; }
+  setAttribute() {}
+  addEventListener() {}
+}
+const all = (el) => [el, ...el.children.flatMap(all)];
+const page = vm.createContext({ navigator: { language: 'en', languages: ['en'] }, document: { createElement: () => new El() } });
+vm.runInContext(readFileSync(join(here, 'src', 'i18n.js'), 'utf8'), page);
+for (const file of ['shared.js', 'group.js']) vm.runInContext(readFileSync(join(here, 'src', file), 'utf8'), page);
+const badge = all(page.instanceCard(locked, { status: null })).find((el) => el.className.startsWith('glim-status'));
+expect('the card of a locked desktop app', [badge?.textContent, badge?.className], ['Locked', 'glim-status glim-status--wait']);
+
 const words = vm.createContext({ navigator: { language: 'en', languages: ['en'] } });
 vm.runInContext(readFileSync(join(here, 'src', 'i18n.js'), 'utf8') + ';globalThis.MESSAGES = MESSAGES;', words);
 for (const [lang, messages] of Object.entries(words.MESSAGES)) {
   const [web] = Object.values(await import(pathToFileURL(join(here, '..', 'web', 'src', 'lib', 'locales', `${lang}.ts`)).href));
   expect(`${lang}: an instance that is away`, messages['instance.notReachable'], web['instances.notReachable']);
+  expect(`${lang}: a locked desktop app`, messages['instance.locked'], web['instances.locked']);
   expect(`${lang}: the word for it before`, messages['instance.inactive'], undefined);
   expect(`${lang}: the word for one that does not answer`, messages['instance.notConnected'], undefined);
 }

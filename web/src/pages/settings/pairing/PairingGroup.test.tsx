@@ -3,6 +3,7 @@ import { act, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { restoreNotices } from '@glimstone/core';
 
 import type { ConnectInfo, FortressState } from '../../../lib/api';
 import { I18nProvider } from '../../../lib/i18n';
@@ -210,7 +211,7 @@ describe('PairingGroup', () => {
 
   it('puts the note about a missing password away for good in this browser', () => {
     draw({ active: false, passwordSet: false });
-    const dismiss = host.querySelector<HTMLButtonElement>('button[aria-label="Dismiss"]')!;
+    const dismiss = host.querySelector<HTMLButtonElement>('button[aria-label="Dismiss notice"]')!;
     act(() => dismiss.click());
     expect(host.textContent).not.toContain('Anyone who can open this web interface');
 
@@ -218,6 +219,15 @@ describe('PairingGroup', () => {
     root = createRoot(host);
     draw({ active: false, passwordSet: false });
     expect(host.textContent).not.toContain('Anyone who can open this web interface');
+  });
+
+  it('brings the note about a missing password back once hidden notices are shown again', () => {
+    draw({ active: false, passwordSet: false });
+    act(() => host.querySelector<HTMLButtonElement>('button[aria-label="Dismiss notice"]')!.click());
+    expect(host.textContent).not.toContain('Anyone who can open this web interface');
+
+    act(() => restoreNotices());
+    expect(host.textContent).toContain('Anyone who can open this web interface');
   });
 
   it('says the relay cannot be reached when nobody came, and asks again on request', () => {
@@ -271,7 +281,7 @@ describe('PairingGroup', () => {
     draw({ joinedAgo: 75, passwordSet: false });
     await act(async () => tile('Nothing entered over there yet?').click());
     expect(dialog()!.querySelectorAll('li[data-slot]')).toHaveLength(12);
-    expect(dialog()!.querySelector('[data-testid="words-open"]')!.textContent).toContain(
+    expect(dialog()!.querySelector('.glim-notice')!.textContent).toContain(
       'anyone who can reach this page can read these words',
     );
     expect(calls.filter((c) => c === 'POST /api/connect/reveal')).toHaveLength(1);
@@ -283,7 +293,7 @@ describe('PairingGroup', () => {
     draw({ joinedAgo: 75, passwordSet: false });
     await act(async () => tile('Nothing entered over there yet?').click());
     expect(dialog()!.querySelectorAll('li[data-slot]')).toHaveLength(12);
-    expect(dialog()!.querySelector('[data-testid="words-open"]')).toBeNull();
+    expect(dialog()!.querySelector('.glim-notice')).toBeNull();
   });
 
   it('lists this instance, the other instances and every phone, one row each', () => {
@@ -517,20 +527,23 @@ describe('PairingGroup in a fortress', () => {
       ),
     );
 
-  it('says the pairing runs on the fortress phrase, names who has not followed and offers no phrase of its own', () => {
+  it('holds Show phrase and Change at the top of the card, above who has not followed', () => {
     drawMoved({}, ['attic', 'pixel']);
-    expect(host.textContent).toContain(en['pairing.movedTitle']);
-    expect(host.textContent).toContain(en['pairing.moved']);
-    expect(host.textContent).toContain(en['pairing.oldPhrase'].replace('{names}', 'attic and pixel'));
+    const row = host.querySelector('[data-fortress="show"]')!.closest('.glim-field-row')!;
+    expect([...row.querySelectorAll('button')].map((b) => b.textContent)).toEqual(['Show phrase', 'Change']);
+    const card = row.closest('.glim-card')!;
+    expect(card.textContent).toContain(en['pairing.movedTitle']);
+    const left = [...card.querySelectorAll('p')].find((p) => p.textContent === en['pairing.oldPhrase'].replace('{names}', 'attic and pixel'))!;
+    expect(row.compareDocumentPosition(left) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     const words = [...host.querySelectorAll('button')].map((b) => b.textContent);
-    expect(words).not.toContain(en['pairing.show']);
+    expect(words.filter((w) => w === en['pairing.show'])).toHaveLength(1);
     expect(words).not.toContain(en['pairing.leave']);
     expect(tiles()).toHaveLength(0);
   });
 
   it('says nothing about the old phrase once everybody followed, and still lists the group', () => {
     drawMoved({ active: false, members: [{ id: 'm1', name: 'attic', deployment: 'container', direct: true, relay: false }] }, []);
-    expect(host.textContent).toContain(en['pairing.moved']);
+    expect(host.textContent).toContain(en['pairing.movedTitle']);
     expect(host.textContent).not.toContain('old phrase');
     expect(tiles()).toHaveLength(0);
     expect(host.textContent).toContain('attic');

@@ -198,11 +198,12 @@ it('explains the container mount when a typed path is not there', async () => {
   vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})));
   await mountCard();
   await act(async () => button(en['settings.jdimport.folderButton']).click());
-  const field = host.querySelector<HTMLInputElement>(`input[aria-label="${en['folders.path']}"]`)!;
+  const field = host.querySelector<HTMLInputElement>(`input[aria-label="${en['folders.window.search']}"]`)!;
   await act(async () => {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(field, '/mnt/user/appdata/jd');
     field.dispatchEvent(new Event('input', { bubbles: true }));
   });
+  await act(async () => field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })));
   await act(async () => button(en['folders.use']).click());
   expect(readJDImportPath).toHaveBeenCalledWith('/mnt/user/appdata/jd');
   expect(text()).toContain(en['settings.jdimport.pathHiddenAt'].replace('{path}', '/mnt/user/appdata/jd'));

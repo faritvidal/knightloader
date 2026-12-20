@@ -197,7 +197,7 @@ func TestTheBackendDownloadsAKrakenfilesLinkThroughTheCaptcha(t *testing.T) {
 
 type engine struct{ got chan string }
 
-func (e engine) HandoverHeaders(_, url string, _ map[string]string, _ int, _ func(context.Context) (string, error)) {
+func (e engine) HandoverHeaders(_, url string, _ map[string]string, _ int, _ func(context.Context) (string, map[string]string, error)) {
 	e.got <- url
 }
 func (engine) Pause(string)        {}

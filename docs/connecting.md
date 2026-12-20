@@ -286,9 +286,9 @@ name, and a whitelist of one would stop issuing a certificate for it the moment
 you switch, so those clients fail in the handshake instead of moving across.
 Run both names for as long as anything still dials the old one, then drop it.
 
-Older releases came with a relay image of their own,
-`ghcr.io/junkerderprovinz/knightloader-relay`. ParleyPort took its place and
-reads the same `KL_RELAY_…` settings, so switching the image is all it takes.
+Older releases came with a relay image of their own, which is no longer
+published. ParleyPort took its place and reads the same `KL_RELAY_…` settings,
+so pointing that container at `junkerderprovinz/parleyport` is all it takes.
 Only the certificate folder moves, from `/var/lib/knightloader-relay/certs` to
 `/var/lib/parleyport/certs`: mount your volume there, or ParleyPort simply
 fetches a new certificate.
@@ -306,7 +306,16 @@ for the server.
 that instance already uses, behind the same reverse proxy and the same
 certificate, and the other instances put that address in their own relay
 address field. It needs no second container, no second port and no second
-certificate.
+certificate. Beside the socket, `/relay/bridge` carries a stream between two
+members that reach each other through the relay alone, sealed end to end like
+everything else, and `/relay/ygg` links the members' Yggdrasil nodes to the one
+the relay runs for their group, so a proxy in front passes all three paths with
+WebSocket upgrades allowed.
+
+For direct links between the members, the relay also answers STUN on the UDP
+port of the address the others dial, which is 443 for an `https://` address.
+Forward that UDP port to the instance's own port, 8749/udp in the container.
+Without it the members still link over Yggdrasil, only through the relay.
 
 For an instance a proxy serves under a path, enter the address with the path,
 such as `https://example.com/kl`, and the others dial `/relay/connect` below
@@ -315,8 +324,9 @@ for a relay a proxy has mounted somewhere else.
 
 It admits only the relay key that instance's group dials with, so switching it
 on does not turn a published address into a meeting place for whoever finds
-it. With the switch off, `/relay/connect` answers 404, the same as any build
-that never had the feature.
+it. With the switch off, `/relay/connect`, `/relay/bridge` and `/relay/ygg`
+answer 404 and STUN gets no answer, the same as any build that never had the
+feature.
 
 What this does *not* change is the one requirement a relay has: it is the third
 point both sides dial out to, so it has to be reachable by both. Turning it on
@@ -612,7 +622,8 @@ marks as started by another site (`Sec-Fetch-Site: cross-site`) gets a 403 on
 every route.
 
 Without a password set, the API is open to whoever reaches the port, under any
-name, downloading a backup with every password in the settings included. Set a
+name, downloading a backup with every stored password in it under a password
+of their own choosing. Set a
 password once someone other than you can reach the port.
 
 The rights are kept in `token-scopes.json` beside `tokens.json` in the data

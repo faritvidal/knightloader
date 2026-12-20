@@ -34,7 +34,6 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/buildinfo"
 	"github.com/junkerderprovinz/knightloader/internal/container"
 	"github.com/junkerderprovinz/knightloader/internal/core"
-	"github.com/junkerderprovinz/knightloader/internal/resolver"
 	"github.com/junkerderprovinz/knightloader/internal/usenet"
 )
 
@@ -268,49 +267,23 @@ func takeContainer(w http.ResponseWriter, r *http.Request, a *app.App, relay *co
 		return
 	}
 	kind := container.Detect(name, data)
-	// A DLC that carries a file name is staged with that name. Opening
-	// it in JDownloader instead takes minutes and drops the name the
-	// container recorded.
-	if kind == container.KindDLC && container.CanOpenDLC() && container.ValidateDLC(data) == nil {
-		opened, err := container.OpenDLCContents(r.Context(), data)
-		if err == nil {
-			if pkg == "" {
-				pkg = opened.Package
-			}
-			links := make([]resolver.Result, 0, len(opened.Files))
-			for _, f := range opened.Files {
-				links = append(links, resolver.Result{DirectURL: f.URL, Name: f.Name, Size: f.Size})
-			}
-			created := a.AddResolvedLinksFrom(links, pkg, app.OriginContainer)
-			if created == nil {
-				created = []*core.Task{}
-			}
-			log.Printf("container %q: opened here as dlc, %d links, %d staged", name, len(links), len(created))
-			writeJSON(w, map[string]any{
-				"kind":    kind,
-				"links":   len(links),
-				"created": created,
-			})
-			return
-		}
-		log.Printf("container %q: handing dlc to JDownloader: %v", name, err)
-		handToJD(w, r, a, relay, name, data, pkg)
-		return
-	}
-	links, err := container.Open(r.Context(), name, data)
+	c, err := container.Read(r.Context(), name, data)
 	switch {
 	case err == nil:
 		if kind != container.KindText {
-			log.Printf("container %q: opened here as %s, %d links", name, kind, len(links))
+			log.Printf("container %q: opened here as %s, %d links", name, kind, len(c.Links))
 		}
-		created := a.AddLinksFrom(links, pkg, app.OriginContainer)
-		if created == nil {
-			created = []*core.Task{} // an empty result is [] for clients, never null
+		var created []*core.Task
+		if c.Files != nil {
+			created = a.AddDLCLinks(c, pkg, app.OriginContainer)
+		} else {
+			created = a.AddLinksFrom(c.Links, pkg, app.OriginContainer)
 		}
+		// An empty result is [] for clients, never null.
 		writeJSON(w, map[string]any{
 			"kind":    kind,
-			"links":   len(links),
-			"created": created,
+			"links":   len(c.Links),
+			"created": shownTasks(r, append([]*core.Task{}, created...)),
 		})
 	case errors.Is(err, container.ErrNeedsBackend):
 		log.Printf("container %q: handing %s to JDownloader: %v", name, kind, err)

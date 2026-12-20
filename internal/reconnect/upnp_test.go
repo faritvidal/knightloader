@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 )
 
 // The UPnP method takes its instructions from a device that answered an
@@ -203,5 +204,43 @@ func TestParseSSDPResponse(t *testing.T) {
 				t.Errorf("location = %q, want %q", g.Location, tc.wantLoc)
 			}
 		})
+	}
+}
+
+// soapDoer accepts every SOAP call and remembers the actions, in order.
+type soapDoer struct{ actions []string }
+
+func (d *soapDoer) Do(req *http.Request) (*http.Response, error) {
+	if err := req.Context().Err(); err != nil {
+		return nil, err
+	}
+	d.actions = append(d.actions, req.Header.Get("SOAPAction"))
+	return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(""))}, nil
+}
+
+// A line dropped with ForceTermination is brought back even when the run is
+// cancelled while it settles, as it is when the app shuts down then. Many
+// gateways would otherwise stay offline until somebody redials by hand.
+func TestACancelWhileTheLineSettlesStillRequestsTheConnection(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	doer := &soapDoer{}
+	rc, err := New(Options{
+		Config: func() Config { return Config{} },
+		HTTP:   doer,
+		Sleep: func(c context.Context, _ time.Duration) error {
+			cancel()
+			return c.Err()
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	svc := Service{ServiceType: "urn:schemas-upnp-org:service:WANIPConnection:1", ControlURL: "http://192.0.2.1/ctl"}
+	_ = rc.upnpDisconnect(ctx, svc)
+
+	if len(doer.actions) != 2 || !strings.HasSuffix(doer.actions[1], "#RequestConnection\"") {
+		t.Errorf("actions %q; want ForceTermination followed by RequestConnection", doer.actions)
 	}
 }

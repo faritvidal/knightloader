@@ -1,9 +1,11 @@
 package xfs
 
 import (
+	"encoding/base64"
 	"html"
 	"maps"
 	"math"
+	"net/http"
 	"net/url"
 	"regexp"
 	"slices"
@@ -21,6 +23,7 @@ var (
 	attrPattern    = regexp.MustCompile(`(?s)([\w-]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))`)
 
 	widgetPattern = regexp.MustCompile(`<div\b[^>]*\bclass="[^"]*\b(cf-turnstile|g-recaptcha|h-captcha)\b[^"]*"[^>]*>`)
+	uuidKey       = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
 	imagePattern  = regexp.MustCompile(`(?i)<img\b[^>]*\bsrc="([^"]*/captchas/[^"]+)"`)
 	// The script's own captcha draws its digits as characters placed by their
 	// left padding, so their order on the page is not the order to type.
@@ -62,6 +65,10 @@ type Form struct {
 	Fields url.Values
 	// Password names the password field, "" for none.
 	Password string
+	// Multipart and Header send the form the way a site's own script posts
+	// it: as multipart/form-data, with headers of its own.
+	Multipart bool
+	Header    http.Header
 	// buttons are the named submit buttons, which go in only when pressed.
 	buttons url.Values
 	inner   string
@@ -112,9 +119,23 @@ func readPage(body string, p Patterns) page {
 	// A page that still holds a download form has not handed the file out,
 	// so a link on it is an advert.
 	if m := first(p.Link, body); m != nil && pg.downloadForm(false) == nil {
-		pg.link = html.UnescapeString(m[1])
+		pg.link = plainLink(html.UnescapeString(m[1]))
 	}
 	return pg
+}
+
+// plainLink decodes a download link that a page hands its script in base64,
+// known by the "aHR0c" that "http" turns into. Any other link comes back as
+// it is.
+func plainLink(s string) string {
+	if !strings.HasPrefix(s, "aHR0c") {
+		return s
+	}
+	b, err := base64.StdEncoding.DecodeString(s)
+	if err != nil {
+		return ""
+	}
+	return string(b)
 }
 
 func readForm(tag, inner string) Form {
@@ -219,7 +240,14 @@ func buttonFor(premium bool) string {
 // itself, the script's own digits, goes straight into f.
 func captchaOf(f *Form, pageURL string) *Captcha {
 	if m := widgetPattern.FindStringSubmatch(f.inner); m != nil {
-		return &Captcha{Kind: widgetKinds[m[1]], SiteKey: attrs(m[0])["data-sitekey"], PageURL: pageURL}
+		key := attrs(m[0])["data-sitekey"]
+		kind := widgetKinds[m[1]]
+		// Some pages draw an hCaptcha with reCAPTCHA's class, which its
+		// script answers to as well. Only hCaptcha's keys are UUIDs.
+		if kind == Recaptcha && uuidKey.MatchString(key) {
+			kind = HCaptcha
+		}
+		return &Captcha{Kind: kind, SiteKey: key, PageURL: pageURL}
 	}
 	if m := imagePattern.FindStringSubmatch(f.inner); m != nil {
 		return &Captcha{Kind: Image, PageURL: pageURL, imageURL: html.UnescapeString(m[1])}
@@ -313,8 +341,10 @@ type Account struct {
 	// Expires is when the plan runs out, zero when the page does not say.
 	Expires time.Time
 	// TrafficLeft and TrafficMax are bytes, 0 when the page states neither.
-	// The traffic left can drop below zero.
+	// The traffic left can drop below zero. TrafficKnown is set when the page
+	// stated a remainder, so none left reads apart from no quota at all.
 	TrafficLeft, TrafficMax int64
+	TrafficKnown            bool
 }
 
 var (
@@ -337,6 +367,7 @@ func ReadAccount(body string, now time.Time) Account {
 			a.TrafficLeft = -a.TrafficLeft
 		}
 		a.TrafficMax = max(a.TrafficLeft, 0)
+		a.TrafficKnown = true
 	}
 	return a
 }
@@ -354,4 +385,35 @@ func ParseExpiry(s string) time.Time {
 		}
 	}
 	return time.Time{}
+}
+
+// scriptPost is what a page's script posts to an address of the site's own:
+// the fields it writes out and the one it fills from the captcha.
+type scriptPost struct {
+	fields url.Values
+	answer string
+}
+
+var scriptField = regexp.MustCompile(`(?:^|,)\s*["']?([\w-]+)["']?\s*:\s*(?:"([^"]*)"|'([^']*)'|([^,]*))`)
+
+// readScriptPost reads the $.post call of body to path, nil when there is
+// none. A field whose value the script works out rather than writes out is
+// the one the answer goes in.
+func readScriptPost(body, path string) *scriptPost {
+	call := regexp.MustCompile(`\$\.post\(\s*["']` + regexp.QuoteMeta(path) + `["']\s*,\s*\{([^{}]*)\}`).FindStringSubmatch(body)
+	if call == nil {
+		return nil
+	}
+	sp := &scriptPost{fields: url.Values{}}
+	for _, m := range scriptField.FindAllStringSubmatch(call[1], -1) {
+		if m[4] != "" {
+			sp.answer = m[1]
+		} else {
+			sp.fields.Set(m[1], m[2]+m[3])
+		}
+	}
+	if sp.answer == "" {
+		return nil
+	}
+	return sp
 }

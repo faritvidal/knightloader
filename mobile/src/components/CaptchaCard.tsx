@@ -17,6 +17,7 @@ import type {
   CaptchaAbortScope,
   CaptchaChallenge,
   CaptchaImagePayload,
+  CaptchaPasswordPayload,
   CaptchaUnsupportedPayload,
   CaptchaWidgetPayload,
   ServerConnection,
@@ -76,7 +77,17 @@ export function CaptchaCard({
   const vendor = kind === 'widget' ? (challenge.payload as CaptchaWidgetPayload | undefined)?.vendor : undefined;
   const vendorName = vendor ? (VENDOR_NAMES[vendor] ?? vendor) : '';
   const runs = kind === 'widget' && widgetRuns(challenge);
-  const line = challenge.test ? t('captcha.testFor') : challenge.prompt || (runs ? vendorName : '');
+  const password = kind === 'password' ? (challenge.payload as CaptchaPasswordPayload | undefined) : undefined;
+  const typed = kind === 'image' || kind === 'password';
+  const line = challenge.test
+    ? t('captcha.testFor')
+    : password
+      ? password.folder
+        ? t('captcha.passwordFor', { host: challenge.host || '?', folder: password.folder })
+        : t('captcha.passwordForUnnamed', { host: challenge.host || '?' })
+      : kind === 'browser'
+        ? t('captcha.browserFor', { host: challenge.host || '?' })
+        : challenge.prompt || (runs ? vendorName : '');
   const left = secondsLeft(challenge, now);
   // A widget the page cannot run is as far out of reach as an unknown kind.
   const unshown = kind === 'unsupported' || (kind === 'widget' && !runs);
@@ -132,14 +143,21 @@ export function CaptchaCard({
   };
 
   const ready =
-    kind === 'image' ? answer.trim() !== '' : kind === 'click' ? points.length > 0 && natural !== null : false;
+    typed ? answer.trim() !== '' : kind === 'click' ? points.length > 0 && natural !== null : false;
   const submit = () => {
     if (!ready || busy) return;
     void send(kind === 'click' && natural ? clickAnswer(points, natural.w, natural.h) : answer);
   };
 
   // A widget challenge explains itself in its own window.
-  const hint = kind === 'click' ? t('captcha.clickHint') : unshown ? t('captcha.unsupportedHint') : undefined;
+  const hint =
+    kind === 'click'
+      ? t('captcha.clickHint')
+      : kind === 'password'
+        ? t('captcha.passwordHint')
+        : unshown
+          ? t('captcha.unsupportedHint')
+          : undefined;
 
   return (
     <NotchCard title={challenge.host || '?'} hue={hue} info={hint}>
@@ -157,12 +175,33 @@ export function CaptchaCard({
         <>
           <Picture uri={picture} natural={natural} />
           <TextInput
-            style={[styles.field, { backgroundColor: c.surface2, color: c.text, ...corners.control }]}
+            style={[styles.field, { backgroundColor: c.field, boxShadow: c.fieldSink, color: c.text, ...corners.control }]}
             value={answer}
             onChangeText={setAnswer}
             placeholder={t('captcha.answerPlaceholder')}
             placeholderTextColor={c.fieldPlaceholder}
             accessibilityLabel={t('captcha.answerLabel')}
+            autoCapitalize="none"
+            autoCorrect={false}
+            returnKeyType="send"
+            onSubmitEditing={submit}
+          />
+        </>
+      )}
+
+      {kind === 'password' && (
+        <>
+          {password?.wrong && (
+            <Text style={[styles.error, { color: c.statusFailText }]}>{t('captcha.passwordWrong')}</Text>
+          )}
+          <TextInput
+            style={[styles.field, { backgroundColor: c.field, boxShadow: c.fieldSink, color: c.text, ...corners.control }]}
+            value={answer}
+            onChangeText={setAnswer}
+            placeholder={t('captcha.passwordLabel')}
+            placeholderTextColor={c.fieldPlaceholder}
+            accessibilityLabel={t('captcha.passwordLabel')}
+            secureTextEntry
             autoCapitalize="none"
             autoCorrect={false}
             returnKeyType="send"
@@ -192,6 +231,8 @@ export function CaptchaCard({
         <Text style={[styles.body, { color: c.text }]}>{t('captcha.unsupported', { vendor: unshownName || '?' })}</Text>
       )}
 
+      {kind === 'browser' && <Text style={[styles.body, { color: c.text }]}>{t('captcha.browserPhone')}</Text>}
+
       {error !== '' && <Text style={[styles.error, { color: c.statusFailText }]}>{error}</Text>}
 
       {/* The way out first and the one that goes ahead at the end. */}
@@ -204,7 +245,7 @@ export function CaptchaCard({
           disabled={busy}
           onPress={() => void skip('skip-once')}
         />
-        {(kind === 'image' || kind === 'click') && (
+        {(typed || kind === 'click') && (
           <GlimButton
             hue={hue}
             grow

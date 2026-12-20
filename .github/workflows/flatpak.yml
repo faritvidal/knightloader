@@ -47,9 +47,12 @@ jobs:
       - name: Check the metainfo
         run: flatpak-builder-lint appstream flatpak/io.github.junkerderprovinz.knightloader.metainfo.xml
 
+      # The image ships the SDK in its system installation, and updating it there
+      # fails across the overlay layers, so the build installs its own copy per user.
       - name: Build
         run: |
-          flatpak-builder --disable-rofiles-fuse --install-deps-from=flathub --force-clean \
+          flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+          flatpak-builder --user --disable-rofiles-fuse --install-deps-from=flathub --force-clean \
             --state-dir=flatpak/.state --repo=flatpak/.repo \
             flatpak/.build flatpak/io.github.junkerderprovinz.knightloader.yml
 

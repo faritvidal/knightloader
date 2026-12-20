@@ -44,8 +44,8 @@ func NewStore() *Store {
 //     the task and host, and this is the last place that snapshot exists.
 //
 // The Store's state is replaced by current before returning, so one call
-// converges. A known challenge keeps the SolverReport it had, since a Source
-// never fills one.
+// converges. A known challenge keeps the SolverReport it had unless current
+// brings one: JD's never do, and the app reports on those through Report.
 func (s *Store) Sync(current []Challenge) (added, changed, removed []Challenge) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -54,7 +54,7 @@ func (s *Store) Sync(current []Challenge) (added, changed, removed []Challenge) 
 	nextByTask := make(map[string]string, len(current))
 	for _, c := range current {
 		prev, known := s.active[c.ID]
-		if known {
+		if known && c.Solver == nil {
 			c.Solver = prev.Solver
 		}
 		nextActive[c.ID] = c
@@ -87,7 +87,8 @@ func sameChallenge(a, b Challenge) bool {
 	return a.Host == b.Host && a.TaskID == b.TaskID && a.Kind == b.Kind &&
 		a.Prompt == b.Prompt &&
 		expiresAtClose(a.ExpiresAt, b.ExpiresAt) &&
-		reflect.DeepEqual(a.Payload, b.Payload)
+		reflect.DeepEqual(a.Payload, b.Payload) &&
+		reflect.DeepEqual(a.Solver, b.Solver)
 }
 
 // expiresAtClose reports whether two ExpiresAt readings are close enough to

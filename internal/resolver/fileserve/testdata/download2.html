@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Download {{.Name}} - FileServe</title>
+</head>
+<body>
+{{if .SignedIn}}<a href="https://fileserve.com/logout">Logout</a>
+{{end}}<main>
+<div class="fs-container">
+	<form name="F1" method="POST" action="">
+	<input type="hidden" name="op" value="download2">
+	<input type="hidden" name="id" value="{{.ID}}">
+	<input type="hidden" name="rand" value="{{.Rand}}">
+	<input type="hidden" name="referer" value="https://fileserve.com/{{.ID}}">
+	<input type="hidden" name="method_free" value="{{if not .Premium}}Free Download{{end}}">
+	<input type="hidden" name="method_premium" value="{{if .Premium}}1{{end}}">
+	<input type="hidden" name="adblock_detected" value="">
+	<div class="file-header">
+		<div class="filename-title">
+			<div class="filename-text">{{.Name}}</div>
+		</div>
+		<div class="file-meta">
+			<span style="font-weight:bold; color:#000;">{{.Size}}</span> | Uploaded on 2026-11-29
+		</div>
+	</div>
+	<div class="stats-bar">
+		<div>Download time as a free user: <span class="stats-bold">32 minutes</span></div>
+	</div>
+{{if .Password}}	<b>Password:</b> <input type="password" name="password" class="form-control">
+{{end}}{{if .Countdown}}	<div id="countdown" class="countdown-wrapper" style="display:none;">
+		<div class="circle-spinner"></div>
+		<div class="countdown-text"> Wait <span id="seconds">{{.Countdown}}</span> <span id="time-unit">seconds</span> </div>
+	</div>
+{{end}}{{if eq .Captcha "cf-turnstile" "g-recaptcha" "h-captcha"}}	<div class="d-inline-block captcha-wrapper-relative">
+		<div class="captcha-click-trap"></div>
+		<div class="{{.Captcha}}" data-sitekey="{{.SiteKey}}"></div>
+	</div>
+{{end}}	<button type="submit" id="downloadbtn" class="btn-dl-big btn-slow"> Start Slowest Download </button>
+	</form>
+</div>
+</main>
+</body>
+</html>

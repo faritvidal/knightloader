@@ -3,6 +3,7 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { dismissedNoticeCount, setNoticeDismissed } from '@glimstone/core';
 
 import type { Settings } from '../../lib/api';
 import { applyAccent, followsSystemAccent, setFollowsSystemAccent, setSystemAccent } from '../../lib/appearance';
@@ -34,17 +35,24 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function renderLook() {
-  const cfg = { shape: 'soft', accent: '#1D99F3', rainbow: false } as Settings;
+function renderLook(look: Partial<Settings> = {}, section: 'general' | 'appearance' = 'appearance') {
+  const cfg = { shape: 'soft', accent: '#1D99F3', rainbow: false, light: 'edge', glyphs: 'filled', layout: 'cards', ...look } as Settings;
   const patch = vi.fn();
-  const draft = { cfg, saved: cfg, patch, patchNow: vi.fn(async () => {}) } as unknown as SettingsDraft;
+  const draft = {
+    cfg,
+    saved: cfg,
+    patch,
+    patchNow: vi.fn(async () => {}),
+    fieldError: () => undefined,
+    showRefusalsAt: () => {},
+  } as unknown as SettingsDraft;
   act(() =>
     root.render(
       <I18nProvider>
         <ToastProvider>
           <MemoryRouter>
             <SettingsProvider draft={draft} features={{ features: { modules: [], pages: [] }, toggle: vi.fn() }}>
-              <Look section="appearance" />
+              <Look section={section} />
             </SettingsProvider>
           </MemoryRouter>
         </ToastProvider>
@@ -56,6 +64,8 @@ function renderLook() {
 
 const button = (name: string) => host.querySelector<HTMLButtonElement>(`button[aria-label="${name}"]`);
 const accent = () => document.documentElement.style.getPropertyValue('--accent');
+const accentCircle = (name: string) =>
+  host.querySelector<HTMLButtonElement>(`[aria-label="Accent colour"] button[aria-label="${name}"]`);
 
 it('offers the wand only where the device has a colour', () => {
   renderLook();
@@ -70,7 +80,7 @@ it('wears the device colour here without touching the instance accent', () => {
   act(() => button('System colour')!.click());
   expect(followsSystemAccent()).toBe(true);
   expect(accent()).toBe('#E0383E');
-  expect(button('System colour')!.getAttribute('aria-pressed')).toBe('true');
+  expect(button('System colour')!.getAttribute('aria-checked')).toBe('true');
   expect(patch).not.toHaveBeenCalledWith(expect.objectContaining({ accent: expect.anything() }));
 });
 
@@ -78,11 +88,62 @@ it('goes back to an instance accent when a circle is chosen after the wand', () 
   setSystemAccent('#E0383E');
   const patch = renderLook();
   act(() => button('System colour')!.click());
-  act(() => button('Blue')!.click());
+  act(() => accentCircle('Blue')!.click());
   expect(followsSystemAccent()).toBe(false);
   expect(patch).toHaveBeenCalledWith({ accent: '#1D99F3' });
   act(() => applyAccent('#1D99F3'));
   expect(accent()).toBe('#1D99F3');
+});
+
+it('offers the presets as fixed colours and Sunflower as the way back', () => {
+  const patch = renderLook({ accent: '#123456' });
+  expect(button('Own colour #123456')!.getAttribute('aria-pressed')).toBe('true');
+  expect(host.querySelector('[aria-label="Accent colour"] [aria-checked="true"]')).toBeNull();
+  act(() => accentCircle('Sunflower')!.click());
+  expect(patch).toHaveBeenCalledWith({ accent: '#FCC419' });
+  expect(host.querySelectorAll('button[aria-label="Default"]')).toHaveLength(0);
+});
+
+const tone = (name: string) => host.querySelector<HTMLButtonElement>(`[aria-label="Ground tone"] button[aria-label="${name}"]`)!;
+
+it('wears the ground tone and its strength the instance holds, and remembers them for the next load', () => {
+  renderLook({ tone: '#3DDBD9', toneStrength: 'strong' });
+  const root = document.documentElement;
+  expect(root.style.getPropertyValue('--tone')).toBe('#3DDBD9');
+  expect(root.getAttribute('data-tone')).toBe('strong');
+  expect(tone('Teal').getAttribute('aria-checked')).toBe('true');
+  expect(chosen('Strength', 'Strong')).toBe(true);
+  expect(JSON.parse(localStorage.getItem('kl-appearance')!)).toMatchObject({ tone: '#3DDBD9', toneStrength: 'strong' });
+});
+
+it('lets the stone follow the accent at a soft lean until told otherwise', () => {
+  renderLook({ tone: '', toneStrength: 'soft' });
+  expect(document.documentElement.style.getPropertyValue('--tone')).toBe('');
+  expect(document.documentElement.getAttribute('data-tone')).toBe('soft');
+  expect(tone('Like the accent').getAttribute('aria-checked')).toBe('true');
+});
+
+it('saves the ground tone and its strength with the instance', () => {
+  const patch = renderLook({ tone: '#3DDBD9', toneStrength: 'soft' });
+  act(() => tone('Blue').click());
+  expect(patch).toHaveBeenCalledWith({ tone: '#1D99F3' });
+  act(() => tone('Like the accent').click());
+  expect(patch).toHaveBeenCalledWith({ tone: '' });
+  act(() => choice('Strength', 'Neutral').click());
+  expect(patch).toHaveBeenCalledWith({ toneStrength: 'neutral' });
+});
+
+it('puts the ground tone\'s strength under OLED and its colours under the accent', () => {
+  renderLook();
+  const first = host.querySelector('[data-new="display-card"]')!;
+  const strength = first.querySelector('[aria-label="Strength"]');
+  const oled = first.querySelector('[data-new="oled"]');
+  expect(strength).not.toBeNull();
+  expect(oled!.compareDocumentPosition(strength!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  const colours = host.querySelector('[aria-label="Accent colour"]')!;
+  const ground = host.querySelector('[aria-label="Ground tone"]')!;
+  expect(first.contains(ground)).toBe(false);
+  expect(colours.compareDocumentPosition(ground) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 });
 
 it('keeps OLED in this browser and out of the instance settings', () => {
@@ -126,4 +187,82 @@ it('refuses OLED while Light is chosen and keeps it switchable under System', ()
   expect(oled().hasAttribute('aria-disabled')).toBe(false);
   act(() => oled().click());
   expect(oled().getAttribute('aria-checked')).toBe('true');
+});
+
+const choice = (picker: string, name: string) =>
+  [...host.querySelectorAll<HTMLElement>(`[aria-label="${picker}"] [role="tab"]`)].find((tab) => tab.textContent?.trim() === name)!;
+const chosen = (picker: string, name: string) =>
+  (choice(picker, name).getAttribute('aria-selected') ?? choice(picker, name).getAttribute('aria-checked')) === 'true';
+
+it('wears the lighting, the icons and the layout the instance holds', () => {
+  localStorage.setItem('kl-appearance', JSON.stringify({ light: 'off', glyphs: 'filled', layout: 'cards' }));
+  renderLook({ light: 'glow', glyphs: 'line', layout: 'flat' });
+  expect(chosen('Lighting', 'Glow')).toBe(true);
+  expect(chosen('Icons', 'Line')).toBe(true);
+  expect(chosen('Layout', 'Without cards')).toBe(true);
+  const root = document.documentElement;
+  expect([root.getAttribute('data-light'), root.getAttribute('data-glyphs'), root.getAttribute('data-layout')]).toEqual([
+    'glow',
+    'line',
+    'flat',
+  ]);
+});
+
+it('saves the lighting, the icons and the layout with the instance', () => {
+  const patch = renderLook();
+  act(() => choice('Lighting', 'Glow').click());
+  expect(patch).toHaveBeenCalledWith({ light: 'glow' });
+  act(() => choice('Icons', 'Line').click());
+  expect(patch).toHaveBeenCalledWith({ glyphs: 'line' });
+  act(() => choice('Layout', 'Without cards').click());
+  expect(patch).toHaveBeenCalledWith({ layout: 'flat' });
+});
+
+const lineSwatch = (name: string) => host.querySelector<HTMLButtonElement>(`button.glim-color-choice-swatch[aria-label^="${name}, "]`);
+const lineRow = (name: string) => lineSwatch(name)!.closest<HTMLElement>('[data-glim="ColorChoice"]')!;
+
+it('draws each speed line as one swatch on its default, with no way back while it is the default', () => {
+  renderLook({ accent: '#1D99F3', downloadLine: '', seedingLine: '' });
+  expect(lineSwatch('Download graph')!.getAttribute('aria-label')).toBe('Download graph, #1d99f3');
+  expect(lineSwatch('Upload graph')).not.toBeNull();
+  expect(lineRow('Download graph').textContent).not.toContain('Reset colour');
+});
+
+it('offers Reset colour beside a line drawn in a colour of its own, which stores the default again', () => {
+  const patch = renderLook({ accent: '#1D99F3', downloadLine: '#E0383E' });
+  expect(lineSwatch('Download graph')!.getAttribute('aria-label')).toBe('Download graph, #e0383e');
+  const reset = [...lineRow('Download graph').querySelectorAll('button')].find((b) => b.textContent?.includes('Reset colour'))!;
+  act(() => reset.click());
+  expect(patch).toHaveBeenCalledWith({ downloadLine: '' });
+});
+
+it('offers the language as GlimStone\'s picker, each language beside its flag', () => {
+  renderLook();
+  const picker = host.querySelector('[data-glim="LanguagePicker"]')!;
+  expect(picker.textContent).toContain('English');
+  expect(picker.querySelector('.glim-flag[data-flag="gb"]')).not.toBeNull();
+});
+
+it('names the country dates follow, the browser\'s until one is picked', () => {
+  renderLook();
+  expect(host.querySelector('[data-glim="RegionPicker"]')!.textContent).toContain('Automatic (United States)');
+  act(() => root.unmount());
+
+  localStorage.setItem('kl-region', 'DE');
+  root = createRoot(host);
+  renderLook();
+  expect(host.querySelector('[data-glim="RegionPicker"]')!.textContent).toContain('Germany');
+});
+
+const showHidden = () =>
+  [...host.querySelectorAll('button')].find((b) => b.textContent === 'Show hidden notices again');
+
+it('offers to show hidden notices again while one is hidden, and brings them back', () => {
+  renderLook({}, 'general');
+  expect(showHidden()).toBeUndefined();
+
+  act(() => setNoticeDismissed('pairing-no-password', true));
+  act(() => showHidden()!.click());
+  expect(dismissedNoticeCount()).toBe(0);
+  expect(showHidden()).toBeUndefined();
 });

@@ -3,8 +3,9 @@ import { useNavigate } from 'react-router-dom';
 import { fetchTorrentOverview, type Settings, type TorrentOverview } from '../lib/api';
 import { fmtBytes, fmtRate, fmtUptime } from '../lib/format';
 import { useT } from '../lib/i18n';
+import { IconEye } from '../lib/icons';
 import { SeedGauge, SeedRing } from './pictures/SeedRing';
-import { Card, SectionTitle } from './ui';
+import { Card, EmptyState, IconBadge, SectionTitle } from './ui';
 
 // The seeding figures move every few seconds, and the engine reads a torrent
 // about that often, so a faster poll would only redraw the same numbers.
@@ -18,8 +19,8 @@ function Figure({ label, value, sub }: { label: string; value: string; sub?: str
   return (
     <div className="min-w-0">
       <div className="glim-eyebrow truncate">{label}</div>
-      <div className="glim-num mt-1 truncate text-title font-semibold text-carbon-text">{value}</div>
-      {sub && <div className="glim-num truncate text-xs text-carbon-textMuted">{sub}</div>}
+      <div className="glim-num mt-1 truncate text-title font-semibold text-stone-text">{value}</div>
+      {sub && <div className="glim-num truncate text-xs text-stone-textMuted">{sub}</div>}
     </div>
   );
 }
@@ -30,7 +31,8 @@ function Figure({ label, value, sub }: { label: string; value: string; sub?: str
  * all, the ratio of the two and the three torrents sending most. While the
  * network interface torrents are tied to is missing, it says so first. Like the
  * other cards it is left out while it has nothing to show, and while the
- * torrent module is off. A click on it opens the torrents under Downloads.
+ * torrent module is off. The badge on its heading opens the torrents under
+ * Downloads.
  */
 export function TorrentCard({ settings, hue }: { settings: Settings | null; hue?: number }) {
   const { t } = useT();
@@ -62,18 +64,25 @@ export function TorrentCard({ settings, hue }: { settings: Settings | null; hue?
 
   return (
     <Card hue={hue} className="flex flex-col gap-3">
-      <SectionTitle hint={t('overview.torrents.hint')}>{t('overview.torrents.title')}</SectionTitle>
+      <SectionTitle
+        hint={t('overview.torrents.hint')}
+        right={
+          <IconBadge
+            icon={<IconEye />}
+            title={t('overview.torrents.open')}
+            onClick={() => navigate('/downloads?card=torrents')}
+          />
+        }
+      >
+        {t('overview.torrents.title')}
+      </SectionTitle>
       {data.interfaceDown && data.interface && (
         <p className="text-sm text-statusWarn">{t('overview.torrents.interfaceDown', { name: data.interface })}</p>
       )}
       {data.vpnDown && <p className="text-sm text-statusWarn">{t('overview.torrents.vpnDown')}</p>}
-      <button
-        type="button"
-        onClick={() => navigate('/downloads?card=torrents')}
-        aria-label={t('overview.torrents.open')}
-        className="grid grid-cols-1 gap-5 rounded-[var(--radius-control)] bg-carbon-surface2 p-4 text-start
-          transition-colors hover:bg-hover lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]"
-      >
+      {/* Plain content rather than one big button, whose name would hide every
+          figure from a screen reader; the badge on the heading opens the list. */}
+      <div className="grid grid-cols-1 gap-5 rounded-[var(--radius-control)] bg-stone-surface2 p-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
           <Figure label={t('status.leeching')} value={String(data.leeching)} />
           <Figure label={t('status.seeding')} value={String(data.seeding)} />
@@ -97,17 +106,19 @@ export function TorrentCard({ settings, hue }: { settings: Settings | null; hue?
         <div className="min-w-0">
           <div className="glim-eyebrow">{t('overview.torrents.top')}</div>
           {top.length === 0 ? (
-            <p className="mt-2 text-sm text-carbon-textMuted">{t('overview.torrents.noneUploading')}</p>
+            <div className="mt-2">
+              <EmptyState art="seed" nested title={t('overview.torrents.noneUploading')} />
+            </div>
           ) : (
             <ol className="mt-2 flex flex-col gap-2">
               {top.map((x) => (
                 <li key={x.id} className="flex min-w-0 items-center gap-2.5">
                   <SeedRing ratio={x.ratio} target={target} label={t('columns.ratio')} size={22} />
                   <div className="min-w-0">
-                    <div dir="ltr" className="truncate text-start text-sm text-carbon-text">
+                    <div dir="ltr" className="truncate text-start text-sm text-stone-text">
                       {x.name}
                     </div>
-                    <div className="glim-num truncate text-xs text-carbon-textMuted">
+                    <div className="glim-num truncate text-xs text-stone-textMuted">
                       {[
                         fmtRate(x.uploadSpeed),
                         `${t('columns.ratio')} ${fmtRatio(x.ratio)}`,
@@ -122,7 +133,7 @@ export function TorrentCard({ settings, hue }: { settings: Settings | null; hue?
             </ol>
           )}
         </div>
-      </button>
+      </div>
     </Card>
   );
 }

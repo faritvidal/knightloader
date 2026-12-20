@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<title>Sample clip - Example Tube</title>
+	<meta property="og:title" content="Sample clip"/>
+	<link href="{{site}}/videos/42/sample-clip/" rel="canonical"/>
+	<style>.player{width:100%} a, b {color: red}</style>
+</head>
+<body>
+	<h1>Sample clip</h1>
+	<div class="player">
+		<div id="kt_player"></div>
+		<script type="text/javascript" src="{{site}}/player/kt_player.js?v=1.0.10"></script>
+		<script type="text/javascript">
+			var t57b21d78f2 = {
+				video_id: '42',
+				video_title: 'Sample clip',
+				license_code: '$708561623376686',
+				event_reporting2: '{{site}}/get_file/1/3df2b3916b36fbd9d44fcda629e1cd80/0/42/42.mp4/?v-acctoken=a',
+				rnd: '1797373153',
+				video_url: 'function/0/{{site}}/get_file/1/8ca9144ebbaa3228f2465e54deeeaf97/0/42/42_480p.mp4/',
+				postfix: '_480p.mp4',
+				video_url_text: '480p',
+				video_alt_url: '{{site}}/get_file/1/73673bb9751a0a0a3db24910c53c7b2a/0/42/42_720p.mp4/?v-acctoken=b',
+				video_alt_url_text: '720p',
+				video_alt_url_hd: '1',
+				video_alt_url2: '{{site}}/get_file/1/b4d0ee99b75759a6d7774c36ab1408ca/0/42/42_1080p.mp4/?v-acctoken=c',
+				video_alt_url2_text: '1080p',
+				video_alt_url2_fhd: '1',
+				timeline_screens_url: '{{site}}/contents/videos_screenshots/0/42/timelines/{time}.jpg',
+				preview_url: '{{site}}/contents/videos_screenshots/0/42/preview.jpg',
+				on_ready: function() { var x = {a: 1}; return x; },
+				adv_pre_vast: '/vast/?keywords=' + current_keyword,
+				embed: '1'
+			};
+			window['player_obj'] = kt_player('kt_player', '{{site}}/player/kt_player.swf?v=1.0.10', '100%', '100%', t57b21d78f2);
+		</script>
+	</div>
+</body>
+</html>

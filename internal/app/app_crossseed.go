@@ -46,15 +46,22 @@ type crossSeedState struct {
 	xsRunner *crossseed.Runner
 }
 
-// startCrossSeed opens the answers and the log and starts the search, once
-// the task list is loaded.
-func (a *App) startCrossSeed(c settings.CrossSeed) {
+// openCrossSeed opens the answers and the log and takes the settings up. It
+// runs before the boot's first sweep, so a torrent that ages out of the list
+// there is forgotten as one removed later is.
+func (a *App) openCrossSeed(c settings.CrossSeed) {
 	a.xsSites = map[string]*crossseed.Gazelle{}
 	for _, site := range []crossseed.Site{crossseed.RED, crossseed.OPS} {
 		a.xsSites[site.Name] = crossseed.NewGazelle(site, "")
 	}
 	a.xsAsked = crossseed.OpenHistory(filepath.Join(a.DataDir, crossSeedAskedFile))
 	a.xsLog = crossseed.OpenLog(filepath.Join(a.DataDir, crossSeedLogFile))
+	a.applyCrossSeed(c, true)
+}
+
+// startCrossSeed starts the search once the task list is loaded and trimmed,
+// and looks over the finished torrents.
+func (a *App) startCrossSeed(c settings.CrossSeed) {
 	a.xsRunner = crossseed.Start(crossseed.Options{
 		Config:  a.crossSeedConfig,
 		History: a.xsAsked,
@@ -62,7 +69,9 @@ func (a *App) startCrossSeed(c settings.CrossSeed) {
 		Inject:  a.injectCrossSeed,
 		Sources: a.finishedSources,
 	})
-	a.applyCrossSeed(c, true)
+	if c.Enabled {
+		a.offerFinishedTorrents()
+	}
 }
 
 func (a *App) stopCrossSeed() {
@@ -95,7 +104,7 @@ func accountOn(c settings.CrossSeed, site string) settings.GazelleSite {
 // asked again once its settings change, and the finished torrents are looked
 // over at boot, when cross-seeding comes on and when a tracker changes.
 func (a *App) applyCrossSeed(c settings.CrossSeed, boot bool) {
-	if a.xsRunner == nil {
+	if a.xsAsked == nil {
 		return
 	}
 	var conf crossseed.Config
@@ -138,7 +147,7 @@ func (a *App) applyCrossSeed(c settings.CrossSeed, boot bool) {
 		a.xsAsked.ForgetErrors(crossseed.DaemonKey)
 	}
 	changed := was.RED != c.RED || was.OPS != c.OPS || !slices.Equal(was.Indexers, c.Indexers) || was.Daemon != c.Daemon
-	if c.Enabled && (boot || !was.Enabled || changed) {
+	if a.xsRunner != nil && c.Enabled && (boot || !was.Enabled || changed) {
 		a.offerFinishedTorrents()
 	}
 }

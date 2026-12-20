@@ -155,21 +155,22 @@ const OLDER_PREFIX = new Set(['older', 'aelter', 'älter']);
 const NEWER_PREFIX = new Set(['newer', 'neuer']);
 const SIZE_PREFIX = new Set(['size', 'groesse', 'größe']);
 
-// Decimal, as the rows print sizes, so ">500mb" agrees with a row showing 500 MB.
+// Steps of 1024, as the rows print sizes, so ">500mb" agrees with a row
+// showing 500 MB. The binary spellings name the same units.
 const SIZE_UNITS: Record<string, number> = {
   '': 1,
   b: 1,
-  k: 1e3,
-  kb: 1e3,
+  k: 1024,
+  kb: 1024,
   kib: 1024,
-  m: 1e6,
-  mb: 1e6,
+  m: 1024 ** 2,
+  mb: 1024 ** 2,
   mib: 1024 ** 2,
-  g: 1e9,
-  gb: 1e9,
+  g: 1024 ** 3,
+  gb: 1024 ** 3,
   gib: 1024 ** 3,
-  t: 1e12,
-  tb: 1e12,
+  t: 1024 ** 4,
+  tb: 1024 ** 4,
   tib: 1024 ** 4,
 };
 

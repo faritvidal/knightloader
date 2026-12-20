@@ -19,7 +19,7 @@ import (
 
 func registerLinks(reg *Registry, a *app.App) {
 	reg.Add(http.MethodPost, "/api/links",
-		"stage links in the collector; optional per-batch destination, category, priority, unpacking switch, comment, the two passwords, whether they overwrite a matching Packagizer rule, which entrance they arrived by, the page they came from, and for a single link the browser's Cookie, Referer and User-Agent, kept in memory for that download only, and whether that link is a file the browser was downloading, with its name; for yt-dlp links a format (video, audio or a resolution) or a choice of rows and qualities that stands in for the host's preset; start to confirm and start the batch whatever auto-confirm says; returns the tasks created, or with report {tasks, listed}, listed being the rows already in the list that links were folded into",
+		"stage links in the collector; optional per-batch destination, category, priority, unpacking switch, comment, the two passwords, whether they overwrite a matching Packagizer rule, which entrance they arrived by, the page they came from, and for a single link the browser's Cookie, Referer and User-Agent, kept in memory for that download only, and whether that link is a file the browser was downloading, with its name; for yt-dlp links a format (video, audio or a resolution) or a choice of rows and qualities that stands in for the host's preset; start to confirm and start the batch whatever auto-confirm says; returns the tasks created, or with report {tasks, listed, opening}, listed being the rows already in the list that links were folded into and opening the Filecrypt and Keeplinks pages opened in the background, whose links arrive later",
 		func(w http.ResponseWriter, r *http.Request) {
 			var body struct {
 				Links   string `json:"links"` // newline-separated, like JD's paste box
@@ -67,9 +67,10 @@ func registerLinks(reg *Registry, a *app.App) {
 				// Resolver pins the links to one backend, as POST
 				// /api/tasks/options does (see app.LinkBatchOptions.Resolver).
 				Resolver string `json:"resolver"`
-				// Report answers with the rows a link was folded into as
-				// well, so a client can say the link is already there
-				// rather than that nothing was added.
+				// Report answers with the rows a link was folded into and
+				// the protector pages being opened as well, so a client can
+				// say the link is already there or on its way rather than
+				// that nothing was added.
 				Report bool `json:"report"`
 			}
 			if !decodeJSON(w, r, &body) {
@@ -154,9 +155,10 @@ func registerLinks(reg *Registry, a *app.App) {
 				writeJSON(w, created)
 				return
 			}
-			writeJSON(w, map[string][]*core.Task{
-				"tasks":  created,
-				"listed": shownTasks(r, append([]*core.Task{}, batch.Listed...)),
+			writeJSON(w, map[string]any{
+				"tasks":   created,
+				"listed":  shownTasks(r, append([]*core.Task{}, batch.Listed...)),
+				"opening": append([]string{}, batch.Opening...),
 			})
 		})
 
@@ -184,11 +186,7 @@ func registerLinks(reg *Registry, a *app.App) {
 	// A browser sees held links on the task stream; this is for other clients.
 	reg.Add(http.MethodGet, "/api/collector/filtered", "links the link filter rejected, with the rule and the reason",
 		func(w http.ResponseWriter, r *http.Request) {
-			held := a.FilteredLinks()
-			if held == nil {
-				held = []*core.Task{}
-			}
-			writeJSON(w, held)
+			writeJSON(w, shownTasks(r, append([]*core.Task{}, a.FilteredLinks()...)))
 		})
 
 	// One request for the whole set, so the restored links enter the queue
@@ -202,11 +200,7 @@ func registerLinks(reg *Registry, a *app.App) {
 			if !decodeJSON(w, r, &body) {
 				return
 			}
-			restored := a.RestoreFiltered(body.IDs)
-			if restored == nil {
-				restored = []*core.Task{}
-			}
-			writeJSON(w, restored)
+			writeJSON(w, shownTasks(r, append([]*core.Task{}, a.RestoreFiltered(body.IDs)...)))
 		})
 
 	// The interface sends the ids in the query because not every proxy passes

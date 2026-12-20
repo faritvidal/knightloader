@@ -80,7 +80,7 @@ func Start(t testing.TB) *Server {
 	if err := s.dev.Up(); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(s.dev.Close)
+	t.Cleanup(s.Close)
 	got, _ := s.dev.IpcGet()
 	for _, line := range strings.Split(got, "\n") {
 		if v, ok := strings.CutPrefix(line, "listen_port="); ok {
@@ -119,8 +119,8 @@ func Start(t testing.TB) *Server {
 
 // Config is the client's configuration, as a provider hands it out.
 func (s *Server) Config() string {
-	return fmt.Sprintf("[Interface]\nPrivateKey = %s\nAddress = %s/32\n\n[Peer]\nPublicKey = %s\nAllowedIPs = 0.0.0.0/0\nEndpoint = 127.0.0.1:%d\n",
-		s.ClientKey, ClientAddr, s.Key.PublicKey(), s.Port)
+	return fmt.Sprintf("[Interface]\nPrivateKey = %s\nAddress = %s/32\nDNS = %s\n\n[Peer]\nPublicKey = %s\nAllowedIPs = 0.0.0.0/0\nEndpoint = 127.0.0.1:%d\n",
+		s.ClientKey, ClientAddr, ServerAddr, s.Key.PublicKey(), s.Port)
 }
 
 // SetMappedPort sets the external port the gateway grants every mapping,
@@ -153,8 +153,13 @@ func (s *Server) Forwards() []string {
 	return append([]string(nil), s.fwds...)
 }
 
-// Close stops the server, as a provider's server that goes away.
-func (s *Server) Close() { s.dev.Close() }
+// Close stops the server, as a provider's server that goes away. Down stops
+// the peers first, since Close shuts the tun while a peer may still be
+// writing a reply into it.
+func (s *Server) Close() {
+	s.dev.Down()
+	s.dev.Close()
+}
 
 func echo(ln net.Listener) {
 	for {

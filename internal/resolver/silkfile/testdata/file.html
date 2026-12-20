@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>
+            Download {{.Name}}
+    </title>
+</head>
+<body>
+<nav class="navbar navbar-inverse navbar-fixed-top sf-account-shell">
+        <div id="navbar" class="navbar-collapse navbar-right collapse">
+            <ul class="nav navbar-nav">
+                            <li><a href="https://silkfile.com/make_money.html">Make Money </a></li>
+{{if .SignedIn}}                            <li><a href="https://silkfile.com/?op=my_account">My Account</a></li>
+                            <li><a class="logout" href="https://silkfile.com/logout">Logout</a></li>
+{{else}}                            <li>
+                                <a href="https://silkfile.com/login.html">
+                                    Login
+                                </a>
+                            </li>
+                            <li>
+                                <a class="logout" href="https://silkfile.com/register.html">
+                                    Sign Up
+                                </a>
+                            </li>
+{{end}}            </ul>
+        </div>
+</nav>
+<div id="container">
+<div id="sf-free-download-choice">
+    <form method="POST" action="">
+        <input type="hidden" name="op" value="download1">
+        <input type="hidden" name="usr_login" value="">
+        <input type="hidden" name="id" value="{{.ID}}">
+        <input type="hidden" name="fname" value="{{.Name}}">
+        <input type="hidden" name="referer" value="">
+        <button type="submit" id="method_free" name="method_free" value="1" class="sf-free-download-button">
+            Free Download
+        </button>
+    </form>
+</div>
+<div id="sf-payments-page" class="sf-pm-download-page">
+        <h1>Prefer faster downloads?</h1>
+</div>
+</div>
+</body>
+</html>

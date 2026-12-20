@@ -2,6 +2,8 @@ import { useMemo, useState, type ReactNode, type SVGProps } from 'react';
 import { type QueueMove, type Task, queueMove, setPackage } from '../lib/api';
 import { useT } from '../lib/i18n';
 import { useToast } from '../lib/toast';
+import { message } from '../lib/intake';
+import { taskRefusal } from '../lib/taskRefusal';
 import { Button, Modal } from './ui';
 import { SuggestField } from './SuggestField';
 import type { MenuGroup, MenuItem } from './ContextMenu';
@@ -97,7 +99,7 @@ export function usePackageMenu({
     try {
       await queueMove({ package: packages[0] }, where, base);
     } catch (e) {
-      toast(e instanceof Error ? e.message : String(e), 'fail');
+      toast(taskRefusal(e, t) ?? t('list.failed', { error: message(e) }), 'fail');
     }
   }
 
@@ -182,7 +184,7 @@ export function PackageMoveDialog({
       footer={
         <>
           {/* The forward button ends the row, so the count goes first. */}
-          <span className="glim-num text-xs text-carbon-textMuted">
+          <span className="glim-num text-xs text-stone-textMuted">
             {count} {t('select.count')}
           </span>
           <span className="flex-1" />

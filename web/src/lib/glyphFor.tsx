@@ -1,6 +1,6 @@
-// glyphFor gives GlimStone's own components (the fortress on the Pairing page)
-// KnightLoader's drawing for each label key they name, so a verb wears the same
-// shape there as on KnightLoader's own buttons.
+// glyphFor gives GlimStone's own components (the fortress on the Pairing page,
+// the backup card) KnightLoader's drawing for each label key they name, so a
+// verb wears the same shape there as on KnightLoader's own buttons.
 import type { ReactNode } from 'react';
 import {
   IconCheck,
@@ -10,9 +10,11 @@ import {
   IconEye,
   IconInfo,
   IconKey,
+  IconKeyRevoke,
   IconLink,
   IconPhone,
   IconRefresh,
+  IconSave,
   IconServer,
   IconTrash,
   IconUnlink,
@@ -33,6 +35,8 @@ const GLYPHS: Record<string, () => ReactNode> = {
   info: () => <IconInfo />,
   deviceServer: () => <IconServer />,
   devicePhone: () => <IconPhone />,
+  'settings.backupCard.set': () => <IconSave />,
+  'settings.backupCard.remove': () => <IconKeyRevoke />,
 };
 
 export function glyphFor(labelKey: string): ReactNode | undefined {

@@ -163,6 +163,15 @@ func (g *fortressGroup) taken() bool {
 	}
 }
 
+// admit lets the pairing move along once the members took this instance.
+func (g *fortressGroup) admit() {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if !g.taken() {
+		close(g.admitted)
+	}
+}
+
 func (g *fortressGroup) formerGroup() *formerGroup {
 	g.mu.Lock()
 	defer g.mu.Unlock()
@@ -247,6 +256,23 @@ func endFormerGroup(a *app.App, behind int) {
 	log.Printf("fortress: every member of the old group is in the fortress, the old phrase is gone")
 }
 
+// leaveFortressWhenTakenOut forgets the fortress once another member took
+// this instance out of it, and keeps that it did. Close waits for it, since
+// both write the accounts file.
+func leaveFortressWhenTakenOut(a *app.App) func() {
+	return func() {
+		log.Printf("fortress: another member took this instance out of the fortress")
+		a.Go(func() {
+			if err := regroup(a, func() error { return forgetFortress(a) }); err != nil {
+				log.Printf("fortress: forget the fortress: %v", err)
+			}
+			if err := a.Accounts.Set(federation.FortressRemovedHereAccount, "1"); err != nil {
+				log.Printf("fortress: keep that another member took this instance out: %v", err)
+			}
+		})
+	}
+}
+
 // openFortress opens the fortress of secret with the pairing in it, and the
 // group on the old phrase beside it while this instance still has one.
 func openFortress(a *app.App, secret []byte) (federation.GroupView, error) {
@@ -271,23 +297,14 @@ func openFortress(a *app.App, secret []byte) (federation.GroupView, error) {
 		Keeper:              fortressKeeper{a},
 		Pairing:             &kitfortress.Pairing{Group: pairing, Serve: memberHandler(a, serve)},
 		Status:              fortress.Source{Events: a.FortressLog, Read: a.FortressSnapshot},
+		Actions:             []kitfortress.Action{fortressToolsAction(a)},
 		Uses:                fortressUses,
 		UI:                  fortressUI(a, serve),
 		Export:              a.FortressExport,
 		Import:              a.FortressImport,
 		MaxAnswerBytes:      maxAnswer,
 		MaxRelayAnswerBytes: maxRelayAnswer,
-		OnRemoved: func() {
-			log.Printf("fortress: another member took this instance out of the fortress")
-			go func() {
-				if err := regroup(a, func() error { return forgetFortress(a) }); err != nil {
-					log.Printf("fortress: forget the fortress: %v", err)
-				}
-				if err := a.Accounts.Set(federation.FortressRemovedHereAccount, "1"); err != nil {
-					log.Printf("fortress: keep that another member took this instance out: %v", err)
-				}
-			}()
-		},
+		OnRemoved:           leaveFortressWhenTakenOut(a),
 	}
 	var l *lan.Service
 	if fortressLAN {
@@ -479,7 +496,12 @@ func joinFortress(a *app.App, secret []byte) error {
 	}
 	defer joining.Delete(a)
 	if fortressSecret(a) != nil {
-		return followPhrase(a, secret)
+		// The members took this instance before the phrase changed.
+		err := followPhrase(a, secret)
+		if g := fortressOf(a); err == nil && g != nil {
+			g.admit()
+		}
+		return err
 	}
 	removedHere, err := a.Accounts.Get(federation.FortressRemovedHereAccount)
 	if err != nil {
@@ -496,7 +518,7 @@ func joinFortress(a *app.App, secret []byte) error {
 	}
 	if !turnedAway(a) {
 		if g := fortressOf(a); g != nil {
-			close(g.admitted)
+			g.admit()
 		}
 		return nil
 	}
@@ -567,6 +589,22 @@ func forgetFortress(a *app.App) error {
 		}
 	}
 	return nil
+}
+
+// endFortressPairing starts the pairing in the fortress over with nobody
+// approved, and closes the group on the old phrase beside it, so every phone,
+// browser and instance paired here is approved again before it acts. The
+// fortress and this instance's place in it stay.
+func endFortressPairing(a *app.App) error {
+	return regroup(a, func() error {
+		for _, account := range []string{federation.FortressPairingAccount, federation.GroupAccount, federation.SeedAccount} {
+			if err := a.Accounts.Set(account, ""); err != nil {
+				return err
+			}
+		}
+		forgetPreviousPhrase(a)
+		return nil
+	})
 }
 
 // leaveFortress takes the instance out of its fortress. The members in reach

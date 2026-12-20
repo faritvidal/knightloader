@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Download {{.Name}} | Uploady.io</title>
+</head>
+<body>
+{{if .SignedIn}}<a class="dropdown-item" href="/?op=logout">Logout</a>
+{{else}}<a class="btn btn-login" href="/login.html">Login</a>
+{{end}}<div id="dp">
+  <div class="dp-hero">
+    <div class="dp-hero-top">
+      <div class="dp-file-ic"><i class="fas fa-file" id="fileIcon"></i></div>
+      <div class="dp-hero-title">
+        <div class="dp-hero-name" id="fileName">{{.Name}}</div>
+        <div class="dp-chips2">
+          <span class="dp-chip is-type" id="dpFileExt"></span>
+          <span class="dp-chip"><i class="fas fa-hdd"></i><span id="fsize">{{.Size}}</span></span>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="dp-opts download-compare">
+    <div class="dp-opt premium">
+      <div class="dp-opt-head">
+        <h4>Premium Download</h4>
+      </div>
+      <div class="dp-opt-foot">
+        <a class="dp-btn dp-btn-primary dp-btn-cta get-premium" href="#premiumplans">Premium Download</a>
+      </div>
+    </div>
+    <div class="dp-opt free">
+      <form method="POST" action="" id="F1">
+        <input type="hidden" name="op" value="download1">
+        <input type="hidden" name="usr_login" value="">
+        <input type="hidden" name="id" value="{{.ID}}">
+        <input type="hidden" name="fname" value="{{.Name}}">
+        <input type="hidden" name="referer" value="">
+        <input type="hidden" name="rand" value="{{.Rand}}">
+        <div class="dp-opt-head" id="free-header">
+          <h4>Free Download</h4>
+        </div>
+        <div class="state-1">
+          <ul class="dp-list dp-list-ic is-neg">
+            <li><i class="far fa-clock"></i><span id="free-wait-note">120s waiting time</span></li>
+            <li><i class="fas fa-exclamation-circle"></i>Ads &amp; captcha required</li>
+          </ul>
+          <div class="dp-opt-foot">
+            <button id="free_dwn" type="button" class="dp-btn dp-btn-outline" onclick="es();">
+              Free Download <i class="fas fa-arrow-right"></i>
+              <input type="hidden" id="method_free" name="method_free" value="SLOW SPEED DOWNLOAD">
+            </button>
+          </div>
+        </div>
+        <div class="state-2 d-none" id="txt">
+          <div class="dp-time dp-wait-time">
+            <div class="dp-time-val"><span id="free-timer">120</span><small>seconds</small></div>
+          </div>
+        </div>
+        <input type="submit" id="sb_frm" style="display:none;">
+      </form>
+    </div>
+  </div>
+</div>
+<script>
+async function start_backend_countdown() {
+    const res = await fetch("?start_countdown=1");
+    const ret = await res.json();
+    const inputs = document.querySelectorAll('input[name="rand"]');
+    inputs.forEach(input => {
+        input.value = ret.rand;
+    });
+}
+</script>
+</body>
+</html>

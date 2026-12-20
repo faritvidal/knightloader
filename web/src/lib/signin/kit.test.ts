@@ -2,8 +2,9 @@
 import { describe, expect, it, vi } from 'vitest';
 import { retryAfterPassword } from './kit';
 
+// The kit's refusal as kit/signin writes it.
 const stale = (askPassword: boolean) =>
-  new Response(JSON.stringify({ status: 403, code: 'signInAgain', params: { askPassword }, detail: 'sign in again' }), {
+  new Response(JSON.stringify({ error: 'signInAgain', askPassword }), {
     status: 403,
     headers: { 'Content-Type': 'application/json' },
   });
@@ -36,7 +37,7 @@ describe('retryAfterPassword', () => {
     const r = await retryAfterPassword(fetcher, ask)('/api/connect', { method: 'PUT' });
     expect(r.status).toBe(403);
     expect(ask).not.toHaveBeenCalled();
-    expect(await r.json()).toMatchObject({ code: 'signInAgain' });
+    expect(await r.json()).toMatchObject({ error: 'signInAgain' });
   });
 
   it('leaves the kit its own question and reads alone', async () => {

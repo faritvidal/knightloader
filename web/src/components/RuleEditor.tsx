@@ -172,23 +172,23 @@ export const actionLabel = (t: Translate, id: string) => named(t, 'settings.rule
 export const categoryLabel = (t: Translate, id: string) => named(t, 'settings.rules.category.', id);
 export const variableLabel = (t: Translate, id: string) => named(t, 'settings.rules.var.', id);
 
-// The engine takes plain bytes, so sizes like "700 MB" are parsed here.
-// Decimal like fmtBytes; a binary unit typed out, such as GiB, keeps its own
-// meaning.
+// The engine takes plain bytes, so sizes like "700 MB" are parsed here, in
+// steps of 1024 like fmtBytes. GiB and the other binary spellings name the
+// same units.
 const SIZE_UNITS: Record<string, number> = {
   '': 1,
   b: 1,
-  k: 1000,
-  kb: 1000,
+  k: 1024,
+  kb: 1024,
   kib: 1024,
-  m: 1000 ** 2,
-  mb: 1000 ** 2,
+  m: 1024 ** 2,
+  mb: 1024 ** 2,
   mib: 1024 ** 2,
-  g: 1000 ** 3,
-  gb: 1000 ** 3,
+  g: 1024 ** 3,
+  gb: 1024 ** 3,
   gib: 1024 ** 3,
-  t: 1000 ** 4,
-  tb: 1000 ** 4,
+  t: 1024 ** 4,
+  tb: 1024 ** 4,
   tib: 1024 ** 4,
 };
 
@@ -208,15 +208,16 @@ export function parseSize(text: string): number | null {
 }
 
 /**
- * formatSize renders a stored byte count in decimal units, so a size saved as
- * 10 GiB reads 10.74 GB. The stored value changes only once the box is edited.
+ * formatSize renders a stored byte count in the units parseSize reads, so a
+ * size saved as 10 000 000 000 bytes reads 9.31 GB. The stored value changes
+ * only once the box is edited.
  */
 export function formatSize(n: number | undefined): string {
   if (!n) return '';
   const units: [string, number][] = [
-    ['GB', 1000 ** 3],
-    ['MB', 1000 ** 2],
-    ['kB', 1000],
+    ['GB', 1024 ** 3],
+    ['MB', 1024 ** 2],
+    ['kB', 1024],
   ];
   for (const [label, factor] of units) {
     if (n >= factor) return `${Number((n / factor).toFixed(2))} ${label}`;
@@ -276,9 +277,9 @@ function VariablesMenu({
       role="menu"
       aria-label={t('settings.rules.variablesTitle')}
       style={{ top: pos.top, left: pos.left }}
-      className="glim-card glim-fade fixed z-50 max-h-[70vh] w-[26rem] max-w-[calc(100vw-1rem)] overflow-y-auto p-1.5"
+      className="glim-card glim-overlay glim-fade fixed z-50 max-h-[70vh] w-[26rem] max-w-[calc(100vw-1rem)] overflow-y-auto p-1.5"
     >
-      <div className="flex items-center px-2 py-1.5 text-meta font-semibold text-carbon-textSub">
+      <div className="flex items-center px-2 py-1.5 text-meta font-semibold text-stone-textSub">
         {t('settings.rules.variablesTitle')}
         {/* How <jd:source:N> differs from JDownloader's, where a JD template gets pasted. */}
         <InfoBubble
@@ -299,10 +300,10 @@ function VariablesMenu({
           className="flex w-full flex-col gap-0.5 rounded-[var(--radius-control)] px-2 py-1.5 text-start
             transition-colors hover:bg-hover"
         >
-          <span className="glim-num text-[12px] text-carbon-text" dir="ltr">
+          <span className="glim-num text-[12px] text-stone-text" dir="ltr">
             {v.tag}
           </span>
-          <span className="text-meta leading-snug text-carbon-textMuted">
+          <span className="text-meta leading-snug text-stone-textMuted">
             {variableLabel(t, v.id)}
             {v.params?.length ? ` · ${t('settings.rules.varParams', { params: v.params.join(', ') })}` : ''}
           </span>
@@ -519,7 +520,7 @@ export function RuleEditor({
         />
 
         {conditions.length === 0 && (
-          <p className="text-meta text-carbon-textMuted">{t('settings.rules.noConditions')}</p>
+          <p className="text-meta text-stone-textMuted">{t('settings.rules.noConditions')}</p>
         )}
 
         {conditions.map((c, i) => (
@@ -608,7 +609,7 @@ function ConditionRow({
   return (
     <div
       className={`flex flex-col gap-2 rounded-[var(--radius-control)] p-2.5 ${
-        broken ? 'bg-statusFailBg' : 'bg-carbon-surface2/40'
+        broken ? 'bg-statusFailBg' : 'bg-stone-surface2/40'
       }`}
     >
       <div className="flex flex-wrap items-start gap-2">
@@ -825,7 +826,7 @@ function ActionField({
     if (categories.length === 0 && !current) {
       return (
         <SettingRow label={label} hint={hint}>
-          <span className="text-xs text-carbon-textSub">{t('settings.rules.action.categoryNone')}</span>
+          <span className="text-xs text-stone-textSub">{t('settings.rules.action.categoryNone')}</span>
         </SettingRow>
       );
     }

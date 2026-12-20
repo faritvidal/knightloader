@@ -51,6 +51,9 @@ type Engine struct {
 	// files is where each gopeed task writes, keyed by gopeed id because the
 	// start event that carries it can arrive before Start has mapped the id.
 	files map[string]string
+	// early holds the end of each transfer that finished or failed before
+	// Create returned its gopeed id, until created maps the id.
+	early map[string]*download.Event
 	// jobs is each task's job as it was started, and mends the finished
 	// transfers whose missing ranges are being fetched again (see mend.go).
 	jobs    map[string]Job
@@ -157,6 +160,9 @@ func (e *Engine) WatchReadings(f func(map[string]torrents.Reading)) {
 	e.watch = f
 }
 
+// libraryRunning is the download library's own cap on running tasks.
+const libraryRunning = 1 << 16
+
 // newDownloaderMu is held around download.NewDownloader, which sets a zerolog
 // package variable on every call, so two engines built at once would race.
 var newDownloaderMu sync.Mutex
@@ -197,11 +203,12 @@ func Open(dir, stateDir string, onUpdate func(taskID string, u core.Update)) (*E
 	if err := d.Setup(); err != nil {
 		return nil, err
 	}
-	// Setup reloads the stored config, overriding the values above. Raise
-	// Gopeed's own concurrency cap afterwards so the app's scheduler alone
-	// decides what runs.
-	if sc, err := d.GetConfig(); err == nil && sc.MaxRunning < 64 {
-		sc.MaxRunning = 64
+	// Setup reloads the stored config, overriding the values above. The
+	// library's own cap goes far above what the app's scheduler starts, forced
+	// downloads included, since at the cap the library queues new tasks and
+	// pauses running ones on its own.
+	if sc, err := d.GetConfig(); err == nil && sc.MaxRunning < libraryRunning {
+		sc.MaxRunning = libraryRunning
 		_ = d.PutConfig(sc)
 	}
 	e := &Engine{
@@ -215,6 +222,7 @@ func Open(dir, stateDir string, onUpdate func(taskID string, u core.Update)) (*E
 		starting:     map[string]*start{},
 		parked:       map[string]Job{},
 		files:        map[string]string{},
+		early:        map[string]*download.Event{},
 		jobs:         map[string]Job{},
 		mends:        map[string]*mend{},
 		layouts:      layouts,
@@ -366,9 +374,20 @@ func (e *Engine) Close() error {
 	e.closeOnce.Do(func() {
 		e.mu.Lock()
 		e.closed = true
+		var creating []chan struct{}
+		for _, s := range e.starting {
+			if s.creating && !s.torrent {
+				creating = append(creating, s.ready)
+			}
+		}
 		e.mu.Unlock()
 		e.stop()
 		close(e.done)
+		// A transfer still being created would start after keepRunning has
+		// paused the others, and write on after Close returns.
+		for _, ready := range creating {
+			<-ready
+		}
 		e.keepRunning()
 		waited := make(chan struct{})
 		go func() {
@@ -390,18 +409,27 @@ const closeGrace = 10 * time.Second
 
 // keepRunning pauses every HTTP transfer still running and waits, for up to
 // keepWait, until the library has saved each pause, which writes the record
-// the next start carries on from (see resume.go). The library's own Close
-// pauses them as well, but saves those pauses after its store has closed.
+// the next start carries on from (see resume.go), and writes that record for
+// every mend. The library's own Close pauses them as well, but saves those
+// pauses after its store has closed.
 func (e *Engine) keepRunning() {
 	if e.layouts.kept == nil {
 		return
 	}
-	var gids []string
+	var gids, mending []string
 	e.mu.Lock()
 	for _, gid := range e.toGopeed {
 		gids = append(gids, gid)
 	}
+	for id := range e.mends {
+		mending = append(mending, id)
+	}
 	e.mu.Unlock()
+	// A mended transfer is finished as far as the library goes, so it
+	// pauses nothing for it.
+	for _, id := range mending {
+		e.keepMend(id)
+	}
 	if len(gids) == 0 {
 		return
 	}
@@ -508,6 +536,10 @@ type Job struct {
 	// for the ranges a link that stopped working part way left missing (see
 	// mend.go). Nil asks URL again.
 	Relink func(ctx context.Context) (string, error)
+	// RelinkHeaders is Relink for a link bound to headers that come with it,
+	// such as a session cookie, which then go with the rest of the requests.
+	// It takes Relink's place.
+	RelinkHeaders func(ctx context.Context) (string, map[string]string, error)
 
 	// Sources asks for further links to the same file, for a transfer spread
 	// over several sources (see multisource.go). Nil fetches from URL alone.
@@ -587,11 +619,7 @@ func (e *Engine) Start(j Job) {
 			e.emit(j.TaskID, core.Update{Status: core.StatusError, Err: err.Error()})
 			return
 		}
-		e.mu.Lock()
-		e.toKL[gid] = j.TaskID
-		e.toGopeed[j.TaskID] = gid
-		e.jobs[j.TaskID] = j
-		e.mu.Unlock()
+		e.created(j, gid)
 	}()
 }
 
@@ -615,7 +643,11 @@ func (e *Engine) resolveStart(j *Job, s *start) (rr *download.ResolveResult, aga
 		// Report the name with the failure, so the app can pre-empt the
 		// collision on a retry.
 		if e.proceed(s, *j) {
-			e.emit(j.TaskID, core.Update{Status: core.StatusError, Name: name, Err: err.Error()})
+			u := core.Update{Status: core.StatusError, Name: name, Err: err.Error()}
+			if errors.Is(err, collide.ErrNeedsDecision) {
+				u.Code, u.Params = core.CodeFileExists, map[string]string{"file": name}
+			}
+			e.emit(j.TaskID, u)
 		}
 		return nil, false
 	}
@@ -759,8 +791,14 @@ func place(j Job, res *base.Resource, opts *base.Options) (string, error) {
 // placeFolder is place for a multi-file resource. The task keeps the first
 // file's name.
 func placeFolder(j Job, res *base.Resource, opts *base.Options) error {
+	// The question is asked about one file, by the name the task shows, and a
+	// folder in the way is not that file.
+	policy := j.Collision
+	if policy == collide.Ask {
+		policy = collide.Rename
+	}
 	r, err := collide.Options{MaxAttempts: j.MaxCollisionAttempts}.
-		HandoverFolder(filepath.Join(opts.Path, fileName(res.Name)), j.Collision)
+		HandoverFolder(filepath.Join(opts.Path, fileName(res.Name)), policy)
 	if err != nil {
 		return err
 	}
@@ -805,8 +843,14 @@ func requestProxy(r proxycfg.Route) *base.RequestProxy {
 // library ever runs it. It waits for a Reconnect of the same task to finish
 // first, or the resume half of it would undo this pause. No Reconnect starts
 // while it runs: one that began after the look would pause the task first,
-// leave this pause nothing to do, and then resume it.
+// leave this pause nothing to do, and then resume it. A held task stays
+// stopped when it is released.
 func (e *Engine) Pause(taskID string) {
+	e.mu.Lock()
+	if h := e.holds[taskID]; h != nil {
+		h.stopped = true
+	}
+	e.mu.Unlock()
 	if e.pauseMend(taskID) || e.markStart(taskID, (*start).pause) {
 		return
 	}
@@ -849,12 +893,14 @@ func (e *Engine) Resume(taskID string) {
 }
 
 // reconnect is one Reconnect under way. paused and started are closed when
-// the library reports that step done, done when Reconnect returns. resumed
-// is set once the task is continued: a start the library reports before that
-// belongs to the run being paused. Guarded by Engine.mu.
+// the library reports that step done, done when Reconnect returns. pausing is
+// set once the task was found still running: a pause the library reports
+// before that is a Pause that came first. resumed is set once the task is
+// continued: a start the library reports before that belongs to the run being
+// paused. Guarded by Engine.mu.
 type reconnect struct {
 	paused, started, done chan struct{}
-	resumed               bool
+	pausing, resumed      bool
 }
 
 // closeOnce closes ch unless it is closed already, and reports whether it did.
@@ -948,6 +994,15 @@ func (e *Engine) reconnect(taskID string, between func(gid string) error) bool {
 			return false
 		}
 	}
+	// A Pause that looked before r was in place has stopped the task by now,
+	// though the library may report it only later.
+	stopped := []base.Status{base.DownloadStatusPause, base.DownloadStatusError, base.DownloadStatusDone}
+	if len(e.d.GetTasksByFilter(&download.TaskFilter{IDs: []string{gid}, NotStatuses: stopped})) == 0 {
+		return false
+	}
+	e.mu.Lock()
+	r.pausing = true
+	e.mu.Unlock()
 	if e.d.Pause(&download.TaskFilter{IDs: []string{gid}}) != nil || !landed(r.paused) {
 		return false
 	}
@@ -1039,17 +1094,22 @@ func (e *Engine) onEvent(ev *download.Event) {
 	}
 	e.mu.Lock()
 	taskID, ok := e.toKL[ev.Task.ID]
+	if !ok && (ev.Key == download.EventKeyDone || ev.Key == download.EventKeyError) && e.creatingLocked() {
+		e.early[ev.Task.ID] = ev
+		e.mu.Unlock()
+		return
+	}
 	// The pauses Reconnect and Hold make are not pauses of the task, so they
 	// are not passed on.
 	var own bool
-	if r := e.reconnecting[ev.Task.ID]; r != nil && ev.Key == download.EventKeyPause {
+	if r := e.reconnecting[ev.Task.ID]; r != nil && r.pausing && ev.Key == download.EventKeyPause {
 		own = closeOnce(r.paused)
 	}
 	// A resume that failed is as far as the reconnect gets.
 	if r := e.reconnecting[ev.Task.ID]; r != nil && r.resumed && ev.Key == download.EventKeyError {
 		closeOnce(r.started)
 	}
-	if h := e.holds[taskID]; h != nil && ok && ev.Key == download.EventKeyPause {
+	if h := e.holds[taskID]; h != nil && h.pausing && ok && ev.Key == download.EventKeyPause {
 		own = closeOnce(h.paused)
 	}
 	// A transfer Close keeps is still running as far as the app knows, so it

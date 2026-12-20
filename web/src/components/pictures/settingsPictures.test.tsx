@@ -11,6 +11,8 @@ import { SettingsProvider, type SettingsDraft } from '../../pages/settings/conte
 import { StateCard } from '../../pages/settings/health/StateCard';
 import { Rules } from '../../pages/settings/Rules';
 import type { LinkReport, Rule } from '../RuleEditor';
+import { ENTRY, LANE } from './lane';
+import { PriorityFlow } from './PriorityFlow';
 import { Pulse, type PulseCheck } from './Pulse';
 import { RuleSwitch, wayOf, type Landing } from './RuleSwitch';
 import { TrackMerge, type MediaTrack } from './TrackMerge';
@@ -145,7 +147,7 @@ describe('the rule switch', () => {
     const landing: Landing = { kind: 'rejected', title: 'Rejected', note: 'Too small' };
     await draw(picture({ way: { matched: [0], ends: 0, rejected: true }, landing }));
     const end = host.querySelector('[data-landing="rejected"]')!;
-    expect(end.querySelector('circle[fill="var(--status-fail-solid)"]')).not.toBeNull();
+    expect(end.querySelector('.kl-art-fill-fail')).not.toBeNull();
     expect(end.textContent).toBe('RejectedToo small');
   });
 
@@ -193,6 +195,29 @@ describe('the rule switch', () => {
     expect(moving(host.querySelector('[data-rule="0"]')!)).toBe(0);
     expect(moving(host.querySelector('[data-rule="1"]')!)).toBeGreaterThan(0);
     expect(moving(host.querySelector('[data-rule="3"]')!)).toBe(0);
+  });
+});
+
+describe('the lane under the entry link', () => {
+  /** Whether the track part is masked out across the entry's square, so it never shows through the link's rings. */
+  function trackClearsEntry(): boolean {
+    const masked = host.querySelector('g[data-part="track"]')!.closest('g[mask]');
+    if (!masked) return false;
+    const id = /url\(#(.+)\)/.exec(masked.getAttribute('mask')!)![1];
+    const hole = host.querySelector(`mask[id="${id}"] rect[fill="#000"]`);
+    if (!hole) return false;
+    const [x, y, w, h] = ['x', 'y', 'width', 'height'].map((a) => Number(hole.getAttribute(a)));
+    return x <= LANE && x + w >= LANE && y <= ENTRY && y + h >= ENTRY;
+  }
+
+  it('keeps the priority order track out of the link', async () => {
+    await draw(<PriorityFlow backends={[{ id: 'a', name: 'A' }]} label="Order" />);
+    expect(trackClearsEntry()).toBe(true);
+  });
+
+  it('keeps the rule track out of the link', async () => {
+    await draw(<RuleSwitch rules={[{ name: 'Films' }]} way={null} landing={null} off={false} label="Rules" onOpen={() => {}} onRemove={() => {}} />);
+    expect(trackClearsEntry()).toBe(true);
   });
 });
 
@@ -382,7 +407,7 @@ describe('the tracks of a video', () => {
     expect(label()).toBe('Quality: Video Up to 1080p, Audio Best available, Subtitles en,de, mkv, %(title)s.%(ext)s');
     expect(track('video').textContent).toBe('VideoUp to 1080p');
     expect(host.querySelector('[data-file]')!.getAttribute('data-file')).toBe('mkv');
-    expect(host.querySelector('[data-file]')!.textContent).toContain('mkv');
+    expect(host.querySelector('[data-extension]')!.textContent).toBe('mkv');
     expect(host.querySelector('[data-filename]')!.textContent).toBe('%(title)s.%(ext)s');
   });
 
@@ -390,7 +415,7 @@ describe('the tracks of a video', () => {
     await draw(picture());
     const ways = tracks.map((tr) => track(tr.id).querySelector('path')!.getAttribute('d'));
     expect(ways).toEqual(['M24 104L78 44H244L288 104', 'M24 104L78 104H244L288 104', 'M24 104L78 164H244L288 104']);
-    expect(track('subtitle').querySelector('rect[fill="var(--accent)"]')).not.toBeNull();
+    expect(track('subtitle').querySelector('.glim-art-fill-accent')).not.toBeNull();
   });
 
   it('lays itself out at the width of its card and keeps the file at the far end', async () => {
@@ -448,18 +473,17 @@ describe('the pulse of the self-test', () => {
   /** The wide arrangement, which stands first. */
   const row = () => host.querySelector('svg')!;
   const bead = (i: number) => row().querySelector(`[data-check="check${i}"]`)!;
-  const fill = (i: number) => bead(i).querySelector('circle')!.getAttribute('fill');
+  const fill = (i: number) => bead(i).querySelector('circle')!.getAttribute('class');
 
   it('gives each bead the colour of its answer', async () => {
     await draw(<Pulse checks={checks('pass', 'warn', 'fail', 'unknown', 'skipped')} running={false} label="Self-test" />);
     expect([0, 1, 2, 3, 4].map(fill)).toEqual([
-      'var(--status-ok-solid)',
-      'var(--status-warn-solid)',
-      'var(--status-fail-solid)',
-      'var(--status-info-solid)',
-      'var(--carbon-surface2)',
+      'glim-art-fill-ok-shade',
+      'kl-art-fill-warn-shade',
+      'kl-art-fill-fail-shade',
+      'kl-art-fill-info-shade',
+      'kl-art-place',
     ]);
-    expect(bead(4).querySelector('circle')!.getAttribute('stroke-dasharray')).toBe('3 4');
     expect(row().getAttribute('aria-label')).toBe(
       'Self-test: Check 1 pass, Check 2 warn, Check 3 fail, Check 4 unknown, Check 5 skipped',
     );
@@ -475,8 +499,8 @@ describe('the pulse of the self-test', () => {
   it('marks the check that is being made, and colours the line as far as the test has come', async () => {
     await draw(<Pulse checks={checks('pass', 'pending', 'pending')} running label="Self-test" />);
     expect(host.firstElementChild!.getAttribute('data-state')).toBe('running');
-    expect(bead(1).querySelector('circle')!.getAttribute('stroke')).toBe('var(--accent-glyph)');
-    expect(bead(2).querySelector('circle')!.getAttribute('stroke')).toBeNull();
+    expect(bead(1).querySelector('[data-beat-ring]')).not.toBeNull();
+    expect(bead(2).querySelector('[data-beat-ring]')).toBeNull();
     expect(row().querySelector('[data-done]')!.getAttribute('data-done')).toBe('1');
   });
 
@@ -497,7 +521,7 @@ describe('the pulse of the self-test', () => {
     const way = row().querySelector('animateMotion')!.getAttribute('path')!;
     expect(way.startsWith('M44 30L')).toBe(true);
     expect(way.endsWith('L220 30')).toBe(true);
-    expect(fill(1)).toBe('var(--status-fail-solid)');
+    expect(fill(1)).toBe('kl-art-fill-fail-shade');
   });
 
   it('lets the beat go when the run has finished', async () => {
@@ -597,7 +621,7 @@ describe('the pictures on their pages', () => {
       await settle();
       expect(host.querySelector('[data-new="selftest-pulse"]')!.getAttribute('data-state')).toBe('running');
       expect(bead('jd')!.getAttribute('data-status')).toBe('pending');
-      expect(bead('jd')!.querySelector('circle')!.getAttribute('stroke')).toBe('var(--accent-glyph)');
+      expect(bead('jd')!.querySelector('[data-beat-ring]')).not.toBeNull();
     });
   });
 });

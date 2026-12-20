@@ -5,6 +5,7 @@ package api
 
 import (
 	"context"
+	"errors"
 	"io"
 	"log"
 	"net/http"
@@ -69,7 +70,17 @@ func registerFederation(reg *Registry, a *app.App) {
 			}
 			var body []byte
 			if r.Body != nil {
-				body, _ = io.ReadAll(http.MaxBytesReader(w, r.Body, 1<<20))
+				var err error
+				// Cut short, the call would reach the peer as another request.
+				if body, err = io.ReadAll(http.MaxBytesReader(w, r.Body, 1<<20)); err != nil {
+					var tooLarge *http.MaxBytesError
+					if errors.As(err, &tooLarge) {
+						http.Error(w, "a forwarded request body is limited to 1 MiB", http.StatusRequestEntityTooLarge)
+						return
+					}
+					http.Error(w, "could not read the request body", http.StatusBadRequest)
+					return
+				}
 			}
 			// The other instance takes the call as from this one, so a
 			// narrower token is held to what the call would need here.
@@ -80,10 +91,8 @@ func registerFederation(reg *Registry, a *app.App) {
 				}
 			}
 			target := "/api/" + rest
-			// The query is not forwarded, but a closing tab's lease call
-			// needs it to keep a stop waiting for the tab's next renewal.
-			if clipLeaseCall(r.Method, rest) && r.URL.Query().Get("pause") != "" {
-				target += "?pause=1"
+			if r.URL.RawQuery != "" {
+				target += "?" + r.URL.RawQuery
 			}
 			name := r.PathValue("name")
 			resp, code, err := a.Federation.Proxy(r.Context(), name, r.Method, target, body)

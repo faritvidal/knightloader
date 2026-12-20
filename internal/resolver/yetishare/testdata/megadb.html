@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>ABRISS-SteamRIP.com.rar - MegaDB</title>
+    <meta name="description" content="Download file - ABRISS-SteamRIP.com.rar" />
+</head>
+<body>
+        <section class="bg--secondary space--md">
+    <div class="container">
+        <div class="row justify-content-center download-page-file-info">
+            <div class="col-lg-9 col-xl-8">
+                <div class="download-box text-center">
+                    <h3>ABRISS-SteamRIP.com.rar</h3>
+                    <div class="file-meta-capsule">
+                        <span class="meta-item">
+                            <i class="fas fa-hdd"></i> 1.80 GB
+                        </span>
+                        <span class="file-meta-capsule__sep">•</span>
+                        <span class="meta-item">
+                            <i class="fas fa-download"></i> 2450 Downloads
+                        </span>
+                        <span class="file-meta-capsule__sep">•</span>
+                        <span class="meta-item">
+                            <i class="fas fa-calendar-alt"></i> 16/09/2023
+                        </span>
+                    </div>
+
+                    <!-- Download Buttons / Timer Section -->
+                    <div class="download-btn-container">
+                        <!-- Initial Click Button -->
+                        <div class="btn-free-element">
+                            <button class="btn btn--primary type--uppercase download-btn"
+                                onclick="triggerFreeDownload(); return false;">
+                                <i class="fas fa-download"></i> Download
+                            </button>
+                        </div>
+
+                        <!-- Active Countdown Timer State (Hidden Initially) -->
+                        <div class="download-timer" style="display:none;">
+                            <button class="btn btn--primary type--uppercase download-btn" onclick="return false;">
+                                <span class="btn__text">
+                                    <i class="fas fa-spinner fa-pulse"></i>
+                                    WAIT <span class="download-timer-seconds"></span>&nbsp;SEC.
+                                </span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="file-hash-box">
+                        <span class="hash-label">MD5:</span>
+                        <span class="hash-value" data-full="4f77a22577868b4b22e40190c14f50def9451a2852aeb7861c24615ef8093fe6">
+                            4f77a22577868b4b22e40190c14f50def9451a2852aeb7861c24615ef8093fe6
+                        </span>
+                        <button class="hash-copy" type="button" onclick="copyHash(this)" title="Copy MD5">
+                            <i class="fas fa-copy"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+        </section>
+
+    <script>
+    var seconds = 10;
+    var started = false;
+    var finalDownloadUrl = 'https://megadb.net/4zmj6tph752g?pt=TmV1ZHNWSDZySXJ1bFd3WnNLOS9TbXd4VVM5SWRFYzVVVVppVVdWQ01VRjJZbEE1ZEdjOVBRPT0%3D';
+
+    function display() {
+        $('.btn-free-element').hide();
+        $('.download-timer').show();
+
+        if (seconds <= 0) {
+            clearInterval(countdownTimer);
+            // Replaced <a> with <button> and wrapped it to redirect safely on click, keeping dimensions 100% identical
+            $('.download-timer').html("<button class='btn btn--primary type--uppercase download-btn' onclick=\"window.location.href='" + finalDownloadUrl + "'; return false;\"><span class='btn__text'><i class='fas fa-download'></i> DOWNLOAD NOW</span></button>");
+        } else {
+            $('.download-timer-seconds').html(seconds);
+        }
+        seconds--;
+    }
+
+    function triggerFreeDownload() {
+        if (started === true) {
+            return;
+        }
+
+        started = true;
+        display();
+        countdownTimer = setInterval('display()', 1000);
+    }
+</script>
+</body>
+</html>

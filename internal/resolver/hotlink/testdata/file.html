@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Download {{.Name}}</title>
+</head>
+<body>
+<div class="header--login-btn login-btn-hide">
+	<a href="/login.html" class="btn--primary btn--ripple"><i class="fa fa-sign-in"></i> Login</a>
+</div>
+<script>console.log('tpl = download_file_only')</script>
+<div id="pageHeader">
+	<div class="col-md-10">
+		<span><i class="glyphicon glyphicon-download"></i> {{.Name}}</span>
+	</div>
+	<div class="col-md-2">
+		<div class="page-header--breadcrumb">
+			<span class="btn btn-primary">Filesize <b>{{.Size}}</b></span>
+		</div>
+	</div>
+</div>
+<div id="priceDetails" class="mf-vs-wrap mf-band"><div class="mf-vs-in">
+	<form name="F1" method="POST" action="">
+		<input type="hidden" name="op" value="download_orig">
+		<input type="hidden" name="id" value="{{.ID}}">
+		<input type="hidden" name="hash" value="2868866-188-192-1797382691-04ad344b402cf5c10e614a99190eb764">
+		<input type="hidden" name="referer" value="">
+		<input type="hidden" name="mode" value="o">
+		<input type="hidden" name="method_free" value="">
+		<input type="hidden" name="method_premium" value="">
+{{if .Password}}		<input type="password" name="password">
+{{end}}{{if eq .Captcha "cf-turnstile" "g-recaptcha" "h-captcha"}}		<div class="{{.Captcha}}" data-sitekey="{{.SiteKey}}"></div>
+{{end}}		<div class="mf-vs-btn">
+		<button class="free" id="downloadbtn">
+			<h1><span id="counttext1"><span class="t-en">Slow Download</span></span></h1>
+{{if .Countdown}}			<span id="countdown" style="display:none;font-size:22px;"><span class="t-en">Wait:</span> <span class="seconds yellow"><b>{{.Countdown}}</b></span> <span class="yellow"><span class="t-en">seconds</span></span></span>
+{{end}}		</button>
+		</div>
+		<div class="mf-vs-btn">
+		<button type="submit" class="prem" name="method_premium">
+			<h1><span class="t-en">Premium Download!</span></h1>
+		</button>
+		</div>
+	</form>
+</div></div>
+</body>
+</html>

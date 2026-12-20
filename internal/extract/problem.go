@@ -122,7 +122,7 @@ var unsupportedSigns = []error{
 // have in common is that another reader, 7-Zip included, fails on the same
 // file: the remedy is a new copy of it, not another program.
 var damageSigns = []error{
-	io.ErrUnexpectedEOF,
+	ErrDamaged, io.ErrUnexpectedEOF,
 	zip.ErrFormat, zip.ErrChecksum,
 	gzip.ErrHeader, gzip.ErrChecksum,
 	tar.ErrHeader,
@@ -146,12 +146,9 @@ func isAny(err error, signs []error) bool {
 }
 
 // isCorruptStream covers the decoders that report damage as a type rather than
-// a value, and the 7z reader, whose errors are unexported.
+// a value.
 func isCorruptStream(err error) bool {
 	var inflate flate.CorruptInputError
 	var bz bzip2.StructuralError
-	if errors.As(err, &inflate) || errors.As(err, &bz) {
-		return true
-	}
-	return strings.Contains(err.Error(), "sevenzip: not a valid 7-zip file")
+	return errors.As(err, &inflate) || errors.As(err, &bz)
 }

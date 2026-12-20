@@ -29,13 +29,13 @@ export function litFrom(from: number, loop: Loop): { values: string; keyTimes: s
   return keyed([[0, 0], [from - STEP / loop.dur, 0], [from, 1], [0.97, 1], [0.985, 0], [1, 0]]);
 }
 
-/** Answer is a station replying to an arrival: a ring that widens and fades. */
+/** Answer is a station replying to an arrival: a flat disc behind it that widens and fades. */
 export function Answer({ radius, at, loop }: { radius: number; at: number; loop: Loop }) {
   const gone = at + RING / loop.dur;
   return (
-    <circle r={radius} fill="none" stroke={HUE} strokeWidth="2" opacity="0">
+    <circle r={radius} fill={HUE} opacity="0">
       <animate attributeName="r" {...keyed([[0, radius], [at, radius], [gone, radius + 13], [1, radius + 13]])} {...loop.smil} />
-      <animate attributeName="opacity" {...keyed([[0, 0], [at - STEP / loop.dur, 0], [at, 0.7], [gone, 0], [1, 0]])} {...loop.smil} />
+      <animate attributeName="opacity" {...keyed([[0, 0], [at - STEP / loop.dur, 0], [at, 0.35], [gone, 0], [1, 0]])} {...loop.smil} />
     </circle>
   );
 }

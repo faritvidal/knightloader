@@ -1,21 +1,21 @@
-import type { ComponentType, SVGProps } from 'react';
 import { useT } from '../../lib/i18n';
-import { IconCollector } from '../../lib/icons';
-import { FILL, GROUND, HUE, QUIET, SURFACE, pictureHue, useRoom, useStage } from './scene';
+import { ART, Kit, Part, Pop, fitWidth, type KitName } from './art';
+import { HUE, pictureHue, useRoom, useStage } from './scene';
 import { HubLabel, SpokeLabel, Stream, lineOf, spokeLayout, type SpokeShape } from './spokes';
 
 /** One way a link reaches the collector. */
 export interface Way {
   id: string;
   name: string;
-  glyph: ComponentType<SVGProps<SVGSVGElement>>;
+  /** What stands for the way, drawn from the kit. */
+  thing: KitName;
   /** Open for links, switched off, or with nothing set up for it yet. */
   state: 'on' | 'off' | 'unset';
   /** What an open way reads from: a folder, a device, a count. */
   detail?: string;
 }
 
-const SIZES = { pitch: 46, hub: 30, node: 15 };
+const SIZES = { pitch: 50, hub: 34, node: 18 };
 
 /**
  * WaysIn draws every way a link reaches the collector as a line into it. A way
@@ -69,25 +69,16 @@ function Net({
       viewBox={`0 0 ${width} ${height}`}
       role="group"
       aria-label={alt}
-      className={`mx-auto w-full overflow-visible ${
-        shape === 'wide' ? 'hidden @[42rem]:block' : 'block max-w-[26rem] @[42rem]:hidden'
+      className={`${ART} mx-auto w-full overflow-visible ${
+        shape === 'wide' ? 'kl-net-wide kl-net-42' : 'kl-net-narrow kl-net-42 max-w-[26rem]'
       }`}
     >
       {drawn.map(({ way, sub }, i) => {
         const spoke = spokes[i];
         const on = way.state === 'on';
-        const Glyph = way.glyph;
         return (
-          <g key={way.id} data-way={way.id} data-state={way.state} {...pictureHue(i + 1)}>
-            <path
-              d={lineOf(spoke)}
-              fill="none"
-              stroke={on ? HUE : QUIET}
-              strokeOpacity={on ? undefined : 0.6}
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeDasharray={on ? undefined : '2 7'}
-            />
+          <g key={way.id} data-part={`way-${way.id}`} className={`glim-art-l${2 + (i % 4)} ${pictureHue(i + 1).className}`} style={pictureHue(i + 1).style} data-way={way.id} data-state={way.state}>
+            {on ? <path d={lineOf(spoke)} fill="none" stroke={HUE} strokeWidth="2" strokeLinecap="round" /> : <path d={lineOf(spoke)} className="kl-art-track" />}
             {/* A link comes in, so the packet walks the line towards the hub. */}
             {on && !still && <Stream from={spoke.to} to={spoke.from} lead={0.2 + (i % 4) * 0.35} />}
             <g
@@ -103,21 +94,23 @@ function Net({
               }}
             >
               <circle className="kl-net-ring" cx={spoke.x} cy={spoke.y} r={SIZES.node + 5} />
-              <circle cx={spoke.x} cy={spoke.y} r={SIZES.node} fill={GROUND} />
-              <g color={on ? HUE : QUIET} opacity={on ? undefined : 0.7}>
-                <Glyph x={spoke.x - 8} y={spoke.y - 8} width={16} height={16} />
+              {/* Unpainted, so the whole place answers the pointer. */}
+              <circle cx={spoke.x} cy={spoke.y} r={SIZES.node} fill="none" pointerEvents="visibleFill" />
+              <g opacity={on ? undefined : 0.4}>
+                <Kit name={way.thing} x={spoke.x} y={spoke.y} width={fitWidth(way.thing, SIZES.node * 2)} />
               </g>
             </g>
             <SpokeLabel at={spoke.label} name={way.name} sub={sub} faint={!on} />
           </g>
         );
       })}
-      <g {...pictureHue(0)}>
-        <circle cx={hub.x} cy={hub.y} r={SIZES.hub} fill={FILL} />
-        <g color={SURFACE}>
-          <IconCollector x={hub.x - 13} y={hub.y - 13} width={26} height={26} />
+      <Part name="collector" layer={1}>
+        <g data-hub {...pictureHue(0)}>
+          <Pop x={hub.x} y={hub.y}>
+            <Kit name="tray" x={0} y={0} width={SIZES.hub * 2.1} />
+          </Pop>
         </g>
-      </g>
+      </Part>
       <HubLabel at={hubLabel}>{t('nav.collector')}</HubLabel>
     </svg>
   );

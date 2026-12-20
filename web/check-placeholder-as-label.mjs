@@ -107,11 +107,11 @@ for (const path of files) {
 }
 problems.sort();
 
-// Four is the floor because four is what legitimately remains: the collector's
-// paste box, the list search field, the settings search field and the captcha
-// key field each name their own input. Fewer than that and the pattern has
-// stopped matching rather than the code having got better.
-if (seen < 4) {
+// Three is the floor because three is what legitimately remains: the
+// collector's paste box, the list search field and the settings search field
+// each name their own input. Fewer than that and the pattern has stopped
+// matching rather than the code having got better.
+if (seen < 3) {
   console.error(
     `check-placeholder-as-label: only ${seen} '*.placeholder' key mention(s) in src - the pattern stopped matching, so this check is blind.`,
   );

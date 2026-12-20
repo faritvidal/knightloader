@@ -134,6 +134,24 @@ func TestSettleCaptchaClearsReasonOnlyWhenStillCaptcha(t *testing.T) {
 	}
 }
 
+// A download that failed because nobody answered its captcha keeps that as its
+// reason when the captcha leaves the list after the failure.
+func TestSettleCaptchaLeavesAFailureOnTheCaptchaAlone(t *testing.T) {
+	a := newCaptchaTestApp(t)
+	a.mu.Lock()
+	a.tasks["unanswered"] = &core.Task{ID: "unanswered", Status: core.StatusError, Reason: core.ReasonCaptcha}
+	a.mu.Unlock()
+
+	a.settleCaptcha(captcha.Challenge{ID: "c1", Host: "h", TaskID: "unanswered"}, "timedOut")
+
+	a.mu.Lock()
+	got := a.tasks["unanswered"].Reason
+	a.mu.Unlock()
+	if got != core.ReasonCaptcha {
+		t.Errorf("Reason = %q after settling, want the failure's %q kept", got, core.ReasonCaptcha)
+	}
+}
+
 // A challenge whose task was deleted meanwhile must not panic.
 func TestSettleCaptchaIsSafeWithNoMatchingTask(t *testing.T) {
 	a := newCaptchaTestApp(t)
@@ -214,12 +232,17 @@ type fakeSolver struct {
 	waitForDone bool
 	// during runs inside Solve, where the request would be on its way.
 	during func()
+	// seen, when set, receives every challenge Solve is handed.
+	seen chan captcha.Challenge
 }
 
 func (f *fakeSolver) Takes(captcha.Challenge) error { return f.refuse }
 
-func (f *fakeSolver) Solve(ctx context.Context, _ captcha.Challenge) (string, error) {
+func (f *fakeSolver) Solve(ctx context.Context, c captcha.Challenge) (string, error) {
 	f.calls.Add(1)
+	if f.seen != nil {
+		f.seen <- c
+	}
 	if f.during != nil {
 		f.during()
 	}
@@ -230,10 +253,10 @@ func (f *fakeSolver) Solve(ctx context.Context, _ captcha.Challenge) (string, er
 	return f.text, f.err
 }
 
-func paid(fs ...*fakeSolver) []paidSolver {
-	out := make([]paidSolver, len(fs))
+func paid(fs ...*fakeSolver) []captcha.NamedSolver {
+	out := make([]captcha.NamedSolver, len(fs))
 	for i, f := range fs {
-		out[i] = paidSolver{label: fmt.Sprintf("solver %d", i+1), Solver: f}
+		out[i] = captcha.NamedSolver{Label: fmt.Sprintf("solver %d", i+1), Solver: f}
 	}
 	return out
 }
@@ -629,7 +652,7 @@ func TestAPollingAppHoldsTheSolversBack(t *testing.T) {
 
 // solveInBackground runs solveCaptchaWith the way a poll does, and waits for it
 // before the test's App is closed.
-func solveInBackground(t *testing.T, a *App, solvers []paidSolver, c captcha.Challenge) {
+func solveInBackground(t *testing.T, a *App, solvers []captcha.NamedSolver, c captcha.Challenge) {
 	t.Helper()
 	done := make(chan struct{})
 	go func() {
@@ -1053,24 +1076,6 @@ func TestWithoutTheSwitchSolversStartDespiteAViewer(t *testing.T) {
 	}
 }
 
-func TestSolverTakeoverIsNeverPastHalfTheCaptchasTime(t *testing.T) {
-	now := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
-	cases := []struct {
-		name    string
-		expires time.Time
-		want    time.Time
-	}{
-		{"no deadline", time.Time{}, now.Add(time.Minute)},
-		{"a long deadline", now.Add(10 * time.Minute), now.Add(time.Minute)},
-		{"a short deadline", now.Add(time.Minute), now.Add(30 * time.Second)},
-	}
-	for _, c := range cases {
-		if got := solverTakeoverAt(now, time.Minute, c.expires); !got.Equal(c.want) {
-			t.Errorf("%s: takeover at %v, want %v", c.name, got, c.want)
-		}
-	}
-}
-
 // Solvers without a stored credential are skipped and the configured order is
 // kept.
 func TestCaptchaSolversReadsOrderAndCredentials(t *testing.T) {
@@ -1097,8 +1102,8 @@ func TestCaptchaSolversReadsOrderAndCredentials(t *testing.T) {
 	if len(got) != 1 {
 		t.Fatalf("captchaSolvers with only 2captcha configured = %d solvers, want 1", len(got))
 	}
-	if _, ok := got[0].Solver.(*captcha.TwoCaptchaSolver); !ok || got[0].label != "2Captcha" {
-		t.Fatalf("captchaSolvers()[0] = %s %T, want 2Captcha's solver", got[0].label, got[0].Solver)
+	if _, ok := got[0].Solver.(*captcha.TwoCaptchaSolver); !ok || got[0].Label != "2Captcha" {
+		t.Fatalf("captchaSolvers()[0] = %s %T, want 2Captcha's solver", got[0].Label, got[0].Solver)
 	}
 
 	if err := a.Accounts.SetCredential("anticaptcha", "", accounts.Credential{APIKey: "fake-anticaptcha-key"}); err != nil {
@@ -1129,7 +1134,7 @@ func TestCaptchaSolversTryAKeyTheOrderLeavesOut(t *testing.T) {
 	}
 
 	got := a.captchaSolvers()
-	if len(got) != 2 || got[0].label != "2Captcha" || got[1].label != "Anti-Captcha" {
+	if len(got) != 2 || got[0].Label != "2Captcha" || got[1].Label != "Anti-Captcha" {
 		t.Fatalf("captchaSolvers with no order = %v, want 2Captcha then Anti-Captcha in catalogue order", labels(got))
 	}
 
@@ -1140,15 +1145,15 @@ func TestCaptchaSolversTryAKeyTheOrderLeavesOut(t *testing.T) {
 		t.Fatal(err)
 	}
 	got = a.captchaSolvers()
-	if len(got) != 2 || got[0].label != "Anti-Captcha" || got[1].label != "2Captcha" {
+	if len(got) != 2 || got[0].Label != "Anti-Captcha" || got[1].Label != "2Captcha" {
 		t.Fatalf("captchaSolvers with Anti-Captcha ordered first = %v, want Anti-Captcha then 2Captcha", labels(got))
 	}
 }
 
-func labels(solvers []paidSolver) []string {
+func labels(solvers []captcha.NamedSolver) []string {
 	out := make([]string, len(solvers))
 	for i, s := range solvers {
-		out[i] = s.label
+		out[i] = s.Label
 	}
 	return out
 }

@@ -5,7 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { CaptchaChallenge, CaptchaSolverReport } from '../lib/api';
 import { I18nProvider, useT } from '../lib/i18n';
-import { CaptchaModal, SolverStatus, testResultText } from './CaptchaModal';
+import { en } from '../lib/locales/en';
+import { CaptchaModal, SolverStatus, testResultText, usePhoneCaptchas } from './CaptchaModal';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -135,10 +136,13 @@ describe('CaptchaModal', () => {
   let calls: string[];
   /** What the instance lists as pending. */
   let pending: CaptchaChallenge[];
+  /** Whether a phone that shows a Turnstile checked in lately. */
+  let phoneAbout: boolean;
 
   beforeEach(() => {
     calls = [];
     pending = [widget];
+    phoneAbout = true;
     vi.stubGlobal('WebSocket', QuietSocket);
     vi.stubGlobal(
       'fetch',
@@ -147,6 +151,9 @@ describe('CaptchaModal', () => {
         const method = init?.method ?? 'GET';
         if (method !== 'GET') calls.push(`${method} ${path}`);
         if (method !== 'GET' && path !== '/api/captcha/refresh') return new Response(null, { status: 204 });
+        if (path === '/api/captcha/phone') {
+          return new Response(JSON.stringify({ turnstile: phoneAbout }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+        }
         return new Response(JSON.stringify(pending), { status: 200, headers: { 'Content-Type': 'application/json' } });
       }),
     );
@@ -178,6 +185,99 @@ describe('CaptchaModal', () => {
     );
   }
 
+  it('words a captcha that arrives after a language switch in the new language', async () => {
+    let i18n!: ReturnType<typeof useT>;
+    function Lang() {
+      i18n = useT();
+      return null;
+    }
+    await act(async () =>
+      root.render(
+        <I18nProvider>
+          <Lang />
+          <CaptchaModal />
+        </I18nProvider>,
+      ),
+    );
+    const english = i18n.t;
+    await act(async () => i18n.setLang('de'));
+    await vi.waitFor(() => expect(i18n.t).not.toBe(english));
+    toasts.length = 0;
+    await act(async () =>
+      QuietSocket.last!.onmessage!({ data: JSON.stringify({ type: 'captcha', data: { ...widget, id: 'w9', host: 'files.example' } }) }),
+    );
+    expect(toasts.map((x) => x.message)).toEqual(['Ein Captcha für files.example wartet auf eine Antwort.']);
+    await act(async () => i18n.setLang('en'));
+  });
+
+  it('asks for a folder password and sends what was typed', async () => {
+    pending = [
+      {
+        id: 'ask-p1',
+        source: 'knightloader',
+        host: 'filecrypt.cc',
+        kind: 'password',
+        payload: { folder: 'Holiday photos', wrong: true },
+        expiresAt: '0001-01-01T00:00:00Z',
+      },
+    ];
+    await open();
+    expect(document.body.textContent).toContain('filecrypt.cc locks the folder Holiday photos with a password.');
+    expect(document.body.textContent).toContain('That password did not open the folder.');
+    const field = document.querySelector<HTMLInputElement>('input[type="password"]')!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(field, 'secret');
+      field.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await act(async () => field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })));
+    expect(calls).toContain('POST /api/captcha/ask-p1/answer');
+  });
+
+  it('opens a page behind a browser check in the sign-in browser', async () => {
+    pending = [
+      {
+        id: 'ask-b1',
+        source: 'knightloader',
+        host: 'filecrypt.cc',
+        kind: 'browser',
+        payload: { site: 'protector', url: 'https://filecrypt.cc/Container/ABCDEF1234.html' },
+        expiresAt: '0001-01-01T00:00:00Z',
+      },
+    ];
+    await open();
+    expect(document.body.textContent).toContain('filecrypt.cc wants to make sure a person is opening the page.');
+    expect(document.body.textContent).not.toContain('Refresh');
+    const button = [...document.querySelectorAll('button')].find((b) => b.textContent === 'Open the page')!;
+    await act(async () => button.click());
+    expect(document.body.textContent).toContain('filecrypt.cc in KnightLoader’s browser');
+    expect(calls).toContain('POST /api/signinbrowser/protector/open');
+  });
+
+  it('keeps counting down the real deadline while the answer box has focus', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
+    try {
+      pending = [
+        {
+          id: 'i1',
+          source: 'jd',
+          host: 'example.net',
+          kind: 'image',
+          payload: { dataUrl: 'data:image/png;base64,' },
+          expiresAt: new Date(Date.now() + 120_000).toISOString(),
+        },
+      ];
+      await open();
+      const box = document.querySelector<HTMLInputElement>('input[type="text"], input:not([type])')!;
+      act(() => box.focus());
+      const clock = () => document.body.textContent?.match(/\d+:\d\d/)?.[0];
+      expect(clock()).toBe('2:00');
+      await act(async () => vi.advanceTimersByTime(5000));
+      expect(clock()).toBe('1:55');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('tells the instance when a widget will not load in this window', async () => {
     await open();
     await pageSays('error');
@@ -204,6 +304,52 @@ describe('CaptchaModal', () => {
       'POST /api/captcha/refresh',
       'DELETE /api/captcha/w1/unanswerable',
     ]);
+  });
+
+  const turnstile: CaptchaChallenge = {
+    ...widget,
+    id: 't1',
+    taskId: 'dl1',
+    payload: { vendor: 'turnstile', siteKey: '0x4AAA-key', siteUrl: 'https://ddownload.com/k3m9x2p7q1ab', contextUrl: '' },
+  };
+
+  it('sends a Turnstile to the phone app instead of loading it here', async () => {
+    pending = [turnstile];
+    await open();
+    expect(document.querySelector('iframe')).toBeNull();
+    expect(document.body.textContent).toContain(en['captcha.phoneOnly']);
+  });
+
+  it('says when no phone app that shows a Turnstile checked in lately', async () => {
+    pending = [turnstile];
+    phoneAbout = false;
+    await open();
+    expect(document.body.textContent).toContain(en['captcha.noPhone']);
+  });
+
+  it('says nothing more while such a phone app is about', async () => {
+    pending = [turnstile];
+    await open();
+    expect(document.body.textContent).not.toContain(en['captcha.noPhone']);
+  });
+
+  it('tells the download list which downloads wait for the phone app', async () => {
+    pending = [turnstile, { ...widget, taskId: 'dl2' }];
+    let seen: ReadonlySet<string> = new Set();
+    function Rows() {
+      seen = usePhoneCaptchas();
+      return null;
+    }
+    await act(async () =>
+      root.render(
+        <I18nProvider>
+          <CaptchaModal />
+          <Rows />
+        </I18nProvider>,
+      ),
+    );
+    await act(async () => {});
+    expect([...seen]).toEqual(['dl1']);
   });
 
   it('does not report the next widget for the one before it that would not load', async () => {

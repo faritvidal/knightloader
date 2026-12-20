@@ -11,30 +11,36 @@ on:
 permissions:
   contents: read
 
+# A push run diffs only its own push, so on the branches that get tagged every
+# run has a group of its own: a cancelled or superseded run there would leave
+# its changes untested.
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/rel/')) && github.run_id || github.ref }}
   cancel-in-progress: true
 
 jobs:
   # Lets the expensive suites skip changes that cannot affect them, such as an
   # actions-only Renovate bump.
   changes:
-    runs-on: ubuntu-latest
+    # While GitHub's runners are all busy, GitHub-Runner sets CI_RUNNER and own
+    # events run on its fallback runner. Pull requests from forks never do.
+    runs-on: ${{ (contains(fromJSON('["push", "release", "workflow_dispatch", "schedule"]'), github.event_name) || github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) && vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 5
     permissions:
       contents: read
       pull-requests: read # dorny/paths-filter reads the PR's file list via the API
+    # A dispatched run has no push to diff, so it runs every suite.
     outputs:
-      go: ${{ steps.filter.outputs.go }}
-      image: ${{ steps.filter.outputs.image }}
-      web: ${{ steps.filter.outputs.web }}
-      extension: ${{ steps.filter.outputs.extension }}
-      mobile: ${{ steps.filter.outputs.mobile }}
-      desktop: ${{ steps.filter.outputs.desktop }}
-      docs: ${{ steps.filter.outputs.docs }}
-      queuereach: ${{ steps.filter.outputs.queuereach }}
-      pins: ${{ steps.filter.outputs.pins }}
-      flatpak: ${{ steps.filter.outputs.flatpak }}
+      go: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.go == 'true' }}
+      image: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.image == 'true' }}
+      web: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.web == 'true' }}
+      extension: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.extension == 'true' }}
+      mobile: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.mobile == 'true' }}
+      desktop: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.desktop == 'true' }}
+      docs: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.docs == 'true' }}
+      queuereach: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.queuereach == 'true' }}
+      pins: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.pins == 'true' }}
+      flatpak: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.flatpak == 'true' }}
     steps:
       # On push, paths-filter diffs with git and needs the history; on
       # pull_request it uses the API.
@@ -47,22 +53,40 @@ jobs:
         id: filter
         with:
           filters: |
+            # The packages embed data and test pages beside their sources,
+            # and some tests hold the server to files of the web UI.
             # internal/update's tests hold its release zips to desktop.yml's
-            # matrix and to the names release.yml publishes.
+            # matrix and to the names release.yml publishes. internal/app holds
+            # the hoster list to its clients.
             go:
               - '**/*.go'
               - 'go.mod'
               - 'go.sum'
+              - 'internal/**'
+              - 'cmd/**'
+              - 'assets/**'
+              - 'extension/src/**'
+              - 'web/dist/**'
+              - 'web/src/assets/logo.svg'
+              - 'web/src/lib/bip39-english.txt'
+              - 'web/src/lib/vpnProviders.ts'
+              - 'web/src/components/RuleEditor.tsx'
+              - 'scripts/hosterlist/clients.json'
               - 'Dockerfile'
               - '.github/workflows/desktop.yml'
               - '.github/workflows/release.yml'
               - '.github/workflows/ci.yml'
-            # The image embeds web/dist, and the ownership check runs the
+            # The image embeds what the server does and verifies yt-dlp with
+            # the key in internal/mediatools, and the ownership check runs the
             # script against it.
             image:
               - '**/*.go'
               - 'go.mod'
               - 'go.sum'
+              - 'internal/**'
+              - 'cmd/**'
+              - 'assets/**'
+              - 'extension/src/**'
               - 'Dockerfile'
               - '.dockerignore'
               - 'web/dist/**'
@@ -71,74 +95,103 @@ jobs:
             # The build bakes app.json's version and that version's release
             # notes into web/dist, and check-version-sources.mjs reads the
             # manifest, release.yml and the extension's version route.
-            # check-module-lines.mjs reads the module codes from the two
-            # routes files, check-one-name.mjs the app's English and German,
-            # lib/appWords.test.ts every app catalogue,
-            # check-root-layers.mjs the extension's stylesheet, and
-            # lib/taskError.test.ts the failure codes.
+            # check-module-lines.mjs reads the module codes from the routes
+            # files, check-go-timestamps.mjs and check-server-page-names.mjs
+            # every Go file, check-one-name.mjs the app's English and German,
+            # lib/appWords.test.ts every app catalogue, check-wheel-focus.mjs,
+            # check-rainbow-name.mjs and check-root-layers.mjs the extension,
+            # lib/taskError.test.ts the failure codes, and two more tests the
+            # fortress texts and the book glyph.
             web:
               - 'web/**'
               - 'mobile/app.json'
               - '.github/release-notes/**'
               - 'mobile/src/i18n/*.ts'
-              - 'extension/src/manifest.json'
-              - 'extension/src/glimstone.css'
+              - 'extension/src/**'
               - '.github/workflows/release.yml'
-              - 'internal/api/routes_browsertools.go'
-              - 'internal/api/routes_features.go'
-              - 'internal/api/routes_health.go'
-              - 'internal/core/errorcode.go'
+              - '**/*.go'
+              - 'internal/fortress/texts.json'
+              - 'scripts/brand-paths/book.txt'
               - '.github/workflows/ci.yml'
-            # The crypto window's list, the clipboard link rule and the
-            # contrast arithmetic are held to the web UI's, the signed call to
-            # the vector internal/federation/wire_test.go pins and the refusals
-            # to the server's codes.
+            # The crypto window's list, the clipboard link rule, the contrast
+            # arithmetic and the away words are held to the web UI's, the
+            # signed call to the vector internal/federation/wire_test.go pins,
+            # the refusals to the server's codes and the video hosts to the
+            # resolver's.
             extension:
               - 'extension/**'
               - 'internal/federation/wire_test.go'
               - 'internal/federation/members.go'
+              - 'internal/api/group_routes.go'
+              - 'internal/resolver/ytdlp/hosts.go'
               - 'web/src/lib/donate.ts'
               - 'web/src/lib/clipboardWatch.ts'
               - 'web/src/lib/contrast.ts'
+              - 'web/src/lib/locales/**'
               - '.github/workflows/ci.yml'
             # check-relay-url.mjs, check-pairing-code.mjs and
             # check-member-key.mjs read their cases from
             # internal/federation/wire_test.go, check-failures.mjs the failure
-            # codes, check-member-refusals.mjs the refusals and
-            # check-contrast.mjs the web's contrast arithmetic.
+            # codes, check-member-refusals.mjs and check-task-actions.mjs the
+            # group routes, check-narrowing.mjs and check-saved-views.mjs the
+            # web's and the server's list settings, check-away.mjs the web's
+            # words, check-contrast.mjs the web's contrast arithmetic and
+            # check-empty-pictures.mjs the web's picture kit and empty drawings.
             mobile:
               - 'mobile/**'
+              - 'web/src/components/pictures/kit/**'
+              - 'web/src/components/pictures/emptyArt.tsx'
               - 'web/src/lib/donate.ts'
               - 'web/src/lib/contrast.ts'
+              - 'web/src/lib/savedViews.ts'
+              - 'web/src/lib/locales/**'
+              - 'web/src/components/ListToolbar.tsx'
+              - 'web/check-search-query.mjs'
               - 'internal/federation/wire_test.go'
               - 'internal/federation/members.go'
               - 'internal/core/errorcode.go'
+              - 'internal/core/task.go'
+              - 'internal/api/group_routes.go'
+              - 'internal/api/routes_uistate.go'
+              - 'internal/settings/settings_queue.go'
               - '.github/workflows/ci.yml'
-            # The desktop module replaces the main one, so a change to either
-            # can break it, and its clipboard watch is tested against the web
-            # UI's cases.
+            # The desktop and installer modules replace the main one, so a
+            # change to any of them can break them, and the desktop's clipboard
+            # watch is tested against the web UI's cases.
             desktop:
               - 'desktop/**'
               - '**/*.go'
               - 'go.mod'
               - 'web/src/lib/clipboardWatch.cases.json'
+              - '.github/scripts/ubuntu-sources.sh'
               - '.github/workflows/ci.yml'
             # check-docs-claims.mjs checks the documents against the sources,
-            # so Go and web changes can falsify a claim too. desktop/go.mod is
-            # listed because the check compares its Wails version with the
-            # README, and **/*.go does not match a go.mod. The two workflows
-            # say which images and desktop bundles a release builds.
+            # so Go and web changes can falsify a claim too. The two go.mod
+            # files are listed because the check compares the Go and Wails
+            # versions with the README, and **/*.go does not match a go.mod.
+            # The two workflows say which images and desktop bundles a release
+            # builds. The hoster list takes its names, logos and colours from
+            # the web interface.
             docs:
               - 'README.md'
               - 'docs/**'
               - 'mkdocs.yml'
               - 'check-docs-claims.mjs'
               - '**/*.go'
+              - 'go.mod'
               - 'desktop/go.mod'
               - 'Dockerfile'
               - '.github/workflows/release.yml'
               - '.github/workflows/desktop.yml'
               - 'web/src/lib/locales/**'
+              - 'web/src/lib/resolverLabels.ts'
+              - 'web/src/lib/hosterLogos.ts'
+              - 'web/src/lib/catalogs/**'
+              - 'web/src/assets/marks/**'
+              - 'web/public/hosters/**'
+              - 'assets/hoster-icons/**'
+              - 'scripts/hosterlist/**'
+              - '.github/assets/hosterlist/**'
               - '.github/workflows/ci.yml'
             # Either side can break the queue-reach check: every Go file, and
             # every web file that decides whether a queue verb is reachable.
@@ -159,19 +212,21 @@ jobs:
               - 'desktop/unrar.json'
               - '.github/workflows/ci.yml'
             # The Flatpak build installs offline from the two source lists, so
-            # a dependency update has to bring them along.
+            # a dependency update, or an import that loads another module on
+            # Linux, has to bring them along.
             flatpak:
               - 'flatpak/**'
               - 'web/package-lock.json'
               - 'desktop/go.mod'
+              - '**/*.go'
               - '.github/workflows/ci.yml'
 
   server:
     needs: changes
     if: needs.changes.outputs.go == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ${{ (contains(fromJSON('["push", "release", "workflow_dispatch", "schedule"]'), github.event_name) || github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) && vars.CI_RUNNER || 'ubuntu-latest' }}
     # -timeout below names the hanging package, a job cancellation does not, so
-    # the job is long enough for either test pass to run into its own after
+    # the job is long enough for the test pass to run into its own after
     # everything before it.
     timeout-minutes: 30
     steps:
@@ -187,9 +242,16 @@ jobs:
         run: go vet ./...
 
       # RARLAB's UnRAR, so the tests that unpack through it run here rather
-      # than skip (internal/extract/unrar_test.go).
+      # than skip (internal/extract/unrar_test.go). It is the build the desktop
+      # app ships, since the runner image's package sources come and go.
       - name: UnRAR
-        run: sudo apt-get -o Acquire::Retries=5 update -q && sudo apt-get -o Acquire::Retries=5 install -yq unrar
+        run: |
+          url=$(jq -r '."linux-amd64".url' desktop/unrar.json)
+          sum=$(jq -r '."linux-amd64".sha256' desktop/unrar.json)
+          curl -fsSL --retry 5 -o "$RUNNER_TEMP/rar.tar.gz" "$url"
+          echo "$sum  $RUNNER_TEMP/rar.tar.gz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/rar.tar.gz" -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/rar" >> "$GITHUB_PATH"
 
       # CGO_ENABLED=0 as in the shipped binary, so a cgo-only dependency fails
       # here rather than in the image build. No package takes more than a few
@@ -203,14 +265,6 @@ jobs:
           CGO_ENABLED: "0"
           KNIGHTLOADER_NET_TESTS: "1"
         run: go test ./... -count=1 -timeout 10m
-
-      # The race detector needs cgo, so it gets its own pass. Its timeout has to
-      # fit in what is left of the 30 minute job after the pass above, or
-      # Actions cancels the run with no goroutine dump.
-      - name: Test (race)
-        env:
-          KNIGHTLOADER_NET_TESTS: "1"
-        run: go test -race ./... -count=1 -timeout 20m
 
       - name: Build
         env:
@@ -226,6 +280,35 @@ jobs:
           go vet -tags bridgeclipboard ./...
           go test -tags bridgeclipboard ./internal/bridge/... -count=1
           go build -tags bridgeclipboard -o /tmp/knightloader-bridgeclipboard ./cmd/knightloader
+
+  # The race detector needs cgo and takes as long as everything in server
+  # together, so it runs beside it. Its -timeout sits below the job's, so a hang
+  # ends with a goroutine dump rather than a bare cancellation.
+  server-race:
+    needs: changes
+    if: needs.changes.outputs.go == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version-file: go.mod
+
+      - name: UnRAR
+        run: |
+          url=$(jq -r '."linux-amd64".url' desktop/unrar.json)
+          sum=$(jq -r '."linux-amd64".sha256' desktop/unrar.json)
+          curl -fsSL --retry 5 -o "$RUNNER_TEMP/rar.tar.gz" "$url"
+          echo "$sum  $RUNNER_TEMP/rar.tar.gz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/rar.tar.gz" -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/rar" >> "$GITHUB_PATH"
+
+      - name: Test (race)
+        env:
+          KNIGHTLOADER_NET_TESTS: "1"
+        run: go test -race ./... -count=1 -timeout 35m
 
   # Starts the built image the way a first `docker run` does, as root on bind
   # mounts Docker has just created, and checks which account the server
@@ -299,7 +382,7 @@ jobs:
   web:
     needs: changes
     if: needs.changes.outputs.web == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ${{ (contains(fromJSON('["push", "release", "workflow_dispatch", "schedule"]'), github.event_name) || github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) && vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 15
     defaults:
       run:
@@ -307,7 +390,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: "24"
           cache: npm
@@ -359,6 +442,9 @@ jobs:
 
       - name: Modal scrim
         run: node check-scrim.mjs
+
+      - name: The page starts under the window bar
+        run: node check-window-bar-top.mjs
 
       - name: Theme tokens
         run: node check-theme-tokens.mjs
@@ -447,6 +533,9 @@ jobs:
       - name: Rainbow mode has one name in all three apps
         run: node check-rainbow-name.mjs
 
+      - name: Server sentences name the pages the rail shows
+        run: node check-server-page-names.mjs
+
       - name: Build UI
         run: npm run build
 
@@ -454,7 +543,10 @@ jobs:
       # content hash (see spaHandler in internal/api/api.go), so the output is
       # stable enough to diff.
       - name: Committed bundle is current
+        # The intent-to-add catches a chunk the build makes that was never
+        # committed, which a plain diff of tracked files passes.
         run: |
+          git add --intent-to-add dist
           if ! git diff --exit-code -- dist; then
             echo "::error::web/dist does not match the sources. Run 'npm run build' in web/ and commit the result."
             exit 1
@@ -463,12 +555,12 @@ jobs:
   extension:
     needs: changes
     if: needs.changes.outputs.extension == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ${{ (contains(fromJSON('["push", "release", "workflow_dispatch", "schedule"]'), github.event_name) || github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) && vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: "24"
 
@@ -485,6 +577,9 @@ jobs:
 
       - name: Relay address
         run: node extension/check-relay-address.mjs
+
+      - name: Relay socket
+        run: node extension/check-relay-socket.mjs
 
       - name: Member refusals
         run: node extension/check-member-refusals.mjs
@@ -531,8 +626,14 @@ jobs:
       - name: Followed theme
         run: node extension/check-follow-theme.mjs
 
+      - name: Ground tone under the theme
+        run: node extension/check-tone-place.mjs
+
       - name: Colour engine
         run: node extension/check-accent.mjs
+
+      - name: Vendored GlimStone
+        run: node extension/check-glimstone-vendor.mjs
 
       - name: Every motion level declares every dial
         run: node extension/check-motion.mjs
@@ -577,12 +678,12 @@ jobs:
   docs:
     needs: changes
     if: needs.changes.outputs.docs == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ${{ (contains(fromJSON('["push", "release", "workflow_dispatch", "schedule"]'), github.event_name) || github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) && vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: "24"
 
@@ -594,31 +695,35 @@ jobs:
   queue-reach:
     needs: changes
     if: needs.changes.outputs.queuereach == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ${{ (contains(fromJSON('["push", "release", "workflow_dispatch", "schedule"]'), github.event_name) || github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) && vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: "24"
 
       - name: The queue verbs reach as far as the server does
         run: node check-queue-reach.mjs
 
-  # Holds the Flatpak's offline sources to the lock file and desktop/go.mod. A
-  # separate job for the same reason as docs.
+  # Holds the Flatpak's offline sources to the lock file and to the modules
+  # the Linux desktop build loads. A separate job for the same reason as docs.
   flatpak-sources:
     needs: changes
     if: needs.changes.outputs.flatpak == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: "24"
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version-file: desktop/go.mod
 
       - name: The Flatpak sources hold every dependency
         run: node flatpak/check-sources.mjs
@@ -628,12 +733,12 @@ jobs:
   pins:
     needs: changes
     if: needs.changes.outputs.pins == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ${{ (contains(fromJSON('["push", "release", "workflow_dispatch", "schedule"]'), github.event_name) || github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) && vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: "24"
 
@@ -643,7 +748,7 @@ jobs:
   mobile:
     needs: changes
     if: needs.changes.outputs.mobile == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ${{ (contains(fromJSON('["push", "release", "workflow_dispatch", "schedule"]'), github.event_name) || github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) && vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 15
     defaults:
       run:
@@ -651,7 +756,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: "24"
           cache: npm
@@ -667,6 +772,9 @@ jobs:
 
       - name: Untranslated ledger
         run: node check-untranslated.mjs
+
+      - name: No key left in English in every language
+        run: node check-untranslated-keys.mjs
 
       - name: FlatList extraData
         run: node check-extradata.mjs
@@ -686,20 +794,38 @@ jobs:
       - name: House font
         run: node check-house-font.mjs
 
+      - name: Top bars below the status bar
+        run: node check-screen-top.mjs
+
       - name: Relay addresses
         run: node check-relay-url.mjs
 
       - name: Relay redial
         run: node check-relay-redial.mjs
 
+      - name: Relay answers in parts
+        run: node check-relay-parts.mjs
+
+      - name: The name the phone goes by
+        run: node check-device-name.mjs
+
       - name: Downloads once connected
         run: node check-downloads-connect.mjs
+
+      - name: Where Back goes
+        run: node check-routes.mjs
 
       - name: Member key
         run: node check-member-key.mjs
 
       - name: Member refusals
         run: node check-member-refusals.mjs
+
+      - name: Leaving one group
+        run: node check-leave-group.mjs
+
+      - name: The saved list follows the group
+        run: node check-group-list.mjs
 
       - name: Refused calls
         run: node check-refusals.mjs
@@ -719,6 +845,9 @@ jobs:
       - name: Shared links
         run: node check-share.mjs
 
+      - name: Click'n'Load on the phone
+        run: node check-cnl.mjs
+
       - name: Link and package properties
         run: node check-task-edit.mjs
 
@@ -728,8 +857,14 @@ jobs:
       - name: Files picked on the phone
         run: node check-file-intake.mjs
 
+      - name: Indexer search
+        run: node check-indexer-search.mjs
+
       - name: Failure wording
         run: node check-failures.mjs
+
+      - name: Every call names the app
+        run: node check-app-calls.mjs
 
       - name: Row and package words
         run: node check-task-state.mjs
@@ -746,8 +881,14 @@ jobs:
       - name: Play buttons
         run: node check-play.mjs
 
+      - name: Starting with offline links and duplicates
+        run: node check-start-question.mjs
+
       - name: Saving a file to the phone
         run: node check-save.mjs
+
+      - name: Keeping the app awake for a reader
+        run: node check-serving.mjs
 
       - name: The format of a video link
         run: node check-video-pick.mjs
@@ -776,6 +917,9 @@ jobs:
       - name: System colour
         run: node check-system-accent.mjs
 
+      - name: The look the instance holds
+        run: node check-follow-look.mjs
+
       - name: Speed graph
         run: node check-speed-graph.mjs
 
@@ -785,11 +929,29 @@ jobs:
       - name: Instances that are away
         run: node check-away.mjs
 
+      - name: App lock
+        run: node check-app-lock.mjs
+
       - name: Where a carried row lands
         run: node check-drag-order.mjs
 
       - name: A well keeps to one row
         run: node check-well-selector.mjs
+
+      - name: A field's ground
+        run: node check-field-ground.mjs
+
+      - name: An empty card's foot
+        run: node check-empty-card.mjs
+
+      - name: The pictures of empty cards
+        run: node check-empty-pictures.mjs
+
+      - name: Settings backup and its age lock
+        run: node check-settings-backup.mjs
+
+      - name: A tap in a window reaches its button while the keyboard is up
+        run: node check-keyboard-taps.mjs
 
   # Compiles and tests the desktop module on every relevant push, since
   # desktop.yml only runs for releases. Packaging stays in desktop.yml. gtk3 is
@@ -808,11 +970,14 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
         with:
           go-version-file: desktop/go.mod
-          cache-dependency-path: desktop/go.sum
+          cache-dependency-path: |
+            desktop/go.sum
+            desktop/installer/go.sum
 
       # Wails links against WebKitGTK even for a plain go build.
       - name: System packages
         run: |
+          bash "$GITHUB_WORKSPACE/.github/scripts/ubuntu-sources.sh"
           sudo apt-get -o Acquire::Retries=5 update
           sudo apt-get -o Acquire::Retries=5 install -y --no-install-recommends libgtk-3-dev libwebkit2gtk-4.1-dev
 
@@ -827,6 +992,25 @@ jobs:
 
       - name: Test the test build
         run: go test -tags gtk3,updatetest . -count=1 -run 'Sample|TheTestBuild'
+
+      # The installer is a module of its own, so ./... above stops at its
+      # go.mod. It embeds the program it installs, which only a release build
+      # puts in payload/, so a stand-in takes its place here.
+      - name: Installer payload stand-in
+        working-directory: desktop/installer
+        run: mkdir -p payload && echo stand-in > payload/stand-in
+
+      - name: Vet the installer
+        working-directory: desktop/installer
+        run: go vet -tags gtk3 ./...
+
+      - name: Build the installer
+        working-directory: desktop/installer
+        run: go build -tags gtk3 ./...
+
+      - name: Test the installer
+        working-directory: desktop/installer
+        run: go test -tags gtk3 ./... -count=1
 
       # desktop.yml cross-builds the Windows arm64 bundle without cgo, so a
       # dependency that starts to need it fails here rather than at a release.

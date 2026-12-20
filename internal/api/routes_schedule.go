@@ -3,6 +3,7 @@ package api
 // The timetable, as the interface reads it and as it saves it.
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -42,11 +43,14 @@ func registerSchedule(reg *Registry, a *app.App) {
 				writeJSONStatus(w, http.StatusBadRequest, scheduleValidationError{Errors: errs})
 				return
 			}
-			// ApplySettings re-arms the runner and pushes a limit change to JD
+			// PatchSettings re-arms the runner and pushes a limit change to JD
 			// live; writing the store directly would not.
-			next := a.Settings.Get()
-			next.Schedule = body.Entries
-			if _, err := a.ApplySettings(next); err != nil {
+			raw, err := json.Marshal(body.Entries)
+			if err != nil {
+				http.Error(w, err.Error(), http.StatusInternalServerError)
+				return
+			}
+			if _, err := a.PatchSettings(map[string]json.RawMessage{"schedule": raw}); err != nil {
 				http.Error(w, err.Error(), http.StatusInternalServerError)
 				return
 			}

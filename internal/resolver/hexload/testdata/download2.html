@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Hexload - Secure Private Cloud Storage and CDN for Creators</title>
+</head>
+<body>
+{{if .SignedIn}}<a class="dropdown-item" href="https://hexload.com/?op=logout">Logout</a>
+{{end}}<form name="F1" method="POST" action="">
+	<input type="hidden" name="op" value="download2">
+	<input type="hidden" name="id" value="{{.ID}}">
+	<input type="hidden" name="rand" value="{{.Rand}}">
+	<input type="hidden" name="referer" value="https://hexload.com/{{.ID}}">
+	<input type="hidden" name="method_free" value="{{if not .Premium}}Free Download{{end}}">
+	<input type="hidden" name="method_premium" value="{{if .Premium}}1{{end}}">
+	<input type="hidden" name="adblock_detected" value="0">
+	<div class="col-sm-12 col-md-12 px-2" style="float: none;text-align: center;">
+{{if .Countdown}}    <div id="countdown_box" class="my-3 text-center" style="font-size: 1.15rem; font-weight: 600;">
+        Please wait <span id="timer_sec" class="dynamic-timer-num" style="font-weight: bold;">{{.Countdown}}</span> seconds...
+    </div>
+				<div style="display:none;">
+					<span id="countdown">Wait <span class="seconds">5</span> seconds</span>
+				</div>
+{{end}}{{if .Password}}				<b>Password:</b> <input type="password" name="password" class="myForm"><br>
+{{end}}{{if eq .Captcha "cf-turnstile" "g-recaptcha" "h-captcha"}}                    <div class="my-4 d-flex justify-content-center overflow-hidden">
+                        <div class="{{.Captcha}}" data-theme="auto" data-sitekey="{{.SiteKey}}"></div>
+                    </div>
+{{end}}                    <button id="downloadbtn" type="button" class="btn btn-success rounded mt-3 mb-3 text-white mx-auto shadow-lg px-4 py-3 font-weight-bold w-100" style="max-width: 380px;">
+                        <i class="fad fa-download text-white h5 mr-2"></i> <span class="h5">Create Download Link</span>
+                    </button>
+	</div>
+</form>
+<textarea readonly="" style="width: 100%">https://hexload.com/{{.ID}}</textarea>
+</body>
+</html>

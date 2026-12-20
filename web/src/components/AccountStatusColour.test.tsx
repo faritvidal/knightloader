@@ -6,7 +6,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { HosterLogin, SiteLogin } from '../lib/api';
 import { I18nProvider } from '../lib/i18n';
 import { ToastProvider } from '../lib/toast';
-import { HosterLoginSection, type HosterLogins } from './HosterLoginSection';
+import { HosterLoginRows, type HosterLogins } from './HosterLoginSection';
 import { SiteState } from './SiteLoginDialog';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -52,7 +52,7 @@ const patreon: SiteLogin = {
 /** The colour class the state's words wear. */
 function inkOf(node: React.ReactNode): string | undefined {
   act(() => root.render(<I18nProvider>{node}</I18nProvider>));
-  return host.querySelector('span')?.className.split(/\s+/).find((c) => /^text-(status|carbon)/.test(c));
+  return host.querySelector('span')?.className.split(/\s+/).find((c) => /^text-(status|stone)/.test(c));
 }
 
 it('paints a site that is not signed in, or whose session ran out, in the danger colour', () => {
@@ -85,12 +85,15 @@ it('paints a hoster login that waits for a sign-in or a code in the danger colou
     putSite: () => {},
     addSite: async () => undefined,
     removeSite: async () => {},
+    open: null,
+    setOpen: () => {},
+    openSite: () => {},
   };
   act(() =>
     root.render(
       <I18nProvider>
         <ToastProvider>
-          <HosterLoginSection data={data} adding={false} onAddClose={() => {}} />
+          <HosterLoginRows data={data} />
         </ToastProvider>
       </I18nProvider>,
     ),

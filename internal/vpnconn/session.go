@@ -58,9 +58,12 @@ type opener func(ctx context.Context, login Login) (*session, error)
 // Codes the VPN page words itself (web/src/lib/api.ts, VpnProvider.errorCode).
 const (
 	CodeConfigInvalid = "vpn-config-invalid"
-	CodeLoginRefused  = "vpn-login-refused"
-	CodeTimeout       = "vpn-timeout"
-	CodeDropped       = "vpn-dropped"
+	// CodeConfigNoDNS is a configuration of the user's own that names no
+	// name server, through which no download could look up its host.
+	CodeConfigNoDNS  = "vpn-config-no-dns"
+	CodeLoginRefused = "vpn-login-refused"
+	CodeTimeout      = "vpn-timeout"
+	CodeDropped      = "vpn-dropped"
 	// CodeDeviceLimit is an account that has all the devices or keys it
 	// allows registered already.
 	CodeDeviceLimit = "vpn-device-limit"
@@ -77,7 +80,7 @@ const (
 // not mend.
 func final(code string) bool {
 	switch code {
-	case CodeConfigInvalid, CodeLoginRefused, CodeDeviceLimit, CodeAccountExpired, CodeLocationUnknown:
+	case CodeConfigInvalid, CodeConfigNoDNS, CodeLoginRefused, CodeDeviceLimit, CodeAccountExpired, CodeLocationUnknown:
 		return true
 	}
 	return false
@@ -96,6 +99,9 @@ func openConfig(_ context.Context, login Login) (*session, error) {
 	cfg, err := vpn.ParseConfig(login["config"])
 	if err != nil {
 		return nil, &failure{CodeConfigInvalid, err}
+	}
+	if len(cfg.DNS) == 0 {
+		return nil, &failure{CodeConfigNoDNS, errors.New("vpn: the configuration names no DNS server, so nothing in the tunnel could look up a host name")}
 	}
 	return &session{cfg: cfg}, nil
 }

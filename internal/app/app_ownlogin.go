@@ -5,8 +5,8 @@ package app
 // (ownLoginState), and the client ranks at the login's row of the priority
 // card through its resolver's LoginHost (see dynamicPrio). Three kinds share
 // that path: the hosters downloaded on a premium login only (ownHoster), the
-// XFileSharing sites (app_xfs.go), and Pixeldrain and Gofile, whose login is
-// an API key (keyLogins).
+// XFileSharing sites (app_xfs.go), and Pixeldrain, Gofile and ExtMatrix, whose
+// login is an API key (keyLogins).
 
 import (
 	"context"
@@ -24,13 +24,20 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/core"
 	"github.com/junkerderprovinz/knightloader/internal/hostalias"
 	"github.com/junkerderprovinz/knightloader/internal/hosterauth"
-	"github.com/junkerderprovinz/knightloader/internal/httpx"
 	"github.com/junkerderprovinz/knightloader/internal/ownlogin"
 	"github.com/junkerderprovinz/knightloader/internal/resolver"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/alfafile"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/filefactory"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/filer"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/gigapeta"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/icerbox"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/keep2share"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/nitroflare"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/rapidgator"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/turbobit"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/upstore"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/webshare"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/yetishare"
 )
 
 // ownBackend is the backend of a hoster KnightLoader signs in to itself.
@@ -43,17 +50,11 @@ type ownBackend interface {
 	Status() ownlogin.Status
 }
 
-// linkInspectingResolver is a resolver that also names the links it is
-// given.
-type linkInspectingResolver interface {
-	resolver.Resolver
-	Inspect(ctx context.Context, urls []string) []resolver.LinkInfo
-}
-
 // ownHoster is one hoster KnightLoader signs in to itself, on the user's own
 // premium login, rather than handing the login to JD: Rapidgator, a site of
-// the Keep2Share family, Nitroflare or filer.net. It downloads its links on
-// the stored login and names every link of its host in the collector. The
+// the Keep2Share family, Nitroflare, filer.net, Turbobit, Hitfile, GigaPeta,
+// Upstore, Webshare, Alfafile, IcerBox or FileFactory. It downloads its links
+// on the stored login and names every link of its host in the collector. The
 // login is kept from JD (see ownLogin), and its row on the priority card
 // stands for the resolver (see dynamicPrio).
 type ownHoster struct {
@@ -63,7 +64,9 @@ type ownHoster struct {
 	site      string
 	normalize func(string) (string, bool)
 	be        ownBackend
-	res       linkInspectingResolver
+	// res names the links in the collector where it is a
+	// resolver.Inspector. Without that JD's plugin names them.
+	res resolver.Resolver
 	// free downloads the hoster's links without a login, nil for a hoster
 	// whose free downloads stay with JD.
 	free *ownFree
@@ -97,11 +100,23 @@ func (a *App) newOwnFree(id, site string, res resolver.Resolver, f *ownlogin.Fre
 // ownFreeID reports whether id is the resolver id of an own hoster's free
 // client. It reads the ids alone, so the app may ask holding its lock.
 func ownFreeID(id string) bool {
-	if id == rapidgator.FreeResolverID || id == filer.FreeResolverID {
+	switch id {
+	case rapidgator.FreeResolverID, filer.FreeResolverID, gigapeta.FreeResolverID, upstore.FreeResolverID, webshare.FreeResolverID,
+		filefactory.FreeResolverID:
 		return true
 	}
 	for _, h := range keep2share.Hosts {
 		if id == h.ID+"-free" {
+			return true
+		}
+	}
+	for _, h := range turbobit.Hosts {
+		if id == h.ID+"-free" {
+			return true
+		}
+	}
+	for _, s := range yetishare.Sites {
+		if id == s.FreeID() {
 			return true
 		}
 	}
@@ -111,9 +126,20 @@ func ownFreeID(id string) bool {
 // ownSites maps the resolver of every hoster downloaded on a premium login
 // only to the site its login is stored under.
 var ownSites = func() map[string]string {
-	m := map[string]string{rapidgator.ResolverID: rapidgator.Site, nitroflare.ResolverID: nitroflare.Site, filer.ResolverID: filer.Site}
+	m := map[string]string{
+		rapidgator.ResolverID: rapidgator.Site, nitroflare.ResolverID: nitroflare.Site, filer.ResolverID: filer.Site,
+		gigapeta.ResolverID: gigapeta.Site, upstore.ResolverID: upstore.Site,
+		webshare.ResolverID: webshare.Site, alfafile.ResolverID: alfafile.Site,
+		icerbox.ResolverID: icerbox.Site, filefactory.ResolverID: filefactory.Site,
+	}
 	for _, h := range keep2share.Hosts {
 		m[h.ID] = h.Site
+	}
+	for _, h := range turbobit.Hosts {
+		m[h.ID] = h.Site
+	}
+	for _, s := range yetishare.Sites {
+		m[s.ID] = s.Host
 	}
 	return m
 }()
@@ -132,7 +158,7 @@ func ownSite(host string) bool {
 
 // keyLogins are the hosts whose stored login is an API key or token
 // KnightLoader's own client sends along (see hosterSecret).
-var keyLogins = map[string]bool{"pixeldrain.com": true, "gofile.io": true}
+var keyLogins = map[string]bool{"pixeldrain.com": true, "gofile.io": true, "extmatrix.com": true}
 
 // ownLogin reports whether KnightLoader signs in to host with its own client
 // rather than handing the login to JD.
@@ -151,7 +177,7 @@ func (a *App) ownHosters(eng ownlogin.Downloader) []*ownHoster {
 	if a.own != nil {
 		return a.own
 	}
-	hc := httpx.New(httpx.Options{Class: httpx.ClassHosters, RefuseBrowserChecks: true})
+	hc := a.hosterHTTP()
 	// A login a hoster has just answered for may open or close the way down a
 	// link held for premium only was waiting for.
 	rg := rapidgator.NewBackend(rapidgator.NewClient(rapidgator.DefaultSite, hc), eng, a.onUpdate)
@@ -184,6 +210,49 @@ func (a *App) ownHosters(eng ownlogin.Downloader) []*ownHoster {
 	a.own = append(a.own, &ownHoster{id: filer.ResolverID, site: filer.Site,
 		normalize: filer.Normalize, be: fn, res: filer.Resolver{Backend: fn},
 		free: a.newOwnFree(filer.FreeResolverID, filer.Site, filer.FreeResolver{}, fnFree.Free, fnFree, fn.Handed)})
+	for _, h := range turbobit.Hosts {
+		b := turbobit.NewBackend(h, turbobit.NewClient(h, hc), eng, a.onUpdate)
+		b.Checked, b.Moved, b.Saved = a.refreshPremiumHolds, a.ownLoginMoved, a.keepOwnSession(h.Site)
+		b.Solve = a.solveFor(h.Site)
+		fb := turbobit.NewFreeBackend(h, turbobit.NewClient(h, hc), eng, a.onUpdate)
+		a.own = append(a.own, &ownHoster{id: h.ID, site: h.Site, normalize: h.Normalize, be: b, res: turbobit.Resolver{Backend: b},
+			free: a.newOwnFree(h.ID+"-free", h.Site, turbobit.FreeResolver{Host: h}, fb.Free, fb, b.Handed)})
+	}
+	gp := gigapeta.NewBackend(gigapeta.NewClient(gigapeta.DefaultSite, hc), eng, a.onUpdate)
+	gp.Checked, gp.Moved, gp.Saved = a.refreshPremiumHolds, a.ownLoginMoved, a.keepOwnSession(gigapeta.Site)
+	gpFree := gigapeta.NewFreeBackend(gigapeta.NewClient(gigapeta.DefaultSite, hc), eng, a.onUpdate)
+	a.own = append(a.own, &ownHoster{id: gigapeta.ResolverID, site: gigapeta.Site,
+		normalize: gigapeta.Normalize, be: gp, res: gigapeta.Resolver{Backend: gp},
+		free: a.newOwnFree(gigapeta.FreeResolverID, gigapeta.Site, gigapeta.FreeResolver{}, gpFree.Free, gpFree, gp.Handed)})
+	us := upstore.NewBackend(upstore.NewClient(upstore.DefaultSite, hc), eng, a.onUpdate)
+	us.Checked, us.Moved, us.Saved = a.refreshPremiumHolds, a.ownLoginMoved, a.keepOwnSession(upstore.Site)
+	us.Solve = a.solveFor(upstore.Site)
+	usFree := upstore.NewFreeBackend(upstore.NewClient(upstore.DefaultSite, hc), eng, a.onUpdate)
+	a.own = append(a.own, &ownHoster{id: upstore.ResolverID, site: upstore.Site,
+		normalize: upstore.Normalize, be: us, res: upstore.Resolver{Backend: us},
+		free: a.newOwnFree(upstore.FreeResolverID, upstore.Site, upstore.FreeResolver{}, usFree.Free, usFree, us.Handed)})
+	ws := webshare.NewBackend(webshare.NewClient(webshare.DefaultSite, hc), eng, a.onUpdate)
+	ws.Checked, ws.Moved, ws.Saved = a.refreshPremiumHolds, a.ownLoginMoved, a.keepOwnSession(webshare.Site)
+	wsFree := webshare.NewFreeBackend(webshare.NewClient(webshare.DefaultSite, hc), eng, a.onUpdate)
+	a.own = append(a.own, &ownHoster{id: webshare.ResolverID, site: webshare.Site,
+		normalize: webshare.Normalize, be: ws, res: webshare.Resolver{Backend: ws},
+		free: a.newOwnFree(webshare.FreeResolverID, webshare.Site, webshare.FreeResolver{}, wsFree.Free, wsFree, ws.Handed)})
+	af := alfafile.NewBackend(alfafile.NewClient(alfafile.DefaultSite, hc), eng, a.onUpdate)
+	af.Checked, af.Moved, af.Saved = a.refreshPremiumHolds, a.ownLoginMoved, a.keepOwnSession(alfafile.Site)
+	a.own = append(a.own, &ownHoster{id: alfafile.ResolverID, site: alfafile.Site,
+		normalize: alfafile.Normalize, be: af, res: alfafile.Resolver{Backend: af}})
+	ib := icerbox.NewBackend(icerbox.NewClient(icerbox.DefaultSite, hc), eng, a.onUpdate)
+	ib.Checked, ib.Moved, ib.Saved = a.refreshPremiumHolds, a.ownLoginMoved, a.keepOwnSession(icerbox.Site)
+	ib.Solve = a.solveFor(icerbox.Site)
+	a.own = append(a.own, &ownHoster{id: icerbox.ResolverID, site: icerbox.Site,
+		normalize: icerbox.Normalize, be: ib, res: icerbox.Resolver{Backend: ib}})
+	ff := filefactory.NewBackend(filefactory.NewClient(filefactory.DefaultSite, filefactory.DefaultBackend, hc), eng, a.onUpdate)
+	ff.Checked, ff.Moved, ff.Saved = a.refreshPremiumHolds, a.ownLoginMoved, a.keepOwnSession(filefactory.Site)
+	ffFree := filefactory.NewFreeBackend(filefactory.NewClient(filefactory.DefaultSite, filefactory.DefaultBackend, hc), eng, a.onUpdate)
+	a.own = append(a.own, &ownHoster{id: filefactory.ResolverID, site: filefactory.Site,
+		normalize: filefactory.Normalize, be: ff, res: filefactory.Resolver{Backend: ff},
+		free: a.newOwnFree(filefactory.FreeResolverID, filefactory.Site, filefactory.FreeResolver{}, ffFree.Free, ffFree, ff.Handed)})
+	a.addYetiShare(eng, hc)
 	return a.own
 }
 
@@ -338,50 +407,18 @@ func (a *App) ownLoginState(host string) (hosterauth.OwnState, bool) {
 	return hosterauth.OwnState{}, true
 }
 
-// inspectOwnHosterLinks fills in the name, size and state of every collected
-// file link of a hoster KnightLoader signs in to itself, whichever backend is
-// to fetch it, and returns the other ids. The hosters answer without a login
-// too, so a link JD fetches in free mode is named without JD's plugin.
-func (a *App) inspectOwnHosterLinks(ids []string) []string {
-	a.bmu.RLock()
-	own := a.own
-	a.bmu.RUnlock()
-	for _, h := range own {
-		var rest, targets, urls []string
-		a.mu.Lock()
-		for _, id := range ids {
-			t := a.tasks[id]
-			if t == nil {
-				continue
-			}
-			if _, ok := h.normalize(t.URL); !ok {
-				rest = append(rest, id)
-				continue
-			}
-			if t.Status == core.StatusCollected && !t.Skipped {
-				targets = append(targets, id)
-				urls = append(urls, t.URL)
-			}
-		}
-		a.mu.Unlock()
-		if len(targets) > 0 {
-			a.inspectOwnLinks(h.id, targets, urls, h.res.Inspect)
-		}
-		ids = rest
-	}
-	return ids
-}
-
 // ownQuota is one host waiting for its own daily download allowance.
 type ownQuota struct {
 	until    time.Time
 	resolver string
+	// waited is set at close when the playing queue's downloads wait on this
+	// hold, which ResumeRunning counts as running.
+	waited bool
 }
 
 // quotaHoldsFile is where the waits for a daily allowance outlive the process
-// that armed them. A spent allowance is not a reason to forget the wait on a
-// restart: JDownloader keeps such a download waiting until the reset, and so
-// does KnightLoader now.
+// that armed them. JDownloader keeps such a download waiting across a restart
+// until the reset, and so does KnightLoader.
 const quotaHoldsFile = "quota-holds.json"
 
 // quotaHoldRecord is one hold as it is written to disk.
@@ -389,29 +426,18 @@ type quotaHoldRecord struct {
 	Site     string    `json:"site"`
 	Resolver string    `json:"resolver"`
 	Until    time.Time `json:"until"`
-}
-
-// liftBootHaltLocked starts a queue that only the boot policy stopped once the
-// allowance it was waiting for comes back. A halt set by hand is left alone;
-// that one is the user's word, not the policy's. Caller holds a.mu.
-func (a *App) liftBootHaltLocked() {
-	if !a.bootHalt {
-		return
-	}
-	a.bootHalt = false
-	a.manualHalt = false
-	a.halted = false
+	Waited   bool      `json:"waited,omitempty"`
 }
 
 // saveQuotaHoldsLocked writes the holds so a restart in the middle of a wait
-// resumes at the reset instead of leaving the queue stopped. Caller holds a.mu.
+// keeps the host out of routing until the reset. Caller holds a.mu.
 func (a *App) saveQuotaHoldsLocked() {
 	if a.DataDir == "" {
 		return
 	}
 	recs := make([]quotaHoldRecord, 0, len(a.quotaHold))
 	for site, h := range a.quotaHold {
-		recs = append(recs, quotaHoldRecord{Site: site, Resolver: h.resolver, Until: h.until})
+		recs = append(recs, quotaHoldRecord{Site: site, Resolver: h.resolver, Until: h.until, Waited: h.waited})
 	}
 	sort.Slice(recs, func(i, j int) bool { return recs[i].Site < recs[j].Site })
 	data, err := json.MarshalIndent(recs, "", "  ")
@@ -430,46 +456,108 @@ func (a *App) saveQuotaHoldsLocked() {
 	}
 }
 
-// restoreQuotaHolds reads the holds a previous process left and arms their
-// release again. A hold whose reset passed while the app was down is released
-// at once, which is what makes a restart over the reset pick the downloads
-// back up. It runs once the task list is whole.
-func (a *App) restoreQuotaHolds() {
+// readQuotaHolds returns the holds a previous process left.
+func (a *App) readQuotaHolds() []quotaHoldRecord {
 	if a.DataDir == "" {
-		return
+		return nil
 	}
 	data, err := os.ReadFile(filepath.Join(a.DataDir, quotaHoldsFile))
 	if err != nil {
 		if !os.IsNotExist(err) {
 			log.Printf("could not read the daily allowance holds: %v", err)
 		}
-		return
+		return nil
 	}
 	var recs []quotaHoldRecord
 	if err := json.Unmarshal(data, &recs); err != nil {
 		log.Printf("could not read the daily allowance holds: %v", err)
-		return
+		return nil
 	}
-	// Restoring a hold only keeps its own site out of routing
-	// (quotaBlocksLocked). A queue the start policy stopped stays stopped:
-	// resumeOnStart is the user's word for every other host.
+	return recs
+}
+
+// restoreQuotaHolds puts back the holds a previous process left and arms
+// their release. A hold whose reset passed while the app was down is released at
+// once. Only the held host waits: whether the queue runs is the resume
+// policy's call, and a halt it set is lifted by the user alone. It runs once
+// the task list is whole.
+func (a *App) restoreQuotaHolds(recs []quotaHoldRecord) {
 	a.mu.Lock()
+	waited := false
 	for _, r := range recs {
+		waited = waited || r.Waited
 		if r.Site == "" || r.Until.IsZero() {
 			continue
 		}
 		a.quotaHold[r.Site] = ownQuota{until: r.Until, resolver: r.Resolver}
+		a.armQuotaReleaseLocked(r.Site, r.Until)
+	}
+	// The marks count for this start only. Left on disk, they would bring
+	// back a queue the user halts before a crash.
+	if waited {
+		a.saveQuotaHoldsLocked()
 	}
 	a.mu.Unlock()
 	for _, r := range recs {
-		if r.Site == "" || r.Until.IsZero() {
+		if r.Site != "" && r.Until.After(time.Now()) {
+			log.Printf("%s has no daily traffic left until %s; its downloads wait", r.Resolver, r.Until.Format(time.RFC3339))
+		}
+	}
+}
+
+// markQuotaWaits marks the holds that queued downloads wait on while the
+// queue plays, so the next start under ResumeRunning brings it back playing.
+// The file is written only when there is something to mark.
+func (a *App) markQuotaWaits() {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.manualHalt {
+		return
+	}
+	marked := false
+	for _, t := range a.tasks {
+		if t.Status != core.StatusQueued || !t.Enabled {
 			continue
 		}
-		due := r.Until
-		time.AfterFunc(time.Until(due)+time.Second, func() { a.releaseOwnQuota(r.Site, due) })
-		if due.After(time.Now()) {
-			log.Printf("%s has no daily traffic left until %s; its downloads wait", r.Resolver, due.Format(time.RFC3339))
+		site := siteOf(t.URL)
+		h, ok := a.quotaHold[site]
+		if !ok || h.waited || !time.Now().Before(h.until) {
+			continue
 		}
+		h.waited = true
+		a.quotaHold[site] = h
+		marked = true
+	}
+	if marked {
+		a.saveQuotaHoldsLocked()
+	}
+}
+
+// armQuotaReleaseLocked releases site's hold once due has passed, replacing
+// a release armed earlier for the same site. The release runs as tracked
+// work, so one that comes due while the app closes is refused or waited for.
+// Caller holds a.mu.
+func (a *App) armQuotaReleaseLocked(site string, due time.Time) {
+	if t := a.quotaTimer[site]; t != nil {
+		t.Stop()
+	}
+	a.quotaTimer[site] = time.AfterFunc(time.Until(due)+time.Second, func() {
+		if !a.track() {
+			return
+		}
+		defer a.wg.Done()
+		a.releaseOwnQuota(site, due)
+	})
+}
+
+// stopQuotaReleases stops every armed release, so a reset that falls after
+// Close writes nothing.
+func (a *App) stopQuotaReleases() {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	for site, t := range a.quotaTimer {
+		t.Stop()
+		delete(a.quotaTimer, site)
 	}
 }
 
@@ -503,12 +591,6 @@ func (a *App) accountWaitLocked(url string) core.Waiting {
 func (a *App) holdOwnQuota(resolverID, site string, until time.Time) {
 	site = hostalias.Canonical(site)
 	a.mu.Lock()
-	if a.quotaHold == nil {
-		a.quotaHold = map[string]ownQuota{}
-	}
-	if a.quotaResumed == nil {
-		a.quotaResumed = map[string]bool{}
-	}
 	cur, ok := a.quotaHold[site]
 	holding := ok && time.Now().Before(cur.until)
 	if until.After(time.Now()) {
@@ -517,6 +599,7 @@ func (a *App) holdOwnQuota(resolverID, site string, until time.Time) {
 			return
 		}
 		a.quotaHold[site] = ownQuota{until: until, resolver: resolverID}
+		a.armQuotaReleaseLocked(site, until)
 		a.saveQuotaHoldsLocked()
 		running, failed := a.quotaTaskIDsLocked(site)
 		a.mu.Unlock()
@@ -539,8 +622,6 @@ func (a *App) holdOwnQuota(resolverID, site string, until time.Time) {
 			a.dispatchLocked()
 			a.mu.Unlock()
 		}
-		due := until
-		time.AfterFunc(time.Until(due)+time.Second, func() { a.releaseOwnQuota(site, due) })
 		return
 	}
 	if !holding {
@@ -551,14 +632,11 @@ func (a *App) holdOwnQuota(resolverID, site string, until time.Time) {
 			a.mu.Unlock()
 			return
 		}
-		// The account can be read before the task list is loaded. Leave this
-		// for the pass that runs once the list is whole.
-		if len(a.tasks) == 0 {
+		// The account can be read while the boot is still loading the list.
+		// Leave this for the pass that runs once the list is whole.
+		if !a.listLoaded {
 			a.mu.Unlock()
 			return
-		}
-		if a.quotaResumed == nil {
-			a.quotaResumed = map[string]bool{}
 		}
 		a.quotaResumed[site] = true
 		freeRunning := a.quotaFreeRunningLocked(site)
@@ -590,7 +668,6 @@ func (a *App) holdOwnQuota(resolverID, site string, until time.Time) {
 	}
 	a.quotaResumed[site] = true
 	delete(a.quotaHold, site)
-	a.liftBootHaltLocked()
 	a.saveQuotaHoldsLocked()
 	failed := a.quotaFailedLocked(site)
 	a.mu.Unlock()
@@ -614,7 +691,6 @@ func (a *App) releaseOwnQuota(site string, due time.Time) {
 		return
 	}
 	delete(a.quotaHold, site)
-	a.liftBootHaltLocked()
 	a.saveQuotaHoldsLocked()
 	failed := a.quotaFailedLocked(site)
 	a.mu.Unlock()

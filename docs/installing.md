@@ -38,6 +38,10 @@ read it, as an octal mask such as `000`, `002` or `022`. With `--user` the
 container starts as that account straight away, and `PUID` and `PGID` are not
 read. Settings, Health & diagnostics shows which user and mask are in force.
 
+On TrueNAS, install KnightLoader from the
+[app catalog](https://apps.truenas.com/catalog/knightloader_community/): open
+Apps, then Discover Apps, and search for KnightLoader.
+
 ### Updating the container
 
 A container does not update itself. The Version card under Settings, Info
@@ -56,8 +60,7 @@ password is hashed with Argon2id and peppered with the key. The session key,
 the second factor and its recovery codes, the key that seals the stored
 accounts, every password, token and command line in `settings.json`, and the
 archive and download passwords stored with each download are sealed with it,
-and so are the backups: the one you download from Settings and the ones
-written on a schedule. Somebody who
+and so is the backup password of the automatic backups. Somebody who
 copies the appdata folder, through a backup plugin for instance, gets nothing
 they can use.
 
@@ -83,11 +86,18 @@ the next time you sign in. Without the variable everything works as before. On
 the Security page the info bubble beside **Encryption key** says what the key does and
 how to add one.
 
-A sealed backup ends in `.zip.sealed`. On an instance with another key or none,
-enter the key of the instance that made it with the upload; everything in it
-is then sealed again with the key of the instance it lands on. Backups made
-before the key still restore. A backup without a key holds every password
-readable.
+Backups do not depend on the key. A backup carries the stored passwords only
+locked with a password of its own, the one typed for a download or the backup
+password of the automatic backups, so it restores on an instance with any key
+or none. That backup password is kept in `backup-lock.json` in the data
+folder, sealed with the key. Without a key it is stored as it is, readable
+only by the account KnightLoader runs as, like every other secret in the
+folder then, and it never goes into a backup.
+
+Older backups sealed with the key end in `.zip.sealed`. On an instance with
+another key or none, enter the key of the instance that made it with the
+upload. Everything in it is then sealed again with the key of the instance it
+lands on. Older backups made without a key hold every password readable.
 
 ### Behind a reverse proxy
 
@@ -141,6 +151,20 @@ example.com {
     redir /kl /kl/
     handle /kl/* {
         reverse_proxy knightloader:8749
+    }
+}
+```
+
+Caddy, stripping it, with nothing set. `handle_path` takes the prefix off, so
+`header_up` has to name it:
+
+```
+example.com {
+    redir /kl /kl/
+    handle_path /kl/* {
+        reverse_proxy knightloader:8749 {
+            header_up X-Forwarded-Prefix /kl
+        }
     }
 }
 ```
@@ -260,10 +284,36 @@ On Linux the window needs WebKitGTK: `libwebkit2gtk-4.1-0`. The
 The desktop app makes its own [encryption key](#encryption-key) at the first start and keeps
 it in the operating system's credential store (Windows Credential Manager, the
 macOS Keychain, the Secret Service on Linux) as `app-key` under `KnightLoader`.
-Its data folder and its backups then open only with that key. To move them to
+Its data folder then opens only with that key. To move them to
 another computer, copy the value and, before KnightLoader first starts there,
 store it under the same name or set it as `KL_APP_KEY`. Without a usable
 credential store the app runs without a key, as before.
+
+#### Master password
+
+Under Settings, Access, a master password keeps that key locked with the
+password instead of in the credential store. The key is then wrapped in
+`master-key.json` in the data folder: Argon2id with 64 MiB, three passes and
+four lanes turns the password into a key, and AES-256-GCM seals the app key
+with it. The app asks for the password at every start, and without it the
+stored logins, API keys, tokens, cookies and VPN logins stay sealed. A
+forgotten master password cannot be recovered, so those are gone with it.
+Older backups made before the app had a key hold the logins in readable form.
+Make a new one and delete them.
+
+Downloaded files, the download list and history in the database, and the log
+files are not encrypted, and neither are the files the window's web view keeps.
+A copy of the data folder or a stolen disk then gives away no accounts, but it
+still shows what was downloaded.
+
+The window locks on **Lock now**. It locks after an idle time as well once you
+pick one, which is off until you do. Locking hides the interface and refuses the API, but
+downloads keep running, since the key stays in memory until the app quits. The
+phone app and the browser extension say that the desktop app is locked until
+someone unlocks it at the computer, and they can never unlock it or change the
+password themselves. Removing the master password puts the key back into the
+credential store, so it needs one. With `KL_APP_KEY` set the key comes from
+there and no master password can be set.
 
 While a download is running, or its files are being checked, unpacked or moved,
 the desktop app keeps the computer from going to sleep, and once nothing is
@@ -329,9 +379,11 @@ KnightLoader, so nothing changes while it runs, and a note in the corner of the
 window says when it is ready. Pre-releases are never installed. **Update
 automatically** on the Version card under Settings, Info turns this off; it is
 on from the start. When **Check for updates** there finds a newer release,
-**Update now** fetches it at once instead of waiting for the next daily check.
-Once a new version is in place, **Restart for** on the same card closes
-KnightLoader and opens the new one, so you need not wait for the next start.
+**Update now** fetches it at once instead of waiting for the next daily check,
+puts it in place and restarts KnightLoader into it. When a new version already
+waits for the next start, the card and the note in the corner offer **Restart
+now** instead. A restart stops running downloads the way quitting does, and they
+carry on when the new version opens.
 
 **The installed copy** on Windows cannot replace itself, since no user may
 write to its folder. A scheduled task named **KnightLoader Update** does it instead,
@@ -343,12 +395,13 @@ switch applies to everyone on the computer: it lives in
 `%ProgramData%\KnightLoader\settings.json`, which every user may change, and the
 task skips its run while it is off. An open window notices within ten minutes
 when the task has put a new version in place and shows the note. **Update
-now** does not wait for the task. Windows asks for an administrator, and
-KnightLoader then does at once what the task does, whatever the switch says: it
-downloads the release, checks it against `checksums.txt` and replaces
-`KnightLoader.exe`. **Restart for** then opens the new version. The replaced
-program waits beside the new one as `KnightLoader.exe.old` until a later run
-removes it.
+now** starts the task at once, which the installer lets everyone signed in to
+the computer do, and the task then updates whatever the switch says. Once the
+new version is in place, KnightLoader restarts into it. Where signed-in users
+may not start the task yet, as after an install by an older installer, Windows
+asks for an administrator instead, and the task's next run opens it. The
+replaced program waits beside the new one as `KnightLoader.exe.old`, and the new
+version has the task remove it once the old one has closed.
 
 **A portable copy** updates itself while it runs: a minute after it starts and
 once a day after that, in its own folder, and it stays portable. The app on

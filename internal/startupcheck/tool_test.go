@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"os/exec"
 	"strings"
 	"testing"
 	"time"
@@ -16,8 +17,9 @@ import (
 // needs proving is how this package treats a process that prints a banner, one
 // that exits non-zero, and one that never answers, and none of those needs a
 // real ffmpeg. Building one per case would also add a `go build` to every run
-// of the suite, including under -race.
-const helperEnv = "KL_STARTUPCHECK_HELPER"
+// of the suite, including under -race. The variable does not start with KL_,
+// which execx keeps from every program it runs.
+const helperEnv = "STARTUPCHECK_TEST_HELPER"
 
 // helperTool is a ToolTarget wired to the helper above. Resolve is used rather
 // than Bin because os.Args[0] is an absolute path that is not on PATH, which
@@ -63,6 +65,17 @@ func TestHelperProcess(t *testing.T) {
 		fmt.Fprintln(os.Stderr, "ModuleNotFoundError: No module named 'yt_dlp'")
 		os.Exit(1)
 	case "hang":
+		time.Sleep(30 * time.Second)
+		os.Exit(0)
+	case "orphan":
+		// A wrapper script that does not exec: its child inherits the output
+		// and outlives it.
+		child := exec.Command(os.Args[0], "-test.run=TestHelperProcess")
+		child.Env = append(os.Environ(), helperEnv+"=hang")
+		child.Stdout, child.Stderr = os.Stdout, os.Stderr
+		if err := child.Start(); err != nil {
+			os.Exit(3)
+		}
 		time.Sleep(30 * time.Second)
 		os.Exit(0)
 	case "slow":
@@ -152,6 +165,17 @@ func TestToolTimeoutRatherThanAHang(t *testing.T) {
 	c := Tool(context.Background(), helperTool(t, IDFfprobe, "hang"), 150*time.Millisecond)
 	if took := time.Since(start); took > 10*time.Second {
 		t.Fatalf("the probe took %s; the deadline did nothing", took)
+	}
+	if c.Code != CodeTimeout {
+		t.Errorf("code = %q, want %q", c.Code, CodeTimeout)
+	}
+}
+
+func TestToolTimeoutHoldsWhenAChildKeepsTheOutputOpen(t *testing.T) {
+	start := time.Now()
+	c := Tool(context.Background(), helperTool(t, IDYtdlp, "orphan"), 150*time.Millisecond)
+	if took := time.Since(start); took > 10*time.Second {
+		t.Fatalf("the probe took %s; a child holding the output kept it past its deadline", took)
 	}
 	if c.Code != CodeTimeout {
 		t.Errorf("code = %q, want %q", c.Code, CodeTimeout)

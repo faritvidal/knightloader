@@ -56,13 +56,13 @@ function header(items: Task[]) {
 const uploadRate = (out: HTMLElement) => out.querySelector('[data-new="seed-rate"]');
 
 it('shows what a seeding torrent uploads, with no glyph in front', () => {
-  const out = cell(torrent({ seeding: true, uploadSpeed: 2000 }));
-  expect(uploadRate(out)?.textContent).toBe('2.0 kB/s');
+  const out = cell(torrent({ seeding: true, uploadSpeed: 2048 }));
+  expect(uploadRate(out)?.textContent).toBe('2 kB/s');
   expect(out.querySelector('svg')).toBeNull();
 });
 
 it('shows 0 B/s for a seed nobody takes from', () => {
-  expect(cell(torrent({ seeding: true })).textContent).toContain('0 B/s');
+  expect(cell(torrent({ seeding: true })).textContent).toContain('0 byte/s');
 });
 
 it('shows nothing for a finished torrent that no longer seeds', () => {
@@ -72,17 +72,17 @@ it('shows nothing for a finished torrent that no longer seeds', () => {
 });
 
 it('keeps the download speed for a torrent still downloading', () => {
-  const out = cell(torrent({ status: 'running', loaded: 10, speed: 4000, uploadSpeed: 2000 }));
-  expect(out.textContent).toContain('4.0 kB/s');
+  const out = cell(torrent({ status: 'running', loaded: 10, speed: 4096, uploadSpeed: 2048 }));
+  expect(out.textContent).toContain('4 kB/s');
   expect(uploadRate(out)).toBeNull();
 });
 
 it('sums the uploads of a package that only seeds', () => {
   const out = header([
-    torrent({ id: 'a', seeding: true, uploadSpeed: 1000 }),
-    torrent({ id: 'b', seeding: true, uploadSpeed: 1000 }),
+    torrent({ id: 'a', seeding: true, uploadSpeed: 1024 }),
+    torrent({ id: 'b', seeding: true, uploadSpeed: 1024 }),
   ]);
-  expect(uploadRate(out)?.textContent).toBe('2.0 kB/s');
+  expect(uploadRate(out)?.textContent).toBe('2 kB/s');
 });
 
 it('sorts seeding rows by their upload', () => {
@@ -110,7 +110,7 @@ function bubbleOver(el: Element): string | null | undefined {
 
 it('shows the speed of a service still fetching a torrent, named as the service', () => {
   const out = cell(
-    torrent({ status: 'running', resolver: 'alldebrid', loaded: 0, remote: { progress: 0.4, speed: 2_500_000 } }),
+    torrent({ status: 'running', resolver: 'alldebrid', loaded: 0, remote: { progress: 0.4, speed: 2.5 * 1024 ** 2 } }),
   );
   const rate = remoteRate(out);
   expect(rate?.textContent).toBe('2.5 MB/s');

@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Download {{.Name}}</title>
+</head>
+<body>
+{{if .SignedIn}}        <a href="https://datavaults.co/?op=logout" class="btn me-2 px-4 rounded-5">Logout</a>
+{{end}}  <script src="https://datavaults.co/js/countdown.js?v=13"></script>
+<div class="container">
+      <div class="col-12 my-3 my-lg-0 ">
+        <form name="F1" method="POST" action="">
+          <input type="hidden" name="op" value="download2">
+          <input type="hidden" name="id" value="{{.ID}}">
+          <input type="hidden" name="rand" value="{{.Rand}}">
+          <input type="hidden" name="referer" value="https://datavaults.co/{{.ID}}">
+          <input type="hidden" name="method_free" value="{{if not .Premium}}Free Download{{end}}">
+          <input type="hidden" name="method_premium" value="{{if .Premium}}1{{end}}">
+{{if .Password}}          <b>Password:</b> <input type="password" name="password" class="form-control">
+{{end}}		  <div class="rounded">
+					  <h1 class="download-title text-truncate mb-2 text-white">
+						{{.Name}}
+					  </h1>
+					<div class="text-center">
+					  <button id="downloadbtn" class="btn btn-primary download-btn downloadbtn w-100" style="background:#3399ff;">
+						<div class="row align-items-center g-3" data-status="active">
+						  <div class="col-auto">
+							<div class="large fw-600">Download ({{.Size}})</div>
+						  </div>
+						</div>
+{{if .Countdown}}						  <div id="countdown" class="row align-items-center g-3" data-status="disabled">
+							<div class="col-auto">
+							  <div class="large fw-600 countdown">
+								Wait <span id="seconds">
+									{{.Countdown}}
+								  </span>
+								  seconds
+							  </div>
+							</div>
+						  </div>
+{{end}}					  </button>
+			  		</div>
+	  	  </div>
+{{if eq .Captcha "cf-turnstile" "g-recaptcha" "h-captcha"}}            <div class="text-center mb-4">
+              <div class="d-inline-block">
+                <script src='https://www.google.com/recaptcha/api.js'></script>
+<div class="{{.Captcha}}" data-sitekey="{{.SiteKey}}"></div>
+              </div>
+            </div>
+{{end}}        </form>
+      </div>
+</div>
+</body>
+</html>

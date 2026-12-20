@@ -33,6 +33,7 @@ import (
 	"github.com/GopeedLab/gopeed/pkg/base"
 	"github.com/GopeedLab/gopeed/pkg/download"
 	fhttp "github.com/GopeedLab/gopeed/pkg/protocol/http"
+	"github.com/junkerderprovinz/knightloader/internal/bytesize"
 	"github.com/junkerderprovinz/knightloader/internal/core"
 	"github.com/junkerderprovinz/knightloader/internal/httpx"
 )
@@ -239,17 +240,23 @@ func (k *keptTransfers) moved(gid, path string) error {
 
 // ownShare is opts with the connections of req's own link alone. Start
 // multiplies the count by the sources, and a transfer carried on without them
-// would open all of those connections to its own link.
+// would open all of those connections to its own link. A source that is the
+// own link, as forgetAttempt leaves them, has been taken off already.
 func ownShare(req *base.Request, opts *base.Options) *base.Options {
 	rx, ok := req.Extra.(*fhttp.ReqExtra)
-	if !ok || len(rx.Mirrors) == 0 {
-		return opts
-	}
-	ox, ok := opts.Extra.(*fhttp.OptsExtra)
 	if !ok {
 		return opts
 	}
-	n := 1 + len(rx.Mirrors)
+	n := 1
+	for _, m := range rx.Mirrors {
+		if m != req.URL {
+			n++
+		}
+	}
+	ox, ok := opts.Extra.(*fhttp.OptsExtra)
+	if n == 1 || !ok {
+		return opts
+	}
 	own, extra := *opts, *ox
 	extra.Connections = max(1, (ox.Connections+n-1)/n)
 	own.Extra = &extra
@@ -383,21 +390,27 @@ func heldFile(t *download.Task) (string, bool) {
 		return "", false
 	}
 	file := settledFile(t)
-	fi, err := os.Lstat(file)
-	return file, err == nil && fi.Mode().IsRegular() && fi.Size() == t.Meta.Res.Size
+	return file, wholeFile(file, t.Meta.Res.Size)
+}
+
+// wholeFile reports whether path is a regular file of size bytes, the whole
+// preallocated file a transfer writes into.
+func wholeFile(path string, size int64) bool {
+	fi, err := os.Lstat(path)
+	return err == nil && fi.Mode().IsRegular() && fi.Size() == size
 }
 
 // Resumes reports whether the next Start of the task carries on writing file,
-// with a transfer of it from before a restart or a failure. The caller leaves the file where
-// it is then; if the server does not send it in ranges, the start deletes
-// it before it begins again.
+// with a transfer of it from before a restart or a failure. The caller leaves
+// the file where it is then; if the server does not send it in ranges, the
+// start deletes it before it begins again.
 func (e *Engine) Resumes(taskID, file string) bool {
 	e.mu.Lock()
 	gid := e.restored[taskID]
 	m := e.mends[taskID]
 	e.mu.Unlock()
 	if m != nil && m.failed && file != "" {
-		return filepath.Clean(m.file) == filepath.Clean(file)
+		return filepath.Clean(m.file) == filepath.Clean(file) && wholeFile(m.file, m.size)
 	}
 	if gid == "" || file == "" {
 		return false
@@ -407,8 +420,8 @@ func (e *Engine) Resumes(taskID, file string) bool {
 }
 
 // Holds reports whether the task has a transfer from before a restart or a
-// failure that its next Start carries on with. A retry then goes through Start again, rather
-// than through Remove, which deletes the bytes.
+// failure that its next Start carries on with. A retry then goes through Start
+// again, rather than through Remove, which deletes the bytes.
 func (e *Engine) Holds(taskID string) bool {
 	e.mu.Lock()
 	defer e.mu.Unlock()
@@ -434,11 +447,10 @@ func (e *Engine) PruneRestored(known func(taskID string) bool) {
 }
 
 // takeUp carries on with the transfer of j's task from before the restart or
-// the failure, and
-// reports whether the start is over: carried on, failed with the transfer kept
-// for the next start, or ended by a pause or a removal meanwhile. Otherwise the
-// old transfer is gone, with its file if that was still the transfer's, and the
-// start begins afresh.
+// the failure, and reports whether the start is over: carried on, failed with
+// the transfer kept for the next start, or ended by a pause or a removal
+// meanwhile. Otherwise the old transfer is gone, with its file if that was
+// still the transfer's, and the start begins afresh.
 func (e *Engine) takeUp(j Job, s *start) bool {
 	if e.takeUpMend(j, s) {
 		return true
@@ -485,7 +497,7 @@ func (e *Engine) takeUp(j Job, s *start) bool {
 // keepFailed holds the transfer gid of the task that has just failed for the
 // task's next Start, as a pause from before a restart is held, when it was
 // fetched in ranges, got some way, and its whole preallocated file is still
-// there. Any other failure starts over at the next attempt, as before.
+// there. Any other failure starts over at the next attempt.
 //
 // It runs in the library's error event, before the app is told: the transfer
 // has ended, so its layout holds still, and no new start can race it.
@@ -525,12 +537,35 @@ func (e *Engine) carryOn(j Job, gid string, t *download.Task, file string) {
 		loaded = t.Progress.Downloaded
 	}
 	e.emit(j.TaskID, core.Update{Status: core.StatusRunning, Name: filepath.Base(file), Size: t.Meta.Res.Size, Loaded: loaded, File: file})
+	// The patch moves the task to j's link but keeps the date its first link
+	// was answered with. That server's dates say nothing about this one's, so
+	// neither a later probe nor a mend may hold this link to it.
+	if j.URL != t.Meta.Req.URL {
+		t.Meta.Res.Files[0].Ctime = nil
+	}
+	forgetAttempt(t, j.URL)
 	err := e.d.Patch(gid, req, nil)
 	if err == nil {
 		err = e.d.Continue(&download.TaskFilter{IDs: []string{gid}})
 	}
 	if err != nil {
 		e.emit(j.TaskID, core.Update{Status: core.StatusError, Err: err.Error(), File: file})
+	}
+}
+
+// forgetAttempt drops the headers and further sources a failed attempt left in
+// library task t, since the library's patch merges headers and keeps sources.
+// A connection keeps the index of its source, so each further source becomes
+// link rather than going, and the connections are cut to link's own share.
+func forgetAttempt(t *download.Task, link string) {
+	rx, ok := t.Meta.Req.Extra.(*fhttp.ReqExtra)
+	if !ok {
+		return
+	}
+	rx.Header = nil
+	t.Meta.Opts = ownShare(t.Meta.Req, t.Meta.Opts)
+	for i := range rx.Mirrors {
+		rx.Mirrors[i] = link
 	}
 }
 
@@ -581,14 +616,19 @@ func (e *Engine) probeRest(j Job, t *download.Task) error {
 	switch resp.StatusCode {
 	case http.StatusPartialContent:
 	case http.StatusOK:
+		// An expired link can answer with a page of its own, as in fetch:
+		// only the whole file settles that the server ignores ranges.
+		if resp.ContentLength >= 0 && resp.ContentLength != size {
+			return fmt.Errorf("the server answered with %s, not the %s this download began with", bytesize.Text(resp.ContentLength), bytesize.Text(size))
+		}
 		return otherFile("the server sends this file only from the start")
 	case http.StatusRequestedRangeNotSatisfiable:
-		return otherFile(fmt.Sprintf("the file on the server is not the %s this download began with", mb(size)))
+		return otherFile(fmt.Sprintf("the file on the server is not the %s this download began with", bytesize.Text(size)))
 	default:
 		return fmt.Errorf("the server answered a request for part of the file with HTTP %d", resp.StatusCode)
 	}
 	if start, total, ok := contentRange(resp.Header.Get("Content-Range")); !ok || start != 0 || total != size {
-		return otherFile(fmt.Sprintf("the file on the server is not the %s this download began with", mb(size)))
+		return otherFile(fmt.Sprintf("the file on the server is not the %s this download began with", bytesize.Text(size)))
 	}
 	// Another link may come from another server with its own dates, as in
 	// fetch.

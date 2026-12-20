@@ -37,6 +37,7 @@ import (
 	"image/png"
 	"io"
 	"log"
+	"maps"
 	"net"
 	"net/http"
 	"net/url"
@@ -52,6 +53,7 @@ import (
 	"golang.org/x/image/draw"
 	_ "golang.org/x/image/webp" // registers the WebP decoder
 
+	hostericons "github.com/junkerderprovinz/knightloader/assets/hoster-icons"
 	"github.com/junkerderprovinz/knightloader/internal/app"
 )
 
@@ -133,7 +135,7 @@ func main() {
 	}
 	var fetch []string
 	for _, h := range wanted {
-		if _, bad := otherIcon[h]; !bad && (*refresh || kept[h] == "") {
+		if _, bad := hostericons.OtherIcon[h]; !bad && (*refresh || kept[h] == "") {
 			fetch = append(fetch, h)
 		}
 	}
@@ -143,7 +145,7 @@ func main() {
 	found := fetchAll(fetch, bestIcon)
 	icons := map[string]icon{}
 	for _, h := range wanted {
-		if why, bad := otherIcon[h]; bad {
+		if why, bad := hostericons.OtherIcon[h]; bad {
 			log.Printf("site icon left out, %s: %s", h, why)
 			continue
 		}
@@ -201,44 +203,41 @@ func main() {
 	}
 }
 
-// otherIcon are hosts whose site icon, or the icon services' copy of it, is
-// somebody else's, and why, and otherLogo those whose header logo is. Every
-// check here passes such a picture, so these lists come from looking at the
-// set.
-var otherIcon = map[string]string{
-	"bootyexpo.net":    "an empty frame",
-	"dosyaupload.com":  "a stock upload cloud, which other hosters show as well",
-	"dr-farfar.net":    "Google's mark",
-	"oraloverdose.com": "the network's mark, which its other sites show as well",
-	"pornoid.cz":       "the web host's parking page",
-	"uptomega.net":     "a file-sharing script's default, which other hosters show as well",
-}
-
+// otherLogo are hosts whose header logo is somebody else's, and why. Every
+// check here passes such a picture, so this list, like hostericons.OtherIcon,
+// comes from looking at the set.
 var otherLogo = map[string]string{
 	"brazzers.com":    "the payment provider's",
 	"fileland.io":     "the domain registrar's parking page",
 	"filepv.com":      "KatFile's",
 	"mundofile.com":   "the file-sharing script's default",
 	"nxtfiledrop.com": "a menu arrow",
-	"sharing.wtf":     "a shuffle button",
 	"wayshare.cc":     "a sign-in button",
 }
 
 // checkOffline asks whether each host's site answers, for the picker's hosts
 // and those already in the list at path, which an instance leaves out of
 // the picker. It writes the offline ones back to path and returns them
-// with the reason.
+// with the reason. A host the list names as abandoned is kept without asking,
+// since its site still answers.
 func checkOffline(hosts []string, path string) (map[string]string, error) {
 	listed, err := os.ReadFile(path)
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return nil, err
 	}
 	check := slices.Clone(hosts)
+	abandoned := map[string]string{}
 	for _, line := range strings.Split(string(listed), "\n") {
-		if host, _, _ := strings.Cut(strings.TrimSpace(line), "\t"); host != "" {
+		host, why, _ := strings.Cut(strings.TrimSpace(line), "\t")
+		switch {
+		case host == "":
+		case strings.HasPrefix(why, app.OfflineAbandoned):
+			abandoned[host] = why
+		default:
 			check = append(check, host)
 		}
 	}
+	check = slices.DeleteFunc(check, func(h string) bool { return abandoned[h] != "" })
 	slices.Sort(check)
 	check = slices.Compact(check)
 
@@ -279,14 +278,13 @@ func checkOffline(hosts []string, path string) (map[string]string, error) {
 		}
 	}
 	ask(again, 4)
+	maps.Copy(out, abandoned)
 
 	var b strings.Builder
-	for _, h := range check {
-		if why := out[h]; why != "" {
-			fmt.Fprintf(&b, "%s\t%s\n", h, why)
-		}
+	for _, h := range slices.Sorted(maps.Keys(out)) {
+		fmt.Fprintf(&b, "%s\t%s\n", h, out[h])
 	}
-	log.Printf("%d of %d hosts are offline", len(out), len(check))
+	log.Printf("%d of %d hosts are offline", len(out), len(check)+len(abandoned))
 	return out, os.WriteFile(path, []byte(b.String()), 0o644)
 }
 

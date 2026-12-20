@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"compress/gzip"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -354,6 +355,8 @@ func TestDestDirStripsArchiveSuffix(t *testing.T) {
 		{"notes.txt.zst", "notes.txt"},
 		{"bundle.zip", "bundle"},
 		{"film.part01.rar", "film"},
+		{"show.part001.rar", "show"},
+		{"show.Part01.rar", "show"},
 		{"set.7z.001", "set"},
 	}
 	for _, c := range cases {
@@ -508,5 +511,85 @@ func TestASingleCompressedFileIsCheckedWhereItLands(t *testing.T) {
 	}
 	if _, err := os.Stat(target); !os.IsNotExist(err) {
 		t.Errorf("the file was written: %v", err)
+	}
+}
+
+// gnuSparseTar is a GNU tar holding name as a sparse file of size bytes whose
+// only data is body at off, as tar -S writes it. archive/tar reads that format
+// but does not write it, so the header is patched by hand.
+func gnuSparseTar(t *testing.T, name string, size, off int64, body []byte) []byte {
+	t.Helper()
+	var buf bytes.Buffer
+	tw := tar.NewWriter(&buf)
+	h := &tar.Header{Name: name, Mode: 0o644, Size: int64(len(body)), Typeflag: tar.TypeReg, Format: tar.FormatGNU}
+	if err := tw.WriteHeader(h); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := tw.Write(body); err != nil {
+		t.Fatal(err)
+	}
+	if err := tw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	b := buf.Bytes()
+	octal := func(at int, v int64) { copy(b[at:at+12], fmt.Sprintf("%011o\x00", v)) }
+	b[156] = tar.TypeGNUSparse
+	octal(386, off)
+	octal(398, int64(len(body)))
+	octal(483, size)
+	copy(b[148:156], "        ")
+	var sum int64
+	for _, c := range b[:512] {
+		sum += int64(c)
+	}
+	copy(b[148:156], fmt.Sprintf("%06o\x00 ", sum))
+	return b
+}
+
+func TestASparseTarEntryIsUnpacked(t *testing.T) {
+	dir := t.TempDir()
+	arc := filepath.Join(dir, "image.tar")
+	body := bytes.Repeat([]byte("x"), 512)
+	if err := os.WriteFile(arc, gnuSparseTar(t, "disk.img", 2048, 1024, body), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	res, err := Extract(arc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := append(make([]byte, 1024), body...)
+	want = append(want, make([]byte, 512)...)
+	got, err := os.ReadFile(filepath.Join(dir, "image", "disk.img"))
+	if err != nil || !bytes.Equal(got, want) || res.Files != 1 {
+		t.Fatalf("disk.img came out as %d bytes (%v), Files = %d", len(got), err, res.Files)
+	}
+}
+
+func TestAHardLinkInATarIsUnpackedAsACopy(t *testing.T) {
+	dir := t.TempDir()
+	arc := filepath.Join(dir, "tree.tar")
+	var buf bytes.Buffer
+	tw := tar.NewWriter(&buf)
+	_ = tw.WriteHeader(&tar.Header{Name: "tree/a.txt", Mode: 0o644, Size: 5, Typeflag: tar.TypeReg})
+	_, _ = tw.Write([]byte("hello"))
+	_ = tw.WriteHeader(&tar.Header{Name: "tree/b.txt", Mode: 0o644, Typeflag: tar.TypeLink, Linkname: "tree/a.txt"})
+	_ = tw.WriteHeader(&tar.Header{Name: "tree/c.txt", Mode: 0o644, Typeflag: tar.TypeLink, Linkname: "../outside.txt"})
+	_ = tw.Close()
+	if err := os.WriteFile(arc, buf.Bytes(), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "outside.txt"), []byte("not yours"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	_, err := Extract(arc)
+	if err == nil {
+		t.Fatal("a link to a file outside the archive was unpacked without an error")
+	}
+	got, rerr := os.ReadFile(filepath.Join(dir, "tree", "b.txt"))
+	if rerr != nil || string(got) != "hello" {
+		t.Fatalf("b.txt = %q, %v", got, rerr)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "tree", "c.txt")); err == nil {
+		t.Fatal("a link to a file outside the archive was unpacked")
 	}
 }

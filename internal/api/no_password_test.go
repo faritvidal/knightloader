@@ -54,9 +54,15 @@ func TestWithoutAPasswordEverythingIsOpen(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(a.AutoBackupDir(), auto), []byte("PK"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	for _, path := range []string{"/api/system/backup", "/api/system/backups/" + auto} {
-		if code, _, body := sendJSON(t, c, http.MethodGet, srv.URL+path, nil); code != http.StatusOK {
-			t.Errorf("GET %s answered %d %.80s, want 200", path, code, body)
+	for _, r := range []struct {
+		method, path string
+		body         any
+	}{
+		{http.MethodPost, "/api/system/backup", map[string]string{"password": "a-backup-password"}},
+		{http.MethodGet, "/api/system/backups/" + auto, nil},
+	} {
+		if code, _, body := sendJSON(t, c, r.method, srv.URL+r.path, r.body); code != http.StatusOK {
+			t.Errorf("%s %s answered %d %.80s, want 200", r.method, r.path, code, body)
 		}
 	}
 	var shown struct{ Phrase string }
@@ -93,7 +99,7 @@ func TestWithoutAPasswordEverythingIsOpen(t *testing.T) {
 		method, path string
 		body         any
 	}{
-		{http.MethodGet, "/api/system/backup", nil},
+		{http.MethodPost, "/api/system/backup", map[string]string{"password": "a-backup-password"}},
 		{http.MethodPost, "/api/connect/reveal", map[string]string{"password": password}},
 	} {
 		if code, _, body := sendJSON(t, signed, r.method, srv.URL+r.path, r.body); code >= 300 {
@@ -116,7 +122,7 @@ func TestTheDesktopNeedsNoPasswordForItsOwnWindow(t *testing.T) {
 		method, path string
 		body         any
 	}{
-		{http.MethodGet, "/api/system/backup", nil},
+		{http.MethodPost, "/api/system/backup", map[string]string{"password": "a-backup-password"}},
 		{http.MethodPost, "/api/tasks/delete", map[string]any{"ids": []string{task.ID}, "files": true}},
 	} {
 		if code, _, body := sendJSON(t, http.DefaultClient, r.method, srv.URL+r.path, r.body); code >= 300 {

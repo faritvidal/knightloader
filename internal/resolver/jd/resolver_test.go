@@ -1,13 +1,6 @@
 package jd
 
-import (
-	"context"
-	"net/http/httptest"
-	"testing"
-	"time"
-
-	"github.com/junkerderprovinz/knightloader/internal/core"
-)
+import "testing"
 
 func TestPriorityForDefaultsWithNoNativeLogin(t *testing.T) {
 	if got := PriorityFor("https://never-activated.example/file/123"); got != basePrio {
@@ -46,37 +39,6 @@ func TestPriorityForUnrelatedHostUnaffected(t *testing.T) {
 	SetHostActive(activeHost, true)
 	if got := PriorityFor("https://" + otherHost + "/file/123"); got != basePrio {
 		t.Errorf("PriorityFor(%s) = %d, want the default %d - activating %s must not raise it", otherHost, got, basePrio, activeHost)
-	}
-}
-
-func TestCheckWithNoBackendIsUncheckable(t *testing.T) {
-	r := Resolver{}
-	got, err := r.Check(context.Background(), []string{"https://host.example/a", "https://host.example/b"})
-	if err != nil {
-		t.Fatalf("Check returned an error with no backend: %v", err)
-	}
-	if len(got) != 2 || got[0] != core.AvailUncheckable || got[1] != core.AvailUncheckable {
-		t.Errorf("Check = %v, want two uncheckable verdicts", got)
-	}
-}
-
-func TestCheckDelegatesToBackend(t *testing.T) {
-	orig := pollInterval
-	pollInterval = 5 * time.Millisecond
-	defer func() { pollInterval = orig }()
-
-	const url = "https://host.example/a"
-	fake := newFakeJDCheck(t, map[string]string{url: "ONLINE"})
-	srv := httptest.NewServer(fake.handler())
-	defer srv.Close()
-
-	r := Resolver{Backend: NewBackend(srv.URL, func(string, core.Update) {})}
-	got, err := r.Check(context.Background(), []string{url})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(got) != 1 || got[0] != core.AvailOnline {
-		t.Errorf("Check = %v, want [online]", got)
 	}
 }
 

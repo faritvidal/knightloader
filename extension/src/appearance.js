@@ -12,7 +12,7 @@
  * claim a release the files are not from. Bump it in the change that lifts the
  * ports.
  */
-const GLIMSTONE_VERSION = '4.9.2';
+const GLIMSTONE_VERSION = '5.2.3';
 
 const GLIMSTONE_REPO = 'https://github.com/junkerderprovinz/glimstone';
 
@@ -50,6 +50,48 @@ function leafTap(state, tapped, current) {
   return 'leaf';
 }
 
+/** How light falls on the stone, the levels the picker shows. `stone` is glow
+ *  with a grain over the page (see `data-light="stone"` in glimstone.css),
+ *  which no picker offers; stoneTap reveals it. */
+const LIGHT_LEVELS = ['off', 'edge', 'glow'];
+
+/** The levels a stored value may hold, so a found stone survives a reload. */
+const LIGHT_STORED = [...LIGHT_LEVELS, 'stone'];
+
+const DEFAULT_LIGHT = 'edge';
+
+/** How many taps on `glow`, once it is chosen, reveal the stone. */
+const STONE_TAPS = 5;
+
+/**
+ * stoneTap counts the gesture that reveals the stone, the leaf's gesture on the
+ * light picker: with the light at `glow`, tap `glow` five more times. The
+ * caller keeps the count in the page's state, never in storage.
+ *
+ * Returns the level to switch to, or undefined when the tap was not the fifth.
+ */
+function stoneTap(state, tapped, current) {
+  if (tapped !== 'glow' || current !== 'glow') {
+    state.taps = 0;
+    return undefined;
+  }
+  state.taps += 1;
+  if (state.taps < STONE_TAPS) return undefined;
+  state.taps = 0;
+  return 'stone';
+}
+
+/** Every glyph drawn filled, the default, or as a line drawing. */
+const GLYPH_STYLES = ['filled', 'line'];
+
+const DEFAULT_GLYPHS = 'filled';
+
+/** Whether a card is drawn as a surface of its own (`cards`) or lies flat on
+ *  the ground with only its notch (`flat`). */
+const LAYOUTS = ['cards', 'flat'];
+
+const DEFAULT_LAYOUT = 'cards';
+
 /** The accent every app of the family starts with. */
 const DEFAULT_ACCENT = '#FCC419';
 
@@ -61,7 +103,7 @@ const ACCENTS = [
   { name: 'Purple', hex: '#BE95FF' },
   { name: 'Orange', hex: '#FF832B' },
   { name: 'Teal', hex: '#3DDBD9' },
-  { name: 'Pink', hex: '#FF7EB6' },
+  { name: 'Magenta', hex: '#FF7EB6' },
 ];
 
 function validHex(hex) {
@@ -73,51 +115,81 @@ function parseHex(hex) {
   return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 };
 }
 
-/**
- * accentSlot returns the preset slot a colour belongs to: the preset itself, or
- * the nearest one for a hand-mixed colour, so that slot shows it and reopens
- * the picker on it.
- *
- * Squared RGB distance is enough for eight widely separated hues.
- */
-function accentSlot(hex) {
+// The accent row and the ground tone row, glimstone's accentChoice.ts,
+// toneChoice.ts and hueChoice.ts with the types stripped. A preset is an
+// example that nobody paints over, so a colour of one's own sits on a swatch
+// of its own after them.
+
+/** presetPlace is a colour's place among the presets, or -1. */
+function presetPlace(hex) {
   if (!validHex(hex)) return -1;
-  const c = parseHex(hex);
-  let best = 0;
-  let bestD = Infinity;
-  for (let i = 0; i < ACCENTS.length; i++) {
-    const p = parseHex(ACCENTS[i].hex);
-    const d = (c.r - p.r) ** 2 + (c.g - p.g) ** 2 + (c.b - p.b) ** 2;
-    if (d < bestD) {
-      bestD = d;
-      best = i;
-    }
-  }
-  return best;
+  return ACCENTS.findIndex((a) => a.hex.toLowerCase() === hex.toLowerCase());
+}
+
+/** ownColour is a colour of one's own, lower-cased, or undefined for a preset, the system word or none. */
+function ownColour(value) {
+  return validHex(value) && presetPlace(value) < 0 ? value.toLowerCase() : undefined;
+}
+
+/** accentChoices is the row: the system word where the browser gives a colour, then the presets. */
+function accentChoices(system) {
+  return [...(system ? [SYSTEM_ACCENT] : []), ...ACCENTS.map((a) => a.hex)];
 }
 
 /**
- * sanitiseCustoms keeps only valid hex colours under valid slot indexes from a
- * stored map of hand-mixed colours. Keys are strings, as storage returns them,
- * and the app stores the same shape (sanitiseCustoms in
- * mobile/src/theme/AppearanceContext.tsx).
+ * accentChecked is the place in accentChoices(system) of the accent in force,
+ * or -1 for one of one's own. An untouched accent is Sunflower, and so is the
+ * system word in a browser that gives no colour, since that is what it paints.
  */
-function sanitiseCustoms(raw) {
-  if (!raw || typeof raw !== 'object') return {};
-  const out = {};
-  for (const [k, v] of Object.entries(raw)) {
-    const i = Number(k);
-    if (!Number.isInteger(i) || i < 0 || i >= ACCENTS.length) continue;
-    if (validHex(v)) out[String(i)] = v;
-  }
-  return out;
+function accentChecked(value, system) {
+  if (value === SYSTEM_ACCENT) return 0;
+  const at = presetPlace(value || DEFAULT_ACCENT);
+  return at < 0 ? -1 : at + (system ? 1 : 0);
+}
+
+/** toneChoices is the row: the empty string, which follows the accent, then the presets. */
+function toneChoices() {
+  return ['', ...ACCENTS.map((a) => a.hex)];
+}
+
+/** toneChecked is the place in toneChoices() of the tone in force, or -1 for one of one's own. */
+function toneChecked(value) {
+  if (!value) return 0;
+  const at = presetPlace(value);
+  return at < 0 ? -1 : at + 1;
+}
+
+/** hueChoiceStep is the place an arrow key moves to from `at`, round the row, left and right in reading order. */
+function hueChoiceStep(key, at, count, rtl) {
+  const by = { ArrowRight: rtl ? -1 : 1, ArrowLeft: rtl ? 1 : -1, ArrowDown: 1, ArrowUp: -1 }[key];
+  return by === undefined ? undefined : (at + by + count) % count;
+}
+
+/**
+ * How far the stone leans toward the ground tone: neutral leaves it grey, soft
+ * is the usual lean and strong triples it. The words go into data-tone and
+ * storage.
+ */
+const TONE_STRENGTHS = ['neutral', 'soft', 'strong'];
+
+const DEFAULT_TONE_STRENGTH = 'soft';
+
+function applyToneStrength(strength) {
+  document.documentElement.setAttribute('data-tone', TONE_STRENGTHS.includes(strength) ? strength : DEFAULT_TONE_STRENGTH);
+}
+
+/** applyTone gives the stone a hue of its own; anything but a hex colour leaves it following the accent. */
+function applyTone(tone) {
+  const style = document.documentElement.style;
+  if (validHex(tone)) style.setProperty('--tone', tone);
+  else style.removeProperty('--tone');
 }
 
 // The contrast arithmetic of WCAG 2 and the inks the colour engine computes
-// with it (GlimStone's rule 45), web/src/lib/contrast.ts with the types
-// stripped. Every ink reaches 4.5:1, whatever colour somebody picked or the
-// system gave. The helpers carry an ink prefix because every script of a page
-// shares one global scope.
+// with it, glimstone's packages/core/src/contrast.ts with the types stripped.
+// Every ink reaches 4.5:1, whatever colour somebody picked or the system gave.
+// The helpers carry an ink prefix because every script of a page shares one
+// global scope.
 
 /** The ratio body text needs, and the floor of every ink computed here. */
 const MIN_TEXT_CONTRAST = 4.5;
@@ -229,6 +301,27 @@ function inkSrgb([L, a, b]) {
   return inkHex(c.map((v) => Math.round(Math.min(1, Math.max(0, inkGamma(v))) * 255)));
 }
 
+/**
+ * The stone steps of glimstone.css the inks are measured on, as the lightness,
+ * the share of the accent's chroma and its cap: each ramp's card, where accent
+ * text mostly sits, and each ramp's text, which a filled control's hover moves
+ * toward. OLED's darker card only adds to the dark figure.
+ */
+const STONE = {
+  lightCard: [0.997, 0.01, 0.002],
+  darkCard: [0.235, 0.07, 0.011],
+  lightText: [0.2, 0.05, 0.009],
+  darkText: [0.95, 0.03, 0.005],
+};
+
+/** stoneOf is the stone step at `lightness` tinted toward `hex`'s hue, as glimstone.css builds it. */
+function stoneOf(hex, lightness, share, cap) {
+  const [, a, b] = inkOklab(hex);
+  const c = Math.hypot(a, b);
+  const k = c === 0 ? 0 : Math.min(c * share, cap) / c;
+  return inkSrgb([lightness, a * k, b * k]);
+}
+
 /** darkenTo is `hex` moved toward black in OKLab until its lightness is at most `lightness`. */
 function darkenTo(hex, lightness) {
   const [l, a, b] = inkOklab(hex);
@@ -259,44 +352,100 @@ function inkCss(colour) {
 }
 
 /**
- * accentInks is the accent as text on each theme where glimstone.css's own
- * step falls short of 4.5:1 on that theme's card (#ffffff light, #262626 dark)
- * or on the accent's own wash there, and undefined where it holds, which it
- * does for every preset.
+ * accentInks is the accent as text on each ramp where glimstone.css's own step
+ * falls short of 4.5:1 on that ramp's stone card or on the accent's own wash
+ * there, and undefined where it holds, which it does for every preset.
  */
 function accentInks(hex) {
   if (!validHex(hex)) return { light: undefined, dark: undefined };
   const accent = inkRgb(hex);
-  const white = [255, 255, 255];
-  const darkCard = inkRgb('#262626');
   const light = inkRgb(darkenTo(hex, INK_LIGHTNESS.light));
   const dark = inkRgb(lightenTo(hex, INK_LIGHTNESS.dark));
-  const lightWash = inkMix(white, accent, 0.14).map(Math.round);
+  const lightCard = inkRgb(stoneOf(hex, ...STONE.lightCard));
+  const darkCard = inkRgb(stoneOf(hex, ...STONE.darkCard));
+  // The wash darkens the light card and lightens the dark one, so it is the
+  // tighter ground on either ramp.
+  const lightWash = inkMix(lightCard, accent, 0.14).map(Math.round);
   const darkWash = inkMix(darkCard, accent, 0.14).map(Math.round);
   const reads = (ink, card, wash) => Math.min(inkRatio(ink, card), inkRatio(ink, wash)) >= MIN_TEXT_CONTRAST;
   return {
-    light: reads(light, white, lightWash) ? undefined : inkPushed(light, [0, 0, 0], lightWash),
-    dark: reads(dark, darkCard, darkWash) ? undefined : inkPushed(dark, white, darkWash),
+    light: reads(light, lightCard, lightWash) ? undefined : inkPushed(light, [0, 0, 0], lightWash),
+    dark: reads(dark, darkCard, darkWash) ? undefined : inkPushed(dark, [255, 255, 255], darkWash),
   };
 }
 
+/** The least contrast between a control's resting fill and its hovered one, so a hover always shows. */
+const MIN_HOVER_STEP = 1.08;
+
 /**
- * accentHovers is the hover of an accent fill on each theme where
+ * accentHovers is the hover of an accent fill on each ramp where
  * glimstone.css's step toward the text colour would take the fill's ink under
- * 4.5:1, as on a mid-tone grey. The hover then takes the same step away from
- * the ink. Undefined means the stylesheet's step holds, as it does for every
- * preset.
+ * 4.5:1, as on a mid-tone grey, or barely move the fill, as a light accent on
+ * the dark ramp. The hover then takes the same step away from the ink, or
+ * toward it where that moves the fill too little. Undefined means the
+ * stylesheet's step holds.
  */
 function accentHovers(hex) {
   if (!validHex(hex)) return { light: undefined, dark: undefined };
   const fill = inkRgb(hex);
   const ink = inkRgb(contrastOn(hex));
   const away = inkLuminance(ink) > inkLuminance(fill) ? [0, 0, 0] : [255, 255, 255];
+  const step = (to) => inkMix(fill, to, 0.15).map(Math.round);
+  const reads = (c) => inkRatio(ink, c) >= MIN_TEXT_CONTRAST;
+  const shows = (c) => inkRatio(fill, c) >= MIN_HOVER_STEP;
   const hover = (text) => {
-    const toward = inkMix(fill, inkRgb(text), 0.15).map(Math.round);
-    return inkRatio(ink, toward) >= MIN_TEXT_CONTRAST ? undefined : inkHex(inkMix(fill, away, 0.15));
+    const toward = step(inkRgb(text));
+    if (reads(toward) && shows(toward)) return undefined;
+    const steps = [step(away), step(ink)].filter(reads);
+    return inkHex(steps.find(shows) ?? steps[0] ?? step(away));
   };
-  return { light: hover('#161616'), dark: hover('#F4F4F4') };
+  return { light: hover(stoneOf(hex, ...STONE.lightText)), dark: hover(stoneOf(hex, ...STONE.darkText)) };
+}
+
+/**
+ * --hover-raised in glimstone.css, as its OKLab lightness on each ramp and the
+ * share of the accent's chroma it takes, and --surface-overlay, a menu's
+ * ground, as its lightness.
+ */
+const HOVER_RAISED = { light: 0.86, dark: 0.41, oled: 0.405, chroma: 0.22 };
+const OVERLAY = { light: 1, dark: 0.275, oled: 0.28 };
+
+/**
+ * accentRaised is the accent as a fill that lights on a ground close to its
+ * own, a menu row's on the menu's ground among them. An accent within
+ * MIN_HOVER_STEP of one moves in OKLab the way the ramp goes, deeper on light
+ * and lighter on dark, to the nearest lightness that clears every ground.
+ * Undefined means the accent itself clears the step.
+ */
+function accentRaised(hex) {
+  if (!validHex(hex)) return { light: undefined, dark: undefined };
+  const [l, a, b] = inkOklab(hex);
+  const raised = (lightness) => inkSrgb([lightness, a * HOVER_RAISED.chroma, b * HOVER_RAISED.chroma]);
+  const grey = (lightness) => inkSrgb([lightness, 0, 0]);
+  const step = (grounds, to, end) => {
+    const clears = (lightness) => grounds.every((g) => contrastRatio(to(lightness), g) >= MIN_HOVER_STEP);
+    if (clears(l)) return undefined;
+    // Scanned before it is halved, since past a near ground lies another that
+    // would fail again, and halving across both lands beyond the second.
+    const by = Math.sign(end - l) * 0.02;
+    let near = l;
+    let far = near + by;
+    while (Math.sign(end - far) === Math.sign(by) && !clears(far)) {
+      near = far;
+      far += by;
+    }
+    if (Math.sign(end - far) !== Math.sign(by)) far = end;
+    for (let i = 0; i < 12; i++) {
+      const mid = (near + far) / 2;
+      if (clears(mid)) far = mid;
+      else near = mid;
+    }
+    return to(far);
+  };
+  return {
+    light: step([raised(HOVER_RAISED.light), grey(OVERLAY.light)], (lightness) => darkenTo(hex, lightness), 0),
+    dark: step([raised(HOVER_RAISED.dark), raised(HOVER_RAISED.oled), grey(OVERLAY.dark), grey(OVERLAY.oled)], (lightness) => lightenTo(hex, lightness), 1),
+  };
 }
 
 /**
@@ -373,13 +522,26 @@ function applyShape(shape) {
   document.documentElement.setAttribute('data-shape', SHAPES_STORED.includes(shape) ? shape : DEFAULT_SHAPE);
 }
 
+function applyLight(light) {
+  document.documentElement.setAttribute('data-light', LIGHT_STORED.includes(light) ? light : DEFAULT_LIGHT);
+}
+
+function applyGlyphs(style) {
+  document.documentElement.setAttribute('data-glyphs', GLYPH_STYLES.includes(style) ? style : DEFAULT_GLYPHS);
+}
+
+function applyLayout(layout) {
+  document.documentElement.setAttribute('data-layout', LAYOUTS.includes(layout) ? layout : DEFAULT_LAYOUT);
+}
+
 /**
  * applyAccent overrides the accent tokens with a colour or the system's, or
  * removes the override so the theme's own gold returns, as it does for the
  * system's colour in a browser that has none. Where glimstone.css's step would
  * leave the accent as text under 4.5:1, a theme's own ink is set as
  * --accent-ink-light or --accent-ink-dark, and the same goes for a hover the
- * ink would not read on (--accent-hover-light, -dark).
+ * ink would not read on (--accent-hover-light, -dark) and for a lit menu row
+ * too close to the menu's ground (--accent-raised-light, -dark).
  */
 function applyAccent(accent) {
   const hex = accent === SYSTEM_ACCENT ? browserAccent() : accent;
@@ -389,9 +551,15 @@ function applyAccent(accent) {
     if (ink) root.setProperty(`--accent-ink-${theme}`, ink);
     else root.removeProperty(`--accent-ink-${theme}`);
   }
-  for (const [theme, hover] of Object.entries(accentHovers(hex))) {
+  // The stylesheet's gold needs its hover worked out too, or it barely moves on
+  // the dark ramp.
+  for (const [theme, hover] of Object.entries(accentHovers(validHex(hex) ? hex : DEFAULT_ACCENT))) {
     if (hover) root.setProperty(`--accent-hover-${theme}`, hover);
     else root.removeProperty(`--accent-hover-${theme}`);
+  }
+  for (const [theme, raised] of Object.entries(accentRaised(validHex(hex) ? hex : DEFAULT_ACCENT))) {
+    if (raised) root.setProperty(`--accent-raised-${theme}`, raised);
+    else root.removeProperty(`--accent-raised-${theme}`);
   }
   if (!validHex(hex)) {
     root.removeProperty('--accent');
@@ -412,38 +580,23 @@ function applyAccent(accent) {
 async function readAppearance() {
   const s = await chrome.storage.local.get([
     'theme', 'accent', 'shape',
-    'accentSlotChosen', 'accentCustoms',
+    'tone', 'toneStrength',
     'rainbow', 'rainbowReactive', 'rainbowRotate', 'rainbowSeed', 'rainbowPalette',
     'rainbowDisco',
     'followInstance',
     'oled',
+    'light', 'glyphs', 'layout',
   ]);
 
   const accent = validHex(s.accent) || s.accent === SYSTEM_ACCENT ? s.accent : '';
-
-  /* Which slot is chosen and what each slot was mixed to are stored, because
-     neither can be derived from the accent once two slots hold the same colour.
-     The key is accentSlotChosen because these plain scripts share one global,
-     where accentSlot is the function. */
-  const accentChosen =
-    Number.isInteger(s.accentSlotChosen) && s.accentSlotChosen >= 0 && s.accentSlotChosen < ACCENTS.length
-      ? s.accentSlotChosen
-      : undefined;
-  const accentCustoms = sanitiseCustoms(s.accentCustoms);
-  // An install without the map has its mixed colour only in `accent`; give it
-  // to the slot that showed it so it is not lost.
-  if (Object.keys(accentCustoms).length === 0 && validHex(accent)) {
-    const slot = accentChosen !== undefined ? accentChosen : accentSlot(accent);
-    if (slot >= 0) accentCustoms[String(slot)] = accent;
-  }
 
   return {
     // An install that never chose has always followed the device.
     theme: THEMES.includes(s.theme) ? s.theme : 'system',
     accent,
-    accentCustoms,
-    // Undefined until a slot is chosen; callers then fall back to accentSlot().
-    accentChosen,
+    // Empty while the stone follows the accent.
+    tone: validHex(s.tone) ? s.tone : '',
+    toneStrength: TONE_STRENGTHS.includes(s.toneStrength) ? s.toneStrength : DEFAULT_TONE_STRENGTH,
     shape: SHAPES_STORED.includes(s.shape) ? s.shape : DEFAULT_SHAPE,
     rainbow: {
       on: s.rainbow === true,
@@ -458,6 +611,9 @@ async function readAppearance() {
     // Whether the look, the theme included, comes from the default instance.
     followInstance: s.followInstance === true,
     oled: s.oled === true,
+    light: LIGHT_STORED.includes(s.light) ? s.light : DEFAULT_LIGHT,
+    glyphs: GLYPH_STYLES.includes(s.glyphs) ? s.glyphs : DEFAULT_GLYPHS,
+    layout: LAYOUTS.includes(s.layout) ? s.layout : DEFAULT_LAYOUT,
   };
 }
 
@@ -472,6 +628,11 @@ async function applyAppearance() {
   applyTheme(a.theme);
   applyOled(a.oled);
   applyShape(a.shape);
+  applyLight(a.light);
+  applyGlyphs(a.glyphs);
+  applyLayout(a.layout);
+  applyToneStrength(a.toneStrength);
+  applyTone(a.tone);
   applyAccent(a.accent);
   applyRainbow(a.rainbow);
   return a;
@@ -482,8 +643,9 @@ async function applyAppearance() {
  * relay's GET /api/appearance, which needs no host permission.
  *
  * The theme is the one last chosen in the instance's web interface. An
- * instance that names none keeps the local theme. Returns false when there is
- * no instance to ask, so the caller can say so.
+ * instance that names no theme, light, glyph style, layout or ground tone
+ * keeps the local one. Returns false when there is no instance to ask, so the
+ * caller can say so.
  */
 async function adoptFromInstance() {
   const target = await readDefaultTarget();
@@ -499,15 +661,15 @@ async function adoptFromInstance() {
   } catch {
     return false;
   }
-  // The instance sends one accent and knows nothing of the slots, so the local
-  // slot state is removed rather than left to contradict it. Removed, not set to
-  // undefined, which chrome.storage would keep as a value. options.js
-  // (ADOPTED_KEYS) restores it when following is switched off.
-  await chrome.storage.local.remove(['accentSlotChosen', 'accentCustoms']);
   await writeAppearance({
     ...(THEMES.includes(a.theme) ? { theme: a.theme } : {}),
     accent: validHex(a.accent) ? a.accent : '',
     shape: SHAPES_STORED.includes(a.shape) ? a.shape : DEFAULT_SHAPE,
+    ...(LIGHT_STORED.includes(a.light) ? { light: a.light } : {}),
+    ...(GLYPH_STYLES.includes(a.glyphs) ? { glyphs: a.glyphs } : {}),
+    ...(LAYOUTS.includes(a.layout) ? { layout: a.layout } : {}),
+    ...(a.tone === '' || validHex(a.tone) ? { tone: a.tone } : {}),
+    ...(TONE_STRENGTHS.includes(a.toneStrength) ? { toneStrength: a.toneStrength } : {}),
     rainbow: a.rainbow === true,
     rainbowReactive: a.rainbowReactive === true,
     rainbowRotate: a.rainbowRotate === true,
@@ -530,6 +692,11 @@ async function refreshFollowedLook() {
   const a = await readAppearance();
   applyTheme(a.theme);
   applyShape(a.shape);
+  applyLight(a.light);
+  applyGlyphs(a.glyphs);
+  applyLayout(a.layout);
+  applyToneStrength(a.toneStrength);
+  applyTone(a.tone);
   applyAccent(a.accent);
   applyRainbow(a.rainbow);
   return true;

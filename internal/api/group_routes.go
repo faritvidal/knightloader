@@ -10,6 +10,7 @@ import (
 	"path"
 
 	"github.com/junkerderprovinz/knightloader/internal/app"
+	"github.com/junkerderprovinz/knightloader/internal/core"
 )
 
 // groupRoutes are the routes a member of this instance's phrase group reaches,
@@ -56,6 +57,8 @@ var groupRoutes = map[string]bool{
 	"GET /api/feeds":               true,
 	"POST /api/feeds/test":         true,
 	"POST /api/feeds/resolve":      true,
+	"GET /api/feeds/opml":          true,
+	"POST /api/feeds/opml":         true,
 	"GET /api/feeds/subscriptions": true,
 	"PUT /api/feeds/subscriptions": true,
 	// A container or a .torrent picked on the phone, as JSON. The web
@@ -63,6 +66,10 @@ var groupRoutes = map[string]bool{
 	"POST /api/containers/phone":     true,
 	"POST /api/torrents/parse/phone": true,
 	"POST /api/torrents":             true,
+	// The indexer search of the link collector. A result is named by its
+	// id, so the links with the indexers' keys never leave the instance.
+	"GET /api/usenet/search":      true,
+	"POST /api/usenet/search/add": true,
 
 	// What became of links that did not make the list: the ones a filter
 	// rule, a banned tracker or the history rejected, which the phone reads
@@ -103,6 +110,7 @@ var groupRoutes = map[string]bool{
 	"POST /api/tasks/start":              true,
 	"POST /api/tasks/undo-delete":        true,
 	"DELETE /api/tasks/{id}":             true,
+	"POST /api/tasks/{id}/conflict":      true,
 	"GET /api/tasks/{id}/file":           true,
 	"POST /api/tasks/{id}/pause":         true,
 	"GET /api/tasks/{id}/pieces":         true,
@@ -192,6 +200,24 @@ var groupLimits = map[string]func(a *app.App, r *http.Request, body []byte) bool
 	},
 	"DELETE /api/tasks/{id}": func(_ *app.App, r *http.Request, _ []byte) bool {
 		return r.URL.Query().Get("files") != "1"
+	},
+	// A finished download, unpacked or still being unpacked, is erased before
+	// it is fetched again, and the hoster may no longer have it.
+	"POST /api/tasks/restart": func(a *app.App, _ *http.Request, body []byte) bool {
+		var b struct {
+			IDs []string `json:"ids"`
+		}
+		_ = json.NewDecoder(bytes.NewReader(body)).Decode(&b)
+		named := map[string]bool{}
+		for _, id := range b.IDs {
+			named[id] = true
+		}
+		for _, t := range a.TasksOf(b.IDs) {
+			if named[t.ID] && (t.Status == core.StatusDone || t.Status == core.StatusExtracting) {
+				return false
+			}
+		}
+		return true
 	},
 }
 

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, useState } from 'react';
+import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -7,7 +7,7 @@ import type { HosterLogin } from '../lib/api';
 import { I18nProvider } from '../lib/i18n';
 import { en } from '../lib/locales/en';
 import { ToastProvider } from '../lib/toast';
-import { HosterLoginSection, useHosterLogins } from './HosterLoginSection';
+import { HosterLoginRows, HosterLoginWindows, useHosterLogins } from './HosterLoginSection';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -74,7 +74,11 @@ beforeEach(() => {
         return reply(saved);
       }
       if (url === '/api/hosterauth/logins') return reply(listed);
-      if (url === '/api/hosterauth/hosts') return reply([{ id: 'rapidgator.net', label: 'rapidgator.net' }]);
+      if (url === '/api/hosterauth/hosts')
+        return reply([
+          { id: 'rapidgator.net', label: 'rapidgator.net' },
+          { id: 'wetafiles.com', label: 'wetafiles.com' },
+        ]);
       if (url === '/api/connect') return reply({ active: true, apps: [] });
       return reply([]);
     }),
@@ -93,13 +97,13 @@ afterEach(() => {
 
 function HosterCard() {
   const data = useHosterLogins();
-  const [adding, setAdding] = useState(false);
   return (
     <>
-      <button type="button" onClick={() => setAdding(true)}>
+      <button type="button" onClick={() => data.setOpen({ kind: 'add' })}>
         Add
       </button>
-      <HosterLoginSection data={data} adding={adding} onAddClose={() => setAdding(false)} />
+      <HosterLoginRows data={data} />
+      <HosterLoginWindows data={data} />
     </>
   );
 }
@@ -135,11 +139,17 @@ async function fillIn() {
 const save = () => act(async () => button(en['accounts.save'])!.click());
 
 describe('the hoster login window', () => {
-  // The debrid and Usenet pickers show a brand's site under its name while the
-  // pointer is on the tile, and the hoster picker reads the same.
-  it('shows each hoster’s site under its name on the tile', async () => {
+  it('shows a hoster’s name alone on its tile, as the debrid and cloud pickers do', async () => {
     await openPicker();
-    expect(rapidgatorTile().querySelector('.glim-readme-btn-sub')?.textContent).toBe('rapidgator.net');
+    expect(rapidgatorTile().querySelector('.glim-readme-btn-sub')).toBeNull();
+  });
+
+  it('gives a hoster outside the catalog its bundled wordmark the width of one', async () => {
+    await openPicker();
+    const tile = [...document.querySelectorAll<HTMLElement>('.glim-readme-btn-unit')].find(
+      (li) => li.querySelector('.glim-readme-btn-name')?.textContent === 'wetafiles.com',
+    )!;
+    expect(tile.querySelector('.glim-readme-btn-mark--wordmark')).not.toBeNull();
   });
 
   it('stays open after Save and says Connected once the hoster takes the login', async () => {

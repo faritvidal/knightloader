@@ -610,7 +610,7 @@ func (a *App) ApplyJDImport(token string, ids []string, check JDSettingsCheck) (
 			continue
 		}
 		if len(created) > 0 {
-			a.rememberPasswords(pkg.passwords)
+			a.rememberPasswords(pkg.passwords, false)
 		}
 		for _, t := range created {
 			if t.Skipped {

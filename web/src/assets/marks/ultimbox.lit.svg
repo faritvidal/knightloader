@@ -1,0 +1,6 @@
+<svg fill="#ffffff" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><style>:is(path,polygon,rect,circle,ellipse):not([stroke]):not([style*="stroke"]){stroke:#F59300;stroke-width:3.5px}</style>
+<circle fill="#ffffff" cx="50" cy="50" r="50"/>
+<circle fill="#F59300" cx="50" cy="50" r="46.5"/>
+<circle fill="#ffffff" cx="50" cy="50" r="37"/>
+<path fill="#F59300" d="M50 21L71 46H57.5V76H42.5V46H29Z"/>
+</svg>

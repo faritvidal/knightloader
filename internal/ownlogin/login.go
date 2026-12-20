@@ -8,7 +8,6 @@ package ownlogin
 import (
 	"context"
 	"errors"
-	"fmt"
 	"sync"
 	"time"
 
@@ -371,13 +370,15 @@ func (l *Login) RestoreSession(token string) {
 }
 
 // NoteReset remembers when the daily allowance comes back, so the accounts
-// page can say so before the next account reading.
+// page can say so before the next account reading. The allowance is spent,
+// so what the last reading listed is no longer there to download.
 func (l *Login) NoteReset(reset time.Time) {
 	if !reset.After(time.Now()) {
 		return
 	}
 	l.mu.Lock()
 	l.status.QuotaReset = reset
+	l.status.TrafficLeft = 0
 	l.status.TrafficKnown = true
 	l.mu.Unlock()
 }
@@ -391,18 +392,4 @@ func (l *Login) Bench(d time.Duration) {
 	if l.Checked != nil {
 		l.Checked()
 	}
-}
-
-// SizeText writes a size in binary units, as the hosters do.
-func SizeText(n int64) string {
-	const unit = 1024
-	if n < unit {
-		return fmt.Sprintf("%d B", n)
-	}
-	v, i := float64(n)/unit, 0
-	for v >= unit && i < 3 {
-		v /= unit
-		i++
-	}
-	return fmt.Sprintf("%.1f %cB", v, "KMGT"[i])
 }

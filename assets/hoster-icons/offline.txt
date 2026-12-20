@@ -1,60 +1,168 @@
 10gb.com	parked or for sale
 116pan.xyz	no DNS entry
+2shared.com	another site on the domain (casino ads)
+4downfiles.org	parked or for sale
 analoverdose.com	sends to another site (agecheck.pervcity.com)
+backin.net	sends to another site (zipiwu.com)
 bangingbeauties.com	sends to another site (agecheck.pervcity.com)
+bayfiles.com	no DNS entry
+bdupload.asia	parked or for sale (ww38.bdupload.asia)
+bdupload.in	another site on the domain (torrent mirror list)
+big4shared.com	no DNS entry
 brainzaps.tv	no DNS entry
+byt.su	sends to another site (2bay.ru)
+catshare.net	parked or for sale
 cdn.web-dl.eu.org	sends to another site (india.indexbd-in-xyz.workers.dev)
 chocolatebjs.com	sends to another site (agecheck.pervcity.com)
-cloudhunger.com	no DNS entry
-cyberfile.me	no answer within 10 s
+clickndownload.xyz	parked or for sale
+clicknplay.to	abandoned (nothing new since 2019, sign-up closed)
+cloudhunger.com	parked or for sale
 darkibox.com	sends to another site (hydracker.com)
+depositfiles.com	abandoned (every file link reports the file is gone)
 desiupload.co	server behind the proxy is down (HTTP 526)
+dfiles.com	abandoned (every file link reports the file is gone)
 dj1234.com	sends to another site (www.djuu.com)
+douploads.net	sends to another site (l2kimi.com)
+drive.sgpedia.com	no DNS entry
+drop.download	server behind the proxy is down (HTTP 502)
+dropapk.to	server behind the proxy is down (HTTP 503)
+dropload.io	parked or for sale
 dufile.com	parked or for sale (www.dufile.com)
+dz4up.com	abandoned (every file link ends on an error or ad page)
+dz4up1.com	sends to another site (araplhn.org)
+earn4files.com	parked or for sale (ww38.earn4files.com)
+easybytez.com	no answer within 10 s
+easybytez.eu	no DNS entry
+easybytez.me	no DNS entry
+fastclick.to	web host's default or suspended page
+faststore.org	parked or for sale (www.atom.com)
 fastupload.io	parked or for sale (forsale.dynadot.com)
 feimaoyun.com	front page gone (HTTP 404)
+fikper.com	sends to another site (shinjav.com)
+file-up.org	parked or for sale
+file-upload.in	parked or for sale
+file-upload.org	no DNS entry
 file4go.net	no DNS entry
+file4safe.com	no DNS entry
 fileland.io	parked or for sale (www.fileland.io)
+filenext.com	server behind the proxy is down (HTTP 522)
+filepress.cloud	parked or for sale
+filepress.live	sends to another site (survey-twist.com)
+filepress.shop	sends to another site (l2kimi.com)
+filepress.today	sends to another site (l2kimi.com)
+filerio.com	parked or for sale
+fileupload.pw	no answer within 15 s
+filezog.com	abandoned (every file link reports the file was removed)
 fireget.com	no answer within 10 s
-flashbit.cc	no answer within 10 s
+flashbit.cc	server behind the proxy is down (HTTP 522)
+flashx.bz	no DNS entry
+flashx.cc	parked or for sale
+flashx.co	parked or for sale
+flashx.pw	no DNS entry
+flashx.tv	no DNS entry
+flashx.ws	parked or for sale (www.website.ws)
 fs.aflam.watch	no DNS entry
+fsvid.lol	no answer within 15 s
 genericusenet	no DNS entry
-goodstream.one	no answer within 10 s
+goodstream.one	server behind the proxy is down (HTTP 522)
+gounlimited.to	parked or for sale
 grab8.com	parked or for sale
-gulf-up.com	no answer within 10 s
+gulf-up.com	server behind the proxy is down (HTTP 522)
 harefile.com	parked or for sale (www.hugedomains.com)
+heroupload.com	sends to another site (vikingtoto.com)
+hulkshare.com	no answer within 15 s
 hyperfileshare.com	no answer within 10 s
+inclouddrive.com	no DNS entry
+indishare.me	sends to another site (zipiwu.com)
 indishare.org	server behind the proxy is down (HTTP 523)
-jianguoyun.com	no answer within 10 s
+letsupload.cc	parked or for sale
 lilhumpers.com	sends to another site (www.realitykings.com)
+load.to	no DNS entry
+megadb.xyz	no DNS entry
 mexa.sh	server behind the proxy is down (HTTP 523)
+mexashare.com	server behind the proxy is down (HTTP 523)
 milehighmedia.com	sends to another site (www.adultmobile.com)
 mixshared.com	web host's default or suspended page
+mundofile.info	abandoned (every file link reports the file was removed)
+myfiles.onl	no answer within 15 s
 nelion.me	no answer within 10 s
 netnaijafiles.xyz	no DNS entry
+ninjastream.to	parked or for sale (ww38.ninjastream.to)
+nowvideo.club	no DNS entry
+nowvideo.pw	no DNS entry
+oboom.com	server behind the proxy is down (HTTP 522)
 oraloverdose.com	sends to another site (agecheck.pervcity.com)
-pornoid.cz	parked or for sale
+osakamotion.net	no answer within 15 s
+pubg-file.si	abandoned (every file page asks for a login, and sign-up is closed)
+rapidu.net	server behind the proxy is down (HTTP 522)
+redbunker.net	no answer within 10 s
+repackcloud.com	sends to another site (fasttrackfuture.surf)
 robofile.net	server behind the proxy is down (HTTP 525)
-seedgrabber.com	no answer within 10 s
+rockfile.co	parked or for sale
+rockfile.eu	server behind the proxy is down (HTTP 502)
+salefiles.com	parked or for sale
+seedgrabber.com	server behind the proxy is down (HTTP 523)
+silkfiles.com	parked or for sale (ww38.silkfiles.com)
+solidfiles.com	no DNS entry
 spankwirepremium.com	sends to another site (www.brazzers.com)
+speed-down.org	parked or for sale
 spermswallowers.com	sends to another site (www.julesjordan.com)
+strcloud.sx	no DNS entry
 streamhb.net	no DNS entry
+streamon.to	no DNS entry
 tenstream.net	parked or for sale
-the.tube	no answer within 10 s
+the.tube	server behind the proxy is down (HTTP 522)
+thevideo.io	server behind the proxy is down (HTTP 521)
+thevideo.website	parked or for sale (ww38.thevideo.website)
 transferio.pl	no DNS entry
+tvad.me	no DNS entry
+ul.to	server behind the proxy is down (HTTP 522)
+unibytes.com	parked or for sale
 up-load.io	server behind the proxy is down (HTTP 526)
 up4fun.top	server behind the proxy is down (HTTP 502)
 upherasshole.com	sends to another site (agecheck.pervcity.com)
+upload.tn	no answer within 15 s
+uploadbox.io	no answer within 10 s
 uploadboy.com	parked or for sale
+uploadboy.me	parked or for sale
+uploadc.ch	no DNS entry
+uploadc.com	parked or for sale
+uploaded.net	parked or for sale
+uploaded.to	server behind the proxy is down (HTTP 522)
+uploadev.org	parked or for sale
 uploadgood.online	web host's default or suspended page
 uploadhub.dad	no DNS entry
-uupbom.com	parked or for sale (www.alliance4creativity.com)
+uploadscloud.com	parked or for sale
+uppit.com	sends to another site (www.uppit.com, which has no DNS entry)
+upstream.to	server behind the proxy is down (HTTP 503)
+uptobox.com	server behind the proxy is down (HTTP 522)
+uptobox.eu	parked or for sale
+uptobox.fr	server behind the proxy is down (HTTP 522)
+uptostream.com	server behind the proxy is down (HTTP 522)
+uptostream.eu	server behind the proxy is down (HTTP 522)
+uptostream.fr	server behind the proxy is down (HTTP 522)
+uupbom.com	seized (www.alliance4creativity.com)
+vedbam.xyz	parked or for sale (ww38.vedbam.xyz)
+veev.to	server behind the proxy is down (HTTP 521)
+vidcloud.co	sends to another site (l2kimi.com)
+vidcloud.ru	another site on the domain (casino ads)
 vidello.net	sends to another site (nowplay.to)
-vidshar.org	parked or for sale
+videobin.co	no DNS entry
+vidlox.tv	parked or for sale
+vidshar.org	sends to another site (lakberendezom.com)
+vidzy.org	empty page
+vivo.st	no DNS entry
+vivo.sx	no DNS entry
 voyeur.takefile.link	no DNS entry
-vudeo.ws	no answer within 10 s
-wrzucaj.pl	server behind the proxy is down (HTTP 521)
-xsusenet.com	no answer within 10 s
+vudeo.ws	parked or for sale (ww17.vudeo.ws)
+world-files.com	abandoned (nothing new since 2018, most file links are gone)
+worldbytez.com	no DNS entry
+worldbytez.net	parked or for sale
+worldbytez.xyz	no DNS entry
+wrzucaj.pl	server behind the proxy is down (HTTP 522)
+wupfile.com	sends to another site (zipiwu.com)
+xsusenet.com	server behind the proxy is down (HTTP 522)
 xtapes.porn	parked or for sale
-xxembed.com	no answer within 10 s
+xxembed.com	server behind the proxy is down (HTTP 522)
 yetifile.com	no answer within 10 s
+zippyshare.com	closed, the site shows its farewell notice

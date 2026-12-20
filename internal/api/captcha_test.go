@@ -128,6 +128,36 @@ func TestReadingTheCaptchaListCountsAsWatchingUnlessAskedNotTo(t *testing.T) {
 	}
 }
 
+// The captcha window asks whether a phone app that shows a Turnstile checked
+// in lately, since a Turnstile waits for one.
+func TestTheCaptchaWindowLearnsWhetherAPhoneForTurnstileCheckedIn(t *testing.T) {
+	t.Setenv("KL_JD", "")
+	a := testApp(t)
+	reg := newRegistry()
+	registerCaptcha(reg, a)
+	mux := http.NewServeMux()
+	reg.attach(mux, http.NotFoundHandler())
+	read := func() bool {
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/captcha/phone", nil))
+		var got struct {
+			Turnstile bool `json:"turnstile"`
+		}
+		if rec.Code != http.StatusOK || json.Unmarshal(rec.Body.Bytes(), &got) != nil {
+			t.Fatalf("GET /api/captcha/phone answered %d %s", rec.Code, rec.Body.Bytes())
+		}
+		return got.Turnstile
+	}
+
+	if read() {
+		t.Error("a phone for Turnstile is reported before any phone called")
+	}
+	a.NoteAppCall("phone", app.MinPhoneApp, true)
+	if !read() {
+		t.Error("a phone for Turnstile that just called is not reported")
+	}
+}
+
 // A test captcha is put up and answered over the same routes as a real one,
 // with no JDownloader backend, and the answer says whether it was right.
 func TestATestCaptchaIsAnsweredOverTheCaptchaRoutes(t *testing.T) {
@@ -281,5 +311,41 @@ func TestATestCaptchaOfAnUnknownKindIsABadRequest(t *testing.T) {
 	mux.ServeHTTP(rec, jsonRequest(http.MethodPost, "/api/captcha/test", `{"kind":"puzzle"}`))
 	if rec.Code != http.StatusBadRequest {
 		t.Errorf("POST /api/captcha/test of an unknown kind answered %d %q, want 400", rec.Code, rec.Body.String())
+	}
+}
+
+// A background watch only compares which captchas wait, so with payload=0 the
+// list leaves out each picture and widget and stays a few bytes per captcha.
+func TestTheCaptchaListLeavesThePicturesOutWhenAskedTo(t *testing.T) {
+	t.Setenv("KL_JD", "")
+	a := testApp(t)
+	reg := newRegistry()
+	registerCaptcha(reg, a)
+	mux := http.NewServeMux()
+	reg.attach(mux, http.NotFoundHandler())
+	call := func(method, path, body string) *httptest.ResponseRecorder {
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, jsonRequest(method, path, body))
+		return rec
+	}
+	if rec := call(http.MethodPost, "/api/captcha/test", `{}`); rec.Code != http.StatusOK {
+		t.Fatalf("POST /api/captcha/test answered %d %q", rec.Code, rec.Body.String())
+	}
+
+	var full, brief []map[string]any
+	if err := json.Unmarshal(call(http.MethodGet, "/api/captcha?watch=0", "").Body.Bytes(), &full); err != nil || len(full) != 1 {
+		t.Fatalf("the full list is %v (%v), want the test captcha", full, err)
+	}
+	if full[0]["payload"] == nil {
+		t.Fatal("the full list carries no picture to leave out")
+	}
+	if err := json.Unmarshal(call(http.MethodGet, "/api/captcha?watch=0&payload=0", "").Body.Bytes(), &brief); err != nil || len(brief) != 1 {
+		t.Fatalf("the list without pictures is %v (%v), want the test captcha", brief, err)
+	}
+	if _, has := brief[0]["payload"]; has {
+		t.Errorf("payload=0 still sent the picture: %v", brief[0])
+	}
+	if brief[0]["id"] != full[0]["id"] || brief[0]["host"] != full[0]["host"] {
+		t.Errorf("payload=0 changed what the captcha is: %v, want the id and host of %v", brief[0], full[0])
 	}
 }

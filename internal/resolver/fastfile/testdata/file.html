@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Download {{.Name}}</title>
+</head>
+<body>
+{{if .SignedIn}}<a href="https://fastfile.cc/?op=my_account">My Account</a> <a href="https://fastfile.cc/?op=logout">Logout</a>
+{{else}}<a href="https://fastfile.cc/login.html">Login</a>
+{{end}}<section class="download-hero">
+  <div class="download-hero-inner">
+    <h1 class="download-hero-title">Download File</h1>
+  </div>
+</section>
+<section class="download-info">
+  <div class="download-info-inner">
+      <p class="download-info-filename">
+        {{.Name}}
+      </p>
+    <div class="download-info-file-strip">
+      <div class="download-info-file">
+        <span class="download-info-file-label">Uploaded</span>
+        <span class="download-info-file-value">
+          2020-04-21 16:58:51
+        </span>
+      </div>
+      <div class="download-info-file">
+        <span class="download-info-file-label">Size</span>
+        <span class="download-info-file-value">
+          {{.Size}}
+        </span>
+      </div>
+    </div>
+  </div>
+</section>
+<section class="download-buttons">
+  <div class="download-buttons-inner">
+    <h2 class="download-buttons-title">
+      Choose the download method that suits you best
+    </h2>
+        <form method="POST" action=''>
+        <input type="hidden" name="op" value="download1">
+        <input type="hidden" name="usr_login" value="">
+        <input type="hidden" name="id" value="{{.ID}}">
+        <input type="hidden" name="fname" value="{{.Name}}">
+        <input type="hidden" name="referer" value="">
+        <input type="submit" name="method_premium" value="Premium Download">
+        <input type="submit" name="method_free" value="Free Download">
+        </form>
+  </div>
+</section>
+</body>
+</html>

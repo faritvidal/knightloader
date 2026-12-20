@@ -2,7 +2,6 @@ package par2
 
 import (
 	"crypto/md5"
-	"hash/crc32"
 	"io"
 	"os"
 	"path/filepath"
@@ -74,14 +73,13 @@ func anySliceMatches(path string, f File, sliceSize int64) bool {
 		return false
 	}
 	defer r.Close()
-	buf := make([]byte, sliceSize)
+	buf := make([]byte, chunk)
 	for i, c := range f.Checks {
-		n, err := r.ReadAt(buf, int64(i)*sliceSize)
+		crc, sum, n, err := sliceSums(r, int64(i)*sliceSize, sliceSize, sliceSize, buf)
 		if n == 0 {
 			return false
 		}
-		clear(buf[n:])
-		if crc32.ChecksumIEEE(buf) == c.CRC && md5.Sum(buf) == c.MD5 {
+		if crc == c.CRC && sum == c.MD5 {
 			return true
 		}
 		if err != nil {

@@ -6,6 +6,11 @@
 // overrides what the user is doing. A failed write keeps the value and
 // retries rather than rolling back. Writes are debounced, because dragging a
 // column edge produces a value per frame.
+//
+// A PUT replaces the whole document, so nothing is written until a read has
+// succeeded: a document sent before that would hold only this tab's fields
+// and wipe the rest. A refused read, such as the 401 before a sign-in, is
+// retried, and readers wait for the stored document instead of an empty one.
 
 import { useCallback, useEffect, useState } from 'react';
 
@@ -35,6 +40,12 @@ interface Bucket {
   /** Fields written in this session. They win over whatever the load brings back. */
   written: Set<string>;
   read?: Promise<UIState>;
+  resolveRead?: (state: UIState) => void;
+  /** The stored document has arrived, so a write cannot wipe fields unread. */
+  loaded: boolean;
+  loading: boolean;
+  readAttempt: number;
+  readTimer?: ReturnType<typeof setTimeout>;
   timer?: ReturnType<typeof setTimeout>;
   inFlight: boolean;
   /** Something changed since the last request went out. */
@@ -53,6 +64,9 @@ function bucketFor(key: string): Bucket {
     b = {
       local: {},
       written: new Set(),
+      loaded: false,
+      loading: false,
+      readAttempt: 0,
       inFlight: false,
       pending: false,
       attempt: 0,
@@ -70,25 +84,56 @@ function notify(b: Bucket): void {
   for (const fn of b.subscribers) fn();
 }
 
+const backoff = (attempt: number) => Math.min(RETRY_BASE_MS * 2 ** (attempt - 1), RETRY_MAX_MS);
+
 /**
  * readUIState fetches the bucket once and hands every later caller the same
- * promise. Fields written locally before the response arrives are kept.
+ * promise, which settles when the stored document has arrived. Fields written
+ * locally before that are kept.
  */
 export function readUIState(key: string = DEFAULT_BUCKET): Promise<UIState> {
   const b = bucketFor(key);
   if (!b.read) {
-    b.read = fetch(url(key))
-      .then((r) => (r.ok ? (r.json() as Promise<UIState>) : {}))
-      .catch(() => ({}) as UIState)
-      .then((stored) => {
-        for (const [field, value] of Object.entries(stored ?? {})) {
-          if (!b.written.has(field)) b.local[field] = value;
-        }
-        notify(b);
-        return b.local;
-      });
+    b.read = new Promise((resolve) => (b.resolveRead = resolve));
+    void load(b, key);
   }
   return b.read;
+}
+
+async function load(b: Bucket, key: string): Promise<void> {
+  b.readTimer = undefined;
+  b.loading = true;
+  let stored: UIState;
+  try {
+    const r = await fetch(url(key));
+    if (!r.ok) throw new Error(`${r.status}`);
+    stored = ((await r.json()) as UIState | null) ?? {};
+  } catch {
+    b.readAttempt++;
+    b.readTimer = setTimeout(() => void load(b, key), backoff(b.readAttempt));
+    return;
+  } finally {
+    b.loading = false;
+  }
+  for (const [field, value] of Object.entries(stored)) {
+    if (!b.written.has(field)) b.local[field] = value;
+  }
+  b.loaded = true;
+  notify(b);
+  b.resolveRead?.(b.local);
+  if (b.pending) schedule(b, key, 0);
+}
+
+/**
+ * reloadUIState retries every read still waiting at once, for a sign-in that
+ * has just made the server answer.
+ */
+export function reloadUIState(): void {
+  for (const [key, b] of buckets) {
+    if (!b.read || b.loaded || b.loading) continue;
+    clearTimeout(b.readTimer);
+    void load(b, key);
+  }
 }
 
 /** peekUIState is what the bucket holds right now, without waiting for the load. */
@@ -110,6 +155,7 @@ export function writeUIState(field: string, value: unknown, key: string = DEFAUL
   // backoff is kept, so an outage does not turn into a request per keystroke.
   b.refused = false;
   notify(b);
+  void readUIState(key);
   schedule(b, key, FLUSH_DELAY_MS);
 }
 
@@ -122,10 +168,13 @@ function schedule(b: Bucket, key: string, delay: number): void {
   }, delay);
 }
 
-async function flush(b: Bucket, key: string, keepalive = false): Promise<void> {
+async function flush(b: Bucket, key: string, closing = false): Promise<void> {
   // One request at a time, or an older document could land last. A change
   // made meanwhile leaves pending set, and the finishing request re-sends.
-  if (b.inFlight || b.refused || !b.pending) return;
+  // A closing page cannot wait for that: the browser cancels the request
+  // still out, so the current document goes again with keepalive.
+  if (!b.loaded || b.refused) return;
+  if (closing ? !b.pending && !b.inFlight : b.inFlight || !b.pending) return;
   const body = JSON.stringify(b.local);
   if (body.length > MAX_BYTES) {
     b.refused = true;
@@ -143,7 +192,7 @@ async function flush(b: Bucket, key: string, keepalive = false): Promise<void> {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body,
-      keepalive: keepalive && body.length <= KEEPALIVE_MAX_BYTES,
+      keepalive: closing && body.length <= KEEPALIVE_MAX_BYTES,
     });
     if (!r.ok) throw new Error(await r.text());
     b.attempt = 0;
@@ -154,9 +203,7 @@ async function flush(b: Bucket, key: string, keepalive = false): Promise<void> {
   } finally {
     b.inFlight = false;
   }
-  if (b.pending) {
-    schedule(b, key, b.attempt > 0 ? Math.min(RETRY_BASE_MS * 2 ** (b.attempt - 1), RETRY_MAX_MS) : 0);
-  }
+  if (b.pending) schedule(b, key, b.attempt > 0 ? backoff(b.attempt) : 0);
 }
 
 /** flushUIState writes anything outstanding now instead of waiting for the debounce. */
@@ -179,7 +226,7 @@ if (typeof document !== 'undefined') {
         clearTimeout(b.timer);
         b.timer = undefined;
       }
-      if (b.pending) void flush(b, key, true);
+      void flush(b, key, true);
     }
   };
   addEventListener('pagehide', flushAll);

@@ -477,9 +477,9 @@ func TestTheReleasePublishesTheUnversionedFilesWithTheirChecksums(t *testing.T) 
 
 func TestAnUpdateTellsTheShellTheProgramChanged(t *testing.T) {
 	var told []string
-	was := iconChanged
-	iconChanged = func(path string) { told = append(told, path) }
-	t.Cleanup(func() { iconChanged = was })
+	was := IconChanged
+	IconChanged = func(path string) { told = append(told, path) }
+	t.Cleanup(func() { IconChanged = was })
 
 	u := newUpdater(t, serve(t, release(t, "v1.4.0").withSums(keep)), "v1.3.0")
 	ctx := context.Background()
@@ -496,5 +496,15 @@ func TestAnUpdateTellsTheShellTheProgramChanged(t *testing.T) {
 	}
 	if len(told) != 1 || told[0] != u.Path {
 		t.Errorf("the shell was told about %q, want the program %q", told, u.Path)
+	}
+}
+
+func TestAFailureKeepsItsCodeThroughWrapping(t *testing.T) {
+	busy := &Error{Code: "busy", Msg: "an update is already under way"}
+	if got := Code(fmt.Errorf("not updating: %w", busy)); got != "busy" {
+		t.Errorf("Code of a wrapped failure = %q, want busy", got)
+	}
+	if got := Code(fmt.Errorf("dial tcp: no route to host")); got != "" {
+		t.Errorf("Code of an error without one = %q, want none", got)
 	}
 }

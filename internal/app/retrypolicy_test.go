@@ -324,3 +324,25 @@ func TestGivingUpIsTakenBackWhenTheTaskIsQueuedAgain(t *testing.T) {
 		t.Error("a task somebody restarted by hand still says it will not be tried again")
 	}
 }
+
+// A retry that comes due while the app closes does nothing: the backend and
+// the store it would write to are being torn down.
+func TestARetryDueDuringShutdownLeavesTheTaskAlone(t *testing.T) {
+	a := newQueueApp(t)
+	due := time.Now().Add(50 * time.Millisecond)
+	a.mu.Lock()
+	a.tasks["r"] = &core.Task{ID: "r", URL: "https://host.example/r.bin", Status: core.StatusError, Enabled: true, NextTry: due}
+	a.mu.Unlock()
+	a.retryAfter("r", 50*time.Millisecond, due)
+
+	if err := a.Close(); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(200 * time.Millisecond)
+	a.mu.Lock()
+	status := a.tasks["r"].Status
+	a.mu.Unlock()
+	if status != core.StatusError {
+		t.Errorf("the retry restarted the task during shutdown (status %q)", status)
+	}
+}

@@ -305,17 +305,15 @@ func TestASiteNotAddedStillGetsTheSecondTry(t *testing.T) {
 	stubSiteCheck(t, sitelogin.Status{State: sitelogin.SignedIn})
 	a := siteApp(t)
 	b := withBrowsers(t, a)
-	b.set("instagram.com", browsercookies.Found{Profile: firefoxProfile, Cookies: []browsercookies.Cookie{
-		{Host: ".instagram.com", Name: "sessionid", Value: "IG-SESSION", Path: "/", Secure: true, Expires: time.Now().Add(time.Hour), LastUsed: anHourAgo},
-	}})
-	if s := stateOf(t, a, "instagram"); s.Added || s.State != sitelogin.SignedOut {
-		t.Errorf("instagram = %+v, want no row and nothing read", s)
+	b.set("youtube.com", youtubeIn(firefoxProfile, "YT-SESSION"))
+	if s := stateOf(t, a, "youtube"); s.Added || s.State != sitelogin.SignedOut {
+		t.Errorf("youtube = %+v, want no row and nothing read", s)
 	}
-	if got := a.signInSession("https://instagr.am/p/abc/"); !strings.Contains(got, "IG-SESSION") {
-		t.Errorf("an instagr.am link asking for a sign-in gets %q", got)
+	if got := a.signInSession("https://youtu.be/abc"); !strings.Contains(got, "YT-SESSION") {
+		t.Errorf("a youtu.be link asking for a sign-in gets %q", got)
 	}
-	if last := b.asked[len(b.asked)-1]; !slices.Equal(last, []string{"instagram.com"}) {
-		t.Errorf("the browsers were asked for %q, want Instagram's domains", last)
+	if last := b.asked[len(b.asked)-1]; !slices.Equal(last, []string{"youtube.com"}) {
+		t.Errorf("the browsers were asked for %q, want YouTube's domains", last)
 	}
 	if got := a.siteSession("https://www.patreon.com/posts/1"); got != "" {
 		t.Errorf("a Patreon that was never added sends %q with every link", got)
@@ -495,10 +493,10 @@ func TestAHandOverForASiteThatIsNotAddedIsRefused(t *testing.T) {
 	if err := a.RemoveSiteLogin("patreon"); err != nil {
 		t.Fatal(err)
 	}
-	for _, id := range []string{"patreon", "instagram"} {
+	for _, id := range []string{"patreon", "twitch"} {
 		_, err := a.HandOverSiteSession(id, []sitelogin.BrowserCookie{
 			{Domain: ".patreon.com", Path: "/", Secure: true, Expires: 1.9e9, Name: "session_id", Value: "PATREON-SECRET"},
-			{Domain: ".instagram.com", Path: "/", Secure: true, Expires: 1.9e9, Name: "sessionid", Value: "IG-SECRET"},
+			{Domain: ".twitch.tv", Path: "/", Secure: true, Expires: 1.9e9, Name: "auth-token", Value: "TWITCH-SECRET"},
 		})
 		if !errors.Is(err, ErrSiteNotAdded) {
 			t.Errorf("handing %s over = %v, want ErrSiteNotAdded", id, err)
@@ -538,11 +536,11 @@ func TestTheSitesInUseKeepTheirRowsAfterTheUpdate(t *testing.T) {
 	}
 	b := &fakeBrowsers{found: map[string][]browsercookies.Found{}}
 	b.set("youtube.com", youtubeIn(firefoxProfile, "YT-SESSION"))
-	b.set("instagram.com", browsercookies.Found{Profile: firefoxProfile, Cookies: []browsercookies.Cookie{
-		{Host: ".instagram.com", Name: "sessionid", Value: "IG", Path: "/", Expires: time.Now().Add(time.Hour)},
+	b.set("twitch.tv", browsercookies.Found{Profile: firefoxProfile, Cookies: []browsercookies.Cookie{
+		{Host: ".twitch.tv", Name: "auth-token", Value: "TWITCH", Path: "/", Expires: time.Now().Add(time.Hour)},
 	}})
 	a.takeOverSiteRows(b.read)
-	for id, want := range map[string]bool{"patreon": true, "youtube": false, "instagram": false} {
+	for id, want := range map[string]bool{"patreon": true, "youtube": false, "twitch": false} {
 		if got := store.Added(id); got != want {
 			t.Errorf("%s added %v, want %v", id, got, want)
 		}

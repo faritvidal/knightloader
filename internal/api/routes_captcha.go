@@ -9,13 +9,19 @@ import (
 	"errors"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/junkerderprovinz/knightloader/internal/app"
 	"github.com/junkerderprovinz/knightloader/internal/captcha"
 )
 
+// turnstileAppWindow is how lately a phone app that shows a Turnstile must
+// have called for the captcha window to count on it. A phone in a pocket
+// checks in only now and then.
+const turnstileAppWindow = 15 * time.Minute
+
 func registerCaptcha(reg *Registry, a *app.App) {
-	reg.Add(http.MethodGet, "/api/captcha", "every captcha challenge currently pending on this instance; reading it counts as watching them for a few seconds, for the kinds listed in watch (image, click, widget, and turnstile from a reader that runs Cloudflare Turnstile as well) or for all of them, and not at all with watch=0",
+	reg.Add(http.MethodGet, "/api/captcha", "every captcha challenge currently pending on this instance; reading it counts as watching them for a few seconds, for the kinds listed in watch (image, click, widget, and turnstile from a reader that runs Cloudflare Turnstile as well) or for all of them, and not at all with watch=0; payload=0 leaves out each picture and widget, for a reader that only compares which captchas wait",
 		func(w http.ResponseWriter, r *http.Request) {
 			// An app that polls this list, over the relay as well, holds no
 			// socket to report itself on, so its reads say it is watching,
@@ -28,7 +34,23 @@ func registerCaptcha(reg *Registry, a *app.App) {
 			default:
 				a.CaptchaSeen(strings.Split(watch, ","))
 			}
-			writeJSON(w, a.CaptchaChallenges())
+			list := a.CaptchaChallenges()
+			// A phone's background watch reads this list every few seconds,
+			// often over mobile data, and needs no picture to tell that a
+			// captcha is still waiting.
+			if r.URL.Query().Get("payload") == "0" {
+				for i := range list {
+					list[i].Payload = nil
+				}
+			}
+			writeJSON(w, list)
+		})
+
+	reg.Add(http.MethodGet, "/api/captcha/phone", "whether a phone app that shows a Cloudflare Turnstile called this instance within the last 15 minutes, which a Turnstile waits for",
+		func(w http.ResponseWriter, r *http.Request) {
+			writeJSON(w, struct {
+				Turnstile bool `json:"turnstile"`
+			}{a.TurnstileAppSeen(turnstileAppWindow)})
 		})
 
 	// A POST because it makes a live call to the JD sidecar, like every other

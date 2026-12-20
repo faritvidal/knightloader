@@ -8,14 +8,21 @@ on:
 permissions:
   contents: read
 
+# Shared with release.yml's image-latest: the refresh reads the tags on latest
+# and pushes to them minutes later, so a release moving them in between would
+# be undone.
+concurrency:
+  group: knightloader-image-tags
+  cancel-in-progress: false
+
 jobs:
   refresh:
     permissions:
       contents: read
       packages: write
-    uses: junkerderprovinz/junkerderprovinz/.github/workflows/os-updates.yml@f5937a675c3b6a983563f2c59ae05493a2efb8d5 # main
+    uses: junkerderprovinz/junkerderprovinz/.github/workflows/os-updates.yml@f8fde74b7a7af7e58c24ee6ee7c024effa596b08 # main
     with:
-      images: knightloader knightloader-relay
+      images: knightloader
       dockerhub-user: ${{ vars.DOCKERHUB_USERNAME }}
     secrets:
       DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}

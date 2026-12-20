@@ -114,13 +114,20 @@ function instanceCard(inst, { index, isDefault, isChosen, onPick, onSetDefault, 
   what.textContent = deploymentLabel(inst.deployment);
 
   // The status badge shares the name's line. `undefined` means the caller did
-  // not ask, and a card that never checked must not claim to be online.
+  // not ask, and a card that never checked must not claim to be online. A
+  // locked desktop app answers and waits for its owner, which is no fault.
+  const locked = status === null && inst.refusal === 'refusal.desktopLocked';
   if (status !== undefined) {
     const top = document.createElement('span');
     top.className = 'glim-instance-top';
     const badge = document.createElement('span');
-    badge.className = status === null ? 'glim-status glim-status--off' : 'glim-status glim-status--on';
-    badge.textContent = t(status === null ? 'instance.notReachable' : 'instance.connected');
+    if (locked) {
+      badge.className = 'glim-status glim-status--wait';
+      badge.textContent = t('instance.locked');
+    } else {
+      badge.className = status === null ? 'glim-status glim-status--off' : 'glim-status glim-status--on';
+      badge.textContent = t(status === null ? 'instance.notReachable' : 'instance.connected');
+    }
     top.append(name, badge);
     body.append(top, what);
   } else {
@@ -132,7 +139,7 @@ function instanceCard(inst, { index, isDefault, isChosen, onPick, onSetDefault, 
   if (status !== undefined) {
     const line = document.createElement('span');
     line.className = 'glim-instance-stats glim-num';
-    line.textContent = status === null ? t('instance.notReachable') : statusLine(status);
+    line.textContent = locked ? t('refusal.desktopLocked') : status === null ? t('instance.notReachable') : statusLine(status);
     if (status === null) line.classList.add('glim-instance-stats--off');
     if (status && downloading(status)) livePulse(line);
     body.appendChild(line);
@@ -361,7 +368,7 @@ function statusLine(s) {
   // download appears.
   parts.push(`${c.files ?? 0} ${tn('instance.files', c.files ?? 0)}`);
   if ((c.remaining ?? 0) > 0) parts.push(`${fmtBytes(c.remaining)} ${t('instance.left')}`);
-  if ((c.speed ?? 0) > 0) parts.push(`${fmtBytes(c.speed)}/s`);
+  if ((c.speed ?? 0) > 0) parts.push(fmtBytes(c.speed, true));
   return parts.join(' · ');
 }
 
@@ -381,17 +388,25 @@ function livePulse(el) {
   if (period > 0) el.style.animationDelay = `-${Math.round(performance.now() % period)}ms`;
 }
 
-/** Decimal units, as the web UI's fmtBytes. */
-function fmtBytes(n) {
-  if (!Number.isFinite(n) || n <= 0) return '0 B';
-  const units = ['B', 'kB', 'MB', 'GB', 'TB'];
-  let i = 0;
-  let v = n;
-  while (v >= 1000 && i < units.length - 1) {
-    v /= 1000;
-    i++;
+const SIZE_UNITS = ['byte', 'kilobyte', 'megabyte', 'gigabyte', 'terabyte'];
+
+/**
+ * A size, or with perSecond a speed, as GlimStone's formatFileSize writes it
+ * and the web UI shows it: steps of 1024 in the extension's language.
+ */
+function fmtBytes(n, perSecond = false) {
+  let unit = 0;
+  let value = Number.isFinite(n) && n > 0 ? n : 0;
+  while (value >= 1024 && unit < SIZE_UNITS.length - 1) {
+    value /= 1024;
+    unit++;
   }
-  return `${v >= 100 || i === 0 ? Math.round(v) : v.toFixed(1)} ${units[i]}`;
+  return new Intl.NumberFormat(currentLanguage(), {
+    style: 'unit',
+    unit: perSecond ? `${SIZE_UNITS[unit]}-per-second` : SIZE_UNITS[unit],
+    unitDisplay: 'short',
+    maximumFractionDigits: unit === 0 || value >= 100 ? 0 : 1,
+  }).format(value);
 }
 
 /**
@@ -581,7 +596,8 @@ function sendLabelKey(pending) {
  */
 function joinCnlBatches(held, next) {
   const lines = [held.text, next.text].flatMap((t) => String(t ?? '').split('\n')).filter(Boolean);
-  return { ...held, text: [...new Set(lines)].join('\n'), title: held.title || next.title };
+  const passwords = [...new Set([...(held.passwords ?? []), ...(next.passwords ?? [])])];
+  return { ...held, text: [...new Set(lines)].join('\n'), title: held.title || next.title, ...(passwords.length && { passwords }) };
 }
 
 /**

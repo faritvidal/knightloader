@@ -123,6 +123,12 @@ type groupApp struct {
 	Approved bool `json:"approved"`
 	// LastSeen is Unix seconds.
 	LastSeen int64 `json:"lastSeen"`
+	// Version is what a phone said it runs on its last call, "" for one too
+	// old to say or not heard from since this server started.
+	Version string `json:"version,omitempty"`
+	// Update is the version a phone heard from has to update to, "" for one
+	// that needs no update.
+	Update string `json:"update,omitempty"`
 }
 
 type awayMember struct {
@@ -168,8 +174,12 @@ func viewOf(a *app.App) groupView {
 		switch {
 		case behind[m.ID]:
 		case m.Kind == member.KindMobile || m.Kind == member.KindExtension:
-			v.apps = append(v.apps, groupApp{ID: m.ID, Name: m.Name, Deployment: string(m.Kind), Connected: m.Online(),
-				Approved: m.State == group.StateApproved, LastSeen: m.LastSeen.Unix()})
+			row := groupApp{ID: m.ID, Name: m.Name, Deployment: string(m.Kind), Connected: m.Online(),
+				Approved: m.State == group.StateApproved, LastSeen: m.LastSeen.Unix()}
+			if seen, ok := a.AppSeen(m.ID); ok && m.Kind == member.KindMobile {
+				row.Version, row.Update = seen.Version, app.AppUpdate(seen.Version)
+			}
+			v.apps = append(v.apps, row)
 		case m.Kind == member.KindInstance && m.State == group.StateApproved && !m.Online():
 			v.away = append(v.away, awayMember{ID: m.ID, Name: m.Name, Deployment: m.Deployment, LastSeen: m.LastSeen.Unix()})
 		}
@@ -519,14 +529,15 @@ func takePassedOn(w http.ResponseWriter, r *http.Request, a *app.App, id string)
 	// Answered before the group closes under this request. The leaving waits
 	// out a reset, and runs only while the instance that asked is still
 	// approved here: a reset puts this instance in a group of its own, which
-	// nobody else may make it leave.
+	// nobody else may make it leave. Close waits for it, since it writes the
+	// phrase, the member key and the group file.
 	w.WriteHeader(http.StatusNoContent)
-	go func() {
+	a.Go(func() {
 		err := whileStill(a, func() bool { return fromApprovedInstance(a, r) }, func() error { return enterGroup(a, nil) })
 		if err != nil {
 			log.Printf("connect: did not leave the group after an instance of it took this one out: %v", err)
 		}
-	}()
+	})
 }
 
 // enterGroup stores secret as this instance's group, or leaves the group with
@@ -544,9 +555,12 @@ func enterGroup(a *app.App, secret []byte) error {
 			return err
 		}
 		// The member key belongs to one group, so a group entered again is
-		// entered under a new key, which the members pin as a new device.
-		if err := a.Accounts.Set(federation.MemberAccount, ""); err != nil {
-			return err
+		// entered under a new key, which the members pin as a new device. In
+		// a fortress the key is also the instance's place there, which stays.
+		if fortressSecret(a) == nil {
+			if err := a.Accounts.Set(federation.MemberAccount, ""); err != nil {
+				return err
+			}
 		}
 		if err := a.Accounts.Set(federation.GroupAccount, ""); err != nil {
 			return err

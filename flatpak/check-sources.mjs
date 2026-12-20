@@ -4,12 +4,14 @@
 // so this holds them to web/package-lock.json and desktop/go.mod.
 //
 // Every package in the lock file needs its tarball, under the same URL and
-// hash. For Go, a module the build fetches at one version has to be there at
-// the version desktop/go.mod requires. Modules missing at every version are
-// left out, since those are the ones only other platforms load.
+// hash. For Go, every module the Linux build loads a package from needs its
+// .mod and .zip, which go list names for both architectures, and a module
+// the build fetches at one version has to be there at the version
+// desktop/go.mod requires.
 //
-// Run by CI and by hand: `node flatpak/check-sources.mjs`.
+// Run by CI and by hand, with Go on the PATH: `node flatpak/check-sources.mjs`.
 
+import { spawnSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -34,6 +36,16 @@ for (const [name, pkg] of Object.entries(lock.packages)) {
     const algorithm = integrity.slice(0, at)
     if (source[algorithm] !== Buffer.from(integrity.slice(at + 1), 'base64').toString('hex')) {
       problems.push(`web/package-lock.json: ${name} ${pkg.version} has another ${algorithm} in node-sources.json`)
+    }
+  }
+}
+
+// flatpak-node-generator run on Windows writes its paths and commands with
+// backslashes, which the Linux build reads as part of a file name.
+for (const [file, sources] of [['node-sources.json', node], ['go-sources.json', JSON.parse(read('flatpak/go-sources.json'))]]) {
+  for (const source of sources) {
+    for (const value of [source.dest, source['dest-filename'], ...(source.commands ?? [])]) {
+      if (value?.includes('\\')) problems.push(`flatpak/${file}: a Windows path: ${value}`)
     }
   }
 }
@@ -73,6 +85,37 @@ for (const req of required) {
   for (const kind of ['mod', 'zip']) {
     if (have[kind].size && !have[kind].has(escape(version))) {
       problems.push(`desktop/go.mod: ${path} ${version} has no .${kind} in go-sources.json`)
+    }
+  }
+}
+
+// The modules the Flatpak build loads packages from, as update-sources.mjs
+// asks for them. One replaced by a local folder has no version and is never
+// fetched.
+const loaded = new Map()
+const format = '{{with .Module}}{{if not .Main}}{{.Path}} {{.Version}}{{with .Replace}} {{.Path}} {{.Version}}{{end}}{{end}}{{end}}'
+for (const arch of ['amd64', 'arm64']) {
+  const res = spawnSync('go', ['list', '-deps', '-tags', 'production,gtk3', '-f', format, './...'], {
+    cwd: join(root, 'desktop'),
+    encoding: 'utf8',
+    env: { ...process.env, GOOS: 'linux', GOARCH: arch, CGO_ENABLED: '1' },
+  })
+  if (res.error || res.status !== 0) {
+    console.error(`check-sources: go list for linux/${arch} failed: ${res.error?.message ?? res.stderr}`)
+    process.exit(1)
+  }
+  for (const line of res.stdout.split(/\r?\n/)) {
+    const fields = line.trim().split(/\s+/)
+    if (fields.length !== 2 && fields.length !== 4) continue
+    const [path, version] = fields.slice(-2)
+    loaded.set(`${path} ${version}`, { path, version })
+  }
+}
+for (const { path, version } of loaded.values()) {
+  const have = fetched.get(escape(path))
+  for (const kind of ['mod', 'zip']) {
+    if (!have?.[kind].has(escape(version))) {
+      problems.push(`desktop: the Linux build loads ${path} ${version}, which has no .${kind} in go-sources.json`)
     }
   }
 }

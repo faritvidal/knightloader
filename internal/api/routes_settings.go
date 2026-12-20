@@ -327,6 +327,11 @@ func validateRows(dataDir string, s settings.Settings, named func(key string) bo
 			return err
 		}
 	}
+	if sent("usenetIndexers") {
+		if err := s.ValidateUsenetIndexers(); err != nil {
+			return err
+		}
+	}
 	if sent("categories", "packagizer") {
 		if err := s.ValidateCategories(); err != nil {
 			return err
@@ -385,9 +390,8 @@ func categoryLabel(c settings.Category, index int) string {
 // packages that implement them so the two cannot drift.
 func options() map[string]any {
 	return map[string]any{
-		"mirrorPolicies": dedupe.Policies(),
-		// collide.Ask would park a task with no status and no way to answer.
-		"collisionPolicies": policiesExcept(collide.Policies(), collide.Ask),
+		"mirrorPolicies":    dedupe.Policies(),
+		"collisionPolicies": collide.Policies(),
 		// confirm.UseGlobal would make the global default defer to itself.
 		// Ask stays, since interactive triggers can answer it.
 		"confirmPolicies": confirmPoliciesForAGlobalDefault(),
@@ -412,21 +416,9 @@ func options() map[string]any {
 		"ytdlpAudioFormats":  ytdlp.AudioFormats(),
 		"ytdlpAudioBitrates": ytdlp.AudioBitrates(),
 		// The rule vocabulary comes from GET /api/rules/grammar.
-		"scheduleActions": []schedule.Action{schedule.ActionPause, schedule.ActionResume, schedule.ActionLimit},
+		"scheduleActions": schedule.Actions(),
 		"cleanupClasses":  app.CleanupClasses(),
 	}
-}
-
-// policiesExcept drops a policy the app cannot honour from the menu, so it can
-// never be chosen in the first place.
-func policiesExcept(in []collide.Policy, drop collide.Policy) []collide.Policy {
-	out := make([]collide.Policy, 0, len(in))
-	for _, p := range in {
-		if p != drop {
-			out = append(out, p)
-		}
-	}
-	return out
 }
 
 // confirmPoliciesForAGlobalDefault is confirm.Policies() without UseGlobal.
