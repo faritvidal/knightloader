@@ -38,7 +38,8 @@ const CONTROL_WIDTH: Record<RowControl, string> = {
  * `compound` is for a field with buttons of its own: it gets the same width,
  * but no <label>, which would hand a click on any of them to the field.
  * `fit` lets the name take only its own width, so a selector as wide as the
- * priority ladder stays beside a short name in a dialog.
+ * priority ladder, or a dropdown with long entries, stays beside a short name
+ * in a dialog.
  */
 export function SettingRow({
   label,
@@ -62,7 +63,7 @@ export function SettingRow({
       <span data-glim-label={label} className={`min-w-0 ${fit ? 'flex-auto' : 'flex-[1_1_12.5rem]'} text-sm text-stone-text`}>
         <RowLabel label={label} hint={hint} />
       </span>
-      {control ? <span className={CONTROL_WIDTH[control]}>{children}</span> : children}
+      {control ? <span className={fit ? 'min-w-0 flex-[1_1_18rem]' : CONTROL_WIDTH[control]}>{children}</span> : children}
     </Row>
   );
 }

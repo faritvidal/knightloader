@@ -123,6 +123,19 @@ describe('removing downloads', () => {
     expect(JSON.parse(String(asked?.[1]?.body))).toEqual({ ids: ['t1', 't2'] });
   });
 
+  it('offers to stop asking only while nothing goes from disk', async () => {
+    const mute = () => dialog()?.querySelector<HTMLElement>('[role="checkbox"], input[type="checkbox"]') ?? null;
+    await list();
+    await press('remove');
+    await act(async () => mute()!.click());
+    await pick('Link and unpacked archives');
+    expect(mute()).toBeNull();
+    await confirmRemoval(2);
+    weight = answer(TWO_FILES);
+    await press('remove');
+    expect(dialog()).not.toBeNull();
+  });
+
   it('takes them off the list at once, with an undo, when no file is left', async () => {
     weight = answer(NO_FILES);
     await list();

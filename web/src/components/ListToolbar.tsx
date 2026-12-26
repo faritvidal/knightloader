@@ -333,10 +333,16 @@ function ConfirmRemove({
   onConfirm: (erase: Erase) => void;
 }) {
   const { t } = useT();
+  const dialogs = useDialogMute();
   const [remembered, remember] = useUIState<Erase>('remove.erase', 'nothing');
   const [picked, setPicked] = useState<Erase | undefined>(preset);
   const chosen = picked ?? remembered;
   const erase = weight.files === 0 || (chosen === 'archives' && weight.archives === 0) ? 'nothing' : chosen;
+  const choose = (next: Erase) => {
+    setPicked(next);
+    // A muted question takes only the link, so a choice that erases asks again.
+    if (next !== 'nothing') dialogs.setMuted(mute, false);
+  };
   const confirm = () => {
     if (!preset && picked) remember(picked);
     onConfirm(erase);
@@ -346,7 +352,7 @@ function ConfirmRemove({
     <Modal
       title={title}
       onClose={onCancel}
-      mute={mute}
+      mute={chosen === 'nothing' ? mute : undefined}
       footer={
         <>
           {/* Cancel is the way out and carries the close glyph through the
@@ -377,12 +383,12 @@ function ConfirmRemove({
         {reach && <SelectionReach mode="removal" total={count} hidden={reach.hidden} onReduce={reach.onReduce} />}
         <p className="glim-num text-stone-text">{t('remove.count', { n: count })}</p>
         {weight.files > 0 && (
-          <SettingRow control="long" label={t('remove.what')}>
+          <SettingRow control="long" fit label={t('remove.what')}>
             <Dropdown
               label={t('remove.what')}
               value={chosen}
               options={ERASE.map((e) => ({ value: e.value, label: t(e.label) }))}
-              onChange={setPicked}
+              onChange={choose}
             />
           </SettingRow>
         )}
