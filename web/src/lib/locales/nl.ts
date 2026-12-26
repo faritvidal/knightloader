@@ -862,6 +862,7 @@ export const nl: Dict = {
   'settings.look.updatesAvailableContainer': '{version} is beschikbaar: werk je container-image bij zoals je het hebt uitgerold (docker pull, Unraid Community Applications, ...)',
   'settings.look.updatesRefusedContainer': 'Een container kan zichzelf niet van binnenuit vervangen, dus installeer de update op dezelfde manier als je hem hebt uitgerold (docker pull, Unraid Community Applications, Watchtower, ...).',
   'settings.look.updatesRefusedStore': 'Een Flatpak vervangt zichzelf niet. Geïnstalleerd vanuit Flathub houdt je softwarecentrum of flatpak update hem bij. Een bundel van de releasepagina werk je bij door de nieuwere te installeren.',
+  'settings.look.updatesRefusedPackage': 'De pakketbeheerder installeert de updates van deze kopie.',
   'settings.advanced.modified': 'gewijzigd',
   'settings.advanced.noMatch': 'Geen sleutel komt overeen.',
   'settings.advanced.badJson': 'Dit moet geldige JSON zijn, dus het wordt niet toegepast.',

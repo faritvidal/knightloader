@@ -871,6 +871,7 @@ export const lv: Dict = {
   'settings.look.updatesAvailableContainer': '{version} ir pieejama: atjaunini konteinera attēlu tāpat, kā to izvietoji (docker pull, Unraid Community Applications u. c.)',
   'settings.look.updatesRefusedContainer': 'Konteiners nevar aizstāt pats sevi no iekšpuses, tāpēc instalē atjauninājumu tāpat, kā to izvietoji (docker pull, Unraid Community Applications, Watchtower u. c.).',
   'settings.look.updatesRefusedStore': 'Flatpak pats sevi neaizstāj. Ja tas instalēts no Flathub, to atjaunina tava programmatūras centrs vai flatpak update. Pakotni no laidiena lapas atjaunini, instalējot jaunāko.',
+  'settings.look.updatesRefusedPackage': 'Šīs kopijas atjauninājumus instalē pakotņu pārvaldnieks.',
   'settings.advanced.modified': 'mainīts',
   'settings.advanced.noMatch': 'Neviena atslēga neatbilst.',
   'settings.advanced.badJson': 'Šim jābūt derīgam JSON, tāpēc tas netiek piemērots.',

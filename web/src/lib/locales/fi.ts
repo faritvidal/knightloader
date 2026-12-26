@@ -870,6 +870,7 @@ export const fi: Dict = {
   'settings.look.updatesAvailableContainer': '{version} on saatavilla: päivitä konttikuvasi samalla tavalla kuin otit sen käyttöön (docker pull, Unraid Community Applications, ...)',
   'settings.look.updatesRefusedContainer': 'Kontti ei voi korvata itseään sisältäpäin, joten asenna päivitys samalla tavalla kuin otit sen käyttöön (docker pull, Unraid Community Applications, Watchtower, ...).',
   'settings.look.updatesRefusedStore': 'Flatpak ei korvaa itseään. Flathubista asennettuna sen pitää ajan tasalla ohjelmistokeskuksesi tai flatpak update. Julkaisusivun paketin päivität asentamalla uudemman.',
+  'settings.look.updatesRefusedPackage': 'Tämän kopion päivitykset asentaa paketinhallinta.',
   'settings.advanced.modified': 'muutettu',
   'settings.advanced.noMatch': 'Yksikään avain ei täsmää.',
   'settings.advanced.badJson': 'Tämän on oltava kelvollista JSONia, joten sitä ei oteta käyttöön.',

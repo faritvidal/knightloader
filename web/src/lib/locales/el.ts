@@ -871,6 +871,7 @@ export const el: Dict = {
   'settings.look.updatesAvailableContainer': 'Η έκδοση {version} είναι διαθέσιμη: ενημέρωσε την εικόνα του container σου με τον τρόπο που την ανέπτυξες (docker pull, Unraid Community Applications, ...)',
   'settings.look.updatesRefusedContainer': 'Ένα container δεν μπορεί να αντικαταστήσει τον εαυτό του από μέσα, οπότε εγκατάστησε την ενημέρωση με τον τρόπο που το ανέπτυξες (docker pull, Unraid Community Applications, Watchtower, ...).',
   'settings.look.updatesRefusedStore': 'Ένα Flatpak δεν αντικαθιστά τον εαυτό του. Αν εγκαταστάθηκε από το Flathub, το κρατά ενημερωμένο το κέντρο λογισμικού σου ή το flatpak update. Ένα πακέτο από τη σελίδα της έκδοσης το ενημερώνεις εγκαθιστώντας το νεότερο.',
+  'settings.look.updatesRefusedPackage': 'Τις ενημερώσεις αυτού του αντιγράφου τις εγκαθιστά ο διαχειριστής πακέτων.',
   'settings.advanced.modified': 'άλλαξε',
   'settings.advanced.noMatch': 'Κανένα κλειδί δεν ταιριάζει.',
   'settings.advanced.badJson': 'Αυτό πρέπει να είναι έγκυρο JSON, γι’ αυτό δεν εφαρμόζεται.',

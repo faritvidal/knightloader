@@ -871,6 +871,7 @@ export const hu: Dict = {
   'settings.look.updatesAvailableContainer': 'Elérhető a(z) {version}: frissítsd a konténerképet úgy, ahogyan telepítetted (docker pull, Unraid Community Applications, ...)',
   'settings.look.updatesRefusedContainer': 'Egy konténer nem tudja belülről lecserélni önmagát, ezért a frissítést úgy telepítsd, ahogyan a konténert telepítetted (docker pull, Unraid Community Applications, Watchtower, ...).',
   'settings.look.updatesRefusedStore': 'Egy Flatpak nem cseréli le önmagát. Ha a Flathubról telepítetted, a szoftverközpontod vagy a flatpak update tartja naprakészen. A kiadási oldalról letöltött csomagot az újabb telepítésével frissíted.',
+  'settings.look.updatesRefusedPackage': 'Ennek a példánynak a frissítéseit a csomagkezelő telepíti.',
   'settings.advanced.modified': 'megváltozott',
   'settings.advanced.noMatch': 'Egyetlen kulcs sem illik.',
   'settings.advanced.badJson': 'Ennek érvényes JSON-nak kell lennie, ezért nem kerül alkalmazásra.',

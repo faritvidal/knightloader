@@ -870,6 +870,7 @@ export const th: Dict = {
   'settings.look.updatesAvailableContainer': '{version} พร้อมใช้งานแล้ว: อัปเดตอิมเมจคอนเทนเนอร์ของคุณด้วยวิธีเดียวกับที่คุณติดตั้งไว้ (docker pull, Unraid Community Applications, ...)',
   'settings.look.updatesRefusedContainer': 'คอนเทนเนอร์แทนที่ตัวเองจากภายในไม่ได้ จึงควรติดตั้งอัปเดตด้วยวิธีเดียวกับที่คุณติดตั้งไว้ (docker pull, Unraid Community Applications, Watchtower, ...)',
   'settings.look.updatesRefusedStore': 'Flatpak จะไม่แทนที่ตัวเอง ถ้าติดตั้งจาก Flathub ศูนย์ซอฟต์แวร์ของคุณหรือ flatpak update จะอัปเดตให้เสมอ ส่วนบันเดิลจากหน้ารีลีสจะอัปเดตเมื่อคุณติดตั้งตัวที่ใหม่กว่า',
+  'settings.look.updatesRefusedPackage': 'ตัวจัดการแพ็กเกจเป็นผู้ติดตั้งอัปเดตของสำเนานี้',
   'settings.advanced.modified': 'เปลี่ยนแล้ว',
   'settings.advanced.noMatch': 'ไม่มีคีย์ที่ตรง',
   'settings.advanced.badJson': 'ค่านี้ต้องเป็น JSON ที่ถูกต้อง จึงยังไม่ถูกนำไปใช้',

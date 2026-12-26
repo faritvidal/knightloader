@@ -87,6 +87,26 @@ func TestAFlatpakLeavesUpdatesToFlatpak(t *testing.T) {
 	}
 }
 
+func TestALinuxPackageLeavesUpdatesToThePackageManager(t *testing.T) {
+	_, srv := lifecycleServer(t)
+	buildinfo.Deployment = "desktop"
+	t.Setenv("FLATPAK_ID", "")
+
+	for _, packaged := range []bool{false, true} {
+		if packaged {
+			t.Setenv("KL_PACKAGED", "1")
+		}
+		var info struct {
+			UpdatesFromStore bool `json:"updatesFromStore"`
+			Packaged         bool `json:"packaged"`
+		}
+		getJSON(t, srv.URL+"/api/system/deployment", &info)
+		if info.UpdatesFromStore != packaged || info.Packaged != packaged {
+			t.Errorf("KL_PACKAGED set %v: updatesFromStore %v, packaged %v", packaged, info.UpdatesFromStore, info.Packaged)
+		}
+	}
+}
+
 func TestOnlyTheLinuxDesktopAppOffersTheSystemsPrograms(t *testing.T) {
 	for _, c := range []struct {
 		deployment, goos, flatpak string

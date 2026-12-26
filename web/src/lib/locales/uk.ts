@@ -871,6 +871,7 @@ export const uk: Dict = {
   'settings.look.updatesAvailableContainer': 'Доступна версія {version}: оновіть образ контейнера так само, як ви його розгортали (docker pull, Unraid Community Applications, ...)',
   'settings.look.updatesRefusedContainer': 'Контейнер не може замінити себе зсередини, тож установіть оновлення так само, як розгортали його (docker pull, Unraid Community Applications, Watchtower, ...).',
   'settings.look.updatesRefusedStore': 'Flatpak не замінює сам себе. Якщо його встановлено з Flathub, його оновлює ваш центр програм або flatpak update. Пакет зі сторінки випуску оновлюється встановленням новішого.',
+  'settings.look.updatesRefusedPackage': 'Оновлення цієї копії встановлює менеджер пакетів.',
   'settings.advanced.modified': 'змінено',
   'settings.advanced.noMatch': 'Жоден ключ не збігається.',
   'settings.advanced.badJson': 'Це має бути коректний JSON, тому воно не застосовується.',

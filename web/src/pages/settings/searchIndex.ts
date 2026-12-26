@@ -1399,8 +1399,8 @@ export const SETTINGS_INDEX: Record<string, SettingsCard[]> = {
       title: 'versionCard.title',
       hint: 'versionCard.hint',
       rows: [{ key: 'versionCard.auto', hint: 'versionCard.autoHint' }],
-      // Why a container and a Flatpak refuse the switch.
-      body: ['settings.look.updatesRefusedContainer', 'settings.look.updatesRefusedStore'],
+      // Why a container, a Flatpak and a Linux package refuse the switch.
+      body: ['settings.look.updatesRefusedContainer', 'settings.look.updatesRefusedStore', 'settings.look.updatesRefusedPackage'],
       also: ['versionCard.whatsNew', 'versionCard.check', 'versionCard.update', 'versionCard.guide'],
     },
     {

@@ -870,6 +870,7 @@ export const id: Dict = {
   'settings.look.updatesAvailableContainer': '{version} tersedia: perbarui image kontainermu dengan cara yang sama seperti saat kamu memasangnya (docker pull, Unraid Community Applications, ...)',
   'settings.look.updatesRefusedContainer': 'Kontainer tidak bisa mengganti dirinya sendiri dari dalam, jadi pasang pembaruan dengan cara yang sama seperti saat kamu memasangnya (docker pull, Unraid Community Applications, Watchtower, ...).',
   'settings.look.updatesRefusedStore': 'Flatpak tidak mengganti dirinya sendiri. Jika dipasang dari Flathub, pusat perangkat lunakmu atau flatpak update menjaganya tetap terbaru. Bundel dari halaman rilis diperbarui dengan memasang yang lebih baru.',
+  'settings.look.updatesRefusedPackage': 'Pembaruan salinan ini dipasang oleh manajer paket.',
   'settings.advanced.modified': 'berubah',
   'settings.advanced.noMatch': 'Tidak ada kunci yang cocok.',
   'settings.advanced.badJson': 'Ini harus JSON yang sah, jadi tidak diterapkan.',

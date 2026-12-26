@@ -31,9 +31,11 @@ type DeploymentInfo struct {
 	// Note is untranslated English about what quit and restart do in this
 	// build, like Feature.Reason.
 	Note string `json:"note"`
-	// UpdatesFromStore says Flatpak owns this copy's files and installs its
-	// newer versions, so the app never replaces itself.
+	// UpdatesFromStore says Flatpak or a package manager owns this copy's
+	// files and installs its newer versions, so the app never replaces itself.
 	UpdatesFromStore bool `json:"updatesFromStore"`
+	// Packaged says it is a package manager; see update.Packaged.
+	Packaged bool `json:"packaged"`
 	// SystemPrograms says the Components card offers to run the system's
 	// programs: the desktop app on Linux, outside a Flatpak, whose sandbox
 	// sees none of them.
@@ -154,7 +156,8 @@ func deploymentInfo(a *app.App) DeploymentInfo {
 		Engines:    buildinfo.Modules(engineModules...),
 		Installer:  strings.TrimPrefix(buildinfo.Installer, "v"),
 
-		UpdatesFromStore: flatpak.ID() != "",
+		UpdatesFromStore: flatpak.ID() != "" || update.Packaged(),
+		Packaged:         update.Packaged(),
 		SystemPrograms:   offersSystemPrograms(buildinfo.Deployment, runtime.GOOS, flatpak.ID()),
 	}
 	if buildinfo.Deployment == "desktop" {

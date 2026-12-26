@@ -871,6 +871,7 @@ export const lt: Dict = {
   'settings.look.updatesAvailableContainer': '{version} jau yra: atnaujink konteinerio atvaizdą taip, kaip jį diegei (docker pull, Unraid Community Applications ir pan.)',
   'settings.look.updatesRefusedContainer': 'Konteineris negali pakeisti savęs iš vidaus, todėl atnaujinimą įdiek taip, kaip jį diegei (docker pull, Unraid Community Applications, Watchtower ir pan.).',
   'settings.look.updatesRefusedStore': 'Flatpak savęs nepakeičia. Įdiegtą iš Flathub jį atnaujina tavo programinės įrangos centras arba flatpak update. Paketą iš leidimo puslapio atnaujini įdiegdamas naujesnį.',
+  'settings.look.updatesRefusedPackage': 'Šios kopijos atnaujinimus įdiegia paketų tvarkytuvė.',
   'settings.advanced.modified': 'pakeista',
   'settings.advanced.noMatch': 'Nė vienas raktas neatitinka.',
   'settings.advanced.badJson': 'Tai turi būti tinkamas JSON, todėl nepritaikoma.',

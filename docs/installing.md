@@ -324,7 +324,8 @@ since the image carries no qBittorrent of its own. Each build is checked
 against the SHA-256 KnightLoader carries for it before it runs.
 
 On Linux the window needs WebKitGTK: `libwebkit2gtk-4.1-0`. The
-[AppImage](#the-appimage) and the [Flatpak](#the-flatpak) bring their own.
+[AppImage](#the-appimage) and the [Flatpak](#the-flatpak) bring their own, and
+the [Arch Linux package](#the-arch-linux-package) depends on it.
 
 The desktop app encrypts its data folder with
 [the same one password](#what-the-password-encrypts). It keeps what opens the
@@ -388,6 +389,27 @@ It keeps the computer awake through the desktop's Inhibit portal,
 but cannot put it to sleep once the queue is done, so the Idle card does not
 offer that there. On Wayland the clipboard watch sees a copied link once the
 window is in front, since the runtime has no `wl-paste`.
+
+### The Arch Linux package
+
+Every release attaches `knightloader-aur.tar.gz`, which builds a pacman package
+for Arch Linux and its relatives. It needs `base-devel`:
+
+```sh
+tar xzf knightloader-aur.tar.gz
+cd knightloader-bin
+makepkg -si
+```
+
+pacman then installs KnightLoader with yt-dlp, FFmpeg, Deno and UnRAR as its
+dependencies and updates them with the rest of the system. KnightLoader fetches
+none of the four, since
+[**Use the system's programs**](#keeping-the-components-current) starts out on.
+qBittorrent still comes from KnightLoader, unless Torrents is switched off.
+
+The package never replaces itself. For a newer version, build it again from the
+file of the newer release. **Check for updates** on the Version card shows when
+there is one. The data lives in `~/.config/KnightLoader`, the same as the zip's.
 
 ### The AppImage
 

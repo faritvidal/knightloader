@@ -870,6 +870,7 @@ export const ja: Dict = {
   'settings.look.updatesAvailableContainer': '{version} が利用可能です。デプロイしたときと同じ方法でコンテナイメージを更新してください（docker pull、Unraid Community Applications など）',
   'settings.look.updatesRefusedContainer': 'コンテナは内側から自分自身を置き換えられないため、アップデートはデプロイしたときと同じ方法でインストールしてください（docker pull、Unraid Community Applications、Watchtower など）。',
   'settings.look.updatesRefusedStore': 'Flatpak は自分自身を置き換えません。Flathub からインストールした場合は、ソフトウェアセンターか flatpak update が最新の状態に保ちます。リリースページのバンドルは、新しいものをインストールすると更新されます。',
+  'settings.look.updatesRefusedPackage': 'このコピーの更新はパッケージマネージャーがインストールします。',
   'settings.advanced.modified': '変更あり',
   'settings.advanced.noMatch': '一致するキーがありません。',
   'settings.advanced.badJson': 'これは正しい JSON である必要があるため、適用されていません。',

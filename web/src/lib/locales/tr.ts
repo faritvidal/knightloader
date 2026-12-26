@@ -870,6 +870,7 @@ export const tr: Dict = {
   'settings.look.updatesAvailableContainer': '{version} kullanılabilir: konteyner imajını, onu nasıl dağıttıysan öyle güncelle (docker pull, Unraid Community Applications, ...)',
   'settings.look.updatesRefusedContainer': 'Bir konteyner kendini içeriden değiştiremez, bu yüzden güncellemeyi onu nasıl dağıttıysan öyle kur (docker pull, Unraid Community Applications, Watchtower, ...).',
   'settings.look.updatesRefusedStore': 'Bir Flatpak kendini değiştirmez. Flathub\'dan kurulduysa yazılım merkezin ya da flatpak update onu güncel tutar. Sürüm sayfasından aldığın bir paketi daha yenisini kurarak güncellersin.',
+  'settings.look.updatesRefusedPackage': 'Bu kopyanın güncellemelerini paket yöneticisi kurar.',
   'settings.advanced.modified': 'değişti',
   'settings.advanced.noMatch': 'Eşleşen anahtar yok.',
   'settings.advanced.badJson': 'Bunun geçerli JSON olması gerekir, bu yüzden uygulanmıyor.',

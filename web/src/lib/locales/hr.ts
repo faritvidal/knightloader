@@ -870,6 +870,7 @@ export const hr: Dict = {
   'settings.look.updatesAvailableContainer': '{version} je dostupna: ažuriraj sliku kontejnera na isti način na koji si ga postavio (docker pull, Unraid Community Applications, ...)',
   'settings.look.updatesRefusedContainer': 'Kontejner ne može sam sebe zamijeniti iznutra, pa ažuriranje instaliraj na način na koji si ga postavio (docker pull, Unraid Community Applications, Watchtower, ...).',
   'settings.look.updatesRefusedStore': 'Flatpak ne zamjenjuje sam sebe. Ako je instaliran s Flathuba, ažurnim ga održava tvoj softverski centar ili flatpak update. Paket sa stranice izdanja ažuriraš instalacijom novijeg.',
+  'settings.look.updatesRefusedPackage': 'Ažuriranja ove kopije instalira upravitelj paketa.',
   'settings.advanced.modified': 'promijenjeno',
   'settings.advanced.noMatch': 'Nijedan ključ ne odgovara.',
   'settings.advanced.badJson': 'Ovo mora biti valjan JSON, pa se ne primjenjuje.',

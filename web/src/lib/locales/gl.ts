@@ -870,6 +870,7 @@ export const gl: Dict = {
   'settings.look.updatesAvailableContainer': '{version} está dispoñible: actualiza a imaxe do contedor do mesmo xeito que a despregaches (docker pull, Unraid Community Applications, ...)',
   'settings.look.updatesRefusedContainer': 'Un contedor non se pode substituír a si mesmo desde dentro, así que instala a actualización do mesmo xeito que o despregaches (docker pull, Unraid Community Applications, Watchtower, ...).',
   'settings.look.updatesRefusedStore': 'Un Flatpak non se substitúe a si mesmo. Se o instalaches desde Flathub, o teu centro de software ou flatpak update mantéñeno ao día. Un paquete da páxina de versións actualízase instalando o máis novo.',
+  'settings.look.updatesRefusedPackage': 'O xestor de paquetes instala as actualizacións desta copia.',
   'settings.advanced.modified': 'cambiada',
   'settings.advanced.noMatch': 'Ningunha chave coincide.',
   'settings.advanced.badJson': 'Isto ten que ser JSON válido, así que non se está a aplicar.',

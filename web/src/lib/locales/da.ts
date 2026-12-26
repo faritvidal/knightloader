@@ -870,6 +870,7 @@ export const da: Dict = {
   'settings.look.updatesAvailableContainer': '{version} er tilgængelig: opdater dit containerimage på samme måde, som du udrullede det (docker pull, Unraid Community Applications, ...)',
   'settings.look.updatesRefusedContainer': 'En container kan ikke erstatte sig selv indefra, så installer opdateringen på samme måde, som du udrullede den (docker pull, Unraid Community Applications, Watchtower, ...).',
   'settings.look.updatesRefusedStore': 'En Flatpak erstatter ikke sig selv. Installeret fra Flathub holdes den opdateret af dit softwarecenter eller flatpak update. En pakke fra udgivelsessiden opdaterer du ved at installere den nyere.',
+  'settings.look.updatesRefusedPackage': 'Pakkehåndteringen installerer opdateringerne til denne kopi.',
   'settings.advanced.modified': 'ændret',
   'settings.advanced.noMatch': 'Ingen nøgle passer.',
   'settings.advanced.badJson': 'Det her skal være gyldig JSON, så det bliver ikke anvendt.',

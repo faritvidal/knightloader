@@ -870,6 +870,7 @@ export const zh: Dict = {
   'settings.look.updatesAvailableContainer': '{version} 已发布：请按你部署容器镜像的方式更新它（docker pull、Unraid Community Applications 等）',
   'settings.look.updatesRefusedContainer': '容器无法从内部替换自己，所以请按你部署它的方式来安装更新（docker pull、Unraid Community Applications、Watchtower 等）。',
   'settings.look.updatesRefusedStore': 'Flatpak 不会替换自己。从 Flathub 安装时，你的软件中心或 flatpak update 会让它保持最新。从发布页下载的软件包，安装更新的版本即可更新。',
+  'settings.look.updatesRefusedPackage': '这个副本的更新由软件包管理器安装。',
   'settings.advanced.modified': '已改',
   'settings.advanced.noMatch': '没有匹配的键。',
   'settings.advanced.badJson': '这必须是合法的 JSON，所以没有生效。',

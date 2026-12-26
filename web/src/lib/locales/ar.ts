@@ -872,6 +872,7 @@ export const ar: Dict = {
   'settings.look.updatesAvailableContainer': '{version} متاح: حدّث صورة الحاوية بالطريقة التي نشرتها بها (docker pull، Unraid Community Applications، ...)',
   'settings.look.updatesRefusedContainer': 'لا تستطيع الحاوية أن تستبدل نفسها من الداخل، لذا ثبّت التحديث بالطريقة التي نشرتها بها (docker pull، Unraid Community Applications، Watchtower، ...).',
   'settings.look.updatesRefusedStore': 'لا يستبدل Flatpak نفسه. عند تثبيته من Flathub، يبقيه مركز البرامج لديك أو flatpak update محدّثًا. أما الحزمة من صفحة الإصدار فتُحدَّث بتثبيت الأحدث منها.',
+  'settings.look.updatesRefusedPackage': 'يثبّت مدير الحزم تحديثات هذه النسخة.',
   'settings.advanced.modified': 'مُغيَّر',
   'settings.advanced.noMatch': 'لا مفتاح يطابق.',
   'settings.advanced.badJson': 'يجب أن يكون هذا JSON صالحًا، لذلك لا يُطبَّق.',

@@ -870,6 +870,7 @@ export const ms: Dict = {
   'settings.look.updatesAvailableContainer': '{version} tersedia: kemas kini imej bekas anda mengikut cara anda menggunakannya (docker pull, Unraid Community Applications, ...)',
   'settings.look.updatesRefusedContainer': 'Bekas tidak boleh menggantikan dirinya dari dalam, jadi pasang kemas kini mengikut cara anda menggunakannya (docker pull, Unraid Community Applications, Watchtower, ...).',
   'settings.look.updatesRefusedStore': 'Flatpak tidak menggantikan dirinya sendiri. Jika dipasang dari Flathub, pusat perisian anda atau flatpak update memastikannya sentiasa terkini. Berkas daripada halaman keluaran dikemas kini dengan memasang yang lebih baharu.',
+  'settings.look.updatesRefusedPackage': 'Kemas kini salinan ini dipasang oleh pengurus pakej.',
   'settings.advanced.modified': 'berubah',
   'settings.advanced.noMatch': 'Tiada kunci yang sepadan.',
   'settings.advanced.badJson': 'Ini mesti JSON yang sah, jadi ia tidak digunakan.',

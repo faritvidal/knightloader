@@ -4313,8 +4313,10 @@ export interface DeploymentInfo {
   canQuit: boolean;
   canRestart: boolean;
   note: string;
-  /** Flatpak installs this copy's updates, so the app never replaces itself. */
+  /** Flatpak or a package manager installs this copy's updates, so the app never replaces itself. */
   updatesFromStore?: boolean;
+  /** It is a package manager. */
+  packaged?: boolean;
   /** The Components card offers to run the system's programs: the desktop app on Linux, outside a Flatpak. */
   systemPrograms?: boolean;
   /** The libraries the Updates card lists beside the programs, null when the build carries none of them. */

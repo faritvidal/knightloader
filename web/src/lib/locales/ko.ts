@@ -870,6 +870,7 @@ export const ko: Dict = {
   'settings.look.updatesAvailableContainer': '{version} 버전을 사용할 수 있습니다. 배포한 방식 그대로 컨테이너 이미지를 업데이트하세요 (docker pull, Unraid Community Applications 등)',
   'settings.look.updatesRefusedContainer': '컨테이너는 내부에서 스스로를 교체할 수 없으므로, 업데이트는 배포한 방식 그대로 설치하세요 (docker pull, Unraid Community Applications, Watchtower 등).',
   'settings.look.updatesRefusedStore': 'Flatpak은 스스로를 교체하지 않습니다. Flathub에서 설치했다면 소프트웨어 센터나 flatpak update가 최신 상태로 유지합니다. 릴리스 페이지의 번들은 더 새로운 번들을 설치해 업데이트합니다.',
+  'settings.look.updatesRefusedPackage': '이 사본의 업데이트는 패키지 관리자가 설치합니다.',
   'settings.advanced.modified': '변경됨',
   'settings.advanced.noMatch': '일치하는 키가 없습니다.',
   'settings.advanced.badJson': '올바른 JSON이어야 하므로 적용되지 않습니다.',

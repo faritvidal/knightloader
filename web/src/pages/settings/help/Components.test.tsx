@@ -42,6 +42,7 @@ const CONTAINER: DeploymentInfo = { deployment: 'container', kind: 'container', 
 const DESKTOP: DeploymentInfo = { ...CONTAINER, deployment: 'desktop', kind: 'desktop', installer: '1.2.5' };
 const LINUX: DeploymentInfo = { ...DESKTOP, systemPrograms: true };
 const FLATPAK: DeploymentInfo = { ...DESKTOP, updatesFromStore: true };
+const PACKAGE: DeploymentInfo = { ...DESKTOP, updatesFromStore: true, packaged: true };
 
 /** The qBittorrent row's answer, with the version table the server ships. */
 const qbit = (over: Record<string, unknown>) => ({
@@ -252,6 +253,15 @@ describe('the Version card', () => {
     expect(card('Version').querySelector('.glim-refusal-line')?.textContent).toBe(en['settings.look.updatesRefusedContainer']);
     await act(async () => toggle.click());
     expect(patch).not.toHaveBeenCalled();
+  });
+
+  it('leaves a Linux package to the package manager and leads to how it is updated', async () => {
+    answers['/api/system/update-check'] = { checked: true, available: true, current: 'v1.8.4', latest: 'v1.9.0' };
+    await draw({ autoUpdate: true }, PACKAGE);
+    expect(card('Version').querySelector('.glim-refusal-line')?.textContent).toBe(en['settings.look.updatesRefusedPackage']);
+    await checkNow();
+    await act(async () => button(card('Version'), 'How to update').click());
+    expect(open.urls).toEqual(['https://junkerderprovinz.github.io/knightloader/installing/#the-arch-linux-package']);
   });
 
   it('leaves a Flatpak to Flatpak and leads to how it is updated', async () => {

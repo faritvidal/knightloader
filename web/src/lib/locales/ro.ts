@@ -872,6 +872,7 @@ export const ro: Dict = {
   'settings.look.updatesAvailableContainer': 'Versiunea {version} este disponibilă: actualizează imaginea containerului la fel cum l-ai implementat (docker pull, Unraid Community Applications, ...)',
   'settings.look.updatesRefusedContainer': 'Un container nu se poate înlocui singur din interior, așa că instalează actualizarea la fel cum l-ai implementat (docker pull, Unraid Community Applications, Watchtower, ...).',
   'settings.look.updatesRefusedStore': 'Un Flatpak nu se înlocuiește singur. Instalat din Flathub, este ținut la zi de centrul tău de software sau de flatpak update. Un pachet de pe pagina versiunii îl actualizezi instalându-l pe cel mai nou.',
+  'settings.look.updatesRefusedPackage': 'Actualizările acestei copii le instalează managerul de pachete.',
   'settings.advanced.modified': 'modificată',
   'settings.advanced.noMatch': 'Nicio cheie nu se potrivește.',
   'settings.advanced.badJson': 'Acesta trebuie să fie JSON valid, așa că nu se aplică.',

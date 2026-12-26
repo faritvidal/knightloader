@@ -862,6 +862,7 @@ export const pt: Dict = {
   'settings.look.updatesAvailableContainer': 'A versão {version} está disponível: atualiza a imagem do teu contentor da forma como a implementaste (docker pull, Unraid Community Applications, ...)',
   'settings.look.updatesRefusedContainer': 'Um contentor não se consegue substituir a si próprio a partir de dentro, por isso instala a atualização da forma como o implementaste (docker pull, Unraid Community Applications, Watchtower, ...).',
   'settings.look.updatesRefusedStore': 'Um Flatpak não se substitui a si próprio. Instalado a partir do Flathub, é mantido atualizado pelo teu centro de software ou pelo flatpak update. Um pacote da página de versões atualiza-se instalando o mais recente.',
+  'settings.look.updatesRefusedPackage': 'As atualizações desta cópia são instaladas pelo gestor de pacotes.',
   'settings.advanced.modified': 'alterada',
   'settings.advanced.noMatch': 'Nenhuma chave corresponde.',
   'settings.advanced.badJson': 'Isto tem de ser JSON válido, por isso não está a ser aplicado.',

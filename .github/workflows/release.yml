@@ -424,6 +424,8 @@ jobs:
           (cd "$RUNNER_TEMP/chromium" && zip -qr "$GITHUB_WORKSPACE/dist/knightloader-extension.zip" .)
           cp dist/knightloader-extension.zip "dist/knightloader-${v}-extension.zip"
           cp dist/knightloader-extension-firefox.zip "dist/knightloader-${v}-extension-firefox.zip"
+          bash .github/scripts/aur-package.sh "$v" dist dist/knightloader-aur.tar.gz
+          cp dist/knightloader-aur.tar.gz "dist/knightloader-${v}-aur.tar.gz"
           ls -lh dist
 
       # The desktop app verifies the zip or AppImage it updates to against this
@@ -432,7 +434,7 @@ jobs:
       - name: Checksums
         run: |
           set -eu
-          (cd dist && sha256sum *.zip *.exe knightloader-*linux-*-installer *.flatpak *.AppImage *.apk *.aab > checksums.txt)
+          (cd dist && sha256sum *.zip *.exe knightloader-*linux-*-installer *.flatpak *.AppImage *.tar.gz *.apk *.aab > checksums.txt)
           cat dist/checksums.txt
 
       # The Windows and macOS apps fetch qBittorrent from the release of the
@@ -452,7 +454,7 @@ jobs:
         if: github.event_name == 'push' && github.ref_type == 'tag'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: bash .github/scripts/publish-release.sh dist/*.zip dist/*.exe dist/knightloader-*linux-*-installer dist/*.flatpak dist/*.AppImage dist/*.apk dist/*.aab dist/checksums.txt nox/*
+        run: bash .github/scripts/publish-release.sh dist/*.zip dist/*.exe dist/knightloader-*linux-*-installer dist/*.flatpak dist/*.AppImage dist/*.tar.gz dist/*.apk dist/*.aab dist/checksums.txt nox/*
 
   # The KnightLoader image. A relay of your own is ParleyPort, which has its
   # own image. Only a pushed tag pushes, and only the exact version; the moving

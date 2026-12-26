@@ -1083,6 +1083,7 @@ export const en = {
   'settings.look.updatesAvailableContainer': '{version} is available: update your container image the way you deployed it (docker pull, Unraid Community Applications, ...)',
   'settings.look.updatesRefusedContainer': 'A container cannot replace itself from the inside, so install the update the way you deployed it (docker pull, Unraid Community Applications, Watchtower, ...).',
   'settings.look.updatesRefusedStore': 'A Flatpak does not replace itself. Installed from Flathub, it is kept up to date by your software center or flatpak update. A bundle from the release page is updated by installing the newer one.',
+  'settings.look.updatesRefusedPackage': 'The package manager installs the updates for this copy.',
   'settings.advanced.modified': 'changed',
   'settings.advanced.noMatch': 'No key matches.',
   'settings.advanced.badJson': 'This has to be valid JSON, so it is not being applied.',

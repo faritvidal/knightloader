@@ -870,6 +870,7 @@ export const et: Dict = {
   'settings.look.updatesAvailableContainer': '{version} on saadaval: uuenda oma konteineri kujutist samal viisil, nagu selle juurutasid (docker pull, Unraid Community Applications, ...)',
   'settings.look.updatesRefusedContainer': 'Konteiner ei saa end seestpoolt asendada, seega paigalda uuendus samal viisil, nagu selle juurutasid (docker pull, Unraid Community Applications, Watchtower, ...).',
   'settings.look.updatesRefusedStore': 'Flatpak ei asenda ennast ise. Flathubist paigaldatuna hoiab seda ajakohasena sinu tarkvarakeskus või flatpak update. Väljalaske lehelt saadud paketi uuendad, kui paigaldad uuema.',
+  'settings.look.updatesRefusedPackage': 'Selle koopia uuendused paigaldab paketihaldur.',
   'settings.advanced.modified': 'muudetud',
   'settings.advanced.noMatch': 'Ükski võti ei sobi.',
   'settings.advanced.badJson': 'See peab olema kehtiv JSON, nii et seda ei rakendata.',

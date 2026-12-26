@@ -870,6 +870,7 @@ export const sk: Dict = {
   'settings.look.updatesAvailableContainer': 'Verzia {version} je k dispozícii: aktualizuj obraz kontajnera rovnakým spôsobom, akým si ho nasadil (docker pull, Unraid Community Applications, ...)',
   'settings.look.updatesRefusedContainer': 'Kontajner sa nemôže sám nahradiť zvnútra, takže aktualizáciu nainštaluj tak, ako si ho nasadil (docker pull, Unraid Community Applications, Watchtower, ...).',
   'settings.look.updatesRefusedStore': 'Flatpak sa sám nenahrádza. Keď je nainštalovaný z Flathubu, udržiava ho aktuálny tvoje centrum softvéru alebo flatpak update. Balík zo stránky vydania aktualizuješ inštaláciou novšieho.',
+  'settings.look.updatesRefusedPackage': 'Aktualizácie tejto kópie inštaluje správca balíkov.',
   'settings.advanced.modified': 'zmenené',
   'settings.advanced.noMatch': 'Žiadny kľúč nezodpovedá.',
   'settings.advanced.badJson': 'Toto musí byť platný JSON, takže sa to nepoužije.',

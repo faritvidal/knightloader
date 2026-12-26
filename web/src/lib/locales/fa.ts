@@ -870,6 +870,7 @@ export const fa: Dict = {
   'settings.look.updatesAvailableContainer': '{version} در دسترس است: تصویر کانتینرت را به همان روشی که مستقرش کرده‌ای به‌روز کن (docker pull، Unraid Community Applications، ...)',
   'settings.look.updatesRefusedContainer': 'کانتینر نمی‌تواند خودش را از درون جایگزین کند، پس به‌روزرسانی را به همان روشی نصب کن که کانتینر را مستقر کرده‌ای (docker pull، Unraid Community Applications، Watchtower، ...).',
   'settings.look.updatesRefusedStore': 'Flatpak خودش را جایگزین نمی‌کند. اگر از Flathub نصبش کرده‌ای، مرکز نرم‌افزارت یا flatpak update آن را به‌روز نگه می‌دارد. بسته‌ای را که از صفحهٔ انتشار گرفته‌ای با نصب نسخهٔ جدیدترش به‌روز می‌کنی.',
+  'settings.look.updatesRefusedPackage': 'به‌روزرسانی‌های این نسخه را مدیر بسته نصب می‌کند.',
   'settings.advanced.modified': 'تغییر کرده',
   'settings.advanced.noMatch': 'هیچ کلیدی همخوان نیست.',
   'settings.advanced.badJson': 'این باید JSON معتبر باشد، پس اعمال نمی‌شود.',

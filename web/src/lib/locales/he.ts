@@ -872,6 +872,7 @@ export const he: Dict = {
   'settings.look.updatesAvailableContainer': '{version} זמינה: עדכן את תמונת הקונטיינר שלך באותה דרך שבה פרסת אותה (docker pull, Unraid Community Applications, ...)',
   'settings.look.updatesRefusedContainer': 'קונטיינר לא יכול להחליף את עצמו מבפנים, לכן התקן את העדכון באותה דרך שבה פרסת אותו (docker pull, Unraid Community Applications, Watchtower, ...).',
   'settings.look.updatesRefusedStore': 'Flatpak לא מחליף את עצמו. אם התקנת אותו מ-Flathub, מרכז התוכנה שלך או flatpak update שומרים עליו מעודכן. חבילה מדף הגרסה מעדכנים על ידי התקנת החדשה יותר.',
+  'settings.look.updatesRefusedPackage': 'את העדכונים של העותק הזה מתקין מנהל החבילות.',
   'settings.advanced.modified': 'שונה',
   'settings.advanced.noMatch': 'אף מפתח לא מתאים.',
   'settings.advanced.badJson': 'זה חייב להיות JSON תקין, ולכן זה לא מוחל.',

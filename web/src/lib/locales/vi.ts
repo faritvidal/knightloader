@@ -870,6 +870,7 @@ export const vi: Dict = {
   'settings.look.updatesAvailableContainer': '{version} đã có: hãy cập nhật image container theo cách bạn đã triển khai nó (docker pull, Unraid Community Applications, ...)',
   'settings.look.updatesRefusedContainer': 'Một container không thể tự thay thế chính nó từ bên trong, vì vậy hãy cài bản cập nhật theo cách bạn đã triển khai (docker pull, Unraid Community Applications, Watchtower, ...).',
   'settings.look.updatesRefusedStore': 'Flatpak không tự thay thế chính nó. Nếu cài từ Flathub, trung tâm phần mềm của bạn hoặc flatpak update sẽ giữ nó luôn được cập nhật. Gói tải từ trang phát hành được cập nhật bằng cách cài gói mới hơn.',
+  'settings.look.updatesRefusedPackage': 'Trình quản lý gói cài các bản cập nhật cho bản sao này.',
   'settings.advanced.modified': 'đã đổi',
   'settings.advanced.noMatch': 'Không khoá nào khớp.',
   'settings.advanced.badJson': 'Cái này phải là JSON hợp lệ, nên nó không được áp dụng.',

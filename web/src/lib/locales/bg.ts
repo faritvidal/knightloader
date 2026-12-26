@@ -871,6 +871,7 @@ export const bg: Dict = {
   'settings.look.updatesAvailableContainer': '{version} е налична: актуализирай образа на контейнера по същия начин, по който си го внедрил (docker pull, Unraid Community Applications, ...)',
   'settings.look.updatesRefusedContainer': 'Контейнерът не може да замени себе си отвътре, затова инсталирай актуализацията по начина, по който си го внедрил (docker pull, Unraid Community Applications, Watchtower, ...).',
   'settings.look.updatesRefusedStore': 'Един Flatpak не се заменя сам. Инсталиран от Flathub, той се поддържа актуален от твоя център за софтуер или от flatpak update. Пакет от страницата на изданието обновяваш, като инсталираш по-новия.',
+  'settings.look.updatesRefusedPackage': 'Актуализациите на това копие ги инсталира мениджърът на пакети.',
   'settings.advanced.modified': 'променено',
   'settings.advanced.noMatch': 'Никой ключ не съвпада.',
   'settings.advanced.badJson': 'Това трябва да е валиден JSON, затова не се прилага.',

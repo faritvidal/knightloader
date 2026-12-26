@@ -870,6 +870,7 @@ export const is: Dict = {
   'settings.look.updatesAvailableContainer': '{version} er í boði: uppfærðu gámamyndina þína á sama hátt og þú settir hana upp (docker pull, Unraid Community Applications, ...)',
   'settings.look.updatesRefusedContainer': 'Gámur getur ekki skipt sjálfum sér út innan frá, svo settu uppfærsluna upp á sama hátt og þú settir hann upp (docker pull, Unraid Community Applications, Watchtower, ...).',
   'settings.look.updatesRefusedStore': 'Flatpak skiptir sér ekki út sjálft. Sé það sett upp af Flathub heldur hugbúnaðarmiðstöðin þín eða flatpak update því uppfærðu. Pakka af útgáfusíðunni uppfærir þú með því að setja upp þann nýrri.',
+  'settings.look.updatesRefusedPackage': 'Pakkastjórinn setur upp uppfærslur þessa eintaks.',
   'settings.advanced.modified': 'breytt',
   'settings.advanced.noMatch': 'Enginn lykill passar.',
   'settings.advanced.badJson': 'Þetta verður að vera gilt JSON, svo það er ekki tekið í notkun.',

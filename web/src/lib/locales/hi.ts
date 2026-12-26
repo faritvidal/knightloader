@@ -871,6 +871,7 @@ export const hi: Dict = {
   'settings.look.updatesAvailableContainer': '{version} उपलब्ध है: अपनी कंटेनर इमेज उसी तरीक़े से अपडेट करें जिससे आपने उसे डिप्लॉय किया था (docker pull, Unraid Community Applications, ...)',
   'settings.look.updatesRefusedContainer': 'कंटेनर अंदर से ख़ुद को नहीं बदल सकता, इसलिए अपडेट उसी तरीक़े से इंस्टॉल करें जिससे आपने उसे डिप्लॉय किया था (docker pull, Unraid Community Applications, Watchtower, ...)।',
   'settings.look.updatesRefusedStore': 'Flatpak ख़ुद को नहीं बदलता। Flathub से इंस्टॉल होने पर आपका सॉफ़्टवेयर सेंटर या flatpak update उसे अपडेट रखता है। रिलीज़ पेज से लिया गया बंडल नया वाला इंस्टॉल करके अपडेट होता है।',
+  'settings.look.updatesRefusedPackage': 'इस कॉपी के अपडेट पैकेज मैनेजर इंस्टॉल करता है।',
   'settings.advanced.modified': 'बदला हुआ',
   'settings.advanced.noMatch': 'कोई कुंजी मेल नहीं खाती।',
   'settings.advanced.badJson': 'यह वैध JSON होना चाहिए, इसलिए यह लागू नहीं हो रहा।',

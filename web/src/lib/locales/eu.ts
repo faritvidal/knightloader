@@ -871,6 +871,7 @@ export const eu: Dict = {
   'settings.look.updatesAvailableContainer': '{version} eskuragarri dago: eguneratu zure edukiontziaren irudia zabaldu zenuen modu berean (docker pull, Unraid Community Applications, ...)',
   'settings.look.updatesRefusedContainer': 'Edukiontzi batek ezin du bere burua barrutik ordezkatu, beraz, instalatu eguneraketa zabaldu zenuen modu berean (docker pull, Unraid Community Applications, Watchtower, ...).',
   'settings.look.updatesRefusedStore': 'Flatpak batek ez du bere burua ordezkatzen. Flathub-etik instalatu baduzu, zure software-zentroak edo flatpak update aginduak eguneratuta mantentzen du. Bertsioen orriko pakete bat berriagoa instalatuz eguneratzen da.',
+  'settings.look.updatesRefusedPackage': 'Pakete-kudeatzaileak instalatzen ditu kopia honen eguneratzeak.',
   'settings.advanced.modified': 'aldatuta',
   'settings.advanced.noMatch': 'Ez dator bat gakorik.',
   'settings.advanced.badJson': 'Honek baliozko JSON izan behar du, beraz ez da aplikatzen.',
