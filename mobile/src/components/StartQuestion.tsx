@@ -94,9 +94,9 @@ export function StartQuestion({ counts, onAnswer }: { counts: StartCounts; onAns
 }
 
 const styles = StyleSheet.create({
-  question: { gap: 10, marginTop: 4, marginBottom: 12 },
-  message: { fontSize: TYPE.body, lineHeight: 20 },
-  others: { marginBottom: 4 },
+  question: { gap: 12, marginBottom: 20 },
+  message: { fontSize: TYPE.title, lineHeight: 24 },
+  others: { marginBottom: 8 },
   remember: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8 },
   box: { flexDirection: 'row', alignItems: 'center', gap: 10, flexShrink: 1 },
   square: { width: 20, height: 20, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },

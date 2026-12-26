@@ -250,7 +250,7 @@ function CaptureModal({
         </>
       }
     >
-      <p className="text-sm text-stone-textSub">{t('settings.shortcuts.captureHint')}</p>
+      <p className="text-base text-stone-text">{t('settings.shortcuts.captureHint')}</p>
       {error && <p className="text-sm text-statusFail">{error}</p>}
     </Modal>
   );

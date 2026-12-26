@@ -377,11 +377,17 @@ function ConfirmRemove({
         </>
       }
     >
-      <div className="flex flex-col gap-2 text-sm text-stone-textSub">
-        {what && <p>{what}</p>}
-        {/* Above the count it qualifies. */}
-        {reach && <SelectionReach mode="removal" total={count} hidden={reach.hidden} onReduce={reach.onReduce} />}
-        <p className="glim-num text-stone-text">{t('remove.count', { n: count })}</p>
+      <div className="flex flex-col gap-6">
+        <div className="flex flex-col gap-2">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <p className="glim-modal-question glim-num">{t('remove.count', { n: count })}</p>
+            {reach && <SelectionReach mode="removal" total={count} hidden={reach.hidden} onReduce={reach.onReduce} />}
+          </div>
+          {what && <p className="text-sm text-stone-textSub">{what}</p>}
+          <p className="glim-num text-sm text-stone-textSub" aria-live="polite">
+            {eraseLine(chosen, weight, t)}
+          </p>
+        </div>
         {weight.files > 0 && (
           <SettingRow control="long" fit label={t('remove.what')}>
             <Dropdown
@@ -392,9 +398,6 @@ function ConfirmRemove({
             />
           </SettingRow>
         )}
-        <p className="glim-num" aria-live="polite">
-          {eraseLine(chosen, weight, t)}
-        </p>
       </div>
     </Modal>
   );
@@ -511,7 +514,6 @@ export function TaskOptionsDialog({
         <>
           {/* The forward button ends the row, so the error goes first. */}
           {error && <span dir="auto" className="min-w-0 text-statusFail text-sm">{error}</span>}
-          <span className="flex-1" />
           <Button kind="secondary" labelled icon={<IconClose />} title={t('common.cancel')} onClick={onClose} />
           <Button icon={<IconSave />} onClick={apply}>{t('settings.save')}</Button>
         </>

@@ -1185,7 +1185,7 @@ function Lifecycle({ shuttingDown, onShutdown }: { shuttingDown: boolean; onShut
             </>
           }
         >
-          <p className="text-sm text-stone-text">{t('settings.system.quitConfirmBody', { note: data.note })}</p>
+          <p className="text-base text-stone-text">{t('settings.system.quitConfirmBody', { note: data.note })}</p>
         </Modal>
       )}
     </>

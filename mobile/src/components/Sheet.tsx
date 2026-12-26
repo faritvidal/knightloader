@@ -140,11 +140,11 @@ export function Sheet({
 
 const styles = StyleSheet.create({
   sheet: { position: 'absolute', left: 8, right: 8, overflow: 'hidden' },
-  shead: { paddingTop: 8, paddingBottom: 10, paddingHorizontal: 16 },
+  shead: { paddingTop: 8, paddingBottom: 12, paddingHorizontal: 20 },
   grip: { width: 36, height: 4, borderRadius: 2, alignSelf: 'center', marginBottom: 12, opacity: 0.6 },
   titleLine: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   title: { flexShrink: 1, fontSize: 18, lineHeight: 23, fontWeight: '600', letterSpacing: -0.18 },
   sbody: { flexGrow: 0 },
-  sbodyIn: { paddingTop: 2, paddingBottom: 12, paddingHorizontal: 16 },
-  sfoot: { paddingTop: 10, paddingBottom: 16, paddingHorizontal: 16 },
+  sbodyIn: { paddingTop: 4, paddingBottom: 16, paddingHorizontal: 20 },
+  sfoot: { paddingTop: 12, paddingBottom: 20, paddingHorizontal: 20 },
 });

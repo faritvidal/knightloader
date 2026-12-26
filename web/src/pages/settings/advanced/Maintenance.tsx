@@ -241,7 +241,7 @@ export function MaintenanceCard({ hue }: { hue: number }) {
             </>
           }
         >
-          <p className="text-sm text-stone-text">
+          <p className="text-base text-stone-text">
             {t('settings.dbmaint.confirmBody', { size: fmtBytes(storage.storeBytes) })}
           </p>
         </Modal>

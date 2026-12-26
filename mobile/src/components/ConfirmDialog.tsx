@@ -48,11 +48,11 @@ export function ConfirmDialog({
         </>
       }
     >
-      <Text style={[styles.message, { color: c.textSub }]}>{message}</Text>
+      <Text style={[styles.message, { color: c.text }]}>{message}</Text>
     </Sheet>
   );
 }
 
 const styles = StyleSheet.create({
-  message: { fontSize: TYPE.body, lineHeight: 20 },
+  message: { fontSize: TYPE.title, lineHeight: 24 },
 });

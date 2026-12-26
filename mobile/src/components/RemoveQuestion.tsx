@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { StyleSheet } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { keepErase, lastErase } from '../api/eraseChoice';
 import { fmtBytes } from '../api/stats';
 import { eraseChoices, erases, type DiskWeight, type Erase } from '../api/taskActions';
@@ -76,12 +76,15 @@ export function RemoveQuestion({
         </>
       }
     >
-      <WellSelector options={choices.map((value) => ({ value, label: t(LABELS[value]) }))} value={chosen} onPick={setPicked} />
-      <Text style={[styles.line, { color: c.textSub }]}>{line()}</Text>
+      <View style={styles.body}>
+        <Text style={[styles.line, { color: c.text }]}>{line()}</Text>
+        <WellSelector options={choices.map((value) => ({ value, label: t(LABELS[value]) }))} value={chosen} onPick={setPicked} />
+      </View>
     </Sheet>
   );
 }
 
 const styles = StyleSheet.create({
-  line: { fontSize: TYPE.body, lineHeight: 20, marginTop: 12 },
+  body: { gap: 16 },
+  line: { fontSize: TYPE.title, lineHeight: 24 },
 });

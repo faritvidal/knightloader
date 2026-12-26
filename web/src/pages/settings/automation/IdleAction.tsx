@@ -376,7 +376,7 @@ export function IdleActionCard({ hue }: { hue: number }) {
             </>
           }
         >
-          <p className="text-sm text-stone-textSub">
+          <p className="text-base text-stone-text">
             {t('settings.downloads.idleCommandRunConfirm', { program: probeName })}
           </p>
         </Modal>

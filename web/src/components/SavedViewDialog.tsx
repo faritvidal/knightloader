@@ -48,7 +48,6 @@ export function ViewNameDialog({
         <>
           {/* The forward button ends the row, so the refusal goes first. */}
           {refusal && <span dir="auto" className="min-w-0 text-sm text-statusFail">{refusal}</span>}
-          <span className="flex-1" />
           <Button kind="secondary" labelled icon={<IconClose />} title={t('common.cancel')} onClick={onClose} />
           <Button icon={<IconSave />} disabled={blocked} onClick={() => onConfirm(clean)}>
             {overwrites ? t('views.overwriteConfirm') : t('views.saveConfirm')}

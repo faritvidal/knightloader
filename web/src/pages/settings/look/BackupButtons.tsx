@@ -157,18 +157,18 @@ export function BackupButtons({ onShutdown }: { onShutdown: () => void }) {
             </>
           }
         >
-          <p className="text-sm text-stone-text">{t('settings.system.restoreConfirmBody', { name: pendingFile.name })}</p>
+          <p className="text-base text-stone-text">{t('settings.system.restoreConfirmBody', { name: pendingFile.name })}</p>
           {report && (
-            <p className={`mt-2 text-sm ${report.login === 'none' ? 'text-statusWarn' : 'text-stone-text'}`}>
+            <p className={`text-base ${report.login === 'none' ? 'text-statusWarn' : 'text-stone-text'}`}>
               {t(LOGIN_OUTCOME[report.login])}
             </p>
           )}
-          {report?.paired && <p className="mt-2 text-sm text-statusWarn">{t('settings.system.restorePairing')}</p>}
+          {report?.paired && <p className="text-base text-statusWarn">{t('settings.system.restorePairing')}</p>}
           {report?.withoutSecrets && (
-            <p className="mt-2 text-sm text-stone-text">{t('settings.system.restoreWithoutSecrets')}</p>
+            <p className="text-base text-stone-text">{t('settings.system.restoreWithoutSecrets')}</p>
           )}
           {report?.reEnter && report.reEnter.length > 0 && (
-            <p className="mt-2 text-sm text-statusWarn">
+            <p className="text-base text-statusWarn">
               {t('settings.system.restoreReEnter', {
                 list: new Intl.ListFormat(lang, { type: 'conjunction' }).format(
                   report.reEnter.map((g) => (SECRET_GROUP[g] ? t(SECRET_GROUP[g]) : g)),
@@ -179,7 +179,7 @@ export function BackupButtons({ onShutdown }: { onShutdown: () => void }) {
           {pendingLock === 'password' && (
             // Checked again once the password is in, so the confirmation can
             // say what the backup brings.
-            <div className="mt-4" onBlur={() => void check(pendingFile, { backupPassword: sourcePassword })}>
+            <div onBlur={() => void check(pendingFile, { backupPassword: sourcePassword })}>
               <SettingRow control="long" label={t('settings.system.backupPassword')} hint={t('settings.system.restorePasswordHint')}>
                 <PasswordInput
                   autoComplete="off"

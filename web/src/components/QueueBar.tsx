@@ -171,7 +171,7 @@ export function QueueBar() {
             </>
           }
         >
-          <p className="text-sm text-stone-text">
+          <p className="text-base text-stone-text">
             {t('queue.hardStopConfirmBody', {
               n: stopCost.running,
               detail:
@@ -181,7 +181,7 @@ export function QueueBar() {
             })}
           </p>
           {stopCost.unknown > 0 && (
-            <p className="mt-2 text-xs text-stone-textMuted">{t('queue.hardStopConfirmUnknown', { n: stopCost.unknown })}</p>
+            <p className="text-sm text-stone-textMuted">{t('queue.hardStopConfirmUnknown', { n: stopCost.unknown })}</p>
           )}
         </Modal>
       )}

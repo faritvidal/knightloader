@@ -5276,12 +5276,11 @@ div:has(> .kl-net-wide) {
   flex-shrink: 0;
   max-width: 100%;
   height: auto;
-  min-height: var(--btn-h);
+  min-height: max(var(--btn-h), var(--btn-h-key));
   padding-block: 0.375rem;
   text-align: center;
   text-wrap: balance;
 }
-.glim-modal-foot > button.glim-btn-key { min-height: var(--btn-h-key); }
 
 /* Outside the layers, where it beats the padding utilities of the app's own
    Button (watchButtonRowFit). */

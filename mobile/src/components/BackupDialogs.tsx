@@ -189,7 +189,7 @@ export function PhraseDialog({
 }
 
 const styles = StyleSheet.create({
-  message: { fontSize: TYPE.body, lineHeight: 20, marginTop: 4 },
+  message: { fontSize: TYPE.title, lineHeight: 24 },
   field: { minHeight: 44, paddingHorizontal: 14, paddingVertical: 10, fontSize: TYPE.body },
   words: { minHeight: 88, textAlignVertical: 'top' },
   gap: { marginTop: 12 },

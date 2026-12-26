@@ -96,10 +96,10 @@ function StartQuestion({ counts, onAnswer }: { counts: StartCounts; onAnswer: (a
         </>
       }
     >
-      <div className="flex flex-col gap-5">
+      <div className="flex flex-col gap-6">
         {counts.offline > 0 && (
-          <div className="flex flex-col gap-2">
-            <p className="text-sm text-stone-text">{t('collector.startAsk.offline', { n: counts.offline })}</p>
+          <div className="flex flex-col gap-3">
+            <p className="text-base text-stone-text">{t('collector.startAsk.offline', { n: counts.offline })}</p>
             <Tabs
               variant="well"
               size="sm"
@@ -111,8 +111,8 @@ function StartQuestion({ counts, onAnswer }: { counts: StartCounts; onAnswer: (a
           </div>
         )}
         {counts.dupes > 0 && (
-          <div className="flex flex-col gap-2">
-            <p className="text-sm text-stone-text">{t('collector.startAsk.dupes', { n: counts.dupes })}</p>
+          <div className="flex flex-col gap-3">
+            <p className="text-base text-stone-text">{t('collector.startAsk.dupes', { n: counts.dupes })}</p>
             <Tabs
               variant="well"
               size="sm"
@@ -123,7 +123,7 @@ function StartQuestion({ counts, onAnswer }: { counts: StartCounts; onAnswer: (a
             />
           </div>
         )}
-        {counts.others > 0 && <p className="text-sm text-stone-textSub">{t('collector.startAsk.others')}</p>}
+        {counts.others > 0 && <p className="text-base text-stone-textSub">{t('collector.startAsk.others')}</p>}
         <span className="flex items-center">
           <Checkbox label={t('dialog.dontShowAgain')} checked={remember} onChange={setRemember} />
           <InfoBubble tip={t('collector.startAsk.rememberHint')} />

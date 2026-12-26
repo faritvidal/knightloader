@@ -94,14 +94,14 @@ function WatchElsewhereDialog({
         </>
       }
     >
-      <ul className="flex flex-col gap-1.5">
+      <ul className="flex flex-col gap-2">
         {others.map((w) => (
-          <li key={w.id} className="text-sm text-stone-text">
+          <li key={w.id} className="text-base text-stone-text">
             {t('intake.watcherLine', { device: w.name, kind: t(KIND_LABEL[w.kind]), instance: w.instance ?? '' })}
           </li>
         ))}
       </ul>
-      <p className="text-xs text-stone-textMuted">{t('intake.watchElsewhereBody')}</p>
+      <p className="text-sm text-stone-textMuted">{t('intake.watchElsewhereBody')}</p>
     </Modal>
   );
 }

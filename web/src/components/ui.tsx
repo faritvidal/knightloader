@@ -2148,7 +2148,7 @@ export function SectionTitle({
   );
 }
 
-const MODAL_WIDTH = { content: 'max-w-md', screen: 'max-w-lg', capped: 'max-w-lg' } as const;
+const MODAL_WIDTH = { content: 'max-w-xl', screen: 'max-w-2xl', capped: 'max-w-2xl' } as const;
 const MODAL_HEIGHT = {
   content: '',
   screen: 'h-[calc(100dvh-7rem)]',
@@ -2295,7 +2295,7 @@ export function Modal({
         className={`glim-card ${hue !== undefined ? 'glim-hue ' : ''}glim-modal-card w-full flex flex-col ${
           framed
             ? 'h-[calc(100dvh-3rem)] max-w-none gap-4 p-4 ring-4 ring-accent'
-            : `${pick ? 'glim-pick-window p-6 gap-6' : `p-5 gap-5 ${widest ? 'max-w-5xl' : wide ? 'max-w-3xl' : MODAL_WIDTH[height]}`} ${MODAL_HEIGHT[height]}`
+            : `${pick ? 'glim-pick-window p-6 gap-6 md:p-7 md:pt-4' : `p-5 gap-5 md:p-7 md:pt-4 md:gap-6 ${widest ? 'max-w-5xl' : wide ? 'max-w-3xl' : MODAL_WIDTH[height]}`} ${MODAL_HEIGHT[height]}`
         }`}
         style={{
           ...(hue !== undefined ? (hueVars(hue) as CSSProperties) : {}),
@@ -2331,7 +2331,7 @@ export function Modal({
           <div className="glim-modal-body">{children}</div>
         ) : (
           // The inset keeps focus rings clear of the scroll edge.
-          <div className={`-m-1 flex min-h-0 flex-1 flex-col gap-5 p-1 ${height === 'capped' ? 'overflow-y-auto' : ''}`}>
+          <div className={`-m-1 flex min-h-0 flex-1 flex-col gap-5 p-1 md:gap-6 ${height === 'capped' ? 'overflow-y-auto' : ''}`}>
             {children}
           </div>
         )}
