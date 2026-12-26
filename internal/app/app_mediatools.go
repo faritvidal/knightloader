@@ -5,6 +5,7 @@ package app
 
 import (
 	"context"
+	"errors"
 	"log"
 	"slices"
 	"sync"
@@ -69,6 +70,9 @@ func (a *App) YtdlpLatest(ctx context.Context) mediatools.Latest {
 // UpdateYtdlp fetches, verifies, smoke-tests and installs the newest yt-dlp,
 // then puts it in force without a restart.
 func (a *App) UpdateYtdlp(ctx context.Context) (mediatools.ManagedRecord, error) {
+	if a.SystemPrograms() {
+		return mediatools.ManagedRecord{}, errors.New("yt-dlp comes from the system here, so its package manager updates it")
+	}
 	a.ytdlpMu.Lock()
 	defer a.ytdlpMu.Unlock()
 	return a.updateYtdlpLocked(ctx)
@@ -100,7 +104,8 @@ const ytdlpAutoFirstRun = 5 * time.Minute
 func (a *App) StartYtdlpAutoUpdate() {
 	// Known before the first run, which asks about yt-dlp first, so a video
 	// that fails in the meantime waits for the ffmpeg about to come.
-	fetchFFmpeg := a.InstallMissingTools && a.Settings.Get().ComponentsAutoUpdate &&
+	fetches := a.InstallMissingTools && !a.SystemPrograms()
+	fetchFFmpeg := fetches && a.Settings.Get().ComponentsAutoUpdate &&
 		mediatools.CanInstallFFmpeg(a.DataDir) == nil &&
 		mediatools.ResolveFFmpeg(a.DataDir).FFmpegSource == mediatools.SourceNone
 	if fetchFFmpeg {
@@ -109,7 +114,7 @@ func (a *App) StartYtdlpAutoUpdate() {
 	a.spawn(func() {
 		first := ytdlpAutoFirstRun
 		st := a.MediaTools()
-		if fetchFFmpeg || (a.InstallMissingTools && (!st.Ytdlp.Found || !st.FFmpeg.Found || !st.Deno.Found)) {
+		if fetchFFmpeg || (fetches && (!st.Ytdlp.Found || !st.FFmpeg.Found || !st.Deno.Found)) {
 			first = 0
 		}
 		a.tickLoop(first, componentTick, a.autoUpdateMediaTools)

@@ -440,6 +440,12 @@ type Settings struct {
 	// until yt-dlp catches up.
 	ComponentsAutoUpdate bool `json:"componentsAutoUpdate"`
 
+	// SystemPrograms has yt-dlp, ffmpeg, Deno and UnRAR come from the system
+	// instead of the copies KnightLoader brings, and keeps it from fetching
+	// or updating any of them. Nil until somebody chooses, which leaves the
+	// say to KL_SYSTEM_PROGRAMS.
+	SystemPrograms *bool `json:"systemPrograms,omitempty"`
+
 	// Packagizer names packages, picks folders and sets download options as
 	// links are staged. Stored exactly as the user wrote it: rules.Compile is
 	// the validator, and a rule with a broken regular expression has to

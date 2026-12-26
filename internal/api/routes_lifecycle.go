@@ -6,6 +6,7 @@ package api
 
 import (
 	"net/http"
+	"runtime"
 	"strings"
 
 	"github.com/junkerderprovinz/knightloader/internal/app"
@@ -33,6 +34,10 @@ type DeploymentInfo struct {
 	// UpdatesFromStore says Flatpak owns this copy's files and installs its
 	// newer versions, so the app never replaces itself.
 	UpdatesFromStore bool `json:"updatesFromStore"`
+	// SystemPrograms says the Components card offers to run the system's
+	// programs: the desktop app on Linux, outside a Flatpak, whose sandbox
+	// sees none of them.
+	SystemPrograms bool `json:"systemPrograms"`
 	// Engines are the libraries compiled in that do a share of the work
 	// somebody sees, which the Updates card lists beside the programs.
 	Engines []buildinfo.Module `json:"engines"`
@@ -150,6 +155,7 @@ func deploymentInfo(a *app.App) DeploymentInfo {
 		Installer:  strings.TrimPrefix(buildinfo.Installer, "v"),
 
 		UpdatesFromStore: flatpak.ID() != "",
+		SystemPrograms:   offersSystemPrograms(buildinfo.Deployment, runtime.GOOS, flatpak.ID()),
 	}
 	if buildinfo.Deployment == "desktop" {
 		info.Note = "this is the desktop build; quit and restart drain the same way closing the window does"
@@ -158,6 +164,10 @@ func deploymentInfo(a *app.App) DeploymentInfo {
 			"entirely by your container's own restart policy, not by which of the two you press; both do the same thing"
 	}
 	return info
+}
+
+func offersSystemPrograms(deployment, goos, flatpakID string) bool {
+	return deployment == "desktop" && goos == "linux" && flatpakID == ""
 }
 
 // requestExit is the shared body of quit and restart. The flag only reaches

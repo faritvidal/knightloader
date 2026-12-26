@@ -16,6 +16,8 @@ import (
 // diagnostics bundle carries about these three programs. Nothing in it is
 // fetched from the network, see Prober.Read.
 type Status struct {
+	// System says the programs come from the system alone; see UseSystem.
+	System  bool `json:"system,omitempty"`
 	Ytdlp   Tool `json:"ytdlp"`
 	FFmpeg  Tool `json:"ffmpeg"`
 	FFprobe Tool `json:"ffprobe"`
@@ -136,7 +138,7 @@ func (p *Prober) fingerprint() string {
 
 // probe does the actual spawning. Called with mu held.
 func (p *Prober) probe() Status {
-	var st Status
+	st := Status{System: SystemOnly()}
 
 	path, source, detail := ResolveYtdlp(p.dataDir)
 	st.Ytdlp = probeTool(path, "--version", ytdlpVersion)
@@ -166,16 +168,24 @@ func (p *Prober) probe() Status {
 		st.JSRuntimes, _ = JSRuntimes(context.Background(), path, DenoForYtdlp(p.dataDir))
 	}
 	if denoSource == SourceNone {
-		st.Deno.Detail = "no Deno found: neither a fetched copy, nor KL_DENO, nor \"deno\" on PATH, so yt-dlp runs without a JavaScript runtime and YouTube offers it fewer formats"
+		where := "neither a fetched copy, nor KL_DENO, nor \"deno\" on PATH"
+		if st.System {
+			where = "neither KL_DENO nor \"deno\" on PATH"
+		}
+		st.Deno.Detail = "no Deno found: " + where + ", so yt-dlp runs without a JavaScript runtime and YouTube offers it fewer formats"
 	}
 
 	st.Unrar = Tool{Path: extract.UnrarPath(), Version: extract.UnrarVersion(), Source: Source(extract.UnrarSource())}
 	st.Unrar.Found = st.Unrar.Version != ""
 	if !st.Unrar.Found {
-		st.Unrar.Detail = "no UnRAR that starts: neither KL_UNRAR, nor one beside the program, nor \"unrar\" on PATH; RAR sets are unpacked by the built-in reader"
+		where := "neither KL_UNRAR, nor one beside the program, nor \"unrar\" on PATH"
+		if st.System {
+			where = "neither KL_UNRAR nor \"unrar\" on PATH"
+		}
+		st.Unrar.Detail = "no UnRAR that starts: " + where + "; RAR sets are unpacked by the built-in reader"
 	}
 
-	if p.dataDir != "" {
+	if p.dataDir != "" && !st.System {
 		if rec, err := LoadRecord(p.dataDir); err == nil && rec != nil {
 			st.Managed = rec
 			st.ManagedPath = BinaryPath(p.dataDir)

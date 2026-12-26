@@ -836,6 +836,7 @@ func NewWithKey(dataDir string, key *appkey.Key) (*App, error) {
 	a.startAfterDownload()
 
 	a.switchOffUnorderedSolvers()
+	mediatools.UseSystem(a.SystemPrograms())
 	a.rewireBackends()
 	a.applyWatchFolders(cfg.Get())
 	// At boot as well as on save, so an enabled log file is written from the
@@ -1470,7 +1471,8 @@ func (a *App) afterSettingsChange() {
 	a.applyLogFile(applied.LogFile)
 	a.applyConnections(applied)
 	a.applyTorrentConfig(applied.Torrent)
-	a.applyQBitVersion(applied.Torrent.EngineVersion)
+	a.applyQBit(applied)
+	a.applySystemPrograms()
 	a.applyCrossSeed(applied.Torrent.CrossSeed, false)
 	a.applyQuiet(applied)
 	a.applyModuleSwitches(applied)

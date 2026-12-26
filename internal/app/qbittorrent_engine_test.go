@@ -13,6 +13,7 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/qbittorrent"
 	"github.com/junkerderprovinz/knightloader/internal/qbittorrent/nox"
 	"github.com/junkerderprovinz/knightloader/internal/qbittorrent/qbittest"
+	"github.com/junkerderprovinz/knightloader/internal/torrents"
 )
 
 // fakeQBit stands in for fetching and running qbittorrent-nox: it records
@@ -354,5 +355,73 @@ func TestTwoQuickVersionPicksNeverRunTwoQBittorrents(t *testing.T) {
 	}
 	if n := most.Load(); n > 1 {
 		t.Errorf("%d qBittorrents ran on the profile at once", n)
+	}
+}
+
+func TestWithTorrentsOffQBittorrentIsNeitherFetchedNorStarted(t *testing.T) {
+	a, f := ownQBitApp(t, "")
+	switchModulesOff(t, a, "torrents")
+	a.StartQBittorrent()
+	if st := a.QBittorrentStatus(); st.State != QBitTorrentsOff {
+		t.Fatalf("status %+v", st)
+	}
+	if fetched, started, _ := f.seen(); len(fetched) != 0 || len(started) != 0 {
+		t.Fatalf("fetched %v, started %v", fetched, started)
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	if _, err := a.qbitClient(ctx); !errors.Is(err, torrents.ErrOff) {
+		t.Fatalf("a caller got %v, want to hear at once that it is off", err)
+	}
+
+	switchModulesOff(t, a)
+	awaitOwnQBit(t, a, nox.StateRunning)
+}
+
+func TestSwitchingTorrentsOffStopsQBittorrentAndOnStartsItAgain(t *testing.T) {
+	a, f := ownQBitApp(t, "")
+	a.StartQBittorrent()
+	awaitOwnQBit(t, a, nox.StateRunning)
+
+	switchModulesOff(t, a, "torrents")
+	awaitOwnQBit(t, a, QBitTorrentsOff)
+	if _, _, stopped := f.seen(); len(stopped) != 1 {
+		t.Fatalf("stopped %v", stopped)
+	}
+
+	switchModulesOff(t, a)
+	awaitOwnQBit(t, a, nox.StateRunning)
+	if _, started, _ := f.seen(); len(started) != 2 {
+		t.Fatalf("started %v", started)
+	}
+}
+
+func TestQBittorrentStaysUntilTheLastRunningTorrentIsDone(t *testing.T) {
+	was := qbitRestEvery
+	qbitRestEvery = 5 * time.Millisecond
+	t.Cleanup(func() { qbitRestEvery = was })
+	a, f := ownQBitApp(t, "")
+	var running atomic.Bool
+	running.Store(true)
+	a.usesTorrents = running.Load
+	a.StartQBittorrent()
+	awaitOwnQBit(t, a, nox.StateRunning)
+
+	switchModulesOff(t, a, "torrents")
+	time.Sleep(50 * time.Millisecond)
+	if _, _, stopped := f.seen(); len(stopped) != 0 {
+		t.Fatal("qBittorrent was stopped under a running torrent")
+	}
+	running.Store(false)
+	awaitOwnQBit(t, a, QBitTorrentsOff)
+}
+
+func TestAQBittorrentKeptOffByTheOperatorIsNotStartedByTheSwitch(t *testing.T) {
+	a, f := ownQBitApp(t, "")
+	switchModulesOff(t, a, "torrents")
+	switchModulesOff(t, a)
+	time.Sleep(50 * time.Millisecond)
+	if fetched, _, _ := f.seen(); len(fetched) != 0 {
+		t.Fatalf("fetched %v", fetched)
 	}
 }

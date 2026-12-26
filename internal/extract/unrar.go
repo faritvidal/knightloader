@@ -19,6 +19,7 @@ import (
 	"runtime"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -48,8 +49,34 @@ func UnrarSource() string { return unrarFound().source }
 // unrarLookup is where UnRAR was found and how.
 type unrarLookup struct{ path, source string }
 
-// unrarFound looks UnRAR up once, in the order UnrarSource names.
-var unrarFound = sync.OnceValue(func() unrarLookup {
+// systemUnrar has UnRAR come from the system alone.
+var systemUnrar atomic.Bool
+
+// UseSystemUnrar leaves the UnRAR beside the program out while on is set, so
+// only KL_UNRAR and PATH count.
+func UseSystemUnrar(on bool) { systemUnrar.Store(on) }
+
+// unrarFound looks the system's UnRAR up each time, since a package manager
+// can bring one at any moment.
+func unrarFound() unrarLookup {
+	if !systemUnrar.Load() {
+		return ownUnrar()
+	}
+	if p := strings.TrimSpace(os.Getenv("KL_UNRAR")); p != "" {
+		return unrarLookup{p, "env"}
+	}
+	return unrarOnPath()
+}
+
+func unrarOnPath() unrarLookup {
+	if p, err := exec.LookPath(unrarName); err == nil {
+		return unrarLookup{p, "path"}
+	}
+	return unrarLookup{"", "none"}
+}
+
+// ownUnrar looks UnRAR up once, in the order UnrarSource names.
+var ownUnrar = sync.OnceValue(func() unrarLookup {
 	if p := strings.TrimSpace(os.Getenv("KL_UNRAR")); p != "" {
 		return unrarLookup{p, "env"}
 	}
@@ -59,10 +86,7 @@ var unrarFound = sync.OnceValue(func() unrarLookup {
 			return unrarLookup{beside, "bundled"}
 		}
 	}
-	if p, err := exec.LookPath(unrarName); err == nil {
-		return unrarLookup{p, "path"}
-	}
-	return unrarLookup{"", "none"}
+	return unrarOnPath()
 })
 
 // unrarVersionLine is the first line UnRAR prints about itself, such as "7.23".
@@ -70,17 +94,21 @@ var unrarVersionLine = regexp.MustCompile(`(?i)UNRAR\s+(\d+\.\d+(?:\s*beta\s*\d+
 
 // UnrarVersion is the version of the UnRAR at UnrarPath, or "" when there is
 // none or it does not start.
-var UnrarVersion = sync.OnceValue(func() string {
-	bin := UnrarPath()
-	if bin == "" {
-		return ""
+func UnrarVersion() string {
+	if !systemUnrar.Load() {
+		return ownUnrarVersion()
 	}
-	return UnrarVersionOf(bin)
-})
+	return UnrarVersionOf(UnrarPath())
+}
+
+var ownUnrarVersion = sync.OnceValue(func() string { return UnrarVersionOf(UnrarPath()) })
 
 // UnrarVersionOf is the version the UnRAR at bin prints, or "" when it does
 // not start.
 func UnrarVersionOf(bin string) string {
+	if bin == "" {
+		return ""
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	out, _ := nowindow.CommandContext(ctx, bin).Output()

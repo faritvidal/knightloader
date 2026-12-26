@@ -16,6 +16,7 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/buildinfo"
 	"github.com/junkerderprovinz/knightloader/internal/flatpak"
 	"github.com/junkerderprovinz/knightloader/internal/fsretry"
+	"github.com/junkerderprovinz/knightloader/internal/mediatools"
 	"github.com/junkerderprovinz/knightloader/internal/schedtask"
 	"github.com/junkerderprovinz/knightloader/internal/settings"
 	"github.com/junkerderprovinz/knightloader/internal/update"
@@ -211,7 +212,9 @@ func (up *updater) once(ctx context.Context) {
 	case version == "":
 		up.logf("update: no newer release")
 	}
-	up.updateUnrar(ctx)
+	if !mediatools.SystemOnly() {
+		up.updateUnrar(ctx)
+	}
 }
 
 // swap downloads the newest release and puts it in place for the next start.

@@ -16,6 +16,7 @@ import (
 
 	"github.com/junkerderprovinz/knightloader/internal/qbittorrent"
 	"github.com/junkerderprovinz/knightloader/internal/qbittorrent/nox"
+	"github.com/junkerderprovinz/knightloader/internal/settings"
 	"github.com/junkerderprovinz/knightloader/internal/torrents"
 )
 
@@ -26,7 +27,14 @@ const (
 	QBitFetching = "fetching"
 	QBitFailed   = "failed"
 	QBitOff      = "off"
+	// QBitTorrentsOff is a qBittorrent nobody needs while the torrent module
+	// is switched off.
+	QBitTorrentsOff = "torrentsOff"
 )
+
+// qbitRestEvery is how often a qBittorrent on its way out looks whether its
+// last torrent is done.
+var qbitRestEvery = 5 * time.Second
 
 // qbitRunner is a started qBittorrent, a *nox.Instance outside the tests.
 type qbitRunner interface {
@@ -41,13 +49,18 @@ type qbitState struct {
 	// qbitSwap lets one bring-up at a time stop the running qBittorrent and
 	// start its own, since two would hold the same profile and port.
 	qbitSwap sync.Mutex
+	// qbitWanted is set by the first StartQBittorrent. KL_QBITTORRENT=0
+	// leaves it unset, and the torrent switch then starts nothing.
+	qbitWanted bool
+	// qbitResting is set while a restQBit waits for the last torrent.
+	qbitResting bool
 	// qbitGen counts the bring-ups, so one overtaken by a later choice of
 	// version starts nothing.
 	qbitGen    int
 	qbitTarget string
 	qbitRun    qbitRunner
-	// qbitPhase is QBitFetching or QBitFailed while there is no runner for
-	// qbitTarget, with qbitDetail the reason of a failure.
+	// qbitPhase is QBitFetching, QBitFailed or QBitTorrentsOff while there is
+	// no runner for qbitTarget, with qbitDetail the reason of a failure.
 	qbitPhase  string
 	qbitDetail string
 	qbitNote   string
@@ -63,6 +76,9 @@ type qbitState struct {
 	// to take out of qBittorrent at its next start (app_qbittakeover.go).
 	runningTorrents func() []string
 	leftTorrents    *leftStore
+	// usesTorrents is Engine.UsesTorrents, which keeps qBittorrent up after
+	// the torrent module was switched off.
+	usesTorrents func() bool
 
 	// fetchQBit and runQBit are nox.Install and nox.Start, which the tests
 	// replace so that nothing is downloaded or started.
@@ -72,6 +88,7 @@ type qbitState struct {
 
 func (a *App) initQBit() {
 	a.runningTorrents = func() []string { return a.Engine.RunningTorrents() }
+	a.usesTorrents = func() bool { return a.Engine.UsesTorrents() }
 	a.leftTorrents = &leftStore{path: filepath.Join(a.DataDir, leftTorrentsFile)}
 	a.fetchQBit = func(ctx context.Context, v nox.Version, progress func(done, total int64)) error {
 		_, _, err := nox.Install(ctx, a.DataDir, v, progress)
@@ -127,7 +144,7 @@ func (a *App) qbitClient(ctx context.Context) (*qbittorrent.Client, error) {
 		switch {
 		case r != nil:
 			return r.Ready(ctx)
-		case gen == 0:
+		case gen == 0, phase == QBitTorrentsOff:
 			return nil, errQBitOff
 		case phase == QBitFailed:
 			return nil, fmt.Errorf("qBittorrent could not be fetched: %s", detail)
@@ -173,10 +190,19 @@ func pickQBitVersion(held string) (nox.Version, string) {
 }
 
 // StartQBittorrent fetches the held version when it is missing and starts it.
-// Called again it replaces the one running, once the new one is fetched.
+// Called again it replaces the one running, once the new one is fetched. While
+// the torrent module is off it waits for that switch instead.
 func (a *App) StartQBittorrent() {
 	v, note := pickQBitVersion(a.Settings.Get().Torrent.EngineVersion)
 	a.qbitMu.Lock()
+	a.qbitWanted = true
+	if a.ModuleOff("torrents") {
+		if a.qbitRun == nil {
+			a.qbitPhase, a.qbitDetail = QBitTorrentsOff, ""
+		}
+		a.qbitMu.Unlock()
+		return
+	}
 	a.qbitGen++
 	gen := a.qbitGen
 	a.qbitTarget, a.qbitNote = v.Version, note
@@ -226,16 +252,67 @@ func (a *App) bringUpQBit(gen int, v nox.Version) {
 	a.qbitMu.Unlock()
 }
 
-// applyQBitVersion swaps the running qBittorrent when the settings now hold
-// another version. Before StartQBittorrent ran there is nothing to swap.
-func (a *App) applyQBitVersion(held string) {
-	v, _ := pickQBitVersion(held)
+// applyQBit starts, swaps or stops qBittorrent when the settings switch the
+// torrent module or hold another version. Before StartQBittorrent ran there is
+// nothing to do.
+func (a *App) applyQBit(s settings.Settings) {
+	v, _ := pickQBitVersion(s.Torrent.EngineVersion)
 	a.qbitMu.Lock()
-	started, same := a.qbitGen > 0, a.qbitTarget == v.Version
+	wanted, resting, off := a.qbitWanted, a.qbitResting, a.qbitPhase == QBitTorrentsOff
+	same := a.qbitTarget == v.Version
+	a.qbitResting = resting || wanted && !off && s.ModuleOff("torrents")
 	a.qbitMu.Unlock()
-	if started && !same {
+	switch {
+	case !wanted:
+	case s.ModuleOff("torrents"):
+		if !resting && !off {
+			a.spawn(a.restQBit)
+		}
+	case off || !same:
 		a.StartQBittorrent()
 	}
+}
+
+// restQBit stops qBittorrent once the torrents still running in it are done,
+// since switching the module off leaves those alone.
+func (a *App) restQBit() {
+	tick := time.NewTicker(qbitRestEvery)
+	defer tick.Stop()
+	for !a.parkQBit() {
+		select {
+		case <-tick.C:
+		case <-a.ctx.Done():
+			return
+		}
+	}
+}
+
+// parkQBit stops qBittorrent when the module is off and no torrent runs. It
+// reports false while there is a torrent to wait for.
+func (a *App) parkQBit() bool {
+	busy := a.usesTorrents()
+	a.qbitSwap.Lock()
+	defer a.qbitSwap.Unlock()
+	a.qbitMu.Lock()
+	off := a.ModuleOff("torrents")
+	if off && busy {
+		a.qbitMu.Unlock()
+		return false
+	}
+	a.qbitResting = false
+	if !off {
+		a.qbitMu.Unlock()
+		return true
+	}
+	r := a.qbitRun
+	a.qbitRun = nil
+	a.qbitGen++
+	a.qbitPhase, a.qbitDetail = QBitTorrentsOff, ""
+	a.qbitMu.Unlock()
+	if r != nil {
+		_ = r.Stop()
+	}
+	return true
 }
 
 // stopQBit ends the running qBittorrent. Close calls it once no bring-up is

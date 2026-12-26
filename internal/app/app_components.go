@@ -118,7 +118,7 @@ func (l *checkLog) mark(id string, at time.Time) {
 // componentDue reports whether the automatic update should ask after id now.
 // A missing tool is due at every look until it is there.
 func (a *App) componentDue(id string, missing bool) bool {
-	return a.Settings.Get().ComponentsAutoUpdate && (missing || a.componentChecks().due(id, checkEvery(id)))
+	return !a.SystemPrograms() && a.Settings.Get().ComponentsAutoUpdate && (missing || a.componentChecks().due(id, checkEvery(id)))
 }
 
 // asked records an ask after id.
@@ -169,6 +169,9 @@ func (a *App) StartComponentUpdate() ComponentUpdate {
 		wg.Add(1)
 		a.spawn(func() {
 			defer wg.Done()
+			if a.SystemPrograms() {
+				s.run = func(context.Context) ComponentResult { return ComponentResult{State: ComponentSkipped} }
+			}
 			r := s.run(a.ctx)
 			a.asked(s.id)
 			a.runMu.Lock()

@@ -87,6 +87,23 @@ func TestAFlatpakLeavesUpdatesToFlatpak(t *testing.T) {
 	}
 }
 
+func TestOnlyTheLinuxDesktopAppOffersTheSystemsPrograms(t *testing.T) {
+	for _, c := range []struct {
+		deployment, goos, flatpak string
+		want                      bool
+	}{
+		{"desktop", "linux", "", true},
+		{"desktop", "linux", "io.github.junkerderprovinz.knightloader", false},
+		{"desktop", "windows", "", false},
+		{"desktop", "darwin", "", false},
+		{"container", "linux", "", false},
+	} {
+		if got := offersSystemPrograms(c.deployment, c.goos, c.flatpak); got != c.want {
+			t.Errorf("%s on %s, Flatpak %q: %v, want %v", c.deployment, c.goos, c.flatpak, got, c.want)
+		}
+	}
+}
+
 // The server build is a container inside one and a plain server outside, and
 // the cards learn which from the kind.
 func TestDeploymentKindTellsAContainerFromAPlainServer(t *testing.T) {
