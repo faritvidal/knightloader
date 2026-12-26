@@ -1414,6 +1414,9 @@ export const SETTINGS_INDEX: Record<string, SettingsCard[]> = {
       body: [
         'settings.resolvers.toolsShadowedOlder',
         'settings.resolvers.toolsManagedBroken',
+        // Only the desktop app on Linux draws this switch, so a search finds the card.
+        'componentsCard.system',
+        'componentsCard.systemHint',
       ],
       also: ['componentsCard.update'],
     },

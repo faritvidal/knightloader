@@ -89,8 +89,8 @@ describe('a cleanup', () => {
         return reply({ ids: ['a'], count: 1 });
       }),
     );
-    await runCleanup('offline', 'd1g3st', true);
-    expect(sent).toEqual({ url: '/api/cleanup/offline', body: { digest: 'd1g3st', files: true } });
+    await runCleanup('offline', 'd1g3st', 'archives');
+    expect(sent).toEqual({ url: '/api/cleanup/offline', body: { digest: 'd1g3st', archives: true, files: false } });
   });
 
   it('fails with the code the dialog words when the class changed', async () => {

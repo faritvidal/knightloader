@@ -542,7 +542,7 @@ func TestAnApprovedPhoneWeighsAndErasesWhatWasDownloaded(t *testing.T) {
 	film, show := downloadedFile(t, "film.mkv"), downloadedFile(t, "show.mkv")
 	_, _, _, phone, _ := groupServer(t, film, show)
 
-	if status, body := phone(http.MethodPost, "/api/tasks/disk-weight", `{"ids":["film.mkv"]}`); status != http.StatusOK || strings.TrimSpace(string(body)) != `{"bytes":6,"files":1}` {
+	if status, body := phone(http.MethodPost, "/api/tasks/disk-weight", `{"ids":["film.mkv"]}`); status != http.StatusOK || strings.TrimSpace(string(body)) != `{"files":1,"bytes":6,"archives":0,"archiveBytes":0}` {
 		t.Errorf("a phone weighing a removal = %d (%s), want one file of 6 bytes", status, body)
 	}
 	if status, body := phone(http.MethodPost, "/api/tasks/delete", `{"ids":["film.mkv"],"files":true}`); status != http.StatusOK {
@@ -570,6 +570,26 @@ func downloadedFile(t *testing.T, name string) *core.Task {
 		Size: 6, Loaded: 6, Status: core.StatusDone, CreatedAt: time.Now()}
 }
 
+func TestAnApprovedPhoneErasesOnlyTheArchivesAlreadyUnpacked(t *testing.T) {
+	t.Parallel()
+	archive, film := downloadedFile(t, "release.zip"), downloadedFile(t, "film.mkv")
+	archive.Unpack = core.UnpackDone
+	_, _, _, phone, _ := groupServer(t, archive, film)
+
+	if status, body := phone(http.MethodPost, "/api/tasks/disk-weight", `{"ids":["release.zip","film.mkv"]}`); status != http.StatusOK || strings.TrimSpace(string(body)) != `{"files":2,"bytes":12,"archives":1,"archiveBytes":6}` {
+		t.Errorf("a phone weighing a removal = %d (%s), want two files, one of them an unpacked archive", status, body)
+	}
+	if status, body := phone(http.MethodPost, "/api/tasks/delete", `{"ids":["release.zip","film.mkv"],"archives":true}`); status != http.StatusOK {
+		t.Errorf("a phone deleting with archives = %d (%s), want 200", status, body)
+	}
+	if _, err := os.Stat(archive.File); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("the archive is still there: %v", err)
+	}
+	if _, err := os.Stat(film.File); err != nil {
+		t.Errorf("the film went with the archive: %v", err)
+	}
+}
+
 func TestOnlyAPhoneOfTheGroupErasesWhatWasDownloaded(t *testing.T) {
 	t.Parallel()
 	film := downloadedFile(t, "film.mkv")
@@ -578,6 +598,9 @@ func TestOnlyAPhoneOfTheGroupErasesWhatWasDownloaded(t *testing.T) {
 		call := signedBody(t, a, "other-"+string(kind), kind)
 		if status, body := call(http.MethodPost, "/api/tasks/delete", []byte(`{"ids":["film.mkv"],"files":true}`)); !refusedForGroup(status, body) {
 			t.Errorf("%s deleting with files = %d (%s), want ownLoginNeeded", kind, status, body)
+		}
+		if status, body := call(http.MethodPost, "/api/tasks/delete", []byte(`{"ids":["film.mkv"],"archives":true}`)); !refusedForGroup(status, body) {
+			t.Errorf("%s deleting with archives = %d (%s), want ownLoginNeeded", kind, status, body)
 		}
 		if status, body := call(http.MethodDelete, "/api/tasks/film.mkv?files=1", nil); !refusedForGroup(status, body) {
 			t.Errorf("%s deleting one task with files = %d (%s), want ownLoginNeeded", kind, status, body)

@@ -231,7 +231,7 @@ func TestAMediafireLimitKeepsTheTaskRunningWithTheWaitAndIsNoStall(t *testing.T)
 		return a.tasks[id].Name == "Poses.tar.gz" && a.tasks[id].Online == core.AvailOnline
 	})
 	a.ConfirmTasks([]string{id}, confirm.Config{}, confirm.TriggerManual)
-	t.Cleanup(func() { a.RemoveTasks([]string{id}, true) })
+	t.Cleanup(func() { a.RemoveTasks([]string{id}, EraseFiles) })
 	waitFor(t, "the wait showing", func() bool {
 		a.mu.Lock()
 		defer a.mu.Unlock()

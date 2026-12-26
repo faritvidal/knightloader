@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Button, InfoBubble } from '../../../components/ui';
+import { Button, InfoBubble, ToggleRow } from '../../../components/ui';
 import {
   fetchComponentUpdate,
   fetchKitComponents,
@@ -26,7 +26,9 @@ import { InfoComponentsCard, type ComponentsCardRow } from './cards';
 // the name with what it is in its (i), a short status where there is one, a
 // button where there is something to do, and its version. yt-dlp, ffmpeg and
 // Deno share the one switch below them, and Update components at the foot of
-// the card updates them all at once. qBittorrent stays at the version picked on
+// the card updates them all at once. On Linux the desktop app can run the
+// system's own copies instead, and UnRAR, which otherwise comes with the
+// build, then has a row as well. qBittorrent stays at the version picked on
 // its row, and Yggdrasil and age come with the build.
 
 type Translate = ReturnType<typeof useT>['t'];
@@ -63,7 +65,7 @@ const errorText = (e: unknown) => String(e).replace(/^(Error|ApiError):\s*/, '')
  */
 export function ComponentsCard({ deployment, hue }: { deployment: DeploymentInfo; hue: number }) {
   const { t } = useT();
-  const { cfg, patch } = useDraft();
+  const { cfg, patch, patchNow } = useDraft();
   const [tools, setTools] = useState<MediaToolsStatus | null>(null);
   const [kit, setKit] = useState<KitComponent[]>([]);
   const [run, setRun] = useState<ComponentUpdate | null>(null);
@@ -131,21 +133,34 @@ export function ComponentsCard({ deployment, hue }: { deployment: DeploymentInfo
     setRunning(false);
   };
 
+  // Saved at once: the server looks for the programs anew on the save, and the
+  // rows show what it found.
+  const onSystem = async (on: boolean) => {
+    await patchNow({ systemPrograms: on });
+    setRun(null);
+    await loadTools();
+  };
+
+  const system = !!tools?.system;
+  const missing = (name: string) => (system ? t('componentsCard.systemMissing', { name }) : undefined);
   const results = run?.results ?? {};
   const whole = results.all ? runStatus(t, results.all) : null;
   const text = componentsCardText(t);
   const installer = deployment.deployment === 'desktop' && !deployment.updatesFromStore && deployment.installer;
   const rows: ComponentsCardRow[] = [
-    ytdlpRow(t, tools, results['yt-dlp']),
+    ytdlpRow(t, tools, results['yt-dlp'], missing('yt-dlp')),
     toolRow(t, 'FFmpeg', tools?.ffmpeg, results.ffmpeg, {
       'data-new': 'component-licences',
       hint: t('componentsCard.about.ffmpeg'),
       releasePage: 'https://ffmpeg.org/download.html',
+      missing: missing('FFmpeg'),
     }),
     toolRow(t, 'Deno', tools?.deno, results.deno, {
       hint: t('componentsCard.about.deno'),
       repoUrl: 'https://github.com/denoland/deno',
+      missing: missing('Deno'),
     }),
+    ...(system ? [unrarRow(t, tools.unrar)] : []),
     qbit,
     ...kit.flatMap((c) => kitRow(t, c)),
     ...(installer
@@ -169,6 +184,17 @@ export function ComponentsCard({ deployment, hue }: { deployment: DeploymentInfo
       rows={rows}
       autoUpdate={cfg.componentsAutoUpdate}
       onAutoUpdateChange={(on) => patch({ componentsAutoUpdate: on })}
+      updatesRefused={system ? t('componentsCard.systemUpdates') : undefined}
+      switches={
+        deployment.systemPrograms && (
+          <ToggleRow
+            label={t('componentsCard.system')}
+            hint={t('componentsCard.systemHint')}
+            checked={cfg.systemPrograms ?? system}
+            onChange={(on) => void onSystem(on).catch(() => {})}
+          />
+        )
+      }
       onUpdate={() => void onUpdate()}
       updating={running}
       shake={shake}
@@ -212,7 +238,7 @@ function compareVersions(a: string, b: string): number | null {
  * the image's own (Status.shadowed), which happens while the switch is off,
  * and when the fetched copy does not start and the other yt-dlp took over.
  */
-function ytdlpRow(t: Translate, tools: MediaToolsStatus | null, result?: ComponentResult): ComponentsCardRow {
+function ytdlpRow(t: Translate, tools: MediaToolsStatus | null, result?: ComponentResult, missing?: string): ComponentsCardRow {
   const ytdlp = tools?.ytdlp;
   const shadowed = tools?.shadowed;
   const managedRunning = ytdlp?.source === 'managed';
@@ -239,7 +265,7 @@ function ytdlpRow(t: Translate, tools: MediaToolsStatus | null, result?: Compone
       detail: t('settings.resolvers.toolsManagedBroken', { path: tools?.managedPath ?? '' }),
       tone: 'warn',
     };
-  else if (!s && tools && !ytdlp?.found) s = { text: t('settings.resolvers.toolsNotFound'), tone: 'fail' };
+  else if (!s && tools && !ytdlp?.found) s = { text: t('settings.resolvers.toolsNotFound'), detail: missing, tone: 'fail' };
 
   return {
     name: 'yt-dlp',
@@ -250,17 +276,31 @@ function ytdlpRow(t: Translate, tools: MediaToolsStatus | null, result?: Compone
   };
 }
 
-/** toolRow is ffmpeg or Deno: its version, what the update came to, and whether there is one at all. */
+/**
+ * toolRow is ffmpeg or Deno: its version, what the update came to, and whether
+ * there is one at all. `missing` is what to do when there is none.
+ */
 function toolRow(
   t: Translate,
   name: string,
   tool: MediaTool | undefined,
   result: ComponentResult | undefined,
-  where: Pick<ComponentsCardRow, 'hint' | 'repoUrl' | 'releasePage' | 'data-new'>,
+  { missing, ...where }: Pick<ComponentsCardRow, 'hint' | 'repoUrl' | 'releasePage' | 'data-new'> & { missing?: string },
 ): ComponentsCardRow {
   let s = runStatus(t, result);
-  if (!s && tool && !tool.found) s = { text: t('settings.resolvers.toolsNotFound'), tone: 'fail' };
+  if (!s && tool && !tool.found) s = { text: t('settings.resolvers.toolsNotFound'), detail: missing, tone: 'fail' };
   return { name, version: tool?.found ? (tool.version ?? '') : '', ...where, ...status(s) };
+}
+
+/** unrarRow is the system's UnRAR. Without one RAR archives are unpacked all the same, so it is no failure. */
+function unrarRow(t: Translate, unrar: MediaTool | undefined): ComponentsCardRow {
+  return {
+    name: 'UnRAR',
+    hint: t('componentsCard.about.unrar'),
+    version: unrar?.found ? (unrar.version ?? '') : '',
+    releasePage: 'https://www.rarlab.com/rar_add.htm',
+    ...status(unrar?.found ? null : { text: t('settings.resolvers.toolsNotFound'), detail: t('componentsCard.unrarMissing') }),
+  };
 }
 
 /** What each program ParleyPort brings along does, behind the (i) beside its name. */
@@ -301,6 +341,8 @@ function qbitStatus(t: Translate, st: QBittorrentStatus | null): Status | null {
     }
     case 'starting':
       return { text: t('settings.info.qbitStarting'), detail: st.detail };
+    case 'torrentsOff':
+      return { text: t('settings.modules.off'), detail: t('componentsCard.qbitOff') };
     case 'failed':
     case 'stopped':
     case 'off':

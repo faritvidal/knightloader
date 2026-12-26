@@ -541,7 +541,7 @@ func (dc *downloadClient) serveDelete(w http.ResponseWriter, r *http.Request, re
 		delete(grabs, id)
 	}
 	if removeTasks {
-		dc.a.RemoveTasks(taskIDs, delFiles)
+		dc.a.RemoveTasks(taskIDs, eraseChoice{Files: delFiles}.erase())
 	}
 	if removeTasks && delFiles {
 		removeEmptyFolders(folders)

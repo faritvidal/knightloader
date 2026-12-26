@@ -40,6 +40,7 @@ const QBIT = '/api/components/qbittorrent';
 
 const CONTAINER: DeploymentInfo = { deployment: 'container', kind: 'container', canQuit: false, canRestart: false, note: '', engines: [] };
 const DESKTOP: DeploymentInfo = { ...CONTAINER, deployment: 'desktop', kind: 'desktop', installer: '1.2.5' };
+const LINUX: DeploymentInfo = { ...DESKTOP, systemPrograms: true };
 const FLATPAK: DeploymentInfo = { ...DESKTOP, updatesFromStore: true };
 
 /** The qBittorrent row's answer, with the version table the server ships. */
@@ -156,6 +157,7 @@ const row = (name: string) =>
 const names = () => [...host.querySelectorAll('.glim-version-row .glim-version-part')].map((n) => n.textContent);
 /** The short status of a row and the sentence behind its (i). */
 const status = (name: string) => row(name).querySelector('.glim-version-status')?.textContent ?? '';
+const tone = (name: string) => row(name).querySelector('.glim-version-status')?.getAttribute('data-tone') ?? null;
 const detail = (name: string) =>
   row(name).querySelector('.glim-version-status [role="note"]')?.getAttribute('aria-label') ?? '';
 /** What the (i) beside a row's name says. */
@@ -464,6 +466,50 @@ describe('the Components card', () => {
     expect(toggle.getAttribute('aria-checked')).toBe('true');
     await act(async () => toggle.click());
     expect(patch.mock.calls).toEqual([[{ componentsAutoUpdate: false }]]);
+  });
+
+  it("offers the system's programs in the Linux desktop app alone", async () => {
+    await draw({}, DESKTOP);
+    expect(switches(card('Components'))).toEqual(['Update components automatically']);
+  });
+
+  it("saves the switch for the system's programs at once and reads the programs anew", async () => {
+    const patch = await draw({}, LINUX);
+    expect(switches(card('Components'))).toEqual(["Use the system's programs", 'Update components automatically']);
+    asked.length = 0;
+    await act(async () => card('Components').querySelector<HTMLButtonElement>('[role="switch"]')!.click());
+    expect(patch.mock.calls).toEqual([[{ systemPrograms: true }]]);
+    expect(asked).toContain('GET /api/mediatools');
+  });
+
+  it("leaves the updates to the package manager while the system's programs run", async () => {
+    answers['/api/mediatools'] = {
+      system: true,
+      ytdlp: { found: true, version: '2026.08.19', source: 'path' },
+      ffmpeg: { found: false },
+      ffprobe: { found: false },
+      deno: { found: true, version: '2.9.8' },
+      unrar: { found: false },
+    };
+    await draw({ componentsAutoUpdate: true }, LINUX);
+    const [system, auto] = card('Components').querySelectorAll<HTMLButtonElement>('[role="switch"]');
+    expect(system.getAttribute('aria-checked')).toBe('true');
+    expect(auto.getAttribute('aria-checked')).toBe('false');
+    expect(card('Components').textContent).toContain('Your package manager updates these programs.');
+    expect([...card('Components').querySelectorAll('button')].find((b) => b.textContent === 'Update components')?.disabled).toBe(true);
+    expect(status('FFmpeg')).toContain('Not found');
+    expect(tone('FFmpeg')).toBe('fail');
+    expect(detail('FFmpeg')).toBe('Install FFmpeg with your package manager.');
+    expect(status('UnRAR')).toContain('Not found');
+    expect(tone('UnRAR')).toBeNull();
+  });
+
+  it('says that qBittorrent rests while torrents are switched off', async () => {
+    answers[QBIT] = qbit({ state: 'torrentsOff' });
+    await draw();
+    expect(status('qBittorrent')).toBe('Off');
+    expect(detail('qBittorrent')).toBe('Torrents are switched off, so qBittorrent is not running.');
+    expect(tone('qBittorrent')).toBeNull();
   });
 
   it('updates every component with the one button at its foot, and leaves KnightLoader to its own card', async () => {

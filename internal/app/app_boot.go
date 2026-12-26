@@ -232,7 +232,7 @@ func (a *App) applyRetention() {
 	if len(old) == 0 {
 		return
 	}
-	removed := a.RemoveTasks(old, false)
+	removed := a.RemoveTasks(old, EraseNothing)
 	if len(removed) > 0 {
 		log.Printf("retention: %d finished downloads older than %d days left the list; the files and the history are untouched",
 			len(removed), days)

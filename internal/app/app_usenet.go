@@ -317,7 +317,7 @@ func (a *App) stageUsenetFiles(j usenet.Job, files []usenet.File) ([]string, fun
 		// Before anything starts them, and before keepUsenetFolders, which
 		// builds on the folder.
 		if err := a.SetTaskOptions(idsOf(created), TaskOptions{Dir: &j.Dir}); err != nil {
-			a.RemoveTasks(idsOf(created), false)
+			a.RemoveTasks(idsOf(created), EraseNothing)
 			return nil, nil, err
 		}
 	}
@@ -513,7 +513,7 @@ func (a *App) usenetIncomplete(taskID, job string, missing int, lost int64) loca
 	// Apart from the caller, which is one of these tasks' downloads and
 	// returns once it has its answer. The files it keeps wait for no check.
 	a.spawn(func() {
-		a.RemoveTasks(ids, true)
+		a.RemoveTasks(ids, EraseFiles)
 		a.releaseUsenetFiles(j.TaskIDs)
 	})
 	return local.HandedOn

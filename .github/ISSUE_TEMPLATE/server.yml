@@ -14,7 +14,7 @@ body:
     id: version
     attributes:
       label: Version
-      description: Shown at the bottom of the sidebar.
+      description: You'll find it in Settings under Health & diagnostics.
       placeholder: "dev, or vX.Y.Z"
     validations:
       required: false

@@ -279,7 +279,7 @@ func TestRemovingATaskTakesItsTwinOutOfQBittorrent(t *testing.T) {
 	if !r.bt.Has(r.twin) {
 		t.Fatal("the twin was not injected")
 	}
-	r.a.Remove(r.task.ID, false)
+	r.a.Remove(r.task.ID, EraseNothing)
 	deadline := time.Now().Add(10 * time.Second)
 	for r.bt.Has(r.twin) {
 		if time.Now().After(deadline) {
@@ -297,7 +297,7 @@ func TestATorrentAddedAgainAfterItsRemovalIsAskedAboutAgain(t *testing.T) {
 	r := crossSeedApp(t)
 	r.switchOn(t, nil)
 	asked := r.ops.questions()
-	r.a.Remove(r.task.ID, false)
+	r.a.Remove(r.task.ID, EraseNothing)
 	deadline := time.Now().Add(10 * time.Second)
 	for r.bt.Has(r.twin) {
 		if time.Now().After(deadline) {
@@ -383,7 +383,7 @@ func TestATwinTheDaemonFindsSeedsInKnightLoadersQBittorrent(t *testing.T) {
 		t.Fatalf("the twin the daemon found was added as %+v", added)
 	}
 
-	r.a.Remove(r.task.ID, false)
+	r.a.Remove(r.task.ID, EraseNothing)
 	deadline := time.Now().Add(10 * time.Second)
 	for r.bt.Has(r.twin) {
 		if time.Now().After(deadline) {

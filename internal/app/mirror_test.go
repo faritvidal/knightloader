@@ -512,7 +512,7 @@ func TestRemovingAnUploadedTorrentLetsItsMagnetIn(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	a.Remove(first.ID, false)
+	a.Remove(first.ID, EraseNothing)
 	onlyTask(t, a.AddLinks([]string{"magnet:?xt=urn:btih:" + md.InfoHash}, ""))
 }
 

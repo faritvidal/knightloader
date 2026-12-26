@@ -1495,7 +1495,7 @@ func (a *App) ClearFiltered(ids []string) []string {
 	}
 	a.mu.Unlock()
 	// RemoveTasks also updates the mirror set and open screens.
-	return a.RemoveTasks(doomed, false)
+	return a.RemoveTasks(doomed, EraseNothing)
 }
 
 // withHeldFamiliesLocked adds to want the held rows of every yt-dlp family a

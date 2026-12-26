@@ -20,7 +20,7 @@ func TestUndoingTheRemovalOfAnUnpackingDownloadKeepsItFinished(t *testing.T) {
 	putTask(t, a, core.Task{ID: "x1", URL: "https://elsewhere.example/film.rar", Name: "film.rar", Resolver: "elsewhere",
 		Status: core.StatusExtracting, Enabled: true, Size: 64, Loaded: 64, File: path})
 
-	_, token := a.RemoveTasksUndoable([]string{"x1"}, false)
+	_, token := a.RemoveTasksUndoable([]string{"x1"}, EraseNothing)
 	if back := a.UndoRemove(token); len(back) != 1 {
 		t.Fatalf("undo brought back %v", back)
 	}
@@ -44,7 +44,7 @@ func TestAFinishedRowBroughtBackByUndoDoesNotBlockItsLink(t *testing.T) {
 	putTask(t, a, core.Task{ID: "done1", URL: u, Name: "report.pdf", Resolver: "direct",
 		Status: core.StatusDone, Enabled: true, Size: 4, Loaded: 4, File: path})
 
-	_, token := a.RemoveTasksUndoable([]string{"done1"}, false)
+	_, token := a.RemoveTasksUndoable([]string{"done1"}, EraseNothing)
 	if back := a.UndoRemove(token); len(back) != 1 {
 		t.Fatalf("undo brought back %v", back)
 	}
@@ -65,7 +65,7 @@ func TestUndoRetriesAFailedRowWhoseRetryFellDueWhileItWasRemoved(t *testing.T) {
 		Status: core.StatusError, Enabled: true, Retries: 1, MaxTries: 5, NextTry: due})
 	a.retryAfter("e1", wait, due)
 
-	_, token := a.RemoveTasksUndoable([]string{"e1"}, false)
+	_, token := a.RemoveTasksUndoable([]string{"e1"}, EraseNothing)
 	time.Sleep(4 * wait)
 	if back := a.UndoRemove(token); len(back) != 1 {
 		t.Fatalf("undo brought back %v", back)

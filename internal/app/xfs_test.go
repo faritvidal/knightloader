@@ -222,7 +222,7 @@ func TestADdownloadWaitKeepsTheTaskRunningAndIsNoStall(t *testing.T) {
 	})
 	srv.Wait(5700)
 	a.ConfirmTasks([]string{id}, confirm.Config{}, confirm.TriggerManual)
-	t.Cleanup(func() { a.RemoveTasks([]string{id}, true) })
+	t.Cleanup(func() { a.RemoveTasks([]string{id}, EraseFiles) })
 	waitFor(t, "the wait showing", func() bool {
 		a.mu.Lock()
 		defer a.mu.Unlock()
@@ -256,7 +256,7 @@ func TestAFreeDownloadToldToWaitADayFreesItsPlaceAndAsksAgainWhenRestartedByHand
 		return xfstest.Token, nil
 	}
 	id := a.AddLinks([]string{srv.Add("k3m9x2p7q1ab", xfstest.File{Name: "a.bin", Body: make([]byte, 1024)})}, "")[0].ID
-	t.Cleanup(func() { a.RemoveTasks([]string{id}, true) })
+	t.Cleanup(func() { a.RemoveTasks([]string{id}, EraseFiles) })
 	putOff := func() bool {
 		a.mu.Lock()
 		defer a.mu.Unlock()

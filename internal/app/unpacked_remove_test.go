@@ -66,7 +66,7 @@ func TestRemovingWithFilesDeletesWhatUnpackingWrote(t *testing.T) {
 		t.Fatal("the archive was never unpacked, so this proves nothing")
 	}
 
-	a.Remove("1", true)
+	a.Remove("1", EraseFiles)
 
 	if fileExists(archive) {
 		t.Error("the archive survived a removal with files")
@@ -88,7 +88,7 @@ func TestRemovingWithFilesKeepsTheUnpackFolderItself(t *testing.T) {
 	downloadedZip(t, a, "1", filepath.Join(base, "release.zip"), "inside.txt")
 	unpack(t, a, "1")
 
-	a.Remove("1", true)
+	a.Remove("1", EraseFiles)
 
 	if fileExists(filepath.Join(collect, "release")) {
 		t.Error("the unpacked folder survived a removal with files")
@@ -108,7 +108,7 @@ func TestRemovingWithFilesSparesAFolderThatWasThereAndWhatElseIsInIt(t *testing.
 		t.Fatal("the archive did not unpack into the folder that was there")
 	}
 
-	a.Remove("1", true)
+	a.Remove("1", EraseFiles)
 
 	if fileExists(filepath.Join(out, "inside.txt")) {
 		t.Error("the unpacked file survived a removal with files")
@@ -135,7 +135,7 @@ func TestRemovingWithFilesSparesAFileThatArrivedInTheUnpackedFolderLater(t *test
 	later := fileBytes(t, filepath.Join(base, "release", "subtitles.srt"), 64)
 	logged := captureLog(t)
 
-	a.Remove("1", true)
+	a.Remove("1", EraseFiles)
 
 	if !fileExists(later) {
 		t.Error("a file that arrived after the unpacking was deleted with it")
@@ -156,7 +156,7 @@ func TestRemovingWithFilesSaysWhenNothingRecordsWhatWasUnpacked(t *testing.T) {
 	a.mu.Unlock()
 	logged := captureLog(t)
 
-	a.Remove("1", true)
+	a.Remove("1", EraseFiles)
 
 	if !fileExists(out) {
 		t.Error("a file nothing records as unpacked was deleted")
@@ -178,7 +178,7 @@ func TestRemovingWithFilesAfterARestartDeletesWhatUnpackingWrote(t *testing.T) {
 	if jobs := again.ExtractJobs(); len(jobs) != 0 {
 		t.Fatalf("the restarted instance knows %d jobs, so this proves nothing about the task", len(jobs))
 	}
-	again.Remove("1", true)
+	again.Remove("1", EraseFiles)
 
 	if fileExists(archive) {
 		t.Error("the archive survived a removal with files after a restart")
@@ -195,7 +195,7 @@ func TestRemovingWithoutFilesKeepsTheUnpackedFilesAndItsUndoBringsThemBack(t *te
 	unpack(t, a, "1")
 	out := filepath.Join(base, "release")
 
-	_, token := a.RemoveTasksUndoable([]string{"1"}, false)
+	_, token := a.RemoveTasksUndoable([]string{"1"}, EraseNothing)
 	if !fileExists(archive) || !fileExists(filepath.Join(out, "inside.txt")) {
 		t.Fatal("a removal from the list took files with it")
 	}
@@ -203,7 +203,7 @@ func TestRemovingWithoutFilesKeepsTheUnpackedFilesAndItsUndoBringsThemBack(t *te
 		t.Fatalf("the undo brought back %d rows, want 1", len(back))
 	}
 
-	a.Remove("1", true)
+	a.Remove("1", EraseFiles)
 	if fileExists(out) {
 		t.Error("the row brought back by the undo no longer deletes what its unpacking wrote")
 	}
@@ -225,11 +225,11 @@ func TestTheUnpackedFilesOfASetGoWithItsLastPart(t *testing.T) {
 		t.Fatal("the set was never joined, so this proves nothing")
 	}
 
-	a.Remove("1", true)
+	a.Remove("1", EraseFiles)
 	if !fileExists(joined) {
 		t.Fatal("the joined file went while two parts of its set are still listed")
 	}
-	a.RemoveTasks([]string{"2", "3"}, true)
+	a.RemoveTasks([]string{"2", "3"}, EraseFiles)
 	if fileExists(joined) {
 		t.Error("the joined file survived the removal of the whole set with its files")
 	}
@@ -248,11 +248,11 @@ func TestTwoUnpackingsIntoOneFolderKeepItUntilBothAreRemoved(t *testing.T) {
 		t.Fatal("the two archives did not unpack into one folder")
 	}
 
-	a.Remove("1", true)
+	a.Remove("1", EraseFiles)
 	if !fileExists(filepath.Join(out, "two.txt")) {
 		t.Fatal("removing the first download deleted what the second one unpacked")
 	}
-	a.Remove("2", true)
+	a.Remove("2", EraseFiles)
 	if fileExists(out) {
 		t.Error("the shared folder survived the removal of both downloads with their files")
 	}
@@ -268,7 +268,7 @@ func TestRemovingWithFilesFollowsTheUnpackedFilesWhereTheyWereMoved(t *testing.T
 		t.Fatal("the unpacked file was never moved, so this proves nothing")
 	}
 
-	a.Remove("1", true)
+	a.Remove("1", EraseFiles)
 
 	if fileExists(moved) {
 		t.Error("the moved file survived a removal with files")
@@ -313,7 +313,7 @@ func TestUnpackingAgainLeavesAFileAddedSince(t *testing.T) {
 	mine := fileBytes(t, filepath.Join(base, "release", "subtitles.srt"), 64)
 	unpackAgain(t, a, "1")
 
-	a.Remove("1", true)
+	a.Remove("1", EraseFiles)
 
 	if !fileExists(mine) {
 		t.Error("a file added after the first unpacking was deleted after unpacking again")
@@ -331,8 +331,8 @@ func TestAnotherUnpackingIntoTheFolderLeavesAFileAddedSince(t *testing.T) {
 	downloadedZip(t, a, "2", filepath.Join(base, "second", "release.zip"), "two.txt")
 	unpack(t, a, "2")
 
-	a.Remove("2", true)
-	a.Remove("1", true)
+	a.Remove("2", EraseFiles)
+	a.Remove("1", EraseFiles)
 
 	if !fileExists(mine) {
 		t.Error("a file added to the folder between two unpackings into it was deleted")
@@ -357,8 +357,8 @@ func TestRemovingOneOfTwoUnpackingsFromTheListKeepsTheFolderTheyShare(t *testing
 				t.Fatal("the archives did not unpack into one folder")
 			}
 
-			a.Remove(order[0], false)
-			a.Remove(order[1], true)
+			a.Remove(order[0], EraseNothing)
+			a.Remove(order[1], EraseFiles)
 
 			if !fileExists(kept) {
 				t.Errorf("what task %s unpacked went with task %s, although %s was removed from the list only", order[0], order[1], order[0])
@@ -380,7 +380,7 @@ func TestRemovingWithFilesSparesAFolderWhoseFilesWereSwapped(t *testing.T) {
 	mine := fileBytes(t, filepath.Join(out, "mine.txt"), 1)
 	logged := captureLog(t)
 
-	a.Remove("1", true)
+	a.Remove("1", EraseFiles)
 
 	if !fileExists(mine) {
 		t.Error("a file the unpacking did not write was deleted with its folder")
@@ -418,7 +418,7 @@ func TestARenameOntoATakenFolderLeavesThatFolderToItsPackage(t *testing.T) {
 		t.Fatal("the rename did not move the unpacked folder beside the one that was there")
 	}
 
-	a.Remove("1", true)
+	a.Remove("1", EraseFiles)
 
 	if !fileExists(foreign) {
 		t.Error("removing the renamed package with its files deleted the folder another package had unpacked")
@@ -438,7 +438,7 @@ func TestARenameOntoAFreeNameStillDeletesWhatWasUnpacked(t *testing.T) {
 		t.Fatal("the rename did not move the unpacked folder")
 	}
 
-	a.Remove("1", true)
+	a.Remove("1", EraseFiles)
 
 	if fileExists(moved) {
 		t.Error("what the renamed package unpacked survived a removal with files")
@@ -451,7 +451,7 @@ func TestUnpackingAgainStillDeletesWhatItWroteWithItsDownload(t *testing.T) {
 	unpack(t, a, "1")
 	unpackAgain(t, a, "1")
 
-	a.Remove("1", true)
+	a.Remove("1", EraseFiles)
 
 	if fileExists(filepath.Join(base, "release")) {
 		t.Error("the folder unpacked twice survived a removal with files")
@@ -468,15 +468,15 @@ func TestUndoingARemovalFromTheListLetsTheSharedFolderGoAgain(t *testing.T) {
 	downloadedZip(t, a, "1", filepath.Join(base, "first", "release.zip"), "one.txt")
 	downloadedZip(t, a, "2", filepath.Join(base, "second", "release.zip"), "two.txt")
 	unpack(t, a, "1", "2")
-	_, first := a.RemoveTasksUndoable([]string{"1"}, false)
-	_, second := a.RemoveTasksUndoable([]string{"2"}, false)
+	_, first := a.RemoveTasksUndoable([]string{"1"}, EraseNothing)
+	_, second := a.RemoveTasksUndoable([]string{"2"}, EraseNothing)
 	for _, token := range []string{first, second} {
 		if back := a.UndoRemove(token); len(back) != 1 {
 			t.Fatalf("the undo brought back %d rows, want 1", len(back))
 		}
 	}
 
-	a.RemoveTasks([]string{"1", "2"}, true)
+	a.RemoveTasks([]string{"1", "2"}, EraseFiles)
 
 	if out := filepath.Join(collect, "release"); fileExists(out) {
 		t.Errorf("the shared folder survived the removal of both downloads with their files: %+v", liveTask(a, "2").Unpacked)
@@ -521,18 +521,108 @@ func TestUnpackedFilesWeighWhatARemovalWithFilesDeletes(t *testing.T) {
 		{"in either order", []string{"2", "1"}, 2, one + two},
 		{"a folder of its own goes", []string{"3"}, 1, three},
 	} {
-		if files, bytes := a.DiskWeight(c.ids); files != c.files || bytes != c.bytes {
-			t.Errorf("%s: %v weighs %d files, %d bytes, want %d, %d", c.name, c.ids, files, bytes, c.files, c.bytes)
+		if w := a.DiskWeight(c.ids); w.Files != c.files || w.Bytes != c.bytes {
+			t.Errorf("%s: %v weighs %d files, %d bytes, want %d, %d", c.name, c.ids, w.Files, w.Bytes, c.files, c.bytes)
 		}
 	}
 
 	fileBytes(t, filepath.Join(collect, "other", "mine.txt"), 3)
-	if files, _ := a.DiskWeight([]string{"3"}); files != 0 {
-		t.Errorf("a folder holding a file of the user's weighs %d files, want none: it stays", files)
+	if w := a.DiskWeight([]string{"3"}); w.Files != 0 {
+		t.Errorf("a folder holding a file of the user's weighs %d files, want none: it stays", w.Files)
 	}
 
 	downloadedZip(t, a, "4", filepath.Join(collect, "release", "next.zip"), "four.txt")
-	if files, bytes := a.DiskWeight([]string{"1", "2"}); files != 1 || bytes != two {
-		t.Errorf("with another download's file in the folder, %d files, %d bytes go, want only two.txt: the folder stays", files, bytes)
+	if w := a.DiskWeight([]string{"1", "2"}); w.Files != 1 || w.Bytes != two {
+		t.Errorf("with another download's file in the folder, %d files, %d bytes go, want only two.txt: the folder stays", w.Files, w.Bytes)
+	}
+}
+
+func TestRemovingWithArchivesKeepsWhatWasUnpacked(t *testing.T) {
+	a, base := unpackedApp(t, t.TempDir(), nil)
+	archive := filepath.Join(base, "release.zip")
+	downloadedZip(t, a, "1", archive, "inside.txt")
+	unpack(t, a, "1")
+
+	removed, token := a.RemoveTasksUndoable([]string{"1"}, EraseArchives)
+
+	if len(removed) != 1 || len(a.Tasks()) != 0 {
+		t.Errorf("the removal took %v off the list, want the one row", removed)
+	}
+	if token != "" {
+		t.Error("a removal that deleted an archive offers an undo")
+	}
+	if fileExists(archive) {
+		t.Error("the unpacked archive survived its removal")
+	}
+	if !fileExists(filepath.Join(base, "release", "inside.txt")) {
+		t.Error("what the archive held went with it")
+	}
+}
+
+func TestRemovingWithArchivesKeepsEveryFileThatWasNotUnpacked(t *testing.T) {
+	a, base := unpackedApp(t, t.TempDir(), nil)
+	film := filepath.Join(base, "film.mkv")
+	onDisk(t, a, "film", film, 100)
+	untouched := filepath.Join(base, "untouched.zip")
+	downloadedZip(t, a, "untouched", untouched, "inside.txt")
+	failed := filepath.Join(base, "failed.zip")
+	downloadedZip(t, a, "failed", failed, "inside.txt")
+	a.mu.Lock()
+	a.tasks["failed"].Unpack = core.UnpackFailed
+	a.mu.Unlock()
+
+	a.RemoveTasks([]string{"film", "untouched", "failed"}, EraseArchives)
+
+	if len(a.Tasks()) != 0 {
+		t.Errorf("%d rows stayed in the list", len(a.Tasks()))
+	}
+	for _, f := range []string{film, untouched, failed} {
+		if !fileExists(f) {
+			t.Errorf("%s was deleted, though nothing was unpacked from it", filepath.Base(f))
+		}
+	}
+}
+
+func TestRemovingWithArchivesTakesEveryPartOfTheSet(t *testing.T) {
+	a, base := unpackedApp(t, t.TempDir(), nil)
+	var parts []string
+	for i, name := range []string{"notes.txt.001", "notes.txt.002"} {
+		path := fileBytes(t, filepath.Join(base, name), 10)
+		parts = append(parts, path)
+		task := stageDone(t, a, fmt.Sprint(i+1), name)
+		a.mu.Lock()
+		task.File, task.Size = path, 10
+		a.mu.Unlock()
+	}
+	unpack(t, a, "1")
+
+	a.RemoveTasks([]string{"1", "2"}, EraseArchives)
+
+	for _, p := range parts {
+		if fileExists(p) {
+			t.Errorf("%s survived", filepath.Base(p))
+		}
+	}
+	if !fileExists(filepath.Join(base, "notes.txt")) {
+		t.Error("the joined file went with its parts")
+	}
+}
+
+// What an archive removal kept is the user's from then on, so another
+// download that unpacked into the same folder does not take it later.
+func TestWhatAnArchiveRemovalKeptStaysWhenAnotherDownloadGoesWithItsFiles(t *testing.T) {
+	collect := t.TempDir()
+	a, base := unpackedApp(t, t.TempDir(), func(s *settings.Settings, _ string) {
+		s.ExtractTo, s.ExtractCollision = collect, "overwrite"
+	})
+	downloadedZip(t, a, "1", filepath.Join(base, "first", "release.zip"), "one.txt")
+	downloadedZip(t, a, "2", filepath.Join(base, "second", "release.zip"), "two.txt")
+	unpack(t, a, "1", "2")
+
+	a.Remove("1", EraseArchives)
+	a.Remove("2", EraseFiles)
+
+	if !fileExists(filepath.Join(collect, "release", "one.txt")) {
+		t.Error("what the first archive held went with the second download")
 	}
 }

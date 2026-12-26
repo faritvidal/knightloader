@@ -41,8 +41,8 @@ func TestARemovalWeighsTheFilesStillOnDisk(t *testing.T) {
 		{"an id named twice counts once", []string{"kept", "kept"}, 1, 300},
 		{"an unknown id counts for nothing", []string{"nobody"}, 0, 0},
 	} {
-		if files, bytes := a.DiskWeight(c.ids); files != c.files || bytes != c.bytes {
-			t.Errorf("%s: %v weighs %d files, %d bytes, want %d, %d", c.name, c.ids, files, bytes, c.files, c.bytes)
+		if w := a.DiskWeight(c.ids); w.Files != c.files || w.Bytes != c.bytes {
+			t.Errorf("%s: %v weighs %d files, %d bytes, want %d, %d", c.name, c.ids, w.Files, w.Bytes, c.files, c.bytes)
 		}
 	}
 }
@@ -53,11 +53,11 @@ func TestAFileAnotherDownloadUsesWeighsOnlyOnceBothGo(t *testing.T) {
 	onDisk(t, a, "1", shared, 100)
 	onDisk(t, a, "2", shared, 100)
 
-	if files, _ := a.DiskWeight([]string{"1"}); files != 0 {
-		t.Errorf("a file the other download has as well weighs %d files, want none: it stays", files)
+	if w := a.DiskWeight([]string{"1"}); w.Files != 0 {
+		t.Errorf("a file the other download has as well weighs %d files, want none: it stays", w.Files)
 	}
-	if files, bytes := a.DiskWeight([]string{"1", "2"}); files != 1 || bytes != 100 {
-		t.Errorf("both downloads of one file weigh %d files, %d bytes, want 1, 100", files, bytes)
+	if w := a.DiskWeight([]string{"1", "2"}); w.Files != 1 || w.Bytes != 100 {
+		t.Errorf("both downloads of one file weigh %d files, %d bytes, want 1, 100", w.Files, w.Bytes)
 	}
 }
 
@@ -69,8 +69,8 @@ func TestAnUnfinishedDownloadWeighsWhatItWrote(t *testing.T) {
 	task.WorkFiles = []string{fileBytes(t, filepath.Join(base, "half.bin.part"), 40)}
 	a.mu.Unlock()
 
-	if files, bytes := a.DiskWeight([]string{"1"}); files != 2 || bytes != 140 {
-		t.Errorf("a paused download weighs %d files, %d bytes, want 2, 140", files, bytes)
+	if w := a.DiskWeight([]string{"1"}); w.Files != 2 || w.Bytes != 140 {
+		t.Errorf("a paused download weighs %d files, %d bytes, want 2, 140", w.Files, w.Bytes)
 	}
 }
 
@@ -87,8 +87,8 @@ func TestATorrentWeighsItsOwnFilesInItsFolder(t *testing.T) {
 	task.MagnetFiles = []string{"one.mkv", "Subs/one.srt", "never-loaded.mkv"}
 	a.mu.Unlock()
 
-	if files, bytes := a.DiskWeight([]string{"1"}); files != 2 || bytes != 120 {
-		t.Errorf("a torrent weighs %d files, %d bytes, want 2, 120", files, bytes)
+	if w := a.DiskWeight([]string{"1"}); w.Files != 2 || w.Bytes != 120 {
+		t.Errorf("a torrent weighs %d files, %d bytes, want 2, 120", w.Files, w.Bytes)
 	}
 }
 
@@ -98,14 +98,14 @@ func TestWhatUnpackingWroteWeighsAlongWithTheArchive(t *testing.T) {
 	downloadedZip(t, a, "1", archive, "one.txt")
 	unpack(t, a, "1")
 
-	if files, _ := a.DiskWeight([]string{"1"}); files != 2 {
-		t.Errorf("an archive and its one unpacked file weigh %d files, want 2", files)
+	if w := a.DiskWeight([]string{"1"}); w.Files != 2 {
+		t.Errorf("an archive and its one unpacked file weigh %d files, want 2", w.Files)
 	}
 	if err := os.Remove(archive); err != nil {
 		t.Fatal(err)
 	}
-	if files, _ := a.DiskWeight([]string{"1"}); files != 1 {
-		t.Errorf("with the archive deleted, %d files, want only the unpacked one", files)
+	if w := a.DiskWeight([]string{"1"}); w.Files != 1 {
+		t.Errorf("with the archive deleted, %d files, want only the unpacked one", w.Files)
 	}
 }
 
@@ -118,7 +118,7 @@ func TestACleanupCanBeUndone(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	removed, token, err := a.Cleanup(CleanupFinished, false, CleanupDigest(ids))
+	removed, token, err := a.Cleanup(CleanupFinished, EraseNothing, CleanupDigest(ids))
 	if err != nil || len(removed) != 1 || token == "" {
 		t.Fatalf("the cleanup removed %v with the undo %q, %v, want one row and an undo", removed, token, err)
 	}
@@ -126,10 +126,27 @@ func TestACleanupCanBeUndone(t *testing.T) {
 		t.Errorf("the undo put back %v", back)
 	}
 
-	if _, token, err = a.Cleanup(CleanupFinished, true, CleanupDigest(ids)); err != nil || token != "" {
+	if _, token, err = a.Cleanup(CleanupFinished, EraseFiles, CleanupDigest(ids)); err != nil || token != "" {
 		t.Errorf("a cleanup with files offered the undo %q, %v, want none", token, err)
 	}
 	if fileExists(path) {
 		t.Error("a cleanup with files left the file")
+	}
+}
+
+func TestTheWeightNamesTheArchivesAlreadyUnpacked(t *testing.T) {
+	a, base := unpackedApp(t, t.TempDir(), nil)
+	archive := filepath.Join(base, "release.zip")
+	downloadedZip(t, a, "1", archive, "one.txt")
+	unpack(t, a, "1")
+	downloadedZip(t, a, "2", filepath.Join(base, "untouched.zip"), "two.txt")
+	onDisk(t, a, "3", filepath.Join(base, "film.mkv"), 300)
+	fi, err := os.Stat(archive)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if w := a.DiskWeight([]string{"1", "2", "3"}); w.Files != 4 || w.Archives != 1 || w.ArchiveBytes != fi.Size() {
+		t.Errorf("the weight is %+v, want 4 files and one unpacked archive of %d bytes", w, fi.Size())
 	}
 }

@@ -866,7 +866,7 @@ func (a *App) restageAsFile(id, rawurl string) bool {
 	a.mu.Unlock()
 	a.publish(&c)
 	for _, sid := range siblings {
-		a.removeTask(sid, false)
+		a.removeTask(sid, EraseNothing)
 	}
 	a.wakeAutoConfirm()
 	a.fileUnprobedMedia(id)
@@ -1436,10 +1436,25 @@ func (a *App) renameFinishedLocked(t *core.Task) error {
 // rename that succeeds clears only its own.
 const renameErrorPrefix = "not renamed: "
 
-// Remove drops a task from the list. deleteFiles also erases what was
-// downloaded; it is never the default.
-func (a *App) Remove(id string, deleteFiles bool) {
-	if a.removeTask(id, deleteFiles) {
+// Erase is what a removal from the list deletes from disk.
+type Erase int
+
+const (
+	EraseNothing Erase = iota
+	// EraseArchives deletes the archives that were unpacked and keeps what
+	// they held, along with every other file.
+	EraseArchives
+	// EraseFiles deletes what was downloaded and what was unpacked from it.
+	EraseFiles
+)
+
+// unpackedArchive reports whether t is an archive, or a part of one, that was
+// unpacked without an error.
+func unpackedArchive(t *core.Task) bool { return t.Unpack == core.UnpackDone }
+
+// Remove drops a task from the list.
+func (a *App) Remove(id string, erase Erase) {
+	if a.removeTask(id, erase) {
 		// The link may have been the last one a countdown was waiting for.
 		a.wakeAutoConfirm()
 	}
@@ -1462,9 +1477,10 @@ func (a *App) downloadFolders(t *core.Task) []string {
 // removeTask is Remove without waking the auto-confirm countdowns, so a caller
 // removing many rows wakes them once. It reports whether the row was in the
 // collector, the only place a countdown looks.
-func (a *App) removeTask(id string, deleteFiles bool) (collected bool) {
+func (a *App) removeTask(id string, erase Erase) (collected bool) {
 	a.mu.Lock()
 	t := a.tasks[id]
+	deleteFiles := erase == EraseFiles || erase == EraseArchives && t != nil && unpackedArchive(t)
 	collected = t != nil && t.Status == core.StatusCollected
 	var own leftover
 	var landed torrentLeftover
@@ -1476,10 +1492,12 @@ func (a *App) removeTask(id string, deleteFiles bool) (collected bool) {
 	var unrecorded bool
 	if t != nil && deleteFiles {
 		own = a.ownFileLocked(t)
-		unpacked = a.ownOutputsLocked(t, map[string]bool{id: true})
-		// An unpacking with nothing recorded, on the last part of its set:
-		// only the log can say what was left.
-		unrecorded = t.Unpack == core.UnpackDone && len(t.Unpacked) == 0 && len(a.volumeSetLocked(t)) == 1
+		if erase == EraseFiles {
+			unpacked = a.ownOutputsLocked(t, map[string]bool{id: true})
+			// An unpacking with nothing recorded, on the last part of its set:
+			// only the log can say what was left.
+			unrecorded = t.Unpack == core.UnpackDone && len(t.Unpacked) == 0 && len(a.volumeSetLocked(t)) == 1
+		}
 		usenetPart = a.usenetPartLocked(t)
 		remotePart = a.partFileLocked(t)
 		work, workFolders = t.WorkFiles, a.downloadFolders(t)
@@ -1503,7 +1521,7 @@ func (a *App) removeTask(id string, deleteFiles bool) (collected bool) {
 	if t != nil {
 		named = a.settleRemovedVariantLocked(t, deleteFiles)
 	}
-	if t != nil && !deleteFiles {
+	if t != nil && erase != EraseFiles {
 		named = append(named, a.keepSharedLocked(t)...)
 	}
 	delete(a.active, id)

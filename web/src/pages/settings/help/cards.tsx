@@ -192,8 +192,12 @@ export interface InfoComponentsCardProps {
   rows: ComponentsCardRow[];
   autoUpdate?: boolean;
   onAutoUpdateChange?: (on: boolean) => void;
+  /** Why KnightLoader updates none of the rows, which refuses the switch and the button. */
+  updatesRefused?: string;
   onUpdate?: () => void;
   updating?: boolean;
+  /** Switches of the app's own, above the one for the updates. */
+  switches?: ReactNode;
   /** Each bump shakes "Update components" once, after an update that failed somewhere. */
   shake?: number;
   /** Stands under the rows where they wait for something, such as how this instance runs. */
@@ -213,8 +217,10 @@ export function InfoComponentsCard({
   rows,
   autoUpdate,
   onAutoUpdateChange,
+  updatesRefused,
   onUpdate,
   updating = false,
+  switches,
   shake,
   children,
   hue,
@@ -246,14 +252,21 @@ export function InfoComponentsCard({
           </li>
         ))}
       </ul>
+      {switches}
       {autoUpdate !== undefined && (
         <div data-new="components-switch">
-          <ToggleRow label={text.auto} hint={withApp(text.autoHint, name)} checked={autoUpdate} onChange={(on) => onAutoUpdateChange?.(on)} />
+          <ToggleRow
+            label={text.auto}
+            hint={withApp(text.autoHint, name)}
+            checked={autoUpdate && !updatesRefused}
+            onChange={(on) => onAutoUpdateChange?.(on)}
+            refused={updatesRefused}
+          />
         </div>
       )}
       {onUpdate && (
         <div className="glim-version-actions">
-          <Button kind="secondary" icon={<IconUpdate />} disabled={updating} aria-busy={updating || undefined} shake={shake} onClick={onUpdate}>
+          <Button kind="secondary" icon={<IconUpdate />} disabled={updating || !!updatesRefused} aria-busy={updating || undefined} shake={shake} onClick={onUpdate}>
             {text.update}
           </Button>
         </div>

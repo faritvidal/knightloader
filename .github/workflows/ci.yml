@@ -926,6 +926,9 @@ jobs:
       - name: Starting with offline links and duplicates
         run: node check-start-question.mjs
 
+      - name: Asking what a removal erases
+        run: node check-remove-question.mjs
+
       - name: Saving a file to the phone
         run: node check-save.mjs
 

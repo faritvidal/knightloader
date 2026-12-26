@@ -646,7 +646,7 @@ func mcpRemove(_ context.Context, a *app.App, args json.RawMessage) *mcp.CallToo
 	if len(in.IDs) == 0 {
 		return mcpBadArgs(errors.New("ids must name at least one entry"))
 	}
-	removed, _ := a.RemoveTasksUndoable(in.IDs, false)
+	removed, _ := a.RemoveTasksUndoable(in.IDs, app.EraseNothing)
 	if removed == nil {
 		removed = []string{}
 	}

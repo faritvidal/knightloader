@@ -197,7 +197,7 @@ func TestRemovingAPausedRemoteDownloadWithFilesDeletesItsPartFileAfterARestart(t
 		}
 	}
 
-	a.Remove("1", true)
+	a.Remove("1", EraseFiles)
 
 	if _, err := os.Stat(mine); !os.IsNotExist(err) {
 		t.Error("the removed download's part file is still there")
@@ -242,7 +242,7 @@ func TestAPlainRemoveOfAPausedRemoteDownloadKeepsItsPartFileForAnUndo(t *testing
 	a := newCrawlApp(t, true)
 	part := pausedRemoteTask(t, a, "1", "film.mkv")
 
-	removed, token := a.RemoveTasksUndoable([]string{"1"}, false)
+	removed, token := a.RemoveTasksUndoable([]string{"1"}, EraseNothing)
 	if len(removed) != 1 || token == "" {
 		t.Fatalf("removed %v with token %q, want the row and a way back", removed, token)
 	}

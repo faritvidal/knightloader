@@ -71,7 +71,7 @@ export function FailureAdvice({
   const remove = async () => {
     setBusy(true);
     try {
-      const r = await deleteTasks([task.id], false, base);
+      const r = await deleteTasks([task.id], 'nothing', base);
       const token = r.undo;
       toast(
         t('remove.done', { n: r.count }),

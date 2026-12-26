@@ -834,6 +834,10 @@ export interface Settings {
    *  version is fetched. */
   componentsAutoUpdate: boolean;
 
+  /** Whether yt-dlp, ffmpeg, Deno and UnRAR come from the system. Absent until
+   *  somebody chooses; MediaToolsStatus.system says what is in force. */
+  systemPrograms?: boolean;
+
   /**
    * The captcha solvers to try before a human is asked, as catalogue ids in
    * try order; an id not in the list is never tried. `null` on a fresh
@@ -1737,14 +1741,24 @@ export const stopSeeding = async (ids: string[], base = '/api') =>
 export const startSeeding = async (ids: string[], base = '/api') =>
   json<BulkResult>(await ok(await post(`${base}/tasks/seeding/start`, { ids })));
 
-/** deleteTasks removes a selection from the list; `withFiles` also erases what was downloaded. */
-export const deleteTasks = async (ids: string[], withFiles = false, base = '/api') =>
-  json<BulkResult>(await ok(await post(`${base}/tasks/delete`, { ids, files: withFiles })));
+/**
+ * What a removal deletes from disk: `archives` those that were unpacked, while
+ * what they held stays, and `files` everything that was downloaded or unpacked.
+ */
+export type Erase = 'nothing' | 'archives' | 'files';
 
-/** DiskWeight is how much a removal with files erases. */
+const eraseFlags = (erase: Erase) => ({ archives: erase === 'archives', files: erase === 'files' });
+
+/** deleteTasks removes a selection from the list, with what `erase` says of its files. */
+export const deleteTasks = async (ids: string[], erase: Erase = 'nothing', base = '/api') =>
+  json<BulkResult>(await ok(await post(`${base}/tasks/delete`, { ids, ...eraseFlags(erase) })));
+
+/** DiskWeight is how much a removal with files erases, and how much of it is archives already unpacked. */
 export interface DiskWeight {
   files: number;
   bytes: number;
+  archives: number;
+  archiveBytes: number;
 }
 
 /**
@@ -1773,8 +1787,8 @@ export const cleanupPreview = async (cls: CleanupClass) =>
  * preview with this digest showed. Otherwise it fails with the code
  * cleanupChanged and removes nothing.
  */
-export const runCleanup = async (cls: CleanupClass, digest: string, withFiles = false) =>
-  json<BulkResult>(await ok(await post(`/api/cleanup/${encodeURIComponent(cls)}`, { digest, files: withFiles })));
+export const runCleanup = async (cls: CleanupClass, digest: string, erase: Erase = 'nothing') =>
+  json<BulkResult>(await ok(await post(`/api/cleanup/${encodeURIComponent(cls)}`, { digest, ...eraseFlags(erase) })));
 
 /**
  * fetchSkipped lists the links that were folded into one already in the list,
@@ -2521,10 +2535,11 @@ export interface QBittorrentVersion {
 }
 
 /** The qBittorrent this instance runs. "fetching" counts the download in
- *  done and total, "failed" says why in detail; "starting", "running" and
- *  "stopped" are the process's own states. */
+ *  done and total, "failed" says why in detail, "torrentsOff" rests while the
+ *  torrent function is off; "starting", "running" and "stopped" are the
+ *  process's own states. */
 export interface QBittorrentStatus {
-  state: 'off' | 'fetching' | 'failed' | 'starting' | 'running' | 'stopped';
+  state: 'off' | 'torrentsOff' | 'fetching' | 'failed' | 'starting' | 'running' | 'stopped';
   /** The version running, once it answers. */
   version?: string;
   /** The version the settings hold, or the default. */
@@ -3804,6 +3819,8 @@ export interface YtdlpManagedRecord {
 }
 
 export interface MediaToolsStatus {
+  /** The programs come from the system alone, and KnightLoader fetches none. */
+  system?: boolean;
   ytdlp: MediaTool;
   ffmpeg: MediaTool;
   ffprobe: MediaTool;
@@ -4298,6 +4315,8 @@ export interface DeploymentInfo {
   note: string;
   /** Flatpak installs this copy's updates, so the app never replaces itself. */
   updatesFromStore?: boolean;
+  /** The Components card offers to run the system's programs: the desktop app on Linux, outside a Flatpak. */
+  systemPrograms?: boolean;
   /** The libraries the Updates card lists beside the programs, null when the build carries none of them. */
   engines: BuiltModule[] | null;
   /** The PommelPorter version the desktop build's installer carries, absent elsewhere. */

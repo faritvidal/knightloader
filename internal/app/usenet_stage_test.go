@@ -159,7 +159,7 @@ func TestARemovalThatCanStillBeUndoneKeepsTheJob(t *testing.T) {
 	a.mu.Unlock()
 	job := usenet.Job{Service: "torbox", Remote: "9", TaskIDs: []string{"tb"}}
 
-	if _, token := a.RemoveTasksUndoable([]string{"tb"}, false); token == "" {
+	if _, token := a.RemoveTasksUndoable([]string{"tb"}, EraseNothing); token == "" {
 		t.Fatal("the removal cannot be undone, so this test proves nothing")
 	}
 	if a.jobFinished(job) {
@@ -204,7 +204,7 @@ func TestAnUndoneRemoveOfAUsenetFileFindsTheBytesItShows(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	_, token := a.RemoveTasksUndoable([]string{row.ID}, false)
+	_, token := a.RemoveTasksUndoable([]string{row.ID}, EraseNothing)
 	if back := a.UndoRemove(token); !slices.Equal(back, []string{row.ID}) {
 		t.Fatalf("the undo brought back %v", back)
 	}
@@ -214,7 +214,7 @@ func TestAnUndoneRemoveOfAUsenetFileFindsTheBytesItShows(t *testing.T) {
 		}
 	}
 
-	a.RemoveTasks([]string{row.ID}, true)
+	a.RemoveTasks([]string{row.ID}, EraseFiles)
 	for _, p := range []string{part, part + ".segments"} {
 		if _, err := os.Stat(p); err == nil {
 			t.Errorf("%s is left after a removal with files", filepath.Base(p))

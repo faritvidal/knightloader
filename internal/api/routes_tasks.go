@@ -278,7 +278,7 @@ func registerTasks(reg *Registry, a *app.App) {
 			// Through the bulk path, which takes along the set-aside rows of a
 			// yt-dlp link whose last shown row this was, and lets the link be
 			// added again.
-			a.RemoveTasksUndoable([]string{r.PathValue("id")}, files)
+			a.RemoveTasksUndoable([]string{r.PathValue("id")}, eraseChoice{Files: files}.erase())
 			w.WriteHeader(http.StatusNoContent)
 		})
 }

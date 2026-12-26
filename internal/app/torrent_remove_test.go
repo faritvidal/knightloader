@@ -71,7 +71,7 @@ func TestATorrentRemovedAfterARestartTakesTheFilesItNames(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	a.RemoveTasks([]string{"upload", "magnet"}, true)
+	a.RemoveTasks([]string{"upload", "magnet"}, EraseFiles)
 	for rel, want := range map[string]bool{
 		"Show.S01.1/Show.S01/Show.S01E01.mkv":      false,
 		"Show.S01.1/Show.S01/Subs":                 false,
@@ -153,7 +153,7 @@ func TestAMagnetRemovedAfterARestartTakesTheFilesTheSwarmListed(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer again.Close()
-	again.RemoveTasks([]string{show.ID, film.ID}, true)
+	again.RemoveTasks([]string{show.ID, film.ID}, EraseFiles)
 	for rel, want := range map[string]bool{
 		"Show.S01.1":        false,
 		"Show.S01/mine.mkv": true,
@@ -216,7 +216,7 @@ func TestAMagnetNoPeerAnswersAfterARestartIsStillRemovedWithItsFiles(t *testing.
 	if last.File != place {
 		t.Errorf("after an attempt that heard nothing the task says it is at %q, want %s", last.File, place)
 	}
-	a.RemoveTasks([]string{id}, true)
+	a.RemoveTasks([]string{id}, EraseFiles)
 	if _, err := os.Stat(place); !os.IsNotExist(err) {
 		t.Errorf("the magnet's folder is still there after it was removed with its files (%v)", err)
 	}
@@ -284,7 +284,7 @@ func TestAMagnetOfAnotherNameLeavesAFolderThatIsNotItsOwnAlone(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer again.Close()
-	again.RemoveTasks([]string{id}, true)
+	again.RemoveTasks([]string{id}, EraseFiles)
 	got, err := os.ReadFile(foreign)
 	if err != nil || string(got) != "mine" {
 		t.Errorf("the file in the folder that is not the magnet's reads %q (%v)", got, err)
@@ -378,7 +378,7 @@ func TestATorrentThatStoppedSeedingIsRemovedWithItsFiles(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(root, "Season.E01.mkv")); err != nil {
 		t.Fatalf("the torrent is not where it should be: %v", err)
 	}
-	a.RemoveTasks([]string{id}, true)
+	a.RemoveTasks([]string{id}, EraseFiles)
 	if n := len(a.Tasks()); n != 0 {
 		t.Errorf("%d tasks are left after the removal", n)
 	}
@@ -429,13 +429,13 @@ func TestATorrentRemovedAfterARestartSparesTheFolderAnotherTorrentRecords(t *tes
 	}
 	a.mu.Unlock()
 
-	a.Remove(strings.Repeat("ab", 20), true)
+	a.Remove(strings.Repeat("ab", 20), EraseFiles)
 
 	if !fileExists(episode) {
 		t.Fatal("removing the first torrent with its files deleted the episode the second one records")
 	}
 
-	a.Remove(strings.Repeat("cd", 20), true)
+	a.Remove(strings.Repeat("cd", 20), EraseFiles)
 
 	if fileExists(episode) {
 		t.Error("the second torrent's own episode survived a removal with files")

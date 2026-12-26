@@ -173,13 +173,37 @@ export function actionCall(offer: Offer, priority?: number): Call {
     case 'priority':
       return { path: '/queue/priority', body: { ids, priority } };
     case 'remove':
-      return removeCall(ids, false);
+      return removeCall(ids, 'nothing');
   }
 }
 
+/** What a removal erases from disk with the links: nothing, the archives already unpacked, or every file. */
+export type Erase = 'nothing' | 'archives' | 'files';
+
+/** What is on disk of a selection. An instance older than the archives choice names no archives. */
+export interface DiskWeight {
+  files: number;
+  bytes: number;
+  archives?: number;
+  archiveBytes?: number;
+}
+
+/** What the removal of a selection can be asked to erase. An instance that weighs
+ *  no archives would keep them without a word, so they are left out there. */
+export function eraseChoices(weight: DiskWeight): Erase[] {
+  return weight.archives === undefined ? ['nothing', 'files'] : ['nothing', 'archives', 'files'];
+}
+
+/** How much a choice erases. */
+export function erases(erase: Erase, weight: DiskWeight): { files: number; bytes: number } {
+  if (erase === 'files') return { files: weight.files, bytes: weight.bytes };
+  if (erase === 'archives') return { files: weight.archives ?? 0, bytes: weight.archiveBytes ?? 0 };
+  return { files: 0, bytes: 0 };
+}
+
 /** Takes links off the list. The instance can undo it only while the files stay. */
-export function removeCall(ids: string[], files: boolean): Call {
-  return { path: '/tasks/delete', body: { ids, files } };
+export function removeCall(ids: string[], erase: Erase): Call {
+  return { path: '/tasks/delete', body: { ids, archives: erase === 'archives', files: erase === 'files' } };
 }
 
 /** Asks how much removing the links with their files would erase. */

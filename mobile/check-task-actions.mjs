@@ -18,6 +18,8 @@ const {
   offeredActions,
   actionCall,
   cannotWeigh,
+  eraseChoices,
+  erases,
   removeCall,
   retryFailedCall,
   undoCall,
@@ -131,8 +133,21 @@ expect('cancel start now', call('unforce'), { path: '/tasks/force', body: { ids,
 expect('to the top', call('moveTop'), { path: '/queue/move', body: { ids, where: 'top' } });
 expect('to the bottom', call('moveBottom'), { path: '/queue/move', body: { ids, where: 'bottom' } });
 expect('a priority', call('priority', 3), { path: '/queue/priority', body: { ids, priority: 3 } });
-expect('remove keeps the files', call('remove'), { path: '/tasks/delete', body: { ids, files: false } });
-expect('removing with the files says so', removeCall(ids, true), { path: '/tasks/delete', body: { ids, files: true } });
+expect('remove keeps the files', call('remove'), { path: '/tasks/delete', body: { ids, archives: false, files: false } });
+expect('removing with the unpacked archives says so', removeCall(ids, 'archives'), {
+  path: '/tasks/delete',
+  body: { ids, archives: true, files: false },
+});
+expect('removing with the files says so', removeCall(ids, 'files'), {
+  path: '/tasks/delete',
+  body: { ids, archives: false, files: true },
+});
+const weight = { files: 3, bytes: 30, archives: 1, archiveBytes: 10 };
+expect('an instance that weighs archives offers them', eraseChoices(weight), ['nothing', 'archives', 'files']);
+expect('one that does not would keep them, so they are left out', eraseChoices({ files: 3, bytes: 30 }), ['nothing', 'files']);
+expect('the archives alone go', erases('archives', weight), { files: 1, bytes: 10 });
+expect('every file goes', erases('files', weight), { files: 3, bytes: 30 });
+expect('nothing goes', erases('nothing', weight), { files: 0, bytes: 0 });
 expect('the weighing names the links', weighCall(ids), { path: '/tasks/disk-weight', body: { ids } });
 expect('an instance without the weighing keeps its files', [403, 404, 405].map(cannotWeigh), [true, true, true]);
 expect('a weighing that failed is an error', [401, 409, 500, 502].map(cannotWeigh), [false, false, false, false]);
@@ -146,7 +161,7 @@ const calls = [
   ...Object.keys(ACTION_LABELS).map((id) => actionCall({ id, ids }, 0)),
   retryFailedCall,
   undoCall('tok'),
-  removeCall(ids, true),
+  removeCall(ids, 'files'),
   weighCall(ids),
 ];
 for (const c of calls) {
@@ -157,7 +172,7 @@ for (const status of ['StatusDone', 'StatusExtracting']) {
     problems.push(`group_routes.go lets a member restart a link in ${status}, which the app relies on the instance refusing`);
   }
 }
-if (!/"POST \/api\/tasks\/delete": func[\s\S]*?return !b\.Files \|\| fromPhone\(r\)/.test(routes)) {
+if (!/"POST \/api\/tasks\/delete": func[\s\S]*?return b\.erase\(\) == app\.EraseNothing \|\| fromPhone\(r\)/.test(routes)) {
   problems.push('group_routes.go has to let a phone, and no other member, erase files with a removal');
 }
 

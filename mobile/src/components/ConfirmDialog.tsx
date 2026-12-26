@@ -21,8 +21,6 @@ export function ConfirmDialog({
   cancelLabel,
   confirmLabel,
   confirmIcon,
-  other,
-  confirmAsk,
   onCancel,
   onConfirm,
 }: {
@@ -33,10 +31,6 @@ export function ConfirmDialog({
   confirmLabel: string;
   /** The glyph of the act being confirmed, which no fixed key can name. */
   confirmIcon: (ink: string) => ReactNode;
-  /** The milder answer, between the way out and the one that goes ahead. */
-  other?: { label: string; icon: (ink: string) => ReactNode; onPress: () => void };
-  /** The question the confirm button asks once more, for an answer that cannot be undone. */
-  confirmAsk?: string;
   onCancel: () => void;
   /** A promise keeps the asked button busy until it is settled. */
   onConfirm: () => unknown;
@@ -50,8 +44,7 @@ export function ConfirmDialog({
       foot={
         <>
           <GlimButton tone="quiet" label={cancelLabel} icon={(ink) => <Cross color={ink} />} onPress={onCancel} />
-          {other && <GlimButton tone="quiet" label={other.label} icon={other.icon} onPress={other.onPress} />}
-          <GlimButton label={confirmLabel} ask={confirmAsk} icon={confirmIcon} onPress={onConfirm} />
+          <GlimButton label={confirmLabel} icon={confirmIcon} onPress={onConfirm} />
         </>
       }
     >

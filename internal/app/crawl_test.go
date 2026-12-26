@@ -195,7 +195,7 @@ func TestRemovedTaskIsNotResurrected(t *testing.T) {
 	}
 	id := created[0].ID
 
-	a.Remove(id, false)
+	a.Remove(id, EraseNothing)
 	// Whatever the probe learns now arrives for a task that is gone.
 	a.setAvailability(id, core.AvailOnline, "", core.ReasonUnknown)
 
@@ -229,7 +229,7 @@ func TestACopyTakenBeforeARemovalDoesNotWriteTheTaskBack(t *testing.T) {
 	a.mu.Lock()
 	stale := a.copyLocked(a.tasks[id])
 	a.mu.Unlock()
-	a.Remove(id, false)
+	a.Remove(id, EraseNothing)
 	a.publish(&stale)
 
 	stored, err := a.Store.All()

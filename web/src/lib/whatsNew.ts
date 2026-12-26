@@ -52,6 +52,15 @@ const SECURITY = ['/settings/access'];
 /** Every release that brought something new, newest first. */
 export const RELEASES: Release[] = [
   {
+    version: '3.2.6',
+    changes: [
+      { id: 'remove-choice', text: 'whatsnew.change.removeChoice' },
+      // The switch is drawn in the Linux desktop app only, so any other shows no way there.
+      { id: 'system-programs', text: 'whatsnew.change.systemPrograms', names: { name: 'componentsCard.system' } },
+      { id: 'torrents-off', text: 'whatsnew.change.torrentsOff' },
+    ],
+  },
+  {
     version: '3.2.5',
     changes: [
       { id: 'speed-unit', to: ['/settings/appearance'], text: 'whatsnew.change.speedUnit', names: { name: 'settings.speedUnit' } },

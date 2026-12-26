@@ -299,7 +299,7 @@ func TestARewireLeavesTheTorrentsInFlightWithinReach(t *testing.T) {
 	a.bmu.Lock()
 	a.debrid["fakedebrid"] = a.torrentsVia("fakedebrid", site, &routeSpy{name: "links", events: make(chan string, 16)}, engineHandoff{a.Engine, a})
 	a.bmu.Unlock()
-	a.Remove("m1", false)
+	a.Remove("m1", EraseNothing)
 
 	waitFor(t, "the job of the removed task deleted", func() bool { return slices.Equal(site.deletedJobs(), []string{"OWN1"}) })
 }
@@ -445,7 +445,7 @@ func carriesOn(t *testing.T, dir string, site *fakeAccount) {
 		t.Errorf("the torrent was added %d times; the restart carries on with the job the service holds", n)
 	}
 
-	second.Remove("m1", false)
+	second.Remove("m1", EraseNothing)
 	waitFor(t, "the job deleted with the task", func() bool { return slices.Contains(site.deletedJobs(), "OWN1") })
 }
 

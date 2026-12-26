@@ -19,20 +19,21 @@ import {
   sharedPriority,
   undoCall,
   type Call,
+  type DiskWeight,
+  type Erase,
   type Offer,
   type PriorityChoice,
 } from '../api/taskActions';
-import { fmtBytes } from '../api/stats';
-import { fetchDiskWeight, fetchPriorities, sendCall, type BulkResult, type DiskWeight } from '../api/taskCalls';
+import { fetchDiskWeight, fetchPriorities, sendCall, type BulkResult } from '../api/taskCalls';
 import type { ServerConnection, Task } from '../api/types';
 import { useT } from '../i18n/I18nContext';
 import { FloatingPalette, useAppearance } from '../theme/AppearanceContext';
 import { useMotion } from '../theme/MotionContext';
 import { selection } from '../theme/light';
 import { TYPE } from '../theme/tokens';
-import { ConfirmDialog } from './ConfirmDialog';
 import { GlimButton } from './glim';
-import IconBadge, { Back, Check, Cross, Retry, Trash, TrashFiles } from './IconBadge';
+import IconBadge, { Back, Check, Cross, Retry } from './IconBadge';
+import { RemoveQuestion } from './RemoveQuestion';
 import { Sheet } from './Sheet';
 import { Text } from './Text';
 
@@ -259,7 +260,7 @@ export function useTaskActions({
     // An instance behind this one lets nobody but its owner erase files, so
     // there is nothing to choose there.
     if (base !== '/api') {
-      await removeNow(ids, false);
+      await removeNow(ids, 'nothing');
       return;
     }
     if (weighing.current) return;
@@ -268,7 +269,7 @@ export function useTaskActions({
     try {
       const weight = await fetchDiskWeight(conn, ids);
       if (weight.files > 0) setAsking({ ids, pkg, weight });
-      else await removeNow(ids, false);
+      else await removeNow(ids, 'nothing');
     } catch (e) {
       onError(errorText(t, e));
     } finally {
@@ -276,13 +277,13 @@ export function useTaskActions({
     }
   };
 
-  const answered = async (withFiles: boolean) => {
-    if (asking) await removeNow(asking.ids, withFiles);
+  const answered = async (erase: Erase) => {
+    if (asking) await removeNow(asking.ids, erase);
     setAsking(null);
   };
 
-  const removeNow = async (ids: string[], withFiles: boolean) => {
-    const r = await run(removeCall(ids, withFiles));
+  const removeNow = async (ids: string[], erase: Erase) => {
+    const r = await run(removeCall(ids, erase));
     if (!r) return;
     setNotice({
       line: t('actions.removed', { n: r.count }),
@@ -368,25 +369,14 @@ export function useTaskActions({
   const layer = (
     <>
       <ActionSheet title={menu && chosen.length > 0 ? menu.title : null} groups={groups} onClose={() => setMenu(null)} />
-      <ConfirmDialog
-        visible={asking !== null}
-        title={t(asking?.pkg ? 'packages.deleteConfirmTitle' : 'actions.removeLinkTitle')}
-        message={t('actions.removeOnDisk', {
-          files: asking?.weight.files ?? 0,
-          size: fmtBytes(asking?.weight.bytes ?? 0),
-        })}
-        cancelLabel={t('settings.cancel')}
-        other={{
-          label: t('actions.removeFromList'),
-          icon: (ink) => <Trash color={ink} />,
-          onPress: () => void answered(false),
-        }}
-        confirmLabel={t('actions.removeWithFiles')}
-        confirmIcon={(ink) => <TrashFiles color={ink} />}
-        confirmAsk={t('ask.remove')}
-        onCancel={() => setAsking(null)}
-        onConfirm={() => answered(true)}
-      />
+      {asking && (
+        <RemoveQuestion
+          title={t(asking.pkg ? 'packages.deleteConfirmTitle' : 'actions.removeLinkTitle')}
+          weight={asking.weight}
+          onCancel={() => setAsking(null)}
+          onConfirm={answered}
+        />
+      )}
       {notice && (
         <Notice
           key={notice.at}

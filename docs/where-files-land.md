@@ -30,12 +30,18 @@ and only links still waiting follow the new category's folder.
 ## Removing a download with its files
 
 "Remove" (Del) looks for the files first. If some are still on disk, a window
-says how many and how big they are and offers "Only from the list" and "Delete
-the files too". If none are left, the row goes at once and the message offers
-an undo. "Remove finished" and the Android app work the same way. While
-the list shows another instance of your group, "Remove" keeps every file.
+asks what to remove: only the link, the link and its unpacked archives, or the
+link and all files. Below the choice it says how many files that deletes from
+disk and how big they are. KnightLoader proposes your last choice the next
+time. If no files are left, the row goes at once and the message offers an
+undo. "Remove finished" and the Android app work the same way. While the list
+shows another instance of your group, "Remove" keeps every file.
 
-"Delete the files too" (or Shift+Del) deletes what was downloaded and what
+"Link and unpacked archives" deletes an archive once it was unpacked without an
+error, every part of it. What came out of it stays, and so does any download
+that was never unpacked.
+
+"Link and all files" (or Shift+Del) deletes what was downloaded and what
 unpacking it wrote: the folder the archive was unpacked into, or the files it
 put into a folder that was already there, wherever "Move the unpacked files to"
 took them. The folder you unpack into and the files that were in it before stay.

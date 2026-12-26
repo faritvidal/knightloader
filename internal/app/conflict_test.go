@@ -106,7 +106,7 @@ func TestKeepingTheExistingFileFinishesTheDownloadWithoutWriting(t *testing.T) {
 
 	// The file was there before the download, so removing the row with its
 	// files leaves it.
-	a.Remove("c4", true)
+	a.Remove("c4", EraseFiles)
 	if _, err := os.Stat(filepath.Join(dir, "clash.bin")); err != nil {
 		t.Errorf("removing the download took the kept file: %v", err)
 	}

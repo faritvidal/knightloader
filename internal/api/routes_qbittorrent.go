@@ -747,7 +747,7 @@ func (qb *qbitClient) remove(w http.ResponseWriter, r *http.Request, removeTasks
 	if ok && removeTasks {
 		// Outside the document lock, since deleting files can take a while.
 		deleteFiles := qbitBool(r.Form.Get("deleteFiles"))
-		qb.a.RemoveTasks(ids, deleteFiles)
+		qb.a.RemoveTasks(ids, eraseChoice{Files: deleteFiles}.erase())
 		if deleteFiles {
 			removeEmptyFolders(folders)
 		}

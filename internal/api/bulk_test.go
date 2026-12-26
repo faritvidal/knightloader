@@ -568,7 +568,7 @@ func TestWeighingASelectionRemovesNothing(t *testing.T) {
 	if code != http.StatusOK {
 		t.Fatalf("weighing = %d: %s", code, body)
 	}
-	if strings.TrimSpace(string(body)) != `{"bytes":0,"files":0}` {
+	if strings.TrimSpace(string(body)) != `{"files":0,"bytes":0,"archives":0,"archiveBytes":0}` {
 		t.Errorf("weighing a row without files = %s", body)
 	}
 	if left := len(a.Tasks()); left != 1 {

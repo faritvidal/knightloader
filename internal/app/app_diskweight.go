@@ -22,13 +22,23 @@ type doomed struct {
 	// arrives.
 	finished bool
 	loaded   int64
+	// archive is a download EraseArchives deletes.
+	archive bool
 }
 
-// DiskWeight is how many files and bytes a removal of ids with their files
-// would delete, taking them in that order as RemoveTasks does, with what
-// unpacking wrote. Files already deleted by hand count for nothing, and so
-// does what a download outside ids uses as well.
-func (a *App) DiskWeight(ids []string) (files int, bytes int64) {
+// Weight is how much a removal takes from disk: all of it with EraseFiles, the
+// archives in it with EraseArchives.
+type Weight struct {
+	Files        int   `json:"files"`
+	Bytes        int64 `json:"bytes"`
+	Archives     int   `json:"archives"`
+	ArchiveBytes int64 `json:"archiveBytes"`
+}
+
+// DiskWeight is what a removal of ids would delete, taking them in that order
+// as RemoveTasks does, with what unpacking wrote. Files already deleted by
+// hand count for nothing, and so does what a download outside ids uses as well.
+func (a *App) DiskWeight(ids []string) Weight {
 	a.mu.Lock()
 	gone := map[string]bool{}
 	users := a.fileUsersLocked()
@@ -55,6 +65,7 @@ func (a *App) DiskWeight(ids []string) (files int, bytes int64) {
 		}
 		return n, size
 	}
+	var w Weight
 	var unpacked []core.UnpackOutput
 	for _, d := range all {
 		n, size := weigh(d.files())
@@ -62,12 +73,18 @@ func (a *App) DiskWeight(ids []string) (files int, bytes int64) {
 			size = min(size, d.loaded)
 		}
 		worked, left := weigh(d.work)
-		files += n + worked
-		bytes += size + left
+		w.Files += n + worked
+		w.Bytes += size + left
+		if d.archive {
+			w.Archives += n + worked
+			w.ArchiveBytes += size + left
+		}
 		unpacked = append(unpacked, d.unpacked...)
 	}
 	n, size := outputWeight(unpacked)
-	return files + n, bytes + size
+	w.Files += n
+	w.Bytes += size
+	return w
 }
 
 // doomedLocked is what a removal deletes of t once the tasks in gone, t among
@@ -77,6 +94,7 @@ func (a *App) doomedLocked(t *core.Task, gone map[string]bool, users fileUsers) 
 		transfer: []string{a.usenetPartLocked(t), a.partFileLocked(t)},
 		finished: t.Status == core.StatusDone || t.Status == core.StatusExtracting,
 		loaded:   t.Loaded,
+		archive:  unpackedArchive(t),
 	}
 	used := func(path string) bool { return users.ofFile(path, gone) }
 	if t.File != "" && !used(t.File) {

@@ -221,11 +221,11 @@ func (a *App) startTasks(ids []string, byHand bool, answer confirm.Config) Start
 	a.mu.Unlock()
 	a.publishTasks(copies)
 	for _, id := range stranded {
-		a.removeTask(id, false)
+		a.removeTask(id, EraseNothing)
 	}
 	out.OfflineLeft, out.DupesLeft = len(held.offlineLeft), len(held.dupesLeft)
-	out.OfflineRemoved = len(a.RemoveTasks(held.offlineRemoved, false))
-	out.DupesRemoved = len(a.RemoveTasks(held.dupesRemoved, false))
+	out.OfflineRemoved = len(a.RemoveTasks(held.offlineRemoved, EraseNothing))
+	out.DupesRemoved = len(a.RemoveTasks(held.dupesRemoved, EraseNothing))
 	if len(toStart) > 0 {
 		// Links left the collector, which may be all a countdown was waiting
 		// for.
@@ -458,14 +458,14 @@ var bins sync.Map // token -> *bin
 // RemoveTasksUndoable is RemoveTasks for a removal pressed by hand: it removes
 // the same rows and keeps a copy for UndoWindow.
 //
-// With deleteFiles there is no token. The bytes are gone, and an undo that only
+// Once files are erased there is no token. The bytes are gone, and an undo that only
 // brought the row back would restart the transfer from zero.
 //
 // The bin lives in memory only. A restart is not an undo, and a deletion coming
 // back after an update would be a nasty surprise.
-func (a *App) RemoveTasksUndoable(ids []string, deleteFiles bool) (removed []string, token string) {
-	if deleteFiles {
-		removed = a.RemoveTasks(ids, true)
+func (a *App) RemoveTasksUndoable(ids []string, erase Erase) (removed []string, token string) {
+	if erase != EraseNothing {
+		removed = a.RemoveTasks(ids, erase)
 		a.forgetDownloaded(removed, true)
 		return removed, ""
 	}
@@ -491,7 +491,7 @@ func (a *App) RemoveTasksUndoable(ids []string, deleteFiles bool) (removed []str
 	token = newID()
 	bins.Store(token, b)
 
-	removed = a.RemoveTasks(ids, false)
+	removed = a.RemoveTasks(ids, EraseNothing)
 	a.forgetDownloaded(removed, true)
 	// Only what the removal really took, in case another caller removed a row
 	// in between.

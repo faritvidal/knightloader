@@ -109,8 +109,11 @@ Linux build and the container take the static build of
 the Windows and macOS apps one built for KnightLoader, which every KnightLoader
 release carries with its sources, and every download is checked against the
 SHA-256 that ships with KnightLoader before it runs. qBittorrent keeps its
-settings and torrents in `qbittorrent` in the data folder. `KL_QBITTORRENT=0`
-leaves it off, and torrents then fail with that reason.
+settings and torrents in `qbittorrent` in the data folder. While Torrents is
+switched off in Settings, it is neither fetched nor running, and a torrent that
+was under way when you switched it off keeps it up until it is done.
+`KL_QBITTORRENT=0` leaves it off for good, and torrents then fail with that
+reason.
 
 Every torrent runs in this qBittorrent, which private trackers know. Their
 rows, totals and seeding badges work as before: KnightLoader reads every

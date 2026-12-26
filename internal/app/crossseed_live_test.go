@@ -106,7 +106,7 @@ func seedTwinLive(t *testing.T, mode string) {
 		time.Sleep(250 * time.Millisecond)
 	}
 
-	r.a.Remove(r.task.ID, true)
+	r.a.Remove(r.task.ID, EraseFiles)
 	deadline = time.Now().Add(30 * time.Second)
 	for {
 		list, _ := c.Torrents(ctx, qbittorrent.Filter{Hashes: []string{r.twin}})

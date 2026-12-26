@@ -217,11 +217,9 @@ var groupLimits = map[string]func(a *app.App, r *http.Request, body []byte) bool
 	// Removing rows can be undone, erasing what was downloaded cannot. A phone
 	// the owner approved may do it, and asks first.
 	"POST /api/tasks/delete": func(_ *app.App, r *http.Request, body []byte) bool {
-		var b struct {
-			Files bool `json:"files"`
-		}
+		var b eraseChoice
 		_ = json.NewDecoder(bytes.NewReader(body)).Decode(&b)
-		return !b.Files || fromPhone(r)
+		return b.erase() == app.EraseNothing || fromPhone(r)
 	},
 	"DELETE /api/tasks/{id}": func(_ *app.App, r *http.Request, _ []byte) bool {
 		return r.URL.Query().Get("files") != "1" || fromPhone(r)

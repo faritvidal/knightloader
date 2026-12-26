@@ -197,7 +197,7 @@ func TestBulkRemoveUnfilesTheLink(t *testing.T) {
 	if len(created) != 1 {
 		t.Fatalf("staged %d links", len(created))
 	}
-	if removed := a.RemoveTasks([]string{created[0].ID}, false); len(removed) != 1 {
+	if removed := a.RemoveTasks([]string{created[0].ID}, EraseNothing); len(removed) != 1 {
 		t.Fatalf("removed %d tasks, want 1", len(removed))
 	}
 	again := a.AddLinks([]string{"https://host.example/one.bin"}, "Batch")

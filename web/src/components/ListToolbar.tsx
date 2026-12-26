@@ -15,6 +15,7 @@ import {
   type QueueMove,
   type QueueState,
   type Task,
+  type Erase,
   type TaskOptionsPatch,
   type TaskStatus,
   apiBase,
@@ -55,10 +56,12 @@ import { windowIsOpen } from '../lib/windowStack';
 import { taskRefusal } from '../lib/taskRefusal';
 import { useStartTasks } from '../lib/useStartTasks';
 import { useCategories } from '../lib/useCategories';
+import { useUIState } from '../lib/uistate';
 import { useT, type TranslationKey } from '../lib/i18n';
 import { readShortcutOverrides } from '../lib/commands/overrides';
 import { formatShortcut } from '../lib/commands/shortcuts';
 import { Button, ConfirmButton, IconBadge, Modal, NumberInput, TextInput, ToggleRow } from './ui';
+import { Dropdown } from './Dropdown';
 import { PathInput } from './FolderPicker';
 import { PackageMoveDialog } from './PackageActions';
 import { RenameLinkDialog, RenamePackageDialog } from './RenameDialog';
@@ -277,17 +280,33 @@ export function narrowedTitle(active: ReadonlySet<QuickFilterId>, t: (key: Trans
   return filter ? t(filter.label) : own;
 }
 
+const ERASE: { value: Erase; label: TranslationKey }[] = [
+  { value: 'nothing', label: 'remove.linkOnly' },
+  { value: 'archives', label: 'remove.linkAndArchives' },
+  { value: 'files', label: 'remove.linkAndFiles' },
+];
+
+/** What a removal deletes from disk, in words. */
+function eraseLine(erase: Erase, w: DiskWeight, t: ReturnType<typeof useT>['t']): string {
+  if (w.files === 0) return t('remove.noFiles');
+  if (erase === 'files') return t('remove.erasesFiles', { files: w.files, size: fmtBytes(w.bytes) });
+  if (erase === 'nothing') return t('remove.keepsFiles', { files: w.files, size: fmtBytes(w.bytes) });
+  if (w.archives === 0) return t('remove.noArchives');
+  return t('remove.erasesArchives', { files: w.archives, size: fmtBytes(w.archiveBytes) });
+}
+
 /**
- * ConfirmRemove states what a removal takes before anything goes. Taking rows
- * off the list can be undone, erasing their files cannot, so each is an answer
- * of its own and the second asks once more on its button.
+ * ConfirmRemove states what a removal takes before anything goes, and lets the
+ * user choose what goes from disk with it. The choice is remembered for the
+ * next time. Taking rows off the list can be undone, erasing files cannot, so
+ * the button asks once more for that.
  */
 function ConfirmRemove({
   title,
   what,
   count,
   weight,
-  filesOnly = false,
+  preset,
   mute,
   reach,
   onCancel,
@@ -300,8 +319,8 @@ function ConfirmRemove({
   count: number;
   /** What is still on disk of them. */
   weight: DiskWeight;
-  /** Leaves out the answer that keeps the files, for Shift+Del and its menu entry. */
-  filesOnly?: boolean;
+  /** What Shift+Del and its menu entry already chose, which leaves the remembered choice alone. */
+  preset?: Erase;
   /** Which "do not show this again" switch this dialog carries. */
   mute: DialogId;
   /**
@@ -311,10 +330,17 @@ function ConfirmRemove({
    */
   reach?: { hidden: number; onReduce: () => void };
   onCancel: () => void;
-  onConfirm: (withFiles: boolean) => void;
+  onConfirm: (erase: Erase) => void;
 }) {
   const { t } = useT();
-  const files = weight.files > 0;
+  const [remembered, remember] = useUIState<Erase>('remove.erase', 'nothing');
+  const [picked, setPicked] = useState<Erase | undefined>(preset);
+  const chosen = picked ?? remembered;
+  const erase = weight.files === 0 || (chosen === 'archives' && weight.archives === 0) ? 'nothing' : chosen;
+  const confirm = () => {
+    if (!preset && picked) remember(picked);
+    onConfirm(erase);
+  };
 
   return (
     <Modal
@@ -327,18 +353,19 @@ function ConfirmRemove({
               label engine. */}
           <span className="flex-1" />
           <Button kind="secondary" labelled icon={<IconClose />} title={t('common.cancel')} onClick={onCancel} />
-          {!(files && filesOnly) && (
-            <Button kind={files ? 'secondary' : 'primary'} icon={<IconTrash />} onClick={() => onConfirm(false)}>
-              {t('remove.fromList')}
+          {erase === 'nothing' ? (
+            <Button icon={<IconTrash />} onClick={confirm}>
+              {t('task.remove')}
             </Button>
-          )}
-          {files && (
+          ) : (
+            // A changed choice asks its question anew.
             <ConfirmButton
+              key={erase}
               verb="delete"
-              label={t('remove.withFiles')}
+              label={t('task.remove')}
               icon={<IconTrashFiles />}
               tone="accent"
-              onConfirm={() => onConfirm(true)}
+              onConfirm={confirm}
             />
           )}
         </>
@@ -349,8 +376,18 @@ function ConfirmRemove({
         {/* Above the count it qualifies. */}
         {reach && <SelectionReach mode="removal" total={count} hidden={reach.hidden} onReduce={reach.onReduce} />}
         <p className="glim-num text-stone-text">{t('remove.count', { n: count })}</p>
-        <p className="glim-num">
-          {files ? t('remove.onDisk', { files: weight.files, size: fmtBytes(weight.bytes) }) : t('remove.noFiles')}
+        {weight.files > 0 && (
+          <SettingRow control="long" label={t('remove.what')}>
+            <Dropdown
+              label={t('remove.what')}
+              value={chosen}
+              options={ERASE.map((e) => ({ value: e.value, label: t(e.label) }))}
+              onChange={setPicked}
+            />
+          </SettingRow>
+        )}
+        <p className="glim-num" aria-live="polite">
+          {eraseLine(chosen, weight, t)}
         </p>
       </div>
     </Modal>
@@ -501,8 +538,8 @@ export function TaskOptionsDialog({
 /**
  * useRemoval takes a selection off a list and binds Del and Shift+Del. The
  * server says first whether files of it are still on disk. With none left the
- * rows go at once, with an undo in the toast. Otherwise a window asks whether
- * the files go too.
+ * rows go at once, with an undo in the toast. Otherwise a window asks what of
+ * them goes too.
  */
 export function useRemoval({
   selected,
@@ -523,7 +560,7 @@ export function useRemoval({
   const { toast } = useToast();
   const dialogs = useDialogMute();
   const removed = useRemovedToast(base);
-  const [asking, setAsking] = useState<{ ids: string[]; weight: DiskWeight; filesOnly: boolean } | null>(null);
+  const [asking, setAsking] = useState<{ ids: string[]; weight: DiskWeight; preset?: Erase } | null>(null);
   const weighing = useRef(false);
 
   const fail = useCallback(
@@ -532,11 +569,11 @@ export function useRemoval({
   );
 
   const removeNow = useCallback(
-    async (ids: string[], withFiles: boolean) => {
+    async (ids: string[], erase: Erase) => {
       // Counted before the request, while the rows are still drawn.
       const unseen = drawn ? ids.filter((id) => !drawn.has(id)).length : 0;
       try {
-        removed(await deleteTasks(ids, withFiles, base), unseen);
+        removed(await deleteTasks(ids, erase, base), unseen);
         onDone();
       } catch (e) {
         fail(e);
@@ -563,18 +600,18 @@ export function useRemoval({
   );
 
   const remove = useCallback(
-    async (ids: string[], withFiles = false) => {
+    async (ids: string[], preset?: 'files') => {
       if (ids.length === 0) return;
       // Another instance lets nobody but its owner erase files, so there is
       // nothing to choose there.
-      if (dialogs.isMuted('remove') || (base !== '/api' && !withFiles)) {
-        await removeNow(ids, withFiles);
+      if (dialogs.isMuted('remove') || (base !== '/api' && !preset)) {
+        await removeNow(ids, preset ?? 'nothing');
         return;
       }
       const weight = await weigh(ids);
       if (!weight) return;
-      if (weight.files === 0) await removeNow(ids, false);
-      else setAsking({ ids, weight, filesOnly: withFiles });
+      if (weight.files === 0) await removeNow(ids, 'nothing');
+      else setAsking({ ids, weight, preset });
     },
     [base, dialogs, removeNow, weigh],
   );
@@ -589,7 +626,7 @@ export function useRemoval({
       // The selection sits behind a window or a menu then, out of reach.
       if (windowIsOpen() || menuIsOpen()) return;
       e.preventDefault();
-      void remove([...selected], e.shiftKey);
+      void remove([...selected], e.shiftKey ? 'files' : undefined);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -607,7 +644,7 @@ export function useRemoval({
       title={t('remove.title')}
       count={asking.ids.length}
       weight={asking.weight}
-      filesOnly={asking.filesOnly}
+      preset={asking.preset}
       mute="remove"
       reach={
         drawn && {
@@ -616,9 +653,9 @@ export function useRemoval({
         }
       }
       onCancel={() => setAsking(null)}
-      onConfirm={(withFiles) => {
+      onConfirm={(erase) => {
         setAsking(null);
-        void removeNow(asking.ids, withFiles);
+        void removeNow(asking.ids, erase);
       }}
     />
   );
@@ -763,10 +800,10 @@ export function useCleanup() {
 
   // Declared before preview(), which calls it when the dialog is muted.
   const run = useCallback(
-    async (cls: CleanupClass, digest: string, withFiles: boolean): Promise<void> => {
+    async (cls: CleanupClass, digest: string, erase: Erase): Promise<void> => {
       setConfirm(null);
       try {
-        removed(await runCleanup(cls, digest, withFiles));
+        removed(await runCleanup(cls, digest, erase));
       } catch (e) {
         // The class took on or lost links since the preview, so what was
         // confirmed is not what would go. Nothing was removed.
@@ -792,11 +829,11 @@ export function useCleanup() {
         const digest = r.digest ?? '';
         // Muted, it runs without files, the conservative answer.
         if (dialogs.isMuted('cleanup')) {
-          void run(cls, digest, false);
+          void run(cls, digest, 'nothing');
           return;
         }
         const weight = await diskWeight(r.ids);
-        if (cls === 'finished' && weight.files === 0) void run(cls, digest, false);
+        if (cls === 'finished' && weight.files === 0) void run(cls, digest, 'nothing');
         else setConfirm({ cls, count: r.count, digest, weight });
       } catch (e) {
         toast(t('cleanup.failed', { error: message(e) }), 'fail');
@@ -813,7 +850,7 @@ export function useCleanup() {
       weight={confirm.weight}
       mute="cleanup"
       onCancel={() => setConfirm(null)}
-      onConfirm={(withFiles) => void run(confirm.cls, confirm.digest, withFiles)}
+      onConfirm={(erase) => void run(confirm.cls, confirm.digest, erase)}
     />
   );
 
@@ -1264,7 +1301,7 @@ function removeWithFilesItem(ids: string[], removal: Removal, t: (key: Translati
     label: t('task.removeWithFiles'),
     shortcut: formatShortcut('shift+delete', t),
     icon: <IconTrashFiles />,
-    onSelect: () => void removal.remove(ids, true),
+    onSelect: () => void removal.remove(ids, 'files'),
   };
 }
 

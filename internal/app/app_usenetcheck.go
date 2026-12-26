@@ -712,7 +712,7 @@ func (a *App) failUsenetJob(c *usenetCheck, j usenet.Job, reason string) {
 		a.mu.Lock()
 		delete(st.checks, c.remote)
 		a.mu.Unlock()
-		a.RemoveTasks(ids, true)
+		a.RemoveTasks(ids, EraseFiles)
 		a.releaseUsenetFiles(j.TaskIDs)
 		return
 	}

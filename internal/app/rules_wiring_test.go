@@ -721,7 +721,7 @@ func TestRemovedTaskStopsBlockingItsOwnLink(t *testing.T) {
 	if len(created) != 1 {
 		t.Fatalf("staged %d tasks", len(created))
 	}
-	a.Remove(created[0].ID, false)
+	a.Remove(created[0].ID, EraseNothing)
 
 	again := a.AddLinks([]string{link}, "")
 	if len(again) != 1 {

@@ -47,7 +47,7 @@ vi.mock('../lib/api', async (importOriginal) => ({
   })),
   restartTasks: vi.fn(async () => new Response('{}')),
   deleteTasks: vi.fn(async () => ({ count: 2, undo: 'u1', undoMs: 10000 })),
-  diskWeight: vi.fn(async () => ({ files: 0, bytes: 0 })),
+  diskWeight: vi.fn(async () => ({ files: 0, bytes: 0, archives: 0, archiveBytes: 0 })),
 }));
 vi.mock('../lib/useTasks', () => ({ useTasks: vi.fn(() => ({})) }));
 vi.mock('../lib/phoneLayout', () => ({
@@ -258,11 +258,11 @@ describe('what needs the person', () => {
     const labels = [...end.querySelectorAll('button')].map((b) => b.getAttribute('aria-label') || b.textContent);
     expect(labels.indexOf('Remove')).toBe(labels.indexOf('More') + 1);
     await act(async () => button('Remove', windowRows()[0])!.click());
-    expect(deleteTasks).toHaveBeenCalledWith(['c', 'd'], false, '/api');
+    expect(deleteTasks).toHaveBeenCalledWith(['c', 'd'], 'nothing', '/api');
   });
 
   it('asks about a failed package whose files are still on disk before it removes it', async () => {
-    vi.mocked(diskWeight).mockResolvedValueOnce({ files: 2, bytes: 1024 ** 3 });
+    vi.mocked(diskWeight).mockResolvedValueOnce({ files: 2, bytes: 1024 ** 3, archives: 0, archiveBytes: 0 });
     vi.mocked(useTasks).mockReturnValue({
       c: task({ id: 'c', status: 'error', gaveUp: true, package: 'Films' }),
       d: task({ id: 'd', status: 'error', gaveUp: true, package: 'Films' }),
@@ -271,9 +271,10 @@ describe('what needs the person', () => {
     await act(async () => button('Show', tiles()[0])!.click());
     await act(async () => button('Remove', windowRows()[0])!.click());
     expect(deleteTasks).not.toHaveBeenCalled();
-    expect(document.body.textContent).toContain('2 file(s) are still on disk (1 GB).');
-    await act(async () => button('Only from the list', document.body)!.click());
-    expect(deleteTasks).toHaveBeenCalledWith(['c', 'd'], false, '/api');
+    expect(document.body.textContent).toContain('Everything stays on disk: 2 file(s) (1 GB).');
+    const asked = [...document.querySelectorAll('[role="dialog"]')].pop()!;
+    await act(async () => button('Remove', asked)!.click());
+    expect(deleteTasks).toHaveBeenCalledWith(['c', 'd'], 'nothing', '/api');
   });
 
   it('offers no Remove on a need that is no download', async () => {

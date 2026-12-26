@@ -156,11 +156,11 @@ func (a *App) editAll(ids []string, edit func(*core.Task)) []string {
 	return touched
 }
 
-// RemoveTasks removes a selection in one call, deleting downloaded files only
-// when deleteFiles is set. A yt-dlp link that loses its last shown row loses
+// RemoveTasks removes a selection in one call, with what erase says of its
+// files. A yt-dlp link that loses its last shown row loses
 // its set-aside rows too (see strandedBy); they are not in the answer, which
 // counts the rows somebody could see.
-func (a *App) RemoveTasks(ids []string, deleteFiles bool) []string {
+func (a *App) RemoveTasks(ids []string, erase Erase) []string {
 	aside := a.strandedBy(ids)
 	removed := make([]string, 0, len(ids))
 	wake := false
@@ -173,14 +173,14 @@ func (a *App) RemoveTasks(ids []string, deleteFiles bool) []string {
 		}
 		// removeTask also unfiles the mirror set, clears backend state and frees
 		// a dispatch slot.
-		if a.removeTask(id, deleteFiles) {
+		if a.removeTask(id, erase) {
 			wake = true
 		}
 		removed = append(removed, id)
 	}
 	// No countdown counts a set-aside row, so these need no wake.
 	for _, id := range aside {
-		a.removeTask(id, false)
+		a.removeTask(id, EraseNothing)
 	}
 	if wake {
 		a.wakeAutoConfirm()
@@ -239,7 +239,7 @@ var ErrCleanupChanged = errors.New("the links in this class changed since the pr
 // what the confirmed preview showed (digest), and returns what it removed with
 // the undo token of RemoveTasksUndoable. A download that finished in between
 // was never shown and is not taken along.
-func (a *App) Cleanup(class CleanupClass, deleteFiles bool, digest string) (removed []string, token string, err error) {
+func (a *App) Cleanup(class CleanupClass, erase Erase, digest string) (removed []string, token string, err error) {
 	ids, err := a.CleanupPreview(class)
 	if err != nil {
 		return nil, "", err
@@ -247,7 +247,7 @@ func (a *App) Cleanup(class CleanupClass, deleteFiles bool, digest string) (remo
 	if CleanupDigest(ids) != digest {
 		return nil, "", ErrCleanupChanged
 	}
-	removed, token = a.RemoveTasksUndoable(ids, deleteFiles)
+	removed, token = a.RemoveTasksUndoable(ids, erase)
 	return removed, token, nil
 }
 

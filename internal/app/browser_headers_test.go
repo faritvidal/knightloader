@@ -424,7 +424,7 @@ func TestBrowserHeadersGoWhenTheDownloadIsDone(t *testing.T) {
 	if a.browserHeadersFor("finishes", "https://files.example/a.zip") != nil {
 		t.Error("the cookie outlives the finished download")
 	}
-	a.Remove("removed", false)
+	a.Remove("removed", EraseNothing)
 	if a.browserHeadersFor("removed", "https://files.example/a.zip") != nil {
 		t.Error("the cookie outlives the removed task")
 	}
