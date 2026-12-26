@@ -1126,16 +1126,13 @@ function Lifecycle({ shuttingDown, onShutdown }: { shuttingDown: boolean; onShut
     );
   }
 
+  // By deployment from translated keys, since the server sends its note in English.
+  const note = t(data.deployment === 'desktop' ? 'settings.system.lifecycleNoteDesktop' : 'settings.system.lifecycleNoteContainer');
+
   return (
     <>
-      {/* The note comes from translated keys by deployment, since the server
-          sends it in English; an unavailable reason wins. */}
       <SectionTitle
-        hint={
-          !data.canQuit || !data.canRestart
-            ? t('settings.system.unavailable')
-            : t(data.deployment === 'desktop' ? 'settings.system.lifecycleNoteDesktop' : 'settings.system.lifecycleNoteContainer')
-        }
+        hint={!data.canQuit || !data.canRestart ? t('settings.system.unavailable') : note}
       >
         {t('settings.system.lifecycleTitle')}
       </SectionTitle>
@@ -1185,7 +1182,7 @@ function Lifecycle({ shuttingDown, onShutdown }: { shuttingDown: boolean; onShut
             </>
           }
         >
-          <p className="text-base text-stone-text">{t('settings.system.quitConfirmBody', { note: data.note })}</p>
+          <p className="text-base text-stone-text">{t('settings.system.quitConfirmBody', { note })}</p>
         </Modal>
       )}
     </>

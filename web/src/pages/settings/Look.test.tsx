@@ -295,3 +295,18 @@ it('sets the labels of the buttons, the sidebar and the tabs, and leaves the bot
   const rows = [...card.querySelectorAll('[role="tablist"], [role="group"]')].map((s) => s.getAttribute('aria-label'));
   expect(rows).toEqual(['Buttons', 'Sidebar', 'Tabs']);
 });
+
+it('says in the app\'s language what a restart does, not in the words of the server', async () => {
+  const deployment = { deployment: 'container', canQuit: true, canRestart: true, note: 'the server\'s own words' };
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string) => (url === '/api/system/deployment' ? Response.json(deployment) : new Response('', { status: 500 }))),
+  );
+  renderLook({}, 'general');
+  const restart = () => [...host.querySelectorAll('button')].find((b) => b.textContent === 'Restart');
+  await vi.waitFor(() => expect(restart()).toBeDefined());
+  act(() => restart()!.click());
+  const asked = document.querySelector('[role="dialog"]')!.textContent;
+  expect(asked).toContain('This is a container build.');
+  expect(asked).not.toContain('the server\'s own words');
+});
