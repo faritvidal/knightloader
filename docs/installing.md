@@ -382,9 +382,9 @@ flatpak override --user --filesystem=/srv/downloads io.github.junkerderprovinz.k
 
 The Flatpak never replaces itself, so its switch on the Version card is
 **Check for updates automatically**, which only looks. `flatpak update` brings
-the new version, or you install the newer file by hand. It is built from the same sources as the
-other downloads but without the DLC service key, so it cannot open a `.dlc`
-file. It keeps the computer awake through the desktop's Inhibit portal,
+the new version, or you install the newer file by hand. It is built from the same
+sources as the other downloads and opens `.dlc` files as they do.
+It keeps the computer awake through the desktop's Inhibit portal,
 but cannot put it to sleep once the queue is done, so the Idle card does not
 offer that there. On Wayland the clipboard watch sees a copied link once the
 window is in front, since the runtime has no `wl-paste`.
