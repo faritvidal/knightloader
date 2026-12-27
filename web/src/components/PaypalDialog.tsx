@@ -1,6 +1,6 @@
 import { useState } from 'react';
 
-import { Button, FieldGroup, Modal, TextInput } from './ui';
+import { Button, Modal, TextInput } from './ui';
 import { PayPalLogo } from './donateMarks';
 import { Tabs } from './Tabs';
 import { IconClose } from '../lib/icons';
@@ -9,6 +9,7 @@ import { parseAmount, type GiveFrequency } from '../lib/paypal';
 import { usePaypalButtons } from '../lib/usePaypalButtons';
 import { useShake } from '../lib/useShake';
 import { useT } from '../lib/i18n';
+import { SettingRow } from '../pages/settings/controls';
 
 const DEFAULT_AMOUNT = '25';
 
@@ -91,7 +92,7 @@ export function PaypalDialog({ onClose }: { onClose: () => void }) {
         />
       }
     >
-      <FieldGroup label={frequencyLabel}>
+      <SettingRow label={frequencyLabel}>
         <Tabs
           variant="well"
           size="sm"
@@ -107,12 +108,10 @@ export function PaypalDialog({ onClose }: { onClose: () => void }) {
             { id: 'year', label: t('settings.about.paypalYearly') },
           ]}
         />
-      </FieldGroup>
+      </SettingRow>
 
-      <FieldGroup label={amountLabel}>
-        {/* The presets keep the window's width, and the free amount stands at
-            the end of the row under them. */}
-        <div className="flex flex-col items-end gap-2">
+      <div className="flex flex-col gap-2">
+        <SettingRow label={amountLabel}>
           <Tabs
             variant="well"
             size="sm"
@@ -124,22 +123,22 @@ export function PaypalDialog({ onClose }: { onClose: () => void }) {
             }}
             items={PAYPAL_AMOUNTS.map((a) => ({ id: a, label: `${a} €` }))}
           />
-          <div ref={field} className="w-36">
-            <TextInput
-              inputMode="decimal"
-              value={typed}
-              placeholder={t('settings.about.paypalOtherAmount')}
-              aria-label={t('settings.about.paypalOtherAmount')}
-              aria-invalid={typed !== '' && !typedAmount}
-              onChange={(e) => type(e.target.value)}
-              onBlur={leave}
-              // The height pinned, or the border would add to a field that
-              // otherwise measures --btn-h like every other.
-              className={`h-[var(--btn-h)] border ${typedAmount ? 'border-accent' : 'border-transparent'}`}
-            />
-          </div>
+        </SettingRow>
+        <div ref={field} className="w-36 self-end">
+          <TextInput
+            inputMode="decimal"
+            value={typed}
+            placeholder={t('settings.about.paypalOtherAmount')}
+            aria-label={t('settings.about.paypalOtherAmount')}
+            aria-invalid={typed !== '' && !typedAmount}
+            onChange={(e) => type(e.target.value)}
+            onBlur={leave}
+            // The height pinned, or the border would add to a field that
+            // otherwise measures --btn-h like every other.
+            className={`h-[var(--btn-h)] border ${typedAmount ? 'border-accent' : 'border-transparent'}`}
+          />
         </div>
-      </FieldGroup>
+      </div>
 
       {/* PayPal's frames are drawn light, and inside a dark color-scheme the
           browser paints them an opaque white strip, so their box declares the

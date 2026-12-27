@@ -27,7 +27,7 @@ import { Glyph } from './glyphs';
 import { Check, boxForInk } from './IconBadge';
 import { Arrive, NoArrival } from './Moving';
 import { Text } from './Text';
-import { SEGMENT_PAD, WELL_GAP, WELL_PAD, segmentFlex, wellForm, type WellForm } from './wellForm';
+import { UNMEASURED, WELL_GAP, WELL_PAD, segmentFlex, wellForm } from './wellForm';
 
 /**
  * The GlimStone controls, as React Native.
@@ -208,10 +208,10 @@ export function WellSelector<T extends string>({
   const [widths, setWidths] = useState<Record<string, number>>({});
   const labelWidths = options.map((o) => widths[o.label]);
   const glyphed = options.every((o) => o.glyph);
-  const { fit: form, width }: WellForm =
+  const { fit: form, pad, width } =
     room > 0 && labelWidths.every((w) => w !== undefined)
       ? wellForm(room, labelWidths as number[], glyphed ? SEGMENT_GLYPH + SEGMENT_GAP : null)
-      : { fit: 'even' };
+      : UNMEASURED;
   const chosen = options.find((o) => o.value === value);
   return (
     <View style={styles.wellRoom} onLayout={(e) => setRoom(e.nativeEvent.layout.width)}>
@@ -270,6 +270,7 @@ export function WellSelector<T extends string>({
                 style={[
                   styles.segment,
                   segmentFlex(form),
+                { paddingHorizontal: pad },
                   corners.pill,
                   on && { backgroundColor: fill, boxShadow: accentLight(light, fill) },
                 ]}
@@ -665,7 +666,7 @@ const styles = StyleSheet.create({
   // Laid out by their names (segmentFlex), the segments start from them and
   // share out what is left, so a long name keeps its words while the short
   // ones give up room.
-  segment: { minWidth: 0, paddingVertical: 7, paddingHorizontal: SEGMENT_PAD, alignItems: 'center' },
+  segment: { minWidth: 0, paddingVertical: 7, alignItems: 'center' },
   segmentName: { flexDirection: 'row', alignItems: 'center', gap: SEGMENT_GAP, maxWidth: '100%' },
   // Wide enough that no label wraps while it is measured.
   measure: { position: 'absolute', top: 0, left: 0, width: 4000, flexDirection: 'row', opacity: 0 },
