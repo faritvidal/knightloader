@@ -128,7 +128,10 @@ func TestAFailedUnpackingIsRememberedAfterARestart(t *testing.T) {
 func TestAStartingUnpackingForgetsHowTheLastOneEnded(t *testing.T) {
 	a, base := newRuleApp(t, func(s *settings.Settings, _ string) { s.Extract = false })
 	for id, name := range map[string]string{"1": "film.zip", "2": "film.z01", "3": "film.z02"} {
-		stageDone(t, a, id, name).Unpack = core.UnpackDone
+		task := stageDone(t, a, id, name)
+		a.mu.Lock()
+		task.Unpack = core.UnpackDone
+		a.mu.Unlock()
 	}
 
 	a.mu.Lock()

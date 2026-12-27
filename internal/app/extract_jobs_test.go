@@ -103,7 +103,10 @@ func TestStartExtractionSaysWhatItRefused(t *testing.T) {
 	a, _ := newRuleApp(t, func(s *settings.Settings, _ string) { s.Extract = false })
 	stageDone(t, a, "1", "film.mkv")
 	waiting := stageDone(t, a, "2", "set.part01.rar")
-	stageDone(t, a, "3", "set.part02.rar").Status = core.StatusRunning
+	loading := stageDone(t, a, "3", "set.part02.rar")
+	a.mu.Lock()
+	loading.Status = core.StatusRunning
+	a.mu.Unlock()
 
 	err := a.StartExtraction([]string{"1", "2"})
 	if err == nil {
