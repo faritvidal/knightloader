@@ -47,12 +47,21 @@ func networkAddress() string {
 // Instances page shows and opens: the first known domain, since that works
 // away from this network too, else its address on the network.
 func groupAddress(a *app.App) string {
+	if d := knownDomain(a); d != "" {
+		return d
+	}
+	return networkAddress()
+}
+
+// knownDomain is the first domain this instance was opened at that a group
+// can use, "" without one.
+func knownDomain(a *app.App) string {
 	for _, d := range a.Settings.Get().KnownDomains {
 		if d = relay.FitAddress(d); d != "" {
 			return d
 		}
 	}
-	return networkAddress()
+	return ""
 }
 
 // startDiscovery starts the multicast service the group announces this

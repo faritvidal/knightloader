@@ -381,6 +381,13 @@ func openFortress(a *app.App, secret []byte, own bool) (federation.GroupView, er
 	if own {
 		takeOverOldGroup(a, f.Pairing(), kept)
 	}
+	// The other apps in the fortress use this relay only where someone enters
+	// its address.
+	if url := servedRelay(a); url != "" {
+		self := fortressSelf(a)
+		self.ServedRelay = url
+		f.Pairing().SetSelf(self)
+	}
 	g := &fortressGroup{a: a, f: f, lan: l, secret: bytes.Clone(secret), admitted: make(chan struct{}), stop: make(chan struct{})}
 	if _, ok := joining.Load(a); !ok {
 		close(g.admitted)

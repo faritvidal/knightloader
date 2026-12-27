@@ -475,6 +475,7 @@ func openPhraseGroup(a *app.App, network *lan.Service) (*group.Group, error) {
 	cfg.Secret = secret
 	cfg.Identity = *identity
 	cfg.Self = groupSelf(a)
+	cfg.Self.ServedRelay = servedRelay(a)
 	cfg.Relay, cfg.RelayURL = mode, url
 	if fortressSecret(a) == nil {
 		cfg.Previous, _ = previousPhrase(a)
@@ -550,6 +551,17 @@ func groupSelf(a *app.App) group.Self {
 		Address:    groupAddress(a),
 		DirectURL:  networkAddress(),
 	}
+}
+
+// servedRelay is the address of the relay this instance serves its group, ""
+// while it serves none or knows no address that works from outside. A member
+// on this network calls it directly and needs no relay.
+func servedRelay(a *app.App) string {
+	d := knownDomain(a)
+	if d == "" || !a.Settings.Get().RelayServe {
+		return ""
+	}
+	return strings.TrimSuffix(d, "/") + relaySocketPath
 }
 
 // groupStore keeps what kit/group knows of the group sealed in the credential
