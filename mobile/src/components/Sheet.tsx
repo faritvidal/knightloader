@@ -15,7 +15,7 @@ import { Text } from './Text';
 /** How far the head has to be pulled down before the sheet lets go. */
 const PULL_TO_CLOSE = 90;
 
-/** A brand's logo as a white bitmap, and the colours of the tile it stands on. */
+/** A brand's logo as a white bitmap, and the colours of the band it stands on. */
 export interface SheetLogo {
   source: ImageSourcePropType;
   tile: string;
@@ -135,10 +135,10 @@ export function Sheet({
         >
           <FloatingPalette>
             <View {...pull.panHandlers}>
-              <View style={staged ? [styles.stage, { backgroundColor: c.surface2 }] : styles.pull}>
-                <View style={[styles.grip, { backgroundColor: c.toggleOff }]} />
+              <View style={staged ? [styles.stage, { backgroundColor: logo?.tile ?? c.surface2 }] : styles.pull}>
+                <View style={[styles.grip, { backgroundColor: logo?.ink ?? c.toggleOff }]} />
                 {logo ? (
-                  <View style={[styles.logo, { backgroundColor: logo.tile }]}>
+                  <View style={styles.logo}>
                     <Image source={logo.source} style={styles.logoMark} tintColor={logo.ink} resizeMode="contain" />
                   </View>
                 ) : art ? (
@@ -182,8 +182,8 @@ const styles = StyleSheet.create({
   sheet: { position: 'absolute', left: 8, right: 8, overflow: 'hidden' },
   pull: { paddingTop: 8 },
   stage: { alignItems: 'center', paddingTop: 8, paddingBottom: 16 },
-  logo: { width: 88, height: 88, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
-  logoMark: { width: 52, height: 52 },
+  logo: { height: 88, justifyContent: 'center' },
+  logoMark: { width: 64, height: 64 },
   grip: { width: 36, height: 4, borderRadius: 2, alignSelf: 'center', marginBottom: 12, opacity: 0.6 },
   shead: { gap: 6, paddingBottom: 12, paddingHorizontal: 20 },
   under: { paddingTop: 20 },

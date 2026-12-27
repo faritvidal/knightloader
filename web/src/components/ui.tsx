@@ -2171,6 +2171,7 @@ export function Modal({
   hint,
   art,
   logo,
+  titleInLogo = false,
   sub,
   aside,
   onClose,
@@ -2192,6 +2193,8 @@ export function Modal({
   art?: WindowKind;
   /** The logo of the service the window is about, in the picture's place. */
   logo?: Brand;
+  /** The logo spells the title out in the brand's own lettering, so the heading is for screen readers alone. */
+  titleInLogo?: boolean;
   /** The one line under the title that says what follows from the answer. */
   sub?: ReactNode;
   /** What stands at the start of the button row, such as an option of this one answer. */
@@ -2337,13 +2340,18 @@ export function Modal({
               </div>
             )}
             <div className="kl-window-lead">
-              <h2 className="kl-window-head">
+              <h2 className={`kl-window-head ${titleInLogo ? 'kl-window-head--in-logo' : ''}`}>
                 <span id={titleId}>{title}</span>
-                {hint && <InfoBubble tip={hint} />}
+                {hint && !titleInLogo && <InfoBubble tip={hint} />}
               </h2>
               {sub && (
                 <p className="kl-window-sub glim-num" aria-live="polite">
                   {sub}
+                  {hint && titleInLogo && (
+                    <span className="kl-window-sub-hint">
+                      <InfoBubble tip={hint} />
+                    </span>
+                  )}
                 </p>
               )}
             </div>

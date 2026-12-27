@@ -3,7 +3,7 @@ import type { Brand } from './BrandPicker';
 import { HosterIcon } from './HosterIcon';
 
 /**
- * WindowLogo is the logo of the service a window is about, large on a tile in
+ * WindowLogo is the logo of the service a window is about, large on a band in
  * that brand's colours, where another window has its picture.
  */
 export function WindowLogo({ brand: b }: { brand: Brand }) {

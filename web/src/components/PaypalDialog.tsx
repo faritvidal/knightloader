@@ -67,8 +67,15 @@ export function PaypalDialog({ onClose }: { onClose: () => void }) {
   const amountLabel = t('settings.about.paypalAmount');
   return (
     <Modal
-      logo={{ id: 'paypal', name: 'PayPal', mark: <PayPalLogo />, paint: { tile: '#ffffff', ink: '#002991' } }}
+      logo={{
+        id: 'paypal',
+        name: 'PayPal',
+        mark: <PayPalLogo />,
+        wordmark: true,
+        paint: { tile: '#ffffff', ink: '#002991' },
+      }}
       title="PayPal"
+      titleInLogo
       hint={t('settings.about.paypalIntro')}
       sub={t('settings.about.donateAppeal')}
       height="capped"
