@@ -32,11 +32,16 @@ export async function playTask(conn: ServerConnection, task: Task, title: string
   }
 }
 
+// What a copy asks the relay for at once. An answer from there is opened in
+// JavaScript in one go, and a slow phone takes no tap for the seconds that
+// a whole piece of a copy needs.
+const RELAY_PIECE = 1 << 20;
+
 /**
  * fileReader reads ranges of task id's file, straight from the instance where
- * it is on this phone's network and through the relay otherwise. With `again`
- * a local network that failed is tried again later. A player cannot wait out
- * that try, so for it the relay keeps the rest.
+ * it is on this phone's network and through the relay otherwise. With `again`,
+ * for a copy, a local network that failed is tried again later and the relay
+ * may send less than asked for. A player can take neither.
  */
 export async function fileReader(
   conn: ServerConnection,
@@ -45,7 +50,7 @@ export async function fileReader(
   base = '/api',
   again = false,
 ): Promise<RangeReader> {
-  const relayed: RangeReader = (from, length) => fetchRange(conn, id, file, from, length, base);
+  const relayed: RangeReader = (from, length) => fetchRange(conn, id, file, from, again ? Math.min(length, RELAY_PIECE) : length, base);
   const direct = await directReaders(conn, id, file, base).catch(() => []);
   return direct.reduceRight(
     (rest, way) => preferDirect({ direct: way, relayed: rest, busy: (e) => e instanceof StreamBusy, once: !again }),

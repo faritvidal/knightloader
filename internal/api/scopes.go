@@ -106,6 +106,7 @@ var routeScopes = map[string]apitoken.Scope{
 	"POST /api/connect/devices/{id}/refuse":         apitoken.ScopeAdmin,
 	"GET /api/connect":                              apitoken.ScopeAdmin,
 	"POST /api/connect/activate":                    apitoken.ScopeAdmin,
+	"POST /api/connect/dial":                        apitoken.ScopeAdmin,
 	"POST /api/connect/join":                        apitoken.ScopeAdmin,
 	"POST /api/connect/reveal":                      apitoken.ScopeAdmin,
 	"POST /api/connect/members/{id}/window":         apitoken.ScopeAdmin,

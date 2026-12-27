@@ -112,14 +112,17 @@ func (d *dialBacks) answer(ctx context.Context, to netip.AddrPort, token string)
 	_ = c.SetWriteDeadline(time.Time{})
 
 	var called atomic.Bool
-	mux := http.NewServeMux()
-	mux.HandleFunc(group.DirectPath, func(w http.ResponseWriter, r *http.Request) {
+	serve := func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != group.DirectPath {
+			http.NotFound(w, r)
+			return
+		}
 		called.Store(true)
 		d.calls.ServeHTTP(w, r)
-	})
+	}
 	ln := listenerOf(c)
 	srv := &http.Server{
-		Handler:           mux,
+		Handler:           http.HandlerFunc(serve),
 		ReadHeaderTimeout: dialBackIdle,
 		MaxHeaderBytes:    64 << 10,
 		ErrorLog:          log.New(io.Discard, "", 0),
