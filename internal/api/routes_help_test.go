@@ -4,6 +4,8 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+
+	"github.com/junkerderprovinz/parleyport/kit/signin"
 )
 
 // TestHelpListsEveryRegisteredRoute: generated from the registration table,
@@ -37,10 +39,9 @@ func TestHelpListsEveryRegisteredRoute(t *testing.T) {
 	}
 }
 
-// TestHelpExplainsNoHostedRelay: the absence of a pairing or hosted relay
-// feature reads as a decision on this route, not only on a settings page a
-// script never looks at.
-func TestHelpExplainsNoHostedRelay(t *testing.T) {
+// TestHelpNamesTheRoutesThatLetACallerIn: a script reading the index signs in
+// with the paths it names, so they are the ones the sign-in serves.
+func TestHelpNamesTheRoutesThatLetACallerIn(t *testing.T) {
 	t.Parallel()
 	srv, _ := testServer(t)
 	defer srv.Close()
@@ -49,7 +50,31 @@ func TestHelpExplainsNoHostedRelay(t *testing.T) {
 	if code := getJSON(t, srv.URL+"/api/help", &idx); code != http.StatusOK {
 		t.Fatalf("GET /api/help answered %d", code)
 	}
-	for _, want := range []string{"no hosted relay", "/api/remote-access", "/api/tokens"} {
+	for _, path := range []string{signin.APIPrefix + "login", signin.APIPrefix + "me/tokens"} {
+		if !strings.Contains(idx.About, "POST "+path) {
+			t.Errorf("About does not name POST %s: %s", path, idx.About)
+		}
+		resp, err := http.Post(srv.URL+path, "application/json", strings.NewReader("{}"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		if resp.StatusCode == http.StatusNotFound || resp.StatusCode == http.StatusMethodNotAllowed {
+			t.Errorf("POST %s answered %d", path, resp.StatusCode)
+		}
+	}
+}
+
+func TestHelpNamesTheWaysToReachTheInstanceFromOutside(t *testing.T) {
+	t.Parallel()
+	srv, _ := testServer(t)
+	defer srv.Close()
+
+	var idx HelpIndex
+	if code := getJSON(t, srv.URL+"/api/help", &idx); code != http.StatusOK {
+		t.Fatalf("GET /api/help answered %d", code)
+	}
+	for _, want := range []string{"connection phrase", "relay", "reverse proxy", "/api/remote-access"} {
 		if !strings.Contains(idx.RemoteAccess, want) {
 			t.Errorf("RemoteAccess does not mention %q: %s", want, idx.RemoteAccess)
 		}

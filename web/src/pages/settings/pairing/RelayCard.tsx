@@ -16,7 +16,7 @@ import { useToast } from '../../../lib/toast';
  * front. Only its domain mode keeps certificates, so this one needs no volume.
  */
 export const RELAY_RUN_COMMAND =
-  'docker run -d --name parleyport -p 8760:8760 --restart unless-stopped junkerderprovinz/parleyport:latest';
+  'docker run -d --name parleyport -p 8760:8760 -p 8760:8760/udp --restart unless-stopped junkerderprovinz/parleyport:latest';
 
 // A server can hold "off", and GlimStone offers no way without a relay, so it
 // reads as the project's.
