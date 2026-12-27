@@ -507,6 +507,7 @@ export const fi: Dict = {
   'task.saving': 'Tallennetaan {name}',
   'task.saved': '{name} on tallennettu tähän puhelimeen.',
   'task.saveFailed': 'Tallennus ei onnistunut: {reason}',
+  'task.saveKept': 'Jo saapunut osa säilyy puhelimessasi. Tallenna uudelleen, niin se jatkuu siitä.',
   'task.saveStop': 'Lopeta tallennus',
   'video.variant': 'Versio',
   'video.hint': 'Instanssisi tarkisti, mitä tämä video tarjoaa. Valitse, mitä ladataan, tai jätä valinnaksi Automaattinen, niin saat parhaan saatavilla olevan.',

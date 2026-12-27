@@ -509,6 +509,7 @@ export const es: Dict = {
   'task.saving': 'Guardando {name}',
   'task.saved': '{name} está guardado en este teléfono.',
   'task.saveFailed': 'No se pudo guardar: {reason}',
+  'task.saveKept': 'Lo que ha llegado se queda en tu teléfono. Guárdalo otra vez y seguirá desde ahí.',
   'task.saveStop': 'Detener el guardado',
   'video.variant': 'Variante',
   'video.hint': 'Tu instancia ha revisado lo que ofrece este vídeo. Elige qué descargar o déjalo en Automático para lo mejor que tenga.',

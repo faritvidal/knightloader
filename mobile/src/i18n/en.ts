@@ -676,6 +676,7 @@ export const en = {
   'task.saving': 'Saving {name}',
   'task.saved': '{name} is saved on this phone.',
   'task.saveFailed': 'Saving did not work: {reason}',
+  'task.saveKept': 'What has arrived stays on your phone. Save it again and it goes on from there.',
   'task.saveStop': 'Stop saving',
   'video.variant': 'Variant',
   'video.hint': 'Your instance checked what this video offers. Pick what to download, or leave it on Auto for the best it has.',

@@ -507,6 +507,7 @@ export const vi: Dict = {
   'task.saving': 'Đang lưu {name}',
   'task.saved': 'Đã lưu {name} vào điện thoại này.',
   'task.saveFailed': 'Không lưu được: {reason}',
+  'task.saveKept': 'Phần đã nhận vẫn còn trên điện thoại của bạn. Lưu lại lần nữa là sẽ tiếp tục từ đó.',
   'task.saveStop': 'Dừng lưu',
   'video.variant': 'Biến thể',
   'video.hint': 'Phiên bản của bạn đã xem video này có gì. Chọn thứ cần tải, hoặc để Tự động để lấy bản tốt nhất có sẵn.',

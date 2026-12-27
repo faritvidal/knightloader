@@ -503,6 +503,7 @@ export const he: Dict = {
   'task.saving': 'שומר את {name}',
   'task.saved': '{name} נשמר בטלפון הזה.',
   'task.saveFailed': 'השמירה לא הצליחה: {reason}',
+  'task.saveKept': 'מה שהגיע נשאר בטלפון שלך. אפשר לשמור שוב וההעתקה תמשיך משם.',
   'task.saveStop': 'עצירת השמירה',
   'video.variant': 'גרסה',
   'video.hint': 'המופע שלך בדק מה הסרטון הזה מציע. בחר מה להוריד, או השאר על אוטומטי כדי לקבל את הטוב ביותר שיש.',

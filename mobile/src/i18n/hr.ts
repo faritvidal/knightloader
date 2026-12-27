@@ -507,6 +507,7 @@ export const hr: Dict = {
   'task.saving': 'Spremanje: {name}',
   'task.saved': '{name} je spremljen na ovaj telefon.',
   'task.saveFailed': 'Spremanje nije uspjelo: {reason}',
+  'task.saveKept': 'Ono što je stiglo ostaje na tvom telefonu. Spremi ponovno i nastavit će se odande.',
   'task.saveStop': 'Zaustavi spremanje',
   'video.variant': 'Varijanta',
   'video.hint': 'Tvoja instanca provjerila je što ovaj video nudi. Odaberi što preuzeti ili ostavi Automatski za najbolje što ima.',

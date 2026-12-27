@@ -508,6 +508,7 @@ export const ro: Dict = {
   'task.saving': 'Se salvează {name}',
   'task.saved': '{name} este salvat pe acest telefon.',
   'task.saveFailed': 'Salvarea nu a reușit: {reason}',
+  'task.saveKept': 'Ce a ajuns rămâne pe telefonul tău. Salvează din nou și continuă de acolo.',
   'task.saveStop': 'Oprește salvarea',
   'video.variant': 'Variantă',
   'video.hint': 'Instanța ta a verificat ce oferă acest videoclip. Alege ce să descarci sau lasă pe Automat pentru ce are mai bun.',

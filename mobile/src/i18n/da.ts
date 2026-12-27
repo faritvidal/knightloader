@@ -508,6 +508,7 @@ export const da: Dict = {
   'task.saving': 'Gemmer {name}',
   'task.saved': '{name} er gemt på denne telefon.',
   'task.saveFailed': 'Det lykkedes ikke at gemme: {reason}',
+  'task.saveKept': 'Det, der er nået frem, bliver på din telefon. Gem det igen, så fortsætter det derfra.',
   'task.saveStop': 'Stop med at gemme',
   'video.variant': 'Variant',
   'video.hint': 'Din instans har tjekket, hvad videoen tilbyder. Vælg, hvad du vil hente, eller lad den stå på Automatisk for det bedste, den har.',

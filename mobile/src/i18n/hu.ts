@@ -507,6 +507,7 @@ export const hu: Dict = {
   'task.saving': '{name} mentése',
   'task.saved': 'A(z) {name} mentve erre a telefonra.',
   'task.saveFailed': 'A mentés nem sikerült: {reason}',
+  'task.saveKept': 'Ami megérkezett, a telefonodon marad. Mentsd el újra, és onnan folytatódik.',
   'task.saveStop': 'Mentés leállítása',
   'video.variant': 'Változat',
   'video.hint': 'A példányod megnézte, mit kínál ez a videó. Válaszd ki, mit töltsön le, vagy hagyd Automatikus állásban a legjobbért, ami van.',

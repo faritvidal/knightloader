@@ -508,6 +508,7 @@ export const pl: Dict = {
   'task.saving': 'Zapisywanie {name}',
   'task.saved': '{name} jest zapisany na tym telefonie.',
   'task.saveFailed': 'Nie udało się zapisać: {reason}',
+  'task.saveKept': 'To, co dotarło, zostaje w telefonie. Zapisz ponownie, a kopiowanie ruszy od tego miejsca.',
   'task.saveStop': 'Zatrzymaj zapisywanie',
   'video.variant': 'Wariant',
   'video.hint': 'Twoja instancja sprawdziła, co oferuje to wideo. Wybierz, co pobrać, albo zostaw Automatyczny, aby dostać najlepsze, co jest.',

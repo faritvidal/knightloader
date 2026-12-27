@@ -508,6 +508,7 @@ export const sv: Dict = {
   'task.saving': 'Sparar {name}',
   'task.saved': '{name} är sparad på den här telefonen.',
   'task.saveFailed': 'Det gick inte att spara: {reason}',
+  'task.saveKept': 'Det som har kommit fram finns kvar på din telefon. Spara igen så fortsätter det därifrån.',
   'task.saveStop': 'Sluta spara',
   'video.variant': 'Variant',
   'video.hint': 'Din instans har kollat vad videon erbjuder. Välj vad du vill ladda ner, eller låt den stå på Automatiskt för det bästa som finns.',

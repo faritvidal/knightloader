@@ -7,8 +7,11 @@ import type { Task, TorrentFileView } from './types';
 /** The most one call to the range route sends, over the relay as on the local network. */
 export const SAVE_PIECE = 4 << 20;
 
-/** Where the copy goes: a file opened for writing, which removes itself when
- *  the copy does not finish. */
+// How long a copy waits before it asks again for a piece that did not come.
+// Together they outlast a phone moving from one network to another.
+const PAUSES_MS = [1000, 3000, 10_000, 30_000];
+
+/** Where the copy goes: a file opened for writing at its end. */
 export interface SaveTarget {
   write(bytes: Uint8Array): Promise<void>;
   close(): void;
@@ -71,28 +74,66 @@ export const saveName = (task: Task): string => task.name.split('/').filter(Bool
 /** The type the file is saved as, without its parameters. */
 export const saveType = (type: string): string => type.split(';')[0].trim() || 'application/octet-stream';
 
+// The instance answered and refused, which asking again does not change.
+const refused = (e: unknown): boolean => {
+  const status = (e as { status?: unknown } | null)?.status;
+  return typeof status === 'number' && status < 500;
+};
+
+/** pause waits ms, or until signal is aborted. */
+const pause = (ms: number, signal: AbortSignal): Promise<void> =>
+  new Promise((resolve) => {
+    if (signal.aborted) return resolve();
+    const done = () => {
+      clearTimeout(timer);
+      signal.removeEventListener('abort', done);
+      resolve();
+    };
+    const timer = setTimeout(done, ms);
+    signal.addEventListener('abort', done);
+  });
+
+/** patiently calls read until it answers, with a pause after each failure. */
+async function patiently<T>(read: () => Promise<T>, pauses: number[], signal: AbortSignal): Promise<T> {
+  for (const ms of pauses) {
+    try {
+      return await read();
+    } catch (e) {
+      if (refused(e)) throw e;
+    }
+    await pause(ms, signal);
+    if (signal.aborted) throw new SaveStopped();
+  }
+  return read();
+}
+
 /**
- * copyFile writes size bytes from read into target, the next piece already on
- * its way while one is written, so only two pieces are ever held. A copy that
- * fails or is stopped removes what it wrote.
+ * copyFile writes a file of size bytes from read into target, from start on,
+ * the next piece already on its way while one is written, so only two pieces
+ * are ever held. A copy that is stopped removes the file. One that fails
+ * leaves what arrived, for a later copy to start after.
  */
 export async function copyFile(o: {
   size: number;
+  start?: number;
   read: (from: number, length: number) => Promise<Uint8Array>;
   target: SaveTarget;
   signal: AbortSignal;
   onProgress: (done: number) => void;
   piece?: number;
+  pauses?: number[];
 }): Promise<void> {
   const piece = o.piece ?? SAVE_PIECE;
   const ask = (from: number) => {
-    const p = o.read(from, Math.min(piece, o.size - from));
+    const read = () => o.read(from, Math.min(piece, o.size - from));
+    const p = patiently(read, o.pauses ?? PAUSES_MS, o.signal);
     // A piece asked for ahead can fail after the copy stopped for another reason.
     p.catch(() => {});
     return p;
   };
-  let done = 0;
-  let next = o.size > 0 ? ask(0) : null;
+  let done = o.start ?? 0;
+  if (done > 0) o.onProgress(done);
+  let next = done < o.size ? ask(done) : null;
   try {
     while (next) {
       if (o.signal.aborted) throw new SaveStopped();
@@ -106,21 +147,21 @@ export async function copyFile(o: {
     }
   } catch (e) {
     o.target.close();
-    o.target.remove();
+    if (e instanceof SaveStopped) o.target.remove();
     throw e;
   }
   o.target.close();
 }
 
 /**
- * copyAll copies each item in turn into the target `open` makes for it, and
- * says how far it has got over all of them. A copy that fails or is stopped
- * removes the file it was writing and leaves the ones before it to the caller.
+ * copyAll copies each item in turn into the target `open` makes for it, after
+ * the `start` bytes an earlier copy left there, and says how far it has got
+ * over all of them.
  */
 export async function copyAll(o: {
   items: SaveItem[];
   read: (item: SaveItem, from: number, length: number) => Promise<Uint8Array>;
-  open: (item: SaveItem) => SaveTarget;
+  open: (item: SaveItem) => { target: SaveTarget; start: number };
   signal: AbortSignal;
   onProgress: (done: number, total: number) => void;
   piece?: number;
@@ -131,8 +172,8 @@ export async function copyAll(o: {
     if (o.signal.aborted) throw new SaveStopped();
     await copyFile({
       size: item.size,
+      ...o.open(item),
       read: (from, length) => o.read(item, from, length),
-      target: o.open(item),
       signal: o.signal,
       onProgress: (done) => o.onProgress(before + done, total),
       piece: o.piece,
@@ -140,4 +181,65 @@ export async function copyAll(o: {
     before += item.size;
     o.onProgress(before, total);
   }
+}
+
+/** A save that failed on the way: the folders and files it had made, each by
+ *  its path under the picked folder, which is ''. */
+export interface Unfinished {
+  key: string;
+  folders: Record<string, string>;
+  files: Record<string, string>;
+}
+
+// A save nobody goes on with stays in the list, so it holds only so many.
+const UNFINISHED_KEPT = 20;
+
+/** unfinishedKey tells one save from another, by the instance and task it
+ *  copies from and by which files of what length it copies. */
+export const unfinishedKey = (instance: string, base: string, task: string, items: SaveItem[]): string =>
+  JSON.stringify([instance, base, task, items.length, items[0]?.file, items.reduce((n, i) => n + i.size, 0)]);
+
+/** keepUnfinished puts u at the head of list, in place of an older state of the same save. */
+export const keepUnfinished = (list: Unfinished[], u: Unfinished): Unfinished[] =>
+  [u, ...list.filter((x) => x.key !== u.key)].slice(0, UNFINISHED_KEPT);
+
+type Read = (from: number, length: number) => Promise<Uint8Array>;
+
+// How long a copy leaves the local network alone after it failed there. Each
+// try on a network the instance is not on costs a timeout, so a further
+// failure doubles the rest.
+const DIRECT_REST_MS = 60_000;
+const DIRECT_REST_MAX_MS = 10 * 60_000;
+
+/**
+ * preferDirect reads over the local network, and through the relay what does
+ * not come that way. After a failure the relay carries everything for a while,
+ * or for good with `once`. A direct read that is only `busy` is asked again
+ * for the next piece.
+ */
+export function preferDirect(o: {
+  direct: Read;
+  relayed: Read;
+  busy?: (e: unknown) => boolean;
+  once?: boolean;
+  now?: () => number;
+}): Read {
+  const now = o.now ?? Date.now;
+  let rest = DIRECT_REST_MS;
+  let until = 0;
+  return async (from, length) => {
+    if (now() >= until) {
+      try {
+        const bytes = await o.direct(from, length);
+        rest = DIRECT_REST_MS;
+        return bytes;
+      } catch (e) {
+        if (!o.busy?.(e)) {
+          until = o.once ? Infinity : now() + rest;
+          rest = Math.min(rest * 2, DIRECT_REST_MAX_MS);
+        }
+      }
+    }
+    return o.relayed(from, length);
+  };
 }

@@ -506,6 +506,7 @@ export const sk: Dict = {
   'task.saving': 'Ukladá sa {name}',
   'task.saved': '{name} je uložený v tomto telefóne.',
   'task.saveFailed': 'Uloženie sa nepodarilo: {reason}',
+  'task.saveKept': 'Čo už dorazilo, zostane v telefóne. Ulož to znova a bude sa pokračovať odtiaľ.',
   'task.saveStop': 'Zastaviť ukladanie',
   'video.variant': 'Variant',
   'video.hint': 'Tvoja inštancia zistila, čo toto video ponúka. Vyber, čo stiahnuť, alebo nechaj Automaticky pre to najlepšie, čo má.',

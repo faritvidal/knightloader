@@ -509,6 +509,7 @@ export const no: Dict = {
   'task.saving': 'Lagrer {name}',
   'task.saved': '{name} er lagret på denne telefonen.',
   'task.saveFailed': 'Lagringen mislyktes: {reason}',
+  'task.saveKept': 'Det som har kommet, blir liggende på telefonen din. Lagre på nytt, så fortsetter det derfra.',
   'task.saveStop': 'Stopp lagringen',
   'video.variant': 'Variant',
   'video.hint': 'Instansen din har sjekket hva denne videoen tilbyr. Velg hva du vil laste ned, eller la den stå på Automatisk for det beste den har.',

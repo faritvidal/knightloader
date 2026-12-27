@@ -677,6 +677,7 @@ export const de: Dict = {
   'task.saving': '{name} wird gespeichert',
   'task.saved': '{name} ist auf diesem Handy gespeichert.',
   'task.saveFailed': 'Das Speichern hat nicht geklappt: {reason}',
+  'task.saveKept': 'Was schon da ist, bleibt auf deinem Handy. Speichere es noch einmal, dann geht es dort weiter.',
   'task.saveStop': 'Speichern abbrechen',
   'video.variant': 'Variante',
   'video.hint': 'Deine Instanz hat nachgesehen, was dieses Video bietet. Wähl, was du laden willst, oder lass es auf Auto für das Beste, was es gibt.',

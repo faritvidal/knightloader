@@ -508,6 +508,7 @@ export const pt: Dict = {
   'task.saving': 'A guardar {name}',
   'task.saved': '{name} está guardado neste telemóvel.',
   'task.saveFailed': 'Não foi possível guardar: {reason}',
+  'task.saveKept': 'O que já chegou fica no teu telemóvel. Guarda outra vez e continua a partir daí.',
   'task.saveStop': 'Parar de guardar',
   'video.variant': 'Variante',
   'video.hint': 'A tua instância verificou o que este vídeo oferece. Escolhe o que transferir ou deixa em Automático para o melhor disponível.',

@@ -2,6 +2,7 @@ import { Linking, Platform } from 'react-native';
 import * as IntentLauncher from 'expo-intent-launcher';
 import { fetchPlayable, fetchRange } from './client';
 import { mediaKind } from './media';
+import { preferDirect } from './saveCopy';
 import type { ServerConnection, Task } from './types';
 import { StreamBusy, directReader, type RangeReader } from '../play/direct';
 import { openLoopback } from '../play/loopback';
@@ -32,24 +33,22 @@ export async function playTask(conn: ServerConnection, task: Task, title: string
 }
 
 /**
- * fileReader reads ranges of task id's file. On the instance's own network the
- * file comes as a stream, straight from it. A piece the instance is too busy to
- * stream goes through the relay, and any other failure reads the rest through
- * the relay.
+ * fileReader reads ranges of task id's file, straight from the instance where
+ * it is on this phone's network and through the relay otherwise. With `again`
+ * a local network that failed is tried again later. A player cannot wait out
+ * that try, so for it the relay keeps the rest.
  */
-export async function fileReader(conn: ServerConnection, id: string, file: string, base = '/api'): Promise<RangeReader> {
+export async function fileReader(
+  conn: ServerConnection,
+  id: string,
+  file: string,
+  base = '/api',
+  again = false,
+): Promise<RangeReader> {
   const relayed: RangeReader = (from, length) => fetchRange(conn, id, file, from, length, base);
-  let direct = await directReader(conn, id, file, base).catch(() => null);
-  return async (from, length) => {
-    if (direct) {
-      try {
-        return await direct(from, length);
-      } catch (e) {
-        if (!(e instanceof StreamBusy)) direct = null;
-      }
-    }
-    return relayed(from, length);
-  };
+  const direct = await directReader(conn, id, file, base).catch(() => null);
+  if (!direct) return relayed;
+  return preferDirect({ direct, relayed, busy: (e) => e instanceof StreamBusy, once: !again });
 }
 
 /**

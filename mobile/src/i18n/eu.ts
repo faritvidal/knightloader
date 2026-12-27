@@ -510,6 +510,7 @@ export const eu: Dict = {
   'task.saving': '{name} gordetzen',
   'task.saved': '{name} telefono honetan gorde da.',
   'task.saveFailed': 'Ezin izan da gorde: {reason}',
+  'task.saveKept': 'Iritsi dena telefonoan geratzen da. Gorde berriro eta hortik jarraituko du.',
   'task.saveStop': 'Gelditu gordetzea',
   'video.variant': 'Aldaera',
   'video.hint': 'Zure instantziak begiratu du bideo honek zer eskaintzen duen. Aukeratu zer deskargatu, edo utzi Automatikoa aukeran duen onena lortzeko.',
