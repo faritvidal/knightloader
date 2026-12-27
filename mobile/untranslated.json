@@ -138,7 +138,8 @@
       "instance.kindServer",
       "settings.nav.downloads",
       "settings.nav.browsertools",
-      "settings.nav.help"
+      "settings.nav.help",
+      "downloads.startAsk.offline"
     ],
     "el": [
       "addDownload.placeholder",
@@ -435,7 +436,8 @@
       "settings.picker.hex",
       "instance.routeYggdrasil",
       "instance.kindServer",
-      "settings.nav.help"
+      "settings.nav.help",
+      "downloads.startAsk.offline"
     ],
     "is": [
       "addDownload.placeholder",
@@ -494,7 +496,8 @@
       "instance.routeYggdrasil",
       "instance.kindContainer",
       "instance.kindServer",
-      "settings.nav.help"
+      "settings.nav.help",
+      "downloads.startAsk.offline"
     ],
     "ja": [
       "addDownload.placeholder",
@@ -647,7 +650,8 @@
       "instance.kindServer",
       "settings.nav.downloads",
       "settings.nav.browsertools",
-      "settings.nav.help"
+      "settings.nav.help",
+      "downloads.startAsk.offline"
     ],
     "no": [
       "downloads.start",
@@ -688,7 +692,8 @@
       "instance.routeYggdrasil",
       "instance.kindContainer",
       "instance.kindServer",
-      "settings.nav.help"
+      "settings.nav.help",
+      "downloads.startAsk.offline"
     ],
     "pl": [
       "edit.folder",
@@ -742,7 +747,8 @@
       "settings.picker.hex",
       "instance.routeRelay",
       "instance.routeYggdrasil",
-      "settings.info.manual"
+      "settings.info.manual",
+      "downloads.startAsk.offline"
     ],
     "ro": [
       "downloads.queueActive",
@@ -897,7 +903,8 @@
       "instance.routeYggdrasil",
       "instance.kindContainer",
       "instance.kindServer",
-      "settings.nav.help"
+      "settings.nav.help",
+      "downloads.startAsk.offline"
     ],
     "th": [
       "addDownload.placeholder",

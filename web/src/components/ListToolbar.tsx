@@ -66,6 +66,7 @@ import { PathInput } from './FolderPicker';
 import { PackageMoveDialog } from './PackageActions';
 import { RenameLinkDialog, RenamePackageDialog } from './RenameDialog';
 import { retryPending } from './RetryCountdown';
+import type { WindowKind } from './pictures/windowDrawings';
 import { SelectionReach } from './SelectionReach';
 import { rowState } from './StatusPill';
 import {
@@ -286,13 +287,18 @@ const ERASE: { value: Erase; label: TranslationKey }[] = [
   { value: 'files', label: 'remove.linkAndFiles' },
 ];
 
+const ERASE_ART: Record<Erase, WindowKind> = {
+  nothing: 'removeLinks',
+  archives: 'removeArchives',
+  files: 'removeFiles',
+};
+
 /** What a removal deletes from disk, in words. */
 function eraseLine(erase: Erase, w: DiskWeight, t: ReturnType<typeof useT>['t']): string {
-  if (w.files === 0) return t('remove.noFiles');
-  if (erase === 'files') return t('remove.erasesFiles', { files: w.files, size: fmtBytes(w.bytes) });
-  if (erase === 'nothing') return t('remove.keepsFiles', { files: w.files, size: fmtBytes(w.bytes) });
+  if (erase === 'files') return t('remove.erasesFiles', { size: fmtBytes(w.bytes) });
+  if (erase === 'nothing') return t('remove.keepsFiles', { size: fmtBytes(w.bytes) });
   if (w.archives === 0) return t('remove.noArchives');
-  return t('remove.erasesArchives', { files: w.archives, size: fmtBytes(w.archiveBytes) });
+  return t('remove.erasesArchives', { size: fmtBytes(w.archiveBytes) });
 }
 
 /**
@@ -302,7 +308,6 @@ function eraseLine(erase: Erase, w: DiskWeight, t: ReturnType<typeof useT>['t'])
  * the button asks once more for that.
  */
 function ConfirmRemove({
-  title,
   what,
   count,
   weight,
@@ -312,7 +317,6 @@ function ConfirmRemove({
   onCancel,
   onConfirm,
 }: {
-  title: string;
   /** What a clean-up class selects, when the rows were not chosen by hand. */
   what?: string;
   /** How many rows the removal takes. */
@@ -350,14 +354,23 @@ function ConfirmRemove({
 
   return (
     <Modal
-      title={title}
+      art={ERASE_ART[erase]}
+      title={count === 1 ? t('remove.askOne') : t('remove.ask', { n: count })}
+      hint={weight.files > 0 ? what : undefined}
+      sub={
+        weight.files > 0 ? (
+          <>
+            {eraseLine(chosen, weight, t)}{' '}
+            {reach && <SelectionReach mode="removal" total={count} hidden={reach.hidden} onReduce={reach.onReduce} />}
+          </>
+        ) : (
+          what
+        )
+      }
       onClose={onCancel}
       mute={chosen === 'nothing' ? mute : undefined}
       footer={
         <>
-          {/* Cancel is the way out and carries the close glyph through the
-              label engine. */}
-          <span className="flex-1" />
           <Button kind="secondary" labelled icon={<IconClose />} title={t('common.cancel')} onClick={onCancel} />
           {erase === 'nothing' ? (
             <Button icon={<IconTrash />} onClick={confirm}>
@@ -377,28 +390,16 @@ function ConfirmRemove({
         </>
       }
     >
-      <div className="flex flex-col gap-6">
-        <div className="flex flex-col gap-2">
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-            <p className="glim-modal-question glim-num">{t('remove.count', { n: count })}</p>
-            {reach && <SelectionReach mode="removal" total={count} hidden={reach.hidden} onReduce={reach.onReduce} />}
-          </div>
-          {what && <p className="text-sm text-stone-textSub">{what}</p>}
-          <p className="glim-num text-sm text-stone-textSub" aria-live="polite">
-            {eraseLine(chosen, weight, t)}
-          </p>
-        </div>
-        {weight.files > 0 && (
-          <SettingRow control="long" fit label={t('remove.what')}>
-            <Dropdown
-              label={t('remove.what')}
-              value={chosen}
-              options={ERASE.map((e) => ({ value: e.value, label: t(e.label) }))}
-              onChange={choose}
-            />
-          </SettingRow>
-        )}
-      </div>
+      {weight.files > 0 && (
+        <SettingRow control="long" fit label={t('remove.what')}>
+          <Dropdown
+            label={t('remove.what')}
+            value={chosen}
+            options={ERASE.map((e) => ({ value: e.value, label: t(e.label) }))}
+            onChange={choose}
+          />
+        </SettingRow>
+      )}
     </Modal>
   );
 }
@@ -507,6 +508,7 @@ export function TaskOptionsDialog({
 
   return (
     <Modal
+      art="options"
       title={title}
       closeOnBackdrop={false}
       onClose={onClose}
@@ -649,7 +651,6 @@ export function useRemoval({
 
   const dialog = asking && (
     <ConfirmRemove
-      title={t('remove.title')}
       count={asking.ids.length}
       weight={asking.weight}
       preset={asking.preset}
@@ -852,8 +853,7 @@ export function useCleanup() {
 
   const dialog = confirm && (
     <ConfirmRemove
-      title={classLabel(confirm.cls, t)}
-      what={CLEANUP_WHAT[confirm.cls] ? t(CLEANUP_WHAT[confirm.cls]!) : undefined}
+      what={CLEANUP_WHAT[confirm.cls] ? t(CLEANUP_WHAT[confirm.cls]!) : classLabel(confirm.cls, t)}
       count={confirm.count}
       weight={confirm.weight}
       mute="cleanup"

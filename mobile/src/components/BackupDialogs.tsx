@@ -68,6 +68,7 @@ export function PasswordDialog({
       visible={visible}
       title={title}
       info={info}
+      sub={message}
       onClose={onCancel}
       foot={
         <>
@@ -76,7 +77,6 @@ export function PasswordDialog({
         </>
       }
     >
-      {message ? <Text style={[styles.message, { color: c.textSub }]}>{message}</Text> : null}
       <TextInput
         style={[field, styles.gap]}
         value={password}
@@ -146,6 +146,7 @@ export function PhraseDialog({
     <Sheet
       visible={visible}
       title={t('backup.phraseTitle')}
+      sub={t('backup.phraseAsk', { names: group })}
       onClose={onSkip}
       foot={
         <>
@@ -159,7 +160,6 @@ export function PhraseDialog({
         </>
       }
     >
-      <Text style={[styles.message, { color: c.textSub }]}>{t('backup.phraseAsk', { names: group })}</Text>
       <TextInput
         style={[field, styles.gap, styles.words]}
         value={words}
@@ -189,7 +189,6 @@ export function PhraseDialog({
 }
 
 const styles = StyleSheet.create({
-  message: { fontSize: TYPE.title, lineHeight: 24 },
   field: { minHeight: 44, paddingHorizontal: 14, paddingVertical: 10, fontSize: TYPE.body },
   words: { minHeight: 88, textAlignVertical: 'top' },
   gap: { marginTop: 12 },

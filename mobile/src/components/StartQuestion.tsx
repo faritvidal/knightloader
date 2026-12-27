@@ -7,6 +7,7 @@ import { TYPE } from '../theme/tokens';
 import { GlimButton, WellSelector } from './glim';
 import { Check, Cross, Play } from './IconBadge';
 import { InfoTip } from './InfoTip';
+import { ROW_GAP } from './buttonFit';
 import { Sheet } from './Sheet';
 import { Text } from './Text';
 
@@ -32,22 +33,47 @@ export function StartQuestion({ counts, onAnswer }: { counts: StartCounts; onAns
   return (
     <Sheet
       visible
+      art="start"
       title={t('downloads.startAsk.title')}
+      sub={counts.others > 0 ? t('downloads.startAsk.others') : undefined}
       onClose={cancel}
       foot={
         <>
-          <GlimButton tone="quiet" label={t('downloads.startAsk.cancel')} icon={(ink) => <Cross color={ink} />} onPress={cancel} />
-          <GlimButton
-            label={t('downloads.start')}
-            icon={(ink) => <Play color={ink} />}
-            onPress={() =>
-              onAnswer({
-                ...(counts.offline > 0 ? { offline } : {}),
-                ...(counts.dupes > 0 ? { dupes } : {}),
-                remember,
-              })
-            }
-          />
+          <View style={styles.remember}>
+            <Pressable
+              onPress={() => setRemember((on) => !on)}
+              accessibilityRole="checkbox"
+              accessibilityState={{ checked: remember }}
+              hitSlop={8}
+              style={styles.box}
+            >
+              <View
+                style={[
+                  styles.square,
+                  corners.control,
+                  remember ? { backgroundColor: accent, borderColor: accent } : { borderColor: c.textSub },
+                ]}
+              >
+                {remember && <Check color={accentContrast} size={14} />}
+              </View>
+              <Text style={[styles.rememberLabel, { color: c.textSub }]}>{t('downloads.startAsk.remember')}</Text>
+            </Pressable>
+            <InfoTip text={t('downloads.startAsk.rememberHint')} />
+          </View>
+          <View style={styles.buttons}>
+            <GlimButton tone="quiet" label={t('downloads.startAsk.cancel')} icon={(ink) => <Cross color={ink} />} onPress={cancel} />
+            <GlimButton
+              label={t('downloads.start')}
+              icon={(ink) => <Play color={ink} />}
+              onPress={() =>
+                onAnswer({
+                  ...(counts.offline > 0 ? { offline } : {}),
+                  ...(counts.dupes > 0 ? { dupes } : {}),
+                  remember,
+                })
+              }
+            />
+          </View>
         </>
       }
     >
@@ -65,39 +91,15 @@ export function StartQuestion({ counts, onAnswer }: { counts: StartCounts; onAns
           <WellSelector options={options} value={dupes} onPick={setDupes} />
         </View>
       )}
-      {counts.others > 0 && (
-        <Text style={[styles.message, styles.others, { color: c.textSub }]}>{t('downloads.startAsk.others')}</Text>
-      )}
-      <View style={styles.remember}>
-        <Pressable
-          onPress={() => setRemember((on) => !on)}
-          accessibilityRole="checkbox"
-          accessibilityState={{ checked: remember }}
-          hitSlop={8}
-          style={styles.box}
-        >
-          <View
-            style={[
-              styles.square,
-              corners.control,
-              remember ? { backgroundColor: accent, borderColor: accent } : { borderColor: c.textSub },
-            ]}
-          >
-            {remember && <Check color={accentContrast} size={14} />}
-          </View>
-          <Text style={[styles.rememberLabel, { color: c.textSub }]}>{t('downloads.startAsk.remember')}</Text>
-        </Pressable>
-        <InfoTip text={t('downloads.startAsk.rememberHint')} />
-      </View>
     </Sheet>
   );
 }
 
 const styles = StyleSheet.create({
-  question: { gap: 12, marginBottom: 20 },
-  message: { fontSize: TYPE.title, lineHeight: 24 },
-  others: { marginBottom: 8 },
-  remember: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8 },
+  question: { gap: 8, marginBottom: 16 },
+  message: { fontSize: TYPE.body },
+  remember: { flexDirection: 'row', alignItems: 'center', gap: 8, marginEnd: 'auto' },
+  buttons: { flexDirection: 'row', gap: ROW_GAP },
   box: { flexDirection: 'row', alignItems: 'center', gap: 10, flexShrink: 1 },
   square: { width: 20, height: 20, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   rememberLabel: { fontSize: TYPE.body, flexShrink: 1 },

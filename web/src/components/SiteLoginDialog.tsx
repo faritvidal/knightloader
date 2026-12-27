@@ -116,6 +116,7 @@ export function SiteLoginDialog({
 
   return (
     <Modal
+      art="signIn"
       title={t('siteLogins.dialogTitle', { site: site.name })}
       hint={t('siteLogins.hint')}
       hue={hue}

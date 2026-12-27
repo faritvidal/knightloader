@@ -1,11 +1,8 @@
 import type { ReactNode } from 'react';
-import { StyleSheet } from 'react-native';
-import { useAppearance } from '../theme/AppearanceContext';
-import { TYPE } from '../theme/tokens';
+import type { WindowKind } from '../pictures/windowDrawings';
 import { GlimButton } from './glim';
 import { Cross } from './IconBadge';
 import { Sheet } from './Sheet';
-import { Text } from './Text';
 
 /**
  * GlimStone's ConfirmDialog, drawn on the phone as a sheet from the foot of the
@@ -16,6 +13,7 @@ import { Text } from './Text';
  */
 export function ConfirmDialog({
   visible,
+  art,
   title,
   message,
   cancelLabel,
@@ -25,6 +23,7 @@ export function ConfirmDialog({
   onConfirm,
 }: {
   visible: boolean;
+  art?: WindowKind;
   title: string;
   message: string;
   cancelLabel: string;
@@ -35,11 +34,12 @@ export function ConfirmDialog({
   /** A promise keeps the asked button busy until it is settled. */
   onConfirm: () => unknown;
 }) {
-  const { c } = useAppearance();
   return (
     <Sheet
       visible={visible}
+      art={art}
       title={title}
+      sub={message}
       onClose={onCancel}
       foot={
         <>
@@ -47,12 +47,6 @@ export function ConfirmDialog({
           <GlimButton label={confirmLabel} icon={confirmIcon} onPress={onConfirm} />
         </>
       }
-    >
-      <Text style={[styles.message, { color: c.text }]}>{message}</Text>
-    </Sheet>
+    />
   );
 }
-
-const styles = StyleSheet.create({
-  message: { fontSize: TYPE.title, lineHeight: 24 },
-});

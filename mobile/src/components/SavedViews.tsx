@@ -15,6 +15,7 @@ import {
   type SavedView,
 } from '../api/savedViews';
 import { useT } from '../i18n/I18nContext';
+import type { WindowKind } from '../pictures/windowDrawings';
 import { useAppearance } from '../theme/AppearanceContext';
 import { TYPE } from '../theme/tokens';
 import { contrastOn, valid } from '../theme/appearance';
@@ -103,8 +104,8 @@ export function SavedViews({
     if (await store(removeView(views, view.id))) show(views.length > 1 ? { kind: 'manage' } : null);
   };
 
-  const frame = (title: string, body: ReactNode) => (
-    <Sheet visible title={title} onClose={() => show(null)}>
+  const frame = (title: string, body: ReactNode, art?: WindowKind) => (
+    <Sheet visible art={art} title={title} onClose={() => show(null)}>
       {body}
     </Sheet>
   );
@@ -144,6 +145,7 @@ export function SavedViews({
           />
         </ButtonRow>
       </>,
+      'view',
     );
   };
 

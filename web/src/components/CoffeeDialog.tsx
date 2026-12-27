@@ -15,6 +15,8 @@ export function CoffeeDialog({ onClose }: { onClose: () => void }) {
     // about 1200px, and every pixel here is scrolling a donor is spared.
     <Modal
       title="Buy Me a Coffee"
+      hint={t('settings.about.coffeeIntro')}
+      sub={t('settings.about.donateAppeal')}
       height="screen"
       onClose={onClose}
       footer={
@@ -27,8 +29,6 @@ export function CoffeeDialog({ onClose }: { onClose: () => void }) {
         />
       }
     >
-      <p className="text-sm text-stone-text">{t('settings.about.donateAppeal')}</p>
-      <p className="text-sm text-stone-textSub">{t('settings.about.coffeeIntro')}</p>
       <div className="flex min-h-0 flex-1 rounded-[var(--radius-card)] bg-stone-surface2 p-2">
         {/* White behind the frame, so its first paint is not a dark hole on
             the dark theme; BMAC's page is light either way. */}

@@ -966,6 +966,7 @@ function HosterPresetDialog({ host, base, onClose }: { host: string; base: strin
 
   return (
     <Modal
+      art="variants"
       title={`${t('settings.resolvers.variantDefaults')} · ${host}`}
       onClose={onClose}
       footer={

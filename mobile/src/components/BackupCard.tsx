@@ -165,6 +165,7 @@ export function useSettingsBackup(onRestored: (language: string | null) => void)
     <>
       <ConfirmDialog
         visible={step?.ask === 'replace'}
+        art="restore"
         title={t('backup.importTitle')}
         message={step?.ask === 'replace' ? t('backup.confirm', { file: step.name }) : ''}
         cancelLabel={t('settings.cancel')}

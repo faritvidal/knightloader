@@ -109,7 +109,10 @@ export function FailureAdvice({
 
   return (
     <Modal
-      title={t('failure.title')}
+      art="failure"
+      title={t(reasonLabel)}
+      hint={t(hint, words)}
+      sub={t(line, words)}
       onClose={onClose}
       footer={
         <>
@@ -134,13 +137,6 @@ export function FailureAdvice({
         </>
       }
     >
-      <FieldGroup label={t(reasonLabel)} hint={t(hint, words)}>
-        <div className="flex flex-col gap-2">
-          <p className="text-base text-stone-text">{t(line, words)}</p>
-          {!action && <p className="text-sm text-stone-textMuted">{t('failure.nothingToDo')}</p>}
-        </div>
-      </FieldGroup>
-
       {task.error && (
         <FieldGroup label={t('failure.raw')} hint={t('failure.rawHint')}>
           {/* Verbatim, since it gets pasted into searches and bug reports. */}

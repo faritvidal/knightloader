@@ -3615,11 +3615,70 @@ div:has(> .kl-net-wide) {
   :root { --glim-scrim-blur: 0px; }
 }
 
+/* A window leads with a picture of what it does, its question as the heading
+   and one line under it. The picture stands on a band across the top of the
+   card, which takes the card's own corners. */
+.kl-window {
+  --window-pad: 1.25rem;
+  padding: var(--window-pad);
+}
+.kl-window-stage {
+  display: grid;
+  place-items: center;
+  flex: none;
+  min-height: 9rem;
+  margin: calc(-1 * var(--window-pad)) calc(-1 * var(--window-pad)) 0;
+  padding: 1.25rem;
+  overflow: hidden;
+  border-start-start-radius: var(--radius-card);
+  border-start-end-radius: var(--radius-card);
+  background: var(--stone-surface2);
+}
+.kl-window-stage > svg {
+  width: 8.5rem;
+  height: auto;
+  overflow: visible;
+}
+.kl-window-lead {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  min-width: 0;
+}
+.kl-window-head {
+  font-size: 1.25rem;
+  line-height: 1.3;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+  color: var(--stone-text);
+}
+.kl-window-sub {
+  max-width: 60ch;
+  font-size: var(--text-body);
+  line-height: 1.5;
+  text-wrap: pretty;
+  color: var(--stone-text-sub);
+}
+/* Pushes the answers to the end of the row. */
+.kl-window-aside {
+  display: flex;
+  align-items: center;
+  margin-inline-end: auto;
+}
+@media (min-width: 768px) {
+  .kl-window { --window-pad: 1.75rem; }
+}
+/* Without the height for it the picture goes before the question scrolls. */
+@media (max-height: 30rem) {
+  .kl-window-stage { display: none; }
+}
+
 /* In a narrow window a dialog is a sheet standing on the bottom edge
    (GlimStone, "Narrow windows"): as wide as the window, with its button row
    in reach of the thumb however long the content, so only the part between
-   the title and the buttons scrolls. The card itself must not scroll, or it
-   would cut the title badge standing over its top edge. .glim-modal-sheet marks
+   the title and the buttons scrolls. .glim-modal-sheet marks
    the windows that take this form, which the command palette at the top of the
    window does not. The width is lib/phoneLayout.ts's. */
 .glim-modal-body {

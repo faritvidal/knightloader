@@ -40,7 +40,7 @@ import { ListNarrowing } from '../components/ListNarrowing';
 import { StatusFilter } from '../components/StatusFilter';
 import type { SearchHandle } from '../components/SearchToggle';
 import { claimReveal, useRevealRequest } from '../lib/reveal';
-import { selectionReach, useDrawnRows } from '../lib/selectionReach';
+import { NO_FOLDS, selectionReach, useDrawnRows } from '../lib/selectionReach';
 import { SelectionReach } from '../components/SelectionReach';
 import { SavedViewChips } from '../components/SavedViewChips';
 import { useListNarrowing } from '../lib/listNarrowing';
@@ -265,7 +265,16 @@ export function Downloads() {
     });
   }, [selected, reach, toast, t]);
 
-  const removal = useRemoval({ selected, base, drawn, onDone: clearSelection });
+  // A folded package takes its links along in plain sight, so only the search,
+  // a filter or a folded card keeps a row out of the removal's question.
+  const listedDownloads = useDrawnRows(groups, NO_FOLDS);
+  const listedFinished = useDrawnRows(finishedFolded ? NONE : shown.finished, NO_FOLDS);
+  const listedTorrents = useDrawnRows(torrentsFolded ? NONE : shown.torrents, NO_FOLDS);
+  const listed = useMemo(
+    () => new Set([...listedDownloads, ...listedFinished, ...listedTorrents]),
+    [listedDownloads, listedFinished, listedTorrents],
+  );
+  const removal = useRemoval({ selected, base, drawn: listed, onDone: clearSelection });
   const removeRows = useCallback((ids: string[]) => void removal.remove(ids), [removal.remove]);
   // Every link of a package in this list, rows the filters hide included.
   const members = useCallback((pkg: string) => list.filter((x) => (x.package || '') === pkg), [list]);

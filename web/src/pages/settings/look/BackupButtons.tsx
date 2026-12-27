@@ -131,12 +131,13 @@ export function BackupButtons({ onShutdown }: { onShutdown: () => void }) {
 
       {pendingFile && (
         <Modal
+          art="restore"
           title={t('settings.system.restoreConfirmTitle')}
+          sub={t('settings.system.restoreConfirmBody', { name: pendingFile.name })}
           closeOnBackdrop={false}
           onClose={() => (restoring ? undefined : setPendingFile(null))}
           footer={
             <>
-              <span className="flex-1" />
               <Button
                 kind="secondary"
                 labelled
@@ -157,18 +158,17 @@ export function BackupButtons({ onShutdown }: { onShutdown: () => void }) {
             </>
           }
         >
-          <p className="text-base text-stone-text">{t('settings.system.restoreConfirmBody', { name: pendingFile.name })}</p>
           {report && (
-            <p className={`text-base ${report.login === 'none' ? 'text-statusWarn' : 'text-stone-text'}`}>
+            <p className={`text-sm ${report.login === 'none' ? 'text-statusWarn' : 'text-stone-text'}`}>
               {t(LOGIN_OUTCOME[report.login])}
             </p>
           )}
-          {report?.paired && <p className="text-base text-statusWarn">{t('settings.system.restorePairing')}</p>}
+          {report?.paired && <p className="text-sm text-statusWarn">{t('settings.system.restorePairing')}</p>}
           {report?.withoutSecrets && (
-            <p className="text-base text-stone-text">{t('settings.system.restoreWithoutSecrets')}</p>
+            <p className="text-sm text-stone-text">{t('settings.system.restoreWithoutSecrets')}</p>
           )}
           {report?.reEnter && report.reEnter.length > 0 && (
-            <p className="text-base text-statusWarn">
+            <p className="text-sm text-statusWarn">
               {t('settings.system.restoreReEnter', {
                 list: new Intl.ListFormat(lang, { type: 'conjunction' }).format(
                   report.reEnter.map((g) => (SECRET_GROUP[g] ? t(SECRET_GROUP[g]) : g)),

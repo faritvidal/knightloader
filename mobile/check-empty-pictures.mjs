@@ -12,6 +12,8 @@
 //             they shade, and every fill and stroke a piece asks for is one.
 //   motion    The mote circles and the plus drifts while the level moves a
 //             picture, and both hold still at off and under reduced motion.
+//   windows   The pictures over a sheet's question are the web's, word for
+//             word, and stand inside their own 120 by 96 box.
 //   screens   Each empty state that has a counterpart on the web shows its
 //             picture.
 //
@@ -81,6 +83,28 @@ for (const kind of kinds) {
     const h = (piece.box[3] * p.width) / piece.box[2];
     const [left, right, top, bottom] = [p.x - p.width / 2, p.x + p.width / 2, p.y - h / 2, p.y + h / 2];
     check(`${kind}: ${p.name} leaves the picture box, which Android clips`, left >= 0 && right <= 200 && top >= 0 && bottom <= 150);
+  }
+}
+
+// windows
+const windowsOf = (src) => src.slice(src.indexOf('export type WindowKind'));
+const phoneWindows = windowsOf(read('src', 'pictures', 'windowDrawings.ts'));
+check(
+  'src/pictures/windowDrawings.ts has other kinds or drawings than the web windowDrawings.ts',
+  phoneWindows.length > 100 && phoneWindows === windowsOf(read('..', 'web', 'src', 'components', 'pictures', 'windowDrawings.ts')),
+);
+const windows = await load('src', 'pictures', 'windowDrawings.ts');
+for (const kind of windows.WINDOW_KINDS) {
+  for (const p of windows.DRAWINGS[kind].pieces) {
+    const piece = KIT[p.name];
+    for (const g of p.only ?? []) check(`${kind}: ${p.name} has no group ${g}`, groups(piece.nodes).includes(g));
+    const h = (piece.box[3] * p.width) / piece.box[2];
+    const a = ((p.lean ?? 0) * Math.PI) / 180;
+    const half = [p.width * Math.cos(a) + h * Math.abs(Math.sin(a)), p.width * Math.abs(Math.sin(a)) + h * Math.cos(a)].map((v) => v / 2);
+    check(
+      `${kind}: ${p.name} leaves the picture box, which Android clips`,
+      p.x - half[0] >= 0 && p.x + half[0] <= 120 && p.y - half[1] >= 0 && p.y + half[1] <= 96,
+    );
   }
 }
 

@@ -7,6 +7,9 @@ export interface Folded {
   has(name: string): boolean;
 }
 
+/** Nothing folded, for every row a list holds. */
+export const NO_FOLDS: Folded = { has: () => false };
+
 // Which selected rows the list is drawing and which it is not. A filter hides
 // rows without deselecting them (see lib/listview.ts), so someone can hold
 // eighteen rows with six on screen, and Del would take all eighteen.

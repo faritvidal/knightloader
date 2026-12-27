@@ -271,7 +271,7 @@ describe('what needs the person', () => {
     await act(async () => button('Show', tiles()[0])!.click());
     await act(async () => button('Remove', windowRows()[0])!.click());
     expect(deleteTasks).not.toHaveBeenCalled();
-    expect(document.body.textContent).toContain('Everything stays on disk: 2 file(s) (1 GB).');
+    expect(document.body.textContent).toContain('The files stay on disk (1 GB).');
     const asked = [...document.querySelectorAll('[role="dialog"]')].pop()!;
     await act(async () => button('Remove', asked)!.click());
     expect(deleteTasks).toHaveBeenCalledWith(['c', 'd'], 'nothing', '/api');

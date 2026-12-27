@@ -306,7 +306,9 @@ it('says in the app\'s language what a restart does, not in the words of the ser
   const restart = () => [...host.querySelectorAll('button')].find((b) => b.textContent === 'Restart');
   await vi.waitFor(() => expect(restart()).toBeDefined());
   act(() => restart()!.click());
-  const asked = document.querySelector('[role="dialog"]')!.textContent;
+  const dialog = document.querySelector('[role="dialog"]')!;
+  act(() => void dialog.querySelector('[role="note"]')!.dispatchEvent(new FocusEvent('focusin', { bubbles: true })));
+  const asked = document.querySelector('[role="tooltip"]')!.textContent;
   expect(asked).toContain('This is a container build.');
   expect(asked).not.toContain('the server\'s own words');
 });

@@ -1157,11 +1157,13 @@ function Lifecycle({ shuttingDown, onShutdown }: { shuttingDown: boolean; onShut
 
       {confirmAction && (
         <Modal
+          art={confirmAction}
           title={t(confirmAction === 'quit' ? 'settings.system.quitConfirmTitle' : 'settings.system.restartConfirmTitle')}
+          hint={note}
+          sub={t('settings.system.quitConfirmBody')}
           onClose={() => (acting ? undefined : setConfirmAction(null))}
           footer={
             <>
-              <span className="flex-1" />
               <Button
                 kind="secondary"
                 labelled
@@ -1171,19 +1173,16 @@ function Lifecycle({ shuttingDown, onShutdown }: { shuttingDown: boolean; onShut
                 disabled={acting}
               />
               <Button
-                icon={<IconConfirm />}
+                icon={confirmAction === 'quit' ? <IconSignOut /> : <IconRetry />}
                 shake={actShake}
-                kind="secondary"
                 onClick={() => void confirmLifecycle()}
                 disabled={acting}
               >
-                {acting ? t('settings.system.acting') : t('settings.system.confirmProceed')}
+                {acting ? t('settings.system.acting') : t(confirmAction === 'quit' ? 'settings.system.quit' : 'settings.system.restart')}
               </Button>
             </>
           }
-        >
-          <p className="text-base text-stone-text">{t('settings.system.quitConfirmBody', { note })}</p>
-        </Modal>
+        />
       )}
     </>
   );

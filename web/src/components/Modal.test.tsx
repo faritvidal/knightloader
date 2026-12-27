@@ -67,3 +67,16 @@ it('closes on a press beside it, unless it holds a form that would lose what was
   press();
   expect(closed).toBe(1);
 });
+
+it('keeps the option to stop asking in the row of the buttons', async () => {
+  await act(async () => {
+    root.render(
+      <I18nProvider>
+        <Modal title="Remove this download?" mute="remove" onClose={() => {}} footer={<button type="button">Remove</button>} />
+      </I18nProvider>,
+    );
+  });
+  const box = document.querySelector('[role=dialog] [role=checkbox], [role=dialog] input[type=checkbox]')!;
+  const row = box.closest('.glim-modal-foot')!;
+  expect(row.textContent).toMatch(/Do not ask again.*Remove$/i);
+});

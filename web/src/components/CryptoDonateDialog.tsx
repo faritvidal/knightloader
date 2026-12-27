@@ -47,6 +47,7 @@ export function CryptoDonateDialog({ onClose }: { onClose: () => void }) {
     <Modal
       title={t('settings.about.cryptoTitle')}
       hint={t('settings.about.cryptoIntro')}
+      sub={t('settings.about.donateAppealCrypto')}
       onClose={onClose}
       footer={
         <Button
@@ -58,7 +59,6 @@ export function CryptoDonateDialog({ onClose }: { onClose: () => void }) {
         />
       }
     >
-      <p className="text-sm text-stone-text">{t('settings.about.donateAppealCrypto')}</p>
       <div className="glim-give-well">
         <QRCode matrix={matrix} label={network.address} size={240} />
         {/* Never shortened: an address is checked by eye before sending. */}

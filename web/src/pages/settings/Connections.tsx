@@ -586,6 +586,7 @@ function ImportDialog({ onClose, onAdd }: { onClose: () => void; onAdd: (entries
 
   return (
     <Modal
+      art="importList"
       title={t('settings.connections.importTitle')}
       closeOnBackdrop={false}
       onClose={onClose}

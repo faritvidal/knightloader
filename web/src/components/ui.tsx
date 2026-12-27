@@ -8,6 +8,8 @@ import { componentText } from '@glimstone/core/componentTexts';
 import { ConfirmButton as GlimConfirmButton } from '@glimstone/react/ConfirmButton';
 import { EmptyState as GlimEmptyState } from '@glimstone/react/EmptyState';
 import { EmptyPicture, type EmptyKind } from './pictures/emptyArt';
+import { WindowPicture } from './pictures/windowArt';
+import type { WindowKind } from './pictures/windowDrawings';
 import { createPortal } from 'react-dom';
 import type { ButtonHTMLAttributes, CSSProperties, InputHTMLAttributes, ReactNode, Ref, RefObject } from 'react';
 import { hueVars } from '../lib/appearance';
@@ -2165,6 +2167,9 @@ const FOCUSABLE =
 export function Modal({
   title,
   hint,
+  art,
+  sub,
+  aside,
   onClose,
   closeOnBackdrop = true,
   children,
@@ -2178,10 +2183,16 @@ export function Modal({
   framed = false,
 }: {
   title: string;
-  /** What the window is for, as the (i) in its title badge rather than a lead paragraph. */
+  /** What the window is for, as the (i) beside its title rather than a lead paragraph. */
   hint?: string;
+  /** The picture of what the window does, over its title. */
+  art?: WindowKind;
+  /** The one line under the title that says what follows from the answer. */
+  sub?: ReactNode;
+  /** What stands at the start of the button row, such as an option of this one answer. */
+  aside?: ReactNode;
   onClose: () => void;
-  children: ReactNode;
+  children?: ReactNode;
   /**
    * The palette position of the card that opened this window, as Card takes
    * it, so its badge and buttons wear that card's colour. A window rendered
@@ -2295,7 +2306,7 @@ export function Modal({
         className={`glim-card ${hue !== undefined ? 'glim-hue ' : ''}glim-modal-card w-full flex flex-col ${
           framed
             ? 'h-[calc(100dvh-3rem)] max-w-none gap-4 p-4 ring-4 ring-accent'
-            : `${pick ? 'glim-pick-window p-6 gap-6 md:p-7 md:pt-4' : `p-5 gap-5 md:p-7 md:pt-4 md:gap-6 ${widest ? 'max-w-5xl' : wide ? 'max-w-3xl' : MODAL_WIDTH[height]}`} ${MODAL_HEIGHT[height]}`
+            : `kl-window gap-5 md:gap-6 ${pick ? 'glim-pick-window' : widest ? 'max-w-5xl' : wide ? 'max-w-3xl' : MODAL_WIDTH[height]} ${MODAL_HEIGHT[height]}`
         }`}
         style={{
           ...(hue !== undefined ? (hueVars(hue) as CSSProperties) : {}),
@@ -2306,10 +2317,6 @@ export function Modal({
         // copied into an aria-label that could disagree with it later.
         aria-labelledby={titleId}
       >
-        {/* A window is a window: same surface, same radius, same elevation,
-            title as a badge, so one app does not carry two heading treatments.
-            SectionTitle itself rather than a copy of its markup, which is the
-            drift this file exists to prevent. */}
         {framed ? (
           <div className="flex items-center justify-between gap-3">
             <h2 id={titleId} className="min-w-0 truncate font-semibold text-stone-text">
@@ -2318,13 +2325,28 @@ export function Modal({
             <Button kind="secondary" labelled icon={<IconClose />} title={t('common.close')} onClick={onClose} />
           </div>
         ) : (
-          <SectionTitle id={titleId} hint={hint}>
-            {title}
-          </SectionTitle>
+          <>
+            {art && (
+              <div className="kl-window-stage">
+                <WindowPicture key={art} kind={art} />
+              </div>
+            )}
+            <div className="kl-window-lead">
+              <h2 className="kl-window-head">
+                <span id={titleId}>{title}</span>
+                {hint && <InfoBubble tip={hint} />}
+              </h2>
+              {sub && (
+                <p className="kl-window-sub glim-num" aria-live="polite">
+                  {sub}
+                </p>
+              )}
+            </div>
+          </>
         )}
         {framed ? (
           <div className="flex min-h-0 flex-1 flex-col">{children}</div>
-        ) : height === 'content' ? (
+        ) : !children ? null : height === 'content' ? (
           // No box of its own in a wide window, where the children are the
           // card's rows. As a bottom sheet it is the part that scrolls
           // (.glim-modal-body in index.css).
@@ -2335,19 +2357,6 @@ export function Modal({
             {children}
           </div>
         )}
-        {/* Above the buttons, not among them: it decides whether this window
-            appears again, which is a different kind of thing from the two
-            answers it is asking for right now. */}
-        {mute && (
-          <span className="flex items-center">
-            <Checkbox
-              label={t('dialog.dontShowAgain')}
-              checked={dialogs.isMuted(mute)}
-              onChange={(v) => dialogs.setMuted(mute, v)}
-            />
-            <InfoBubble tip={t('dialog.dontShowAgainHint')} />
-          </span>
-        )}
         {/* justify-end, so the pair ends the line: 1.14.0 puts the advancing
             button on the right, which only holds if the row reaches the edge.
             The window owns the alignment, so anything that belongs left of the
@@ -2357,6 +2366,21 @@ export function Modal({
             ref={watchButtonRowFit}
             className="glim-modal-foot flex flex-wrap items-center justify-end gap-3 data-[row-fit]:gap-2"
           >
+            {(aside || mute) && (
+              <span className="kl-window-aside">
+                {aside}
+                {mute && (
+                  <>
+                    <Checkbox
+                      label={t('dialog.dontShowAgain')}
+                      checked={dialogs.isMuted(mute)}
+                      onChange={(v) => dialogs.setMuted(mute, v)}
+                    />
+                    <InfoBubble tip={t('dialog.dontShowAgainHint')} />
+                  </>
+                )}
+              </span>
+            )}
             {footer}
           </div>
         )}

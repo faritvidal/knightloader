@@ -92,7 +92,7 @@ const button = (label: string) =>
 const REMOVE = 'Remove';
 
 /** The choice of what goes from disk, by its accessible name. */
-const picker = () => dialog()?.querySelector<HTMLButtonElement>('button[aria-label^="What to remove"]') ?? null;
+const picker = () => dialog()?.querySelector<HTMLButtonElement>('button[aria-label^="What gets deleted"]') ?? null;
 
 const pick = async (label: string) => {
   await act(async () => picker()!.click());
@@ -116,11 +116,28 @@ describe('removing downloads', () => {
   it('asks with the number of files and their size while they are on disk', async () => {
     await list();
     await press('remove');
-    expect(dialog()?.textContent).toContain('Everything stays on disk: 2 file(s) (3 GB).');
+    expect(dialog()?.textContent).toContain('The files stay on disk (3 GB).');
     expect(picker()?.textContent).toBe('Only the link');
     expect(removals()).toHaveLength(0);
     const asked = fetchMock.mock.calls.find(([url]) => url.endsWith('/tasks/disk-weight'));
     expect(JSON.parse(String(asked?.[1]?.body))).toEqual({ ids: ['t1', 't2'] });
+  });
+
+  it('counts the downloads in its heading', async () => {
+    await list();
+    await press('remove');
+    expect(dialog()?.querySelector('h2')?.textContent).toBe('Remove 2 downloads?');
+  });
+
+  it('shows what goes from disk in its picture', async () => {
+    const picture = () => dialog()?.querySelector('.kl-window-stage svg')?.innerHTML;
+    await list();
+    await press('remove');
+    const links = picture();
+    await pick('Link and unpacked archives');
+    const archives = picture();
+    await pick('Link and all files');
+    expect(new Set([links, archives, picture()]).size).toBe(3);
   });
 
   it('offers to stop asking only while nothing goes from disk', async () => {
@@ -157,7 +174,7 @@ describe('removing downloads', () => {
     await list();
     await press('remove');
     await pick('Link and unpacked archives');
-    expect(dialog()?.textContent).toContain('Deleted from disk: 1 archive(s) (1 GB). What was unpacked stays.');
+    expect(dialog()?.textContent).toContain('The archives are deleted (1 GB), what was unpacked stays.');
     const remove = button(REMOVE)!;
     await act(async () => remove.click());
     expect(removals()).toHaveLength(0);
@@ -169,7 +186,7 @@ describe('removing downloads', () => {
     await list();
     await press('remove');
     await pick('Link and all files');
-    expect(dialog()?.textContent).toContain('Deleted from disk: 2 file(s) (3 GB).');
+    expect(dialog()?.textContent).toContain('The files are deleted from disk (3 GB).');
     await confirmRemoval(2);
     expect(removals()).toEqual([{ ids: ['t1', 't2'], archives: false, files: true }]);
   });
@@ -248,7 +265,7 @@ describe('cleaning up', () => {
   it('asks about the files of finished downloads', async () => {
     await show(<Cleanup />);
     await press('finished');
-    expect(dialog()?.textContent).toContain('Everything stays on disk: 2 file(s) (3 GB).');
+    expect(dialog()?.textContent).toContain('The files stay on disk (3 GB).');
     await confirmRemoval();
     expect(removals()).toEqual([{ digest: 'seen', archives: false, files: false }]);
   });
@@ -274,7 +291,7 @@ describe('cleaning up', () => {
     weight = answer(NO_FILES);
     await show(<Cleanup />);
     await press('offline');
-    expect(dialog()?.textContent).toContain('2 download(s) will be taken off the list.');
+    expect(dialog()?.textContent).toContain('Remove 2 downloads?');
     expect(picker()).toBeNull();
     expect(removals()).toHaveLength(0);
   });

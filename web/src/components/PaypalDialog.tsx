@@ -67,6 +67,8 @@ export function PaypalDialog({ onClose }: { onClose: () => void }) {
   return (
     <Modal
       title="PayPal"
+      hint={t('settings.about.paypalIntro')}
+      sub={t('settings.about.donateAppeal')}
       height="capped"
       closeOnBackdrop={false}
       onClose={onClose}
@@ -80,9 +82,6 @@ export function PaypalDialog({ onClose }: { onClose: () => void }) {
         />
       }
     >
-      <p className="text-sm text-stone-text">{t('settings.about.donateAppeal')}</p>
-      <p className="text-sm text-stone-textSub">{t('settings.about.paypalIntro')}</p>
-
       <FieldGroup label={frequencyLabel}>
         <Tabs
           variant="well"

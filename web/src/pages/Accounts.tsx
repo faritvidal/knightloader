@@ -634,6 +634,7 @@ function ServerDialog({
 
   return (
     <Modal
+      art="server"
       title={host ? t('accounts.editCredentialTitle', { service: host }) : t('accounts.server.add')}
       hint={host ? undefined : t('accounts.server.hint')}
       hue={host ? LIST_HUE : ADD_HUE}

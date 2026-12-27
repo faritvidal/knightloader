@@ -241,16 +241,16 @@ function CaptureModal({
 
   return (
     <Modal
+      art="keys"
       title={t('settings.shortcuts.captureTitle', { name: t(cmd.labelKey) })}
+      sub={t('settings.shortcuts.captureHint')}
       onClose={onCancel}
       footer={
         <>
-          <span className="flex-1" />
           <Button kind="secondary" labelled icon={<IconClose />} title={t('common.cancel')} onClick={onCancel} />
         </>
       }
     >
-      <p className="text-base text-stone-text">{t('settings.shortcuts.captureHint')}</p>
       {error && <p className="text-sm text-statusFail">{error}</p>}
     </Modal>
   );

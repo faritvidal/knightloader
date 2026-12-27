@@ -22,19 +22,15 @@ const expect = (what, got, want) => {
 
 let kept = 'nothing';
 const { RemoveQuestion } = compile(join(here, 'src', 'components', 'RemoveQuestion.tsx'), {
-  'react-native': { StyleSheet: { create: (s) => s } },
   '../api/eraseChoice': { lastErase: () => kept, keepErase: (next) => (kept = next) },
   '../api/stats': { fmtBytes: (n) => `${n} B` },
   '../api/taskActions': taskActions,
   '../i18n/I18nContext': {
     useT: () => ({ t: (key, vars) => (vars ? `${key} ${Object.values(vars).join(' ')}` : key) }),
   },
-  '../theme/AppearanceContext': { useAppearance: () => ({ c: {} }) },
-  '../theme/tokens': { TYPE: {} },
   './glim': { GlimButton: 'GlimButton', WellSelector: 'WellSelector' },
   './IconBadge': { Cross: 'Cross', Trash: 'Trash', TrashFiles: 'TrashFiles' },
   './Sheet': { Sheet: 'Sheet' },
-  './Text': { Text: 'Text' },
 });
 
 function ask(weight) {
@@ -47,7 +43,8 @@ function ask(weight) {
     answers,
     choice: () => of('WellSelector'),
     remove: () => of('GlimButton', (p) => p.label === 'actions.remove'),
-    says: (words) => view.shown().words.includes(words),
+    says: (words) => of('Sheet')?.sub === words,
+    art: () => of('Sheet')?.art,
     async pick(value) {
       of('WellSelector').onPick(value);
       await view.settle();
@@ -64,11 +61,12 @@ const weight = { files: 3, bytes: 30, archives: 1, archiveBytes: 10 };
     'actions.removeLinkAndFiles',
   ]);
   expect('it opens on the link alone', q.choice()?.value, 'nothing');
-  expect('which says everything stays', q.says('actions.removeKeepsFiles 3 30 B'), true);
+  expect('which says everything stays', q.says('actions.removeKeepsFiles 30 B'), true);
   expect('and goes on the first press, since it can be undone', q.remove()?.ask, undefined);
 
   await q.pick('archives');
-  expect('the archives name what goes', q.says('actions.removeErasesArchives 1 10 B'), true);
+  expect('the archives name what goes', q.says('actions.removeErasesArchives 10 B'), true);
+  expect('and stand in the picture', q.art(), 'removeArchives');
   expect('and ask once more', q.remove()?.ask, 'ask.remove');
   expect('a choice is kept only with the answer', kept, 'nothing');
   q.remove().onPress();
@@ -79,7 +77,7 @@ const weight = { files: 3, bytes: 30, archives: 1, archiveBytes: 10 };
   const q = ask(weight);
   expect('the next question proposes the last answer', q.choice()?.value, 'archives');
   await q.pick('files');
-  expect('every file is named', q.says('actions.removeErasesFiles 3 30 B'), true);
+  expect('every file is named', q.says('actions.removeErasesFiles 30 B'), true);
 }
 {
   const q = ask({ files: 2, bytes: 20, archives: 0, archiveBytes: 0 });

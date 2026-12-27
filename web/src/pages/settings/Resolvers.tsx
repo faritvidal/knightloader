@@ -642,6 +642,7 @@ export function Resolvers() {
 
         {addingPreset && (
           <Modal
+            art="variants"
             title={t('settings.resolvers.presetAdd')}
             hue={7}
             closeOnBackdrop={false}

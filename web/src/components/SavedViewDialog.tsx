@@ -41,6 +41,7 @@ export function ViewNameDialog({
 
   return (
     <Modal
+      art="view"
       title={title}
       closeOnBackdrop={false}
       onClose={onClose}

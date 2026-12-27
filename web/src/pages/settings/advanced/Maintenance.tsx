@@ -216,11 +216,13 @@ export function MaintenanceCard({ hue }: { hue: number }) {
 
       {confirming && (
         <Modal
+          art="compact"
           title={t('settings.dbmaint.confirmTitle')}
+          hint={t('settings.dbmaint.confirmBody', { size: fmtBytes(storage.storeBytes) })}
+          sub={t('settings.dbmaint.confirmShort', { size: fmtBytes(storage.storeBytes) })}
           onClose={() => setConfirming(false)}
           footer={
             <>
-              <span className="flex-1" />
               <Button
                 kind="secondary"
                 labelled
@@ -230,7 +232,6 @@ export function MaintenanceCard({ hue }: { hue: number }) {
               />
               <Button
                 icon={<IconCompact />}
-                kind="secondary"
                 onClick={() => {
                   setConfirming(false);
                   void start('compact');
@@ -240,11 +241,7 @@ export function MaintenanceCard({ hue }: { hue: number }) {
               </Button>
             </>
           }
-        >
-          <p className="text-base text-stone-text">
-            {t('settings.dbmaint.confirmBody', { size: fmtBytes(storage.storeBytes) })}
-          </p>
-        </Modal>
+        />
       )}
     </>
   );

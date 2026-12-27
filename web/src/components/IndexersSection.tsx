@@ -271,6 +271,7 @@ function IndexerDialog({
   const filled = x.url.trim() !== '';
   return (
     <Modal
+      art="indexer"
       title={initial.id ? t('indexers.editTitle', { name: initial.name }) : t('indexers.addTitle')}
       hint={initial.id ? undefined : t('indexers.hint')}
       hue={hue}

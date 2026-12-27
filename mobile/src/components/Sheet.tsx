@@ -4,6 +4,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FloatingPalette, useAppearance } from '../theme/AppearanceContext';
 import { settle, useMotion } from '../theme/MotionContext';
 import { floatShadow } from '../theme/light';
+import { TYPE } from '../theme/tokens';
+import { WindowPicture } from '../pictures/WindowPicture';
+import type { WindowKind } from '../pictures/windowDrawings';
 import { ButtonRow } from './ButtonRow';
 import { InfoTip } from './InfoTip';
 import { NoArrival } from './Moving';
@@ -14,14 +17,16 @@ const PULL_TO_CLOSE = 90;
 
 /**
  * A window that comes up from the foot of the screen (GlimStone's sheet): a
- * grip and the title on top, what it holds below, and its buttons in a foot
- * at the end. A tap on the scrim, the back gesture or pulling the head down
- * closes it.
+ * grip, for a question the picture of what it does, the title, what it holds,
+ * and its buttons in a foot at the end. A tap on the scrim, the back gesture or
+ * pulling the head down closes it.
  */
 export function Sheet({
   visible,
+  art,
   title,
   info,
+  sub,
   onClose,
   onBack,
   held = false,
@@ -29,8 +34,12 @@ export function Sheet({
   children,
 }: {
   visible: boolean;
+  /** The picture of what the answer does, on a band across the head. */
+  art?: WindowKind;
   title: string;
   info?: string;
+  /** The one line under the title that says what follows from the answer. */
+  sub?: string;
   onClose: () => void;
   /** Where the back gesture goes instead of closing, such as out of a submenu. */
   onBack?: () => void;
@@ -38,7 +47,7 @@ export function Sheet({
    *  leaves it open, and only its own buttons close it. */
   held?: boolean;
   foot?: ReactNode;
-  children: ReactNode;
+  children?: ReactNode;
 }) {
   const { c, dark, corners } = useAppearance();
   const { motion } = useMotion();
@@ -114,18 +123,30 @@ export function Sheet({
           ]}
         >
           <FloatingPalette>
-            <View style={styles.shead} {...pull.panHandlers}>
-              <View style={[styles.grip, { backgroundColor: c.toggleOff }]} />
-              <View style={styles.titleLine}>
-                <Text style={[styles.title, { color: c.text }]} accessibilityRole="header">
-                  {title}
-                </Text>
-                {info ? <InfoTip text={info} /> : null}
+            <View {...pull.panHandlers}>
+              <View style={art ? [styles.stage, { backgroundColor: c.surface2 }] : styles.pull}>
+                <View style={[styles.grip, { backgroundColor: c.toggleOff }]} />
+                {art ? <WindowPicture kind={art} /> : null}
+              </View>
+              <View style={[styles.shead, art ? styles.under : null]}>
+                <View style={styles.titleLine}>
+                  <Text style={[styles.title, { color: c.text }]} accessibilityRole="header">
+                    {title}
+                  </Text>
+                  {info ? <InfoTip text={info} /> : null}
+                </View>
+                {sub ? (
+                  <Text style={[styles.sub, { color: c.textSub }]} accessibilityLiveRegion="polite">
+                    {sub}
+                  </Text>
+                ) : null}
               </View>
             </View>
-            <ScrollView style={styles.sbody} contentContainerStyle={styles.sbodyIn} keyboardShouldPersistTaps="handled">
-              {children}
-            </ScrollView>
+            {children ? (
+              <ScrollView style={styles.sbody} contentContainerStyle={styles.sbodyIn} keyboardShouldPersistTaps="handled">
+                {children}
+              </ScrollView>
+            ) : null}
             {foot ? (
               <View style={styles.sfoot}>
                 <ButtonRow>{foot}</ButtonRow>
@@ -140,10 +161,14 @@ export function Sheet({
 
 const styles = StyleSheet.create({
   sheet: { position: 'absolute', left: 8, right: 8, overflow: 'hidden' },
-  shead: { paddingTop: 8, paddingBottom: 12, paddingHorizontal: 20 },
+  pull: { paddingTop: 8 },
+  stage: { alignItems: 'center', paddingTop: 8, paddingBottom: 16 },
   grip: { width: 36, height: 4, borderRadius: 2, alignSelf: 'center', marginBottom: 12, opacity: 0.6 },
+  shead: { gap: 6, paddingBottom: 12, paddingHorizontal: 20 },
+  under: { paddingTop: 20 },
   titleLine: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   title: { flexShrink: 1, fontSize: 18, lineHeight: 23, fontWeight: '600', letterSpacing: -0.18 },
+  sub: { fontSize: TYPE.body, lineHeight: 21 },
   sbody: { flexGrow: 0 },
   sbodyIn: { paddingTop: 4, paddingBottom: 16, paddingHorizontal: 20 },
   sfoot: { paddingTop: 12, paddingBottom: 20, paddingHorizontal: 20 },

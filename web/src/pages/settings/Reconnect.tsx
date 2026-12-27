@@ -710,6 +710,7 @@ function ImportPanel({
 
   return (
     <Modal
+      art="importList"
       title={t('settings.reconnect.import')}
       height="capped"
       wide

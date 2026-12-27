@@ -50,7 +50,7 @@ import { CollectorStats } from '../components/CollectorStats';
 import { useFileMenu } from '../components/FileActions';
 import { useScriptMenu } from '../components/ScriptActions';
 import { usePublishCommandPageContext } from '../lib/commands/pageContext';
-import { selectionReach, useDrawnRows } from '../lib/selectionReach';
+import { NO_FOLDS, selectionReach, useDrawnRows } from '../lib/selectionReach';
 import { SelectionReach } from '../components/SelectionReach';
 import {
   IconCheck,
@@ -162,7 +162,9 @@ export function Collector() {
     });
   }, [selected, reach, toast, t]);
 
-  const removal = useRemoval({ selected, base: '/api', drawn, onDone: clearSelection });
+  // A folded package takes its links along in plain sight.
+  const listed = useDrawnRows(groups, NO_FOLDS);
+  const removal = useRemoval({ selected, base: '/api', drawn: listed, onDone: clearSelection });
   const removeRows = useCallback((ids: string[]) => void removal.remove(ids), [removal.remove]);
   // Every staged link of a package, rows the filters and facets hide included.
   const members = useCallback((pkg: string) => collected.filter((x) => (x.package || '') === pkg), [collected]);

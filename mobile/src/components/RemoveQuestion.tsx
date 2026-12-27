@@ -1,21 +1,24 @@
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
 import { keepErase, lastErase } from '../api/eraseChoice';
 import { fmtBytes } from '../api/stats';
 import { eraseChoices, erases, type DiskWeight, type Erase } from '../api/taskActions';
 import type { TranslationKey } from '../i18n/en';
 import { useT } from '../i18n/I18nContext';
-import { useAppearance } from '../theme/AppearanceContext';
-import { TYPE } from '../theme/tokens';
+import type { WindowKind } from '../pictures/windowDrawings';
 import { GlimButton, WellSelector } from './glim';
 import { Cross, Trash, TrashFiles } from './IconBadge';
 import { Sheet } from './Sheet';
-import { Text } from './Text';
 
 const LABELS: Record<Erase, TranslationKey> = {
   nothing: 'actions.removeLinkOnly',
   archives: 'actions.removeLinkAndArchives',
   files: 'actions.removeLinkAndFiles',
+};
+
+const ART: Record<Erase, WindowKind> = {
+  nothing: 'removeLinks',
+  archives: 'removeArchives',
+  files: 'removeFiles',
 };
 
 /**
@@ -36,7 +39,6 @@ export function RemoveQuestion({
   onConfirm: (erase: Erase) => unknown;
 }) {
   const { t } = useT();
-  const { c } = useAppearance();
   const [picked, setPicked] = useState<Erase>();
   const choices = eraseChoices(weight);
   const last = lastErase();
@@ -49,11 +51,10 @@ export function RemoveQuestion({
 
   const line = () => {
     if (chosen === 'nothing') {
-      return t('actions.removeKeepsFiles', { files: weight.files, size: fmtBytes(weight.bytes) });
+      return t('actions.removeKeepsFiles', { size: fmtBytes(weight.bytes) });
     }
     if (gone.files === 0) return t('actions.removeNoArchives');
     return t(chosen === 'archives' ? 'actions.removeErasesArchives' : 'actions.removeErasesFiles', {
-      files: gone.files,
       size: fmtBytes(gone.bytes),
     });
   };
@@ -61,7 +62,9 @@ export function RemoveQuestion({
   return (
     <Sheet
       visible
+      art={ART[gone.files > 0 ? chosen : 'nothing']}
       title={title}
+      sub={line()}
       onClose={onCancel}
       foot={
         <>
@@ -76,15 +79,7 @@ export function RemoveQuestion({
         </>
       }
     >
-      <View style={styles.body}>
-        <Text style={[styles.line, { color: c.text }]}>{line()}</Text>
-        <WellSelector options={choices.map((value) => ({ value, label: t(LABELS[value]) }))} value={chosen} onPick={setPicked} />
-      </View>
+      <WellSelector options={choices.map((value) => ({ value, label: t(LABELS[value]) }))} value={chosen} onPick={setPicked} />
     </Sheet>
   );
 }
-
-const styles = StyleSheet.create({
-  body: { gap: 16 },
-  line: { fontSize: TYPE.title, lineHeight: 24 },
-});
