@@ -36,8 +36,40 @@ English values already in a catalogue that neither list names.
 `prune-untranslated.mjs` drops the owed entries that have since been
 translated, and the `identical` entries that got a word of their own.
 
-The desktop app and the container image are built as described under
-[Installing](installing.md).
+## Build it yourself {#build}
+
+### From a checkout {#checkout}
+
+```sh
+go run ./cmd/knightloader      # then go to http://localhost:8749
+```
+
+### The desktop app {#desktop}
+
+```sh
+go install github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0
+node scripts/desktop.mjs
+```
+
+The bundle lands in `desktop/build/bin`. `--installer` adds the installer for
+Windows or Linux in `desktop/build/installer`. A build made this way never
+updates itself, see `desktop/README.md`.
+
+Linux needs `libgtk-3-dev` and `libwebkit2gtk-4.1-dev`, and the CLI installed
+with `go install -tags gtk3 ...`. Without the tag it looks for GTK 4, and the
+error names a missing package.
+
+Every release tag builds `windows/amd64`, `windows/arm64`, `darwin/universal`,
+`linux/amd64` and `linux/arm64`, and attaches them to the release.
+
+### The container image {#image}
+
+```sh
+docker build --build-arg VERSION=preview --build-arg COMMIT="$(git rev-parse HEAD)" -t knightloader:preview .
+```
+
+Pass both arguments. The build has no access to the repository, so without
+`COMMIT` the program cannot tell which revision it is.
 
 ## This manual
 
@@ -59,6 +91,9 @@ are taken by hand. Run `npm install` and `npx playwright install chromium` in
 `scripts/screenshots` once, then `node shoot.mjs`, or `node shoot.mjs rules` for
 a single picture. The framing needs [uv](https://docs.astral.sh/uv/), which
 fetches Blender on the first run.
+
+`node manual.mjs` in the same folder draws the pictures of this manual into
+`docs/assets/screenshots`, and `node manual.mjs rules-list` draws one of them.
 
 ## Hoster logos
 

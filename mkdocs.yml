@@ -13,6 +13,7 @@ copyright: Copyright (C) 2026 Junker der Provinz. Licensed AGPL-3.0.
 # manual, but they are not part of it.
 exclude_docs: |
   census2html.py
+  decisions.md
   design-language.md
   easter-eggs.md
   jd-feature-census.md
@@ -65,6 +66,9 @@ extra:
 extra_css:
   - assets/hosterlist/buttons.css
 
+extra_javascript:
+  - assets/moved.js
+
 markdown_extensions:
   - admonition
   - attr_list
@@ -73,6 +77,7 @@ markdown_extensions:
   - toc:
       permalink: true
   - pymdownx.details
+  - pymdownx.keys
   - pymdownx.highlight:
       anchor_linenums: true
   - pymdownx.superfences
@@ -80,21 +85,40 @@ markdown_extensions:
       alternate_style: true
 
 nav:
-  - Start here: index.md
-  - Installing: installing.md
-  - What it does: features.md
-  - Supported hosters and debrid services: hosters.md
-  - Configuration: configuration.md
-  - Getting links in: getting-links-in.md
-  - Subscriptions: subscriptions.md
-  - Moving over from JDownloader: from-jdownloader.md
-  - "Click'n'Load": clicknload.md
-  - Bookmarklet, extension and share target: browser-tools.md
-  - Connecting instances and apps: connecting.md
-  - Where files land: where-files-land.md
-  - Debrid drive: debrid-drive.md
-  - MCP server: mcp.md
+  - Getting started:
+      - Start here: index.md
+      - Installing: installing.md
+      - First start: first-start.md
+      - What it does: features.md
+      - Moving over from JDownloader: from-jdownloader.md
+  - Using KnightLoader:
+      - Link collector: link-collector.md
+      - Downloads: downloads.md
+      - Rules: rules.md
+      - Where files land: where-files-land.md
+      - Automation: automation.md
+  - Getting links in:
+      - All the ways in: getting-links-in.md
+      - Browser extension: browser-tools.md
+      - "Click'n'Load": clicknload.md
+      - Subscriptions: subscriptions.md
+      - Torrents: torrents.md
+      - Usenet: usenet.md
+      - Sonarr and Radarr: sonarr-radarr.md
+  - Accounts and hosters:
+      - Accounts: accounts.md
+      - Supported hosters and debrid services: hosters.md
+      - Hoster notes: hoster-notes.md
+      - Captchas: captchas.md
+  - Connecting:
+      - Phone, browser and other instances: connecting.md
+      - Debrid drive: debrid-drive.md
+      - MCP server: mcp.md
+  - Running it:
+      - Configuration: configuration.md
+      - Password and encryption: security.md
+      - Backups: backups.md
+      - Troubleshooting: troubleshooting.md
   - For developers:
       - Architecture: architecture.md
       - Building and testing: development.md
-      - What is not here, and why: decisions.md

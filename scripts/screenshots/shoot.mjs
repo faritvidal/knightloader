@@ -24,31 +24,11 @@ import { dirname, extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { demoPage } from '../../extension/store/demo-page.mjs';
+import { BASE, MIME, PORT, openWeb, root } from './web.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const root = join(here, '..', '..');
-const dist = join(root, 'web', 'dist');
 const extension = join(root, 'extension');
-const fixtures = join(here, 'fixtures');
 const out = join(root, '.github', 'assets', 'screenshots');
-
-// Every timestamp in the fixtures lies shortly before this moment.
-const NOW = new Date('2026-09-24T14:30:00Z');
-
-// The address the Instances page prints. Nothing listens there: every request
-// is answered by this script. home.arpa is reserved for home networks.
-const HOST = 'keep.home.arpa';
-const PORT = 8749;
-const BASE = `http://${HOST}:${PORT}`;
-
-const MIME = {
-  '.css': 'text/css',
-  '.html': 'text/html',
-  '.js': 'text/javascript',
-  '.png': 'image/png',
-  '.svg': 'image/svg+xml',
-  '.woff2': 'font/woff2',
-};
 
 // A page in the window is three wide to two high. It is taken three times as
 // wide as PAGE_WIDTH, which keeps the text sharp through the tilt. The pages
@@ -115,117 +95,16 @@ const SCENES = [
 // The phone app's screens, from left to right.
 const PHONES = ['add', 'overview', 'downloads'];
 
-// Logos of the services the pictures show, keyed by host: from Dashboard Icons
-// where it has one, else the site's own icon. A made-up host such as
-// files.example has none and keeps its monogram.
-const icons = join(fixtures, 'icons');
-
-/**
- * fixture reads the answer to one request: fixtures/<path>.json for
- * /api/<path>. A query can pick a narrower file, so ?host=youtube.com on
- * ytdlp/formats reads ytdlp/formats/youtube.com.json when that exists.
- */
-function fixture(url) {
-  const path = url.pathname.replace(/^\/api\//, '');
-  const narrow = [...url.searchParams.values()][0];
-  for (const name of narrow ? [join(path, narrow), path] : [path]) {
-    const file = join(fixtures, `${name}.json`);
-    if (existsSync(file)) return readFileSync(file, 'utf8');
-  }
-  return null;
-}
-
-function json(name) {
-  return JSON.parse(readFileSync(join(fixtures, `${name}.json`), 'utf8'));
-}
-
-/** iconFile finds the logo of the host or of a domain above it. */
-function iconFile(host) {
-  for (let h = host; h.includes('.'); h = h.slice(h.indexOf('.') + 1)) {
-    for (const ext of ['.svg', '.png']) {
-      const file = join(icons, h + ext);
-      if (existsSync(file)) return file;
-    }
-  }
-  return null;
-}
-
-function hosterIcon(route, host) {
-  const file = iconFile(host);
-  if (!file) return route.fulfill({ status: 204 });
-  return route.fulfill({ contentType: MIME[extname(file)], body: readFileSync(file) });
-}
-
-function hosterIcons(route, hosts) {
-  const answer = { icons: {}, large: [], none: [], pending: [], retryAfter: 0 };
-  for (const host of hosts) {
-    const file = iconFile(host);
-    if (file) answer.icons[host] = `data:${MIME[extname(file)]};base64,${readFileSync(file, 'base64')}`;
-    else answer.none.push(host);
-  }
-  return route.fulfill({ json: answer });
-}
-
-async function answer(route, missing) {
-  const request = route.request();
-  const url = new URL(request.url());
-  if (url.pathname === '/api/hosters/icon') return hosterIcon(route, url.searchParams.get('host') ?? '');
-  if (url.pathname === '/api/hosters/icons') return hosterIcons(route, url.searchParams.getAll('host'));
-  const body = fixture(url);
-  if (body !== null) return route.fulfill({ contentType: 'application/json', body });
-  // A save the page makes on its own succeeds without changing anything.
-  if (request.method() !== 'GET') return route.fulfill({ status: 204 });
-  missing.add(url.pathname);
-  return route.fulfill({ status: 404 });
-}
-
-// The socket opens with the task list and the idle activity counters, as the
-// server's does; everything it would send later is left out.
-function socket(ws) {
-  ws.send(JSON.stringify({ type: 'snapshot', data: json('tasks') }));
-  for (const frame of json('ws')) ws.send(JSON.stringify(frame));
-}
-
-/** Serves a file of the built web UI, or its index for a page's address. */
-function built(route) {
-  const file = normalize(join(dist, decodeURIComponent(new URL(route.request().url()).pathname)));
-  if (file.startsWith(dist) && extname(file) && existsSync(file)) {
-    return route.fulfill({ contentType: MIME[extname(file)] ?? 'application/octet-stream', body: readFileSync(file) });
-  }
-  const index = readFileSync(join(dist, 'index.html'), 'utf8').replace('<head>', '<head><base href="/">');
-  return route.fulfill({ contentType: 'text/html', body: index });
-}
-
-/** A page of the web UI in the dark theme. */
 async function webPage(browser, scene, missing) {
   const width = scene.width ?? PAGE_WIDTH;
-  const context = await browser.newContext({
-    viewport: { width, height: (width * 2) / 3 },
-    deviceScaleFactor: SHOT_WIDTH / width,
-    locale: 'en-US',
-    timezoneId: 'UTC',
-    colorScheme: 'dark',
-    // The pictures show where each page settles, not a transition halfway.
-    reducedMotion: 'reduce',
-  });
-  await context.clock.setFixedTime(NOW);
-  await context.addInitScript(() => {
-    localStorage.setItem('kl-theme', 'dark');
-    localStorage.setItem('kl-lang', 'en');
-  });
-  await context.route(`${BASE}/**`, built);
-  await context.route('**/api/**', (route) => answer(route, missing));
-  await context.routeWebSocket('**/api/ws', socket);
-
-  const page = await context.newPage();
-  await page.goto(BASE + scene.path);
-  await page.locator(scene.ready).first().waitFor();
+  const view = { viewport: { width, height: (width * 2) / 3 }, scale: SHOT_WIDTH / width };
+  const page = await openWeb(browser, { ...scene, ...view }, missing);
   if (scene.act) await scene.act(page);
   await page.evaluate(() => document.fonts.ready);
   // Two ticks of the speed curve, so the live end has joined the history.
   await page.waitForTimeout(2500);
   const png = await page.screenshot();
-  await context.close();
+  await page.context().close();
   return png;
 }
 

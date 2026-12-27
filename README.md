@@ -352,7 +352,7 @@ docker run -d --name knightloader \
 
 KnightLoader runs as uid and gid 1000 and takes over the folders Docker creates for it on the first start; `-e PUID` and `-e PGID` pick another account. On Unraid, add `-e PUID=99 -e PGID=100` and `-e UMASK=000`, so the account you use over SMB can move and delete what KnightLoader downloads.
 
-Then open `http://<host>:8749`. The desktop apps, the Android app and the browser extension are the buttons above. Reverse proxies, updates and building it yourself are covered in the [installation guide](https://junkerderprovinz.github.io/knightloader/installing/).
+Then open `http://<host>:8749`. The desktop apps, the Android app and the browser extension are the buttons above. Reverse proxies and updates are covered in the [installation guide](https://junkerderprovinz.github.io/knightloader/installing/), building it yourself under [building and testing](https://junkerderprovinz.github.io/knightloader/development/#build).
 
 The password is optional. Without one, anybody who reaches the port can use everything, so set one under Settings, Security before others can get there. To reach KnightLoader from outside you don't have to open a port: [pairing](https://junkerderprovinz.github.io/knightloader/connecting/) with the phone app, the browser extension or another instance works over the relay.
 
@@ -418,15 +418,15 @@ KnightLoader runs as a fixed user and cannot write to folders you create yoursel
 The manual lives at
 **[junkerderprovinz.github.io/knightloader](https://junkerderprovinz.github.io/knightloader/)**:
 
-- [Installing](https://junkerderprovinz.github.io/knightloader/installing/) the container, a desktop app, the Android app or the browser extension
-- [What it does](https://junkerderprovinz.github.io/knightloader/features/), area by area
-- [Supported hosters and debrid services](https://junkerderprovinz.github.io/knightloader/hosters/), with their domains, logins and captchas
-- [Configuration](https://junkerderprovinz.github.io/knightloader/configuration/): the environment variables
-- [Getting links in](https://junkerderprovinz.github.io/knightloader/getting-links-in/): watched folders, container files, seedboxes, header profiles
-- [Moving over from JDownloader](https://junkerderprovinz.github.io/knightloader/from-jdownloader/): accounts, rules, passwords and the open download list
-- [Click'n'Load](https://junkerderprovinz.github.io/knightloader/clicknload/) and the [browser extension](https://junkerderprovinz.github.io/knightloader/browser-tools/)
+- [Installing](https://junkerderprovinz.github.io/knightloader/installing/) and the [first start](https://junkerderprovinz.github.io/knightloader/first-start/)
+- [What it does](https://junkerderprovinz.github.io/knightloader/features/), as a list with the page for each function
+- [Accounts](https://junkerderprovinz.github.io/knightloader/accounts/), [supported hosters and debrid services](https://junkerderprovinz.github.io/knightloader/hosters/), [captchas](https://junkerderprovinz.github.io/knightloader/captchas/)
+- [Getting links in](https://junkerderprovinz.github.io/knightloader/getting-links-in/), [browser extension](https://junkerderprovinz.github.io/knightloader/browser-tools/), [Click'n'Load](https://junkerderprovinz.github.io/knightloader/clicknload/), [subscriptions](https://junkerderprovinz.github.io/knightloader/subscriptions/)
+- [Torrents](https://junkerderprovinz.github.io/knightloader/torrents/), [Usenet](https://junkerderprovinz.github.io/knightloader/usenet/), [Sonarr and Radarr](https://junkerderprovinz.github.io/knightloader/sonarr-radarr/)
+- [Rules](https://junkerderprovinz.github.io/knightloader/rules/), [where files land](https://junkerderprovinz.github.io/knightloader/where-files-land/), [automation](https://junkerderprovinz.github.io/knightloader/automation/)
 - [Connecting instances and apps](https://junkerderprovinz.github.io/knightloader/connecting/) with the twelve words
-- [Where files land](https://junkerderprovinz.github.io/knightloader/where-files-land/): folder templates and library rescans
+- [Password and encryption](https://junkerderprovinz.github.io/knightloader/security/), [backups](https://junkerderprovinz.github.io/knightloader/backups/), [configuration](https://junkerderprovinz.github.io/knightloader/configuration/), [troubleshooting](https://junkerderprovinz.github.io/knightloader/troubleshooting/)
+- [Moving over from JDownloader](https://junkerderprovinz.github.io/knightloader/from-jdownloader/)
 - [Architecture](https://junkerderprovinz.github.io/knightloader/architecture/) and [building and testing](https://junkerderprovinz.github.io/knightloader/development/)
 
 <br>
