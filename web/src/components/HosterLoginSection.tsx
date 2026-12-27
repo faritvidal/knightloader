@@ -36,7 +36,7 @@ import { type AccountTraffic, ADD_HUE, LIST_HUE, ServiceConnection, TrafficLine,
 import { IconBack, IconCheck, IconClose, IconSave, IconSignIn } from '../lib/icons';
 import { BrandPicker, type Brand } from './BrandPicker';
 import { catalogBrands } from './CatalogTiles';
-import { ownLogo, ownTile } from './OwnLogos';
+import { hostBrand, ownLogo, ownTile } from './OwnLogos';
 import { DOWNLOAD_PROVIDERS, type DownloadProviderId } from '../lib/catalogs/downloadProviders';
 import { catalogEntry } from '../lib/catalogs/catalog';
 import { IconCloud } from '../lib/glyphs';
@@ -634,14 +634,12 @@ function HosterLoginDialog({
 
   return (
     <Modal
+      logo={picked ? hostBrand(picked.id, picked.label, catalogEntry(DOWNLOAD_PROVIDERS, picked.id)?.mark) : undefined}
       title={title}
       // While adding, the window says what the card it fills is for.
       hint={editing ? undefined : t('accounts.hoster.hint')}
       hue={editing ? LIST_HUE : ADD_HUE}
-      // The picker's window, which the form of the picked hoster stays in, and
-      // an edit opens the same form in the same window.
-      wide
-      pick={!editing}
+      pick={!picked}
       height="capped"
       closeOnBackdrop={!picked}
       onClose={onClose}

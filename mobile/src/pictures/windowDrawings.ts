@@ -23,7 +23,6 @@ export type WindowKind =
   | 'restore'
   | 'run'
   | 'server'
-  | 'signIn'
   | 'start'
   | 'stop'
   | 'variants'
@@ -134,12 +133,6 @@ export const DRAWINGS: Record<WindowKind, Drawing> = {
     pieces: [
       { name: 'server', x: 48, y: 48, width: 58 },
       { name: 'padlock', x: 86, y: 66, width: 34 },
-    ],
-  },
-  signIn: {
-    pieces: [
-      { name: 'globe', x: 52, y: 46, width: 76 },
-      { name: 'padlock', x: 90, y: 66, width: 34 },
     ],
   },
   start: {

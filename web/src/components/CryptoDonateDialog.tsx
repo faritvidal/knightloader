@@ -45,9 +45,16 @@ export function CryptoDonateDialog({ onClose }: { onClose: () => void }) {
 
   return (
     <Modal
+      logo={{
+        id: coin.id,
+        name: coin.name,
+        mark: <CoinMark coin={coin.id} />,
+        paint: { tile: coin.tile.color, ink: coin.tile.ink },
+      }}
       title={t('settings.about.cryptoTitle')}
       hint={t('settings.about.cryptoIntro')}
       sub={t('settings.about.donateAppealCrypto')}
+      height="capped"
       onClose={onClose}
       footer={
         <Button
@@ -60,7 +67,7 @@ export function CryptoDonateDialog({ onClose }: { onClose: () => void }) {
       }
     >
       <div className="glim-give-well">
-        <QRCode matrix={matrix} label={network.address} size={240} />
+        <QRCode matrix={matrix} label={network.address} size={208} />
         {/* Never shortened: an address is checked by eye before sending. */}
         <p dir="ltr" className="glim-give-address glim-num">
           {network.address}

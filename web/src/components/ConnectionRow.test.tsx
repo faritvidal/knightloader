@@ -208,6 +208,6 @@ describe("a connection row's tile", () => {
   });
 
   it('hides the resting drawing of a logo in one ink, as of every other, beside the lit one', () => {
-    expect(rule('.glim-connection-tile :is(.glim-mark-rest, .glim-logo-ink.glim-mark-rest)')).toMatch(/display:\s*none/);
+    expect(rule(':is(.glim-connection-tile, .kl-window-logo) :is(.glim-mark-rest, .glim-logo-ink.glim-mark-rest)')).toMatch(/display:\s*none/);
   });
 });

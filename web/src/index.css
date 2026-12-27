@@ -261,6 +261,13 @@
   height: 1.5rem;
 }
 
+/* The answers of a window stand under a large picture and its question, where
+   a 14px glyph, whose drawing fills three quarters of its box, looks lost. */
+.glim-modal-foot .glim-btn-glyph > svg {
+  width: 1.125rem;
+  height: 1.125rem;
+}
+
 /* What the phone's bottom bar takes from the foot of the window: the bar's 3rem
    and the frame's 1rem under it. A toast or banner pinned to the foot stands
    this much higher. The width is lib/phoneLayout.ts's. */
@@ -3639,6 +3646,29 @@ div:has(> .kl-net-wide) {
   height: auto;
   overflow: visible;
 }
+/* A window about one service shows that service's logo there, on a tile in the
+   brand's colours as its row and its tile in the picker do. */
+.kl-window-logo {
+  --mark-ink: var(--tile-ink);
+  --mark-cut: var(--tile);
+  display: grid;
+  place-items: center;
+  width: 6.5rem;
+  height: 6.5rem;
+  border-radius: 1.5rem;
+  background-color: var(--tile);
+  color: var(--tile-ink);
+  box-shadow: inset 0 0 0 1px var(--tile-edge, transparent), var(--elevation-bare);
+}
+.kl-window-logo-mark {
+  display: flex;
+  width: 3.75rem;
+  height: 3.75rem;
+}
+.kl-window-logo--wordmark { width: min(15rem, 100%); }
+.kl-window-logo--wordmark > .kl-window-logo-mark { width: calc(100% - 2.5rem); height: 2.75rem; }
+.kl-window-logo-mark :is(svg, .glim-logo, .glim-monogram) { width: 100% !important; height: 100% !important; }
+.kl-window-logo-mark .glim-house-mark { color: inherit; }
 .kl-window-lead {
   display: flex;
   flex-direction: column;
@@ -3660,6 +3690,12 @@ div:has(> .kl-net-wide) {
   line-height: 1.5;
   text-wrap: pretty;
   color: var(--stone-text-sub);
+}
+/* The coins stand in one row where the window has the room, so the crypto
+   window with its code and its picture still fits a laptop's screen. */
+@media (min-width: 768px) {
+  .kl-window .glim-give-coins { grid-template-columns: repeat(8, minmax(0, 1fr)); }
+  .kl-window .glim-give-coin { padding-inline: 0; }
 }
 /* Pushes the answers to the end of the row. */
 .kl-window-aside {
@@ -3962,9 +3998,9 @@ div:has(> .kl-net-wide) {
 }
 /* A logo drawn in one ink stands at rest in a rule of the same weight further
    down, which would show it beside its lit drawing. */
-.glim-connection-tile :is(.glim-mark-rest, .glim-logo-ink.glim-mark-rest) { display: none; }
-.glim-connection-tile .glim-mark-hover { display: block; }
-.glim-connection-tile .glim-monogram {
+:is(.glim-connection-tile, .kl-window-logo) :is(.glim-mark-rest, .glim-logo-ink.glim-mark-rest) { display: none; }
+:is(.glim-connection-tile, .kl-window-logo) .glim-mark-hover { display: block; }
+:is(.glim-connection-tile, .kl-window-logo) .glim-monogram {
   background-color: transparent;
   color: var(--tile-ink);
 }

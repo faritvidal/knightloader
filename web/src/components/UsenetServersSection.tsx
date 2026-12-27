@@ -23,6 +23,7 @@ import { USENET_PROVIDERS, type UsenetProvider } from '../lib/usenetProviders';
 import { ADD_HUE, LIST_HUE, ServiceConnection, placeLine, switchAction } from './AccountConnection';
 import type { ConnectionTest } from './ConnectionRow';
 import { BrandPicker, type Brand } from './BrandPicker';
+import { hostBrand } from './OwnLogos';
 import { TestButton } from './TestButton';
 import { Button, ErrorCard, LabelBadge, Modal, NumberInput, PasswordInput, TextInput, ToggleRow, type ButtonVerdict } from './ui';
 import { SettingRow } from '../pages/settings/controls';
@@ -243,7 +244,7 @@ function UsenetConnection({
   return (
     <ServiceConnection
       name={name}
-      host={provider?.site ?? server.host}
+      host={siteOfServer(server.host)}
       status={placeLine(name, server.host)}
       badges={badge}
       test={test}
@@ -260,6 +261,9 @@ function UsenetConnection({
 
 /** The tile for a server of a provider the catalogue does not know. */
 const OTHER = 'other';
+
+/** siteOfServer is the site whose logo a news server wears: its provider's, or the server's own host. */
+const siteOfServer = (host: string) => USENET_PROVIDERS.find((p) => p.host === host)?.site ?? host;
 
 /**
  * ServerDialog is the window a server is added in, the way an account is:
@@ -350,12 +354,12 @@ function ServerDialog({
   const cancel = <Button kind="secondary" labelled icon={<IconClose />} title={t('common.cancel')} onClick={onClose} />;
   return (
     <Modal
+      logo={picking ? undefined : initial.id ? hostBrand(siteOfServer(initial.host), initial.host) : brands.find((b) => b.id === (last ?? OTHER))}
       title={title}
       hint={initial.id ? undefined : t('accounts.usenet.hint')}
       hue={hue}
-      // The picker's window, which the form of the picked provider stays in.
-      pick={!initial.id}
-      height={initial.id ? 'content' : 'capped'}
+      pick={picking}
+      height="capped"
       closeOnBackdrop={picking}
       onClose={onClose}
       footer={

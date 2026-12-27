@@ -37,8 +37,8 @@ export function GlyphMark({ children }: { children: ReactNode }) {
 }
 
 /**
- * ProviderMark is the mark a provider's tile wears, beside its row or at the
- * head of its form: the catalog's mark, or the app's glyph for it.
+ * ProviderMark is the mark a provider's tile wears, beside its row: the
+ * catalog's mark, or the app's glyph for it.
  */
 export function ProviderMark({ mark, glyph, size }: { mark?: TileMark; glyph: ReactNode; size?: number }) {
   return (
@@ -46,6 +46,17 @@ export function ProviderMark({ mark, glyph, size }: { mark?: TileMark; glyph: Re
       {mark ? <TileMarkView mark={mark} /> : glyph}
     </span>
   );
+}
+
+/** brandFace is what a catalog's entry shows on a tile: its mark in the brand's colours, or a glyph of the app's on the accent. */
+export function brandFace(mark: TileMark | ReactNode): Pick<Brand, 'mark' | 'wordmark' | 'paint' | 'tile'> {
+  const lit = isTileMark(mark) && mark.tile && mark.ink ? { tile: mark.tile, ink: mark.ink } : undefined;
+  return {
+    mark: isTileMark(mark) ? <TileMarkView mark={mark} /> : <GlyphMark>{mark}</GlyphMark>,
+    wordmark: (isTileMark(mark) && mark.wordmark) || undefined,
+    paint: lit,
+    tile: lit ? undefined : 'glim-tile-house',
+  };
 }
 
 export interface BrandGroup {
@@ -76,15 +87,11 @@ export function catalogBrands<G extends string, I extends string>(
       .sort((a, b) => Number(!!a.last) - Number(!!b.last))
       .map((item): Brand => {
         const mark = item.mark;
-        const lit = isTileMark(mark) && mark.tile && mark.ink ? { tile: mark.tile, ink: mark.ink } : undefined;
         return {
           id: item.id,
           name: item.label,
           sub: item.status,
-          mark: isTileMark(mark) ? <TileMarkView mark={mark} /> : <GlyphMark>{mark}</GlyphMark>,
-          wordmark: (isTileMark(mark) && mark.wordmark) || undefined,
-          paint: lit,
-          tile: lit ? undefined : 'glim-tile-house',
+          ...brandFace(mark),
           unavailable: item.status ? (item.hint ?? item.status) : undefined,
           ...own?.(item.id as I, isTileMark(mark) ? mark : undefined),
           ...more?.(item.id as I),

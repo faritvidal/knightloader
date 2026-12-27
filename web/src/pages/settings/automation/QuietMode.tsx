@@ -518,8 +518,8 @@ function ServerWindow({
   }
   return (
     <Modal
+      logo={{ id: kind, name: KIND_NAMES[kind], mark: <MediaMark kind={kind} size={52} lit />, paint: LOGOS.get(kind) }}
       title={draft.id ? draft.name || KIND_NAMES[kind] : KIND_NAMES[kind]}
-      wide
       height="capped"
       closeOnBackdrop={false}
       onClose={onClose}
@@ -546,10 +546,6 @@ function ServerWindow({
       }
     >
       <div data-new="picker-form" className="flex flex-col gap-4">
-        <div className="flex items-center gap-3">
-          <MediaMark kind={kind} size={36} />
-          <p className="text-sm text-stone-textSub">{t(TOKEN_HINTS[kind])}</p>
-        </div>
         <SettingRow control="long" label={t('settings.playback.name')} hint={t('settings.playback.nameHint')}>
           <TextInput
             dir="auto"

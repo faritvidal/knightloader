@@ -374,6 +374,7 @@ function AddClientWindow({
 
   return (
     <Modal
+      logo={groups.flatMap((g) => g.brands).find((b) => b.id === picked?.id)}
       title={title}
       hint={picked ? undefined : t('settings.access.mcp.pickHint')}
       hue={HUE}

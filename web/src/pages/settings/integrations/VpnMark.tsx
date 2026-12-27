@@ -1,4 +1,5 @@
-import { ProviderMark } from '../../../components/CatalogTiles';
+import type { Brand } from '../../../components/BrandPicker';
+import { brandFace } from '../../../components/CatalogTiles';
 import { LabelBadge } from '../../../components/ui';
 import type { VpnConnState, VpnProvider } from '../../../lib/api';
 import { catalogEntry } from '../../../lib/catalogs/catalog';
@@ -8,9 +9,9 @@ import type { TranslationKey } from '../../../lib/i18n';
 
 type T = (key: TranslationKey, vars?: Record<string, string | number>) => string;
 
-/** VpnMark is the mark a provider's tile wears in the picker, or the VPN glyph for one without. */
-export function VpnMark({ id, size }: { id: string; size: number }) {
-  return <ProviderMark mark={catalogEntry(VPN_PROVIDERS, id)?.mark} glyph={<IconShieldOn />} size={size} />;
+/** vpnBrand is a provider as its picker's tile shows it, for the head of its windows. */
+export function vpnBrand(p: VpnProvider): Brand {
+  return { id: p.id, name: p.name, ...brandFace(catalogEntry(VPN_PROVIDERS, p.id)?.mark ?? <IconShieldOn />) };
 }
 
 const STATE_WORD: Record<VpnConnState, TranslationKey> = {

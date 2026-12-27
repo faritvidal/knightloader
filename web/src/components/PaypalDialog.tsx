@@ -1,6 +1,7 @@
 import { useState } from 'react';
 
 import { Button, FieldGroup, Modal, TextInput } from './ui';
+import { PayPalLogo } from './donateMarks';
 import { Tabs } from './Tabs';
 import { IconClose } from '../lib/icons';
 import { PAYPAL, PAYPAL_AMOUNTS } from '../lib/donate';
@@ -66,6 +67,7 @@ export function PaypalDialog({ onClose }: { onClose: () => void }) {
   const amountLabel = t('settings.about.paypalAmount');
   return (
     <Modal
+      logo={{ id: 'paypal', name: 'PayPal', mark: <PayPalLogo />, paint: { tile: '#ffffff', ink: '#002991' } }}
       title="PayPal"
       hint={t('settings.about.paypalIntro')}
       sub={t('settings.about.donateAppeal')}

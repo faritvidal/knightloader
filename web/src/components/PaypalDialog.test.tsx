@@ -131,6 +131,11 @@ describe('PaypalDialog', () => {
     expect(src.searchParams.get('currency')).toBe('EUR');
   });
 
+  it("leads with PayPal's logo", async () => {
+    await openWindow();
+    expect(document.querySelector('[role="dialog"] .kl-window-stage .kl-window-logo svg')).not.toBeNull();
+  });
+
   it('draws PayPal buttons in a light box', async () => {
     await openWindow();
     await loadSdk();

@@ -18,7 +18,7 @@ import { pageLang } from '../../../lib/picker';
 import { useToast } from '../../../lib/toast';
 import { SettingRow } from '../controls';
 import { refusalText } from '../tx';
-import { VpnMark, failureOf } from './VpnMark';
+import { failureOf, vpnBrand } from './VpnMark';
 
 const FIELDS: Record<VpnField, { label: TranslationKey; hint?: TranslationKey; secret?: boolean }> = {
   config: { label: 'settings.vpn.field.config', hint: 'settings.vpn.field.configHint' },
@@ -134,10 +134,12 @@ export function VpnPicker({
 
   return (
     <Modal
+      logo={p && vpnBrand(p)}
       title={p ? name : t('settings.vpn.pick')}
+      sub={p && t(p.portForwarding ? 'settings.vpn.portForwardingHint' : 'settings.vpn.noPortForwardingHint', { name })}
       hint={p ? undefined : t('settings.vpn.pickHint')}
       hue={hue}
-      wide
+      wide={!p}
       height="capped"
       closeOnBackdrop={!p}
       onClose={onClose}
@@ -220,12 +222,6 @@ function ConnectForm({
   };
   return (
     <div data-new="picker-form" className="flex flex-col gap-4">
-      <div className="flex items-center gap-3">
-        <VpnMark id={p.id} size={36} />
-        <p className="text-sm text-stone-textSub">
-          {t(p.portForwarding ? 'settings.vpn.portForwardingHint' : 'settings.vpn.noPortForwardingHint', { name })}
-        </p>
-      </div>
       {note && <p className="text-sm text-stone-textSub">{t(note, { name })}</p>}
       {p.state === 'failed' && (
         <p role="status" className="text-sm text-statusFail">

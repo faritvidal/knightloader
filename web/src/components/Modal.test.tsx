@@ -4,6 +4,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 
 import { I18nProvider } from '../lib/i18n';
+import type { Brand } from './BrandPicker';
 import { Modal } from './ui';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -79,4 +80,25 @@ it('keeps the option to stop asking in the row of the buttons', async () => {
   const box = document.querySelector('[role=dialog] [role=checkbox], [role=dialog] input[type=checkbox]')!;
   const row = box.closest('.glim-modal-foot')!;
   expect(row.textContent).toMatch(/Do not ask again.*Remove$/i);
+});
+
+it('leads with the logo of the service it is about, lit in that brand\'s colours', async () => {
+  const draw = (logo: Brand) =>
+    act(async () => {
+      root.render(
+        <I18nProvider>
+          <Modal title="Add an account" logo={logo} onClose={() => {}} />
+        </I18nProvider>,
+      );
+    });
+  const tile = () => document.querySelector<HTMLElement>('.kl-window-stage .kl-window-logo')!;
+
+  await draw({ id: 'a', name: 'Alpha', mark: <svg data-mark="alpha" />, paint: { tile: '#123456', ink: '#ffffff' } });
+  expect(tile().querySelector('[data-mark="alpha"]')).not.toBeNull();
+  expect(tile().style.getPropertyValue('--tile')).toBe('#123456');
+  expect(tile().className).not.toContain('kl-window-logo--wordmark');
+
+  await draw({ id: 'b', name: 'Beta', mark: <svg data-mark="beta" />, wordmark: true, tile: 'glim-tile-house' });
+  expect(tile().className).toContain('kl-window-logo--wordmark');
+  expect(tile().className).toContain('glim-tile-house');
 });

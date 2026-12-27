@@ -19,6 +19,7 @@ import { message } from '../lib/intake';
 import { IconCheck, IconClose, IconSave } from '../lib/icons';
 import { ADD_HUE, LIST_HUE, ServiceConnection, placeLine, switchAction } from './AccountConnection';
 import type { ConnectionTest } from './ConnectionRow';
+import { hostBrand } from './OwnLogos';
 import { TestButton } from './TestButton';
 import { Button, ErrorCard, LabelBadge, Modal, PasswordInput, TextInput, type ButtonVerdict } from './ui';
 import { SettingRow } from '../pages/settings/controls';
@@ -272,6 +273,7 @@ function IndexerDialog({
   return (
     <Modal
       art="indexer"
+      logo={initial.id ? hostBrand(hostOf(initial.url), initial.name) : undefined}
       title={initial.id ? t('indexers.editTitle', { name: initial.name }) : t('indexers.addTitle')}
       hint={initial.id ? undefined : t('indexers.hint')}
       hue={hue}

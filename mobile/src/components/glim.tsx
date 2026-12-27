@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { cloneElement, isValidElement, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   ActivityIndicator,
   Animated,
@@ -20,7 +20,7 @@ import { lightnessOf } from '../theme/contrast';
 import { useT } from '../i18n/I18nContext';
 import { EmptyPicture } from '../pictures/EmptyPicture';
 import type { EmptyKind } from '../pictures/emptyArt';
-import { ButtonRow, usePlaceInRow } from './ButtonRow';
+import { ButtonRow, SheetFoot, usePlaceInRow } from './ButtonRow';
 import { BUTTON_FIT, BUTTON_HINT } from './buttonFit';
 import { InfoTip, Tip } from './InfoTip';
 import { Glyph } from './glyphs';
@@ -935,10 +935,12 @@ export function GlimButton({
   const shadow = off || asking ? undefined : tone === 'solid' ? accentLight(light, fill) : controlShadow(light, dark);
   const press = usePress();
   const spins = busy || question.running;
+  const inSheet = useContext(SheetFoot);
+  const glyph = icon?.(ink);
   const word = asking ? ask : label;
   const [widths, setWidths] = useState<Record<string, number>>({});
   const place = usePlaceInRow(
-    widths[word] === undefined ? null : { word: widths[word], glyph: icon ? BUTTON_GLYPH : 0, hint: !!hint && !asking },
+    widths[word] === undefined ? null : { word: widths[word], glyph: icon ? (inSheet ? SHEET_GLYPH : BUTTON_GLYPH) : 0, hint: !!hint && !asking },
     asking,
   );
   const fit = place?.fit ?? 'roomy';
@@ -988,7 +990,7 @@ export function GlimButton({
           )}
         </View>
       )}
-      {spins ? <ActivityIndicator color={ink} /> : fit !== 'words' && icon?.(ink)}
+      {spins ? <ActivityIndicator color={ink} /> : fit !== 'words' && (inSheet && isValidElement<{ size?: number }>(glyph) ? cloneElement(glyph, { size: SHEET_GLYPH }) : glyph)}
       <Text
         style={[styles.buttonLabel, asking && styles.askingLabel, { color: ink }]}
         numberOfLines={2}
@@ -1003,6 +1005,8 @@ export function GlimButton({
 
 /** The room a button's glyph takes before its word, the larger of the two sizes the glyphs are drawn at. */
 const BUTTON_GLYPH = 18;
+/** A glyph's size on a button in the foot of a sheet. */
+const SHEET_GLYPH = 20;
 
 /** A card that is pressed as a whole, such as a row that opens something. It
  *  gives way under the finger as a button does. */

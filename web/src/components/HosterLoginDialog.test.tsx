@@ -139,6 +139,14 @@ async function fillIn() {
 const save = () => act(async () => button(en['accounts.save'])!.click());
 
 describe('the hoster login window', () => {
+  it('leads with the logo of the hoster that was picked', async () => {
+    await openPicker();
+    expect(dialog()!.querySelector('.kl-window-logo')).toBeNull();
+    const tile = rapidgatorTile();
+    await act(async () => (tile.querySelector('button') ?? tile).click());
+    expect(dialog()!.querySelector('.kl-window-stage .kl-window-logo')).not.toBeNull();
+  });
+
   it('shows a hoster’s name alone on its tile, as the debrid and cloud pickers do', async () => {
     await openPicker();
     expect(rapidgatorTile().querySelector('.glim-readme-btn-sub')).toBeNull();

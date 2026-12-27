@@ -15,6 +15,7 @@ import { IconAdd, IconClose, IconConfirm, IconPencil, IconTrash } from '../../..
 import { usePhoneLayout } from '../../../lib/phoneLayout';
 import { useToast } from '../../../lib/toast';
 import { refusalText } from '../tx';
+import { vpnBrand } from './VpnMark';
 import { ConfigField, ConfigNameField } from './VpnPicker';
 
 /** How the engine refuses a file, in the reader's language. */
@@ -200,6 +201,7 @@ function AddConfigWindow({
 
   return (
     <Modal
+      logo={vpnBrand(p)}
       title={t('settings.vpn.configs.addTitle', { name: p.name })}
       hue={hue}
       wide

@@ -806,6 +806,7 @@ function CredentialDialog({
 
   return (
     <Modal
+      logo={picked ? brands.find((b) => b.id === picked.id) : undefined}
       title={title}
       // While adding, the window says what the card it fills is for.
       hint={
@@ -816,10 +817,7 @@ function CredentialDialog({
           : undefined
       }
       hue={mode === 'new' ? ADD_HUE : LIST_HUE}
-      // The picker's window, which the form of the picked brand stays in, and
-      // an edit opens the same form in the same window.
-      wide
-      pick={mode === 'new'}
+      pick={!picked}
       height="capped"
       closeOnBackdrop={!picked}
       onClose={onClose}

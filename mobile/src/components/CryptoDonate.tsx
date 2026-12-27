@@ -79,13 +79,14 @@ export function CryptoDonate({ visible, onClose }: { visible: boolean; onClose: 
   return (
     <Sheet
       visible={visible}
+      logo={{ source: COIN_MARKS[coin.id], tile: coin.tile.color, ink: coin.tile.ink }}
       title={t('settings.cryptoTitle')}
       info={t('settings.cryptoIntro')}
+      sub={t('settings.donateAppealCrypto')}
       onClose={onClose}
       foot={<GlimButton tone="quiet" label={t('settings.donateClose')} icon={(ink) => <Cross color={ink} />} onPress={onClose} />}
     >
       <View style={styles.body}>
-        <Text style={[styles.appeal, { color: c.text }]}>{t('settings.donateAppealCrypto')}</Text>
         <View style={[styles.code, { backgroundColor: c.surface2, ...corners.card }]}>
           {/* Black on white in both themes: an inverted code is outside
               the standard, and the scanners that refuse it are the wallet
@@ -259,7 +260,6 @@ function QrCode({ rows, size, label }: { rows: boolean[][]; size: number; label:
 
 const styles = StyleSheet.create({
   body: { gap: 16, paddingTop: 4 },
-  appeal: { fontSize: TYPE.body, lineHeight: 20 },
   code: { alignItems: 'center', gap: 12, padding: 16 },
   plate: { padding: 12, backgroundColor: '#ffffff' },
   address: {

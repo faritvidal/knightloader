@@ -10,6 +10,8 @@ import { EmptyState as GlimEmptyState } from '@glimstone/react/EmptyState';
 import { EmptyPicture, type EmptyKind } from './pictures/emptyArt';
 import { WindowPicture } from './pictures/windowArt';
 import type { WindowKind } from './pictures/windowDrawings';
+import type { Brand } from './BrandPicker';
+import { WindowLogo } from './WindowLogo';
 import { createPortal } from 'react-dom';
 import type { ButtonHTMLAttributes, CSSProperties, InputHTMLAttributes, ReactNode, Ref, RefObject } from 'react';
 import { hueVars } from '../lib/appearance';
@@ -2168,6 +2170,7 @@ export function Modal({
   title,
   hint,
   art,
+  logo,
   sub,
   aside,
   onClose,
@@ -2187,6 +2190,8 @@ export function Modal({
   hint?: string;
   /** The picture of what the window does, over its title. */
   art?: WindowKind;
+  /** The logo of the service the window is about, in the picture's place. */
+  logo?: Brand;
   /** The one line under the title that says what follows from the answer. */
   sub?: ReactNode;
   /** What stands at the start of the button row, such as an option of this one answer. */
@@ -2326,9 +2331,9 @@ export function Modal({
           </div>
         ) : (
           <>
-            {art && (
+            {(logo || art) && (
               <div className="kl-window-stage">
-                <WindowPicture key={art} kind={art} />
+                {logo ? <WindowLogo key={logo.id} brand={logo} /> : art && <WindowPicture key={art} kind={art} />}
               </div>
             )}
             <div className="kl-window-lead">

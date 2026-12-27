@@ -1,5 +1,7 @@
+import { BrandMark } from './ReadmeButton';
 import { Button, Modal } from './ui';
 import { IconClose } from '../lib/icons';
+import { COFFEE_CUP_SVG } from '../lib/appMarks';
 import { COFFEE_WIDGET } from '../lib/donate';
 import { useT } from '../lib/i18n';
 
@@ -14,6 +16,7 @@ export function CoffeeDialog({ onClose }: { onClose: () => void }) {
     // As tall as the screen allows less a margin: BMAC's payment step runs to
     // about 1200px, and every pixel here is scrolling a donor is spared.
     <Modal
+      logo={{ id: 'coffee', name: 'Buy Me a Coffee', mark: <BrandMark svg={COFFEE_CUP_SVG} />, tile: 'glim-tile-coffee' }}
       title="Buy Me a Coffee"
       hint={t('settings.about.coffeeIntro')}
       sub={t('settings.about.donateAppeal')}

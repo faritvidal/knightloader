@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Animated, Easing, Keyboard, Modal, PanResponder, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Animated, Easing, Image, Keyboard, Modal, PanResponder, Pressable, ScrollView, StyleSheet, View, useWindowDimensions, type ImageSourcePropType } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FloatingPalette, useAppearance } from '../theme/AppearanceContext';
 import { settle, useMotion } from '../theme/MotionContext';
@@ -7,13 +7,20 @@ import { floatShadow } from '../theme/light';
 import { TYPE } from '../theme/tokens';
 import { WindowPicture } from '../pictures/WindowPicture';
 import type { WindowKind } from '../pictures/windowDrawings';
-import { ButtonRow } from './ButtonRow';
+import { ButtonRow, SheetFoot } from './ButtonRow';
 import { InfoTip } from './InfoTip';
 import { NoArrival } from './Moving';
 import { Text } from './Text';
 
 /** How far the head has to be pulled down before the sheet lets go. */
 const PULL_TO_CLOSE = 90;
+
+/** A brand's logo as a white bitmap, and the colours of the tile it stands on. */
+export interface SheetLogo {
+  source: ImageSourcePropType;
+  tile: string;
+  ink: string;
+}
 
 /**
  * A window that comes up from the foot of the screen (GlimStone's sheet): a
@@ -24,6 +31,7 @@ const PULL_TO_CLOSE = 90;
 export function Sheet({
   visible,
   art,
+  logo,
   title,
   info,
   sub,
@@ -36,6 +44,8 @@ export function Sheet({
   visible: boolean;
   /** The picture of what the answer does, on a band across the head. */
   art?: WindowKind;
+  /** The logo of the brand the sheet is about, in the picture's place. */
+  logo?: SheetLogo;
   title: string;
   info?: string;
   /** The one line under the title that says what follows from the answer. */
@@ -53,6 +63,7 @@ export function Sheet({
   const { motion } = useMotion();
   const { height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
+  const staged = !!(art || logo);
   const drop = useRef(new Animated.Value(height)).current;
   // The pull is built once, so it reads what changes through here.
   const live = useRef({ onClose, motion, height, held });
@@ -124,11 +135,17 @@ export function Sheet({
         >
           <FloatingPalette>
             <View {...pull.panHandlers}>
-              <View style={art ? [styles.stage, { backgroundColor: c.surface2 }] : styles.pull}>
+              <View style={staged ? [styles.stage, { backgroundColor: c.surface2 }] : styles.pull}>
                 <View style={[styles.grip, { backgroundColor: c.toggleOff }]} />
-                {art ? <WindowPicture kind={art} /> : null}
+                {logo ? (
+                  <View style={[styles.logo, { backgroundColor: logo.tile }]}>
+                    <Image source={logo.source} style={styles.logoMark} tintColor={logo.ink} resizeMode="contain" />
+                  </View>
+                ) : art ? (
+                  <WindowPicture kind={art} />
+                ) : null}
               </View>
-              <View style={[styles.shead, art ? styles.under : null]}>
+              <View style={[styles.shead, staged ? styles.under : null]}>
                 <View style={styles.titleLine}>
                   <Text style={[styles.title, { color: c.text }]} accessibilityRole="header">
                     {title}
@@ -149,7 +166,9 @@ export function Sheet({
             ) : null}
             {foot ? (
               <View style={styles.sfoot}>
-                <ButtonRow>{foot}</ButtonRow>
+                <SheetFoot.Provider value>
+                  <ButtonRow>{foot}</ButtonRow>
+                </SheetFoot.Provider>
               </View>
             ) : null}
           </FloatingPalette>
@@ -163,6 +182,8 @@ const styles = StyleSheet.create({
   sheet: { position: 'absolute', left: 8, right: 8, overflow: 'hidden' },
   pull: { paddingTop: 8 },
   stage: { alignItems: 'center', paddingTop: 8, paddingBottom: 16 },
+  logo: { width: 88, height: 88, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  logoMark: { width: 52, height: 52 },
   grip: { width: 36, height: 4, borderRadius: 2, alignSelf: 'center', marginBottom: 12, opacity: 0.6 },
   shead: { gap: 6, paddingBottom: 12, paddingHorizontal: 20 },
   under: { paddingTop: 20 },

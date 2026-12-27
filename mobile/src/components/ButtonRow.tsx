@@ -12,6 +12,9 @@ interface InRow {
 
 export const ButtonRowContext = createContext<InRow | null>(null);
 
+/** True in the foot of a sheet, whose answers stand under a large picture and draw their glyphs larger. */
+export const SheetFoot = createContext(false);
+
 const same = (a: ButtonParts | undefined, b: ButtonParts) => a?.word === b.word && a.glyph === b.glyph && a.hint === b.hint;
 
 /**
