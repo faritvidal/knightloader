@@ -550,7 +550,7 @@ export const de: Dict = {
   'settings.toneFollow': 'Wie der Akzent',
   'settings.toneStrength': 'Stärke',
   'settings.toneStrength.neutral': 'Neutral',
-  'settings.toneStrength.soft': 'Leise',
+  'settings.toneStrength.soft': 'Dezent',
   'settings.toneStrength.strong': 'Kräftig',
   'settings.picker.area': 'Sättigung und Helligkeit',
   'settings.picker.hue': 'Farbton',

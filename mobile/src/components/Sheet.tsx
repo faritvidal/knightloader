@@ -77,7 +77,9 @@ export function Sheet({
   // A modal's window is covered by the keyboard instead of resized, so the
   // sheet rises by the keyboard's height itself.
   const [keyboard, setKeyboard] = useState(0);
-  const room = height - insets.top - 48 - keyboard;
+  // Android reports the keyboard without the navigation bar below it.
+  const below = keyboard + insets.bottom + 8;
+  const room = height - insets.top - 16 - below;
   useEffect(() => {
     const shown = Keyboard.addListener('keyboardDidShow', (e) => setKeyboard(e.endCoordinates.height));
     const hidden = Keyboard.addListener('keyboardDidHide', () => setKeyboard(0));
@@ -131,7 +133,7 @@ export function Sheet({
           style={[
             styles.sheet,
             {
-              bottom: 8 + (keyboard || insets.bottom),
+              bottom: below,
               maxHeight: room,
               height: tall ? room : undefined,
               borderRadius: corners.card.borderRadius + 4,

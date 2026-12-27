@@ -534,7 +534,7 @@ export const de: Dict = {
   'settings.toneHint': 'Der Grundton gibt allen Flächen einen Hauch Farbe. Er folgt dem Akzent, bis du eine eigene Farbe wählst, und die Stärke bestimmt, wie viel davon zu sehen ist.',
   'settings.toneStrength': 'Stärke',
   'settings.toneNeutral': 'Neutral',
-  'settings.toneSoft': 'Leise',
+  'settings.toneSoft': 'Dezent',
   'settings.toneStrong': 'Kräftig',
   'settings.accentRainbowOwns': 'Der Regenbogen-Modus vergibt die Farben gerade nach Position. Diese Farbe wirkt weiter, aber nur noch dort, wo keine Position gilt.',
   'settings.colours': 'Farben',

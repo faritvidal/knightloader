@@ -467,7 +467,7 @@ const MESSAGES = {
     'options.toneHint': `Der Grundton gibt allen Flächen einen Hauch Farbe. Er folgt dem Akzent, bis du eine eigene Farbe wählst, und die Stärke bestimmt, wie viel davon zu sehen ist.`,
     'options.toneStrengthLabel': `Stärke`,
     'options.toneNeutral': `Neutral`,
-    'options.toneSoft': `Leise`,
+    'options.toneSoft': `Dezent`,
     'options.toneStrong': `Kräftig`,
     'options.toneFollow': `Wie der Akzent`,
     'options.hueOwn': `Eigene Farbe`,

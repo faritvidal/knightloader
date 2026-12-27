@@ -263,10 +263,13 @@
 
 /* The answers of a window stand under a large picture and its question, where
    a 14px glyph, whose drawing fills three quarters of its box, looks lost. */
+.glim-modal-foot { --foot-glyph: 1.125rem; }
+.glim-modal-foot[data-row-fit] { --foot-glyph: 0.875rem; }
 .glim-modal-foot .glim-btn-glyph > svg {
-  width: 1.125rem;
-  height: 1.125rem;
+  width: var(--foot-glyph);
+  height: var(--foot-glyph);
 }
+.glim-modal-foot .glim-btn-glyph > .glim-busy-ring { --ring-size: var(--foot-glyph); }
 
 /* What the phone's bottom bar takes from the foot of the window: the bar's 3rem
    and the frame's 1rem under it. A toast or banner pinned to the foot stands
@@ -5398,7 +5401,7 @@ div:has(> .kl-net-wide) {
 
 /* Outside the layers, where it beats the padding utilities of the app's own
    Button (watchButtonRowFit). */
-[data-row-fit] .glim-btn:not(.glim-btn-icon) {
+:is([data-row-fit="tight"], [data-row-fit="words"]) .glim-btn:not(.glim-btn-icon) {
   padding-inline: var(--space-4);
   gap: var(--space-3);
 }
@@ -9258,6 +9261,111 @@ a.glim-version-number {
   .glim-window--large {
     max-width: 45rem;
   }
+  /* A window that asks leads with a picture of what is about to happen, on a
+     band as wide as the card, and the question under it takes the notch's
+     place. One quieter line may follow it, and the rest waits in its (i). A
+     screen too short for the picture keeps the question and the foot in view. */
+  .glim-window--picture { overflow: hidden; }
+  .glim-window--picture:not(.glim-window--large, .glim-window--wide, .glim-window--full) { max-width: 37rem; }
+  .glim-window-picture {
+    display: grid;
+    flex: none;
+    place-items: center;
+    min-height: 8.5rem;
+    padding: var(--space-10) var(--space-10) var(--space-8);
+    background-color: var(--stone-surface2);
+  }
+  .glim-window-picture > * { display: block; width: 8.5rem; }
+  .glim-window-picture svg { display: block; width: 100%; height: auto; overflow: visible; }
+  .glim-window-ask {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    gap: var(--space-3);
+    padding: var(--space-9) var(--space-10) 0;
+  }
+  .glim-window-question-row {
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+  }
+  .glim-window-question {
+    margin: 0;
+    color: var(--stone-text);
+    font-size: var(--text-heading);
+    font-weight: var(--font-weight-strong);
+    line-height: 1.25;
+    letter-spacing: var(--tracking-status);
+    text-align: start;
+    text-wrap: balance;
+    overflow-wrap: break-word;
+  }
+  .glim-window-sub {
+    margin: 0;
+    color: var(--stone-text-sub);
+    line-height: 1.45;
+    text-wrap: pretty;
+    overflow-wrap: break-word;
+  }
+  .glim-window-sub-hint {
+    display: inline-flex;
+    margin-inline-start: var(--space-3);
+    vertical-align: middle;
+  }
+  /* A logo that spells its name out is the title already, so the heading is
+     left to screen readers wherever the logo is in view. */
+  @media not all and (max-height: 30rem) {
+    .glim-window-question--drawn {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+  }
+  .glim-window--picture > :is(.glim-window-body, .glim-give-body) { padding-top: var(--space-8); }
+  .glim-window--picture > .glim-modal-foot { padding-inline: var(--space-10); }
+  /* The box, and not its press area, lines up with the question. */
+  .glim-window--picture .glim-window-start > .glim-checkbox { margin-inline-start: calc(-1 * var(--space-3)); }
+  /* A window about one service shows that service's logo there, and the band
+     takes the brand's colour from edge to edge. */
+  .glim-window-picture:has(> .glim-window-logo) {
+    place-items: stretch;
+    min-height: 9rem;
+    padding: 0;
+  }
+  .glim-window-picture > .glim-window-logo {
+    display: grid;
+    place-items: center;
+    width: auto;
+    background-color: var(--tile, var(--accent));
+    color: var(--tile-ink, var(--accent-contrast));
+    box-shadow: inset 0 -1px 0 0 var(--tile-edge, transparent);
+    --mark-ink: currentColor;
+    --mark-cut: var(--tile, var(--accent));
+  }
+  .glim-window-logo svg { width: 4.5rem; height: 4.5rem; }
+  .glim-window-logo--wordmark svg { width: 15rem; height: 3.25rem; }
+  .glim-window-logo .glim-mark-rest { display: none; }
+  .glim-window-logo .glim-mark-hover { display: grid; place-items: center; }
+  .glim-window--picture > .glim-window-body:empty { display: none; }
+  /* A giving window holds more than a question does, so it may use the whole
+     height of the scrim, and on a short screen its logo gives up some first. */
+  .glim-window--picture:has(> .glim-give-body) { max-height: 100%; }
+  @media (max-height: 58rem) {
+    .glim-window--picture:has(> .glim-give-body) { --give-rest: 44rem; }
+    .glim-window--picture:has(> .glim-give-body) > .glim-window-picture { min-height: 6.5rem; }
+    .glim-window--picture:has(> .glim-give-body) .glim-window-logo:not(.glim-window-logo--wordmark) svg { width: 3.25rem; height: 3.25rem; }
+  }
+  @media (max-height: 30rem) {
+    .glim-window-picture { display: none; }
+  }
+  @media (max-width: 640px) {
+    .glim-window-ask,
+    .glim-window--picture > .glim-modal-foot { padding-inline: var(--space-9); }
+  }
+
   /* The context menu and the menus of the bar (ContextMenu, MenuBar). Both sit
      on the body, so no card or scroll box clips them, and a submenu is a menu
      of its own beside its row: inside the first one, that menu's scrolling
@@ -11507,11 +11615,12 @@ a.glim-version-number {
     color: var(--stone-surface);
   }
 
-  /* A row of buttons short of room (watchButtonRowFit). "tight" moves them
-     closer together and "words" drops the glyphs beside the words as well. A
-     busy button's ring then stands over its words, so its width stays. */
-  [data-row-fit] { gap: var(--space-4); }
-  [data-row-fit] .glim-btn.glim-btn {
+  /* A row of buttons short of room (watchButtonRowFit). "glyphs" takes a
+     window's glyphs back to the words' size, "tight" moves the buttons closer
+     together too, and "words" drops the glyphs beside the words as well. A busy
+     button's ring then stands over its words, so its width stays. */
+  :is([data-row-fit="tight"], [data-row-fit="words"]) { gap: var(--space-4); }
+  :is([data-row-fit="tight"], [data-row-fit="words"]) .glim-btn.glim-btn {
     min-width: 0;
     padding-inline: var(--space-4);
     gap: var(--space-3);

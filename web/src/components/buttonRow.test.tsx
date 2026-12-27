@@ -13,7 +13,7 @@ beforeEach(() => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   vi.spyOn(Element.prototype, 'getClientRects').mockReturnValue([{}] as unknown as DOMRectList);
   vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
-    const wrapped = this.textContent === 'Save' && !this.closest('[data-row-fit]');
+    const wrapped = this.textContent === 'Save' && !this.closest('[data-row-fit="tight"]');
     return new DOMRect(0, wrapped ? 40 : 0, 80, 32);
   });
   host = document.body.appendChild(document.createElement('div'));

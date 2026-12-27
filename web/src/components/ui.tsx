@@ -2377,7 +2377,7 @@ export function Modal({
         {footer && (
           <div
             ref={watchButtonRowFit}
-            className="glim-modal-foot flex flex-wrap items-center justify-end gap-3 data-[row-fit]:gap-2"
+            className="glim-modal-foot flex flex-wrap items-center justify-end gap-3 data-[row-fit=tight]:gap-2 data-[row-fit=words]:gap-2"
           >
             {(aside || mute) && (
               <span className="kl-window-aside">
