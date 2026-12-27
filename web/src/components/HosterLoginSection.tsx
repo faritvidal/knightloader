@@ -191,7 +191,7 @@ export function useHosterLogins(onEnabledHosts?: (hosts: string) => void): Hoste
 function signInPageOf(login: HosterLogin): SiteLogin {
   return {
     id: login.signInSite ?? '',
-    name: login.host,
+    name: login.label,
     host: login.host,
     loginUrl: '',
     domains: [],
@@ -225,7 +225,7 @@ export function HosterLoginRows({ data }: { data: HosterLogins }) {
   const { setOpen } = data;
   return (
     <>
-      {[...(data.logins ?? [])].sort(byHost).map((login) => (
+      {[...(data.logins ?? [])].sort(byLabel).map((login) => (
         <HosterConnection
           key={login.host}
           login={login}
@@ -285,8 +285,8 @@ export function HosterLoginWindows({ data }: { data: HosterLogins }) {
   }
 }
 
-function byHost(a: HosterLogin, b: HosterLogin): number {
-  return a.host.localeCompare(b.host, pageLang(), { sensitivity: 'base' });
+function byLabel(a: HosterLogin, b: HosterLogin): number {
+  return a.label.localeCompare(b.label, pageLang(), { sensitivity: 'base' });
 }
 
 function byName(a: SiteLogin, b: SiteLogin): number {
@@ -427,7 +427,7 @@ function HosterConnection({
   const why = !off && login.status !== 'active' ? loginDetail(t, login) : undefined;
   return (
     <ServiceConnection
-      name={login.host}
+      name={login.label}
       catalogMark={catalogEntry(DOWNLOAD_PROVIDERS, login.host)?.mark}
       host={login.host}
       badges={badge}
@@ -499,7 +499,7 @@ function HosterLoginDialog({
   const { t } = useT();
   const [last, setLast] = useState<string>();
   const [picked, setPicked] = useState<HosterHost | null>(
-    editing ? { id: editing.host, label: editing.host } : null,
+    editing ? { id: editing.host, label: editing.label } : null,
   );
   const [username, setUsername] = useState(editing?.username ?? '');
   const [password, setPassword] = useState(editing ? REDACTED : '');
@@ -543,8 +543,10 @@ function HosterLoginDialog({
   // take.
   // GlimStone's catalog names the hosters it knows and gives their marks, by
   // the domain a login is filed under; the rest bring the logo their site has.
+  // The name is the server's for all of them, as the window and the row have it.
   const configured = new Set(existing.map((e) => e.host));
   const offered = hosts.filter((h) => !configured.has(h.id) && !siteForHost(h.id, sites));
+  const labels = new Map(offered.map((h) => [h.id, h.label]));
   const known = new Set<string>(DOWNLOAD_PROVIDERS.entries.filter((e) => e.group === 'hoster').map((e) => e.id));
   // A bundled wordmark is drawn four times as wide as a mark, so its tile has to make room.
   const wide = (site: string) => !!ownLogo(site)?.info.wordmark;
@@ -559,7 +561,9 @@ function HosterLoginDialog({
       },
       undefined,
       (id, mark) => ownTile(mark, id),
-    ).flatMap((g) => g.brands),
+    )
+      .flatMap((g) => g.brands)
+      .map((b) => ({ ...b, name: labels.get(b.id) ?? b.name })),
     ...offered
       .filter((h) => !known.has(h.id))
       .map((h) => ({ id: h.id, name: h.label, host: h.id, wordmark: wide(h.id) })),

@@ -166,7 +166,7 @@ export function needsOf(src: NeedSources): Need[] {
       if (open([key])) fails.push({ kind: 'login', key, covers: [key], tone: 'fail', login: l });
     } else if (l.expiry && endsSoon(l.expiry, src.now)) {
       const key = `expiry:login:${l.host}:${l.expiry}`;
-      if (open([key])) warns.push({ kind: 'expiry', key, covers: [key], tone: 'warn', name: l.host, expiry: l.expiry });
+      if (open([key])) warns.push({ kind: 'expiry', key, covers: [key], tone: 'warn', name: l.label, expiry: l.expiry });
     }
   }
 

@@ -267,7 +267,7 @@ function NeedsWindow({ needs, feed, onClose }: { needs: Need[]; feed: NeedsFeed;
               : need.login.askCode
                 ? 'overview.needs.loginNeedsCode'
                 : 'overview.needs.loginRejected',
-            { name: need.login.host },
+            { name: need.login.label },
           ),
           sub: loginDetail(t, need.login),
           open: accounts,

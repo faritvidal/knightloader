@@ -59,6 +59,7 @@ var codeAsks = map[string]string{"needed": codeOwnCodeNeeded, "wrong": codeOwnCo
 // is forgotten.
 type LoginState struct {
 	Host     string      `json:"host"`
+	Label    string      `json:"label"`
 	Username string      `json:"username"`
 	Status   LoginStatus `json:"status"`
 	Detail   string      `json:"detail,omitempty"`

@@ -12,6 +12,7 @@ import {
   type AccountPause,
   type CatalogueService,
   type CredentialField,
+  type HosterLogin,
   type ResolverInfo,
   type VerifyResult,
   fetchAccounts,
@@ -237,7 +238,7 @@ export function Accounts() {
     ...switchable(debridRows),
     ...(hoster.logins ?? []).map((l) => ({
       key: `login:${l.host}`,
-      label: l.host,
+      label: l.label,
       iconHost: l.host,
       enabled: l.enabled,
       onToggle: (enabled: boolean) => void hoster.toggle(l, enabled),
@@ -363,6 +364,7 @@ export function Accounts() {
           goes. */}
       <RoutingSection
         accounts={accounts}
+        logins={hoster.logins ?? []}
         catalogue={catalogue}
         signature={`${(accounts ?? []).map((a) => a.service).sort().join(',')}|${loginHosts}|${usenetSaves}`}
         captcha={
@@ -1012,11 +1014,13 @@ const ROW_TIPS: Partial<Record<string, TranslationKey>> = {
 
 function RoutingSection({
   accounts,
+  logins,
   catalogue,
   signature,
   captcha,
 }: {
   accounts: Account[];
+  logins: HosterLogin[];
   catalogue: CatalogueService[];
   signature: string;
   /** The captcha priority card, which stands beside the download one. */
@@ -1046,7 +1050,10 @@ function RoutingSection({
 
   const byId = new Map(catalogue.map((s) => [s.id, s]));
   const labelFor = (id: string) => {
-    if (id.startsWith(LOGIN_ROW)) return id.slice(LOGIN_ROW.length);
+    if (id.startsWith(LOGIN_ROW)) {
+      const site = id.slice(LOGIN_ROW.length);
+      return logins.find((l) => l.host === site)?.label ?? site;
+    }
     return byId.get(id)?.label ?? resolverLabel(id, t);
   };
   const tipFor = (id: string) => {

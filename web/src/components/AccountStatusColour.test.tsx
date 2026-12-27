@@ -68,13 +68,14 @@ it('paints a signed-in site in the success colour', () => {
 it('paints a hoster login that waits for a sign-in or a code in the danger colour', () => {
   const login = (extra: Partial<HosterLogin>): HosterLogin => ({
     host: 'katfile.com',
+    label: 'KatFile',
     username: 'fox',
     status: 'rejected',
     enabled: true,
     ...extra,
   });
   const data: HosterLogins = {
-    logins: [login({ signInHere: true }), login({ host: 'ddownload.com', askCode: true })],
+    logins: [login({ signInHere: true }), login({ host: 'ddownload.com', label: 'ddownload', askCode: true })],
     sites: [],
     ways: { readsBrowsers: false },
     hosts: [],

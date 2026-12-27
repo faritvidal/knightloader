@@ -3342,6 +3342,8 @@ export type HosterLoginStatus = 'queued' | 'active' | 'rejected' | 'off';
 /** One stored native hoster login and its status - hosterauth.LoginState. Never the password. */
 export interface HosterLogin {
   host: string;
+  /** The hoster's own name, the host where the server knows none. */
+  label: string;
   username: string;
   status: HosterLoginStatus;
   detail?: string;

@@ -108,11 +108,12 @@ func TestAccountsAndLogins(t *testing.T) {
 			{ID: "a3", Name: "Later", Enabled: true, Configured: true, Expiry: now.Add(30 * 24 * time.Hour).Format(time.RFC3339)},
 		},
 		Logins: []hosterauth.LoginState{
-			{Host: "rapidgator.net", Enabled: true, Status: "rejected"},
-			{Host: "ddownload.com", Enabled: true, Expiry: now.Add(time.Hour).Format(time.RFC3339)},
+			{Host: "rapidgator.net", Label: "Rapidgator", Enabled: true, Status: "rejected"},
+			{Host: "ddownload.com", Label: "ddownload", Enabled: true, Expiry: now.Add(time.Hour).Format(time.RFC3339)},
 		},
 	}
-	got := ids(needs(in))
+	all := needs(in)
+	got := ids(all)
 	want := []string{"account:a1", "login:rapidgator.net", "expiry:login:ddownload.com:" + in.Logins[1].Expiry}
 	if len(got) != len(want) {
 		t.Fatalf("needs = %q, want %q", got, want)
@@ -120,6 +121,11 @@ func TestAccountsAndLogins(t *testing.T) {
 	for i := range want {
 		if got[i] != want[i] {
 			t.Errorf("needs[%d] = %q, want %q", i, got[i], want[i])
+		}
+	}
+	for i, name := range []string{"AllDebrid", "Rapidgator", "ddownload"} {
+		if all[i].args["name"] != name {
+			t.Errorf("needs[%d] names %q, want %q", i, all[i].args["name"], name)
 		}
 	}
 }

@@ -129,7 +129,7 @@ beforeEach(() => {
       if (url === '/api/sitelogins') return reply(sites);
       if (url === '/api/connect') return reply({ active: true, apps });
       if (url === '/api/signinbrowser') return reply({ available: true, site: '' });
-      if (url === '/api/hosterauth/hosts') return reply([{ id: 'rapidgator.net', label: 'rapidgator.net' }]);
+      if (url === '/api/hosterauth/hosts') return reply([{ id: 'rapidgator.net', label: 'Rapidgator' }]);
       if (url === '/api/hosterauth/logins') return reply(hosterRows);
       if (url.endsWith('/remove')) {
         sites = sites.map((s) => (s.id === site.id ? notAdded(s) : s));
@@ -238,10 +238,10 @@ it('shows a row only for a site that was added', async () => {
 
 it('lists the sites by name under the hoster accounts', async () => {
   sites = [{ ...youtube, state: 'signedIn' }, patreon];
-  hosterRows = [{ host: 'rapidgator.net', enabled: true, status: 'active' }];
+  hosterRows = [{ host: 'rapidgator.net', label: 'Rapidgator', enabled: true, status: 'active' }];
   await renderCard();
   const names = [...host.querySelectorAll('[data-glim="ConnectionRow"]')].map((r) => r.getAttribute('aria-label'));
-  expect(names).toEqual(['rapidgator.net', 'Patreon', 'YouTube']);
+  expect(names).toEqual(['Rapidgator', 'Patreon', 'YouTube']);
 });
 
 it('signs a site that is signed in already in again from its row, in the sign-in browser', async () => {

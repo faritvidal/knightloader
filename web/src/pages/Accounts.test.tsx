@@ -183,7 +183,7 @@ it('lists a multihoster login as a hoster login', async () => {
       if (url === '/api/hosterauth/logins') {
         // An older server still sends the multihoster mark, which must not
         // move the row.
-        return reply([{ host: 'leechall.io', username: 'knight', status: 'active', enabled: true, multihoster: true }]);
+        return reply([{ host: 'leechall.io', label: 'LeechAll', username: 'knight', status: 'active', enabled: true, multihoster: true }]);
       }
       if (url === '/api/settings') return reply({ premiumOnly: false });
       if (url === '/api/features') return reply({ modules: [], pages: [] });
@@ -201,7 +201,7 @@ it('lists a multihoster login as a hoster login', async () => {
       </I18nProvider>,
     ),
   );
-  const row = list()!.querySelector('[data-glim="ConnectionRow"][aria-label="leechall.io"]')!;
+  const row = list()!.querySelector('[data-glim="ConnectionRow"][aria-label="LeechAll"]')!;
   expect(row.querySelector('.glim-connection-badges')?.textContent).toBe('Connected');
   expect(row.querySelector('[data-connection="test"]')).toBeNull();
 });
@@ -387,7 +387,7 @@ const services = [
 ];
 
 /** The catalogue answers with `catalogue` and the hoster list with `hosts`, everything else as empty. */
-function stubCatalogue(catalogue: unknown[], hosts = [{ id: 'rapidgator.net', label: 'rapidgator.net' }]) {
+function stubCatalogue(catalogue: unknown[], hosts = [{ id: 'rapidgator.net', label: 'Rapidgator' }]) {
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: string) => {
@@ -463,7 +463,7 @@ it('lists every kind of account in one list, the debrid accounts first and the c
     vi.fn(async (url: string) => {
       if (url === '/api/accounts/catalogue') return reply(services);
       if (url === '/api/accounts') return reply([stored('capsolver'), stored('remotefs', 'nas.lan'), stored('torbox')]);
-      if (url === '/api/hosterauth/logins') return reply([{ host: 'rapidgator.net', username: 'maria', status: 'active', enabled: true }]);
+      if (url === '/api/hosterauth/logins') return reply([{ host: 'rapidgator.net', label: 'Rapidgator', username: 'maria', status: 'active', enabled: true }]);
       if (url === '/api/usenet/servers') {
         return reply([{ id: 'eweka', host: 'news.eweka.nl', port: 563, tls: true, connections: 8, level: 0, enabled: true, hasPassword: true }]);
       }
@@ -475,7 +475,7 @@ it('lists every kind of account in one list, the debrid accounts first and the c
   );
   await act(async () => root.render(page));
   const rows = [...list()!.querySelectorAll('[data-glim="ConnectionRow"]')];
-  expect(rows.map((r) => r.getAttribute('aria-label'))).toEqual(['TorBox', 'rapidgator.net', 'Eweka', 'NZBgeek', 'nas.lan', 'CapSolver']);
+  expect(rows.map((r) => r.getAttribute('aria-label'))).toEqual(['TorBox', 'Rapidgator', 'Eweka', 'NZBgeek', 'nas.lan', 'CapSolver']);
   // Each says where it leads, unless its name says that already.
   expect(rows.map((r) => r.querySelector('.glim-connection-status')?.textContent)).toEqual([
     'torbox.app',
@@ -863,18 +863,18 @@ describe('every connected service as a connection row', () => {
 
   it('shows a hoster login’s traffic, puts its plan behind its badge and offers no test', async () => {
     answers['/api/hosterauth/logins'] = [
-      { host: 'rapidgator.net', username: 'maria', status: 'active', enabled: true, tier: 'free', expiry: later, trafficLeft: 3 * 1024 ** 3, trafficMax: 10 * 1024 ** 3 },
+      { host: 'rapidgator.net', label: 'Rapidgator', username: 'maria', status: 'active', enabled: true, tier: 'free', expiry: later, trafficLeft: 3 * 1024 ** 3, trafficMax: 10 * 1024 ** 3 },
     ];
     await act(async () => root.render(page));
-    expect(row('rapidgator.net').textContent).toContain('7.0 GB used');
-    expect(row('rapidgator.net').textContent).toContain('3.0 GB of 10 GB left');
-    expect(await badgeBubble('rapidgator.net')).toMatch(/^Free · Runs until /);
-    expect(buttons('rapidgator.net')).toEqual(['Disable', 'Edit', 'Remove']);
+    expect(row('Rapidgator').textContent).toContain('7.0 GB used');
+    expect(row('Rapidgator').textContent).toContain('3.0 GB of 10 GB left');
+    expect(await badgeBubble('Rapidgator')).toMatch(/^Free · Runs until /);
+    expect(buttons('Rapidgator')).toEqual(['Disable', 'Edit', 'Remove']);
   });
 
   it('marks a disabled hoster login and offers to enable it again', async () => {
     const posted: unknown[] = [];
-    answers['/api/hosterauth/logins'] = [{ host: 'nitroflare.com', username: 'maria', status: 'off', enabled: false }];
+    answers['/api/hosterauth/logins'] = [{ host: 'nitroflare.com', label: 'Nitroflare', username: 'maria', status: 'off', enabled: false }];
     vi.stubGlobal(
       'fetch',
       vi.fn(async (url: string, init?: RequestInit) => {
@@ -886,8 +886,8 @@ describe('every connected service as a connection row', () => {
       }),
     );
     await act(async () => root.render(page));
-    expect(row('nitroflare.com').querySelector('.glim-connection-badges')?.textContent).toBe('Disabled');
-    await act(async () => row('nitroflare.com').querySelector<HTMLButtonElement>('[data-connection="switch"]')!.click());
+    expect(row('Nitroflare').querySelector('.glim-connection-badges')?.textContent).toBe('Disabled');
+    await act(async () => row('Nitroflare').querySelector<HTMLButtonElement>('[data-connection="switch"]')!.click());
     expect(posted).toEqual([{ host: 'nitroflare.com', enabled: true }]);
   });
 
@@ -1073,7 +1073,7 @@ it.each([
     'The hoster saw a sign-in from a new IP address and wants it confirmed through the link it just emailed. Confirm it, then switch this login off and on again.',
   ],
 ])('says what a hoster login refused with %s waits for, not to check the password', async (code, words) => {
-  const refused = { host: 'rapidgator.net', username: 'john', status: 'rejected', code, enabled: true };
+  const refused = { host: 'rapidgator.net', label: 'Rapidgator', username: 'john', status: 'rejected', code, enabled: true };
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: string) => {
@@ -1084,7 +1084,7 @@ it.each([
     }),
   );
   await act(async () => root.render(page));
-  const row = list()!.querySelector('[data-glim="ConnectionRow"][aria-label="rapidgator.net"]')!;
+  const row = list()!.querySelector('[data-glim="ConnectionRow"][aria-label="Rapidgator"]')!;
   expect(row.querySelector('.glim-connection-status')?.textContent).toBe(words);
 });
 
@@ -1102,6 +1102,8 @@ function stubPriority(rows: unknown[], saved: unknown[]) {
         return reply(rows);
       }
       if (url === '/api/resolvers/priority') return reply(rows);
+      if (url === '/api/hosterauth/logins')
+        return reply([{ host: 'ddownload.com', label: 'ddownload', username: 'maria', status: 'active', enabled: true }]);
       if (url === '/api/settings') return reply({ premiumOnly: false });
       if (url === '/api/features') return reply({ modules: [], pages: [] });
       return reply([]);
@@ -1125,6 +1127,8 @@ it('shows a hoster in the download order only once a login for it is connected',
   await act(async () => root.render(page));
   const rows = [...host.querySelectorAll('ol[aria-label="Download priority order"] li')];
   expect(rows.map((r) => r.getAttribute('data-ladder-id'))).toEqual(['mega', 'torbox', 'login:ddownload.com', 'direct', 'ytdlp']);
+  expect(rows[2]!.textContent).toContain('ddownload');
+  expect(rows[2]!.textContent).not.toContain('ddownload.com');
 });
 
 it('has no order to set while only the built-in backends and the free hoster clients are there', async () => {
@@ -1244,7 +1248,7 @@ describe('a hoster login with two-factor sign-in', () => {
           return reply(rows[posted.length - 1]);
         }
         if (url === '/api/hosterauth/logins') return reply(stored);
-        if (url === '/api/hosterauth/hosts') return reply([{ id: 'rapidgator.net', label: 'rapidgator.net' }]);
+        if (url === '/api/hosterauth/hosts') return reply([{ id: 'rapidgator.net', label: 'Rapidgator' }]);
         if (url === '/api/settings') return reply({ premiumOnly: false });
         if (url === '/api/features') return reply({ modules: [], pages: [] });
         return reply([]);
@@ -1253,7 +1257,7 @@ describe('a hoster login with two-factor sign-in', () => {
     return posted;
   }
 
-  const asking = (code: string) => ({ host: 'rapidgator.net', username: 'john', status: 'rejected', code, enabled: true, askCode: true });
+  const asking = (code: string) => ({ host: 'rapidgator.net', label: 'Rapidgator', username: 'john', status: 'rejected', code, enabled: true, askCode: true });
 
   async function openNewLogin() {
     await act(async () => root.render(page));
@@ -1268,7 +1272,7 @@ describe('a hoster login with two-factor sign-in', () => {
 
   async function openStored() {
     await act(async () => root.render(page));
-    const row = list()!.querySelector('[data-glim="ConnectionRow"][aria-label="rapidgator.net"]')!;
+    const row = list()!.querySelector('[data-glim="ConnectionRow"][aria-label="Rapidgator"]')!;
     await act(async () => row.querySelector<HTMLButtonElement>('[data-connection="edit"]')!.click());
   }
 
@@ -1279,7 +1283,7 @@ describe('a hoster login with two-factor sign-in', () => {
   }
 
   it('leaves the code field out of a new login until the hoster asks for one', async () => {
-    const posted = stubSaves([{ host: 'rapidgator.net', username: 'john', status: 'active', enabled: true }]);
+    const posted = stubSaves([{ host: 'rapidgator.net', label: 'Rapidgator', username: 'john', status: 'active', enabled: true }]);
     await openNewLogin();
     expect(field('Sign-in code')).toBeUndefined();
     await act(async () => button('Save').click());
@@ -1289,14 +1293,14 @@ describe('a hoster login with two-factor sign-in', () => {
   });
 
   it.each(['ownInvalid', 'ownActivate', 'ownNewAddress'])('edits a login refused with %s without the code field', async (code) => {
-    stubSaves([], { stored: [{ host: 'rapidgator.net', username: 'john', status: 'rejected', code, enabled: true }] });
+    stubSaves([], { stored: [{ host: 'rapidgator.net', label: 'Rapidgator', username: 'john', status: 'rejected', code, enabled: true }] });
     await openStored();
     expect(field('Password')).toBeDefined();
     expect(field('Sign-in code')).toBeUndefined();
   });
 
   it('keeps the code field on a login whose session ended, and signs in with the new code', async () => {
-    const posted = stubSaves([{ host: 'rapidgator.net', username: 'john', status: 'active', enabled: true }], {
+    const posted = stubSaves([{ host: 'rapidgator.net', label: 'Rapidgator', username: 'john', status: 'active', enabled: true }], {
       stored: [asking('ownCodeEnded')],
     });
     await openStored();
@@ -1311,7 +1315,7 @@ describe('a hoster login with two-factor sign-in', () => {
   });
 
   it('asks for the code the hoster wants and signs in with it, keeping the window open until then', async () => {
-    const posted = stubSaves([asking('ownCodeNeeded'), { host: 'rapidgator.net', username: 'john', status: 'active', enabled: true }]);
+    const posted = stubSaves([asking('ownCodeNeeded'), { host: 'rapidgator.net', label: 'Rapidgator', username: 'john', status: 'active', enabled: true }]);
     await saveLogin();
 
     const code = field('Sign-in code')!;

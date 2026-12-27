@@ -53,6 +53,21 @@ func TestHosterPickerNamesAHosterByItsOwnName(t *testing.T) {
 			t.Errorf("%s is named %q, want %q", host, got, want)
 		}
 	}
+	for host, h := range offered {
+		if h.Label == host && host != "archive.org" {
+			t.Errorf("%s is offered under its address instead of its name", host)
+		}
+	}
+}
+
+func TestAStoredHosterLoginCarriesTheHostersName(t *testing.T) {
+	a := newQueueApp(t)
+	if err := a.hosterAuth().SetLogin("nitroflare.com", "john@example.com", "hunter2"); err != nil {
+		t.Fatal(err)
+	}
+	if row, ok := loginRow(a, "nitroflare.com"); !ok || row.Label != "Nitroflare" {
+		t.Errorf("row = %+v, want it named Nitroflare", row)
+	}
 }
 
 // A debrid service in the catalogue without a client would take a key and then

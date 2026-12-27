@@ -6,6 +6,7 @@ package app
 // production runs a single App.
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"slices"
@@ -51,11 +52,7 @@ func (a *App) HosterHosts() []hosterauth.Host {
 		if a.hiddenOffline(h) {
 			continue
 		}
-		label := names[h]
-		if label == "" {
-			label = h
-		}
-		out = append(out, hosterauth.Host{ID: h, Label: label})
+		out = append(out, hosterauth.Host{ID: h, Label: cmp.Or(names[h], h)})
 	}
 	slices.SortFunc(out, func(x, y hosterauth.Host) int {
 		return strings.Compare(strings.ToLower(x.Label), strings.ToLower(y.Label))
@@ -66,7 +63,12 @@ func (a *App) HosterHosts() []hosterauth.Host {
 // HosterLogins lists every stored hoster login with its state, never the
 // password.
 func (a *App) HosterLogins() []hosterauth.LoginState {
-	return a.hosterAuth().States()
+	names := a.hosterNames()
+	rows := a.hosterAuth().States()
+	for i := range rows {
+		rows[i].Label = cmp.Or(names[rows[i].Host], rows[i].Host)
+	}
+	return rows
 }
 
 // SetHosterLogin stores one host's login and hands it to the client that
@@ -118,7 +120,7 @@ func (a *App) hosterLoginRow(host string) hosterauth.LoginState {
 			return st
 		}
 	}
-	return hosterauth.LoginState{Host: host}
+	return hosterauth.LoginState{Host: host, Label: host}
 }
 
 // SetHosterLoginEnabled switches one host's login on or off. Off keeps the

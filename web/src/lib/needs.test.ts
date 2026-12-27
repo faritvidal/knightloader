@@ -217,9 +217,16 @@ describe('what needs the person', () => {
   });
 
   it('lists a login the hoster rejected, but not one still being checked', () => {
-    const login = (over: Partial<HosterLogin>): HosterLogin => ({ host: 'h.example', username: 'u', status: 'active', enabled: true, ...over });
+    const login = (over: Partial<HosterLogin>): HosterLogin => ({ host: 'h.example', label: 'H', username: 'u', status: 'active', enabled: true, ...over });
     const logins = [login({ host: 'no.example', status: 'rejected' }), login({ host: 'wait.example', status: 'queued' })];
     expect(needsOf(sources({ logins })).map((n) => n.key)).toEqual(['login:no.example']);
+  });
+
+  it('calls a login about to end by the hoster’s name', () => {
+    const logins = [
+      { host: 'h.example', label: 'H', username: 'u', status: 'active', enabled: true, expiry: '2026-10-12T00:00:00Z' } as HosterLogin,
+    ];
+    expect(needsOf(sources({ logins }))[0]).toMatchObject({ kind: 'expiry', name: 'H' });
   });
 
   it('lists a reached volume cap until the counter starts over', () => {
