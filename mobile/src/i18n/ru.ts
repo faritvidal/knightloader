@@ -528,8 +528,6 @@ export const ru: Dict = {
   'settings.aboutPaypal': 'PayPal',
   'settings.aboutCrypto': 'Крипто',
   'settings.cryptoTitle': 'Поддержать криптовалютой',
-  'settings.donateAppealCrypto': 'Брось валюту своему рыцарю. Это правда помогает и поддерживает огонь в кузнице. Всё, что я делаю, бесплатно и без рекламы.',
-  'settings.cryptoIntro': 'Выбери валюту и сеть, затем отсканируй код или скопируй адрес.',
   'settings.cryptoNetworks': 'Сети',
   'settings.cryptoNoTag': 'Ни тег назначения, ни мемо не нужны.',
   'settings.cryptoCopy': 'Копировать',

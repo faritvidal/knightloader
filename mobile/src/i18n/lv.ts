@@ -528,8 +528,6 @@ export const lv: Dict = {
   'settings.aboutPaypal': 'PayPal',
   'settings.aboutCrypto': 'Kripto',
   'settings.cryptoTitle': 'Ziedot ar kripto',
-  'settings.donateAppealCrypto': 'Iemet valūtu savam bruņiniekam. Tas tiešām palīdz un uztur uguni kalvē. Viss, ko veidoju, ir bez maksas un bez reklāmām.',
-  'settings.cryptoIntro': 'Izvēlies valūtu un tīklu, tad noskenē kodu vai nokopē adresi.',
   'settings.cryptoNetworks': 'Tīkli',
   'settings.cryptoNoTag': 'Destination tag un memo nav vajadzīgi.',
   'settings.cryptoCopy': 'Kopēt',

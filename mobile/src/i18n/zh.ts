@@ -512,8 +512,6 @@ export const zh: Dict = {
   'settings.aboutPaypal': 'PayPal',
   'settings.aboutCrypto': '加密货币',
   'settings.cryptoTitle': '用加密货币捐赠',
-  'settings.donateAppealCrypto': '给你的骑士抛一种货币吧。这真的很有帮助，能让锻炉里的火一直烧着。我做的东西全部免费，也没有广告。',
-  'settings.cryptoIntro': '先选择币种和网络，然后扫码或复制地址。',
   'settings.cryptoNetworks': '网络',
   'settings.cryptoNoTag': '无需 destination tag，也无需 memo。',
   'settings.cryptoCopy': '复制',

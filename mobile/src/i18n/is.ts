@@ -529,8 +529,6 @@ export const is: Dict = {
   'settings.aboutPaypal': 'PayPal',
   'settings.aboutCrypto': 'Rafmynt',
   'settings.cryptoTitle': 'Styrkja með rafmynt',
-  'settings.donateAppealCrypto': 'Kastaðu gjaldmiðli til riddarans þíns. Það hjálpar virkilega og heldur eldinum í smiðjunni logandi. Allt sem ég bý til er ókeypis og án auglýsinga.',
-  'settings.cryptoIntro': 'Veldu gjaldmiðil og netkerfi, skannaðu svo kóðann eða afritaðu vistfangið.',
   'settings.cryptoNetworks': 'Netkerfi',
   'settings.cryptoNoTag': 'Hvorki destination tag né memo er nauðsynlegt.',
   'settings.cryptoCopy': 'Afrita',

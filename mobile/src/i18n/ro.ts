@@ -529,8 +529,6 @@ export const ro: Dict = {
   'settings.aboutPaypal': 'PayPal',
   'settings.aboutCrypto': 'Cripto',
   'settings.cryptoTitle': 'Donează în cripto',
-  'settings.donateAppealCrypto': 'Aruncă o criptomonedă cavalerului tău. Ajută cu adevărat și ține focul aprins în fierărie. Tot ce fac este gratuit și fără reclame.',
-  'settings.cryptoIntro': 'Alege o criptomonedă și o rețea, apoi scanează codul sau copiază adresa.',
   'settings.cryptoNetworks': 'Rețele',
   'settings.cryptoNoTag': 'Nu sunt necesare destination tag sau memo.',
   'settings.cryptoCopy': 'Copiază',

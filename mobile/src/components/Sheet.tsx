@@ -15,18 +15,21 @@ import { Text } from './Text';
 /** How far the head has to be pulled down before the sheet lets go. */
 const PULL_TO_CLOSE = 90;
 
-/** A brand's logo as a white bitmap, and the colours of the band it stands on. */
+/** A brand's logo as a bitmap, and the colours of the band it stands on. */
 export interface SheetLogo {
   source: ImageSourcePropType;
   tile: string;
   ink: string;
+  /** The mark with its lettering, wider than tall and in its own colours. */
+  wordmark?: boolean;
 }
 
 /**
  * A window that comes up from the foot of the screen (GlimStone's sheet): a
  * grip, for a question the picture of what it does, the title, what it holds,
  * and its buttons in a foot at the end. A tap on the scrim, the back gesture or
- * pulling the head down closes it.
+ * pulling the head down closes it. Under a logo the title is only spoken, since
+ * the logo says it already.
  */
 export function Sheet({
   visible,
@@ -38,6 +41,7 @@ export function Sheet({
   onClose,
   onBack,
   held = false,
+  tall = false,
   foot,
   children,
 }: {
@@ -56,6 +60,8 @@ export function Sheet({
   /** Holds unsaved work: a tap beside the sheet, a pull or the back gesture
    *  leaves it open, and only its own buttons close it. */
   held?: boolean;
+  /** As tall as the screen allows, for a page that scrolls by itself. */
+  tall?: boolean;
   foot?: ReactNode;
   children?: ReactNode;
 }) {
@@ -71,6 +77,7 @@ export function Sheet({
   // A modal's window is covered by the keyboard instead of resized, so the
   // sheet rises by the keyboard's height itself.
   const [keyboard, setKeyboard] = useState(0);
+  const room = height - insets.top - 48 - keyboard;
   useEffect(() => {
     const shown = Keyboard.addListener('keyboardDidShow', (e) => setKeyboard(e.endCoordinates.height));
     const hidden = Keyboard.addListener('keyboardDidHide', () => setKeyboard(0));
@@ -125,7 +132,8 @@ export function Sheet({
             styles.sheet,
             {
               bottom: 8 + (keyboard || insets.bottom),
-              maxHeight: height - insets.top - 48 - keyboard,
+              maxHeight: room,
+              height: tall ? room : undefined,
               borderRadius: corners.card.borderRadius + 4,
               backgroundColor: c.overlay,
               boxShadow: floatShadow(dark),
@@ -138,28 +146,37 @@ export function Sheet({
               <View style={staged ? [styles.stage, { backgroundColor: logo?.tile ?? c.surface2 }] : styles.pull}>
                 <View style={[styles.grip, { backgroundColor: logo?.ink ?? c.toggleOff }]} />
                 {logo ? (
-                  <View style={styles.logo}>
-                    <Image source={logo.source} style={styles.logoMark} tintColor={logo.ink} resizeMode="contain" />
+                  <View style={styles.logo} accessible accessibilityRole="header" accessibilityLabel={title}>
+                    <Image
+                      source={logo.source}
+                      style={logo.wordmark ? styles.wordmark : styles.logoMark}
+                      tintColor={logo.wordmark ? undefined : logo.ink}
+                      resizeMode="contain"
+                    />
                   </View>
                 ) : art ? (
                   <WindowPicture kind={art} />
                 ) : null}
               </View>
-              <View style={[styles.shead, staged ? styles.under : null]}>
-                <View style={styles.titleLine}>
-                  <Text style={[styles.title, { color: c.text }]} accessibilityRole="header">
-                    {title}
-                  </Text>
-                  {info ? <InfoTip text={info} /> : null}
+              {logo ? null : (
+                <View style={[styles.shead, art ? styles.under : null]}>
+                  <View style={styles.titleLine}>
+                    <Text style={[styles.title, { color: c.text }]} accessibilityRole="header">
+                      {title}
+                    </Text>
+                    {info ? <InfoTip text={info} /> : null}
+                  </View>
+                  {sub ? (
+                    <Text style={[styles.sub, { color: c.textSub }]} accessibilityLiveRegion="polite">
+                      {sub}
+                    </Text>
+                  ) : null}
                 </View>
-                {sub ? (
-                  <Text style={[styles.sub, { color: c.textSub }]} accessibilityLiveRegion="polite">
-                    {sub}
-                  </Text>
-                ) : null}
-              </View>
+              )}
             </View>
-            {children ? (
+            {tall ? (
+              <View style={styles.page}>{children}</View>
+            ) : children ? (
               <ScrollView style={styles.sbody} contentContainerStyle={styles.sbodyIn} keyboardShouldPersistTaps="handled">
                 {children}
               </ScrollView>
@@ -184,6 +201,7 @@ const styles = StyleSheet.create({
   stage: { alignItems: 'center', paddingTop: 8, paddingBottom: 16 },
   logo: { height: 88, justifyContent: 'center' },
   logoMark: { width: 64, height: 64 },
+  wordmark: { width: 240, height: 52 },
   grip: { width: 36, height: 4, borderRadius: 2, alignSelf: 'center', marginBottom: 12, opacity: 0.6 },
   shead: { gap: 6, paddingBottom: 12, paddingHorizontal: 20 },
   under: { paddingTop: 20 },
@@ -192,5 +210,6 @@ const styles = StyleSheet.create({
   sub: { fontSize: TYPE.body, lineHeight: 21 },
   sbody: { flexGrow: 0 },
   sbodyIn: { paddingTop: 4, paddingBottom: 16, paddingHorizontal: 20 },
+  page: { flex: 1, paddingTop: 12, paddingHorizontal: 12 },
   sfoot: { paddingTop: 12, paddingBottom: 20, paddingHorizontal: 20 },
 });

@@ -517,8 +517,6 @@ export const ko: Dict = {
   'settings.aboutPaypal': 'PayPal',
   'settings.aboutCrypto': '암호화폐',
   'settings.cryptoTitle': '암호화폐로 후원',
-  'settings.donateAppealCrypto': '기사에게 암호화폐를 던져 주세요. 정말 큰 힘이 되고 대장간의 불을 계속 타오르게 합니다. 제가 만드는 것은 모두 무료이고 광고도 없습니다.',
-  'settings.cryptoIntro': '통화와 네트워크를 고른 다음 코드를 스캔하거나 주소를 복사하세요.',
   'settings.cryptoNetworks': '네트워크',
   'settings.cryptoNoTag': 'destination tag와 memo는 필요 없습니다.',
   'settings.cryptoCopy': '복사',

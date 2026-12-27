@@ -81,8 +81,6 @@ export function CryptoDonate({ visible, onClose }: { visible: boolean; onClose: 
       visible={visible}
       logo={{ source: COIN_MARKS[coin.id], tile: coin.tile.color, ink: coin.tile.ink }}
       title={t('settings.cryptoTitle')}
-      info={t('settings.cryptoIntro')}
-      sub={t('settings.donateAppealCrypto')}
       onClose={onClose}
       foot={<GlimButton tone="quiet" label={t('settings.donateClose')} icon={(ink) => <Cross color={ink} />} onPress={onClose} />}
     >
@@ -93,7 +91,7 @@ export function CryptoDonate({ visible, onClose }: { visible: boolean; onClose: 
               apps a donor holds. The plate takes the card radius, which is
               safe because the outer four modules are the quiet zone. */}
           <View style={[styles.plate, { ...corners.card }]}>
-            <QrCode rows={rows} size={240} label={network.address} />
+            <QrCode rows={rows} size={200} label={network.address} />
           </View>
           {/* The whole address, wrapping rather than shortened, since it
               is checked by eye before anybody sends to it. */}
@@ -259,7 +257,7 @@ function QrCode({ rows, size, label }: { rows: boolean[][]; size: number; label:
 }
 
 const styles = StyleSheet.create({
-  body: { gap: 16, paddingTop: 4 },
+  body: { gap: 16, paddingTop: 12 },
   code: { alignItems: 'center', gap: 12, padding: 16 },
   plate: { padding: 12, backgroundColor: '#ffffff' },
   address: {

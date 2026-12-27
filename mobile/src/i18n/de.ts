@@ -698,8 +698,6 @@ export const de: Dict = {
   'settings.aboutPaypal': 'PayPal',
   'settings.aboutCrypto': 'Krypto',
   'settings.cryptoTitle': 'Mit Krypto spenden',
-  'settings.donateAppealCrypto': 'Wirf deinem Ritter eine Währung zu. Das hilft mir wirklich und hält das Feuer in der Schmiede am Brennen. Alles, was ich baue, kostet nichts und zeigt keine Werbung.',
-  'settings.cryptoIntro': 'Wähle eine Währung und ein Netzwerk, dann scanne den Code oder kopiere die Adresse.',
   'settings.cryptoNetworks': 'Netzwerke',
   'settings.cryptoNoTag': 'Kein Destination Tag und kein Memo nötig.',
   'settings.cryptoCopy': 'Kopieren',

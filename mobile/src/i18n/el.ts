@@ -531,8 +531,6 @@ export const el: Dict = {
   'settings.aboutPaypal': 'PayPal',
   'settings.aboutCrypto': 'Κρύπτο',
   'settings.cryptoTitle': 'Δωρεά με κρύπτο',
-  'settings.donateAppealCrypto': 'Ρίξε ένα κρυπτονόμισμα στον ιππότη σου. Βοηθά πραγματικά και κρατά τη φωτιά στο σιδηρουργείο αναμμένη. Ό,τι φτιάχνω είναι δωρεάν και χωρίς διαφημίσεις.',
-  'settings.cryptoIntro': 'Διάλεξε κρυπτονόμισμα και δίκτυο, μετά σάρωσε τον κωδικό ή αντίγραψε τη διεύθυνση.',
   'settings.cryptoNetworks': 'Δίκτυα',
   'settings.cryptoNoTag': 'Δεν χρειάζεται destination tag ούτε memo.',
   'settings.cryptoCopy': 'Αντιγραφή',

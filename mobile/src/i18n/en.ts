@@ -697,8 +697,6 @@ export const en = {
   'settings.aboutPaypal': 'PayPal',
   'settings.aboutCrypto': 'Crypto',
   'settings.cryptoTitle': 'Donate with crypto',
-  'settings.donateAppealCrypto': 'Toss a currency to your knight. It really helps and keeps the fire in the forge burning. Everything I build costs nothing and shows no ads.',
-  'settings.cryptoIntro': 'Pick a currency and a network, then scan the code or copy the address.',
   'settings.cryptoNetworks': 'Networks',
   'settings.cryptoNoTag': 'No destination tag and no memo needed.',
   'settings.cryptoCopy': 'Copy',

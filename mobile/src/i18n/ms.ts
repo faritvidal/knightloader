@@ -531,8 +531,6 @@ export const ms: Dict = {
   'settings.aboutPaypal': 'PayPal',
   'settings.aboutCrypto': 'Kripto',
   'settings.cryptoTitle': 'Derma dengan kripto',
-  'settings.donateAppealCrypto': 'Lemparkan mata wang kripto kepada kesateria Anda. Ia sungguh membantu dan memastikan api di tempat tempaan terus menyala. Semua yang saya bina percuma dan tanpa iklan.',
-  'settings.cryptoIntro': 'Pilih mata wang dan rangkaian, kemudian imbas kod atau salin alamat.',
   'settings.cryptoNetworks': 'Rangkaian',
   'settings.cryptoNoTag': 'Destination tag dan memo tidak diperlukan.',
   'settings.cryptoCopy': 'Salin',

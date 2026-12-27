@@ -528,8 +528,6 @@ export const et: Dict = {
   'settings.aboutPaypal': 'PayPal',
   'settings.aboutCrypto': 'Krüpto',
   'settings.cryptoTitle': 'Anneta krüptoga',
-  'settings.donateAppealCrypto': 'Viska oma rüütlile valuutat. See aitab päriselt ja hoiab sepikoja tule põlemas. Kõik, mida ma teen, on tasuta ja reklaamideta.',
-  'settings.cryptoIntro': 'Vali valuuta ja võrk, seejärel skanni kood või kopeeri aadress.',
   'settings.cryptoNetworks': 'Võrgud',
   'settings.cryptoNoTag': 'Destination tag\'i ega memo pole vaja.',
   'settings.cryptoCopy': 'Kopeeri',

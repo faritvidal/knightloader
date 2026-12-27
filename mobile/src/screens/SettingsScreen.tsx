@@ -86,6 +86,7 @@ import { KnightAppLock } from '../../modules/app-lock';
 import { setAppLock, useAppLockSetting } from '../lock/lockSetting';
 import { AccentChoice, ToneChoice } from '../components/HueChoice';
 import { CryptoDonate } from '../components/CryptoDonate';
+import { GivePage, type GiveBrand } from '../components/GivePage';
 import ColorPicker from '../components/ColorPicker';
 import { Text, TextInput } from '../components/Text';
 import { MovingScroll } from '../components/Moving';
@@ -99,10 +100,6 @@ const GITHUB_URL = 'https://github.com/junkerderprovinz/knightloader';
 const REPO_URL = GITHUB_URL;
 const MANUAL_URL = 'https://junkerderprovinz.github.io/knightloader/';
 const DISCORD_URL = 'https://discord.gg/2CTZyKaFb6';
-// PayPal's hosted donation button, the address the web UI's About card and the
-// README's donate row use.
-const PAYPAL_URL = 'https://www.paypal.com/donate/?hosted_button_id=76FVV52TKXTUS';
-const COFFEE_URL = 'https://buymeacoffee.com/junkerderprovinz';
 const PRIVACY_URL = `${REPO_URL}/blob/main/mobile/PRIVACY.md`;
 const TRUENAS_CATALOG_URL = 'https://apps.truenas.com/catalog/knightloader_community/';
 
@@ -457,6 +454,7 @@ export default function SettingsScreen({
    *  them cannot be undone, so it asks, and the question states the stakes. */
   /** Whether the crypto window is open. */
   const [donating, setDonating] = useState(false);
+  const [giving, setGiving] = useState<GiveBrand | null>(null);
   /** True for a moment after the docker run command reached the clipboard,
    *  which the Docker button's second line says. */
   const [dockerCopied, setDockerCopied] = useState(false);
@@ -1195,13 +1193,13 @@ export default function SettingsScreen({
                   art
                   label={t('settings.aboutCoffeeButton')}
                   mark={({ mark, words }) => <CoffeeArt cup={mark} words={words} />}
-                  onPress={() => Linking.openURL(COFFEE_URL)}
+                  onPress={() => setGiving('coffee')}
                 />
                 <ReadmeButton
                   brand="paypal"
                   label={t('settings.aboutPaypal')}
                   mark={({ mark }) => <PayPal color={mark} />}
-                  onPress={() => Linking.openURL(PAYPAL_URL)}
+                  onPress={() => setGiving('paypal')}
                 />
                 {/* The wallet route last. Bitcoin's letterform reads as "crypto" to
                     somebody who has never held any, and the window it opens shows
@@ -1225,6 +1223,7 @@ export default function SettingsScreen({
           </>
         )}
 
+        <GivePage brand={giving} onClose={() => setGiving(null)} />
         <CryptoDonate visible={donating} onClose={() => setDonating(false)} />
 
         {/* No version footer: it would say what the About card above says, in

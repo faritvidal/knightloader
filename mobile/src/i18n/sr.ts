@@ -528,8 +528,6 @@ export const sr: Dict = {
   'settings.aboutPaypal': 'PayPal',
   'settings.aboutCrypto': 'Крипто',
   'settings.cryptoTitle': 'Донирај криптом',
-  'settings.donateAppealCrypto': 'Баци валуту свом витезу. Стварно помаже и одржава ватру у ковачници. Све што правим бесплатно је и без реклама.',
-  'settings.cryptoIntro': 'Изабери валуту и мрежу, па скенирај код или копирај адресу.',
   'settings.cryptoNetworks': 'Мреже',
   'settings.cryptoNoTag': 'Ни ознака одредишта ни мемо нису потребни.',
   'settings.cryptoCopy': 'Копирај',

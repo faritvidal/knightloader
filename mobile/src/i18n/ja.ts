@@ -518,8 +518,6 @@ export const ja: Dict = {
   'settings.aboutPaypal': 'PayPal',
   'settings.aboutCrypto': '暗号資産',
   'settings.cryptoTitle': '暗号資産で寄付',
-  'settings.donateAppealCrypto': '騎士に通貨を投げてください。本当に助かりますし、鍛冶場の火を絶やさずにいられます。私が作るものはすべて無料で、広告もありません。',
-  'settings.cryptoIntro': '通貨とネットワークを選び、コードを読み取るかアドレスをコピーしてください。',
   'settings.cryptoNetworks': 'ネットワーク',
   'settings.cryptoNoTag': 'destination tag も memo も不要です。',
   'settings.cryptoCopy': 'コピー',

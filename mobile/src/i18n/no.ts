@@ -530,8 +530,6 @@ export const no: Dict = {
   'settings.aboutPaypal': 'PayPal',
   'settings.aboutCrypto': 'Krypto',
   'settings.cryptoTitle': 'Doner med krypto',
-  'settings.donateAppealCrypto': 'Kast en valuta til ridderen din. Det hjelper virkelig og holder ilden i smia brennende. Alt jeg lager, er gratis og uten reklame.',
-  'settings.cryptoIntro': 'Velg en valuta og et nettverk, og skann så koden eller kopier adressen.',
   'settings.cryptoNetworks': 'Nettverk',
   'settings.cryptoNoTag': 'Verken destination tag eller memo trengs.',
   'settings.cryptoCopy': 'Kopier',

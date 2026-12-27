@@ -528,8 +528,6 @@ export const vi: Dict = {
   'settings.aboutPaypal': 'PayPal',
   'settings.aboutCrypto': 'Tiền mã hoá',
   'settings.cryptoTitle': 'Ủng hộ bằng tiền mã hoá',
-  'settings.donateAppealCrypto': 'Hãy tung một loại tiền cho hiệp sĩ của bạn. Nó thật sự giúp ích và giữ cho lửa trong lò rèn cháy mãi. Mọi thứ tôi làm đều miễn phí và không có quảng cáo.',
-  'settings.cryptoIntro': 'Chọn một loại tiền và một mạng, rồi quét mã hoặc sao chép địa chỉ.',
   'settings.cryptoNetworks': 'Mạng',
   'settings.cryptoNoTag': 'Không cần destination tag hay memo.',
   'settings.cryptoCopy': 'Sao chép',
