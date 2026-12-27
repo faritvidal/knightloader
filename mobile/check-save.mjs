@@ -218,6 +218,25 @@ const target = () => {
   expect('a copy stopped in a pause leaves nothing behind', out.removed, 1);
 }
 
+// Stopped while a piece is on its way.
+{
+  const out = target();
+  const stop = new AbortController();
+  setTimeout(() => stop.abort(), 20);
+  const copy = save.copyFile({
+    size: 10,
+    piece: 4,
+    signal: stop.signal,
+    target: out,
+    onProgress: () => {},
+    read: () => new Promise(() => {}),
+  });
+  const waited = new Promise((resolve) => setTimeout(resolve, 1000, 'still copying'));
+  const end = await Promise.race([copy.catch((e) => e), waited]);
+  expect('a stop does not wait for the piece on its way', end instanceof save.SaveStopped, true);
+  expect('a copy stopped in a piece leaves nothing behind', [out.closed, out.removed], [1, 1]);
+}
+
 // Going on from what an earlier copy left.
 {
   const asked = [];

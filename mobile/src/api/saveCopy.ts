@@ -131,14 +131,18 @@ export async function copyFile(o: {
     p.catch(() => {});
     return p;
   };
+  // A piece can take many seconds over the relay, and a stop does not wait for it.
+  const stopped = new Promise<never>((_, reject) => {
+    o.signal.addEventListener('abort', () => reject(new SaveStopped()));
+  });
+  stopped.catch(() => {});
   let done = o.start ?? 0;
   if (done > 0) o.onProgress(done);
   let next = done < o.size ? ask(done) : null;
   try {
     while (next) {
       if (o.signal.aborted) throw new SaveStopped();
-      const bytes = await next;
-      if (o.signal.aborted) throw new SaveStopped();
+      const bytes = await Promise.race([next, stopped]);
       if (bytes.length === 0) throw new Error('the instance sent no bytes');
       done += bytes.length;
       next = done < o.size ? ask(done) : null;
