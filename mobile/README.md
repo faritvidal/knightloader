@@ -3,8 +3,7 @@
 A companion app for Android and iOS (React Native / Expo, TypeScript). It
 does not run a download engine itself. It talks to running KnightLoader
 instances over the same REST API the web UI uses, carried through the relay
-(see "How it connects"), the way My.JDownloader's mobile app is a client of a
-JDownloader instance rather than a second JDownloader.
+(see "How it connects").
 
 ## Versions
 
@@ -28,7 +27,7 @@ only for your own devices.
 
 ## Why a companion app, not a second engine
 
-KnightLoader's engine, resolvers and JD sidecar are built to run 24/7 on a
+KnightLoader's engine and resolvers are built to run 24/7 on a
 server or desktop, not on a phone that sleeps, gets killed by the OS to save
 battery, and is not always on the same network as the hosters it would need
 to reach. A remote-control app avoids re-solving all of that for a device
@@ -239,7 +238,7 @@ can:
   `GET /api/captcha/{id}/widget/phone` (`fetchCaptchaWidgetPage`), which the
   relay forwards like the other captcha calls. The instance looks the
   challenge up and answers JSON: the page's HTML and the hoster's page address
-  from the challenge (JD's `siteUrl`, or its `contextUrl` when that is
+  from the challenge (its `siteUrl`, or its `contextUrl` when that is
   missing). The WebView loads the HTML with `source={{ html, baseUrl }}`, so
   the page's origin is the hoster's, the one a browser on that page would
   show. That is what a site key locked to the hoster's domains needs, and
@@ -256,7 +255,7 @@ can:
 
   When the page cannot be fetched, the vendor's script does not arrive or the
   vendor reports an error, the window says who is to blame (`widgetFailure`):
-  the instance with its status, such as the 400 for a challenge JD sent
+  the instance with its status, such as the 400 for a challenge
   without a site key, an instance too old for the phone's route (a bare 403
   over the relay), the network, or the vendor with its code. It also reports
   the failure on the phone's own path (`reportCaptchaUnanswerable`,
@@ -265,7 +264,7 @@ can:
   after all, the app withdraws the report (`widgetReport`, through
   `reportWidget` in `CaptchaWatch`). A challenge answered or dropped while
   the window opened closes it (a 404 with the code `gone`).
-- Anything else shows JD's name for it and offers Cancel.
+- Anything else shows its type and offers Cancel.
 
 The list comes from `/api/captcha`, the route the web UI's `CaptchaModal` reads,
 polled every five seconds while the app is in front (`CaptchaWatch`), over
