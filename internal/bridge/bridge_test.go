@@ -63,6 +63,8 @@ type fakeRemote struct {
 	// cookiePath is where the session cookie applies, the base path of a
 	// remote behind a proxy that mounts it under one.
 	cookiePath string
+	// twoFactor makes the login ask for a code after the password.
+	twoFactor bool
 }
 
 func newFakeRemote(t *testing.T, locked bool, ids ...string) *fakeRemote {
@@ -73,7 +75,7 @@ func newFakeRemote(t *testing.T, locked bool, ids ...string) *fakeRemote {
 	mux.HandleFunc("GET /api/health", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, map[string]string{"status": "ok", "version": "test"})
 	})
-	mux.HandleFunc("POST /api/auth/login", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("POST /api/signin/v1/login", func(w http.ResponseWriter, r *http.Request) {
 		var body struct {
 			Password string `json:"password"`
 		}
@@ -85,13 +87,17 @@ func newFakeRemote(t *testing.T, locked bool, ids ...string) *fakeRemote {
 			http.Error(w, "wrong password", http.StatusUnauthorized)
 			return
 		}
+		if f.twoFactor {
+			writeJSON(w, map[string]string{"step": "code"})
+			return
+		}
 		f.mu.Lock()
 		f.logins++
 		f.session = fmt.Sprintf("session-%d", f.logins)
 		token, path := f.session, f.cookiePath
 		f.mu.Unlock()
 		http.SetCookie(w, &http.Cookie{Name: sessionCookie, Value: token, Path: path})
-		writeJSON(w, map[string]bool{"enabled": true, "authenticated": true})
+		writeJSON(w, map[string]bool{"signedIn": true})
 	})
 	mux.HandleFunc("POST /api/links", func(w http.ResponseWriter, r *http.Request) {
 		f.mu.Lock()
@@ -354,6 +360,16 @@ func TestConcurrentSubmissionsShareOneReLogin(t *testing.T) {
 	}
 	if len(links) != submissions {
 		t.Fatalf("delivered %d of %d submissions, want every one to survive the expiry", len(links), submissions)
+	}
+}
+
+func TestTwoFactorIsReportedAsWhatStopsTheBridge(t *testing.T) {
+	f := newFakeRemote(t, true)
+	f.twoFactor = true
+	b := newBridge(t, f, remotePassword)
+
+	if err := b.Check(context.Background()); err == nil || !strings.Contains(err.Error(), "two-factor") {
+		t.Errorf("Check error = %v, want it to name the two-factor sign-in", err)
 	}
 }
 

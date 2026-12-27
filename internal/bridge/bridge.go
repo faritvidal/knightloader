@@ -250,7 +250,7 @@ func (b *Bridge) login(ctx context.Context, seen uint64) error {
 	if err != nil {
 		return fmt.Errorf("bridge: could not encode the login for %s: %w", b.remote, err)
 	}
-	resp, err := b.sendAs(ctx, http.MethodPost, "/api/auth/login", body, "application/json")
+	resp, err := b.sendAs(ctx, http.MethodPost, "/api/signin/v1/login", body, "application/json")
 	if err != nil {
 		return fmt.Errorf("bridge: login at %s failed: %w", b.remote, err)
 	}
@@ -258,8 +258,19 @@ func (b *Bridge) login(ctx context.Context, seen uint64) error {
 	if resp.StatusCode == http.StatusUnauthorized {
 		return fmt.Errorf("bridge: %s rejected the configured password", b.remote)
 	}
+	// An instance without a password refuses the login with 409 and takes
+	// every request as it is.
+	if resp.StatusCode == http.StatusConflict {
+		return nil
+	}
 	if resp.StatusCode < 200 || resp.StatusCode > 299 {
 		return fmt.Errorf("bridge: login at %s answered HTTP %d: %s", b.remote, resp.StatusCode, snippet(out))
+	}
+	var next struct {
+		Step string `json:"step"`
+	}
+	if json.Unmarshal(out, &next) == nil && next.Step == "code" {
+		return fmt.Errorf("bridge: %s asks for a two-factor code, which the bridge cannot enter", b.remote)
 	}
 	b.mu.Lock()
 	b.epoch++
@@ -273,9 +284,9 @@ func (b *Bridge) sessionEpoch() uint64 {
 	return b.epoch
 }
 
-// sendAs issues a single request without retry or auth handling. It sets no
-// Origin header: the remote's same-origin guard only rejects a mismatched
-// one.
+// sendAs issues a single request without retry or auth handling. The remote
+// takes a sign-in only from a request that says which site it comes from, and
+// "none" is what a browser sends for one that no page started.
 func (b *Bridge) sendAs(ctx context.Context, method, path string, body []byte, contentType string) (*http.Response, error) {
 	var rd io.Reader
 	if body != nil {
@@ -285,6 +296,7 @@ func (b *Bridge) sendAs(ctx context.Context, method, path string, body []byte, c
 	if err != nil {
 		return nil, err
 	}
+	req.Header.Set("Sec-Fetch-Site", "none")
 	if body != nil {
 		req.Header.Set("Content-Type", contentType)
 	}
