@@ -42,6 +42,6 @@ There is no variable for the password. `KL_APP_KEY` from old versions is taken o
 
 **Settings > Advanced** lists all settings under their internal names. You can search them, change them and see which ones differ from the default. A few settings have no other place.
 
-## A forgotten password
+## A forgotten password {#a-forgotten-password}
 
 Click **Forgot password?** on the sign-in page and read the code in the container log or in the data folder. A code is valid for 10 minutes. The steps are under [I forgot the password](security.md#forgotten).

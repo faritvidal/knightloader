@@ -36,7 +36,7 @@ Point at the state in the list to read the reason. The common ones:
 
 | Reason | What to do |
 |---|---|
-| The queue is stopped or paused | Click **Resume** at the foot of the page. |
+| The queue is stopped or paused | Click **Play** in the top bar. |
 | The volume of an account is used up | Wait, or add a second account. KnightLoader carries on by itself. |
 | No account can load it and free downloads are off | [Allow free downloads](accounts.md#free-downloads) or add an account. |
 | The hoster makes you wait | KnightLoader counts down and starts by itself. |

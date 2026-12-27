@@ -6,7 +6,7 @@ Sonarr, Radarr and Prowlarr can send their downloads to KnightLoader. They see i
 
 1. Open **Settings > Security**.
 2. Switch on **Download client for Sonarr and Radarr**.
-3. Under **API tokens**, click **New token**, choose **Add and read** and click **Create**. Copy the token.
+3. Under **API tokens**, click **Create a token**, choose **Add and read** and click **Create**. Copy the token.
 
 ![The Security page with Download client for Sonarr and Radarr switched on.](assets/screenshots/sonarr-radarr-switch.png)
 
@@ -63,7 +63,7 @@ The category in Sonarr or Radarr is a KnightLoader category of the same name. If
 
 Change a category's folder or priority under **Settings > Rules & categories**. A Packagizer rule can change the category of such a download, but it cannot move the files out of that folder.
 
-With **Remove Completed** on, Sonarr and Radarr clear a download after the import and once seeding has ended. With an **Add and read** token it stays in KnightLoader's list. If it should go from there too, with its files, give the token **Control** as well.
+With **Remove Completed** on, Sonarr and Radarr clear a download after the import and once seeding has ended. With an **Add and read** token it stays in KnightLoader's list. If it should go from there too, with its files, use a token with **Full access**.
 
 ## When it does not work {#help}
 
@@ -71,6 +71,6 @@ With **Remove Completed** on, Sonarr and Radarr clear a download after the impor
 |---|---|
 | 404 | The switch under **Settings > Security** is off. |
 | The login is refused | The token was revoked or lacks **Add and read**, or the username is empty. |
-| A paused torrent cannot be resumed, or an unfinished one deleted | The token needs **Control**. |
+| A paused torrent cannot be resumed, or an unfinished one deleted | The token needs **Full access**. |
 | A download folder set in the app is refused | The token needs **Full access**. Better leave the folder empty and use the category. |
 | Torrents wait in the link collector | **Initial State** in the app is set to Stopped. |

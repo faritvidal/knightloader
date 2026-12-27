@@ -137,7 +137,7 @@ An instance that already has an address on the internet can be the relay itself:
 
 It serves only your own group. If an instance does not find the relay, choose **Self-hosted** there and enter the address yourself.
 
-## API tokens and their rights
+## API tokens and their rights {#api-tokens-and-their-rights}
 
 A script, Sonarr or a dashboard signs in with an API token instead of your password.
 

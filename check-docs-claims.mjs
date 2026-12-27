@@ -91,6 +91,9 @@ if (!langRow) {
 } else if (Number(langRow[1]) !== languages) {
   fail(`docs/features.md says ${langRow[1]} languages, web/src/lib/locales/ holds ${languages}`);
 }
+if (!read('docs', 'features.de.md').includes(`| **Sprachen** | ${languages} |`)) {
+  fail(`docs/features.de.md does not say "| **Sprachen** | ${languages} |"`);
+}
 
 // The census row comparing our breadth to JD's.
 const censusLang = CENSUS.match(/(\d+) languages against JD's/);
@@ -320,6 +323,7 @@ if (/^ *(ENV +)?KL_CNL=/m.test(DOCKERFILE)) {
 // next author reads this paragraph.
 const BUILD_DOCS = [
   ['docs/development.md', DEVELOPMENT],
+  ['docs/development.de.md', read('docs', 'development.de.md')],
   ['docs/preview-deploy.md', read('docs', 'preview-deploy.md')],
 ];
 if (!/ARG COMMIT=/.test(DOCKERFILE)) {
@@ -589,8 +593,10 @@ for (const id of listedDebrid) {
 }
 
 const regenerate = 'run node scripts/hosterlist/gen.mjs';
-if (read(...HOSTER_OUT.page.split('/')).replace(/\r\n/g, '\n') !== hosterPage(hosterList)) {
-  fail(`${HOSTER_OUT.page} is not what scripts/hosterlist/clients.json gives; ${regenerate}`);
+for (const [lang, path] of Object.entries(HOSTER_OUT.pages)) {
+  if (read(...path.split('/')).replace(/\r\n/g, '\n') !== hosterPage(hosterList, lang)) {
+    fail(`${path} is not what scripts/hosterlist/clients.json gives; ${regenerate}`);
+  }
 }
 if (hosterReadmeBlock(README.replace(/\r\n/g, '\n')) !== hosterReadmeList(hosterList)) {
   fail(`README.md's hoster list is not what scripts/hosterlist/clients.json gives; ${regenerate}`);

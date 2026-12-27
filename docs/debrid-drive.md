@@ -28,7 +28,7 @@ dav/
     ```ini
     [knightloader]
     type = webdav
-    url = http://192.168.1.10:8080/dav/
+    url = http://192.168.1.10:8749/dav/
     vendor = other
     bearer_token = your-read-token
     ```

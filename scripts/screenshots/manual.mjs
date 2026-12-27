@@ -6,13 +6,20 @@
 //   npm install && npx playwright install chromium
 //   node manual.mjs                          every picture
 //   node manual.mjs rules-list rules-test    only these
+//   node manual.mjs --lang de                the German manual's, as <name>.de.png
+//
+// The scenes name the controls in English, whatever the language.
 //
 // CHROME_PATH runs a Chromium of your own instead of Playwright's.
 
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
-import { openWeb, root } from './web.mjs';
+import { openWeb, root, wording } from './web.mjs';
+
+const args = process.argv.slice(2);
+const lang = args[0] === '--lang' ? args.splice(0, 2)[1] : 'en';
+const ui = wording(lang);
 
 const out = join(root, 'docs', 'assets', 'screenshots');
 const WIDTH = 1180;
@@ -28,7 +35,7 @@ const feature = (id, detail = {}) => ({
   }),
 });
 
-const button = (page, name) => page.getByRole('button', { name, exact: true });
+const button = (page, name) => page.getByRole('button', { name: ui(name) });
 
 const ACCESS = {
   'GET signin/v1/me/sessions': { sessions: [] },
@@ -41,7 +48,7 @@ const ACCESS = {
   'GET signin/v1/methods/oidc': { services: [] },
   'GET signin/v1/me/tokens': {
     tokens: [
-      { id: 't1', name: 'Sonarr', scopes: ['add', 'control'], created: '2026-08-02T09:10:00Z', used: '2026-09-24T14:21:00Z' },
+      { id: 't1', name: 'Sonarr', scopes: ['add'], created: '2026-08-02T09:10:00Z', used: '2026-09-24T14:21:00Z' },
       { id: 't2', name: 'Dashboard', scopes: ['status'], created: '2026-06-14T18:30:00Z', used: '2026-09-24T14:29:00Z', expires: '2027-06-14T18:30:00Z' },
     ],
   },
@@ -201,11 +208,10 @@ const CAPTCHA_PICTURE = `data:image/svg+xml;base64,${Buffer.from(
 ).toString('base64')}`;
 
 const dialog = (page) => page.getByRole('dialog').last();
-const tile = (page, name) => page.getByRole('button', { name }).first();
-const open = (name) => (page) => tile(page, name).click();
-const field = (page, name) => dialog(page).getByRole('textbox', { name });
-const ACCOUNTS = { path: '/accounts', ready: 'text=Real-Debrid' };
-const COLLECTOR = { path: '/collector', ready: 'text=Sprite Fright' };
+const open = (name) => (page) => page.getByRole('button', { name: ui(name, { start: true }) }).first().click();
+const field = (page, name) => dialog(page).getByRole('textbox', { name: ui(name, { start: true }) });
+const ACCOUNTS = { path: '/accounts', ready: 'Real-Debrid' };
+const COLLECTOR = { path: '/collector', ready: 'Sprite Fright' };
 
 /**
  * One picture each. `ready` is on screen once the page has its data and `act`
@@ -219,7 +225,7 @@ const SCENES = [
   {
     name: 'accounts-hoster-login', ...ACCOUNTS, answers: HOSTERS, window: true,
     async act(page) {
-      await open(/^Hoster account/)(page);
+      await open('Hoster account')(page);
       await dialog(page).getByRole('button', { name: /^Nitroflare/ }).click();
       await page.waitForTimeout(500);
       await dialog(page).locator('input').nth(0).fill('knight@mail.example');
@@ -256,7 +262,7 @@ const SCENES = [
   {
     name: 'getting-links-in-seedbox', ...ACCOUNTS, window: true,
     async act(page) {
-      await open(/^Own server/)(page);
+      await open('Own server')(page);
       await page.waitForTimeout(500);
       await dialog(page).locator('input').nth(0).fill('seedbox.example.net');
       await dialog(page).locator('input').nth(1).fill('knight');
@@ -266,8 +272,8 @@ const SCENES = [
   {
     name: 'usenet-server', ...ACCOUNTS, window: true,
     async act(page) {
-      await open(/^Usenet server/)(page);
-      await dialog(page).getByRole('button', { name: /^Other server/ }).first().click();
+      await open('Usenet server')(page);
+      await dialog(page).getByRole('button', { name: ui('Other server', { start: true }) }).first().click();
       await field(page, 'Server').fill('news.example');
       await field(page, 'Username').fill('knight');
       await dialog(page).locator('input[type=password]').fill('swordfish-and-chips');
@@ -290,7 +296,7 @@ const SCENES = [
     act: (page) => button(page, 'Start all').click(),
   },
   {
-    name: 'link-collector-rejected', ...COLLECTOR, notice: '2 links rejected',
+    name: 'link-collector-rejected', ...COLLECTOR, notice: 'No samples',
     tasks: (list) => [
       ...list,
       held('h1', 'tears_of_steel_sample.mkv', 'filterRuleReason', { rule: 'No samples', reason: 'only a short sample' }, 'No samples'),
@@ -304,9 +310,9 @@ const SCENES = [
       await dialog(page).locator('input').first().fill('Elephants Dream');
     },
   },
-  { name: 'downloads-list', path: '/downloads', ready: 'text=bbb_sunflower', width: 1500, height: 1000 },
+  { name: 'downloads-list', path: '/downloads', ready: 'bbb_sunflower', width: 1500, height: 1000 },
   {
-    name: 'downloads-remove', path: '/downloads', ready: 'text=bbb_sunflower', window: true,
+    name: 'downloads-remove', path: '/downloads', ready: 'bbb_sunflower', window: true,
     answers: { 'POST tasks/disk-weight': { files: 3, bytes: 4.94e9, archives: 3, archiveBytes: 4.94e9 } },
     async act(page) {
       await page.getByText('Sintel', { exact: true }).first().click();
@@ -314,36 +320,36 @@ const SCENES = [
     },
   },
   {
-    name: 'connecting-tokens', path: '/settings/access', ready: 'text=Dashboard', cards: ['API tokens'], answers: ACCESS,
+    name: 'connecting-tokens', path: '/settings/access', ready: 'Dashboard', cards: ['API tokens'], answers: ACCESS,
   },
   {
-    name: 'connecting-pairing', path: '/settings/pairing', ready: 'text=Relay', height: 1000, answers: PAIRING,
+    name: 'connecting-pairing', path: '/settings/pairing', ready: 'Relay', height: 1000, answers: PAIRING,
   },
-  { name: 'connecting-relay', path: '/settings/pairing', ready: 'text=Relay', cards: ['Relay'], answers: PAIRING },
-  { name: 'browser-tools-apps', path: '/settings/browsertools', ready: 'text=Firefox', cards: ['Desktop app', 'Phone app', 'Browser extension'] },
+  { name: 'connecting-relay', path: '/settings/pairing', ready: 'Relay', cards: ['Relay'], answers: PAIRING },
+  { name: 'browser-tools-apps', path: '/settings/browsertools', ready: 'Firefox', cards: ['Desktop app', 'Phone app', 'Browser extension'] },
   {
-    name: 'clicknload-switch', path: '/settings/collector', ready: 'text=Crawl depth', cards: ['Link intake'],
+    name: 'clicknload-switch', path: '/settings/collector', ready: 'Crawl depth', cards: ['Link intake'],
     answers: feature('cnl', { detail: 'listening on 127.0.0.1:9666', detailCode: 'cnlListening', detailArgs: { address: '127.0.0.1:9666' } }),
   },
-  { name: 'where-files-land-folder', path: '/settings/downloads', ready: 'text=Disk space', cards: ['Location'] },
+  { name: 'where-files-land-folder', path: '/settings/downloads', ready: 'Disk space', cards: ['Location'] },
   {
-    name: 'subscriptions-card', path: '/settings/downloads', ready: 'text=Night Sky Radio', cards: ['Subscriptions'], answers: SUBSCRIPTIONS,
+    name: 'subscriptions-card', path: '/settings/downloads', ready: 'Night Sky Radio', cards: ['Subscriptions'], answers: SUBSCRIPTIONS,
   },
   {
-    name: 'where-files-land-archives', path: '/settings/archives', ready: 'text=Archive passwords', cards: ['Archive extraction'],
+    name: 'where-files-land-archives', path: '/settings/archives', ready: 'Archive passwords', cards: ['Archive extraction'],
     answers: settings({ extractTo: '/data/unpacked', archivePasswords: ['open-movies', 'night-sky', 'files.example'] }),
   },
-  { name: 'rules-list', path: '/settings/rules', ready: 'text=Open movies', answers: RULES, cards: ['Rules, in the order they run'] },
-  { name: 'rules-edit', path: '/settings/rules', ready: 'text=Open movies', answers: RULES, window: true, act: (page) => page.getByText('Linux images').first().click() },
+  { name: 'rules-list', path: '/settings/rules', ready: 'Open movies', answers: RULES, cards: ['Rules, in the order they run'] },
+  { name: 'rules-edit', path: '/settings/rules', ready: 'Open movies', answers: RULES, window: true, act: (page) => page.getByText('Linux images').first().click() },
   {
-    name: 'rules-test', path: '/settings/rules', ready: 'text=Open movies', cards: ['Try it on a link'], answers: RULES,
+    name: 'rules-test', path: '/settings/rules', ready: 'Open movies', cards: ['Try it on a link'], answers: RULES,
     async act(page) {
-      await page.getByLabel('File name', { exact: true }).fill('tears_of_steel_1080p.mkv');
-      await page.getByLabel('File name', { exact: true }).blur();
+      await page.getByLabel(ui('File name')).fill('tears_of_steel_1080p.mkv');
+      await page.getByLabel(ui('File name')).blur();
     },
   },
   {
-    name: 'automation-timetable', path: '/settings/automation', ready: 'text=Film night', cards: ['Schedules'],
+    name: 'automation-timetable', path: '/settings/automation', ready: 'Film night', cards: ['Schedules'],
     answers: {
       ...AUTOMATION, ...feature('scheduler'), ...settings({ schedule: SCHEDULE }),
       'GET schedule': {
@@ -352,7 +358,7 @@ const SCENES = [
     },
   },
   {
-    name: 'automation-quiet-mode', path: '/settings/automation', ready: 'text=Living room', cards: ['Quiet mode'],
+    name: 'automation-quiet-mode', path: '/settings/automation', ready: 'Living room', cards: ['Quiet mode'],
     answers: {
       ...AUTOMATION, ...feature('playback'),
       ...settings({
@@ -364,7 +370,7 @@ const SCENES = [
     },
   },
   {
-    name: 'automation-program', path: '/settings/automation', ready: 'text=Event programs', window: true,
+    name: 'automation-program', path: '/settings/automation', ready: 'Event programs', window: true,
     answers: {
       ...AUTOMATION,
       ...settings({
@@ -379,17 +385,17 @@ const SCENES = [
     act: (page) => page.getByText('Refresh the media library').click(),
   },
   {
-    name: 'automation-target', path: '/settings/automation', ready: 'text=Event targets', window: true,
+    name: 'automation-target', path: '/settings/automation', ready: 'Event targets', window: true,
     answers: {
       ...AUTOMATION, ...feature('eventtargets'), ...settings({ notifyChannels: [DISCORD] }),
     },
-    act: (page) => page.getByRole('button', { name: /^Edit/ }).last().click(),
+    act: (page) => page.getByRole('button', { name: ui('Edit', { start: true }) }).last().click(),
   },
   {
-    name: 'torrents-seeding', path: '/settings/torrents', ready: 'text=Seed ratio target', cards: ['Seeding'],
+    name: 'torrents-seeding', path: '/settings/torrents', ready: 'Seed ratio target', cards: ['Seeding'],
   },
   {
-    name: 'torrents-interface', path: '/settings/torrents', ready: 'text=Port & mapping', cards: ['Port & mapping'],
+    name: 'torrents-interface', path: '/settings/torrents', ready: 'Port & mapping', cards: ['Port & mapping'],
     answers: {
       'GET settings': (s) => ({ ...s, torrent: { ...s.torrent, port: 51413, interface: 'wg0' } }),
       'GET torrents/interfaces': {
@@ -400,9 +406,9 @@ const SCENES = [
       },
     },
   },
-  { name: 'torrents-debrid', path: '/settings/torrents', ready: 'text=Through a debrid service', cards: ['Through a debrid service'] },
+  { name: 'torrents-debrid', path: '/settings/torrents', ready: 'Through a debrid service', cards: ['Through a debrid service'] },
   {
-    name: 'mcp-card', path: '/settings/integrations', ready: 'text=Claude Desktop', cards: ['MCP server'],
+    name: 'mcp-card', path: '/settings/integrations', ready: 'Claude Desktop', cards: ['MCP server'],
     answers: {
       'GET mcp': {
         path: '/mcp', tools: MCP_TOOLS,
@@ -411,15 +417,15 @@ const SCENES = [
     },
   },
   {
-    name: 'debrid-drive-card', path: '/settings/integrations', ready: 'text=Debrid drive', cards: ['Debrid drive'],
+    name: 'debrid-drive-card', path: '/settings/integrations', ready: 'Debrid drive', cards: ['Debrid drive'],
     answers: { ...feature('debriddrive'), ...settings({ debridDrive: { enabled: true, refreshMinutes: 5 } }) },
   },
   {
-    name: 'sonarr-radarr-switch', path: '/settings/access', ready: 'text=Download client for Sonarr and Radarr', cards: ['Network'],
+    name: 'sonarr-radarr-switch', path: '/settings/access', ready: 'Download client for Sonarr and Radarr', cards: ['Network'],
     answers: { ...ACCESS, ...feature('downloadclient'), ...settings({ downloadClientApi: true }) },
   },
   {
-    name: 'backups-card', path: '/settings/look', ready: 'text=Automatic backups', cards: ['Automatic backups'],
+    name: 'backups-card', path: '/settings/look', ready: 'Automatic backups', cards: ['Automatic backups'],
     answers: {
       ...settings({ backupAuto: true, backupIntervalDays: 1, backupAt: '03:00', backupKeep: 7, backupDir: '/backup/knightloader' }),
       'GET system/backups': {
@@ -429,9 +435,9 @@ const SCENES = [
     },
   },
   {
-    name: 'from-jdownloader-preview', path: '/settings/look', ready: 'text=Move over from JDownloader', window: true,
+    name: 'from-jdownloader-preview', path: '/settings/look', ready: 'Move over from JDownloader', window: true,
     answers: { 'POST jdimport/read': JD_PREVIEW },
-    act: (page) => page.locator('.glim-card', { hasText: 'Move over from JDownloader' }).last().locator('input[type=file]').first()
+    act: (page) => page.locator('.glim-card', { has: page.getByRole('heading', { name: ui('Move over from JDownloader', { start: true }) }) }).last().locator('input[type=file]').first()
       .setInputFiles({ name: 'cfg.zip', mimeType: 'application/zip', buffer: Buffer.from('zip') }),
   },
 ];
@@ -445,7 +451,7 @@ async function box(page, scene) {
   if (scene.window) parts = [page.locator('.glim-modal-card').last()];
   else if (scene.panel) parts = [dialog(page)];
   else if (scene.notice) parts = [page.locator('.glim-card', { hasText: scene.notice }).last()];
-  else parts = scene.cards.map((title) => page.locator('.glim-card, .glim-panel', { has: page.getByRole('heading', { name: new RegExp(`^${title.replace(/[^\w ]/g, '.')}( |$)`) }) }).last());
+  else parts = scene.cards.map((title) => page.locator('.glim-card, .glim-panel', { has: page.getByRole('heading', { name: ui(title, { start: true }) }) }).last());
   // A card beside a taller one is drawn at its own height.
   if (scene.cards?.length === 1) {
     await parts[0].evaluate((el) =>
@@ -466,23 +472,23 @@ async function box(page, scene) {
 
 async function draw(browser, scene) {
   const missing = new Set();
+  const file = `${scene.name}${lang === 'en' ? '' : `.${lang}`}.png`;
   // Tall enough that no card of a settings page scrolls out of the picture.
   const height = scene.tall ?? (scene.cards ? 5000 : HEIGHT);
-  const page = await openWeb(browser, { ...scene, viewport: { width: scene.width ?? WIDTH, height }, scale: 2 }, missing);
+  const page = await openWeb(browser, { ...scene, lang, ready: `text=${ui(scene.ready, { start: true })}`, viewport: { width: scene.width ?? WIDTH, height }, scale: 2 }, missing);
   try {
     if (scene.act) await scene.act(page);
     await page.evaluate(() => document.fonts.ready);
     await page.mouse.move(0, 0);
     await page.waitForTimeout(1500);
-    await page.screenshot({ path: join(out, `${scene.name}.png`), clip: await box(page, scene) });
-    console.log(`${scene.name}.png${missing.size ? `  without data: ${[...missing].join(' ')}` : ''}`);
+    await page.screenshot({ path: join(out, file), clip: await box(page, scene) });
+    console.log(`${file}${missing.size ? `  without data: ${[...missing].join(' ')}` : ''}`);
   } finally {
     await page.context().close();
   }
 }
 
-const only = process.argv.slice(2);
-const queue = SCENES.filter((scene) => !only.length || only.includes(scene.name));
+const queue = SCENES.filter((scene) => !args.length || args.includes(scene.name));
 mkdirSync(out, { recursive: true });
 const browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {});
 const failed = [];

@@ -44,7 +44,8 @@ theme:
         icon: material/weather-night
         name: Switch to dark mode
   features:
-    - navigation.instant
+    # No navigation.instant: mkdocs-static-i18n does not support it, and its
+    # warning fails the strict build.
     - navigation.sections
     - navigation.top
     - content.code.copy
@@ -53,6 +54,7 @@ theme:
 extra:
   docs_theme:
     accent: "#FCC419"
+    flags: true
     hero:
       claim: Downloads everything.
       accent: Yes, everything.
@@ -65,9 +67,61 @@ extra:
 # The hoster page's brand buttons; docs-theme is shared by every repo's manual.
 extra_css:
   - assets/hosterlist/buttons.css
+  - stylesheets/flags.css
 
 extra_javascript:
   - assets/moved.js
+
+# page.de.md is the German page.md, and picture.de.png the German picture.png.
+# One that is missing falls back to English.
+plugins:
+  # A plugins block switches the implicit search off.
+  - search
+  - i18n:
+      docs_structure: suffix
+      fallback_to_default: true
+      reconfigure_material: true
+      reconfigure_search: true
+      languages:
+        - locale: en
+          name: English
+          default: true
+        - locale: de
+          name: Deutsch
+          site_description: Ein selbst gehosteter Downloadmanager für jedes System, mit Hostern, Debrid-Diensten, Torrents, Usenet und yt-dlp in einer Weboberfläche.
+          nav_translations:
+            Getting started: Erste Schritte
+            Start here: Hier geht es los
+            Installing: Installieren
+            First start: Erster Start
+            What it does: Was es kann
+            Moving over from JDownloader: Von JDownloader umziehen
+            Using KnightLoader: KnightLoader benutzen
+            Link collector: Linksammler
+            Rules: Regeln
+            Where files land: Wo die Dateien landen
+            Automation: Automatisierung
+            Getting links in: Links hinzufügen
+            All the ways in: Alle Wege
+            Browser extension: Browser-Erweiterung
+            Subscriptions: Abos
+            Sonarr and Radarr: Sonarr und Radarr
+            Accounts and hosters: Konten und Hoster
+            Accounts: Konten
+            Supported hosters and debrid services: Unterstützte Hoster und Debrid-Dienste
+            Hoster notes: Hinweise zu Hostern
+            Connecting: Verbinden
+            Phone, browser and other instances: Handy, Browser und andere Instanzen
+            Debrid drive: Debrid-Laufwerk
+            MCP server: MCP-Server
+            Running it: Betrieb
+            Configuration: Konfiguration
+            Password and encryption: Passwort und Verschlüsselung
+            Backups: Sicherungen
+            Troubleshooting: Fehlerbehebung
+            For developers: Für Entwickler
+            Architecture: Architektur
+            Building and testing: Bauen und testen
 
 markdown_extensions:
   - admonition

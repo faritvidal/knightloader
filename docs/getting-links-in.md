@@ -46,8 +46,7 @@ Paste the page like any other link. A moment later its links arrive as one packa
 |---|---|
 | A captcha | It opens in the captcha window and the phone app, and your [captcha accounts](captchas.md) can answer it. |
 | A password | KnightLoader tries the **Link password**, then your **Archive passwords**, then asks you up to three times. |
-| A browser check | Click **Open the page** in the captcha window and get past the check there. This works in the web interface only. |
-| A Cutcaptcha | KnightLoader cannot show it. The page is listed with the links that were not added. |
+| A browser check or a Cutcaptcha | Click **Open the page** in the captcha window and get past it there. This works in the web interface only. |
 
 ## Collect the files of a page {#pages}
 
@@ -72,19 +71,19 @@ It takes `.txt`, `.magnet`, `.crawljob`, `.torrent`, `.nzb` and the container fi
 
 An `.nzb` without a Usenet server or account stays there until you add one.
 
-## Torrents
+## Torrents {#torrents}
 
 Magnet links and `.torrent` files work without an account, see [Torrents](torrents.md).
 
-## Usenet
+## Usenet {#usenet}
 
 `.nzb` files go to your Usenet servers or a debrid service, see [Usenet](usenet.md).
 
-## Sonarr and Radarr
+## Sonarr and Radarr {#sonarr-and-radarr}
 
 They use KnightLoader as their download client, see [Sonarr and Radarr](sonarr-radarr.md).
 
-## Seedboxes (FTP, SFTP, WebDAV)
+## Seedboxes (FTP, SFTP, WebDAV) {#seedboxes-ftp-sftp-webdav}
 
 A seedbox is a rented server that downloads torrents for you. KnightLoader fetches the finished files from it, and from any other FTP, SFTP or WebDAV server such as a NAS.
 

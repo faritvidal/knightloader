@@ -13,7 +13,7 @@ export const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const read = (...p) => readFileSync(join(ROOT, ...p), 'utf8');
 
 export const OUT = {
-  page: 'docs/hosters.md',
+  pages: { en: 'docs/hosters.md', de: 'docs/hosters.de.md' },
   logos: 'docs/assets/hosterlist/logos',
   readme: 'README.md',
   icons: '.github/assets/hosterlist/icons',
@@ -157,15 +157,15 @@ function scopeIds(svg, n) {
 
 const withClass = (svg, cls) => svg.replace('<svg ', `<svg class="${cls}" `);
 
-// The page is served at hosters/, a folder below the manual's root, and
-// MkDocs leaves the addresses in raw HTML as they are.
-const logoURL = (rel) => `../assets/hosterlist/logos/${basename(rel)}`;
+// The page is served at hosters/ and de/hosters/, and MkDocs leaves the
+// addresses in raw HTML as they are.
+const logoURL = (rel, up) => `${up}assets/hosterlist/logos/${basename(rel)}`;
 
 // mark is what stands at the button's start: the vector mark, which the lit
 // tile turns to its ink through --mark-ink, or with a drawing of its own for
 // the lit tile; a picture, lit as its mask in the ink; or the first letter on
 // a tint of the brand's colour.
-function mark(e, n) {
+function mark(e, n, up) {
   const l = e.logo;
   if (!l) return `<span class="kl-mono" style="--mono: hsl(${monogramHue(e.name)} 60% 50%)">${html(e.name[0].toUpperCase())}</span>`;
   if (l.kind === 'svg') {
@@ -173,72 +173,102 @@ function mark(e, n) {
     return l.hover ? withClass(rest, 'kl-rest') + withClass(scopeIds(l.hover, `${n}h`), 'kl-lit') : rest;
   }
   // Set on the element, so the address is read against the page and not the stylesheet.
-  const ink = (cls) => `<span class="${cls} kl-ink" style="-webkit-mask-image: url(${logoURL(l.mask)}); mask-image: url(${logoURL(l.mask)})"></span>`;
-  const atRest = l.rest === 'ink' ? ink('kl-rest') : `<img class="kl-rest" src="${logoURL(l.path)}" alt="" loading="lazy">`;
+  const ink = (cls) => `<span class="${cls} kl-ink" style="-webkit-mask-image: url(${logoURL(l.mask, up)}); mask-image: url(${logoURL(l.mask, up)})"></span>`;
+  const atRest = l.rest === 'ink' ? ink('kl-rest') : `<img class="kl-rest" src="${logoURL(l.path, up)}" alt="" loading="lazy">`;
   return atRest + ink('kl-lit');
 }
 
-function button(e, n) {
+function button(e, n, up) {
   const box = ['kl-brand-mark'];
   if (e.logo?.wordmark) box.push('kl-brand-mark--word');
   if (e.logo?.rest === 'lift' || e.logo?.rest === 'deepen') box.push(`kl-${e.logo.rest}`);
   return (
     `<a class="kl-brand" href="${html(e.url)}" aria-label="${html(e.name)}" style="--tile: ${e.paint.tile}; --tile-ink: ${e.paint.ink}">` +
-    `<span class="${box.join(' ')}" aria-hidden="true">${mark(e, n)}</span>` +
+    `<span class="${box.join(' ')}" aria-hidden="true">${mark(e, n, up)}</span>` +
     `<span class="kl-brand-text"><span class="kl-brand-name">${html(e.name)}</span><span class="kl-brand-sub">${html(e.site)}</span></span></a>`
   );
 }
 
-function buttons(entries, first) {
-  return ['<div class="kl-brands">', ...entries.map((e, i) => button(e, first + i)), '</div>'];
+function buttons(entries, first, up) {
+  return ['<div class="kl-brands">', ...entries.map((e, i) => button(e, first + i, up)), '</div>'];
 }
 
-const yes = (b) => (b ? 'Yes' : 'No');
 const md = (s) => s.replace(/([*_|])/g, '\\$1');
 
-const SIGN_IN = {
-  apiKey: 'API key',
-  apiUser: 'API user',
-  customerId: 'customer ID',
-  email: 'email',
+const TEXT = {
+  en: {
+    up: '../',
+    title: 'Supported hosters and debrid services',
+    intro: (hosters, debrid) =>
+      `KnightLoader downloads from these ${hosters} hosters with clients of its own and unlocks links through these ${debrid} debrid services. A link to any other hoster goes to a debrid service that carries it.`,
+    hosters: 'Hosters',
+    login: '**Your login** says whether KnightLoader signs in to the hoster with the account you store for it. Where it does not, its own client downloads without an account.',
+    captchas: '**Captchas** says whether the hoster can ask for a captcha that KnightLoader then hands to you or to your captcha service.',
+    hosterHead: '| Hoster | Domains | Your login | Captchas |',
+    yes: 'Yes',
+    no: 'No',
+    debrid: 'Debrid services',
+    debridIntro: 'A debrid service unlocks links of many hosters with one account. Store its key or login under **Accounts**.',
+    debridHead: '| Service | Website | Signs in with |',
+    and: 'and',
+    credentials: { apiKey: 'API key', apiUser: 'API user', customerId: 'Customer ID', email: 'Email', username: 'Username', password: 'password' },
+  },
+  de: {
+    up: '../../',
+    title: 'Unterstützte Hoster und Debrid-Dienste',
+    intro: (hosters, debrid) =>
+      `Von diesen ${hosters} Hostern lädt KnightLoader mit einem eigenen Client, und über diese ${debrid} Debrid-Dienste schaltet es Links frei. Ein Link zu einem anderen Hoster geht an einen Debrid-Dienst, der ihn führt.`,
+    hosters: 'Hoster',
+    login: '**Dein Login** sagt, ob sich KnightLoader beim Hoster mit dem Konto anmeldet, das du dafür hinterlegst. Wo das nicht geht, lädt der eigene Client ohne Konto.',
+    captchas: '**Captchas** sagt, ob der Hoster ein Captcha verlangen kann. KnightLoader gibt es dann an dich oder an deinen Captcha-Dienst weiter.',
+    hosterHead: '| Hoster | Domains | Dein Login | Captchas |',
+    yes: 'Ja',
+    no: 'Nein',
+    debrid: 'Debrid-Dienste',
+    debridIntro: 'Ein Debrid-Dienst schaltet mit einem einzigen Konto die Links vieler Hoster frei. Seinen Schlüssel oder seine Zugangsdaten trägst du unter **Konten** ein.',
+    debridHead: '| Dienst | Website | Anmeldung mit |',
+    and: 'und',
+    credentials: { apiKey: 'API-Schlüssel', apiUser: 'API-Benutzername', customerId: 'Kundennummer', email: 'E-Mail', username: 'Benutzername', password: 'Passwort' },
+  },
 };
 
-function signIn(d) {
-  if (d.kind === 'apiKey') return 'API key';
-  const user = SIGN_IN[d.userAs] ?? 'username';
-  const pass = SIGN_IN[d.passAs] ?? 'password';
-  return `${user[0].toUpperCase()}${user.slice(1)} and ${pass}`;
+function signIn(d, t) {
+  const names = t.credentials;
+  if (d.kind === 'apiKey') return names.apiKey;
+  return `${names[d.userAs] ?? names.username} ${t.and} ${names[d.passAs] ?? names.password}`;
 }
 
-/** page is the manual's hoster page. */
-export function page(list) {
+/** page is the manual's hoster page in one of its languages. */
+export function page(list, lang) {
+  const t = TEXT[lang];
+  const yes = (b) => (b ? t.yes : t.no);
   const lines = [
-    '# Supported hosters and debrid services',
+    `# ${t.title}`,
     '',
     '<!-- Written by scripts/hosterlist/gen.mjs from scripts/hosterlist/clients.json. Run it instead of editing this page. -->',
     '',
-    `KnightLoader downloads from these ${list.hosters.length} hosters with clients of its own and unlocks links through these ${list.debrid.length} debrid services. A link to any other hoster goes to a debrid service that carries it.`,
+    t.intro(list.hosters.length, list.debrid.length),
     '',
-    '## Hosters',
+    `## ${t.hosters} {#hosters}`,
     '',
-    ...buttons(list.hosters, 0),
+    ...buttons(list.hosters, 0, t.up),
     '',
-    '**Your login** says whether KnightLoader signs in to the hoster with the account you store for it. Where it does not, its own client downloads without an account.',
-    '**Captchas** says whether the hoster can ask for a captcha that KnightLoader then hands to you or to your captcha service.',
+    t.login,
+    t.captchas,
     '',
-    '| Hoster | Domains | Your login | Captchas |',
+    t.hosterHead,
     '| --- | --- | --- | --- |',
     ...list.hosters.map((h) => `| ${md(h.name)} | ${h.domains.map((d) => `\`${d}\``).join(', ')} | ${yes(h.login)} | ${yes(h.captcha)} |`),
     '',
-    '## Debrid services',
+    `## ${t.debrid} {#debrid-services}`,
     '',
-    ...buttons(list.debrid, list.hosters.length),
+    ...buttons(list.debrid, list.hosters.length, t.up),
     '',
-    'A debrid service unlocks links of many hosters with one account. Store its key or login under **Accounts**.',
+    t.debridIntro,
     '',
-    '| Service | Website | Signs in with |',
+    t.debridHead,
     '| --- | --- | --- |',
-    ...list.debrid.map((d) => `| ${md(d.name)} | [${d.site}](${d.url}) | ${signIn(d)} |`),
+    ...list.debrid.map((d) => `| ${md(d.name)} | [${d.site}](${d.url}) | ${signIn(d, t)} |`),
     '',
   ];
   return lines.join('\n');

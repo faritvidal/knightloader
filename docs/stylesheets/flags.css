@@ -1,0 +1,10 @@
+/* The flags of the language picker. Windows shows flag emoji as letter pairs. */
+.fi {
+  display: inline-block;
+  width: 1.333333em;
+  line-height: 1em;
+  background: center / contain no-repeat;
+}
+.fi::before { content: "\00a0"; }
+.fi-gb { background-image: url(../flags/4x3/gb.svg); }
+.fi-de { background-image: url(../flags/4x3/de.svg); }

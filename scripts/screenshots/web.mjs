@@ -52,6 +52,24 @@ function json(name) {
   return JSON.parse(readFileSync(join(fixtures, `${name}.json`), 'utf8'));
 }
 
+/**
+ * wording gives the texts of the English interface as they stand in another
+ * language, each as a pattern: one English text can have several translations,
+ * and {name} in it stands for anything. A text the interface does not have,
+ * such as a file name, stays itself. `start` matches the text's beginning.
+ */
+export function wording(lang) {
+  const texts = (code) => {
+    const file = readFileSync(join(root, 'web', 'src', 'lib', 'locales', `${code}.ts`), 'utf8');
+    return new Map([...file.matchAll(/^\s+'([^']+)':\s*'((?:[^'\\]|\\.)*)'/gm)].map(([, key, text]) => [key, text.replace(/\\(.)/g, '$1')]));
+  };
+  const own = texts(lang);
+  const words = new Map();
+  for (const [key, text] of texts('en')) words.set(text, [...(words.get(text) ?? []), own.get(key)]);
+  const pattern = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\\\{\w+\\\}/g, '.*');
+  return (text, { start = false } = {}) => new RegExp(`^(${(words.get(text) ?? [text]).map(pattern).join('|')})${start ? '' : '$'}`);
+}
+
 /** iconFile finds the logo of the host or of a domain above it. */
 function iconFile(host) {
   for (let h = host; h.includes('.'); h = h.slice(h.indexOf('.') + 1)) {
@@ -118,23 +136,23 @@ function built(route) {
  * fixed, and `missing` collects the addresses no fixture answers. `answers` puts
  * a scene's own data in front of the fixtures, keyed like 'GET feeds'; a function
  * gets the fixture and returns the answer. `tasks` does the same for the list the
- * socket sends.
+ * socket sends. `lang` is the interface's language.
  */
-export async function openWeb(browser, { path, ready, viewport, scale, answers = {}, tasks = (list) => list }, missing) {
+export async function openWeb(browser, { path, ready, viewport, scale, answers = {}, tasks = (list) => list, lang = 'en' }, missing) {
   const context = await browser.newContext({
     viewport,
     deviceScaleFactor: scale,
-    locale: 'en-US',
+    locale: lang === 'en' ? 'en-US' : lang,
     timezoneId: 'UTC',
     colorScheme: 'dark',
     // The pictures show where each page settles, not a transition halfway.
     reducedMotion: 'reduce',
   });
   await context.clock.setFixedTime(NOW);
-  await context.addInitScript(() => {
+  await context.addInitScript((code) => {
     localStorage.setItem('kl-theme', 'dark');
-    localStorage.setItem('kl-lang', 'en');
-  });
+    localStorage.setItem('kl-lang', code);
+  }, lang);
   await context.route(`${BASE}/**`, built);
   await context.route('**/api/**', (route) => answer(route, missing, answers));
   await context.routeWebSocket('**/api/ws', (ws) => socket(ws, tasks));

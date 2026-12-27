@@ -13,7 +13,7 @@ KnightLoader runs as a container on a server or as a desktop app on your compute
 
 After the installation, go on with the [first start](first-start.md).
 
-## As a container
+## As a container {#as-a-container}
 
 ```sh
 docker run -d --name knightloader \
@@ -62,7 +62,7 @@ Go to **Apps**, search for KnightLoader and install it. The template sets the us
 
 Go to **Apps**, then **Discover Apps**, and search for KnightLoader. Its page is in the [app catalog](https://apps.truenas.com/catalog/knightloader_community/).
 
-### Updating the container
+### Updating the container {#updating-the-container}
 
 A container does not update itself. Pull the new image the way you installed it:
 
@@ -81,11 +81,11 @@ Settings, accounts and downloads are in `/data` and stay. The **Version** card u
 <a id="master-password"></a>
 <a id="recovery-codes"></a>
 
-### What the password encrypts
+### What the password encrypts {#what-the-password-encrypts}
 
 One password protects the sign-in, the stored data and the backups. [Password and encryption](security.md) explains what it covers, [recovery codes](security.md#recovery-codes), [moving to another machine](security.md#move) and [locking the desktop app](security.md#desktop-lock).
 
-## Behind a reverse proxy
+## Behind a reverse proxy {#behind-a-reverse-proxy}
 
 The proxy has to pass WebSockets through and send `X-Forwarded-Proto` when it handles HTTPS. **Settings > Network** checks both from your browser.
 
@@ -176,7 +176,7 @@ chmod +x knightloader-linux-amd64-installer
 
 The installer and the zip need `libwebkit2gtk-4.1-0`. The AppImage and the Flatpak bring it along. Settings are in `~/.config/KnightLoader`.
 
-### The Flatpak
+### The Flatpak {#the-flatpak}
 
 ```sh
 flatpak remote-add --user --if-not-exists junkerderprovinz https://junkerderprovinz.github.io/flatpak/junkerderprovinz.flatpakrepo
@@ -193,7 +193,7 @@ flatpak override --user --filesystem=/srv/downloads io.github.junkerderprovinz.k
 
 Its data is in `~/.var/app/io.github.junkerderprovinz.knightloader/config/KnightLoader`. It cannot put the computer to sleep when the queue is done.
 
-### The AppImage
+### The AppImage {#the-appimage}
 
 One file for Ubuntu 22.04 and newer distributions. It updates itself in its folder:
 
@@ -202,7 +202,7 @@ chmod +x knightloader-linux-amd64.AppImage
 ./knightloader-linux-amd64.AppImage
 ```
 
-### The Arch Linux package
+### The Arch Linux package {#the-arch-linux-package}
 
 Download `knightloader-aur.tar.gz` from the release. It needs `base-devel`:
 
@@ -214,7 +214,7 @@ makepkg -si
 
 pacman installs yt-dlp, FFmpeg, Deno and UnRAR with it and keeps them current. For a new KnightLoader, build the package again from the newer release.
 
-## Updates
+## Updates {#updates}
 
 | Installation | How it updates |
 |---|---|

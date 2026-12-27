@@ -1,0 +1,121 @@
+# Links hinzufügen
+
+Alles, was du herunterladen willst, beginnt im Linksammler. Füg dort einen Link ein oder nimm einen anderen Weg aus dieser Tabelle.
+
+| Weg | Was er annimmt | Mehr dazu |
+|---|---|---|
+| Einfügen oder ablegen | Links, ganze Texte, Dateien | [Einfügen oder ablegen](#paste) |
+| Container-Datei | `.txt`, `.dlc`, `.rsdf`, `.ccf` | [Container-Dateien](#containers) |
+| Linkschutz | Seiten von Filecrypt und Keeplinks | [Filecrypt und Keeplinks](#protectors) |
+| Webseite | Jede Datei, auf die die Seite verlinkt | [Die Dateien einer Seite einsammeln](#pages) |
+| Überwachter Ordner | Linklisten, Container, `.torrent`, `.nzb` | [Überwachter Ordner](#watch) |
+| Browser-Erweiterung | Links, Downloads und Videos aus deinem Browser | [Browser-Werkzeuge](browser-tools.md) |
+| Click'n'Load | Den CnL-Knopf auf einer Webseite | [Click'n'Load](clicknload.md) |
+| Torrents | Magnet-Links und `.torrent`-Dateien | [Torrents](torrents.md) |
+| Usenet | `.nzb`-Dateien | [Usenet](usenet.md) |
+| Abos | Feeds, Kanäle und Suchen | [Abos](subscriptions.md) |
+| Sonarr und Radarr | Was sie finden | [Sonarr und Radarr](sonarr-radarr.md) |
+| Seedbox oder NAS | FTP-, SFTP- und WebDAV-Links | [Seedboxen](#seedboxes-ftp-sftp-webdav) |
+
+Links zu Videos fügst du genauso ein. yt-dlp holt sie in der Qualität, die du auswählst.
+
+## Einfügen oder ablegen {#paste}
+
+1. Öffne den **Linksammler**.
+2. Füg deine Links in das Feld ein oder zieh Text oder eine Datei darauf.
+3. Paketname, Ordner und Passwort gibst du bei Bedarf unter **Optionen** an.
+4. Klick auf **Links hinzufügen**.
+
+![Das Fenster Optionen mit dem Paketnamen, dem Ordner und den Feldern für Archiv- und Link-Passwort.](assets/screenshots/getting-links-in-paste.png)
+
+Der Text darf unordentlich sein. KnightLoader findet Links mitten im Satz und setzt einen zusammen, den ein Mailprogramm auf zwei Zeilen verteilt hat. Links, die sich nicht hinzufügen ließen, stehen darunter mit dem Grund.
+
+Verlangt der Hoster ein Passwort, trag es unter **Optionen** als **Link-Passwort** ein. Das **Archiv-Passwort** ist zum Entpacken da.
+
+## Eine Container-Datei öffnen {#containers}
+
+Klick auf **Datei wählen** und such eine `.txt`, `.dlc`, `.rsdf` oder `.ccf` aus, oder zieh sie auf das Feld. Lässt sie sich nicht öffnen, nennt KnightLoader den Grund.
+
+Für eine `.dlc` braucht es einen Schlüssel, der nur in den offiziellen Builds steckt. Ein selbst gebautes KnightLoader kann keine öffnen.
+
+## Filecrypt und Keeplinks {#protectors}
+
+Füg die Seite ein wie jeden anderen Link. Kurz darauf kommen ihre Links als ein Paket an.
+
+| Die Seite verlangt | Was passiert |
+|---|---|
+| Ein Captcha | Es öffnet sich im Captcha-Fenster und in der Handy-App, und deine [Captcha-Konten](captchas.md) können es lösen. |
+| Ein Passwort | KnightLoader probiert das **Link-Passwort**, dann deine **Archiv-Passwörter** und fragt dich danach bis zu dreimal. |
+| Eine Browser-Prüfung oder ein Cutcaptcha | Klick im Captcha-Fenster auf **Seite öffnen** und lös die Aufgabe dort. Das klappt nur in der Weboberfläche. |
+
+## Die Dateien einer Seite einsammeln {#pages}
+
+1. Öffne **Einstellungen > Linksammler** und schalte **Seiten-Crawler** ein.
+2. Füg die Adresse der Seite ein.
+
+Jede Datei, auf die die Seite verlinkt, wird ein eigener Download. Bei einer **Crawl-Tiefe** von 2 öffnet KnightLoader auch die Seiten, zu denen ihre Links führen.
+
+## Einen überwachten Ordner nutzen {#watch}
+
+1. Öffne **Einstellungen > Linksammler** und schalte **Überwachter Ordner** ein.
+2. Trag den **Ordner** ein, zum Beispiel `/watch`. Läuft KnightLoader im Container, muss es ein Ordner sein, den du eingebunden hast.
+3. Leg eine Datei hinein.
+
+Der Ordner nimmt `.txt`, `.magnet`, `.crawljob`, `.torrent`, `.nzb` und die Container-Dateien von oben. In einer `.crawljob` können Paketname, Ordner und Archiv-Passwort stehen.
+
+| Dateiname | Bedeutung |
+|---|---|
+| `films.txt.done` | Übernommen |
+| `films.dlc.opening` | Wird gerade gelesen. Nach einem Neustart kommt sie noch einmal dran. |
+| `films.dlc` liegt noch da | KnightLoader konnte sie nicht öffnen. Warum, steht im Log. |
+
+Eine `.nzb` bleibt liegen, solange kein Usenet-Server oder passendes Konto eingetragen ist.
+
+## Torrents {#torrents}
+
+Magnet-Links und `.torrent`-Dateien funktionieren ohne Konto, siehe [Torrents](torrents.md).
+
+## Usenet {#usenet}
+
+`.nzb`-Dateien gehen an deine Usenet-Server oder an einen Debrid-Dienst, siehe [Usenet](usenet.md).
+
+## Sonarr und Radarr {#sonarr-and-radarr}
+
+Beide nutzen KnightLoader als ihren Download-Client, siehe [Sonarr und Radarr](sonarr-radarr.md).
+
+## Seedboxen (FTP, SFTP, WebDAV) {#seedboxes-ftp-sftp-webdav}
+
+Eine Seedbox ist ein gemieteter Server, der Torrents für dich herunterlädt. KnightLoader holt die fertigen Dateien von dort ab, genauso von jedem anderen FTP-, SFTP- oder WebDAV-Server, etwa einem NAS.
+
+1. Öffne **Konten** und klick auf **Eigener Server**.
+2. Trag unter **Hostname** den Namen so ein, wie er in den Links steht, zum Beispiel `seedbox.example.net`.
+3. Trag **Benutzername** und **Passwort** ein und klick auf **Speichern**.
+4. Füg im Linksammler einen Link zu einer Datei oder einem Ordner ein:
+
+    ```text
+    sftp://seedbox.example.net/downloads/
+    ```
+
+![Das Fenster Seedbox hinzufügen mit Hostname, Benutzername und Passwort.](assets/screenshots/getting-links-in-seedbox.png)
+
+Bei einem Link zu einem Ordner kommen alle Dateien darin dazu, auch die aus Unterordnern.
+
+| Gut zu wissen | |
+|---|---|
+| Links | `ftp://`, `ftps://`, `sftp://`, `webdav://` und `webdavs://`. Ein `https://`-Link zählt als WebDAV, sobald für diesen Host Zugangsdaten gespeichert sind. |
+| Passwort im Link | Wird abgelehnt, weil es sonst im Klartext in der Downloadliste stünde. |
+| Falsches Passwort | Zeigt sich erst am Download, weil KnightLoader sich nur zum Abholen einer Datei anmeldet. |
+| Außerhalb deines Netzwerks | Mit gespeicherten Zugangsdaten läuft `ftp://` verschlüsselt, und `webdav://` wird abgelehnt. Nimm dann `webdavs://`. |
+| Öffentliche FTP-Server | Brauchen keine Zugangsdaten. |
+| SFTP meldet einen geänderten Host-Schlüssel | Hast du den Server neu aufgesetzt, mach, was in der Meldung steht. Wenn nicht, liest vielleicht jemand mit. |
+
+## Seiten, die eigene Header verlangen {#headers}
+
+Manche Seiten geben eine Datei nur mit einem bestimmten Referrer, einem Cookie oder einer Basic-Anmeldung heraus. Ein Header-Profil speichert diese Header für genau eine Seite.
+
+1. Öffne **Einstellungen > Netzwerk** und klick unter **Header-Profile** auf **Profil anlegen**.
+2. Füll **Profilname** aus und füg die Adresse der Seite unter **Seite** ein.
+3. Trag unter **Header** jeweils **Name** und **Wert** ein, zum Beispiel `Referer` und `https://forum.example.org/`.
+4. Klick auf **Profil speichern**.
+
+Die Header gehen bei jedem Download von genau dieser Adresse mit. Eine Subdomain, ein anderer Port oder `http` statt `https` braucht ein eigenes Profil. KnightLoader speichert die Werte verschlüsselt, zeigt sie nie wieder an und gibt sie nicht weiter, wenn die Seite woandershin umleitet.

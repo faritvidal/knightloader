@@ -34,7 +34,7 @@ if (block === null) {
   process.exit(1);
 }
 writeFileSync(readmePath, readme.replace(block, readmeList(list)));
-writeFileSync(join(ROOT, OUT.page), page(list));
+for (const [lang, path] of Object.entries(OUT.pages)) writeFileSync(join(ROOT, path), page(list, lang));
 
 const logos = join(ROOT, OUT.logos);
 mkdirSync(logos, { recursive: true });

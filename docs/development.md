@@ -71,7 +71,7 @@ docker build --build-arg VERSION=preview --build-arg COMMIT="$(git rev-parse HEA
 Pass both arguments. The build has no access to the repository, so without
 `COMMIT` the program cannot tell which revision it is.
 
-## This manual
+## This manual {#this-manual}
 
 ```sh
 pip install -r docs-requirements.txt
@@ -81,7 +81,11 @@ mkdocs serve                  # then open http://127.0.0.1:8000
 CI builds it with `mkdocs build --strict`, so a link to a page that does not
 exist fails the build.
 
-## Screenshots
+Every page comes in English and German: `rules.md` and `rules.de.md`, with
+`rules-list.png` and `rules-list.de.png` as their pictures. Change both. The
+hoster pages come from `node scripts/hosterlist/gen.mjs`.
+
+## Screenshots {#screenshots}
 
 `scripts/screenshots/shoot.mjs` takes the README's pictures from the built web
 interface in `web/dist`, filled with made-up sample data, and
@@ -94,8 +98,9 @@ fetches Blender on the first run.
 
 `node manual.mjs` in the same folder draws the pictures of this manual into
 `docs/assets/screenshots`, and `node manual.mjs rules-list` draws one of them.
+With `--lang de` in front of the name it draws the German ones.
 
-## Hoster logos
+## Hoster logos {#hoster-logos}
 
 The page ships a logo for most hosters in `web/public/hosters`, and an
 instance fetches an icon from the site only for a hoster without one. To
