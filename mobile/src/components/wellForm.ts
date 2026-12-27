@@ -12,19 +12,37 @@ export const WELL_GAP = 2;
  * one-line text does not: it cuts the name short.
  */
 const SLACK = 2;
+/** The widest an equal segment gets. A longer name sizes its own segment. */
+const MAX_PINNED_WIDTH = 352;
+/** The narrowest a segment with its glyph alone gets, so it stays a target for a thumb. */
+const MIN_GLYPH_SEGMENT = 44;
 
 /**
- * wellForm is how a well `groove` points wide holds labels of the given
- * one-line widths: segments of equal share, segments as wide as their names,
- * glyphs alone, or the dropdown. `glyph` is what a glyph and its gap add to a
- * segment, and null where not every segment has one.
+ * How a well holds its one row and how wide the well is, undefined where it
+ * takes the whole box.
  */
-export function wellForm(groove: number, labels: readonly number[], glyph: number | null): SelectorFit {
-  const room = groove - 2 * WELL_PAD;
+export interface WellForm {
+  fit: SelectorFit;
+  width?: number;
+}
+
+/**
+ * wellForm is how a well in a box `room` points wide holds labels of the given
+ * one-line widths: equal segments as wide as the longest name, segments as
+ * wide as their own names, glyphs alone, or the dropdown. The well ends where
+ * its segments do. `glyph` is what a glyph and its gap add to a segment, and
+ * null where not every segment has one.
+ */
+export function wellForm(room: number, labels: readonly number[], glyph: number | null): WellForm {
   const count = labels.length;
-  const oneLine = labels.map((w) => w + (glyph ?? 0) + 2 * SEGMENT_PAD + SLACK);
-  const even = (room - WELL_GAP * (count - 1)) / count;
-  return segmentFit(room, even, oneLine, WELL_GAP, glyph !== null, true).fit;
+  const oneLine = labels.map((w) => Math.ceil(w) + (glyph ?? 0) + 2 * SEGMENT_PAD + SLACK);
+  const pinned = Math.min(Math.max(...oneLine), MAX_PINNED_WIDTH);
+  const { fit } = segmentFit(room - 2 * WELL_PAD, pinned, oneLine, WELL_GAP, glyph !== null, true);
+  const around = 2 * WELL_PAD + WELL_GAP * (count - 1);
+  if (fit === 'even') return { fit, width: pinned * count + around };
+  if (fit === 'content') return { fit, width: oneLine.reduce((sum, w) => sum + w, 0) + around };
+  const glyphs = MIN_GLYPH_SEGMENT * count + around;
+  return fit === 'squeezed' && glyphs <= room ? { fit, width: glyphs } : { fit };
 }
 
 /**
@@ -32,6 +50,6 @@ export function wellForm(groove: number, labels: readonly number[], glyph: numbe
  * are named apart, since Yoga reads `flex: 1` as a basis of 0 whenever the
  * basis is auto, which would lay out segments by their names as equal shares.
  */
-export function segmentFlex(form: SelectorFit): { flexGrow: number; flexShrink: number; flexBasis: number | 'auto' } {
-  return form === 'content' ? { flexGrow: 1, flexShrink: 0, flexBasis: 'auto' } : { flexGrow: 1, flexShrink: 1, flexBasis: 0 };
+export function segmentFlex(fit: SelectorFit): { flexGrow: number; flexShrink: number; flexBasis: number | 'auto' } {
+  return fit === 'content' ? { flexGrow: 1, flexShrink: 0, flexBasis: 'auto' } : { flexGrow: 1, flexShrink: 1, flexBasis: 0 };
 }

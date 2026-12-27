@@ -126,7 +126,6 @@ export function TargetRow({
             <Tabs
               variant="well"
               size="sm"
-              inline
               hug
               label={t('settings.eventTargets.on')}
               active={on === 'never' ? 'failure' : on}

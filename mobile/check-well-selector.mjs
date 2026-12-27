@@ -40,17 +40,25 @@ const theme = [25, 40, 42];
 const corners = [30, 95, 35];
 const tabs = [70, 130];
 
-check('short names share the groove equally', wellForm(GROOVE, theme, GLYPH), 'even');
-check('a long name takes its own width', wellForm(GROOVE, corners, GLYPH), 'content');
-check('names too long for the row leave the glyphs alone', wellForm(GROOVE, scaled(corners, 1.6), GLYPH), 'squeezed');
-check('a well without glyphs keeps its names while they fit', wellForm(GROOVE, tabs, null), 'even');
-check('and turns into the dropdown once they do not', wellForm(GROOVE, scaled(tabs, 2), null), 'list');
+const form = (room, labels, glyph) => wellForm(room, labels, glyph).fit;
+check('short names make equal segments', form(GROOVE, theme, GLYPH), 'even');
+check('a long name takes its own width', form(GROOVE, corners, GLYPH), 'content');
+check('names too long for the row leave the glyphs alone', form(GROOVE, scaled(corners, 1.6), GLYPH), 'squeezed');
+check('a well without glyphs keeps its names while they fit', form(GROOVE, tabs, null), 'even');
+check('and turns into the dropdown once they do not', form(GROOVE, scaled(tabs, 2), null), 'list');
+
+// The groove's padding and the gaps between three segments.
+const AROUND = 6 + 2 * 2;
+check('equal segments are as wide as the longest name', wellForm(GROOVE, theme, GLYPH).width, 3 * (42 + GLYPH + 14) + AROUND);
+check('segments laid out by their names end where the last one does', wellForm(GROOVE, corners, GLYPH).width, 160 + 3 * (GLYPH + 14) + AROUND);
+check('glyphs alone are as wide as a thumb needs', wellForm(GROOVE, scaled(corners, 1.6), GLYPH).width, 3 * 44 + AROUND);
+check('the dropdown takes the whole box', wellForm(GROOVE, scaled(tabs, 2), null).width, undefined);
 
 // Android cuts a one-line name that overflows its segment by any fraction of
 // a point, so a name only counts as fitting with room to spare.
-const share = (GROOVE - 6 - 2 * 2) / 3;
-check('a name that fills its share to the point takes its own width', wellForm(GROOVE, [share - 12, 40, 40], null), 'content');
-check('a name with room to spare still shares the groove equally', wellForm(GROOVE, [share - 16, 40, 40], null), 'even');
+const share = (GROOVE - AROUND) / 3;
+check('a name that fills its share to the point takes its own width', form(GROOVE, [share - 12, 40, 40], null), 'content');
+check('a name with room to spare still makes equal segments', form(GROOVE, [share - 16, 40, 40], null), 'even');
 
 // Yoga reads `flex: 1` as a basis of 0 whenever flexBasis is auto, so a
 // segment laid out by its name has to say grow, shrink and basis apart.

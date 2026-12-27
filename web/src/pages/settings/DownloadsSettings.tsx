@@ -107,7 +107,6 @@ export function DownloadsSettings() {
             <Tabs
               variant="well"
               size="sm"
-              inline
               hug
               label={t('settings.resumeOnStart')}
               active={cfg.resumeOnStart}

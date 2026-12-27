@@ -153,6 +153,7 @@ export function words(t: Translate, lang: string) {
         remove: tile('password.remove'),
         removeTitle: tile('password.removeTitle'),
         removeText: tile('password.removeText'),
+        removeGoes: tile('password.removeGoes'),
         goes: {
           twoFactor: tile('password.goes.twoFactor'),
           passkeys: counted('password.goes.passkeys'),

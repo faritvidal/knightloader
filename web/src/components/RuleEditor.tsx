@@ -879,7 +879,6 @@ export function Segments<T extends string>({
     <Tabs
       variant="well"
       size="sm"
-      inline
       hug
       label={label}
       active={value}

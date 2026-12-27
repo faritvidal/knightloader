@@ -69,7 +69,7 @@ const { EmptyState, GlimButton } = compile(component('glim.tsx'), {
   '../pictures/EmptyPicture': { EmptyPicture: 'EmptyPicture' },
   './ButtonRow': rowParts,
   './buttonFit': fit,
-  './wellForm': { SEGMENT_PAD: 6, WELL_GAP: 2, WELL_PAD: 3, segmentFlex: () => ({}), wellForm: () => 'even' },
+  './wellForm': { SEGMENT_PAD: 6, WELL_GAP: 2, WELL_PAD: 3, segmentFlex: () => ({}), wellForm: () => ({ fit: 'even' }) },
 });
 
 const isTitle = (e) => e.type === 'Text';

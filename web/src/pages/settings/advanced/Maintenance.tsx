@@ -157,7 +157,6 @@ export function MaintenanceCard({ hue }: { hue: number }) {
           <Tabs
             variant="well"
             size="sm"
-            inline
             hug
             label={t('settings.dbmaint.interval')}
             active={String(cfg.maintenanceIntervalDays ?? 0)}

@@ -570,7 +570,6 @@ function CategoryRow({
             <Tabs
               variant="well"
               size="sm"
-              inline
               hug
               label={t('props.priority')}
               active={cat.priority === undefined ? INHERIT : String(cat.priority)}
@@ -589,7 +588,6 @@ function CategoryRow({
             <Tabs
               variant="well"
               size="sm"
-              inline
               hug
               label={t('props.autoExtract')}
               active={cat.extract === undefined ? INHERIT : cat.extract ? 'on' : 'off'}
@@ -609,7 +607,6 @@ function CategoryRow({
               <Tabs
                 variant="well"
                 size="sm"
-                inline
                 hug
                 label={t('settings.categories.collision')}
                 active={cat.collision?.trim() ? cat.collision : INHERIT}
@@ -631,7 +628,6 @@ function CategoryRow({
             <Tabs
               variant="well"
               size="sm"
-              inline
               hug
               label={t('settings.categories.free')}
               active={cat.premiumOnly === undefined ? INHERIT : cat.premiumOnly ? 'blocked' : 'allowed'}
@@ -692,7 +688,6 @@ function CategoryRow({
             <Tabs
               variant="well"
               size="sm"
-              inline
               hug
               label={t('settings.categories.torrentFiles')}
               active={cat.torrentFiles ? OWN : INHERIT}

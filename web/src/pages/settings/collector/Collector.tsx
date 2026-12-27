@@ -69,7 +69,6 @@ export function CollectorCard({ hue }: { hue: number }) {
             <Tabs
               variant="well"
               size="sm"
-              inline
               hug
               label={tx('settings.downloads.dupesOnStart')}
               active={cfg.dupesOnStart ?? ''}
@@ -81,7 +80,6 @@ export function CollectorCard({ hue }: { hue: number }) {
             <Tabs
               variant="well"
               size="sm"
-              inline
               hug
               label={tx('settings.downloads.offlineOnStart')}
               active={cfg.offlineOnStart ?? ''}

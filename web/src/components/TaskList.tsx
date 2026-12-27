@@ -2025,7 +2025,6 @@ export function TaskProperties({
           <Tabs
             variant="well"
             size="sm"
-            inline
             label={t('props.priority')}
             active={priority}
             onSelect={edit('priority', setPriority)}
@@ -2037,7 +2036,6 @@ export function TaskProperties({
           <Tabs
             variant="well"
             size="sm"
-            inline
             hug
             label={t('props.autoExtract')}
             active={extract}

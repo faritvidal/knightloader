@@ -132,7 +132,6 @@ export function CrossSeedCard({
               <Tabs
                 variant="well"
                 size="sm"
-                inline
                 hug
                 label={t('settings.torrents.crossSeedLinkMode')}
                 active={c.linkMode || 'none'}

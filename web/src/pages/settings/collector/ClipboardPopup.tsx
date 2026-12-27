@@ -38,7 +38,6 @@ export function ClipboardPopupRows() {
               select="one"
               variant="well"
               size="sm"
-              inline
               hug
               label={t('intake.clipboardPopupTime')}
               active={String(seconds)}

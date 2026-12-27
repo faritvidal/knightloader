@@ -70,11 +70,6 @@ interface Common {
   /** Called with the full, reordered list of ids after a drop. */
   onReorder?: (ids: string[]) => void;
   /**
-   * Gives every tab a minimum width from the longest label, in `em` of visual
-   * units, so a navigation strip does not read ragged.
-   */
-  equalWidth?: boolean;
-  /**
    * `well` draws a small exclusive set as segments on one shared track, like
    * BombVault's shape picker, instead of separate badges.
    */
@@ -84,12 +79,6 @@ interface Common {
    * rail shares the reorder gesture, roving tabindex and rainbow wiring.
    */
   orientation?: 'horizontal' | 'vertical';
-  /**
-   * Keeps a horizontal strip as wide as its segments, for one that shares a
-   * toolbar row with other controls. Every other horizontal strip spans its
-   * box.
-   */
-  inline?: boolean;
   /**
    * Lets every segment of a well hug its own label instead of taking the width
    * of the longest, for a selector at the end of a settings row, where a row
@@ -144,53 +133,8 @@ const WELL_SIZE: Record<'sm' | 'md', string> = {
   md: 'gap-2 px-3 py-1.5 text-sm',
 };
 
-/**
- * labelUnits measures a label in visual units, counting a fullwidth (CJK)
- * character as two and an astral character as one. It is ported from
- * GlimStone's reference labelWidth so the ranges match the sibling apps.
- */
-function labelUnits(label: string): number {
-  let total = 0;
-  for (const ch of label) {
-    const code = ch.codePointAt(0) ?? 0;
-    const fullwidth =
-      (code >= 0x1100 && code <= 0x115f) ||
-      (code >= 0x2e80 && code <= 0xa4cf) ||
-      (code >= 0xac00 && code <= 0xd7a3) ||
-      (code >= 0xf900 && code <= 0xfaff) ||
-      (code >= 0xfe30 && code <= 0xfe6f) ||
-      (code >= 0xff00 && code <= 0xff60) ||
-      (code >= 0xffe0 && code <= 0xffe6);
-    total += fullwidth ? 2 : 1;
-  }
-  return total;
-}
-
-/** GlimStone's width of one visual unit, in `em` of the label's own type. */
-const EM_PER_UNIT = 0.62;
-
-/**
- * What a glyph adds to a segment, in rem: its width from index.css's
- * .glim-nav-row > svg plus the gap after it, gap-1.5 or gap-2 in SIZE and
- * WELL_SIZE.
- */
-const GLYPH_REM: Record<'sm' | 'md', number> = { sm: 1.25 + 0.375, md: 1.25 + 0.5 };
-
-/**
- * emWidth turns visual units into a CSS length at 0.62em per unit, GlimStone's
- * figure. Not `ch`, which measures the narrow "0" glyph and clips long labels.
- */
-function emWidth(units: number): string {
-  return `${(units * EM_PER_UNIT).toFixed(2)}em`;
-}
-
-/**
- * A big well segment is at least this wide, so every page-level selector in
- * the app matches, and at most this many rem. Past that the row is shared by
- * the labels (segmentFit).
- */
-const WELL_FLOOR_PX = 200;
-const WELL_CEIL_REM = 22;
+/** The widest a pinned segment gets, in pixels. A longer label sizes its own segment. */
+const MAX_PINNED_WIDTH = 352;
 
 /** The space between segments, in the well's groove and in a bare strip. */
 const WELL_GAP = '0.2rem';
@@ -211,15 +155,37 @@ function oneLineWidths(segs: HTMLElement[]): number[] {
 }
 
 /**
- * How a strip holds its one row. `hug` is how wide an inline track is with its
- * segments side by side, or 0 once they do not fit and it takes the whole box.
+ * glyphWidth is the width of a segment showing its glyph alone, never less
+ * than its height, so it stays a target for a thumb.
+ */
+function glyphWidth(track: HTMLElement, segs: HTMLElement[]): number {
+  const shown = Array.from(track.querySelectorAll('[data-tab-label]:not(.sr-only)'));
+  for (const l of shown) l.classList.add('sr-only');
+  const width = Math.max(...oneLineWidths(segs), ...segs.map((s) => parseFloat(getComputedStyle(s).height) || 0));
+  for (const l of shown) l.classList.remove('sr-only');
+  return width;
+}
+
+/**
+ * How a strip holds its one row. `pinned` is the width its segments share
+ * while they fit at it, 0 for a strip whose segments hug their labels. `hug`
+ * is how wide the track is with its segments side by side, or 0 where it takes
+ * the whole box. `gives` marks a box sized by its content, which takes its
+ * width from the track.
  */
 interface StripLayout extends SegmentFit {
+  pinned: number;
   hug: number;
+  gives: boolean;
 }
 
 const sameLayout = (a: StripLayout | null, b: StripLayout) =>
-  !!a && a.fit === b.fit && Math.abs(a.hug - b.hug) < 0.5 && a.cut.join() === b.cut.join();
+  !!a &&
+  a.fit === b.fit &&
+  a.gives === b.gives &&
+  Math.abs(a.pinned - b.pinned) < 0.5 &&
+  Math.abs(a.hug - b.hug) < 0.5 &&
+  a.cut.join() === b.cut.join();
 
 /** Tabs renders a tab strip or chip row; see the props above for its modes. */
 export function Tabs(props: TabsProps) {
@@ -230,10 +196,8 @@ export function Tabs(props: TabsProps) {
     className = '',
     reorderable = false,
     onReorder,
-    equalWidth = false,
     variant = 'default',
     orientation = 'horizontal',
-    inline = false,
     hug = false,
     fill = false,
     sidebarGround = false,
@@ -292,27 +256,10 @@ export function Tabs(props: TabsProps) {
   });
   const byId = new Map(items.map((i) => [i.id, i] as const));
   const orderedItems = drag.order.map((id) => byId.get(id)).filter((i): i is TabDef => !!i);
-  const span = inline ? 'max-w-full' : 'w-full';
 
-  // The width every segment of a well or an equal-width strip is pinned to,
-  // derived from the labels so it is known before first paint: the widest
-  // label plus four units for the padding, and the glyph with its gap where
-  // the segments show one. A big well adds a 200px floor, so short labels are
-  // not cramped and every page-level selector matches, and a 22rem ceiling
-  // past which it stops growing. A small well has neither, since its labels
-  // are single words. Undefined where each segment hugs its own label, and in
-  // glyph mode, where the labels are not drawn and a glyph is as wide as the next.
-  const pinUnits = Math.max(0, ...items.map((i) => labelUnits(i.label))) + 4;
-  const glyphRem = showIcon && items.some((i) => i.icon) ? GLYPH_REM[size] : 0;
-  const pinWidth = glyphRem ? `calc(${emWidth(pinUnits)} + ${glyphRem}rem)` : emWidth(pinUnits);
-  const bigWell = isWell && size === 'md';
-  const pinned = vertical || nameOnly || hug
-    ? undefined
-    : bigWell
-      ? `clamp(${WELL_FLOOR_PX}px, ${pinWidth}, ${WELL_CEIL_REM}rem)`
-      : isWell || equalWidth
-        ? pinWidth
-        : undefined;
+  // A well pins its segments to the width of its longest label. Glyphs alone
+  // are of one width, so there is nothing to pin.
+  const pins = isWell && !vertical && !nameOnly && !hug;
   const gap = isWell ? WELL_GAP : STRIP_GAP;
 
   // A horizontal strip keeps to one row (GlimStone, "It keeps to one row"):
@@ -334,37 +281,39 @@ export function Tabs(props: TabsProps) {
     }
     const segs = Array.from(el.querySelectorAll<HTMLElement>(':scope > [data-tab-id]'));
     function measure() {
-      if (!el || segs.length === 0) return;
+      // A hidden box measures nothing; it is laid out once it shows.
+      if (!el || segs.length === 0 || el.getClientRects().length === 0) return;
       const hidden = Array.from(el.querySelectorAll('[data-tab-label].sr-only'));
       for (const l of hidden) l.classList.remove('sr-only');
       const listed = el.classList.contains('glim-sel--listed');
       el.classList.remove('glim-sel--listed');
-      // An inline track is only as wide as its segments; given the whole box
-      // for the reading, it shows the room it could take.
-      const { width: ownWidth, minWidth } = el.style;
-      Object.assign(el.style, { width: '100%', minWidth: '0' });
+      // The track is only as wide as its segments; given the whole box for the
+      // reading, it shows the room it could take.
+      const { width, minWidth, maxWidth } = el.style;
+      Object.assign(el.style, { width: '100%', minWidth: '0', maxWidth: 'none' });
       const oneLine = oneLineWidths(segs);
       const own = getComputedStyle(el);
       const inset = parseFloat(own.paddingLeft) + parseFloat(own.paddingRight);
       const room = el.clientWidth - inset;
       const gapPx = parseFloat(own.columnGap) || 0;
-      Object.assign(el.style, { width: ownWidth, minWidth });
+      // A box sized by its content leaves no room, since the labels do not size
+      // the track. The row then takes what it asks for and hands it to the box.
+      const pinned = pins ? Math.min(Math.max(...oneLine), MAX_PINNED_WIDTH) : 0;
+      const fits = segmentFit(room > 0 ? room : Infinity, pinned || null, oneLine, gapPx, canSqueeze, !many);
+      const gaps = gapPx * (segs.length - 1);
+      const glyphs = fits.fit === 'squeezed' ? glyphWidth(el, segs) * segs.length : 0;
+      Object.assign(el.style, { width, minWidth, maxWidth });
       for (const l of hidden) l.classList.add('sr-only');
       if (listed) el.classList.add('glim-sel--listed');
-      // A hidden box measures nothing; it is laid out once it shows.
-      if (room <= 0) return;
-      // The same sum `pinned` hands the stylesheet, in pixels.
-      let even: number | null = null;
-      if (pinned !== undefined) {
-        const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
-        const label = pinUnits * EM_PER_UNIT * parseFloat(getComputedStyle(segs[0]).fontSize) + glyphRem * rem;
-        even = bigWell ? Math.max(WELL_FLOOR_PX, Math.min(label, WELL_CEIL_REM * rem)) : label;
-      }
-      const fits = segmentFit(room, even, oneLine, gapPx, canSqueeze, !many);
-      const row =
-        fits.fit === 'even' ? (even ?? 0) * segs.length : fits.fit === 'content' ? oneLine.reduce((a, w) => a + w, 0) : 0;
+      const row = {
+        even: pinned * segs.length,
+        content: oneLine.reduce((sum, w) => sum + w, 0),
+        squeezed: glyphs + gaps <= room ? glyphs : 0,
+        list: 0,
+        truncated: 0,
+      }[fits.fit];
       // A pixel over, so rounding cannot leave the last segment short of room.
-      const next = { ...fits, hug: row && row + gapPx * (segs.length - 1) + inset + 1 };
+      const next = { ...fits, pinned, hug: row && row + gaps + inset + 1, gives: room <= 0 };
       setLayout((last) => (sameLayout(last, next) ? last : next));
     }
     measure();
@@ -374,31 +323,31 @@ export function Tabs(props: TabsProps) {
     for (const seg of segs) watch.observe(seg);
     void document.fonts?.ready.then(measure);
     return () => watch.disconnect();
-  }, [vertical, pinned, bigWell, pinUnits, glyphRem, labels, canSqueeze, many, display, size]);
+  }, [vertical, pins, labels, canSqueeze, many, display, size]);
 
-  // Pinned segments that fit keep the pinned width as their floor and grow
-  // into an even share of a spanning track; in an inline track they start from
-  // it and the track ends where they do. Segments laid out by their labels
-  // start from them and share out what is left, so a long name keeps its
-  // words while the short ones give up room. Squeezed or cut short, they take
-  // even shares of the row, and their floor gives way so the row never
-  // overflows its box.
+  // Pinned segments start from the pinned width while they fit at it, and
+  // segments laid out by their labels start from those. Squeezed or cut short,
+  // they take even shares of the row, and their floor gives way so the row
+  // never overflows its box.
   const fit = layout?.fit ?? 'even';
   const listed = fit === 'list';
   const squeezed = fit === 'squeezed';
   const segmentFlex: CSSProperties = vertical
     ? {}
-    : fit === 'squeezed' || fit === 'list' || fit === 'truncated'
+    : squeezed || listed || fit === 'truncated'
       ? { flex: '1 1 0', minWidth: 0 }
-      : fit === 'even' && pinned !== undefined
-        ? inline
-          ? { flex: `1 0 ${pinned}` }
-          : { flex: '1 1 0', minWidth: pinned }
-        : { flex: '1 0 auto' };
-  // The track's labels do not size it (contain: inline-size), so an inline
-  // track is given its width here: its segments side by side while they fit,
-  // the whole box once they do not.
-  const trackWidth: CSSProperties = inline && layout ? { width: layout.hug ? `${layout.hug}px` : '100%' } : {};
+      : { flex: fit === 'even' && layout?.pinned ? `1 0 ${layout.pinned}px` : '1 0 auto' };
+  // The track's labels do not size it (contain: inline-size), so it is given
+  // its width here. A fixed width would hold a grid column open as the window
+  // narrows, so it is a limit on the box's width, except in a box sized by its
+  // content.
+  const trackWidth: CSSProperties = !layout
+    ? {}
+    : !layout.hug
+      ? { width: '100%' }
+      : layout.gives
+        ? { width: `${layout.hug}px` }
+        : { width: '100%', maxWidth: `${layout.hug}px` };
 
   // Roving tabindex: the strip is one tab stop and the arrows move inside it.
   const roved = Math.max(
@@ -511,19 +460,17 @@ export function Tabs(props: TabsProps) {
       // places a well sits, a card and a glim-well; surface2 would vanish into
       // a glim-well, which is surface2 itself.
       //
-      // A horizontal track spans its box, so a card of stacked selectors ends
-      // in one edge, and its segments share the width (segmentFlex). An inline
-      // track hugs its segments instead and is never wider than its room. A
-      // row that does not fit gives way inside its box, so its labels must not
-      // widen the box around it: without the containment a grid or flex
-      // parent grows to hold the whole row, and the strip never sees that it
-      // ran out of room.
+      // A horizontal track is as wide as its segments and never wider than its
+      // room (trackWidth). A row that does not fit gives way inside its box, so
+      // its labels must not widen the box around it: without the containment a
+      // grid or flex parent grows to hold the whole row, and the strip never
+      // sees that it ran out of room.
       className={
         vertical
           ? `flex min-h-0 flex-col gap-1 overflow-y-auto ${fill ? 'h-full' : ''} ${
               reorderable ? 'relative -mx-1 px-1' : ''
             } ${className}`
-          : `flex ${span} flex-nowrap items-center [contain:inline-size] ${
+          : `flex max-w-full flex-nowrap items-center [contain:inline-size] ${
               isWell ? 'rounded-[var(--radius-pill)] bg-stone-surface3 p-[0.2rem]' : reorderable ? 'relative' : ''
             } ${listed ? 'glim-sel--listed' : ''} ${className}`
       }

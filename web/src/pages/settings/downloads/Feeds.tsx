@@ -625,7 +625,6 @@ function FeedRow({
                 <Tabs
                   variant="well"
                   size="sm"
-                  inline
                   hug
                   label={t('settings.feeds.kind')}
                   active={kind}
@@ -785,7 +784,6 @@ function FeedRow({
               <Tabs
                 variant="well"
                 size="sm"
-                inline
                 hug
                 label={t('settings.feeds.naming')}
                 active={row.naming || 'entry'}
@@ -801,7 +799,6 @@ function FeedRow({
               <Tabs
                 variant="well"
                 size="sm"
-                inline
                 hug
                 label={t('settings.feeds.library')}
                 active={row.library || 'standard'}
@@ -818,7 +815,6 @@ function FeedRow({
                 <Tabs
                   variant="well"
                   size="sm"
-                  inline
                   hug
                   label={t('settings.feeds.priority')}
                   // Matched on undefined, since 0 is a real priority.

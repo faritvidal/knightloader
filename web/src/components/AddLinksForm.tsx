@@ -338,7 +338,6 @@ export function AddLinksForm({
           <Tabs
             variant="well"
             size="sm"
-            inline
             hug
             label={t('props.priority')}
             active={priority ?? 'inherit'}
@@ -352,7 +351,6 @@ export function AddLinksForm({
         <Tabs
           variant="well"
           size="sm"
-          inline
           hug
           label={t('props.autoExtract')}
           active={autoExtract}

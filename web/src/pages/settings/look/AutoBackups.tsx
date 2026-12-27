@@ -84,7 +84,6 @@ export function AutoBackupsCard({ hue, onShutdown }: { hue: number; onShutdown: 
   }
 
   const credentials = cfg.backupCredentials ?? true;
-  const withoutPassword = t('settings.backupCard.openHint', { path: passwordPath(t) });
   // The card's words are this app's, and GlimStone's where it has none. A
   // sentence GlimStone fills in itself keeps its placeholders.
   const text = {
@@ -106,13 +105,14 @@ export function AutoBackupsCard({ hue, onShutdown }: { hue: number; onShutdown: 
     folder: t('settings.autoBackup.where'),
     folderShort: t('settings.backupCard.folder'),
     folderHint: t('settings.autoBackup.whereHint'),
-    sealed: t('settings.backupCard.sealed'),
-    sealedHint: credentials ? t('settings.backupCard.carried') : t('settings.backupCard.leftOut'),
-    unlocked: t('settings.backupCard.open'),
-    unlockedHint: withoutPassword,
+    guarded: t('settings.backupCard.sealed'),
+    carried: t('settings.backupCard.carried'),
+    leftOut: t('settings.backupCard.leftOut'),
+    open: t('settings.backupCard.open'),
+    openHint: t('settings.backupCard.openHint', { path: '{place}' }),
+    passwordPlace: passwordPath(t),
     credentials: credentialsLabel,
     credentialsShort: credentialsLabel,
-    credentialsUnlocked: withoutPassword,
   };
 
   // The folder field is gone while the switch is off, so its refusal moves up with the others.
@@ -124,7 +124,7 @@ export function AutoBackupsCard({ hue, onShutdown }: { hue: number; onShutdown: 
       <AutoBackupCard
         value={value}
         onChange={change}
-        sealed={data.locked}
+        locked={data.locked}
         credentials={credentials}
         onCredentials={(on) => patch({ backupCredentials: on })}
         latest={newest ? new Date(newest.createdAt) : null}

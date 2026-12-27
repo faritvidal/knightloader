@@ -534,7 +534,6 @@ export function Look({ section = 'general' }: { section?: LookSection } = {}) {
               label={t('settings.theme')}
               variant="well"
               size="sm"
-              inline
               hug
               labelled
               active={theme}
@@ -573,7 +572,6 @@ export function Look({ section = 'general' }: { section?: LookSection } = {}) {
               label={t('settings.toneStrength')}
               variant="well"
               size="sm"
-              inline
               hug
               labelled
               active={cfg.toneStrength}
@@ -591,7 +589,6 @@ export function Look({ section = 'general' }: { section?: LookSection } = {}) {
               label={t('settings.shape')}
               variant="well"
               size="sm"
-              inline
               hug
               labelled
               active={cfg.shape}
@@ -615,7 +612,6 @@ export function Look({ section = 'general' }: { section?: LookSection } = {}) {
               label={t('settings.motion.title')}
               variant="well"
               size="sm"
-              inline
               hug
               labelled
               active={motion}
@@ -642,7 +638,6 @@ export function Look({ section = 'general' }: { section?: LookSection } = {}) {
               label={t('settings.light.title')}
               variant="well"
               size="sm"
-              inline
               hug
               labelled
               active={cfg.light}
@@ -662,7 +657,6 @@ export function Look({ section = 'general' }: { section?: LookSection } = {}) {
               label={t('settings.glyphs.title')}
               variant="well"
               size="sm"
-              inline
               hug
               labelled
               active={cfg.glyphs}
@@ -678,7 +672,6 @@ export function Look({ section = 'general' }: { section?: LookSection } = {}) {
               label={t('settings.layout.title')}
               variant="well"
               size="sm"
-              inline
               hug
               labelled
               active={cfg.layout}
@@ -698,7 +691,6 @@ export function Look({ section = 'general' }: { section?: LookSection } = {}) {
             label={t('settings.rowHeight.title')}
             variant="well"
             size="sm"
-            inline
             hug
             labelled
             active={rowHeight}
@@ -715,7 +707,6 @@ export function Look({ section = 'general' }: { section?: LookSection } = {}) {
               label={t('settings.listShade.title')}
               variant="well"
               size="sm"
-              inline
               hug
               labelled
               active={listShade}
@@ -750,7 +741,6 @@ export function Look({ section = 'general' }: { section?: LookSection } = {}) {
               label={t(LABEL_AXIS_NAMES[axis])}
               variant="well"
               size="sm"
-              inline
               hug
               labelled
               active={labelModes[axis]}

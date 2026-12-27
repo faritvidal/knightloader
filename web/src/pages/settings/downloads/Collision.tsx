@@ -49,7 +49,6 @@ export function CollisionCard({ hue }: { hue: number }) {
           <Tabs
             variant="well"
             size="sm"
-            inline
             hug
             label={t('settings.downloads.collision')}
             active={policy}
@@ -84,7 +83,6 @@ export function CollisionCard({ hue }: { hue: number }) {
           <Tabs
             variant="well"
             size="sm"
-            inline
             hug
             label={tx('settings.advanced.reclaimTrust')}
             active={cfg.reclaimTrust ?? ''}

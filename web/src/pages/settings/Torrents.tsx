@@ -297,7 +297,6 @@ export function Torrents() {
             <Tabs
               variant="well"
               size="sm"
-              inline
               hug
               label={t('settings.torrents.seedIn')}
               active={tr.seedIn === 'qbittorrent' ? 'qbittorrent' : 'builtin'}

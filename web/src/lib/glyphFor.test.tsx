@@ -1,4 +1,4 @@
-import { APP_PASSWORD_CARD_KEYS, AUTO_BACKUP_CARD_KEYS, ENCRYPTION_CARD_KEYS, SIGN_IN_TILE_KEYS } from '@glimstone/core';
+import { APP_PASSWORD_CARD_KEYS, ENCRYPTION_CARD_KEYS, SIGN_IN_TILE_KEYS } from '@glimstone/core';
 import { describe, expect, it } from 'vitest';
 import { glyphFor } from './glyphFor';
 
@@ -24,7 +24,7 @@ const FORTRESS_KEYS = [
 const SIGN_IN_PAGE_KEYS = ['signIn', 'signInWithPasskey', 'forgotPassword', 'back', 'setPassword', 'startLock.open'];
 
 const CARD_KEYS = [
-  ...new Set([SIGN_IN_TILE_KEYS, ENCRYPTION_CARD_KEYS, APP_PASSWORD_CARD_KEYS, AUTO_BACKUP_CARD_KEYS].flatMap((keys) => Object.values(keys))),
+  ...new Set([SIGN_IN_TILE_KEYS, ENCRYPTION_CARD_KEYS, APP_PASSWORD_CARD_KEYS].flatMap((keys) => Object.values(keys))),
 ];
 
 describe('glyphFor', () => {

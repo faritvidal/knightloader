@@ -165,7 +165,6 @@ export function SavedViewChips({
           {views.length > 0 && (
             // A long name is cut short on its chip and read in full in its bubble.
             <Tabs
-              inline
               select="many"
               size="sm"
               className="[&>button]:max-w-56"

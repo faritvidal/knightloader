@@ -729,7 +729,6 @@ export function SpeedGraph({
           on the same line (GlimStone 1.6.0). */}
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
         <Tabs
-          inline
           label={t('overview.speedWindow')}
           size="sm"
           select="one"

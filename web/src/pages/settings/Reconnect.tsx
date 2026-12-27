@@ -253,7 +253,6 @@ export function ReconnectCards({ hue }: { hue: number }) {
               label={t('settings.reconnect.method')}
               variant="well"
               size="sm"
-              inline
               hug
               labelled
               active={off ? null : rc.method}
@@ -837,7 +836,6 @@ function CheckFields({ rc, write }: FieldProps) {
         <Tabs
           label={t('settings.reconnect.checkPresets')}
           size="sm"
-          inline
           active={preset?.id ?? null}
           onSelect={(id) => write({ checkUrl: CHECK_PRESETS.find((p) => p.id === id)?.url ?? '' })}
           items={CHECK_PRESETS.map((p) => ({ id: p.id, label: p.id, title: p.url }))}

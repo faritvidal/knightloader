@@ -27,7 +27,7 @@ import { Glyph } from './glyphs';
 import { Check, boxForInk } from './IconBadge';
 import { Arrive, NoArrival } from './Moving';
 import { Text } from './Text';
-import { SEGMENT_PAD, WELL_GAP, WELL_PAD, segmentFlex, wellForm } from './wellForm';
+import { SEGMENT_PAD, WELL_GAP, WELL_PAD, segmentFlex, wellForm, type WellForm } from './wellForm';
 
 /**
  * The GlimStone controls, as React Native.
@@ -170,17 +170,16 @@ const SEGMENT_GAP = 5;
 /** The one horizontal selector: a groove one surface deeper, equal segments,
  *  and only the chosen segment is a badge. No per-segment borders.
  *
- *  The groove spans the card it sits in and the segments share its width. A
- *  groove sized to its words stops short of the card's edge and reads as a
- *  control that ran out of options, and down a card of stacked selectors the
- *  ragged edge is the first thing the eye finds.
+ *  The groove is as wide as its segments and leaves the rest of the line
+ *  empty. Two short options stretched over a card read as two huge buttons.
  *
  *  An option's `glyph` stands before its label with its ink as tall as the
  *  label's letters, so the two read as one name.
  *
  *  It keeps to one row at every width and font scale (GlimStone, "It keeps to
- *  one row", wellForm.ts): where the names do not fit equal shares, each
- *  segment takes its name's width, and where they do not fit that way either
+ *  one row", wellForm.ts): the segments are as wide as the longest name.
+ *  Where they do not fit at that width, each takes its own name's, and where
+ *  they do not fit that way either
  *  a well with a glyph on every segment shows the glyphs alone, each name kept
  *  for the screen reader. Any other well turns into a dropdown that shows the
  *  chosen name and lists every name whole.
@@ -203,97 +202,95 @@ export function WellSelector<T extends string>({
 }) {
   const { c, accent, accentContrast, corners, hueAt, light } = useAppearance();
   const [open, setOpen] = useState(false);
-  // The groove's width and each label's own width at the font scale in force,
-  // keyed by the label so a new language measures again. The groove spans its
-  // card in every form, so the dropdown is measured in the same box.
-  const [groove, setGroove] = useState(0);
+  // The room the well could take and each label's own width at the font scale
+  // in force, keyed by the label so a new language measures again.
+  const [room, setRoom] = useState(0);
   const [widths, setWidths] = useState<Record<string, number>>({});
   const labelWidths = options.map((o) => widths[o.label]);
   const glyphed = options.every((o) => o.glyph);
-  const form =
-    groove > 0 && labelWidths.every((w) => w !== undefined)
-      ? wellForm(groove, labelWidths as number[], glyphed ? SEGMENT_GLYPH + SEGMENT_GAP : null)
-      : 'even';
+  const { fit: form, width }: WellForm =
+    room > 0 && labelWidths.every((w) => w !== undefined)
+      ? wellForm(room, labelWidths as number[], glyphed ? SEGMENT_GLYPH + SEGMENT_GAP : null)
+      : { fit: 'even' };
   const chosen = options.find((o) => o.value === value);
   return (
-    <View
-      onLayout={(e) => setGroove(e.nativeEvent.layout.width)}
-      style={[styles.well, form === 'list' ? styles.wellListed : { backgroundColor: c.surface2, ...corners.pill }]}
-    >
-      {/* The labels at full width, out of sight, so their width is known
-          before a segment squeezes them. */}
-      <View
-        style={styles.measure}
-        pointerEvents="none"
-        importantForAccessibility="no-hide-descendants"
-        accessibilityElementsHidden
-      >
-        {options.map((o) => (
-          <Text
-            key={o.value}
-            style={styles.segmentText}
-            onLayout={(e) => {
-              const w = e.nativeEvent.layout.width;
-              setWidths((p) => (p[o.label] === w ? p : { ...p, [o.label]: w }));
-            }}
-          >
-            {o.label}
-          </Text>
-        ))}
-      </View>
-      {form === 'list' ? (
-        <>
-          <TouchableOpacity
-            accessibilityRole="button"
-            accessibilityState={{ expanded: open }}
-            onPress={() => setOpen(true)}
-            style={[styles.listTrigger, { backgroundColor: c.surface2, ...corners.control }]}
-          >
-            <Text numberOfLines={1} style={[styles.listText, { color: c.text }]}>
-              {chosen?.label}
-            </Text>
-            <View style={styles.listCaret}>
-              <Glyph name="back" color={c.textSub} size={SEGMENT_GLYPH} />
-            </View>
-          </TouchableOpacity>
-          <WellList options={options} value={value} open={open} onClose={() => setOpen(false)} onPick={onPick} />
-        </>
-      ) : (
-        options.map((o, i) => {
-          const on = o.value === value;
-          const fill = hueAt(hue ?? i) ?? accent;
-          const ink = on ? contrastFor(fill, accentContrast) : c.textSub;
-          return (
-            <TouchableOpacity
+    <View style={styles.wellRoom} onLayout={(e) => setRoom(e.nativeEvent.layout.width)}>
+      <View style={[styles.well, { width }, form === 'list' ? styles.wellListed : { backgroundColor: c.surface2, ...corners.pill }]}>
+        {/* The labels at full width, out of sight, so their width is known
+            before a segment squeezes them. */}
+        <View
+          style={styles.measure}
+          pointerEvents="none"
+          importantForAccessibility="no-hide-descendants"
+          accessibilityElementsHidden
+        >
+          {options.map((o) => (
+            <Text
               key={o.value}
-              onPress={() => onPick(o.value)}
-              accessibilityLabel={form === 'squeezed' ? o.label : undefined}
-              /* The segment takes the groove's radius, so in round the groove is
-                 a pill with a pill inside it. Its 3 points of padding are far
-                 too few to keep a square corner inside a pill's arc. */
-              style={[
-                styles.segment,
-                segmentFlex(form),
-                corners.pill,
-                on && { backgroundColor: fill, boxShadow: accentLight(light, fill) },
-              ]}
+              style={styles.segmentText}
+              onLayout={(e) => {
+                const w = e.nativeEvent.layout.width;
+                setWidths((p) => (p[o.label] === w ? p : { ...p, [o.label]: w }));
+              }}
             >
-              {/* Computed against the fill it landed on rather than the flat
-                  accent's contrast: a palette position can be far lighter or
-                  darker than the accent, and reusing accentContrast puts white
-                  text on a pale mint segment. */}
-              <View style={styles.segmentName}>
-                {o.glyph && <o.glyph color={ink} size={SEGMENT_GLYPH} />}
-                {form !== 'squeezed' && (
-                  <Text numberOfLines={1} style={[styles.segmentText, { color: ink }]}>
-                    {o.label}
-                  </Text>
-                )}
+              {o.label}
+            </Text>
+          ))}
+        </View>
+        {form === 'list' ? (
+          <>
+            <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityState={{ expanded: open }}
+              onPress={() => setOpen(true)}
+              style={[styles.listTrigger, { backgroundColor: c.surface2, ...corners.control }]}
+            >
+              <Text numberOfLines={1} style={[styles.listText, { color: c.text }]}>
+                {chosen?.label}
+              </Text>
+              <View style={styles.listCaret}>
+                <Glyph name="back" color={c.textSub} size={SEGMENT_GLYPH} />
               </View>
             </TouchableOpacity>
-          );
-        })
-      )}
+            <WellList options={options} value={value} open={open} onClose={() => setOpen(false)} onPick={onPick} />
+          </>
+        ) : (
+          options.map((o, i) => {
+            const on = o.value === value;
+            const fill = hueAt(hue ?? i) ?? accent;
+            const ink = on ? contrastFor(fill, accentContrast) : c.textSub;
+            return (
+              <TouchableOpacity
+                key={o.value}
+                onPress={() => onPick(o.value)}
+                accessibilityLabel={form === 'squeezed' ? o.label : undefined}
+                /* The segment takes the groove's radius, so in round the groove is
+                   a pill with a pill inside it. Its 3 points of padding are far
+                   too few to keep a square corner inside a pill's arc. */
+                style={[
+                  styles.segment,
+                  segmentFlex(form),
+                  corners.pill,
+                  on && { backgroundColor: fill, boxShadow: accentLight(light, fill) },
+                ]}
+              >
+                {/* Computed against the fill it landed on rather than the flat
+                    accent's contrast: a palette position can be far lighter or
+                    darker than the accent, and reusing accentContrast puts white
+                    text on a pale mint segment. */}
+                <View style={styles.segmentName}>
+                  {o.glyph && <o.glyph color={ink} size={SEGMENT_GLYPH} />}
+                  {form !== 'squeezed' && (
+                    <Text numberOfLines={1} style={[styles.segmentText, { color: ink }]}>
+                      {o.label}
+                    </Text>
+                  )}
+                </View>
+              </TouchableOpacity>
+            );
+          })
+        )}
+      </View>
     </View>
   );
 }
@@ -661,7 +658,8 @@ const styles = StyleSheet.create({
   // half of what makes the badge 22 points tall: 16 of text between 3 and 3 of
   // padding.
   notchText: { fontSize: TYPE.meta, lineHeight: 16, fontWeight: '500', textTransform: 'uppercase', letterSpacing: 1.2 },
-  well: { flexDirection: 'row', padding: WELL_PAD, gap: WELL_GAP, alignSelf: 'stretch' },
+  wellRoom: { alignSelf: 'stretch' },
+  well: { flexDirection: 'row', padding: WELL_PAD, gap: WELL_GAP },
   // The dropdown stands without the groove around it.
   wellListed: { padding: 0 },
   // Laid out by their names (segmentFlex), the segments start from them and

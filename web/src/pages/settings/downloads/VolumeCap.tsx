@@ -61,7 +61,6 @@ export function VolumeCapCard({ hue }: { hue: number }) {
         <Tabs
           variant="well"
           size="sm"
-          inline
           hug
           label={t('settings.volume.action')}
           active={cfg.volumeCapAction}

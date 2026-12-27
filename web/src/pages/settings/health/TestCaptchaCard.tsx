@@ -70,7 +70,6 @@ export function TestCaptchaCard({ hue }: { hue: number }) {
         <Tabs
           variant="well"
           size="sm"
-          inline
           hug
           labelled
           label={t('settings.captcha.testKind')}

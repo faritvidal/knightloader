@@ -403,7 +403,6 @@ function AddClientWindow({
             <Tabs
               variant="well"
               size="sm"
-              inline
               hug
               label={t('settings.access.tokens.rights')}
               active={preset}

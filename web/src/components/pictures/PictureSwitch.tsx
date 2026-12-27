@@ -14,7 +14,6 @@ export function PictureSwitch({ view, onView }: { view: PictureView; onView: (vi
     <Tabs
       variant="well"
       size="sm"
-      inline
       label={t('picture.view')}
       active={view}
       onSelect={(id) => onView(id as PictureView)}

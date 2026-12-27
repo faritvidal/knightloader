@@ -6,6 +6,7 @@
 // themselves as the test does. Remove asks with a second press, since a stored
 // key or session cannot be read back.
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
+import { watchButtonRowAsk } from '@glimstone/core';
 import type { TileMark } from '../lib/catalogs/catalog';
 import { IconCheck, IconClose, IconPencil, IconTrash } from '../lib/icons';
 import { usePhoneLayout } from '../lib/phoneLayout';
@@ -115,7 +116,7 @@ export function ConnectionRow({
             {children}
           </div>
           {(buttons.length > 0 || ownButtons || onRemove) && (
-            <span className="glim-connection-actions">
+            <span ref={watchButtonRowAsk} className="glim-connection-actions">
               {buttons.map((b) => (
                 <RowButton key={b.id} button={b} compact={compact} />
               ))}

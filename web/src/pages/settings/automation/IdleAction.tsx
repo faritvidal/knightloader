@@ -124,7 +124,6 @@ export function IdleActionPicker({
         <Tabs
           variant="well"
           size="sm"
-          inline
           hug
           labelled
           label={name}

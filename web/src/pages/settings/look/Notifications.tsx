@@ -92,7 +92,6 @@ export function NotificationsCard({ hue }: { hue: number }) {
             <Tabs
               variant="well"
               size="sm"
-              inline
               hug
               activateOnFocus={false}
               label={label}

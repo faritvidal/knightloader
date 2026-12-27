@@ -225,7 +225,6 @@ export function Resolvers() {
           <Tabs
             variant="well"
             size="sm"
-            inline
             hug
             label={t('settings.resolvers.format')}
             active={ytdlp.videoFormat}
@@ -239,7 +238,6 @@ export function Resolvers() {
             <Tabs
               variant="well"
               size="sm"
-              inline
               hug
               label={t('settings.resolvers.resolution')}
               active={ytdlp.quality}
@@ -275,7 +273,6 @@ export function Resolvers() {
             <Tabs
               variant="well"
               size="sm"
-              inline
               hug
               label={t('settings.resolvers.audioFormat')}
               active={ytdlp.audioFormat}
@@ -292,7 +289,6 @@ export function Resolvers() {
             <Tabs
               variant="well"
               size="sm"
-              inline
               hug
               label={t('settings.resolvers.audioBitrate')}
               active={ytdlp.audioBitrate}

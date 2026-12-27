@@ -383,7 +383,6 @@ export function MediaHooksCard({ hue }: { hue: number }) {
               <Tabs
                 variant="well"
                 size="sm"
-                inline
                 hug
                 label={t('settings.mediahook.method')}
                 active={draft.method}

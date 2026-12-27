@@ -899,7 +899,6 @@ function DayPicker({
           select="one"
           variant="well"
           size="sm"
-          inline
           hug
           label={t('settings.schedule.days')}
           active={mode}
@@ -920,7 +919,6 @@ function DayPicker({
             select="many"
             variant="well"
             size="sm"
-            inline
             hug
             label={t('settings.schedule.days')}
             active={chosen}

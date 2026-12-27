@@ -238,7 +238,6 @@ export function Dashboard() {
           <Tabs
             variant="well"
             size="sm"
-            inline
             label={t('overview.customize.width')}
             items={SPANS.map((s) => ({ id: String(s), label: SPAN_NAME[s] }))}
             active={String(spanOf(layout, id))}
