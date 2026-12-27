@@ -536,7 +536,7 @@ it('opens the picker in a window of its own, with taller tiles and the same room
   await addIn('Debrid account');
   const window = document.querySelector('[role="dialog"]')!;
   expect(window.classList).toContain('glim-pick-window');
-  expect(window.className).toMatch(/\bp-6\b/);
+  expect(window.classList).toContain('kl-window');
   expect(window.className).toMatch(/\bgap-6\b/);
   expect(window.className).not.toMatch(/max-w-/);
 });
