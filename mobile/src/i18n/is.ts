@@ -508,6 +508,7 @@ export const is: Dict = {
   'task.saving': 'Vista {name}',
   'task.saved': '{name} er vistað á þessum síma.',
   'task.saveFailed': 'Ekki tókst að vista: {reason}',
+  'task.saveKept': 'Það sem er komið verður áfram í símanum þínum. Vistaðu aftur og þá heldur það áfram þaðan.',
   'task.saveStop': 'Hætta að vista',
   'video.variant': 'Afbrigði',
   'video.hint': 'Tilvikið þitt athugaði hvað þetta myndband býður upp á. Veldu hvað á að sækja, eða láttu það vera á Sjálfvirkt fyrir það besta sem er í boði.',

@@ -507,6 +507,7 @@ export const sl: Dict = {
   'task.saving': 'Shranjevanje {name}',
   'task.saved': '{name} je shranjen v tem telefonu.',
   'task.saveFailed': 'Shranjevanje ni uspelo: {reason}',
+  'task.saveKept': 'Kar je prispelo, ostane v tvojem telefonu. Shrani znova in nadaljevalo se bo od tam.',
   'task.saveStop': 'Ustavi shranjevanje',
   'video.variant': 'Različica',
   'video.hint': 'Tvoj primerek je preveril, kaj ponuja ta video. Izberi, kaj prenesti, ali pusti Samodejno za najboljše, kar je na voljo.',

@@ -508,6 +508,7 @@ export const id: Dict = {
   'task.saving': 'Menyimpan {name}',
   'task.saved': '{name} tersimpan di ponsel ini.',
   'task.saveFailed': 'Gagal menyimpan: {reason}',
+  'task.saveKept': 'Yang sudah tiba tetap ada di ponselmu. Simpan lagi dan prosesnya berlanjut dari sana.',
   'task.saveStop': 'Hentikan penyimpanan',
   'video.variant': 'Varian',
   'video.hint': 'Instansmu sudah memeriksa apa yang ditawarkan video ini. Pilih apa yang diunduh, atau biarkan di Otomatis untuk yang terbaik yang tersedia.',

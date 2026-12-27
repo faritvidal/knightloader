@@ -509,6 +509,7 @@ export const it: Dict = {
   'task.saving': 'Salvataggio di {name}',
   'task.saved': '{name} è salvato su questo telefono.',
   'task.saveFailed': 'Il salvataggio non è riuscito: {reason}',
+  'task.saveKept': 'Ciò che è arrivato resta sul tuo telefono. Salvalo di nuovo e riprenderà da lì.',
   'task.saveStop': 'Interrompi il salvataggio',
   'video.variant': 'Variante',
   'video.hint': 'La tua istanza ha controllato cosa offre questo video. Scegli cosa scaricare, oppure lascia Automatico per il meglio disponibile.',

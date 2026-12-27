@@ -510,6 +510,7 @@ export const fr: Dict = {
   'task.saving': 'Enregistrement de {name}',
   'task.saved': '{name} est enregistré sur ce téléphone.',
   'task.saveFailed': 'L’enregistrement n’a pas abouti : {reason}',
+  'task.saveKept': 'Ce qui est arrivé reste sur votre téléphone. Enregistrez-le à nouveau et la copie reprendra là.',
   'task.saveStop': 'Arrêter l’enregistrement',
   'video.variant': 'Variante',
   'video.hint': 'Ton instance a regardé ce que propose cette vidéo. Choisis ce que tu veux télécharger, ou laisse Automatique pour obtenir le meilleur disponible.',

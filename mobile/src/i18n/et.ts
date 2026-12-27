@@ -507,6 +507,7 @@ export const et: Dict = {
   'task.saving': 'Salvestan: {name}',
   'task.saved': '{name} on sellesse telefoni salvestatud.',
   'task.saveFailed': 'Salvestamine ei õnnestunud: {reason}',
+  'task.saveKept': 'Kohale jõudnud osa jääb telefoni alles. Salvesta uuesti ja see jätkub sealt.',
   'task.saveStop': 'Peata salvestamine',
   'video.variant': 'Variant',
   'video.hint': 'Sinu eksemplar vaatas, mida see video pakub. Vali, mida alla laadida, või jäta Automaatne, et saada parim, mis on.',

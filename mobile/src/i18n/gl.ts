@@ -509,6 +509,7 @@ export const gl: Dict = {
   'task.saving': 'Gardando {name}',
   'task.saved': '{name} está gardado neste teléfono.',
   'task.saveFailed': 'Non se puido gardar: {reason}',
+  'task.saveKept': 'O que chegou queda no teu teléfono. Gárdao outra vez e continuará desde aí.',
   'task.saveStop': 'Deter o gardado',
   'video.variant': 'Variante',
   'video.hint': 'A túa instancia mirou o que ofrece este vídeo. Escolle que descargar ou déixao en Automático para o mellor que teña.',

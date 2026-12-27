@@ -507,6 +507,7 @@ export const lv: Dict = {
   'task.saving': 'Saglabā {name}',
   'task.saved': '{name} ir saglabāts šajā tālrunī.',
   'task.saveFailed': 'Saglabāt neizdevās: {reason}',
+  'task.saveKept': 'Saņemtais paliek tavā tālrunī. Saglabā vēlreiz, un tas turpināsies no turienes.',
   'task.saveStop': 'Pārtraukt saglabāšanu',
   'video.variant': 'Variants',
   'video.hint': 'Tava instance pārbaudīja, ko šis video piedāvā. Izvēlies, ko lejupielādēt, vai atstāj Automātisks, lai saņemtu labāko pieejamo.',

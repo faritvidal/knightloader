@@ -497,6 +497,7 @@ export const ja: Dict = {
   'task.saving': '{name} を保存中',
   'task.saved': '{name} をこのスマートフォンに保存しました。',
   'task.saveFailed': '保存できませんでした: {reason}',
+  'task.saveKept': '届いた分はスマホに残っています。もう一度保存すると、続きから再開します。',
   'task.saveStop': '保存を中止',
   'video.variant': 'バリアント',
   'video.hint': 'インスタンスがこの動画の内容を確認しました。ダウンロードするものを選ぶか、自動 のままにすると最良のものになります。',

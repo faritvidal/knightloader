@@ -491,6 +491,7 @@ export const zh: Dict = {
   'task.saving': '正在保存 {name}',
   'task.saved': '{name} 已保存到这部手机。',
   'task.saveFailed': '保存失败：{reason}',
+  'task.saveKept': '已收到的部分会留在你的手机上。再保存一次即可从那里继续。',
   'task.saveStop': '停止保存',
   'video.variant': '变体',
   'video.hint': '你的实例已查看这个视频提供的内容。选择要下载的内容，或保持 自动 以获取最佳选项。',

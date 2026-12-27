@@ -507,6 +507,7 @@ export const lt: Dict = {
   'task.saving': 'Išsaugoma: {name}',
   'task.saved': '{name} išsaugotas šiame telefone.',
   'task.saveFailed': 'Išsaugoti nepavyko: {reason}',
+  'task.saveKept': 'Tai, kas atkeliavo, lieka tavo telefone. Išsaugok dar kartą ir bus tęsiama nuo ten.',
   'task.saveStop': 'Stabdyti išsaugojimą',
   'video.variant': 'Variantas',
   'video.hint': 'Tavo egzempliorius patikrino, ką siūlo šis vaizdo įrašas. Pasirink, ką atsisiųsti, arba palik Automatinis, kad gautum geriausią, kas yra.',

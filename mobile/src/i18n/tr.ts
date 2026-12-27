@@ -507,6 +507,7 @@ export const tr: Dict = {
   'task.saving': '{name} kaydediliyor',
   'task.saved': '{name} bu telefona kaydedildi.',
   'task.saveFailed': 'Kaydedilemedi: {reason}',
+  'task.saveKept': 'Gelen kısım telefonunda kalır. Yeniden kaydet, kaldığı yerden devam eder.',
   'task.saveStop': 'Kaydetmeyi durdur',
   'video.variant': 'Varyant',
   'video.hint': 'Örneğiniz bu videonun neler sunduğuna baktı. Neyi indireceğini seç ya da en iyisi için Otomatik olarak bırak.',

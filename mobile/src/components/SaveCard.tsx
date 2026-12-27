@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { StyleSheet, View } from 'react-native';
 import { errorText } from '../api/client';
 import { SaveStopped } from '../api/saveCopy';
-import { saveTask, saveTorrentFile, type SaveProgress } from '../api/saveFile';
+import { SaveUnfinished, saveTask, saveTorrentFile, type SaveProgress } from '../api/saveFile';
 import { fmtBytes } from '../api/stats';
 import type { ServerConnection, Task, TorrentFileView } from '../api/types';
 import { useT } from '../i18n/I18nContext';
@@ -17,7 +17,7 @@ type State =
   | { kind: 'idle' }
   | { kind: 'saving'; name: string; size: number; done: number }
   | { kind: 'saved'; name: string }
-  | { kind: 'failed'; message: string };
+  | { kind: 'failed'; message: string; kept: boolean };
 
 // Long enough to read the line, short enough that it does not stay on top of
 // the list.
@@ -61,9 +61,11 @@ export function useSaveToPhone(
         setState({ kind: 'saving', ...p });
       })
         .then((saved) => setState(saved ? { kind: 'saved', name } : { kind: 'idle' }))
-        .catch((e: unknown) =>
-          setState(e instanceof SaveStopped ? { kind: 'idle' } : { kind: 'failed', message: errorText(t, e) }),
-        )
+        .catch((e: unknown) => {
+          if (e instanceof SaveStopped) return setState({ kind: 'idle' });
+          const kept = e instanceof SaveUnfinished;
+          setState({ kind: 'failed', message: errorText(t, kept ? e.why : e), kept });
+        })
         .finally(() => {
           stop.current = null;
         });
@@ -89,14 +91,17 @@ function SaveCard({ state, onStop }: { state: State; onStop: () => void }) {
   if (state.kind === 'idle') return null;
   if (state.kind === 'failed') {
     return (
-      <Text style={[styles.line, { color: c.statusFailSolid }]} numberOfLines={3}>
-        {t('task.saveFailed', { reason: state.message })}
-      </Text>
+      <View style={styles.line}>
+        <Text style={[styles.lineText, { color: c.statusFailSolid }]} numberOfLines={3}>
+          {t('task.saveFailed', { reason: state.message })}
+        </Text>
+        {state.kept && <Text style={[styles.lineText, { color: c.textMuted }]}>{t('task.saveKept')}</Text>}
+      </View>
     );
   }
   if (state.kind === 'saved') {
     return (
-      <Text style={[styles.line, { color: c.statusOkText }]} numberOfLines={2}>
+      <Text style={[styles.line, styles.lineText, { color: c.statusOkText }]} numberOfLines={2}>
         {t('task.saved', { name: state.name })}
       </Text>
     );
@@ -158,5 +163,6 @@ const styles = StyleSheet.create({
   track: { height: 4, marginTop: 8, overflow: 'hidden' },
   fill: { height: '100%' },
   meta: { fontSize: TYPE.meta, marginTop: 6, ...NUM },
-  line: { marginBottom: 8, fontSize: TYPE.subline },
+  line: { marginBottom: 8 },
+  lineText: { fontSize: TYPE.subline },
 });

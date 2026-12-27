@@ -1,15 +1,30 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Directory, FileMode } from 'expo-file-system';
+import { Directory, File, FileMode } from 'expo-file-system';
 import { keepAwake } from '../play/serving';
 import { fetchPlayable, fetchTorrentFiles } from './client';
 import { fileReader } from './play';
 import type { RangeReader } from '../play/direct';
-import { copyAll, isFileSet, saveName, saveType, torrentItems, type SaveItem } from './saveCopy';
+import {
+  SaveStopped,
+  copyAll,
+  isFileSet,
+  keepUnfinished,
+  saveName,
+  saveType,
+  torrentItems,
+  unfinishedKey,
+  type SaveItem,
+  type SaveTarget,
+  type Unfinished,
+} from './saveCopy';
 import type { ServerConnection, Task, TorrentFileView } from './types';
 
 // The folder picked last, which the picker opens at next time. A preference
 // rather than a secret, so AsyncStorage.
 const FOLDER_KEY = 'knightloader-save-folder';
+
+// The saves that failed on the way, whose folders the app may still write to.
+const UNFINISHED_KEY = 'knightloader-unfinished-saves';
 
 /** What a save reports while it copies, and once it has. */
 export interface SaveProgress {
@@ -26,7 +41,8 @@ type OnProgress = (p: SaveProgress) => void;
  * storage permission: its file, or every file of a torrent of several in a
  * folder of its name. False when the picker was closed without a folder. The
  * bytes come through the range route a piece at a time, straight from the
- * instance on its own network, so a large file never sits in memory whole.
+ * instance on its own network, so a large file never sits in memory whole. A
+ * save that failed before goes on in the folder it was in, without the picker.
  */
 export async function saveTask(
   conn: ServerConnection,
@@ -71,37 +87,61 @@ async function saveItems(
   base: string,
 ): Promise<boolean> {
   if (items.length === 0) throw new Error('there is no finished file to save');
-  const picked = await pickFolder();
-  if (!picked) return false;
-  // Each folder of the set once, by its path under the picked one. The first
-  // one made holds the whole set, and goes again when the set does not finish.
-  const folders = new Map<string, Directory>([['', picked]]);
-  const made: { set?: Directory } = {};
+  const key = unfinishedKey(conn.instanceId, base, task.id, items);
+  let left = (await readUnfinished()).find((u) => u.key === key && stillThere(u));
+  if (!left) {
+    const picked = await pickFolder();
+    if (!picked) return false;
+    left = { key, folders: { '': picked.uri }, files: {} };
+  }
+  const { folders, files } = left;
   const folderFor = (path: string[]): Directory => {
-    let at = picked;
+    let at = new Directory(folders['']);
     for (let i = 0; i < path.length - 1; i++) {
-      const key = path.slice(0, i + 1).join('/');
-      let next = folders.get(key);
-      if (!next) {
-        next = at.createDirectory(path[i]);
-        folders.set(key, next);
-        made.set ??= next;
+      const under = path.slice(0, i + 1).join('/');
+      if (folders[under]) {
+        at = new Directory(folders[under]);
+      } else {
+        at = at.createDirectory(path[i]);
+        folders[under] = at.uri;
       }
-      at = next;
     }
     return at;
+  };
+  const open = (item: SaveItem): { target: SaveTarget; start: number } => {
+    const at = item.path.join('/');
+    let file = files[at] ? new File(files[at]) : null;
+    if (!file?.exists) {
+      file = folderFor(item.path).createFile(item.path.at(-1)!, saveType(item.type));
+      files[at] = file.uri;
+      // Written before the first byte, so a copy goes on after the app was killed too.
+      void changeUnfinished((list) => keepUnfinished(list, { key, folders: { ...folders }, files: { ...files } }));
+    }
+    const has = file.size ?? 0;
+    const start = has <= item.size ? has : 0;
+    const handle = file.open(start > 0 ? FileMode.Append : FileMode.Truncate);
+    const made = file;
+    return {
+      target: {
+        write: (bytes) => handle.writeBytes(bytes),
+        close: () => handle.close(),
+        remove: () => quietly(() => made.delete()),
+      },
+      start,
+    };
   };
   const readers = new Map<string, RangeReader>();
   const readerFor = async (file: string) => {
     let r = readers.get(file);
     if (!r) {
-      r = await fileReader(conn, task.id, file, base);
+      r = await fileReader(conn, task.id, file, base, true);
       readers.set(file, r);
     }
     return r;
   };
   const total = items.reduce((n, i) => n + i.size, 0);
-  onProgress({ name, size: total, done: 0 });
+  let done = 0;
+  onProgress({ name, size: total, done });
   // A copy outlives the app going to the background, where Android would
   // freeze it halfway without a foreground service.
   const release = keepAwake(title, name);
@@ -109,26 +149,65 @@ async function saveItems(
     await copyAll({
       items,
       read: async (item, from, length) => (await readerFor(item.file))(from, length),
-      open: (item) => {
-        const file = folderFor(item.path).createFile(item.path.at(-1)!, saveType(item.type));
-        const handle = file.open(FileMode.WriteOnly);
-        return {
-          write: (bytes) => handle.writeBytes(bytes),
-          close: () => handle.close(),
-          remove: () => quietly(() => file.delete()),
-        };
-      },
+      open,
       signal,
-      onProgress: (done) => onProgress({ name, size: total, done }),
+      onProgress: (n) => {
+        done = n;
+        onProgress({ name, size: total, done });
+      },
     });
   } catch (e) {
-    const set = made.set;
-    if (set) quietly(() => set.delete());
+    if (done > 0 && !(e instanceof SaveStopped)) throw new SaveUnfinished(e);
+    // The folder made for the set holds every file of it.
+    const set = items[0].path.length > 1 ? folders[items[0].path[0]] : undefined;
+    if (set) quietly(() => new Directory(set).delete());
+    else for (const uri of Object.values(files)) quietly(() => new File(uri).delete());
+    await changeUnfinished((list) => list.filter((u) => u.key !== key));
     throw e;
   } finally {
     release();
   }
+  await changeUnfinished((list) => list.filter((u) => u.key !== key));
   return true;
+}
+
+/** A copy that failed with part of it on the phone, which saving the same task again goes on with. */
+export class SaveUnfinished extends Error {
+  /** What ended the copy. */
+  why: unknown;
+
+  constructor(why: unknown) {
+    super('the copy is not finished');
+    this.why = why;
+  }
+}
+
+/** stillThere is whether u's folder and the file it stopped in can be written to again. */
+function stillThere(u: Unfinished): boolean {
+  const last = Object.values(u.files).at(-1);
+  try {
+    return new Directory(u.folders['']).exists && !!last && new File(last).exists;
+  } catch {
+    return false;
+  }
+}
+
+async function readUnfinished(): Promise<Unfinished[]> {
+  try {
+    return JSON.parse((await AsyncStorage.getItem(UNFINISHED_KEY)) ?? '[]') as Unfinished[];
+  } catch {
+    return [];
+  }
+}
+
+// One change after the other, or the later one would write back what the
+// earlier one took out.
+let changing: Promise<void> = Promise.resolve();
+function changeUnfinished(change: (list: Unfinished[]) => Unfinished[]): Promise<void> {
+  changing = changing
+    .then(async () => AsyncStorage.setItem(UNFINISHED_KEY, JSON.stringify(change(await readUnfinished()))))
+    .catch(() => {});
+  return changing;
 }
 
 // The provider may refuse to delete, and the error that stopped the copy is

@@ -509,6 +509,7 @@ export const ca: Dict = {
   'task.saving': 'S’està desant {name}',
   'task.saved': '{name} s’ha desat en aquest telèfon.',
   'task.saveFailed': 'No s’ha pogut desar: {reason}',
+  'task.saveKept': 'El que ha arribat es queda al telèfon. Torna-ho a desar i continuarà des d’allà.',
   'task.saveStop': 'Atura el desament',
   'video.variant': 'Variant',
   'video.hint': 'La teva instància ha mirat què ofereix aquest vídeo. Tria què vols baixar, o deixa-ho en Automàtic per obtenir el millor que tingui.',

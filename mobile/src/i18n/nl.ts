@@ -509,6 +509,7 @@ export const nl: Dict = {
   'task.saving': '{name} opslaan',
   'task.saved': '{name} staat op deze telefoon.',
   'task.saveFailed': 'Opslaan is niet gelukt: {reason}',
+  'task.saveKept': 'Wat er al is, blijft op je telefoon staan. Sla het nog eens op en het gaat daar verder.',
   'task.saveStop': 'Opslaan stoppen',
   'video.variant': 'Variant',
   'video.hint': 'Je instantie heeft bekeken wat deze video biedt. Kies wat je wilt downloaden, of laat het op Automatisch voor het beste wat er is.',

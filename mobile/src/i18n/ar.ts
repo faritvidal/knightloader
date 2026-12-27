@@ -504,6 +504,7 @@ export const ar: Dict = {
   'task.saving': 'جارٍ حفظ {name}',
   'task.saved': 'تم حفظ {name} على هذا الهاتف.',
   'task.saveFailed': 'لم ينجح الحفظ: {reason}',
+  'task.saveKept': 'ما وصل يبقى على هاتفك. احفظه مرة أخرى وسيُستأنف من حيث توقف.',
   'task.saveStop': 'إيقاف الحفظ',
   'video.variant': 'البديل',
   'video.hint': 'تحقق مثيلك مما يقدمه هذا الفيديو. اختر ما تريد تنزيله، أو اتركه على تلقائي لأفضل ما لديه.',

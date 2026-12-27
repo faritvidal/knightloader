@@ -496,6 +496,7 @@ export const ko: Dict = {
   'task.saving': '{name} 저장 중',
   'task.saved': '{name}을(를) 이 휴대폰에 저장했습니다.',
   'task.saveFailed': '저장하지 못했습니다: {reason}',
+  'task.saveKept': '이미 받은 부분은 휴대전화에 남아 있습니다. 다시 저장하면 이어서 진행됩니다.',
   'task.saveStop': '저장 중지',
   'video.variant': '변형',
   'video.hint': '인스턴스가 이 동영상에서 받을 수 있는 것을 확인했습니다. 다운로드할 항목을 고르거나 자동로 두면 가장 좋은 것을 받습니다.',
