@@ -35,7 +35,7 @@ const read = (...p) => readFileSync(join(here, ...p), 'utf8');
 const README = read('README.md');
 const CENSUS = read('docs', 'jd-feature-census.md');
 const FEATURES = read('docs', 'features.md');
-const INSTALLING = read('docs', 'installing.md');
+const DEVELOPMENT = read('docs', 'development.md');
 const CONFIGURATION = read('docs', 'configuration.md');
 // The pages mkdocs.yml puts in the manual's navigation, joined: the manual as
 // a reader meets it, without the working notes that share its folder.
@@ -91,6 +91,9 @@ if (!langRow) {
 } else if (Number(langRow[1]) !== languages) {
   fail(`docs/features.md says ${langRow[1]} languages, web/src/lib/locales/ holds ${languages}`);
 }
+if (!read('docs', 'features.de.md').includes(`| **Sprachen** | ${languages} |`)) {
+  fail(`docs/features.de.md does not say "| **Sprachen** | ${languages} |"`);
+}
 
 // The census row comparing our breadth to JD's.
 const censusLang = CENSUS.match(/(\d+) languages against JD's/);
@@ -142,19 +145,19 @@ const bundles = [...DESKTOP_YML.matchAll(/^\s+platform: (\S+)\n\s+slug: (\S+)$/g
   slug: m[2],
   installer: /args: "[^"]*--installer/.test(DESKTOP_YML.slice(m.index).split(/^\s+- os:/m)[0]),
 }));
-const listedPlatforms = INSTALLING.match(/Every release tag builds ([^.]+?),?\s+and attaches/)?.[1];
+const listedPlatforms = DEVELOPMENT.match(/Every release tag builds ([^.]+?),?\s+and attaches/)?.[1];
 const buttonBlock = README.match(/<!-- download-buttons\b[^>]*-->([\s\S]*?)<!-- \/download-buttons -->/)?.[1];
 if (bundles.length === 0) {
   fail('.github/workflows/desktop.yml: no platform line followed by a slug line, so the desktop builds cannot be checked');
 } else if (!listedPlatforms) {
-  fail('docs/installing.md: the "Every release tag builds ... and attaches" sentence is gone, so nothing here can check it');
+  fail('docs/development.md: the "Every release tag builds ... and attaches" sentence is gone, so nothing here can check it');
 } else if (!buttonBlock) {
   fail('README.md: the download-buttons block is gone, so nothing here can check the desktop downloads');
 } else {
   const listed = [...listedPlatforms.matchAll(/`([^`]+)`/g)].map((m) => m[1]).sort();
   const built = [...new Set(bundles.map((b) => b.platform))].sort();
   if (listed.join(',') !== built.join(',')) {
-    fail(`docs/installing.md says every release builds ${listed.join(', ')}, desktop.yml builds ${built.join(', ')}`);
+    fail(`docs/development.md says every release builds ${listed.join(', ')}, desktop.yml builds ${built.join(', ')}`);
   }
   // <a href=".../releases/latest/download/knightloader-windows-arm64-installer.exe"><img ...
   const links = [
@@ -192,12 +195,12 @@ if (bundles.length === 0) {
 // go.mod is the one place the number lives and the one thing worth comparing
 // against.
 const DESKTOP_GOMOD = read('desktop', 'go.mod');
-const manualWails = INSTALLING.match(/wails\/v3\/cmd\/wails3@(v[\w.-]+)/)?.[1];
+const manualWails = DEVELOPMENT.match(/wails\/v3\/cmd\/wails3@(v[\w.-]+)/)?.[1];
 const modWails = DESKTOP_GOMOD.match(/wailsapp\/wails\/v3 (v[\w.-]+)/)?.[1];
 if (!manualWails || !modWails) {
-  fail('the wails install line is missing from docs/installing.md, or the require line from desktop/go.mod');
+  fail('the wails install line is missing from docs/development.md, or the require line from desktop/go.mod');
 } else if (manualWails !== modWails) {
-  fail(`docs/installing.md installs wails ${manualWails}, desktop/go.mod requires ${modWails}`);
+  fail(`docs/development.md installs wails ${manualWails}, desktop/go.mod requires ${modWails}`);
 }
 
 // Which services the manual's environment table documents.
@@ -319,7 +322,8 @@ if (/^ *(ENV +)?KL_CNL=/m.test(DOCKERFILE)) {
 // the backstop under the loop is what makes that happen rather than hoping the
 // next author reads this paragraph.
 const BUILD_DOCS = [
-  ['docs/installing.md', INSTALLING],
+  ['docs/development.md', DEVELOPMENT],
+  ['docs/development.de.md', read('docs', 'development.de.md')],
   ['docs/preview-deploy.md', read('docs', 'preview-deploy.md')],
 ];
 if (!/ARG COMMIT=/.test(DOCKERFILE)) {
@@ -589,8 +593,10 @@ for (const id of listedDebrid) {
 }
 
 const regenerate = 'run node scripts/hosterlist/gen.mjs';
-if (read(...HOSTER_OUT.page.split('/')).replace(/\r\n/g, '\n') !== hosterPage(hosterList)) {
-  fail(`${HOSTER_OUT.page} is not what scripts/hosterlist/clients.json gives; ${regenerate}`);
+for (const [lang, path] of Object.entries(HOSTER_OUT.pages)) {
+  if (read(...path.split('/')).replace(/\r\n/g, '\n') !== hosterPage(hosterList, lang)) {
+    fail(`${path} is not what scripts/hosterlist/clients.json gives; ${regenerate}`);
+  }
 }
 if (hosterReadmeBlock(README.replace(/\r\n/g, '\n')) !== hosterReadmeList(hosterList)) {
   fail(`README.md's hoster list is not what scripts/hosterlist/clients.json gives; ${regenerate}`);

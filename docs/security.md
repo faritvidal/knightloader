@@ -1,0 +1,103 @@
+# Password and encryption
+
+One password protects KnightLoader. It is asked for at the sign-in, it encrypts what KnightLoader keeps, and it locks the backups.
+
+## Set or change the password {#password}
+
+1. Open **Settings > Security**.
+2. On the **Password** card, click **Set a password** or **Change**.
+3. Type it and click **Save password**.
+
+Any length works, and 12 characters or more are hard to guess. **Remove password** takes it away again. Everything KnightLoader keeps is then readable, and your recovery codes stop working.
+
+**Require sign-in** decides whether visitors have to type it. With it off, everyone who reaches KnightLoader can use it, and the data stays encrypted all the same.
+
+## What is encrypted {#encryption}
+
+| Encrypted | Readable |
+|---|---|
+| settings, stored logins and keys | the files you download |
+| history, databases and logs | the list of torrents in qBittorrent |
+| | the profile of the sign-in browser |
+| | the hosters' icons |
+
+Somebody who copies the data folder, for example through a backup, cannot read the left column.
+
+KnightLoader opens its data by itself when it restarts on the same machine. If the **Encryption** card says that the key is not protected, the machine offers nothing to lock the key with, and a copy of the folder can be read.
+
+## Recovery codes {#recovery-codes}
+
+A recovery code opens the data when the password is gone.
+
+1. Open **Settings > Security** and find the **Encryption** card.
+2. Click **Create codes**. You get five.
+3. Save them in your password manager or on paper. They are shown once.
+
+Each code works a single time, and new codes replace the old ones.
+
+!!! warning
+    Without the password and without a code, nobody can open the data on another machine.
+
+These are not the codes of two-factor authentication, which stand in for your authenticator app at the sign-in.
+
+## Two-factor codes and passkeys {#two-factor}
+
+Both are under **Settings > Security**, once a password is set.
+
+- **Two-factor authentication** asks for a six-digit code from an authenticator app after the password. It comes with recovery codes of its own for the day the phone is gone.
+- **Add a passkey** lets you sign in with your fingerprint, your face or a security key. Passkeys need a host name with HTTPS and do not work on an IP address.
+
+## I forgot the password {#forgotten}
+
+1. Click **Forgot password?** on the sign-in page. KnightLoader writes a code to a place only the owner of the machine can read:
+
+    | Installation | Where the code is |
+    |---|---|
+    | Container | the container log, for example `docker logs knightloader` |
+    | Unraid | **Docker** tab, KnightLoader icon, **Logs** |
+    | Service on Linux | `journalctl -u knightloader` |
+    | Desktop app | `password-reset-code.txt` in the data folder |
+
+2. Enter the code and a new password. The code is valid for 10 minutes.
+
+The reset signs everybody out and removes two-factor authentication, all passkeys and all API tokens. It also gives this instance new connection words, so [connect your phone and your other devices](connecting.md) again. The page after the reset lists what was removed.
+
+!!! warning
+    Everyone who can read the container log can take over the instance this way. That includes log viewers such as Dozzle and everything with access to the Docker socket.
+
+Your scripts and event programs stay as they are. If somebody else may have had access, look through them.
+
+## Move to another machine {#move}
+
+1. Stop KnightLoader and copy the data folder to the new machine.
+2. Start KnightLoader there.
+3. Enter the password or a recovery code once.
+
+The downloads wait until then. A new mainboard counts as a new machine too, and so does adding or removing `--user` on a container. The reset code of **Forgot password?** does not help here.
+
+## Lock the desktop app {#desktop-lock}
+
+Under **Window lock**, click **Lock now**, or let **Lock when idle** do it. Downloads keep running while the window is locked. The phone app and the browser extension wait until you unlock it at the computer.
+
+## Behind a reverse proxy {#trusted-proxies}
+
+After a few wrong passwords, KnightLoader makes that address wait. Behind a reverse proxy all visitors share one address, so one person guessing makes everybody wait.
+
+1. Open **Settings > Security** through the proxy. The field **Trusted proxies** appears.
+2. Enter the address of your proxy, one per line, for example `172.18.0.5` or `10.10.0.0/28`.
+
+List only proxies you run. A range can hold at most sixteen addresses, which is `/28` for IPv4 and `/124` for IPv6. If the port of KnightLoader is also published directly, leave out the gateway of its Docker network.
+
+## Read an encrypted file {#unseal}
+
+`knightloader unseal` prints a file of the data folder in plain text and changes nothing:
+
+```sh
+docker exec knightloader knightloader unseal /data/settings.json
+```
+
+On a machine that does not open the data by itself, add `-it` after `docker exec` and enter the password or a recovery code.
+
+## Go back to an old version {#downgrade}
+
+Versions up to 3.2.0 cannot read encrypted data. Remove the password before you install one of them.

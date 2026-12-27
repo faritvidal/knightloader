@@ -1,5 +1,4 @@
-# Documentation site toolchain, pinned the same way as the other sites in this
-# stable: a stable major line rather than one exact patch, so a build a year
-# from now still resolves. Material 10 is a deliberate exclusion, not an
-# oversight: it rewrites the theming system with no migration path.
+# Material 10 rewrites the theming system and has no migration path from 9.
 mkdocs-material>=9.5,<10
+# German pages beside the English ones, see plugins.i18n in mkdocs.yml.
+mkdocs-static-i18n>=1.2,<2
