@@ -14,6 +14,7 @@ import (
 
 	"github.com/junkerderprovinz/knightloader/internal/accounts"
 	"github.com/junkerderprovinz/knightloader/internal/captcha"
+	"github.com/junkerderprovinz/knightloader/internal/core"
 	"github.com/junkerderprovinz/knightloader/internal/hostalias"
 	"github.com/junkerderprovinz/knightloader/internal/hoster"
 	"github.com/junkerderprovinz/knightloader/internal/hosterauth"
@@ -67,6 +68,7 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/resolver/silkfile"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/streamruby"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/streamwish"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/terabytez"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/ubiqfile"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/up4ever"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/upbolt"
@@ -97,6 +99,7 @@ var xfsSites = []*xfs.Site{
 	brupload.Site, dosya.Site, fileserve.Site, sakurafile.Site, xubster.Site,
 	downloadwella.Site, dupload.Site, fastdown.Site, btafile.Site, downup.Site,
 	silkfile.Site, florenfile.Site, daofile.Site, filefox.Site, hotlink.Site, wetafiles.Site,
+	terabytez.Site,
 	lulustream.Site, mp4upload.Site,
 	streamwish.Site, vidhide.Site, uqload.Site, abstream.Site, cdnplus.Site, imagetwist.Site,
 	streamruby.Site, vidmoly.Site, vipr.Site, vidspeed.Site,
@@ -174,8 +177,30 @@ func (a *App) newXFSBackend(c *xfs.Client, eng xfs.Downloader) *xfs.Backend {
 	}
 	// What the client found out may open or close the way down a link held
 	// for premium only.
-	b.OnLogin = func(xfs.LoginState) { a.spawn(a.refreshPremiumHolds) }
+	b.OnLogin = func(st xfs.LoginState) {
+		a.spawn(a.refreshPremiumHolds)
+		if site.MembersOnly && st.Checked {
+			a.spawn(func() { a.inspectUnread(site) })
+		}
+	}
 	return b
+}
+
+// inspectUnread looks again at the collected links of site that no check could
+// read, as none can on a MembersOnly site before its login is signed in.
+func (a *App) inspectUnread(site *xfs.Site) {
+	var ids []string
+	a.mu.Lock()
+	for id, t := range a.tasks {
+		if t.Status != core.StatusCollected || t.Online == core.AvailOnline || t.Online == core.AvailOffline {
+			continue
+		}
+		if _, ok := site.Normalize(t.URL); ok {
+			ids = append(ids, id)
+		}
+	}
+	a.mu.Unlock()
+	a.inspectHosterLinks(ids)
 }
 
 // xfsLoginHost is the host site's login is stored under, any of its domains,

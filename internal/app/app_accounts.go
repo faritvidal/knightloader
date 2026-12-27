@@ -235,7 +235,7 @@ func (a *App) rewireBackends() {
 	// for free otherwise.
 	for _, site := range xfsSites {
 		b := a.xfsBackend(site, eng)
-		a.Registry.Register(xfs.Resolver{Site: site, Client: b.Client(), Premium: b.Premium})
+		a.Registry.Register(xfs.Resolver{Site: site, Client: b.Client(), Look: b.Look, Premium: b.Premium})
 	}
 
 	// The hosters and file shares with a client of their own, for free or with

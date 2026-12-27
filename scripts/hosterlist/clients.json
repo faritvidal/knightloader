@@ -1293,6 +1293,16 @@
       "captcha": false
     },
     {
+      "id": "terabytez",
+      "name": "TeraBytez",
+      "package": "xfs",
+      "domains": [
+        "terabytez.org"
+      ],
+      "login": true,
+      "captcha": true
+    },
+    {
       "id": "tezfiles",
       "package": "keep2share",
       "domains": [

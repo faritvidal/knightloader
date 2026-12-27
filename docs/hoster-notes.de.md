@@ -9,7 +9,7 @@ Wenn in der Zeile nichts anderes steht, gilt:
 - **Ein Debrid-Dienst**, der den Hoster abdeckt, kommt vor einem Free-Download dran. Er holt auch, was in einer Zeile „nur per Debrid“ heißt.
 - **Link-Passwort** ist ein Feld unter **Optionen** im Linksammler.
 
-In der Spalte **Konto nötig?** heißt **Nein**, dass KnightLoader für den Hoster keine Anmeldung hat. **Optional** heißt, es geht mit und ohne. Bei **Premium** lädt ohne Konto nichts.
+In der Spalte **Konto nötig?** heißt **Nein**, dass KnightLoader für den Hoster keine Anmeldung hat. **Optional** heißt, es geht mit und ohne. Bei **Ja** lädt ohne Konto nichts, ein kostenloses reicht aber. Bei **Premium** lädt ohne Premium-Konto nichts.
 
 ## Hoster {#hosters}
 
@@ -111,6 +111,7 @@ Sie alle laufen mit demselben Skript. Free-Downloads haben einen Countdown und e
 | <a id="sendnow"></a>Send.now | Nein | Tageslimit, jede Stunde ein neuer Versuch | Kurzlinks (`send.now/d/`) und Ordner nur per Debrid. |
 | ShareMods | Optional | Kein Captcha | |
 | SilkFiles | Optional | Zwei Minuten, Dateien bis 15 MB | Keine Größe im Linksammler. |
+| TeraBytez | Ja | Nur per Debrid | Zeigt seine Dateien nur angemeldeten Nutzern. Name und Größe stehen im Linksammler, sobald du deine Anmeldung hinzugefügt hast. |
 | UbiqFile | Optional | Alles außer Videos | |
 | Up-4ever | Optional | Countdown und Turnstile | |
 | Upload42 | Optional | Eine Minute | |

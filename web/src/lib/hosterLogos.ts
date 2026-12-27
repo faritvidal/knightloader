@@ -614,6 +614,7 @@ export const HOSTER_LOGOS: ReadonlyMap<string, LogoTile> = new Map<string, LogoT
   ['taylorplayer.com', { tile: '#10d68a', ink: '#161616', lit: true, overCatalog: true }],
   ['tb7.pl', { tile: '#ff0000', ink: '#ffffff', rest: 'ink', lit: true, overCatalog: true }],
   ['terabox.com', { tile: '#226df6', ink: '#ffffff', rest: 'lift' }],
+  ['terabytez.org', { tile: '#9b30f2', ink: '#ffffff', lit: true }],
   ['tezfiles.com', { tile: '#fc852e', ink: '#ffffff', rest: 'lift', lit: true }],
   ['theassfactory.com', { tile: '#cb081a', ink: '#ffffff' }],
   ['thefileslocker.com', { tile: '#384348', ink: '#ffffff', lit: true, overCatalog: true }],

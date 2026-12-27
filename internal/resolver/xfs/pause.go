@@ -120,10 +120,10 @@ func (b *Backend) Resume(taskID string) {
 	b.Runs.Resume(taskID)
 }
 
-// openFree is open for a free download. While the file pages show the daily
-// limit, one download at a time looks whether it still stands, and the others
-// go on once it is gone.
-func (b *Backend) openFree(ctx context.Context, taskID, link string) (*Page, error) {
+// openFree is open for a free download, in a new anonymous visit when s is
+// nil. While the file pages show the daily limit, one download at a time looks
+// whether it still stands, and the others go on once it is gone.
+func (b *Backend) openFree(ctx context.Context, s *Session, taskID, link string) (*Page, error) {
 	if b.pause.limitShown() {
 		select {
 		case b.pause.looking <- struct{}{}:
@@ -135,7 +135,10 @@ func (b *Backend) openFree(ctx context.Context, taskID, link string) (*Page, err
 			return nil, b.pause.wait(b.Now())
 		}
 	}
-	p, err := b.open(ctx, taskID, b.client.NewSession(), link)
+	if s == nil {
+		s = b.client.NewSession()
+	}
+	p, err := b.open(ctx, taskID, s, link)
 	var w *WaitError
 	switch {
 	case errors.As(err, &w) && w.Day:

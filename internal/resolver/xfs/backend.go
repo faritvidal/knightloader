@@ -197,6 +197,21 @@ func (b *Backend) CheckLogin(ctx context.Context, signIn bool) {
 	}
 }
 
+// Look reads a link's page in the login's session, for a link check. It never
+// signs in, since nobody waits for the captcha a sign-in can ask for, and
+// returns ErrNoLogin when there is no session.
+func (b *Backend) Look(ctx context.Context, link string) (*Page, error) {
+	s, _ := b.signedIn(ctx, "", false)
+	if s == nil {
+		return nil, ErrNoLogin
+	}
+	p, err := b.client.Open(ctx, s, link)
+	if errors.Is(err, errSignedOut) {
+		b.dropSession(s)
+	}
+	return p, err
+}
+
 // signedIn returns the session to download on: the one in use, the saved one,
 // or a new sign-in when signIn is set. It is nil without an error when there
 // is none and no sign-in was wanted.
@@ -489,9 +504,32 @@ func (b *Backend) unlockPremium(ctx context.Context, taskID, link string) (strin
 
 var errTooManySteps = errors.New("the site kept answering with another form and never with the download")
 
-// unlockFree returns the page that hands out the download link.
+// unlockFree returns the page that hands out the download link, on the stored
+// login for a site that is MembersOnly.
 func (b *Backend) unlockFree(ctx context.Context, taskID, link string, countdown func(time.Duration) error) (*Page, error) {
-	p, err := b.openFree(ctx, taskID, link)
+	if !b.site.MembersOnly {
+		return b.unlockFreeIn(ctx, nil, taskID, link, countdown)
+	}
+	for try := 0; ; try++ {
+		s, err := b.signedIn(ctx, taskID, true)
+		if err != nil {
+			b.learn(err, nil)
+			return nil, err
+		}
+		p, err := b.unlockFreeIn(ctx, s.asFree(), taskID, link, countdown)
+		if !errors.Is(err, errSignedOut) {
+			return p, err
+		}
+		b.dropSession(s)
+		if try > 0 {
+			return nil, ErrSignInFailed
+		}
+	}
+}
+
+// unlockFreeIn is unlockFree in s, nil for an anonymous visit.
+func (b *Backend) unlockFreeIn(ctx context.Context, s *Session, taskID, link string, countdown func(time.Duration) error) (*Page, error) {
+	p, err := b.openFree(ctx, s, taskID, link)
 	for step := 0; err == nil; step++ {
 		if p.Direct != "" {
 			return p, nil
@@ -507,7 +545,7 @@ func (b *Backend) unlockFree(ctx context.Context, taskID, link string, countdown
 			if solved && errors.As(err, &w) {
 				if w.Day {
 					var limit *limitError
-					if _, again := b.openFree(ctx, taskID, link); errors.As(again, &limit) {
+					if _, again := b.openFree(ctx, s, taskID, link); errors.As(again, &limit) {
 						return nil, limit
 					}
 				}

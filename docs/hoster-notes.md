@@ -9,7 +9,7 @@ These rules apply unless a row says otherwise:
 - **A debrid service** that carries the hoster goes before a free download. It is also the way to fetch what a row calls "debrid only".
 - **Link password** is a field under **Options** in the link collector.
 
-Under **Account needed?**, **No** means KnightLoader has no login for the hoster. **Optional** means it works with and without one. **Premium** means nothing downloads without one.
+Under **Account needed?**, **No** means KnightLoader has no login for the hoster. **Optional** means it works with and without one. **Yes** means nothing downloads without one, and a free account is enough. **Premium** means nothing downloads without a premium account.
 
 ## Hosters {#hosters}
 
@@ -111,6 +111,7 @@ These run the same script. Free downloads have a countdown and a captcha, and lo
 | <a id="sendnow"></a>Send.now | No | Daily limit, tried again every hour | Short links (`send.now/d/`) and folders are debrid only. |
 | ShareMods | Optional | No captcha | |
 | SilkFiles | Optional | Two minutes, files up to 15 MB | No size in the link collector. |
+| TeraBytez | Yes | Debrid only | Shows its files to signed-in users only. The link collector shows name and size once you have added your login. |
 | UbiqFile | Optional | Everything except videos | |
 | Up-4ever | Optional | Countdown and Turnstile | |
 | Upload42 | Optional | A minute | |
