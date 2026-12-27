@@ -14,7 +14,7 @@ import {
   type SignInTileText,
 } from '@glimstone/core';
 import type { TranslationKey } from '../i18n';
-import { PRESET_LABEL } from '../../pages/settings/access/tokenScopes';
+import { PRESET_LABEL, SCOPE_LABEL } from '../../pages/settings/access/tokenScopes';
 
 export type Translate = (key: TranslationKey, vars?: Record<string, string | number>) => string;
 
@@ -241,7 +241,11 @@ export function words(t: Translate, lang: string) {
         hint: tile('tokens.hint'),
         create: tile('tokens.create'),
         none: tile('tokens.none'),
-        scopes: Object.fromEntries(TOKEN_LEVELS.map((l) => [l, t(PRESET_LABEL[LEVEL_PRESET[l]])])),
+        scopes: {
+          ...Object.fromEntries(TOKEN_LEVELS.map((l) => [l, t(PRESET_LABEL[LEVEL_PRESET[l]])])),
+          // A token with rights of its own from before the four levels carries this one too.
+          control: t(SCOPE_LABEL.control),
+        },
         created: tile('tokens.created'),
         used: tile('tokens.used'),
         neverUsed: tile('tokens.neverUsed'),
