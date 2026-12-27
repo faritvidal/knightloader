@@ -158,6 +158,7 @@ const PRODUCT_NAMES: Record<string, string> = {
   smash: 'Smash',
   streamruby: 'StreamRuby',
   streamwish: 'StreamWish',
+  terabytez: 'TeraBytez',
   transferit: 'transfer.it',
   transfernow: 'TransferNow',
   ubiqfile: 'UbiqFile',

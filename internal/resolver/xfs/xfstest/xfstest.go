@@ -115,6 +115,7 @@ type Server struct {
 	started      map[string]bool
 	checkPath    string
 	checked      map[string]bool
+	membersOnly  bool
 	signIns      int
 	codes        int
 	posts        []url.Values
@@ -215,6 +216,14 @@ func (s *Server) CaptchaPost(path string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.checkPath = path
+}
+
+// MembersOnly sends every visitor without a session from the files to the
+// sign-in page, as TeraBytez does.
+func (s *Server) MembersOnly() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.membersOnly = true
 }
 
 // LoginCaptcha puts a Turnstile check on the sign-in form.
@@ -426,13 +435,17 @@ func (s *Server) file(w http.ResponseWriter, r *http.Request) {
 	if r.Method == http.MethodPost {
 		id = r.PostForm.Get("id")
 	}
+	user, a := s.user(r)
+	if s.membersOnly && user == "" {
+		http.Redirect(w, r, "/login?redirect="+url.QueryEscape(id), http.StatusFound)
+		return
+	}
 	f, found := s.files[id]
 	if !found {
 		s.renderStatus(w, max(s.GoneStatus, http.StatusOK), "gone.html", nil)
 		return
 	}
 	link := s.URL + "/d/" + id + "/" + url.PathEscape(f.Name)
-	user, a := s.user(r)
 	premium := user != "" && a.Premium
 	data := map[string]any{
 		"ID":       id,

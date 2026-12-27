@@ -81,6 +81,7 @@ const DRAWN_MARKS = {
   'filextras.com': { mark: 'filextras.svg', tile: '#003399' },
   'isra.cloud': { mark: 'isracloud.svg', tile: '#f29a32' },
   'rapidrar.com': { mark: 'rapidrar.svg', tile: '#ff6600' },
+  'terabytez.org': { mark: 'terabytez.svg', tile: '#9b30f2' },
   'ubiqfile.com': { mark: 'ubiqfile.svg', tile: '#0070bb' },
   'usersdrive.com': { mark: 'usersdrive.svg', tile: '#2196f3' },
   'ddownload.com': { mark: 'ddownload.svg', tile: '#153fa6', rest: 'ink', overCatalog: true },

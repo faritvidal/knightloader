@@ -41,7 +41,12 @@ func CheckHoster(t *testing.T, h Hoster) {
 		t.Cleanup(func() { xfs.InspectPause = pause })
 		srv := h.server(t)
 		live := srv.Add("k3m9x2p7q1ab", File{Name: "Fantastic Mr Fox (2009).mkv", Body: make([]byte, 700<<10)})
-		r := xfs.Resolver{Site: h.Site, Client: xfs.NewClient(h.Site, srv.URL, srv.Client())}
+		b, _, rec := h.backend(srv)
+		if h.Site.MembersOnly {
+			signUp(srv, rec)
+			b.CheckLogin(context.Background(), true)
+		}
+		r := xfs.Resolver{Site: h.Site, Client: b.Client(), Look: b.Look}
 
 		got := r.Inspect(context.Background(), []string{live, "https://" + h.Site.Host + "/g0n3g0n3g0n3"})
 		want := []resolver.LinkInfo{
@@ -59,6 +64,9 @@ func CheckHoster(t *testing.T, h Hoster) {
 		srv.Captcha(Recaptcha)
 		srv.Countdown(20)
 		b, eng, rec := h.backend(srv)
+		if h.Site.MembersOnly {
+			signUp(srv, rec)
+		}
 
 		b.Download("t1", link, nil, 1)
 		got := await(t, eng, rec)
@@ -115,7 +123,16 @@ func (h Hoster) server(t *testing.T) *Server {
 	if h.Site.CaptchaPost != "" {
 		srv.CaptchaPost(h.Site.CaptchaPost)
 	}
+	if h.Site.MembersOnly {
+		srv.MembersOnly()
+	}
 	return srv
+}
+
+// signUp stores the login of a new free account.
+func signUp(srv *Server, rec *recorder) {
+	srv.AddAccount("fox", Account{Password: "badger"})
+	rec.user, rec.pass = "fox", "badger"
 }
 
 type handoff struct {

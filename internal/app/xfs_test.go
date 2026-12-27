@@ -22,6 +22,7 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/resolver/debrid"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/katfile"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/sendnow"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/terabytez"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/xfs"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/xfs/xfstest"
 	"github.com/junkerderprovinz/knightloader/internal/settings"
@@ -42,7 +43,7 @@ func useXFS(a *App, site *xfs.Site, base string, hc *http.Client) *xfs.Backend {
 	}
 	a.xfsBackends[site.ID] = b
 	a.bmu.Unlock()
-	a.Registry.Register(xfs.Resolver{Site: site, Client: b.Client(), Premium: b.Premium})
+	a.Registry.Register(xfs.Resolver{Site: site, Client: b.Client(), Look: b.Look, Premium: b.Premium})
 	return b
 }
 
@@ -179,6 +180,29 @@ func TestADdownloadFileIsNamedInTheCollectorAndDownloadedForFree(t *testing.T) {
 	if err != nil || !bytes.Equal(got, body) {
 		t.Errorf("%s does not hold the file (%v)", file, err)
 	}
+}
+
+func TestATeraBytezLinkIsNamedInTheCollectorOnceItsFreeLoginIsAdded(t *testing.T) {
+	srv := xfstest.New(t, terabytez.Site.Host, nil)
+	srv.MembersOnly()
+	srv.AddAccount("fox", xfstest.Account{Password: "badger"})
+	link := srv.Add("bfh61dt8dc8o", xfstest.File{Name: "Fox and Badger.zip", Body: make([]byte, 700<<10)})
+	a := newCrawlApp(t, false)
+	useXFS(a, terabytez.Site, srv.URL, srv.Client())
+
+	created := a.AddLinks([]string{link}, "")
+	if len(created) != 1 || created[0].Resolver != terabytez.Site.ID {
+		t.Fatalf("staged %+v, want one row for the TeraBytez client", created)
+	}
+	if err := a.SetHosterLogin("terabytez.org", "fox", "badger"); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "the file page naming the link", func() bool {
+		a.mu.Lock()
+		defer a.mu.Unlock()
+		task := a.tasks[created[0].ID]
+		return task.Name == "Fox and Badger.zip" && task.Size == 700<<10 && task.Online == core.AvailOnline
+	})
 }
 
 func TestADdownloadTurnstileNobodyAnswersFailsAsOneOnlyThePhoneAppShows(t *testing.T) {
@@ -559,6 +583,7 @@ func TestEveryXFSHosterIsSignedInByKnightLoaderUnderEachOfItsDomains(t *testing.
 		"downloadwella.com":  "downloadwella",
 		"dupload.net":        "dupload",
 		"wetafiles.com":      "wetafiles",
+		"terabytez.org":      "terabytez",
 	} {
 		site := xfsSiteFor(host)
 		if site == nil || site.ID != id {

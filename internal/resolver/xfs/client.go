@@ -93,12 +93,15 @@ func NewClient(site *Site, base string, hc *http.Client) *Client {
 // Site is the hoster the client reads.
 func (c *Client) Site() *Site { return c.site }
 
-// Session is one visit with its cookies: anonymous for a free download and a
-// link check, signed in for a premium login.
+// Session is one visit with its cookies: signed in for a premium login and on
+// a site that is MembersOnly, anonymous for any other free download or link
+// check.
 type Session struct {
 	c   *Client
 	hc  *http.Client
 	jar *cookiejar.Jar
+	// free is set for a signed-in session that downloads as a free account.
+	free bool
 }
 
 // NewSession starts an anonymous visit.
@@ -145,6 +148,16 @@ func (s *Session) signedIn() bool {
 	}
 	return false
 }
+
+// asFree is the same visit, downloading as a free account.
+func (s *Session) asFree() *Session {
+	f := *s
+	f.free = true
+	return &f
+}
+
+// premium reports whether a download in the session is a premium one.
+func (s *Session) premium() bool { return s.signedIn() && !s.free }
 
 // reply is one answer: a page, or where the site sent the request on to.
 type reply struct {
@@ -337,7 +350,7 @@ func (c *Client) Open(ctx context.Context, s *Session, link string) (*Page, erro
 	pageURL := c.base.String() + strings.TrimPrefix(norm, "https://"+c.site.Host)
 	r, err := s.get(ctx, pageURL, "")
 	switch {
-	case errors.Is(err, errSignedOut) && !s.signedIn():
+	case errors.Is(err, errSignedOut) && !s.signedIn() && !c.site.MembersOnly:
 		return nil, ErrPremiumOnly
 	case err != nil:
 		return nil, err
@@ -365,18 +378,18 @@ func (c *Client) Open(ctx context.Context, s *Session, link string) (*Page, erro
 }
 
 // step makes a Page of a page read in s, with the form a download in s
-// sends: a premium one on a signed-in session. Its error is why the page
+// sends: a premium one on a premium login's session. Its error is why the page
 // holds the download back, and the page comes with it.
 func (c *Client) step(ctx context.Context, s *Session, pg page, body, pageURL string) (*Page, error) {
 	p := &Page{Name: pg.name, Size: pg.size, Countdown: pg.countdown, URL: pageURL, body: body, s: s, signedIn: pg.signedIn}
-	if err := pg.hold(s.signedIn()); err != nil {
+	if err := pg.hold(s.premium()); err != nil {
 		return p, err
 	}
 	if pg.link != "" {
 		p.Direct = pg.link
 		return p, nil
 	}
-	if p.form = pg.downloadForm(s.signedIn()); p.form == nil {
+	if p.form = pg.downloadForm(s.premium()); p.form == nil {
 		return p, nil
 	}
 	f := *p.form
@@ -454,15 +467,15 @@ func (s *Session) picture(ctx context.Context, c *Captcha) error {
 }
 
 // hold is why a page holds the download back, nil when nothing stands in the
-// way. Used-up traffic only counts for a signed-in session: an anonymous
-// visitor has no traffic of its own.
-func (p page) hold(signedIn bool) error {
+// way. Used-up traffic only counts for a premium session: a free download has
+// no traffic of its own.
+func (p page) hold(premium bool) error {
 	switch {
 	case p.gone:
 		return ErrGone
 	case p.premiumOnly:
 		return ErrPremiumOnly
-	case p.traffic && signedIn:
+	case p.traffic && premium:
 		return ErrTraffic
 	case p.wait > 0:
 		return &WaitError{Wait: p.wait, Day: p.day}
@@ -528,7 +541,7 @@ func (p *Page) Send(ctx context.Context, in Input) (*Page, error) {
 			f.Fields.Set(name, p.form.buttons.Get(name))
 		}
 	default:
-		press(&f, p.form.buttons, p.s.signedIn())
+		press(&f, p.form.buttons, p.s.premium())
 	}
 	if adjust := p.s.c.site.Adjust; adjust != nil {
 		adjust(&f, p.body)

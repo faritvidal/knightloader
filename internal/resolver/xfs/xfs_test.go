@@ -113,6 +113,10 @@ func (h *harness) last() core.Update {
 }
 
 func newBackend(srv *xfstest.Server) (*xfs.Backend, *fakeEngine, *harness) {
+	return newBackendFor(site, srv)
+}
+
+func newBackendFor(site *xfs.Site, srv *xfstest.Server) (*xfs.Backend, *fakeEngine, *harness) {
 	eng := &fakeEngine{got: make(chan handoff, 4)}
 	h := &harness{answer: xfstest.Token}
 	b := xfs.NewBackend(xfs.NewClient(site, srv.URL, srv.Client()), eng, h.add)

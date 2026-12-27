@@ -42,6 +42,10 @@ type Site struct {
 	// OwnLogin is set when KnightLoader signs in with the user's login itself.
 	// Without it the client downloads for free only.
 	OwnLogin bool
+	// MembersOnly is set for a site that shows its files to signed-in users
+	// only. Its links are checked and downloaded on the stored login, free or
+	// premium.
+	MembersOnly bool
 	// PremiumCaptcha is set when a premium download's form asks for a
 	// captcha too, so a captcha alone does not mark the free page.
 	PremiumCaptcha bool

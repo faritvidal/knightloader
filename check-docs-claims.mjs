@@ -487,6 +487,7 @@ const RESOLVER_NAMES = {
   filefox: 'FileFox',
   hotlink: 'Hotlink.cc',
   wetafiles: 'WetaFiles',
+  terabytez: 'TeraBytez',
   pixeldrain: 'Pixeldrain',
   googledrive: 'Google Drive',
   dropbox: 'Dropbox',
