@@ -253,6 +253,7 @@ func (a *App) setTaskName(id, name string) {
 	a.mu.Unlock()
 	a.publish(&c)
 	a.publishTasks(siblings)
+	a.packagizeLate(id)
 }
 
 // reguessPackageLocked replaces a package that is still the URL path's guess
@@ -405,6 +406,7 @@ func (a *App) RecheckTasks(ids []string) {
 			a.endActivity(ActivityLinkCheck, 1)
 			continue
 		}
+		named := false
 		a.mu.Lock()
 		if live := a.tasks[t.ID]; live != nil {
 			live.Resolver = res.Info().ID
@@ -412,10 +414,14 @@ func (a *App) RecheckTasks(ids []string) {
 			// matching guard in stage), which must not replace a real name the task
 			// already picked up.
 			if result.Name != "" && result.Name != t.URL && !namedTakeover(live) {
+				named = live.Name == live.URL
 				live.Name = result.Name
 			}
 		}
 		a.mu.Unlock()
+		if named {
+			a.packagizeLate(t.ID)
+		}
 		if res.Info().ID == "direct" {
 			// Our own HEAD: no account to spend, nothing to batch, and it brings
 			// back the size.

@@ -788,3 +788,31 @@ func TestABareCaptureGroupIsCheckedLikeTheOldOne(t *testing.T) {
 		t.Errorf("Dir = %q, want %q", got, "/serien/Staffel 01")
 	}
 }
+
+func TestLaterAnswersOnlyWhatTheNewRulesWin(t *testing.T) {
+	m, problems := Compile(Set{Rules: []Rule{
+		{
+			Name:       "films",
+			Conditions: []Condition{{Field: FieldFiletype, Op: OpEquals, Value: "mkv"}},
+			Action:     Action{PackageName: "Films", Comment: "a film", Category: "films"},
+		},
+		{
+			Name:       "everything",
+			Conditions: []Condition{{Field: FieldHoster, Op: OpEquals, Value: "host.example"}},
+			Action:     Action{PackageName: "All"},
+		},
+	}})
+	if len(problems) != 0 {
+		t.Fatal(problems)
+	}
+	got, before := m.Later(Candidate{URL: "https://host.example/f/1", Filename: "Fox.mkv"}, []string{"everything"})
+	if got.Package != "" || before.Package != "All" {
+		t.Errorf("package = %q after %q, want the later rule's to stand", got.Package, before.Package)
+	}
+	if got.Comment != "a film" || got.Category != "films" {
+		t.Errorf("comment %q, category %q, want both from the rule that fits only now", got.Comment, got.Category)
+	}
+	if len(got.Matched) != 1 || got.Matched[0] != "films" {
+		t.Errorf("matched = %v, want the new rule alone", got.Matched)
+	}
+}

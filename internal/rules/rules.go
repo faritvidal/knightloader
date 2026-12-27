@@ -46,6 +46,7 @@ import (
 	"net/url"
 	"path"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -426,82 +427,153 @@ func (m *Matcher) Empty() bool { return len(m.rules) == 0 }
 
 // Apply runs the Packagizer flavour. Every matching rule contributes in order
 // and a later rule wins per field, unless the set stops at the first match.
-//
-// Only the winning template per field is expanded, after the loop. Expanding
-// inside it would make <append> count values a later rule overwrites, so
-// two rules writing the same field would hand the first link "_2".
 func (m *Matcher) Apply(c Candidate) Effect {
 	c = c.filled()
-	var e Effect
-	// Each winning template keeps the capture groups of the rule that set it,
-	// since <match:...> reads that rule's own pattern.
-	var pkg, dir, name, comment, unpackDir tpl
+	var w winners
 	m.walk(c, func(r compiled, g groups) bool {
-		e.Matched = append(e.Matched, r.name)
-		a := r.act
-		if a.PackageName != "" {
-			pkg = tpl{a.PackageName, g}
-		}
-		if a.DownloadDir != "" {
-			dir = tpl{a.DownloadDir, g}
-		}
-		if a.ExtractDir != "" {
-			unpackDir = tpl{a.ExtractDir, g}
-		}
-		if a.Filename != "" {
-			name = tpl{a.Filename, g}
-		}
-		if a.Comment != "" {
-			comment = tpl{a.Comment, g}
-		}
-		// Headers and Category are not templates; see Action.
-		if a.Headers != "" {
-			e.Headers = a.Headers
-		}
-		if a.Category != "" {
-			e.Category = a.Category
-		}
-		// Values are copied so a caller writing through the Effect cannot
-		// change the compiled rule.
-		if a.Priority != nil {
-			v := *a.Priority
-			e.Priority = &v
-		}
-		if a.AutoExtract != nil {
-			v := *a.AutoExtract
-			e.AutoExtract = &v
-		}
-		if a.Chunks != nil {
-			v := *a.Chunks
-			e.Chunks = &v
-		}
-		if a.LinkEnabled != nil {
-			v := *a.LinkEnabled
-			e.LinkEnabled = &v
+		w.take(r, g)
+		return true
+	})
+	return m.effect(c, w)
+}
+
+// Later is Apply for a link that has been through the set before, with had
+// the rules that matched then, and whose name or size is known since. effect
+// carries only the fields a rule beyond had wins, and Matched only those
+// rules. before says which fields the rules in had set, with their templates
+// left as written, so the caller can tell a rule's value from one the user
+// chose.
+func (m *Matcher) Later(c Candidate, had []string) (effect, before Effect) {
+	if m.stopAfterMatch && len(had) > 0 {
+		return Effect{}, Effect{}
+	}
+	c = c.filled()
+	var w, old winners
+	m.walk(c, func(r compiled, g groups) bool {
+		if slices.Contains(had, r.name) {
+			old.take(r, g)
+			w.drop(r)
+		} else {
+			w.take(r, g)
 		}
 		return true
 	})
-	if pkg.text != "" {
-		e.Package = m.expand(pkg.text, string(FieldPackage), c, pkg.groups)
+	before = old.Effect
+	before.Package, before.Dir, before.ExtractDir = old.pkg.text, old.dir.text, old.unpackDir.text
+	before.Filename, before.Comment = old.name.text, old.comment.text
+	return m.effect(c, w), before
+}
+
+// winners is an Effect in the making. Each winning template keeps the capture
+// groups of the rule that set it, since <match:...> reads that rule's own
+// pattern.
+type winners struct {
+	Effect
+	pkg, dir, unpackDir, name, comment tpl
+}
+
+// take gives r every field it sets.
+func (w *winners) take(r compiled, g groups) {
+	w.Matched = append(w.Matched, r.name)
+	a := r.act
+	for _, f := range w.templates(a) {
+		if f.text != "" {
+			*f.won = tpl{f.text, g}
+		}
 	}
-	if dir.text != "" {
+	// Headers and Category are not templates; see Action.
+	if a.Headers != "" {
+		w.Headers = a.Headers
+	}
+	if a.Category != "" {
+		w.Category = a.Category
+	}
+	// Values are copied so a caller writing through the Effect cannot
+	// change the compiled rule.
+	if a.Priority != nil {
+		v := *a.Priority
+		w.Priority = &v
+	}
+	if a.AutoExtract != nil {
+		v := *a.AutoExtract
+		w.AutoExtract = &v
+	}
+	if a.Chunks != nil {
+		v := *a.Chunks
+		w.Chunks = &v
+	}
+	if a.LinkEnabled != nil {
+		v := *a.LinkEnabled
+		w.LinkEnabled = &v
+	}
+}
+
+// drop takes every field r sets away from the rules before it.
+func (w *winners) drop(r compiled) {
+	a := r.act
+	for _, f := range w.templates(a) {
+		if f.text != "" {
+			*f.won = tpl{}
+		}
+	}
+	if a.Headers != "" {
+		w.Headers = ""
+	}
+	if a.Category != "" {
+		w.Category = ""
+	}
+	if a.Priority != nil {
+		w.Priority = nil
+	}
+	if a.AutoExtract != nil {
+		w.AutoExtract = nil
+	}
+	if a.Chunks != nil {
+		w.Chunks = nil
+	}
+	if a.LinkEnabled != nil {
+		w.LinkEnabled = nil
+	}
+}
+
+type templateField struct {
+	text string
+	won  *tpl
+}
+
+func (w *winners) templates(a Action) []templateField {
+	return []templateField{
+		{a.PackageName, &w.pkg}, {a.DownloadDir, &w.dir}, {a.ExtractDir, &w.unpackDir},
+		{a.Filename, &w.name}, {a.Comment, &w.comment},
+	}
+}
+
+// effect expands the templates that won. Expanding them while the rules are
+// still being walked would make <append> count values a later rule overwrites,
+// so two rules writing the same field would hand the first link "_2".
+func (m *Matcher) effect(c Candidate, w winners) Effect {
+	e := w.Effect
+	if w.pkg.text != "" {
+		e.Package = m.expand(w.pkg.text, string(FieldPackage), c, w.pkg.groups)
+	}
+	if w.dir.text != "" {
 		// Whether the folder is absolute or writable is left to the caller:
 		// filepath.IsAbs answers differently on Windows and Linux, and a rule
 		// written on one would be rejected on the other.
-		e.Dir = m.expand(dir.text, "dir", c, dir.groups)
+		e.Dir = m.expand(w.dir.text, "dir", c, w.dir.groups)
 	}
-	if unpackDir.text != "" {
+	if w.unpackDir.text != "" {
 		// Keyed apart from the download folder, so <append> counts the two
 		// independently.
-		e.ExtractDir = m.expand(unpackDir.text, "extractdir", c, unpackDir.groups)
+		e.ExtractDir = m.expand(w.unpackDir.text, "extractdir", c, w.unpackDir.groups)
 	}
-	if name.text != "" {
+	if w.name.text != "" {
 		// Cut to one segment after expanding, so "../../x" cannot move the
 		// download out of its folder and the append counter is not disturbed.
-		e.Filename = FileSegment(m.expand(name.text, string(FieldFilename), c, name.groups))
+		e.Filename = FileSegment(m.expand(w.name.text, string(FieldFilename), c, w.name.groups))
 	}
-	if comment.text != "" {
-		e.Comment = m.expand(comment.text, "comment", c, comment.groups)
+	if w.comment.text != "" {
+		e.Comment = m.expand(w.comment.text, "comment", c, w.comment.groups)
 	}
 	return e
 }

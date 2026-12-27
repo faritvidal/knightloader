@@ -23,7 +23,7 @@ Both are under **Settings > Rules & categories** and work on links as they are a
 | Several rules fit | All of them apply. If two set the same thing, the lower one wins. |
 | **Stop at the first matching rule** | Only the first rule that fits applies. |
 | Upper and lower case | Ignored, except by **matches pattern**. Put `(?i)` in front of a pattern to ignore it there too. |
-| Size not known yet | A condition on **File size** does not fit. |
+| Name or size not known yet | Some hosters tell them only later. The Packagizer then goes over the link again, and what you changed yourself stays. |
 | **File type** with **matches pattern** | Offers ready lists such as **Video**, **Archives** or **Subtitles**. |
 
 ### Use variables {#variables}
@@ -53,7 +53,7 @@ To let something through that a later rule would refuse, put a rule with **Accep
 ## Test a rule {#test}
 
 1. Scroll to **Try it on a link**.
-2. Enter a link and a file name. Add the size, package or source page if your rule looks at them.
+2. Enter a link and a file name. Without a name, the one at the end of the link counts. Add the size, package or source page if your rule looks at them.
 3. Read the result: the rules that fit, and the package, folder and file name the link would get. For the filter it says **Taken** or **Rejected**.
 
 Nothing is downloaded or saved. **Add a sample** tries several links at once.

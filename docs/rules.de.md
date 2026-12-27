@@ -23,7 +23,7 @@ Beide findest du unter **Einstellungen > Regeln & Kategorien**. Sie greifen, sob
 | Mehrere Regeln passen | Alle gelten. Setzen zwei dasselbe, gewinnt die untere. |
 | **Bei der ersten passenden Regel aufhören** | Nur die erste passende Regel gilt. |
 | Groß- und Kleinschreibung | Spielt keine Rolle, außer bei **passt auf Muster**. Setz `(?i)` vor ein Muster, damit sie auch dort egal ist. |
-| Größe noch unbekannt | Eine Bedingung für die **Dateigröße** passt dann nicht. |
+| Name oder Größe noch unbekannt | Manche Hoster nennen sie erst später. Der Packagizer geht den Link dann noch einmal durch, und was du selbst geändert hast, bleibt. |
 | **Dateityp** mit **passt auf Muster** | Bietet fertige Listen wie **Video**, **Archive** oder **Untertitel** an. |
 
 ### Variablen verwenden {#variables}
@@ -53,7 +53,7 @@ Soll etwas durchkommen, das eine spätere Regel ablehnen würde, setz eine Regel
 ## Eine Regel testen {#test}
 
 1. Scroll zu **An einem Link ausprobieren**.
-2. Gib einen Link und einen Dateinamen ein. Prüft deine Regel auch Größe, Paket oder Quellseite, trag sie mit ein.
+2. Gib einen Link und einen Dateinamen ein. Ohne Namen zählt der am Ende des Links. Prüft deine Regel auch Größe, Paket oder Quellseite, trag sie mit ein.
 3. Lies das Ergebnis: welche Regeln passen und welches Paket, welchen Ordner und welchen Dateinamen der Link bekäme. Beim Filter steht dort **Genommen** oder **Abgelehnt**.
 
 Dabei wird nichts heruntergeladen oder gespeichert. Mit **Beispiel hinzufügen** probierst du mehrere Links auf einmal.

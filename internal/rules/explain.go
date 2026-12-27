@@ -8,7 +8,11 @@ package rules
 // the live Matcher, previewing three links would hand the next real download
 // "_4".
 
-import "strings"
+import (
+	"net/url"
+	"path"
+	"strings"
+)
 
 // Report is what a whole dry run answers with.
 type Report struct {
@@ -90,6 +94,9 @@ func Preview(s Set, cands []Candidate) Report {
 	}
 
 	for _, c := range cands {
+		if c.Filename == "" {
+			c.Filename = nameInLink(c.URL)
+		}
 		c = c.filled()
 		l := LinkReport{URL: c.URL, Filename: c.Filename, Matched: []int{}}
 		m.walk(c, func(r compiled, _ groups) bool {
@@ -110,6 +117,25 @@ func Preview(s Set, cands []Candidate) Report {
 		rep.Links = append(rep.Links, l)
 	}
 	return rep
+}
+
+// nameInLink is the file name a link ends in, "" when its last segment has no
+// extension. A hoster's ".html" behind the name is left off.
+func nameInLink(raw string) string {
+	u, err := url.Parse(strings.TrimSpace(raw))
+	if err != nil || u.Host == "" {
+		return ""
+	}
+	name := path.Base(u.Path)
+	if len(path.Ext(name)) < 2 {
+		return ""
+	}
+	for _, page := range []string{".html", ".htm"} {
+		if file, ok := strings.CutSuffix(name, page); ok && path.Ext(file) != "" {
+			return file
+		}
+	}
+	return name
 }
 
 // problemsAt is one rule's problems, by its position in the set.

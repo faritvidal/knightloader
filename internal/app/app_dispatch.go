@@ -1526,6 +1526,7 @@ func (a *App) onUpdate(id string, u core.Update) {
 	// The name comes from the download server or the backend's service, and
 	// the task's file is found by joining it to a folder.
 	nameLearned := false
+	unnamed, unsized := t.Name == t.URL, t.Size == 0
 	if name := collide.BaseName(u.Name); name != "" {
 		nameLearned = name != t.Name
 		t.Name = name
@@ -1973,6 +1974,9 @@ func (a *App) onUpdate(id string, u core.Update) {
 	}
 	if extractCopy != nil {
 		a.publish(extractCopy)
+	}
+	if unnamed && nameLearned || unsized && sizeLearned {
+		a.packagizeLate(id)
 	}
 	if u.Status == core.StatusDone {
 		a.offerCrossSeed(&c.Task)
