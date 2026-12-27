@@ -157,7 +157,8 @@ for no storage permission. The file comes through `GET /api/tasks/{id}/range`
 in pieces of 4 MiB, as a stream on the instance's own network where it can
 and through the relay otherwise, and each piece is written as it arrives, so a
 large file never sits in memory (`src/api/saveCopy.ts`). A copy that is
-stopped or fails removes what it wrote.
+stopped removes what it wrote. One that fails, or whose app is closed, keeps it,
+and saving the same download again goes on from there.
 
 A single video link, typed or shared, is first shown to the instance with
 `GET /api/ytdlp/link`, and the app offers what the web's pickers offer a
@@ -207,6 +208,13 @@ instance names its address there in its hello, which the app asks for over the
 relay, and the call is tagged with the peer-auth key the app keeps from the
 phrase. It goes over a socket of its own, because `fetch` is held to the
 no-cleartext rule below, and what travels is sealed and signed as on the relay.
+An instance without an address there, such as the desktop app, connects to the
+phone instead (`src/play/dialBack.ts`). The app opens a random port on its Wi-Fi
+address, tells the instance address and token with `POST /api/connect/dial` over
+the relay, and takes only connections that start with that token. Each carries
+one call, and the instance makes the next one by itself. The port closes a
+minute after the last piece.
+
 A piece is taken only whole: every piece of the stream has to open, and the length
 and SHA-256 the instance signs at its end have to match. A connection paired
 before the app kept the peer-auth key, a peer behind the instance, and a
@@ -224,7 +232,7 @@ can:
 
 - **Picture and click captchas** are answered on the phone. Type what the
   picture says, or tap the points it asks for; the taps go out in the picture's
-  own pixels, in the shape JD takes (`clickAnswer` in `src/api/captcha.ts`).
+  own pixels (`clickAnswer` in `src/api/captcha.ts`).
 - **reCAPTCHA, hCaptcha and Cloudflare Turnstile** open the instance's own
   widget page (`internal/api/routes_captcha_widget.go`) in a WebView, on
   either kind of connection. The app asks for it on the phone's route,

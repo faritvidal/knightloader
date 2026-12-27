@@ -58,7 +58,7 @@ This search does not get through Docker's default bridge network. Such a contain
 
 You can also paste the words and tap **Connect**. If your group runs its own relay, scan the code or use **Copy** on the instance, because both bring the relay's address along.
 
-A phone always comes through a relay, except to play a file at home. Its [captcha answers](captchas.md) and [shared links](browser-tools.md#share) work from anywhere.
+At home, a file you play or save comes straight from the instance, and the instance needs no open port for it. Everything else on the phone goes through a relay, so [captcha answers](captchas.md) and [shared links](browser-tools.md#share) work from anywhere.
 
 ## The browser extension {#extension}
 

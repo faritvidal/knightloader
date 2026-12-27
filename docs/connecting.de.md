@@ -58,7 +58,7 @@ Durch das normale Bridge-Netzwerk von Docker kommt diese Suche nicht. So ein Con
 
 Du kannst die Wörter auch einfügen und auf **Verbinden** tippen. Hat deine Gruppe ein eigenes Relay, scann den Code oder nimm **Kopieren** auf der Instanz, denn beides bringt die Adresse des Relays mit.
 
-Das Handy geht immer über ein Relay, außer wenn du zu Hause eine Datei abspielst. Seine [Captcha-Antworten](captchas.md) und [geteilten Links](browser-tools.md#share) kommen von überall an.
+Zu Hause kommt eine Datei, die du abspielst oder speicherst, direkt von der Instanz, die dafür keinen offenen Port braucht. Alles andere geht am Handy über ein Relay. So kommen [Captcha-Antworten](captchas.md) und [geteilte Links](browser-tools.md#share) von überall an.
 
 ## Die Browser-Erweiterung {#extension}
 

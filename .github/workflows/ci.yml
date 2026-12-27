@@ -956,6 +956,9 @@ jobs:
       - name: A stream on the local network
         run: node check-direct-stream.mjs
 
+      - name: A connection the instance makes to the phone
+        run: node check-dial-back.mjs
+
       - name: Free QR scanner
         run: node check-free-scanner.mjs
 

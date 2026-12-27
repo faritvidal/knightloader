@@ -4,7 +4,7 @@ import { fetchPlayable, fetchRange } from './client';
 import { mediaKind } from './media';
 import { preferDirect } from './saveCopy';
 import type { ServerConnection, Task } from './types';
-import { StreamBusy, directReader, type RangeReader } from '../play/direct';
+import { StreamBusy, directReaders, type RangeReader } from '../play/direct';
 import { openLoopback } from '../play/loopback';
 import { keepAwake } from '../play/serving';
 
@@ -46,9 +46,11 @@ export async function fileReader(
   again = false,
 ): Promise<RangeReader> {
   const relayed: RangeReader = (from, length) => fetchRange(conn, id, file, from, length, base);
-  const direct = await directReader(conn, id, file, base).catch(() => null);
-  if (!direct) return relayed;
-  return preferDirect({ direct, relayed, busy: (e) => e instanceof StreamBusy, once: !again });
+  const direct = await directReaders(conn, id, file, base).catch(() => []);
+  return direct.reduceRight(
+    (rest, way) => preferDirect({ direct: way, relayed: rest, busy: (e) => e instanceof StreamBusy, once: !again }),
+    relayed,
+  );
 }
 
 /**
