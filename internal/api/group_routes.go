@@ -41,6 +41,10 @@ var groupRoutes = map[string]bool{
 	"POST /api/connect/members/{id}/window/{key}":   true,
 	"DELETE /api/connect/members/{id}/window/{key}": true,
 
+	// Where a phone waits for this instance on the local network. The handler
+	// answers a phone alone.
+	"POST /api/connect/dial": true,
+
 	// The phones and browsers of the group, which the phone app and the
 	// extension list beside the instances.
 	"GET /api/group/apps": true,

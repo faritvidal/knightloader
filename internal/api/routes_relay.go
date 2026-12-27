@@ -129,24 +129,13 @@ func registerRelay(reg *Registry, a *app.App) {
 	// A member on the same network calls here instead of over the relay. The
 	// route is open like the relay socket: the call is signed and sealed with
 	// keys only members hold, and answers 404 outside a group.
+	calls := directCalls(a)
 	reg.AddOpen(http.MethodPost, group.DirectPath,
 		"a call from another member of this instance's phrase group on the same network - authorised by the group's keys, never by a session",
-		func(w http.ResponseWriter, r *http.Request) {
-			if f := fortressOf(a); f != nil {
-				f.direct.ServeHTTP(w, r)
-				return
-			}
-			if m := movedOf(a); m != nil {
-				m.direct.ServeHTTP(w, r)
-				return
-			}
-			g := a.Federation.Group()
-			if g == nil {
-				http.NotFound(w, r)
-				return
-			}
-			g.DirectHandler().ServeHTTP(w, r)
-		})
+		calls.ServeHTTP)
+	reg.Add(http.MethodPost, "/api/connect/dial",
+		"have this instance connect to a phone of its group at address, a port the phone opened on the local network, and answer the phone's direct calls there; for a phone that cannot call the instance at an address of its own",
+		newDialBacks(a, calls).ServeHTTP)
 
 	reg.Add(http.MethodGet, "/api/relay/config",
 		"the relay this instance's group dials, and whether it is connected",
@@ -439,6 +428,26 @@ func regroup(a *app.App, change func() error) error {
 		return g, err
 	})
 	return err
+}
+
+// directCalls answers the direct calls of the group a is in as each arrives.
+func directCalls(a *app.App) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if f := fortressOf(a); f != nil {
+			f.direct.ServeHTTP(w, r)
+			return
+		}
+		if m := movedOf(a); m != nil {
+			m.direct.ServeHTTP(w, r)
+			return
+		}
+		g := a.Federation.Group()
+		if g == nil {
+			http.NotFound(w, r)
+			return
+		}
+		g.DirectHandler().ServeHTTP(w, r)
+	})
 }
 
 // openPhraseGroup opens the group the stored phrase makes, nil outside one,
