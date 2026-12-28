@@ -21,6 +21,7 @@ import (
 
 	"github.com/junkerderprovinz/knightloader/internal/accounts"
 	"github.com/junkerderprovinz/knightloader/internal/appkey"
+	"github.com/junkerderprovinz/knightloader/internal/sealed"
 	"github.com/junkerderprovinz/knightloader/internal/vpn"
 	"github.com/junkerderprovinz/knightloader/internal/vpn/nordvpn"
 	"github.com/junkerderprovinz/knightloader/internal/vpn/pia"
@@ -486,6 +487,69 @@ func TestAnUnreadableStateFileHoldsTheTrafficBack(t *testing.T) {
 			t.Errorf("%s: the provider in use is %q, want the one with a stored login", name, a)
 		}
 		second.m.Close()
+	}
+}
+
+func TestASwitchToALoginThatFailsLeavesTheTunnelBefore(t *testing.T) {
+	srv := vpntest.Start(t)
+	h := newHarness(t, &memStore{}, "")
+	h.m.Connect("custom", map[string]string{"config": srv.Config()})
+	h.waitFor(t, "custom", "connected")
+	h.m.Connect("custom", map[string]string{"config": "not a config"})
+	h.waitFor(t, "custom", "failed")
+	ctx, cancel := context.WithTimeout(context.Background(), 300*time.Millisecond)
+	defer cancel()
+	if _, err := h.m.DialContext(ctx, "tcp", vpntest.ServerAddr.String()); !errors.Is(err, context.DeadlineExceeded) {
+		t.Errorf("dial = %v, want it held until the new login works", err)
+	}
+}
+
+func TestAWriteOfTheProviderInUseThatFailedIsTriedAgain(t *testing.T) {
+	was := saveRetry
+	saveRetry = 50 * time.Millisecond
+	t.Cleanup(func() { saveRetry = was })
+	path := filepath.Join(t.TempDir(), "vpn.json")
+	h := newHarness(t, &memStore{}, path)
+	// A folder in the file's place stands for a disk that takes no write.
+	if err := os.MkdirAll(filepath.Join(path, "full"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	h.m.SetRoutes(Routes{Usenet: true})
+	if err := os.RemoveAll(path); err != nil {
+		t.Fatal(err)
+	}
+	for deadline := time.Now().Add(5 * time.Second); ; time.Sleep(20 * time.Millisecond) {
+		if again := newHarness(t, &memStore{}, path); again.m.State().Routes == (Routes{Usenet: true}) {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("the switches were never written")
+		}
+	}
+}
+
+func TestRoutesSwitchedDuringAConnectKeepTheProvider(t *testing.T) {
+	srv := vpntest.Start(t)
+	path := filepath.Join(t.TempDir(), "vpn.json")
+	h := newHarness(t, &memStore{}, path)
+	config := srv.Config()
+	for range 20 {
+		h.m.Disconnect()
+		var both sync.WaitGroup
+		both.Go(func() { h.m.SetRoutes(Routes{Torrents: true, Debrid: true}) })
+		both.Go(func() { h.m.Connect("custom", map[string]string{"config": config}) })
+		both.Wait()
+		var k kept
+		b, err := sealed.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := json.Unmarshal(b, &k); err != nil {
+			t.Fatal(err)
+		}
+		if k.Active != "custom" || k.Routes == nil || !k.Routes.Debrid {
+			t.Fatalf("the next start would read %s", b)
+		}
 	}
 }
 
