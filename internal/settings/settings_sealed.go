@@ -8,6 +8,7 @@ import (
 	"maps"
 	"path/filepath"
 	"slices"
+	"strings"
 
 	kitnotify "github.com/junkerderprovinz/parleyport/kit/notify"
 
@@ -110,8 +111,9 @@ func (s *Store) encode(n Settings) ([]byte, error) {
 // event targets' addresses and bodies (a Discord or Telegram token sits in the
 // path), the feeds' addresses (an indexer's API key), the cross-seed keys,
 // announce addresses and indexers, and the reconnect
-// requests and script. Scrubbed reads the same list, so a secret added here
-// is sealed at rest and kept out of the diagnostics bundle at once.
+// requests, script and command line. An address from mapAddresses counts while
+// it carries a credential. Scrubbed reads the same list, so a secret added
+// here is sealed at rest and kept out of the diagnostics bundle at once.
 func (s Settings) mapSecrets(f func(string) (string, error)) (Settings, error) {
 	var firstErr error
 	apply := func(v *string) {
@@ -127,6 +129,15 @@ func (s Settings) mapSecrets(f func(string) (string, error)) (Settings, error) {
 
 	apply(&s.Reconnect.Password)
 	apply(&s.Reconnect.Script)
+	apply(&s.Reconnect.Command)
+	s.Reconnect.Args = slices.Clone(s.Reconnect.Args)
+	for i := range s.Reconnect.Args {
+		apply(&s.Reconnect.Args[i])
+	}
+	s.Reconnect.InterpreterArgs = slices.Clone(s.Reconnect.InterpreterArgs)
+	for i := range s.Reconnect.InterpreterArgs {
+		apply(&s.Reconnect.InterpreterArgs[i])
+	}
 	s.Reconnect.Requests = slices.Clone(s.Reconnect.Requests)
 	for i := range s.Reconnect.Requests {
 		q := &s.Reconnect.Requests[i]
@@ -183,7 +194,41 @@ func (s Settings) mapSecrets(f func(string) (string, error)) (Settings, error) {
 			apply(&c.Args[j])
 		}
 	}
+
+	s = s.mapAddresses(func(v string) string {
+		if appkey.IsSealed(v) || core.RedactURL(v) != v {
+			apply(&v)
+		}
+		return v
+	})
 	return s, firstErr
+}
+
+// mapAddresses returns a copy of s with f applied to the addresses of servers
+// that have a field of their own for a sign-in or need none, but work with a
+// password or a key in the address as well.
+func (s Settings) mapAddresses(f func(string) string) Settings {
+	s.Reconnect.CheckURL = f(s.Reconnect.CheckURL)
+	s.Torrent.QBittorrent.URL = f(s.Torrent.QBittorrent.URL)
+	s.Torrent.TrackerListURL = f(s.Torrent.TrackerListURL)
+	s.Torrent.ExtraTrackers = slices.Clone(s.Torrent.ExtraTrackers)
+	for i, v := range s.Torrent.ExtraTrackers {
+		s.Torrent.ExtraTrackers[i] = f(v)
+	}
+	s.MediaHooks = slices.Clone(s.MediaHooks)
+	for i := range s.MediaHooks {
+		s.MediaHooks[i].URL = f(s.MediaHooks[i].URL)
+	}
+	s.PlaybackServers = slices.Clone(s.PlaybackServers)
+	for i := range s.PlaybackServers {
+		s.PlaybackServers[i].URL = f(s.PlaybackServers[i].URL)
+	}
+	s.UsenetIndexers = slices.Clone(s.UsenetIndexers)
+	for i := range s.UsenetIndexers {
+		s.UsenetIndexers[i].URL = f(s.UsenetIndexers[i].URL)
+	}
+	s.RelayURL = f(s.RelayURL)
+	return s
 }
 
 // channelSecrets applies f to every value of c that is or may hold a secret.
@@ -259,18 +304,26 @@ func mapValues(m map[string]string, f func(*string)) map[string]string {
 }
 
 // Scrubbed is s for a document that leaves the owner's hands, such as the
-// diagnostics bundle: every value mapSecrets reaches is replaced by
-// reconnect.RedactedPassword, and an address keeps only its scheme and host,
-// which says what is configured without the token in its path or query.
+// diagnostics bundle: every value mapSecrets and mapAddresses reach is
+// replaced by reconnect.RedactedPassword, and an address keeps only its scheme
+// and host, which says what is configured without the token in its path or
+// query.
 func (s Settings) Scrubbed() Settings {
-	out, _ := s.mapSecrets(func(v string) (string, error) {
-		if v == "" {
-			return v, nil
-		}
-		if host := core.HostOf(v); host != "" {
-			return host, nil
-		}
-		return reconnect.RedactedPassword, nil
-	})
+	out, _ := s.mapAddresses(scrub).mapSecrets(func(v string) (string, error) { return scrub(v), nil })
 	return out
+}
+
+// scrub is one value of Scrubbed. Apprise's schemes, such as pover:// and
+// pbul://, put the access token where a web address has its host, so only the
+// schemes known to name a server there keep it.
+func scrub(v string) string {
+	if v == "" {
+		return v
+	}
+	host := core.HostOf(v)
+	switch scheme, _, _ := strings.Cut(host, "://"); strings.ToLower(scheme) {
+	case "http", "https", "udp", "ws", "wss":
+		return host
+	}
+	return reconnect.RedactedPassword
 }
