@@ -12,13 +12,13 @@ import { useT, type TranslationKey } from '../lib/i18n';
 import { timeAgo } from '../lib/versionCards';
 import { ConnectionRow } from './ConnectionRow';
 
-const KIND_WORD: Record<string, TranslationKey> = {
-  mobile: 'instances.kind.mobile',
-  extension: 'instances.kind.extension',
-  container: 'instances.kind.container',
-  server: 'instances.kind.server',
-  desktop: 'instances.kind.desktop',
-};
+const KIND_WORD = new Map<string, TranslationKey>([
+  ['mobile', 'instances.kind.mobile'],
+  ['extension', 'instances.kind.extension'],
+  ['container', 'instances.kind.container'],
+  ['server', 'instances.kind.server'],
+  ['desktop', 'instances.kind.desktop'],
+]);
 
 // The rows carry only buttons of their own, never the stock test, edit and remove.
 const NO_STOCK = { test: '', edit: '', remove: '' };
@@ -58,6 +58,7 @@ export function InstanceRow({
 }) {
   const { t, lang } = useT();
   const kind = instanceKindOf(deployment);
+  const kindKey = KIND_WORD.get(deployment);
   return (
     <ConnectionRow
       name={name}
@@ -66,9 +67,9 @@ export function InstanceRow({
       buttons={buttons}
       text={NO_STOCK}
     >
-      {(KIND_WORD[deployment] || state) && (
+      {(kindKey || state) && (
         <div className="glim-connection-badges">
-          {KIND_WORD[deployment] && <Badge>{t(KIND_WORD[deployment])}</Badge>}
+          {kindKey && <Badge>{t(kindKey)}</Badge>}
           {state}
         </div>
       )}

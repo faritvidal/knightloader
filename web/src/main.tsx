@@ -33,6 +33,9 @@ setGlyphResolver(glyphFor);
 
 takeOlderStyles();
 
+// Where the VPN stand-in for development keeps the logins it is given.
+if (!import.meta.env.DEV) localStorage.removeItem('kl-vpn-mock');
+
 // Before anything fetches or routes.
 sendApiCallsUnderBase();
 askBeforeStaleChanges();

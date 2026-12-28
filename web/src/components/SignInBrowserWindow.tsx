@@ -80,7 +80,9 @@ export function SignInBrowserWindow({
   const { toast } = useToast();
   const [phase, setPhase] = useState<'starting' | 'live' | 'failed' | 'closed'>('starting');
   const [error, setError] = useState('');
-  const [host, setHost] = useState('');
+  // Null until the browser said which page is in front, '' for one without an
+  // address of its own, such as a blank popup.
+  const [host, setHost] = useState<string | null>(null);
   const [canGoBack, setCanGoBack] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(null);
   // Apart from the notice, which a blocked page can replace for a while.
@@ -396,7 +398,7 @@ export function SignInBrowserWindow({
               dir="ltr"
             >
               <IconBrowser width={14} height={14} className="shrink-0" />
-              <span className="truncate">{host || site.host}</span>
+              <span className="truncate">{host === '' ? 'about:blank' : (host ?? site.host)}</span>
             </span>
           </div>
           {ownBrowser && (

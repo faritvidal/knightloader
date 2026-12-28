@@ -156,6 +156,11 @@ export function PhraseRow({ view, group, onRefresh }: { view: FortressState; gro
   );
 }
 
+/** pairedIds are the devices the group's card lists. */
+function pairedIds(group: ConnectInfo): Set<string> {
+  return new Set([group.members, group.away, group.apps, group.behind, group.pending].flatMap((list) => (list ?? []).map((m) => m.id)));
+}
+
 export function FortressSection({
   view,
   onView,
@@ -182,7 +187,7 @@ export function FortressSection({
     setOthers(on);
   };
 
-  const apps = fortressApps(view.members, (unix) => fmtDate(new Date(unix * 1000).toISOString()));
+  const apps = fortressApps(view.members, group && pairedIds(group), (unix) => fmtDate(new Date(unix * 1000).toISOString()));
 
   const onJoin = async (words: string[]): Promise<FortressAnswer> => {
     try {

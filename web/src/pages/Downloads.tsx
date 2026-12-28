@@ -311,7 +311,8 @@ export function Downloads() {
   // Reveal and open natively only on this instance's own filesystem.
   const fileMenu = useFileMenu({ chosen, base, local: instance === '' });
   // Saved scripts become manual commands on this menu (ScriptActions.tsx).
-  const scriptGroups = useScriptMenu({ chosen, base });
+  // They run on this instance and act on its own tasks.
+  const scriptGroups = useScriptMenu({ chosen: instance === '' ? chosen : [], base });
 
   // Each card selects on its own: a click in one keeps only that card's rows,
   // so the menu and the verbs never act on rows of two cards at once unless

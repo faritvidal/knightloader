@@ -30,11 +30,13 @@ const PRINT_LENGTH = 8;
 /** Every server instance opens: through the fortress where it offers its
  *  pages, else as its status window. A phone has nothing to open, and
  *  neither has a member that never said its app, which gets a card of its
- *  own under its device's name. */
-export function fortressApps(members: FortressMember[], ago: (unix: number) => string): FortressApp[] {
+ *  own under its device's name. The instances of the pairing, null until they
+ *  are known, stand on the group's card. A member that calls itself
+ *  KnightLoader and is none of them is listed here. */
+export function fortressApps(members: FortressMember[], paired: ReadonlySet<string> | null, ago: (unix: number) => string): FortressApp[] {
   const apps = new Map<string, FortressApp>();
   for (const m of members) {
-    if (m.app === SELF.id) continue;
+    if (m.app === SELF.id && (!paired || paired.has(m.id))) continue;
     const key = m.app || m.id;
     const app = apps.get(key) ?? { id: key, name: m.app ? m.name || m.app : m.device || m.id.slice(-PRINT_LENGTH), instances: [] };
     // Unix seconds, left out until the member was seen once.
@@ -79,7 +81,7 @@ export function fortressPermissions(
   return permissions.map((p) => {
     const words = ACTION_TITLES[p.action];
     return {
-      id: `${p.from} ${p.to} ${p.action}`,
+      id: JSON.stringify([p.from, p.to, p.action]),
       from: p.from,
       to: [p.to],
       on: p.on,
@@ -91,7 +93,7 @@ export function fortressPermissions(
 
 /** The switch an id of fortressPermissions names. */
 export function permissionOf(id: string, on: boolean): FortressPermissionState {
-  const [from, to, action] = id.split(' ');
+  const [from, to, action] = JSON.parse(id) as [string, string, string];
   return { from, to, action, on };
 }
 

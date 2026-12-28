@@ -50,6 +50,12 @@ it('says under the name what another instance is and runs on, and then its relea
   expect(host.querySelector('.glim-instance-facts')?.textContent).toBe('v3.1.6');
 });
 
+it('shows no kind for a word it does not know, even one every object answers to', async () => {
+  vi.stubGlobal('fetch', async (url: string) => Response.json(url.endsWith('/system/about') ? { kind: 'constructor', system: 'Unraid', version: 'v3.1.6' } : []));
+  await show(<InstanceCard entry="attic" name="Attic" base="/api/instances/attic" deployment="constructor" />);
+  expect(host.querySelector('.glim-eyebrow')?.textContent).toBe('Unraid');
+});
+
 it('draws the logo in the ink of its tile', async () => {
   await show(<InstanceCard entry="attic" name="Attic" base="/api/instances/attic" />);
   expect(host.querySelector('.glim-instance-mark svg')?.getAttribute('fill')).toBe('currentColor');

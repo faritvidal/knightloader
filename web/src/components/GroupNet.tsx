@@ -95,20 +95,21 @@ function NodeLabel({ at: [x, y, w, h, align], name, sub }: { at: Label; name: st
 }
 
 // What kind a node is, drawn from the kit on the disc at the shield's foot.
-const KIND_THING: Record<string, KitName> = {
-  mobile: 'phone',
-  desktop: 'computer',
-  container: 'container',
-  server: 'server',
-  extension: 'puzzle',
-};
+// A map, since another instance names its own kind.
+const KIND_THING = new Map<string, KitName>([
+  ['mobile', 'phone'],
+  ['desktop', 'computer'],
+  ['container', 'container'],
+  ['server', 'server'],
+  ['extension', 'puzzle'],
+]);
 
 /**
  * Shape is the KnightLoader shield every node wears, since every one of them
  * is KnightLoader, standing free, with what kind it is on a disc at its foot.
  */
 function Shape({ deployment, x, y, size = 50 }: { deployment?: string; x: number; y: number; size?: number }) {
-  const thing = deployment ? KIND_THING[deployment] : undefined;
+  const thing = KIND_THING.get(deployment ?? '');
   // The shield keeps its own proportions inside the square, so its right
   // edge stands at about 0.3 of the size from the middle.
   const bx = x + size * 0.3;

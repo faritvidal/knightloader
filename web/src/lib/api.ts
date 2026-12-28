@@ -285,7 +285,7 @@ export interface TorrentFileView extends TorrentFile {
 /** fetchTorrentFiles lists a torrent task's files, empty for a magnet whose
  *  swarm has not sent the list yet. */
 export async function fetchTorrentFiles(id: string, base = '/api'): Promise<TorrentFileView[]> {
-  return (await json<TorrentFileView[] | null>(await fetch(`${base}/tasks/${id}/torrent-files`))) ?? [];
+  return (await json<TorrentFileView[] | null>(await fetch(`${base}/tasks/${encodeURIComponent(id)}/torrent-files`))) ?? [];
 }
 
 /**
@@ -295,7 +295,7 @@ export async function fetchTorrentFiles(id: string, base = '/api'): Promise<Torr
  */
 export async function selectTorrentFiles(id: string, paths: string[], base = '/api'): Promise<TorrentFileView[]> {
   return (
-    (await json<TorrentFileView[] | null>(await post(`${base}/tasks/${id}/torrent-files`, { selectedPaths: paths }))) ?? []
+    (await json<TorrentFileView[] | null>(await post(`${base}/tasks/${encodeURIComponent(id)}/torrent-files`, { selectedPaths: paths }))) ?? []
   );
 }
 
@@ -325,7 +325,7 @@ export interface PieceMap {
  * after an HTTP download is asked about.
  */
 export async function fetchPieces(id: string, base = '/api'): Promise<PieceMap | null> {
-  return json<PieceMap | null>(await fetch(`${base}/tasks/${id}/pieces`));
+  return json<PieceMap | null>(await fetch(`${base}/tasks/${encodeURIComponent(id)}/pieces`));
 }
 
 /** What a subscription follows: a feed, a yt-dlp channel or playlist, or a MediathekViewWeb search. */
@@ -1592,15 +1592,15 @@ export interface FileConflict {
 export type ConflictAnswer = 'existing' | 'new' | 'both';
 
 export const resolveConflict = async (id: string, keep: ConflictAnswer, base = '/api') =>
-  ok(await post(`${base}/tasks/${id}/conflict`, { keep }));
+  ok(await post(`${base}/tasks/${encodeURIComponent(id)}/conflict`, { keep }));
 
 export const pause = (id: string, base = '/api') =>
-  fetch(`${base}/tasks/${id}/pause`, { method: 'POST' });
+  fetch(`${base}/tasks/${encodeURIComponent(id)}/pause`, { method: 'POST' });
 export const resume = (id: string, base = '/api') =>
-  fetch(`${base}/tasks/${id}/resume`, { method: 'POST' });
+  fetch(`${base}/tasks/${encodeURIComponent(id)}/resume`, { method: 'POST' });
 // remove drops a task from the list; withFiles also deletes what was downloaded.
 export const remove = (id: string, base = '/api', withFiles = false) =>
-  fetch(`${base}/tasks/${id}${withFiles ? '?files=1' : ''}`, { method: 'DELETE' });
+  fetch(`${base}/tasks/${encodeURIComponent(id)}${withFiles ? '?files=1' : ''}`, { method: 'DELETE' });
 
 // recheckTasks re-resolves collected links and refreshes their online state
 // (empty = every collected link).
@@ -1672,7 +1672,7 @@ export async function startExtraction(ids: string[], base = '/api'): Promise<Ext
 // abortExtraction stops one unpacking and removes its half-written output. It
 // throws when the job has already finished, so the button does not look dead.
 export async function abortExtraction(id: string, base = '/api'): Promise<void> {
-  const r = await post(`${base}/extract/${id}/abort`, {});
+  const r = await post(`${base}/extract/${encodeURIComponent(id)}/abort`, {});
   if (!r.ok) throw new ApiError((await r.text()).trim() || String(r.status));
 }
 
@@ -5172,13 +5172,13 @@ export interface VpnState {
 }
 
 /**
- * vpnRoute calls the instance's VPN routes, and the browser-side stand-in
- * (lib/vpnMock.ts) while the instance has none, so the page can be tried
- * before the engine ships.
+ * vpnRoute calls the instance's VPN routes, and in development the
+ * browser-side stand-in (lib/vpnMock.ts) where the instance has none. The
+ * stand-in keeps the logins it is given in the clear.
  */
 async function vpnRoute(path: string, init?: RequestInit): Promise<VpnState> {
   const r = await fetch(`/api/vpn${path}`, init);
-  if (r.status === 404 || r.status === 405) {
+  if (import.meta.env.DEV && (r.status === 404 || r.status === 405)) {
     const { mockVpn } = await import('./vpnMock');
     return mockVpn(path, init);
   }
