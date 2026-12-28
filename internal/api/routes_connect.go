@@ -641,10 +641,11 @@ func refuseGroupChange(w http.ResponseWriter, err error) bool {
 // tells them so for a while (see retired_group.go). It reports whether there
 // was a group to leave.
 func renewGroup(a *app.App) (bool, error) {
-	if seed, _ := a.Accounts.Get(federation.SeedAccount); seed == "" {
+	old := groupSecret(a)
+	if old == nil {
 		return false, nil
 	}
-	if err := retireGroup(a, time.Now()); err != nil {
+	if err := retireGroup(a, old, time.Now()); err != nil {
 		log.Printf("connect: the devices of the group left at the reset will not hear why: %v", err)
 	}
 	secret, _, err := phrase.New()

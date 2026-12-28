@@ -711,20 +711,35 @@ func forgetFortress(a *app.App) error {
 	return nil
 }
 
-// endFortressPairing starts the pairing in the fortress over with nobody
-// approved, and closes the group on the old phrase beside it, so every phone,
-// browser and instance paired here is approved again before it acts. The
-// fortress and this instance's place in it stay.
+// endFortressPairing drops everybody the pairing in the fortress approved, and
+// the group on the old phrase beside it. The fortress and this instance's
+// place in it stay.
 func endFortressPairing(a *app.App) error {
-	return regroup(a, func() error {
-		for _, account := range []string{federation.FortressPairingAccount, federation.GroupAccount, federation.SeedAccount} {
-			if err := a.Accounts.Set(account, ""); err != nil {
-				return err
-			}
+	for _, account := range []string{federation.FortressPairingAccount, federation.GroupAccount, federation.SeedAccount} {
+		if err := a.Accounts.Set(account, ""); err != nil {
+			return err
 		}
-		forgetPreviousPhrase(a)
-		return nil
-	})
+	}
+	forgetPreviousPhrase(a)
+	return nil
+}
+
+// resetFortress gives the fortress a new phrase after a password reset and
+// starts the pairing in it over. The apps the fortress reaches take the new
+// phrase, while the phones and browsers paired here hear for a while that they
+// have to pair again (see retired_group.go).
+func resetFortress(ctx context.Context, a *app.App) error {
+	old := fortressSecret(a)
+	end := func() error { return endFortressPairing(a) }
+	if err := rotateFortressPhrase(ctx, a, end); err != nil {
+		// Whoever was paired is out even while the phrase waits for another try.
+		return errors.Join(err, regroup(a, end))
+	}
+	if err := retireGroup(a, old, time.Now()); err != nil {
+		log.Printf("fortress: the devices paired before the reset will not hear why they are out: %v", err)
+	}
+	applyRetired(a)
+	return nil
 }
 
 // leaveFortress takes the instance out of its fortress for good. The members
@@ -835,10 +850,28 @@ func rejoinInReach(a *app.App) error {
 	return nil
 }
 
-// changeFortressPhrase gives the fortress a new phrase and opens it on that.
-// It returns the new words and the members out of reach, which keep the old
-// ones.
-func changeFortressPhrase(ctx context.Context, a *app.App) (string, []leftMember, error) {
+// rotateFortressPhrase changes the phrase of the fortress and leaves this
+// instance stepped out of it where it was. between is as in
+// changeFortressPhrase.
+func rotateFortressPhrase(ctx context.Context, a *app.App, between func() error) error {
+	// Only an instance that is in the fortress can change its phrase.
+	out := steppedOut(a)
+	if out {
+		if err := rejoinInReach(a); err != nil {
+			return err
+		}
+	}
+	_, _, err := changeFortressPhrase(ctx, a, between)
+	if out {
+		err = errors.Join(err, stepOutOfFortress(a))
+	}
+	return err
+}
+
+// changeFortressPhrase gives the fortress a new phrase and opens it on that,
+// running between, when there is one, while it is closed. It returns the new
+// words and the members out of reach, which keep the old ones.
+func changeFortressPhrase(ctx context.Context, a *app.App, between func() error) (string, []leftMember, error) {
 	g := fortressOf(a)
 	if g == nil {
 		return "", nil, errNoFortress
@@ -850,7 +883,7 @@ func changeFortressPhrase(ctx context.Context, a *app.App) (string, []leftMember
 		return "", nil, err
 	}
 	left := leftOnOldPhrase(took, g.f.Members(), g.f.Pairing().Members(), g.f.Behind())
-	if err := regroup(a, nil); err != nil {
+	if err := regroup(a, between); err != nil {
 		return "", nil, err
 	}
 	words, err := phrase.Encode(fortressSecret(a))
@@ -1218,7 +1251,7 @@ func registerFortressMembership(reg *Registry, a *app.App) {
 			if !freshSignIn(a, w, r, body.Password) {
 				return
 			}
-			words, left, err := changeFortressPhrase(r.Context(), a)
+			words, left, err := changeFortressPhrase(r.Context(), a, nil)
 			if refuseFortress(w, err) {
 				return
 			}
