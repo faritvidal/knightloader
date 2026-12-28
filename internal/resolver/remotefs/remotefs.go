@@ -23,6 +23,7 @@ import (
 	"path"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/junkerderprovinz/knightloader/internal/httpx"
 )
@@ -189,11 +190,57 @@ type Dialer struct {
 	Net func(ctx context.Context, network, address string) (net.Conn, error)
 }
 
-func (d Dialer) connect(ctx context.Context, address string) (net.Conn, error) {
-	if d.Net != nil {
-		return d.Net(ctx, "tcp", address)
+// connect opens a connection within wait. It closes when ctx ends, as neither
+// the FTP nor the SFTP library takes a context.
+func (d Dialer) connect(ctx context.Context, address string, wait time.Duration) (*serverConn, error) {
+	dial := d.Net
+	if dial == nil {
+		dial = httpx.DialContext
 	}
-	return httpx.DialContext(ctx, "tcp", address)
+	dialCtx, cancel := context.WithTimeout(ctx, wait)
+	defer cancel()
+	conn, err := dial(dialCtx, "tcp", address)
+	if err != nil {
+		return nil, err
+	}
+	return &serverConn{Conn: conn, release: context.AfterFunc(ctx, func() { _ = conn.Close() })}, nil
+}
+
+// serverConn is a connection to an FTP or SFTP server.
+type serverConn struct {
+	net.Conn
+	release func() bool
+	// wait is how long one read or write may take, 0 for as long as it needs.
+	wait time.Duration
+	// most is how many bytes are read before the connection counts as endless,
+	// 0 for any number.
+	most, read int64
+}
+
+var errEndless = errors.New("the server's answer is larger than KnightLoader reads")
+
+func (c *serverConn) Read(p []byte) (int, error) {
+	if c.most > 0 && c.read >= c.most {
+		return 0, errEndless
+	}
+	if c.wait > 0 {
+		_ = c.SetReadDeadline(time.Now().Add(c.wait))
+	}
+	n, err := c.Conn.Read(p)
+	c.read += int64(n)
+	return n, err
+}
+
+func (c *serverConn) Write(p []byte) (int, error) {
+	if c.wait > 0 {
+		_ = c.SetWriteDeadline(time.Now().Add(c.wait))
+	}
+	return c.Conn.Write(p)
+}
+
+func (c *serverConn) Close() error {
+	c.release()
+	return c.Conn.Close()
 }
 
 // Dial opens a connection to one target.
@@ -227,7 +274,7 @@ func (d Dialer) Dial(ctx context.Context, t Target, login Login) (FS, error) {
 // network that is the user's call; across the internet FTP asks the server for
 // TLS, and WebDAV, whose encrypted form listens elsewhere, is refused.
 func encrypted(ctx context.Context, t Target, login Login) (Target, error) {
-	if login.Password == "" || t.TLS || t.Kind == KindSFTP || httpx.ScopeOfHostFor(ctx, httpx.ClassHosters, t.Host) != httpx.ScopePublic {
+	if login.Password == "" || t.TLS || t.Kind == KindSFTP || httpx.LimitOfHostFor(ctx, httpx.ClassHosters, t.Host) != httpx.ScopePublic {
 		return t, nil
 	}
 	if t.Kind == KindWebDAV {

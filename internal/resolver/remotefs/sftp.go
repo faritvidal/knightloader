@@ -25,6 +25,9 @@ import (
 // that follows.
 const sftpTimeout = 30 * time.Second
 
+// sftpAnswer is how long one look at a file or folder may take.
+const sftpAnswer = 2 * time.Minute
+
 // sftpFS is one authenticated SSH connection with the SFTP subsystem open on
 // it. Both handles are kept because closing only the SFTP client leaves the
 // SSH connection and its goroutines alive for the life of the process.
@@ -43,16 +46,12 @@ func (d Dialer) dialSFTP(ctx context.Context, t Target, login Login) (FS, error)
 	if err != nil {
 		return nil, err
 	}
-	// Dialled here so a cancelled request stops the dial; ssh.Dial only knows
-	// a timeout.
-	dialCtx, cancel := context.WithTimeout(ctx, sftpTimeout)
-	conn, err := d.connect(dialCtx, t.Addr())
-	cancel()
+	conn, err := d.connect(ctx, t.Addr(), sftpTimeout)
 	if err != nil {
 		return nil, DialError("sftp", t.Addr(), err)
 	}
-	// The deadline bounds the handshake and is cleared afterwards so it does
-	// not cut off the transfer.
+	// The deadline bounds the handshake and is cleared once the session is
+	// open, so it does not cut off the transfer.
 	_ = conn.SetDeadline(time.Now().Add(sftpTimeout))
 	cfg := &ssh.ClientConfig{
 		User:            login.Username,
@@ -65,7 +64,6 @@ func (d Dialer) dialSFTP(ctx context.Context, t Target, login Login) (FS, error)
 		_ = conn.Close()
 		return nil, sftpDialError(t, err)
 	}
-	_ = conn.SetDeadline(time.Time{})
 	client := ssh.NewClient(sc, chans, reqs)
 	fs, err := sftp.NewClient(client)
 	if err != nil {
@@ -73,6 +71,7 @@ func (d Dialer) dialSFTP(ctx context.Context, t Target, login Login) (FS, error)
 		// The login worked but the server has no SFTP subsystem enabled.
 		return nil, fmt.Errorf("remotefs: sftp %s: the server accepted the login but would not open an SFTP session: %w", t.Host, err)
 	}
+	_ = conn.SetDeadline(time.Time{})
 	return &sftpFS{ssh: client, c: fs}, nil
 }
 
@@ -84,7 +83,14 @@ func (f *sftpFS) Close() error {
 	return err
 }
 
+// patience closes the connection when an answer takes longer than sftpAnswer,
+// which pkg/sftp waits for without end. The caller stops it.
+func (f *sftpFS) patience() *time.Timer {
+	return time.AfterFunc(sftpAnswer, func() { _ = f.ssh.Close() })
+}
+
 func (f *sftpFS) Stat(_ context.Context, p string) (Entry, error) {
+	defer f.patience().Stop()
 	fi, err := f.c.Stat(p)
 	if err != nil {
 		return Entry{}, sftpError(p, err)
@@ -93,6 +99,7 @@ func (f *sftpFS) Stat(_ context.Context, p string) (Entry, error) {
 }
 
 func (f *sftpFS) List(_ context.Context, p string) ([]Entry, error) {
+	defer f.patience().Stop()
 	fis, err := f.c.ReadDir(p)
 	if err != nil {
 		return nil, sftpError(p, err)
@@ -108,6 +115,7 @@ func (f *sftpFS) List(_ context.Context, p string) ([]Entry, error) {
 // by offset, so resuming is exact. A seek past the end yields EOF at once,
 // which Backend.transfer reports as a short transfer.
 func (f *sftpFS) Open(_ context.Context, p string, offset int64) (io.ReadCloser, error) {
+	defer f.patience().Stop()
 	file, err := f.c.Open(p)
 	if err != nil {
 		return nil, sftpError(p, err)

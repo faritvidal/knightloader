@@ -28,7 +28,8 @@ import (
 )
 
 // fakeSFTP is a real SSH server, needed to exercise the handshake, host keys
-// and refused passwords, serving the FTP fake's in-memory tree.
+// and refused passwords, serving the FTP fake's in-memory tree. Without a tree
+// it opens the session and says nothing in it.
 type fakeSFTP struct {
 	addr string
 	pub  ssh.PublicKey
@@ -100,7 +101,7 @@ func serveSSH(c net.Conn, cfg *ssh.ServerConfig, tree map[string]fakeNode) {
 				ok := req.Type == "subsystem" && len(req.Payload) >= 4 &&
 					string(req.Payload[4:4+binary.BigEndian.Uint32(req.Payload[:4])]) == "sftp"
 				_ = req.Reply(ok, nil)
-				if !ok {
+				if !ok || tree == nil {
 					continue
 				}
 				srv := sftp.NewRequestServer(ch, sftp.Handlers{
@@ -334,5 +335,27 @@ func TestSFTPKeepsTheHostKeysInTheFormInUse(t *testing.T) {
 	}
 	if lines := strings.Split(strings.TrimSpace(string(kept)), "\n"); len(lines) != 2 || lines[0] != earlier {
 		t.Errorf("the file holds %q", lines)
+	}
+}
+
+func TestASilentSFTPServerIsLeftWhenTheContextEnds(t *testing.T) {
+	s := newFakeSFTP(t, "u", "p", nil)
+	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Second)
+	defer cancel()
+	done := make(chan error, 1)
+	go func() {
+		fs, err := dialerFor(t).Dial(ctx, s.target("/x"), Login{Username: "u", Password: "p"})
+		if err == nil {
+			_, err = fs.Stat(ctx, "/x")
+		}
+		done <- err
+	}()
+	select {
+	case err := <-done:
+		if err == nil {
+			t.Error("a silent server answered")
+		}
+	case <-time.After(20 * time.Second):
+		t.Fatal("still waiting for a server that says nothing")
 	}
 }

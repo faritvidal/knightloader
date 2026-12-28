@@ -25,8 +25,9 @@ const ResolverID = "remotefs"
 // resolver.Direct (40), with room for a debrid service added at 50.
 const prio = 51
 
-// The bounds on one directory expansion: an entry cap like the crawler's, and
-// a depth cap because an FTP symlink to a parent directory makes a loop.
+// The bounds on one directory expansion: a cap like the crawler's
+// on the files staged and on the folders listed, and a depth cap because an FTP
+// symlink to a parent directory makes a loop.
 const (
 	maxListingEntries = 2000
 	maxListingDepth   = 8
@@ -158,7 +159,8 @@ func (r Resolver) List(ctx context.Context, raw string) ([]Listing, error) {
 		return nil, nil
 	}
 	var out []Listing
-	if err := walk(ctx, fs, t, t.Path, 0, &out); err != nil {
+	folders := 0
+	if err := walk(ctx, fs, t, t.Path, 0, &folders, &out); err != nil {
 		return nil, err
 	}
 	// Servers need not order a listing; sorting keeps the collector stable.
@@ -166,10 +168,11 @@ func (r Resolver) List(ctx context.Context, raw string) ([]Listing, error) {
 	return out, nil
 }
 
-func walk(ctx context.Context, fs FS, t Target, dir string, depth int, out *[]Listing) error {
-	if depth > maxListingDepth || len(*out) >= maxListingEntries {
+func walk(ctx context.Context, fs FS, t Target, dir string, depth int, folders *int, out *[]Listing) error {
+	if depth > maxListingDepth || *folders >= maxListingEntries || len(*out) >= maxListingEntries {
 		return nil
 	}
+	*folders++
 	entries, err := fs.List(ctx, dir)
 	if err != nil {
 		return err
@@ -185,7 +188,7 @@ func walk(ctx context.Context, fs FS, t Target, dir string, depth int, out *[]Li
 		}
 		child := Join(dir, e.Name)
 		if e.Dir {
-			if err := walk(ctx, fs, t, child, depth+1, out); err != nil {
+			if err := walk(ctx, fs, t, child, depth+1, folders, out); err != nil {
 				return err
 			}
 			continue
