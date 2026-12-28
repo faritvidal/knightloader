@@ -883,11 +883,12 @@ func (a *App) dispatchLocked() {
 			continue
 		}
 		h := hostOf(t.URL)
-		// dirFor expands templates, so it is computed once per task.
-		dir := a.dirFor(t)
+		// Both expand templates, so they are computed once per task.
+		dirs := a.writesInto(t)
+		dir := dirs[0]
 		// Disk space is checked before the slot limits: on a full disk, "all
 		// slots busy" would point at the wrong fix. See app_diskguard.go.
-		if w := space.admit(dir, t); w != core.WaitingNone {
+		if w := space.admit(dirs, t); w != core.WaitingNone {
 			waiting[id] = w
 			rest = append(rest, id)
 			continue
@@ -932,7 +933,7 @@ func (a *App) dispatchLocked() {
 		if a.started[id] {
 			a.active[id] = true
 			a.countStartLocked(t, h, perHost, &forcedActive, &normalActive)
-			space.commit(dir, t)
+			space.commit(dirs, t)
 			// A retry date belongs to the failure, not to the run it led to.
 			t.NextTry = time.Time{}
 			be := a.backendFor(t.Resolver)
@@ -1135,7 +1136,7 @@ func (a *App) dispatchLocked() {
 		a.active[id] = true
 		a.started[id] = true
 		a.countStartLocked(t, h, perHost, &forcedActive, &normalActive)
-		space.commit(dir, t)
+		space.commit(dirs, t)
 		t.NextTry = time.Time{}
 		// The library counts a new download's seeding from nothing, and its
 		// targets with it.

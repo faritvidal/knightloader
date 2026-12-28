@@ -6,6 +6,7 @@ package app
 
 import (
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -321,5 +322,35 @@ func TestRetryDiskWaitsIgnoresOtherWaits(t *testing.T) {
 	a.mu.Unlock()
 	if started {
 		t.Error("a halted queue started a download")
+	}
+}
+
+func TestAFullWorkingFolderHoldsDownloadsAndStopsThem(t *testing.T) {
+	work := t.TempDir()
+	var full atomic.Bool
+	prev := freeSpace
+	t.Cleanup(func() { freeSpace = prev })
+	freeSpace = func(dir string) (uint64, bool) {
+		if full.Load() && withinDir(work, dir) {
+			return 10 * mib, true
+		}
+		return 100 * gib, true
+	}
+	a, _ := diskApp(t, func(s *settings.Settings) { s.WorkDir, s.DiskReserve, s.DiskCriticalSpace = work, gib, gib })
+	queueSized(a, "first", 200*mib)
+	if running, _ := dispatchNow(a); !running["first"] {
+		t.Fatal("a download that fits did not start")
+	}
+	full.Store(true)
+	queueSized(a, "second", 200*mib)
+	running, waiting := dispatchNow(a)
+	if running["second"] || waiting["second"] != core.WaitingDisk {
+		t.Errorf("second: running %v, waiting %q, want it held for disk space", running["second"], waiting["second"])
+	}
+	a.diskPass()
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.active["first"] {
+		t.Error("the running download goes on filling the working folder")
 	}
 }

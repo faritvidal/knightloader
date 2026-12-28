@@ -6,6 +6,7 @@ package app
 // wrong password or a full disk does not mean fetching the set again.
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -15,6 +16,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/junkerderprovinz/knightloader/internal/core"
@@ -566,16 +568,41 @@ func (a *App) runExtractions() {
 			a.settleExtraction(id, opts, siblings, nil, refused)
 			continue
 		}
+		into := cmp.Or(opts.Dest, filepath.Dir(path))
+		full := false
 		out, err := extract.Run(ctx, extract.Request{
 			Path:    path,
 			Options: opts,
 			OnProgress: func(p extract.Progress) {
 				a.publishExtractProgress(id, p)
+				if !full && a.belowReserve(into) {
+					full = true
+					cancel()
+				}
 			},
 		})
 		cancel()
+		if full && err != nil {
+			err = errUnpackNoRoom
+		}
 		a.settleExtraction(id, opts, siblings, out, err)
 	}
+}
+
+// errUnpackNoRoom is an unpacking stopped before it used up the space the
+// settings keep free. How much an archive unpacks to is its maker's choice.
+var errUnpackNoRoom = fmt.Errorf("unpacking stopped to keep the reserved disk space free: %w", syscall.ENOSPC)
+
+// belowReserve reports whether dir's volume has less free than the settings
+// keep free.
+func (a *App) belowReserve(dir string) bool {
+	cfg := a.Settings.Get()
+	keep := max(cfg.DiskReserve, cfg.DiskCriticalSpace)
+	if keep <= 0 {
+		return false
+	}
+	free, ok := freeSpace(dir)
+	return ok && free < uint64(keep)
 }
 
 // beginUnpackLocked readies the parts of a job about to run and returns the
