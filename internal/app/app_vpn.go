@@ -159,16 +159,19 @@ func (a *App) windowRoute(t vpnconn.Traffic) signinbrowser.Route {
 	return a.VPN
 }
 
+// redialWindow is replaced by tests, which run no browser.
+var redialWindow = (*signinbrowser.Manager).Redial
+
 // redialWindows has the browser windows open their connections again.
 func (a *App) redialWindows() {
 	if m := a.browserCheckWindow.Load(); m != nil {
-		m.Redial()
+		redialWindow(m)
 	}
 	signInBrowserMu.Lock()
 	m := signInBrowserByApp[a]
 	signInBrowserMu.Unlock()
 	if m != nil {
-		m.Redial()
+		redialWindow(m)
 	}
 }
 

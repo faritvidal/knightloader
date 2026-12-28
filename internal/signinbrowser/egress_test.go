@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -13,6 +14,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/junkerderprovinz/knightloader/internal/sitelogin"
 )
@@ -146,5 +148,30 @@ func TestDroppingEndsWhatTheWindowHasOpen(t *testing.T) {
 	e.drop()
 	if _, err := (<-via.far).Read(make([]byte, 1)); err == nil {
 		t.Error("the connection goes on")
+	}
+}
+
+func TestRedialEndsTheConnectionsOfTheOpenWindow(t *testing.T) {
+	h := newHarness(t)
+	via := recordedRoute{asked: make(chan string, 2), far: make(chan net.Conn, 1)}
+	h.m.cfg.Route = func(sitelogin.Site) Route { return via }
+	f := h.open(t, "patreon")
+	i := slices.IndexFunc(f.args, func(a string) bool { return strings.HasPrefix(a, "--proxy-server=") })
+	c, err := net.Dial("tcp", strings.TrimPrefix(f.args[i], "--proxy-server=http://"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	fmt.Fprint(c, "CONNECT hoster.test:443 HTTP/1.1\r\nHost: hoster.test:443\r\n\r\n")
+	resp, err := http.ReadResponse(bufio.NewReader(c), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	far := <-via.far
+	h.m.Redial()
+	_ = far.SetReadDeadline(time.Now().Add(5 * time.Second))
+	if _, err := far.Read(make([]byte, 1)); !errors.Is(err, io.EOF) {
+		t.Errorf("reading from the window's connection gave %v, want it ended", err)
 	}
 }

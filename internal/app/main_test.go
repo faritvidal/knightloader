@@ -1,7 +1,9 @@
 package app
 
 import (
+	"io"
 	"os"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -32,7 +34,8 @@ func TestMain(m *testing.M) {
 }
 
 // ytdlpRunsEnv makes the test binary stand in for a yt-dlp that downloads
-// without an end, and names the file it adds its arguments to.
+// without an end, and names the file it adds its arguments to, with what it is
+// given on standard input after them.
 const ytdlpRunsEnv = "KL_TEST_YTDLP_RUNS"
 
 func standInForYtdlp(runs string) {
@@ -40,7 +43,12 @@ func standInForYtdlp(runs string) {
 	if err != nil {
 		os.Exit(1)
 	}
-	_, _ = f.WriteString(strings.Join(os.Args[1:], " ") + "\n")
+	conf := ""
+	if slices.Contains(os.Args, "--config-locations") {
+		b, _ := io.ReadAll(os.Stdin)
+		conf = " stdin: " + strings.TrimSpace(string(b))
+	}
+	_, _ = f.WriteString(strings.Join(os.Args[1:], " ") + conf + "\n")
 	f.Close()
 	time.Sleep(time.Minute)
 }

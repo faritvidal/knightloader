@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -16,6 +17,7 @@ import (
 
 	"github.com/junkerderprovinz/knightloader/internal/core"
 	"github.com/junkerderprovinz/knightloader/internal/httpx"
+	"github.com/junkerderprovinz/knightloader/internal/signinbrowser"
 	"github.com/junkerderprovinz/knightloader/internal/sitelogin"
 	"github.com/junkerderprovinz/knightloader/internal/usenet/local"
 	"github.com/junkerderprovinz/knightloader/internal/vpn/vpntest"
@@ -246,12 +248,44 @@ func TestARunningYtdlpDownloadFollowsItsVPNSwitch(t *testing.T) {
 	}
 
 	yb.Download("v", "https://video.example/watch/1", nil, 0)
-	if first := run(1); strings.Contains(first, "--proxy") {
+	if first := run(1); strings.Contains(first, "--proxy") || strings.Contains(first, "--config-locations") {
 		t.Fatalf("yt-dlp started through the VPN with its switch off: %s", first)
 	}
 	a.VPN.SetRoutes(vpnconn.Routes{Ytdlp: true})
-	if second := run(2); !strings.Contains(second, "--proxy "+a.vpnProxy.URL().String()) {
-		t.Errorf("yt-dlp went on as %s, want the VPN's proxy", second)
+	proxy := a.vpnProxy.URL()
+	args, conf, _ := strings.Cut(run(2), " stdin: ")
+	if want := fmt.Sprintf("--proxy %q", proxy); !strings.Contains(args, "--config-locations -") || conf != want {
+		t.Errorf("yt-dlp went on as %s with %q on its standard input, want the VPN's proxy there", args, conf)
+	}
+	if pass, _ := proxy.User.Password(); pass == "" || strings.Contains(args, pass) {
+		t.Errorf("yt-dlp went on as %s, want the proxy's password %q left out", args, pass)
+	}
+}
+
+func TestTheBrowserWindowsAreDialledAgainWhenAVPNSwitchMovesThem(t *testing.T) {
+	a := newAccountsTestApp(t)
+	connectedVPN(t, a)
+	check := signinbrowser.NewManager(t.Context(), signinbrowser.Config{})
+	a.browserCheckWindow.Store(check)
+	both := []*signinbrowser.Manager{check, a.SignInBrowser()}
+	var redialled []*signinbrowser.Manager
+	was := redialWindow
+	t.Cleanup(func() { redialWindow = was })
+	redialWindow = func(m *signinbrowser.Manager) { redialled = append(redialled, m) }
+	for _, c := range []struct {
+		routes vpnconn.Routes
+		want   []*signinbrowser.Manager
+	}{
+		{vpnconn.Routes{Ytdlp: true}, both},
+		{vpnconn.Routes{Ytdlp: true, Hosters: true}, both},
+		{vpnconn.Routes{Ytdlp: true, Hosters: true, Debrid: true}, nil},
+		{vpnconn.Routes{}, both},
+	} {
+		redialled = nil
+		a.VPN.SetRoutes(c.routes)
+		if !slices.Equal(redialled, c.want) {
+			t.Errorf("a switch to %+v dialled %d windows again, want %d", c.routes, len(redialled), len(c.want))
+		}
 	}
 }
 
