@@ -32,9 +32,6 @@ const Site = "archive.org"
 // away at full speed, so a service that carries it would only spend its volume.
 const prio = 55
 
-// maxListing is how many files one link stages at most.
-const maxListing = 2000
-
 var (
 	idPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]*$`)
 	// nodePath is a file's place on the archive's storage servers, where a
@@ -190,14 +187,14 @@ func (r Resolver) List(ctx context.Context, raw, _ string) ([]resolver.Listing, 
 		if !strings.HasPrefix(f.Name, l.path) {
 			continue
 		}
-		if len(out) == maxListing {
+		if len(out) == resolver.MaxListing {
 			break
 		}
 		out = append(out, resolver.Listing{
 			URL:    link{id: l.id, path: f.Name}.String(),
 			Name:   path.Base(f.Name),
 			Size:   int64(f.Size),
-			Folder: path.Join(it.title(), path.Dir(f.Name)),
+			Folder: resolver.Subfolder(it.title(), path.Dir(f.Name)),
 		})
 	}
 	return out, nil

@@ -136,3 +136,14 @@ func TestAFolderThatIsGoneOrLockedIsTold(t *testing.T) {
 		t.Errorf("a locked folder gave %v, want a refusal", err)
 	}
 }
+
+func TestAFolderThatHoldsItselfIsListedOnce(t *testing.T) {
+	srv, r := fake(t)
+	srv.AddFile("p26xwpzggq", fftest.File{Name: "map.png", Body: make([]byte, 8)})
+	srv.AddFolder("c8d3f7h2j9k4m6np", fftest.Folder{Name: "Maps", Items: []string{"p26xwpzggq", "6x2qw2baeyhxfc2n"}})
+	link := srv.AddFolder("6x2qw2baeyhxfc2n", fftest.Folder{Name: "Harbour", Items: []string{"c8d3f7h2j9k4m6np"}})
+	got, err := r.List(context.Background(), link, "")
+	if err != nil || len(got) != 1 {
+		t.Errorf("List = %+v, %v; want the one file once", got, err)
+	}
+}

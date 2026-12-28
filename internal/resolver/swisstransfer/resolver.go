@@ -137,11 +137,12 @@ func (r Resolver) List(ctx context.Context, raw, password string) ([]resolver.Li
 	if root == "" {
 		root = l.id
 	}
-	out := make([]resolver.Listing, 0, len(t.Files))
-	for _, f := range t.Files {
+	files := t.Files[:min(len(t.Files), resolver.MaxListing)]
+	out := make([]resolver.Listing, 0, len(files))
+	for _, f := range files {
 		dir := root
 		if d := path.Dir(f.Path); d != "." {
-			dir = path.Join(root, d)
+			dir = resolver.Subfolder(root, d)
 		}
 		out = append(out, resolver.Listing{URL: link{id: l.id, file: f.ID}.String(), Name: path.Base(f.Path), Size: f.Size, Folder: dir})
 	}

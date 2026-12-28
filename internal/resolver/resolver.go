@@ -4,6 +4,7 @@ package resolver
 
 import (
 	"context"
+	"path"
 	"strings"
 	"sync"
 
@@ -129,6 +130,25 @@ type Listing struct {
 	Name   string
 	Size   int64
 	Folder string
+}
+
+// One folder link is walked no deeper than MaxDepth and stages no more files
+// than MaxListing.
+const (
+	MaxDepth   = 16
+	MaxListing = 2000
+)
+
+// maxFolder is longer than any path a disk takes.
+const maxFolder = 4096
+
+// Subfolder is the folder name inside dir. Every Listing carries its whole
+// path, so a name that makes it longer than maxFolder is left out.
+func Subfolder(dir, name string) string {
+	if len(dir)+len(name) > maxFolder {
+		return dir
+	}
+	return path.Join(dir, name)
 }
 
 // FolderLister is a hoster's own client that opens a folder link into the

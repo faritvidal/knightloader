@@ -141,11 +141,35 @@ func (r Resolver) List(ctx context.Context, raw, _ string) ([]resolver.Listing, 
 		return nil, nil
 	}
 	var out []resolver.Listing
-	err := r.Client.walk(ctx, l.hash, l.hash, 0, func(f file, dir string) {
-		out = append(out, resolver.Listing{URL: link{hash: f.Hash}.String(), Name: f.Name, Size: f.Size, Folder: dir})
-	})
-	if err != nil {
+	if err := r.walk(ctx, l.hash, l.hash, 0, map[string]bool{}, &out); err != nil {
 		return nil, err
 	}
 	return out, nil
+}
+
+// walk adds every file under the folder with hash to out, subfolders
+// included. A subfolder that is gone meanwhile is passed over, and so is one
+// in seen, which would go round in a circle.
+func (r Resolver) walk(ctx context.Context, hash, dir string, depth int, seen map[string]bool, out *[]resolver.Listing) error {
+	if seen[hash] {
+		return nil
+	}
+	seen[hash] = true
+	items, err := r.Client.items(ctx, hash)
+	if err != nil {
+		return err
+	}
+	for _, it := range items {
+		switch {
+		case len(*out) >= resolver.MaxListing:
+			return nil
+		case strings.EqualFold(it.Type, "Folder") && depth < resolver.MaxDepth:
+			if err := r.walk(ctx, it.Hash, resolver.Subfolder(dir, it.Name), depth+1, seen, out); err != nil && !hoster.IsGone(err) {
+				return err
+			}
+		case strings.EqualFold(it.Type, "File"):
+			*out = append(*out, resolver.Listing{URL: link{hash: it.Hash}.String(), Name: it.Name, Size: it.Size, Folder: dir})
+		}
+	}
+	return nil
 }

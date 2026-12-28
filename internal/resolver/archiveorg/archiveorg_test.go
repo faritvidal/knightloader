@@ -2,6 +2,7 @@ package archiveorg
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
@@ -253,5 +254,20 @@ func TestATroubledSignInSaysNothingAboutTheLogin(t *testing.T) {
 	srv.Refuse("account_not_verified")
 	if st := r.Client.Login.Check(context.Background()); !st.Refused || !st.Activate {
 		t.Errorf("an unverified account leaves %+v, want it waiting for the mailed link", st)
+	}
+}
+
+func TestAnItemWithMoreFilesThanAreReadIsRefused(t *testing.T) {
+	var l itemFiles
+	if err := json.Unmarshal([]byte("["+strings.Repeat("{},", maxFiles)+"{}]"), &l); err == nil {
+		t.Errorf("read %d files", len(l))
+	}
+	l = nil
+	if err := json.Unmarshal([]byte(`[{"name":"a"},{"name":"b"}]`), &l); err != nil || len(l) != 2 || l[1].Name != "b" {
+		t.Errorf("read %+v, %v", l, err)
+	}
+	l = nil
+	if err := json.Unmarshal([]byte(`null`), &l); err != nil || l != nil {
+		t.Errorf("no files at all read as %+v, %v", l, err)
 	}
 }

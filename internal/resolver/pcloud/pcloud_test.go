@@ -231,3 +231,19 @@ func TestResolvingAsksNothing(t *testing.T) {
 		t.Errorf("Resolve asked pCloud %v", us.seen())
 	}
 }
+
+func TestAFolderListsNoMoreFilesAndLevelsThanOneLinkStages(t *testing.T) {
+	deep := item{FileID: 1, Name: "deep"}
+	for range 40 {
+		deep = item{IsFolder: true, Name: "d", Contents: []item{deep}}
+	}
+	wide := make([]item, resolver.MaxListing+10)
+	for i := range wide {
+		wide[i] = item{FileID: int64(i + 2), Name: "f"}
+	}
+	var out []resolver.Listing
+	walk(link{}, item{Contents: append([]item{deep}, wide...)}, "top", 0, &out)
+	if len(out) != resolver.MaxListing || out[0].Name != "f" {
+		t.Errorf("listed %d files, first %q", len(out), out[0].Name)
+	}
+}

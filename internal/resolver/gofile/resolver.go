@@ -12,7 +12,6 @@ import (
 	"context"
 	"errors"
 	"net/url"
-	"path"
 	"regexp"
 	"sort"
 	"strings"
@@ -33,13 +32,6 @@ const prio = 42
 
 // site is the domain every link is written out with.
 const site = "gofile.io"
-
-// A folder is walked no deeper than Gofile itself nests a listing, and one
-// link stages no more files than a MEGA folder does.
-const (
-	maxDepth   = 16
-	maxListing = 2000
-)
 
 // A content id is a share code or a UUID.
 var idPattern = regexp.MustCompile(`^[A-Za-z0-9-]+$`)
@@ -174,21 +166,21 @@ func (r Resolver) List(ctx context.Context, raw, password string) ([]resolver.Li
 
 func (r Resolver) walk(ctx context.Context, folder content, dir, password string, depth int, out *[]resolver.Listing) error {
 	for _, ch := range folder.Children {
-		if len(*out) >= maxListing {
+		if len(*out) >= resolver.MaxListing {
 			return nil
 		}
 		switch ch.Type {
 		case "file":
 			*out = append(*out, resolver.Listing{URL: "https://" + site + "/d/" + ch.ID, Name: ch.Name, Size: ch.Size, Folder: dir})
 		case "folder":
-			if depth+1 >= maxDepth {
+			if depth+1 >= resolver.MaxDepth {
 				continue
 			}
 			sub, err := r.Client.open(ctx, ch.ID, password)
 			if err != nil {
 				return err
 			}
-			if err := r.walk(ctx, sub, path.Join(dir, ch.Name), password, depth+1, out); err != nil {
+			if err := r.walk(ctx, sub, resolver.Subfolder(dir, ch.Name), password, depth+1, out); err != nil {
 				return err
 			}
 		}

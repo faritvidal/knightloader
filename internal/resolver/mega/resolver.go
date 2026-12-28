@@ -4,13 +4,12 @@
 package mega
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"maps"
-	"path"
 	"slices"
 	"sort"
-	"strings"
 
 	"github.com/junkerderprovinz/knightloader/internal/core"
 	"github.com/junkerderprovinz/knightloader/internal/resolver"
@@ -21,10 +20,6 @@ const ResolverID = "mega"
 
 // prio puts MEGA's own client above every debrid service (up to 50).
 const prio = 55
-
-// maxListing caps the files one folder link stages, as the crawler caps a
-// page.
-const maxListing = 2000
 
 // Resolver claims MEGA links and answers what is behind them.
 type Resolver struct {
@@ -118,16 +113,23 @@ func (r Resolver) List(ctx context.Context, raw, _ string) ([]Listing, error) {
 		return []Listing{{URL: l.fileIn(top).String(), Name: start.name, Size: start.size, Folder: in}}, nil
 	}
 
-	var out []Listing
-	for h, n := range t.nodes {
-		if n.folder {
-			continue
+	var files []*node
+	for _, n := range t.nodes {
+		if !n.folder {
+			files = append(files, n)
 		}
+	}
+	slices.SortFunc(files, func(a, b *node) int { return cmp.Compare(a.handle, b.handle) })
+	var out []Listing
+	for _, n := range files {
 		dir, ok := t.pathTo(n.parent, top)
 		if !ok {
 			continue
 		}
-		out = append(out, Listing{URL: l.fileIn(h).String(), Name: n.name, Size: n.size, Folder: path.Join(start.name, dir)})
+		if len(out) == resolver.MaxListing {
+			break
+		}
+		out = append(out, Listing{URL: l.fileIn(n.handle).String(), Name: n.name, Size: n.size, Folder: dir})
 	}
 	// MEGA lists in no particular order, and the collector should not
 	// reshuffle on every paste.
@@ -137,21 +139,21 @@ func (r Resolver) List(ctx context.Context, raw, _ string) ([]Listing, error) {
 		}
 		return out[i].Name < out[j].Name
 	})
-	if len(out) > maxListing {
-		out = out[:maxListing]
-	}
 	return out, nil
 }
 
-// pathTo is the folder path from top down to the folder dir, "" for top
-// itself. It reports false when dir is not under top. The walk is bounded, as
+// pathTo is the folder path of the folder dir, from top's own name down. It
+// reports false when dir is not under top. The walk is bounded, as
 // the parents come from the server and could go round in a circle.
 func (t *tree) pathTo(dir, top string) (string, bool) {
 	var names []string
 	for range 64 {
 		if dir == top {
-			slices.Reverse(names)
-			return strings.Join(names, "/"), true
+			at := resolver.Subfolder("", t.nodes[top].name)
+			for _, name := range slices.Backward(names) {
+				at = resolver.Subfolder(at, name)
+			}
+			return at, true
 		}
 		n := t.nodes[dir]
 		if n == nil {

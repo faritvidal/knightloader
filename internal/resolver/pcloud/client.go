@@ -7,7 +7,6 @@ import (
 	"io"
 	"net/http"
 	"net/url"
-	"path"
 	"strconv"
 	"strings"
 	"time"
@@ -57,18 +56,6 @@ type item struct {
 	Contents []item `json:"contents"`
 }
 
-// walk calls fn for every file under it, with the folders it sits in below
-// folder.
-func (it item) walk(folder string, fn func(f item, folder string)) {
-	for _, c := range it.Contents {
-		if c.IsFolder {
-			c.walk(path.Join(folder, c.Name), fn)
-			continue
-		}
-		fn(c, folder)
-	}
-}
-
 // find is the file with id under it, or it itself for id 0 when it is a
 // file.
 func (it item) find(id int64) (item, bool) {
@@ -78,14 +65,12 @@ func (it item) find(id int64) (item, bool) {
 	if id == 0 {
 		return item{}, false
 	}
-	var out item
-	var found bool
-	it.walk("", func(f item, _ string) {
-		if f.FileID == id {
-			out, found = f, true
+	for _, c := range it.Contents {
+		if f, found := c.find(id); found {
+			return f, true
 		}
-	})
-	return out, found
+	}
+	return item{}, false
 }
 
 // answer is the frame of every answer: result 0 for success, anything else

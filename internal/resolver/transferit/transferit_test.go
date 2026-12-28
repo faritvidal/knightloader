@@ -3,10 +3,12 @@ package transferit
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/junkerderprovinz/knightloader/internal/core"
@@ -180,5 +182,34 @@ func TestResolvingAsksNothing(t *testing.T) {
 	}
 	if len(srv.Queries()) != 0 {
 		t.Errorf("Resolve asked the API %v", srv.Queries())
+	}
+}
+
+func TestATransferListsNoMoreFilesThanOneLinkStagesAndFoldersOfALimitedLength(t *testing.T) {
+	name := strings.Repeat("n", 200)
+	nodes := []ittest.Node{{Handle: "fold0000", Name: name, Folder: true}}
+	for i := 1; i < 60; i++ {
+		nodes = append(nodes, ittest.Node{Handle: fmt.Sprintf("fold%04d", i), Parent: fmt.Sprintf("fold%04d", i-1), Name: name, Folder: true})
+	}
+	for i := range resolver.MaxListing + 5 {
+		nodes = append(nodes, ittest.Node{Handle: fmt.Sprintf("file%04d", i), Parent: "fold0059", Name: "a.jpg", Body: []byte("a")})
+	}
+	srv := ittest.New(t)
+	srv.Add("5rX4PK41WDoB", &ittest.Transfer{Title: "Deep", Nodes: nodes})
+	got, err := Resolver{Client: NewClient(srv.URL, srv.Client())}.List(context.Background(), "https://transfer.it/t/5rX4PK41WDoB", "")
+	if err != nil || len(got) != resolver.MaxListing {
+		t.Fatalf("listed %d files, %v; want %d", len(got), err, resolver.MaxListing)
+	}
+	if n := len(got[0].Folder); n > 5000 {
+		t.Errorf("a file's folder is %d characters long", n)
+	}
+}
+
+func TestAnUnreachableServerIsNamedWithoutTheLinksToken(t *testing.T) {
+	srv := httptest.NewServer(http.NotFoundHandler())
+	srv.Close()
+	_, err := NewClient(srv.URL, http.DefaultClient).transfer(context.Background(), "T0VxKswnwLBa", "sesame")
+	if err == nil || strings.Contains(err.Error(), sesameToken) {
+		t.Errorf("transfer = %v, want an error without the token", err)
 	}
 }

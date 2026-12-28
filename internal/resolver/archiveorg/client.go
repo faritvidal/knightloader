@@ -110,7 +110,32 @@ type item struct {
 		MediaType  string    `json:"mediatype"`
 		Collection oneOrMore `json:"collection"`
 	} `json:"metadata"`
-	Files []itemFile `json:"files"`
+	Files itemFiles `json:"files"`
+}
+
+// maxFiles is more than the largest items hold.
+const maxFiles = 200_000
+
+// itemFiles is read one by one, since an empty entry takes many times the
+// memory of its text.
+type itemFiles []itemFile
+
+func (l *itemFiles) UnmarshalJSON(b []byte) error {
+	dec := json.NewDecoder(strings.NewReader(string(b)))
+	if t, err := dec.Token(); err != nil || t != json.Delim('[') {
+		return err
+	}
+	for dec.More() {
+		if len(*l) == maxFiles {
+			return errors.New("the item has more files than KnightLoader reads")
+		}
+		var f itemFile
+		if err := dec.Decode(&f); err != nil {
+			return err
+		}
+		*l = append(*l, f)
+	}
+	return nil
 }
 
 // title names the item's package.

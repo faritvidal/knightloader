@@ -9,12 +9,14 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"regexp"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/junkerderprovinz/knightloader/internal/core"
 	"github.com/junkerderprovinz/knightloader/internal/hoster"
+	"github.com/junkerderprovinz/knightloader/internal/resolver"
 )
 
 // Sites are where Smash's services answer. Transfer holds {region} in place
@@ -243,6 +245,8 @@ func encode(s string) string {
 	return strings.NewReplacer("+", "%20", "%21", "!", "%27", "'", "%28", "(", "%29", ")", "%2A", "*").Replace(url.QueryEscape(s))
 }
 
+var regionPattern = regexp.MustCompile(`^[a-z0-9-]+$`)
+
 // transfer looks up the transfer behind a link and reads it with every page
 // of its files.
 func (c *Client) transfer(ctx context.Context, l link, password string) (transfer, error) {
@@ -254,6 +258,10 @@ func (c *Client) transfer(ctx context.Context, l link, password string) (transfe
 	}
 	if err := c.call(ctx, http.MethodGet, c.sites.Link+"/target/"+url.PathEscape(l.host+"/"+l.id)+"?version="+linkVersion, "", nil, &found); err != nil {
 		return transfer{}, err
+	}
+	// The region goes into the name of the server asked next.
+	if !regionPattern.MatchString(found.Target.Region) {
+		return transfer{}, fmt.Errorf("smash: the API named a region that is none: %.40q", found.Target.Region)
 	}
 	base := strings.Replace(c.sites.Transfer, "{region}", found.Target.Region, 1) + "/transfer/" + url.PathEscape(found.Target.Target)
 
@@ -282,7 +290,7 @@ func (c *Client) transfer(ctx context.Context, l link, password string) (transfe
 			return transfer{}, err
 		}
 		t.files = append(t.files, page.Files...)
-		if page.Next == "" || len(page.Files) == 0 {
+		if page.Next == "" || len(page.Files) == 0 || len(t.files) >= resolver.MaxListing {
 			return t, nil
 		}
 		q.Set("start", page.Next)

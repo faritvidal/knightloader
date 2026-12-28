@@ -8,7 +8,6 @@ import (
 	"io"
 	"net/http"
 	"net/url"
-	"path"
 	"strings"
 
 	"github.com/junkerderprovinz/knightloader/internal/core"
@@ -25,9 +24,6 @@ const (
 // maxAnswer caps how much of a page or an answer is read. A live file page
 // is about 900 KB, most of it script.
 const maxAnswer = 8 << 20
-
-// maxDepth is how deep a folder's subfolders are followed.
-const maxDepth = 16
 
 var (
 	// filesData opens the file data a file page's script reads.
@@ -157,25 +153,4 @@ func (c *Client) items(ctx context.Context, hash string) ([]item, error) {
 		return nil, hoster.Gone("files.fm")
 	}
 	return nil, errLocked
-}
-
-// walk hands add every file under the folder with hash, subfolders
-// included, with the folder it sits in from dir down. A subfolder that is
-// gone meanwhile is passed over.
-func (c *Client) walk(ctx context.Context, hash, dir string, depth int, add func(f file, dir string)) error {
-	items, err := c.items(ctx, hash)
-	if err != nil {
-		return err
-	}
-	for _, it := range items {
-		switch {
-		case strings.EqualFold(it.Type, "Folder") && depth < maxDepth:
-			if err := c.walk(ctx, it.Hash, path.Join(dir, it.Name), depth+1, add); err != nil && !hoster.IsGone(err) {
-				return err
-			}
-		case strings.EqualFold(it.Type, "File"):
-			add(file{Hash: it.Hash, Name: it.Name, Size: it.Size}, dir)
-		}
-	}
-	return nil
 }
