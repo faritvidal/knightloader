@@ -203,7 +203,7 @@ func siteRoot(page *url.URL) string { return page.Scheme + "://" + page.Host + "
 // page does, and returns the stream's address from the answer's field.
 func askPlayer(ctx context.Context, c *http.Client, page *url.URL, path string, question any, field string) (string, error) {
 	origin := page.Scheme + "://" + page.Host
-	ctx = httpx.Confine(ctx, scopeOf(ctx, origin))
+	ctx = httpx.Confine(ctx, limitOf(ctx, origin))
 	body, err := json.Marshal(question)
 	if err != nil {
 		return "", err
@@ -238,7 +238,7 @@ func askPlayer(ctx context.Context, c *http.Client, page *url.URL, path string, 
 		return "", fmt.Errorf("the player API refused the request (%d)", resp.StatusCode)
 	case !readable || !webAddress(stream):
 		return "", errEmbedChanged
-	case scopeOf(ctx, stream) > scopeOf(ctx, origin):
+	case scopeOf(ctx, stream) > limitOf(ctx, origin):
 		return "", errEmbedInside
 	}
 	return stream, nil
@@ -257,7 +257,7 @@ func pageTitle(body string) string {
 
 // playerPage fetches the page a player is on.
 func playerPage(ctx context.Context, c *http.Client, page *url.URL) (string, error) {
-	ctx = httpx.Confine(ctx, scopeOf(ctx, page.String()))
+	ctx = httpx.Confine(ctx, limitOf(ctx, page.String()))
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, page.String(), nil)
 	if err != nil {
 		return "", err

@@ -13,9 +13,14 @@ import (
 // ReboundName is a public name whose owner points it at this machine.
 const ReboundName = "rebound.example"
 
+// MixedName is a public name with one address on the internet and one on this
+// machine.
+const MixedName = "mixed.example"
+
 // NoDNS makes the test binary answer its own name lookups: localhost and
-// ReboundName are the loopback address and every other name does not exist.
-// Call it from TestMain, before any test resolves a name.
+// ReboundName are the loopback address, MixedName is that and a public one, and
+// every other name does not exist. Call it from TestMain, before any test
+// resolves a name.
 //
 // Tests stage links on reserved names such as host.example, and the app looks
 // them up as it would a real host. The answer is always "no such host", but a
@@ -72,8 +77,9 @@ func answerDNS(query []byte) ([]byte, error) {
 	}
 	name := strings.ToLower(q.Name.String())
 	local := name == "localhost." || name == ReboundName+"."
+	mixed := name == MixedName+"."
 	rcode := dnsmessage.RCodeNameError
-	if local {
+	if local || mixed {
 		rcode = dnsmessage.RCodeSuccess
 	}
 	b := dnsmessage.NewBuilder(nil, dnsmessage.Header{
@@ -91,8 +97,13 @@ func answerDNS(query []byte) ([]byte, error) {
 		return nil, err
 	}
 	rh := dnsmessage.ResourceHeader{Name: q.Name, Class: dnsmessage.ClassINET, TTL: 60}
+	if mixed && q.Type == dnsmessage.TypeA {
+		if err := b.AResource(rh, dnsmessage.AResource{A: [4]byte{203, 0, 113, 9}}); err != nil {
+			return nil, err
+		}
+	}
 	switch {
-	case local && q.Type == dnsmessage.TypeA:
+	case (local || mixed) && q.Type == dnsmessage.TypeA:
 		err = b.AResource(rh, dnsmessage.AResource{A: [4]byte{127, 0, 0, 1}})
 	case local && q.Type == dnsmessage.TypeAAAA:
 		err = b.AAAAResource(rh, dnsmessage.AAAAResource{AAAA: [16]byte(net.IPv6loopback)})

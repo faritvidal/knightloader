@@ -115,7 +115,7 @@ func (a *App) checkHandover(taskID, address string) error {
 	if reach > 0 {
 		limit = httpx.Scope(reach - 1)
 	} else if l, err := url.Parse(link); err == nil && l.Hostname() != "" {
-		limit = httpx.ScopeOfHostFor(ctx, class, l.Hostname())
+		limit = httpx.LimitOfHostFor(ctx, class, l.Hostname())
 	}
 	if httpx.ScopeOfHostFor(ctx, class, u.Hostname()) > limit {
 		return errors.New("the download address the service gave leads into the home network")

@@ -635,7 +635,7 @@ func (qb *qbitClient) fetch(ctx context.Context, u string) (magnet string, body 
 		return "", nil
 	}
 	// A public link must not redirect into the home network.
-	req = req.WithContext(httpx.Confine(ctx, httpx.ScopeOfHostFor(ctx, httpx.ClassHosters, req.URL.Hostname())))
+	req = req.WithContext(httpx.Confine(ctx, httpx.LimitOfHostFor(ctx, httpx.ClassHosters, req.URL.Hostname())))
 	resp, err := qb.fetcher.Do(req)
 	if err != nil {
 		return "", nil

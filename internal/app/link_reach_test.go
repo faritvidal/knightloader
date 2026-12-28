@@ -168,11 +168,13 @@ func TestAFreshLinkIntoTheHomeNetworkIsRefused(t *testing.T) {
 	a := newCrawlApp(t, false)
 	HandoverAnywhere.Store(false)
 	t.Cleanup(func() { HandoverAnywhere.Store(true) })
-	handedOver(a, core.Task{ID: "h", URL: "https://203.0.113.9/file/abc", Resolver: "realdebrid"})
-	job := engine.Job{Relink: func(context.Context) (string, error) { return lanFile, nil }}
-	a.checkRelinks(&job, "h")
-	if _, err := job.Relink(t.Context()); err == nil {
-		t.Error("a fresh link into the home network was taken")
+	for _, host := range []string{"203.0.113.9", testenv.MixedName} {
+		handedOver(a, core.Task{ID: "h", URL: "https://" + host + "/file/abc", Resolver: "realdebrid"})
+		job := engine.Job{Relink: func(context.Context) (string, error) { return lanFile, nil }}
+		a.checkRelinks(&job, "h")
+		if _, err := job.Relink(t.Context()); err == nil {
+			t.Errorf("a fresh link into the home network was taken for a file on %s", host)
+		}
 	}
 }
 
