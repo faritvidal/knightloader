@@ -126,7 +126,9 @@ func (reg *Registry) closedToWindow(method, p string) bool {
 // reaches it: every route without the sign-in, apart from the doors
 // closedToWindow names.
 func (o *remoteWindows) windowUI(w http.ResponseWriter, r *http.Request) {
-	p := path.Clean("/" + r.URL.Path)
+	// The other instance names the base path, so the doors go by the path that
+	// is left once the handler has taken it off.
+	p := path.Clean("/" + stripBasePath(r.URL, forwardedBasePath(r)).Path)
 	phone := windowPhone(r) != ""
 	switch {
 	case phone && phoneSignIn[r.Method+" "+p]:

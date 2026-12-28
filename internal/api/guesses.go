@@ -55,6 +55,44 @@ func (g *guesses) try(check func() (bool, error)) (bool, error) {
 	return fits, err
 }
 
+// maxGuessers is how many addresses addressGuesses keeps apart.
+const maxGuessers = 1024
+
+// addressGuesses keeps a line of guesses for each address, so a stranger who
+// guesses holds up nobody else. The checks themselves run one at a time, since
+// each is made to be costly.
+type addressGuesses struct {
+	// first is each line's guesses.first.
+	first time.Duration
+
+	mu    sync.Mutex
+	lines map[string]*guesses
+
+	checking sync.Mutex
+}
+
+func (g *addressGuesses) try(addr string, check func() (bool, error)) (bool, error) {
+	return g.line(addr).try(func() (bool, error) {
+		g.checking.Lock()
+		defer g.checking.Unlock()
+		return check()
+	})
+}
+
+func (g *addressGuesses) line(addr string) *guesses {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if l, ok := g.lines[addr]; ok {
+		return l
+	}
+	if len(g.lines) >= maxGuessers || g.lines == nil {
+		g.lines = map[string]*guesses{}
+	}
+	l := &guesses{first: g.first}
+	g.lines[addr] = l
+	return l
+}
+
 // refuseGuess answers an error of try, if it is one.
 func refuseGuess(w http.ResponseWriter, err error) bool {
 	if !errors.Is(err, errGuessesFull) {

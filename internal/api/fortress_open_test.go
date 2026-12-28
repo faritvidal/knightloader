@@ -17,6 +17,7 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/apitoken"
 	"github.com/junkerderprovinz/knightloader/internal/app"
 	"github.com/junkerderprovinz/knightloader/internal/buildinfo"
+	"github.com/junkerderprovinz/knightloader/internal/masterkey"
 )
 
 const (
@@ -349,5 +350,19 @@ func TestAnOpenedPageLivesUnderTheTabsPrefixWhateverTheBasePath(t *testing.T) {
 	prefix := strings.TrimPrefix(tab, p.opener.URL) + "/"
 	if code != http.StatusOK || !strings.Contains(page, baseElement(prefix)) {
 		t.Errorf("under a base path the member's page answered %d without the base %s: %.300s", code, prefix, page)
+	}
+}
+
+func TestATabOfTheFortressNeverReachesTheDesktopsLock(t *testing.T) {
+	t.Parallel()
+	p := openingTwo(t, true)
+	_, box := boxedApp(t)
+	p.b.MasterLock = masterkey.NewGuard(p.b.DataDir, box.AppPassword())
+	p.b.SetSelfServeHandler(withBasePath(masterGate(p.b, &guesses{}, p.b.SelfServeHandler())))
+	tab := p.tab(t)
+	for _, c := range []struct{ method, sub string }{{http.MethodGet, ""}, {http.MethodPost, "/unlock"}, {http.MethodPost, "/lock"}} {
+		if code, body := inTab(t, c.method, tab+masterPath+c.sub, "{}"); code != http.StatusForbidden || codeOf([]byte(body)) != "notThroughFortress" {
+			t.Errorf("%s %s in a tab = %d %s, want it closed", c.method, masterPath+c.sub, code, body)
+		}
 	}
 }

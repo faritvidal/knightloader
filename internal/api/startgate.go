@@ -3,6 +3,7 @@ package api
 import (
 	"errors"
 	"log"
+	"net"
 	"net/http"
 	"strings"
 	"sync"
@@ -22,7 +23,7 @@ type StartGate struct {
 	unlock func(secret string) error
 	// page is the interface, which asks for the secret.
 	page  http.Handler
-	tries guesses
+	tries addressGuesses
 
 	waiting http.Handler
 	app     atomic.Pointer[http.Handler]
@@ -73,9 +74,9 @@ func (g *StartGate) isOpen() bool {
 	}
 }
 
-// try opens the key with secret, once.
-func (g *StartGate) try(secret string) (bool, error) {
-	return g.tries.try(func() (bool, error) {
+// try opens the key with secret, once, for a visitor from addr.
+func (g *StartGate) try(addr, secret string) (bool, error) {
+	return g.tries.try(addr, func() (bool, error) {
 		if g.isOpen() {
 			return true, nil
 		}
@@ -126,7 +127,8 @@ func (g *StartGate) take(w http.ResponseWriter, r *http.Request) {
 		writeRefusal(w, http.StatusConflict, "notWaitingFor", "the start does not wait for that", nil)
 		return
 	}
-	fits, err := g.try(body.Secret)
+	addr, _, _ := net.SplitHostPort(r.RemoteAddr)
+	fits, err := g.try(addr, body.Secret)
 	switch {
 	case refuseGuess(w, err):
 	case err != nil:

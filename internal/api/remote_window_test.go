@@ -63,6 +63,7 @@ func (g *windowGroup) Call(ctx context.Context, _, method, path string, body []b
 		g.mu.Unlock()
 	}
 	req := httptest.NewRequestWithContext(ctx, method, path, bytes.NewReader(body))
+	req.Host = ""
 	if len(body) > 0 {
 		req.Header.Set("Content-Type", "application/json")
 	}
@@ -922,7 +923,7 @@ func TestTheWindowsRouteAnswersAnInstanceAlone(t *testing.T) {
 		t.Errorf("a phone's window call = %d %s", rec.Code, rec.Body)
 	}
 	rec = httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodPost, remotePeerPath, bytes.NewReader(framed))
+	req := httptest.NewRequest(http.MethodPost, "http://127.0.0.1:8080"+remotePeerPath, bytes.NewReader(framed))
 	req.Header.Set("Content-Type", "application/json")
 	h.ServeHTTP(rec, req)
 	if rec.Code != http.StatusForbidden || codeOf(rec.Body.Bytes()) != "notFromInstance" {
@@ -1000,5 +1001,25 @@ func TestAWindowsFrameKeepsItsHeadAndBody(t *testing.T) {
 	}
 	if _, err := remoteUnframe([]byte{0, 0, 1, 0, '{'}, &a); err == nil {
 		t.Error("a frame shorter than it says read")
+	}
+}
+
+// The base path of a window is the other instance's to name, so the doors go
+// by the path that is served in the end.
+func TestAClosedDoorStaysClosedUnderAnyBasePath(t *testing.T) {
+	t.Parallel()
+	p := pairForWindows(t)
+	framed, err := remoteFrame(remoteAsk{Method: http.MethodPost, Target: "/x/api/system/restart", Prefix: "/x/", Guarded: true}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	status, body, err := p.group.Call(context.Background(), nasID, http.MethodPost, remotePeerPath, framed)
+	if err != nil || status != http.StatusOK {
+		t.Fatalf("the member answered %d %s, %v", status, body, err)
+	}
+	var answer remoteAnswer
+	content, err := remoteUnframe(body, &answer)
+	if err != nil || answer.Status != http.StatusForbidden || codeOf(content) != "closedToWindow" {
+		t.Errorf("a restart under a base path of the caller's = %d %s, %v, want a closed door", answer.Status, content, err)
 	}
 }
