@@ -15,6 +15,9 @@ import (
 // sealPurpose binds a sealed task password to this table.
 const sealPurpose = "tasks.password"
 
+// parkedPurpose binds a sealed ParkedState bucket to its place.
+const parkedPurpose = "uistate.parked"
+
 // OpenWithKey is Open with an app key. A task's archive and download
 // passwords are then sealed in the database, and only there: All hands them
 // out in the clear, so the interface and the redaction for group members and
@@ -32,8 +35,8 @@ func OpenWithKey(path string, key *appkey.Key) (*Store, error) {
 	return s, nil
 }
 
-// UseKey seals the task passwords with key from here on, and those already
-// there. A nil key leaves them in the clear.
+// UseKey seals the task passwords and the ParkedState bucket with key from
+// here on, and those already there. A nil key leaves them in the clear.
 func (s *Store) UseKey(key *appkey.Key) error {
 	if key == nil {
 		return nil
@@ -68,7 +71,12 @@ func (s *Store) sealPlainPasswords() error {
 	if err := rows.Err(); err != nil {
 		return fmt.Errorf("store: sealing task passwords: %w", err)
 	}
-	if len(plain) == 0 {
+	parked, err := s.UIState(ParkedState)
+	if err != nil {
+		return fmt.Errorf("store: sealing the settings of the switched-off modules: %w", err)
+	}
+	parkedPlain := parked != "" && !appkey.IsSealed(parked)
+	if len(plain) == 0 && !parkedPlain {
 		return nil
 	}
 	ctx := context.Background()
@@ -98,6 +106,15 @@ func (s *Store) sealPlainPasswords() error {
 		}
 		if _, err := tx.Exec(`UPDATE tasks SET password=?, download_password=? WHERE id=?`, password, download, r.id); err != nil {
 			return fmt.Errorf("store: sealing task passwords: %w", err)
+		}
+	}
+	if parkedPlain {
+		value, err := s.appKey.SealString(parkedPurpose, parked)
+		if err != nil {
+			return fmt.Errorf("store: sealing the settings of the switched-off modules: %w", err)
+		}
+		if _, err := tx.Exec(`UPDATE uistate SET value=? WHERE key=?`, value, ParkedState); err != nil {
+			return fmt.Errorf("store: sealing the settings of the switched-off modules: %w", err)
 		}
 	}
 	if err := tx.Commit(); err != nil {
@@ -145,9 +162,9 @@ func (s *Store) openPasswords(t *core.Task) {
 	}
 }
 
-// OpenPasswordsIn puts the sealed task passwords in db, a backup's copy, back
-// in the clear, since it has to restore under another app key or none. One the
-// key does not open is dropped, as openPasswords does.
+// OpenPasswordsIn puts the sealed task passwords and the ParkedState bucket in
+// db, a backup's copy, back in the clear, since it has to restore under another
+// app key or none. One the key does not open is dropped, as openPasswords does.
 func OpenPasswordsIn(db *sql.DB, key *appkey.Key) error {
 	if key == nil {
 		return nil
@@ -178,6 +195,13 @@ func OpenPasswordsIn(db *sql.DB, key *appkey.Key) error {
 		if _, err := s.db.Exec(`UPDATE tasks SET password=?, download_password=? WHERE id=?`, t.Password, t.DownloadPassword, t.ID); err != nil {
 			return fmt.Errorf("store: opening task passwords: %w", err)
 		}
+	}
+	parked, err := s.Parked()
+	if err != nil {
+		return fmt.Errorf("store: opening the settings of the switched-off modules: %w", err)
+	}
+	if _, err := s.db.Exec(`UPDATE uistate SET value=? WHERE key=?`, parked, ParkedState); err != nil {
+		return fmt.Errorf("store: opening the settings of the switched-off modules: %w", err)
 	}
 	return nil
 }

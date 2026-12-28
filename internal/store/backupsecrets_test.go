@@ -42,6 +42,9 @@ func TestASnapshotWithoutSecretsHoldsNone(t *testing.T) {
 	if err := signInStore(t, live).Apply(context.Background(), signin.Doc{Kind: "account", ID: "owner", Data: []byte(`{"id":"owner","password":"owner-hash"}`)}); err != nil {
 		t.Fatal(err)
 	}
+	if err := live.SetParked(`{"feeds":"PARKED"}`); err != nil {
+		t.Fatal(err)
+	}
 	snapshot := snapshotOf(t, live)
 	if err := OpenPasswordsIn(snapshot.DB, key); err != nil {
 		t.Fatal(err)
@@ -58,7 +61,7 @@ func TestASnapshotWithoutSecretsHoldsNone(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, secret := range []string{archivePassword, downloadPassword, "owner-hash"} {
+	for _, secret := range []string{archivePassword, downloadPassword, "owner-hash", "PARKED"} {
 		if bytes.Contains(raw, []byte(secret)) {
 			t.Errorf("the snapshot still holds %q", secret)
 		}

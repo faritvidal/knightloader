@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -103,6 +104,9 @@ func TestPasswordsStoredBeforeTheKeyAreSealedOnOpen(t *testing.T) {
 	if p, d := stored(t, plain, "t1"); p != archivePassword || d != downloadPassword {
 		t.Fatalf("without a key the columns hold %q and %q, want the passwords as they are", p, d)
 	}
+	if err := plain.SetParked(`{"feeds":["https://indexer.example/?apikey=key"]}`); err != nil {
+		t.Fatal(err)
+	}
 	plain.Close()
 
 	s := openAt(t, path, newKey(t))
@@ -113,6 +117,12 @@ func TestPasswordsStoredBeforeTheKeyAreSealedOnOpen(t *testing.T) {
 	}
 	if p, d := stored(t, s, "t2"); p != "" || d != "" {
 		t.Fatalf("a task without passwords got %q and %q", p, d)
+	}
+	if raw, err := s.UIState(ParkedState); err != nil || !appkey.IsSealed(raw) {
+		t.Errorf("what the switched-off modules keep is stored as %q, %v", raw, err)
+	}
+	if parked, err := s.Parked(); err != nil || !strings.Contains(parked, "apikey=key") {
+		t.Errorf("it reads back as %q, %v", parked, err)
 	}
 	all, err := s.All()
 	if err != nil {

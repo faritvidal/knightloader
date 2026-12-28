@@ -460,3 +460,8 @@ func isMagnet(link string) bool {
 func (a *App) UIState(key string) (string, error) { return a.Store.UIState(key) }
 
 func (a *App) SetUIState(key, value string) error { return a.Store.SetUIState(key, value) }
+
+// Parked is what the switched-off modules keep for the day they come back.
+func (a *App) Parked() (string, error) { return a.Store.Parked() }
+
+func (a *App) SetParked(value string) error { return a.Store.SetParked(value) }

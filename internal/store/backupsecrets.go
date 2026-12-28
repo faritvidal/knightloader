@@ -9,10 +9,10 @@ import (
 )
 
 // StripSecretsIn empties the task passwords in db, a backup's copy of the
-// store, takes the logins out of the links it keeps and drops its sign-in, for
-// a backup that goes without its secrets. It returns the tasks that had a
-// password. The database is rebuilt, so none of them stays behind on a free
-// page.
+// store, takes the logins out of the links it keeps and drops its sign-in and
+// a ParkedState bucket that is not sealed, for a backup that goes without its
+// secrets. It returns the tasks that had a password. The database is rebuilt,
+// so none of them stays behind on a free page.
 func StripSecretsIn(db *sql.DB) ([]string, error) {
 	rows, err := db.Query(`SELECT id FROM tasks WHERE password != '' OR download_password != '' ORDER BY id`)
 	if err != nil {
@@ -25,6 +25,7 @@ func StripSecretsIn(db *sql.DB) ([]string, error) {
 	for _, stmt := range []string{
 		`PRAGMA secure_delete = ON`,
 		`UPDATE tasks SET password = '', download_password = '' WHERE password != '' OR download_password != ''`,
+		`DELETE FROM uistate WHERE key = '` + ParkedState + `' AND value NOT LIKE 'kl-sealed:%'`,
 		`DROP TABLE IF EXISTS ` + SignInTable,
 	} {
 		if _, err := db.Exec(stmt); err != nil {
