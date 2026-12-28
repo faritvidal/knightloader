@@ -71,8 +71,9 @@ func (r Resolver) Resolve(ctx context.Context, req resolver.Request) (resolver.R
 	}
 
 	probe, err := set.Preflight(ctx, r.client(), req.URL)
-	if errors.Is(err, httpx.ErrRefused) {
-		// Handed on as it is, the download would follow the same redirects.
+	if errors.Is(err, httpx.ErrRefused) || errors.Is(err, errAway) {
+		// Handed on as it is, the download would follow the same redirects,
+		// with the headers.
 		return resolver.Result{}, err
 	}
 	if err != nil {

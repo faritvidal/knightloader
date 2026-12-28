@@ -68,6 +68,9 @@ type Probe struct {
 	Status int
 }
 
+// errAway is a probe that failed after a redirect off the profile's origin.
+var errAway = errors.New("hostheaders: the server the link leads to did not answer")
+
 // Preflight follows rawurl's redirect chain with this profile's headers and
 // reports the final URL together with the headers still allowed there.
 //
@@ -90,14 +93,25 @@ func (s Set) Preflight(ctx context.Context, base *http.Client, rawurl string) (P
 		req.Header.Set(name, value)
 	}
 	req.Header.Set("Range", "bytes=0-0")
-	resp, err := s.Client(base).Do(req)
+	hc := s.Client(base)
+	left := false
+	check := hc.CheckRedirect
+	hc.CheckRedirect = func(req *http.Request, via []*http.Request) error {
+		left = left || OriginOf(req.URL.String()) != s.Origin
+		return check(req, via)
+	}
+	resp, err := hc.Do(req)
 	if errors.Is(err, httpx.ErrRefused) {
 		return Probe{}, fmt.Errorf("hostheaders: %s was not fetched: %w", redactURL(rawurl), httpx.ErrRefused)
 	}
 	if err != nil {
 		// Not wrapped: *url.Error prints the full URL, and a signed link
 		// carries its credential in the query.
-		return Probe{}, fmt.Errorf("hostheaders: %s could not be reached", redactURL(rawurl))
+		err := fmt.Errorf("hostheaders: %s could not be reached", redactURL(rawurl))
+		if left {
+			err = fmt.Errorf("%w: %w", errAway, err)
+		}
+		return Probe{}, err
 	}
 	defer func() {
 		// Bounded in case the server ignored the Range.
