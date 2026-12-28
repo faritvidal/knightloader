@@ -103,7 +103,7 @@ func familyNamed(name string, families []codecFamily) codecFamily {
 			return f
 		}
 	}
-	return codecFamily{name: name, match: regexp.MustCompile("^" + name)}
+	return codecFamily{name: name, match: regexp.MustCompile("^" + regexp.QuoteMeta(name))}
 }
 
 // familyRank orders families as their table lists them, unlisted ones last.

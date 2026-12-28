@@ -1091,3 +1091,14 @@ func TestATrackIsNamedByTheQualityYouTubeGivesIt(t *testing.T) {
 		})
 	}
 }
+
+func TestAnAudioFormatNobodyOffersHasNoExtension(t *testing.T) {
+	for _, format := range []string{"(", "x*", "nope"} {
+		if ext := AudioFormatExt(format); ext != "" {
+			t.Errorf("AudioFormatExt(%q) = %q", format, ext)
+		}
+		if ext, size := AudioFile(format, []FormatEntry{{Vcodec: "none", Acodec: "opus", Abr: 128, Filesize: 1}}); ext != "" || size != 0 {
+			t.Errorf("AudioFile(%q) = %q, %d", format, ext, size)
+		}
+	}
+}
