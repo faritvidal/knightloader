@@ -146,9 +146,11 @@ const reachTimeout = 30 * time.Second
 
 // reachClient is iconClient without its shorter limits, so reachTimeout
 // alone decides.
-var reachClient = httpx.New(httpx.Options{
+var reachClient = httpx.New(reachOptions)
+
+var reachOptions = httpx.Options{
 	Timeout: httpx.NoTimeout, ResponseHeaderTimeout: reachTimeout, Class: httpx.ClassHosters,
-})
+}
 
 // OfflineReason says why host's site is offline, or "" when it answers as the
 // hoster. A challenge or login page counts as the hoster, since a browser

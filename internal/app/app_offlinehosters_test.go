@@ -274,7 +274,7 @@ func TestTheCheckWaitsForAProxyToGiveUpOnItsServer(t *testing.T) {
 	if c := reachClient.Timeout; c != 0 && c <= proxyGivesUp {
 		t.Errorf("the client gives up after %v, want more than %v", c, proxyGivesUp)
 	}
-	if h := reachClient.Transport.(*http.Transport).ResponseHeaderTimeout; h != 0 && h <= proxyGivesUp {
+	if h := reachOptions.ResponseHeaderTimeout; h <= proxyGivesUp {
 		t.Errorf("the transport waits %v for an answer, want more than %v", h, proxyGivesUp)
 	}
 }
