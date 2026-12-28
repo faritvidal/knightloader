@@ -752,13 +752,16 @@ chrome.storage.onChanged.addListener((changes, area) => {
   if (changes.clipWatch.newValue === true) void renewClipLease();
   else {
     void leaveClipLease();
-    void chrome.permissions.remove({ permissions: ['clipboardRead'] }).catch(() => false);
+    void releaseClipboard();
   }
 });
 chrome.permissions.onAdded.addListener(() => void applyClip());
 chrome.permissions.onRemoved.addListener(() => void applyClip());
 chrome.runtime.onStartup?.addListener(() => void applyClip());
-chrome.runtime.onInstalled.addListener(() => void applyClip());
+chrome.runtime.onInstalled.addListener(async () => {
+  void applyClip();
+  if (!(await clipState()).wanted) await releaseClipboard();
+});
 
 chrome.alarms?.onAlarm.addListener(async (alarm) => {
   if (alarm.name !== CLIP_ALARM) return;
@@ -769,3 +772,5 @@ chrome.alarms?.onAlarm.addListener(async (alarm) => {
 // Firefox reloads this page for any event after unloading it, and the reader
 // has to start again with it.
 void applyClip();
+const releaseClipboard = () => chrome.permissions.remove({ permissions: ['clipboardRead'] }).catch(() => false);
+

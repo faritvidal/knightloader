@@ -259,6 +259,18 @@ function background({ stopAnswer = false, alarms = new Map(), firefox = false } 
   if (removed.join() !== 'clipboardRead') fail(`switching the watch off gave back ${JSON.stringify(removed)}, want clipboardRead`);
 }
 
+// A browser can hold the clipboard with the watch off. An update gives it back
+// there, and leaves it to a watch that is on.
+for (const on of [false, true]) {
+  const { chrome, store } = background();
+  const removed = [];
+  chrome.permissions.remove = async (p) => void removed.push(...(p.permissions ?? []));
+  Object.assign(store, { clipWatch: on, cnlEnabled: false });
+  for (const f of chrome.runtime.onInstalled.listeners) f({ reason: 'update' });
+  await new Promise((r) => setTimeout(r, 10));
+  if (removed.join() !== (on ? '' : 'clipboardRead')) fail(`an update with the watch ${on ? 'on' : 'off'} gave back ${JSON.stringify(removed)}`);
+}
+
 // The browser starts the background again and again, often more than once a
 // minute. Each start must leave the renewal alarm running, not set it back.
 {
