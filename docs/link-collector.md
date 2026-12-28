@@ -7,7 +7,7 @@ Every link you add waits here first. KnightLoader looks up its name, size and wh
 1. Open **Link collector**, paste your links into the box, one per line, and click **Add links**. The other ways are in [Getting links in](getting-links-in.md).
 2. Watch the **Status** column fill in. A link that nothing can download stays in the list with the reason.
 3. To see only some states, open the filter arrow in the **Status** header and pick **Online**, **Offline** or **Could not be checked**.
-4. To deal with all links from one host at once, open the filter arrow in the **Host** header. Click a host's name to see only its links, or the button at the end of its row to select them all.
+4. To remove all links from one site, click the small arrow beside the column title **Host**. A window opens with every site in your list. At the end of the site's row, click **Select the links from …**, then right-click a selected link and choose **Remove**. To see only that site's links, click its name in the window. **Clear** in the same window shows all links again.
 
 ![The link collector with the box for new links, two packages of links and the button Start all.](assets/screenshots/link-collector-list.png)
 
