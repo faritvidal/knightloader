@@ -7,7 +7,7 @@ Eine Sicherung ist eine Datei mit allem, was KnightLoader speichert: Einstellung
 1. Öffne **Einstellungen > Allgemein** und such die Karte **Automatische Sicherungen**.
 2. Klick auf **Sicherung herunterladen**.
 
-Hast du ein Passwort gesetzt, ist die Datei damit gesperrt. Ohne Passwort bleiben gespeicherte Passwörter, Schlüssel und die Kopplung draußen.
+Hast du ein Passwort gesetzt, ist die Datei damit gesperrt. Ohne Passwort bleiben gespeicherte Passwörter, Schlüssel und die Kopplung draußen. Die Download-Liste ist immer dabei, und ihre Links können persönliche Schlüssel enthalten. Vergib deshalb ein Passwort, bevor du eine Sicherung herunterlädst.
 
 ## Nach Zeitplan sichern {#automatic}
 
