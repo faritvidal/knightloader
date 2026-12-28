@@ -459,7 +459,7 @@ func TestDownloadClientReportsAHeldLinkAsFailed(t *testing.T) {
 		s.LinkFilter = rules.Set{Rules: []rules.Rule{{
 			Name:       "no samples",
 			Conditions: []rules.Condition{{Field: rules.FieldURL, Op: rules.OpContains, Value: "sample"}},
-			Action:     rules.Action{Reject: true, Reason: "sample files are not wanted here"},
+			Action:     rules.Action{Reject: true, Reason: "sample files are not wanted here, see https://wiki.example/?apikey=s3cr3tkey"},
 		}}}
 	})
 
@@ -487,6 +487,8 @@ func TestDownloadClientReportsAHeldLinkAsFailed(t *testing.T) {
 	}
 	if msg, _ := rows[0]["fail_message"].(string); !strings.Contains(msg, "sample files are not wanted here") {
 		t.Errorf("fail_message = %q, want the filter's own reason so the log says which rule caught it", msg)
+	} else if strings.Contains(msg, "s3cr3tkey") {
+		t.Errorf("fail_message = %q, want the address in it without its key", msg)
 	}
 	if got, _ := rows[0]["storage"].(string); strings.TrimSpace(got) == "" {
 		t.Error("the history slot names no folder; Sonarr imports from storage")

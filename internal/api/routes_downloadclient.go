@@ -460,7 +460,7 @@ func (dc *downloadClient) serveHistory(w http.ResponseWriter, r *http.Request) {
 	slots := make([]map[string]any, 0, len(views))
 	for _, v := range views {
 		slots = append(slots, map[string]any{
-			"fail_message":  v.failMsg,
+			"fail_message":  core.RedactText(v.failMsg),
 			"bytes":         v.size,
 			"category":      v.grab.Category,
 			"nzb_name":      v.grab.Name,

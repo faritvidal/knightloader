@@ -29,6 +29,7 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/proxycfg"
 	"github.com/junkerderprovinz/knightloader/internal/reconnect"
 	"github.com/junkerderprovinz/knightloader/internal/settings"
+	"github.com/junkerderprovinz/knightloader/internal/startupcheck"
 	"github.com/junkerderprovinz/parleyport/kit/group"
 	"github.com/junkerderprovinz/parleyport/kit/member"
 )
@@ -355,6 +356,35 @@ func TestTheBundleShipsNoDataFolder(t *testing.T) {
 			if strings.Contains(m.body, spelling) {
 				t.Errorf("%s carries the data folder as %q", m.name, spelling)
 			}
+		}
+	}
+}
+
+func TestTheBundleNamesNoHomeFolder(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	srv, a := testServer(t)
+	t.Cleanup(srv.Close)
+	s := a.Settings.Get()
+	s.DownloadDir = filepath.Join(home, "Downloads")
+	if err := os.Mkdir(s.DownloadDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.ApplySettings(s); err != nil {
+		t.Fatal(err)
+	}
+	a.StartStartupCheck()
+	waitFor(t, "the startup check", func() bool { return a.StartupReport().State != startupcheck.StateRunning })
+	members := membersByName(fetchBundle(t, srv.URL, ""))
+	for _, name := range []string{"startup.json", "settings.json"} {
+		for _, spelling := range spellingsInJSON(t, home) {
+			if strings.Contains(members[name], spelling) {
+				t.Errorf("%s carries the home folder as %q", name, spelling)
+			}
+		}
+		if !strings.Contains(members[name], "Downloads") {
+			t.Errorf("%s lost the folder below it: %s", name, members[name])
 		}
 	}
 }

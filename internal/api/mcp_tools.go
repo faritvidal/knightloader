@@ -358,11 +358,13 @@ func mcpDownloadOf(t *core.Task) mcpDownload {
 	return d
 }
 
-func mcpMatches(t *core.Task, query string) bool {
+// mcpMatches searches what the answer shows, so a search cannot find out a
+// credential the answer leaves out.
+func mcpMatches(task *core.Task, query string) bool {
 	if query == "" {
 		return true
 	}
-	q := strings.ToLower(query)
+	t, q := task.WithoutCredentials(), strings.ToLower(query)
 	for _, s := range []string{t.Name, t.Package, t.Host} {
 		if strings.Contains(strings.ToLower(s), q) {
 			return true

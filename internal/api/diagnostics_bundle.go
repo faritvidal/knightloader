@@ -97,12 +97,12 @@ func buildBundle(a *app.App) []diagFile {
 	text("heap.txt", pprofText("heap"))
 	add("tools.json", facts.tools)
 	add("state.json", facts.state)
-	add("startup.json", facts.startup)
+	add("startup.json", facts.mask.all(facts.startup))
 
 	// Through the same redaction as GET /api/diagnostics, so the two cannot
 	// disagree about what counts as a secret.
 	d := buildDiagnostics(a)
-	add("settings.json", map[string]any{"settings": d.Settings, "archivePasswordCount": d.ArchivePasswordCount})
+	add("settings.json", facts.mask.all(map[string]any{"settings": d.Settings, "archivePasswordCount": d.ArchivePasswordCount}))
 	add("storage.json", map[string]any{
 		"storeBytes": d.StoreBytes, "storeReclaimableBytes": d.StoreReclaimableBytes,
 		"settingsBytes": d.SettingsBytes, "settingsPresent": d.SettingsPresent, "logFile": d.LogFile,

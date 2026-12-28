@@ -1,6 +1,7 @@
 package api
 
 import (
+	"encoding/json"
 	"errors"
 	"net"
 	"net/netip"
@@ -471,6 +472,35 @@ func (m pathMask) apply(s string) string {
 		}
 	}
 	return s
+}
+
+// all masks every string in the JSON form of v.
+func (m pathMask) all(v any) any {
+	raw, err := json.Marshal(v)
+	if err != nil {
+		return err.Error()
+	}
+	var doc any
+	if err := json.Unmarshal(raw, &doc); err != nil {
+		return err.Error()
+	}
+	return m.walk(doc)
+}
+
+func (m pathMask) walk(doc any) any {
+	switch doc := doc.(type) {
+	case string:
+		return m.apply(doc)
+	case []any:
+		for i := range doc {
+			doc[i] = m.walk(doc[i])
+		}
+	case map[string]any:
+		for k := range doc {
+			doc[k] = m.walk(doc[k])
+		}
+	}
+	return doc
 }
 
 // replacePathPrefix replaces dir wherever it stands as a whole folder in s,

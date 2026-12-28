@@ -383,10 +383,14 @@ func TestGenerationPathRefusesAnIndexItDoesNotKeep(t *testing.T) {
 // same argument TestDiagnosticsShipsNoPaths pins for the store and settings
 // paths.
 func TestRedactedDropsThePath(t *testing.T) {
-	st := FileState{Enabled: true, Path: `C:\Users\Someone\AppData\kl\logs\knightloader.log`, Bytes: 42}
+	st := FileState{Enabled: true, Path: `C:\Users\Someone\AppData\kl\logs\knightloader.log`, Bytes: 42,
+		Problem: `open C:\Users\Someone\AppData\kl\logs\knightloader.log: access is denied`}
 	got := st.Redacted()
 	if got.Path != "" {
 		t.Errorf("Redacted().Path = %q, want empty", got.Path)
+	}
+	if strings.Contains(got.Problem, "Someone") || !strings.Contains(got.Problem, "access is denied") {
+		t.Errorf("Redacted().Problem = %q, want the reason without the folder", got.Problem)
 	}
 	if !got.Enabled || got.Bytes != 42 {
 		t.Errorf("Redacted() dropped more than the path: %+v", got)

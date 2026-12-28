@@ -51,8 +51,8 @@ func TestTheAPIsCaptchaIsSolvedAndTheSignInMadeAgain(t *testing.T) {
 		t.Fatalf("captchas = %+v, want one", s.captchas)
 	}
 	c := s.captchas[0]
-	if c.Kind != hoster.Recaptcha || c.SiteKey != siteKey || c.PageURL != srv.URL+"/api/v2/solveCaptcha?user=john%40example.com" {
-		t.Errorf("captcha = %+v, want Nitroflare's reCAPTCHA on its solveCaptcha page", c)
+	if c.Kind != hoster.Recaptcha || c.SiteKey != siteKey || c.PageURL != srv.URL+"/api/v2/solveCaptcha" {
+		t.Errorf("captcha = %+v, want Nitroflare's reCAPTCHA on its solveCaptcha page without the account", c)
 	}
 	want := []string{"GET /api/v2/getKeyInfo", "POST /api/v2/solveCaptcha", "GET /api/v2/solveCaptcha", "GET /api/v2/getKeyInfo"}
 	if got := srv.Requests(); !slices.Equal(got, want) {

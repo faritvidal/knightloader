@@ -261,8 +261,14 @@ func mapValues(m map[string]string, f func(*string)) map[string]string {
 // Scrubbed is s for a document that leaves the owner's hands, such as the
 // diagnostics bundle: every value mapSecrets reaches is replaced by
 // reconnect.RedactedPassword, and an address keeps only its scheme and host,
-// which says what is configured without the token in its path or query.
+// which says what is configured without the token in its path or query. The
+// media hooks' addresses go the same way, although the settings keep them in
+// the clear.
 func (s Settings) Scrubbed() Settings {
+	s.MediaHooks = slices.Clone(s.MediaHooks)
+	for i := range s.MediaHooks {
+		s.MediaHooks[i].URL = core.HostOf(s.MediaHooks[i].URL)
+	}
 	out, _ := s.mapSecrets(func(v string) (string, error) {
 		if v == "" {
 			return v, nil
