@@ -216,14 +216,14 @@ func destDir(path string) string {
 	if loc := firstPart.FindStringIndex(base); loc != nil {
 		base = base[:loc[0]]
 	}
-	out := filepath.Join(filepath.Dir(path), base)
-	if out == filepath.Clean(path) {
-		// Nothing came off the name, so the folder next to the archive is the
-		// archive itself and MkdirAll would fail on it. It happens for a file
-		// whose name promises nothing and whose magic bytes decided the format.
-		out += "-extracted"
+	if base == filepath.Base(path) || strings.Trim(base, ". ") == "" {
+		// Nothing came off the name, or nothing but dots is left of it, so the
+		// folder would be the archive itself or the one it lies in. The first
+		// happens for a file whose name promises nothing and whose magic bytes
+		// decided the format.
+		base = filepath.Base(path) + "-extracted"
 	}
-	return out
+	return filepath.Join(filepath.Dir(path), base)
 }
 
 // target is the folder one extraction writes into, with the check every file's
@@ -233,6 +233,9 @@ type target struct {
 	barred func(path string) error
 	// root is the folder taken off the front of every entry name, or "".
 	root string
+	// collision is what a file written beside the archive does about one of its
+	// name that is already there.
+	collision collide.Policy
 }
 
 // unwrapped is t with the one folder every file sits in taken off their names,
@@ -774,8 +777,12 @@ func openXz(r io.Reader) (io.ReadCloser, error) {
 	return io.NopCloser(xr), nil
 }
 
+// zstdWindow is the most the zstd program itself decodes unless it is told
+// otherwise. The decoder holds the whole window in memory.
+const zstdWindow = 128 << 20
+
 func openZstd(r io.Reader) (io.ReadCloser, error) {
-	zr, err := zstd.NewReader(r)
+	zr, err := zstd.NewReader(r, zstd.WithDecoderMaxWindow(zstdWindow))
 	if err != nil {
 		return nil, err
 	}
@@ -847,6 +854,16 @@ func extractCompressed(path string, dest target, suffix string, open func(io.Rea
 	if err != nil {
 		return nil, err
 	}
+	if policy := ParseCollision(string(dest.collision)); policy != collide.Overwrite {
+		r, err := collide.Handover(dst, policy)
+		if err != nil {
+			return nil, err
+		}
+		if r.Action == collide.Skipped {
+			return nil, &DestinationTakenError{Dir: dst}
+		}
+		dst = r.Path
+	}
 	if err := writeFile(dst, 0, br); err != nil {
 		return nil, err
 	}
@@ -854,14 +871,14 @@ func extractCompressed(path string, dest target, suffix string, open func(io.Rea
 	return res, nil
 }
 
-// ErrStreamTooLarge is a single compressed stream that unpacks to more than
-// streamLimit allows for its size.
+// ErrStreamTooLarge is an archive that unpacks to more than streamLimit allows
+// for its size.
 var ErrStreamTooLarge = errors.New("extract: the compressed file unpacks to far more than its size suggests")
 
-// A single compressed stream declares no size the way an archive's headers do,
-// so the readers cannot hold it to one. streamRatio stands in for that: deflate
-// tops out near 1032:1, so a real gzip never meets it, and bzip2, xz and zstd
-// only pass it on long runs of one byte, which a download made of them is not.
+// A single compressed stream declares no size, and what an archive's headers
+// declare is up to whoever wrote them. streamRatio stands in for both: deflate
+// tops out near 1032:1, so a real zip or gzip never meets it, and the other
+// methods only pass it on long runs of one byte, which a download is not.
 // streamFloor keeps a small file from being held to a few megabytes. Both are
 // variables so tests can reach the limit without writing gigabytes.
 var (
@@ -869,7 +886,8 @@ var (
 	streamFloor int64 = 64 << 20
 )
 
-// streamLimit is the most a stream of packed bytes may unpack to.
+// streamLimit is the most an archive of packed bytes may unpack to, the
+// archives inside it included.
 func streamLimit(packed int64) int64 {
 	if packed > math.MaxInt64/streamRatio {
 		return math.MaxInt64 - 1

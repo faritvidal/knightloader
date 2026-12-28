@@ -913,3 +913,129 @@ func TestADamagedArchiveInsideStaysAFile(t *testing.T) {
 		t.Errorf("the sound archive beside it was not unpacked: %q, %v", body, err)
 	}
 }
+
+func TestAnArchiveNamedOnlyDotsStaysInItsOwnFolder(t *testing.T) {
+	for _, name := range []string{"...zip", "..zip", ".. .zip", "...part1.rar"} {
+		dir := t.TempDir()
+		release := filepath.Join(dir, "downloads", "Film")
+		victim := write(t, filepath.Join(release, "setup.exe"), []byte("mine"))
+		inner := zipBytes(t, entry{"setup.exe", []byte("theirs")}, entry{"Film/setup.exe", []byte("theirs")})
+		archive := write(t, filepath.Join(release, "outer.zip"), zipBytes(t, entry{name, inner}))
+		if _, err := Run(context.Background(), Request{Path: archive}); err != nil {
+			t.Fatalf("%q: %v", name, err)
+		}
+		if got := readBody(t, victim); got != "mine" {
+			t.Errorf("%q wrote outside the folder of its archive", name)
+		}
+		got := filepath.Join(release, "outer", name+"-extracted", "setup.exe")
+		if exists(filepath.Join(release, "outer", "setup.exe")) || !exists(got) {
+			t.Errorf("%q was not unpacked to %s", name, got)
+		}
+	}
+}
+
+// lowLimit holds every archive of the test to 4096 bytes.
+func lowLimit(t *testing.T) {
+	t.Helper()
+	ratio, floor := streamRatio, streamFloor
+	streamRatio, streamFloor = 1, 4096
+	t.Cleanup(func() { streamRatio, streamFloor = ratio, floor })
+}
+
+func TestAJobIsHeldToOneLimitWhateverTheArchive(t *testing.T) {
+	lowLimit(t)
+	links := func(n int) []byte {
+		var buf bytes.Buffer
+		tw := tar.NewWriter(&buf)
+		_ = tw.WriteHeader(&tar.Header{Name: "a.bin", Mode: 0o644, Size: 1024, Typeflag: tar.TypeReg})
+		_, _ = tw.Write(make([]byte, 1024))
+		for i := range n {
+			_ = tw.WriteHeader(&tar.Header{Name: string(rune('b'+i)) + ".bin", Mode: 0o644, Typeflag: tar.TypeLink, Linkname: "a.bin"})
+		}
+		if err := tw.Close(); err != nil {
+			t.Fatal(err)
+		}
+		return buf.Bytes()
+	}
+	inner := zipBytes(t, entry{"a.bin", make([]byte, 1500)})
+	for _, tc := range []struct {
+		name string
+		body []byte
+		fits bool
+	}{
+		{"fits.zip", zipBytes(t, entry{"a.bin", make([]byte, 4096)}), true},
+		{"one.zip", zipBytes(t, entry{"a.bin", make([]byte, 4097)}), false},
+		{"many.zip", zipBytes(t, entry{"a.bin", make([]byte, 2048)}, entry{"b.bin", make([]byte, 2049)}), false},
+		{"nested.zip", zipBytes(t, entry{"a.zip", inner}, entry{"b.zip", inner}, entry{"c.zip", inner}), false},
+		{"sparse.tar", gnuSparseTar(t, "a.img", 1<<30, 1<<20, make([]byte, 512)), false},
+		{"links.tar", links(2), true},
+		{"morelinks.tar", links(4), false},
+	} {
+		dir := t.TempDir()
+		_, err := Run(context.Background(), Request{Path: write(t, filepath.Join(dir, tc.name), tc.body)})
+		if tc.fits && err != nil {
+			t.Errorf("%s: %v", tc.name, err)
+		}
+		if !tc.fits {
+			if !errors.Is(err, ErrStreamTooLarge) {
+				t.Errorf("%s: err = %v, want ErrStreamTooLarge", tc.name, err)
+			}
+			if left, _ := os.ReadDir(dir); len(left) != 1 {
+				t.Errorf("%s left %v behind", tc.name, left)
+			}
+		}
+	}
+}
+
+func TestTheLimitCountsEveryPartOfTheSet(t *testing.T) {
+	dir := t.TempDir()
+	for _, n := range []string{"a.part1.rar", "a.part2.rar", "b.part1.rar", "a.zip", "c.bin.001", "c.bin.002", "d.bin.001", "e.gz"} {
+		write(t, filepath.Join(dir, n), make([]byte, 10))
+	}
+	for name, want := range map[string]int64{"a.part1.rar": 20, "a.zip": 10, "c.bin.001": 20, "e.gz": 10} {
+		if got := setSize(filepath.Join(dir, name)); got != want {
+			t.Errorf("setSize(%s) = %d, want %d", name, got, want)
+		}
+	}
+}
+
+func TestASingleStreamKeepsToTheCollisionPolicy(t *testing.T) {
+	for _, tc := range []struct {
+		policy collide.Policy
+		made   string
+		err    error
+	}{
+		{collide.Rename, "film (2).mkv", nil},
+		{collide.Skip, "", ErrDestinationTaken},
+	} {
+		dir := t.TempDir()
+		theirs := write(t, filepath.Join(dir, "film.mkv"), []byte("before"))
+		var gz bytes.Buffer
+		gzipInto(t, &gz, []byte("new"))
+		archive := write(t, filepath.Join(dir, "film.mkv.gz"), gz.Bytes())
+		_, err := Run(context.Background(), Request{Path: archive, Options: Options{Collision: tc.policy}})
+		if !errors.Is(err, tc.err) {
+			t.Errorf("%s: err = %v, want %v", tc.policy, err, tc.err)
+		}
+		if got := readBody(t, theirs); got != "before" {
+			t.Errorf("%s: the file that was there holds %q", tc.policy, got)
+		}
+		if tc.made != "" && readBody(t, filepath.Join(dir, tc.made)) != "new" {
+			t.Errorf("%s: %s does not hold the payload", tc.policy, tc.made)
+		}
+	}
+}
+
+func TestAZstdFileThatWantsAHugeWindowIsRefused(t *testing.T) {
+	frame := func(windowLog byte) []byte {
+		// One block of one repeated byte behind a header that names only the window.
+		return []byte{0x28, 0xb5, 0x2f, 0xfd, 0, (windowLog - 10) << 3, 0x0b, 0, 0, 'x'}
+	}
+	dir := t.TempDir()
+	if _, err := Extract(write(t, filepath.Join(dir, "usual.bin.zst"), frame(27))); err != nil {
+		t.Errorf("a window of 128 MiB: %v", err)
+	}
+	if _, err := Extract(write(t, filepath.Join(dir, "huge.bin.zst"), frame(28))); err == nil {
+		t.Error("a window of 256 MiB was accepted")
+	}
+}
