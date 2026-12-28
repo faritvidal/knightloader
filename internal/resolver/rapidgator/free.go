@@ -43,11 +43,11 @@ const maxAnswers = 3
 // The free page's script and the captcha page, as JDownloader's plugin reads
 // them.
 var (
-	startTimerPattern = regexp.MustCompile(`var startTimerUrl = '([^']+)';`)
+	startTimerPattern = regexp.MustCompile(`var startTimerUrl = '(/[^']*)';`)
 	fidPattern        = regexp.MustCompile(`var fid = (\d+);`)
 	secsPattern       = regexp.MustCompile(`var secs = (\d+);`)
 	captchaForm       = regexp.MustCompile(`(?is)<form\b[^>]*\bid="captchaform"[^>]*>(.*?)</form>`)
-	formAction        = regexp.MustCompile(`(?i)\baction="([^"]*)"`)
+	formAction        = regexp.MustCompile(`(?i)\baction="(/[^"]*)"`)
 	hiddenInput       = regexp.MustCompile(`(?is)<input\b[^>]*\btype="hidden"[^>]*>`)
 	inputName         = regexp.MustCompile(`(?i)\bname="([^"]*)"`)
 	inputValue        = regexp.MustCompile(`(?i)\bvalue="([^"]*)"`)
@@ -60,13 +60,13 @@ var (
 	scriptCall        = regexp.MustCompile(`'(/download/[A-Za-z]+)'`)
 	pageName          = regexp.MustCompile(`^[A-Za-z]{1,24}$`)
 	// Each is a way the page after the answer carries the link, as
-	// JDownloader's plugin and other clients read it. The last takes a link
-	// to the file anywhere on the page, such as on the download button.
+	// JDownloader's plugin and other clients read it. The last takes any
+	// link on the page that leads to the file, such as the download button.
 	freeLinks = []*regexp.Regexp{
 		regexp.MustCompile(`'(https?://[A-Za-z0-9\-_]+\.[^/]+//\?r=download/index&session_id=[A-Za-z0-9]+)'`),
 		regexp.MustCompile(`location\.href\s*=\s*'(https?://[^']+)'`),
 		regexp.MustCompile(`var download_link\s*=\s*'(https?://[^']+)'`),
-		regexp.MustCompile(`(https?://[^/'"<>\s]+/download/[^'"<>\s]+)`),
+		regexp.MustCompile(`href\s*=\s*["'](https?://[^/'"<>\s]+/download/[^'"<>\s]+)["']`),
 	}
 	// stepLink is a link back into the steps before the download rather
 	// than to the file.
@@ -222,7 +222,7 @@ func (b *FreeBackend) unlock(ctx context.Context, taskID, link string, ask func(
 		}
 	}
 	action := "/download/captcha"
-	if a := formAction.FindStringSubmatch(form[0]); a != nil && a[1] != "" {
+	if a := formAction.FindStringSubmatch(form[0]); a != nil {
 		action = html.UnescapeString(a[1])
 	}
 	// The form takes another answer after one it turned down, also when its

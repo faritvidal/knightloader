@@ -681,3 +681,21 @@ func TestAPremiumThatRanOutSinceTheCheckFailsTheDownloadAndEndsThePremium(t *tes
 		t.Errorf("%d sign-ins and %d hand-overs, want the one sign-in and none", srv.SignIns(), len(eng.handoffs()))
 	}
 }
+
+func TestAFileNamedLikeADownloadLinkIsNotTakenForOne(t *testing.T) {
+	const named = `<title>Download http://other.example/d/x</title><h2 title="http://other.example/d/x">http://other.example/d/x</h2>`
+	for page, want := range map[string]string{
+		named: "",
+		named + `<a href="https://www1.dstorage.to:183/d/abc/a.rar" class="dk-dl-btn">`: "https://www1.dstorage.to:183/d/abc/a.rar",
+		named + `<script>location.href = 'https://www1.dstorage.to:183/d/abc/a.rar'`:    "https://www1.dstorage.to:183/d/abc/a.rar",
+		`"https://ddownload.com/d/abc"`: "https://ddownload.com/d/abc",
+	} {
+		got := ""
+		if m := Site.Patterns.Link[0].FindStringSubmatch(page); m != nil {
+			got = m[1]
+		}
+		if got != want {
+			t.Errorf("%s gave %q, want %q", page, got, want)
+		}
+	}
+}
