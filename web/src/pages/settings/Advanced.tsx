@@ -38,7 +38,7 @@ const PATH_KEYS = ['downloadDir', 'workDir', 'watchDir', 'extractTo', 'extractMo
  */
 
 // Output that rides along in the same response, not settings.
-const NOT_SETTINGS = ['problems'] as const;
+const NOT_SETTINGS = ['problems', 'watchOverlaps'] as const;
 
 // The mask for a stored reconnect password, so the row can explain it.
 const REDACTED = '********';

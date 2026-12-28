@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
+import { componentText } from '@glimstone/core/componentTexts';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
-import { ApiError } from '../../../lib/api';
+import { ApiError, type Settings } from '../../../lib/api';
 import { I18nProvider } from '../../../lib/i18n';
 import { en } from '../../../lib/locales/en';
 import { ToastProvider } from '../../../lib/toast';
@@ -50,9 +51,9 @@ afterEach(() => {
 const cnl = (fields: Partial<Feature>): Feature =>
   ({ id: 'cnl', verdict: 'shipped', switch: 'setting', enabled: false, page: 'collector', ...fields }) as Feature;
 
-async function mount(row: Feature) {
+async function mount(row: Feature, cfg: Partial<Settings> = {}) {
   const draft = {
-    cfg: {},
+    cfg,
     patch: () => {},
     fieldError: () => undefined,
     showRefusalsAt: () => () => {},
@@ -86,6 +87,21 @@ it('names the KnightLoader holding the port and takes it over on a press', async
 it('offers no take-over when another program holds the port', async () => {
   await mount(cnl({ detailCode: 'cnlHeldByOther', detailArgs: { address: '127.0.0.1:9666' } }));
   expect(takeOver()).toBeUndefined();
+});
+
+it('names each watched folder that overlaps a folder of downloads until the notice is put away', async () => {
+  await mount(cnl({}), {
+    watchOverlaps: [
+      { watch: '/downloads/watch', dir: '/downloads' },
+      { watch: '/media', dir: '/media/films' },
+    ],
+  });
+  expect(host.textContent).toContain('The watch folder /downloads/watch and /downloads overlap');
+  const cross = host.querySelector<HTMLButtonElement>(`button[aria-label="${componentText('en').notice.dismiss}"]`)!;
+  await act(async () => cross.click());
+  expect(host.textContent).not.toContain('/downloads/watch');
+  expect(host.textContent).toContain('The watch folder /media and /media/films overlap');
+  localStorage.clear();
 });
 
 it('words a refused take-over like the row', () => {
