@@ -872,6 +872,9 @@ jobs:
       - name: The saved list follows the group
         run: node check-group-list.mjs
 
+      - name: Approved instances
+        run: node check-approved.mjs
+
       - name: Refused calls
         run: node check-refusals.mjs
 

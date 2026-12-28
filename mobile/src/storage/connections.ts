@@ -17,6 +17,10 @@ const DEFAULT_KEY = 'knightloader-default-connection';
 // adds every instance of the group on its own, so a removal has to be kept.
 const DISMISSED_KEY = 'knightloader-dismissed-instances';
 // Set once the app has offered to scan the phrase again, so it offers once.
+// The instances of each group this phone counts as approved in it, by
+// sameGroupKey. They decide who is added to the list and whose word moves the
+// phone or ends its membership.
+const APPROVED_KEY = 'knightloader-approved-instances';
 const PEER_AUTH_OFFERED_KEY = 'knightloader-peer-auth-offered';
 
 // Every change reads the whole list and writes it back, so two at once would
@@ -79,6 +83,47 @@ export function dropAddressConnections(): Promise<string[]> {
 async function saveList(list: ServerConnection[]): Promise<void> {
   await SecureStore.setItemAsync(LIST_KEY, JSON.stringify(list));
 }
+  const approved = await readApproved();
+  const groups = new Set(list.map(sameGroupKey));
+  if (Object.keys(approved).every((g) => groups.has(g))) return;
+  await writeApproved(Object.fromEntries(Object.entries(approved).filter(([g]) => groups.has(g))));
+}
+
+type Group = Pick<ServerConnection, 'relayUrl' | 'relayKey'>;
+
+const sameGroupKey = (g: Group) => JSON.stringify([g.relayUrl, g.relayKey]);
+
+async function readApproved(): Promise<Record<string, string[]>> {
+  try {
+    return JSON.parse((await SecureStore.getItemAsync(APPROVED_KEY)) ?? '{}') as Record<string, string[]>;
+  } catch {
+    return {};
+  }
+}
+
+const writeApproved = (approved: Record<string, string[]>) => SecureStore.setItemAsync(APPROVED_KEY, JSON.stringify(approved));
+
+/**
+ * knownInstances are the instances of group this phone counts as approved, or
+ * null before the first were settled. The instance somebody marked with the
+ * star stands for the group until then.
+ */
+export async function knownInstances(group: Group): Promise<string[] | null> {
+  const kept = (await readApproved())[sameGroupKey(group)];
+  if (kept) return kept;
+  const [list, id] = await Promise.all([listConnections(), getDefaultConnectionId()]);
+  const chosen = list.find((c) => c.id === id && sameGroupKey(c) === sameGroupKey(group));
+  return chosen ? [chosen.instanceId] : null;
+}
+
+/** saveKnownInstances keeps next for group, unless the phone left the group or
+ *  an instance was marked with the star since `was` was read. */
+export function saveKnownInstances(group: Group, was: string[] | null, next: string[]): Promise<void> {
+  return oneAtATime(async () => {
+    if (!(await listConnections()).some((c) => sameGroupKey(c) === sameGroupKey(group))) return;
+    if (JSON.stringify(await knownInstances(group)) !== JSON.stringify(was)) return;
+    await writeApproved({ ...(await readApproved()), [sameGroupKey(group)]: next });
+  });
 
 export function addConnection(conn: ServerConnection): Promise<void> {
   return oneAtATime(async () => {
@@ -145,6 +190,8 @@ export function followConnections(from: ServerConnection, keys: PairingKeys): Pr
     const next = followMove(await listConnections(), from, keys);
     if (!next) return false;
     await saveList(next);
+    const { [sameGroupKey(from)]: known, ...others } = await readApproved();
+    if (known) await writeApproved({ ...others, [sameGroupKey({ ...from, ...keys })]: known });
     return true;
   });
 }
@@ -211,7 +258,7 @@ export function replaceConnections(list: ServerConnection[], defaultId: string |
     await saveList(list);
     await saveDismissed(dismissed);
     await setActiveConnectionId(null);
-    if (defaultId && list.some((c) => c.id === defaultId)) await setDefaultConnectionId(defaultId);
+    if (defaultId && list.some((c) => c.id === defaultId)) await SecureStore.setItemAsync(DEFAULT_KEY, defaultId);
     else await SecureStore.deleteItemAsync(DEFAULT_KEY);
   });
 }
@@ -229,8 +276,17 @@ export async function getDefaultConnectionId(): Promise<string | null> {
   return (await SecureStore.getItemAsync(DEFAULT_KEY)) || null;
 }
 
-export async function setDefaultConnectionId(id: string): Promise<void> {
-  await SecureStore.setItemAsync(DEFAULT_KEY, id);
+/** makeDefault marks a connection with the star, which also counts its
+ *  instance as one of its group's. */
+export function makeDefault(conn: ServerConnection): Promise<void> {
+  return oneAtATime(async () => {
+    await SecureStore.setItemAsync(DEFAULT_KEY, conn.id);
+    const approved = await readApproved();
+    const known = approved[sameGroupKey(conn)];
+    if (known && !known.includes(conn.instanceId)) {
+      await writeApproved({ ...approved, [sameGroupKey(conn)]: [...known, conn.instanceId] });
+    }
+  });
 }
 
 /**

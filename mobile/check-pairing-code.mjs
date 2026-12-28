@@ -90,10 +90,12 @@ const connectScreen = ({ relayClientFor, clipboard = () => '', connections }) =>
     '../api/pairingCode': { readPairingCode },
     '../api/savedConnections': { currentRelay: (url) => url },
     '../api/deviceName': { deviceName: () => 'Phone' },
+    '../api/memberKey': { fingerprintOfId: (id) => id },
     '../api/sha256': { toHex: () => 'ab' },
     '../storage/relayIdentity': { memberOptions: async () => ({ selfId: 'phone', memberSeed: null }) },
     '../storage/connections': {
       addConnection: connections?.add ?? (async () => {}),
+      knownInstances: async () => connections?.known ?? null,
       listConnections: connections?.list ?? (async () => []),
       newConnectionId: () => Math.random().toString(36).slice(2),
       setActiveConnectionId: async () => {},
@@ -234,10 +236,10 @@ const connectScreen = ({ relayClientFor, clipboard = () => '', connections }) =>
   screen.unmount();
 }
 
-// Saving after a scan: the instances whose announce opened under the group's
-// key are saved, every saved connection of the group takes the key of the
-// local network, the instance that opens carries it, and the words leave the
-// screen.
+// Saving after a scan by a phone that is in the group: the approved instances
+// whose announce opened under the group's key are saved, every saved connection
+// of the group takes the key of the local network, the instance that opens
+// carries it, and the words leave the screen.
 {
   const group = { kind: 'relay', relayUrl: DEFAULT, relayKey: 'key', relayFrameKey: '' };
   let saved = [
@@ -252,6 +254,7 @@ const connectScreen = ({ relayClientFor, clipboard = () => '', connections }) =>
       siblings: () => [
         { instanceId: 'instance-1', name: 'Bottich', deployment: 'container', sealed: true },
         { instanceId: 'planted', name: '', deployment: '', sealed: false },
+        { instanceId: 'removed', name: 'Bottich', deployment: 'container', sealed: true },
       ],
     }),
     connections: {
@@ -259,6 +262,7 @@ const connectScreen = ({ relayClientFor, clipboard = () => '', connections }) =>
       add: async (conn) => {
         saved = [...saved.filter((c) => c.id !== conn.id), conn];
       },
+      known: ['instance-1', 'instance-2'],
     },
   });
   const screen = mount(() => RelayConnectScreen({ onConnected: (c) => (opened = c), onBack() {} }));
@@ -269,7 +273,7 @@ const connectScreen = ({ relayClientFor, clipboard = () => '', connections }) =>
   screen.shown().elements.find((e) => e.type === 'GlimButton' && e.props.label === 'relay.joinButton').props.onPress();
   await screen.settle();
   const add = screen.shown().elements.find((e) => e.type === 'GlimButton' && e.props.label === 'relay.saveOneButton');
-  expect('only an instance whose announce opened is offered', !!add, true);
+  expect('only an instance approved in the group whose announce opened is offered', !!add, true);
   add?.props.onPress();
   await screen.settle();
   await new Promise((r) => setTimeout(r, 10));

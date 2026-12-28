@@ -17,7 +17,7 @@ import type { InstanceAppearance } from '../theme/appearance';
 import type { CardSwitches } from './taskState';
 import type { StartChoice } from './startQuestion';
 import { leaveGroupIdentity, memberOptions } from '../storage/relayIdentity';
-import { followConnections, listConnections, removeGroupConnections } from '../storage/connections';
+import { followConnections, knownInstances, listConnections, removeGroupConnections } from '../storage/connections';
 import { androidName, deviceName, loadDeviceName } from './deviceName';
 import type { TranslationKey } from '../i18n/en';
 import { ApiError, errorText, refusedCall } from './refusal';
@@ -76,10 +76,11 @@ async function answer(saved: ServerConnection, base: string, path: string, init?
 /**
  * followIfMoved asks conn's instance whether its group moved into a fortress,
  * and takes every connection into the group there with the keys it hands
- * over. The answer is signed by the instance this phone saved, so holding the
- * old words is not enough to send the phone elsewhere.
+ * over. The answer is signed by an instance approved in the group, so holding
+ * the old words is not enough to send the phone elsewhere.
  */
 async function followIfMoved(conn: ServerConnection, frameKey: string): Promise<void> {
+  if (!(await approved(conn))) return;
   const r = await relayRequest(conn, frameKey, MOVED_PATH).catch(() => null);
   const keys = r?.status === 200 ? parseMoved(r.body) : null;
   if (!keys || !(await followConnections(conn, keys).catch(() => false))) return;
@@ -87,6 +88,8 @@ async function followIfMoved(conn: ServerConnection, frameKey: string): Promise<
   // No saved connection dials the old keys any more.
   closeRelayClient(conn.relayUrl, conn.relayKey);
 }
+
+const approved = async (conn: ServerConnection) => !!(await knownInstances(conn))?.includes(conn.instanceId);
 
 let removedHandler: (() => void) | null = null;
 
@@ -122,15 +125,20 @@ async function relayRequest(
   // A transport failure or an answer the instance did not sign throws out of
   // proxy() and never reaches here, so anything with a status is the
   // instance's own answer.
-  if (r.status === 410 && r.body === 'removed') {
-    // Every connection into the group goes, and a new relay id makes the
-    // next scan of the phrase a new phone rather than the removed one. The
-    // groups that still hold the phone keep the id they approved.
-    await removeGroupConnections(conn.relayUrl, conn.relayKey);
-    await leaveGroupIdentity(conn.relayKey, (await listConnections()).length > 0);
-    removedHandler?.();
-  }
+  if (r.status === 410 && r.body === 'removed' && (await approved(conn))) await leaveGroup(conn);
   return r;
+}
+
+/**
+ * leaveGroup ends what the group kept on this phone after it took the phone
+ * out. Every connection into it goes, and a new relay id makes the next scan
+ * of the phrase a new phone rather than the removed one. The groups that still
+ * hold the phone keep the id they approved.
+ */
+export async function leaveGroup(conn: ServerConnection): Promise<void> {
+  await removeGroupConnections(conn.relayUrl, conn.relayKey);
+  await leaveGroupIdentity(conn.relayKey, (await listConnections()).length > 0);
+  removedHandler?.();
 }
 
 export async function fetchTasks(conn: ServerConnection, base = '/api', signal?: AbortSignal): Promise<Task[]> {

@@ -14,7 +14,7 @@ import {
   loadActiveConnection,
   loadDefaultConnection,
   setActiveConnectionId,
-  setDefaultConnectionId,
+  makeDefault,
 } from './src/storage/connections';
 import { loadDeviceName } from './src/api/deviceName';
 import type { Instance, ServerConnection } from './src/api/types';
@@ -389,7 +389,7 @@ function Shell() {
                           route.params?.peer
                             ? undefined
                             : async () => {
-                                await setDefaultConnectionId(conn.id);
+                                await makeDefault(conn);
                                 setStandard(conn);
                               }
                         }

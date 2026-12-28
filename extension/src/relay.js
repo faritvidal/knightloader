@@ -267,11 +267,12 @@ function openRelaySocket(url) {
  * `siblings` leaves out clients such as phones and browsers, which cannot take
  * a download, and marks as `sealed` those that hold the group's words, which
  * says nothing of whether the group approved them. `onRemoved` gets the id of
- * an instance that says it took this browser out. `selfId` routes this one session; `memberId`, when given, is
- * what the group knows the browser by, and travels only inside the seals;
- * `memberKey` signs its calls under that id (see relaySealCall). An error
- * carries the code 'relay-unreachable' when the relay could not be reached or
- * dropped the session, and 'no-answer' when an instance let a call time out.
+ * an instance that says it took this browser out. `selfId` routes this one
+ * session; `memberId`, when given, is what the group knows the browser by, and
+ * travels only inside the seals; `memberKey` signs its calls under that id (see
+ * relaySealCall). An error carries the code 'relay-unreachable' when the relay
+ * could not be reached or dropped the session, and 'no-answer' when an instance
+ * let a call time out.
  */
 async function relaySession({ url, key, frameKey, selfId, memberId, memberKey, selfName, onRemoved }, work) {
   const socket = await new Promise((resolve, reject) => {

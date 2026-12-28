@@ -68,6 +68,7 @@ const client = compile(src('api', 'client.ts'), {
   '../storage/relayIdentity': identity,
   '../storage/connections': {
     followConnections: async () => false,
+    knownInstances: async (group) => saved.filter((c) => c.relayKey === group.relayKey).map((c) => c.instanceId),
     listConnections: async () => saved,
     removeGroupConnections: async (url, key) => {
       saved = saved.filter((c) => c.relayUrl !== url || c.relayKey !== key);
@@ -123,6 +124,7 @@ const lastRemoves = compile(src('api', 'client.ts'), {
   '../storage/relayIdentity': again,
   '../storage/connections': {
     followConnections: async () => false,
+    knownInstances: async (group) => saved.filter((c) => c.relayKey === group.relayKey).map((c) => c.instanceId),
     listConnections: async () => saved,
     removeGroupConnections: async () => {
       saved = [];

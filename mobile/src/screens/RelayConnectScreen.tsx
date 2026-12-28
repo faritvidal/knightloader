@@ -7,9 +7,10 @@ import { checkPhrase, splitPhrase } from '../api/phraseWords';
 import { readPairingCode, type PairingCode } from '../api/pairingCode';
 import { currentRelay } from '../api/savedConnections';
 import { deviceName } from '../api/deviceName';
+import { fingerprintOfId } from '../api/memberKey';
 import { toHex } from '../api/sha256';
 import { memberOptions } from '../storage/relayIdentity';
-import { addConnection, listConnections, newConnectionId, setActiveConnectionId } from '../storage/connections';
+import { addConnection, knownInstances, listConnections, newConnectionId, setActiveConnectionId } from '../storage/connections';
 import type { ServerConnection } from '../api/types';
 import { useAppearance } from '../theme/AppearanceContext';
 import { useShake } from '../theme/MotionContext';
@@ -77,6 +78,8 @@ export default function RelayConnectScreen({
    */
   const { style: zitterStil, shake: zittern } = useShake();
   const [sibs, setSibs] = useState<RelaySibling[]>([]);
+  // The instances approved in the group, where this phone is in it already.
+  const [known, setKnown] = useState<string[] | null>(null);
   // What the running client was opened with. State rather than a ref, because
   // the instance list below renders only once this is set.
   // frameKey rides along as hex because that is the form it is saved in - see
@@ -161,6 +164,7 @@ export default function RelayConnectScreen({
     await releaseIfUnused();
     setSearching(true);
     setSibs([]);
+    setKnown(await knownInstances({ relayUrl: relay, relayKey: key }));
     const client = relayClientFor({
       url: relay,
       key,
@@ -237,8 +241,10 @@ export default function RelayConnectScreen({
 
   // An announce whose seal did not open is listed for whoever looks into a
   // key that does not match, and never saved: anybody on the relay can send
-  // one, the relay itself included.
-  const saveable = sibs.filter((s) => s.sealed);
+  // one, the relay itself included. A phone that is in the group already saves
+  // only the instances approved in it. A new one cannot ask before it is
+  // approved itself, so each row shows its instance's key to compare.
+  const saveable = sibs.filter((s) => s.sealed && (!known?.length || known.includes(s.instanceId)));
 
   const check = checkPhrase(phrase);
   let problem = error;
@@ -374,7 +380,7 @@ export default function RelayConnectScreen({
                 <View style={styles.rowText}>
                   <Text style={[styles.rowName, { color: c.text }]}>{item.name || item.instanceId}</Text>
                   <Text style={[styles.rowSub, { color: c.textMuted }]} numberOfLines={1}>
-                    {item.deployment}
+                    {[item.deployment, fingerprintOfId(item.instanceId)].filter(Boolean).join(' · ')}
                   </Text>
                 </View>
               </View>

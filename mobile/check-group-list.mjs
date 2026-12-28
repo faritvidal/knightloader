@@ -35,6 +35,7 @@ const connections = compile(src('storage', 'connections.ts'), {
   '../api/savedConnections': await import(pathToFileURL(src('api', 'savedConnections.ts')).href),
   '../api/seedphrase': { DEFAULT_RELAY_URL: 'wss://project/relay/connect' },
   '../api/moved': { followMove: () => null },
+  './relayIdentity': { forgetIdentity: async () => {} },
 });
 
 const conn = (id, relayKey, instanceId) => ({
@@ -68,21 +69,27 @@ expect('and the rename with them', (await connections.listConnections()).find((c
 // The round that finds the phone removed from a group.
 const dialled = [];
 const { followGroups } = compile(src('api', 'groupSync.ts'), {
+  './approved': compile(src('api', 'approved.ts'), {}),
   './client': {
+    leaveGroup: async () => {},
     relayClientOf: async (c) => {
       dialled.push(c.relayKey);
       return {
         siblings: () => [
+          { instanceId: 'bottich', name: 'Bottich', deployment: '', sealed: true },
           { instanceId: `${c.relayKey}-new`, name: 'New', deployment: '', sealed: true },
           { instanceId: 'planted', name: '', deployment: '', sealed: false },
         ],
-        settled: () => false,
+        settled: () => true,
       };
     },
   },
   './moved': { currentConnection: (c) => c },
   './away': await import(pathToFileURL(src('api', 'away.ts')).href),
-  './groupApps': { fetchGroupRoster: async () => ({ apps: [], away: null, members: null, behind: [], from: undefined }) },
+  './groupApps': {
+    fetchApproved: async () => new Set(['bottich', 'home-new']),
+    fetchGroupRoster: async () => ({ apps: [], away: null, members: null, behind: [], routes: {}, from: undefined }),
+  },
   '../storage/connections': connections,
 });
 keychain.set(
