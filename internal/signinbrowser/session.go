@@ -179,6 +179,22 @@ func (m *Manager) Close(ctx context.Context) string {
 	return s.site.ID
 }
 
+// Forget signs the browser out of everything: its profile goes, with the
+// cookies of the sites and of the providers they sign in through. A window open
+// for siteID closes without handing its session on, one for another site hands
+// it on first.
+func (m *Manager) Forget(ctx context.Context, siteID string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if s := m.current(); s != nil {
+		s.mu.Lock()
+		s.dropped = s.site.ID == siteID
+		s.mu.Unlock()
+		m.stop(ctx, s, "done")
+	}
+	return os.RemoveAll(m.cfg.Profile)
+}
+
 // Watch streams the open window to v until ctx ends, the window closes or
 // another viewer takes it over.
 func (m *Manager) Watch(ctx context.Context, v Viewer) error {
@@ -388,6 +404,8 @@ type session struct {
 	lastInput time.Time
 	signedIn  bool
 	closed    bool
+	// dropped closes the window without handing its session on.
+	dropped bool
 	// exchangeOf maps the paused requests Exchange sent to their exchange,
 	// and moved notes where the site redirected an exchange.
 	exchangeOf map[string]string
@@ -1002,11 +1020,12 @@ func (s *session) stop(ctx context.Context, reason string) {
 		return
 	}
 	s.closed = true
+	dropped := s.dropped
 	s.mu.Unlock()
 
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
-	if jar, ok := s.jar(ctx); ok && sitelogin.HoldsSignIn(s.site, jar, s.m.cfg.now()) {
+	if jar, ok := s.jar(ctx); ok && !dropped && sitelogin.HoldsSignIn(s.site, jar, s.m.cfg.now()) {
 		s.hand(jar)
 	}
 	s.send(map[string]string{"type": "closed", "reason": reason})

@@ -20,6 +20,7 @@ import (
 
 	"github.com/junkerderprovinz/knightloader/internal/core"
 	"github.com/junkerderprovinz/knightloader/internal/crossseed"
+	"github.com/junkerderprovinz/knightloader/internal/engine"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/torrent"
 	"github.com/junkerderprovinz/knightloader/internal/settings"
 	"github.com/junkerderprovinz/knightloader/internal/torrents"
@@ -130,14 +131,15 @@ func (a *App) applyCrossSeed(c settings.CrossSeed, boot bool) {
 	a.xsConf = conf
 	a.xsMu.Unlock()
 
-	if was.RED != c.RED {
+	// At boot was is empty, and the settings the errors came from stand.
+	if !boot && was.RED != c.RED {
 		a.xsAsked.ForgetErrors(crossseed.RED.Name)
 	}
-	if was.OPS != c.OPS {
+	if !boot && was.OPS != c.OPS {
 		a.xsAsked.ForgetErrors(crossseed.OPS.Name)
 	}
 	for _, x := range c.Indexers {
-		if !slices.Contains(was.Indexers, x) {
+		if !boot && !slices.Contains(was.Indexers, x) {
 			a.xsAsked.ForgetErrors(crossseed.IndexerKey(x.Name))
 		}
 	}
@@ -224,7 +226,7 @@ func crossSeedSource(t *core.Task) (crossseed.Source, bool) {
 }
 
 // injectCrossSeed makes the twin's files reachable the way the settings say
-// and hands it to qBittorrent to seed them unchecked.
+// and hands it to qBittorrent to seed them without a check of its own.
 func (a *App) injectCrossSeed(ctx context.Context, src crossseed.Source, f crossseed.Found) error {
 	c := a.Settings.Get().Torrent.CrossSeed
 	dir := src.Dir
@@ -235,6 +237,9 @@ func (a *App) injectCrossSeed(ctx context.Context, src crossseed.Source, f cross
 		}
 	}
 	if err := crossseed.CheckFiles(dir, f.Files); err != nil {
+		return err
+	}
+	if err := checkTwin(ctx, dir, f.Torrent); err != nil {
 		return err
 	}
 	bt := a.Engine.Torrents()
@@ -253,6 +258,20 @@ func (a *App) injectCrossSeed(ctx context.Context, src crossseed.Source, f cross
 		return err
 	}
 	return bt.Start(ctx, f.Hash)
+}
+
+// checkTwin compares every piece of raw with the files in dir. qBittorrent
+// takes the twin for complete, and would fetch a piece that does not match from
+// the twin's peers into the finished files.
+func checkTwin(ctx context.Context, dir string, raw []byte) error {
+	info, _, err := torrent.ReadInfo(raw)
+	if err != nil {
+		return err
+	}
+	if len(info.Pieces) == 0 {
+		return errors.New("the torrent has no piece hashes to compare the files with")
+	}
+	return engine.CheckPieces(ctx, dir, torrent.EncodeBytes(raw))
 }
 
 // folderName is a tracker's name as a folder of the link folder.

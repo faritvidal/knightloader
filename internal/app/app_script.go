@@ -24,8 +24,7 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/script"
 )
 
-// scriptTaskView copies a core.Task into script's read-only view; internal/script
-// does not import internal/core.
+// scriptTaskView copies a core.Task into script's read-only view.
 func (a *App) scriptTaskView(t core.Task) script.TaskView {
 	return script.TaskView{
 		ID:        t.ID,

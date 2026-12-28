@@ -209,7 +209,7 @@ func (a *App) rewireBackends() {
 	// credentials only decide which https:// hosts it claims and which login
 	// each server gets. The logins are a plain map because Match runs with
 	// the app's lock held and must not read the encrypted store.
-	remoteDialer := remotefs.Dialer{KnownHostsFile: a.knownHostsPath()}
+	remoteDialer := remotefs.Dialer{KnownHostsFile: a.knownHostsPath(), Net: a.dialHoster}
 	remoteLogins := a.remotefsLogins()
 	a.Registry.Register(remotefs.Resolver{Accounts: remoteLogins, Dialer: remoteDialer})
 	a.remotefsBackend(eng).SetLogins(remoteLogins, remoteDialer)
@@ -688,6 +688,7 @@ func (a *App) remotefsBackend(eng remotefs.Downloader) *remotefs.Backend {
 		// These bytes bypass the metering proxy, so the backend reads the
 		// limit in force itself.
 		b.RateLimit = a.Throttle.Limit
+		b.Confine = func(ctx context.Context, taskID string) context.Context { return a.confined(ctx, taskID, "") }
 		a.remotefs = b
 	}
 	return a.remotefs
@@ -1471,8 +1472,13 @@ func (a *App) hostsFetchedAtField(serviceID string) string {
 // secret and rewires the backends at once. Clearing also drops the account's
 // metadata.
 func (a *App) SetAccountCredential(service, account string, cred accounts.Credential) error {
+	// An entry that does not open has no session to forget.
+	before, _ := a.Accounts.GetCredential(service, account)
 	if err := a.Accounts.SetCredential(service, account, cred); err != nil {
 		return err
+	}
+	if service == "linksnappy" && before.Username != "" && (before.Username != cred.Username || before.Password != cred.Password) {
+		linksnappySessions.KeepSession(before.Username, before.Password, "")
 	}
 	if cred.IsZero() {
 		a.deleteAccountMeta(service, account)

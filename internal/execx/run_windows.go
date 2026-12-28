@@ -38,6 +38,9 @@ func run(cmd *exec.Cmd) error {
 		if err != nil {
 			return err
 		}
+		if isBatchFile(script) || strings.EqualFold(filepath.Base(script), "cmd.exe") {
+			quoteSafe(cmd.Env)
+		}
 		if isBatchFile(script) {
 			if err := throughCmd(cmd, script); err != nil {
 				return err
@@ -62,6 +65,19 @@ func run(cmd *exec.Cmd) error {
 		windows.CloseHandle(proc)
 	}
 	return cmd.Wait()
+}
+
+// quoteSafe takes double quotes and line breaks out of the variables a caller
+// handed over. cmd.exe fills in %KL_NAME% before it reads the line, so a quote
+// in the value would end the quotes a batch file put around it, and the rest
+// would run as a command.
+func quoteSafe(env []string) {
+	plain := strings.NewReplacer(`"`, "'", "\r", " ", "\n", " ")
+	for i, kv := range env {
+		if strings.HasPrefix(kv, ownPrefix) {
+			env[i] = plain.Replace(kv)
+		}
+	}
 }
 
 func isBatchFile(path string) bool {

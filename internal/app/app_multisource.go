@@ -18,6 +18,7 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/resolver/debrid"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/torrent"
 	"github.com/junkerderprovinz/knightloader/internal/settings"
+	"github.com/junkerderprovinz/knightloader/internal/vpnconn"
 )
 
 // maxFurtherSources caps the links asked for beside a task's own. Each costs
@@ -46,7 +47,16 @@ func (a *App) sourcesLocked(t *core.Task, cfg settings.Settings, conns int) func
 			asks = append(asks, ask)
 		}
 	}
+	through := a.through(trafficOf(t))
 	asks = slices.DeleteFunc(asks, func(ask sourceAsk) bool {
+		// The engine fetches every source over the one route of the job.
+		traffic := vpnconn.Hosters
+		if ask.svc != nil {
+			traffic = vpnconn.Debrid
+		}
+		if a.through(traffic) != through {
+			return true
+		}
 		hl, ok := ask.svc.(debrid.HostLimiter)
 		if !ok {
 			return false

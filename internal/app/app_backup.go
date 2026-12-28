@@ -97,7 +97,7 @@ func (a *App) PrepareBackup() (BackupParts, error) {
 	}
 	defer db.Close()
 	if !secrets {
-		tasks, err := store.StripSecretsIn(db.DB)
+		tasks, err := store.StripSecretsIn(db.DB, settings.ParkedWithoutSecrets)
 		if err != nil {
 			return BackupParts{}, fmt.Errorf("could not take the secrets out of the snapshot: %w", err)
 		}
@@ -162,12 +162,7 @@ func removeBackupSnapshots(dataDir string) {
 func (a *App) stateFiles(secrets bool) (map[string][]byte, error) {
 	files := map[string][]byte{}
 	if !secrets {
-		for _, name := range backup.StateFilesWithoutSecrets() {
-			if err := readStateFile(files, a.DataDir, name); err != nil {
-				return nil, err
-			}
-		}
-		return files, nil
+		return files, a.readStateFiles(files, backup.StateFilesWithoutSecrets())
 	}
 	key, err := access.ReadKey(a.DataDir, a.AppKey)
 	if err != nil {
@@ -177,15 +172,24 @@ func (a *App) stateFiles(secrets bool) (map[string][]byte, error) {
 		files[access.KeyFile] = []byte(hex.EncodeToString(key))
 	}
 	files[accounts.KeyringName] = a.Accounts.Keyring()
-	for _, name := range backup.StateFiles {
-		if _, ok := files[name]; ok || name == auth.FileName || name == access.KeyFile {
-			continue
+	return files, a.readStateFiles(files, slices.DeleteFunc(slices.Clone(backup.StateFiles), func(name string) bool {
+		_, ok := files[name]
+		return ok || name == auth.FileName || name == access.KeyFile
+	}))
+}
+
+// readStateFiles adds the state files called names to files. The token store
+// stands still meanwhile: a token in tokens.json whose entry in
+// token-scopes.json went before that was read would restore with every right.
+func (a *App) readStateFiles(files map[string][]byte, names []string) error {
+	return a.APITokens.Hold(func() error {
+		for _, name := range names {
+			if err := readStateFile(files, a.DataDir, name); err != nil {
+				return err
+			}
 		}
-		if err := readStateFile(files, a.DataDir, name); err != nil {
-			return nil, err
-		}
-	}
-	return files, nil
+		return nil
+	})
 }
 
 // readStateFile adds the state file name in dataDir to files, unless the
@@ -241,11 +245,54 @@ func (a *App) LockBackups(account, password string) error {
 func (a *App) lockKeptBackups() {
 	locks, err := a.BackupLock.Locks()
 	if err == nil && len(locks) > 0 {
-		err = backup.LockKept(a.AutoBackupDir(), locks, a.AppKey)
+		var left []string
+		for _, dir := range a.readableBackupDirs() {
+			lockErr := backup.LockKept(dir, locks, a.AppKey)
+			err = errors.Join(err, lockErr)
+			// A folder that is away for now may come back with its backups.
+			_, statErr := os.Stat(dir)
+			if (lockErr != nil || statErr != nil) && dir != filepath.Join(a.DataDir, backup.AutoDirName) {
+				left = append(left, dir)
+			}
+		}
+		err = errors.Join(err, a.keepReadableBackupDirs(left))
 	}
 	if err != nil {
 		log.Printf("backup: some older automatic backups stay readable until the next one is made: %v", err)
 	}
+}
+
+// readableBackupsFile lists the folders that got automatic backups while there
+// was no password to lock them with, since the folder can change before the
+// first password is set.
+const readableBackupsFile = "readable-backups.json"
+
+// readableBackupDirs are the folders automatic backups anybody can read may
+// lie in: the one in use, the one in the data folder and those noted.
+func (a *App) readableBackupDirs() []string {
+	dirs := []string{a.AutoBackupDir(), filepath.Join(a.DataDir, backup.AutoDirName)}
+	var noted []string
+	if b, err := os.ReadFile(filepath.Join(a.DataDir, readableBackupsFile)); err == nil {
+		_ = json.Unmarshal(b, &noted)
+	}
+	dirs = append(dirs, noted...)
+	slices.Sort(dirs)
+	return slices.Compact(dirs)
+}
+
+func (a *App) keepReadableBackupDirs(dirs []string) error {
+	path := filepath.Join(a.DataDir, readableBackupsFile)
+	if len(dirs) == 0 {
+		if err := os.Remove(path); !errors.Is(err, fs.ErrNotExist) {
+			return err
+		}
+		return nil
+	}
+	b, err := json.Marshal(dirs)
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(path, b, 0o600)
 }
 
 // RestoreLive is what a restore check needs to know of this instance.
@@ -295,7 +342,9 @@ func (a *App) FortressExport(ctx context.Context, from kitfortress.Caller) (io.R
 // the end before anything happens, so a stream that breaks on the way leaves
 // the instance as it was, then checked and staged for the next start. A
 // locked one has to be this install's own, since nobody is there to type the
-// password of another.
+// password of another, and an install with a password takes no other kind: it
+// hands out only locked ones, and a plain one could have been written by
+// anybody and bring a password and settings of their own.
 func (a *App) FortressImport(ctx context.Context, from kitfortress.Caller, r io.Reader, n int64) error {
 	if n > backup.MaxUploadBytes {
 		return &kitfortress.Refusal{Status: http.StatusRequestEntityTooLarge, Code: "too_large"}
@@ -306,6 +355,16 @@ func (a *App) FortressImport(ctx context.Context, from kitfortress.Caller, r io.
 	}
 	if len(data) > backup.MaxUploadBytes {
 		return &kitfortress.Refusal{Status: http.StatusRequestEntityTooLarge, Code: "too_large"}
+	}
+	if backup.IsPlain(data) {
+		hasPassword, err := a.Store.SignInHasPassword()
+		if err != nil {
+			return err
+		}
+		if hasPassword || a.BackupLock.On() {
+			log.Printf("backup: refused the backup %s on %s handed back: it is not locked with this install's password", from.App, from.Device)
+			return &kitfortress.Refusal{Status: http.StatusBadRequest, Code: "backup_not_locked"}
+		}
 	}
 	data, err = backup.OpenOwn(data, a.AppKey)
 	switch {
@@ -510,6 +569,11 @@ func (a *App) makeAutoBackup(dir string, keep int) AutoBackupRun {
 		return run
 	}
 	run.File = file.Name
+	if !parts.Locked() {
+		if err := a.keepReadableBackupDirs(a.readableBackupDirs()); err != nil {
+			log.Printf("backup: could not note %s as a folder with readable backups: %v", dir, err)
+		}
+	}
 	a.lockKeptBackups()
 	removed, err := backup.PruneAuto(dir, keep)
 	if err != nil {

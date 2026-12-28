@@ -160,6 +160,11 @@ type App struct {
 	// Reconnector asks the router for a new public address, which is the only
 	// thing that lifts a hoster limit keyed to the one this box has.
 	Reconnector *reconnect.Reconnector
+	// reconnectedAt is the last reconnect a download's limit led to, and
+	// reconnectedFor the same per host until a download from it finishes.
+	// Guarded by mu.
+	reconnectedAt  time.Time
+	reconnectedFor map[string]time.Time
 
 	// ClipWatch is the clipboard watchers sending their links here, so a watch
 	// switched on anywhere in the group can name the others.
@@ -354,8 +359,20 @@ type App struct {
 	// last ran.
 	torrentsVPN atomic.Bool
 	usenetDial  *usenetDialer
+	// probesWaiting counts the yt-dlp look-ups waiting for a slot.
+	probesWaiting atomic.Int32
+
+	// vpnApply lets one applyVPN run at a time.
+	vpnApply sync.Mutex
 	// usenetVPN is whether Usenet went through the VPN when applyVPN last ran.
 	usenetVPN atomic.Bool
+
+	// hostersVPN is whether hosters went through the VPN when applyVPN last
+	// ran.
+	hostersVPN atomic.Bool
+
+	// ytdlpVPN is whether yt-dlp went through the VPN when applyVPN last ran.
+	ytdlpVPN atomic.Bool
 	// cnlContainer is set while a container posted through Click'n'Load is
 	// being opened.
 	cnlContainer atomic.Bool
@@ -1343,8 +1360,8 @@ func (a *App) defaultDir() string {
 
 // InsideDownloadFolders reports whether dir lies in the download folder or in
 // a category's folder, the places downloads go without anybody picking one.
-// A template counts by its fixed part, and a ".." anywhere in it is outside,
-// since a placeholder in front of one decides where it climbs to.
+// A ".." anywhere in it is outside, since a placeholder in front of one decides
+// where it climbs to.
 func (a *App) InsideDownloadFolders(dir string) bool {
 	dir = strings.TrimSpace(dir)
 	if dir == "" {
@@ -1353,14 +1370,7 @@ func (a *App) InsideDownloadFolders(dir string) bool {
 	if !filepath.IsAbs(dir) || slices.Contains(strings.FieldsFunc(dir, isSlash), "..") {
 		return false
 	}
-	want := filepath.Clean(settings.FixedPrefix(dir))
-	for _, root := range a.DownloadFolders() {
-		rel, err := filepath.Rel(filepath.Clean(settings.FixedPrefix(root)), want)
-		if err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
-			return true
-		}
-	}
-	return false
+	return slices.ContainsFunc(a.DownloadFolders(), func(root string) bool { return settings.InsideTemplate(root, dir) })
 }
 
 // DownloadFolders are the folders InsideDownloadFolders measures against, the

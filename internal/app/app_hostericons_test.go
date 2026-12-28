@@ -19,6 +19,8 @@ import (
 	"testing"
 	"testing/fstest"
 	"time"
+
+	"github.com/junkerderprovinz/knightloader/internal/httpx"
 )
 
 // allowLocalIcons lets the icon dialer reach httptest's 127.0.0.1 for one test.
@@ -26,15 +28,6 @@ func allowLocalIcons(t *testing.T) {
 	t.Helper()
 	iconDialAnywhere.Store(true)
 	t.Cleanup(func() { iconDialAnywhere.Store(false) })
-}
-
-func parseIPForTest(t *testing.T, s string) net.IP {
-	t.Helper()
-	ip := net.ParseIP(s)
-	if ip == nil {
-		t.Fatalf("%q is not an address this test can use", s)
-	}
-	return ip
 }
 
 // icoBytes builds an .ico header and directory with one entry per size and no
@@ -87,24 +80,6 @@ func TestIcoLargestFrameReadsTheDirectoryNotTheFirstEntry(t *testing.T) {
 	// A truncated directory still answers with the entries it has.
 	if got := icoLargestFrame(icoBytes(16, 32)[:22]); got != 16 {
 		t.Errorf("icoLargestFrame(first entry only) = %d, want 16", got)
-	}
-}
-
-func TestPublicIPRefusesEverythingLocal(t *testing.T) {
-	// An icon href comes from someone else's HTML, so this guard keeps it from
-	// reaching into the local network.
-	for _, addr := range []string{
-		"127.0.0.1", "::1", "10.0.0.5", "192.168.20.46", "172.16.4.4",
-		"169.254.1.1", "100.64.0.1", "100.127.255.254", "0.0.0.0", "224.0.0.1",
-	} {
-		if publicIP(parseIPForTest(t, addr)) {
-			t.Errorf("publicIP(%s) = true, want false since that address is inside somebody's network", addr)
-		}
-	}
-	for _, addr := range []string{"1.1.1.1", "93.184.216.34", "2606:4700::1111", "100.63.255.255", "100.128.0.1"} {
-		if !publicIP(parseIPForTest(t, addr)) {
-			t.Errorf("publicIP(%s) = false, want true for an ordinary public address", addr)
-		}
 	}
 }
 
@@ -672,7 +647,7 @@ func TestTheIconDialerRefusesANameThatResolvesToTheLocalNetwork(t *testing.T) {
 	_, port, _ := net.SplitHostPort(srv.Listener.Addr().String())
 
 	_, _, err := fetchIconAt(context.Background(), "http://localhost:"+port+"/icon.png")
-	if err == nil || !strings.Contains(err.Error(), "non-public") {
+	if !errors.Is(err, httpx.ErrRefused) {
 		t.Fatalf("fetchIconAt = %v, want the local address refused", err)
 	}
 	if reached.Load() {

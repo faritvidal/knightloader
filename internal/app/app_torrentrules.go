@@ -34,7 +34,7 @@ type trackerListState struct {
 
 func (a *App) publicTrackers() *trackerlist.List {
 	a.trackerListOnce.Do(func() {
-		a.trackerList = trackerlist.New(filepath.Join(a.DataDir, "trackerlist.json"), httpx.New(httpx.Options{}))
+		a.trackerList = trackerlist.New(filepath.Join(a.DataDir, "trackerlist.json"), httpx.New(httpx.Options{Class: httpx.ClassTorrents}))
 	})
 	return a.trackerList
 }

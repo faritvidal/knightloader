@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"strings"
 	"sync"
@@ -191,6 +192,37 @@ func fixedPrefix(dir string) string {
 // and internal/api's splitTemplate takes the folder chooser's fixed part from
 // here too.
 func FixedPrefix(dir string) string { return fixedPrefix(dir) }
+
+var placeholder = regexp.MustCompile(`<[^<>]*>`)
+
+// InsideTemplate reports whether dir is a folder the template root can stand
+// for, or one below it. A placeholder stands for part of one path segment, in
+// dir as well, so dir may be the template itself.
+func InsideTemplate(root, dir string) bool {
+	split := func(p string) []string {
+		return strings.FieldsFunc(filepath.Clean(p), func(r rune) bool { return r == '/' || r == filepath.Separator })
+	}
+	want, got := split(root), split(dir)
+	if len(got) < len(want) {
+		return false
+	}
+	for i, seg := range want {
+		pattern := ""
+		for j, literal := range placeholder.Split(seg, -1) {
+			if j > 0 {
+				pattern += ".*"
+			}
+			pattern += regexp.QuoteMeta(literal)
+		}
+		if runtime.GOOS == "windows" {
+			pattern = "(?i)" + pattern
+		}
+		if !regexp.MustCompile("^(?s:" + pattern + ")$").MatchString(got[i]) {
+			return false
+		}
+	}
+	return true
+}
 
 // WriteProbeName is the throwaway file this package drops into a folder to find
 // out whether it can be written to, and removes again immediately. With a

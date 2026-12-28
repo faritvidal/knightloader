@@ -98,3 +98,22 @@ func TestANameTheClassProxyCarriesIsNotLookedUpHere(t *testing.T) {
 		t.Errorf("the proxy was asked for %q", got)
 	}
 }
+
+func TestTheLimitOfAHostIsItsOutermostAddress(t *testing.T) {
+	inside, outside := netip.MustParseAddr("192.168.1.20"), netip.MustParseAddr("203.0.113.9")
+	for _, tc := range []struct {
+		addrs []netip.Addr
+		want  Scope
+	}{
+		{nil, ScopePublic},
+		{[]netip.Addr{inside}, ScopeLocal},
+		{[]netip.Addr{inside, outside}, ScopePublic},
+	} {
+		if got := outermost(tc.addrs); got != tc.want {
+			t.Errorf("outermost(%v) = %v, want %v", tc.addrs, got, tc.want)
+		}
+	}
+	if got := LimitOfHost(t.Context(), "192.168.1.20"); got != ScopeLocal {
+		t.Errorf("LimitOfHost of a LAN address = %v, want local", got)
+	}
+}

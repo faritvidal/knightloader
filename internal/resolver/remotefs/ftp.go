@@ -6,12 +6,16 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
+	"net/netip"
 	"net/textproto"
 	"path"
 	"strings"
 	"time"
 
 	"github.com/jlaffaye/ftp"
+
+	"github.com/junkerderprovinz/knightloader/internal/httpx"
 )
 
 // ftpTimeout bounds the dial and every command afterwards: enough for a
@@ -33,18 +37,17 @@ type ftpFS struct {
 // address-shaped password that identifies nobody.
 var anonymousLogin = Login{Username: "anonymous", Password: "knightloader@invalid"}
 
-func dialFTP(ctx context.Context, t Target, login Login) (FS, error) {
-	opts := []ftp.DialOption{
-		ftp.DialWithContext(ctx),
-		ftp.DialWithTimeout(ftpTimeout),
-	}
+func (d Dialer) dialFTP(ctx context.Context, t Target, login Login) (FS, error) {
+	var cfg *tls.Config
 	if t.TLS {
-		cfg := ftpTLSConfig(t.Host)
-		if t.ImplicitTLS {
-			opts = append(opts, ftp.DialWithTLS(cfg))
-		} else {
-			opts = append(opts, ftp.DialWithExplicitTLS(cfg))
-		}
+		cfg = ftpTLSConfig(t.Host)
+	}
+	opts := []ftp.DialOption{ftp.DialWithDialFunc(d.ftpConnections(ctx, t, cfg))}
+	switch {
+	case t.ImplicitTLS:
+		opts = append(opts, ftp.DialWithTLS(cfg))
+	case t.TLS:
+		opts = append(opts, ftp.DialWithExplicitTLS(cfg))
 	}
 	c, err := ftp.Dial(t.Addr(), opts...)
 	if err != nil {
@@ -61,6 +64,43 @@ func dialFTP(ctx context.Context, t Target, login Login) (FS, error) {
 		return nil, ftpError(t, "/", err)
 	}
 	return &ftpFS{c: c}, nil
+}
+
+// ftpConnections opens the control connection of one login and then its data
+// connections. The server names the address of each data connection, which may
+// lie no further inside the network than the server itself. The library leaves
+// the encryption to whoever dials, apart from the AUTH TLS of the control
+// connection.
+func (d Dialer) ftpConnections(ctx context.Context, t Target, cfg *tls.Config) func(network, address string) (net.Conn, error) {
+	control := true
+	return func(_, address string) (net.Conn, error) {
+		dialCtx, cancel := context.WithTimeout(ctx, ftpTimeout)
+		defer cancel()
+		conn, err := d.connect(dialCtx, address)
+		if err != nil {
+			return nil, err
+		}
+		if control {
+			control = false
+			if at, ok := netip.AddrFromSlice(ipOf(conn)); ok {
+				ctx = httpx.Confine(context.WithoutCancel(ctx), httpx.ScopeOf(at))
+			}
+			if !t.ImplicitTLS {
+				return conn, nil
+			}
+		}
+		if cfg == nil {
+			return conn, nil
+		}
+		return tls.Client(conn, cfg), nil
+	}
+}
+
+func ipOf(c net.Conn) net.IP {
+	if at, ok := c.RemoteAddr().(*net.TCPAddr); ok {
+		return at.IP
+	}
+	return nil
 }
 
 // ftpTLSConfig is the TLS setup of one FTPS login, which the library uses for

@@ -93,6 +93,13 @@ type intake struct {
 	// downloaded (see core.Task.DownloadedCheck).
 	downloaded core.DownloadedCheck
 
+	// within is LinkBatchOptions.Within, which the task keeps (see
+	// core.Task.Reach).
+	within *httpx.Scope
+
+	// submitted is LinkBatchOptions.submitted.
+	submitted bool
+
 	// playlistEntry marks a link from a --flat-playlist listing. Such links do
 	// not start their own title probe, since one playlist can yield hundreds;
 	// probePlaylistEntries probes them one at a time instead.
@@ -163,8 +170,9 @@ func (a *App) AddLinksFrom(urls []string, pkg string, origin core.Origin) []*cor
 // known, such as those from a DLC. They skip the crawl and the
 // playlist listing, which could only mistake a resolved file for a page; the
 // filter, Packagizer, duplicate check, naming and auto-confirm run as usual.
+// Links into the home network are left out.
 func (a *App) AddResolvedLinksFrom(links []resolver.Result, pkg string, origin core.Origin) []*core.Task {
-	return a.detached(a.addResolvedLinksFrom(links, intake{pkg: pkg, origin: origin}))
+	return a.detached(a.addResolvedLinksFrom(links, intake{pkg: pkg, origin: origin, within: &publicOnly}))
 }
 
 // verdict is one link's known availability, written through the locked path
@@ -191,6 +199,7 @@ func (a *App) stageResolvedLinks(links []resolver.Result, in intake) []*core.Tas
 	// for the hoster's answer.
 	in.nameFinal = true
 	seen := map[string]bool{}
+	scopes := map[string]httpx.Scope{}
 	b := &bucket{}
 	for _, l := range links {
 		u := strings.TrimSpace(l.DirectURL)
@@ -198,6 +207,9 @@ func (a *App) stageResolvedLinks(links []resolver.Result, in intake) []*core.Tas
 			continue
 		}
 		seen[u] = true
+		if a.leadsTooFarIn(u, in.within, scopes) {
+			continue
+		}
 		cand := rules.Candidate{URL: u, Package: in.pkg, Added: a.stamps.next()}
 		if v := a.filter(cand); v.Rejected {
 			if t := a.hold(cand, v, in, cand.Added, nil); t != nil {
@@ -260,17 +272,14 @@ func (a *App) addLinksFrom(urls []string, pkg string, origin core.Origin, batch 
 		if a.refusesPasswordLink(u) {
 			continue
 		}
-		// A feed chose this link, and the probe and the download that follow
-		// are not confined the way the crawl is.
-		if batch.Within != nil && hostScope(u, scopes) > *batch.Within {
-			log.Printf("%s is further inside the network than where it came from and is left out", u)
+		if a.leadsTooFarIn(u, batch.Within, scopes) {
 			continue
 		}
 		// Filtered here as well as in stage, because the crawl below would
 		// otherwise contact a host a rule told us to avoid.
 		cand := rules.Candidate{URL: u, Package: pkg, Filename: batch.FileName, Added: a.stamps.next()}
 		if v := a.filter(cand); v.Rejected {
-			if t := a.hold(cand, v, intake{origin: origin, file: batch.File, listed: batch.listed, byAdmin: batch.ByAdmin, downloaded: batch.downloaded}, cand.Added, nil); t != nil {
+			if t := a.hold(cand, v, intake{origin: origin, file: batch.File, listed: batch.listed, byAdmin: batch.ByAdmin, downloaded: batch.downloaded, within: batch.Within}, cand.Added, nil); t != nil {
 				created = append(created, t)
 			}
 			continue
@@ -282,7 +291,7 @@ func (a *App) addLinksFrom(urls []string, pkg string, origin core.Origin, batch 
 		// A Filecrypt or Keeplinks page is opened in the background and its
 		// links arrive later. One pinned to a backend goes there as it is.
 		if !handedOver && batch.Resolver == "" && protector.Match(u) {
-			a.openProtected(u, pkg, batch.DownloadPassword)
+			a.openProtected(u, pkg, batch)
 			if batch.opening != nil {
 				*batch.opening = append(*batch.opening, u)
 			}
@@ -308,16 +317,16 @@ func (a *App) addLinksFrom(urls []string, pkg string, origin core.Origin, batch 
 		// backend goes to it as it is.
 		var crawled []crawler.Result
 		if !handedOver && !ytdlpKnows && batch.Resolver == "" {
-			crawled = a.crawl(u, batch.Within, batch.DownloadPassword)
+			if !batch.submitted || !a.signsInAt(u) {
+				crawled = a.crawl(u, batch.Within, batch.DownloadPassword)
+			}
 		}
 		if len(crawled) > 0 {
 			b := &bucket{title: crawlTitle(crawled)}
 			buckets = append(buckets, b)
 			// A listing that keeps its subfolders apart gets a bucket for each.
 			folders := map[string]*bucket{}
-			// The files a page points at are probed and downloaded without
-			// the crawl's confinement, so they are held to the page's scope.
-			limit := hostScope(u, scopes)
+			limit := limitOf(u, batch.Within)
 			for _, c := range crawled {
 				if c.URL == "" || hostScope(c.URL, scopes) > limit {
 					continue
@@ -329,7 +338,7 @@ func (a *App) addLinksFrom(urls []string, pkg string, origin core.Origin, batch 
 					pkg: pkg, origin: OriginCrawl, source: u,
 					priority: batch.Priority, autoExtract: batch.AutoExtract, comment: batch.Comment, category: batch.Category,
 					sizeProbes: &probes, listed: batch.listed, foldDone: batch.foldDone, byAdmin: batch.ByAdmin,
-					downloaded: batch.downloaded,
+					downloaded: batch.downloaded, within: &limit,
 				})
 				if t == nil {
 					continue
@@ -351,7 +360,7 @@ func (a *App) addLinksFrom(urls []string, pkg string, origin core.Origin, batch 
 			pkg: pkg, origin: origin, source: batch.Source, headers: batch.Headers, file: batch.File,
 			priority: batch.Priority, autoExtract: batch.AutoExtract, comment: batch.Comment, category: batch.Category,
 			sizeProbes: &probes, choice: batch.Choice, preset: batch.Preset, pin: batch.Resolver, listed: batch.listed, foldDone: batch.foldDone,
-			byAdmin: batch.ByAdmin, downloaded: batch.downloaded,
+			byAdmin: batch.ByAdmin, downloaded: batch.downloaded, within: batch.Within, submitted: batch.submitted,
 		}); t != nil {
 			loose.tasks = append(loose.tasks, t)
 			created = append(created, t)
@@ -626,11 +635,88 @@ func hostScope(raw string, seen map[string]httpx.Scope) httpx.Scope {
 	s, ok := seen[host]
 	if !ok {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		s = httpx.ScopeOfHost(ctx, host)
+		s = httpx.ScopeOfHostFor(ctx, httpx.ClassHosters, host)
 		cancel()
 		seen[host] = s
 	}
 	return s
+}
+
+// publicOnly is the limit of links a website or a container brought, whose
+// author is not the user.
+var publicOnly = httpx.ScopePublic
+
+// limitOf is how far inside the network the links found at source may lead: no
+// further than source itself, nor than outer allows.
+func limitOf(source string, outer *httpx.Scope) httpx.Scope {
+	limit := httpx.ScopePublic
+	if u, err := url.Parse(source); err == nil && u.Hostname() != "" {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		limit = httpx.LimitOfHostFor(ctx, httpx.ClassHosters, u.Hostname())
+	}
+	if outer != nil {
+		limit = min(limit, *outer)
+	}
+	return limit
+}
+
+// leadsTooFarIn reports whether u is further inside the network than within
+// allows, and notes such a link among those that were not added.
+func (a *App) leadsTooFarIn(u string, within *httpx.Scope, scopes map[string]httpx.Scope) bool {
+	if within == nil || hostScope(u, scopes) <= *within {
+		return false
+	}
+	// Listed with its password masked.
+	if a.refusesPasswordLink(u) {
+		return true
+	}
+	log.Printf("%s is further inside the network than where it came from and is left out", core.RedactURL(u))
+	a.recordSkippedReason(u, "network", "the link leads into the home network, and it did not come from there")
+	return true
+}
+
+// maxSubmittedLinks is how many links one Click'n'Load submission adds, far
+// more than a release has parts.
+const maxSubmittedLinks = 2000
+
+func heldToSubmission(urls []string) []string {
+	if len(urls) > maxSubmittedLinks {
+		log.Printf("a Click'n'Load submission brought %d links, the first %d are taken", len(urls), maxSubmittedLinks)
+		return urls[:maxSubmittedLinks]
+	}
+	return urls
+}
+
+// confined limits the requests made for the link of task id to the reach the
+// link was added with, or else to that of its own address. A redirect or a new
+// DNS answer then leads no further inside the network.
+func (a *App) confined(ctx context.Context, id, rawurl string) context.Context {
+	reach := 0
+	a.mu.Lock()
+	if t := a.tasks[id]; t != nil {
+		reach, rawurl = t.Reach, t.URL
+	}
+	a.mu.Unlock()
+	if reach > 0 {
+		return httpx.Confine(ctx, httpx.Scope(reach-1))
+	}
+	return httpx.Confine(ctx, hostScope(rawurl, map[string]httpx.Scope{}))
+}
+
+// signsInAt reports whether opening u uses a login stored for a server of the
+// user's own.
+func (a *App) signsInAt(u string) bool {
+	r, ok := a.Registry.For(u).(remotefs.Resolver)
+	if !ok || r.Accounts == nil {
+		return false
+	}
+	link, err := url.Parse(u)
+	if err != nil {
+		return false
+	}
+	_, ok = r.Accounts.Login(link.Hostname())
+	return ok
 }
 
 // crawl asks the page crawler what a link points at. It returns nothing when
@@ -642,14 +728,14 @@ func (a *App) crawl(u string, within *httpx.Scope, password string) []crawler.Re
 	// setting, which is about fetching arbitrary web pages. A folder link
 	// cannot be downloaded as one file.
 	if res := a.Registry.For(u); res != nil && res.Info().ID == remotefs.ResolverID {
-		return a.listRemoteDir(res, u)
+		return a.listRemoteDir(res, u, within)
 	}
 	// The same holds for a folder on MEGA, Pixeldrain, Gofile, Mediafire or a
 	// cloud share, as long as our own client for it is the one that takes the
 	// link.
 	staging := a.stagingResolverFor(u, "")
 	if lister, ok := staging.(resolver.FolderLister); ok {
-		return a.listFolder(lister, u, password)
+		return a.listFolder(lister, u, password, within)
 	}
 	if !a.Settings.Get().Crawl {
 		return nil
@@ -666,11 +752,7 @@ func (a *App) crawl(u string, within *httpx.Scope, password string) []crawler.Re
 	}
 	opt := crawlOptions(a.Settings.Get())
 	// Activity starts only here, after the cheap early returns.
-	base := a.ctx
-	if within != nil {
-		base = httpx.Confine(base, *within)
-	}
-	ctx, cancel := context.WithTimeout(base, crawlBudget(opt))
+	ctx, cancel := context.WithTimeout(a.within(within), crawlBudget(opt))
 	defer cancel()
 	// Registered with a stop handle, since a deep crawl can take minutes.
 	done := a.startActivityRun(ActivityCrawl, cancel)
@@ -686,6 +768,14 @@ func (a *App) crawl(u string, within *httpx.Scope, password string) []crawler.Re
 		return nil
 	}
 	return found
+}
+
+// within is the app's context, held to limit where there is one.
+func (a *App) within(limit *httpx.Scope) context.Context {
+	if limit == nil {
+		return a.ctx
+	}
+	return httpx.Confine(a.ctx, *limit)
 }
 
 // crawlWith uses CrawlDeep when the configured crawler supports it.
@@ -737,12 +827,12 @@ const remoteListTimeout = 60 * time.Second
 // entry per file. A link to a single file yields nothing and is staged as
 // itself. A failure is logged and the link is staged as itself, where it fails
 // with a message naming it as a folder.
-func (a *App) listRemoteDir(res resolver.Resolver, u string) []crawler.Result {
+func (a *App) listRemoteDir(res resolver.Resolver, u string, within *httpx.Scope) []crawler.Result {
 	r, ok := res.(remotefs.Resolver)
 	if !ok {
 		return nil
 	}
-	ctx, cancel := context.WithTimeout(a.ctx, remoteListTimeout)
+	ctx, cancel := context.WithTimeout(a.within(within), remoteListTimeout)
 	defer cancel()
 	// Stoppable like a page crawl; an unresponsive server costs a round trip
 	// per level.
@@ -770,8 +860,8 @@ func (a *App) listRemoteDir(res resolver.Resolver, u string) []crawler.Result {
 // becomes a package of its own. A file link yields nothing and is staged as
 // itself. A failure is logged and the link is staged as itself, where it
 // fails saying it is a folder.
-func (a *App) listFolder(r resolver.FolderLister, u, password string) []crawler.Result {
-	ctx, cancel := context.WithTimeout(a.ctx, remoteListTimeout)
+func (a *App) listFolder(r resolver.FolderLister, u, password string, within *httpx.Scope) []crawler.Result {
+	ctx, cancel := context.WithTimeout(a.within(within), remoteListTimeout)
 	defer cancel()
 	done := a.startActivityRun(ActivityCrawl, cancel)
 	defer done()
@@ -887,6 +977,14 @@ func (s *stagedAt) next() time.Time {
 	return now
 }
 
+// reachOf is within as core.Task.Reach holds it.
+func reachOf(within *httpx.Scope) int {
+	if within == nil {
+		return 0
+	}
+	return int(*within) + 1
+}
+
 // stage creates one collected task for a URL. It is the only way a link enters
 // the list, so crawled and pasted links pass the same filter, and everything
 // that can refuse a link runs before put. It returns nil when no task was
@@ -961,6 +1059,7 @@ func (a *App) stage(u, name string, sizeHint int64, in intake) *core.Task {
 		AddedByAdmin: in.byAdmin,
 
 		DownloadedCheck: in.downloaded,
+		Reach:           reachOf(in.within),
 	}
 	// Batch options go on before finishStaging runs the Packagizer, so a
 	// matching rule overwrites them.
@@ -1017,7 +1116,10 @@ func (a *App) stage(u, name string, sizeHint int64, in intake) *core.Task {
 	if t.Resolver == "ytdlp" {
 		t.Media = dedupe.MediaKeyOf(u)
 	}
-	result, err := res.Resolve(a.ctx, resolver.Request{URL: u})
+	if in.submitted && a.signsInAt(u) {
+		return a.finishStaging(t, cand, in.listed)
+	}
+	result, err := res.Resolve(a.within(in.within), resolver.Request{URL: u})
 	if err != nil && a.ctx.Err() != nil {
 		// Cut short by a shutdown, which says nothing about the link.
 		return nil
@@ -1347,6 +1449,7 @@ func (a *App) hold(cand rules.Candidate, v rules.Verdict, in intake, now time.Ti
 		Host:         torrentHost(cand.URL),
 		CreatedAt:    now,
 		AddedByAdmin: in.byAdmin,
+		Reach:        reachOf(in.within),
 		// Online stays unset; nobody checked whether the link is alive.
 	}
 	if cand.Filename != "" {
@@ -1540,8 +1643,9 @@ type SkippedLink struct {
 	// already in the list. The rest failed before that: "container" (a
 	// container or Click'n'Load that gave no links), "playlist" (entries left
 	// out of a playlist), "nzb" (an .nzb no Usenet service took or fetched),
-	// "torrent" (a dropped .torrent that could not be read) and "password" (a
-	// link to an own server with its password in it).
+	// "torrent" (a dropped .torrent that could not be read), "password" (a link
+	// to an own server with its password in it) and "network" (a link into the
+	// home network that something outside it brought).
 	Kind   string `json:"kind"`
 	Reason string `json:"reason"`
 	// Code and Params let the interface say Reason in the reader's language,
@@ -1561,6 +1665,7 @@ func (s SkippedLink) Redacted() any { return s.WithoutCredentials() }
 func (s SkippedLink) WithoutCredentials() SkippedLink {
 	s.URL = core.RedactURL(s.URL)
 	s.Reason = core.RedactText(s.Reason)
+	s.Params = core.RedactValues(s.Params)
 	return s
 }
 
@@ -1691,7 +1796,15 @@ func (a *App) ClearSkipped() {
 // AddLinksCnL implements the Click'n'Load listener's Adder. A submission may
 // carry archive passwords for the links it sends.
 func (a *App) AddLinksCnL(urls []string, pkg string, passwords []string) {
-	a.AddLinksWithPasswords(urls, pkg, passwords, OriginCnL)
+	a.addSubmitted(urls, pkg, passwords)
+}
+
+// addSubmitted adds what a website sent to the Click'n'Load listener, as
+// AddLinksWithPasswords does for a caller the user is behind.
+func (a *App) addSubmitted(urls []string, pkg string, passwords []string) []*core.Task {
+	created := a.addLinksWithPasswords(heldToSubmission(urls), pkg, passwords, OriginCnL, LinkBatchOptions{Within: &publicOnly, submitted: true})
+	a.autoConfirm(idsOf(created))
+	return created
 }
 
 // AddLinksWithPasswords stages links that arrived with archive passwords. The
@@ -1699,21 +1812,23 @@ func (a *App) AddLinksCnL(urls []string, pkg string, passwords []string) {
 // archives from the same source. The origin is a parameter because a bridge
 // may relay a Click'n'Load submission over the REST API.
 func (a *App) AddLinksWithPasswords(urls []string, pkg string, passwords []string, origin core.Origin) []*core.Task {
-	created := a.addLinksWithPasswords(urls, pkg, passwords, origin)
+	created := a.addLinksWithPasswords(urls, pkg, passwords, origin, LinkBatchOptions{})
 	a.autoConfirm(idsOf(created))
 	return a.detached(created)
 }
 
 // addLinksWithPasswords is AddLinksWithPasswords without the auto-confirm and
 // the final copy, for a caller with more to write first (see addLinksFrom).
-func (a *App) addLinksWithPasswords(urls []string, pkg string, passwords []string, origin core.Origin) []*core.Task {
-	created := a.addLinksFrom(urls, pkg, origin, LinkBatchOptions{})
+func (a *App) addLinksWithPasswords(urls []string, pkg string, passwords []string, origin core.Origin, batch LinkBatchOptions) []*core.Task {
+	created := a.addLinksFrom(urls, pkg, origin, batch)
 	var first string
 	for _, pw := range passwords {
-		if pw = strings.TrimSpace(pw); pw != "" {
-			first = pw
-			break
+		pw = strings.TrimSpace(pw)
+		if pw == "" || origin == OriginCnL && len(pw) > maxSubmittedPasswordLen {
+			continue
 		}
+		first = pw
+		break
 	}
 	if first == "" || len(created) == 0 {
 		return created
@@ -1728,9 +1843,10 @@ func (a *App) addLinksWithPasswords(urls []string, pkg string, passwords []strin
 	return created
 }
 
-// Any page can post a submission to the Click'n'Load listener, and every
-// archive is tried with every password on the global list, so a submission
-// adds a few short ones and stops adding once the list is long.
+// Any page can post a submission to the Click'n'Load listener. Each of its
+// links keeps a copy of its first password, and every archive is tried with
+// every password on the global list, so a submission brings a few short ones
+// and stops adding to the list once that is long.
 const (
 	maxSubmittedPasswords   = 5
 	maxSubmittedPasswordLen = 128

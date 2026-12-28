@@ -301,7 +301,7 @@ func TestATestReportsLengthsAndReasons(t *testing.T) {
 // the length probes does.
 type stopping struct{ stop func() }
 
-func (s *stopping) Duration(ctx context.Context, _ string) (time.Duration, error) {
+func (s *stopping) Duration(ctx context.Context, _, _ string) (time.Duration, error) {
 	s.stop()
 	return 0, ctx.Err()
 }

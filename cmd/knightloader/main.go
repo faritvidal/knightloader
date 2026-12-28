@@ -4,6 +4,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"flag"
@@ -46,7 +47,7 @@ func main() {
 	// Click'n'Load site posts to 127.0.0.1, so a NAS install cannot be reached
 	// from the browser any other way.
 	remote := flag.String("bridge", "", "run as a Click'n'Load bridge to a remote KnightLoader (e.g. http://nas:8749)")
-	remotePw := flag.String("bridge-password", "", "the remote instance's UI password, when it has one")
+	remotePw := flag.String("bridge-password", "", "the remote instance's UI password, when it has one (KL_BRIDGE_PASSWORD keeps it out of the process list)")
 	// Also needs the bridgeclipboard build tag; see internal/bridge/clipboard.go.
 	watchClipboard := flag.Bool("bridge-clipboard", false, "watch the OS clipboard for hoster links while bridging (build with -tags bridgeclipboard)")
 	resetTwoFactor := flag.Bool("reset-2fa", false, "gone: the password reset on the sign-in page turns the second factor off with it")
@@ -83,7 +84,7 @@ func main() {
 	}
 
 	if *remote != "" {
-		runBridge(*remote, *remotePw, *watchClipboard)
+		runBridge(*remote, cmp.Or(*remotePw, os.Getenv("KL_BRIDGE_PASSWORD")), *watchClipboard)
 		return
 	}
 
@@ -139,9 +140,11 @@ func main() {
 
 	// A staged restore has to land before anything opens the store or
 	// settings.json; see internal/backup.
-	if applied, manifest, err := backup.ApplyPending(dataDir, box.Key()); err != nil {
-		// By the time ApplyPending can fail, either nothing live was touched or
-		// only its cleanup is left, so starting up is safe.
+	if applied, manifest, err := backup.ApplyPending(dataDir, box.Key()); errors.Is(err, backup.ErrHalfRestored) {
+		log.Fatalf("start: %v; the next start tries to put them back", err)
+	} else if err != nil {
+		// Either every live file is as it was or only the cleanup is left, so
+		// starting up is safe.
 		log.Printf("a staged restore could not be fully applied (%v); starting with the data already on disk", err)
 	} else if applied {
 		log.Printf("restored from a backup made by %s (%s build) on %s",

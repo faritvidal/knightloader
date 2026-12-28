@@ -499,7 +499,7 @@ func scopeOf(ctx context.Context, host string) httpx.Scope {
 	case "www.youtube.com", "mediathekviewweb.de":
 		return httpx.ScopePublic
 	}
-	return httpx.ScopeOfHost(ctx, host)
+	return httpx.LimitOfHost(ctx, host)
 }
 
 // packageName is what a staged link is filed under: the entry's title, else

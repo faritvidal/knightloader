@@ -11,6 +11,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"log"
 	"net/http"
 	"os"
@@ -101,7 +102,9 @@ func main() {
 		return
 	}
 	// A restore uploaded in the window waits for this start; see internal/backup.
-	if applied, manifest, err := backup.ApplyPending(dataDir, box.Key()); err != nil {
+	if applied, manifest, err := backup.ApplyPending(dataDir, box.Key()); errors.Is(err, backup.ErrHalfRestored) {
+		log.Fatalf("start: %v; the next start tries to put them back", err)
+	} else if err != nil {
 		log.Printf("a staged restore could not be fully applied (%v); starting with the data already on disk", err)
 	} else if applied {
 		log.Printf("restored from a backup made by %s (%s build) on %s",

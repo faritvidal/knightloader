@@ -104,7 +104,7 @@ Bei einem Link zu einem Ordner kommen alle Dateien darin dazu, auch die aus Unte
 |---|---|
 | Links | `ftp://`, `ftps://`, `sftp://`, `webdav://` und `webdavs://`. Ein `https://`-Link zählt als WebDAV, sobald für diesen Host Zugangsdaten gespeichert sind. |
 | Passwort im Link | Wird abgelehnt, weil es sonst im Klartext in der Downloadliste stünde. |
-| Falsches Passwort | Zeigt sich erst am Download, weil KnightLoader sich nur zum Abholen einer Datei anmeldet. |
+| Falsches Passwort | Zeigt sich am Download, sobald er startet. Ein Ordner-Link bleibt mit falschem Passwort als ein Eintrag in der Liste. |
 | Außerhalb deines Netzwerks | Mit gespeicherten Zugangsdaten läuft `ftp://` verschlüsselt, und `webdav://` wird abgelehnt. Nimm dann `webdavs://`. |
 | Öffentliche FTP-Server | Brauchen keine Zugangsdaten. |
 | SFTP meldet einen geänderten Host-Schlüssel | Hast du den Server neu aufgesetzt, mach, was in der Meldung steht. Wenn nicht, liest vielleicht jemand mit. |

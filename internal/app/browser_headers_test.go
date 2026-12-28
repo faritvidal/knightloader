@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -539,5 +540,55 @@ func TestTheCollectorProbeCarriesTheBrowsersCookie(t *testing.T) {
 			t.Fatal("the collector's probe went out without the browser's cookie")
 		}
 		time.Sleep(10 * time.Millisecond)
+	}
+}
+
+func TestAnFTPServerThatDoesNotAnswerDoesNotHoldTheAppLock(t *testing.T) {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { ln.Close() })
+	reached := make(chan struct{}, 1)
+	go func() {
+		for {
+			c, err := ln.Accept()
+			if err != nil {
+				return
+			}
+			t.Cleanup(func() { c.Close() })
+			select {
+			case reached <- struct{}{}:
+			default:
+			}
+		}
+	}()
+	a := newQueueApp(t)
+	a.mu.Lock()
+	a.tasks["slow"] = &core.Task{ID: "slow", URL: "ftp://" + ln.Addr().String() + "/file.bin", Status: core.StatusQueued, Enabled: true}
+	a.mu.Unlock()
+	t.Cleanup(func() { a.Pause("slow") })
+
+	done := make(chan struct{})
+	go func() {
+		a.mu.Lock()
+		a.queue = append(a.queue, "slow")
+		a.dispatchLocked()
+		a.mu.Unlock()
+		close(done)
+	}()
+	for _, step := range []struct {
+		done    <-chan struct{}
+		failure string
+	}{
+		{done, "starting the task held the app lock while its server was silent"},
+		{reached, "the server was never asked"},
+	} {
+		select {
+		case <-step.done:
+		case <-time.After(10 * time.Second):
+			ln.Close()
+			t.Fatal(step.failure)
+		}
 	}
 }

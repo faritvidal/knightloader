@@ -78,6 +78,12 @@ func IsLocked(upload []byte) bool {
 	return bytes.HasPrefix(upload, lockMagic)
 }
 
+// IsPlain reports whether upload is neither locked nor sealed, so that anybody
+// could have made it.
+func IsPlain(upload []byte) bool {
+	return !IsLocked(upload) && !bytes.HasPrefix(upload, sealedMagic)
+}
+
 // Open returns the archive inside an upload: unlocked with password when it
 // is locked, unsealed with one of keys when it is sealed (see Unseal), and as
 // it is otherwise.

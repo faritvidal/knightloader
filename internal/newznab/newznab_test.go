@@ -11,6 +11,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/junkerderprovinz/knightloader/internal/httpx"
 )
 
 const feedHead = `<?xml version="1.0" encoding="UTF-8"?>
@@ -288,5 +290,15 @@ func TestRememberedResultsAreFoundByIDUntilTheyExpire(t *testing.T) {
 	now = now.Add(61 * time.Minute)
 	if _, ok := hits.Find("c"); ok {
 		t.Fatal("a result outlived its hour")
+	}
+}
+
+func TestAPublicIndexersLinkIntoTheHomeNetworkIsNotFetched(t *testing.T) {
+	inside := newIndexer(t)
+	c := New(Indexer{Name: "x", URL: "https://203.0.113.5"}, nil)
+	_, err := c.FetchNZB(t.Context(), inside.URL+"/getnzb/a.nzb")
+	var e *Error
+	if !errors.As(err, &e) || !strings.Contains(e.Detail, httpx.ErrRefused.Error()) {
+		t.Errorf("err = %v, want the address refused", err)
 	}
 }

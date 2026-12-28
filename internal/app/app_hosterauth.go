@@ -137,6 +137,11 @@ func (a *App) SetHosterLoginEnabled(host string, enabled bool) error {
 
 // RemoveHosterLogin deletes one host's login.
 func (a *App) RemoveHosterLogin(host string) error {
+	if site := xfsSiteFor(host); site != nil && site.OwnLogin {
+		if err := a.forgetInSignInBrowser(site.ID); err != nil {
+			return err
+		}
+	}
 	if err := a.hosterAuth().RemoveLogin(host); err != nil {
 		return err
 	}

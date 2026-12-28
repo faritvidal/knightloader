@@ -560,12 +560,12 @@ func (m *Matcher) effect(c Candidate, w winners) Effect {
 		// Whether the folder is absolute or writable is left to the caller:
 		// filepath.IsAbs answers differently on Windows and Linux, and a rule
 		// written on one would be rejected on the other.
-		e.Dir = m.expand(w.dir.text, "dir", c, w.dir.groups)
+		e.Dir = keepSegments(w.dir.text, m.expand(w.dir.text, "dir", c, w.dir.groups))
 	}
 	if w.unpackDir.text != "" {
 		// Keyed apart from the download folder, so <append> counts the two
 		// independently.
-		e.ExtractDir = m.expand(w.unpackDir.text, "extractdir", c, w.unpackDir.groups)
+		e.ExtractDir = keepSegments(w.unpackDir.text, m.expand(w.unpackDir.text, "extractdir", c, w.unpackDir.groups))
 	}
 	if w.name.text != "" {
 		// Cut to one segment after expanding, so "../../x" cannot move the

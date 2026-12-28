@@ -29,6 +29,8 @@ func snapshotOf(t *testing.T, s *Store) *dbimage.Image {
 	return image
 }
 
+func asParked(doc string) (string, error) { return doc, nil }
+
 func TestASnapshotWithoutSecretsHoldsNone(t *testing.T) {
 	dir := t.TempDir()
 	key := newKey(t)
@@ -47,7 +49,7 @@ func TestASnapshotWithoutSecretsHoldsNone(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	tasks, err := StripSecretsIn(snapshot.DB)
+	tasks, err := StripSecretsIn(snapshot.DB, asParked)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -135,7 +137,7 @@ func TestASnapshotWithoutSecretsKeepsTheLinksButNotTheirLogins(t *testing.T) {
 		t.Fatal(err)
 	}
 	snapshot := snapshotOf(t, live)
-	if _, err := StripSecretsIn(snapshot.DB); err != nil {
+	if _, err := StripSecretsIn(snapshot.DB, asParked); err != nil {
 		t.Fatal(err)
 	}
 	raw, err := snapshot.Bytes()
@@ -159,5 +161,41 @@ func TestASnapshotWithoutSecretsKeepsTheLinksButNotTheirLogins(t *testing.T) {
 	}
 	if history, err := stripped.History(10); err != nil || len(history) != 1 || history[0].URL != want {
 		t.Errorf("the history reads %+v, %v, want one entry at %q", history, err, want)
+	}
+}
+
+func TestASnapshotWithoutSecretsStripsWhatASwitchedOffModuleParked(t *testing.T) {
+	dir := t.TempDir()
+	live := openAt(t, filepath.Join(dir, "live.db"), newKey(t))
+	defer live.Close()
+	if err := live.SetUIState(ParkedKey, `{"feeds":"parked-key"}`); err != nil {
+		t.Fatal(err)
+	}
+	if err := live.Save(&core.Task{ID: "a", Error: "Get https://u:error-login@host.example/f", Status: core.StatusError, CreatedAt: time.Now()}); err != nil {
+		t.Fatal(err)
+	}
+	snapshot := snapshotOf(t, live)
+	if _, err := StripSecretsIn(snapshot.DB, func(string) (string, error) { return `{"feeds":""}`, nil }); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := snapshot.Bytes()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, secret := range []string{"parked-key", "error-login"} {
+		if bytes.Contains(raw, []byte(secret)) {
+			t.Errorf("the snapshot still holds %q", secret)
+		}
+	}
+
+	restored, err := OpenDB(snapshot.DB)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := restored.KeepParkedFrom(live.DB()); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := restored.UIState(ParkedKey); err != nil || got != `{"feeds":"parked-key"}` {
+		t.Errorf("the restore has %q, %v parked, want what the instance had", got, err)
 	}
 }

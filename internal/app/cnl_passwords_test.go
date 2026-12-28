@@ -71,3 +71,21 @@ func TestRememberingPasswordsKeepsAConcurrentSettingsChange(t *testing.T) {
 		t.Error("remembering passwords reverted the speed limit")
 	}
 }
+
+func TestAnOverlongSubmittedPasswordStaysOffTheLinks(t *testing.T) {
+	a := newCrawlApp(t, false)
+	long := strings.Repeat("x", maxSubmittedPasswordLen+1)
+	a.AddLinksCnL([]string{"https://x.example/a.rar"}, "", []string{long, "short"})
+	for _, task := range a.Tasks() {
+		if task.Password != "short" {
+			t.Errorf("%s carries a password of %d bytes, want the short one", task.URL, len(task.Password))
+		}
+	}
+	if len(a.Tasks()) == 0 {
+		t.Fatal("no link was added")
+	}
+	made := a.AddLinksWithPasswords([]string{"https://y.example/b.rar"}, "", []string{long}, "")
+	if len(made) != 1 || made[0].Password != long {
+		t.Error("a password typed in was cut")
+	}
+}

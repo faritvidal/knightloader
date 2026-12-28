@@ -36,3 +36,32 @@ func TestALinksnappySessionIsKeptSealedForEveryClientOfItsLogin(t *testing.T) {
 		t.Errorf("a forgotten session still reads %q", got)
 	}
 }
+
+func TestALinksnappySessionGoesWithItsAccount(t *testing.T) {
+	for name, next := range map[string]accounts.Credential{
+		"removed":                {},
+		"with another user name": {Username: "ben", Password: "hunter2"},
+		"with another password":  {Username: "amy", Password: "hunter3"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			a := newCrawlApp(t, false)
+			login := accounts.Credential{Username: "amy", Password: "hunter2"}
+			if err := a.SetAccountCredential("linksnappy", "", login); err != nil {
+				t.Fatal(err)
+			}
+			linksnappySessions.KeepSession("amy", "hunter2", "lslogin=s1")
+			if err := a.SetAccountCredential("linksnappy", "", login); err != nil {
+				t.Fatal(err)
+			}
+			if linksnappySessions.Session("amy", "hunter2") == "" {
+				t.Error("saving the same login again lost its session")
+			}
+			if err := a.SetAccountCredential("linksnappy", "", next); err != nil {
+				t.Fatal(err)
+			}
+			if kept := a.Accounts.AccountIDs(hosterSessionService); len(kept) != 0 {
+				t.Errorf("the session is still kept as %v", kept)
+			}
+		})
+	}
+}

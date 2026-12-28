@@ -81,15 +81,64 @@ func ScopeOfHost(ctx context.Context, host string) Scope {
 // end and nowhere else, so it counts as public instead of being looked up
 // here, where the local resolver would see every host the tunnel hides.
 func ScopeOfHostFor(ctx context.Context, c Class, host string) Scope {
-	if _, err := netip.ParseAddr(host); err != nil && c != "" {
-		classMu.Lock()
-		tunnelled := classProxies[c] != nil
-		classMu.Unlock()
-		if tunnelled {
-			return ScopePublic
-		}
+	if tunnelled(c, host) {
+		return ScopePublic
 	}
 	return ScopeOfHost(ctx, host)
+}
+
+// tunnelled reports whether class c has a proxy that resolves host.
+func tunnelled(c Class, host string) bool {
+	if _, err := netip.ParseAddr(host); err == nil || c == "" {
+		return false
+	}
+	classMu.Lock()
+	defer classMu.Unlock()
+	return classProxies[c] != nil
+}
+
+// Resolves reports whether host has an address. A name that a proxy of class c
+// resolves at the far end is taken to have one.
+func Resolves(ctx context.Context, c Class, host string) bool {
+	if tunnelled(c, host) {
+		return true
+	}
+	_, err := net.DefaultResolver.LookupHost(ctx, host)
+	return err == nil
+}
+
+// LimitOfHost is the scope to confine requests to that a page or feed on host
+// chooses: the outermost among the host's addresses. Its owner writes the DNS
+// records, so one private address among public ones must not open the LAN.
+func LimitOfHost(ctx context.Context, host string) Scope {
+	if a, err := netip.ParseAddr(host); err == nil {
+		return ScopeOf(a)
+	}
+	addrs, err := net.DefaultResolver.LookupNetIP(ctx, "ip", host)
+	if err != nil {
+		return ScopePublic
+	}
+	return outermost(addrs)
+}
+
+func outermost(addrs []netip.Addr) Scope {
+	if len(addrs) == 0 {
+		return ScopePublic
+	}
+	s := ScopeInternal
+	for _, a := range addrs {
+		s = min(s, ScopeOf(a))
+	}
+	return s
+}
+
+// LimitOfHostFor is LimitOfHost for requests of class c, with the names a
+// class proxy resolves left alone as ScopeOfHostFor leaves them.
+func LimitOfHostFor(ctx context.Context, c Class, host string) Scope {
+	if tunnelled(c, host) {
+		return ScopePublic
+	}
+	return LimitOfHost(ctx, host)
 }
 
 type confineKey struct{}
@@ -129,6 +178,16 @@ func checkAddr(ctx context.Context, address string) error {
 		return fmt.Errorf("%w (%s)", ErrRefused, ap.Addr())
 	}
 	return nil
+}
+
+// DialContext connects to address under the confinement of ctx, for the
+// protocols that are not HTTP.
+func DialContext(ctx context.Context, network, address string) (net.Conn, error) {
+	d := net.Dialer{Timeout: DefaultDialTimeout, KeepAlive: keepAlive}
+	d.ControlContext = func(ctx context.Context, _, address string, _ syscall.RawConn) error {
+		return checkAddr(ctx, address)
+	}
+	return d.DialContext(ctx, network, address)
 }
 
 // proxies is what a transport has been told to proxy through. The connection

@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -85,5 +86,28 @@ func TestVersionFlagPrintsVersionAndStartsNothing(t *testing.T) {
 	entries, _ := os.ReadDir(dataDir)
 	if len(entries) > 0 {
 		t.Fatalf("-version wrote %d entries into the data directory", len(entries))
+	}
+}
+
+func TestTheServerStaysDownWhileFilesFromBeforeARestoreAreMissing(t *testing.T) {
+	dir := t.TempDir()
+	for _, name := range []string{"restore-pending", "restore-previous"} {
+		if err := os.Mkdir(filepath.Join(dir, name), 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(dir, "restore-previous", "swap.json"), []byte("{"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, os.Args[0])
+	cmd.Env = append(os.Environ(), "KL_TEST_RUN_MAIN=1", "KL_DATA="+dir, "KL_ADDR="+freeAddr(t), "KL_CNL=0", "KL_QBITTORRENT=0", "KL_STARTUP_CHECK=0")
+	out, err := cmd.CombinedOutput()
+	if err == nil || ctx.Err() != nil {
+		t.Errorf("the server started: %v\n%s", err, out)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "knightloader.db")); err == nil {
+		t.Error("the start made a new database")
 	}
 }

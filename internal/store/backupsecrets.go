@@ -2,18 +2,22 @@ package store
 
 import (
 	"database/sql"
+	"errors"
 	"fmt"
 	"strings"
 
 	"github.com/junkerderprovinz/knightloader/internal/core"
 )
 
+// ParkedKey is the interface state a switched-off module's settings wait in.
+const ParkedKey = "features"
+
 // StripSecretsIn empties the task passwords in db, a backup's copy of the
-// store, takes the logins out of the links it keeps and drops its sign-in, for
-// a backup that goes without its secrets. It returns the tasks that had a
-// password. The database is rebuilt, so none of them stays behind on a free
-// page.
-func StripSecretsIn(db *sql.DB) ([]string, error) {
+// store, takes the logins out of the links it keeps, runs what is stored under
+// ParkedKey through parked and drops its sign-in, for a backup that goes
+// without its secrets. It returns the tasks that had a password. The database
+// is rebuilt, so none of them stays behind on a free page.
+func StripSecretsIn(db *sql.DB, parked func(string) (string, error)) ([]string, error) {
 	rows, err := db.Query(`SELECT id FROM tasks WHERE password != '' OR download_password != '' ORDER BY id`)
 	if err != nil {
 		return nil, fmt.Errorf("store: StripSecretsIn: %w", err)
@@ -36,10 +40,47 @@ func StripSecretsIn(db *sql.DB) ([]string, error) {
 			return nil, fmt.Errorf("store: StripSecretsIn: %w", err)
 		}
 	}
+	if err := stripParked(db, parked); err != nil {
+		return nil, fmt.Errorf("store: StripSecretsIn: %w", err)
+	}
 	if _, err := db.Exec(`VACUUM`); err != nil {
 		return nil, fmt.Errorf("store: StripSecretsIn: %w", err)
 	}
 	return ids, nil
+}
+
+func stripParked(db *sql.DB, strip func(string) (string, error)) error {
+	var value string
+	err := db.QueryRow(`SELECT value FROM uistate WHERE key = ?`, ParkedKey).Scan(&value)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil
+	}
+	if err == nil {
+		value, err = strip(value)
+	}
+	if err != nil {
+		return err
+	}
+	_, err = db.Exec(`UPDATE uistate SET value = ? WHERE key = ?`, value, ParkedKey)
+	return err
+}
+
+// KeepParkedFrom puts live's switched-off modules in place of the ones here,
+// for a restore of a backup made without its secrets, which has their feeds
+// and channels blank. A nil live has none.
+func (s *Store) KeepParkedFrom(live *sql.DB) error {
+	if live == nil {
+		return nil
+	}
+	if ok, err := hasTable(live, "uistate"); err != nil || !ok {
+		return err
+	}
+	err := copyRows(live, `SELECT key, value, changed_at FROM uistate WHERE key = '`+ParkedKey+`'`,
+		s.db.DB, `INSERT OR REPLACE INTO uistate (key, value, changed_at) VALUES (?, ?, ?)`)
+	if err != nil {
+		return fmt.Errorf("store: KeepParkedFrom: %w", err)
+	}
+	return nil
 }
 
 // linkColumns are the columns that can hold a link, by table and its key. A
@@ -48,7 +89,7 @@ var linkColumns = []struct {
 	table, key string
 	columns    []string
 }{
-	{"tasks", "id", []string{"url", "source", "name", "package", "filename"}},
+	{"tasks", "id", []string{"url", "source", "name", "package", "filename", "comment", "error", "skip_reason"}},
 	{"history", "id", []string{"url", "name", "package"}},
 	{mediaTable, "task_id", []string{"url", "name"}},
 }

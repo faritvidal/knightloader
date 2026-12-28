@@ -209,10 +209,14 @@ func (s *Server) Close() error {
 	return nil
 }
 
+// maxPackageLen is how many bytes of a submission's package name are taken,
+// since every link of the submission keeps a copy.
+const maxPackageLen = 255
+
 func packageOf(r *http.Request) string {
 	for _, k := range []string{"package", "source"} {
 		if v := strings.TrimSpace(r.FormValue(k)); v != "" {
-			return v
+			return strings.ToValidUTF8(v[:min(len(v), maxPackageLen)], "")
 		}
 	}
 	return "Click'n'Load"

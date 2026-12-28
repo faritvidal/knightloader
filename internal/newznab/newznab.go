@@ -274,8 +274,15 @@ func (c *Client) get(ctx context.Context, params url.Values) ([]byte, error) {
 }
 
 // do fetches addr and returns at most limit bytes of the body. Every error
-// leaves the address out, since it carries the key.
+// leaves the address out, since it carries the key. The indexer picks its
+// redirects and result links, so none of them may lead further inside the
+// network than the indexer itself.
 func (c *Client) do(ctx context.Context, addr string, limit int64) ([]byte, error) {
+	ix, err := c.apiURL()
+	if err != nil {
+		return nil, err
+	}
+	ctx = httpx.Confine(ctx, httpx.LimitOfHost(ctx, ix.Hostname()))
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, addr, nil)
 	if err != nil {
 		return nil, c.fail(CodeUnreachable, "the address is not valid")

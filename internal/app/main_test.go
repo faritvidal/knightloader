@@ -2,8 +2,10 @@ package app
 
 import (
 	"os"
+	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/junkerderprovinz/knightloader/internal/testenv"
 	"github.com/junkerderprovinz/knightloader/internal/torrents"
@@ -15,11 +17,30 @@ import (
 // a package variable such as autoConfirmSecond or idleActionPoll, or the
 // other parallel tests would run with the swapped value.
 func TestMain(m *testing.M) {
+	if runs := os.Getenv(ytdlpRunsEnv); runs != "" {
+		standInForYtdlp(runs)
+		return
+	}
 	newTorrentClient = func(*App) torrents.Client { return torrentstest.New() }
 	testenv.VolatileSQLite()
 	testenv.NoDNS()
 	testenv.NoYtdlp()
+	HandoverAnywhere.Store(true)
 	os.Exit(m.Run())
+}
+
+// ytdlpRunsEnv makes the test binary stand in for a yt-dlp that downloads
+// without an end, and names the file it adds its arguments to.
+const ytdlpRunsEnv = "KL_TEST_YTDLP_RUNS"
+
+func standInForYtdlp(runs string) {
+	f, err := os.OpenFile(runs, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
+	if err != nil {
+		os.Exit(1)
+	}
+	_, _ = f.WriteString(strings.Join(os.Args[1:], " ") + "\n")
+	f.Close()
+	time.Sleep(time.Minute)
 }
 
 // appBuild lets one test at a time build an App. New starts the download

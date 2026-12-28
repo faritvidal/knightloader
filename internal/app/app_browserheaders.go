@@ -11,13 +11,16 @@ package app
 // without.
 
 import (
+	"context"
 	"fmt"
 	"net/http"
+	"time"
 
 	"github.com/junkerderprovinz/knightloader/internal/core"
 	"github.com/junkerderprovinz/knightloader/internal/engine"
 	"github.com/junkerderprovinz/knightloader/internal/resolver"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/hostheaders"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/remotefs"
 )
 
 // browserHeaderNames are the headers a browser may hand over. Anything else,
@@ -91,14 +94,16 @@ func (a *App) browserHeaderSet(id string) hostheaders.Set {
 // the link's origin.
 //
 // That preflight, for a stored profile too, is a request to the link's server
-// that may run to its timeout, and under a.mu it would hold up every other
-// caller. So its resolver comes back as later, for preflight to ask off the
-// lock. Caller holds a.mu.
+// that may run to its timeout, as is the look at a file on an FTP, SFTP or
+// WebDAV server, and under a.mu it would hold up every other caller. So the
+// resolver comes back as later, for preflight to ask off the lock. Caller
+// holds a.mu.
 func (a *App) resolveLocked(res resolver.Resolver, t *core.Task) (result resolver.Result, later resolver.Resolver, err error) {
 	if set, ok := a.browserHeaders[t.ID]; ok && (res.Info().ID == "direct" || res.Info().ID == "http") {
 		res = hostheaders.Resolver{Profiles: onlyProfile{set}}
 	}
-	if res.Info().ID == hostheaders.ResolverID {
+	switch res.Info().ID {
+	case hostheaders.ResolverID, remotefs.ResolverID:
 		return resolver.Result{DirectURL: t.URL}, res, nil
 	}
 	result, err = res.Resolve(a.ctx, resolver.Request{URL: t.URL})
@@ -116,12 +121,17 @@ func (a *App) beginPreflightLocked(id string) uint64 {
 	return a.preflightSeq
 }
 
+// preflightTimeout bounds one preflight, which holds a download slot.
+const preflightTimeout = 45 * time.Second
+
 // preflight asks later, the resolver resolveLocked deferred, where job goes
 // and with which headers. It reports false when the start is off: the task
 // was paused or removed meanwhile, a newer start took its place, or the app
 // is closing.
 func (a *App) preflight(job *engine.Job, later resolver.Resolver, seq uint64) bool {
-	target, err := later.Resolve(a.ctx, resolver.Request{URL: job.URL})
+	ctx, cancel := context.WithTimeout(a.confined(a.ctx, job.TaskID, job.URL), preflightTimeout)
+	target, err := later.Resolve(ctx, resolver.Request{URL: job.URL})
+	cancel()
 	a.mu.Lock()
 	current := a.preflights[job.TaskID] == seq
 	if current {
@@ -144,6 +154,9 @@ func (a *App) preflight(job *engine.Job, later resolver.Resolver, seq uint64) bo
 		return false
 	}
 	job.URL, job.Headers = target.DirectURL, target.Headers
+	if target.Connections > 0 {
+		job.Conns = min(job.Conns, target.Connections)
+	}
 	return true
 }
 

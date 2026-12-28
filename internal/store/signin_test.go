@@ -61,3 +61,45 @@ func TestARestoreCanKeepTheSignInItReplaces(t *testing.T) {
 		t.Errorf("after DropSignIn the table is still there: %v, %v", ok, err)
 	}
 }
+
+func TestASignInFromABackupComesWithoutItsPasskeysAndSessions(t *testing.T) {
+	s := openAt(t, filepath.Join(t.TempDir(), "restored.db"), newKey(t))
+	defer s.Close()
+	docs := signInStore(t, s)
+	for _, kind := range []string{"account", "session", "passkey", "token"} {
+		if err := docs.Apply(context.Background(), signin.Doc{Kind: kind, ID: "1", Data: []byte(`{}`)}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := s.DropPasskeysAndSessions(); err != nil {
+		t.Fatal(err)
+	}
+	var left string
+	if err := s.DB().QueryRow(`SELECT group_concat(kind) FROM (SELECT kind FROM ` + SignInTable + ` ORDER BY kind)`).Scan(&left); err != nil {
+		t.Fatal(err)
+	}
+	if left != "account,token" {
+		t.Errorf("the sign-in keeps %s, want the account and the token", left)
+	}
+}
+
+func TestTheSignInIsSwitchedOnAndKeepsItsOtherSwitch(t *testing.T) {
+	s := openAt(t, filepath.Join(t.TempDir(), "restored.db"), newKey(t))
+	defer s.Close()
+	if off, err := SignInOffIn(s.DB()); err != nil || off {
+		t.Fatalf("a database without the sign-in has it off: %v, %v", off, err)
+	}
+	docs := signInStore(t, s)
+	if err := docs.Apply(context.Background(), signin.Doc{Kind: "meta", ID: "settings", Data: []byte(`{"noQuestion":true,"noSignIn":true}`)}); err != nil {
+		t.Fatal(err)
+	}
+	if off, err := SignInOffIn(s.DB()); err != nil || !off {
+		t.Fatalf("SignInOffIn = %v, %v, want it off", off, err)
+	}
+	if err := s.SwitchSignInOn(); err != nil {
+		t.Fatal(err)
+	}
+	if b, err := docs.Get(context.Background(), "meta", "settings"); err != nil || string(b) != `{"noQuestion":true}` {
+		t.Errorf("the switches read %s, %v", b, err)
+	}
+}

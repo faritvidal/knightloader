@@ -14,7 +14,7 @@ package app
 
 import (
 	"log"
-	"sort"
+	"slices"
 	"sync"
 	"time"
 
@@ -115,8 +115,9 @@ func (a *App) diskPass() {
 		if t == nil {
 			continue
 		}
-		dir := a.dirFor(t)
-		byDir[dir] = append(byDir[dir], id)
+		for _, dir := range a.writesInto(t) {
+			byDir[dir] = append(byDir[dir], id)
+		}
 	}
 	a.mu.Unlock()
 
@@ -137,8 +138,8 @@ func (a *App) diskPass() {
 		stop = append(stop, ids...)
 	}
 	// Sorted so repeated passes act in the same order and the logs compare.
-	sort.Strings(stop)
-	for _, id := range stop {
+	slices.Sort(stop)
+	for _, id := range slices.Compact(stop) {
 		// StopBack rather than Pause: the task returns to the wait queue and
 		// starts again by itself once space is freed.
 		a.StopBack(id)
@@ -207,11 +208,31 @@ func (s *spaceCheck) freeAt(dir string) (uint64, bool) {
 	return got, ok
 }
 
-// admit returns why t may not start yet, or core.WaitingNone. A task without a
+// writesInto is the folder t ends up in and, where one is set, the working
+// folder it arrives in, which may be on another volume.
+func (a *App) writesInto(t *core.Task) []string {
+	dirs := []string{a.dirFor(t)}
+	if work := a.stagedDirFor(t); work != "" {
+		dirs = append(dirs, work)
+	}
+	return dirs
+}
+
+// admit is admitTo for every folder t writes into.
+func (s *spaceCheck) admit(dirs []string, t *core.Task) core.Waiting {
+	for _, dir := range dirs {
+		if w := s.admitTo(dir, t); w != core.WaitingNone {
+			return w
+		}
+	}
+	return core.WaitingNone
+}
+
+// admitTo returns why t may not start yet, or core.WaitingNone. A task without a
 // known size skips the per-file arithmetic but still respects the floor; the
 // backend reports a real size soon after starting, and the pause mark catches
 // it if it does not fit.
-func (s *spaceCheck) admit(dir string, t *core.Task) core.Waiting {
+func (s *spaceCheck) admitTo(dir string, t *core.Task) core.Waiting {
 	if s.off() {
 		return core.WaitingNone
 	}
@@ -246,14 +267,16 @@ func (s *spaceCheck) admit(dir string, t *core.Task) core.Waiting {
 	return core.WaitingNone
 }
 
-// commit books a task the pass just started against its folder, so the next
+// commit books a task the pass just started against its folders, so the next
 // task in the same pass sees what is left.
-func (s *spaceCheck) commit(dir string, t *core.Task) {
+func (s *spaceCheck) commit(dirs []string, t *core.Task) {
 	if s.off() {
 		return
 	}
 	if need := remainingBytes(t); need > 0 {
-		s.promised[dir] += need
+		for _, dir := range dirs {
+			s.promised[dir] += need
+		}
 	}
 }
 

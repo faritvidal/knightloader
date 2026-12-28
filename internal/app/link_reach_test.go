@@ -1,0 +1,193 @@
+package app
+
+import (
+	"context"
+	"net/http"
+	"net/http/httptest"
+	"slices"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/junkerderprovinz/knightloader/internal/core"
+	"github.com/junkerderprovinz/knightloader/internal/engine"
+	"github.com/junkerderprovinz/knightloader/internal/resolver"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/remotefs"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/ytdlp"
+)
+
+// publicFile and lanFile are the two links a stranger's list mixes.
+const (
+	publicFile = "https://203.0.113.9/film.bin"
+	lanFile    = "http://192.168.1.1/config.bin"
+)
+
+func urlsOf(tasks []*core.Task) []string {
+	var out []string
+	for _, t := range tasks {
+		out = append(out, t.URL)
+	}
+	return out
+}
+
+func onlyThePublicFile(t *testing.T, a *App) {
+	t.Helper()
+	if got := urlsOf(a.Tasks()); !slices.Equal(got, []string{publicFile}) {
+		t.Errorf("staged %q, want only the public file", got)
+	}
+	skipped := a.SkippedLinks()
+	if len(skipped) != 1 || skipped[0].Kind != "network" {
+		t.Errorf("skipped = %+v, want the link into the home network", skipped)
+	}
+}
+
+func TestAClickNLoadLinkIntoTheHomeNetworkIsNotAdded(t *testing.T) {
+	a := newCrawlApp(t, false)
+	a.AddLinksCnL([]string{publicFile, lanFile}, "Site", nil)
+	onlyThePublicFile(t, a)
+}
+
+func TestAContainersLinkIntoTheHomeNetworkIsNotAdded(t *testing.T) {
+	a := newCrawlApp(t, false)
+	a.AddResolvedLinksFrom([]resolver.Result{{DirectURL: publicFile}, {DirectURL: lanFile}}, "Release", OriginContainer)
+	onlyThePublicFile(t, a)
+}
+
+func TestAPastedLinkIntoTheHomeNetworkIsAdded(t *testing.T) {
+	a := newCrawlApp(t, false)
+	if got := urlsOf(a.AddLinks([]string{lanFile}, "")); !slices.Equal(got, []string{lanFile}) {
+		t.Errorf("staged %q, want the pasted link", got)
+	}
+}
+
+func TestAProtectedFoldersLinkIntoTheHomeNetworkIsNotAdded(t *testing.T) {
+	a := newCrawlApp(t, false)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`<lable class="numlive nodisplay"><a href="` + lanFile + `">x</a></label>
+<lable class="numlive nodisplay"><a href="` + publicFile + `">x</a></label>`))
+	}))
+	t.Cleanup(srv.Close)
+	withProtector(a, siteAt{srv: srv})
+
+	a.AddLinks([]string{"https://www.keeplinks.org/p16/5f1c2a3b4d5e6"}, "")
+	waitFor(t, "the links behind the page", func() bool { return len(a.Tasks()) > 0 && len(a.SkippedLinks()) > 0 })
+	onlyThePublicFile(t, a)
+}
+
+func TestTheLinkCheckGoesNoFurtherInsideThanTheLinkMay(t *testing.T) {
+	var asked atomic.Int32
+	inside := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { asked.Add(1) }))
+	t.Cleanup(inside.Close)
+	a := newCrawlApp(t, false)
+	link := inside.URL + "/file.bin"
+	a.mu.Lock()
+	a.tasks["feed"] = &core.Task{ID: "feed", URL: link, Status: core.StatusCollected, Enabled: true, Reach: reachOf(&publicOnly)}
+	a.tasks["paste"] = &core.Task{ID: "paste", URL: link, Status: core.StatusCollected, Enabled: true}
+	a.mu.Unlock()
+
+	a.analyze("feed", link)
+	if n := asked.Load(); n != 0 {
+		t.Errorf("the check of a feed's link reached %s %d times", inside.URL, n)
+	}
+	a.analyze("paste", link)
+	if asked.Load() == 0 {
+		t.Error("the check of a pasted link did not reach its server")
+	}
+}
+
+func TestOneClickNLoadPostAddsALimitedNumberOfLinks(t *testing.T) {
+	if n := len(heldToSubmission(make([]string, maxSubmittedLinks+1))); n != maxSubmittedLinks {
+		t.Errorf("one post adds %d links, want %d", n, maxSubmittedLinks)
+	}
+}
+
+func TestAWebsitesLinkToAServerWithAStoredLoginIsListedAsItIs(t *testing.T) {
+	a := newCrawlApp(t, false)
+	a.Registry.Register(remotefs.Resolver{Accounts: remotefs.Logins{"203.0.113.9": {Username: "me", Password: "secret"}}})
+	link := "ftp://203.0.113.9/films/"
+	if !a.signsInAt(link) {
+		t.Fatal("setup: the server has no stored login")
+	}
+	started := time.Now()
+	a.AddLinksCnL([]string{link}, "Site", nil)
+	if got := urlsOf(a.Tasks()); !slices.Equal(got, []string{link}) {
+		t.Errorf("staged %q, want the folder link itself", got)
+	}
+	if took := time.Since(started); took > 5*time.Second {
+		t.Errorf("adding the link took %s, as if the server had been dialled", took)
+	}
+}
+
+func handedAddress(t *testing.T, a *App, link, address string) core.Task {
+	t.Helper()
+	HandoverAnywhere.Store(false)
+	t.Cleanup(func() { HandoverAnywhere.Store(true) })
+	handedOver(a, core.Task{ID: "h", URL: link, Resolver: "realdebrid", Dir: t.TempDir()})
+	engineHandoff{a.Engine, a}.Handover("h", address, 1, nil)
+	return liveTask(a, "h")
+}
+
+func TestAHosterCannotSendADownloadIntoTheHomeNetwork(t *testing.T) {
+	var asked atomic.Int32
+	inside := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { asked.Add(1) }))
+	t.Cleanup(inside.Close)
+	a := newCrawlApp(t, false)
+	if task := handedAddress(t, a, "https://203.0.113.9/file/abc", inside.URL+"/file.bin"); task.Status == core.StatusRunning {
+		t.Error("the download started")
+	}
+	time.Sleep(200 * time.Millisecond)
+	if n := asked.Load(); n != 0 {
+		t.Errorf("the address inside was asked %d times", n)
+	}
+}
+
+func TestAFreshLinkIntoTheHomeNetworkIsRefused(t *testing.T) {
+	a := newCrawlApp(t, false)
+	HandoverAnywhere.Store(false)
+	t.Cleanup(func() { HandoverAnywhere.Store(true) })
+	handedOver(a, core.Task{ID: "h", URL: "https://203.0.113.9/file/abc", Resolver: "realdebrid"})
+	job := engine.Job{Relink: func(context.Context) (string, error) { return lanFile, nil }}
+	a.checkRelinks(&job, "h")
+	if _, err := job.Relink(t.Context()); err == nil {
+		t.Error("a fresh link into the home network was taken")
+	}
+}
+
+func TestALinkTheUserSendsFromTheBrowserMayLeadIntoTheHomeNetwork(t *testing.T) {
+	a := newCrawlApp(t, false)
+	if got := urlsOf(a.AddLinksFrom([]string{lanFile}, "", OriginCnL)); !slices.Equal(got, []string{lanFile}) {
+		t.Errorf("staged %q, want the link the user sent", got)
+	}
+}
+
+func TestAPlaylistsEntryInTheHomeNetworkIsNotAdded(t *testing.T) {
+	a := newCrawlApp(t, false)
+	a.stagePlaylistEntries("https://203.0.113.5/list", ytdlp.Playlist{Entries: []ytdlp.PlaylistEntry{
+		{URL: publicFile, Title: "one"}, {URL: lanFile, Title: "two"},
+	}}, "", LinkBatchOptions{})
+	onlyThePublicFile(t, a)
+}
+
+func TestAProtectedPageBringsNoFurtherProtectedPages(t *testing.T) {
+	const page, magnet = "https://www.keeplinks.org/p16/5f1c2a3b4d5e6", "magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567"
+	links := []string{page, magnet, publicFile}
+	if got := folderLinks(links, false); !slices.Equal(got, []string{magnet, publicFile}) {
+		t.Errorf("added %q, want everything but the page", got)
+	}
+	if got := folderLinks(links, true); !slices.Equal(got, []string{publicFile}) {
+		t.Errorf("a website's page added %q, want the file alone", got)
+	}
+}
+
+func TestTheLengthOfAFeedsVideoInTheHomeNetworkIsNotLookedUp(t *testing.T) {
+	a := newCrawlApp(t, false)
+	held := &heldYtdlpBackend{release: make(chan struct{})}
+	close(held.release)
+	wireYtdlp(a, held)
+	if _, err := (feedProber{a}).Duration(t.Context(), "https://203.0.113.5/feed.xml", "http://192.168.1.1/video"); err == nil || held.count() != 0 {
+		t.Errorf("err = %v after %d look-ups, want none", err, held.count())
+	}
+	if _, _ = (feedProber{a}).Duration(t.Context(), "http://192.168.1.2/feed.xml", "http://192.168.1.1/video"); held.count() != 1 {
+		t.Errorf("a feed in the home network had %d look-ups of its own video, want 1", held.count())
+	}
+}

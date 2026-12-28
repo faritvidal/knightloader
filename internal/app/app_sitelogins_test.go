@@ -264,3 +264,25 @@ func TestTheListingAsksAgainOnceTheSessionHasRunOut(t *testing.T) {
 		t.Errorf("a session past its end was taken from the last check, want it asked again")
 	}
 }
+
+func TestAHandOverDoesNotBringBackASiteRemovedMeanwhile(t *testing.T) {
+	a := siteApp(t)
+	stubSiteCheck(t, sitelogin.Status{State: sitelogin.SignedIn})
+	addSites(t, a, "patreon")
+	prev := siteLoginCheck
+	siteLoginCheck = func(ctx context.Context, site sitelogin.Site, jar string) sitelogin.Status {
+		if err := a.RemoveSiteLogin("patreon"); err != nil {
+			t.Error(err)
+		}
+		return prev(ctx, site, jar)
+	}
+	_, err := a.HandOverSiteSession("patreon", []sitelogin.BrowserCookie{{
+		Domain: ".patreon.com", Path: "/", Name: "session_id", Value: "PATREON-SECRET", Secure: true, Session: true,
+	}})
+	if !errors.Is(err, ErrSiteNotAdded) {
+		t.Errorf("err = %v, want ErrSiteNotAdded", err)
+	}
+	if a.siteStore().Added("patreon") || a.siteStore().Session("patreon") != "" {
+		t.Error("the removed site is back")
+	}
+}

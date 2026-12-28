@@ -6,6 +6,7 @@ package eventprog
 
 import (
 	"strconv"
+	"strings"
 
 	"github.com/junkerderprovinz/knightloader/internal/idleaction"
 	"github.com/junkerderprovinz/knightloader/internal/notify"
@@ -111,7 +112,9 @@ var ownNames = []struct {
 
 // Args is the argument list with its placeholders filled in, each argument on
 // its own. Nothing is split, joined or quoted: without a shell there is nobody
-// to read a quote, so a value goes in as it is and stays one argument.
+// to read a quote, so a value goes in as it is and stays one argument. A name
+// that starts with a dash at the start of an argument gets a space in front,
+// or the program would take it for one of its options.
 func Args(cmd idleaction.CommandSpec, f script.Firing, v Values, instanceName string) []string {
 	if len(cmd.Args) == 0 {
 		return nil
@@ -123,6 +126,9 @@ func Args(cmd idleaction.CommandSpec, f script.Firing, v Values, instanceName st
 	out := make([]string, len(cmd.Args))
 	for i, a := range cmd.Args {
 		out[i] = notify.ExpandWith(a, notify.SlotArg, f, instanceName, own)
+		if strings.HasPrefix(out[i], "-") && !strings.HasPrefix(a, "-") {
+			out[i] = " " + out[i]
+		}
 	}
 	return out
 }

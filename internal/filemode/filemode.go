@@ -88,17 +88,17 @@ func Mask() fs.FileMode {
 // Settle gives a file or folder the mode this process would have created it
 // with, File or Dir under the umask in force. It is for output a library
 // writes with fixed modes of its own. Anything else, such as a link, is left
-// alone.
-func Settle(path string) error {
-	fi, err := os.Lstat(path)
+// alone. The name stays inside root whatever links other accounts put there.
+func Settle(root *os.Root, name string) error {
+	fi, err := root.Lstat(name)
 	if err != nil {
 		return err
 	}
 	switch {
 	case fi.IsDir():
-		return os.Chmod(path, Dir&^Mask())
+		return root.Chmod(name, Dir&^Mask())
 	case fi.Mode().IsRegular():
-		return os.Chmod(path, File&^Mask())
+		return root.Chmod(name, File&^Mask())
 	}
 	return nil
 }

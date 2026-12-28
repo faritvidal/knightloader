@@ -177,3 +177,46 @@ func TestAReconnectLetsTheNextFreeFileAskForItsCaptchaInsideTheSitesWait(t *test
 
 	waitFor(t, "the second file asking for its captcha", func() bool { return asked.Load() == 2 })
 }
+
+func TestARouterIsNotReconnectedAgainForALimitANewAddressDidNotLift(t *testing.T) {
+	a, runs := reconnectCountingApp(t)
+	limit := core.Update{Status: core.StatusError, Err: "download limit reached", Reason: core.ReasonLimit, Retry: time.Hour}
+	settled := func(want int32) {
+		t.Helper()
+		waitFor(t, "the reconnect", func() bool { return runs.Load() >= want && !a.Reconnector.Busy() })
+		time.Sleep(200 * time.Millisecond)
+		if n := runs.Load(); n != want {
+			t.Fatalf("the router was reconnected %d times, want %d", n, want)
+		}
+		a.mu.Lock()
+		a.reconnectedAt = time.Time{}
+		a.mu.Unlock()
+	}
+	runningOn(a, "t1", plainHost, simpleResolverID)
+	a.onUpdate("t1", limit)
+	settled(1)
+
+	runningOn(a, "t2", plainHost, simpleResolverID)
+	a.onUpdate("t2", limit)
+	settled(1)
+
+	runningOn(a, "t3", plainHost, simpleResolverID)
+	a.onUpdate("t3", core.Update{Status: core.StatusDone})
+	runningOn(a, "t4", plainHost, simpleResolverID)
+	a.onUpdate("t4", limit)
+	settled(2)
+}
+
+func TestLimitsAtTwoHostsReconnectTheRouterOnce(t *testing.T) {
+	a, runs := reconnectCountingApp(t)
+	limit := core.Update{Status: core.StatusError, Err: "download limit reached", Reason: core.ReasonLimit, Retry: time.Hour}
+	runningOn(a, "t1", plainHost, simpleResolverID)
+	a.onUpdate("t1", limit)
+	waitFor(t, "the reconnect", func() bool { return runs.Load() == 1 && !a.Reconnector.Busy() })
+	runningOn(a, "t2", slowHost, slowResolverID)
+	a.onUpdate("t2", limit)
+	time.Sleep(200 * time.Millisecond)
+	if n := runs.Load(); n != 1 {
+		t.Errorf("the router was reconnected %d times within a minute", n)
+	}
+}

@@ -1,6 +1,9 @@
 package app
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -59,5 +62,19 @@ func TestABenchedAccountSwitchedOffLeavesTheAccountsInUse(t *testing.T) {
 	a.SetAccountEnabled("alldebrid", "", false)
 	if got := a.PausedAccounts(); len(got.Benches) != 0 || len(got.On) != 0 {
 		t.Errorf("PausedAccounts() = %+v, want neither the bench nor the account once it is off", got)
+	}
+}
+
+func TestTheAccountIdsCannotBeGuessedBack(t *testing.T) {
+	a := newAccountsTestApp(t)
+	if err := a.Accounts.SetCredential("alldebrid", "work", accounts.Credential{APIKey: "fake-key"}); err != nil {
+		t.Fatal(err)
+	}
+	on := a.PausedAccounts().On
+	for _, st := range a.AccountStates() {
+		sum := sha256.Sum256([]byte(st.ID))
+		if slices.Contains(on, hex.EncodeToString(sum[:8])) {
+			t.Errorf("%q goes by a hash anybody can compute", st.ID)
+		}
 	}
 }

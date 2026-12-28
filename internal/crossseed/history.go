@@ -89,7 +89,7 @@ func (h *History) ForgetErrors(tracker string) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	for k, a := range h.answers {
-		if a.Result == ResultError && strings.HasPrefix(k, tracker+" ") {
+		if name := k[:strings.LastIndexByte(k, ' ')]; a.Result == ResultError && name == tracker {
 			delete(h.answers, k)
 			h.dirty = true
 		}

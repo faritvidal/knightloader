@@ -5,11 +5,18 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/junkerderprovinz/knightloader/internal/core"
 	"github.com/junkerderprovinz/knightloader/internal/httpx"
+	"github.com/junkerderprovinz/knightloader/internal/usenet/local"
 	"github.com/junkerderprovinz/knightloader/internal/vpn/vpntest"
 	"github.com/junkerderprovinz/knightloader/internal/vpnconn"
 )
@@ -18,7 +25,8 @@ func TestEachDownloadFallsUnderItsVPNSwitch(t *testing.T) {
 	cases := map[string]vpnconn.Traffic{
 		"torrent":         vpnconn.Torrents,
 		"ytdlp":           vpnconn.Ytdlp,
-		"usenet":          vpnconn.Usenet,
+		local.ResolverID:  vpnconn.Usenet,
+		"usenet":          vpnconn.Debrid,
 		"realdebrid":      vpnconn.Debrid,
 		"torbox#work":     vpnconn.Debrid,
 		"direct":          vpnconn.Hosters,
@@ -165,5 +173,83 @@ func TestAfterCloseHosterRequestsStayOffTheDirectConnection(t *testing.T) {
 	case <-reached:
 		t.Error("a hoster request went out directly after the app closed")
 	default:
+	}
+}
+
+func TestIconsAndTheHosterCheckTakeTheRouteOfTheHosters(t *testing.T) {
+	var asked []string
+	proxy := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		asked = append(asked, r.URL.String())
+		http.NotFound(w, r)
+	}))
+	t.Cleanup(proxy.Close)
+	at, err := url.Parse(proxy.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	httpx.SetClassProxy(httpx.ClassHosters, at)
+	t.Cleanup(func() { httpx.SetClassProxy(httpx.ClassHosters, nil) })
+
+	for _, c := range []*http.Client{iconClient, reachClient} {
+		if resp, err := browserGet(t.Context(), c, "http://hoster.example/", "*/*"); err == nil {
+			resp.Body.Close()
+		}
+	}
+	if !slices.Equal(asked, []string{"http://hoster.example/", "http://hoster.example/"}) {
+		t.Errorf("the hosters' proxy was asked for %q, want both requests", asked)
+	}
+}
+
+func TestOfflineHostersAreNotAskedWhileTheirTunnelIsDown(t *testing.T) {
+	t.Cleanup(func() { httpx.SetClassProxy(httpx.ClassHosters, nil) })
+	a := newAccountsTestApp(t)
+	var asked atomic.Int32
+	prev := hostOfflineReason
+	hostOfflineReason = func(context.Context, string) string { asked.Add(1); return OfflineNoDNS }
+	t.Cleanup(func() { hostOfflineReason = prev })
+	srv := connectedVPN(t, a)
+	a.VPN.SetRoutes(vpnconn.Routes{Hosters: true})
+	srv.Close()
+	a.VPN.Disconnect()
+	if _, err := a.VPN.Connect("custom", map[string]string{"config": srv.Config()}); err != nil {
+		t.Fatal(err)
+	}
+	a.recheckOfflineHosters(t.Context())
+	if n := asked.Load(); n != 0 {
+		t.Errorf("%d hosters were asked outside the VPN", n)
+	}
+}
+
+func TestARunningYtdlpDownloadFollowsItsVPNSwitch(t *testing.T) {
+	a := newAccountsTestApp(t)
+	connectedVPN(t, a)
+	runs := filepath.Join(t.TempDir(), "runs")
+	t.Setenv(ytdlpRunsEnv, runs)
+	yb := a.ytdlpBackend(os.Args[0])
+	t.Cleanup(yb.HaltAll)
+	a.mu.Lock()
+	a.tasks["v"] = &core.Task{ID: "v", URL: "https://video.example/watch/1", Resolver: "ytdlp", Status: core.StatusRunning}
+	a.active["v"] = true
+	a.mu.Unlock()
+	run := func(n int) string {
+		t.Helper()
+		for range 400 {
+			b, _ := os.ReadFile(runs)
+			if lines := strings.Split(string(b), "\n"); len(lines) > n {
+				return lines[n-1]
+			}
+			time.Sleep(50 * time.Millisecond)
+		}
+		t.Fatalf("yt-dlp was not started %d times", n)
+		return ""
+	}
+
+	yb.Download("v", "https://video.example/watch/1", nil, 0)
+	if first := run(1); strings.Contains(first, "--proxy") {
+		t.Fatalf("yt-dlp started through the VPN with its switch off: %s", first)
+	}
+	a.VPN.SetRoutes(vpnconn.Routes{Ytdlp: true})
+	if second := run(2); !strings.Contains(second, "--proxy "+a.vpnProxy.URL().String()) {
+		t.Errorf("yt-dlp went on as %s, want the VPN's proxy", second)
 	}
 }

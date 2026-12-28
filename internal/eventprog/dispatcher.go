@@ -420,15 +420,19 @@ func (d *Dispatcher) execute(w *worker, p Program, f script.Firing) {
 
 // redactOutput replaces the long parts of the stored command line in what the
 // program printed, for the reason idleaction.CommandSpec.RedactIn gives: the
-// output goes into the log, and the log into the diagnostics bundle.
+// output goes into the log, and the log into the diagnostics bundle. The text
+// around a placeholder counts on its own, since the program was given, and
+// prints, the argument with the placeholder filled in.
 func redactOutput(cmd idleaction.CommandSpec, out string) string {
 	long := idleaction.CommandSpec{}
 	if len(strings.TrimSpace(cmd.Program)) >= minSecretLen {
 		long.Program = cmd.Program
 	}
 	for _, a := range cmd.Args {
-		if len(strings.TrimSpace(a)) >= minSecretLen {
-			long.Args = append(long.Args, a)
+		for _, part := range append(strings.Split(a, "%%"), a) {
+			if len(strings.TrimSpace(part)) >= minSecretLen {
+				long.Args = append(long.Args, part)
+			}
 		}
 	}
 	return long.RedactIn(out)

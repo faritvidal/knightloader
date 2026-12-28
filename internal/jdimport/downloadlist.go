@@ -49,19 +49,52 @@ const (
 var listEntry = regexp.MustCompile(`^([0-9]+)(?:_([0-9]+))?$`)
 
 type packageStorable struct {
-	Name           string         `json:"name"`
-	DownloadFolder string         `json:"downloadFolder"`
-	Properties     map[string]any `json:"properties"`
+	Name           string `json:"name"`
+	DownloadFolder string `json:"downloadFolder"`
+	Properties     texts  `json:"properties"`
 }
 
 type linkStorable struct {
-	Name           string         `json:"name"`
-	URL            string         `json:"url"`
-	Size           int64          `json:"size"`
-	Enabled        bool           `json:"enabled"`
-	FinalLinkState string         `json:"finalLinkState"`
-	URLProtection  string         `json:"urlProtection"`
-	Properties     map[string]any `json:"properties"`
+	Name           string `json:"name"`
+	URL            string `json:"url"`
+	Size           int64  `json:"size"`
+	Enabled        bool   `json:"enabled"`
+	FinalLinkState string `json:"finalLinkState"`
+	URLProtection  string `json:"urlProtection"`
+	Properties     texts  `json:"properties"`
+}
+
+// texts are the properties that hold a text or a list of texts, the only ones
+// read here. A plugin may keep anything else beside them, of any size.
+type texts map[string]any
+
+func (t *texts) UnmarshalJSON(b []byte) error {
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(b, &raw); err != nil {
+		return err
+	}
+	*t = texts{}
+	for k, v := range raw {
+		var one string
+		if v[0] == '"' && json.Unmarshal(v, &one) == nil {
+			(*t)[k] = one
+			continue
+		}
+		var list []json.RawMessage
+		if v[0] != '[' || json.Unmarshal(v, &list) != nil {
+			continue
+		}
+		var several []any
+		for _, e := range list {
+			if e[0] == '"' && json.Unmarshal(e, &one) == nil {
+				several = append(several, one)
+			}
+		}
+		if several != nil {
+			(*t)[k] = several
+		}
+	}
+	return nil
 }
 
 // readDownloadList reads the newest download list that opens, falling back to

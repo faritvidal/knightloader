@@ -224,8 +224,8 @@ func TestAStagedRestoreSurvivesACrashOnASealedInstall(t *testing.T) {
 		}
 		return rename(from, to)
 	}
-	if applied, _, err := ApplyPending(target, key); err == nil || applied {
-		t.Fatalf("ApplyPending = %v, %v with a disk that went away", applied, err)
+	if applied, _, err := ApplyPending(target, key); !errors.Is(err, ErrHalfRestored) || applied {
+		t.Fatalf("ApplyPending = %v, %v with a disk that went away, want ErrHalfRestored", applied, err)
 	}
 	renameFile = rename
 

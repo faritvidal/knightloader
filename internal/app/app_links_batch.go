@@ -105,6 +105,10 @@ type LinkBatchOptions struct {
 	// whole batch, where the instance's switch should not: a subscription
 	// sets it from its allowDownloaded (see core.Task.DownloadedCheck).
 	downloaded core.DownloadedCheck
+	// submitted says a website sent the batch to the Click'n'Load listener,
+	// with nobody asked. The browser extension's batches have the same origin
+	// and the user behind them.
+	submitted bool
 }
 
 // LinkBatch is what a batch of links came to: the rows it created, the rows

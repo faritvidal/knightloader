@@ -107,6 +107,31 @@ func packagizerValue(raw string, c Candidate, g groups) string {
 	return raw
 }
 
+// keepSegments replaces the segments of dir that values made into "." or "..",
+// which would lead out of the folder text names. Values hold no separators, so
+// dir has as many segments as text.
+func keepSegments(text, dir string) string {
+	isSep := func(r rune) bool { return r == '/' || r == '\\' }
+	was := strings.Split(strings.ReplaceAll(text, `\`, "/"), "/")
+	var out strings.Builder
+	for i := 0; ; i++ {
+		end := strings.IndexFunc(dir, isSep)
+		seg := dir
+		if end >= 0 {
+			seg = dir[:end]
+		}
+		if seg != "" && strings.Trim(seg, ". ") == "" && (i >= len(was) || was[i] != seg) {
+			seg = "folder"
+		}
+		out.WriteString(seg)
+		if end < 0 {
+			return out.String()
+		}
+		out.WriteByte(dir[end])
+		dir = dir[end+1:]
+	}
+}
+
 // matchGroup resolves the field and number out of "match:FIELD:N". The second
 // result is false when the rule produced no groups for that field or the
 // number is past the end, which leaves the tag visible in the text.

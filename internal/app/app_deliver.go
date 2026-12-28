@@ -355,7 +355,9 @@ func (a *App) deliverExtraction(jobID string, out *extract.Outcome) delivery {
 	}
 	// A single compressed stream ("dump.sql.gz") unpacks beside its archive, so
 	// out.Dir is a shared folder and moving it would take everything else too.
-	if sameDir(out.Dir, filepath.Dir(archive)) {
+	// The same goes for a folder the archive or its unpack folder lies in, which
+	// an archive named after nothing but dots leaves.
+	if withinDir(out.Dir, archive) || plan.Dest != "" && withinDir(out.Dir, plan.Dest) {
 		return delivery{Err: fmt.Errorf("%s unpacked beside its own archive rather than into a folder of its own, so its content was left there instead of being moved to %s", filepath.Base(archive), plan.Deliver)}
 	}
 	o := a.moveOptions(t, cfg)

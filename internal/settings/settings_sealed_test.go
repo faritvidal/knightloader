@@ -2,6 +2,7 @@ package settings
 
 import (
 	"bytes"
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -13,6 +14,8 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/appkey"
 	"github.com/junkerderprovinz/knightloader/internal/eventprog"
 	"github.com/junkerderprovinz/knightloader/internal/feed"
+	"github.com/junkerderprovinz/knightloader/internal/mediahook"
+	"github.com/junkerderprovinz/knightloader/internal/playback"
 	"github.com/junkerderprovinz/knightloader/internal/proxycfg"
 	"github.com/junkerderprovinz/knightloader/internal/reconnect"
 	"github.com/junkerderprovinz/knightloader/internal/sealed"
@@ -69,6 +72,16 @@ func everySecret() Settings {
 		Body:    "password=request-body",
 	}}
 	s.Reconnect.Script = "router-script --token=script-token"
+	s.Reconnect.Command = "/home/someone/bin/router-command.sh"
+	s.Reconnect.Args = []string{"-u", "admin:reconnect-arg"}
+	s.Reconnect.InterpreterArgs = []string{"--key=interpreter-arg"}
+	s.Reconnect.CheckURL = "https://ip.example.invalid/?token=check-token"
+	s.Torrent.ExtraTrackers = []string{"udp://open.example:1337/announce", "https://tracker.example/announce?passkey=extra-passkey"}
+	s.Torrent.TrackerListURL = "https://lists.example/all.txt?token=list-token"
+	s.MediaHooks = []mediahook.Hook{{ID: "plex", Name: "Plex", URL: "http://plex:32400/library/sections/all/refresh?X-Plex-Token=hook-plex", Method: mediahook.MethodGet}}
+	s.PlaybackServers = []playback.Server{{ID: "emby", Name: "Emby", Kind: playback.KindEmby, URL: "http://viewer:emby-login@media.example.invalid:8096"}}
+	s.UsenetIndexers = []UsenetIndexer{{ID: "nzb", Name: "NZB", URL: "https://indexer.example/api?apikey=indexer-key", Enabled: true}}
+	s.RelayURL = "https://relay.example.invalid/?token=relay-token"
 	s.EventPrograms = []eventprog.Program{programWithToken()}
 	s.IdleAction.Command.Program = "/home/someone/bin/idle-secret.sh"
 	s.IdleAction.Command.Args = []string{"--token=idle-token"}
@@ -79,6 +92,8 @@ var secretsInEverySecret = []string{
 	"router-secret", "proxy-secret", "hunter2", "qbit-secret", "Bearer real-token",
 	"--token=real-token", "after.sh", "idle-secret.sh", "--token=idle-token", "hook-token", "body-token",
 	"feed-key", "request-cookie", "request-body", "script-token",
+	"router-command.sh", "reconnect-arg", "interpreter-arg", "check-token", "extra-passkey", "list-token",
+	"hook-plex", "emby-login", "indexer-key", "relay-token",
 	"red-key", "red-passkey", "ops-key", "ops-passkey", "prowlarr-key", "daemon-key",
 }
 
@@ -158,7 +173,12 @@ func TestSecretsInSettingsNeedTheAppKey(t *testing.T) {
 		!reflect.DeepEqual(got.EventPrograms, saved.EventPrograms) ||
 		!reflect.DeepEqual(got.IdleAction, saved.IdleAction) ||
 		got.Torrent.QBittorrent != saved.Torrent.QBittorrent ||
-		!reflect.DeepEqual(got.Torrent.CrossSeed, saved.Torrent.CrossSeed) {
+		!reflect.DeepEqual(got.Torrent.CrossSeed, saved.Torrent.CrossSeed) ||
+		!reflect.DeepEqual(got.Torrent.ExtraTrackers, saved.Torrent.ExtraTrackers) ||
+		!reflect.DeepEqual(got.MediaHooks, saved.MediaHooks) ||
+		!reflect.DeepEqual(got.PlaybackServers, saved.PlaybackServers) ||
+		!reflect.DeepEqual(got.UsenetIndexers, saved.UsenetIndexers) ||
+		got.RelayURL != saved.RelayURL {
 		t.Fatal("the secrets read back with the key are not the ones saved")
 	}
 }
@@ -206,5 +226,28 @@ func TestASealedSettingsFileIsNotReplacedWithoutItsKey(t *testing.T) {
 	sealed.Use(key, true)
 	if _, err := LoadWithKey(dir, key); err != nil {
 		t.Errorf("with its key: %v", err)
+	}
+}
+
+func TestTheBugReportHoldsNoSecretOfTheSettings(t *testing.T) {
+	s := everySecret()
+	s.MediaHooks[0].URL = "http://plex:32400/hook/path-token"
+	s.RelayURL = "https://relay.example.invalid/relay-path-token"
+	s.NotifyChannels = append(s.NotifyChannels, notify.Channel{ID: "2", Kind: notify.KindApprise, Apprise: &notify.Apprise{
+		URLs: []string{"pbul://apprise-token", "https://notify.example.invalid/hook"},
+	}})
+	raw, err := json.Marshal(s.Redacted().Scrubbed())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, secret := range append([]string{"path-token", "relay-path-token", "apprise-token"}, secretsInEverySecret...) {
+		if bytes.Contains(raw, []byte(secret)) {
+			t.Errorf("the bug report's settings hold %q", secret)
+		}
+	}
+	for _, kept := range []string{"http://plex:32400", "https://relay.example.invalid", "https://notify.example.invalid"} {
+		if !bytes.Contains(raw, []byte(kept)) {
+			t.Errorf("the bug report does not name %s", kept)
+		}
 	}
 }

@@ -32,6 +32,7 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/reconnect"
 	"github.com/junkerderprovinz/knightloader/internal/schedule"
 	"github.com/junkerderprovinz/knightloader/internal/settings"
+	"github.com/junkerderprovinz/knightloader/internal/store"
 )
 
 // FeatureVerdict is what this build can say about a subsystem. "Not there" and
@@ -158,7 +159,7 @@ type FeatureState struct {
 // parkBucket is the interface-state bucket where a kill switch keeps the value
 // it cleared. The value is not configuration, since only the switch reads it,
 // and a bucket of its own keeps the browser's whole-bucket layout writes off it.
-const parkBucket = "features"
+const parkBucket = store.ParkedKey
 
 // errNoSwitch is a module the caller tried to switch that has no switch. The
 // table already says which rows are switchable, so this is a client bug and

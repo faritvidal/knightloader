@@ -380,11 +380,11 @@ func TestAFeedEntryCrawlStaysAsFarOutAsTheFeed(t *testing.T) {
 }
 
 func TestAFeedOnTheLANMayLeadIntoTheLAN(t *testing.T) {
-	if s := feedScope("http://192.168.1.20/rss"); *s != httpx.ScopeLocal {
-		t.Errorf("scope of a LAN feed = %v, want local", *s)
+	if s := feedScope("http://192.168.1.20/rss"); s != httpx.ScopeLocal {
+		t.Errorf("scope of a LAN feed = %v, want local", s)
 	}
-	if s := feedScope("https://203.0.113.9/rss"); *s != httpx.ScopePublic {
-		t.Errorf("scope of a public feed = %v, want public", *s)
+	if s := feedScope("https://203.0.113.9/rss"); s != httpx.ScopePublic {
+		t.Errorf("scope of a public feed = %v, want public", s)
 	}
 }
 

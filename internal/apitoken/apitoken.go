@@ -300,6 +300,14 @@ func (s *Store) Revoke(id string) error {
 	return nil
 }
 
+// Hold runs f while no token is issued, changed or revoked, for a caller that
+// reads both files of the store and needs them to match.
+func (s *Store) Hold(f func() error) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return f()
+}
+
 // RevokeAll clears every stored token. It runs whenever the instance password
 // is set, changed or removed, because a token minted under the old state
 // would otherwise bypass the new protection.

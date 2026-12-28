@@ -883,11 +883,12 @@ func (a *App) dispatchLocked() {
 			continue
 		}
 		h := hostOf(t.URL)
-		// dirFor expands templates, so it is computed once per task.
-		dir := a.dirFor(t)
+		// Both expand templates, so they are computed once per task.
+		dirs := a.writesInto(t)
+		dir := dirs[0]
 		// Disk space is checked before the slot limits: on a full disk, "all
 		// slots busy" would point at the wrong fix. See app_diskguard.go.
-		if w := space.admit(dir, t); w != core.WaitingNone {
+		if w := space.admit(dirs, t); w != core.WaitingNone {
 			waiting[id] = w
 			rest = append(rest, id)
 			continue
@@ -932,7 +933,7 @@ func (a *App) dispatchLocked() {
 		if a.started[id] {
 			a.active[id] = true
 			a.countStartLocked(t, h, perHost, &forcedActive, &normalActive)
-			space.commit(dir, t)
+			space.commit(dirs, t)
 			// A retry date belongs to the failure, not to the run it led to.
 			t.NextTry = time.Time{}
 			be := a.backendFor(t.Resolver)
@@ -1135,7 +1136,7 @@ func (a *App) dispatchLocked() {
 		a.active[id] = true
 		a.started[id] = true
 		a.countStartLocked(t, h, perHost, &forcedActive, &normalActive)
-		space.commit(dir, t)
+		space.commit(dirs, t)
 		t.NextTry = time.Time{}
 		// The library counts a new download's seeding from nothing, and its
 		// targets with it.
@@ -1160,6 +1161,10 @@ func (a *App) dispatchLocked() {
 		if !ownPlace || be != a.Engine {
 			t.File = ""
 		}
+		var seq uint64
+		if later != nil {
+			seq = a.beginPreflightLocked(id)
+		}
 		if be == a.Engine {
 			job := a.engineJobLocked(t, cfg, result.DirectURL, result.Headers, conns)
 			job.Route = route
@@ -1170,10 +1175,6 @@ func (a *App) dispatchLocked() {
 			if a.torrentJobLocked(&job, t, cfg, landed) {
 				// A torrent carries on with the files its earlier attempt left.
 				own = leftover{}
-			}
-			var seq uint64
-			if later != nil {
-				seq = a.beginPreflightLocked(id)
 			}
 			a.handOverLocked(id, func() {
 				if later != nil && !a.preflight(&job, later, seq) {
@@ -1189,11 +1190,15 @@ func (a *App) dispatchLocked() {
 			// no route. Those that pass their link on to the engine go through
 			// engineHandoff, which gives the engine the same job and route as
 			// above.
+			job := engine.Job{TaskID: id, URL: result.DirectURL, Headers: result.Headers, Conns: conns}
 			a.handOverLocked(id, func() {
+				if later != nil && !a.preflight(&job, later, seq) {
+					return
+				}
 				if !a.Engine.Resumes(id, own.path) {
 					own.drop(id)
 				}
-				be.Download(id, result.DirectURL, result.Headers, conns)
+				be.Download(id, job.URL, job.Headers, job.Conns)
 			})
 		}
 	}
@@ -1481,6 +1486,32 @@ func (a *App) Reconnect(ctx context.Context) (reconnect.Result, error) {
 	}
 	a.fireReconnectDone(res, err)
 	return res, err
+}
+
+// autoReconnectPause is the least time between two reconnects nobody asked
+// for. Each cuts every connection of the household.
+const autoReconnectPause = 5 * time.Minute
+
+// autoReconnectAgain is when a host whose limit a new address did not lift may
+// have another.
+const autoReconnectAgain = 6 * time.Hour
+
+// mayReconnectForLocked reports whether a limit at host may cost a reconnect,
+// and books it. Caller holds a.mu.
+func (a *App) mayReconnectForLocked(host string) bool {
+	now := time.Now()
+	// One under way costs nothing more to wait for.
+	if a.Reconnector.Busy() {
+		return true
+	}
+	if now.Sub(a.reconnectedAt) < autoReconnectPause || now.Sub(a.reconnectedFor[host]) < autoReconnectAgain {
+		return false
+	}
+	if a.reconnectedFor == nil {
+		a.reconnectedFor = map[string]time.Time{}
+	}
+	a.reconnectedAt, a.reconnectedFor[host] = now, now
+	return true
 }
 
 // reconnectThenRetry asks the router for a new address and, if it changed,
@@ -1907,8 +1938,12 @@ func (a *App) onUpdate(id string, u core.Update) {
 		}
 	}
 	reconnectFor := ""
-	if retryIn > 0 && limitHit && !a.halted && addressMayHelp(t.Reason) && a.reconnectConfigured() && a.wentOutDirectlyLocked(t) {
+	if retryIn > 0 && limitHit && !a.halted && addressMayHelp(t.Reason) && a.reconnectConfigured() && a.wentOutDirectlyLocked(t) && a.mayReconnectForLocked(hostOf(t.URL)) {
 		reconnectFor = id
+	}
+	if u.Status == core.StatusDone {
+		// The host let a download through, so its next limit is a new one.
+		delete(a.reconnectedFor, hostOf(t.URL))
 	}
 	// "Start now" holds through a fallback and a retry, which put the link back
 	// in the queue by themselves, and ends with the download.
