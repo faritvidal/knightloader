@@ -16,10 +16,12 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log"
 	"net/http"
 	"net/url"
 	"sort"
+	"strings"
 	"time"
 
 	"github.com/junkerderprovinz/knightloader/internal/app"
@@ -83,6 +85,9 @@ type ConnectInfo struct {
 	// Fingerprint is this instance's own key as the others list it while it
 	// waits for approval there, "" outside a group.
 	Fingerprint string `json:"fingerprint"`
+	// ID is the id the group knows this instance by, "" outside a group. The
+	// page puts it into the pairing codes it draws itself.
+	ID string `json:"id"`
 	// RelayKeyDropped is whether this instance was paired by a relay key
 	// typed in by hand, which the update took away, and has not paired with
 	// the phrase since.
@@ -621,12 +626,27 @@ func renewGroup(a *app.App) (bool, error) {
 // phraseQR is the QR code for the app, naming the relay this instance dials
 // when that is its own (relay.PairingCode).
 func phraseQR(a *app.App, words string) *QRMatrix {
+	if id := memberKey(a); id != nil {
+		words += "\n" + idDigits(id.ID())
+	}
 	cfg := a.Settings.Get()
 	own := ""
 	if cfg.RelayModeOf() == settings.RelayModeOwn {
 		own = cfg.RelayURL
 	}
 	return renderQR(relay.PairingCode(words, own))
+}
+
+// idDigits writes the hex id of an instance with three digits for each byte.
+// An app that knows no such id drops a word of digits alone and still reads the
+// twelve words.
+func idDigits(id string) string {
+	raw, _ := hex.DecodeString(id)
+	var b strings.Builder
+	for _, x := range raw {
+		fmt.Fprintf(&b, "%03d", x)
+	}
+	return b.String()
 }
 
 func connectInfo(a *app.App) ConnectInfo {
@@ -659,6 +679,11 @@ func connectInfo(a *app.App) ConnectInfo {
 		joinedAgo = max(int64(now.Sub(st.JoinedAt).Seconds()), 0)
 	}
 
+	id := ""
+	if key := memberKey(a); key != nil {
+		id = key.ID()
+	}
+
 	return ConnectInfo{
 		Active:           secretHex != "",
 		Connected:        a.Federation.RelayConnected(),
@@ -677,6 +702,7 @@ func connectInfo(a *app.App) ConnectInfo {
 		Pending:          v.pending,
 		Awaiting:         v.awaiting,
 		Fingerprint:      ownFingerprint(a),
+		ID:               id,
 		RelayKeyDropped:  st.RelayKeyDropped,
 		DroppedInstances: append([]string{}, st.DroppedInstances...),
 	}

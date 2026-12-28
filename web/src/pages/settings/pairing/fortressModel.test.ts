@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { FortressMember } from '../../../lib/api';
 import { en } from '../../../lib/locales/en';
-import { fortressApps, fortressPermissions, memberStatus, permissionOf, phraseCode } from './fortressModel';
+import { fortressApps, fortressPermissions, memberStatus, permissionOf, phraseCode, scanCode } from './fortressModel';
 
 const t = (key: keyof typeof en, vars: Record<string, string | number> = {}) =>
   en[key].replace(/\{(\w+)\}/g, (_, name: string) => String(vars[name]));
@@ -165,6 +165,22 @@ describe('phraseCode', () => {
     expect(code('own', 'https://parleyport.halleluja.design')).toBe('abandon about');
     expect(code('own', 'relay.example.com')).toBe('abandon about');
     expect(code('own', 'ftp://relay.example.com')).toBe('abandon about');
+  });
+});
+
+describe('scanCode', () => {
+  const words = ['abandon', 'about'];
+  const group = { relayMode: 'own', relayUrl: 'https://relay.example.com', projectRelayUrl: 'wss://parleyport.halleluja.design/relay/connect' } as const;
+  const id = '00b7ff0a'.repeat(5);
+  const digits = '000183255010'.repeat(5);
+
+  it('names the instance between the words and the relay', () => {
+    expect(scanCode(words, { ...group, id })).toBe(`abandon about\n${digits}\nwss://relay.example.com/relay/connect`);
+    expect(scanCode(words, { ...group, relayMode: 'project', id })).toBe(`abandon about\n${digits}`);
+  });
+
+  it('carries what Copy does while the instance has no id', () => {
+    expect(scanCode(words, { ...group, id: '' })).toBe(phraseCode(words, group));
   });
 });
 

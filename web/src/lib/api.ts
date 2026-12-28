@@ -4633,6 +4633,8 @@ export interface ConnectInfo {
   /** This instance's own key as the others list it while it waits for
    *  approval there, '' outside a group. */
   fingerprint: string;
+  /** The id the group knows this instance by, '' outside a group. */
+  id: string;
   /** Whether this instance was paired by a relay key typed in by hand, which
    *  the update took away, and has not paired with the phrase since. */
   relayKeyDropped: boolean;

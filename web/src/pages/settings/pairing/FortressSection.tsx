@@ -57,7 +57,7 @@ import { useT } from '../../../lib/i18n';
 import { useToast } from '../../../lib/toast';
 import { SetRow } from './parts';
 import { refusalText } from './PhraseCard';
-import { SELF, fortressApps, fortressPermissions, memberStatus, permissionOf, phraseCode } from './fortressModel';
+import { SELF, fortressApps, fortressPermissions, memberStatus, permissionOf, scanCode } from './fortressModel';
 
 type T = ReturnType<typeof useT>['t'];
 
@@ -148,7 +148,7 @@ export function PhraseRow({ view, group, onRefresh }: { view: FortressState; gro
         app={SELF}
         onShowPhrase={view.phrase ? phrase.onShowPhrase : undefined}
         phrasePassword={view.passwordSet}
-        phraseQr={group ? (words) => phraseCode(words, group) : undefined}
+        phraseQr={group ? (words) => scanCode(words, group) : undefined}
         onChangePhrase={view.phrase ? phrase.onChangePhrase : undefined}
       />
       {phrase.window}

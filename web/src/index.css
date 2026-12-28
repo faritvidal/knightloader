@@ -7226,15 +7226,17 @@ a.glim-version-number {
   }
   .glim-phrase-show {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 8rem;
+    grid-template-columns: minmax(0, 1fr) 10.25rem;
     gap: var(--space-3) var(--space-8);
   }
   .glim-phrase-show > .glim-phrase-words {
     grid-auto-rows: 1fr;
   }
+  /* Wider than GlimStone's 8rem, since the code names the instance as well and
+     its squares have to stay large enough for a camera. */
   .glim-phrase-qr {
-    width: 8rem;
-    height: 8rem;
+    width: 10.25rem;
+    height: 10.25rem;
     border-radius: var(--radius-control);
   }
   .glim-phrase-scan {

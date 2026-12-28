@@ -97,14 +97,23 @@ export function permissionOf(id: string, on: boolean): FortressPermissionState {
   return { from, to, action, on };
 }
 
-/** phraseCode is what the QR code beside the phrase and Copy carry, as the
- *  server's relay.PairingCode has it: on a relay of the group's own, the
- *  address the Android app dials rides on a second line, since the app knows
- *  only the project relay. */
+/** phraseCode is what Copy carries, as the server's relay.PairingCode has it:
+ *  on a relay of the group's own, the address the Android app dials rides on a
+ *  second line, since the app knows only the project relay. */
 export function phraseCode(words: string[], group: Pick<ConnectInfo, 'relayMode' | 'relayUrl' | 'projectRelayUrl'>): string {
   const phrase = words.join(' ');
   const dial = group.relayMode === 'own' ? dialAddress(group.relayUrl) : null;
   return dial && dial !== group.projectRelayUrl ? `${phrase}\n${dial}` : phrase;
+}
+
+/** scanCode is what the QR code beside the phrase carries, as the server's
+ *  phraseQR has it: phraseCode with this instance named after the words, three
+ *  digits for each byte of its id. Copy leaves it out, since a browser extension
+ *  that knows no such id refuses the pasted text. */
+export function scanCode(words: string[], group: Parameters<typeof phraseCode>[1] & Pick<ConnectInfo, 'id'>): string {
+  const [phrase, ...relay] = phraseCode(words, group).split('\n');
+  const digits = (group.id.match(/../g) ?? []).map((byte) => String(parseInt(byte, 16)).padStart(3, '0')).join('');
+  return [phrase, ...(digits ? [digits] : []), ...relay].join('\n');
 }
 
 const SOCKET_SCHEMES: Record<string, string> = { 'http:': 'ws:', 'https:': 'wss:', 'ws:': 'ws:', 'wss:': 'wss:' };

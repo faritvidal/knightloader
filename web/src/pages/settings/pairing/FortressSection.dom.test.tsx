@@ -118,7 +118,7 @@ function state(over: Partial<FortressState> = {}): FortressState {
 const joined = (over: Partial<FortressState> = {}) => state({ joined: true, phrase: true, ...over });
 /** In the fortress the pairing's own phrase puts every paired instance in. */
 const byPairing = (over: Partial<FortressState> = {}) => state({ joined: true, ...over });
-const GROUP = { relayMode: 'project', relayUrl: '', projectRelayUrl: 'wss://parleyport.halleluja.design/relay/connect' } as ConnectInfo;
+const GROUP = { id: '00b7ff0a'.repeat(5), relayMode: 'project', relayUrl: '', projectRelayUrl: 'wss://parleyport.halleluja.design/relay/connect' } as ConnectInfo;
 
 /** The section with the page's state around it, so an answer reaches it, and
  *  the phrase row the group's card holds in a fortress. */
