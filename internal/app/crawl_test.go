@@ -440,3 +440,15 @@ func TestAFeedEntryCannotNameAFileOnTheAccount(t *testing.T) {
 		t.Errorf("the feed staged %s (held %v)", task.URL, task.Skipped)
 	}
 }
+
+func TestATorrentOfAFeedNamesNoTrackerInTheHomeNetwork(t *testing.T) {
+	a := newCrawlApp(t, false)
+	public := httpx.ScopePublic
+	const magnet = "magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567&tr=http%3A%2F%2F192.168.1.1%2Fannounce"
+	if got := a.addLinksFrom([]string{magnet}, "", OriginFeed, LinkBatchOptions{Within: &public}); len(got) != 0 {
+		t.Errorf("a public feed's torrent with a tracker in the home network was added: %+v", got[0])
+	}
+	if got := a.addLinksFrom([]string{magnet}, "", OriginPaste, LinkBatchOptions{}); len(got) != 1 {
+		t.Errorf("the same magnet pasted gave %d tasks, want one", len(got))
+	}
+}

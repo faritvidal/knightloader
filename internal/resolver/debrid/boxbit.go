@@ -41,7 +41,7 @@ func NewBoxbit(user, pass string) *Boxbit {
 		user:      user,
 		pass:      pass,
 		base:      "https://api.boxbit.app",
-		hc:        httpx.New(httpx.Options{Class: httpx.ClassDebrid, Timeout: 30 * time.Second}),
+		hc:        httpx.New(httpx.Options{Class: httpx.ClassDebrid, Internet: true, Timeout: 30 * time.Second}),
 		mu:        newLoginLock(),
 		chunkCaps: map[string]int{},
 	}

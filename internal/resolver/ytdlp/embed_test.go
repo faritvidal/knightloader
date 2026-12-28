@@ -8,6 +8,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
 	"slices"
@@ -17,6 +18,7 @@ import (
 	"time"
 
 	"github.com/junkerderprovinz/knightloader/internal/core"
+	"github.com/junkerderprovinz/knightloader/internal/httpx"
 )
 
 // The embed link and the answer playmate.to gave for it, with the token cut.
@@ -80,8 +82,16 @@ func (f *fakePlaymate) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 // playmateSite starts f and returns a client that reaches it for every host,
 // playmate.to included.
+// resolveNoHosts keeps the scope check from looking the sites up.
+func resolveNoHosts(t *testing.T) {
+	t.Helper()
+	httpx.SetClassProxy(httpx.ClassYtdlp, &url.URL{Scheme: "http", Host: "127.0.0.1:9"})
+	t.Cleanup(func() { httpx.SetClassProxy(httpx.ClassYtdlp, nil) })
+}
+
 func playmateSite(t *testing.T, f *fakePlaymate) *http.Client {
 	t.Helper()
+	resolveNoHosts(t)
 	srv := httptest.NewServer(f)
 	t.Cleanup(srv.Close)
 	addr := srv.Listener.Addr().String()

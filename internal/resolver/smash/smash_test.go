@@ -3,7 +3,10 @@ package smash
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
+	"net/http"
+	"net/http/httptest"
 	"slices"
 	"strings"
 	"sync"
@@ -284,5 +287,36 @@ func TestAnAccountSmashDroppedIsReplaced(t *testing.T) {
 	}
 	if n := srv.Asked("POST /account"); n != 2 {
 		t.Errorf("made %d accounts, want a second one", n)
+	}
+}
+
+func TestATransferStagesNoMoreFilesThanOneLinkMay(t *testing.T) {
+	srv, r := fake(t)
+	tr := photos()
+	tr.Files = slices.Repeat(tr.Files[:1], resolver.MaxListing+5)
+	got, err := r.List(context.Background(), srv.Add(harbour, tr), "")
+	if err != nil || len(got) != resolver.MaxListing {
+		t.Errorf("listed %d files, %v; want %d", len(got), err, resolver.MaxListing)
+	}
+	if n := srv.Asked("GET /in/"); n > resolver.MaxListing/2+1 {
+		t.Errorf("asked for %d pages", n)
+	}
+}
+
+func TestARegionThatIsNoneIsNotPutIntoAnAddress(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasPrefix(r.URL.Path, "/target/") {
+			fmt.Fprint(w, `{"target":{"target":"x","region":"a.example/?"}}`)
+			return
+		}
+		if strings.HasPrefix(r.URL.Path, "/in/") {
+			t.Errorf("asked %s", r.URL)
+		}
+		fmt.Fprint(w, `{"identity":{"id":"a","token":{"token":"t","expiration":"2099-01-01T00:00:00Z"},"refreshToken":{"token":"r"}}}`)
+	}))
+	t.Cleanup(srv.Close)
+	r := Resolver{Client: NewClient(Sites{Account: srv.URL, Link: srv.URL, Transfer: srv.URL + "/in/{region}"}, srv.Client())}
+	if got, err := r.List(context.Background(), "https://fromsmash.com/"+harbour, ""); err == nil {
+		t.Errorf("List = %+v", got)
 	}
 }

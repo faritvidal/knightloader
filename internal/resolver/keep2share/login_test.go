@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"io"
 	"net/http"
 	"slices"
 	"strings"
@@ -143,5 +144,26 @@ func TestACaptchaAtSignInWithoutASolverRefusesTheLogin(t *testing.T) {
 				t.Errorf("signed in %d times, want once", n)
 			}
 		})
+	}
+}
+
+type roundTrip func(*http.Request) (*http.Response, error)
+
+func (f roundTrip) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+func TestTheCaptchasPageIsReadOnTheAPIsHost(t *testing.T) {
+	for page, read := range map[string]bool{"/captcha": true, "@other.example/captcha": false} {
+		fetched := false
+		hc := &http.Client{Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
+			if r.URL.Host != "api.example" {
+				t.Errorf("%s: asked %s", page, r.URL)
+			}
+			fetched = fetched || r.Method == http.MethodGet
+			body := `{"status":"success","code":200,"challenge":"c","captcha_url":"` + page + `"}`
+			return &http.Response{StatusCode: http.StatusOK, Header: http.Header{}, Body: io.NopCloser(strings.NewReader(body)), Request: r}, nil
+		})}
+		if _, _, _, err := NewClient("https://api.example", hc).recaptcha(t.Context()); err == nil || fetched != read {
+			t.Errorf("%s: the page was read = %v (%v), want %v", page, fetched, err, read)
+		}
 	}
 }

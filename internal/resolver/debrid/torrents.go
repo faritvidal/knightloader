@@ -1239,7 +1239,7 @@ func sourceOf(link string) (src TorrentSource, name string, private bool, err er
 		return TorrentSource{}, "", false, err
 	}
 	name = cmp.Or(md.Name, md.InfoHash)
-	private = torrent.Private(link, md)
+	private = torrent.Private(md)
 	if torrent.IsMagnet(link) {
 		return TorrentSource{Magnet: link, InfoHash: md.InfoHash}, name, private, nil
 	}

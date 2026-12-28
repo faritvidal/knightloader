@@ -63,7 +63,7 @@ func NewLinksnappy(user, pass string) *Linksnappy {
 	// The session cookie from AUTHENTICATE is the credential, so the jar must
 	// not be shared with other services.
 	jar, _ := cookiejar.New(nil)
-	c := httpx.New(httpx.Options{Class: httpx.ClassDebrid, Timeout: 30 * time.Second})
+	c := httpx.New(httpx.Options{Class: httpx.ClassDebrid, Internet: true, Timeout: 30 * time.Second})
 	c.Jar = jar
 	return &Linksnappy{user: user, pass: pass, base: "https://linksnappy.com/api", hc: c, started: map[string]bool{}}
 }
@@ -253,6 +253,7 @@ func (l *Linksnappy) setCookies(header string) {
 	}
 	for _, c := range list {
 		c.Path = "/"
+		c.Secure = l.site().Scheme == "https"
 	}
 	l.hc.Jar.SetCookies(l.site(), list)
 }

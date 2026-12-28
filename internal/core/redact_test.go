@@ -18,6 +18,7 @@ func TestRedactURLKeepsTheAddressAndDropsTheSecrets(t *testing.T) {
 		"https://host.example/@user/video":                                               "https://host.example/@user/video",
 		"magnet:?xt=urn:btih:abc&tr=https%3A%2F%2Ft.example%2FPK%2Fannounce":             "magnet:?xt=urn:btih:abc&tr=https%3A%2F%2Ft.example",
 		"https://cache.example/torrent/0123456789abcdef0123456789abcdef01234567.torrent": "https://cache.example/torrent/0123456789abcdef0123456789abcdef01234567.torrent",
+		"https://host.example/f?pw=abc":                                                  "https://host.example/f?pw=redacted",
 		"https://host.example/f?e=1":                                                     "https://host.example/f?e=1",
 		"not an address":                                                                 "not an address",
 	} {

@@ -180,7 +180,7 @@ func (r Resolver) List(ctx context.Context, raw, password string) ([]resolver.Li
 		folder = l.id
 	}
 	out := make([]resolver.Listing, 0, len(t.files))
-	for _, f := range t.files {
+	for _, f := range t.files[:min(len(t.files), resolver.MaxListing)] {
 		row := l
 		row.file = f.ID
 		out = append(out, resolver.Listing{URL: row.String(), Name: f.Name, Size: f.Size, Folder: folder})

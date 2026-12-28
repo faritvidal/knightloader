@@ -110,7 +110,32 @@ type item struct {
 		MediaType  string    `json:"mediatype"`
 		Collection oneOrMore `json:"collection"`
 	} `json:"metadata"`
-	Files []itemFile `json:"files"`
+	Files itemFiles `json:"files"`
+}
+
+// maxFiles is more than the largest items hold.
+const maxFiles = 200_000
+
+// itemFiles is read one by one, since an empty entry takes many times the
+// memory of its text.
+type itemFiles []itemFile
+
+func (l *itemFiles) UnmarshalJSON(b []byte) error {
+	dec := json.NewDecoder(strings.NewReader(string(b)))
+	if t, err := dec.Token(); err != nil || t != json.Delim('[') {
+		return err
+	}
+	for dec.More() {
+		if len(*l) == maxFiles {
+			return errors.New("the item has more files than KnightLoader reads")
+		}
+		var f itemFile
+		if err := dec.Decode(&f); err != nil {
+			return err
+		}
+		*l = append(*l, f)
+	}
+	return nil
 }
 
 // title names the item's package.
@@ -240,7 +265,16 @@ func (c *Client) Unlock(ctx context.Context, raw, _ string) (hoster.Link, error)
 	if refused(a.Status) {
 		return hoster.Link{}, errKeptBack
 	}
+	if !c.ownServer(a.URL) {
+		return found(l, a, nil)
+	}
 	return found(l, a, map[string]string{"Cookie": s.Token})
+}
+
+// ownServer reports whether u is on the site or, over https, on one of the
+// archive's other servers.
+func (c *Client) ownServer(u *url.URL) bool {
+	return strings.HasPrefix(u.String(), c.site+"/") || u.Scheme == "https" && strings.HasSuffix(u.Hostname(), "."+Site)
 }
 
 func refused(status int) bool {

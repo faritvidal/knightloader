@@ -19,7 +19,6 @@ import (
 
 	"github.com/junkerderprovinz/knightloader/internal/filemode"
 	"github.com/junkerderprovinz/knightloader/internal/httpx"
-	"github.com/junkerderprovinz/knightloader/internal/nowindow"
 	"github.com/junkerderprovinz/knightloader/internal/rules"
 )
 
@@ -64,9 +63,9 @@ const maxArtBytes = 20 << 20
 
 // placeEpisode gives the file yt-dlp wrote under seriesTemplate its episode
 // number, writes its NFO and, the first time, the show's, and returns where
-// the file is. A file whose name does not have the template's shape stays
-// where it is.
-func (b *Backend) placeEpisode(s Series, file string, d infoDict) string {
+// the file is. link is the address the video was added by. A file whose name
+// does not have the template's shape stays where it is.
+func (b *Backend) placeEpisode(s Series, link, file string, d infoDict) string {
 	showDir := filepath.Dir(filepath.Dir(file))
 	show := filepath.Base(showDir)
 	// rest is "<YYYY>E<MMDD> - <title>.<ext>".
@@ -81,7 +80,7 @@ func (b *Backend) placeEpisode(s Series, file string, d infoDict) string {
 	year, mmdd := day.Format("2006"), day.Format("0102")
 	season := filepath.Join(showDir, "Season "+year)
 	stem := show + " - S" + year + "E" + mmdd
-	n := episodeNumber(season, stem, d.ID)
+	n := episodeNumber(season, stem, sourceID(d.Extractor, d.ID))
 	to := filepath.Join(season, fmt.Sprintf("%s%02d - %s", stem, n, rest[12:]))
 	if err := os.MkdirAll(season, filemode.Dir); err != nil {
 		return file
@@ -102,7 +101,7 @@ func (b *Backend) placeEpisode(s Series, file string, d infoDict) string {
 		Plot:      strings.TrimSpace(d.Description),
 		UniqueID:  sourceID(d.Extractor, d.ID),
 	})
-	b.placeShow(showDir, title, d)
+	b.placeShow(showDir, title, link, d)
 	return to
 }
 
@@ -114,7 +113,7 @@ func uploadDay(s string) (time.Time, bool) {
 
 // episodeNumber is the counter the upload id gets among the episodes of one
 // day: the one it already has when it was fetched before, else the next one.
-func episodeNumber(season, stem, id string) int {
+func episodeNumber(season, stem string, id *uniqueID) int {
 	entries, err := os.ReadDir(season)
 	if err != nil {
 		return 1
@@ -127,7 +126,7 @@ func episodeNumber(season, stem, id string) int {
 			continue
 		}
 		n, _ := strconv.Atoi(m[1])
-		if strings.EqualFold(filepath.Ext(e.Name()), ".nfo") && id != "" && nfoNamesID(filepath.Join(season, e.Name()), id) {
+		if strings.EqualFold(filepath.Ext(e.Name()), ".nfo") && id != nil && nfoNames(filepath.Join(season, e.Name()), id) {
 			return n
 		}
 		highest = max(highest, n)
@@ -135,19 +134,23 @@ func episodeNumber(season, stem, id string) int {
 	return highest + 1
 }
 
-func nfoNamesID(path, id string) bool {
+// nfoNames reports whether the NFO at path carries id, from the same source.
+func nfoNames(path string, id *uniqueID) bool {
 	b, err := os.ReadFile(path)
 	if err != nil {
 		return false
 	}
 	var doc struct {
-		IDs []string `xml:"uniqueid"`
+		IDs []struct {
+			Type  string `xml:"type,attr"`
+			Value string `xml:",chardata"`
+		} `xml:"uniqueid"`
 	}
 	if xml.Unmarshal(b, &doc) != nil {
 		return false
 	}
 	for _, x := range doc.IDs {
-		if strings.TrimSpace(x) == id {
+		if strings.EqualFold(x.Type, id.Type) && strings.TrimSpace(x.Value) == id.Value {
 			return true
 		}
 	}
@@ -156,21 +159,23 @@ func nfoNamesID(path, id string) bool {
 
 // placeShow writes the show's tvshow.nfo and art unless the folder has its
 // NFO already, which may be somebody's own.
-func (b *Backend) placeShow(showDir, title string, d infoDict) {
+func (b *Backend) placeShow(showDir, title, link string, d infoDict) {
 	nfo := filepath.Join(showDir, "tvshow.nfo")
 	if _, err := os.Stat(nfo); !errors.Is(err, fs.ErrNotExist) {
 		return
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), seriesTimeout)
 	defer cancel()
-	page := b.channelPage(ctx, d.ChannelURL)
+	// The site names the channel's page and the pictures, and a public site
+	// must not steer a fetch into the LAN.
+	limit := scopeOf(ctx, link)
+	var page channel
+	if scopeOf(ctx, d.ChannelURL) <= limit {
+		page = b.channelPage(ctx, d.ChannelURL)
+	}
 	id := firstNonEmpty(page.ID, d.ChannelID)
 	_ = writeXML(nfo, nfoShow{Title: title, Plot: strings.TrimSpace(page.Description), UniqueID: sourceID(d.Extractor, id)})
-	// The site names the pictures, and a public site must not steer a fetch
-	// into the LAN.
-	if u, err := url.Parse(d.ChannelURL); err == nil {
-		ctx = httpx.Confine(ctx, httpx.ScopeOfHostFor(ctx, httpx.ClassYtdlp, u.Hostname()))
-	}
+	ctx = httpx.Confine(ctx, limit)
 	for _, th := range page.Thumbnails {
 		switch th.ID {
 		case "avatar_uncropped":
@@ -179,6 +184,15 @@ func (b *Backend) placeShow(showDir, title string, d infoDict) {
 			b.fetchArt(ctx, th.URL, filepath.Join(showDir, "fanart"))
 		}
 	}
+}
+
+// scopeOf is how far inside the network yt-dlp is sent with rawurl.
+func scopeOf(ctx context.Context, rawurl string) httpx.Scope {
+	u, err := url.Parse(rawurl)
+	if err != nil || u.Hostname() == "" {
+		return httpx.ScopePublic
+	}
+	return httpx.ScopeOfHostFor(ctx, httpx.ClassYtdlp, u.Hostname())
 }
 
 // channel is the part of a channel's page this file reads. The avatar and
@@ -199,11 +213,8 @@ func (b *Backend) channelPage(ctx context.Context, rawurl string) channel {
 		return channel{}
 	}
 	args := []string{"--no-warnings", "-J", "--flat-playlist", "--playlist-items", "0"}
-	args = append(args, b.proxyArgs()...)
 	args = append(args, b.denoArgs()...)
-	cmd := nowindow.CommandContext(ctx, b.binary(), append(args, "--", rawurl)...)
-	cmd.Env = append(os.Environ(), "PYTHONIOENCODING=utf-8")
-	out, err := cmd.Output()
+	out, _, err := b.ask(ctx, args, rawurl)
 	var c channel
 	if err != nil || json.Unmarshal(out, &c) != nil {
 		return channel{}

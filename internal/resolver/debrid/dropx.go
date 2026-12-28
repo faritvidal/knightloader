@@ -34,7 +34,7 @@ func NewDropX(key string) *DropX {
 	return &DropX{
 		key:       strings.TrimSpace(key),
 		base:      "https://dropx.to/api/jd",
-		hc:        httpx.New(httpx.Options{Class: httpx.ClassDebrid, Timeout: 30 * time.Second}),
+		hc:        httpx.New(httpx.Options{Class: httpx.ClassDebrid, Internet: true, Timeout: 30 * time.Second}),
 		chunkCaps: map[string]int{},
 	}
 }

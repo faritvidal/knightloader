@@ -188,6 +188,9 @@ func (r Resolver) List(ctx context.Context, raw, _ string) ([]resolver.Listing, 
 		if l.item >= 0 && i != l.item {
 			continue
 		}
+		if len(out) == resolver.MaxListing {
+			break
+		}
 		out = append(out, resolver.Listing{URL: link{id: f.ID}.String(), Name: f.Name, Size: f.Size, Folder: list.Title})
 	}
 	if len(out) == 0 && l.item >= 0 {

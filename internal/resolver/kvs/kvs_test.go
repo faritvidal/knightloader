@@ -3,13 +3,16 @@ package kvs
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"slices"
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/junkerderprovinz/knightloader/internal/core"
 	"github.com/junkerderprovinz/knightloader/internal/hoster"
@@ -504,5 +507,31 @@ func TestTheRelayedPagesSessionKeyOpensAsThePlayerOpensIt(t *testing.T) {
 	}
 	if call.videos != "16914660862385,16914660862386" {
 		t.Errorf("videos = %q", call.videos)
+	}
+}
+
+func TestALicenceCodeTooLongForAKeyUnscramblesNothing(t *testing.T) {
+	const link = "function/0/https://example.com/get_file/1/8ca9144ebbaa3228f2465e54deeeaf97/15000/15264/15264.mp4/"
+	if got := unscramble(link, "0000000000011111215722797129538249119"); got != "" {
+		t.Errorf("unscramble = %s, want nothing", got)
+	}
+}
+
+func TestAPageThatNeverClosesItsObjectsIsReadInReasonableTime(t *testing.T) {
+	start := time.Now()
+	flashvars(strings.Repeat("({a:", 200_000))
+	if took := time.Since(start); took > 15*time.Second {
+		t.Errorf("the page took %s to read", took)
+	}
+}
+
+func TestOnlySoManyLinksOfAPageAreKept(t *testing.T) {
+	var body strings.Builder
+	for i := range 500 {
+		fmt.Fprintf(&body, `<a href="/get_file/1/%d/clip.mp4/">`, i)
+	}
+	page, _ := url.Parse("https://example.com/videos/1/")
+	if got := len(readVideo(body.String(), page).streams); got != 20 {
+		t.Errorf("%d links kept, want 20", got)
 	}
 }

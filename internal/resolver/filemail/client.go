@@ -12,6 +12,7 @@ import (
 
 	"github.com/junkerderprovinz/knightloader/internal/core"
 	"github.com/junkerderprovinz/knightloader/internal/hoster"
+	"github.com/junkerderprovinz/knightloader/internal/httpx"
 )
 
 // DefaultAPI is where Filemail's download page reads its transfers from.
@@ -98,12 +99,12 @@ func (c *Client) get(ctx context.Context, path string, q url.Values, v any) erro
 	req.Header.Set("X-Api-Version", "2.0")
 	resp, err := c.hc.Do(req)
 	if err != nil {
-		return err
+		return fmt.Errorf("filemail: %w", httpx.StripURL(err))
 	}
 	defer resp.Body.Close()
 	raw, err := io.ReadAll(io.LimitReader(resp.Body, maxAnswer))
 	if err != nil {
-		return err
+		return fmt.Errorf("filemail: %w", httpx.StripURL(err))
 	}
 	if resp.StatusCode/100 != 2 {
 		var f failure

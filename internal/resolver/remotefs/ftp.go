@@ -23,6 +23,14 @@ import (
 // server cannot hold a download slot for long.
 const ftpTimeout = 45 * time.Second
 
+const (
+	// maxReplies caps what a server says on the control connection. A folder
+	// walk or a check of many links takes some hundred bytes per file.
+	maxReplies = 16 << 20
+	// maxReply is how much of a refusal goes into the error.
+	maxReply = 300
+)
+
 // ftpFS is one logged-in FTP or FTPS connection. The library allows one
 // transfer per connection at a time, so each download gets its own connection
 // and Resolver.Check walks a host's links in sequence.
@@ -31,6 +39,8 @@ type ftpFS struct {
 	// open is the data connection a Read streams from. Close closes it
 	// before the control connection, or the transfer hangs.
 	open io.Closer
+	// listing is set while a folder is listed.
+	listing bool
 }
 
 // anonymousLogin is the login for a public archive: "anonymous", with an
@@ -42,7 +52,12 @@ func (d Dialer) dialFTP(ctx context.Context, t Target, login Login) (FS, error) 
 	if t.TLS {
 		cfg = ftpTLSConfig(t.Host)
 	}
-	opts := []ftp.DialOption{ftp.DialWithDialFunc(d.ftpConnections(ctx, t, cfg))}
+	fs := &ftpFS{}
+	dial := d.ftpConnections(ctx, t, cfg, &fs.listing)
+	if login.Password != "" && !t.TLS {
+		dial = localOnly(dial)
+	}
+	opts := []ftp.DialOption{ftp.DialWithDialFunc(dial)}
 	switch {
 	case t.ImplicitTLS:
 		opts = append(opts, ftp.DialWithTLS(cfg))
@@ -63,27 +78,48 @@ func (d Dialer) dialFTP(ctx context.Context, t Target, login Login) (FS, error) 
 		_ = c.Quit()
 		return nil, ftpError(t, "/", err)
 	}
-	return &ftpFS{c: c}, nil
+	fs.c = c
+	return fs, nil
+}
+
+// localOnly refuses a connection to an address on the internet, where a name
+// that was local when the login was cleared for plain FTP may lead instead.
+func localOnly(dial func(network, address string) (net.Conn, error)) func(network, address string) (net.Conn, error) {
+	return func(network, address string) (net.Conn, error) {
+		conn, err := dial(network, address)
+		if err != nil {
+			return nil, err
+		}
+		if at, ok := netip.AddrFromSlice(ipOf(conn)); ok && httpx.ScopeOf(at) == httpx.ScopePublic {
+			_ = conn.Close()
+			return nil, ErrPlaintextLogin
+		}
+		return conn, nil
+	}
 }
 
 // ftpConnections opens the control connection of one login and then its data
 // connections. The server names the address of each data connection, which may
 // lie no further inside the network than the server itself. The library leaves
 // the encryption to whoever dials, apart from the AUTH TLS of the control
-// connection.
-func (d Dialer) ftpConnections(ctx context.Context, t Target, cfg *tls.Config) func(network, address string) (net.Conn, error) {
+// connection. listing says that the next data connection carries a folder's
+// listing, which is kept in memory whole.
+func (d Dialer) ftpConnections(ctx context.Context, t Target, cfg *tls.Config, listing *bool) func(network, address string) (net.Conn, error) {
 	control := true
 	return func(_, address string) (net.Conn, error) {
-		dialCtx, cancel := context.WithTimeout(ctx, ftpTimeout)
-		defer cancel()
-		conn, err := d.connect(dialCtx, address)
+		conn, err := d.connect(ctx, address, ftpTimeout)
 		if err != nil {
 			return nil, err
 		}
+		conn.wait = ftpTimeout
+		if *listing {
+			conn.most = maxListingBytes
+		}
 		if control {
 			control = false
+			conn.most = maxReplies
 			if at, ok := netip.AddrFromSlice(ipOf(conn)); ok {
-				ctx = httpx.Confine(context.WithoutCancel(ctx), httpx.ScopeOf(at))
+				ctx = httpx.Confine(ctx, httpx.ScopeOf(at))
 			}
 			if !t.ImplicitTLS {
 				return conn, nil
@@ -151,7 +187,9 @@ func (f *ftpFS) list(_ context.Context, p string) ([]Entry, error) {
 	if p == "" {
 		p = "/"
 	}
+	f.listing = true
 	raw, err := f.c.List(p)
+	f.listing = false
 	if err != nil {
 		return nil, ftpError(Target{}, p, err)
 	}
@@ -205,13 +243,18 @@ func ftpError(t Target, p string, err error) error {
 	}
 	var pe *textproto.Error
 	if errors.As(err, &pe) {
+		msg := pe.Msg[:min(len(pe.Msg), maxReply)]
 		switch pe.Code {
 		case 530, 332:
-			return fmt.Errorf("remotefs: ftp %s: %w (%s)", where, ErrAuth, pe.Msg)
+			return fmt.Errorf("remotefs: ftp %s: %w (%s)", where, ErrAuth, msg)
 		case 550:
-			return fmt.Errorf("remotefs: ftp %s: %w (%s)", where, ErrNotFound, pe.Msg)
+			return fmt.Errorf("remotefs: ftp %s: %w (%s)", where, ErrNotFound, msg)
 		}
-		return fmt.Errorf("remotefs: ftp %s: %d %s", where, pe.Code, pe.Msg)
+		return fmt.Errorf("remotefs: ftp %s: %d %s", where, pe.Code, msg)
+	}
+	// The library hands the answer to USER on as a plain text.
+	if msg := err.Error(); len(msg) > maxReply {
+		return fmt.Errorf("remotefs: ftp %s: %s", where, msg[:maxReply])
 	}
 	return fmt.Errorf("remotefs: ftp %s: %w", where, err)
 }

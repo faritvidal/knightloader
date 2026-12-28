@@ -44,7 +44,7 @@ func NewRapidb(email, pass string) *Rapidb {
 		email:     email,
 		pass:      pass,
 		base:      "https://rapidb.it/api",
-		hc:        httpx.New(httpx.Options{Class: httpx.ClassDebrid, Timeout: 60 * time.Second}),
+		hc:        httpx.New(httpx.Options{Class: httpx.ClassDebrid, Internet: true, Timeout: 60 * time.Second}),
 		mu:        newLoginLock(),
 		files:     map[string]string{},
 		pollEvery: 10 * time.Second,

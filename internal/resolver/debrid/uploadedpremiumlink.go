@@ -32,7 +32,7 @@ func NewUploadedPremiumLink(key string) *UploadedPremiumLink {
 	return &UploadedPremiumLink{
 		key:     key,
 		base:    "https://api.uploadedpremiumlink.net/wp-json/api",
-		hc:      httpx.New(httpx.Options{Class: httpx.ClassDebrid, Timeout: 60 * time.Second}),
+		hc:      httpx.New(httpx.Options{Class: httpx.ClassDebrid, Internet: true, Timeout: 60 * time.Second}),
 		maxPoll: 15 * time.Second,
 	}
 }

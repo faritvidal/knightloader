@@ -34,6 +34,9 @@ const (
 	// maxCaptchas is how often a free download asks for a captcha after the
 	// hoster turned an answer down, before it fails.
 	maxCaptchas = 3
+	// maxCountdown is the longest countdown on a download page that is sat out.
+	// A longer one is taken for a pause between downloads.
+	maxCountdown = 10 * time.Minute
 	// maxPause is the longest pause between free downloads a task sits out.
 	// A longer one fails the task, which the app retries once it is over.
 	maxPause = 3 * time.Hour
@@ -85,6 +88,9 @@ func (f *Free) run(ctx context.Context, taskID, link string, _ int) {
 	captchas, pauses := 1, 0
 	for {
 		direct, answered, err := f.unlock(ctx, taskID, link, func(d time.Duration) error {
+			if d > maxCountdown {
+				return &PauseError{Wait: d}
+			}
 			return f.wait(ctx, taskID, d, "Waiting for "+f.cfg.Name+": %s left")
 		})
 		var pause *PauseError

@@ -18,6 +18,7 @@ import (
 
 	"github.com/junkerderprovinz/knightloader/internal/hostalias"
 	"github.com/junkerderprovinz/knightloader/internal/hoster"
+	"github.com/junkerderprovinz/knightloader/internal/httpx"
 	"github.com/junkerderprovinz/knightloader/internal/ownlogin"
 )
 
@@ -125,6 +126,7 @@ func (c *Client) Resume(cookies string) *Session {
 	if list, err := http.ParseCookie(cookies); err == nil {
 		for _, ck := range list {
 			ck.Path = "/"
+			ck.Secure = c.base.Scheme == "https"
 		}
 		s.jar.SetCookies(c.base, list)
 	}
@@ -138,6 +140,15 @@ func (s *Session) Cookies() string {
 		parts = append(parts, ck.Name+"="+ck.Value)
 	}
 	return strings.Join(parts, "; ")
+}
+
+// keepsTLS refuses the target of a form that takes a login where it would
+// leave the site's encryption.
+func (c *Client) keepsTLS(target *url.URL) error {
+	if c.base.Scheme == "https" && httpx.KeepTLS(c.base, target).Scheme != "https" {
+		return errors.New("the sign-in form leads to an unencrypted address")
+	}
+	return nil
 }
 
 func (s *Session) signedIn() bool {
@@ -222,6 +233,7 @@ func (s *Session) send(ctx context.Context, method, target string, f *Form, refe
 	if err != nil {
 		return reply{}, err
 	}
+	req.URL = httpx.KeepTLS(s.c.base, req.URL)
 	if f != nil {
 		maps.Copy(req.Header, f.Header)
 		req.Header.Set("Content-Type", contentType)
@@ -453,6 +465,7 @@ func (s *Session) picture(ctx context.Context, c *Captcha) error {
 	if err != nil {
 		return err
 	}
+	req.URL = httpx.KeepTLS(s.c.base, req.URL)
 	req.Header.Set("Referer", c.PageURL)
 	resp, err := s.hc.Do(req)
 	if err != nil {
@@ -689,6 +702,9 @@ func (c *Client) SignIn(ctx context.Context, user, password string, solve func(c
 	if err != nil {
 		return nil, fmt.Errorf("the sign-in form goes nowhere: %w", err)
 	}
+	if err := c.keepsTLS(action); err != nil {
+		return nil, err
+	}
 	if r, err = s.do(ctx, http.MethodPost, action.String(), fields, loginURL); err != nil {
 		return nil, err
 	}
@@ -762,6 +778,9 @@ func (c *Client) SendCode(ctx context.Context, e *CodeError, code string) (*Sess
 	}
 	if err != nil {
 		return nil, fmt.Errorf("the form for the code goes nowhere: %w", err)
+	}
+	if err := c.keepsTLS(action); err != nil {
+		return nil, err
 	}
 	r, err := e.s.do(ctx, http.MethodPost, action.String(), fields, e.at)
 	switch {

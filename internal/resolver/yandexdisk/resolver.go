@@ -157,18 +157,24 @@ func (r Resolver) List(ctx context.Context, raw, _ string) ([]resolver.Listing, 
 		return nil, nil
 	}
 	var out []resolver.Listing
-	var walk func(dir link, folder string, first resource) error
-	walk = func(dir link, folder string, first resource) error {
+	var walk func(dir link, folder string, depth int, first resource) error
+	walk = func(dir link, folder string, depth int, first resource) error {
 		page := first
 		for {
 			for _, it := range page.Embedded.Items {
+				if len(out) >= resolver.MaxListing {
+					return nil
+				}
 				item := link{kind: dir.kind, key: dir.key, item: it.Path}
 				if it.Type == "dir" {
+					if depth+1 >= resolver.MaxDepth {
+						continue
+					}
 					sub, err := r.Client.resource(ctx, item, 0)
 					if err != nil {
 						return err
 					}
-					if err := walk(item, path.Join(folder, it.Name), sub); err != nil {
+					if err := walk(item, resolver.Subfolder(folder, it.Name), depth+1, sub); err != nil {
 						return err
 					}
 					continue
@@ -185,7 +191,7 @@ func (r Resolver) List(ctx context.Context, raw, _ string) ([]resolver.Listing, 
 			}
 		}
 	}
-	if err := walk(l, top.Name, top); err != nil {
+	if err := walk(l, top.Name, 0, top); err != nil {
 		return nil, err
 	}
 	return out, nil

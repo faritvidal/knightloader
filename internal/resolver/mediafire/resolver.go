@@ -11,7 +11,6 @@ import (
 	"context"
 	"errors"
 	"net/url"
-	"path"
 	"regexp"
 	"sort"
 	"strings"
@@ -32,13 +31,6 @@ const site = "www.mediafire.com"
 
 // infoBatch is how many files one info request names.
 const infoBatch = 100
-
-// A folder is walked no deeper than this, and one link stages no more files
-// than a MEGA folder does.
-const (
-	maxDepth   = 16
-	maxListing = 2000
-)
 
 var (
 	keyPattern = regexp.MustCompile(`^[a-z0-9]+$`)
@@ -193,7 +185,7 @@ func (r Resolver) walk(ctx context.Context, key, dir string, depth int, out *[]r
 		return err
 	}
 	for _, f := range files {
-		if len(*out) >= maxListing {
+		if len(*out) >= resolver.MaxListing {
 			return nil
 		}
 		if f.DeleteDate != "" {
@@ -205,7 +197,7 @@ func (r Resolver) walk(ctx context.Context, key, dir string, depth int, out *[]r
 		}
 		*out = append(*out, resolver.Listing{URL: u, Name: f.Name, Size: f.size(), Folder: dir})
 	}
-	if depth+1 >= maxDepth {
+	if depth+1 >= resolver.MaxDepth {
 		return nil
 	}
 	_, folders, err := r.Client.content(ctx, key, "folders")
@@ -213,7 +205,7 @@ func (r Resolver) walk(ctx context.Context, key, dir string, depth int, out *[]r
 		return err
 	}
 	for _, sub := range folders {
-		if err := r.walk(ctx, sub.FolderKey, path.Join(dir, sub.Name), depth+1, out); err != nil {
+		if err := r.walk(ctx, sub.FolderKey, resolver.Subfolder(dir, sub.Name), depth+1, out); err != nil {
 			return err
 		}
 	}

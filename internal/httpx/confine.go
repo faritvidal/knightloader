@@ -9,6 +9,7 @@ import (
 	"net/netip"
 	"net/url"
 	"sync"
+	"sync/atomic"
 	"syscall"
 )
 
@@ -206,10 +207,21 @@ func Confined(d net.Dialer) *net.Dialer {
 // proxies is what a transport has been told to proxy through. The connection
 // to the proxy is the operator's choice, so it is not held to a request's
 // confinement. class is the transport's class, whose proxy resolves names
-// itself.
+// itself. internet holds every request to public addresses.
 type proxies struct {
-	addrs sync.Map
-	class Class
+	addrs    sync.Map
+	class    Class
+	internet bool
+}
+
+// LocalServices lets tests put the servers of an Internet client on 127.0.0.1.
+var LocalServices atomic.Bool
+
+func (p *proxies) confine(ctx context.Context) context.Context {
+	if p.internet && !LocalServices.Load() {
+		return Confine(ctx, ScopePublic)
+	}
+	return ctx
 }
 
 func (p *proxies) proxy(next func(*http.Request) (*url.URL, error)) func(*http.Request) (*url.URL, error) {
@@ -218,7 +230,7 @@ func (p *proxies) proxy(next func(*http.Request) (*url.URL, error)) func(*http.R
 		if err != nil || u == nil {
 			return u, err
 		}
-		if limit, ok := confinement(req.Context()); ok {
+		if limit, ok := confinement(p.confine(req.Context())); ok {
 			if ScopeOfHostFor(req.Context(), p.class, req.URL.Hostname()) > limit {
 				return nil, fmt.Errorf("%w (%s)", ErrRefused, req.URL.Hostname())
 			}
@@ -251,6 +263,6 @@ func (p *proxies) dial(d *net.Dialer) func(context.Context, string, string) (net
 		if _, ok := p.addrs.Load(addr); ok {
 			return d.DialContext(ctx, network, addr)
 		}
-		return checked.DialContext(ctx, network, addr)
+		return checked.DialContext(p.confine(ctx), network, addr)
 	}
 }

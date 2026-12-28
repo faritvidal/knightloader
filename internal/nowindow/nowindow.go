@@ -10,9 +10,10 @@ import (
 )
 
 // CommandContext is exec.CommandContext for a program started without a
-// console window.
+// console window. A batch file gets its arguments as plain text too.
 func CommandContext(ctx context.Context, name string, arg ...string) *exec.Cmd {
 	cmd := exec.CommandContext(ctx, name, arg...)
+	quoteBatch(cmd)
 	Apply(cmd)
 	return cmd
 }

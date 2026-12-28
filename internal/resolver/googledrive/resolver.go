@@ -13,7 +13,6 @@ import (
 	"context"
 	"errors"
 	"net/url"
-	"path"
 	"regexp"
 	"sort"
 	"strings"
@@ -173,13 +172,6 @@ func (r Resolver) Inspect(ctx context.Context, urls []string) []resolver.LinkInf
 	return out
 }
 
-// A folder is walked no deeper than this, and one link stages no more files
-// than a MEGA folder does.
-const (
-	maxDepth   = 16
-	maxListing = 2000
-)
-
 // List opens a folder link into every file and document under it,
 // subfolders included. A file link yields nothing. Google's forms, maps and
 // sites have no file to download and are left out.
@@ -218,7 +210,7 @@ func (r Resolver) walk(ctx context.Context, key string, folder link, dir string,
 		if it.Shortcut.Target != "" {
 			id, mime = it.Shortcut.Target, it.Shortcut.Mime
 		}
-		if seen[id] || len(*out) >= maxListing {
+		if seen[id] || len(*out) >= resolver.MaxListing {
 			continue
 		}
 		seen[id] = true
@@ -231,11 +223,11 @@ func (r Resolver) walk(ctx context.Context, key string, folder link, dir string,
 			*out = append(*out, resolver.Listing{URL: link{id: id, key: it.Key, kind: kindFile}.String(), Name: it.Title, Size: it.size(), Folder: dir})
 		}
 	}
-	if depth+1 >= maxDepth {
+	if depth+1 >= resolver.MaxDepth {
 		return nil
 	}
 	for _, sub := range subs {
-		if err := r.walk(ctx, key, link{id: sub.ID, key: sub.Key, kind: kindFolder}, path.Join(dir, sub.Title), depth+1, seen, out); err != nil {
+		if err := r.walk(ctx, key, link{id: sub.ID, key: sub.Key, kind: kindFolder}, resolver.Subfolder(dir, sub.Title), depth+1, seen, out); err != nil {
 			return err
 		}
 	}

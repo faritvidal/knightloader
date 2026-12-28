@@ -18,7 +18,7 @@ func recordedMedia(t *testing.T, name string) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	u, ok := strings.CutPrefix(strings.TrimSpace(string(b)), mediaPrefix)
+	u, ok := strings.CutPrefix(strings.TrimSpace(string(b)), "KLU:")
 	if !ok {
 		t.Fatalf("%s holds %q, not a line the media print writes", name, b)
 	}

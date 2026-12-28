@@ -1,6 +1,7 @@
 package transferit
 
 import (
+	"cmp"
 	"context"
 	"crypto/pbkdf2"
 	"crypto/sha256"
@@ -10,13 +11,13 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
-	"path"
 	"slices"
 	"strings"
 	"time"
 
 	"github.com/junkerderprovinz/knightloader/internal/core"
 	"github.com/junkerderprovinz/knightloader/internal/hoster"
+	"github.com/junkerderprovinz/knightloader/internal/resolver"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/mega"
 )
 
@@ -43,17 +44,40 @@ func NewClient(api string, hc *http.Client) *Client {
 	return &Client{mega: mega.NewClient(api, hc)}
 }
 
-// file is one file of a transfer, with the folders it was sent in.
+// file is one file of a transfer, with the handle of the folder it is in.
 type file struct {
-	handle, name, folder string
+	handle, name, parent string
 	size                 int64
 }
+
+type folder struct{ name, parent string }
 
 // transfer is a transfer's title and files, and the token its password
 // derives to, "" for an open one.
 type transfer struct {
 	title, token string
 	files        []file
+	folders      map[string]folder
+}
+
+// path is the folders above the file f as they were sent, or the transfer's
+// title for a file sent in none. The walk is bounded, as the parents come from
+// the server and could go round in a circle.
+func (t transfer) path(f file) string {
+	var names []string
+	at := f.parent
+	for range 64 {
+		dir, ok := t.folders[at]
+		if !ok {
+			break
+		}
+		names, at = append(names, dir.name), dir.parent
+	}
+	p := ""
+	for _, name := range slices.Backward(names) {
+		p = resolver.Subfolder(p, name)
+	}
+	return cmp.Or(p, t.title)
 }
 
 // find is the file with handle, or a transfer's only file for no handle.
@@ -131,9 +155,8 @@ func (c *Client) transfer(ctx context.Context, xh, password string) (transfer, e
 		return transfer{}, refusal(err)
 	}
 
-	// The keys come plain, so every name opens on its own, and a folder's
-	// path is the names of the folders above it.
-	folders := map[string]struct{ name, parent string }{}
+	// The keys come plain, so every name opens on its own.
+	t.folders = map[string]folder{}
 	for _, n := range listing.F {
 		if n.T != 1 {
 			continue
@@ -143,22 +166,10 @@ func (c *Client) transfer(ctx context.Context, xh, password string) (transfer, e
 			continue
 		}
 		if name, err := mega.NodeName(key, n.A); err == nil {
-			folders[n.H] = struct{ name, parent string }{strings.TrimSpace(name), n.P}
+			t.folders[n.H] = folder{strings.TrimSpace(name), n.P}
 		}
 	}
-	dir := func(parent string) string {
-		var parts []string
-		seen := map[string]bool{}
-		for f, ok := folders[parent]; ok && !seen[parent]; f, ok = folders[parent] {
-			seen[parent] = true
-			parts = append([]string{f.name}, parts...)
-			parent = f.parent
-		}
-		if len(parts) == 0 {
-			return t.title
-		}
-		return path.Join(parts...)
-	}
+
 	for _, n := range listing.F {
 		if n.T != 0 {
 			continue
@@ -171,7 +182,7 @@ func (c *Client) transfer(ctx context.Context, xh, password string) (transfer, e
 		if err != nil || name == "" {
 			continue
 		}
-		t.files = append(t.files, file{handle: n.H, name: name, folder: dir(n.P), size: n.S})
+		t.files = append(t.files, file{handle: n.H, name: name, parent: n.P, size: n.S})
 	}
 	return t, nil
 }

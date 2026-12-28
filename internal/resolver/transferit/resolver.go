@@ -153,9 +153,10 @@ func (r Resolver) List(ctx context.Context, raw, password string) ([]resolver.Li
 	if err != nil {
 		return nil, err
 	}
-	out := make([]resolver.Listing, 0, len(t.files))
-	for _, f := range t.files {
-		out = append(out, resolver.Listing{URL: link{xh: l.xh, file: f.handle}.String(), Name: f.name, Size: f.size, Folder: f.folder})
+	files := t.files[:min(len(t.files), resolver.MaxListing)]
+	out := make([]resolver.Listing, 0, len(files))
+	for _, f := range files {
+		out = append(out, resolver.Listing{URL: link{xh: l.xh, file: f.handle}.String(), Name: f.name, Size: f.size, Folder: t.path(f)})
 	}
 	return out, nil
 }

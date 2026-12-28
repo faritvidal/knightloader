@@ -194,3 +194,19 @@ func TestALinkWhoseServerMayNotBeReachedIsNotHandedOn(t *testing.T) {
 		t.Errorf("Resolve = %+v, %v; want it refused", got, err)
 	}
 }
+
+func TestALinkThatFailsAwayFromItsOriginIsNotHandedOnWithTheHeaders(t *testing.T) {
+	away := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { panic(http.ErrAbortHandler) }))
+	t.Cleanup(away.Close)
+	home := httptest.NewServer(http.RedirectHandler(away.URL, http.StatusFound))
+	t.Cleanup(home.Close)
+	set, _ := Normalize(Set{Origin: home.URL, Headers: []Header{{Name: "X-A", Value: "v"}}})
+	store := NewStore(mustAccounts(t))
+	if err := store.Save("home", set); err != nil {
+		t.Fatal(err)
+	}
+	got, err := Resolver{Profiles: store}.Resolve(t.Context(), resolver.Request{URL: home.URL + "/x.zip"})
+	if err == nil || len(got.Headers) != 0 {
+		t.Errorf("Resolve = %+v, %v; want it to fail without the headers", got, err)
+	}
+}

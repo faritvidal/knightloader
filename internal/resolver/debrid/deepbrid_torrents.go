@@ -242,6 +242,7 @@ func (d *Deepbrid) follow(ctx context.Context, link string, size int64) (Direct,
 		return Direct{}, fmt.Errorf("%s: %w", what, err)
 	}
 	for range deepbridMaxHops {
+		at = httpx.KeepTLS(home, at)
 		req, err := http.NewRequestWithContext(ctx, http.MethodGet, at.String(), nil)
 		if err != nil {
 			return Direct{}, fmt.Errorf("%s: %w", what, httpx.StripURL(err))

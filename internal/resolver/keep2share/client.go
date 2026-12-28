@@ -351,7 +351,7 @@ func (c *Client) recaptcha(ctx context.Context) (challenge, page, key string, er
 		return "", "", "", err
 	}
 	u, err := url.Parse(out.URL)
-	if out.Challenge == "" || err != nil || u.Path == "" {
+	if out.Challenge == "" || err != nil || !strings.HasPrefix(u.Path, "/") {
 		return "", "", "", errors.New("requestReCaptcha was answered without a challenge and its page")
 	}
 	page = c.api + u.RequestURI()

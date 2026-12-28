@@ -117,3 +117,20 @@ func TestTheLimitOfAHostIsItsOutermostAddress(t *testing.T) {
 		t.Errorf("LimitOfHost of a LAN address = %v, want local", got)
 	}
 }
+
+func TestAnInternetClientStaysOutOfTheHomeNetwork(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
+	defer srv.Close()
+	pu, _ := url.Parse(srv.URL)
+	for name, proxy := range map[string]func(*http.Request) (*url.URL, error){
+		"direct": NoProxy, "through a proxy": http.ProxyURL(pu),
+	} {
+		resp, err := New(Options{Internet: true, Proxy: proxy}).Get(srv.URL)
+		if err == nil {
+			resp.Body.Close()
+		}
+		if !errors.Is(err, ErrRefused) {
+			t.Errorf("%s: a request to loopback got %v, want it refused", name, err)
+		}
+	}
+}

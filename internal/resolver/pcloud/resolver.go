@@ -199,8 +199,19 @@ func (r Resolver) List(ctx context.Context, raw, password string) ([]resolver.Li
 		return nil, err
 	}
 	var out []resolver.Listing
-	top.walk(top.Name, func(f item, folder string) {
-		out = append(out, resolver.Listing{URL: link{code: l.code, eu: l.eu, file: f.FileID}.String(), Name: f.Name, Size: f.Size, Folder: folder})
-	})
+	walk(l, top, top.Name, 0, &out)
 	return out, nil
+}
+
+func walk(l link, dir item, folder string, depth int, out *[]resolver.Listing) {
+	for _, it := range dir.Contents {
+		switch {
+		case len(*out) >= resolver.MaxListing:
+			return
+		case !it.IsFolder:
+			*out = append(*out, resolver.Listing{URL: link{code: l.code, eu: l.eu, file: it.FileID}.String(), Name: it.Name, Size: it.Size, Folder: folder})
+		case depth+1 < resolver.MaxDepth:
+			walk(l, it, resolver.Subfolder(folder, it.Name), depth+1, out)
+		}
+	}
 }

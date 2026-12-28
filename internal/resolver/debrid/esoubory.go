@@ -35,7 +35,7 @@ func NewESoubory(user, pass string) *ESoubory {
 		user: user,
 		pass: pass,
 		base: "https://www.esoubory.cz/api",
-		hc:   httpx.New(httpx.Options{Class: httpx.ClassDebrid, Timeout: 30 * time.Second}),
+		hc:   httpx.New(httpx.Options{Class: httpx.ClassDebrid, Internet: true, Timeout: 30 * time.Second}),
 		mu:   newLoginLock(),
 	}
 }

@@ -37,7 +37,7 @@ func NewRapids(user, pass string) *Rapids {
 		user:      user,
 		pass:      pass,
 		base:      "https://api.rapids.pl/api",
-		hc:        httpx.New(httpx.Options{Class: httpx.ClassDebrid, Timeout: 60 * time.Second}),
+		hc:        httpx.New(httpx.Options{Class: httpx.ClassDebrid, Internet: true, Timeout: 60 * time.Second}),
 		mu:        newLoginLock(),
 		pollEvery: 5 * time.Second,
 		pollFor:   100 * time.Second,

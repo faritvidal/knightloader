@@ -269,3 +269,31 @@ func TestAnUndatedUploadIsFiledUnderTheDayItArrived(t *testing.T) {
 		t.Error("the empty Season 0000 folder yt-dlp wrote into is still there")
 	}
 }
+
+func TestAnUploadOfAnotherSiteWithTheSameIDIsAnEpisodeOfItsOwn(t *testing.T) {
+	season := t.TempDir()
+	if err := writeXML(filepath.Join(season, "Show - S2026E090701 - A.nfo"), nfoEpisode{UniqueID: sourceID("Vimeo", "42")}); err != nil {
+		t.Fatal(err)
+	}
+	for site, want := range map[string]int{"Vimeo": 1, "Youtube": 2} {
+		if got := episodeNumber(season, "Show - S2026E0907", sourceID(site, "42")); got != want {
+			t.Errorf("episodeNumber of %s = %d, want %d", site, got, want)
+		}
+	}
+}
+
+func TestAChannelPageInTheHomeNetworkIsNotAskedForAPublicVideo(t *testing.T) {
+	t.Setenv(runHelperEnv, "episodebare:full")
+	b := NewBackend(os.Args[0], t.TempDir(), func(string, core.Update) {})
+	for link, asked := range map[string]bool{"http://192.0.2.1/v": false, "http://127.0.0.1/v": true} {
+		show := t.TempDir()
+		b.placeShow(show, "Show", link, infoDict{ChannelURL: "http://127.0.0.1/channel"})
+		nfo, err := os.ReadFile(filepath.Join(show, "tvshow.nfo"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := strings.Contains(string(nfo), "About the channel."); got != asked {
+			t.Errorf("%s: asked for the channel = %v, want %v", link, got, asked)
+		}
+	}
+}

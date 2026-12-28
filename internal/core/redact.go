@@ -51,7 +51,7 @@ var userinfo = regexp.MustCompile(`^([A-Za-z][A-Za-z0-9+.-]*://)[^/?#]*@`)
 // trackers, indexers and storage services links come from: "r" is a Newznab
 // feed's API key and "tp" a tracker's passkey. secretEnding catches the rest.
 var secretArgs = map[string]bool{
-	"auth": true, "jwt": true, "pass": true, "pwd": true, "r": true, "sid": true, "sig": true,
+	"auth": true, "jwt": true, "pass": true, "pw": true, "pwd": true, "r": true, "sid": true, "sig": true,
 	"torrent_pass": true, "tp": true,
 }
 
