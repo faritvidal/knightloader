@@ -43,11 +43,14 @@ func Handler(a *app.App) http.Handler {
 	a.OnSignInEnded(func(ctx context.Context, account string, what signin.Ending) error {
 		// A window lasts no longer than the way in that opened it.
 		reg.windows.endAll()
-		return end(ctx, account, what)
+		err := end(ctx, account, what)
+		reg.browserStreams.endAll()
+		return err
 	})
 	switched := func() {
 		// Streams and windows were let in under the other rule.
 		reg.windows.endAll()
+		reg.browserStreams.endAll()
 		a.Hub.DropAll()
 	}
 	var inner http.Handler = reg.windows.front(bearerScheme(a.SignIn.Guard(knownNames(a, reg, fortressTabs(a, reg.proxySeen.note(sameOrigin(signInRoutes(a, switched, guard(a, reg, mux)))))))))

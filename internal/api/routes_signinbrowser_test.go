@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -90,5 +91,34 @@ func TestTheStreamRefusesAnotherSite(t *testing.T) {
 		&websocket.DialOptions{HTTPHeader: http.Header{"Origin": {"https://evil.example"}}})
 	if err == nil || resp == nil || resp.StatusCode != http.StatusForbidden {
 		t.Errorf("a stream opened from another site was answered %v, %v; want 403", resp, err)
+	}
+}
+
+func TestAStreamEndsOnceItsWayInIsGone(t *testing.T) {
+	t.Parallel()
+	ctx, cancel := context.WithCancel(context.Background())
+	var open atomic.Bool
+	open.Store(true)
+	go endUnless(ctx, cancel, open.Load)
+	open.Store(false)
+	select {
+	case <-ctx.Done():
+	case <-time.After(3 * streamRecheck):
+		t.Error("the stream goes on")
+	}
+}
+
+func TestEndingTheSignInsEndsTheBrowserStreamsAtOnce(t *testing.T) {
+	t.Parallel()
+	var s streams
+	ended, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	s.add(cancel)
+	left, cancelLeft := context.WithCancel(context.Background())
+	defer cancelLeft()
+	s.add(cancelLeft)()
+	s.endAll()
+	if ended.Err() == nil || left.Err() != nil {
+		t.Errorf("open stream ended: %v, closed one touched: %v", ended.Err(), left.Err())
 	}
 }

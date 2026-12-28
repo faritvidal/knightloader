@@ -15,6 +15,7 @@ package api
 // second factor.
 
 import (
+	"context"
 	"net/http"
 	"net/url"
 	"strings"
@@ -50,11 +51,7 @@ func serveDrive(a *app.App, w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "no such endpoint: "+r.Method+" "+r.URL.Path, http.StatusNotFound)
 		return
 	}
-	var tok apitoken.Token
-	ok := false
-	if secret := tokenSecret(r); secret != "" {
-		tok, ok = anyToken(a, secret)
-	}
+	tok, ok := anyToken(a, tokenSecret(r))
 	if !ok {
 		w.Header().Set("WWW-Authenticate", `Basic realm="KnightLoader debrid drive", charset="UTF-8"`)
 		http.Error(w, "the debrid drive needs an API token of this instance that can read", http.StatusUnauthorized)
@@ -73,7 +70,14 @@ func serveDrive(a *app.App, w http.ResponseWriter, r *http.Request) {
 		r.URL.Path = base + r.URL.Path
 		r.URL.RawPath = ""
 	}
-	a.DebridDrive.Serve(w, r, prefix)
+	ctx, cancel := context.WithCancel(r.Context())
+	defer cancel()
+	// A film plays for hours, long enough for its token to be deleted meanwhile.
+	go endUnless(ctx, cancel, func() bool {
+		tok, ok := anyToken(a, tokenSecret(r))
+		return ok && tok.Has(apitoken.ScopeRead) && a.Settings.Get().DebridDrive.Enabled
+	})
+	a.DebridDrive.Serve(w, r.WithContext(ctx), prefix)
 }
 
 // askedBasePath is the base path in front of the path the client asked for.

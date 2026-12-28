@@ -146,6 +146,8 @@ type Registry struct {
 	proxySeen *proxySeen
 	// windows are the windows this interface opened on other instances.
 	windows *remoteWindows
+	// browserStreams are the open streams of the sign-in browser.
+	browserStreams streams
 	// tries slows down guesses at the desktop app's password.
 	tries *guesses
 	hosts hostNotes
