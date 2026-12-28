@@ -49,6 +49,8 @@ A container with host networking can listen itself with `KL_CNL=9666`. That only
 
 After you restart the phone, open the app once so it listens again.
 
+The app and the browser extension leave out links into your home network, such as `http://192.168.1.5/file.zip`, unless the page with the button is in your home network too.
+
 ## Check it by hand {#check}
 
 Run this on the computer with the browser, while KnightLoader or the bridge is running. In Windows PowerShell, type `curl.exe` instead of `curl`.

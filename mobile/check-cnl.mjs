@@ -21,6 +21,7 @@ const base64 = compile(join(here, 'src', 'api', 'base64.ts'), {});
 const { cnlRequestOf, answerCnl, cnlLinks } = compile(join(here, 'src', 'cnl', 'cnlHttp.ts'), {
   '@noble/ciphers/aes.js': aes,
   '../api/base64': base64,
+  '../net/localHost': compile(join(here, 'src', 'net', 'localHost.ts'), {}),
 });
 
 const problems = [];
@@ -91,7 +92,7 @@ const headerOf = (reply, name) => {
 
 expect('a head not yet complete', cnlRequestOf('GET / HTTP/1.1\r\nHost: x\r\n'), null);
 expect('a body not yet complete', cnlRequestOf('POST /flash/add HTTP/1.1\r\nContent-Length: 20\r\n\r\nurls=ht'), null);
-expect('a request without a body', cnlRequestOf(raw('GET', '/jdcheck.js')), { method: 'GET', path: '/jdcheck.js', query: '', body: '' });
+expect('a request without a body', cnlRequestOf(raw('GET', '/jdcheck.js')), { method: 'GET', path: '/jdcheck.js', query: '', body: '', from: '' });
 expect('a body larger than a submission gets', cnlRequestOf('POST /flash/add HTTP/1.1\r\nContent-Length: 9999999\r\n\r\n'), 413);
 expect('no request line', cnlRequestOf('nonsense\r\n\r\n'), 400);
 expect('a request refused unread', statusOf(answerCnl(413).reply), 'HTTP/1.1 413 Content Too Large');
@@ -143,6 +144,47 @@ expect('a submission by GET', answerCnl(cnlRequestOf(raw('GET', '/flash/add?urls
 expect('a submission by GET is refused', statusOf(answerCnl(cnlRequestOf(raw('GET', '/flash/add?urls=https://a.example/1'))).reply), 'HTTP/1.1 405 Method Not Allowed');
 expect('the first version, which carries a DLC', statusOf(answerCnl(post('/flash/addcrypted', { crypted: 'abc' })).reply), 'HTTP/1.1 501 Not Implemented');
 expect('another path', statusOf(answerCnl(cnlRequestOf(raw('GET', '/other'))).reply), 'HTTP/1.1 404 Not Found');
+
+// A page on the web may not hand over addresses of the home network, however
+// they are written. A page from there may.
+const HOME = [
+  'http://192.168.1.1/reboot', 'http://user@10.0.0.2/x', 'http://nas/x', 'http://nas.local:8080/x', 'http://127.0.0.1:631/x', 'http://127.1/x',
+  'http://2130706433/x', 'http://0x7f.0.0.1/x', 'http://[::1]/x', 'http://[fd00::1]/x', 'http://169.254.1.1/x', 'http://１９２.168.1.1/x',
+  'http://192.168.1.1\\@a.example/x', 'http://%31%32%37.0.0.1/x',
+];
+const from = (origin, urls) =>
+  answerCnl(cnlRequestOf(raw('POST', '/flash/add', form({ urls: urls.join('\n') }), ...(origin ? [`Origin: ${origin}`] : []))));
+const web = ['https://a.example/1', 'https://8.8.8.8/2', 'https://172.32.0.1/3'];
+expect('a web page and the home network', from('https://page.example', [...HOME, ...web]).submission?.links, web);
+expect('a page that does not say where it is from', from('', [HOME[0], web[0]]).submission?.links, [web[0]]);
+expect('nothing but the home network', statusOf(from('https://page.example', HOME).reply), 'HTTP/1.1 400 Bad Request');
+expect('a page of the home network', from('http://nas.local', [HOME[0]]).submission?.links, [HOME[0]]);
+
+{
+  let greet;
+  const { startCnl, takeCnl } = compile(join(here, 'src', 'cnl', 'listener.ts'), {
+    '@react-native-async-storage/async-storage': { __esModule: true, default: {} },
+    'react-native-tcp-socket': {
+      __esModule: true,
+      default: { createServer: (f) => ((greet = f), { on() {}, close() {}, listen: (_at, ready) => ready() }) },
+    },
+    '../../modules/watch': { KnightWatch: { listen: () => true, notify() {}, cancel() {} } },
+    './cnlHttp': { answerCnl, cnlRequestOf },
+  });
+  await startCnl({ title: '', text: '', arrived: () => ({ title: '', text: '' }) });
+  const send = () => {
+    const on = {};
+    let answer;
+    greet({ on: (type, f) => (on[type] = f), end: (reply) => (answer = statusOf(reply)), destroy() {} });
+    on.data(raw('POST', '/flash/add', form({ urls: 'https://a.example/1' })));
+    return answer;
+  };
+  const answers = Array.from({ length: 25 }, send);
+  expect('a page that never stops posting is turned away', answers.filter((a) => a === 'HTTP/1.1 200 OK').length, 20);
+  expect('and told so', answers[24], 'HTTP/1.1 503 Service Unavailable');
+  takeCnl();
+  expect('one opened makes room for another', send(), 'HTTP/1.1 200 OK');
+}
 
 if (problems.length) {
   console.error(problems.join('\n'));

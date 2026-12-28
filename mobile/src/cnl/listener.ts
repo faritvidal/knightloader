@@ -10,6 +10,9 @@ const PORT = 9666;
 // AsyncStorage, as the notification settings are kept.
 const KEY = 'knightloader-cnl';
 
+// Each submission may be a megabyte, and any page can post them.
+const MAX_WAITING = 20;
+
 // A page that sends nothing more after this long gets no answer.
 const SLOW_MS = 10_000;
 
@@ -66,7 +69,7 @@ export function startCnl(next: CnlWords): Promise<boolean> {
       if (req === null) return;
       answered = true;
       clearTimeout(slow);
-      const { reply, submission } = answerCnl(req);
+      const { reply, submission } = answerCnl(req, waiting.length < MAX_WAITING);
       socket.end(reply, 'utf8');
       if (submission) arrived(submission);
     });

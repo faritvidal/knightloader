@@ -3,12 +3,15 @@
 // Kept free of the socket so check-cnl.mjs runs it.
 import { cbc } from '@noble/ciphers/aes.js';
 import { base64Decode, bytesToUtf8, utf8ToBytes } from '../api/base64';
+import { hostOf, localHost } from '../net/localHost';
 
 export interface CnlRequest {
   method: string;
   path: string;
   query: string;
   body: string;
+  /** The host of the page that asks, '' where the browser does not say. */
+  from: string;
 }
 
 /** The links a page handed over, waiting for a tap to go to an instance. */
@@ -36,6 +39,7 @@ const REASON: Record<number, string> = {
   405: 'Method Not Allowed',
   413: 'Content Too Large',
   501: 'Not Implemented',
+  503: 'Service Unavailable',
 };
 
 /**
@@ -49,11 +53,8 @@ export function cnlRequestOf(text: string): CnlRequest | number | null {
   const [line, ...headers] = text.slice(0, end).split('\r\n');
   const m = /^([A-Z]+) (\S+) HTTP\/1\.[01]$/.exec(line);
   if (!m) return 400;
-  let length = 0;
-  for (const h of headers) {
-    const at = h.indexOf(':');
-    if (at > 0 && h.slice(0, at).trim().toLowerCase() === 'content-length') length = Number(h.slice(at + 1).trim()) || 0;
-  }
+  const header = (name: string) => headers.find((h) => h.toLowerCase().startsWith(`${name}:`))?.slice(name.length + 1).trim() ?? '';
+  const length = Number(header('content-length')) || 0;
   if (length > MAX_BODY) return 413;
   const body = text.slice(end + 4);
   if (body.length < length) return null;
@@ -63,6 +64,7 @@ export function cnlRequestOf(text: string): CnlRequest | number | null {
     path: q < 0 ? m[2] : m[2].slice(0, q),
     query: q < 0 ? '' : m[2].slice(q + 1),
     body: body.slice(0, length),
+    from: hostOf(header('origin')),
   };
 }
 
@@ -97,9 +99,9 @@ const CROSSDOMAIN =
 /**
  * answerCnl answers one request, or refuses one cnlRequestOf could not read.
  * Submissions come by POST only: a GET is a request any image or frame on any
- * page can fire.
+ * page can fire. Without room for another one they are turned away.
  */
-export function answerCnl(req: CnlRequest | number): CnlAnswer {
+export function answerCnl(req: CnlRequest | number, room = true): CnlAnswer {
   if (typeof req === 'number') return { reply: reply(req) };
   if (req.method === 'OPTIONS') return { reply: reply(204) };
   const submits = req.path === '/flash/add' || req.path === '/flash/addcrypted2' || req.path === '/flash/addcrypted';
@@ -120,12 +122,16 @@ export function answerCnl(req: CnlRequest | number): CnlAnswer {
       return { reply: reply(501, 'addcrypted (v1) is not available here; the site must use addcrypted2') };
   }
   if (!submits) return { reply: reply(404) };
+  if (!room) return { reply: reply(503, 'too many links are waiting already') };
 
   const fields = formOf(req.query, req.body);
-  const links =
+  let links =
     req.path === '/flash/add'
       ? linksIn(fields.urls ?? '')
       : cnlLinks(fields.jk ?? '', (fields.crypted ?? '').trim().replace(/ /g, '+'));
+  // A page on the web has no business in the home network, which the instance
+  // reaches and the browser may keep it from.
+  if (!req.from || !localHost(req.from)) links = links.filter((l) => !localHost(hostOf(l)));
   if (links.length === 0) return { reply: reply(400, 'no links') };
   return {
     reply: reply(200, 'success\r\n'),
