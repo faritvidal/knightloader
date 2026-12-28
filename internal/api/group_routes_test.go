@@ -35,8 +35,8 @@ import (
 // route on neither this list nor groupRoutes fails
 // TestEveryRouteIsDecidedForTheGroup, so whoever adds one decides.
 var groupRefused = []string{
-	// What the Security page says beside the sign-in, and the MCP clients
-	// and their tokens.
+	// What the Security page says beside the sign-in, the names it answers
+	// to, and the MCP clients and their tokens.
 	"GET /api/system/access",
 	"GET /api/hosts",
 	"POST /api/hosts",

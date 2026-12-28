@@ -141,6 +141,40 @@ func (m *Manager) NoteApprover(id, account string) error {
 	return m.group.flushLocked()
 }
 
+// ImportFrom takes from r, which instance from passed on, what the group here
+// lacks. A device that comes in with it was let in by whoever let from in, so
+// it goes with that account.
+func (m *Manager) ImportFrom(from string, r group.Roster) error {
+	g := m.Group()
+	if g == nil {
+		return nil
+	}
+	in := approvedIn(g)
+	if err := g.Import(r); err != nil {
+		return err
+	}
+	m.group.mu.Lock()
+	account := m.group.state.Approvers[from]
+	m.group.mu.Unlock()
+	now := approvedIn(g)
+	var errs []error
+	for _, mb := range r.Members {
+		if now[mb.ID] && !in[mb.ID] {
+			errs = append(errs, m.NoteApprover(mb.ID, account))
+		}
+	}
+	return errors.Join(errs...)
+}
+
+// approvedIn is the ids of the members g approved.
+func approvedIn(g *group.Group) map[string]bool {
+	out := map[string]bool{}
+	for _, mb := range g.Roster().Members {
+		out[mb.ID] = mb.State == group.StateApproved
+	}
+	return out
+}
+
 // ApprovedBy lists the devices account let into the group, oldest id first.
 func (m *Manager) ApprovedBy(account string) []string {
 	m.group.mu.Lock()
