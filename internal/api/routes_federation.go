@@ -9,6 +9,7 @@ import (
 	"io"
 	"log"
 	"net/http"
+	"net/url"
 	"path"
 	"strings"
 
@@ -93,7 +94,8 @@ func registerFederation(reg *Registry, a *app.App) {
 					return
 				}
 			}
-			target := "/api/" + rest
+			// Escaped again, so the peer reads the path the right was checked for.
+			target := (&url.URL{Path: "/api/" + rest}).EscapedPath()
 			if r.URL.RawQuery != "" {
 				target += "?" + r.URL.RawQuery
 			}

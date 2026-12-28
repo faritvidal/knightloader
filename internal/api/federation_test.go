@@ -196,6 +196,36 @@ func TestAForwardedPathCannotClimbOutOfTheTaskRoutes(t *testing.T) {
 	}
 }
 
+// The right a token needs is worked out from the path as this instance reads
+// it, so the peer has to read the same one.
+func TestAPeerReadsAForwardedPathAsItWasChecked(t *testing.T) {
+	t.Parallel()
+	asked := make(chan string, 1)
+	peer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		asked <- r.URL.Path + " " + r.URL.RawQuery
+		_, _ = w.Write([]byte(`[]`))
+	}))
+	defer peer.Close()
+	srv, a := testServer(t)
+	defer srv.Close()
+	a.Federation.SetGroup(&servedMember{url: peer.URL})
+
+	for sent, want := range map[string]string{
+		"tasks/delete%3F/play":           "/api/tasks/delete?/play ",
+		"tasks/x%23y/pieces?raw=1":       "/api/tasks/x#y/pieces raw=1",
+		"tasks/x%252F..%252Fdelete/play": "/api/tasks/x%2F..%2Fdelete/play ",
+	} {
+		resp, err := http.Post(srv.URL+"/api/instances/"+nasID+"/"+sent, "application/json", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		if got := <-asked; got != want {
+			t.Errorf("%s reached the peer as %q, want %q", sent, got, want)
+		}
+	}
+}
+
 func readAll(r *http.Response) ([]byte, error) {
 	defer r.Body.Close()
 	var buf bytes.Buffer
