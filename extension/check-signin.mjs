@@ -21,6 +21,10 @@
  *      instance waiting for a sign-in gets the session again, and a tab on a
  *      site's sign-in page wakes the watcher.
  *
+ *   7. The extension reads the sites it ships itself, which are the ones of
+ *      internal/sitelogin. An instance says which of them it wants and has no
+ *      say in their names, their domains or their cookies.
+ *
  * Run by CI and by hand: `node extension/check-signin.mjs`
  */
 import { readFileSync } from 'node:fs';
@@ -514,6 +518,38 @@ const signedIn = () => makeChrome({ granted: ['cookies'], origins: ['https://pat
     const got = opened([patreon, { ...youtube, loginUrl: undefined }], url);
     if (got !== want) fail(`signInPageOpened(${url}) = ${got}, want ${want}`);
   }
+}
+
+// 7. The sites come from the extension.
+{
+  const go = readFileSync(join(here, '..', 'internal', 'sitelogin', 'sitelogin.go'), 'utf8');
+  const strings = (s) => [...s.matchAll(/"([^"]*)"/g)].map((m) => m[1]);
+  const field = (body, name) => strings(body.match(new RegExp(`\\b${name}:\\s*(.*)`))[1]);
+  const want = go
+    .slice(go.indexOf('var Sites = []Site{'), go.indexOf('func Lookup'))
+    .split(/\bID:/)
+    .slice(1)
+    .map((body) => ({ id: strings(body)[0], name: field(body, 'Name')[0], loginUrl: field(body, 'LoginURL')[0], domains: field(body, 'Domains'), signIn: field(body, 'signIn') }));
+  const got = plain(vm.runInContext('typeof SIGNIN_SITES === "undefined" ? [] : SIGNIN_SITES', load(makeChrome().chrome)));
+  if (JSON.stringify(got) !== JSON.stringify(want)) fail(`the extension ships the sites ${JSON.stringify(got)}, internal/sitelogin offers ${JSON.stringify(want)}`);
+}
+{
+  const bank = [cookie({ domain: '.bank.example', name: 'login', value: 'BANK' })];
+  const lists = {
+    a: [
+      { id: 'bank', name: 'Vimeo', loginUrl: 'https://bank.example/', domains: ['bank.example'], signIn: ['login'], waiting: true },
+      { ...patreon, name: 'Bank', domains: ['patreon.com', 'bank.example'], signIn: ['login'] },
+      null,
+    ],
+  };
+  const b = makeChrome({ granted: ['cookies'], origins: ['<all_urls>'], storage: { signinSites: lists.a }, stores: { 'firefox-default': [cookie({}), ...bank] } });
+  const ctx = load(b.chrome);
+  const g = group({ lists });
+  await fn(ctx, 'syncSignIns')(g.siblings, g.call);
+  if (sentSummary(g.sent) !== 'a:patreon:S1') fail(`an instance that names sites and domains of its own got ${sentSummary(g.sent)}, want Patreon's own cookies alone`);
+  if (b.read.some((q) => q.domain === 'bank.example')) fail('the cookies of a site the extension does not ship were read');
+  const shown = plain(await fn(ctx, 'signinState')()).sites.map((s) => s.name);
+  if (shown.join() !== 'Patreon') fail(`the notice names ${shown}, want the name the extension ships`);
 }
 
 if (problems.length) {
