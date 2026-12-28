@@ -291,7 +291,9 @@ export function FeedsCard({ hue }: { hue: number }) {
           ? t('settings.feeds.opmlInvalid')
           : code === 'opmlEmpty'
             ? t('settings.feeds.opmlEmpty')
-            : String(e).replace(/^Error:\s*/, '');
+            : code === 'opmlTooMany'
+              ? t('settings.feeds.opmlTooMany', { n: Number((e as ApiError).params?.n) })
+              : String(e).replace(/^Error:\s*/, '');
       setNotice(t('settings.feeds.importFailed', { reason }));
     }
   };

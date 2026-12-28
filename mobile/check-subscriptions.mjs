@@ -905,6 +905,15 @@ async function editor(open, more = {}) {
   refuse = () => null;
   expect('a file that is no OPML is said in the app\'s words', h.words().includes(t('subs.opmlInvalid')), true);
 
+  refuse = (m, path) =>
+    path === '/feeds/opml' && m === 'POST'
+      ? refusal.refusedCall(400, '{"error":"too many","code":"opmlTooMany","params":{"n":"2000"}}')
+      : null;
+  await h.press('subs.importOpml');
+  await s.settle();
+  refuse = () => null;
+  expect('a file with too many feeds is refused with the limit', h.words().includes(t('subs.opmlTooMany', { n: 2000 })), true);
+
   opmlOut = { opml: '<opml/>', exported: 2, leftOut: 1, hidden: 1 };
   savedOpml = [];
   await h.press('subs.exportOpml');

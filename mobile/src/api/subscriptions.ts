@@ -225,6 +225,7 @@ export function importText(t: T, r: OpmlImport): string {
 export function importRefusal(t: T, e: unknown): string {
   if (e instanceof ApiError && e.code === 'opmlInvalid') return t('subs.opmlInvalid');
   if (e instanceof ApiError && e.code === 'opmlEmpty') return t('subs.opmlEmpty');
+  if (e instanceof ApiError && e.code === 'opmlTooMany') return t('subs.opmlTooMany', { n: Number(e.params?.n) });
   return errorText(t, e);
 }
 

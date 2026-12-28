@@ -63,6 +63,7 @@ const REFUSALS: Partial<Record<string, TranslationKey>> = {
   groupJoinsBusy: 'error.groupJoinsBusy',
   memberNotPinned: 'error.memberNotPinned',
   answerTooLarge: 'error.answerTooLarge',
+  feedAtHome: 'error.feedAtHome',
 };
 
 /** desktopLocked reports whether a call failed because the desktop app it went

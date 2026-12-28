@@ -32,14 +32,16 @@ const BY_CODE: Record<string, TranslationKey> = {
   protectorEmpty: 'skipped.reason.protectorEmpty',
   protectorUnreadable: 'skipped.reason.protectorUnreadable',
   protectorNoBrowser: 'skipped.reason.protectorNoBrowser',
+  tooManyLinks: 'skipped.reason.tooManyLinks',
 };
 
-// The kinds with one sentence each, which quote the tool's own words.
+// The kinds with one sentence each, most of which quote the tool's own words.
 const BY_KIND: Record<string, TranslationKey> = {
   container: 'skipped.reason.container',
   nzb: 'skipped.reason.nzb',
   torrent: 'skipped.reason.torrent',
   password: 'skipped.reason.password',
+  network: 'skipped.reason.network',
 };
 
 /**

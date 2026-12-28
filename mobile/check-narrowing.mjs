@@ -213,6 +213,12 @@ expect('the collector filters are the web list', COLLECTOR_FILTERS, listOf('COLL
     'skipped.reason.playlistCapped{"total":9,"kept":5,"left":4}',
   );
   expect('a kind quotes the tool', skippedReason(t, { url: 'u', kind: 'nzb', reason: 'no server', at: '' }), 'skipped.reason.nzb{"detail":"no server"}');
+  expect('a link into the home network has its own sentence', skippedReason(t, { url: 'u', kind: 'network', reason: 'r', at: '' }), 'skipped.reason.network{"detail":"r"}');
+  expect(
+    'the rest of a long list is counted in numbers',
+    skippedReason(t, { url: 'u', kind: 'limit', reason: 'r', code: 'tooManyLinks', params: { total: '2500', kept: '2000', left: '500' }, at: '' }),
+    'skipped.reason.tooManyLinks{"total":2500,"kept":2000,"left":500}',
+  );
   expect('an unknown kind keeps the English', skippedReason(t, { url: 'u', kind: 'new', reason: 'English', at: '' }), 'English');
 
   // Every key the words use exists in the app's catalogue.
