@@ -160,6 +160,11 @@ type App struct {
 	// Reconnector asks the router for a new public address, which is the only
 	// thing that lifts a hoster limit keyed to the one this box has.
 	Reconnector *reconnect.Reconnector
+	// reconnectedAt is the last reconnect a download's limit led to, and
+	// reconnectedFor the same per host until a download from it finishes.
+	// Guarded by mu.
+	reconnectedAt  time.Time
+	reconnectedFor map[string]time.Time
 
 	// ClipWatch is the clipboard watchers sending their links here, so a watch
 	// switched on anywhere in the group can name the others.

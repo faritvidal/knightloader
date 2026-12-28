@@ -1487,6 +1487,32 @@ func (a *App) Reconnect(ctx context.Context) (reconnect.Result, error) {
 	return res, err
 }
 
+// autoReconnectPause is the least time between two reconnects nobody asked
+// for. Each cuts every connection of the household.
+const autoReconnectPause = 5 * time.Minute
+
+// autoReconnectAgain is when a host whose limit a new address did not lift may
+// have another.
+const autoReconnectAgain = 6 * time.Hour
+
+// mayReconnectForLocked reports whether a limit at host may cost a reconnect,
+// and books it. Caller holds a.mu.
+func (a *App) mayReconnectForLocked(host string) bool {
+	now := time.Now()
+	// One under way costs nothing more to wait for.
+	if a.Reconnector.Busy() {
+		return true
+	}
+	if now.Sub(a.reconnectedAt) < autoReconnectPause || now.Sub(a.reconnectedFor[host]) < autoReconnectAgain {
+		return false
+	}
+	if a.reconnectedFor == nil {
+		a.reconnectedFor = map[string]time.Time{}
+	}
+	a.reconnectedAt, a.reconnectedFor[host] = now, now
+	return true
+}
+
 // reconnectThenRetry asks the router for a new address and, if it changed,
 // brings the pending retry forward. Any error, ErrUnchanged included, leaves
 // the ordinary backoff to run.
@@ -1911,8 +1937,12 @@ func (a *App) onUpdate(id string, u core.Update) {
 		}
 	}
 	reconnectFor := ""
-	if retryIn > 0 && limitHit && !a.halted && addressMayHelp(t.Reason) && a.reconnectConfigured() && a.wentOutDirectlyLocked(t) {
+	if retryIn > 0 && limitHit && !a.halted && addressMayHelp(t.Reason) && a.reconnectConfigured() && a.wentOutDirectlyLocked(t) && a.mayReconnectForLocked(hostOf(t.URL)) {
 		reconnectFor = id
+	}
+	if u.Status == core.StatusDone {
+		// The host let a download through, so its next limit is a new one.
+		delete(a.reconnectedFor, hostOf(t.URL))
 	}
 	// "Start now" holds through a fallback and a retry, which put the link back
 	// in the queue by themselves, and ends with the download.
