@@ -30,9 +30,9 @@ func (t Task) WithoutCredentials() Task {
 		d.Reason = RedactText(d.Reason)
 		t.Declined = &d
 	}
-	t.ErrorParams = redactValues(t.ErrorParams)
-	t.RejectParams = redactValues(t.RejectParams)
-	t.SkipParams = redactValues(t.SkipParams)
+	t.ErrorParams = RedactValues(t.ErrorParams)
+	t.RejectParams = RedactValues(t.RejectParams)
+	t.SkipParams = RedactValues(t.SkipParams)
 	if t.Trackers != nil {
 		trackers := make([]string, len(t.Trackers))
 		for i, tr := range t.Trackers {
@@ -49,21 +49,32 @@ var userinfo = regexp.MustCompile(`^([A-Za-z][A-Za-z0-9+.-]*://)[^/?#]*@`)
 
 // secretArgs are query arguments whose value is a credential on the hosters,
 // trackers, indexers and storage services links come from: "r" is a Newznab
-// feed's API key, "tp" a tracker's passkey, the X-Amz ones sign an S3
-// address, and the X-Plex and X-Emby ones open a media server.
+// feed's API key and "tp" a tracker's passkey. secretEnding catches the rest.
 var secretArgs = map[string]bool{
-	"access_token": true, "apikey": true, "api_key": true, "auth": true, "auth_token": true,
-	"authkey": true, "key": true, "pass": true, "passkey": true, "password": true,
-	"pwd": true, "r": true, "secret": true, "sid": true, "sig": true, "signature": true,
-	"token": true, "torrent_pass": true, "tp": true,
-	"x-amz-credential": true, "x-amz-security-token": true, "x-amz-signature": true,
-	"x-emby-token": true, "x-plex-token": true,
+	"auth": true, "jwt": true, "pass": true, "pwd": true, "r": true, "sid": true, "sig": true,
+	"torrent_pass": true, "tp": true,
 }
+
+// secretEnding matches the names that say what they hold, such as rsskey,
+// access_token, X-Amz-Signature or X-Goog-Credential.
+var secretEnding = regexp.MustCompile(`(?:key|token|signature|secret|credential|password)$`)
 
 // pathSecrets are services that put a credential in the path of an address:
 // Telegram's bot token, a Discord webhook's token and a TorrentLeech feed's
 // or download link's key. The path segment after the match is replaced.
 var pathSecrets = regexp.MustCompile(`(?i)^([a-z][a-z0-9+.-]*://(?:api\.telegram\.org/bot|(?:[a-z0-9-]+\.)?discord(?:app)?\.com/api(?:/v\d+)?/webhooks/[^/?#]+/|rss24h\.torrentleech\.org/|rss\.torrentleech\.org/|(?:www\.)?torrentleech\.org/rss/download/[^/?#]+/))[^/?#]+`)
+
+// trackerKey is a member's key in the path of a tracker's download, feed or
+// announce address, a run of 32 to 39 letters and digits. An info hash has 40
+// and names the torrent, so it stays.
+var trackerKey = regexp.MustCompile(`(?i)^([a-z][a-z0-9+.-]*://[^/?#]+/(?:[^?#]*/)?(?:torrents?|rss|announce)/(?:[^?#]*[/.])?)[0-9a-z]{32,39}([/.?#]|$)`)
+
+// passkeyAnnounce matches the same key in front of the word announce.
+var passkeyAnnounce = regexp.MustCompile(`(?i)^([a-z][a-z0-9+.-]*://[^/?#]+/(?:[^?#]*/)?)[0-9a-z]{32,39}(/announce)`)
+
+// smashLink is a transfer on Smash, whose "e" argument is the address of the
+// person it was sent to.
+var smashLink = regexp.MustCompile(`(?i)^https?://(?:[a-z0-9-]+\.)*fromsmash\.com(?:[:/]|$)`)
 
 // slackHook matches a Slack webhook, whose whole path after the kind is the
 // credential.
@@ -80,18 +91,25 @@ var magnetAddresses = map[string]bool{"tr": true, "xs": true, "as": true, "ws": 
 // WithoutCredentials. An argument that is itself an address, as a redirect or
 // a proxy takes one, is redacted the same way. Arguments may be separated by
 // "&" or ";". Anything that is not an address comes back as it is.
-func RedactURL(s string) string { return hide(s, "redacted", "$1") }
+func RedactURL(s string) string { return hide(s, "redacted", "$1", 0) }
 
 // MaskURL is RedactURL with every hidden part shown as an ellipsis, sign-in
 // included, so a member who edits the address can still see where the
 // credentials were.
-func MaskURL(s string) string { return hide(s, "…", "${1}…@") }
+func MaskURL(s string) string { return hide(s, "…", "${1}…@", 0) }
+
+// maxNested is how many addresses inside one another are looked into. Each
+// level is escaped again on the way out, so without a limit a single link
+// could keep a log line busy for hours.
+const maxNested = 3
 
 // hide is RedactURL with mark in place of each hidden value and signIn as
-// the replacement for a sign-in.
-func hide(s, mark, signIn string) string {
+// the replacement for a sign-in. depth counts the addresses s sits inside.
+func hide(s, mark, signIn string, depth int) string {
 	s = userinfo.ReplaceAllString(s, signIn)
 	s = pathSecrets.ReplaceAllString(s, "${1}"+mark)
+	s = trackerKey.ReplaceAllString(s, "${1}"+mark+"${2}")
+	s = passkeyAnnounce.ReplaceAllString(s, "${1}"+mark+"${2}")
 	s = slackHook.ReplaceAllString(s, "${1}"+mark)
 	head, query, ok := strings.Cut(s, "?")
 	if !ok {
@@ -99,6 +117,7 @@ func hide(s, mark, signIn string) string {
 	}
 	query, fragment, hasFragment := strings.Cut(query, "#")
 	magnet := strings.HasPrefix(strings.ToLower(head), "magnet:")
+	smash := smashLink.MatchString(head)
 	var out strings.Builder
 	out.WriteString(head + "?")
 	for query != "" {
@@ -121,13 +140,17 @@ func hide(s, mark, signIn string) string {
 			decoded = value
 		}
 		switch {
-		case secretArgs[name]:
+		case secretArgs[name], secretEnding.MatchString(name), smash && name == "e":
 			arg = key + "=" + mark
 		case magnet && magnetAddresses[kind]:
 			arg = key + "=" + url.QueryEscape(HostOf(decoded))
 		default:
-			if inner, rounds := nestedAddress(decoded); rounds > 0 {
-				if redacted := hide(inner, mark, signIn); redacted != inner {
+			inner, rounds := nestedAddress(decoded)
+			switch {
+			case rounds > 0 && depth == maxNested:
+				arg = key + "=" + mark
+			case rounds > 0:
+				if redacted := hide(inner, mark, signIn, depth+1); redacted != inner {
 					for range rounds {
 						redacted = url.QueryEscape(redacted)
 					}
@@ -199,7 +222,8 @@ func WithoutSignIn(s string) string {
 	})
 }
 
-func redactValues(m map[string]string) map[string]string {
+// RedactValues is a copy of m with RedactText applied to every value.
+func RedactValues(m map[string]string) map[string]string {
 	if m == nil {
 		return nil
 	}

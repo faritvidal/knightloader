@@ -352,6 +352,7 @@ func (a *App) sampleSysHealth() sysProbe {
 		a.captchaSubsystem(),
 		a.backupSubsystem(cfg),
 	} {
+		row.Detail = core.RedactText(row.Detail)
 		p.rows[row.ID] = row
 	}
 	return p

@@ -139,3 +139,12 @@ func TestAnUnpackingSaysWhetherItWorked(t *testing.T) {
 		t.Errorf("%s = %q for a finished download, want it empty", EnvExtractOK, got)
 	}
 }
+
+func TestANameThatStartsWithADashIsNotAnOption(t *testing.T) {
+	f := doneFiring("--config=http://x.invalid/")
+	got := Args(idleaction.CommandSpec{Args: []string{"%%name%%", "--title=%%name%%", "-v"}}, f, ValuesOf(f, Where{}), "")
+	want := []string{" --config=http://x.invalid/", "--title=--config=http://x.invalid/", "-v"}
+	if strings.Join(got, "\n") != strings.Join(want, "\n") {
+		t.Errorf("Args = %q, want %q", got, want)
+	}
+}

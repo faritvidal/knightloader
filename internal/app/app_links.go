@@ -1561,6 +1561,7 @@ func (s SkippedLink) Redacted() any { return s.WithoutCredentials() }
 func (s SkippedLink) WithoutCredentials() SkippedLink {
 	s.URL = core.RedactURL(s.URL)
 	s.Reason = core.RedactText(s.Reason)
+	s.Params = core.RedactValues(s.Params)
 	return s
 }
 

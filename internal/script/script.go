@@ -70,6 +70,8 @@ package script
 
 import (
 	"time"
+
+	"github.com/junkerderprovinz/knightloader/internal/core"
 )
 
 // Trigger identifies which app event a script is bound to. The set is closed
@@ -221,6 +223,15 @@ type Event struct {
 	OK         bool    `json:"ok,omitempty"`
 	Error      string  `json:"error,omitempty"`
 	DurationMS int64   `json:"durationMs,omitempty"`
+}
+
+// Redacted is e for a stream that may not see credentials: a script can put a
+// link, or a task named after its link, into its message or its error.
+func (e Event) Redacted() any {
+	e.Name = core.RedactText(e.Name)
+	e.Message = core.RedactText(e.Message)
+	e.Error = core.RedactText(e.Error)
+	return e
 }
 
 // clampTimeout applies MinTimeout and MaxTimeout to a script's TimeoutMS, or

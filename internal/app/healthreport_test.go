@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/junkerderprovinz/knightloader/internal/core"
+	"github.com/junkerderprovinz/knightloader/internal/feed"
 	"github.com/junkerderprovinz/knightloader/internal/logring"
 	"github.com/junkerderprovinz/knightloader/internal/settings"
 )
@@ -452,5 +453,25 @@ func TestOnlyARowInTroubleCarriesItsLogSource(t *testing.T) {
 		if !trouble && row.Log != "" {
 			t.Errorf("%s reads %q and still carries the log source %q", row.ID, row.State, row.Log)
 		}
+	}
+}
+
+func TestAFailingFeedIsReportedWithoutTheKeyInItsAddress(t *testing.T) {
+	a := newHealthApp(t)
+	cfg := a.Settings.Get()
+	cfg.Feeds = []feed.Subscription{{URL: "ftp://indexer.example/rss?apikey=FEEDKEYLEAK"}}
+	if _, err := a.Settings.Set(cfg); err != nil {
+		t.Fatal(err)
+	}
+	row := a.sampleSysHealth().rows[SubsystemFeeds]
+	if row.Detail == "" || strings.Contains(row.Detail, "FEEDKEYLEAK") {
+		t.Errorf("the feeds row says %q, want the reason without the key", row.Detail)
+	}
+}
+
+func TestASkippedLinkWithoutCredentialsHidesThemInItsParametersToo(t *testing.T) {
+	s := SkippedLink{Params: map[string]string{"name": "https://u:PWLEAK@host.example/?token=KEYLEAK"}}
+	if got := s.WithoutCredentials().Params["name"]; got != "https://host.example/?token=redacted" {
+		t.Errorf("name = %q", got)
 	}
 }

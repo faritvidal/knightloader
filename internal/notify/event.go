@@ -10,6 +10,7 @@ import (
 	kit "github.com/junkerderprovinz/parleyport/kit/notify"
 
 	"github.com/junkerderprovinz/knightloader/internal/bytesize"
+	"github.com/junkerderprovinz/knightloader/internal/core"
 	"github.com/junkerderprovinz/knightloader/internal/script"
 )
 
@@ -93,7 +94,24 @@ func Event(f script.Firing, instanceName string) kit.Event {
 	default:
 		e.Title = string(f.Trigger)
 	}
+	withoutCredentials(&e)
 	return e
+}
+
+// withoutCredentials redacts what e tells a service outside this machine: a
+// link that names no file has its whole address as its name, and an error may
+// quote one. task.url stays whole, since only a template the operator wrote
+// asks for it.
+func withoutCredentials(e *kit.Event) {
+	e.Body = core.RedactText(e.Body)
+	for i := range e.Facts {
+		e.Facts[i].Value = core.RedactText(e.Facts[i].Value)
+	}
+	for name, v := range e.Fields {
+		if name != "task.url" {
+			e.Fields[name] = core.RedactText(v)
+		}
+	}
 }
 
 // severity is how good or bad a firing is, which picks the channels set to

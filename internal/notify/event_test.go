@@ -2,8 +2,10 @@ package notify
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	kit "github.com/junkerderprovinz/parleyport/kit/notify"
@@ -57,5 +59,20 @@ func TestTestSendsToADisabledDraft(t *testing.T) {
 	case <-hit:
 	default:
 		t.Error("nothing was sent")
+	}
+}
+
+func TestAnEventDoesNotCarryTheCredentialsOfALink(t *testing.T) {
+	const link = "https://user:NAMELEAK@host.example/?apikey=KEYLEAK"
+	e := Event(script.Firing{Trigger: script.TriggerTaskFailed, Task: &script.TaskView{
+		Name: link, URL: link, Package: link, Error: `Get "` + link + `": refused`,
+	}}, "box")
+	if e.Fields["task.url"] != link {
+		t.Errorf("task.url = %q, want the whole address for a template that asks for it", e.Fields["task.url"])
+	}
+	delete(e.Fields, "task.url")
+	all := fmt.Sprintf("%+v", e)
+	if strings.Contains(all, "NAMELEAK") || strings.Contains(all, "KEYLEAK") || !strings.Contains(all, "host.example") {
+		t.Errorf("Event() = %s, want the address without its credentials", all)
 	}
 }

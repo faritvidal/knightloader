@@ -1,6 +1,8 @@
 package script
 
 import (
+	"fmt"
+	"strings"
 	"testing"
 	"time"
 )
@@ -104,5 +106,14 @@ func TestTaskView_ProgressPct(t *testing.T) {
 				t.Fatalf("ProgressPct() = %v, want %v", got, c.want)
 			}
 		})
+	}
+}
+
+func TestARestrictedStreamGetsAnEventWithoutTheCredentialsOfALink(t *testing.T) {
+	const link = "https://user:PWLEAK@host.example/?apikey=KEYLEAK"
+	e := Event{Kind: "result", Name: link, Message: "added " + link, Error: "failed: " + link}
+	got := fmt.Sprintf("%+v", e.Redacted())
+	if strings.Contains(got, "PWLEAK") || strings.Contains(got, "KEYLEAK") || !strings.Contains(got, "added https://host.example/") {
+		t.Errorf("Redacted() = %s", got)
 	}
 }
