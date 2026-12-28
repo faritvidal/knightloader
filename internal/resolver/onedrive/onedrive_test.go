@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"net/http/httptest"
 	"slices"
 	"strings"
 	"testing"
@@ -179,5 +180,17 @@ func TestAFolderShareIsNotOneDownload(t *testing.T) {
 	}
 	if files, err := r.List(context.Background(), "https://1drv.ms/u/s!AjTsLJdE37DwtrsnIehxKx7N7XgoBg", ""); err != nil || files != nil {
 		t.Errorf("a file share listed %+v, %v; want nothing", files, err)
+	}
+}
+
+func TestAFolderRedirectWithoutASiteInItsPathIsNoShare(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, "/?spopath=x", http.StatusFound)
+	}))
+	defer srv.Close()
+	r := Resolver{Client: NewClient(srv.URL, srv.Client())}
+	got := r.Inspect(t.Context(), []string{"https://onedrive.live.com/?resid=1&ithint=folder#path=a"})
+	if got[0].Availability != "" {
+		t.Errorf("Inspect = %+v, want no opinion", got[0])
 	}
 }
