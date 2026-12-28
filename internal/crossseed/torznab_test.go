@@ -2,6 +2,7 @@ package crossseed
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net"
 	"net/http"
@@ -9,6 +10,8 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+
+	"github.com/junkerderprovinz/knightloader/internal/httpx"
 )
 
 // multiFile is a .torrent with a folder of two files.
@@ -167,5 +170,29 @@ func TestAnIndexerThatCannotBeReachedIsNotQuotedWithItsKey(t *testing.T) {
 	_, err = ix.fetch(context.Background(), "http://"+addr+"/1/download?apikey=SECRETKEY&link=x")
 	if err == nil || strings.Contains(err.Error(), "SECRETKEY") {
 		t.Errorf("fetch failed with %v", err)
+	}
+}
+
+func TestATorrentsFilesAreTheOnesTheClientWrites(t *testing.T) {
+	utf8Names := []byte("d4:infod5:filesld6:lengthi1e4:pathl3:a.xe10:path.utf-8l3:b.xeee4:name4:Show10:name.utf-85:Other12:piece lengthi16384e6:pieces20:" + pieces20 + "ee")
+	name, files, err := FilesOf(utf8Names)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if name != "Other" || len(files) != 1 || files[0].Path != "Other/b.x" {
+		t.Errorf("FilesOf = %q, %+v, want the .utf-8 names", name, files)
+	}
+	outside := []byte("d4:infod6:lengthi1e4:name4:Show10:name.utf-84:../x12:piece lengthi16384e6:pieces20:" + pieces20 + "ee")
+	if _, _, err := FilesOf(outside); err == nil {
+		t.Error("a .utf-8 name outside the folder was taken")
+	}
+}
+
+func TestAPublicFeedsTorrentLinkIntoTheHomeNetworkIsNotFetched(t *testing.T) {
+	var fetched atomic.Int32
+	srv := fakeIndexer(t, nil, map[string][]byte{"a": multiFile("Show", 1)}, &fetched)
+	_, err := NewTorznab("tracker", "https://203.0.113.5/api", "k").fetch(t.Context(), srv.URL+"/dl/a")
+	if !errors.Is(err, httpx.ErrRefused) || fetched.Load() > 0 {
+		t.Errorf("err = %v after %d requests, want the address refused", err, fetched.Load())
 	}
 }
