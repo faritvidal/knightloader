@@ -140,6 +140,7 @@ function makeChrome({ withMenus, scriptingThrows = false, granted = true }) {
       onAdded: event(),
       onRemoved: event(),
       contains: async (p) => access.granted && p?.origins?.includes('<all_urls>'),
+      remove: async () => true,
     },
     action: {
       getUserSettings: async () => ({ isOnToolbar: true }),
@@ -744,7 +745,7 @@ for (const granted of [true, false]) {
         setTimeout(() => resolve('no answer'), 500);
       });
     const link = { payload: { kind: 'link', url: 'https://a.example/' }, origin: '' };
-    const cnl = (text) => ({ payload: { text, title: '' }, origin: 'cnl' });
+    const cnl = (text, site = 'https://links.example') => ({ payload: { text, title: '' }, origin: 'cnl', site });
 
     await park(link);
     await park(cnl('https://h.example/1'));
@@ -760,7 +761,7 @@ for (const granted of [true, false]) {
     if (badge.at(-1) !== '') fail(`with nothing left waiting the badge shows ${JSON.stringify(badge.at(-1))}`);
 
     await park(link);
-    if ((await take({ cnl: true })) != null || !session.pendingSend) fail('an open popup that takes only a late batch took a right-clicked link');
+    if ((await take({ site: 'https://links.example' })) != null || !session.pendingSend) fail('an open popup that takes only a late batch took a right-clicked link');
     await take();
 
     await park(cnl('https://h.example/a'));
@@ -768,6 +769,70 @@ for (const granted of [true, false]) {
     const left = session.pendingSend?.payload?.text ?? '';
     const all = new Set([...String(taken?.payload?.text ?? '').split('\n'), ...left.split('\n')].filter(Boolean));
     if (!all.has('https://h.example/a') || !all.has('https://h.example/b')) fail(`a batch parked while the popup took the first was lost: taken ${JSON.stringify(taken?.payload?.text)}, left ${JSON.stringify(left)}`);
+    while (session.pendingSend) await take();
+
+    // Two sites' batches stay apart, each under its own title.
+    await park(cnl('https://h.example/a1'));
+    await park(cnl('https://h.example/b1', 'https://other.example'));
+    await park(cnl('https://h.example/a2'));
+    await park(cnl('https://h.example/b2', 'https://other.example'));
+    if ((await take({ site: 'https://other.example' })) != null) fail("a popup showing one site's batch takes in another site's");
+    const texts = [(await take())?.payload?.text, (await take())?.payload?.text, session.pendingSend];
+    const want = ['https://h.example/a1\nhttps://h.example/a2', 'https://h.example/b1\nhttps://h.example/b2', undefined];
+    if (JSON.stringify(texts) !== JSON.stringify(want)) fail(`two sites' batches are taken as ${JSON.stringify(texts)}, want ${JSON.stringify(want)}`);
+  }
+}
+
+// 11. A page that submits again and again costs one relay session at a time,
+//     loses no link and opens the popup only a few times.
+{
+  const { chrome, store } = makeChrome({ withMenus: true });
+  store.cnlEnabled = true;
+  const session = {};
+  chrome.storage.session = {
+    get: async (keys) => Object.fromEntries([].concat(keys).filter((k) => k in session).map((k) => [k, structuredClone(session[k])])),
+    set: async (o) => void Object.assign(session, structuredClone(o)),
+    remove: async (keys) => [].concat(keys).forEach((k) => delete session[k]),
+  };
+  let popups = 0;
+  chrome.action.openPopup = async () => void popups++;
+  const { ctx, error } = load(chrome);
+  if (error) fail(error);
+  else {
+    let open = 0;
+    let most = 0;
+    let sessions = 0;
+    ctx.groupInstances = async () => {
+      sessions++;
+      most = Math.max(most, ++open);
+      await new Promise((r) => setTimeout(r, 2));
+      open--;
+      return [{ instanceId: 'a'.repeat(40) }];
+    };
+    const submit = (n, sender) => {
+      const msg = { type: 'knightloader-cnl', path: '/flash/add', fields: { urls: `https://h.example/${n}` }, pageUrl: 'https://links.example/1' };
+      for (const f of chrome.runtime.onMessage.listeners) f(msg, sender, () => {});
+    };
+    const page = { url: 'https://links.example/1', origin: 'https://links.example', tab: { id: 1 }, frameId: 0 };
+    for (let n = 0; n < 50; n++) submit(n, page);
+    await new Promise((r) => setTimeout(r, 200));
+    if (most !== 1 || sessions > 3) fail(`50 submissions of one page opened ${sessions} relay sessions, up to ${most} at once`);
+    const links = session.pendingSend?.payload?.text.split('\n').length;
+    if (links !== 50) fail(`50 submissions of one page left ${links} links`);
+
+    popups = 0;
+    for (let n = 0; n < 12; n++) {
+      submit(n, page);
+      await new Promise((r) => setTimeout(r, 20));
+      delete session.pendingSend;
+    }
+    if (popups > 5) fail(`a page opened the popup ${popups} times within a minute`);
+
+    // Sandboxed frames all have the origin "null", which makes no two of them
+    // one site.
+    for (const frameId of [3, 4]) submit(frameId, { url: 'about:blank', origin: 'null', tab: { id: 1 }, frameId });
+    await new Promise((r) => setTimeout(r, 50));
+    if (session.pendingSend?.payload?.text !== 'https://h.example/3' || session.parkedEarlier?.length !== 1) fail('the batches of two frames without an origin are joined');
   }
 }
 

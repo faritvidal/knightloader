@@ -339,10 +339,7 @@ const videoCheckedAt = new Map();
 
 /** Whether origin may have another page checked, which counts it. */
 function videoCheckDue(origin) {
-  const recent = (videoCheckedAt.get(origin) ?? []).filter((at) => Date.now() - at < 60 * 1000);
-  if (videoChecking.size >= VIDEO_CHECKS_AT_ONCE || recent.length >= VIDEO_CHECKS_A_MINUTE) return false;
-  videoCheckedAt.set(origin, [...recent, Date.now()]);
-  return true;
+  return videoChecking.size < VIDEO_CHECKS_AT_ONCE && underMinuteLimit(videoCheckedAt, origin, VIDEO_CHECKS_A_MINUTE);
 }
 
 /**

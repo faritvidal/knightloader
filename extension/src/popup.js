@@ -335,15 +335,19 @@ cancelBtn.addEventListener('click', () => cancelCountdown());
 /**
  * Takes a Click'n'Load batch the worker parked after this popup read its own,
  * a site's second submission for the same click, into the batch on screen.
- * Once the batch is on its way the later one stays parked for the next popup.
+ * Once the batch is on its way the later one stays parked for the next popup,
+ * as another site's does. The countdown starts over for what came in.
  */
 async function takeLateCnl(changes, area) {
   const late = changes.pendingSend?.newValue;
-  if (area !== 'session' || late?.origin !== 'cnl' || pending?.origin !== 'cnl' || sendBtn.disabled) return;
-  const taken = await chrome.runtime.sendMessage({ type: 'knightloader-take-parked', cnl: true }).catch(() => null);
+  if (area !== 'session' || late?.origin !== 'cnl' || pending?.origin !== 'cnl' || late.site !== pending.site || sendBtn.disabled) return;
+  const taken = await chrome.runtime.sendMessage({ type: 'knightloader-take-parked', site: pending.site }).catch(() => null);
   if (!taken) return;
   pending = { ...pending, payload: joinCnlBatches(pending.payload, taken.payload) };
   showCnlTarget(pending.payload);
+  if (countdownTimer === null) return;
+  cancelCountdown();
+  await startCountdown();
 }
 
 /**

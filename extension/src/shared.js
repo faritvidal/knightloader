@@ -608,6 +608,14 @@ function sendLabelKey(pending) {
   }
 }
 
+/** Whether key came up less than max times within the last minute, which counts it. `seen` keeps the times by key. */
+function underMinuteLimit(seen, key, max) {
+  const recent = (seen.get(key) ?? []).filter((at) => Date.now() - at < 60 * 1000);
+  if (recent.length >= max) return false;
+  seen.set(key, [...recent, Date.now()]);
+  return true;
+}
+
 /**
  * joinCnlBatches is a parked Click'n'Load batch with a later one added. Some
  * sites post their links in more than one submission, the first part alone and
