@@ -76,7 +76,7 @@ func registerKey(reg *Registry, a *app.App) {
 		})
 
 	reg.Add(http.MethodPost, "/api/key/codes",
-		"make new recovery codes in place of the ones before, each of which opens the data folder once on another machine; needs a recent sign-in or the password, and on the desktop its open window",
+		"make new recovery codes in place of the ones before, each of which opens the data folder once on another machine; needs a recent sign-in or the password, and on the desktop always the password",
 		func(w http.ResponseWriter, r *http.Request) {
 			var body struct {
 				Password string `json:"password"`
@@ -88,9 +88,18 @@ func registerKey(reg *Registry, a *app.App) {
 				refuseNoPassword(w)
 				return
 			}
-			// Whoever sits at the open window already reaches everything the
-			// codes open, and masterGate keeps a locked one away from here.
-			if !ownPassword() && !freshSignIn(a, w, r, body.Password) {
+			if ownPassword() {
+				// A code stands in for the password when the window is locked
+				// and when the password is changed, so one does not make more.
+				fits, err := reg.tries.try(func() (bool, error) { return a.Box.Fits(lockbox.AppAccount, body.Password), nil })
+				if refuseGuess(w, err) {
+					return
+				}
+				if !fits {
+					refuseWrongPassword(w)
+					return
+				}
+			} else if !freshSignIn(a, w, r, body.Password) {
 				return
 			}
 			var codes []string
