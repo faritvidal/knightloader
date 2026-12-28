@@ -291,3 +291,14 @@ func TestVerifyDirAcceptsRelativeSubdirectory(t *testing.T) {
 		}
 	}
 }
+
+func TestASumsFileFarLargerThanAnyReleaseNeedsIsRefused(t *testing.T) {
+	sfv := "a 00000000\n"
+	md5 := strings.Repeat("0", 32) + "  a\n"
+	if sums, err := ParseSFV(strings.NewReader(strings.Repeat(sfv, 16<<20/len(sfv)+1))); err == nil {
+		t.Errorf("ParseSFV read %d entries", len(sums))
+	}
+	if sums, err := ParseHashFile(strings.NewReader(strings.Repeat(md5, 16<<20/len(md5)+1))); err == nil {
+		t.Errorf("ParseHashFile read %d entries", len(sums))
+	}
+}

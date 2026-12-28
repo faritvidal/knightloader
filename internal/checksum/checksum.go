@@ -64,6 +64,25 @@ type MismatchError struct{ Msg string }
 
 func (e *MismatchError) Error() string { return e.Msg }
 
+// maxListBytes is the largest sums file that is read. A line is around a
+// hundred bytes, so it leaves room for a hundred thousand files, and a small
+// archive cannot unpack into a list that fills the memory.
+const maxListBytes = 16 << 20
+
+// limited reads r and fails once it runs past maxListBytes.
+type limited struct {
+	r    io.Reader
+	left int64
+}
+
+func (l *limited) Read(p []byte) (int, error) {
+	n, err := l.r.Read(p)
+	if l.left -= int64(n); l.left < 0 {
+		return 0, fmt.Errorf("checksum: a sums file of more than %d MB", maxListBytes>>20)
+	}
+	return n, err
+}
+
 // bom is the UTF-8 byte order mark Windows editors put in front of the first
 // line of a sums file.
 const bom = "\ufeff"
@@ -73,7 +92,7 @@ const bom = "\ufeff"
 // unverified while the run reports success.
 func ParseSFV(r io.Reader) ([]Sum, error) {
 	var out []Sum
-	sc := bufio.NewScanner(r)
+	sc := bufio.NewScanner(&limited{r, maxListBytes})
 	for line := 1; sc.Scan(); line++ {
 		s := trimLine(sc.Text(), line == 1)
 		if s == "" || strings.HasPrefix(s, ";") {
@@ -101,7 +120,7 @@ func ParseSFV(r io.Reader) ([]Sum, error) {
 // one per line), inferring the kind from the digest length.
 func ParseHashFile(r io.Reader) ([]Sum, error) {
 	var out []Sum
-	sc := bufio.NewScanner(r)
+	sc := bufio.NewScanner(&limited{r, maxListBytes})
 	for line := 1; sc.Scan(); line++ {
 		s := trimLine(sc.Text(), line == 1)
 		if s == "" || strings.HasPrefix(s, "#") {

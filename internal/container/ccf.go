@@ -12,7 +12,6 @@ import (
 	"math/bits"
 	"net/url"
 	"regexp"
-	"slices"
 	"strings"
 
 	"github.com/junkerderprovinz/knightloader/internal/linkscan"
@@ -55,11 +54,17 @@ func DecodeCCF(data []byte) ([]string, error) {
 		return nil, errors.New("CCF: none of the format's keys opens this file")
 	}
 	var links []string
+	seen := map[string]bool{}
 	for _, m := range ccfURL.FindAllStringSubmatch(doc, -1) {
 		for _, l := range urlBodyLinks(html.UnescapeString(m[1])) {
-			if !slices.Contains(links, l) {
-				links = append(links, l)
+			if seen[l] {
+				continue
 			}
+			if len(links) == maxLinks {
+				return nil, fmt.Errorf("CCF: %w", errTooManyLinks)
+			}
+			seen[l] = true
+			links = append(links, l)
 		}
 	}
 	if len(links) == 0 {

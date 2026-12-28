@@ -6,9 +6,11 @@ import (
 	"encoding/binary"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"math/bits"
 	"net/url"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -201,5 +203,17 @@ func TestACCFLinkWithAControlCharacterInItIsEscaped(t *testing.T) {
 		if _, err := url.Parse(l); err != nil {
 			t.Errorf("%q is staged but is no address: %v", l, err)
 		}
+	}
+}
+
+func TestACCFWithMoreLinksThanAnyoneSharesIsRefused(t *testing.T) {
+	var doc strings.Builder
+	doc.WriteString("<CryptLoad>")
+	for i := range maxLinks + 1 {
+		fmt.Fprintf(&doc, "<Url>ftp://a.example/%d</Url>", i)
+	}
+	doc.WriteString("</CryptLoad>")
+	if links, err := DecodeCCF(cbcEncrypt(t, ccf07Keys[0], []byte(doc.String()))); err == nil {
+		t.Errorf("%d links were taken", len(links))
 	}
 }
