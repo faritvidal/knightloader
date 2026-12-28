@@ -342,6 +342,91 @@ func TestARulesUnpackFolderOutranksTheDrawers(t *testing.T) {
 	}
 }
 
+func TestAnUnpackFolderSetByHandGetsTheContent(t *testing.T) {
+	ruled, chosen := t.TempDir(), t.TempDir()
+	a, base := newRuleApp(t, func(s *settings.Settings, _ string) { s.Extract, s.VerifyChecksums = false, false })
+	writeZip(t, filepath.Join(base, "release.zip"), "inside.txt", "unpacked")
+	task := stageDone(t, a, "1", "release.zip")
+	a.mu.Lock()
+	task.Package, task.ExtractDir = "The Show", ruled
+	a.mu.Unlock()
+
+	folder := " " + filepath.Join(chosen, "<jd:packagename>") + " "
+	if err := a.SetTaskOptions([]string{task.ID}, TaskOptions{ExtractDir: &folder}); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.StartExtraction([]string{task.ID}); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "the content arriving in the chosen folder", func() bool {
+		_, err := os.Stat(filepath.Join(chosen, "The Show", "inside.txt"))
+		return err == nil
+	})
+}
+
+func TestAnUnpackFolderOnAFullDiskLeavesTheContentWhereItIs(t *testing.T) {
+	chosen := t.TempDir()
+	prevFree, prevRename := freeSpace, moveRename
+	t.Cleanup(func() { freeSpace, moveRename = prevFree, prevRename })
+	freeSpace = func(dir string) (uint64, bool) {
+		if withinDir(chosen, dir) {
+			return gib + 4, true
+		}
+		return 100 * gib, true
+	}
+	moveRename = func(string, string) error { return errors.New("another disk") }
+	a, base := newRuleApp(t, func(s *settings.Settings, _ string) {
+		s.Extract, s.VerifyChecksums, s.DiskReserve = false, false, gib
+	})
+	writeZip(t, filepath.Join(base, "release.zip"), "inside.txt", "unpacked")
+	task := stageDone(t, a, "1", "release.zip")
+	if err := a.SetTaskOptions([]string{task.ID}, TaskOptions{ExtractDir: &chosen}); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.StartExtraction([]string{task.ID}); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "the job settling", func() bool {
+		j, ok := jobFor(a, task.ID)
+		return ok && j.Status == ExtractDone
+	})
+	if j, _ := jobFor(a, task.ID); j.ErrorCode != core.CodeDiskFull {
+		t.Errorf("the job reads %q (%s), want it short of room", j.ErrorCode, j.Error)
+	}
+	if _, err := os.Stat(filepath.Join(base, "release", "inside.txt")); err != nil {
+		t.Errorf("the content is not where it was unpacked: %v", err)
+	}
+	if left, _ := os.ReadDir(chosen); len(left) > 0 {
+		t.Errorf("%d entries were written to the full disk", len(left))
+	}
+}
+
+// The first volume is the one that is unpacked, so a folder set on another one
+// has to reach it.
+func TestAnUnpackFolderCoversEveryVolumeAndCanBeTakenBack(t *testing.T) {
+	a, _ := newRuleApp(t, func(*settings.Settings, string) {})
+	for id, name := range map[string]string{"1": "set.part1.rar", "2": "set.part2.rar", "3": "other.rar"} {
+		stageDone(t, a, id, name)
+	}
+	folder, none := t.TempDir(), ""
+	if err := a.SetTaskOptions([]string{"2"}, TaskOptions{ExtractDir: &folder}); err != nil {
+		t.Fatal(err)
+	}
+	for id, want := range map[string]string{"1": folder, "2": folder, "3": ""} {
+		if got := liveTask(a, id).ExtractDir; got != want {
+			t.Errorf("download %s unpacks into %q, want %q", id, got, want)
+		}
+	}
+	if err := a.SetTaskOptions([]string{"1"}, TaskOptions{ExtractDir: &none}); err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []string{"1", "2"} {
+		if got := liveTask(a, id).ExtractDir; got != "" {
+			t.Errorf("download %s still unpacks into %q", id, got)
+		}
+	}
+}
+
 // A drawer's extraction folder may be a template, filled in for each task the
 // way the instance's is.
 func TestADrawersExtractionFolderIsFilledInPerTask(t *testing.T) {

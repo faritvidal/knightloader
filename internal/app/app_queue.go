@@ -169,6 +169,7 @@ func (a *App) startTasks(ids []string, byHand bool, answer confirm.Config) Start
 	if len(toStart) > 0 && a.halted {
 		if byHand && a.manualHalt && !scheduledPause {
 			a.manualHalt = false
+			a.scriptHalt = false
 			a.halted = false
 			// As in SetHalted: a stop mark left armed would halt the queue
 			// again at the next finished download.
@@ -1158,6 +1159,7 @@ func (a *App) SetHalted(halted bool) {
 	// so a stop by hand survives the end of a window. The runner is not woken,
 	// so a release inside a pause window holds until the next boundary.
 	a.manualHalt = halted
+	a.scriptHalt = false
 	a.halted = halted
 	// The switch is the newer word on the whole queue, so a link still
 	// waiting on "Start now" waits for it too.
@@ -1199,6 +1201,7 @@ func (a *App) SetStopMark(id string) {
 func (a *App) StopAll() []string {
 	a.mu.Lock()
 	a.manualHalt = true
+	a.scriptHalt = false
 	a.halted = true
 	clear(a.startNow)
 	ids := make([]string, 0, len(a.active))

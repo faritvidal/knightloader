@@ -83,6 +83,7 @@ Other events include a finished package, an unpacked archive, a failed download 
 | `KL_PACKAGE` | `%%package%%` | The package |
 | `KL_CATEGORY` | `%%category%%` | The category |
 | `KL_EXTRACT_OK` | `%%extract.ok%%` | `true` or `false` after unpacking, otherwise empty |
+| `KL_EXTRACT_EVENT` | `%%extract.event%%` | The step of an unpacking, as in the [list for scripts](#scripts) |
 
 | Good to know | |
 |---|---|
@@ -91,6 +92,51 @@ Other events include a finished package, an unpacked archive, a failed download 
 | Windows | In a `.bat` or `.cmd` file, read the first argument as `"%~1"`. |
 | Unpacking that failed | It starts the program too. Check `KL_EXTRACT_OK`. |
 | [Working folder](where-files-land.md#folder) set | The program waits until the files are at their destination, for up to 15 minutes. |
+
+## Run a script of your own {#scripts}
+
+A script is a few lines of JavaScript that KnightLoader runs when something happens. This one stops the downloads while an archive is unpacked and starts them again afterwards.
+
+1. In the card **Event scripts**, click **Add script** and give it a name.
+2. Under **Runs on**, choose **Any unpacking event**.
+3. Replace what is under **Code** with this:
+
+    ```js
+    if (queue.unpacking > 0) {
+      queue.stop();
+    } else {
+      queue.resume();
+    }
+    ```
+
+The script saves itself and is on from then on.
+
+These verbs act on the whole queue:
+
+| Verb | What it does |
+|---|---|
+| `queue.pause()` | Starts nothing new. Running downloads finish. |
+| `queue.stop()` | Stops the running downloads too. If the hoster cannot resume a download, it starts over later. |
+| `queue.resume()` | Lifts a `pause()` or `stop()` from a script. If you paused the queue yourself, it stays paused. |
+
+`queue.unpacking` is the number of archives being unpacked or waiting for it. A script that runs on **Any unpacking event** can also read these:
+
+| Variable | Holds |
+|---|---|
+| `extraction.event` | `queued`, `started`, `done`, `failed` or `cancelled` |
+| `extraction.name` | The archive |
+| `extraction.package` | The package |
+| `extraction.dir` | The folder of the archive. Once it is unpacked, the folder the files went to. |
+| `extraction.password` | `true` if it failed because the password is missing or wrong |
+| `extraction.error` | What went wrong |
+
+This script sends you a notification when a password is missing:
+
+```js
+if (extraction.event === "failed" && extraction.password) {
+  notify(extraction.name + " needs a password");
+}
+```
 
 ## Get a message {#messages}
 
@@ -108,7 +154,7 @@ Other events include a finished package, an unpacked archive, a failed download 
     | Apprise | Your Apprise server. It reaches Telegram, Pushover and many more. |
     | **Any other address** | A webhook you write yourself |
 
-3. Under **Send**, choose **When something goes wrong** or **Always**, and tick the events you want. With nothing ticked, every event counts.
+3. Under **Send**, choose **When something goes wrong** or **Always**, and tick the events you want. With nothing ticked, every event counts except **Any unpacking event**, which would tell you about each archive several times.
 4. Click **Send a test**, then switch on **Send to this target**.
 
 ![The window of a Discord target with its webhook address, the choice when to send and the events.](assets/screenshots/automation-target.png)

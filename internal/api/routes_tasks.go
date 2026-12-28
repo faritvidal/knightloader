@@ -157,7 +157,7 @@ func registerTasks(reg *Registry, a *app.App) {
 			a.MoveTasks(body.Ids, body.Where)
 			w.WriteHeader(http.StatusNoContent)
 		})
-	reg.Add(http.MethodPost, "/api/tasks/options", "per-task overrides: name, destination folder, archive password, comment, priority, unpacking, and the backend this task is pinned to. A field left out of the body is left as it is",
+	reg.Add(http.MethodPost, "/api/tasks/options", "per-task overrides: name, destination folder, folder for the unpacked files, archive password, comment, priority, unpacking, and the backend this task is pinned to. A field left out of the body is left as it is",
 		func(w http.ResponseWriter, r *http.Request) {
 			var body struct {
 				Ids []string `json:"ids"`

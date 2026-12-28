@@ -67,6 +67,10 @@ func deliverable(t *core.Task) bool {
 	return t != nil && t.InfoHash == ""
 }
 
+// moveRename stands in for os.Rename, which nil means. Only tests write it, to
+// make every move cross to another disk.
+var moveRename func(oldpath, newpath string) error
+
 // moveOptions returns the collision policy for a move: the download's own,
 // with the task's category rule applied. It is read again here rather than
 // passed down, because the category may have changed since the download
@@ -83,6 +87,7 @@ func (a *App) moveOptions(t *core.Task, cfg settings.Settings) workdir.Options {
 		// Emptied working folders are removed so they do not pile up.
 		PruneSourceDir: true,
 		Barred:         a.barFiles(),
+		Rename:         moveRename,
 	}
 }
 
@@ -277,13 +282,11 @@ func unpackRoot(dest string, t *core.Task, subfolder bool) string {
 }
 
 // extractMoveTarget is where t's unpacked content moves after extraction: a
-// folder a Packagizer rule set on the task, else the instance setting expanded
-// for this task.
+// folder a Packagizer rule or the user set on the task, else the instance
+// setting expanded for this task.
 func (a *App) extractMoveTarget(t *core.Task, cfg settings.Settings) string {
-	// The rules package already expanded it; a relative path would name a
-	// folder nobody could find.
 	if t != nil {
-		if own := strings.TrimSpace(t.ExtractDir); filepath.IsAbs(own) {
+		if own := a.expandFolder(t, t.ExtractDir); own != "" {
 			return own
 		}
 	}
@@ -361,6 +364,12 @@ func (a *App) deliverExtraction(jobID string, out *extract.Outcome) delivery {
 		return delivery{Err: fmt.Errorf("%s unpacked beside its own archive rather than into a folder of its own, so its content was left there instead of being moved to %s", filepath.Base(archive), plan.Deliver)}
 	}
 	o := a.moveOptions(t, cfg)
+	o.Room = func(dir string, size int64) error {
+		if a.belowReserve(dir, size) {
+			return fmt.Errorf("the unpacked content was left in %s: %w", out.Dir, errUnpackNoRoom)
+		}
+		return nil
+	}
 	if plan.Contents {
 		taken := takenAt(out.Dir, plan.Deliver)
 		rep, err := workdir.MoveContents(a.ctx, out.Dir, plan.Deliver, o)

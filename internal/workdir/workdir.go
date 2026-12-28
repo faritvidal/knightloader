@@ -171,6 +171,9 @@ type Options struct {
 	// so a folder merged into one already there is checked entry by entry.
 	// Nil bars nothing.
 	Barred func(path string) error
+	// Room says why size more bytes may not go into dir, or returns nil. It is
+	// asked before a copy, since a rename takes no space. Nil asks nobody.
+	Room func(dir string, size int64) error
 	// Rename replaces os.Rename. A test uses it to force the cross-filesystem
 	// path, which cannot be produced on demand on a single-disk build agent;
 	// nil means the real one.
@@ -320,6 +323,15 @@ func (o Options) place(ctx context.Context, src, target string, info fs.FileInfo
 	// reason a rename can fail - a destination folder that will not take a new
 	// entry, a source somebody removed - fails the copy below as well, and the
 	// copy's own error is the more specific of the two.
+	if o.Room != nil {
+		size, err := sizeOf(src)
+		if err != nil {
+			return Result{Path: src}, err
+		}
+		if err := o.Room(filepath.Dir(target), size); err != nil {
+			return Result{Path: src}, err
+		}
+	}
 	if err := copyAcross(ctx, src, target, info); err != nil {
 		return Result{Path: src}, err
 	}
@@ -333,6 +345,23 @@ func (o Options) place(ctx context.Context, src, target string, info fs.FileInfo
 	}
 	o.prune(filepath.Dir(src))
 	return Result{Path: target, Copied: true}, nil
+}
+
+// sizeOf adds up the files at path.
+func sizeOf(path string) (int64, error) {
+	var n int64
+	err := filepath.WalkDir(path, func(_ string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		info, err := d.Info()
+		if err != nil {
+			return err
+		}
+		n += info.Size()
+		return nil
+	})
+	return n, err
 }
 
 // MoveContents moves everything INSIDE srcDir into dstDir, rather than moving

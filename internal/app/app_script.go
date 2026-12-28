@@ -21,6 +21,7 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/captcha"
 	"github.com/junkerderprovinz/knightloader/internal/core"
 	"github.com/junkerderprovinz/knightloader/internal/reconnect"
+	"github.com/junkerderprovinz/knightloader/internal/schedule"
 	"github.com/junkerderprovinz/knightloader/internal/script"
 )
 
@@ -67,7 +68,7 @@ func (a *App) ScriptTask(id string) (script.TaskView, bool) {
 // ScriptQueue is the QueueView every Fire and RunNow call builds from.
 func (a *App) ScriptQueue() script.QueueView {
 	c := a.Counters()
-	return script.QueueView{Files: c.Files, Disabled: c.Disabled, Running: c.Running}
+	return script.QueueView{Files: c.Files, Disabled: c.Disabled, Running: c.Running, Unpacking: a.unpacksAhead()}
 }
 
 // publishEvent stamps the queue counters onto a Firing and puts it on the bus.
@@ -97,24 +98,34 @@ func (a *App) fireChecksumFailed(t core.Task) {
 	a.publishEvent(script.Firing{Trigger: script.TriggerChecksumFailed, Task: &tv})
 }
 
-// fireExtractDone reports one finished unpacking with its download attached
-// when that still exists. The task may have been removed during unpacking,
-// which is no reason to withhold the event.
-func (a *App) fireExtractDone(j ExtractJob, failed bool) {
+// extractEvents names a job's status the way a script reads it.
+var extractEvents = map[ExtractStatus]script.ExtractEvent{
+	ExtractQueued:    script.ExtractQueued,
+	ExtractRunning:   script.ExtractStarted,
+	ExtractDone:      script.ExtractDone,
+	ExtractFailed:    script.ExtractFailed,
+	ExtractCancelled: script.ExtractCancelled,
+}
+
+// fireExtract reports an unpacking with its download attached when that still
+// exists. The task may have been removed during unpacking, which is no reason
+// to withhold the event.
+func (a *App) fireExtract(tr script.Trigger, j ExtractJob) {
 	v := script.ExtractView{
 		JobID:    j.ID,
 		TaskID:   j.TaskID,
 		Name:     j.Name,
 		Dir:      j.Dir,
 		Package:  j.Package,
-		OK:       !failed,
+		Event:    extractEvents[j.Status],
+		OK:       j.Status == ExtractDone,
 		Error:    j.Error,
 		Password: j.Password,
 		Files:    j.Files,
 		Bytes:    j.Bytes,
 		Nested:   j.Nested,
 	}
-	f := script.Firing{Trigger: script.TriggerExtractDone, Extract: &v}
+	f := script.Firing{Trigger: tr, Extract: &v}
 	if tv, ok := a.ScriptTask(j.TaskID); ok {
 		f.Task = &tv
 	}
@@ -225,6 +236,72 @@ func (s scriptActions) SetPriority(taskID string, priority int) {
 // comment-only patch can trip.
 func (s scriptActions) SetComment(taskID string, text string) {
 	_ = s.a.SetTaskOptions([]string{taskID}, TaskOptions{Comment: &text})
+}
+
+func (s scriptActions) PauseQueue()  { s.a.PauseQueue() }
+func (s scriptActions) StopQueue()   { s.a.StopQueue() }
+func (s scriptActions) ResumeQueue() { s.a.ResumeQueue() }
+
+// PauseQueue is the queue bar's pause pressed by a script.
+func (a *App) PauseQueue() { a.haltForScript() }
+
+// StopQueue is PauseQueue with the running downloads put back into the wait
+// queue. They are stopped in the background, since stopping one at a debrid
+// service goes over the network and a script must not wait for that.
+func (a *App) StopQueue() {
+	if !a.haltForScript() {
+		return
+	}
+	a.spawn(func() {
+		for {
+			a.mu.Lock()
+			var id string
+			for active := range a.active {
+				id = active
+				break
+			}
+			// The queue may have been released since.
+			done := id == "" || !a.scriptHalt
+			a.mu.Unlock()
+			if done {
+				break
+			}
+			a.StopBack(id)
+		}
+		a.broadcastQueue()
+	})
+}
+
+// haltForScript halts the queue in a script's name. It reports false when the
+// queue is already stopped by hand, which stays the user's own.
+func (a *App) haltForScript() bool {
+	a.mu.Lock()
+	if a.manualHalt {
+		defer a.mu.Unlock()
+		return a.scriptHalt
+	}
+	a.manualHalt, a.halted, a.scriptHalt = true, true, true
+	clear(a.startNow)
+	a.dispatchLocked()
+	a.mu.Unlock()
+	a.broadcastQueue()
+	return true
+}
+
+// ResumeQueue lifts what PauseQueue or StopQueue halted. A pause window of the
+// timetable stays in force.
+func (a *App) ResumeQueue() {
+	cfg := a.Settings.Get()
+	a.mu.Lock()
+	if !a.scriptHalt {
+		a.mu.Unlock()
+		return
+	}
+	a.manualHalt, a.scriptHalt = false, false
+	a.halted = a.sched.Suspension().At(schedule.Compile(cfg.Schedule), time.Now(), schedule.State{}).Paused
+	a.dispatchLocked()
+	a.mu.Unlock()
+	a.broadcastQueue()
 }
 
 // scriptIdlePoll matches idleaction.Controller's defaultPoll.

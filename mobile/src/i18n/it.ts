@@ -324,6 +324,8 @@ export const it: Dict = {
     'Una delle cartelle di download qui sotto, o una cartella al loro interno. Qualsiasi altra cartella si imposta solo nell’interfaccia web.',
   'edit.folderRefused':
     'Questa cartella è fuori dalle cartelle di download. Scegline una, o una cartella al loro interno.',
+  'edit.extractFolder': 'Cartella di estrazione',
+  'edit.extractFolderHint': 'Lascia vuoto per usare la cartella delle impostazioni.',
   'edit.password': 'Password archivio',
   'edit.passwordHint':
     'Provata prima dell’elenco salvato in Impostazioni, quando un archivio di questo gruppo risulta cifrato.',

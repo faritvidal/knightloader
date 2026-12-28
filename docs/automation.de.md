@@ -83,6 +83,7 @@ Weitere Ereignisse sind zum Beispiel ein fertiges Paket, ein entpacktes Archiv, 
 | `KL_PACKAGE` | `%%package%%` | Das Paket |
 | `KL_CATEGORY` | `%%category%%` | Die Kategorie |
 | `KL_EXTRACT_OK` | `%%extract.ok%%` | Nach dem Entpacken `true` oder `false`, sonst leer |
+| `KL_EXTRACT_EVENT` | `%%extract.event%%` | Der Schritt beim Entpacken, wie in der [Liste für Skripte](#scripts) |
 
 | Gut zu wissen | |
 |---|---|
@@ -91,6 +92,51 @@ Weitere Ereignisse sind zum Beispiel ein fertiges Paket, ein entpacktes Archiv, 
 | Windows | In einer `.bat`- oder `.cmd`-Datei liest du das erste Argument als `"%~1"`. |
 | Fehlgeschlagenes Entpacken | Auch das startet das Programm. Prüf `KL_EXTRACT_OK`. |
 | [Arbeitsordner](where-files-land.md#folder) gesetzt | Das Programm wartet bis zu 15 Minuten, bis die Dateien an ihrem Ziel liegen. |
+
+## Ein eigenes Skript ausführen {#scripts}
+
+Ein Skript sind ein paar Zeilen JavaScript, die KnightLoader ausführt, wenn etwas passiert. Dieses hier hält die Downloads an, solange ein Archiv entpackt wird, und lässt sie danach weiterlaufen.
+
+1. Klick in der Karte **Ereignis-Skripte** auf **Skript hinzufügen** und gib ihm einen Namen.
+2. Wähl unter **Läuft bei** den Eintrag **Jedes Entpack-Ereignis**.
+3. Ersetz den Text unter **Code** durch diesen:
+
+    ```js
+    if (queue.unpacking > 0) {
+      queue.stop();
+    } else {
+      queue.resume();
+    }
+    ```
+
+Das Skript speichert sich selbst und ist ab dann eingeschaltet.
+
+Diese Befehle gelten für die ganze Warteschlange:
+
+| Befehl | Was er macht |
+|---|---|
+| `queue.pause()` | Startet nichts Neues. Laufende Downloads werden fertig. |
+| `queue.stop()` | Hält auch die laufenden Downloads an. Kann der Hoster nicht fortsetzen, beginnt der Download später von vorn. |
+| `queue.resume()` | Hebt ein `pause()` oder `stop()` aus einem Skript auf. Hast du selbst pausiert, bleibt es dabei. |
+
+`queue.unpacking` ist die Zahl der Archive, die gerade entpackt werden oder darauf warten. Ein Skript, das bei **Jedes Entpack-Ereignis** läuft, kann außerdem das hier lesen:
+
+| Variable | Inhalt |
+|---|---|
+| `extraction.event` | `queued` (eingereiht), `started` (begonnen), `done` (fertig), `failed` (fehlgeschlagen) oder `cancelled` (abgebrochen) |
+| `extraction.name` | Das Archiv |
+| `extraction.package` | Das Paket |
+| `extraction.dir` | Der Ordner des Archivs. Ist es entpackt, der Ordner, in dem die Dateien liegen. |
+| `extraction.password` | `true`, wenn es am fehlenden oder falschen Passwort lag |
+| `extraction.error` | Was schiefging |
+
+Dieses Skript schickt dir eine Benachrichtigung, wenn ein Passwort fehlt:
+
+```js
+if (extraction.event === "failed" && extraction.password) {
+  notify(extraction.name + " braucht ein Passwort");
+}
+```
 
 ## Eine Nachricht bekommen {#messages}
 
@@ -108,7 +154,7 @@ Weitere Ereignisse sind zum Beispiel ein fertiges Paket, ein entpacktes Archiv, 
     | Apprise | Deinen Apprise-Server. Er erreicht Telegram, Pushover und viele mehr. |
     | **Andere Adresse** | Einen Webhook, den du selbst schreibst |
 
-3. Wähl unter **Senden** entweder **Wenn etwas schiefgeht** oder **Immer** und hak die Ereignisse an, die du willst. Ist nichts angehakt, zählt jedes Ereignis.
+3. Wähl unter **Senden** entweder **Wenn etwas schiefgeht** oder **Immer** und hak die Ereignisse an, die du willst. Ist nichts angehakt, zählt jedes Ereignis außer **Jedes Entpack-Ereignis**, denn das meldet sich bei jedem Archiv mehrmals.
 4. Klick auf **Test senden** und schalte dann **An dieses Ziel senden** ein.
 
 ![Das Fenster eines Discord-Ziels mit der Webhook-Adresse, der Auswahl, wann gesendet wird, und den Ereignissen.](assets/screenshots/automation-target.png)

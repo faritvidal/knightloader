@@ -187,13 +187,14 @@ export function TaskEdit({
       now = { ...now, name: target.kind === 'package' ? draft.name : now.name, pkg: draft.pkg };
       step = 'options';
       if (Object.keys(plan.options).length > 0) await setTaskOptions(conn, ids, plan.options, base);
-      now = { ...now, name: draft.name, dir: draft.dir, comment: draft.comment, chunks: draft.chunks };
+      now = { ...now, name: draft.name, dir: draft.dir, extractDir: draft.extractDir, comment: draft.comment, chunks: draft.chunks };
       setDraft((d) => (d ? { ...d, password: '', downloadPassword: '' } : d));
       step = 'category';
       if (plan.category !== undefined) await setCategory(conn, ids, plan.category, base);
     } catch (e) {
       setStart(now);
-      setError(editRefusal(t, e, step === 'options' && plan.options.dir !== undefined) ?? errorText(t, e));
+      const sentDir = step === 'options' && (plan.options.dir ?? plan.options.extractDir) !== undefined;
+      setError(editRefusal(t, e, sentDir) ?? errorText(t, e));
       setBusy(false);
       onSaved();
       return;
@@ -266,6 +267,15 @@ export function TaskEdit({
       <EditField label={t('edit.folder')} info={t('edit.folderHint')}>
         <EditBox value={draft.dir} onChange={(dir) => set({ dir })} label={t('edit.folder')} placeholder={mixed('dir')} />
         <PickChips values={folders} chosen={draft.dir} onPick={(dir) => set({ dir })} />
+      </EditField>
+      <EditField label={t('edit.extractFolder')} info={`${t('edit.extractFolderHint')} ${t('edit.folderHint')}`}>
+        <EditBox
+          value={draft.extractDir}
+          onChange={(extractDir) => set({ extractDir })}
+          label={t('edit.extractFolder')}
+          placeholder={mixed('extractDir')}
+        />
+        <PickChips values={folders} chosen={draft.extractDir} onPick={(extractDir) => set({ extractDir })} />
       </EditField>
 
       <EditField label={t('edit.password')} info={hidden}>

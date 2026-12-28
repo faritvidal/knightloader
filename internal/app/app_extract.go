@@ -16,11 +16,13 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
 	"github.com/junkerderprovinz/knightloader/internal/core"
 	"github.com/junkerderprovinz/knightloader/internal/extract"
+	"github.com/junkerderprovinz/knightloader/internal/script"
 	"github.com/junkerderprovinz/knightloader/internal/settings"
 )
 
@@ -111,6 +113,10 @@ type unpackState struct {
 	jobs  map[string]*extractJob
 	order []string
 	busy  bool
+	// steps are the job states not yet on the event bus, oldest first, and
+	// stepMu is held by whoever publishes them, so they arrive in order.
+	steps  []ExtractJob
+	stepMu sync.Mutex
 }
 
 // extractWanted resolves the unpacking switch: the task's own setting (from a
@@ -491,12 +497,46 @@ func (a *App) enqueueExtractLocked(target *core.Task, path string) *extractJob {
 	}
 	st.jobs[job.ID] = job
 	st.order = append(st.order, job.ID)
+	a.noteStepLocked(job.ExtractJob)
 	a.pruneJobsLocked(st)
 	if !st.busy {
 		st.busy = true
 		a.spawn(a.runExtractions)
 	}
 	return job
+}
+
+// noteStepLocked puts the state j is in on the event bus once a.mu is free.
+// Caller holds a.mu.
+func (a *App) noteStepLocked(j ExtractJob) {
+	st := a.unpackLocked()
+	st.steps = append(st.steps, j)
+	a.spawn(func() {
+		st.stepMu.Lock()
+		defer st.stepMu.Unlock()
+		a.mu.Lock()
+		steps := st.steps
+		st.steps = nil
+		a.mu.Unlock()
+		for _, step := range steps {
+			a.fireExtract(script.TriggerExtractEvent, step)
+		}
+	})
+}
+
+// unpacksAhead counts the archives being unpacked and those next in line. While
+// a stream holds the line, only the one already open counts.
+func (a *App) unpacksAhead() int {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	held := a.extractHeldLocked()
+	n := 0
+	for _, j := range a.unpackLocked().jobs {
+		if j.Status == ExtractRunning || (j.Status == ExtractQueued && !held) {
+			n++
+		}
+	}
+	return n
 }
 
 // pruneJobsLocked drops the oldest finished jobs beyond keptExtractJobs. Live
@@ -557,6 +597,7 @@ func (a *App) runExtractions() {
 			refused = inData
 		}
 		snap := job.ExtractJob
+		a.noteStepLocked(snap)
 		a.mu.Unlock()
 
 		a.publishTasks(parts)
@@ -575,7 +616,7 @@ func (a *App) runExtractions() {
 			Options: opts,
 			OnProgress: func(p extract.Progress) {
 				a.publishExtractProgress(id, p)
-				if !full && a.belowReserve(into) {
+				if !full && a.belowReserve(into, 0) {
 					full = true
 					cancel()
 				}
@@ -593,16 +634,16 @@ func (a *App) runExtractions() {
 // settings keep free. How much an archive unpacks to is its maker's choice.
 var errUnpackNoRoom = fmt.Errorf("unpacking stopped to keep the reserved disk space free: %w", syscall.ENOSPC)
 
-// belowReserve reports whether dir's volume has less free than the settings
-// keep free.
-func (a *App) belowReserve(dir string) bool {
+// belowReserve reports whether dir's volume, with size more bytes on it, has
+// less free than the settings keep free.
+func (a *App) belowReserve(dir string, size int64) bool {
 	cfg := a.Settings.Get()
 	keep := max(cfg.DiskReserve, cfg.DiskCriticalSpace)
 	if keep <= 0 {
 		return false
 	}
 	free, ok := freeSpace(dir)
-	return ok && free < uint64(keep)
+	return ok && free < uint64(keep)+uint64(size)
 }
 
 // beginUnpackLocked readies the parts of a job about to run and returns the
@@ -799,8 +840,13 @@ func (a *App) settleExtraction(jobID string, opts extract.Options, siblings []st
 	a.sweepWorkRoot()
 	// A cancelled extraction does not fire: the user just pressed the button.
 	if !cancelled {
-		a.fireExtractDone(snap, snap.Status == ExtractFailed)
+		a.fireExtract(script.TriggerExtractDone, snap)
 	}
+	// Last, so a script that waits for an archive's end finds its files where
+	// they belong.
+	a.mu.Lock()
+	a.noteStepLocked(snap)
+	a.mu.Unlock()
 }
 
 // extractionParts returns the tasks of every part of a job's set.
@@ -909,6 +955,7 @@ func (a *App) AbortExtraction(jobID string) error {
 		j.Status = ExtractCancelled
 		j.EndedAt = time.Now()
 		snap := j.ExtractJob
+		a.noteStepLocked(snap)
 		var settled *taskCopy
 		if t := a.tasks[j.TaskID]; t != nil && t.Status == core.StatusExtracting {
 			// Nothing ran, so only the row needs to go back to done.
@@ -945,6 +992,7 @@ func (a *App) cancelUnpackLocked(taskID string) (settled []ExtractJob) {
 			j.Status = ExtractCancelled
 			j.EndedAt = time.Now()
 			settled = append(settled, j.ExtractJob)
+			a.noteStepLocked(j.ExtractJob)
 		}
 	}
 	return settled

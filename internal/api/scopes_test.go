@@ -313,6 +313,13 @@ func TestPickingTheFolderOfADownloadNeedsAdmin(t *testing.T) {
 	wantRefused(t, "a control token moving downloads to another folder", code, doc, apitoken.ScopeAdmin)
 	code, doc = callAPI(t, http.DefaultClient, srv.URL, http.MethodPost, "/api/instances/office/tasks/options", options, remote)
 	wantRefused(t, "a control token moving a peer's downloads to another folder", code, doc, apitoken.ScopeAdmin)
+	unpack := `{"ids":["x"],"extractDir":` + string(folder) + `}`
+	code, doc = callAPI(t, http.DefaultClient, srv.URL, http.MethodPost, "/api/tasks/options", unpack, remote)
+	wantRefused(t, "a control token unpacking into another folder", code, doc, apitoken.ScopeAdmin)
+	code, doc = callAPI(t, http.DefaultClient, srv.URL, http.MethodPost, "/api/tasks/options", strings.TrimSuffix(unpack, "}")+`,"extractDir":null}`, remote)
+	wantRefused(t, "a control token naming the unpack folder twice, the second time as null", code, doc, apitoken.ScopeAdmin)
+	code, doc = callAPI(t, http.DefaultClient, srv.URL, http.MethodPost, "/api/instances/office/tasks/options", unpack, remote)
+	wantRefused(t, "a control token unpacking a peer's downloads into another folder", code, doc, apitoken.ScopeAdmin)
 	if code, _ := callAPI(t, http.DefaultClient, srv.URL, http.MethodPost, "/api/tasks/options", `{"ids":["x"],"comment":"for later"}`, remote); code == http.StatusForbidden {
 		t.Error("a control token was refused a comment on a download")
 	}

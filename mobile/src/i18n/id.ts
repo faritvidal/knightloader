@@ -323,6 +323,8 @@ export const id: Dict = {
   'edit.folderHint':
     'Salah satu folder unduhan di bawah, atau folder di dalamnya. Folder lain hanya bisa diatur di antarmuka web.',
   'edit.folderRefused': 'Folder itu berada di luar folder unduhan. Pilih salah satunya, atau folder di dalamnya.',
+  'edit.extractFolder': 'Folder ekstrak',
+  'edit.extractFolderHint': 'Kosongkan untuk memakai folder dari pengaturan.',
   'edit.password': 'Kata sandi arsip',
   'edit.passwordHint': 'Dicoba sebelum daftar yang disimpan di Pengaturan, ketika arsip di batch ini terenkripsi.',
   'edit.linkPassword': 'Kata sandi tautan',

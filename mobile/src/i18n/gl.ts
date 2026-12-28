@@ -324,6 +324,8 @@ export const gl: Dict = {
     'Un dos cartafoles de descarga de embaixo, ou un cartafol dentro deles. Calquera outro cartafol só se pode pór na interface web.',
   'edit.folderRefused':
     'Ese cartafol está fóra dos cartafoles de descarga. Escolle un deles, ou un cartafol dentro deles.',
+  'edit.extractFolder': 'Cartafol de extracción',
+  'edit.extractFolderHint': 'Déixao baleiro para usar o cartafol dos axustes.',
   'edit.password': 'Contrasinal do arquivo',
   'edit.passwordHint': 'Próbase antes da lista gardada en Configuración, cando un arquivo deste lote está cifrado.',
   'edit.linkPassword': 'Contrasinal da ligazón',

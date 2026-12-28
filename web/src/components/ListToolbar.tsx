@@ -78,6 +78,7 @@ import {
   type MenuItem,
 } from './ContextMenu';
 import {
+  IconArchive,
   IconBolt,
   IconCheck,
   IconClearSelection,
@@ -443,7 +444,7 @@ function useRemovedToast(base: string): (r: BulkResult, hidden?: number) => void
 }
 
 /**
- * TaskOptionsDialog edits a selection's folder, archive password and
+ * TaskOptionsDialog edits a selection's folders, archive password and
  * connection count. Only changed fields are sent, so a selection whose values
  * disagree opens empty without wiping them on save; a chunk count of 0 would
  * mean "back to the rules".
@@ -457,7 +458,7 @@ export function TaskOptionsDialog({
   tasks: Task[];
   base: string;
   /** Which box the caller came for. */
-  focus?: 'dir' | 'password' | 'chunks';
+  focus?: 'dir' | 'extractDir' | 'password' | 'chunks';
   onClose: () => void;
 }) {
   const { t } = useT();
@@ -472,10 +473,12 @@ export function TaskOptionsDialog({
     return tasks.every((x) => pick(x) === first) ? first : 0;
   };
   const [dir, setDir] = useState(() => agreed((x) => x.dir ?? ''));
+  const [extractDir, setExtractDir] = useState(() => agreed((x) => x.extractDir ?? ''));
   const [password, setPassword] = useState(() => agreed((x) => x.password ?? ''));
   const [chunks, setChunks] = useState(() => agreedNum((x) => x.chunks ?? 0));
   const [initial] = useState(() => ({
     dir: agreed((x) => x.dir ?? ''),
+    extractDir: agreed((x) => x.extractDir ?? ''),
     password: agreed((x) => x.password ?? ''),
     chunks: agreedNum((x) => x.chunks ?? 0),
   }));
@@ -484,6 +487,7 @@ export function TaskOptionsDialog({
   async function apply() {
     const opts: TaskOptionsPatch = {};
     if (dir !== initial.dir) opts.dir = dir;
+    if (extractDir !== initial.extractDir) opts.extractDir = extractDir;
     if (password !== initial.password) opts.password = password;
     if (chunks !== initial.chunks) opts.chunks = chunks;
     if (Object.keys(opts).length === 0) {
@@ -526,8 +530,19 @@ export function TaskOptionsDialog({
           autoFocus={focus === 'dir'}
           value={dir}
           title={t('task.folder')}
+          label={t('task.folder')}
           local={base === '/api'}
           onValue={setDir}
+        />
+      </SettingRow>
+      <SettingRow control="long" label={t('settings.categories.extractTo')} hint={t('task.extractFolderHint')}>
+        <PathInput
+          autoFocus={focus === 'extractDir'}
+          value={extractDir}
+          title={t('settings.categories.extractTo')}
+          label={t('settings.categories.extractTo')}
+          local={base === '/api'}
+          onValue={setExtractDir}
         />
       </SettingRow>
       <SettingRow control="long" label={t('task.password')}>
@@ -1132,7 +1147,7 @@ function taskMenuGroups({
   removal: Removal;
   /** The priorities this server offers and where the stop mark currently sits. */
   queue: QueueVerbs;
-  onOptions: (focus: 'dir' | 'password' | 'chunks') => void;
+  onOptions: (focus: 'dir' | 'extractDir' | 'password' | 'chunks') => void;
   categories: Category[];
   settled?: boolean;
 }): MenuGroup[] {
@@ -1234,7 +1249,7 @@ function taskMenuGroups({
       onSelect: guard(() => setEnabled(scopeIds, false, base)),
     });
 
-  // Both open TaskOptionsDialog, focused on the named box.
+  // These open TaskOptionsDialog, focused on the named box.
   const options: MenuGroup = {
     id: 'options',
     items: [
@@ -1243,6 +1258,12 @@ function taskMenuGroups({
         label: t('menu.setFolder'),
         icon: <IconFolder width={14} height={14} />,
         onSelect: () => onOptions('dir'),
+      },
+      {
+        id: 'extractDir',
+        label: t('menu.setExtractFolder'),
+        icon: <IconArchive width={14} height={14} />,
+        onSelect: () => onOptions('extractDir'),
       },
       {
         id: 'password',
@@ -1260,7 +1281,7 @@ function taskMenuGroups({
   };
 
   const category = categoryMenuItem({ chosen: scope, base, t, fail, categories });
-  if (category) options.items.splice(1, 0, category);
+  if (category) options.items.splice(2, 0, category);
 
   // Not coloured as faults; the glyph, label and position say enough.
   const gone: MenuGroup = {
@@ -1381,7 +1402,7 @@ export function ListMenu({
   const start = useStartTasks();
   const categories = useCategories(base);
   const cleanup = useCleanup();
-  const [options, setOptions] = useState<{ tasks: Task[]; focus: 'dir' | 'password' | 'chunks' } | null>(null);
+  const [options, setOptions] = useState<{ tasks: Task[]; focus: 'dir' | 'extractDir' | 'password' | 'chunks' } | null>(null);
   // The rows being moved into a package right now. PackageMoveDialog is also
   // the window of the selection row's More menu, shared rather than rebuilt.
   const [movePkg, setMovePkg] = useState<Task[] | null>(null);

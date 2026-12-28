@@ -66,6 +66,8 @@ KnightLoader unpacks zip, rar, 7z, tar, gz, bz2, xz and zst by itself, and waits
 
 ![The Archives page with the folder to unpack to, the choice for existing files and the list of passwords.](assets/screenshots/where-files-land-archives.png)
 
+For single archives or a whole package, right-click them and choose **Set extraction folder**. The unpacked files then go straight into that folder, without a subfolder for each archive. What is already unpacked stays where it is. Empty the box to use the settings again.
+
 Put passwords you need often under **Archive passwords**, one per line. For a single batch, enter one under **Options** when you add the links. If an archive says **Needs a password**, right-click it and choose **Archive password**. Then choose **Archive > Unpack now**.
 
 ## Check files for damage {#checksums}

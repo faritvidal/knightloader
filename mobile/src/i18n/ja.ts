@@ -319,6 +319,8 @@ export const ja: Dict = {
   'edit.destination': '保存先フォルダー',
   'edit.folderHint': '下のダウンロードフォルダーのどれか、またはその中のフォルダーです。それ以外のフォルダーはウェブ画面でしか設定できません。',
   'edit.folderRefused': 'そのフォルダーはダウンロードフォルダーの外にあります。どれか一つ、またはその中のフォルダーを選んでください。',
+  'edit.extractFolder': '展開フォルダー',
+  'edit.extractFolderHint': '空欄なら設定で決めたフォルダーを使います。',
   'edit.password': 'アーカイブのパスワード',
   'edit.passwordHint': 'このバッチ内のアーカイブが暗号化されている場合、設定に保存されたリストより先に試されます。',
   'edit.linkPassword': 'リンクのパスワード',

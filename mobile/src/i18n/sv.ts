@@ -323,6 +323,8 @@ export const sv: Dict = {
   'edit.folderHint':
     'En av nedladdningsmapparna nedan, eller en mapp i en av dem. Alla andra mappar kan bara anges i webbgränssnittet.',
   'edit.folderRefused': 'Den mappen ligger utanför nedladdningsmapparna. Välj en av dem, eller en mapp i en av dem.',
+  'edit.extractFolder': 'Uppackningsmapp',
+  'edit.extractFolderHint': 'Lämna tomt för mappen från inställningarna.',
   'edit.password': 'Arkivlösenord',
   'edit.passwordHint': 'Provas före listan som sparats i Inställningar, när ett arkiv i den här omgången är krypterat.',
   'edit.linkPassword': 'Länklösenord',

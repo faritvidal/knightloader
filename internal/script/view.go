@@ -73,12 +73,14 @@ func ClassifyTaskUpdate(v TaskView) (Trigger, bool) {
 	return "", false
 }
 
-// QueueView is the read-only shape of the wait queue a script may see: the
-// counters app.QueueCounters carries.
+// QueueView is the read-only shape of the wait queue a script may see.
 type QueueView struct {
 	Files    int `json:"files"`
 	Disabled int `json:"disabled"`
 	Running  int `json:"running"`
+	// Unpacking is how many archives are being unpacked or next in line. One
+	// held back while a stream plays is not counted.
+	Unpacking int `json:"unpacking"`
 }
 
 // IsQueueIdle mirrors app_idle.go's queueIdleForAction: the queue is idle when
@@ -115,17 +117,30 @@ type PackageView struct {
 	Bytes int64 `json:"bytes"`
 }
 
-// ExtractView is what TriggerExtractDone carries: one finished unpacking,
-// shaped like app.ExtractJob without the fields that only matter while it
-// runs.
+// ExtractEvent is a step of an unpacking.
+type ExtractEvent string
+
+const (
+	ExtractQueued    ExtractEvent = "queued"
+	ExtractStarted   ExtractEvent = "started"
+	ExtractDone      ExtractEvent = "done"
+	ExtractFailed    ExtractEvent = "failed"
+	ExtractCancelled ExtractEvent = "cancelled"
+)
+
+// ExtractView is what TriggerExtractDone and TriggerExtractEvent carry: one
+// unpacking, shaped like app.ExtractJob without its progress.
 type ExtractView struct {
 	JobID   string `json:"jobId"`
 	TaskID  string `json:"taskId,omitempty"`
 	Name    string `json:"name"`
 	Dir     string `json:"dir"`
 	Package string `json:"package,omitempty"`
-	OK      bool   `json:"ok"`
-	Error   string `json:"error,omitempty"`
+	// Event is the step the unpacking has reached.
+	Event ExtractEvent `json:"event"`
+	// OK is false until the unpacking is done.
+	OK    bool   `json:"ok"`
+	Error string `json:"error,omitempty"`
 	// Password reports that the failure was a missing or wrong archive
 	// password, the one case fixed by typing something in and retrying.
 	Password bool  `json:"password,omitempty"`

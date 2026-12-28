@@ -323,6 +323,8 @@ export const lt: Dict = {
   'edit.folderHint':
     'Vienas iš toliau esančių atsisiuntimų aplankų arba aplankas jame. Bet kurį kitą aplanką galima nustatyti tik žiniatinklio sąsajoje.',
   'edit.folderRefused': 'Šis aplankas yra už atsisiuntimų aplankų ribų. Pasirink vieną iš jų arba aplanką jame.',
+  'edit.extractFolder': 'Išpakavimo aplankas',
+  'edit.extractFolderHint': 'Palik tuščią, kad būtų naudojamas aplankas iš nustatymų.',
   'edit.password': 'Archyvo slaptažodis',
   'edit.passwordHint': 'Bandomas prieš sąrašą, išsaugotą Nustatymuose, kai archyvas šioje partijoje yra užšifruotas.',
   'edit.linkPassword': 'Nuorodos slaptažodis',

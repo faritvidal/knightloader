@@ -324,6 +324,8 @@ export const ro: Dict = {
     'Unul dintre folderele de descărcare de mai jos sau un folder din interiorul lor. Orice alt folder se poate seta doar în interfața web.',
   'edit.folderRefused':
     'Acest folder este în afara folderelor de descărcare. Alege unul dintre ele sau un folder din interiorul lor.',
+  'edit.extractFolder': 'Dosar de dezarhivare',
+  'edit.extractFolderHint': 'Lasă gol pentru dosarul din setări.',
   'edit.password': 'Parola arhivei',
   'edit.passwordHint': 'Se încearcă înaintea listei salvate în Setări, când o arhivă din acest lot este criptată.',
   'edit.linkPassword': 'Parola linkului',

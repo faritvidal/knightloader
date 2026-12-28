@@ -77,6 +77,9 @@ type Host struct {
 	notifyLim *rate.Limiter
 
 	queue chan fireJob
+	// steps is the queue of TriggerExtractEvent. A single worker drains it, or
+	// the run for an archive's end could overtake the one for its start.
+	steps chan fireJob
 
 	// off is the module switch for scripting as a whole. While it is
 	// set no event starts a script; RunNow ignores it, as it ignores Enabled.
@@ -115,12 +118,14 @@ func NewHost(o Options) (*Host, error) {
 		bus:       bus,
 		notifyLim: rate.NewLimiter(rate.Limit(notifyPerSecond), notifyBurst),
 		queue:     make(chan fireJob, fireQueueDepth),
+		steps:     make(chan fireJob, fireQueueDepth),
 	}
 	h.ctx, h.cancel = context.WithCancel(context.Background())
 	h.rebuildIndex()
 	for i := 0; i < workerCount; i++ {
-		h.spawn(h.worker)
+		h.spawn(func() { h.worker(h.queue) })
 	}
+	h.spawn(func() { h.worker(h.steps) })
 	// Subscribed after the workers exist, so nothing queues before anything
 	// drains.
 	bus.Subscribe("scripts", h.fire)
@@ -238,9 +243,13 @@ func (h *Host) fire(f Firing) {
 	h.mu.RLock()
 	candidates := h.byTrigger[f.Trigger]
 	h.mu.RUnlock()
+	queue := h.queue
+	if f.Trigger == TriggerExtractEvent {
+		queue = h.steps
+	}
 	for _, c := range candidates {
 		select {
-		case h.queue <- fireJob{c: c, f: f}:
+		case queue <- fireJob{c: c, f: f}:
 		default:
 			log.Printf("script: trigger queue full, dropping this %s run of %q", f.Trigger, c.Name)
 		}
@@ -288,13 +297,13 @@ func mergeContexts(a, b context.Context) (context.Context, context.CancelFunc) {
 	}
 }
 
-// worker drains the fire queue one job at a time until Close cancels ctx.
-func (h *Host) worker() {
+// worker drains queue one job at a time until Close cancels ctx.
+func (h *Host) worker(queue <-chan fireJob) {
 	for {
 		select {
 		case <-h.ctx.Done():
 			return
-		case job := <-h.queue:
+		case job := <-queue:
 			if h.off.Load() {
 				continue
 			}

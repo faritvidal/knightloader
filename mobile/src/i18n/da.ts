@@ -323,6 +323,8 @@ export const da: Dict = {
   'edit.folderHint':
     'En af downloadmapperne herunder eller en mappe i en af dem. Alle andre mapper kan kun vælges i webgrænsefladen.',
   'edit.folderRefused': 'Den mappe ligger uden for downloadmapperne. Vælg en af dem eller en mappe i en af dem.',
+  'edit.extractFolder': 'Udpakningsmappe',
+  'edit.extractFolderHint': 'Lad stå tomt for mappen fra indstillingerne.',
   'edit.password': 'Arkivadgangskode',
   'edit.passwordHint': 'Prøves før listen gemt i Indstillinger, når et arkiv i denne batch er krypteret.',
   'edit.linkPassword': 'Linkadgangskode',

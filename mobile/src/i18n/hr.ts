@@ -323,6 +323,8 @@ export const hr: Dict = {
   'edit.folderHint':
     'Jedna od mapa za preuzimanja ispod ili mapa unutar nje. Svaku drugu mapu možeš postaviti samo u web sučelju.',
   'edit.folderRefused': 'Ta je mapa izvan mapa za preuzimanja. Odaberi jednu od njih ili mapu unutar nje.',
+  'edit.extractFolder': 'Mapa za raspakiranje',
+  'edit.extractFolderHint': 'Ostavi prazno za mapu iz postavki.',
   'edit.password': 'Lozinka arhive',
   'edit.passwordHint': 'Isprobava se prije popisa spremljenog u Postavkama, kada je arhiva u ovoj seriji šifrirana.',
   'edit.linkPassword': 'Lozinka poveznice',

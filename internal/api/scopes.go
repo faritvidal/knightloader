@@ -502,18 +502,20 @@ func callScope(pattern string, body []byte) apitoken.Scope {
 	return scopeFor(pattern)
 }
 
-// picksFolder reports whether body names a destination folder. It decodes the
+// picksFolder reports whether body names a folder to write to. It decodes the
 // way decodeJSON does, which reads the first value and ignores what follows,
-// so no body reads one way here and another in the handler. Dir is no pointer,
-// since a second "dir" of null would empty that and leaves a string alone.
+// so no body reads one way here and another in the handler. The fields are no
+// pointers, since a second "dir" of null would empty one and leaves a string
+// alone.
 func picksFolder(body []byte) bool {
 	var b struct {
-		Dir string `json:"dir"`
+		Dir        string `json:"dir"`
+		ExtractDir string `json:"extractDir"`
 	}
 	if err := json.NewDecoder(bytes.NewReader(body)).Decode(&b); err != nil {
 		return false
 	}
-	return strings.TrimSpace(b.Dir) != ""
+	return strings.TrimSpace(b.Dir) != "" || strings.TrimSpace(b.ExtractDir) != ""
 }
 
 // tokenKeyType marks a request that the guard let in on an API token. It is a

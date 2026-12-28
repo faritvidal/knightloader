@@ -1056,8 +1056,11 @@ func (t TriBool) MarshalJSON() ([]byte, error) { return json.Marshal(t.Value) }
 // TaskOptions are the per-task overrides the UI can set. A nil field means
 // "leave as it is", which keeps a partial edit from wiping the other values.
 type TaskOptions struct {
-	Dir      *string `json:"dir,omitempty"`
-	Password *string `json:"password,omitempty"`
+	Dir *string `json:"dir,omitempty"`
+	// ExtractDir is where the unpacked content goes; empty leaves it to the
+	// settings.
+	ExtractDir *string `json:"extractDir,omitempty"`
+	Password   *string `json:"password,omitempty"`
 	// DownloadPassword is the password a hoster's page asks for before handing
 	// over the file, separate from Password, the archive password extraction
 	// tries first.
@@ -1103,8 +1106,9 @@ type TaskOptions struct {
 }
 
 // SetTaskOptions applies per-task overrides. A folder change on a running task
-// only affects a later restart, but a rename and the unpacking switch act at
-// once on a finished download.
+// only affects a later restart, and one for the unpacked content leaves alone
+// what was already moved. A rename and the unpacking switch act at once on a
+// finished download.
 //
 // A nil field is left alone: the properties panel edits a selection and sends
 // only what changed.
@@ -1113,6 +1117,13 @@ func (a *App) SetTaskOptions(ids []string, o TaskOptions) error {
 	// leaves a selection half edited.
 	if o.Dir != nil && *o.Dir != "" {
 		if err := settings.Validate(a.DataDir, "the folder for this download", *o.Dir); err != nil {
+			return err
+		}
+	}
+	var extractDir string
+	if o.ExtractDir != nil {
+		extractDir = strings.TrimSpace(*o.ExtractDir)
+		if err := settings.Validate(a.DataDir, "the folder for the unpacked files", extractDir); err != nil {
 			return err
 		}
 	}
@@ -1217,12 +1228,17 @@ func (a *App) SetTaskOptions(ids []string, o TaskOptions) error {
 			// the row too.
 			renameErr = a.renameLocked(t, renameTo)
 		}
-		if o.AutoExtract.Set {
+		if o.AutoExtract.Set || o.ExtractDir != nil {
 			// Across the whole volume set: the first volume is the one opened, so
 			// an override on part02 alone would do nothing.
 			for _, part := range a.volumeSetLocked(t) {
-				// A copy per task, so the rows do not share one pointer.
-				part.AutoExtract = copyBool(o.AutoExtract.Value)
+				if o.AutoExtract.Set {
+					// A copy per task, so the rows do not share one pointer.
+					part.AutoExtract = copyBool(o.AutoExtract.Value)
+				}
+				if o.ExtractDir != nil {
+					part.ExtractDir = extractDir
+				}
 				touched[part.ID] = part
 			}
 		}
