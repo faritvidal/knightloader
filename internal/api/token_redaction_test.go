@@ -106,7 +106,7 @@ func TestANarrowTokenSeesNoCredentialsInLinksThatNameNoFile(t *testing.T) {
 	}
 }
 
-func TestANarrowTokenReadsAFailedFeedWithoutItsKey(t *testing.T) {
+func TestTheHealthReportNamesAFailedFeedWithoutItsKey(t *testing.T) {
 	t.Parallel()
 	srv, a := lockedServer(t)
 	read, admin := narrowAndAdmin(t, a)
@@ -118,14 +118,16 @@ func TestANarrowTokenReadsAFailedFeedWithoutItsKey(t *testing.T) {
 		t.Fatal(err)
 	}
 	deadline := time.Now().Add(5 * time.Second)
-	for !strings.Contains(getWithToken(t, srv.URL, "/api/health/detail", admin), "FEEDLEAK") {
+	for !strings.Contains(getWithToken(t, srv.URL, "/api/health/detail", admin), "apikey=redacted") {
 		if time.Now().After(deadline) {
 			t.Fatal("the report never named the failed feed, or this test proves nothing")
 		}
 		time.Sleep(20 * time.Millisecond)
 	}
-	if body := getWithToken(t, srv.URL, "/api/health/detail", read); strings.Contains(body, "FEEDLEAK") {
-		t.Errorf("the health report gave a read token the key of a feed: %s", body)
+	for _, token := range []string{read, admin} {
+		if body := getWithToken(t, srv.URL, "/api/health/detail", token); strings.Contains(body, "FEEDLEAK") {
+			t.Errorf("the health report holds the key of a feed: %s", body)
+		}
 	}
 }
 

@@ -20,7 +20,6 @@ import (
 
 	"github.com/junkerderprovinz/knightloader/internal/apitoken"
 	"github.com/junkerderprovinz/knightloader/internal/app"
-	"github.com/junkerderprovinz/knightloader/internal/core"
 	"github.com/junkerderprovinz/knightloader/internal/settings"
 )
 
@@ -32,14 +31,7 @@ func registerHealth(reg *Registry, a *app.App) {
 		"every part of this instance with its own state, the queue by why it is waiting and why it failed, "+
 			"room on the target folders, and how long this process has been up",
 		func(w http.ResponseWriter, r *http.Request) {
-			rep := a.HealthReport()
-			if !seesCredentials(r) {
-				// A feed that failed is quoted with its address.
-				for i, s := range rep.Subsystems {
-					rep.Subsystems[i].Detail = core.RedactText(s.Detail)
-				}
-			}
-			writeJSON(w, rep)
+			writeJSON(w, a.HealthReport())
 		})
 
 	reg.Add(http.MethodGet, metricsPath,
