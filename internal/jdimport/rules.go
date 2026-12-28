@@ -1,7 +1,9 @@
 package jdimport
 
 import (
+	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io/fs"
 	"regexp"
@@ -126,8 +128,8 @@ func (c *Config) readRules(fsys fs.FS, dir, name, settingsFile, switchKey string
 	if !ok {
 		return nil
 	}
-	var out []JDRule
-	if err := json.Unmarshal(jsonBytes(b), &out); err != nil {
+	out, err := decodeRules(jsonBytes(b))
+	if err != nil {
 		c.problem(name, err)
 		return nil
 	}
@@ -142,6 +144,36 @@ func (c *Config) readRules(fsys fs.FS, dir, name, settingsFile, switchKey string
 		}
 	}
 	return out
+}
+
+// maxRules is how many rules one list may hold.
+const maxRules = 10000
+
+// decodeRules reads the rules one by one, since a list of empty ones takes a
+// hundred times its size in memory.
+func decodeRules(b []byte) ([]JDRule, error) {
+	dec := json.NewDecoder(bytes.NewReader(b))
+	switch t, err := dec.Token(); {
+	case err != nil:
+		return nil, err
+	case t == nil:
+		return nil, nil
+	case t != json.Delim('['):
+		return nil, errors.New("it is not a list of rules")
+	}
+	var out []JDRule
+	for dec.More() {
+		if len(out) == maxRules {
+			return nil, fmt.Errorf("it holds more than %d rules", maxRules)
+		}
+		var r JDRule
+		if err := dec.Decode(&r); err != nil {
+			return nil, err
+		}
+		out = append(out, r)
+	}
+	_, err := dec.Token()
+	return out, err
 }
 
 // MapPackagizer maps JDownloader's Packagizer rules.
