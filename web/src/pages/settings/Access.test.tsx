@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { Access } from './Access';
 import { en } from '../../lib/locales/en';
+import { clearJump, pendingJump } from './jump';
 import { SettingsProvider, type SettingsDraft } from './context';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -28,6 +29,7 @@ const KEY = { sealed: false, readable: true, codes: 0, ownPassword: false, passw
 let me: object;
 let key: object;
 let services: object[];
+let group: object;
 let calls: { path: string; init?: RequestInit }[];
 /** What the server says to a request for new codes. */
 let codes: () => Response;
@@ -35,6 +37,7 @@ let codes: () => Response;
 function serve(access: object) {
   const answers: Record<string, () => object> = {
     '/api/system/access': () => access,
+    '/api/connect': () => group,
     '/api/key': () => key,
     '/api/masterpassword': () => ({ set: true, locked: false, lockAfterMinutes: 15 }),
     '/api/signin/v1/me': () => me,
@@ -59,6 +62,7 @@ beforeEach(() => {
   me = ME;
   key = KEY;
   services = [];
+  group = {};
   calls = [];
   codes = () => Response.json({ codes: ['one-code', 'two-code'] });
   host = document.createElement('div');
@@ -69,8 +73,11 @@ beforeEach(() => {
 afterEach(() => {
   act(() => root.unmount());
   host.remove();
+  clearJump();
   vi.unstubAllGlobals();
 });
+
+const Where = () => <output data-testid="where">{useLocation().pathname}</output>;
 
 describe('Access', () => {
   async function render(access: object, trustedProxies: string[] = []) {
@@ -88,6 +95,7 @@ describe('Access', () => {
           <SettingsProvider draft={draft} features={features}>
             <Access />
           </SettingsProvider>
+          <Where />
         </MemoryRouter>,
       ),
     );
@@ -147,8 +155,8 @@ describe('Access', () => {
     expect(host.querySelector('[data-connection="edit-password"]')).not.toBeNull();
   });
 
-  const typePassword = async (value: string) => {
-    const input = encryption().querySelector<HTMLInputElement>('input')!;
+  const typePassword = async (value: string, within: ParentNode = encryption()) => {
+    const input = within.querySelector<HTMLInputElement>('input')!;
     await act(async () => {
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, value);
       input.dispatchEvent(new Event('input', { bubbles: true }));
@@ -200,6 +208,70 @@ describe('Access', () => {
     await render({ behindProxy: false });
     expect(cards()).toEqual(['password', 'encryption']);
     expect(host.textContent).not.toContain('Lock now');
+  });
+
+  describe('with the password of the desktop app', () => {
+    const question = () => document.querySelector<HTMLElement>('[data-glim="SignInReauthWindow"]');
+
+    beforeEach(async () => {
+      key = { ...KEY, ownPassword: true, sealed: true, readable: false, password: true };
+      await render({ behindProxy: false });
+      await press('Create codes');
+    });
+
+    it('asks for the password before it makes new recovery codes', async () => {
+      expect(question()?.textContent).toContain(en['signin.reauth.codes']);
+      expect(sentForCodes()).toEqual([]);
+      await typePassword('correct horse', question()!);
+      await press(en['signin.reauth.confirm']);
+      expect(sentForCodes()).toEqual([{ password: 'correct horse' }]);
+      expect(question()).toBeNull();
+      expect(document.body.textContent).toContain('two-code');
+    });
+
+    it.each([
+      [403, 'wrongPassword', en['signin.errors.wrongPassword']],
+      [429, 'throttled', en['signin.reauth.throttled']],
+    ])('keeps the question open and says why a password did not do (%i)', async (status, code, sentence) => {
+      codes = () => Response.json({ error: 'refused', code }, { status });
+      await typePassword('wrong', question()!);
+      await press(en['signin.reauth.confirm']);
+      expect(question()?.textContent).toContain(sentence);
+      expect(document.body.textContent).not.toContain('two-code');
+    });
+
+    it('makes no codes once the question was closed', async () => {
+      await act(async () => question()!.querySelector<HTMLElement>(`[aria-label="${en['common.close']}"]`)!.click());
+      expect(question()).toBeNull();
+      expect(sentForCodes()).toEqual([]);
+      expect(document.body.textContent).not.toContain('two-code');
+    });
+  });
+
+  describe('after the first password', () => {
+    const notice = () => [...host.querySelectorAll('.glim-notice')].find((n) => n.textContent?.includes(en['signin.openWords.notice']));
+
+    it.each(['group', 'fortress'])('leads from the open words to new ones (%s)', async (openWords) => {
+      group = { openWords };
+      await render({ behindProxy: false });
+      expect(notice()).toBeDefined();
+      await press(en['signin.openWords.action']);
+      expect(host.querySelector('[data-testid="where"]')?.textContent).toBe('/settings/pairing');
+      expect(pendingJump()?.title).toBe(openWords === 'fortress' ? 'pairing.movedTitle' : 'pairing.phraseTitle');
+    });
+
+    it('puts the note about the open words away', async () => {
+      group = { openWords: 'group' };
+      await render({ behindProxy: false });
+      await act(async () => notice()!.querySelector<HTMLElement>('.glim-notice-dismiss')!.click());
+      expect(calls.some((c) => c.path === '/api/connect/open-words' && c.init?.method === 'DELETE')).toBe(true);
+      expect(notice()).toBeUndefined();
+    });
+
+    it('says nothing while no words were open', async () => {
+      await render({ behindProxy: false });
+      expect(notice()).toBeUndefined();
+    });
   });
 
   it('locks the desktop window by its password', async () => {

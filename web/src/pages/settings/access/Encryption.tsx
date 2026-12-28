@@ -1,11 +1,13 @@
-import { useEffect, useState } from 'react';
-import { componentText, type ToastSeverity } from '@glimstone/core';
+import { useEffect, useMemo, useState } from 'react';
+import { SignInReauthWindow } from '@glimstone/react';
+import { componentText, type SignInResult, type ToastSeverity } from '@glimstone/core';
 import { AppPasswordCard } from '@glimstone/react/AppPasswordCard';
 import { EncryptionCard } from '@glimstone/react/EncryptionCard';
 import { ApiError } from '../../../lib/api';
 import { fetchAppKey, newRecoveryCodes, setAppPassword, type AppKey } from '../../../lib/appKey';
 import { useT } from '../../../lib/i18n';
-import { signIn } from '../../../lib/signin/kit';
+import { passwordQuestion, signIn } from '../../../lib/signin/kit';
+import { words } from '../../../lib/signin/words';
 
 type Notify = (message: string, severity: ToastSeverity) => void;
 
@@ -36,13 +38,27 @@ interface KeyCard {
   hueIndex: number;
 }
 
+/** codesFor makes new codes with the password of the desktop app, in the shape the password question reads. */
+async function codesFor(password: string): Promise<SignInResult<string[]>> {
+  try {
+    return { ok: true, value: await newRecoveryCodes(password) };
+  } catch (e) {
+    const code = e instanceof ApiError ? e.code : undefined;
+    return { ok: false, error: code === 'wrongPassword' || code === 'throttled' ? code : 'offline' };
+  }
+}
+
 /** Encryption says whether what KnightLoader keeps is encrypted, and makes the recovery codes. */
 export function Encryption({ appKey, onKey, notify, hueIndex, signedOff = false }: KeyCard & { signedOff?: boolean }) {
   const { t, lang } = useT();
+  // The desktop app has no sign-in that could be fresh, so it always asks.
+  const [question] = useState(() => passwordQuestion(codesFor));
+  const asking = useMemo(() => ({ ...signIn, reauth: question.reauth }), [question]);
 
   async function newCodes(password?: string) {
     try {
-      const codes = await newRecoveryCodes(password);
+      const codes = appKey.ownPassword ? await question.ask() : await newRecoveryCodes(password);
+      if (codes === null) return null;
       onKey({ ...appKey, codes: codes.length });
       return codes;
     } catch (e) {
@@ -56,16 +72,19 @@ export function Encryption({ appKey, onKey, notify, hueIndex, signedOff = false 
   }
 
   return (
-    <EncryptionCard
-      encryption={appKey}
-      passwordSet={appKey.password}
-      signedOff={signedOff}
-      onNewCodes={newCodes}
-      notify={notify}
-      text={componentText(lang).encryptionCard}
-      app="KnightLoader"
-      hueIndex={hueIndex}
-    />
+    <>
+      <EncryptionCard
+        encryption={appKey}
+        passwordSet={appKey.password}
+        signedOff={signedOff}
+        onNewCodes={newCodes}
+        notify={notify}
+        text={componentText(lang).encryptionCard}
+        app="KnightLoader"
+        hueIndex={hueIndex}
+      />
+      <SignInReauthWindow api={asking} text={words(t, lang).reauth(t('signin.reauth.codes'))} />
+    </>
   );
 }
 

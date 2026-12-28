@@ -14,9 +14,13 @@ import {
   type SignInTileText,
 } from '@glimstone/core';
 import type { TranslationKey } from '../i18n';
+import { pairingPath } from './path';
 import { PRESET_LABEL, SCOPE_LABEL } from '../../pages/settings/access/tokenScopes';
 
 export type Translate = (key: TranslationKey, vars?: Record<string, string | number>) => string;
+
+/** Whose twelve words this instance pairs with: a fortress it joined, or its own group. */
+export type PairingWords = 'fortress' | 'group';
 
 /** The scopes a new token takes, narrowest first, each standing for a preset of KnightLoader's rights. */
 export const TOKEN_LEVELS = ['status', 'read', 'add', 'admin'] as const;
@@ -84,8 +88,11 @@ export function words(t: Translate, lang: string) {
     };
   }
 
-  /** What the page after a reset says: the sessions that ended and whatever else the reset took away. */
-  function resetNote(removed: SignInRemoved): string {
+  /**
+   * What the page after a reset says: the sessions that ended, whatever else
+   * the reset took away, and whose twelve words are new, if anybody's.
+   */
+  function resetNote(removed: SignInRemoved, newWords: PairingWords | null): string {
     const gone = [
       ...(removed.twoFactor ? [tile('password.goes.twoFactor')] : []),
       ...(removed.passkeys ? [fillCount(counted('password.goes.passkeys'), removed.passkeys)] : []),
@@ -94,14 +101,16 @@ export function words(t: Translate, lang: string) {
     return [
       s('resetDone'),
       ...(gone.length ? [t(key('resetGone'), { gone: listOf(lang, gone) })] : []),
+      ...(newWords ? [t(key(newWords === 'fortress' ? 'resetFortress' : 'resetWords'), { path: pairingPath(t) })] : []),
       ...(removed.services ? [s('resetServices')] : []),
     ].join(' ');
   }
 
-  function reauth(): SignInReauthText {
+  /** why says what the password is for. */
+  function reauth(why = s('reauth.text')): SignInReauthText {
     return {
       title: s('reauth.title'),
-      text: s('reauth.text'),
+      text: why,
       password: s('password'),
       confirm: s('reauth.confirm'),
       cancel: t('common.cancel'),

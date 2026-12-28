@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { refusal } from '../lib/api';
 import { I18nProvider } from '../lib/i18n';
 import { de } from '../lib/locales/de';
+import { en } from '../lib/locales/en';
 import { reauthClient } from '../lib/signin/kit';
 import { readUIState } from '../lib/uistate';
 import { AuthGate, gateOpens } from './AuthGate';
@@ -180,6 +181,32 @@ describe('AuthGate', () => {
     });
     await act(async () => {});
     expect(host.querySelector('[data-testid="app"]')).not.toBeNull();
+  });
+
+  it.each([
+    ['the fortress', { active: true }, { phrase: true }, en['signin.resetFortress'].replace('{path}', 'Settings > Pairing')],
+    ['its own group', { active: true }, { phrase: false }, en['signin.resetWords'].replace('{path}', 'Settings > Pairing')],
+    ['nobody', { active: false }, { phrase: false }, ''],
+  ])('says after a reset that the twelve words are new while paired with %s', async (_, group, fortress, sentence) => {
+    vi.mocked(fetch).mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.endsWith('/api/connect')) return Response.json(group);
+      if (url.endsWith('/api/fortress')) return Response.json(fortress);
+      if (url.endsWith('/reset')) return Response.json({ visitor: { role: 'admin' }, removed: { sessions: 1, twoFactor: false, passkeys: 0, tokens: 0, services: 0 } });
+      return Response.json(offer(false, false));
+    });
+    await render();
+    await act(async () => host.querySelector<HTMLElement>('.glim-signin-forgot')!.click());
+    for (const [name, value] of [['reset-code', 'AAAA-BBBB-CCCC'], ['new', 'correct horse battery'], ['confirm', 'correct horse battery']]) {
+      const field = host.querySelector<HTMLInputElement>(`#kl-signin-${name}`)!;
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(field, value);
+        field.dispatchEvent(new Event('input', { bubbles: true }));
+      });
+    }
+    await act(async () => host.querySelector('form')!.requestSubmit());
+    await act(async () => {});
+    expect(host.querySelector('[role="status"] p')?.textContent).toBe([en['signin.resetDone'], sentence].filter(Boolean).join(' '));
   });
 
   it('reads the stored interface state that was refused before the sign-in', async () => {

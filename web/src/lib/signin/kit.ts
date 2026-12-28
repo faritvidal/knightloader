@@ -1,9 +1,59 @@
 // The kit's sign-in as KnightLoader talks to it: one client for the sign-in
 // page, the Security tile and the password question.
-import { createSignInApi, type SignInReauth, type SignInReauthState } from '@glimstone/core';
+import { createSignInApi, type SignInReauth, type SignInReauthState, type SignInResult } from '@glimstone/core';
 import { basePath } from '../basePath';
 
 export const signIn = createSignInApi({ root: basePath() + '/' });
+
+/**
+ * passwordQuestion is one question for the password, for SignInReauthWindow to
+ * draw. answer tries the password. A refusal stays in the window, and ask
+ * answers null once the window was closed.
+ */
+export function passwordQuestion<T>(answer: (password: string) => Promise<SignInResult<T>>) {
+  let state: SignInReauthState = { asking: false, password: '', busy: false, error: null, refused: 0 };
+  const listeners = new Set<() => void>();
+  let waiting: ((value: T | null) => void) | null = null;
+  const update = (change: Partial<SignInReauthState>) => {
+    state = { ...state, ...change };
+    listeners.forEach((fn) => fn());
+  };
+  const settle = (value: T | null) => {
+    const resume = waiting;
+    waiting = null;
+    update({ asking: false, password: '', busy: false, error: null });
+    resume?.(value);
+  };
+
+  const reauth: SignInReauth = {
+    state: () => state,
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    set: (password) => update({ password, error: null }),
+    async submit() {
+      if (!state.asking || state.busy || state.password === '') return;
+      update({ busy: true, error: null });
+      const r = await answer(state.password);
+      if (r.ok) settle(r.value);
+      else update({ busy: false, error: r.error, refused: state.refused + 1 });
+    },
+    cancel: () => settle(null),
+  };
+
+  let pending: Promise<T | null> | null = null;
+  const ask = (): Promise<T | null> => {
+    // Without a window to answer in, the refusal goes back to the caller.
+    if (listeners.size === 0) return Promise.resolve(null);
+    pending ??= new Promise<T | null>((resolve) => {
+      waiting = resolve;
+      update({ asking: true, password: '', error: null });
+    }).finally(() => (pending = null));
+    return pending;
+  };
+  return { reauth, ask };
+}
 
 /**
  * The kit's client asks for the password only before its own changes.
@@ -12,54 +62,19 @@ export const signIn = createSignInApi({ root: basePath() + '/' });
  * whichever is waiting.
  */
 function shareQuestion(kit: SignInReauth) {
-  let own: SignInReauthState = { asking: false, password: '', busy: false, error: null, refused: 0 };
-  const listeners = new Set<() => void>();
-  let waiting: ((confirmed: boolean) => void) | null = null;
-  const update = (change: Partial<SignInReauthState>) => {
-    own = { ...own, ...change };
-    listeners.forEach((fn) => fn());
-  };
-  const settle = (confirmed: boolean) => {
-    const resume = waiting;
-    waiting = null;
-    update({ asking: false, password: '', busy: false, error: null });
-    resume?.(confirmed);
-  };
-  const kitAsks = () => kit.state().asking;
-
+  const own = passwordQuestion((password) => signIn.confirm(password));
+  const asked = () => (kit.state().asking ? kit : own.reauth);
   const reauth: SignInReauth = {
-    state: () => (kitAsks() ? kit.state() : own),
+    state: () => asked().state(),
     subscribe(listener) {
-      listeners.add(listener);
-      const stop = kit.subscribe(listener);
-      return () => {
-        listeners.delete(listener);
-        stop();
-      };
+      const stops = [own.reauth.subscribe(listener), kit.subscribe(listener)];
+      return () => stops.forEach((stop) => stop());
     },
-    set: (password) => (kitAsks() ? kit.set(password) : update({ password, error: null })),
-    async submit() {
-      if (kitAsks()) return kit.submit();
-      if (!own.asking || own.busy || own.password === '') return;
-      update({ busy: true, error: null });
-      const r = await signIn.confirm(own.password);
-      if (r.ok) settle(true);
-      else update({ busy: false, error: r.error, refused: own.refused + 1 });
-    },
-    cancel: () => (kitAsks() ? kit.cancel() : settle(false)),
+    set: (password) => asked().set(password),
+    submit: () => asked().submit(),
+    cancel: () => asked().cancel(),
   };
-
-  let pending: Promise<boolean> | null = null;
-  const ask = (): Promise<boolean> => {
-    // Without a window to answer in, the refusal goes back to the caller.
-    if (listeners.size === 0) return Promise.resolve(false);
-    pending ??= new Promise<boolean>((resolve) => {
-      waiting = resolve;
-      update({ asking: true, password: '', error: null });
-    }).finally(() => (pending = null));
-    return pending;
-  };
-  return { reauth, ask };
+  return { reauth, ask: async () => (await own.ask()) !== null };
 }
 
 const question = shareQuestion(signIn.reauth);

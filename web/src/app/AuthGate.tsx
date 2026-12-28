@@ -8,7 +8,7 @@ import {
   type SignInRemoved,
 } from '@glimstone/core';
 import { IDENTITY_PROVIDERS } from '@glimstone/core/identityProviders';
-import { ApiError, fetchHosts, onUnauthorized, onUnknownHost } from '../lib/api';
+import { ApiError, fetchConnect, fetchFortress, fetchHosts, onUnauthorized, onUnknownHost } from '../lib/api';
 import { reloadUIState } from '../lib/uistate';
 import { Button } from '../components/ui';
 import { useT } from '../lib/i18n';
@@ -16,7 +16,7 @@ import { IconForward } from '../lib/icons';
 import { passwordSettled, reauthClient, signIn } from '../lib/signin/kit';
 import { takeSignInNote } from '../lib/signin/note';
 import { addressPath } from '../lib/signin/path';
-import { words } from '../lib/signin/words';
+import { words, type PairingWords } from '../lib/signin/words';
 import { StartUnlock, waitsForKey } from './StartUnlock';
 import { UnknownHost } from './UnknownHost';
 import logoUrl from '../assets/logo.svg';
@@ -123,8 +123,9 @@ function SignIn({ offer, lapsed, onSignedIn }: { offer: SignInOffer; lapsed: boo
   const [code] = useState(takeSignInCode);
   const [signedOut] = useState(takeSignInNote);
   const note = signedOut ? t('signin.bye') : lapsed ? t('signin.again') : undefined;
-  // What a reset took away, held until the reader has seen it.
-  const [removed, setRemoved] = useState<SignInRemoved | null>(null);
+  // What a reset took away and whose words it changed, held until the reader
+  // has seen it.
+  const [reset, setReset] = useState<{ removed: SignInRemoved; newWords: PairingWords | null } | null>(null);
 
   const all = { ...w.errors(), ...w.arrived(addressPath(t)) } as Record<string, string | undefined>;
   const refused = code ? (all[code] ?? t('signin.failed')) : undefined;
@@ -139,7 +140,7 @@ function SignIn({ offer, lapsed, onSignedIn }: { offer: SignInOffer; lapsed: boo
   const handlers = signInCardHandlers(signIn, {
     words: { errors: w.errors(), failed: t('signin.failed') },
     onSignedIn,
-    onReset: setRemoved,
+    onReset: (removed) => void pairingWords().then((newWords) => setReset({ removed, newWords })),
   });
 
   return (
@@ -155,13 +156,24 @@ function SignIn({ offer, lapsed, onSignedIn }: { offer: SignInOffer; lapsed: boo
       onService={first ? () => location.assign(signIn.serviceAddress(first.id, location.pathname)) : undefined}
       idPrefix="kl-signin"
       autoFocus
-      step={removed ? <ResetDone text={w.resetNote(removed)} onContinue={onSignedIn} /> : undefined}
+      step={reset ? <ResetDone text={w.resetNote(reset.removed, reset.newWords)} onContinue={onSignedIn} /> : undefined}
       onSignIn={handlers.onSignIn}
       onPasskeyOffer={offer.passkeys ? handlers.onPasskeyOffer : undefined}
       onAskCode={handlers.onAskCode}
       onSetPassword={handlers.onSetPassword}
     />
   );
+}
+
+/** pairingWords is whose words this instance pairs with, which a reset changes. Null without any, or where it cannot be read. */
+async function pairingWords(): Promise<PairingWords | null> {
+  try {
+    const [group, fortress] = await Promise.all([fetchConnect(), fetchFortress()]);
+    if (fortress.phrase) return 'fortress';
+    return group.active ? 'group' : null;
+  } catch {
+    return null;
+  }
 }
 
 /** ResetDone says what the reset took away before the app opens. */
