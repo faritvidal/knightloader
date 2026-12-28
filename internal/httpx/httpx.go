@@ -232,13 +232,36 @@ func checkRedirect(max int) func(*http.Request, []*http.Request) error {
 		// a header deleted at hop one would be copied in again at hop two, and a
 		// chain A to B to A would arrive back at A stripped of the credential it
 		// is entitled to.
-		if !sameOrigin(via[0].URL, req.URL) {
+		if !SameOrigin(via[0].URL, req.URL) {
 			for _, h := range credentialHeaders {
 				req.Header.Del(h)
 			}
 		}
+		if !SameOrigin(via[0].URL, req.URL) || !SameOrigin(via[len(via)-1].URL, req.URL) {
+			trimReferer(req.Header)
+		}
 		return nil
 	}
+}
+
+// CheckRedirect is the redirect rule of New's clients, for a client built
+// elsewhere.
+var CheckRedirect = checkRedirect(DefaultMaxRedirects)
+
+// trimReferer cuts the Referer to its origin, as a browser does for another
+// site. net/http sets it to the whole address it was redirected from, which
+// for some APIs has the key in its query.
+func trimReferer(h http.Header) {
+	ref := h.Get("Referer")
+	if ref == "" {
+		return
+	}
+	u, err := url.Parse(ref)
+	if err != nil || u.Host == "" {
+		h.Del("Referer")
+		return
+	}
+	h.Set("Referer", u.Scheme+"://"+u.Host+"/")
 }
 
 // credentialHeaders authenticate us to the host they were set for and mean
@@ -249,11 +272,11 @@ func checkRedirect(max int) func(*http.Request, []*http.Request) error {
 // unrelated applications.
 var credentialHeaders = []string{"Authorization", "Proxy-Authorization", "Cookie", "Cookie2"}
 
-// sameOrigin compares scheme, host and port, which is the scope a credential
+// SameOrigin compares scheme, host and port, which is the scope a credential
 // was handed out for. A downgrade from https to http on the same host counts
 // as a different origin: forwarding a bearer token onto a plaintext hop gives
 // it to everyone on the path.
-func sameOrigin(a, b *url.URL) bool {
+func SameOrigin(a, b *url.URL) bool {
 	if a == nil || b == nil {
 		return false
 	}
