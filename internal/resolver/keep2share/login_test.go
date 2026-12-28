@@ -6,7 +6,6 @@ import (
 	"errors"
 	"io"
 	"net/http"
-	"net/http/httptest"
 	"slices"
 	"strings"
 	"testing"
@@ -148,17 +147,23 @@ func TestACaptchaAtSignInWithoutASolverRefusesTheLogin(t *testing.T) {
 	}
 }
 
+type roundTrip func(*http.Request) (*http.Response, error)
+
+func (f roundTrip) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
 func TestTheCaptchasPageIsReadOnTheAPIsHost(t *testing.T) {
-	for _, page := range []string{"@other.example/captcha", "captcha"} {
-		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			if r.Method != http.MethodPost {
-				t.Errorf("%s: %s was fetched", page, r.URL)
+	for page, read := range map[string]bool{"/captcha": true, "@other.example/captcha": false} {
+		fetched := false
+		hc := &http.Client{Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
+			if r.URL.Host != "api.example" {
+				t.Errorf("%s: asked %s", page, r.URL)
 			}
-			_, _ = io.WriteString(w, `{"status":"success","code":200,"challenge":"c","captcha_url":"`+page+`"}`)
-		}))
-		if _, at, _, err := NewClient(srv.URL, srv.Client()).recaptcha(t.Context()); err == nil || at != "" {
-			t.Errorf("%s: the captcha was read at %q (%v)", page, at, err)
+			fetched = fetched || r.Method == http.MethodGet
+			body := `{"status":"success","code":200,"challenge":"c","captcha_url":"` + page + `"}`
+			return &http.Response{StatusCode: http.StatusOK, Header: http.Header{}, Body: io.NopCloser(strings.NewReader(body)), Request: r}, nil
+		})}
+		if _, _, _, err := NewClient("https://api.example", hc).recaptcha(t.Context()); err == nil || fetched != read {
+			t.Errorf("%s: the page was read = %v (%v), want %v", page, fetched, err, read)
 		}
-		srv.Close()
 	}
 }
