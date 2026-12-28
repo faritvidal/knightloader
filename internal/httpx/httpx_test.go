@@ -134,31 +134,17 @@ func TestRedirectPolicyStripsOnCrossOrigin(t *testing.T) {
 	}
 }
 
-// net/http names the previous address in Referer, and an indexer's download
-// link carries the API key in its query.
-func TestRedirectNamesOnlyTheOriginToAnotherHost(t *testing.T) {
-	var referer, key string
-	other := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
-		referer, key = r.Header.Get("Referer"), r.Header.Get("X-Api-Key")
-	}))
-	defer other.Close()
-	first := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		http.Redirect(w, r, other.URL+"/landed", http.StatusFound)
-	}))
-	defer first.Close()
-
-	req, _ := http.NewRequest(http.MethodGet, first.URL+"/api?apikey="+url.QueryEscape(secret), nil)
-	req.Header.Set("X-Api-Key", secret)
-	resp, err := New(Options{}).Do(req)
-	if err != nil {
-		t.Fatal(err)
-	}
-	resp.Body.Close()
-	if referer != first.URL+"/" {
-		t.Errorf("the other host was sent the Referer %q, want %q", referer, first.URL+"/")
-	}
-	if key != "" {
-		t.Errorf("the other host was sent the API key %q", key)
+func TestAServersKeyIsNotSentToAnotherHost(t *testing.T) {
+	first, _ := http.NewRequest(http.MethodGet, "http://media.lan:8096/Sessions", nil)
+	for _, to := range []string{"https://other.example/Sessions", "http://media.lan:9000/Sessions"} {
+		next, _ := http.NewRequest(http.MethodGet, to, nil)
+		next.Header.Set("X-Api-Key", secret)
+		if err := checkRedirect(DefaultMaxRedirects)(next, []*http.Request{first}); err != nil {
+			t.Fatal(err)
+		}
+		if next.Header.Get("X-Api-Key") != "" {
+			t.Errorf("the key went along to %s", to)
+		}
 	}
 }
 

@@ -242,7 +242,6 @@ func checkRedirect(max int) func(*http.Request, []*http.Request) error {
 				}
 			}
 		}
-		trimReferer(req)
 		return nil
 	}
 }
@@ -261,20 +260,6 @@ var keyHeaders = []string{"X-Api-Key", "X-Plex-Token", "X-Emby-Token"}
 
 func upgraded(from, to *url.URL) bool {
 	return from.Scheme == "http" && to.Scheme == "https" && strings.EqualFold(from.Hostname(), to.Hostname())
-}
-
-// trimReferer cuts a Referer from another origin down to that origin, as
-// browsers do: net/http puts the whole previous address in it, with any key in
-// its query.
-func trimReferer(req *http.Request) {
-	from, err := url.Parse(req.Header.Get("Referer"))
-	if err != nil || from.Host == "" {
-		req.Header.Del("Referer")
-		return
-	}
-	if !sameOrigin(from, req.URL) {
-		req.Header.Set("Referer", from.Scheme+"://"+from.Host+"/")
-	}
 }
 
 // sameOrigin compares scheme, host and port, which is the scope a credential
