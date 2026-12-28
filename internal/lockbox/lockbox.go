@@ -159,15 +159,16 @@ const (
 // clearLeftovers removes what a crash left of a file being written, which may
 // hold the key in the clear.
 func (b *Box) clearLeftovers() error {
-	for _, pattern := range []string{".key-*", FileName + newSuffix} {
-		left, err := filepath.Glob(filepath.Join(b.dir, pattern))
-		if err != nil {
-			return err
+	entries, err := os.ReadDir(b.dir)
+	if err != nil {
+		return err
+	}
+	for _, e := range entries {
+		if !strings.HasPrefix(e.Name(), ".key-") && e.Name() != FileName+newSuffix {
+			continue
 		}
-		for _, path := range left {
-			if err := os.RemoveAll(path); err != nil {
-				return fmt.Errorf("remove what an interrupted start left: %w", err)
-			}
+		if err := os.RemoveAll(filepath.Join(b.dir, e.Name())); err != nil {
+			return fmt.Errorf("remove what an interrupted start left: %w", err)
 		}
 	}
 	return nil

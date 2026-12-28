@@ -331,7 +331,10 @@ func TestTwoStartsAtOnceShareOneKey(t *testing.T) {
 }
 
 func TestWhatAnInterruptedWriteLeftIsRemoved(t *testing.T) {
-	dir := t.TempDir()
+	dir := filepath.Join(t.TempDir(), "apps [1]")
+	if err := os.Mkdir(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
 	open(t, dir, on("board"))
 	left := filepath.Join(dir, ".key-123")
 	write(t, left, `{"version":1,"key":"readable"}`)
