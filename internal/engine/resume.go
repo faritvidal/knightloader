@@ -472,7 +472,7 @@ func (e *Engine) takeUp(j Job, s *start) bool {
 			return true
 		case !errors.As(err, &other):
 			if e.proceed(s, j) {
-				e.emit(j.TaskID, core.Update{Status: core.StatusError, Err: e.failure(j, err.Error()), File: file})
+				e.emit(j.TaskID, core.Update{Status: core.StatusError, Err: e.failure(j, err), File: file})
 			}
 			return true
 		}
@@ -518,11 +518,7 @@ func (e *Engine) keepFailed(taskID string, t *download.Task) {
 
 // carryOn points the library task gid at j's link and lets it go on.
 func (e *Engine) carryOn(j Job, gid string, t *download.Task, file string) {
-	proxy := requestProxy(j.Route)
-	if proxy == nil {
-		proxy = &base.RequestProxy{Mode: base.RequestProxyModeFollow}
-	}
-	req := &base.Request{URL: j.URL, Extra: &fhttp.ReqExtra{Method: http.MethodGet, Header: j.Headers}, Proxy: proxy}
+	req := &base.Request{URL: j.URL, Extra: &fhttp.ReqExtra{Method: http.MethodGet, Header: j.Headers}, Proxy: e.proxyFor(e.ctx, j.Route, j.URL)}
 	var loaded int64
 	if t.Progress != nil {
 		loaded = t.Progress.Downloaded
@@ -581,7 +577,7 @@ func (e *Engine) servesRest(j *Job, t *download.Task) error {
 	case err == nil:
 		*j = ours
 	case httpx.HungUp(err):
-		err = hungUp(err)
+		err = errHungUp
 	}
 	return err
 }

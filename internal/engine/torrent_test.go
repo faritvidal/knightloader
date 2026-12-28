@@ -2,10 +2,12 @@ package engine
 
 import (
 	"context"
+	"crypto/sha1"
 	"errors"
 	"io"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"sync"
@@ -730,4 +732,104 @@ func TestATorrentLaunchedDuringAReadingIsNotTakenForGone(t *testing.T) {
 			t.Errorf("the torrent launched during the reading failed: %s", u.Err)
 		}
 	}
+}
+
+func TestThePieceCheckDoesNotHoldAPieceInMemory(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "f"), []byte("bytes"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	sum := sha1.Sum([]byte("bytes"))
+	raw := []byte("d4:infod6:lengthi5e4:name1:f12:piece lengthi1073741824e6:pieces20:" + string(sum[:]) + "ee")
+	var before, after runtime.MemStats
+	runtime.ReadMemStats(&before)
+	if err := CheckPieces(t.Context(), dir, torrent.EncodeBytes(raw)); err != nil {
+		t.Fatal(err)
+	}
+	runtime.ReadMemStats(&after)
+	if got := after.TotalAlloc - before.TotalAlloc; got > 64<<20 {
+		t.Errorf("checking 5 bytes took %d MB", got>>20)
+	}
+}
+
+func TestATorrentIsKeptOffWhatTheDiskHoldsUnderAnotherSpelling(t *testing.T) {
+	dir := t.TempDir()
+	theirs := filepath.Join(dir, "one spelling")
+	if err := os.WriteFile(theirs, []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	e := &Engine{}
+	r := torrentRoot{dir: dir, before: namesIn(dir)}
+	if err := os.Link(theirs, filepath.Join(dir, "another")); err != nil {
+		t.Skipf("no hard links here: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "own"), nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if !e.landsOnAnotherLocked("t", r, "another") {
+		t.Error("the torrent may write into a file that was there before it")
+	}
+	if e.landsOnAnotherLocked("t", r, "own") {
+		t.Error("a file the client has just made for the torrent counts as another's")
+	}
+}
+
+func TestATorrentIsKeptOffADownloadBegunWhileItHadNoName(t *testing.T) {
+	dir := t.TempDir()
+	e := &Engine{
+		toGopeed: map[string]string{"a": "g1", "b": "g2"},
+		files:    map[string]string{"g1": filepath.Join(dir, "Film.mkv"), "g2": filepath.Join(dir, "work", "Show.mkv")},
+		jobs:     map[string]Job{"b": {Dir: filepath.Join(dir, "Pack"), WorkDir: filepath.Join(dir, "work")}},
+	}
+	r := torrentRoot{dir: dir, before: map[string]string{}}
+	for rel, want := range map[string]bool{"film.mkv": true, "Pack": true, "Film": false, "Other/Film.mkv": false} {
+		if got := e.landsOnAnotherLocked("t", r, rel); got != want {
+			t.Errorf("%s: %v, want %v", rel, got, want)
+		}
+	}
+}
+
+// slowTaker is a torrent client whose Configure waits for its turn or fails.
+type slowTaker struct {
+	*torrentstest.Client
+	turn  chan struct{}
+	fails atomic.Int32
+}
+
+func (c *slowTaker) Configure(ctx context.Context, p torrents.Prefs) error {
+	select {
+	case <-c.turn:
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+	if c.fails.Add(-1) >= 0 {
+		return errors.New("busy")
+	}
+	return c.Client.Configure(ctx, p)
+}
+
+func TestTheLastTorrentSettingsAreTheOnesTheClientKeeps(t *testing.T) {
+	defer func(d time.Duration) { prefsRetry = d }(prefsRetry)
+	prefsRetry = 10 * time.Millisecond
+	e, _, _ := torrentEngine(t)
+	c := &slowTaker{Client: torrentstest.New(), turn: make(chan struct{})}
+	e.UseTorrents(c)
+	px := &torrents.Proxy{Host: "127.0.0.1", Port: 41080}
+	time.Sleep(50 * time.Millisecond)
+	if err := e.SetTorrentConfig(TorrentConfig{Proxy: px}); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(50 * time.Millisecond)
+	select {
+	case c.turn <- struct{}{}:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the client was handed nothing")
+	}
+	waitUntil(t, "the first settings", func() bool { return len(c.Prefs()) == 1 })
+	if c.Prefs()[0].Proxy != nil {
+		t.Fatal("the proxy was handed over beside the settings before it")
+	}
+	c.fails.Store(2)
+	close(c.turn)
+	waitUntil(t, "the proxy after two refusals", func() bool { p := c.Prefs(); return p[len(p)-1].Proxy == px })
 }

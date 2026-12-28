@@ -2,6 +2,7 @@ package engine
 
 import (
 	"bytes"
+	"errors"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -12,6 +13,7 @@ import (
 	"time"
 
 	"github.com/junkerderprovinz/knightloader/internal/core"
+	"github.com/junkerderprovinz/knightloader/internal/httpx"
 	"github.com/junkerderprovinz/knightloader/internal/netproxy"
 	"github.com/junkerderprovinz/knightloader/internal/throttle"
 )
@@ -193,5 +195,36 @@ func TestAnUnreachableServerIsNotReportedAsA502(t *testing.T) {
 		}
 	case <-time.After(30 * time.Second):
 		t.Fatal("the download never failed")
+	}
+}
+
+// 224.0.0.1 is an address no download has any business at, and nothing answers
+// there.
+func TestARedirectLeadsNoFurtherIntoTheNetworkThanTheLink(t *testing.T) {
+	const inside = "http://224.0.0.1/admin"
+	link := httptest.NewServer(http.RedirectHandler(inside, http.StatusFound))
+	defer link.Close()
+	px, err := netproxy.Start(throttle.New())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer px.Close()
+
+	_, u := run(t, Job{URL: link.URL + "/token/f.bin", Conns: 1}, px.Addr())
+	if u.Status != core.StatusError {
+		t.Fatalf("settled as %s", u.Status)
+	}
+	if why := px.Unreachable(inside); !errors.Is(why, httpx.ErrRefused) {
+		t.Errorf("the request to %s failed with %v, want ErrRefused", inside, why)
+	}
+}
+
+func TestAFailedDownloadDoesNotShowItsLink(t *testing.T) {
+	link := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { panic(http.ErrAbortHandler) }))
+	defer link.Close()
+
+	_, u := run(t, Job{URL: link.URL + "/token/f.bin", Conns: 1}, "")
+	if u.Status != core.StatusError || strings.Contains(u.Err, "token") {
+		t.Errorf("settled as %s with %q, want an error without the link", u.Status, u.Err)
 	}
 }

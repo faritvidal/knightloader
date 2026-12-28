@@ -109,7 +109,8 @@ func (e *Engine) holdMend(taskID string) bool {
 		e.mu.Unlock()
 		return false
 	}
-	h := &hold{running: m.cancel != nil}
+	h := &hold{running: m.cancel != nil || m.moving}
+	m.moving = false
 	if m.cancel != nil {
 		m.cancel()
 		m.cancel = nil
