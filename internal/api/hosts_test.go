@@ -13,6 +13,7 @@ import (
 	"github.com/junkerderprovinz/parleyport/kit/relay"
 
 	"github.com/junkerderprovinz/knightloader/internal/apitoken"
+	"github.com/junkerderprovinz/knightloader/internal/app"
 )
 
 // requestOn sends method path to the test server with Host set to host and,
@@ -198,6 +199,37 @@ func TestWithTheSignInTurnedOffAnUnknownNameAsksToo(t *testing.T) {
 	}
 	if code := requestOn(t, srv.URL, http.MethodGet, "/api/tasks", strangeName, "", nil); code != http.StatusForbidden {
 		t.Errorf("an unknown name with the sign-in off answered %d, want 403", code)
+	}
+}
+
+func TestARemovedNameEndsWhatWasOpenUnderIt(t *testing.T) {
+	t.Parallel()
+	const name = "files.example.com"
+	for way, prepare := range map[string]func(*app.App){
+		"no password":      func(*app.App) {},
+		"sign-in left off": func(a *app.App) { signInOff(t, a, "a-good-password") },
+	} {
+		srv, a := testServer(t)
+		defer srv.Close()
+		prepare(a)
+		names := func(allowed ...string) {
+			t.Helper()
+			cfg := a.Settings.Get()
+			cfg.AllowedHosts = allowed
+			if _, err := a.Settings.Set(cfg); err != nil {
+				t.Fatal(err)
+			}
+		}
+		names(name)
+		r := guardedRequest(t, a)
+		r.Host = name
+		if !stillAdmitted(a, r) {
+			t.Fatalf("%s: a stream under the allowed name was ended", way)
+		}
+		names()
+		if stillAdmitted(a, r) {
+			t.Errorf("%s: a stream under the removed name goes on", way)
+		}
 	}
 }
 
