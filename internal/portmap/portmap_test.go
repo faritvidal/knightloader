@@ -4,6 +4,7 @@ import (
 	"context"
 	"io"
 	"net/http"
+	"net/http/httptest"
 	"net/netip"
 	"strconv"
 	"strings"
@@ -438,6 +439,24 @@ func TestAttemptNeverCallsAHostileControlURL(t *testing.T) {
 }
 
 // A caller mistake, which is the only case Attempt's error return is for.
+func TestAttemptStaysAtTheGatewaysAddress(t *testing.T) {
+	asked := false
+	elsewhere := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { asked = true }))
+	defer elsewhere.Close()
+	gateway := httptest.NewServer(http.RedirectHandler(elsewhere.URL, http.StatusFound))
+	defer gateway.Close()
+
+	req := baseRequest()
+	req.Discover = fixedDiscoverer(reconnect.Gateway{Location: gateway.URL + "/desc.xml"})
+	res, err := Attempt(context.Background(), req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if asked || res.Outcome == Confirmed {
+		t.Errorf("outcome %v, the address the gateway pointed to was asked: %v", res.Outcome, asked)
+	}
+}
+
 func TestAttemptRefusesAnOutOfRangePort(t *testing.T) {
 	for _, p := range []int{0, -1, 65536, 100000} {
 		req := baseRequest()

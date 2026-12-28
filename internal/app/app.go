@@ -740,6 +740,8 @@ func NewWithKey(dataDir string, key *appkey.Key) (*App, error) {
 		// gateway and the address check are all reached over the line being
 		// reconnected, never through an operator's HTTP_PROXY.
 		HTTP: httpx.New(httpx.Options{Proxy: httpx.NoProxy}),
+		// A gateway may only be asked at the address it was found at.
+		Gateway: httpx.New(httpx.Options{Proxy: httpx.NoProxy, MaxRedirects: -1}),
 	})
 	if err != nil {
 		st.Close()

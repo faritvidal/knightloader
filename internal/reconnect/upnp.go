@@ -111,7 +111,7 @@ func (r *Reconnector) upnp(ctx context.Context, cfg Config) error {
 	// the one that nearly worked is not hidden behind the last one tried.
 	var refusals []string
 	for _, g := range gateways {
-		services, err := WANServices(ctx, r.http, g)
+		services, err := WANServices(ctx, r.gateway, g)
 		if err != nil {
 			refusals = append(refusals, fmt.Sprintf("%s: %v", g.Location, err))
 			continue
@@ -302,7 +302,7 @@ func (r *Reconnector) soap(ctx context.Context, svc Service, action string) erro
 	// 500 without them.
 	req.Header.Set("SOAPAction", `"`+svc.ServiceType+"#"+action+`"`)
 
-	resp, err := r.http.Do(req)
+	resp, err := r.gateway.Do(req)
 	if err != nil {
 		return err
 	}
@@ -452,10 +452,10 @@ func ssdpSearch(ctx context.Context, timeout time.Duration) ([]Gateway, error) {
 	return found, nil
 }
 
-// parseSSDPResponse reads one datagram. A LOCATION written as an address
-// literal must match the datagram's sender: anything on the LAN can answer,
-// and a LOCATION pointing elsewhere would make us send requests to an address
-// the device chose. Gateways name themselves by address in practice.
+// parseSSDPResponse reads one datagram. LOCATION must be the address of the
+// datagram's sender: anything on the LAN can answer, and a LOCATION pointing
+// elsewhere would make us send requests to an address the device chose. A name
+// is refused as well, and gateways do not use one in practice.
 func parseSSDPResponse(b []byte, from net.Addr) (Gateway, bool) {
 	tp := textproto.NewReader(bufio.NewReader(bytes.NewReader(b)))
 	status, err := tp.ReadLine()
@@ -474,7 +474,7 @@ func parseSSDPResponse(b []byte, from net.Addr) (Gateway, bool) {
 	if err != nil || u.Host == "" || (u.Scheme != "http" && u.Scheme != "https") {
 		return Gateway{}, false
 	}
-	if addr, err := netip.ParseAddr(u.Hostname()); err == nil && !sameHost(addr, from) {
+	if addr, err := netip.ParseAddr(u.Hostname()); err != nil || !sameHost(addr, from) {
 		return Gateway{}, false
 	}
 	return Gateway{Location: u.String(), Server: strings.TrimSpace(h.Get("Server"))}, true
