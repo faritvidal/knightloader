@@ -140,8 +140,9 @@ jobs:
           fi
 
       # What a first install on Windows goes through: the installer, a start
-      # that fetches yt-dlp, and the uninstaller from the Apps entry. A silent
-      # install fetches no components, so the first start does.
+      # that fetches yt-dlp, ffmpeg, Deno and qBittorrent, the installer again
+      # over it, and the uninstaller from the Apps entry. Neither the second
+      # install nor the uninstall touches what the first start fetched.
       - name: Install, start and uninstall
         if: matrix.slug == 'windows-amd64'
         shell: pwsh
@@ -162,15 +163,20 @@ jobs:
           $banner = (& $unrar | Select-Object -First 2) -join ' '
           if ($banner -notmatch 'UNRAR \d') { throw "$unrar printed '$banner'" }
           Write-Host "UnRAR beside the program: $banner"
+          $tools = Join-Path $env:KL_DATA 'tools'
+          if (Test-Path $tools) { throw "the installer put something into $tools" }
 
           $app = Start-Process -FilePath $exe -PassThru
-          $ytdlp = Join-Path $env:KL_DATA 'tools\yt-dlp.exe'
+          $ytdlp = Join-Path $tools 'yt-dlp.exe'
+          $wanted = 'yt-dlp.exe', 'ffmpeg.exe', 'deno.exe', 'qbittorrent-nox.exe'
           $deadline = (Get-Date).AddMinutes(8)
           do {
             Start-Sleep -Seconds 5
             if ($app.HasExited) { throw "KnightLoader exited with code $($app.ExitCode)" }
-          } until ((Test-Path $ytdlp) -or (Get-Date) -gt $deadline)
-          if (-not (Test-Path $ytdlp)) { throw "yt-dlp did not arrive within eight minutes" }
+            $fetched = @(Get-ChildItem $tools -Recurse -File -Include $wanted -ErrorAction SilentlyContinue)
+          } until ($fetched.Count -ge $wanted.Count -or (Get-Date) -gt $deadline)
+          $missing = $wanted | Where-Object { $_ -notin $fetched.Name }
+          if ($missing) { throw "did not arrive within eight minutes: $missing" }
           Start-Sleep -Seconds 60
           $app.Refresh()
           if ($app.HasExited) { throw "KnightLoader exited with code $($app.ExitCode)" }
@@ -182,11 +188,18 @@ jobs:
           Stop-Process -Id $app.Id -Force
           Start-Sleep -Seconds 3
 
+          $before = $fetched | Get-FileHash
+          $setup = Start-Process -FilePath $installer.FullName -ArgumentList '/S' -Wait -PassThru
+          if ($setup.ExitCode -ne 0) { throw "installing again exited with code $($setup.ExitCode)" }
+
           # The quiet form, since the uninstaller's window would wait for a click.
           Start-Process -FilePath cmd.exe -ArgumentList '/c', $entry.QuietUninstallString -Wait
           if (Test-Path $key) { throw "the uninstaller left its entry behind" }
           if (Test-Path $exe) { throw "the uninstaller left $exe behind" }
           if (Test-Path $unrar) { throw "the uninstaller left $unrar behind" }
+          foreach ($f in $before) {
+            if ((Get-FileHash $f.Path).Hash -ne $f.Hash) { throw "$($f.Path) did not survive the second install and the uninstall" }
+          }
 
       # Zipped on the build runner because artifacts lose file modes, which
       # left the Linux and macOS binaries without their execute bit. The zip

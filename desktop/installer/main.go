@@ -1,14 +1,13 @@
 // Command installer installs KnightLoader on Windows and Linux. The desktop
 // build (scripts/desktop.mjs) copies the program and UnRAR into payload/ and
 // builds this around it; on macOS the app ships as a disk image instead.
-// yt-dlp, ffmpeg, Deno and qBittorrent are too large or change too often
-// for the payload, so the window fetches them into the data folder at the end.
+// yt-dlp, ffmpeg, Deno and qBittorrent are left to the app's first start. On
+// Windows the installer runs as an administrator, and a program it ran from the
+// person's own data folder would get those rights too.
 package main
 
 import (
-	"context"
 	"embed"
-	"errors"
 	"fmt"
 	"io/fs"
 	"os"
@@ -16,9 +15,6 @@ import (
 
 	"github.com/junkerderprovinz/pommelporter"
 
-	"github.com/junkerderprovinz/knightloader/internal/checksum"
-	"github.com/junkerderprovinz/knightloader/internal/desktopdata"
-	"github.com/junkerderprovinz/knightloader/internal/httpx"
 	"github.com/junkerderprovinz/knightloader/internal/schedtask"
 )
 
@@ -58,7 +54,6 @@ func main() {
 			Icon:       icon,
 			Categories: []string{"Network", "FileTransfer"},
 			Payload:    executables{files, []string{"unrar"}},
-			Components: components(desktopdata.Dir(name)),
 			// The yt-dlp earlier installers put beside the program.
 			Removes: []string{"yt-dlp.exe"},
 			// The lock a copy on the usual data folder holds, instanceID in
@@ -136,41 +131,4 @@ func openUpdateTask(args []string) {
 		return
 	}
 	_, _ = allowSignedIn(name + " Update")
-}
-
-// components are fetched with the app's own code, into the data folder of the
-// person installing, so the first start finds them as copies it fetched
-// itself and keeps them current. Under an administrator's account the data
-// folder is theirs, which the program never reads, so the first start fetches
-// them instead.
-func components(dataDir string) []pommelporter.Component {
-	if !runsAsSessionUser() {
-		return nil
-	}
-	var out []pommelporter.Component
-	for _, c := range desktopdata.Components(dataDir) {
-		fetch := c.Fetch
-		out = append(out, pommelporter.Component{
-			ID:     c.ID,
-			Name:   map[string]string{"en": c.Name},
-			Target: c.Target,
-			Fetch: func(ctx context.Context, progress func(done, total int64)) error {
-				return marked(fetch(ctx, progress))
-			},
-		})
-	}
-	return out
-}
-
-// marked wraps a refusal of the server or a download that failed its
-// checksum, so the window can name the cause instead of only showing the
-// error.
-func marked(err error) error {
-	switch {
-	case errors.As(err, new(*checksum.MismatchError)):
-		return &pommelporter.ChecksumError{Err: err}
-	case errors.As(err, new(*httpx.StatusError)):
-		return &pommelporter.ServerError{Err: err}
-	}
-	return err
 }

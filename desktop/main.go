@@ -149,19 +149,17 @@ func main() {
 	} else {
 		a.MarkStartupCheckOff()
 	}
-	// The installer fetches yt-dlp, ffmpeg and Deno into the data folder, and
-	// the automatic update keeps them current. A copy without them, such as
-	// the macOS app, a portable one or a Flatpak, fetches them at its first
-	// start, since a video link without yt-dlp lands as one plain row, and so
-	// does one without ffmpeg, which yt-dlp needs to join picture and sound.
+	// The first start fetches yt-dlp, ffmpeg and Deno into the data folder, and
+	// the automatic update keeps them current. A video link without yt-dlp
+	// lands as one plain row, and so does one without ffmpeg, which yt-dlp
+	// needs to join picture and sound.
 	a.InstallMissingTools = true
 	a.StartYtdlpAutoUpdate()
 	// A site signed in to in a browser here is signed in to in the app.
 	a.StartBrowserSessions()
 	a.StartXFSLogins()
 	a.StartOfflineHosterCheck()
-	// The qBittorrent that carries the torrents, which the installer has
-	// usually fetched already.
+	// The qBittorrent that carries the torrents, fetched by the first start too.
 	if os.Getenv("KL_QBITTORRENT") != "0" {
 		a.StartQBittorrent()
 	}
