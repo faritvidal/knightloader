@@ -1,7 +1,7 @@
 # KnightLoader: one static Go binary with the UI embedded, plus yt-dlp, ffmpeg
 # and Deno for the media path. web/dist is committed, so there is no Node stage.
 
-FROM golang:1.27-alpine@sha256:116c17d8c68fa18fe4d06e6701246279c4640780f2b45d91282fa33b3bc8e3b1 AS build
+FROM golang:1.27-alpine@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa AS build
 WORKDIR /src
 
 # Warm the module cache first so source edits don't refetch dependencies.
@@ -74,7 +74,7 @@ FROM alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c60
 # it as firmly as a checksum written here, and a version bump is all an update
 # takes.
 # renovate: datasource=github-releases depName=denoland/deno
-ARG DENO_VERSION=2.9.9
+ARG DENO_VERSION=2.9.10
 ARG TARGETARCH
 WORKDIR /tmp
 RUN --mount=type=bind,from=glibc,source=/usr/lib,target=/glibc \
