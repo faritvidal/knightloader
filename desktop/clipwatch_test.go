@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/junkerderprovinz/knightloader/internal/app"
+	"github.com/junkerderprovinz/knightloader/internal/crawler"
 	"github.com/junkerderprovinz/knightloader/internal/store"
 	"github.com/junkerderprovinz/parleyport/kit/group"
 	"github.com/junkerderprovinz/parleyport/kit/member"
@@ -178,6 +179,66 @@ func TestClipWatchSendsOnlyNewLinks(t *testing.T) {
 	want := []delivery{{"nas", []string{"https://host.example/new,"}}}
 	if !reflect.DeepEqual(r.sent, want) {
 		t.Fatalf("sent %v, want %v", r.sent, want)
+	}
+}
+
+func TestClipWatchSkipsATextFarLongerThanALinkList(t *testing.T) {
+	r := newWatchRig()
+	r.settings.On = true
+	r.copy("before")
+	r.copy(strings.Repeat("https://host.example/a\n", clipTextMax/20))
+	if len(r.sent) != 0 {
+		t.Fatalf("%d links were sent from an oversized text", len(r.sent[0].links))
+	}
+	r.copy("https://host.example/a")
+	if len(r.sent) != 1 {
+		t.Errorf("%d deliveries after the next copied link, want 1", len(r.sent))
+	}
+}
+
+// stuckCrawler answers only once its request is called off.
+type stuckCrawler struct {
+	crawler.Crawler
+	asked chan struct{}
+}
+
+func (c stuckCrawler) Crawl(ctx context.Context, _ string) ([]crawler.Result, error) {
+	c.asked <- struct{}{}
+	<-ctx.Done()
+	return nil, ctx.Err()
+}
+
+func TestQuittingEndsADeliveryUnderWay(t *testing.T) {
+	a, err := app.New(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = a.Close() })
+	c := stuckCrawler{Crawler: a.Crawler, asked: make(chan struct{}, 1)}
+	a.Crawler = c
+	r := newWatchRig()
+	r.settings.On = true
+	r.w.deliver = func(ctx context.Context, target string, links []string) ([]string, error) {
+		return deliverLinks(ctx, a, target, links)
+	}
+	r.copy("before")
+	go r.copy("http://127.0.0.1:9/one\nhttp://127.0.0.1:9/two")
+	select {
+	case <-c.asked:
+	case <-time.After(20 * time.Second):
+		t.Fatal("the copied link was never looked at")
+	}
+
+	stopped := make(chan struct{})
+	go func() {
+		a.CallOff()
+		r.w.stop()
+		close(stopped)
+	}()
+	select {
+	case <-stopped:
+	case <-time.After(10 * time.Second):
+		t.Fatal("quitting waits for the copied links to be worked through")
 	}
 }
 

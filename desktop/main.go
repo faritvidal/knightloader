@@ -301,6 +301,8 @@ func main() {
 	wails.OnShutdown(func() {
 		stopLock()
 		stopClip()
+		// Links copied a moment ago may still be looked at, and stop waits.
+		a.CallOff()
 		clip.stop()
 		hubBridge.stop()
 		stopUpdates()

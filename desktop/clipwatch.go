@@ -41,6 +41,10 @@ const clipLeaseRenewal = time.Minute
 // clipLeaseWait bounds a lease call to a peer, which holds up the polling.
 const clipLeaseWait = 10 * time.Second
 
+// clipTextMax bounds one clipboard text. A copied link list stays far below
+// it, and a larger copy is skipped whole.
+const clipTextMax = 1 << 20
+
 // linkSchemes are the starts a word needs to count as a link, as in the
 // page's LOOKS_LIKE_A_LINK.
 var linkSchemes = []string{
@@ -237,7 +241,7 @@ func (w *clipWatch) step(ctx context.Context) {
 	}
 
 	text, fresh := w.reader.latest()
-	if !fresh {
+	if !fresh || len(text) > clipTextMax {
 		return
 	}
 	text = strings.TrimSpace(text)

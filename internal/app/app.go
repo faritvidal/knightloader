@@ -1157,6 +1157,15 @@ func (a *App) SelfServeHandler() http.Handler {
 	return a.selfServe
 }
 
+// CallOff ends the requests and the background work under way and leaves the
+// rest of the shutdown to Close, for a caller that first has to wait for work
+// it gave the app.
+func (a *App) CallOff() {
+	if a.cancel != nil {
+		a.cancel()
+	}
+}
+
 // Close shuts the app down. It waits for the goroutines this package owns, the
 // intake watcher, the feed runner and the schedule runner, whose Close blocks
 // on an in-flight Apply.
@@ -1175,9 +1184,7 @@ func (a *App) Close() error {
 	a.closeMu.Lock()
 	a.closing = true
 	a.closeMu.Unlock()
-	if a.cancel != nil {
-		a.cancel()
-	}
+	a.CallOff()
 	a.stopQuotaReleases()
 	// After the releases stop, or one could write the holds back unmarked.
 	a.markQuotaWaits()
