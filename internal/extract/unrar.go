@@ -27,6 +27,7 @@ import (
 
 	"github.com/junkerderprovinz/knightloader/internal/filemode"
 	"github.com/junkerderprovinz/knightloader/internal/nowindow"
+	"github.com/junkerderprovinz/knightloader/internal/webmark"
 )
 
 // unrarName is the program's file name on this system.
@@ -364,6 +365,7 @@ func placeStaged(stage string, dest target, res *Result) error {
 		if !missing(dst) {
 			replacedWatched(dst)
 		}
+		webmark.Set(p)
 		if err := os.Rename(p, dst); err != nil {
 			return err
 		}

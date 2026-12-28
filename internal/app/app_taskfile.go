@@ -58,6 +58,21 @@ func (a *App) fileOfLocked(t *core.Task) string {
 	return named
 }
 
+// filesWritten is every file a finished download wrote, own being its file or
+// the folder of a torrent of several.
+func filesWritten(t *core.Task, own string) []string {
+	if len(t.TorrentFiles) < 2 {
+		return append([]string{own}, t.WorkFiles...)
+	}
+	var out []string
+	for _, f := range t.TorrentFiles {
+		if f.Selected {
+			out = append(out, filepath.Join(own, filepath.FromSlash(f.Path)))
+		}
+	}
+	return out
+}
+
 // namedBeside is where t's own name puts its file in the folder of the file it
 // recorded, and false when the task has no name of its own yet.
 func namedBeside(t *core.Task) (string, bool) {

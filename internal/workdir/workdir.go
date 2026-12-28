@@ -56,6 +56,7 @@ import (
 
 	"github.com/junkerderprovinz/knightloader/internal/collide"
 	"github.com/junkerderprovinz/knightloader/internal/filemode"
+	"github.com/junkerderprovinz/knightloader/internal/webmark"
 )
 
 // keyDigest is how many bytes of the destination's digest go into a working
@@ -574,6 +575,9 @@ func copyInto(ctx context.Context, dst *os.File, src string, info fs.FileInfo) e
 	name := dst.Name()
 	if err := dst.Close(); err != nil {
 		return err
+	}
+	if webmark.Has(src) {
+		webmark.Set(name)
 	}
 	// The modification time is carried over, and it is not cosmetic: a
 	// library sorted by "date added" reads it, and a mover that stamped every

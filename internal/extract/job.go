@@ -32,6 +32,7 @@ import (
 	"time"
 
 	"github.com/junkerderprovinz/knightloader/internal/filemode"
+	"github.com/junkerderprovinz/knightloader/internal/webmark"
 )
 
 // DefaultDepth is how many archives deep a job follows when the caller does not
@@ -578,6 +579,7 @@ func (s *sink) join(first string) (string, []string, error) {
 	if err := f.Close(); err != nil {
 		return "", nil, err
 	}
+	webmark.Set(target)
 	return target, parts, nil
 }
 
