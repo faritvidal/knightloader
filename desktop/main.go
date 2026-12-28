@@ -122,7 +122,7 @@ func main() {
 	// the password unless it was typed a moment ago.
 	lock.Lock()
 	if unlocked {
-		if h, err := readHandover(os.Stdin, box); err != nil {
+		if h, err := readHandover(os.Stdin, box, time.Now()); err != nil {
 			log.Printf("desktop password: %v", err)
 		} else {
 			lock.Open()
