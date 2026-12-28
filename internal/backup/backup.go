@@ -597,6 +597,11 @@ func stageArchive(dataDir string, u upload, key *appkey.Key) error {
 	if err := fsretry.Replace(filepath.Join(staging, pendingArchive), archive, 0o600); err != nil {
 		return fmt.Errorf("backup: could not stage the restore: %w", err)
 	}
+	if settled(final) {
+		if err := clearSettled(dataDir); err != nil {
+			return fmt.Errorf("backup: could not clear the restore before: %w", err)
+		}
+	}
 	if err := os.RemoveAll(final); err != nil {
 		return fmt.Errorf("backup: could not replace a previously staged restore: %w", err)
 	}
@@ -606,6 +611,11 @@ func stageArchive(dataDir string, u upload, key *appkey.Key) error {
 	return nil
 }
 
+// ErrHalfRestored is a restore that failed and whose old files could not all
+// be put back. What is missing waits in previousDirName for the next start, and
+// an instance opened before that would start over without a password.
+var ErrHalfRestored = errors.New("some of the files from before are still in " + previousDirName)
+
 // ApplyPending puts a restore left by Stage in place of the live files. Call
 // it at start-up, before anything in dataDir is opened, with the key the
 // instance runs on: every secret is sealed with it before a live file is
@@ -614,8 +624,10 @@ func stageArchive(dataDir string, u upload, key *appkey.Key) error {
 // It is all or nothing. The staged files are prepared in a folder of their
 // own first, so one that cannot be prepared changes nothing. The swap moves
 // each live file aside before its replacement goes in, and a failure puts
-// them back. The staged copy is removed only once every file is in place, so
-// a crash in between leaves everything needed to finish on the next start-up.
+// them back. The staged copy goes once every file is in place or the old ones
+// are back, since the instance then runs on and a later start would undo what
+// changed in between. A crash leaves everything needed to finish on the next
+// start-up, and so does ErrHalfRestored, after which nothing may be opened.
 // applied reports whether there was anything to apply.
 func ApplyPending(dataDir string, key *appkey.Key) (applied bool, manifest Manifest, err error) {
 	pending := filepath.Join(dataDir, pendingDirName)
@@ -625,8 +637,8 @@ func ApplyPending(dataDir string, key *appkey.Key) (applied bool, manifest Manif
 	} else if statErr != nil {
 		return false, Manifest{}, fmt.Errorf("restore: could not check for a staged restore: %w", statErr)
 	}
-	if _, err := os.Stat(filepath.Join(pending, appliedMarker)); err == nil {
-		if err := removeStaged(pending); err != nil {
+	if settled(pending) {
+		if err := clearSettled(dataDir); err != nil {
 			return false, Manifest{}, fmt.Errorf("restore: could not clear the staged copy of the restore applied before: %w", err)
 		}
 		return false, Manifest{}, nil
@@ -634,6 +646,15 @@ func ApplyPending(dataDir string, key *appkey.Key) (applied bool, manifest Manif
 	if err := undoSwap(dataDir); err != nil {
 		return false, Manifest{}, fmt.Errorf("restore: could not put back the files of an interrupted restore: %w", err)
 	}
+	defer func() {
+		if applied || errors.Is(err, ErrHalfRestored) {
+			return
+		}
+		err = fmt.Errorf("%w; upload the backup again to try once more", err)
+		if derr := errors.Join(settle(pending), clearSettled(dataDir)); derr != nil {
+			err = fmt.Errorf("%w; the staged copy could not be cleared either: %w", err, derr)
+		}
+	}()
 
 	staged, err := openPending(pending, key)
 	if err != nil {
@@ -653,20 +674,39 @@ func ApplyPending(dataDir string, key *appkey.Key) (applied bool, manifest Manif
 		return false, manifest, fmt.Errorf("restore: could not prepare the staged files: %w", err)
 	}
 	if err := swap(dataDir, ready, install, remove); err != nil {
-		return false, manifest, fmt.Errorf("restore: could not put the restored files in place, and the old ones are back: %w", err)
+		return false, manifest, fmt.Errorf("restore: could not put the restored files in place: %w", err)
 	}
 
-	// Creating a file works where removing one that is held open does not.
-	if err := os.WriteFile(filepath.Join(pending, appliedMarker), nil, 0o600); err != nil {
+	if err := settle(pending); err != nil {
 		return true, manifest, fmt.Errorf(
 			"restore: applied, but the staged copy in %s could not be marked as applied (%w); "+
 				"remove that folder before the next start-up, or the restore is applied again", pending, err)
 	}
-	if err := removeStaged(pending); err != nil {
+	if err := clearSettled(dataDir); err != nil {
 		return true, manifest, fmt.Errorf(
 			"restore: applied, but could not clear the staged copy (%w); it is cleared at the next start-up", err)
 	}
 	return true, manifest, nil
+}
+
+// settle marks the staged copy as done with, so no later start applies it.
+// Creating a file works where removing one that is held open does not.
+func settle(pending string) error {
+	return os.WriteFile(filepath.Join(pending, appliedMarker), nil, 0o600)
+}
+
+func settled(pending string) bool {
+	_, err := os.Stat(filepath.Join(pending, appliedMarker))
+	return err == nil
+}
+
+// clearSettled removes what a restore that is done with left. The staged copy
+// goes last, since without its mark the files from before would be put back.
+func clearSettled(dataDir string) error {
+	if err := removeStaged(filepath.Join(dataDir, previousDirName)); err != nil {
+		return err
+	}
+	return removeStaged(filepath.Join(dataDir, pendingDirName))
 }
 
 // clearRemains removes what a crash left of a restore that was never committed
@@ -679,8 +719,8 @@ func clearRemains(dataDir string) {
 	}
 }
 
-// removeStaged removes the staged copy once it is in place. Tests stand in a
-// file system that refuses, as a scanner holding the archive open does.
+// removeStaged removes a folder of a restore that is done with. Tests stand in
+// a file system that refuses, as a scanner holding a file open does.
 var removeStaged = os.RemoveAll
 
 // openPending opens the archive Stage left in pending.
@@ -775,6 +815,13 @@ func prepare(staged *zip.Reader, ready, dataDir string, key *appkey.Key, manifes
 		return nil, nil, err
 	}
 
+	pairing := false
+	if !withoutSecrets {
+		if pairing, err = keepPairing(ready, dataDir, key); err != nil {
+			return nil, nil, fmt.Errorf("the pairing: %w", err)
+		}
+	}
+
 	login, err := takeSignIn(s, live, ready, dataDir, key, manifest.KeyID, withoutSecrets)
 	if err != nil {
 		return nil, nil, err
@@ -791,7 +838,7 @@ func prepare(staged *zip.Reader, ready, dataDir string, key *appkey.Key, manifes
 	// assistants' tokens go with it, or one ended since the backup would work
 	// again beside the current password.
 	keep := func(n string) bool {
-		if withoutSecrets && slices.Contains(SecretFiles, n) {
+		if withoutSecrets && slices.Contains(SecretFiles, n) || pairing && slices.Contains(pairingFiles, n) {
 			return true
 		}
 		switch login {
@@ -866,7 +913,8 @@ const (
 // one only when it has a password, the kit's or an old auth.json's this
 // instance can check, since no password would leave the instance open to
 // whoever reaches it, and never from a bundle made without its secrets. A
-// sign-in from the backup comes without its passkeys and sessions.
+// sign-in from the backup comes without its passkeys and sessions, and asks for
+// the password unless the live one is switched off too.
 func takeSignIn(s *store.Store, live liveDatabase, ready, dataDir string, key *appkey.Key, keyID string, withoutSecrets bool) (int, error) {
 	if withoutSecrets {
 		return signInLive, s.ReplaceSignInFrom(live.DB)
@@ -880,7 +928,15 @@ func takeSignIn(s *store.Store, live liveDatabase, ready, dataDir string, key *a
 		if _, err := access.ReadKey(ready, key); err != nil {
 			return 0, err
 		}
-		return signInFromBackup, s.DropPasskeysAndSessions()
+		if err := s.DropPasskeysAndSessions(); err != nil {
+			return 0, err
+		}
+		if live.DB != nil {
+			if off, err := store.SignInOffIn(live.DB); err != nil || off {
+				return signInFromBackup, err
+			}
+		}
+		return signInFromBackup, s.SwitchSignInOn()
 	}
 	state, err := os.ReadFile(filepath.Join(ready, auth.FileName))
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
@@ -904,6 +960,44 @@ func takeSignIn(s *store.Store, live liveDatabase, ready, dataDir string, key *a
 		log.Print("restore: the backup brings no login password this instance can check, so it keeps its own")
 	}
 	return signInLive, s.ReplaceSignInFrom(live.DB)
+}
+
+// keepPairing writes the live instance's pairing into the restored credential
+// store in ready when the backup holds the same place in a group, which its
+// member key tells, and reports whether it did. The live one is newer: a
+// phrase replaced or a device taken out since the backup stays so.
+func keepPairing(ready, dataDir string, key *appkey.Key) (bool, error) {
+	for _, dir := range []string{ready, dataDir} {
+		if _, err := os.Stat(filepath.Join(dir, accounts.KeyringName)); err != nil {
+			return false, nil
+		}
+	}
+	live, err := accounts.OpenWithKey(dataDir, key)
+	if err != nil {
+		log.Printf("restore: the live accounts cannot be read, so the pairing comes from the backup: %v", err)
+		return false, nil
+	}
+	member, err := live.Get(federation.MemberAccount)
+	if err != nil || member == "" {
+		return false, err
+	}
+	restored, err := accounts.OpenWithKey(ready, key)
+	if err != nil {
+		return false, err
+	}
+	if was, err := restored.Get(federation.MemberAccount); err != nil || was != member {
+		return false, err
+	}
+	for _, service := range federation.PairingAccounts {
+		v, err := live.Get(service)
+		if err != nil {
+			return false, err
+		}
+		if err := restored.Set(service, v); err != nil {
+			return false, err
+		}
+	}
+	return true, nil
 }
 
 // livePassword reports whether the instance a restore replaces has a
@@ -973,7 +1067,8 @@ const swapJournal = "swap.json"
 
 // swap moves every live file named in install or remove into previousDirName,
 // the journals of the database with them, and then the prepared files from
-// ready into their place. A failure puts every live file back.
+// ready into their place. A failure puts every live file back, and the caller
+// removes previousDirName once the restore is marked as done with.
 func swap(dataDir, ready string, install, remove []string) error {
 	prev := filepath.Join(dataDir, previousDirName)
 	if err := os.RemoveAll(prev); err != nil {
@@ -1010,12 +1105,20 @@ func swap(dataDir, ready string, install, remove []string) error {
 			return errors.Join(err, undoSwap(dataDir))
 		}
 	}
-	return os.RemoveAll(prev)
+	return nil
 }
 
 // undoSwap puts back what a failed or interrupted swap moved aside, and takes
-// out the restored files that had no live copy before.
+// out the restored files that had no live copy before. Its error is
+// ErrHalfRestored.
 func undoSwap(dataDir string) error {
+	if err := putBack(dataDir); err != nil {
+		return fmt.Errorf("%w: %w", ErrHalfRestored, err)
+	}
+	return nil
+}
+
+func putBack(dataDir string) error {
 	prev := filepath.Join(dataDir, previousDirName)
 	entries, err := os.ReadDir(prev)
 	if errors.Is(err, fs.ErrNotExist) {

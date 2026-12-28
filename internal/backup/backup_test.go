@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/junkerderprovinz/knightloader/internal/accounts"
 	"github.com/junkerderprovinz/knightloader/internal/dbimage"
 	"github.com/junkerderprovinz/knightloader/internal/sealed"
 	"github.com/junkerderprovinz/knightloader/internal/settings"
@@ -484,5 +485,45 @@ func TestARestoreWhoseStagedCopyStaysIsNotAppliedAgain(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(dataDir, pendingDirName)); !os.IsNotExist(err) {
 		t.Errorf("the leftover staged copy is still there: %v", err)
+	}
+}
+
+// The files from before stay behind when one of them is held open. They must
+// not come back at a later start, nor when another restore is staged.
+func TestFilesFromBeforeARestoreThatStayDoNotComeBack(t *testing.T) {
+	source, _ := liveInstance(t, "source-key", "source-password")
+	archive := archiveOfInstance(t, source)
+	for name, next := range map[string]func(dir string) error{
+		"at the next start":      func(string) error { return nil },
+		"with a restore to come": func(dir string) error { _, err := Stage(dir, archive, "v1.2.3", nil); return err },
+	} {
+		t.Run(name, func(t *testing.T) {
+			target, _ := liveInstance(t, "target-key", "target-password")
+			if _, err := Stage(target, archive, "v1.2.3", nil); err != nil {
+				t.Fatal(err)
+			}
+			removeStaged = func(string) error { return errors.New("the file is in use") }
+			applied, _, err := ApplyPending(target, nil)
+			removeStaged = os.RemoveAll
+			if !applied || err == nil {
+				t.Fatalf("ApplyPending = %v, %v; want it applied, with the leftover reported", applied, err)
+			}
+			if err := next(target); err != nil {
+				t.Fatal(err)
+			}
+			if _, _, err := ApplyPending(target, nil); err != nil {
+				t.Fatal(err)
+			}
+			acc, err := accounts.Open(target)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got, _ := acc.Get("torbox"); got != "source-key" {
+				t.Errorf("the account reads %q, want the restored one", got)
+			}
+			if _, err := os.Stat(filepath.Join(target, previousDirName)); !os.IsNotExist(err) {
+				t.Errorf("the files from before are still there: %v", err)
+			}
+		})
 	}
 }

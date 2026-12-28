@@ -140,9 +140,10 @@ func TestAStateFileTheBackupLacksIsRemoved(t *testing.T) {
 	}
 }
 
-// A restore that stops while it swaps the files puts back every file it had
-// already replaced, and the next start finishes it from the staged copy.
-func TestAnInterruptedRestoreLeavesTheOldStateIntact(t *testing.T) {
+// A restore that fails while it swaps the files puts back every file it had
+// already replaced. The instance then runs on, so no later start applies it
+// over what changed in between.
+func TestAFailedRestoreLeavesTheOldStateIntactForGood(t *testing.T) {
 	for name, failOn := range map[string]func(from string) bool{
 		"while the live files go aside": func(from string) bool { return !strings.Contains(from, readyDirName) },
 		"while the new files go in":     func(from string) bool { return strings.Contains(from, readyDirName) },
@@ -180,15 +181,8 @@ func TestAnInterruptedRestoreLeavesTheOldStateIntact(t *testing.T) {
 			}
 
 			renameFile = os.Rename
-			if applied, _, err := ApplyPending(target, nil); err != nil || !applied {
-				t.Fatalf("the next start's ApplyPending = %v, %v", applied, err)
-			}
-			acc, err := accounts.Open(target)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if got, _ := acc.Get("torbox"); got != "source-key" {
-				t.Errorf("after the retry the account reads %q", got)
+			if applied, _, err := ApplyPending(target, nil); err != nil || applied {
+				t.Fatalf("the next start's ApplyPending = %v, %v, want nothing left to apply", applied, err)
 			}
 		})
 	}

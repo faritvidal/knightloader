@@ -140,9 +140,11 @@ func main() {
 
 	// A staged restore has to land before anything opens the store or
 	// settings.json; see internal/backup.
-	if applied, manifest, err := backup.ApplyPending(dataDir, box.Key()); err != nil {
-		// By the time ApplyPending can fail, either nothing live was touched or
-		// only its cleanup is left, so starting up is safe.
+	if applied, manifest, err := backup.ApplyPending(dataDir, box.Key()); errors.Is(err, backup.ErrHalfRestored) {
+		log.Fatalf("start: %v; the next start tries to put them back", err)
+	} else if err != nil {
+		// Either every live file is as it was or only the cleanup is left, so
+		// starting up is safe.
 		log.Printf("a staged restore could not be fully applied (%v); starting with the data already on disk", err)
 	} else if applied {
 		log.Printf("restored from a backup made by %s (%s build) on %s",

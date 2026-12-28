@@ -3,6 +3,7 @@ package store
 import (
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 
 	"github.com/junkerderprovinz/parleyport/kit/sealeddb"
@@ -89,6 +90,44 @@ func (s *Store) DropPasskeysAndSessions() error {
 	}
 	if _, err := s.db.Exec(`DELETE FROM ` + SignInTable + ` WHERE kind IN ('passkey', 'session')`); err != nil {
 		return fmt.Errorf("store: DropPasskeysAndSessions: %w", err)
+	}
+	return nil
+}
+
+// signInSettings picks the document in which the sign-in keeps its switches.
+const signInSettings = ` WHERE kind = 'meta' AND id = 'settings'`
+
+// SignInOffIn reports whether the sign-in kept in db is switched off, so that
+// everybody comes in without the password.
+func SignInOffIn(db *sql.DB) (bool, error) {
+	if ok, err := hasSignIn(db); err != nil || !ok {
+		return false, err
+	}
+	var b []byte
+	err := db.QueryRow(`SELECT data FROM ` + SignInTable + signInSettings).Scan(&b)
+	if errors.Is(err, sql.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("store: reading the sign-in: %w", err)
+	}
+	var set struct {
+		NoSignIn bool `json:"noSignIn"`
+	}
+	if err := json.Unmarshal(b, &set); err != nil {
+		return false, fmt.Errorf("store: reading the sign-in: %w", err)
+	}
+	return set.NoSignIn, nil
+}
+
+// SwitchSignInOn takes back that the sign-in is switched off.
+func (s *Store) SwitchSignInOn() error {
+	if off, err := SignInOffIn(s.db.DB); err != nil || !off {
+		return err
+	}
+	_, err := s.db.Exec(`UPDATE ` + SignInTable + ` SET data = CAST(json_remove(CAST(data AS TEXT), '$.noSignIn') AS BLOB)` + signInSettings)
+	if err != nil {
+		return fmt.Errorf("store: SwitchSignInOn: %w", err)
 	}
 	return nil
 }

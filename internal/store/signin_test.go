@@ -82,3 +82,24 @@ func TestASignInFromABackupComesWithoutItsPasskeysAndSessions(t *testing.T) {
 		t.Errorf("the sign-in keeps %s, want the account and the token", left)
 	}
 }
+
+func TestTheSignInIsSwitchedOnAndKeepsItsOtherSwitch(t *testing.T) {
+	s := openAt(t, filepath.Join(t.TempDir(), "restored.db"), newKey(t))
+	defer s.Close()
+	if off, err := SignInOffIn(s.DB()); err != nil || off {
+		t.Fatalf("a database without the sign-in has it off: %v, %v", off, err)
+	}
+	docs := signInStore(t, s)
+	if err := docs.Apply(context.Background(), signin.Doc{Kind: "meta", ID: "settings", Data: []byte(`{"noQuestion":true,"noSignIn":true}`)}); err != nil {
+		t.Fatal(err)
+	}
+	if off, err := SignInOffIn(s.DB()); err != nil || !off {
+		t.Fatalf("SignInOffIn = %v, %v, want it off", off, err)
+	}
+	if err := s.SwitchSignInOn(); err != nil {
+		t.Fatal(err)
+	}
+	if b, err := docs.Get(context.Background(), "meta", "settings"); err != nil || string(b) != `{"noQuestion":true}` {
+		t.Errorf("the switches read %s, %v", b, err)
+	}
+}
