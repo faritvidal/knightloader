@@ -121,6 +121,22 @@ func TestTheWindowLocksWhenIdleAndOpensWithThePassword(t *testing.T) {
 	}
 }
 
+// A time without a monotonic reading stands in for the first look at the clock
+// after the machine slept.
+func TestTheTimeAMachineSleptCountsAsIdle(t *testing.T) {
+	g := NewGuard(t.TempDir(), onePassword("long enough"))
+	if err := g.SetLockAfter(10 * time.Minute); err != nil {
+		t.Fatal(err)
+	}
+	g.Touch()
+	woke := g.last.Round(0).Add(time.Hour)
+	g.now = func() time.Time { return woke }
+	g.Touch()
+	if !g.Locked() {
+		t.Error("the first click after an hour of sleep kept the window open")
+	}
+}
+
 func TestAWindowWithoutAPasswordDoesNotLock(t *testing.T) {
 	g := NewGuard(t.TempDir(), onePassword(""))
 	g.Lock()
