@@ -1252,6 +1252,11 @@ func registerFortressMembership(reg *Registry, a *app.App) {
 				refuseFortress(w, errNoFortress)
 				return
 			}
+			if body.On && body.Action == kitfortress.ImportAction && body.To != appID {
+				writeRefusal(w, http.StatusForbidden, "fortress.importThere",
+					"switch this on at "+body.To+" itself: only the app that gets its backup back can allow it", nil)
+				return
+			}
 			if err := g.f.SetPermission(body.From, body.To, body.Action, body.On); err != nil {
 				http.Error(w, err.Error(), http.StatusBadRequest)
 				return

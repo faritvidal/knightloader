@@ -345,6 +345,7 @@ export const de: Dict = {
   'pairing.fortressDeviceName': 'Servername',
   'pairing.fortressDeviceHint': 'Unter diesem Namen zeigen die anderen Apps diesen KnightLoader. Den Namen wählst du frei. Lässt du das Feld leer, gilt {name}.',
   'pairing.fortressDeviceTooLong': 'Der Name muss in eine Zeile passen, höchstens 64 Zeichen.',
+  'pairing.fortressImportThere': 'Nur {to} selbst kann {from} erlauben, eine Sicherung zurückzugeben. Öffne {to} und schalte dort denselben Schalter ein.',
   'pairing.fortressPhraseWhere': 'Jede App in der Festung kann dir die Phrase zeigen. Füg sie ins erste Feld ein, dann füllt sie die übrigen.',
   'pairing.fortressChangePhraseAbout': 'Erzeugt eine neue Phrase für jede App in der Festung, damit ein entferntes Gerät draußen bleibt.',
   'pairing.fortressChangeBody': 'Jede App, die du gerade erreichst, zieht auf eine neue Phrase um, und mit der alten kommt niemand Neues mehr herein.',

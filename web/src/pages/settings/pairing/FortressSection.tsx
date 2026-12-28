@@ -57,7 +57,7 @@ import { useT } from '../../../lib/i18n';
 import { useToast } from '../../../lib/toast';
 import { SetRow } from './parts';
 import { refusalText } from './PhraseCard';
-import { SELF, fortressApps, fortressPermissions, memberStatus, permissionOf, phraseCode } from './fortressModel';
+import { SELF, appName, fortressApps, fortressPermissions, memberStatus, permissionOf, phraseCode } from './fortressModel';
 
 type T = ReturnType<typeof useT>['t'];
 
@@ -248,6 +248,10 @@ export function FortressSection({
       onView(await setFortressPermission(permissionOf(id, on)));
       return { ok: true };
     } catch (e) {
+      if (e instanceof ApiError && e.code === 'fortress.importThere') {
+        const p = permissionOf(id, on);
+        return { error: t('pairing.fortressImportThere', { from: appName(p.from, view.members), to: appName(p.to, view.members) }) };
+      }
       return { error: refusalText(t, e) };
     }
   };

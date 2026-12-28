@@ -323,6 +323,7 @@ export const et: Dict = {
   'pairing.fortressDeviceName': 'Serveri nimi',
   'pairing.fortressDeviceHint': 'Nimi, millega teised rakendused seda KnightLoaderit näitavad. Pane nimi, mis meeldib, või jäta väli tühjaks, et kasutada nime {name}.',
   'pairing.fortressDeviceTooLong': 'Nimi peab mahtuma ühele reale, kuni 64 märki.',
+  'pairing.fortressImportThere': 'Ainult {to} ise saab lubada, et {from} varukoopia tagasi annab. Ava {to} ja lülita seal sama lüliti sisse.',
   'pairing.fortressPhraseWhere': 'Iga rakendus kindluses saab sulle fraasi näidata. Kleebi see esimesse välja, siis täidab see ka ülejäänud.',
   'pairing.fortressChangePhraseAbout': 'Loob uue fraasi igale kindluse rakendusele, et eemaldatud seade jääks välja.',
   'pairing.fortressChangeBody': 'Iga rakendus, milleni praegu ulatud, läheb üle uuele fraasile ja vanaga ei pääse enam keegi uus sisse.',
