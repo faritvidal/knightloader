@@ -118,7 +118,7 @@ func TestTheSystemNamesTheProcessOnAPort(t *testing.T) {
 			// address, such as a test server of a package running alongside
 			// on 127.0.0.1 when this one bound [::1], so the port may have
 			// more than one owner.
-			owners := portOwners(context.Background(), ln.Addr().(*net.TCPAddr).Port)
+			owners := PortOwners(context.Background(), ln.Addr().(*net.TCPAddr).Port)
 			i := slices.IndexFunc(owners, func(p Process) bool { return p.PID == os.Getpid() })
 			if i < 0 {
 				t.Fatalf("owners = %+v; want this process, %d, among them", owners, os.Getpid())
@@ -132,7 +132,7 @@ func TestTheSystemNamesTheProcessOnAPort(t *testing.T) {
 }
 
 func TestAFreePortHasNoOwner(t *testing.T) {
-	if owners := portOwners(context.Background(), freePort(t)); len(owners) > 0 {
+	if owners := PortOwners(context.Background(), freePort(t)); len(owners) > 0 {
 		t.Errorf("owners = %+v on a free port", owners)
 	}
 }

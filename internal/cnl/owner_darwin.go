@@ -17,9 +17,9 @@ func addrInUse(err error) bool {
 // ownerTimeout bounds lsof and ps, which answer at once on a healthy system.
 const ownerTimeout = 3 * time.Second
 
-// portOwners asks lsof which processes listen on port, and ps for their paths
+// PortOwners asks lsof which processes listen on port, and ps for their paths
 // and command lines, since lsof gives the name cut to 15 characters.
-func portOwners(ctx context.Context, port int) []Process {
+func PortOwners(ctx context.Context, port int) []Process {
 	ctx, cancel := context.WithTimeout(ctx, ownerTimeout)
 	defer cancel()
 	out, err := exec.CommandContext(ctx, "lsof", "-nP", "-iTCP:"+strconv.Itoa(port), "-sTCP:LISTEN", "-Fpc").Output()
