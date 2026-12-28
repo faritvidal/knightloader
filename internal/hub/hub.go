@@ -21,6 +21,15 @@ import (
 // memory a single bad connection can pin.
 const queueDepth = 64
 
+// The bounds on what clients name. A connection may ask for maxKinds kinds of
+// at most maxKindLen bytes, several times what the app broadcasts, and lastSeen
+// starts over once it holds maxSeen.
+const (
+	maxKinds   = 64
+	maxKindLen = 64
+	maxSeen    = 1024
+)
+
 // writeTimeout bounds one frame write. It can only ever delay the connection it
 // belongs to, because each connection is written by its own goroutine, so it
 // never reaches the broadcast path.
@@ -131,6 +140,9 @@ func (h *Hub) Remove(c Conn) {
 	cl := h.clients[c]
 	delete(h.clients, c)
 	if cl != nil && cl.visible {
+		if len(h.lastSeen) >= maxSeen {
+			clear(h.lastSeen)
+		}
 		now := time.Now()
 		for typ := range cl.subs {
 			h.lastSeen[typ] = now
@@ -265,7 +277,9 @@ func (h *Hub) Subscribe(c Conn, kinds []string) {
 		cl.subs = map[string]bool{}
 	}
 	for _, k := range kinds {
-		cl.subs[k] = true
+		if len(cl.subs) < maxKinds && len(k) <= maxKindLen {
+			cl.subs[k] = true
+		}
 	}
 }
 
