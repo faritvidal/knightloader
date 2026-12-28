@@ -4,6 +4,9 @@ import (
 	"context"
 	"errors"
 	"io"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
 	"slices"
 	"strings"
 	"testing"
@@ -180,5 +183,14 @@ func TestInspectReadsEachTransferOnce(t *testing.T) {
 	}
 	if reads != 2 {
 		t.Errorf("read %d transfers, want one per transfer", reads)
+	}
+}
+
+func TestAnAPIOutOfReachIsNamedWithoutTheLinksPassword(t *testing.T) {
+	srv := httptest.NewServer(http.NotFoundHandler())
+	srv.Close()
+	err := NewClient(srv.URL, http.DefaultClient).get(t.Context(), "/transfer", url.Values{"password": {"hunter2"}}, nil)
+	if err == nil || strings.Contains(err.Error(), "hunter2") {
+		t.Errorf("get = %v, want the failure without the password", err)
 	}
 }
