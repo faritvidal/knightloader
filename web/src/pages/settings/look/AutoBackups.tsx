@@ -1,16 +1,21 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useNavigate } from 'react-router-dom';
 import type { AutoBackupSettings } from '@glimstone/core';
 import { componentText } from '@glimstone/core/componentTexts';
 import { AutoBackupCard } from '@glimstone/react/AutoBackupCard';
 import { Card } from '@glimstone/react/Card';
+import { Notice } from '@glimstone/react/Notice';
+import { useDismissed } from '@glimstone/react/useDismissed';
 import { autoBackupHref, fetchAutoBackups, type AutoBackupState, type Settings } from '../../../lib/api';
+import { basePath } from '../../../lib/basePath';
 import { useT } from '../../../lib/i18n';
+import { IconKey } from '../../../lib/icons';
 import { fmtBytes, fmtDate } from '../../../lib/format';
 import { passwordPath } from '../../../lib/passwordPath';
 import { useResource } from '../../../lib/useResource';
 import { FolderPicker } from '../../../components/FolderPicker';
-import { ErrorCard, LoadingCard } from '../../../components/ui';
+import { Button, ErrorCard, LoadingCard } from '../../../components/ui';
 import { useDraft, useFieldError } from '../context';
 import { BackupButtons } from './BackupButtons';
 
@@ -165,6 +170,7 @@ export function AutoBackupsCard({ hue, onShutdown }: { hue: number; onShutdown: 
               ))}
             </ul>
           )}
+          {!data.locked && <OpenBackupNotice />}
           <BackupButtons onShutdown={onShutdown} />
         </div>
       </AutoBackupCard>
@@ -186,6 +192,32 @@ export function AutoBackupsCard({ hue, onShutdown }: { hue: number; onShutdown: 
           document.body,
         )}
     </div>
+  );
+}
+
+/**
+ * OpenBackupNotice says what a backup without a password can give away, until
+ * it is put away in this browser.
+ */
+function OpenBackupNotice() {
+  const { t, lang } = useT();
+  const navigate = useNavigate();
+  // Several instances can share an origin behind one proxy, so the key carries the path.
+  const [dismissed, dismiss] = useDismissed(`open-backup:${basePath()}`);
+  if (dismissed) return null;
+  return (
+    <Notice
+      tone="warn"
+      action={
+        <Button kind="secondary" icon={<IconKey />} onClick={() => navigate('/settings/access')}>
+          {t('settings.setPassword')}
+        </Button>
+      }
+      onDismiss={() => dismiss(true)}
+      text={componentText(lang).notice}
+    >
+      {t('settings.backupCard.openTip')}
+    </Notice>
   );
 }
 
