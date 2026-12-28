@@ -11,6 +11,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/junkerderprovinz/knightloader/internal/httpx"
 )
 
 const bestList = `udp://tracker.opentrackr.org:1337/announce
@@ -61,7 +63,7 @@ func newList(t *testing.T, c *clock) *List {
 }
 
 func listAt(path string, c *clock) *List {
-	l := New(path, http.DefaultClient)
+	l := New(path, httpx.New(httpx.Options{}))
 	l.now = c.now
 	return l
 }
@@ -224,3 +226,40 @@ func TestAListThatCannotBeSavedIsStillInUse(t *testing.T) {
 		t.Fatalf("Status = %+v, want the fetch reported as good", st)
 	}
 }
+
+func TestATrackerFurtherInsideTheNetworkThanItsListIsLeftOut(t *testing.T) {
+	inside := []string{"http://192.168.1.1:80/reboot", "udp://127.0.0.1:6969/announce", "udp://[fe80::1]:80/announce"}
+	public := "udp://203.0.113.5:1337/announce"
+	got := within(t.Context(), httpx.ScopePublic, append([]string{public}, inside...))
+	if !slices.Equal(got, []string{public}) {
+		t.Errorf("a public list gave %v", got)
+	}
+	if got := within(t.Context(), httpx.ScopeLocal, inside); !slices.Equal(got, inside[:2]) {
+		t.Errorf("a list in the home network gave %v", got)
+	}
+}
+
+func TestAListsRedirectLeadsNoFurtherIntoTheNetwork(t *testing.T) {
+	var asked atomic.Int32
+	inner := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		asked.Add(1)
+		_, _ = w.Write([]byte(bestList))
+	}))
+	defer inner.Close()
+	client := httpx.New(httpx.Options{})
+	list := client.Transport
+	client.Transport = roundTrip(func(r *http.Request) (*http.Response, error) {
+		if r.URL.Hostname() != "203.0.113.5" {
+			return list.RoundTrip(r)
+		}
+		return &http.Response{StatusCode: http.StatusFound, Header: http.Header{"Location": {inner.URL}}, Body: http.NoBody, Request: r}, nil
+	})
+	l := New(filepath.Join(t.TempDir(), "trackers.json"), client)
+	if err := l.Refresh(t.Context(), "http://203.0.113.5/list.txt"); err == nil || asked.Load() != 0 {
+		t.Errorf("err = %v after %d requests to the inner server", err, asked.Load())
+	}
+}
+
+type roundTrip func(*http.Request) (*http.Response, error)
+
+func (f roundTrip) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
