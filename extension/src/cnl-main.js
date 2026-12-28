@@ -30,16 +30,21 @@
     // A frame that will not take the property; nothing else depends on it.
   }
 
-  // The jdcheck.js probe goes out, so the redirect in cnl-rules.json answers it
-  // and a script element fires its onload.
-  const aimedAtCnl = (raw) => {
+  /** The path a URL asks a Click'n'Load listener for, or '' when it is aimed elsewhere. */
+  const cnlPath = (raw) => {
     try {
       const u = new URL(raw, location.href);
-      return HOSTS.includes(u.host) && u.pathname !== '/jdcheck.js';
+      return HOSTS.includes(u.host) ? u.pathname : '';
     } catch {
-      return false;
+      return '';
     }
   };
+
+  // The probe of a script element goes out, so the redirect in cnl-rules.json
+  // answers it and the element fires its onload. A fetch or an XHR is answered
+  // here, since the page could read the extension's own address off a redirect.
+  const PROBE = '/jdcheck.js';
+  const aimedAtCnl = (raw) => !['', PROBE].includes(cnlPath(raw));
 
   /** Hands one submission to the isolated world without making the page wait. */
   const hand = (path, fields) => {
@@ -69,8 +74,10 @@
     return out;
   };
 
-  // Byte-identical to the Go server's reply.
+  // Byte-identical to the Go server's replies.
+  const PROBE_ANSWER = "jdownloader=true;\nvar version='90000';\n";
   const ok = () => new Response('success\r\n', { status: 200, headers: { 'Content-Type': 'text/plain' } });
+  const probed = () => new Response(PROBE_ANSWER, { status: 200, headers: { 'Content-Type': 'text/javascript' } });
 
   // A URL object carries its address in href, a Request in url.
   const targetOf = (input) => (typeof input === 'string' ? input : (input?.url ?? input?.href ?? String(input ?? '')));
@@ -97,8 +104,9 @@
       win.fetch = function (input, init) {
         try {
           const url = targetOf(input);
-          if (url && aimedAtCnl(url)) {
-            const path = new URL(url, location.href).pathname;
+          const path = url && cnlPath(url);
+          if (path === PROBE) return Promise.resolve(probed());
+          if (path) {
             return fetchFields(input, init).then((fields) => {
               hand(path, fields);
               return ok();
@@ -121,7 +129,7 @@
       this.__klCnl = undefined;
       for (const key of Object.keys(XHR_ANSWER)) delete this[key];
       try {
-        if (url && aimedAtCnl(url)) this.__klCnl = new URL(url, location.href).pathname;
+        if (url) this.__klCnl = cnlPath(url);
       } catch {
         /* see above */
       }
@@ -129,9 +137,10 @@
     };
     proto.send = function (body) {
       if (!this.__klCnl) return theirSend.apply(this, arguments);
-      hand(this.__klCnl, fieldsFromBody(body));
+      const probe = this.__klCnl === PROBE;
+      if (!probe) hand(this.__klCnl, fieldsFromBody(body));
       // Complete the request the page waits for, or it reports a failure.
-      for (const [key, value] of Object.entries(XHR_ANSWER)) Object.defineProperty(this, key, { value, configurable: true });
+      for (const [key, value] of Object.entries({ ...XHR_ANSWER, ...(probe && { responseText: PROBE_ANSWER }) })) Object.defineProperty(this, key, { value, configurable: true });
       // The events reach the onload and onreadystatechange properties too, so
       // calling those as well would run them twice.
       win.setTimeout(() => {
