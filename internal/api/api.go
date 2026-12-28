@@ -43,14 +43,17 @@ func Handler(a *app.App) http.Handler {
 	a.OnSignInEnded(func(ctx context.Context, account string, what signin.Ending) error {
 		// A window lasts no longer than the way in that opened it.
 		reg.windows.endAll()
-		return end(ctx, account, what)
+		err := end(ctx, account, what)
+		reg.browserStreams.endAll()
+		return err
 	})
 	switched := func() {
 		// Streams and windows were let in under the other rule.
 		reg.windows.endAll()
+		reg.browserStreams.endAll()
 		a.Hub.DropAll()
 	}
-	var inner http.Handler = reg.windows.front(bearerScheme(a.SignIn.Guard(fortressTabs(a, reg.proxySeen.note(sameOrigin(signInRoutes(a, switched, guard(a, reg, mux))))))))
+	var inner http.Handler = reg.windows.front(bearerScheme(a.SignIn.Guard(knownNames(a, reg, fortressTabs(a, reg.proxySeen.note(sameOrigin(signInRoutes(a, switched, guard(a, reg, mux)))))))))
 	if a.MasterLock != nil {
 		inner = masterGate(a, reg.tries, inner)
 	}
@@ -191,8 +194,9 @@ func guard(a *app.App, reg *Registry, next http.Handler) http.Handler {
 // visitor's browser. The UI is served from the same origin as the API, so the
 // only cross-origin caller is the browser extension on the relay socket
 // (extensionDialsRelay). A site that points its own domain at
-// this address passes here, and with a password set the session cookie,
-// which the browser keeps for the real name, is what stops it.
+// this address passes here: with a password set the session cookie, which the
+// browser keeps for the real name, is what stops it, and without one
+// knownNames.
 //
 // Sec-Fetch-Site is set by the browser itself and no page can change it, so it
 // still says cross-site where a privacy setting has dropped the Origin. Only
@@ -205,7 +209,7 @@ func sameOrigin(next http.Handler) http.Handler {
 			http.Error(w, "cross-origin requests are not allowed", http.StatusForbidden)
 			return
 		}
-		if changesState(r.Method) && r.Header.Get("Sec-Fetch-Site") == "cross-site" {
+		if (changesState(r.Method) || asksOutside[r.URL.Path]) && r.Header.Get("Sec-Fetch-Site") == "cross-site" {
 			http.Error(w, "cross-site requests are not allowed", http.StatusForbidden)
 			return
 		}

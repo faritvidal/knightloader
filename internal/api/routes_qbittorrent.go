@@ -255,6 +255,11 @@ func (qb *qbitClient) serve(w http.ResponseWriter, r *http.Request) {
 		qbitText(w, http.StatusBadRequest, "Bad Request")
 		return
 	}
+	// The body may arrive long after the head, when the token is gone.
+	if _, ok := qb.authorized(r); !ok {
+		qbitText(w, http.StatusForbidden, "Forbidden")
+		return
+	}
 
 	switch call {
 	case "app/version":
@@ -470,6 +475,7 @@ func (qb *qbitClient) add(w http.ResponseWriter, r *http.Request, admin bool) {
 			items = append(items, item)
 		}
 	}
+	fetched := 0
 	for _, line := range strings.Split(r.FormValue("urls"), "\n") {
 		u := strings.TrimSpace(line)
 		if u == "" {
@@ -477,9 +483,21 @@ func (qb *qbitClient) add(w http.ResponseWriter, r *http.Request, admin bool) {
 		}
 		// A link that leads to no torrent is left out, as qBittorrent leaves
 		// out one it cannot load.
-		if item, ok := qb.linkItem(r.Context(), u); ok {
-			items = append(items, item)
+		item, ok := qb.linkItem(r.Context(), u)
+		if !ok {
+			continue
 		}
+		items = append(items, item)
+		// The links together bring no more than an upload may.
+		if fetched += len(item.uri); fetched > qbitMaxAdd {
+			qbitText(w, http.StatusRequestEntityTooLarge, "Request Entity Too Large")
+			return
+		}
+	}
+	// Fetching the links takes its time, and the token may be gone by now.
+	if _, ok := qb.authorized(r); !ok {
+		qbitText(w, http.StatusForbidden, "Forbidden")
+		return
 	}
 	if len(items) == 0 {
 		qbitText(w, http.StatusOK, "Fails.")
@@ -612,10 +630,12 @@ func magnetItem(u string) qbitItem {
 // fetch reads a link as far as a .torrent can reach, or returns the magnet it
 // redirects to. A failure returns nothing.
 func (qb *qbitClient) fetch(ctx context.Context, u string) (magnet string, body []byte) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
+	req, err := http.NewRequest(http.MethodGet, u, nil)
 	if err != nil {
 		return "", nil
 	}
+	// A public link must not redirect into the home network.
+	req = req.WithContext(httpx.Confine(ctx, httpx.ScopeOfHostFor(ctx, httpx.ClassHosters, req.URL.Hostname())))
 	resp, err := qb.fetcher.Do(req)
 	if err != nil {
 		return "", nil
@@ -635,7 +655,7 @@ func (qb *qbitClient) fetch(ctx context.Context, u string) (magnet string, body 
 }
 
 func newQbitFetcher() *http.Client {
-	c := httpx.New(httpx.Options{Timeout: qbitFetchTimeout})
+	c := httpx.New(httpx.Options{Timeout: qbitFetchTimeout, Class: httpx.ClassHosters})
 	follow := c.CheckRedirect
 	c.CheckRedirect = func(req *http.Request, via []*http.Request) error {
 		// net/http cannot follow a redirect to a magnet, and the magnet is

@@ -15,6 +15,7 @@ package api
 // second factor.
 
 import (
+	"context"
 	"net/http"
 	"net/url"
 	"strings"
@@ -42,6 +43,10 @@ func registerDebridDrive(reg *Registry, a *app.App) {
 		"refuse every other method on the debrid drive, the writes among them: MKCOL with 403, the rest with 405; same switch, same credential", serve)
 }
 
+// maxPropfind bounds a request body on the drive. The longest, a PROPFIND that
+// names its properties, takes a few hundred bytes.
+const maxPropfind = 64 << 10
+
 func serveDrive(a *app.App, w http.ResponseWriter, r *http.Request) {
 	// The switch comes before the credential, so a closed drive does not
 	// reveal whether a token would have worked. The wording matches the /api/
@@ -50,11 +55,7 @@ func serveDrive(a *app.App, w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "no such endpoint: "+r.Method+" "+r.URL.Path, http.StatusNotFound)
 		return
 	}
-	var tok apitoken.Token
-	ok := false
-	if secret := tokenSecret(r); secret != "" {
-		tok, ok = anyToken(a, secret)
-	}
+	tok, ok := anyToken(a, tokenSecret(r))
 	if !ok {
 		w.Header().Set("WWW-Authenticate", `Basic realm="KnightLoader debrid drive", charset="UTF-8"`)
 		http.Error(w, "the debrid drive needs an API token of this instance that can read", http.StatusUnauthorized)
@@ -64,6 +65,8 @@ func serveDrive(a *app.App, w http.ResponseWriter, r *http.Request) {
 		refuseScope(w, apitoken.ScopeRead)
 		return
 	}
+	// The webdav package reads the list of asked properties without a limit.
+	r.Body = http.MaxBytesReader(w, r.Body, maxPropfind)
 	// The base path is off the request by now, and webdav names every entry
 	// by the path it was asked under, which the client compares with its own.
 	prefix := drivePrefix
@@ -73,7 +76,14 @@ func serveDrive(a *app.App, w http.ResponseWriter, r *http.Request) {
 		r.URL.Path = base + r.URL.Path
 		r.URL.RawPath = ""
 	}
-	a.DebridDrive.Serve(w, r, prefix)
+	ctx, cancel := context.WithCancel(r.Context())
+	defer cancel()
+	// A film plays for hours, long enough for its token to be deleted meanwhile.
+	go endUnless(ctx, cancel, func() bool {
+		tok, ok := anyToken(a, tokenSecret(r))
+		return ok && tok.Has(apitoken.ScopeRead) && a.Settings.Get().DebridDrive.Enabled
+	})
+	a.DebridDrive.Serve(w, r.WithContext(ctx), prefix)
 }
 
 // askedBasePath is the base path in front of the path the client asked for.

@@ -28,6 +28,10 @@ func registerLinks(reg *Registry, a *app.App) {
 				// Click'n'Load bridge on the user's desktop. Absent means the
 				// paste box.
 				Origin string `json:"origin"`
+				// Page is the web page that chose the links itself, as a
+				// Click'n'Load button does. They lead no further inside the
+				// network than that page and go out without the site sessions.
+				Page string `json:"page"`
 				// Passwords ride along with a Click'n'Load submission, the one
 				// moment an archive password is known without asking for it.
 				Passwords []string `json:"passwords"`
@@ -117,13 +121,15 @@ func registerLinks(reg *Registry, a *app.App) {
 				return
 			}
 			var batch app.LinkBatch
-			if len(body.Passwords) > 0 {
-				// Click'n'Load offers several candidate passwords rather than the
-				// form's one, so it keeps its own path.
+			switch {
+			// Click'n'Load offers several candidate passwords rather than the
+			// form's one, so it keeps its own path.
+			case len(body.Passwords) > 0 && body.Page != "":
+				batch.Created = a.AddPageLinks(urls, body.Package, body.Passwords, body.Page)
+			case len(body.Passwords) > 0:
 				batch.Created = a.AddLinksWithPasswords(urls, body.Package, body.Passwords, origin)
-			} else {
-				var err error
-				batch, err = a.AddLinkBatch(urls, body.Package, origin, app.LinkBatchOptions{
+			default:
+				opts := app.LinkBatchOptions{
 					Dir:              body.Dir,
 					Password:         body.Password,
 					DownloadPassword: body.DownloadPassword,
@@ -141,7 +147,12 @@ func registerLinks(reg *Registry, a *app.App) {
 					Start:            body.Start,
 					ByAdmin:          addsAsAdmin(a, r),
 					Resolver:         body.Resolver,
-				})
+				}
+				if body.Page != "" {
+					opts = opts.ChosenBy(body.Page)
+				}
+				var err error
+				batch, err = a.AddLinkBatch(urls, body.Package, origin, opts)
 				if err != nil {
 					// Usually a destination folder that was just typed and is
 					// wrong.

@@ -256,16 +256,15 @@ func fromPhone(r *http.Request) bool {
 }
 
 // insideDownloadFolders reports whether the folder a body names, if any, lies
-// in a folder downloads already go to. It decodes the way decodeJSON does, so
-// no body reads one way here and another in the handler.
+// in a folder downloads already go to. It decodes the way picksFolder does.
 func insideDownloadFolders(a *app.App, _ *http.Request, body []byte) bool {
 	var b struct {
-		Dir *string `json:"dir"`
+		Dir string `json:"dir"`
 	}
-	if err := json.NewDecoder(bytes.NewReader(body)).Decode(&b); err != nil || b.Dir == nil {
+	if err := json.NewDecoder(bytes.NewReader(body)).Decode(&b); err != nil {
 		return true
 	}
-	return a.InsideDownloadFolders(*b.Dir)
+	return a.InsideDownloadFolders(b.Dir)
 }
 
 // admitGroup decides a call from a member of the group before anything else

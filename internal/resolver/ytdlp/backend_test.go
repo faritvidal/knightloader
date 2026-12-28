@@ -32,6 +32,11 @@ func TestMain(m *testing.M) {
 	case "title":
 		fmt.Println(`{"title":"Rick Astley - Never Gonna Give You Up (Official Video)","formats":[]}`)
 		os.Exit(0)
+	case "proxy":
+		if i := slices.Index(os.Args, "--proxy"); i > 0 {
+			fmt.Printf("{\"title\":%q,\"formats\":[]}\n", os.Args[i+1])
+		}
+		os.Exit(0)
 	case "signin":
 		// Members only, unless a cookie file comes along.
 		for _, a := range os.Args {
@@ -426,6 +431,19 @@ func TestProbeTitleReturnsErrorOnEmptyOutput(t *testing.T) {
 	got, err := b.ProbeTitle(context.Background(), "https://youtube.com/watch?v=x", nil)
 	if err == nil {
 		t.Fatalf("ProbeTitle returned no error for empty output (title = %q)", got.Title)
+	}
+}
+
+func TestAProbeTakesTheProxyOfItsContext(t *testing.T) {
+	b := fakeYtdlpBackend(t, "proxy")
+	b.Proxy = func() string { return "http://127.0.0.1:1" }
+	for want, ctx := range map[string]context.Context{
+		"http://127.0.0.1:1": context.Background(),
+		"http://127.0.0.1:2": WithProxy(context.Background(), "http://127.0.0.1:2"),
+	} {
+		if got, err := b.ProbeTitle(ctx, "https://youtube.com/watch?v=x", nil); err != nil || got.Title != want {
+			t.Errorf("the probe went through %q, %v, want %q", got.Title, err, want)
+		}
 	}
 }
 

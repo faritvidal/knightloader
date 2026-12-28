@@ -5,6 +5,7 @@ import (
 	"context"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -44,12 +45,17 @@ func TestASnapshotWithoutSecretsHoldsNone(t *testing.T) {
 	if err := signInStore(t, live).Apply(context.Background(), signin.Doc{Kind: "account", ID: "owner", Data: []byte(`{"id":"owner","password":"owner-hash"}`)}); err != nil {
 		t.Fatal(err)
 	}
+	if err := live.SetParked(`{"feeds":"PARKED"}`); err != nil {
+		t.Fatal(err)
+	}
 	snapshot := snapshotOf(t, live)
 	if err := OpenPasswordsIn(snapshot.DB, key); err != nil {
 		t.Fatal(err)
 	}
 
-	tasks, err := StripSecretsIn(snapshot.DB, asParked)
+	tasks, err := StripSecretsIn(snapshot.DB, func(doc string) (string, error) {
+		return strings.ReplaceAll(doc, "PARKED", ""), nil
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -60,7 +66,7 @@ func TestASnapshotWithoutSecretsHoldsNone(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, secret := range []string{archivePassword, downloadPassword, "owner-hash"} {
+	for _, secret := range []string{archivePassword, downloadPassword, "owner-hash", "PARKED"} {
 		if bytes.Contains(raw, []byte(secret)) {
 			t.Errorf("the snapshot still holds %q", secret)
 		}
@@ -168,7 +174,7 @@ func TestASnapshotWithoutSecretsStripsWhatASwitchedOffModuleParked(t *testing.T)
 	dir := t.TempDir()
 	live := openAt(t, filepath.Join(dir, "live.db"), newKey(t))
 	defer live.Close()
-	if err := live.SetUIState(ParkedKey, `{"feeds":"parked-key"}`); err != nil {
+	if err := live.SetUIState(ParkedState, `{"feeds":"parked-key"}`); err != nil {
 		t.Fatal(err)
 	}
 	if err := live.Save(&core.Task{ID: "a", Error: "Get https://u:error-login@host.example/f", Status: core.StatusError, CreatedAt: time.Now()}); err != nil {
@@ -195,7 +201,7 @@ func TestASnapshotWithoutSecretsStripsWhatASwitchedOffModuleParked(t *testing.T)
 	if err := restored.KeepParkedFrom(live.DB()); err != nil {
 		t.Fatal(err)
 	}
-	if got, err := restored.UIState(ParkedKey); err != nil || got != `{"feeds":"parked-key"}` {
+	if got, err := restored.UIState(ParkedState); err != nil || got != `{"feeds":"parked-key"}` {
 		t.Errorf("the restore has %q, %v parked, want what the instance had", got, err)
 	}
 }

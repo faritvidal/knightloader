@@ -25,6 +25,18 @@ import (
 // that is slow to answer.
 const peerWatchersWait = 5 * time.Second
 
+// watchHolder names whoever renews a watcher's lease with r, "" for a page of
+// the interface.
+func watchHolder(r *http.Request) string {
+	if c, ok := memberOf(r); ok {
+		return "member " + c.ID
+	}
+	if tok, ok := tokenOf(r); ok {
+		return "token " + tok.ID
+	}
+	return ""
+}
+
 func registerClipWatch(reg *Registry, a *app.App) {
 	reg.Add(http.MethodGet, "/api/clipboard-watchers",
 		"the clipboard watchers of the group, this instance's and every reachable peer's; ?local=1 for this instance's alone",
@@ -46,7 +58,7 @@ func registerClipWatch(reg *Registry, a *app.App) {
 			if !decodeJSON(w, r, &body) {
 				return
 			}
-			stop, err := a.ClipWatch.Renew(clipwatch.Watcher{ID: r.PathValue("id"), Name: body.Name, Kind: body.Kind}, time.Now())
+			stop, err := a.ClipWatch.Renew(clipwatch.Watcher{ID: r.PathValue("id"), Name: body.Name, Kind: body.Kind, Holder: watchHolder(r)}, time.Now())
 			if errors.Is(err, clipwatch.ErrInvalid) {
 				http.Error(w, err.Error(), http.StatusBadRequest)
 				return
@@ -58,9 +70,9 @@ func registerClipWatch(reg *Registry, a *app.App) {
 		"a clipboard watcher switched off where it runs; ?pause=1 for one that stays switched on but stops renewing for now, which keeps a stop asked of it",
 		func(w http.ResponseWriter, r *http.Request) {
 			if r.URL.Query().Get("pause") != "" {
-				a.ClipWatch.Pause(r.PathValue("id"))
+				a.ClipWatch.Pause(r.PathValue("id"), watchHolder(r))
 			} else {
-				a.ClipWatch.Leave(r.PathValue("id"))
+				a.ClipWatch.Leave(r.PathValue("id"), watchHolder(r))
 			}
 			w.WriteHeader(http.StatusNoContent)
 		})

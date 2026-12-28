@@ -9,14 +9,10 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/core"
 )
 
-// ParkedKey is the interface state a switched-off module's settings wait in.
-const ParkedKey = "features"
-
-// StripSecretsIn empties the task passwords in db, a backup's copy of the
-// store, takes the logins out of the links it keeps, runs what is stored under
-// ParkedKey through parked and drops its sign-in, for a backup that goes
-// without its secrets. It returns the tasks that had a password. The database
-// is rebuilt, so none of them stays behind on a free page.
+// StripSecretsIn takes the secrets out of db, a backup's copy of the store that
+// OpenPasswordsIn went over, and returns the tasks that had a password. parked
+// strips the ParkedState bucket. The database is rebuilt, so no secret stays
+// behind on a free page.
 func StripSecretsIn(db *sql.DB, parked func(string) (string, error)) ([]string, error) {
 	rows, err := db.Query(`SELECT id FROM tasks WHERE password != '' OR download_password != '' ORDER BY id`)
 	if err != nil {
@@ -51,7 +47,7 @@ func StripSecretsIn(db *sql.DB, parked func(string) (string, error)) ([]string, 
 
 func stripParked(db *sql.DB, strip func(string) (string, error)) error {
 	var value string
-	err := db.QueryRow(`SELECT value FROM uistate WHERE key = ?`, ParkedKey).Scan(&value)
+	err := db.QueryRow(`SELECT value FROM uistate WHERE key = ?`, ParkedState).Scan(&value)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil
 	}
@@ -61,7 +57,7 @@ func stripParked(db *sql.DB, strip func(string) (string, error)) error {
 	if err != nil {
 		return err
 	}
-	_, err = db.Exec(`UPDATE uistate SET value = ? WHERE key = ?`, value, ParkedKey)
+	_, err = db.Exec(`UPDATE uistate SET value = ? WHERE key = ?`, value, ParkedState)
 	return err
 }
 
@@ -75,7 +71,7 @@ func (s *Store) KeepParkedFrom(live *sql.DB) error {
 	if ok, err := hasTable(live, "uistate"); err != nil || !ok {
 		return err
 	}
-	err := copyRows(live, `SELECT key, value, changed_at FROM uistate WHERE key = '`+ParkedKey+`'`,
+	err := copyRows(live, `SELECT key, value, changed_at FROM uistate WHERE key = '`+ParkedState+`'`,
 		s.db.DB, `INSERT OR REPLACE INTO uistate (key, value, changed_at) VALUES (?, ?, ?)`)
 	if err != nil {
 		return fmt.Errorf("store: KeepParkedFrom: %w", err)

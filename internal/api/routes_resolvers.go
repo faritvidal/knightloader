@@ -6,11 +6,9 @@ package api
 import (
 	"errors"
 	"net/http"
-	"net/url"
 	"strings"
 
 	"github.com/junkerderprovinz/knightloader/internal/app"
-	"github.com/junkerderprovinz/knightloader/internal/httpx"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/ytdlp"
 )
 
@@ -88,15 +86,13 @@ func registerResolvers(reg *Registry, a *app.App) {
 		"what one yt-dlp link (?url=) offers for each row: resolutions and video tracks, audio tracks and languages, subtitles and their formats, the thumbnail and whether it has a description, from one yt-dlp probe shared with the link's staging; pinned=true asks as for a link pinned to yt-dlp, whichever backend its host belongs to",
 		func(w http.ResponseWriter, r *http.Request) {
 			q := r.URL.Query()
-			link := strings.TrimSpace(q.Get("url"))
-			// A web page can have the browser send this without seeing the
-			// answer, and must not reach the home network with it.
-			if u, err := url.Parse(link); err == nil && r.Header.Get("Sec-Fetch-Site") == "cross-site" &&
-				httpx.ScopeOfHostFor(r.Context(), httpx.ClassYtdlp, u.Hostname()) != httpx.ScopePublic {
-				http.Error(w, app.ErrNotAMediaLink.Error(), http.StatusBadRequest)
+			leave, err := reg.linkChecks.enter(r.Context(), checkerOf(r))
+			if err != nil {
+				writeRefusal(w, http.StatusTooManyRequests, "throttled", err.Error(), nil)
 				return
 			}
-			menus, err := a.LinkQualities(r.Context(), link, q.Get("pinned") == "true", addsAsAdmin(a, r))
+			defer leave()
+			menus, err := a.LinkQualities(r.Context(), strings.TrimSpace(q.Get("url")), q.Get("pinned") == "true", addsAsAdmin(a, r))
 			switch {
 			case errors.Is(err, app.ErrNotAMediaLink):
 				http.Error(w, err.Error(), http.StatusBadRequest)

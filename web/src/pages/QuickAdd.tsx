@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { addLinksWithOptions, remove, type Task } from '../lib/api';
 import { useT } from '../lib/i18n';
@@ -26,6 +26,10 @@ type Phase =
   | { kind: 'error'; message: string }
   | { kind: 'undone' };
 
+/** SETTLE_MS is how long the page is in front before Add answers. A site that
+ *  opens it under a double-click would otherwise get the second click. */
+const SETTLE_MS = 600;
+
 export function QuickAdd() {
   const { t } = useT();
   const [params] = useSearchParams();
@@ -45,6 +49,14 @@ export function QuickAdd() {
 
   const [phase, setPhase] = useState<Phase>({ kind: 'form' });
   const [manual, setManual] = useState(shared);
+  const inFrontSince = useRef(performance.now());
+  useEffect(() => {
+    const came = () => {
+      inFrontSince.current = performance.now();
+    };
+    window.addEventListener('focus', came);
+    return () => window.removeEventListener('focus', came);
+  }, []);
   const isPopup = typeof window !== 'undefined' && !!window.opener;
 
   async function stage(blob: string) {
@@ -110,7 +122,13 @@ export function QuickAdd() {
                 icon={<IconAdd />}
                 autoFocus={!!shared}
                 disabled={manual.trim() === ''}
-                onClick={() => void stage(manual)}
+                onKeyDown={(e) => {
+                  // An Enter still held from the page before is not an answer.
+                  if (e.repeat) e.preventDefault();
+                }}
+                onClick={() => {
+                  if (performance.now() - inFrontSince.current >= SETTLE_MS) void stage(manual);
+                }}
               >
                 {t('quickadd.add')}
               </Button>

@@ -5,10 +5,12 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net"
 	"net/http"
 	"net/http/httputil"
 	"net/netip"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -27,6 +29,32 @@ type egress struct {
 	resolve func(ctx context.Context, host string) ([]netip.Addr, error)
 	connect func(ctx context.Context, network, address string) (net.Conn, error)
 	forward *httputil.ReverseProxy
+
+	mu   sync.Mutex
+	open map[*outgoing]struct{}
+}
+
+// outgoing is a connection drop can end until it closes by itself.
+type outgoing struct {
+	net.Conn
+	e *egress
+}
+
+func (o *outgoing) Close() error {
+	o.e.mu.Lock()
+	delete(o.e.open, o)
+	o.e.mu.Unlock()
+	return o.Conn.Close()
+}
+
+// drop ends every connection that is open.
+func (e *egress) drop() {
+	e.mu.Lock()
+	open := slices.Collect(maps.Keys(e.open))
+	e.mu.Unlock()
+	for _, o := range open {
+		_ = o.Close()
+	}
 }
 
 func startEgress(resolve func(context.Context, string) ([]netip.Addr, error), connect func(context.Context, string, string) (net.Conn, error)) (*egress, error) {
@@ -34,7 +62,7 @@ func startEgress(resolve func(context.Context, string) ([]netip.Addr, error), co
 	if err != nil {
 		return nil, err
 	}
-	e := &egress{ln: ln, resolve: resolve, connect: connect}
+	e := &egress{ln: ln, resolve: resolve, connect: connect, open: map[*outgoing]struct{}{}}
 	e.forward = &httputil.ReverseProxy{
 		Rewrite:   func(*httputil.ProxyRequest) {},
 		Transport: &http.Transport{DialContext: e.dial, ForceAttemptHTTP2: false},
@@ -124,5 +152,13 @@ func (e *egress) dial(ctx context.Context, network, address string) (net.Conn, e
 			return nil, fmt.Errorf("%w (%s is %s)", errInside, host, a)
 		}
 	}
-	return e.connect(ctx, network, net.JoinHostPort(addrs[0].Unmap().String(), port))
+	c, err := e.connect(ctx, network, net.JoinHostPort(addrs[0].Unmap().String(), port))
+	if err != nil {
+		return nil, err
+	}
+	o := &outgoing{Conn: c, e: e}
+	e.mu.Lock()
+	e.open[o] = struct{}{}
+	e.mu.Unlock()
+	return o, nil
 }

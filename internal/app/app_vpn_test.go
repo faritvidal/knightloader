@@ -16,6 +16,7 @@ import (
 
 	"github.com/junkerderprovinz/knightloader/internal/core"
 	"github.com/junkerderprovinz/knightloader/internal/httpx"
+	"github.com/junkerderprovinz/knightloader/internal/sitelogin"
 	"github.com/junkerderprovinz/knightloader/internal/usenet/local"
 	"github.com/junkerderprovinz/knightloader/internal/vpn/vpntest"
 	"github.com/junkerderprovinz/knightloader/internal/vpnconn"
@@ -251,5 +252,27 @@ func TestARunningYtdlpDownloadFollowsItsVPNSwitch(t *testing.T) {
 	a.VPN.SetRoutes(vpnconn.Routes{Ytdlp: true})
 	if second := run(2); !strings.Contains(second, "--proxy "+a.vpnProxy.URL().String()) {
 		t.Errorf("yt-dlp went on as %s, want the VPN's proxy", second)
+	}
+}
+
+func TestTheBrowserWindowsFollowTheVPNSwitches(t *testing.T) {
+	a := newAccountsTestApp(t)
+	connectedVPN(t, a)
+	patreon, _ := sitelogin.Lookup("patreon")
+	for _, c := range []struct {
+		routes   vpnconn.Routes
+		site     sitelogin.Site
+		throughs bool
+	}{
+		{vpnconn.Routes{}, patreon, false},
+		{vpnconn.Routes{Hosters: true}, patreon, false},
+		{vpnconn.Routes{Ytdlp: true}, patreon, true},
+		{vpnconn.Routes{Ytdlp: true}, sitelogin.Site{ID: protectorSite}, false},
+		{vpnconn.Routes{Hosters: true}, sitelogin.Site{ID: protectorSite}, true},
+	} {
+		a.VPN.SetRoutes(c.routes)
+		if got := a.windowRoute(signInTraffic(c.site)); (got != nil) != c.throughs {
+			t.Errorf("with %+v the window for %s goes through the VPN: %v, want %v", c.routes, c.site.ID, got != nil, c.throughs)
+		}
 	}
 }

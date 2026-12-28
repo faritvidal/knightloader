@@ -158,9 +158,9 @@ func stillAdmitted(a *app.App, r *http.Request) bool {
 		_, ok := mcpToken(a, bearerToken(r))
 		return ok
 	case v.Via == signin.ViaAnyone:
-		return a.SignIn.Anyone()
+		return a.SignIn.Anyone() && ownHost(a, r.Host)
 	case v.Via == signin.ViaNoSignIn:
-		return a.SignIn.NoSignIn()
+		return a.SignIn.NoSignIn() && ownHost(a, r.Host)
 	case v.Via == signin.ViaToken:
 		_, ok := anyToken(a, bearerToken(r))
 		return ok
@@ -255,6 +255,9 @@ func signInEnded(a *app.App) func(context.Context, string, signin.Ending) error 
 	return func(ctx context.Context, account string, what signin.Ending) error {
 		a.Ending.Lock()
 		defer a.Ending.Unlock()
+		// A live stream was let in when it opened and would go on delivering
+		// to the sessions that have just ended.
+		defer a.Hub.DropAll()
 		switch what {
 		case signin.EndReset, signin.EndFirstPassword:
 			// A token an MCP client got while the app was open would
@@ -291,9 +294,6 @@ func signInEnded(a *app.App) func(context.Context, string, signin.Ending) error 
 				log.Printf("signin: after the reset, leaving the pairing group: %v", err)
 			}
 		}
-		// A live stream was let in when it opened and would go on delivering
-		// to the sessions that have just ended.
-		a.Hub.DropAll()
 		return nil
 	}
 }

@@ -285,7 +285,7 @@ export interface TorrentFileView extends TorrentFile {
 /** fetchTorrentFiles lists a torrent task's files, empty for a magnet whose
  *  swarm has not sent the list yet. */
 export async function fetchTorrentFiles(id: string, base = '/api'): Promise<TorrentFileView[]> {
-  return (await json<TorrentFileView[] | null>(await fetch(`${base}/tasks/${id}/torrent-files`))) ?? [];
+  return (await json<TorrentFileView[] | null>(await fetch(`${base}/tasks/${encodeURIComponent(id)}/torrent-files`))) ?? [];
 }
 
 /**
@@ -295,7 +295,7 @@ export async function fetchTorrentFiles(id: string, base = '/api'): Promise<Torr
  */
 export async function selectTorrentFiles(id: string, paths: string[], base = '/api'): Promise<TorrentFileView[]> {
   return (
-    (await json<TorrentFileView[] | null>(await post(`${base}/tasks/${id}/torrent-files`, { selectedPaths: paths }))) ?? []
+    (await json<TorrentFileView[] | null>(await post(`${base}/tasks/${encodeURIComponent(id)}/torrent-files`, { selectedPaths: paths }))) ?? []
   );
 }
 
@@ -325,7 +325,7 @@ export interface PieceMap {
  * after an HTTP download is asked about.
  */
 export async function fetchPieces(id: string, base = '/api'): Promise<PieceMap | null> {
-  return json<PieceMap | null>(await fetch(`${base}/tasks/${id}/pieces`));
+  return json<PieceMap | null>(await fetch(`${base}/tasks/${encodeURIComponent(id)}/pieces`));
 }
 
 /** What a subscription follows: a feed, a yt-dlp channel or playlist, or a MediathekViewWeb search. */
@@ -1222,6 +1222,7 @@ export class ApiError extends Error {
 
 const unauthorizedListeners = new Set<() => void>();
 const lockedListeners = new Set<() => void>();
+const unknownHostListeners = new Set<(host: string) => void>();
 
 /**
  * onDesktopLocked calls fn whenever a call is answered with 423, which the
@@ -1248,6 +1249,17 @@ export function onUnauthorized(fn: () => void): () => void {
 }
 
 /**
+ * onUnknownHost calls fn whenever the server refuses a call because nobody
+ * allowed the host name the page was opened under.
+ */
+export function onUnknownHost(fn: (host: string) => void): () => void {
+  unknownHostListeners.add(fn);
+  return () => {
+    unknownHostListeners.delete(fn);
+  };
+}
+
+/**
  * refusal reads a refused response. A JSON envelope keeps its code, so the
  * refusal can be translated; any other body is the server's sentence.
  */
@@ -1263,7 +1275,9 @@ export async function refusal(r: Response): Promise<ApiError> {
       field?: string;
       // The kit's refusals, such as a change that wants a fresh sign-in.
       detail?: string;
+      host?: string;
     };
+    if (p?.code === 'unknownHost') for (const fn of unknownHostListeners) fn(p.host || location.hostname);
     if (p && typeof p.error === 'string') {
       const e = new ApiError(p.error, p.code, p.params, r.status);
       e.field = p.field;
@@ -1304,6 +1318,21 @@ const post = (path: string, body: unknown) =>
 // apiBase returns the API prefix for an instance ('' = this instance).
 export const apiBase = (instance: string): string =>
   instance ? `/api/instances/${encodeURIComponent(instance)}` : '/api';
+
+/** The host names this instance opens under (internal/api/hosts.go). */
+export interface HostNames {
+  /** Whether an unknown name is refused, which it is while nobody has to sign in. */
+  asks: boolean;
+  allowed: string[];
+  /** The names refused lately. */
+  waiting: string[];
+}
+
+export const fetchHosts = async () => json<HostNames>(await fetch('/api/hosts'));
+export const allowHost = async (host: string) => json<HostNames>(await post('/api/hosts', { host }));
+export const dismissHost = async (host: string) => json<HostNames>(await post('/api/hosts/dismiss', { host }));
+export const dropHost = async (host: string) =>
+  json<HostNames>(await fetch(`/api/hosts/${encodeURIComponent(host)}`, { method: 'DELETE' }));
 
 /** What an instance's card says under its name. */
 export interface InstanceAbout {
@@ -1563,15 +1592,15 @@ export interface FileConflict {
 export type ConflictAnswer = 'existing' | 'new' | 'both';
 
 export const resolveConflict = async (id: string, keep: ConflictAnswer, base = '/api') =>
-  ok(await post(`${base}/tasks/${id}/conflict`, { keep }));
+  ok(await post(`${base}/tasks/${encodeURIComponent(id)}/conflict`, { keep }));
 
 export const pause = (id: string, base = '/api') =>
-  fetch(`${base}/tasks/${id}/pause`, { method: 'POST' });
+  fetch(`${base}/tasks/${encodeURIComponent(id)}/pause`, { method: 'POST' });
 export const resume = (id: string, base = '/api') =>
-  fetch(`${base}/tasks/${id}/resume`, { method: 'POST' });
+  fetch(`${base}/tasks/${encodeURIComponent(id)}/resume`, { method: 'POST' });
 // remove drops a task from the list; withFiles also deletes what was downloaded.
 export const remove = (id: string, base = '/api', withFiles = false) =>
-  fetch(`${base}/tasks/${id}${withFiles ? '?files=1' : ''}`, { method: 'DELETE' });
+  fetch(`${base}/tasks/${encodeURIComponent(id)}${withFiles ? '?files=1' : ''}`, { method: 'DELETE' });
 
 // recheckTasks re-resolves collected links and refreshes their online state
 // (empty = every collected link).
@@ -1643,7 +1672,7 @@ export async function startExtraction(ids: string[], base = '/api'): Promise<Ext
 // abortExtraction stops one unpacking and removes its half-written output. It
 // throws when the job has already finished, so the button does not look dead.
 export async function abortExtraction(id: string, base = '/api'): Promise<void> {
-  const r = await post(`${base}/extract/${id}/abort`, {});
+  const r = await post(`${base}/extract/${encodeURIComponent(id)}/abort`, {});
   if (!r.ok) throw new ApiError((await r.text()).trim() || String(r.status));
 }
 
@@ -4604,6 +4633,8 @@ export interface ConnectInfo {
   /** This instance's own key as the others list it while it waits for
    *  approval there, '' outside a group. */
   fingerprint: string;
+  /** The id the group knows this instance by, '' outside a group. */
+  id: string;
   /** Whether this instance was paired by a relay key typed in by hand, which
    *  the update took away, and has not paired with the phrase since. */
   relayKeyDropped: boolean;
@@ -5143,13 +5174,13 @@ export interface VpnState {
 }
 
 /**
- * vpnRoute calls the instance's VPN routes, and the browser-side stand-in
- * (lib/vpnMock.ts) while the instance has none, so the page can be tried
- * before the engine ships.
+ * vpnRoute calls the instance's VPN routes, and in development the
+ * browser-side stand-in (lib/vpnMock.ts) where the instance has none. The
+ * stand-in keeps the logins it is given in the clear.
  */
 async function vpnRoute(path: string, init?: RequestInit): Promise<VpnState> {
   const r = await fetch(`/api/vpn${path}`, init);
-  if (r.status === 404 || r.status === 405) {
+  if (import.meta.env.DEV && (r.status === 404 || r.status === 405)) {
     const { mockVpn } = await import('./vpnMock');
     return mockVpn(path, init);
   }

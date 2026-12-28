@@ -30,11 +30,13 @@ const PRINT_LENGTH = 8;
 /** Every server instance opens: through the fortress where it offers its
  *  pages, else as its status window. A phone has nothing to open, and
  *  neither has a member that never said its app, which gets a card of its
- *  own under its device's name. */
-export function fortressApps(members: FortressMember[], ago: (unix: number) => string): FortressApp[] {
+ *  own under its device's name. The instances of the pairing, null until they
+ *  are known, stand on the group's card. A member that calls itself
+ *  KnightLoader and is none of them is listed here. */
+export function fortressApps(members: FortressMember[], paired: ReadonlySet<string> | null, ago: (unix: number) => string): FortressApp[] {
   const apps = new Map<string, FortressApp>();
   for (const m of members) {
-    if (m.app === SELF.id) continue;
+    if (m.app === SELF.id && (!paired || paired.has(m.id))) continue;
     const key = m.app || m.id;
     const app = apps.get(key) ?? { id: key, name: m.app ? m.name || m.app : m.device || m.id.slice(-PRINT_LENGTH), instances: [] };
     // Unix seconds, left out until the member was seen once.
@@ -79,7 +81,7 @@ export function fortressPermissions(
   return permissions.map((p) => {
     const words = ACTION_TITLES[p.action];
     return {
-      id: `${p.from} ${p.to} ${p.action}`,
+      id: JSON.stringify([p.from, p.to, p.action]),
       from: p.from,
       to: [p.to],
       on: p.on,
@@ -91,18 +93,27 @@ export function fortressPermissions(
 
 /** The switch an id of fortressPermissions names. */
 export function permissionOf(id: string, on: boolean): FortressPermissionState {
-  const [from, to, action] = id.split(' ');
+  const [from, to, action] = JSON.parse(id) as [string, string, string];
   return { from, to, action, on };
 }
 
-/** phraseCode is what the QR code beside the phrase and Copy carry, as the
- *  server's relay.PairingCode has it: on a relay of the group's own, the
- *  address the Android app dials rides on a second line, since the app knows
- *  only the project relay. */
+/** phraseCode is what Copy carries, as the server's relay.PairingCode has it:
+ *  on a relay of the group's own, the address the Android app dials rides on a
+ *  second line, since the app knows only the project relay. */
 export function phraseCode(words: string[], group: Pick<ConnectInfo, 'relayMode' | 'relayUrl' | 'projectRelayUrl'>): string {
   const phrase = words.join(' ');
   const dial = group.relayMode === 'own' ? dialAddress(group.relayUrl) : null;
   return dial && dial !== group.projectRelayUrl ? `${phrase}\n${dial}` : phrase;
+}
+
+/** scanCode is what the QR code beside the phrase carries, as the server's
+ *  phraseQR has it: phraseCode with this instance named after the words, three
+ *  digits for each byte of its id. Copy leaves it out, since a browser extension
+ *  that knows no such id refuses the pasted text. */
+export function scanCode(words: string[], group: Parameters<typeof phraseCode>[1] & Pick<ConnectInfo, 'id'>): string {
+  const [phrase, ...relay] = phraseCode(words, group).split('\n');
+  const digits = (group.id.match(/../g) ?? []).map((byte) => String(parseInt(byte, 16)).padStart(3, '0')).join('');
+  return [phrase, ...(digits ? [digits] : []), ...relay].join('\n');
 }
 
 const SOCKET_SCHEMES: Record<string, string> = { 'http:': 'ws:', 'https:': 'wss:', 'ws:': 'ws:', 'wss:': 'wss:' };

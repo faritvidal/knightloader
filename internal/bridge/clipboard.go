@@ -64,6 +64,6 @@ func (b *Bridge) WatchClipboard(ctx context.Context) {
 			continue
 		}
 		ring.remember(h)
-		b.addLinks(urls, "Clipboard", nil, "paste")
+		b.addLinks(urls, "Clipboard", nil, "paste", "")
 	}
 }

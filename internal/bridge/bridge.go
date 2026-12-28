@@ -10,6 +10,7 @@ package bridge
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -23,8 +24,11 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
+	"github.com/junkerderprovinz/knightloader/internal/cnl"
+	"github.com/junkerderprovinz/knightloader/internal/container"
 	"github.com/junkerderprovinz/knightloader/internal/httpx"
 )
 
@@ -55,6 +59,10 @@ type Bridge struct {
 	// it rather than retrying with the expired session.
 	loginWait chan struct{}
 	epoch     uint64
+
+	// uploading keeps the container submissions to one at a time, as any page
+	// may post one.
+	uploading atomic.Bool
 }
 
 // New builds a Bridge aimed at the instance named in o. An unusable address
@@ -110,22 +118,26 @@ func (b *Bridge) Check(ctx context.Context) error {
 	return b.login(ctx, epoch)
 }
 
-// AddLinksCnL relays one Click'n'Load submission to the remote and matches
-// the signature the CnL listener expects. It is synchronous, because the
-// listener reports success to the website only once this returns. The remote
-// takes the links as sent by somebody signed in, so the ones a website may not
-// send, into the home network, are left out here.
-func (b *Bridge) AddLinksCnL(urls []string, pkg string, passwords []string) {
+// AddLinksCnL relays one Click'n'Load submission to the remote before it
+// returns, because the listener then reports success to the website.
+func (b *Bridge) AddLinksCnL(urls []string, pkg string, passwords []string, page string) {
 	ctx, cancel := context.WithTimeout(context.Background(), b.timeout)
 	defer cancel()
+	// An older remote ignores page and takes the links as sent by somebody signed
+	// in, so those leading further inside the network than page are dropped here.
+	limit := httpx.LimitOfURL(ctx, page)
 	urls = slices.DeleteFunc(slices.Clone(urls), func(link string) bool {
 		u, err := url.Parse(link)
-		return err == nil && u.Hostname() != "" && httpx.ScopeOfHost(ctx, u.Hostname()) != httpx.ScopePublic
+		return err == nil && u.Hostname() != "" && httpx.ScopeOfHost(ctx, u.Hostname()) > limit
 	})
-	b.addLinks(urls, pkg, passwords, "cnl")
+	b.addLinks(urls, pkg, passwords, "cnl", cmp.Or(page, noPage))
 }
 
-func (b *Bridge) addLinks(urls []string, pkg string, passwords []string, origin string) {
+// noPage stands for a submission that names no page, as a browser puts it for a
+// page without a site. The remote takes an absent one for a link the user sent.
+const noPage = "null"
+
+func (b *Bridge) addLinks(urls []string, pkg string, passwords []string, origin, page string) {
 	if len(urls) == 0 {
 		return
 	}
@@ -133,14 +145,16 @@ func (b *Bridge) addLinks(urls []string, pkg string, passwords []string, origin 
 	defer cancel()
 
 	// Origin tells the remote whether a website sent these links or the user
-	// copied them. It is a field rather than a route so an older remote
-	// ignores it instead of answering 404 and losing the submission.
+	// copied them, and Page which page chose them. Each is a field rather than a
+	// route so an older remote ignores it instead of answering 404 and losing
+	// the submission.
 	body, err := json.Marshal(struct {
 		Links     string   `json:"links"`
 		Package   string   `json:"package"`
 		Origin    string   `json:"origin"`
+		Page      string   `json:"page,omitempty"`
 		Passwords []string `json:"passwords,omitempty"`
-	}{Links: strings.Join(urls, "\n"), Package: pkg, Origin: origin, Passwords: passwords})
+	}{Links: strings.Join(urls, "\n"), Package: pkg, Origin: origin, Page: page, Passwords: passwords})
 	if err != nil {
 		log.Printf("could not encode %d links for %s: %v", len(urls), b.remote, err)
 		return
@@ -157,12 +171,19 @@ func (b *Bridge) addLinks(urls []string, pkg string, passwords []string, origin 
 
 // AddContainerCnL relays a Click'n'Load v1 ("addcrypted") submission to the
 // remote's container upload route, the same one a .dlc upload uses. It
-// satisfies cnl.ContainerAdder. It returns an error, so the listener can tell
-// the site when the remote has no backend for containers.
-func (b *Bridge) AddContainerCnL(data []byte, pkg string) error {
+// satisfies cnl.ContainerAdder. The error reaches the site that posted, so it
+// says no more than that the remote did not take the container.
+func (b *Bridge) AddContainerCnL(data []byte, pkg, page string) error {
 	if len(data) == 0 {
 		return nil
 	}
+	if err := container.ValidateDLC(data); err != nil {
+		return err
+	}
+	if !b.uploading.CompareAndSwap(false, true) {
+		return cnl.ErrBusy
+	}
+	defer b.uploading.Store(false)
 	ctx, cancel := context.WithTimeout(context.Background(), b.timeout)
 	defer cancel()
 
@@ -180,13 +201,16 @@ func (b *Bridge) AddContainerCnL(data []byte, pkg string) error {
 			return fmt.Errorf("bridge: could not prepare the addcrypted (v1) upload: %w", err)
 		}
 	}
+	if err := mw.WriteField("page", cmp.Or(page, noPage)); err != nil {
+		return fmt.Errorf("bridge: could not prepare the addcrypted (v1) upload: %w", err)
+	}
 	if err := mw.Close(); err != nil {
 		return fmt.Errorf("bridge: could not prepare the addcrypted (v1) upload: %w", err)
 	}
 
 	if _, err := b.callAs(ctx, http.MethodPost, "/api/containers", body.Bytes(), mw.FormDataContentType()); err != nil {
 		log.Printf("addcrypted (v1) dropped, it did not reach %s: %v", b.remote, err)
-		return fmt.Errorf("bridge: %w", err)
+		return errors.New("the remote KnightLoader did not take the container")
 	}
 	log.Printf("forwarded an addcrypted (v1) submission to %s (package %q)", b.remote, pkg)
 	return nil

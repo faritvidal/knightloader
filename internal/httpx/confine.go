@@ -121,6 +121,15 @@ func LimitOfHost(ctx context.Context, host string) Scope {
 	return outermost(addrs)
 }
 
+// LimitOfURL is LimitOfHost for the host of raw, ScopePublic where it names none.
+func LimitOfURL(ctx context.Context, raw string) Scope {
+	u, err := url.Parse(raw)
+	if err != nil || u.Hostname() == "" {
+		return ScopePublic
+	}
+	return LimitOfHost(ctx, u.Hostname())
+}
+
 func outermost(addrs []netip.Addr) Scope {
 	if len(addrs) == 0 {
 		return ScopePublic

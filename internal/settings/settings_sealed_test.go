@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/junkerderprovinz/parleyport/kit/notify"
@@ -249,5 +250,16 @@ func TestTheBugReportHoldsNoSecretOfTheSettings(t *testing.T) {
 		if !bytes.Contains(raw, []byte(kept)) {
 			t.Errorf("the bug report does not name %s", kept)
 		}
+	}
+}
+
+func TestAScrubbedMediaHookKeepsOnlyItsHost(t *testing.T) {
+	s := Defaults()
+	s.MediaHooks = []mediahook.Hook{{ID: "plex", URL: "http://me:SIGNIN@plex.example:32400/refresh?X-Plex-Token=TOKEN", Method: "GET"}}
+	if got := s.Scrubbed().MediaHooks[0].URL; !strings.Contains(got, "plex.example") || strings.Contains(got, "SIGNIN") || strings.Contains(got, "TOKEN") {
+		t.Errorf("the scrubbed address is %q", got)
+	}
+	if s.MediaHooks[0].URL == s.Scrubbed().MediaHooks[0].URL {
+		t.Error("scrubbing changed the settings themselves")
 	}
 }

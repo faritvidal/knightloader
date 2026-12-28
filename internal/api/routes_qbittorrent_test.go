@@ -25,6 +25,7 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/apitoken"
 	"github.com/junkerderprovinz/knightloader/internal/app"
 	"github.com/junkerderprovinz/knightloader/internal/core"
+	"github.com/junkerderprovinz/knightloader/internal/httpx"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/torrent"
 	"github.com/junkerderprovinz/knightloader/internal/settings"
 	"github.com/junkerderprovinz/knightloader/internal/store"
@@ -512,6 +513,39 @@ func TestALinkIsFetchedForTheTorrentBehindIt(t *testing.T) {
 	}
 	if !got[md.InfoHash] || !got[qbitTestHash] {
 		t.Errorf("hashes listed = %v, want the served torrent's %s and the magnet's %s", got, md.InfoHash, qbitTestHash)
+	}
+}
+
+// The link goes out over the route the owner chose for hosters, and a public
+// one does not lead into the home network. The test sets the process-wide
+// proxy, so it does not run beside others.
+func TestALinkFollowsTheHostersRouteAndStaysOutside(t *testing.T) {
+	_, srv, secret, _ := qbitServer(t, nil)
+	c := sonarrClient(t)
+	qbitLogin(t, c, srv, secret)
+
+	var inside, proxied atomic.Int32
+	lan := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { inside.Add(1) }))
+	t.Cleanup(lan.Close)
+	proxy := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Hostname() != "indexer.example" {
+			inside.Add(1)
+			return
+		}
+		proxied.Add(1)
+		http.Redirect(w, r, lan.URL+"/admin", http.StatusFound)
+	}))
+	t.Cleanup(proxy.Close)
+	pu, err := url.Parse(proxy.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	httpx.SetClassProxy(httpx.ClassHosters, pu)
+	t.Cleanup(func() { httpx.SetClassProxy(httpx.ClassHosters, nil) })
+
+	qbitPost(t, c, srv, "torrents/add", url.Values{"urls": {"http://indexer.example/file.torrent"}})
+	if proxied.Load() != 1 || inside.Load() != 0 {
+		t.Errorf("the link went through the hosters' route %d times and into the home network %d times, want 1 and 0", proxied.Load(), inside.Load())
 	}
 }
 
@@ -1429,5 +1463,53 @@ func TestATokenWithoutAdminSeesNoTrackerPasskey(t *testing.T) {
 	}
 	if body := get(admin, "torrents/info"); !strings.Contains(body, "QBITLEAK") {
 		t.Errorf("an admin token does not get the magnet link as it is: %s", body)
+	}
+}
+
+func TestATokenRevokedWhileALinkIsFetchedAddsNothing(t *testing.T) {
+	t.Parallel()
+	a, srv, _, _ := qbitServer(t, nil)
+	tok, secret, err := scopedToken(a, "gone", apitoken.AllScopes())
+	if err != nil {
+		t.Fatal(err)
+	}
+	indexer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if err := a.APITokens.Revoke(tok.ID); err != nil {
+			t.Error(err)
+		}
+		http.Redirect(w, r, "magnet:?xt=urn:btih:"+qbitTestHash, http.StatusFound)
+	}))
+	t.Cleanup(indexer.Close)
+	if code, body := qbitBearer(t, srv, secret, "torrents/add", url.Values{"urls": {indexer.URL + "/1"}}); code != http.StatusForbidden {
+		t.Errorf("torrents/add with the token gone = %d %q", code, body)
+	}
+	if n := liveTasks(t, a); n != 0 {
+		t.Errorf("%d tasks were added", n)
+	}
+}
+
+func TestTheLinksOfOneCallBringNoMoreThanAnUploadMay(t *testing.T) {
+	t.Parallel()
+	a, srv, secret, _ := qbitServer(t, nil)
+	const pieces = 90_000
+	data := fmt.Appendf(nil, "d4:infod6:lengthi%de4:name5:f.bin12:piece lengthi16384e6:pieces%d:%see", pieces*16384, pieces*20, strings.Repeat("x", pieces*20))
+	if _, err := torrent.Parse(data); err != nil {
+		t.Fatal(err)
+	}
+	var served atomic.Int32
+	indexer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		served.Add(1)
+		_, _ = w.Write(data)
+	}))
+	t.Cleanup(indexer.Close)
+	urls := strings.Repeat(indexer.URL+"/1\n", 20)
+	if code, body := qbitBearer(t, srv, secret, "torrents/add", url.Values{"urls": {urls}}); code != http.StatusRequestEntityTooLarge {
+		t.Errorf("torrents/add with 20 large torrents = %d %q", code, body)
+	}
+	if n := served.Load(); n > 5 {
+		t.Errorf("%d of the links were fetched", n)
+	}
+	if n := liveTasks(t, a); n != 0 {
+		t.Errorf("%d tasks were added", n)
 	}
 }

@@ -96,6 +96,9 @@ func (a *App) PrepareBackup() (BackupParts, error) {
 		return BackupParts{}, fmt.Errorf("could not snapshot the database: %w", err)
 	}
 	defer db.Close()
+	if err := store.OpenPasswordsIn(db.DB, a.AppKey); err != nil {
+		return BackupParts{}, fmt.Errorf("could not open the task passwords in the snapshot: %w", err)
+	}
 	if !secrets {
 		tasks, err := store.StripSecretsIn(db.DB, settings.ParkedWithoutSecrets)
 		if err != nil {
@@ -104,8 +107,6 @@ func (a *App) PrepareBackup() (BackupParts, error) {
 		parts.Manifest.Files = backup.StateFilesWithoutSecrets()
 		parts.Manifest.LeftOut = &backup.LeftOut{Settings: cfg.SecretGroups(), Tasks: tasks, Accounts: a.hasAccounts()}
 		cfg = cfg.WithoutSecrets()
-	} else if err := store.OpenPasswordsIn(db.DB, a.AppKey); err != nil {
-		return BackupParts{}, fmt.Errorf("could not open the task passwords in the snapshot: %w", err)
 	}
 	if parts.DB, err = db.Bytes(); err != nil {
 		return BackupParts{}, fmt.Errorf("could not read the snapshot: %w", err)

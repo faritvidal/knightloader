@@ -18,6 +18,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/junkerderprovinz/knightloader/internal/cnl"
 	"github.com/junkerderprovinz/knightloader/internal/collide"
 	"github.com/junkerderprovinz/knightloader/internal/core"
 	"github.com/junkerderprovinz/knightloader/internal/crawler"
@@ -247,6 +248,9 @@ func (a *App) stageResolvedLinks(links []resolver.Result, in intake) []*core.Tas
 //
 // batch holds the add-links form's options and is zero for every other caller.
 func (a *App) addLinksFrom(urls []string, pkg string, origin core.Origin, batch LinkBatchOptions) []*core.Task {
+	if batch.submitted {
+		urls = heldToSubmission(urls)
+	}
 	var created []*core.Task
 	// seen only stops the same text in one paste from being fetched twice.
 	// Whether a link is already in the list is the mirror set's decision alone.
@@ -676,14 +680,12 @@ func (a *App) leadsTooFarIn(u string, within *httpx.Scope, scopes map[string]htt
 	return true
 }
 
-// maxSubmittedLinks is how many links one Click'n'Load submission adds, far
-// more than a release has parts.
-const maxSubmittedLinks = 2000
-
+// heldToSubmission cuts urls to what the Click'n'Load listener takes at once,
+// for a container it opened and for links the browser extension caught.
 func heldToSubmission(urls []string) []string {
-	if len(urls) > maxSubmittedLinks {
-		log.Printf("a Click'n'Load submission brought %d links, the first %d are taken", len(urls), maxSubmittedLinks)
-		return urls[:maxSubmittedLinks]
+	if len(urls) > cnl.MaxLinks {
+		log.Printf("a Click'n'Load submission brought %d links, the first %d are taken", len(urls), cnl.MaxLinks)
+		return urls[:cnl.MaxLinks]
 	}
 	return urls
 }
@@ -1795,22 +1797,22 @@ func (a *App) ClearSkipped() {
 
 // AddLinksCnL implements the Click'n'Load listener's Adder. A submission may
 // carry archive passwords for the links it sends.
-func (a *App) AddLinksCnL(urls []string, pkg string, passwords []string) {
-	a.addSubmitted(urls, pkg, passwords)
+func (a *App) AddLinksCnL(urls []string, pkg string, passwords []string, page string) {
+	a.AddPageLinks(urls, pkg, passwords, page)
 }
 
-// addSubmitted adds what a website sent to the Click'n'Load listener, as
+// AddPageLinks adds links a web page sent through Click'n'Load, as
 // AddLinksWithPasswords does for a caller the user is behind.
-func (a *App) addSubmitted(urls []string, pkg string, passwords []string) []*core.Task {
-	created := a.addLinksWithPasswords(heldToSubmission(urls), pkg, passwords, OriginCnL, LinkBatchOptions{Within: &publicOnly, submitted: true})
+func (a *App) AddPageLinks(urls []string, pkg string, passwords []string, page string) []*core.Task {
+	created := a.addLinksWithPasswords(urls, pkg, passwords, OriginCnL, LinkBatchOptions{}.ChosenBy(page))
 	a.autoConfirm(idsOf(created))
-	return created
+	return a.detached(created)
 }
 
 // AddLinksWithPasswords stages links that arrived with archive passwords. The
 // first password goes on the tasks; the rest join the global list for later
-// archives from the same source. The origin is a parameter because a bridge
-// may relay a Click'n'Load submission over the REST API.
+// archives from the same source. The origin is a parameter because the browser
+// extension sends the user's links under one of its own.
 func (a *App) AddLinksWithPasswords(urls []string, pkg string, passwords []string, origin core.Origin) []*core.Task {
 	created := a.addLinksWithPasswords(urls, pkg, passwords, origin, LinkBatchOptions{})
 	a.autoConfirm(idsOf(created))

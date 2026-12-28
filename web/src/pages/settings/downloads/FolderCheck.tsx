@@ -157,12 +157,17 @@ function FolderRow({ f }: { f: FolderOwnerProbe }) {
           {/* The chown line gets pasted into a shell, where the isolate marks
               t() sets around a path would become part of the path. */}
           {key === 'settings.owner.fix.chown'
-            ? t(key, { uid: vars.uid, gid: vars.gid }).replace('{dir}', f.dir)
+            ? t(key, { uid: vars.uid, gid: vars.gid }).replace('{dir}', () => shellWord(f.dir))
             : t(key, vars)}
         </span>
       ))}
     </div>
   );
+}
+
+/** shellWord is a path as a shell takes it for one word. */
+export function shellWord(path: string): string {
+  return /^[\w@%+=:,./-]+$/.test(path) ? path : `'${path.replaceAll("'", `'\\''`)}'`;
 }
 
 function verdictKey(verdict: string): TranslationKey {

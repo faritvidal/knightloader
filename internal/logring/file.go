@@ -110,7 +110,7 @@ type FileState struct {
 }
 
 // Redacted is this state as the diagnostics bundle may carry it: everything
-// except the path.
+// except the path, which the problem may quote.
 //
 // The bundle is a file people attach to public bug reports, and a desktop data
 // directory reads C:\Users\<a real name>\AppData\..., the same argument
@@ -118,6 +118,9 @@ type FileState struct {
 // Whether a file exists, how big it is and whether it is failing are the facts
 // a report needs; where it lives stays on the session-guarded route.
 func (s FileState) Redacted() FileState {
+	if s.Path != "" {
+		s.Problem = strings.ReplaceAll(s.Problem, filepath.Dir(s.Path), "<logs>")
+	}
 	s.Path = ""
 	if s.Generations == nil {
 		s.Generations = []Generation{}

@@ -62,7 +62,7 @@ profile. We back none of it up, and removing the extension removes all of it.
 While a send waits in the popup, for you to pick an instance or for the
 Click'n'Load countdown, it is held in the browser's session storage: what is being
 sent (the link, image address, selected text or page address with the page title,
-or the links and package name of a caught Click'n'Load button), which instance is
+or the links, package name and site of a caught Click'n'Load button), which instance is
 the default, and the list of your instances with their names. The popup deletes
 that entry as soon as it reads it, and the browser clears session storage when it
 closes.
@@ -123,7 +123,8 @@ These travel through the relay, and only your instances can read them:
   page address you chose, and the page title, which your instance uses as the
   package name.
 - When a Click'n'Load button is caught (see below): the links decoded from that
-  button's submission, and the package name the site gave or else the page title.
+  button's submission, the package name the site gave or else the page title, and
+  the site's address, so the instance knows a website chose those links.
 - When you use the popup's link collector: the links found in text you paste or
   drop there, or in files you pick or drop there. The browser reads a file
   locally; only the links it contains are sent, never the file, under a fixed

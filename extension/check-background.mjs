@@ -638,7 +638,7 @@ for (const granted of [true, false]) {
     const parked = [];
     ctx.sendToInstance = async (payload) => void parked.push(payload);
     const handle = vm.runInContext('handleCnl', ctx);
-    await handle({ path: '/flash/add', fields: { urls: 'https://h.example/f.part1.rar', passwords: 'site.example\r\n second \n' } });
+    await handle({ path: '/flash/add', pageUrl: 'https://site.example/post/1', fields: { urls: 'https://h.example/f.part1.rar', passwords: 'site.example\r\n second \n' } });
     await handle({ path: '/flash/add', fields: { urls: 'https://h.example/f.part2.rar', password: 'older field' } });
     if (JSON.stringify(parked[0]?.passwords) !== '["site.example","second"]') fail(`a submission's passwords are parked as ${JSON.stringify(parked[0]?.passwords)}, want ["site.example","second"]`);
     if (JSON.stringify(parked[1]?.passwords) !== '["older field"]') fail(`the older password field is parked as ${JSON.stringify(parked[1]?.passwords)}, want ["older field"]`);
@@ -651,6 +651,12 @@ for (const granted of [true, false]) {
     if (JSON.stringify(bodies[0]?.passwords) !== JSON.stringify(joined.passwords)) fail(`the instance is sent the passwords ${JSON.stringify(bodies[0]?.passwords)}, want the batch's`);
     await vm.runInContext('deliver', ctx)('inst-1', { text: 'https://h.example/plain' });
     if (bodies[1] && 'passwords' in bodies[1]) fail('a send without passwords still carries the field');
+
+    // The instance holds links a page chose to that page's reach, and links
+    // the user sent to none.
+    if (parked[0]?.page !== 'https://site.example') fail(`a submission is parked with the page ${JSON.stringify(parked[0]?.page)}`);
+    if (bodies[0]?.page !== 'null') fail(`batches of two pages are sent with the page ${JSON.stringify(bodies[0]?.page)}, want "null"`);
+    if (bodies[1] && 'page' in bodies[1]) fail('a link the user sent names a page that chose it');
   }
 }
 

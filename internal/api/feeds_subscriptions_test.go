@@ -284,6 +284,31 @@ func TestAMemberTestingAPrivateFeedGetsItsLinksMasked(t *testing.T) {
 	}
 }
 
+func TestARefusedFeedRowNeverQuotesTheKeyInItsAddress(t *testing.T) {
+	t.Parallel()
+	_, _, _, member, owner := groupServer(t)
+	const secret, masked = "https://indexer.example/rss?t=5000&r=abc123", "https://indexer.example/rss?t=5000&r=…"
+	if status, out := owner(http.MethodPut, "/api/feeds/subscriptions", `[{"url":"`+secret+`"}]`); status != http.StatusOK {
+		t.Fatalf("the owner's save answered %d: %s", status, out)
+	}
+	for _, row := range []string{
+		`{"url":"` + masked + `","titleFilter":"("}`,
+		`{"url":"` + masked + `","kind":"other"}`,
+		`{"url":"` + masked + `","minMinutes":9,"maxMinutes":3}`,
+	} {
+		for path, body := range map[string]string{"/api/feeds/test": row, "/api/feeds/subscriptions": "[" + row + "]"} {
+			method := http.MethodPost
+			if path == "/api/feeds/subscriptions" {
+				method = http.MethodPut
+			}
+			status, out := member(method, path, body)
+			if status != http.StatusBadRequest || strings.Contains(string(out), "abc123") {
+				t.Errorf("%s with %s answered %d: %s", path, row, status, out)
+			}
+		}
+	}
+}
+
 func TestAMemberSavingTwoFeedsThatMaskAlikeKeepsBoth(t *testing.T) {
 	t.Parallel()
 	a, _, _, member, owner := groupServer(t)

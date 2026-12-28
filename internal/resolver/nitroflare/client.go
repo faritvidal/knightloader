@@ -201,7 +201,8 @@ func (c *Client) call(ctx context.Context, method string, q url.Values, ask Ask,
 // and confirms it.
 func (c *Client) solveCaptcha(ctx context.Context, user string, ask Ask) error {
 	page := c.site + "/api/v2/solveCaptcha?" + url.Values{"user": {user}}.Encode()
-	token, err := ask(hoster.Captcha{Kind: hoster.Recaptcha, SiteKey: siteKey, PageURL: page})
+	// Whoever answers captchas is shown the page's address, which names the account.
+	token, err := ask(hoster.Captcha{Kind: hoster.Recaptcha, SiteKey: siteKey, PageURL: c.site + "/api/v2/solveCaptcha"})
 	if err != nil {
 		return fmt.Errorf("nitroflare: %w", err)
 	}

@@ -33,8 +33,10 @@ import (
 	"io"
 	"log"
 	"os"
+	"strconv"
 	"strings"
 	"sync"
+	"unicode"
 
 	"github.com/junkerderprovinz/knightloader/internal/core"
 )
@@ -224,13 +226,33 @@ type tee struct {
 }
 
 func (t tee) Write(p []byte) (int, error) {
-	line := []byte(core.RedactText(string(p)))
+	line := []byte(oneRecord(core.RedactText(string(p))))
 	_, err := t.ring.Write(line)
 	_, _ = t.console.Write(line)
 	if err != nil {
 		return 0, err
 	}
 	return len(p), nil
+}
+
+// oneRecord indents every further line of a record and spells out its other
+// control characters, so text a server sent, such as a refused FTP login,
+// cannot pass for a record of its own or steer the terminal it is read in.
+func oneRecord(s string) string {
+	body := strings.TrimSuffix(s, "\n")
+	var out strings.Builder
+	for _, r := range body {
+		switch {
+		case r == '\n':
+			out.WriteString("\n\t")
+		case r != '\t' && unicode.IsControl(r):
+			quoted := strconv.QuoteRune(r)
+			out.WriteString(quoted[1 : len(quoted)-1])
+		default:
+			out.WriteRune(r)
+		}
+	}
+	return out.String() + s[len(body):]
 }
 
 // Lines returns the process's recent log lines, oldest first.

@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/junkerderprovinz/knightloader/internal/apitoken"
+	"github.com/junkerderprovinz/knightloader/internal/app"
 	"github.com/junkerderprovinz/knightloader/internal/federation"
 	"github.com/junkerderprovinz/parleyport/kit/group"
 	"github.com/junkerderprovinz/parleyport/kit/member"
@@ -206,5 +207,60 @@ func TestAResetInAFortressEndsThePairingThere(t *testing.T) {
 	}
 	if groupSecret(a) != nil {
 		t.Error("the group on the old phrase is still open after the reset")
+	}
+}
+
+func pendingPhone(t *testing.T, a *app.App, label string) string {
+	t.Helper()
+	key := keyOf(label).Public().(ed25519.PublicKey)
+	id := member.ID(member.KindMobile, key)
+	if err := groupOf(t, a).Import(group.Roster{Members: []group.Member{{ID: id, Kind: member.KindMobile, Key: key, State: group.StatePending}}}); err != nil {
+		t.Fatal(err)
+	}
+	return id
+}
+
+func TestADeviceAnMCPClientLetInIsNotedUnderItsAccount(t *testing.T) {
+	t.Parallel()
+	a, _, _, _, _ := groupServer(t)
+	setPassword(t, a, "a-good-password")
+	tok, secret, err := a.APITokens.CreateScoped("assistant", apitoken.AllScopes())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.MCPClients.Add("other", tok.ID, "newcomer"); err != nil {
+		t.Fatal(err)
+	}
+	id := pendingPhone(t, a, "phone-pending")
+	srv := httptest.NewServer(Handler(a))
+	t.Cleanup(srv.Close)
+	if code, out := call(t, secret, http.MethodPost, srv.URL+"/api/connect/devices/"+id+"/approve", nil); code != http.StatusNoContent {
+		t.Fatalf("approving the phone = %d %s", code, out)
+	}
+	if got := a.Federation.ApprovedBy("newcomer"); !slices.Contains(got, id) {
+		t.Errorf("the account let in %v, want the phone", got)
+	}
+}
+
+func TestADeviceAnotherInstancePassesOnGoesWithTheAccountBehindIt(t *testing.T) {
+	t.Parallel()
+	_, a := testServer(t)
+	older := signedBody(t, a, "instance-old", member.KindInstance)
+	if err := a.Federation.NoteApprover(idAs("instance-old", member.KindInstance), "newcomer"); err != nil {
+		t.Fatal(err)
+	}
+	approve(t, a, "phone-of-owner", member.KindMobile)
+	for _, label := range []string{"phone-passed", "phone-of-owner"} {
+		body, _ := json.Marshal(deviceDecision{Key: keyOf(label).Public().(ed25519.PublicKey), Kind: member.KindMobile})
+		if status, answer := older(http.MethodPost, "/api/connect/devices/"+idAs(label, member.KindMobile)+"/approve", body); status != http.StatusNoContent {
+			t.Fatalf("the approval of %s passed on = %d %s", label, status, answer)
+		}
+	}
+	got := a.Federation.ApprovedBy("newcomer")
+	if !slices.Contains(got, idAs("phone-passed", member.KindMobile)) {
+		t.Errorf("the account let in %v, want the phone its instance passed on", got)
+	}
+	if slices.Contains(got, idAs("phone-of-owner", member.KindMobile)) {
+		t.Error("a phone that was in already counts as let in by the account")
 	}
 }

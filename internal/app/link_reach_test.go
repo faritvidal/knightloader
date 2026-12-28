@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/junkerderprovinz/knightloader/internal/cnl"
 	"github.com/junkerderprovinz/knightloader/internal/core"
 	"github.com/junkerderprovinz/knightloader/internal/engine"
 	"github.com/junkerderprovinz/knightloader/internal/resolver"
@@ -43,7 +44,7 @@ func onlyThePublicFile(t *testing.T, a *App) {
 
 func TestAClickNLoadLinkIntoTheHomeNetworkIsNotAdded(t *testing.T) {
 	a := newCrawlApp(t, false)
-	a.AddLinksCnL([]string{publicFile, lanFile}, "Site", nil)
+	a.AddLinksCnL([]string{publicFile, lanFile}, "Site", nil, "")
 	onlyThePublicFile(t, a)
 }
 
@@ -96,8 +97,8 @@ func TestTheLinkCheckGoesNoFurtherInsideThanTheLinkMay(t *testing.T) {
 }
 
 func TestOneClickNLoadPostAddsALimitedNumberOfLinks(t *testing.T) {
-	if n := len(heldToSubmission(make([]string, maxSubmittedLinks+1))); n != maxSubmittedLinks {
-		t.Errorf("one post adds %d links, want %d", n, maxSubmittedLinks)
+	if n := len(heldToSubmission(make([]string, cnl.MaxLinks+1))); n != cnl.MaxLinks {
+		t.Errorf("one post adds %d links, want %d", n, cnl.MaxLinks)
 	}
 }
 
@@ -109,7 +110,7 @@ func TestAWebsitesLinkToAServerWithAStoredLoginIsListedAsItIs(t *testing.T) {
 		t.Fatal("setup: the server has no stored login")
 	}
 	started := time.Now()
-	a.AddLinksCnL([]string{link}, "Site", nil)
+	a.AddLinksCnL([]string{link}, "Site", nil, "")
 	if got := urlsOf(a.Tasks()); !slices.Equal(got, []string{link}) {
 		t.Errorf("staged %q, want the folder link itself", got)
 	}

@@ -21,6 +21,7 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/accounts"
 	"github.com/junkerderprovinz/knightloader/internal/app"
 	"github.com/junkerderprovinz/knightloader/internal/federation"
+	"github.com/junkerderprovinz/knightloader/internal/hostname"
 	"github.com/junkerderprovinz/knightloader/internal/settings"
 	"github.com/junkerderprovinz/parleyport/kit/fortress"
 	"github.com/junkerderprovinz/parleyport/kit/group"
@@ -252,20 +253,22 @@ func dropRelayKey(a *app.App) {
 // relayNames is what the relay this instance serves goes by, one of which a
 // hello's proof has to name: the name a connection reached it under when that
 // names this machine, its known domains, which stay right behind a proxy that
-// rewrites the Host header, and the relay address the group dials. The Host
+// rewrites the Host header, and the own relay the group dials. The Host
 // header is written by whoever opens the socket, which may be another relay
 // passing a member's proof on, so an address or a name of the local network
 // counts only when it is this machine's own.
 func relayNames(a *app.App, r *http.Request) []string {
 	cfg := a.Settings.Get()
 	var names []string
-	if r.Host != "" && machineHost(r, hostName(r.Host)) {
+	if host, ok := hostname.Of(r.Host); ok && machineHost(r, host) {
 		names = append(names, relay.RelayHost(r.Host))
 	}
 	for _, d := range cfg.KnownDomains {
 		names = append(names, relay.RelayHost(d))
 	}
-	if cfg.RelayURL != "" {
+	// The address stays stored after a switch to another relay, and whoever runs
+	// the relay there could pass on the proofs members make for it.
+	if cfg.RelayURL != "" && cfg.RelayModeOf() == settings.RelayModeOwn {
 		names = append(names, relay.RelayHost(cfg.RelayURL))
 	}
 	return names
@@ -295,7 +298,7 @@ func machineHost(r *http.Request, host string) bool {
 	if host == "localhost" || strings.HasSuffix(host, ".localhost") {
 		return true
 	}
-	for _, s := range localSuffixes {
+	for _, s := range hostname.HomeSuffixes {
 		host = strings.TrimSuffix(host, s)
 	}
 	if strings.Contains(host, ".") {
@@ -479,6 +482,9 @@ func openPhraseGroup(a *app.App, network *lan.Service) (*group.Group, error) {
 	}
 	mode, url := relayOf(a)
 	cfg := pairingConfig(a, serve, store)
+	if fortressSecret(a) != nil {
+		members, cfg.Stream = refuseTakenOut(a, members), refuseTakenOut(a, cfg.Stream)
+	}
 	cfg.LAN = network
 	cfg.Domain = federation.Domain
 	cfg.Secret = secret
@@ -497,6 +503,21 @@ func openPhraseGroup(a *app.App, network *lan.Service) (*group.Group, error) {
 	}
 	takeOverOldGroup(a, g, kept)
 	return g, nil
+}
+
+// refuseTakenOut turns away the members the pairing in the fortress took out,
+// whose key the group on the old phrase goes on taking.
+func refuseTakenOut(a *app.App, next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		c, _ := group.CallerOf(r.Context())
+		if g := a.Federation.Group(); g != nil {
+			if _, gone := g.Roster().Removed[c.ID]; gone {
+				writeRefusal(w, http.StatusGone, "phraseChanged", "the group moved to a new phrase", nil)
+				return
+			}
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 // takeOverOldGroup has g, whose store held kept before it opened, take over

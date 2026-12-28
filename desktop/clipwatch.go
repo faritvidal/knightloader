@@ -393,7 +393,7 @@ func leaseClip(ctx context.Context, a *app.App, target string) bool {
 func leaveClip(ctx context.Context, a *app.App, target string) {
 	id := clipWatcher(a).ID
 	if target == "" {
-		a.ClipWatch.Leave(id)
+		a.ClipWatch.Leave(id, "")
 		return
 	}
 	if a.ModuleOff("federation") {

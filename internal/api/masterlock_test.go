@@ -44,11 +44,11 @@ func serve(h http.Handler, r *http.Request) *httptest.ResponseRecorder {
 
 func TestALockedDesktopRefusesTheAPIAndServesTheUnlock(t *testing.T) {
 	h, g := lockedDesktop(t)
-	if w := serve(h, httptest.NewRequest(http.MethodGet, "/api/tasks", nil)); w.Code != http.StatusOK {
+	if w := serve(h, httptest.NewRequest(http.MethodGet, "http://wails.localhost/api/tasks", nil)); w.Code != http.StatusOK {
 		t.Fatalf("unlocked: GET /api/tasks = %d", w.Code)
 	}
 	g.Lock()
-	w := serve(h, httptest.NewRequest(http.MethodGet, "/api/tasks", nil))
+	w := serve(h, httptest.NewRequest(http.MethodGet, "http://wails.localhost/api/tasks", nil))
 	if w.Code != http.StatusLocked || !strings.Contains(w.Body.String(), `"desktopLocked"`) {
 		t.Fatalf("locked: GET /api/tasks = %d %s", w.Code, w.Body)
 	}

@@ -297,7 +297,7 @@ func TestOnlyAFewLinksAreLookedUpAtOnce(t *testing.T) {
 	defer cancel()
 	var asked sync.WaitGroup
 	for i := range cap(probeSlots) + 5 {
-		asked.Go(func() { _, _ = a.linkProbe(ctx, held, fmt.Sprintf("https://video.example/%d", i), nil, false) })
+		asked.Go(func() { _, _ = a.linkProbe(ctx, held, fmt.Sprintf("https://video.example/%d", i), nil, false, false) })
 	}
 	asked.Wait()
 	if n := held.count(); n > cap(probeSlots) {

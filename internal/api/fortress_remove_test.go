@@ -1,6 +1,7 @@
 package api
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"net/http"
@@ -197,7 +198,7 @@ func TestClosingWaitsForTheLeaveOfAnInstanceTakenOutOfTheFortress(t *testing.T) 
 		return nil, nil
 	})
 	<-holding
-	leaveFortressWhenTakenOut(a)()
+	leaveFortressWhenTakenOut(a, nil)()
 	closed := make(chan struct{})
 	go func() {
 		a.Close()
@@ -252,5 +253,22 @@ func TestAPluginThatGaveOnlyItsAppIDGoesByTheAppsOwnSpelling(t *testing.T) {
 	want := []fortressRemoved{{App: "firesquire", Name: "FireSquire", Device: "tower"}}
 	if code != http.StatusOK || !slices.Equal(after.Removed, want) {
 		t.Fatalf("removing the plugin answered %d %s", code, raw)
+	}
+}
+
+func TestARemovalFromTheLastFortressLeavesTheNextOneAlone(t *testing.T) {
+	t.Parallel()
+	srv, a := testServer(t)
+	defer srv.Close()
+	ownRelay(t, a, srv.URL)
+	last, _ := newWords(t)
+	secret, words := newWords(t)
+	if code, raw := postJSON(t, http.MethodPost, srv.URL+"/api/fortress/join", map[string]string{"phrase": words}); code != http.StatusOK {
+		t.Fatalf("join answered %d: %s", code, raw)
+	}
+	leaveFortressWhenTakenOut(a, last)()
+	a.Close()
+	if !bytes.Equal(fortressSecret(a), secret) {
+		t.Error("the instance left the fortress it joined since")
 	}
 }

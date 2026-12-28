@@ -35,9 +35,13 @@ import (
 // route on neither this list nor groupRoutes fails
 // TestEveryRouteIsDecidedForTheGroup, so whoever adds one decides.
 var groupRefused = []string{
-	// What the Security page says beside the sign-in, and the MCP clients
-	// and their tokens.
+	// What the Security page says beside the sign-in, the names it answers
+	// to, and the MCP clients and their tokens.
 	"GET /api/system/access",
+	"GET /api/hosts",
+	"POST /api/hosts",
+	"POST /api/hosts/dismiss",
+	"DELETE /api/hosts/{host}",
 	"GET /api/mcp",
 	"POST /api/mcp/clients",
 	"DELETE /api/mcp/clients/{id}",
@@ -497,6 +501,9 @@ func TestAMemberPicksOnlyAmongTheDownloadFolders(t *testing.T) {
 		if status, body := member(http.MethodPost, "/api/links", links(dir)); !refusedForGroup(status, body) {
 			t.Errorf("a member adding links into %s = %d (%s), want ownLoginNeeded", dir, status, body)
 		}
+	}
+	if status, body := member(http.MethodPost, "/api/links", strings.TrimSuffix(links(elsewhere), "}")+`,"dir":null}`); !refusedForGroup(status, body) {
+		t.Errorf("a member naming the folder twice, the second time as null = %d (%s), want ownLoginNeeded", status, body)
 	}
 	if status, body := owner(http.MethodPost, "/api/links", links(elsewhere)); status != http.StatusOK {
 		t.Fatalf("the owner adding links into %s = %d (%s), want 200", elsewhere, status, body)
@@ -1155,7 +1162,7 @@ func TestAPhoneRowNamesTheVersionToUpdateTo(t *testing.T) {
 	// of its own.
 	row := func() map[string]any {
 		w := httptest.NewRecorder()
-		a.SelfServeHandler().ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/api/group/apps", nil))
+		a.SelfServeHandler().ServeHTTP(w, httptest.NewRequest(http.MethodGet, "http://127.0.0.1/api/group/apps", nil))
 		var got struct {
 			Apps []map[string]any `json:"apps"`
 		}

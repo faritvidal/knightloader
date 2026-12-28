@@ -94,6 +94,7 @@ func registerAll(reg *Registry, a *app.App) {
 	registerUsenetServers(reg, a)
 	registerIndexers(reg, a)
 	registerVPN(reg, a)
+	registerHosts(reg, a)
 	registerMCP(reg, a)
 }
 
@@ -145,8 +146,13 @@ type Registry struct {
 	proxySeen *proxySeen
 	// windows are the windows this interface opened on other instances.
 	windows *remoteWindows
+	// browserStreams are the open streams of the sign-in browser.
+	browserStreams streams
 	// tries slows down guesses at the desktop app's password.
 	tries *guesses
+	hosts hostNotes
+
+	linkChecks linkChecks
 
 	openOnce   sync.Once
 	openExact  map[string]bool

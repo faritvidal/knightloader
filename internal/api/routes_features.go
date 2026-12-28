@@ -159,7 +159,7 @@ type FeatureState struct {
 // parkBucket is the interface-state bucket where a kill switch keeps the value
 // it cleared. The value is not configuration, since only the switch reads it,
 // and a bucket of its own keeps the browser's whole-bucket layout writes off it.
-const parkBucket = store.ParkedKey
+const parkBucket = store.ParkedState
 
 // errNoSwitch is a module the caller tried to switch that has no switch. The
 // table already says which rows are switchable, so this is a client bug and
@@ -743,7 +743,7 @@ func storeParkDoc(a *app.App, doc map[string]json.RawMessage) error {
 	if err != nil {
 		return err
 	}
-	return a.SetUIState(parkBucket, string(out))
+	return a.SetParked(string(out))
 }
 
 // unparkChannels reads parked channels back. A list parked by a build from
@@ -804,7 +804,7 @@ func parkedIDs(a *app.App, s settings.Settings) map[string]bool {
 
 func parkDoc(a *app.App) (map[string]json.RawMessage, error) {
 	doc := map[string]json.RawMessage{}
-	value, err := a.UIState(parkBucket)
+	value, err := a.Parked()
 	if err != nil {
 		return nil, err
 	}

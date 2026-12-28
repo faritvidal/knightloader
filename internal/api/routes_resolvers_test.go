@@ -80,10 +80,10 @@ func TestAWebPageCannotHaveALinkInTheHomeNetworkLookedUp(t *testing.T) {
 	registerResolvers(reg, a)
 	mux := http.NewServeMux()
 	reg.attach(mux, http.NotFoundHandler())
-	srv := httptest.NewServer(mux)
+	srv := httptest.NewServer(sameOrigin(mux))
 	t.Cleanup(srv.Close)
 
-	for site, want := range map[string]int{"cross-site": http.StatusBadRequest, "none": http.StatusBadGateway} {
+	for site, want := range map[string]int{"cross-site": http.StatusForbidden, "none": http.StatusBadGateway} {
 		req, err := http.NewRequest(http.MethodGet, srv.URL+"/api/ytdlp/link?pinned=true&url=http%3A%2F%2F192.168.1.1%2Fvideo", nil)
 		if err != nil {
 			t.Fatal(err)

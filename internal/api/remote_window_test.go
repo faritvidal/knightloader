@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
@@ -63,6 +64,7 @@ func (g *windowGroup) Call(ctx context.Context, _, method, path string, body []b
 		g.mu.Unlock()
 	}
 	req := httptest.NewRequestWithContext(ctx, method, path, bytes.NewReader(body))
+	req.Host = ""
 	if len(body) > 0 {
 		req.Header.Set("Content-Type", "application/json")
 	}
@@ -922,7 +924,7 @@ func TestTheWindowsRouteAnswersAnInstanceAlone(t *testing.T) {
 		t.Errorf("a phone's window call = %d %s", rec.Code, rec.Body)
 	}
 	rec = httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodPost, remotePeerPath, bytes.NewReader(framed))
+	req := httptest.NewRequest(http.MethodPost, "http://127.0.0.1:8080"+remotePeerPath, bytes.NewReader(framed))
 	req.Header.Set("Content-Type", "application/json")
 	h.ServeHTTP(rec, req)
 	if rec.Code != http.StatusForbidden || codeOf(rec.Body.Bytes()) != "notFromInstance" {
@@ -1000,5 +1002,82 @@ func TestAWindowsFrameKeepsItsHeadAndBody(t *testing.T) {
 	}
 	if _, err := remoteUnframe([]byte{0, 0, 1, 0, '{'}, &a); err == nil {
 		t.Error("a frame shorter than it says read")
+	}
+}
+
+// The base path of a window is the other instance's to name, so the doors go
+// by the path that is served in the end.
+func TestAClosedDoorStaysClosedUnderAnyBasePath(t *testing.T) {
+	t.Parallel()
+	p := pairForWindows(t)
+	framed, err := remoteFrame(remoteAsk{Method: http.MethodPost, Target: "/x/api/system/restart", Prefix: "/x/", Guarded: true}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	status, body, err := p.group.Call(context.Background(), nasID, http.MethodPost, remotePeerPath, framed)
+	if err != nil || status != http.StatusOK {
+		t.Fatalf("the member answered %d %s, %v", status, body, err)
+	}
+	var answer remoteAnswer
+	content, err := remoteUnframe(body, &answer)
+	if err != nil || answer.Status != http.StatusForbidden || codeOf(content) != "closedToWindow" {
+		t.Errorf("a restart under a base path of the caller's = %d %s, %v, want a closed door", answer.Status, content, err)
+	}
+}
+
+func TestAWindowLeavesTheRelayAsItIs(t *testing.T) {
+	t.Parallel()
+	p := pairForWindows(t)
+	path := p.mustOpen(t, http.DefaultClient)
+	patch := func(body string) (int, []byte) {
+		req, err := http.NewRequest(http.MethodPatch, p.srv.URL+path+"api/settings", strings.NewReader(body))
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Header.Set("Content-Type", "application/json")
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		out, _ := readAll(resp)
+		return resp.StatusCode, out
+	}
+	for _, body := range []string{`{"relayMode":"own","relayUrl":"https://relay.example"}`, `{"relayServe":true}`} {
+		if code, out := patch(body); code != http.StatusForbidden || codeOf(out) != "closedToWindow" {
+			t.Errorf("%s in a window = %d %.200s, want a closed door", body, code, out)
+		}
+	}
+	if code, out := patch(`{"maxConcurrent":3}`); code != http.StatusOK {
+		t.Errorf("another setting in a window = %d %.200s", code, out)
+	}
+}
+
+func TestAChangeWhoseBodyArrivesAfterItsWindowClosedGoesNowhere(t *testing.T) {
+	t.Parallel()
+	p := pairForWindows(t)
+	path := p.mustOpen(t, http.DefaultClient)
+	before := len(p.group.asked())
+	body, send := io.Pipe()
+	go func() {
+		_, _ = io.WriteString(send, "{")
+		time.Sleep(300 * time.Millisecond)
+		setPassword(t, p.a, openerPassword)
+		_, _ = io.WriteString(send, `"links":"https://example.com/a.zip"}`)
+		send.Close()
+	}()
+	req, err := http.NewRequest(http.MethodPost, p.srv.URL+path+"api/links", body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out, _ := readAll(resp); resp.StatusCode != http.StatusGone || codeOf(out) != "windowClosed" {
+		t.Errorf("the late change = %d %s, want the window closed", resp.StatusCode, out)
+	}
+	if len(p.group.asked()) != before {
+		t.Error("the late change reached the other instance")
 	}
 }

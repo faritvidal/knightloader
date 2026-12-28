@@ -4,11 +4,13 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/junkerderprovinz/knightloader/internal/apitoken"
 	"github.com/junkerderprovinz/knightloader/internal/app"
+	"github.com/junkerderprovinz/knightloader/internal/core"
 	"github.com/junkerderprovinz/parleyport/kit/member"
 )
 
@@ -96,5 +98,38 @@ func TestTheExtensionsLinksGoOutWithTheOwnersSessionsAndAPhonesDoNot(t *testing.
 	}
 	if addedByAdmin(t, a, "https://www.patreon.com/posts/from-the-phone-2") {
 		t.Error("a link a phone of the group sent may use the owner's sessions")
+	}
+}
+
+// A web page with a Click'n'Load button chooses its links itself, whichever
+// client carries them here.
+func TestLinksAWebPageChoseGetNoneOfTheOwnersReach(t *testing.T) {
+	t.Parallel()
+	a, _, _, _, _ := groupServer(t)
+	browser := signedCall(t, a, "browser-mine", member.KindExtension)
+	send := func(page string, links ...string) {
+		t.Helper()
+		for _, passwords := range [][]string{nil, {"secret"}} {
+			b, _ := json.Marshal(map[string]any{"links": strings.Join(links, "\n"), "origin": "cnl", "page": page, "passwords": passwords})
+			if status, body := browser(http.MethodPost, "/api/links", string(b)); status != http.StatusOK {
+				t.Fatalf("links chosen by %s = %d (%s)", page, status, body)
+			}
+			links = append(links, links[0]+"?again")
+		}
+	}
+	staged := func(link string) bool {
+		return slices.ContainsFunc(a.Tasks(), func(task *core.Task) bool { return task.URL == link })
+	}
+
+	send("https://203.0.113.9", "https://www.patreon.com/posts/from-a-page-1", "http://192.168.1.1/one.bin")
+	if addedByAdmin(t, a, "https://www.patreon.com/posts/from-a-page-1") {
+		t.Error("a link a web page chose may use the owner's sessions")
+	}
+	if staged("http://192.168.1.1/one.bin") {
+		t.Error("a page on the internet led into the home network")
+	}
+	send("http://192.168.1.20", "http://192.168.1.21/two.bin")
+	if !staged("http://192.168.1.21/two.bin") {
+		t.Error("a page in the home network could not send a link of the home network")
 	}
 }

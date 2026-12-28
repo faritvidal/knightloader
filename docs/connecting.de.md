@@ -39,7 +39,7 @@ Hast du einmal eine Instanz entfernt, warten auch neue Instanzen auf deine Freig
 | Kann nur das Handy | nach einer Rückfrage heruntergeladene Dateien löschen |
 | Kann nicht | Einstellungen und Konten lesen, das Passwort ändern, API-Tokens erstellen, die zwölf Wörter sehen |
 
-Eine freigegebene Instanz kann über **Öffnen** mehr: Das Fenster zeigt auch die Einstellungen und ändert sie. Gesperrt bleiben dort nur Anmeldung, Festung, Kopplung, Sicherungen, Neustarts und Updates. Gib deshalb nur frei, wem du so weit vertraust.
+Eine freigegebene Instanz kann über **Öffnen** mehr: Das Fenster zeigt auch die Einstellungen und ändert sie. Gesperrt bleiben dort nur Anmeldung, Festung, Kopplung, Relay, Sicherungen, Neustarts und Updates. Gib deshalb nur frei, wem du so weit vertraust.
 
 **Entfernen** nimmt ein Gerät auf allen Instanzen heraus. Mit den Wörtern kommt es nur als neues Gerät zurück, das auf Freigabe wartet.
 

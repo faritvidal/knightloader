@@ -88,6 +88,32 @@ Nach ein paar falschen Passwörtern lässt KnightLoader die Adresse warten, von 
 
 Trag nur Proxys ein, die du selbst betreibst. Ein Bereich darf höchstens sechzehn Adressen haben, das ist `/28` bei IPv4 und `/124` bei IPv6. Ist der Port von KnightLoader auch direkt freigegeben, lass das Gateway seines Docker-Netzwerks weg.
 
+## Unter einem eigenen Namen öffnen {#host-names}
+
+Solange sich niemand anmelden muss, weil kein Passwort gesetzt oder **Anmeldung verlangen** aus ist, fragt KnightLoader einmal nach, bevor es sich unter einem neuen Namen öffnet. Sonst könnte eine Website ihren eigenen Namen auf dein KnightLoader zeigen lassen und es über deinen Browser bedienen. Diese Adressen gehen immer:
+
+- die IP-Adresse und `localhost`
+- Namen ohne Punkt, zum Beispiel `tower`
+- Namen, die auf `.local`, `.lan`, `.home`, `.home.arpa`, `.internal`, `.localdomain`, `.fritz.box` oder `.ts.net` enden
+- die Adressen, die du unter **Einstellungen > Kopplung** eingetragen hast
+
+So erlaubst du einen anderen Namen, etwa `files.example.com`:
+
+1. Öffne KnightLoader unter diesem Namen. Auf der Seite steht, dass KnightLoader den Namen noch nicht kennt.
+2. Öffne KnightLoader über seine IP-Adresse und klick in der **Übersicht** auf **Erlauben**. Der Hinweis dafür ist gerade erschienen.
+
+Die Seite unter dem neuen Namen öffnet sich dann von selbst. Alle erlaubten Namen stehen auf der Karte **Erlaubte Namen** unter **Einstellungen > Sicherheit**. Dort kannst du auch welche eintragen oder entfernen.
+
+Erreichst du KnightLoader nur über einen Proxy, erlaub den Namen auf der Kommandozeile:
+
+```sh
+docker exec knightloader knightloader allow-host files.example.com
+```
+
+Mit einem Passwort öffnet sich KnightLoader unter jedem Namen und fragt nach dem Passwort. API-Tokens, gekoppelte Geräte und Click'n'Load funktionieren ebenfalls unter jedem Namen.
+
+Ein vorgeschalteter Proxy muss den Namen aus dem Browser weitergeben, wie es Caddy und Traefik tun. nginx braucht dafür die Zeile `proxy_set_header Host $host;`. Ohne sie sieht KnightLoader die Adresse, an die nginx weiterleitet, öffnet sich ohne Nachfrage und kann eine fremde Website nicht fernhalten.
+
 ## Eine verschlüsselte Datei lesen {#unseal}
 
 `knightloader unseal` gibt eine Datei aus dem Datenordner als lesbaren Text aus und ändert nichts:

@@ -14,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/junkerderprovinz/knightloader/internal/core"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/ytdlp"
 	"github.com/junkerderprovinz/knightloader/internal/rules"
 )
@@ -196,70 +197,73 @@ func (s Subscription) Validate() error {
 	if raw == "" {
 		return fmt.Errorf("feed: a subscription needs an address")
 	}
+	// A private feed's address holds a key, and this error goes to whoever saves
+	// or tests the row and into the health report.
+	shown := core.RedactURL(raw)
 	u, err := url.Parse(raw)
 	if err != nil {
-		return fmt.Errorf("feed: %s is not an address: %w", raw, err)
+		return fmt.Errorf("feed: %s is not an address", shown)
 	}
 	switch strings.ToLower(u.Scheme) {
 	case "http", "https":
 	default:
 		// Narrower than what entries may carry: a file:// feed would let a
 		// settings field read any file on the box.
-		return fmt.Errorf("feed: %s is not an http or https address", raw)
+		return fmt.Errorf("feed: %s is not an http or https address", shown)
 	}
 	if u.Host == "" {
-		return fmt.Errorf("feed: %s names no host", raw)
+		return fmt.Errorf("feed: %s names no host", shown)
 	}
 	if s.TitleFilter != "" {
 		if _, err := regexp.Compile(s.TitleFilter); err != nil {
-			return fmt.Errorf("feed: the title filter of %s is not a usable pattern: %w", raw, err)
+			return fmt.Errorf("feed: the title filter of %s is not a usable pattern: %w", shown, err)
 		}
 	}
 	if s.ExcludeFilter != "" {
 		if _, err := regexp.Compile(s.ExcludeFilter); err != nil {
-			return fmt.Errorf("feed: the exclude filter of %s is not a usable pattern: %w", raw, err)
+			return fmt.Errorf("feed: the exclude filter of %s is not a usable pattern: %w", shown, err)
 		}
 	}
 	if s.MinMinutes > 0 && s.MaxMinutes > 0 && s.MinMinutes > s.MaxMinutes {
-		return fmt.Errorf("feed: %s asks for at least %d and at most %d minutes, which no entry can be", raw, s.MinMinutes, s.MaxMinutes)
+		return fmt.Errorf("feed: %s asks for at least %d and at most %d minutes, which no entry can be", shown, s.MinMinutes, s.MaxMinutes)
 	}
 	switch s.Kind {
 	case "", KindRSS, KindChannel:
 	case KindMediathek:
 		if m := s.Mediathek; m == nil || (m.Channel == "" && m.Topic == "" && m.Title == "") {
-			return fmt.Errorf("feed: the Mediathek search of %s needs a channel, a topic or a title", raw)
+			return fmt.Errorf("feed: the Mediathek search of %s needs a channel, a topic or a title", shown)
 		}
 	default:
-		return fmt.Errorf("feed: %s is of kind %q, which is none of rss, channel and mediathek", raw, s.Kind)
+		return fmt.Errorf("feed: %s is of kind %q, which is none of rss, channel and mediathek", shown, s.Kind)
 	}
 	if b := s.Backfill; b != nil {
 		switch b.Mode {
 		case BackfillAll:
 		case BackfillCount, BackfillDays:
 			if b.N < 1 {
-				return fmt.Errorf("feed: the backfill of %s needs a number of at least 1", raw)
+				return fmt.Errorf("feed: the backfill of %s needs a number of at least 1", shown)
 			}
 		default:
-			return fmt.Errorf("feed: the backfill of %s is %q, which is none of all, count and days", raw, b.Mode)
+			return fmt.Errorf("feed: the backfill of %s is %q, which is none of all, count and days", shown, b.Mode)
 		}
 	}
 	if s.Media != nil && len(s.Media.Variants) == 0 {
-		return fmt.Errorf("feed: the media choice of %s picks no row at all, so nothing would be downloaded", raw)
+		return fmt.Errorf("feed: the media choice of %s picks no row at all, so nothing would be downloaded", shown)
 	}
 	switch s.Library {
 	case "", LibraryMovie, LibrarySeries:
 	default:
-		return fmt.Errorf("feed: the library layout of %s is %q, which is neither movie nor series", raw, s.Library)
+		return fmt.Errorf("feed: the library layout of %s is %q, which is neither movie nor series", shown, s.Library)
 	}
 	if sb := s.SponsorBlock; sb != nil {
 		for _, c := range slices.Concat(sb.Remove, sb.Mark) {
 			if !slices.Contains(sponsorCategories, c) {
-				return fmt.Errorf("feed: %q in the SponsorBlock choice of %s is not a SponsorBlock category", c, raw)
+				return fmt.Errorf("feed: %q in the SponsorBlock choice of %s is not a SponsorBlock category", c, shown)
 			}
 		}
 		for _, c := range sb.Remove {
 			if slices.Contains(markOnly, c) {
-				return fmt.Errorf("feed: %s can only be marked in the SponsorBlock choice of %s, not cut out", c, raw)
+				return fmt.Errorf("feed: %s can only be marked in the SponsorBlock choice of %s, not cut out", c, shown)
 			}
 		}
 	}

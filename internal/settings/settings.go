@@ -760,6 +760,11 @@ type Settings struct {
 	InstanceName string   `json:"instanceName"`
 	KnownDomains []string `json:"knownDomains"`
 
+	// AllowedHosts are the host names this instance answers under while nobody
+	// has to sign in, beside its addresses, the names of the home network and
+	// KnownDomains.
+	AllowedHosts []string `json:"allowedHosts"`
+
 	// FortressDevice is the name the other apps of the fortress know this
 	// server by, empty for the one KnightLoader finds.
 	FortressDevice string `json:"fortressDevice"`
@@ -1288,6 +1293,7 @@ func sanitize(n Settings) Settings {
 	n = sanitizeTorrent(n)
 	n = sanitizeDebridDrive(n)
 	n = sanitizeIdentity(n)
+	n = sanitizeAllowedHosts(n)
 	n = sanitizeTrustedProxies(n)
 	n = sanitizeRelay(n)
 	n.ModulesOff = cleanModulesOff(n.ModulesOff)

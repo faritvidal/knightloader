@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
@@ -13,6 +14,7 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/apitoken"
 	"github.com/junkerderprovinz/knightloader/internal/app"
 	"github.com/junkerderprovinz/knightloader/internal/core"
+	"github.com/junkerderprovinz/knightloader/internal/feed"
 )
 
 // narrowAndAdmin are a token that may only read and one that may administer,
@@ -101,6 +103,29 @@ func TestANarrowTokenSeesNoCredentialsInLinksThatNameNoFile(t *testing.T) {
 		if !strings.Contains(body, "host.example") {
 			t.Errorf("%s lost the host: %s", what, body)
 		}
+	}
+}
+
+func TestANarrowTokenReadsAFailedFeedWithoutItsKey(t *testing.T) {
+	t.Parallel()
+	srv, a := lockedServer(t)
+	read, admin := narrowAndAdmin(t, a)
+	gone := httptest.NewServer(http.NotFoundHandler())
+	gone.Close()
+	s := a.Settings.Get()
+	s.Feeds = []feed.Subscription{{URL: gone.URL + "/rss?apikey=FEEDLEAK"}}
+	if _, err := a.ApplySettings(s); err != nil {
+		t.Fatal(err)
+	}
+	deadline := time.Now().Add(5 * time.Second)
+	for !strings.Contains(getWithToken(t, srv.URL, "/api/health/detail", admin), "FEEDLEAK") {
+		if time.Now().After(deadline) {
+			t.Fatal("the report never named the failed feed, or this test proves nothing")
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	if body := getWithToken(t, srv.URL, "/api/health/detail", read); strings.Contains(body, "FEEDLEAK") {
+		t.Errorf("the health report gave a read token the key of a feed: %s", body)
 	}
 }
 

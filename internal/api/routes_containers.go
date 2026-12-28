@@ -32,6 +32,7 @@ func registerContainers(reg *Registry, a *app.App) {
 			// inside it is known. It is the larger of the two; the file's own cap
 			// follows from its name.
 			r.Body = http.MaxBytesReader(w, r.Body, usenet.MaxNZBBytes+1<<20)
+			defer dropUpload(r)
 			file, header, err := r.FormFile("file")
 			if err != nil {
 				http.Error(w, "send the container as a multipart form field named \"file\"", http.StatusBadRequest)
@@ -44,7 +45,7 @@ func registerContainers(reg *Registry, a *app.App) {
 				http.Error(w, "could not read the uploaded file", http.StatusBadRequest)
 				return
 			}
-			takeContainer(w, r, a, name, data, r.FormValue("package"))
+			takeContainer(w, r, a, name, data, r.FormValue("package"), r.FormValue("page"))
 		})
 
 	reg.Add(http.MethodPost, "/api/containers/phone",
@@ -54,7 +55,7 @@ func registerContainers(reg *Registry, a *app.App) {
 			if !decodePhoneFile(w, r, &f) {
 				return
 			}
-			takeContainer(w, r, a, path.Base(f.Name), f.Data, f.Package)
+			takeContainer(w, r, a, path.Base(f.Name), f.Data, f.Package, "")
 		})
 }
 
@@ -89,8 +90,9 @@ func containerLimit(name string) int {
 }
 
 // takeContainer stages, hands on or refuses an uploaded container, however it
-// arrived.
-func takeContainer(w http.ResponseWriter, r *http.Request, a *app.App, name string, data []byte, pkg string) {
+// arrived. page is the web page that posted it through Click'n'Load, which
+// carries a DLC and nothing else.
+func takeContainer(w http.ResponseWriter, r *http.Request, a *app.App, name string, data []byte, pkg, page string) {
 	if limit := containerLimit(name); len(data) > limit {
 		tooBig := "a container over %d bytes is not one"
 		if limit == usenet.MaxNZBBytes {
@@ -98,6 +100,12 @@ func takeContainer(w http.ResponseWriter, r *http.Request, a *app.App, name stri
 		}
 		http.Error(w, fmt.Sprintf(tooBig, limit), http.StatusRequestEntityTooLarge)
 		return
+	}
+	if page != "" {
+		if err := container.ValidateDLC(data); err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
 	}
 	if usenet.IsNZB(data) {
 		sendNZB(w, a, name, data, pkg)
@@ -111,7 +119,9 @@ func takeContainer(w http.ResponseWriter, r *http.Request, a *app.App, name stri
 			log.Printf("container %q: opened here as %s, %d links", name, kind, len(c.Links))
 		}
 		var created []*core.Task
-		if c.Files != nil {
+		if page != "" {
+			created = a.AddPageContainer(c.Links, pkg, page)
+		} else if c.Files != nil {
 			created = a.AddDLCLinks(c, pkg, app.OriginContainer)
 		} else {
 			created = a.AddLinksFrom(c.Links, pkg, app.OriginContainer)

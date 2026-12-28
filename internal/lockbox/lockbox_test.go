@@ -331,7 +331,10 @@ func TestTwoStartsAtOnceShareOneKey(t *testing.T) {
 }
 
 func TestWhatAnInterruptedWriteLeftIsRemoved(t *testing.T) {
-	dir := t.TempDir()
+	dir := filepath.Join(t.TempDir(), "apps [1]")
+	if err := os.Mkdir(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
 	open(t, dir, on("board"))
 	left := filepath.Join(dir, ".key-123")
 	write(t, left, `{"version":1,"key":"readable"}`)
@@ -672,5 +675,22 @@ func TestARecoveryCodeStandsInForAForgottenPassword(t *testing.T) {
 	}
 	if !b.Fits(AppAccount, "remembered") {
 		t.Error("the new password is not in force")
+	}
+}
+
+func TestWhatDidNotFollowIsTriedAgainLater(t *testing.T) {
+	b, f := open(t, t.TempDir(), on("board")), &follower{err: errors.New("a file is in use")}
+	b.Serve(f)
+	b.Wait()
+	f.mu.Lock()
+	f.err = nil
+	f.mu.Unlock()
+	now := time.Now()
+	for _, at := range []time.Time{now, now.Add(catchUpAfter), now.Add(3 * catchUpAfter)} {
+		b.CatchUp(at)
+		b.Wait()
+	}
+	if len(f.forms) != 2 {
+		t.Errorf("the files were brought into form %d times, want at the start and once more", len(f.forms))
 	}
 }

@@ -5,6 +5,8 @@ import (
 	"strings"
 	"time"
 
+	kitfortress "github.com/junkerderprovinz/parleyport/kit/fortress"
+
 	"github.com/junkerderprovinz/knightloader/internal/app"
 	"github.com/junkerderprovinz/knightloader/internal/masterkey"
 	"github.com/junkerderprovinz/parleyport/kit/group"
@@ -32,6 +34,10 @@ func masterGate(a *app.App, tries *guesses, next http.Handler) http.Handler {
 		if path == masterPath || strings.HasPrefix(path, masterPath+"/") {
 			if fromGroup(r) {
 				refuseGroup(w)
+				return
+			}
+			if _, opened := kitfortress.Opened(r); opened {
+				refuseTunnel(w)
 				return
 			}
 			master.ServeHTTP(w, r)

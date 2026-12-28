@@ -11,7 +11,6 @@ import (
 	"fmt"
 	"log"
 	"net/http"
-	"net/url"
 	"path/filepath"
 	"strings"
 	"time"
@@ -151,7 +150,7 @@ func (p feedProber) Duration(ctx context.Context, source, link string) (time.Dur
 	if !ok {
 		return 0, errors.New(ytdlpMissing)
 	}
-	r, err := p.a.linkProbe(ctx, tp, link, nil, false)
+	r, err := p.a.linkProbe(ctx, tp, link, nil, false, false)
 	if err != nil {
 		return 0, err
 	}
@@ -274,13 +273,9 @@ func (a *App) onFeedEntry(j feed.Job) {
 // reach: no further than the feed's own address. A feed URL that does not
 // parse keeps its entries on the open internet.
 func feedScope(source string) httpx.Scope {
-	u, err := url.Parse(source)
-	if err != nil || u.Hostname() == "" {
-		return httpx.ScopePublic
-	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	return httpx.LimitOfHost(ctx, u.Hostname())
+	return httpx.LimitOfURL(ctx, source)
 }
 
 // stageFeedJob stages one entry, applies the subscription's options and only

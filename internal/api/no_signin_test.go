@@ -233,6 +233,20 @@ func guardedRequest(t *testing.T, a *app.App) *http.Request {
 	t.Helper()
 	var seen *http.Request
 	a.SignIn.Guard(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) { seen = r })).
-		ServeHTTP(nil, visit(t, "http://nas.example/api/tasks"))
+		ServeHTTP(nil, visit(t, "http://nas.lan/api/tasks"))
 	return seen
+}
+
+func TestWithTheSignInOffApprovingADeviceAsksForThePassword(t *testing.T) {
+	srv, a, _ := boxedServer(t)
+	relayOff(t, a)
+	signInOff(t, a, openerPassword)
+	id := pendingPhone(t, a, "phone-pending")
+	code, _, body := sendJSON(t, &http.Client{Transport: samePage{}}, http.MethodPost, srv.URL+"/api/connect/devices/"+id+"/approve", map[string]string{})
+	if code != http.StatusForbidden || !strings.Contains(string(body), "signInAgain") {
+		t.Errorf("approving without the password = %d %s", code, body)
+	}
+	if a.Federation.StillMember(id) {
+		t.Error("the device is in the group")
+	}
 }

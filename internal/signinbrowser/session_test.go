@@ -424,3 +424,16 @@ func TestForgettingASiteHandsNothingOnAndDropsTheProfile(t *testing.T) {
 		t.Error("another site's open window lost its session")
 	}
 }
+
+func TestAPageAfterTheLastOneWentIsLetGo(t *testing.T) {
+	h := newHarness(t)
+	f := h.open(t, "patreon")
+	s := h.m.current()
+	s.mu.Lock()
+	s.pages = nil
+	s.mu.Unlock()
+	f.attach("T3", "", "")
+	f.waitFor(t, "the page let go", method("S-T3", "Runtime.runIfWaitingForDebugger"))
+	f.emit("", "Fetch.requestPaused", paused("job-1.0", "https://www.patreon.com/", nil))
+	f.waitFor(t, "the event after it handled", method("", "Fetch.continueRequest"))
+}

@@ -16,10 +16,12 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log"
 	"net/http"
 	"net/url"
 	"sort"
+	"strings"
 	"time"
 
 	"github.com/junkerderprovinz/knightloader/internal/app"
@@ -83,6 +85,9 @@ type ConnectInfo struct {
 	// Fingerprint is this instance's own key as the others list it while it
 	// waits for approval there, "" outside a group.
 	Fingerprint string `json:"fingerprint"`
+	// ID is the id the group knows this instance by, "" outside a group. The
+	// page puts it into the pairing codes it draws itself.
+	ID string `json:"id"`
 	// RelayKeyDropped is whether this instance was paired by a relay key
 	// typed in by hand, which the update took away, and has not paired with
 	// the phrase since.
@@ -404,7 +409,8 @@ func registerConnect(reg *Registry, a *app.App) {
 				if !decodeJSON(w, r, &passed) {
 					return
 				}
-				if err := g.Import(group.Roster{Members: []group.Member{{ID: id, Kind: passed.Kind, Key: passed.Key, State: group.StateApproved}}}); err != nil {
+				from, _ := memberOf(r)
+				if err := a.Federation.ImportFrom(from.ID, group.Roster{Members: []group.Member{{ID: id, Kind: passed.Kind, Key: passed.Key, State: group.StateApproved}}}); err != nil {
 					http.Error(w, err.Error(), http.StatusInternalServerError)
 					return
 				}
@@ -416,7 +422,31 @@ func registerConnect(reg *Registry, a *app.App) {
 				return
 			}
 			to := olderInstances(a, id)
-			switch err := g.Approve(id); {
+			approve := func() error {
+				in := a.Federation.StillMember(id)
+				if err := g.Approve(id); err != nil || in {
+					return err
+				}
+				if err := a.Federation.NoteApprover(id, accountOf(a, r)); err != nil {
+					log.Printf("connect: could not note who let %s in: %v", id, err)
+				}
+				return nil
+			}
+			// With the sign-in off anybody gets this far, and the device stays
+			// once it is on again.
+			var err error
+			if v, ok := signin.From(r.Context()); ok && v.Via == signin.ViaNoSignIn {
+				var ran bool
+				if ran, err = lasting(a, w, r, approve); !ran {
+					return
+				}
+			} else {
+				err = admitted(a, r, approve)
+			}
+			switch {
+			case errors.Is(err, errStale):
+				http.Error(w, err.Error(), http.StatusUnauthorized)
+				return
 			case errors.Is(err, group.ErrNoSuchMember):
 				http.Error(w, err.Error(), http.StatusNotFound)
 				return
@@ -426,11 +456,6 @@ func registerConnect(reg *Registry, a *app.App) {
 			case err != nil:
 				http.Error(w, err.Error(), http.StatusInternalServerError)
 				return
-			}
-			if v, ok := signin.From(r.Context()); ok {
-				if err := a.Federation.NoteApprover(id, v.Account); err != nil {
-					log.Printf("connect: could not note who let %s in: %v", id, err)
-				}
 			}
 			for _, m := range g.Roster().Members {
 				if m.ID == id {
@@ -476,6 +501,17 @@ func registerConnect(reg *Registry, a *app.App) {
 			}
 			w.WriteHeader(http.StatusNoContent)
 		})
+}
+
+// accountOf is the account behind r: the one signed in, or the one that set up
+// the MCP client whose token r carries.
+func accountOf(a *app.App, r *http.Request) string {
+	if v, ok := signin.From(r.Context()); ok {
+		return v.Account
+	}
+	tok, _ := tokenOf(r)
+	c, _ := a.MCPClients.ByToken(tok.ID)
+	return c.Account
 }
 
 // removeHere takes member id out of the group at the owner's word: kit/group
@@ -618,15 +654,31 @@ func renewGroup(a *app.App) (bool, error) {
 	return true, enterGroup(a, secret)
 }
 
-// phraseQR is the QR code for the app, naming the relay this instance dials
-// when that is its own (relay.PairingCode).
+// phraseQR is the QR code for the app, naming this instance, which the device
+// that scans it trusts first, and the relay it dials when that is its own
+// (relay.PairingCode).
 func phraseQR(a *app.App, words string) *QRMatrix {
+	if id := memberKey(a); id != nil {
+		words += "\n" + idDigits(id.ID())
+	}
 	cfg := a.Settings.Get()
 	own := ""
 	if cfg.RelayModeOf() == settings.RelayModeOwn {
 		own = cfg.RelayURL
 	}
 	return renderQR(relay.PairingCode(words, own))
+}
+
+// idDigits writes the hex id of an instance with three digits for each byte.
+// An app that knows no such id drops a word of digits alone and still reads the
+// twelve words.
+func idDigits(id string) string {
+	raw, _ := hex.DecodeString(id)
+	var b strings.Builder
+	for _, x := range raw {
+		fmt.Fprintf(&b, "%03d", x)
+	}
+	return b.String()
 }
 
 func connectInfo(a *app.App) ConnectInfo {
@@ -659,6 +711,11 @@ func connectInfo(a *app.App) ConnectInfo {
 		joinedAgo = max(int64(now.Sub(st.JoinedAt).Seconds()), 0)
 	}
 
+	id := ""
+	if key := memberKey(a); key != nil {
+		id = key.ID()
+	}
+
 	return ConnectInfo{
 		Active:           secretHex != "",
 		Connected:        a.Federation.RelayConnected(),
@@ -677,6 +734,7 @@ func connectInfo(a *app.App) ConnectInfo {
 		Pending:          v.pending,
 		Awaiting:         v.awaiting,
 		Fingerprint:      ownFingerprint(a),
+		ID:               id,
 		RelayKeyDropped:  st.RelayKeyDropped,
 		DroppedInstances: append([]string{}, st.DroppedInstances...),
 	}

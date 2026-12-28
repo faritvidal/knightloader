@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"time"
 
 	"github.com/junkerderprovinz/knightloader/internal/appkey"
 	"github.com/junkerderprovinz/knightloader/internal/fsretry"
@@ -42,10 +43,31 @@ func (b *Box) follow() {
 		if f == nil {
 			return
 		}
-		if err := f.Reseal(); err != nil {
-			log.Printf("encryption key: some files keep their form until the next start: %v", err)
+		err := f.Reseal()
+		var behind time.Time
+		if err != nil {
+			log.Printf("encryption key: some files keep their form until the next try: %v", err)
+			behind = time.Now()
 		}
+		b.mu.Lock()
+		b.behind = behind
+		b.mu.Unlock()
 	})
+}
+
+// catchUpAfter is how long CatchUp leaves a failed change of form alone, since
+// a file in use or a full disk rarely clears up at once.
+const catchUpAfter = 10 * time.Minute
+
+// CatchUp tries again to bring what is on disk into the form the passwords
+// call for, where that failed catchUpAfter ago.
+func (b *Box) CatchUp(now time.Time) {
+	b.mu.Lock()
+	due := !b.behind.IsZero() && now.Sub(b.behind) >= catchUpAfter
+	b.mu.Unlock()
+	if due {
+		b.follow()
+	}
 }
 
 // change runs edit on the key's file and lets what is on disk follow when it

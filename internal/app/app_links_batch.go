@@ -105,10 +105,18 @@ type LinkBatchOptions struct {
 	// whole batch, where the instance's switch should not: a subscription
 	// sets it from its allowDownloaded (see core.Task.DownloadedCheck).
 	downloaded core.DownloadedCheck
-	// submitted says a website sent the batch to the Click'n'Load listener,
-	// with nobody asked. The browser extension's batches have the same origin
-	// and the user behind them.
+	// submitted says a website sent the batch through Click'n'Load, with nobody
+	// asked. What the user sends with the browser extension has the same origin.
 	submitted bool
+}
+
+// ChosenBy is o for links the web page at page chose through Click'n'Load. They
+// go out without the owner's sessions and lead no further inside the network
+// than the page, or than the internet where page names no site.
+func (o LinkBatchOptions) ChosenBy(page string) LinkBatchOptions {
+	limit := feedScope(page)
+	o.Within, o.ByAdmin, o.submitted = &limit, false, true
+	return o
 }
 
 // LinkBatch is what a batch of links came to: the rows it created, the rows

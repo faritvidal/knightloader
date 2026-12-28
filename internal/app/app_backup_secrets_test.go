@@ -24,10 +24,10 @@ import (
 // secretsOfAnInstance are the secrets withSecrets stores that an archive
 // holds as they are. The account is sealed with the credential key, which
 // comes along in accounts.KeyringName.
-var secretsOfAnInstance = []string{"router-password", "archive-password"}
+var secretsOfAnInstance = []string{"router-password", "archive-password", "parked-key"}
 
-// withSecrets gives a an account, a router password and a task with a
-// password.
+// withSecrets gives a an account, a router password, a task with a password and
+// a feed that waits with its module switched off.
 func withSecrets(t *testing.T, a *App) {
 	t.Helper()
 	if err := a.Accounts.SetCredential("torbox", "", accounts.Credential{APIKey: "torbox-api-key"}); err != nil {
@@ -39,6 +39,9 @@ func withSecrets(t *testing.T, a *App) {
 		t.Fatal(err)
 	}
 	if err := a.Store.Save(&core.Task{ID: "t1", Name: "set.rar", Password: "archive-password", CreatedAt: time.Now()}); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.SetParked(`{"feeds":[{"url":"https://indexer.example/rss?apikey=parked-key","title":"parked feed"}]}`); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -100,6 +103,9 @@ func TestWithoutAPasswordTheAutomaticBackupLeavesTheSecretsOut(t *testing.T) {
 			a := backupApp(t, t.TempDir(), 1, 7)
 			if key {
 				a.AppKey = newKey(t)
+				if err := a.Store.UseKey(a.AppKey); err != nil {
+					t.Fatal(err)
+				}
 			}
 			withSecrets(t, a)
 
@@ -112,6 +118,9 @@ func TestWithoutAPasswordTheAutomaticBackupLeavesTheSecretsOut(t *testing.T) {
 				if holds(t, raw, secret) {
 					t.Errorf("the backup holds %q", secret)
 				}
+			}
+			if !holds(t, raw, "parked feed") {
+				t.Error("the backup lost the feed of a switched-off module")
 			}
 			if carriesAccounts(t, raw) {
 				t.Error("the backup carries the stored accounts")

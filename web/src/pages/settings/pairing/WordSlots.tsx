@@ -62,7 +62,7 @@ export function WordSlots({
     <div className="flex flex-col gap-4 sm:flex-row sm:items-stretch">
       {grid}
       <div className="flex shrink-0 justify-center sm:items-start">
-        <QRCode matrix={qr} label={qrLabel ?? words.join(' ')} size={128} />
+        <QRCode matrix={qr} label={qrLabel ?? words.join(' ')} size={164} />
       </div>
     </div>
   );

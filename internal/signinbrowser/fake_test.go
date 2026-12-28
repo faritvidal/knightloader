@@ -109,6 +109,10 @@ func (f *fakeChromium) serve() {
 				"platform":        "Linux", "platformVersion": "6.1.0", "architecture": "x86", "bitness": "64",
 				"model": "", "mobile": false, "wow64": false,
 			}}}
+		case "Page.getFrameTree":
+			result = map[string]any{"frameTree": map[string]any{"frame": map[string]any{"id": strings.TrimPrefix(m.SessionID, "S-")}}}
+		case "Page.createIsolatedWorld":
+			result = map[string]any{"executionContextId": 7}
 		case "Storage.getCookies":
 			f.mu.Lock()
 			result = map[string]any{"cookies": slices.Clone(f.cookies)}

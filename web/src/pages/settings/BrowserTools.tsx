@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { buildBookmarklet } from '../../lib/browserTools';
-import { appAddress, withBase } from '../../lib/basePath';
+import { appAddress, inRemoteWindow, withBase } from '../../lib/basePath';
 import { ARCH_LABEL, desktopSlug, visitorArch, type Arch, type DesktopOS, type DesktopSlug } from '../../lib/desktopBuild';
 import { fetchDeploymentInfo, fetchExtensionVersion, fetchHealth } from '../../lib/api';
 import { copyToClipboard } from '../../lib/clipboard';
@@ -216,47 +216,51 @@ export function BrowserTools() {
         </div>
       </Card>
 
-      <Card hue={3} className="flex flex-col gap-4">
-        <SectionTitle
-          hint={
-            <ol className="list-decimal space-y-1 ps-4">
-              <li>{t('settings.browsertools.bookmarkletStep1')}</li>
-              <li>{t('settings.browsertools.bookmarkletStep2')}</li>
-              <li>{t('settings.browsertools.bookmarkletStep3')}</li>
-            </ol>
-          }
-          hintLabel={[
-            t('settings.browsertools.bookmarkletStep1'),
-            t('settings.browsertools.bookmarkletStep2'),
-            t('settings.browsertools.bookmarkletStep3'),
-          ].join(' ')}
-        >
-          {t('settings.browsertools.bookmarkletTitle')}
-        </SectionTitle>
-        {/* A javascript: link, since only that can be dragged into a bookmarks
-            bar. Its text becomes the bookmark's name, so it has no second line, and
-            the logo is inline SVG because a drag that starts on an <img> takes
-            the picture instead of the link. */}
-        <div className="glim-readme-btn-rows">
-          <ReadmeButton
-            brand="knightloader"
-            parts={[
-              { name: 'KnightLoader', bookmarklet },
-              {
-                name: copied ? t('common.copied') : t('common.copy'),
-                onClick: () =>
-                  void copyToClipboard(bookmarklet).then((ok) => {
-                    if (!ok) return;
-                    setCopied(true);
-                    setCopies((n) => n + 1);
-                  }),
-              },
-            ]}
-            mark={<BrandMark svg={KNIGHTLOADER_SVG} lit={KNIGHTLOADER_LIT_SVG} />}
-            confirm={copies}
-          />
-        </div>
-      </Card>
+      {/* The address of a remote window holds the window's key, which a
+          bookmarklet would hand to every site it is used on. */}
+      {!inRemoteWindow() && (
+        <Card hue={3} className="flex flex-col gap-4">
+          <SectionTitle
+            hint={
+              <ol className="list-decimal space-y-1 ps-4">
+                <li>{t('settings.browsertools.bookmarkletStep1')}</li>
+                <li>{t('settings.browsertools.bookmarkletStep2')}</li>
+                <li>{t('settings.browsertools.bookmarkletStep3')}</li>
+              </ol>
+            }
+            hintLabel={[
+              t('settings.browsertools.bookmarkletStep1'),
+              t('settings.browsertools.bookmarkletStep2'),
+              t('settings.browsertools.bookmarkletStep3'),
+            ].join(' ')}
+          >
+            {t('settings.browsertools.bookmarkletTitle')}
+          </SectionTitle>
+          {/* A javascript: link, since only that can be dragged into a bookmarks
+              bar. Its text becomes the bookmark's name, so it has no second line, and
+              the logo is inline SVG because a drag that starts on an <img> takes
+              the picture instead of the link. */}
+          <div className="glim-readme-btn-rows">
+            <ReadmeButton
+              brand="knightloader"
+              parts={[
+                { name: 'KnightLoader', bookmarklet },
+                {
+                  name: copied ? t('common.copied') : t('common.copy'),
+                  onClick: () =>
+                    void copyToClipboard(bookmarklet).then((ok) => {
+                      if (!ok) return;
+                      setCopied(true);
+                      setCopies((n) => n + 1);
+                    }),
+                },
+              ]}
+              mark={<BrandMark svg={KNIGHTLOADER_SVG} lit={KNIGHTLOADER_LIT_SVG} />}
+              confirm={copies}
+            />
+          </div>
+        </Card>
+      )}
     </div>
   );
 }

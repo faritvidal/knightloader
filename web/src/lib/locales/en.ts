@@ -5184,6 +5184,19 @@ export const en = {
   'indexerSearch.fail.notNewznab': '{indexer} did not answer like a Newznab indexer',
   'indexerSearch.fail.notNzb': '{indexer} sent something that is not an .nzb file',
   'indexerSearch.gone': 'the result is too old to add. Search again.',
+  'hosts.unknown': 'KnightLoader doesn\'t know the name {host} yet.',
+  'hosts.why': 'Nobody has to sign in here, so KnightLoader asks once before it opens under a new name. Otherwise another website could get in under a name of its own.',
+  'hosts.how': 'Open KnightLoader at its IP address and allow {host} on the overview there.',
+  'hosts.command': 'Only reachable through a proxy? Then run this command where KnightLoader runs.',
+  'hosts.still': '{host} isn\'t allowed yet.',
+  'hosts.notice': 'Somebody opened KnightLoader under the name {host}. Allow it only if the name is yours.',
+  'hosts.allow': 'Allow',
+  'hosts.allowed': 'KnightLoader now opens under {host}.',
+  'hosts.title': 'Allowed names',
+  'hosts.hint': 'While nobody has to sign in, KnightLoader opens under its IP address, names from your home network and the names listed here.',
+  'hosts.name': 'Host name',
+  'hosts.noName': 'That isn\'t a host name. One looks like files.example.com.',
+  'hosts.worksAnyway': 'KnightLoader opens under this name anyway.',
 } as const;
 
 export type TranslationKey = keyof typeof en;

@@ -16,13 +16,19 @@ import { Button, Modal } from './ui';
 // What each kind of instance calls itself, keyed by what an instance reports
 // (api.instanceKind) and by what the two clients announce themselves as,
 // "mobile" and "extension".
-const KINDS: Record<string, TranslationKey> = {
-  mobile: 'instances.kind.mobile',
-  desktop: 'instances.kind.desktop',
-  container: 'instances.kind.container',
-  server: 'instances.kind.server',
-  extension: 'instances.kind.extension',
-};
+const KINDS = new Map<string, TranslationKey>([
+  ['mobile', 'instances.kind.mobile'],
+  ['desktop', 'instances.kind.desktop'],
+  ['container', 'instances.kind.container'],
+  ['server', 'instances.kind.server'],
+  ['extension', 'instances.kind.extension'],
+]);
+
+/** kindWord is what an instance that reports kind calls itself, '' for one there is no word for. */
+function kindWord(t: ReturnType<typeof useT>['t'], kind: string): string {
+  const key = KINDS.get(kind);
+  return key ? t(key) : '';
+}
 
 // usePeerStats polls one instance for its live figures; a null base polls nothing.
 function usePeerStats(base: string | null): PeerStats | null {
@@ -190,8 +196,7 @@ export function InstanceCard({
   ) : (
     <StatePill label={t('instances.notReachable')} tone="fail" />
   );
-  const kindKey = KINDS[about?.kind || deployment || ''];
-  const kind = kindKey ? t(kindKey) : '';
+  const kind = kindWord(t, about?.kind || deployment || '');
   const figures = listed
     ? []
     : [
@@ -319,7 +324,7 @@ export function AppCard({
       hueIndex={hue}
       logo={<LogoMark data-new="app-logo" />}
       name={name}
-      eyebrow={system || (KINDS[deployment] ? t(KINDS[deployment]) : '')}
+      eyebrow={system || kindWord(t, deployment)}
       badges={<StateWithRoute>{state}</StateWithRoute>}
       facts={[version, lastSeenOf(t, lastSeen)]}
       actions={<RemovalButton removal={removal} onRemoved={onRemoved} />}
@@ -360,7 +365,7 @@ export function AwayCard({
       hueIndex={hue}
       logo={<LogoMark />}
       name={name}
-      eyebrow={KINDS[deployment] ? t(KINDS[deployment]) : ''}
+      eyebrow={kindWord(t, deployment)}
       badges={<StateWithRoute><NotReachableState /></StateWithRoute>}
       facts={[lastSeenOf(t, lastSeen)]}
       actions={<RemovalButton removal={removal} onRemoved={onRemoved} />}

@@ -27,6 +27,7 @@ const alone: ConnectInfo = {
   pending: [],
   awaiting: false,
   fingerprint: '',
+  id: '',
   relayKeyDropped: false,
   droppedInstances: [],
   behind: [],

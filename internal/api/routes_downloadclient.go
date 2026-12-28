@@ -287,6 +287,7 @@ func (dc *downloadClient) serveAdd(w http.ResponseWriter, r *http.Request, mode 
 	} else {
 		// Capped at the reader, before the body is in memory.
 		r.Body = http.MaxBytesReader(w, r.Body, maxUploadBytes+1<<20)
+		defer dropUpload(r)
 		file, header, err := r.FormFile("name")
 		if err != nil {
 			// SABnzbd also accepts the field as "nzbfile".
@@ -460,7 +461,7 @@ func (dc *downloadClient) serveHistory(w http.ResponseWriter, r *http.Request) {
 	slots := make([]map[string]any, 0, len(views))
 	for _, v := range views {
 		slots = append(slots, map[string]any{
-			"fail_message":  v.failMsg,
+			"fail_message":  core.RedactText(v.failMsg),
 			"bytes":         v.size,
 			"category":      v.grab.Category,
 			"nzb_name":      v.grab.Name,

@@ -14,6 +14,7 @@ import { TOKEN_LEVELS, words } from '../../lib/signin/words';
 import { useToast, type ToastTone } from '../../lib/toast';
 import { unusedProxyRanges } from '../../lib/trustedProxies';
 import { AppPassword, Encryption, useAppKey } from './access/Encryption';
+import { HostsCard } from './access/HostsCard';
 import { WindowLock } from './access/WindowLock';
 import { useDraft } from './context';
 import { ListArea, RowRefusal, SettingRow } from './controls';
@@ -31,6 +32,7 @@ export function Access() {
   return (
     <div className="flex flex-col gap-10">
       <Passwords />
+      <HostsCard hue={4} />
       <Proxies />
     </div>
   );

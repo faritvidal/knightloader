@@ -437,18 +437,26 @@ func TestRevealTurnsAwayARunOfWrongPasswords(t *testing.T) {
 	t.Fatal("twenty wrong passwords were never turned away")
 }
 
-// TestRevealedQRNamesTheInstancesOwnRelay checks the code the app scans: the
-// phrase alone on the project relay, the phrase and the relay on an own one.
-func TestRevealedQRNamesTheInstancesOwnRelay(t *testing.T) {
+// The code the app scans carries the phrase, the instance that shows it and, on
+// a relay of its own, that relay.
+func TestRevealedQRNamesTheInstanceAndItsOwnRelay(t *testing.T) {
 	t.Parallel()
 	srv, a, token := pairingServer(t)
-	words := activate(t, token, srv.URL)
+	const words = "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about"
+	if code, out := call(t, token, http.MethodPost, srv.URL+"/api/connect/join", map[string]string{"phrase": words}); code != http.StatusOK {
+		t.Fatalf("joining answered %d: %s", code, out)
+	}
+	id := connectInfoOf(t, token, srv.URL).ID
+	if len(id) != 40 || id != groupID(a) {
+		t.Fatalf("the instance goes by %q, want %q", id, groupID(a))
+	}
+	named := words + "\n" + idDigits(id)
 
 	for _, c := range []struct {
 		mode, url, want string
 	}{
-		{settings.RelayModeProject, "https://relay.example.com", words},
-		{settings.RelayModeOwn, "https://relay.example.com", words + "\nwss://relay.example.com/relay/connect"},
+		{settings.RelayModeProject, "https://relay.example.com", named},
+		{settings.RelayModeOwn, "https://relay.example.com", named + "\nwss://relay.example.com/relay/connect"},
 	} {
 		cfg := a.Settings.Get()
 		cfg.RelayMode, cfg.RelayURL = c.mode, c.url
@@ -467,6 +475,13 @@ func TestRevealedQRNamesTheInstancesOwnRelay(t *testing.T) {
 		if answer.QR == nil || answer.QR.Size != want.Size || strings.Join(answer.QR.Bits, "") != strings.Join(want.Bits, "") {
 			t.Errorf("in %s mode the QR code does not encode %q", c.mode, c.want)
 		}
+	}
+}
+
+func TestAnInstanceIsNamedWithThreeDigitsForEachByte(t *testing.T) {
+	t.Parallel()
+	if got := idDigits("00b7ff0a"); got != "000183255010" {
+		t.Errorf("digits = %q", got)
 	}
 }
 

@@ -52,7 +52,7 @@ func TestEveryEntranceRecordsWhereALinkCameFrom(t *testing.T) {
 		// Through AddLinksCnL, the method the listener's Adder interface names.
 		// Passing OriginCnL by hand to the call underneath would prove only that
 		// the parameter is honoured, not that the listener supplies it.
-		a.AddLinksCnL([]string{"https://host.example/one.bin"}, "", nil)
+		a.AddLinksCnL([]string{"https://host.example/one.bin"}, "", nil, "")
 		mustOrigin(t, a.Tasks(), OriginCnL)
 	})
 

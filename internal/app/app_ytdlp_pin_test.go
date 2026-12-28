@@ -3,6 +3,11 @@ package app
 import (
 	"context"
 	"errors"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/junkerderprovinz/knightloader/internal/core"
@@ -44,6 +49,59 @@ func TestAPinnedProbeAsksYtdlpAboutAHostItLeaves(t *testing.T) {
 	}
 	if len(menus.VideoTracks) == 0 || len(menus.Qualities) == 0 {
 		t.Errorf("pinned, the probe offers tracks %v and qualities %v, want the item's videos", menus.VideoTracks, menus.Qualities)
+	}
+}
+
+// fetchingProber asks for the page itself, by the proxy it is told to take.
+type fetchingProber struct{ fakeYtdlpBackend }
+
+func (p fetchingProber) ProbeTitle(ctx context.Context, link string, sent map[string]string) (ytdlp.ProbeResult, error) {
+	c := &http.Client{Transport: &http.Transport{Proxy: func(*http.Request) (*url.URL, error) {
+		if by := ytdlp.ProbeProxy(ctx); by != "" {
+			return url.Parse(by)
+		}
+		return nil, nil
+	}}}
+	resp, err := c.Get(link)
+	if err != nil {
+		return ytdlp.ProbeResult{}, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return ytdlp.ProbeResult{}, errors.New(resp.Status)
+	}
+	return p.fakeYtdlpBackend.ProbeTitle(ctx, link, sent)
+}
+
+// The extension's button asks about every page that shows a video, and nobody
+// clicked on anything for that.
+func TestAPinnedProbeStaysOutOfTheHomeNetwork(t *testing.T) {
+	a := ytdlpLeaving(t, "videos.example")
+	fake, _ := newFakeYtdlp()
+	fake.formats = archiveFormats
+	var asked atomic.Int32
+	home := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { asked.Add(1) }))
+	defer home.Close()
+	for _, link := range []string{home.URL + "/details/a", strings.Replace(home.URL, "127.0.0.1", "localhost", 1) + "/details/a"} {
+		if _, err := a.linkProbe(t.Context(), fetchingProber{fake}, link, nil, false, true); err == nil || asked.Load() != 0 {
+			t.Errorf("the button's probe of %s answered %v and reached the server %d times, want a refusal", link, err, asked.Load())
+		}
+	}
+	if _, err := a.linkProbe(t.Context(), fetchingProber{fake}, home.URL+"/details/a", nil, false, false); err != nil || asked.Load() != 1 {
+		t.Errorf("a link added on purpose answered %v and reached the server %d times, want its menus", err, asked.Load())
+	}
+}
+
+func TestAnAnswerForTheButtonServesTheLinkAddedAfterIt(t *testing.T) {
+	a := ytdlpLeaving(t, "videos.example")
+	p := &signInProber{}
+	for _, public := range []bool{true, false} {
+		if _, err := a.linkProbe(t.Context(), p, archiveItem, nil, false, public); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if len(p.seen) != 1 {
+		t.Errorf("the video was asked about %d times, want once", len(p.seen))
 	}
 }
 

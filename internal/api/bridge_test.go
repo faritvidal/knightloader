@@ -20,7 +20,7 @@ func TestABridgeDeliversLinksToAnInstanceWithAPassword(t *testing.T) {
 	if err := b.Check(context.Background()); err != nil {
 		t.Fatalf("Check: %v", err)
 	}
-	b.AddLinksCnL([]string{"https://host.example/a.rar"}, "CnL", nil)
+	b.AddLinksCnL([]string{"https://host.example/a.rar"}, "CnL", nil, "")
 	if got := a.Tasks(); len(got) != 1 || got[0].URL != "https://host.example/a.rar" {
 		t.Errorf("tasks = %+v, want the one link the bridge sent", got)
 	}

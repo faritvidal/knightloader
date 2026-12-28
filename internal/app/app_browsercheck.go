@@ -16,6 +16,8 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/resolver/moddb"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/yetishare"
 	"github.com/junkerderprovinz/knightloader/internal/signinbrowser"
+	"github.com/junkerderprovinz/knightloader/internal/sitelogin"
+	"github.com/junkerderprovinz/knightloader/internal/vpnconn"
 )
 
 // browserCheckDomains are the domains of the hosters behind a browser check,
@@ -52,11 +54,14 @@ func (a *App) browserCheck() *browsercheck.Transport {
 		base := httpx.New(httpx.Options{Class: httpx.ClassHosters, RefuseBrowserChecks: true}).Transport
 		var w browsercheck.Window
 		if b, ok := signInBrowserBinary(); ok {
-			w = signinbrowser.NewManager(a.ctx, signinbrowser.Config{
+			m := signinbrowser.NewManager(a.ctx, signinbrowser.Config{
 				Binary:    b.Path,
 				Profile:   filepath.Join(a.signInBrowserDir(), "hosters-"+strings.ReplaceAll(strings.ToLower(b.Name), " ", "-")),
 				NoSandbox: buildinfo.InContainer(),
+				Route:     func(sitelogin.Site) signinbrowser.Route { return a.windowRoute(vpnconn.Hosters) },
 			})
+			a.browserCheckWindow.Store(m)
+			w = m
 		}
 		a.browserChecks = browsercheck.New(base, w, browserCheckDomains())
 	})

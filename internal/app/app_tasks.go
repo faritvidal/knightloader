@@ -790,7 +790,7 @@ func (a *App) probeYtdlpTitle(id, rawurl string) {
 		a.failProbe(rawurl, ytdlpMissing)
 		return
 	}
-	res, err := a.linkProbe(a.ctx, tp, rawurl, a.browserHeadersFor(id, rawurl), a.maySignIn(id))
+	res, err := a.linkProbe(a.ctx, tp, rawurl, a.browserHeadersFor(id, rawurl), a.maySignIn(id), false)
 	if err != nil {
 		a.fileUnprobedMedia(id)
 		a.failProbe(rawurl, err.Error())

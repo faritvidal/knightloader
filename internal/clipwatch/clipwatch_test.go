@@ -89,7 +89,7 @@ func TestLeavingDropsAWatcherAndAnyPendingStop(t *testing.T) {
 	w := Watcher{ID: "a", Kind: KindWeb}
 	_, _ = r.Renew(w, t0)
 	r.Stop("a", t0)
-	r.Leave("a")
+	r.Leave("a", "")
 	if stop, _ := r.Renew(w, t0.Add(time.Second)); stop {
 		t.Fatal("a watcher that left and came back is told to stop")
 	}
@@ -99,14 +99,14 @@ func TestPausingDropsAWatcherButKeepsAPendingStop(t *testing.T) {
 	r := New()
 	w := Watcher{ID: "a", Kind: KindWeb}
 	_, _ = r.Renew(w, t0)
-	r.Pause("a")
+	r.Pause("a", "")
 	if got := ids(r.List(t0)); got != "" {
 		t.Fatalf("a paused watcher is still listed: %q", got)
 	}
 
 	_, _ = r.Renew(w, t0.Add(time.Second))
 	r.Stop("a", t0.Add(time.Second))
-	r.Pause("a")
+	r.Pause("a", "")
 	if stop, _ := r.Renew(w, t0.Add(2*time.Second)); !stop {
 		t.Fatal("a watcher that paused and came back did not learn of the stop asked of it")
 	}
@@ -204,5 +204,24 @@ func TestAStopThatRanOutBeforeTheInstanceClosedIsNotKept(t *testing.T) {
 	back := t0.Add(time.Hour)
 	if stop, _ := Open(path, back).Renew(w, back); stop {
 		t.Fatal("a stop whose lease ran out while the instance was up came back after the restart")
+	}
+}
+
+func TestNobodyButItsHolderRenewsOrEndsAWatch(t *testing.T) {
+	r := New()
+	own := Watcher{ID: "a", Name: "Firefox", Kind: KindExtension, Holder: "token 1"}
+	other := Watcher{ID: "a", Name: "Somebody", Kind: KindExtension, Holder: "token 2"}
+	_, _ = r.Renew(own, t0)
+	_, _ = r.Renew(other, t0)
+	r.Leave("a", other.Holder)
+	r.Pause("a", other.Holder)
+	if list := r.List(t0); len(list) != 1 || list[0].Name != "Firefox" {
+		t.Fatalf("after another caller renewed and left, the list is %+v", list)
+	}
+	r.Stop("a", t0)
+	_, _ = r.Renew(other, t0)
+	r.Leave("a", other.Holder)
+	if stop, _ := r.Renew(own, t0); !stop {
+		t.Error("another caller took the stop away")
 	}
 }

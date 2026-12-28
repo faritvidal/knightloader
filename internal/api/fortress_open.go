@@ -170,6 +170,9 @@ var tunnelShut = map[string]bool{
 	"PUT /api/key/password":           true,
 	"POST /api/key/codes":             true,
 
+	// A play link opens its file at this instance's own address.
+	"POST /api/tasks/{id}/play": true,
+
 	"POST /api/fortress/open/{id}": true,
 	"POST /api/group/call":         true,
 	"GET /relay/connect":           true,

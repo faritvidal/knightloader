@@ -171,7 +171,7 @@ func registerFeeds(reg *Registry, a *app.App) {
 				}
 				// The code gets both apps' own words, and the reason stays as
 				// the detail beneath them.
-				writeJSONStatus(w, http.StatusBadRequest, map[string]string{"error": err.Error(), "code": "feedNotFound"})
+				writeJSONStatus(w, http.StatusBadRequest, map[string]string{"error": core.RedactText(err.Error()), "code": "feedNotFound"})
 				return
 			}
 			writeJSON(w, res)

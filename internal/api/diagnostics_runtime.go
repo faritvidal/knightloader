@@ -3,6 +3,7 @@ package api
 import (
 	"bytes"
 	"cmp"
+	"context"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -13,7 +14,6 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/google/pprof/profile"
@@ -26,8 +26,8 @@ var diagCPUWindow = 5 * time.Second
 // initialisation follows within milliseconds.
 var processStarted = time.Now()
 
-// cpuProfileMu lets one profile run at a time, which is all the runtime allows.
-var cpuProfileMu sync.Mutex
+// cpuProfile lets one profile run at a time, which is all the runtime allows.
+var cpuProfile = make(chan struct{}, 1)
 
 // diagTopCount is how many functions cpu-top.txt lists.
 const diagTopCount = 30
@@ -64,11 +64,16 @@ type childCPU struct {
 }
 
 // measureCPU profiles the process for window and reads the kernel's CPU
-// counters before and after.
-func measureCPU(window time.Duration) cpuReading {
+// counters before and after. It gives up with ctx, whose request may have gone
+// while another profile runs.
+func measureCPU(ctx context.Context, window time.Duration) (cpuReading, error) {
 	r := cpuReading{Window: window}
-	cpuProfileMu.Lock()
-	defer cpuProfileMu.Unlock()
+	select {
+	case cpuProfile <- struct{}{}:
+		defer func() { <-cpuProfile }()
+	case <-ctx.Done():
+		return r, ctx.Err()
+	}
 
 	var buf bytes.Buffer
 	profiling := pprof.StartCPUProfile(&buf)
@@ -76,7 +81,10 @@ func measureCPU(window time.Duration) cpuReading {
 		r.ProfileErr = profiling.Error()
 	}
 	before, beforeSelf, beforeChildren, began := readHostCPU(), readProcSelf(), readChildren(), time.Now()
-	time.Sleep(window)
+	select {
+	case <-time.After(window):
+	case <-ctx.Done():
+	}
 	after, afterSelf, afterChildren := readHostCPU(), readProcSelf(), readChildren()
 	elapsed := time.Since(began)
 	if profiling == nil {
@@ -97,7 +105,7 @@ func measureCPU(window time.Duration) cpuReading {
 		busy := round1(float64(after.busy-before.busy) / float64(after.total-before.total) * 100)
 		r.HostBusyPercent = &busy
 	}
-	return r
+	return r, ctx.Err()
 }
 
 func percent(seconds, over float64) *float64 {

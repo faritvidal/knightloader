@@ -22,7 +22,7 @@ func TestAClickNLoadSubmissionAddsBoundedPasswords(t *testing.T) {
 		return out
 	}
 	for i := range 40 {
-		a.AddLinksCnL([]string{fmt.Sprintf("https://x.example/%d", i)}, "", junk(fmt.Sprint(i)))
+		a.AddLinksCnL([]string{fmt.Sprintf("https://x.example/%d", i)}, "", junk(fmt.Sprint(i)), "")
 	}
 	if n := len(a.Settings.Get().ArchivePasswords); n > maxArchivePasswords {
 		t.Errorf("Click'n'Load posts grew the archive passwords to %d", n)
@@ -31,7 +31,7 @@ func TestAClickNLoadSubmissionAddsBoundedPasswords(t *testing.T) {
 
 func TestAClickNLoadSubmissionStillRemembersItsFewPasswords(t *testing.T) {
 	a := newCrawlApp(t, false)
-	a.AddLinksCnL([]string{"https://x.example/a.rar"}, "", []string{"first", "second", strings.Repeat("x", 4096)})
+	a.AddLinksCnL([]string{"https://x.example/a.rar"}, "", []string{"first", "second", strings.Repeat("x", 4096)}, "")
 	got := a.Settings.Get().ArchivePasswords
 	if !slices.Contains(got, "first") || !slices.Contains(got, "second") {
 		t.Errorf("the archive passwords are %v, want both of the submission's", got)
@@ -75,7 +75,7 @@ func TestRememberingPasswordsKeepsAConcurrentSettingsChange(t *testing.T) {
 func TestAnOverlongSubmittedPasswordStaysOffTheLinks(t *testing.T) {
 	a := newCrawlApp(t, false)
 	long := strings.Repeat("x", maxSubmittedPasswordLen+1)
-	a.AddLinksCnL([]string{"https://x.example/a.rar"}, "", []string{long, "short"})
+	a.AddLinksCnL([]string{"https://x.example/a.rar"}, "", []string{long, "short"}, "")
 	for _, task := range a.Tasks() {
 		if task.Password != "short" {
 			t.Errorf("%s carries a password of %d bytes, want the short one", task.URL, len(task.Password))

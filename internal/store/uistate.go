@@ -4,8 +4,11 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"log"
 	"strings"
 	"time"
+
+	"github.com/junkerderprovinz/knightloader/internal/appkey"
 )
 
 // MaxUIStateBytes caps one stored blob. Column widths and a collapse tree take
@@ -21,6 +24,11 @@ var ErrUIStateTooBig = errors.New("this interface state is larger than the limit
 // a single user's layout follows them; a client that wants its own passes its
 // own key.
 const UIStateKey = "default"
+
+// ParkedState is the bucket for what a switched-off module keeps for later.
+// It may hold a feed's key or a messenger's token, so it is sealed like the
+// task passwords.
+const ParkedState = "features"
 
 // ValidUIStateKey keeps the key a short, plain identifier. It is a bound
 // parameter either way; the limits keep a client from making megabyte primary
@@ -66,4 +74,30 @@ func (s *Store) SetUIState(key, value string) error {
 		`INSERT OR REPLACE INTO uistate (key,value,changed_at) VALUES (?,?,?)`,
 		key, value, time.Now().UnixMilli())
 	return err
+}
+
+// Parked returns what SetParked stored, or "" when it stored nothing or the
+// app key does not open it.
+func (s *Store) Parked() (string, error) {
+	value, err := s.UIState(ParkedState)
+	if err != nil || !appkey.IsSealed(value) {
+		return value, err
+	}
+	plain, err := s.appKey.OpenString(parkedPurpose, value)
+	if err != nil {
+		log.Printf("store: the settings of the switched-off modules cannot be read and are dropped: %v", err)
+		return "", nil
+	}
+	return plain, nil
+}
+
+// SetParked replaces the ParkedState bucket.
+func (s *Store) SetParked(value string) error {
+	if s.appKey != nil {
+		var err error
+		if value, err = s.appKey.SealString(parkedPurpose, value); err != nil {
+			return fmt.Errorf("store: sealing the settings of the switched-off modules: %w", err)
+		}
+	}
+	return s.SetUIState(ParkedState, value)
 }

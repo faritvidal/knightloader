@@ -110,6 +110,30 @@ func TestAWrongPasswordHoldsTheNextOneBackLongerEachTime(t *testing.T) {
 	}
 }
 
+func TestAStrangersGuessesHoldUpNobodyElse(t *testing.T) {
+	g := &addressGuesses{first: time.Hour}
+	wrong := make(chan struct{}, maxGuesses)
+	for range maxGuesses {
+		go func() {
+			_, _ = g.try("203.0.113.9", func() (bool, error) { wrong <- struct{}{}; return false, nil })
+		}()
+	}
+	<-wrong
+	done := make(chan bool, 1)
+	go func() {
+		fits, _ := g.try("192.168.1.2", func() (bool, error) { return true, nil })
+		done <- fits
+	}()
+	select {
+	case fits := <-done:
+		if !fits {
+			t.Error("the right password from another address was turned away")
+		}
+	case <-time.After(10 * time.Second):
+		t.Error("the right password waits behind a stranger's wrong ones")
+	}
+}
+
 func TestOnlySoManyPasswordsStandInLine(t *testing.T) {
 	g, hold := &guesses{}, make(chan struct{})
 	var wg sync.WaitGroup

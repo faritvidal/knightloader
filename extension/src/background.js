@@ -253,6 +253,15 @@ function takeParked(site) {
   return run;
 }
 
+/** originOf is the site an address belongs to, null when it names none. */
+function originOf(url) {
+  try {
+    return new URL(url).origin;
+  } catch {
+    return null;
+  }
+}
+
 /** How often one site's Click'n'Load opens the popup within a minute. A page
  *  can submit in a loop, and the popup takes the focus each time. */
 const CNL_POPUPS_A_MINUTE = 5;
@@ -280,13 +289,6 @@ async function showPopupOrMark(pageUrl, site) {
   // closes itself seconds later, so the browser window showing the same site
   // is brought forward instead.
   try {
-    const originOf = (url) => {
-      try {
-        return new URL(url).origin;
-      } catch {
-        return null;
-      }
-    };
     const site = originOf(pageUrl);
     const wins = (await chrome.windows.getAll({ populate: true })).filter((w) => w.type === 'normal');
     const win = wins.find((w) => site && w.tabs.some((tab) => tab.active && originOf(tab.url) === site)) ?? wins[0];
@@ -318,6 +320,7 @@ async function deliver(target, payload) {
           links,
           package: payload.title || '',
           origin: 'cnl',
+          ...(payload.page && { page: payload.page }),
           ...(payload.passwords?.length && { passwords: payload.passwords }),
         }),
       ),
@@ -516,7 +519,8 @@ async function handleCnl(msg, site) {
   // beats the first link's file name as a fallback.
   const title = f.package || f.source || msg.pageTitle || '';
   const passwords = cnlPasswords(f);
-  await sendCnl({ text: links.join('\n'), title, ...(passwords.length && { passwords }) }, msg.pageUrl, site);
+  const page = originOf(msg.pageUrl) || 'null';
+  await sendCnl({ text: links.join('\n'), title, page, ...(passwords.length && { passwords }) }, msg.pageUrl, site);
 }
 
 /**
