@@ -2,7 +2,6 @@ package design.halleluja.knightloader.remotewindow
 
 import android.app.Activity
 import android.app.DownloadManager
-import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.res.ColorStateList
 import android.graphics.Color
@@ -12,11 +11,14 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Environment
+import android.os.SystemClock
 import android.text.TextUtils
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.view.WindowManager
+import android.view.accessibility.AccessibilityManager
 import android.webkit.CookieManager
 import android.webkit.URLUtil
 import android.webkit.WebResourceRequest
@@ -31,6 +33,8 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import javax.crypto.Mac
+import javax.crypto.spec.SecretKeySpec
 
 /**
  * The window on another instance of the group: its whole interface in a web
@@ -43,6 +47,13 @@ class RemoteWindowActivity : Activity() {
 
   private lateinit var web: WebView
   private val address by lazy { Uri.parse(intent.getStringExtra(EXTRA_URL) ?: "") }
+  private val lockAfter by lazy { intent.getIntExtra(EXTRA_LOCK_AFTER, 0) }
+
+  /** Touches the page has not used up yet, so it opens and saves nothing by itself. */
+  private var touches = 0
+
+  /** When the window went out of sight, by the clock nobody can set. */
+  private var leftAt = 0L
 
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
@@ -52,6 +63,7 @@ class RemoteWindowActivity : Activity() {
       finish()
       return
     }
+    if (lockAfter > 0) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
     val background = colour(EXTRA_BACKGROUND, Color.BLACK)
     val surface = colour(EXTRA_SURFACE, background)
     val ink = colour(EXTRA_TEXT, Color.WHITE)
@@ -117,7 +129,7 @@ class RemoteWindowActivity : Activity() {
       webViewClient = object : WebViewClient() {
         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
           if (inside(request.url, address)) return false
-          view(request.url)
+          if (touched()) view(request.url)
           return true
         }
 
@@ -156,6 +168,29 @@ class RemoteWindowActivity : Activity() {
     web.loadUrl(address.toString())
   }
 
+  override fun onStop() {
+    super.onStop()
+    leftAt = SystemClock.elapsedRealtime()
+  }
+
+  /** With the app lock on, a window left as long as locks the app closes, and the app asks. */
+  override fun onStart() {
+    super.onStart()
+    if (lockAfter > 0 && leftAt > 0 && SystemClock.elapsedRealtime() - leftAt > lockAfter) finish()
+  }
+
+  override fun onUserInteraction() {
+    touches = minOf(touches + 1, MAX_TOUCHES)
+  }
+
+  private fun touched(): Boolean {
+    // A screen reader follows a link without a touch that reaches the window.
+    if (getSystemService(AccessibilityManager::class.java)?.isTouchExplorationEnabled == true) return true
+    if (touches == 0) return false
+    touches--
+    return true
+  }
+
   @Deprecated("Android 13 and later go through the back callback")
   override fun onBackPressed() = back()
 
@@ -166,21 +201,38 @@ class RemoteWindowActivity : Activity() {
 
   /** A link out of the instance, such as its docs, belongs in the browser. */
   private fun view(uri: Uri) {
+    if (uri.scheme != "http" && uri.scheme != "https") return
     try {
       startActivity(Intent(Intent.ACTION_VIEW, uri).addCategory(Intent.CATEGORY_BROWSABLE))
-    } catch (_: ActivityNotFoundException) {
+    } catch (_: RuntimeException) {
+      // No browser, or one that does not let itself be started from here.
     }
+  }
+
+  /**
+   * The address of one file for the phone's downloads, which show it to other
+   * apps: it opens that file alone, while the window's own path opens all of
+   * the instance. windowHttp.ts takes it apart.
+   */
+  private fun saveAddress(uri: Uri): Uri {
+    val query = uri.encodedQuery?.let { "?$it" } ?: ""
+    val target = (uri.encodedPath ?: "").removePrefix(address.encodedPath ?: "") + query
+    val mac = Mac.getInstance("HmacSHA256")
+    mac.init(SecretKeySpec((intent.getStringExtra(EXTRA_SAVE_KEY) ?: "").toByteArray(), "HmacSHA256"))
+    val tag = mac.doFinal(target.toByteArray()).joinToString("") { "%02x".format(it) }
+    return Uri.parse("${address.scheme}://${address.encodedAuthority}/save/$tag/$target")
   }
 
   /** A file the page offers goes to the phone's own downloads. */
   private fun download(url: String, userAgent: String, disposition: String?, type: String?) {
+    if (!touched()) return
     val uri = Uri.parse(url)
     if (!inside(uri, address)) {
       view(uri)
       return
     }
     val name = URLUtil.guessFileName(url, disposition, type)
-    val request = DownloadManager.Request(uri)
+    val request = DownloadManager.Request(saveAddress(uri))
       .addRequestHeader("User-Agent", userAgent)
       .setTitle(name)
       .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
@@ -216,10 +268,14 @@ class RemoteWindowActivity : Activity() {
     const val EXTRA_TEXT = "text"
     const val EXTRA_ACCENT = "accent"
     const val EXTRA_LIGHT = "light"
+    const val EXTRA_SAVE_KEY = "saveKey"
+    const val EXTRA_LOCK_AFTER = "lockAfter"
 
     /** Called once the window that is open is closed. */
     var onClosed: (() -> Unit)? = null
 
+    // Enough for a few files tapped in a row that take a while to start.
+    private const val MAX_TOUCHES = 5
     private const val TITLE_SP = 16f
     private const val BODY_SP = 14f
     private const val TOUCH_DP = 48

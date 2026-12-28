@@ -16,6 +16,8 @@ class WindowRecord : Record {
   @Field val text: String = ""
   @Field val accent: String = ""
   @Field val light: Boolean = false
+  @Field val saveKey: String = ""
+  @Field val lockAfter: Int = 0
 }
 
 /** Opens another instance's interface in a window of its own. */
@@ -42,6 +44,8 @@ class RemoteWindowModule : Module() {
         .putExtra(RemoteWindowActivity.EXTRA_TEXT, options.text)
         .putExtra(RemoteWindowActivity.EXTRA_ACCENT, options.accent)
         .putExtra(RemoteWindowActivity.EXTRA_LIGHT, options.light)
+        .putExtra(RemoteWindowActivity.EXTRA_SAVE_KEY, options.saveKey)
+        .putExtra(RemoteWindowActivity.EXTRA_LOCK_AFTER, options.lockAfter)
       activity.runOnUiThread {
         try {
           activity.startActivity(intent)

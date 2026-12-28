@@ -518,7 +518,7 @@ function Shell() {
       {light === 'stone' && (
         <Image source={GRAIN} resizeMode="repeat" pointerEvents="none" style={styles.grain} />
       )}
-      {lock.locked && <LockScreen onUnlock={lock.unlock} />}
+      {lock.locked && <LockScreen on={lock.on} onUnlock={lock.unlock} />}
     </HouseFontReady>
   );
 }
