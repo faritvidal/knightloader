@@ -664,7 +664,16 @@ func limitOf(source string, outer *httpx.Scope) httpx.Scope {
 // leadsTooFarIn reports whether u is further inside the network than within
 // allows, and notes such a link among those that were not added.
 func (a *App) leadsTooFarIn(u string, within *httpx.Scope, scopes map[string]httpx.Scope) bool {
-	if within == nil || hostScope(u, scopes) <= *within {
+	if within == nil {
+		return false
+	}
+	var scope httpx.Scope
+	if torrent.IsURI(u) {
+		scope = torrentScope(u)
+	} else {
+		scope = hostScope(u, scopes)
+	}
+	if scope <= *within {
 		return false
 	}
 	// Listed with its password masked.
@@ -674,6 +683,26 @@ func (a *App) leadsTooFarIn(u string, within *httpx.Scope, scopes map[string]htt
 	log.Printf("%s is further inside the network than where it came from and is left out", core.RedactURL(u))
 	a.recordSkippedReason(u, "network", "the link leads into the home network, and it did not come from there")
 	return true
+}
+
+// torrentScope is how far inside the network the torrent behind uri has its
+// client connect. One that cannot be read may lead anywhere.
+func torrentScope(uri string) httpx.Scope {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	hosts, err := torrent.Hosts(uri)
+	if err != nil {
+		return httpx.ScopeLocal
+	}
+	scopes := make(chan httpx.Scope, len(hosts))
+	for _, h := range hosts {
+		go func() { scopes <- httpx.ScopeOfHostFor(ctx, httpx.ClassTorrents, h) }()
+	}
+	innermost := httpx.ScopePublic
+	for range hosts {
+		innermost = max(innermost, <-scopes)
+	}
+	return innermost
 }
 
 // maxSubmittedLinks is how many links one Click'n'Load submission adds, far
