@@ -30,6 +30,10 @@ type Found struct {
 // a request to somebody else's server.
 const maxDiscovered = 8
 
+// maxAddress is the longest feed address or base taken from a page, twice what
+// servers accept. Every link on the page is put together with the base.
+const maxAddress = 16 << 10
+
 // errWebPage is the reason a page that names no feed is not one itself.
 var errWebPage = errors.New("this is a web page, and it names no feed")
 
@@ -83,13 +87,13 @@ func isWebPage(body []byte) bool {
 	}
 }
 
-// feedLinks lists the RSS and Atom feeds a page names, in page order and
-// once each, as absolute http or https addresses.
+// feedLinks lists the first maxDiscovered RSS and Atom feeds a page names, in
+// page order and once each, as absolute http or https addresses.
 func feedLinks(page *url.URL, body []byte) []feedLink {
 	base, baseSet := page, false
 	var out []feedLink
 	z := html.NewTokenizer(bytes.NewReader(body))
-	for {
+	for len(out) < maxDiscovered {
 		switch z.Next() {
 		case html.ErrorToken:
 			return out
@@ -103,6 +107,9 @@ func feedLinks(page *url.URL, body []byte) []feedLink {
 				var k, v []byte
 				k, v, more = z.TagAttr()
 				attrs[string(k)] = string(v)
+			}
+			if len(attrs["href"]) > maxAddress {
+				continue
 			}
 			switch string(name) {
 			case "base":
@@ -126,6 +133,7 @@ func feedLinks(page *url.URL, body []byte) []feedLink {
 			}
 		}
 	}
+	return out
 }
 
 func isFeedLink(rel, typ string) bool {
@@ -154,7 +162,6 @@ func discover(ctx context.Context, hc *http.Client, page *url.URL, body []byte) 
 	if len(links) == 0 {
 		return nil, errWebPage
 	}
-	links = links[:min(len(links), maxDiscovered)]
 	feeds := make([]*Found, len(links))
 	errs := make([]error, len(links))
 	var wg sync.WaitGroup

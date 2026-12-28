@@ -628,3 +628,40 @@ func TestAFailedPollLogsTheFeedWithoutItsKey(t *testing.T) {
 		t.Errorf("the log carries the feed's key: %s", logged.String())
 	}
 }
+
+func TestALongListIsFetchedAFewFeedsAtATime(t *testing.T) {
+	var mu sync.Mutex
+	var now, most int
+	release := make(chan struct{})
+	srv := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		now++
+		most = max(most, now)
+		mu.Unlock()
+		select {
+		case <-release:
+		case <-r.Context().Done():
+		}
+		mu.Lock()
+		now--
+		mu.Unlock()
+	}))
+	defer srv.Close()
+	var subs []Subscription
+	for i := range 3 * maxFetches {
+		subs = append(subs, Subscription{URL: fmt.Sprintf("%s/%d", srv.URL, i)})
+	}
+	r, err := New(Options{Subscriptions: subs, OnJob: func(Job) {}, HTTP: &http.Client{}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.Start()
+	time.Sleep(500 * time.Millisecond)
+	close(release)
+	r.Close()
+	mu.Lock()
+	defer mu.Unlock()
+	if most == 0 || most > maxFetches {
+		t.Errorf("%d feeds were fetched at once, want at most %d", most, maxFetches)
+	}
+}

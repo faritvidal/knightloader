@@ -121,6 +121,10 @@ func New(ix Indexer, hc *http.Client) *Client {
 	return &Client{ix: ix, http: hc}
 }
 
+// maxResults is how many results of one answer are taken. Indexers send a
+// hundred at a time.
+const maxResults = 1000
+
 // Search asks the indexer for q.
 func (c *Client) Search(ctx context.Context, q Query) ([]Result, error) {
 	params := url.Values{"t": {"search"}, "q": {q.Text}, "extended": {"1"}}
@@ -161,7 +165,7 @@ func (c *Client) Search(ctx context.Context, q Query) ([]Result, error) {
 		return nil, c.fail(CodeNotNewznab, "")
 	}
 	out := make([]Result, 0, len(feed.Items))
-	for _, it := range feed.Items {
+	for _, it := range feed.Items[:min(len(feed.Items), maxResults)] {
 		r := Result{Title: strings.TrimSpace(it.Title), Indexer: c.ix.Name, IndexerID: c.ix.ID, link: it.Enclosure.URL, Size: it.Enclosure.Length}
 		if r.link == "" {
 			r.link = strings.TrimSpace(it.Link)
@@ -327,7 +331,12 @@ func refusal(body []byte) string {
 	return cmp.Or(strings.TrimSpace(e.Description), "error "+e.Code)
 }
 
+// fail leaves the key out of detail, where an indexer may have quoted the
+// request back.
 func (c *Client) fail(code, detail string) *Error {
+	if key := c.ix.APIKey; key != "" {
+		detail = strings.NewReplacer(key, "redacted", url.QueryEscape(key), "redacted").Replace(detail)
+	}
 	return &Error{Indexer: c.ix.Name, Code: code, Detail: detail}
 }
 
@@ -402,10 +411,10 @@ func (h *Hits) Remember(rs []Result) {
 		}
 		h.byID[r.ID] = hit{r, now}
 		h.order = append(h.order, r.ID)
-	}
-	for len(h.order) > h.max {
-		delete(h.byID, h.order[0])
-		h.order = h.order[1:]
+		if len(h.order) > h.max {
+			delete(h.byID, h.order[0])
+			h.order = h.order[1:]
+		}
 	}
 }
 
