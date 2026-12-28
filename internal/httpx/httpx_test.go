@@ -142,6 +142,32 @@ func TestRedirectPolicyStripsOnCrossOrigin(t *testing.T) {
 	}
 }
 
+func TestAServersKeyIsNotSentToAnotherHost(t *testing.T) {
+	first, _ := http.NewRequest(http.MethodGet, "http://media.lan:8096/Sessions", nil)
+	for _, to := range []string{"https://other.example/Sessions", "http://media.lan:9000/Sessions"} {
+		next, _ := http.NewRequest(http.MethodGet, to, nil)
+		next.Header.Set("X-Api-Key", secret)
+		if err := checkRedirect(DefaultMaxRedirects)(next, []*http.Request{first}); err != nil {
+			t.Fatal(err)
+		}
+		if next.Header.Get("X-Api-Key") != "" {
+			t.Errorf("the key went along to %s", to)
+		}
+	}
+}
+
+func TestAServersKeyStaysOnItsMoveToHTTPS(t *testing.T) {
+	first, _ := http.NewRequest(http.MethodGet, "http://media.lan:8096/Sessions", nil)
+	next, _ := http.NewRequest(http.MethodGet, "https://media.lan:8920/Sessions", nil)
+	next.Header.Set("X-Emby-Token", secret)
+	if err := checkRedirect(DefaultMaxRedirects)(next, []*http.Request{first}); err != nil {
+		t.Fatal(err)
+	}
+	if next.Header.Get("X-Emby-Token") != secret {
+		t.Error("the key was dropped on the way from http to https")
+	}
+}
+
 // A redirect loop ends with an error rather than with a goroutine going round
 // forever.
 func TestRedirectChainIsBounded(t *testing.T) {

@@ -2,6 +2,7 @@ package reconnect
 
 import (
 	"context"
+	"errors"
 	"os"
 	"strings"
 	"testing"
@@ -37,5 +38,22 @@ func TestTheProgramIsNotGivenTheServiceKeys(t *testing.T) {
 	}
 	if strings.Contains(err.Error(), "service-key-e41b") {
 		t.Errorf("the program was given KL_TORBOX: %v", err)
+	}
+}
+
+func TestAPasswordAcrossTheCutOfAProgramsOutputIsNotShown(t *testing.T) {
+	const pw = "correct-horse-battery-staple"
+	rc, err := New(Options{
+		Config: func() Config { return Config{} },
+		Run: func(context.Context, string, ...string) error {
+			return &outputError{err: errors.New("exit status 1"), output: strings.Repeat("x", maxCommandOutput-10) + pw}
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = rc.runFor(context.Background(), Config{Password: pw, TimeoutSeconds: 5}, "program", nil)
+	if err == nil || strings.Contains(err.Error(), pw[:10]) {
+		t.Errorf("the start of the password is in the error: %v", err)
 	}
 }

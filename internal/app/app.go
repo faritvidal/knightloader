@@ -740,6 +740,8 @@ func NewWithKey(dataDir string, key *appkey.Key) (*App, error) {
 		// gateway and the address check are all reached over the line being
 		// reconnected, never through an operator's HTTP_PROXY.
 		HTTP: httpx.New(httpx.Options{Proxy: httpx.NoProxy}),
+		// A gateway may only be asked at the address it was found at.
+		Gateway: httpx.New(httpx.Options{Proxy: httpx.NoProxy, MaxRedirects: -1}),
 	})
 	if err != nil {
 		st.Close()
@@ -1155,6 +1157,15 @@ func (a *App) SelfServeHandler() http.Handler {
 	return a.selfServe
 }
 
+// CallOff ends the requests and the background work under way and leaves the
+// rest of the shutdown to Close, for a caller that first has to wait for work
+// it gave the app.
+func (a *App) CallOff() {
+	if a.cancel != nil {
+		a.cancel()
+	}
+}
+
 // Close shuts the app down. It waits for the goroutines this package owns, the
 // intake watcher, the feed runner and the schedule runner, whose Close blocks
 // on an in-flight Apply.
@@ -1173,9 +1184,7 @@ func (a *App) Close() error {
 	a.closeMu.Lock()
 	a.closing = true
 	a.closeMu.Unlock()
-	if a.cancel != nil {
-		a.cancel()
-	}
+	a.CallOff()
 	a.stopQuotaReleases()
 	// After the releases stop, or one could write the holds back unmarked.
 	a.markQuotaWaits()

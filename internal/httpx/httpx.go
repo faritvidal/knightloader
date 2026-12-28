@@ -144,7 +144,7 @@ func UserAgent() string {
 // redirect rule, the user agent and the request ceiling.
 func New(o Options) *http.Client {
 	o = o.withDefaults()
-	var base http.RoundTripper = NewTransport(o)
+	var base http.RoundTripper = newScopedTransport(o)
 	if o.RefuseBrowserChecks {
 		base = &challengeTransport{base: base}
 	}
@@ -247,6 +247,11 @@ func checkRedirect(max int) func(*http.Request, []*http.Request) error {
 			for _, h := range credentialHeaders {
 				req.Header.Del(h)
 			}
+			if !upgraded(via[0].URL, req.URL) {
+				for _, h := range keyHeaders {
+					req.Header.Del(h)
+				}
+			}
 		}
 		if !SameOrigin(via[0].URL, req.URL) || !SameOrigin(via[len(via)-1].URL, req.URL) {
 			trimReferer(req.Header)
@@ -326,7 +331,15 @@ func SameSite(from, to *url.URL) bool {
 // their keys and passwords.
 var credentialHeaders = []string{
 	"Authorization", "Proxy-Authorization", "Cookie", "Cookie2",
-	"Apikey", "Auth", "Smash-Authorization", "X-Api-Key",
+	"Apikey", "Auth", "Smash-Authorization",
+}
+
+// keyHeaders carry the key of a server the user runs. Unlike the headers above
+// they stay when that server sends its visitors on from http to https.
+var keyHeaders = []string{"X-Api-Key", "X-Plex-Token", "X-Emby-Token"}
+
+func upgraded(from, to *url.URL) bool {
+	return from.Scheme == "http" && to.Scheme == "https" && strings.EqualFold(from.Hostname(), to.Hostname())
 }
 
 // SameOrigin compares scheme, host and port, which is the scope a credential

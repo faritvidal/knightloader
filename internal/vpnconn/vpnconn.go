@@ -163,6 +163,9 @@ type Manager struct {
 	// op keeps to one Connect, Disconnect, Forget or Close at a time, so a run
 	// is never started while another is still being stopped.
 	op sync.Mutex
+	// saveAgain is the next try of a write of StatePath that failed. Guarded by
+	// op.
+	saveAgain *time.Timer
 	// keep serialises changes to a provider's kept WireGuard files, which the
 	// run makes too when the tunnel came up on another one.
 	keep sync.Mutex
@@ -374,13 +377,16 @@ func (m *Manager) connect(id string, fields map[string]string) (State, error) {
 		return State{}, err
 	}
 	m.stop()
+	// The tunnel of the provider before would go on carrying the traffic for
+	// as long as this one does not come up.
+	m.tun.Disconnect()
 	m.mu.Lock()
 	m.active, m.use, m.fail, m.exitIP, m.port, m.portAddr = id, use, nil, "", 0, netip.Addr{}
 	ctx, cancel := context.WithCancel(context.Background())
 	m.stopRun, m.runDone = cancel, make(chan struct{})
 	done := m.runDone
 	m.mu.Unlock()
-	m.saveActive(id)
+	m.saveActive()
 	go m.run(ctx, done, *p, login)
 	m.opts.OnChange()
 	return m.State(), nil
@@ -443,7 +449,7 @@ func (m *Manager) disconnect() State {
 	m.mu.Lock()
 	m.active, m.use, m.fail, m.exitIP, m.port, m.portAddr = "", "", nil, "", 0, netip.Addr{}
 	m.mu.Unlock()
-	m.saveActive("")
+	m.saveActive()
 	m.opts.OnChange()
 	return m.State()
 }
@@ -504,11 +510,12 @@ func (m *Manager) Resume() {
 
 // SetRoutes says which traffic goes through the VPN.
 func (m *Manager) SetRoutes(r Routes) State {
+	m.op.Lock()
+	defer m.op.Unlock()
 	m.mu.Lock()
 	m.routes = r
-	active := m.active
 	m.mu.Unlock()
-	m.saveActive(active)
+	m.saveActive()
 	m.opts.OnChange()
 	return m.State()
 }
@@ -581,6 +588,9 @@ func (m *Manager) LookupNetIP(ctx context.Context, network, host string) ([]neti
 func (m *Manager) Close() {
 	m.op.Lock()
 	defer m.op.Unlock()
+	if m.saveAgain != nil {
+		m.saveAgain.Stop()
+	}
 	m.stop()
 	m.tun.Disconnect()
 }
@@ -615,16 +625,32 @@ func (m *Manager) seal(id string, login Login) error {
 	return m.opts.Store.SetCredential(Service, id, accounts.Credential{APIKey: string(b)})
 }
 
-func (m *Manager) saveActive(id string) {
+// saveRetry is how long a write of the provider in use waits after one that
+// failed.
+var saveRetry = time.Minute
+
+// saveActive keeps the provider in use and the routes for the next start. The
+// caller holds op. Without them a restart would send everything out over the
+// machine's own connection, so a write that fails is tried again until it works.
+func (m *Manager) saveActive() {
 	if m.opts.StatePath == "" {
 		return
 	}
+	if m.saveAgain != nil {
+		m.saveAgain.Stop()
+		m.saveAgain = nil
+	}
 	m.mu.Lock()
 	routes := m.routes
+	b, _ := json.Marshal(kept{Active: m.active, Routes: &routes})
 	m.mu.Unlock()
-	b, _ := json.Marshal(kept{Active: id, Routes: &routes})
 	if err := sealed.Replace(m.opts.StatePath, b, 0o600); err != nil {
-		m.opts.Logf("vpn: keeping the provider in use: %v", err)
+		m.opts.Logf("vpn: keeping the provider in use, which is tried again in %s: %v", saveRetry, err)
+		m.saveAgain = time.AfterFunc(saveRetry, func() {
+			m.op.Lock()
+			defer m.op.Unlock()
+			m.saveActive()
+		})
 	}
 }
 

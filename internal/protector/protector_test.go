@@ -6,6 +6,7 @@ import (
 	"crypto/cipher"
 	"encoding/base64"
 	"errors"
+	"io"
 	"net/http"
 	"net/http/cookiejar"
 	"net/http/httptest"
@@ -657,5 +658,99 @@ func TestABrowsedFolderWithOnlyADLCFetchesItInTheBrowser(t *testing.T) {
 	}
 	if !slices.Equal(f.Links, []string{"https://example.com/dlc.rar"}) {
 		t.Errorf("links %q", f.Links)
+	}
+}
+
+type roundTrip func(*http.Request) (*http.Response, error)
+
+func (f roundTrip) RoundTrip(req *http.Request) (*http.Response, error) { return f(req) }
+
+// withHoster has o's clients answer requests for hoster.example with page and
+// returns the count of them.
+func withHoster(o *Opener, page string) *int {
+	asks := 0
+	first := o.NewClient
+	o.NewClient = func() *http.Client {
+		hc := first()
+		next := hc.Transport
+		hc.Transport = roundTrip(func(req *http.Request) (*http.Response, error) {
+			if req.URL.Hostname() != "hoster.example" {
+				return next.RoundTrip(req)
+			}
+			asks++
+			return &http.Response{
+				StatusCode: http.StatusOK, Header: http.Header{}, Request: req,
+				Body: io.NopCloser(strings.NewReader(page)),
+			}, nil
+		})
+		return hc
+	}
+	return &asks
+}
+
+func TestAKeeplinksPageThatMovedOnIsItsLinkAndGetsNoPassword(t *testing.T) {
+	o := opener(t, http.RedirectHandler("https://hoster.example/file/1", http.StatusFound), &asker{})
+	o.Passwords = func() []string { return []string{"secret"} }
+	asks := withHoster(o, `<form id="frmprotect" method="post"><input name="password"></form>`)
+	f, err := o.Open(context.Background(), "https://www.keeplinks.org/p16/5f1c2a3b4d5e6", "")
+	if err != nil || !slices.Equal(f.Links, []string{"https://hoster.example/file/1"}) {
+		t.Errorf("opened into %v (%v), want the address the link moved on to", f.Links, err)
+	}
+	if *asks != 1 {
+		t.Errorf("the other site was asked %d times, want only the redirect to it", *asks)
+	}
+}
+
+func TestAFormThatLeadsOffTheProtectorIsNotSent(t *testing.T) {
+	const form = `<p>Password required</p><form method="post" action="https://hoster.example/take"><input name="password__"></form>`
+	o := opener(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = io.WriteString(w, form) }), &asker{})
+	o.Passwords = func() []string { return []string{"secret"} }
+	asks := withHoster(o, "")
+	if _, err := o.Open(context.Background(), "https://filecrypt.cc/Container/ABCDEF0123.html", ""); !errors.Is(err, ErrNoBrowser) {
+		t.Errorf("got %v, want the page handed to the browser", err)
+	}
+	if *asks != 0 {
+		t.Error("the form went to another site")
+	}
+}
+
+func TestFilecryptIsReadEncryptedHoweverItWasLinked(t *testing.T) {
+	u, _ := url.Parse("http://filecrypt.cc/Container/ABCDEF0123")
+	if got, want := fcPage(u), "https://filecrypt.cc/Container/ABCDEF0123.html"; got != want {
+		t.Errorf("the folder is read at %s, want %s", got, want)
+	}
+}
+
+func TestAProtectorPageDoesNotLeadIntoTheHomeNetwork(t *testing.T) {
+	asked := false
+	lan := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { asked = true }))
+	defer lan.Close()
+	ses := &session{hc: DefaultClient()}
+	base, _ := url.Parse("https://filecrypt.cc/Container/ABCDEF0123.html")
+	if _, err := ses.get(context.Background(), lan.URL); !errors.Is(err, httpx.ErrRefused) {
+		t.Errorf("a page address: %v, want it refused", err)
+	}
+	if _, err := ses.image(context.Background(), base, lan.URL+"/captcha/1.png"); !errors.Is(err, httpx.ErrRefused) {
+		t.Errorf("a captcha picture: %v, want it refused", err)
+	}
+	if asked {
+		t.Error("a server at home was asked")
+	}
+}
+
+func TestProtectorsGoWhereHosterTrafficGoes(t *testing.T) {
+	asked := false
+	proxy := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { asked = true }))
+	defer proxy.Close()
+	u, _ := url.Parse(proxy.URL)
+	httpx.SetClassProxy(httpx.ClassHosters, u)
+	t.Cleanup(func() { httpx.SetClassProxy(httpx.ClassHosters, nil) })
+	resp, err := DefaultClient().Get("http://filecrypt.invalid/")
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if !asked {
+		t.Error("the request went past the proxy of the hoster traffic")
 	}
 }

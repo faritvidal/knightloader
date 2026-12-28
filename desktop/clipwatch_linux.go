@@ -45,10 +45,6 @@ func onWayland() bool {
 // watching. Without data-control it exits at once.
 const wlPasteStart = time.Second
 
-// wlPasteMax bounds one clipboard text read from wl-paste. A copied link list
-// stays far below it, and a larger copy is skipped whole.
-const wlPasteMax = 1 << 20
-
 // wlPaste is wl-paste --watch, which runs a shell for every change that
 // passes the text on with a NUL after it.
 type wlPaste struct {
@@ -99,7 +95,7 @@ func startWlPaste(fallback *polledClipboard) (*wlPaste, error) {
 // forward hands on each NUL-terminated text, keeping only the newest one
 // unread.
 func (w *wlPaste) forward(out io.Reader) {
-	r := bufio.NewReaderSize(out, wlPasteMax)
+	r := bufio.NewReaderSize(out, clipTextMax)
 	skipping := false
 	for {
 		chunk, err := r.ReadSlice(0)

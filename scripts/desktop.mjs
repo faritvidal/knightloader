@@ -99,7 +99,17 @@ async function download(url) {
   return Buffer.from(await res.arrayBuffer())
 }
 
-const sha256 = (data) => createHash('sha256').update(data).digest('hex')
+// downloadPinned fetches pin.url and stops the build unless it is the file
+// whose checksum the pin in file names.
+async function downloadPinned(pin, file) {
+  const data = await download(pin.url)
+  const sum = createHash('sha256').update(data).digest('hex')
+  if (sum !== pin.sha256) {
+    console.error(`${pin.url} has checksum ${sum}, ${file} says ${pin.sha256}`)
+    process.exit(1)
+  }
+  return data
+}
 
 const unrarPins = JSON.parse(readFileSync(join(desktop, 'unrar.json'), 'utf8'))
 const unrarName = process.platform === 'win32' ? 'UnRAR.exe' : 'unrar'
@@ -116,11 +126,7 @@ async function fetchUnrar() {
   const program = join(dir, pin.program)
   const licence = join(dir, pin.licence)
   if (existsSync(program) && existsSync(licence)) return { program, licence }
-  const data = await download(pin.url)
-  if (sha256(data) !== pin.sha256) {
-    console.error(`${pin.url} has checksum ${sha256(data)}, desktop/unrar.json says ${pin.sha256}`)
-    process.exit(1)
-  }
+  const data = await downloadPinned(pin, 'desktop/unrar.json')
   rmSync(dir, { recursive: true, force: true })
   mkdirSync(dir, { recursive: true })
   const packed = join(dir, basename(new URL(pin.url).pathname))
@@ -198,8 +204,10 @@ function buildInstaller(exe, unrar, name, { goos, cgo, tags, ldflags = '' }) {
 
 // buildAppImage packs the program at exe with the GTK and WebKitGTK it links
 // against into desktop/build/bin, through Wails and linuxdeploy, and removes the
-// bare program so the artifact holds the AppImage alone.
-function buildAppImage(exe) {
+// bare program so the artifact holds the AppImage alone. Both of them would
+// fetch the newest build of what they need, so the pinned ones are put where
+// they look first.
+async function buildAppImage(exe) {
   const dir = join(desktop, 'build', 'appimage')
   rmSync(dir, { recursive: true, force: true })
   mkdirSync(dir, { recursive: true })
@@ -222,10 +230,16 @@ function buildAppImage(exe) {
     'SingleMainWindow=true',
     '',
   ].join('\n'))
+  const pins = JSON.parse(readFileSync(join(desktop, 'appimage.json'), 'utf8'))[arch]
+  const build = join(dir, 'build')
+  const runtime = join(dir, 'runtime')
+  mkdirSync(build)
+  writeFileSync(join(build, basename(new URL(pins.linuxdeploy.url).pathname)), await downloadPinned(pins.linuxdeploy, 'desktop/appimage.json'))
+  writeFileSync(runtime, await downloadPinned(pins.runtime, 'desktop/appimage.json'))
   run('wails3', [
     'generate', 'appimage', '-binary', exe, '-icon', icon, '-desktopfile', entry,
-    '-outputdir', bin, '-builddir', join(dir, 'build'),
-  ])
+    '-outputdir', bin, '-builddir', build,
+  ], { env: { LDAI_RUNTIME_FILE: runtime } })
   rmSync(exe)
   rmSync(dir, { recursive: true, force: true })
 }
@@ -332,7 +346,7 @@ if (process.platform === 'win32') {
     buildInstaller(join(bin, 'KnightLoader'), unrar, `KnightLoader-${arch}-installer`, { goos: 'linux', cgo: '1', tags: 'gtk3' })
   }
   if (appimage) {
-    buildAppImage(join(bin, 'KnightLoader'))
+    await buildAppImage(join(bin, 'KnightLoader'))
   }
 }
 

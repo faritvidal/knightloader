@@ -2,6 +2,7 @@ package buildinfo
 
 import (
 	"reflect"
+	"runtime"
 	"runtime/debug"
 	"strings"
 	"testing"
@@ -47,5 +48,15 @@ func TestTheContainerIDComesFromTheMountedHostnameFile(t *testing.T) {
 		if got := containerIDIn(strings.NewReader(c.mountinfo), c.host); got != c.want {
 			t.Errorf("%s: containerIDIn = %q, want %q", name, got, c.want)
 		}
+	}
+}
+
+func TestOnlyLinuxHasContainerMarkers(t *testing.T) {
+	if runtime.GOOS == "linux" {
+		t.Skip("a Linux test run may be in a container")
+	}
+	t.Setenv("KUBERNETES_SERVICE_HOST", "10.0.0.1")
+	if InContainer() {
+		t.Error("a container was found on a system that has none")
 	}
 }

@@ -36,6 +36,8 @@ type Tray struct {
 
 	kl      *app.App
 	cfgPath string
+	// locked reports the lock of the window; nil without one.
+	locked  func() bool
 	hub     *hub.Hub
 	hubConn *deskHubConn
 
@@ -579,6 +581,16 @@ func (t *Tray) startTray(wails *application.App) {
 	tray.OnDoubleClick(t.ShowMain)
 }
 
+// toggleQueue stops or starts the queue, or asks for the password first where
+// the window is locked.
+func (t *Tray) toggleQueue() {
+	if t.locked != nil && t.locked() {
+		t.ShowMain()
+		return
+	}
+	t.kl.SetHalted(!t.kl.Queue().Halted)
+}
+
 // buildMenu lays out the menu with the saved words and ticks.
 func (t *Tray) buildMenu() (*application.Menu, *trayItems) {
 	t.mu.Lock()
@@ -636,9 +648,7 @@ func (t *Tray) buildMenu() (*application.Menu, *trayItems) {
 	items.raiseFocus = level(words.RaiseFocus, RaiseFocus)
 	menu.AddSeparator()
 
-	items.queue = menu.Add(queueLabel(words, halted)).OnClick(func(*application.Context) {
-		t.kl.SetHalted(!t.kl.Queue().Halted)
-	})
+	items.queue = menu.Add(queueLabel(words, halted)).OnClick(func(*application.Context) { t.toggleQueue() })
 	menu.AddSeparator()
 	items.quit = menu.Add(words.Quit).OnClick(func(*application.Context) { t.wails.Quit() })
 	return menu, items

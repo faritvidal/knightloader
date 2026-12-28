@@ -121,6 +121,7 @@ jobs:
             # resolver's.
             extension:
               - 'extension/**'
+              - '.github/web-ext/**'
               - 'internal/federation/wire_test.go'
               - 'internal/federation/members.go'
               - 'internal/api/group_routes.go'
@@ -673,6 +674,9 @@ jobs:
       - name: A site sign-in reads one site and asks first
         run: node extension/check-signin.mjs
 
+      - name: Install web-ext
+        run: npm ci --ignore-scripts --prefix .github/web-ext
+
       # --self-hosted checks the package without AMO listing metadata. Two
       # findings are skipped, both from one manifest serving every browser: it
       # declares both background forms, and it uses Chromium's offscreen
@@ -680,7 +684,7 @@ jobs:
       - name: web-ext lint
         run: |
           cd extension/src
-          out=$(npx --yes web-ext lint --self-hosted --output=json 2>/dev/null || true)
+          out=$("$GITHUB_WORKSPACE/.github/web-ext/node_modules/.bin/web-ext" lint --self-hosted --output=json 2>/dev/null || true)
           printf '%s' "$out" | node -e '
             let s = ""; process.stdin.on("data", c => s += c).on("end", () => {
               let r; try { r = JSON.parse(s); } catch { console.error("web-ext lint produced no JSON"); process.exit(1); }

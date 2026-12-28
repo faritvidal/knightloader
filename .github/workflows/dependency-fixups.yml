@@ -80,7 +80,8 @@ jobs:
   build:
     needs: changes
     if: needs.changes.outputs.web == 'true'
-    runs-on: ${{ (contains(fromJSON('["push", "release", "workflow_dispatch", "schedule"]'), github.event_name) || github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) && vars.CI_RUNNER || 'ubuntu-latest' }}
+    # Not the fallback runner, which later runs other jobs of this repository.
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -106,11 +107,57 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
-  # Tidies the desktop modules first, because update-sources.mjs lists the
-  # packages of the tidied desktop module.
-  sources:
+  # A job of its own, since what it hands over ends up in the desktop build and
+  # the sources job runs packages from PyPI.
+  modules:
     needs: changes
-    if: needs.changes.outputs.sources == 'true'
+    if: needs.changes.outputs.go == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version-file: desktop/go.mod
+          cache-dependency-path: |
+            desktop/go.sum
+            desktop/installer/go.sum
+
+      - name: Tidy the desktop module
+        working-directory: desktop
+        run: go mod tidy
+
+      # The installer embeds the program it installs, which only a release
+      # build puts in payload/, so a stand-in takes its place as in CI.
+      - name: Tidy the installer module
+        working-directory: desktop/installer
+        run: |
+          mkdir -p payload
+          echo stand-in > payload/stand-in
+          go mod tidy
+          rm -rf payload
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: modules
+          path: |
+            desktop/go.mod
+            desktop/go.sum
+            desktop/installer/go.mod
+            desktop/installer/go.sum
+          if-no-files-found: error
+          retention-days: 1
+
+  # Takes the tidied modules, because update-sources.mjs lists the packages of
+  # the tidied desktop module.
+  sources:
+    needs: [changes, modules]
+    if: >-
+      always() && needs.changes.outputs.sources == 'true' &&
+      (needs.modules.result == 'success' || needs.modules.result == 'skipped')
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -129,24 +176,19 @@ jobs:
         with:
           node-version: "24"
 
-      - name: Tidy the desktop module
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         if: needs.changes.outputs.go == 'true'
-        working-directory: desktop
-        run: go mod tidy
-
-      # The installer embeds the program it installs, which only a release
-      # build puts in payload/, so a stand-in takes its place as in CI.
-      - name: Tidy the installer module
-        if: needs.changes.outputs.go == 'true'
-        working-directory: desktop/installer
-        run: |
-          mkdir -p payload
-          echo stand-in > payload/stand-in
-          go mod tidy
-          rm -rf payload
+        with:
+          name: modules
+          path: desktop
 
       - name: flatpak-node-generator
-        run: pipx install "git+https://github.com/flatpak/flatpak-builder-tools.git@9d86d336a39b9af38b86f114b6ce5820fe260f91#subdirectory=node"
+        run: |
+          python3 -m venv "$RUNNER_TEMP/generator"
+          pip="$RUNNER_TEMP/generator/bin/pip"
+          "$pip" install --require-hashes --only-binary :all: -r flatpak/generator-requirements.txt
+          "$pip" install --no-deps --no-build-isolation "git+https://github.com/flatpak/flatpak-builder-tools.git@9d86d336a39b9af38b86f114b6ce5820fe260f91#subdirectory=node"
+          echo "$RUNNER_TEMP/generator/bin" >> "$GITHUB_PATH"
 
       - name: Update the Flatpak sources
         run: node flatpak/update-sources.mjs
@@ -155,22 +197,19 @@ jobs:
         with:
           name: sources
           path: |
-            desktop/go.mod
-            desktop/go.sum
-            desktop/installer/go.mod
-            desktop/installer/go.sum
             flatpak/go-sources.json
             flatpak/node-sources.json
           if-no-files-found: error
           retention-days: 1
 
   push:
-    needs: [changes, build, sources]
-    # build is skipped when only Go moved, and sources when only web/package.json
-    # did. Either is fine; a failed job is not.
+    needs: [changes, build, modules, sources]
+    # build is skipped when only Go moved, and modules and sources when only
+    # web/package.json did. Either is fine; a failed job is not.
     if: >-
       always() && needs.changes.result == 'success' &&
       (needs.build.result == 'success' || needs.build.result == 'skipped') &&
+      (needs.modules.result == 'success' || needs.modules.result == 'skipped') &&
       (needs.sources.result == 'success' || needs.sources.result == 'skipped') &&
       (needs.changes.outputs.web == 'true' || needs.changes.outputs.sources == 'true')
     runs-on: ubuntu-latest
@@ -201,24 +240,37 @@ jobs:
           git add -A web/dist
           git diff --cached --quiet || git commit -m "Rebuild web/dist"
 
-      # Into a folder of its own, so only the files named below reach the
+      # Into folders of their own, so only the files named below reach the
       # branch.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        if: needs.changes.outputs.go == 'true'
+        with:
+          name: modules
+          path: ${{ runner.temp }}/modules
+
+      - name: Commit the desktop modules
+        if: needs.changes.outputs.go == 'true'
+        env:
+          MODULES: ${{ runner.temp }}/modules
+        run: |
+          for f in go.mod go.sum installer/go.mod installer/go.sum; do
+            cp "$MODULES/$f" "desktop/$f"
+          done
+          git add desktop/go.mod desktop/go.sum desktop/installer/go.mod desktop/installer/go.sum
+          git diff --cached --quiet || git commit -m "Tidy the desktop modules"
+
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         if: needs.changes.outputs.sources == 'true'
         with:
           name: sources
           path: ${{ runner.temp }}/sources
 
-      - name: Commit the desktop modules and the Flatpak sources
+      - name: Commit the Flatpak sources
         if: needs.changes.outputs.sources == 'true'
         env:
           SOURCES: ${{ runner.temp }}/sources
         run: |
-          for f in desktop/go.mod desktop/go.sum desktop/installer/go.mod desktop/installer/go.sum flatpak/go-sources.json flatpak/node-sources.json; do
-            cp "$SOURCES/$f" "$f"
-          done
-          git add desktop/go.mod desktop/go.sum desktop/installer/go.mod desktop/installer/go.sum
-          git diff --cached --quiet || git commit -m "Tidy the desktop modules"
+          cp "$SOURCES/go-sources.json" "$SOURCES/node-sources.json" flatpak/
           git add flatpak/go-sources.json flatpak/node-sources.json
           git diff --cached --quiet || git commit -m "Update the Flatpak sources"
 

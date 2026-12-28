@@ -340,10 +340,8 @@ func (e *Engine) TorrentPrefs() torrents.Prefs {
 	return e.prefs
 }
 
-// pushPrefs hands the client the settings in the background, unless a later
-// push has overtaken it by its turn. Settings with a proxy are handed over
-// until the client takes them, since its torrents stay on the machine's own
-// connection until then.
+// pushPrefs hands the client the settings in the background until it takes
+// them, unless a later push has overtaken it by its turn.
 func (e *Engine) pushPrefs() {
 	e.mu.Lock()
 	if e.bt == nil || e.closed {
@@ -356,27 +354,26 @@ func (e *Engine) pushPrefs() {
 	e.mu.Unlock()
 	go func() {
 		defer e.wg.Done()
-		e.prefPush.Lock()
-		defer e.prefPush.Unlock()
-		for try := 0; ; try++ {
+		for told := false; ; {
+			e.prefPush.Lock()
 			e.mu.Lock()
 			p, current := e.prefs, gen == e.prefGen
 			e.mu.Unlock()
 			if !current {
+				e.prefPush.Unlock()
 				return
 			}
 			ctx, cancel := context.WithTimeout(e.ctx, prefsWait)
 			err := bt.Configure(ctx, p)
 			cancel()
+			e.prefPush.Unlock()
 			// A client that is off gets the settings when it starts.
-			if err == nil || e.ctx.Err() != nil || errors.Is(err, torrents.ErrOff) {
+			if err == nil || errors.Is(err, torrents.ErrOff) || e.ctx.Err() != nil {
 				return
 			}
-			if try == 0 {
-				log.Printf("the torrent settings did not reach the torrent client, which gets them when it starts: %v", err)
-			}
-			if p.Proxy == nil {
-				return
+			if !told {
+				log.Printf("the torrent settings did not reach the torrent client and are sent again every %s: %v", prefsRetry, err)
+				told = true
 			}
 			select {
 			case <-e.ctx.Done():
@@ -387,12 +384,12 @@ func (e *Engine) pushPrefs() {
 	}()
 }
 
-// prefsRetry is the pause before a client that did not take its proxy is
-// handed it again. A var so the tests do not sit it out.
-var prefsRetry = 10 * time.Second
-
 // prefsWait bounds how long a push of the settings waits for the client.
 const prefsWait = time.Minute
+
+// prefsRetry is the pause after a push that failed. A var so the tests do not
+// sit it out.
+var prefsRetry = 10 * time.Second
 
 // Close stops every goroutine this engine started and then shuts the download
 // library down, in that order, so nothing of ours is calling into it while it

@@ -122,7 +122,7 @@ func main() {
 	// the password unless it was typed a moment ago.
 	lock.Lock()
 	if unlocked {
-		if h, err := readHandover(os.Stdin, box); err != nil {
+		if h, err := readHandover(os.Stdin, box, time.Now()); err != nil {
 			log.Printf("desktop password: %v", err)
 		} else {
 			lock.Open()
@@ -169,6 +169,7 @@ func main() {
 	// Window and tray preferences stay out of settings.Settings, which every
 	// connected browser reads and writes; see config.go.
 	tray := newTray(a, filepath.Join(dataDir, "desktop.json"))
+	tray.locked = lock.Locked
 
 	// RequestExit stays nil here because the window and tray already shut
 	// down through a.Close.
@@ -226,15 +227,17 @@ func main() {
 	desktopFiles := newDesktopFiles(a)
 	hubBridge := newHubBridge(a, tray.emitTo)
 	hubBridge.locked = lock.Locked
-	// A locked window gets no more of the list, and every page shows the
-	// unlock screen at once.
+	signInBridge := newSignInBridge(a, tray.emitTo)
+	signInBridge.locked = lock.Locked
+	// A locked window gets no more of the list or of a sign-in page, and every
+	// page shows the unlock screen at once.
 	lock.OnChange(func(locked bool) {
 		if locked {
 			hubBridge.dropAll()
+			signInBridge.drop()
 		}
 		tray.emit(masterLockEvent, locked)
 	})
-	signInBridge := newSignInBridge(a, tray.emitTo)
 	popup := newLinkPopup(a, tray)
 
 	for _, svc := range []application.Service{
@@ -298,6 +301,8 @@ func main() {
 	wails.OnShutdown(func() {
 		stopLock()
 		stopClip()
+		// Links copied a moment ago may still be looked at, and stop waits.
+		a.CallOff()
 		clip.stop()
 		hubBridge.stop()
 		stopUpdates()

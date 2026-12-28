@@ -168,7 +168,7 @@ func (b *Backend) placeShow(showDir, title, link string, d infoDict) {
 	defer cancel()
 	// The site names the channel's page and the pictures, and a public site
 	// must not steer a fetch into the LAN.
-	limit := scopeOf(ctx, link)
+	limit := limitOf(ctx, link)
 	var page channel
 	if scopeOf(ctx, d.ChannelURL) <= limit {
 		page = b.channelPage(ctx, d.ChannelURL)
@@ -193,6 +193,15 @@ func scopeOf(ctx context.Context, rawurl string) httpx.Scope {
 		return httpx.ScopePublic
 	}
 	return httpx.ScopeOfHostFor(ctx, httpx.ClassYtdlp, u.Hostname())
+}
+
+// limitOf is how far inside the network the page at rawurl may lead.
+func limitOf(ctx context.Context, rawurl string) httpx.Scope {
+	u, err := url.Parse(rawurl)
+	if err != nil || u.Hostname() == "" {
+		return httpx.ScopePublic
+	}
+	return httpx.LimitOfHostFor(ctx, httpx.ClassYtdlp, u.Hostname())
 }
 
 // channel is the part of a channel's page this file reads. The avatar and

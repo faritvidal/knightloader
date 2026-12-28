@@ -187,6 +187,10 @@ func TestParseSSDPResponse(t *testing.T) {
 		payload: "HTTP/1.1 200 OK\r\nLOCATION: http://192.168.10.10/desc.xml\r\n\r\n",
 		wantOK:  false,
 	}, {
+		name:    "a LOCATION with a name in it",
+		payload: "HTTP/1.1 200 OK\r\nLOCATION: http://localhost:9090/desc.xml\r\n\r\n",
+		wantOK:  false,
+	}, {
 		// Real devices send datagrams without the closing blank line.
 		name:    "an unterminated header block",
 		payload: "HTTP/1.1 200 OK\r\nLOCATION: http://192.168.1.1:5000/desc.xml",

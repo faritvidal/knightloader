@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/netip"
 	"net/url"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -508,27 +509,36 @@ func expandVars(s string, vars map[string]string) string {
 // prints and whatever a transport quotes, so every method's errors pass
 // through this one place.
 func (c Config) redact(err error) error {
-	if err == nil || c.Password == "" {
-		return err
+	if err == nil {
+		return nil
 	}
 	msg := err.Error()
-	out := msg
-	// The plain text and all three URL encodings, which differ: a space is "+"
-	// in a query and "%20" in a path, and userinfo escapes "@" where a path
-	// does not.
+	out := c.redactText(msg)
+	if out == msg {
+		return err
+	}
+	return &redactedError{msg: out, err: err}
+}
+
+func (c Config) redactText(text string) string {
+	if c.Password == "" {
+		return text
+	}
+	// The plain text, the text as %q prints it inside a *url.Error, and all
+	// three URL encodings, which differ: a space is "+" in a query and "%20" in
+	// a path, and userinfo escapes "@" where a path does not.
+	quoted := strconv.Quote(c.Password)
 	secrets := []string{
 		c.Password,
+		quoted[1 : len(quoted)-1],
 		url.QueryEscape(c.Password),
 		url.PathEscape(c.Password),
 		strings.TrimPrefix(url.UserPassword("", c.Password).String(), ":"),
 	}
 	for _, secret := range secrets {
-		out = strings.ReplaceAll(out, secret, RedactedPassword)
+		text = strings.ReplaceAll(text, secret, RedactedPassword)
 	}
-	if out == msg {
-		return err
-	}
-	return &redactedError{msg: out, err: err}
+	return text
 }
 
 // redactedError carries the cleaned message and keeps the original only to

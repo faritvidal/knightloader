@@ -19,6 +19,9 @@ import (
 type SignInBridge struct {
 	app  *app.App
 	emit func(window, name string, data ...any)
+	// locked reports the lock of the window, under which nothing is shown and
+	// no input passes; nil without one.
+	locked func() bool
 
 	mu      sync.Mutex
 	current string
@@ -36,6 +39,13 @@ func newSignInBridge(a *app.App, emit func(window, name string, data ...any)) *S
 func (b *SignInBridge) Watch(window, id string) {
 	ctx, cancel := context.WithCancel(context.Background())
 	b.mu.Lock()
+	// Asked under mu, so a lock that comes right after finds this stream in
+	// drop.
+	if b.isLocked() {
+		b.mu.Unlock()
+		cancel()
+		return
+	}
 	if b.stop != nil {
 		b.stop()
 	}
@@ -50,6 +60,9 @@ func (b *SignInBridge) Watch(window, id string) {
 // Input replays one thing the user did over the page, as a browser sends it
 // up the socket.
 func (b *SignInBridge) Input(raw string) {
+	if b.isLocked() {
+		return
+	}
 	var in signinbrowser.Input
 	if json.Unmarshal([]byte(raw), &in) == nil {
 		b.app.SignInBrowser().Input(in)
@@ -67,6 +80,18 @@ func (b *SignInBridge) Stop(id string) {
 		b.current, b.stop = "", nil
 	}
 }
+
+// drop ends the open stream.
+func (b *SignInBridge) drop() {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.stop != nil {
+		b.stop()
+		b.current, b.stop = "", nil
+	}
+}
+
+func (b *SignInBridge) isLocked() bool { return b.locked != nil && b.locked() }
 
 type signInViewer struct {
 	b      *SignInBridge

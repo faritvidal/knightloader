@@ -25,6 +25,13 @@ import (
 // terminates, with a batch file handed to cmd.exe.
 func run(cmd *exec.Cmd) error {
 	if cmd.Err == nil {
+		// A path with a folder in it still lacks the .bat or .cmd that Start
+		// would add.
+		found, err := exec.LookPath(cmd.Path)
+		if err != nil {
+			return err
+		}
+		cmd.Path = found
 		// Windows drops dots and spaces from the end of a file name, so
 		// "hook.bat. ." opens hook.bat and CreateProcess hands it to cmd.exe.
 		// The extension is read off the name Windows resolves the path to.

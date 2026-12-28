@@ -92,8 +92,10 @@ func (g *Guard) Lock() {
 // password.
 func (g *Guard) Open() { g.setLocked(false) }
 
-// Touch notes that somebody used the window.
+// Touch notes that somebody used the window, or locks it when that comes after
+// the idle time has run out.
 func (g *Guard) Touch() {
+	g.lockIfIdle()
 	g.mu.Lock()
 	g.last = g.now()
 	g.mu.Unlock()
@@ -140,9 +142,13 @@ func (g *Guard) Run(ctx context.Context) {
 
 func (g *Guard) lockIfIdle() {
 	g.mu.Lock()
-	idle := !g.locked && g.lockAfter > 0 && g.now().Sub(g.last) >= g.lockAfter
+	now := g.now()
+	// The monotonic clock stops while a Mac or a Linux machine sleeps, and the
+	// wall clock can be set back, so the longer of the two counts.
+	idle := max(now.Sub(g.last), now.Round(0).Sub(g.last.Round(0)))
+	due := !g.locked && g.lockAfter > 0 && idle >= g.lockAfter
 	g.mu.Unlock()
-	if idle {
+	if due {
 		g.Lock()
 	}
 }
