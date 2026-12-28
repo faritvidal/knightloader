@@ -209,3 +209,16 @@ func TestLinksnappyDoesNotSignInAfreshWhileTheServiceIsOutOfReach(t *testing.T) 
 		t.Errorf("kept %q, want the session kept through the outage", got)
 	}
 }
+
+func TestLinksnappysKeptSessionIsNotSentUnencrypted(t *testing.T) {
+	l := NewLinksnappy("user", "pass")
+	l.setCookies("Auth=abc")
+	if got := l.cookies(); got != "Auth=abc" {
+		t.Errorf("the session is %q over https", got)
+	}
+	plain := *l.site()
+	plain.Scheme = "http"
+	if got := l.hc.Jar.Cookies(&plain); len(got) > 0 {
+		t.Errorf("an unencrypted request carries %v", got)
+	}
+}

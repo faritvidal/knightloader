@@ -253,6 +253,7 @@ func (l *Linksnappy) setCookies(header string) {
 	}
 	for _, c := range list {
 		c.Path = "/"
+		c.Secure = l.site().Scheme == "https"
 	}
 	l.hc.Jar.SetCookies(l.site(), list)
 }

@@ -44,6 +44,9 @@ type Tb7 struct {
 	// share one.
 	mu       loginLock
 	loggedIn bool
+	// form is held from the first step of a download to its second, which does
+	// not name the link again.
+	form loginLock
 }
 
 func NewTb7(user, pass string) *Tb7 { return newTb7(tb7Pl, user, pass) }
@@ -55,7 +58,7 @@ func newTb7(site tb7Site, user, pass string) *Tb7 {
 	jar, _ := cookiejar.New(nil)
 	hc := httpx.New(httpx.Options{Class: httpx.ClassDebrid, Internet: true, Timeout: 90 * time.Second})
 	hc.Jar = jar
-	return &Tb7{site: site, user: user, pass: pass, base: site.base, hc: hc, mu: newLoginLock()}
+	return &Tb7{site: site, user: user, pass: pass, base: site.base, hc: hc, mu: newLoginLock(), form: newLoginLock()}
 }
 
 func (t *Tb7) ID() string    { return t.site.id }
@@ -191,6 +194,10 @@ func (t *Tb7) Hosts(ctx context.Context) (map[string]bool, error) {
 // Unlock fills the download form in two steps: the first takes the link, the
 // second confirms it and answers with the direct link.
 func (t *Tb7) Unlock(ctx context.Context, link string) (Direct, error) {
+	if err := t.form.lock(ctx); err != nil {
+		return Direct{}, err
+	}
+	defer t.form.unlock()
 	if _, err := t.panel(ctx, "/mojekonto/sciagaj", url.Values{"step": {"1"}, "content": {link}}); err != nil {
 		return Direct{}, err
 	}

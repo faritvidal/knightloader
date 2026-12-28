@@ -2,11 +2,13 @@ package debrid
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -264,4 +266,28 @@ func TestTb7AuthenticateReportsARefusedLogin(t *testing.T) {
 	if _, err := c.Unlock(context.Background(), "https://1fichier.com/?abc"); err == nil {
 		t.Error("Unlock succeeded with a refused login")
 	}
+}
+
+func TestTb7UnlocksOfTwoLinksDoNotMix(t *testing.T) {
+	var asked atomic.Value
+	srv := tb7Server(t, nil, func(w http.ResponseWriter, r *http.Request) {
+		if r.PostFormValue("step") == "1" {
+			asked.Store(r.PostFormValue("content"))
+			time.Sleep(20 * time.Millisecond)
+			_, _ = io.WriteString(w, tb7Menu)
+			return
+		}
+		_, _ = io.WriteString(w, tb7Menu+`<a class="btn" href="`+asked.Load().(string)+`" target="_blank"> Pobierz </a>`)
+	})
+	c := tb7At(srv.URL)
+	var wg sync.WaitGroup
+	for i := range 4 {
+		link := fmt.Sprintf("https://hoster.example/file/%d", i)
+		wg.Go(func() {
+			if got, err := c.Unlock(t.Context(), link); err != nil || got.URL != link {
+				t.Errorf("Unlock(%s) = %+v, %v", link, got, err)
+			}
+		})
+	}
+	wg.Wait()
 }
