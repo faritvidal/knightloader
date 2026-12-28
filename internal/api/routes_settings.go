@@ -49,6 +49,10 @@ func registerSettings(reg *Registry, a *app.App) {
 				return
 			}
 			prev := a.Settings.Get()
+			if err := dropMovedSecrets(a, prev, s); err != nil {
+				http.Error(w, err.Error(), http.StatusInternalServerError)
+				return
+			}
 			applied, err := a.ApplySettings(s)
 			if err != nil {
 				http.Error(w, err.Error(), http.StatusInternalServerError)
@@ -107,6 +111,10 @@ func registerSettings(reg *Registry, a *app.App) {
 			}
 			if err := validateRows(a.DataDir, preview, patched(patch)); err != nil {
 				writeValidationError(w, err)
+				return
+			}
+			if err := dropMovedSecrets(a, a.Settings.Get(), preview); err != nil {
+				http.Error(w, err.Error(), http.StatusInternalServerError)
 				return
 			}
 			applied, err := a.PatchSettings(patch)
