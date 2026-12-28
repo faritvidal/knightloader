@@ -25,6 +25,7 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/apitoken"
 	"github.com/junkerderprovinz/knightloader/internal/app"
 	"github.com/junkerderprovinz/knightloader/internal/core"
+	"github.com/junkerderprovinz/knightloader/internal/httpx"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/torrent"
 	"github.com/junkerderprovinz/knightloader/internal/settings"
 	"github.com/junkerderprovinz/knightloader/internal/store"
@@ -512,6 +513,39 @@ func TestALinkIsFetchedForTheTorrentBehindIt(t *testing.T) {
 	}
 	if !got[md.InfoHash] || !got[qbitTestHash] {
 		t.Errorf("hashes listed = %v, want the served torrent's %s and the magnet's %s", got, md.InfoHash, qbitTestHash)
+	}
+}
+
+// The link goes out over the route the owner chose for hosters, and a public
+// one does not lead into the home network. The test sets the process-wide
+// proxy, so it does not run beside others.
+func TestALinkFollowsTheHostersRouteAndStaysOutside(t *testing.T) {
+	_, srv, secret, _ := qbitServer(t, nil)
+	c := sonarrClient(t)
+	qbitLogin(t, c, srv, secret)
+
+	var inside, proxied atomic.Int32
+	lan := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { inside.Add(1) }))
+	t.Cleanup(lan.Close)
+	proxy := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Hostname() != "indexer.example" {
+			inside.Add(1)
+			return
+		}
+		proxied.Add(1)
+		http.Redirect(w, r, lan.URL+"/admin", http.StatusFound)
+	}))
+	t.Cleanup(proxy.Close)
+	pu, err := url.Parse(proxy.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	httpx.SetClassProxy(httpx.ClassHosters, pu)
+	t.Cleanup(func() { httpx.SetClassProxy(httpx.ClassHosters, nil) })
+
+	qbitPost(t, c, srv, "torrents/add", url.Values{"urls": {"http://indexer.example/file.torrent"}})
+	if proxied.Load() != 1 || inside.Load() != 0 {
+		t.Errorf("the link went through the hosters' route %d times and into the home network %d times, want 1 and 0", proxied.Load(), inside.Load())
 	}
 }
 

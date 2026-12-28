@@ -612,10 +612,12 @@ func magnetItem(u string) qbitItem {
 // fetch reads a link as far as a .torrent can reach, or returns the magnet it
 // redirects to. A failure returns nothing.
 func (qb *qbitClient) fetch(ctx context.Context, u string) (magnet string, body []byte) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
+	req, err := http.NewRequest(http.MethodGet, u, nil)
 	if err != nil {
 		return "", nil
 	}
+	// A public link must not redirect into the home network.
+	req = req.WithContext(httpx.Confine(ctx, httpx.ScopeOfHostFor(ctx, httpx.ClassHosters, req.URL.Hostname())))
 	resp, err := qb.fetcher.Do(req)
 	if err != nil {
 		return "", nil
@@ -635,7 +637,7 @@ func (qb *qbitClient) fetch(ctx context.Context, u string) (magnet string, body 
 }
 
 func newQbitFetcher() *http.Client {
-	c := httpx.New(httpx.Options{Timeout: qbitFetchTimeout})
+	c := httpx.New(httpx.Options{Timeout: qbitFetchTimeout, Class: httpx.ClassHosters})
 	follow := c.CheckRedirect
 	c.CheckRedirect = func(req *http.Request, via []*http.Request) error {
 		// net/http cannot follow a redirect to a magnet, and the magnet is
