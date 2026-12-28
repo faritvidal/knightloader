@@ -38,6 +38,10 @@ var groupRefused = []string{
 	// What the Security page says beside the sign-in, and the MCP clients
 	// and their tokens.
 	"GET /api/system/access",
+	"GET /api/hosts",
+	"POST /api/hosts",
+	"POST /api/hosts/dismiss",
+	"DELETE /api/hosts/{host}",
 	"GET /api/mcp",
 	"POST /api/mcp/clients",
 	"DELETE /api/mcp/clients/{id}",
@@ -1158,7 +1162,7 @@ func TestAPhoneRowNamesTheVersionToUpdateTo(t *testing.T) {
 	// of its own.
 	row := func() map[string]any {
 		w := httptest.NewRecorder()
-		a.SelfServeHandler().ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/api/group/apps", nil))
+		a.SelfServeHandler().ServeHTTP(w, httptest.NewRequest(http.MethodGet, "http://127.0.0.1/api/group/apps", nil))
 		var got struct {
 			Apps []map[string]any `json:"apps"`
 		}

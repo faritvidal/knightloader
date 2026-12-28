@@ -268,6 +268,7 @@ func TestATunnelledPageFindsTheDoorsOfOtherProgramsShut(t *testing.T) {
 		{http.MethodGet, "/api/qbittorrent/api/v2/app/version"},
 		{http.MethodGet, "/api/sabnzbd/api?mode=version"},
 		{http.MethodGet, "/dav/"},
+		{http.MethodPost, "/api/tasks/abc/play"},
 		{http.MethodPost, "/api/system/backup"},
 		{http.MethodPut, "/api/system/backup-password"},
 		{http.MethodPost, "/api/system/restore"},
@@ -359,6 +360,12 @@ func TestATabOfTheFortressNeverReachesTheDesktopsLock(t *testing.T) {
 	_, box := boxedApp(t)
 	p.b.MasterLock = masterkey.NewGuard(p.b.DataDir, box.AppPassword())
 	p.b.SetSelfServeHandler(withBasePath(masterGate(p.b, &guesses{}, p.b.SelfServeHandler())))
+	// The fortress keeps the handler it was opened with.
+	applyRelay(p.b)
+	waitFor(t, "the member opening again", func() bool {
+		code, _ := p.open(t, p.browser)
+		return code == http.StatusOK
+	})
 	tab := p.tab(t)
 	for _, c := range []struct{ method, sub string }{{http.MethodGet, ""}, {http.MethodPost, "/unlock"}, {http.MethodPost, "/lock"}} {
 		if code, body := inTab(t, c.method, tab+masterPath+c.sub, "{}"); code != http.StatusForbidden || codeOf([]byte(body)) != "notThroughFortress" {

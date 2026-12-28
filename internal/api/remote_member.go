@@ -122,6 +122,11 @@ func (reg *Registry) closedToWindow(method, p string) bool {
 	return false
 }
 
+func refuseWindow(w http.ResponseWriter) {
+	writeRefusal(w, http.StatusForbidden, "closedToWindow",
+		"another instance cannot do this, so open KnightLoader at its own address for it", nil)
+}
+
 // windowUI is this instance's interface as the window of another instance
 // reaches it: every route without the sign-in, apart from the doors
 // closedToWindow names.
@@ -136,8 +141,7 @@ func (o *remoteWindows) windowUI(w http.ResponseWriter, r *http.Request) {
 	case !phone && r.Method == http.MethodGet && p == signin.APIPrefix+"options":
 		writeJSON(w, openOffer)
 	case o.reg.closedToWindow(r.Method, p):
-		writeRefusal(w, http.StatusForbidden, "closedToWindow",
-			"another instance cannot do this, so open KnightLoader at its own address for it", nil)
+		refuseWindow(w)
 	default:
 		o.a.SelfServeHandler().ServeHTTP(w, r)
 	}

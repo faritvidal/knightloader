@@ -26,6 +26,12 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/settings"
 )
 
+// sameRelay reports whether a and b dial and serve the same relay, which a
+// window on this instance may not change.
+func sameRelay(a, b settings.Settings) bool {
+	return a.RelayModeOf() == b.RelayModeOf() && strings.TrimSpace(a.RelayURL) == strings.TrimSpace(b.RelayURL) && a.RelayServe == b.RelayServe
+}
+
 func registerSettings(reg *Registry, a *app.App) {
 	reg.Add(http.MethodGet, "/api/settings", "the whole configuration, with every stored secret redacted",
 		func(w http.ResponseWriter, r *http.Request) {
@@ -49,6 +55,10 @@ func registerSettings(reg *Registry, a *app.App) {
 				return
 			}
 			prev := a.Settings.Get()
+			if windowed(r) && !sameRelay(prev, s) {
+				refuseWindow(w)
+				return
+			}
 			if err := dropMovedSecrets(a, prev, s); err != nil {
 				http.Error(w, err.Error(), http.StatusInternalServerError)
 				return
@@ -111,6 +121,10 @@ func registerSettings(reg *Registry, a *app.App) {
 			}
 			if err := validateRows(a.DataDir, preview, patched(patch)); err != nil {
 				writeValidationError(w, err)
+				return
+			}
+			if windowed(r) && !sameRelay(a.Settings.Get(), preview) {
+				refuseWindow(w)
 				return
 			}
 			if err := dropMovedSecrets(a, a.Settings.Get(), preview); err != nil {

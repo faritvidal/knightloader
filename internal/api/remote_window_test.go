@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
@@ -1021,5 +1022,62 @@ func TestAClosedDoorStaysClosedUnderAnyBasePath(t *testing.T) {
 	content, err := remoteUnframe(body, &answer)
 	if err != nil || answer.Status != http.StatusForbidden || codeOf(content) != "closedToWindow" {
 		t.Errorf("a restart under a base path of the caller's = %d %s, %v, want a closed door", answer.Status, content, err)
+	}
+}
+
+func TestAWindowLeavesTheRelayAsItIs(t *testing.T) {
+	t.Parallel()
+	p := pairForWindows(t)
+	path := p.mustOpen(t, http.DefaultClient)
+	patch := func(body string) (int, []byte) {
+		req, err := http.NewRequest(http.MethodPatch, p.srv.URL+path+"api/settings", strings.NewReader(body))
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Header.Set("Content-Type", "application/json")
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		out, _ := readAll(resp)
+		return resp.StatusCode, out
+	}
+	for _, body := range []string{`{"relayMode":"own","relayUrl":"https://relay.example"}`, `{"relayServe":true}`} {
+		if code, out := patch(body); code != http.StatusForbidden || codeOf(out) != "closedToWindow" {
+			t.Errorf("%s in a window = %d %.200s, want a closed door", body, code, out)
+		}
+	}
+	if code, out := patch(`{"maxConcurrent":3}`); code != http.StatusOK {
+		t.Errorf("another setting in a window = %d %.200s", code, out)
+	}
+}
+
+func TestAChangeWhoseBodyArrivesAfterItsWindowClosedGoesNowhere(t *testing.T) {
+	t.Parallel()
+	p := pairForWindows(t)
+	path := p.mustOpen(t, http.DefaultClient)
+	before := len(p.group.asked())
+	body, send := io.Pipe()
+	go func() {
+		_, _ = io.WriteString(send, "{")
+		time.Sleep(300 * time.Millisecond)
+		setPassword(t, p.a, openerPassword)
+		_, _ = io.WriteString(send, `"links":"https://example.com/a.zip"}`)
+		send.Close()
+	}()
+	req, err := http.NewRequest(http.MethodPost, p.srv.URL+path+"api/links", body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out, _ := readAll(resp); resp.StatusCode != http.StatusGone || codeOf(out) != "windowClosed" {
+		t.Errorf("the late change = %d %s, want the window closed", resp.StatusCode, out)
+	}
+	if len(p.group.asked()) != before {
+		t.Error("the late change reached the other instance")
 	}
 }

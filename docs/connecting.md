@@ -39,7 +39,7 @@ After you removed an instance, new instances wait for approval too.
 | Can only on a phone | delete downloaded files, after a question |
 | Cannot | read the settings and accounts, change the password, make API tokens, see the twelve words |
 
-An approved instance can do more through **Open**: that window also shows and changes the settings. Only the sign-in, the fortress, pairing, backups, restarts and updates stay closed there. Approve only what you trust that far.
+An approved instance can do more through **Open**: that window also shows and changes the settings. Only the sign-in, the fortress, pairing, the relay, backups, restarts and updates stay closed there. Approve only what you trust that far.
 
 **Remove** takes a device out on every instance. With the words it can only come back as a new device that waits for approval.
 

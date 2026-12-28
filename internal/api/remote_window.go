@@ -465,6 +465,11 @@ func (o *remoteWindows) serve(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "could not read the request body", http.StatusBadRequest)
 		return
 	}
+	// The body may arrive long after the head, when the window has closed.
+	if !o.opens(key, id, "", time.Now()) {
+		writeRefusal(w, http.StatusGone, "windowClosed", "this window is closed, open the instance again", nil)
+		return
+	}
 	answer, content, ok := o.ask(r.Context(), w, g, id, ask, sent)
 	if !ok {
 		return
