@@ -31,7 +31,7 @@ jobs:
     # The GNOME SDK and flatpak-builder, in the image Flathub keeps for this.
     # bubblewrap needs the privileges a default container lacks.
     container:
-      image: ghcr.io/flathub-infra/flatpak-github-actions:gnome-51@sha256:5ac08dbf95229a4732aa184218c2dd0b314796cb8f755e61aa1cfe9b9b281da5
+      image: ghcr.io/flathub-infra/flatpak-github-actions:gnome-51@sha256:8c678fb0cb0ac114e1101874010cb44e1f4f137389dd1bd1956104b38c065100
       options: --privileged
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
