@@ -1720,8 +1720,6 @@ export const pl: Dict = {
   'settings.about.paypal': 'PayPal',
   'settings.about.cryptoTitle': 'Wesprzyj kryptowalutą',
   'settings.about.donateAppeal': 'Rzuć monetę swojemu rycerzowi. To naprawdę pomaga i podtrzymuje ogień w kuźni. Wszystko, co tworzę, jest darmowe i bez reklam.',
-  'settings.about.donateAppealCrypto': 'Rzuć walutę swojemu rycerzowi. To naprawdę pomaga i podtrzymuje ogień w kuźni. Wszystko, co tworzę, jest darmowe i bez reklam.',
-  'settings.about.cryptoIntro': 'Wybierz walutę i sieć, a potem zeskanuj kod albo skopiuj adres.',
   'settings.about.cryptoNetworks': 'Sieci',
   'settings.about.cryptoNoTag': 'Destination tag ani memo nie są potrzebne.',
   'settings.about.coffeeIntro': 'Płatność odbywa się przez Buy Me a Coffee. Nie potrzebujesz konta.',

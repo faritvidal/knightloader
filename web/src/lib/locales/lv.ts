@@ -1728,8 +1728,6 @@ export const lv: Dict = {
   'settings.about.paypal': 'PayPal',
   'settings.about.cryptoTitle': 'Ziedot ar kripto',
   'settings.about.donateAppeal': 'Iemet monētu savam bruņiniekam. Tas tiešām palīdz un uztur uguni kalvē. Viss, ko veidoju, ir bez maksas un bez reklāmām.',
-  'settings.about.donateAppealCrypto': 'Iemet valūtu savam bruņiniekam. Tas tiešām palīdz un uztur uguni kalvē. Viss, ko veidoju, ir bez maksas un bez reklāmām.',
-  'settings.about.cryptoIntro': 'Izvēlies valūtu un tīklu, tad noskenē kodu vai nokopē adresi.',
   'settings.about.cryptoNetworks': 'Tīkli',
   'settings.about.cryptoNoTag': 'Destination tag un memo nav vajadzīgi.',
   'settings.about.coffeeIntro': 'Maksājums notiek caur Buy Me a Coffee. Konts tev nav vajadzīgs.',

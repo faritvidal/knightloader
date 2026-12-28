@@ -1729,8 +1729,6 @@ export const he: Dict = {
   'settings.about.paypal': 'PayPal',
   'settings.about.cryptoTitle': 'תרומה בקריפטו',
   'settings.about.donateAppeal': 'השלך מטבע לאביר שלך. זה באמת עוזר ושומר על האש בנפחייה בוערת. כל מה שאני בונה חינמי ובלי פרסומות.',
-  'settings.about.donateAppealCrypto': 'השלך מטבע דיגיטלי לאביר שלך. זה באמת עוזר ושומר על האש בנפחייה בוערת. כל מה שאני בונה חינמי ובלי פרסומות.',
-  'settings.about.cryptoIntro': 'בחר מטבע דיגיטלי ורשת, ואז סרוק את הקוד או העתק את הכתובת.',
   'settings.about.cryptoNetworks': 'רשתות',
   'settings.about.cryptoNoTag': 'אין צורך ב-destination tag ולא ב-memo.',
   'settings.about.coffeeIntro': 'התשלום מתבצע דרך Buy Me a Coffee. אין צורך בחשבון.',

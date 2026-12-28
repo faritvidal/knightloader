@@ -1727,8 +1727,6 @@ export const th: Dict = {
   'settings.about.paypal': 'PayPal',
   'settings.about.cryptoTitle': 'บริจาคด้วยคริปโท',
   'settings.about.donateAppeal': 'โยนเหรียญให้อัศวินของคุณสักเหรียญ ช่วยได้จริง ๆ และทำให้ไฟในโรงตีเหล็กยังลุกโชน ทุกอย่างที่สร้างขึ้นใช้ได้ฟรีและไม่มีโฆษณา',
-  'settings.about.donateAppealCrypto': 'โยนสกุลเงินคริปโตให้อัศวินของคุณ ช่วยได้จริง ๆ และทำให้ไฟในโรงตีเหล็กยังลุกโชน ทุกอย่างที่สร้างขึ้นใช้ได้ฟรีและไม่มีโฆษณา',
-  'settings.about.cryptoIntro': 'เลือกสกุลเงินและเครือข่าย แล้วสแกนโค้ดหรือคัดลอกที่อยู่',
   'settings.about.cryptoNetworks': 'เครือข่าย',
   'settings.about.cryptoNoTag': 'ไม่ต้องใช้ destination tag และไม่ต้องใช้ memo',
   'settings.about.coffeeIntro': 'การชำระเงินดำเนินการผ่าน Buy Me a Coffee ไม่ต้องมีบัญชี',

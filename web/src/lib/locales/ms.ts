@@ -1727,8 +1727,6 @@ export const ms: Dict = {
   'settings.about.paypal': 'PayPal',
   'settings.about.cryptoTitle': 'Derma dengan kripto',
   'settings.about.donateAppeal': 'Lemparkan syiling kepada kesateria Anda. Ia sungguh membantu dan memastikan api di tempat tempaan terus menyala. Semua yang saya bina percuma dan tanpa iklan.',
-  'settings.about.donateAppealCrypto': 'Lemparkan mata wang kripto kepada kesateria Anda. Ia sungguh membantu dan memastikan api di tempat tempaan terus menyala. Semua yang saya bina percuma dan tanpa iklan.',
-  'settings.about.cryptoIntro': 'Pilih mata wang dan rangkaian, kemudian imbas kod atau salin alamat.',
   'settings.about.cryptoNetworks': 'Rangkaian',
   'settings.about.cryptoNoTag': 'Destination tag dan memo tidak diperlukan.',
   'settings.about.coffeeIntro': 'Pembayaran dibuat melalui Buy Me a Coffee. Anda tidak memerlukan akaun.',

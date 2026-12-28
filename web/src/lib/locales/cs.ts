@@ -1727,8 +1727,6 @@ export const cs: Dict = {
   'settings.about.paypal': 'PayPal',
   'settings.about.cryptoTitle': 'Přispět kryptem',
   'settings.about.donateAppeal': 'Hoď svému rytíři minci. Opravdu to pomáhá a udržuje oheň ve výhni. Všechno, co dělám, je zdarma a bez reklam.',
-  'settings.about.donateAppealCrypto': 'Hoď svému rytíři měnu. Opravdu to pomáhá a udržuje oheň ve výhni. Všechno, co dělám, je zdarma a bez reklam.',
-  'settings.about.cryptoIntro': 'Vyber měnu a síť, pak naskenuj kód nebo zkopíruj adresu.',
   'settings.about.cryptoNetworks': 'Sítě',
   'settings.about.cryptoNoTag': 'Destination tag ani memo nejsou potřeba.',
   'settings.about.coffeeIntro': 'Platba probíhá přes Buy Me a Coffee. Účet nepotřebuješ.',

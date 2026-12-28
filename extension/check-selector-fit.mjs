@@ -2,8 +2,8 @@
 //
 // The options page and the popup draw their wells with a glyph on every
 // segment. While the labels fit beside their glyphs the well shows both, and a
-// hugging well is as wide as its segments. Where the row is too short for the
-// labels the glyphs stand alone, each label kept as the segment's name and
+// hugging well is as wide as its segments. Where the row is too short for both
+// the labels stand alone, and where it is too short for them the glyphs do, each label kept as the segment's name and
 // bubble, and once the row has room again the labels come back.
 //
 // The check runs selectorFit.js against a stand-in well whose box and segment
@@ -40,6 +40,8 @@ function segment(label, width) {
   };
 }
 
+// A glyph and the space before its label.
+const GLYPH = 20;
 const watchers = [];
 const segs = [segment('Round', 70), segment('Slightly rounded', 130), segment('Square', 72)];
 const track = {
@@ -65,7 +67,7 @@ const ctx = vm.createContext({
   getComputedStyle: (el) =>
     el === track
       ? { paddingLeft: '3px', paddingRight: '3px', columnGap: '2px' }
-      : { width: el.style.width === 'max-content' ? `${el.width}px` : '0px' },
+      : { width: el.style.width === 'max-content' ? `${el.width - (track.classList.contains('glim-seg--words') ? GLYPH : 0)}px` : '0px' },
   document: { fonts: undefined },
   WeakMap,
 });
@@ -84,13 +86,18 @@ if (track.style.width !== `${hug}px`) {
   fail(`a hugging well is ${track.style.width || 'unsized'}, not as wide as its segments (${hug}px)`);
 }
 
+resize(240);
+if (squeezed() || !track.classList.contains('glim-seg--words')) fail('a well short of room dropped its labels before its glyphs');
+if (segs.some((s) => s.dataset.tip)) fail('a segment that shows its label carries it as a bubble');
+if (track.style.width !== `${hug - 3 * GLYPH}px`) fail(`a hugging well of labels alone is ${track.style.width}, not as wide as its segments`);
+
 resize(200);
 if (!squeezed()) fail('a well too narrow for its labels kept them, so its row overflows or wraps');
 if (segs.some((s) => !s.dataset.tip)) fail('a squeezed segment lost its label as its bubble');
 if (track.style.width !== '100%') fail('a squeezed hugging well does not take its whole box');
 
 resize(400);
-if (squeezed()) fail('a well that has room again still shows its glyphs alone');
+if (squeezed() || track.classList.contains('glim-seg--words')) fail('a well that has room again still leaves out glyphs or labels');
 if (segs.some((s) => s.dataset.tip)) fail('a segment that shows its label again still carries it as a bubble');
 
 if (problems.length > 0) {

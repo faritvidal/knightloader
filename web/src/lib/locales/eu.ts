@@ -1728,8 +1728,6 @@ export const eu: Dict = {
   'settings.about.paypal': 'PayPal',
   'settings.about.cryptoTitle': 'Eman kriptoarekin',
   'settings.about.donateAppeal': 'Bota txanpon bat zure zaldunari. Benetan laguntzen du eta errementaritzako sua piztuta mantentzen du. Egiten dudan guztia doakoa da eta ez du iragarkirik.',
-  'settings.about.donateAppealCrypto': 'Bota kriptomoneta bat zure zaldunari. Benetan laguntzen du eta errementaritzako sua piztuta mantentzen du. Egiten dudan guztia doakoa da eta ez du iragarkirik.',
-  'settings.about.cryptoIntro': 'Aukeratu kriptomoneta bat eta sare bat, gero eskaneatu kodea edo kopiatu helbidea.',
   'settings.about.cryptoNetworks': 'Sareak',
   'settings.about.cryptoNoTag': 'Ez da destination tag-ik ez memorik behar.',
   'settings.about.coffeeIntro': 'Ordainketa Buy Me a Coffee bidez egiten da. Ez duzu konturik behar.',

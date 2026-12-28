@@ -1717,6 +1717,8 @@ div:has(> .kl-net-wide) {
   background-color: transparent;
 }
 .glim-sel--listed > :not(.glim-sel-list) { display: none; }
+/* Short of room, a strip drops its glyphs before its words. */
+.glim-sel--words > [data-tab-id] > :not([data-tab-label]):has(+ [data-tab-label]) { display: none; }
 .glim-sel-list {
   flex: 1 1 0;
   min-width: 0;
@@ -3718,9 +3720,11 @@ div:has(> .kl-net-wide) {
 /* The giving windows are tall, so their band gives way first. */
 @media (max-height: 58rem) {
   .kl-window-stage:has(> .kl-window-logo--wordmark) { min-height: 6.5rem; }
+  .kl-window:has(.glim-give-well) .kl-window-stage { min-height: 6.5rem; }
+  .kl-window:has(.glim-give-well) .kl-window-logo-mark { width: 3.25rem; height: 3.25rem; }
 }
 /* Without the height for it the picture goes before the question scrolls. A
-   title the logo spells out is for screen readers until then. */
+   title the logo stands for is for screen readers until then. */
 @media (max-height: 30rem) {
   .kl-window-stage { display: none; }
 }
@@ -3733,6 +3737,7 @@ div:has(> .kl-net-wide) {
     clip-path: inset(50%);
     white-space: nowrap;
   }
+  .kl-window-lead:not(:has(> .kl-window-sub)):has(> .kl-window-head--in-logo) { display: contents; }
 }
 
 /* In a narrow window a dialog is a sheet standing on the bottom edge
@@ -6346,6 +6351,9 @@ a.glim-version-number {
     background-color: transparent;
   }
   .glim-sel--listed > :not(.glim-sel-list) {
+    display: none;
+  }
+  .glim-sel--words .glim-sel-seg:has(> [data-sel-label]) > :not([data-sel-label]) {
     display: none;
   }
   .glim-sel-list {
@@ -9328,7 +9336,7 @@ a.glim-version-number {
     margin-inline-start: var(--space-3);
     vertical-align: middle;
   }
-  /* A logo that spells its name out is the title already, so the heading is
+  /* The logo of a giving window stands for its title, so the heading is
      left to screen readers wherever the logo is in view. */
   @media not all and (max-height: 30rem) {
     .glim-window-question--drawn {
@@ -9339,6 +9347,7 @@ a.glim-version-number {
       clip-path: inset(50%);
       white-space: nowrap;
     }
+    .glim-window-ask:not(:has(> .glim-window-sub)):has(.glim-window-question--drawn) { padding: 0; }
   }
   .glim-window--picture > :is(.glim-window-body, .glim-give-body) { padding-top: var(--space-8); }
   .glim-window--picture > .glim-modal-foot { padding-inline: var(--space-10); }
@@ -9370,7 +9379,7 @@ a.glim-version-number {
      height of the scrim, and on a short screen its logo gives up some first. */
   .glim-window--picture:has(> .glim-give-body) { max-height: 100%; }
   @media (max-height: 58rem) {
-    .glim-window--picture:has(> .glim-give-body) { --give-rest: 44rem; }
+    .glim-window--picture:has(> .glim-give-body) { --give-rest: 36rem; }
     .glim-window--picture:has(> .glim-give-body) > .glim-window-picture { min-height: 6.5rem; }
     .glim-window--picture:has(> .glim-give-body) .glim-window-logo:not(.glim-window-logo--wordmark) svg { width: 3.25rem; height: 3.25rem; }
   }

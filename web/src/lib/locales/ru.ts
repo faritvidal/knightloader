@@ -1720,8 +1720,6 @@ export const ru: Dict = {
   'settings.about.paypal': 'PayPal',
   'settings.about.cryptoTitle': 'Поддержать криптовалютой',
   'settings.about.donateAppeal': 'Брось монету своему рыцарю. Это правда помогает и поддерживает огонь в кузнице. Всё, что я делаю, бесплатно и без рекламы.',
-  'settings.about.donateAppealCrypto': 'Брось валюту своему рыцарю. Это правда помогает и поддерживает огонь в кузнице. Всё, что я делаю, бесплатно и без рекламы.',
-  'settings.about.cryptoIntro': 'Выбери валюту и сеть, затем отсканируй код или скопируй адрес.',
   'settings.about.cryptoNetworks': 'Сети',
   'settings.about.cryptoNoTag': 'Ни тег назначения, ни мемо не нужны.',
   'settings.about.coffeeIntro': 'Оплата проходит через Buy Me a Coffee. Аккаунт не нужен.',

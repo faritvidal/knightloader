@@ -1719,8 +1719,6 @@ export const it: Dict = {
   'settings.about.paypal': 'PayPal',
   'settings.about.cryptoTitle': 'Donare in cripto',
   'settings.about.donateAppeal': 'Getta una moneta al tuo cavaliere. Aiuta davvero e tiene acceso il fuoco nella forgia. Tutto ciò che creo è gratuito e senza pubblicità.',
-  'settings.about.donateAppealCrypto': 'Getta una valuta al tuo cavaliere. Aiuta davvero e tiene acceso il fuoco nella forgia. Tutto ciò che creo è gratuito e senza pubblicità.',
-  'settings.about.cryptoIntro': 'Scegli una valuta e una rete, poi scansiona il codice o copia l\'indirizzo.',
   'settings.about.cryptoNetworks': 'Reti',
   'settings.about.cryptoNoTag': 'Non servono destination tag né memo.',
   'settings.about.coffeeIntro': 'Il pagamento passa da Buy Me a Coffee. Non ti serve un account.',

@@ -731,10 +731,10 @@ body {
    track that stops short reads as a control that ran out of options. It keeps
    to one row (selectorFit.js): the segments share that width equally while
    every label fits on one line, a label that needs more keeps its line and the
-   others share the rest, and where that does not fit either the glyphs stand
-   alone. A row that does not fit gives way inside its box, so its labels must
-   not widen the box around it. The groove is surface3, one step off both a
-   card and a well. */
+   others share the rest, and where that does not fit either the glyphs go,
+   and then the words. A row that does not fit gives way inside its box, so its
+   labels must not widen the box around it. The groove is surface3, one step
+   off both a card and a well. */
 .glim-seg {
   display: flex;
   flex-wrap: nowrap;
@@ -780,7 +780,10 @@ body {
 
 /* Laid out by their labels, the segments start from them and share out what
    is left, so a long name keeps its words while the short ones give up room. */
-.glim-seg--content button { flex: 1 0 auto; }
+:is(.glim-seg--content, .glim-seg--words) button { flex: 1 0 auto; }
+
+/* A row short of room drops its glyphs before its words. */
+.glim-seg--words button > svg { display: none; }
 
 /* Squeezed, each segment shows its glyph and keeps its label as its name and
    its bubble. */
@@ -1803,7 +1806,7 @@ body {
    the title and the bottom row scrolls, so both stay in place. The tiles and
    chips are buttons, and each rule below names its container, so the page's
    own button rules do not reach them. */
-.glim-crypto { max-width: 480px; }
+.glim-crypto { max-width: 480px; padding-top: 20px; }
 .glim-crypto-body {
   flex: 1 1 auto;
   min-height: 0;
@@ -1827,11 +1830,11 @@ body {
    quiet zone. */
 /* 15rem wide with its white edge, large enough to scan with a phone held to
    the screen. On a short window the code gives up height first, so the window
-   fits without scrolling, down to 8rem, which a camera still reads. 37rem is
+   fits without scrolling, down to 8rem, which a camera still reads. 33rem is
    what the rest of the window takes around it. */
 .glim-crypto-qr {
   box-sizing: border-box;
-  width: clamp(8rem, 85vh - 37rem, 15rem);
+  width: clamp(8rem, 85vh - 33rem, 15rem);
   max-width: 100%;
   padding: var(--space-6);
   border-radius: var(--radius-card);

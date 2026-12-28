@@ -1728,8 +1728,6 @@ export const el: Dict = {
   'settings.about.paypal': 'PayPal',
   'settings.about.cryptoTitle': 'Δωρεά με κρύπτο',
   'settings.about.donateAppeal': 'Ρίξε ένα νόμισμα στον ιππότη σου. Βοηθά πραγματικά και κρατά τη φωτιά στο σιδηρουργείο αναμμένη. Ό,τι φτιάχνω είναι δωρεάν και χωρίς διαφημίσεις.',
-  'settings.about.donateAppealCrypto': 'Ρίξε ένα κρυπτονόμισμα στον ιππότη σου. Βοηθά πραγματικά και κρατά τη φωτιά στο σιδηρουργείο αναμμένη. Ό,τι φτιάχνω είναι δωρεάν και χωρίς διαφημίσεις.',
-  'settings.about.cryptoIntro': 'Διάλεξε κρυπτονόμισμα και δίκτυο, μετά σάρωσε τον κωδικό ή αντίγραψε τη διεύθυνση.',
   'settings.about.cryptoNetworks': 'Δίκτυα',
   'settings.about.cryptoNoTag': 'Δεν χρειάζεται destination tag ούτε memo.',
   'settings.about.coffeeIntro': 'Η πληρωμή γίνεται μέσω Buy Me a Coffee. Δεν χρειάζεσαι λογαριασμό.',

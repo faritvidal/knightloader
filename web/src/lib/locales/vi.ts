@@ -1727,8 +1727,6 @@ export const vi: Dict = {
   'settings.about.paypal': 'PayPal',
   'settings.about.cryptoTitle': 'Ủng hộ bằng tiền mã hoá',
   'settings.about.donateAppeal': 'Hãy tung một đồng xu cho hiệp sĩ của bạn. Nó thật sự giúp ích và giữ cho lửa trong lò rèn cháy mãi. Mọi thứ tôi làm đều miễn phí và không có quảng cáo.',
-  'settings.about.donateAppealCrypto': 'Hãy tung một loại tiền cho hiệp sĩ của bạn. Nó thật sự giúp ích và giữ cho lửa trong lò rèn cháy mãi. Mọi thứ tôi làm đều miễn phí và không có quảng cáo.',
-  'settings.about.cryptoIntro': 'Chọn một loại tiền và một mạng, rồi quét mã hoặc sao chép địa chỉ.',
   'settings.about.cryptoNetworks': 'Mạng',
   'settings.about.cryptoNoTag': 'Không cần destination tag hay memo.',
   'settings.about.coffeeIntro': 'Việc thanh toán diễn ra qua Buy Me a Coffee. Bạn không cần tài khoản.',

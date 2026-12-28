@@ -1727,8 +1727,6 @@ export const ko: Dict = {
   'settings.about.paypal': 'PayPal',
   'settings.about.cryptoTitle': '암호화폐로 후원',
   'settings.about.donateAppeal': '기사에게 동전 한 닢을 던져 주세요. 정말 큰 힘이 되고 대장간의 불을 계속 타오르게 합니다. 제가 만드는 것은 모두 무료이고 광고도 없습니다.',
-  'settings.about.donateAppealCrypto': '기사에게 암호화폐를 던져 주세요. 정말 큰 힘이 되고 대장간의 불을 계속 타오르게 합니다. 제가 만드는 것은 모두 무료이고 광고도 없습니다.',
-  'settings.about.cryptoIntro': '통화와 네트워크를 고른 다음 코드를 스캔하거나 주소를 복사하세요.',
   'settings.about.cryptoNetworks': '네트워크',
   'settings.about.cryptoNoTag': 'destination tag와 memo는 필요 없습니다.',
   'settings.about.coffeeIntro': '결제는 Buy Me a Coffee를 통해 진행됩니다. 계정은 필요 없습니다.',

@@ -21,7 +21,7 @@ import { IconExpand } from '../lib/icons';
 import { ContextMenu, anchorBelow, useContextMenu, type MenuGroup, type MenuItem } from './ContextMenu';
 import { Dropdown } from './Dropdown';
 import { useReorder } from './dragLift';
-import { segmentFit, type SegmentFit } from './segmentLayout';
+import { segmentFit, totalWidth, type SegmentFit } from './segmentLayout';
 import { hueStyle, segBase, segOff, segOn, useTooltip } from './ui';
 
 export interface TabDef {
@@ -154,6 +154,14 @@ function oneLineWidths(segs: HTMLElement[]): number[] {
   return oneLine;
 }
 
+/** The width of each segment without its glyph. */
+function wordWidths(track: HTMLElement, segs: HTMLElement[]): number[] {
+  track.classList.add('glim-sel--words');
+  const widths = oneLineWidths(segs);
+  track.classList.remove('glim-sel--words');
+  return widths;
+}
+
 /**
  * glyphWidth is the width of a segment showing its glyph alone, never less
  * than its height, so it stays a target for a thumb.
@@ -264,12 +272,12 @@ export function Tabs(props: TabsProps) {
 
   // A horizontal strip keeps to one row (GlimStone, "It keeps to one row"):
   // pinned while every label fits its pinned width, shared by the labels'
-  // one-line widths after that, then glyphs alone where every segment has one.
-  // A strip that picks one value then turns into the dropdown, and one that
-  // toggles several cuts its long labels short. Measured again whenever the
-  // box or a segment resizes, since a font that arrives late changes what a
-  // label needs. The labels hidden for glyphs and the segments behind the
-  // dropdown are put back for each reading, so the strip sees when they fit.
+  // one-line widths after that. Where every segment has a glyph, those go next,
+  // and then the words. Any other strip turns into the dropdown if it picks one
+  // value and cuts its long labels short if it toggles several. Measured again
+  // whenever the box or a segment resizes, since a font that arrives late
+  // changes what a label needs. Hidden glyphs or labels and the segments behind
+  // the dropdown are put back for each reading, so the strip sees when they fit.
   const canSqueeze = display === 'both' && items.length > 0 && items.every((i) => i.icon);
   const [layout, setLayout] = useState<StripLayout | null>(null);
   const labels = items.map((i) => i.label).join('\n');
@@ -285,8 +293,8 @@ export function Tabs(props: TabsProps) {
       if (!el || segs.length === 0 || el.getClientRects().length === 0) return;
       const hidden = Array.from(el.querySelectorAll('[data-tab-label].sr-only'));
       for (const l of hidden) l.classList.remove('sr-only');
-      const listed = el.classList.contains('glim-sel--listed');
-      el.classList.remove('glim-sel--listed');
+      const forms = ['glim-sel--listed', 'glim-sel--words'].filter((form) => el.classList.contains(form));
+      el.classList.remove(...forms);
       // The track is only as wide as its segments; given the whole box for the
       // reading, it shows the room it could take.
       const { width, minWidth, maxWidth } = el.style;
@@ -299,15 +307,17 @@ export function Tabs(props: TabsProps) {
       // A box sized by its content leaves no room, since the labels do not size
       // the track. The row then takes what it asks for and hands it to the box.
       const pinned = pins ? Math.min(Math.max(...oneLine), MAX_PINNED_WIDTH) : 0;
-      const fits = segmentFit(room > 0 ? room : Infinity, pinned || null, oneLine, gapPx, canSqueeze, !many);
+      const words = canSqueeze ? wordWidths(el, segs) : null;
+      const fits = segmentFit(room > 0 ? room : Infinity, pinned || null, oneLine, gapPx, words, !many);
       const gaps = gapPx * (segs.length - 1);
       const glyphs = fits.fit === 'squeezed' ? glyphWidth(el, segs) * segs.length : 0;
       Object.assign(el.style, { width, minWidth, maxWidth });
       for (const l of hidden) l.classList.add('sr-only');
-      if (listed) el.classList.add('glim-sel--listed');
+      el.classList.add(...forms);
       const row = {
         even: pinned * segs.length,
-        content: oneLine.reduce((sum, w) => sum + w, 0),
+        content: totalWidth(oneLine),
+        words: totalWidth(words ?? []),
         squeezed: glyphs + gaps <= room ? glyphs : 0,
         list: 0,
         truncated: 0,
@@ -472,7 +482,7 @@ export function Tabs(props: TabsProps) {
             } ${className}`
           : `flex max-w-full flex-nowrap items-center [contain:inline-size] ${
               isWell ? 'rounded-[var(--radius-pill)] bg-stone-surface3 p-[0.2rem]' : reorderable ? 'relative' : ''
-            } ${listed ? 'glim-sel--listed' : ''} ${className}`
+            } ${listed ? 'glim-sel--listed' : ''} ${fit === 'words' ? 'glim-sel--words' : ''} ${className}`
       }
       style={vertical ? undefined : { gap, ...trackWidth }}
     >

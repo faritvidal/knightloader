@@ -52,8 +52,7 @@ export function CryptoDonateDialog({ onClose }: { onClose: () => void }) {
         paint: { tile: coin.tile.color, ink: coin.tile.ink },
       }}
       title={t('settings.about.cryptoTitle')}
-      hint={t('settings.about.cryptoIntro')}
-      sub={t('settings.about.donateAppealCrypto')}
+      titleInLogo
       height="capped"
       onClose={onClose}
       footer={

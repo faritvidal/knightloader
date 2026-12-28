@@ -23,7 +23,7 @@ afterEach(() => {
   host.remove();
 });
 
-it('leads with the coin whose address it shows', async () => {
+it('leads with the coin whose address it shows, and with no words beside it', async () => {
   await act(async () =>
     root.render(
       <I18nProvider>
@@ -31,6 +31,10 @@ it('leads with the coin whose address it shows', async () => {
       </I18nProvider>,
     ),
   );
+  const head = document.querySelector('.kl-window-lead')!;
+  expect(head.textContent).toBe('Donate with crypto');
+  expect(head.querySelector('.kl-window-head--in-logo')).not.toBeNull();
+
   const colour = () => document.querySelector<HTMLElement>('.kl-window-logo')!.style.getPropertyValue('--tile');
   expect(colour()).toBe(CRYPTO_COINS[0]!.tile.color);
 

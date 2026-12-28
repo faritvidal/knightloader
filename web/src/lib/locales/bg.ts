@@ -1728,8 +1728,6 @@ export const bg: Dict = {
   'settings.about.paypal': 'PayPal',
   'settings.about.cryptoTitle': 'Дарение с крипто',
   'settings.about.donateAppeal': 'Хвърли монета на своя рицар. Това наистина помага и поддържа огъня в ковачницата. Всичко, което правя, е безплатно и без реклами.',
-  'settings.about.donateAppealCrypto': 'Хвърли валута на своя рицар. Това наистина помага и поддържа огъня в ковачницата. Всичко, което правя, е безплатно и без реклами.',
-  'settings.about.cryptoIntro': 'Избери валута и мрежа, после сканирай кода или копирай адреса.',
   'settings.about.cryptoNetworks': 'Мрежи',
   'settings.about.cryptoNoTag': 'Не са нужни таг за получател или мемо.',
   'settings.about.coffeeIntro': 'Плащането минава през Buy Me a Coffee. Не ти трябва акаунт.',

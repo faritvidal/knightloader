@@ -1727,8 +1727,6 @@ export const fi: Dict = {
   'settings.about.paypal': 'PayPal',
   'settings.about.cryptoTitle': 'Lahjoita kryptolla',
   'settings.about.donateAppeal': 'Heitä ritarillesi kolikko. Se auttaa todella ja pitää ahjon tulen palamassa. Kaikki, mitä teen, on ilmaista ja mainoksetonta.',
-  'settings.about.donateAppealCrypto': 'Heitä ritarillesi valuuttaa. Se auttaa todella ja pitää ahjon tulen palamassa. Kaikki, mitä teen, on ilmaista ja mainoksetonta.',
-  'settings.about.cryptoIntro': 'Valitse valuutta ja verkko, skannaa sitten koodi tai kopioi osoite.',
   'settings.about.cryptoNetworks': 'Verkot',
   'settings.about.cryptoNoTag': 'Destination tagia tai memoa ei tarvita.',
   'settings.about.coffeeIntro': 'Maksu kulkee Buy Me a Coffeen kautta. Et tarvitse tiliä.',

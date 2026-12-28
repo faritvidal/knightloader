@@ -1719,8 +1719,6 @@ export const nl: Dict = {
   'settings.about.paypal': 'PayPal',
   'settings.about.cryptoTitle': 'Doneren met crypto',
   'settings.about.donateAppeal': 'Gooi een munt naar je ridder. Het helpt echt en houdt het vuur in de smidse brandend. Alles wat ik maak, is gratis en zonder advertenties.',
-  'settings.about.donateAppealCrypto': 'Gooi een valuta naar je ridder. Het helpt echt en houdt het vuur in de smidse brandend. Alles wat ik maak, is gratis en zonder advertenties.',
-  'settings.about.cryptoIntro': 'Kies een valuta en een netwerk en scan dan de code of kopieer het adres.',
   'settings.about.cryptoNetworks': 'Netwerken',
   'settings.about.cryptoNoTag': 'Een destination tag of memo is niet nodig.',
   'settings.about.coffeeIntro': 'De betaling loopt via Buy Me a Coffee. Je hebt geen account nodig.',

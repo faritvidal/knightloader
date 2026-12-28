@@ -1728,8 +1728,6 @@ export const uk: Dict = {
   'settings.about.paypal': 'PayPal',
   'settings.about.cryptoTitle': 'Підтримати криптовалютою',
   'settings.about.donateAppeal': 'Кинь монету своєму лицарю. Це справді допомагає й підтримує вогонь у кузні. Усе, що я роблю, безкоштовне й без реклами.',
-  'settings.about.donateAppealCrypto': 'Кинь валюту своєму лицарю. Це справді допомагає й підтримує вогонь у кузні. Усе, що я роблю, безкоштовне й без реклами.',
-  'settings.about.cryptoIntro': 'Обери валюту та мережу, потім скануй код або скопіюй адресу.',
   'settings.about.cryptoNetworks': 'Мережі',
   'settings.about.cryptoNoTag': 'Ані тег призначення, ані мемо не потрібні.',
   'settings.about.coffeeIntro': 'Оплата проходить через Buy Me a Coffee. Обліковий запис не потрібен.',

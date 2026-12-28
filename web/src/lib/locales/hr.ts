@@ -1727,8 +1727,6 @@ export const hr: Dict = {
   'settings.about.paypal': 'PayPal',
   'settings.about.cryptoTitle': 'Doniraj kriptom',
   'settings.about.donateAppeal': 'Baci novčić svom vitezu. Stvarno pomaže i održava vatru u kovačnici. Sve što radim besplatno je i bez reklama.',
-  'settings.about.donateAppealCrypto': 'Baci valutu svom vitezu. Stvarno pomaže i održava vatru u kovačnici. Sve što radim besplatno je i bez reklama.',
-  'settings.about.cryptoIntro': 'Odaberi valutu i mrežu, zatim skeniraj kod ili kopiraj adresu.',
   'settings.about.cryptoNetworks': 'Mreže',
   'settings.about.cryptoNoTag': 'Destination tag ni memo nisu potrebni.',
   'settings.about.coffeeIntro': 'Plaćanje ide preko Buy Me a Coffee. Račun ti nije potreban.',

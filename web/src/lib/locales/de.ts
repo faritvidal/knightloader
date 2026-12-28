@@ -1932,8 +1932,6 @@ export const de: Dict = {
   'settings.about.paypal': 'PayPal',
   'settings.about.cryptoTitle': 'Mit Krypto spenden',
   'settings.about.donateAppeal': 'Wirf deinem Ritter eine Münze zu. Das hilft mir wirklich und hält das Feuer in der Schmiede am Brennen. Alles, was ich baue, kostet nichts und zeigt keine Werbung.',
-  'settings.about.donateAppealCrypto': 'Wirf deinem Ritter eine Währung zu. Das hilft mir wirklich und hält das Feuer in der Schmiede am Brennen. Alles, was ich baue, kostet nichts und zeigt keine Werbung.',
-  'settings.about.cryptoIntro': 'Wähle eine Währung und ein Netzwerk, dann scanne den Code oder kopiere die Adresse.',
   'settings.about.cryptoNetworks': 'Netzwerke',
   'settings.about.cryptoNoTag': 'Kein Destination Tag und kein Memo nötig.',
   'settings.about.coffeeIntro': 'Die Zahlung läuft direkt bei Buy Me a Coffee. Ein Konto brauchst du nicht.',

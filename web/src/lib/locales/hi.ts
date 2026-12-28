@@ -1728,8 +1728,6 @@ export const hi: Dict = {
   'settings.about.paypal': 'PayPal',
   'settings.about.cryptoTitle': 'क्रिप्टो से दान करें',
   'settings.about.donateAppeal': 'अपने नाइट की ओर एक सिक्का उछालिए। इससे सच में मदद मिलती है और भट्ठी की आग जलती रहती है। मेरा बनाया सब कुछ मुफ़्त है और इसमें कोई विज्ञापन नहीं है।',
-  'settings.about.donateAppealCrypto': 'अपने नाइट की ओर एक मुद्रा उछालिए। इससे सच में मदद मिलती है और भट्ठी की आग जलती रहती है। मेरा बनाया सब कुछ मुफ़्त है और इसमें कोई विज्ञापन नहीं है।',
-  'settings.about.cryptoIntro': 'एक मुद्रा और नेटवर्क चुनें, फिर कोड स्कैन करें या पता कॉपी करें।',
   'settings.about.cryptoNetworks': 'नेटवर्क',
   'settings.about.cryptoNoTag': 'destination tag या memo की ज़रूरत नहीं है।',
   'settings.about.coffeeIntro': 'भुगतान Buy Me a Coffee के ज़रिए होता है। आपको खाते की ज़रूरत नहीं है।',

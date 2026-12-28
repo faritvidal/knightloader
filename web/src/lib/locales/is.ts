@@ -1727,8 +1727,6 @@ export const is: Dict = {
   'settings.about.paypal': 'PayPal',
   'settings.about.cryptoTitle': 'Styrkja með rafmynt',
   'settings.about.donateAppeal': 'Kastaðu mynt til riddarans þíns. Það hjálpar virkilega og heldur eldinum í smiðjunni logandi. Allt sem ég bý til er ókeypis og án auglýsinga.',
-  'settings.about.donateAppealCrypto': 'Kastaðu gjaldmiðli til riddarans þíns. Það hjálpar virkilega og heldur eldinum í smiðjunni logandi. Allt sem ég bý til er ókeypis og án auglýsinga.',
-  'settings.about.cryptoIntro': 'Veldu gjaldmiðil og netkerfi, skannaðu svo kóðann eða afritaðu vistfangið.',
   'settings.about.cryptoNetworks': 'Netkerfi',
   'settings.about.cryptoNoTag': 'Hvorki destination tag né memo er nauðsynlegt.',
   'settings.about.coffeeIntro': 'Greiðslan fer í gegnum Buy Me a Coffee. Þú þarft ekki aðgang.',

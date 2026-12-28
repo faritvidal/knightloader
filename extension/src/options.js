@@ -2055,8 +2055,6 @@ function qrSvg(value, size) {
  *  tiles and the chips apart. */
 function renderCrypto() {
   cryptoTitleEl.textContent = t('options.cryptoTitle');
-  glimSetInfo('cryptoHeading', t('options.cryptoIntro'));
-  document.getElementById('cryptoAppeal').textContent = t('options.donateAppealCrypto');
   cryptoQrEl.replaceChildren(qrSvg(cryptoNetwork.address, 216));
   cryptoAddressEl.textContent = cryptoNetwork.address;
 
@@ -2148,8 +2146,6 @@ function closeCrypto() {
 
 /**
  * Escape closes the window, and Tab stays inside it, as aria-modal promises.
- * The stops include the (i) on the heading, which holds the window's
- * introduction and would otherwise open only under a mouse.
  */
 function onCryptoKey(event) {
   if (event.key === 'Escape') {
@@ -2158,7 +2154,7 @@ function onCryptoKey(event) {
     return;
   }
   if (event.key !== 'Tab') return;
-  const stops = [...cryptoEl.querySelectorAll('button, [tabindex="0"]')];
+  const stops = [...cryptoEl.querySelectorAll('button')];
   const at = stops.indexOf(document.activeElement);
   event.preventDefault();
   const next = event.shiftKey ? (at <= 0 ? stops.length - 1 : at - 1) : at === stops.length - 1 ? 0 : at + 1;

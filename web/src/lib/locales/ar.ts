@@ -1729,8 +1729,6 @@ export const ar: Dict = {
   'settings.about.paypal': 'PayPal',
   'settings.about.cryptoTitle': 'التبرّع بالعملات المشفّرة',
   'settings.about.donateAppeal': 'ألقِ عملة لفارسك. هذا يساعد حقًا ويبقي النار في الحدادة مشتعلة. كل ما أصنعه مجاني ولا يعرض إعلانات.',
-  'settings.about.donateAppealCrypto': 'ألقِ عملة رقمية لفارسك. هذا يساعد حقًا ويبقي النار في الحدادة مشتعلة. كل ما أصنعه مجاني ولا يعرض إعلانات.',
-  'settings.about.cryptoIntro': 'اختر العملة الرقمية والشبكة، ثم امسح الرمز أو انسخ العنوان.',
   'settings.about.cryptoNetworks': 'الشبكات',
   'settings.about.cryptoNoTag': 'لا حاجة إلى Destination Tag ولا إلى Memo.',
   'settings.about.coffeeIntro': 'تتم عملية الدفع عبر Buy Me a Coffee. لا تحتاج إلى حساب.',

@@ -1727,8 +1727,6 @@ export const ja: Dict = {
   'settings.about.paypal': 'PayPal',
   'settings.about.cryptoTitle': '暗号資産で寄付',
   'settings.about.donateAppeal': '騎士にコインを投げてください。本当に助かりますし、鍛冶場の火を絶やさずにいられます。私が作るものはすべて無料で、広告もありません。',
-  'settings.about.donateAppealCrypto': '騎士に通貨を投げてください。本当に助かりますし、鍛冶場の火を絶やさずにいられます。私が作るものはすべて無料で、広告もありません。',
-  'settings.about.cryptoIntro': '通貨とネットワークを選び、コードを読み取るかアドレスをコピーしてください。',
   'settings.about.cryptoNetworks': 'ネットワーク',
   'settings.about.cryptoNoTag': 'destination tag も memo も不要です。',
   'settings.about.coffeeIntro': '支払いは Buy Me a Coffee で行われます。アカウントは不要です。',

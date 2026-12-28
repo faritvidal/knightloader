@@ -1727,8 +1727,6 @@ export const tr: Dict = {
   'settings.about.paypal': 'PayPal',
   'settings.about.cryptoTitle': 'Kripto ile bağış',
   'settings.about.donateAppeal': 'Şövalyene bir sikke at. Gerçekten işe yarıyor ve demirhanedeki ateşi yanık tutuyor. Yaptığım her şey ücretsiz ve reklamsız.',
-  'settings.about.donateAppealCrypto': 'Şövalyene biraz kripto para at. Gerçekten işe yarıyor ve demirhanedeki ateşi yanık tutuyor. Yaptığım her şey ücretsiz ve reklamsız.',
-  'settings.about.cryptoIntro': 'Bir kripto para ve ağ seç, sonra kodu tara veya adresi kopyala.',
   'settings.about.cryptoNetworks': 'Ağlar',
   'settings.about.cryptoNoTag': 'Destination tag da memo da gerekmiyor.',
   'settings.about.coffeeIntro': 'Ödeme Buy Me a Coffee üzerinden yapılır. Hesaba ihtiyacın yok.',

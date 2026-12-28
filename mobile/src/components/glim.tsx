@@ -179,10 +179,10 @@ const SEGMENT_GAP = 5;
  *  It keeps to one row at every width and font scale (GlimStone, "It keeps to
  *  one row", wellForm.ts): the segments are as wide as the longest name.
  *  Where they do not fit at that width, each takes its own name's, and where
- *  they do not fit that way either
- *  a well with a glyph on every segment shows the glyphs alone, each name kept
- *  for the screen reader. Any other well turns into a dropdown that shows the
- *  chosen name and lists every name whole.
+ *  they do not fit that way either a well with a glyph on every segment drops
+ *  the glyphs, and then shows them alone with each name kept for the screen
+ *  reader. Any other well turns into a dropdown that shows the chosen name and
+ *  lists every name whole.
  *
  *  `hue` is this selector's place among the selectors of its page, for one
  *  that sets a value: under the rainbow its chosen segment wears that colour,
@@ -280,7 +280,7 @@ export function WellSelector<T extends string>({
                     darker than the accent, and reusing accentContrast puts white
                     text on a pale mint segment. */}
                 <View style={styles.segmentName}>
-                  {o.glyph && <o.glyph color={ink} size={SEGMENT_GLYPH} />}
+                  {o.glyph && form !== 'words' && <o.glyph color={ink} size={SEGMENT_GLYPH} />}
                   {form !== 'squeezed' && (
                     <Text numberOfLines={1} style={[styles.segmentText, { color: ink }]}>
                       {o.label}

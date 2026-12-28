@@ -1728,8 +1728,6 @@ export const hu: Dict = {
   'settings.about.paypal': 'PayPal',
   'settings.about.cryptoTitle': 'Támogatás kriptóval',
   'settings.about.donateAppeal': 'Dobj egy érmét a lovagodnak. Tényleg sokat segít, és ég tőle a tűz a kohóban. Minden, amit készítek, ingyenes és reklámmentes.',
-  'settings.about.donateAppealCrypto': 'Dobj egy kriptovalutát a lovagodnak. Tényleg sokat segít, és ég tőle a tűz a kohóban. Minden, amit készítek, ingyenes és reklámmentes.',
-  'settings.about.cryptoIntro': 'Válassz pénznemet és hálózatot, majd olvasd be a kódot vagy másold ki a címet.',
   'settings.about.cryptoNetworks': 'Hálózatok',
   'settings.about.cryptoNoTag': 'Nem kell sem destination tag, sem memo.',
   'settings.about.coffeeIntro': 'A fizetés a Buy Me a Coffee-n keresztül történik. Nincs szükséged fiókra.',

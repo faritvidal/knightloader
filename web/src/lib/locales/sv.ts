@@ -1727,8 +1727,6 @@ export const sv: Dict = {
   'settings.about.paypal': 'PayPal',
   'settings.about.cryptoTitle': 'Donera med krypto',
   'settings.about.donateAppeal': 'Kasta ett mynt till din riddare. Det hjälper verkligen och håller elden i smedjan vid liv. Allt jag bygger är gratis och utan reklam.',
-  'settings.about.donateAppealCrypto': 'Kasta en valuta till din riddare. Det hjälper verkligen och håller elden i smedjan vid liv. Allt jag bygger är gratis och utan reklam.',
-  'settings.about.cryptoIntro': 'Välj en valuta och ett nätverk och skanna sedan koden eller kopiera adressen.',
   'settings.about.cryptoNetworks': 'Nätverk',
   'settings.about.cryptoNoTag': 'Varken destination tag eller memo behövs.',
   'settings.about.coffeeIntro': 'Betalningen går via Buy Me a Coffee. Du behöver inget konto.',

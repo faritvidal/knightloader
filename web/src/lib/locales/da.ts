@@ -1727,8 +1727,6 @@ export const da: Dict = {
   'settings.about.paypal': 'PayPal',
   'settings.about.cryptoTitle': 'Doner med krypto',
   'settings.about.donateAppeal': 'Kast en mønt til din ridder. Det hjælper virkelig og holder ilden i smedjen brændende. Alt, hvad jeg laver, er gratis og uden reklamer.',
-  'settings.about.donateAppealCrypto': 'Kast en valuta til din ridder. Det hjælper virkelig og holder ilden i smedjen brændende. Alt, hvad jeg laver, er gratis og uden reklamer.',
-  'settings.about.cryptoIntro': 'Vælg en valuta og et netværk, og scan så koden eller kopiér adressen.',
   'settings.about.cryptoNetworks': 'Netværk',
   'settings.about.cryptoNoTag': 'Hverken destination tag eller memo er nødvendigt.',
   'settings.about.coffeeIntro': 'Betalingen foregår hos Buy Me a Coffee. Du behøver ingen konto.',

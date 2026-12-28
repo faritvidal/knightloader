@@ -1726,8 +1726,6 @@ export const zh: Dict = {
   'settings.about.paypal': 'PayPal',
   'settings.about.cryptoTitle': '用加密货币捐赠',
   'settings.about.donateAppeal': '给你的骑士抛一枚硬币吧。这真的很有帮助，能让锻炉里的火一直烧着。我做的东西全部免费，也没有广告。',
-  'settings.about.donateAppealCrypto': '给你的骑士抛一种货币吧。这真的很有帮助，能让锻炉里的火一直烧着。我做的东西全部免费，也没有广告。',
-  'settings.about.cryptoIntro': '先选择币种和网络，然后扫码或复制地址。',
   'settings.about.cryptoNetworks': '网络',
   'settings.about.cryptoNoTag': '无需 destination tag，也无需 memo。',
   'settings.about.coffeeIntro': '付款通过 Buy Me a Coffee 完成，无需账户。',
