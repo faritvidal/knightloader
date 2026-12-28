@@ -344,23 +344,39 @@ func (e *Engine) pushPrefs() {
 	e.mu.Unlock()
 	go func() {
 		defer e.wg.Done()
-		ctx, cancel := context.WithTimeout(e.ctx, prefsWait)
-		defer cancel()
-		e.mu.Lock()
-		p, current := e.prefs, gen == e.prefGen
-		e.mu.Unlock()
-		if !current {
-			return
-		}
-		// A client that is off gets the settings when it starts.
-		if err := bt.Configure(ctx, p); err != nil && e.ctx.Err() == nil && !errors.Is(err, torrents.ErrOff) {
-			log.Printf("the torrent settings did not reach the torrent client, which gets them when it starts: %v", err)
+		for told := false; ; {
+			e.mu.Lock()
+			p, current := e.prefs, gen == e.prefGen
+			e.mu.Unlock()
+			if !current {
+				return
+			}
+			ctx, cancel := context.WithTimeout(e.ctx, prefsWait)
+			err := bt.Configure(ctx, p)
+			cancel()
+			// A client that is off gets the settings when it starts.
+			if err == nil || errors.Is(err, torrents.ErrOff) || e.ctx.Err() != nil {
+				return
+			}
+			if !told {
+				log.Printf("the torrent settings did not reach the torrent client and are sent again every %s: %v", prefsRetry, err)
+				told = true
+			}
+			select {
+			case <-e.ctx.Done():
+				return
+			case <-time.After(prefsRetry):
+			}
 		}
 	}()
 }
 
-// prefsWait bounds how long a push of the settings waits for the client.
-const prefsWait = time.Minute
+// prefsWait bounds how long a push of the settings waits for the client, and
+// prefsRetry is the pause after one that failed.
+const (
+	prefsWait  = time.Minute
+	prefsRetry = time.Minute
+)
 
 // Close stops every goroutine this engine started and then shuts the download
 // library down, in that order, so nothing of ours is calling into it while it

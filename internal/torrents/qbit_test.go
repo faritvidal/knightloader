@@ -3,8 +3,10 @@ package torrents
 import (
 	"context"
 	"errors"
+	"net/http"
 	"net/http/httptest"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/junkerderprovinz/knightloader/internal/bencode"
@@ -14,8 +16,20 @@ import (
 
 func serve(t *testing.T) (*qbittest.Server, Client) {
 	t.Helper()
+	return serveRefusing(t, func(string) bool { return false })
+}
+
+// serveRefusing is serve with an error for each path refuse picks.
+func serveRefusing(t *testing.T, refuse func(path string) bool) (*qbittest.Server, Client) {
+	t.Helper()
 	q := qbittest.New("knightloader", "secret")
-	srv := httptest.NewServer(q)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if refuse(r.URL.Path) {
+			http.Error(w, "busy", http.StatusInternalServerError)
+			return
+		}
+		q.ServeHTTP(w, r)
+	}))
 	t.Cleanup(srv.Close)
 	c, err := qbittorrent.New(srv.URL, "knightloader", "secret")
 	if err != nil {
@@ -257,6 +271,50 @@ func TestWithoutALoopbackInterfaceTheProxyAloneCarriesTheTorrents(t *testing.T) 
 	}
 	if got := q.Preferences()["current_network_interface"]; got != "" {
 		t.Errorf("current_network_interface = %v", got)
+	}
+}
+
+func TestTorrentsWaitWhileTheLoopbackInterfaceCannotBeLookedUp(t *testing.T) {
+	busy := true
+	q, c := serveRefusing(t, func(path string) bool { return busy && strings.HasSuffix(path, "/networkInterfaceList") })
+	q.Interfaces = interfaces
+	ctx := context.Background()
+	if err := c.Configure(ctx, Prefs{Proxy: socks}); err == nil {
+		t.Error("the settings count as taken, so they are not sent again")
+	}
+	if got := q.Preferences()["current_network_interface"]; got != NoInterface {
+		t.Errorf("current_network_interface = %v, want %q", got, NoInterface)
+	}
+	busy = false
+	if err := c.Configure(ctx, Prefs{Proxy: socks}); err != nil {
+		t.Fatal(err)
+	}
+	if got := q.Preferences()["current_network_interface"]; got != "loopback_0" {
+		t.Errorf("current_network_interface = %v after the lookup worked", got)
+	}
+}
+
+func TestARestartThatFailedIsMadeUpFor(t *testing.T) {
+	busy := true
+	q, c := serveRefusing(t, func(path string) bool { return busy && strings.HasSuffix(path, "/torrents/info") })
+	q.Interfaces = interfaces
+	q.Put(qbittest.Torrent{Hash: "aa", Tags: Tag, State: "downloading"})
+	ctx := context.Background()
+	if err := c.Configure(ctx, Prefs{Proxy: socks}); err == nil {
+		t.Fatal("a restart that failed was reported as done")
+	}
+	if got := q.Preferences()["current_network_interface"]; got != NoInterface {
+		t.Errorf("current_network_interface = %v until the restart, want %q", got, NoInterface)
+	}
+	busy = false
+	if err := c.Configure(ctx, Prefs{Proxy: socks}); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := q.Switches(), []string{"pause aa", "resume aa"}; !slices.Equal(got, want) {
+		t.Errorf("switches %v, want %v", got, want)
+	}
+	if got := q.Preferences()["current_network_interface"]; got != "loopback_0" {
+		t.Errorf("current_network_interface = %v after the restart", got)
 	}
 }
 
