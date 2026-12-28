@@ -159,6 +159,9 @@ func (a *App) rewireBackends() {
 		}
 	}
 	newDebrid := map[string]backend{}
+	// ready are the resolvers whose backends are swapped in at the end. A
+	// download may start at any moment, so none is registered before then.
+	var ready []resolver.Resolver
 	// Every slot wired in this pass, for the sweep at the end.
 	wired := map[string]bool{}
 	// claimed is every file hoster a wired account fetches, which the direct
@@ -189,7 +192,7 @@ func (a *App) rewireBackends() {
 		newDebrid[slot] = be
 		wired[slot] = true
 		// Svc lets the resolver also check whether a link is still available.
-		a.Registry.Register(debrid.Resolver{ServiceID: serviceID, Account: d.account, Prio: d.prio, Hosts: hosts, Svc: d.svc, Torrents: torrents})
+		ready = append(ready, debrid.Resolver{ServiceID: serviceID, Account: d.account, Prio: d.prio, Hosts: hosts, Svc: d.svc, Torrents: torrents})
 		for h := range hosts {
 			if hosterSet == nil {
 				hosterSet = map[string]bool{}
@@ -254,7 +257,7 @@ func (a *App) rewireBackends() {
 	var newYtdlp backend
 	if ytdlpRunning {
 		newYtdlp = yb
-		a.Registry.Register(ytdlp.Resolver{ExcludeHosts: ytdlpExclude, Leave: a.claims.hosters.Hoster})
+		ready = append(ready, ytdlp.Resolver{ExcludeHosts: ytdlpExclude, Leave: a.claims.hosters.Hoster})
 		// The source explains why this binary was chosen over the others.
 		log.Printf("yt-dlp backend enabled: %s (%s)", ytbin, ytsource)
 		if ytdetail != "" {
@@ -286,7 +289,7 @@ func (a *App) rewireBackends() {
 			if acct.account == "" {
 				newTorbox = be
 			}
-			a.Registry.Register(torbox.Resolver{Account: acct.account, Hosts: torboxHosts, Torrents: true})
+			ready = append(ready, torbox.Resolver{Account: acct.account, Hosts: torboxHosts, Torrents: true})
 			log.Printf("TorBox%s debrid backend enabled (%d supported hosts)", accountSuffix(acct.account), len(torboxHosts))
 		}
 	}
@@ -317,6 +320,9 @@ func (a *App) rewireBackends() {
 	a.bmu.Lock()
 	a.debrid, a.ytdlp, a.torbox = newDebrid, newYtdlp, newTorbox
 	a.bmu.Unlock()
+	for _, res := range ready {
+		a.Registry.Register(res)
+	}
 	a.rewireUsenet()
 
 	// Starts the account-health ticker on the first call (New always calls

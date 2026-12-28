@@ -182,6 +182,48 @@ func TestAHeldLinkGoesToADebridAccountSavedForItsHoster(t *testing.T) {
 	}
 }
 
+func TestALinkThatStartsWhileAccountsAreWiredReachesTheNewAccountsBackend(t *testing.T) {
+	a, _, _ := premiumApp(t, premiumOnly)
+	queueOnPremiumHost(a, "f1", "", "")
+
+	rec := unlockRecorder{got: make(chan string, 4)}
+	origServices, origHosts := debridServices, debridRoutingHosts
+	t.Cleanup(func() { debridServices, debridRoutingHosts = origServices, origHosts })
+	debridServices = slices.Clone(origServices)
+	for i := range debridServices {
+		switch debridServices[i].id {
+		case "alldebrid":
+			debridServices[i].build = func(accounts.Credential) debrid.Service { return rec }
+		case "premiumize":
+			debridServices[i].build = func(accounts.Credential) debrid.Service { return otherService{} }
+		}
+	}
+	debridRoutingHosts = func(a *App, svc debrid.Service) map[string]bool {
+		if svc.ID() == "premiumize" {
+			dispatchOnce(a)
+			return nil
+		}
+		return map[string]bool{premiumHost: true}
+	}
+	for _, svc := range []string{"alldebrid", "premiumize"} {
+		if err := a.Accounts.SetCredential(svc, "", accounts.Credential{APIKey: "key"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	a.rewireBackends()
+
+	select {
+	case <-rec.got:
+	case <-time.After(2 * time.Second):
+		t.Fatal("the link went elsewhere than to the new account")
+	}
+}
+
+// otherService is a second debrid service, wired after unlockRecorder.
+type otherService struct{ unlockRecorder }
+
+func (otherService) ID() string { return "premiumize" }
+
 // A link a debrid service declined falls to the free client, where premium
 // only holds it. A debrid service added for the host afterwards has never had
 // the link, so the cut above the free client does not keep it out, while the
