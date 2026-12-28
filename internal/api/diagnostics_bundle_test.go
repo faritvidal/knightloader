@@ -542,3 +542,15 @@ func TestAHomeFolderIsMaskedInAPath(t *testing.T) {
 		}
 	}
 }
+
+func TestAReportNobodyWaitsForIsNotMade(t *testing.T) {
+	t.Parallel()
+	a := testApp(t)
+	cpuProfile <- struct{}{}
+	defer func() { <-cpuProfile }()
+	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+	defer cancel()
+	if files, err := buildBundle(ctx, a); err == nil {
+		t.Errorf("a report of %d files was made for a request that had gone", len(files))
+	}
+}

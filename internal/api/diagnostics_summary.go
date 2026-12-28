@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"fmt"
 	"runtime"
 	"strconv"
@@ -37,15 +38,19 @@ type diagFacts struct {
 	mask    pathMask
 }
 
-func gatherFacts(a *app.App, window time.Duration) diagFacts {
-	f := diagFacts{cpu: measureCPU(window), mask: newPathMask(a.DataDir)}
+func gatherFacts(ctx context.Context, a *app.App, window time.Duration) (diagFacts, error) {
+	cpu, err := measureCPU(ctx, window)
+	if err != nil {
+		return diagFacts{}, err
+	}
+	f := diagFacts{cpu: cpu, mask: newPathMask(a.DataDir)}
 	f.system = systemDiagnostics(f.cpu, f.mask)
 	f.process = processDiagnostics(f.cpu)
 	f.startup = a.StartupReport()
 	f.tools = toolsDiagnostics(a, f.startup, f.mask)
 	f.health = a.HealthReport()
 	f.state = stateDiagnostics(a, f.health, f.mask)
-	return f
+	return f, nil
 }
 
 // summaryText is summary.md: what a person pastes into the issue, short

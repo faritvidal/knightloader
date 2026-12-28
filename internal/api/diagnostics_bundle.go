@@ -3,6 +3,7 @@ package api
 import (
 	"archive/zip"
 	"bytes"
+	"context"
 	"encoding/json"
 	"log"
 	"net/http"
@@ -71,8 +72,9 @@ var diagAbout = map[string]string{
 	"log.txt":        "The recent log of this process, scrubbed.",
 }
 
-// buildBundle gathers every member in the order the manifest lists them.
-func buildBundle(a *app.App) []diagFile {
+// buildBundle gathers every member in the order the manifest lists them. Its
+// error is ctx's.
+func buildBundle(ctx context.Context, a *app.App) ([]diagFile, error) {
 	var files []diagFile
 	add := func(name string, v any) {
 		b, err := json.MarshalIndent(v, "", "  ")
@@ -88,7 +90,10 @@ func buildBundle(a *app.App) []diagFile {
 
 	// The profile goes first, so it watches the process at rest rather than
 	// the bundle being put together.
-	facts := gatherFacts(a, diagCPUWindow)
+	facts, err := gatherFacts(ctx, a, diagCPUWindow)
+	if err != nil {
+		return nil, err
+	}
 	add("system.json", facts.system)
 	add("process.json", facts.process)
 	files = append(files, diagFile{Name: "cpu.pprof", Data: facts.cpu.Profile})
@@ -114,7 +119,7 @@ func buildBundle(a *app.App) []diagFile {
 	body := files
 	files = []diagFile{{Name: "summary.md", Data: []byte(facts.summaryText())}}
 	add("manifest.json", diagManifestOf(a, append([]diagFile{{Name: "summary.md"}, {Name: "manifest.json"}}, body...)))
-	return append(files, body...)
+	return append(files, body...), nil
 }
 
 // diagManifestOf is manifest.json for a bundle of members.
@@ -178,10 +183,14 @@ func mcpDiagnostics(a *app.App) *diagMCP {
 // serveDiagnosticsBundle answers with the bundle as a zip, summary.md first.
 func serveDiagnosticsBundle(a *app.App) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
+		files, err := buildBundle(r.Context(), a)
+		if err != nil {
+			return
+		}
 		var buf bytes.Buffer
 		zw := zip.NewWriter(&buf)
 		now := time.Now()
-		for _, f := range buildBundle(a) {
+		for _, f := range files {
 			fw, err := zw.CreateHeader(&zip.FileHeader{Name: f.Name, Method: zip.Deflate, Modified: now})
 			if err == nil {
 				_, err = fw.Write(f.Data)
