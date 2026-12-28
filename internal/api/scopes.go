@@ -48,9 +48,11 @@ var routeScopes = map[string]apitoken.Scope{
 	"GET /api/accounts/catalogue": apitoken.ScopeAdmin,
 	"GET /api/accounts/paused":    apitoken.ScopeRead,
 	"POST /api/accounts/enabled":  apitoken.ScopeAdmin,
-	"POST /api/accounts/label":    apitoken.ScopeAdmin,
-	"POST /api/accounts/test":     apitoken.ScopeAdmin,
-	"POST /api/accounts/verify":   apitoken.ScopeAdmin,
+	// The next connection to that server accepts whichever key it shows.
+	"POST /api/accounts/forget-key": apitoken.ScopeAdmin,
+	"POST /api/accounts/label":      apitoken.ScopeAdmin,
+	"POST /api/accounts/test":       apitoken.ScopeAdmin,
+	"POST /api/accounts/verify":     apitoken.ScopeAdmin,
 
 	"POST /api/activity/{kind}/abort": apitoken.ScopeControl,
 
@@ -585,8 +587,6 @@ func narrowToken(r *http.Request) bool {
 	return ok && !tok.Has(apitoken.ScopeAdmin)
 }
 
-// seesCredentials reports whether r may be answered with the credentials a
-// task or a peer carries. A token that may not administer and a member of the
 // publicOnly is the reach of links that may not lead into the home network.
 var publicOnly = httpx.ScopePublic
 
@@ -612,6 +612,8 @@ func reachOf(r *http.Request) *httpx.Scope {
 	return nil
 }
 
+// seesCredentials reports whether r may be answered with the credentials a
+// task or a peer carries. A token that may not administer and a member of the
 // group get them redacted.
 func seesCredentials(r *http.Request) bool {
 	return !narrowToken(r) && !fromGroup(r)

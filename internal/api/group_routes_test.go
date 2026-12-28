@@ -67,6 +67,7 @@ var groupRefused = []string{
 	"POST /api/accounts",
 	"GET /api/accounts/catalogue",
 	"POST /api/accounts/enabled",
+	"POST /api/accounts/forget-key",
 	"POST /api/accounts/label",
 	"POST /api/accounts/test",
 	"POST /api/accounts/verify",

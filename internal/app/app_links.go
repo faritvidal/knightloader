@@ -748,15 +748,7 @@ func (a *App) confined(ctx context.Context, id, rawurl string) context.Context {
 // user's own.
 func (a *App) signsInAt(u string) bool {
 	r, ok := a.Registry.For(u).(remotefs.Resolver)
-	if !ok || r.Accounts == nil {
-		return false
-	}
-	link, err := url.Parse(u)
-	if err != nil {
-		return false
-	}
-	_, ok = r.Accounts.Login(link.Hostname())
-	return ok
+	return ok && r.SignsIn(u)
 }
 
 // crawl asks the page crawler what a link points at. It returns nothing when

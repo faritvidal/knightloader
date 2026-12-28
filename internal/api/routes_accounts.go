@@ -6,6 +6,7 @@ package api
 // from.
 
 import (
+	"errors"
 	"net/http"
 
 	"github.com/junkerderprovinz/knightloader/internal/accounts"
@@ -25,6 +26,13 @@ type credentialBody struct {
 
 func (b credentialBody) credential() accounts.Credential {
 	return accounts.Credential{APIKey: b.APIKey, Username: b.Username, Password: b.Password}
+}
+
+func accountStatus(err error) int {
+	if errors.Is(err, app.ErrBadAccount) {
+		return http.StatusBadRequest
+	}
+	return http.StatusInternalServerError
 }
 
 func registerAccounts(reg *Registry, a *app.App) {
@@ -98,7 +106,22 @@ func registerAccounts(reg *Registry, a *app.App) {
 				return
 			}
 			if err := a.SetAccountCredential(body.Service, body.Account, body.credential()); err != nil {
-				http.Error(w, err.Error(), http.StatusInternalServerError)
+				http.Error(w, err.Error(), accountStatus(err))
+				return
+			}
+			w.WriteHeader(http.StatusNoContent)
+		})
+
+	reg.Add(http.MethodPost, "/api/accounts/forget-key", "forget the SSH key remembered for the own server of one account, so the next download accepts the one it shows then",
+		func(w http.ResponseWriter, r *http.Request) {
+			var body struct {
+				Account string `json:"account"`
+			}
+			if !decodeJSON(w, r, &body) {
+				return
+			}
+			if err := a.ForgetServerKey(body.Account); err != nil {
+				http.Error(w, err.Error(), accountStatus(err))
 				return
 			}
 			w.WriteHeader(http.StatusNoContent)

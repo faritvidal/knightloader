@@ -2015,6 +2015,9 @@ func (a *App) onUpdate(id string, u core.Update) {
 	}
 	if u.Status == core.StatusDone {
 		a.offerCrossSeed(&c.Task)
+		if c.Resolver == remotefs.ResolverID {
+			a.spawn(func() { a.tieServerLogin(c.URL) })
+		}
 	}
 	if checkUsenet != "" {
 		a.spawn(func() { a.checkUsenetJob(checkUsenet) })

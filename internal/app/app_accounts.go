@@ -210,10 +210,7 @@ func (a *App) rewireBackends() {
 	// credentials only decide which https:// hosts it claims and which login
 	// each server gets. The logins are a plain map because Match runs with
 	// the app's lock held and must not read the encrypted store.
-	remoteDialer := remotefs.Dialer{KnownHostsFile: a.knownHostsPath(), Net: a.dialHoster}
-	remoteLogins := a.remotefsLogins()
-	a.Registry.Register(remotefs.Resolver{Accounts: remoteLogins, Dialer: remoteDialer})
-	a.remotefsBackend(eng).SetLogins(remoteLogins, remoteDialer)
+	a.wireOwnServers(eng)
 
 	// MEGA's public links, which need no account.
 	a.Registry.Register(mega.Resolver{Client: a.megaBackend().Client()})
@@ -865,36 +862,6 @@ func (a *App) downloadPassword(taskID string) string {
 	return ""
 }
 
-// remotefsLogins returns the host-to-login snapshot for the remote-server
-// resolver and backend. Accounts of the "remotefs" service are keyed by host
-// name, lower-cased here since host names are case-insensitive. Disabled
-// accounts are skipped, which also stops their https:// links being claimed.
-func (a *App) remotefsLogins() remotefs.Logins {
-	out := remotefs.Logins{}
-	svc := "remotefs"
-	for _, host := range a.Accounts.AccountIDs(svc) {
-		if !a.accountEnabled(svc, host) {
-			continue
-		}
-		cred, err := a.Accounts.GetCredential(svc, host)
-		if err != nil || cred.IsZero() {
-			continue
-		}
-		out[strings.ToLower(strings.TrimSpace(host))] = remotefs.Login{
-			Username: cred.Username,
-			Password: cred.Password,
-		}
-	}
-	return out
-}
-
-// knownHostsPath is where accepted SSH host keys are kept, beside
-// accounts.json. It is not ~/.ssh/known_hosts: the container user has no
-// useful home, and the app should not edit a person's ssh configuration.
-func (a *App) knownHostsPath() string {
-	return filepath.Join(filepath.Dir(a.dlDir), "known_hosts")
-}
-
 // Routing host lists are cached in host_cache.json beside accounts.json.
 
 // hostCacheEntry is one service's last good routing host set, as stored.
@@ -1411,6 +1378,9 @@ type AccountState struct {
 
 	// Paused is every bench running on the account (see accountPauses).
 	Paused []AccountPause `json:"paused,omitempty"`
+
+	// Server is what a login to an own server is for, absent on the others.
+	Server *OwnServer `json:"server,omitempty"`
 }
 
 // AccountStates lists every configured account, stored or from the
@@ -1456,6 +1426,9 @@ func (a *App) accountRow(svc accounts.Service, account string) (AccountState, bo
 	a.fillHealth(&st)
 	st.HostsFetchedAt = a.hostsFetchedAtField(svc.ID)
 	st.Paused = a.accountPauses(svc.ID, account)
+	if svc.Group == accounts.GroupRemoteServer {
+		st.Server = a.ownServer(account)
+	}
 	return st, true
 }
 
@@ -1473,8 +1446,14 @@ func (a *App) hostsFetchedAtField(serviceID string) string {
 // secret and rewires the backends at once. Clearing also drops the account's
 // metadata.
 func (a *App) SetAccountCredential(service, account string, cred accounts.Credential) error {
+	account, err := accountID(service, account)
+	if err != nil {
+		return err
+	}
 	// An entry that does not open has no session to forget.
 	before, _ := a.Accounts.GetCredential(service, account)
+	// A new password leaves the login on the service it is tied to.
+	cred.Protocol, cred.Port = before.Protocol, before.Port
 	if err := a.Accounts.SetCredential(service, account, cred); err != nil {
 		return err
 	}

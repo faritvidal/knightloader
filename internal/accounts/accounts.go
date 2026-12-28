@@ -36,11 +36,15 @@ type Credential struct {
 	APIKey   string `json:"apiKey,omitempty"`
 	Username string `json:"username,omitempty"`
 	Password string `json:"password,omitempty"`
+	// Protocol and Port are the service of an own server the login is tied
+	// to, for an account that names the host alone.
+	Protocol string `json:"protocol,omitempty"`
+	Port     int    `json:"port,omitempty"`
 }
 
 // IsZero reports whether c carries no secret at all, which SetCredential
 // treats as a delete.
-func (c Credential) IsZero() bool { return c == Credential{} }
+func (c Credential) IsZero() bool { return c.APIKey == "" && c.Username == "" && c.Password == "" }
 
 // Redacted is the placeholder shown in place of a stored secret. It is
 // visible text rather than an empty string because empty has to keep meaning
@@ -237,6 +241,19 @@ func (s *Store) SetCredential(service, account string, cred Credential) error {
 		return s.deleteLocked(key)
 	}
 	return s.sealCredentialLocked(key, cred)
+}
+
+// ChangeCredential seals what change makes of one stored credential. An account
+// that is not there stays that way.
+func (s *Store) ChangeCredential(service, account string, change func(Credential) Credential) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	key := accountKey(service, account)
+	plaintext, err := s.openLocked(key)
+	if err != nil || plaintext == "" {
+		return err
+	}
+	return s.sealCredentialLocked(key, change(decodeCredential(plaintext)))
 }
 
 // GetCredential returns the credential stored for one account of a service,
