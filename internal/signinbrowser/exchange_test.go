@@ -143,3 +143,15 @@ func TestAFailedExchangeSaysWhy(t *testing.T) {
 		t.Errorf("another site's window: err = %v, want ErrNotOpen", err)
 	}
 }
+
+func TestAPagesOwnRequestIsNoExchange(t *testing.T) {
+	h, f := openHosters(t)
+	f.emit("", "Fetch.requestPaused", paused("job-9.0", "https://files.example/abc", map[string]string{exchangeHeader: "made up"}))
+	f.waitFor(t, "the request let on", method("", "Fetch.continueRequest"))
+	s := h.m.current()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if len(s.exchangeOf) != 0 {
+		t.Errorf("the page's request is kept as an exchange: %v", s.exchangeOf)
+	}
+}

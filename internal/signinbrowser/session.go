@@ -436,7 +436,8 @@ type session struct {
 	signedIn  bool
 	closed    bool
 	// exchangeOf maps the paused requests Exchange sent to their exchange,
-	// and moved notes where the site redirected an exchange.
+	// and moved holds the exchanges under way and where the site redirected
+	// each.
 	exchangeOf map[string]string
 	moved      map[string]string
 
@@ -631,7 +632,12 @@ func (s *session) attached(raw json.RawMessage) {
 		// The window's own page starts streaming when the login page
 		// commits. Before that Chromium has nothing to stream.
 		if first {
-			close(s.ready)
+			select {
+			case <-s.ready:
+				// The page before this one went, so the browser is on its way out.
+			default:
+				close(s.ready)
+			}
 			return
 		}
 		go s.showFront()

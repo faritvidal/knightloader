@@ -114,6 +114,9 @@ func (s *session) exchange(ctx context.Context, req *http.Request) (*http.Respon
 	if err != nil {
 		return nil, err
 	}
+	s.mu.Lock()
+	s.moved[token] = ""
+	s.mu.Unlock()
 	defer s.forgetExchange(token)
 	page := s.front().session
 	world, err := s.ownWorld(ctx, page)
@@ -326,12 +329,13 @@ func (s *session) holdExchange(ctx context.Context, raw json.RawMessage) (handle
 			headers = append(headers, map[string]string{"name": name, "value": v})
 		}
 	}
-	if token == "" {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	// The page's own requests may carry the header too.
+	if _, ours := s.moved[token]; !ours {
 		return false, nil
 	}
-	s.mu.Lock()
 	s.exchangeOf[ev.RequestID] = token
-	s.mu.Unlock()
 	return false, headers
 }
 

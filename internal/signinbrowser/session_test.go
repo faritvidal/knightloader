@@ -391,3 +391,16 @@ func TestAnExpressionRunsInThePageInFront(t *testing.T) {
 		t.Errorf("another site's window: err = %v, want ErrNotOpen", err)
 	}
 }
+
+func TestAPageAfterTheLastOneWentIsLetGo(t *testing.T) {
+	h := newHarness(t)
+	f := h.open(t, "patreon")
+	s := h.m.current()
+	s.mu.Lock()
+	s.pages = nil
+	s.mu.Unlock()
+	f.attach("T3", "", "")
+	f.waitFor(t, "the page let go", method("S-T3", "Runtime.runIfWaitingForDebugger"))
+	f.emit("", "Fetch.requestPaused", paused("job-1.0", "https://www.patreon.com/", nil))
+	f.waitFor(t, "the event after it handled", method("", "Fetch.continueRequest"))
+}
