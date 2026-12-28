@@ -1,6 +1,7 @@
 package ytdlp
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -11,6 +12,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/junkerderprovinz/knightloader/internal/httpx"
 )
 
 // A Vidara link on one of its passing domains, and the stream behind it with
@@ -23,6 +26,7 @@ const (
 
 // fakeVidara answers like a Vidara domain. page replaces the player page.
 type fakeVidara struct {
+	stream   string
 	page     string
 	apiGone  bool
 	requests []string
@@ -50,7 +54,7 @@ func (f *fakeVidara) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		_ = json.NewDecoder(r.Body).Decode(&f.sent)
-		io.WriteString(w, `{"filecode":"`+vidaraCode+`","streaming_url":"`+vidaraMaster+`","title":""}`)
+		io.WriteString(w, `{"filecode":"`+vidaraCode+`","streaming_url":"`+cmp.Or(f.stream, vidaraMaster)+`","title":""}`)
 	default:
 		http.NotFound(w, r)
 	}
@@ -58,6 +62,7 @@ func (f *fakeVidara) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 func vidaraSite(t *testing.T, f *fakeVidara) *http.Client {
 	t.Helper()
+	resolveNoHosts(t)
 	srv := httptest.NewServer(f)
 	t.Cleanup(srv.Close)
 	addr := srv.Listener.Addr().String()
@@ -104,5 +109,36 @@ func TestAnotherSitesPlayerPageGoesToYtdlpAsItIs(t *testing.T) {
 	}
 	if _, ok, err := unwrap(context.Background(), vidaraSite(t, &fakeVidara{}), "http://mirror.example/e/aaaaaaaaaaaa"); ok || err != nil {
 		t.Errorf("a missing page: ok %v, err %v; want the link left alone", ok, err)
+	}
+}
+
+func TestAPlayerOnTheInternetNamesNoStreamInTheHomeNetwork(t *testing.T) {
+	f := &fakeVidara{stream: "http://192.168.1.1/reboot"}
+	if _, ok, err := unwrap(t.Context(), vidaraSite(t, f), vidaraLink); !ok || !errors.Is(err, errEmbedInside) {
+		t.Errorf("unwrap = ok %v, err %v; want the stream refused", ok, err)
+	}
+}
+
+type roundTrip func(*http.Request) (*http.Response, error)
+
+func (f roundTrip) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+func TestAPlayerPageOnTheInternetIsNotFollowedIntoTheHomeNetwork(t *testing.T) {
+	resolveNoHosts(t)
+	asked := false
+	inside := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { asked = true }))
+	defer inside.Close()
+	direct := httpx.New(httpx.Options{}).Transport
+	c := &http.Client{Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
+		if r.URL.Host != "videos.example" {
+			return direct.RoundTrip(r)
+		}
+		return &http.Response{StatusCode: http.StatusFound, Header: http.Header{"Location": {inside.URL}}, Body: http.NoBody, Request: r}, nil
+	})}
+	if _, ok, err := unwrap(t.Context(), c, "https://videos.example/e/"+vidaraCode); ok || err != nil {
+		t.Errorf("unwrap = ok %v, err %v; want the link left alone", ok, err)
+	}
+	if asked {
+		t.Error("the redirect led to a server in the home network")
 	}
 }

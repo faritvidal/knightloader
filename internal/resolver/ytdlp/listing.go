@@ -7,16 +7,12 @@ package ytdlp
 
 import (
 	"bufio"
-	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
 	"io"
-	"os"
 	"strconv"
 	"strings"
-
-	"github.com/junkerderprovinz/knightloader/internal/nowindow"
 )
 
 // maxListingLine caps one printed entry. An entry is a few hundred bytes; a
@@ -70,19 +66,22 @@ func (b *Backend) List(ctx context.Context, rawurl string, limit int, each func(
 		}
 		args = append(args, "--cookies", path)
 	}
-	args = append(args, b.proxyArgs()...)
 	args = append(args, b.denoArgs()...)
-	cmd := nowindow.CommandContext(ctx, b.binary(), append(args, "--", rawurl)...)
-	cmd.Env = append(os.Environ(), "PYTHONIOENCODING=utf-8")
+	cmd, tree, err := b.probe(ctx, args, rawurl)
+	if err != nil {
+		return err
+	}
+	defer tree.close()
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {
 		return err
 	}
-	var stderr bytes.Buffer
+	var stderr lastWords
 	cmd.Stderr = &stderr
 	if err := cmd.Start(); err != nil {
 		return fmt.Errorf("ytdlp: %w", err)
 	}
+	tree.started()
 	stopped := false
 	readErr := readListing(stdout, func(e ListingEntry) bool {
 		if each(e) {
