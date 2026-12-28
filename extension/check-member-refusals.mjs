@@ -25,6 +25,8 @@ const UNREACHABLE = {
   memberKind: 'the browser goes by the id its key makes',
   // The browser's signature is held to the server's vector by check-relay-seal.mjs.
   memberSignature: 'the signature is checked against the server vector',
+  // Only an instance can have turned another one away.
+  memberUnlisted: 'the browser turns no instance away',
   // An instance takes phones and browsers, and the extension joins as a browser.
   memberKindRefused: 'the instance takes browsers',
   // Only the fortress closes a phrase to newcomers, and the browser joins the pairing.
