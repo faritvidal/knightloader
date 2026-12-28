@@ -480,6 +480,9 @@ func openPhraseGroup(a *app.App, network *lan.Service) (*group.Group, error) {
 	}
 	mode, url := relayOf(a)
 	cfg := pairingConfig(a, serve, store)
+	if fortressSecret(a) != nil {
+		members, cfg.Stream = refuseTakenOut(a, members), refuseTakenOut(a, cfg.Stream)
+	}
 	cfg.LAN = network
 	cfg.Domain = federation.Domain
 	cfg.Secret = secret
@@ -498,6 +501,21 @@ func openPhraseGroup(a *app.App, network *lan.Service) (*group.Group, error) {
 	}
 	takeOverOldGroup(a, g, kept)
 	return g, nil
+}
+
+// refuseTakenOut turns away the members the pairing in the fortress took out,
+// whose key the group on the old phrase goes on taking.
+func refuseTakenOut(a *app.App, next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		c, _ := group.CallerOf(r.Context())
+		if g := a.Federation.Group(); g != nil {
+			if _, gone := g.Roster().Removed[c.ID]; gone {
+				writeRefusal(w, http.StatusGone, "phraseChanged", "the group moved to a new phrase", nil)
+				return
+			}
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 // takeOverOldGroup has g, whose store held kept before it opened, take over

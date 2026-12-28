@@ -36,7 +36,17 @@ const kitMovedPath = "/kit/fortress/v1/moved"
 // phrase, so the one an account could show opens nothing new.
 func rotatePhrase(ctx context.Context, a *app.App) error {
 	if fortressSecret(a) != nil {
+		// Only an instance that is in the fortress can change its phrase.
+		out := steppedOut(a)
+		if out {
+			if err := rejoinInReach(a); err != nil {
+				return err
+			}
+		}
 		_, _, err := changeFortressPhrase(ctx, a)
+		if out {
+			err = errors.Join(err, stepOutOfFortress(a))
+		}
 		return err
 	}
 	if groupSecret(a) == nil {
@@ -264,13 +274,14 @@ func (g *movedGroup) moveOn() bool {
 	if former == nil {
 		return true
 	}
-	met := map[string]bool{}
+	// One the group no longer lists was taken out since and gets no phrase.
+	away := map[string]bool{}
 	for _, m := range g.Members() {
-		met[m.ID] = !m.Met.IsZero()
+		away[m.ID] = m.State == group.StateApproved && m.Met.IsZero()
 	}
 	var left []group.Member
 	for _, m := range former.Members() {
-		if m.State == group.StateApproved && !met[m.ID] {
+		if m.State == group.StateApproved && away[m.ID] {
 			left = append(left, m)
 		}
 	}

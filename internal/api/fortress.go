@@ -259,18 +259,22 @@ func endFormerGroup(a *app.App, behind int) {
 	log.Printf("fortress: every member of the old group is in the fortress, the old phrase is gone")
 }
 
-// leaveFortressWhenTakenOut forgets the fortress once another member took
-// this instance out of it, and keeps that it did. Close waits for it, since
-// both write the accounts file.
-func leaveFortressWhenTakenOut(a *app.App) func() {
+// leaveFortressWhenTakenOut forgets the fortress of secret once another member
+// took this instance out of it, and keeps that it did. By then the instance may
+// have joined another fortress, which it stays in. Close waits for the leave,
+// since both write the accounts file.
+func leaveFortressWhenTakenOut(a *app.App, secret []byte) func() {
 	return func() {
 		log.Printf("fortress: another member took this instance out of the fortress")
 		a.Go(func() {
-			if err := regroup(a, func() error { return quitFortress(a) }); err != nil {
-				log.Printf("fortress: forget the fortress: %v", err)
-			}
-			if err := a.Accounts.Set(federation.FortressRemovedHereAccount, "1"); err != nil {
-				log.Printf("fortress: keep that another member took this instance out: %v", err)
+			err := regroup(a, func() error {
+				if held, _ := heldPhrase(a); !bytes.Equal(held, secret) {
+					return nil
+				}
+				return errors.Join(quitFortress(a), a.Accounts.Set(federation.FortressRemovedHereAccount, "1"))
+			})
+			if err != nil {
+				log.Printf("fortress: forget the fortress another member took this instance out of: %v", err)
 			}
 		})
 	}
@@ -346,7 +350,7 @@ func fortressConfig(a *app.App, secret []byte, own bool) (kitfortress.Config, bo
 		Import:              a.FortressImport,
 		MaxAnswerBytes:      maxAnswer,
 		MaxRelayAnswerBytes: maxRelayAnswer,
-		OnRemoved:           leaveFortressWhenTakenOut(a),
+		OnRemoved:           leaveFortressWhenTakenOut(a, secret),
 	}, true
 }
 
@@ -731,11 +735,9 @@ func leaveFortress(a *app.App) error {
 		return errNoFortress
 	}
 	if steppedOut(a) {
-		paired := pairedInstances(a.Federation.Group(), false)
-		if err := rejoinFortress(a); err != nil {
+		if err := rejoinInReach(a); err != nil {
 			return err
 		}
-		awaitReach(a, paired)
 	}
 	if g := fortressOf(a); g != nil {
 		g.f.Leave()
@@ -820,6 +822,17 @@ func rejoinFortress(a *app.App) error {
 		return nil
 	}
 	return regroup(a, func() error { return kitfortress.Rejoin(fortressStore(a)) })
+}
+
+// rejoinInReach is rejoinFortress for what the members have to hear at once:
+// it returns when they are in reach again or joinWait has passed.
+func rejoinInReach(a *app.App) error {
+	paired := pairedInstances(a.Federation.Group(), false)
+	if err := rejoinFortress(a); err != nil {
+		return err
+	}
+	awaitReach(a, paired)
+	return nil
 }
 
 // changeFortressPhrase gives the fortress a new phrase and opens it on that.
