@@ -74,7 +74,7 @@ func main() {
 		Icon:        appIcon,
 		// The API is the whole asset server, the interface included, so the
 		// window opens no port of its own.
-		Assets: application.AssetOptions{Handler: assets},
+		Assets: application.AssetOptions{Handler: assets, Middleware: ownPageOnly},
 		// The close button decides alone whether the program ends; see
 		// Tray.closing.
 		Windows: application.WindowsOptions{
