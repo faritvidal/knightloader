@@ -183,12 +183,13 @@ const SCHEME = /https?:\/\/|ftps?:\/\/|sftp:\/\/|webdavs?:\/\//i;
 
 // A link starts at its scheme, so a site that sends its IV as the first block
 // does not cost the first link. Magnets stay out: any page may post here, and
-// a torrent would go on to share what it fetched.
+// a torrent would go on to share what it fetched. The server splits a word
+// again, so one that carries a magnet goes as a whole.
 function linksIn(text: string): string[] {
   const out: string[] = [];
   for (const word of text.split(/[\x00-\x20\x7f\s]+/)) {
     const at = word.search(SCHEME);
-    if (at < 0) continue;
+    if (at < 0 || /magnet:/i.test(word)) continue;
     const link = word.slice(at);
     if (/^[a-z]+:\/\/[^/\s?#]+/i.test(link)) out.push(link);
   }

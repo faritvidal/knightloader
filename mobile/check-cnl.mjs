@@ -60,6 +60,11 @@ expect('jk in double quotes', cnlLinks(`function f(){return "${HEX}"}`, seal(two
 expect('no key in jk', cnlLinks('function f(){ return 42; }', seal(two)), []);
 expect('a payload that is not whole blocks', cnlLinks(jk, Buffer.from('short').toString('base64')), []);
 expect('a magnet stays out', cnlLinks(jk, seal('magnet:?xt=urn:btih:abc\nhttps://a.example/1')), ['https://a.example/1']);
+expect(
+  'nor behind another link, where the server would split it off',
+  cnlLinks(jk, seal('https://a.example/x|MAGNET:?xt=urn:btih:abc https://a.example/y"magnet:?xt=urn:btih:abc https://a.example/1')),
+  ['https://a.example/1'],
+);
 expect('noise glued to the first link', cnlLinks(jk, seal('\x07\x91abchttps://a.example/1 ftp://b.example/f')), [
   'https://a.example/1',
   'ftp://b.example/f',
