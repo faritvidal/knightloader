@@ -10,6 +10,8 @@ One password protects KnightLoader. It is asked for at the sign-in, it encrypts 
 
 Any length works, and 12 characters or more are hard to guess. **Remove password** takes it away again. Everything KnightLoader keeps is then readable, and your recovery codes stop working.
 
+If this instance already had its [twelve words](connecting.md#twelve-words) for pairing before the first password, everybody who opened KnightLoader until then could read them. They keep working after you set the password. A notice at the top of **Settings > Security** reminds you, and **Get new words** takes you to the **Pairing** page, where you change them. Close the notice with the X if nobody else had access.
+
 **Require sign-in** decides whether visitors have to type it. With it off, everyone who reaches KnightLoader can use it, and the data stays encrypted all the same.
 
 ## What is encrypted {#encryption}
@@ -30,8 +32,8 @@ KnightLoader opens its data by itself when it restarts on the same machine. If t
 A recovery code opens the data when the password is gone.
 
 1. Open **Settings > Security** and find the **Encryption** card.
-2. Click **Create codes**. You get five.
-3. Save them in your password manager or on paper. They are shown once.
+2. Click **Create codes**. The desktop app always asks for your password first, a browser asks if your sign-in is more than 10 minutes old.
+3. Save the five codes in your password manager or on paper. They are shown once.
 
 Each code works a single time, and new codes replace the old ones.
 
@@ -60,7 +62,16 @@ Both are under **Settings > Security**, once a password is set.
 
 2. Enter the code and a new password. The code is valid for 10 minutes.
 
-The reset signs everybody out and removes two-factor authentication, all passkeys and all API tokens. It also gives this instance new connection words, so [connect your phone and your other devices](connecting.md) again. The page after the reset lists what was removed.
+The reset signs everybody out and removes two-factor authentication, all passkeys and all API tokens. The page after the reset lists what was removed.
+
+The twelve words for pairing change too. You find the new ones under **Settings > Pairing**. What you do next depends on where the old words came from:
+
+| The old words came from | After the reset |
+|---|---|
+| **Generate phrase** or **Enter phrase** | Only this instance has the new words. [Connect](connecting.md) your phones, browsers and other instances with them again. |
+| a [fortress](mcp.md#fortress) you joined, which links KnightLoader with your other apps such as BombVault | The whole fortress gets the new words. Its running apps take them by themselves. Connect your phones and browsers again. |
+
+An app of the fortress that is switched off during the reset takes the new words by itself if you start it within 30 days of the reset while another app of the fortress is running. Otherwise, open the fortress in the settings of that app, click **Enter phrase** and enter the new words once.
 
 !!! warning
     Everyone who can read the container log can take over the instance this way. That includes log viewers such as Dozzle and everything with access to the Docker socket.
