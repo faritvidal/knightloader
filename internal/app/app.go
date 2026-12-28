@@ -370,6 +370,9 @@ type App struct {
 	// hostersVPN is whether hosters went through the VPN when applyVPN last
 	// ran.
 	hostersVPN atomic.Bool
+
+	// ytdlpVPN is whether yt-dlp went through the VPN when applyVPN last ran.
+	ytdlpVPN atomic.Bool
 	// cnlContainer is set while a container posted through Click'n'Load is
 	// being opened.
 	cnlContainer atomic.Bool

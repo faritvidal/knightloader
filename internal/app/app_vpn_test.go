@@ -6,7 +6,10 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
+	"path/filepath"
 	"slices"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -214,5 +217,39 @@ func TestOfflineHostersAreNotAskedWhileTheirTunnelIsDown(t *testing.T) {
 	a.recheckOfflineHosters(t.Context())
 	if n := asked.Load(); n != 0 {
 		t.Errorf("%d hosters were asked outside the VPN", n)
+	}
+}
+
+func TestARunningYtdlpDownloadFollowsItsVPNSwitch(t *testing.T) {
+	a := newAccountsTestApp(t)
+	connectedVPN(t, a)
+	runs := filepath.Join(t.TempDir(), "runs")
+	t.Setenv(ytdlpRunsEnv, runs)
+	yb := a.ytdlpBackend(os.Args[0])
+	t.Cleanup(yb.HaltAll)
+	a.mu.Lock()
+	a.tasks["v"] = &core.Task{ID: "v", URL: "https://video.example/watch/1", Resolver: "ytdlp", Status: core.StatusRunning}
+	a.active["v"] = true
+	a.mu.Unlock()
+	run := func(n int) string {
+		t.Helper()
+		for range 400 {
+			b, _ := os.ReadFile(runs)
+			if lines := strings.Split(string(b), "\n"); len(lines) > n {
+				return lines[n-1]
+			}
+			time.Sleep(50 * time.Millisecond)
+		}
+		t.Fatalf("yt-dlp was not started %d times", n)
+		return ""
+	}
+
+	yb.Download("v", "https://video.example/watch/1", nil, 0)
+	if first := run(1); strings.Contains(first, "--proxy") {
+		t.Fatalf("yt-dlp started through the VPN with its switch off: %s", first)
+	}
+	a.VPN.SetRoutes(vpnconn.Routes{Ytdlp: true})
+	if second := run(2); !strings.Contains(second, "--proxy "+a.vpnProxy.URL().String()) {
+		t.Errorf("yt-dlp went on as %s, want the VPN's proxy", second)
 	}
 }

@@ -124,6 +124,10 @@ func (a *App) applyVPN() {
 	if on := a.through(vpnconn.Hosters); a.hostersVPN.Swap(on) != on {
 		a.spawn(a.redialRemoteServers)
 	}
+	// yt-dlp is told its proxy when it starts.
+	if on := a.through(vpnconn.Ytdlp); a.ytdlpVPN.Swap(on) != on {
+		a.spawn(a.restartYtdlp)
+	}
 	// The Usenet servers' connections were dialled the way Usenet went then.
 	if on := a.through(vpnconn.Usenet); a.usenetVPN.Swap(on) != on {
 		a.redialNNTP()
@@ -280,19 +284,39 @@ func (a *App) redialRemoteServers() {
 	a.bmu.RLock()
 	b := a.remotefs
 	a.bmu.RUnlock()
-	if b == nil {
-		return
+	if b != nil {
+		a.restartRuns(b, remotefs.ResolverID, func(string) bool { return false })
 	}
+}
+
+// restartYtdlp has the running yt-dlp downloads carry on over the connection
+// yt-dlp goes through. A live recording stays where it is, since stopping it
+// would end it.
+func (a *App) restartYtdlp() {
+	a.bmu.RLock()
+	b := a.ytdlpRuns
+	a.bmu.RUnlock()
+	if b != nil {
+		a.restartRuns(b, "ytdlp", b.Recording)
+	}
+}
+
+// restartRuns stops every download b is fetching for the resolver, but for
+// those stay names, and has it carry on with a new run.
+func (a *App) restartRuns(b interface {
+	Halt(taskID string) bool
+	Resume(taskID string)
+}, resolverID string, stay func(taskID string) bool) {
 	a.mu.Lock()
 	var running []string
 	for id := range a.active {
-		if t := a.tasks[id]; t != nil && t.Resolver == remotefs.ResolverID {
+		if t := a.tasks[id]; t != nil && t.Resolver == resolverID {
 			running = append(running, id)
 		}
 	}
 	a.mu.Unlock()
 	for _, id := range running {
-		if !b.Halt(id) {
+		if stay(id) || !b.Halt(id) {
 			continue
 		}
 		a.mu.Lock()
