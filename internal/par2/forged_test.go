@@ -154,6 +154,8 @@ func TestSlicesAFileDoesNotReachAreMissing(t *testing.T) {
 	for i := range checks {
 		checks[i] = Check{MD5: md5.Sum(zero), CRC: crc32.ChecksumIEEE(zero)}
 	}
+	// The CRC of a slice nothing was read of.
+	checks[n-1].CRC = 0
 	dir := t.TempDir()
 	s := load(t, writeSet(t, dir, oneFileSet(sliceSize, sliceSize*n, checks, 0)))
 	file := filepath.Join(dir, "file.bin")
