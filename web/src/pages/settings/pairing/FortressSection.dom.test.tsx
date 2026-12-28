@@ -419,7 +419,7 @@ describe('FortressSection', () => {
     const bombVault = { ...arrowLoop, id: 'm2', app: 'bombvault', name: 'BombVault' };
     await draw(joined({ members: [arrowLoop, bombVault], permissions: [{ from: 'bombvault', to: 'arrowloop', action: 'backup.import', on: false }] }));
     await press('others');
-    const toggle = document.querySelector<HTMLElement>('[data-permission="bombvault arrowloop backup.import"] :is(button, input)')!;
+    const toggle = document.querySelector<HTMLElement>(`[data-permission='["bombvault","arrowloop","backup.import"]'] :is(button, input)`)!;
     await act(async () => toggle.click());
     await settle();
     expect(toasts).toEqual([en['pairing.fortressImportThere'].replaceAll('{to}', 'ArrowLoop').replace('{from}', 'BombVault')]);
