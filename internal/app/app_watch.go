@@ -164,7 +164,13 @@ func (a *App) applyWatchJobOptions(staged, ids []string, j watch.Job) {
 		opts TaskOptions
 		set  bool
 	)
-	if j.Dir != "" {
+	switch {
+	case j.Dir == "":
+	case strings.HasPrefix(filepath.ToSlash(j.Dir), "//") && !a.InsideDownloadFolders(j.Dir):
+		// Looking at a folder on another machine signs in there with the
+		// Windows account.
+		log.Printf("dropped job: the folder %q is on another machine and not among the download folders, so the usual folder is used", j.Dir)
+	default:
 		dir := j.Dir
 		opts.Dir, set = &dir, true
 	}

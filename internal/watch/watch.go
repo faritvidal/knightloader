@@ -32,6 +32,9 @@ import (
 // cap of its own (see sizeCap).
 const maxIntakeSize = 8 << 20
 
+// maxJobs is how many entries one .crawljob may hold.
+const maxJobs = 10000
+
 // sizeCap is the most that is read of the file name.
 func sizeCap(name string) int64 {
 	if strings.EqualFold(filepath.Ext(name), ".nzb") {
@@ -231,7 +234,8 @@ func parseCrawljob(r io.Reader) ([]Job, error) {
 		open bool
 	)
 	flush := func() {
-		if open {
+		// One over the limit is enough to refuse the file by.
+		if open && len(cur.URLs) > 0 && len(jobs) <= maxJobs {
 			jobs = append(jobs, cur)
 		}
 		cur, open = Job{}, false
@@ -292,6 +296,9 @@ func parseCrawljob(r io.Reader) ([]Job, error) {
 		}
 	})
 	flush()
+	if err == nil && len(jobs) > maxJobs {
+		return nil, fmt.Errorf("it holds more than %d entries", maxJobs)
+	}
 	return jobs, err
 }
 
