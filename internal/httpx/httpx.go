@@ -137,7 +137,7 @@ func UserAgent() string {
 // redirect rule, the user agent and the request ceiling.
 func New(o Options) *http.Client {
 	o = o.withDefaults()
-	var base http.RoundTripper = NewTransport(o)
+	var base http.RoundTripper = newScopedTransport(o)
 	if o.RefuseBrowserChecks {
 		base = &challengeTransport{base: base}
 	}
@@ -236,7 +236,13 @@ func checkRedirect(max int) func(*http.Request, []*http.Request) error {
 			for _, h := range credentialHeaders {
 				req.Header.Del(h)
 			}
+			if !upgraded(via[0].URL, req.URL) {
+				for _, h := range keyHeaders {
+					req.Header.Del(h)
+				}
+			}
 		}
+		trimReferer(req)
 		return nil
 	}
 }
@@ -248,6 +254,28 @@ func checkRedirect(max int) func(*http.Request, []*http.Request) error {
 // 127.0.0.1:7070 are the same place, which on a self-hosted box is two
 // unrelated applications.
 var credentialHeaders = []string{"Authorization", "Proxy-Authorization", "Cookie", "Cookie2"}
+
+// keyHeaders carry the key of a server the user runs. Unlike the headers above
+// they stay when that server sends its visitors on from http to https.
+var keyHeaders = []string{"X-Api-Key", "X-Plex-Token", "X-Emby-Token"}
+
+func upgraded(from, to *url.URL) bool {
+	return from.Scheme == "http" && to.Scheme == "https" && strings.EqualFold(from.Hostname(), to.Hostname())
+}
+
+// trimReferer cuts a Referer from another origin down to that origin, as
+// browsers do: net/http puts the whole previous address in it, with any key in
+// its query.
+func trimReferer(req *http.Request) {
+	from, err := url.Parse(req.Header.Get("Referer"))
+	if err != nil || from.Host == "" {
+		req.Header.Del("Referer")
+		return
+	}
+	if !sameOrigin(from, req.URL) {
+		req.Header.Set("Referer", from.Scheme+"://"+from.Host+"/")
+	}
+}
 
 // sameOrigin compares scheme, host and port, which is the scope a credential
 // was handed out for. A downgrade from https to http on the same host counts

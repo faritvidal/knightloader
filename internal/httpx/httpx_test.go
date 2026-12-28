@@ -134,6 +134,46 @@ func TestRedirectPolicyStripsOnCrossOrigin(t *testing.T) {
 	}
 }
 
+// net/http names the previous address in Referer, and an indexer's download
+// link carries the API key in its query.
+func TestRedirectNamesOnlyTheOriginToAnotherHost(t *testing.T) {
+	var referer, key string
+	other := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		referer, key = r.Header.Get("Referer"), r.Header.Get("X-Api-Key")
+	}))
+	defer other.Close()
+	first := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, other.URL+"/landed", http.StatusFound)
+	}))
+	defer first.Close()
+
+	req, _ := http.NewRequest(http.MethodGet, first.URL+"/api?apikey="+url.QueryEscape(secret), nil)
+	req.Header.Set("X-Api-Key", secret)
+	resp, err := New(Options{}).Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if referer != first.URL+"/" {
+		t.Errorf("the other host was sent the Referer %q, want %q", referer, first.URL+"/")
+	}
+	if key != "" {
+		t.Errorf("the other host was sent the API key %q", key)
+	}
+}
+
+func TestAServersKeyStaysOnItsMoveToHTTPS(t *testing.T) {
+	first, _ := http.NewRequest(http.MethodGet, "http://media.lan:8096/Sessions", nil)
+	next, _ := http.NewRequest(http.MethodGet, "https://media.lan:8920/Sessions", nil)
+	next.Header.Set("X-Emby-Token", secret)
+	if err := checkRedirect(DefaultMaxRedirects)(next, []*http.Request{first}); err != nil {
+		t.Fatal(err)
+	}
+	if next.Header.Get("X-Emby-Token") != secret {
+		t.Error("the key was dropped on the way from http to https")
+	}
+}
+
 // A redirect loop ends with an error rather than with a goroutine going round
 // forever.
 func TestRedirectChainIsBounded(t *testing.T) {
