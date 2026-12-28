@@ -3,6 +3,8 @@ package httpx
 import (
 	"context"
 	"errors"
+	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
@@ -115,5 +117,95 @@ func TestTheLimitOfAHostIsItsOutermostAddress(t *testing.T) {
 	}
 	if got := LimitOfHost(t.Context(), "192.168.1.20"); got != ScopeLocal {
 		t.Errorf("LimitOfHost of a LAN address = %v, want local", got)
+	}
+}
+
+func TestScopeOfReadsTheIPv4AddressInsideAnIPv6One(t *testing.T) {
+	for addr, want := range map[string]Scope{
+		"64:ff9b::c0a8:101":    ScopeLocal,
+		"64:ff9b::a9fe:a9fe":   ScopeInternal,
+		"64:ff9b::808:808":     ScopePublic,
+		"64:ff9b:1::a00:1":     ScopeLocal,
+		"2002:c0a8:101::1":     ScopeLocal,
+		"2002:808:808::1":      ScopePublic,
+		"2606:4700:4700::1111": ScopePublic,
+	} {
+		if got := ScopeOf(netip.MustParseAddr(addr)); got != want {
+			t.Errorf("ScopeOf(%s) = %d, want %d", addr, got, want)
+		}
+	}
+}
+
+func TestScopeOfKnowsTheMachinesOwnNetwork(t *testing.T) {
+	was := interfaceAddrs
+	t.Cleanup(func() { interfaceAddrs = was })
+	interfaceAddrs = func() ([]net.Addr, error) {
+		var out []net.Addr
+		for _, cidr := range []string{"203.0.113.7/24", "2001:db8:1:2::7/64", "2001:db8:9::7/48"} {
+			ip, n, err := net.ParseCIDR(cidr)
+			if err != nil {
+				return nil, err
+			}
+			out = append(out, &net.IPNet{IP: ip, Mask: n.Mask})
+		}
+		return out, nil
+	}
+	for addr, want := range map[string]Scope{
+		"203.0.113.7":      ScopeLocal,
+		"203.0.113.8":      ScopePublic,
+		"2001:db8:1:2::99": ScopeLocal,
+		"2001:db8:1:3::99": ScopePublic,
+		"2001:db8:9::7":    ScopeLocal,
+		"2001:db8:9:1::7":  ScopePublic,
+	} {
+		if got := ScopeOf(netip.MustParseAddr(addr)); got != want {
+			t.Errorf("ScopeOf(%s) = %d, want %d", addr, got, want)
+		}
+	}
+}
+
+func TestAConfinedRequestIsNotGivenAConnectionAFreerOneOpened(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
+	defer srv.Close()
+	c := New(Options{Proxy: NoProxy})
+	ask := func(ctx context.Context) error {
+		req, _ := http.NewRequestWithContext(ctx, http.MethodGet, srv.URL, nil)
+		resp, err := c.Do(req)
+		if err == nil {
+			_, _ = io.Copy(io.Discard, resp.Body)
+			resp.Body.Close()
+		}
+		return err
+	}
+	for _, ctx := range []context.Context{context.Background(), Confine(context.Background(), ScopeLocal)} {
+		if err := ask(ctx); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := ask(Confine(context.Background(), ScopePublic)); !errors.Is(err, ErrRefused) {
+		t.Errorf("a request confined to the internet reached this machine: %v", err)
+	}
+}
+
+func TestAConfinedRequestStraightToTheProxyIsChecked(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
+	defer srv.Close()
+	proxy, _ := url.Parse(srv.URL)
+	c := New(Options{Proxy: func(req *http.Request) (*url.URL, error) {
+		if req.URL.Host == proxy.Host {
+			return nil, nil
+		}
+		return proxy, nil
+	}})
+	ctx := Confine(context.Background(), ScopePublic)
+	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, "http://198.51.100.1/", nil)
+	resp, err := c.Do(req)
+	if err != nil {
+		t.Fatalf("through the proxy: %v", err)
+	}
+	resp.Body.Close()
+	req, _ = http.NewRequestWithContext(ctx, http.MethodGet, srv.URL, nil)
+	if _, err := c.Do(req); !errors.Is(err, ErrRefused) {
+		t.Errorf("a request confined to the internet reached the proxy's own address: %v", err)
 	}
 }

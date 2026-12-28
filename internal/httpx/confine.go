@@ -31,6 +31,11 @@ var ErrRefused = errors.New("httpx: the address is further inside the network th
 
 var (
 	carrierNAT = netip.MustParsePrefix("100.64.0.0/10")
+	// nat64 and nat64Local carry an IPv4 address in their last four bytes,
+	// sixToFour right after its prefix.
+	nat64      = netip.MustParsePrefix("64:ff9b::/96")
+	nat64Local = netip.MustParsePrefix("64:ff9b:1::/48")
+	sixToFour  = netip.MustParsePrefix("2002::/16")
 	// metadataAddrs are cloud metadata endpoints outside the link-local ranges.
 	metadataAddrs = []netip.Addr{
 		netip.MustParseAddr("fd00:ec2::254"),
@@ -38,9 +43,12 @@ var (
 	}
 )
 
+// interfaceAddrs is replaced by tests.
+var interfaceAddrs = net.InterfaceAddrs
+
 // ScopeOf places one address. An address it cannot read counts as internal.
 func ScopeOf(a netip.Addr) Scope {
-	a = a.Unmap()
+	a = embeddedIPv4(a.Unmap())
 	switch {
 	case !a.IsValid(), a.IsLinkLocalUnicast(), a.IsMulticast(), a.IsLinkLocalMulticast(),
 		a.IsInterfaceLocalMulticast():
@@ -52,10 +60,35 @@ func ScopeOf(a netip.Addr) Scope {
 		}
 	}
 	// 0.0.0.0 connects to this machine on Linux.
-	if a.IsLoopback() || a.IsPrivate() || a.IsUnspecified() || carrierNAT.Contains(a) {
+	if a.IsLoopback() || a.IsPrivate() || a.IsUnspecified() || carrierNAT.Contains(a) || onOwnNetwork(a) {
 		return ScopeLocal
 	}
 	return ScopePublic
+}
+
+// embeddedIPv4 is the IPv4 address a translator or tunnel sends a to, or a.
+func embeddedIPv4(a netip.Addr) netip.Addr {
+	b := a.As16()
+	switch {
+	case nat64.Contains(a), nat64Local.Contains(a):
+		return netip.AddrFrom4([4]byte(b[12:]))
+	case sixToFour.Contains(a):
+		return netip.AddrFrom4([4]byte(b[2:6]))
+	}
+	return a
+}
+
+// onOwnNetwork reports whether a is an address of this machine or in the IPv6
+// network of one of its interfaces, where every device has a global address.
+func onOwnNetwork(a netip.Addr) bool {
+	addrs, _ := interfaceAddrs()
+	for _, i := range addrs {
+		p, err := netip.ParsePrefix(i.String())
+		if err == nil && (p.Addr().Unmap() == a || p.Bits() >= 64 && p.Contains(a)) {
+			return true
+		}
+	}
+	return false
 }
 
 // ScopeOfHost resolves host and returns the innermost scope among its
@@ -190,6 +223,36 @@ func DialContext(ctx context.Context, network, address string) (net.Conn, error)
 	return d.DialContext(ctx, network, address)
 }
 
+// scopedTransport keeps a pool of connections for each confinement. The check
+// runs when a connection is dialled, so a confined request must not be given one
+// that a freer request opened.
+type scopedTransport struct {
+	free     *http.Transport
+	confined [ScopeInternal + 1]*http.Transport
+}
+
+func newScopedTransport(o Options) *scopedTransport {
+	t := &scopedTransport{free: NewTransport(o)}
+	for i := range t.confined {
+		t.confined[i] = NewTransport(o)
+	}
+	return t
+}
+
+func (t *scopedTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	if limit, ok := confinement(req.Context()); ok {
+		return t.confined[limit].RoundTrip(req)
+	}
+	return t.free.RoundTrip(req)
+}
+
+func (t *scopedTransport) CloseIdleConnections() {
+	t.free.CloseIdleConnections()
+	for _, c := range t.confined {
+		c.CloseIdleConnections()
+	}
+}
+
 // proxies is what a transport has been told to proxy through. The connection
 // to the proxy is the operator's choice, so it is not held to a request's
 // confinement. class is the transport's class, whose proxy resolves names
@@ -202,15 +265,23 @@ type proxies struct {
 func (p *proxies) proxy(next func(*http.Request) (*url.URL, error)) func(*http.Request) (*url.URL, error) {
 	return func(req *http.Request) (*url.URL, error) {
 		u, err := next(req)
-		if err != nil || u == nil {
-			return u, err
+		if err != nil {
+			return nil, err
 		}
 		if limit, ok := confinement(req.Context()); ok {
-			if ScopeOfHostFor(req.Context(), p.class, req.URL.Hostname()) > limit {
+			unchecked := u != nil
+			if u == nil {
+				// dial lets the address of a proxy through, a direct request
+				// to it included.
+				_, unchecked = p.addrs.Load(proxyAddr(req.URL))
+			}
+			if unchecked && ScopeOfHostFor(req.Context(), p.class, req.URL.Hostname()) > limit {
 				return nil, fmt.Errorf("%w (%s)", ErrRefused, req.URL.Hostname())
 			}
 		}
-		p.addrs.Store(proxyAddr(u), true)
+		if u != nil {
+			p.addrs.Store(proxyAddr(u), true)
+		}
 		return u, nil
 	}
 }
