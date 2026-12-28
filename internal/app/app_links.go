@@ -1819,10 +1819,12 @@ func (a *App) addLinksWithPasswords(urls []string, pkg string, passwords []strin
 	created := a.addLinksFrom(urls, pkg, origin, batch)
 	var first string
 	for _, pw := range passwords {
-		if pw = strings.TrimSpace(pw); pw != "" {
-			first = pw
-			break
+		pw = strings.TrimSpace(pw)
+		if pw == "" || origin == OriginCnL && len(pw) > maxSubmittedPasswordLen {
+			continue
 		}
+		first = pw
+		break
 	}
 	if first == "" || len(created) == 0 {
 		return created
@@ -1837,9 +1839,10 @@ func (a *App) addLinksWithPasswords(urls []string, pkg string, passwords []strin
 	return created
 }
 
-// Any page can post a submission to the Click'n'Load listener, and every
-// archive is tried with every password on the global list, so a submission
-// adds a few short ones and stops adding once the list is long.
+// Any page can post a submission to the Click'n'Load listener. Each of its
+// links keeps a copy of its first password, and every archive is tried with
+// every password on the global list, so a submission brings a few short ones
+// and stops adding to the list once that is long.
 const (
 	maxSubmittedPasswords   = 5
 	maxSubmittedPasswordLen = 128

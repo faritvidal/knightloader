@@ -612,3 +612,10 @@ func TestAddCryptedV1WhileAnotherOpensAnswersTooManyRequests(t *testing.T) {
 		t.Errorf("status = %d, want 429", resp.StatusCode)
 	}
 }
+
+func TestAPackageNameIsTakenUpToALength(t *testing.T) {
+	r := httptest.NewRequest(http.MethodPost, "/flash/add?package="+strings.Repeat("%C3%A4", 5000), nil)
+	if got := packageOf(r); len(got) > maxPackageLen || strings.Trim(got, "\u00e4") != "" || got == "" {
+		t.Errorf("the package name has %d bytes and ends in %q", len(got), got[max(0, len(got)-4):])
+	}
+}
