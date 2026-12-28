@@ -285,6 +285,10 @@ function background({ stopAnswer = false, alarms = new Map(), firefox = false } 
     const got = vm.runInContext('linksIn', ctx)(text);
     const want = [...own, magnet];
     if (got.join('|') !== want.join('|')) fail(`the collector kept ${JSON.stringify(got)}, want ${JSON.stringify(want)}`);
+  // The instance ends a link at a character no address holds and finds a magnet behind it.
+  const glued = 'https://h.example/x"magnet:?xt=urn:btih:abc https://h.example/y|zmagnet:?xt=urn:btih:abc https://h.example/?u=magnet:?xt=1 https://h.example/a|b';
+  const cut = vm.runInContext('splitCnlLinks', ctx)(glued);
+  if (cut.join(' ') !== 'https://h.example/x https://h.example/y https://h.example/?u=magnet:?xt=1 https://h.example/a|b') fail(`splitCnlLinks kept ${JSON.stringify(cut)} of links with a magnet glued behind them`);
   }
 }
 

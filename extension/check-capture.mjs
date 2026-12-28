@@ -288,6 +288,13 @@ for (const chromium of [true, false]) {
   if (went.join() !== 'b,a') fail(`the downloads went to ${went.join()}, want the default instance b, then the first one while none is chosen`);
 }
 
+// Every way to write a home-network host counts as one.
+{
+  const local = vm.runInContext('localHost', load(makeChrome().chrome));
+  for (const h of ['[::ffff:c0a8:101]', '[::ffff:192.168.1.1]', 'nas.lan.', 'localhost.', '192.168.1.1', '[::]', '[fe80::1]', 'nas']) if (!local(h)) fail(`${h} does not count as the home network`);
+  for (const h of ['[::ffff:808:808]', 'files.example.', 'files.example', '[2001:db8::1]', '8.8.8.8']) if (local(h)) fail(`${h} counts as the home network`);
+}
+
 // Switched off, nothing is touched.
 {
   const { chrome, calls, store } = makeChrome();

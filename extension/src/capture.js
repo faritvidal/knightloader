@@ -133,7 +133,11 @@ function hostListed(host, domains) {
  * instance could not reach it the same way anyway.
  */
 function localHost(host) {
-  const h = String(host).replace(/^\[|\]$/g, '').toLowerCase();
+  let h = String(host).replace(/^\[|\]$/g, '').replace(/\.$/, '').toLowerCase();
+  // An IPv4 address written as IPv6, whose last half the URL parser turns to hex.
+  const mapped = h.match(/^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/);
+  if (mapped) h = mapped.slice(1).flatMap((x) => [parseInt(x, 16) >> 8, parseInt(x, 16) & 255]).join('.');
+  h = h.replace(/^::ffff:(?=[\d.]+$)/, '');
   if (!h || (!h.includes('.') && !h.includes(':'))) return true;
   if (/\.(local|lan|home|internal|localhost)$/.test(h) || h.endsWith('.home.arpa') || h === 'localhost') return true;
   const v4 = h.match(/^(\d+)\.(\d+)\.(\d+)\.(\d+)$/);
@@ -141,7 +145,7 @@ function localHost(host) {
     const [a, b] = [Number(v4[1]), Number(v4[2])];
     return a === 10 || a === 127 || a === 0 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 169 && b === 254) || (a === 100 && b >= 64 && b <= 127);
   }
-  if (h.includes(':')) return h === '::1' || /^f[cd]/.test(h) || /^fe[89ab]/.test(h);
+  if (h.includes(':')) return h === '::1' || h === '::' || /^f[cd]/.test(h) || /^fe[89ab]/.test(h);
   return false;
 }
 

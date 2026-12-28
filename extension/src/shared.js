@@ -619,6 +619,13 @@ function joinCnlBatches(held, next) {
   return { ...held, text: [...new Set(lines)].join('\n'), title: held.title || next.title, ...(passwords.length && { passwords }) };
 }
 
+/** What a Click'n'Load batch holds, for the popup: how many links and from which hosts, since the page picks its title. */
+function cnlSummary(text) {
+  const links = text.split('\n');
+  const hosts = [...new Set(links.map(hostOf))];
+  return `${links.length} · ${hosts.slice(0, 8).join(', ')}${hosts.length > 8 ? ', …' : ''}`;
+}
+
 /**
  * How long a caught Click'n'Load batch waits before it sends itself, in
  * seconds; 0 means ask. The value is clamped on read too, so a hand-edited one

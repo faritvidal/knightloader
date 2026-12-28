@@ -96,9 +96,10 @@ async function cookiesFor(url, storeId) {
 /**
  * Puts one link with the browser's headers into an instance: `target` when the
  * popup picked one, else the default. No other instance stands in for one that
- * is away, since the headers hold the site's cookies. Resolves with the instance it went to,
- * or null when it did not arrive, which includes a link the instance already
- * had. A download from one of the group's own instances is never handed back.
+ * is away, since the headers hold the site's cookies. Resolves with the
+ * instance it went to, or null when it did not arrive, which includes a link
+ * the instance already had. A download from one of the group's own instances
+ * is never handed back.
  * `file` is the name of a file the browser was downloading, so the instance
  * fetches the link as that file and does not look for media behind it; a
  * stream has none.

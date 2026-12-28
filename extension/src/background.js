@@ -451,6 +451,10 @@ async function handleCnl(msg) {
     notifyCnl('cnl.decodeFailed');
     return;
   }
+  // A page on the web has no business in the home network, which the instance
+  // reaches and the browser may keep it from.
+  const from = hostOf(msg.pageUrl);
+  if (!from || !localHost(from)) links = links.filter((l) => !localHost(hostOf(l)));
   if (links.length === 0) {
     // The page was told the submission went through, so an addcrypted2 that
     // carried nothing to decode must not vanish without a word. A probe of

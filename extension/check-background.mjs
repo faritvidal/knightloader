@@ -642,6 +642,29 @@ for (const granted of [true, false]) {
   }
 }
 
+// A page on the web hands over no link into the home network; one in the home
+// network may.
+{
+  const { chrome, store } = makeChrome({ withMenus: true });
+  store.cnlEnabled = true;
+  const { ctx, error } = load(chrome);
+  if (error) fail(error);
+  else {
+    const parked = [];
+    ctx.sendToInstance = async (payload) => void parked.push(payload.text);
+    const handle = vm.runInContext('handleCnl', ctx);
+    const urls = 'https://h.example/a.rar http://192.168.1.1/reboot sftp://nas.lan/x http://[::ffff:192.168.1.1]/y';
+    await handle({ path: '/flash/add', fields: { urls }, pageUrl: 'https://links.example/1' });
+    await handle({ path: '/flash/add', fields: { urls }, pageUrl: 'about:blank' });
+    await handle({ path: '/flash/add', fields: { urls: 'http://192.168.1.1/reboot' }, pageUrl: 'https://links.example/1' });
+    await handle({ path: '/flash/add', fields: { urls }, pageUrl: 'http://nas.lan/index' });
+    const want = ['https://h.example/a.rar', 'https://h.example/a.rar', urls.replaceAll(' ', '\n')];
+    const summary = vm.runInContext('cnlSummary', ctx);
+    if (summary('https://a.example/1\nhttps://b.example/2\nhttps://a.example/3') !== '3 · a.example, b.example') fail(`the popup sums a batch up as "${summary('https://a.example/1\nhttps://b.example/2\nhttps://a.example/3')}", want its number of links and their hosts`);
+    if (JSON.stringify(parked) !== JSON.stringify(want)) fail(`the batches carry ${JSON.stringify(parked)}, want ${JSON.stringify(want)}`);
+  }
+}
+
 // 8. The toolbar badge speaks the chosen language from the first event after
 //    a start, and a parked send's mark outlasts the reset of a tick before it.
 {

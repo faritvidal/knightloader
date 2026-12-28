@@ -110,6 +110,7 @@ function paintHues() {
     // offered over the same list.
     group = pending.siblings ?? [];
     if (pending.payload?.kind === 'video') showVideoTarget(pending.payload);
+    else if (pending.origin === 'cnl') showCnlTarget(pending.payload);
     else targetEl.textContent = pending.payload?.title || pending.payload?.url || pending.payload?.text || t('picker.untitled');
     label(sendBtn, t(sendLabelKey(pending)), glyph(G_SEND));
     if (group.length === 0) {
@@ -187,6 +188,14 @@ function showVideoTarget(payload) {
   parts.textContent = payload.detail;
   targetEl.classList.add('videoTarget');
   targetEl.replaceChildren(name, parts);
+}
+
+/** A Click'n'Load batch: the name the page gave it, and what it holds below. */
+function showCnlTarget(payload) {
+  const holds = document.createElement('span');
+  holds.className = 'cnlHolds';
+  holds.textContent = cnlSummary(payload.text);
+  targetEl.replaceChildren(payload.title || t('picker.untitled'), holds);
 }
 
 /**
@@ -332,7 +341,9 @@ async function takeLateCnl(changes, area) {
   const late = changes.pendingSend?.newValue;
   if (area !== 'session' || late?.origin !== 'cnl' || pending?.origin !== 'cnl' || sendBtn.disabled) return;
   const taken = await chrome.runtime.sendMessage({ type: 'knightloader-take-parked', cnl: true }).catch(() => null);
-  if (taken) pending = { ...pending, payload: joinCnlBatches(pending.payload, taken.payload) };
+  if (!taken) return;
+  pending = { ...pending, payload: joinCnlBatches(pending.payload, taken.payload) };
+  showCnlTarget(pending.payload);
 }
 
 /**

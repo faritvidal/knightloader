@@ -119,16 +119,20 @@ async function cnlDecrypt(jk, crypted) {
 /** The schemes of CLIP_LINK_RULE, found anywhere in a word. */
 const CNL_SCHEME = /https?:\/\/|magnet:\?|ftps?:\/\/|sftp:\/\/|webdavs?:\/\//i;
 
+/** A magnet behind a character that isURLChar in internal/linkscan refuses. */
+const CNL_GLUED_MAGNET = /[^a-z0-9\-._~:/?#[\]@!$&'()*+,;=%\x80-\uffff].*magnet:\?.*/i;
+
 /** splitCnlLinks mirrors splitLinks in internal/cnl: whitespace and every
  *  control byte separate links, and a link starts at its scheme, so neither
  *  padding nor an IV block in front of a plaintext costs the first one. A word
  *  survives when the clipboard watch's rule (clipwatch.js) takes it as a link
  *  and it is not a magnet. Any page may post here, and a torrent would go on to
- *  share what it fetched. */
+ *  share what it fetched. The instance's scan (internal/linkscan) ends a link at
+ *  a character no address holds, so a magnet behind one is cut off too. */
 function splitCnlLinks(text) {
   return String(text)
     .split(/[\x00-\x20\x7f\s]+/)
-    .map((s) => s.slice(Math.max(0, s.search(CNL_SCHEME))))
+    .map((s) => s.slice(Math.max(0, s.search(CNL_SCHEME))).replace(CNL_GLUED_MAGNET, ''))
     .filter((s) => CLIP_LINK_RULE.test(s) && !/^magnet:/i.test(s));
 }
 
