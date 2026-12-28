@@ -206,7 +206,7 @@ func sameOrigin(next http.Handler) http.Handler {
 			http.Error(w, "cross-origin requests are not allowed", http.StatusForbidden)
 			return
 		}
-		if changesState(r.Method) && r.Header.Get("Sec-Fetch-Site") == "cross-site" {
+		if (changesState(r.Method) || asksOutside[r.URL.Path]) && r.Header.Get("Sec-Fetch-Site") == "cross-site" {
 			http.Error(w, "cross-site requests are not allowed", http.StatusForbidden)
 			return
 		}
