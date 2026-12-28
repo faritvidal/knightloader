@@ -108,14 +108,19 @@ export async function leaveGroupIdentity(relayKey: string, inOtherGroups: boolea
       (await groupIdentities()).set(relayKey, identityOf(fresh));
       return;
     }
-    cached = null;
-    groups = null;
-    await SecureStore.deleteItemAsync(GROUP_KEYS);
-    await SecureStore.deleteItemAsync(MEMBER_KEY);
+    await forgetIdentity();
   } catch {
     // A key that could not be forgotten keeps its revoked id; the phone is out
     // of the group either way and is told so on its next call.
   }
+}
+
+/** Forgets every member key, so the phone joins its next group as a new one. */
+export async function forgetIdentity(): Promise<void> {
+  cached = null;
+  groups = null;
+  await SecureStore.deleteItemAsync(GROUP_KEYS);
+  await SecureStore.deleteItemAsync(MEMBER_KEY);
 }
 
 /** storedIdentity is the member keys the keychain holds, for a backup. */

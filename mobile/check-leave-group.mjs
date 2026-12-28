@@ -140,6 +140,22 @@ const fresh = (await again.memberOptions('home')).selfId;
 expect('out of every group, the device key is new', fresh !== homeBefore, true);
 expect('and every group starts on it', (await again.memberOptions('friend')).selfId, fresh);
 
+// Starting over in the settings forgets the approved key as well, or whoever
+// joins with the words on this phone next would come back as it.
+await again.leaveGroupIdentity('friend', true);
+const before = [(await again.memberOptions('home')).selfId, (await again.memberOptions('friend')).selfId];
+const connections = compile(src('storage', 'connections.ts'), {
+  'expo-secure-store': SecureStore,
+  '../api/relayClient': { closeAllRelayClients: () => {}, closeRelayClient: () => {} },
+  '../api/savedConnections': { splitSaved: () => ({ kept: [], dropped: [] }) },
+  '../api/seedphrase': { DEFAULT_RELAY_URL: 'wss://project' },
+  '../api/moved': {},
+  './relayIdentity': again,
+});
+await connections.removeAllConnections();
+const after = [(await again.memberOptions('home')).selfId, (await again.memberOptions('friend')).selfId];
+expect('with every connection removed, the phone is new to each group', after.some((id) => before.includes(id)), false);
+
 if (problems.length) {
   console.error('Leaving one group:\n' + problems.map((p) => '  ' + p).join('\n'));
   process.exit(1);

@@ -4,6 +4,7 @@ import { closeAllRelayClients, closeRelayClient } from '../api/relayClient';
 import { offersPeerAuth, splitSaved } from '../api/savedConnections';
 import { DEFAULT_RELAY_URL } from '../api/seedphrase';
 import { followMove, type PairingKeys } from '../api/moved';
+import { forgetIdentity } from './relayIdentity';
 
 // Every saved connection carries its group's relay key, a secret, so the whole
 // list goes in the OS keychain (SecureStore) rather than AsyncStorage. The
@@ -16,11 +17,11 @@ const DEFAULT_KEY = 'knightloader-default-connection';
 // The group's instances this phone was told to leave off its list. The overview
 // adds every instance of the group on its own, so a removal has to be kept.
 const DISMISSED_KEY = 'knightloader-dismissed-instances';
-// Set once the app has offered to scan the phrase again, so it offers once.
 // The instances of each group this phone counts as approved in it, by
 // sameGroupKey. They decide who is added to the list and whose word moves the
 // phone or ends its membership.
 const APPROVED_KEY = 'knightloader-approved-instances';
+// Set once the app has offered to scan the phrase again, so it offers once.
 const PEER_AUTH_OFFERED_KEY = 'knightloader-peer-auth-offered';
 
 // Every change reads the whole list and writes it back, so two at once would
@@ -82,7 +83,6 @@ export function dropAddressConnections(): Promise<string[]> {
 
 async function saveList(list: ServerConnection[]): Promise<void> {
   await SecureStore.setItemAsync(LIST_KEY, JSON.stringify(list));
-}
   const approved = await readApproved();
   const groups = new Set(list.map(sameGroupKey));
   if (Object.keys(approved).every((g) => groups.has(g))) return;
@@ -124,6 +124,7 @@ export function saveKnownInstances(group: Group, was: string[] | null, next: str
     if (JSON.stringify(await knownInstances(group)) !== JSON.stringify(was)) return;
     await writeApproved({ ...(await readApproved()), [sameGroupKey(group)]: next });
   });
+}
 
 export function addConnection(conn: ServerConnection): Promise<void> {
   return oneAtATime(async () => {
@@ -189,9 +190,9 @@ export function followConnections(from: ServerConnection, keys: PairingKeys): Pr
   return oneAtATime(async () => {
     const next = followMove(await listConnections(), from, keys);
     if (!next) return false;
-    await saveList(next);
     const { [sameGroupKey(from)]: known, ...others } = await readApproved();
     if (known) await writeApproved({ ...others, [sameGroupKey({ ...from, ...keys })]: known });
+    await saveList(next);
     return true;
   });
 }
@@ -237,7 +238,7 @@ export function removeGroupConnections(relayUrl: string, relayKey: string): Prom
 }
 
 // removeAllConnections is Settings' start-over action: every saved key gone
-// from this device in one step.
+// from this device in one step, the one its groups approved included.
 export function removeAllConnections(): Promise<void> {
   return oneAtATime(async () => {
     await saveList([]);
@@ -247,6 +248,7 @@ export function removeAllConnections(): Promise<void> {
     // every connection would leave sockets retrying against relays whose keys
     // this device no longer stores.
     closeAllRelayClients();
+    await forgetIdentity();
   });
 }
 
