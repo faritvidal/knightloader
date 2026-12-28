@@ -253,7 +253,7 @@ func dropRelayKey(a *app.App) {
 // relayNames is what the relay this instance serves goes by, one of which a
 // hello's proof has to name: the name a connection reached it under when that
 // names this machine, its known domains, which stay right behind a proxy that
-// rewrites the Host header, and the relay address the group dials. The Host
+// rewrites the Host header, and the own relay the group dials. The Host
 // header is written by whoever opens the socket, which may be another relay
 // passing a member's proof on, so an address or a name of the local network
 // counts only when it is this machine's own.
@@ -266,7 +266,9 @@ func relayNames(a *app.App, r *http.Request) []string {
 	for _, d := range cfg.KnownDomains {
 		names = append(names, relay.RelayHost(d))
 	}
-	if cfg.RelayURL != "" {
+	// The address stays stored after a switch to another relay, and whoever runs
+	// the relay there could pass on the proofs members make for it.
+	if cfg.RelayURL != "" && cfg.RelayModeOf() == settings.RelayModeOwn {
 		names = append(names, relay.RelayHost(cfg.RelayURL))
 	}
 	return names
