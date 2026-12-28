@@ -748,8 +748,10 @@ func TestMoreConnectionsReachAFileUnderWay(t *testing.T) {
 }
 
 func TestAFileWhoseArticlesHoldLessThanTheyNameIsNotReportedDone(t *testing.T) {
-	r := newRelease("hollow.bin", 4_000, 4_000)
-	r.parts[0].FileSize = 8_000
+	r := newRelease("hollow.bin", 8_000, 4_000)
+	for i := range r.parts {
+		r.parts[i].FileSize = 12_000
+	}
 	s := nntptest.New(t)
 	r.post(s)
 	h := harnessFor(t, nntp.NewClient([]nntp.Server{serverFor(s, 0)}, nil), nzbOf(r))
