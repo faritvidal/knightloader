@@ -20,6 +20,7 @@ import (
 	"net/http"
 	"net/http/cookiejar"
 	"net/url"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -111,23 +112,35 @@ func (b *Bridge) Check(ctx context.Context) error {
 
 // AddLinksCnL relays one Click'n'Load submission to the remote and matches
 // the signature the CnL listener expects. It is synchronous, because the
-// listener reports success to the website only once this returns.
+// listener reports success to the website only once this returns. The remote
+// takes the links as sent by somebody signed in, so the ones a website may not
+// send, into the home network, are left out here.
 func (b *Bridge) AddLinksCnL(urls []string, pkg string, passwords []string) {
+	ctx, cancel := context.WithTimeout(context.Background(), b.timeout)
+	defer cancel()
+	urls = slices.DeleteFunc(slices.Clone(urls), func(link string) bool {
+		u, err := url.Parse(link)
+		return err == nil && u.Hostname() != "" && httpx.ScopeOfHost(ctx, u.Hostname()) != httpx.ScopePublic
+	})
+	b.addLinks(urls, pkg, passwords, "cnl")
+}
+
+func (b *Bridge) addLinks(urls []string, pkg string, passwords []string, origin string) {
 	if len(urls) == 0 {
 		return
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), b.timeout)
 	defer cancel()
 
-	// Origin tells the remote these links came through Click'n'Load rather
-	// than a paste. It is a field rather than a route so an older remote
+	// Origin tells the remote whether a website sent these links or the user
+	// copied them. It is a field rather than a route so an older remote
 	// ignores it instead of answering 404 and losing the submission.
 	body, err := json.Marshal(struct {
 		Links     string   `json:"links"`
 		Package   string   `json:"package"`
 		Origin    string   `json:"origin"`
 		Passwords []string `json:"passwords,omitempty"`
-	}{Links: strings.Join(urls, "\n"), Package: pkg, Origin: "cnl", Passwords: passwords})
+	}{Links: strings.Join(urls, "\n"), Package: pkg, Origin: origin, Passwords: passwords})
 	if err != nil {
 		log.Printf("could not encode %d links for %s: %v", len(urls), b.remote, err)
 		return

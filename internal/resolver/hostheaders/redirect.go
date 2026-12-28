@@ -91,6 +91,9 @@ func (s Set) Preflight(ctx context.Context, base *http.Client, rawurl string) (P
 	}
 	req.Header.Set("Range", "bytes=0-0")
 	resp, err := s.Client(base).Do(req)
+	if errors.Is(err, httpx.ErrRefused) {
+		return Probe{}, fmt.Errorf("hostheaders: %s was not fetched: %w", redactURL(rawurl), httpx.ErrRefused)
+	}
 	if err != nil {
 		// Not wrapped: *url.Error prints the full URL, and a signed link
 		// carries its credential in the query.

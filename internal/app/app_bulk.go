@@ -437,7 +437,7 @@ func (a *App) AddContainerCnL(data []byte, pkg string) error {
 			return
 		}
 		links = slices.DeleteFunc(links, isMagnet)
-		created := a.AddLinksFrom(links, pkg, OriginCnL)
+		created := a.addSubmitted(links, pkg, nil)
 		log.Printf("addcrypted (v1): %d links, %d staged", len(links), len(created))
 	})
 	return nil

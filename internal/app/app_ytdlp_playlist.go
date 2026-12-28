@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"github.com/junkerderprovinz/knightloader/internal/core"
+	"github.com/junkerderprovinz/knightloader/internal/httpx"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/ytdlp"
 )
 
@@ -133,7 +134,12 @@ func (a *App) stagePlaylistEntries(playlistURL string, pl ytdlp.Playlist, pkg st
 
 	created := make([]*core.Task, 0, len(entries))
 	probes := make([]probeTarget, 0, len(entries))
+	limit := limitOf(playlistURL, batch.Within)
+	scopes := map[string]httpx.Scope{}
 	for _, e := range entries {
+		if a.leadsTooFarIn(e.URL, &limit, scopes) {
+			continue
+		}
 		t := a.stage(e.URL, e.Title, 0, intake{
 			pkg: entryPkg,
 			// OriginCrawl, as for crawled links: nobody typed this one. Source
@@ -151,6 +157,7 @@ func (a *App) stagePlaylistEntries(playlistURL string, pl ytdlp.Playlist, pkg st
 			foldDone:      batch.foldDone,
 			byAdmin:       batch.ByAdmin,
 			downloaded:    batch.downloaded,
+			within:        &limit,
 			playlistEntry: true,
 		})
 		if t == nil {

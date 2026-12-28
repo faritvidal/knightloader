@@ -688,6 +688,7 @@ func (a *App) remotefsBackend(eng remotefs.Downloader) *remotefs.Backend {
 		// These bytes bypass the metering proxy, so the backend reads the
 		// limit in force itself.
 		b.RateLimit = a.Throttle.Limit
+		b.Confine = func(ctx context.Context, taskID string) context.Context { return a.confined(ctx, taskID, "") }
 		a.remotefs = b
 	}
 	return a.remotefs

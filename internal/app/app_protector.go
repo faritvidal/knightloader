@@ -59,13 +59,14 @@ func (a *App) protector() *protector.Opener {
 
 // openProtected opens a Filecrypt or Keeplinks page in the background, since
 // a captcha on it can wait minutes for an answer, and stages the links behind
-// it as a paste of them would be.
-func (a *App) openProtected(u, pkg, password string) {
+// it as those a page points at: none may lead further inside the network than
+// the page, or than batch allows.
+func (a *App) openProtected(u, pkg string, batch LinkBatchOptions) {
 	a.spawn(func() {
 		ctx, cancel := context.WithTimeout(a.ctx, protectorBudget)
 		defer cancel()
 		done := a.startActivityRun(ActivityCrawl, cancel)
-		f, err := a.protector().Open(ctx, u, password)
+		f, err := a.protector().Open(ctx, u, batch.DownloadPassword)
 		done()
 		if err == nil {
 			if pkg == "" {
@@ -75,7 +76,10 @@ func (a *App) openProtected(u, pkg, password string) {
 			if f.Password != "" {
 				passwords = []string{f.Password}
 			}
-			created := a.AddLinksWithPasswords(f.Links, pkg, passwords, OriginCrawl)
+			limit := limitOf(u, batch.Within)
+			links := folderLinks(f.Links, batch.submitted)
+			created := a.addLinksWithPasswords(links, pkg, passwords, OriginCrawl, LinkBatchOptions{Within: &limit, submitted: batch.submitted})
+			a.autoConfirm(idsOf(created))
 			log.Printf("%s: opened, %d links, %d staged", core.RedactURL(u), len(f.Links), len(created))
 			return
 		}
@@ -86,6 +90,19 @@ func (a *App) openProtected(u, pkg, password string) {
 		code, reason := protectorRefusal(err)
 		a.recordSkippedCode(u, "protector", code, map[string]string{"host": protector.Host(u)}, reason)
 	})
+}
+
+// maxFolderLinks is how many links one protected page brings in.
+const maxFolderLinks = 2000
+
+// folderLinks are the links of a protected page which are added. A page listing
+// protected pages could have them opened without end, and one a website
+// submitted brings no torrents, as the listener says of a plain submission.
+func folderLinks(links []string, submitted bool) []string {
+	links = slices.DeleteFunc(slices.Clone(links), func(l string) bool {
+		return protector.Match(l) || submitted && isMagnet(l)
+	})
+	return links[:min(len(links), maxFolderLinks)]
 }
 
 // protectorRefusal is the code and the English sentence the list of links

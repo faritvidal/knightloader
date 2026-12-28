@@ -770,6 +770,11 @@ type Task struct {
 	// such a task's downloads may carry the site sessions of the owner's
 	// browsers, which a token that may only add and read must not reach.
 	AddedByAdmin bool `json:"addedByAdmin,omitempty"`
+	// Reach is how far inside the network the requests for the link may go,
+	// as the entrance that brought it allowed: an httpx.Scope plus one, or 0
+	// for a link that may go as far as its own address. Not persisted, so after
+	// a restart the link's own address sets it.
+	Reach int `json:"-"`
 	// BrowserFile says the link is a plain file: one a browser was
 	// downloading, or one yt-dlp's probe found nothing in but the file. It
 	// is fetched as a plain file on every start, and under the browser's

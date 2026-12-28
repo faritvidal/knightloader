@@ -1160,6 +1160,10 @@ func (a *App) dispatchLocked() {
 		if !ownPlace || be != a.Engine {
 			t.File = ""
 		}
+		var seq uint64
+		if later != nil {
+			seq = a.beginPreflightLocked(id)
+		}
 		if be == a.Engine {
 			job := a.engineJobLocked(t, cfg, result.DirectURL, result.Headers, conns)
 			job.Route = route
@@ -1170,10 +1174,6 @@ func (a *App) dispatchLocked() {
 			if a.torrentJobLocked(&job, t, cfg, landed) {
 				// A torrent carries on with the files its earlier attempt left.
 				own = leftover{}
-			}
-			var seq uint64
-			if later != nil {
-				seq = a.beginPreflightLocked(id)
 			}
 			a.handOverLocked(id, func() {
 				if later != nil && !a.preflight(&job, later, seq) {
@@ -1189,11 +1189,15 @@ func (a *App) dispatchLocked() {
 			// no route. Those that pass their link on to the engine go through
 			// engineHandoff, which gives the engine the same job and route as
 			// above.
+			job := engine.Job{TaskID: id, URL: result.DirectURL, Headers: result.Headers, Conns: conns}
 			a.handOverLocked(id, func() {
+				if later != nil && !a.preflight(&job, later, seq) {
+					return
+				}
 				if !a.Engine.Resumes(id, own.path) {
 					own.drop(id)
 				}
-				be.Download(id, result.DirectURL, result.Headers, conns)
+				be.Download(id, job.URL, job.Headers, job.Conns)
 			})
 		}
 	}

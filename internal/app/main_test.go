@@ -19,6 +19,7 @@ func TestMain(m *testing.M) {
 	testenv.VolatileSQLite()
 	testenv.NoDNS()
 	testenv.NoYtdlp()
+	HandoverAnywhere.Store(true)
 	os.Exit(m.Run())
 }
 

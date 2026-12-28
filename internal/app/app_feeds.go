@@ -140,7 +140,10 @@ func addListed(f *feed.Feed, q feed.ListQuery, e ytdlp.ListingEntry) bool {
 // runs, so a video that passes is not probed a second time.
 type feedProber struct{ a *App }
 
-func (p feedProber) Duration(ctx context.Context, link string) (time.Duration, error) {
+func (p feedProber) Duration(ctx context.Context, source, link string) (time.Duration, error) {
+	if hostScope(link, map[string]httpx.Scope{}) > feedScope(source) {
+		return 0, fmt.Errorf("%s is further inside the network than its feed", link)
+	}
 	if res := p.a.stagingResolverFor(link, ""); res == nil || res.Info().ID != "ytdlp" {
 		return 0, fmt.Errorf("%s is not a link yt-dlp can measure", link)
 	}
@@ -270,14 +273,14 @@ func (a *App) onFeedEntry(j feed.Job) {
 // feedScope is how far inside the network a crawl of a feed's entries may
 // reach: no further than the feed's own address. A feed URL that does not
 // parse keeps its entries on the open internet.
-func feedScope(source string) *httpx.Scope {
-	s := httpx.ScopePublic
-	if u, err := url.Parse(source); err == nil && u.Hostname() != "" {
-		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		defer cancel()
-		s = httpx.ScopeOfHost(ctx, u.Hostname())
+func feedScope(source string) httpx.Scope {
+	u, err := url.Parse(source)
+	if err != nil || u.Hostname() == "" {
+		return httpx.ScopePublic
 	}
-	return &s
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	return httpx.LimitOfHost(ctx, u.Hostname())
 }
 
 // stageFeedJob stages one entry, applies the subscription's options and only
@@ -285,7 +288,8 @@ func feedScope(source string) *httpx.Scope {
 // where to write.
 func (a *App) stageFeedJob(j feed.Job) {
 	sub := j.Sub
-	batch := LinkBatchOptions{Within: feedScope(j.Source), Source: j.Source, Preset: sub.Media, downloaded: core.DownloadedCheckOn}
+	limit := feedScope(j.Source)
+	batch := LinkBatchOptions{Within: &limit, Source: j.Source, Preset: sub.Media, downloaded: core.DownloadedCheckOn}
 	if sub.AllowDownloaded {
 		batch.downloaded = core.DownloadedCheckOff
 	}

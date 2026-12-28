@@ -609,3 +609,15 @@ func TestAddContainerCnLRetriesLoginOn401(t *testing.T) {
 		t.Fatalf("uploads = %d, want the one that landed after the login", len(uploads))
 	}
 }
+
+func TestAWebsitesLinkIntoTheHomeNetworkIsNotRelayed(t *testing.T) {
+	f := newFakeRemote(t, false)
+	b := newBridge(t, f, "")
+
+	b.AddLinksCnL([]string{"http://192.168.1.1/config.bin", "https://203.0.113.9/film.bin"}, "MySite", nil)
+
+	_, _, links, _ := f.snapshot()
+	if len(links) != 1 || links[0].Links != "https://203.0.113.9/film.bin" {
+		t.Errorf("relayed %+v, want only the public link", links)
+	}
+}

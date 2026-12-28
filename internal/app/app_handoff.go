@@ -14,10 +14,13 @@ package app
 import (
 	"context"
 	"errors"
+	"net/url"
+	"sync/atomic"
 	"time"
 
 	"github.com/junkerderprovinz/knightloader/internal/core"
 	"github.com/junkerderprovinz/knightloader/internal/engine"
+	"github.com/junkerderprovinz/knightloader/internal/httpx"
 )
 
 type engineHandoff struct {
@@ -54,6 +57,10 @@ func (h engineHandoff) HandoverOnce(taskID, url string, relink func(context.Cont
 // package rename is moving is waited for, so the transfer starts in the new
 // one.
 func (h engineHandoff) start(taskID, url string, headers map[string]string, conns int, set func(*engine.Job)) {
+	if err := h.a.checkHandover(taskID, url); err != nil {
+		h.a.onUpdate(taskID, core.Update{Status: core.StatusError, Err: err.Error()})
+		return
+	}
 	h.a.mu.Lock()
 	h.a.awaitRelocationLocked(taskID)
 	job, err := h.a.handedJobLocked(h.a.ctx, taskID, url, headers, conns)
@@ -75,7 +82,68 @@ func (h engineHandoff) start(taskID, url string, headers map[string]string, conn
 	if set != nil {
 		set(&job)
 	}
+	h.a.checkRelinks(&job, taskID)
 	h.Engine.Start(job)
+}
+
+// HandoverAnywhere lets tests hand over the address of a server of their own
+// on 127.0.0.1.
+var HandoverAnywhere atomic.Bool
+
+// checkHandover returns why a transfer for the task may not go to address: a
+// hoster names its download server itself, and must not name one further
+// inside the network than the link the task was added for.
+func (a *App) checkHandover(taskID, address string) error {
+	if HandoverAnywhere.Load() {
+		return nil
+	}
+	u, err := url.Parse(address)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Hostname() == "" {
+		return errors.New("the download address the service gave is not a web address")
+	}
+	a.mu.Lock()
+	t := a.tasks[taskID]
+	if t == nil {
+		a.mu.Unlock()
+		return nil
+	}
+	link, reach, class := t.URL, t.Reach, vpnClasses[trafficOf(t)]
+	a.mu.Unlock()
+	ctx, cancel := context.WithTimeout(a.ctx, 5*time.Second)
+	defer cancel()
+	limit := httpx.ScopePublic
+	if reach > 0 {
+		limit = httpx.Scope(reach - 1)
+	} else if l, err := url.Parse(link); err == nil && l.Hostname() != "" {
+		limit = httpx.ScopeOfHostFor(ctx, class, l.Hostname())
+	}
+	if httpx.ScopeOfHostFor(ctx, class, u.Hostname()) > limit {
+		return errors.New("the download address the service gave leads into the home network")
+	}
+	return nil
+}
+
+// checkRelinks holds the fresh links job asks for to what checkHandover allows
+// its first one.
+func (a *App) checkRelinks(job *engine.Job, taskID string) {
+	if relink := job.Relink; relink != nil {
+		job.Relink = func(ctx context.Context) (string, error) {
+			fresh, err := relink(ctx)
+			if err == nil {
+				err = a.checkHandover(taskID, fresh)
+			}
+			return fresh, err
+		}
+	}
+	if relink := job.RelinkHeaders; relink != nil {
+		job.RelinkHeaders = func(ctx context.Context) (string, map[string]string, error) {
+			fresh, headers, err := relink(ctx)
+			if err == nil {
+				err = a.checkHandover(taskID, fresh)
+			}
+			return fresh, headers, err
+		}
+	}
 }
 
 // connectionRecheck is how often a handed-over link waiting for a busy

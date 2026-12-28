@@ -395,7 +395,7 @@ func (a *App) RecheckTasks(ids []string) {
 			a.endActivity(ActivityLinkCheck, 1)
 			continue
 		}
-		result, err := res.Resolve(context.Background(), resolver.Request{URL: t.URL})
+		result, err := res.Resolve(a.confined(a.ctx, t.ID, t.URL), resolver.Request{URL: t.URL})
 		if err != nil {
 			// Uncheckable, not offline: resolving happens on this side, so the host
 			// was never asked. Worded as staging words the same error.
@@ -650,10 +650,20 @@ func (a *App) inspectHosterLinks(ids []string) {
 	a.checkHosterLinks(links, false)
 }
 
+// analyzeSlots bounds the plain file links probed at once, which one submission
+// can bring by the thousand.
+var analyzeSlots = make(chan struct{}, 64)
+
 // analyze probes a plain file link with a HEAD request to fill in its size and
 // record what the host said about it, updating the collected task in place.
 func (a *App) analyze(id, rawurl string) {
-	req, err := http.NewRequest(http.MethodHead, rawurl, nil)
+	select {
+	case analyzeSlots <- struct{}{}:
+		defer func() { <-analyzeSlots }()
+	case <-a.ctx.Done():
+		return
+	}
+	req, err := http.NewRequestWithContext(a.confined(a.ctx, id, rawurl), http.MethodHead, rawurl, nil)
 	if err != nil {
 		return
 	}

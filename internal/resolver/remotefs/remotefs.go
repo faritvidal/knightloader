@@ -184,6 +184,16 @@ type Dialer struct {
 	// HTTPClient carries WebDAV's PROPFIND and GET. Nil means an httpx client
 	// with this package's timeout.
 	HTTPClient *http.Client
+	// Net opens the connections of FTP and SFTP, and must hold to the
+	// confinement of its context. Nil means httpx.DialContext.
+	Net func(ctx context.Context, network, address string) (net.Conn, error)
+}
+
+func (d Dialer) connect(ctx context.Context, address string) (net.Conn, error) {
+	if d.Net != nil {
+		return d.Net(ctx, "tcp", address)
+	}
+	return httpx.DialContext(ctx, "tcp", address)
 }
 
 // Dial opens a connection to one target.
@@ -198,7 +208,7 @@ func (d Dialer) Dial(ctx context.Context, t Target, login Login) (FS, error) {
 	}
 	switch t.Kind {
 	case KindFTP, KindFTPS:
-		fs, err := dialFTP(ctx, t, login)
+		fs, err := d.dialFTP(ctx, t, login)
 		if err != nil && t.TLS != plain.TLS && !errors.Is(err, ErrAuth) {
 			return nil, fmt.Errorf("remotefs: %s: %w, and the server offers no encrypted FTP (%v); use an sftp:// or ftps:// link", t.Host, ErrPlaintextLogin, err)
 		}
@@ -217,7 +227,7 @@ func (d Dialer) Dial(ctx context.Context, t Target, login Login) (FS, error) {
 // network that is the user's call; across the internet FTP asks the server for
 // TLS, and WebDAV, whose encrypted form listens elsewhere, is refused.
 func encrypted(ctx context.Context, t Target, login Login) (Target, error) {
-	if login.Password == "" || t.TLS || t.Kind == KindSFTP || httpx.ScopeOfHost(ctx, t.Host) != httpx.ScopePublic {
+	if login.Password == "" || t.TLS || t.Kind == KindSFTP || httpx.ScopeOfHostFor(ctx, httpx.ClassHosters, t.Host) != httpx.ScopePublic {
 		return t, nil
 	}
 	if t.Kind == KindWebDAV {

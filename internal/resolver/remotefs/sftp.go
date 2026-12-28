@@ -43,9 +43,11 @@ func (d Dialer) dialSFTP(ctx context.Context, t Target, login Login) (FS, error)
 	if err != nil {
 		return nil, err
 	}
-	// DialContext so a cancelled request stops the dial; ssh.Dial only knows
+	// Dialled here so a cancelled request stops the dial; ssh.Dial only knows
 	// a timeout.
-	conn, err := (&net.Dialer{Timeout: sftpTimeout}).DialContext(ctx, "tcp", t.Addr())
+	dialCtx, cancel := context.WithTimeout(ctx, sftpTimeout)
+	conn, err := d.connect(dialCtx, t.Addr())
+	cancel()
 	if err != nil {
 		return nil, DialError("sftp", t.Addr(), err)
 	}

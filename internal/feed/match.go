@@ -23,12 +23,15 @@ const (
 
 // Prober finds out how long an entry is when its feed does not say, so a
 // length bound still applies. The app answers with yt-dlp; tests with a map.
+// source is the feed, which the entry may not lead further into the network
+// than.
 type Prober interface {
-	Duration(ctx context.Context, link string) (time.Duration, error)
+	Duration(ctx context.Context, source, link string) (time.Duration, error)
 }
 
 // matcher is a subscription's filters, compiled once per configuration.
 type matcher struct {
+	source           string
 	include, exclude *regexp.Regexp
 	min, max         time.Duration
 }
@@ -50,6 +53,7 @@ func compile(pattern string) *regexp.Regexp {
 
 func (s Subscription) matcher() matcher {
 	m := matcher{
+		source:  s.URL,
 		include: compile(s.TitleFilter),
 		exclude: compile(s.ExcludeFilter),
 		min:     time.Duration(s.MinMinutes) * time.Minute,
@@ -102,7 +106,7 @@ func (m matcher) judge(ctx context.Context, p Prober, it Item) (Item, Reason) {
 		return it, ""
 	}
 	if it.Duration <= 0 && p != nil {
-		if d, err := p.Duration(ctx, it.Link); err == nil {
+		if d, err := p.Duration(ctx, m.source, it.Link); err == nil {
 			it.Duration = d
 		}
 	}

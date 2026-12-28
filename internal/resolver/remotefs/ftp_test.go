@@ -13,6 +13,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/junkerderprovinz/knightloader/internal/httpx"
 )
 
 // The fake FTP server speaks just enough RFC 959 for the client this package
@@ -393,4 +395,22 @@ func contains(list []string, want string) bool {
 		}
 	}
 	return false
+}
+
+func TestFTPConnectionsAreOpenedTheWayTheAppSays(t *testing.T) {
+	s := newFakeFTP(t, "alice", "secret", ftpTree())
+	opened := 0
+	r := Resolver{
+		Accounts: Logins{s.host(): {Username: "alice", Password: "secret"}},
+		Dialer: Dialer{Net: func(ctx context.Context, network, address string) (net.Conn, error) {
+			opened++
+			return httpx.DialContext(ctx, network, address)
+		}},
+	}
+	if _, err := r.List(t.Context(), LinkOf(s.target("/pub"))); err != nil {
+		t.Fatal(err)
+	}
+	if opened < 2 {
+		t.Errorf("%d connections went through the app's dialler, want the control and the data connections", opened)
+	}
 }

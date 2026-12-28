@@ -104,7 +104,7 @@ A folder link adds every file in it, subfolders included.
 |---|---|
 | Links | `ftp://`, `ftps://`, `sftp://`, `webdav://` and `webdavs://`. An `https://` link counts as WebDAV once a login for that host is stored. |
 | Password in the link | Refused, because it would end up in the download list in plain text. |
-| Wrong password | Shows on the download, since KnightLoader signs in only when it fetches a file. |
+| Wrong password | Shows on the download once it starts. A folder link with a wrong password stays in the list as one entry. |
 | Outside your network | With a stored login, `ftp://` is fetched encrypted and `webdav://` is refused. Use `webdavs://`. |
 | Public FTP servers | Need no login. |
 | SFTP says the host key changed | If you rebuilt the server, do what the message says. If not, somebody may be reading along. |
