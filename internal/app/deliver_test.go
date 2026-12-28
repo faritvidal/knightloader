@@ -9,6 +9,7 @@ import (
 
 	"github.com/junkerderprovinz/knightloader/internal/collide"
 	"github.com/junkerderprovinz/knightloader/internal/core"
+	"github.com/junkerderprovinz/knightloader/internal/extract"
 	"github.com/junkerderprovinz/knightloader/internal/settings"
 	"github.com/junkerderprovinz/knightloader/internal/workdir"
 )
@@ -471,5 +472,27 @@ func TestUnpackRootKeepsADotPackageInsideTheTarget(t *testing.T) {
 	}
 	if got, want := unpackRoot(dest, &core.Task{Package: "Films"}, true), filepath.Join(dest, "Films"); got != want {
 		t.Errorf("unpackRoot = %q, want %q", got, want)
+	}
+}
+
+func TestAnArchiveThatUnpackedIntoItsParentFolderIsNotMoved(t *testing.T) {
+	a, base := newRuleApp(t, func(s *settings.Settings, base string) { s.ExtractMoveTo = filepath.Join(base, "sorted") })
+	folder := filepath.Join(base, "films")
+	archive := filepath.Join(folder, "...zip")
+	other := filepath.Join(base, "somebody-elses.bin")
+	if err := os.MkdirAll(folder, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(other, nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	a.mu.Lock()
+	a.unpackLocked().jobs["j"] = &extractJob{path: archive}
+	a.mu.Unlock()
+	if d := a.deliverExtraction("j", &extract.Outcome{Dir: base, Dirs: []string{base}}); d.Err == nil {
+		t.Error("the folder the archive lies in was delivered as its content")
+	}
+	if _, err := os.Stat(other); err != nil {
+		t.Errorf("a file beside the archive's folder was moved: %v", err)
 	}
 }
