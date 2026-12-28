@@ -6,6 +6,7 @@ import (
 	"bufio"
 	"io"
 	"os"
+	"runtime"
 	"runtime/debug"
 	"strings"
 	"sync"
@@ -55,9 +56,14 @@ func Describe(program string) string {
 }
 
 // InContainer reports whether this process runs in a container, going by the
-// marker files Docker and Podman leave and the variable Kubernetes sets. A
-// variable, so a test can stand in either place.
+// marker files Docker and Podman leave and the variable Kubernetes sets. Only
+// Linux has them where nobody but root can put them; on Windows any account may
+// create a folder in the root of the drive. A variable, so a test can stand in
+// either place.
 var InContainer = func() bool {
+	if runtime.GOOS != "linux" {
+		return false
+	}
 	for _, marker := range []string{"/.dockerenv", "/run/.containerenv"} {
 		if _, err := os.Stat(marker); err == nil {
 			return true
