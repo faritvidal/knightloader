@@ -916,6 +916,8 @@ type fortressMemberView struct {
 	Host string `json:"host,omitempty"`
 	// Open means its pages open through the fortress.
 	Open bool `json:"open"`
+	// Icon is the app's logo as a data URI, which the kit has checked.
+	Icon string `json:"icon,omitempty"`
 }
 
 type fortressPermissionView struct {
@@ -1040,7 +1042,7 @@ func memberViews(members []kitfortress.Member) []fortressMemberView {
 			Online: m.Online(), Relay: m.Relay && !m.Direct, Host: m.Host,
 		}
 		if m.App.ID != "" {
-			mv.App, mv.Name, mv.Version = m.App.ID, appName(m.App), m.App.Version
+			mv.App, mv.Name, mv.Version, mv.Icon = m.App.ID, appName(m.App), m.App.Version, m.App.Icon
 			mv.Open = m.Kind == member.KindInstance && slices.Contains(m.Actions, kitfortress.OpenAction)
 		}
 		if !m.LastSeen.IsZero() {

@@ -4820,6 +4820,8 @@ export interface FortressMember {
   host?: string;
   /** Its pages open through the fortress. */
   open: boolean;
+  /** Its app's logo as a data URI. */
+  icon?: string;
 }
 
 /** Whether one app of the fortress may run an action at another. */

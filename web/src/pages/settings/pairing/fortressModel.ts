@@ -4,8 +4,9 @@
 import { type FortressApp, type FortressLogLine, type FortressPermission, type FortressStatusReport } from '@glimstone/core';
 import type { ConnectInfo, FortressMember, FortressMemberStatus, FortressPermissionState } from '../../../lib/api';
 import type { TranslationKey } from '../../../lib/i18n';
+import logoUrl from '../../../assets/logo.svg';
 
-export const SELF = { id: 'knightloader', name: 'KnightLoader' };
+export const SELF = { id: 'knightloader', name: 'KnightLoader', logo: logoUrl };
 
 type T = (key: TranslationKey, vars?: Record<string, string | number>) => string;
 
@@ -37,6 +38,7 @@ export function fortressApps(members: FortressMember[], ago: (unix: number) => s
     if (m.app === SELF.id) continue;
     const key = m.app || m.id;
     const app = apps.get(key) ?? { id: key, name: m.app ? m.name || m.app : m.device || m.id.slice(-PRINT_LENGTH), instances: [] };
+    app.logo ??= m.icon;
     // Unix seconds, left out until the member was seen once.
     const seen = m.lastSeen ?? 0;
     app.instances.push({
@@ -88,6 +90,9 @@ export function fortressPermissions(
       on: p.on,
       title: words ? t(words) : p.action,
       detail: t('pairing.fortressPermissionPair', { from: appName(p.from, members), to: appName(p.to, members) }),
+      // An import replaces what the receiving app holds, so the kit takes no
+      // word from another app that it may.
+      onlyAtReceiver: p.action === 'backup.import',
     };
   });
 }
