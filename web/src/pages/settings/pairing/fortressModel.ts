@@ -72,12 +72,15 @@ function doubted(m: FortressMember, members: FortressMember[]): boolean {
   );
 }
 
+export function appName(id: string, members: FortressMember[]): string {
+  return id === SELF.id ? SELF.name : (members.find((m) => m.app === id)?.name ?? id);
+}
+
 export function fortressPermissions(
   permissions: FortressPermissionState[],
   members: FortressMember[],
   t: T,
 ): FortressPermission[] {
-  const name = (id: string) => (id === SELF.id ? SELF.name : (members.find((m) => m.app === id)?.name ?? id));
   return permissions.map((p) => {
     const words = ACTION_TITLES[p.action];
     return {
@@ -86,7 +89,7 @@ export function fortressPermissions(
       to: [p.to],
       on: p.on,
       title: words ? t(words) : p.action,
-      detail: t('pairing.fortressPermissionPair', { from: name(p.from), to: name(p.to) }),
+      detail: t('pairing.fortressPermissionPair', { from: appName(p.from, members), to: appName(p.to, members) }),
     };
   });
 }

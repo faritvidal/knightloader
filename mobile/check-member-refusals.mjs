@@ -24,6 +24,8 @@ const UNREACHABLE = {
   memberKind: 'the app goes by the id its key makes',
   // The app's signature is held to the server's vector by check-member-key.mjs.
   memberSignature: 'the signature is checked against the server vector',
+  // Only an instance can have turned another one away.
+  memberUnlisted: 'the app turns no instance away',
   // An instance takes phones and browsers, and the app joins as a phone.
   memberKindRefused: 'the instance takes phones',
   // Only the fortress closes a phrase to newcomers, and the app joins the pairing.

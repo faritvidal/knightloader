@@ -293,6 +293,7 @@ var kitRefusals = []string{
 	"memberNotPinned",
 	"memberPending",
 	"memberSignature",
+	"memberUnlisted",
 	"memberUnnamed",
 	"memberUnsigned",
 	"noStreams",
