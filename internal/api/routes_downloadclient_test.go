@@ -5,11 +5,14 @@ package api
 // while an http link would make the direct resolver send a HEAD probe.
 
 import (
+	"bytes"
 	"encoding/json"
 	"io"
+	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
@@ -862,5 +865,30 @@ func TestDownloadClientModuleRowTracksTheSetting(t *testing.T) {
 	}
 	if a.Settings.Get().DownloadClientAPI {
 		t.Error("switching the module off left the door open")
+	}
+}
+
+// The handler gets a copy of the request, whose files net/http does not
+// remove. The test sets the temporary folder, so it does not run beside others.
+func TestALargeUploadLeavesNothingInTheTemporaryFolder(t *testing.T) {
+	a, srv, key := downloadClientServer(t, nil)
+	tmp := t.TempDir()
+	for _, name := range []string{"TMPDIR", "TMP", "TEMP"} {
+		t.Setenv(name, tmp)
+	}
+	var body bytes.Buffer
+	mw := multipart.NewWriter(&body)
+	fw, err := mw.CreateFormFile("name", "big.nzb")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, _ = fw.Write(make([]byte, 40<<20))
+	mw.Close()
+	req := httptest.NewRequest(http.MethodPost, sabURL(srv, key, map[string]string{"mode": "addfile"}), &body)
+	req.Header.Set("Content-Type", mw.FormDataContentType())
+	rec := httptest.NewRecorder()
+	Handler(a).ServeHTTP(rec, req)
+	if left, _ := filepath.Glob(filepath.Join(tmp, "multipart-*")); len(left) != 0 {
+		t.Errorf("after an upload answered with %d %s, %d files are left", rec.Code, rec.Body, len(left))
 	}
 }

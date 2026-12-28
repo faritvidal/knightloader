@@ -155,6 +155,7 @@ func downloadAutoBackup(w http.ResponseWriter, r *http.Request, a *app.App) {
 // the request itself when it cannot.
 func readUpload(w http.ResponseWriter, r *http.Request, a *app.App) ([]byte, bool) {
 	r.Body = http.MaxBytesReader(w, r.Body, backup.MaxUploadBytes+1<<20)
+	defer dropUpload(r)
 	file, _, err := r.FormFile("file")
 	if err != nil {
 		http.Error(w, "send the backup as a multipart form field named \"file\"", http.StatusBadRequest)

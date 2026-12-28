@@ -32,6 +32,7 @@ func registerContainers(reg *Registry, a *app.App) {
 			// inside it is known. It is the larger of the two; the file's own cap
 			// follows from its name.
 			r.Body = http.MaxBytesReader(w, r.Body, usenet.MaxNZBBytes+1<<20)
+			defer dropUpload(r)
 			file, header, err := r.FormFile("file")
 			if err != nil {
 				http.Error(w, "send the container as a multipart form field named \"file\"", http.StatusBadRequest)

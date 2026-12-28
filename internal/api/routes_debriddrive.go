@@ -43,6 +43,10 @@ func registerDebridDrive(reg *Registry, a *app.App) {
 		"refuse every other method on the debrid drive, the writes among them: MKCOL with 403, the rest with 405; same switch, same credential", serve)
 }
 
+// maxPropfind bounds a request body on the drive. The longest, a PROPFIND that
+// names its properties, takes a few hundred bytes.
+const maxPropfind = 64 << 10
+
 func serveDrive(a *app.App, w http.ResponseWriter, r *http.Request) {
 	// The switch comes before the credential, so a closed drive does not
 	// reveal whether a token would have worked. The wording matches the /api/
@@ -61,6 +65,8 @@ func serveDrive(a *app.App, w http.ResponseWriter, r *http.Request) {
 		refuseScope(w, apitoken.ScopeRead)
 		return
 	}
+	// The webdav package reads the list of asked properties without a limit.
+	r.Body = http.MaxBytesReader(w, r.Body, maxPropfind)
 	// The base path is off the request by now, and webdav names every entry
 	// by the path it was asked under, which the client compares with its own.
 	prefix := drivePrefix

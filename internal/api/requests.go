@@ -79,6 +79,15 @@ func requireJSON(pattern string, next http.HandlerFunc) http.HandlerFunc {
 	}
 }
 
+// dropUpload removes the files a multipart upload to r left in the temporary
+// folder. net/http does that for the request it read alone, and a handler gets
+// a copy of it.
+func dropUpload(r *http.Request) {
+	if r.MultipartForm != nil {
+		_ = r.MultipartForm.RemoveAll()
+	}
+}
+
 // isJSON reports whether a Content-Type header names JSON, with or without a
 // charset.
 func isJSON(contentType string) bool { return isType(contentType, "application/json") }
