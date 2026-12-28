@@ -451,8 +451,9 @@ function renderPhrasePaste() {
  *
  * clipboardRead is an optional permission, because adding a required one would
  * disable the extension for existing users until they approve it. The request
- * has to be the first await, while the click still counts as a user gesture,
- * and it prompts only once.
+ * has to be the first await, while the click still counts as a user gesture.
+ * The permission goes back once the text is read, unless the clipboard watch
+ * runs on it.
  */
 phrasePaste.addEventListener('click', async () => {
   try {
@@ -471,6 +472,8 @@ phrasePaste.addEventListener('click', async () => {
     say(t('options.phrasePasteBlocked'), false);
     shake(phrasePaste);
     return;
+  } finally {
+    if (!(await clipState()).on) await chrome.permissions.remove({ permissions: ['clipboardRead'] }).catch(() => false);
   }
   if (!text.trim()) return;
   takePhrase(text);

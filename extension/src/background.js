@@ -750,7 +750,10 @@ chrome.storage.onChanged.addListener((changes, area) => {
   if (area !== 'local' || !changes.clipWatch) return;
   void applyClip();
   if (changes.clipWatch.newValue === true) void renewClipLease();
-  else void leaveClipLease();
+  else {
+    void leaveClipLease();
+    void chrome.permissions.remove({ permissions: ['clipboardRead'] }).catch(() => false);
+  }
 });
 chrome.permissions.onAdded.addListener(() => void applyClip());
 chrome.permissions.onRemoved.addListener(() => void applyClip());
