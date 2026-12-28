@@ -40,7 +40,8 @@ export function requestOf(raw: string, base: string, tagOf: (target: string) => 
   const saved = /^\/save\/([0-9a-f]{64})\/(.*)$/.exec(path);
   const below = path.startsWith(base) ? path.slice(base.length) : saved && method === 'GET' && tagOf(saved[2]) === saved[1] ? saved[2] : null;
   if (below === null) return 404;
-  const header: Record<string, string[]> = {};
+  // The page picks the names, "__proto__" included.
+  const header: Record<string, string[]> = Object.create(null);
   for (const l of lines) {
     const colon = l.indexOf(':');
     if (colon <= 0) return 400;

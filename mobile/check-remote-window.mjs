@@ -50,6 +50,11 @@ expect(
 expect('a body sent in chunks', requestOf(req(`POST ${base}x HTTP/1.1`, 'Transfer-Encoding: chunked', '', ''), base), 411);
 expect('a body larger than a call carries', requestOf(req(`POST ${base}x HTTP/1.1`, `Content-Length: ${MAX_BODY + 1}`, '', ''), base), 413);
 expect('a length that does not read', requestOf(req(`POST ${base}x HTTP/1.1`, 'Content-Length: -1', '', ''), base), 400);
+expect(
+  'a header named like a part of every object',
+  requestOf(req(`GET ${base} HTTP/1.1`, '__proto__: x', 'constructor: y', '', ''), base)?.target,
+  '/',
+);
 expect('a head without end', requestOf(req(`GET ${base} HTTP/1.1`, 'X-A: ' + 'a'.repeat(40 << 10)), base), 431);
 
 // A saved file's address goes to Android's downloads, which other apps read, so
