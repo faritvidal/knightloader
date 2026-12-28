@@ -60,12 +60,23 @@ func Repair(ctx context.Context, s *Set, rep *Report, dir string, o Options) err
 		return &NotEnoughError{Damaged: k, Recovery: len(s.Recovery)}
 	}
 
+	budget := o.Memory
+	if budget <= 0 {
+		budget = defaultMemory
+	}
+	// Three matrices of k by k words are held while the system is solved.
+	if need := 6 * int64(k) * int64(k); need > budget {
+		return fmt.Errorf("par2: rebuilding %d slices takes %d MiB of memory, more than the %d MiB a repair may use", k, need>>20, budget>>20)
+	}
 	consts := inputConstants(s.Slices())
 	var rows []Recovery
 	var inv [][]uint16
 	if k > 0 {
 		var ok bool
-		rows, inv, ok = solve(s, consts, globals)
+		rows, inv, ok = solve(ctx, s, consts, globals)
+		if err := ctx.Err(); err != nil {
+			return err
+		}
 		if !ok {
 			return fmt.Errorf("par2: the recovery slices cannot rebuild these %d slices", k)
 		}
@@ -125,33 +136,21 @@ func Repair(ctx context.Context, s *Set, rep *Report, dir string, o Options) err
 
 	if k > 0 {
 		workers := o.workers()
-		budget := o.Memory
-		if budget <= 0 {
-			budget = defaultMemory
-		}
 		const reads = 3
-		width := budget / int64(k+workers+reads)
+		width := (budget - 2*int64(k)*int64(k)) / int64(k+workers+reads)
 		width = max(8, min(width, s.SliceSize)) &^ 7
 
-		// The constant of each intact slice raised to each row's exponent,
-		// worked out once rather than in every pass.
 		type input struct {
 			file  int
 			slice int
-			coef  []uint16
+			c     uint16
 		}
 		inputs := make([]input, 0, present)
 		for i, f := range s.Files {
 			for b := range f.Checks {
-				g := f.first + b
-				if isLost[g] {
-					continue
+				if g := f.first + b; !isLost[g] {
+					inputs = append(inputs, input{i, b, consts[g]})
 				}
-				coef := make([]uint16, k)
-				for r, row := range rows {
-					coef[r] = gfPow(consts[g], row.Exponent)
-				}
-				inputs = append(inputs, input{i, b, coef})
 			}
 		}
 		recovery := map[string]*os.File{}
@@ -226,13 +225,13 @@ func Repair(ctx context.Context, s *Set, rep *Report, dir string, o Options) err
 					stop()
 					continue
 				}
-				coef := inputs[p.in].coef
+				c := inputs[p.in].c
 				var wg sync.WaitGroup
 				for _, part := range parts {
 					wg.Go(func() {
 						var t mulTable
 						for r := part[0]; r < part[1]; r++ {
-							t.set(coef[r])
+							t.set(gfPow(c, rows[r].Exponent))
 							t.mulAdd(acc[r][:n], p.buf[:n])
 						}
 					})
@@ -290,7 +289,7 @@ func Repair(ctx context.Context, s *Set, rep *Report, dir string, o Options) err
 			return err
 		}
 		h := md5.New()
-		if _, err := io.Copy(h, io.NewSectionReader(files[i], 0, s.Files[i].Size)); err != nil {
+		if _, err := io.Copy(h, ctxReader{ctx, io.NewSectionReader(files[i], 0, s.Files[i].Size)}); err != nil {
 			return err
 		}
 		m.add(s.Files[i].Size)
@@ -330,7 +329,7 @@ func split(n, parts int) [][2]int {
 // slices and returns them with the inverse of their matrix. The first k are
 // tried first, as nearly always works; when their matrix is singular the
 // others are taken in until k independent rows are found.
-func solve(s *Set, consts []uint16, lost []int) ([]Recovery, [][]uint16, bool) {
+func solve(ctx context.Context, s *Set, consts []uint16, lost []int) ([]Recovery, [][]uint16, bool) {
 	k := len(lost)
 	row := func(r Recovery) []uint16 {
 		out := make([]uint16, k)
@@ -347,7 +346,7 @@ func solve(s *Set, consts []uint16, lost []int) ([]Recovery, [][]uint16, bool) {
 		return m
 	}
 	rows := s.Recovery[:k]
-	if inv, ok := invert(matrix(rows)); ok {
+	if inv, ok := invert(ctx, matrix(rows)); ok {
 		return rows, inv, true
 	}
 	// Gaussian elimination over the candidates, keeping each row that is not
@@ -356,6 +355,9 @@ func solve(s *Set, consts []uint16, lost []int) ([]Recovery, [][]uint16, bool) {
 	var lead []int
 	rows = nil
 	for _, r := range s.Recovery {
+		if ctx.Err() != nil {
+			return nil, nil, false
+		}
 		v := row(r)
 		for i, b := range basis {
 			if f := v[lead[i]]; f != 0 {
@@ -382,7 +384,7 @@ func solve(s *Set, consts []uint16, lost []int) ([]Recovery, [][]uint16, bool) {
 		lead = append(lead, p)
 		rows = append(rows, r)
 		if len(rows) == k {
-			inv, ok := invert(matrix(rows))
+			inv, ok := invert(ctx, matrix(rows))
 			return rows, inv, ok
 		}
 	}
