@@ -29,6 +29,7 @@ export const ENV_NAMES = [
   'KL_PACKAGE',
   'KL_CATEGORY',
   'KL_EXTRACT_OK',
+  'KL_EXTRACT_EVENT',
 ];
 
 /** One stored row, mirroring eventprog.Program. */

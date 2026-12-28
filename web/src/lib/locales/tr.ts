@@ -3277,6 +3277,7 @@ export const tr: Dict = {
   'settings.scripts.trigger.linkAdded': 'Bir bağlantı eklenir',
   'settings.scripts.trigger.packageDone': 'Bir paket biter',
   'settings.scripts.trigger.extractDone': 'Bir arşivin ayıklanması biter',
+  'settings.scripts.trigger.extractEvent': 'Her ayıklama olayı',
   'settings.scripts.trigger.checksumFailed': 'Bir sağlama toplamı uyuşmaz',
   'settings.scripts.trigger.reconnectDone': 'Bir yeniden bağlanma yapılır',
   'settings.scripts.trigger.accountExpired': 'Bir hesabın süresi dolar',

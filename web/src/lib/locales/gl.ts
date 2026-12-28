@@ -3275,6 +3275,7 @@ export const gl: Dict = {
   'settings.scripts.trigger.linkAdded': 'Engádese unha ligazón',
   'settings.scripts.trigger.packageDone': 'Un paquete remata',
   'settings.scripts.trigger.extractDone': 'Un arquivo remata de extraerse',
+  'settings.scripts.trigger.extractEvent': 'Calquera evento de extracción',
   'settings.scripts.trigger.checksumFailed': 'Unha suma de comprobación non cadra',
   'settings.scripts.trigger.reconnectDone': 'Executouse unha reconexión',
   'settings.scripts.trigger.accountExpired': 'Unha conta caducou',

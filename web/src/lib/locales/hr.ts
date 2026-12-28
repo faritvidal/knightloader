@@ -3292,6 +3292,7 @@ export const hr: Dict = {
   'settings.scripts.trigger.linkAdded': 'Poveznica se doda',
   'settings.scripts.trigger.packageDone': 'Paket završi',
   'settings.scripts.trigger.extractDone': 'Arhiva se raspakira',
+  'settings.scripts.trigger.extractEvent': 'Svaki događaj raspakiravanja',
   'settings.scripts.trigger.checksumFailed': 'Kontrolni zbroj ne odgovara',
   'settings.scripts.trigger.reconnectDone': 'Ponovno spajanje se izvrši',
   'settings.scripts.trigger.accountExpired': 'Račun istekne',

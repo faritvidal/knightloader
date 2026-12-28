@@ -3279,6 +3279,7 @@ export const lt: Dict = {
   'settings.scripts.trigger.linkAdded': 'Pridedama nuoroda',
   'settings.scripts.trigger.packageDone': 'Paketas baigiasi',
   'settings.scripts.trigger.extractDone': 'Archyvas baigiamas išskleisti',
+  'settings.scripts.trigger.extractEvent': 'Bet koks išskleidimo įvykis',
   'settings.scripts.trigger.checksumFailed': 'Kontrolinė suma nesutampa',
   'settings.scripts.trigger.reconnectDone': 'Persijungimas įvyko',
   'settings.scripts.trigger.accountExpired': 'Paskyra nebegalioja',

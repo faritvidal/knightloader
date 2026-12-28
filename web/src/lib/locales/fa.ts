@@ -3267,6 +3267,7 @@ export const fa: Dict = {
   'settings.scripts.trigger.linkAdded': 'پیوندی اضافه می‌شود',
   'settings.scripts.trigger.packageDone': 'بسته‌ای تمام می‌شود',
   'settings.scripts.trigger.extractDone': 'استخراج آرشیوی تمام می‌شود',
+  'settings.scripts.trigger.extractEvent': 'هر رویداد استخراج',
   'settings.scripts.trigger.checksumFailed': 'چک‌سامی نمی‌خواند',
   'settings.scripts.trigger.reconnectDone': 'اتصال دوباره‌ای اجرا شد',
   'settings.scripts.trigger.accountExpired': 'حسابی منقضی شد',

@@ -3264,6 +3264,7 @@ export const da: Dict = {
   'settings.scripts.trigger.linkAdded': 'Et link kommer til',
   'settings.scripts.trigger.packageDone': 'En pakke bliver færdig',
   'settings.scripts.trigger.extractDone': 'Et arkiv bliver pakket færdigt ud',
+  'settings.scripts.trigger.extractEvent': 'Enhver udpakningshændelse',
   'settings.scripts.trigger.checksumFailed': 'En kontrolsum stemmer ikke',
   'settings.scripts.trigger.reconnectDone': 'En genopkobling er kørt',
   'settings.scripts.trigger.accountExpired': 'En konto er udløbet',

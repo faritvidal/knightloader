@@ -3272,6 +3272,7 @@ export const es: Dict = {
   'settings.scripts.trigger.linkAdded': 'Se añade un enlace',
   'settings.scripts.trigger.packageDone': 'Un paquete termina',
   'settings.scripts.trigger.extractDone': 'Un archivo comprimido termina de extraerse',
+  'settings.scripts.trigger.extractEvent': 'Cualquier evento de extracción',
   'settings.scripts.trigger.checksumFailed': 'Una suma de comprobación no cuadra',
   'settings.scripts.trigger.reconnectDone': 'Se ha ejecutado una reconexión',
   'settings.scripts.trigger.accountExpired': 'Una cuenta ha caducado',

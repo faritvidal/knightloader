@@ -3279,6 +3279,7 @@ export const fi: Dict = {
   'settings.scripts.trigger.linkAdded': 'Linkki lisätään',
   'settings.scripts.trigger.packageDone': 'Paketti valmistuu',
   'settings.scripts.trigger.extractDone': 'Arkisto on purettu',
+  'settings.scripts.trigger.extractEvent': 'Mikä tahansa purkutapahtuma',
   'settings.scripts.trigger.checksumFailed': 'Tarkistussumma ei täsmää',
   'settings.scripts.trigger.reconnectDone': 'Uudelleenyhteys on ajettu',
   'settings.scripts.trigger.accountExpired': 'Tili on vanhentunut',

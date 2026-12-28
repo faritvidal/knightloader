@@ -3278,6 +3278,7 @@ export const vi: Dict = {
   'settings.scripts.trigger.linkAdded': 'Một liên kết được thêm vào',
   'settings.scripts.trigger.packageDone': 'Một gói đã xong',
   'settings.scripts.trigger.extractDone': 'Một tệp nén đã giải nén xong',
+  'settings.scripts.trigger.extractEvent': 'Mọi sự kiện giải nén',
   'settings.scripts.trigger.checksumFailed': 'Một mã băm không khớp',
   'settings.scripts.trigger.reconnectDone': 'Một lần kết nối lại đã chạy',
   'settings.scripts.trigger.accountExpired': 'Một tài khoản đã hết hạn',

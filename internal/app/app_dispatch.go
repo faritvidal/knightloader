@@ -1715,6 +1715,7 @@ func (a *App) onUpdate(id string, u core.Update) {
 			// Also recorded as a manual halt, so the next schedule boundary
 			// does not restart the queue.
 			a.manualHalt = true
+			a.scriptHalt = false
 			a.halted = true
 			a.stopMark = ""
 			hitStopMark = true

@@ -3261,6 +3261,7 @@ export const nl: Dict = {
   'settings.scripts.trigger.linkAdded': 'Er komt een link bij',
   'settings.scripts.trigger.packageDone': 'Een pakket is klaar',
   'settings.scripts.trigger.extractDone': 'Een archief is uitgepakt',
+  'settings.scripts.trigger.extractEvent': 'Elke gebeurtenis bij het uitpakken',
   'settings.scripts.trigger.checksumFailed': 'Een controlesom klopt niet',
   'settings.scripts.trigger.reconnectDone': 'Er is opnieuw verbonden',
   'settings.scripts.trigger.accountExpired': 'Een account is verlopen',

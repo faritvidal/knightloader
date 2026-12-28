@@ -3279,6 +3279,7 @@ export const hi: Dict = {
   'settings.scripts.trigger.linkAdded': 'कोई लिंक जुड़ता है',
   'settings.scripts.trigger.packageDone': 'कोई पैकेज पूरा होता है',
   'settings.scripts.trigger.extractDone': 'कोई आर्काइव पूरा खुल जाता है',
+  'settings.scripts.trigger.extractEvent': 'आर्काइव खोलने की कोई भी घटना',
   'settings.scripts.trigger.checksumFailed': 'कोई चेकसम मेल नहीं खाता',
   'settings.scripts.trigger.reconnectDone': 'कोई री-कनेक्ट चल चुका है',
   'settings.scripts.trigger.accountExpired': 'कोई खाता समाप्त हो गया',

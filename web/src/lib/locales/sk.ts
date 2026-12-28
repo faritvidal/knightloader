@@ -3288,6 +3288,7 @@ export const sk: Dict = {
   'settings.scripts.trigger.linkAdded': 'Pribudne odkaz',
   'settings.scripts.trigger.packageDone': 'Balík je hotový',
   'settings.scripts.trigger.extractDone': 'Archív je rozbalený',
+  'settings.scripts.trigger.extractEvent': 'Akákoľvek udalosť rozbaľovania',
   'settings.scripts.trigger.checksumFailed': 'Kontrolný súčet nesedí',
   'settings.scripts.trigger.reconnectDone': 'Prebehlo opätovné pripojenie',
   'settings.scripts.trigger.accountExpired': 'Účet vypršal',

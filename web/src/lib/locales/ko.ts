@@ -3269,6 +3269,7 @@ export const ko: Dict = {
   'settings.scripts.trigger.linkAdded': '링크가 추가됨',
   'settings.scripts.trigger.packageDone': '패키지가 완료됨',
   'settings.scripts.trigger.extractDone': '압축 파일 풀기가 끝남',
+  'settings.scripts.trigger.extractEvent': '압축 풀기의 모든 이벤트',
   'settings.scripts.trigger.checksumFailed': '체크섬이 맞지 않음',
   'settings.scripts.trigger.reconnectDone': '재연결이 실행됨',
   'settings.scripts.trigger.accountExpired': '계정이 만료됨',

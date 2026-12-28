@@ -3296,6 +3296,7 @@ export const he: Dict = {
   'settings.scripts.trigger.linkAdded': 'קישור מתווסף',
   'settings.scripts.trigger.packageDone': 'חבילה מסתיימת',
   'settings.scripts.trigger.extractDone': 'חילוץ ארכיון מסתיים',
+  'settings.scripts.trigger.extractEvent': 'כל אירוע חילוץ',
   'settings.scripts.trigger.checksumFailed': 'סכום ביקורת אינו תואם',
   'settings.scripts.trigger.reconnectDone': 'התחברות מחדש הסתיימה',
   'settings.scripts.trigger.accountExpired': 'חשבון פג',

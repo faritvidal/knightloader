@@ -3278,6 +3278,7 @@ export const sv: Dict = {
   'settings.scripts.trigger.linkAdded': 'En länk kommer till',
   'settings.scripts.trigger.packageDone': 'Ett paket är klart',
   'settings.scripts.trigger.extractDone': 'Ett arkiv är färdiguppackat',
+  'settings.scripts.trigger.extractEvent': 'Alla uppackningshändelser',
   'settings.scripts.trigger.checksumFailed': 'En kontrollsumma stämmer inte',
   'settings.scripts.trigger.reconnectDone': 'En återanslutning har körts',
   'settings.scripts.trigger.accountExpired': 'Ett konto har löpt ut',

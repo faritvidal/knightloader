@@ -3644,6 +3644,7 @@ export const de: Dict = {
   'settings.scripts.trigger.linkAdded': 'Ein Link kommt dazu',
   'settings.scripts.trigger.packageDone': 'Ein Paket ist fertig',
   'settings.scripts.trigger.extractDone': 'Ein Archiv ist fertig entpackt',
+  'settings.scripts.trigger.extractEvent': 'Jedes Entpack-Ereignis',
   'settings.scripts.trigger.checksumFailed': 'Eine Prüfsumme stimmt nicht',
   'settings.scripts.trigger.reconnectDone': 'Ein Reconnect ist gelaufen',
   'settings.scripts.trigger.accountExpired': 'Ein Konto ist abgelaufen',

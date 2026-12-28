@@ -3281,6 +3281,7 @@ export const no: Dict = {
   'settings.scripts.trigger.linkAdded': 'En lenke legges til',
   'settings.scripts.trigger.packageDone': 'En pakke fullføres',
   'settings.scripts.trigger.extractDone': 'Et arkiv er ferdig utpakket',
+  'settings.scripts.trigger.extractEvent': 'Enhver utpakkingshendelse',
   'settings.scripts.trigger.checksumFailed': 'En kontrollsum stemmer ikke',
   'settings.scripts.trigger.reconnectDone': 'En gjenoppkobling har kjørt',
   'settings.scripts.trigger.accountExpired': 'En konto er utløpt',

@@ -3286,6 +3286,7 @@ export const ro: Dict = {
   'settings.scripts.trigger.linkAdded': 'Se adaugă un link',
   'settings.scripts.trigger.packageDone': 'Un pachet este gata',
   'settings.scripts.trigger.extractDone': 'O arhivă s-a dezarhivat',
+  'settings.scripts.trigger.extractEvent': 'Orice eveniment de dezarhivare',
   'settings.scripts.trigger.checksumFailed': 'O sumă de control nu se potrivește',
   'settings.scripts.trigger.reconnectDone': 'O reconectare a rulat',
   'settings.scripts.trigger.accountExpired': 'Un cont a expirat',

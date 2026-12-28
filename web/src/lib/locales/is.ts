@@ -3274,6 +3274,7 @@ export const is: Dict = {
   'settings.scripts.trigger.linkAdded': 'Tengill bætist við',
   'settings.scripts.trigger.packageDone': 'Pakki klárast',
   'settings.scripts.trigger.extractDone': 'Safnskrá klárar afþjöppun',
+  'settings.scripts.trigger.extractEvent': 'Allir atburðir við afþjöppun',
   'settings.scripts.trigger.checksumFailed': 'Gátsumma stemmir ekki',
   'settings.scripts.trigger.reconnectDone': 'Endurtenging hefur keyrt',
   'settings.scripts.trigger.accountExpired': 'Aðgangur er útrunninn',

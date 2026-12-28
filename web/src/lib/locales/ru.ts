@@ -3258,6 +3258,7 @@ export const ru: Dict = {
   'settings.scripts.trigger.linkAdded': 'Добавляется ссылка',
   'settings.scripts.trigger.packageDone': 'Пакет завершается',
   'settings.scripts.trigger.extractDone': 'Архив распаковывается до конца',
+  'settings.scripts.trigger.extractEvent': 'Любое событие распаковки',
   'settings.scripts.trigger.checksumFailed': 'Контрольная сумма не совпадает',
   'settings.scripts.trigger.reconnectDone': 'Переподключение отработало',
   'settings.scripts.trigger.accountExpired': 'Аккаунт истекает',

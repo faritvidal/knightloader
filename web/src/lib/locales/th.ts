@@ -3277,6 +3277,7 @@ export const th: Dict = {
   'settings.scripts.trigger.linkAdded': 'ลิงก์ถูกเพิ่มเข้ามา',
   'settings.scripts.trigger.packageDone': 'แพ็กเกจเสร็จสิ้น',
   'settings.scripts.trigger.extractDone': 'ไฟล์บีบอัดแตกเสร็จ',
+  'settings.scripts.trigger.extractEvent': 'ทุกเหตุการณ์ของการแตกไฟล์',
   'settings.scripts.trigger.checksumFailed': 'เช็กซัมไม่ตรงกัน',
   'settings.scripts.trigger.reconnectDone': 'การเชื่อมต่อใหม่ทำงานไปแล้ว',
   'settings.scripts.trigger.accountExpired': 'บัญชีหมดอายุ',

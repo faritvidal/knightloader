@@ -3292,6 +3292,7 @@ export const sr: Dict = {
   'settings.scripts.trigger.linkAdded': 'Веза се дода',
   'settings.scripts.trigger.packageDone': 'Пакет се заврши',
   'settings.scripts.trigger.extractDone': 'Архива се распакује',
+  'settings.scripts.trigger.extractEvent': 'Сваки догађај распакивања',
   'settings.scripts.trigger.checksumFailed': 'Контролна сума не одговара',
   'settings.scripts.trigger.reconnectDone': 'Поновно повезивање се изврши',
   'settings.scripts.trigger.accountExpired': 'Налог истекне',

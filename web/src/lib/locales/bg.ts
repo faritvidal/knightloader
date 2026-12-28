@@ -3279,6 +3279,7 @@ export const bg: Dict = {
   'settings.scripts.trigger.linkAdded': 'Добавена е връзка',
   'settings.scripts.trigger.packageDone': 'Пакет е готов',
   'settings.scripts.trigger.extractDone': 'Архив е разархивиран докрай',
+  'settings.scripts.trigger.extractEvent': 'Всяко събитие при разархивиране',
   'settings.scripts.trigger.checksumFailed': 'Контролна сума не съвпада',
   'settings.scripts.trigger.reconnectDone': 'Повторно свързване е минало',
   'settings.scripts.trigger.accountExpired': 'Акаунт е изтекъл',

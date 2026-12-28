@@ -132,7 +132,7 @@ const SCHEDULE = [
 const AUTOMATION = {
   'GET eventtargets': [], 'GET eventprograms': [], 'GET mediahooks': [],
   'GET scripts/triggers': [
-    'task.done', 'task.failed', 'queue.idle', 'manual', 'link.added', 'package.done', 'extract.done', 'checksum.failed', 'reconnect.done',
+    'task.done', 'task.failed', 'queue.idle', 'manual', 'link.added', 'package.done', 'extract.done', 'extract.event', 'checksum.failed', 'reconnect.done',
     'account.expired', 'captcha.pending',
   ],
   'GET eventtargets/placeholders': [{ name: 'event', scope: 'always' }, { name: 'instance', scope: 'always' }],

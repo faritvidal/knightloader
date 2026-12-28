@@ -3277,6 +3277,7 @@ export const ms: Dict = {
   'settings.scripts.trigger.linkAdded': 'Satu pautan ditambah',
   'settings.scripts.trigger.packageDone': 'Satu pakej siap',
   'settings.scripts.trigger.extractDone': 'Satu arkib selesai dinyahzip',
+  'settings.scripts.trigger.extractEvent': 'Sebarang peristiwa nyahzip',
   'settings.scripts.trigger.checksumFailed': 'Satu checksum tidak sepadan',
   'settings.scripts.trigger.reconnectDone': 'Satu sambung semula telah berjalan',
   'settings.scripts.trigger.accountExpired': 'Satu akaun telah tamat tempoh',

@@ -113,12 +113,12 @@ type entry struct {
 
 // taskTriggers is every trigger that can carry a task, which is not the same as
 // every trigger that does. task.done, task.failed, link.added and
-// checksum.failed always carry one; extract.done and captcha.pending carry one
-// when the app could name the download. The picker says "can carry it" rather
-// than picking one of the two half-truths.
+// checksum.failed always carry one; extract.done, extract.event and
+// captcha.pending carry one when the app could name the download. The picker
+// says "can carry it" rather than picking one of the two half-truths.
 var taskTriggers = []script.Trigger{
 	script.TriggerTaskDone, script.TriggerTaskFailed, script.TriggerLinkAdded,
-	script.TriggerChecksumFailed, script.TriggerExtractDone, script.TriggerCaptchaPending,
+	script.TriggerChecksumFailed, script.TriggerExtractDone, script.TriggerExtractEvent, script.TriggerCaptchaPending,
 }
 
 // table is every placeholder this build knows, in the order the picker shows
@@ -171,6 +171,7 @@ func buildTable() []entry {
 		extractEntry("extract.name", func(v script.ExtractView) string { return v.Name }),
 		extractEntry("extract.dir", func(v script.ExtractView) string { return v.Dir }),
 		extractEntry("extract.package", func(v script.ExtractView) string { return v.Package }),
+		extractEntry("extract.event", func(v script.ExtractView) string { return string(v.Event) }),
 		extractEntry("extract.ok", func(v script.ExtractView) string { return btoa(v.OK) }),
 		extractEntry("extract.error", func(v script.ExtractView) string { return v.Error }),
 		extractEntry("extract.files", func(v script.ExtractView) string { return itoa(v.Files) }),
@@ -234,7 +235,7 @@ func packageEntry(name string, get func(script.PackageView) string) entry {
 
 func extractEntry(name string, get func(script.ExtractView) string) entry {
 	return entry{
-		Placeholder{Name: name, Scope: ScopeExtract, Triggers: []script.Trigger{script.TriggerExtractDone}},
+		Placeholder{Name: name, Scope: ScopeExtract, Triggers: []script.Trigger{script.TriggerExtractDone, script.TriggerExtractEvent}},
 		func(f script.Firing, _ string) string {
 			if f.Extract == nil {
 				return ""
@@ -456,7 +457,7 @@ func SampleFiring(now time.Time) script.Firing {
 		},
 		Extract: &script.ExtractView{
 			JobID: "test-job", Name: "test-archive.rar", Dir: "/downloads/Test package",
-			Package: "Test package", OK: true, Files: 3, Bytes: 1024 * 1024 * 700,
+			Package: "Test package", Event: script.ExtractDone, OK: true, Files: 3, Bytes: 1024 * 1024 * 700,
 		},
 		Reconnect: &script.ReconnectView{OK: true, Changed: true, From: "203.0.113.7", To: "203.0.113.9", Checks: 2},
 		Account:   &script.AccountView{Service: "example", Label: "Test account", Tier: "premium", Expiry: now.Format(time.RFC3339)},

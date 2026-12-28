@@ -3277,6 +3277,7 @@ export const ar: Dict = {
   'settings.scripts.trigger.linkAdded': 'يُضاف رابط',
   'settings.scripts.trigger.packageDone': 'تنتهي حزمة',
   'settings.scripts.trigger.extractDone': 'ينتهي فك ضغط أرشيف',
+  'settings.scripts.trigger.extractEvent': 'أي حدث لفك الضغط',
   'settings.scripts.trigger.checksumFailed': 'لا يتطابق مجموع تحقق',
   'settings.scripts.trigger.reconnectDone': 'تجري إعادة اتصال',
   'settings.scripts.trigger.accountExpired': 'ينتهي حساب',

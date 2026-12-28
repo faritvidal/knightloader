@@ -24,7 +24,11 @@
 //     binding takes a task ID from the script, so a script cannot name
 //     another task, and none can pass the empty ID that RestartTasks reads
 //     as "every task".
-//   - queue: a read-only QueueView (files, disabled, running, idle).
+//   - queue: a read-only QueueView (files, disabled, running, unpacking,
+//     idle).
+//   - queue.pause(), queue.stop() and queue.resume(): the three buttons of the
+//     queue bar. resume lifts only a stop a script made, so a script cannot
+//     start a queue its owner stopped by hand.
 //   - trigger: kind and firedAt, so a RunNow test run can tell itself apart.
 //   - pkg, extraction, reconnect, account, captcha: read-only views present
 //     only for the trigger that carries them. "pkg" because `package` is
@@ -39,9 +43,8 @@
 // database), HTTP (it could exfiltrate task data from inside a home LAN),
 // processes (arbitrary code execution; starting a program on an event is
 // internal/eventprog, set up in the settings rather than from a script),
-// loading further code, queue-wide actions or new downloads
-// (internal/schedule covers timed queue actions), settings and credentials,
-// and a persistent property store.
+// loading further code, new downloads, settings and credentials, and a
+// persistent property store.
 //
 // # Limits
 //
@@ -107,6 +110,9 @@ const (
 	// starts with `if (!extraction.ok) return;`. A cancelled extraction does
 	// not fire it.
 	TriggerExtractDone Trigger = "extract.done"
+	// TriggerExtractEvent fires on every step of an unpacking, a cancelled one
+	// included; Extract.Event says which. Progress is not a step.
+	TriggerExtractEvent Trigger = "extract.event"
 	// TriggerChecksumFailed fires when a finished file's hash did not match.
 	// A file with no checksum, or one that could not be read, is unverified
 	// rather than wrong and does not fire it.
@@ -129,7 +135,7 @@ const (
 func (t Trigger) Valid() bool {
 	switch t {
 	case TriggerTaskDone, TriggerTaskFailed, TriggerQueueIdle, TriggerOnDemand,
-		TriggerLinkAdded, TriggerPackageDone, TriggerExtractDone, TriggerChecksumFailed,
+		TriggerLinkAdded, TriggerPackageDone, TriggerExtractDone, TriggerExtractEvent, TriggerChecksumFailed,
 		TriggerReconnectDone, TriggerAccountExpired, TriggerCaptchaPending:
 		return true
 	default:
@@ -149,7 +155,7 @@ func (t Trigger) Published() bool {
 func AllTriggers() []Trigger {
 	return []Trigger{
 		TriggerTaskDone, TriggerTaskFailed, TriggerQueueIdle, TriggerOnDemand,
-		TriggerLinkAdded, TriggerPackageDone, TriggerExtractDone, TriggerChecksumFailed,
+		TriggerLinkAdded, TriggerPackageDone, TriggerExtractDone, TriggerExtractEvent, TriggerChecksumFailed,
 		TriggerReconnectDone, TriggerAccountExpired, TriggerCaptchaPending,
 	}
 }

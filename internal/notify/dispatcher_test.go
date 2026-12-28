@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -218,5 +219,23 @@ func TestAMessageBeingSentIsWaiting(t *testing.T) {
 	h := healthOf(t, d, "1", func(h Health) bool { return len(h.Recent) == 1 })
 	if h.Recent[0].Outcome != OutcomeWaiting || h.Recent[0].At.IsZero() {
 		t.Errorf("recent = %+v, want one waiting message", h.Recent)
+	}
+}
+
+// extract.done already tells such a channel how an unpacking ended.
+func TestAChannelWithNoEventsPickedIsNotToldEveryUnpackingStep(t *testing.T) {
+	in := newInbox(t, http.StatusOK)
+	d := dispatcher(t)
+	d.Set([]kit.Channel{webhook("all", in.srv.URL, kit.OnAlways)})
+	d.On(script.Firing{Trigger: script.TriggerExtractEvent, Extract: &script.ExtractView{Event: script.ExtractDone, OK: true}})
+	d.On(script.Firing{Trigger: script.TriggerExtractDone, Extract: &script.ExtractView{OK: true}})
+	if body := in.wait(t); !strings.Contains(body, `"event":"extract.done"`) {
+		t.Errorf("the channel got %s", body)
+	}
+
+	d.Set([]kit.Channel{webhook("picked", in.srv.URL, kit.OnAlways, "extract.event")})
+	d.On(script.Firing{Trigger: script.TriggerExtractEvent, Extract: &script.ExtractView{Event: script.ExtractStarted}})
+	if body := in.wait(t); !strings.Contains(body, `"event":"extract.event"`) {
+		t.Errorf("a channel that asked for the steps got %s", body)
 	}
 }

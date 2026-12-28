@@ -3273,6 +3273,7 @@ export const eu: Dict = {
   'settings.scripts.trigger.linkAdded': 'Esteka bat gehitzen da',
   'settings.scripts.trigger.packageDone': 'Pakete bat amaitzen da',
   'settings.scripts.trigger.extractDone': 'Artxibo bat erauzten amaitzen da',
+  'settings.scripts.trigger.extractEvent': 'Erauzketako edozein gertaera',
   'settings.scripts.trigger.checksumFailed': 'Kontrol-batura bat ez dator bat',
   'settings.scripts.trigger.reconnectDone': 'Birkonexio bat exekutatu da',
   'settings.scripts.trigger.accountExpired': 'Kontu bat iraungi da',

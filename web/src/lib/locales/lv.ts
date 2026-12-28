@@ -3269,6 +3269,7 @@ export const lv: Dict = {
   'settings.scripts.trigger.linkAdded': 'Saite tiek pievienota',
   'settings.scripts.trigger.packageDone': 'Pakotne pabeidzas',
   'settings.scripts.trigger.extractDone': 'Arhīvs ir izpakots līdz galam',
+  'settings.scripts.trigger.extractEvent': 'Jebkurš izpakošanas notikums',
   'settings.scripts.trigger.checksumFailed': 'Kontrolsumma nesakrīt',
   'settings.scripts.trigger.reconnectDone': 'Atkalsavienošanās ir nostrādājusi',
   'settings.scripts.trigger.accountExpired': 'Konts ir notecējis',

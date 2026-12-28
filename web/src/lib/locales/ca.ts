@@ -3264,6 +3264,7 @@ export const ca: Dict = {
   'settings.scripts.trigger.linkAdded': 'Un enllaç s’afegeix',
   'settings.scripts.trigger.packageDone': 'Un paquet acaba',
   'settings.scripts.trigger.extractDone': 'Un arxiu s’acaba d’extreure',
+  'settings.scripts.trigger.extractEvent': 'Qualsevol esdeveniment d’extracció',
   'settings.scripts.trigger.checksumFailed': 'Una suma de verificació no coincideix',
   'settings.scripts.trigger.reconnectDone': 'Una reconnexió s’ha executat',
   'settings.scripts.trigger.accountExpired': 'Un compte ha caducat',

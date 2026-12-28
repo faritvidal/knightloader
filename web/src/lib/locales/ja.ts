@@ -3278,6 +3278,7 @@ export const ja: Dict = {
   'settings.scripts.trigger.linkAdded': 'リンクが追加された',
   'settings.scripts.trigger.packageDone': 'パッケージが完了した',
   'settings.scripts.trigger.extractDone': 'アーカイブの展開が終わった',
+  'settings.scripts.trigger.extractEvent': '展開に関するすべてのイベント',
   'settings.scripts.trigger.checksumFailed': 'チェックサムが一致しない',
   'settings.scripts.trigger.reconnectDone': '再接続が実行された',
   'settings.scripts.trigger.accountExpired': 'アカウントが期限切れになった',

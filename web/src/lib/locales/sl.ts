@@ -3277,6 +3277,7 @@ export const sl: Dict = {
   'settings.scripts.trigger.linkAdded': 'Povezava se doda',
   'settings.scripts.trigger.packageDone': 'Paket je končan',
   'settings.scripts.trigger.extractDone': 'Arhiv je razpakiran',
+  'settings.scripts.trigger.extractEvent': 'Vsak dogodek razpakiranja',
   'settings.scripts.trigger.checksumFailed': 'Kontrolna vsota se ne ujema',
   'settings.scripts.trigger.reconnectDone': 'Ponovna povezava je stekla',
   'settings.scripts.trigger.accountExpired': 'Račun je potekel',

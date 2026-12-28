@@ -3263,6 +3263,7 @@ export const pl: Dict = {
   'settings.scripts.trigger.linkAdded': 'Dochodzi link',
   'settings.scripts.trigger.packageDone': 'Paczka jest gotowa',
   'settings.scripts.trigger.extractDone': 'Archiwum jest rozpakowane',
+  'settings.scripts.trigger.extractEvent': 'Każde zdarzenie rozpakowywania',
   'settings.scripts.trigger.checksumFailed': 'Suma kontrolna się nie zgadza',
   'settings.scripts.trigger.reconnectDone': 'Ponowne łączenie przebiegło',
   'settings.scripts.trigger.accountExpired': 'Konto wygasło',

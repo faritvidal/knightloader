@@ -429,6 +429,9 @@ type App struct {
 	// evaluated against, so a stop made at 03:00 is still in force when a window
 	// ends at 06:00 instead of being lifted by it.
 	manualHalt bool
+	// scriptHalt marks a manualHalt a script made, which a script may lift
+	// again. Every other write to manualHalt clears it.
+	scriptHalt bool
 	// budget is the speed limit shared out between the backends (see
 	// app_budget.go).
 	budget budget

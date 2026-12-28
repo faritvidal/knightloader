@@ -34,6 +34,9 @@ func TestSeverityFollowsTheOutcome(t *testing.T) {
 		{script.Firing{Trigger: script.TriggerPackageDone, Package: &script.PackageView{Failed: 1}}, kit.SeverityFailure},
 		{script.Firing{Trigger: script.TriggerPackageDone, Package: &script.PackageView{}}, kit.SeveritySuccess},
 		{script.Firing{Trigger: script.TriggerExtractDone, Extract: &script.ExtractView{}}, kit.SeverityFailure},
+		{script.Firing{Trigger: script.TriggerExtractEvent, Extract: &script.ExtractView{Event: script.ExtractStarted}}, kit.SeverityInfo},
+		{script.Firing{Trigger: script.TriggerExtractEvent, Extract: &script.ExtractView{Event: script.ExtractFailed}}, kit.SeverityFailure},
+		{script.Firing{Trigger: script.TriggerExtractEvent, Extract: &script.ExtractView{Event: script.ExtractDone, OK: true}}, kit.SeveritySuccess},
 		{script.Firing{Trigger: script.TriggerReconnectDone, Reconnect: &script.ReconnectView{OK: true}}, kit.SeveritySuccess},
 		{script.Firing{Trigger: script.TriggerCaptchaPending}, kit.SeverityWarning},
 		{script.Firing{Trigger: script.TriggerAccountExpired}, kit.SeverityWarning},
@@ -57,5 +60,13 @@ func TestTestSendsToADisabledDraft(t *testing.T) {
 	case <-hit:
 	default:
 		t.Error("nothing was sent")
+	}
+}
+
+func TestAnUnpackingThatStartsIsNotReportedAsAFailure(t *testing.T) {
+	e := Event(script.Firing{Trigger: script.TriggerExtractEvent,
+		Extract: &script.ExtractView{Event: script.ExtractStarted, Name: "set.part1.rar"}}, "")
+	if e.Title != "Unpacking started" || e.Body != "set.part1.rar" {
+		t.Errorf("event = %q / %q", e.Title, e.Body)
 	}
 }

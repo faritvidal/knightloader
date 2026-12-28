@@ -3265,6 +3265,7 @@ export const zh: Dict = {
   'settings.scripts.trigger.linkAdded': '有链接加进来',
   'settings.scripts.trigger.packageDone': '一个包完成了',
   'settings.scripts.trigger.extractDone': '一个压缩包解压完了',
+  'settings.scripts.trigger.extractEvent': '任何解压事件',
   'settings.scripts.trigger.checksumFailed': '校验和不一致',
   'settings.scripts.trigger.reconnectDone': '重新拨号跑过一次',
   'settings.scripts.trigger.accountExpired': '一个账户过期了',

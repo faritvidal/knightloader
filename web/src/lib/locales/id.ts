@@ -3278,6 +3278,7 @@ export const id: Dict = {
   'settings.scripts.trigger.linkAdded': 'Sebuah tautan ditambahkan',
   'settings.scripts.trigger.packageDone': 'Sebuah paket selesai',
   'settings.scripts.trigger.extractDone': 'Sebuah arsip selesai dibongkar',
+  'settings.scripts.trigger.extractEvent': 'Setiap kejadian pembongkaran arsip',
   'settings.scripts.trigger.checksumFailed': 'Sebuah checksum tidak cocok',
   'settings.scripts.trigger.reconnectDone': 'Sambung ulang telah berjalan',
   'settings.scripts.trigger.accountExpired': 'Sebuah akun kedaluwarsa',

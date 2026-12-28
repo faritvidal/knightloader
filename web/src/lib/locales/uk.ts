@@ -3279,6 +3279,7 @@ export const uk: Dict = {
   'settings.scripts.trigger.linkAdded': 'Додається посилання',
   'settings.scripts.trigger.packageDone': 'Пакет завершується',
   'settings.scripts.trigger.extractDone': 'Архів розпаковано',
+  'settings.scripts.trigger.extractEvent': 'Будь-яка подія розпакування',
   'settings.scripts.trigger.checksumFailed': 'Контрольна сума не збігається',
   'settings.scripts.trigger.reconnectDone': 'Перепідключення відбулося',
   'settings.scripts.trigger.accountExpired': 'Обліковий запис сплив',

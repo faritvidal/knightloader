@@ -3278,6 +3278,7 @@ export const el: Dict = {
   'settings.scripts.trigger.linkAdded': 'Ένας σύνδεσμος προστίθεται',
   'settings.scripts.trigger.packageDone': 'Ένα πακέτο ολοκληρώνεται',
   'settings.scripts.trigger.extractDone': 'Ένα συμπιεσμένο αρχείο ολοκληρώνει την αποσυμπίεση',
+  'settings.scripts.trigger.extractEvent': 'Κάθε συμβάν αποσυμπίεσης',
   'settings.scripts.trigger.checksumFailed': 'Ένα άθροισμα ελέγχου δεν ταιριάζει',
   'settings.scripts.trigger.reconnectDone': 'Μια επανασύνδεση έτρεξε',
   'settings.scripts.trigger.accountExpired': 'Ένας λογαριασμός έληξε',

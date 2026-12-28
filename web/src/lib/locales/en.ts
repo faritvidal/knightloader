@@ -3999,6 +3999,7 @@ export const en = {
   'settings.scripts.trigger.linkAdded': 'A link is added',
   'settings.scripts.trigger.packageDone': 'A package finishes',
   'settings.scripts.trigger.extractDone': 'An archive finishes unpacking',
+  'settings.scripts.trigger.extractEvent': 'Any unpacking event',
   'settings.scripts.trigger.checksumFailed': 'A checksum does not match',
   'settings.scripts.trigger.reconnectDone': 'A reconnect has run',
   'settings.scripts.trigger.accountExpired': 'An account has lapsed',

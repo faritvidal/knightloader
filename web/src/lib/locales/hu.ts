@@ -3278,6 +3278,7 @@ export const hu: Dict = {
   'settings.scripts.trigger.linkAdded': 'Egy link hozzáadódik',
   'settings.scripts.trigger.packageDone': 'Egy csomag elkészül',
   'settings.scripts.trigger.extractDone': 'Egy archívum kicsomagolása befejeződik',
+  'settings.scripts.trigger.extractEvent': 'Bármely kicsomagolási esemény',
   'settings.scripts.trigger.checksumFailed': 'Egy ellenőrzőösszeg nem egyezik',
   'settings.scripts.trigger.reconnectDone': 'Lefutott egy újracsatlakozás',
   'settings.scripts.trigger.accountExpired': 'Egy fiók lejárt',

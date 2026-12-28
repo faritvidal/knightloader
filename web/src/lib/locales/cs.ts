@@ -3288,6 +3288,7 @@ export const cs: Dict = {
   'settings.scripts.trigger.linkAdded': 'Přibude odkaz',
   'settings.scripts.trigger.packageDone': 'Balíček se dokončí',
   'settings.scripts.trigger.extractDone': 'Archiv se dorozbalí',
+  'settings.scripts.trigger.extractEvent': 'Jakákoli událost rozbalování',
   'settings.scripts.trigger.checksumFailed': 'Kontrolní součet nesedí',
   'settings.scripts.trigger.reconnectDone': 'Proběhne znovupřipojení',
   'settings.scripts.trigger.accountExpired': 'Účet propadne',

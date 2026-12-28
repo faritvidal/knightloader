@@ -205,9 +205,14 @@ func (d *Dispatcher) On(f script.Firing) {
 }
 
 // takes is the kit's own rule for whether a channel carries an event, asked
-// before queueing so a burst of events nobody wants never fills a queue.
+// before queueing so a burst of events nobody wants never fills a queue. A
+// channel that takes every event leaves out extract.event, whose last step
+// would repeat extract.done.
 func takes(c kit.Channel, kind string, sev kit.Severity) bool {
 	if !c.Enabled || (len(c.Events) > 0 && !slices.Contains(c.Events, kind)) {
+		return false
+	}
+	if len(c.Events) == 0 && kind == string(script.TriggerExtractEvent) {
 		return false
 	}
 	switch c.On {

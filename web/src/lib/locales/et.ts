@@ -3269,6 +3269,7 @@ export const et: Dict = {
   'settings.scripts.trigger.linkAdded': 'Link tuleb juurde',
   'settings.scripts.trigger.packageDone': 'Pakk saab valmis',
   'settings.scripts.trigger.extractDone': 'Arhiiv saab lahti pakitud',
+  'settings.scripts.trigger.extractEvent': 'Iga lahtipakkimise sündmus',
   'settings.scripts.trigger.checksumFailed': 'Kontrollsumma ei klapi',
   'settings.scripts.trigger.reconnectDone': 'Taasühendus on läbi käinud',
   'settings.scripts.trigger.accountExpired': 'Konto on aegunud',
