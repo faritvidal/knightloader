@@ -293,7 +293,7 @@ func TestTheDebridDriveReadsThroughTheTunnelWithDebridOn(t *testing.T) {
 	connectedVPN(t, a)
 	a.VPN.SetRoutes(vpnconn.Routes{Debrid: true})
 	a.bmu.Lock()
-	a.debrid["realdebrid"] = a.torrentsVia("realdebrid", driveAccount{}, &routeSpy{name: "links", events: make(chan string, 4)}, engineHandoff{a.Engine, a})
+	a.debrid["realdebrid"] = a.torrentsVia("realdebrid", driveAccount{}, &routeSpy{name: "links", events: make(chan string, 4)}, engineHandoff{a.Engine, a}, a.onUpdate)
 	a.bmu.Unlock()
 
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

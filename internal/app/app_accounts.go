@@ -149,12 +149,13 @@ func (a *App) rewireBackends() {
 		svc     debrid.Service
 		account string
 		prio    int
+		cred    accounts.Credential
 	}
 	var configured []debridSetup
 	for _, s := range debridServices {
 		for _, acct := range a.routedAccounts(s.id) {
 			if svc := s.build(acct.cred); svc != nil {
-				configured = append(configured, debridSetup{svc: svc, account: acct.account, prio: s.prio})
+				configured = append(configured, debridSetup{svc: svc, account: acct.account, prio: s.prio, cred: acct.cred})
 			}
 		}
 	}
@@ -181,10 +182,10 @@ func (a *App) rewireBackends() {
 			hostsByService[serviceID] = hosts
 		}
 		slot := resolver.SlotID(serviceID, d.account)
-		var be backend = a.linkBackend(slot, d.svc, eng)
+		var be backend = a.linkBackend(slot, d.svc, eng, a.updateHiding(d.cred))
 		ts, torrents := d.svc.(debrid.TorrentService)
 		if torrents {
-			be = a.torrentsVia(slot, ts, be, eng)
+			be = a.torrentsVia(slot, ts, be, eng, a.updateHiding(d.cred))
 		}
 		newDebrid[slot] = be
 		wired[slot] = true
@@ -279,8 +280,8 @@ func (a *App) rewireBackends() {
 		for _, acct := range torboxAccounts {
 			c := torbox.NewClient(acct.cred.APIKey)
 			slot := resolver.SlotID("torbox", acct.account)
-			links := torbox.NewBackend(c, eng, a.torboxHandovers.of(slot, torbox.NewHandovers), a.onUpdate)
-			be := a.torrentsVia(slot, torbox.NewTorrents(c), links, eng)
+			links := torbox.NewBackend(c, eng, a.torboxHandovers.of(slot, torbox.NewHandovers), a.updateHiding(acct.cred))
+			be := a.torrentsVia(slot, torbox.NewTorrents(c), links, eng, a.updateHiding(acct.cred))
 			newDebrid[slot] = be
 			wired[slot] = true
 			if acct.account == "" {
@@ -1647,8 +1648,26 @@ func (a *App) accountPauses(service, account string) []AccountPause {
 // linkBackend builds the backend that unlocks svc's hoster links for the
 // account in slot and hands them to eng. It carries on with the links the
 // slot's previous backend handed on.
-func (a *App) linkBackend(slot string, svc debrid.Service, eng debrid.Downloader) *debrid.Backend {
-	return debrid.NewBackend(svc, eng, a.debridHandovers.of(slot, debrid.NewHandovers), a.onUpdate)
+func (a *App) linkBackend(slot string, svc debrid.Service, eng debrid.Downloader, onUpdate func(string, core.Update)) *debrid.Backend {
+	return debrid.NewBackend(svc, eng, a.debridHandovers.of(slot, debrid.NewHandovers), onUpdate)
+}
+
+// updateHiding is onUpdate for the backends of an account, with the account's
+// key and password taken out of a failure. A service can quote them back, and
+// whoever sees the task sees its error.
+func (a *App) updateHiding(c accounts.Credential) func(string, core.Update) {
+	var pairs []string
+	for _, secret := range []string{c.APIKey, c.Password} {
+		// A very short one would take ordinary words apart.
+		if len(secret) >= 6 {
+			pairs = append(pairs, secret, "********")
+		}
+	}
+	hide := strings.NewReplacer(pairs...)
+	return func(taskID string, u core.Update) {
+		u.Err = hide.Replace(u.Err)
+		a.onUpdate(taskID, u)
+	}
 }
 
 // perSlot keeps one *T for every account slot, made on first use, so the

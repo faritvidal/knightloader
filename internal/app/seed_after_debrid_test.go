@@ -90,7 +90,7 @@ func seedAfterDebridApp(t *testing.T, seed bool, held map[string][]byte) *App {
 	}
 	a.bmu.Lock()
 	a.debrid["fakedebrid"] = a.torrentsVia("fakedebrid", &packService{origin: origin.URL, held: held},
-		&routeSpy{name: "links", events: make(chan string, 4)}, engineHandoff{a.Engine, a})
+		&routeSpy{name: "links", events: make(chan string, 4)}, engineHandoff{a.Engine, a}, a.onUpdate)
 	a.bmu.Unlock()
 	a.Registry.Register(debrid.Resolver{ServiceID: "fakedebrid", Prio: 90, Torrents: true})
 	return a

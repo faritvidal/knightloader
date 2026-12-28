@@ -98,7 +98,7 @@ func openAccountApp(t *testing.T, dir string, site *fakeAccount, keep bool) *App
 		t.Fatal(err)
 	}
 	a.bmu.Lock()
-	a.debrid["fakedebrid"] = a.torrentsVia("fakedebrid", site, &routeSpy{name: "links", events: make(chan string, 16)}, engineHandoff{a.Engine, a})
+	a.debrid["fakedebrid"] = a.torrentsVia("fakedebrid", site, &routeSpy{name: "links", events: make(chan string, 16)}, engineHandoff{a.Engine, a}, a.onUpdate)
 	a.bmu.Unlock()
 	a.Registry.Register(debrid.Resolver{ServiceID: "fakedebrid", Prio: 90, Torrents: true})
 	return a
@@ -297,7 +297,7 @@ func TestARewireLeavesTheTorrentsInFlightWithinReach(t *testing.T) {
 
 	// What rewireBackends does for the account.
 	a.bmu.Lock()
-	a.debrid["fakedebrid"] = a.torrentsVia("fakedebrid", site, &routeSpy{name: "links", events: make(chan string, 16)}, engineHandoff{a.Engine, a})
+	a.debrid["fakedebrid"] = a.torrentsVia("fakedebrid", site, &routeSpy{name: "links", events: make(chan string, 16)}, engineHandoff{a.Engine, a}, a.onUpdate)
 	a.bmu.Unlock()
 	a.Remove("m1", EraseNothing)
 
@@ -406,7 +406,7 @@ func TestAJobAddedWhileTheAppClosesIsCarriedOn(t *testing.T) {
 	first, stop := appBeforeRestart(t, dir, site)
 	slow := &slowAdd{fakeAccount: site, asked: make(chan struct{}), answer: make(chan struct{})}
 	first.bmu.Lock()
-	first.debrid["fakedebrid"] = first.torrentsVia("fakedebrid", slow, &routeSpy{name: "links", events: make(chan string, 16)}, engineHandoff{first.Engine, first})
+	first.debrid["fakedebrid"] = first.torrentsVia("fakedebrid", slow, &routeSpy{name: "links", events: make(chan string, 16)}, engineHandoff{first.Engine, first}, first.onUpdate)
 	first.bmu.Unlock()
 	queueTorrent(first, &core.Task{ID: "m1", URL: debridMagnet, Status: core.StatusQueued, Enabled: true})
 	select {
@@ -539,7 +539,7 @@ func TestADebridTorrentArrivesThroughTheEngineUnderOneTask(t *testing.T) {
 	}
 	svc := &cachedTorrents{origin: origin.URL}
 	a.bmu.Lock()
-	a.debrid["fakedebrid"] = a.torrentsVia("fakedebrid", svc, &routeSpy{name: "links", events: make(chan string, 4)}, engineHandoff{a.Engine, a})
+	a.debrid["fakedebrid"] = a.torrentsVia("fakedebrid", svc, &routeSpy{name: "links", events: make(chan string, 4)}, engineHandoff{a.Engine, a}, a.onUpdate)
 	a.bmu.Unlock()
 	a.Registry.Register(debrid.Resolver{ServiceID: "fakedebrid", Prio: 90, Torrents: true})
 

@@ -265,8 +265,8 @@ func (a *App) carriesOnLocked(t *core.Task) bool {
 
 // torrentsVia lets a debrid slot take torrents through svc as well, with links
 // still doing everything else.
-func (a *App) torrentsVia(slot string, svc debrid.TorrentService, links backend, eng engineHandoff) backend {
-	tb := debrid.NewTorrentBackend(svc, links, eng, a.serviceRuns.of(slot), a.onUpdate)
+func (a *App) torrentsVia(slot string, svc debrid.TorrentService, links backend, eng engineHandoff, onUpdate func(string, core.Update)) backend {
+	tb := debrid.NewTorrentBackend(svc, links, eng, a.serviceRuns.of(slot), onUpdate)
 	tb.Files = a.torrentSelection
 	tb.Rules = a.torrentRules
 	tb.Keep = func() bool { return a.Settings.Get().Torrent.KeepOnService }
