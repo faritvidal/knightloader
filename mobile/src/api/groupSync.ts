@@ -130,9 +130,10 @@ export async function followGroups(read: ServerConnection[], answering: ServerCo
       first.from && heard.some((c) => c.id === first.from?.id) ? first : await fetchGroupRoster(heard);
     away.push(...(roster.away ?? []));
     behind.push(...roster.behind);
+    if (!known) continue;
+    // The opener sees what is typed into the window, so only an approved one is asked.
     const opener = roster.from;
     if (opener) for (const [id, route] of Object.entries(roster.routes)) reach[id] = { opener, route };
-    if (!known) continue;
     const change = followGroup({
       saved: mine,
       live: [...sealed, ...(roster.members ?? [])].filter((s) => counts(s.instanceId)),

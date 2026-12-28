@@ -152,6 +152,15 @@ function phone(saved, star) {
   expect('the star settles it', (await p.round({ nas: [], stranger: ['nas'] })).list, ['nas']);
 }
 {
+  const p = phone([conn('stranger'), conn('nas')]);
+  const { reach } = await p.round({ stranger: ['nas'], nas: [] });
+  expect('while they do, neither opens the window of the other', Object.keys(reach), []);
+  await p.connections.makeDefault(conn('nas'));
+  await p.round({ stranger: ['nas'], nas: ['desk'], desk: ['nas'] });
+  const later = await p.round({ stranger: ['nas'], nas: ['desk'], desk: ['nas'] });
+  expect('an approved one does', Object.entries(later.reach).map(([id, r]) => [id, r.opener.instanceId]), [['desk', 'nas']]);
+}
+{
   const p = phone([conn('nas'), conn('stranger')], 'nas');
   expect('a star set before vouches for the group', (await p.round({ nas: ['desk'], desk: ['nas'], stranger: ['nas'] })).list, ['desk', 'nas']);
 }
@@ -163,6 +172,13 @@ function phone(saved, star) {
 }
 {
   const p = phone([conn('nas')]);
+  await p.connections.vouchFor(conn('nas'), 'nas');
+  expect('an instance whose code was scanned vouches for the group', (await p.round({ nas: ['desk'], desk: ['nas'], stranger: ['nas'] })).list, ['desk', 'nas']);
+  await p.connections.vouchFor(conn('nas'), 'attic');
+  expect('beside those known already', (await p.connections.knownInstances(conn('nas'))).sort(), ['attic', 'desk', 'nas']);
+}
+{
+  const p = phone([conn('nas')]);
   p.state.settled = false;
   await p.round({ nas: [] });
   expect('before the relay named everyone nothing is settled', await p.connections.knownInstances(conn('nas')), null);
@@ -170,13 +186,6 @@ function phone(saved, star) {
 {
   const p = phone([conn('nas'), conn('desk')]);
   await p.round({ nas: ['desk'], desk: ['nas'] });
-{
-  const p = phone([conn('nas')]);
-  await p.connections.vouchFor(conn('nas'), 'nas');
-  expect('an instance whose code was scanned vouches for the group', (await p.round({ nas: ['desk'], desk: ['nas'], stranger: ['nas'] })).list, ['desk', 'nas']);
-  await p.connections.vouchFor(conn('nas'), 'attic');
-  expect('beside those known already', (await p.connections.knownInstances(conn('nas'))).sort(), ['attic', 'desk', 'nas']);
-}
   await p.connections.addConnection(conn('stranger'));
   p.state.group = { stranger: [], nas: ['desk'], desk: ['nas'] };
   p.state.moves = ['stranger', 'desk'];
