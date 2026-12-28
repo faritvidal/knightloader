@@ -48,7 +48,9 @@ jobs:
   chrome:
     needs: changes
     if: needs.changes.outputs.extension == 'true'
-    runs-on: ${{ (contains(fromJSON('["push", "release", "workflow_dispatch", "schedule"]'), github.event_name) || github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) && vars.CI_RUNNER || 'ubuntu-latest' }}
+    # No job with a store's key uses the fallback runner: jobs there install
+    # packages, and what one leaves behind could read the key.
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
       READY: ${{ vars.CHROME_PUBLISHER_ID != '' && vars.CHROME_ITEM_ID != '' && secrets.GOOGLE_SERVICE_ACCOUNT_JSON != '' }}
@@ -81,7 +83,7 @@ jobs:
   edge:
     needs: changes
     if: needs.changes.outputs.extension == 'true'
-    runs-on: ${{ (contains(fromJSON('["push", "release", "workflow_dispatch", "schedule"]'), github.event_name) || github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) && vars.CI_RUNNER || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
       READY: ${{ vars.EDGE_PRODUCT_ID != '' && vars.EDGE_CLIENT_ID != '' && secrets.EDGE_API_KEY != '' }}
@@ -114,7 +116,7 @@ jobs:
   firefox:
     needs: changes
     if: needs.changes.outputs.extension == 'true'
-    runs-on: ${{ (contains(fromJSON('["push", "release", "workflow_dispatch", "schedule"]'), github.event_name) || github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) && vars.CI_RUNNER || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
       READY: ${{ secrets.AMO_JWT_ISSUER != '' && secrets.AMO_JWT_SECRET != '' }}
@@ -166,7 +168,7 @@ jobs:
   play:
     needs: changes
     if: needs.changes.outputs.app == 'true'
-    runs-on: ${{ (contains(fromJSON('["push", "release", "workflow_dispatch", "schedule"]'), github.event_name) || github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) && vars.CI_RUNNER || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
       READY: ${{ vars.PLAY_TRACK != '' && secrets.GOOGLE_SERVICE_ACCOUNT_JSON != '' }}

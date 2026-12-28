@@ -13,7 +13,9 @@ permissions:
 
 jobs:
   submit:
-    runs-on: ${{ (contains(fromJSON('["push", "release", "workflow_dispatch", "schedule"]'), github.event_name) || github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) && vars.CI_RUNNER || 'ubuntu-latest' }}
+    # Not the fallback runner: jobs there install packages, and what one leaves
+    # behind could read this job's secret.
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     if: vars.EDGE_PRODUCT_ID != '' && vars.EDGE_CLIENT_ID != ''
     steps:
