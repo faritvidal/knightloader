@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/junkerderprovinz/knightloader/internal/access"
 	"github.com/junkerderprovinz/knightloader/internal/accounts"
@@ -80,6 +81,10 @@ type Box struct {
 	// key is set once the key is open and known to be the one of this folder.
 	key      *appkey.Key
 	follower Follower
+
+	// behind is when what is on disk last failed to follow, zero while it has
+	// the form it should have.
+	behind time.Time
 
 	// working keeps one change of form from starting inside another.
 	working sync.Mutex

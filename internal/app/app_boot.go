@@ -171,6 +171,9 @@ func (a *App) sweep() {
 	a.reconcileFinishTimes()
 	a.applyRetention()
 	a.trimHistory()
+	if a.Box != nil {
+		a.Box.CatchUp(time.Now())
+	}
 	// These are cheap on an ordinary tick. The maintenance pass and the backup
 	// only start work on their own goroutine, because Close waits for upkeep.
 	a.refreshHostListsIfDue()
