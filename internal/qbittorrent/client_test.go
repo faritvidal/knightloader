@@ -136,3 +136,11 @@ func TestTheSavePathIsTheFolderUnderQBittorrentsDownloads(t *testing.T) {
 		t.Error("a folder outside the download folder was mapped")
 	}
 }
+
+func TestAMagnetWithALineBreakIsNotAdded(t *testing.T) {
+	c := answering(t, http.StatusOK, "Ok.", http.StatusOK, "Ok.")
+	err := c.Add(t.Context(), Torrent{Magnet: "magnet:?xt=urn:btih:c12fe1c06bba254a9dc9f519b335aa7c1367a88a\nhttps://other.example/a.torrent"})
+	if err == nil {
+		t.Error("a second address was added with the magnet")
+	}
+}

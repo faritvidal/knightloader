@@ -278,6 +278,10 @@ func (c *Client) Add(ctx context.Context, t Torrent) error {
 		fields = append(fields, [2]string{"category", t.Category})
 	}
 	if t.File == nil {
+		// Each line of the field is another torrent to add.
+		if strings.ContainsAny(t.Magnet, "\r\n") {
+			return errors.New("the magnet link has a line break in it")
+		}
 		fields = append(fields, [2]string{"urls", t.Magnet})
 	}
 	for _, f := range fields {

@@ -69,17 +69,18 @@ func trackerHostname(h string) string {
 	return strings.TrimSuffix(strings.ToLower(h), ".")
 }
 
-// Private reports whether the torrent behind uri, as Describe read it into md,
-// comes from a private tracker.
+// Private reports whether the torrent Describe read into md comes from a
+// private tracker.
 //
-// An uploaded .torrent says whether it is private. A magnet does not until its
-// metadata arrives, which is after its trackers are set and it has gone to a
-// debrid service or the engine, so a magnet counts as private when one of its
-// own trackers carries a passkey. That key is how a private tracker tells its
-// members apart, and no public tracker asks for one. A private tracker that
-// knows its members by address or cookie instead is not spotted.
-func Private(uri string, md Metadata) bool {
-	return md.Private || IsMagnet(uri) && slices.ContainsFunc(md.Trackers, carriesPasskey)
+// An uploaded .torrent should say whether it is private, and some trackers
+// leave that out. A magnet does not say until its metadata arrives, which is
+// after its trackers are set and it has gone to a debrid service or the engine.
+// So a torrent counts as private too when one of its own trackers carries a
+// passkey. That key is how a private tracker tells its members apart, and no
+// public tracker asks for one. A private tracker that knows its members by
+// address or cookie instead is not spotted.
+func Private(md Metadata) bool {
+	return md.Private || slices.ContainsFunc(md.Trackers, carriesPasskey)
 }
 
 // ExtraTrackers is extra as the torrent behind uri may be given it: without
@@ -92,7 +93,7 @@ func ExtraTrackers(uri string, extra, banned []string) []string {
 		return nil
 	}
 	md, err := (Resolver{}).Describe(uri)
-	if err != nil || Private(uri, md) {
+	if err != nil || Private(md) {
 		return nil
 	}
 	seen := make(map[string]bool, len(md.Trackers)+len(extra))
