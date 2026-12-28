@@ -72,6 +72,10 @@ async function session({ ctx }, group, work = async ({ siblings }) => siblings.m
           return { status: 410, body: 'removed' };
         }
         if (says === 'pending') return { status: 403, body: '{"code":"memberPending"}' };
+        if (extra[target]?.[path] === 'removed') {
+          await opts.onRemoved(target);
+          return { status: 410, body: 'removed' };
+        }
         if (extra[target]?.[path]) return extra[target][path];
         if (path === '/api/group/apps') {
           const here = says.filter((i) => i in group);
@@ -202,6 +206,36 @@ const names = (ids) => ids.map((i) => ({ [NAS]: 'nas', [DESK]: 'desk', [LAPTOP]:
   await session(b, { [NAS]: [] });
   await b.ctx.writePhrase(PHRASE);
   expect('the same words entered again keep the group', b.store.approvedInstances, [NAS]);
+}
+{
+  const PHRASE = 'abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about';
+  const allowed = { signinEnabled: true, signinSites: [{ id: 'patreon' }], signinHanded: { [NAS]: {} }, clipWatch: true };
+  const what = (s) => [s.signinEnabled, 'signinSites' in s, 'signinHanded' in s, s.clipWatch];
+  const typed = browser({ ...allowed });
+  await typed.ctx.writePhrase(PHRASE);
+  expect('other words typed over the old ones ask again before anything is passed on', what(typed.store), ['ask', false, false, false]);
+  const left = browser({ ...allowed });
+  await left.ctx.forgetGroup();
+  expect('so does a browser that left', what(left.store), ['ask', false, false, false]);
+  const off = browser({ ...allowed, signinEnabled: false });
+  await off.ctx.forgetGroup();
+  expect('sign-ins switched off stay off', off.store.signinEnabled, false);
+  const fresh = browser({ clipWatch: false });
+  delete fresh.store.keys;
+  await fresh.ctx.writePhrase(PHRASE);
+  expect('the first group finds the switch as it was', 'signinEnabled' in fresh.store, false);
+}
+{
+  const PHRASE = 'abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about';
+  const b = browser();
+  await session(b, { [NAS]: [] });
+  await session(browser(b.store), { [NAS]: [] }, async ({ call }) => {
+    await b.ctx.writePhrase(PHRASE);
+    await b.ctx.confirmInstance(DESK);
+    b.store.approvedInstances.push(NAS);
+    return call(NAS, 'GET', '/api/queue');
+  }, { [NAS]: { '/api/queue': 'removed' } });
+  expect('a late "removed" from the group left behind does not end the one joined since', b.store.phrase, PHRASE);
 }
 
 if (problems.length) {

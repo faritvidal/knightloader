@@ -254,6 +254,26 @@ const sentSummary = (sent) => sent.map((s) => `${s.id}:${s.path.split('/')[3]}:$
   if (back.includes('cookies')) fail(`switching taking over off gave back ${back}, want the cookies kept for the sign-ins`);
 }
 {
+  // Sign-ins nobody allowed do not hold the access of a feature switched off.
+  const { chrome, have } = makeChrome({ granted: ['cookies', 'downloads', 'notifications'], origins: ['<all_urls>'], storage: { cnlEnabled: false, takeoverEnabled: true, videoButtonHidden: ['other', 'youtube', 'vimeo', 'dailymotion', 'twitch', 'bilibili'], signinSites: [patreon] } });
+  const ctx = load(chrome);
+  await vm.runInContext('releaseFeature', ctx)('takeoverEnabled');
+  const left = [...have.permissions, ...have.origins];
+  if (left.length) fail(`with the sign-ins never allowed, switching taking over off kept ${left}`);
+}
+{
+  // After a change of group the sign-ins wait for a click, though the browser
+  // still holds the access. The sites are listed, so the notice can name them.
+  const { chrome, read, store } = makeChrome({ granted: ['cookies'], origins: ['<all_urls>'], storage: { signinEnabled: 'ask' }, stores: { 'firefox-default': [cookie({})] } });
+  const ctx = load(chrome);
+  await fn(ctx, 'syncSignIns')(group().siblings, group().call);
+  const st = plain(await fn(ctx, 'signinState')());
+  if (!st.wanted || st.on || st.sites.length === 0) fail(`in another group, signinState = ${JSON.stringify(st)}, want the sites listed and waiting for a click`);
+  if (read.length) fail('in another group the cookies are read before anybody allowed it');
+  await fn(ctx, 'requestSignins')([patreon]);
+  if (store.signinEnabled !== true || !(await fn(ctx, 'signinState')([patreon])).on) fail('allowed again, the sign-ins are not passed on');
+}
+{
   // Turning off keeps a site the video button runs on, which asked for the
   // same origin.
   const vimeo = { id: 'vimeo', name: 'Vimeo', host: 'vimeo.com', loginUrl: 'https://vimeo.com/log_in', domains: ['vimeo.com'], signIn: ['vimeo'], waiting: false };

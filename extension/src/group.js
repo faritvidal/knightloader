@@ -68,15 +68,24 @@ async function readPhrase() {
   // the first time it is read.
   const { phrase } = await chrome.storage.local.get('phrase');
   if (typeof phrase !== 'string' || !phrase) return '';
+  let keys;
   try {
-    await secretStore('readwrite', (s) => s.put(phrase, 'phrase'));
+    keys = await secretStore('readwrite', (s) => {
+      const held = s.get('keys');
+      held.onsuccess = () => {
+        if (!held.result) s.put(phrase, 'phrase');
+      };
+      return held;
+    });
   } catch {
     // A store that can be read but not written is where writePhrase fell back
     // to storage.local, so the phrase stays there.
     return phrase;
   }
   await chrome.storage.local.remove('phrase');
-  return phrase;
+  // Content scripts can write storage.local, so a phrase in it does not
+  // replace the keys of the group this browser is in.
+  return keys ? '' : phrase;
 }
 
 /**
@@ -86,7 +95,7 @@ async function readPhrase() {
 async function writePhrase(phrase) {
   const normalised = String(phrase).trim().toLowerCase().split(/\s+/).filter(Boolean).join(' ');
   await decodePhrase(normalised);
-  if (normalised !== (await readPhrase())) await chrome.storage.local.remove(['approvedInstances', 'defaultInstance']);
+  if (normalised !== (await readPhrase()) && (await inGroup())) await endGroup();
   try {
     await secretStore('readwrite', (s) => {
       s.delete('keys');
@@ -99,18 +108,30 @@ async function writePhrase(phrase) {
   return normalised;
 }
 
-/** Leaves the group, dropping the phrase or the keys handed over, the member key, and with it the member id, and the default target. */
+/**
+ * endGroup drops what this browser kept about its group, and what it was
+ * allowed to pass on there. The clipboard watch would carry on in the next
+ * group without asking who else watches, and that group's instances would get
+ * the sign-ins allowed for this one, so passing them on waits for a click.
+ */
+async function endGroup() {
+  const { clipWatch, signinEnabled } = await chrome.storage.local.get(['clipWatch', 'signinEnabled']);
+  await chrome.storage.local.set({
+    ...(clipWatch === true && { clipWatch: false, clipNotice: 'noGroup' }),
+    ...(signinEnabled !== false && { signinEnabled: 'ask' }),
+  });
+  await chrome.storage.local.remove(['defaultInstance', 'approvedInstances', 'signinSites', 'signinHanded', 'signinChanged', 'signinReads']);
+}
+
+/** Leaves the group, dropping the phrase or the keys handed over and the member key, and with it the member id. */
 async function forgetGroup() {
-  // The watch sends to the group, so it ends with it rather than fail on every
-  // copy, or carry on in the next group joined without asking who else watches.
-  const { clipWatch } = await chrome.storage.local.get('clipWatch');
-  if (clipWatch === true) await chrome.storage.local.set({ clipWatch: false, clipNotice: 'noGroup' });
+  await endGroup();
   await secretStore('readwrite', (s) => {
     s.delete('memberKey');
     s.delete('keys');
     return s.delete('phrase');
   }).catch(() => {});
-  await chrome.storage.local.remove(['phrase', 'keys', 'memberKey', 'defaultInstance', 'approvedInstances']);
+  await chrome.storage.local.remove(['phrase', 'keys', 'memberKey']);
 }
 
 /**
@@ -185,6 +206,11 @@ async function readGroupKeys() {
   const moved = await readMovedKeys();
   if (!moved) return null;
   return { key: moved.groupKey, frameKey: bytesOfHex(moved.frameKey), phrase: '', movedKey: moved.groupKey };
+}
+
+/** Whether this browser is still in the group `held` dialled, since another page can join a different one meanwhile. */
+async function stillIn(held) {
+  return (await readPhrase()) === held.phrase && ((await readMovedKeys())?.groupKey ?? '') === held.movedKey;
 }
 
 /**
@@ -299,7 +325,7 @@ function approvedAfter(known, online, lists) {
  * against, which count once the user picks them. The default instance is one
  * the user picked.
  */
-async function approvedSiblings({ siblings, call }) {
+async function approvedSiblings({ siblings, call }, held) {
   const before = await readApproved();
   const chosen = await readDefaultTarget();
   const known = before ?? (chosen ? [chosen] : null);
@@ -328,10 +354,10 @@ async function approvedSiblings({ siblings, call }) {
   if (known) {
     const named = new Set([...lists.values()].flatMap((l) => [...l]));
     await ask(online.filter((id) => !known.includes(id) && named.has(id)));
-  } else if (online.length > 0 && turnedAway === online.length) {
+  } else if (online.length > 0 && turnedAway === online.length && (await stillIn(held))) {
     await forgetGroup();
   }
-  if (!(await inGroup())) return split([], []);
+  if (!(await stillIn(held))) return split([], []);
 
   const after = approvedAfter(known, online, lists);
   const voices = (after ?? []).filter((id) => lists.has(id));
@@ -559,11 +585,12 @@ async function withGroup(work) {
       // An instance took this browser out of the group. It starts over like a
       // fresh install: the phrase entered again joins it as a new member.
       onRemoved: async (id) => {
+        if (!(await stillIn(held))) return;
         if (((await readApproved()) ?? [await readDefaultTarget()]).includes(id)) await forgetGroup();
       },
     },
     async (relay) => {
-      const { siblings, waiting } = await approvedSiblings(relay);
+      const { siblings, waiting } = await approvedSiblings(relay, held);
       const session = {
         siblings,
         waiting,

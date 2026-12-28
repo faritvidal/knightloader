@@ -87,21 +87,22 @@ async function learnSignInSites() {
 /**
  * Whether sign-ins are passed on. `wanted` is the settings switch, on unless
  * someone turned it off; `on` also needs the access to the sites, which
- * taking downloads over may already hold.
+ * taking downloads over may already hold, and in a group joined after another
+ * one a click (endGroup in group.js). `allowed` is whether someone clicked.
  */
 async function signinState(sites) {
   const { signinEnabled } = await chrome.storage.local.get('signinEnabled');
   const wanted = signinEnabled !== false;
   const list = sites ?? (await storedSites());
   let on = false;
-  if (wanted && list.length > 0) {
+  if (wanted && signinEnabled !== 'ask' && list.length > 0) {
     try {
       on = await chrome.permissions.contains(signinAccess(list));
     } catch {
       // A browser that cannot say has not granted it.
     }
   }
-  return { wanted, on, sites: list };
+  return { wanted, on, allowed: signinEnabled === true, sites: list };
 }
 
 /**

@@ -69,18 +69,20 @@ async function requestFeature(key, access) {
  * Switches a feature off and hands back what no other feature still uses.
  * Click'n'Load, taking downloads over, finding media and the video button on
  * all other sites share the access to all websites, and taking over, finding
- * media and passing sign-ins on (signin.js) share the cookies.
+ * media and passing sign-ins on (signin.js) share the cookies. Sign-ins that
+ * went along on this access without anybody allowing them end with it.
  */
 async function releaseFeature(key) {
   await chrome.storage.local.set({ [key]: false });
   const [cnl, takeover, media, video, signin] = await Promise.all([cnlState(), takeoverState(), mediaState(), videoButtonState(), signinState()]);
+  const passing = signin.on && signin.allowed;
   const keep = new Set();
-  if (signin.on) keep.add('cookies');
+  if (passing) keep.add('cookies');
   if (cnl.on) CNL_ACCESS.origins.forEach((o) => keep.add(o));
   if (video.running.includes(VIDEO_OTHER.id)) VIDEO_OTHER.origins.forEach((o) => keep.add(o));
   // A video site or sign-in switched on while all websites were granted asked
   // for nothing, so it runs on that grant until it holds its own.
-  const leaning = [...videoAccess(video.running).origins, ...(signin.on ? signinAccess(signin.sites).origins : [])];
+  const leaning = [...videoAccess(video.running).origins, ...(passing ? signinAccess(signin.sites).origins : [])];
   if (leaning.length) {
     const held = new Set((await chrome.permissions.getAll()).origins ?? []);
     if (leaning.some((o) => !held.has(o))) keep.add('<all_urls>');

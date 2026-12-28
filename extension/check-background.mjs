@@ -281,6 +281,17 @@ for (const stored of [false, undefined]) {
     if ('phrase' in store) fail('readPhrase() leaves a phrase found in storage.local where content scripts can read it');
     if (idb.stores.get('secrets')?.get('phrase') !== PHRASE) fail('readPhrase() does not move a phrase found in storage.local into IndexedDB');
 
+    // Content scripts can write storage.local too, so words found there do not
+    // replace the keys of a group that moved into a fortress.
+    const secrets = idb.stores.get('secrets');
+    secrets.delete('phrase');
+    secrets.set('keys', { groupKey: '1'.repeat(64), frameKey: '2'.repeat(64), peerAuthKey: '3'.repeat(64) });
+    store.phrase = PHRASE;
+    if ((await run('readPhrase')()) !== '' || !(await run('readMovedKeys')())) fail('words written into storage.local take the place of the group the browser is in');
+    if ('phrase' in store) fail('words that nobody entered stay in storage.local');
+    secrets.delete('keys');
+    secrets.set('phrase', PHRASE);
+
     const ids = [run('sessionInstanceId')(), run('sessionInstanceId')()];
     if (!ids.every((id) => /^[0-9a-f]{40}$/.test(id))) fail(`a relay session joins under ${JSON.stringify(ids)}, want 40 hex characters`);
     if (ids[0] === ids[1]) fail('two relay sessions join under the same id, so the relay drops the first one');
