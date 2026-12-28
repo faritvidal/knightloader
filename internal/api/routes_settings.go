@@ -55,6 +55,10 @@ func registerSettings(reg *Registry, a *app.App) {
 				return
 			}
 			prev := a.Settings.Get()
+			if err := settings.CheckWatchFolder(a.DataDir, prev, s); err != nil {
+				writeValidationError(w, err)
+				return
+			}
 			if windowed(r) && !sameRelay(prev, s) {
 				refuseWindow(w)
 				return
@@ -123,6 +127,10 @@ func registerSettings(reg *Registry, a *app.App) {
 				writeValidationError(w, err)
 				return
 			}
+			if err := settings.CheckWatchFolder(a.DataDir, a.Settings.Get(), preview); err != nil {
+				writeValidationError(w, err)
+				return
+			}
 			if windowed(r) && !sameRelay(a.Settings.Get(), preview) {
 				refuseWindow(w)
 				return
@@ -156,15 +164,17 @@ func registerSettings(reg *Registry, a *app.App) {
 }
 
 // settingsResponse is the settings plus what the rule engine could not compile,
-// so the form can show a rule that was dropped for a broken pattern.
+// so the form can show a rule that was dropped for a broken pattern, and the
+// watched folders that overlap a folder of downloads.
 type settingsResponse struct {
 	settings.Settings
-	Problems app.RuleProblems `json:"problems"`
+	Problems      app.RuleProblems        `json:"problems"`
+	WatchOverlaps []settings.WatchOverlap `json:"watchOverlaps"`
 }
 
 // settingsBody is the only shape the settings leave in, always redacted.
 func settingsBody(a *app.App, s settings.Settings) settingsResponse {
-	return settingsResponse{Settings: s.Redacted(), Problems: a.RuleProblems()}
+	return settingsResponse{Settings: s.Redacted(), Problems: a.RuleProblems(), WatchOverlaps: a.WatchOverlaps()}
 }
 
 // writeValidationError refuses a save with the English reason and, when the
@@ -204,7 +214,7 @@ func writeValidationError(w http.ResponseWriter, err error) {
 	var pp *settings.PathProblem
 	if errors.As(err, &pp) && pp.Field != "" {
 		out["code"] = "pathProblem." + pp.Code
-		out["params"] = map[string]any{"dir": pp.Dir}
+		out["params"] = map[string]any{"dir": pp.Dir, "watch": pp.Watch}
 		out["field"] = pp.Field
 	}
 	var wide *settings.ProxyRangeTooWide
