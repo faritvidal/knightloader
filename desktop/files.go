@@ -39,7 +39,7 @@ func (d *DesktopFiles) OpenFolder(taskID string) error {
 	if err != nil {
 		return err
 	}
-	return openNatively(dir)
+	return showFolder(dir)
 }
 
 // OpenNatively opens taskID's file with the application the OS associates with

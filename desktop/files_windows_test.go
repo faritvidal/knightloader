@@ -37,3 +37,14 @@ func TestExplorerSelectsAFileWithSpacesCommasOrAmpersandsInItsPath(t *testing.T)
 		}
 	}
 }
+
+func TestAFolderIsOpenedAsOneBesideAProgramOfItsName(t *testing.T) {
+	for dir, want := range map[string]string{
+		`D:\Downloads\Film`: `D:\Downloads\Film\`,
+		`D:\`:               `D:\`,
+	} {
+		if got := asFolder(dir); got != want {
+			t.Errorf("the shell is asked for %s; want %s", got, want)
+		}
+	}
+}
