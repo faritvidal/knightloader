@@ -7,6 +7,7 @@ Jeder Link, den du hinzufügst, wartet zuerst hier. KnightLoader sieht nach, wie
 1. Öffne den **Linksammler**, füg deine Links in das Feld ein, einen pro Zeile, und klick auf **Links hinzufügen**. Die anderen Wege stehen unter [Links hinzufügen](getting-links-in.md).
 2. Sieh zu, wie sich die Spalte **Status** füllt. Kann nichts einen Link herunterladen, bleibt er mit dem Grund in der Liste.
 3. Willst du nur bestimmte Zustände sehen, öffne den Filterpfeil im Spaltenkopf **Status** und wähl **Online**, **Offline** oder **Nicht prüfbar**.
+4. Willst du alle Links eines Hosters auf einmal behandeln, öffne den Filterpfeil im Spaltenkopf **Hoster**. Ein Klick auf den Namen zeigt nur seine Links, der Knopf am Ende der Zeile wählt sie alle aus.
 
 ![Der Linksammler mit dem Feld für neue Links, zwei Paketen und dem Knopf „Alle starten“.](assets/screenshots/link-collector-list.png)
 
