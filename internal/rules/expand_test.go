@@ -421,3 +421,23 @@ func TestTheBareAppendCountsWithTheOldOne(t *testing.T) {
 		}
 	}
 }
+
+func TestValuesCannotTurnAFolderSegmentIntoItsParent(t *testing.T) {
+	m, problems := Compile(Set{Rules: []Rule{{
+		Conditions: []Condition{{Field: FieldFilename, Op: OpMatches, Value: `^(.+)_(.+)_(.+)$`}},
+		Action:     Action{DownloadDir: `/dl/keep/../<match:filename:1>.<match:filename:2>.<match:filename:3>`, ExtractDir: `/out/<match:filename:1>.<match:filename:2>`},
+	}}})
+	if len(problems) > 0 {
+		t.Fatal(problems)
+	}
+	e := m.Apply(Candidate{Filename: "._._."})
+	if want := "/dl/keep/../folder"; e.Dir != want {
+		t.Errorf("Dir = %q, want %q", e.Dir, want)
+	}
+	if want := "/out/folder"; e.ExtractDir != want {
+		t.Errorf("ExtractDir = %q, want %q", e.ExtractDir, want)
+	}
+	if e := m.Apply(Candidate{Filename: "a_b_c"}); e.Dir != "/dl/keep/../a.b.c" {
+		t.Errorf("Dir = %q, want the three parts", e.Dir)
+	}
+}

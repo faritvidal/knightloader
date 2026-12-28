@@ -135,3 +135,27 @@ func TestValidateRefusesAFolderThatCouldNotBeCreated(t *testing.T) {
 		t.Errorf("the refused checks left %v behind", left)
 	}
 }
+
+func TestAFolderIsInsideATemplateOnlyWhereThePlaceholdersLeaveRoom(t *testing.T) {
+	base := t.TempDir()
+	at := func(parts ...string) string { return filepath.Join(append([]string{base}, parts...)...) }
+	for _, tc := range []struct {
+		root, dir string
+		want      bool
+	}{
+		{at("dl"), at("dl"), true},
+		{at("dl"), at("dl", "a", "b"), true},
+		{at("dl"), at("dlx"), false},
+		{at("tv-<year>"), at("tv-2026", "Show"), true},
+		{at("tv-<year>"), at("tv-<year>"), true},
+		{at("tv-<year>"), at("photos"), false},
+		{at("tv-<year>"), base, false},
+		{at("<year>", "tv"), at("2026", "tv"), true},
+		{at("<year>", "tv"), at("2026", "photos"), false},
+		{at("<year>", "tv"), at("2026"), false},
+	} {
+		if got := InsideTemplate(tc.root, tc.dir); got != tc.want {
+			t.Errorf("InsideTemplate(%q, %q) = %v, want %v", tc.root, tc.dir, got, tc.want)
+		}
+	}
+}

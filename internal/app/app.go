@@ -1357,8 +1357,8 @@ func (a *App) defaultDir() string {
 
 // InsideDownloadFolders reports whether dir lies in the download folder or in
 // a category's folder, the places downloads go without anybody picking one.
-// A template counts by its fixed part, and a ".." anywhere in it is outside,
-// since a placeholder in front of one decides where it climbs to.
+// A ".." anywhere in it is outside, since a placeholder in front of one decides
+// where it climbs to.
 func (a *App) InsideDownloadFolders(dir string) bool {
 	dir = strings.TrimSpace(dir)
 	if dir == "" {
@@ -1367,14 +1367,7 @@ func (a *App) InsideDownloadFolders(dir string) bool {
 	if !filepath.IsAbs(dir) || slices.Contains(strings.FieldsFunc(dir, isSlash), "..") {
 		return false
 	}
-	want := filepath.Clean(settings.FixedPrefix(dir))
-	for _, root := range a.DownloadFolders() {
-		rel, err := filepath.Rel(filepath.Clean(settings.FixedPrefix(root)), want)
-		if err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
-			return true
-		}
-	}
-	return false
+	return slices.ContainsFunc(a.DownloadFolders(), func(root string) bool { return settings.InsideTemplate(root, dir) })
 }
 
 // DownloadFolders are the folders InsideDownloadFolders measures against, the
