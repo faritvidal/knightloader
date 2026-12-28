@@ -165,3 +165,15 @@ func TestResolvingAsksNothing(t *testing.T) {
 		t.Errorf("Resolve = %+v, %v; want %s", res, err, fileLink)
 	}
 }
+
+func TestACountdownTooLongToSitOutIsAWait(t *testing.T) {
+	srv := newSite(t, func(p string) string {
+		return strings.Replace(p, `id="jsSecondsLeft" value="20"`, `id="jsSecondsLeft" value="999999"`, 1)
+	})
+	var slept time.Duration
+	_, err := newClient(srv, &slept).Unlock(context.Background(), fileLink, "")
+	var w *hoster.WaitError
+	if !errors.As(err, &w) || w.Wait != 999999*time.Second || slept != 0 {
+		t.Errorf("Unlock = %v after %v, want the countdown as a wait", err, slept)
+	}
+}

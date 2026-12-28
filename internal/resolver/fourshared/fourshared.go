@@ -49,6 +49,10 @@ const limitWait = time.Hour
 // countdown is the wait before a free download when the page names none.
 const countdown = 20 * time.Second
 
+// maxCountdown is the longest countdown one unlock sits out. The task waits
+// out a longer one instead.
+const maxCountdown = 2 * time.Minute
+
 // kinds are the path words 4shared files a link under by the file's type.
 var kinds = map[string]bool{
 	"download": true, "get": true, "file": true, "document": true, "embed": true, "photo": true, "video": true,
@@ -242,6 +246,9 @@ func (c *Client) Unlock(ctx context.Context, raw, _ string) (hoster.Link, error)
 	if w := waitPattern.FindStringSubmatch(p.body); w != nil {
 		s, _ := strconv.Atoi(w[1])
 		wait = time.Duration(s) * time.Second
+	}
+	if wait > maxCountdown {
+		return hoster.Link{}, &hoster.WaitError{Wait: wait, Why: "4shared makes this address wait between free downloads", Reason: core.ReasonLimit}
 	}
 	if err := c.Sleep(ctx, wait); err != nil {
 		return hoster.Link{}, err

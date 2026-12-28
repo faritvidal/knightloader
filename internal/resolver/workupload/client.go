@@ -33,6 +33,12 @@ const maxAnswer = 4 << 20
 // three numbers below 10000.
 const maxRange = 1_000_000
 
+// The site's puzzles are a short text and three hashes.
+const (
+	maxPuzzle = 4 << 10
+	maxFind   = 100
+)
+
 // The waits JDownloader's plugin sits out: a robot check that keeps coming
 // back, an API that turns the download down, and one that names no server.
 const (
@@ -142,7 +148,7 @@ func (v *visitor) pass(ctx context.Context) error {
 	if err := json.Unmarshal([]byte(body), &a); err != nil {
 		return fmt.Errorf("workupload: the robot check's puzzle came in a shape it does not use")
 	}
-	answer, err := solve(a.Data)
+	answer, err := solve(ctx, a.Data)
 	if err != nil {
 		return err
 	}
@@ -152,13 +158,19 @@ func (v *visitor) pass(ctx context.Context) error {
 
 // solve finds the puzzle's numbers and writes them as the check's page does,
 // smallest first, each followed by a space.
-func solve(p puzzle) (string, error) {
+func solve(ctx context.Context, p puzzle) (string, error) {
 	if p.Range <= 0 || p.Range > maxRange || len(p.Find) == 0 {
 		return "", fmt.Errorf("workupload: the robot check asks for a puzzle of a range it does not use (%d)", p.Range)
+	}
+	if len(p.Puzzle) > maxPuzzle || len(p.Find) > maxFind {
+		return "", errors.New("workupload: the robot check asks for a puzzle larger than the ones it uses")
 	}
 	var b strings.Builder
 	found := 0
 	for i := 0; i < p.Range && found < len(p.Find); i++ {
+		if i%4096 == 0 && ctx.Err() != nil {
+			return "", ctx.Err()
+		}
 		n := strconv.Itoa(i)
 		sum := sha256.Sum256([]byte(p.Puzzle + n))
 		if slices.Contains(p.Find, hex.EncodeToString(sum[:])) {

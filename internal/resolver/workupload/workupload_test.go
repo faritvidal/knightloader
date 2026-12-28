@@ -141,17 +141,25 @@ func TestARobotCheckThatStaysUpIsAWait(t *testing.T) {
 
 func TestThePuzzleIsSolvedInTheOrderOfItsNumbers(t *testing.T) {
 	// The hashes of "seed" followed by 7, 42 and 9001.
-	got, err := solve(puzzle{Puzzle: "seed", Range: 10000, Find: []string{
+	got, err := solve(context.Background(), puzzle{Puzzle: "seed", Range: 10000, Find: []string{
 		hash("seed9001"), hash("seed7"), hash("seed42"),
 	}})
 	if err != nil || got != "7 42 9001 " {
 		t.Errorf("solve = %q, %v", got, err)
 	}
-	if _, err := solve(puzzle{Puzzle: "seed", Range: 5, Find: []string{hash("seed7")}}); err == nil {
+	if _, err := solve(context.Background(), puzzle{Puzzle: "seed", Range: 5, Find: []string{hash("seed7")}}); err == nil {
 		t.Error("a puzzle without an answer in its range was solved")
 	}
-	if _, err := solve(puzzle{Puzzle: "seed", Range: maxRange + 1, Find: []string{hash("seed7")}}); err == nil {
+	if _, err := solve(context.Background(), puzzle{Puzzle: "seed", Range: maxRange + 1, Find: []string{hash("seed7")}}); err == nil {
 		t.Error("a puzzle past any range the site uses was tried")
+	}
+	if _, err := solve(context.Background(), puzzle{Puzzle: strings.Repeat("s", maxPuzzle+1), Range: 5, Find: []string{hash("seed7")}}); err == nil {
+		t.Error("a puzzle longer than any the site uses was tried")
+	}
+	gone, cancel := context.WithCancel(context.Background())
+	cancel()
+	if _, err := solve(gone, puzzle{Puzzle: "seed", Range: 10000, Find: []string{hash("seed7")}}); !errors.Is(err, context.Canceled) {
+		t.Errorf("a puzzle nobody waits for any more ended with %v", err)
 	}
 }
 

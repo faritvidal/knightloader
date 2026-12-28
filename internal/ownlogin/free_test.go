@@ -286,3 +286,18 @@ func TestAFreeDownloadGoesOutOnOneConnectionWhateverTheTaskAsks(t *testing.T) {
 		t.Errorf("handed on for %d connections, want one", eng.conns)
 	}
 }
+
+func TestACountdownTooLongForAPageIsAPauseForTheRetry(t *testing.T) {
+	h := &freeHarness{}
+	eng := handEngine{got: make(chan string, 1)}
+	f := newFree(h, &countingEngine{handEngine: eng}, func(_ context.Context, _, _ string, _ func(hoster.Captcha) (string, error), delay func(time.Duration) error) (string, error) {
+		return "", delay(30 * time.Hour)
+	})
+	t.Cleanup(func() { f.Remove("t1", false) })
+
+	f.Download("t1", "https://hoster.example/file/1", nil, 1)
+	u, _ := awaitEnd(t, h, eng)
+	if u.Retry != 30*time.Hour || u.Reason != core.ReasonLimit {
+		t.Errorf("failed with %+v, want a limit retried after the countdown", u)
+	}
+}
