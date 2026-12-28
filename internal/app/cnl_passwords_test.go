@@ -84,7 +84,7 @@ func TestAnOverlongSubmittedPasswordStaysOffTheLinks(t *testing.T) {
 	if len(a.Tasks()) == 0 {
 		t.Fatal("no link was added")
 	}
-	made := a.AddLinksWithPasswords([]string{"https://y.example/b.rar"}, "", []string{long}, "")
+	made := a.AddLinksWithPasswords([]string{"https://y.example/b.rar"}, "", []string{long}, "", nil)
 	if len(made) != 1 || made[0].Password != long {
 		t.Error("a password typed in was cut")
 	}

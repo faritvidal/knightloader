@@ -525,7 +525,7 @@ func mcpListInstances(_ context.Context, a *app.App, args json.RawMessage) *mcp.
 	return mcpOK(map[string]any{"instances": out})
 }
 
-func mcpAddLinks(_ context.Context, a *app.App, args json.RawMessage) *mcp.CallToolResult {
+func mcpAddLinks(ctx context.Context, a *app.App, args json.RawMessage) *mcp.CallToolResult {
 	var in struct {
 		Links   []string `json:"links"`
 		Package string   `json:"package"`
@@ -537,7 +537,8 @@ func mcpAddLinks(_ context.Context, a *app.App, args json.RawMessage) *mcp.CallT
 	if len(urls) == 0 {
 		return mcpToolError("no_links", "no link was found in what was sent")
 	}
-	created, err := a.AddLinksWithOptions(urls, strings.TrimSpace(in.Package), app.OriginPaste, app.LinkBatchOptions{})
+	caller, _ := mcpCallerFrom(ctx)
+	created, err := a.AddLinksWithOptions(urls, strings.TrimSpace(in.Package), app.OriginPaste, app.LinkBatchOptions{Within: reachOfToken(caller.token)})
 	if err != nil {
 		return mcpToolError("failed", err.Error())
 	}
@@ -576,7 +577,12 @@ func mcpAddContainer(ctx context.Context, a *app.App, args json.RawMessage) *mcp
 	if err != nil {
 		return mcpToolError("failed", err.Error())
 	}
-	return mcpOK(mcpAdded(a.AddLinksFrom(links, strings.TrimSpace(in.Package), app.OriginContainer)))
+	caller, _ := mcpCallerFrom(ctx)
+	created, err := a.AddLinksWithOptions(links, strings.TrimSpace(in.Package), app.OriginContainer, app.LinkBatchOptions{Within: reachOfToken(caller.token)})
+	if err != nil {
+		return mcpToolError("failed", err.Error())
+	}
+	return mcpOK(mcpAdded(created))
 }
 
 func mcpStartCollector(_ context.Context, a *app.App, args json.RawMessage) *mcp.CallToolResult {

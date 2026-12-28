@@ -249,7 +249,7 @@ func (a *App) stageResolvedLinks(links []resolver.Result, in intake) []*core.Tas
 // batch holds the add-links form's options and is zero for every other caller.
 func (a *App) addLinksFrom(urls []string, pkg string, origin core.Origin, batch LinkBatchOptions) []*core.Task {
 	if batch.submitted {
-		urls = heldToSubmission(urls)
+		urls = a.capped("Click'n'Load", urls, cnl.MaxLinks)
 	}
 	var created []*core.Task
 	// seen only stops the same text in one paste from being fetched twice.
@@ -665,8 +665,14 @@ func limitOf(source string, outer *httpx.Scope) httpx.Scope {
 	return limit
 }
 
-// leadsTooFarIn reports whether u is further inside the network than within
-// allows, and notes such a link among those that were not added.
+// LeavesOut reports whether u is further inside the network than within allows,
+// and notes such a link among those that were not added.
+func (a *App) LeavesOut(u string, within *httpx.Scope) bool {
+	return a.leadsTooFarIn(u, within, map[string]httpx.Scope{})
+}
+
+// leadsTooFarIn is LeavesOut for one link of a batch, whose hosts scopes
+// remembers.
 func (a *App) leadsTooFarIn(u string, within *httpx.Scope, scopes map[string]httpx.Scope) bool {
 	if within == nil {
 		return false
@@ -709,14 +715,17 @@ func torrentScope(uri string) httpx.Scope {
 	return innermost
 }
 
-// heldToSubmission cuts urls to what the Click'n'Load listener takes at once,
-// for a container it opened and for links the browser extension caught.
-func heldToSubmission(urls []string) []string {
-	if len(urls) > cnl.MaxLinks {
-		log.Printf("a Click'n'Load submission brought %d links, the first %d are taken", len(urls), cnl.MaxLinks)
-		return urls[:cnl.MaxLinks]
+// capped cuts urls to the most links taken from source at once, and notes how
+// many that left out among the links that were not added.
+func (a *App) capped(source string, urls []string, most int) []string {
+	left := len(urls) - most
+	if left <= 0 {
+		return urls
 	}
-	return urls
+	a.recordSkippedCode(source, "limit", "tooManyLinks",
+		map[string]string{"total": strconv.Itoa(len(urls)), "kept": strconv.Itoa(most), "left": strconv.Itoa(left)},
+		fmt.Sprintf("%d links came at once; the first %d were added and the other %d left out", len(urls), most, left))
+	return urls[:most]
 }
 
 // confined limits the requests made for the link of task id to the reach the
@@ -1841,9 +1850,10 @@ func (a *App) AddPageLinks(urls []string, pkg string, passwords []string, page s
 // AddLinksWithPasswords stages links that arrived with archive passwords. The
 // first password goes on the tasks; the rest join the global list for later
 // archives from the same source. The origin is a parameter because the browser
-// extension sends the user's links under one of its own.
-func (a *App) AddLinksWithPasswords(urls []string, pkg string, passwords []string, origin core.Origin) []*core.Task {
-	created := a.addLinksWithPasswords(urls, pkg, passwords, origin, LinkBatchOptions{})
+// extension sends the user's links under one of its own, and within is
+// LinkBatchOptions.Within.
+func (a *App) AddLinksWithPasswords(urls []string, pkg string, passwords []string, origin core.Origin, within *httpx.Scope) []*core.Task {
+	created := a.addLinksWithPasswords(urls, pkg, passwords, origin, LinkBatchOptions{Within: within})
 	a.autoConfirm(idsOf(created))
 	return a.detached(created)
 }

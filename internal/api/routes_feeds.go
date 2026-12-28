@@ -11,17 +11,21 @@ package api
 // as known, and the entries the filter would have matched are gone.
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/junkerderprovinz/knightloader/internal/app"
 	"github.com/junkerderprovinz/knightloader/internal/core"
 	"github.com/junkerderprovinz/knightloader/internal/feed"
+	"github.com/junkerderprovinz/knightloader/internal/httpx"
 	"github.com/junkerderprovinz/knightloader/internal/settings"
 )
 
@@ -61,6 +65,31 @@ type feedTest struct {
 // entry list rather than null so the panel has one shape to render.
 func feedTestFailure(err error) feedTest {
 	return feedTest{Preview: feed.Preview{Entries: []feed.PreviewEntry{}}, Error: err.Error()}
+}
+
+// deviceFeedReach is how far inside the network a paired device has this
+// instance look at a feed, whose answer the device reads. Tests raise it to
+// serve feeds on 127.0.0.1.
+var deviceFeedReach = httpx.ScopePublic
+
+// feedReach is the context a feed is looked at under for r.
+func feedReach(r *http.Request) context.Context {
+	if fromGroup(r) {
+		return httpx.Confine(r.Context(), deviceFeedReach)
+	}
+	return r.Context()
+}
+
+// tooFarForADevice reports whether the feed at raw is out of a paired
+// device's reach. yt-dlp, which reads the channels, checks no address itself.
+func tooFarForADevice(ctx context.Context, raw string) bool {
+	u, err := url.Parse(raw)
+	return err != nil || httpx.ScopeOfHost(ctx, u.Hostname()) > deviceFeedReach
+}
+
+func refuseHomeFeed(w http.ResponseWriter) {
+	writeRefusal(w, http.StatusForbidden, "feedAtHome",
+		"a paired device looks at feeds on the internet only; test this one in the web interface of this instance", nil)
 }
 
 func registerFeeds(reg *Registry, a *app.App) {
@@ -125,8 +154,16 @@ func registerFeeds(reg *Registry, a *app.App) {
 				http.Error(w, err.Error()+"; fix that field and test again", http.StatusBadRequest)
 				return
 			}
+			if member && tooFarForADevice(r.Context(), sub.URL) {
+				refuseHomeFeed(w)
+				return
+			}
 			// The request context cancels the fetch when the browser goes away.
-			p, err := a.InspectFeed(r.Context(), sub)
+			p, err := a.InspectFeed(feedReach(r), sub)
+			if member && errors.Is(err, httpx.ErrRefused) {
+				refuseHomeFeed(w)
+				return
+			}
 			if err != nil {
 				// 200 with the reason in the body, as in /api/reconnect/import:
 				// the request was fine and the far end was not.
@@ -162,7 +199,11 @@ func registerFeeds(reg *Registry, a *app.App) {
 				http.Error(w, "there is no address to look up; paste one first", http.StatusBadRequest)
 				return
 			}
-			res, err := a.ResolveFeed(r.Context(), body.URL)
+			res, err := a.ResolveFeed(feedReach(r), body.URL)
+			if fromGroup(r) && errors.Is(err, httpx.ErrRefused) {
+				refuseHomeFeed(w)
+				return
+			}
 			if err != nil {
 				var bad *feed.AddressError
 				if errors.As(err, &bad) {
@@ -266,7 +307,7 @@ func registerFeeds(reg *Registry, a *app.App) {
 			}
 			outlines, err := feed.ReadOPML(strings.NewReader(body.OPML))
 			if errors.Is(err, feed.ErrTooManyFeeds) {
-				writeJSONStatus(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+				writeRefusal(w, http.StatusBadRequest, "opmlTooMany", err.Error(), map[string]string{"n": strconv.Itoa(feed.MaxImport)})
 				return
 			}
 			if err != nil {

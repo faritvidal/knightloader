@@ -92,7 +92,7 @@ func registerResolvers(reg *Registry, a *app.App) {
 				return
 			}
 			defer leave()
-			menus, err := a.LinkQualities(r.Context(), strings.TrimSpace(q.Get("url")), q.Get("pinned") == "true", addsAsAdmin(a, r))
+			menus, err := a.LinkQualities(r.Context(), strings.TrimSpace(q.Get("url")), q.Get("pinned") == "true", addsAsAdmin(a, r), reachOf(r) != nil)
 			switch {
 			case errors.Is(err, app.ErrNotAMediaLink):
 				http.Error(w, err.Error(), http.StatusBadRequest)

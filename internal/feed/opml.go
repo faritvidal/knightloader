@@ -17,13 +17,13 @@ import (
 // maxOPML caps what is read of an OPML file.
 const maxOPML = 4 << 20
 
-// maxImport is how many feeds one OPML file may name, several times what the
+// MaxImport is how many feeds one OPML file may name, several times what the
 // largest collections in feed readers hold. Each becomes a subscription that
 // is polled from then on.
-const maxImport = 2000
+const MaxImport = 2000
 
-// ErrTooManyFeeds is an OPML file with more than maxImport feeds.
-var ErrTooManyFeeds = fmt.Errorf("the file names more than %d feeds", maxImport)
+// ErrTooManyFeeds is an OPML file with more than MaxImport feeds.
+var ErrTooManyFeeds = fmt.Errorf("the file names more than %d feeds", MaxImport)
 
 // ErrNotOPML is a file that is not an OPML document at all.
 var ErrNotOPML = errors.New("feed: this file is not an OPML subscription list")
@@ -81,7 +81,7 @@ func ReadOPML(r io.Reader) ([]Outline, error) {
 		}
 	}
 	walk(doc.Body.Outlines)
-	if len(out) > maxImport {
+	if len(out) > MaxImport {
 		return nil, ErrTooManyFeeds
 	}
 	return out, nil

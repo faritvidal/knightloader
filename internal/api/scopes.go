@@ -22,6 +22,7 @@ import (
 
 	"github.com/junkerderprovinz/knightloader/internal/apitoken"
 	"github.com/junkerderprovinz/knightloader/internal/core"
+	"github.com/junkerderprovinz/knightloader/internal/httpx"
 )
 
 // forwardPattern hands a call on to a peer. It needs no right of its own: the
@@ -586,6 +587,31 @@ func narrowToken(r *http.Request) bool {
 
 // seesCredentials reports whether r may be answered with the credentials a
 // task or a peer carries. A token that may not administer and a member of the
+// publicOnly is the reach of links that may not lead into the home network.
+var publicOnly = httpx.ScopePublic
+
+// reachOfToken is how far inside the network the links tok adds may lead: a
+// token that may not administer adds links on the internet alone.
+func reachOfToken(tok apitoken.Token) *httpx.Scope {
+	if tok.Has(apitoken.ScopeAdmin) {
+		return nil
+	}
+	return &publicOnly
+}
+
+// publicLinksQuery marks a call one instance forwards to another for a token
+// that may not administer. The other instance only sees the forwarding one.
+const publicLinksQuery = "publicLinks"
+
+// reachOf is reachOfToken for whoever sent r. A paired device may add links in
+// the home network.
+func reachOf(r *http.Request) *httpx.Scope {
+	if narrowToken(r) || r.URL.Query().Has(publicLinksQuery) {
+		return &publicOnly
+	}
+	return nil
+}
+
 // group get them redacted.
 func seesCredentials(r *http.Request) bool {
 	return !narrowToken(r) && !fromGroup(r)

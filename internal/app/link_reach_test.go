@@ -119,8 +119,13 @@ func TestTheLinkCheckGoesNoFurtherInsideThanTheLinkMay(t *testing.T) {
 }
 
 func TestOneClickNLoadPostAddsALimitedNumberOfLinks(t *testing.T) {
-	if n := len(heldToSubmission(make([]string, cnl.MaxLinks+1))); n != cnl.MaxLinks {
+	a := newCrawlApp(t, false)
+	if n := len(a.capped("Click'n'Load", make([]string, cnl.MaxLinks+3), cnl.MaxLinks)); n != cnl.MaxLinks {
 		t.Errorf("one post adds %d links, want %d", n, cnl.MaxLinks)
+	}
+	skipped := a.SkippedLinks()
+	if len(skipped) != 1 || skipped[0].Code != "tooManyLinks" || skipped[0].Params["left"] != "3" {
+		t.Errorf("skipped = %+v, want the three links left out", skipped)
 	}
 }
 

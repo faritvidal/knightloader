@@ -77,7 +77,7 @@ func (a *App) openProtected(u, pkg string, batch LinkBatchOptions) {
 				passwords = []string{f.Password}
 			}
 			limit := limitOf(u, batch.Within)
-			links := folderLinks(f.Links, batch.submitted)
+			links := a.capped(u, folderLinks(f.Links, batch.submitted), maxFolderLinks)
 			created := a.addLinksWithPasswords(links, pkg, passwords, OriginCrawl, LinkBatchOptions{Within: &limit, submitted: batch.submitted})
 			a.autoConfirm(idsOf(created))
 			log.Printf("%s: opened, %d links, %d staged", core.RedactURL(u), len(f.Links), len(created))
@@ -99,10 +99,9 @@ const maxFolderLinks = 2000
 // protected pages could have them opened without end, and one a website
 // submitted brings no torrents, as the listener says of a plain submission.
 func folderLinks(links []string, submitted bool) []string {
-	links = slices.DeleteFunc(slices.Clone(links), func(l string) bool {
+	return slices.DeleteFunc(slices.Clone(links), func(l string) bool {
 		return protector.Match(l) || submitted && isMagnet(l)
 	})
-	return links[:min(len(links), maxFolderLinks)]
 }
 
 // protectorRefusal is the code and the English sentence the list of links

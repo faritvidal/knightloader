@@ -44,7 +44,7 @@ func offersApp(t *testing.T) *App {
 // nothing else.
 func TestTheExtensionsMenuListsWhatTheHostOffersForEveryPart(t *testing.T) {
 	a := offersApp(t)
-	m, err := a.LinkQualities(t.Context(), "https://youtube.com/watch?v=offers00001", false, false)
+	m, err := a.LinkQualities(t.Context(), "https://youtube.com/watch?v=offers00001", false, false, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -89,7 +89,7 @@ func TestTheExtensionsMenuSaysHowLargeEachPickIs(t *testing.T) {
 	fake.offers = sized
 	wireYtdlp(a, fake)
 
-	m, err := a.LinkQualities(t.Context(), "https://youtube.com/watch?v=offers00004", false, false)
+	m, err := a.LinkQualities(t.Context(), "https://youtube.com/watch?v=offers00004", false, false, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -125,7 +125,7 @@ func TestTheExtensionsMenuOffersAnHDRTrackApart(t *testing.T) {
 	fake.offers = hdr
 	wireYtdlp(a, fake)
 
-	m, err := a.LinkQualities(t.Context(), "https://youtube.com/watch?v=offershdr01", false, false)
+	m, err := a.LinkQualities(t.Context(), "https://youtube.com/watch?v=offershdr01", false, false, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -147,7 +147,7 @@ func TestTheBestQualityAndTheHighestResolutionWeighTheSame(t *testing.T) {
 	fake.title = "Offers"
 	fake.offers = ytdlp.ProbeResult{Formats: youtubeProbe}
 	wireYtdlp(a, fake)
-	m, err := a.LinkQualities(t.Context(), "https://youtube.com/watch?v=offers00005", false, false)
+	m, err := a.LinkQualities(t.Context(), "https://youtube.com/watch?v=offers00005", false, false, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -240,7 +240,7 @@ func TestAThumbnailSentWithAFormatComesInThatFormat(t *testing.T) {
 // converted, and the menu offers the conversion.
 func TestAVideoSentAsHEVCIsConvertedToIt(t *testing.T) {
 	a := offersApp(t)
-	m, err := a.LinkQualities(t.Context(), "https://youtube.com/watch?v=offers00010", false, false)
+	m, err := a.LinkQualities(t.Context(), "https://youtube.com/watch?v=offers00010", false, false, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -307,7 +307,7 @@ func TestOnlyAFewLinksAreLookedUpAtOnce(t *testing.T) {
 	waitFor(t, "the waiting look-ups", func() bool { return held.count() == cap(probeSlots)+5 })
 
 	a.probesWaiting.Store(maxWaitingProbes)
-	if _, err := a.LinkQualities(t.Context(), "https://youtube.com/watch?v=offers00099", false, false); err == nil {
+	if _, err := a.LinkQualities(t.Context(), "https://youtube.com/watch?v=offers00099", false, false, false); err == nil {
 		t.Error("another look-up was taken while too many wait")
 	}
 	a.probesWaiting.Store(0)

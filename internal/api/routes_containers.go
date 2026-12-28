@@ -124,7 +124,11 @@ func takeContainer(w http.ResponseWriter, r *http.Request, a *app.App, name stri
 		} else if c.Files != nil {
 			created = a.AddDLCLinks(c, pkg, app.OriginContainer)
 		} else {
-			created = a.AddLinksFrom(c.Links, pkg, app.OriginContainer)
+			created, err = a.AddLinksWithOptions(c.Links, pkg, app.OriginContainer, app.LinkBatchOptions{Within: reachOf(r)})
+			if err != nil {
+				http.Error(w, err.Error(), http.StatusBadRequest)
+				return
+			}
 		}
 		// An empty result is [] for clients, never null.
 		writeJSON(w, map[string]any{
