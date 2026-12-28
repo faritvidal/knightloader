@@ -1465,3 +1465,51 @@ func TestATokenWithoutAdminSeesNoTrackerPasskey(t *testing.T) {
 		t.Errorf("an admin token does not get the magnet link as it is: %s", body)
 	}
 }
+
+func TestATokenRevokedWhileALinkIsFetchedAddsNothing(t *testing.T) {
+	t.Parallel()
+	a, srv, _, _ := qbitServer(t, nil)
+	tok, secret, err := scopedToken(a, "gone", apitoken.AllScopes())
+	if err != nil {
+		t.Fatal(err)
+	}
+	indexer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if err := a.APITokens.Revoke(tok.ID); err != nil {
+			t.Error(err)
+		}
+		http.Redirect(w, r, "magnet:?xt=urn:btih:"+qbitTestHash, http.StatusFound)
+	}))
+	t.Cleanup(indexer.Close)
+	if code, body := qbitBearer(t, srv, secret, "torrents/add", url.Values{"urls": {indexer.URL + "/1"}}); code != http.StatusForbidden {
+		t.Errorf("torrents/add with the token gone = %d %q", code, body)
+	}
+	if n := liveTasks(t, a); n != 0 {
+		t.Errorf("%d tasks were added", n)
+	}
+}
+
+func TestTheLinksOfOneCallBringNoMoreThanAnUploadMay(t *testing.T) {
+	t.Parallel()
+	a, srv, secret, _ := qbitServer(t, nil)
+	const pieces = 90_000
+	data := fmt.Appendf(nil, "d4:infod6:lengthi%de4:name5:f.bin12:piece lengthi16384e6:pieces%d:%see", pieces*16384, pieces*20, strings.Repeat("x", pieces*20))
+	if _, err := torrent.Parse(data); err != nil {
+		t.Fatal(err)
+	}
+	var served atomic.Int32
+	indexer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		served.Add(1)
+		_, _ = w.Write(data)
+	}))
+	t.Cleanup(indexer.Close)
+	urls := strings.Repeat(indexer.URL+"/1\n", 20)
+	if code, body := qbitBearer(t, srv, secret, "torrents/add", url.Values{"urls": {urls}}); code != http.StatusRequestEntityTooLarge {
+		t.Errorf("torrents/add with 20 large torrents = %d %q", code, body)
+	}
+	if n := served.Load(); n > 5 {
+		t.Errorf("%d of the links were fetched", n)
+	}
+	if n := liveTasks(t, a); n != 0 {
+		t.Errorf("%d tasks were added", n)
+	}
+}

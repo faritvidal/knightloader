@@ -209,6 +209,10 @@ func serveTaskFile(w http.ResponseWriter, r *http.Request, a *app.App, id string
 		return
 	}
 	defer of.File.Close()
+	ctx, cancel := context.WithCancel(r.Context())
+	defer cancel()
+	// A film plays for hours, and the way in may end meanwhile.
+	go endUnless(ctx, cancel, func() bool { return stillAdmitted(a, r) || playTicketOpens(a, r) })
 
 	ctype, inline := inlineType(of.Name)
 	// Both set before ServeContent, which sniffs only when Content-Type is
@@ -227,13 +231,13 @@ func serveTaskFile(w http.ResponseWriter, r *http.Request, a *app.App, id string
 	// gives the full size for a file the engine streams.
 	var content io.ReadSeeker = of.File
 	if of.Live {
-		content = waitingReader{ctx: r.Context(), f: of.File, wait: streamWait}
+		content = waitingReader{ctx: ctx, f: of.File, wait: streamWait}
 	}
 	// A paused player stops reading and leaves the connection open, so a
 	// write can block until the player goes on. Once the request is over,
 	// which a shutdown also makes it, that write gives up.
 	rc := http.NewResponseController(w)
-	defer context.AfterFunc(r.Context(), func() { _ = rc.SetWriteDeadline(time.Now()) })()
+	defer context.AfterFunc(ctx, func() { _ = rc.SetWriteDeadline(time.Now()) })()
 	http.ServeContent(w, r, "", time.Time{}, content)
 }
 
