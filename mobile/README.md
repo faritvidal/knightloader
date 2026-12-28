@@ -19,11 +19,11 @@ the release build works it out from the version as
 the release before.
 
 **Signing.** A release APK is signed with KnightLoader's own key, which lives in
-repository secrets and never in the repository. `plugins/withReleaseSigning.js`
-picks it up from the environment, and the release workflow checks the
-certificate of the finished APK. A local build without those variables falls
-back to the Android debug key the Expo template ships, which is public and fine
-only for your own devices.
+repository secrets and never in the repository. The release workflow builds the
+APK unsigned and signs it in a job of its own that installs no packages. A local
+build takes a key from the environment (`plugins/withReleaseSigning.js`), or
+falls back to the Android debug key the Expo template ships, which is public and
+fine only for your own devices.
 
 ## Why a companion app, not a second engine
 

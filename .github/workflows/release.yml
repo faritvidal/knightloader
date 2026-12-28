@@ -93,6 +93,24 @@ jobs:
             exit 1
           fi
 
+      - name: Signing key is available
+        if: github.ref_type == 'tag'
+        env:
+          KS: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          missing=""
+          [ -n "$KS" ] || missing="$missing ANDROID_KEYSTORE_BASE64"
+          [ -n "$KS_PASS" ] || missing="$missing ANDROID_KEYSTORE_PASSWORD"
+          [ -n "$KEY_ALIAS" ] || missing="$missing ANDROID_KEY_ALIAS"
+          [ -n "$KEY_PASS" ] || missing="$missing ANDROID_KEY_PASSWORD"
+          if [ -n "$missing" ]; then
+            echo "::error::missing repository secret(s):$missing - a release APK must not be signed with the public Android debug key. Create a keystore once (keytool -genkeypair -v -keystore knightloader.jks -alias knightloader -keyalg RSA -keysize 4096 -validity 10000), then: gh secret set ANDROID_KEYSTORE_BASE64 < <(base64 -w0 knightloader.jks) and set the other three. Keep the .jks file itself out of this repository, and keep a backup of it: losing it means no future version can ever update an installed copy."
+            exit 1
+          fi
+
       # Last, as it can wait a while. The release builds and checks far less
       # than ci does: no Go tests, no web/dist check, no mobile checks.
       - name: ci passed on this commit
@@ -119,7 +137,8 @@ jobs:
   # key can never change without an uninstall. expo prebuild signs release
   # builds with the public debug key unless told otherwise, and anybody could
   # publish an update to such an APK. Only a pushed tag signs with the release
-  # key; a dispatched run shows that the app builds.
+  # key; a dispatched run shows that the app builds. The key belongs to
+  # android-sign, since the packages installed here run code of their own.
   android:
     needs: tag
     runs-on: ubuntu-latest
@@ -165,24 +184,6 @@ jobs:
       - name: Install
         run: npm ci
 
-      - name: Signing key is available
-        if: env.SIGNED == 'true'
-        env:
-          KS: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        run: |
-          missing=""
-          [ -n "$KS" ] || missing="$missing ANDROID_KEYSTORE_BASE64"
-          [ -n "$KS_PASS" ] || missing="$missing ANDROID_KEYSTORE_PASSWORD"
-          [ -n "$KEY_ALIAS" ] || missing="$missing ANDROID_KEY_ALIAS"
-          [ -n "$KEY_PASS" ] || missing="$missing ANDROID_KEY_PASSWORD"
-          if [ -n "$missing" ]; then
-            echo "::error::missing repository secret(s):$missing - a release APK must not be signed with the public Android debug key. Create a keystore once (keytool -genkeypair -v -keystore knightloader.jks -alias knightloader -keyalg RSA -keysize 4096 -validity 10000), then: gh secret set ANDROID_KEYSTORE_BASE64 < <(base64 -w0 knightloader.jks) and set the other three. Keep the .jks file itself out of this repository, and keep a backup of it: losing it means no future version can ever update an installed copy."
-            exit 1
-          fi
-
       # Android orders updates by versionCode, so it follows the version and
       # rises with every release. F-Droid builds from the tag and reads both
       # from app.json, so the file carries them rather than this run. The tag
@@ -214,59 +215,92 @@ jobs:
             -e 's/JvmTarget.JVM_17/JvmTarget.JVM_21/g' \
             -e "s/jvmTarget = '17'/jvmTarget = '21'/g" {} +
 
-      # android/ is generated, not committed. The signing config comes from
-      # mobile/plugins/withReleaseSigning.js.
+      # android/ is generated, not committed.
       - name: Generate the native project
         run: npx expo prebuild --platform android --clean
 
-      # Outside android/, which prebuild --clean deletes, and outside the
-      # workspace.
-      - name: Unpack the keystore
+      # F-Droid's recipe removes the same lines, and Gradle then signs nothing.
+      - name: Leave a release unsigned
         if: env.SIGNED == 'true'
-        env:
-          KS: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-        run: |
-          umask 077
-          printf '%s' "$KS" | base64 -d > "$RUNNER_TEMP/release.jks"
-          test -s "$RUNNER_TEMP/release.jks"
+        run: sed -i '/signingConfig /d' android/app/build.gradle
 
       # The APK is for direct installs, the bundle for Google Play, which
       # takes nothing else.
       - name: Build the APK and the app bundle
-        run: ./gradlew assembleRelease bundleRelease --no-daemon
-        working-directory: ${{ env.BUILD_DIR }}/mobile/android
-        env:
-          KL_ANDROID_KEYSTORE: ${{ env.SIGNED == 'true' && format('{0}/release.jks', runner.temp) || '' }}
-          KL_ANDROID_STORE_PASSWORD: ${{ env.SIGNED == 'true' && secrets.ANDROID_KEYSTORE_PASSWORD || '' }}
-          KL_ANDROID_KEY_ALIAS: ${{ env.SIGNED == 'true' && secrets.ANDROID_KEY_ALIAS || '' }}
-          KL_ANDROID_KEY_PASSWORD: ${{ env.SIGNED == 'true' && secrets.ANDROID_KEY_PASSWORD || '' }}
-
-      # A broken gradle wiring or a wrong alias still ends in a green,
-      # debug-signed build, so the certificate in the finished APK is checked.
-      - name: The APK is signed with our own key
-        if: env.SIGNED == 'true'
         run: |
-          apksigner=$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner 2>/dev/null | sort -V | tail -1)
-          if [ -z "$apksigner" ]; then
-            echo "::error::no apksigner in $ANDROID_HOME/build-tools - cannot verify what signed this APK, and publishing it unverified is the thing this step exists to prevent."
-            exit 1
-          fi
-          certs=$("$apksigner" verify --print-certs android/app/build/outputs/apk/release/app-release.apk)
-          echo "$certs"
-          if printf '%s' "$certs" | grep -qi 'CN=Android Debug'; then
-            echo "::error::this APK is signed with the public Android debug key. Every installed copy would be updatable by anyone, and the key cannot be changed later without an uninstall. Check the ANDROID_KEYSTORE_* secrets and mobile/plugins/withReleaseSigning.js."
-            exit 1
-          fi
+          (cd android && ./gradlew assembleRelease bundleRelease --no-daemon)
+          mkdir "$RUNNER_TEMP/android"
+          cp android/app/build/outputs/apk/release/app-release*.apk "$RUNNER_TEMP/android/app-release.apk"
+          cp android/app/build/outputs/bundle/release/app-release.aab "$RUNNER_TEMP/android/"
 
       # F-Droid scans the dex code for these class names and rejects the app for
       # a mere reference, which a compileOnly dependency leaves behind.
       - name: The APK names no ML Kit or Play services class
-        working-directory: ${{ env.BUILD_DIR }}/mobile/android/app/build/outputs/apk/release
         run: |
-          mkdir dex
-          unzip -q app-release.apk 'classes*.dex' -d dex
-          if grep -a -o -h -E 'Lcom/google/(mlkit|android/gms)/[A-Za-z0-9_/$]+;' dex/*.dex | sort -u | grep .; then
+          dex="$RUNNER_TEMP/dex"
+          mkdir "$dex"
+          unzip -q "$RUNNER_TEMP/android/app-release.apk" 'classes*.dex' -d "$dex"
+          if grep -a -o -h -E 'Lcom/google/(mlkit|android/gms)/[A-Za-z0-9_/$]+;' "$dex"/*.dex | sort -u | grep .; then
             echo "::error::the APK refers to the Google classes above, so F-Droid will not take it. Find the dependency that compiles against them; check-free-scanner.mjs lists the known ones."
+            exit 1
+          fi
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: android-build
+          path: ${{ runner.temp }}/android
+          if-no-files-found: error
+
+  # Signs what the android job built, on a runner of its own that installs
+  # nothing. A dispatched run passes its debug-signed build on as it is.
+  android-sign:
+    needs: android
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      SIGNED: ${{ github.event_name == 'push' && github.ref_type == 'tag' }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: android-build
+          path: android
+
+      # v2 and v3 only: minSdk is 24, so nothing reads v1, and v3 is what lets a
+      # lost key be replaced without an uninstall. The alignment stays as Gradle
+      # left it, because F-Droid puts this signature on its own build, which has
+      # to match byte for byte.
+      - name: Sign the APK and the app bundle
+        if: env.SIGNED == 'true'
+        env:
+          KS: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          umask 077
+          keystore="$RUNNER_TEMP/release.jks"
+          trap 'rm -f "$keystore"' EXIT
+          printf '%s' "$KS" | base64 -d > "$keystore"
+          test -s "$keystore"
+          apksigner=$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          "$apksigner" sign --ks "$keystore" --ks-pass env:KS_PASS --ks-key-alias "$KEY_ALIAS" --key-pass env:KEY_PASS \
+            --v1-signing-enabled false --v2-signing-enabled true --v3-signing-enabled true --v4-signing-enabled false \
+            --alignment-preserved true android/app-release.apk
+          jarsigner -keystore "$keystore" -storepass:env KS_PASS -keypass:env KEY_PASS \
+            -sigalg SHA256withRSA -digestalg SHA-256 android/app-release.aab "$KEY_ALIAS"
+
+      # A wrong alias would still sign, so the certificate in the finished files
+      # is checked.
+      - name: The APK and the bundle are signed with our own key
+        if: env.SIGNED == 'true'
+        run: |
+          apksigner=$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          certs=$("$apksigner" verify --print-certs android/app-release.apk)
+          echo "$certs"
+          bundle=$(jarsigner -verify -verbose -certs android/app-release.aab)
+          grep -q 'jar verified' <<< "$bundle" || { echo "::error::the app bundle is not signed."; exit 1; }
+          if grep -qi 'CN=Android Debug' <<< "$certs$bundle"; then
+            echo "::error::this build is signed with the public Android debug key. Every installed copy would be updatable by anyone, and the key cannot be changed later without an uninstall. Check the ANDROID_KEYSTORE_* secrets."
             exit 1
           fi
 
@@ -274,13 +308,13 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: android-apk
-          path: mobile/android/app/build/outputs/apk/release/app-release.apk
+          path: android/app-release.apk
           if-no-files-found: error
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: android-aab
-          path: mobile/android/app/build/outputs/bundle/release/app-release.aab
+          path: android/app-release.aab
           if-no-files-found: error
 
   # The zip is src/ as it is, with no build step, so the checks CI runs on it
@@ -326,7 +360,7 @@ jobs:
 
   # The release also waits for the images, so it never exists without them.
   publish:
-    needs: [desktop, flatpak, android, extension, images]
+    needs: [desktop, flatpak, android-sign, extension, images]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     # One release at a time, so each one decides latest knowing the other.
