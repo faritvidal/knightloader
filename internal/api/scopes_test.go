@@ -297,6 +297,8 @@ func TestPickingTheFolderOfADownloadNeedsAdmin(t *testing.T) {
 	// so they must not hide the folder from the check either.
 	code, doc = callAPI(t, http.DefaultClient, srv.URL, http.MethodPost, "/api/links", links+" trailing", sonarr)
 	wantRefused(t, "an add token picking the folder behind trailing bytes", code, doc, apitoken.ScopeAdmin)
+	code, doc = callAPI(t, http.DefaultClient, srv.URL, http.MethodPost, "/api/links", strings.TrimSuffix(links, "}")+`,"dir":null}`, sonarr)
+	wantRefused(t, "an add token naming the folder twice, the second time as null", code, doc, apitoken.ScopeAdmin)
 	code, doc = callAPI(t, http.DefaultClient, srv.URL, http.MethodPost, "/api/instances/office/links", links, sonarr)
 	wantRefused(t, "an add token picking the folder of links for a peer", code, doc, apitoken.ScopeAdmin)
 	if code, _ := callAPI(t, http.DefaultClient, srv.URL, http.MethodPost, "/api/links", `{"links":"`+testMagnet+`","dir":"  "}`, sonarr); code != http.StatusOK {
