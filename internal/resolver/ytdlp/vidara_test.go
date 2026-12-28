@@ -11,9 +11,11 @@ import (
 	"net/http/httptest"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/junkerderprovinz/knightloader/internal/httpx"
+	"github.com/junkerderprovinz/knightloader/internal/testenv"
 )
 
 // A Vidara link on one of its passing domains, and the stream behind it with
@@ -140,5 +142,37 @@ func TestAPlayerPageOnTheInternetIsNotFollowedIntoTheHomeNetwork(t *testing.T) {
 	}
 	if asked {
 		t.Error("the redirect led to a server in the home network")
+	}
+}
+
+func TestAPlayerWhoseHostHasAnAddressAtHomeLeadsNowhereInside(t *testing.T) {
+	was := net.DefaultResolver
+	t.Cleanup(func() { net.DefaultResolver = was })
+	testenv.NoDNS()
+	var asked atomic.Int32
+	inside := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { asked.Add(1) }))
+	defer inside.Close()
+	direct := httpx.New(httpx.Options{}).Transport
+	site := &fakeVidara{stream: "http://192.168.1.1/reboot"}
+	for name, moved := range map[string]string{"page": "/e/" + vidaraCode, "API": "/api/stream", "stream": ""} {
+		c := &http.Client{Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
+			if r.URL.Host != testenv.MixedName {
+				return direct.RoundTrip(r)
+			}
+			w := httptest.NewRecorder()
+			if r.URL.Path == moved {
+				http.Redirect(w, r, inside.URL, http.StatusTemporaryRedirect)
+			} else {
+				site.ServeHTTP(w, r)
+			}
+			return w.Result(), nil
+		})}
+		_, _, err := unwrap(t.Context(), c, "http://"+testenv.MixedName+"/e/"+vidaraCode)
+		if asked.Swap(0) != 0 {
+			t.Errorf("the player's %s led to a server in the home network", name)
+		}
+		if name == "stream" && !errors.Is(err, errEmbedInside) {
+			t.Errorf("err = %v, want the stream refused", err)
+		}
 	}
 }

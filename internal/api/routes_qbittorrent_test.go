@@ -549,6 +549,32 @@ func TestALinkFollowsTheHostersRouteAndStaysOutside(t *testing.T) {
 	}
 }
 
+func TestALinkWhoseHostHasAnAddressAtHomeStaysOutside(t *testing.T) {
+	t.Parallel()
+	var inside atomic.Int32
+	lan := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { inside.Add(1) }))
+	t.Cleanup(lan.Close)
+	fetcher := newQbitFetcher()
+	fetcher.Transport = redirectingIndexer{to: lan.URL, rest: fetcher.Transport}
+	(&qbitClient{fetcher: fetcher}).fetch(t.Context(), "http://"+testenv.MixedName+"/file.torrent")
+	if n := inside.Load(); n != 0 {
+		t.Errorf("the link led into the home network %d times", n)
+	}
+}
+
+// redirectingIndexer answers for testenv.MixedName with a redirect to to.
+type redirectingIndexer struct {
+	to   string
+	rest http.RoundTripper
+}
+
+func (x redirectingIndexer) RoundTrip(r *http.Request) (*http.Response, error) {
+	if r.URL.Hostname() != testenv.MixedName {
+		return x.rest.RoundTrip(r)
+	}
+	return &http.Response{StatusCode: http.StatusFound, Header: http.Header{"Location": {x.to}}, Body: http.NoBody, Request: r}, nil
+}
+
 func qbitUpload(t *testing.T, c *http.Client, srv *httptest.Server, filename string, data []byte, fields url.Values) (int, []byte) {
 	t.Helper()
 	var buf bytes.Buffer
