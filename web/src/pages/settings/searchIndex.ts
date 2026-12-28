@@ -420,6 +420,7 @@ export const SETTINGS_INDEX: Record<string, SettingsCard[]> = {
       also: [
         'accounts.accountLabel',
         'accounts.server.hostField',
+        'accounts.server.protocol',
         'accounts.usenet.host',
         'accounts.usenet.port',
         'accounts.usenet.tls',
@@ -436,6 +437,7 @@ export const SETTINGS_INDEX: Record<string, SettingsCard[]> = {
         'accounts.captcha.hint',
         'accounts.server.hint',
         'accounts.server.hostHint',
+        'accounts.server.protocolHint',
         'accounts.accountLabelHint',
         'accounts.keyLabel',
         'accounts.keyHint',
