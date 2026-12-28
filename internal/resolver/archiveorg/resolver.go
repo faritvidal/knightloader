@@ -67,6 +67,11 @@ func parse(raw string) (link, bool) {
 	case m != nil && strings.HasSuffix(host, "."+Site):
 		l = link{id: m[1], path: m[2]}
 	}
+	for part := range strings.SplitSeq(l.path, "/") {
+		if part == "." || part == ".." {
+			return link{}, false
+		}
+	}
 	return l, idPattern.MatchString(l.id)
 }
 

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"net/url"
 	"slices"
 	"strings"
 	"testing"
@@ -269,5 +270,27 @@ func TestAnItemWithMoreFilesThanAreReadIsRefused(t *testing.T) {
 	l = nil
 	if err := json.Unmarshal([]byte(`null`), &l); err != nil || l != nil {
 		t.Errorf("no files at all read as %+v, %v", l, err)
+	}
+}
+
+func TestTheSessionGoesToTheArchivesOwnServersAlone(t *testing.T) {
+	c := NewClient(DefaultSite, http.DefaultClient)
+	for raw, want := range map[string]bool{
+		"https://archive.org/download/a/b":               true,
+		"https://ia801.us.archive.org/1/items/a/b":       true,
+		"http://ia801.us.archive.org/1/items/a/b":        false,
+		"https://archive.org.example/1/items/a/b":        false,
+		"https://files.example/archive.org/download/a/b": false,
+	} {
+		u, err := url.Parse(raw)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := c.ownServer(u); got != want {
+			t.Errorf("ownServer(%q) = %v, want %v", raw, got, want)
+		}
+	}
+	if s, ok := Normalize("https://archive.org/download/item/../../account"); ok {
+		t.Errorf("a link that leads out of its item was read as %q", s)
 	}
 }

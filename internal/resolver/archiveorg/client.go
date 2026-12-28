@@ -265,7 +265,16 @@ func (c *Client) Unlock(ctx context.Context, raw, _ string) (hoster.Link, error)
 	if refused(a.Status) {
 		return hoster.Link{}, errKeptBack
 	}
+	if !c.ownServer(a.URL) {
+		return found(l, a, nil)
+	}
 	return found(l, a, map[string]string{"Cookie": s.Token})
+}
+
+// ownServer reports whether u is on the site or, over https, on one of the
+// archive's other servers.
+func (c *Client) ownServer(u *url.URL) bool {
+	return strings.HasPrefix(u.String(), c.site+"/") || u.Scheme == "https" && strings.HasSuffix(u.Hostname(), "."+Site)
 }
 
 func refused(status int) bool {
