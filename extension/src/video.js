@@ -562,13 +562,16 @@ function videoExact(sel, offer) {
   return out;
 }
 
+/** The most entries each list of videoSeen keeps, since a page names its own languages and codecs. */
+const VIDEO_SEEN_MAX = 100;
+
 /** What a video offered, folded into what its site has offered so far
  *  (videoSeen, by site): the resolutions, the audio codecs, the subtitle
  *  languages by hand and generated originals, the video formats, the audio
  *  bitrates, the thumbnail formats and the ones the site serves itself. */
 function videoSeenWith(seen, offer) {
   const merge = (old, add, order) => {
-    const all = new Set([...(Array.isArray(old) ? old : []), ...add]);
+    const all = new Set([...(Array.isArray(old) ? old : []), ...add].slice(0, VIDEO_SEEN_MAX));
     return Array.isArray(order) ? order.filter((x) => all.has(x)) : [...all].sort(order);
   };
   const subLangs = [...offer.subtitles, ...offer.autoCaptions.filter((c) => c.endsWith('-orig'))].map(videoLangBase);

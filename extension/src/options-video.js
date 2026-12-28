@@ -308,6 +308,7 @@ function videoTile(site) {
   toggle.addEventListener('click', async () => {
     const hidden = [...VIDEO_ALL_SITES.map((s) => s.id), ...videoCustomList(videoNow.stored)].filter((id) => !videoNow.shown.includes(id));
     if (on) {
+      if (site.custom) await releaseVideoSite(site.id);
       await chrome.storage.local.set({ videoButtonHidden: [...hidden, site.id] });
       return;
     }
@@ -416,6 +417,17 @@ function cancelVideoRemove() {
   videoSiteRemoveEl.focus();
 }
 
+/** Gives back the access to a site added here, unless another site the button
+ *  runs on or a sign-in passed on needs a part of it. */
+async function releaseVideoSite(host) {
+  const signin = await signinState();
+  const others = videoNow.running.filter((id) => id !== host && id !== VIDEO_OTHER.id);
+  const origins = [...videoAccess(others).origins, ...(signin.on ? signinAccess(signin.sites).origins : [])];
+  const hosts = origins.map((o) => o.match(/:\/\/(?:\*\.)?([^/]+)/)[1]);
+  if (hosts.some((h) => h === host || h.endsWith(`.${host}`) || host.endsWith(`.${h}`))) return;
+  await chrome.permissions.remove(videoAccess([host])).catch(() => false);
+}
+
 /** A site goes with its switch, its defaults and what it offered, so the
  *  button downloads there as on all other sites again. */
 async function removeVideoSite() {
@@ -423,6 +435,7 @@ async function removeVideoSite() {
   const { videoDefaults = {}, videoSeen = {} } = videoNow.stored;
   const { videoButtonHidden = [] } = await chrome.storage.local.get('videoButtonHidden');
   const without = (o) => Object.fromEntries(Object.entries(o).filter(([k]) => k !== host));
+  await releaseVideoSite(host);
   await chrome.storage.local.set({
     videoButtonHidden: videoButtonHidden.filter((id) => id !== host),
     videoCustomSites: videoCustomList(videoNow.stored).filter((h) => h !== host),

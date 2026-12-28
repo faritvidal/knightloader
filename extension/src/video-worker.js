@@ -330,13 +330,28 @@ const VIDEO_CHECK_KEEP = 200;
  *  waits on rather than asking again. */
 const videoChecking = new Map();
 
+/** The most checks running at once and, within a minute, for one origin. A
+ *  page can change its path as often as it likes, and each check runs yt-dlp
+ *  on the instance. */
+const VIDEO_CHECKS_AT_ONCE = 2;
+const VIDEO_CHECKS_A_MINUTE = 10;
+const videoCheckedAt = new Map();
+
+/** Whether origin may have another page checked, which counts it. */
+function videoCheckDue(origin) {
+  const recent = (videoCheckedAt.get(origin) ?? []).filter((at) => Date.now() - at < 60 * 1000);
+  if (videoChecking.size >= VIDEO_CHECKS_AT_ONCE || recent.length >= VIDEO_CHECKS_A_MINUTE) return false;
+  videoCheckedAt.set(origin, [...recent, Date.now()]);
+  return true;
+}
+
 /**
  * Whether the button shows on a page of another site: whether the default
  * instance's yt-dlp can download it, from the probe the menu asks for
  * (videoFormats), which the instance keeps for the video's staging too. The
  * answer is kept by origin and path for the session, so a page is asked
- * once, and the menu gets the offer that came with it. No instance online
- * answers nothing, and is asked again later.
+ * once, and the menu gets the offer that came with it. No instance online or
+ * too many checks answer nothing, and the page is asked about again later.
  */
 async function videoCheck(frameUrl, msg) {
   const page = videoPage(msg.href);
@@ -348,6 +363,7 @@ async function videoCheck(frameUrl, msg) {
   const known = videoChecks[key];
   if (known && (known.claims || Date.now() - known.at < VIDEO_CHECK_AGAIN_MS)) return { claims: known.claims };
   if (!videoChecking.has(key)) {
+    if (!videoCheckDue(new URL(page.url).origin)) return { claims: null };
     videoChecking.set(key, checkVideoLink(page, key).finally(() => videoChecking.delete(key)));
   }
   return videoChecking.get(key);
