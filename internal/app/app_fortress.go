@@ -64,9 +64,19 @@ func (a *App) FortressSnapshot(ctx context.Context) (fortress.Snapshot, error) {
 		DiskStop: s.DiskCriticalSpace,
 		Done:     a.needsDone(),
 	}
+	// An account's id and label stay on the accounts page, which a member does
+	// not reach. The overview sets its needs aside under the id.
+	key := a.Accounts.Keyring()
 	for _, acc := range a.AccountStates() {
+		id := opaque(key, acc.ID)
+		if in.Done["account:"+acc.ID] {
+			in.Done["account:"+id] = true
+		}
+		if in.Done["expiry:"+acc.ID+":"+acc.Expiry] {
+			in.Done["expiry:"+id+":"+acc.Expiry] = true
+		}
 		in.Accounts = append(in.Accounts, fortress.Account{
-			ID: acc.ID, Name: accountName(acc), Enabled: acc.Enabled, Configured: acc.Configured,
+			ID: id, Name: accounts.LabelOf(acc.Service), Enabled: acc.Enabled, Configured: acc.Configured,
 			OK: acc.OK, Detail: acc.Detail, Expiry: acc.Expiry,
 		})
 	}
@@ -86,23 +96,6 @@ func (a *App) FortressSnapshot(ctx context.Context) (fortress.Snapshot, error) {
 		Health:   string(health.Status),
 		Inputs:   in,
 	}, ctx.Err()
-}
-
-// accountName is the service's name with the account's own label, as the
-// overview writes it. A seedbox is named by its address.
-func accountName(acc AccountState) string {
-	svc, ok := accounts.Lookup(acc.Service)
-	if ok && svc.Group == accounts.GroupRemoteServer {
-		return acc.Account
-	}
-	name := acc.Service
-	if ok {
-		name = svc.Label
-	}
-	if acc.Label != "" {
-		return name + " (" + acc.Label + ")"
-	}
-	return name
 }
 
 // needsDone reads what the overview set aside. A state that cannot be read

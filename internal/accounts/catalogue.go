@@ -144,3 +144,12 @@ func Lookup(id string) (Service, bool) {
 	}
 	return Service{}, false
 }
+
+// LabelOf is the catalogue's name of a service, or the id itself for one it
+// does not have.
+func LabelOf(id string) string {
+	if svc, ok := Lookup(id); ok {
+		return svc.Label
+	}
+	return id
+}

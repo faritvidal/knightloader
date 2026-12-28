@@ -43,15 +43,11 @@ func (a *App) PausedAccounts() PausedAccounts {
 		}
 		account := opaque(key, st.ID)
 		out.On = append(out.On, account)
-		name := st.Service
-		if svc, ok := accounts.Lookup(st.Service); ok {
-			name = svc.Label
-		}
 		for _, p := range st.Paused {
 			out.Benches = append(out.Benches, PausedAccount{
 				ID:      opaque(key, st.ID+"\x00"+p.Host),
 				Account: account,
-				Service: name,
+				Service: accounts.LabelOf(st.Service),
 				Host:    p.Host,
 				Volume:  p.Volume,
 				Until:   p.Until,
