@@ -3,6 +3,7 @@ package local
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"math/rand/v2"
@@ -743,5 +744,31 @@ func TestMoreConnectionsReachAFileUnderWay(t *testing.T) {
 	}
 	if got := s.MaxOpen(); got != 5 {
 		t.Errorf("the file used at most %d connections after the server allowed 5", got)
+	}
+}
+
+func TestAFileWhoseArticlesHoldLessThanTheyNameIsNotReportedDone(t *testing.T) {
+	r := newRelease("hollow.bin", 4_000, 4_000)
+	r.parts[0].FileSize = 8_000
+	s := nntptest.New(t)
+	r.post(s)
+	h := harnessFor(t, nntp.NewClient([]nntp.Server{serverFor(s, 0)}, nil), nzbOf(r))
+	for _, when := range []string{"at first", "after a restart"} {
+		if u := h.run(h.be, 0, r.name); u.Status != core.StatusError || u.Reason != core.ReasonGone {
+			t.Fatalf("%s: got %+v", when, u)
+		}
+		h.be = h.backend(nntp.NewClient([]nntp.Server{serverFor(s, 0)}, nil))
+	}
+}
+
+func TestTheSizesInAnNZBDoNotRaiseWhatItsArticlesCanHold(t *testing.T) {
+	f := nzb.File{Segments: []nzb.Segment{{Number: 1, Bytes: nntp.MaxArticle, ID: "a@test"}}}
+	d, err := openDownload(filepath.Join(t.TempDir(), "x.klpart"), f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.f.Close()
+	if err := d.write(0, yenc.Part{FileSize: nntp.MaxArticle + 1, Data: []byte("x")}); !errors.Is(err, nntp.ErrDamaged) {
+		t.Errorf("one article made a file of more than an article: %v", err)
 	}
 }

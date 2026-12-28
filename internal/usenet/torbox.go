@@ -32,6 +32,9 @@ const apiTimeout = 3 * time.Minute
 // that keeps its finished downloads runs to a few megabytes.
 const maxAnswer = 32 << 20
 
+// errAnswerTooLarge is an answer that maxAnswer cuts off.
+var errAnswerTooLarge = fmt.Errorf("the answer is larger than %d MB", maxAnswer>>20)
+
 // torboxBusy are the error codes TorBox answers with when the account may not
 // start another job for a while. The NZB is kept and offered again.
 var torboxBusy = map[string]bool{
@@ -105,12 +108,15 @@ func (t *TorBox) send(req *http.Request, call string, out any) error {
 		return unreachable{fmt.Errorf("torbox %s: %w", call, errors.Unwrap(err))}
 	}
 	defer resp.Body.Close()
-	raw, _ := io.ReadAll(io.LimitReader(resp.Body, maxAnswer))
+	raw, _ := io.ReadAll(io.LimitReader(resp.Body, maxAnswer+1))
 	switch {
 	case resp.StatusCode == http.StatusTooManyRequests:
 		return fmt.Errorf("torbox %s: %w", call, ErrBusy)
 	case resp.StatusCode >= 500:
 		return unreachable{fmt.Errorf("torbox %s: %s", call, resp.Status)}
+	}
+	if len(raw) > maxAnswer {
+		return fmt.Errorf("torbox %s: %w", call, errAnswerTooLarge)
 	}
 	var env torboxEnvelope
 	if err := json.Unmarshal(raw, &env); err != nil {
@@ -342,19 +348,18 @@ func (t *TorBox) Status(ctx context.Context, ids []string) (map[string]Status, e
 	}
 
 	if len(left) == 0 && len(started) <= singleReads {
-		for _, id := range started {
-			j, ok, err := t.job(ctx, id)
-			if err != nil {
-				return nil, err
-			}
-			if ok {
-				out[id] = j.status()
-			}
-		}
-		return out, nil
+		return out, t.readEach(ctx, started, out)
 	}
 
 	jobs, err := t.list(ctx)
+	if errors.Is(err, errAnswerTooLarge) {
+		// One of them is too long to be listed, and the others are still to be
+		// followed. A download that has just left the queue waits for the list.
+		for _, id := range left {
+			out[id] = Status{Phase: PhaseFetching}
+		}
+		return out, t.readEach(ctx, started, out)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -385,6 +390,23 @@ func (t *TorBox) Status(ctx context.Context, ids []string) (map[string]Status, e
 		}
 	}
 	return out, nil
+}
+
+// readEach reads ids one by one into out. A job whose own answer is too large
+// fails alone.
+func (t *TorBox) readEach(ctx context.Context, ids []string, out map[string]Status) error {
+	for _, id := range ids {
+		j, ok, err := t.job(ctx, id)
+		switch {
+		case errors.Is(err, errAnswerTooLarge):
+			out[id] = Status{Phase: PhaseFailed, Reason: "TorBox lists more files for this download than can be read"}
+		case err != nil:
+			return err
+		case ok:
+			out[id] = j.status()
+		}
+	}
+	return nil
 }
 
 // Link asks /api/usenet/requestdl for one file's address, which stays valid

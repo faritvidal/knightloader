@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 )
 
@@ -289,5 +290,34 @@ func TestPremiumizeLeavesOutATransferItNoLongerHas(t *testing.T) {
 	}
 	if _, ok := all["tr1"]; !ok {
 		t.Error("the transfer the account holds is missing")
+	}
+}
+
+func TestPremiumizeFailsATransferOfMoreFoldersThanItCanWalk(t *testing.T) {
+	var calls atomic.Int32
+	mux := http.NewServeMux()
+	mux.HandleFunc("/transfer/list", func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = io.WriteString(w, `{"status":"success","transfers":[{"id":"big","name":"Big","status":"finished","folder_id":"root"}]}`)
+	})
+	mux.HandleFunc("/folder/list", func(w http.ResponseWriter, r *http.Request) {
+		calls.Add(1)
+		content := "[]"
+		if r.URL.Query().Get("id") == "root" {
+			content = "[" + strings.TrimSuffix(strings.Repeat(`{"id":"sub","name":"d","type":"folder"},`, maxFolders+100), ",") + "]"
+		}
+		_, _ = io.WriteString(w, `{"status":"success","name":"d","content":`+content+`}`)
+	})
+	srv := httptest.NewServer(mux)
+	defer srv.Close()
+
+	all, err := NewPremiumize(srv.URL, "premiumize", "pm-key").Status(t.Context(), []string{"big"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st := all["big"]; st.Phase != PhaseFailed || !strings.Contains(st.Reason, "folders") {
+		t.Errorf("the transfer reads %+v, want it failed", st)
+	}
+	if n := calls.Load(); n > maxFolders {
+		t.Errorf("%d folders were read", n)
 	}
 }
