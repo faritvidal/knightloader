@@ -1472,8 +1472,13 @@ func (a *App) hostsFetchedAtField(serviceID string) string {
 // secret and rewires the backends at once. Clearing also drops the account's
 // metadata.
 func (a *App) SetAccountCredential(service, account string, cred accounts.Credential) error {
+	// An entry that does not open has no session to forget.
+	before, _ := a.Accounts.GetCredential(service, account)
 	if err := a.Accounts.SetCredential(service, account, cred); err != nil {
 		return err
+	}
+	if service == "linksnappy" && before.Username != "" && (before.Username != cred.Username || before.Password != cred.Password) {
+		linksnappySessions.KeepSession(before.Username, before.Password, "")
 	}
 	if cred.IsZero() {
 		a.deleteAccountMeta(service, account)
