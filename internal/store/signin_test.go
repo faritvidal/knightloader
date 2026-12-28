@@ -61,3 +61,24 @@ func TestARestoreCanKeepTheSignInItReplaces(t *testing.T) {
 		t.Errorf("after DropSignIn the table is still there: %v, %v", ok, err)
 	}
 }
+
+func TestASignInFromABackupComesWithoutItsPasskeysAndSessions(t *testing.T) {
+	s := openAt(t, filepath.Join(t.TempDir(), "restored.db"), newKey(t))
+	defer s.Close()
+	docs := signInStore(t, s)
+	for _, kind := range []string{"account", "session", "passkey", "token"} {
+		if err := docs.Apply(context.Background(), signin.Doc{Kind: kind, ID: "1", Data: []byte(`{}`)}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := s.DropPasskeysAndSessions(); err != nil {
+		t.Fatal(err)
+	}
+	var left string
+	if err := s.DB().QueryRow(`SELECT group_concat(kind) FROM (SELECT kind FROM ` + SignInTable + ` ORDER BY kind)`).Scan(&left); err != nil {
+		t.Fatal(err)
+	}
+	if left != "account,token" {
+		t.Errorf("the sign-in keeps %s, want the account and the token", left)
+	}
+}

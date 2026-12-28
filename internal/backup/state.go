@@ -56,6 +56,9 @@ var SecretFiles = []string{
 	"instances.json",
 }
 
+// tokenFiles are the state files of the assistants' tokens.
+var tokenFiles = []string{"tokens.json", "token-scopes.json", "mcp-clients.json"}
+
 // StateFilesWithoutSecrets are the state files a backup made without its
 // secrets speaks for: StateFiles less SecretFiles.
 func StateFilesWithoutSecrets() []string {

@@ -782,8 +782,14 @@ func prepare(staged *zip.Reader, ready, dataDir string, key *appkey.Key, manifes
 	if err := image.WriteTo(filepath.Join(ready, dbEntry)); err != nil {
 		return nil, nil, fmt.Errorf("%s: %w", dbEntry, err)
 	}
+	hasPassword, err := livePassword(live, dataDir, key)
+	if err != nil {
+		return nil, nil, err
+	}
 	// A sign-in the restore does not take keeps the live one, with the key
-	// it is sealed under and the old auth.json it may still import.
+	// it is sealed under and the old auth.json it may still import. The
+	// assistants' tokens go with it, or one ended since the backup would work
+	// again beside the current password.
 	keep := func(n string) bool {
 		if withoutSecrets && slices.Contains(SecretFiles, n) {
 			return true
@@ -794,7 +800,7 @@ func prepare(staged *zip.Reader, ready, dataDir string, key *appkey.Key, manifes
 		case signInFromOld:
 			return n == access.KeyFile
 		}
-		return n == access.KeyFile || n == auth.FileName
+		return n == access.KeyFile || n == auth.FileName || hasPassword && slices.Contains(tokenFiles, n)
 	}
 	install = slices.DeleteFunc(install, keep)
 	remove = slices.DeleteFunc(remove, keep)
@@ -860,7 +866,7 @@ const (
 // one only when it has a password, the kit's or an old auth.json's this
 // instance can check, since no password would leave the instance open to
 // whoever reaches it, and never from a bundle made without its secrets. A
-// sign-in from the backup comes without its passkeys.
+// sign-in from the backup comes without its passkeys and sessions.
 func takeSignIn(s *store.Store, live liveDatabase, ready, dataDir string, key *appkey.Key, keyID string, withoutSecrets bool) (int, error) {
 	if withoutSecrets {
 		return signInLive, s.ReplaceSignInFrom(live.DB)
@@ -874,7 +880,7 @@ func takeSignIn(s *store.Store, live liveDatabase, ready, dataDir string, key *a
 		if _, err := access.ReadKey(ready, key); err != nil {
 			return 0, err
 		}
-		return signInFromBackup, s.DropSignInPasskeys()
+		return signInFromBackup, s.DropPasskeysAndSessions()
 	}
 	state, err := os.ReadFile(filepath.Join(ready, auth.FileName))
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
@@ -929,7 +935,7 @@ func prepareDatabase(image *dbimage.Image, live liveDatabase, key *appkey.Key, w
 		return nil, err
 	}
 	if withoutSecrets {
-		err = s.KeepPasswordsFrom(live.DB)
+		err = errors.Join(s.KeepPasswordsFrom(live.DB), s.KeepParkedFrom(live.DB))
 	}
 	return s, err
 }

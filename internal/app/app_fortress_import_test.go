@@ -136,6 +136,28 @@ func TestAnImportIsRefusedWithAReasonAndChangesNothing(t *testing.T) {
 	}
 }
 
+func TestAnInstallWithAPasswordTakesOnlyItsOwnLockedBackup(t *testing.T) {
+	t.Parallel()
+	source, _ := newImportApp(t)
+	plain := readExport(t, source)
+	a, dir := newImportApp(t)
+	a.AppKey = newKey(t)
+	lockBackups(t, a, "open sesame")
+
+	err := a.FortressImport(context.Background(), vault, bytes.NewReader(plain), int64(len(plain)))
+	if refusalCode(err) != "backup_not_locked" {
+		t.Errorf("FortressImport = %v, want a plain archive refused", err)
+	}
+	if restoreWaits(t, dir) {
+		t.Error("a refused import was staged")
+	}
+
+	own := readExport(t, a)
+	if err := a.FortressImport(context.Background(), vault, bytes.NewReader(own), int64(len(own))); err != nil {
+		t.Errorf("the install refused its own locked backup: %v", err)
+	}
+}
+
 func TestABackupAppOnTheSameNetworkHandsTheBackupBack(t *testing.T) {
 	source, _ := newImportApp(t)
 	raw := readExport(t, source)

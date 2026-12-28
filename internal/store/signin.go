@@ -80,14 +80,15 @@ func hasSignIn(db *sql.DB) (bool, error) {
 	return ok, nil
 }
 
-// DropSignInPasskeys removes the passkeys from the sign-in documents, which
-// a restore never takes from a backup.
-func (s *Store) DropSignInPasskeys() error {
+// DropPasskeysAndSessions removes both from the sign-in documents, since a
+// restore takes neither from a backup: a passkey belongs to the server it was
+// registered on, and a session may have been ended since.
+func (s *Store) DropPasskeysAndSessions() error {
 	if ok, err := hasSignIn(s.db.DB); err != nil || !ok {
 		return err
 	}
-	if _, err := s.db.Exec(`DELETE FROM ` + SignInTable + ` WHERE kind = 'passkey'`); err != nil {
-		return fmt.Errorf("store: DropSignInPasskeys: %w", err)
+	if _, err := s.db.Exec(`DELETE FROM ` + SignInTable + ` WHERE kind IN ('passkey', 'session')`); err != nil {
+		return fmt.Errorf("store: DropPasskeysAndSessions: %w", err)
 	}
 	return nil
 }

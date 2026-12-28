@@ -18,6 +18,7 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/backup"
 	"github.com/junkerderprovinz/knightloader/internal/buildinfo"
 	"github.com/junkerderprovinz/knightloader/internal/core"
+	"github.com/junkerderprovinz/knightloader/internal/settings"
 )
 
 // secretsOfAnInstance are the secrets withSecrets stores that an archive
@@ -231,6 +232,29 @@ func TestTheFirstPasswordLocksTheBackupsAlreadyThere(t *testing.T) {
 	}
 	if _, err := backup.Open(newestBackup(t, st), "open sesame"); err != nil {
 		t.Error(err)
+	}
+}
+
+func TestTheFirstPasswordLocksTheBackupsInAFolderUsedBefore(t *testing.T) {
+	t.Parallel()
+	a := backupApp(t, t.TempDir(), 1, 7)
+	before := t.TempDir()
+	use := func(dir string) {
+		if _, err := a.Settings.Update(func(s *settings.Settings) bool { s.BackupDir = dir; return true }); err != nil {
+			t.Fatal(err)
+		}
+	}
+	use(before)
+	sweepBackup(t, a)
+	use(t.TempDir())
+
+	if err := a.LockBackups(access.Owner, "open sesame"); err != nil {
+		t.Fatal(err)
+	}
+	a.Close()
+	files, err := backup.ListAuto(before)
+	if err != nil || len(files) != 1 || !strings.HasSuffix(files[0].Name, "-locked.age") {
+		t.Errorf("the folder used before holds %v, %v", fileNames(files), err)
 	}
 }
 
