@@ -237,6 +237,16 @@ const names = (ids) => ids.map((i) => ({ [NAS]: 'nas', [DESK]: 'desk', [LAPTOP]:
   }, { [NAS]: { '/api/queue': 'removed' } });
   expect('a late "removed" from the group left behind does not end the one joined since', b.store.phrase, PHRASE);
 }
+{
+  const code = [...Buffer.from(NAS, 'hex')].map((n) => String(n).padStart(3, '0')).join('');
+  const { ctx } = browser();
+  expect('a pairing code names the instance that shows it', ctx.instanceOfCode(code), NAS);
+  expect('digits that are no id name nobody', [ctx.instanceOfCode('999'.repeat(20)), ctx.instanceOfCode(code.slice(3)), ctx.instanceOfCode('about')], ['', '', '']);
+  const b = browser();
+  await b.ctx.confirmInstance(NAS);
+  const { got } = await session(b, { [GONE]: [NAS, DESK], [NAS]: [DESK], [DESK]: [NAS] });
+  expect('that instance settles the group on the first contact', names(got), ['nas', 'desk']);
+}
 
 if (problems.length) {
   console.error(problems.join('\n'));

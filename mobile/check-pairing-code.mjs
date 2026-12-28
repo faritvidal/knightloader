@@ -56,6 +56,13 @@ expect('the scheme in capitals', readPairingCode(`${phrase}\nWSS://relay.example
   words: phrase,
   relay: 'wss://relay.example.com',
 });
+const instance = 'b7'.repeat(20);
+const digits = '183'.repeat(20);
+expect('a code that names its instance', readPairingCode(`${phrase}\n${digits}`), { words: phrase, instance });
+expect('with its relay after it', readPairingCode(`${phrase}\n${digits}\n${relay}`), { words: phrase, instance, relay });
+expect('digits that are no id', readPairingCode(`${phrase}\n${'999'.repeat(20)}`).instance, undefined);
+const { splitPhrase } = compile(join(here, 'src', 'api', 'phraseWords.ts'), { './seedphrase': {}, './wordlist': { WORDS: [] } });
+expect('an app that knows no instance reads the words alone', splitPhrase(`${phrase}\n${digits}`).join(' '), phrase);
 for (const address of [
   'ws://relay.example.com/relay/connect',
   'http://relay.example.com',
@@ -99,6 +106,7 @@ const connectScreen = ({ relayClientFor, clipboard = () => '', connections }) =>
       listConnections: connections?.list ?? (async () => []),
       newConnectionId: () => Math.random().toString(36).slice(2),
       setActiveConnectionId: async () => {},
+      vouchFor: connections?.vouch ?? (async () => {}),
     },
     '../theme/AppearanceContext': { useAppearance: () => ({ c: {}, card: {}, accent: '', corners: {} }) },
     '../theme/MotionContext': { useShake: () => ({ style: {}, shake() {} }) },
@@ -290,6 +298,29 @@ const connectScreen = ({ relayClientFor, clipboard = () => '', connections }) =>
   expect('and no connection of another group', saved.find((c) => c.id === 'elsewhere').peerAuthKey, undefined);
   expect('the instance that opens carries the key', typeof opened?.peerAuthKey, 'string');
   expect('the words leave the screen', input().value, '');
+  screen.unmount();
+}
+
+// A code that names its instance: that one alone is saved and stands for the
+// group, whoever else is on the relay with the same words.
+for (const already of [null, ['instance-1']]) {
+  const siblings = ['stranger', instance].map((instanceId) => ({ instanceId, name: 'Bottich', deployment: 'container', sealed: true }));
+  const saved = [];
+  let kept = null;
+  const RelayConnectScreen = connectScreen({
+    relayClientFor: () => ({ subscribe: () => () => {}, siblings: () => siblings }),
+    connections: { add: async (conn) => void saved.push(conn.instanceId), known: already, vouch: async (_group, id) => (kept = [saved.length, id]) },
+  });
+  const screen = mount(() => RelayConnectScreen({ onConnected() {}, onBack() {} }));
+  const find = (test) => screen.shown().elements.find((e) => test(e.type, e.props))?.props;
+  await screen.settle();
+  find((type) => type === 'QRScanner').onScanned(`${phrase}\n${digits}`);
+  await screen.settle();
+  find((type, props) => type === 'GlimButton' && props.label === 'relay.saveOneButton')?.onPress();
+  await screen.settle();
+  await new Promise((r) => setTimeout(r, 10));
+  expect('the instance that shows the code is the one saved', saved, [instance]);
+  expect('and stands for the group once it is saved', kept, [1, instance]);
   screen.unmount();
 }
 

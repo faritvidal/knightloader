@@ -170,6 +170,13 @@ function phone(saved, star) {
 {
   const p = phone([conn('nas'), conn('desk')]);
   await p.round({ nas: ['desk'], desk: ['nas'] });
+{
+  const p = phone([conn('nas')]);
+  await p.connections.vouchFor(conn('nas'), 'nas');
+  expect('an instance whose code was scanned vouches for the group', (await p.round({ nas: ['desk'], desk: ['nas'], stranger: ['nas'] })).list, ['desk', 'nas']);
+  await p.connections.vouchFor(conn('nas'), 'attic');
+  expect('beside those known already', (await p.connections.knownInstances(conn('nas'))).sort(), ['attic', 'desk', 'nas']);
+}
   await p.connections.addConnection(conn('stranger'));
   p.state.group = { stranger: [], nas: ['desk'], desk: ['nas'] };
   p.state.moves = ['stranger', 'desk'];

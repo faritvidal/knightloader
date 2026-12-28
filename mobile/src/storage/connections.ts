@@ -126,6 +126,15 @@ export function saveKnownInstances(group: Group, was: string[] | null, next: str
   });
 }
 
+/** vouchFor counts an instance as approved in group, for one that showed this phone its pairing code. */
+export function vouchFor(group: Group, instanceId: string): Promise<void> {
+  return oneAtATime(async () => {
+    const known = (await knownInstances(group)) ?? [];
+    if (known.includes(instanceId)) return;
+    await writeApproved({ ...(await readApproved()), [sameGroupKey(group)]: [...known, instanceId] });
+  });
+}
+
 export function addConnection(conn: ServerConnection): Promise<void> {
   return oneAtATime(async () => {
     const list = await listConnections();

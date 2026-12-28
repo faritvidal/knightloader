@@ -481,22 +481,30 @@ phrasePaste.addEventListener('click', async () => {
   phraseInput.focus();
 });
 
+/** The words last pasted and the instance that came with them. */
+let pasted = null;
+
 /**
  * Puts copied words into their field, in the case and spacing they are stored
  * in. An instance on its own relay copies that relay's address along on a
- * second line, and it goes into the Relay field.
+ * second line, and it goes into the Relay field. An instance the code names is
+ * the one it was copied from, and stands for the group once these words are
+ * joined with (confirmInstance).
  */
 function takePhrase(text) {
   const parts = text.trim().split(/\s+/);
   if (parts.at(-1).includes('://')) relayAddressEl.value = parts.pop();
+  const instance = instanceOfCode(parts.at(-1));
+  if (instance) parts.pop();
   phraseInput.value = parts.join(' ').toLowerCase();
+  pasted = { words: phraseInput.value, instance };
 }
 
 // A single-line field drops the line break, which would join the last word and
-// the address.
+// what follows it.
 phraseInput.addEventListener('paste', (e) => {
   const text = e.clipboardData.getData('text');
-  if (!text.includes('://')) return;
+  if (!/:\/\/|\d{60}/.test(text)) return;
   e.preventDefault();
   takePhrase(text);
 });
@@ -691,7 +699,8 @@ joinForm.addEventListener('submit', async (e) => {
     return;
   }
   try {
-    await writePhrase(phraseInput.value);
+    const words = await writePhrase(phraseInput.value);
+    if (pasted?.instance && pasted.words === words) await confirmInstance(pasted.instance);
   } catch (err) {
     joinBtn.disabled = false;
     // The reason goes into the button's tooltip rather than a sentence that
