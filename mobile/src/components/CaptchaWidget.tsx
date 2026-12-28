@@ -3,6 +3,7 @@ import { ActivityIndicator, Linking, Modal, StyleSheet, View } from 'react-nativ
 import { WebView } from 'react-native-webview';
 import { ApiError, fetchCaptchaWidgetPage } from '../api/client';
 import { WIDGET_BRIDGE, widgetFailure, widgetMessage } from '../api/captcha';
+import { hostOf, localHost } from '../net/localHost';
 import type { CaptchaChallenge, CaptchaWidgetPayload, ServerConnection } from '../api/types';
 import { useT, type TranslationKey } from '../i18n/I18nContext';
 import { useAppearance } from '../theme/AppearanceContext';
@@ -74,7 +75,12 @@ export function CaptchaWidget({
     setSource(null);
     fetchCaptchaWidgetPage(conn, challenge.id, lang).then(
       (page) => {
-        if (alive) setSource(page);
+        if (!alive) return;
+        // The page runs as the site at baseUrl, which must not be this phone
+        // or something in the network around it.
+        const host = /^https?:/i.test(page.baseUrl) ? hostOf(page.baseUrl) : '';
+        if (host && !localHost(host)) setSource(page);
+        else fail('error', null);
       },
       (e: unknown) => {
         if (!alive) return;
@@ -174,6 +180,12 @@ export function CaptchaWidget({
                   domStorageEnabled
                   injectedJavaScriptBeforeContentLoaded={WIDGET_BRIDGE}
                   injectedJavaScript={WIDGET_BRIDGE}
+                  // The widget never leaves its page. Its own frames do not ask
+                  // here.
+                  onShouldStartLoadWithRequest={() => false}
+                  // Any scheme asks above. One left out here would go straight
+                  // to the app that opens it.
+                  originWhitelist={['*']}
                   onMessage={(e) => onMessage(e.nativeEvent.data)}
                   onLoadEnd={() => setStatus((s) => (s === 'loading' ? 'ready' : s))}
                   onError={() => fail('error', null)}

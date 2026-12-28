@@ -4,12 +4,15 @@ import { KnightAppLock } from '../../modules/app-lock';
 import { shouldLockOnReturn } from './lockDecision';
 import { useAppLockSetting } from './lockSetting';
 
+// The time since the phone started, which setting its clock does not change.
+const elapsed = () => KnightAppLock?.elapsed() ?? 0;
+
 /**
  * useAppLock keeps the app locked until the phone's own screen lock has been
  * given. It starts locked, so nothing shows before the stored switch is read,
  * and asks again after a long stay in the background.
  */
-export function useAppLock(title: string, detail: string): { locked: boolean; unlock: () => void } {
+export function useAppLock(title: string, detail: string): { locked: boolean; on: boolean; unlock: () => void } {
   const { ready, enabled } = useAppLockSetting();
   const [locked, setLocked] = useState(true);
   const asking = useRef(false);
@@ -37,9 +40,9 @@ export function useAppLock(title: string, detail: string): { locked: boolean; un
   useEffect(() => {
     const sub = AppState.addEventListener('change', (next) => {
       if (next === 'background') {
-        leftAt.current = Date.now();
+        leftAt.current = elapsed();
       } else if (next === 'active') {
-        if (shouldLockOnReturn({ enabled, asking: asking.current, leftAt: leftAt.current, now: Date.now() })) {
+        if (shouldLockOnReturn({ enabled, asking: asking.current, leftAt: leftAt.current, now: elapsed() })) {
           setLocked(true);
         }
         leftAt.current = null;
@@ -52,5 +55,5 @@ export function useAppLock(title: string, detail: string): { locked: boolean; un
     if (locked && ready && enabled) unlock();
   }, [locked, ready, enabled, unlock]);
 
-  return { locked, unlock };
+  return { locked, on: ready && enabled, unlock };
 }

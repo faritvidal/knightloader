@@ -117,11 +117,14 @@ function instanceCard(inst, { index, isDefault, isChosen, onPick, onSetDefault, 
   // not ask, and a card that never checked must not claim to be online. A
   // locked desktop app answers and waits for its owner, which is no fault.
   const locked = status === null && inst.refusal === 'refusal.desktopLocked';
-  if (status !== undefined) {
+  if (status !== undefined || inst.waiting) {
     const top = document.createElement('span');
     top.className = 'glim-instance-top';
     const badge = document.createElement('span');
-    if (locked) {
+    if (inst.waiting) {
+      badge.className = 'glim-status glim-status--wait';
+      badge.textContent = t('device.pending');
+    } else if (locked) {
       badge.className = 'glim-status glim-status--wait';
       badge.textContent = t('instance.locked');
     } else {
@@ -135,8 +138,14 @@ function instanceCard(inst, { index, isDefault, isChosen, onPick, onSetDefault, 
   }
 
   // What the instance is doing. The popup does not ask, so it stays fast;
-  // null means it asked and got no answer.
-  if (status !== undefined) {
+  // null means it asked and got no answer. One the group has not vouched for
+  // shows its key instead, to compare with the one on its Pairing page.
+  if (inst.waiting) {
+    const line = document.createElement('span');
+    line.className = 'glim-instance-stats glim-num';
+    line.textContent = inst.key;
+    body.appendChild(line);
+  } else if (status !== undefined) {
     const line = document.createElement('span');
     line.className = 'glim-instance-stats glim-num';
     line.textContent = locked ? t('refusal.desktopLocked') : status === null ? t('instance.notReachable') : statusLine(status);
@@ -599,6 +608,14 @@ function sendLabelKey(pending) {
   }
 }
 
+/** Whether key came up less than max times within the last minute, which counts it. `seen` keeps the times by key. */
+function underMinuteLimit(seen, key, max) {
+  const recent = (seen.get(key) ?? []).filter((at) => Date.now() - at < 60 * 1000);
+  if (recent.length >= max) return false;
+  seen.set(key, [...recent, Date.now()]);
+  return true;
+}
+
 /**
  * joinCnlBatches is a parked Click'n'Load batch with a later one added. Some
  * sites post their links in more than one submission, the first part alone and
@@ -608,6 +625,13 @@ function joinCnlBatches(held, next) {
   const lines = [held.text, next.text].flatMap((t) => String(t ?? '').split('\n')).filter(Boolean);
   const passwords = [...new Set([...(held.passwords ?? []), ...(next.passwords ?? [])])];
   return { ...held, text: [...new Set(lines)].join('\n'), title: held.title || next.title, ...(passwords.length && { passwords }) };
+}
+
+/** What a Click'n'Load batch holds, for the popup: how many links and from which hosts, since the page picks its title. */
+function cnlSummary(text) {
+  const links = text.split('\n');
+  const hosts = [...new Set(links.map(hostOf))];
+  return `${links.length} · ${hosts.slice(0, 8).join(', ')}${hosts.length > 8 ? ', …' : ''}`;
 }
 
 /**

@@ -38,6 +38,32 @@ function isApp(a: unknown): a is GroupApp {
   return !!o && typeof o.id === 'string' && (o.deployment === 'mobile' || o.deployment === 'extension');
 }
 
+/**
+ * fetchApproved asks conn's instance which instances its group approved and
+ * resolves with their ids, 'removed' where it took this phone out, or null
+ * where it does not say within wait.
+ */
+export async function fetchApproved(conn: ServerConnection, wait: number): Promise<Set<string> | 'removed' | null> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<null>((resolve) => {
+    timer = setTimeout(resolve, wait, null);
+  });
+  const asked = request<{ members?: unknown; away?: unknown; behind?: unknown } | undefined>(conn, '/api', '/group/apps').then(
+    (r) =>
+      new Set([
+        ...(memberList(r?.members) ?? []).map((m) => m.instanceId),
+        ...(awayList(r?.away) ?? []).map((m) => m.id),
+        ...behindList(r?.behind).flatMap((b) => (b.kind === 'instance' ? [b.id] : [])),
+      ]),
+    (e: unknown) => (e instanceof ApiError && e.status === 410 && e.message === 'removed' ? ('removed' as const) : null),
+  );
+  try {
+    return await Promise.race([asked, late]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 const NOBODY: GroupRoster = { apps: [], away: null, members: null, behind: [], routes: {} };
 
 /**

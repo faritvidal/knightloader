@@ -1,13 +1,18 @@
+import { getRandomBytes } from 'expo-crypto';
 import TcpSocket from 'react-native-tcp-socket';
 import { ApiError, requestBytes } from '../api/client';
 import { base64Encode } from '../api/base64';
+import { toHex, utf8 } from '../api/sha256';
 import { sendAll } from '../net/sendAll';
+import { hmacSha256 } from '../play/directStream';
 import type { ServerConnection } from '../api/types';
 import { answerHead, refusalAnswer, requestOf, unframe, MAX_BODY, MAX_HEAD } from './windowHttp';
 
 /** A window being served to the web view, and how to stop serving it. */
 export interface WindowServer {
   url: string;
+  /** Tags the address a file is saved from, which opens that file alone. */
+  saveKey: string;
   close(): void;
 }
 
@@ -28,6 +33,8 @@ export function openWindowServer(opener: ServerConnection, path: string): Promis
   const [, , id, key] = base.split('/');
   const route = `/connect/members/${encodeURIComponent(id)}/window/${encodeURIComponent(key)}`;
   const sockets = new Set<Socket>();
+  const saveKey = toHex(getRandomBytes(32));
+  const tagOf = (target: string) => toHex(hmacSha256(utf8(saveKey), utf8(target)));
 
   const server = TcpSocket.createServer((socket) => {
     sockets.add(socket);
@@ -38,7 +45,7 @@ export function openWindowServer(opener: ServerConnection, path: string): Promis
     socket.on('data', (chunk) => {
       if (answered) return;
       raw += typeof chunk === 'string' ? chunk : chunk.toString('latin1');
-      const asked = raw.length > MAX_HEAD + MAX_BODY ? 413 : requestOf(raw, base);
+      const asked = raw.length > MAX_HEAD + MAX_BODY ? 413 : requestOf(raw, base, tagOf);
       if (asked === null) return;
       answered = true;
       if (typeof asked === 'number') {
@@ -98,7 +105,7 @@ export function openWindowServer(opener: ServerConnection, path: string): Promis
         reject(new Error('the window could not be given a port'));
         return;
       }
-      resolve({ url: `http://127.0.0.1:${port}${base}`, close });
+      resolve({ url: `http://127.0.0.1:${port}${base}`, saveKey, close });
     });
   });
 }

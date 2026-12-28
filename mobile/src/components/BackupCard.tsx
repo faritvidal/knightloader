@@ -9,6 +9,7 @@ import { backupBeforeImport, backupPassword, keysPassword, loadAuto, saveAuto, s
 import { pickBackup, restoreBackup, writeBackup } from '../backup/phoneSettings';
 import { pickFolder } from '../api/saveFile';
 import {
+  foreignRelays,
   groupsOf,
   hasLockedKeys,
   identityOf,
@@ -167,7 +168,7 @@ export function useSettingsBackup(onRestored: (language: string | null) => void)
         visible={step?.ask === 'replace'}
         art="restore"
         title={t('backup.importTitle')}
-        message={step?.ask === 'replace' ? t('backup.confirm', { file: step.name }) : ''}
+        message={step?.ask === 'replace' ? [t('backup.confirm', { file: step.name }), ...foreignRelays(step.backup.connections)].join('\n') : ''}
         cancelLabel={t('settings.cancel')}
         confirmLabel={t('backup.importTitle')}
         confirmIcon={(ink) => <Restore color={ink} />}

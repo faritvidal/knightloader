@@ -168,8 +168,16 @@ const cnlUrl = 'http://127.0.0.1:9666/flash/addcrypted2';
   const script = new page.HTMLScriptElement();
   script.src = 'http://127.0.0.1:9666/jdcheck.js';
   if (script.src !== 'http://127.0.0.1:9666/jdcheck.js') problems.push('the jdcheck.js probe was swallowed, so the redirect never answers it and the script fires neither load nor error');
-  await page.fetch('http://127.0.0.1:9666/jdcheck.js');
-  if (!realFetches.includes('http://127.0.0.1:9666/jdcheck.js')) problems.push('a fetch of jdcheck.js was answered in place of the redirect');
+  // A redirected request would tell the page the extension's own address.
+  const probe = await (await page.fetch('http://127.0.0.1:9666/jdcheck.js')).text();
+  if (!probe.includes('jdownloader=true') || realFetches.length) problems.push(`a fetch of jdcheck.js reads ${JSON.stringify(probe)} and reached the network as ${JSON.stringify(realFetches)}, want the listener's answer from the page itself`);
+  const xhr = new page.XMLHttpRequest();
+  xhr.open('GET', 'http://localhost:9666/jdcheck.js');
+  xhr.send();
+  await tick();
+  if (xhr.responseText !== probe || realSends.length > 1) problems.push(`an XHR for jdcheck.js reads ${JSON.stringify(xhr.responseText)}`);
+  const rules = JSON.parse(readFileSync(join(here, 'src', 'cnl-rules.json'), 'utf8'));
+  if (rules.some((r) => r.condition.resourceTypes.join() !== 'script')) problems.push('jdcheck.js is redirected for more than script elements');
   if (handed.length) problems.push('the jdcheck.js probe was handed over as a submission');
 }
 

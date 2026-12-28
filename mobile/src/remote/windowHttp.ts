@@ -27,17 +27,21 @@ export const MAX_BODY = 8 << 20;
  * requestOf reads one request from raw, the bytes so far as latin1 text, for
  * a window served under base, such as "/remote/<id>/<key>/". It is null while
  * the request has not all arrived, and a number is the status to refuse it
- * with.
+ * with. A file being saved comes at "/save/<tag>/<target>" instead, where tag
+ * is what tagOf makes of the target.
  */
-export function requestOf(raw: string, base: string): WindowRequest | number | null {
+export function requestOf(raw: string, base: string, tagOf: (target: string) => string): WindowRequest | number | null {
   const end = raw.indexOf('\r\n\r\n');
   if (end < 0) return raw.length > MAX_HEAD ? 431 : null;
   const [line, ...lines] = raw.slice(0, end).split('\r\n');
   const parts = line.split(' ');
   if (parts.length !== 3 || !parts[2].startsWith('HTTP/')) return 400;
   const [method, path] = parts;
-  if (!path.startsWith(base)) return 404;
-  const header: Record<string, string[]> = {};
+  const saved = /^\/save\/([0-9a-f]{64})\/(.*)$/.exec(path);
+  const below = path.startsWith(base) ? path.slice(base.length) : saved && method === 'GET' && tagOf(saved[2]) === saved[1] ? saved[2] : null;
+  if (below === null) return 404;
+  // The page picks the names, "__proto__" included.
+  const header: Record<string, string[]> = Object.create(null);
   for (const l of lines) {
     const colon = l.indexOf(':');
     if (colon <= 0) return 400;
@@ -53,7 +57,7 @@ export function requestOf(raw: string, base: string): WindowRequest | number | n
   if (rest.length < length) return null;
   const body = new Array<number>(length);
   for (let i = 0; i < length; i++) body[i] = rest.charCodeAt(i) & 0xff;
-  return { method, target: '/' + path.slice(base.length), header, body };
+  return { method, target: '/' + below, header, body };
 }
 
 function canonical(name: string): string {

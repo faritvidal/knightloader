@@ -7,6 +7,7 @@ import { desktopLocked } from '../api/refusal';
 import { androidName } from '../api/deviceName';
 import type { GroupApp } from '../api/groupApps';
 import { followGroups, type Reach } from '../api/groupSync';
+import { fingerprintOfId } from '../api/memberKey';
 import { awayFor, type AwayInstance, type BehindDevice, type Route } from '../api/away';
 import { subscribeAllRelays, wakeRelayClients } from '../api/relayClient';
 import { memberOptions } from '../storage/relayIdentity';
@@ -230,6 +231,7 @@ export default function ConnectionsScreen({
   // The devices that did not follow the group into its fortress before the
   // old pairing closed.
   const [behind, setBehind] = useState<BehindDevice[]>([]);
+  const [unsettled, setUnsettled] = useState<string[]>([]);
   const [selfIds, setSelfIds] = useState<string[]>([]);
   // What each instance says it is, asked once it answers, and how the
   // instance the phone sees its group from reaches it, which opens its window.
@@ -290,6 +292,7 @@ export default function ConnectionsScreen({
     setAway(groups.away);
     setBehind(groups.behind);
     setReach(groups.reach);
+    setUnsettled(groups.unsettled);
     if (!groups.changed) return;
     // The group gained or lost an instance, so the list is shown as it is now
     // and the new cards get their figures at once rather than in a round.
@@ -454,6 +457,12 @@ export default function ConnectionsScreen({
               {facts !== '' && (
                 <Text style={quiet} numberOfLines={1}>
                   {facts}
+                </Text>
+              )}
+              {/* The key, to compare with the one on the instance's Pairing page. */}
+              {unsettled.includes(item.id) && (
+                <Text style={[quiet, { color: c.statusWarnText }]} numberOfLines={2}>
+                  {t('devices.pending')} · {fingerprintOfId(item.instanceId)}
                 </Text>
               )}
               {/* What the instance is doing rather than where the connection

@@ -1,6 +1,8 @@
 import { KnightRemoteWindow, type WindowOptions } from '../../modules/remote-window';
 import { request } from '../api/client';
 import type { ServerConnection } from '../api/types';
+import { AWAY_MS } from '../lock/lockDecision';
+import { appLockOn } from '../lock/lockSetting';
 import { lookFragment, type WindowLook } from './windowLook';
 import { openWindowServer } from './windowServer';
 
@@ -17,7 +19,7 @@ export const windowsOpen = KnightRemoteWindow !== null;
 export async function openRemoteWindow(
   opener: ServerConnection,
   id: string,
-  frame: Omit<WindowOptions, 'url' | 'light'>,
+  frame: Omit<WindowOptions, 'url' | 'light' | 'saveKey' | 'lockAfter'>,
   look: WindowLook,
 ): Promise<void> {
   if (!KnightRemoteWindow) throw new Error('this phone opens no window');
@@ -27,7 +29,13 @@ export async function openRemoteWindow(
   try {
     const server = await openWindowServer(opener, path);
     try {
-      await KnightRemoteWindow.open({ ...frame, light: !look.dark, url: server.url + lookFragment(look) });
+      await KnightRemoteWindow.open({
+        ...frame,
+        light: !look.dark,
+        url: server.url + lookFragment(look),
+        saveKey: server.saveKey,
+        lockAfter: appLockOn() ? AWAY_MS : 0,
+      });
     } finally {
       server.close();
     }

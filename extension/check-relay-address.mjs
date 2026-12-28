@@ -111,8 +111,9 @@ const onPaste = options.match(/\nphraseInput\.addEventListener\('paste',[\s\S]*?
 if (!takePhrase || !onPaste) problems.push('options.js has no takePhrase or takes no paste into the phrase field');
 else {
   let paste;
-  const fields = { phraseInput: { value: '', addEventListener: (_, fn) => (paste = fn) }, relayAddressEl: { value: '' } };
+  const fields = { pasted: null, phraseInput: { value: '', addEventListener: (_, fn) => (paste = fn) }, relayAddressEl: { value: '' } };
   const page = vm.createContext(fields);
+  for (const file of ['wordlist.js', 'phrase.js']) vm.runInContext(read('src', file), page, { filename: file });
   vm.runInContext(`${takePhrase}\n${onPaste}`, page, { filename: 'options.js' });
   const event = (text) => {
     const e = { kept: false, clipboardData: { getData: () => text }, preventDefault: () => (e.kept = true) };
@@ -127,6 +128,15 @@ else {
   expect('words copied with their relay', [fields.phraseInput.value, fields.relayAddressEl.value], ['abandon about', address]);
   page.takePhrase('ability able');
   expect('words alone leave the relay field as it is', fields.relayAddressEl.value, address);
+
+  const digits = '171'.repeat(20);
+  page.takePhrase(`Abandon about\n${digits}\n${address}`);
+  expect('a code that names its instance', [fields.phraseInput.value, fields.relayAddressEl.value, fields.pasted], ['abandon about', address, { words: 'abandon about', instance: 'ab'.repeat(20) }]);
+  page.takePhrase(`abandon about\n${digits}`);
+  expect('the same without a relay', [fields.phraseInput.value, fields.pasted.instance], ['abandon about', 'ab'.repeat(20)]);
+  page.takePhrase('abandon about');
+  expect('one that names none', fields.pasted.instance, '');
+  expect('a paste with an instance is split', event(`abandon about\n${digits}`), true);
 
   fields.phraseInput.value = fields.relayAddressEl.value = '';
   expect('a paste of words alone is left to the browser', event('abandon about'), false);

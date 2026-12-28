@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, FlatList, ScrollView, StyleSheet, View } from 'react-native';
 import { addSharedText, errorText } from '../api/client';
 import type { ServerConnection } from '../api/types';
 import { addVideo, fetchLinkMenus } from '../api/videoLink';
@@ -64,6 +64,8 @@ export default function ShareScreen({
   const unreadable = text === UNREADABLE_FILE;
   const [phase, setPhase] = useState<Phase>({ kind: unreadable ? 'unreadable' : 'loading' });
 
+  const links = text.split('\n');
+
   const video = unreadable ? null : singleLink(text);
   const choice = useRef<LinkChoice | null>(null);
   const setChoice = useCallback((c: LinkChoice) => {
@@ -118,7 +120,19 @@ export default function ShareScreen({
         <InfoTip text={t('share.hint')} />
       </View>
 
-      {!unreadable && (
+      {cnl ? (
+        // The page chose these links, so all of them can be read before a tap.
+        <View>
+          <Text style={[styles.pick, { color: c.text }]}>
+            {links.length === 1 ? t('cnl.arrivedOne') : t('cnl.arrivedCount', { n: links.length })}
+          </Text>
+          <FlatList
+            style={styles.posted}
+            data={links}
+            renderItem={({ item }) => <Text style={[styles.shared, { color: c.textMuted }]}>{item}</Text>}
+          />
+        </View>
+      ) : !unreadable && (
         <Text style={[styles.shared, { color: c.textMuted }]} numberOfLines={3}>
           {text}
         </Text>
@@ -244,6 +258,7 @@ const styles = StyleSheet.create({
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   title: { fontSize: TYPE.status, fontWeight: '600', flexShrink: 1 },
   shared: { fontSize: TYPE.subline },
+  posted: { maxHeight: 160 },
   pick: { fontSize: TYPE.body, fontWeight: '600' },
   list: { gap: 8 },
   card: { alignItems: 'center', gap: 14, paddingVertical: 24, paddingHorizontal: 20 },

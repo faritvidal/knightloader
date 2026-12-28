@@ -17,6 +17,7 @@
 // Run by hand and by CI, from mobile/: `node check-captcha.mjs`
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { compile, mount } from './stand-in-react.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const cap = await import(pathToFileURL(join(here, 'src', 'api', 'captcha.ts')).href);
@@ -216,6 +217,41 @@ expect('and again after a Refresh that fails too', cap.widgetReport(reported, 'c
 expect('a Refresh that loads it takes the report back', cap.widgetReport(reported, 'c1', true), 'withdraw');
 expect('once', cap.widgetReport(reported, 'c1', true), null);
 expect('a report about one captcha is not taken back for another', cap.widgetReport(new Set(['c1']), 'c2', true), null);
+
+// The widget's page runs as the site the instance names, so that is never the
+// phone itself or something in its network, and the page stays where it is.
+async function widgetAt(baseUrl) {
+  const { CaptchaWidget } = compile(join(here, 'src', 'components', 'CaptchaWidget.tsx'), {
+    'react-native': { ActivityIndicator: 'ActivityIndicator', Linking: {}, Modal: 'Modal', StyleSheet: { create: (s) => s }, View: 'View' },
+    'react-native-webview': { WebView: 'WebView' },
+    '../api/client': { ApiError: Error, fetchCaptchaWidgetPage: async () => ({ html: '<p>', baseUrl }) },
+    '../api/captcha': cap,
+    '../net/localHost': compile(join(here, 'src', 'net', 'localHost.ts'), {}),
+    '../i18n/I18nContext': { useT: () => ({ t: (key) => key, lang: 'en' }) },
+    '../theme/AppearanceContext': { useAppearance: () => ({ c: {}, corners: {} }) },
+    '../theme/layout': { useScreenTop: () => 0 },
+    '../theme/MotionContext': { useMotion: () => ({ motion: 'off' }) },
+    '../theme/tokens': { TYPE: {}, glyphFor: () => '' },
+    './CaptchaWatch': { useCaptchas: () => captchas },
+    './ButtonRow': { ButtonRow: 'ButtonRow' },
+    './glim': { GlimButton: 'GlimButton' },
+    './IconBadge': { __esModule: true, default: 'IconBadge', Cross: 'Cross', Retry: 'Retry' },
+    './InfoTip': { InfoTip: 'InfoTip' },
+    './Moving': { NoArrival: 'NoArrival' },
+    './Text': { Text: 'Text' },
+  });
+  const props = { conn: {}, challenge: ch('w', ZERO, { kind: 'widget' }), onSolved() {}, onClose() {} };
+  const view = mount(() => CaptchaWidget(props));
+  return (await view.settle()).elements.find((e) => e.type === 'WebView')?.props;
+}
+const captchas = { reportWidget() {}, reload: async () => {} };
+expect('a widget under the hoster’s page', (await widgetAt('https://files.example/f/1'))?.source.baseUrl, 'https://files.example/f/1');
+for (const at of ['http://127.0.0.1:8080/', 'https://192.168.1.1/', 'https://192.168.1.1\\@files.example/', 'https://nas/', 'file:///data/', 'about:blank', '']) {
+  expect(`no widget under ${at || 'no page'}`, await widgetAt(at), undefined);
+}
+const widget = await widgetAt('https://files.example/f/1');
+expect('the widget page goes nowhere else', widget.onShouldStartLoadWithRequest?.({ url: 'https://bank.example/' }), false);
+expect('and every scheme asks', widget.originWhitelist, ['*']);
 
 // The bridge, run twice as the WebView runs it, in a window whose parent is
 // itself, at the hoster's address the page is loaded under.

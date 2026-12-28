@@ -41,6 +41,8 @@ After you removed an instance, new instances wait for approval too.
 
 An approved instance can do more through **Open**: that window also shows and changes the settings. Only the sign-in, the fortress, pairing, backups, restarts and updates stay closed there. Approve only what you trust that far.
 
+If the phone app shows one of your instances as **Waiting for approval**, it could not tell which instances belong to your group. Compare the key on the card with the one that instance shows for itself in its web interface, under **Settings > Pairing**. If the keys match, tap the card in the app and then the star, **Make default**. In the browser extension, choose that instance in the popup.
+
 **Remove** takes a device out on every instance. With the words it can only come back as a new device that waits for approval.
 
 ## On one network {#same-network}

@@ -157,10 +157,11 @@ chrome.contextMenus?.onClicked.addListener(async (info, tab) => {
 
 /**
  * sendToInstance sends a payload to the group. With one instance it goes
- * straight through; with more, the popup opens preset to the default. The group
- * is read live from the relay, so only instances that are online are offered.
+ * straight through; with more, or with one the user has yet to pick, the popup
+ * opens preset to the default. The group is read live from the relay, so only
+ * instances that are online are offered.
  */
-async function sendToInstance(payload, origin, pageUrl) {
+async function sendToInstance(payload, origin, pageUrl, site) {
   let siblings;
   try {
     siblings = await groupInstances();
@@ -168,7 +169,7 @@ async function sendToInstance(payload, origin, pageUrl) {
     // Without a phrase the popup explains and offers the options page, rather
     // than a download button opening a settings tab.
     if (e?.code === 'no-phrase') {
-      await showPopupOrMark(pageUrl);
+      await showPopupOrMark(pageUrl, site);
       return;
     }
     notifyCnl('send.relayFailed');
@@ -181,17 +182,17 @@ async function sendToInstance(payload, origin, pageUrl) {
   // A Click'n'Load batch always goes through the popup, even with one
   // instance, because the page acted rather than the user and the countdown
   // and its cancel are there to catch it.
-  if (siblings.length === 1 && origin !== 'cnl') {
+  if (siblings.length === 1 && !siblings[0].waiting && origin !== 'cnl') {
     await deliver(siblings[0].instanceId, payload);
     return;
   }
   // The popup counts down only for a Click'n'Load batch.
-  await park({ payload, defaultName: await readDefaultTarget(), siblings, origin: origin ?? '' });
+  await park({ payload, defaultName: await readDefaultTarget(), siblings, origin: origin ?? '', site });
 
   // Always the extension's own popup, never a window of its own. If the popup
   // cannot be opened the send stays parked and the badge says so; opening the
   // popup by hand shows it.
-  await showPopupOrMark(pageUrl);
+  await showPopupOrMark(pageUrl, site);
 }
 
 /** parking chains the read and write of the parked send, so two Click'n'Load
@@ -199,17 +200,26 @@ async function sendToInstance(payload, origin, pageUrl) {
 let parking = Promise.resolve();
 
 /**
- * Parks one send for the popup. A Click'n'Load batch that finds another still
- * parked joins it instead of replacing it. A video it replaces has its button
+ * Parks one send for the popup. A Click'n'Load batch joins one of the same
+ * site that is still parked, and waits behind one of another site, so no site
+ * adds links under another one's title. A video a send replaces has its button
  * waiting, which is called off. Any other send it replaces has not been seen
  * yet, so it waits in parkedEarlier for the popup after this one.
  */
 function park(entry) {
   const run = parking.then(async () => {
     const { pendingSend: held, parkedEarlier = [] } = await chrome.storage.session.get(['pendingSend', 'parkedEarlier']);
-    if (entry.origin === 'cnl' && held?.origin === 'cnl') {
-      await chrome.storage.session.set({ pendingSend: { ...entry, payload: joinCnlBatches(held.payload, entry.payload) } });
-      return;
+    if (entry.origin === 'cnl') {
+      const join = (e) => (e?.origin === 'cnl' && e.site === entry.site ? { ...entry, payload: joinCnlBatches(e.payload, entry.payload) } : e);
+      const joined = { pendingSend: join(held), parkedEarlier: parkedEarlier.map(join) };
+      if (joined.pendingSend !== held || joined.parkedEarlier.some((e, i) => e !== parkedEarlier[i])) {
+        await chrome.storage.session.set(joined);
+        return;
+      }
+      if (held?.origin === 'cnl') {
+        await chrome.storage.session.set({ parkedEarlier: [...parkedEarlier, entry] });
+        return;
+      }
     }
     if (held?.payload?.kind === 'video') answerVideoButton(held.payload, null);
     else if (held) parkedEarlier.unshift(held);
@@ -221,14 +231,14 @@ function park(entry) {
 
 /**
  * Hands the popup the parked send and clears it in the parking chain, so a
- * batch parked between a read and a remove is not removed unseen. With `cnl`
- * it takes only a Click'n'Load batch. A send waiting behind it moves up, and
- * the badge goes on saying that one waits.
+ * batch parked between a read and a remove is not removed unseen. With `site`
+ * it takes only a Click'n'Load batch of that site. A send waiting behind it
+ * moves up, and the badge goes on saying that one waits.
  */
-function takeParked({ cnl = false } = {}) {
+function takeParked(site) {
   const run = parking.then(async () => {
     const { pendingSend: held, parkedEarlier = [] } = await chrome.storage.session.get(['pendingSend', 'parkedEarlier']);
-    if (!held || (cnl && held.origin !== 'cnl')) return null;
+    if (!held || (site && (held.origin !== 'cnl' || held.site !== site))) return null;
     const [next, ...rest] = parkedEarlier;
     if (next) {
       await chrome.storage.session.set({ pendingSend: next, parkedEarlier: rest });
@@ -243,11 +253,21 @@ function takeParked({ cnl = false } = {}) {
   return run;
 }
 
+/** How often one site's Click'n'Load opens the popup within a minute. A page
+ *  can submit in a loop, and the popup takes the focus each time. */
+const CNL_POPUPS_A_MINUTE = 5;
+const cnlPopups = new Map();
+
 /**
  * Opens the extension's popup, or marks the toolbar icon when the browser will
- * not open it. `pageUrl` is the page that sent, used to find its window.
+ * not open it or `site` opened it too often. `pageUrl` is the page that sent,
+ * used to find its window.
  */
-async function showPopupOrMark(pageUrl) {
+async function showPopupOrMark(pageUrl, site) {
+  if (site && !underMinuteLimit(cnlPopups, site, CNL_POPUPS_A_MINUTE)) {
+    flashBadge('…', '#f1c21b', 'send.waiting', true);
+    return;
+  }
   try {
     await chrome.action.openPopup();
     return;
@@ -323,7 +343,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     sendResponse({ accepted: true });
   }
   if (msg?.type === 'knightloader-cnl') {
-    void handleCnl(msg);
+    void handleCnl(msg, cnlSite(sender));
   }
   // From the offscreen document that reads the clipboard. The links are pulled
   // out again here, so only links can reach an instance whatever the message
@@ -336,7 +356,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     void clipRefused();
   }
   if (msg?.type === 'knightloader-take-parked' && fromPage) {
-    void takeParked({ cnl: msg.cnl === true }).then(sendResponse, () => sendResponse(null));
+    void takeParked(msg.site).then(sendResponse, () => sendResponse(null));
     return true;
   }
   if (msg?.type === 'knightloader-offscreen-ready' && fromPage) {
@@ -423,12 +443,42 @@ chrome.alarms?.onAlarm.addListener((alarm) => {
   if (alarm.name === SIGNIN_ALARM) void runSignIns();
 });
 
+/** The site a Click'n'Load submission came from. An opaque origin is shared
+ *  by every sandboxed frame, so such a frame stands for itself. */
+function cnlSite(sender) {
+  return sender.origin && sender.origin !== 'null' ? sender.origin : `${sender.tab?.id}/${sender.frameId}`;
+}
+
+/** The batches waiting for the one being sent, by site. */
+const cnlWaiting = new Map();
+let cnlSending = Promise.resolve();
+
+/**
+ * Sends one Click'n'Load batch after another, since each opens a relay
+ * session. What a site submits while its batch waits joins it.
+ */
+function sendCnl(payload, pageUrl, site) {
+  const waiting = cnlWaiting.get(site);
+  if (waiting) {
+    waiting.payload = joinCnlBatches(waiting.payload, payload);
+    return waiting.sent;
+  }
+  const batch = { payload };
+  batch.sent = cnlSending.then(() => {
+    cnlWaiting.delete(site);
+    return sendToInstance(batch.payload, 'cnl', pageUrl, site);
+  });
+  cnlWaiting.set(site, batch);
+  cnlSending = batch.sent.catch(() => {});
+  return batch.sent;
+}
+
 /**
  * One Click'n'Load submission, caught by cnl-main.js and relayed by
  * cnl-relay.js. The decoded links go through sendToInstance like every other
  * send.
  */
-async function handleCnl(msg) {
+async function handleCnl(msg, site) {
   // A tab opened while the feature was on keeps its script until it reloads.
   if (!(await cnlState()).on) return;
 
@@ -450,6 +500,10 @@ async function handleCnl(msg) {
     notifyCnl('cnl.decodeFailed');
     return;
   }
+  // A page on the web has no business in the home network, which the instance
+  // reaches and the browser may keep it from.
+  const from = hostOf(msg.pageUrl);
+  if (!from || !localHost(from)) links = links.filter((l) => !localHost(hostOf(l)));
   if (links.length === 0) {
     // The page was told the submission went through, so an addcrypted2 that
     // carried nothing to decode must not vanish without a word. A probe of
@@ -462,7 +516,7 @@ async function handleCnl(msg) {
   // beats the first link's file name as a fallback.
   const title = f.package || f.source || msg.pageTitle || '';
   const passwords = cnlPasswords(f);
-  await sendToInstance({ text: links.join('\n'), title, ...(passwords.length && { passwords }) }, 'cnl', msg.pageUrl);
+  await sendCnl({ text: links.join('\n'), title, ...(passwords.length && { passwords }) }, msg.pageUrl, site);
 }
 
 /**
@@ -741,16 +795,24 @@ async function renewClipLease() {
   }
 }
 
+const releaseClipboard = () => chrome.permissions.remove({ permissions: ['clipboardRead'] }).catch(() => false);
+
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area !== 'local' || !changes.clipWatch) return;
   void applyClip();
   if (changes.clipWatch.newValue === true) void renewClipLease();
-  else void leaveClipLease();
+  else {
+    void leaveClipLease();
+    void releaseClipboard();
+  }
 });
 chrome.permissions.onAdded.addListener(() => void applyClip());
 chrome.permissions.onRemoved.addListener(() => void applyClip());
 chrome.runtime.onStartup?.addListener(() => void applyClip());
-chrome.runtime.onInstalled.addListener(() => void applyClip());
+chrome.runtime.onInstalled.addListener(async () => {
+  void applyClip();
+  if (!(await clipState()).wanted) await releaseClipboard();
+});
 
 chrome.alarms?.onAlarm.addListener(async (alarm) => {
   if (alarm.name !== CLIP_ALARM) return;

@@ -7,9 +7,10 @@ import { checkPhrase, splitPhrase } from '../api/phraseWords';
 import { readPairingCode, type PairingCode } from '../api/pairingCode';
 import { currentRelay } from '../api/savedConnections';
 import { deviceName } from '../api/deviceName';
+import { fingerprintOfId } from '../api/memberKey';
 import { toHex } from '../api/sha256';
 import { memberOptions } from '../storage/relayIdentity';
-import { addConnection, listConnections, newConnectionId, setActiveConnectionId } from '../storage/connections';
+import { addConnection, knownInstances, listConnections, newConnectionId, setActiveConnectionId, vouchFor } from '../storage/connections';
 import type { ServerConnection } from '../api/types';
 import { useAppearance } from '../theme/AppearanceContext';
 import { useShake } from '../theme/MotionContext';
@@ -56,8 +57,8 @@ export default function RelayConnectScreen({
   const { t } = useT();
   const { c, card, accent, corners } = useAppearance();
   const [phrase, setPhrase] = useState('');
-  // The last scanned or pasted code that named a relay. It counts for as long
-  // as its words are the ones in the field.
+  // The last scanned or pasted code that named a relay or an instance. It
+  // counts for as long as its words are the ones in the field.
   const [named, setNamed] = useState<PairingCode | null>(null);
   const [searching, setSearching] = useState(false);
   const [scanning, setScanning] = useState(false);
@@ -77,11 +78,14 @@ export default function RelayConnectScreen({
    */
   const { style: zitterStil, shake: zittern } = useShake();
   const [sibs, setSibs] = useState<RelaySibling[]>([]);
+  // The instances approved in the group, where this phone is in it already, and
+  // the one that showed the scanned code.
+  const [known, setKnown] = useState<string[] | null>(null);
   // What the running client was opened with. State rather than a ref, because
   // the instance list below renders only once this is set.
   // frameKey rides along as hex because that is the form it is saved in - see
   // types.ts's relayFrameKey for why it is stored rather than re-derived.
-  const [live, setLive] = useState<{ url: string; key: string; frameKey: string; peerAuth: string } | null>(null);
+  const [live, setLive] = useState<{ url: string; key: string; frameKey: string; peerAuth: string; shownBy?: string } | null>(null);
   // The ref mirrors it purely for the unmount cleanup, which must see the
   // latest value rather than the one captured when the effect was set up.
   const liveRef = useRef<{ url: string; key: string } | null>(null);
@@ -111,7 +115,7 @@ export default function RelayConnectScreen({
   const takeCode = (text: string): PairingCode => {
     const code = readPairingCode(text);
     setPhrase(code.words);
-    setNamed('refused' in code || code.relay ? code : null);
+    setNamed('refused' in code || code.relay || code.instance ? code : null);
     setError(null);
     return code;
   };
@@ -161,6 +165,8 @@ export default function RelayConnectScreen({
     await releaseIfUnused();
     setSearching(true);
     setSibs([]);
+    const approved = await knownInstances({ relayUrl: relay, relayKey: key });
+    setKnown(code.instance ? [...(approved ?? []), code.instance] : approved);
     const client = relayClientFor({
       url: relay,
       key,
@@ -174,7 +180,7 @@ export default function RelayConnectScreen({
 
     unsubscribe.current = client.subscribe(() => setSibs(client.siblings()));
     liveRef.current = { url: relay, key };
-    setLive({ url: relay, key, frameKey: toHex(frameKey), peerAuth: toHex(peerAuth) });
+    setLive({ url: relay, key, frameKey: toHex(frameKey), peerAuth: toHex(peerAuth), shownBy: code.instance });
     setSibs(client.siblings());
     setTimeout(() => setSearching(false), SETTLE_MS);
   };
@@ -224,6 +230,7 @@ export default function RelayConnectScreen({
         first = first ?? conn;
       }
       if (!first) return;
+      if (live.shownBy) await vouchFor(first, live.shownBy);
       await setActiveConnectionId(first.id);
       // Not released on the way out: the saved connections are about to use this
       // client.
@@ -237,8 +244,10 @@ export default function RelayConnectScreen({
 
   // An announce whose seal did not open is listed for whoever looks into a
   // key that does not match, and never saved: anybody on the relay can send
-  // one, the relay itself included.
-  const saveable = sibs.filter((s) => s.sealed);
+  // one, the relay itself included. A phone that is in the group already saves
+  // only the instances approved in it. A new one cannot ask before it is
+  // approved itself, so each row shows its instance's key to compare.
+  const saveable = sibs.filter((s) => s.sealed && (!known?.length || known.includes(s.instanceId)));
 
   const check = checkPhrase(phrase);
   let problem = error;
@@ -281,7 +290,7 @@ export default function RelayConnectScreen({
           placeholderTextColor={c.fieldPlaceholder}
           value={phrase}
           onChangeText={(text) => {
-            if (text.includes('://')) {
+            if (/:\/\/|\d{60}/.test(text)) {
               takeCode(text);
               return;
             }
@@ -374,7 +383,7 @@ export default function RelayConnectScreen({
                 <View style={styles.rowText}>
                   <Text style={[styles.rowName, { color: c.text }]}>{item.name || item.instanceId}</Text>
                   <Text style={[styles.rowSub, { color: c.textMuted }]} numberOfLines={1}>
-                    {item.deployment}
+                    {[item.deployment, fingerprintOfId(item.instanceId)].filter(Boolean).join(' · ')}
                   </Text>
                 </View>
               </View>

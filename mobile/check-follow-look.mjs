@@ -152,6 +152,12 @@ const glowing = { light: 'glow', glyphs: 'line', layout: 'flat' };
   expect("Android's own surfaces wear the chosen look, or the phone's", deviceLooks, ['auto', 'light', 'dark', 'auto']);
 }
 
+{
+  const seeded = (rainbowSeed) => appearance.rainbowFromSettings({ rainbow: true, rainbowRotate: true, rainbowSeed });
+  expect('a seed below zero still gives every row a colour', appearance.rainbowAt(seeded(-1), 0), appearance.rainbowAt(seeded(7), 0));
+  expect('and one past the palette', appearance.rainbowAt(seeded(-8001), 3), appearance.rainbowAt(seeded(7), 3));
+}
+
 if (problems.length) {
   console.error(`${problems.length} problem(s):`);
   for (const p of problems) console.error(`  ${p}`);

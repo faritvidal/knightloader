@@ -17,7 +17,7 @@ const require = createRequire(import.meta.url);
 
 // The sources run as they ship, side by side in one folder, with the noble
 // libraries taken from node_modules.
-const sources = { age: 'backup/age.ts', settingsFile: 'backup/settingsFile.ts', base64: 'api/base64.ts' };
+const sources = { age: 'backup/age.ts', settingsFile: 'backup/settingsFile.ts', base64: 'api/base64.ts', seedphrase: 'api/seedphrase.ts', sha256: 'api/sha256.ts', wordlist: 'api/wordlist.ts' };
 const dir = mkdtempSync(join(tmpdir(), 'settings-backup-'));
 let age;
 let file;
@@ -123,6 +123,13 @@ expect('a connection keeps its name, relay and instance', connections[2], {
 });
 expect('the keys come back onto their connections', file.joinKeys(connections, secrets), [bottich, attic, own]);
 expect('the member keys come back as they were', file.identityOf(secrets), identity);
+
+// The relay is inside the lock too, since the keys are sent to it.
+const moved = connections.map((c) => ({ ...c, relayUrl: 'wss://elsewhere.example/connect' }));
+expect('a relay changed in the readable part is not taken', file.joinKeys(moved, secrets).map((c) => c.relayUrl), [bottich.relayUrl, attic.relayUrl, own.relayUrl]);
+const older = { ...secrets, groups: secrets.groups.map(({ relayUrl: _, ...keys }) => keys) };
+expect('a backup of an older version comes back whole', file.joinKeys(connections, older), [bottich, attic, own]);
+expect('the question before the import names a relay that is not the project’s', file.foreignRelays(connections), [own.relayUrl]);
 
 const settings = {
   language: 'de',

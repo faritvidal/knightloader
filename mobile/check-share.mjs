@@ -103,6 +103,7 @@ const modules = {
   'react-native': {
     ActivityIndicator: 'ActivityIndicator',
     Image: 'Image',
+    FlatList: 'FlatList',
     ScrollView: 'ScrollView',
     View: 'View',
     StyleSheet: { create: (styles) => styles },
@@ -204,6 +205,7 @@ function draw(node, out) {
   if (props.onChangeText) out.fields.push(props);
   if (props.onChoice) out.pickers.push({ type, props });
   if (props.label) out.words.push(props.label);
+  if (type === 'FlatList') draw(props.data.map((item) => props.renderItem({ item })), out);
   draw(props.children, out);
   return out;
 }
@@ -260,6 +262,15 @@ const office = { id: 'office', name: 'Office', transport: 'relay' };
   const s = await open([home, office]);
   await s.settle();
   if (sent.length) fail('with two instances paired, a share is sent before anybody picks one');
+}
+
+{
+  sendFails = null;
+  const links = Array.from({ length: 12 }, (_, i) => `https://files.example/${i}`);
+  const posted = () => ShareScreen({ text: links.join('\n'), title: 'A page', cnl: true, onOpen() {}, onConnect() {}, onClose() {} });
+  const shown = await (await open([home], posted)).settle();
+  if (!links.every((l) => shown.words.includes(l))) fail('links a page posted cannot all be read before the tap');
+  if (!shown.words.includes(t('cnl.arrivedCount', { n: 12 }))) fail('the screen does not say how many links a page posted');
 }
 
 {

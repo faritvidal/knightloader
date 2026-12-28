@@ -598,6 +598,9 @@ jobs:
       - name: Relay socket
         run: node extension/check-relay-socket.mjs
 
+      - name: Approved instances
+        run: node extension/check-approved.mjs
+
       - name: Member refusals
         run: node extension/check-member-refusals.mjs
 
@@ -869,6 +872,9 @@ jobs:
       - name: The saved list follows the group
         run: node check-group-list.mjs
 
+      - name: Approved instances
+        run: node check-approved.mjs
+
       - name: Refused calls
         run: node check-refusals.mjs
 
@@ -955,6 +961,9 @@ jobs:
 
       - name: A stream on the local network
         run: node check-direct-stream.mjs
+
+      - name: Direct readers
+        run: node check-direct-readers.mjs
 
       - name: A connection the instance makes to the phone
         run: node check-dial-back.mjs

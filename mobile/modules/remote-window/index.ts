@@ -12,6 +12,10 @@ export interface WindowOptions {
   accent: string;
   /** Whether the look is light, for the ink of the system bars. */
   light: boolean;
+  /** What the address of a saved file is tagged with, which windowServer.ts made. */
+  saveKey: string;
+  /** Milliseconds out of sight after which the window closes, 0 without the app lock. */
+  lockAfter: number;
 }
 
 declare class KnightRemoteWindowModule extends NativeModule {

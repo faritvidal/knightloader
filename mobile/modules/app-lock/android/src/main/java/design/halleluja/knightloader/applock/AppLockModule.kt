@@ -2,6 +2,7 @@ package design.halleluja.knightloader.applock
 
 import android.app.Activity
 import android.app.KeyguardManager
+import android.os.SystemClock
 import android.view.WindowManager
 import expo.modules.kotlin.Promise
 import expo.modules.kotlin.modules.Module
@@ -55,6 +56,10 @@ class AppLockModule : Module() {
           activity.window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
         }
       }
+    }
+
+    Function("elapsed") {
+      SystemClock.elapsedRealtime().toDouble()
     }
 
     OnActivityResult { _: Activity, payload ->

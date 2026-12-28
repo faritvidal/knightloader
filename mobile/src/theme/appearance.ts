@@ -262,9 +262,8 @@ export const RAINBOW_OFF: RainbowState = {
  */
 export function rainbowAt(state: RainbowState, i: number): string {
   const p = state.palette.length > 0 ? state.palette : RAINBOW;
-  const off = state.rotate ? state.seed : 0;
-  const n = ((Math.trunc(i) % p.length) + p.length) % p.length;
-  const color = p[(n + off) % p.length];
+  const at = Math.trunc(i) + (state.rotate ? state.seed : 0);
+  const color = p[((at % p.length) + p.length) % p.length];
   if (color === undefined) throw new Error('rainbowAt: palette is empty');
   return color;
 }

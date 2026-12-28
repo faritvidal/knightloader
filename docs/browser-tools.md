@@ -81,7 +81,7 @@ Patreon, YouTube, Twitch and Vimeo let some downloads through only while you are
 2. Click **Allow** in the extension's notice, or switch on **Pass my sign-ins to KnightLoader**.
 3. Sign in to the site in your browser as always.
 
-It reads only the sites you added, never a private window, and sends the sign-in encrypted to your instances. When you sign out on the site, your instances forget it too.
+It reads only the sites you added, never a private window, and sends the sign-in encrypted to your instances. When you sign out on the site, your instances forget it too. When the browser leaves its group or joins another one, it passes no sign-in on until you click **Allow** again.
 
 You need this when KnightLoader runs in a container or on another machine. On your own computer it reads the sign-in from the browser itself, except from Chrome on Windows.
 

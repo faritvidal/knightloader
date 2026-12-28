@@ -7,6 +7,7 @@
 // types and these checks call the real functions.
 //
 // Run by hand and by CI, from mobile/: `node check-remote-window.mjs`
+import { createHmac } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -49,7 +50,24 @@ expect(
 expect('a body sent in chunks', requestOf(req(`POST ${base}x HTTP/1.1`, 'Transfer-Encoding: chunked', '', ''), base), 411);
 expect('a body larger than a call carries', requestOf(req(`POST ${base}x HTTP/1.1`, `Content-Length: ${MAX_BODY + 1}`, '', ''), base), 413);
 expect('a length that does not read', requestOf(req(`POST ${base}x HTTP/1.1`, 'Content-Length: -1', '', ''), base), 400);
+expect(
+  'a header named like a part of every object',
+  requestOf(req(`GET ${base} HTTP/1.1`, '__proto__: x', 'constructor: y', '', ''), base)?.target,
+  '/',
+);
 expect('a head without end', requestOf(req(`GET ${base} HTTP/1.1`, 'X-A: ' + 'a'.repeat(40 << 10)), base), 431);
+
+// A saved file's address goes to Android's downloads, which other apps read, so
+// it opens that file alone.
+const FILE = 'api/tasks/7/file?file=a%20b.mkv';
+const tagOf = (target) => createHmac('sha256', 'the save key').update(target).digest('hex');
+expect(
+  'a file being saved',
+  requestOf(req(`GET /save/${tagOf(FILE)}/${FILE} HTTP/1.1`, '', ''), base, tagOf)?.target,
+  '/' + FILE,
+);
+expect('another path under its tag', requestOf(req(`GET /save/${tagOf(FILE)}/api/settings HTTP/1.1`, '', ''), base, tagOf), 404);
+expect('a change under its tag', requestOf(req(`DELETE /save/${tagOf(FILE)}/${FILE} HTTP/1.1`, '', ''), base, tagOf), 404);
 
 const frame = (head, body) => {
   const h = new TextEncoder().encode(JSON.stringify(head));

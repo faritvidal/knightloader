@@ -248,6 +248,29 @@ function background({ stopAnswer = false, alarms = new Map(), firefox = false } 
   if (store.clipNotice !== 'noGroup') fail(`after leaving the group the watch's notice reads ${JSON.stringify(store.clipNotice)}, want "noGroup"`);
 }
 
+// Switched off, the watch gives the clipboard back to the browser.
+{
+  const { chrome, store } = background();
+  const removed = [];
+  chrome.permissions.remove = async (p) => void removed.push(...(p.permissions ?? []));
+  store.clipWatch = false;
+  for (const f of chrome.storage.onChanged.listeners) f({ clipWatch: { newValue: false } }, 'local');
+  await new Promise((r) => setTimeout(r, 10));
+  if (removed.join() !== 'clipboardRead') fail(`switching the watch off gave back ${JSON.stringify(removed)}, want clipboardRead`);
+}
+
+// A browser can hold the clipboard with the watch off. An update gives it back
+// there, and leaves it to a watch that is on.
+for (const on of [false, true]) {
+  const { chrome, store } = background();
+  const removed = [];
+  chrome.permissions.remove = async (p) => void removed.push(...(p.permissions ?? []));
+  Object.assign(store, { clipWatch: on, cnlEnabled: false });
+  for (const f of chrome.runtime.onInstalled.listeners) f({ reason: 'update' });
+  await new Promise((r) => setTimeout(r, 10));
+  if (removed.join() !== (on ? '' : 'clipboardRead')) fail(`an update with the watch ${on ? 'on' : 'off'} gave back ${JSON.stringify(removed)}`);
+}
+
 // The browser starts the background again and again, often more than once a
 // minute. Each start must leave the renewal alarm running, not set it back.
 {
@@ -274,6 +297,10 @@ function background({ stopAnswer = false, alarms = new Map(), firefox = false } 
   const cnl = vm.runInContext('splitCnlLinks', ctx)(text);
   const cnlWant = [...own, 'https://glued.example', 'ftp://h/2'];
   if (cnl.join('|') !== cnlWant.join('|')) fail(`splitCnlLinks kept ${JSON.stringify(cnl)}, want ${JSON.stringify(cnlWant)}`);
+  // The instance ends a link at a character no address holds and finds a magnet behind it.
+  const glued = 'https://h.example/x"magnet:?xt=urn:btih:abc https://h.example/y|zmagnet:?xt=urn:btih:abc https://h.example/?u=magnet:?xt=1 https://h.example/a|b';
+  const cut = vm.runInContext('splitCnlLinks', ctx)(glued);
+  if (cut.join(' ') !== 'https://h.example/x https://h.example/y https://h.example/?u=magnet:?xt=1 https://h.example/a|b') fail(`splitCnlLinks kept ${JSON.stringify(cut)} of links with a magnet glued behind them`);
   const parts = ['https://h.example/f.part1.rar', 'https://h.example/f.part2.rar', 'https://h.example/f.part3.rar'];
   const noisy = `éQ7�œk${parts[0]}\r\n${parts[1]}`;
   const fromNoise = vm.runInContext('splitCnlLinks', ctx)(noisy);
