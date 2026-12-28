@@ -667,6 +667,10 @@ func (a *App) leadsTooFarIn(u string, within *httpx.Scope, scopes map[string]htt
 	if within == nil || hostScope(u, scopes) <= *within {
 		return false
 	}
+	// Listed with its password masked.
+	if a.refusesPasswordLink(u) {
+		return true
+	}
 	log.Printf("%s is further inside the network than where it came from and is left out", core.RedactURL(u))
 	a.recordSkippedReason(u, "network", "the link leads into the home network, and it did not come from there")
 	return true
