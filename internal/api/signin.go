@@ -158,9 +158,9 @@ func stillAdmitted(a *app.App, r *http.Request) bool {
 		_, ok := mcpToken(a, bearerToken(r))
 		return ok
 	case v.Via == signin.ViaAnyone:
-		return a.SignIn.Anyone()
+		return a.SignIn.Anyone() && ownHost(a, r.Host)
 	case v.Via == signin.ViaNoSignIn:
-		return a.SignIn.NoSignIn()
+		return a.SignIn.NoSignIn() && ownHost(a, r.Host)
 	case v.Via == signin.ViaToken:
 		_, ok := anyToken(a, bearerToken(r))
 		return ok

@@ -88,6 +88,32 @@ After a few wrong passwords, KnightLoader makes that address wait. Behind a reve
 
 List only proxies you run. A range can hold at most sixteen addresses, which is `/28` for IPv4 and `/124` for IPv6. If the port of KnightLoader is also published directly, leave out the gateway of its Docker network.
 
+## Open it under a name of your own {#host-names}
+
+While nobody has to sign in, because no password is set or **Require sign-in** is off, KnightLoader asks once before it opens under a new name. Otherwise a website could point its own name at your KnightLoader and use it through your browser. These addresses always work:
+
+- the IP address and `localhost`
+- names without a dot, such as `tower`
+- names ending in `.local`, `.lan`, `.home`, `.home.arpa`, `.internal`, `.localdomain`, `.fritz.box` or `.ts.net`
+- the addresses you entered under **Settings > Pairing**
+
+To allow another name, such as `files.example.com`:
+
+1. Open KnightLoader under that name. The page says that KnightLoader doesn't know the name yet.
+2. Open KnightLoader at its IP address and click **Allow** in the notice that has appeared on the **Overview**.
+
+The page under the new name then opens by itself. The card **Allowed names** under **Settings > Security** lists all of them. You can add and remove names there too.
+
+If you can only reach KnightLoader through a proxy, allow the name from the command line:
+
+```sh
+docker exec knightloader knightloader allow-host files.example.com
+```
+
+With a password, KnightLoader opens under every name and asks for the password. API tokens, paired devices and Click'n'Load work under any name too.
+
+A proxy in front has to pass on the name from the browser, as Caddy and Traefik do. nginx needs the line `proxy_set_header Host $host;` for it. Without that line KnightLoader sees the address nginx forwards to, opens without asking and cannot keep a foreign website out.
+
 ## Read an encrypted file {#unseal}
 
 `knightloader unseal` prints a file of the data folder in plain text and changes nothing:

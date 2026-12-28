@@ -1,6 +1,8 @@
 package api
 
 import (
+	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -36,25 +38,189 @@ func requestOn(t *testing.T, url, method, path, host, origin string, header map[
 	return resp.StatusCode
 }
 
-// TestAnInstanceWithoutAPasswordAnswersOnEveryName: a reverse proxy or a
-// dynamic DNS name nobody listed yet reaches the whole app.
-func TestAnInstanceWithoutAPasswordAnswersOnEveryName(t *testing.T) {
+const strangeName = "kl.attacker.example"
+
+func hostsOf(t *testing.T, base string) hostsAnswer {
+	t.Helper()
+	var v hostsAnswer
+	code, _, body := sendJSON(t, http.DefaultClient, http.MethodGet, base+"/api/hosts", nil)
+	if err := json.Unmarshal(body, &v); code != http.StatusOK || err != nil {
+		t.Fatalf("the host names = %d %s", code, body)
+	}
+	return v
+}
+
+func TestWithoutAPasswordAnUnknownNameGetsNothingFromTheAPI(t *testing.T) {
+	t.Parallel()
+	srv, a := testServer(t)
+	defer srv.Close()
+
+	for _, r := range [][2]string{
+		{http.MethodGet, "/api/tasks"},
+		{http.MethodGet, "/api/settings"},
+		{http.MethodPatch, "/api/settings"},
+		{http.MethodPost, "/api/links"},
+		{http.MethodGet, "/api/ws"},
+		{http.MethodPost, "/api/hosts"},
+		{http.MethodPut, "/api/signin/v1/me/password"},
+		{http.MethodGet, "/api/signin/v1/options"},
+		{http.MethodGet, "/api/tasks/x/file?ticket=1.2.3"},
+	} {
+		if code := requestOn(t, srv.URL, r[0], r[1], strangeName+":8749", "http://"+strangeName+":8749", nil); code != http.StatusForbidden {
+			t.Errorf("%s %s under an unknown name answered %d, want 403", r[0], r[1], code)
+		}
+	}
+	for _, h := range [][2]string{{"Authorization", "Bearer guess"}, {"X-Forwarded-Host", "tower"}, {"X-Forwarded-Prefix", "/remote/"}} {
+		if code := requestOn(t, srv.URL, http.MethodGet, "/api/tasks", strangeName, "", map[string]string{h[0]: h[1]}); code != http.StatusForbidden {
+			t.Errorf("with %s: %s an unknown name answered %d, want 403", h[0], h[1], code)
+		}
+	}
+	if closed(a) {
+		t.Error("a request under an unknown name set the first password")
+	}
+	for path, want := range map[string]int{"/": http.StatusOK, "/api/health": http.StatusOK, "/api/group/call": http.StatusNotFound} {
+		method := http.MethodGet
+		if want == http.StatusNotFound {
+			method = http.MethodPost
+		}
+		if code := requestOn(t, srv.URL, method, path, strangeName, "", map[string]string{"Content-Type": "application/x-kit-upload"}); code != want {
+			t.Errorf("%s under an unknown name answered %d, want %d", path, code, want)
+		}
+	}
+	if v := hostsOf(t, srv.URL); !v.Asks || !slices.Equal(v.Waiting, []string{strangeName}) {
+		t.Errorf("the host names = %+v, want the refused one waiting", v)
+	}
+}
+
+func TestWithoutAPasswordHomeNamesNeverAsk(t *testing.T) {
 	t.Parallel()
 	srv, _ := testServer(t)
 	defer srv.Close()
-
 	for _, host := range []string{
-		"192.168.1.20:8749",
-		"tower:8749",
-		"kl.dyndns.example",
-		"kl.example.com:443",
+		"192.168.1.20:8749", "[::1]:8749", "localhost:8749", "tower:8749", "wails.localhost", "wails",
+		"tower.local", "nas.fritz.box", "tower.tail1234.ts.net", "host.docker.internal:8749",
 	} {
 		if code := requestOn(t, srv.URL, http.MethodGet, "/api/tasks", host, "", nil); code != http.StatusOK {
 			t.Errorf("GET /api/tasks on %s answered %d, want 200", host, code)
 		}
-		if code := requestOn(t, srv.URL, http.MethodGet, "/", host, "", nil); code != http.StatusOK {
-			t.Errorf("GET / on %s answered %d, want 200", host, code)
+	}
+	if v := hostsOf(t, srv.URL); len(v.Waiting) != 0 {
+		t.Errorf("waiting = %v after requests under home names", v.Waiting)
+	}
+}
+
+func TestAnAllowedNameOpensAtOnceUntilItIsRemoved(t *testing.T) {
+	t.Parallel()
+	srv, a := testServer(t)
+	defer srv.Close()
+	const name = "files.example.com"
+	get := func(host string) int { return requestOn(t, srv.URL, http.MethodGet, "/api/tasks", host, "", nil) }
+
+	get(strangeName)
+	get(name)
+	if v := hostsOf(t, srv.URL); !slices.Equal(v.Waiting, []string{name, strangeName}) {
+		t.Fatalf("waiting = %v, want the newest first", v.Waiting)
+	}
+	if code, _, body := sendJSON(t, http.DefaultClient, http.MethodPost, srv.URL+"/api/hosts", map[string]string{"host": "https://Files.Example.com/"}); code != http.StatusOK {
+		t.Fatalf("allowing the name = %d %s", code, body)
+	}
+	if v := hostsOf(t, srv.URL); !slices.Equal(v.Allowed, []string{name}) || !slices.Equal(v.Waiting, []string{strangeName}) {
+		t.Fatalf("the host names = %+v", v)
+	}
+	if code := get("FILES.example.com.:443"); code != http.StatusOK {
+		t.Errorf("the allowed name answered %d", code)
+	}
+	for _, host := range []string{"example.com", "x." + name, name + "." + strangeName} {
+		if code := get(host); code != http.StatusForbidden {
+			t.Errorf("%s answered %d, though only %s is allowed", host, code, name)
 		}
+	}
+	if got := a.Settings.Get().AllowedHosts; !slices.Equal(got, []string{name}) {
+		t.Errorf("the settings keep %v", got)
+	}
+	if code, _, body := sendJSON(t, http.DefaultClient, http.MethodDelete, srv.URL+"/api/hosts/"+name, nil); code != http.StatusOK {
+		t.Fatalf("removing the name = %d %s", code, body)
+	}
+	if code := get(name); code != http.StatusForbidden {
+		t.Errorf("a removed name answered %d", code)
+	}
+}
+
+func TestADismissedNameStaysClosedAndQuiet(t *testing.T) {
+	t.Parallel()
+	srv, _ := testServer(t)
+	defer srv.Close()
+	get := func() int { return requestOn(t, srv.URL, http.MethodGet, "/api/tasks", strangeName, "", nil) }
+	get()
+	if code, _, body := sendJSON(t, http.DefaultClient, http.MethodPost, srv.URL+"/api/hosts/dismiss", map[string]string{"host": strangeName}); code != http.StatusOK {
+		t.Fatalf("dismissing = %d %s", code, body)
+	}
+	if code := get(); code != http.StatusForbidden {
+		t.Errorf("a dismissed name answered %d", code)
+	}
+	if v := hostsOf(t, srv.URL); len(v.Waiting) != 0 {
+		t.Errorf("waiting = %v after it was dismissed", v.Waiting)
+	}
+}
+
+func TestAPageCannotFillTheWaitingNames(t *testing.T) {
+	t.Parallel()
+	var n hostNotes
+	for i := range 200 {
+		n.note(fmt.Sprintf("x%d.attacker.example", i))
+	}
+	if len(n.waiting) != maxWaitingHosts || n.waiting[0] != "x199.attacker.example" {
+		t.Errorf("waiting = %v, want the last few", n.waiting)
+	}
+}
+
+func TestWhatIsNoNameOrWorksAnywayIsNotAllowed(t *testing.T) {
+	t.Parallel()
+	srv, _ := testServer(t)
+	defer srv.Close()
+	for host, want := range map[string]string{
+		"": "hostNoName", "*.example.com": "hostNoName", "files example.com": "hostNoName",
+		"192.168.1.5": "hostWorksAnyway", "tower.local": "hostWorksAnyway", "http://tower:8749/": "hostWorksAnyway",
+	} {
+		if code, got, _ := sendJSON(t, http.DefaultClient, http.MethodPost, srv.URL+"/api/hosts", map[string]string{"host": host}); code != http.StatusBadRequest || got != want {
+			t.Errorf("allowing %q = %d %s, want %s", host, code, got, want)
+		}
+	}
+}
+
+func TestWithTheSignInTurnedOffAnUnknownNameAsksToo(t *testing.T) {
+	t.Parallel()
+	srv, a := testServer(t)
+	defer srv.Close()
+	signInOff(t, a, "a-good-password")
+	if code := requestOn(t, srv.URL, http.MethodGet, "/api/tasks", "tower:8749", "", nil); code != http.StatusOK {
+		t.Fatalf("a home name with the sign-in off answered %d", code)
+	}
+	if code := requestOn(t, srv.URL, http.MethodGet, "/api/tasks", strangeName, "", nil); code != http.StatusForbidden {
+		t.Errorf("an unknown name with the sign-in off answered %d, want 403", code)
+	}
+}
+
+// Sonarr, an AI client and the drive bring a token whether or not there is a
+// password, and get their own answer under any name.
+func TestATokenPassesUnderAnyNameWithoutAPassword(t *testing.T) {
+	t.Parallel()
+	srv, a := testServer(t)
+	defer srv.Close()
+	_, secret, err := scopedToken(a, "script", apitoken.AllScopes())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if code := requestOn(t, srv.URL, http.MethodGet, "/api/tasks", strangeName, "", map[string]string{"Authorization": "Bearer " + secret}); code != http.StatusOK {
+		t.Errorf("a token under an unknown name answered %d", code)
+	}
+	cfg := a.Settings.Get()
+	cfg.DownloadClientAPI = true
+	if _, err := a.Settings.Set(cfg); err != nil {
+		t.Fatal(err)
+	}
+	if code := requestOn(t, srv.URL, http.MethodGet, "/api/sabnzbd/api?mode=version&apikey="+secret, strangeName, "", nil); code != http.StatusOK {
+		t.Errorf("the SABnzbd door under an unknown name answered %d", code)
 	}
 }
 

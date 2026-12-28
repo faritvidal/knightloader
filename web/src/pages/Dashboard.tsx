@@ -48,6 +48,7 @@ import { TorrentCard } from '../components/TorrentCard';
 import { HISTORY_LIMIT, HISTORY_WINDOW_DAYS, OverviewHistory } from '../components/OverviewHistory';
 import { OverviewSummary } from '../components/OverviewSummary';
 import { AppUpdateNotice } from '../components/AppUpdateNotice';
+import { HostNotices } from '../components/HostNotices';
 import { inRemoteWindow } from '../lib/basePath';
 import { TransferFlow } from '../components/pictures/TransferFlow';
 import { PageAction, PageActions } from '../components/PageActions';
@@ -260,6 +261,7 @@ export function Dashboard() {
       <PageHeader title={t('overview.title')} />
 
       <OverviewSummary tasks={list} feed={feed} doneToday={doneToday} />
+      <HostNotices />
       <AppUpdateNotice />
 
       {editing && (

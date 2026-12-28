@@ -233,6 +233,6 @@ func guardedRequest(t *testing.T, a *app.App) *http.Request {
 	t.Helper()
 	var seen *http.Request
 	a.SignIn.Guard(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) { seen = r })).
-		ServeHTTP(nil, visit(t, "http://nas.example/api/tasks"))
+		ServeHTTP(nil, visit(t, "http://nas.lan/api/tasks"))
 	return seen
 }

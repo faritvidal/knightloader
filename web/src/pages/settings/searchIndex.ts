@@ -635,6 +635,12 @@ export const SETTINGS_INDEX: Record<string, SettingsCard[]> = {
       ],
     },
     {
+      title: 'hosts.title',
+      hint: 'hosts.hint',
+      rows: [],
+      also: ['hosts.name'],
+    },
+    {
       title: 'settings.nav.network',
       rows: [
         { key: 'settings.access.trustedProxies', hint: 'settings.access.trustedProxiesHint' },

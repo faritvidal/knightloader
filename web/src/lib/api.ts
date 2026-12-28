@@ -1222,6 +1222,7 @@ export class ApiError extends Error {
 
 const unauthorizedListeners = new Set<() => void>();
 const lockedListeners = new Set<() => void>();
+const unknownHostListeners = new Set<(host: string) => void>();
 
 /**
  * onDesktopLocked calls fn whenever a call is answered with 423, which the
@@ -1248,6 +1249,17 @@ export function onUnauthorized(fn: () => void): () => void {
 }
 
 /**
+ * onUnknownHost calls fn whenever the server refuses a call because nobody
+ * allowed the host name the page was opened under.
+ */
+export function onUnknownHost(fn: (host: string) => void): () => void {
+  unknownHostListeners.add(fn);
+  return () => {
+    unknownHostListeners.delete(fn);
+  };
+}
+
+/**
  * refusal reads a refused response. A JSON envelope keeps its code, so the
  * refusal can be translated; any other body is the server's sentence.
  */
@@ -1263,7 +1275,9 @@ export async function refusal(r: Response): Promise<ApiError> {
       field?: string;
       // The kit's refusals, such as a change that wants a fresh sign-in.
       detail?: string;
+      host?: string;
     };
+    if (p?.code === 'unknownHost') for (const fn of unknownHostListeners) fn(p.host || location.hostname);
     if (p && typeof p.error === 'string') {
       const e = new ApiError(p.error, p.code, p.params, r.status);
       e.field = p.field;
@@ -1304,6 +1318,21 @@ const post = (path: string, body: unknown) =>
 // apiBase returns the API prefix for an instance ('' = this instance).
 export const apiBase = (instance: string): string =>
   instance ? `/api/instances/${encodeURIComponent(instance)}` : '/api';
+
+/** The host names this instance opens under (internal/api/hosts.go). */
+export interface HostNames {
+  /** Whether an unknown name is refused, which it is while nobody has to sign in. */
+  asks: boolean;
+  allowed: string[];
+  /** The names refused lately. */
+  waiting: string[];
+}
+
+export const fetchHosts = async () => json<HostNames>(await fetch('/api/hosts'));
+export const allowHost = async (host: string) => json<HostNames>(await post('/api/hosts', { host }));
+export const dismissHost = async (host: string) => json<HostNames>(await post('/api/hosts/dismiss', { host }));
+export const dropHost = async (host: string) =>
+  json<HostNames>(await fetch(`/api/hosts/${encodeURIComponent(host)}`, { method: 'DELETE' }));
 
 /** What an instance's card says under its name. */
 export interface InstanceAbout {

@@ -71,6 +71,17 @@ func main() {
 		return
 	}
 
+	if flag.Arg(0) == "allow-host" {
+		base, err := api.ParseBasePath(os.Getenv("KL_BASE_PATH"))
+		if err == nil {
+			err = allowHost(env("KL_ADDR", ":8749"), base, flag.Args()[1:], os.Stdout)
+		}
+		if err != nil {
+			log.Fatalf("allow-host: %v", err)
+		}
+		return
+	}
+
 	// Before anything creates a file or starts a helper program, which
 	// inherits the mask.
 	if v := os.Getenv("UMASK"); v != "" {

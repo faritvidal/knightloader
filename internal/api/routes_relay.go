@@ -21,6 +21,7 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/accounts"
 	"github.com/junkerderprovinz/knightloader/internal/app"
 	"github.com/junkerderprovinz/knightloader/internal/federation"
+	"github.com/junkerderprovinz/knightloader/internal/hostname"
 	"github.com/junkerderprovinz/knightloader/internal/settings"
 	"github.com/junkerderprovinz/parleyport/kit/fortress"
 	"github.com/junkerderprovinz/parleyport/kit/group"
@@ -259,7 +260,7 @@ func dropRelayKey(a *app.App) {
 func relayNames(a *app.App, r *http.Request) []string {
 	cfg := a.Settings.Get()
 	var names []string
-	if r.Host != "" && machineHost(r, hostName(r.Host)) {
+	if host, ok := hostname.Of(r.Host); ok && machineHost(r, host) {
 		names = append(names, relay.RelayHost(r.Host))
 	}
 	for _, d := range cfg.KnownDomains {
@@ -295,7 +296,7 @@ func machineHost(r *http.Request, host string) bool {
 	if host == "localhost" || strings.HasSuffix(host, ".localhost") {
 		return true
 	}
-	for _, s := range localSuffixes {
+	for _, s := range hostname.HomeSuffixes {
 		host = strings.TrimSuffix(host, s)
 	}
 	if strings.Contains(host, ".") {

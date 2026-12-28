@@ -124,6 +124,25 @@ describe('AuthGate', () => {
     }, 5000);
   });
 
+  it('names a host nobody allowed and opens the app once somebody did', async () => {
+    let allowed = false;
+    vi.mocked(fetch).mockImplementation(async (input) => {
+      if (String(input).includes('/api/signin/')) return Response.json(offer(true, false));
+      return allowed ? Response.json({}) : Response.json({ code: 'unknownHost', host: 'files.example.com', error: 'no' }, { status: 403 });
+    });
+    await render();
+    expect(host.querySelector('[data-testid="app"]')).toBeNull();
+    expect(host.textContent).toContain("KnightLoader doesn't know the name files.example.com yet.");
+    expect(host.querySelector<HTMLInputElement>('.glim-copy input')?.value).toBe('knightloader allow-host files.example.com');
+
+    const retry = () => [...host.querySelectorAll('button')].find((b) => b.textContent?.includes('Try again'))!;
+    await act(async () => retry().click());
+    expect(host.textContent).toContain("files.example.com isn't allowed yet.");
+    allowed = true;
+    await act(async () => retry().click());
+    expect(host.querySelector('[data-testid="app"]')).not.toBeNull();
+  });
+
   it('brings the card back once a session ends under an open page', async () => {
     answer = json(offer(false, true));
     await render();

@@ -50,7 +50,7 @@ func Handler(a *app.App) http.Handler {
 		reg.windows.endAll()
 		a.Hub.DropAll()
 	}
-	var inner http.Handler = reg.windows.front(bearerScheme(a.SignIn.Guard(fortressTabs(a, reg.proxySeen.note(sameOrigin(signInRoutes(a, switched, guard(a, reg, mux))))))))
+	var inner http.Handler = reg.windows.front(bearerScheme(a.SignIn.Guard(knownNames(a, reg, fortressTabs(a, reg.proxySeen.note(sameOrigin(signInRoutes(a, switched, guard(a, reg, mux)))))))))
 	if a.MasterLock != nil {
 		inner = masterGate(a, reg.tries, inner)
 	}
@@ -191,8 +191,9 @@ func guard(a *app.App, reg *Registry, next http.Handler) http.Handler {
 // visitor's browser. The UI is served from the same origin as the API, so the
 // only cross-origin caller is the browser extension on the relay socket
 // (extensionDialsRelay). A site that points its own domain at
-// this address passes here, and with a password set the session cookie,
-// which the browser keeps for the real name, is what stops it.
+// this address passes here: with a password set the session cookie, which the
+// browser keeps for the real name, is what stops it, and without one
+// knownNames.
 //
 // Sec-Fetch-Site is set by the browser itself and no page can change it, so it
 // still says cross-site where a privacy setting has dropped the Origin. Only

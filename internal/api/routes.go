@@ -94,6 +94,7 @@ func registerAll(reg *Registry, a *app.App) {
 	registerUsenetServers(reg, a)
 	registerIndexers(reg, a)
 	registerVPN(reg, a)
+	registerHosts(reg, a)
 	registerMCP(reg, a)
 }
 
@@ -147,6 +148,7 @@ type Registry struct {
 	windows *remoteWindows
 	// tries slows down guesses at the desktop app's password.
 	tries *guesses
+	hosts hostNotes
 
 	openOnce   sync.Once
 	openExact  map[string]bool
