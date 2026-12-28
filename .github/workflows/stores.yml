@@ -150,6 +150,10 @@ jobs:
           REVIEW_PASSWORD: ${{ secrets.REVIEW_PASSWORD }}
         run: node .github/scripts/amo-notes.mjs "$RUNNER_TEMP/amo-metadata.json"
 
+      - name: Install web-ext
+        if: steps.amo.outputs.submit == 'true'
+        run: npm ci --ignore-scripts --prefix .github/web-ext
+
       # The release's Firefox package, which leaves out the offscreen
       # permission Firefox warns about.
       - name: Submit to Firefox Add-ons
@@ -163,7 +167,7 @@ jobs:
           zip="knightloader-${GITHUB_REF_NAME}-extension-firefox.zip"
           gh release download "$GITHUB_REF_NAME" -p "$zip" -D "$RUNNER_TEMP"
           unzip -q "$RUNNER_TEMP/$zip" -d "$RUNNER_TEMP/firefox"
-          npx --yes web-ext@8 sign --channel=listed --approval-timeout=0 --amo-metadata "$RUNNER_TEMP/amo-metadata.json" --source-dir "$RUNNER_TEMP/firefox"
+          .github/web-ext/node_modules/.bin/web-ext sign --channel=listed --approval-timeout=0 --amo-metadata "$RUNNER_TEMP/amo-metadata.json" --source-dir "$RUNNER_TEMP/firefox"
 
   play:
     needs: changes

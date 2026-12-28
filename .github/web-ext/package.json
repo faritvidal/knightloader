@@ -1,0 +1,8 @@
+{
+  "name": "knightloader-web-ext",
+  "private": true,
+  "description": "Mozilla's web-ext for CI, which lints the extension and submits it to Firefox Add-ons",
+  "dependencies": {
+    "web-ext": "10.10.0"
+  }
+}

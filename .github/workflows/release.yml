@@ -304,11 +304,14 @@ jobs:
           for f in extension/src/*.js; do node --check "$f"; done
           for f in extension/check-*.mjs; do node "$f"; done
 
+      - name: Install web-ext
+        run: npm ci --ignore-scripts --prefix .github/web-ext
+
       # Same lint and skip list as ci.yml, which explains the skipped findings.
       - name: web-ext lint
         run: |
           cd extension/src
-          out=$(npx --yes web-ext lint --self-hosted --output=json 2>/dev/null || true)
+          out=$("$GITHUB_WORKSPACE/.github/web-ext/node_modules/.bin/web-ext" lint --self-hosted --output=json 2>/dev/null || true)
           printf '%s' "$out" | node -e '
             let s = ""; process.stdin.on("data", c => s += c).on("end", () => {
               let r; try { r = JSON.parse(s); } catch { console.error("web-ext lint produced no JSON"); process.exit(1); }
@@ -483,8 +486,14 @@ jobs:
       HUB: ${{ vars.DOCKERHUB_USERNAME != '' && matrix.hub != '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      # The images these steps and the SBOM run on are pinned like the actions
+      # themselves; renovate.json moves the digests.
       - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4
+        with:
+          image: docker.io/tonistiigi/binfmt:latest@sha256:400a4873b838d1b89194d982c45e5fb3cda4593fbfd7e08a02e76b03b21166f0
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
+        with:
+          driver-opts: image=docker.io/moby/buildkit:buildx-stable-1@sha256:806a47f64ca083ba5729962932a9a5221cce2caf09948e20e671161835091f0c
 
       - name: Log in to GHCR
         if: env.PUSH == 'true'
@@ -514,6 +523,7 @@ jobs:
           tags: |
             type=semver,pattern={{version}}
 
+      # Without the Actions cache, which every job on main can write.
       # .dockerignore keeps .git out of the context, so the commit is passed in.
       # The DLC key goes in as BuildKit secrets, which no layer, build argument
       # or provenance record keeps.
@@ -532,10 +542,8 @@ jobs:
           secrets: |
             kl_dlc_key=${{ secrets.KL_DLC_KEY }}
             kl_dlc_iv=${{ secrets.KL_DLC_IV }}
-          cache-from: type=gha,scope=${{ matrix.name }}
-          cache-to: type=gha,mode=max,scope=${{ matrix.name }}
           provenance: true
-          sbom: true
+          sbom: generator=docker.io/docker/buildkit-syft-scanner:stable-1@sha256:a190379321cf51fba8c284a1834555b55e7bf58d577d574db23370461defc430
 
   # `latest` is the newest released version. It moves only when
   # publish-release.sh marked this release latest, so the badge, the download
