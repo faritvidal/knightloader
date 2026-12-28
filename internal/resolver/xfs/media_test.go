@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"regexp"
+	"runtime"
 	"slices"
 	"strings"
 	"sync"
@@ -585,5 +586,50 @@ func TestThePlayerIsPlayedRatherThanTheVideoDownloadWhereItPlaysTheVideo(t *test
 	defer v.mu.Unlock()
 	if _, asked := v.referers["/d/abcdefghijkl_n"]; asked {
 		t.Error("the video download was opened, which on most sites asks for a captcha")
+	}
+}
+
+// openVideo opens the player page of a video whose page holds extra beside a
+// player that plays clip.mp4.
+func openVideo(t *testing.T, extra string) *xfs.Page {
+	t.Helper()
+	v := &videoPages{pages: map[string]string{
+		"/abcdefghijkl": `<h1>abcdefghijkl</h1><script>setup({sources:[{file:"https://cdn.example.net/clip.mp4"}]})</script>` + extra,
+	}}
+	srv := httptest.NewServer(v)
+	t.Cleanup(srv.Close)
+	c := xfs.NewClient(videoSite, srv.URL, srv.Client())
+	p, err := c.Open(t.Context(), c.NewSession(), "https://examplevideo.net/abcdefghijkl")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.Direct != "https://cdn.example.net/clip.mp4" {
+		t.Errorf("Open found %q, want the player's video", p.Direct)
+	}
+	return p
+}
+
+func TestAPackedWordNumberBeyondTheListIsNoWord(t *testing.T) {
+	openVideo(t, `<script>eval(function(p){}('x 9223372036854775808',10,1,'a'.split('|')))</script>`)
+}
+
+func TestAPackedScriptUnpacksToALimitedSize(t *testing.T) {
+	var before, after runtime.MemStats
+	runtime.ReadMemStats(&before)
+	openVideo(t, `<script>eval(function(p){}('`+strings.Repeat("0 ", 3000)+`',10,1,'`+strings.Repeat("w", 100_000)+`'.split('|')))</script>`)
+	runtime.ReadMemStats(&after)
+	if used := (after.TotalAlloc - before.TotalAlloc) >> 20; used > 100 {
+		t.Errorf("reading the page allocated %d MB", used)
+	}
+}
+
+func TestALongTitleIsCutBeforeTheSiteNameIsLookedFor(t *testing.T) {
+	start := time.Now()
+	p := openVideo(t, "<title>Clip"+strings.Repeat(" - x", 60_000)+"</title>")
+	if took := time.Since(start); took > 3*time.Second {
+		t.Errorf("the page took %s to read", took)
+	}
+	if !strings.HasPrefix(p.Name, "Clip - x") {
+		t.Errorf("Name = %.40q, want it to start with the title", p.Name)
 	}
 }

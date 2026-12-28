@@ -36,9 +36,14 @@ var (
 	titleSeparators = []string{" - ", " | ", " \u2013 ", " \u2014 "}
 )
 
+// maxUnpacked caps what the packed scripts of one page come to. A script can
+// repeat a long word any number of times in a few bytes.
+const maxUnpacked = maxPage
+
 // unpack returns the scripts the packer squeezed in body, as they run.
 func unpack(body string) []string {
 	var out []string
+	left := maxUnpacked
 	for _, m := range packed.FindAllStringSubmatch(body, -1) {
 		base, err := strconv.Atoi(m[2])
 		if err != nil || base < 2 || base > len(packedDigits) {
@@ -46,29 +51,39 @@ func unpack(body string) []string {
 		}
 		words := strings.Split(m[4], "|")
 		src := strings.NewReplacer(`\'`, `'`, `\\`, `\`).Replace(m[1])
-		out = append(out, packedRef.ReplaceAllStringFunc(src, func(w string) string {
-			if n, ok := packedNumber(w, base); ok && n < len(words) && words[n] != "" {
-				return words[n]
+		left -= len(src)
+		script := packedRef.ReplaceAllStringFunc(src, func(w string) string {
+			n, ok := packedNumber(w, base, len(words))
+			if !ok || words[n] == "" || left < 0 {
+				return w
 			}
-			return w
-		}))
+			left -= len(words[n])
+			return words[n]
+		})
+		if left < 0 {
+			break
+		}
+		out = append(out, script)
 	}
 	return out
 }
 
 const packedDigits = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
 
-// packedNumber reads w as the packer writes a word's number in base.
-func packedNumber(w string, base int) (int, bool) {
+// packedNumber reads w as the packer writes the number of one of count words
+// in base.
+func packedNumber(w string, base, count int) (int, bool) {
 	n := 0
 	for _, r := range w {
 		d := strings.IndexRune(packedDigits[:base], r)
 		if d < 0 {
 			return 0, false
 		}
-		n = n*base + d
+		if n = n*base + d; n >= count {
+			return 0, false
+		}
 	}
-	return n, true
+	return n, n < count
 }
 
 // source is one of the player's streams and the height it names.
@@ -179,9 +194,15 @@ func pageTitle(body string, site *Site) string {
 	return ""
 }
 
+// maxTitle is longer than any file name and keeps the search below short.
+const maxTitle = 1000
+
 // plainTitle cuts the site's name off a page's title.
 func plainTitle(t string, site *Site) string {
 	t = strings.Join(strings.Fields(html.UnescapeString(t)), " ")
+	if len(t) > maxTitle {
+		t = strings.ToValidUTF8(t[:maxTitle], "")
+	}
 	label, _, _ := strings.Cut(site.Host, ".")
 	name := strings.ToLower(strings.ReplaceAll(site.Name, " ", ""))
 	for _, sep := range titleSeparators {
