@@ -17,6 +17,7 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/proxycfg"
 	"github.com/junkerderprovinz/knightloader/internal/qbittorrent/nox"
 	"github.com/junkerderprovinz/knightloader/internal/resolver"
+	"github.com/junkerderprovinz/knightloader/internal/signinbrowser"
 	"github.com/junkerderprovinz/knightloader/internal/socks5"
 	"github.com/junkerderprovinz/knightloader/internal/torrents"
 	"github.com/junkerderprovinz/knightloader/internal/usenet"
@@ -116,6 +117,32 @@ func (a *App) applyVPN() {
 	// The Usenet servers' connections were dialled the way Usenet went then.
 	if on := a.through(vpnconn.Usenet); a.usenetVPN.Swap(on) != on {
 		a.redialNNTP()
+	}
+	hosters, ytdlp := a.through(vpnconn.Hosters), a.through(vpnconn.Ytdlp)
+	if movedHosters, movedYtdlp := a.hostersVPN.Swap(hosters) != hosters, a.ytdlpVPN.Swap(ytdlp) != ytdlp; movedHosters || movedYtdlp {
+		a.redialWindows()
+	}
+}
+
+// windowRoute is the route of a browser window whose requests fall under t,
+// nil for the machine's own connection.
+func (a *App) windowRoute(t vpnconn.Traffic) signinbrowser.Route {
+	if !a.through(t) {
+		return nil
+	}
+	return a.VPN
+}
+
+// redialWindows has the browser windows open their connections again.
+func (a *App) redialWindows() {
+	if m := a.browserCheckWindow.Load(); m != nil {
+		m.Redial()
+	}
+	signInBrowserMu.Lock()
+	m := signInBrowserByApp[a]
+	signInBrowserMu.Unlock()
+	if m != nil {
+		m.Redial()
 	}
 }
 

@@ -23,6 +23,7 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/sealed"
 	"github.com/junkerderprovinz/knightloader/internal/signinbrowser"
 	"github.com/junkerderprovinz/knightloader/internal/sitelogin"
+	"github.com/junkerderprovinz/knightloader/internal/vpnconn"
 )
 
 // SourceSignInBrowser is the Source of a session the sign-in browser stored.
@@ -66,10 +67,20 @@ func (a *App) SignInBrowser() *signinbrowser.Manager {
 			Profile:   a.signInBrowserProfile(b),
 			NoSandbox: buildinfo.InContainer(),
 			Session:   a.signInBrowserSession,
+			Route:     func(site sitelogin.Site) signinbrowser.Route { return a.windowRoute(signInTraffic(site)) },
 		})
 		signInBrowserByApp[a] = m
 	}
 	return m
+}
+
+// signInTraffic is the VPN switch the sign-in window for site falls under: that
+// of the requests which use the session afterwards.
+func signInTraffic(site sitelogin.Site) vpnconn.Traffic {
+	if site.ID == protectorSite || xfsOwnLoginSite(site.ID) != nil {
+		return vpnconn.Hosters
+	}
+	return vpnconn.Ytdlp
 }
 
 // SignInBrowserAvailable reports whether a browser is there to sign in with.

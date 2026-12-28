@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -312,6 +313,47 @@ func servedAt(m *Manager, addr string, names map[string]string) {
 		}
 		var d net.Dialer
 		return d.DialContext(ctx, network, address)
+	}
+}
+
+func TestARealChromiumExchangesOutOfReachOfThePagesScripts(t *testing.T) {
+	bin := os.Getenv("KL_CHROMIUM")
+	if bin == "" {
+		t.Skip("KL_CHROMIUM names no Chromium to run")
+	}
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/file" {
+			fmt.Fprint(w, "the file")
+			return
+		}
+		w.Header().Set("Content-Type", "text/html")
+		fmt.Fprint(w, `<!doctype html><title>Files</title><script>
+			window.fetch = async () => new Response('made up');
+			window.btoa = () => 'bWFkZSB1cA==';
+		</script>`)
+	}))
+	defer srv.Close()
+	m := NewManager(context.Background(), Config{Binary: bin, Profile: t.TempDir()})
+	m.cfg.lookup = func(context.Context, string) httpx.Scope { return httpx.ScopePublic }
+	servedAt(m, srv.Listener.Addr().String(), map[string]string{"files.example": "203.0.113.7"})
+	m.cfg.args = []string{"--ignore-certificate-errors"}
+	if err := m.Open(context.Background(), hosterSite(), 800, 600, 1); err != nil {
+		t.Fatal(err)
+	}
+	defer m.Close(context.Background())
+	waitFor(t, m, "document.title === 'Files' && document.readyState === 'complete'")
+
+	req, _ := http.NewRequest(http.MethodGet, "https://files.example/file", nil)
+	resp, err := m.Exchange(context.Background(), "hosters", req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := io.ReadAll(resp.Body); string(b) != "the file" {
+		t.Errorf("the answer is %q, want the site's own", b)
+	}
+	req, _ = http.NewRequest(http.MethodGet, "https://other.example/file", nil)
+	if _, err := m.Exchange(context.Background(), "hosters", req); err == nil {
+		t.Error("a request for another origin was sent from this page")
 	}
 }
 

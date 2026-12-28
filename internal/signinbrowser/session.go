@@ -54,6 +54,12 @@ type Viewer interface {
 	Send(msg any) error
 }
 
+// Route resolves names and connects on a way of its own, such as a VPN.
+type Route interface {
+	LookupNetIP(ctx context.Context, network, host string) ([]netip.Addr, error)
+	DialContext(ctx context.Context, network, address string) (net.Conn, error)
+}
+
 // Config sets up a Manager.
 type Config struct {
 	// Binary is the Chromium to start.
@@ -69,6 +75,9 @@ type Config struct {
 	// jar when a sign-in it held is gone. What it returns is shown in the
 	// window.
 	Session func(site sitelogin.Site, jar string) any
+	// Route is where the window open for site sends its requests, asked for
+	// each connection. Nil, or an answer of nil, is the machine's own.
+	Route func(site sitelogin.Site) Route
 
 	start   func(ctx context.Context, args []string) (transport, func(), error)
 	lookup  func(context.Context, string) httpx.Scope
@@ -125,6 +134,14 @@ func (m *Manager) Available() bool {
 	}
 	_, err := exec.LookPath(m.cfg.Binary)
 	return err == nil
+}
+
+// Redial ends the open window's connections, so the browser opens them again
+// on the route in force.
+func (m *Manager) Redial() {
+	if s := m.current(); s != nil {
+		s.redial()
+	}
 }
 
 // OpenSite is the id of the site whose window is open, or "".
@@ -214,10 +231,11 @@ func (m *Manager) Evaluate(ctx context.Context, siteID, expr string) (json.RawMe
 	if s == nil || s.site.ID != siteID {
 		return nil, ErrNotOpen
 	}
-	return s.evaluate(ctx, expr)
+	return s.evaluate(ctx, s.front().session, 0, expr)
 }
 
-func (s *session) evaluate(ctx context.Context, expr string) (json.RawMessage, error) {
+// evaluate runs expr in the script world of page, 0 being the page's own.
+func (s *session) evaluate(ctx context.Context, page string, world int64, expr string) (json.RawMessage, error) {
 	var res struct {
 		Result struct {
 			Value json.RawMessage `json:"value"`
@@ -227,7 +245,10 @@ func (s *session) evaluate(ctx context.Context, expr string) (json.RawMessage, e
 		} `json:"exceptionDetails"`
 	}
 	params := map[string]any{"expression": expr, "awaitPromise": true, "returnByValue": true}
-	if err := s.c.call(ctx, s.front().session, "Runtime.evaluate", params, &res); err != nil {
+	if world != 0 {
+		params["contextId"] = world
+	}
+	if err := s.c.call(ctx, page, "Runtime.evaluate", params, &res); err != nil {
 		return nil, err
 	}
 	if res.ExceptionDetails != nil {
@@ -306,6 +327,29 @@ func (m *Manager) switches() []string {
 	return append(args, m.cfg.args...)
 }
 
+// ways are how the window for site resolves a name and connects.
+func (m *Manager) ways(site sitelogin.Site) (func(context.Context, string) ([]netip.Addr, error), func(context.Context, string, string) (net.Conn, error)) {
+	route := func() Route {
+		if m.cfg.Route == nil {
+			return nil
+		}
+		return m.cfg.Route(site)
+	}
+	resolve := func(ctx context.Context, host string) ([]netip.Addr, error) {
+		if r := route(); r != nil {
+			return r.LookupNetIP(ctx, "ip", host)
+		}
+		return m.cfg.resolve(ctx, host)
+	}
+	connect := func(ctx context.Context, network, address string) (net.Conn, error) {
+		if r := route(); r != nil {
+			return r.DialContext(ctx, network, address)
+		}
+		return m.cfg.connect(ctx, network, address)
+	}
+	return resolve, connect
+}
+
 func (m *Manager) start(ctx context.Context, site sitelogin.Site, vp viewport) (*session, error) {
 	if err := os.MkdirAll(m.cfg.Profile, 0o700); err != nil {
 		return nil, err
@@ -316,7 +360,7 @@ func (m *Manager) start(ctx context.Context, site sitelogin.Site, vp viewport) (
 	for _, name := range []string{"SingletonLock", "SingletonSocket", "SingletonCookie"} {
 		_ = os.Remove(filepath.Join(m.cfg.Profile, name))
 	}
-	out, err := startEgress(m.cfg.resolve, m.cfg.connect)
+	out, err := startEgress(m.ways(site))
 	if err != nil {
 		return nil, err
 	}
@@ -339,6 +383,7 @@ func (m *Manager) start(ctx context.Context, site sitelogin.Site, vp viewport) (
 		guard:     newGuard(site, m.cfg.lookup),
 		c:         newClient(tr),
 		kill:      stop,
+		redial:    out.drop,
 		vp:        vp,
 		lastInput: m.cfg.now(),
 		ready:     make(chan struct{}),
@@ -352,7 +397,7 @@ func (m *Manager) start(ctx context.Context, site sitelogin.Site, vp viewport) (
 	defer cancel()
 	if err := s.setup(setupCtx); err != nil {
 		s.c.close()
-		kill()
+		stop()
 		return nil, err
 	}
 	return s, nil
@@ -371,6 +416,8 @@ type session struct {
 	guard *guard
 	c     *client
 	kill  func()
+	// redial ends the connections the browser has open.
+	redial func()
 
 	ua   string
 	meta *uaMetadata

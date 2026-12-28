@@ -77,6 +77,7 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/schedule"
 	"github.com/junkerderprovinz/knightloader/internal/script"
 	"github.com/junkerderprovinz/knightloader/internal/settings"
+	"github.com/junkerderprovinz/knightloader/internal/signinbrowser"
 	"github.com/junkerderprovinz/knightloader/internal/socks5"
 	"github.com/junkerderprovinz/knightloader/internal/store"
 	"github.com/junkerderprovinz/knightloader/internal/throttle"
@@ -356,6 +357,9 @@ type App struct {
 	usenetDial  *usenetDialer
 	// usenetVPN is whether Usenet went through the VPN when applyVPN last ran.
 	usenetVPN atomic.Bool
+	// hostersVPN and ytdlpVPN are the same for the two kinds of traffic a
+	// browser window carries.
+	hostersVPN, ytdlpVPN atomic.Bool
 	// cnlContainer is set while a container posted through Click'n'Load is
 	// being opened.
 	cnlContainer atomic.Bool
@@ -610,6 +614,8 @@ type App struct {
 	// (app_browsercheck.go).
 	browserCheckOnce sync.Once
 	browserChecks    *browsercheck.Transport
+	// browserCheckWindow is the window it reads them in, nil without a browser.
+	browserCheckWindow atomic.Pointer[signinbrowser.Manager]
 }
 
 // New opens the app in dataDir without an app key.

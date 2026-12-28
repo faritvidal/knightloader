@@ -70,6 +70,11 @@ func TestAnExchangeIsSentFromThePageWithItsCookiesBothWays(t *testing.T) {
 			t.Errorf("the page's fetch lacks %s: %s", want, expr)
 		}
 	}
+	made := f.waitFor(t, "a script world of its own", method("S-T1", "Page.createIsolatedWorld"))
+	ran := f.waitFor(t, "the fetch", method("S-T1", "Runtime.evaluate"))
+	if made.params["frameId"] != "T1" || ran.params["contextId"] != float64(7) {
+		t.Errorf("the fetch ran in the page's own script world: %v, %v", made.params, ran.params["contextId"])
+	}
 	if strings.Contains(expr, "KnightLoader") {
 		t.Error("the page was told to send KnightLoader's own user agent")
 	}
