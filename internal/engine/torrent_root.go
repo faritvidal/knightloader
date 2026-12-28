@@ -266,8 +266,14 @@ func (e *Engine) settleModes(taskID string) {
 	}
 	var failed int
 	var first error
-	settle := func(p string) {
-		if err := filemode.Settle(p); err != nil && !errors.Is(err, fs.ErrNotExist) {
+	root, err := os.OpenRoot(r.dir)
+	if err != nil {
+		log.Printf("could not set the modes of %s: %v", r.path, err)
+		return
+	}
+	defer root.Close()
+	settle := func(name string) {
+		if err := filemode.Settle(root, name); err != nil && !errors.Is(err, fs.ErrNotExist) {
 			if failed == 0 {
 				first = err
 			}
@@ -276,9 +282,9 @@ func (e *Engine) settleModes(taskID string) {
 	}
 	folders := map[string]bool{}
 	for _, rel := range r.files {
-		p := filepath.Join(r.dir, filepath.FromSlash(rel))
+		p := filepath.Clean(filepath.FromSlash(rel))
 		settle(p)
-		for d := filepath.Dir(p); len(d) > len(r.dir); d = filepath.Dir(d) {
+		for d := filepath.Dir(p); d != "."; d = filepath.Dir(d) {
 			folders[d] = true
 		}
 	}
