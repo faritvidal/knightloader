@@ -134,6 +134,14 @@ function phone(saved, star) {
   expect('one taken out of the group goes, though it is still on the relay', gone.list, ['attic', 'desk', 'nas']);
 }
 {
+  const p = phone([conn('nas'), conn('desk')]);
+  await p.round({ nas: ['desk'], desk: ['nas'] });
+  for (const [says, lists] of [['nas', { nas: ['desk', 'laptop'], desk: ['nas'] }], ['desk', { nas: ['desk'], desk: ['nas', 'laptop'] }]]) {
+    const { list } = await p.round({ ...lists, laptop: ['nas', 'desk'] });
+    expect(`one that only ${says} lists is not saved until every known one does`, list, ['desk', 'nas']);
+  }
+}
+{
   const p = phone([conn('nas')]);
   await p.round({ nas: [] });
   const { list } = await p.round({ nas: [], stranger: ['nas'] });

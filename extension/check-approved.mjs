@@ -110,6 +110,14 @@ const names = (ids) => ids.map((i) => ({ [NAS]: 'nas', [DESK]: 'desk', [LAPTOP]:
 {
   const b = browser();
   await session(b, { [NAS]: [DESK], [DESK]: [NAS] });
+  for (const [says, lists] of [['nas', { [NAS]: [DESK, LAPTOP], [DESK]: [NAS] }], ['desk', { [NAS]: [DESK], [DESK]: [NAS, LAPTOP] }]]) {
+    const { got } = await session(browser(b.store), { ...lists, [LAPTOP]: [NAS, DESK] });
+    expect(`one that only ${says} lists waits until every known one does`, names(got), ['nas', 'desk']);
+  }
+}
+{
+  const b = browser();
+  await session(b, { [NAS]: [DESK], [DESK]: [NAS] });
   const later = browser(b.store);
   const { got, calls } = await session(later, { [GONE]: [NAS, DESK], [NAS]: [DESK], [DESK]: [NAS] });
   expect('an instance nobody known lists is left out', names(got), ['nas', 'desk']);
