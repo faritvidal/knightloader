@@ -282,6 +282,64 @@ func TestAResetChangesThePhraseOfAFortressSteppedOutOf(t *testing.T) {
 	}
 }
 
+// Whoever opened the page before the first password could read the words, and
+// the words stay, so the owner is told until the note is put away or the words
+// change.
+func TestTheFirstPasswordNotesThatTheWordsWereOpen(t *testing.T) {
+	t.Parallel()
+	srv, a := testServer(t)
+	t.Cleanup(srv.Close)
+	relayOff(t, a)
+	words := phraseGroup(t, a)
+	if got := connectInfoOf(t, "", srv.URL).OpenWords; got != "" {
+		t.Errorf("without a password the note reads %q, want none", got)
+	}
+	session := setPassword(t, a, "a-good-password")
+	if got := connectInfoOf(t, session, srv.URL).OpenWords; got != "group" {
+		t.Errorf("after the first password the note reads %q, want group", got)
+	}
+	if !bytes.Equal(groupSecret(a), words) {
+		t.Error("the first password changed the words")
+	}
+	if code, out := call(t, session, http.MethodDelete, srv.URL+"/api/connect/open-words", nil); code != http.StatusNoContent {
+		t.Fatalf("putting the note away = %d %s", code, out)
+	}
+	if got := connectInfoOf(t, session, srv.URL).OpenWords; got != "" {
+		t.Errorf("the note put away reads %q", got)
+	}
+}
+
+func TestTheNoteAboutOpenWordsGoesWithTheWords(t *testing.T) {
+	t.Parallel()
+	srv, a := testServer(t)
+	t.Cleanup(srv.Close)
+	ownRelay(t, a, srv.URL)
+	_, words := newWords(t)
+	if code, raw := postJSON(t, http.MethodPost, srv.URL+"/api/fortress/join", map[string]string{"phrase": words}); code != http.StatusOK {
+		t.Fatalf("join answered %d: %s", code, raw)
+	}
+	session := setPassword(t, a, "a-good-password")
+	if got := connectInfoOf(t, session, srv.URL).OpenWords; got != "fortress" {
+		t.Errorf("in a fortress the note reads %q, want fortress", got)
+	}
+	if _, _, err := changeFortressPhrase(context.Background(), a, nil); err != nil {
+		t.Fatal(err)
+	}
+	if got := connectInfoOf(t, session, srv.URL).OpenWords; got != "" {
+		t.Errorf("after the phrase changed the note reads %q", got)
+	}
+}
+
+func TestTheFirstPasswordNotesNothingWithoutWords(t *testing.T) {
+	t.Parallel()
+	srv, a := testServer(t)
+	t.Cleanup(srv.Close)
+	session := setPassword(t, a, "a-good-password")
+	if got := connectInfoOf(t, session, srv.URL).OpenWords; got != "" {
+		t.Errorf("without words the note reads %q", got)
+	}
+}
+
 func pendingPhone(t *testing.T, a *app.App, label string) string {
 	t.Helper()
 	key := keyOf(label).Public().(ed25519.PublicKey)

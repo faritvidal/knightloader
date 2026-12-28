@@ -49,6 +49,10 @@ type GroupState struct {
 	// Approvers names, by device id, the sign-in account that let the
 	// device in, so the device leaves when that account ends.
 	Approvers map[string]string `json:"approvers,omitempty"`
+	// OpenWords is the group key of the phrase anybody could show before a
+	// password closed this instance, until the owner puts the note about it
+	// away.
+	OpenWords string `json:"openWords,omitempty"`
 }
 
 // oldGroup is what group.json held of the group's members before kit/group.
@@ -249,6 +253,18 @@ func (m *Manager) PutAwayDroppedInstances() error {
 		return nil
 	}
 	m.group.state.DroppedInstances = nil
+	return m.group.flushLocked()
+}
+
+// NoteOpenWords keeps groupKey as that of the phrase anybody could show until
+// now, or forgets it when it is empty.
+func (m *Manager) NoteOpenWords(groupKey string) error {
+	m.group.mu.Lock()
+	defer m.group.mu.Unlock()
+	if m.group.state.OpenWords == groupKey {
+		return nil
+	}
+	m.group.state.OpenWords = groupKey
 	return m.group.flushLocked()
 }
 

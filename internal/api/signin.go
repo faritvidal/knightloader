@@ -24,6 +24,7 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/apitoken"
 	"github.com/junkerderprovinz/knightloader/internal/app"
 	"github.com/junkerderprovinz/knightloader/internal/buildinfo"
+	"github.com/junkerderprovinz/knightloader/internal/federation"
 	"github.com/junkerderprovinz/knightloader/internal/mcpclient"
 	kitfortress "github.com/junkerderprovinz/parleyport/kit/fortress"
 	"github.com/junkerderprovinz/parleyport/kit/signin"
@@ -286,6 +287,10 @@ func signInEnded(a *app.App) func(context.Context, string, signin.Ending) error 
 			switchSignInOn(ctx, a)
 		}
 		switch {
+		case what == signin.EndFirstPassword:
+			if secret, _ := heldPhrase(a); secret != nil {
+				return a.Federation.NoteOpenWords(federation.Domain.GroupKey(secret))
+			}
 		case what == signin.EndReset && fortressSecret(a) != nil:
 			ctx, cancel := context.WithTimeout(ctx, time.Minute)
 			defer cancel()
