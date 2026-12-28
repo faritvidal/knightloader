@@ -1,11 +1,14 @@
 package app
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"sync"
 	"testing"
+
+	"github.com/coder/websocket"
 )
 
 // lastQueueRunning is the in-flight count of the newest queue state fc was
@@ -28,6 +31,9 @@ func lastQueueRunning(fc *activityFakeConn) int {
 // every surface has to hear when a transfer starts or ends, not only when the
 // switch is pressed.
 func TestTheQueueStateFollowsTransfersStartingAndStopping(t *testing.T) {
+	// Opened before the server, so it closes after it: closing the app waits
+	// out its grace period while a request is still unanswered.
+	a := newQueueApp(t)
 	release := make(chan struct{})
 	slow := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		select {
@@ -38,7 +44,6 @@ func TestTheQueueStateFollowsTransfersStartingAndStopping(t *testing.T) {
 	t.Cleanup(slow.Close)
 	t.Cleanup(func() { close(release) })
 
-	a := newQueueApp(t)
 	fc := &activityFakeConn{}
 	a.Hub.Add(fc)
 
@@ -57,28 +62,28 @@ func TestTheQueueStateFollowsTransfersStartingAndStopping(t *testing.T) {
 	})
 }
 
+// chanConn hands every message it is sent to whoever reads the channel.
+type chanConn chan []byte
+
+func (c chanConn) Write(ctx context.Context, _ websocket.MessageType, p []byte) error {
+	select {
+	case c <- p:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
+
+func (c chanConn) CloseNow() error { return nil }
+
 // Several changes to the queue can be announced at once. Whatever order their
 // messages go out in, the last one a window hears has to be the state in
 // force, or its switches stay wrong until the next change.
 func TestTheLastQueueStateSentIsTheOneInForce(t *testing.T) {
 	a := newQueueApp(t)
-	fc := &activityFakeConn{}
-	a.Hub.Add(fc)
-
-	lastHalted := func() (bool, bool) {
-		halted, seen := false, false
-		for _, raw := range fc.snapshot() {
-			var env struct {
-				Type string     `json:"type"`
-				Data QueueState `json:"data"`
-			}
-			if json.Unmarshal(raw, &env) == nil && env.Type == "queue" {
-				halted, seen = env.Data.Halted, true
-			}
-		}
-		return halted, seen
-	}
 	for range 300 {
+		window := make(chanConn, 64)
+		a.Hub.Add(window)
 		var wg sync.WaitGroup
 		for _, halted := range []bool{true, false} {
 			wg.Add(1)
@@ -88,10 +93,31 @@ func TestTheLastQueueStateSentIsTheOneInForce(t *testing.T) {
 			}()
 		}
 		wg.Wait()
-		inForce := a.Queue().Halted
-		waitFor(t, "a last queue state that matches the queue", func() bool {
-			last, seen := lastHalted()
-			return seen && last == inForce
-		})
+
+		// Messages arrive in the order they were sent, so everything sent
+		// before the marker is in once the marker is.
+		a.Hub.Broadcast("marker", nil)
+		var last QueueState
+		for marker := false; !marker; {
+			var env struct {
+				Type string          `json:"type"`
+				Data json.RawMessage `json:"data"`
+			}
+			if err := json.Unmarshal(<-window, &env); err != nil {
+				t.Fatal(err)
+			}
+			switch env.Type {
+			case "queue":
+				if err := json.Unmarshal(env.Data, &last); err != nil {
+					t.Fatal(err)
+				}
+			case "marker":
+				marker = true
+			}
+		}
+		a.Hub.Remove(window)
+		if inForce := a.Queue().Halted; last.Halted != inForce {
+			t.Fatalf("the last queue state sent says halted=%v, in force is %v", last.Halted, inForce)
+		}
 	}
 }
