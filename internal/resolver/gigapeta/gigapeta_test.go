@@ -2,6 +2,7 @@ package gigapeta
 
 import (
 	"context"
+	"net/http"
 	"os"
 	"slices"
 	"strings"
@@ -429,3 +430,19 @@ func TestTheFreeClientClaimsEveryFileLinkBelowTheDebridServices(t *testing.T) {
 }
 
 var _ ownlogin.Downloader = (*fakeEngine)(nil)
+
+func TestTheDownloadFormStaysOnTheSite(t *testing.T) {
+	c := NewClient("https://gigapeta.example", http.DefaultClient)
+	const at = "https://gigapeta.example/dl/abc"
+	for action, want := range map[string]string{
+		"":                                 at,
+		"/dl/abc?x=1":                      at + "?x=1",
+		"http://gigapeta.example/dl/abc":   at,
+		"https://other.example/dl/abc":     "",
+		"http://gigapeta.example:81/dl/ab": "",
+	} {
+		if got, err := c.ownPage(at, action); got != want || (err == nil) != (want != "") {
+			t.Errorf("ownPage(%q) = %q, %v; want %q", action, got, err, want)
+		}
+	}
+}

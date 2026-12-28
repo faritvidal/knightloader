@@ -305,7 +305,7 @@ func (c *Client) PremiumLink(ctx context.Context, id, token string) (string, err
 	if f.submit != "" {
 		f.fields.Set("download", f.submit)
 	}
-	action, err := resolve(at, f.attrs["action"])
+	action, err := c.ownPage(at, f.attrs["action"])
 	if err != nil {
 		return "", err
 	}
@@ -340,6 +340,27 @@ func (c *Client) away(at, loc string) string {
 		return ""
 	}
 	return u.String()
+}
+
+// ownPage resolves the form action ref on the page at, which has to stay on
+// the site, as the session goes along.
+func (c *Client) ownPage(at, ref string) (string, error) {
+	action, err := resolve(at, ref)
+	if err != nil {
+		return "", err
+	}
+	site, err := url.Parse(c.site)
+	if err != nil {
+		return "", err
+	}
+	u, err := url.Parse(action)
+	if err != nil {
+		return "", err
+	}
+	if u = httpx.KeepTLS(site, u); u.Scheme != site.Scheme || !strings.EqualFold(u.Host, site.Host) {
+		return "", errors.New("gigapeta: the download form leads to another site")
+	}
+	return u.String(), nil
 }
 
 func resolve(base, ref string) (string, error) {

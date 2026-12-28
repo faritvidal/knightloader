@@ -4,7 +4,9 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"io"
 	"net/http"
+	"net/http/httptest"
 	"slices"
 	"strings"
 	"testing"
@@ -143,5 +145,20 @@ func TestACaptchaAtSignInWithoutASolverRefusesTheLogin(t *testing.T) {
 				t.Errorf("signed in %d times, want once", n)
 			}
 		})
+	}
+}
+
+func TestTheCaptchasPageIsReadOnTheAPIsHost(t *testing.T) {
+	for _, page := range []string{"@other.example/captcha", "captcha"} {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.Method != http.MethodPost {
+				t.Errorf("%s: %s was fetched", page, r.URL)
+			}
+			_, _ = io.WriteString(w, `{"status":"success","code":200,"challenge":"c","captcha_url":"`+page+`"}`)
+		}))
+		if _, at, _, err := NewClient(srv.URL, srv.Client()).recaptcha(t.Context()); err == nil || at != "" {
+			t.Errorf("%s: the captcha was read at %q (%v)", page, at, err)
+		}
+		srv.Close()
 	}
 }
