@@ -22,6 +22,7 @@ Stehen die Links schon in der Liste, klick sie oder ihr Paket mit der rechten Ma
 | Du möchtest | Wähl |
 |---|---|
 | sie woanders speichern | **Download-Ordner festlegen** |
+| sie woanders entpacken | **Entpack-Ordner festlegen** |
 | sie einer Kategorie zuordnen | **Kategorie** |
 | sie in einem Paket sammeln | **In ein Paket verschieben** |
 | dem Paket oder der Datei einen anderen Namen geben | **Umbenennen** |

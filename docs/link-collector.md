@@ -22,6 +22,7 @@ For links already in the list, right-click them or their package:
 | You want to | Choose |
 |---|---|
 | Save them somewhere else | **Set download folder** |
+| Unpack them somewhere else | **Set extraction folder** |
 | Put them in a category | **Category** |
 | Collect them in one package | **Move to a package** |
 | Give the package or file another name | **Rename** |

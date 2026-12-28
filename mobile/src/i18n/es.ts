@@ -324,6 +324,8 @@ export const es: Dict = {
     'Una de las carpetas de descarga de abajo, o una carpeta dentro de una de ellas. Cualquier otra carpeta solo se puede poner en la interfaz web.',
   'edit.folderRefused':
     'Esa carpeta está fuera de las carpetas de descarga. Elige una de ellas, o una carpeta dentro de una.',
+  'edit.extractFolder': 'Carpeta de extracción',
+  'edit.extractFolderHint': 'Déjalo vacío para usar la carpeta de los ajustes.',
   'edit.password': 'Contraseña del archivo',
   'edit.passwordHint': 'Se prueba antes que la lista guardada en Ajustes, cuando un archivo de este lote está cifrado.',
   'edit.linkPassword': 'Contraseña del enlace',

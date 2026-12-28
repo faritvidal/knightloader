@@ -277,13 +277,11 @@ func unpackRoot(dest string, t *core.Task, subfolder bool) string {
 }
 
 // extractMoveTarget is where t's unpacked content moves after extraction: a
-// folder a Packagizer rule set on the task, else the instance setting expanded
-// for this task.
+// folder a Packagizer rule or the user set on the task, else the instance
+// setting expanded for this task.
 func (a *App) extractMoveTarget(t *core.Task, cfg settings.Settings) string {
-	// The rules package already expanded it; a relative path would name a
-	// folder nobody could find.
 	if t != nil {
-		if own := strings.TrimSpace(t.ExtractDir); filepath.IsAbs(own) {
+		if own := a.expandFolder(t, t.ExtractDir); own != "" {
 			return own
 		}
 	}

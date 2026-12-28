@@ -217,13 +217,11 @@ const WriteProbeName = ".knightloader-write-test"
 //
 // what names the field being checked in the words the person typing into it
 // sees ("the download folder", "the working folder"). It is a parameter because
-// five fields go through this one function: the download folder, the working
-// folder, a category's folder, a batch's folder and a single task's folder.
-// With a fixed label all five reported "the download folder must be an absolute
-// path", so the field that failed was the one the message did not name. Passing
-// it in means a sixth caller cannot compile without answering the question.
-// dataDir is the data folder, which no folder may lie in or hold (see
-// OverlapsData).
+// six fields go through this one function: the download folder, the working
+// folder, a category's folder, a batch's folder and a single task's folders for
+// the download and for what it unpacks. A fixed label would name the wrong one
+// in most refusals. dataDir is the data folder, which no folder may lie in or
+// hold (see OverlapsData).
 func Validate(dataDir, what, dir string) error {
 	if dir == "" {
 		return nil // the built-in default is always usable

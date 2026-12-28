@@ -709,9 +709,9 @@ type Task struct {
 	// and one package often spans categories.
 	Category string `json:"category,omitempty"`
 	// ExtractDir is where the extracted content goes when a Packagizer rule
-	// named a folder. Empty falls back to Settings.ExtractMoveTo (see
-	// app.extractMoveTarget). Dir is where the archive lands; this is where
-	// its content goes.
+	// or the user named a folder. Empty falls back to Settings.ExtractMoveTo
+	// (see app.extractMoveTarget). Dir is where the archive lands; this is
+	// where its content goes.
 	ExtractDir string `json:"extractDir,omitempty"`
 	// ManualPackage marks a package the user chose by hand, which automatic
 	// re-packaging must leave alone.

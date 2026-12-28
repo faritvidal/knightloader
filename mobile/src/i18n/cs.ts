@@ -323,6 +323,8 @@ export const cs: Dict = {
   'edit.folderHint':
     'Jedna ze složek pro stahování níže nebo složka v ní. Jakoukoli jinou složku lze nastavit jen ve webovém rozhraní.',
   'edit.folderRefused': 'Tato složka leží mimo složky pro stahování. Vyber jednu z nich nebo složku v ní.',
+  'edit.extractFolder': 'Složka pro rozbalení',
+  'edit.extractFolderHint': 'Nech prázdné pro složku z nastavení.',
   'edit.password': 'Heslo archivu',
   'edit.passwordHint': 'Zkouší se před seznamem uloženým v Nastavení, když je archiv v této dávce zašifrovaný.',
   'edit.linkPassword': 'Heslo odkazu',

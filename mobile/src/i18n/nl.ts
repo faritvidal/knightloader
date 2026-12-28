@@ -323,6 +323,8 @@ export const nl: Dict = {
   'edit.folderHint':
     'Een van de downloadmappen hieronder, of een map daarin. Elke andere map kun je alleen in de webinterface instellen.',
   'edit.folderRefused': 'Die map ligt buiten de downloadmappen. Kies er een van, of een map daarin.',
+  'edit.extractFolder': 'Uitpakmap',
+  'edit.extractFolderHint': 'Laat leeg voor de map uit de instellingen.',
   'edit.password': 'Archiefwachtwoord',
   'edit.passwordHint':
     'Wordt geprobeerd vóór de lijst die in Instellingen is opgeslagen, wanneer een archief in deze batch versleuteld is.',

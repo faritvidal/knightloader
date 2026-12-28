@@ -66,6 +66,8 @@ KnightLoader entpackt zip, rar, 7z, tar, gz, bz2, xz und zst von selbst und wart
 
 ![Die Seite Archive mit dem Ordner zum Entpacken, der Auswahl für vorhandene Dateien und der Passwortliste.](assets/screenshots/where-files-land-archives.png)
 
+Für einzelne Archive oder ein ganzes Paket klickst du mit rechts darauf und wählst **Entpack-Ordner festlegen**. Die entpackten Dateien kommen dann direkt in diesen Ordner, ohne Unterordner je Archiv. Was schon entpackt ist, bleibt, wo es ist. Leerst du das Feld, gelten wieder die Einstellungen.
+
 Passwörter, die du oft brauchst, kommen unter **Archiv-Passwörter**, eines pro Zeile. Gilt eines nur für einen Schwung Links, trag es beim Hinzufügen unter **Optionen** ein. Steht bei einem Archiv **Braucht ein Passwort**, klick es mit rechts an und wähl **Archiv-Passwort**. Danach wählst du **Archiv > Jetzt entpacken**.
 
 ## Dateien auf Schäden prüfen {#checksums}

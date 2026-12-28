@@ -323,6 +323,8 @@ export const is: Dict = {
   'edit.folderHint':
     'Ein af niðurhalsmöppunum hér fyrir neðan eða mappa inni í henni. Allar aðrar möppur er aðeins hægt að velja í vefviðmótinu.',
   'edit.folderRefused': 'Þessi mappa er utan niðurhalsmappanna. Veldu eina þeirra eða möppu inni í henni.',
+  'edit.extractFolder': 'Afþjöppunarmappa',
+  'edit.extractFolderHint': 'Skildu eftir autt til að nota möppuna úr stillingunum.',
   'edit.password': 'Lykilorð safnskrár',
   'edit.passwordHint':
     'Reynt á undan listanum sem vistaður er í Stillingum, þegar safnskrá í þessari lotu er dulkóðuð.',

@@ -324,6 +324,8 @@ export const eu: Dict = {
     'Beheko deskarga-karpetetako bat, edo horien barruko karpeta bat. Beste edozein karpeta web-interfazean bakarrik ezar daiteke.',
   'edit.folderRefused':
     'Karpeta hori deskarga-karpetetatik kanpo dago. Aukeratu horietako bat, edo horien barruko karpeta bat.',
+  'edit.extractFolder': 'Erauzketa-karpeta',
+  'edit.extractFolderHint': 'Utzi hutsik ezarpenetako karpeta erabiltzeko.',
   'edit.password': 'Artxiboaren pasahitza',
   'edit.passwordHint':
     'Ezarpenetan gordetako zerrendaren aurretik probatzen da, sorta honetako artxibo bat zifratuta dagoenean.',

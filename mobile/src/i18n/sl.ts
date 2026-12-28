@@ -323,6 +323,8 @@ export const sl: Dict = {
   'edit.folderHint':
     'Ena od spodnjih map za prenose ali mapa v njej. Katero koli drugo mapo lahko nastaviš samo v spletnem vmesniku.',
   'edit.folderRefused': 'Ta mapa je zunaj map za prenose. Izberi eno od njih ali mapo v njej.',
+  'edit.extractFolder': 'Mapa za razpakiranje',
+  'edit.extractFolderHint': 'Pusti prazno za mapo iz nastavitev.',
   'edit.password': 'Geslo za arhiv',
   'edit.passwordHint': 'Preizkuša se pred seznamom, shranjenim v Nastavitvah, kadar je arhiv v tej seriji šifriran.',
   'edit.linkPassword': 'Geslo povezave',

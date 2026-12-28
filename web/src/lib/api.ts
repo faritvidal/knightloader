@@ -64,6 +64,8 @@ export interface Task {
   errorParams?: Record<string, string>;
   createdAt: string;
   dir?: string;
+  /** Where the unpacked files go; absent leaves it to the settings. */
+  extractDir?: string;
   password?: string;
   online?: Availability;
   retries?: number;
@@ -1664,6 +1666,7 @@ export const moveTasks = (ids: string[], where: 'top' | 'bottom', base = '/api')
 export interface TaskOptionsPatch {
   name?: string;
   dir?: string;
+  extractDir?: string;
   password?: string;
   /** The hoster's password; `password` is the archive password. */
   downloadPassword?: string;

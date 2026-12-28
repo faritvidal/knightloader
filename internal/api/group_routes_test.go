@@ -513,6 +513,18 @@ func TestAMemberPicksOnlyAmongTheDownloadFolders(t *testing.T) {
 	if status, body := member(http.MethodPost, "/api/tasks/options", options(category)); status != http.StatusNoContent {
 		t.Errorf("a member moving a task to the category folder = %d (%s), want 204", status, body)
 	}
+	unpack := func(dir string) string {
+		b, _ := json.Marshal(map[string]any{"ids": []string{id}, "dir": category, "extractDir": dir})
+		return string(b)
+	}
+	if status, body := member(http.MethodPost, "/api/tasks/options", unpack(elsewhere)); !refusedForGroup(status, body) {
+		t.Errorf("a member unpacking into %s = %d (%s), want ownLoginNeeded", elsewhere, status, body)
+	}
+	for _, dir := range []string{category, ""} {
+		if status, body := member(http.MethodPost, "/api/tasks/options", unpack(dir)); status != http.StatusNoContent {
+			t.Errorf("a member unpacking into %q = %d (%s), want 204", dir, status, body)
+		}
+	}
 	if status, body := member(http.MethodPost, "/api/tasks/options", `{"ids":["`+id+`"],"comment":"from the phone"}`); status != http.StatusNoContent {
 		t.Errorf("a member changing a task without a folder = %d (%s), want 204", status, body)
 	}

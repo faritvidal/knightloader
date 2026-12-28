@@ -324,6 +324,8 @@ export const ca: Dict = {
     'Una de les carpetes de baixada de sota, o una carpeta dins d’una d’elles. Qualsevol altra carpeta només es pot posar a la interfície web.',
   'edit.folderRefused':
     'Aquesta carpeta és fora de les carpetes de baixada. Tria’n una, o una carpeta dins d’una d’elles.',
+  'edit.extractFolder': 'Carpeta d’extracció',
+  'edit.extractFolderHint': 'Deixa-ho buit per a la carpeta de la configuració.',
   'edit.password': 'Contrasenya de l\'arxiu',
   'edit.passwordHint': 'Es prova abans que la llista desada a Configuració, quan un arxiu d’aquest lot està xifrat.',
   'edit.linkPassword': 'Contrasenya de l’enllaç',

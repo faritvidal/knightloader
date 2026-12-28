@@ -323,6 +323,8 @@ export const hu: Dict = {
   'edit.folderHint':
     'Az alábbi letöltési mappák egyike vagy egy mappa bennük. Bármely más mappát csak a webes felületen lehet beállítani.',
   'edit.folderRefused': 'Ez a mappa a letöltési mappákon kívül van. Válassz egyet közülük, vagy egy mappát bennük.',
+  'edit.extractFolder': 'Kibontási mappa',
+  'edit.extractFolderHint': 'Hagyd üresen a beállításokban megadott mappához.',
   'edit.password': 'Archívum jelszava',
   'edit.passwordHint': 'A Beállításokban mentett lista előtt próbálja ki, ha a tétel egyik archívuma titkosított.',
   'edit.linkPassword': 'Hivatkozás jelszava',

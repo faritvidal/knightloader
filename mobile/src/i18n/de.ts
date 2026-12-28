@@ -382,6 +382,8 @@ export const de: Dict = {
   'edit.folderHint':
     'Einer der Download-Ordner unten oder ein Ordner darin. Jeden anderen Ordner kannst du nur in der Weboberfläche setzen.',
   'edit.folderRefused': 'Dieser Ordner liegt außerhalb der Download-Ordner. Wähl einen davon oder einen Ordner darin.',
+  'edit.extractFolder': 'Entpack-Ordner',
+  'edit.extractFolderHint': 'Leer lassen für den Ordner aus den Einstellungen.',
   'edit.password': 'Archiv-Passwort',
   'edit.passwordHint':
     'Kommt vor der in den Einstellungen gespeicherten Liste zum Einsatz, wenn ein Archiv in diesem Stapel verschlüsselt ist.',

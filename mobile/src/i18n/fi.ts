@@ -323,6 +323,8 @@ export const fi: Dict = {
   'edit.folderHint':
     'Jokin alla olevista latauskansioista tai kansio niiden sisällä. Muun kansion voi asettaa vain verkkokäyttöliittymässä.',
   'edit.folderRefused': 'Kansio on latauskansioiden ulkopuolella. Valitse jokin niistä tai kansio niiden sisältä.',
+  'edit.extractFolder': 'Purkukansio',
+  'edit.extractFolderHint': 'Jätä tyhjäksi, niin käytetään asetusten kansiota.',
   'edit.password': 'Arkiston salasana',
   'edit.passwordHint': 'Kokeillaan ennen Asetuksiin tallennettua luetteloa, jos tämän erän arkisto on salattu.',
   'edit.linkPassword': 'Linkin salasana',

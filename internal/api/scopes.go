@@ -503,12 +503,13 @@ func callScope(pattern string, body []byte) apitoken.Scope {
 // so no body reads one way here and another in the handler.
 func picksFolder(body []byte) bool {
 	var b struct {
-		Dir *string `json:"dir"`
+		Dir        string `json:"dir"`
+		ExtractDir string `json:"extractDir"`
 	}
 	if err := json.NewDecoder(bytes.NewReader(body)).Decode(&b); err != nil {
 		return false
 	}
-	return b.Dir != nil && strings.TrimSpace(*b.Dir) != ""
+	return strings.TrimSpace(b.Dir) != "" || strings.TrimSpace(b.ExtractDir) != ""
 }
 
 // tokenKeyType marks a request that the guard let in on an API token. It is a

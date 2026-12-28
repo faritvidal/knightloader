@@ -132,7 +132,7 @@ async function open(target, packages = ['Batch', 'Other']) {
   expect('the window reads the folders and the categories it offers', calls.map((c) => c.path).sort(), ['/api/categories', '/api/download-folders']);
   expect('the boxes open on what the link carries', [w.box('edit.name').value, w.box('edit.package').value, w.box('edit.folder').value, w.box('edit.comment').value, w.box('edit.chunks').value], ['a.mkv', 'Batch', '/downloads', 'mine', '4']);
   expect('the passwords open empty', [w.box('edit.password').value, w.box('edit.linkPassword').value], ['', '']);
-  expect('the link is offered the other packages and the download folders', w.chips(), [['Other'], ['/downloads', '/media/serien']]);
+  expect('the link is offered the other packages and the download folders', w.chips(), [['Other'], ['/downloads', '/media/serien'], ['/downloads', '/media/serien']]);
   expect('the category opens on none, with the categories beside it', [w.well().value, w.well().options.map((o) => o.label)], ['', [t('edit.categoryNone'), 'Serien']]);
   await w.save();
   expect('a save with nothing changed sends nothing', posts(), []);
@@ -179,6 +179,39 @@ async function open(target, packages = ['Batch', 'Other']) {
   await w.save();
   expect('pressed again, the save sends only what had not gone through', posts(), [
     { path: '/api/tasks/options', body: { ids: ['a'], dir: '/media/serien' } },
+  ]);
+}
+
+{
+  const w = await open({ kind: 'link', task: task('a', { extractDir: '/media/serien' }) });
+  expect('the folder for unpacked files opens on what the link carries', w.box('edit.extractFolder').value, '/media/serien');
+  await w.type('edit.extractFolder', '');
+  await w.save();
+  expect('emptied, it goes back to the settings', posts(), [
+    { path: '/api/tasks/options', body: { ids: ['a'], extractDir: '' } },
+  ]);
+}
+
+{
+  const w = await open({ kind: 'link', task: task('a') });
+  refuse = (path, body) => (path === '/tasks/options' && body.extractDir ? ownLogin() : null);
+  await w.type('edit.extractFolder', '/elsewhere');
+  await w.save();
+  refuse = () => null;
+  expect('a refused folder for unpacked files is named as the folder', w.words().includes(t('edit.folderRefused')), true);
+}
+
+{
+  const w = await open({
+    kind: 'package',
+    name: 'Batch',
+    tasks: [task('a', { extractDir: '/downloads' }), task('b')],
+  });
+  expect('links that unpack into different folders open an empty box', [w.box('edit.extractFolder').value, w.box('edit.extractFolder').placeholder], ['', t('edit.mixed')]);
+  await w.type('edit.extractFolder', '/media/serien');
+  await w.save();
+  expect('a folder typed there goes to every link', posts(), [
+    { path: '/api/tasks/options', body: { ids: ['a', 'b'], extractDir: '/media/serien' } },
   ]);
 }
 
@@ -239,7 +272,7 @@ async function open(target, packages = ['Batch', 'Other']) {
   calls = [];
   const w = await open({ kind: 'link', task: task('a') });
   older = false;
-  expect('an instance without the lists leaves the folder box to be typed into and offers no category', [w.chips(), w.well()], [[['Other'], []], undefined]);
+  expect('an instance without the lists leaves the folder box to be typed into and offers no category', [w.chips(), w.well()], [[['Other'], [], []], undefined]);
 }
 
 expect('no options is the plain paste', JSON.parse(JSON.stringify(api.addLinksBody(['https://a', 'https://b'], api.NO_ADD_OPTIONS))), { links: 'https://a\nhttps://b' });

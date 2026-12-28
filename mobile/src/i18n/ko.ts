@@ -319,6 +319,8 @@ export const ko: Dict = {
   'edit.destination': '대상 폴더',
   'edit.folderHint': '아래 다운로드 폴더 중 하나 또는 그 안의 폴더입니다. 다른 폴더는 웹 화면에서만 설정할 수 있습니다.',
   'edit.folderRefused': '그 폴더는 다운로드 폴더 밖에 있습니다. 그중 하나나 그 안의 폴더를 고르세요.',
+  'edit.extractFolder': '압축 풀기 폴더',
+  'edit.extractFolderHint': '비워 두면 설정에 지정된 폴더를 사용합니다.',
   'edit.password': '압축 파일 암호',
   'edit.passwordHint': '이 배치의 압축 파일이 암호화된 경우, 설정에 저장된 목록보다 먼저 시도됩니다.',
   'edit.linkPassword': '링크 비밀번호',
