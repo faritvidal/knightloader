@@ -270,8 +270,16 @@ func (a *App) keepSiteSession(id, jar string, add bool) (SiteLoginState, error) 
 
 // RemoveSiteLogin takes a site's row away: it forgets the stored session and
 // stops reading the browsers for the site, which stay signed in, until it is
-// added again.
+// added again. The sign-in browser is signed out.
 func (a *App) RemoveSiteLogin(id string) error {
+	if _, ok := sitelogin.Lookup(id); !ok {
+		return ErrNoSuchSite
+	}
+	// Before the lock, which a window closing for another site takes to store
+	// its session.
+	if err := a.forgetInSignInBrowser(id); err != nil {
+		return err
+	}
 	st := a.siteLogins()
 	st.change.Lock()
 	defer st.change.Unlock()

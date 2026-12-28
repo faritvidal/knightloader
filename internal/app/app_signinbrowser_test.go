@@ -132,3 +132,29 @@ func TestASignInFromTheSignInBrowserTakesBackARemove(t *testing.T) {
 		t.Errorf("after signing in in the window: %+v, want the row back with the sign-in browser's session", got)
 	}
 }
+
+func TestRemovingASiteSignsTheSignInBrowserOut(t *testing.T) {
+	stubSiteCheck(t, sitelogin.Status{State: sitelogin.SignedIn})
+	a := siteApp(t)
+	addSites(t, a, "patreon")
+	profiles := []string{
+		a.signInBrowserProfile(signinbrowser.Browser{Name: "Chromium"}),
+		a.signInBrowserProfile(signinbrowser.Browser{Name: "Microsoft Edge"}),
+	}
+	for _, dir := range profiles {
+		if err := os.MkdirAll(filepath.Join(dir, "Default"), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, "Default", "Cookies"), []byte("a session"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := a.RemoveSiteLogin("patreon"); err != nil {
+		t.Fatal(err)
+	}
+	for _, dir := range profiles {
+		if _, err := os.Stat(dir); !os.IsNotExist(err) {
+			t.Errorf("%s is still there: %v", filepath.Base(dir), err)
+		}
+	}
+}

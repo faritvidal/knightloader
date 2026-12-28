@@ -12,6 +12,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log"
 	"os"
 	"path/filepath"
@@ -70,6 +71,24 @@ func (a *App) SignInBrowser() *signinbrowser.Manager {
 		signInBrowserByApp[a] = m
 	}
 	return m
+}
+
+// forgetInSignInBrowser signs the sign-in browser out of the site called id.
+// Chromium keeps the cookies of a site and of the provider it signs in through
+// in one profile, so the profile goes whole, in every browser used so far. The
+// sessions stored of other sites stay.
+func (a *App) forgetInSignInBrowser(id string) error {
+	ctx, cancel := context.WithTimeout(a.ctx, siteCheckTimeout)
+	defer cancel()
+	err := a.SignInBrowser().Forget(ctx, id)
+	profiles, _ := filepath.Glob(filepath.Join(a.signInBrowserDir(), "profile-*"))
+	for _, dir := range profiles {
+		err = errors.Join(err, os.RemoveAll(dir))
+	}
+	if err != nil {
+		return fmt.Errorf("the sign-in browser keeps its session: %w", err)
+	}
+	return nil
 }
 
 // SignInBrowserAvailable reports whether a browser is there to sign in with.
