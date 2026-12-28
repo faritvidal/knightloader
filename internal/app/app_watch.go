@@ -125,7 +125,7 @@ func (a *App) stageWatchJob(j watch.Job) {
 		a.stageWatchFile(j.File, j.Package)
 		return
 	}
-	staged := idsOf(a.addLinksWithPasswords(j.URLs, j.Package, j.Passwords, OriginWatch))
+	staged := idsOf(a.addLinksWithPasswords(j.URLs, j.Package, j.Passwords, OriginWatch, ""))
 	if len(staged) == 0 {
 		return
 	}

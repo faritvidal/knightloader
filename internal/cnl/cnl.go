@@ -22,21 +22,29 @@ import (
 )
 
 // Adder receives the links of a submission. passwords holds the archive
-// passwords the site sent with them, usually none.
+// passwords the site sent with them, usually none, and page is the origin of
+// the page that chose the links, "" for a program on this machine.
 type Adder interface {
-	AddLinksCnL(urls []string, pkg string, passwords []string)
+	AddLinksCnL(urls []string, pkg string, passwords []string, page string)
 }
 
 // ContainerAdder is an Adder that can also take a Click'n'Load v1
 // ("addcrypted") submission, whose payload is a DLC and goes where an
 // uploaded .dlc would. Without it, /flash/addcrypted answers 501.
 type ContainerAdder interface {
-	AddContainerCnL(data []byte, pkg string) error
+	AddContainerCnL(data []byte, pkg, page string) error
 }
 
 // ErrBusy is what a ContainerAdder answers while it is opening another
 // container.
 var ErrBusy = errors.New("another container is being opened")
+
+const (
+	// maxLinks is the most links one submission may bring, and maxPackage the
+	// most characters of its package name, since any page can post one.
+	maxLinks   = 5000
+	maxPackage = 200
+)
 
 // Server is the CnL listener.
 type Server struct {
@@ -103,8 +111,7 @@ func (s *Server) handler() http.Handler {
 			http.Error(w, "no urls", http.StatusBadRequest)
 			return
 		}
-		s.adder.AddLinksCnL(urls, packageOf(r), passwordsOf(r))
-		_, _ = fmt.Fprint(w, "success\r\n")
+		s.take(w, r, urls)
 	}
 	mux.HandleFunc("POST /flash/add", add)
 
@@ -115,8 +122,7 @@ func (s *Server) handler() http.Handler {
 			http.Error(w, "decrypt failed", http.StatusBadRequest)
 			return
 		}
-		s.adder.AddLinksCnL(urls, packageOf(r), passwordsOf(r))
-		_, _ = fmt.Fprint(w, "success\r\n")
+		s.take(w, r, urls)
 	}
 	mux.HandleFunc("POST /flash/addcrypted2", addCrypted2)
 
@@ -139,7 +145,7 @@ func (s *Server) handler() http.Handler {
 		// Some clients turn '+' in the base64 into a space when form-encoding
 		// it.
 		fixed := strings.ReplaceAll(strings.TrimSpace(raw), " ", "+")
-		if err := ca.AddContainerCnL([]byte(fixed), packageOf(r)); err != nil {
+		if err := ca.AddContainerCnL([]byte(fixed), packageOf(r), r.Header.Get("Origin")); err != nil {
 			status := http.StatusBadGateway
 			if errors.Is(err, ErrBusy) {
 				status = http.StatusTooManyRequests
@@ -158,6 +164,16 @@ func (s *Server) handler() http.Handler {
 		}
 		cors.ServeHTTP(w, r)
 	})
+}
+
+// take hands the links of one submission on.
+func (s *Server) take(w http.ResponseWriter, r *http.Request, urls []string) {
+	if len(urls) > maxLinks {
+		http.Error(w, fmt.Sprintf("more than %d links at once", maxLinks), http.StatusRequestEntityTooLarge)
+		return
+	}
+	s.adder.AddLinksCnL(urls, packageOf(r), passwordsOf(r), r.Header.Get("Origin"))
+	_, _ = fmt.Fprint(w, "success\r\n")
 }
 
 // Start begins serving; it returns an error if the port is taken (by another
@@ -211,9 +227,19 @@ func (s *Server) Close() error {
 
 func packageOf(r *http.Request) string {
 	for _, k := range []string{"package", "source"} {
-		if v := strings.TrimSpace(r.FormValue(k)); v != "" {
-			return v
+		v := strings.TrimSpace(strings.Map(func(c rune) rune {
+			if unicode.IsControl(c) {
+				return ' '
+			}
+			return c
+		}, r.FormValue(k)))
+		if v == "" {
+			continue
 		}
+		if long := []rune(v); len(long) > maxPackage {
+			return string(long[:maxPackage])
+		}
+		return v
 	}
 	return "Click'n'Load"
 }

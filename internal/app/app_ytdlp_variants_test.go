@@ -764,7 +764,7 @@ func TestEveryRowOfAYtdlpLinkTakesWhatThePackagizerDecided(t *testing.T) {
 func TestASubmittedPasswordReachesEveryRowOfAYtdlpLink(t *testing.T) {
 	a, _ := wiredYtdlpApp(t, func(*settings.Settings, string) {})
 	const url = "https://youtube.com/watch?v=cnlpass0001"
-	a.AddLinksCnL([]string{url}, "CnL", []string{"secret"})
+	a.AddLinksCnL([]string{url}, "CnL", []string{"secret"}, "")
 
 	for _, x := range fiveRows(t, a, url) {
 		if x.Password != "secret" {

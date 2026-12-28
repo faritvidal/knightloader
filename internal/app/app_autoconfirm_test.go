@@ -467,7 +467,7 @@ func TestEveryEntranceWaitsForTheCountdown(t *testing.T) {
 			}
 		},
 		"click'n'load": func(t *testing.T, a *App) {
-			a.AddLinksCnL([]string{"https://host.example/cnl.bin"}, "CnL", []string{"secret"})
+			a.AddLinksCnL([]string{"https://host.example/cnl.bin"}, "CnL", []string{"secret"}, "")
 		},
 		"feed": func(t *testing.T, a *App) {
 			a.stageFeedJob(feed.Job{URL: "https://host.example/episode.bin", Package: "Feed", Dir: t.TempDir()})

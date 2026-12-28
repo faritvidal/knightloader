@@ -75,7 +75,7 @@ func (a *App) openProtected(u, pkg, password string) {
 			if f.Password != "" {
 				passwords = []string{f.Password}
 			}
-			created := a.AddLinksWithPasswords(f.Links, pkg, passwords, OriginCrawl)
+			created := a.AddLinksWithPasswords(f.Links, pkg, passwords, OriginCrawl, "")
 			log.Printf("%s: opened, %d links, %d staged", core.RedactURL(u), len(f.Links), len(created))
 			return
 		}

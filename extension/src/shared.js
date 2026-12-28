@@ -607,7 +607,9 @@ function sendLabelKey(pending) {
 function joinCnlBatches(held, next) {
   const lines = [held.text, next.text].flatMap((t) => String(t ?? '').split('\n')).filter(Boolean);
   const passwords = [...new Set([...(held.passwords ?? []), ...(next.passwords ?? [])])];
-  return { ...held, text: [...new Set(lines)].join('\n'), title: held.title || next.title, ...(passwords.length && { passwords }) };
+  // The instance trusts one page as far as that page reaches; two pages share no reach.
+  const page = held.page === next.page ? held.page : 'null';
+  return { ...held, text: [...new Set(lines)].join('\n'), title: held.title || next.title, ...(page && { page }), ...(passwords.length && { passwords }) };
 }
 
 /**

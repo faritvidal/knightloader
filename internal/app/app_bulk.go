@@ -413,7 +413,7 @@ func (a *App) AddDLCLinks(c container.Contents, pkg string, origin core.Origin) 
 // "crypted" field is a DLC, which a build with the DLC key opens here. Any
 // page may post one, and opening it costs a request to a service, so one is
 // opened at a time and cnl.ErrBusy turns the others away.
-func (a *App) AddContainerCnL(data []byte, pkg string) error {
+func (a *App) AddContainerCnL(data []byte, pkg, page string) error {
 	if len(data) == 0 {
 		return errors.New("no crypted content")
 	}
@@ -436,11 +436,16 @@ func (a *App) AddContainerCnL(data []byte, pkg string) error {
 			}
 			return
 		}
-		links = slices.DeleteFunc(links, isMagnet)
-		created := a.AddLinksFrom(links, pkg, OriginCnL)
+		created := a.AddPageContainer(links, pkg, page)
 		log.Printf("addcrypted (v1): %d links, %d staged", len(links), len(created))
 	})
 	return nil
+}
+
+// AddPageContainer stages what a container posted by a web page opened into,
+// under the limits of the page's plain links.
+func (a *App) AddPageContainer(links []string, pkg, page string) []*core.Task {
+	return a.AddLinksWithPasswords(slices.DeleteFunc(links, isMagnet), pkg, nil, OriginCnL, page)
 }
 
 // isMagnet reports whether link is a magnet, which a container posted through

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"time"
 )
@@ -61,7 +62,10 @@ func Holder(ctx context.Context, port int) (Identity, error) {
 
 // serveIdentity answers identityPath with who this is.
 func (s *Server) serveIdentity(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet || s.identity == nil {
+	// A website can point a name of its own at this machine, and its page would
+	// then read the answer as one from its own server.
+	host, _, _ := net.SplitHostPort(r.Host)
+	if r.Method != http.MethodGet || s.identity == nil || host != "127.0.0.1" {
 		http.NotFound(w, r)
 		return
 	}

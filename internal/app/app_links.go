@@ -260,8 +260,8 @@ func (a *App) addLinksFrom(urls []string, pkg string, origin core.Origin, batch 
 		if a.refusesPasswordLink(u) {
 			continue
 		}
-		// A feed chose this link, and the probe and the download that follow
-		// are not confined the way the crawl is.
+		// A feed or a web page chose this link, and the probe and the download
+		// that follow are not confined the way the crawl is.
 		if batch.Within != nil && hostScope(u, scopes) > *batch.Within {
 			log.Printf("%s is further inside the network than where it came from and is left out", u)
 			continue
@@ -1690,24 +1690,34 @@ func (a *App) ClearSkipped() {
 
 // AddLinksCnL implements the Click'n'Load listener's Adder. A submission may
 // carry archive passwords for the links it sends.
-func (a *App) AddLinksCnL(urls []string, pkg string, passwords []string) {
-	a.AddLinksWithPasswords(urls, pkg, passwords, OriginCnL)
+func (a *App) AddLinksCnL(urls []string, pkg string, passwords []string, page string) {
+	a.AddLinksWithPasswords(urls, pkg, passwords, OriginCnL, page)
+}
+
+// PageScope is how far inside the network links chosen by a web page may lead:
+// no further than the page itself, and without a limit when page names none.
+func PageScope(page string) *httpx.Scope {
+	if page == "" {
+		return nil
+	}
+	return feedScope(page)
 }
 
 // AddLinksWithPasswords stages links that arrived with archive passwords. The
 // first password goes on the tasks; the rest join the global list for later
 // archives from the same source. The origin is a parameter because a bridge
-// may relay a Click'n'Load submission over the REST API.
-func (a *App) AddLinksWithPasswords(urls []string, pkg string, passwords []string, origin core.Origin) []*core.Task {
-	created := a.addLinksWithPasswords(urls, pkg, passwords, origin)
+// may relay a Click'n'Load submission over the REST API. page is the web page
+// that chose the links, if one did.
+func (a *App) AddLinksWithPasswords(urls []string, pkg string, passwords []string, origin core.Origin, page string) []*core.Task {
+	created := a.addLinksWithPasswords(urls, pkg, passwords, origin, page)
 	a.autoConfirm(idsOf(created))
 	return a.detached(created)
 }
 
 // addLinksWithPasswords is AddLinksWithPasswords without the auto-confirm and
 // the final copy, for a caller with more to write first (see addLinksFrom).
-func (a *App) addLinksWithPasswords(urls []string, pkg string, passwords []string, origin core.Origin) []*core.Task {
-	created := a.addLinksFrom(urls, pkg, origin, LinkBatchOptions{})
+func (a *App) addLinksWithPasswords(urls []string, pkg string, passwords []string, origin core.Origin, page string) []*core.Task {
+	created := a.addLinksFrom(urls, pkg, origin, LinkBatchOptions{Within: PageScope(page)})
 	var first string
 	for _, pw := range passwords {
 		if pw = strings.TrimSpace(pw); pw != "" {
