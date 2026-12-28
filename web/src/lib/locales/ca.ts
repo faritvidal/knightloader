@@ -1124,6 +1124,7 @@ export const ca: Dict = {
   'settings.reconnect.interpreterHint': 'El programa a qui es lliura l’script, amb el camí complet: /bin/sh, /bin/bash, /usr/bin/python3.',
   'settings.reconnect.interpreterArgs': 'Arguments de l’intèrpret',
   'settings.reconnect.interpreterArgsHint': 'Un per línia, col·locats abans del fitxer de l’script. Normalment buit.',
+  'settings.reconnect.passwordArgHint': 'Els altres comptes d’aquest ordinador poden veure el que %%password%% posa aquí, així que fes que el programa llegeixi la variable d’entorn KL_RECONNECT_PASSWORD.',
   'settings.reconnect.script': 'Script',
   'settings.reconnect.scriptHint': 'S’escriu en un fitxer temporal privat i a l’intèrpret se li lliura el seu camí, de manera que res d’aquí no acaba mai entre cometes en una línia d’ordres. Les variables se substitueixen abans que el fitxer s’escrigui, cosa que vol dir que una contrasenya escrita en aquesta casella arriba a aquell fitxer: amb %%password%% es queda al camp de la contrasenya.',
 

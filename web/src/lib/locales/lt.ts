@@ -1125,6 +1125,7 @@ export const lt: Dict = {
   'settings.reconnect.interpreterHint': 'Programa, kuriai perduodamas scenarijus, su visu keliu: /bin/sh, /bin/bash, /usr/bin/python3.',
   'settings.reconnect.interpreterArgs': 'Interpretatoriaus argumentai',
   'settings.reconnect.interpreterArgsHint': 'Po vieną eilutėje, dedami prieš scenarijaus failą. Paprastai tuščia.',
+  'settings.reconnect.passwordArgHint': 'Kitos šio kompiuterio paskyros mato, kas čia įrašoma vietoj %%password%%, todėl geriau tegul programa skaito aplinkos kintamąjį KL_RECONNECT_PASSWORD.',
   'settings.reconnect.script': 'Scenarijus',
   'settings.reconnect.scriptHint': 'Jis įrašomas į privatų laikiną failą, o interpretatoriui perduodamas to failo kelias, tad niekas iš čia niekada neatsiduria kabutėse komandų eilutėje. Kintamieji įrašomi dar prieš sukuriant failą, vadinasi, į šį langelį įvestas slaptažodis pasiekia tą failą: su %%password%% jis lieka slaptažodžio lauke.',
 

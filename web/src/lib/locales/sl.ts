@@ -1124,6 +1124,7 @@ export const sl: Dict = {
   'settings.reconnect.interpreterHint': 'Program, ki mu je skripta izročena, s polno potjo: /bin/sh, /bin/bash, /usr/bin/python3.',
   'settings.reconnect.interpreterArgs': 'Argumenti tolmača',
   'settings.reconnect.interpreterArgsHint': 'Po eden na vrstico, postavijo se pred datoteko skripte. Običajno prazno.',
+  'settings.reconnect.passwordArgHint': 'Drugi računi v tem računalniku vidijo, kaj se tu vstavi namesto %%password%%, zato naj program raje prebere okoljsko spremenljivko KL_RECONNECT_PASSWORD.',
   'settings.reconnect.script': 'Skripta',
   'settings.reconnect.scriptHint': 'Zapiše se v zasebno začasno datoteko, tolmač pa dobi njeno pot, tako da nič od tod nikoli ne pristane v narekovajih na ukazni vrstici. Spremenljivke se vstavijo, preden je datoteka zapisana, kar pomeni, da geslo, natipkano v to polje, pride tudi v tisto datoteko: z %%password%% ostane v polju za geslo.',
 

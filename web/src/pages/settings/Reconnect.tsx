@@ -326,7 +326,10 @@ function CommandFields({ rc, write }: FieldProps) {
         />
         {refused.line}
       </SettingRow>
-      <Field label={t('settings.reconnect.args')} hint={t('settings.reconnect.argsHint')}>
+      <Field
+        label={t('settings.reconnect.args')}
+        hint={[t('settings.reconnect.argsHint'), t('settings.reconnect.passwordArgHint')]}
+      >
         <LinesArea rows={3} lines={rc.args} placeholder="--router%%router%%" onLines={(v) => write({ args: v })} />
       </Field>
     </>
@@ -378,7 +381,7 @@ function ScriptFields({ rc, write }: FieldProps) {
         </SettingRow>
         <Field
           label={t('settings.reconnect.interpreterArgs')}
-          hint={t('settings.reconnect.interpreterArgsHint')}
+          hint={[t('settings.reconnect.interpreterArgsHint'), t('settings.reconnect.passwordArgHint')]}
         >
           <LinesArea
             rows={2}

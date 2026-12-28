@@ -1124,6 +1124,7 @@ export const et: Dict = {
   'settings.reconnect.interpreterHint': 'Programm, kelle kätte skript antakse, koos täieliku teega: /bin/sh, /bin/bash, /usr/bin/python3.',
   'settings.reconnect.interpreterArgs': 'Tõlgi argumendid',
   'settings.reconnect.interpreterArgsHint': 'Üks rea kohta, pannakse skriptifaili ette. Tavaliselt tühi.',
+  'settings.reconnect.passwordArgHint': 'Teised selle arvuti kontod näevad, mis siia %%password%% asemele pannakse, seega lase programmil lugeda hoopis keskkonnamuutujat KL_RECONNECT_PASSWORD.',
   'settings.reconnect.script': 'Skript',
   'settings.reconnect.scriptHint': 'See kirjutatakse privaatsesse ajutisse faili ja tõlgile antakse selle tee, nii et miski siit ei satu kunagi jutumärkides käsureale. Muutujad asendatakse enne faili kirjutamist, mis tähendab, et siia lahtrisse tipitud parool jõuab sinna faili: %%password%% hoiab selle paroolivälja sees.',
 

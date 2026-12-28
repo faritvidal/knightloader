@@ -1117,6 +1117,7 @@ export const ru: Dict = {
   'settings.reconnect.interpreterHint': 'Программа, которой передаётся скрипт, с полным путём: /bin/sh, /bin/bash, /usr/bin/python3.',
   'settings.reconnect.interpreterArgs': 'Аргументы интерпретатора',
   'settings.reconnect.interpreterArgsHint': 'По одному в строке, ставятся перед файлом скрипта. Обычно пусто.',
+  'settings.reconnect.passwordArgHint': 'Другие учётные записи на этом компьютере видят, что подставляется здесь вместо %%password%%, поэтому пусть программа лучше читает переменную окружения KL_RECONNECT_PASSWORD.',
   'settings.reconnect.script': 'Скрипт',
   'settings.reconnect.scriptHint': 'Записывается в закрытый временный файл, а интерпретатор получает путь к нему, так что ничего отсюда никогда не попадает в кавычках в командную строку. Переменные подставляются до записи файла, а значит пароль, набранный в этом поле, окажется в том файле: %%password%% оставляет его в поле пароля.',
 

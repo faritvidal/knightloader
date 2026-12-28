@@ -1124,6 +1124,7 @@ export const ko: Dict = {
   'settings.reconnect.interpreterHint': '스크립트를 넘겨받을 프로그램을 전체 경로로 적습니다: /bin/sh, /bin/bash, /usr/bin/python3.',
   'settings.reconnect.interpreterArgs': '인터프리터 인자',
   'settings.reconnect.interpreterArgsHint': '한 줄에 하나씩, 스크립트 파일 앞에 놓입니다. 대개는 비어 있습니다.',
+  'settings.reconnect.passwordArgHint': '여기서 %%password%% 자리에 채워지는 값은 이 컴퓨터의 다른 계정에서도 볼 수 있으니, 프로그램이 환경 변수 KL_RECONNECT_PASSWORD를 읽게 하세요.',
   'settings.reconnect.script': '스크립트',
   'settings.reconnect.scriptHint': '내용은 외부에서 볼 수 없는 임시 파일에 쓰이고 인터프리터에는 그 경로만 넘어가므로, 여기 적힌 것이 명령줄에 따옴표로 실려 나가는 일은 없습니다. 변수는 파일을 쓰기 전에 채워지니, 이 칸에 입력한 비밀번호는 그 파일에도 들어갑니다. %%password%%를 쓰면 비밀번호는 비밀번호 칸에 남습니다.',
 

@@ -1124,6 +1124,7 @@ export const sk: Dict = {
   'settings.reconnect.interpreterHint': 'Program, ktorému sa skript odovzdá, s úplnou cestou: /bin/sh, /bin/bash, /usr/bin/python3.',
   'settings.reconnect.interpreterArgs': 'Argumenty interpreta',
   'settings.reconnect.interpreterArgsHint': 'Jeden na riadok, umiestnia sa pred súbor skriptu. Zvyčajne prázdne.',
+  'settings.reconnect.passwordArgHint': 'Ostatné účty na tomto počítači vidia, čo sa sem dosadí za %%password%%, preto nechaj program radšej čítať premennú prostredia KL_RECONNECT_PASSWORD.',
   'settings.reconnect.script': 'Skript',
   'settings.reconnect.scriptHint': 'Zapíše sa do súkromného dočasného súboru a interpret dostane jeho cestu, takže odtiaľto sa nikdy nič neocitne v úvodzovkách na príkazovom riadku. Premenné sa dosadia ešte pred zápisom súboru, čo znamená, že heslo napísané do tohto poľa sa dostane do toho súboru: s %%password%% ostane v poli pre heslo.',
 

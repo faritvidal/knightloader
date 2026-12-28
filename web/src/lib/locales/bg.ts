@@ -1125,6 +1125,7 @@ export const bg: Dict = {
   'settings.reconnect.interpreterHint': 'Програмата, на която се подава скриптът, с пълен път: /bin/sh, /bin/bash, /usr/bin/python3.',
   'settings.reconnect.interpreterArgs': 'Аргументи на интерпретатора',
   'settings.reconnect.interpreterArgsHint': 'По един на ред, слагат се преди файла на скрипта. Обикновено празно.',
+  'settings.reconnect.passwordArgHint': 'Другите акаунти на този компютър виждат какво се замества тук на мястото на %%password%%, затова нека програмата чете променливата на средата KL_RECONNECT_PASSWORD.',
   'settings.reconnect.script': 'Скрипт',
   'settings.reconnect.scriptHint': 'Записва се в личен временен файл, а на интерпретатора се подава пътят му, така че нищо оттук никога не попада в кавички на команден ред. Променливите се заместват, преди файлът да бъде записан, което значи, че парола, написана в това поле, стига до онзи файл: с %%password%% тя си остава в полето за парола.',
 

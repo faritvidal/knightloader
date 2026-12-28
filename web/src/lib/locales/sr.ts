@@ -1124,6 +1124,7 @@ export const sr: Dict = {
   'settings.reconnect.interpreterHint': 'Програм коме се скрипта предаје, са пуном путањом: /bin/sh, /bin/bash, /usr/bin/python3.',
   'settings.reconnect.interpreterArgs': 'Аргументи тумача',
   'settings.reconnect.interpreterArgsHint': 'По један у реду, стављају се пре датотеке скрипте. Обично празно.',
+  'settings.reconnect.passwordArgHint': 'Други налози на овом рачунару виде шта се овде умеће уместо %%password%%, зато нека програм радије чита променљиву окружења KL_RECONNECT_PASSWORD.',
   'settings.reconnect.script': 'Скрипта',
   'settings.reconnect.scriptHint': 'Уписује се у приватну привремену датотеку, а тумач добија њену путању, па ништа одавде никада не заврши под наводницима у командној линији. Променљиве се умећу пре него што се датотека упише, што значи да лозинка укуцана у ово поље стигне и у ту датотеку: уз %%password%% остаје у пољу за лозинку.',
 

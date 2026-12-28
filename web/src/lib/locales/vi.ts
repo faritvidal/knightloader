@@ -1124,6 +1124,7 @@ export const vi: Dict = {
   'settings.reconnect.interpreterHint': 'Chương trình được giao kịch bản, kèm đường dẫn đầy đủ: /bin/sh, /bin/bash, /usr/bin/python3.',
   'settings.reconnect.interpreterArgs': 'Tham số của trình thông dịch',
   'settings.reconnect.interpreterArgsHint': 'Mỗi dòng một tham số, đặt trước tệp kịch bản. Thường để trống.',
+  'settings.reconnect.passwordArgHint': 'Các tài khoản khác trên máy tính này có thể thấy giá trị thay cho %%password%% ở đây, nên hãy để chương trình đọc biến môi trường KL_RECONNECT_PASSWORD.',
   'settings.reconnect.script': 'Kịch bản',
   'settings.reconnect.scriptHint': 'Nội dung được ghi ra một tệp tạm riêng tư, và trình thông dịch chỉ nhận đường dẫn của tệp đó, nên không có gì ở đây phải nằm trong dấu nháy trên một dòng lệnh. Các biến được điền trước khi tệp được ghi, nghĩa là mật khẩu bạn gõ vào ô này cũng lọt vào tệp ấy: dùng %%password%% thì nó ở lại trong ô mật khẩu.',
 

@@ -1124,6 +1124,7 @@ export const ja: Dict = {
   'settings.reconnect.interpreterHint': 'スクリプトを渡すプログラムを、フルパスで指定します: /bin/sh、/bin/bash、/usr/bin/python3。',
   'settings.reconnect.interpreterArgs': 'インタープリターの引数',
   'settings.reconnect.interpreterArgsHint': '1 行に 1 つずつ、スクリプトファイルより前に置かれます。たいていは空のままです。',
+  'settings.reconnect.passwordArgHint': 'ここで %%password%% に入る値はこのコンピューターのほかのアカウントからも見えるので、プログラムには環境変数 KL_RECONNECT_PASSWORD を読ませてください。',
   'settings.reconnect.script': 'スクリプト',
   'settings.reconnect.scriptHint': '内容は非公開の一時ファイルに書き出し、インタープリターにはそのパスだけを渡します。ですからここの中身がコマンドラインに引用符付きで並ぶことはありません。変数はファイルを書く前に置き換えられるので、この欄に打ち込んだパスワードはそのファイルにも入ります。%%password%% を使えばパスワードは専用の欄に留まります。',
 

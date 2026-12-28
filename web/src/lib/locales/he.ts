@@ -1126,6 +1126,7 @@ export const he: Dict = {
   'settings.reconnect.interpreterHint': 'התוכנית שאליה נמסר הסקריפט, עם הנתיב המלא: /bin/sh, /bin/bash, /usr/bin/python3.',
   'settings.reconnect.interpreterArgs': 'ארגומנטים למפרש',
   'settings.reconnect.interpreterArgsHint': 'אחד בכל שורה, ממוקמים לפני קובץ הסקריפט. בדרך כלל ריק.',
+  'settings.reconnect.passwordArgHint': 'חשבונות אחרים במחשב הזה יכולים לראות מה מוצב כאן במקום %%password%%, ולכן עדיף שהתוכנית תקרא את משתנה הסביבה KL_RECONNECT_PASSWORD.',
   'settings.reconnect.script': 'סקריפט',
   'settings.reconnect.scriptHint': 'הוא נכתב לקובץ זמני פרטי, ולמפרש נמסר הנתיב שלו, כך ששום דבר מכאן לא מגיע אף פעם למירכאות בשורת פקודה. המשתנים מוצבים לפני שהקובץ נכתב, כלומר סיסמה שמקלידים בתיבה הזו מגיעה לאותו קובץ: %%password%% משאיר אותה בשדה הסיסמה.',
 

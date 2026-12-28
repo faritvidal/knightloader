@@ -1116,6 +1116,7 @@ export const fr: Dict = {
   'settings.reconnect.interpreterHint': 'Le programme auquel le script est confié, avec son chemin complet : /bin/sh, /bin/bash, /usr/bin/python3.',
   'settings.reconnect.interpreterArgs': 'Arguments de l’interpréteur',
   'settings.reconnect.interpreterArgsHint': 'Un par ligne, placés avant le fichier de script. Généralement vide.',
+  'settings.reconnect.passwordArgHint': 'Les autres comptes de cet ordinateur peuvent voir ce qui remplace %%password%% ici ; faites plutôt lire au programme la variable d’environnement KL_RECONNECT_PASSWORD.',
   'settings.reconnect.script': 'Script',
   'settings.reconnect.scriptHint': 'Il est écrit dans un fichier temporaire privé, et c’est son chemin qui est confié à l’interpréteur : rien ici ne se retrouve donc jamais entre guillemets sur une ligne de commande. Les variables sont remplacées avant l’écriture du fichier, ce qui veut dire qu’un mot de passe tapé dans cette zone atterrit dans ce fichier ; %%password%% le garde dans le champ prévu.',
 

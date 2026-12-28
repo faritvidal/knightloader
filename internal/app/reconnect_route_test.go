@@ -38,7 +38,7 @@ func reconnectCountingApp(t *testing.T) (*App, *atomic.Int32) {
 	rc, err := reconnect.New(reconnect.Options{
 		Config: func() reconnect.Config { return cfg },
 		HTTP:   fixedAddress{},
-		Run: func(context.Context, string, ...string) error {
+		Run: func(context.Context, []string, string, ...string) error {
 			runs.Add(1)
 			return nil
 		},
@@ -140,7 +140,7 @@ func TestAReconnectLetsTheNextFreeFileAskForItsCaptchaInsideTheSitesWait(t *test
 	rc, err := reconnect.New(reconnect.Options{
 		Config: func() reconnect.Config { return cfg },
 		HTTP:   &newAddress{},
-		Run:    func(context.Context, string, ...string) error { return nil },
+		Run:    func(context.Context, []string, string, ...string) error { return nil },
 	})
 	if err != nil {
 		t.Fatal(err)

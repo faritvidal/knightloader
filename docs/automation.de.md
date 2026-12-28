@@ -147,6 +147,8 @@ Manche Hoster lassen Nutzer ohne Premium-Konto warten und erkennen sie an ihrer 
 3. Trag unter **URL für die IP-Prüfung** eine Seite ein, die deine öffentliche Adresse anzeigt, oder wähl eine unter **Bekannte Dienste**.
 4. Klick auf **Jetzt neu verbinden**. Hast du danach eine andere Adresse, hat es geklappt.
 
+Ein Programm oder Skript findet alles Nötige in Umgebungsvariablen: In `KL_RECONNECT_ROUTER`, `KL_RECONNECT_USERNAME` und `KL_RECONNECT_PASSWORD` steht, was du für den Router eingetragen hast, in `KL_RECONNECT_IP` deine öffentliche Adresse vor dem Neuverbinden. Lies das Passwort von dort. Du kannst auch `%%password%%` in die Argumente schreiben, aber die Argumente eines laufenden Programms können andere Konten auf dem Computer sehen.
+
 Von da an verbindet sich KnightLoader von selbst neu, wenn ein Hoster eine Wartezeit verlangt. Ist die Warteschlange pausiert oder gestoppt, passiert das nicht, ebenso wenig bei Downloads über einen Proxy oder das VPN.
 
 !!! warning "Achtung"

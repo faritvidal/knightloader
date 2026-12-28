@@ -1125,6 +1125,7 @@ export const hi: Dict = {
   'settings.reconnect.interpreterHint': 'वह प्रोग्राम जिसे स्क्रिप्ट सौंपी जाती है, पूरे पथ के साथ: /bin/sh, /bin/bash, /usr/bin/python3।',
   'settings.reconnect.interpreterArgs': 'इंटरप्रेटर के आर्ग्युमेंट',
   'settings.reconnect.interpreterArgsHint': 'हर पंक्ति में एक, स्क्रिप्ट फ़ाइल से पहले रखे जाते हैं। आम तौर पर खाली।',
+  'settings.reconnect.passwordArgHint': 'इस कंप्यूटर के दूसरे खाते देख सकते हैं कि यहाँ %%password%% की जगह क्या भरा जाता है, इसलिए प्रोग्राम को एनवायरनमेंट वेरिएबल KL_RECONNECT_PASSWORD पढ़ने दें।',
   'settings.reconnect.script': 'स्क्रिप्ट',
   'settings.reconnect.scriptHint': 'यह एक निजी अस्थायी फ़ाइल में लिखी जाती है और इंटरप्रेटर को सिर्फ़ उसका पथ दिया जाता है, इसलिए यहाँ का कुछ भी कभी कोट में किसी कमांड लाइन पर नहीं पहुँचता। वेरिएबल फ़ाइल लिखे जाने से पहले भर दिए जाते हैं, यानी इस बॉक्स में टाइप किया पासवर्ड उस फ़ाइल तक पहुँच जाता है: %%password%% उसे पासवर्ड फ़ील्ड में ही रखता है।',
 
