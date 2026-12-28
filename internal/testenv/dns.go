@@ -10,9 +10,12 @@ import (
 	"golang.org/x/net/dns/dnsmessage"
 )
 
-// NoDNS makes the test binary answer its own name lookups: localhost is the
-// loopback address and every other name does not exist. Call it from TestMain,
-// before any test resolves a name.
+// ReboundName is a public name whose owner points it at this machine.
+const ReboundName = "rebound.example"
+
+// NoDNS makes the test binary answer its own name lookups: localhost and
+// ReboundName are the loopback address and every other name does not exist.
+// Call it from TestMain, before any test resolves a name.
 //
 // Tests stage links on reserved names such as host.example, and the app looks
 // them up as it would a real host. The answer is always "no such host", but a
@@ -67,7 +70,8 @@ func answerDNS(query []byte) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	local := strings.EqualFold(q.Name.String(), "localhost.")
+	name := strings.ToLower(q.Name.String())
+	local := name == "localhost." || name == ReboundName+"."
 	rcode := dnsmessage.RCodeNameError
 	if local {
 		rcode = dnsmessage.RCodeSuccess

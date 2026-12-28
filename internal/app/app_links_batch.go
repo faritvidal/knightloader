@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"net/url"
 	"slices"
 	"strings"
 	"unicode"
@@ -11,6 +12,7 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/collide"
 	"github.com/junkerderprovinz/knightloader/internal/confirm"
 	"github.com/junkerderprovinz/knightloader/internal/core"
+	"github.com/junkerderprovinz/knightloader/internal/hostname"
 	"github.com/junkerderprovinz/knightloader/internal/httpx"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/hostheaders"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/ytdlp"
@@ -114,9 +116,23 @@ type LinkBatchOptions struct {
 // go out without the owner's sessions and lead no further inside the network
 // than the page, or than the internet where page names no site.
 func (o LinkBatchOptions) ChosenBy(page string) LinkBatchOptions {
-	limit := feedScope(page)
+	limit := pageScope(page)
 	o.Within, o.ByAdmin, o.submitted = &limit, false, true
 	return o
+}
+
+// pageScope is how far inside the network the page at page may lead. The owner
+// of a public name can point it at an address in the home network while the
+// page is open, so only one that no outsider can publish counts as being there.
+func pageScope(page string) httpx.Scope {
+	u, err := url.Parse(page)
+	if err != nil {
+		return httpx.ScopePublic
+	}
+	if host, ok := hostname.Of(u.Host); !ok || !hostname.AtHome(host) {
+		return httpx.ScopePublic
+	}
+	return feedScope(page)
 }
 
 // LinkBatch is what a batch of links came to: the rows it created, the rows

@@ -12,9 +12,11 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/cnl"
 	"github.com/junkerderprovinz/knightloader/internal/core"
 	"github.com/junkerderprovinz/knightloader/internal/engine"
+	"github.com/junkerderprovinz/knightloader/internal/httpx"
 	"github.com/junkerderprovinz/knightloader/internal/resolver"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/remotefs"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/ytdlp"
+	"github.com/junkerderprovinz/knightloader/internal/testenv"
 )
 
 // publicFile and lanFile are the two links a stranger's list mixes.
@@ -46,6 +48,26 @@ func TestAClickNLoadLinkIntoTheHomeNetworkIsNotAdded(t *testing.T) {
 	a := newCrawlApp(t, false)
 	a.AddLinksCnL([]string{publicFile, lanFile}, "Site", nil, "")
 	onlyThePublicFile(t, a)
+}
+
+func TestAPageLeadsIntoTheHomeNetworkOnlyFromAnAddressNoOutsiderCanPublish(t *testing.T) {
+	if httpx.LimitOfHost(t.Context(), testenv.ReboundName) == httpx.ScopePublic {
+		t.Fatalf("setup: %s does not lead to this machine", testenv.ReboundName)
+	}
+	for page, want := range map[string]httpx.Scope{
+		"":                                      httpx.ScopePublic,
+		"null":                                  httpx.ScopePublic,
+		"https://203.0.113.9":                   httpx.ScopePublic,
+		"http://" + testenv.ReboundName + ":80": httpx.ScopePublic,
+		"http://192.168.1.20:8080":              httpx.ScopeLocal,
+	} {
+		if got := pageScope(page); got != want {
+			t.Errorf("a page at %q leads as far inside as %v, want %v", page, got, want)
+		}
+	}
+	if pageScope("http://localhost:8080") == httpx.ScopePublic {
+		t.Error("a page on this machine cannot lead into the home network")
+	}
 }
 
 func TestAContainersLinkIntoTheHomeNetworkIsNotAdded(t *testing.T) {
