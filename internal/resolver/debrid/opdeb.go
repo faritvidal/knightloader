@@ -28,7 +28,7 @@ func NewOpdeb(key string) *Opdeb {
 	return &Opdeb{
 		key:  key,
 		base: "https://opdeb.com/apiv1",
-		hc:   httpx.New(httpx.Options{Class: httpx.ClassDebrid, Timeout: 30 * time.Second}),
+		hc:   httpx.New(httpx.Options{Class: httpx.ClassDebrid, Internet: true, Timeout: 30 * time.Second}),
 	}
 }
 

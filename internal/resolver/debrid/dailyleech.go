@@ -35,7 +35,7 @@ func NewDailyLeech(apiUser, apiKey string) *DailyLeech {
 		user: strings.TrimSpace(apiUser),
 		key:  strings.TrimSpace(apiKey),
 		base: "https://dailyleech.com/v2/api",
-		hc:   httpx.New(httpx.Options{Class: httpx.ClassDebrid, Timeout: 30 * time.Second}),
+		hc:   httpx.New(httpx.Options{Class: httpx.ClassDebrid, Internet: true, Timeout: 30 * time.Second}),
 	}
 }
 

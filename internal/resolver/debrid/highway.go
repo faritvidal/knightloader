@@ -44,7 +44,7 @@ func NewHighWay(user, pass string) *HighWay {
 		user:      user,
 		pass:      pass,
 		base:      "https://high-way.me",
-		hc:        httpx.New(httpx.Options{Class: httpx.ClassDebrid, Timeout: 30 * time.Second, Jar: jar}),
+		hc:        httpx.New(httpx.Options{Class: httpx.ClassDebrid, Internet: true, Timeout: 30 * time.Second, Jar: jar}),
 		mu:        newLoginLock(),
 		chunkCaps: map[string]int{},
 	}

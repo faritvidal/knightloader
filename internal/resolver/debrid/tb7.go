@@ -53,7 +53,7 @@ func NewGb7(user, pass string) *Tb7 { return newTb7(gb7Pl, user, pass) }
 func newTb7(site tb7Site, user, pass string) *Tb7 {
 	// The session cookie is the login, so every client keeps its own jar.
 	jar, _ := cookiejar.New(nil)
-	hc := httpx.New(httpx.Options{Class: httpx.ClassDebrid, Timeout: 90 * time.Second})
+	hc := httpx.New(httpx.Options{Class: httpx.ClassDebrid, Internet: true, Timeout: 90 * time.Second})
 	hc.Jar = jar
 	return &Tb7{site: site, user: user, pass: pass, base: site.base, hc: hc, mu: newLoginLock()}
 }

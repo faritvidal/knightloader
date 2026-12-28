@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/junkerderprovinz/knightloader/internal/httpx"
 	"github.com/junkerderprovinz/knightloader/internal/testenv"
 	"github.com/junkerderprovinz/knightloader/internal/torrents"
 	"github.com/junkerderprovinz/knightloader/internal/torrents/torrentstest"
@@ -26,6 +27,7 @@ func TestMain(m *testing.M) {
 	testenv.NoDNS()
 	testenv.NoYtdlp()
 	HandoverAnywhere.Store(true)
+	httpx.LocalServices.Store(true)
 	os.Exit(m.Run())
 }
 

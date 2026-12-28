@@ -43,7 +43,7 @@ func NewComprarPremium(user, pass string) *ComprarPremium {
 		pass: pass,
 		site: "https://comprarpremium.com",
 		api:  "https://baixarpremium.net/api/index.php",
-		hc:   httpx.New(httpx.Options{Class: httpx.ClassDebrid, Timeout: 60 * time.Second, Jar: jar}),
+		hc:   httpx.New(httpx.Options{Class: httpx.ClassDebrid, Internet: true, Timeout: 60 * time.Second, Jar: jar}),
 		mu:   newLoginLock(),
 	}
 }

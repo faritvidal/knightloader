@@ -38,7 +38,7 @@ type SimplyPremium struct {
 
 func NewSimplyPremium(key string) *SimplyPremium {
 	jar, _ := cookiejar.New(nil)
-	hc := httpx.New(httpx.Options{Class: httpx.ClassDebrid, Timeout: 60 * time.Second})
+	hc := httpx.New(httpx.Options{Class: httpx.ClassDebrid, Internet: true, Timeout: 60 * time.Second})
 	hc.Jar = jar
 	return &SimplyPremium{
 		key:       key,

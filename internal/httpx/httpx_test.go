@@ -119,6 +119,8 @@ func TestRedirectPolicyStripsOnCrossOrigin(t *testing.T) {
 	next, _ := http.NewRequest(http.MethodGet, "https://elsewhere.example/landed", nil)
 	next.Header.Set("Authorization", secret)
 	next.Header.Set("Cookie", "session=1")
+	next.Header.Set("Smash-Authorization", "secret")
+	next.Header.Set("Referer", "https://example.com/start?apikey=secret")
 	next.Header.Set("Accept", "text/html")
 	if err := policy(next, []*http.Request{first}); err != nil {
 		t.Fatal(err)
@@ -128,6 +130,12 @@ func TestRedirectPolicyStripsOnCrossOrigin(t *testing.T) {
 	}
 	if got := next.Header.Get("Cookie"); got != "" {
 		t.Errorf("Cookie survived a cross-origin hop: %q", got)
+	}
+	if got := next.Header.Get("Smash-Authorization"); got != "" {
+		t.Errorf("a service's own password header survived a cross-origin hop: %q", got)
+	}
+	if got := next.Header.Get("Referer"); got != "https://example.com/" {
+		t.Errorf("Referer = %q, want the origin alone", got)
 	}
 	if got := next.Header.Get("Accept"); got != "text/html" {
 		t.Errorf("a harmless header was dropped too: Accept = %q", got)
@@ -301,5 +309,47 @@ func TestUserAgentIsStamped(t *testing.T) {
 	}
 	if got := <-seen; got != "" {
 		t.Errorf("an opted-out agent became %q", got)
+	}
+}
+
+func TestAnInternetClientRepeatsABodyWithinItsSiteOnly(t *testing.T) {
+	policy := New(Options{Internet: true}).CheckRedirect
+	for _, tc := range []struct {
+		from, to string
+		ok       bool
+	}{
+		{"https://example.com/login", "https://example.com/v2/login", true},
+		{"https://example.com/login", "https://www.example.com/login", true},
+		{"https://api.example.com/login", "https://www.example.com/login", true},
+		{"http://example.com/login", "https://example.com/login", true},
+		{"https://example.com/login", "http://example.com/login", false},
+		{"https://example.com/login", "https://example.org/login", false},
+		{"https://a.example.co.uk/login", "https://b.co.uk/login", false},
+	} {
+		first, _ := http.NewRequest(http.MethodPost, tc.from, strings.NewReader("password=x"))
+		withBody, _ := http.NewRequest(http.MethodPost, tc.to, strings.NewReader("password=x"))
+		if err := policy(withBody, []*http.Request{first}); (err == nil) != tc.ok {
+			t.Errorf("a POST redirected from %s to %s: %v, want followed %v", tc.from, tc.to, err, tc.ok)
+		}
+		without, _ := http.NewRequest(http.MethodGet, tc.to, nil)
+		if err := policy(without, []*http.Request{first}); err != nil {
+			t.Errorf("a redirect from %s to %s without a body: %v", tc.from, tc.to, err)
+		}
+	}
+}
+
+func TestAnAddressOnASitesOwnHostKeepsTheSitesEncryption(t *testing.T) {
+	for _, c := range []struct{ base, in, want string }{
+		{"https://a.example/x", "http://a.example/y?z=1", "https://a.example/y?z=1"},
+		{"https://a.example", "http://A.example:80/y", "https://a.example/y"},
+		{"https://a.example", "http://a.example:8080/y", "http://a.example:8080/y"},
+		{"https://a.example", "http://b.example/y", "http://b.example/y"},
+		{"http://a.example", "http://a.example/y", "http://a.example/y"},
+	} {
+		base, _ := url.Parse(c.base)
+		in, _ := url.Parse(c.in)
+		if got := KeepTLS(base, in).String(); got != c.want {
+			t.Errorf("KeepTLS(%s, %s) = %s, want %s", c.base, c.in, got, c.want)
+		}
 	}
 }

@@ -42,7 +42,7 @@ func NewGeT24(user, pass string) *GeT24 {
 		user:      user,
 		passHash:  hash,
 		base:      "https://get24.org",
-		hc:        httpx.New(httpx.Options{Class: httpx.ClassDebrid, Timeout: 30 * time.Second}),
+		hc:        httpx.New(httpx.Options{Class: httpx.ClassDebrid, Internet: true, Timeout: 30 * time.Second}),
 		chunkCaps: map[string]int{},
 	}
 }

@@ -52,7 +52,7 @@ func NewPliko(user, pass string) *Pliko {
 		user:      user,
 		pass:      pass,
 		base:      "https://pliko.pl/jd2",
-		hc:        httpx.New(httpx.Options{Class: httpx.ClassDebrid, Timeout: 60 * time.Second}),
+		hc:        httpx.New(httpx.Options{Class: httpx.ClassDebrid, Internet: true, Timeout: 60 * time.Second}),
 		mu:        newLoginLock(),
 		chunkCaps: map[string]int{},
 		jobs:      map[string]string{},

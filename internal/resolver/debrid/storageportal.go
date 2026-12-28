@@ -38,7 +38,7 @@ func NewStoragePortal(key string) *StoragePortal {
 	return &StoragePortal{
 		key:       key,
 		base:      "https://www.storage-portal.com/api/external/v1",
-		hc:        httpx.New(httpx.Options{Class: httpx.ClassDebrid, Timeout: 60 * time.Second}),
+		hc:        httpx.New(httpx.Options{Class: httpx.ClassDebrid, Internet: true, Timeout: 60 * time.Second}),
 		maxPoll:   time.Minute,
 		chunkCaps: map[string]int{},
 	}

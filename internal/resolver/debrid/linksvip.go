@@ -33,7 +33,7 @@ type LinksVIP struct {
 
 func NewLinksVIP(user, pass string) *LinksVIP {
 	jar, _ := cookiejar.New(nil)
-	hc := httpx.New(httpx.Options{Class: httpx.ClassDebrid, Timeout: 60 * time.Second})
+	hc := httpx.New(httpx.Options{Class: httpx.ClassDebrid, Internet: true, Timeout: 60 * time.Second})
 	hc.Jar = jar
 	return &LinksVIP{user: user, pass: pass, base: "https://linksvip.net", hc: hc, mu: newLoginLock()}
 }

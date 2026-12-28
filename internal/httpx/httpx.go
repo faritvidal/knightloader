@@ -24,6 +24,8 @@ import (
 	"syscall"
 	"time"
 
+	"golang.org/x/net/publicsuffix"
+
 	"github.com/junkerderprovinz/knightloader/internal/buildinfo"
 )
 
@@ -120,6 +122,11 @@ type Options struct {
 	// ErrBrowserCheck, for a hoster client that cannot pass it and hands the
 	// download on instead.
 	RefuseBrowserChecks bool
+
+	// Internet marks a client for a service on the internet, whose links and
+	// redirects it follows. It connects to public addresses only, and a redirect
+	// to another site fails instead of repeating a request's body there.
+	Internet bool
 }
 
 // NoProxy is the Proxy for a client that must stay direct: a loopback call, or
@@ -141,9 +148,13 @@ func New(o Options) *http.Client {
 	if o.RefuseBrowserChecks {
 		base = &challengeTransport{base: base}
 	}
+	redirect := checkRedirect(o.MaxRedirects)
+	if o.Internet {
+		redirect = keepBody(redirect)
+	}
 	return &http.Client{
 		Transport:     &userAgentTransport{base: base, ua: o.UserAgent},
-		CheckRedirect: checkRedirect(o.MaxRedirects),
+		CheckRedirect: redirect,
 		Jar:           o.Jar,
 		Timeout:       clientTimeout(o.Timeout),
 	}
@@ -155,7 +166,7 @@ func New(o Options) *http.Client {
 // never sees a redirect.
 func NewTransport(o Options) *http.Transport {
 	o = o.withDefaults()
-	p := &proxies{class: o.Class}
+	p := &proxies{class: o.Class, internet: o.Internet}
 	return &http.Transport{
 		Proxy:                  p.proxy(classed(o.Class, o.Proxy)),
 		DialContext:            classDial(o.Class, p.dial(dialer(o))),
@@ -237,8 +248,53 @@ func checkRedirect(max int) func(*http.Request, []*http.Request) error {
 				req.Header.Del(h)
 			}
 		}
+		// net/http names the last address in full, and some APIs take their key
+		// in the query. Another origin gets what a browser would send it.
+		if ref, err := url.Parse(req.Header.Get("Referer")); err == nil && ref.Host != "" && !sameOrigin(ref, req.URL) {
+			req.Header.Set("Referer", ref.Scheme+"://"+ref.Host+"/")
+		}
 		return nil
 	}
+}
+
+// keepBody refuses a redirect that would send a request's body, which can hold
+// a login, to another site.
+func keepBody(next func(*http.Request, []*http.Request) error) func(*http.Request, []*http.Request) error {
+	return func(req *http.Request, via []*http.Request) error {
+		if err := next(req, via); err != nil {
+			return err
+		}
+		if req.Body != nil && req.Body != http.NoBody && !SameSite(via[0].URL, req.URL) {
+			return fmt.Errorf("httpx: the redirect to %s would send the request's data to another site", req.URL.Host)
+		}
+		return nil
+	}
+}
+
+// KeepTLS returns u with https in place of http when it lies on base's host and
+// base is https: a site named in the clear by its own page or redirect would
+// get its session or key back in the clear.
+func KeepTLS(base, u *url.URL) *url.URL {
+	if base.Scheme != "https" || u.Scheme != "http" || !strings.EqualFold(u.Hostname(), base.Hostname()) || (u.Port() != "" && u.Port() != "80") {
+		return u
+	}
+	safe := *u
+	safe.Scheme, safe.Host = base.Scheme, base.Host
+	return &safe
+}
+
+// SameSite reports whether to belongs to the site of from, as another host
+// under its registered domain does, and is not less encrypted than from.
+func SameSite(from, to *url.URL) bool {
+	if !strings.EqualFold(from.Scheme, to.Scheme) && !strings.EqualFold(to.Scheme, "https") {
+		return false
+	}
+	a, b := strings.ToLower(from.Hostname()), strings.ToLower(to.Hostname())
+	if a == b {
+		return true
+	}
+	site, err := publicsuffix.EffectiveTLDPlusOne(a)
+	return err == nil && net.ParseIP(a) == nil && (b == site || strings.HasSuffix(b, "."+site))
 }
 
 // credentialHeaders authenticate us to the host they were set for and mean
@@ -247,7 +303,13 @@ func checkRedirect(max int) func(*http.Request, []*http.Request) error {
 // but only across a registered domain, and to it 127.0.0.1:9090 and
 // 127.0.0.1:7070 are the same place, which on a self-hosted box is two
 // unrelated applications.
-var credentialHeaders = []string{"Authorization", "Proxy-Authorization", "Cookie", "Cookie2"}
+//
+// The names after the first four are the ones services of this app chose for
+// their keys and passwords.
+var credentialHeaders = []string{
+	"Authorization", "Proxy-Authorization", "Cookie", "Cookie2",
+	"Apikey", "Auth", "Smash-Authorization", "X-Api-Key",
+}
 
 // sameOrigin compares scheme, host and port, which is the scope a credential
 // was handed out for. A downgrade from https to http on the same host counts

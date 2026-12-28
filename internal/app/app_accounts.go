@@ -699,8 +699,8 @@ func (a *App) megaBackend() *mega.Backend {
 	a.bmu.Lock()
 	defer a.bmu.Unlock()
 	if a.mega == nil {
-		api := httpx.New(httpx.Options{Class: httpx.ClassHosters})
-		transfer := httpx.New(httpx.Options{Class: httpx.ClassHosters, Timeout: httpx.NoTimeout})
+		api := httpx.New(httpx.Options{Class: httpx.ClassHosters, Internet: true})
+		transfer := httpx.New(httpx.Options{Class: httpx.ClassHosters, Timeout: httpx.NoTimeout, Internet: true})
 		b := mega.NewBackend(mega.NewClient(mega.DefaultAPI, api), transfer, a.dlDir, a.onUpdate)
 		b.Dir = a.taskDir
 		b.RateLimit = a.Throttle.Limit
@@ -714,7 +714,7 @@ func (a *App) fichierBackend(eng onefichier.Downloader) *onefichier.Backend {
 	a.bmu.Lock()
 	defer a.bmu.Unlock()
 	if a.fichier == nil {
-		c := onefichier.NewClient(onefichier.DefaultSite, httpx.New(httpx.Options{Class: httpx.ClassHosters, RefuseBrowserChecks: true}))
+		c := onefichier.NewClient(onefichier.DefaultSite, httpx.New(httpx.Options{Class: httpx.ClassHosters, RefuseBrowserChecks: true, Internet: true}))
 		b := onefichier.NewBackend(c, eng, a.onUpdate)
 		b.Password = a.downloadPassword
 		a.fichier = b

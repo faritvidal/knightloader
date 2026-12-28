@@ -49,7 +49,7 @@ func browserCheckDomains() []string {
 // person signing in.
 func (a *App) browserCheck() *browsercheck.Transport {
 	a.browserCheckOnce.Do(func() {
-		base := httpx.New(httpx.Options{Class: httpx.ClassHosters, RefuseBrowserChecks: true}).Transport
+		base := httpx.New(httpx.Options{Class: httpx.ClassHosters, RefuseBrowserChecks: true, Internet: true}).Transport
 		var w browsercheck.Window
 		if b, ok := signInBrowserBinary(); ok {
 			w = signinbrowser.NewManager(a.ctx, signinbrowser.Config{
@@ -65,7 +65,7 @@ func (a *App) browserCheck() *browsercheck.Transport {
 
 // hosterHTTP is the client a hoster client reads pages with.
 func (a *App) hosterHTTP() *http.Client {
-	hc := httpx.New(httpx.Options{Class: httpx.ClassHosters, RefuseBrowserChecks: true})
+	hc := httpx.New(httpx.Options{Class: httpx.ClassHosters, RefuseBrowserChecks: true, Internet: true})
 	hc.Transport = a.browserCheck()
 	return hc
 }

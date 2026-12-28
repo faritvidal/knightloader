@@ -36,7 +36,7 @@ func NewPrembox(user, pass string) *Prembox {
 		user:      user,
 		pass:      pass,
 		base:      "https://prembox.com/uapi",
-		hc:        httpx.New(httpx.Options{Class: httpx.ClassDebrid, Timeout: 60 * time.Second}),
+		hc:        httpx.New(httpx.Options{Class: httpx.ClassDebrid, Internet: true, Timeout: 60 * time.Second}),
 		chunkCaps: map[string]int{},
 	}
 }
