@@ -148,7 +148,7 @@ func (p feedProber) Duration(ctx context.Context, link string) (time.Duration, e
 	if !ok {
 		return 0, errors.New(ytdlpMissing)
 	}
-	r, err := p.a.linkProbe(ctx, tp, link, nil, false)
+	r, err := p.a.linkProbe(ctx, tp, link, nil, false, false)
 	if err != nil {
 		return 0, err
 	}

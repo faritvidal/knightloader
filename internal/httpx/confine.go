@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"sync"
 	"syscall"
+	"time"
 )
 
 // Scope is how far inside the network an address sits, from the open internet
@@ -131,6 +132,17 @@ func checkAddr(ctx context.Context, address string) error {
 	return nil
 }
 
+// DialConfined connects to address within the limit ctx carries, for a program
+// whose requests come through a proxy of this one.
+func DialConfined(ctx context.Context, network, address string) (net.Conn, error) {
+	d := net.Dialer{Timeout: 30 * time.Second, ControlContext: checkDialed}
+	return d.DialContext(ctx, network, address)
+}
+
+func checkDialed(ctx context.Context, _, address string, _ syscall.RawConn) error {
+	return checkAddr(ctx, address)
+}
+
 // proxies is what a transport has been told to proxy through. The connection
 // to the proxy is the operator's choice, so it is not held to a request's
 // confinement. class is the transport's class, whose proxy resolves names
@@ -175,9 +187,7 @@ func proxyAddr(u *url.URL) string {
 // connection to a proxy through.
 func (p *proxies) dial(d *net.Dialer) func(context.Context, string, string) (net.Conn, error) {
 	checked := *d
-	checked.ControlContext = func(ctx context.Context, _, address string, _ syscall.RawConn) error {
-		return checkAddr(ctx, address)
-	}
+	checked.ControlContext = checkDialed
 	return func(ctx context.Context, network, addr string) (net.Conn, error) {
 		if _, ok := p.addrs.Load(addr); ok {
 			return d.DialContext(ctx, network, addr)

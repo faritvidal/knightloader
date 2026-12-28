@@ -348,6 +348,8 @@ type App struct {
 	proxy *netproxy.Server // loopback proxy the engine downloads through
 	// vpnProxy is the loopback proxy into the VPN tunnel (app_vpn.go).
 	vpnProxy *netproxy.Server
+	// publicProxy is the loopback proxy that leads to public addresses alone.
+	publicProxy *netproxy.Server
 	// torrentProxy is the SOCKS5 proxy into the VPN tunnel that qBittorrent
 	// goes through while torrents go through the VPN (app_vpn.go).
 	torrentProxy *socks5.Server

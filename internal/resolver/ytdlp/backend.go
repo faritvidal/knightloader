@@ -1254,6 +1254,20 @@ func SignInAllowed(ctx context.Context) bool {
 	return v
 }
 
+type probeProxyKey struct{}
+
+// WithProxy has the probes run under ctx go through proxy instead of
+// Backend.Proxy, for one that may not reach everything the machine does.
+func WithProxy(ctx context.Context, proxy string) context.Context {
+	return context.WithValue(ctx, probeProxyKey{}, proxy)
+}
+
+// ProbeProxy is the proxy WithProxy put into ctx, "" for none.
+func ProbeProxy(ctx context.Context) string {
+	p, _ := ctx.Value(probeProxyKey{}).(string)
+	return p
+}
+
 // signInSession is the session to try once more with, or "" when there is
 // none or the run already had the one that always goes along.
 func (b *Backend) signInSession(rawurl string) string {
@@ -1318,7 +1332,11 @@ func (b *Backend) probeTitle(ctx context.Context, url string, sent map[string]st
 		args = append(args, stream.args()...)
 		url = stream.url
 	}
-	args = append(args, b.proxyArgs()...)
+	if p := ProbeProxy(ctx); p != "" {
+		args = append(args, "--proxy", p)
+	} else {
+		args = append(args, b.proxyArgs()...)
+	}
 	args = append(args, b.ffmpegArgs()...)
 	args = append(args, b.denoArgs()...)
 	res, reason, err := b.probeRun(ctx, args, url)

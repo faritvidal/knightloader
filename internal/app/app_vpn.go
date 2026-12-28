@@ -2,8 +2,10 @@ package app
 
 import (
 	"context"
+	"fmt"
 	"log"
 	"net"
+	"net/netip"
 	"net/url"
 	"path/filepath"
 	"strings"
@@ -19,6 +21,7 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/resolver"
 	"github.com/junkerderprovinz/knightloader/internal/signinbrowser"
 	"github.com/junkerderprovinz/knightloader/internal/socks5"
+	"github.com/junkerderprovinz/knightloader/internal/throttle"
 	"github.com/junkerderprovinz/knightloader/internal/torrents"
 	"github.com/junkerderprovinz/knightloader/internal/usenet"
 	"github.com/junkerderprovinz/knightloader/internal/usenet/local"
@@ -58,11 +61,16 @@ func (a *App) openVPN() error {
 		return err
 	}
 	a.VPN, a.vpnProxy = m, px
+	if a.publicProxy, err = netproxy.StartVia(throttle.New(), a.dialPublic); err != nil {
+		_ = px.Close()
+		return err
+	}
 	// qBittorrent is another program and cannot reach a tunnel that lives in
 	// this one, so it goes through a SOCKS5 proxy of its own into it.
 	tp, err := socks5.Start(torrentTunnel(a), log.Printf)
 	if err != nil {
 		_ = px.Close()
+		_ = a.publicProxy.Close()
 		return err
 	}
 	a.torrentProxy = tp
@@ -81,6 +89,9 @@ func (a *App) closeVPN() {
 	}
 	if a.vpnProxy != nil {
 		_ = a.vpnProxy.Close()
+	}
+	if a.publicProxy != nil {
+		_ = a.publicProxy.Close()
 	}
 	if a.torrentProxy != nil {
 		_ = a.torrentProxy.Close()
@@ -276,6 +287,22 @@ func (a *App) ytdlpProxy() string {
 		return ""
 	}
 	return a.vpnProxy.URL().String()
+}
+
+// dialPublic connects to an address on the internet, over the way yt-dlp takes.
+func (a *App) dialPublic(ctx context.Context, network, address string) (net.Conn, error) {
+	if !a.through(vpnconn.Ytdlp) {
+		return httpx.DialConfined(httpx.Confine(ctx, httpx.ScopePublic), network, address)
+	}
+	// A name is resolved at the far end of the tunnel, away from the home network.
+	host, _, err := net.SplitHostPort(address)
+	if err != nil {
+		return nil, err
+	}
+	if ip, err := netip.ParseAddr(host); err == nil && httpx.ScopeOf(ip) != httpx.ScopePublic {
+		return nil, fmt.Errorf("%w (%s)", httpx.ErrRefused, ip)
+	}
+	return a.VPN.DialContext(ctx, network, address)
 }
 
 // usenetDialer dials the own Usenet servers through the VPN while Usenet goes

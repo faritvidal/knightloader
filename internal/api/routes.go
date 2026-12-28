@@ -152,6 +152,8 @@ type Registry struct {
 	tries *guesses
 	hosts hostNotes
 
+	linkChecks linkChecks
+
 	openOnce   sync.Once
 	openExact  map[string]bool
 	openPrefix []string

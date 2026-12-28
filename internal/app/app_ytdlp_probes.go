@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/junkerderprovinz/knightloader/internal/core"
+	"github.com/junkerderprovinz/knightloader/internal/httpx"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/ytdlp"
 )
 
@@ -33,6 +34,19 @@ func (c *probeCall) stale() bool {
 	}
 }
 
+// answered reports a probe that has an answer to hand on.
+func (c *probeCall) answered() bool {
+	if c == nil {
+		return false
+	}
+	select {
+	case <-c.done:
+		return !c.stale()
+	default:
+		return false
+	}
+}
+
 // probeKeep is how long an answer stands in for a fresh probe. It covers the
 // extension's menu asking about a video and the video arriving a moment
 // later, and the menu opened again.
@@ -48,14 +62,20 @@ const ytdlpMissing = "yt-dlp is not available on this instance"
 // others may be waiting on too.
 //
 // signIn lets the probe carry the owner's sessions, and such an answer is kept
-// apart, so a link added below admin never learns what the sessions show.
-func (a *App) linkProbe(ctx context.Context, tp titleProber, rawurl string, sent map[string]string, signIn bool) (ytdlp.ProbeResult, error) {
+// apart, so a link added below admin never learns what the sessions show. A
+// public probe reaches public addresses alone, redirects included, so its
+// failure says nothing to the others, while its answer does for them too.
+func (a *App) linkProbe(ctx context.Context, tp titleProber, rawurl string, sent map[string]string, signIn, public bool) (ytdlp.ProbeResult, error) {
 	key := rawurl
 	if signIn {
 		key = "signed-in\x00" + rawurl
 	}
+	publicKey := "public\x00" + key
 	a.mu.Lock()
 	c := a.linkProbes[key]
+	if p := a.linkProbes[publicKey]; public || ((c == nil || c.stale()) && p.answered()) {
+		c, key = p, publicKey
+	}
 	if c == nil || c.stale() {
 		c = &probeCall{done: make(chan struct{})}
 		if a.linkProbes == nil {
@@ -68,7 +88,7 @@ func (a *App) linkProbe(ctx context.Context, tp titleProber, rawurl string, sent
 		}
 		a.linkProbes[key] = c
 		a.mu.Unlock()
-		a.runProbe(c, tp, rawurl, sent, signIn)
+		a.runProbe(c, tp, rawurl, sent, signIn, public)
 	} else {
 		a.mu.Unlock()
 	}
@@ -80,7 +100,7 @@ func (a *App) linkProbe(ctx context.Context, tp titleProber, rawurl string, sent
 	}
 }
 
-func (a *App) runProbe(c *probeCall, tp titleProber, rawurl string, sent map[string]string, signIn bool) {
+func (a *App) runProbe(c *probeCall, tp titleProber, rawurl string, sent map[string]string, signIn, public bool) {
 	if !a.track() {
 		c.err = errors.New("the instance is shutting down")
 		close(c.done)
@@ -92,6 +112,9 @@ func (a *App) runProbe(c *probeCall, tp titleProber, rawurl string, sent map[str
 		defer cancel()
 		if signIn {
 			ctx = ytdlp.WithSignIn(ctx)
+		}
+		if public {
+			ctx = ytdlp.WithProxy(httpx.Confine(ctx, httpx.ScopePublic), a.publicProxy.URL().String())
 		}
 		c.res, c.err = tp.ProbeTitle(ctx, rawurl, sent)
 		if c.err != nil && errors.Is(ctx.Err(), context.DeadlineExceeded) {
@@ -190,8 +213,10 @@ type LinkThumbnail struct {
 // LinkQualities is what one link offers, from the probe its staging shares
 // (linkProbe), so the extension's menu lists what the video has and nothing
 // else. pinned asks as for a link pinned to yt-dlp, past the chain, the way
-// the extension's button sends its video. signIn lets the probe carry the
-// owner's sessions, for a caller with every right.
+// the extension's button sends its video. The button asks by itself about
+// whatever page is open, so such a probe reaches public addresses alone.
+// signIn lets the probe carry the owner's sessions, for a caller with every
+// right.
 func (a *App) LinkQualities(ctx context.Context, rawurl string, pinned, signIn bool) (LinkMenus, error) {
 	u, err := url.Parse(rawurl)
 	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
@@ -208,7 +233,7 @@ func (a *App) LinkQualities(ctx context.Context, rawurl string, pinned, signIn b
 	if !ok {
 		return LinkMenus{}, errors.New(ytdlpMissing)
 	}
-	res, err := a.linkProbe(ctx, tp, rawurl, nil, signIn)
+	res, err := a.linkProbe(ctx, tp, rawurl, nil, signIn, pinned)
 	if err != nil {
 		return LinkMenus{}, err
 	}

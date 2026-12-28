@@ -106,13 +106,13 @@ func (p *signInProber) ProbeTitle(ctx context.Context, _ string, _ map[string]st
 func TestAProbeUsesTheSessionsOnlyForAnAdminsLink(t *testing.T) {
 	a := trustApp(t)
 	p := &signInProber{}
-	if _, err := a.linkProbe(context.Background(), p, patreonPost, nil, false); err != nil {
+	if _, err := a.linkProbe(context.Background(), p, patreonPost, nil, false, false); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := a.linkProbe(context.Background(), p, patreonPost, nil, true); err != nil {
+	if _, err := a.linkProbe(context.Background(), p, patreonPost, nil, true, false); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := a.linkProbe(context.Background(), p, patreonPost, nil, false); err != nil {
+	if _, err := a.linkProbe(context.Background(), p, patreonPost, nil, false, false); err != nil {
 		t.Fatal(err)
 	}
 	p.mu.Lock()
