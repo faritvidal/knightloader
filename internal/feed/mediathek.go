@@ -236,7 +236,7 @@ func queryMediathek(ctx context.Context, hc *http.Client, api string, s Subscrip
 		return Feed{}, fmt.Errorf("MediathekViewWeb sent no results")
 	}
 	out := Feed{Title: mediathekTitle(*m)}
-	for _, r := range doc.Result.Results {
+	for _, r := range doc.Result.Results[:min(len(doc.Result.Results), size)] {
 		link := r.file(m.Quality)
 		if link == "" || r.ID == "" {
 			continue

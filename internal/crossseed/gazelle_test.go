@@ -7,13 +7,16 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/junkerderprovinz/knightloader/internal/bencode"
+	"github.com/junkerderprovinz/knightloader/internal/httpx"
 )
 
 const pieces20 = "xxxxxxxxxxxxxxxxxxxx"
@@ -207,5 +210,23 @@ func TestTheIndexCallTestsTheKey(t *testing.T) {
 	}
 	if _, err := g.WithKey("wrong").Index(context.Background()); err == nil || !strings.Contains(err.Error(), "bad credentials") {
 		t.Fatalf("a wrong key gave %v", err)
+	}
+}
+
+func TestATrackerIsAskedOverTheRouteOfTheTorrents(t *testing.T) {
+	var asked atomic.Int32
+	proxy := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		asked.Add(1)
+		_, _ = w.Write([]byte(`{"status":"success","response":{"username":"me"}}`))
+	}))
+	defer proxy.Close()
+	u, _ := url.Parse(proxy.URL)
+	httpx.SetClassProxy(httpx.ClassTorrents, u)
+	defer httpx.SetClassProxy(httpx.ClassTorrents, nil)
+
+	site := OPS
+	site.API = "http://tracker.invalid"
+	if _, err := NewGazelle(site, "key").Index(t.Context()); err != nil || asked.Load() != 1 {
+		t.Errorf("err = %v, the proxy was asked %d times", err, asked.Load())
 	}
 }

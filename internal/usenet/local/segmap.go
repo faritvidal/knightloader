@@ -20,7 +20,10 @@ type segMap struct {
 	// total is the file's article count from its yEnc headers, which an .nzb
 	// may fall short of, 0 until an article said.
 	total int
-	done  []bool
+	// written is how many bytes the articles put into the file, 0 in a map
+	// from before it was kept.
+	written int64
+	done    []bool
 }
 
 const mapMagic = "klsegments 1"
@@ -35,8 +38,9 @@ func loadSegMap(path string, n int) *segMap {
 	}
 	head, body, ok := bytes.Cut(raw, []byte("\n"))
 	fields := strings.Fields(string(head))
-	// The article count, the fifth field, is missing from an older map.
-	if !ok || len(fields) < 4 || len(fields) > 5 || fields[0]+" "+fields[1] != mapMagic || len(body) != n {
+	// The article count and the bytes written, the last two fields, are missing
+	// from older maps.
+	if !ok || len(fields) < 4 || len(fields) > 6 || fields[0]+" "+fields[1] != mapMagic || len(body) != n {
 		return m
 	}
 	size, err1 := strconv.ParseInt(fields[2], 10, 64)
@@ -44,10 +48,15 @@ func loadSegMap(path string, n int) *segMap {
 	if err1 != nil || err2 != nil || count != n || size < 0 {
 		return m
 	}
-	if len(fields) == 5 {
+	if len(fields) == 6 {
+		if m.written, err = strconv.ParseInt(fields[5], 10, 64); err != nil || m.written < 0 {
+			return &segMap{done: make([]bool, n)}
+		}
+	}
+	if len(fields) >= 5 {
 		total, err := strconv.Atoi(fields[4])
 		if err != nil || total < 0 {
-			return m
+			return &segMap{done: make([]bool, n)}
 		}
 		m.total = total
 	}
@@ -60,7 +69,7 @@ func loadSegMap(path string, n int) *segMap {
 
 func (m *segMap) save(path string) error {
 	var b bytes.Buffer
-	fmt.Fprintf(&b, "%s %d %d %d\n", mapMagic, m.size, len(m.done), m.total)
+	fmt.Fprintf(&b, "%s %d %d %d %d\n", mapMagic, m.size, len(m.done), m.total, m.written)
 	for _, d := range m.done {
 		if d {
 			b.WriteByte('1')

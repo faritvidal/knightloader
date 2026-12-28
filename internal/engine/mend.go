@@ -36,6 +36,7 @@ import (
 	"github.com/GopeedLab/gopeed/pkg/util"
 	"github.com/junkerderprovinz/knightloader/internal/bytesize"
 	"github.com/junkerderprovinz/knightloader/internal/core"
+	"github.com/junkerderprovinz/knightloader/internal/httpx"
 )
 
 // mendTries is how often the missing ranges are asked for before the task
@@ -78,6 +79,8 @@ type mend struct {
 	// traffic runs out. It stays, with what is still missing, for the task's
 	// next Start to carry on from a fresh link (see takeUpMend).
 	failed bool
+	// moving is a mend between two runs, stopped to go on over another route.
+	moving bool
 }
 
 func (m *mend) missing() int64 {
@@ -295,7 +298,7 @@ func (e *Engine) mendRun(ctx context.Context, taskID string, m *mend, ended chan
 			e.layouts.kept.forget(taskID)
 		}
 		e.emit(taskID, core.Update{Status: core.StatusError, File: m.file, Err: fmt.Sprintf(
-			"the server stopped sending part of the file: %s never arrived, and asking for it again failed: %v", bytesize.Text(short), err)})
+			"the server stopped sending part of the file: %s never arrived, and asking for it again failed: %v", bytesize.Text(short), httpx.StripURL(err))})
 	default:
 		if e.layouts.kept != nil {
 			e.layouts.kept.forget(taskID)
@@ -362,7 +365,7 @@ func (e *Engine) takeUpMend(j Job, s *start) bool {
 			return true
 		case !errors.As(err, &other):
 			if e.proceed(s, j) {
-				e.emit(j.TaskID, core.Update{Status: core.StatusError, Err: e.failure(j, err.Error()), File: m.file})
+				e.emit(j.TaskID, core.Update{Status: core.StatusError, Err: e.failure(j, err), File: m.file})
 			}
 			return true
 		}
@@ -586,17 +589,39 @@ func contentRange(v string) (start, total int64, ok bool) {
 // mendClient goes out the way the library would for this job: over the job's
 // own proxy, else the global one, which is the loopback proxy that meters.
 func (e *Engine) mendClient(j Job) *http.Client {
-	proxy := requestProxy(j.Route).ToHandler()
+	proxy := e.proxyFor(e.ctx, j.Route, j.URL).ToHandler()
 	if proxy == nil {
 		if cfg, err := e.d.GetConfig(); err == nil {
 			proxy = cfg.Proxy.ToHandler()
 		}
 	}
-	return &http.Client{Transport: &http.Transport{
-		Proxy:               proxy,
-		DialContext:         (&net.Dialer{Timeout: 15 * time.Second}).DialContext,
-		TLSHandshakeTimeout: 15 * time.Second,
-	}}
+	return &http.Client{
+		Transport: &http.Transport{
+			Proxy:               proxy,
+			DialContext:         (&net.Dialer{Timeout: 15 * time.Second}).DialContext,
+			TLSHandshakeTimeout: 15 * time.Second,
+		},
+		CheckRedirect: leaveHeaders,
+	}
+}
+
+// leaveHeaders is the redirect rule of a mend. The job's headers were set for
+// the link's own server and can hold a key under any name, so another one gets
+// only those the request does not work without.
+func leaveHeaders(req *http.Request, via []*http.Request) error {
+	if err := httpx.CheckRedirect(req, via); err != nil {
+		return err
+	}
+	if !httpx.SameOrigin(via[0].URL, req.URL) {
+		for name := range req.Header {
+			switch name {
+			case "Range", "User-Agent", "Referer":
+			default:
+				req.Header.Del(name)
+			}
+		}
+	}
+	return nil
 }
 
 // setHeaders gives req the job's headers, and the library's user agent where
@@ -643,6 +668,7 @@ func (e *Engine) pauseMend(taskID string) bool {
 		m.cancel()
 		m.cancel = nil
 	}
+	m.moving = false
 	e.mu.Unlock()
 	e.keepMend(taskID)
 	return true

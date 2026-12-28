@@ -64,7 +64,7 @@ func dataFiles(t *testing.T, dir string) []string {
 
 func load(t *testing.T, paths ...string) *Set {
 	t.Helper()
-	s, err := Load(paths...)
+	s, err := Load(t.Context(), paths...)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -149,7 +149,7 @@ func TestAnIndexWithoutItsMainPacketIsNoSet(t *testing.T) {
 	i := bytes.Index(b, []byte("PAR 2.0\x00Main"))
 	b[i+20] ^= 0xff
 	os.WriteFile(index, b, 0o600)
-	if _, err := Load(index); !errors.Is(err, ErrNoSet) {
+	if _, err := Load(t.Context(), index); !errors.Is(err, ErrNoSet) {
 		t.Fatalf("got %v", err)
 	}
 	// The volumes repeat it.
@@ -421,7 +421,7 @@ func TestFieldInverses(t *testing.T) {
 		}
 	}
 	m := [][]uint16{{1, 2}, {3, 4}}
-	inv, ok := invert(m)
+	inv, ok := invert(t.Context(), m)
 	if !ok {
 		t.Fatal("not invertible")
 	}
@@ -436,7 +436,7 @@ func TestFieldInverses(t *testing.T) {
 			}
 		}
 	}
-	if _, ok := invert([][]uint16{{1, 2}, {1, 2}}); ok {
+	if _, ok := invert(t.Context(), [][]uint16{{1, 2}, {1, 2}}); ok {
 		t.Fatal("a singular matrix was inverted")
 	}
 }

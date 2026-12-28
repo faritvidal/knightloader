@@ -164,12 +164,18 @@ type Options struct {
 	Context context.Context
 }
 
+// maxFetches is how many feeds are fetched at once, so a long list that comes
+// due together, as after every start, does not open a connection for each.
+const maxFetches = 16
+
 // Runner polls a set of feeds and hands each new entry to a sink.
 type Runner struct {
 	src   Sources
 	state State
 	onJob func(Job)
 	ctx   context.Context
+	// turns holds one place for each fetch under way.
+	turns chan struct{}
 
 	// mu guards live, started and closed, and is held across a poller's
 	// close; see Apply.
@@ -197,6 +203,7 @@ func New(o Options) (*Runner, error) {
 		state: o.State,
 		onJob: o.OnJob,
 		ctx:   ctx,
+		turns: make(chan struct{}, maxFetches),
 		live:  make(map[string]*poller, len(o.Subscriptions)),
 	}
 	errs := r.Apply(o.Subscriptions)

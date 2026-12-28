@@ -265,6 +265,10 @@ func registerFeeds(reg *Registry, a *app.App) {
 				return
 			}
 			outlines, err := feed.ReadOPML(strings.NewReader(body.OPML))
+			if errors.Is(err, feed.ErrTooManyFeeds) {
+				writeJSONStatus(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+				return
+			}
 			if err != nil {
 				writeJSONStatus(w, http.StatusBadRequest, map[string]string{"error": err.Error(), "code": "opmlInvalid"})
 				return

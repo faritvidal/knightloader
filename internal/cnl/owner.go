@@ -94,7 +94,7 @@ func (l *Listener) Holding(ctx context.Context) Holding {
 		return judge(nil, id, nil, nil)
 	}
 	var owner *Process
-	if owners := portOwners(ctx, l.port); len(owners) > 0 {
+	if owners := PortOwners(ctx, l.port); len(owners) > 0 {
 		owner = &owners[0]
 	}
 	return judge(l.Err(), id, idErr, owner)

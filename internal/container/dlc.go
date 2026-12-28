@@ -286,23 +286,36 @@ func dlcContents(plain []byte) (DLCContents, error) {
 	for _, p := range doc.Packages {
 		if out.Package == "" {
 			if name := dlcPlain(p.Name); name != "" && name != "n.A." {
-				out.Package = name
+				out.Package = cutName(name)
 			}
 		}
 		for _, f := range p.Files {
-			name := dlcPlain(f.Filename)
+			name := cutName(dlcPlain(f.Filename))
 			var size int64
 			if n, err := strconv.ParseInt(dlcPlain(f.Size), 10, 64); err == nil && n > 0 {
 				size = n
 			}
 			for _, u := range f.URLs {
 				for _, link := range dlcURL(u) {
+					if len(out.Files) == maxLinks {
+						return DLCContents{}, errTooManyLinks
+					}
 					out.Files = append(out.Files, DLCFile{URL: link, Name: name, Size: size})
 				}
 			}
 		}
 	}
 	return out, nil
+}
+
+// cutName cuts a name to the 255 bytes a file name can have. The package name
+// is copied onto every link, so a long one would be stored thousands of times.
+func cutName(s string) string {
+	const longest = 255
+	if len(s) <= longest {
+		return s
+	}
+	return strings.ToValidUTF8(s[:longest], "")
 }
 
 // dlcPlain reads one base64 text value, such as a file name or a size. A

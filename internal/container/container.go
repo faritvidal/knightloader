@@ -43,6 +43,13 @@ var ErrEmpty = errors.New("no links in this file")
 // MaxBytes caps what will be read as a container. Real ones are kilobytes.
 const MaxBytes = 8 << 20
 
+// maxLinks is how many links one DLC or CCF may hold. Real ones hold a few
+// hundred, and each link becomes a task that is stored and sent to every
+// open page.
+const maxLinks = 20000
+
+var errTooManyLinks = fmt.Errorf("it holds more than %d links", maxLinks)
+
 // dlcKeyLen is the fixed length of the key block at the end of a DLC.
 const dlcKeyLen = 88
 

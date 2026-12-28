@@ -164,3 +164,15 @@ func TestAMediathekErrorIsReported(t *testing.T) {
 		t.Fatalf("got %v", err)
 	}
 }
+
+func TestAMediathekSearchTakesNoMoreResultsThanItAskedFor(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		one := `{"id":"a","title":"A","url_video":"https://a.example/a.mp4"}`
+		_, _ = io.WriteString(w, `{"result":{"results":[`+one+strings.Repeat(","+one, 9)+`]}}`)
+	}))
+	defer srv.Close()
+	f, err := queryMediathek(t.Context(), srv.Client(), srv.URL, Subscription{Mediathek: &Mediathek{Topic: "a"}}, 3)
+	if err != nil || len(f.Items) != 3 {
+		t.Errorf("%d results, %v, want 3", len(f.Items), err)
+	}
+}

@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"net/http/httputil"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -20,6 +21,7 @@ import (
 
 	"github.com/GopeedLab/gopeed/pkg/download"
 	"github.com/junkerderprovinz/knightloader/internal/core"
+	"github.com/junkerderprovinz/knightloader/internal/proxycfg"
 )
 
 // The library saves each connection with its range and how much of it
@@ -442,5 +444,79 @@ func TestADownloadWithARefusedRangeIsNotDoneUntilTheRangeArrives(t *testing.T) {
 	}
 	if relinks.Load() == 0 {
 		t.Error("the fresh link was never asked for")
+	}
+}
+
+func TestAMendTakesNoHeaderOfTheLinkToAnotherServer(t *testing.T) {
+	seen := make(chan http.Header, 1)
+	other := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) { seen <- r.Header }))
+	defer other.Close()
+	link := httptest.NewServer(http.RedirectHandler(other.URL, http.StatusFound))
+	defer link.Close()
+	e, _ := mendingEngine(t, Job{})
+
+	req, err := http.NewRequest(http.MethodGet, link.URL, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.setHeaders(req, map[string]string{"X-Api-Key": "secret", "User-Agent": "Browser"})
+	req.Header.Set("Range", "bytes=5-9")
+	resp, err := e.mendClient(Job{URL: link.URL}).Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	h := <-seen
+	if h.Get("X-Api-Key") != "" {
+		t.Error("the other server was sent the link's key")
+	}
+	if h.Get("Range") != "bytes=5-9" || h.Get("User-Agent") != "Browser" {
+		t.Errorf("Range = %q, User-Agent = %q, want the request's own", h.Get("Range"), h.Get("User-Agent"))
+	}
+}
+
+// routeProxy is a proxy that passes plain HTTP on and counts the requests.
+func routeProxy(t *testing.T) (proxycfg.Route, *atomic.Int32) {
+	t.Helper()
+	var asked atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		asked.Add(1)
+		(&httputil.ReverseProxy{Rewrite: func(*httputil.ProxyRequest) {}}).ServeHTTP(w, r)
+	}))
+	t.Cleanup(srv.Close)
+	return proxycfg.Route{ID: "vpn", Scheme: "http", Host: strings.TrimPrefix(srv.URL, "http://")}, &asked
+}
+
+func TestARunningMendMovesOntoAnotherRoute(t *testing.T) {
+	o := newRefusingOrigin(t, 4<<20, 0)
+	o.pace = 20 * time.Millisecond
+	e, u := mendingEngine(t, Job{URL: o.srv.URL + "/old"})
+	file := holedFile(t, o)
+	half := int64(len(o.data) / 2)
+	e.startMend("t1", finishedTask(t, len(o.data)), file, []span{{half, int64(len(o.data)) - 1}})
+	waitUntil(t, "part of the gap arriving", func() bool { return u.loaded() > half+256<<10 })
+
+	route, asked := routeProxy(t)
+	if !e.Reroute("t1", route) {
+		t.Fatal("the mend was not moved")
+	}
+	waitUntil(t, "the task settling", func() bool { _, ok := u.settled(); return ok })
+	if last, _ := u.settled(); last.Status != core.StatusDone {
+		t.Fatalf("the task ended %q: %s", last.Status, last.Err)
+	}
+	if asked.Load() == 0 {
+		t.Error("the rest was fetched over the old route")
+	}
+	if got, _ := os.ReadFile(file); !bytes.Equal(got, o.data) {
+		t.Error("the file is not the one the server has")
+	}
+}
+
+func TestAStartPausedBeforeItsTransferTakesTheNewRoute(t *testing.T) {
+	e, _ := mendingEngine(t, Job{})
+	e.parked["t1"] = Job{TaskID: "t1"}
+	route := proxycfg.Route{ID: "vpn", Scheme: "http", Host: "127.0.0.1:1"}
+	if !e.Reroute("t1", route) || e.parked["t1"].Route != route {
+		t.Errorf("the paused start would go over %+v", e.parked["t1"].Route)
 	}
 }

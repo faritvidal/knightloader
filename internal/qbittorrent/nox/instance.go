@@ -8,12 +8,15 @@ import (
 	"net"
 	"os/exec"
 	"path/filepath"
+	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/junkerderprovinz/knightloader/internal/appkey"
+	"github.com/junkerderprovinz/knightloader/internal/cnl"
 	"github.com/junkerderprovinz/knightloader/internal/qbittorrent"
 )
 
@@ -203,13 +206,16 @@ func (in *Instance) run(ctx context.Context) error {
 		return err
 	}
 	in.evict(ctx, login)
+	// Whatever holds the saved port has just been offered the password, so it
+	// is good for one run only.
+	login.Password = newPassword()
 	if login.Port == 0 || !portFree(login.Port) {
 		if login.Port, err = pickPort(); err != nil {
 			return err
 		}
-		if err := SaveLogin(profile, in.opts.Key, login); err != nil {
-			return err
-		}
+	}
+	if err := SaveLogin(profile, in.opts.Key, login); err != nil {
+		return err
 	}
 	conf := Config{Port: login.Port, Username: login.Username, Password: login.Password, Version: in.opts.Version, Hold: in.opts.Prepare != nil}
 	if in.opts.Proxy != nil {
@@ -252,7 +258,7 @@ func (in *Instance) run(ctx context.Context) error {
 		in.end(cmd, nil, exited)
 		return err
 	}
-	version, err := in.await(ctx, c, exited)
+	version, err := in.await(ctx, c, cmd.Process.Pid, login.Port, exited)
 	if err != nil {
 		select {
 		case <-exited:
@@ -284,18 +290,27 @@ func (in *Instance) run(ctx context.Context) error {
 	}
 }
 
-// await polls the WebUI until the login works, and returns the version.
-func (in *Instance) await(ctx context.Context, c *qbittorrent.Client, exited <-chan struct{}) (string, error) {
+// errNotListening is a port that the qBittorrent just started has not taken.
+var errNotListening = errors.New("its port is not open, or another program holds it")
+
+// await polls the WebUI until the login works, and returns the version. It
+// says nothing to a port before the process pid listens there, since another
+// program can take the port first and would be told the login.
+func (in *Instance) await(ctx context.Context, c *qbittorrent.Client, pid, port int, exited <-chan struct{}) (string, error) {
 	deadline := time.NewTimer(readyTimeout)
 	defer deadline.Stop()
 	tick := time.NewTicker(200 * time.Millisecond)
 	defer tick.Stop()
 	for {
-		call, cancel := context.WithTimeout(ctx, 5*time.Second)
-		v, err := c.Version(call)
-		cancel()
-		if err == nil {
-			return strings.TrimPrefix(v, "v"), nil
+		err := errNotListening
+		if listens(ctx, pid, port) {
+			var v string
+			call, cancel := context.WithTimeout(ctx, 5*time.Second)
+			v, err = c.Version(call)
+			cancel()
+			if err == nil {
+				return strings.TrimPrefix(v, "v"), nil
+			}
 		}
 		select {
 		case <-ctx.Done():
@@ -307,6 +322,21 @@ func (in *Instance) await(ctx context.Context, c *qbittorrent.Client, exited <-c
 		case <-tick.C:
 		}
 	}
+}
+
+// listens reports whether the process pid listens on port. A system that does
+// not say who does is believed.
+func listens(ctx context.Context, pid, port int) bool {
+	conn, err := net.DialTimeout("tcp", net.JoinHostPort("127.0.0.1", strconv.Itoa(port)), time.Second)
+	if err != nil {
+		return false
+	}
+	conn.Close()
+	switch runtime.GOOS {
+	case "windows", "linux", "darwin":
+		return slices.ContainsFunc(cnl.PortOwners(ctx, port), func(p cnl.Process) bool { return p.PID == pid })
+	}
+	return true
 }
 
 // end shuts qBittorrent down: through its API, then by signal where the

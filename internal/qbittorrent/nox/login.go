@@ -27,6 +27,12 @@ const (
 	loginUser    = "knightloader"
 )
 
+func newPassword() string {
+	raw := make([]byte, 32)
+	rand.Read(raw)
+	return base64.RawURLEncoding.EncodeToString(raw)
+}
+
 // LoadLogin reads the login kept in profile, making one with a random password
 // on the first start. With an app key the password is sealed at rest, and a
 // plain one left from before the key is sealed on the spot.
@@ -34,11 +40,7 @@ func LoadLogin(profile string, key *appkey.Key) (Login, error) {
 	path := filepath.Join(profile, loginFile)
 	b, err := os.ReadFile(path)
 	if errors.Is(err, fs.ErrNotExist) {
-		raw := make([]byte, 32)
-		if _, err := rand.Read(raw); err != nil {
-			return Login{}, err
-		}
-		l := Login{Username: loginUser, Password: base64.RawURLEncoding.EncodeToString(raw)}
+		l := Login{Username: loginUser, Password: newPassword()}
 		return l, SaveLogin(profile, key, l)
 	}
 	if err != nil {

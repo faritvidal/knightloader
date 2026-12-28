@@ -12,8 +12,10 @@ import (
 	"path/filepath"
 	"slices"
 	"sort"
+	"strings"
 	"sync"
 	"time"
+	"unicode"
 
 	"github.com/junkerderprovinz/knightloader/internal/sealed"
 )
@@ -783,6 +785,7 @@ func (m *Manager) stage(id string, files []File, note string) {
 	if !ok || j.State != StateFetching {
 		return
 	}
+	note = oneLine(note)
 	ids, start, err := m.o.Stage(j, withoutCommonDir(files))
 	staged := false
 	m.update(id, func(j *Job) {
@@ -951,6 +954,7 @@ func (m *Manager) update(id string, fn func(*Job)) {
 }
 
 func (m *Manager) failLocked(j *Job, reason string) {
+	reason = oneLine(reason)
 	j.State, j.Reason, j.Ended, j.Speed = StateFailed, reason, m.o.Now(), 0
 	_ = sealed.Remove(m.nzbPath(j.ID))
 	// clear only looks at staged jobs, so a failed one's copy at the service
@@ -960,6 +964,24 @@ func (m *Manager) failLocked(j *Job, reason string) {
 	}
 	log.Printf("usenet: %s failed: %s", j.Name, reason)
 	m.failed = append(m.failed, m.copyLocked(j))
+}
+
+// maxText is how long a service's note or reason may be. One may list every
+// file of a release by name.
+const maxText = 1000
+
+// oneLine makes a service's text fit one log line.
+func oneLine(s string) string {
+	s = strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) {
+			return ' '
+		}
+		return r
+	}, s)
+	if len(s) > maxText {
+		s = strings.ToValidUTF8(s[:maxText], "") + " ..."
+	}
+	return s
 }
 
 // reportFailed tells the Failed hook about the jobs that failed since it last

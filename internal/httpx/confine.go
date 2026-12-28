@@ -183,11 +183,15 @@ func checkAddr(ctx context.Context, address string) error {
 // DialContext connects to address under the confinement of ctx, for the
 // protocols that are not HTTP.
 func DialContext(ctx context.Context, network, address string) (net.Conn, error) {
-	d := net.Dialer{Timeout: DefaultDialTimeout, KeepAlive: keepAlive}
+	return Confined(net.Dialer{Timeout: DefaultDialTimeout, KeepAlive: keepAlive}).DialContext(ctx, network, address)
+}
+
+// Confined is d holding each connection to the confinement of its context.
+func Confined(d net.Dialer) *net.Dialer {
 	d.ControlContext = func(ctx context.Context, _, address string, _ syscall.RawConn) error {
 		return checkAddr(ctx, address)
 	}
-	return d.DialContext(ctx, network, address)
+	return &d
 }
 
 // proxies is what a transport has been told to proxy through. The connection
@@ -233,10 +237,7 @@ func proxyAddr(u *url.URL) string {
 // dial checks each address a confined request connects to, and lets a
 // connection to a proxy through.
 func (p *proxies) dial(d *net.Dialer) func(context.Context, string, string) (net.Conn, error) {
-	checked := *d
-	checked.ControlContext = func(ctx context.Context, _, address string, _ syscall.RawConn) error {
-		return checkAddr(ctx, address)
-	}
+	checked := Confined(*d)
 	return func(ctx context.Context, network, addr string) (net.Conn, error) {
 		if _, ok := p.addrs.Load(addr); ok {
 			return d.DialContext(ctx, network, addr)

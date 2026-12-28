@@ -277,7 +277,10 @@ func (a *App) checkUsenetOnce(ctx context.Context, c *usenetCheck) {
 		a.passUsenetCheck(c, j, "it came without par2 files", nil)
 		return
 	}
-	set, err := par2.Load(pathsOf(index)...)
+	set, err := par2.Load(ctx, pathsOf(index)...)
+	if ctx.Err() != nil {
+		return
+	}
 	if err != nil {
 		if len(spare) > 0 {
 			smallest := slices.MinFunc(spare, func(x, y spareVolume) int { return x.blocks - y.blocks })
@@ -798,7 +801,7 @@ func (a *App) usenetBeyondRepair(c *usenetCheck) string {
 	if len(index) == 0 {
 		return ""
 	}
-	set, err := par2.Load(index...)
+	set, err := par2.Load(a.ctx, index...)
 	if err != nil {
 		return ""
 	}

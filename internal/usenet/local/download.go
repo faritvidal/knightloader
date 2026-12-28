@@ -25,6 +25,8 @@ type download struct {
 	mu    sync.Mutex
 	m     *segMap
 	bytes int64
+	// exact is false while bytes is an estimate.
+	exact bool
 	// asking holds the articles a connection is fetching, and gone those no
 	// server had in this run.
 	asking, gone map[int]bool
@@ -50,7 +52,11 @@ func openDownload(part string, file nzb.File) (*download, error) {
 			return nil, err
 		}
 	}
-	// What the map already counts, at the ratio of the file's size to its
+	if d.m.written > 0 || d.m.count() == 0 {
+		d.bytes, d.exact = d.m.written, true
+		return d, nil
+	}
+	// What an older map counts, at the ratio of the file's size to its
 	// articles', since the decoded sizes were not kept.
 	for i, done := range d.m.done {
 		if done {
@@ -131,11 +137,12 @@ func (d *download) pieces() core.PieceMap {
 // write puts article i at its offset. An article whose range does not fit the
 // file its header names is treated as damaged, and so is one naming a file
 // far larger than the .nzb lists, since that size becomes the part file's.
-// An .nzb without sizes still caps it at what its articles can hold.
+// What the articles can hold caps it either way, since the poster writes the
+// sizes in the .nzb too.
 func (d *download) write(i int, p yenc.Part) error {
-	limit := 2 * d.file.Bytes()
-	if limit == 0 {
-		limit = int64(len(d.file.Segments)) * nntp.MaxArticle
+	limit := int64(len(d.file.Segments)) * nntp.MaxArticle
+	if n := d.file.Bytes(); n > 0 {
+		limit = min(limit, 2*n)
 	}
 	if p.FileSize > limit {
 		return fmt.Errorf("%w: article %d names a file of %d bytes, the .nzb allows %d", nntp.ErrDamaged, i+1, p.FileSize, limit)
@@ -196,6 +203,14 @@ func (d *download) lost() int64 {
 	return max(0, d.m.size-d.bytes)
 }
 
+// hollow reports whether the articles written so far hold less than the size
+// they name.
+func (d *download) hollow() bool {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return d.exact && d.bytes < d.m.size
+}
+
 func (d *download) loaded() int64 {
 	d.mu.Lock()
 	defer d.mu.Unlock()
@@ -208,7 +223,11 @@ func (d *download) save() {
 	// Taken before the sync, as an article written during it may not be on
 	// the disk yet.
 	d.mu.Lock()
-	snap := segMap{size: d.m.size, total: d.m.total, done: append([]bool(nil), d.m.done...)}
+	var written int64
+	if d.exact {
+		written = d.bytes
+	}
+	snap := segMap{size: d.m.size, total: d.m.total, written: written, done: append([]bool(nil), d.m.done...)}
 	d.mu.Unlock()
 	if err := d.f.Sync(); err != nil {
 		return

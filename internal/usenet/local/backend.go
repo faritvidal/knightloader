@@ -270,6 +270,12 @@ func (b *Backend) run(ctx context.Context, taskID, link string) {
 	b.mu.Unlock()
 	articles := d.articles()
 	missing += articles - len(file.Segments)
+	// A size only claimed would otherwise be reported as downloaded, over what
+	// is a hole in the file.
+	hollow := missing == 0 && d.hollow()
+	if hollow {
+		missing = 1
+	}
 	closeErr := d.close()
 	switch {
 	case ctx.Err() != nil:
@@ -293,6 +299,10 @@ func (b *Backend) run(ctx context.Context, taskID, link string) {
 		case HandedOn:
 			return
 		case Fail:
+			if hollow {
+				fail(core.Update{Err: "the articles of this file hold less than the size they name", Reason: core.ReasonGone})
+				return
+			}
 			verb := "are"
 			if missing == 1 {
 				verb = "is"

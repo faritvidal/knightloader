@@ -27,11 +27,12 @@ import (
 // over in, path its own folder or, for a single file, that file, and files every
 // file it has, relative to dir with "/". nest is the folder made for it when
 // its own name was taken, and empty otherwise. before is what dir held when
-// the torrent was placed in it, by folded name (see settleTorrent).
+// the torrent was placed in it, each name by its folded one (see
+// settleTorrent).
 type torrentRoot struct {
 	dir, path, nest string
 	files           []string
-	before          map[string]bool
+	before          map[string]string
 }
 
 // placeTorrent returns the folder a torrent of j is handed over in, dir or
@@ -178,10 +179,10 @@ func (e *Engine) claimedLocked(taskID, p string) bool {
 
 // namesIn is what dir holds, by folded name, or nil when it cannot be read.
 // A folder not made yet holds nothing.
-func namesIn(dir string) map[string]bool {
+func namesIn(dir string) map[string]string {
 	f, err := os.Open(dir)
 	if errors.Is(err, fs.ErrNotExist) {
-		return map[string]bool{}
+		return map[string]string{}
 	}
 	if err != nil {
 		return nil
@@ -191,9 +192,9 @@ func namesIn(dir string) map[string]bool {
 	if err != nil {
 		return nil
 	}
-	out := make(map[string]bool, len(names))
+	out := make(map[string]string, len(names))
 	for _, n := range names {
-		out[strings.ToLower(n)] = true
+		out[strings.ToLower(n)] = n
 	}
 	return out
 }
@@ -208,8 +209,50 @@ func (e *Engine) landsOnAnotherLocked(taskID string, r torrentRoot, rel string) 
 	if r.before == nil {
 		return e.takenLocked(taskID, root)
 	}
-	top, _, _ := strings.Cut(strings.ToLower(rel), "/")
-	return r.before[top] || r.before[top+".part"] || e.claimedLocked(taskID, root)
+	top, _, _ := strings.Cut(rel, "/")
+	for _, name := range []string{strings.ToLower(top), strings.ToLower(top) + ".part"} {
+		if _, ok := r.before[name]; ok {
+			return true
+		}
+	}
+	return r.heldAs(top) || e.fetchedInto(taskID, filepath.Join(r.dir, top)) || e.claimedLocked(taskID, root)
+}
+
+// heldAs reports whether top is one of the entries dir held before under a name
+// the disk takes for the same, as with two spellings of one accent.
+func (r torrentRoot) heldAs(top string) bool {
+	fi, err := os.Lstat(filepath.Join(r.dir, top))
+	if err != nil {
+		return false
+	}
+	for _, name := range r.before {
+		if was, err := os.Lstat(filepath.Join(r.dir, name)); err == nil && os.SameFile(fi, was) {
+			return true
+		}
+	}
+	return false
+}
+
+// fetchedInto reports whether a download other than a torrent writes to p or
+// into it, one begun while a magnet's name was still unknown included.
+func (e *Engine) fetchedInto(taskID, p string) bool {
+	p = strings.ToLower(p)
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	for id, gid := range e.toGopeed {
+		file := e.files[gid]
+		if id == taskID || file == "" {
+			continue
+		}
+		if j := e.jobs[id]; j.WorkDir != "" {
+			file = filepath.Join(j.Dir, filepath.Base(file))
+		}
+		file = strings.ToLower(file)
+		if file == p || strings.HasPrefix(file, p+string(filepath.Separator)) {
+			return true
+		}
+	}
+	return false
 }
 
 // settleTorrent records where a torrent lands and which files are its own,

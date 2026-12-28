@@ -33,6 +33,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -68,8 +69,10 @@ type Server struct {
 	srv  *http.Server
 	idle time.Duration
 
-	transport *http.Transport
-	dial      func(ctx context.Context, network, address string) (net.Conn, error)
+	// transports holds one for each scope a client may keep to, so that no
+	// request goes out over an idle connection it may not open.
+	transports [httpx.ScopeInternal + 1]*http.Transport
+	dial       func(ctx context.Context, network, address string) (net.Conn, error)
 	// auth is the Proxy-Authorization a client must send, "" for none.
 	auth string
 	user *url.Userinfo
@@ -83,7 +86,29 @@ type Server struct {
 // it reaches the servers over the machine's own connection, which every
 // program on the machine has anyway.
 func Start(lim *throttle.Limiter) (*Server, error) {
-	return start(lim, idleTimeout, (&net.Dialer{Timeout: 30 * time.Second}).DialContext)
+	return start(lim, idleTimeout, httpx.Confined(net.Dialer{Timeout: 30 * time.Second}).DialContext)
+}
+
+// scopeUser is the user name that names a scope in the password.
+const scopeUser = "within"
+
+// Within is the user name and password with which a client of the proxy Start
+// returns keeps to limit. The engine follows redirects by itself, and the
+// proxy is where they can be held to the network of the link.
+func Within(limit httpx.Scope) (user, pass string) {
+	return scopeUser, strconv.Itoa(int(limit))
+}
+
+// limitOf is the scope r's client keeps to, the innermost where it names none.
+func limitOf(r *http.Request) httpx.Scope {
+	// BasicAuth reads the header of a request to a server.
+	asked := http.Request{Header: http.Header{"Authorization": r.Header["Proxy-Authorization"]}}
+	if user, pass, ok := asked.BasicAuth(); ok && user == scopeUser {
+		if n, err := strconv.Atoi(pass); err == nil && n >= 0 && n < int(httpx.ScopeInternal) {
+			return httpx.Scope(n)
+		}
+	}
+	return httpx.ScopeInternal
 }
 
 // StartVia is Start with the servers reached through dial, such as a VPN
@@ -119,7 +144,9 @@ func start(lim *throttle.Limiter, idle time.Duration, dial func(ctx context.Cont
 		idle:   idle,
 		failed: map[string]dialFailure{},
 		dial:   dial,
-		transport: &http.Transport{
+	}
+	for i := range s.transports {
+		s.transports[i] = &http.Transport{
 			Proxy:                 nil, // we are the proxy; never chain into ourselves
 			DialContext:           dial,
 			MaxIdleConnsPerHost:   32,
@@ -128,7 +155,7 @@ func start(lim *throttle.Limiter, idle time.Duration, dial func(ctx context.Cont
 			ResponseHeaderTimeout: idle,
 			ExpectContinueTimeout: time.Second,
 			ForceAttemptHTTP2:     true,
-		},
+		}
 	}
 	s.srv = &http.Server{Handler: http.HandlerFunc(s.serve)}
 	go func() { _ = s.srv.Serve(ln) }()
@@ -201,11 +228,13 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "proxy: credentials required", http.StatusProxyAuthRequired)
 		return
 	}
+	limit := limitOf(r)
+	r = r.WithContext(httpx.Confine(r.Context(), limit))
 	if r.Method == http.MethodConnect {
 		s.tunnel(w, r)
 		return
 	}
-	s.forward(w, r)
+	s.forward(w, r, s.transports[limit])
 }
 
 // tunnel handles HTTPS: the client asks for a raw pipe to host:port, so there
@@ -268,7 +297,7 @@ func (r idleReader) Read(p []byte) (int, error) {
 }
 
 // forward handles plain HTTP proxy requests.
-func (s *Server) forward(w http.ResponseWriter, r *http.Request) {
+func (s *Server) forward(w http.ResponseWriter, r *http.Request, via *http.Transport) {
 	if !r.URL.IsAbs() {
 		http.Error(w, "proxy: absolute URI required", http.StatusBadRequest)
 		return
@@ -278,7 +307,7 @@ func (s *Server) forward(w http.ResponseWriter, r *http.Request) {
 	stripHopByHop(out.Header)
 
 	key := target(out.URL.Host, out.URL.Scheme)
-	resp, err := s.transport.RoundTrip(out)
+	resp, err := via.RoundTrip(out)
 	if err != nil {
 		// A server that hung up is passed on as a hang-up, the way the tunnel
 		// passes it on, so the client can tell it from a proxy that failed.

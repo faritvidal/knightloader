@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/junkerderprovinz/knightloader/internal/httpx"
 	"github.com/junkerderprovinz/knightloader/internal/throttle"
 )
 
@@ -439,5 +440,41 @@ func TestTheProxyIntoATunnelWantsItsCredentials(t *testing.T) {
 	got.Body.Close()
 	if string(b) != "through the tunnel" {
 		t.Errorf("with its credentials the proxy answered %q", b)
+	}
+}
+
+func TestAClientKeepsToTheNetworkItNamed(t *testing.T) {
+	origin := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte("from the home network"))
+	}))
+	defer origin.Close()
+	secure := httptest.NewTLSServer(origin.Config.Handler)
+	defer secure.Close()
+	px, err := Start(throttle.New())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer px.Close()
+
+	// The innermost comes first, so an idle connection to the origin is there
+	// for the others.
+	for _, limit := range []httpx.Scope{httpx.ScopeInternal, httpx.ScopeLocal, httpx.ScopePublic} {
+		via := px.URL()
+		via.User = url.UserPassword(Within(limit))
+		for _, link := range []string{origin.URL, secure.URL} {
+			c := secure.Client()
+			c.Transport.(*http.Transport).Proxy = http.ProxyURL(via)
+			resp, err := c.Get(link)
+			if err == nil {
+				resp.Body.Close()
+			}
+			reached := err == nil && resp.StatusCode == http.StatusOK
+			if want := limit != httpx.ScopePublic; reached != want {
+				t.Errorf("limit %d, %s: reached = %v, want %v (%v)", limit, link, reached, want, err)
+			}
+			if why := px.Unreachable(link); limit == httpx.ScopePublic && !errors.Is(why, httpx.ErrRefused) {
+				t.Errorf("%s failed with %v, want ErrRefused", link, why)
+			}
+		}
 	}
 }

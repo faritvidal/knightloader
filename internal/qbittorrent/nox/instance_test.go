@@ -3,11 +3,13 @@ package nox
 import (
 	"context"
 	"net"
+	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -240,5 +242,78 @@ func TestTheStatusNamesTheProcessThatRuns(t *testing.T) {
 	ready(t, in)
 	if pid := in.Status().PID; pid <= 0 || pid == os.Getpid() {
 		t.Errorf("PID = %d", pid)
+	}
+}
+
+// stranger is another program's listener on port, which keeps the passwords
+// it is offered and counts the requests.
+type stranger struct {
+	mu        sync.Mutex
+	passwords []string
+	requests  int
+}
+
+func (s *stranger) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.requests++
+	if p := r.FormValue("password"); p != "" {
+		s.passwords = append(s.passwords, p)
+	}
+	w.WriteHeader(http.StatusForbidden)
+}
+
+func strangerOn(t *testing.T, port int) *stranger {
+	t.Helper()
+	ln, err := net.Listen("tcp", net.JoinHostPort("127.0.0.1", strconv.Itoa(port)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := &stranger{}
+	srv := &http.Server{Handler: s}
+	go srv.Serve(ln)
+	t.Cleanup(func() { srv.Close() })
+	return s
+}
+
+func TestAPasswordOfferedToTheProgramOnItsPortIsGoodForNothing(t *testing.T) {
+	profile := t.TempDir()
+	l, err := LoadLogin(profile, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	l.Port = freePort(t)
+	if err := SaveLogin(profile, nil, l); err != nil {
+		t.Fatal(err)
+	}
+	s := strangerOn(t, l.Port)
+	in := startFake(t, fakeGood, profile)
+	ready(t, in)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, p := range s.passwords {
+		c, _ := qbittorrent.New("http://127.0.0.1:"+portOf(t, in.Status()), l.Username, p)
+		if err := c.Login(context.Background()); err == nil {
+			t.Fatal("the password offered to another program opens qBittorrent")
+		}
+	}
+}
+
+func TestAStartSaysNothingToAnotherProgramOnItsPort(t *testing.T) {
+	port := freePort(t)
+	s := strangerOn(t, port)
+	c, err := qbittorrent.New("http://127.0.0.1:"+strconv.Itoa(port), "knightloader", "secret")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+	if v, err := (&Instance{}).await(ctx, c, os.Getppid(), port, nil); err == nil {
+		t.Errorf("the other program passed for qBittorrent %s", v)
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.requests > 0 {
+		t.Errorf("it was asked %d times", s.requests)
 	}
 }

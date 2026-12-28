@@ -149,7 +149,7 @@ func NewGazelle(site Site, key string) *Gazelle {
 	return &Gazelle{
 		site:  site,
 		key:   key,
-		http:  httpx.New(httpx.Options{Timeout: 30 * time.Second}),
+		http:  httpx.New(httpx.Options{Timeout: 30 * time.Second, Class: httpx.ClassTorrents}),
 		limit: newLimiter(gazelleCalls, gazelleWindow),
 	}
 }

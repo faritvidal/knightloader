@@ -15,6 +15,7 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+	"unicode/utf8"
 )
 
 // The application key of these tests, and the key a made-up DLC is sealed
@@ -372,5 +373,27 @@ func TestReadSaysWhyADLCDoesNotOpen(t *testing.T) {
 	}
 	if strings.Contains(err.Error(), "backend") {
 		t.Errorf("the reason %q sends the person to a backend there is not", err)
+	}
+}
+
+func TestTheNamesInADLCAreCutToAFileNamesLength(t *testing.T) {
+	long := strings.Repeat("ä ", 200)
+	got, err := dlcContents([]byte(`<dlc><content><package name="` + b64(long) + `"><file><url>` + b64("https://a.example/f") +
+		`</url><filename>` + b64(long) + `</filename></file></package></content></dlc>`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{got.Package, got.Files[0].Name} {
+		if len(name) > 255 || len(name) < 250 || !utf8.ValidString(name) {
+			t.Errorf("a name of %d bytes became %q", len(long), name)
+		}
+	}
+}
+
+func TestADLCWithMoreLinksThanAnyoneSharesIsRefused(t *testing.T) {
+	doc := `<dlc><content><package name="x"><file>` + strings.Repeat("<url>https://a.example/f</url>", maxLinks+1) +
+		`</file></package></content></dlc>`
+	if got, err := dlcContents([]byte(doc)); err == nil {
+		t.Errorf("%d links were taken", len(got.Files))
 	}
 }

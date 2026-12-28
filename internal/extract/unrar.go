@@ -135,14 +135,24 @@ const (
 	unrarBadArchive  = 13
 )
 
-// unrarArgs is the command line for one pass over the set at archive into dir.
-// No password is -p-, which answers UnRAR's question with "none" instead of
-// waiting at a prompt nobody sees.
-func unrarArgs(archive, dir, password string) []string {
-	pw := "-p-"
-	if password != "" {
-		pw = "-p" + password
+// unrarPassword is UnRAR's password switch and what it reads from its input
+// for it. No password is -p-, which answers UnRAR's question with "none"
+// instead of waiting at a prompt nobody sees. Other accounts can read the
+// arguments of a process everywhere but on Windows, where UnRAR in turn reads
+// its input in the system's code page and would lose letters.
+func unrarPassword(goos, password string) (arg, input string) {
+	switch {
+	case password == "":
+		return "-p-", ""
+	case goos == "windows":
+		return "-p" + password, ""
 	}
+	return "-p", password + "\n"
+}
+
+// unrarArgs is the command line for one pass over the set at archive into dir,
+// with pw the password switch.
+func unrarArgs(archive, dir, pw string) []string {
 	// x keeps the folders, -y answers every question, -o+ replaces what is
 	// there (the folder is UnRAR's own and empty), -c- skips the comment,
 	// -idq prints errors only, -ai leaves the permissions to the umask as the
@@ -232,8 +242,14 @@ func extractRarWith(bin, path string, dest target, password string) (*Result, er
 	}
 	defer os.RemoveAll(stage)
 
-	cmd := nowindow.CommandContext(unrarContext(), bin, unrarArgs(path, stage, password)...)
+	pw, input := unrarPassword(runtime.GOOS, password)
+	ctx, cancel := context.WithCancelCause(unrarContext())
+	defer cancel(nil)
+	cmd := nowindow.CommandContext(ctx, bin, unrarArgs(path, stage, pw)...)
 	cmd.Env = unrarEnv()
+	if input != "" {
+		cmd.Stdin = strings.NewReader(input)
+	}
 	var stderr bytes.Buffer
 	cmd.Stdout = &stderr
 	cmd.Stderr = &stderr
@@ -244,14 +260,14 @@ func extractRarWith(bin, path string, dest target, password string) (*Result, er
 	watched := make(chan struct{})
 	go func() {
 		defer close(watched)
-		watchStage(stage, stop)
+		watchStage(stage, stop, cancel)
 	}()
 	err = cmd.Wait()
 	close(stop)
 	<-watched
 	if err != nil {
-		if ctxErr := unrarContext().Err(); ctxErr != nil {
-			return nil, ctxErr
+		if ctx.Err() != nil {
+			return nil, context.Cause(ctx)
 		}
 		var exit *exec.ExitError
 		if !errors.As(err, &exit) {
@@ -272,8 +288,9 @@ func extractRarWith(bin, path string, dest target, password string) (*Result, er
 }
 
 // watchStage feeds the job the bytes written under stage so far, until stop
-// closes. A file UnRAR has not finished counts with what it holds already.
-func watchStage(stage string, stop <-chan struct{}) {
+// closes, and cancels UnRAR once they pass the job's limit. A file UnRAR has not
+// finished counts with what it holds already.
+func watchStage(stage string, stop <-chan struct{}, cancel context.CancelCauseFunc) {
 	s := bound.Load()
 	if s == nil {
 		return
@@ -292,6 +309,9 @@ func watchStage(stage string, stop <-chan struct{}) {
 			return nil
 		})
 		if total > counted {
+			if s.exceeds(total - counted) {
+				cancel(ErrStreamTooLarge)
+			}
 			s.add(total - counted)
 			counted = total
 			s.emit(false)

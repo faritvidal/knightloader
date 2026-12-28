@@ -103,8 +103,8 @@ func TestSameOriginRules(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if got := sameOrigin(a, b); got != c.want {
-				t.Errorf("sameOrigin(%s, %s) = %v, want %v", c.a, c.b, got, c.want)
+			if got := SameOrigin(a, b); got != c.want {
+				t.Errorf("SameOrigin(%s, %s) = %v, want %v", c.a, c.b, got, c.want)
 			}
 		})
 	}
@@ -301,5 +301,30 @@ func TestUserAgentIsStamped(t *testing.T) {
 	}
 	if got := <-seen; got != "" {
 		t.Errorf("an opted-out agent became %q", got)
+	}
+}
+
+func TestARedirectToAnotherSiteDoesNotCarryTheAddressItCameFrom(t *testing.T) {
+	refs := make(chan string, 1)
+	other := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		refs <- r.Referer()
+	}))
+	defer other.Close()
+	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/start" {
+			http.Redirect(w, r, "/next?apikey=k3y", http.StatusFound)
+			return
+		}
+		http.Redirect(w, r, other.URL, http.StatusFound)
+	}))
+	defer api.Close()
+
+	resp, err := New(Options{}).Get(api.URL + "/start?apikey=k3y")
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if got := <-refs; got != api.URL+"/" {
+		t.Errorf("Referer = %q, want only %s/", got, api.URL)
 	}
 }

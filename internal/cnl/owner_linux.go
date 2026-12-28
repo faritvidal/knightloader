@@ -15,10 +15,10 @@ func addrInUse(err error) bool {
 	return errors.Is(err, syscall.EADDRINUSE)
 }
 
-// portOwners finds the sockets listening on port in /proc/net and the
+// PortOwners finds the sockets listening on port in /proc/net and the
 // processes holding them among the open files in /proc. Another user's process
 // keeps its files to itself, so it is found only when this one runs as root.
-func portOwners(_ context.Context, port int) []Process {
+func PortOwners(_ context.Context, port int) []Process {
 	inodes := map[string]bool{}
 	for _, table := range []string{"/proc/net/tcp", "/proc/net/tcp6"} {
 		b, err := os.ReadFile(table)
