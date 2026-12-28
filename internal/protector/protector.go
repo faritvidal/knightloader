@@ -89,7 +89,7 @@ func New(ask Asker) *Opener {
 // as the page.
 func DefaultClient() *http.Client {
 	jar, _ := cookiejar.New(nil)
-	return httpx.New(httpx.Options{Jar: jar, RefuseBrowserChecks: true})
+	return httpx.New(httpx.Options{Class: httpx.ClassHosters, Jar: jar, RefuseBrowserChecks: true})
 }
 
 // Browser brings up raw for a person in a real browser and returns the page
@@ -148,13 +148,17 @@ func Domains(raw string) []string {
 	return nil
 }
 
+func siteHost(u *url.URL) string {
+	return strings.TrimPrefix(strings.ToLower(u.Hostname()), "www.")
+}
+
 // Host is the protector's name for raw, as a person knows it.
 func Host(raw string) string {
 	_, u := siteFor(raw)
 	if u == nil {
 		return ""
 	}
-	return strings.TrimPrefix(strings.ToLower(u.Hostname()), "www.")
+	return siteHost(u)
 }
 
 // Open reads the page raw into its links. password is the one the links came
@@ -268,10 +272,16 @@ type page struct {
 	location string
 }
 
+// send makes a request of the page. Protectors are on the internet, so nothing
+// a page names may lead into the home network.
+func (s *session) send(ctx context.Context, hc *http.Client, req *http.Request) (*http.Response, error) {
+	return hc.Do(req.WithContext(httpx.Confine(ctx, httpx.ScopePublic)))
+}
+
 func (s *session) do(ctx context.Context, hc *http.Client, req *http.Request) (*page, error) {
 	req.Header.Set("Accept", "text/html,application/xhtml+xml")
 	req.Header.Set("Accept-Language", "en")
-	resp, err := hc.Do(req.WithContext(ctx))
+	resp, err := s.send(ctx, hc, req)
 	if err != nil {
 		return nil, err
 	}
@@ -300,20 +310,25 @@ func (s *session) peek(ctx context.Context, raw string) (*page, error) {
 	return s.do(ctx, s.stay, req)
 }
 
+// submit sends f, which may hold the user's archive passwords, to the protector
+// the page belongs to and to nobody else.
 func (s *session) submit(ctx context.Context, base *url.URL, f form, values url.Values) (*page, error) {
-	target := base
+	target := *base
 	if f.action != "" {
 		u, err := base.Parse(f.action)
 		if err != nil {
 			return nil, err
 		}
-		target = u
+		target = *u
 	}
+	if host := siteHost(&target); !filecryptHosts[host] && !keeplinksHosts[host] {
+		return nil, fmt.Errorf("%w: the form leads to %s", ErrHandOver, target.Host)
+	}
+	target.Scheme = "https"
 	method, body := http.MethodPost, values.Encode()
 	if strings.EqualFold(f.method, http.MethodGet) {
-		t := *target
-		t.RawQuery = body
-		target, method, body = &t, http.MethodGet, ""
+		target.RawQuery = body
+		method, body = http.MethodGet, ""
 	}
 	req, err := http.NewRequest(method, target.String(), strings.NewReader(body))
 	if err != nil {
@@ -337,7 +352,7 @@ func (s *session) image(ctx context.Context, base *url.URL, src string) ([]byte,
 		return nil, err
 	}
 	req.Header.Set("Referer", base.String())
-	resp, err := s.hc.Do(req.WithContext(ctx))
+	resp, err := s.send(ctx, s.hc, req)
 	if err != nil {
 		return nil, err
 	}
