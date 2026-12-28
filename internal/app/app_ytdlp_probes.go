@@ -80,6 +80,13 @@ func (a *App) linkProbe(ctx context.Context, tp titleProber, rawurl string, sent
 	}
 }
 
+// probeSlots is how many yt-dlp processes look links up at once.
+var probeSlots = make(chan struct{}, 8)
+
+// maxWaitingProbes is how many look-ups may wait for a slot before the
+// extension's menu is told to come back.
+const maxWaitingProbes = 64
+
 func (a *App) runProbe(c *probeCall, tp titleProber, rawurl string, sent map[string]string, signIn bool) {
 	if !a.track() {
 		c.err = errors.New("the instance is shutting down")
@@ -88,6 +95,17 @@ func (a *App) runProbe(c *probeCall, tp titleProber, rawurl string, sent map[str
 	}
 	go func() {
 		defer a.wg.Done()
+		a.probesWaiting.Add(1)
+		select {
+		case probeSlots <- struct{}{}:
+			a.probesWaiting.Add(-1)
+			defer func() { <-probeSlots }()
+		case <-a.ctx.Done():
+			a.probesWaiting.Add(-1)
+			c.err = a.ctx.Err()
+			close(c.done)
+			return
+		}
 		ctx, cancel := context.WithTimeout(a.ctx, ytdlpProbeTimeout)
 		defer cancel()
 		if signIn {
@@ -207,6 +225,9 @@ func (a *App) LinkQualities(ctx context.Context, rawurl string, pinned, signIn b
 	tp, ok := a.ytdlpTitleProber()
 	if !ok {
 		return LinkMenus{}, errors.New(ytdlpMissing)
+	}
+	if a.probesWaiting.Load() >= maxWaitingProbes {
+		return LinkMenus{}, errors.New("too many links are being looked up, try again in a moment")
 	}
 	res, err := a.linkProbe(ctx, tp, rawurl, nil, signIn)
 	if err != nil {
