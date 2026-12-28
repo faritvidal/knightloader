@@ -12,7 +12,6 @@ import (
 	"html"
 	"io"
 	"log"
-	"net"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -25,6 +24,8 @@ import (
 
 	hostericons "github.com/junkerderprovinz/knightloader/assets/hoster-icons"
 	"github.com/junkerderprovinz/knightloader/internal/hostalias"
+	"github.com/junkerderprovinz/knightloader/internal/httpx"
+	"github.com/junkerderprovinz/knightloader/internal/vpnconn"
 )
 
 // offlineHosters are the hosters the shipped list names, by bare domain, and
@@ -70,8 +71,12 @@ var hostOfflineReason = OfflineReason
 
 // recheckOfflineHosters asks every offline hoster's site once, a few at a
 // time, and keeps which of them answer. An abandoned hoster's site still
-// answers, so it is not asked.
+// answers, so it is not asked. While hosters wait for a VPN that is down, no
+// site could answer.
 func (a *App) recheckOfflineHosters(ctx context.Context) {
+	if a.through(vpnconn.Hosters) && !a.VPN.Up() {
+		return
+	}
 	slots := make(chan struct{}, 8)
 	var wg sync.WaitGroup
 	for host := range offlineHosters {
@@ -141,11 +146,9 @@ const reachTimeout = 30 * time.Second
 
 // reachClient is iconClient without its shorter limits, so reachTimeout
 // alone decides.
-var reachClient = &http.Client{Transport: &http.Transport{
-	DialContext:         iconDialer.DialContext,
-	TLSHandshakeTimeout: 10 * time.Second,
-	MaxIdleConnsPerHost: 2,
-}}
+var reachClient = httpx.New(httpx.Options{
+	Timeout: httpx.NoTimeout, ResponseHeaderTimeout: reachTimeout, Class: httpx.ClassHosters,
+})
 
 // OfflineReason says why host's site is offline, or "" when it answers as the
 // hoster. A challenge or login page counts as the hoster, since a browser
@@ -153,7 +156,7 @@ var reachClient = &http.Client{Transport: &http.Transport{
 // a parked or expired domain, a web host's placeholder, a proxy whose server
 // is gone, or a redirect to some other site.
 func OfflineReason(ctx context.Context, host string) string {
-	if _, err := net.DefaultResolver.LookupHost(ctx, host); err != nil {
+	if !httpx.Resolves(ctx, httpx.ClassHosters, host) {
 		return OfflineNoDNS
 	}
 	return answers(ctx, "https://"+host, "http://"+host)

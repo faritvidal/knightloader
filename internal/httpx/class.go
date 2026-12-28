@@ -14,9 +14,9 @@ import (
 type Class string
 
 const (
-	// ClassDebrid is the calls to debrid services' APIs. A service ties the
-	// links it hands out to the address that asked, so they go wherever the
-	// downloads of those links go.
+	// ClassDebrid is the calls to debrid services' APIs, for an NZB as well. A
+	// service ties the links it hands out to the address that asked, so they go
+	// wherever the downloads of those links go.
 	ClassDebrid Class = "debrid"
 	// ClassHosters is what the app asks of the hosts behind the links it
 	// downloads from: checking a link, following its redirects, reading the
@@ -24,8 +24,9 @@ const (
 	ClassHosters Class = "hosters"
 	// ClassYtdlp is what the app asks of a media site before yt-dlp is run.
 	ClassYtdlp Class = "ytdlp"
-	// ClassUsenet is the calls to the services that fetch an NZB for the app.
-	ClassUsenet Class = "usenet"
+	// ClassTorrents is what the app asks for its torrents beside the torrent
+	// client, such as the public tracker list.
+	ClassTorrents Class = "torrents"
 )
 
 // errClassMoved is a connection dialled past the proxy its class was moved to

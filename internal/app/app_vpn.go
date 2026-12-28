@@ -4,6 +4,7 @@ import (
 	"context"
 	"log"
 	"net"
+	"net/netip"
 	"net/url"
 	"path/filepath"
 	"strings"
@@ -17,6 +18,7 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/proxycfg"
 	"github.com/junkerderprovinz/knightloader/internal/qbittorrent/nox"
 	"github.com/junkerderprovinz/knightloader/internal/resolver"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/remotefs"
 	"github.com/junkerderprovinz/knightloader/internal/socks5"
 	"github.com/junkerderprovinz/knightloader/internal/torrents"
 	"github.com/junkerderprovinz/knightloader/internal/usenet"
@@ -30,10 +32,10 @@ const vpnRouteID = "vpn"
 // vpnClasses are the requests of the app's own that each VPN switch carries
 // along with the downloads.
 var vpnClasses = map[vpnconn.Traffic]httpx.Class{
-	vpnconn.Hosters: httpx.ClassHosters,
-	vpnconn.Debrid:  httpx.ClassDebrid,
-	vpnconn.Ytdlp:   httpx.ClassYtdlp,
-	vpnconn.Usenet:  httpx.ClassUsenet,
+	vpnconn.Torrents: httpx.ClassTorrents,
+	vpnconn.Hosters:  httpx.ClassHosters,
+	vpnconn.Debrid:   httpx.ClassDebrid,
+	vpnconn.Ytdlp:    httpx.ClassYtdlp,
 }
 
 // openVPN sets up the VPN downloads can go through and takes up the provider
@@ -98,7 +100,11 @@ func (a *App) torrentsHeld() bool {
 
 // applyVPN moves every kind of traffic to where the VPN switches put it. The
 // engine's transfers follow at their next progress report (see keepOnRoute).
+// The tunnel's watcher and a changed switch both call it, and the one that
+// comes last has to see the switches as they are.
 func (a *App) applyVPN() {
+	a.vpnApply.Lock()
+	defer a.vpnApply.Unlock()
 	if err := a.pushTorrentConfig(); err != nil {
 		log.Printf("torrent network not applied: %v", err)
 	}
@@ -112,6 +118,11 @@ func (a *App) applyVPN() {
 			proxy = a.vpnProxy.URL()
 		}
 		httpx.SetClassProxy(c, proxy)
+	}
+	// A transfer on FTP or SFTP keeps the connection it has, so it is dialled
+	// again.
+	if on := a.through(vpnconn.Hosters); a.hostersVPN.Swap(on) != on {
+		a.spawn(a.redialRemoteServers)
 	}
 	// The Usenet servers' connections were dialled the way Usenet went then.
 	if on := a.through(vpnconn.Usenet); a.usenetVPN.Swap(on) != on {
@@ -156,8 +167,12 @@ func trafficOf(t *core.Task) vpnconn.Traffic {
 		return vpnconn.Torrents
 	case "ytdlp":
 		return vpnconn.Ytdlp
-	case usenet.ResolverID, local.ResolverID:
+	case local.ResolverID:
 		return vpnconn.Usenet
+	case usenet.ResolverID:
+		// Fetched from a debrid service, which ties its links to the address
+		// that asked its API.
+		return vpnconn.Debrid
 	}
 	if s, ok := accounts.Lookup(service); ok && s.Group == accounts.GroupDebrid {
 		return vpnconn.Debrid
@@ -166,12 +181,11 @@ func trafficOf(t *core.Task) vpnconn.Traffic {
 }
 
 // vpnRoute is the route of an engine download that goes through the VPN: a
-// hoster's, a debrid service's, or a file a Usenet service fetched. Torrents
-// are carried by the torrent client's own binding, and yt-dlp and the own
-// Usenet servers by their own hooks.
+// hoster's or a debrid service's. Torrents are carried by the torrent client's
+// own binding, and yt-dlp and the own Usenet servers by their own hooks.
 func (a *App) vpnRoute(t *core.Task) (proxycfg.Route, bool) {
 	switch tr := trafficOf(t); tr {
-	case vpnconn.Hosters, vpnconn.Debrid, vpnconn.Usenet:
+	case vpnconn.Hosters, vpnconn.Debrid:
 		if a.through(tr) {
 			u := a.vpnProxy.URL()
 			pass, _ := u.User.Password()
@@ -249,6 +263,45 @@ func (a *App) ytdlpProxy() string {
 		return ""
 	}
 	return a.vpnProxy.URL().String()
+}
+
+// dialHoster connects to an FTP or SFTP server, through the VPN while hosters
+// go through it. An address on the home network has no way through a tunnel.
+func (a *App) dialHoster(ctx context.Context, network, address string) (net.Conn, error) {
+	if ap, err := netip.ParseAddrPort(address); a.through(vpnconn.Hosters) && (err != nil || httpx.ScopeOf(ap.Addr()) == httpx.ScopePublic) {
+		return a.VPN.DialContext(ctx, network, address)
+	}
+	return httpx.DialContext(ctx, network, address)
+}
+
+// redialRemoteServers has the running FTP and SFTP transfers carry on over a
+// new connection.
+func (a *App) redialRemoteServers() {
+	a.bmu.RLock()
+	b := a.remotefs
+	a.bmu.RUnlock()
+	if b == nil {
+		return
+	}
+	a.mu.Lock()
+	var running []string
+	for id := range a.active {
+		if t := a.tasks[id]; t != nil && t.Resolver == remotefs.ResolverID {
+			running = append(running, id)
+		}
+	}
+	a.mu.Unlock()
+	for _, id := range running {
+		if !b.Halt(id) {
+			continue
+		}
+		a.mu.Lock()
+		active := a.active[id]
+		a.mu.Unlock()
+		if active {
+			b.Resume(id)
+		}
+	}
 }
 
 // usenetDialer dials the own Usenet servers through the VPN while Usenet goes

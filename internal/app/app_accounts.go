@@ -209,7 +209,7 @@ func (a *App) rewireBackends() {
 	// credentials only decide which https:// hosts it claims and which login
 	// each server gets. The logins are a plain map because Match runs with
 	// the app's lock held and must not read the encrypted store.
-	remoteDialer := remotefs.Dialer{KnownHostsFile: a.knownHostsPath()}
+	remoteDialer := remotefs.Dialer{KnownHostsFile: a.knownHostsPath(), Net: a.dialHoster}
 	remoteLogins := a.remotefsLogins()
 	a.Registry.Register(remotefs.Resolver{Accounts: remoteLogins, Dialer: remoteDialer})
 	a.remotefsBackend(eng).SetLogins(remoteLogins, remoteDialer)

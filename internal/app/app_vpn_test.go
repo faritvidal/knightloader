@@ -5,11 +5,15 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
+	"slices"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/junkerderprovinz/knightloader/internal/core"
 	"github.com/junkerderprovinz/knightloader/internal/httpx"
+	"github.com/junkerderprovinz/knightloader/internal/usenet/local"
 	"github.com/junkerderprovinz/knightloader/internal/vpn/vpntest"
 	"github.com/junkerderprovinz/knightloader/internal/vpnconn"
 )
@@ -18,7 +22,8 @@ func TestEachDownloadFallsUnderItsVPNSwitch(t *testing.T) {
 	cases := map[string]vpnconn.Traffic{
 		"torrent":         vpnconn.Torrents,
 		"ytdlp":           vpnconn.Ytdlp,
-		"usenet":          vpnconn.Usenet,
+		local.ResolverID:  vpnconn.Usenet,
+		"usenet":          vpnconn.Debrid,
 		"realdebrid":      vpnconn.Debrid,
 		"torbox#work":     vpnconn.Debrid,
 		"direct":          vpnconn.Hosters,
@@ -165,5 +170,49 @@ func TestAfterCloseHosterRequestsStayOffTheDirectConnection(t *testing.T) {
 	case <-reached:
 		t.Error("a hoster request went out directly after the app closed")
 	default:
+	}
+}
+
+func TestIconsAndTheHosterCheckTakeTheRouteOfTheHosters(t *testing.T) {
+	var asked []string
+	proxy := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		asked = append(asked, r.URL.String())
+		http.NotFound(w, r)
+	}))
+	t.Cleanup(proxy.Close)
+	at, err := url.Parse(proxy.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	httpx.SetClassProxy(httpx.ClassHosters, at)
+	t.Cleanup(func() { httpx.SetClassProxy(httpx.ClassHosters, nil) })
+
+	for _, c := range []*http.Client{iconClient, reachClient} {
+		if resp, err := browserGet(t.Context(), c, "http://hoster.example/", "*/*"); err == nil {
+			resp.Body.Close()
+		}
+	}
+	if !slices.Equal(asked, []string{"http://hoster.example/", "http://hoster.example/"}) {
+		t.Errorf("the hosters' proxy was asked for %q, want both requests", asked)
+	}
+}
+
+func TestOfflineHostersAreNotAskedWhileTheirTunnelIsDown(t *testing.T) {
+	t.Cleanup(func() { httpx.SetClassProxy(httpx.ClassHosters, nil) })
+	a := newAccountsTestApp(t)
+	var asked atomic.Int32
+	prev := hostOfflineReason
+	hostOfflineReason = func(context.Context, string) string { asked.Add(1); return OfflineNoDNS }
+	t.Cleanup(func() { hostOfflineReason = prev })
+	srv := connectedVPN(t, a)
+	a.VPN.SetRoutes(vpnconn.Routes{Hosters: true})
+	srv.Close()
+	a.VPN.Disconnect()
+	if _, err := a.VPN.Connect("custom", map[string]string{"config": srv.Config()}); err != nil {
+		t.Fatal(err)
+	}
+	a.recheckOfflineHosters(t.Context())
+	if n := asked.Load(); n != 0 {
+		t.Errorf("%d hosters were asked outside the VPN", n)
 	}
 }

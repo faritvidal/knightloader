@@ -354,16 +354,20 @@ type App struct {
 	// last ran.
 	torrentsVPN atomic.Bool
 	usenetDial  *usenetDialer
-	// usenetVPN is whether Usenet went through the VPN when applyVPN last ran.
-	usenetVPN atomic.Bool
-	// cnlContainer is set while a container posted through Click'n'Load is
-	// being opened.
-	cnlContainer atomic.Bool
 	// probesWaiting counts the yt-dlp look-ups waiting for a slot.
 	probesWaiting atomic.Int32
 
 	// vpnApply lets one applyVPN run at a time.
 	vpnApply sync.Mutex
+	// usenetVPN is whether Usenet went through the VPN when applyVPN last ran.
+	usenetVPN atomic.Bool
+
+	// hostersVPN is whether hosters went through the VPN when applyVPN last
+	// ran.
+	hostersVPN atomic.Bool
+	// cnlContainer is set while a container posted through Click'n'Load is
+	// being opened.
+	cnlContainer atomic.Bool
 
 	// wmu serialises changes to watcher, which is replaced whenever the watched
 	// folders change. The pointer itself is atomic so that a reader never waits
