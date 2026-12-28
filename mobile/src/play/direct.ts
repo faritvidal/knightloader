@@ -13,6 +13,7 @@ import { request } from '../api/client';
 import { currentConnection } from '../api/moved';
 import { sealSignedCall } from '../api/relayFrame';
 import { fromHex } from '../api/sha256';
+import { privateIPv4 } from '../net/localHost';
 import type { ServerConnection } from '../api/types';
 import { memberOptions } from '../storage/relayIdentity';
 import { DialBack } from './dialBack';
@@ -29,6 +30,10 @@ const DIAL_PATH = '/connect/dial';
 // A piece on the local network comes in well under this, and an address that
 // stopped answering should hand the playback to the relay soon.
 const CALL_TIMEOUT_MS = 15_000;
+
+// An answer is the bytes asked for, their seals and its heads, and a refusal
+// is a sentence in base64 twice over.
+const ANSWER_EXTRA = 64 << 10;
 
 // Connecting takes milliseconds there. A container names an address of its own
 // that nobody outside its computer reaches, and that should not hold a file up.
@@ -76,7 +81,7 @@ export async function directReaders(saved: ServerConnection, id: string, file: s
   if (base !== '/api' || !conn.peerAuthKey || !conn.relayFrameKey) return [];
   const hello = await request<{ url?: string }>(conn, '', HELLO_PATH).catch(() => null);
   // An instance served under a base path takes direct calls under it too.
-  const at = /^http:\/\/([a-z0-9.-]+)(?::(\d+))?(\/[^?#]*)?$/i.exec(hello?.url ?? '');
+  const at = /^http:\/\/([\d.]+)(?::(\d+))?((?:\/[\w.~%-]+)*\/?)$/.exec(hello?.url ?? '');
   const { selfId, memberSeed } = await memberOptions(conn.relayKey);
   if (!memberSeed) return [];
   const frameKey = fromHex(conn.relayFrameKey);
@@ -95,7 +100,7 @@ export async function directReaders(saved: ServerConnection, id: string, file: s
       `POST ${path} HTTP/1.0\r\nHost: ${host}\r\nContent-Type: application/json\r\n` +
       `Content-Length: ${body.length}\r\nX-Knightloader-Peer: ${selfId}\r\nX-Knightloader-Target: ${target}\r\n` +
       `X-Knightloader-Time: ${unix}\r\nX-Knightloader-Signature: ${directSignature(peerAuth, selfId, unix, body)}\r\n\r\n`;
-    const raw = await exchange(connect, head, body);
+    const raw = await exchange(connect, head, body, 2 * length + ANSWER_EXTRA);
     if (/^HTTP\/1\.\d 503 /.test(String.fromCharCode(...raw.subarray(0, 16)))) throw new StreamBusy();
     const answer = await readAnswer(raw, { frameKey, requestId, target, sealedCall: base64Decode(sealed) }, nativeCrypto);
     if (answer.status === 503) throw new StreamBusy();
@@ -104,8 +109,8 @@ export async function directReaders(saved: ServerConnection, id: string, file: s
   };
 
   const readers: RangeReader[] = [];
-  if (at) {
-    const [, host, port = '80', under = ''] = at;
+  if (at && privateIPv4(at[1])) {
+    const [, host, port = '80', under] = at;
     readers.push(over(under.replace(/\/$/, '') + DIRECT_PATH, `${host}:${port}`, () => connectTo(host, Number(port))));
   }
   const back = dialBacks.get(target) ?? new DialBack(() => KnightWatch?.lanAddress() ?? null);
@@ -136,11 +141,16 @@ function connectTo(host: string, port: number): Promise<Socket> {
   });
 }
 
-/** exchange sends one HTTP/1.0 request and reads the answer until the instance closes. */
-async function exchange(connect: Connect, head: string, body: Uint8Array): Promise<Uint8Array> {
+/**
+ * exchange sends one HTTP/1.0 request and reads the answer until the instance
+ * closes. Who sends it shows only in the whole answer, so one longer than most
+ * bytes is given up on.
+ */
+async function exchange(connect: Connect, head: string, body: Uint8Array, most: number): Promise<Uint8Array> {
   const socket = await connect();
   return new Promise((resolve, reject) => {
     const chunks: Uint8Array[] = [];
+    let got = 0;
     let timer: ReturnType<typeof setTimeout>;
     const quiet = () => {
       clearTimeout(timer);
@@ -151,7 +161,15 @@ async function exchange(connect: Connect, head: string, body: Uint8Array): Promi
     };
     quiet();
     socket.on('data', (chunk) => {
-      chunks.push(typeof chunk === 'string' ? new Uint8Array(utf8ToBytes(chunk)) : new Uint8Array(chunk));
+      const bytes = typeof chunk === 'string' ? new Uint8Array(utf8ToBytes(chunk)) : new Uint8Array(chunk);
+      got += bytes.length;
+      if (got > most) {
+        clearTimeout(timer);
+        socket.destroy();
+        reject(new Error('the answer on the local network is longer than what was asked for'));
+        return;
+      }
+      chunks.push(bytes);
       quiet();
     });
     socket.on('error', (err) => {
@@ -160,7 +178,7 @@ async function exchange(connect: Connect, head: string, body: Uint8Array): Promi
     });
     socket.on('close', () => {
       clearTimeout(timer);
-      const out = new Uint8Array(chunks.reduce((n, c) => n + c.length, 0));
+      const out = new Uint8Array(got);
       let at = 0;
       for (const c of chunks) {
         out.set(c, at);
