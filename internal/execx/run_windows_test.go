@@ -78,6 +78,20 @@ func TestABatchFileNamedWithTrailingDotsOrSpacesGetsItsArgumentsAsText(t *testin
 	}
 }
 
+func TestABatchFileNamedWithoutItsExtensionGetsItsArgumentsAsText(t *testing.T) {
+	bat := filepath.Join(t.TempDir(), "after.bat")
+	if err := os.WriteFile(bat, []byte("@echo off\r\necho one=[%1]\r\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	out, err := Run(context.Background(), strings.TrimSuffix(bat, ".bat"), []string{"x&echo.INJECTED"}, os.Environ())
+	if hasLine(out, "INJECTED") {
+		t.Errorf("cmd.exe ran a command out of an argument:\n%s", out)
+	}
+	if err != nil || !hasLine(out, `one=["x&echo.INJECTED"]`) {
+		t.Errorf("the batch file did not get its argument (%v):\n%s", err, out)
+	}
+}
+
 func TestABatchFileIsNotHandedALineBreak(t *testing.T) {
 	bat := filepath.Join(t.TempDir(), "after.cmd")
 	if err := os.WriteFile(bat, []byte("@echo off\r\necho ran\r\n"), 0o644); err != nil {
