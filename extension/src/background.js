@@ -157,8 +157,9 @@ chrome.contextMenus?.onClicked.addListener(async (info, tab) => {
 
 /**
  * sendToInstance sends a payload to the group. With one instance it goes
- * straight through; with more, the popup opens preset to the default. The group
- * is read live from the relay, so only instances that are online are offered.
+ * straight through; with more, or with one the user has yet to pick, the popup
+ * opens preset to the default. The group is read live from the relay, so only
+ * instances that are online are offered.
  */
 async function sendToInstance(payload, origin, pageUrl) {
   let siblings;
@@ -181,7 +182,7 @@ async function sendToInstance(payload, origin, pageUrl) {
   // A Click'n'Load batch always goes through the popup, even with one
   // instance, because the page acted rather than the user and the countdown
   // and its cancel are there to catch it.
-  if (siblings.length === 1 && origin !== 'cnl') {
+  if (siblings.length === 1 && !siblings[0].waiting && origin !== 'cnl') {
     await deliver(siblings[0].instanceId, payload);
     return;
   }

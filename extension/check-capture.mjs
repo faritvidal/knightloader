@@ -262,6 +262,32 @@ for (const chromium of [true, false]) {
   if (posted.file !== true || posted.name !== 'report.pdf') fail(`a download was not posted as the file the browser named: ${JSON.stringify(posted)}`);
 }
 
+// The site's cookies go to the default instance or nowhere, so a download
+// stays in the browser while that instance is away.
+{
+  const { chrome, store } = makeChrome();
+  const ctx = load(chrome);
+  const [nas, desk] = ['a', 'b'].map((c) => ({ instanceId: c.repeat(40) }));
+  const went = [];
+  ctx.withGroup = async (work) => work({
+    siblings: [nas, desk],
+    call: async (to, _method, path) => {
+      if (path === '/api/links') went.push(to[0]);
+      return { status: 200, body: path === '/api/links' ? '[{"id":"1"}]' : '{}' };
+    },
+  });
+  const hand = vm.runInContext('handLinkOver', ctx);
+  const link = { url: 'https://files.example/get/film.mkv', headers: { Cookie: 'session=abc' } };
+  store.defaultInstance = 'c'.repeat(40);
+  if (await hand(link)) fail('a download went to another instance while the default one was away');
+  if (await hand({ ...link, target: 'd'.repeat(40) })) fail('a stream went to another instance than the one picked in the popup');
+  store.defaultInstance = desk.instanceId;
+  await hand(link);
+  delete store.defaultInstance;
+  await hand(link);
+  if (went.join() !== 'b,a') fail(`the downloads went to ${went.join()}, want the default instance b, then the first one while none is chosen`);
+}
+
 // Switched off, nothing is touched.
 {
   const { chrome, calls, store } = makeChrome();

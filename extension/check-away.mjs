@@ -33,6 +33,7 @@ const nas = { instanceId: 'nas', name: 'Unraid', deployment: 'container' };
 async function view(siblings, roster) {
   ctx.session = {
     siblings,
+    waiting: [],
     call: async (_id, _method, path) => {
       if (path === '/api/group/apps') return { status: 200, body: JSON.stringify(roster) };
       return { status: 200, body: '{}' };
@@ -61,6 +62,7 @@ expect('an instance left behind is not listed as away as well', moved.away, []);
 
 ctx.session = {
   siblings: [{ instanceId: 'desk', name: 'Zathallia', deployment: 'desktop' }],
+  waiting: [],
   call: async () => ({ status: 423, body: JSON.stringify({ code: 'desktopLocked', error: 'the desktop app is locked' }) }),
 };
 const [locked] = (await ctx.groupView('')).instances;
@@ -86,6 +88,9 @@ vm.runInContext(readFileSync(join(here, 'src', 'i18n.js'), 'utf8'), page);
 for (const file of ['shared.js', 'group.js']) vm.runInContext(readFileSync(join(here, 'src', file), 'utf8'), page);
 const badge = all(page.instanceCard(locked, { status: null })).find((el) => el.className.startsWith('glim-status'));
 expect('the card of a locked desktop app', [badge?.textContent, badge?.className], ['Locked', 'glim-status glim-status--wait']);
+const unknown = all(page.instanceCard({ instanceId: 'abcd'.repeat(10), waiting: true, key: 'abcd abcd abcd abcd' }, { status: null })).map((el) => el.textContent);
+expect('an instance the group has not vouched for waits for the user', unknown.includes('Waiting for approval') && !unknown.includes('Not reachable'), true);
+expect('and shows the key its Pairing page shows', unknown.includes('abcd abcd abcd abcd'), true);
 
 const words = vm.createContext({ navigator: { language: 'en', languages: ['en'] } });
 vm.runInContext(readFileSync(join(here, 'src', 'i18n.js'), 'utf8') + ';globalThis.MESSAGES = MESSAGES;', words);

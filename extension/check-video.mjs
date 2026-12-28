@@ -722,6 +722,7 @@ function loadBackground(chrome) {
   const withGroup = ctx.withGroup;
   const oneInstance = async (work) => work({
     siblings: [{ instanceId: 'inst-1' }],
+    waiting: [],
     call: async (target, method, path, body) => { sent.push({ target, method, path, body: body ? JSON.parse(body) : undefined }); return answer; },
   });
   ctx.withGroup = oneInstance;
@@ -917,6 +918,7 @@ function loadBackground(chrome) {
   const posted = [];
   ctx.withGroup = async (work) => work({
     siblings: [{ instanceId: 'inst-1' }],
+    waiting: [],
     call: async (target, method, path) => {
       posted.push(`${method} ${path}`);
       return { status: 200, body: '{"tasks":[{"id":"a"}],"listed":[]}' };

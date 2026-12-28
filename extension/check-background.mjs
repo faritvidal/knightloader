@@ -593,7 +593,7 @@ for (const granted of [true, false]) {
     const b64 = (h) => Buffer.from(h, 'hex').toString('base64');
     ctx.moved = JSON.stringify({ group: moved.groupKey, frame: b64(moved.frameKey), peerAuth: b64(moved.peerAuthKey) });
     vm.runInContext(
-      "relaySession = (opts, work) => { record(opts); return work({ siblings: [{ instanceId: 'a'.repeat(40) }], call: async (t, m, p) => (p === '/kit/fortress/v1/moved' ? { status: 200, body: moved } : { status: 200, body: '[]' }) }); }",
+      "relaySession = (opts, work) => { record(opts); return work({ siblings: [{ instanceId: 'a'.repeat(40), sealed: true }], call: async (t, m, p) => (p === '/kit/fortress/v1/moved' ? { status: 200, body: moved } : { status: 200, body: '[]' }) }); }",
       ctx,
     );
     return { opened, run: (name) => vm.runInContext(name, ctx) };

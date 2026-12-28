@@ -227,7 +227,7 @@ async function loadStatus() {
   // the list under the reader.
   group = group.map((g) => {
     const row = byId.get(g.instanceId);
-    return row ? { ...g, status: row.status, refusal: row.refusal } : g;
+    return row ? { ...g, status: row.status, refusal: row.refusal, waiting: row.waiting } : g;
   });
   await renderTargets();
 }
@@ -403,9 +403,9 @@ cnlAccessOpenEl.addEventListener('click', () => chrome.runtime.openOptionsPage()
 
 sendBtn.addEventListener('click', async () => {
   cancelCountdown();
-  // With no instance online nothing is chosen, so stop before the tab is
-  // read.
-  if (!chosen) return;
+  // Nothing is chosen with no instance online, or with only ones the user has
+  // yet to pick, so stop before the tab is read.
+  if (!chosen) return shake(sendBtn);
   // The tab is read on the press, not when the popup opens, as the privacy
   // policy says.
   const payload = pending ? pending.payload : await currentTabPayload();
@@ -432,6 +432,7 @@ async function currentTabPayload() {
  * waits for the relay.
  */
 async function handOver(message) {
+  if (group.some((g) => g.waiting && g.instanceId === message.target)) await confirmInstance(message.target);
   try {
     await chrome.runtime.sendMessage(message);
   } catch {

@@ -117,11 +117,14 @@ function instanceCard(inst, { index, isDefault, isChosen, onPick, onSetDefault, 
   // not ask, and a card that never checked must not claim to be online. A
   // locked desktop app answers and waits for its owner, which is no fault.
   const locked = status === null && inst.refusal === 'refusal.desktopLocked';
-  if (status !== undefined) {
+  if (status !== undefined || inst.waiting) {
     const top = document.createElement('span');
     top.className = 'glim-instance-top';
     const badge = document.createElement('span');
-    if (locked) {
+    if (inst.waiting) {
+      badge.className = 'glim-status glim-status--wait';
+      badge.textContent = t('device.pending');
+    } else if (locked) {
       badge.className = 'glim-status glim-status--wait';
       badge.textContent = t('instance.locked');
     } else {
@@ -135,8 +138,14 @@ function instanceCard(inst, { index, isDefault, isChosen, onPick, onSetDefault, 
   }
 
   // What the instance is doing. The popup does not ask, so it stays fast;
-  // null means it asked and got no answer.
-  if (status !== undefined) {
+  // null means it asked and got no answer. One the group has not vouched for
+  // shows its key instead, to compare with the one on its Pairing page.
+  if (inst.waiting) {
+    const line = document.createElement('span');
+    line.className = 'glim-instance-stats glim-num';
+    line.textContent = inst.key;
+    body.appendChild(line);
+  } else if (status !== undefined) {
     const line = document.createElement('span');
     line.className = 'glim-instance-stats glim-num';
     line.textContent = locked ? t('refusal.desktopLocked') : status === null ? t('instance.notReachable') : statusLine(status);

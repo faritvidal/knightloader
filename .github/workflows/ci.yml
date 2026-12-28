@@ -598,6 +598,9 @@ jobs:
       - name: Relay socket
         run: node extension/check-relay-socket.mjs
 
+      - name: Approved instances
+        run: node extension/check-approved.mjs
+
       - name: Member refusals
         run: node extension/check-member-refusals.mjs
 

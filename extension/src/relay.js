@@ -265,7 +265,9 @@ function openRelaySocket(url) {
  * relaySession opens one socket, joins the group, calls `work` with
  * { siblings, call } and closes again, resolving with what `work` returns.
  * `siblings` leaves out clients such as phones and browsers, which cannot take
- * a download. `selfId` routes this one session; `memberId`, when given, is
+ * a download, and marks as `sealed` those that hold the group's words, which
+ * says nothing of whether the group approved them. `onRemoved` gets the id of
+ * an instance that says it took this browser out. `selfId` routes this one session; `memberId`, when given, is
  * what the group knows the browser by, and travels only inside the seals;
  * `memberKey` signs its calls under that id (see relaySealCall). An error
  * carries the code 'relay-unreachable' when the relay could not be reached or
@@ -335,10 +337,11 @@ async function relaySession({ url, key, frameKey, selfId, memberId, memberKey, s
         // relay can write plaintext fields itself, so an announce without a
         // seal, or with one that does not open, is listed as a bare id.
         let id = {};
+        let opened = false;
         if (typeof d.sealed === 'string' && d.sealed) {
           const plain = await relayOpen(frameKey, relayAnnounceAAD(d.instanceId), d.sealed);
-          id = {};
           if (plain) {
+            opened = true;
             try {
               id = JSON.parse(relayFromUtf8(plain));
             } catch {
@@ -352,6 +355,7 @@ async function relaySession({ url, key, frameKey, selfId, memberId, memberKey, s
           name: typeof id.name === 'string' ? id.name : '',
           deployment: typeof id.deployment === 'string' ? id.deployment : '',
           client: id.client === true,
+          sealed: opened,
         });
         onRosterFrame?.();
         return;
@@ -462,7 +466,7 @@ async function relaySession({ url, key, frameKey, selfId, memberId, memberKey, s
       });
       send(RELAY_PROXY_REQUEST, { requestId, target, sealed });
       const res = await answer;
-      if (res.status === 410 && res.body === 'removed') await onRemoved?.();
+      if (res.status === 410 && res.body === 'removed') await onRemoved?.(target);
       return res;
     };
 

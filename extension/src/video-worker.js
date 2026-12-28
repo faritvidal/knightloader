@@ -195,8 +195,9 @@ async function sendVideo(frameUrl, msg, sender) {
   const send = await videoSend(frameUrl, msg);
   if (!send) return { result: 'refused' };
   try {
-    return await withGroup(async ({ siblings, call }) => {
-      if (siblings.length > 1) return askVideoTarget(siblings, send, msg, sender);
+    return await withGroup(async ({ siblings, waiting, call }) => {
+      const offered = [...siblings, ...waiting];
+      if (offered.length > 1 || offered[0]?.waiting) return askVideoTarget(offered, send, msg, sender);
       const target = defaultOf(siblings, await readDefaultTarget());
       if (!target) return { result: 'offline' };
       return postVideo(call, target, send);
