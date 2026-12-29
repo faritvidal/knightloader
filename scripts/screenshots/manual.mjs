@@ -264,9 +264,9 @@ const SCENES = [
     async act(page) {
       await open('Own server')(page);
       await page.waitForTimeout(500);
-      await dialog(page).locator('input').nth(0).fill('seedbox.example.net');
-      await dialog(page).locator('input').nth(1).fill('knight');
-      await dialog(page).locator('input').nth(2).fill('swordfish-and-chips');
+      await field(page, 'Hostname').fill('sftp://seedbox.example.net');
+      await field(page, 'Username').fill('knight');
+      await dialog(page).locator('input[type=password]').fill('swordfish-and-chips');
     },
   },
   {

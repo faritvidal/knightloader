@@ -99,7 +99,7 @@ Eine Seedbox ist ein gemieteter Server, der Torrents für dich herunterlädt. Kn
     sftp://seedbox.example.net/downloads/
     ```
 
-![Das Fenster Seedbox hinzufügen mit Hostname, Benutzername und Passwort.](assets/screenshots/getting-links-in-seedbox.png)
+![Das Fenster Seedbox hinzufügen mit Hostname, Protokoll, Port, Benutzername und Passwort.](assets/screenshots/getting-links-in-seedbox.png)
 
 Bei einem Link zu einem Ordner kommen alle Dateien darin dazu, auch die aus Unterordnern.
 

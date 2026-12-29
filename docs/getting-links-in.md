@@ -99,7 +99,7 @@ A seedbox is a rented server that downloads torrents for you. KnightLoader fetch
     sftp://seedbox.example.net/downloads/
     ```
 
-![The window Add a seedbox with the hostname, the username and the password.](assets/screenshots/getting-links-in-seedbox.png)
+![The window Add a seedbox with the hostname, protocol, port, username and password.](assets/screenshots/getting-links-in-seedbox.png)
 
 A folder link adds every file in it, subfolders included.
 
