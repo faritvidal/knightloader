@@ -891,10 +891,10 @@ export const en = {
   // collector.toastStaged/toastNone and list.failed rather than adding a
   // third phrasing of the same three states.
   'intake.clipboardWatch': 'Watch the clipboard',
-  'intake.clipboardWatchHint': 'Every link you copy anywhere goes straight into the link collector, as long as this tab is open and in the foreground. Ctrl+V inside KnightLoader always works and needs none of this.',
+  'intake.clipboardWatchHint': 'Every link you copy anywhere goes straight into the link collector, as long as this tab is open and in the foreground. KnightLoader asks before it adds magnet links and links that lead into your home network. Ctrl+V inside KnightLoader always works and needs none of this.',
   'intake.clipboardWatchUnavailable': 'Not available here: your browser only lets a page read the clipboard over HTTPS or on localhost. Ctrl+V inside KnightLoader works either way.',
   'intake.clipboardWatchDenied': 'Clipboard watch switched off: {reason}',
-  'intake.clipboardWatchHintDesktop': 'Every link you copy anywhere goes straight into the link collector, even while KnightLoader is hidden in the tray. Only the links are taken from the clipboard. Ctrl+V inside KnightLoader always works without this.',
+  'intake.clipboardWatchHintDesktop': 'Every link you copy anywhere goes straight into the link collector, even while KnightLoader is hidden in the tray. KnightLoader asks before it adds magnet links and links that lead into your home network. Only the links are taken from the clipboard. Ctrl+V inside KnightLoader always works without this.',
   'intake.clipboardWatchTarget': 'Send copied links to',
   'intake.clipboardWatchTargetHint': 'This instance, or another one listed under Instances, such as a NAS paired with the twelve words. Only the links are sent, nothing else from the clipboard.',
   'intake.clipboardWatchLimited': 'On Wayland, KnightLoader only sees the clipboard while its window is in front. With wl-clipboard installed it can watch in the background on desktops that allow it, such as KDE or Sway. GNOME does not allow it.',
@@ -903,6 +903,10 @@ export const en = {
   'linkPopup.caught': 'Caught {n} links',
   'linkPopup.from': 'from {host}',
   'linkPopup.open': 'Click to open the link collector',
+  'intake.heldTitleOne': 'Add this copied link?',
+  'intake.heldTitle': 'Add these copied links?',
+  'intake.heldHint': 'A website can put a link on your clipboard without you noticing, so KnightLoader asks before it adds magnet links and links that lead into your home network.',
+  'intake.heldAdd': 'Add',
   'intake.clipboardPopup': 'Pop up when links come in',
   'intake.clipboardPopupHint': 'A small note pops up on the screen and says how many links the clipboard watch caught. A click on it opens the link collector.',
   'intake.clipboardPopupTime': 'How long it stays',

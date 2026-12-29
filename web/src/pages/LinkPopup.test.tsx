@@ -4,7 +4,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { PopupPlace } from '../lib/clipboardWatch';
-import { dismissPopup, onLinkPopup, openFromPopup, popupNow, type PopupBatch } from '../lib/desktop';
+import { addFromPopup, dismissPopup, onLinkPopup, openFromPopup, popupNow, type PopupBatch } from '../lib/desktop';
 import { I18nProvider } from '../lib/i18n';
 import { LEAVE_MS, LinkPopup } from './LinkPopup';
 
@@ -14,6 +14,7 @@ vi.mock('../lib/desktop', async (importOriginal) => ({
   popupNow: vi.fn(async () => ({ seq: 0, from: 0, n: 0, seconds: 5, place: 'bottom-right' })),
   dismissPopup: vi.fn(async () => {}),
   openFromPopup: vi.fn(async () => {}),
+  addFromPopup: vi.fn(async () => {}),
 }));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -109,6 +110,31 @@ describe('the link popup', () => {
     wait(LEAVE_MS);
     expect(note()).toBeNull();
     expect(dismissPopup).toHaveBeenCalledWith(1);
+  });
+
+  it('asks about links that wait, and stays until it has an answer', async () => {
+    await render();
+    tell({ seconds: 0, held: 'http://192.168.1.1/a' });
+    expect(note()?.textContent).toContain('Add this copied link?');
+    expect(note()?.textContent).toContain('192.168.1.1');
+    wait(60_000);
+    expect(note()?.classList).not.toContain('kl-popup-leave');
+
+    tell({ seq: 2, n: 2, seconds: 0, held: 'http://192.168.1.1/a\nmagnet:?xt=urn:btih:abc' });
+    expect(note()?.textContent).toContain('Add these copied links?');
+    act(() => [...note()!.querySelectorAll('button')].find((b) => b.textContent === 'Add')!.click());
+    expect(addFromPopup).toHaveBeenCalledWith(2);
+    expect(note()).toBeNull();
+  });
+
+  it('adds nothing when the question is turned down', async () => {
+    await render();
+    tell({ seconds: 0, held: 'http://192.168.1.1/a' });
+    act(() => [...note()!.querySelectorAll('button')].find((b) => b.textContent === 'Cancel')!.click());
+    wait(LEAVE_MS);
+    expect(note()).toBeNull();
+    expect(dismissPopup).toHaveBeenCalledWith(1);
+    expect(addFromPopup).not.toHaveBeenCalled();
   });
 
   it('stays until clicked when it has no time', async () => {

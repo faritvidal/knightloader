@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { HeldLinks } from './HeldLinks';
 import { addLinksWithOptions, uploadContainer } from '../lib/api';
 import { containerRefusal, isEditableTarget, message, stagedReport } from '../lib/intake';
 import { readUIState } from '../lib/uistate';
@@ -26,6 +27,7 @@ export function GlobalIntake() {
   // The target reads as this instance until the stored one arrives, and a
   // watch started before that would lease here first and then move.
   const [targetRead, setTargetRead] = useState(false);
+  const [held, setHeld] = useState<string[]>([]);
   useEffect(() => {
     let live = true;
     readUIState().then(() => live && setTargetRead(true));
@@ -131,6 +133,11 @@ export function GlobalIntake() {
         case 'none':
           // Usually a re-copied link already in the collector.
           break;
+        case 'held':
+          // The desktop app's corner popup asks, with the window hidden too.
+          if (isDesktop() && popup) break;
+          setHeld((waiting) => [...new Set([...waiting, ...o.links])]);
+          break;
         case 'denied':
           setWatch(false);
           toast(t('intake.clipboardWatchDenied', { reason: o.reason }), 'fail');
@@ -155,5 +162,7 @@ export function GlobalIntake() {
     };
   }, [watch, setWatch, target, targetRead]);
 
-  return null;
+  // A link copied while the last answer goes out stays for the next question.
+  const answered = () => setHeld((waiting) => waiting.filter((link) => !held.includes(link)));
+  return held.length > 0 ? <HeldLinks links={held} target={target} onClose={answered} /> : null;
 }

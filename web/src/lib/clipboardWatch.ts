@@ -13,7 +13,7 @@
 // its window is hidden, and the page there only shows what it reports.
 //
 // Ctrl+V in the window works everywhere, through GlobalIntake.
-import { addLinks, apiBase } from './api';
+import { addLinksWithOptions, apiBase } from './api';
 import { isDesktop } from './desktop';
 
 /** Whether this page can watch the clipboard at all. It cannot change
@@ -65,10 +65,33 @@ export function clipboardLinks(text: string): string[] {
   return Array.from(text.matchAll(every), (m) => m[0].trim());
 }
 
+/**
+ * linkNames is the line that says where links lead, for a question about them:
+ * each host once, and a magnet by the name it carries.
+ */
+export function linkNames(links: string[]): string {
+  const names = new Set(
+    links.map((link) => {
+      try {
+        const url = new URL(link);
+        if (url.protocol !== 'magnet:') return url.hostname;
+        const name = url.searchParams.get('dn');
+        return name ? `Magnet: ${name}` : 'Magnet';
+      } catch {
+        return link;
+      }
+    }),
+  );
+  const shown = [...names].slice(0, 3).join(', ');
+  return names.size > 3 ? `${shown} +${names.size - 3}` : shown;
+}
+
 export type WatchOutcome =
   /** Only the desktop app names the host, the one every added link shares. */
   | { kind: 'staged'; n: number; host?: string }
   | { kind: 'none' }
+  /** Magnet links and links into the home network, which wait for an answer. */
+  | { kind: 'held'; links: string[] }
   | { kind: 'denied'; reason: string }
   | { kind: 'failed'; reason: string }
   /** Only the desktop app on a Wayland session without wl-paste's watch
@@ -126,9 +149,11 @@ export function startClipboardWatch(target: string, onOutcome: (o: WatchOutcome)
     if (links.length === 0) return schedule();
 
     try {
-      const created = await addLinks(links.join('\n'), '', apiBase(target));
+      const { tasks, held } = await addLinksWithOptions(links.join('\n'), { package: '', clipboard: true }, apiBase(target));
+      if (held.length) onOutcome({ kind: 'held', links: held });
       // A link already in the collector answers with an empty list; not a failure.
-      onOutcome(created.length ? { kind: 'staged', n: created.length } : { kind: 'none' });
+      if (tasks.length) onOutcome({ kind: 'staged', n: tasks.length });
+      else if (!held.length) onOutcome({ kind: 'none' });
     } catch (e) {
       onOutcome({ kind: 'failed', reason: e instanceof Error ? e.message : String(e) });
     }
