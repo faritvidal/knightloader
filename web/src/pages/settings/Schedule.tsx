@@ -681,7 +681,7 @@ function EntryRow({
           type="button"
           onClick={onToggle}
           aria-haspopup="dialog"
-          aria-label={t('settings.schedule.edit')}
+          aria-label={`${t('settings.schedule.edit')}: ${description}`}
           className={`flex min-w-0 flex-1 basis-48 items-center gap-3 text-start ${entry.disabled ? 'opacity-55' : ''}`}
         >
           <span className="glim-num w-5 shrink-0 text-xs text-stone-textMuted">{index + 1}</span>
