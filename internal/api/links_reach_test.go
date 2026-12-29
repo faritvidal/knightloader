@@ -114,6 +114,28 @@ func TestAForwardedLinkOfATokenWithoutAdminStaysOnTheInternet(t *testing.T) {
 	wantOnlyTheOutsideFile(t, "a forwarded call", peer)
 }
 
+func TestAHashInAForwardedCallDoesNotFreeItsLinks(t *testing.T) {
+	t.Parallel()
+	here, a := lockedServer(t)
+	there, peer := testServer(t)
+	t.Cleanup(there.Close)
+	uncrawled(t, peer)
+	a.Federation.SetGroup(&servedMember{url: there.URL})
+	req, err := http.NewRequest(http.MethodPost, here.URL+"/api/instances/"+nasID+"/links", strings.NewReader(`{"links":"`+outsideFile+`\n`+lanFile+`"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.URL.RawQuery = "x#"
+	req.Header.Set("Authorization", "Bearer "+addingToken(t, a))
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	wantOnlyTheOutsideFile(t, "a forwarded call with a # in its query", peer)
+}
+
 func TestTheMCPToolsAddLinksOnTheInternetAlone(t *testing.T) {
 	t.Parallel()
 	a := testApp(t)
