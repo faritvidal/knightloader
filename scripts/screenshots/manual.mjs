@@ -387,7 +387,7 @@ const SCENES = [
   {
     name: 'automation-target', path: '/settings/automation', ready: 'Event targets', window: true,
     answers: {
-      ...AUTOMATION, ...feature('eventtargets'), ...settings({ notifyChannels: [DISCORD] }),
+      ...AUTOMATION, ...settings({ notifyChannels: [DISCORD] }),
     },
     act: (page) => page.getByRole('button', { name: ui('Edit', { start: true }) }).last().click(),
   },

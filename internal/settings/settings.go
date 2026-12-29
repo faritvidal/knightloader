@@ -765,10 +765,6 @@ type Settings struct {
 	// KnownDomains.
 	AllowedHosts []string `json:"allowedHosts"`
 
-	// FortressDevice is the name the other apps of the fortress know this
-	// server by, empty for the one KnightLoader finds.
-	FortressDevice string `json:"fortressDevice"`
-
 	// TrustedProxies are the reverse proxies, as IP addresses or CIDR ranges,
 	// whose X-Forwarded-For the sign-in throttle reads. See
 	// settings_access.go.
@@ -1036,6 +1032,19 @@ func migrate(raw []byte, n Settings) Settings {
 	n = migrateUploadLimit(raw, n)
 	n = migrateComponentsAutoUpdate(raw, n)
 	n = migrateAutoUpdateCheck(raw, n)
+	n = migrateFortressDevice(raw, n)
+	return n
+}
+
+// migrateFortressDevice keeps the name an older version asked for in the
+// fortress alone, where the instance has none of its own.
+func migrateFortressDevice(raw []byte, n Settings) Settings {
+	var old struct {
+		Device string `json:"fortressDevice"`
+	}
+	if err := json.Unmarshal(raw, &old); err == nil && n.InstanceName == "" {
+		n.InstanceName = old.Device
+	}
 	return n
 }
 

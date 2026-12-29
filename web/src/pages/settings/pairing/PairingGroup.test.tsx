@@ -275,7 +275,8 @@ describe('PairingGroup', () => {
     await act(async () => tile('Nothing entered over there yet?').click());
     const field = dialog()!.querySelector<HTMLInputElement>('input[type="password"]')!;
     // A browser presses the form's submit button on Enter, which jsdom leaves out.
-    const enter = () => act(async () => field.form?.querySelector<HTMLButtonElement>('button[type="submit"]')?.click());
+    const submit = () => [...field.form!.elements].find((e): e is HTMLButtonElement => e instanceof HTMLButtonElement && e.type === 'submit')!;
+    const enter = () => act(async () => submit().click());
     const revealed = () => calls.filter((c) => c === 'POST /api/connect/reveal');
 
     await enter();
@@ -531,7 +532,6 @@ describe('PairingGroup in a fortress', () => {
     steppedOut: false,
     phrase: true,
     device: 'nas',
-    defaultDevice: 'nas',
     passwordSet: true,
     members: [],
     permissions: [],

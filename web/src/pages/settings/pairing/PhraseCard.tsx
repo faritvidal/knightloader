@@ -265,6 +265,7 @@ export function PhraseCard({
 
   const passwordPrompt = (
     <form
+      id="pairing-password"
       className="flex flex-col gap-1.5"
       onSubmit={(e) => {
         e.preventDefault();
@@ -282,11 +283,6 @@ export function PhraseCard({
         showLabel={t('common.showPassword')}
         hideLabel={t('common.hidePassword')}
       />
-      <div className="flex justify-end">
-        <Button type="submit" icon={<IconEye />} shake={shake} disabled={busy || password === ''}>
-          {t('pairing.show')}
-        </Button>
-      </div>
     </form>
   );
 
@@ -377,7 +373,13 @@ export function PhraseCard({
         footer={
           <>
             <Button kind="secondary" labelled icon={<IconClose />} title={t('common.close')} onClick={closeShown} />
-            {phrase && copyButton}
+            {phrase
+              ? copyButton
+              : group.passwordSet && (
+                  <Button type="submit" form="pairing-password" icon={<IconEye />} shake={shake} disabled={busy || password === ''}>
+                    {t('pairing.show')}
+                  </Button>
+                )}
           </>
         }
       >

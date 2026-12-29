@@ -51,12 +51,6 @@ vi.mock('../../../lib/api', async (importOriginal) => {
       if (server.view.passwordSet && password !== 'hunter2') throw wrong();
       return { phrase: NEW_PHRASE, left: server.left };
     },
-    setFortressDevice: async (device: string) => {
-      server.calls.push(`device ${device}`);
-      if (device.length > 64) throw new actual.ApiError('the name must be one line of at most 64 characters', 'fortress.deviceName', undefined, 400);
-      server.view = { ...server.view, device: device || server.view.defaultDevice };
-      return server.view;
-    },
     openFortressMember: async (id: string) => {
       server.calls.push(`open ${id}`);
       if (server.openRefusal) throw new actual.ApiError('refused', server.openRefusal, undefined, 403);
@@ -102,7 +96,6 @@ function state(over: Partial<FortressState> = {}): FortressState {
     steppedOut: false,
     phrase: false,
     device: 'nas',
-    defaultDevice: 'nas',
     passwordSet: true,
     members: [],
     permissions: [],
@@ -459,32 +452,6 @@ describe('FortressSection', () => {
     await press('open');
     expect(server.calls).toEqual(['status m1']);
     expect(page()).toContain('The array was checked');
-  });
-
-  it('saves the name of this server a moment after the typing stops', async () => {
-    await draw(joined());
-    const field = document.querySelector<HTMLInputElement>('#fortress-device')!;
-    expect(field.value).toBe('nas');
-    expect(field.placeholder).toBe('nas');
-    await typeInto(field, 'Towe');
-    await typeInto(field, 'Tower');
-    expect(server.calls).toEqual([]);
-    await act(async () => new Promise((done) => setTimeout(done, 1000)));
-    expect(server.calls).toEqual(['device Tower']);
-    expect(field.value).toBe('Tower');
-    expect(toasts).toEqual([en['settings.saved']]);
-  });
-
-  it('says why a name that is too long is not kept', async () => {
-    await draw(joined());
-    await typeInto(document.querySelector<HTMLInputElement>('#fortress-device')!, 'x'.repeat(65));
-    await act(async () => new Promise((done) => setTimeout(done, 1000)));
-    expect(toasts).toEqual([en['pairing.fortressDeviceTooLong']]);
-  });
-
-  it('asks for the name of this server only inside a fortress', async () => {
-    await draw(state());
-    expect(document.querySelector('#fortress-device')).toBeNull();
   });
 
   it('offers neither showing nor changing a phrase KnightLoader does not keep', async () => {

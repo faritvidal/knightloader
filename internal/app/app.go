@@ -854,7 +854,10 @@ func NewWithKey(dataDir string, key *appkey.Key) (*App, error) {
 		return nil, err
 	}
 	a.Scripts = scripts
-	a.applyModuleSwitches(cfg.Get())
+	if err := a.retireAutomationSwitches(); err != nil {
+		st.Close()
+		return nil, err
+	}
 
 	// After the bus and the credential store, both of which it needs.
 	a.startMediaHooks()
@@ -1500,7 +1503,6 @@ func (a *App) afterSettingsChange() {
 	a.applySystemPrograms()
 	a.applyCrossSeed(applied.Torrent.CrossSeed, false)
 	a.applyQuiet(applied)
-	a.applyModuleSwitches(applied)
 	// The Usenet servers and the priority card that ranks them against the
 	// debrid services are both in the document.
 	a.rewireUsenet()

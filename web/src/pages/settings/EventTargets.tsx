@@ -3,7 +3,7 @@ import { RunLegend } from '@glimstone/react/RunLegend';
 import { ConnectionList } from '../../components/AccountConnection';
 import { BrandPicker } from '../../components/BrandPicker';
 import { catalogBrands } from '../../components/CatalogTiles';
-import { Button, EmptyState, Modal } from '../../components/ui';
+import { Button, Card, CardFoot, EmptyState, Modal, SectionTitle } from '../../components/ui';
 import { NOTIFY_PROVIDERS } from '../../lib/catalogs/notifyProviders';
 import { useDeliveryRunsText } from '../../lib/deliveryRuns';
 import { IconAdd, IconClose, IconLink } from '../../lib/icons';
@@ -23,7 +23,6 @@ import { FALLBACK_TRIGGERS, fetchScriptTriggers } from '../../lib/scripts';
 import { useDraft } from './context';
 import { KINDS, useKindName } from './eventtargets/kinds';
 import { TargetRow } from './eventtargets/TargetRow';
-import { ModuleCard } from './ModuleToggle';
 
 /**
  * EventTargetsCard lists the services this instance tells when something
@@ -113,20 +112,8 @@ export function EventTargetsCard({ hue }: { hue: number }) {
   }).flatMap((g) => g.brands);
 
   return (
-    // Switched off, the channels are parked on the server and the card folds,
-    // so Add cannot put a channel in their place.
-    <ModuleCard
-      id="eventtargets"
-      hue={hue}
-      data-new="channel-tiles"
-      className="flex flex-col gap-4"
-      titleHint={t('settings.eventTargets.titleHint')}
-      foot={
-        <Button kind="secondary" icon={<IconAdd width={16} height={16} />} data-new="discord-target" onClick={() => setPicking(true)}>
-          {t('settings.eventTargets.add')}
-        </Button>
-      }
-    >
+    <Card hue={hue} data-new="channel-tiles" className="flex flex-col gap-4">
+      <SectionTitle hint={t('settings.eventTargets.titleHint')}>{t('settings.module.eventtargets')}</SectionTitle>
       {rows.length === 0 ? (
         <EmptyState art="events" nested title={t('settings.eventTargets.empty')} />
       ) : (
@@ -150,6 +137,11 @@ export function EventTargetsCard({ hue }: { hue: number }) {
           <RunLegend text={runsText} />
         </>
       )}
+      <CardFoot>
+        <Button kind="secondary" icon={<IconAdd width={16} height={16} />} data-new="discord-target" onClick={() => setPicking(true)}>
+          {t('settings.eventTargets.add')}
+        </Button>
+      </CardFoot>
       {picking && (
         <Modal
           title={t('settings.eventTargets.add')}
@@ -166,6 +158,6 @@ export function EventTargetsCard({ hue }: { hue: number }) {
           <BrandPicker brands={brands} none="" onPick={add} />
         </Modal>
       )}
-    </ModuleCard>
+    </Card>
   );
 }

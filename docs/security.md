@@ -113,7 +113,7 @@ To allow another name, such as `files.example.com`:
 1. Open KnightLoader under that name. The page says that KnightLoader doesn't know the name yet.
 2. Open KnightLoader at the IP address of the machine it runs on, for example `http://192.168.1.20:8749`. Your router lists it among its devices. Then click **Allow** in the notice that has appeared on the **Overview**.
 
-The page under the new name then opens by itself. The card **Allowed names** under **Settings > Security** lists all of them. You can add and remove names there too.
+The page under the new name then opens by itself. The card **Allowed domains** under **Settings > Security** lists all of them. You can add and remove domains there too.
 
 If you can only reach KnightLoader through a proxy, allow the name from the command line:
 

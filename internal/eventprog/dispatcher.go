@@ -111,10 +111,6 @@ type Dispatcher struct {
 	closing bool
 	wg      sync.WaitGroup
 
-	// off is the module's switch. While it is set no event starts a run, queued
-	// ones included; a run already under way finishes.
-	off atomic.Bool
-
 	// running counts the runs under way or waiting for their files.
 	running atomic.Int32
 
@@ -206,11 +202,6 @@ func (d *Dispatcher) Set(programs []Program) {
 	}
 }
 
-// SetOff switches every program off or back on without touching the rows.
-// What is queued while it is off is dropped as it comes up, so switching it
-// back on does not start a backlog.
-func (d *Dispatcher) SetOff(off bool) { d.off.Store(off) }
-
 // Busy reports whether a run is under way or waiting for its files.
 func (d *Dispatcher) Busy() bool { return d.running.Load() > 0 }
 
@@ -250,9 +241,6 @@ func (d *Dispatcher) track() bool {
 // On is the bus subscription: bus.Subscribe("eventprograms", d.On). It
 // filters, queues and returns, since it runs on the publisher's goroutine.
 func (d *Dispatcher) On(f script.Firing) {
-	if d.off.Load() {
-		return
-	}
 	d.mu.Lock()
 	var want []*worker
 	for _, w := range d.workers {
@@ -332,10 +320,10 @@ func (w *worker) loop() {
 	}
 }
 
-// wants reports whether f should still start a run: the row is still there,
-// the module is on and the row still has the event ticked.
+// wants reports whether f should still start a run: the row is still there and
+// still has the event ticked.
 func (w *worker) wants(f script.Firing) bool {
-	return w.ctx.Err() == nil && !w.d.off.Load() && w.cfg.Load().Wants(f.Trigger)
+	return w.ctx.Err() == nil && w.cfg.Load().Wants(f.Trigger)
 }
 
 // run waits until the event's files are in place and then starts the program

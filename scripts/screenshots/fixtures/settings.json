@@ -295,6 +295,5 @@
   "backupDir": "",
   "backupCredentials": true,
   "premiumOnly": false,
-  "debridDrive": {"enabled": false, "refreshMinutes": 5},
-  "fortressDevice": ""
+  "debridDrive": {"enabled": false, "refreshMinutes": 5}
 }

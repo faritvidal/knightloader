@@ -113,7 +113,7 @@ So erlaubst du einen anderen Namen, etwa `files.example.com`:
 1. Öffne KnightLoader unter diesem Namen. Auf der Seite steht, dass KnightLoader den Namen noch nicht kennt.
 2. Öffne KnightLoader über die IP-Adresse des Geräts, auf dem es läuft, zum Beispiel `http://192.168.1.20:8749`. Sie steht in der Geräteliste deines Routers. Klick dann in der **Übersicht** auf **Erlauben**. Der Hinweis dafür ist gerade erschienen.
 
-Die Seite unter dem neuen Namen öffnet sich dann von selbst. Alle erlaubten Namen stehen auf der Karte **Erlaubte Namen** unter **Einstellungen > Sicherheit**. Dort kannst du auch welche eintragen oder entfernen.
+Die Seite unter dem neuen Namen öffnet sich dann von selbst. Alle erlaubten Domains stehen auf der Karte **Erlaubte Domains** unter **Einstellungen > Sicherheit**. Dort kannst du auch welche eintragen oder entfernen.
 
 Erreichst du KnightLoader nur über einen Proxy, erlaub den Namen auf der Kommandozeile:
 

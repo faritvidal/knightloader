@@ -32,24 +32,6 @@
       "unset": true
     },
     {
-      "id": "eventtargets",
-      "verdict": "shipped",
-      "page": "automation",
-      "enabled": false,
-      "switch": "parked",
-      "parked": false,
-      "unset": true
-    },
-    {
-      "id": "eventprograms",
-      "verdict": "shipped",
-      "page": "automation",
-      "enabled": true,
-      "switch": "setting",
-      "parked": false,
-      "unset": false
-    },
-    {
       "id": "crawler",
       "verdict": "shipped",
       "page": "collector",
@@ -209,15 +191,6 @@
       }
     },
     {
-      "id": "scripting",
-      "verdict": "shipped",
-      "page": "automation",
-      "enabled": true,
-      "switch": "setting",
-      "parked": false,
-      "unset": false
-    },
-    {
       "id": "keepawake",
       "verdict": "desktop",
       "page": "appearance",
@@ -317,10 +290,7 @@
       "id": "automation",
       "modules": [
         "scheduler",
-        "playback",
-        "eventtargets",
-        "eventprograms",
-        "scripting"
+        "playback"
       ]
     },
     {

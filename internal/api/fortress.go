@@ -17,7 +17,6 @@ import (
 	"cmp"
 	"context"
 	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"log"
 	"net/http"
@@ -28,8 +27,6 @@ import (
 	"strings"
 	"sync"
 	"time"
-	"unicode"
-	"unicode/utf8"
 
 	kitfortress "github.com/junkerderprovinz/parleyport/kit/fortress"
 	"github.com/junkerderprovinz/parleyport/kit/group"
@@ -983,13 +980,11 @@ type fortressView struct {
 	// and its pairing goes on alone until it rejoins.
 	SteppedOut bool `json:"steppedOut"`
 	// Phrase says whether the phrase can be shown and changed here.
-	Phrase bool   `json:"phrase"`
-	Device string `json:"device"`
-	// DefaultDevice is the name Device falls back to when none is set.
-	DefaultDevice string                   `json:"defaultDevice"`
-	PasswordSet   bool                     `json:"passwordSet"`
-	Members       []fortressMemberView     `json:"members"`
-	Permissions   []fortressPermissionView `json:"permissions"`
+	Phrase      bool                     `json:"phrase"`
+	Device      string                   `json:"device"`
+	PasswordSet bool                     `json:"passwordSet"`
+	Members     []fortressMemberView     `json:"members"`
+	Permissions []fortressPermissionView `json:"permissions"`
 	// PairedWith names the devices of this instance's pairing, which moves
 	// into the fortress on joining and ends on leaving.
 	PairedWith []string `json:"pairedWith"`
@@ -1034,19 +1029,18 @@ func fortressViewOf(a *app.App) fortressView {
 	held, _ := heldPhrase(a)
 	out := held != nil && steppedOut(a)
 	v := fortressView{
-		Joined:        !out && (fortressSecret(a) != nil || fortressOf(a) != nil),
-		SteppedOut:    out,
-		Phrase:        fortressSecret(a) != nil,
-		Device:        fortressDevice(a),
-		DefaultDevice: defaultFortressDevice(a),
-		PasswordSet:   closed(a),
-		Members:       []fortressMemberView{},
-		Permissions:   []fortressPermissionView{},
-		PairedWith:    []string{},
-		Left:          []string{},
-		Behind:        behindOf(a),
-		Removed:       removedOf(a),
-		RemovedHere:   takenOut(a),
+		Joined:      !out && (fortressSecret(a) != nil || fortressOf(a) != nil),
+		SteppedOut:  out,
+		Phrase:      fortressSecret(a) != nil,
+		Device:      fortressDevice(a),
+		PasswordSet: closed(a),
+		Members:     []fortressMemberView{},
+		Permissions: []fortressPermissionView{},
+		PairedWith:  []string{},
+		Left:        []string{},
+		Behind:      behindOf(a),
+		Removed:     removedOf(a),
+		RemovedHere: takenOut(a),
 	}
 	behind := map[string]bool{}
 	for _, d := range v.Behind {
@@ -1103,24 +1097,12 @@ func memberViews(members []kitfortress.Member) []fortressMemberView {
 // the same place as in BombVault.
 var unraidFlash = "/host/boot"
 
-// maxDeviceName bounds the name in the fortress, as the kit bounds an app's.
-const maxDeviceName = 64
-
-// fortressDevice is the name the other members know this server by, the
-// server's unless the owner gives another.
+// fortressDevice is the name the other members know this server by: the name
+// the owner gave the instance, else the Unraid server's, else the host's.
+// ident.cfg is root's alone, so under the template's 99:100 the Unraid name
+// comes from HOST_HOSTNAME, which Unraid sets on every container.
 func fortressDevice(a *app.App) string {
-	if name := a.Settings.Get().FortressDevice; name != "" {
-		return name
-	}
-	return defaultFortressDevice(a)
-}
-
-// defaultFortressDevice is the name of the Unraid server, else the name this
-// instance goes by in its group. ident.cfg is root's alone, so under the
-// template's 99:100 the name comes from HOST_HOSTNAME, which Unraid sets on
-// every container.
-func defaultFortressDevice(a *app.App) string {
-	return cmp.Or(unraidHost(), instanceDisplayName(a))
+	return cmp.Or(a.Settings.Get().InstanceName, unraidHost(), instanceDisplayName(a))
 }
 
 // unraidHost is the Unraid server's name, empty off Unraid. The apps of a
@@ -1258,34 +1240,6 @@ func registerFortressMembership(reg *Registry, a *app.App) {
 				return
 			}
 			writeJSON(w, map[string]any{"phrase": words, "qr": phraseQR(a, words), "left": left})
-		})
-
-	reg.Add(http.MethodPut, "/api/fortress/device",
-		"name this server for the other apps of the fortress; an empty name takes the one KnightLoader finds",
-		func(w http.ResponseWriter, r *http.Request) {
-			var body struct {
-				Device string `json:"device"`
-			}
-			if !decodeJSON(w, r, &body) {
-				return
-			}
-			name := strings.TrimSpace(body.Device)
-			if utf8.RuneCountInString(name) > maxDeviceName || strings.IndexFunc(name, unicode.IsControl) >= 0 {
-				writeRefusal(w, http.StatusBadRequest, "fortress.deviceName", "the name must be one line of at most 64 characters", nil)
-				return
-			}
-			if a.Settings.Get().FortressDevice != name {
-				raw, _ := json.Marshal(name)
-				if _, err := a.Settings.SetPartial(map[string]json.RawMessage{"fortressDevice": raw}); err != nil {
-					http.Error(w, err.Error(), http.StatusInternalServerError)
-					return
-				}
-				// The fortress tells the others its name when it opens.
-				if fortressSecret(a) != nil {
-					applyRelay(a)
-				}
-			}
-			writeJSON(w, fortressViewOf(a))
 		})
 
 	reg.Add(http.MethodPut, "/api/fortress/permissions",

@@ -27,15 +27,13 @@ func (a *App) newEventPrograms(run eventprog.Runner) *eventprog.Dispatcher {
 	})
 }
 
-// applyEventPrograms makes the running dispatcher match the configuration, the
-// module switch included. It runs on every settings change, so a new program
-// needs no restart.
+// applyEventPrograms makes the running dispatcher match the configuration. It
+// runs on every settings change, so a new program needs no restart.
 func (a *App) applyEventPrograms(s settings.Settings) {
 	if a.EventPrograms == nil {
 		return
 	}
 	a.EventPrograms.Set(s.EventPrograms)
-	a.EventPrograms.SetOff(s.ModuleOff("eventprograms"))
 }
 
 // EventProgramHealth reports what each program has done since this process

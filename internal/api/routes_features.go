@@ -21,9 +21,6 @@ import (
 	"strings"
 	"sync"
 
-	kitnotify "github.com/junkerderprovinz/parleyport/kit/notify"
-	"github.com/junkerderprovinz/parleyport/kit/notify/legacy"
-
 	"github.com/junkerderprovinz/knightloader/internal/apitoken"
 	"github.com/junkerderprovinz/knightloader/internal/app"
 	"github.com/junkerderprovinz/knightloader/internal/buildinfo"
@@ -321,22 +318,6 @@ func featureList(a *app.App, base string) []Feature {
 			Switch: SwitchParked, Enabled: len(s.Feeds) > 0,
 			Parked: parked["feeds"],
 		}, countDetail(len(s.Feeds), "subscriptions", "subscription", "subscriptions")),
-		withDetail(Feature{
-			// Enabled counts the targets that would send, not the rows that
-			// exist.
-			ID: "eventtargets", Verdict: VerdictShipped, Page: "automation",
-			Switch: SwitchParked, Enabled: enabledEventTargets(s) > 0,
-			Parked: parked["eventtargets"],
-		}, countDetail(enabledEventTargets(s), "targetsSending", "target sending", "targets sending")),
-		withDetail(Feature{
-			// A switch over the rows rather than a parked list: the rows hold
-			// command lines, which have no business in the interface state
-			// a parked value is kept in.
-			ID: "eventprograms", Verdict: VerdictShipped, Page: "automation",
-			Switch: SwitchSetting, Enabled: !s.ModuleOff("eventprograms"),
-		}, offDetail(s.ModuleOff("eventprograms"),
-			line{text: "off; no event starts a program, and a program already running finishes", code: "eventprogramsOff"},
-			countDetail(enabledEventPrograms(s), "programsEnabled", "program switched on", "programs switched on"))),
 		{
 			ID: "crawler", Verdict: VerdictShipped, Page: "collector",
 			Switch: SwitchSetting, Enabled: s.Crawl,
@@ -407,14 +388,6 @@ func featureList(a *app.App, base string) []Feature {
 			ID: "metrics", Verdict: VerdictShipped, Page: "advanced",
 			Switch: SwitchSetting, Enabled: s.Metrics,
 		}, metricsDetail(a, s, base)),
-		withDetail(Feature{
-			// Over the scripts' own switches: off here, no event starts any of
-			// them, and each keeps its own setting for when this is back on.
-			ID: "scripting", Verdict: VerdictShipped, Page: "automation",
-			Switch: SwitchSetting, Enabled: !s.ModuleOff("scripting"),
-		}, offDetail(s.ModuleOff("scripting"),
-			line{text: "off; no event starts a script, and a script already running finishes", code: "scriptingOff"},
-			countDetail(enabledScripts(a), "scriptsEnabled", "script enabled", "scripts enabled"))),
 		keepAwakeFeature(s),
 	}
 	for i, f := range list {
@@ -478,7 +451,7 @@ func featurePages() []FeaturePage {
 		// What runs with nobody at the screen. Event targets are not under
 		// downloads, since most of the events they report on are not about a
 		// download.
-		{ID: "automation", Modules: []string{"scheduler", "playback", "eventtargets", "eventprograms", "scripting"}},
+		{ID: "automation", Modules: []string{"scheduler", "playback"}},
 		{ID: "shortcuts"},
 		{ID: "browsertools"},
 		// The metrics address sits with the database upkeep: both are for
@@ -578,7 +551,7 @@ func setFeature(a *app.App, id string, on bool) error {
 		set := cur.LinkFilter
 		set.Disabled = !on
 		key, value = "linkFilter", set
-	case "connections", "federation", "torrents", "scripting", "eventprograms":
+	case "connections", "federation", "torrents":
 		key, value = "modulesOff", switchModule(cur.ModulesOff, id, on)
 
 	case "watch":
@@ -609,20 +582,6 @@ func setFeature(a *app.App, id string, on bool) error {
 			return nothing("there is no subscription to switch back on; add a feed on the Downloads page")
 		}
 		value = subs
-
-	case "eventtargets":
-		key = "notifyChannels"
-		if !on {
-			if err := parkValue(a, id, cur.NotifyChannels); err != nil {
-				return err
-			}
-			break
-		}
-		channels := unparkChannels(a, id)
-		if len(channels) == 0 {
-			return nothing("there is no event target to switch back on; add one on the Automation page")
-		}
-		value = channels
 
 	case "scheduler":
 		key = "schedule"
@@ -677,8 +636,6 @@ func parkSlotFilled(s settings.Settings, id string) bool {
 		return strings.TrimSpace(s.WatchDir) != ""
 	case "feeds":
 		return len(s.Feeds) > 0
-	case "eventtargets":
-		return len(s.NotifyChannels) > 0
 	case "scheduler":
 		return len(s.Schedule) > 0
 	case "reconnect":
@@ -744,33 +701,6 @@ func storeParkDoc(a *app.App, doc map[string]json.RawMessage) error {
 		return err
 	}
 	return a.SetParked(string(out))
-}
-
-// unparkChannels reads parked channels back. A list parked by a build from
-// before the channels holds event targets, which come back as channels.
-func unparkChannels(a *app.App, id string) []kitnotify.Channel {
-	var raw json.RawMessage
-	if !unparkValue(a, id, &raw) {
-		return nil
-	}
-	var rows []map[string]json.RawMessage
-	if json.Unmarshal(raw, &rows) != nil {
-		return nil
-	}
-	for _, row := range rows {
-		if _, ok := row["kind"]; !ok {
-			channels, err := legacy.FromTargets(raw)
-			if err != nil {
-				return nil
-			}
-			return channels
-		}
-	}
-	var channels []kitnotify.Channel
-	if json.Unmarshal(raw, &channels) != nil {
-		return nil
-	}
-	return channels
 }
 
 // unparkValue reads a parked value back and reports whether there was one.
@@ -1079,18 +1009,6 @@ func enabledConnections(s settings.Settings) int {
 	n := 0
 	for _, c := range s.Connections {
 		if c.Enabled {
-			n++
-		}
-	}
-	return n
-}
-
-// enabledScripts counts the enabled scripts in scripts.json, which is not part
-// of the settings.
-func enabledScripts(a *app.App) int {
-	n := 0
-	for _, sc := range a.Scripts.ListScripts() {
-		if sc.Enabled {
 			n++
 		}
 	}

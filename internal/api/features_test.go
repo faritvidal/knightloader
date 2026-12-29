@@ -17,8 +17,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/junkerderprovinz/parleyport/kit/notify"
-
 	"github.com/junkerderprovinz/knightloader/internal/app"
 	"github.com/junkerderprovinz/knightloader/internal/buildinfo"
 	"github.com/junkerderprovinz/knightloader/internal/cnl"
@@ -247,45 +245,6 @@ func TestSwitchingOnForgetsWhatItBroughtBack(t *testing.T) {
 	}
 }
 
-// Event targets edited after an off and on round trip are what the switch
-// leaves in place: switching on again must not put the targets from before
-// the round trip back over them.
-func TestSwitchingOnKeepsTargetsEditedSince(t *testing.T) {
-	t.Parallel()
-	a := testApp(t)
-	target := func(name string, enabled bool) notify.Channel {
-		return notify.Channel{
-			ID: name, Name: name, Kind: notify.KindWebhook, Enabled: enabled,
-			Webhook: &notify.Webhook{URL: "https://" + name + ".example/hook"},
-		}
-	}
-	s := a.Settings.Get()
-	s.NotifyChannels = []notify.Channel{target("old", true)}
-	if _, err := a.ApplySettings(s); err != nil {
-		t.Fatal(err)
-	}
-	for _, on := range []bool{false, true} {
-		if err := setFeature(a, "eventtargets", on); err != nil {
-			t.Fatal(err)
-		}
-	}
-
-	s = a.Settings.Get()
-	s.NotifyChannels = []notify.Channel{target("new", false)}
-	if _, err := a.ApplySettings(s); err != nil {
-		t.Fatal(err)
-	}
-	if row := featureRow(t, a, "eventtargets"); row.Parked {
-		t.Errorf("targets are set up and the row reports %+v, offering the old ones back", row)
-	}
-	if err := setFeature(a, "eventtargets", true); err != nil {
-		t.Fatal(err)
-	}
-	if got := a.Settings.Get().NotifyChannels; len(got) != 1 || got[0].Name != "new" {
-		t.Errorf("switching on left the targets %+v, want the one edited since", got)
-	}
-}
-
 // A parked value left behind while the setting was filled in again is not
 // offered back and does not replace what is there.
 func TestAStaleParkedValueNeverReplacesTheSetting(t *testing.T) {
@@ -372,7 +331,7 @@ func TestSwitchingOnWithNothingParkedNamesThePageAsACode(t *testing.T) {
 	h := http.NewServeMux()
 	reg.attach(h, http.NotFoundHandler())
 
-	for _, id := range []string{"watch", "feeds", "eventtargets", "scheduler", "reconnect"} {
+	for _, id := range []string{"watch", "feeds", "scheduler", "reconnect"} {
 		rec := httptest.NewRecorder()
 		h.ServeHTTP(rec, jsonRequest(http.MethodPut, "/api/features/"+id, `{"enabled":true}`))
 		var body struct {
@@ -438,7 +397,7 @@ func TestKeepAwakeHasASwitchOnlyOnTheDesktop(t *testing.T) {
 func TestModuleSwitchesListTheModuleOffAndBackOn(t *testing.T) {
 	t.Parallel()
 	a := testApp(t)
-	for _, id := range []string{"connections", "federation", "torrents", "scripting"} {
+	for _, id := range []string{"connections", "federation", "torrents"} {
 		for i := 0; i < 2; i++ {
 			if err := setFeature(a, id, false); err != nil {
 				t.Fatal(err)
@@ -464,7 +423,7 @@ func TestModuleSwitchesListTheModuleOffAndBackOn(t *testing.T) {
 func TestTwoSwitchesAtOnceKeepBoth(t *testing.T) {
 	t.Parallel()
 	a := testApp(t)
-	ids := []string{"connections", "federation", "torrents", "scripting"}
+	ids := []string{"connections", "federation", "torrents"}
 	var wg sync.WaitGroup
 	for _, id := range ids {
 		wg.Add(1)
@@ -696,7 +655,7 @@ func TestEveryModuleSentenceHasACode(t *testing.T) {
 	s.DownloadClientAPI = true
 	s.Metrics = true
 	s.Packagizer.Disabled = true
-	s.ModulesOff = []string{"connections", "federation", "torrents", "scripting"}
+	s.ModulesOff = []string{"connections", "federation", "torrents"}
 	s.Reconnect.Method = "command"
 	if _, err := a.ApplySettings(s); err != nil {
 		t.Fatal(err)

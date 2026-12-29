@@ -38,7 +38,6 @@ const outside: FortressState = {
   steppedOut: false,
   phrase: false,
   device: 'nas',
-  defaultDevice: 'nas',
   passwordSet: true,
   members: [],
   permissions: [],

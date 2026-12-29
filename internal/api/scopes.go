@@ -214,7 +214,6 @@ var routeScopes = map[string]apitoken.Scope{
 	"POST /api/fortress/join":                     apitoken.ScopeAdmin,
 	"POST /api/fortress/phrase/show":              apitoken.ScopeAdmin,
 	"POST /api/fortress/phrase":                   apitoken.ScopeAdmin,
-	"PUT /api/fortress/device":                    apitoken.ScopeAdmin,
 	"PUT /api/fortress/permissions":               apitoken.ScopeAdmin,
 	"DELETE /api/fortress":                        apitoken.ScopeAdmin,
 	"POST /api/fortress/step-out":                 apitoken.ScopeAdmin,

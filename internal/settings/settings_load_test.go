@@ -170,3 +170,39 @@ func TestLoadDropsModulesWithoutASwitchFromModulesOff(t *testing.T) {
 		t.Errorf("modulesOff = %q, want only torrents", got)
 	}
 }
+
+func TestEventProgramsSwitchedOffAsAWholeComeBackSwitchedOffOneByOne(t *testing.T) {
+	dir := t.TempDir()
+	writeSettings(t, dir, `{"modulesOff": ["torrents", "eventprograms"], "eventPrograms": [
+		{"id": "1", "name": "after", "enabled": true, "command": {"program": "after"}, "triggers": ["task.done"]}]}`)
+
+	st, err := Load(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := st.Get()
+	if len(s.EventPrograms) != 1 || s.EventPrograms[0].Name != "after" || s.EventPrograms[0].Enabled {
+		t.Errorf("event programs = %+v, want the one saved, switched off", s.EventPrograms)
+	}
+	if !slices.Equal(s.ModulesOff, []string{"torrents"}) {
+		t.Errorf("modulesOff = %q, want only torrents", s.ModulesOff)
+	}
+}
+
+func TestTheNameGivenInTheFortressNamesAnInstanceWithoutOne(t *testing.T) {
+	for file, want := range map[string]string{
+		`{"fortressDevice": "cellar"}`:                          "cellar",
+		`{"fortressDevice": "cellar", "instanceName": "attic"}`: "attic",
+		`{"fortressDevice": ""}`:                                "",
+	} {
+		dir := t.TempDir()
+		writeSettings(t, dir, file)
+		s, err := Load(dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := s.Get().InstanceName; got != want {
+			t.Errorf("%s names the instance %q, want %q", file, got, want)
+		}
+	}
+}

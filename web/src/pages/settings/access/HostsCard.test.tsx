@@ -91,5 +91,5 @@ it.each([
 ])('%s', async (_, state, shown) => {
   names = state;
   await show();
-  expect(host.textContent!.includes('Allowed names')).toBe(shown);
+  expect(host.textContent!.includes('Allowed domains')).toBe(shown);
 });

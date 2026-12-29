@@ -7,7 +7,6 @@ package app
 import (
 	"github.com/junkerderprovinz/knightloader/internal/core"
 	"github.com/junkerderprovinz/knightloader/internal/resolver"
-	"github.com/junkerderprovinz/knightloader/internal/settings"
 )
 
 // resolverModule maps the backends that belong to a switchable module to that
@@ -19,14 +18,6 @@ var resolverModule = map[string]string{
 // ModuleOff reports whether the module with this id is switched off.
 func (a *App) ModuleOff(id string) bool {
 	return a.Settings.Get().ModuleOff(id)
-}
-
-// applyModuleSwitches hands a switch to the subsystem that keeps its own copy
-// instead of reading the settings on every use.
-func (a *App) applyModuleSwitches(s settings.Settings) {
-	if a.Scripts != nil {
-		a.Scripts.SetOff(s.ModuleOff("scripting"))
-	}
 }
 
 // resolverOff reports whether the backend with this resolver id belongs to a

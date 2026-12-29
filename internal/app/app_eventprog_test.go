@@ -90,20 +90,6 @@ func TestAProgramIsHandedTheFinishedFileItsFolderAndCategory(t *testing.T) {
 	}
 }
 
-func TestTheModulesSwitchKeepsEveryProgramFromStarting(t *testing.T) {
-	a := newQueueApp(t)
-	runs := fakePrograms(t, a)
-	withProgram(t, a, func(s *settings.Settings) { s.ModulesOff = []string{"eventprograms"} })
-
-	tv := script.TaskView{ID: "x", Name: "a.mkv"}
-	a.publishEvent(script.Firing{Trigger: script.TriggerTaskDone, Task: &tv})
-	select {
-	case r := <-runs:
-		t.Fatalf("a program ran while the module was off: %+v", r)
-	case <-time.After(200 * time.Millisecond):
-	}
-}
-
 func nextRun(t *testing.T, runs <-chan startedRun) startedRun {
 	t.Helper()
 	select {

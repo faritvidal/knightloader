@@ -15,7 +15,6 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/eventprog"
 	"github.com/junkerderprovinz/knightloader/internal/idleaction"
 	"github.com/junkerderprovinz/knightloader/internal/script"
-	"github.com/junkerderprovinz/knightloader/internal/settings"
 )
 
 // eventProgramRow is one configured program as the page sees it: the stored
@@ -41,18 +40,6 @@ type eventProgramRow struct {
 	Runs           int                `json:"runs"`
 	Failed         int                `json:"failed"`
 	Dropped        int                `json:"dropped"`
-}
-
-// enabledEventPrograms is how many programs can start on an event, which is not
-// how many rows exist.
-func enabledEventPrograms(s settings.Settings) int {
-	n := 0
-	for _, p := range s.EventPrograms {
-		if p.Enabled && len(p.Triggers) > 0 {
-			n++
-		}
-	}
-	return n
 }
 
 func registerEventPrograms(reg *Registry, a *app.App) {
