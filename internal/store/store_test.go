@@ -498,6 +498,27 @@ func TestALinkTheOwnerAddedStaysTheOwnersAfterARestart(t *testing.T) {
 	}
 }
 
+func TestHowFarALinkMayLeadSurvivesARestart(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "tasks.db")
+	s, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Save(&core.Task{ID: "feed", URL: "https://host.example/a.bin", CreatedAt: time.Now(), Reach: 1}); err != nil {
+		t.Fatal(err)
+	}
+	s.Close()
+	again, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer again.Close()
+	all, err := again.All()
+	if err != nil || len(all) != 1 || all[0].Reach != 1 {
+		t.Errorf("reloaded %+v (%v), want the link with its reach of 1", all, err)
+	}
+}
+
 // What an unpacking created is all a removal with files after a restart has to
 // go by: every file it wrote, and the removals that kept it.
 func TestWhatAnUnpackingCreatedSurvivesARestart(t *testing.T) {

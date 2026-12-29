@@ -522,6 +522,9 @@ type Job struct {
 	// proxy of its own bypasses the loopback proxy, which is the only place
 	// bytes are metered, so a routed download is not throttled.
 	Route proxycfg.Route
+	// Within is how far inside the network the download may lead when that is
+	// less far than the server of URL. Nil leaves it at that server.
+	Within *httpx.Scope
 
 	// TorrentSelect names which files of a multi-file torrent to fetch, by
 	// index in the resolved file list. Nil fetches all of them, or what
@@ -730,7 +733,7 @@ func (e *Engine) resolveAs(ctx context.Context, j Job) (*download.ResolveResult,
 		URL:    j.URL,
 		Extra:  &fhttp.ReqExtra{Method: "GET", Header: j.Headers, Once: j.Once},
 		Labels: map[string]string{taskLabel: j.TaskID},
-		Proxy:  e.proxyFor(ctx, j.Route, j.URL),
+		Proxy:  e.proxyFor(ctx, j),
 	}
 	opts := &base.Options{Path: j.writeDir(), Name: j.Name, Extra: &fhttp.OptsExtra{Connections: j.Conns}}
 	rr, err := e.d.ResolveContext(ctx, req, opts)
@@ -859,21 +862,25 @@ func requestProxy(r proxycfg.Route) *base.RequestProxy {
 	}
 }
 
-// proxyFor is the proxy gopeed uses for link over r. Where that is the loopback
-// proxy it is told which network link is in, so a server on the internet cannot
-// redirect the download into the home network.
-func (e *Engine) proxyFor(ctx context.Context, r proxycfg.Route, link string) *base.RequestProxy {
-	if p := requestProxy(r); p != nil {
+// proxyFor is the proxy gopeed uses for j. Where that is the loopback proxy it
+// is told how far inside the network j may lead, so neither a redirect nor a
+// changed DNS answer takes the download into the home network.
+func (e *Engine) proxyFor(ctx context.Context, j Job) *base.RequestProxy {
+	if p := requestProxy(j.Route); p != nil {
 		return p
 	}
 	e.mu.Lock()
 	meter := e.meter
 	e.mu.Unlock()
-	u, err := url.Parse(link)
+	u, err := url.Parse(j.URL)
 	if meter == "" || err != nil {
 		return &base.RequestProxy{Mode: base.RequestProxyModeFollow}
 	}
-	user, pass := netproxy.Within(httpx.LimitOfHost(ctx, u.Hostname()))
+	limit := httpx.LimitOfHost(ctx, u.Hostname())
+	if j.Within != nil {
+		limit = min(limit, *j.Within)
+	}
+	user, pass := netproxy.Within(limit)
 	return &base.RequestProxy{Mode: base.RequestProxyModeCustom, Scheme: "http", Host: meter, Usr: user, Pwd: pass}
 }
 

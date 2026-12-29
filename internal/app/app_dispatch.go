@@ -1232,6 +1232,7 @@ func (a *App) engineJobLocked(t *core.Task, cfg settings.Settings, url string, h
 		PassOnPlaylists: t.Resolver == "direct" || t.Resolver == "http" || t.Resolver == hostheaders.ResolverID,
 		RefusePages:     t.Resolver == "http",
 		Sources:         a.sourcesLocked(t, cfg, conns),
+		Within:          reachLimit(t),
 	}
 	// A name the caller asked for is the file name, and it goes on the job so
 	// the bytes are written under it from the start. Renaming after the

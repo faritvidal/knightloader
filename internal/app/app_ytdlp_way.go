@@ -113,8 +113,10 @@ func systemProxy() func(*http.Request) (*url.URL, error) {
 func (a *App) ytdlpReach(ctx context.Context, id string) context.Context {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	if t := a.tasks[id]; t != nil && t.Reach > 0 {
-		return httpx.Confine(ctx, httpx.Scope(t.Reach-1))
+	if t := a.tasks[id]; t != nil {
+		if within := reachLimit(t); within != nil {
+			return httpx.Confine(ctx, *within)
+		}
 	}
 	return ctx
 }

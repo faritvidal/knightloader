@@ -41,9 +41,9 @@ func TestEveryGuardedRouteNamesTheRightATokenNeeds(t *testing.T) {
 	if !registered[forwardPattern] {
 		t.Errorf("no route registers %s, the one the table leaves out", forwardPattern)
 	}
-	for key := range folderRoutes {
+	for key := range adminBodies {
 		if !registered[key] {
-			t.Errorf("folderRoutes names %s, which no route registers", key)
+			t.Errorf("adminBodies names %s, which no route registers", key)
 		}
 	}
 	for key, s := range routeScopes {
@@ -260,6 +260,11 @@ func TestAForwardedCallNeedsTheRightItWouldNeedHere(t *testing.T) {
 	if code, _ := callAPI(t, http.DefaultClient, srv.URL, http.MethodPost, "/api/instances/office/links", `{"links":"`+testMagnet+`"}`, adder); code == http.StatusForbidden {
 		t.Error("an add token may not add links to a peer, though it may add them here")
 	}
+	code, doc = callAPI(t, http.DefaultClient, srv.URL, http.MethodPost, "/api/instances/office/tasks/start", `{"offline":"include","remember":true}`, controller)
+	wantRefused(t, "a control token keeping its answers as a peer's settings", code, doc, apitoken.ScopeAdmin)
+	if code, _ := callAPI(t, http.DefaultClient, srv.URL, http.MethodPost, "/api/instances/office/tasks/start", `{"offline":"include"}`, controller); code == http.StatusForbidden {
+		t.Error("a control token may not start a peer's downloads")
+	}
 	code, doc = callAPI(t, http.DefaultClient, srv.URL, http.MethodGet, "/api/instances/office/tasks", "", adder)
 	wantRefused(t, "an add token reading a peer's task list", code, doc, apitoken.ScopeRead)
 }
@@ -299,6 +304,14 @@ func TestPickingTheFolderOfADownloadNeedsAdmin(t *testing.T) {
 	wantRefused(t, "an add token picking the folder behind trailing bytes", code, doc, apitoken.ScopeAdmin)
 	code, doc = callAPI(t, http.DefaultClient, srv.URL, http.MethodPost, "/api/links", strings.TrimSuffix(links, "}")+`,"dir":null}`, sonarr)
 	wantRefused(t, "an add token naming the folder twice, the second time as null", code, doc, apitoken.ScopeAdmin)
+	code, doc = callAPI(t, http.DefaultClient, srv.URL, http.MethodPost, "/api/links", strings.TrimSuffix(links, "}")+`,"extractDir":5}`, sonarr)
+	wantRefused(t, "an add token picking the folder beside a number for the unpack folder", code, doc, apitoken.ScopeAdmin)
+	if n := len(a.Tasks()); n != 0 {
+		t.Fatalf("the refused calls staged %d tasks", n)
+	}
+	if code, _ := callAPI(t, http.DefaultClient, srv.URL, http.MethodPost, "/api/links", `{"links":`, sonarr); code != http.StatusBadRequest {
+		t.Errorf("an add token sending half a body answered %d, want 400", code)
+	}
 	code, doc = callAPI(t, http.DefaultClient, srv.URL, http.MethodPost, "/api/instances/office/links", links, sonarr)
 	wantRefused(t, "an add token picking the folder of links for a peer", code, doc, apitoken.ScopeAdmin)
 	if code, _ := callAPI(t, http.DefaultClient, srv.URL, http.MethodPost, "/api/links", `{"links":"`+testMagnet+`","dir":"  "}`, sonarr); code != http.StatusOK {

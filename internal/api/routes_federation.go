@@ -98,7 +98,11 @@ func registerFederation(reg *Registry, a *app.App) {
 			target := (&url.URL{Path: "/api/" + rest}).EscapedPath()
 			query := r.URL.RawQuery
 			if narrowToken(r) && rest == "links" {
-				query = strings.TrimPrefix(query+"&"+publicLinksQuery+"=1", "&")
+				// Written anew, since a "#" the client put in would end the
+				// query before the mark.
+				q := r.URL.Query()
+				q.Set(publicLinksQuery, "1")
+				query = q.Encode()
 			}
 			if query != "" {
 				target += "?" + query

@@ -14,6 +14,7 @@ import (
 
 	"github.com/junkerderprovinz/knightloader/internal/apitoken"
 	"github.com/junkerderprovinz/knightloader/internal/app"
+	"github.com/junkerderprovinz/knightloader/internal/settings"
 )
 
 // requestOn sends method path to the test server with Host set to host and,
@@ -265,7 +266,7 @@ func TestTheRelayKnowsTheInstancesOwnNames(t *testing.T) {
 	defer srv.Close()
 	cfg := a.Settings.Get()
 	cfg.KnownDomains = []string{"https://kl.example.com/kl", "plain.example.org"}
-	cfg.RelayURL = "wss://relay.example.net"
+	cfg.RelayURL, cfg.RelayMode, cfg.RelayServe = "wss://relay.example.net", settings.RelayModeOwn, true
 	if _, err := a.Settings.Set(cfg); err != nil {
 		t.Fatal(err)
 	}
@@ -297,6 +298,27 @@ func TestTheRelayKnowsTheInstancesOwnNames(t *testing.T) {
 	for _, host := range []string{"evil.example:8749", "kl.dyndns.example"} {
 		if ownHost(a, host) {
 			t.Errorf("ownHost(%q) = true, want false", host)
+		}
+	}
+}
+
+func TestTheNameOfSomebodyElsesRelayIsNotThisInstances(t *testing.T) {
+	t.Parallel()
+	for name, set := range map[string]func(*settings.Settings){
+		"a relay this instance does not serve": func(s *settings.Settings) { s.RelayMode = settings.RelayModeOwn },
+		"a relay used before": func(s *settings.Settings) {
+			s.RelayMode, s.RelayServe = settings.RelayModeProject, true
+		},
+	} {
+		a := testApp(t)
+		cfg := a.Settings.Get()
+		cfg.RelayURL = "wss://relay.example.net"
+		set(&cfg)
+		if _, err := a.Settings.Set(cfg); err != nil {
+			t.Fatal(err)
+		}
+		if ownHost(a, "relay.example.net:8749") {
+			t.Errorf("the name of %s counts as this instance's own", name)
 		}
 	}
 }

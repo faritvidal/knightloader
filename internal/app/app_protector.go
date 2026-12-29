@@ -78,13 +78,13 @@ func (a *App) openProtected(u, pkg string, batch LinkBatchOptions) {
 				passwords = []string{f.Password}
 			}
 			limit := limitOf(u, batch.Within)
-			links, magnets := folderLinks(f.Links, batch.submitted || batch.clipboard)
+			links, magnets := folderLinks(f.Links, batch.unasked())
 			if magnets > 0 {
 				a.recordSkippedCode(u, "protector", "protectorMagnets", map[string]string{"n": strconv.Itoa(magnets)},
 					fmt.Sprintf("its magnet links (%d) were left out, because a website or the clipboard watch sent the address", magnets))
 			}
 			links = a.capped(u, links, maxFolderLinks)
-			created := a.addLinksWithPasswords(links, pkg, passwords, OriginCrawl, LinkBatchOptions{Within: &limit, submitted: batch.submitted})
+			created := a.addLinksWithPasswords(links, pkg, passwords, OriginCrawl, LinkBatchOptions{Within: &limit, submitted: batch.unasked()})
 			a.autoConfirm(idsOf(created))
 			log.Printf("%s: opened, %d links, %d staged", core.RedactURL(u), len(f.Links), len(created))
 			return

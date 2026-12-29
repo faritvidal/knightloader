@@ -118,6 +118,9 @@ type LinkBatchOptions struct {
 	held      *[]string
 }
 
+// unasked reports whether the batch came with nobody asked.
+func (o LinkBatchOptions) unasked() bool { return o.submitted || o.clipboard }
+
 // OffClipboard is o for links a clipboard watch sent by itself. A web page can
 // put a link on the clipboard, so they go out without the owner's sessions and
 // lead no further than the internet.
@@ -305,10 +308,11 @@ func (a *App) AddLinkBatch(urls []string, pkg string, origin core.Origin, opts L
 }
 
 // asksFirst reports whether u waits for the owner because a clipboard watch
-// sent it: a magnet link, whose peers learn this address, or a link into the
-// home network. One that is in the list already is not asked about again.
+// sent it: a magnet link, whose peers learn this address, a link into the home
+// network, or one that signs in to a server of the owner's. One that is in the
+// list already is not asked about again.
 func (a *App) asksFirst(u string, batch LinkBatchOptions, scopes map[string]httpx.Scope) bool {
-	if !batch.clipboard || !torrent.IsURI(u) && hostScope(u, scopes) <= httpx.ScopePublic {
+	if !batch.clipboard || !torrent.IsURI(u) && hostScope(u, scopes) <= httpx.ScopePublic && !a.signsInAt(u) {
 		return false
 	}
 	if m := a.mirror(dedupe.Entry{URL: u}); m.Seen() {

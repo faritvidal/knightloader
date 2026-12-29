@@ -2,10 +2,15 @@ package api
 
 import (
 	"errors"
+	"maps"
 	"net/http"
+	"net/netip"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"github.com/junkerderprovinz/knightloader/internal/httpx"
 )
 
 const (
@@ -55,42 +60,82 @@ func (g *guesses) try(check func() (bool, error)) (bool, error) {
 	return fits, err
 }
 
-// maxGuessers is how many addresses addressGuesses keeps apart.
-const maxGuessers = 1024
+const (
+	// maxGuessers is how many callers addressGuesses keeps apart.
+	maxGuessers = 1024
+	// maxOutsideGuesses is how many wrong guesses from the internet are checked
+	// in each outsideWindow, from however many addresses they come.
+	maxOutsideGuesses = 20
+	outsideWindow     = time.Minute
+)
 
-// addressGuesses keeps a line of guesses for each address, so a stranger who
-// guesses holds up nobody else. The checks themselves run one at a time, since
-// each is made to be costly.
+// addressGuesses keeps a line of guesses for each caller, so a stranger who
+// guesses holds up nobody at home. The checks themselves run one at a time,
+// since each is made to be costly.
 type addressGuesses struct {
 	// first is each line's guesses.first.
 	first time.Duration
 
 	mu    sync.Mutex
-	lines map[string]*guesses
+	lines map[netip.Prefix]*callerLine
+	asked int
 
 	checking sync.Mutex
+	// outside counts the wrong guesses from the internet since window began.
+	outside int
+	window  time.Time
+}
+
+// callerLine is one caller's line. last is the addressGuesses.asked of its
+// newest guess.
+type callerLine struct {
+	guesses
+	last int
 }
 
 func (g *addressGuesses) try(addr string, check func() (bool, error)) (bool, error) {
-	return g.line(addr).try(func() (bool, error) {
+	a, _ := netip.ParseAddr(addr)
+	a = a.Unmap().WithZone("")
+	outside := httpx.ScopeOf(a) == httpx.ScopePublic
+	return g.line(a).try(func() (bool, error) {
 		g.checking.Lock()
 		defer g.checking.Unlock()
-		return check()
+		if outside && time.Since(g.window) > outsideWindow {
+			g.window, g.outside = time.Now(), 0
+		}
+		if outside && g.outside >= maxOutsideGuesses {
+			return false, errGuessesFull
+		}
+		fits, err := check()
+		if outside && !fits && err == nil {
+			g.outside++
+		}
+		return fits, err
 	})
 }
 
-func (g *addressGuesses) line(addr string) *guesses {
+// line is the line of the caller at a. An IPv6 connection comes with a whole
+// /64 to pick addresses from, so that counts as one caller.
+func (g *addressGuesses) line(a netip.Addr) *guesses {
+	caller, _ := a.Prefix(min(a.BitLen(), 64))
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	if l, ok := g.lines[addr]; ok {
-		return l
+	g.asked++
+	l := g.lines[caller]
+	if l == nil {
+		if g.lines == nil {
+			g.lines = map[netip.Prefix]*callerLine{}
+		}
+		if len(g.lines) >= maxGuessers {
+			delete(g.lines, slices.MinFunc(slices.Collect(maps.Keys(g.lines)), func(a, b netip.Prefix) int {
+				return g.lines[a].last - g.lines[b].last
+			}))
+		}
+		l = &callerLine{guesses: guesses{first: g.first}}
+		g.lines[caller] = l
 	}
-	if len(g.lines) >= maxGuessers || g.lines == nil {
-		g.lines = map[string]*guesses{}
-	}
-	l := &guesses{first: g.first}
-	g.lines[addr] = l
-	return l
+	l.last = g.asked
+	return &l.guesses
 }
 
 // refuseGuess answers an error of try, if it is one.

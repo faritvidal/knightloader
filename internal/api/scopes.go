@@ -30,12 +30,13 @@ import (
 // token to what the forwarded call would need here (Registry.scopeOfCall).
 const forwardPattern = "/api/instances/{name}/{rest...}"
 
-// folderRoutes are the routes whose body can pick the folder downloads go to.
-// Where files land on the host is configuration, so a body that picks one
-// needs admin, whatever the route needs otherwise.
-var folderRoutes = map[string]bool{
-	"POST /api/links":         true,
-	"POST /api/tasks/options": true,
+// adminBodies are the routes whose body can change configuration, such as where
+// files land on the host, each with what tells that it does. Such a body needs
+// admin, whatever the route needs otherwise.
+var adminBodies = map[string]func(body []byte) bool{
+	"POST /api/links":         picksFolder,
+	"POST /api/tasks/options": picksFolder,
+	"POST /api/tasks/start":   remembersAnswers,
 }
 
 // routeScopes is the right each guarded route needs, keyed by its pattern.
@@ -500,26 +501,41 @@ func scopeFor(pattern string) apitoken.Scope {
 
 // callScope is the scope a call to pattern with body needs.
 func callScope(pattern string, body []byte) apitoken.Scope {
-	if folderRoutes[pattern] && picksFolder(body) {
+	if asksMore := adminBodies[pattern]; asksMore != nil && asksMore(body) {
 		return apitoken.ScopeAdmin
 	}
 	return scopeFor(pattern)
 }
 
-// picksFolder reports whether body names a folder to write to. It decodes the
-// way decodeJSON does, which reads the first value and ignores what follows,
-// so no body reads one way here and another in the handler. The fields are no
-// pointers, since a second "dir" of null would empty one and leaves a string
-// alone.
+// peek reads the fields a check goes by into b, the way decodeJSON does, and
+// reports whether each has the type b gives it. A body with one that has not is
+// refused, since a handler that ignores the field takes the rest. One that is no
+// JSON passes, for the handler to turn down. The fields of b are no pointers,
+// since a second value of null would empty one and leaves a string alone.
+func peek(body []byte, b any) bool {
+	var wrong *json.UnmarshalTypeError
+	return !errors.As(json.NewDecoder(bytes.NewReader(body)).Decode(b), &wrong)
+}
+
+// folderChoice is the part of a body that says where files go.
+type folderChoice struct {
+	Dir        string `json:"dir"`
+	ExtractDir string `json:"extractDir"`
+}
+
+// picksFolder reports whether body names a folder to write to.
 func picksFolder(body []byte) bool {
+	var b folderChoice
+	return !peek(body, &b) || strings.TrimSpace(b.Dir) != "" || strings.TrimSpace(b.ExtractDir) != ""
+}
+
+// remembersAnswers reports whether body has a start keep its answers as
+// settings.
+func remembersAnswers(body []byte) bool {
 	var b struct {
-		Dir        string `json:"dir"`
-		ExtractDir string `json:"extractDir"`
+		Remember bool `json:"remember"`
 	}
-	if err := json.NewDecoder(bytes.NewReader(body)).Decode(&b); err != nil {
-		return false
-	}
-	return strings.TrimSpace(b.Dir) != "" || strings.TrimSpace(b.ExtractDir) != ""
+	return !peek(body, &b) || b.Remember
 }
 
 // tokenKeyType marks a request that the guard let in on an API token. It is a
@@ -549,7 +565,7 @@ func requireScope(pattern string, next http.HandlerFunc) http.HandlerFunc {
 			return
 		}
 		var b []byte
-		if folderRoutes[pattern] {
+		if adminBodies[pattern] != nil {
 			var err error
 			if b, err = io.ReadAll(http.MaxBytesReader(w, io.NopCloser(body(r)), maxJSONBody)); err != nil {
 				var tooLarge *http.MaxBytesError

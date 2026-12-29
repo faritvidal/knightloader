@@ -31,7 +31,7 @@ func (h *mediaHandoff) HandoverStream(taskID string, s xfs.Stream, conns int, re
 		if yb == nil {
 			return xfs.ErrNoStreams
 		}
-		if err := h.a.checkHandover(taskID, s.URL); err != nil {
+		if _, err := h.a.checkHandover(taskID, s.URL); err != nil {
 			return err
 		}
 		h.mark(taskID, true)

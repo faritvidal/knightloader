@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -11,6 +12,7 @@ import (
 
 	"github.com/junkerderprovinz/knightloader/internal/cnl"
 	"github.com/junkerderprovinz/knightloader/internal/core"
+	"github.com/junkerderprovinz/knightloader/internal/crawler"
 	"github.com/junkerderprovinz/knightloader/internal/engine"
 	"github.com/junkerderprovinz/knightloader/internal/httpx"
 	"github.com/junkerderprovinz/knightloader/internal/resolver"
@@ -225,5 +227,79 @@ func TestTheLengthOfAFeedsVideoInTheHomeNetworkIsNotLookedUp(t *testing.T) {
 	}
 	if _, _ = (feedProber{a}).Duration(t.Context(), "http://192.168.1.2/feed.xml", "http://192.168.1.1/video"); held.count() != 1 {
 		t.Errorf("a feed in the home network had %d look-ups of its own video, want 1", held.count())
+	}
+}
+
+// The name leads to this machine, as one does whose owner changed its address
+// after the link was added.
+func TestADownloadLeadsNoFurtherInsideThanItsLinkMay(t *testing.T) {
+	skipRealTransfersUnderRace(t)
+	var asked atomic.Int32
+	inside := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		asked.Add(1)
+		_, _ = w.Write([]byte("film"))
+	}))
+	t.Cleanup(inside.Close)
+	_, port, _ := net.SplitHostPort(inside.Listener.Addr().String())
+	link := "http://" + testenv.ReboundName + ":" + port + "/film.bin"
+	a := newCrawlApp(t, false)
+	start := func(id string, reach int) {
+		a.mu.Lock()
+		a.tasks[id] = &core.Task{ID: id, URL: link + "?" + id, Name: "film.bin", Resolver: "direct", Status: core.StatusCollected, Enabled: true, Reach: reach}
+		a.mu.Unlock()
+		a.StartTasks([]string{id})
+		waitFor(t, "the end of the download", func() bool {
+			s := liveTask(a, id).Status
+			return s == core.StatusDone || s == core.StatusError
+		})
+	}
+
+	start("feed", reachOf(&publicOnly))
+	if n := asked.Load(); n != 0 || liveTask(a, "feed").Status == core.StatusDone {
+		t.Errorf("a feed's download reached this machine %d times", n)
+	}
+	start("paste", 0)
+	if got := liveTask(a, "paste"); got.Status != core.StatusDone {
+		t.Errorf("a pasted link to this machine ended as %s: %s", got.Status, got.Error)
+	}
+}
+
+func TestALinkWithAnAddressOnTheInternetStaysThere(t *testing.T) {
+	a := newCrawlApp(t, false)
+	for host, want := range map[string]httpx.Scope{testenv.MixedName: httpx.ScopePublic, testenv.ReboundName: httpx.ScopeLocal} {
+		if got, ok := httpx.Confinement(a.confined(t.Context(), "", "http://"+host+"/film.bin")); !ok || got != want {
+			t.Errorf("a link on %s leads as far inside as %v, want %v", host, got, want)
+		}
+	}
+}
+
+func TestALinkNobodyAskedForIsNotLookedUpWithAStoredLogin(t *testing.T) {
+	const page, link = "https://203.0.113.9/gallery/2026", "ftp://nas.example/films/film.mkv"
+	for name, add := range map[string]func(*App){
+		"on a website's page": func(a *App) {
+			a.Crawler = &fakeCrawler{yield: []crawler.Result{{URL: link}}}
+			a.AddLinksCnL([]string{page}, "Site", nil, "")
+		},
+		"in a website's playlist": func(a *App) {
+			a.stagePlaylistEntries(page, ytdlp.Playlist{Entries: []ytdlp.PlaylistEntry{{URL: link}}}, "", LinkBatchOptions{submitted: true})
+		},
+		"in a copied playlist": func(a *App) {
+			a.stagePlaylistEntries(page, ytdlp.Playlist{Entries: []ytdlp.PlaylistEntry{{URL: link}}}, "", LinkBatchOptions{}.OffClipboard())
+		},
+	} {
+		a := newCrawlApp(t, true)
+		a.Registry.Register(remotefs.Resolver{Accounts: remotefs.Logins{"nas.example": {Username: "me", Password: "secret"}}})
+		if !a.signsInAt(link) {
+			t.Fatal("setup: the server has no stored login")
+		}
+		add(a)
+		tasks := a.Tasks()
+		if len(tasks) != 1 || tasks[0].URL != link {
+			t.Fatalf("%s: staged %q, want the link", name, urlsOf(tasks))
+		}
+		// The name does not exist, so a look-up leaves an error on the row.
+		if tasks[0].Error != "" {
+			t.Errorf("%s: the server was asked: %s", name, tasks[0].Error)
+		}
 	}
 }

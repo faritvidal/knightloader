@@ -30,8 +30,9 @@ type egress struct {
 	connect func(ctx context.Context, network, address string) (net.Conn, error)
 	forward *httputil.ReverseProxy
 
-	mu   sync.Mutex
-	open map[*outgoing]struct{}
+	mu    sync.Mutex
+	open  map[*outgoing]struct{}
+	drops int
 }
 
 // outgoing is a connection drop can end until it closes by itself.
@@ -47,9 +48,11 @@ func (o *outgoing) Close() error {
 	return o.Conn.Close()
 }
 
-// drop ends every connection that is open.
+// drop ends every connection that is open, and has the ones still being made
+// start over.
 func (e *egress) drop() {
 	e.mu.Lock()
+	e.drops++
 	open := slices.Collect(maps.Keys(e.open))
 	e.mu.Unlock()
 	for _, o := range open {
@@ -136,6 +139,9 @@ func (e *egress) dial(ctx context.Context, network, address string) (net.Conn, e
 		return nil, err
 	}
 	host = strings.TrimSuffix(strings.ToLower(host), ".")
+	e.mu.Lock()
+	drops := e.drops
+	e.mu.Unlock()
 	var addrs []netip.Addr
 	if a, err := netip.ParseAddr(host); err == nil {
 		addrs = []netip.Addr{a}
@@ -158,7 +164,14 @@ func (e *egress) dial(ctx context.Context, network, address string) (net.Conn, e
 	}
 	o := &outgoing{Conn: c, e: e}
 	e.mu.Lock()
-	e.open[o] = struct{}{}
+	dropped := e.drops != drops
+	if !dropped {
+		e.open[o] = struct{}{}
+	}
 	e.mu.Unlock()
+	if dropped {
+		_ = c.Close()
+		return e.dial(ctx, network, address)
+	}
 	return o, nil
 }
