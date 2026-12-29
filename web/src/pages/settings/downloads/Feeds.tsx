@@ -40,6 +40,7 @@ import {
 } from '../../../lib/icons';
 import { fmtDate, fmtPlaytime } from '../../../lib/format';
 import { useT, type TranslationKey } from '../../../lib/i18n';
+import { usePhoneLayout } from '../../../lib/phoneLayout';
 import {
   ApiError,
   exportFeeds,
@@ -472,6 +473,7 @@ function FeedRow({
   onRemove: () => void;
 }) {
   const { t } = useT();
+  const compact = usePhoneLayout();
   const kind = kindOf(row);
   const words = KIND_WORDS[kind];
   const [text, setText] = useState(row.url);
@@ -600,7 +602,7 @@ function FeedRow({
         {intervalTip.node}
         <div className="flex items-center gap-1.5">
           <IconBadge
-            // A lone glyph takes half its 32px badge.
+            labelled={!compact}
             icon={<IconTrash width={16} height={16} />}
             hue={index}
             title={t('settings.feeds.remove')}

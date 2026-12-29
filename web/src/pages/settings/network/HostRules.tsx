@@ -13,6 +13,7 @@ import {
 import { Dropdown, type DropdownOption } from '../../../components/Dropdown';
 import { IconAdd, IconBolt, IconDownload, IconRetry, IconTrash, IconWarning } from '../../../lib/icons';
 import { useT } from '../../../lib/i18n';
+import { usePhoneLayout } from '../../../lib/phoneLayout';
 import {
   fetchAccountCatalogue,
   fetchResolverPriority,
@@ -259,6 +260,7 @@ function HostRuleRow({
   onRemove: () => void;
 }) {
   const { t } = useT();
+  const compact = usePhoneLayout();
   const [text, setText] = useState(host);
   const [duplicate, setDuplicate] = useState(false);
   // The stored host is the typed one tidied, so the box follows it.
@@ -343,7 +345,7 @@ function HostRuleRow({
         </button>
         <div className="flex items-center gap-1.5">
           <IconBadge
-            // A lone glyph takes half its 32px badge.
+            labelled={!compact}
             icon={<IconTrash width={16} height={16} />}
             hue={index}
             title={t('settings.hostRules.remove')}

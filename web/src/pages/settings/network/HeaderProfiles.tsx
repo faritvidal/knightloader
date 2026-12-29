@@ -13,6 +13,7 @@ import {
 } from '../../../components/ui';
 import { IconAdd, IconClose, IconSave, IconTrash } from '../../../lib/icons';
 import { useT, type TranslationKey } from '../../../lib/i18n';
+import { usePhoneLayout } from '../../../lib/phoneLayout';
 import {
   ApiError,
   deleteHeaderProfile,
@@ -65,6 +66,7 @@ function draftFor(p: HeaderProfile): Draft {
 
 export function HeaderProfilesCard({ hue }: { hue: number }) {
   const { t } = useT();
+  const compact = usePhoneLayout();
   const [profiles, setProfiles] = useState<HeaderProfile[]>([]);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [busy, setBusy] = useState(false);
@@ -162,7 +164,7 @@ export function HeaderProfilesCard({ hue }: { hue: number }) {
                 label={t('settings.headerProfiles.delete')}
                 icon={<IconTrash width={16} height={16} />}
                 hue={i}
-                compact
+                compact={compact}
                 disabled={busy}
                 onConfirm={() =>
                   void run(async () => {
@@ -252,6 +254,7 @@ export function HeaderProfilesCard({ hue }: { hue: number }) {
                   label={line.name.trim() || String(i + 1)}
                   right={
                     <IconBadge
+                      labelled={!compact}
                       icon={<IconTrash width={16} height={16} />}
                       hue={i}
                       title={t('settings.headerProfiles.removeHeader')}

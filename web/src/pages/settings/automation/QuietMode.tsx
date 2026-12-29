@@ -27,6 +27,7 @@ import { withBase } from '../../../lib/basePath';
 import { MEDIA_SERVERS } from '../../../lib/mediaServers';
 import { RateInput } from '../../../components/RateInput';
 import { useT, type TranslationKey } from '../../../lib/i18n';
+import { usePhoneLayout } from '../../../lib/phoneLayout';
 import {
   connectWS,
   deletePlaybackServer,
@@ -174,6 +175,7 @@ function PlaybackPanel({
   onPlayback: (fields: Partial<PlaybackSettings>) => void;
 }) {
   const { t } = useT();
+  const compact = usePhoneLayout();
   const [view, setView] = useState<PlaybackView | null>(null);
   const [queue, setQueueState] = useState<QueueState | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -355,7 +357,7 @@ function PlaybackPanel({
                     label={t('settings.playback.delete')}
                     icon={<IconTrash width={16} height={16} />}
                     hue={i}
-                    compact
+                    compact={compact}
                     disabled={busy}
                     onConfirm={() =>
                       void run(async () => {

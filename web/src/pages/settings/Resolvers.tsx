@@ -43,6 +43,7 @@ import {
   type YtdlpVariantKind,
 } from '../../lib/api';
 import { useT, type TranslationKey } from '../../lib/i18n';
+import { usePhoneLayout } from '../../lib/phoneLayout';
 import { useDraft } from './context';
 import { SettingRow } from './controls';
 
@@ -104,6 +105,7 @@ function normaliseHost(raw: string): string {
  */
 export function Resolvers() {
   const { t } = useT();
+  const compact = usePhoneLayout();
   const { cfg, patch } = useDraft();
 
   const [menus, setMenus] = useState<PresetMenus>(NO_PRESET_MENUS);
@@ -586,9 +588,10 @@ export function Resolvers() {
                           )}
                         </span>
                         <IconBadge
+                          labelled={!compact}
                           hue={i}
                           icon={<IconTrash width={16} height={16} />}
-                          title={`${t('settings.resolvers.presetRemove')} · ${host}`}
+                          title={t('settings.resolvers.presetRemove')}
                           aria-label={`${t('settings.resolvers.presetRemove')} · ${host}`}
                           onClick={() => removePreset(host)}
                         />

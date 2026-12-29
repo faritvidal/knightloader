@@ -19,6 +19,7 @@ import { TestButton } from '../../../components/TestButton';
 import { IconAdd, IconClose, IconSave, IconSendTest, IconTrash } from '../../../lib/icons';
 import { fmtUnit } from '../../../lib/format';
 import { useT, type TranslationKey } from '../../../lib/i18n';
+import { usePhoneLayout } from '../../../lib/phoneLayout';
 import {
   ApiError,
   deleteMediaHook,
@@ -98,6 +99,7 @@ const emptyDraft = (method: string): Draft => ({
 
 export function MediaHooksCard({ hue }: { hue: number }) {
   const { t } = useT();
+  const compact = usePhoneLayout();
   const [hooks, setHooks] = useState<MediaHook[]>([]);
   const [methods, setMethods] = useState<string[]>([]);
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -259,7 +261,7 @@ export function MediaHooksCard({ hue }: { hue: number }) {
                 />
                 {h.usedBy.length > 0 ? (
                   <IconBadge
-                    // A lone glyph takes half its 32px badge.
+                    labelled={!compact}
                     icon={<IconTrash width={16} height={16} />}
                     hue={i}
                     title={t('settings.mediahook.delete')}
@@ -275,7 +277,7 @@ export function MediaHooksCard({ hue }: { hue: number }) {
                     label={t('settings.mediahook.delete')}
                     icon={<IconTrash width={16} height={16} />}
                     hue={i}
-                    compact
+                    compact={compact}
                     disabled={busy}
                     onConfirm={() => void run(() => deleteMediaHook(h.id))}
                   />
