@@ -348,9 +348,10 @@ func TestAKeptRapidgatorSessionRapidgatorEndedAsksForANewCode(t *testing.T) {
 	if n := srv.Logins(); n != 2 {
 		t.Errorf("signed in %d times, want no try with the password alone", n)
 	}
-	if cred := keptSession(t, a); !cred.IsZero() {
-		t.Error("the session Rapidgator ended is still kept")
-	}
+	// The row changes before the store does.
+	waitFor(t, "the session Rapidgator ended to be forgotten", func() bool {
+		return keptSession(t, a).IsZero()
+	})
 }
 
 func TestAChangedOrRemovedRapidgatorLoginForgetsItsSession(t *testing.T) {

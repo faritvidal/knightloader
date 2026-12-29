@@ -57,9 +57,6 @@ vi.mock('../../../lib/api', async (importOriginal) => {
       server.view = { ...server.view, device: device || server.view.defaultDevice };
       return server.view;
     },
-    setFortressPermission: async () => {
-      throw new actual.ApiError('switch this on at arrowloop itself', 'fortress.importThere', undefined, 403);
-    },
     openFortressMember: async (id: string) => {
       server.calls.push(`open ${id}`);
       if (server.openRefusal) throw new actual.ApiError('refused', server.openRefusal, undefined, 403);
@@ -419,10 +416,9 @@ describe('FortressSection', () => {
     const bombVault = { ...arrowLoop, id: 'm2', app: 'bombvault', name: 'BombVault' };
     await draw(joined({ members: [arrowLoop, bombVault], permissions: [{ from: 'bombvault', to: 'arrowloop', action: 'backup.import', on: false }] }));
     await press('others');
-    const toggle = document.querySelector<HTMLElement>(`[data-permission='["bombvault","arrowloop","backup.import"]'] :is(button, input)`)!;
-    await act(async () => toggle.click());
-    await settle();
-    expect(toasts).toEqual([en['pairing.fortressImportThere'].replaceAll('{to}', 'ArrowLoop').replace('{from}', 'BombVault')]);
+    const row = document.querySelector<HTMLElement>(`[data-permission='["bombvault","arrowloop","backup.import"]']`)!;
+    expect(row.textContent).toContain(fortressText('en').permissionElsewhere.replace('{app}', 'ArrowLoop'));
+    expect(row.querySelector(':is(button, input)')).toBeNull();
   });
 
   it("opens another app's pages in a new tab through the fortress, below the base", async () => {

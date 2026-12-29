@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/junkerderprovinz/knightloader/internal/app"
 	kitfortress "github.com/junkerderprovinz/parleyport/kit/fortress"
 	"github.com/junkerderprovinz/parleyport/kit/group"
 	"github.com/junkerderprovinz/parleyport/kit/member"
@@ -33,6 +34,17 @@ func TestAMemberThatNeverSaidItsAppShowsByItsDevice(t *testing.T) {
 	}
 	if v.Open {
 		t.Error("a member whose app is unknown offers its pages")
+	}
+}
+
+func TestAMemberShowsTheLogoItsAppSends(t *testing.T) {
+	t.Parallel()
+	views := memberViews([]kitfortress.Member{{
+		ID: "instance-tower", Kind: member.KindInstance, Device: "Tower", State: group.StateApproved,
+		App: kitfortress.App{ID: "bombvault", Name: "BombVault", Icon: app.Icon},
+	}})
+	if len(views) != 1 || views[0].Icon != app.Icon {
+		t.Errorf("the fortress lists %+v, want BombVault with its logo", views)
 	}
 }
 

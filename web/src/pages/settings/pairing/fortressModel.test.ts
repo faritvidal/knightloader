@@ -46,6 +46,15 @@ describe('fortressApps', () => {
     expect(fortressApps([odd], null, String)).toEqual([]);
   });
 
+  it('shows each app with the logo it sends, from whichever of its places knows it', () => {
+    const icon = 'data:image/svg+xml;base64,PHN2Zy8+';
+    const apps = fortressApps([member({}), member({ id: 'm2', icon }), member({ id: 'm3', app: 'bombvault', name: 'BombVault' })], null, String);
+    expect(apps.map((a) => [a.id, a.logo])).toEqual([
+      ['arrowloop', icon],
+      ['bombvault', undefined],
+    ]);
+  });
+
   it('shows a member that never said its app by its device, away and with nothing to open', () => {
     const apps = fortressApps(
       [
@@ -112,6 +121,7 @@ describe('fortressPermissions', () => {
         on: true,
         title: en['pairing.fortressAction.jobsRun'],
         detail: 'KnightLoader at ArrowLoop',
+        onlyAtReceiver: false,
       },
       {
         id: '["bombvault","knightloader","backup.import"]',
@@ -120,6 +130,7 @@ describe('fortressPermissions', () => {
         on: false,
         title: en['pairing.fortressAction.backupImport'],
         detail: 'BombVault at KnightLoader',
+        onlyAtReceiver: true,
       },
     ]);
   });

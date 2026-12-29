@@ -283,6 +283,12 @@
   }
 }
 
+/* Wider than GlimStone's 8rem, since the code names the instance as well and
+   its squares have to stay large enough for a camera. */
+:root {
+  --glim-phrase-qr-size: 10.25rem;
+}
+
 /* A page's floating actions (components/PageActions.tsx) stand in a slot at
    the foot of the column that scrolls. The slot has no height of its own, so
    whatever stands before a filled one keeps the room under its last row, and a
@@ -7182,6 +7188,11 @@ a.glim-version-number {
   .glim-permission:not(.glim-permission--on) .glim-permission-title {
     color: var(--stone-text-sub);
   }
+  .glim-permission-elsewhere {
+    max-width: 12rem;
+    text-align: end;
+    text-wrap: balance;
+  }
   .glim-fortress-actions {
     position: sticky;
     bottom: 0;
@@ -7234,17 +7245,15 @@ a.glim-version-number {
   }
   .glim-phrase-show {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 10.25rem;
+    grid-template-columns: minmax(0, 1fr) var(--glim-phrase-qr-size, 8rem);
     gap: var(--space-3) var(--space-8);
   }
   .glim-phrase-show > .glim-phrase-words {
     grid-auto-rows: 1fr;
   }
-  /* Wider than GlimStone's 8rem, since the code names the instance as well and
-     its squares have to stay large enough for a camera. */
   .glim-phrase-qr {
-    width: 10.25rem;
-    height: 10.25rem;
+    width: var(--glim-phrase-qr-size, 8rem);
+    height: var(--glim-phrase-qr-size, 8rem);
     border-radius: var(--radius-control);
   }
   .glim-phrase-scan {
@@ -7320,8 +7329,13 @@ a.glim-version-number {
       gap: var(--space-4) var(--space-6);
       padding-inline: var(--space-4);
     }
-    .glim-permission-pair {
+    .glim-permission-pair,
+    .glim-permission-elsewhere {
       grid-column: 1 / -1;
+    }
+    .glim-permission-elsewhere {
+      max-width: none;
+      text-align: start;
     }
     .glim-phrase-fields,
     .glim-phrase-words {
