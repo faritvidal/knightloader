@@ -132,7 +132,7 @@ func (a *App) runProbe(c *probeCall, tp titleProber, rawurl string, sent map[str
 			ctx = ytdlp.WithSignIn(ctx)
 		}
 		if public {
-			ctx = ytdlp.WithProxy(httpx.Confine(ctx, httpx.ScopePublic), a.publicProxy.URL().String())
+			ctx = httpx.Confine(ctx, httpx.ScopePublic)
 		}
 		c.res, c.err = tp.ProbeTitle(ctx, rawurl, sent)
 		if c.err != nil && errors.Is(ctx.Err(), context.DeadlineExceeded) {

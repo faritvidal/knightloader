@@ -5,12 +5,12 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
-	"net/url"
 	"strings"
 	"sync/atomic"
 	"testing"
 
 	"github.com/junkerderprovinz/knightloader/internal/core"
+	"github.com/junkerderprovinz/knightloader/internal/httpx"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/ytdlp"
 	"github.com/junkerderprovinz/knightloader/internal/settings"
 )
@@ -52,16 +52,20 @@ func TestAPinnedProbeAsksYtdlpAboutAHostItLeaves(t *testing.T) {
 	}
 }
 
-// fetchingProber asks for the page itself, by the proxy it is told to take.
-type fetchingProber struct{ fakeYtdlpBackend }
+// fetchingProber asks for the page itself, by the way a yt-dlp under ctx takes.
+type fetchingProber struct {
+	fakeYtdlpBackend
+	a *App
+}
 
 func (p fetchingProber) ProbeTitle(ctx context.Context, link string, sent map[string]string) (ytdlp.ProbeResult, error) {
-	c := &http.Client{Transport: &http.Transport{Proxy: func(*http.Request) (*url.URL, error) {
-		if by := ytdlp.ProbeProxy(ctx); by != "" {
-			return url.Parse(by)
-		}
-		return nil, nil
-	}}}
+	limit, _ := httpx.Confinement(httpx.Confine(ctx, httpx.ScopeLocal))
+	way, err := p.a.ytdlpWay(limit, false)
+	if err != nil {
+		return ytdlp.ProbeResult{}, err
+	}
+	defer way.Close()
+	c := &http.Client{Transport: &http.Transport{Proxy: http.ProxyURL(way.Proxy)}}
 	resp, err := c.Get(link)
 	if err != nil {
 		return ytdlp.ProbeResult{}, err
@@ -83,11 +87,11 @@ func TestAPinnedProbeStaysOutOfTheHomeNetwork(t *testing.T) {
 	home := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { asked.Add(1) }))
 	defer home.Close()
 	for _, link := range []string{home.URL + "/details/a", strings.Replace(home.URL, "127.0.0.1", "localhost", 1) + "/details/a"} {
-		if _, err := a.linkProbe(t.Context(), fetchingProber{fake}, link, nil, false, true); err == nil || asked.Load() != 0 {
+		if _, err := a.linkProbe(t.Context(), fetchingProber{fake, a}, link, nil, false, true); err == nil || asked.Load() != 0 {
 			t.Errorf("the button's probe of %s answered %v and reached the server %d times, want a refusal", link, err, asked.Load())
 		}
 	}
-	if _, err := a.linkProbe(t.Context(), fetchingProber{fake}, home.URL+"/details/a", nil, false, false); err != nil || asked.Load() != 1 {
+	if _, err := a.linkProbe(t.Context(), fetchingProber{fake, a}, home.URL+"/details/a", nil, false, false); err != nil || asked.Load() != 1 {
 		t.Errorf("a link added on purpose answered %v and reached the server %d times, want its menus", err, asked.Load())
 	}
 }

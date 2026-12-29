@@ -169,13 +169,13 @@ func (b *Backend) placeShow(showDir, title, link string, d infoDict) {
 	// The site names the channel's page and the pictures, and a public site
 	// must not steer a fetch into the LAN.
 	limit := limitOf(ctx, link)
+	ctx = httpx.Confine(ctx, limit)
 	var page channel
 	if scopeOf(ctx, d.ChannelURL) <= limit {
 		page = b.channelPage(ctx, d.ChannelURL)
 	}
 	id := firstNonEmpty(page.ID, d.ChannelID)
 	_ = writeXML(nfo, nfoShow{Title: title, Plot: strings.TrimSpace(page.Description), UniqueID: sourceID(d.Extractor, id)})
-	ctx = httpx.Confine(ctx, limit)
 	for _, th := range page.Thumbnails {
 		switch th.ID {
 		case "avatar_uncropped":
