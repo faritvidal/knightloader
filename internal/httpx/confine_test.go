@@ -146,6 +146,8 @@ func TestScopeOfReadsTheIPv4AddressInsideAnIPv6One(t *testing.T) {
 		"2002:c0a8:101::1":     ScopeLocal,
 		"2002:808:808::1":      ScopePublic,
 		"2606:4700:4700::1111": ScopePublic,
+		"64:ff9b::c0a8:101%x":  ScopeLocal,
+		"2002:c0a8:101::1%x":   ScopeLocal,
 	} {
 		if got := ScopeOf(netip.MustParseAddr(addr)); got != want {
 			t.Errorf("ScopeOf(%s) = %d, want %d", addr, got, want)
@@ -168,12 +170,14 @@ func TestScopeOfKnowsTheMachinesOwnNetwork(t *testing.T) {
 		return out, nil
 	}
 	for addr, want := range map[string]Scope{
-		"203.0.113.7":      ScopeLocal,
-		"203.0.113.8":      ScopePublic,
-		"2001:db8:1:2::99": ScopeLocal,
-		"2001:db8:1:3::99": ScopePublic,
-		"2001:db8:9::7":    ScopeLocal,
-		"2001:db8:9:1::7":  ScopePublic,
+		"203.0.113.7":        ScopeLocal,
+		"203.0.113.8":        ScopePublic,
+		"2001:db8:1:2::99":   ScopeLocal,
+		"2001:db8:1:3::99":   ScopePublic,
+		"2001:db8:1:2::99%x": ScopeLocal,
+		"2001:db8:9::7%x":    ScopeLocal,
+		"2001:db8:9::7":      ScopeLocal,
+		"2001:db8:9:1::7":    ScopePublic,
 	} {
 		if got := ScopeOf(netip.MustParseAddr(addr)); got != want {
 			t.Errorf("ScopeOf(%s) = %d, want %d", addr, got, want)
