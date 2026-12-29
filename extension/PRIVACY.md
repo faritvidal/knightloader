@@ -179,7 +179,9 @@ The watch is off until you switch it on in the options, and your browser asks
 you then whether the extension may read the clipboard. While it is on, the
 extension reads the clipboard about once a second. Text that contains a link
 has its links sent to your default instance; the rest of that text, and any
-text without a link, stays in the browser and is not kept. Switching the watch
+text without a link, stays in the browser and is not kept. Magnet links and links
+that lead into your home network come back as a question in the popup, and the
+extension keeps them until you answer or close the browser. Switching the watch
 off, or taking the clipboard permission away in the browser's settings, stops
 the reading.
 

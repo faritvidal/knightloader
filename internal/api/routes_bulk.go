@@ -134,6 +134,7 @@ func registerBulk(reg *Registry, a *app.App) {
 			if !decodeJSON(w, r, &body) || !requireIDs(w, body.Ids) {
 				return
 			}
+			ownClipboardLinks(a, r, app.Selection{Ids: body.Ids}, nil)
 			bulkDone(w, a.ResumeTasks(body.Ids))
 		})
 	reg.Add(http.MethodPost, "/api/tasks/seeding/stop", "stop the finished torrents of a selection from seeding, also across a restart",

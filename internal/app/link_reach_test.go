@@ -50,6 +50,12 @@ func TestAClickNLoadLinkIntoTheHomeNetworkIsNotAdded(t *testing.T) {
 	onlyThePublicFile(t, a)
 }
 
+func TestAPageAtHomeLeadsNoFurtherInThanWhoeverSentIt(t *testing.T) {
+	a := newCrawlApp(t, false)
+	a.AddPageContainer([]string{publicFile, lanFile}, "Site", "http://192.168.1.20:8080", &publicOnly)
+	onlyThePublicFile(t, a)
+}
+
 func TestAPageLeadsIntoTheHomeNetworkOnlyFromAnAddressNoOutsiderCanPublish(t *testing.T) {
 	if httpx.LimitOfHost(t.Context(), testenv.ReboundName) == httpx.ScopePublic {
 		t.Fatalf("setup: %s does not lead to this machine", testenv.ReboundName)

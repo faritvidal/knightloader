@@ -120,7 +120,7 @@ func takeContainer(w http.ResponseWriter, r *http.Request, a *app.App, name stri
 		}
 		var created []*core.Task
 		if page != "" {
-			created = a.AddPageContainer(c.Links, pkg, page)
+			created = a.AddPageContainer(c.Links, pkg, page, reachOf(r))
 		} else if c.Files != nil {
 			created = a.AddDLCLinks(c, pkg, app.OriginContainer)
 		} else {

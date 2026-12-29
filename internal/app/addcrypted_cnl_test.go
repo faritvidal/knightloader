@@ -50,7 +50,7 @@ func TestAPagesContainerBringsInNoMagnetAndNothingOfTheHomeNetwork(t *testing.T)
 		"https://host.example/one.bin",
 		"magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567",
 		"http://192.168.1.1/two.bin",
-	}, "pkg", "https://203.0.113.9")
+	}, "pkg", "https://203.0.113.9", nil)
 	if len(created) != 1 || created[0].URL != "https://host.example/one.bin" {
 		t.Errorf("staged %d links, want the one on the internet alone", len(created))
 	}

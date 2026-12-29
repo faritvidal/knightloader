@@ -5155,6 +5155,9 @@ div:has(> .kl-net-wide) {
   outline: var(--focus-ring-width) solid var(--focus-ring);
   outline-offset: 2px;
 }
+.kl-popup-ask {
+  cursor: default;
+}
 /* A secondary action, so it shows on hover, and on focus. */
 .kl-popup-close {
   flex: none;

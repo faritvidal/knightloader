@@ -19,6 +19,7 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/container"
 	"github.com/junkerderprovinz/knightloader/internal/core"
 	"github.com/junkerderprovinz/knightloader/internal/extract"
+	"github.com/junkerderprovinz/knightloader/internal/httpx"
 	"github.com/junkerderprovinz/knightloader/internal/resolver"
 	"github.com/junkerderprovinz/knightloader/internal/settings"
 )
@@ -436,7 +437,7 @@ func (a *App) AddContainerCnL(data []byte, pkg, page string) error {
 			}
 			return
 		}
-		created := a.AddPageContainer(links, pkg, page)
+		created := a.AddPageContainer(links, pkg, page, nil)
 		log.Printf("addcrypted (v1): %d links, %d staged", len(links), len(created))
 	})
 	return nil
@@ -444,8 +445,8 @@ func (a *App) AddContainerCnL(data []byte, pkg, page string) error {
 
 // AddPageContainer stages what a container posted by a web page opened into,
 // under the limits of the page's plain links.
-func (a *App) AddPageContainer(links []string, pkg, page string) []*core.Task {
-	return a.AddPageLinks(slices.DeleteFunc(links, isMagnet), pkg, nil, page)
+func (a *App) AddPageContainer(links []string, pkg, page string, within *httpx.Scope) []*core.Task {
+	return a.AddPageLinks(slices.DeleteFunc(links, isMagnet), pkg, nil, page, within)
 }
 
 // isMagnet reports whether link is a magnet, which a container posted through

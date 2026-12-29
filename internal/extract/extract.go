@@ -37,6 +37,7 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/collide"
 	"github.com/junkerderprovinz/knightloader/internal/filemode"
 	"github.com/junkerderprovinz/knightloader/internal/fsretry"
+	"github.com/junkerderprovinz/knightloader/internal/webmark"
 )
 
 // nonFirstVolume matches volumes of a multi-part set that do not start an
@@ -309,6 +310,7 @@ func writeFile(dst string, mode os.FileMode, r io.Reader) error {
 		if cerr := f.Close(); err == nil {
 			err = cerr
 		}
+		webmark.Set(dst)
 		return err
 	}
 	// A file already there is not this job's to lose: a wrong password or a
@@ -324,6 +326,7 @@ func writeFile(dst string, mode os.FileMode, r io.Reader) error {
 		err = cerr
 	}
 	if err == nil {
+		webmark.Set(tmp)
 		replacedWatched(dst)
 		err = fsretry.Rename(tmp, dst)
 	}

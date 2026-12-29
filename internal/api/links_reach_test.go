@@ -68,6 +68,8 @@ func TestATokenWithoutAdminAddsLinksOnTheInternetAlone(t *testing.T) {
 	for _, c := range []struct{ name, path, body string }{
 		{"links", "/api/links", `{"links":"` + links + `"}`},
 		{"links with passwords", "/api/links", `{"links":"` + links + `","passwords":["a"]}`},
+		{"links a page chose", "/api/links", `{"links":"` + links + `","page":"http://192.168.1.1/"}`},
+		{"links a page chose with passwords", "/api/links", `{"links":"` + links + `","passwords":["a"],"page":"http://192.168.1.1/"}`},
 		{"a container", "/api/containers/phone", `{"name":"links.txt","data":"` + list + `"}`},
 	} {
 		srv, a := lockedServer(t)

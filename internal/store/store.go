@@ -277,6 +277,9 @@ var migrations = []string{
 	   unpack = (SELECT unpack FROM tasks WHERE tasks.id = history.id),
 	   checksum = (SELECT checksum FROM tasks WHERE tasks.id = history.id)
 	 WHERE id IN (SELECT id FROM tasks)`,
+	// Whether a clipboard watch added the link, so that starting it by hand
+	// after a restart still makes it the owner's own.
+	`ALTER TABLE tasks ADD COLUMN from_clipboard INTEGER NOT NULL DEFAULT 0`,
 }
 
 // ErrNewerSchema is the refusal to open a database a newer build has written.
@@ -458,7 +461,7 @@ const columns = `id,url,name,package,resolver,size,loaded,speed,status,error,cre
 	reason,origin,changed_at,archive_part,torrent_files,info_hash,trackers,mode,
 	category,extract_dir,variant_off,audio_bitrate,confirm_due,created_ns,file,unpack,resolver_pin,
 	service_job,seeding_ended,skip_code,skip_params,reject_code,reject_params,magnet_files,error_code,error_params,
-	uploaded,ratio,seed_seconds,seeding_over,seed_mark_ratio,seed_mark_seconds,work_files,browser_file,unpacked,audio_lang,sponsor_block,series,added_by_admin`
+	uploaded,ratio,seed_seconds,seeding_over,seed_mark_ratio,seed_mark_seconds,work_files,browser_file,unpacked,audio_lang,sponsor_block,series,added_by_admin,from_clipboard`
 
 // placeholders is one ? per column, derived from the list so adding a column
 // cannot miscount.
@@ -579,7 +582,7 @@ func (s *Store) Save(t *core.Task) error {
 		t.CreatedAt.Nanosecond()%int(time.Millisecond), t.File, string(t.Unpack), t.ResolverPin,
 		serviceJob, seedingEnded, t.SkipCode, codeParams(t.SkipParams), t.RejectCode, codeParams(t.RejectParams),
 		magnetFiles, string(t.ErrorCode), codeParams(t.ErrorParams),
-		t.Uploaded, t.Ratio, t.SeedSeconds, t.SeedingOver, t.SeedMark.Ratio, t.SeedMark.SeedSeconds, workFiles, t.BrowserFile, unpacked, t.AudioLang, string(t.SponsorBlock), string(t.Series), t.AddedByAdmin)
+		t.Uploaded, t.Ratio, t.SeedSeconds, t.SeedingOver, t.SeedMark.Ratio, t.SeedMark.SeedSeconds, workFiles, t.BrowserFile, unpacked, t.AudioLang, string(t.SponsorBlock), string(t.Series), t.AddedByAdmin, t.FromClipboard)
 	if err != nil {
 		return err
 	}
@@ -638,7 +641,7 @@ func (s *Store) All() ([]*core.Task, error) {
 			&t.Category, &t.ExtractDir, &t.VariantOff, &t.AudioBitrate, &confirmDue,
 			&createdNs, &t.File, &unpack, &t.ResolverPin, &serviceJob, &seedingEnded,
 			&t.SkipCode, &skipParams, &t.RejectCode, &rejectParams, &magnetFiles, &errorCode, &errorParams,
-			&t.Uploaded, &t.Ratio, &t.SeedSeconds, &t.SeedingOver, &t.SeedMark.Ratio, &t.SeedMark.SeedSeconds, &workFiles, &t.BrowserFile, &unpacked, &t.AudioLang, &sponsorBlock, &series, &t.AddedByAdmin); err != nil {
+			&t.Uploaded, &t.Ratio, &t.SeedSeconds, &t.SeedingOver, &t.SeedMark.Ratio, &t.SeedMark.SeedSeconds, &workFiles, &t.BrowserFile, &unpacked, &t.AudioLang, &sponsorBlock, &series, &t.AddedByAdmin, &t.FromClipboard); err != nil {
 			return nil, err
 		}
 		s.openPasswords(t)

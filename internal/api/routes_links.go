@@ -19,7 +19,7 @@ import (
 
 func registerLinks(reg *Registry, a *app.App) {
 	reg.Add(http.MethodPost, "/api/links",
-		"stage links in the collector; optional per-batch destination, category, priority, unpacking switch, comment, the two passwords, whether they overwrite a matching Packagizer rule, which entrance they arrived by, the page they came from, and for a single link the browser's Cookie, Referer and User-Agent, kept in memory for that download only, and whether that link is a file the browser was downloading, with its name; for yt-dlp links a format (video, audio or a resolution) or a choice of rows and qualities that stands in for the host's preset; start to confirm and start the batch whatever auto-confirm says; returns the tasks created, or with report {tasks, listed, opening}, listed being the rows already in the list that links were folded into and opening the Filecrypt and Keeplinks pages opened in the background, whose links arrive later",
+		"stage links in the collector; optional per-batch destination, category, priority, unpacking switch, comment, the two passwords, whether they overwrite a matching Packagizer rule, which entrance they arrived by, the page they came from, and for a single link the browser's Cookie, Referer and User-Agent, kept in memory for that download only, and whether that link is a file the browser was downloading, with its name; for yt-dlp links a format (video, audio or a resolution) or a choice of rows and qualities that stands in for the host's preset; start to confirm and start the batch whatever auto-confirm says; clipboard for links a clipboard watch sends with nobody asked, which go out without the site sessions and of which magnet links and links into the home network are not added; returns the tasks created, or with report {tasks, listed, opening, held}, listed being the rows already in the list that links were folded into, opening the Filecrypt and Keeplinks pages opened in the background, whose links arrive later, and held the clipboard links left out until somebody confirms them by sending them without clipboard",
 		func(w http.ResponseWriter, r *http.Request) {
 			var body struct {
 				Links   string `json:"links"` // newline-separated
@@ -76,6 +76,10 @@ func registerLinks(reg *Registry, a *app.App) {
 				// say the link is already there or on its way rather than
 				// that nothing was added.
 				Report bool `json:"report"`
+				// Clipboard says a clipboard watch sent the links by itself.
+				// The answer to it is always a report, since its held links
+				// have to be asked about.
+				Clipboard bool `json:"clipboard"`
 			}
 			if !decodeJSON(w, r, &body) {
 				return
@@ -120,12 +124,16 @@ func registerLinks(reg *Registry, a *app.App) {
 				http.Error(w, "a file comes as exactly one link and no passwords", http.StatusBadRequest)
 				return
 			}
+			if body.Clipboard && len(body.Passwords) > 0 {
+				http.Error(w, "links off the clipboard come with no passwords", http.StatusBadRequest)
+				return
+			}
 			var batch app.LinkBatch
 			switch {
 			// Click'n'Load offers several candidate passwords rather than the
 			// form's one, so it keeps its own path.
 			case len(body.Passwords) > 0 && body.Page != "":
-				batch.Created = a.AddPageLinks(urls, body.Package, body.Passwords, body.Page)
+				batch.Created = a.AddPageLinks(urls, body.Package, body.Passwords, body.Page, reachOf(r))
 			case len(body.Passwords) > 0:
 				batch.Created = a.AddLinksWithPasswords(urls, body.Package, body.Passwords, origin, reachOf(r))
 			default:
@@ -152,6 +160,9 @@ func registerLinks(reg *Registry, a *app.App) {
 				if body.Page != "" {
 					opts = opts.ChosenBy(body.Page)
 				}
+				if body.Clipboard {
+					opts = opts.OffClipboard()
+				}
 				var err error
 				batch, err = a.AddLinkBatch(urls, body.Package, origin, opts)
 				if err != nil {
@@ -163,7 +174,7 @@ func registerLinks(reg *Registry, a *app.App) {
 			}
 			// An empty result is [] for clients, never null.
 			created := shownTasks(r, append([]*core.Task{}, batch.Created...))
-			if !body.Report {
+			if !body.Report && !body.Clipboard {
 				writeJSON(w, created)
 				return
 			}
@@ -171,6 +182,7 @@ func registerLinks(reg *Registry, a *app.App) {
 				"tasks":   created,
 				"listed":  shownTasks(r, append([]*core.Task{}, batch.Listed...)),
 				"opening": append([]string{}, batch.Opening...),
+				"held":    append([]string{}, batch.Held...),
 			})
 		})
 

@@ -171,7 +171,7 @@ describe('a batch of links', () => {
     });
     const got = await addLinksWithOptions('https://www.keeplinks.org/p16/abc', {});
     expect(sent).toEqual([{ links: 'https://www.keeplinks.org/p16/abc', report: true }]);
-    expect(got).toEqual({ tasks: [], listed: [], opening: ['https://www.keeplinks.org/p16/abc'] });
+    expect(got).toEqual({ tasks: [], listed: [], opening: ['https://www.keeplinks.org/p16/abc'], held: [] });
   });
 
   it('reads the bare list a peer on an older build answers with', async () => {

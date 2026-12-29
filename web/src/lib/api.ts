@@ -1483,6 +1483,8 @@ export async function addLinks(links: string, pkg: string, base = '/api'): Promi
 export interface AddLinksOptions {
   package?: string;
   origin?: string;
+  /** The clipboard watch sends the links by itself, so some may come back held. */
+  clipboard?: boolean;
   dir?: string;
   password?: string;
   downloadPassword?: string;
@@ -1503,6 +1505,8 @@ export interface LinkReport {
   tasks: Task[];
   listed: Task[];
   opening: string[];
+  /** Links a clipboard watch sent that wait for the owner's confirmation. */
+  held: string[];
 }
 
 /**
@@ -1520,11 +1524,11 @@ export async function addLinksWithOptions(
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ links, ...opts, report: true }),
   });
-  const body = await json<Omit<LinkReport, 'opening'> & { opening?: string[] } | Task[]>(r);
+  const body = await json<Pick<LinkReport, 'tasks' | 'listed'> & Partial<LinkReport> | Task[]>(r);
   // A peer on an older build answers with the bare list, or with a report
-  // that has no pages being opened.
-  if (Array.isArray(body)) return { tasks: body, listed: [], opening: [] };
-  return { ...body, opening: body.opening ?? [] };
+  // that has no pages being opened or no links held.
+  if (Array.isArray(body)) return { tasks: body, listed: [], opening: [], held: [] };
+  return { ...body, opening: body.opening ?? [], held: body.held ?? [] };
 }
 
 /**

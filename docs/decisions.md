@@ -234,10 +234,11 @@ exists for. The card says plainly which yt-dlp runs.
 The desktop app fetches yt-dlp rather than shipping it, like every other
 component, because a video link that no yt-dlp reads fails, and the copy the
 app keeps current is the fetched one anyway: the program's folder is read-only
-to the app. The installer on Windows and Linux fetches it into the data folder,
-checked against the release's signed `SHA2-256SUMS`, as the last step of the
-install. The macOS app, a copy from the zip, the Flatpak and a silent install
-fetch it at the first start, where the app finds none. The Windows and Linux
+to the app. The app fetches it at its first start, where it finds none, into the
+data folder, checked against the release's signed `SHA2-256SUMS`. The installer
+does not, because on Windows it runs as an administrator and would start the
+fetched copy from a folder every program of that person can write to. The same
+goes for ffmpeg, Deno and qBittorrent. The Windows and Linux
 zips stay the program alone, because every installed copy updates itself from
 them and refuses a zip that holds more. A yt-dlp beside the program, which
 older installs carry, ranks below a fetched one and below `KL_YTDLP`.

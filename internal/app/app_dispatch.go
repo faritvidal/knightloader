@@ -53,6 +53,7 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/settings"
 	"github.com/junkerderprovinz/knightloader/internal/usenet"
 	"github.com/junkerderprovinz/knightloader/internal/usenet/local"
+	"github.com/junkerderprovinz/knightloader/internal/webmark"
 )
 
 // modeForLocked reports whether a task routed to resolverID goes out on an
@@ -1753,10 +1754,14 @@ func (a *App) onUpdate(id string, u core.Update) {
 		}
 		// Verified where it was written, then delivered (see app_deliver.go).
 		path := a.fileOfLocked(t)
+		wrote := filesWritten(t, path)
 		verify := a.Settings.Get().VerifyChecksums
 		a.spawn(func() {
 			a.delivering.Add(1)
 			defer a.delivering.Add(-1)
+			for _, p := range wrote {
+				webmark.Set(p)
+			}
 			if verify {
 				a.verifyTask(id, path)
 			}

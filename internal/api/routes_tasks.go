@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"slices"
 	"strings"
 
 	"github.com/junkerderprovinz/knightloader/internal/apitoken"
@@ -68,6 +69,9 @@ func registerTasks(reg *Registry, a *app.App) {
 			// ByHand, because this route is the button and the only entry that
 			// releases a halt somebody set themselves. The automatic callers
 			// go through StartTasks and leave the switch where it was.
+			ownClipboardLinks(a, r, app.Selection{Ids: body.Ids, All: len(body.Ids) == 0}, func(t *core.Task) bool {
+				return t.Status == core.StatusCollected
+			})
 			writeJSON(w, a.StartTasksByHand(body.Ids, answer))
 		})
 	reg.Add(http.MethodPost, "/api/tasks/package", "move tasks into a package (an empty name ungroups them)",
@@ -114,6 +118,10 @@ func registerTasks(reg *Registry, a *app.App) {
 			if !decodeOptional(w, r, &body) { // no body restarts every failed task
 				return
 			}
+			ownClipboardLinks(a, r, app.Selection{Ids: body.Ids, All: len(body.Ids) == 0}, func(t *core.Task) bool {
+				return (len(body.Ids) > 0 || t.Status == core.StatusError) &&
+					(len(body.Reasons) == 0 || slices.Contains(body.Reasons, t.Reason))
+			})
 			if left := a.RestartTasksIn(body.Ids, body.Reasons); len(left) > 0 {
 				names := strings.Join(left, ", ")
 				writeRefusal(w, http.StatusConflict, "nzbGone",
@@ -219,7 +227,9 @@ func registerTasks(reg *Registry, a *app.App) {
 		})
 	reg.Add(http.MethodPost, "/api/tasks/{id}/resume", "put one paused task back in the queue",
 		func(w http.ResponseWriter, r *http.Request) {
-			a.Resume(r.PathValue("id"))
+			id := r.PathValue("id")
+			ownClipboardLinks(a, r, app.Selection{Ids: []string{id}}, nil)
+			a.Resume(id)
 			w.WriteHeader(http.StatusNoContent)
 		})
 	reg.Add(http.MethodPost, "/api/tasks/{id}/conflict", "answer a download waiting on a file of its name already in its folder: keep the existing file, the new download, or both",

@@ -204,19 +204,20 @@ let parking = Promise.resolve();
  * site that is still parked, and waits behind one of another site, so no site
  * adds links under another one's title. A video a send replaces has its button
  * waiting, which is called off. Any other send it replaces has not been seen
- * yet, so it waits in parkedEarlier for the popup after this one.
+ * yet, so it waits in parkedEarlier for the popup after this one. Copied links
+ * join those that already wait, and stand behind whatever the user sent.
  */
 function park(entry) {
   const run = parking.then(async () => {
     const { pendingSend: held, parkedEarlier = [] } = await chrome.storage.session.get(['pendingSend', 'parkedEarlier']);
-    if (entry.origin === 'cnl') {
-      const join = (e) => (e?.origin === 'cnl' && e.site === entry.site ? { ...entry, payload: joinCnlBatches(e.payload, entry.payload) } : e);
+    if (entry.origin === 'cnl' || entry.origin === 'clip') {
+      const join = (e) => (e?.origin === entry.origin && e.site === entry.site ? { ...entry, payload: joinCnlBatches(e.payload, entry.payload) } : e);
       const joined = { pendingSend: join(held), parkedEarlier: parkedEarlier.map(join) };
       if (joined.pendingSend !== held || joined.parkedEarlier.some((e, i) => e !== parkedEarlier[i])) {
         await chrome.storage.session.set(joined);
         return;
       }
-      if (held?.origin === 'cnl') {
+      if (held && (held.origin === 'cnl' || entry.origin === 'clip')) {
         await chrome.storage.session.set({ parkedEarlier: [...parkedEarlier, entry] });
         return;
       }
@@ -232,13 +233,13 @@ function park(entry) {
 /**
  * Hands the popup the parked send and clears it in the parking chain, so a
  * batch parked between a read and a remove is not removed unseen. With `site`
- * it takes only a Click'n'Load batch of that site. A send waiting behind it
+ * it takes only a batch of that site or of the clipboard. A send waiting behind it
  * moves up, and the badge goes on saying that one waits.
  */
 function takeParked(site) {
   const run = parking.then(async () => {
     const { pendingSend: held, parkedEarlier = [] } = await chrome.storage.session.get(['pendingSend', 'parkedEarlier']);
-    if (!held || (site && (held.origin !== 'cnl' || held.site !== site))) return null;
+    if (!held || (site && ((held.origin !== 'cnl' && held.origin !== 'clip') || held.site !== site))) return null;
     const [next, ...rest] = parkedEarlier;
     if (next) {
       await chrome.storage.session.set({ pendingSend: next, parkedEarlier: rest });
@@ -267,6 +268,9 @@ function originOf(url) {
 const CNL_POPUPS_A_MINUTE = 5;
 const cnlPopups = new Map();
 
+/** The site copied links are parked and counted under. */
+const CLIP_SITE = 'clipboard';
+
 /**
  * Opens the extension's popup, or marks the toolbar icon when the browser will
  * not open it or `site` opened it too often. `pageUrl` is the page that sent,
@@ -282,6 +286,11 @@ async function showPopupOrMark(pageUrl, site) {
     return;
   } catch {
     // Retried below in a browser window.
+  }
+  // A link copied in another program must not bring the browser to the front.
+  if (site === CLIP_SITE) {
+    flashBadge('…', '#f1c21b', 'send.waiting', true);
+    return;
   }
   // Click'n'Load often arrives from a site's helper window, such as filecrypt's,
   // which has the focus and no toolbar. Chrome finds nothing to anchor the
@@ -303,7 +312,8 @@ async function showPopupOrMark(pageUrl, site) {
  * deliver puts one payload into one instance through the relay. `text` carries
  * a whole batch; the server pulls every URL out of it, so a Click'n'Load batch
  * and a single link take the same path. `origin: 'cnl'` tells the collector it
- * came from the browser rather than the paste box. A video from the button on
+ * came from the browser rather than the paste box, which copied links the user
+ * said yes to count as. A video from the button on
  * its player goes its own way, with its choice, and its button reports it.
  */
 async function deliver(target, payload) {
@@ -319,7 +329,7 @@ async function deliver(target, payload) {
         JSON.stringify({
           links,
           package: payload.title || '',
-          origin: 'cnl',
+          ...(payload.kind !== 'clip' && { origin: 'cnl' }),
           ...(payload.page && { page: payload.page }),
           ...(payload.passwords?.length && { passwords: payload.passwords }),
         }),
@@ -759,22 +769,41 @@ async function clipRefused() {
 
 /**
  * deliverClip sends copied links to the default instance, the one a send goes
- * to without asking, since nobody is there to pick one.
+ * to without asking, since nobody is there to pick one. The links it holds
+ * back, magnets and those into the home network, wait for an answer in the
+ * popup.
  */
 async function deliverClip(links) {
   if (!(await clipState()).on) return;
   try {
+    let group;
     const res = await withGroup(async ({ siblings, call }) => {
       const target = defaultOf(siblings, await readDefaultTarget());
       if (!target) return null;
-      return call(target, 'POST', '/api/links', JSON.stringify({ links, package: '' }));
+      group = siblings;
+      return call(target, 'POST', '/api/links', JSON.stringify({ links, package: '', clipboard: true, report: true }));
     });
     if (!res) notifyCnl('send.noneOnline');
-    else if (res.status >= 200 && res.status < 300) flashBadge('✓', '#24a148', 'send.delivered');
-    else notifyCnl(refusalKey(res));
+    else if (res.status >= 200 && res.status < 300) {
+      // An instance from before the question answers with the bare list.
+      const { held = [], tasks } = JSON.parse(res.body);
+      if (tasks?.length || !held.length) flashBadge('✓', '#24a148', 'send.delivered');
+      if (held.length) await askAboutCopied(held, group);
+    } else notifyCnl(refusalKey(res));
   } catch {
     notifyCnl('send.relayFailed');
   }
+}
+
+async function askAboutCopied(links, siblings) {
+  await park({
+    payload: { kind: 'clip', text: links.join('\n') },
+    defaultName: await readDefaultTarget(),
+    siblings,
+    origin: 'clip',
+    site: CLIP_SITE,
+  });
+  await showPopupOrMark(null, CLIP_SITE);
 }
 
 /**

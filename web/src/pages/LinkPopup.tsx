@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Button } from '../components/ui';
-import { dismissPopup, onLinkPopup, openFromPopup, popupNow, type PopupBatch } from '../lib/desktop';
+import { linkNames } from '../lib/clipboardWatch';
+import { addFromPopup, dismissPopup, onLinkPopup, openFromPopup, popupNow, type PopupBatch } from '../lib/desktop';
 import { useT } from '../lib/i18n';
-import { IconClose } from '../lib/icons';
+import { IconAdd, IconClose } from '../lib/icons';
 import { LOGO_SCOPE_ID, logoInline } from '../lib/logoInline';
 
 /** The least the popup stays once the pointer leaves, so it does not vanish
@@ -25,7 +26,8 @@ const SPARKS = [-160, -125, -90, -55, -20];
  * celebrates the catch, further copies bump the count of the same popup, and
  * it shrinks back into its corner once its time is up. The time stands still
  * while the pointer is on it, a click opens the collector and the cross only
- * closes it. desktop/linkpopup.go decides when it shows, where and for how
+ * closes it. For links that wait for an answer it asks instead, and stays until
+ * it has one. desktop/linkpopup.go decides when it shows, where and for how
  * long; the window never takes the focus.
  */
 export function LinkPopup() {
@@ -122,7 +124,25 @@ export function LinkPopup() {
     clearTimeout(clock.current.timer);
     setLeaving(true);
   };
+  const add = () => {
+    setBatch(null);
+    void addFromPopup(batch.seq).catch(() => {});
+  };
   const grown = batch.seq !== batch.from;
+  // Keyed on the take-in, so the ring answers each copy.
+  const badge = (
+    <span key={batch.seq} className={`kl-popup-badge${grown ? ' kl-popup-again' : ''}`} aria-hidden="true">
+      <span id={LOGO_SCOPE_ID} className="kl-popup-knight" dangerouslySetInnerHTML={{ __html: logoInline }} />
+      {!grown && !batch.held &&
+        SPARKS.map((angle, i) => (
+          <span
+            key={angle}
+            className="kl-popup-spark"
+            style={{ ['--spark-a' as string]: `${angle}deg`, ['--spark-i' as string]: i }}
+          />
+        ))}
+    </span>
+  );
 
   return (
     <div className={`kl-popup-stage kl-popup-at-${batch.place}`}>
@@ -135,38 +155,47 @@ export function LinkPopup() {
           if (e.target === e.currentTarget && LEAVING.has(e.animationName)) finish();
         }}
       >
-        <button type="button" className="kl-popup-open" onClick={open}>
-          {/* Keyed on the take-in, so the ring answers each copy. */}
-          <span key={batch.seq} className={`kl-popup-badge${grown ? ' kl-popup-again' : ''}`} aria-hidden="true">
-            <span id={LOGO_SCOPE_ID} className="kl-popup-knight" dangerouslySetInnerHTML={{ __html: logoInline }} />
-            {!grown &&
-              SPARKS.map((angle, i) => (
-                <span
-                  key={angle}
-                  className="kl-popup-spark"
-                  style={{ ['--spark-a' as string]: `${angle}deg`, ['--spark-i' as string]: i }}
-                />
-              ))}
-          </span>
-          <span className="flex min-w-0 flex-col items-start gap-0.5 text-start">
-            <span key={batch.seq} className={`text-body font-semibold text-stone-text${grown ? ' kl-popup-bump' : ''}`}>
-              {batch.n === 1 ? t('linkPopup.caughtOne') : t('linkPopup.caught', { n: batch.n })}
-            </span>
-            {batch.host && (
-              <span className="max-w-full truncate text-meta text-stone-textSub">
-                {t('linkPopup.from', { host: batch.host })}
+        {batch.held ? (
+          <div className="kl-popup-open kl-popup-ask">
+            {badge}
+            <span className="flex min-w-0 flex-1 flex-col items-start gap-0.5">
+              <span className="text-body font-semibold text-stone-text">
+                {batch.n === 1 ? t('intake.heldTitleOne') : t('intake.heldTitle')}
               </span>
-            )}
-            <span className="text-meta text-stone-textMuted">{t('linkPopup.open')}</span>
-          </span>
-        </button>
-        <Button
-          kind="secondary"
-          className="kl-popup-close"
-          icon={<IconClose width={14} height={14} />}
-          aria-label={t('common.dismiss')}
-          onClick={close}
-        />
+              <span className="max-w-full truncate text-meta text-stone-textMuted">{linkNames(batch.held.split('\n'))}</span>
+              <span className="mt-1.5 flex flex-wrap gap-2">
+                <Button kind="secondary" labelled icon={<IconClose />} title={t('common.cancel')} onClick={close} />
+                <Button icon={<IconAdd />} onClick={add}>
+                  {t('intake.heldAdd')}
+                </Button>
+              </span>
+            </span>
+          </div>
+        ) : (
+          <>
+            <button type="button" className="kl-popup-open" onClick={open}>
+              {badge}
+              <span className="flex min-w-0 flex-col items-start gap-0.5 text-start">
+                <span key={batch.seq} className={`text-body font-semibold text-stone-text${grown ? ' kl-popup-bump' : ''}`}>
+                  {batch.n === 1 ? t('linkPopup.caughtOne') : t('linkPopup.caught', { n: batch.n })}
+                </span>
+                {batch.host && (
+                  <span className="max-w-full truncate text-meta text-stone-textSub">
+                    {t('linkPopup.from', { host: batch.host })}
+                  </span>
+                )}
+                <span className="text-meta text-stone-textMuted">{t('linkPopup.open')}</span>
+              </span>
+            </button>
+            <Button
+              kind="secondary"
+              className="kl-popup-close"
+              icon={<IconClose width={14} height={14} />}
+              aria-label={t('common.dismiss')}
+              onClick={close}
+            />
+          </>
+        )}
       </div>
     </div>
   );
