@@ -1,6 +1,6 @@
 # Privacy policy: KnightLoader Android app
 
-Last updated: 27 December 2026. Applies to the versions released since then, until
+Last updated: 29 December 2026. Applies to the versions released since then, until
 this date changes.
 
 ## The short version
@@ -164,8 +164,8 @@ The app asks for no location, contacts, storage or microphone permission.
 
 - Everything between the app and your instances is encrypted as described above,
   and the connection to the relay uses TLS.
-- **Remove a connection** with the bin button at the top of its downloads screen,
-  or all of them in Settings. Their keys are deleted from the phone.
+- **Remove a connection** with **Remove** behind the plus button in its Collector
+  tab, or all of them in Settings. Their keys are deleted from the phone.
 - **Uninstall the app** to delete everything it stored.
 - **Relay data:** while a connection is open, the relay holds what it needs to
   route it (your IP address, the group key, your device ID and the encrypted

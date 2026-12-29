@@ -36,8 +36,10 @@ Hast du einmal eine Instanz entfernt, warten auch neue Instanzen auf deine Freig
 | | Ein freigegebenes Handy, ein Browser oder eine Instanz |
 |---|---|
 | Kann | Downloads, Warteschlange und Abos sehen und steuern, Links hinzufügen, Captchas beantworten |
-| Kann nur das Handy | nach einer Rückfrage heruntergeladene Dateien löschen |
-| Kann nicht | Einstellungen und Konten lesen, das Passwort ändern, API-Tokens erstellen, die zwölf Wörter sehen |
+| Kann nur das Handy | nach einer Rückfrage heruntergeladene Dateien löschen. **Öffnen** auf der Karte einer anderen Instanz zeigt deren ganze Oberfläche samt Einstellungen und Konten, sobald du dich dort mit dem Passwort dieser Instanz anmeldest |
+| Kann nicht | das Passwort ändern, API-Tokens erstellen, die zwölf Wörter sehen, außerhalb von **Öffnen** Einstellungen und Konten lesen |
+
+Am Handy lehnt eine Instanz **Öffnen** ab, wenn sie kein Passwort hat oder **Anmeldung verlangen** aus ist.
 
 Eine freigegebene Instanz darf mehr, als in der Tabelle steht. Wer auf ihr bei einer anderen Instanz auf **Öffnen** klickt, kann in dem Fenster auch deren Einstellungen sehen und ändern. Gesperrt bleiben dort nur Anmeldung, Festung, Kopplung, Relay, Sicherungen, Neustarts und Updates. Gib deshalb nur frei, wem du so weit vertraust.
 

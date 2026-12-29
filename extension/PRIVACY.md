@@ -1,6 +1,6 @@
 # Privacy policy: KnightLoader browser extension
 
-Last updated: 14 November 2026. Applies to version 1.4.0 and later, until this
+Last updated: 29 December 2026. Applies to version 1.4.0 and later, until this
 date changes.
 
 ## The short version

@@ -36,8 +36,10 @@ After you removed an instance, new instances wait for approval too.
 | | An approved phone, browser or instance |
 |---|---|
 | Can | see and control downloads, the queue and subscriptions, add links, answer captchas |
-| Can only on a phone | delete downloaded files, after a question |
-| Cannot | read the settings and accounts, change the password, make API tokens, see the twelve words |
+| Can only on a phone | delete downloaded files, after a question. **Open** on the card of another instance shows its whole interface, settings and accounts included, once you sign in there with the password of that instance |
+| Cannot | change the password, make API tokens, see the twelve words, read the settings and accounts outside of **Open** |
+
+On a phone, **Open** is refused by an instance without a password or with **Require sign-in** off.
 
 An approved instance can do more than the table says. Whoever clicks **Open** there for another instance can also see and change the settings of that one in the window. Only the sign-in, the fortress, pairing, the relay, backups, restarts and updates stay closed there. Approve only what you trust that far.
 
