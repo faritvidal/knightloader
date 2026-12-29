@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -14,6 +15,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/junkerderprovinz/knightloader/internal/testenv"
 )
 
 const remotePassword = "correct horse battery"
@@ -26,6 +29,7 @@ type linksBody struct {
 	Package   string   `json:"package"`
 	Origin    string   `json:"origin"`
 	Page      string   `json:"page"`
+	Clipboard bool     `json:"clipboard"`
 	Passwords []string `json:"passwords"`
 }
 
@@ -56,6 +60,7 @@ type fakeRemote struct {
 	links        []linksBody
 	options      []optionsBody
 	ids          []string // the task ids POST /api/links reports back
+	held         []string // the clipboard links it reports as not added
 
 	containerAttempts int // every POST /api/containers, including the ones answered 401
 	containers        []containerUpload
@@ -115,8 +120,12 @@ func newFakeRemote(t *testing.T, locked bool, ids ...string) *fakeRemote {
 		}
 		f.mu.Lock()
 		f.links = append(f.links, body)
-		ids := slices.Clone(f.ids)
+		ids, held := slices.Clone(f.ids), f.held
 		f.mu.Unlock()
+		if body.Clipboard {
+			writeJSON(w, map[string]any{"tasks": []string{}, "held": held})
+			return
+		}
 
 		out := make([]map[string]string, 0, len(ids))
 		for _, id := range ids {
@@ -659,5 +668,37 @@ func TestAWebsitesLinkIntoTheHomeNetworkIsNotRelayed(t *testing.T) {
 	_, _, links, _ := f.snapshot()
 	if len(links) != 1 || links[0].Links != "https://203.0.113.9/film.bin" {
 		t.Errorf("relayed %+v, want only the public link", links)
+	}
+}
+
+func TestAPublicNameThatPointsHomeIsNoPageAtHome(t *testing.T) {
+	was := net.DefaultResolver
+	defer func() { net.DefaultResolver = was }()
+	testenv.NoDNS()
+	const inside = "http://192.168.1.1/config.bin"
+	for page, relayed := range map[string]int{
+		"https://" + testenv.ReboundName: 0,
+		"http://192.168.1.20:8080":       1,
+		"http://localhost":               1,
+	} {
+		f := newFakeRemote(t, false)
+		newBridge(t, f, "").AddLinksCnL([]string{inside}, "MySite", nil, page)
+		if _, _, links, _ := f.snapshot(); len(links) != relayed {
+			t.Errorf("%s had %d submissions into the home network relayed, want %d", page, len(links), relayed)
+		}
+	}
+}
+
+func TestTheRemoteLearnsThatNobodyWasAskedAboutAClipboardLink(t *testing.T) {
+	const magnet = "magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567"
+	f := newFakeRemote(t, false)
+	f.held = []string{magnet}
+	out := captureLog(t)
+	newBridge(t, f, "").addClipboardLinks([]string{magnet})
+	if _, _, links, _ := f.snapshot(); len(links) != 1 || !links[0].Clipboard || links[0].Links != magnet {
+		t.Errorf("the remote got %+v, want the link marked as off the clipboard", links)
+	}
+	if !strings.Contains(out.String(), "were not added") {
+		t.Errorf("the log hides that the link was not added: %s", out)
 	}
 }

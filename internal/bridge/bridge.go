@@ -29,6 +29,7 @@ import (
 
 	"github.com/junkerderprovinz/knightloader/internal/cnl"
 	"github.com/junkerderprovinz/knightloader/internal/container"
+	"github.com/junkerderprovinz/knightloader/internal/hostname"
 	"github.com/junkerderprovinz/knightloader/internal/httpx"
 )
 
@@ -125,48 +126,76 @@ func (b *Bridge) AddLinksCnL(urls []string, pkg string, passwords []string, page
 	defer cancel()
 	// An older remote ignores page and takes the links as sent by somebody signed
 	// in, so those leading further inside the network than page are dropped here.
-	limit := httpx.LimitOfURL(ctx, page)
+	limit := pageScope(ctx, page)
 	urls = slices.DeleteFunc(slices.Clone(urls), func(link string) bool {
 		u, err := url.Parse(link)
 		return err == nil && u.Hostname() != "" && httpx.ScopeOfHost(ctx, u.Hostname()) > limit
 	})
-	b.addLinks(urls, pkg, passwords, "cnl", cmp.Or(page, noPage))
+	b.addLinks(urls, submission{Package: pkg, Origin: "cnl", Page: cmp.Or(page, noPage), Passwords: passwords})
+}
+
+// pageScope is how far inside the network the links of page may lead. The owner
+// of a public name can point it into the home network while the page is open.
+func pageScope(ctx context.Context, page string) httpx.Scope {
+	u, err := url.Parse(page)
+	if err != nil {
+		return httpx.ScopePublic
+	}
+	host, ok := hostname.Of(u.Host)
+	if !ok || !hostname.AtHome(host) {
+		return httpx.ScopePublic
+	}
+	return httpx.LimitOfHost(ctx, host)
 }
 
 // noPage stands for a submission that names no page, as a browser puts it for a
 // page without a site. The remote takes an absent one for a link the user sent.
 const noPage = "null"
 
-func (b *Bridge) addLinks(urls []string, pkg string, passwords []string, origin, page string) {
+// submission is what goes to the remote with the links. Origin says whether a
+// website sent them or the user copied them, Page which page chose them, and
+// Clipboard that nobody was asked about them. Each is a field rather than a
+// route so an older remote ignores it instead of answering 404 and losing the
+// links.
+type submission struct {
+	Links     string   `json:"links"`
+	Package   string   `json:"package"`
+	Origin    string   `json:"origin"`
+	Page      string   `json:"page,omitempty"`
+	Clipboard bool     `json:"clipboard,omitempty"`
+	Passwords []string `json:"passwords,omitempty"`
+}
+
+func (b *Bridge) addLinks(urls []string, s submission) {
 	if len(urls) == 0 {
 		return
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), b.timeout)
 	defer cancel()
 
-	// Origin tells the remote whether a website sent these links or the user
-	// copied them, and Page which page chose them. Each is a field rather than a
-	// route so an older remote ignores it instead of answering 404 and losing
-	// the submission.
-	body, err := json.Marshal(struct {
-		Links     string   `json:"links"`
-		Package   string   `json:"package"`
-		Origin    string   `json:"origin"`
-		Page      string   `json:"page,omitempty"`
-		Passwords []string `json:"passwords,omitempty"`
-	}{Links: strings.Join(urls, "\n"), Package: pkg, Origin: origin, Page: page, Passwords: passwords})
+	s.Links = strings.Join(urls, "\n")
+	body, err := json.Marshal(s)
 	if err != nil {
 		log.Printf("could not encode %d links for %s: %v", len(urls), b.remote, err)
 		return
 	}
 
-	if _, err := b.call(ctx, http.MethodPost, "/api/links", body); err != nil {
+	out, err := b.call(ctx, http.MethodPost, "/api/links", body)
+	if err != nil {
 		// The website will not offer these links again, so the loss has to
 		// be visible.
 		log.Printf("%d links dropped, none reached the remote: %v", len(urls), err)
 		return
 	}
-	log.Printf("forwarded %d links to %s (package %q)", len(urls), b.remote, pkg)
+	log.Printf("forwarded %d links to %s (package %q)", len(urls), b.remote, s.Package)
+	// Only links off the clipboard are held, and only a remote that knows the
+	// field answers with them.
+	var answer struct {
+		Held []string `json:"held"`
+	}
+	if json.Unmarshal(out, &answer) == nil && len(answer.Held) > 0 {
+		log.Printf("%d of them are magnet links or lead into the home network and were not added; paste them into %s to add them", len(answer.Held), b.remote)
+	}
 }
 
 // AddContainerCnL relays a Click'n'Load v1 ("addcrypted") submission to the

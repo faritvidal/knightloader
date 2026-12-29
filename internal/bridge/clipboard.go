@@ -19,8 +19,8 @@ import (
 var clipboardPollInterval = 1500 * time.Millisecond
 
 // WatchClipboard polls the OS clipboard and forwards anything that looks like
-// a hoster link to the remote, as if it had come through Click'n'Load. It
-// runs only with -bridge-clipboard and returns when ctx is done.
+// a hoster link to the remote. It runs only with -bridge-clipboard and returns
+// when ctx is done.
 //
 // atotto/clipboard shells out to pbpaste, xclip, xsel or wl-paste, or calls
 // user32 on Windows, so the build stays CGO_ENABLED=0.
@@ -64,6 +64,6 @@ func (b *Bridge) WatchClipboard(ctx context.Context) {
 			continue
 		}
 		ring.remember(h)
-		b.addLinks(urls, "Clipboard", nil, "paste", "")
+		b.addClipboardLinks(urls)
 	}
 }
