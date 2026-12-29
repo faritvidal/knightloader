@@ -27,7 +27,9 @@ export function GlobalIntake() {
   // The target reads as this instance until the stored one arrives, and a
   // watch started before that would lease here first and then move.
   const [targetRead, setTargetRead] = useState(false);
-  const [held, setHeld] = useState<string[]>([]);
+  // The links the open question names, and those copied since for the next one,
+  // so a yes never covers a link that came after it was read.
+  const [held, setHeld] = useState<string[][]>([]);
   useEffect(() => {
     let live = true;
     readUIState().then(() => live && setTargetRead(true));
@@ -136,7 +138,12 @@ export function GlobalIntake() {
         case 'held':
           // The desktop app's corner popup asks, with the window hidden too.
           if (isDesktop() && popup) break;
-          setHeld((waiting) => [...new Set([...waiting, ...o.links])]);
+          setHeld((waiting) => {
+            const fresh = o.links.filter((link) => !waiting.flat().includes(link));
+            if (fresh.length === 0) return waiting;
+            const [open, next = []] = waiting;
+            return open ? [open, [...next, ...fresh]] : [fresh];
+          });
           break;
         case 'denied':
           setWatch(false);
@@ -162,7 +169,6 @@ export function GlobalIntake() {
     };
   }, [watch, setWatch, target, targetRead]);
 
-  // A link copied while the last answer goes out stays for the next question.
-  const answered = () => setHeld((waiting) => waiting.filter((link) => !held.includes(link)));
-  return held.length > 0 ? <HeldLinks links={held} target={target} onClose={answered} /> : null;
+  const [asked] = held;
+  return asked ? <HeldLinks key={asked[0]} links={asked} target={target} onClose={() => setHeld((waiting) => waiting.slice(1))} /> : null;
 }

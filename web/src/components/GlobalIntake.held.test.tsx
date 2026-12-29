@@ -17,6 +17,7 @@ import { GlobalIntake } from './GlobalIntake';
 
 const NAS = 'http://192.168.1.1/film.mkv';
 const MAGNET = 'magnet:?xt=urn:btih:abc';
+const OTHER = 'http://192.168.1.2/serie.mkv';
 
 let root: Root;
 let sent: { url: string; body: Record<string, unknown> }[];
@@ -78,17 +79,38 @@ const windows = () => [...document.querySelectorAll('[role="dialog"]')];
 const button = (name: string) =>
   [...document.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')].find((b) => b.textContent === name)!;
 
-it('asks once about the copied links that were held, and adds them on a yes', async () => {
-  await copy(NAS);
-  expect(windows()).toHaveLength(1);
-  expect(windows()[0]!.textContent).toContain('Add this copied link?');
-  await copy(MAGNET);
+const added = () => sent.filter((s) => !s.body.clipboard);
+
+it('asks once about the links of one copy that were held, and adds them on a yes', async () => {
+  await copy(`${NAS}\n${MAGNET}`);
   expect(windows()).toHaveLength(1);
   expect(windows()[0]!.textContent).toContain('Add these copied links?');
   expect(windows()[0]!.textContent).toContain('192.168.1.1, Magnet');
 
+  await wait(600);
   await act(async () => button('Add').click());
-  expect(sent[sent.length - 1]).toEqual({ url: '/api/instances/nas/links', body: { links: `${NAS}\n${MAGNET}`, package: '', report: true } });
+  expect(added()).toEqual([{ url: '/api/instances/nas/links', body: { links: `${NAS}\n${MAGNET}`, package: '', report: true } }]);
+  await wait(1000);
+  expect(windows()).toHaveLength(0);
+});
+
+it('asks about links copied while the question is open in one of their own', async () => {
+  await copy(NAS);
+  await copy(MAGNET);
+  await copy(`${NAS}\n${OTHER}`);
+  expect(windows()).toHaveLength(1);
+  expect(windows()[0]!.textContent).toContain('Add this copied link?');
+  await act(async () => button('Add').click());
+  expect(added().map((s) => s.body.links)).toEqual([NAS]);
+
+  // The second click of a double-click lands on the next question.
+  await act(async () => button('Add')?.click());
+  expect(added()).toHaveLength(1);
+  await wait(1000);
+  expect(windows()).toHaveLength(1);
+  expect(windows()[0]!.textContent).toContain('Magnet, 192.168.1.2');
+  await act(async () => button('Add').click());
+  expect(added().map((s) => s.body.links)).toEqual([NAS, `${MAGNET}\n${OTHER}`]);
   await wait(1000);
   expect(windows()).toHaveLength(0);
 });

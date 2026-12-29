@@ -1238,6 +1238,8 @@ export class ApiError extends Error {
    * a dotted path below one such as "reconnect.checkUrl" or "connections.2".
    */
   field?: string;
+  /** The host name a refusal with the code unknownHost is about. */
+  host?: string;
 
   // The name stays "Error", so String(e) reads "Error: …" like any other
   // failure and the call sites that strip that prefix show the server's words.
@@ -1251,7 +1253,7 @@ export class ApiError extends Error {
 
 const unauthorizedListeners = new Set<() => void>();
 const lockedListeners = new Set<() => void>();
-const unknownHostListeners = new Set<(host: string) => void>();
+const unknownHostListeners = new Set<() => void>();
 
 /**
  * onDesktopLocked calls fn whenever a call is answered with 423, which the
@@ -1278,10 +1280,11 @@ export function onUnauthorized(fn: () => void): () => void {
 }
 
 /**
- * onUnknownHost calls fn whenever the server refuses a call because nobody
- * allowed the host name the page was opened under.
+ * onUnknownHost calls fn whenever a call is refused because nobody allowed the
+ * host name it came under. A peer can answer that too, as with onUnauthorized,
+ * so the listener asks the server.
  */
-export function onUnknownHost(fn: (host: string) => void): () => void {
+export function onUnknownHost(fn: () => void): () => void {
   unknownHostListeners.add(fn);
   return () => {
     unknownHostListeners.delete(fn);
@@ -1306,10 +1309,11 @@ export async function refusal(r: Response): Promise<ApiError> {
       detail?: string;
       host?: string;
     };
-    if (p?.code === 'unknownHost') for (const fn of unknownHostListeners) fn(p.host || location.hostname);
+    if (p?.code === 'unknownHost') for (const fn of unknownHostListeners) fn();
     if (p && typeof p.error === 'string') {
       const e = new ApiError(p.error, p.code, p.params, r.status);
       e.field = p.field;
+      e.host = p.host;
       return e;
     }
     if (p && typeof p.code === 'string' && typeof p.detail === 'string') {

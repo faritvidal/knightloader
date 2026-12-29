@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { SignInCard, SignInReauthWindow, type SignInCardService } from '@glimstone/react';
 import {
   signInCardHandlers,
@@ -45,16 +45,32 @@ export function AuthGate({ children }: { children: ReactNode }) {
   const { t, lang } = useT();
   const [gate, setGate] = useState<Gate>({ kind: 'loading' });
 
+  // Asks this instance whether the host name is allowed and shows the page for
+  // an unknown one if not. The refusal reaches onUnknownHost as well, which
+  // would ask in a loop.
+  const asking = useRef(false);
+  const knowsHost = useCallback(async () => {
+    asking.current = true;
+    try {
+      await fetchHosts();
+    } catch (e) {
+      if (e instanceof ApiError && e.code === 'unknownHost') {
+        setGate({ kind: 'unknownHost', host: e.host || location.hostname });
+        return false;
+      }
+    } finally {
+      asking.current = false;
+    }
+    return true;
+  }, []);
+
   // The sign-in answers under any host name, so another call has to tell
   // whether the app opens under this one.
   const enter = useCallback(async () => {
-    const open = await fetchHosts().then(
-      () => true,
-      (e) => !(e instanceof ApiError && e.code === 'unknownHost'),
-    );
+    const open = await knowsHost();
     if (open) setGate({ kind: 'app' });
     return open;
-  }, []);
+  }, [knowsHost]);
 
   const ask = useCallback(() => {
     void signIn.options().then((r) => {
@@ -65,7 +81,13 @@ export function AuthGate({ children }: { children: ReactNode }) {
     });
   }, [enter]);
   useEffect(ask, [ask]);
-  useEffect(() => onUnknownHost((host) => setGate({ kind: 'unknownHost', host })), []);
+  useEffect(
+    () =>
+      onUnknownHost(() => {
+        if (!asking.current) void knowsHost();
+      }),
+    [knowsHost],
+  );
 
   // A session can end under an open page: somebody signed out everywhere,
   // changed the password or reset it. The next refused call brings the card
