@@ -183,7 +183,7 @@ func (g *GeT24) Unlock(ctx context.Context, link string) (Direct, error) {
 		return Direct{}, errors.New("get24 /api/debrid/geturl: no direct link returned")
 	}
 	if u, err := url.Parse(link); err == nil {
-		if n := int(looseInt(got.MaxChunks)); n > 0 {
+		if n := looseCount(got.MaxChunks); n > 0 {
 			g.capMu.Lock()
 			g.chunkCaps[NormalizeHost(u.Hostname())] = n
 			g.capMu.Unlock()

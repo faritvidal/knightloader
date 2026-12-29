@@ -161,7 +161,7 @@ func (s *StoragePortal) Hosts(ctx context.Context) (map[string]bool, error) {
 		if left, sized := mydebridBytes(h.TrafficLeft); !h.Working || (sized && left <= 0) {
 			continue
 		}
-		chunks := int(looseInt(h.MaxChunks))
+		chunks := looseCount(h.MaxChunks)
 		if !h.Resumable {
 			chunks = 1
 		}

@@ -140,7 +140,7 @@ func (d *Deepbrid) TorrentStatus(ctx context.Context, id string) (TorrentJob, er
 		Name:     t.Filename,
 		Progress: loosePercent(t.Progress) / 100,
 		Speed:    deepbridBytes(strings.TrimSuffix(strings.TrimSpace(t.Speed), "/s")),
-		Seeds:    int(looseInt(t.Seeders)),
+		Seeds:    looseCount(t.Seeders),
 	}
 	if reason, ok := deepbridFinal[t.Status]; ok {
 		if msg := deepbridPlain(t.Message); msg != "" && msg != "OK" {

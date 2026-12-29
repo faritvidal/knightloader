@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"net/http"
 	"net/http/cookiejar"
 	"net/url"
@@ -441,4 +442,14 @@ func looseInt(raw json.RawMessage) int64 {
 		}
 	}
 	return 0
+}
+
+// looseCount is looseInt for a count, cut to what an int holds on every
+// platform.
+func looseCount(raw json.RawMessage) int {
+	n := looseInt(raw)
+	if n > math.MaxInt32 {
+		return math.MaxInt32
+	}
+	return int(n)
 }

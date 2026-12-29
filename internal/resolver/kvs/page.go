@@ -168,7 +168,7 @@ func quoted(s string, i int) (string, int) {
 				b.WriteByte('\t')
 			case 'u':
 				if i+4 < len(s) {
-					if r, err := strconv.ParseUint(s[i+1:i+5], 16, 32); err == nil {
+					if r, err := strconv.ParseUint(s[i+1:i+5], 16, 16); err == nil {
 						b.WriteRune(rune(r))
 						i += 4
 						continue

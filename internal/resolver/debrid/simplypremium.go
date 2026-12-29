@@ -224,7 +224,7 @@ func (s *SimplyPremium) Hosts(ctx context.Context) (map[string]bool, error) {
 			continue
 		}
 		set[d] = true
-		chunks := int(looseInt(h.Chunks))
+		chunks := looseCount(h.Chunks)
 		if looseInt(h.Resume) != 1 {
 			chunks = 1
 		}

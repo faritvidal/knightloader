@@ -316,7 +316,7 @@ func (r *Rapidb) Account(ctx context.Context) (AccountInfo, error) {
 		return AccountInfo{}, err
 	}
 	left := looseInt(user.Points) - looseInt(user.PointsUsed)
-	if int(level) <= len(cfg.Levels) {
+	if level <= int64(len(cfg.Levels)) {
 		left += looseInt(cfg.Levels[level-1].PointsFree) * 1000 * 1000
 	}
 	info := AccountInfo{Tier: "premium"}
