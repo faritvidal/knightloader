@@ -16,11 +16,12 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/httpx"
 )
 
-// outsideFile and lanFile are a link on the internet and one in the home
-// network.
+// outsideFile is a link on the internet. lanFile stands for one in the home
+// network, on a closed port of this machine so that a check of it reaches no
+// other.
 const (
 	outsideFile = "https://203.0.113.9/film.bin"
-	lanFile     = "http://192.168.1.1/config.bin"
+	lanFile     = "http://127.0.0.1:9/config.bin"
 )
 
 func addedAndLeftOut(a *app.App) (added, leftOut []string) {
