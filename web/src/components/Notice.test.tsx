@@ -32,13 +32,28 @@ async function show() {
   await act(async () =>
     root.render(
       <I18nProvider>
-        <Notice id="filtered" title="12 links rejected" actions={<Button kind="secondary">Restore all</Button>}>
+        <Notice
+          id="filtered"
+          title="12 links rejected"
+          info="Links the filter turned away."
+          onClose={() => {}}
+          actions={<Button kind="secondary">Restore all</Button>}
+        >
           <NoticeRow reason="The link filter: too big" name="https://example.org/a.rar" at="30.10.26" />
         </Notice>
       </I18nProvider>,
     ),
   );
 }
+
+it('carries its title and its (i) as the badge of the card, with the button that closes it beside', async () => {
+  await show();
+  const badge = host.querySelector('.glim-card h2 > .glim-section-badge')!;
+  expect(badge.textContent).toContain('12 links rejected');
+  expect(badge.querySelector('.glim-info-icon')).not.toBeNull();
+  const close = host.querySelector('section > :first-child > button:last-child')!;
+  expect(close.textContent || close.getAttribute('aria-label')).toBe('Dismiss');
+});
 
 it('puts its own actions in one row at its foot, after the box that switches it off', async () => {
   await show();

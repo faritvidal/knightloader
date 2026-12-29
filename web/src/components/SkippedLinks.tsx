@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { clearSkipped, connectWS, fetchSkipped, type SkippedLink } from '../lib/api';
 import { fmtDate } from '../lib/format';
 import { useT } from '../lib/i18n';
+import { usePhoneLayout } from '../lib/phoneLayout';
 import { useToast } from '../lib/toast';
 import { skippedReason } from '../lib/skippedReason';
 import { Button } from './ui';
@@ -14,12 +15,14 @@ const keyOf = (s: SkippedLink) => `${s.at}|${s.url}`;
 /**
  * SkippedLinks lists links that were refused with a reason, such as a pasted
  * duplicate folded into one already staged, so they do not simply vanish. It
- * is a floating card rather than a toast because it has controls and must not
- * time out.
+ * is a card rather than a toast because it has controls and must not time out.
+ * It floats on a wide window and stands in the page on a phone, where it would
+ * cover the list.
  */
 export function SkippedLinks() {
   const { t } = useT();
   const { toast } = useToast();
+  const phone = usePhoneLayout();
   const [items, setItems] = useState<SkippedLink[]>([]);
   const [dismissed, setDismissed] = useState(false);
 
@@ -73,11 +76,13 @@ export function SkippedLinks() {
   const newest = [...items].reverse();
 
   return (
-    // Bottom right with the other notices, above the toast stack at bottom-5.
-    <div className="fixed bottom-[calc(5rem+var(--phone-bar-space)+var(--page-actions-space))] end-5 z-40 w-[min(92vw,34rem)]">
+    // Floating, it stands bottom right with the other notices, above the toast
+    // stack at bottom-5. In the page, pt-3 leaves its title badge clear of the
+    // card above.
+    <div className={phone ? 'pt-3' : 'fixed bottom-[calc(5rem+var(--page-actions-space))] end-5 z-40 w-[min(92vw,34rem)]'}>
       <Notice
         id="skipped"
-        className="glim-toast"
+        className={phone ? '' : 'glim-toast'}
         title={t('skipped.summary', { n: items.length })}
         info={t('skipped.info')}
         onClose={() => setDismissed(true)}
