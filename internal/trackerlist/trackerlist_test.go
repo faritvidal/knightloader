@@ -3,8 +3,10 @@ package trackerlist
 import (
 	"context"
 	"errors"
+	"net"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -257,6 +259,31 @@ func TestAListsRedirectLeadsNoFurtherIntoTheNetwork(t *testing.T) {
 	l := New(filepath.Join(t.TempDir(), "trackers.json"), client)
 	if err := l.Refresh(t.Context(), "http://203.0.113.5/list.txt"); err == nil || asked.Load() != 0 {
 		t.Errorf("err = %v after %d requests to the inner server", err, asked.Load())
+	}
+}
+
+func TestAListFetchedThroughTheTunnelIsNotLookedUpHere(t *testing.T) {
+	proxy := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(bestList))
+	}))
+	defer proxy.Close()
+	pu, _ := url.Parse(proxy.URL)
+	httpx.SetClassProxy(httpx.ClassTorrents, pu)
+	defer httpx.SetClassProxy(httpx.ClassTorrents, nil)
+	was := net.DefaultResolver
+	defer func() { net.DefaultResolver = was }()
+	var lookups atomic.Int32
+	net.DefaultResolver = &net.Resolver{PreferGo: true, Dial: func(context.Context, string, string) (net.Conn, error) {
+		lookups.Add(1)
+		return nil, errors.New("no resolver here")
+	}}
+
+	l := New(filepath.Join(t.TempDir(), "trackers.json"), httpx.New(httpx.Options{Class: httpx.ClassTorrents}))
+	if err := l.Refresh(t.Context(), "http://list.example/trackers.txt"); err != nil {
+		t.Fatal(err)
+	}
+	if n := lookups.Load(); n != 0 {
+		t.Errorf("the local resolver was asked %d times", n)
 	}
 }
 

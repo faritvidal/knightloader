@@ -148,7 +148,7 @@ func (l *List) fetch(ctx context.Context, address string) ([]string, error) {
 	}
 	// Neither a redirect nor a tracker may lead further into the network than
 	// the list itself lies.
-	limit := httpx.LimitOfHost(ctx, u.Hostname())
+	limit := httpx.LimitOfHostFor(ctx, httpx.ClassTorrents, u.Hostname())
 	req, err := http.NewRequestWithContext(httpx.Confine(ctx, limit), http.MethodGet, address, nil)
 	if err != nil {
 		return nil, errors.New("the list address is not a usable URL")
