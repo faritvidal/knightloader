@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/junkerderprovinz/knightloader/internal/appkey"
@@ -114,7 +115,9 @@ func (b *Box) RemovePassword(account string) error {
 // sealedkey.ErrNoPassword.
 func (b *Box) NewCodes() (codes []string, err error) {
 	_, err = b.change(func() (err error) {
-		codes, err = b.sealed.NewCodes()
+		if codes, err = b.sealed.NewCodes(); err == nil {
+			b.usedCode = ""
+		}
 		return err
 	})
 	return codes, err
@@ -124,13 +127,35 @@ func (b *Box) NewCodes() (codes []string, err error) {
 // it when next is empty. current is the one in force, if there is one, or a
 // recovery code in its place.
 func (b *Box) ChangeAppPassword(current, next string) error {
-	if b.HasPassword(AppAccount) && !b.standsIn(AppAccount, current) {
+	if b.HasPassword(AppAccount) && !b.justUsed(current) && !b.AppPassword().Fits(current) {
 		return ErrWrongPassword
 	}
+	set := func() error { return b.SetPassword(AppAccount, next) }
 	if next == "" {
-		return b.RemovePassword(AppAccount)
+		set = func() error { return b.RemovePassword(AppAccount) }
 	}
-	return b.SetPassword(AppAccount, next)
+	if err := set(); err != nil {
+		return err
+	}
+	b.noteCode("")
+	return nil
+}
+
+func (b *Box) noteCode(code string) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.usedCode = bareCode(code)
+}
+
+func (b *Box) justUsed(code string) bool {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.usedCode != "" && b.usedCode == bareCode(code)
+}
+
+// bareCode is code without what sealedkey overlooks in one.
+func bareCode(code string) string {
+	return strings.ToLower(strings.NewReplacer(" ", "", "-", "").Replace(code))
 }
 
 // seals are the parts of the key's file that a person opens it with, as
@@ -172,17 +197,6 @@ func (b *Box) Fits(account, password string) bool {
 		return false
 	}
 	return b.opens(seals{Version: s.Version, Passwords: map[string]json.RawMessage{account: s.Passwords[account]}}, password)
-}
-
-// standsIn reports whether secret is the password of account or one of the
-// recovery codes, for somebody who forgot the password on a machine that
-// opens the key by itself. A code used that way stays good.
-func (b *Box) standsIn(account, secret string) bool {
-	if b.Fits(account, secret) {
-		return true
-	}
-	s, err := b.seals()
-	return err == nil && s.Codes != nil && b.opens(seals{Version: s.Version, Codes: s.Codes}, secret)
 }
 
 // opens reports whether secret opens s. sealedkey does not say for a key that
@@ -262,5 +276,17 @@ func (b *Box) AppPassword() masterkey.Password { return appPassword{b} }
 
 type appPassword struct{ box *Box }
 
-func (p appPassword) Set() bool                 { return p.box.HasPassword(AppAccount) }
-func (p appPassword) Fits(password string) bool { return p.box.standsIn(AppAccount, password) }
+func (p appPassword) Set() bool { return p.box.HasPassword(AppAccount) }
+
+// Fits takes a recovery code too and uses it up, for somebody who forgot the
+// password on a machine that opens the key by itself.
+func (p appPassword) Fits(password string) bool {
+	if p.box.Fits(AppAccount, password) {
+		return true
+	}
+	if _, err := p.box.change(func() error { return p.box.sealed.UseCode(password) }); err != nil {
+		return false
+	}
+	p.box.noteCode(password)
+	return true
+}

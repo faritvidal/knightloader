@@ -667,14 +667,27 @@ func TestARecoveryCodeStandsInForAForgottenPassword(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !b.AppPassword().Fits(codes[1]) || b.Fits(AppAccount, codes[1]) {
+	window := b.AppPassword()
+	if !window.Fits(codes[1]) || b.Fits(AppAccount, codes[1]) {
 		t.Error("the code does not open the window, or counts as the password itself")
 	}
-	if err := b.ChangeAppPassword(codes[1], "remembered"); err != nil {
-		t.Fatal(err)
+	if window.Fits(codes[1]) || b.State().Codes != 4 {
+		t.Errorf("a used code opens the window again, %d codes left", b.State().Codes)
+	}
+	if err := b.ChangeAppPassword(strings.ToUpper(codes[1]), "remembered"); err != nil {
+		t.Fatalf("the code that opened the window sets no new password: %v", err)
 	}
 	if !b.Fits(AppAccount, "remembered") {
 		t.Error("the new password is not in force")
+	}
+	if err := b.ChangeAppPassword(codes[1], "third"); !errors.Is(err, ErrWrongPassword) {
+		t.Errorf("a used code sets another password: %v", err)
+	}
+	if err := b.ChangeAppPassword(codes[0], "third"); err != nil || b.State().Codes != 3 {
+		t.Errorf("a fresh code sets no password, %d codes left: %v", b.State().Codes, err)
+	}
+	if window.Fits(codes[0]) {
+		t.Error("the code that set the password opens the window")
 	}
 }
 

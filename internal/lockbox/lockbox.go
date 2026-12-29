@@ -81,6 +81,9 @@ type Box struct {
 	// key is set once the key is open and known to be the one of this folder.
 	key      *appkey.Key
 	follower Follower
+	// usedCode is the recovery code that last unlocked the window. It may still
+	// set a new password, which would otherwise take a second one.
+	usedCode string
 
 	// behind is when what is on disk last failed to follow, zero while it has
 	// the form it should have.
