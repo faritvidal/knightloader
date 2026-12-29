@@ -193,7 +193,7 @@ function buttons(entries, first, up) {
   return ['<div class="kl-brands">', ...entries.map((e, i) => button(e, first + i, up)), '</div>'];
 }
 
-const md = (s) => s.replace(/([*_|])/g, '\\$1');
+const md = (s) => s.replace(/([\\*_|])/g, '\\$1');
 
 const TEXT = {
   en: {
