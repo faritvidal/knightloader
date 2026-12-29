@@ -11,7 +11,6 @@ import {
   useTooltip,
   type ButtonVerdict,
 } from '../../../components/ui';
-import { PathInput } from '../../../components/FolderPicker';
 import { Tabs } from '../../../components/Tabs';
 import { TestButton } from '../../../components/TestButton';
 import {
@@ -57,7 +56,7 @@ import {
 } from '../../../lib/api';
 import { happened } from '../../../lib/countdown';
 import { useDraft } from '../context';
-import { RowRefusal, SettingRow, Sheet, SubHead } from '../controls';
+import { RowRefusal, SettingPathInput, SettingRow, Sheet, SubHead } from '../controls';
 import { ModuleCard } from '../ModuleToggle';
 import { BackfillRow, FIRST_BACKFILL, LengthFields, MediathekFields, PatternField } from './FeedEntries';
 import { MediaRows, SponsorBlockOverride } from './FeedMedia';
@@ -613,7 +612,7 @@ function FeedRow({
           />
         </div>
       </div>
-      {stored && <RowRefusal field={`feeds.${index}`} />}
+      {stored && <RowRefusal field={`feeds.${index}`} below />}
 
       {open && (
         <Sheet title={name || t(words.url)} hue={index} widest onClose={onToggle}>
@@ -771,11 +770,12 @@ function FeedRow({
               hint={t('settings.feeds.autoStartHint')}
             />
 
-            {/* PathInput, since the folder may be a template. It is checked only
-                when an entry arrives, and a failure there drops the priority too,
-                since both are written in one call. */}
+            {/* A path box, since the folder may be a template. Whether it can be
+                written to is checked only when an entry arrives, and a failure
+                there drops the priority too, since both are written in one call. */}
             <SettingRow control="long" label={t('settings.feeds.dir')} hint={t('settings.feeds.dirHint')}>
-              <PathInput
+              <SettingPathInput
+                field={`feeds.${index}.dir`}
                 value={row.dir ?? ''}
                 title={t('settings.feeds.dir')}
                 onValue={(dir) => onChange(dir.trim() === '' ? without(row, 'dir') : { ...row, dir })}

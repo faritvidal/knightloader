@@ -1105,14 +1105,28 @@ type TaskOptions struct {
 	Series *ytdlp.Series `json:"series,omitempty"`
 }
 
-// SetTaskOptions applies per-task overrides. A folder change on a running task
+// SetTaskOptions is setTaskOptions for options somebody picked, whose folders
+// have to lie apart from the watched ones.
+func (a *App) SetTaskOptions(ids []string, o TaskOptions) error {
+	for _, dir := range []*string{o.Dir, o.ExtractDir} {
+		if dir == nil {
+			continue
+		}
+		if err := a.CheckPickedFolder(*dir); err != nil {
+			return err
+		}
+	}
+	return a.setTaskOptions(ids, o)
+}
+
+// setTaskOptions applies per-task overrides. A folder change on a running task
 // only affects a later restart, and one for the unpacked content leaves alone
 // what was already moved. A rename and the unpacking switch act at once on a
 // finished download.
 //
 // A nil field is left alone: the properties panel edits a selection and sends
 // only what changed.
-func (a *App) SetTaskOptions(ids []string, o TaskOptions) error {
+func (a *App) setTaskOptions(ids []string, o TaskOptions) error {
 	// Everything is validated before any task is touched, so a refusal never
 	// leaves a selection half edited.
 	if o.Dir != nil && *o.Dir != "" {
@@ -1124,9 +1138,6 @@ func (a *App) SetTaskOptions(ids []string, o TaskOptions) error {
 	if o.ExtractDir != nil {
 		extractDir = strings.TrimSpace(*o.ExtractDir)
 		if err := settings.Validate(a.DataDir, "the folder for the unpacked files", extractDir); err != nil {
-			return err
-		}
-		if err := settings.CheckApartFromWatched(extractDir, watchedFolders(a.Settings.Get())...); err != nil {
 			return err
 		}
 	}

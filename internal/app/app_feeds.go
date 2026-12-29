@@ -335,7 +335,7 @@ func (a *App) stageFeedJob(j feed.Job) {
 		opts.Series, set = &ytdlp.Series{Show: j.Show}, true
 	}
 	if set {
-		if err := a.SetTaskOptions(ids, opts); err != nil {
+		if err := a.setTaskOptions(ids, opts); err != nil {
 			log.Printf("feed %s: %v", core.RedactURL(j.Source), err)
 		}
 	}

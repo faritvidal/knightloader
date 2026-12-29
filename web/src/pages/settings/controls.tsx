@@ -202,15 +202,18 @@ export function ListArea({
  */
 export function RowRefusal({
   field,
+  below = false,
   explained = false,
   className = '',
 }: {
   field: string;
+  /** Also shows the refusal of a single box of the row, for the row while its window is closed. */
+  below?: boolean;
   /** The row already says why in its own words, so the refusal is not repeated. */
   explained?: boolean;
   className?: string;
 }) {
-  const text = useFieldError(field);
+  const text = useFieldError(field, below);
   if (!text || explained) return null;
   return <FieldError className={`pb-2.5 ${className}`}>{text}</FieldError>;
 }

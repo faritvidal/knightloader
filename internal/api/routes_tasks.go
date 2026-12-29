@@ -314,8 +314,8 @@ func writeTorrentFilesRefusal(w http.ResponseWriter, err error) {
 	http.Error(w, err.Error(), status)
 }
 
-// writeTaskRefusal answers a refused rename with its code and the name it is
-// about, which the rename window puts in the reader's language, and any other
+// writeTaskRefusal answers a refused rename or folder with its code and what it
+// is about, which the interface puts in the reader's language, and any other
 // refusal with its sentence.
 func writeTaskRefusal(w http.ResponseWriter, err error) {
 	var r *app.RenameRefusal

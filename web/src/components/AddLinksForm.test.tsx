@@ -4,6 +4,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { I18nProvider } from '../lib/i18n';
+import { en } from '../lib/locales/en';
 import { MemoryRouter } from 'react-router-dom';
 import { ToastProvider } from '../lib/toast';
 import { AddLinksForm } from './AddLinksForm';
@@ -20,6 +21,8 @@ globalThis.ResizeObserver ??= class {
 let root: Root;
 let host: HTMLDivElement;
 let switched: unknown[];
+/** What POST /api/links is refused with, if at all. */
+let refused: unknown;
 let sent: { links: string; category?: string; priority?: number }[];
 
 const reply = (body: unknown) =>
@@ -37,6 +40,7 @@ const cnl = { id: 'cnl', verdict: 'shipped', page: 'collector', enabled: false, 
 beforeEach(() => {
   switched = [];
   sent = [];
+  refused = undefined;
   vi.stubGlobal('WebSocket', QuietSocket);
   vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
   vi.stubGlobal(
@@ -49,6 +53,7 @@ beforeEach(() => {
       }
       if (url === '/api/links' && init?.method === 'POST') {
         sent.push(JSON.parse(String(init.body)));
+        if (refused) return new Response(JSON.stringify(refused), { status: 400 });
         return reply([{ id: 't1', url: 'https://example.com/a.bin', status: 'collected' }]);
       }
       if (url.startsWith('/api/uistate')) return reply({});
@@ -184,4 +189,18 @@ it('lets a priority picked for one batch go back to what the category says', asy
   await act(async () => button('Add links').click());
 
   expect(sent.map((s) => s.priority)).toEqual([undefined]);
+});
+
+it('says in the reader\'s words that the chosen folder overlaps the watch folder', async () => {
+  refused = { error: 'overlap', code: 'pathProblem.watchOverlap', params: { watch: '/watch', dir: '/watch/films' } };
+  await act(async () => root.render(<Card />));
+  const box = host.querySelector('textarea')!;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(box, 'https://example.com/a.bin');
+    box.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  await act(async () => button('Add links').click());
+  expect(sent).toHaveLength(1);
+  const said = en['settings.pathProblem.watchOverlap'].replace('{watch}', '/watch').replace('{dir}', '/watch/films');
+  expect(document.body.textContent).toContain(said);
 });

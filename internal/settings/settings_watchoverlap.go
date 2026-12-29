@@ -18,8 +18,11 @@ type WatchOverlap struct {
 }
 
 // WatchOverlaps lists the overlaps of the folders in watched with the download,
-// working, extraction and category folders of s, each pair of folders once.
-// dataDir holds the download folder used while none is set.
+// working, extraction and category folders of s and those of its subscriptions
+// and Packagizer rules, each pair of folders once. A rule switched off does not
+// count; one in a list switched off does, since the module switch brings the
+// whole list back without a look at it. dataDir holds the download folder used
+// while none is set.
 func WatchOverlaps(dataDir string, s Settings, watched ...string) []WatchOverlap {
 	downloads := s.DownloadDir
 	if strings.TrimSpace(downloads) == "" {
@@ -32,6 +35,17 @@ func WatchOverlaps(dataDir string, s Settings, watched ...string) []WatchOverlap
 	for i, c := range s.Categories {
 		field := fmt.Sprintf("categories.%d", i)
 		written = append(written, WatchOverlap{Dir: c.Dir, field: field}, WatchOverlap{Dir: c.ExtractTo, field: field})
+	}
+	for i, f := range s.Feeds {
+		written = append(written, WatchOverlap{Dir: f.Dir, field: fmt.Sprintf("feeds.%d.dir", i)})
+	}
+	for i, r := range s.Packagizer.Rules {
+		if r.Disabled {
+			continue
+		}
+		field := fmt.Sprintf("packagizer.rules.%d.action.", i)
+		written = append(written, WatchOverlap{Dir: r.Action.DownloadDir, field: field + "downloadDir"},
+			WatchOverlap{Dir: r.Action.ExtractDir, field: field + "extractDir"})
 	}
 	var out []WatchOverlap
 	for _, watch := range watched {
@@ -67,17 +81,18 @@ func CheckApartFromWatched(dir string, watched ...string) error {
 	return nil
 }
 
-// CheckWatchFolder returns a *PathProblem for the first overlap of the watch
-// folder that s has and stored has not. What was saved earlier stays usable, so
-// it does not refuse a change elsewhere.
-func CheckWatchFolder(dataDir string, stored, s Settings) error {
-	had := WatchOverlaps(dataDir, stored, stored.WatchDir)
-	for _, o := range WatchOverlaps(dataDir, s, s.WatchDir) {
+// CheckWatchFolder returns a *PathProblem for the first overlap that s has and
+// stored has not, of the watch folder or of one in also, which is watched
+// whatever the settings say. What was saved earlier stays usable, so it does
+// not refuse a change elsewhere.
+func CheckWatchFolder(dataDir string, stored, s Settings, also ...string) error {
+	had := WatchOverlaps(dataDir, stored, append([]string{stored.WatchDir}, also...)...)
+	for _, o := range WatchOverlaps(dataDir, s, append([]string{s.WatchDir}, also...)...) {
 		if slices.ContainsFunc(had, o.samePair) {
 			continue
 		}
 		field := o.field
-		if strings.TrimSpace(s.WatchDir) != strings.TrimSpace(stored.WatchDir) {
+		if watch := strings.TrimSpace(s.WatchDir); o.Watch == watch && watch != strings.TrimSpace(stored.WatchDir) {
 			field = "watchDir"
 		}
 		return o.problem(field)

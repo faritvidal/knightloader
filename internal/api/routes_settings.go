@@ -55,7 +55,7 @@ func registerSettings(reg *Registry, a *app.App) {
 				return
 			}
 			prev := a.Settings.Get()
-			if err := settings.CheckWatchFolder(a.DataDir, prev, s); err != nil {
+			if err := a.CheckWatchFolders(s); err != nil {
 				writeValidationError(w, err)
 				return
 			}
@@ -127,7 +127,7 @@ func registerSettings(reg *Registry, a *app.App) {
 				writeValidationError(w, err)
 				return
 			}
-			if err := settings.CheckWatchFolder(a.DataDir, a.Settings.Get(), preview); err != nil {
+			if err := a.CheckWatchFolders(preview); err != nil {
 				writeValidationError(w, err)
 				return
 			}

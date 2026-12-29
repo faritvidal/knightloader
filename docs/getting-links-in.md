@@ -71,7 +71,7 @@ It takes `.txt`, `.magnet`, `.crawljob`, `.torrent`, `.nzb` and the container fi
 
 An `.nzb` without a Usenet server or account stays there until you add one.
 
-Keep the watched folder apart from the folders you download and unpack to. If one lies inside the other, a finished download or an unpacked file could add new links by itself, so KnightLoader refuses to save such a folder. One saved in an older version keeps working, and the page shows a notice.
+Keep the watched folder apart from the folders you download and unpack to. If one lies inside the other, a finished download or an unpacked file could add new links by itself, so KnightLoader refuses to save such a folder. That goes for a category, a Packagizer rule, a subscription and a single download too. One saved in an older version keeps working, and the page shows a notice.
 
 ## Torrents {#torrents}
 
