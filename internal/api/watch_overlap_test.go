@@ -27,6 +27,8 @@ func TestASaveThatPutsTheWatchFolderAmongTheDownloadsIsRefused(t *testing.T) {
 		{"watchDir", map[string]any{"watchDir": filepath.Join(downloads, "watch")}},
 		{"watchDir", map[string]any{"watchDir": category}},
 		{"downloadDir", map[string]any{"downloadDir": watch}},
+		{"extractTo", map[string]any{"extractTo": filepath.Join(watch, "unpacked")}},
+		{"extractMoveTo", map[string]any{"extractMoveTo": watch}},
 	} {
 		status, out := owner(http.MethodPatch, "/api/settings", body(c.patch))
 		var refusal struct {
@@ -40,6 +42,27 @@ func TestASaveThatPutsTheWatchFolderAmongTheDownloadsIsRefused(t *testing.T) {
 	}
 	if got := a.Settings.Get(); got.WatchDir != watch || got.DownloadDir != downloads {
 		t.Errorf("stored watch folder %q and download folder %q after the refusals", got.WatchDir, got.DownloadDir)
+	}
+}
+
+func TestAnExtractionFolderForOnePackageInTheWatchFolderIsRefused(t *testing.T) {
+	t.Parallel()
+	a, _, _, _, owner := groupServer(t)
+	watch := t.TempDir()
+	s := a.Settings.Get()
+	s.WatchDir = watch
+	if _, err := a.ApplySettings(s); err != nil {
+		t.Fatal(err)
+	}
+	b, _ := json.Marshal(map[string]any{"ids": []string{"x"}, "extractDir": filepath.Join(watch, "unpacked")})
+	status, out := owner(http.MethodPost, "/api/tasks/options", string(b))
+	var refusal struct {
+		Code   string
+		Params map[string]string
+	}
+	_ = json.Unmarshal(out, &refusal)
+	if status != http.StatusBadRequest || refusal.Code != "pathProblem.watchOverlap" || refusal.Params["watch"] != watch {
+		t.Errorf("answered %d: %s", status, out)
 	}
 }
 

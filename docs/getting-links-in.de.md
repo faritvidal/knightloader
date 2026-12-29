@@ -71,7 +71,7 @@ Der Ordner nimmt `.txt`, `.magnet`, `.crawljob`, `.torrent`, `.nzb` und die Cont
 
 Eine `.nzb` bleibt liegen, solange kein Usenet-Server oder passendes Konto eingetragen ist.
 
-Halte den überwachten Ordner von deinen Download-Ordnern getrennt. Liegt einer im anderen, könnte ein fertiger Download von selbst neue Links hinzufügen, deshalb lehnt KnightLoader so einen Ordner beim Speichern ab. Einer aus einer älteren Version läuft weiter, und auf der Seite steht ein Hinweis.
+Halte den überwachten Ordner von den Ordnern getrennt, in die du herunterlädst und entpackst. Liegt einer im anderen, könnte ein fertiger Download oder eine entpackte Datei von selbst neue Links hinzufügen, deshalb lehnt KnightLoader so einen Ordner beim Speichern ab. Einer aus einer älteren Version läuft weiter, und auf der Seite steht ein Hinweis.
 
 ## Torrents {#torrents}
 

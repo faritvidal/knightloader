@@ -1126,6 +1126,9 @@ func (a *App) SetTaskOptions(ids []string, o TaskOptions) error {
 		if err := settings.Validate(a.DataDir, "the folder for the unpacked files", extractDir); err != nil {
 			return err
 		}
+		if err := settings.CheckApartFromWatched(extractDir, watchedFolders(a.Settings.Get())...); err != nil {
+			return err
+		}
 	}
 	var newName string
 	if o.Filename != nil {

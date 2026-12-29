@@ -1,11 +1,13 @@
 package app
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
+	"github.com/junkerderprovinz/knightloader/internal/core"
 	"github.com/junkerderprovinz/knightloader/internal/rules"
 	"github.com/junkerderprovinz/knightloader/internal/settings"
 	"github.com/junkerderprovinz/knightloader/internal/watch"
@@ -170,6 +172,30 @@ func watchedDirs(a *App) []string {
 		return nil
 	}
 	return w.Dirs()
+}
+
+func TestAnArchiveIsNotUnpackedIntoAWatchedFolder(t *testing.T) {
+	a, one, two := newCrawlApp(t, false), t.TempDir(), t.TempDir()
+	t.Setenv(envWatchDirs, two)
+	s := a.Settings.Get()
+	s.WatchDir = one
+	if _, err := a.ApplySettings(s); err != nil {
+		t.Fatal(err)
+	}
+	putTask(t, a, collectedTask("1", func(*core.Task) {}))
+	for _, folder := range []string{one, filepath.Join(one, "films"), filepath.Join(two, "films")} {
+		var p *settings.PathProblem
+		if err := a.SetTaskOptions([]string{"1"}, TaskOptions{ExtractDir: &folder}); !errors.As(err, &p) || p.Code != "watchOverlap" {
+			t.Errorf("unpacking into %s: %v, want a watchOverlap", folder, err)
+		}
+	}
+	apart := t.TempDir()
+	if err := a.SetTaskOptions([]string{"1"}, TaskOptions{ExtractDir: &apart}); err != nil {
+		t.Errorf("a folder apart from both was refused: %v", err)
+	}
+	if got := liveTask(a, "1").ExtractDir; got != apart {
+		t.Errorf("the folder is %q, want %q", got, apart)
+	}
 }
 
 func TestAFolderFromTheEnvironmentAmongTheDownloadsIsListed(t *testing.T) {

@@ -45,6 +45,14 @@ func watchFolders(s settings.Settings) []watch.Folder {
 	return out
 }
 
+func watchedFolders(s settings.Settings) []string {
+	var out []string
+	for _, f := range watchFolders(s) {
+		out = append(out, f.Dir)
+	}
+	return out
+}
+
 // applyWatchFolders makes the running watcher match the configuration. It runs
 // on every settings change, so turning a folder on needs no restart.
 //
@@ -54,11 +62,7 @@ func (a *App) applyWatchFolders(s settings.Settings) {
 	folders := watchFolders(s)
 	a.wmu.Lock()
 	defer a.wmu.Unlock()
-	watched := make([]string, 0, len(folders))
-	for _, f := range folders {
-		watched = append(watched, f.Dir)
-	}
-	overlaps := settings.WatchOverlaps(a.DataDir, s, watched...)
+	overlaps := settings.WatchOverlaps(a.DataDir, s, watchedFolders(s)...)
 	a.watchOverlaps.Store(&overlaps)
 
 	w := a.watcher.Load()

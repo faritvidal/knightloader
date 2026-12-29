@@ -7,9 +7,9 @@ import (
 	"strings"
 )
 
-// WatchOverlap is a watched folder and a folder downloads are written to where
-// one lies in the other. A job file that arrives as a download would be carried
-// out there like one the owner dropped.
+// WatchOverlap is a watched folder and a folder downloads are written or
+// unpacked to where one lies in the other. A job file that arrives there would
+// be carried out like one the owner dropped.
 type WatchOverlap struct {
 	Watch string `json:"watch"`
 	Dir   string `json:"dir"`
@@ -18,28 +18,53 @@ type WatchOverlap struct {
 }
 
 // WatchOverlaps lists the overlaps of the folders in watched with the download,
-// working and category folders of s. dataDir holds the download folder used
-// while none is set.
+// working, extraction and category folders of s, each pair of folders once.
+// dataDir holds the download folder used while none is set.
 func WatchOverlaps(dataDir string, s Settings, watched ...string) []WatchOverlap {
 	downloads := s.DownloadDir
 	if strings.TrimSpace(downloads) == "" {
 		downloads = filepath.Join(dataDir, DownloadsDirName)
 	}
-	written := []WatchOverlap{{Dir: downloads, field: "downloadDir"}, {Dir: s.WorkDir, field: "workDir"}}
+	written := []WatchOverlap{
+		{Dir: downloads, field: "downloadDir"}, {Dir: s.WorkDir, field: "workDir"},
+		{Dir: s.ExtractTo, field: "extractTo"}, {Dir: s.ExtractMoveTo, field: "extractMoveTo"},
+	}
 	for i, c := range s.Categories {
-		written = append(written, WatchOverlap{Dir: c.Dir, field: fmt.Sprintf("categories.%d", i)})
+		field := fmt.Sprintf("categories.%d", i)
+		written = append(written, WatchOverlap{Dir: c.Dir, field: field}, WatchOverlap{Dir: c.ExtractTo, field: field})
 	}
 	var out []WatchOverlap
 	for _, watch := range watched {
 		watch = strings.TrimSpace(watch)
 		for _, w := range written {
 			w.Watch, w.Dir = watch, strings.TrimSpace(w.Dir)
-			if watch != "" && w.Dir != "" && (HoldsData(watch, w.Dir) || HoldsData(fixedPrefix(w.Dir), watch)) {
+			if overlaps(watch, w.Dir) && !slices.ContainsFunc(out, w.samePair) {
 				out = append(out, w)
 			}
 		}
 	}
 	return out
+}
+
+func overlaps(watch, dir string) bool {
+	return watch != "" && dir != "" && (HoldsData(watch, dir) || HoldsData(fixedPrefix(dir), watch))
+}
+
+func (o WatchOverlap) samePair(p WatchOverlap) bool { return o.Watch == p.Watch && o.Dir == p.Dir }
+
+func (o WatchOverlap) problem(field string) error {
+	return &PathProblem{Field: field, What: "the watch folder", Code: "watchOverlap", Dir: o.Dir, Watch: o.Watch}
+}
+
+// CheckApartFromWatched returns a *PathProblem where dir, a folder outside the
+// settings such as one package's, overlaps a folder in watched.
+func CheckApartFromWatched(dir string, watched ...string) error {
+	for _, watch := range watched {
+		if overlaps(watch, dir) {
+			return WatchOverlap{Watch: watch, Dir: dir}.problem("")
+		}
+	}
+	return nil
 }
 
 // CheckWatchFolder returns a *PathProblem for the first overlap of the watch
@@ -48,14 +73,14 @@ func WatchOverlaps(dataDir string, s Settings, watched ...string) []WatchOverlap
 func CheckWatchFolder(dataDir string, stored, s Settings) error {
 	had := WatchOverlaps(dataDir, stored, stored.WatchDir)
 	for _, o := range WatchOverlaps(dataDir, s, s.WatchDir) {
-		if slices.ContainsFunc(had, func(h WatchOverlap) bool { return h.Watch == o.Watch && h.Dir == o.Dir }) {
+		if slices.ContainsFunc(had, o.samePair) {
 			continue
 		}
 		field := o.field
 		if strings.TrimSpace(s.WatchDir) != strings.TrimSpace(stored.WatchDir) {
 			field = "watchDir"
 		}
-		return &PathProblem{Field: field, What: "the watch folder", Code: "watchOverlap", Dir: o.Dir, Watch: o.Watch}
+		return o.problem(field)
 	}
 	return nil
 }

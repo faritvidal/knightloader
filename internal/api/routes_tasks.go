@@ -16,6 +16,7 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/confirm"
 	"github.com/junkerderprovinz/knightloader/internal/core"
 	"github.com/junkerderprovinz/knightloader/internal/engine"
+	"github.com/junkerderprovinz/knightloader/internal/settings"
 )
 
 func registerTasks(reg *Registry, a *app.App) {
@@ -320,6 +321,11 @@ func writeTaskRefusal(w http.ResponseWriter, err error) {
 	var r *app.RenameRefusal
 	if errors.As(err, &r) {
 		writeRefusal(w, http.StatusBadRequest, r.Code, r.Error(), map[string]string{"name": r.Name})
+		return
+	}
+	var p *settings.PathProblem
+	if errors.As(err, &p) {
+		writeRefusal(w, http.StatusBadRequest, "pathProblem."+p.Code, p.Error(), map[string]string{"dir": p.Dir, "watch": p.Watch})
 		return
 	}
 	http.Error(w, err.Error(), http.StatusBadRequest)
