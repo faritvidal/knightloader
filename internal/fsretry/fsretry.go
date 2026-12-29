@@ -8,8 +8,13 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"syscall"
 	"time"
 )
+
+// sharingViolation is what Windows answers when the file to be moved is open
+// elsewhere. It does not match fs.ErrPermission.
+const sharingViolation = syscall.Errno(32)
 
 // Rename is os.Rename, retried as Do does.
 func Rename(from, to string) error {
@@ -27,7 +32,7 @@ func Do(replace func() error) error {
 		return err
 	}
 	for range 30 {
-		if !errors.Is(err, fs.ErrPermission) {
+		if !errors.Is(err, fs.ErrPermission) && !errors.Is(err, sharingViolation) {
 			return err
 		}
 		time.Sleep(100 * time.Millisecond)
