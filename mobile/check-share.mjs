@@ -32,6 +32,7 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { compile } from './stand-in-react.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const require = createRequire(import.meta.url);
@@ -89,6 +90,7 @@ let shared = { tasks: [{ id: 't1' }], opening: [] };
 // What the instance says a link offers: null for a link it does not give
 // yt-dlp, as GET /api/ytdlp/link answers one with a 400.
 let menus = null;
+let looked = [];
 class ApiError extends Error {
   constructor(message, status, code) {
     super(message);
@@ -111,8 +113,8 @@ const modules = {
   'expo-clipboard': { getStringAsync: async () => clipboard },
   '../api/client': {
     ApiError,
-    addSharedText: async (conn, text, title) => {
-      sent.push({ conn: conn.id, text, title });
+    addSharedText: async (conn, text, title, from) => {
+      sent.push({ conn: conn.id, text, title, from });
       if (sendFails) throw sendFails;
       return shared;
     },
@@ -129,9 +131,12 @@ const modules = {
     editRefusal: () => null,
   },
   '../api/videoLink': {
-    fetchLinkMenus: async () => menus,
-    addVideo: async (conn, url, choice, _base, title) => {
-      sent.push({ conn: conn.id, url, choice, title });
+    fetchLinkMenus: async (_conn, _url, _base, page) => {
+      looked.push(page);
+      return menus;
+    },
+    addVideo: async (conn, url, choice, _base, title, page) => {
+      sent.push({ conn: conn.id, url, choice, title, page });
       if (sendFails) throw sendFails;
       return [{ id: 't1' }];
     },
@@ -267,10 +272,15 @@ const office = { id: 'office', name: 'Office', transport: 'relay' };
 {
   sendFails = null;
   const links = Array.from({ length: 12 }, (_, i) => `https://files.example/${i}`);
-  const posted = () => ShareScreen({ text: links.join('\n'), title: 'A page', cnl: true, onOpen() {}, onConnect() {}, onClose() {} });
+  const posted = () => ShareScreen({ text: links.join('\n'), title: 'A page', passwords: ['pw'], page: 'https://page.example', onOpen() {}, onConnect() {}, onClose() {} });
   const shown = await (await open([home], posted)).settle();
   if (!links.every((l) => shown.words.includes(l))) fail('links a page posted cannot all be read before the tap');
   if (!shown.words.includes(t('cnl.arrivedCount', { n: 12 }))) fail('the screen does not say how many links a page posted');
+  const s = await open([home], posted);
+  (await s.settle()).presses.find((p) => p.type === 'Conn')?.props.onPress();
+  await s.settle();
+  const from = { passwords: ['pw'], origin: 'cnl', page: 'https://page.example' };
+  if (JSON.stringify(sent[0]?.from) !== JSON.stringify(from)) fail(`links a page posted go out as ${JSON.stringify(sent[0]?.from)}, without the page`);
 }
 
 {
@@ -354,6 +364,17 @@ const office = { id: 'office', name: 'Office', transport: 'relay' };
   const want = { conn: 'home', url: 'https://video.example/watch?v=1', choice: { variants: ['audio'], audioFormat: 'opus' }, title: 'A film' };
   if (JSON.stringify(sent) !== JSON.stringify([want])) fail(`a shared video went in as ${JSON.stringify(sent)}`);
 
+  looked = [];
+  const posted = await open([home], () =>
+    ShareScreen({ text: 'https://video.example/watch?v=1', title: 'A page', page: 'https://page.example', onOpen() {}, onConnect() {}, onClose() {} }),
+  );
+  (await posted.settle()).presses.find((p) => p.type === 'Conn')?.props.onPress();
+  const offered = await posted.settle();
+  offered.pickers[0]?.props.onChoice({ variants: ['video'] });
+  offered.presses.find((p) => p.label === en['addDownload.button'])?.props.onPress();
+  await posted.settle();
+  if (looked[0] !== 'https://page.example' || sent[0]?.page !== 'https://page.example') fail('a video a page posted is looked at or added without the page');
+
   const typed = await open([], () => AddDownloadScreen({ conn: home, onDone() {} }));
   (await typed.settle()).fields[0]?.onChangeText('https://video.example/watch?v=1');
   const field = await typed.settle();
@@ -379,6 +400,27 @@ const office = { id: 'office', name: 'Office', transport: 'relay' };
   clipboard = 'https://b.example/2';
   if ((await paste()) !== 'https://a.example/1\nhttps://b.example/2') fail('a second paste does not start a line of its own');
   menus = null;
+}
+
+{
+  const asked = [];
+  const { addVideo, fetchLinkMenus } = compile(join(here, 'src', 'api', 'videoLink.ts'), {
+    './client': { request: async (_conn, _base, path, init) => void asked.push(init ? JSON.parse(init.body) : path) },
+    '../net/localHost': compile(join(here, 'src', 'net', 'localHost.ts'), {}),
+  });
+  const ask = async (page) => {
+    asked.length = 0;
+    await fetchLinkMenus(home, 'https://video.example/1', '/api', page);
+    return asked.find((path) => path.startsWith('/ytdlp/link'));
+  };
+  const plain = '/ytdlp/link?url=https%3A%2F%2Fvideo.example%2F1';
+  const lookups = [await ask(), await ask('http://nas.local'), await ask('https://page.example'), await ask('null')];
+  if (JSON.stringify(lookups) !== JSON.stringify([plain, plain, `${plain}&publicLinks=1`, `${plain}&publicLinks=1`])) {
+    fail(`the look at a video asks ${JSON.stringify(lookups)}, and one for a web page has to stay on the internet`);
+  }
+  asked.length = 0;
+  await addVideo(home, 'https://video.example/1', { variants: ['video'] }, '/api', 'A page', 'null');
+  if (asked[0].origin !== 'cnl' || asked[0].page !== 'null') fail(`a video a page posted is added as ${JSON.stringify(asked[0])}`);
 }
 
 {
