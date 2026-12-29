@@ -2,6 +2,7 @@ package ytdlp
 
 import (
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -412,6 +413,21 @@ func TestAFolderTheSiteNamesIsNeverDotsAlone(t *testing.T) {
 	}
 	if args := buildArgs("d", Options{}); hasArg(args, "--replace-in-metadata") {
 		t.Errorf("a template without folders replaces metadata: %q", args)
+	}
+}
+
+func TestAFolderThatComesDownToDotsIsReplaced(t *testing.T) {
+	args := buildArgs("d", Options{Variant: VariantAudio, Music: true})
+	dots := regexp.MustCompile(args[slices.Index(args, "--replace-in-metadata")+2])
+	for _, name := range []string{"..", ". .", "  ", "..\x01", "\x7f.\x00.", "\n..", ".. -_\n"} {
+		if !dots.MatchString(name) {
+			t.Errorf("%q names a folder as it is", name)
+		}
+	}
+	for _, name := range []string{"-", "_", "...And Justice for All", "R.E.M.", "Vol. 1"} {
+		if dots.MatchString(name) {
+			t.Errorf("%q is replaced", name)
+		}
 	}
 }
 
