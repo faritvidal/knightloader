@@ -3,6 +3,7 @@ package webmark
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -44,6 +45,41 @@ func TestAReadOnlyFileIsMarkedAndStaysReadOnly(t *testing.T) {
 	}
 	if info, err := os.Stat(path); err != nil || info.Mode().Perm()&0o200 != 0 {
 		t.Errorf("the file is writable: %v, %v", info.Mode(), err)
+	}
+}
+
+func TestTheMarkIsOnTheNameWindowsStores(t *testing.T) {
+	dir := t.TempDir()
+	for _, name := range []string{"dot.exe.", "space.exe ", "both.exe. ."} {
+		path := filepath.Join(dir, name)
+		if err := os.WriteFile(path, []byte("MZ"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		Set(path)
+		if stored := filepath.Join(dir, strings.TrimRight(name, ". ")); !Has(stored) || !Has(path) {
+			t.Errorf("%q carries no mark", name)
+		}
+	}
+	if files, err := os.ReadDir(dir); err != nil || len(files) != 3 {
+		t.Errorf("the folder holds %v, %v", files, err)
+	}
+}
+
+func TestAMarkFromAnArchiveIsReplaced(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "setup.exe")
+	if err := os.WriteFile(path, []byte("MZ"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	stream := path + ":Zone.Identifier"
+	if err := os.WriteFile(stream, []byte("[ZoneTransfer]\r\nZoneId=0\r\n[x]\r\nZoneId=3\r\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	Set(path)
+	if b, err := os.ReadFile(stream); err != nil || string(b) != "[ZoneTransfer]\r\nZoneId=3\r\n" {
+		t.Errorf("the mark reads %q, %v", b, err)
+	}
+	if b, err := os.ReadFile(path); err != nil || string(b) != "MZ" {
+		t.Errorf("the file reads %q, %v", b, err)
 	}
 }
 
