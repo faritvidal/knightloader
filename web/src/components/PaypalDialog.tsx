@@ -83,7 +83,7 @@ export function PaypalDialog({ onClose }: { onClose: () => void }) {
         />
       </SettingRow>
 
-      <SettingRow label={amountLabel}>
+      <SettingRow fit label={amountLabel}>
         <div className="glim-give-amounts min-w-0">
           <Tabs
             variant="well"
@@ -101,6 +101,7 @@ export function PaypalDialog({ onClose }: { onClose: () => void }) {
               <span className="glim-give-free-value" data-typed={typed || '0'}>
                 <input
                   type="text"
+                  className="glim-focus-drawn"
                   inputMode="decimal"
                   value={typed}
                   placeholder="0"
