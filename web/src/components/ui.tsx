@@ -2314,16 +2314,11 @@ export function Modal({
             <div className="kl-window-lead">
               <h2 className={`kl-window-head ${titleInLogo ? 'kl-window-head--in-logo' : ''}`}>
                 <span id={titleId}>{title}</span>
-                {hint && !titleInLogo && <InfoBubble tip={hint} />}
+                {hint && <InfoBubble tip={hint} />}
               </h2>
               {sub && (
                 <p className="kl-window-sub glim-num" aria-live="polite">
                   {sub}
-                  {hint && titleInLogo && (
-                    <span className="kl-window-sub-hint">
-                      <InfoBubble tip={hint} />
-                    </span>
-                  )}
                 </p>
               )}
             </div>

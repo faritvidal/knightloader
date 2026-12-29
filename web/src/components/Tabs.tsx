@@ -568,6 +568,8 @@ export function Tabs(props: TabsProps) {
 
         const shared: TabShared = {
           'data-tab-id': item.id,
+          // What GlimStone's free amount looks for to lie over its segment.
+          'data-sel-id': listed ? undefined : item.id,
           'aria-label': nameOnly && !glyphless ? item.label : undefined,
           // Behind the dropdown a segment is only there to be measured.
           'aria-hidden': listed || undefined,
@@ -671,7 +673,7 @@ export function FoldChip({
   );
 }
 
-type TabShared = HTMLAttributes<HTMLElement> & { 'data-tab-id': string };
+type TabShared = HTMLAttributes<HTMLElement> & { 'data-tab-id': string; 'data-sel-id'?: string };
 
 /**
  * TabTrigger is one tab, a component of its own because the tooltip is a hook.

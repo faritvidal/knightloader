@@ -3703,11 +3703,6 @@ div:has(> .kl-net-wide) {
   text-wrap: pretty;
   color: var(--stone-text-sub);
 }
-.kl-window-sub-hint {
-  display: inline-flex;
-  vertical-align: middle;
-  margin-inline-start: 0.375rem;
-}
 /* The coins stand in one row where the window has the room, so the crypto
    window with its code and its picture still fits a laptop's screen. */
 @media (min-width: 768px) {
@@ -7701,7 +7696,7 @@ a.glim-version-number {
   }
 }
 
-/* The crypto window (GlimStone's CryptoDonateDialog): the address in a well,
+/* The giving windows. In the crypto window (GlimStone's CryptoDonateDialog) the address stands in a well,
    its chains under it and the coins as square tiles. Networks and coins wear
    the neutral button's fill and edge at rest and the accent with its sheen and
    halo once chosen, so on a card of the same lightness they still read as
@@ -7799,6 +7794,74 @@ a.glim-version-number {
     --mark-ink: var(--tile-ink);
     --mark-cut: var(--tile);
   }
+  .glim-give-amounts {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+  }
+  /* Over its segment the free amount takes the segment's type and ink, so an
+     amount being typed reads like the ones beside it. Under a dropdown it is a
+     field of its own. */
+  .glim-give-free {
+    display: flex;
+    align-items: center;
+    gap: 0.25em;
+    height: var(--btn-h);
+    padding-inline: var(--space-6);
+    border-radius: var(--radius-control);
+    background-color: var(--field-rest);
+    box-shadow: var(--field-sink);
+    font-size: var(--text-body);
+    line-height: 1.25rem;
+    font-variant-numeric: tabular-nums;
+    color: var(--stone-text);
+    cursor: text;
+  }
+  .glim-give-free:focus-within { background-color: var(--field-focus); }
+  .glim-give-free:not([data-placed]):has([aria-invalid="true"]) { background-color: var(--field-invalid-focus); }
+  .glim-give-free[data-placed] {
+    position: absolute;
+    top: 0;
+    left: 0;
+    justify-content: center;
+    padding-inline: var(--space-3);
+    border-radius: var(--radius-pill);
+    background-color: transparent;
+    box-shadow: none;
+    font-size: var(--text-meta);
+    font-weight: 600;
+    line-height: 1rem;
+    color: var(--accent-contrast);
+    --field-placeholder: color-mix(in srgb, var(--accent-contrast) 75%, transparent);
+  }
+  /* The unseen copy of the text gives the field its width, so the currency
+     follows the amount as closely as in the segments beside it. */
+  .glim-give-free-value {
+    display: inline-grid;
+    min-width: 0;
+  }
+  .glim-give-free-value::after {
+    content: attr(data-typed);
+    grid-area: 1 / 1;
+    visibility: hidden;
+    overflow: hidden;
+    white-space: pre;
+  }
+  .glim-give-free input {
+    grid-area: 1 / 1;
+    width: 0;
+    min-width: 100%;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background-color: transparent;
+    font: inherit;
+    color: inherit;
+    caret-color: currentColor;
+  }
+  .glim-give-free input::placeholder { color: var(--field-placeholder); }
+  .glim-give-amounts:has(> .glim-give-free[data-placed]) [data-sel-id="other"] > * { opacity: 0; }
   .glim-give-ticker {
     font-size: var(--text-meta);
     font-weight: 500;
@@ -7816,7 +7879,7 @@ a.glim-version-number {
   }
 }
 @layer base {
-  :where(.glim-btn, .glim-badge, .glim-readme-btn, .glim-toggle-track, .glim-toast-dismiss, .glim-notice-dismiss, .glim-window-button, .glim-give-network, .glim-give-coin, .glim-give-amount, .glim-sel-seg, .glim-num-field, .glim-menu-item, .glim-menu-head-edit, .glim-menubar-item, .glim-checkbox, .glim-input, .glim-secret-eye, .glim-icon-btn, .glim-glyph-field-input, .glim-nav-row-main, button.glim-nav-row) {
+  :where(.glim-btn, .glim-badge, .glim-readme-btn, .glim-toggle-track, .glim-toast-dismiss, .glim-notice-dismiss, .glim-window-button, .glim-give-network, .glim-give-coin, .glim-sel-seg, .glim-num-field, .glim-menu-item, .glim-menu-head-edit, .glim-menubar-item, .glim-checkbox, .glim-input, .glim-secret-eye, .glim-icon-btn, .glim-glyph-field-input, .glim-nav-row-main, button.glim-nav-row) {
     margin: 0;
     padding: 0;
     border: 0 solid;
@@ -8497,7 +8560,8 @@ a.glim-version-number {
   .glim-menu[data-pointer] :focus-visible { outline: none; }
   .glim-input:focus-visible,
   .glim-num-field:focus-visible,
-  .glim-glyph-field-input:focus-visible { outline: none; }
+  .glim-glyph-field-input:focus-visible,
+  .glim-give-free input:focus-visible { outline: none; }
 }
 :is(a, button):is(.glim-btn, .glim-icon-btn, .glim-badge, .glim-sel-seg, .glim-sel-tile, .glim-nav-row, .glim-give-network, .glim-give-coin, .glim-menu-item) {
   color: revert-layer;
@@ -8662,6 +8726,21 @@ a.glim-version-number {
     :is(.glim-btn, .glim-sel-seg, .glim-sel-tile)[aria-disabled="true"] {
       border-color: GrayText;
       color: GrayText;
+    }
+    /* A picked segment writes in the highlight's ink, so its thumb, or the
+       segment itself where it has none, keeps the highlight's ground. */
+    .glim-sel > .glim-sel-thumb,
+    .glim-sel:has(> .glim-sel-seg.glim-active:not(:disabled):hover) > .glim-sel-thumb {
+      forced-color-adjust: none;
+      background-color: Highlight;
+      background-image: none;
+    }
+    .glim-give-free { border: 1px solid ButtonText; }
+    .glim-give-free[data-placed] {
+      forced-color-adjust: none;
+      border: 0;
+      color: HighlightText;
+      --field-placeholder: HighlightText;
     }
   }
 }
@@ -9349,11 +9428,6 @@ a.glim-version-number {
     line-height: 1.45;
     text-wrap: pretty;
     overflow-wrap: break-word;
-  }
-  .glim-window-sub-hint {
-    display: inline-flex;
-    margin-inline-start: var(--space-3);
-    vertical-align: middle;
   }
   /* The logo of a giving window stands for its title, so the heading is
      left to screen readers wherever the logo is in view. */

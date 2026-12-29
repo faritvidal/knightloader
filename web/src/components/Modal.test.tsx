@@ -111,8 +111,6 @@ it('leaves the name to the logo where the logo spells it out', async () => {
           title="Beta"
           logo={{ id: 'b', name: 'Beta', mark: <svg />, wordmark: true, tile: 'glim-tile-house' }}
           titleInLogo
-          hint="What it is for"
-          sub="One line"
           onClose={() => {}}
         />
       </I18nProvider>,
@@ -122,6 +120,4 @@ it('leaves the name to the logo where the logo spells it out', async () => {
   const named = document.getElementById(dialog.getAttribute('aria-labelledby')!)!;
   expect(named.textContent).toBe('Beta');
   expect(named.closest('h2')!.className).toContain('kl-window-head--in-logo');
-  expect(document.querySelector('.kl-window-sub')!.textContent).toContain('One line');
-  expect(document.querySelector('.kl-window-sub .kl-window-sub-hint')).not.toBeNull();
 });

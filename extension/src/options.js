@@ -1979,8 +1979,6 @@ const coffeeCloseEl = document.getElementById('coffeeClose');
 
 function openCoffee() {
   document.getElementById('coffeeTitle').textContent = t('options.aboutCoffeeButton');
-  glimSetInfo('coffeeHeading', t('options.coffeeIntro'));
-  document.getElementById('coffeeAppeal').textContent = t('options.donateAppeal');
   coffeeCloseEl.replaceChildren(glimGlyph('IconClose', 14), document.createTextNode(t('common.close')));
   const frame = document.createElement('iframe');
   frame.src = COFFEE_WIDGET_URL;

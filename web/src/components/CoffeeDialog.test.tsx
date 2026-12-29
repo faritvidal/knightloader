@@ -48,9 +48,6 @@ describe('CoffeeDialog', () => {
       'https://buymeacoffee.com/widget/page/junkerderprovinz?description=&color=%23FFDD00',
     );
     expect(frame.getAttribute('allow')).toBe('payment');
-    expect(document.querySelector('[role="dialog"]')!.innerHTML).toContain(
-      'The payment runs through Buy Me a Coffee. You do not need an account.',
-    );
   });
 
   it("leads with Buy Me a Coffee's own lettering instead of a heading", async () => {

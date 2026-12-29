@@ -25,8 +25,6 @@ export function CoffeeDialog({ onClose }: { onClose: () => void }) {
       }}
       title="Buy Me a Coffee"
       titleInLogo
-      hint={t('settings.about.coffeeIntro')}
-      sub={t('settings.about.donateAppeal')}
       height="screen"
       onClose={onClose}
       footer={

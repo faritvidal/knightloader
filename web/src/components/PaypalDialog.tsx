@@ -1,13 +1,13 @@
 import { useState } from 'react';
+import { FREE_AMOUNT, watchFreeAmount } from '@glimstone/core';
 
-import { Button, Modal, TextInput } from './ui';
+import { Button, Modal } from './ui';
 import { PayPalLogo } from './donateMarks';
 import { Tabs } from './Tabs';
 import { IconClose } from '../lib/icons';
 import { PAYPAL, PAYPAL_AMOUNTS } from '../lib/donate';
 import { parseAmount, type GiveFrequency } from '../lib/paypal';
 import { usePaypalButtons } from '../lib/usePaypalButtons';
-import { useShake } from '../lib/useShake';
 import { useT } from '../lib/i18n';
 import { SettingRow } from '../pages/settings/controls';
 
@@ -24,48 +24,23 @@ const DEFAULT_AMOUNT = '25';
 export function PaypalDialog({ onClose }: { onClose: () => void }) {
   const { t } = useT();
   const [frequency, setFrequency] = useState<GiveFrequency>('once');
+  // Null while the free amount is picked.
   const [preset, setPreset] = useState<string | null>(DEFAULT_AMOUNT);
   const [typed, setTyped] = useState('');
   const [status, setStatus] = useState<'idle' | 'done' | 'failed'>('idle');
-  const [refused, setRefused] = useState(0);
-  const field = useShake<HTMLDivElement>(refused);
-  const typedAmount = parseAmount(typed);
 
   const buttons = usePaypalButtons({
     config: PAYPAL,
     frequency,
-    // Half typed, the buttons refuse rather than charge a preset the donor
-    // is typing over.
-    amount: typed === '' ? preset : typedAmount,
+    amount: preset ?? parseAmount(typed),
     description: 'KnightLoader',
     onDone: () => setStatus('done'),
     onError: () => setStatus('failed'),
   });
 
-  // A valid typed amount takes the selection from the presets, so the window
-  // never shows two amounts at once; clearing the field gives it back.
-  function type(text: string) {
-    setTyped(text);
-    if (parseAmount(text)) setPreset(null);
-    else if (text === '') setPreset((p) => p ?? DEFAULT_AMOUNT);
-  }
-
-  // Leaving the field shows the amount as it will be charged, hands a preset's
-  // amount back to its preset, and shakes text that is no amount.
-  function leave() {
-    if (typed === '') return;
-    if (!typedAmount) {
-      setRefused((n) => n + 1);
-      return;
-    }
-    if (PAYPAL_AMOUNTS.includes(typedAmount)) {
-      setPreset(typedAmount);
-      setTyped('');
-    } else setTyped(typedAmount);
-  }
-
   const frequencyLabel = t('settings.about.paypalFrequency');
   const amountLabel = t('settings.about.paypalAmount');
+  const otherLabel = t('settings.about.paypalOtherAmount');
   return (
     <Modal
       logo={{
@@ -77,8 +52,6 @@ export function PaypalDialog({ onClose }: { onClose: () => void }) {
       }}
       title="PayPal"
       titleInLogo
-      hint={t('settings.about.paypalIntro')}
-      sub={t('settings.about.donateAppeal')}
       height="capped"
       closeOnBackdrop={false}
       onClose={onClose}
@@ -110,35 +83,37 @@ export function PaypalDialog({ onClose }: { onClose: () => void }) {
         />
       </SettingRow>
 
-      <div className="flex flex-col gap-2">
-        <SettingRow label={amountLabel}>
+      <SettingRow label={amountLabel}>
+        <div className="glim-give-amounts min-w-0">
           <Tabs
             variant="well"
             size="sm"
             label={amountLabel}
-            active={preset}
-            onSelect={(id) => {
-              setPreset(id);
-              setTyped('');
-            }}
-            items={PAYPAL_AMOUNTS.map((a) => ({ id: a, label: `${a} €` }))}
+            active={preset ?? FREE_AMOUNT}
+            onSelect={(id) => setPreset(id === FREE_AMOUNT ? null : id)}
+            items={[
+              ...PAYPAL_AMOUNTS.map((a) => ({ id: a, label: `${a} €` })),
+              { id: FREE_AMOUNT, label: otherLabel },
+            ]}
           />
-        </SettingRow>
-        <div ref={field} className="w-36 self-end">
-          <TextInput
-            inputMode="decimal"
-            value={typed}
-            placeholder={t('settings.about.paypalOtherAmount')}
-            aria-label={t('settings.about.paypalOtherAmount')}
-            aria-invalid={typed !== '' && !typedAmount}
-            onChange={(e) => type(e.target.value)}
-            onBlur={leave}
-            // The height pinned, or the border would add to a field that
-            // otherwise measures --btn-h like every other.
-            className={`h-[var(--btn-h)] border ${typedAmount ? 'border-accent' : 'border-transparent'}`}
-          />
+          {preset === null && (
+            <label ref={watchFreeAmount} className="glim-give-free">
+              <span className="glim-give-free-value" data-typed={typed || '0'}>
+                <input
+                  type="text"
+                  inputMode="decimal"
+                  value={typed}
+                  placeholder="0"
+                  aria-label={otherLabel}
+                  aria-invalid={typed !== '' && !parseAmount(typed)}
+                  onChange={(e) => setTyped(e.target.value)}
+                />
+              </span>
+              <span aria-hidden>€</span>
+            </label>
+          )}
         </div>
-      </div>
+      </SettingRow>
 
       {/* PayPal's frames are drawn light, and inside a dark color-scheme the
           browser paints them an opaque white strip, so their box declares the
