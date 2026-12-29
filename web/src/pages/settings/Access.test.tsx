@@ -241,7 +241,7 @@ describe('Access', () => {
     });
 
     it('makes no codes once the question was closed', async () => {
-      await act(async () => question()!.querySelector<HTMLElement>(`[aria-label="${en['common.close']}"]`)!.click());
+      await press(en['common.cancel']);
       expect(question()).toBeNull();
       expect(sentForCodes()).toEqual([]);
       expect(document.body.textContent).not.toContain('two-code');

@@ -43,8 +43,9 @@ async function codesFor(password: string): Promise<SignInResult<string[]>> {
   try {
     return { ok: true, value: await newRecoveryCodes(password) };
   } catch (e) {
-    const code = e instanceof ApiError ? e.code : undefined;
-    return { ok: false, error: code === 'wrongPassword' || code === 'throttled' ? code : 'offline' };
+    const refused = e instanceof ApiError ? e : undefined;
+    const code = refused?.code;
+    return { ok: false, status: refused?.status ?? 0, error: code === 'wrongPassword' || code === 'throttled' ? code : 'offline' };
   }
 }
 
