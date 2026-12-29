@@ -292,6 +292,11 @@ func main() {
 		popup.offer(o)
 	})
 	clipCtx, stopClip := context.WithCancel(context.Background())
+	popup.add = func(target string, links []string) {
+		if !lock.Locked() {
+			clip.send(clipCtx, target, links, true)
+		}
+	}
 	wails.Event.OnApplicationEvent(events.Common.ApplicationStarted, func(*application.ApplicationEvent) {
 		go clip.run(clipCtx)
 	})
