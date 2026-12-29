@@ -507,6 +507,9 @@ func TestAMemberPicksOnlyAmongTheDownloadFolders(t *testing.T) {
 	if status, body := member(http.MethodPost, "/api/links", strings.TrimSuffix(links(elsewhere), "}")+`,"dir":null}`); !refusedForGroup(status, body) {
 		t.Errorf("a member naming the folder twice, the second time as null = %d (%s), want ownLoginNeeded", status, body)
 	}
+	if status, body := member(http.MethodPost, "/api/links", strings.TrimSuffix(links(elsewhere), "}")+`,"extractDir":5}`); !refusedForGroup(status, body) {
+		t.Errorf("a member naming the folder beside a number for the unpack folder = %d (%s), want ownLoginNeeded", status, body)
+	}
 	if status, body := owner(http.MethodPost, "/api/links", links(elsewhere)); status != http.StatusOK {
 		t.Fatalf("the owner adding links into %s = %d (%s), want 200", elsewhere, status, body)
 	}

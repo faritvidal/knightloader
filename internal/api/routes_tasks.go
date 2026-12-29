@@ -11,7 +11,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/junkerderprovinz/knightloader/internal/apitoken"
 	"github.com/junkerderprovinz/knightloader/internal/app"
 	"github.com/junkerderprovinz/knightloader/internal/confirm"
 	"github.com/junkerderprovinz/knightloader/internal/core"
@@ -49,10 +48,6 @@ func registerTasks(reg *Registry, a *app.App) {
 				}
 			}
 			if body.Remember {
-				if narrowToken(r) {
-					refuseScope(w, apitoken.ScopeAdmin)
-					return
-				}
 				patch, err := rememberedAnswers(answer)
 				if err != nil {
 					http.Error(w, err.Error(), http.StatusBadRequest)

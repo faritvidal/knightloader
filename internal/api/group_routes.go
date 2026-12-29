@@ -2,7 +2,6 @@ package api
 
 import (
 	"bytes"
-	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
@@ -222,8 +221,7 @@ var groupLimits = map[string]func(a *app.App, r *http.Request, body []byte) bool
 	// the owner approved may do it, and asks first.
 	"POST /api/tasks/delete": func(_ *app.App, r *http.Request, body []byte) bool {
 		var b eraseChoice
-		_ = json.NewDecoder(bytes.NewReader(body)).Decode(&b)
-		return b.erase() == app.EraseNothing || fromPhone(r)
+		return peek(body, &b) && b.erase() == app.EraseNothing || fromPhone(r)
 	},
 	"DELETE /api/tasks/{id}": func(_ *app.App, r *http.Request, _ []byte) bool {
 		return r.URL.Query().Get("files") != "1" || fromPhone(r)
@@ -234,7 +232,9 @@ var groupLimits = map[string]func(a *app.App, r *http.Request, body []byte) bool
 		var b struct {
 			IDs []string `json:"ids"`
 		}
-		_ = json.NewDecoder(bytes.NewReader(body)).Decode(&b)
+		if !peek(body, &b) {
+			return false
+		}
 		named := map[string]bool{}
 		for _, id := range b.IDs {
 			named[id] = true
@@ -256,16 +256,10 @@ func fromPhone(r *http.Request) bool {
 }
 
 // insideDownloadFolders reports whether the folders a body names, if any, lie
-// in folders downloads already go to. It decodes the way picksFolder does.
+// in folders downloads already go to.
 func insideDownloadFolders(a *app.App, _ *http.Request, body []byte) bool {
-	var b struct {
-		Dir        string `json:"dir"`
-		ExtractDir string `json:"extractDir"`
-	}
-	if err := json.NewDecoder(bytes.NewReader(body)).Decode(&b); err != nil {
-		return true
-	}
-	return a.InsideDownloadFolders(b.Dir) && a.InsideDownloadFolders(b.ExtractDir)
+	var b folderChoice
+	return peek(body, &b) && a.InsideDownloadFolders(b.Dir) && a.InsideDownloadFolders(b.ExtractDir)
 }
 
 // admitGroup decides a call from a member of the group before anything else
