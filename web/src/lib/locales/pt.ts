@@ -1554,7 +1554,7 @@ export const pt: Dict = {
   'linkPopup.open': 'Um clique abre o coletor de links',
   'intake.heldTitleOne': 'Adicionar este link copiado?',
   'intake.heldTitle': 'Adicionar estes links copiados?',
-  'intake.heldHint': 'Um site pode pôr um link na tua área de transferência sem que dês por isso, por isso o KnightLoader pergunta antes de adicionar links magnet e links que levam à tua rede doméstica.',
+  'intake.heldHint': 'Um site pode pôr um link na tua área de transferência sem que dês por isso, por isso o KnightLoader pergunta antes de adicionar links magnet e links que levam à tua rede doméstica ou aos teus próprios servidores.',
   'intake.heldAdd': 'Adicionar',
   'intake.clipboardPopup': 'Avisar quando chegam links',
   'intake.clipboardPopupHint': 'Uma pequena nota aparece no ecrã e diz quantos links a vigilância da área de transferência apanhou. Um clique nela abre o coletor de links.',

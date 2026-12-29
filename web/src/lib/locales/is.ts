@@ -1562,7 +1562,7 @@ export const is: Dict = {
   'linkPopup.open': 'Smellur opnar tenglasafnarann',
   'intake.heldTitleOne': 'Bæta þessum afritaða tengli við?',
   'intake.heldTitle': 'Bæta þessum afrituðu tenglum við?',
-  'intake.heldHint': 'Vefsíða getur sett tengil á klippiborðið þitt án þess að þú takir eftir því, svo KnightLoader spyr áður en það bætir við magnet-tenglum og tenglum sem vísa inn á heimanetið þitt.',
+  'intake.heldHint': 'Vefsíða getur sett tengil á klippiborðið þitt án þess að þú takir eftir því, svo KnightLoader spyr áður en það bætir við magnet-tenglum og tenglum sem vísa inn á heimanetið þitt eða á þína eigin þjóna.',
   'intake.heldAdd': 'Bæta við',
   'intake.clipboardPopup': 'Láta vita þegar tenglar berast',
   'intake.clipboardPopupHint': 'Lítil tilkynning birtist á skjánum og segir hve marga tengla vöktun klippiborðsins greip. Smellur á hana opnar tenglasafnarann.',

@@ -1562,7 +1562,7 @@ export const et: Dict = {
   'linkPopup.open': 'Klõps avab linkide koguja',
   'intake.heldTitleOne': 'Kas lisada see kopeeritud link?',
   'intake.heldTitle': 'Kas lisada need kopeeritud lingid?',
-  'intake.heldHint': 'Veebisait võib panna su lõikelauale lingi nii, et sa seda ei märka, seepärast küsib KnightLoader enne magnetlinkide ja koduvõrku viivate linkide lisamist.',
+  'intake.heldHint': 'Veebisait võib panna su lõikelauale lingi nii, et sa seda ei märka, seepärast küsib KnightLoader enne magnetlinkide ja koduvõrku või su oma serveritesse viivate linkide lisamist.',
   'intake.heldAdd': 'Lisa',
   'intake.clipboardPopup': 'Teata, kui lingid saabuvad',
   'intake.clipboardPopupHint': 'Ekraanile ilmub väike teade, mis ütleb, mitu linki lõikelaua jälgimine püüdis. Klõps sellel avab linkide koguja.',

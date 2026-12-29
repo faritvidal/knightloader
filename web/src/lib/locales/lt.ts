@@ -1563,7 +1563,7 @@ export const lt: Dict = {
   'linkPopup.open': 'Spustelėjus atsiveria nuorodų rinkiklis',
   'intake.heldTitleOne': 'Pridėti šią nukopijuotą nuorodą?',
   'intake.heldTitle': 'Pridėti šias nukopijuotas nuorodas?',
-  'intake.heldHint': 'Svetainė gali nepastebimai įdėti nuorodą į tavo iškarpinę, todėl KnightLoader paklausia prieš pridėdamas magnet nuorodas ir nuorodas, kurios veda į tavo namų tinklą.',
+  'intake.heldHint': 'Svetainė gali nepastebimai įdėti nuorodą į tavo iškarpinę, todėl KnightLoader paklausia prieš pridėdamas magnet nuorodas ir nuorodas, kurios veda į tavo namų tinklą arba į tavo serverius.',
   'intake.heldAdd': 'Pridėti',
   'intake.clipboardPopup': 'Pranešti, kai ateina nuorodos',
   'intake.clipboardPopupHint': 'Ekrane pasirodo nedidelis pranešimas ir pasako, kiek nuorodų pagavo iškarpinės stebėjimas. Spustelėjus jį atsiveria nuorodų rinkiklis.',

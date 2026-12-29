@@ -1562,7 +1562,7 @@ export const ms: Dict = {
   'linkPopup.open': 'Klik untuk membuka pengumpul pautan',
   'intake.heldTitleOne': 'Tambah pautan yang disalin ini?',
   'intake.heldTitle': 'Tambah pautan-pautan yang disalin ini?',
-  'intake.heldHint': 'Laman web boleh meletakkan pautan pada papan keratan tanpa disedari, jadi KnightLoader bertanya sebelum menambah pautan magnet dan pautan yang menuju ke rangkaian rumah.',
+  'intake.heldHint': 'Laman web boleh meletakkan pautan pada papan keratan tanpa disedari, jadi KnightLoader bertanya sebelum menambah pautan magnet dan pautan yang menuju ke rangkaian rumah atau ke pelayan sendiri.',
   'intake.heldAdd': 'Tambah',
   'intake.clipboardPopup': 'Beritahu apabila pautan masuk',
   'intake.clipboardPopupHint': 'Nota kecil muncul pada skrin dan memberitahu berapa pautan yang ditangkap oleh pemantauan papan keratan. Klik pada nota membuka pengumpul pautan.',

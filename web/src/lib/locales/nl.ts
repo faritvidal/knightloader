@@ -1554,7 +1554,7 @@ export const nl: Dict = {
   'linkPopup.open': 'Een klik opent de linkverzamelaar',
   'intake.heldTitleOne': 'Deze gekopieerde link toevoegen?',
   'intake.heldTitle': 'Deze gekopieerde links toevoegen?',
-  'intake.heldHint': 'Een website kan ongemerkt een link op je klembord zetten, daarom vraagt KnightLoader het eerst voordat het magnet-links en links die naar je thuisnetwerk leiden toevoegt.',
+  'intake.heldHint': 'Een website kan ongemerkt een link op je klembord zetten, daarom vraagt KnightLoader het eerst voordat het magnet-links en links die naar je thuisnetwerk of je eigen servers leiden toevoegt.',
   'intake.heldAdd': 'Toevoegen',
   'intake.clipboardPopup': 'Melding als er links binnenkomen',
   'intake.clipboardPopupHint': 'Een klein briefje verschijnt op het scherm en zegt hoeveel links de klembordbewaking heeft gevangen. Een klik erop opent de linkverzamelaar.',

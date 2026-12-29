@@ -1563,7 +1563,7 @@ export const eu: Dict = {
   'linkPopup.open': 'Klik eginez esteka biltzailea irekitzen da',
   'intake.heldTitleOne': 'Kopiatutako esteka hau gehitu?',
   'intake.heldTitle': 'Kopiatutako esteka hauek gehitu?',
-  'intake.heldHint': 'Webgune batek esteka bat jar dezake arbelean konturatu gabe, eta horregatik KnightLoaderrek galdetu egiten du magnet estekak eta etxeko sarera doazen estekak gehitu aurretik.',
+  'intake.heldHint': 'Webgune batek esteka bat jar dezake arbelean konturatu gabe, eta horregatik KnightLoaderrek galdetu egiten du magnet estekak eta etxeko sarera edo zure zerbitzarietara doazen estekak gehitu aurretik.',
   'intake.heldAdd': 'Gehitu',
   'intake.clipboardPopup': 'Abisatu estekak iristen direnean',
   'intake.clipboardPopupHint': 'Ohar txiki bat agertzen da pantailan, eta arbelaren zaintzak zenbat esteka harrapatu dituen esaten du. Klik eginez esteka biltzailea irekitzen da.',

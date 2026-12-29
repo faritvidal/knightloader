@@ -1562,7 +1562,7 @@ export const zh: Dict = {
   'linkPopup.open': '点击打开链接收集器',
   'intake.heldTitleOne': '添加这个复制的链接？',
   'intake.heldTitle': '添加这些复制的链接？',
-  'intake.heldHint': '网站可能会在你不知情时把链接放进剪贴板，所以 KnightLoader 在添加磁力链接和指向家庭网络的链接之前会先询问。',
+  'intake.heldHint': '网站可能会在你不知情时把链接放进剪贴板，所以 KnightLoader 在添加磁力链接和指向家庭网络或你自己的服务器的链接之前会先询问。',
   'intake.heldAdd': '添加',
   'intake.clipboardPopup': '有链接进来时提示',
   'intake.clipboardPopupHint': '屏幕上会弹出一个小提示，告诉你剪贴板监视抓到了多少个链接。点击即可打开链接收集器。',

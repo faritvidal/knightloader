@@ -1563,7 +1563,7 @@ export const hu: Dict = {
   'linkPopup.open': 'Egy kattintás megnyitja a linkgyűjtőt',
   'intake.heldTitleOne': 'Hozzáadod ezt a kimásolt linket?',
   'intake.heldTitle': 'Hozzáadod ezeket a kimásolt linkeket?',
-  'intake.heldHint': 'Egy webhely észrevétlenül linket tehet a vágólapodra, ezért a KnightLoader rákérdez, mielőtt magnet linkeket vagy az otthoni hálózatodba mutató linkeket ad hozzá.',
+  'intake.heldHint': 'Egy webhely észrevétlenül linket tehet a vágólapodra, ezért a KnightLoader rákérdez, mielőtt magnet linkeket vagy az otthoni hálózatodba vagy a saját szervereidre mutató linkeket ad hozzá.',
   'intake.heldAdd': 'Hozzáadás',
   'intake.clipboardPopup': 'Jelezzen, ha linkek érkeznek',
   'intake.clipboardPopupHint': 'Egy kis jegyzet jelenik meg a képernyőn, és megmondja, hány linket kapott el a vágólap figyelése. Egy kattintás rá megnyitja a linkgyűjtőt.',

@@ -1562,7 +1562,7 @@ export const hr: Dict = {
   'linkPopup.open': 'Klik otvara sakupljač poveznica',
   'intake.heldTitleOne': 'Dodati ovu kopiranu poveznicu?',
   'intake.heldTitle': 'Dodati ove kopirane poveznice?',
-  'intake.heldHint': 'Web-stranica ti može neprimjetno staviti poveznicu u međuspremnik, zato KnightLoader pita prije nego što doda magnet poveznice i poveznice koje vode u tvoju kućnu mrežu.',
+  'intake.heldHint': 'Web-stranica ti može neprimjetno staviti poveznicu u međuspremnik, zato KnightLoader pita prije nego što doda magnet poveznice i poveznice koje vode u tvoju kućnu mrežu ili na tvoje poslužitelje.',
   'intake.heldAdd': 'Dodaj',
   'intake.clipboardPopup': 'Obavijest kad stignu poveznice',
   'intake.clipboardPopupHint': 'Na zaslonu se pojavi mala obavijest i kaže koliko je poveznica uhvatilo praćenje međuspremnika. Klik na nju otvara sakupljač poveznica.',

@@ -1562,7 +1562,7 @@ export const cs: Dict = {
   'linkPopup.open': 'Kliknutí otevře sběrač odkazů',
   'intake.heldTitleOne': 'Přidat tento zkopírovaný odkaz?',
   'intake.heldTitle': 'Přidat tyto zkopírované odkazy?',
-  'intake.heldHint': 'Web ti může nepozorovaně vložit odkaz do schránky, proto se KnightLoader zeptá, než přidá magnet odkazy a odkazy, které vedou do tvé domácí sítě.',
+  'intake.heldHint': 'Web ti může nepozorovaně vložit odkaz do schránky, proto se KnightLoader zeptá, než přidá magnet odkazy a odkazy, které vedou do tvé domácí sítě nebo na tvé servery.',
   'intake.heldAdd': 'Přidat',
   'intake.clipboardPopup': 'Upozornit, když přijdou odkazy',
   'intake.clipboardPopupHint': 'Na obrazovce se objeví malé okénko a řekne, kolik odkazů sledování schránky chytilo. Kliknutí na něj otevře sběrač odkazů.',

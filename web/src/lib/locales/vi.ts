@@ -1562,7 +1562,7 @@ export const vi: Dict = {
   'linkPopup.open': 'Nhấp để mở bộ thu liên kết',
   'intake.heldTitleOne': 'Thêm liên kết đã sao chép này?',
   'intake.heldTitle': 'Thêm các liên kết đã sao chép này?',
-  'intake.heldHint': 'Một trang web có thể đặt liên kết vào bảng nhớ tạm mà bạn không nhận ra, nên KnightLoader hỏi trước khi thêm liên kết magnet và liên kết dẫn vào mạng gia đình của bạn.',
+  'intake.heldHint': 'Một trang web có thể đặt liên kết vào bảng nhớ tạm mà bạn không nhận ra, nên KnightLoader hỏi trước khi thêm liên kết magnet và liên kết dẫn vào mạng gia đình của bạn hoặc tới máy chủ của bạn.',
   'intake.heldAdd': 'Thêm',
   'intake.clipboardPopup': 'Báo khi có liên kết mới',
   'intake.clipboardPopupHint': 'Một ô nhỏ hiện trên màn hình và cho biết tính năng theo dõi bảng nhớ tạm đã bắt được bao nhiêu liên kết. Nhấp vào ô sẽ mở bộ thu liên kết.',

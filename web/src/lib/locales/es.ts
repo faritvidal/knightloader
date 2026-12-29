@@ -1557,7 +1557,7 @@ export const es: Dict = {
   'linkPopup.open': 'Un clic abre el colector de enlaces',
   'intake.heldTitleOne': '¿Añadir este enlace copiado?',
   'intake.heldTitle': '¿Añadir estos enlaces copiados?',
-  'intake.heldHint': 'Un sitio web puede poner un enlace en tu portapapeles sin que te des cuenta, por eso KnightLoader pregunta antes de añadir enlaces magnet y enlaces que llevan a tu red doméstica.',
+  'intake.heldHint': 'Un sitio web puede poner un enlace en tu portapapeles sin que te des cuenta, por eso KnightLoader pregunta antes de añadir enlaces magnet y enlaces que llevan a tu red doméstica o a tus propios servidores.',
   'intake.heldAdd': 'Añadir',
   'intake.clipboardPopup': 'Avisar cuando lleguen enlaces',
   'intake.clipboardPopupHint': 'Una notita aparece en la pantalla y dice cuántos enlaces atrapó la vigilancia del portapapeles. Un clic en ella abre el colector de enlaces.',

@@ -1562,7 +1562,7 @@ export const sl: Dict = {
   'linkPopup.open': 'Klik odpre zbiralnik povezav',
   'intake.heldTitleOne': 'Dodam to kopirano povezavo?',
   'intake.heldTitle': 'Dodam te kopirane povezave?',
-  'intake.heldHint': 'Spletno mesto ti lahko neopazno odloži povezavo na odložišče, zato KnightLoader vpraša, preden doda magnetne povezave in povezave, ki vodijo v tvoje domače omrežje.',
+  'intake.heldHint': 'Spletno mesto ti lahko neopazno odloži povezavo na odložišče, zato KnightLoader vpraša, preden doda magnetne povezave in povezave, ki vodijo v tvoje domače omrežje ali na tvoje strežnike.',
   'intake.heldAdd': 'Dodaj',
   'intake.clipboardPopup': 'Obvesti, ko pridejo povezave',
   'intake.clipboardPopupHint': 'Na zaslonu se prikaže majhno obvestilo in pove, koliko povezav je ujelo spremljanje odložišča. Klik nanj odpre zbiralnik povezav.',

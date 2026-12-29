@@ -1563,7 +1563,7 @@ export const lv: Dict = {
   'linkPopup.open': 'Klikšķis atver saišu savācēju',
   'intake.heldTitleOne': 'Vai pievienot šo nokopēto saiti?',
   'intake.heldTitle': 'Vai pievienot šīs nokopētās saites?',
-  'intake.heldHint': 'Vietne var nemanot ielikt saiti tavā starpliktuvē, tāpēc KnightLoader pajautā, pirms pievieno magnet saites un saites, kas ved uz tavu mājas tīklu.',
+  'intake.heldHint': 'Vietne var nemanot ielikt saiti tavā starpliktuvē, tāpēc KnightLoader pajautā, pirms pievieno magnet saites un saites, kas ved uz tavu mājas tīklu vai taviem serveriem.',
   'intake.heldAdd': 'Pievienot',
   'intake.clipboardPopup': 'Paziņot, kad pienāk saites',
   'intake.clipboardPopupHint': 'Ekrānā parādās neliels paziņojums un pasaka, cik saišu noķēra starpliktuves uzraudzība. Klikšķis uz tā atver saišu savācēju.',

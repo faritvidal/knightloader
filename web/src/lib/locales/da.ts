@@ -1562,7 +1562,7 @@ export const da: Dict = {
   'linkPopup.open': 'Et klik åbner linksamleren',
   'intake.heldTitleOne': 'Vil du tilføje det kopierede link?',
   'intake.heldTitle': 'Vil du tilføje de kopierede links?',
-  'intake.heldHint': 'Et websted kan lægge et link i din udklipsholder, uden at du opdager det, så KnightLoader spørger, før det tilføjer magnetlinks og links, der fører ind i dit hjemmenetværk.',
+  'intake.heldHint': 'Et websted kan lægge et link i din udklipsholder, uden at du opdager det, så KnightLoader spørger, før det tilføjer magnetlinks og links, der fører ind i dit hjemmenetværk eller til dine egne servere.',
   'intake.heldAdd': 'Tilføj',
   'intake.clipboardPopup': 'Vis en boks, når der kommer links',
   'intake.clipboardPopupHint': 'En lille boks dukker op på skærmen og siger, hvor mange links overvågningen af udklipsholderen fangede. Et klik på den åbner linksamleren.',

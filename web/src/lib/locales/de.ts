@@ -1763,7 +1763,7 @@ export const de: Dict = {
   'linkPopup.open': 'Ein Klick öffnet den Linksammler',
   'intake.heldTitleOne': 'Diesen kopierten Link hinzufügen?',
   'intake.heldTitle': 'Diese kopierten Links hinzufügen?',
-  'intake.heldHint': 'Weil eine Website dir unbemerkt einen Link in die Zwischenablage legen kann, fragt KnightLoader bei Magnet-Links und Links, die in dein Heimnetz führen, erst nach.',
+  'intake.heldHint': 'Weil eine Website dir unbemerkt einen Link in die Zwischenablage legen kann, fragt KnightLoader bei Magnet-Links und Links, die in dein Heimnetz oder zu deinen eigenen Servern führen, erst nach.',
   'intake.heldAdd': 'Hinzufügen',
   'intake.clipboardPopup': 'Hinweis, wenn Links ankommen',
   'intake.clipboardPopupHint': 'Ein kleines Fenster zeigt sich auf dem Bildschirm und sagt, wie viele Links die Überwachung der Zwischenablage geschnappt hat. Ein Klick darauf öffnet den Linksammler.',

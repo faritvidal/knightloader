@@ -1564,7 +1564,7 @@ export const ro: Dict = {
   'linkPopup.open': 'Un clic deschide colectorul de linkuri',
   'intake.heldTitleOne': 'Adaugi acest link copiat?',
   'intake.heldTitle': 'Adaugi aceste linkuri copiate?',
-  'intake.heldHint': 'Un site poate pune un link în clipboardul tău fără să observi, de aceea KnightLoader întreabă înainte să adauge linkuri magnet și linkuri care duc în rețeaua ta de acasă.',
+  'intake.heldHint': 'Un site poate pune un link în clipboardul tău fără să observi, de aceea KnightLoader întreabă înainte să adauge linkuri magnet și linkuri care duc în rețeaua ta de acasă sau la serverele tale.',
   'intake.heldAdd': 'Adaugă',
   'intake.clipboardPopup': 'Anunță când sosesc linkuri',
   'intake.clipboardPopupHint': 'O notă mică apare pe ecran și spune câte linkuri a prins monitorizarea clipboardului. Un clic pe ea deschide colectorul de linkuri.',

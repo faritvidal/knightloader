@@ -1562,7 +1562,7 @@ export const ja: Dict = {
   'linkPopup.open': 'クリックするとリンクコレクターが開きます',
   'intake.heldTitleOne': 'コピーしたこのリンクを追加しますか？',
   'intake.heldTitle': 'コピーしたこれらのリンクを追加しますか？',
-  'intake.heldHint': 'ウェブサイトは気づかれずにクリップボードへリンクを入れられるため、KnightLoader はマグネットリンクとホームネットワーク内へのリンクを追加する前に確認します。',
+  'intake.heldHint': 'ウェブサイトは気づかれずにクリップボードへリンクを入れられるため、KnightLoader はマグネットリンクとホームネットワーク内や自分のサーバーへのリンクを追加する前に確認します。',
   'intake.heldAdd': '追加',
   'intake.clipboardPopup': 'リンクが届いたら知らせる',
   'intake.clipboardPopupHint': '画面に小さな通知が出て、クリップボードの監視がキャッチしたリンクの数を伝えます。クリックするとリンクコレクターが開きます。',

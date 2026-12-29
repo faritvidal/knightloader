@@ -1554,7 +1554,7 @@ export const fr: Dict = {
   'linkPopup.open': 'Un clic ouvre le collecteur de liens',
   'intake.heldTitleOne': 'Ajouter ce lien copié ?',
   'intake.heldTitle': 'Ajouter ces liens copiés ?',
-  'intake.heldHint': 'Un site web peut placer un lien dans le presse-papiers sans que cela se voie, KnightLoader demande donc avant d\'ajouter des liens magnet et des liens qui mènent au réseau domestique.',
+  'intake.heldHint': 'Un site web peut placer un lien dans le presse-papiers sans que cela se voie, KnightLoader demande donc avant d\'ajouter des liens magnet et des liens qui mènent au réseau domestique ou à vos propres serveurs.',
   'intake.heldAdd': 'Ajouter',
   'intake.clipboardPopup': 'Prévenir quand des liens arrivent',
   'intake.clipboardPopupHint': 'Une petite note apparaît à l\'écran et dit combien de liens la surveillance du presse-papiers a attrapés. Un clic dessus ouvre le collecteur de liens.',

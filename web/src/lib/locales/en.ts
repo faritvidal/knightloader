@@ -910,7 +910,7 @@ export const en = {
   'linkPopup.open': 'Click to open the link collector',
   'intake.heldTitleOne': 'Add this copied link?',
   'intake.heldTitle': 'Add these copied links?',
-  'intake.heldHint': 'A website can put a link on your clipboard without you noticing, so KnightLoader asks before it adds magnet links and links that lead into your home network.',
+  'intake.heldHint': 'A website can put a link on your clipboard without you noticing, so KnightLoader asks before it adds magnet links and links that lead into your home network or to your own servers.',
   'intake.heldAdd': 'Add',
   'intake.clipboardPopup': 'Pop up when links come in',
   'intake.clipboardPopupHint': 'A small note pops up on the screen and says how many links the clipboard watch caught. A click on it opens the link collector.',

@@ -1565,7 +1565,7 @@ export const no: Dict = {
   'linkPopup.open': 'Et klikk åpner linksamleren',
   'intake.heldTitleOne': 'Legge til denne kopierte lenken?',
   'intake.heldTitle': 'Legge til disse kopierte lenkene?',
-  'intake.heldHint': 'Et nettsted kan legge en lenke på utklippstavlen din uten at du merker det, så KnightLoader spør før det legger til magnetlenker og lenker som fører inn i hjemmenettverket ditt.',
+  'intake.heldHint': 'Et nettsted kan legge en lenke på utklippstavlen din uten at du merker det, så KnightLoader spør før det legger til magnetlenker og lenker som fører inn i hjemmenettverket ditt eller til dine egne servere.',
   'intake.heldAdd': 'Legg til',
   'intake.clipboardPopup': 'Vis en boks når linker kommer inn',
   'intake.clipboardPopupHint': 'En liten boks dukker opp på skjermen og sier hvor mange linker overvåkingen av utklippstavlen fanget. Et klikk på den åpner linksamleren.',

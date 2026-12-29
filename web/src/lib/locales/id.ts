@@ -1562,7 +1562,7 @@ export const id: Dict = {
   'linkPopup.open': 'Klik untuk membuka pengumpul tautan',
   'intake.heldTitleOne': 'Tambahkan tautan yang disalin ini?',
   'intake.heldTitle': 'Tambahkan tautan-tautan yang disalin ini?',
-  'intake.heldHint': 'Situs web bisa menaruh tautan di papan klipmu tanpa kamu sadari, jadi KnightLoader bertanya dulu sebelum menambahkan tautan magnet dan tautan yang mengarah ke jaringan rumahmu.',
+  'intake.heldHint': 'Situs web bisa menaruh tautan di papan klipmu tanpa kamu sadari, jadi KnightLoader bertanya dulu sebelum menambahkan tautan magnet dan tautan yang mengarah ke jaringan rumahmu atau ke servermu sendiri.',
   'intake.heldAdd': 'Tambah',
   'intake.clipboardPopup': 'Beri tahu saat tautan masuk',
   'intake.clipboardPopupHint': 'Catatan kecil muncul di layar dan memberi tahu berapa tautan yang ditangkap pemantauan papan klip. Klik pada catatan membuka pengumpul tautan.',

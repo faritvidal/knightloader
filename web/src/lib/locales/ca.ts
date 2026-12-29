@@ -1562,7 +1562,7 @@ export const ca: Dict = {
   'linkPopup.open': 'Un clic obre el recol·lector d\'enllaços',
   'intake.heldTitleOne': 'Vols afegir aquest enllaç copiat?',
   'intake.heldTitle': 'Vols afegir aquests enllaços copiats?',
-  'intake.heldHint': 'Un lloc web pot posar un enllaç al porta-retalls sense que te n\'adonis, per això KnightLoader pregunta abans d\'afegir enllaços magnet i enllaços que porten a la teva xarxa domèstica.',
+  'intake.heldHint': 'Un lloc web pot posar un enllaç al porta-retalls sense que te n\'adonis, per això KnightLoader pregunta abans d\'afegir enllaços magnet i enllaços que porten a la teva xarxa domèstica o als teus servidors.',
   'intake.heldAdd': 'Afegeix',
   'intake.clipboardPopup': 'Avisa quan arribin enllaços',
   'intake.clipboardPopupHint': 'Una nota petita apareix a la pantalla i diu quants enllaços ha atrapat la vigilància del porta-retalls. Un clic a sobre obre el recol·lector d\'enllaços.',

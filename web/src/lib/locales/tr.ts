@@ -1562,7 +1562,7 @@ export const tr: Dict = {
   'linkPopup.open': 'Tıklayınca bağlantı toplayıcı açılır',
   'intake.heldTitleOne': 'Kopyalanan bu bağlantı eklensin mi?',
   'intake.heldTitle': 'Kopyalanan bu bağlantılar eklensin mi?',
-  'intake.heldHint': 'Bir web sitesi sen fark etmeden panona bağlantı koyabilir, bu yüzden KnightLoader magnet bağlantılarını ve ev ağına giden bağlantıları eklemeden önce sorar.',
+  'intake.heldHint': 'Bir web sitesi sen fark etmeden panona bağlantı koyabilir, bu yüzden KnightLoader magnet bağlantılarını ve ev ağına ya da kendi sunucularına giden bağlantıları eklemeden önce sorar.',
   'intake.heldAdd': 'Ekle',
   'intake.clipboardPopup': 'Bağlantı gelince haber ver',
   'intake.clipboardPopupHint': 'Ekranda küçük bir not belirir ve pano izlemenin kaç bağlantı yakaladığını söyler. Nota tıklayınca bağlantı toplayıcı açılır.',

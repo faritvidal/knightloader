@@ -1562,7 +1562,7 @@ export const ko: Dict = {
   'linkPopup.open': '클릭하면 링크 수집기가 열립니다',
   'intake.heldTitleOne': '복사한 이 링크를 추가할까요?',
   'intake.heldTitle': '복사한 이 링크들을 추가할까요?',
-  'intake.heldHint': '웹사이트가 모르는 사이에 클립보드에 링크를 넣을 수 있으므로 KnightLoader는 마그넷 링크와 홈 네트워크로 가는 링크를 추가하기 전에 확인합니다.',
+  'intake.heldHint': '웹사이트가 모르는 사이에 클립보드에 링크를 넣을 수 있으므로 KnightLoader는 마그넷 링크와 홈 네트워크나 내 서버로 가는 링크를 추가하기 전에 확인합니다.',
   'intake.heldAdd': '추가',
   'intake.clipboardPopup': '링크가 들어오면 알림',
   'intake.clipboardPopupHint': '화면에 작은 알림이 나타나 클립보드 감시가 잡은 링크 수를 알려 줍니다. 클릭하면 링크 수집기가 열립니다.',

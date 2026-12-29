@@ -1555,7 +1555,7 @@ export const pl: Dict = {
   'linkPopup.open': 'Kliknięcie otwiera kolektor linków',
   'intake.heldTitleOne': 'Dodać ten skopiowany link?',
   'intake.heldTitle': 'Dodać te skopiowane linki?',
-  'intake.heldHint': 'Strona internetowa może niepostrzeżenie umieścić link w twoim schowku, dlatego KnightLoader pyta, zanim doda linki magnet i linki, które prowadzą do twojej sieci domowej.',
+  'intake.heldHint': 'Strona internetowa może niepostrzeżenie umieścić link w twoim schowku, dlatego KnightLoader pyta, zanim doda linki magnet i linki, które prowadzą do twojej sieci domowej lub na twoje serwery.',
   'intake.heldAdd': 'Dodaj',
   'intake.clipboardPopup': 'Powiadom, gdy przyjdą linki',
   'intake.clipboardPopupHint': 'Mała notka pojawia się na ekranie i mówi, ile linków złapała obserwacja schowka. Kliknięcie w nią otwiera kolektor linków.',

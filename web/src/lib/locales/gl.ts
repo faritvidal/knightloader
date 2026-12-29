@@ -1562,7 +1562,7 @@ export const gl: Dict = {
   'linkPopup.open': 'Un clic abre o colector de ligazóns',
   'intake.heldTitleOne': 'Engadir esta ligazón copiada?',
   'intake.heldTitle': 'Engadir estas ligazóns copiadas?',
-  'intake.heldHint': 'Un sitio web pode poñer unha ligazón no teu portapapeis sen que te decates, por iso KnightLoader pregunta antes de engadir ligazóns magnet e ligazóns que levan á túa rede doméstica.',
+  'intake.heldHint': 'Un sitio web pode poñer unha ligazón no teu portapapeis sen que te decates, por iso KnightLoader pregunta antes de engadir ligazóns magnet e ligazóns que levan á túa rede doméstica ou aos teus propios servidores.',
   'intake.heldAdd': 'Engadir',
   'intake.clipboardPopup': 'Avisar cando cheguen ligazóns',
   'intake.clipboardPopupHint': 'Unha nota pequena aparece na pantalla e di cantas ligazóns atrapou a vixilancia do portapapeis. Un clic nela abre o colector de ligazóns.',

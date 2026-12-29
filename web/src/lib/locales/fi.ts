@@ -1562,7 +1562,7 @@ export const fi: Dict = {
   'linkPopup.open': 'Napsautus avaa linkkikerääjän',
   'intake.heldTitleOne': 'Lisätäänkö tämä kopioitu linkki?',
   'intake.heldTitle': 'Lisätäänkö nämä kopioidut linkit?',
-  'intake.heldHint': 'Verkkosivusto voi laittaa leikepöydällesi linkin huomaamattasi, joten KnightLoader kysyy ennen kuin se lisää magnet-linkkejä ja linkkejä, jotka johtavat kotiverkkoosi.',
+  'intake.heldHint': 'Verkkosivusto voi laittaa leikepöydällesi linkin huomaamattasi, joten KnightLoader kysyy ennen kuin se lisää magnet-linkkejä ja linkkejä, jotka johtavat kotiverkkoosi tai omille palvelimillesi.',
   'intake.heldAdd': 'Lisää',
   'intake.clipboardPopup': 'Ilmoita, kun linkkejä tulee',
   'intake.clipboardPopupHint': 'Näytölle tulee pieni ilmoitus, joka kertoo, montako linkkiä leikepöydän tarkkailu nappasi. Napsautus avaa linkkikerääjän.',

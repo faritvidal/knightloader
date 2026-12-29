@@ -1554,7 +1554,7 @@ export const it: Dict = {
   'linkPopup.open': 'Un clic apre il raccoglitore di link',
   'intake.heldTitleOne': 'Aggiungere questo link copiato?',
   'intake.heldTitle': 'Aggiungere questi link copiati?',
-  'intake.heldHint': 'Un sito può mettere un link nei tuoi appunti senza che tu te ne accorga, perciò KnightLoader chiede prima di aggiungere link magnet e link che portano nella tua rete domestica.',
+  'intake.heldHint': 'Un sito può mettere un link nei tuoi appunti senza che tu te ne accorga, perciò KnightLoader chiede prima di aggiungere link magnet e link che portano nella tua rete domestica o ai tuoi server.',
   'intake.heldAdd': 'Aggiungi',
   'intake.clipboardPopup': 'Avvisa quando arrivano link',
   'intake.clipboardPopupHint': 'Una piccola nota compare sullo schermo e dice quanti link ha acchiappato il controllo degli appunti. Un clic sopra apre il raccoglitore di link.',

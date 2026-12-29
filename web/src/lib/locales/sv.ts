@@ -1562,7 +1562,7 @@ export const sv: Dict = {
   'linkPopup.open': 'Ett klick öppnar länksamlaren',
   'intake.heldTitleOne': 'Lägga till den här kopierade länken?',
   'intake.heldTitle': 'Lägga till de här kopierade länkarna?',
-  'intake.heldHint': 'En webbplats kan lägga en länk i ditt urklipp utan att du märker det, så KnightLoader frågar innan det lägger till magnetlänkar och länkar som leder in i ditt hemnätverk.',
+  'intake.heldHint': 'En webbplats kan lägga en länk i ditt urklipp utan att du märker det, så KnightLoader frågar innan det lägger till magnetlänkar och länkar som leder in i ditt hemnätverk eller till dina egna servrar.',
   'intake.heldAdd': 'Lägg till',
   'intake.clipboardPopup': 'Visa en ruta när länkar kommer in',
   'intake.clipboardPopupHint': 'En liten ruta dyker upp på skärmen och säger hur många länkar urklippsbevakningen fångade. Ett klick på den öppnar länksamlaren.',
