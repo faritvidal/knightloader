@@ -831,6 +831,7 @@ export const da: Dict = {
   'subs.offerPick': 'Abonnér på {name}',
   'subs.notFound': 'Der er intet at abonnere på på denne adresse. Tjek den, eller indsæt adressen på et feed, en YouTube-kanal eller en søgning på MediathekViewWeb.',
   'subs.list': 'Dine abonnementer',
+  'subs.use': 'Brug dette abonnement',
   'subs.empty': 'Ingen abonnementer endnu.',
   'subs.emptyHint': 'Indsæt et link ovenfor for at tilføje dit første.',
   'subs.kind.rss': 'Feed',

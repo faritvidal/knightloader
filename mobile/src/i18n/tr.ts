@@ -830,6 +830,7 @@ export const tr: Dict = {
   'subs.offerPick': '{name} aboneliği',
   'subs.notFound': 'Bu adreste abone olunacak bir şey yok. Adresi kontrol et ya da bir feedin, bir YouTube kanalının veya bir MediathekViewWeb aramasının adresini yapıştır.',
   'subs.list': 'Aboneliklerin',
+  'subs.use': 'Bu aboneliği kullan',
   'subs.empty': 'Henüz abonelik yok.',
   'subs.emptyHint': 'İlk aboneliğini eklemek için yukarıya bir bağlantı yapıştır.',
   'subs.kind.rss': 'Feed',

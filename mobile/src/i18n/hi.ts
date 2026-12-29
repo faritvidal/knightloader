@@ -830,6 +830,7 @@ export const hi: Dict = {
   'subs.offerPick': '{name} की सदस्यता लें',
   'subs.notFound': 'इस पते पर सदस्यता लेने लायक कुछ नहीं मिला। पता जाँच लें, या किसी फ़ीड, YouTube चैनल या MediathekViewWeb खोज का पता चिपकाएँ।',
   'subs.list': 'आपकी सदस्यताएँ',
+  'subs.use': 'यह सदस्यता इस्तेमाल करें',
   'subs.empty': 'अभी कोई सदस्यता नहीं।',
   'subs.emptyHint': 'अपनी पहली सदस्यता जोड़ने के लिए ऊपर एक लिंक पेस्ट करें।',
   'subs.kind.rss': 'फ़ीड',

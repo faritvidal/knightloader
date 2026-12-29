@@ -820,6 +820,7 @@ export const ja: Dict = {
   'subs.offerPick': '{name} を購読',
   'subs.notFound': 'このアドレスには購読できるものがありません。アドレスを確認するか、フィード、YouTube チャンネル、MediathekViewWeb の検索のアドレスを貼り付けてください。',
   'subs.list': '購読一覧',
+  'subs.use': 'この購読を使う',
   'subs.empty': '購読はまだありません。',
   'subs.emptyHint': '上にリンクを貼り付けると、最初の購読を追加できます。',
   'subs.kind.rss': 'フィード',

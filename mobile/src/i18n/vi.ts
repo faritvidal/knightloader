@@ -830,6 +830,7 @@ export const vi: Dict = {
   'subs.offerPick': 'Đăng ký {name}',
   'subs.notFound': 'Ở địa chỉ này không có gì để đăng ký. Hãy kiểm tra lại, hoặc dán địa chỉ của một feed, một kênh YouTube hay một tìm kiếm trên MediathekViewWeb.',
   'subs.list': 'Đăng ký của bạn',
+  'subs.use': 'Dùng đăng ký này',
   'subs.empty': 'Chưa có đăng ký nào.',
   'subs.emptyHint': 'Dán một liên kết ở trên để thêm đăng ký đầu tiên.',
   'subs.kind.rss': 'Feed',

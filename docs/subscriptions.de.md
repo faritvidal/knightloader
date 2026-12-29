@@ -54,6 +54,8 @@ Die Folgennummer besteht aus Monat, Tag und einem Zähler für diesen Tag.
 
 Stell im Abo **Prüfen alle** ein, voreingestellt sind 15 Minuten. Auch beim Start von KnightLoader wird jedes Abo geprüft. Unter **Status** siehst du die letzte Prüfung und was dabei schiefging.
 
+Willst du ein Abo pausieren, ohne es zu löschen, schalte es in seiner Zeile aus. Schaltest du es wieder ein, holt KnightLoader auch nach, was in der Zwischenzeit erschienen ist, solange der Feed es noch aufführt.
+
 ## Feeds aus einer anderen App mitnehmen {#opml}
 
 Mit **Importieren** übernimmst du die Feeds aus der OPML-Datei eines Feedreaders oder einer Podcast-App. Was du schon abonniert hast, wird übersprungen. **Exportieren** speichert deine eigenen Feeds. Mediathek-Suchen und Kanäle außerhalb von YouTube haben keine Feed-Adresse und bleiben draußen. Die Handy-App lässt auch private Feeds weg, exportier die also über die Weboberfläche.

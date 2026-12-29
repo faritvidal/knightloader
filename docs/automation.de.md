@@ -18,7 +18,7 @@ KnightLoader kann nach der Uhr pausieren, langsamer laden, während du einen Fil
 | **Ruhemodus** | Es gelten die Limits aus dem [Ruhemodus](#quiet-mode). |
 | **Linksammler starten** | Zur Startzeit startet alles, was im Linksammler liegt. |
 
-Überschneiden sich zwei Zeitpläne, gewinnt der untere. Es zählt die Uhr des Rechners, auf dem KnightLoader läuft. Mit **Zeitpläne aussetzen** legst du alle eine Weile still, zum Beispiel für drei Stunden oder bis Mitternacht.
+Mit dem Schalter in der Zeile schaltest du einen Zeitplan aus, ohne ihn zu löschen. Überschneiden sich zwei Zeitpläne, gewinnt der untere. Es zählt die Uhr des Rechners, auf dem KnightLoader läuft. Mit **Zeitpläne aussetzen** legst du alle eine Weile still, zum Beispiel für drei Stunden oder bis Mitternacht.
 
 ## Langsamer laden, während du einen Film schaust {#quiet-mode}
 

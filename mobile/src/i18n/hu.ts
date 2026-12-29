@@ -830,6 +830,7 @@ export const hu: Dict = {
   'subs.offerPick': 'Feliratkozás: {name}',
   'subs.notFound': 'Ezen a címen nincs semmi, amire fel lehetne iratkozni. Ellenőrizd, vagy illeszd be egy feed, egy YouTube-csatorna vagy egy MediathekViewWeb-keresés címét.',
   'subs.list': 'Feliratkozásaid',
+  'subs.use': 'Ezen feliratkozás használata',
   'subs.empty': 'Még nincs feliratkozás.',
   'subs.emptyHint': 'Illessz be fent egy linket az első feliratkozásodhoz.',
   'subs.kind.rss': 'Feed',

@@ -830,6 +830,7 @@ export const et: Dict = {
   'subs.offerPick': 'Telli {name}',
   'subs.notFound': 'Sellel aadressil pole midagi, mida tellida. Kontrolli seda või kleebi voo, YouTube\'i kanali või MediathekViewWebi otsingu aadress.',
   'subs.list': 'Sinu tellimused',
+  'subs.use': 'Kasuta seda tellimust',
   'subs.empty': 'Tellimusi veel ei ole.',
   'subs.emptyHint': 'Kleebi ülal link, et lisada oma esimene tellimus.',
   'subs.kind.rss': 'Voog',

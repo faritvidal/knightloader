@@ -42,6 +42,9 @@ export interface MediathekQuery {
 export interface Subscription {
   url: string;
   kind?: '' | Kind;
+  /** Not checked until it is switched on again. Absent from an instance that
+   *  cannot switch one subscription off. */
+  disabled?: boolean;
   title?: string;
   /** 0 is the instance's quarter of an hour. */
   intervalMinutes: number;
@@ -254,7 +257,7 @@ export function clampInterval(v: number): number {
 }
 
 const TEXT_FIELDS = ['url', 'title', 'titleFilter', 'excludeFilter', 'dir', 'naming', 'library'] as const;
-const OFF_FIELDS = ['title', 'titleFilter', 'excludeFilter', 'dir', 'naming', 'library', 'minMinutes', 'maxMinutes', 'autoStart', 'allowDownloaded', 'media', 'sponsorBlock'] as const;
+const OFF_FIELDS = ['title', 'titleFilter', 'excludeFilter', 'dir', 'naming', 'library', 'minMinutes', 'maxMinutes', 'disabled', 'autoStart', 'allowDownloaded', 'media', 'sponsorBlock'] as const;
 
 /**
  * tidy is the row as it is saved: text trimmed, and every field at its zero

@@ -5,6 +5,7 @@ import { MemoryRouter, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { Way } from '../../../components/pictures/WaysIn';
+import type { FeedSubscription } from '../../../lib/api';
 import { I18nProvider } from '../../../lib/i18n';
 import { SettingsProvider, type SettingsDraft } from '../context';
 import type { Feature } from '../features';
@@ -46,7 +47,12 @@ function Probe({ watch }: { watch: boolean }) {
   return null;
 }
 
-async function mount(modules: Feature[], answers: { apps?: unknown[]; members?: unknown[] } = {}, watch = false) {
+async function mount(
+  modules: Feature[],
+  answers: { apps?: unknown[]; members?: unknown[] } = {},
+  watch = false,
+  feeds: FeedSubscription[] = [],
+) {
   vi.stubGlobal(
     'fetch',
     vi.fn(async () => {
@@ -59,7 +65,7 @@ async function mount(modules: Feature[], answers: { apps?: unknown[]; members?: 
     root.render(
       <I18nProvider>
         <MemoryRouter initialEntries={['/settings/collector']}>
-          <SettingsProvider draft={{} as SettingsDraft} features={features}>
+          <SettingsProvider draft={{ cfg: { feeds } } as unknown as SettingsDraft} features={features}>
             <Probe watch={watch} />
           </SettingsProvider>
         </MemoryRouter>
@@ -76,20 +82,28 @@ describe('the ways into the collector', () => {
       feature('cnl', { enabled: true }),
       feature('crawler'),
       feature('watch', { switch: 'parked' }),
-      feature('feeds', { switch: 'parked', parked: true }),
     ]);
     expect(state('cnl')).toBe('on');
     expect(state('crawler')).toBe('off');
-    // A folder that was never named is not set up; subscriptions put aside are off.
+    // A folder that was never named is not set up.
     expect(state('watch')).toBe('unset');
-    expect(state('feeds')).toBe('off');
     // Pasting and adding a file have no switch.
     expect([state('paste'), state('file'), state('bookmarklet')]).toEqual(['on', 'on', 'on']);
   });
 
+  it('show the subscriptions as on while one of them is', async () => {
+    const row = (url: string, disabled = false): FeedSubscription => ({ url, intervalMinutes: 0, disabled });
+    await mount([], {}, false, [row('https://a.example/rss'), row('https://b.example/rss', true)]);
+    expect(seen.ways.find((w) => w.id === 'feeds')).toMatchObject({ state: 'on', detail: '1 subscription' });
+    await mount([], {}, false, [row('https://a.example/rss', true)]);
+    expect(state('feeds')).toBe('off');
+    await mount([]);
+    expect(state('feeds')).toBe('unset');
+  });
+
   it('leave out a way this build does not have', async () => {
     await mount([feature('cnl', { verdict: 'not-built' })]);
-    expect(seen.ways.map((w) => w.id)).toEqual(['paste', 'file', 'clipboard', 'extension', 'bookmarklet', 'phone']);
+    expect(seen.ways.map((w) => w.id)).toEqual(['paste', 'file', 'clipboard', 'feeds', 'extension', 'bookmarklet', 'phone']);
   });
 
   it('follow the clipboard watch of this browser', async () => {

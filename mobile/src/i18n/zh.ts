@@ -813,6 +813,7 @@ export const zh: Dict = {
   'subs.offerPick': '订阅 {name}',
   'subs.notFound': '这个地址上没有可以订阅的内容。请检查地址，或者粘贴一个 feed、一个 YouTube 频道或一个 MediathekViewWeb 搜索的地址。',
   'subs.list': '你的订阅',
+  'subs.use': '使用此订阅',
   'subs.empty': '还没有订阅。',
   'subs.emptyHint': '在上方粘贴一个链接，添加你的第一个订阅。',
   'subs.kind.rss': 'Feed',

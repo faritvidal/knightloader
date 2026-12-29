@@ -830,6 +830,7 @@ export const sl: Dict = {
   'subs.offerPick': 'Naroči se na {name}',
   'subs.notFound': 'Na tem naslovu ni ničesar, na kar bi se lahko naročil. Preveri ga ali prilepi naslov vira, kanala na YouTubu ali iskanja na MediathekViewWeb.',
   'subs.list': 'Tvoje naročnine',
+  'subs.use': 'Uporabi to naročnino',
   'subs.empty': 'Še ni naročnin.',
   'subs.emptyHint': 'Zgoraj prilepi povezavo in dodaj prvo.',
   'subs.kind.rss': 'Vir',

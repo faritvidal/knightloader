@@ -118,6 +118,10 @@ type Subscription struct {
 
 	Kind Kind `json:"kind"`
 
+	// Disabled stops the polling and keeps the row and its memory. It is
+	// negative so a row stored without the key goes on being polled.
+	Disabled bool `json:"disabled"`
+
 	// Title is the name of the channel or show, for display and for
 	// NamingChannel. Empty falls back to the feed's own title.
 	Title string `json:"title"`

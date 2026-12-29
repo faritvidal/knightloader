@@ -25,9 +25,7 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/app"
 	"github.com/junkerderprovinz/knightloader/internal/buildinfo"
 	"github.com/junkerderprovinz/knightloader/internal/extract"
-	"github.com/junkerderprovinz/knightloader/internal/feed"
 	"github.com/junkerderprovinz/knightloader/internal/reconnect"
-	"github.com/junkerderprovinz/knightloader/internal/schedule"
 	"github.com/junkerderprovinz/knightloader/internal/settings"
 	"github.com/junkerderprovinz/knightloader/internal/store"
 )
@@ -313,11 +311,6 @@ func featureList(a *app.App, base string) []Feature {
 			Switch: SwitchParked, Enabled: strings.TrimSpace(s.WatchDir) != "",
 			Parked: parked["watch"],
 		}, watchDetail(a, s)),
-		withDetail(Feature{
-			ID: "feeds", Verdict: VerdictShipped, Page: "downloads",
-			Switch: SwitchParked, Enabled: len(s.Feeds) > 0,
-			Parked: parked["feeds"],
-		}, countDetail(len(s.Feeds), "subscriptions", "subscription", "subscriptions")),
 		{
 			ID: "crawler", Verdict: VerdictShipped, Page: "collector",
 			Switch: SwitchSetting, Enabled: s.Crawl,
@@ -326,11 +319,6 @@ func featureList(a *app.App, base string) []Feature {
 			ID: "checksums", Verdict: VerdictShipped, Page: "downloads",
 			Switch: SwitchSetting, Enabled: s.VerifyChecksums,
 		},
-		withDetail(Feature{
-			ID: "scheduler", Verdict: VerdictShipped, Page: "automation",
-			Switch: SwitchParked, Enabled: len(s.Schedule) > 0,
-			Parked: parked["scheduler"],
-		}, countDetail(len(s.Schedule), "windows", "window", "windows")),
 		withDetail(Feature{
 			// A switch over the servers rather than a parked list: the rows
 			// are worth keeping while the feature is off, and their tokens
@@ -434,7 +422,7 @@ func featurePages() []FeaturePage {
 		// Everything that decides how a link gets in and what happens to it
 		// before it becomes a download.
 		{ID: "collector", Modules: []string{"cnl", "watch", "crawler"}},
-		{ID: "downloads", Modules: []string{"feeds", "checksums"}},
+		{ID: "downloads", Modules: []string{"checksums"}},
 		{ID: "archives", Modules: []string{"extraction"}},
 		// The categories table sits on this page, because a Packagizer rule
 		// naming a missing category is refused and the table should be in reach.
@@ -451,7 +439,7 @@ func featurePages() []FeaturePage {
 		// What runs with nobody at the screen. Event targets are not under
 		// downloads, since most of the events they report on are not about a
 		// download.
-		{ID: "automation", Modules: []string{"scheduler", "playback"}},
+		{ID: "automation", Modules: []string{"playback"}},
 		{ID: "shortcuts"},
 		{ID: "browsertools"},
 		// The metrics address sits with the database upkeep: both are for
@@ -569,34 +557,6 @@ func setFeature(a *app.App, id string, on bool) error {
 		}
 		value = dir
 
-	case "feeds":
-		key = "feeds"
-		if !on {
-			if err := parkValue(a, id, cur.Feeds); err != nil {
-				return err
-			}
-			break
-		}
-		var subs []feed.Subscription
-		if !unparkValue(a, id, &subs) || len(subs) == 0 {
-			return nothing("there is no subscription to switch back on; add a feed on the Downloads page")
-		}
-		value = subs
-
-	case "scheduler":
-		key = "schedule"
-		if !on {
-			if err := parkValue(a, id, cur.Schedule); err != nil {
-				return err
-			}
-			break
-		}
-		var entries []schedule.Entry
-		if !unparkValue(a, id, &entries) || len(entries) == 0 {
-			return nothing("there is no timetable to switch back on; add a window on the Automation page")
-		}
-		value = entries
-
 	case "reconnect":
 		method := reconnect.MethodNone
 		if !on {
@@ -634,10 +594,6 @@ func parkSlotFilled(s settings.Settings, id string) bool {
 	switch id {
 	case "watch":
 		return strings.TrimSpace(s.WatchDir) != ""
-	case "feeds":
-		return len(s.Feeds) > 0
-	case "scheduler":
-		return len(s.Schedule) > 0
 	case "reconnect":
 		return s.Reconnect.Method != "" && s.Reconnect.Method != reconnect.MethodNone
 	}

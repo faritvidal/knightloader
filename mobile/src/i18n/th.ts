@@ -825,6 +825,7 @@ export const th: Dict = {
   'subs.offerPick': 'ติดตาม {name}',
   'subs.notFound': 'ที่อยู่นี้ไม่มีอะไรให้ติดตาม ลองตรวจสอบที่อยู่ หรือวางที่อยู่ของฟีด ช่อง YouTube หรือการค้นหาใน MediathekViewWeb',
   'subs.list': 'การติดตามของคุณ',
+  'subs.use': 'ใช้การติดตามนี้',
   'subs.empty': 'ยังไม่มีการติดตาม',
   'subs.emptyHint': 'วางลิงก์ด้านบนเพื่อเพิ่มการติดตามแรกของคุณ',
   'subs.kind.rss': 'ฟีด',

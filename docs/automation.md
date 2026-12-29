@@ -18,7 +18,7 @@ KnightLoader can pause by the clock, slow down while you watch a film, start you
 | **Quiet mode** | The limits of [quiet mode](#quiet-mode) apply. |
 | **Start the link collector** | At the start time, everything in the link collector starts. |
 
-Where two schedules overlap, the lower one wins. The times follow the clock of the machine KnightLoader runs on. **Suspend schedules** sets all of them aside, for example for three hours or until midnight.
+The switch in a row turns that schedule off without deleting it. Where two schedules overlap, the lower one wins. The times follow the clock of the machine KnightLoader runs on. **Suspend schedules** sets all of them aside, for example for three hours or until midnight.
 
 ## Slow down while you watch a film {#quiet-mode}
 

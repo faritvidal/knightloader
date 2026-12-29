@@ -121,7 +121,6 @@ const FEEDS = [
 ];
 const SUBSCRIPTIONS = {
   ...settings({ feeds: FEEDS }),
-  ...feature('feeds'),
   'GET feeds': FEEDS.map((f, i) => ({ ...f, polling: true, lastPolledAt: `2026-09-24T14:${10 + i * 6}:00Z`, seeded: true, remembered: 24 - i * 7 })),
 };
 
@@ -351,7 +350,7 @@ const SCENES = [
   {
     name: 'automation-timetable', path: '/settings/automation', ready: 'Film night', cards: ['Schedules'],
     answers: {
-      ...AUTOMATION, ...feature('scheduler'), ...settings({ schedule: SCHEDULE }),
+      ...AUTOMATION, ...settings({ schedule: SCHEDULE }),
       'GET schedule': {
         entries: SCHEDULE, state: { paused: false, limit: 5 * 1024 * 1024, quiet: false }, next: '2026-09-24T18:00:00Z', suspended: false,
       },

@@ -830,6 +830,7 @@ export const fa: Dict = {
   'subs.offerPick': 'اشتراک در {name}',
   'subs.notFound': 'در این نشانی چیزی برای مشترک شدن نیست. آن را بررسی کن، یا نشانی یک فید، یک کانال YouTube یا یک جست‌وجو در MediathekViewWeb را بچسبان.',
   'subs.list': 'اشتراک‌های شما',
+  'subs.use': 'استفاده از این اشتراک',
   'subs.empty': 'هنوز اشتراکی نیست.',
   'subs.emptyHint': 'برای افزودن نخستین اشتراک، پیوندی را در بالا بچسبانید.',
   'subs.kind.rss': 'فید',

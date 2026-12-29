@@ -830,6 +830,7 @@ export const lt: Dict = {
   'subs.offerPick': 'Prenumeruoti {name}',
   'subs.notFound': 'Šiuo adresu nėra nieko, ką būtų galima prenumeruoti. Patikrink jį arba įklijuok sklaidos kanalo, YouTube kanalo ar MediathekViewWeb paieškos adresą.',
   'subs.list': 'Tavo prenumeratos',
+  'subs.use': 'Naudoti šią prenumeratą',
   'subs.empty': 'Prenumeratų dar nėra.',
   'subs.emptyHint': 'Įklijuok nuorodą viršuje, kad pridėtum pirmąją.',
   'subs.kind.rss': 'Sklaidos kanalas',

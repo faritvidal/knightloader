@@ -830,6 +830,7 @@ export const fi: Dict = {
   'subs.offerPick': 'Tilaa {name}',
   'subs.notFound': 'Tästä osoitteesta ei löydy mitään tilattavaa. Tarkista osoite tai liitä syötteen, YouTube-kanavan tai MediathekViewWeb-haun osoite.',
   'subs.list': 'Tilauksesi',
+  'subs.use': 'Käytä tätä tilausta',
   'subs.empty': 'Ei vielä tilauksia.',
   'subs.emptyHint': 'Liitä linkki yllä, niin voit lisätä ensimmäisen tilauksesi.',
   'subs.kind.rss': 'Syöte',

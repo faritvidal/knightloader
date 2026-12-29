@@ -515,6 +515,37 @@ async function editor(open, more = {}) {
 }
 
 {
+  stored = [
+    { url: 'https://a.example/feed.xml', intervalMinutes: 0, title: 'A', disabled: false },
+    { url: 'https://b.example/feed.xml', intervalMinutes: 0, title: 'B', disabled: true },
+  ];
+  const s = mount(() => screenMod.default({ conn, onBack: () => {} }));
+  await s.settle();
+  const toggles = () => s.shown().elements.filter((e) => e.type === 'GlimToggle');
+  expect('each row has its switch', toggles().map((e) => [e.props.label, e.props.value]), [[t('subs.use'), true], [t('subs.use'), false]]);
+  expect('a switched-off row says so', handle(s).words().includes(t('edit.off')), true);
+  calls = [];
+  toggles()[0].props.onChange(false);
+  await s.settle();
+  expect('the switch turns its own row off and keeps the other', puts().map((c) => c.body), [[
+    { url: 'https://a.example/feed.xml', intervalMinutes: 0, title: 'A', disabled: true },
+    { url: 'https://b.example/feed.xml', intervalMinutes: 0, title: 'B', disabled: true },
+  ]]);
+  refuse = (m) => (m === 'PUT' ? refusal.refusedCall(500, 'no') : null);
+  toggles()[1].props.onChange(true);
+  await s.settle();
+  refuse = () => null;
+  expect('a refused switch goes back', toggles().map((e) => e.props.value), [false, false]);
+}
+
+{
+  stored = [{ url: 'https://a.example/feed.xml', intervalMinutes: 0 }];
+  const s = mount(() => screenMod.default({ conn, onBack: () => {} }));
+  await s.settle();
+  expect('an instance that cannot switch one off gets no switch', s.shown().elements.some((e) => e.type === 'GlimToggle'), false);
+}
+
+{
   stored = [];
   const s = mount(() => screenMod.default({ conn, onBack: () => {} }));
   await s.settle();

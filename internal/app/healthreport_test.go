@@ -469,6 +469,18 @@ func TestAFailingFeedIsReportedWithoutTheKeyInItsAddress(t *testing.T) {
 	}
 }
 
+func TestASwitchedOffSubscriptionIsNoTrouble(t *testing.T) {
+	a := newHealthApp(t)
+	cfg := a.Settings.Get()
+	cfg.Feeds = []feed.Subscription{{URL: "https://192.0.2.12/off.xml", Disabled: true}}
+	if _, err := a.Settings.Set(cfg); err != nil {
+		t.Fatal(err)
+	}
+	if row := a.feedsSubsystem(a.Settings.Get()); row.State != StateUnused || row.Detail != "" {
+		t.Errorf("the feeds row reads %q (%s), want it unused", row.State, row.Detail)
+	}
+}
+
 func TestASkippedLinkWithoutCredentialsHidesThemInItsParametersToo(t *testing.T) {
 	s := SkippedLink{Params: map[string]string{"name": "https://u:PWLEAK@host.example/?token=KEYLEAK"}}
 	if got := s.WithoutCredentials().Params["name"]; got != "https://host.example/?token=redacted" {

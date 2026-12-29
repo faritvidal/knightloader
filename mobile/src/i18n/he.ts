@@ -826,6 +826,7 @@ export const he: Dict = {
   'subs.offerPick': 'הרשמה ל־{name}',
   'subs.notFound': 'בכתובת הזאת אין שום דבר להירשם אליו. כדאי לבדוק אותה, או להדביק כתובת של פיד, של ערוץ YouTube או של חיפוש ב-MediathekViewWeb.',
   'subs.list': 'המינויים שלך',
+  'subs.use': 'השתמש במינוי הזה',
   'subs.empty': 'עדיין אין מינויים.',
   'subs.emptyHint': 'הדבק קישור למעלה כדי להוסיף את המינוי הראשון שלך.',
   'subs.kind.rss': 'פיד',

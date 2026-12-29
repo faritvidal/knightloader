@@ -585,9 +585,9 @@ type Settings struct {
 	// Schedule is the timetable that pauses or throttles the queue by the clock.
 	// An empty timetable changes nothing. It stays a field of this struct
 	// rather than a file of its own beside settings.json; see the doc comment
-	// on PUT /api/schedule in routes_schedule.go, and setFeature's "scheduler"
-	// case in routes_features.go for the read-current/write-one-field shape
-	// every writer of this field is expected to use.
+	// on PUT /api/schedule in routes_schedule.go for the
+	// read-current/write-one-field shape every writer of this field is
+	// expected to use.
 	Schedule []schedule.Entry `json:"schedule,omitempty"`
 
 	// IdleAction is what happens once the wait queue has nothing enabled left

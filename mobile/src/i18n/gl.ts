@@ -832,6 +832,7 @@ export const gl: Dict = {
   'subs.offerPick': 'Subscribirse a {name}',
   'subs.notFound': 'Neste enderezo non hai nada ao que subscribirse. Revísao, ou pega o enderezo dun feed, dunha canle de YouTube ou dunha busca de MediathekViewWeb.',
   'subs.list': 'As túas subscricións',
+  'subs.use': 'Usar esta subscrición',
   'subs.empty': 'Aínda non hai subscricións.',
   'subs.emptyHint': 'Pega unha ligazón aquí enriba para engadir a primeira.',
   'subs.kind.rss': 'Feed',

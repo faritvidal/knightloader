@@ -495,7 +495,8 @@ func (a *App) accountsSubsystem() Subsystem {
 // A failing feed affects nothing else, so this is degraded at worst.
 func (a *App) feedsSubsystem(cfg settings.Settings) Subsystem {
 	row := Subsystem{ID: SubsystemFeeds}
-	if len(cfg.Feeds) == 0 {
+	subs := activeSubscriptions(cfg.Feeds)
+	if len(subs) == 0 {
 		row.State = StateUnused
 		return row
 	}
@@ -506,7 +507,7 @@ func (a *App) feedsSubsystem(cfg settings.Settings) Subsystem {
 		polled[h.URL] = true
 	}
 	failing := ""
-	for _, s := range cfg.Feeds {
+	for _, s := range subs {
 		url := strings.TrimSpace(s.URL)
 		if !polled[url] {
 			// Configured but not polled: the poller refused it, or the runner

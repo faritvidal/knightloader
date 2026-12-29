@@ -44,7 +44,6 @@ type Translate = ReturnType<typeof useT>['t'];
 interface Extras {
   suspension: ScheduleSuspension | null;
   schedules: number;
-  schedulerModule: Feature | undefined;
   idleActions: string[];
   reconnect: ReconnectState | null;
   reconnectModule: Feature | undefined;
@@ -119,7 +118,6 @@ const ROWS: QuickRow[] = [
           state={extras.suspension}
           onState={setSuspension}
           schedules={extras.schedules}
-          module={extras.schedulerModule}
           close={close}
         />
       ),
@@ -156,32 +154,23 @@ function SuspendRow({
   state,
   onState,
   schedules,
-  module,
   close,
 }: {
   state: ScheduleSuspension;
   onState: (s: ScheduleSuspension) => void;
   schedules: number;
-  module: Feature | undefined;
   close: () => void;
 }) {
   const { t } = useT();
-  let blocked: { reason: string; way: ReactNode } | null = null;
-  if (!state.suspended && module?.parked) {
-    blocked = {
-      reason: t('quick.schedulesOff'),
-      way: <ModuleSwitchBadge m={module} title={openPage(t, module.page)} onFollow={close} />,
-    };
-  } else if (!state.suspended && schedules === 0) {
-    blocked = {
-      reason: t('settings.schedule.suspendNone'),
-      way: <PageBadge page="automation" title={openPage(t, 'automation')} onFollow={close} />,
-    };
-  }
+  const none = !state.suspended && schedules === 0;
   return (
     <div className="flex flex-col gap-2">
-      <ScheduleSuspendField state={state} onState={onState} blocked={blocked?.reason} />
-      {blocked && <div className="flex justify-end">{blocked.way}</div>}
+      <ScheduleSuspendField state={state} onState={onState} blocked={none ? t('settings.schedule.suspendNone') : undefined} />
+      {none && (
+        <div className="flex justify-end">
+          <PageBadge page="automation" title={openPage(t, 'automation')} onFollow={close} />
+        </div>
+      )}
     </div>
   );
 }
@@ -433,7 +422,6 @@ function useQuickExtras(open: boolean) {
               ? { suspended: schedule.value.suspended, suspendedUntil: schedule.value.suspendedUntil }
               : null,
           schedules: schedule.status === 'fulfilled' ? schedule.value.schedules : 0,
-          schedulerModule: module('scheduler'),
           idleActions: idleActions.status === 'fulfilled' ? idleActions.value : [],
           reconnect: reconnect.status === 'fulfilled' ? reconnect.value : null,
           reconnectModule: module('reconnect'),

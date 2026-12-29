@@ -1,11 +1,14 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import {
   Button,
+  Card,
+  CardFoot,
   EmptyState,
   FieldError,
   FieldGroup,
   IconBadge,
   NumberInput,
+  SectionTitle,
   TextInput,
   ToggleRow,
   useTooltip,
@@ -56,8 +59,7 @@ import {
 } from '../../../lib/api';
 import { happened } from '../../../lib/countdown';
 import { useDraft } from '../context';
-import { RowRefusal, SettingPathInput, SettingRow, Sheet, SubHead } from '../controls';
-import { ModuleCard } from '../ModuleToggle';
+import { NeutralSwitch, RowRefusal, SettingPathInput, SettingRow, Sheet, SubHead } from '../controls';
 import { BackfillRow, FIRST_BACKFILL, LengthFields, MediathekFields, PatternField } from './FeedEntries';
 import { MediaRows, SponsorBlockOverride } from './FeedMedia';
 
@@ -151,7 +153,7 @@ function without(row: FeedSubscription, ...keys: (keyof FeedSubscription)[]): Fe
 }
 
 /** A switch's value, with off written as an absent key like every other "no opinion". */
-function flag(row: FeedSubscription, key: 'autoStart' | 'allowDownloaded', on: boolean): FeedSubscription {
+function flag(row: FeedSubscription, key: 'autoStart' | 'allowDownloaded' | 'disabled', on: boolean): FeedSubscription {
   return on ? { ...row, [key]: true } : without(row, key);
 }
 
@@ -316,39 +318,8 @@ export function FeedsCard({ hue }: { hue: number }) {
   };
 
   return (
-    // Switched off, the rows are parked on the server and the card folds, so
-    // Add cannot put a row in their place.
-    <ModuleCard
-      id="feeds"
-      hue={hue}
-      data-new="feed-opml"
-      className="flex flex-col gap-4"
-      titleHint={t('settings.feeds.titleHint')}
-      foot={
-        <>
-          <Button
-            kind="secondary"
-            icon={<IconImport />}
-            hint={t('settings.feeds.importHint')}
-            onClick={() => fileInput.current?.click()}
-          >
-            {t('settings.feeds.import')}
-          </Button>
-          <Button
-            kind="secondary"
-            icon={<IconExport />}
-            hint={t('settings.feeds.exportHint')}
-            disabled={rows.length === 0}
-            onClick={() => void exportFile()}
-          >
-            {t('settings.feeds.export')}
-          </Button>
-          <Button kind="secondary" icon={<IconAdd width={16} height={16} />} data-new="feed-discovery" onClick={add}>
-            {t('settings.feeds.add')}
-          </Button>
-        </>
-      }
-    >
+    <Card hue={hue} data-new="feed-opml" className="flex flex-col gap-4">
+      <SectionTitle hint={t('settings.feeds.titleHint')}>{t('settings.module.feeds')}</SectionTitle>
       <input
         ref={fileInput}
         type="file"
@@ -414,7 +385,29 @@ export function FeedsCard({ hue }: { hue: number }) {
           ]}
         </ul>
       )}
-    </ModuleCard>
+      <CardFoot>
+        <Button
+          kind="secondary"
+          icon={<IconImport />}
+          hint={t('settings.feeds.importHint')}
+          onClick={() => fileInput.current?.click()}
+        >
+          {t('settings.feeds.import')}
+        </Button>
+        <Button
+          kind="secondary"
+          icon={<IconExport />}
+          hint={t('settings.feeds.exportHint')}
+          disabled={rows.length === 0}
+          onClick={() => void exportFile()}
+        >
+          {t('settings.feeds.export')}
+        </Button>
+        <Button kind="secondary" icon={<IconAdd width={16} height={16} />} data-new="feed-discovery" onClick={add}>
+          {t('settings.feeds.add')}
+        </Button>
+      </CardFoot>
+    </Card>
   );
 }
 
@@ -573,12 +566,18 @@ function FeedRow({
 
   return (
     <li className={last ? '' : 'border-b border-stone-border/60'}>
-      <div className="grid grid-cols-[1fr_auto] items-center gap-3 py-2.5">
+      <div className="grid grid-cols-[auto_1fr_auto] items-center gap-3 py-2.5">
+        <NeutralSwitch
+          on={!row.disabled}
+          onChange={(on) => onChange(flag(row, 'disabled', !on))}
+          name={t('settings.feeds.use')}
+          hue={index}
+        />
         <button
           type="button"
           onClick={onToggle}
           aria-haspopup="dialog"
-          className="flex min-w-0 items-center gap-3 text-start"
+          className={`flex min-w-0 items-center gap-3 text-start ${row.disabled ? 'opacity-55' : ''}`}
         >
           <span className="glim-num w-5 shrink-0 text-xs text-stone-textMuted">{index + 1}</span>
           {/* Truncated, with the whole address in the tooltip. */}
@@ -839,7 +838,7 @@ function FeedRow({
             </div>
           )}
 
-          {stored && <FeedHealth status={status} />}
+          {stored && <FeedHealth status={status} off={row.disabled} />}
           <FeedProbe row={stored ? row : { ...row, url: text.trim() }} />
         </Sheet>
       )}
@@ -919,7 +918,7 @@ function FoundOffer({ found, onTake }: { found: FeedResolved; onTake: (row: Part
  * table lives in memory, so no lastPolledAt means not looked at since the
  * server started, and the counters are withheld rather than shown as zero.
  */
-function FeedHealth({ status }: { status?: FeedStatus }) {
+function FeedHealth({ status, off }: { status?: FeedStatus; off?: boolean }) {
   const { t } = useT();
   const known = status !== undefined && happened(status.lastPolledAt);
 
@@ -927,11 +926,11 @@ function FeedHealth({ status }: { status?: FeedStatus }) {
     <FieldGroup label={t('settings.feeds.status')} hint={t('settings.feeds.lastPolledHint')}>
       <div className="flex flex-col gap-1.5 text-xs">
         <span className="text-stone-textSub">
-          {!status
-            ? t('settings.feeds.statusUnknown')
-            : status.polling
+          {off || (status && !status.polling)
+            ? t('settings.feeds.statusNotPolling')
+            : status
               ? t('settings.feeds.statusPolling')
-              : t('settings.feeds.statusNotPolling')}
+              : t('settings.feeds.statusUnknown')}
         </span>
         <span className="text-stone-textMuted">
           {known ? `${t('settings.feeds.lastPolled')}: ${fmtWhen(status.lastPolledAt)}` : t('settings.feeds.lastPolledNever')}

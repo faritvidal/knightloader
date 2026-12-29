@@ -829,6 +829,7 @@ export const cs: Dict = {
   'subs.offerPick': 'Odebírat {name}',
   'subs.notFound': 'Na této adrese není nic, co by šlo odebírat. Zkontroluj ji, nebo vlož adresu feedu, kanálu YouTube nebo hledání na MediathekViewWeb.',
   'subs.list': 'Tvé odběry',
+  'subs.use': 'Použít tento odběr',
   'subs.empty': 'Zatím žádné odběry.',
   'subs.emptyHint': 'Vlož odkaz nahoře a přidej svůj první.',
   'subs.kind.rss': 'Feed',

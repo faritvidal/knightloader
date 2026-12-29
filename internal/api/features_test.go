@@ -15,14 +15,12 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
-	"time"
 
 	"github.com/junkerderprovinz/knightloader/internal/app"
 	"github.com/junkerderprovinz/knightloader/internal/buildinfo"
 	"github.com/junkerderprovinz/knightloader/internal/cnl"
 	"github.com/junkerderprovinz/knightloader/internal/reconnect"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/debrid"
-	"github.com/junkerderprovinz/knightloader/internal/schedule"
 	"github.com/junkerderprovinz/knightloader/internal/settings"
 )
 
@@ -308,7 +306,7 @@ func TestAValueSavedWhileParkedReplacesTheParkedOne(t *testing.T) {
 func TestSwitchingOnWithNothingParkedSaysSo(t *testing.T) {
 	t.Parallel()
 	a := testApp(t)
-	for _, id := range []string{"watch", "scheduler", "reconnect"} {
+	for _, id := range []string{"watch", "reconnect"} {
 		err := setFeature(a, id, true)
 		if err == nil {
 			t.Errorf("%s switched on out of nothing and reported success", id)
@@ -331,7 +329,7 @@ func TestSwitchingOnWithNothingParkedNamesThePageAsACode(t *testing.T) {
 	h := http.NewServeMux()
 	reg.attach(h, http.NotFoundHandler())
 
-	for _, id := range []string{"watch", "feeds", "scheduler", "reconnect"} {
+	for _, id := range []string{"watch", "reconnect"} {
 		rec := httptest.NewRecorder()
 		h.ServeHTTP(rec, jsonRequest(http.MethodPut, "/api/features/"+id, `{"enabled":true}`))
 		var body struct {
@@ -354,8 +352,9 @@ func TestSwitchingOnWithNothingParkedNamesThePageAsACode(t *testing.T) {
 func TestUnswitchableModulesAreRefused(t *testing.T) {
 	t.Parallel()
 	a := testApp(t)
-	// Captchas always show, and yt-dlp always runs.
-	for _, id := range []string{"cnl", "ytdlp", "captcha", "nonsense"} {
+	// Captchas always show, yt-dlp always runs, and every subscription and
+	// schedule has its own switch.
+	for _, id := range []string{"cnl", "ytdlp", "captcha", "feeds", "scheduler", "nonsense"} {
 		if err := setFeature(a, id, false); err == nil {
 			t.Errorf("%s has no switch but setFeature accepted it", id)
 		}
@@ -683,46 +682,33 @@ func TestEnabledIsDerivedNotStored(t *testing.T) {
 	}
 }
 
-// TestScheduleAndReconnectParkTheirOwnShape checks the two parked values that
-// are not strings survive the JSON round trip through the park document.
-func TestScheduleAndReconnectParkTheirOwnShape(t *testing.T) {
+// TestReconnectParksItsMethodAlone checks that the switch clears and restores
+// the method and leaves the command it runs in place.
+func TestReconnectParksItsMethodAlone(t *testing.T) {
 	t.Parallel()
 	a := testApp(t)
 	s := a.Settings.Get()
-	s.Schedule = []schedule.Entry{{
-		Name: "nightly", Days: []time.Weekday{time.Monday},
-		Start: "22:00", End: "06:00", Action: schedule.ActionPause,
-	}}
 	s.Reconnect.Method = reconnect.MethodCommand
 	s.Reconnect.Command = "/bin/true"
 	if _, err := a.ApplySettings(s); err != nil {
 		t.Fatal(err)
 	}
 
-	for _, id := range []string{"scheduler", "reconnect"} {
-		if err := setFeature(a, id, false); err != nil {
-			t.Fatalf("%s off: %v", id, err)
-		}
+	if err := setFeature(a, "reconnect", false); err != nil {
+		t.Fatal(err)
 	}
-	if got := a.Settings.Get(); len(got.Schedule) != 0 || got.Reconnect.Method != reconnect.MethodNone {
-		t.Fatalf("switching off left schedule=%d method=%q", len(got.Schedule), got.Reconnect.Method)
+	if got := a.Settings.Get().Reconnect.Method; got != reconnect.MethodNone {
+		t.Fatalf("switching off left the method %q", got)
 	}
-	for _, id := range []string{"scheduler", "reconnect"} {
-		if err := setFeature(a, id, true); err != nil {
-			t.Fatalf("%s on: %v", id, err)
-		}
+	if err := setFeature(a, "reconnect", true); err != nil {
+		t.Fatal(err)
 	}
-	got := a.Settings.Get()
-	if len(got.Schedule) != 1 || got.Schedule[0].Name != "nightly" {
-		t.Errorf("the timetable did not come back: %+v", got.Schedule)
+	got := a.Settings.Get().Reconnect
+	if got.Method != reconnect.MethodCommand {
+		t.Errorf("reconnect method came back as %q, want %q", got.Method, reconnect.MethodCommand)
 	}
-	if got.Reconnect.Method != reconnect.MethodCommand {
-		t.Errorf("reconnect method came back as %q, want %q", got.Reconnect.Method, reconnect.MethodCommand)
-	}
-	// The command is not part of what the switch parked and must survive the
-	// round trip.
-	if got.Reconnect.Command != "/bin/true" {
-		t.Errorf("the reconnect command was lost: %q", got.Reconnect.Command)
+	if got.Command != "/bin/true" {
+		t.Errorf("the reconnect command was lost: %q", got.Command)
 	}
 }
 

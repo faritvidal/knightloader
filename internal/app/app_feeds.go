@@ -12,6 +12,7 @@ import (
 	"log"
 	"net/http"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -163,11 +164,16 @@ func (a *App) feedSources(hc *http.Client) feed.Sources {
 	return feed.Sources{HTTP: hc, Lister: feedLister{a}, Prober: feedProber{a}}
 }
 
+// activeSubscriptions returns the subscriptions that are to be polled.
+func activeSubscriptions(subs []feed.Subscription) []feed.Subscription {
+	return slices.DeleteFunc(slices.Clone(subs), func(s feed.Subscription) bool { return s.Disabled })
+}
+
 // applyFeeds makes the feed runner match the configuration on every settings
 // change. The runner is reconciled rather than rebuilt, because a rebuilt
 // poller that has not seeded yet would stage its feed's whole current window.
 func (a *App) applyFeeds(s settings.Settings) {
-	subs := s.Feeds
+	subs := activeSubscriptions(s.Feeds)
 	a.fmu.Lock()
 	defer a.fmu.Unlock()
 

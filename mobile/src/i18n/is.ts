@@ -831,6 +831,7 @@ export const is: Dict = {
   'subs.offerPick': 'Gerast áskrifandi að {name}',
   'subs.notFound': 'Á þessari slóð er ekkert til að gerast áskrifandi að. Athugaðu hana, eða límdu inn slóð straums, YouTube-rásar eða leitar á MediathekViewWeb.',
   'subs.list': 'Áskriftirnar þínar',
+  'subs.use': 'Nota þessa áskrift',
   'subs.empty': 'Engar áskriftir enn.',
   'subs.emptyHint': 'Límdu inn tengil hér fyrir ofan til að bæta við fyrstu áskriftinni.',
   'subs.kind.rss': 'Straumur',

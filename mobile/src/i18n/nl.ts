@@ -832,6 +832,7 @@ export const nl: Dict = {
   'subs.offerPick': 'Abonneren op {name}',
   'subs.notFound': 'Op dit adres is niets om op te abonneren. Controleer het, of plak het adres van een feed, een YouTube-kanaal of een zoekopdracht op MediathekViewWeb.',
   'subs.list': 'Je abonnementen',
+  'subs.use': 'Dit abonnement gebruiken',
   'subs.empty': 'Nog geen abonnementen.',
   'subs.emptyHint': 'Plak hierboven een link om je eerste toe te voegen.',
   'subs.kind.rss': 'Feed',

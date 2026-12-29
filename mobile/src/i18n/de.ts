@@ -838,6 +838,7 @@ export const de: Dict = {
   'subs.offerPick': '{name} abonnieren',
   'subs.notFound': 'Unter dieser Adresse gibt es nichts zu abonnieren. Prüf sie, oder füg die Adresse eines Feeds, eines YouTube-Kanals oder einer MediathekViewWeb-Suche ein.',
   'subs.list': 'Deine Abos',
+  'subs.use': 'Dieses Abo verwenden',
   'subs.empty': 'Noch keine Abos.',
   'subs.emptyHint': 'Füg oben einen Link ein, um dein erstes anzulegen.',
   'subs.kind.rss': 'Feed',

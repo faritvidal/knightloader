@@ -831,6 +831,7 @@ export const sv: Dict = {
   'subs.offerPick': 'Prenumerera på {name}',
   'subs.notFound': 'Det finns inget att prenumerera på på den här adressen. Kontrollera den, eller klistra in adressen till ett flöde, en YouTube-kanal eller en sökning på MediathekViewWeb.',
   'subs.list': 'Dina prenumerationer',
+  'subs.use': 'Använd denna prenumeration',
   'subs.empty': 'Inga prenumerationer än.',
   'subs.emptyHint': 'Klistra in en länk ovan för att lägga till din första.',
   'subs.kind.rss': 'Flöde',

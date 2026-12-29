@@ -360,6 +360,8 @@ export interface FeedSubscription {
   url: string;
   /** Absent or "rss" for a feed. */
   kind?: FeedKind;
+  /** Not checked until it is switched on again; what it has seen is kept. */
+  disabled?: boolean;
   /** The channel or show's name, for the list and for channel naming. */
   title?: string;
   /** 0 means the server's default of 15; other values are clamped to 1..10080. */

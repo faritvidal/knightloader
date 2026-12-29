@@ -831,6 +831,7 @@ export const pt: Dict = {
   'subs.offerPick': 'Subscrever {name}',
   'subs.notFound': 'Neste endereço não há nada a que subscrever. Verifica-o, ou cola o endereço de um feed, de um canal do YouTube ou de uma pesquisa do MediathekViewWeb.',
   'subs.list': 'As tuas subscrições',
+  'subs.use': 'Usar esta subscrição',
   'subs.empty': 'Ainda sem subscrições.',
   'subs.emptyHint': 'Cola um link acima para adicionares a primeira.',
   'subs.kind.rss': 'Feed',

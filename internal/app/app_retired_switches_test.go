@@ -3,9 +3,12 @@ package app
 import (
 	"encoding/json"
 	"testing"
+	"time"
 
 	"github.com/junkerderprovinz/parleyport/kit/notify"
 
+	"github.com/junkerderprovinz/knightloader/internal/feed"
+	"github.com/junkerderprovinz/knightloader/internal/schedule"
 	"github.com/junkerderprovinz/knightloader/internal/script"
 	"github.com/junkerderprovinz/knightloader/internal/settings"
 )
@@ -92,6 +95,48 @@ func TestParkedEventTargetsComeBackSwitchedOff(t *testing.T) {
 				t.Errorf("parked values = %s (%v), want only the watch folder", left, err)
 			}
 		})
+	}
+}
+
+func TestParkedSubscriptionsAndSchedulesComeBackSwitchedOff(t *testing.T) {
+	a := restarted(t, func(a *App) {
+		if err := a.SetParked(`{"watch":"/srv/watch",
+			"feeds":[{"url":"https://192.0.2.11/a.xml","intervalMinutes":30},{"url":"https://192.0.2.12/b.xml"}],
+			"scheduler":[{"name":"night","days":[1,2],"start":"22:00","end":"06:00","action":"pause"}]}`); err != nil {
+			t.Fatal(err)
+		}
+	})
+	s := a.Settings.Get()
+	if len(s.Feeds) != 2 || !s.Feeds[0].Disabled || !s.Feeds[1].Disabled || s.Feeds[0].IntervalMinutes != 30 {
+		t.Errorf("subscriptions = %+v, want both back as they were and switched off", s.Feeds)
+	}
+	if len(s.Schedule) != 1 || !s.Schedule[0].Disabled || s.Schedule[0].Name != "night" {
+		t.Errorf("schedules = %+v, want the one back as it was and switched off", s.Schedule)
+	}
+	if left, err := a.Parked(); err != nil || left != `{"watch":"/srv/watch"}` {
+		t.Errorf("parked values = %s (%v), want only the watch folder", left, err)
+	}
+}
+
+func TestParkedSubscriptionsAndSchedulesNeverReplaceTheOnesInUse(t *testing.T) {
+	a := restarted(t, func(a *App) {
+		if _, err := a.ApplySettings(settings.Settings{
+			Feeds:    []feed.Subscription{{URL: "https://192.0.2.11/current.xml"}},
+			Schedule: []schedule.Entry{{Name: "current", Days: []time.Weekday{1}, Start: "22:00", End: "06:00", Action: schedule.ActionPause}},
+		}); err != nil {
+			t.Fatal(err)
+		}
+		if err := a.SetParked(`{"feeds":[{"url":"https://192.0.2.12/old.xml"}],
+			"scheduler":[{"name":"old","days":[1],"start":"22:00","end":"06:00","action":"pause"}]}`); err != nil {
+			t.Fatal(err)
+		}
+	})
+	s := a.Settings.Get()
+	if len(s.Feeds) != 1 || s.Feeds[0].URL != "https://192.0.2.11/current.xml" || s.Feeds[0].Disabled {
+		t.Errorf("subscriptions = %+v, want the current one untouched", s.Feeds)
+	}
+	if len(s.Schedule) != 1 || s.Schedule[0].Name != "current" || s.Schedule[0].Disabled {
+		t.Errorf("schedules = %+v, want the current one untouched", s.Schedule)
 	}
 }
 

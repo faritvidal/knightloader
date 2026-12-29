@@ -837,6 +837,7 @@ export const en = {
   'subs.offerPick': 'Subscribe to {name}',
   'subs.notFound': 'There is nothing to subscribe to at this address. Check it, or paste the address of a feed, a YouTube channel or a MediathekViewWeb search.',
   'subs.list': 'Your subscriptions',
+  'subs.use': 'Use this subscription',
   'subs.empty': 'No subscriptions yet.',
   'subs.emptyHint': 'Paste a link above to add your first one.',
   'subs.kind.rss': 'Feed',

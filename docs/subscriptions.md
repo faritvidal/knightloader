@@ -54,6 +54,8 @@ For YouTube videos, [SponsorBlock](https://sponsor.ajay.app/) knows where sponso
 
 Set **Check every** in the subscription, 15 minutes by default. Every subscription is also checked when KnightLoader starts. **Status** shows the last check and what went wrong.
 
+To pause a subscription without deleting it, turn off the switch in its row. Once you turn it on again, KnightLoader also picks up what appeared in the meantime, as long as the feed still lists it.
+
 ## Move feeds from another app {#opml}
 
 **Import** adds the feeds of an OPML file from a feed reader or podcast app and skips those you already follow. **Export** saves yours. Mediathek searches and channels outside YouTube have no feed address and are left out. The phone app also leaves out private feeds, so export those from the web interface.

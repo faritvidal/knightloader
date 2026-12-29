@@ -449,6 +449,26 @@ it('marks a row that starts on its own', () => {
   expect(host.querySelector('[role="img"][aria-label="Starts on its own"]')).not.toBeNull();
 });
 
+it('switches one subscription off and on again', () => {
+  const rows = [
+    { url: 'https://a.example/feed.xml', intervalMinutes: 0 },
+    { url: 'https://b.example/feed.xml', intervalMinutes: 0 },
+  ];
+  mount(rows);
+  const switches = () => [...host.querySelectorAll<HTMLButtonElement>('[role="switch"][aria-label="Use this subscription"]')];
+  act(() => switches()[1].click());
+  expect(switches().map((s) => s.getAttribute('aria-checked'))).toEqual(['true', 'false']);
+  expect(stored).toEqual([rows[0], { ...rows[1], disabled: true }]);
+  act(() => switches()[1].click());
+  expect(stored).toEqual(rows);
+});
+
+it('says of a switched-off subscription that it is not checked', () => {
+  mount([{ url: 'https://a.example/feed.xml', intervalMinutes: 0, disabled: true }]);
+  click('1https://a.example/feed.xml15');
+  expect(document.querySelector('[role="dialog"]')?.textContent).toContain('Not being checked');
+});
+
 it('shows a row by its name', () => {
   mount([{ url: 'https://www.youtube.com/@kurzgesagt', intervalMinutes: 0, kind: 'channel', title: 'Kurzgesagt' }]);
   expect(host.querySelector('li')?.textContent).toContain('Kurzgesagt');

@@ -17,12 +17,13 @@ import {
   nameOf,
   offersOf,
   resolveSubscription,
+  saveSubscription,
   type FeedHealth,
   type Offer,
   type Subscription,
 } from '../api/subscriptions';
 import { ButtonRow } from '../components/ButtonRow';
-import { CardButton, EmptyState, GlimButton, NotchCard } from '../components/glim';
+import { CardButton, EmptyState, GlimButton, GlimToggle, NotchCard } from '../components/glim';
 import { Paste, Plus, Save, Search } from '../components/IconBadge';
 import { SubHead } from '../components/shell';
 import { MovingScroll } from '../components/Moving';
@@ -54,6 +55,8 @@ export default function SubscriptionsScreen({ conn, onBack }: { conn: ServerConn
   const [open, setOpen] = useState<OpenSubscription | null>(null);
   const [moving, setMoving] = useState<'import' | 'export' | null>(null);
   const [moved, setMoved] = useState<{ text: string; trouble: boolean } | null>(null);
+  const [switching, setSwitching] = useState<{ row: Subscription; on: boolean } | null>(null);
+  const [switchError, setSwitchError] = useState('');
 
   const load = useCallback(async () => {
     try {
@@ -141,6 +144,19 @@ export default function SubscriptionsScreen({ conn, onBack }: { conn: ServerConn
     } finally {
       setMoving(null);
     }
+  };
+
+  const flip = async (row: Subscription, on: boolean) => {
+    if (switching) return;
+    setSwitching({ row, on });
+    setSwitchError('');
+    try {
+      setRows(await saveSubscription(conn, row, { ...row, disabled: !on }));
+      void fetchFeedHealth(conn).then(setHealth, () => undefined);
+    } catch (e) {
+      setSwitchError(errorText(t, e));
+    }
+    setSwitching(null);
   };
 
   const saved = (list: Subscription[]) => {
@@ -238,33 +254,39 @@ export default function SubscriptionsScreen({ conn, onBack }: { conn: ServerConn
                   <EmptyState art="feed" nested title={t('subs.empty')} />
                 ) : (
                   <View style={styles.rows}>
-                    {rows.map((r) => {
-                      const status = healthText(t, lang, health[r.url]);
+                    {rows.map((r, i) => {
+                      const on = switching?.row === r ? switching.on : !r.disabled;
+                      const status = on ? healthText(t, lang, health[r.url]) : { text: t('edit.off'), trouble: false };
                       const kind = t(`subs.kind.${kindOf(r)}` as TranslationKey);
                       return (
-                        <CardButton
-                          key={r.url}
-                          style={[styles.row, { backgroundColor: c.surface2, ...corners.control }]}
-                          onPress={() => setOpen({ was: r.url, row: r })}
-                          accessibilityLabel={`${nameOf(r)}, ${kind}`}
-                        >
-                          <View style={styles.rowHead}>
-                            <Text style={[styles.rowName, { color: c.text }]} numberOfLines={1}>
-                              {nameOf(r)}
-                            </Text>
-                            <Text style={[styles.rowKind, { color: c.textMuted }]}>{kind}</Text>
-                          </View>
-                          <Text
-                            style={[styles.rowStatus, { color: status.trouble ? c.statusWarnText : c.textMuted }]}
-                            numberOfLines={2}
+                        <View key={r.url} style={[styles.row, { backgroundColor: c.surface2, ...corners.control }]}>
+                          <CardButton
+                            style={[styles.rowText, on ? null : styles.rowOff]}
+                            onPress={() => setOpen({ was: r.url, row: r })}
+                            accessibilityLabel={`${nameOf(r)}, ${kind}`}
                           >
-                            {status.text}
-                          </Text>
-                        </CardButton>
+                            <View style={styles.rowHead}>
+                              <Text style={[styles.rowName, { color: c.text }]} numberOfLines={1}>
+                                {nameOf(r)}
+                              </Text>
+                              <Text style={[styles.rowKind, { color: c.textMuted }]}>{kind}</Text>
+                            </View>
+                            <Text
+                              style={[styles.rowStatus, { color: status.trouble ? c.statusWarnText : c.textMuted }]}
+                              numberOfLines={2}
+                            >
+                              {status.text}
+                            </Text>
+                          </CardButton>
+                          {r.disabled === undefined ? null : (
+                            <GlimToggle hue={i} label={t('subs.use')} value={on} onChange={(next) => void flip(r, next)} />
+                          )}
+                        </View>
                       );
                     })}
                   </View>
                 )}
+                {switchError ? <Text style={[styles.moved, { color: c.statusWarnText }]}>{switchError}</Text> : null}
               </NotchCard>
             ) : null}
 
@@ -323,7 +345,9 @@ const styles = StyleSheet.create({
   lookReason: { fontSize: TYPE.meta, marginTop: 4 },
   rows: { gap: 8 },
   moved: { fontSize: TYPE.subline, marginTop: 12 },
-  row: { paddingHorizontal: 14, paddingVertical: 10, gap: 2 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingEnd: 14 },
+  rowText: { flex: 1, minWidth: 0, paddingStart: 14, paddingVertical: 10, gap: 2 },
+  rowOff: { opacity: 0.55 },
   rowHead: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
   rowName: { flex: 1, fontSize: TYPE.body, fontWeight: '600' },
   rowKind: { fontSize: TYPE.meta },

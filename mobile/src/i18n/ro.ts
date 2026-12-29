@@ -831,6 +831,7 @@ export const ro: Dict = {
   'subs.offerPick': 'Abonează-te la {name}',
   'subs.notFound': 'La această adresă nu există nimic la care să te abonezi. Verific-o sau lipește adresa unui flux, a unui canal YouTube ori a unei căutări MediathekViewWeb.',
   'subs.list': 'Abonamentele tale',
+  'subs.use': 'Folosește acest abonament',
   'subs.empty': 'Niciun abonament încă.',
   'subs.emptyHint': 'Lipește un link mai sus ca să-l adaugi pe primul.',
   'subs.kind.rss': 'Flux',

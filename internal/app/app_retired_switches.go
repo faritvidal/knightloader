@@ -7,12 +7,16 @@ import (
 
 	"github.com/junkerderprovinz/parleyport/kit/notify"
 	"github.com/junkerderprovinz/parleyport/kit/notify/legacy"
+
+	"github.com/junkerderprovinz/knightloader/internal/feed"
+	"github.com/junkerderprovinz/knightloader/internal/schedule"
 )
 
 // retireAutomationSwitches takes over what the switches of older versions
-// turned off: the event targets and the scripts as a whole. Their entries come
-// back switched off one by one, so an update starts nothing its owner had
-// stopped. The event programs get the same from the settings package.
+// turned off: the scripts, the event targets, the subscriptions and the
+// schedules, each as a whole. Their entries come back switched off one by one,
+// so an update starts nothing its owner had stopped. The event programs get
+// the same from the settings package.
 func (a *App) retireAutomationSwitches() error {
 	s := a.Settings.Get()
 	patch := map[string]any{}
@@ -35,19 +39,35 @@ func (a *App) retireAutomationSwitches() error {
 	}
 	var doc map[string]json.RawMessage
 	_ = json.Unmarshal([]byte(parked), &doc)
-	targets, found := doc["eventtargets"]
-	// Targets set up since then replaced the parked ones.
-	if channels := parkedChannels(targets); len(channels) > 0 && len(s.NotifyChannels) == 0 {
+	held := len(doc)
+	// Entries set up since then replaced the parked ones.
+	if channels := parkedChannels(doc["eventtargets"]); len(channels) > 0 && len(s.NotifyChannels) == 0 {
 		for i := range channels {
 			channels[i].Enabled = false
 		}
 		patch["notifyChannels"] = channels
 	}
+	var subs []feed.Subscription
+	if json.Unmarshal(doc["feeds"], &subs) == nil && len(subs) > 0 && len(s.Feeds) == 0 {
+		for i := range subs {
+			subs[i].Disabled = true
+		}
+		patch["feeds"] = subs
+	}
+	var windows []schedule.Entry
+	if json.Unmarshal(doc["scheduler"], &windows) == nil && len(windows) > 0 && len(s.Schedule) == 0 {
+		for i := range windows {
+			windows[i].Disabled = true
+		}
+		patch["schedule"] = windows
+	}
 
-	if err := a.patchStored(patch); err != nil || !found {
+	for _, id := range []string{"eventtargets", "feeds", "scheduler"} {
+		delete(doc, id)
+	}
+	if err := a.patchStored(patch); err != nil || len(doc) == held {
 		return err
 	}
-	delete(doc, "eventtargets")
 	rest, err := json.Marshal(doc)
 	if err != nil {
 		return err

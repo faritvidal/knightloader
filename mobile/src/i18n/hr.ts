@@ -830,6 +830,7 @@ export const hr: Dict = {
   'subs.offerPick': 'Pretplati se na {name}',
   'subs.notFound': 'Na ovoj adresi nema ničega na što se možeš pretplatiti. Provjeri je ili zalijepi adresu feeda, YouTube kanala ili pretrage na MediathekViewWebu.',
   'subs.list': 'Tvoje pretplate',
+  'subs.use': 'Koristi ovu pretplatu',
   'subs.empty': 'Još nema pretplata.',
   'subs.emptyHint': 'Zalijepi poveznicu iznad da dodaš prvu.',
   'subs.kind.rss': 'Feed',

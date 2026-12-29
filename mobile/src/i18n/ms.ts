@@ -833,6 +833,7 @@ export const ms: Dict = {
   'subs.offerPick': 'Langgan {name}',
   'subs.notFound': 'Tiada apa-apa untuk dilanggan di alamat ini. Semak alamatnya, atau tampal alamat feed, saluran YouTube atau carian MediathekViewWeb.',
   'subs.list': 'Langganan anda',
+  'subs.use': 'Guna langganan ini',
   'subs.empty': 'Belum ada langganan.',
   'subs.emptyHint': 'Tampal pautan di atas untuk menambah langganan pertama anda.',
   'subs.kind.rss': 'Feed',

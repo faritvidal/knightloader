@@ -830,6 +830,7 @@ export const lv: Dict = {
   'subs.offerPick': 'Abonēt {name}',
   'subs.notFound': 'Šajā adresē nav nekā, ko abonēt. Pārbaudi to vai ielīmē plūsmas, YouTube kanāla vai MediathekViewWeb meklēšanas adresi.',
   'subs.list': 'Tavi abonementi',
+  'subs.use': 'Izmantot šo abonementu',
   'subs.empty': 'Vēl nav neviena abonementa.',
   'subs.emptyHint': 'Ielīmē saiti augšā, lai pievienotu pirmo.',
   'subs.kind.rss': 'Plūsma',

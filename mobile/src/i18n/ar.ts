@@ -827,6 +827,7 @@ export const ar: Dict = {
   'subs.offerPick': 'اشترك في {name}',
   'subs.notFound': 'لا يوجد في هذا العنوان شيء يمكن الاشتراك فيه. تحقّق منه، أو الصق عنوان خلاصة أو قناة YouTube أو بحث في MediathekViewWeb.',
   'subs.list': 'اشتراكاتك',
+  'subs.use': 'استخدام هذا الاشتراك',
   'subs.empty': 'لا اشتراكات بعد.',
   'subs.emptyHint': 'الصق رابطًا في الأعلى لإضافة اشتراكك الأول.',
   'subs.kind.rss': 'خلاصة',

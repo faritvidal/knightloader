@@ -833,6 +833,7 @@ export const eu: Dict = {
   'subs.offerPick': 'Harpidetu {name}',
   'subs.notFound': 'Helbide honetan ez dago harpidetzeko ezer. Egiaztatu, edo itsatsi feed baten, YouTube kanal baten edo MediathekViewWeb bilaketa baten helbidea.',
   'subs.list': 'Zure harpidetzak',
+  'subs.use': 'Erabili harpidetza hau',
   'subs.empty': 'Oraindik ez dago harpidetzarik.',
   'subs.emptyHint': 'Itsatsi esteka bat goian zure lehena gehitzeko.',
   'subs.kind.rss': 'Feed',

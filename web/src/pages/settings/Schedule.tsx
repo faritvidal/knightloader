@@ -4,6 +4,7 @@ import { TimePicker } from '@glimstone/react/TimePicker';
 import {
   Button,
   Card,
+  CardFoot,
   EmptyState,
   IconBadge,
   SectionTitle,
@@ -36,9 +37,8 @@ import { fetchSpeedDay } from '../../lib/speedHistory';
 import { useResource } from '../../lib/useResource';
 import { useToast } from '../../lib/toast';
 import { ScheduleSuspendField, fmtUntil } from './automation/ScheduleSuspend';
-import { useDraft, useFeatures } from './context';
+import { useDraft } from './context';
 import { NeutralSwitch, SettingRow, Sheet } from './controls';
-import { ModuleCard } from './ModuleToggle';
 
 /**
  * ScheduleCards edits the timetable: windows that pause, resume or cap the
@@ -444,21 +444,6 @@ export function ScheduleCards({ hue }: { hue: number }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rows, saving]);
 
-  // The module switch parks the timetable on the server or brings it back,
-  // outside this card's own save, so the card reads it again. An edit not
-  // saved yet stays, and the switch waits for it.
-  const { features } = useFeatures();
-  const scheduler = features.modules.find((m) => m.id === 'scheduler');
-  const parked = !!scheduler && !scheduler.enabled && scheduler.parked;
-  const moduleState = scheduler ? `${scheduler.enabled}/${scheduler.parked}` : '';
-  const seenState = useRef(moduleState);
-  useEffect(() => {
-    if (seenState.current === moduleState) return;
-    seenState.current = moduleState;
-    if (!dirty && !saving) reload();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [moduleState]);
-
   if (loading) return <LoadingState label={t('common.loading')} />;
   if (failed || rows === null) {
     return <ErrorState message={t('common.loadFailed')} retry={reload} retryLabel={t('common.retry')} />;
@@ -469,7 +454,6 @@ export function ScheduleCards({ hue }: { hue: number }) {
       <StateBanner
         hue={hue}
         live={live}
-        parked={parked}
         locale={locale}
         // The suspend routes answer with the suspension; the card's sentences
         // come from the full state, read again.
@@ -483,20 +467,8 @@ export function ScheduleCards({ hue }: { hue: number }) {
         }
       />
 
-      {/* Switched off, the windows are parked on the server and the card
-          folds, so Add cannot put a window in their place. */}
-      <ModuleCard
-        id="scheduler"
-        hue={hue + 1}
-        className="flex flex-col gap-4"
-        blocked={dirty || saving}
-        titleHint={t('settings.schedule.orderHint')}
-        foot={
-          <Button kind="secondary" icon={<IconAdd width={16} height={16} />} onClick={add}>
-            {t('settings.schedule.add')}
-          </Button>
-        }
-      >
+      <Card hue={hue + 1} className="flex flex-col gap-4">
+        <SectionTitle hint={t('settings.schedule.orderHint')}>{t('settings.module.scheduler')}</SectionTitle>
         {rows.length === 0 ? (
           <EmptyState art="clock" nested title={t('settings.schedule.empty')} />
         ) : (
@@ -546,7 +518,12 @@ export function ScheduleCards({ hue }: { hue: number }) {
             </ul>
           </>
         )}
-      </ModuleCard>
+        <CardFoot>
+          <Button kind="secondary" icon={<IconAdd width={16} height={16} />} onClick={add}>
+            {t('settings.schedule.add')}
+          </Button>
+        </CardFoot>
+      </Card>
     </>
   );
 }
@@ -573,14 +550,11 @@ function ErrorState({ message, retry, retryLabel }: { message: string; retry: ()
 function StateBanner({
   hue,
   live,
-  parked,
   locale,
   onSuspension,
 }: {
   hue: number;
   live: Live | null;
-  /** The Schedules module is switched off, its schedules waiting for the switch. */
-  parked: boolean;
   locale: string;
   onSuspension: () => void;
 }) {
@@ -616,13 +590,7 @@ function StateBanner({
       <ScheduleSuspendField
         state={{ suspended, suspendedUntil }}
         onState={onSuspension}
-        blocked={
-          parked
-            ? t('settings.schedule.suspendParked')
-            : schedules === 0
-              ? t('settings.schedule.suspendNone')
-              : undefined
-        }
+        blocked={schedules === 0 ? t('settings.schedule.suspendNone') : undefined}
       />
     </Card>
   );

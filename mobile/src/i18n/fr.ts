@@ -833,6 +833,7 @@ export const fr: Dict = {
   'subs.offerPick': "S'abonner à {name}",
   'subs.notFound': 'Il n’y a rien à quoi s’abonner à cette adresse. Vérifiez-la, ou collez l’adresse d’un flux, d’une chaîne YouTube ou d’une recherche MediathekViewWeb.',
   'subs.list': 'Vos abonnements',
+  'subs.use': 'Utiliser cet abonnement',
   'subs.empty': 'Aucun abonnement pour l’instant.',
   'subs.emptyHint': 'Collez un lien ci-dessus pour ajouter votre premier abonnement.',
   'subs.kind.rss': 'Flux',

@@ -170,6 +170,54 @@ func TestTheSeenMemoryLivesInItsOwnTable(t *testing.T) {
 	}
 }
 
+func TestASwitchedOffSubscriptionIsNotPolled(t *testing.T) {
+	a, _ := newRuleApp(t, func(*settings.Settings, string) {})
+	polled := func() []string {
+		urls := []string{}
+		for _, h := range a.FeedHealth() {
+			urls = append(urls, h.URL)
+		}
+		return urls
+	}
+	cfg := a.Settings.Get()
+	cfg.Feeds = []feed.Subscription{
+		{URL: "https://192.0.2.11/a.xml"},
+		{URL: "https://192.0.2.12/b.xml", Disabled: true},
+	}
+	a.applyFeeds(cfg)
+	if got, want := polled(), []string{"https://192.0.2.11/a.xml"}; !slices.Equal(got, want) {
+		t.Errorf("polled %q, want %q", got, want)
+	}
+	cfg.Feeds[0].Disabled, cfg.Feeds[1].Disabled = true, false
+	a.applyFeeds(cfg)
+	if got, want := polled(), []string{"https://192.0.2.12/b.xml"}; !slices.Equal(got, want) {
+		t.Errorf("after flipping both, polled %q, want %q", got, want)
+	}
+	cfg.Feeds[1].Disabled = true
+	a.applyFeeds(cfg)
+	if got := polled(); len(got) != 0 {
+		t.Errorf("with every subscription off, polled %q", got)
+	}
+}
+
+func TestASwitchedOffSubscriptionKeepsItsMemory(t *testing.T) {
+	a, _ := newRuleApp(t, func(*settings.Settings, string) {})
+	cfg := a.Settings.Get()
+	cfg.Feeds = []feed.Subscription{{URL: "https://192.0.2.11/a.xml"}, {URL: "https://192.0.2.12/off.xml", Disabled: true}}
+	if _, err := a.Settings.Set(cfg); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.Store.SetFeedSeen("https://192.0.2.12/off.xml", []string{"x"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := (&feedState{app: a}).SetSeen("https://192.0.2.11/a.xml", []string{"k"}); err != nil {
+		t.Fatal(err)
+	}
+	if keys, known, err := a.Store.FeedSeen("https://192.0.2.12/off.xml"); err != nil || !known || !slices.Equal(keys, []string{"x"}) {
+		t.Errorf("got %v %v %v, want the memory kept for when it is switched on", keys, known, err)
+	}
+}
+
 func TestAListingBecomesAFeedNamedAfterTheChannel(t *testing.T) {
 	var f feed.Feed
 	q := feed.ListQuery{Limit: 2}
