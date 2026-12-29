@@ -14,7 +14,7 @@ import (
 // NewWithBox opens the app in dataDir with the key in box, which is open, and
 // keeps the form of its files in step with the passwords.
 func NewWithBox(dataDir string, box *lockbox.Box) (*App, error) {
-	a, err := NewWithKey(dataDir, box.Key())
+	a, err := open(dataDir, box.Key(), box)
 	if err != nil {
 		return nil, err
 	}

@@ -29,24 +29,28 @@ Startet KnightLoader auf demselben Gerät neu, öffnet es seine Daten selbst. Me
 
 ## Wiederherstellungscodes {#recovery-codes}
 
-Ein Wiederherstellungscode öffnet die Daten, wenn das Passwort weg ist.
+Ein Wiederherstellungscode hilft, wenn das Passwort weg ist oder das Handy mit der Authenticator-App. Dieselben fünf Codes gelten für alle diese Fälle:
+
+| Was passiert ist | Wo du einen Wiederherstellungscode eingibst |
+|---|---|
+| Du hast das Passwort vergessen | auf der Anmeldeseite unter **Passwort vergessen?**, anstelle des Codes aus dem Log |
+| Das Handy mit der Authenticator-App ist weg | bei der Anmeldung, anstelle des sechsstelligen Codes |
+| Du bist [auf ein anderes Gerät umgezogen](#move) und kennst das Passwort nicht | auf der Seite, mit der KnightLoader dort startet, im Passwortfeld |
 
 1. Öffne **Einstellungen > Sicherheit** und such die Karte **Verschlüsselung**.
 2. Klick auf **Codes erstellen**. Die Desktop-App fragt vorher immer nach deinem Passwort, der Browser nur, wenn deine Anmeldung mehr als 10 Minuten her ist.
 3. Speicher die fünf Codes in deinem Passwortmanager oder schreib sie auf Papier. Du siehst sie nur dieses eine Mal.
 
-Jeder Code gilt einmal, und neue Codes ersetzen die alten.
+Jeder Code gilt nur einmal, egal wofür du ihn verwendest. Neue Codes ersetzen die alten.
 
 !!! warning "Achtung"
     Ohne Passwort und ohne Code kann niemand die Daten auf einem anderen Gerät öffnen.
-
-Die Zwei-Faktor-Authentifizierung hat eigene Codes. Sie ersetzen bei der Anmeldung deine Authenticator-App und öffnen keine Daten.
 
 ## Zwei-Faktor-Codes und Passkeys {#two-factor}
 
 Beides findest du unter **Einstellungen > Sicherheit**, sobald ein Passwort gesetzt ist.
 
-- Die **Zwei-Faktor-Authentifizierung** fragt nach dem Passwort noch nach einem sechsstelligen Code aus einer Authenticator-App. Dazu gehören eigene Wiederherstellungscodes für den Tag, an dem das Handy weg ist.
+- Die **Zwei-Faktor-Authentifizierung** fragt nach dem Passwort noch nach einem sechsstelligen Code aus einer Authenticator-App. Ist das Handy weg, gibst du statt der sechs Ziffern einen [Wiederherstellungscode](#recovery-codes) ein. Hast du beim Einschalten keine unbenutzten Wiederherstellungscodes, bekommst du fünf. Codes, die du noch hast, gelten weiter.
 - Über **Passkey hinzufügen** meldest du dich mit Fingerabdruck, Gesicht oder einem Sicherheitsschlüssel an. Passkeys brauchen einen Hostnamen mit HTTPS und funktionieren nicht mit einer IP-Adresse.
 
 ## Passwort vergessen {#forgotten}
@@ -60,9 +64,11 @@ Beides findest du unter **Einstellungen > Sicherheit**, sobald ein Passwort gese
     | Dienst unter Linux | `journalctl -u knightloader` |
     | Desktop-App | `password-reset-code.txt` im Datenordner |
 
-2. Gib den Code und ein neues Passwort ein. Der Code gilt 10 Minuten.
+2. Gib den Code und ein neues Passwort ein. Der Code aus dem Log gilt 10 Minuten. In dasselbe Feld passt auch einer deiner [Wiederherstellungscodes](#recovery-codes), egal wie alt er ist.
 
 Du bist dann hier angemeldet und überall sonst abgemeldet. Die Zwei-Faktor-Authentifizierung, alle Passkeys und alle [API-Tokens](connecting.md#api-tokens-and-their-rights) sind entfernt. Was entfernt wurde, listet die Seite danach auf.
+
+Setzt du das Passwort mit dem Code aus dem Log zurück, gilt keiner deiner Wiederherstellungscodes mehr. Erstell danach neue. Nach dem Zurücksetzen mit einem Wiederherstellungscode gelten die übrigen weiter.
 
 Auch die zwölf Wörter zum Koppeln ändern sich. Die neuen findest du unter **Einstellungen > Kopplung**. Was du dann tust, hängt davon ab, woher die alten Wörter kamen:
 
@@ -82,9 +88,10 @@ Deine Skripte und Ereignisprogramme bleiben, wie sie sind. Hatte vielleicht jema
 
 1. Stopp KnightLoader und kopier den Datenordner auf das neue Gerät.
 2. Starte KnightLoader dort.
-3. Gib einmal das Passwort oder einen Wiederherstellungscode ein.
+3. Öffne KnightLoader. Als Erstes fragt es nach dem Passwort. Gib das Passwort oder einen Wiederherstellungscode ein.
+4. Danach kommt die Anmeldeseite. Kennst du das Passwort nicht, klick dort auf **Passwort vergessen?** und setz ein neues. Dafür brauchst du einen zweiten Wiederherstellungscode oder den Code aus dem Log.
 
-Bis dahin warten die Downloads. Auch ein neues Mainboard zählt als neues Gerät, ebenso ein Container, bei dem du die Docker-Option `--user` hinzufügst oder weglässt. Hast du sie nie gesetzt, betrifft dich das nicht. Der Code von **Passwort vergessen?** hilft hier nicht.
+Bis Schritt 3 erledigt ist, warten die Downloads. Auch ein neues Mainboard zählt als neues Gerät, ebenso ein Container, bei dem du die Docker-Option `--user` hinzufügst oder weglässt. Hast du sie nie gesetzt, betrifft dich das nicht. Bei Schritt 3 steht noch kein Code im Log.
 
 ## Die Desktop-App sperren {#desktop-lock}
 

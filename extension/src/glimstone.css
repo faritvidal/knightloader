@@ -2567,8 +2567,11 @@ button:not(:disabled, [role='switch'], .glim-menu button, .glim-listbox-option, 
   line-height: 1.25rem;
   color: var(--stone-text);
 }
+/* A branch build's long number breaks once it is wider than the card. */
 .glim-version-number {
   flex-shrink: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
   margin-inline-start: auto;
   font-size: var(--text-body);
   line-height: 1.25rem;
@@ -2601,7 +2604,6 @@ a.glim-version-number {
 }
 .glim-version-head .glim-version-number {
   min-width: 0;
-  overflow-wrap: anywhere;
   color: var(--stone-text);
 }
 .glim-version-foot {

@@ -108,7 +108,8 @@ Three consequences are load-bearing and must not be "tidied":
 
 **Built:** the access password encrypts what the data folder holds and locks the
 backups. The key lies beside the data in `key.json`, sealed to the machine, to
-the password and to five recovery codes.
+the password and to five recovery codes. The same five codes stand in for a
+forgotten password and for the authenticator app at the sign-in.
 
 **Not built:** a backup password, a master password for the desktop app, a key in
 an environment variable, and a password prompt at every start.

@@ -643,6 +643,11 @@ func New(dataDir string) (*App, error) {
 // NewWithKey opens the app in dataDir, sealing its secrets with key when key
 // is not nil.
 func NewWithKey(dataDir string, key *appkey.Key) (*App, error) {
+	return open(dataDir, key, nil)
+}
+
+// open opens the app in dataDir. box is nil for a key without a lockbox.
+func open(dataDir string, key *appkey.Key, box *lockbox.Box) (*App, error) {
 	noteKeyFailures(dataDir, key)
 	if err := keepCopiesBeforeSealing(dataDir, key); err != nil {
 		return nil, err
@@ -820,6 +825,11 @@ func NewWithKey(dataDir string, key *appkey.Key) (*App, error) {
 	}
 	a.MCPClients = mcpClients
 
+	// A nil *lockbox.Box in the interface would count as codes.
+	var codes signin.RecoveryCodes
+	if box != nil {
+		codes = box
+	}
 	access.RemoveResetCode(dataDir)
 	signIn, err := access.Open(context.Background(), access.Options{
 		Dir: dataDir, Store: st, AppKey: key, Tokens: tokens, MCP: mcpClients,
@@ -827,6 +837,7 @@ func NewWithKey(dataDir string, key *appkey.Key) (*App, error) {
 		Base:     buildinfo.BasePath,
 		Proxies:  func() []netip.Prefix { return a.Settings.Get().TrustedProxyPrefixes() },
 		Ended:    a.signInEnded,
+		Codes:    codes,
 		Password: a.passwordUsed,
 		Logger:   access.Logger(dataDir, access.Console(buildinfo.Deployment == "desktop")),
 	})

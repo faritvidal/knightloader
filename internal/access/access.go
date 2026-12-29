@@ -60,6 +60,10 @@ type Options struct {
 	// Ended ends KnightLoader's own ways in after the kit ended those of
 	// account.
 	Ended func(ctx context.Context, account string, what signin.Ending) error
+	// Codes are the recovery codes of the install's key, which stand in for the
+	// password and the second factor too. Nil leaves the owner codes of the
+	// sign-in's own.
+	Codes signin.RecoveryCodes
 	// Password hears every password somebody sets for account or signs in
 	// with.
 	Password func(account, password string)
@@ -96,6 +100,7 @@ func Open(ctx context.Context, o Options) (*signin.Auth, error) {
 		Public:      o.Public,
 		Base:        o.Base,
 		TrustedPeer: func(r *http.Request) bool { return trusted(o.Proxies, r) },
+		Codes:       o.Codes,
 		Import:      func(context.Context) ([]signin.Imported, error) { return importOld(o, old) },
 		Legacy:      legacy(o, old),
 		Hooks: signin.Hooks{

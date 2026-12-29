@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"errors"
 	"net/http"
 
@@ -76,7 +77,7 @@ func registerKey(reg *Registry, a *app.App) {
 		})
 
 	reg.Add(http.MethodPost, "/api/key/codes",
-		"make new recovery codes in place of the ones before, each of which opens the data folder once on another machine; needs a recent sign-in or the password, and on the desktop always the password",
+		"make new recovery codes in place of the ones before; each works once, to open the data folder on another machine or in place of a forgotten password or the authenticator app; needs a recent sign-in or the password, and on the desktop always the password",
 		func(w http.ResponseWriter, r *http.Request) {
 			var body struct {
 				Password string `json:"password"`
@@ -102,11 +103,7 @@ func registerKey(reg *Registry, a *app.App) {
 			} else if !freshSignIn(a, w, r, body.Password) {
 				return
 			}
-			var codes []string
-			err := admitted(a, r, func() (err error) {
-				codes, err = a.Box.NewCodes()
-				return err
-			})
+			codes, err := newRecoveryCodes(r.Context(), a, func() bool { return stillAdmitted(a, r) })
 			switch {
 			case errors.Is(err, sealedkey.ErrNoPassword):
 				refuseNoPassword(w)
@@ -119,6 +116,20 @@ func registerKey(reg *Registry, a *app.App) {
 				writeJSON(w, map[string]any{"codes": codes})
 			}
 		})
+}
+
+// newRecoveryCodes makes new codes for a visitor let in while valid holds. The
+// sign-in's lock orders them with a reset, and it is taken before Ending
+// everywhere else, so valid is asked again afterwards instead of under Ending.
+func newRecoveryCodes(ctx context.Context, a *app.App, valid func() bool) ([]string, error) {
+	codes, err := a.SignIn.NewCodes(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if !valid() {
+		return nil, errors.Join(errStale, a.Box.DropCodes())
+	}
+	return codes, nil
 }
 
 // changeAppPassword reports whether current was the password in force, in

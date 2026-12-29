@@ -127,9 +127,10 @@ out of a password-locked instance.
 
 ### Locked out by the second factor
 
-If the authenticator app and the recovery codes are both gone, use **Forgot
-password?** on the sign-in page. The code it writes to the container log sets a
-new password and turns the second factor off with it.
+If the authenticator app is gone, a recovery code stands in for its six digits.
+If the codes are gone too, use **Forgot password?** on the sign-in page. The code
+it writes to the container log sets a new password and turns the second factor
+off with it.
 
 ## Behind a reverse proxy: turn asset caching OFF
 

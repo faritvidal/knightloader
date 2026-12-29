@@ -198,7 +198,7 @@ export function words(t: Translate, lang: string) {
         confirm: tile('twoFactor.turnOn'),
         sixDigits: tile('twoFactor.sixDigits'),
         codesTitle: tile('twoFactor.codes'),
-        codesText: tile('twoFactor.codesText'),
+        codesText: componentText(lang).encryptionCard.codesTextAll,
         copyCodes: tile('twoFactor.copyCodes'),
         codesSaved: tile('twoFactor.codesSaved'),
         turnedOn: tile('twoFactor.turnedOn'),

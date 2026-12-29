@@ -29,24 +29,28 @@ KnightLoader opens its data by itself when it restarts on the same machine. If t
 
 ## Recovery codes {#recovery-codes}
 
-A recovery code opens the data when the password is gone.
+A recovery code helps when the password or the phone with the authenticator app is gone. The same five codes work in all of these cases:
+
+| What happened | Where you enter a recovery code |
+|---|---|
+| You forgot the password | on the sign-in page under **Forgot password?**, instead of the code from the log |
+| The phone with the authenticator app is gone | at the sign-in, instead of the six-digit code |
+| You [moved to another machine](#move) and do not know the password | on the page KnightLoader opens with there, in the password field |
 
 1. Open **Settings > Security** and find the **Encryption** card.
-2. Click **Create codes**. The desktop app always asks for your password first, a browser asks if your sign-in is more than 10 minutes old.
+2. Click **Create codes**. The desktop app always asks for your password first, a browser only if you signed in more than 10 minutes ago.
 3. Save the five codes in your password manager or on paper. They are shown once.
 
-Each code works a single time, and new codes replace the old ones.
+Each code works a single time, whatever you use it for. New codes replace the old ones.
 
 !!! warning
     Without the password and without a code, nobody can open the data on another machine.
-
-These are not the codes of two-factor authentication, which stand in for your authenticator app at the sign-in.
 
 ## Two-factor codes and passkeys {#two-factor}
 
 Both are under **Settings > Security**, once a password is set.
 
-- **Two-factor authentication** asks for a six-digit code from an authenticator app after the password. It comes with recovery codes of its own for the day the phone is gone.
+- **Two-factor authentication** asks for a six-digit code from an authenticator app after the password. If the phone is gone, a [recovery code](#recovery-codes) takes the place of the six digits. When you switch it on and have no unused recovery codes, you get five. Codes you still have stay valid.
 - **Add a passkey** lets you sign in with your fingerprint, your face or a security key. Passkeys need a host name with HTTPS and do not work on an IP address.
 
 ## I forgot the password {#forgotten}
@@ -60,9 +64,11 @@ Both are under **Settings > Security**, once a password is set.
     | Service on Linux | `journalctl -u knightloader` |
     | Desktop app | `password-reset-code.txt` in the data folder |
 
-2. Enter the code and a new password. The code is valid for 10 minutes.
+2. Enter the code and a new password. The code from the log is valid for 10 minutes. One of your [recovery codes](#recovery-codes) works in the same field, however old it is.
 
 You are then signed in here and signed out everywhere else. Two-factor authentication, all passkeys and all [API tokens](connecting.md#api-tokens-and-their-rights) are removed. The page after the reset lists what was removed.
+
+A reset with the code from the log also ends all recovery codes, so create new ones afterwards. After a reset with a recovery code the other recovery codes stay valid.
 
 The twelve words for pairing change too. You find the new ones under **Settings > Pairing**. What you do next depends on where the old words came from:
 
@@ -82,9 +88,10 @@ Your scripts and event programs stay as they are. If somebody else may have had 
 
 1. Stop KnightLoader and copy the data folder to the new machine.
 2. Start KnightLoader there.
-3. Enter the password or a recovery code once.
+3. Open KnightLoader. It asks for the password before anything else. Enter the password or a recovery code.
+4. The sign-in page follows. If you do not know the password, click **Forgot password?** there and set a new one. That takes a second recovery code or the code from the log.
 
-The downloads wait until then. A new mainboard counts as a new machine too, and so does adding or removing the Docker option `--user` on a container. If you never set it, this does not concern you. The reset code of **Forgot password?** does not help here.
+The downloads wait until you have done step 3. A new mainboard counts as a new machine too, and so does adding or removing the Docker option `--user` on a container. If you never set it, this does not concern you. At step 3 there is no code in the log yet.
 
 ## Lock the desktop app {#desktop-lock}
 

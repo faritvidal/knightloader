@@ -78,6 +78,7 @@ export function Encryption({ appKey, onKey, notify, hueIndex, signedOff = false 
         encryption={appKey}
         passwordSet={appKey.password}
         signedOff={signedOff}
+        oneSetOfCodes
         onNewCodes={newCodes}
         notify={notify}
         text={componentText(lang).encryptionCard}

@@ -76,6 +76,7 @@ function Passwords() {
       returnTo={withBase('/settings/access')}
       arrived={arrived}
       time={(iso) => fmtDate(iso)}
+      oneSetOfCodes
       hueStart={hueStart}
       belowSignIn={below}
     />

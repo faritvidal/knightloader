@@ -9,7 +9,6 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"strings"
 	"time"
 
 	"github.com/junkerderprovinz/knightloader/internal/appkey"
@@ -123,6 +122,22 @@ func (b *Box) NewCodes() (codes []string, err error) {
 	return codes, err
 }
 
+// UseCode uses up a recovery code. One that does not count is
+// sealedkey.ErrWrong.
+func (b *Box) UseCode(code string) error {
+	_, err := b.change(func() error { return b.sealed.UseCode(code) })
+	return err
+}
+
+// DropCodes ends every recovery code.
+func (b *Box) DropCodes() error {
+	_, err := b.change(func() error { return b.sealed.DropCodes() })
+	return err
+}
+
+// CodesLeft is how many recovery codes are unused.
+func (b *Box) CodesLeft() int { return b.State().Codes }
+
 // ChangeAppPassword sets the password of an app without a sign-in, or removes
 // it when next is empty. current is the one in force, if there is one, or a
 // recovery code in its place.
@@ -144,18 +159,13 @@ func (b *Box) ChangeAppPassword(current, next string) error {
 func (b *Box) noteCode(code string) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	b.usedCode = bareCode(code)
+	b.usedCode = sealedkey.NormalCode(code)
 }
 
 func (b *Box) justUsed(code string) bool {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	return b.usedCode != "" && b.usedCode == bareCode(code)
-}
-
-// bareCode is code without what sealedkey overlooks in one.
-func bareCode(code string) string {
-	return strings.ToLower(strings.NewReplacer(" ", "", "-", "").Replace(code))
+	return b.usedCode != "" && b.usedCode == sealedkey.NormalCode(code)
 }
 
 // seals are the parts of the key's file that a person opens it with, as
@@ -284,7 +294,7 @@ func (p appPassword) Fits(password string) bool {
 	if p.box.Fits(AppAccount, password) {
 		return true
 	}
-	if _, err := p.box.change(func() error { return p.box.sealed.UseCode(password) }); err != nil {
+	if err := p.box.UseCode(password); err != nil {
 		return false
 	}
 	p.box.noteCode(password)
