@@ -83,6 +83,9 @@ description = "Invented credentials that are test fixtures for the parsers that 
 # derives from the made-up password "sesame", which the client's PBKDF2 is
 # checked against.
 #
+# internal/app/rewire_handover_test.go gives an account the counting sequence
+# as its key and checks that the key is cut from the account's error.
+#
 # internal/backup/passwordlock.go names the kind of recipient age writes into the
 # header of an archive, which is the name of an algorithm.
 regexes = [
@@ -112,5 +115,6 @@ regexes = [
   '''bnoc3Smwt4/ROvTFWY/v9O8qlxZuPKby5Pv8zYBQW/E=''',
   '''7UkoxijRwsbq6QM4kFmVYSlZJzpcY/k2NsFGFKyHN9E=''',
   '''ZIZOHduocuGhnKEJi3iNJ1LHgAACuH7_N3TcdoNPKjs''',
+  '''key-0123456789''',
   '''mlkem768x25519''',
 ]
