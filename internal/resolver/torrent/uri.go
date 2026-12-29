@@ -146,13 +146,14 @@ func hasControl(s string) bool {
 }
 
 // magnet is what a magnet link says: its v1 info hash in lower-case hex,
-// whether it carries a v2 one, its display name, its trackers, and the web
-// seeds, peers and DHT nodes it names.
+// whether it carries a v2 one, its display name, its trackers, its web seeds,
+// and the peers and DHT nodes it names.
 type magnet struct {
 	v1       string
 	v2       bool
 	name     string
 	trackers []string
+	seeds    []string
 	peers    []string
 }
 
@@ -197,7 +198,8 @@ func parseMagnet(uri string) (magnet, error) {
 		m.name = dn[0]
 	}
 	m.trackers = args["tr"]
-	m.peers = slices.Concat(args["ws"], args["x.pe"], args["dht"])
+	m.seeds = args["ws"]
+	m.peers = slices.Concat(args["x.pe"], args["dht"])
 	return m, nil
 }
 

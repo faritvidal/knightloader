@@ -2,7 +2,10 @@ package torrent
 
 import (
 	"errors"
+	"fmt"
+	"net/url"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/junkerderprovinz/knightloader/internal/bencode"
@@ -36,6 +39,62 @@ func TestHostsAreEveryPlaceATorrentHasItsClientConnectTo(t *testing.T) {
 
 	if got, err := Hosts(EncodeBytes([]byte("d8:url-list2:ab5:nodesl8:10.0.0.5ee"))); err == nil {
 		t.Errorf("a file that is only partly readable gave %q", got)
+	}
+}
+
+func TestTheHostOfAnAddressIsTheOneTheClientConnectsTo(t *testing.T) {
+	for address, want := range map[string]string{
+		"http://192.168.1.1:8080/%zz":             "192.168.1.1",
+		"http://192.168.1.1:80:90/announce":       "192.168.1.1",
+		"http://seed.example?a:b@192.168.1.1/":    "192.168.1.1",
+		"http://user:secret@tracker.example/":     "tracker.example",
+		"udp://[fd00::1]:80/announce":             "fd00::1",
+		"udp://tracker.example:80%2Fannounce":     "tracker.example",
+		" http://tracker_1.example?passkey=a%zz ": "tracker_1.example",
+		"http://münchen.example/announce":         "münchen.example",
+	} {
+		got, err := Hosts(plainMagnet + "&tr=" + url.QueryEscape(address))
+		if err != nil || !slices.Equal(got, []string{want}) {
+			t.Errorf("Hosts of %q = %q, %v; want %q", address, got, err, want)
+		}
+	}
+	for _, text := range []string{"** [DHT] **", "http:///announce", ""} {
+		if got, err := Hosts(plainMagnet + "&tr=" + url.QueryEscape(text)); err != nil || len(got) != 0 {
+			t.Errorf("Hosts of %q = %q, %v; want none", text, got, err)
+		}
+	}
+}
+
+func TestATorrentWithAnAddressOfNoClearHostHasNoHosts(t *testing.T) {
+	for _, arg := range []string{
+		"tr=http://192.168.1.1 x/", "tr=http://192.168.1.%31/", "tr=http://127.1/", "tr=http://0x7f000001:8080/",
+		"tr=http://2130706433/", "tr=http://192.168.001.001/", "tr=http://a:b@192.168.1.1:80@seed.example/",
+		"tr=http://192.168.1.1@seed.example/", "ws=http://[::1/", "x.pe=::1:80", "dht=127.1:6881",
+	} {
+		name, value, _ := strings.Cut(arg, "=")
+		if got, err := Hosts(plainMagnet + "&" + name + "=" + url.QueryEscape(value)); err == nil {
+			t.Errorf("%s gave %q", arg, got)
+		}
+	}
+}
+
+func TestATorrentNamesALimitedNumberOfHosts(t *testing.T) {
+	seeds := func(n int) string {
+		list := []any{"http://seed0.example/a", "http://seed0.example/b"}
+		for i := 1; i < n; i++ {
+			list = append(list, fmt.Sprintf("http://seed%d.example/", i))
+		}
+		file, err := bencode.Encode(map[string]any{"url-list": list})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return EncodeBytes(file)
+	}
+	if got, err := Hosts(seeds(MaxTrackers)); err != nil || len(got) != MaxTrackers {
+		t.Errorf("%d web seeds gave %d hosts, %v", MaxTrackers, len(got), err)
+	}
+	if got, err := Hosts(seeds(MaxTrackers + 1)); err == nil {
+		t.Errorf("one web seed too many gave %d hosts", len(got))
 	}
 }
 

@@ -47,16 +47,17 @@ var (
 // interfaceAddrs is replaced by tests.
 var interfaceAddrs = net.InterfaceAddrs
 
-// ScopeOf places one address. An address it cannot read counts as internal.
+// ScopeOf places one address. An address it cannot read counts as internal. The
+// zone only picks an interface, and no prefix contains an address that has one.
 func ScopeOf(a netip.Addr) Scope {
-	a = embeddedIPv4(a.Unmap())
+	a = embeddedIPv4(a.Unmap().WithZone(""))
 	switch {
 	case !a.IsValid(), a.IsLinkLocalUnicast(), a.IsMulticast(), a.IsLinkLocalMulticast(),
 		a.IsInterfaceLocalMulticast():
 		return ScopeInternal
 	}
 	for _, m := range metadataAddrs {
-		if a.WithZone("") == m {
+		if a == m {
 			return ScopeInternal
 		}
 	}

@@ -1732,9 +1732,9 @@ var (
 	fieldName     = regexp.MustCompile(`^[A-Za-z_]\w*`)
 )
 
-// dotFolders has yt-dlp replace a value of nothing but dots in the fields that
-// name a folder in tmpl. An artist called ".." would lead out of the task's
-// folder.
+// dotFolders has yt-dlp replace a value that comes down to dots in the fields
+// that name a folder in tmpl. An artist called ".." would lead out of the
+// task's folder.
 func dotFolders(tmpl string) []string {
 	var fields []string
 	for _, m := range templateField.FindAllStringSubmatch(tmpl[:strings.LastIndexAny(tmpl, `/\`)+1], -1) {
@@ -1748,7 +1748,10 @@ func dotFolders(tmpl string) []string {
 	if len(fields) == 0 {
 		return nil
 	}
-	return []string{"--replace-in-metadata", strings.Join(fields, ","), `^[\s.]+$`, "_"}
+	// For a file name yt-dlp drops control characters, and dashes, underscores
+	// and spaces next to a line break.
+	const dots = `^(\s+|[\s\x00-\x1f\x7f_-]*\.[\s.\x00-\x1f\x7f_-]*)$`
+	return []string{"--replace-in-metadata", strings.Join(fields, ","), dots, "_"}
 }
 
 // outputTemplate is the -o template this task runs with. Music mode supplies

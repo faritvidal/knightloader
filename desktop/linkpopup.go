@@ -1,6 +1,7 @@
 package main
 
 import (
+	"log"
 	"slices"
 	"strings"
 	"sync"
@@ -9,6 +10,7 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/events"
 
 	"github.com/junkerderprovinz/knightloader/internal/app"
+	"github.com/junkerderprovinz/knightloader/internal/cnl"
 )
 
 // popupName is the small window that pops up in a corner of the screen when
@@ -165,22 +167,44 @@ func (p *LinkPopup) offer(o clipOutcome) {
 	}
 }
 
+// joined is the links of a question once more have arrived, each of them once.
+// A page can fill the clipboard again and again while the question is up, so it
+// takes no more links than a Click'n'Load submission and no more text than one
+// copy, and the rest is left out.
+func joined(waiting, more []string) []string {
+	var out []string
+	seen := map[string]bool{}
+	size := 0
+	for _, l := range slices.Concat(waiting, more) {
+		if seen[l] {
+			continue
+		}
+		if len(out) == cnl.MaxLinks || size+len(l) > clipTextMax {
+			log.Printf("desktop: clipboard watch: too many links wait for an answer, leaving the others out")
+			break
+		}
+		seen[l] = true
+		size += len(l) + 1
+		out = append(out, l)
+	}
+	return out
+}
+
 // ask puts the question about links on the screen, in place of the news of a
 // catch. Links that arrive while it is up join it.
 func (p *LinkPopup) ask(links []string, s clipSettings) {
 	p.mu.Lock()
 	seq := p.batch.Seq + 1
-	joins := p.open && p.batch.Held != "" && p.target == s.Target
 	visible := p.open
-	if joins {
-		waiting := strings.Split(p.batch.Held, "\n")
-		for _, l := range links {
-			if !slices.Contains(waiting, l) {
-				waiting = append(waiting, l)
-			}
+	if p.open && p.batch.Held != "" && p.target == s.Target {
+		links = joined(strings.Split(p.batch.Held, "\n"), links)
+		if len(links) == p.batch.N {
+			// A new number would void the yes to the question on screen.
+			p.mu.Unlock()
+			return
 		}
-		links = waiting
 	} else {
+		links = joined(nil, links)
 		p.batch = popupBatch{From: seq, Place: s.popupPlace()}
 	}
 	p.batch.Seq, p.batch.N, p.batch.Held = seq, len(links), strings.Join(links, "\n")
