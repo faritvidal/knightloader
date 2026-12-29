@@ -188,7 +188,7 @@ func zapiszChunks(chunks json.RawMessage, resume *bool) int {
 	if resume != nil && !*resume {
 		return 1
 	}
-	return int(looseInt(chunks))
+	return looseCount(chunks)
 }
 
 // Unlock adds the link at /files, or picks up the file an earlier try added,

@@ -253,7 +253,7 @@ func (p *Pliko) Hosts(ctx context.Context) (map[string]bool, error) {
 		if h.Working != nil && !*h.Working {
 			continue
 		}
-		chunks := int(looseInt(h.MaxChunks))
+		chunks := looseCount(h.MaxChunks)
 		if h.Resumable != nil && !*h.Resumable {
 			chunks = 1
 		}

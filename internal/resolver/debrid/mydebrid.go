@@ -237,7 +237,7 @@ func (m *MyDebrid) Hosts(ctx context.Context) (map[string]bool, error) {
 			continue
 		}
 		set[d] = true
-		chunks := int(looseInt(h.MaxChunks))
+		chunks := looseCount(h.MaxChunks)
 		if strings.Trim(string(h.Resumable), `" `) == "false" {
 			chunks = 1
 		}

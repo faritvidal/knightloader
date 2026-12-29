@@ -156,7 +156,7 @@ func (p *Prembox) Hosts(ctx context.Context) (map[string]bool, error) {
 			continue
 		}
 		set[d] = true
-		chunks := int(looseInt(h.MaxChunks))
+		chunks := looseCount(h.MaxChunks)
 		if !h.Resumable {
 			chunks = 1
 		}

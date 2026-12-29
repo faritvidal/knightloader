@@ -272,7 +272,7 @@ func (h *HighWay) Hosts(ctx context.Context) (map[string]bool, error) {
 			continue
 		}
 		set[d] = true
-		chunks := int(looseInt(hoster.Chunks))
+		chunks := looseCount(hoster.Chunks)
 		if looseInt(hoster.Resume) != 1 {
 			chunks = 1
 		}

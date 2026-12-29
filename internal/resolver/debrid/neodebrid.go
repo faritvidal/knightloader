@@ -264,7 +264,7 @@ func (n *NeoDebrid) Unlock(ctx context.Context, link string) (Direct, error) {
 	if out.Download == "" {
 		return Direct{}, errors.New("neodebrid: no direct link returned")
 	}
-	n.rememberChunkCap(link, int(looseInt(out.Chunks)))
+	n.rememberChunkCap(link, looseCount(out.Chunks))
 	return Direct{URL: out.Download}, nil
 }
 

@@ -272,7 +272,7 @@ func (p *ProLeech) Unlock(ctx context.Context, link string) (Direct, error) {
 	if u, err := url.Parse(d.Link); err != nil || (u.Scheme != "http" && u.Scheme != "https") {
 		return Direct{}, errors.New("proleech: no direct link returned")
 	}
-	p.rememberChunks(link, int(looseInt(d.MaxChunks)))
+	p.rememberChunks(link, looseCount(d.MaxChunks))
 	return Direct{URL: d.Link, Name: d.Filename, Size: textSize(d.Size)}, nil
 }
 
