@@ -327,6 +327,8 @@ export const vi: Dict = {
     'Một trong các thư mục tải xuống bên dưới, hoặc một thư mục bên trong chúng. Thư mục khác chỉ đặt được trong giao diện web.',
   'edit.folderRefused':
     'Thư mục đó nằm ngoài các thư mục tải xuống. Hãy chọn một trong số đó, hoặc một thư mục bên trong.',
+  'edit.folderWatched':
+    'Thư mục theo dõi {watch} và {dir} chồng lên nhau, nên một lượt tải xong có thể tự thêm liên kết mới. Hãy chọn hai thư mục không nằm trong nhau.',
   'edit.extractFolder': 'Thư mục giải nén',
   'edit.extractFolderHint': 'Để trống để dùng thư mục trong phần cài đặt.',
   'edit.password': 'Mật khẩu tệp nén',

@@ -387,6 +387,8 @@ export const en = {
   'edit.folderHint':
     'One of the download folders below, or a folder inside one. Any other folder can only be set in the web UI.',
   'edit.folderRefused': 'That folder is outside the download folders. Pick one of them, or a folder inside one.',
+  'edit.folderWatched':
+    'The watch folder {watch} and {dir} overlap, so a finished download could add new links by itself. Choose two folders that are not inside each other.',
   'edit.extractFolder': 'Extraction folder',
   'edit.extractFolderHint': 'Leave empty to use the folder from the settings.',
   'edit.password': 'Archive password',

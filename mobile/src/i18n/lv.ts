@@ -327,6 +327,8 @@ export const lv: Dict = {
   'edit.folderHint':
     'Viena no zemāk esošajām lejupielādes mapēm vai mape tajā. Jebkuru citu mapi var iestatīt tikai tīmekļa saskarnē.',
   'edit.folderRefused': 'Šī mape ir ārpus lejupielādes mapēm. Izvēlies vienu no tām vai mapi tajā.',
+  'edit.folderWatched':
+    'Uzraudzītā mape {watch} un {dir} pārklājas, tāpēc pabeigta lejupielāde varētu pati pievienot jaunas saites. Izvēlies divas mapes, kas neatrodas viena otrā.',
   'edit.extractFolder': 'Izpakošanas mape',
   'edit.extractFolderHint': 'Atstāj tukšu, lai izmantotu mapi no iestatījumiem.',
   'edit.password': 'Arhīva parole',

@@ -321,6 +321,7 @@ export const zh: Dict = {
   'edit.destination': '目标文件夹',
   'edit.folderHint': '下面的下载文件夹之一，或其中的文件夹。其他文件夹只能在网页界面中设置。',
   'edit.folderRefused': '这个文件夹不在下载文件夹之内。请选择其中一个，或其中的文件夹。',
+  'edit.folderWatched': '监视文件夹 {watch} 与 {dir} 重叠，已完成的下载可能会自行添加新链接。请选择两个互不包含的文件夹。',
   'edit.extractFolder': '解压文件夹',
   'edit.extractFolderHint': '留空则使用设置中的文件夹。',
   'edit.password': '压缩包密码',

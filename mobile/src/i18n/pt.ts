@@ -327,6 +327,8 @@ export const pt: Dict = {
   'edit.folderHint':
     'Uma das pastas de download abaixo, ou uma pasta dentro delas. Qualquer outra pasta só pode ser definida na interface web.',
   'edit.folderRefused': 'Essa pasta está fora das pastas de download. Escolhe uma delas, ou uma pasta dentro delas.',
+  'edit.folderWatched':
+    'A pasta vigiada {watch} e {dir} sobrepõem-se, por isso uma transferência concluída podia adicionar novos links sozinha. Escolhe duas pastas que não estejam uma dentro da outra.',
   'edit.extractFolder': 'Pasta de extração',
   'edit.extractFolderHint': 'Deixa vazio para usar a pasta das definições.',
   'edit.password': 'Palavra-passe do arquivo',

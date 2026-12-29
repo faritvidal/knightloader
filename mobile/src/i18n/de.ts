@@ -386,6 +386,8 @@ export const de: Dict = {
   'edit.folderHint':
     'Einer der Download-Ordner unten oder ein Ordner darin. Jeden anderen Ordner kannst du nur in der Weboberfläche setzen.',
   'edit.folderRefused': 'Dieser Ordner liegt außerhalb der Download-Ordner. Wähl einen davon oder einen Ordner darin.',
+  'edit.folderWatched':
+    'Der überwachte Ordner {watch} und {dir} überschneiden sich, dadurch könnte ein fertiger Download von selbst neue Links hinzufügen. Wähl zwei Ordner, die nicht ineinander liegen.',
   'edit.extractFolder': 'Entpack-Ordner',
   'edit.extractFolderHint': 'Leer lassen für den Ordner aus den Einstellungen.',
   'edit.password': 'Archiv-Passwort',

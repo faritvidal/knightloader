@@ -327,6 +327,8 @@ export const lt: Dict = {
   'edit.folderHint':
     'Vienas iš toliau esančių atsisiuntimų aplankų arba aplankas jame. Bet kurį kitą aplanką galima nustatyti tik žiniatinklio sąsajoje.',
   'edit.folderRefused': 'Šis aplankas yra už atsisiuntimų aplankų ribų. Pasirink vieną iš jų arba aplanką jame.',
+  'edit.folderWatched':
+    'Stebimas aplankas {watch} ir {dir} persidengia, todėl baigtas atsisiuntimas galėtų pats pridėti naujų nuorodų. Pasirink du aplankus, kurie nėra vienas kitame.',
   'edit.extractFolder': 'Išpakavimo aplankas',
   'edit.extractFolderHint': 'Palik tuščią, kad būtų naudojamas aplankas iš nustatymų.',
   'edit.password': 'Archyvo slaptažodis',

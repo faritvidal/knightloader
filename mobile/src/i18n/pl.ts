@@ -327,6 +327,8 @@ export const pl: Dict = {
   'edit.folderHint':
     'Jeden z folderów pobierania poniżej albo folder w nim. Każdy inny folder można ustawić tylko w interfejsie WWW.',
   'edit.folderRefused': 'Ten folder leży poza folderami pobierania. Wybierz jeden z nich albo folder w nim.',
+  'edit.folderWatched':
+    'Obserwowany folder {watch} i {dir} nakładają się, więc ukończone pobieranie mogłoby samo dodać nowe linki. Wybierz dwa foldery, z których żaden nie leży w drugim.',
   'edit.extractFolder': 'Folder rozpakowywania',
   'edit.extractFolderHint': 'Zostaw puste, aby użyć folderu z ustawień.',
   'edit.password': 'Hasło archiwum',

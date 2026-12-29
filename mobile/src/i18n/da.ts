@@ -327,6 +327,8 @@ export const da: Dict = {
   'edit.folderHint':
     'En af downloadmapperne herunder eller en mappe i en af dem. Alle andre mapper kan kun vælges i webgrænsefladen.',
   'edit.folderRefused': 'Den mappe ligger uden for downloadmapperne. Vælg en af dem eller en mappe i en af dem.',
+  'edit.folderWatched':
+    'Den overvågede mappe {watch} og {dir} overlapper, så en færdig download kan tilføje nye links af sig selv. Vælg to mapper, der ikke ligger inde i hinanden.',
   'edit.extractFolder': 'Udpakningsmappe',
   'edit.extractFolderHint': 'Lad stå tomt for mappen fra indstillingerne.',
   'edit.password': 'Arkivadgangskode',

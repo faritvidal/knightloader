@@ -328,6 +328,8 @@ export const fr: Dict = {
     'L’un des dossiers de téléchargement ci-dessous, ou un dossier à l’intérieur. Tout autre dossier ne se règle que dans l’interface web.',
   'edit.folderRefused':
     'Ce dossier est en dehors des dossiers de téléchargement. Choisis l’un d’eux, ou un dossier à l’intérieur.',
+  'edit.folderWatched':
+    'Le dossier surveillé {watch} et {dir} se chevauchent, un téléchargement terminé pourrait donc ajouter de nouveaux liens tout seul. Choisissez deux dossiers qui ne sont pas l’un dans l’autre.',
   'edit.extractFolder': 'Dossier d’extraction',
   'edit.extractFolderHint': 'Laissez vide pour utiliser le dossier des paramètres.',
   'edit.password': 'Mot de passe d\'archive',

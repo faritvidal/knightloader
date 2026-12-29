@@ -327,6 +327,8 @@ export const tr: Dict = {
   'edit.folderHint':
     'Aşağıdaki indirme klasörlerinden biri ya da içlerindeki bir klasör. Başka bir klasör yalnızca web arayüzünde ayarlanabilir.',
   'edit.folderRefused': 'Bu klasör indirme klasörlerinin dışında. Onlardan birini ya da içlerindeki bir klasörü seç.',
+  'edit.folderWatched':
+    'İzlenen klasör {watch} ile {dir} çakışıyor, bu yüzden biten bir indirme kendiliğinden yeni bağlantılar ekleyebilir. Birbirinin içinde olmayan iki klasör seç.',
   'edit.extractFolder': 'Ayıklama klasörü',
   'edit.extractFolderHint': 'Ayarlardaki klasör için boş bırak.',
   'edit.password': 'Arşiv parolası',

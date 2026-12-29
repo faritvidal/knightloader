@@ -327,6 +327,8 @@ export const nl: Dict = {
   'edit.folderHint':
     'Een van de downloadmappen hieronder, of een map daarin. Elke andere map kun je alleen in de webinterface instellen.',
   'edit.folderRefused': 'Die map ligt buiten de downloadmappen. Kies er een van, of een map daarin.',
+  'edit.folderWatched':
+    'De bewaakte map {watch} en {dir} overlappen, waardoor een voltooide download uit zichzelf nieuwe links kan toevoegen. Kies twee mappen die niet in elkaar liggen.',
   'edit.extractFolder': 'Uitpakmap',
   'edit.extractFolderHint': 'Laat leeg voor de map uit de instellingen.',
   'edit.password': 'Archiefwachtwoord',

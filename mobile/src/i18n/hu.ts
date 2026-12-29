@@ -327,6 +327,8 @@ export const hu: Dict = {
   'edit.folderHint':
     'Az alábbi letöltési mappák egyike vagy egy mappa bennük. Bármely más mappát csak a webes felületen lehet beállítani.',
   'edit.folderRefused': 'Ez a mappa a letöltési mappákon kívül van. Válassz egyet közülük, vagy egy mappát bennük.',
+  'edit.folderWatched':
+    'A figyelt {watch} mappa és a(z) {dir} átfedi egymást, ezért egy kész letöltés magától új linkeket adhatna hozzá. Válassz két olyan mappát, amely nincs egymásban.',
   'edit.extractFolder': 'Kibontási mappa',
   'edit.extractFolderHint': 'Hagyd üresen a beállításokban megadott mappához.',
   'edit.password': 'Archívum jelszava',

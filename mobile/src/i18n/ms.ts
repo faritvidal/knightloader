@@ -328,6 +328,8 @@ export const ms: Dict = {
     'Salah satu folder muat turun di bawah, atau folder di dalamnya. Folder lain hanya boleh ditetapkan dalam antara muka web.',
   'edit.folderRefused':
     'Folder itu berada di luar folder muat turun. Pilih salah satu daripadanya, atau folder di dalamnya.',
+  'edit.folderWatched':
+    'Folder pantauan {watch} dan {dir} bertindih, jadi muat turun yang selesai boleh menambah pautan baharu dengan sendirinya. Pilih dua folder yang tidak berada di dalam satu sama lain.',
   'edit.extractFolder': 'Folder ekstrak',
   'edit.extractFolderHint': 'Biarkan kosong untuk menggunakan folder daripada tetapan.',
   'edit.password': 'Kata laluan arkib',

@@ -328,6 +328,8 @@ export const es: Dict = {
     'Una de las carpetas de descarga de abajo, o una carpeta dentro de una de ellas. Cualquier otra carpeta solo se puede poner en la interfaz web.',
   'edit.folderRefused':
     'Esa carpeta está fuera de las carpetas de descarga. Elige una de ellas, o una carpeta dentro de una.',
+  'edit.folderWatched':
+    'La carpeta vigilada {watch} y {dir} se solapan, así que una descarga terminada podría añadir enlaces nuevos por sí sola. Elige dos carpetas que no estén una dentro de la otra.',
   'edit.extractFolder': 'Carpeta de extracción',
   'edit.extractFolderHint': 'Déjalo vacío para usar la carpeta de los ajustes.',
   'edit.password': 'Contraseña del archivo',

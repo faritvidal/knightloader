@@ -327,6 +327,8 @@ export const sv: Dict = {
   'edit.folderHint':
     'En av nedladdningsmapparna nedan, eller en mapp i en av dem. Alla andra mappar kan bara anges i webbgränssnittet.',
   'edit.folderRefused': 'Den mappen ligger utanför nedladdningsmapparna. Välj en av dem, eller en mapp i en av dem.',
+  'edit.folderWatched':
+    'Den bevakade mappen {watch} och {dir} överlappar, så en klar nedladdning kan lägga till nya länkar av sig själv. Välj två mappar som inte ligger i varandra.',
   'edit.extractFolder': 'Uppackningsmapp',
   'edit.extractFolderHint': 'Lämna tomt för mappen från inställningarna.',
   'edit.password': 'Arkivlösenord',

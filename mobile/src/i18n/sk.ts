@@ -327,6 +327,8 @@ export const sk: Dict = {
   'edit.folderHint':
     'Jeden z priečinkov na sťahovanie nižšie alebo priečinok v ňom. Akýkoľvek iný priečinok sa dá nastaviť iba vo webovom rozhraní.',
   'edit.folderRefused': 'Tento priečinok je mimo priečinkov na sťahovanie. Vyber jeden z nich alebo priečinok v ňom.',
+  'edit.folderWatched':
+    'Sledovaný priečinok {watch} a {dir} sa prekrývajú, takže dokončené sťahovanie by mohlo samo pridať nové odkazy. Zvoľ dva priečinky, ktoré neležia jeden v druhom.',
   'edit.extractFolder': 'Priečinok na rozbalenie',
   'edit.extractFolderHint': 'Nechaj prázdne pre priečinok z nastavení.',
   'edit.password': 'Heslo k archívu',

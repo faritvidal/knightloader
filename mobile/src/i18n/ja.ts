@@ -323,6 +323,8 @@ export const ja: Dict = {
   'edit.destination': '保存先フォルダー',
   'edit.folderHint': '下のダウンロードフォルダーのどれか、またはその中のフォルダーです。それ以外のフォルダーはウェブ画面でしか設定できません。',
   'edit.folderRefused': 'そのフォルダーはダウンロードフォルダーの外にあります。どれか一つ、またはその中のフォルダーを選んでください。',
+  'edit.folderWatched':
+    '監視フォルダー {watch} と {dir} が重なっているため、完了したダウンロードが勝手に新しいリンクを追加するおそれがあります。互いの中に入っていない 2 つのフォルダーを選んでください。',
   'edit.extractFolder': '展開フォルダー',
   'edit.extractFolderHint': '空欄なら設定で決めたフォルダーを使います。',
   'edit.password': 'アーカイブのパスワード',

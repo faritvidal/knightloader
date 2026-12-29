@@ -327,6 +327,8 @@ export const no: Dict = {
   'edit.folderHint':
     'En av nedlastingsmappene under, eller en mappe inni en av dem. Alle andre mapper kan bare settes i nettgrensesnittet.',
   'edit.folderRefused': 'Den mappen ligger utenfor nedlastingsmappene. Velg en av dem, eller en mappe inni en av dem.',
+  'edit.folderWatched':
+    'Den overvåkede mappen {watch} og {dir} overlapper, så en ferdig nedlasting kan legge til nye lenker av seg selv. Velg to mapper som ikke ligger inni hverandre.',
   'edit.extractFolder': 'Utpakkingsmappe',
   'edit.extractFolderHint': 'La stå tomt for mappen fra innstillingene.',
   'edit.password': 'Arkivpassord',

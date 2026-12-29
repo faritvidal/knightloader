@@ -254,8 +254,8 @@ export function nameFault(name: string): TranslationKey | null {
   return /[\\/]/.test(name) ? 'edit.rename.separator' : null;
 }
 
-/** A refused rename's code (app.RenameRefusal) and what the window says for it. */
-const RENAME_REFUSALS: Partial<Record<string, TranslationKey>> = {
+/** A refused save's code (app.RenameRefusal, settings.PathProblem) and what the window says for it. */
+const REFUSALS: Partial<Record<string, TranslationKey>> = {
   torrent: 'edit.rename.torrent',
   unpacking: 'edit.rename.unpacking',
   volume: 'edit.rename.volume',
@@ -267,6 +267,7 @@ const RENAME_REFUSALS: Partial<Record<string, TranslationKey>> = {
   folderExists: 'edit.rename.folderExists',
   dataFolder: 'edit.rename.dataFolder',
   notMoved: 'edit.rename.notMoved',
+  'pathProblem.watchOverlap': 'edit.folderWatched',
 };
 
 /**
@@ -282,7 +283,7 @@ export function editRefusal(
 ): string | null {
   if (!(e instanceof ApiError) || !e.code) return null;
   if (e.code === 'ownLoginNeeded' && sentDir) return t('edit.folderRefused');
-  const key = RENAME_REFUSALS[e.code];
+  const key = REFUSALS[e.code];
   return key ? t(key, e.params) : null;
 }
 

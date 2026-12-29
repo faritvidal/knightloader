@@ -228,6 +228,19 @@ async function open(target, packages = ['Batch', 'Other']) {
 }
 
 {
+  const w = await open({ kind: 'link', task: task('a') });
+  const params = { dir: '/media/in/films', watch: '/media/in' };
+  refuse = (path) =>
+    path === '/tasks/options'
+      ? refusal.refusedCall(400, JSON.stringify({ error: 'overlap', code: 'pathProblem.watchOverlap', params }))
+      : null;
+  await w.type('edit.extractFolder', params.dir);
+  await w.save();
+  refuse = () => null;
+  expect('a folder inside a watched one is refused with both names', w.words().includes(t('edit.folderWatched', params)), true);
+}
+
+{
   const w = await open({ kind: 'link', task: task('a', { infoHash: 'abc', status: 'running' }) });
   expect('a torrent offers no name box and says why', [w.box('edit.name'), w.words().includes(t('edit.rename.torrent'))], [undefined, true]);
 }

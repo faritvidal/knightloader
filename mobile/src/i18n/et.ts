@@ -327,6 +327,8 @@ export const et: Dict = {
   'edit.folderHint':
     'Üks allolevatest allalaadimiskaustadest või kaust selle sees. Iga teist kausta saab määrata ainult veebiliideses.',
   'edit.folderRefused': 'See kaust on väljaspool allalaadimiskaustu. Vali üks neist või kaust selle sees.',
+  'edit.folderWatched':
+    'Jälgitav kaust {watch} ja {dir} kattuvad, nii et valmis allalaadimine võib ise uusi linke lisada. Vali kaks kausta, mis ei asu teineteise sees.',
   'edit.extractFolder': 'Lahtipakkimise kaust',
   'edit.extractFolderHint': 'Jäta tühjaks, et kasutada seadetes määratud kausta.',
   'edit.password': 'Arhiivi parool',
