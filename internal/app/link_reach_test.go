@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"fmt"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -301,5 +302,47 @@ func TestALinkNobodyAskedForIsNotLookedUpWithAStoredLogin(t *testing.T) {
 		if tasks[0].Error != "" {
 			t.Errorf("%s: the server was asked: %s", name, tasks[0].Error)
 		}
+	}
+}
+
+func TestSlowTorrentHostsDoNotHideOneInTheHomeNetwork(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
+	defer cancel()
+	hosts := make([]string, 200)
+	for i := range hosts {
+		hosts[i] = fmt.Sprintf("slow%d.example", i)
+	}
+	hosts = append(hosts, "nas.home")
+	var open, most atomic.Int32
+	got := innermostScope(ctx, hosts, func(ctx context.Context, host string) httpx.Scope {
+		if ctx.Err() != nil {
+			return httpx.ScopePublic
+		}
+		if host == "nas.home" {
+			return httpx.ScopeLocal
+		}
+		n := open.Add(1)
+		defer open.Add(-1)
+		for m := most.Load(); n > m && !most.CompareAndSwap(m, n); m = most.Load() {
+		}
+		<-ctx.Done()
+		return httpx.ScopePublic
+	})
+	if got != httpx.ScopeLocal {
+		t.Errorf("scope = %v, want the innermost one while hosts are left unchecked", got)
+	}
+	if n := most.Load(); n > 64 {
+		t.Errorf("%d lookups at once, want at most 64", n)
+	}
+}
+
+func TestInnermostScopeOfTorrentHosts(t *testing.T) {
+	scopes := map[string]httpx.Scope{"a.example": httpx.ScopePublic, "nas.home": httpx.ScopeLocal}
+	look := func(_ context.Context, host string) httpx.Scope { return scopes[host] }
+	if got := innermostScope(context.Background(), []string{"a.example", "nas.home", "a.example"}, look); got != httpx.ScopeLocal {
+		t.Errorf("scope = %v, want the home network", got)
+	}
+	if got := innermostScope(context.Background(), []string{"a.example"}, look); got != httpx.ScopePublic {
+		t.Errorf("scope = %v, want public", got)
 	}
 }

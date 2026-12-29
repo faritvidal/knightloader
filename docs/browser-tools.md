@@ -71,7 +71,7 @@ On the settings page you choose what a click downloads on each site. **All other
 
 With **Watch the clipboard** on, every link you copy anywhere goes to your default instance while the browser is running. Only the links leave the browser, no other text.
 
-Magnet links and links that lead into your home network, such as `http://192.168.1.20/film.mkv`, or to one of your own servers under **Accounts** are added only after you say yes in the extension's popup, because a website can put a link on your clipboard without you noticing. If the popup does not open by itself, the KnightLoader icon in the toolbar shows a badge with three dots. Click the icon to answer.
+Magnet links and links that lead into your home network, such as `http://192.168.1.20/film.mkv`, or to one of your own servers under **Accounts**, are added only after you say yes in the extension's popup, because a website can put a link on your clipboard without you noticing. If the popup does not open by itself, the KnightLoader icon in the toolbar shows a badge with three dots. Click the icon to answer.
 
 The desktop app and the web interface can watch too, under **Settings > Link collector**, and ask the same question. If another device already watches the clipboard, the extension asks whether to switch the watch off there. With both on, each link is sent twice. You only get it twice if the two send to different instances, because one instance puts it in the list once.
 

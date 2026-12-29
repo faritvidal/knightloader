@@ -290,3 +290,11 @@ func TestAListFetchedThroughTheTunnelIsNotLookedUpHere(t *testing.T) {
 type roundTrip func(*http.Request) (*http.Response, error)
 
 func (f roundTrip) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+func TestTrackersNotLookedUpInTimeAreLeftOut(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if got := within(ctx, httpx.ScopePublic, []string{"udp://tracker.invalid:1337/announce"}); len(got) > 0 {
+		t.Errorf("kept %q without a lookup", got)
+	}
+}

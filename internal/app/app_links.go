@@ -707,9 +707,26 @@ func torrentScope(uri string) httpx.Scope {
 	if err != nil {
 		return httpx.ScopeLocal
 	}
+	return innermostScope(ctx, hosts, func(ctx context.Context, host string) httpx.Scope {
+		return httpx.ScopeOfHostFor(ctx, httpx.ClassTorrents, host)
+	})
+}
+
+// innermostScope looks up hosts with scopeOf, 64 at a time. Hosts still waiting
+// for their turn when ctx ends may lead anywhere, or a torrent could hide one
+// behind many names that take long to look up.
+func innermostScope(ctx context.Context, hosts []string, scopeOf func(context.Context, string) httpx.Scope) httpx.Scope {
+	turns := make(chan struct{}, 64)
 	scopes := make(chan httpx.Scope, len(hosts))
 	for _, h := range hosts {
-		go func() { scopes <- httpx.ScopeOfHostFor(ctx, httpx.ClassTorrents, h) }()
+		turns <- struct{}{}
+		if ctx.Err() != nil {
+			return httpx.ScopeLocal
+		}
+		go func() {
+			defer func() { <-turns }()
+			scopes <- scopeOf(ctx, h)
+		}()
 	}
 	innermost := httpx.ScopePublic
 	for range hosts {

@@ -182,7 +182,8 @@ func (l *List) fetch(ctx context.Context, address string) ([]string, error) {
 }
 
 // lookupWait is how long the trackers of a list get to be looked up. Lists name
-// many that are long gone, and one without an address stays in.
+// many that are long gone, and one without an address stays in. One whose turn
+// never came is left out.
 const lookupWait = 15 * time.Second
 
 // within is trackers without those further inside the network than limit.
@@ -194,6 +195,9 @@ func within(ctx context.Context, limit httpx.Scope, trackers []string) []string 
 	var wg sync.WaitGroup
 	for i, t := range trackers {
 		turns <- struct{}{}
+		if ctx.Err() != nil {
+			break
+		}
 		wg.Go(func() {
 			defer func() { <-turns }()
 			u, err := url.Parse(t)
