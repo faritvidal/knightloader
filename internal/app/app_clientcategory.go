@@ -15,7 +15,7 @@ import (
 )
 
 // checkCategoryFolder refuses the folder of a category still to be created when
-// it overlaps the watch folder.
+// it overlaps a watched folder.
 func (a *App) checkCategoryFolder(name, dir string) error {
 	stored := a.Settings.Get()
 	if _, found := stored.CategoryByName(name); found {
@@ -23,7 +23,7 @@ func (a *App) checkCategoryFolder(name, dir string) error {
 	}
 	with := stored
 	with.Categories = append(slices.Clone(stored.Categories), settings.Category{Name: name, Dir: dir})
-	return settings.CheckWatchFolder(a.DataDir, stored, with)
+	return a.CheckWatchFolders(with)
 }
 
 // CategoryNamed returns the id of the category a download client such as
@@ -58,9 +58,10 @@ func (a *App) ClientCategory(name, dir string) (string, error) {
 	switch dir = strings.TrimSpace(dir); {
 	case dir == "":
 		dir = filepath.Join(base, sanitizeSegment(name))
-	case !filepath.IsAbs(dir):
-		dir = filepath.Join(base, dir)
 	default:
+		if !filepath.IsAbs(dir) {
+			dir = filepath.Join(base, dir)
+		}
 		if err := a.checkCategoryFolder(name, dir); err != nil {
 			return "", err
 		}
@@ -84,6 +85,9 @@ func (a *App) ClientCategory(name, dir string) (string, error) {
 // be one.
 func (a *App) GrabFolder(category, dir, name string) (string, error) {
 	base := strings.TrimSpace(dir)
+	if err := a.CheckPickedFolder(base); err != nil {
+		return "", err
+	}
 	if base == "" {
 		base = settings.FixedPrefix(a.Settings.Get().CategoryFor(category).Dir)
 	}

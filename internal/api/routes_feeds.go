@@ -374,6 +374,10 @@ func saveFeeds(w http.ResponseWriter, a *app.App, rows []feed.Subscription) ([]f
 		writeValidationError(w, err)
 		return nil, false
 	}
+	if err := a.CheckWatchFolders(preview); err != nil {
+		writeValidationError(w, err)
+		return nil, false
+	}
 	applied, err := a.PatchSettings(patch)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)

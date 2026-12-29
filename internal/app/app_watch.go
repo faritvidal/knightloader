@@ -39,11 +39,13 @@ func watchFolders(s settings.Settings) []watch.Folder {
 		out = append(out, watch.Folder{Dir: dir})
 	}
 	add(s.WatchDir)
-	for _, dir := range filepath.SplitList(os.Getenv(envWatchDirs)) {
+	for _, dir := range extraWatchDirs() {
 		add(dir)
 	}
 	return out
 }
+
+func extraWatchDirs() []string { return filepath.SplitList(os.Getenv(envWatchDirs)) }
 
 func watchedFolders(s settings.Settings) []string {
 	var out []string
@@ -51,6 +53,19 @@ func watchedFolders(s settings.Settings) []string {
 		out = append(out, f.Dir)
 	}
 	return out
+}
+
+// CheckWatchFolders refuses next when it puts a watched folder, KL_WATCH_DIRS
+// included, and a folder downloads are written to into each other (see
+// settings.CheckWatchFolder).
+func (a *App) CheckWatchFolders(next settings.Settings) error {
+	return settings.CheckWatchFolder(a.DataDir, a.Settings.Get(), next, extraWatchDirs()...)
+}
+
+// CheckPickedFolder refuses a folder picked for single downloads when it
+// overlaps a watched one.
+func (a *App) CheckPickedFolder(dir string) error {
+	return settings.CheckApartFromWatched(strings.TrimSpace(dir), watchedFolders(a.Settings.Get())...)
 }
 
 // applyWatchFolders makes the running watcher match the configuration. It runs
@@ -190,6 +205,8 @@ func (a *App) applyWatchJobOptions(staged, ids []string, j watch.Job) {
 		// Looking at a folder on another machine signs in there with the
 		// Windows account.
 		log.Printf("dropped job: the folder %q is on another machine and not among the download folders, so the usual folder is used", j.Dir)
+	case a.CheckPickedFolder(j.Dir) != nil:
+		log.Printf("dropped job: the folder %q and a watched one overlap, so the usual folder is used", j.Dir)
 	default:
 		dir := j.Dir
 		opts.Dir, set = &dir, true

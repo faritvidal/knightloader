@@ -21,6 +21,7 @@ import {
   type PriorityChoice,
 } from '../lib/api';
 import { useT, type TranslationKey } from '../lib/i18n';
+import { taskRefusal } from '../lib/taskRefusal';
 import { useToast } from '../lib/toast';
 import { stagedReport } from '../lib/intake';
 import { useUIState } from '../lib/uistate';
@@ -159,7 +160,7 @@ export function AddLinksForm({
       if (dir.trim()) setRecent(pushRecent(recent, dir.trim()));
       onStaged(report, submittedCount);
     } catch (e) {
-      toast(t('list.failed', { error: e instanceof Error ? e.message : String(e) }), 'fail', 'action-failed');
+      toast(taskRefusal(e, t) ?? t('list.failed', { error: e instanceof Error ? e.message : String(e) }), 'fail', 'action-failed');
       setShake((n) => n + 1);
     } finally {
       setBusy(false);

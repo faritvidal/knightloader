@@ -55,8 +55,8 @@ func relative(dir string, template bool) bool {
 // translates: "notAbsolute", "cannotCreate", "cannotWrite", "dataFolder" or
 // "holdsDataFolder", or "watchOverlap" for a watch folder that overlaps Dir.
 type PathProblem struct {
-	// Field is the folder's key in the settings document, set by CheckFolders
-	// and empty for a folder that is not a top-level setting.
+	// Field is the folder's key or dotted path in the settings document, empty
+	// for a folder outside it.
 	Field string
 	What  string
 	Code  string

@@ -388,6 +388,34 @@ func TestAFolderThatDoesNotFitHereFailsOnlyItself(t *testing.T) {
 	}
 }
 
+func TestAJDRuleForAWatchedFolderComesOverSwitchedOff(t *testing.T) {
+	watched := t.TempDir()
+	a, _ := newRuleApp(t, func(s *settings.Settings, _ string) { s.WatchDir = watched })
+	dir := t.TempDir()
+	jdimporttest.Write(t, dir, jdimporttest.Config{Packagizer: []map[string]any{jdimporttest.Rule("mkv to films", map[string]any{
+		"filetypeFilter":      map[string]any{"enabled": true, "matchType": "IS", "customs": "mkv"},
+		"downloadDestination": filepath.Join(watched, "films"),
+	})}})
+	p, err := a.ReadJDImport(os.DirFS(dir))
+	if err != nil {
+		t.Fatal(err)
+	}
+	it := itemByName(t, p, JDGroupPackagizer, "mkv to films")
+	if !it.Off || it.Ticked || len(it.Notes) == 0 {
+		t.Errorf("rule = %+v, want it offered off, unticked and with a note", it)
+	}
+	check := func(preview settings.Settings, _ map[string]json.RawMessage) error {
+		return settings.CheckWatchFolder(a.DataDir, a.Settings.Get(), preview)
+	}
+	rep, err := a.ApplyJDImport(p.Token, []string{it.ID}, check)
+	if err != nil || len(rep.Failed) > 0 {
+		t.Fatalf("report = %+v (%v), want the rule taken over", rep, err)
+	}
+	if got := a.Settings.Get().Packagizer.Rules; len(got) != 1 || !got[0].Disabled {
+		t.Errorf("rules = %+v, want the one, switched off", got)
+	}
+}
+
 func TestAPreviewPushedOutByNewerReadsSaysSoOnEveryApply(t *testing.T) {
 	a, _ := newRuleApp(t, func(s *settings.Settings, base string) {})
 	dir := t.TempDir()

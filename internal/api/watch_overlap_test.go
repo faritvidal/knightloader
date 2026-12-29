@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/junkerderprovinz/knightloader/internal/feed"
+	"github.com/junkerderprovinz/knightloader/internal/rules"
 	"github.com/junkerderprovinz/knightloader/internal/settings"
 )
 
@@ -29,6 +31,10 @@ func TestASaveThatPutsTheWatchFolderAmongTheDownloadsIsRefused(t *testing.T) {
 		{"downloadDir", map[string]any{"downloadDir": watch}},
 		{"extractTo", map[string]any{"extractTo": filepath.Join(watch, "unpacked")}},
 		{"extractMoveTo", map[string]any{"extractMoveTo": watch}},
+		{"packagizer.rules.0.action.downloadDir", map[string]any{"packagizer": rules.Set{Rules: []rules.Rule{
+			{Action: rules.Action{DownloadDir: filepath.Join(watch, "<jd:packagename>")}},
+		}}}},
+		{"feeds.0.dir", map[string]any{"feeds": []feed.Subscription{{URL: "https://192.0.2.10/rss.xml", Dir: watch}}}},
 	} {
 		status, out := owner(http.MethodPatch, "/api/settings", body(c.patch))
 		var refusal struct {
@@ -45,7 +51,7 @@ func TestASaveThatPutsTheWatchFolderAmongTheDownloadsIsRefused(t *testing.T) {
 	}
 }
 
-func TestAnExtractionFolderForOnePackageInTheWatchFolderIsRefused(t *testing.T) {
+func TestAPickedFolderInTheWatchFolderIsRefused(t *testing.T) {
 	t.Parallel()
 	a, _, _, _, owner := groupServer(t)
 	watch := t.TempDir()
@@ -54,15 +60,29 @@ func TestAnExtractionFolderForOnePackageInTheWatchFolderIsRefused(t *testing.T) 
 	if _, err := a.ApplySettings(s); err != nil {
 		t.Fatal(err)
 	}
-	b, _ := json.Marshal(map[string]any{"ids": []string{"x"}, "extractDir": filepath.Join(watch, "unpacked")})
-	status, out := owner(http.MethodPost, "/api/tasks/options", string(b))
-	var refusal struct {
-		Code   string
-		Params map[string]string
+	picked := filepath.Join(watch, "films")
+	for _, c := range []struct {
+		method, path string
+		body         any
+	}{
+		{http.MethodPost, "/api/tasks/options", map[string]any{"ids": []string{"x"}, "extractDir": picked}},
+		{http.MethodPost, "/api/tasks/options", map[string]any{"ids": []string{"x"}, "dir": picked}},
+		{http.MethodPost, "/api/links", map[string]any{"links": "https://host.example/film.bin", "dir": picked}},
+		{http.MethodPut, "/api/feeds/subscriptions", []feed.Subscription{{URL: "https://192.0.2.10/rss.xml", Dir: picked}}},
+	} {
+		b, _ := json.Marshal(c.body)
+		status, out := owner(c.method, c.path, string(b))
+		var refusal struct {
+			Code   string
+			Params map[string]string
+		}
+		_ = json.Unmarshal(out, &refusal)
+		if status != http.StatusBadRequest || refusal.Code != "pathProblem.watchOverlap" || refusal.Params["watch"] != watch {
+			t.Errorf("%s with %s answered %d: %s", c.path, b, status, out)
+		}
 	}
-	_ = json.Unmarshal(out, &refusal)
-	if status != http.StatusBadRequest || refusal.Code != "pathProblem.watchOverlap" || refusal.Params["watch"] != watch {
-		t.Errorf("answered %d: %s", status, out)
+	if n := len(a.Tasks()); n != 0 {
+		t.Errorf("%d links were added all the same", n)
 	}
 }
 

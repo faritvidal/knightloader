@@ -431,6 +431,7 @@ function RuleCards() {
             {problemsFor(openRule).length > 0 && <p className="text-meta text-statusFail">{t('settings.rules.notRunning')}</p>}
             <RuleEditor
               rule={rules[openRule]}
+              field={`${FIELD[flavour]}.rules.${openRule}`}
               flavour={flavour}
               grammar={grammar}
               problems={problemsFor(openRule)}
@@ -644,7 +645,7 @@ function RuleRow({
       {/* On the row, so a broken rule is found without opening each. The
           engine drops a rule with any problem whole. */}
       {broken && <p className="pb-2.5 ps-12 text-meta text-statusFail">{t('settings.rules.notRunning')}</p>}
-      <RowRefusal field={`${FIELD[flavour]}.rules.${index}`} className="ps-12" />
+      <RowRefusal field={`${FIELD[flavour]}.rules.${index}`} below className="ps-12" />
     </li>
   );
 }

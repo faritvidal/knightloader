@@ -284,7 +284,7 @@ func (a *App) AddLinkBatch(urls []string, pkg string, origin core.Origin, opts L
 		}
 	}
 	if touched {
-		if err := a.SetTaskOptions(ids, to); err != nil {
+		if err := a.setTaskOptions(ids, to); err != nil {
 			// The batch already exists and is on screen, so failing the request
 			// here would suggest the links were lost.
 			log.Printf("add-links: could not apply the batch's own options: %v", err)

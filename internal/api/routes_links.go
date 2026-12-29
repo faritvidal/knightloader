@@ -163,6 +163,10 @@ func registerLinks(reg *Registry, a *app.App) {
 				if body.Clipboard {
 					opts = opts.OffClipboard()
 				}
+				if err := a.CheckPickedFolder(body.Dir); err != nil {
+					writeTaskRefusal(w, err)
+					return
+				}
 				var err error
 				batch, err = a.AddLinkBatch(urls, body.Package, origin, opts)
 				if err != nil {
