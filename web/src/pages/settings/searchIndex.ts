@@ -838,7 +838,7 @@ export const SETTINGS_INDEX: Record<string, SettingsCard[]> = {
         { key: 'settings.reconnect.requestBody', hint: 'settings.reconnect.requestBodyHint' },
         { key: 'settings.reconnect.importLabel', hint: 'settings.reconnect.importHint' },
       ],
-      body: ['settings.modules.about.reconnect', 'settings.reconnect.upnpState'],
+      body: ['settings.modules.about.reconnect', 'settings.reconnect.upnpState', 'settings.reconnect.passwordArgHint'],
     },
     {
       title: 'picture.reconnect.router',
