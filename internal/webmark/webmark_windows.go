@@ -23,6 +23,13 @@ func streamOf(path string) string {
 // leaves it without one, and the file keeps its modification time. A mark an
 // archive brought along is replaced, since it can say anything.
 func Set(path string) {
+	// Writing a stream creates the file it belongs to. The open file cannot be
+	// renamed or removed meanwhile, so none appears under a name just left.
+	f, err := os.Open(path)
+	if err != nil {
+		return
+	}
+	defer f.Close()
 	info, err := os.Lstat(path)
 	if err != nil || !info.Mode().IsRegular() {
 		return

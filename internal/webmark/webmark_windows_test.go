@@ -1,11 +1,16 @@
 package webmark
 
 import (
+	"errors"
+	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/junkerderprovinz/knightloader/internal/fsretry"
 )
 
 func TestAMarkedFileComesFromTheInternetAndKeepsItsTime(t *testing.T) {
@@ -88,5 +93,27 @@ func TestAMissingFileIsNotCreated(t *testing.T) {
 	Set(path)
 	if _, err := os.Stat(path); !os.IsNotExist(err) {
 		t.Errorf("a mark on a missing file: %v", err)
+	}
+}
+
+func TestAFileRenamedWhileItIsMarkedLeavesNothingUnderItsOldName(t *testing.T) {
+	dir := t.TempDir()
+	for i := range 400 {
+		from := filepath.Join(dir, fmt.Sprintf("%d.part", i))
+		if err := os.WriteFile(from, []byte("x"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		done := make(chan struct{})
+		go func() {
+			defer close(done)
+			Set(from)
+		}()
+		if err := fsretry.Rename(from, filepath.Join(dir, fmt.Sprintf("%d.txt", i))); err != nil {
+			t.Fatal(err)
+		}
+		<-done
+		if _, err := os.Lstat(from); !errors.Is(err, fs.ErrNotExist) {
+			t.Fatalf("a file is back under the old name after %d renames", i+1)
+		}
 	}
 }
