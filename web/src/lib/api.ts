@@ -4587,8 +4587,8 @@ export async function fetchInstances(): Promise<Instance[]> {
 export const putAwayDroppedInstances = async () =>
   ok(await fetch('/api/connect/dropped-instances', { method: 'DELETE' }));
 
-/** putAwayOpenWords puts away the note that the twelve words were open to
- *  anybody before the first password. */
+/** putAwayOpenWords puts away the hint about the twelve words having been open
+ *  to anybody before the first password. */
 export const putAwayOpenWords = async () => ok(await fetch('/api/connect/open-words', { method: 'DELETE' }));
 
 /** Which relay an instance uses. 'off' suits instances that all sit on one
