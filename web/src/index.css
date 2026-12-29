@@ -9371,7 +9371,7 @@ a.glim-version-number {
   .glim-window--picture > :is(.glim-window-body, .glim-give-body) { padding-top: var(--space-8); }
   .glim-window--picture > .glim-modal-foot { padding-inline: var(--space-10); }
   /* The box, and not its press area, lines up with the question. */
-  .glim-window--picture .glim-window-start > .glim-checkbox { margin-inline-start: calc(-1 * var(--space-3)); }
+  :is(.glim-window--picture .glim-window-start, .kl-window-aside) > .glim-checkbox { margin-inline-start: calc(-1 * var(--space-3)); }
   /* A window about one service shows that service's logo there, and the band
      takes the brand's colour from edge to edge. */
   .glim-window-picture:has(> .glim-window-logo) {
@@ -9597,7 +9597,30 @@ a.glim-version-number {
   :where(:root:not([data-layout="flat"]) .glim-panel) .glim-instance {
     --pill-ground: var(--stone-surface3);
   }
-  /* The box of a row that switches on and off (a checkbox item of a menu). */
+  /* The checkbox (Checkbox, and the box of a menu's checkbox item): the one
+     place a box stands instead of a switch (rule 39). Drawn rather than the
+     system's, at the control radius held small enough to stay a box, and when
+     ticked the accent with the tick in its contrast ink. */
+  .glim-checkbox {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-5);
+    min-height: 2rem;
+    padding-inline: var(--space-3);
+    border-radius: var(--radius-control);
+    text-align: start;
+    cursor: pointer;
+  }
+  .glim-checkbox:hover { background-color: var(--hover); }
+  /* A locked box is grey with a grey tick rather than a dimmed accent, which
+     muddies to olive on the dark ramps. */
+  .glim-checkbox:disabled {
+    color: var(--stone-text-muted);
+    cursor: default;
+  }
+  .glim-checkbox:disabled:hover { background-color: transparent; }
+  .glim-checkbox:disabled > .glim-checkbox-box { background-color: var(--stone-surface3); }
+  .glim-checkbox:disabled[aria-checked="true"] > .glim-checkbox-box { color: var(--stone-text-muted); }
   .glim-checkbox-box {
     display: grid;
     flex: none;
@@ -9615,6 +9638,24 @@ a.glim-version-number {
   [aria-checked="true"] > .glim-checkbox-box {
     background-color: var(--accent);
     color: var(--accent-contrast);
+  }
+  /* The tick draws itself in, and the box gives a little under the press. */
+  @media (prefers-reduced-motion: no-preference) {
+    .glim-checkbox-tick { transition: stroke-dashoffset var(--motion-shape-dur) var(--motion-ease); }
+    .glim-checkbox-box { transition: background-color var(--motion-shape-dur) var(--motion-ease), scale var(--motion-check-dur) var(--motion-spring); }
+    .glim-checkbox:active:not(:disabled) > .glim-checkbox-box { scale: 0.92; }
+  }
+  /* The slim checkbox: the box alone, for a row or a cell of a dense list,
+     where the frame's padding and hover ground would crowd the row. The row
+     around it gives the hover, and the box only firms up. */
+  .glim-checkbox--slim {
+    min-height: 0;
+    padding: 0;
+    border-radius: min(var(--radius-control), 5px);
+  }
+  .glim-checkbox--slim:hover { background-color: transparent; }
+  .glim-checkbox--slim[aria-checked="false"]:not(:disabled):hover > .glim-checkbox-box {
+    background-color: var(--hover);
   }
   :where(.glim-pill) {
     background-color: var(--pill-ground, var(--stone-surface2));

@@ -43,12 +43,12 @@ async function show() {
 it('puts its own actions in one row at its foot, after the box that switches it off', async () => {
   await show();
   const foot = host.querySelector('footer')!;
-  expect(foot.querySelector('input[type="checkbox"]')).not.toBeNull();
+  expect(foot.querySelector('[role="checkbox"]')?.getAttribute('aria-checked')).toBe('false');
   expect(foot.lastElementChild!.textContent).toBe('Restore all');
 });
 
 it('goes away once its box is ticked', async () => {
   await show();
-  await act(async () => host.querySelector<HTMLInputElement>('footer input[type="checkbox"]')!.click());
+  await act(async () => host.querySelector<HTMLElement>('footer [role="checkbox"]')!.click());
   expect(host.querySelector('section')).toBeNull();
 });

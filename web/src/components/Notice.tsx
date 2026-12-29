@@ -1,10 +1,11 @@
 import type { ReactNode } from 'react';
+import { Checkbox } from '@glimstone/react/Checkbox';
 import { useDialogMute, type DialogId } from '../lib/dialogmute';
 import { middleEllipsis } from '../lib/format';
 import { useT } from '../lib/i18n';
 import { IconClose } from '../lib/icons';
 import { Tip } from './columns';
-import { Button, Checkbox, InfoBubble } from './ui';
+import { Button, InfoBubble } from './ui';
 
 /**
  * Notice is a short list that wants a look but no answer, such as links that
@@ -58,7 +59,7 @@ export function Notice({
       </div>
       <footer className="flex flex-wrap items-center justify-end gap-2">
         <Checkbox
-          className="me-auto"
+          className="-ms-1.5 me-auto text-sm text-stone-textSub"
           label={t('notice.dontShowAgain')}
           checked={false}
           onChange={(off) => dialogs.setMuted(id, off)}

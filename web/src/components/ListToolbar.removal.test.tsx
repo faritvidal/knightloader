@@ -141,7 +141,7 @@ describe('removing downloads', () => {
   });
 
   it('offers to stop asking only while nothing goes from disk', async () => {
-    const mute = () => dialog()?.querySelector<HTMLElement>('[role="checkbox"], input[type="checkbox"]') ?? null;
+    const mute = () => dialog()?.querySelector<HTMLElement>('[role="checkbox"]') ?? null;
     await list();
     await press('remove');
     await act(async () => mute()!.click());
