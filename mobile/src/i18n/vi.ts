@@ -144,6 +144,7 @@ export const vi: Dict = {
   'skipped.reason.protectorEmpty': 'Thư mục này trên {host} không có liên kết nào.',
   'skipped.reason.protectorUnreadable': 'KnightLoader không đọc được trang {host} này.',
   'skipped.reason.protectorNoBrowser': '{host} chỉ hiển thị trang này trong trình duyệt, và KnightLoader không tìm thấy trình duyệt nào để mở nó.',
+  'skipped.reason.protectorMagnets': 'KnightLoader đã bỏ qua các liên kết magnet của trang này ({n}) vì địa chỉ do một trang web hoặc tính năng theo dõi bảng nhớ tạm gửi đến. Nếu muốn có chúng, hãy tự thêm địa chỉ.',
   'skipped.reason.container': 'Container không cho ra liên kết nào: {detail}',
   'skipped.reason.nzb': 'Không dịch vụ Usenet nào nhận tệp .nzb này: {detail}',
   'skipped.reason.torrent': 'Không đọc được tệp .torrent: {detail}',

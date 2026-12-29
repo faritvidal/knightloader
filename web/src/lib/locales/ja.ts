@@ -4535,6 +4535,7 @@ export const ja: Dict = {
   'skipped.reason.protectorEmpty': '{host} のこのフォルダーにはリンクがありません。',
   'skipped.reason.protectorUnreadable': 'KnightLoader はこの {host} のページを読み取れません。',
   'skipped.reason.protectorNoBrowser': '{host} はこのページをブラウザーでしか表示せず、KnightLoader は開くためのブラウザーを見つけられませんでした。',
+  'skipped.reason.protectorMagnets': 'アドレスがウェブサイトまたはクリップボードの監視から送られたため、KnightLoader はこのページのマグネットリンク ({n}) を追加しませんでした。必要な場合は、アドレスを自分で追加してください。',
   'skipped.reason.container': 'コンテナーからリンクが一つも得られませんでした: {detail}',
   'skipped.reason.nzb': 'この .nzb を引き受けた Usenet サービスはありませんでした: {detail}',
   'skipped.reason.torrent': '.torrent ファイルを読み取れませんでした: {detail}',

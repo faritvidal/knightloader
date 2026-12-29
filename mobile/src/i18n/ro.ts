@@ -144,6 +144,7 @@ export const ro: Dict = {
   'skipped.reason.protectorEmpty': 'Acest folder de pe {host} nu conține linkuri.',
   'skipped.reason.protectorUnreadable': 'KnightLoader nu poate citi această pagină de pe {host}.',
   'skipped.reason.protectorNoBrowser': '{host} afișează această pagină doar într-un browser, iar KnightLoader nu a găsit niciun browser în care s-o deschidă.',
+  'skipped.reason.protectorMagnets': 'KnightLoader a lăsat deoparte linkurile magnet de pe această pagină ({n}), pentru că adresa a fost trimisă de un site sau de monitorizarea clipboardului. Dacă le vrei, adaugă tu adresa.',
   'skipped.reason.container': 'Containerul nu a dat niciun link: {detail}',
   'skipped.reason.nzb': 'Niciun serviciu Usenet nu a preluat acest .nzb: {detail}',
   'skipped.reason.torrent': 'Fișierul .torrent nu a putut fi citit: {detail}',

@@ -144,6 +144,7 @@ export const ar: Dict = {
   'skipped.reason.protectorEmpty': 'لا يحتوي هذا المجلد على {host} على أي روابط.',
   'skipped.reason.protectorUnreadable': 'لا يستطيع KnightLoader قراءة صفحة {host} هذه.',
   'skipped.reason.protectorNoBrowser': 'لا يعرض {host} هذه الصفحة إلا في متصفح، ولم يجد KnightLoader أي متصفح لفتحها.',
+  'skipped.reason.protectorMagnets': 'ترك KnightLoader الروابط المغناطيسية في هذه الصفحة ({n}) لأن موقع ويب أو مراقبة الحافظة أرسل العنوان. إذا أردتها فأضف العنوان بنفسك.',
   'skipped.reason.container': 'لم تُعطِ الحاوية أي روابط: {detail}',
   'skipped.reason.nzb': 'لم تقبل أي خدمة Usenet ملف ‎.nzb هذا: {detail}',
   'skipped.reason.torrent': 'تعذّرت قراءة ملف ‎.torrent: {detail}',

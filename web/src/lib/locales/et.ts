@@ -4529,6 +4529,7 @@ export const et: Dict = {
   'skipped.reason.protectorEmpty': 'See kaust saidil {host} ei sisalda linke.',
   'skipped.reason.protectorUnreadable': 'KnightLoader ei suuda seda saidi {host} lehte lugeda.',
   'skipped.reason.protectorNoBrowser': '{host} näitab seda lehte ainult brauseris ja KnightLoader ei leidnud ühtki brauserit, millega seda avada.',
+  'skipped.reason.protectorMagnets': 'KnightLoader jättis selle lehe magnetlingid ({n}) välja, sest aadressi saatis veebisait või lõikelaua jälgimine. Kui sa neid soovid, lisa aadress ise.',
   'skipped.reason.container': 'Konteiner ei andnud ühtegi linki: {detail}',
   'skipped.reason.nzb': 'Ükski Usenet teenus ei võtnud seda .nzb-faili vastu: {detail}',
   'skipped.reason.torrent': 'Seda .torrent-faili ei õnnestunud lugeda: {detail}',

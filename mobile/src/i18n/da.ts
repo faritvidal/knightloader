@@ -144,6 +144,7 @@ export const da: Dict = {
   'skipped.reason.protectorEmpty': 'Denne mappe på {host} indeholder ingen links.',
   'skipped.reason.protectorUnreadable': 'KnightLoader kan ikke læse denne side fra {host}.',
   'skipped.reason.protectorNoBrowser': '{host} viser kun denne side i en browser, og KnightLoader fandt ingen browser at åbne den i.',
+  'skipped.reason.protectorMagnets': 'KnightLoader udelod magnetlinkene på denne side ({n}), fordi et websted eller overvågningen af udklipsholderen sendte adressen. Vil du have dem, så tilføj selv adressen.',
   'skipped.reason.container': 'Containeren gav ingen links: {detail}',
   'skipped.reason.nzb': 'Ingen Usenet-tjeneste tog imod denne .nzb: {detail}',
   'skipped.reason.torrent': 'Kunne ikke læse .torrent-filen: {detail}',

@@ -4535,6 +4535,7 @@ export const gl: Dict = {
   'skipped.reason.protectorEmpty': 'Este cartafol de {host} non contén ligazóns.',
   'skipped.reason.protectorUnreadable': 'KnightLoader non pode ler esta páxina de {host}.',
   'skipped.reason.protectorNoBrowser': '{host} só mostra esta páxina nun navegador, e KnightLoader non atopou ningún para abrila.',
+  'skipped.reason.protectorMagnets': 'KnightLoader deixou fóra as ligazóns magnet desta páxina ({n}) porque o enderezo o enviou un sitio web ou a vixilancia do portapapeis. Se as queres, engade o enderezo ti mesmo.',
   'skipped.reason.container': 'O contedor non deu ningunha ligazón: {detail}',
   'skipped.reason.nzb': 'Ningún servizo de Usenet aceptou este .nzb: {detail}',
   'skipped.reason.torrent': 'Non se puido ler o ficheiro .torrent: {detail}',

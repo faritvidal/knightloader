@@ -325,3 +325,40 @@ func TestWithoutASignInBrowserThePageFailsWithoutOne(t *testing.T) {
 		t.Errorf("err = %v", err)
 	}
 }
+
+func TestAPageNobodyWasAskedAboutSaysThatItsMagnetsWereLeftOut(t *testing.T) {
+	const page = "https://www.keeplinks.org/p16/5f1c2a3b4d5e6"
+	for name, tc := range map[string]struct {
+		opts  LinkBatchOptions
+		tasks int
+		noted bool
+	}{
+		"pasted":            {LinkBatchOptions{}, 2, false},
+		"sent by a site":    {LinkBatchOptions{submitted: true}, 1, true},
+		"off the clipboard": {LinkBatchOptions{ByAdmin: true}.OffClipboard(), 1, true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			a := newCrawlApp(t, false)
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				_, _ = w.Write([]byte(`<div class="co_form_title">Live Link</div>
+<lable class="numlive nodisplay"><a href="` + publicFile + `">x</a></label>
+<lable class="numlive nodisplay"><a href="` + copiedMagnet + `">x</a></label>`))
+			}))
+			t.Cleanup(srv.Close)
+			withProtector(a, siteAt{srv: srv})
+
+			a.openProtected(page, "", tc.opts)
+			waitFor(t, "the links behind the page", func() bool { return len(a.Tasks()) == tc.tasks })
+			skipped := a.SkippedLinks()
+			if !tc.noted {
+				if len(skipped) != 0 {
+					t.Errorf("skipped = %+v, want nothing left out", skipped)
+				}
+				return
+			}
+			if len(skipped) != 1 || skipped[0].URL != page || skipped[0].Code != "protectorMagnets" || skipped[0].Params["n"] != "1" {
+				t.Errorf("skipped = %+v, want the page with its one magnet left out", skipped)
+			}
+		})
+	}
+}

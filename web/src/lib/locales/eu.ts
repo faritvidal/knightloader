@@ -4534,6 +4534,7 @@ export const eu: Dict = {
   'skipped.reason.protectorEmpty': '{host} guneko karpeta honek ez du estekarik.',
   'skipped.reason.protectorUnreadable': 'KnightLoaderrek ezin du {host} guneko orri hau irakurri.',
   'skipped.reason.protectorNoBrowser': '{host} guneak nabigatzaile batean bakarrik erakusten du orri hau, eta KnightLoaderrek ez du nabigatzailerik aurkitu hura irekitzeko.',
+  'skipped.reason.protectorMagnets': 'KnightLoaderrek orri honetako magnet estekak ({n}) kanpoan utzi ditu, helbidea webgune batek edo arbelaren zaintzak bidali duelako. Nahi badituzu, gehitu helbidea zuk zeuk.',
   'skipped.reason.container': 'Edukiontziak ez du estekarik eman: {detail}',
   'skipped.reason.nzb': 'Usenet zerbitzu batek ere ez du .nzb hau hartu: {detail}',
   'skipped.reason.torrent': 'Ezin izan da .torrent fitxategia irakurri: {detail}',

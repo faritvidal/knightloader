@@ -144,6 +144,7 @@ export const sr: Dict = {
   'skipped.reason.protectorEmpty': 'Ова фасцикла на {host} не садржи везе.',
   'skipped.reason.protectorUnreadable': 'KnightLoader не може да прочита ову страницу на {host}.',
   'skipped.reason.protectorNoBrowser': '{host} приказује ову страницу само у прегледачу, а KnightLoader није пронашао прегледач у коме би је отворио.',
+  'skipped.reason.protectorMagnets': 'KnightLoader је изоставио magnet линкове са ове странице ({n}) јер је адресу послао веб-сајт или праћење оставе. Ако их желиш, додај адресу сам.',
   'skipped.reason.container': 'Контејнер није дао ниједну везу: {detail}',
   'skipped.reason.nzb': 'Ниједна Usenet услуга није преузела овај .nzb: {detail}',
   'skipped.reason.torrent': 'Датотека .torrent није могла да се прочита: {detail}',

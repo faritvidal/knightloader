@@ -144,6 +144,7 @@ export const fi: Dict = {
   'skipped.reason.protectorEmpty': 'Tässä kansiossa palvelussa {host} ei ole linkkejä.',
   'skipped.reason.protectorUnreadable': 'KnightLoader ei pysty lukemaan tätä palvelun {host} sivua.',
   'skipped.reason.protectorNoBrowser': '{host} näyttää tämän sivun vain selaimessa, eikä KnightLoader löytänyt selainta, jolla sen voisi avata.',
+  'skipped.reason.protectorMagnets': 'KnightLoader jätti tämän sivun magnet-linkit ({n}) pois, koska osoitteen lähetti verkkosivusto tai leikepöydän tarkkailu. Jos haluat ne, lisää osoite itse.',
   'skipped.reason.container': 'Säiliöstä ei saatu linkkejä: {detail}',
   'skipped.reason.nzb': 'Mikään Usenet-palvelu ei ottanut tätä .nzb:tä vastaan: {detail}',
   'skipped.reason.torrent': 'Tätä .torrent-tiedostoa ei voitu lukea: {detail}',

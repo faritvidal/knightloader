@@ -47,3 +47,9 @@ it('says a protector page needs a browser where there is none', () => {
     skippedReason(t, link({ kind: 'protector', code: 'protectorNoBrowser', params: { host: 'filecrypt.cc' }, reason: 'english' })),
   ).toBe('filecrypt.cc zeigt diese Seite nur in einem Browser, und KnightLoader hat keinen Browser gefunden, um sie zu öffnen.');
 });
+
+it('says how many magnet links of a page were left out', () => {
+  expect(skippedReason(t, link({ kind: 'protector', code: 'protectorMagnets', params: { n: '3' }, reason: 'english' }))).toBe(
+    de['skipped.reason.protectorMagnets'].replace('{n}', '3'),
+  );
+});

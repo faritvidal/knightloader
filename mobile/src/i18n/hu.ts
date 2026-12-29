@@ -144,6 +144,7 @@ export const hu: Dict = {
   'skipped.reason.protectorEmpty': 'Ez a mappa a(z) {host} oldalon nem tartalmaz linkeket.',
   'skipped.reason.protectorUnreadable': 'A KnightLoader nem tudja elolvasni ezt a(z) {host} oldalt.',
   'skipped.reason.protectorNoBrowser': 'A(z) {host} ezt az oldalt csak böngészőben mutatja meg, és a KnightLoader nem talált böngészőt, amelyben megnyithatná.',
+  'skipped.reason.protectorMagnets': 'A KnightLoader kihagyta az oldal magnet linkjeit ({n}), mert a címet egy webhely vagy a vágólap figyelése küldte. Ha szeretnéd őket, add hozzá a címet te magad.',
   'skipped.reason.container': 'A konténer nem adott linket: {detail}',
   'skipped.reason.nzb': 'Egyik Usenet-szolgáltatás sem vette át ezt az .nzb-t: {detail}',
   'skipped.reason.torrent': 'A .torrent fájlt nem sikerült beolvasni: {detail}',

@@ -144,6 +144,7 @@ export const el: Dict = {
   'skipped.reason.protectorEmpty': 'Αυτός ο φάκελος στο {host} δεν περιέχει συνδέσμους.',
   'skipped.reason.protectorUnreadable': 'Το KnightLoader δεν μπορεί να διαβάσει αυτή τη σελίδα του {host}.',
   'skipped.reason.protectorNoBrowser': 'Το {host} δείχνει αυτή τη σελίδα μόνο σε πρόγραμμα περιήγησης, και το KnightLoader δεν βρήκε κανένα για να την ανοίξει.',
+  'skipped.reason.protectorMagnets': 'Το KnightLoader παρέλειψε τους συνδέσμους magnet αυτής της σελίδας ({n}), επειδή τη διεύθυνση την έστειλε ένας ιστότοπος ή η παρακολούθηση του προχείρου. Αν τους θέλεις, πρόσθεσε εσύ τη διεύθυνση.',
   'skipped.reason.container': 'Το container δεν έδωσε συνδέσμους: {detail}',
   'skipped.reason.nzb': 'Καμία υπηρεσία Usenet δεν δέχτηκε αυτό το .nzb: {detail}',
   'skipped.reason.torrent': 'Το αρχείο .torrent δεν μπόρεσε να διαβαστεί: {detail}',

@@ -4518,6 +4518,7 @@ export const ru: Dict = {
   'skipped.reason.protectorEmpty': 'В этой папке на {host} нет ссылок.',
   'skipped.reason.protectorUnreadable': 'KnightLoader не может прочитать эту страницу {host}.',
   'skipped.reason.protectorNoBrowser': '{host} показывает эту страницу только в браузере, а KnightLoader не нашёл браузера, чтобы её открыть.',
+  'skipped.reason.protectorMagnets': 'KnightLoader пропустил magnet-ссылки с этой страницы ({n}), потому что адрес прислал сайт или слежение за буфером обмена. Если они вам нужны, добавьте адрес сами.',
   'skipped.reason.container': 'Контейнер не дал ни одной ссылки: {detail}',
   'skipped.reason.nzb': 'Ни один Usenet-сервис не принял этот .nzb: {detail}',
   'skipped.reason.torrent': 'Не удалось прочитать файл .torrent: {detail}',

@@ -144,6 +144,7 @@ export const fa: Dict = {
   'skipped.reason.protectorEmpty': 'این پوشه در {host} هیچ پیوندی ندارد.',
   'skipped.reason.protectorUnreadable': 'KnightLoader نمی‌تواند این صفحه {host} را بخواند.',
   'skipped.reason.protectorNoBrowser': '{host} این صفحه را فقط در مرورگر نشان می‌دهد و KnightLoader هیچ مرورگری برای باز کردن آن پیدا نکرد.',
+  'skipped.reason.protectorMagnets': 'KnightLoader پیوندهای مگنت این صفحه ({n}) را کنار گذاشت، چون نشانی را یک وب‌سایت یا پایش کلیپ‌بورد فرستاده بود. اگر آن‌ها را می‌خواهی، نشانی را خودت اضافه کن.',
   'skipped.reason.container': 'کانتینر هیچ پیوندی نداد: {detail}',
   'skipped.reason.nzb': 'هیچ سرویس Usenet این .nzb را نپذیرفت: {detail}',
   'skipped.reason.torrent': 'فایل .torrent خوانده نشد: {detail}',

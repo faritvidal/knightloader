@@ -144,6 +144,7 @@ export const tr: Dict = {
   'skipped.reason.protectorEmpty': '{host} üzerindeki bu klasörde bağlantı yok.',
   'skipped.reason.protectorUnreadable': 'KnightLoader bu {host} sayfasını okuyamıyor.',
   'skipped.reason.protectorNoBrowser': '{host} bu sayfayı yalnızca bir tarayıcıda gösteriyor ve KnightLoader onu açacak bir tarayıcı bulamadı.',
+  'skipped.reason.protectorMagnets': 'KnightLoader bu sayfanın magnet bağlantılarını ({n}) dışarıda bıraktı, çünkü adresi bir web sitesi ya da pano izlemesi gönderdi. İstiyorsan adresi kendin ekle.',
   'skipped.reason.container': 'Konteyner hiç bağlantı vermedi: {detail}',
   'skipped.reason.nzb': 'Hiçbir Usenet hizmeti bu .nzb\'yi kabul etmedi: {detail}',
   'skipped.reason.torrent': 'Bu .torrent dosyası okunamadı: {detail}',

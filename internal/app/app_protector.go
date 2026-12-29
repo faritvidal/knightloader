@@ -8,6 +8,7 @@ import (
 	"log"
 	"net/url"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -77,7 +78,12 @@ func (a *App) openProtected(u, pkg string, batch LinkBatchOptions) {
 				passwords = []string{f.Password}
 			}
 			limit := limitOf(u, batch.Within)
-			links := a.capped(u, folderLinks(f.Links, batch.submitted || batch.clipboard), maxFolderLinks)
+			links, magnets := folderLinks(f.Links, batch.submitted || batch.clipboard)
+			if magnets > 0 {
+				a.recordSkippedCode(u, "protector", "protectorMagnets", map[string]string{"n": strconv.Itoa(magnets)},
+					fmt.Sprintf("its magnet links (%d) were left out, because a website or the clipboard watch sent the address", magnets))
+			}
+			links = a.capped(u, links, maxFolderLinks)
 			created := a.addLinksWithPasswords(links, pkg, passwords, OriginCrawl, LinkBatchOptions{Within: &limit, submitted: batch.submitted})
 			a.autoConfirm(idsOf(created))
 			log.Printf("%s: opened, %d links, %d staged", core.RedactURL(u), len(f.Links), len(created))
@@ -95,13 +101,21 @@ func (a *App) openProtected(u, pkg string, batch LinkBatchOptions) {
 // maxFolderLinks is how many links one protected page brings in.
 const maxFolderLinks = 2000
 
-// folderLinks are the links of a protected page which are added. A page listing
-// protected pages could have them opened without end, and one nobody was asked
-// about, from a website or the clipboard, brings no torrents.
-func folderLinks(links []string, unasked bool) []string {
-	return slices.DeleteFunc(slices.Clone(links), func(l string) bool {
-		return protector.Match(l) || unasked && isMagnet(l)
-	})
+// folderLinks are the links of a protected page which are added, and how many
+// magnets were left out. A page listing protected pages could have them opened
+// without end, and one nobody was asked about, from a website or the clipboard,
+// brings no torrents.
+func folderLinks(links []string, unasked bool) (kept []string, magnets int) {
+	for _, l := range links {
+		switch {
+		case protector.Match(l):
+		case unasked && isMagnet(l):
+			magnets++
+		default:
+			kept = append(kept, l)
+		}
+	}
+	return kept, magnets
 }
 
 // protectorRefusal is the code and the English sentence the list of links

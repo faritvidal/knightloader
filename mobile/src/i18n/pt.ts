@@ -144,6 +144,7 @@ export const pt: Dict = {
   'skipped.reason.protectorEmpty': 'Esta pasta em {host} não contém links.',
   'skipped.reason.protectorUnreadable': 'O KnightLoader não consegue ler esta página de {host}.',
   'skipped.reason.protectorNoBrowser': '{host} só mostra esta página num navegador, e o KnightLoader não encontrou nenhum para a abrir.',
+  'skipped.reason.protectorMagnets': 'O KnightLoader deixou de fora os links magnet desta página ({n}) porque o endereço foi enviado por um site ou pela vigilância da área de transferência. Se os quiseres, adiciona tu o endereço.',
   'skipped.reason.container': 'O contentor não deu nenhum link: {detail}',
   'skipped.reason.nzb': 'Nenhum serviço Usenet aceitou este .nzb: {detail}',
   'skipped.reason.torrent': 'Não foi possível ler o ficheiro .torrent: {detail}',

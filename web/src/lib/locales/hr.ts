@@ -4552,6 +4552,7 @@ export const hr: Dict = {
   'skipped.reason.protectorEmpty': 'Ova mapa na {host} ne sadrži poveznice.',
   'skipped.reason.protectorUnreadable': 'KnightLoader ne može pročitati ovu stranicu od {host}.',
   'skipped.reason.protectorNoBrowser': '{host} prikazuje ovu stranicu samo u pregledniku, a KnightLoader nije pronašao preglednik u kojem bi je otvorio.',
+  'skipped.reason.protectorMagnets': 'KnightLoader je izostavio magnet poveznice s ove stranice ({n}) jer je adresu poslala web-stranica ili praćenje međuspremnika. Ako ih želiš, dodaj adresu sam.',
   'skipped.reason.container': 'Spremnik nije dao nijednu poveznicu: {detail}',
   'skipped.reason.nzb': 'Nijedna Usenet usluga nije preuzela ovu .nzb: {detail}',
   'skipped.reason.torrent': 'Datoteku .torrent nije moguće pročitati: {detail}',

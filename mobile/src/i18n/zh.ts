@@ -144,6 +144,7 @@ export const zh: Dict = {
   'skipped.reason.protectorEmpty': '{host} 上的此文件夹不含任何链接。',
   'skipped.reason.protectorUnreadable': 'KnightLoader 无法读取此 {host} 页面。',
   'skipped.reason.protectorNoBrowser': '{host} 只在浏览器中显示此页面，而 KnightLoader 没有找到可用来打开它的浏览器。',
+  'skipped.reason.protectorMagnets': 'KnightLoader 略过了此页面的磁力链接（{n}），因为该地址是由网站或剪贴板监视发来的。如果需要，请自己添加该地址。',
   'skipped.reason.container': '容器没有给出任何链接：{detail}',
   'skipped.reason.nzb': '没有 Usenet 服务接收此 .nzb：{detail}',
   'skipped.reason.torrent': '无法读取此 .torrent 文件：{detail}',

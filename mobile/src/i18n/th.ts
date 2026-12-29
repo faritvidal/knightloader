@@ -144,6 +144,7 @@ export const th: Dict = {
   'skipped.reason.protectorEmpty': 'โฟลเดอร์นี้บน {host} ไม่มีลิงก์',
   'skipped.reason.protectorUnreadable': 'KnightLoader อ่านหน้านี้ของ {host} ไม่ได้',
   'skipped.reason.protectorNoBrowser': '{host} แสดงหน้านี้ได้เฉพาะในเบราว์เซอร์ และ KnightLoader ไม่พบเบราว์เซอร์ที่จะใช้เปิด',
+  'skipped.reason.protectorMagnets': 'KnightLoader ข้ามลิงก์แม่เหล็กของหน้านี้ ({n}) เพราะที่อยู่ถูกส่งมาจากเว็บไซต์หรือการเฝ้าดูคลิปบอร์ด หากต้องการลิงก์เหล่านี้ ให้เพิ่มที่อยู่ด้วยตัวเอง',
   'skipped.reason.container': 'คอนเทนเนอร์ไม่ได้ให้ลิงก์ใดเลย: {detail}',
   'skipped.reason.nzb': 'ไม่มีบริการ Usenet ใดรับ .nzb นี้: {detail}',
   'skipped.reason.torrent': 'อ่านไฟล์ .torrent ไม่ได้: {detail}',

@@ -144,6 +144,7 @@ export const hi: Dict = {
   'skipped.reason.protectorEmpty': '{host} पर इस फ़ोल्डर में कोई लिंक नहीं है।',
   'skipped.reason.protectorUnreadable': 'KnightLoader {host} के इस पेज को नहीं पढ़ सकता।',
   'skipped.reason.protectorNoBrowser': '{host} यह पेज सिर्फ़ ब्राउज़र में दिखाता है, और KnightLoader को इसे खोलने के लिए कोई ब्राउज़र नहीं मिला।',
+  'skipped.reason.protectorMagnets': 'KnightLoader ने इस पेज के मैग्नेट लिंक ({n}) छोड़ दिए, क्योंकि पता किसी वेबसाइट या क्लिपबोर्ड की निगरानी से आया था। यदि आप इन्हें चाहते हैं, तो पता स्वयं जोड़ें।',
   'skipped.reason.container': 'कंटेनर से कोई लिंक नहीं मिला: {detail}',
   'skipped.reason.nzb': 'किसी भी Usenet सेवा ने यह .nzb नहीं लिया: {detail}',
   'skipped.reason.torrent': '.torrent फ़ाइल पढ़ी नहीं जा सकी: {detail}',

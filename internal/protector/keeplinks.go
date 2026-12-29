@@ -152,7 +152,7 @@ func klFolder(at *url.URL, html string) (Folder, error) {
 	}
 	for _, m := range klLink.FindAllStringSubmatch(body, -1) {
 		link := strings.ReplaceAll(m[1], "&amp;", "&")
-		if lu, err := url.Parse(link); err == nil && (lu.Scheme == "http" || lu.Scheme == "https") {
+		if lu, err := url.Parse(link); err == nil && (lu.Scheme == "http" || lu.Scheme == "https" || lu.Scheme == "magnet") {
 			f.Links = append(f.Links, link)
 		}
 	}

@@ -170,6 +170,7 @@ export const en = {
   'skipped.reason.protectorEmpty': 'This {host} folder holds no links.',
   'skipped.reason.protectorUnreadable': 'KnightLoader cannot read this {host} page.',
   'skipped.reason.protectorNoBrowser': '{host} only shows this page in a browser, and KnightLoader found no browser to open it in.',
+  'skipped.reason.protectorMagnets': 'KnightLoader left out this page\'s magnet links ({n}) because a website or the clipboard watch sent the address. To get them, add the address yourself.',
   'skipped.reason.container': 'The container gave no links: {detail}',
   'skipped.reason.nzb': 'No Usenet service took this .nzb: {detail}',
   'skipped.reason.torrent': 'The .torrent file could not be read: {detail}',

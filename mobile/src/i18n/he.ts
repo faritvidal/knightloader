@@ -144,6 +144,7 @@ export const he: Dict = {
   'skipped.reason.protectorEmpty': 'התיקייה הזו ב-{host} לא מכילה קישורים.',
   'skipped.reason.protectorUnreadable': 'KnightLoader לא יכול לקרוא את הדף הזה של {host}.',
   'skipped.reason.protectorNoBrowser': '{host} מציג את הדף הזה רק בדפדפן, ו-KnightLoader לא מצא דפדפן לפתוח אותו בו.',
+  'skipped.reason.protectorMagnets': 'KnightLoader השמיט את קישורי המגנט של הדף הזה ({n}), כי את הכתובת שלח אתר או המעקב אחר הלוח. אם אתה רוצה אותם, הוסף את הכתובת בעצמך.',
   'skipped.reason.container': 'המכל לא החזיר אף קישור: {detail}',
   'skipped.reason.nzb': 'אף שירות Usenet לא קיבל את קובץ ה-.nzb הזה: {detail}',
   'skipped.reason.torrent': 'לא ניתן לקרוא את קובץ ה-.torrent: {detail}',

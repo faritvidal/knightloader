@@ -4534,6 +4534,7 @@ export const is: Dict = {
   'skipped.reason.protectorEmpty': 'Þessi mappa á {host} inniheldur enga tengla.',
   'skipped.reason.protectorUnreadable': 'KnightLoader getur ekki lesið þessa síðu á {host}.',
   'skipped.reason.protectorNoBrowser': '{host} sýnir þessa síðu aðeins í vafra og KnightLoader fann engan vafra til að opna hana í.',
+  'skipped.reason.protectorMagnets': 'KnightLoader sleppti magnet-tenglum þessarar síðu ({n}) vegna þess að vefsíða eða vöktun klippiborðsins sendi slóðina. Ef þú vilt fá þá skaltu bæta slóðinni við handvirkt.',
   'skipped.reason.container': 'Gámurinn gaf enga tengla: {detail}',
   'skipped.reason.nzb': 'Engin Usenet-þjónusta tók við þessari .nzb-skrá: {detail}',
   'skipped.reason.torrent': 'Ekki tókst að lesa .torrent-skrána: {detail}',

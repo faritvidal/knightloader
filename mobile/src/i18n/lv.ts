@@ -144,6 +144,7 @@ export const lv: Dict = {
   'skipped.reason.protectorEmpty': 'Šajā {host} mapē nav saišu.',
   'skipped.reason.protectorUnreadable': 'KnightLoader nevar nolasīt šo {host} lapu.',
   'skipped.reason.protectorNoBrowser': '{host} šo lapu rāda tikai pārlūkā, un KnightLoader neatrada pārlūku, kurā to atvērt.',
+  'skipped.reason.protectorMagnets': 'KnightLoader izlaida šīs lapas magnet saites ({n}), jo adresi atsūtīja vietne vai starpliktuves uzraudzība. Ja tās vēlies, pievieno adresi pats.',
   'skipped.reason.container': 'Konteiners nedeva nevienu saiti: {detail}',
   'skipped.reason.nzb': 'Neviens Usenet pakalpojums nepieņēma šo .nzb: {detail}',
   'skipped.reason.torrent': 'Neizdevās nolasīt .torrent failu: {detail}',

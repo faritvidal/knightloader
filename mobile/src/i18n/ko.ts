@@ -144,6 +144,7 @@ export const ko: Dict = {
   'skipped.reason.protectorEmpty': '{host}의 이 폴더에는 링크가 없습니다.',
   'skipped.reason.protectorUnreadable': 'KnightLoader가 이 {host} 페이지를 읽을 수 없습니다.',
   'skipped.reason.protectorNoBrowser': '{host}는 이 페이지를 브라우저에서만 보여 주는데, KnightLoader가 이를 열 브라우저를 찾지 못했습니다.',
+  'skipped.reason.protectorMagnets': '주소를 웹사이트나 클립보드 감시가 보냈으므로 KnightLoader가 이 페이지의 마그넷 링크({n})를 추가하지 않았습니다. 필요하면 주소를 직접 추가하세요.',
   'skipped.reason.container': '컨테이너에서 링크가 하나도 나오지 않았습니다: {detail}',
   'skipped.reason.nzb': '이 .nzb를 받아 준 Usenet 서비스가 없습니다: {detail}',
   'skipped.reason.torrent': '.torrent 파일을 읽을 수 없습니다: {detail}',

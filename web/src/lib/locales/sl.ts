@@ -4537,6 +4537,7 @@ export const sl: Dict = {
   'skipped.reason.protectorEmpty': 'Ta mapa na {host} ne vsebuje povezav.',
   'skipped.reason.protectorUnreadable': 'KnightLoader te strani {host} ne more prebrati.',
   'skipped.reason.protectorNoBrowser': '{host} to stran prikaže samo v brskalniku, KnightLoader pa ni našel brskalnika, v katerem bi jo odprl.',
+  'skipped.reason.protectorMagnets': 'KnightLoader je izpustil magnetne povezave s te strani ({n}), ker je naslov poslalo spletno mesto ali spremljanje odložišča. Če jih želiš, naslov dodaj sam.',
   'skipped.reason.container': 'Vsebnik ni dal nobene povezave: {detail}',
   'skipped.reason.nzb': 'Nobena storitev Usenet ni prevzela te datoteke .nzb: {detail}',
   'skipped.reason.torrent': 'Datoteke .torrent ni bilo mogoče prebrati: {detail}',

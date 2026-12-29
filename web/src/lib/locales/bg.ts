@@ -4539,6 +4539,7 @@ export const bg: Dict = {
   'skipped.reason.protectorEmpty': 'Тази папка в {host} не съдържа връзки.',
   'skipped.reason.protectorUnreadable': 'KnightLoader не може да прочете тази страница на {host}.',
   'skipped.reason.protectorNoBrowser': '{host} показва тази страница само в браузър, а KnightLoader не намери браузър, в който да я отвори.',
+  'skipped.reason.protectorMagnets': 'KnightLoader пропусна магнитните връзки на тази страница ({n}), защото адресът дойде от уебсайт или от наблюдението на клипборда. Ако ги искаш, добави адреса сам.',
   'skipped.reason.container': 'Контейнерът не даде нито една връзка: {detail}',
   'skipped.reason.nzb': 'Нито една Usenet услуга не прие този .nzb: {detail}',
   'skipped.reason.torrent': 'Файлът .torrent не можа да бъде прочетен: {detail}',

@@ -4538,6 +4538,7 @@ export const id: Dict = {
   'skipped.reason.protectorEmpty': 'Folder ini di {host} tidak berisi tautan.',
   'skipped.reason.protectorUnreadable': 'KnightLoader tidak bisa membaca halaman {host} ini.',
   'skipped.reason.protectorNoBrowser': '{host} hanya menampilkan halaman ini di browser, dan KnightLoader tidak menemukan browser untuk membukanya.',
+  'skipped.reason.protectorMagnets': 'KnightLoader melewatkan tautan magnet di halaman ini ({n}) karena alamatnya dikirim oleh situs web atau pemantauan papan klip. Jika kamu menginginkannya, tambahkan sendiri alamatnya.',
   'skipped.reason.container': 'Kontainer tidak menghasilkan tautan: {detail}',
   'skipped.reason.nzb': 'Tidak ada layanan Usenet yang menerima .nzb ini: {detail}',
   'skipped.reason.torrent': 'Berkas .torrent tidak bisa dibaca: {detail}',

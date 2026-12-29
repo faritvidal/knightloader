@@ -4538,6 +4538,7 @@ export const sv: Dict = {
   'skipped.reason.protectorEmpty': 'Den här mappen på {host} innehåller inga länkar.',
   'skipped.reason.protectorUnreadable': 'KnightLoader kan inte läsa den här sidan från {host}.',
   'skipped.reason.protectorNoBrowser': '{host} visar bara den här sidan i en webbläsare, och KnightLoader hittade ingen webbläsare att öppna den i.',
+  'skipped.reason.protectorMagnets': 'KnightLoader utelämnade magnetlänkarna på den här sidan ({n}) eftersom en webbplats eller urklippsbevakningen skickade adressen. Vill du ha dem lägger du till adressen själv.',
   'skipped.reason.container': 'Behållaren gav inga länkar: {detail}',
   'skipped.reason.nzb': 'Ingen Usenet-tjänst tog emot den här .nzb-filen: {detail}',
   'skipped.reason.torrent': 'Det gick inte att läsa .torrent-filen: {detail}',

@@ -4521,6 +4521,7 @@ export const nl: Dict = {
   'skipped.reason.protectorEmpty': 'Deze map op {host} bevat geen links.',
   'skipped.reason.protectorUnreadable': 'KnightLoader kan deze pagina van {host} niet lezen.',
   'skipped.reason.protectorNoBrowser': '{host} toont deze pagina alleen in een browser, en KnightLoader heeft geen browser gevonden om hem in te openen.',
+  'skipped.reason.protectorMagnets': 'KnightLoader heeft de magnet-links van deze pagina ({n}) weggelaten, omdat een website of de klembordbewaking het adres heeft gestuurd. Wil je ze hebben, voeg het adres dan zelf toe.',
   'skipped.reason.container': 'De container leverde geen links op: {detail}',
   'skipped.reason.nzb': 'Geen Usenet-dienst heeft deze .nzb aangenomen: {detail}',
   'skipped.reason.torrent': 'Het .torrent-bestand kon niet worden gelezen: {detail}',

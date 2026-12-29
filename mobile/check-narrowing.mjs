@@ -219,6 +219,11 @@ expect('the collector filters are the web list', COLLECTOR_FILTERS, listOf('COLL
     skippedReason(t, { url: 'u', kind: 'limit', reason: 'r', code: 'tooManyLinks', params: { total: '2500', kept: '2000', left: '500' }, at: '' }),
     'skipped.reason.tooManyLinks{"total":2500,"kept":2000,"left":500}',
   );
+  expect(
+    'the magnet links left out of a page are counted',
+    skippedReason(t, { url: 'u', kind: 'protector', reason: 'r', code: 'protectorMagnets', params: { n: '3' }, at: '' }),
+    'skipped.reason.protectorMagnets{"n":3}',
+  );
   expect('an unknown kind keeps the English', skippedReason(t, { url: 'u', kind: 'new', reason: 'English', at: '' }), 'English');
 
   // Every key the words use exists in the app's catalogue.

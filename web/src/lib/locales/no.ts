@@ -4541,6 +4541,7 @@ export const no: Dict = {
   'skipped.reason.protectorEmpty': 'Denne mappen på {host} inneholder ingen lenker.',
   'skipped.reason.protectorUnreadable': 'KnightLoader kan ikke lese denne siden fra {host}.',
   'skipped.reason.protectorNoBrowser': '{host} viser bare denne siden i en nettleser, og KnightLoader fant ingen nettleser å åpne den i.',
+  'skipped.reason.protectorMagnets': 'KnightLoader utelot magnetlenkene på denne siden ({n}) fordi et nettsted eller overvåkingen av utklippstavlen sendte adressen. Vil du ha dem, legg til adressen selv.',
   'skipped.reason.container': 'Containeren ga ingen lenker: {detail}',
   'skipped.reason.nzb': 'Ingen Usenet-tjeneste tok imot denne .nzb: {detail}',
   'skipped.reason.torrent': 'Kunne ikke lese .torrent-filen: {detail}',

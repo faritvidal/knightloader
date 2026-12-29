@@ -4540,6 +4540,7 @@ export const lt: Dict = {
   'skipped.reason.protectorEmpty': 'Šiame {host} aplanke nėra nuorodų.',
   'skipped.reason.protectorUnreadable': 'KnightLoader negali perskaityti šio {host} puslapio.',
   'skipped.reason.protectorNoBrowser': '{host} šį puslapį rodo tik naršyklėje, o KnightLoader nerado naršyklės, kurioje galėtų jį atidaryti.',
+  'skipped.reason.protectorMagnets': 'KnightLoader praleido šio puslapio magnet nuorodas ({n}), nes adresą atsiuntė svetainė arba iškarpinės stebėjimas. Jei jų nori, pridėk adresą pats.',
   'skipped.reason.container': 'Konteineris nedavė jokių nuorodų: {detail}',
   'skipped.reason.nzb': 'Jokia Usenet paslauga nepriėmė šio .nzb: {detail}',
   'skipped.reason.torrent': 'Nepavyko perskaityti .torrent failo: {detail}',

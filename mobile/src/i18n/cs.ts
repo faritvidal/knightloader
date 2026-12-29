@@ -144,6 +144,7 @@ export const cs: Dict = {
   'skipped.reason.protectorEmpty': 'Tato složka na {host} neobsahuje žádné odkazy.',
   'skipped.reason.protectorUnreadable': 'KnightLoader neumí tuto stránku {host} přečíst.',
   'skipped.reason.protectorNoBrowser': '{host} zobrazuje tuto stránku jen v prohlížeči a KnightLoader nenašel žádný prohlížeč, ve kterém by ji otevřel.',
+  'skipped.reason.protectorMagnets': 'KnightLoader vynechal magnet odkazy z této stránky ({n}), protože adresu poslal web nebo sledování schránky. Pokud je chceš, přidej adresu sám.',
   'skipped.reason.container': 'Kontejner nedal žádné odkazy: {detail}',
   'skipped.reason.nzb': 'Žádná služba Usenet tento .nzb nepřevzala: {detail}',
   'skipped.reason.torrent': 'Soubor .torrent nešlo přečíst: {detail}',

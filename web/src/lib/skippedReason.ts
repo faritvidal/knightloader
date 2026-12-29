@@ -32,6 +32,7 @@ const BY_CODE: Record<string, TranslationKey> = {
   protectorEmpty: 'skipped.reason.protectorEmpty',
   protectorUnreadable: 'skipped.reason.protectorUnreadable',
   protectorNoBrowser: 'skipped.reason.protectorNoBrowser',
+  protectorMagnets: 'skipped.reason.protectorMagnets',
   tooManyLinks: 'skipped.reason.tooManyLinks',
 };
 

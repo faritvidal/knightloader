@@ -207,11 +207,11 @@ func TestAPlaylistsEntryInTheHomeNetworkIsNotAdded(t *testing.T) {
 func TestAProtectedPageBringsNoFurtherProtectedPages(t *testing.T) {
 	const page, magnet = "https://www.keeplinks.org/p16/5f1c2a3b4d5e6", "magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567"
 	links := []string{page, magnet, publicFile}
-	if got := folderLinks(links, false); !slices.Equal(got, []string{magnet, publicFile}) {
+	if got, _ := folderLinks(links, false); !slices.Equal(got, []string{magnet, publicFile}) {
 		t.Errorf("added %q, want everything but the page", got)
 	}
-	if got := folderLinks(links, true); !slices.Equal(got, []string{publicFile}) {
-		t.Errorf("a website's page added %q, want the file alone", got)
+	if got, magnets := folderLinks(links, true); !slices.Equal(got, []string{publicFile}) || magnets != 1 {
+		t.Errorf("a website's page added %q and left out %d magnets, want the file alone", got, magnets)
 	}
 }
 

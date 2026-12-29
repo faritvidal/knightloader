@@ -144,6 +144,7 @@ export const uk: Dict = {
   'skipped.reason.protectorEmpty': 'У цій теці на {host} немає посилань.',
   'skipped.reason.protectorUnreadable': 'KnightLoader не може прочитати цю сторінку {host}.',
   'skipped.reason.protectorNoBrowser': '{host} показує цю сторінку лише в браузері, а KnightLoader не знайшов браузера, щоб її відкрити.',
+  'skipped.reason.protectorMagnets': 'KnightLoader пропустив magnet-посилання з цієї сторінки ({n}), бо адресу надіслав сайт або стеження за буфером обміну. Якщо вони вам потрібні, додайте адресу самі.',
   'skipped.reason.container': 'Контейнер не дав жодного посилання: {detail}',
   'skipped.reason.nzb': 'Жодна служба Usenet не прийняла цей .nzb: {detail}',
   'skipped.reason.torrent': 'Не вдалося прочитати файл .torrent: {detail}',
