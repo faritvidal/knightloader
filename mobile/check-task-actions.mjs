@@ -172,7 +172,7 @@ for (const status of ['StatusDone', 'StatusExtracting']) {
     problems.push(`group_routes.go lets a member restart a link in ${status}, which the app relies on the instance refusing`);
   }
 }
-if (!/"POST \/api\/tasks\/delete": func[\s\S]*?return b\.erase\(\) == app\.EraseNothing \|\| fromPhone\(r\)/.test(routes)) {
+if (!/"POST \/api\/tasks\/delete": func[\s\S]*?return peek\(body, &b\) && b\.erase\(\) == app\.EraseNothing \|\| fromPhone\(r\)/.test(routes)) {
   problems.push('group_routes.go has to let a phone, and no other member, erase files with a removal');
 }
 
