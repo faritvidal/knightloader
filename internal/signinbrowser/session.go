@@ -93,11 +93,13 @@ type Manager struct {
 	ctx context.Context
 	cfg Config
 
-	// mu keeps one Open or Close at a time, and cmu guards cur, which input reads
-	// while a window starts.
+	// mu keeps one Open or Close at a time, and cmu guards cur and out, which
+	// input and Redial read while a window starts. out is the proxy of the
+	// newest window, there before the window is current.
 	mu  sync.Mutex
 	cmu sync.Mutex
 	cur *session
+	out *egress
 }
 
 // NewManager makes a Manager whose browsers end with ctx.
@@ -136,11 +138,14 @@ func (m *Manager) Available() bool {
 	return err == nil
 }
 
-// Redial ends the open window's connections, so the browser opens them again
-// on the route in force.
+// Redial ends the connections of the window that is open or opening, so the
+// browser opens them again on the route in force.
 func (m *Manager) Redial() {
-	if s := m.current(); s != nil {
-		s.redial()
+	m.cmu.Lock()
+	out := m.out
+	m.cmu.Unlock()
+	if out != nil {
+		out.drop()
 	}
 }
 
@@ -380,6 +385,9 @@ func (m *Manager) start(ctx context.Context, site sitelogin.Site, vp viewport) (
 	if err != nil {
 		return nil, err
 	}
+	m.cmu.Lock()
+	m.out = out
+	m.cmu.Unlock()
 	// Chromium connects to loopback directly unless told otherwise, and
 	// WebRTC would send its UDP past the proxy.
 	args := append(m.switches(), "--proxy-server="+out.url(), "--proxy-bypass-list=<-loopback>",
@@ -399,7 +407,6 @@ func (m *Manager) start(ctx context.Context, site sitelogin.Site, vp viewport) (
 		guard:     newGuard(site, m.cfg.lookup),
 		c:         newClient(tr),
 		kill:      stop,
-		redial:    out.drop,
 		vp:        vp,
 		lastInput: m.cfg.now(),
 		ready:     make(chan struct{}),
@@ -432,8 +439,6 @@ type session struct {
 	guard *guard
 	c     *client
 	kill  func()
-	// redial ends the connections the browser has open.
-	redial func()
 
 	ua   string
 	meta *uaMetadata
