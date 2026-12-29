@@ -74,7 +74,7 @@ FROM alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c60
 # it as firmly as a checksum written here, and a version bump is all an update
 # takes.
 # renovate: datasource=github-releases depName=denoland/deno
-ARG DENO_VERSION=2.9.9
+ARG DENO_VERSION=2.9.10
 ARG TARGETARCH
 WORKDIR /tmp
 RUN --mount=type=bind,from=glibc,source=/usr/lib,target=/glibc \
