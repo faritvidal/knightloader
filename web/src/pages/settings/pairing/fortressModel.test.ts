@@ -31,6 +31,7 @@ describe('fortressApps', () => {
       ],
       new Set(['m3']),
       (unix) => `at ${unix}`,
+      t,
     );
     expect(apps.map((a) => a.id)).toEqual(['arrowloop', 'bombvault']);
     expect(apps[0].instances).toEqual([
@@ -42,13 +43,13 @@ describe('fortressApps', () => {
 
   it('lists a KnightLoader that is not in the pairing, so it can be removed', () => {
     const odd = member({ id: 'm9', app: 'knightloader', name: 'KnightLoader' });
-    expect(fortressApps([odd], new Set(['m3']), String).map((a) => a.id)).toEqual(['knightloader']);
-    expect(fortressApps([odd], null, String)).toEqual([]);
+    expect(fortressApps([odd], new Set(['m3']), String, t).map((a) => a.id)).toEqual(['knightloader']);
+    expect(fortressApps([odd], null, String, t)).toEqual([]);
   });
 
   it('shows each app with the logo it sends, from whichever of its places knows it', () => {
     const icon = 'data:image/svg+xml;base64,PHN2Zy8+';
-    const apps = fortressApps([member({}), member({ id: 'm2', icon }), member({ id: 'm3', app: 'bombvault', name: 'BombVault' })], null, String);
+    const apps = fortressApps([member({}), member({ id: 'm2', icon }), member({ id: 'm3', app: 'bombvault', name: 'BombVault' })], null, String, t);
     expect(apps.map((a) => [a.id, a.logo])).toEqual([
       ['arrowloop', icon],
       ['bombvault', undefined],
@@ -63,6 +64,7 @@ describe('fortressApps', () => {
       ],
       new Set(['m3']),
       (unix) => `at ${unix}`,
+      t,
     );
     expect(apps.map((a) => a.name)).toEqual(['Attic', 'Cellar']);
     expect(apps[1].instances).toEqual([
@@ -71,7 +73,7 @@ describe('fortressApps', () => {
   });
 
   it('opens a plugin too, which shows its status instead of pages', () => {
-    const [app] = fortressApps([member({ app: 'tollroll', name: 'TollRoll', deployment: 'plugin', open: false })], null, String);
+    const [app] = fortressApps([member({ app: 'tollroll', name: 'TollRoll', deployment: 'plugin', open: false })], null, String, t);
     expect(app.instances[0]).toMatchObject({ form: 'plugin', open: {} });
   });
 
@@ -85,6 +87,7 @@ describe('fortressApps', () => {
       ],
       null,
       String,
+      t,
     );
     const [arrow, bomb] = [apps.find((a) => a.id === 'arrowloop')!, apps.find((a) => a.id === 'bombvault')!];
     expect(arrow.instances.map((i) => [i.print, !!i.doubt])).toEqual([
@@ -96,8 +99,13 @@ describe('fortressApps', () => {
   });
 
   it('says nothing of when a member that was never seen was last there', () => {
-    const [app] = fortressApps([member({ online: false })], null, (unix) => `at ${unix}`);
+    const [app] = fortressApps([member({ online: false })], null, (unix) => `at ${unix}`, t);
     expect(app.instances[0].lastSeen).toBeUndefined();
+  });
+
+  it('says in words that an instance runs as a server and leaves the other forms to the card', () => {
+    const [app] = fortressApps([member({ deployment: 'server' }), member({ id: 'm2', deployment: 'desktop' })], null, String, t);
+    expect(app.instances.map((i) => i.form)).toEqual([en['instances.kind.server'], 'desktop']);
   });
 });
 

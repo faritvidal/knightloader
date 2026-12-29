@@ -34,7 +34,7 @@ const PRINT_LENGTH = 8;
  *  own under its device's name. The instances of the pairing, null until they
  *  are known, stand on the group's card. A member that calls itself
  *  KnightLoader and is none of them is listed here. */
-export function fortressApps(members: FortressMember[], paired: ReadonlySet<string> | null, ago: (unix: number) => string): FortressApp[] {
+export function fortressApps(members: FortressMember[], paired: ReadonlySet<string> | null, ago: (unix: number) => string, t: T): FortressApp[] {
   const apps = new Map<string, FortressApp>();
   for (const m of members) {
     if (m.app === SELF.id && (!paired || paired.has(m.id))) continue;
@@ -47,7 +47,8 @@ export function fortressApps(members: FortressMember[], paired: ReadonlySet<stri
       id: m.id,
       device: m.device,
       deviceKind: m.kind === 'mobile' ? 'phone' : 'server',
-      form: m.deployment || undefined,
+      // The card has words for the other forms.
+      form: m.deployment === 'server' ? t('instances.kind.server') : m.deployment || undefined,
       version: m.version || undefined,
       presence: m.online ? 'connected' : 'away',
       relay: m.relay,

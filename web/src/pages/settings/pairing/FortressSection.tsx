@@ -187,7 +187,7 @@ export function FortressSection({
     setOthers(on);
   };
 
-  const apps = fortressApps(view.members, group && pairedIds(group), (unix) => fmtDate(new Date(unix * 1000).toISOString()));
+  const apps = fortressApps(view.members, group && pairedIds(group), (unix) => fmtDate(new Date(unix * 1000).toISOString()), t);
 
   const onJoin = async (words: string[]): Promise<FortressAnswer> => {
     try {
