@@ -189,7 +189,7 @@ export function WeekBand({
                   >
                     <span className="kl-now-knob glim-live absolute -top-1.5 left-1/2 h-2.5 w-2.5 -translate-x-1/2 rounded-[var(--radius-pill)]" />
                     <span
-                      className={`glim-num absolute top-1/2 -translate-y-1/2 rounded-[var(--radius-control)] bg-stone-text px-1 text-meta font-bold leading-[14px]
+                      className={`glim-num absolute top-1/2 -translate-y-1/2 rounded-[var(--radius-control)] bg-stone-text px-1 text-meta font-bold leading-[14px] whitespace-nowrap
                         text-stone-surface ${nowAt > DAY * 0.85 ? 'end-1.5' : 'start-1.5'}`}
                     >
                       {nowLabel}
