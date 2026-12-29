@@ -537,10 +537,10 @@ function loadBackground(chrome) {
     [4e12, 'en', '3.6 TB'],
     [512, 'en', '512 byte'],
   ]) {
-    const got = run(`videoSize(${bytes}, '${lang}')`).replace(/ /g, ' ');
+    const got = run(`videoSize(${bytes}, '${lang}')`).replace(/\u00a0/g, ' ');
     if (got !== want) fail(`${bytes} bytes read ${got} in ${lang}, want ${want}`);
     vm.runInContext(`currentLanguage = () => '${lang}'`, card);
-    const shown = vm.runInContext(`fmtBytes(${bytes})`, card).replace(/ /g, ' ');
+    const shown = vm.runInContext(`fmtBytes(${bytes})`, card).replace(/\u00a0/g, ' ');
     if (shown !== want) fail(`${bytes} bytes read ${shown} on the instance card in ${lang}, want ${want}`);
   }
 
@@ -553,7 +553,7 @@ function loadBackground(chrome) {
     ['bits', 1_000, '8 Kbit/s'],
   ]) {
     vm.runInContext(`document.documentElement.dataset.speedUnit = '${unit}'`, card);
-    const shown = vm.runInContext(`fmtRate(${bytes})`, card).replace(/ /g, ' ');
+    const shown = vm.runInContext(`fmtRate(${bytes})`, card).replace(/\u00a0/g, ' ');
     if (shown !== want) fail(`${bytes} bytes a second read ${shown} in ${unit}, want ${want}`);
   }
 
