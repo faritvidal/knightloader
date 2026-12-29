@@ -30,7 +30,7 @@ export function HostNotices() {
       text={componentText(lang).notice}
       onDismiss={() => answer(dismissHost(host))}
       action={
-        <Button icon={<IconCheck />} onClick={() => answer(allowHost(host), t('hosts.allowed', { host }))}>
+        <Button kind="secondary" icon={<IconCheck />} onClick={() => answer(allowHost(host), t('hosts.allowed', { host }))}>
           {t('hosts.allow')}
         </Button>
       }

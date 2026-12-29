@@ -63,7 +63,7 @@ export function OpenWordsNotice() {
       text={componentText(lang).notice}
       onDismiss={putAway}
       action={
-        <Button icon={<IconForward />} onClick={getNewWords}>
+        <Button kind="secondary" icon={<IconForward />} onClick={getNewWords}>
           {t('signin.openWords.action')}
         </Button>
       }

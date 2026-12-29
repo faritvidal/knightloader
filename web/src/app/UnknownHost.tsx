@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { SignInCard } from '@glimstone/react';
 import { CopyField } from '@glimstone/react/CopyField';
-import { Button } from '../components/ui';
+import { Button, InfoBubble } from '../components/ui';
 import { IconRetry } from '../lib/glyphs';
 import { useT } from '../lib/i18n';
 import { words } from '../lib/signin/words';
@@ -46,8 +46,9 @@ export function UnknownHost({ host, onAgain }: { host: string; onAgain: () => Pr
       onSignIn={async () => ({ ok: true })}
       step={
         <div className="glim-signin-form text-sm text-stone-text">
-          <h2 className="break-words font-medium">{t('hosts.unknown', { host })}</h2>
-          <p>{t('hosts.why')}</p>
+          <h2 className="break-words font-medium">
+            {t('hosts.unknown', { host })} <InfoBubble tip={t('hosts.why')} />
+          </h2>
           <p className="break-words">{t('hosts.how', { host })}</p>
           <div className="flex flex-col gap-1.5">
             <p className="text-xs text-stone-textSub">{t('hosts.command')}</p>
