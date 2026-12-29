@@ -9,6 +9,7 @@ import (
 	"os"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -226,5 +227,21 @@ func TestAFailedDownloadDoesNotShowItsLink(t *testing.T) {
 	_, u := run(t, Job{URL: link.URL + "/token/f.bin", Conns: 1}, "")
 	if u.Status != core.StatusError || strings.Contains(u.Err, "token") {
 		t.Errorf("settled as %s with %q, want an error without the link", u.Status, u.Err)
+	}
+}
+
+func TestADownloadLeadsNoFurtherIntoTheNetworkThanItsJobSays(t *testing.T) {
+	var asked atomic.Int32
+	inside := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { asked.Add(1) }))
+	defer inside.Close()
+	px, err := netproxy.Start(throttle.New())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer px.Close()
+	limit := httpx.ScopePublic
+	_, u := run(t, Job{URL: inside.URL + "/f.bin", Conns: 1, Within: &limit}, px.Addr())
+	if n := asked.Load(); n != 0 || u.Status != core.StatusError {
+		t.Errorf("the server at home was asked %d times and the download settled as %s", n, u.Status)
 	}
 }

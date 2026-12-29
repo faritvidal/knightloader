@@ -57,7 +57,8 @@ func (h engineHandoff) HandoverOnce(taskID, url string, relink func(context.Cont
 // package rename is moving is waited for, so the transfer starts in the new
 // one.
 func (h engineHandoff) start(taskID, url string, headers map[string]string, conns int, set func(*engine.Job)) {
-	if err := h.a.checkHandover(taskID, url); err != nil {
+	within, err := h.a.checkHandover(taskID, url)
+	if err != nil {
 		h.a.onUpdate(taskID, core.Update{Status: core.StatusError, Err: err.Error()})
 		return
 	}
@@ -79,6 +80,7 @@ func (h engineHandoff) start(taskID, url string, headers map[string]string, conn
 	h.a.beginHandoverLocked(taskID)
 	h.a.mu.Unlock()
 	defer h.a.endHandover(taskID)
+	job.Within = within
 	if set != nil {
 		set(&job)
 	}
@@ -90,37 +92,38 @@ func (h engineHandoff) start(taskID, url string, headers map[string]string, conn
 // on 127.0.0.1.
 var HandoverAnywhere atomic.Bool
 
-// checkHandover returns why a transfer for the task may not go to address: a
-// hoster names its download server itself, and must not name one further
-// inside the network than the link the task was added for.
-func (a *App) checkHandover(taskID, address string) error {
+// checkHandover returns why a transfer for the task may not go to address, or
+// else how far inside the network it may lead: a hoster names its download
+// server itself, and must not name one further inside than the link the task
+// was added for.
+func (a *App) checkHandover(taskID, address string) (*httpx.Scope, error) {
 	if HandoverAnywhere.Load() {
-		return nil
+		return nil, nil
 	}
 	u, err := url.Parse(address)
 	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Hostname() == "" {
-		return errors.New("the download address the service gave is not a web address")
+		return nil, errors.New("the download address the service gave is not a web address")
 	}
 	a.mu.Lock()
 	t := a.tasks[taskID]
 	if t == nil {
 		a.mu.Unlock()
-		return nil
+		return nil, nil
 	}
-	link, reach, class := t.URL, t.Reach, vpnClasses[trafficOf(t)]
+	link, within, class := t.URL, reachLimit(t), vpnClasses[trafficOf(t)]
 	a.mu.Unlock()
 	ctx, cancel := context.WithTimeout(a.ctx, 5*time.Second)
 	defer cancel()
 	limit := httpx.ScopePublic
-	if reach > 0 {
-		limit = httpx.Scope(reach - 1)
+	if within != nil {
+		limit = *within
 	} else if l, err := url.Parse(link); err == nil && l.Hostname() != "" {
 		limit = httpx.LimitOfHostFor(ctx, class, l.Hostname())
 	}
 	if httpx.ScopeOfHostFor(ctx, class, u.Hostname()) > limit {
-		return errors.New("the download address the service gave leads into the home network")
+		return nil, errors.New("the download address the service gave leads into the home network")
 	}
-	return nil
+	return &limit, nil
 }
 
 // checkRelinks holds the fresh links job asks for to what checkHandover allows
@@ -130,7 +133,7 @@ func (a *App) checkRelinks(job *engine.Job, taskID string) {
 		job.Relink = func(ctx context.Context) (string, error) {
 			fresh, err := relink(ctx)
 			if err == nil {
-				err = a.checkHandover(taskID, fresh)
+				_, err = a.checkHandover(taskID, fresh)
 			}
 			return fresh, err
 		}
@@ -139,7 +142,7 @@ func (a *App) checkRelinks(job *engine.Job, taskID string) {
 		job.RelinkHeaders = func(ctx context.Context) (string, map[string]string, error) {
 			fresh, headers, err := relink(ctx)
 			if err == nil {
-				err = a.checkHandover(taskID, fresh)
+				_, err = a.checkHandover(taskID, fresh)
 			}
 			return fresh, headers, err
 		}

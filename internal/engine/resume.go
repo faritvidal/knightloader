@@ -518,7 +518,7 @@ func (e *Engine) keepFailed(taskID string, t *download.Task) {
 
 // carryOn points the library task gid at j's link and lets it go on.
 func (e *Engine) carryOn(j Job, gid string, t *download.Task, file string) {
-	req := &base.Request{URL: j.URL, Extra: &fhttp.ReqExtra{Method: http.MethodGet, Header: j.Headers}, Proxy: e.proxyFor(e.ctx, j.Route, j.URL)}
+	req := &base.Request{URL: j.URL, Extra: &fhttp.ReqExtra{Method: http.MethodGet, Header: j.Headers}, Proxy: e.proxyFor(e.ctx, j)}
 	var loaded int64
 	if t.Progress != nil {
 		loaded = t.Progress.Downloaded

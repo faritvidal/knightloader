@@ -23,6 +23,7 @@ func (e *Engine) Reroute(taskID string, r proxycfg.Route) bool {
 		return true
 	}
 	gid := e.toGopeed[taskID]
+	j := e.jobs[taskID]
 	busy := gid == "" || e.closed || e.reconnecting[gid] != nil || e.pausing[gid] > 0
 	e.mu.Unlock()
 	if busy {
@@ -32,7 +33,8 @@ func (e *Engine) Reroute(taskID string, r proxycfg.Route) bool {
 	if t == nil {
 		return false
 	}
-	proxy := e.proxyFor(e.ctx, r, t.Meta.Req.URL)
+	j.Route, j.URL = r, t.Meta.Req.URL
+	proxy := e.proxyFor(e.ctx, j)
 	patch := func(gid string) error { return e.d.Patch(gid, &base.Request{Proxy: proxy}, nil) }
 	var moved bool
 	if t.Status == base.DownloadStatusRunning {

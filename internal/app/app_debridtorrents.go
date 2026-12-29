@@ -140,7 +140,8 @@ func (a *App) engineUpdate(id string, u core.Update) {
 // task's collision policy, and waits for it. Under "skip" a file already there
 // counts as fetched, which is the policy's promise for a single download.
 func (h engineHandoff) FetchPart(ctx context.Context, p debrid.Part) (string, error) {
-	if err := h.a.checkHandover(p.TaskID, p.URL); err != nil {
+	within, err := h.a.checkHandover(p.TaskID, p.URL)
+	if err != nil {
 		return "", err
 	}
 	h.a.mu.Lock()
@@ -158,6 +159,7 @@ func (h engineHandoff) FetchPart(ctx context.Context, p debrid.Part) (string, er
 	job.WorkDir = ""
 	job.Name = path.Base(p.Path)
 	job.Relink = p.Relink
+	job.Within = within
 	h.a.checkRelinks(&job, p.TaskID)
 	// The library preallocates a file whole, so one still the size of this
 	// file is the attempt a restart cut short, not a finished copy.

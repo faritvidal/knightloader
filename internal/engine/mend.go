@@ -589,7 +589,7 @@ func contentRange(v string) (start, total int64, ok bool) {
 // mendClient goes out the way the library would for this job: over the job's
 // own proxy, else the global one, which is the loopback proxy that meters.
 func (e *Engine) mendClient(j Job) *http.Client {
-	proxy := e.proxyFor(e.ctx, j.Route, j.URL).ToHandler()
+	proxy := e.proxyFor(e.ctx, j).ToHandler()
 	if proxy == nil {
 		if cfg, err := e.d.GetConfig(); err == nil {
 			proxy = cfg.Proxy.ToHandler()

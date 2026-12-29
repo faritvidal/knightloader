@@ -734,16 +734,16 @@ func (a *App) capped(source string, urls []string, most int) []string {
 // link was added with, or else to that of its own address. A redirect or a new
 // DNS answer then leads no further inside the network.
 func (a *App) confined(ctx context.Context, id, rawurl string) context.Context {
-	reach := 0
+	var within *httpx.Scope
 	a.mu.Lock()
 	if t := a.tasks[id]; t != nil {
-		reach, rawurl = t.Reach, t.URL
+		within, rawurl = reachLimit(t), t.URL
 	}
 	a.mu.Unlock()
-	if reach > 0 {
-		return httpx.Confine(ctx, httpx.Scope(reach-1))
+	if within != nil {
+		return httpx.Confine(ctx, *within)
 	}
-	return httpx.Confine(ctx, hostScope(rawurl, map[string]httpx.Scope{}))
+	return httpx.Confine(ctx, limitOf(rawurl, nil))
 }
 
 // signsInAt reports whether opening u uses a login stored for a server of the
@@ -1017,6 +1017,15 @@ func reachOf(within *httpx.Scope) int {
 		return 0
 	}
 	return int(*within) + 1
+}
+
+// reachLimit is t's reach as reachOf took it, nil for none.
+func reachLimit(t *core.Task) *httpx.Scope {
+	if t.Reach == 0 {
+		return nil
+	}
+	limit := httpx.Scope(t.Reach - 1)
+	return &limit
 }
 
 // stage creates one collected task for a URL. It is the only way a link enters

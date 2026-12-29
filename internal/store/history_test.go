@@ -409,8 +409,10 @@ func TestUpgradeCopiesUnpackingIntoTheHistory(t *testing.T) {
 	}
 	// Back to the schema before the history's two columns, which the next open
 	// runs forward.
-	if _, err := s.db.Exec(`ALTER TABLE tasks DROP COLUMN from_clipboard`); err != nil {
-		t.Fatal(err)
+	for _, column := range []string{"from_clipboard", "reach"} {
+		if _, err := s.db.Exec(`ALTER TABLE tasks DROP COLUMN ` + column); err != nil {
+			t.Fatal(err)
+		}
 	}
 	if _, err := s.db.Exec(`ALTER TABLE history DROP COLUMN unpack`); err != nil {
 		t.Fatal(err)
@@ -418,7 +420,7 @@ func TestUpgradeCopiesUnpackingIntoTheHistory(t *testing.T) {
 	if _, err := s.db.Exec(`ALTER TABLE history DROP COLUMN checksum`); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.db.Exec(fmt.Sprintf(`PRAGMA user_version = %d`, len(migrations)-4)); err != nil {
+	if _, err := s.db.Exec(fmt.Sprintf(`PRAGMA user_version = %d`, len(migrations)-5)); err != nil {
 		t.Fatal(err)
 	}
 	s.Close()
