@@ -100,6 +100,14 @@ func addsAsAdmin(a *app.App, r *http.Request) bool {
 	return ok && (tok == nil || tok.Has(apitoken.ScopeAdmin))
 }
 
+// ownClipboardLinks makes the clipboard links r starts the owner's own, where r
+// comes from somebody with every right.
+func ownClipboardLinks(a *app.App, r *http.Request, sel app.Selection, keep func(*core.Task) bool) {
+	if addsAsAdmin(a, r) {
+		a.OwnClipboardLinks(sel, keep)
+	}
+}
+
 // noteAppCall keeps what a phone said about itself on r: the version it runs,
 // its Android and whether it shows a Cloudflare Turnstile. The relay carries no
 // headers, so a phone puts them on the query. One that lists the Turnstile

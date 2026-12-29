@@ -471,6 +471,7 @@ func TestALinkTheOwnerAddedStaysTheOwnersAfterARestart(t *testing.T) {
 	for _, task := range []core.Task{
 		{ID: "owner", URL: "https://www.youtube.com/watch?v=members", CreatedAt: time.Now(), AddedByAdmin: true},
 		{ID: "member", URL: "https://www.youtube.com/watch?v=public", CreatedAt: time.Now()},
+		{ID: "copied", URL: "https://www.youtube.com/watch?v=copied", CreatedAt: time.Now(), FromClipboard: true},
 	} {
 		if err := s.Save(&task); err != nil {
 			t.Fatal(err)
@@ -490,6 +491,9 @@ func TestALinkTheOwnerAddedStaysTheOwnersAfterARestart(t *testing.T) {
 	for _, got := range all {
 		if want := got.ID == "owner"; got.AddedByAdmin != want {
 			t.Errorf("%s: added by the owner = %v after a restart, want %v", got.ID, got.AddedByAdmin, want)
+		}
+		if want := got.ID == "copied"; got.FromClipboard != want {
+			t.Errorf("%s: from the clipboard = %v after a restart, want %v", got.ID, got.FromClipboard, want)
 		}
 	}
 }

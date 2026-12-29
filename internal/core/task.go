@@ -770,6 +770,10 @@ type Task struct {
 	// such a task's downloads may carry the site sessions of the owner's
 	// browsers, which a token that may only add and read must not reach.
 	AddedByAdmin bool `json:"addedByAdmin,omitempty"`
+	// FromClipboard records that a clipboard watch added the link with nobody
+	// asked. A web page can write to the clipboard, so the task counts as the
+	// owner's own only once the owner starts it (see app.OwnClipboardLinks).
+	FromClipboard bool `json:"-"`
 	// Reach is how far inside the network the requests for the link may go,
 	// as the entrance that brought it allowed: an httpx.Scope plus one, or 0
 	// for a link that may go as far as its own address. Not persisted, so after

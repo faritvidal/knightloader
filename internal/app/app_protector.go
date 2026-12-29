@@ -77,7 +77,7 @@ func (a *App) openProtected(u, pkg string, batch LinkBatchOptions) {
 				passwords = []string{f.Password}
 			}
 			limit := limitOf(u, batch.Within)
-			links := folderLinks(f.Links, batch.submitted)
+			links := folderLinks(f.Links, batch.submitted || batch.clipboard)
 			created := a.addLinksWithPasswords(links, pkg, passwords, OriginCrawl, LinkBatchOptions{Within: &limit, submitted: batch.submitted})
 			a.autoConfirm(idsOf(created))
 			log.Printf("%s: opened, %d links, %d staged", core.RedactURL(u), len(f.Links), len(created))
@@ -96,11 +96,11 @@ func (a *App) openProtected(u, pkg string, batch LinkBatchOptions) {
 const maxFolderLinks = 2000
 
 // folderLinks are the links of a protected page which are added. A page listing
-// protected pages could have them opened without end, and one a website
-// submitted brings no torrents, as the listener says of a plain submission.
-func folderLinks(links []string, submitted bool) []string {
+// protected pages could have them opened without end, and one nobody was asked
+// about, from a website or the clipboard, brings no torrents.
+func folderLinks(links []string, unasked bool) []string {
 	links = slices.DeleteFunc(slices.Clone(links), func(l string) bool {
-		return protector.Match(l) || submitted && isMagnet(l)
+		return protector.Match(l) || unasked && isMagnet(l)
 	})
 	return links[:min(len(links), maxFolderLinks)]
 }
