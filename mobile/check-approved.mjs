@@ -187,6 +187,12 @@ function phone(saved, star) {
 }
 {
   const p = phone([conn('nas')]);
+  expect('one that is there alone does not settle a group it was never saved in', (await p.round({ stranger: [] })).list, ['nas']);
+  expect('nor does it count as known', await p.connections.knownInstances(conn('nas')), null);
+  expect('the saved one does once it is back', (await p.round({ nas: ['desk'], desk: ['nas'] })).list, ['desk', 'nas']);
+}
+{
+  const p = phone([conn('nas')]);
   p.state.settled = false;
   await p.round({ nas: [] });
   expect('before the relay named everyone nothing is settled', await p.connections.knownInstances(conn('nas')), null);
