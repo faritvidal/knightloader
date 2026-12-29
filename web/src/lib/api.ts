@@ -770,6 +770,9 @@ export interface Settings {
   crawlInclude: string[];
   crawlExclude: string[];
   watchDir: string;
+  /** Each watched folder that overlaps a folder of downloads, sent along with
+   *  the settings and never saved. */
+  watchOverlaps?: WatchOverlap[];
   /** The RSS and Atom subscriptions. `null` rather than an empty array when there are none. */
   feeds: FeedSubscription[] | null;
   /**
@@ -875,6 +878,12 @@ export interface Settings {
   trustedProxies: string[];
 }
 
+/** A watched folder and the folder of downloads it overlaps, mirroring settings.WatchOverlap. */
+export interface WatchOverlap {
+  watch: string;
+  dir: string;
+}
+
 /**
  * One configured account, mirroring app.AccountState: one per stored or
  * container-supplied credential. The secret never travels; `configured` is all
@@ -914,7 +923,23 @@ export interface Account {
   trafficLeft?: string;
   /** Every bench running on the account, mirroring app.AccountPause. */
   paused?: AccountPause[];
+  /** Which server a 'remoteServer' login is for. */
+  server?: OwnServer;
 }
+
+/** The service of an own server that a stored login is for, mirroring app.OwnServer. */
+export interface OwnServer {
+  host: string;
+  /** protocol and port are absent for a login that names the host alone and
+   *  has not brought a download yet. */
+  protocol?: ServerProtocol;
+  port?: number;
+  /** An SSH key of the server is remembered, which forgetServerKey drops. */
+  keyKnown: boolean;
+}
+
+/** What an own server is reached by, as a link's scheme spells it. */
+export type ServerProtocol = 'sftp' | 'ftps' | 'ftp' | 'webdavs' | 'webdav';
 
 /** Why routing passes an account over, for which hoster and until when. */
 export interface AccountPause {
@@ -941,9 +966,10 @@ export type ServiceKind = 'apiKey' | 'usernamePassword';
 
 /**
  * Which section of the accounts page a service belongs to (accounts.Group).
- * A 'remoteServer' login is stored with the server's hostname as its account
- * id. 'hoster' is listed so the type matches the wire, though that section is
- * built from the hoster logins rather than the catalogue.
+ * A 'remoteServer' login's account id names its service, as in
+ * "sftp://nas.lan:22", or the host alone for an older one. 'hoster' is listed so
+ * the type matches the wire, though that section is built from the hoster
+ * logins rather than the catalogue.
  */
 export type ServiceGroup = 'debrid' | 'hoster' | 'captchaSolver' | 'remoteServer';
 
@@ -2361,6 +2387,11 @@ export async function removeAccountCredential(service: string, account: string):
   await ok(await post('/api/accounts', { service, account }));
 }
 
+/** forgetServerKey drops the SSH key remembered for the server of an own-server login. */
+export async function forgetServerKey(account: string): Promise<void> {
+  await ok(await post('/api/accounts/forget-key', { account }));
+}
+
 export async function setAccountLabel(service: string, account: string, label: string): Promise<void> {
   await ok(await post('/api/accounts/label', { service, account, label }));
 }
@@ -3344,7 +3375,7 @@ export async function exportFeeds(): Promise<FeedExport> {
 
 /** importFeeds adds the feeds of an OPML file the instance is not subscribed
  *  to yet. A file that is no OPML throws with the code opmlInvalid, one that
- *  names no feed with opmlEmpty. */
+ *  names no feed with opmlEmpty, one that names too many with opmlTooMany. */
 export async function importFeeds(opml: string): Promise<FeedImport> {
   return json<FeedImport>(await post('/api/feeds/opml', { opml }));
 }

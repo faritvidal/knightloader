@@ -255,12 +255,6 @@ func (b *Backend) run(ctx context.Context, taskID, link string) {
 	b.mu.Lock()
 	accounts, dialer := b.accounts, b.dialer
 	b.mu.Unlock()
-	login := Login{Username: t.User}
-	if accounts != nil {
-		if l, ok := accounts.Login(t.Host); ok {
-			login = l
-		}
-	}
 
 	dir := b.dir
 	if b.Dir != nil {
@@ -280,7 +274,7 @@ func (b *Backend) run(ctx context.Context, taskID, link string) {
 	b.part[taskID] = part
 	b.mu.Unlock()
 
-	fs, err := dialer.Dial(ctx, t, login)
+	_, fs, err := connect(ctx, dialer, accounts, t)
 	if err != nil {
 		fail(err)
 		return

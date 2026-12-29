@@ -70,6 +70,7 @@ With **Remove Completed** on, Sonarr and Radarr clear a download after the impor
 | What you see | What to check |
 |---|---|
 | 404 | The switch under **Settings > Security** is off. |
+| A release does not arrive, and the link collector lists its link as not added | The link leads into your home network. Only links you add yourself may do that. |
 | The login is refused | The token was revoked or lacks **Add and read**, or the username is empty. |
 | A paused torrent cannot be resumed, or an unfinished one deleted | The token needs **Full access**. |
 | A download folder set in the app is refused | The token needs **Full access**. Better leave the folder empty and use the category. |

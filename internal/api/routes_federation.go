@@ -96,8 +96,12 @@ func registerFederation(reg *Registry, a *app.App) {
 			}
 			// Escaped again, so the peer reads the path the right was checked for.
 			target := (&url.URL{Path: "/api/" + rest}).EscapedPath()
-			if r.URL.RawQuery != "" {
-				target += "?" + r.URL.RawQuery
+			query := r.URL.RawQuery
+			if narrowToken(r) && rest == "links" {
+				query = strings.TrimPrefix(query+"&"+publicLinksQuery+"=1", "&")
+			}
+			if query != "" {
+				target += "?" + query
 			}
 			name := r.PathValue("name")
 			resp, code, err := a.Federation.Proxy(r.Context(), name, r.Method, target, body)

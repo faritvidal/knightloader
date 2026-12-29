@@ -53,7 +53,7 @@ func relative(dir string, template bool) bool {
 
 // PathProblem is why a folder cannot be used. Code is what the interface
 // translates: "notAbsolute", "cannotCreate", "cannotWrite", "dataFolder" or
-// "holdsDataFolder".
+// "holdsDataFolder", or "watchOverlap" for a watch folder that overlaps Dir.
 type PathProblem struct {
 	// Field is the folder's key in the settings document, set by CheckFolders
 	// and empty for a folder that is not a top-level setting.
@@ -61,11 +61,15 @@ type PathProblem struct {
 	What  string
 	Code  string
 	Dir   string
+	// Watch is the watch folder of a "watchOverlap".
+	Watch string
 	Err   error
 }
 
 func (p *PathProblem) Error() string {
 	switch p.Code {
+	case "watchOverlap":
+		return fmt.Sprintf("the watch folder %s and %s overlap, so a downloaded job file would start by itself; choose folders that lie apart", p.Watch, p.Dir)
 	case "cannotCreate":
 		return fmt.Sprintf("cannot create %s: %v", p.Dir, p.Err)
 	case "cannotWrite":

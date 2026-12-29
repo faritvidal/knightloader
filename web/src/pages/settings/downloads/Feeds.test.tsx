@@ -543,6 +543,18 @@ it('says in its own words that a file is no OPML', async () => {
   expect(document.body.textContent).toContain('The file could not be imported: This is not an OPML subscription list.');
 });
 
+it('says how many feeds one file may name', async () => {
+  importAnswer = { error: 'feed: too many feeds', code: 'opmlTooMany', params: { n: '2000' } };
+  mount();
+  const input = document.querySelector<HTMLInputElement>('input[type="file"]')!;
+  Object.defineProperty(input, 'files', { value: [new File(['x'], 'x.xml')], configurable: true });
+  await act(async () => {
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+    await new Promise((r) => setTimeout(r, 0));
+  });
+  expect(document.body.textContent).toMatch(/This file names more than 2,?000 feeds\./);
+});
+
 it('exports the feeds and says how many were left out', async () => {
   exportAnswer = { opml: '<opml/>', exported: 2, leftOut: 1, hidden: 0 };
   const made = vi.fn(() => 'blob:feeds');

@@ -22,6 +22,7 @@ import (
 
 	"github.com/junkerderprovinz/knightloader/internal/apitoken"
 	"github.com/junkerderprovinz/knightloader/internal/core"
+	"github.com/junkerderprovinz/knightloader/internal/httpx"
 )
 
 // forwardPattern hands a call on to a peer. It needs no right of its own: the
@@ -47,9 +48,11 @@ var routeScopes = map[string]apitoken.Scope{
 	"GET /api/accounts/catalogue": apitoken.ScopeAdmin,
 	"GET /api/accounts/paused":    apitoken.ScopeRead,
 	"POST /api/accounts/enabled":  apitoken.ScopeAdmin,
-	"POST /api/accounts/label":    apitoken.ScopeAdmin,
-	"POST /api/accounts/test":     apitoken.ScopeAdmin,
-	"POST /api/accounts/verify":   apitoken.ScopeAdmin,
+	// The next connection to that server accepts whichever key it shows.
+	"POST /api/accounts/forget-key": apitoken.ScopeAdmin,
+	"POST /api/accounts/label":      apitoken.ScopeAdmin,
+	"POST /api/accounts/test":       apitoken.ScopeAdmin,
+	"POST /api/accounts/verify":     apitoken.ScopeAdmin,
 
 	"POST /api/activity/{kind}/abort": apitoken.ScopeControl,
 
@@ -584,6 +587,31 @@ func someTokenHolds(tokens []apitoken.Token, scopes ...apitoken.Scope) bool {
 func narrowToken(r *http.Request) bool {
 	tok, ok := tokenOf(r)
 	return ok && !tok.Has(apitoken.ScopeAdmin)
+}
+
+// publicOnly is the reach of links that may not lead into the home network.
+var publicOnly = httpx.ScopePublic
+
+// reachOfToken is how far inside the network the links tok adds may lead: a
+// token that may not administer adds links on the internet alone.
+func reachOfToken(tok apitoken.Token) *httpx.Scope {
+	if tok.Has(apitoken.ScopeAdmin) {
+		return nil
+	}
+	return &publicOnly
+}
+
+// publicLinksQuery marks a call one instance forwards to another for a token
+// that may not administer. The other instance only sees the forwarding one.
+const publicLinksQuery = "publicLinks"
+
+// reachOf is reachOfToken for whoever sent r. A paired device may add links in
+// the home network.
+func reachOf(r *http.Request) *httpx.Scope {
+	if narrowToken(r) || r.URL.Query().Has(publicLinksQuery) {
+		return &publicOnly
+	}
+	return nil
 }
 
 // seesCredentials reports whether r may be answered with the credentials a

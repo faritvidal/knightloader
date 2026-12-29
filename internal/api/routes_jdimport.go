@@ -45,6 +45,9 @@ func registerJDImport(reg *Registry, a *app.App) {
 				if err := settings.CheckFolders(a.DataDir, preview, patched(patch)); err != nil {
 					return err
 				}
+				if err := settings.CheckWatchFolder(a.DataDir, a.Settings.Get(), preview); err != nil {
+					return err
+				}
 				return validateRows(a.DataDir, preview, patched(patch))
 			})
 			if errors.Is(err, app.ErrJDImportExpired) {

@@ -160,7 +160,7 @@ func (dc *downloadClient) serve(w http.ResponseWriter, r *http.Request) {
 	case "history":
 		dc.serveHistory(w, r)
 	case "addfile", "addurl":
-		dc.serveAdd(w, r, mode)
+		dc.serveAdd(w, r, tok, mode)
 	}
 }
 
@@ -272,7 +272,7 @@ func sabCategories(s settings.Settings) []map[string]string {
 
 // serveAdd is the intake: addfile, which Sonarr and Radarr send, and addurl,
 // which a script can send.
-func (dc *downloadClient) serveAdd(w http.ResponseWriter, r *http.Request, mode string) {
+func (dc *downloadClient) serveAdd(w http.ResponseWriter, r *http.Request, tok apitoken.Token, mode string) {
 	category := strings.TrimSpace(r.URL.Query().Get("cat"))
 	name := strings.TrimSpace(r.URL.Query().Get("nzbname"))
 
@@ -357,7 +357,12 @@ func (dc *downloadClient) serveAdd(w http.ResponseWriter, r *http.Request, mode 
 	// A package of its own, named after the release. Filed as a paste, the
 	// closest of the known entrances; a new one would change what every rule
 	// keyed on the entrance sees.
-	created, err := dc.a.AddLinksWithOptions(urls, name, app.OriginPaste, app.LinkBatchOptions{Category: categoryID, Dir: folder})
+	within := reachOfToken(tok)
+	if mode == "addfile" {
+		// An indexer wrote the payload, not the owner of the token.
+		within = &publicOnly
+	}
+	created, err := dc.a.AddLinksWithOptions(urls, name, app.OriginPaste, app.LinkBatchOptions{Category: categoryID, Dir: folder, Within: within})
 	if err != nil {
 		// Still empty, and nothing will download into it.
 		_ = os.Remove(folder)
@@ -371,10 +376,9 @@ func (dc *downloadClient) serveAdd(w http.ResponseWriter, r *http.Request, mode 
 		}
 	}
 	if len(ids) == 0 {
-		// Every link was folded into one already in the list. Sonarr would
-		// read an empty nzo_ids as an unexplained rejection.
+		// Sonarr would read an empty nzo_ids as an unexplained rejection.
 		_ = os.Remove(folder)
-		sabError(w, "every link in this payload is already in the list")
+		sabError(w, "every link in this payload is already in the list or leads into the home network")
 		return
 	}
 	// StartTasks, not StartTasksByHand: a queue halted by hand stays halted

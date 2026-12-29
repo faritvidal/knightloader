@@ -57,14 +57,13 @@ const (
 // reach it except the credential.
 type Target struct {
 	Kind Kind
-	// Host is the bare hostname, lower-cased. It is also the account id a
-	// stored login is filed under, so it never carries the port.
+	// Host is the bare hostname, lower-cased.
 	Host string
 	Port int
 	// Path is the absolute path on the server, "/" for the root.
 	Path string
-	// User is the username the link named, used only when no account is
-	// stored for the host.
+	// User is the username the link named, used only when no login is stored
+	// for the service.
 	User string
 	// TLS is whether the transport is encrypted (ftps://, or WebDAV over
 	// https). SFTP ignores it.
@@ -99,21 +98,17 @@ func (t Target) HTTPURL() string {
 type Login struct {
 	Username string
 	Password string
+	// For is the service the login was stored for, set by Logins.Login.
+	For Service
 }
 
-// Accounts answers which stored login belongs to a host; the app wires in the
-// encrypted account store. ok=false means nothing is stored, which
-// Resolver.Match reads as "leave this https:// link alone".
+// Accounts answers which stored login a target gets; the app wires in the
+// encrypted account store. ok=false means none is stored for that service,
+// which Resolver.Match reads as "leave this https:// link alone".
 type Accounts interface {
-	Login(host string) (Login, bool)
-}
-
-// Logins is an Accounts backed by a map from host to login.
-type Logins map[string]Login
-
-func (m Logins) Login(host string) (Login, bool) {
-	l, ok := m[strings.ToLower(host)]
-	return l, ok
+	Login(t Target) (Login, bool)
+	// Knows reports whether any service of host has a login.
+	Knows(host string) bool
 }
 
 // The failures every protocol has its own words for (FTP 550, SFTP
@@ -123,6 +118,9 @@ func (m Logins) Login(host string) (Login, bool) {
 var (
 	// ErrNoAccount is a server nothing is stored for; nobody was refused.
 	ErrNoAccount = errors.New("no account is stored for this server")
+	// ErrOtherService is a server whose stored login is for another of its
+	// services.
+	ErrOtherService = errors.New("the login stored for this server is for another protocol or port; add one for this link under Accounts")
 	// ErrAuth is a credential the server looked at and refused.
 	ErrAuth = errors.New("the server refused this username and password")
 	// ErrNotFound is a path the server says is not there.
@@ -132,6 +130,9 @@ var (
 	// ErrPlaintextLogin is a stored password that would cross the internet
 	// unencrypted.
 	ErrPlaintextLogin = errors.New("the stored password is not sent to a server on the internet without encryption")
+	// ErrEncryptedLogin is a login stored for FTPS on a server that offers
+	// only plain FTP.
+	ErrEncryptedLogin = errors.New("the login is stored for FTPS and is not sent without encryption")
 )
 
 // DialError turns a failed connection into a sentence instead of the operating
@@ -257,7 +258,11 @@ func (d Dialer) Dial(ctx context.Context, t Target, login Login) (FS, error) {
 	case KindFTP, KindFTPS:
 		fs, err := d.dialFTP(ctx, t, login)
 		if err != nil && t.TLS != plain.TLS && !errors.Is(err, ErrAuth) {
-			return nil, fmt.Errorf("remotefs: %s: %w, and the server offers no encrypted FTP (%v); use an sftp:// or ftps:// link", t.Host, ErrPlaintextLogin, err)
+			why := ErrPlaintextLogin
+			if login.For.Protocol == "ftps" {
+				why = ErrEncryptedLogin
+			}
+			return nil, fmt.Errorf("remotefs: %s: %w, and the server offers no encrypted FTP (%v); use an sftp:// or ftps:// link", t.Host, why, err)
 		}
 		return fs, err
 	case KindSFTP:
@@ -268,19 +273,21 @@ func (d Dialer) Dial(ctx context.Context, t Target, login Login) (FS, error) {
 	return nil, fmt.Errorf("remotefs: %q is not a protocol this handles", t.Kind)
 }
 
-// encrypted returns t as it may carry login. Logins are stored per host, not
-// per protocol, so an ftp:// or webdav:// link to a server the user reaches
-// over SFTP would otherwise send its password in the clear. On the local
-// network that is the user's call; across the internet FTP asks the server for
-// TLS, and WebDAV, whose encrypted form listens elsewhere, is refused.
+// encrypted returns t as it may carry login. A login stored for FTPS always
+// asks the server for TLS. Any other password in the clear is the user's call
+// on the local network; across the internet FTP asks for TLS, and WebDAV,
+// whose encrypted form listens elsewhere, is refused.
 func encrypted(ctx context.Context, t Target, login Login) (Target, error) {
-	if login.Password == "" || t.TLS || t.Kind == KindSFTP || httpx.LimitOfHostFor(ctx, httpx.ClassHosters, t.Host) != httpx.ScopePublic {
+	if login.Password == "" || t.TLS || t.Kind == KindSFTP {
+		return t, nil
+	}
+	if login.For.Protocol != "ftps" && httpx.LimitOfHostFor(ctx, httpx.ClassHosters, t.Host) != httpx.ScopePublic {
 		return t, nil
 	}
 	if t.Kind == KindWebDAV {
 		return t, fmt.Errorf("remotefs: %s: %w; use a webdavs:// link", t.Host, ErrPlaintextLogin)
 	}
-	t.TLS = true
+	t.TLS, t.ImplicitTLS = true, t.Port == portFTPSImplic
 	return t, nil
 }
 
@@ -288,7 +295,7 @@ func encrypted(ctx context.Context, t Target, login Login) (Target, error) {
 // passwords in the URL.
 //
 // httpsIsWebDAV is the caller's decision for a plain https:// link: true only
-// when an account is stored for that exact host (see Resolver.Match).
+// when a login is stored for that service (see Resolver.Match).
 func Parse(raw string, httpsIsWebDAV bool) (Target, error) {
 	u, err := url.Parse(strings.TrimSpace(raw))
 	if err != nil {

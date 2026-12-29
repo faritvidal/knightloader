@@ -7,7 +7,7 @@ A backup is one file with everything KnightLoader holds: settings, accounts, the
 1. Open **Settings > General** and find the **Automatic backups** card.
 2. Click **Download backup**.
 
-With a password set, the file is locked with it. Without one, stored passwords, keys and the pairing stay out.
+With a password set, the file is locked with it. Without one, stored passwords, keys and the pairing stay out. The download list goes in either way, and its links can contain personal keys, so set a password before you download a backup.
 
 ## Back up by schedule {#automatic}
 

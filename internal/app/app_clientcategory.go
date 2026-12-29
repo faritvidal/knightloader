@@ -6,12 +6,25 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 
 	"github.com/junkerderprovinz/knightloader/internal/filemode"
 	"github.com/junkerderprovinz/knightloader/internal/settings"
 )
+
+// checkCategoryFolder refuses the folder of a category still to be created when
+// it overlaps the watch folder.
+func (a *App) checkCategoryFolder(name, dir string) error {
+	stored := a.Settings.Get()
+	if _, found := stored.CategoryByName(name); found {
+		return nil
+	}
+	with := stored
+	with.Categories = append(slices.Clone(stored.Categories), settings.Category{Name: name, Dir: dir})
+	return settings.CheckWatchFolder(a.DataDir, stored, with)
+}
 
 // CategoryNamed returns the id of the category a download client such as
 // Sonarr named, filing one as ClientCategory does when none exists yet. An
@@ -47,6 +60,10 @@ func (a *App) ClientCategory(name, dir string) (string, error) {
 		dir = filepath.Join(base, sanitizeSegment(name))
 	case !filepath.IsAbs(dir):
 		dir = filepath.Join(base, dir)
+	default:
+		if err := a.checkCategoryFolder(name, dir); err != nil {
+			return "", err
+		}
 	}
 	id, created, err := a.Settings.EnsureCategory(name, dir)
 	if err != nil {

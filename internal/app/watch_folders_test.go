@@ -171,3 +171,16 @@ func watchedDirs(a *App) []string {
 	}
 	return w.Dirs()
 }
+
+func TestAFolderFromTheEnvironmentAmongTheDownloadsIsListed(t *testing.T) {
+	a, downloads := newCrawlApp(t, false), t.TempDir()
+	t.Setenv(envWatchDirs, downloads)
+	a.applyWatchFolders(settings.Settings{DownloadDir: downloads})
+	if got := a.WatchOverlaps(); len(got) != 1 || got[0].Watch != downloads {
+		t.Errorf("overlaps = %+v, want %s", got, downloads)
+	}
+	a.applyWatchFolders(settings.Settings{DownloadDir: t.TempDir()})
+	if got := a.WatchOverlaps(); len(got) != 0 {
+		t.Errorf("overlaps = %+v after the download folder moved away", got)
+	}
+}

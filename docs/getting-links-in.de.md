@@ -71,6 +71,8 @@ Der Ordner nimmt `.txt`, `.magnet`, `.crawljob`, `.torrent`, `.nzb` und die Cont
 
 Eine `.nzb` bleibt liegen, solange kein Usenet-Server oder passendes Konto eingetragen ist.
 
+Halte den überwachten Ordner von deinen Download-Ordnern getrennt. Liegt einer im anderen, könnte ein fertiger Download von selbst neue Links hinzufügen, deshalb lehnt KnightLoader so einen Ordner beim Speichern ab. Einer aus einer älteren Version läuft weiter, und auf der Seite steht ein Hinweis.
+
 ## Torrents {#torrents}
 
 Magnet-Links und `.torrent`-Dateien funktionieren ohne Konto, siehe [Torrents](torrents.md).
@@ -89,8 +91,9 @@ Eine Seedbox ist ein gemieteter Server, der Torrents für dich herunterlädt. Kn
 
 1. Öffne **Konten** und klick auf **Eigener Server**.
 2. Trag unter **Hostname** den Namen so ein, wie er in den Links steht, zum Beispiel `seedbox.example.net`.
-3. Trag **Benutzername** und **Passwort** ein und klick auf **Speichern**.
-4. Füg im Linksammler einen Link zu einer Datei oder einem Ordner ein:
+3. Wähl das **Protokoll** und prüf den **Port**. Fügst du als Hostname einen ganzen Link ein, füllt sich beides von selbst aus.
+4. Trag **Benutzername** und **Passwort** ein und klick auf **Speichern**.
+5. Füg im Linksammler einen Link zu einer Datei oder einem Ordner ein:
 
     ```text
     sftp://seedbox.example.net/downloads/
@@ -102,12 +105,14 @@ Bei einem Link zu einem Ordner kommen alle Dateien darin dazu, auch die aus Unte
 
 | Gut zu wissen | |
 |---|---|
-| Links | `ftp://`, `ftps://`, `sftp://`, `webdav://` und `webdavs://`. Ein `https://`-Link zählt als WebDAV, sobald für diesen Host Zugangsdaten gespeichert sind. |
+| Links | `ftp://`, `ftps://`, `sftp://`, `webdav://` und `webdavs://`. Ein `https://`-Link zählt als WebDAV, sobald für diesen Server und Port WebDAV-Zugangsdaten gespeichert sind. |
+| Zwei Dienste auf einem Server | Leg für jeden eigene Zugangsdaten an. Sie gelten nur für ihr Protokoll und ihren Port, damit das Passwort nie an ein anderes Programm auf demselben Server geht. FTP und FTPS auf demselben Port teilen sich einen Eintrag. |
+| Zugangsdaten aus älteren Versionen | Ohne gespeichertes Protokoll gelten sie für den ganzen Server, auch für `https://`-Links, bis der erste Download fertig ist. Danach gehören sie zu Protokoll und Port dieses Downloads. |
 | Passwort im Link | Wird abgelehnt, weil es sonst im Klartext in der Downloadliste stünde. |
 | Falsches Passwort | Zeigt sich am Download, sobald er startet. Ein Ordner-Link bleibt mit falschem Passwort als ein Eintrag in der Liste. |
 | Außerhalb deines Netzwerks | Mit gespeicherten Zugangsdaten läuft `ftp://` verschlüsselt, und `webdav://` wird abgelehnt. Nimm dann `webdavs://`. |
 | Öffentliche FTP-Server | Brauchen keine Zugangsdaten. |
-| SFTP meldet einen geänderten Host-Schlüssel | Hast du den Server neu aufgesetzt, mach, was in der Meldung steht. Wenn nicht, liest vielleicht jemand mit. |
+| SFTP meldet einen geänderten Host-Schlüssel | Hast du den Server neu aufgesetzt, klick unter **Konten** an seinem Eintrag auf **SSH-Schlüssel vergessen** und starte den Download noch einmal. Wenn nicht, liest vielleicht jemand mit. |
 
 ## Seiten, die eigene Header verlangen {#headers}
 

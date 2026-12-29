@@ -25,6 +25,13 @@ it('quotes the tool for a kind with one sentence', () => {
   );
 });
 
+it('says why a link into the home network and the rest of a long list stayed out', () => {
+  expect(skippedReason(t, link({ kind: 'network', reason: 'english' }))).toBe(de['skipped.reason.network']);
+  expect(skippedReason(t, link({ kind: 'limit', code: 'tooManyLinks', params: { total: '2500', kept: '2000', left: '500' } }))).toMatch(
+    /2[.,]?500.*2[.,]?000.*500/,
+  );
+});
+
 it('falls back on the server\'s sentence for something it does not know', () => {
   expect(skippedReason(t, link({ code: 'fromTheFuture', reason: 'english' }))).toBe('english');
 });

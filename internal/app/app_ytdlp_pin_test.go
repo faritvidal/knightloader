@@ -40,10 +40,10 @@ func ytdlpLeaving(t *testing.T, host string) *App {
 
 func TestAPinnedProbeAsksYtdlpAboutAHostItLeaves(t *testing.T) {
 	a := ytdlpLeaving(t, "videos.example")
-	if _, err := a.LinkQualities(context.Background(), archiveItem, false, false); !errors.Is(err, ErrNotAMediaLink) {
+	if _, err := a.LinkQualities(context.Background(), archiveItem, false, false, false); !errors.Is(err, ErrNotAMediaLink) {
 		t.Errorf("unpinned, the probe answers %v, want ErrNotAMediaLink", err)
 	}
-	menus, err := a.LinkQualities(context.Background(), archiveItem, true, false)
+	menus, err := a.LinkQualities(context.Background(), archiveItem, true, false, false)
 	if err != nil {
 		t.Fatalf("pinned, the probe answers %v", err)
 	}

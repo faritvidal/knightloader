@@ -70,6 +70,7 @@ Ist **Remove Completed** an, räumen Sonarr und Radarr einen Download weg, sobal
 | Was du siehst | Was du prüfst |
 |---|---|
 | 404 | Der Schalter unter **Einstellungen > Sicherheit** ist aus. |
+| Ein Release kommt nicht an, und der Linksammler führt den Link als nicht hinzugefügt | Der Link führt in dein Heimnetz. Das dürfen nur Links, die du selbst hinzufügst. |
 | Die Anmeldung wird abgelehnt | Das Token wurde widerrufen, ihm fehlt **Hinzufügen und lesen**, oder Username ist leer. |
 | Ein pausierter Torrent lässt sich nicht fortsetzen oder ein unfertiger nicht löschen | Das Token braucht **Vollzugriff**. |
 | Ein Download-Ordner aus der App wird abgelehnt | Das Token braucht **Vollzugriff**. Besser lässt du den Ordner leer und nimmst die Kategorie. |

@@ -54,6 +54,12 @@ func (a *App) applyWatchFolders(s settings.Settings) {
 	folders := watchFolders(s)
 	a.wmu.Lock()
 	defer a.wmu.Unlock()
+	watched := make([]string, 0, len(folders))
+	for _, f := range folders {
+		watched = append(watched, f.Dir)
+	}
+	overlaps := settings.WatchOverlaps(a.DataDir, s, watched...)
+	a.watchOverlaps.Store(&overlaps)
 
 	w := a.watcher.Load()
 	if len(folders) == 0 {
@@ -87,6 +93,16 @@ func (a *App) applyWatchFolders(s settings.Settings) {
 		return
 	}
 	log.Printf("watching %s for dropped links", strings.Join(dirs, ", "))
+}
+
+// WatchOverlaps lists where a watched folder, KL_WATCH_DIRS included, overlaps
+// a folder downloads are written to. It was looked up when the settings were
+// applied, since a share that hangs must not hold up reading them.
+func (a *App) WatchOverlaps() []settings.WatchOverlap {
+	if o := a.watchOverlaps.Load(); o != nil && *o != nil {
+		return *o
+	}
+	return []settings.WatchOverlap{}
 }
 
 // retryWatchFiles has every drop folder look again at the files it left lying,

@@ -127,7 +127,7 @@ func registerLinks(reg *Registry, a *app.App) {
 			case len(body.Passwords) > 0 && body.Page != "":
 				batch.Created = a.AddPageLinks(urls, body.Package, body.Passwords, body.Page)
 			case len(body.Passwords) > 0:
-				batch.Created = a.AddLinksWithPasswords(urls, body.Package, body.Passwords, origin)
+				batch.Created = a.AddLinksWithPasswords(urls, body.Package, body.Passwords, origin, reachOf(r))
 			default:
 				opts := app.LinkBatchOptions{
 					Dir:              body.Dir,
@@ -147,6 +147,7 @@ func registerLinks(reg *Registry, a *app.App) {
 					Start:            body.Start,
 					ByAdmin:          addsAsAdmin(a, r),
 					Resolver:         body.Resolver,
+					Within:           reachOf(r),
 				}
 				if body.Page != "" {
 					opts = opts.ChosenBy(body.Page)

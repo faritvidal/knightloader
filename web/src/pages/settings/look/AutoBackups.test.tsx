@@ -2,6 +2,7 @@
 import { componentText } from '@glimstone/core/componentTexts';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
+import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { AutoBackupState, Settings } from '../../../lib/api';
@@ -78,11 +79,13 @@ async function open(cfg: Partial<Settings>, saved: Partial<Settings> = cfg) {
   const features = { features: { modules: [], pages: [] }, toggle: async () => {} };
   await act(async () =>
     root.render(
-      <I18nProvider>
-        <SettingsProvider draft={draft} features={features}>
-          <AutoBackupsCard hue={0} onShutdown={() => {}} />
-        </SettingsProvider>
-      </I18nProvider>,
+      <MemoryRouter>
+        <I18nProvider>
+          <SettingsProvider draft={draft} features={features}>
+            <AutoBackupsCard hue={0} onShutdown={() => {}} />
+          </SettingsProvider>
+        </I18nProvider>
+      </MemoryRouter>,
     ),
   );
 }
@@ -224,6 +227,22 @@ describe('the backup card', () => {
     await act(async () => button(en['settings.system.backupButton'])!.click());
     expect(calls.find((c) => c.path === '/api/system/backup')!.init?.method).toBe('POST');
     expect(host.ownerDocument.querySelector('[role="dialog"]')).toBeNull();
+  });
+
+  it('recommends a password for the download until the tip is put away', async () => {
+    await open({ backupAuto: true });
+    expect(host.textContent).toContain(en['settings.backupCard.openTip']);
+    expect(button(en['settings.setPassword'])).toBeDefined();
+    const cross = host.querySelector<HTMLButtonElement>(`button[aria-label="${componentText('en').notice.dismiss}"]`)!;
+    await act(async () => cross.click());
+    expect(host.textContent).not.toContain(en['settings.backupCard.openTip']);
+    localStorage.clear();
+  });
+
+  it('recommends no password where one locks the backups', async () => {
+    state = { ...state, locked: true };
+    await open({ backupAuto: true });
+    expect(host.textContent).not.toContain(en['settings.backupCard.openTip']);
   });
 
   it('keeps the download and upload buttons when the schedule cannot be read', async () => {

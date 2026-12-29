@@ -19,5 +19,6 @@ func TestMain(m *testing.M) {
 	testenv.NoYtdlp()
 	app.HandoverAnywhere.Store(true)
 	httpx.LocalServices.Store(true)
+	deviceFeedReach = httpx.ScopeLocal
 	os.Exit(testenv.RunWithoutProjectRelay(m))
 }

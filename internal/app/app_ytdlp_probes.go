@@ -234,8 +234,8 @@ type LinkThumbnail struct {
 // the extension's button sends its video. The button asks by itself about
 // whatever page is open, so such a probe reaches public addresses alone.
 // signIn lets the probe carry the owner's sessions, for a caller with every
-// right.
-func (a *App) LinkQualities(ctx context.Context, rawurl string, pinned, signIn bool) (LinkMenus, error) {
+// right, and public holds it to public addresses for one with few.
+func (a *App) LinkQualities(ctx context.Context, rawurl string, pinned, signIn, public bool) (LinkMenus, error) {
 	u, err := url.Parse(rawurl)
 	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
 		return LinkMenus{}, ErrNotAMediaLink
@@ -254,7 +254,7 @@ func (a *App) LinkQualities(ctx context.Context, rawurl string, pinned, signIn b
 	if a.probesWaiting.Load() >= maxWaitingProbes {
 		return LinkMenus{}, errors.New("too many links are being looked up, try again in a moment")
 	}
-	res, err := a.linkProbe(ctx, tp, rawurl, nil, signIn, pinned)
+	res, err := a.linkProbe(ctx, tp, rawurl, nil, signIn, pinned || public)
 	if err != nil {
 		return LinkMenus{}, err
 	}

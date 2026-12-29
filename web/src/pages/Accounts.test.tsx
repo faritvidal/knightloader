@@ -206,7 +206,7 @@ it('lists a multihoster login as a hoster login', async () => {
   expect(row.querySelector('[data-connection="test"]')).toBeNull();
 });
 
-it('adds a seedbox login under its hostname, cut from a pasted link', async () => {
+it('adds a seedbox login for the server, protocol and port of a pasted link', async () => {
   const posted: unknown[] = [];
   vi.stubGlobal(
     'fetch',
@@ -262,7 +262,7 @@ it('adds a seedbox login under its hostname, cut from a pasted link', async () =
   type(field('Password'), 'hunter2');
   await act(async () => button('Save').click());
 
-  expect(posted).toEqual([{ service: 'remotefs', account: 'seedbox.example.net', username: 'knight', password: 'hunter2' }]);
+  expect(posted).toEqual([{ service: 'remotefs', account: 'ftp://seedbox.example.net:2121', username: 'knight', password: 'hunter2' }]);
 });
 
 it('saves a seedbox only under a name a host can have', async () => {
@@ -318,7 +318,50 @@ it('saves a seedbox only under a name a host can have', async () => {
   type(field('Hostname'), 'sftp://[FE80::1]:22/');
   await act(async () => button('Save').click());
 
-  expect(posted).toEqual([{ service: 'remotefs', account: 'fe80::1', username: 'knight', password: 'hunter2' }]);
+  expect(posted).toEqual([{ service: 'remotefs', account: 'sftp://[fe80::1]:22', username: 'knight', password: 'hunter2' }]);
+});
+
+it('gives a seedbox the usual port of its protocol until another is entered', async () => {
+  const posted: { account: string }[] = [];
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string, init?: RequestInit) => {
+      if (url === '/api/accounts/catalogue') return reply(services);
+      if (url === '/api/accounts' && init?.method === 'POST') {
+        posted.push(JSON.parse(String(init.body)));
+        return new Response(null, { status: 204 });
+      }
+      if (url === '/api/settings') return reply({ premiumOnly: false });
+      if (url === '/api/features') return reply({ modules: [], pages: [] });
+      return reply([]);
+    }),
+  );
+  await act(async () => root.render(page));
+  const row = (caption: string) => [...document.querySelectorAll('label')].find((l) => l.textContent?.startsWith(caption))!;
+  const type = (caption: string, text: string) => {
+    const input = row(caption).querySelector('input')!;
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, text);
+    act(() => input.dispatchEvent(new Event('input', { bubbles: true })));
+  };
+  const pick = async (label: string) => {
+    await act(async () => row('Protocol').querySelector('button[aria-haspopup]')!.dispatchEvent(new MouseEvent('click', { bubbles: true })));
+    const option = [...document.querySelectorAll<HTMLElement>('[role="menu"] button')].find((o) => o.textContent === label)!;
+    await act(async () => option.click());
+  };
+  const port = () => row('Port').querySelector('input')!.value;
+
+  await addIn('Own server');
+  expect(port()).toBe('22');
+  await pick('WebDAV (HTTPS)');
+  expect(port()).toBe('443');
+  type('Port', '8443');
+  await pick('FTP');
+  expect(port()).toBe('8443');
+  type('Hostname', 'nas.lan');
+  type('Username', 'knight');
+  type('Password', 'hunter2');
+  await act(async () => button('Save').click());
+  expect(posted.map((p) => p.account)).toEqual(['ftp://nas.lan:8443']);
 });
 
 it('lists the own Usenet servers with their level and saves a switch without the stored password', async () => {
@@ -859,6 +902,56 @@ describe('every connected service as a connection row', () => {
     expect(buttons('nas.lan')).toEqual(['Disable', 'Edit', 'Remove']);
     expect(row('nas.lan').querySelector('.glim-connection-badges')?.textContent).toBe('Not checked');
     expect(await badgeBubble('nas.lan')).toContain('only when it downloads from it');
+  });
+
+  const seedbox = (server: object) =>
+    account({ id: 'remotefs:sftp://nas.lan:2222', service: 'remotefs', account: 'sftp://nas.lan:2222', detail: '', tier: 'unknown', server });
+
+  it('names an own server by its host and says how it is reached', async () => {
+    answers['/api/accounts'] = [seedbox({ host: 'nas.lan', protocol: 'sftp', port: 2222, keyKnown: false })];
+    await act(async () => root.render(page));
+    expect(status('nas.lan')).toBe('SFTP · Port 2222');
+    expect(buttons('nas.lan')).toEqual(['Disable', 'Edit', 'Remove']);
+  });
+
+  it('tells two logins of one own server apart in the list of switches', async () => {
+    answers['/api/accounts'] = [
+      seedbox({ host: 'nas.lan', protocol: 'sftp', port: 2222, keyKnown: false }),
+      { ...seedbox({ host: 'nas.lan', protocol: 'webdavs', port: 443, keyKnown: false }), id: 'remotefs:webdavs://nas.lan:443' },
+    ];
+    await act(async () => root.render(page));
+    await openSwitches();
+    expect(accountSwitch('nas.lan · SFTP · Port 2222')).not.toBeNull();
+    expect(accountSwitch('nas.lan · WebDAV (HTTPS) · Port 443')).not.toBeNull();
+  });
+
+  it('forgets a remembered SSH key on the second press', async () => {
+    const posted: unknown[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (url === '/api/accounts/forget-key') {
+          posted.push(JSON.parse(String(init?.body)));
+          return new Response(null, { status: 204 });
+        }
+        if (url === '/api/accounts') {
+          return reply([seedbox({ host: 'nas.lan', protocol: 'sftp', port: 2222, keyKnown: posted.length === 0 })]);
+        }
+        if (url in answers) return reply(answers[url]);
+        if (url === '/api/settings') return reply({ premiumOnly: false });
+        if (url === '/api/features') return reply({ modules: [], pages: [] });
+        return reply([]);
+      }),
+    );
+    await act(async () => root.render(page));
+    const forget = () => row('nas.lan').querySelector<HTMLButtonElement>('[data-connection="forget-key"] button');
+    expect(forget()!.textContent).toBe('Forget SSH key');
+    await act(async () => forget()!.click());
+    expect(posted).toEqual([]);
+    expect(forget()!.textContent).toBe('Really forget?');
+    await act(async () => forget()!.click());
+    expect(posted).toEqual([{ account: 'sftp://nas.lan:2222' }]);
+    expect(forget()).toBeNull();
   });
 
   it('shows a hoster login’s traffic, puts its plan behind its badge and offers no test', async () => {

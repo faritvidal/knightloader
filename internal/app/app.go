@@ -380,6 +380,8 @@ type App struct {
 	// behind a save whose Apply is probing a share.
 	wmu     sync.Mutex
 	watcher atomic.Pointer[watch.Watcher]
+	// watchOverlaps is what applyWatchFolders last found (see WatchOverlaps).
+	watchOverlaps atomic.Pointer[[]settings.WatchOverlap]
 
 	// fmu guards feeds, the RSS/Atom subscriptions. It is separate from wmu
 	// because applyWatchFolders probes shares and applyFeeds reads the store,

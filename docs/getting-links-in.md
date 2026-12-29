@@ -71,6 +71,8 @@ It takes `.txt`, `.magnet`, `.crawljob`, `.torrent`, `.nzb` and the container fi
 
 An `.nzb` without a Usenet server or account stays there until you add one.
 
+Keep the watched folder apart from your download folders. If one lies inside the other, a finished download could add new links by itself, so KnightLoader refuses to save such a folder. One saved in an older version keeps working, and the page shows a notice.
+
 ## Torrents {#torrents}
 
 Magnet links and `.torrent` files work without an account, see [Torrents](torrents.md).
@@ -89,8 +91,9 @@ A seedbox is a rented server that downloads torrents for you. KnightLoader fetch
 
 1. Open **Accounts** and click **Own server**.
 2. Enter the **Hostname** as it appears in the links, for example `seedbox.example.net`.
-3. Enter **Username** and **Password** and click **Save**.
-4. Paste a link to a file or a folder into the link collector:
+3. Pick the **Protocol** and check the **Port**. If you paste a whole link as the hostname, both fill in by themselves.
+4. Enter **Username** and **Password** and click **Save**.
+5. Paste a link to a file or a folder into the link collector:
 
     ```text
     sftp://seedbox.example.net/downloads/
@@ -102,12 +105,14 @@ A folder link adds every file in it, subfolders included.
 
 | Good to know | |
 |---|---|
-| Links | `ftp://`, `ftps://`, `sftp://`, `webdav://` and `webdavs://`. An `https://` link counts as WebDAV once a login for that host is stored. |
+| Links | `ftp://`, `ftps://`, `sftp://`, `webdav://` and `webdavs://`. An `https://` link counts as WebDAV once a WebDAV login for that server and port is stored. |
+| Two services on one server | Add a login for each. A login is only used for its own protocol and port, so the password never reaches another program on the same server. FTP and FTPS on one port share a login. |
+| Logins from older versions | A login saved without a protocol works for the whole server, `https://` links included, until the first download finishes. From then on it belongs to the protocol and port of that download. |
 | Password in the link | Refused, because it would end up in the download list in plain text. |
 | Wrong password | Shows on the download once it starts. A folder link with a wrong password stays in the list as one entry. |
 | Outside your network | With a stored login, `ftp://` is fetched encrypted and `webdav://` is refused. Use `webdavs://`. |
 | Public FTP servers | Need no login. |
-| SFTP says the host key changed | If you rebuilt the server, do what the message says. If not, somebody may be reading along. |
+| SFTP says the host key changed | If you rebuilt the server, click **Forget SSH key** on its entry under **Accounts** and start the download again. If not, somebody may be reading along. |
 
 ## Sites that want their own headers {#headers}
 

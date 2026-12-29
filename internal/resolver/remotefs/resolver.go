@@ -53,10 +53,10 @@ var _ resolver.Checker = Resolver{}
 func (Resolver) Info() resolver.Info { return resolver.Info{ID: ResolverID, Prio: prio} }
 
 // Match claims ftp, ftps, sftp, webdav and webdavs by scheme, and https only
-// for a host with a stored account. The URL's shape alone would be a guess
-// that takes links from other backends. http:// is never claimed, since an
-// account does not say which scheme the host serves WebDAV on; webdav:// names
-// the plaintext case explicitly.
+// where a login is stored for WebDAV on that port. The URL's shape alone would
+// be a guess that takes links from other backends. http:// is never claimed,
+// since an account does not say which scheme the host serves WebDAV on;
+// webdav:// names the plaintext case explicitly.
 func (r Resolver) Match(raw string) bool {
 	u, err := url.Parse(strings.TrimSpace(raw))
 	if err != nil || u.Hostname() == "" {
@@ -66,16 +66,21 @@ func (r Resolver) Match(raw string) bool {
 	case "ftp", "ftps", "sftp", "webdav", "webdavs":
 		return true
 	case "https":
-		return r.hasAccount(u.Hostname())
+		return r.SignsIn(raw)
 	}
 	return false
 }
 
-func (r Resolver) hasAccount(host string) bool {
+// SignsIn reports whether opening raw uses a stored login.
+func (r Resolver) SignsIn(raw string) bool {
 	if r.Accounts == nil {
 		return false
 	}
-	_, ok := r.Accounts.Login(strings.ToLower(host))
+	t, err := Parse(raw, true)
+	if err != nil {
+		return false
+	}
+	_, ok := r.Accounts.Login(t)
 	return ok
 }
 
@@ -222,12 +227,7 @@ func (r Resolver) Check(ctx context.Context, urls []string) ([]core.Availability
 		targets[key] = t
 	}
 	for key, idx := range groups {
-		t := targets[key]
-		login, err := r.loginFor(t)
-		if err != nil {
-			continue
-		}
-		fs, err := r.Dialer.Dial(ctx, t, login)
+		_, fs, err := connect(ctx, r.Dialer, r.Accounts, targets[key])
 		if err != nil {
 			continue
 		}
@@ -255,11 +255,7 @@ func (r Resolver) open(ctx context.Context, raw string) (Target, Login, FS, erro
 	if err != nil {
 		return Target{}, Login{}, nil, err
 	}
-	login, err := r.loginFor(t)
-	if err != nil {
-		return Target{}, Login{}, nil, err
-	}
-	fs, err := r.Dialer.Dial(ctx, t, login)
+	login, fs, err := connect(ctx, r.Dialer, r.Accounts, t)
 	if err != nil {
 		return Target{}, Login{}, nil, err
 	}
@@ -267,30 +263,32 @@ func (r Resolver) open(ctx context.Context, raw string) (Target, Login, FS, erro
 }
 
 func (r Resolver) target(raw string) (Target, error) {
-	u, err := url.Parse(strings.TrimSpace(raw))
-	if err != nil {
-		return Target{}, fmt.Errorf("remotefs: %q is not a URL: %w", raw, err)
-	}
-	return Parse(raw, r.hasAccount(u.Hostname()))
+	return Parse(raw, r.SignsIn(raw))
 }
 
-// loginFor picks the credential for a target. A stored account wins over the
-// link. Without one, FTP uses the link's username or anonymous, WebDAV sends
-// none (a public share needs none), and SFTP reports ErrNoAccount rather than
-// failing later as an authentication error.
-func (r Resolver) loginFor(t Target) (Login, error) {
-	if r.Accounts != nil {
-		if l, ok := r.Accounts.Login(t.Host); ok {
-			return l, nil
+// connect picks the credential for a target and dials it. A stored login wins
+// over the link. Without one, FTP uses the link's username or anonymous,
+// WebDAV sends none (a public share needs none), and SFTP says what is missing
+// rather than failing later as an authentication error.
+func connect(ctx context.Context, d Dialer, accounts Accounts, t Target) (Login, FS, error) {
+	login, stored := Login{Username: t.User}, false
+	if accounts != nil {
+		if l, ok := accounts.Login(t); ok {
+			login, stored = l, true
 		}
 	}
-	switch t.Kind {
-	case KindFTP, KindFTPS:
-		return Login{Username: t.User}, nil
-	case KindWebDAV:
-		return Login{Username: t.User}, nil
+	elsewhere := !stored && accounts != nil && accounts.Knows(t.Host)
+	if t.Kind == KindSFTP && !stored {
+		if elsewhere {
+			return Login{}, nil, fmt.Errorf("remotefs: %s: %w", t.Addr(), ErrOtherService)
+		}
+		return Login{}, nil, fmt.Errorf("remotefs: %s: %w", t.Host, ErrNoAccount)
 	}
-	return Login{}, fmt.Errorf("remotefs: %s: %w", t.Host, ErrNoAccount)
+	fs, err := d.Dial(ctx, t, login)
+	if elsewhere && errors.Is(err, ErrAuth) {
+		err = fmt.Errorf("%w; %w", err, ErrOtherService)
+	}
+	return login, fs, err
 }
 
 // PackageName is the package a batch expanded from one directory link is

@@ -123,7 +123,7 @@ func TestAnExportCarriesEveryFeedAddressThereIs(t *testing.T) {
 }
 
 func TestAFileWithMoreFeedsThanAReaderHoldsIsRefused(t *testing.T) {
-	list := strings.Repeat(`<outline xmlUrl="http://a.example/"/>`, maxImport+1)
+	list := strings.Repeat(`<outline xmlUrl="http://a.example/"/>`, MaxImport+1)
 	if _, err := ReadOPML(strings.NewReader("<opml><body>" + list + "</body></opml>")); !errors.Is(err, ErrTooManyFeeds) {
 		t.Errorf("err = %v, want ErrTooManyFeeds", err)
 	}
