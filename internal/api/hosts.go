@@ -94,11 +94,13 @@ func ownHost(a *app.App, host string) bool {
 	if slices.Contains(cfg.AllowedHosts, name) {
 		return true
 	}
-	// The relay address may be this instance itself, serving the relay for
-	// its group.
-	return slices.ContainsFunc(append(slices.Clone(cfg.KnownDomains), cfg.RelayURL), func(d string) bool {
-		return addressHost(d) == name
-	})
+	names := slices.Clone(cfg.KnownDomains)
+	// The address of the group's own relay may be this instance itself while it
+	// serves one. Any other relay belongs to somebody else.
+	if cfg.RelayServe && cfg.RelayModeOf() == settings.RelayModeOwn {
+		names = append(names, cfg.RelayURL)
+	}
+	return slices.ContainsFunc(names, func(d string) bool { return addressHost(d) == name })
 }
 
 // addressHost is the host of an address as the owner typed it, with or
