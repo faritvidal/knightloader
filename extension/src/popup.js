@@ -110,7 +110,7 @@ function paintHues() {
     // offered over the same list.
     group = pending.siblings ?? [];
     if (pending.payload?.kind === 'video') showVideoTarget(pending.payload);
-    else if (pending.origin === 'cnl') showCnlTarget(pending.payload);
+    else if (pending.origin === 'cnl' || pending.origin === 'clip') showBatchTarget(pending.payload);
     else targetEl.textContent = pending.payload?.title || pending.payload?.url || pending.payload?.text || t('picker.untitled');
     label(sendBtn, t(sendLabelKey(pending)), glyph(G_SEND));
     if (group.length === 0) {
@@ -122,9 +122,11 @@ function paintHues() {
     // Only a Click'n'Load batch counts down; a right-clicked link waits for
     // the user.
     showCollector();
-    if (pending.origin === 'cnl') {
-      chrome.storage.onChanged.addListener(takeLateCnl);
-      await startCountdown();
+    if (pending.origin === 'cnl' || pending.origin === 'clip') chrome.storage.onChanged.addListener(takeLateCnl);
+    if (pending.origin === 'cnl') await startCountdown();
+    if (pending.origin === 'clip') {
+      label(cancelBtn, t('popup.cancel'), glimGlyph('IconClose', 14));
+      cancelBtn.hidden = false;
     }
     return;
   }
@@ -190,12 +192,14 @@ function showVideoTarget(payload) {
   targetEl.replaceChildren(name, parts);
 }
 
-/** A Click'n'Load batch: the name the page gave it, and what it holds below. */
-function showCnlTarget(payload) {
+/** A batch of links: the name a page gave it or the question about copied
+ *  ones, and what it holds below. */
+function showBatchTarget(payload) {
   const holds = document.createElement('span');
   holds.className = 'cnlHolds';
   holds.textContent = cnlSummary(payload.text);
-  targetEl.replaceChildren(payload.title || t('picker.untitled'), holds);
+  const question = payload.text.includes('\n') ? t('popup.clipAsk') : t('popup.clipAskOne');
+  targetEl.replaceChildren(payload.kind === 'clip' ? question : payload.title || t('picker.untitled'), holds);
 }
 
 /**
@@ -330,21 +334,22 @@ async function startCountdown() {
   }, 1000);
 }
 
-cancelBtn.addEventListener('click', () => cancelCountdown());
+cancelBtn.addEventListener('click', () => (pending?.origin === 'clip' ? window.close() : cancelCountdown()));
 
 /**
- * Takes a Click'n'Load batch the worker parked after this popup read its own,
- * a site's second submission for the same click, into the batch on screen.
+ * Takes a batch the worker parked after this popup read its own, a site's
+ * second Click'n'Load submission for the same click or the next copied link,
+ * into the batch on screen.
  * Once the batch is on its way the later one stays parked for the next popup,
  * as another site's does. The countdown starts over for what came in.
  */
 async function takeLateCnl(changes, area) {
   const late = changes.pendingSend?.newValue;
-  if (area !== 'session' || late?.origin !== 'cnl' || pending?.origin !== 'cnl' || late.site !== pending.site || sendBtn.disabled) return;
+  if (area !== 'session' || !late || late.origin !== pending?.origin || late.site !== pending.site || sendBtn.disabled) return;
   const taken = await chrome.runtime.sendMessage({ type: 'knightloader-take-parked', site: pending.site }).catch(() => null);
   if (!taken) return;
   pending = { ...pending, payload: joinCnlBatches(pending.payload, taken.payload) };
-  showCnlTarget(pending.payload);
+  showBatchTarget(pending.payload);
   if (countdownTimer === null) return;
   cancelCountdown();
   await startCountdown();

@@ -588,8 +588,8 @@ function listbox(host, options, current, onPick) {
 /**
  * The translation key for the popup's send button, given what is parked: the
  * current tab when nothing is, otherwise a right-clicked link, image or
- * selection, a video from the button on its player, or a caught Click'n'Load
- * batch. A payload without `kind` keeps the page label.
+ * selection, a video from the button on its player, copied links that wait for
+ * an answer, or a caught Click'n'Load batch. A payload without `kind` keeps the page label.
  */
 function sendLabelKey(pending) {
   if (!pending) return 'popup.send';
@@ -603,6 +603,8 @@ function sendLabelKey(pending) {
       return 'popup.sendSelection';
     case 'video':
       return 'popup.sendVideo';
+    case 'clip':
+      return 'popup.collectorAdd';
     default:
       return 'popup.send';
   }
@@ -629,10 +631,10 @@ function joinCnlBatches(held, next) {
   return { ...held, text: [...new Set(lines)].join('\n'), title: held.title || next.title, ...(page && { page }), ...(passwords.length && { passwords }) };
 }
 
-/** What a Click'n'Load batch holds, for the popup: how many links and from which hosts, since the page picks its title. */
+/** What a batch of links holds, for the popup: how many and from which hosts, since a page picks its own title. */
 function cnlSummary(text) {
   const links = text.split('\n');
-  const hosts = [...new Set(links.map(hostOf))];
+  const hosts = [...new Set(links.map((l) => hostOf(l) || (/^magnet:/i.test(l) ? 'Magnet' : l)))];
   return `${links.length} · ${hosts.slice(0, 8).join(', ')}${hosts.length > 8 ? ', …' : ''}`;
 }
 

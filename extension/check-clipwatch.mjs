@@ -9,8 +9,9 @@
  *      a changed text once, ignores text without links, and stops after three
  *      failed reads in a row.
  *   4. The background sends links only from an extension page, pulls them out
- *      of the message again, sends them to the default instance, and switches
- *      the watch off when a renewal says another device asked it to stop.
+ *      of the message again, sends them to the default instance, puts the
+ *      links it holds back to the user in the popup, and switches the watch
+ *      off when a renewal says another device asked it to stop.
  *   5. A new start of the background leaves the renewal alarm as it runs.
  *   6. Click'n'Load and the popup's collector take the links the watch takes.
  *      Click'n'Load leaves magnets out, splits on control bytes and starts a
@@ -112,7 +113,7 @@ function event() {
 
 const TARGET = 'a'.repeat(40);
 
-function background({ stopAnswer = false, alarms = new Map(), firefox = false } = {}) {
+function background({ stopAnswer = false, answer = '[]', alarms = new Map(), firefox = false } = {}) {
   const store = { clipWatch: true, clipWatcherId: 'ext-test' };
   const session = {};
   const calls = [];
@@ -162,7 +163,7 @@ function background({ stopAnswer = false, alarms = new Map(), firefox = false } 
       call: async (target, method, path, body) => {
         calls.push({ target, method, path, body });
         if (method === 'PUT') return { status: 200, body: JSON.stringify({ stop: stopAnswer }) };
-        return { status: 200, body: '[]' };
+        return { status: 200, body: answer };
       },
     });
   ctx.readDefaultTarget = async () => '';
@@ -186,7 +187,29 @@ function background({ stopAnswer = false, alarms = new Map(), firefox = false } 
     if (sent.target !== TARGET) fail(`copied links went to ${sent.target}, want the default instance`);
     const body = JSON.parse(sent.body);
     if (body.links !== 'https://files.example/a') fail(`the instance received ${JSON.stringify(body.links)}, want the link alone`);
+    if (body.clipboard !== true) fail('the instance is not told that nobody was asked about the copied link');
   }
+}
+
+// Links the instance holds back wait in the popup, and a yes sends them as the
+// user's own.
+{
+  const magnet = 'magnet:?xt=urn:btih:abc';
+  const { ctx, chrome, session, calls } = background({ answer: JSON.stringify({ tasks: [], listed: [], opening: [], held: [magnet] }) });
+  let opened = 0;
+  let raised = 0;
+  chrome.action.openPopup = async () => {
+    opened++;
+    throw new Error('no focused window');
+  };
+  chrome.windows = { getAll: async () => [], update: async () => raised++ };
+  await vm.runInContext('deliverClip', ctx)(magnet);
+  const parked = session.pendingSend;
+  if (parked?.origin !== 'clip' || parked.payload.text !== magnet || parked.siblings?.[0]?.instanceId !== TARGET) fail(`a link held back was parked as ${JSON.stringify(parked)}`);
+  if (opened !== 1 || raised !== 0) fail(`the popup was opened ${opened} times and a window raised ${raised} times, want the popup tried once and no window raised`);
+  await vm.runInContext('deliver', ctx)(TARGET, parked?.payload ?? {});
+  const body = JSON.parse(calls.at(-1)?.body ?? '{}');
+  if (body.links !== magnet || body.clipboard || body.origin) fail(`after a yes the instance received ${JSON.stringify(body)}, want the link as the user's own paste`);
 }
 
 // The offscreen document asks on load whether to read the clipboard, since it

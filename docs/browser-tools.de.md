@@ -71,7 +71,9 @@ Auf der Einstellungsseite legst du für jede Seite fest, was ein Klick herunterl
 
 Ist **Zwischenablage überwachen** an, geht jeder Link, den du irgendwo kopierst, an deine Standardinstanz, solange der Browser läuft. Nur die Links verlassen den Browser, kein anderer Text.
 
-Auch die Desktop-App und die Weboberfläche können die Zwischenablage überwachen, unter **Einstellungen > Linksammler**. Macht das schon ein anderes Gerät, fragt die Erweiterung, ob sie es dort ausschalten soll. Lässt du beide an, wird jeder Link zweimal geschickt, und eine Instanz weist einen Link ab, den sie schon hat.
+Magnet-Links und Links, die in dein Heimnetz führen, etwa `http://192.168.1.20/film.mkv`, werden erst hinzugefügt, wenn du im Popup der Erweiterung zustimmst. Eine Website kann dir nämlich unbemerkt einen Link in die Zwischenablage legen. Geht das Popup nicht von selbst auf, trägt das KnightLoader-Symbol in der Symbolleiste ein Schildchen mit drei Punkten. Klick auf das Symbol und antworte.
+
+Auch die Desktop-App und die Weboberfläche können die Zwischenablage überwachen, unter **Einstellungen > Linksammler**, und stellen dieselbe Frage. Macht das schon ein anderes Gerät, fragt die Erweiterung, ob sie es dort ausschalten soll. Lässt du beide an, wird jeder Link zweimal geschickt, und eine Instanz weist einen Link ab, den sie schon hat.
 
 ## Anmeldungen weitergeben {#sign-ins}
 
