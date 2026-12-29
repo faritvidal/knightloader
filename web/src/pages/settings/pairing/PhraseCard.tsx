@@ -264,7 +264,13 @@ export function PhraseCard({
   );
 
   const passwordPrompt = (
-    <div className="flex flex-col gap-1.5">
+    <form
+      className="flex flex-col gap-1.5"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void show();
+      }}
+    >
       <span className="flex items-center gap-1.5 text-xs font-semibold text-stone-textSub">
         {t('pairing.passwordLabel')}
         <InfoBubble tip={t('pairing.passwordTip')} />
@@ -277,11 +283,11 @@ export function PhraseCard({
         hideLabel={t('common.hidePassword')}
       />
       <div className="flex justify-end">
-        <Button icon={<IconEye />} shake={shake} onClick={() => void show()} disabled={busy || password === ''}>
+        <Button type="submit" icon={<IconEye />} shake={shake} disabled={busy || password === ''}>
           {t('pairing.show')}
         </Button>
       </div>
-    </div>
+    </form>
   );
 
   // Nobody else reaches the desktop window, so only a browser is told who
