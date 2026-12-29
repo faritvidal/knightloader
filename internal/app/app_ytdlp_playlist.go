@@ -67,8 +67,9 @@ func (a *App) ytdlpPlaylistProber() (playlistProber, bool) {
 // pinned to, "" for none.
 //
 // signIn lets the listing carry the owner's sessions (see
-// LinkBatchOptions.ByAdmin).
-func (a *App) ytdlpListing(u, pin string, signIn bool) (ytdlp.Playlist, bool) {
+// LinkBatchOptions.ByAdmin). within is how far inside the network it may go,
+// nil for as far as the link itself.
+func (a *App) ytdlpListing(u, pin string, signIn bool, within *httpx.Scope) (ytdlp.Playlist, bool) {
 	cfg := a.Settings.Get()
 	if !cfg.Ytdlp.Playlist && !cfg.Crawl {
 		return ytdlp.Playlist{}, false
@@ -90,6 +91,9 @@ func (a *App) ytdlpListing(u, pin string, signIn bool) (ytdlp.Playlist, bool) {
 	defer cancel()
 	if signIn {
 		ctx = ytdlp.WithSignIn(ctx)
+	}
+	if within != nil {
+		ctx = httpx.Confine(ctx, *within)
 	}
 	pl, err := pp.ProbePlaylist(ctx, u)
 	if err != nil {

@@ -1126,6 +1126,7 @@ export const hr: Dict = {
   'settings.reconnect.interpreterHint': 'Program kojem se skripta predaje, s punom putanjom: /bin/sh, /bin/bash, /usr/bin/python3.',
   'settings.reconnect.interpreterArgs': 'Argumenti tumača',
   'settings.reconnect.interpreterArgsHint': 'Jedan po retku, stavljaju se prije datoteke skripte. Obično prazno.',
+  'settings.reconnect.passwordArgHint': 'Drugi računi na ovom računalu vide što se ovdje umeće umjesto %%password%%, zato neka program radije čita varijablu okruženja KL_RECONNECT_PASSWORD.',
   'settings.reconnect.script': 'Skripta',
   'settings.reconnect.scriptHint': 'Zapisuje se u privatnu privremenu datoteku, a tumač dobiva njezinu putanju, pa ništa odavde nikad ne završi pod navodnicima u naredbenom retku. Varijable se umeću prije nego što se datoteka zapiše, što znači da lozinka upisana u ovaj okvir dođe u tu datoteku: uz %%password%% ostaje u polju za lozinku.',
 

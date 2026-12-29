@@ -2,14 +2,16 @@ package app
 
 import (
 	"context"
-	"fmt"
+	"errors"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -17,6 +19,7 @@ import (
 
 	"github.com/junkerderprovinz/knightloader/internal/core"
 	"github.com/junkerderprovinz/knightloader/internal/httpx"
+	"github.com/junkerderprovinz/knightloader/internal/netproxy"
 	"github.com/junkerderprovinz/knightloader/internal/signinbrowser"
 	"github.com/junkerderprovinz/knightloader/internal/sitelogin"
 	"github.com/junkerderprovinz/knightloader/internal/usenet/local"
@@ -78,9 +81,6 @@ func TestTheVPNSwitchesSendEachKindOfDownloadThroughTheTunnel(t *testing.T) {
 	if _, ok := a.vpnRoute(hoster); ok {
 		t.Error("a hoster download goes through the VPN with its switch off")
 	}
-	if a.ytdlpProxy() != "" {
-		t.Error("yt-dlp goes through the VPN with its switch off")
-	}
 
 	a.VPN.SetRoutes(vpnconn.Routes{Torrents: true, Hosters: true, Ytdlp: true, Debrid: true, Usenet: true})
 	r, ok := a.vpnRoute(hoster)
@@ -89,9 +89,6 @@ func TestTheVPNSwitchesSendEachKindOfDownloadThroughTheTunnel(t *testing.T) {
 	}
 	if _, ok := a.vpnRoute(&core.Task{Resolver: "torrent"}); ok {
 		t.Error("a torrent was given a proxy route; the torrent client binds to the tunnel itself")
-	}
-	if a.ytdlpProxy() != a.vpnProxy.URL().String() {
-		t.Errorf("yt-dlp proxy %q", a.ytdlpProxy())
 	}
 
 	// Through the proxy a request reaches the server's own port 80, which no
@@ -248,17 +245,45 @@ func TestARunningYtdlpDownloadFollowsItsVPNSwitch(t *testing.T) {
 	}
 
 	yb.Download("v", "https://video.example/watch/1", nil, 0)
-	if first := run(1); strings.Contains(first, "--proxy") || strings.Contains(first, "--config-locations") {
-		t.Fatalf("yt-dlp started through the VPN with its switch off: %s", first)
+	tunnelled := make(chan string, 1)
+	was := ytdlpVPNDial
+	t.Cleanup(func() { ytdlpVPNDial = was })
+	ytdlpVPNDial = func(*App) netproxy.DialFunc {
+		return func(_ context.Context, _, address string) (net.Conn, error) {
+			tunnelled <- address
+			return nil, errors.New("the tunnel ends here")
+		}
+	}
+	ask := func(line, address string) {
+		t.Helper()
+		_, conf, _ := strings.Cut(line, " stdin: ")
+		raw, err := strconv.Unquote(strings.TrimPrefix(conf, "--proxy "))
+		if err != nil {
+			t.Fatalf("yt-dlp was told %q", conf)
+		}
+		proxy, err := url.Parse(raw)
+		if err != nil {
+			t.Fatal(err)
+		}
+		c := &http.Client{Transport: &http.Transport{Proxy: http.ProxyURL(proxy)}, Timeout: 10 * time.Second}
+		resp, err := c.Get("http://" + address)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		if resp.StatusCode != http.StatusBadGateway {
+			t.Errorf("yt-dlp's proxy answered %s for %s", resp.Status, address)
+		}
+	}
+	// The link is on the internet, so its run is refused this machine.
+	ask(run(1), "127.0.0.1:1")
+	if len(tunnelled) != 0 {
+		t.Errorf("yt-dlp went through the VPN with its switch off, to %s", <-tunnelled)
 	}
 	a.VPN.SetRoutes(vpnconn.Routes{Ytdlp: true})
-	proxy := a.vpnProxy.URL()
-	args, conf, _ := strings.Cut(run(2), " stdin: ")
-	if want := fmt.Sprintf("--proxy %q", proxy); !strings.Contains(args, "--config-locations -") || conf != want {
-		t.Errorf("yt-dlp went on as %s with %q on its standard input, want the VPN's proxy there", args, conf)
-	}
-	if pass, _ := proxy.User.Password(); pass == "" || strings.Contains(args, pass) {
-		t.Errorf("yt-dlp went on as %s, want the proxy's password %q left out", args, pass)
+	ask(run(2), "video.example:80")
+	if len(tunnelled) != 1 || <-tunnelled != "video.example:80" {
+		t.Error("yt-dlp did not go on through the VPN")
 	}
 }
 

@@ -1126,6 +1126,7 @@ export const fa: Dict = {
   'settings.reconnect.interpreterHint': 'برنامه‌ای که اسکریپت به آن سپرده می‌شود، با مسیر کامل: /bin/sh، /bin/bash، /usr/bin/python3.',
   'settings.reconnect.interpreterArgs': 'آرگومان‌های مفسر',
   'settings.reconnect.interpreterArgsHint': 'در هر سطر یکی، پیش از پرونده اسکریپت گذاشته می‌شوند. معمولاً خالی.',
+  'settings.reconnect.passwordArgHint': 'حساب‌های دیگر این رایانه می‌توانند آنچه را اینجا جای %%password%% می‌نشیند ببینند، پس بگذار برنامه به‌جای آن متغیر محیطی KL_RECONNECT_PASSWORD را بخواند.',
   'settings.reconnect.script': 'اسکریپت',
   'settings.reconnect.scriptHint': 'در یک پرونده موقت خصوصی نوشته می‌شود و مسیر همان پرونده به مفسر داده می‌شود، پس هیچ‌چیز از اینجا هرگز داخل گیومه روی خط فرمان نمی‌رود. متغیرها پیش از نوشته‌شدن پرونده جای‌گذاری می‌شوند، یعنی گذرواژه‌ای که در این کادر بنویسید به همان پرونده می‌رسد: %%password%% آن را در میدان گذرواژه نگه می‌دارد.',
 

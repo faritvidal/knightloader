@@ -140,7 +140,8 @@ func addListed(f *feed.Feed, q feed.ListQuery, e ytdlp.ListingEntry) bool {
 type feedProber struct{ a *App }
 
 func (p feedProber) Duration(ctx context.Context, source, link string) (time.Duration, error) {
-	if hostScope(link, map[string]httpx.Scope{}) > feedScope(source) {
+	limit := feedScope(source)
+	if hostScope(link, map[string]httpx.Scope{}) > limit {
 		return 0, fmt.Errorf("%s is further inside the network than its feed", link)
 	}
 	if res := p.a.stagingResolverFor(link, ""); res == nil || res.Info().ID != "ytdlp" {
@@ -150,7 +151,7 @@ func (p feedProber) Duration(ctx context.Context, source, link string) (time.Dur
 	if !ok {
 		return 0, errors.New(ytdlpMissing)
 	}
-	r, err := p.a.linkProbe(ctx, tp, link, nil, false, false)
+	r, err := p.a.linkProbe(ctx, tp, link, nil, false, limit == httpx.ScopePublic)
 	if err != nil {
 		return 0, err
 	}

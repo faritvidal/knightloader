@@ -1365,6 +1365,8 @@ export const en = {
     'The program the script is handed to, with its full path: /bin/sh, /bin/bash, /usr/bin/python3.',
   'settings.reconnect.interpreterArgs': 'Interpreter arguments',
   'settings.reconnect.interpreterArgsHint': 'One per line, placed before the script file. Usually empty.',
+  'settings.reconnect.passwordArgHint':
+    'Other accounts on this computer can see what %%password%% fills in here, so have the program read the environment variable KL_RECONNECT_PASSWORD instead.',
   'settings.reconnect.script': 'Script',
   'settings.reconnect.scriptHint':
     'Written to a private temporary file, and the interpreter is handed its path, so nothing here is ever quoted into a command line. The variables are filled in before the file is written, which means a password typed into this box reaches that file: %%password%% keeps it in the password field instead.',

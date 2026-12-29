@@ -1128,6 +1128,7 @@ export const ar: Dict = {
   'settings.reconnect.interpreterHint': 'البرنامج الذي يُسلَّم إليه السكربت، بمساره الكامل: /bin/sh أو /bin/bash أو /usr/bin/python3.',
   'settings.reconnect.interpreterArgs': 'وسائط المفسّر',
   'settings.reconnect.interpreterArgsHint': 'واحدة في كل سطر، وتوضع قبل ملف السكربت. تكون فارغة في الغالب.',
+  'settings.reconnect.passwordArgHint': 'يمكن للحسابات الأخرى على هذا الحاسوب رؤية ما يحل محل %%password%% هنا، لذا اجعل البرنامج يقرأ متغيّر البيئة KL_RECONNECT_PASSWORD بدلًا من ذلك.',
   'settings.reconnect.script': 'السكربت',
   'settings.reconnect.scriptHint': 'يُكتب في ملف مؤقت خاص، ويُعطى المفسّر مساره، فلا ينتهي شيء من هنا بين علامتَي اقتباس في سطر أوامر أبدًا. وتُستبدل المتغيّرات قبل كتابة الملف، ما يعني أن كلمة سرّ تكتبها في هذا المربع تصل إلى ذلك الملف: أما %%password%% فتُبقيها في حقل كلمة السر.',
 

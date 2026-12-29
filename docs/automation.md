@@ -193,6 +193,8 @@ Some hosters make free users wait and recognise them by their address. KnightLoa
 3. Under **IP check URL**, enter a page that shows your public address, or pick one under **Well-known services**.
 4. Click **Reconnect now**. It worked if your address is a different one afterwards.
 
+A program or script finds what it needs in environment variables: `KL_RECONNECT_ROUTER`, `KL_RECONNECT_USERNAME` and `KL_RECONNECT_PASSWORD` hold what you entered for the router, and `KL_RECONNECT_IP` your public address before the reconnect. Read the password from there. You can also write `%%password%%` into the arguments, but other accounts on the computer can see the arguments of a running program.
+
 From then on KnightLoader reconnects by itself when a hoster asks it to wait. It does not do so while the queue is paused or stopped, or for downloads that go through a proxy or the VPN.
 
 !!! warning

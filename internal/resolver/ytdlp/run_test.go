@@ -7,7 +7,6 @@ package ytdlp
 import (
 	"encoding/json"
 	"fmt"
-	"io"
 	"os"
 	"os/exec"
 	"os/signal"
@@ -1839,29 +1838,11 @@ func TestAConversionLeavesAnEarlierFileOfItsName(t *testing.T) {
 }
 
 func TestYtdlpReadsNoConfigurationFromTheWorkingDirectory(t *testing.T) {
-	cmd := NewBackend("yt-dlp", t.TempDir(), nil).command(t.Context(), nil, "https://example.invalid/")
+	cmd, _, err := NewBackend("yt-dlp", t.TempDir(), nil).command(t.Context(), nil, "https://example.invalid/")
+	if err != nil {
+		t.Fatal(err)
+	}
 	if got, _ := valueAfter(cmd.Args, "-P"); got != os.DevNull {
 		t.Errorf("the home path is %q in %q, want one without a yt-dlp.conf", got, cmd.Args)
-	}
-}
-
-func TestAProxysPasswordIsNotAmongTheArguments(t *testing.T) {
-	b := NewBackend("yt-dlp", t.TempDir(), nil)
-	for proxy, plain := range map[string]bool{"http://127.0.0.1:9": true, "http://user:secret@127.0.0.1:9": false} {
-		b.Proxy = func() string { return proxy }
-		cmd := b.command(t.Context(), nil, "https://example.invalid/")
-		if hasArg(cmd.Args, proxy) != plain {
-			t.Errorf("%s: arguments %q", proxy, cmd.Args)
-		}
-		if plain {
-			continue
-		}
-		conf, err := io.ReadAll(cmd.Stdin)
-		if want := `--proxy "` + proxy + `"` + "\n"; err != nil || string(conf) != want {
-			t.Errorf("yt-dlp is told %q on its input (%v), want %q", conf, err, want)
-		}
-		if got, _ := valueAfter(cmd.Args, "--config-locations"); got != "-" {
-			t.Errorf("yt-dlp is not told to read its input: %q", cmd.Args)
-		}
 	}
 }

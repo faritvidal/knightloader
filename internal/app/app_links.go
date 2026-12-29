@@ -309,7 +309,7 @@ func (a *App) addLinksFrom(urls []string, pkg string, origin core.Origin, batch 
 		var listing ytdlp.Playlist
 		listed := false
 		if !handedOver {
-			listing, listed = a.ytdlpListing(u, batch.Resolver, batch.ByAdmin)
+			listing, listed = a.ytdlpListing(u, batch.Resolver, batch.ByAdmin, batch.Within)
 		}
 		if listed && len(listing.Entries) > 0 && a.Settings.Get().Ytdlp.Playlist {
 			b := &bucket{title: listing.Title}

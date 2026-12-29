@@ -1127,6 +1127,7 @@ export const eu: Dict = {
   'settings.reconnect.interpreterHint': 'Scripta ematen zaion programa, bide osoarekin: /bin/sh, /bin/bash, /usr/bin/python3.',
   'settings.reconnect.interpreterArgs': 'Interpretatzailearen argumentuak',
   'settings.reconnect.interpreterArgsHint': 'Lerro bakoitzeko bat, script fitxategiaren aurretik jartzen dira. Normalean hutsik.',
+  'settings.reconnect.passwordArgHint': 'Ordenagailu honetako beste kontuek ikus dezakete hemen %%password%% zerekin ordezkatzen den; beraz, hobe da programak KL_RECONNECT_PASSWORD ingurune-aldagaia irakurtzea.',
   'settings.reconnect.script': 'Scripta',
   'settings.reconnect.scriptHint': 'Aldi baterako fitxategi pribatu batean idazten da, eta interpretatzaileari haren bidea ematen zaio, beraz hemengo ezer ez da inoiz komiletan komando lerro batera iristen. Aldagaiak fitxategia idatzi baino lehen ordezkatzen dira, hau da, kutxa honetan idatzitako pasahitza fitxategi horretara iristen da: %%password%% erabilita pasahitzaren eremuan geratzen da.',
 

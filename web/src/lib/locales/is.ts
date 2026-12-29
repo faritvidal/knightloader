@@ -1126,6 +1126,7 @@ export const is: Dict = {
   'settings.reconnect.interpreterHint': 'Forritið sem skriftan er afhent, með fullri slóð: /bin/sh, /bin/bash, /usr/bin/python3.',
   'settings.reconnect.interpreterArgs': 'Viðföng túlksins',
   'settings.reconnect.interpreterArgsHint': 'Eitt í hverri línu, sett á undan skriftuskránni. Yfirleitt autt.',
+  'settings.reconnect.passwordArgHint': 'Aðrir aðgangar á þessari tölvu sjá hvað kemur hér í stað %%password%%, svo láttu forritið frekar lesa umhverfisbreytuna KL_RECONNECT_PASSWORD.',
   'settings.reconnect.script': 'Skrifta',
   'settings.reconnect.scriptHint': 'Hún er skrifuð í einkabráðabirgðaskrá og túlkurinn fær slóð hennar, svo ekkert héðan lendir nokkurn tíma innan gæsalappa á skipanalínu. Breyturnar eru settar inn áður en skráin er skrifuð, sem þýðir að lykilorð sem þú slærð inn í þennan reit ratar í þá skrá: með %%password%% helst það í lykilorðareitnum.',
 

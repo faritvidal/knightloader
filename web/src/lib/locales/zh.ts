@@ -1126,6 +1126,7 @@ export const zh: Dict = {
   'settings.reconnect.interpreterHint': '脚本要交给的程序，写完整路径：/bin/sh、/bin/bash、/usr/bin/python3。',
   'settings.reconnect.interpreterArgs': '解释器参数',
   'settings.reconnect.interpreterArgsHint': '每行一个，放在脚本文件前面。一般留空。',
+  'settings.reconnect.passwordArgHint': '这台电脑上的其他账户能看到这里 %%password%% 被替换成的内容，所以最好让程序读取环境变量 KL_RECONNECT_PASSWORD。',
   'settings.reconnect.script': '脚本',
   'settings.reconnect.scriptHint': '内容会写进一个私有的临时文件，交给解释器的只是它的路径，所以这里的东西永远不会带着引号出现在命令行上。变量在文件写出之前就替换好了，也就是说你在这个框里敲的密码会进到那个文件里；用 %%password%% 就能让它留在密码字段中。',
 

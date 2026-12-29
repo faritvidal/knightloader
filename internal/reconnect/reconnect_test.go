@@ -149,15 +149,16 @@ type runRecorder struct {
 	n    int
 	name string
 	args []string
+	env  []string
 }
 
-func (r *runRecorder) run(_ context.Context, name string, args ...string) error {
+func (r *runRecorder) run(_ context.Context, env []string, name string, args ...string) error {
 	if r.before != nil {
 		r.before()
 	}
 	r.mu.Lock()
 	r.n++
-	r.name, r.args = name, args
+	r.name, r.args, r.env = name, args, env
 	r.mu.Unlock()
 	return r.err
 }
@@ -532,12 +533,12 @@ func TestPanicDoesNotWedgeTheReconnector(t *testing.T) {
 	// works.
 	runner := &runRecorder{}
 	first := true
-	blowUpOnce := func(ctx context.Context, name string, args ...string) error {
+	blowUpOnce := func(ctx context.Context, env []string, name string, args ...string) error {
 		if first {
 			first = false
 			panic("the runner blew up")
 		}
-		return runner.run(ctx, name, args...)
+		return runner.run(ctx, env, name, args...)
 	}
 	rc := newTestReconnector(t, commandConfig(), client, blowUpOnce, newClock())
 
@@ -585,7 +586,7 @@ func TestPanicIsNotReportedAsSuccess(t *testing.T) {
 	client := &stubClient{checks: []step{{body: "203.0.113.9"}, {body: "198.51.100.7"}}}
 	entered := make(chan struct{})
 	release := make(chan struct{})
-	panicking := func(context.Context, string, ...string) error {
+	panicking := func(context.Context, []string, string, ...string) error {
 		close(entered)
 		// Parked until the follower has attached, so it cannot start a run of
 		// its own.
@@ -817,7 +818,7 @@ func TestPasswordNeverReachesTheError(t *testing.T) {
 // ssh session to a router that rebooted under it, is stopped once the run's
 // timeout has passed rather than holding the reconnector until shutdown.
 func TestAHungProgramIsStoppedAtTheTimeout(t *testing.T) {
-	hung := func(ctx context.Context, _ string, _ ...string) error {
+	hung := func(ctx context.Context, _ []string, _ string, _ ...string) error {
 		<-ctx.Done()
 		return ctx.Err()
 	}

@@ -1126,6 +1126,7 @@ export const da: Dict = {
   'settings.reconnect.interpreterHint': 'Det program, scriptet gives videre til, med fuld sti: /bin/sh, /bin/bash, /usr/bin/python3.',
   'settings.reconnect.interpreterArgs': 'Argumenter til fortolkeren',
   'settings.reconnect.interpreterArgsHint': 'Ét pr. linje, placeret før scriptfilen. Som regel tomt.',
+  'settings.reconnect.passwordArgHint': 'Andre konti på denne computer kan se, hvad %%password%% bliver til her, så lad hellere programmet læse miljøvariablen KL_RECONNECT_PASSWORD.',
   'settings.reconnect.script': 'Script',
   'settings.reconnect.scriptHint': 'Det skrives til en privat midlertidig fil, og fortolkeren får dens sti, så intet herfra ender nogensinde i citationstegn på en kommandolinje. Variablerne sættes ind, før filen skrives, og det betyder, at en adgangskode skrevet i dette felt havner i den fil: med %%password%% bliver den i adgangskodefeltet.',
 

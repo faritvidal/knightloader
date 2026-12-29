@@ -679,7 +679,7 @@ func (a *App) probeOnce(tp titleProber, rawurl string) {
 		delete(a.reprobing, rawurl)
 		a.mu.Unlock()
 	}()
-	res, err := a.linkProbe(a.ctx, tp, rawurl, a.browserHeadersForLink(rawurl), a.linkAddedByAdmin(rawurl), false)
+	res, err := a.linkProbe(a.ctx, tp, rawurl, a.browserHeadersForLink(rawurl), a.linkAddedByAdmin(rawurl), a.heldToInternet(rawurl))
 	if err != nil {
 		a.failProbe(rawurl, err.Error())
 		return

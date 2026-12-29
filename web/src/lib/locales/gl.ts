@@ -1126,6 +1126,7 @@ export const gl: Dict = {
   'settings.reconnect.interpreterHint': 'O programa ao que se lle entrega o script, coa ruta completa: /bin/sh, /bin/bash, /usr/bin/python3.',
   'settings.reconnect.interpreterArgs': 'Argumentos do intérprete',
   'settings.reconnect.interpreterArgsHint': 'Un por liña, colócanse antes do ficheiro do script. Normalmente baleiro.',
+  'settings.reconnect.passwordArgHint': 'As demais contas deste ordenador poden ver o que %%password%% pon aquí, así que fai que o programa lea a variable de contorno KL_RECONNECT_PASSWORD.',
   'settings.reconnect.script': 'Script',
   'settings.reconnect.scriptHint': 'Escríbese nun ficheiro temporal privado e ao intérprete pásaselle a súa ruta, así que nada disto acaba nunca entre comiñas nunha liña de ordes. As variables substitúense antes de escribir o ficheiro, o que significa que un contrasinal escrito nesta caixa chega a ese ficheiro: con %%password%% queda no campo do contrasinal.',
 

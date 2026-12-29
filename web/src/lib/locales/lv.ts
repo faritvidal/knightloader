@@ -1127,6 +1127,7 @@ export const lv: Dict = {
   'settings.reconnect.interpreterHint': 'Programma, kurai skripts tiek nodots, ar pilnu ceļu: /bin/sh, /bin/bash, /usr/bin/python3.',
   'settings.reconnect.interpreterArgs': 'Interpretatora argumenti',
   'settings.reconnect.interpreterArgsHint': 'Pa vienam rindā, tiek likti pirms skripta faila. Parasti tukšs.',
+  'settings.reconnect.passwordArgHint': 'Citi šī datora konti redz, kas šeit tiek ievietots %%password%% vietā, tāpēc labāk lai programma nolasa vides mainīgo KL_RECONNECT_PASSWORD.',
   'settings.reconnect.script': 'Skripts',
   'settings.reconnect.scriptHint': 'Tas tiek ierakstīts privātā pagaidu failā, un interpretators saņem tā ceļu, tāpēc nekas no šejienes nekad nenonāk pēdiņās komandrindā. Mainīgie tiek ievietoti, pirms fails tiek ierakstīts, un tas nozīmē, ka šajā lodziņā ierakstīta parole nonāk arī tajā failā: ar %%password%% tā paliek paroles laukā.',
 

@@ -1126,6 +1126,7 @@ export const ms: Dict = {
   'settings.reconnect.interpreterHint': 'Program yang menerima skrip itu, dengan laluan penuhnya: /bin/sh, /bin/bash, /usr/bin/python3.',
   'settings.reconnect.interpreterArgs': 'Argumen pentafsir',
   'settings.reconnect.interpreterArgsHint': 'Satu setiap baris, diletakkan sebelum fail skrip. Selalunya kosong.',
+  'settings.reconnect.passwordArgHint': 'Akaun lain pada komputer ini boleh melihat apa yang mengisi %%password%% di sini, jadi lebih baik atur cara membaca pemboleh ubah persekitaran KL_RECONNECT_PASSWORD dalam program itu.',
   'settings.reconnect.script': 'Skrip',
   'settings.reconnect.scriptHint': 'Ia ditulis ke fail sementara peribadi, dan pentafsir hanya diberi laluannya, jadi tiada apa-apa dari sini yang pernah berakhir dalam tanda petik pada baris perintah. Pemboleh ubah diisi sebelum fail ditulis, bermakna kata laluan yang anda taip dalam kotak ini turut sampai ke fail itu: dengan %%password%% ia kekal dalam medan kata laluan.',
 

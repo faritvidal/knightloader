@@ -196,20 +196,21 @@ type confineKey struct{}
 // that changes after a check cannot get past it. A proxied request is checked
 // by resolving its host when it is handed to the proxy.
 func Confine(ctx context.Context, limit Scope) context.Context {
-	if outer, ok := confinement(ctx); ok && outer < limit {
+	if outer, ok := Confinement(ctx); ok && outer < limit {
 		limit = outer
 	}
 	return context.WithValue(ctx, confineKey{}, limit)
 }
 
-func confinement(ctx context.Context) (Scope, bool) {
+// Confinement is the limit Confine put on ctx, false for none.
+func Confinement(ctx context.Context) (Scope, bool) {
 	limit, ok := ctx.Value(confineKey{}).(Scope)
 	return limit, ok
 }
 
 // checkAddr enforces a confinement on one resolved address.
 func checkAddr(ctx context.Context, address string) error {
-	limit, ok := confinement(ctx)
+	limit, ok := Confinement(ctx)
 	if !ok {
 		return nil
 	}
@@ -254,7 +255,7 @@ func newScopedTransport(o Options) *scopedTransport {
 }
 
 func (t *scopedTransport) RoundTrip(req *http.Request) (*http.Response, error) {
-	if limit, ok := confinement(req.Context()); ok {
+	if limit, ok := Confinement(req.Context()); ok {
 		return t.confined[limit].RoundTrip(req)
 	}
 	return t.free.RoundTrip(req)
@@ -293,7 +294,7 @@ func (p *proxies) proxy(next func(*http.Request) (*url.URL, error)) func(*http.R
 		if err != nil {
 			return nil, err
 		}
-		if limit, ok := confinement(p.confine(req.Context())); ok {
+		if limit, ok := Confinement(p.confine(req.Context())); ok {
 			unchecked := u != nil
 			if u == nil {
 				// dial lets the address of a proxy through, a direct request

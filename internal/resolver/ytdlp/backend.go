@@ -27,6 +27,7 @@ import (
 
 	"github.com/junkerderprovinz/knightloader/internal/core"
 	"github.com/junkerderprovinz/knightloader/internal/filemode"
+	"github.com/junkerderprovinz/knightloader/internal/httpx"
 	"github.com/junkerderprovinz/knightloader/internal/nowindow"
 	"github.com/junkerderprovinz/knightloader/internal/realpath"
 	"github.com/junkerderprovinz/knightloader/internal/workdir"
@@ -51,9 +52,14 @@ type Backend struct {
 	// to the backend's default directory.
 	Dir func(taskID string) string
 
-	// Proxy, when set, returns the proxy yt-dlp goes through, read on every
-	// spawn; "" leaves it on the machine's own connection.
-	Proxy func() string
+	// Way, when set, makes the way one run reaches the network by, which leads
+	// no further inside than limit. sockets asks for one that takes WebSockets.
+	// Without it yt-dlp connects on its own.
+	Way func(limit httpx.Scope, sockets bool) (Way, error)
+
+	// Confine, when set, limits how far inside the network the runs for a task
+	// may go, beside the limit its link sets.
+	Confine func(ctx context.Context, taskID string) context.Context
 
 	// Options, when set, returns the yt-dlp configuration for one task, since
 	// the variant rows of one source URL each need their own. nil, or a zero
@@ -403,6 +409,11 @@ func (b *Backend) attempt(ctx context.Context, r *runState, taskID, url, signIn 
 	if err != nil {
 		return core.Update{Status: core.StatusError, Err: "yt-dlp: " + err.Error()}, true
 	}
+	if b.Confine != nil {
+		ctx = b.Confine(ctx, taskID)
+	}
+	// A stream's address may not lead further in than the link it came from.
+	ctx = httpx.Confine(ctx, limitOf(ctx, url))
 	target := url
 	stream, unwrapped, err := b.streamOf(ctx, taskID, url)
 	if err != nil {
@@ -459,7 +470,11 @@ func (b *Backend) attempt(ctx context.Context, r *runState, taskID, url, signIn 
 			args = append(args, "--limit-rate", fmt.Sprint(per))
 		}
 	}
-	cmd := b.command(ctx, args, target)
+	cmd, closeWay, err := b.command(ctx, args, target)
+	if err != nil {
+		return core.Update{Status: core.StatusError, Err: "yt-dlp: " + err.Error()}, true
+	}
+	defer closeWay()
 	// yt-dlp records and merges through ffmpeg, which shares its output.
 	// Killing yt-dlp alone would leave ffmpeg writing, and the output open
 	// until ffmpeg is done, which on a live stream is never.
@@ -1308,20 +1323,6 @@ func SignInAllowed(ctx context.Context) bool {
 	return v
 }
 
-type probeProxyKey struct{}
-
-// WithProxy has the probes run under ctx go through proxy instead of
-// Backend.Proxy, for one that may not reach everything the machine does.
-func WithProxy(ctx context.Context, proxy string) context.Context {
-	return context.WithValue(ctx, probeProxyKey{}, proxy)
-}
-
-// ProbeProxy is the proxy WithProxy put into ctx, "" for none.
-func ProbeProxy(ctx context.Context) string {
-	p, _ := ctx.Value(probeProxyKey{}).(string)
-	return p
-}
-
 // signInSession is the session to try once more with, or "" when there is
 // none or the run already had the one that always goes along.
 func (b *Backend) signInSession(rawurl string) string {
@@ -1379,6 +1380,7 @@ func (b *Backend) probeTitle(ctx context.Context, url string, sent map[string]st
 		args = append(args, "--cookies", path)
 	}
 	args = append(args, browserArgs(sent)...)
+	ctx = httpx.Confine(ctx, limitOf(ctx, url))
 	stream, unwrapped, err := unwrap(ctx, b.client(), url)
 	if err != nil {
 		return ProbeResult{}, core.ReasonUnknown, err
@@ -2290,31 +2292,32 @@ func clampRunes(s string, n int) string {
 	return s
 }
 
-// command is yt-dlp with args for the address url, answering in UTF-8.
-func (b *Backend) command(ctx context.Context, args []string, url string) *exec.Cmd {
+// command is yt-dlp with args for the address url, answering in UTF-8. It
+// reaches nothing further inside the network than url and ctx allow. done is
+// called once the program has ended.
+func (b *Backend) command(ctx context.Context, args []string, url string) (cmd *exec.Cmd, done func(), err error) {
 	// yt-dlp takes a yt-dlp.conf from its home path, and from the working
 	// directory when it has none. Every file is asked for by its full path, so
 	// nothing is written there.
 	args = append(slices.Clone(args), "-P", os.DevNull)
-	proxy, conf := ProbeProxy(ctx), ""
-	if proxy == "" && b.Proxy != nil {
-		proxy = b.Proxy()
+	env, conf, done := os.Environ(), "", func() {}
+	if b.Way != nil {
+		limit, _ := httpx.Confinement(httpx.Confine(ctx, limitOf(ctx, url)))
+		way, err := b.Way(limit, socketSites.MatchString(url))
+		if err != nil {
+			return nil, nil, err
+		}
+		var more []string
+		more, conf = way.args(limit)
+		args = append(args, more...)
+		env, done = way.environ(), way.Close
 	}
-	switch {
-	case strings.Contains(proxy, "@"):
-		// The tunnel's proxy has a password, and every program on the machine
-		// can read an argument.
-		args = append(args, "--config-locations", "-")
-		conf = fmt.Sprintf("--proxy %q\n", proxy)
-	case proxy != "":
-		args = append(args, "--proxy", proxy)
-	}
-	cmd := nowindow.CommandContext(ctx, b.binary(), append(args, "--", url)...)
-	cmd.Env = append(os.Environ(), "PYTHONIOENCODING=utf-8")
+	cmd = nowindow.CommandContext(ctx, b.binary(), append(args, "--", url)...)
+	cmd.Env = append(env, "PYTHONIOENCODING=utf-8")
 	if conf != "" {
 		cmd.Stdin = strings.NewReader(conf)
 	}
-	return cmd
+	return cmd, done, nil
 }
 
 // maxAnswer caps what one probe reads: over fifty thousand flat playlist
@@ -2356,9 +2359,13 @@ func (b *Backend) ask(ctx context.Context, args []string, url string) (out []byt
 }
 
 // probe is the yt-dlp of a probe, which the end of ctx ends with everything it
-// started.
+// started. The caller ends ctx once it is done.
 func (b *Backend) probe(ctx context.Context, args []string, url string) (*exec.Cmd, *processTree, error) {
-	cmd := b.command(ctx, args, url)
+	cmd, done, err := b.command(ctx, args, url)
+	if err != nil {
+		return nil, nil, fmt.Errorf("ytdlp: %w", err)
+	}
+	context.AfterFunc(ctx, done)
 	tree, err := newProcessTree(cmd)
 	if err != nil {
 		return nil, nil, fmt.Errorf("ytdlp: %w", err)

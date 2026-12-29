@@ -1126,6 +1126,7 @@ export const id: Dict = {
   'settings.reconnect.interpreterHint': 'Program yang menerima skrip, dengan jalur lengkapnya: /bin/sh, /bin/bash, /usr/bin/python3.',
   'settings.reconnect.interpreterArgs': 'Argumen penafsir',
   'settings.reconnect.interpreterArgsHint': 'Satu per baris, diletakkan sebelum berkas skrip. Biasanya kosong.',
+  'settings.reconnect.passwordArgHint': 'Akun lain di komputer ini bisa melihat apa yang mengisi %%password%% di sini, jadi sebaiknya buat programnya membaca variabel lingkungan KL_RECONNECT_PASSWORD.',
   'settings.reconnect.script': 'Skrip',
   'settings.reconnect.scriptHint': 'Isinya ditulis ke berkas sementara yang privat, dan penafsir hanya diberi jalurnya, jadi tidak ada apa pun dari sini yang berakhir dalam tanda kutip di baris perintah. Variabel diisikan sebelum berkas ditulis, artinya kata sandi yang kamu ketik di kotak ini ikut sampai ke berkas itu: dengan %%password%% ia tetap di bidang kata sandi.',
 

@@ -1127,6 +1127,7 @@ export const hu: Dict = {
   'settings.reconnect.interpreterHint': 'Az a program, amelynek a szkript át lesz adva, teljes elérési úttal: /bin/sh, /bin/bash, /usr/bin/python3.',
   'settings.reconnect.interpreterArgs': 'Az értelmező argumentumai',
   'settings.reconnect.interpreterArgsHint': 'Soronként egy, a szkriptfájl elé kerülnek. Általában üres.',
+  'settings.reconnect.passwordArgHint': 'A számítógép többi fiókja látja, mi kerül ide a %%password%% helyére, ezért a program inkább a KL_RECONNECT_PASSWORD környezeti változót olvassa.',
   'settings.reconnect.script': 'Szkript',
   'settings.reconnect.scriptHint': 'Egy privát ideiglenes fájlba íródik, és az értelmező ennek az útvonalát kapja meg, így innen soha semmi nem kerül idézőjelek közé egy parancssorba. A változók még a fájl kiírása előtt behelyettesítődnek, vagyis az ide beírt jelszó eljut abba a fájlba: a %%password%% viszont a jelszómezőben tartja.',
 

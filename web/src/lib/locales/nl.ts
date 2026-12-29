@@ -1118,6 +1118,7 @@ export const nl: Dict = {
   'settings.reconnect.interpreterHint': 'Het programma waaraan het script wordt gegeven, met volledig pad: /bin/sh, /bin/bash, /usr/bin/python3.',
   'settings.reconnect.interpreterArgs': 'Argumenten voor de interpreter',
   'settings.reconnect.interpreterArgsHint': 'Eén per regel, vóór het scriptbestand geplaatst. Meestal leeg.',
+  'settings.reconnect.passwordArgHint': 'Andere accounts op deze computer kunnen zien wat hier voor %%password%% wordt ingevuld, dus laat het programma liever de omgevingsvariabele KL_RECONNECT_PASSWORD lezen.',
   'settings.reconnect.script': 'Script',
   'settings.reconnect.scriptHint': 'Het wordt naar een afgeschermd tijdelijk bestand geschreven en de interpreter krijgt het pad daarvan, zodat hier nooit iets tussen aanhalingstekens op een commandoregel belandt. De variabelen worden ingevuld voordat het bestand wordt geschreven, wat betekent dat een wachtwoord dat je in dit vak typt in dat bestand terechtkomt: met %%password%% blijft het in het wachtwoordveld.',
 

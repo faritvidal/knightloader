@@ -1126,6 +1126,7 @@ export const tr: Dict = {
   'settings.reconnect.interpreterHint': 'Betiğin teslim edildiği program, tam yoluyla: /bin/sh, /bin/bash, /usr/bin/python3.',
   'settings.reconnect.interpreterArgs': 'Yorumlayıcı argümanları',
   'settings.reconnect.interpreterArgsHint': 'Her satıra bir tane, betik dosyasından önce yerleştirilir. Genellikle boştur.',
+  'settings.reconnect.passwordArgHint': 'Bu bilgisayardaki diğer hesaplar burada %%password%% yerine ne konduğunu görebilir, bu yüzden programın KL_RECONNECT_PASSWORD ortam değişkenini okumasını sağla.',
   'settings.reconnect.script': 'Betik',
   'settings.reconnect.scriptHint': 'Özel bir geçici dosyaya yazılır ve yorumlayıcıya o dosyanın yolu verilir; böylece buradaki hiçbir şey bir komut satırında tırnak içine girmez. Değişkenler dosya yazılmadan önce yerine konur, yani bu kutuya yazılan bir parola o dosyaya kadar gider: %%password%% ise onu parola alanında tutar.',
 

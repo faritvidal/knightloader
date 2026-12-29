@@ -15,7 +15,9 @@
 // will retry a download next.
 //
 // The router password is substituted into arguments, URLs and bodies, so every
-// error passes through one redaction step on its way out.
+// error passes through one redaction step on its way out. A program can also
+// read the login from its environment, which other accounts on the computer
+// cannot see, unlike an argument.
 //
 // A request that reboots the router often kills the connection before an
 // answer arrives, and that transport error fails the run. Point the last step
@@ -45,9 +47,9 @@ type Doer interface {
 	Do(*http.Request) (*http.Response, error)
 }
 
-// Runner executes an external program. Tests replace it so no test spawns a
-// process.
-type Runner func(ctx context.Context, name string, args ...string) error
+// Runner executes an external program with env on top of its environment. Tests
+// replace it so no test spawns a process.
+type Runner func(ctx context.Context, env []string, name string, args ...string) error
 
 // Options configures a Reconnector. Every field but Config has a working
 // default.
@@ -296,7 +298,7 @@ func (r *Reconnector) invoke(ctx context.Context, cfg Config, ip netip.Addr) err
 		for i, a := range cfg.Args {
 			args[i] = expandVars(a, vars)
 		}
-		if err := r.runFor(ctx, cfg, expandVars(cfg.Command, vars), args); err != nil {
+		if err := r.runFor(ctx, cfg, environ(vars), expandVars(cfg.Command, vars), args); err != nil {
 			return fmt.Errorf("reconnect: %s: %w", cfg.Command, err)
 		}
 		return nil
@@ -321,10 +323,10 @@ func (r *Reconnector) invoke(ctx context.Context, cfg Config, ip netip.Addr) err
 // wait gets afterwards. A program that hangs, an ssh session to a router that
 // rebooted under it, would otherwise hold the reconnector and every caller
 // waiting on it until shutdown.
-func (r *Reconnector) runFor(ctx context.Context, cfg Config, name string, args []string) error {
+func (r *Reconnector) runFor(ctx context.Context, cfg Config, env []string, name string, args []string) error {
 	ctx, cancel := context.WithTimeout(ctx, cfg.Timeout())
 	defer cancel()
-	err := r.run(ctx, name, args...)
+	err := r.run(ctx, env, name, args...)
 	var failed *outputError
 	if errors.As(err, &failed) {
 		failed.output = cfg.redactText(failed.output)
@@ -471,8 +473,8 @@ func drain(resp *http.Response) {
 // configured program is started (see execx.Run), so a cancelled run ends
 // whatever the program started too. It quotes the program's output in the
 // error, since the exit status alone never says which line of a script gave up.
-func execRunner(ctx context.Context, name string, args ...string) error {
-	out, err := execx.Run(ctx, name, args, nil)
+func execRunner(ctx context.Context, env []string, name string, args ...string) error {
+	out, err := execx.Run(ctx, name, args, env)
 	if err == nil {
 		return nil
 	}

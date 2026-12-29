@@ -1126,6 +1126,7 @@ export const fi: Dict = {
   'settings.reconnect.interpreterHint': 'Ohjelma, jolle skripti annetaan, koko polkuineen: /bin/sh, /bin/bash, /usr/bin/python3.',
   'settings.reconnect.interpreterArgs': 'Tulkin argumentit',
   'settings.reconnect.interpreterArgsHint': 'Yksi riviä kohti, sijoitetaan ennen skriptitiedostoa. Yleensä tyhjä.',
+  'settings.reconnect.passwordArgHint': 'Tämän tietokoneen muut tilit näkevät, mitä %%password%% kohdalle tässä tulee, joten anna ohjelman lukea mieluummin ympäristömuuttuja KL_RECONNECT_PASSWORD.',
   'settings.reconnect.script': 'Skripti',
   'settings.reconnect.scriptHint': 'Kirjoitetaan yksityiseen väliaikaistiedostoon, ja tulkille annetaan sen polku, joten mikään täältä ei koskaan päädy lainausmerkkeihin komentoriville. Muuttujat täytetään ennen kuin tiedosto kirjoitetaan, eli tähän kenttään kirjoitettu salasana päätyy siihen tiedostoon: %%password%% pitää sen salasanakentässä.',
 

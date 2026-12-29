@@ -1128,6 +1128,7 @@ export const ro: Dict = {
   'settings.reconnect.interpreterHint': 'Programul căruia i se dă scriptul, cu calea completă: /bin/sh, /bin/bash, /usr/bin/python3.',
   'settings.reconnect.interpreterArgs': 'Argumentele interpretorului',
   'settings.reconnect.interpreterArgsHint': 'Câte unul pe linie, puse înaintea fișierului script. De obicei gol.',
+  'settings.reconnect.passwordArgHint': 'Celelalte conturi de pe acest calculator pot vedea ce se pune aici în locul lui %%password%%, așa că fă programul să citească variabila de mediu KL_RECONNECT_PASSWORD.',
   'settings.reconnect.script': 'Script',
   'settings.reconnect.scriptHint': 'Se scrie într-un fișier temporar privat, iar interpretorului i se dă calea lui, așa că nimic de aici nu ajunge vreodată între ghilimele într-o linie de comandă. Variabilele se înlocuiesc înainte ca fișierul să fie scris, ceea ce înseamnă că o parolă scrisă în această casetă ajunge în acel fișier: cu %%password%% rămâne în câmpul de parolă.',
 

@@ -1126,6 +1126,7 @@ export const cs: Dict = {
   'settings.reconnect.interpreterHint': 'Program, kterému se skript předá, s úplnou cestou: /bin/sh, /bin/bash, /usr/bin/python3.',
   'settings.reconnect.interpreterArgs': 'Argumenty interpretu',
   'settings.reconnect.interpreterArgsHint': 'Jeden na řádek, umístí se před soubor skriptu. Obvykle prázdné.',
+  'settings.reconnect.passwordArgHint': 'Ostatní účty na tomto počítači vidí, co se sem dosadí za %%password%%, proto nech program raději číst proměnnou prostředí KL_RECONNECT_PASSWORD.',
   'settings.reconnect.script': 'Skript',
   'settings.reconnect.scriptHint': 'Zapíše se do soukromého dočasného souboru a interpret dostane jeho cestu, takže odsud se nikdy nic neocitne v uvozovkách na příkazové řádce. Proměnné se dosadí ještě před zápisem souboru, což znamená, že heslo napsané do tohoto pole se do toho souboru dostane: s %%password%% zůstane v poli pro heslo.',
 

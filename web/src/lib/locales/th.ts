@@ -1126,6 +1126,7 @@ export const th: Dict = {
   'settings.reconnect.interpreterHint': 'โปรแกรมที่จะรับสคริปต์ไป พร้อมพาธเต็ม: /bin/sh, /bin/bash, /usr/bin/python3',
   'settings.reconnect.interpreterArgs': 'อาร์กิวเมนต์ของตัวแปลภาษา',
   'settings.reconnect.interpreterArgsHint': 'บรรทัดละหนึ่งตัว วางไว้ก่อนไฟล์สคริปต์ ปกติเว้นว่าง',
+  'settings.reconnect.passwordArgHint': 'บัญชีอื่นบนคอมพิวเตอร์เครื่องนี้มองเห็นค่าที่ใส่แทน %%password%% ตรงนี้ได้ จึงควรให้โปรแกรมอ่านตัวแปรสภาพแวดล้อม KL_RECONNECT_PASSWORD แทน',
   'settings.reconnect.script': 'สคริปต์',
   'settings.reconnect.scriptHint': 'เนื้อหาถูกเขียนลงไฟล์ชั่วคราวที่คนอื่นอ่านไม่ได้ และตัวแปลภาษาได้รับแค่พาธของไฟล์นั้น สิ่งที่อยู่ตรงนี้จึงไม่เคยไปโผล่ในเครื่องหมายคำพูดบนบรรทัดคำสั่ง ตัวแปรถูกแทนค่าก่อนไฟล์จะถูกเขียน แปลว่ารหัสผ่านที่พิมพ์ในกล่องนี้ไปถึงไฟล์นั้นด้วย ถ้าใช้ %%password%% รหัสผ่านจะอยู่แต่ในช่องรหัสผ่าน',
 

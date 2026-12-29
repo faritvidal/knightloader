@@ -468,6 +468,15 @@ func (c Config) vars(ip netip.Addr) map[string]string {
 	}
 }
 
+// environ is vars as the environment variables a program reads them from.
+func environ(vars map[string]string) []string {
+	env := make([]string, 0, len(vars))
+	for name, v := range vars {
+		env = append(env, "KL_RECONNECT_"+strings.ToUpper(name)+"="+v)
+	}
+	return env
+}
+
 // expandVars replaces every %%name%% in s from vars, matching names without
 // regard to case. An unknown name is left verbatim so a typo stays visible in
 // the failing URL. pathvars.Expand is not used because it sanitises values

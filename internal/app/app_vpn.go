@@ -2,7 +2,6 @@ package app
 
 import (
 	"context"
-	"fmt"
 	"log"
 	"net"
 	"net/netip"
@@ -22,7 +21,6 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/resolver/remotefs"
 	"github.com/junkerderprovinz/knightloader/internal/signinbrowser"
 	"github.com/junkerderprovinz/knightloader/internal/socks5"
-	"github.com/junkerderprovinz/knightloader/internal/throttle"
 	"github.com/junkerderprovinz/knightloader/internal/torrents"
 	"github.com/junkerderprovinz/knightloader/internal/usenet"
 	"github.com/junkerderprovinz/knightloader/internal/usenet/local"
@@ -55,14 +53,14 @@ func (a *App) openVPN() error {
 	if err != nil {
 		return err
 	}
-	// Downloads, yt-dlp and the app's own requests reach the tunnel through a
-	// loopback proxy of its own, which meters them like the engine's.
+	// Downloads and the app's own requests reach the tunnel through a loopback
+	// proxy of its own, which meters them like the engine's.
 	px, err := netproxy.StartVia(a.Throttle, m.DialContext)
 	if err != nil {
 		return err
 	}
 	a.VPN, a.vpnProxy = m, px
-	if a.publicProxy, err = netproxy.StartVia(throttle.New(), a.dialPublic); err != nil {
+	if a.ytdlpProxy, err = netproxy.StartPasses(); err != nil {
 		_ = px.Close()
 		return err
 	}
@@ -71,7 +69,7 @@ func (a *App) openVPN() error {
 	tp, err := socks5.Start(torrentTunnel(a), log.Printf)
 	if err != nil {
 		_ = px.Close()
-		_ = a.publicProxy.Close()
+		_ = a.ytdlpProxy.Close()
 		return err
 	}
 	a.torrentProxy = tp
@@ -91,8 +89,8 @@ func (a *App) closeVPN() {
 	if a.vpnProxy != nil {
 		_ = a.vpnProxy.Close()
 	}
-	if a.publicProxy != nil {
-		_ = a.publicProxy.Close()
+	if a.ytdlpProxy != nil {
+		_ = a.ytdlpProxy.Close()
 	}
 	if a.torrentProxy != nil {
 		_ = a.torrentProxy.Close()
@@ -137,7 +135,7 @@ func (a *App) applyVPN() {
 	if movedHosters {
 		a.spawn(a.redialRemoteServers)
 	}
-	// yt-dlp is told its proxy when it starts.
+	// yt-dlp's way is chosen when it starts.
 	if movedYtdlp {
 		a.spawn(a.restartYtdlp)
 	}
@@ -301,15 +299,6 @@ func (a *App) reroute(taskID, engineID string, r proxycfg.Route, chosen string) 
 	a.publish(&c)
 }
 
-// ytdlpProxy is the proxy yt-dlp goes through, "" for the machine's own
-// connection.
-func (a *App) ytdlpProxy() string {
-	if !a.through(vpnconn.Ytdlp) {
-		return ""
-	}
-	return a.vpnProxy.URL().String()
-}
-
 // dialHoster connects to an FTP or SFTP server, through the VPN while hosters
 // go through it. An address on the home network has no way through a tunnel.
 func (a *App) dialHoster(ctx context.Context, network, address string) (net.Conn, error) {
@@ -367,22 +356,6 @@ func (a *App) restartRuns(b interface {
 			b.Resume(id)
 		}
 	}
-}
-
-// dialPublic connects to an address on the internet, over the way yt-dlp takes.
-func (a *App) dialPublic(ctx context.Context, network, address string) (net.Conn, error) {
-	if !a.through(vpnconn.Ytdlp) {
-		return httpx.DialContext(httpx.Confine(ctx, httpx.ScopePublic), network, address)
-	}
-	// A name is resolved at the far end of the tunnel, away from the home network.
-	host, _, err := net.SplitHostPort(address)
-	if err != nil {
-		return nil, err
-	}
-	if ip, err := netip.ParseAddr(host); err == nil && httpx.ScopeOf(ip) != httpx.ScopePublic {
-		return nil, fmt.Errorf("%w (%s)", httpx.ErrRefused, ip)
-	}
-	return a.VPN.DialContext(ctx, network, address)
 }
 
 // usenetDialer dials the own Usenet servers through the VPN while Usenet goes

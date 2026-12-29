@@ -1121,6 +1121,7 @@ export const es: Dict = {
   'settings.reconnect.interpreterHint': 'El programa al que se le entrega el script, con su ruta completa: /bin/sh, /bin/bash, /usr/bin/python3.',
   'settings.reconnect.interpreterArgs': 'Argumentos del intérprete',
   'settings.reconnect.interpreterArgsHint': 'Uno por línea, colocados antes del archivo de script. Normalmente vacío.',
+  'settings.reconnect.passwordArgHint': 'Las demás cuentas de este ordenador pueden ver lo que %%password%% pone aquí, así que haz que el programa lea la variable de entorno KL_RECONNECT_PASSWORD.',
   'settings.reconnect.script': 'Script',
   'settings.reconnect.scriptHint': 'Se escribe en un archivo temporal privado y al intérprete se le pasa su ruta, así que nada de esto acaba nunca entrecomillado en una línea de comandos. Las variables se sustituyen antes de escribir el archivo, o sea que una contraseña escrita en este cuadro llega a ese archivo: con %%password%% se queda en el campo de contraseña.',
 

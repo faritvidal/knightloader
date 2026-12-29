@@ -1119,6 +1119,7 @@ export const pl: Dict = {
   'settings.reconnect.interpreterHint': 'Program, któremu przekazywany jest skrypt, z pełną ścieżką: /bin/sh, /bin/bash, /usr/bin/python3.',
   'settings.reconnect.interpreterArgs': 'Argumenty interpretera',
   'settings.reconnect.interpreterArgsHint': 'Po jednym w wierszu, umieszczane przed plikiem skryptu. Zwykle puste.',
+  'settings.reconnect.passwordArgHint': 'Inne konta na tym komputerze widzą, co trafia tu w miejsce %%password%%, więc niech program lepiej odczyta zmienną środowiskową KL_RECONNECT_PASSWORD.',
   'settings.reconnect.script': 'Skrypt',
   'settings.reconnect.scriptHint': 'Zapisywany do prywatnego pliku tymczasowego, a interpreter dostaje jego ścieżkę, więc nic stąd nigdy nie trafia w cudzysłowie do wiersza poleceń. Zmienne są podstawiane przed zapisaniem pliku, co znaczy, że hasło wpisane w to pole ląduje w tym pliku: %%password%% zostawia je w polu hasła.',
 
