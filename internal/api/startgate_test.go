@@ -3,6 +3,7 @@ package api
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -152,4 +153,55 @@ func TestOnlySoManyPasswordsStandInLine(t *testing.T) {
 	}
 	close(hold)
 	wg.Wait()
+}
+
+func TestAddressesOfOneIPv6NetworkShareALine(t *testing.T) {
+	g := &addressGuesses{first: 40 * time.Millisecond}
+	from := time.Now()
+	for i := range 3 {
+		if _, err := g.try(fmt.Sprintf("2001:db8:1:2::%x", i+1), func() (bool, error) { return false, nil }); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if took := time.Since(from); took < 280*time.Millisecond {
+		t.Errorf("three wrong passwords took %s, want 40, 80 and 160 ms", took)
+	}
+}
+
+func TestTheInternetGetsALimitedNumberOfGuesses(t *testing.T) {
+	g := &addressGuesses{first: time.Nanosecond}
+	checked := 0
+	var err error
+	for i := range 2 * maxOutsideGuesses {
+		_, err = g.try(fmt.Sprintf("2001:db8:0:%x::1", i), func() (bool, error) { checked++; return false, nil })
+	}
+	if checked != maxOutsideGuesses || !errors.Is(err, errGuessesFull) {
+		t.Errorf("%d guesses were checked and the last one answered %v, want %d and a refusal", checked, err, maxOutsideGuesses)
+	}
+	if fits, err := g.try("192.168.1.2", func() (bool, error) { return true, nil }); !fits || err != nil {
+		t.Errorf("the right password from home answered %v, %v", fits, err)
+	}
+}
+
+func TestManyCallersDoNotWipeAnothersWrongGuesses(t *testing.T) {
+	g := &addressGuesses{first: 5 * time.Millisecond}
+	wrong := func() time.Duration {
+		from := time.Now()
+		_, _ = g.try("192.168.1.2", func() (bool, error) { return false, nil })
+		return time.Since(from)
+	}
+	others := func(net, n int) {
+		for i := range n {
+			_, _ = g.try(fmt.Sprintf("10.%d.%d.%d", net, i/250, i%250), func() (bool, error) { return true, nil })
+		}
+	}
+	for range 5 {
+		wrong()
+	}
+	others(1, maxGuessers-24)
+	wrong()
+	others(2, 100)
+	if took := wrong(); took < 320*time.Millisecond {
+		t.Errorf("the seventh wrong password held the caller back for %s, want 320 ms", took)
+	}
 }
