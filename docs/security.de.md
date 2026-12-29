@@ -10,6 +10,8 @@ Ein einziges Passwort schützt KnightLoader. Du brauchst es bei der Anmeldung, e
 
 Jede Länge geht, ab 12 Zeichen ist es schwer zu erraten. Mit **Passwort entfernen** nimmst du es wieder weg. Dann ist alles lesbar, was KnightLoader speichert, und deine Wiederherstellungscodes sind ungültig.
 
+Gab es die [zwölf Wörter](connecting.md#twelve-words) zum Koppeln schon vor dem ersten Passwort, dann konnte jeder, der KnightLoader bis dahin geöffnet hat, die Wörter lesen. Sie gelten auch mit Passwort weiter. Daran erinnert dich ein Hinweis oben unter **Einstellungen > Sicherheit**, und **Neue Wörter holen** bringt dich zur Seite **Kopplung**, wo du sie änderst. Hatte sonst niemand Zugang, schließ den Hinweis mit dem X.
+
 **Anmeldung verlangen** legt fest, ob Besucher das Passwort eingeben müssen. Ist das aus, kann jeder KnightLoader benutzen, der es erreicht. Die Daten bleiben trotzdem verschlüsselt.
 
 ## Was verschlüsselt ist {#encryption}
@@ -30,8 +32,8 @@ Startet KnightLoader auf demselben Gerät neu, öffnet es seine Daten selbst. Me
 Ein Wiederherstellungscode öffnet die Daten, wenn das Passwort weg ist.
 
 1. Öffne **Einstellungen > Sicherheit** und such die Karte **Verschlüsselung**.
-2. Klick auf **Codes erstellen**. Du bekommst fünf.
-3. Speicher sie in deinem Passwortmanager oder schreib sie auf Papier. Du siehst sie nur dieses eine Mal.
+2. Klick auf **Codes erstellen**. Die Desktop-App fragt vorher immer nach deinem Passwort, der Browser nur, wenn deine Anmeldung mehr als 10 Minuten her ist.
+3. Speicher die fünf Codes in deinem Passwortmanager oder schreib sie auf Papier. Du siehst sie nur dieses eine Mal.
 
 Jeder Code gilt einmal, und neue Codes ersetzen die alten.
 
@@ -60,7 +62,16 @@ Beides findest du unter **Einstellungen > Sicherheit**, sobald ein Passwort gese
 
 2. Gib den Code und ein neues Passwort ein. Der Code gilt 10 Minuten.
 
-Das Zurücksetzen meldet alle ab und entfernt die Zwei-Faktor-Authentifizierung, alle Passkeys und alle API-Tokens. Diese Instanz bekommt außerdem neue Wörter für die Verbindung, also [verbinde dein Handy und deine anderen Geräte](connecting.md) neu. Was entfernt wurde, listet die Seite danach auf.
+Das Zurücksetzen meldet alle ab und entfernt die Zwei-Faktor-Authentifizierung, alle Passkeys und alle API-Tokens. Was entfernt wurde, listet die Seite danach auf.
+
+Auch die zwölf Wörter zum Koppeln ändern sich. Die neuen findest du unter **Einstellungen > Kopplung**. Was du dann tust, hängt davon ab, woher die alten Wörter kamen:
+
+| Die alten Wörter kamen von | Nach dem Zurücksetzen |
+|---|---|
+| **Phrase generieren** oder **Phrase eingeben** | Nur diese Instanz hat die neuen Wörter. [Verbinde](connecting.md) deine Handys, Browser und anderen Instanzen damit neu. |
+| einer [Festung](mcp.md#fortress), der du beigetreten bist und die KnightLoader mit deinen anderen Apps wie BombVault verbindet | Die ganze Festung bekommt die neuen Wörter. Laufende Apps übernehmen sie von selbst. Deine Handys und Browser verbindest du neu. |
+
+Ist eine App der Festung beim Zurücksetzen aus, übernimmt sie die neuen Wörter von selbst, wenn du sie innerhalb von 30 Tagen nach dem Zurücksetzen startest und noch eine andere App der Festung läuft. Sonst öffnest du in den Einstellungen dieser App die Festung, klickst auf **Phrase eingeben** und gibst die neuen Wörter einmal ein.
 
 !!! warning "Achtung"
     Wer das Log des Containers lesen kann, kann auf diesem Weg die Instanz übernehmen. Das gilt auch für Log-Anzeigen wie Dozzle und für alles, was auf den Docker-Socket zugreift.

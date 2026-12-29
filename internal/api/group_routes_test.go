@@ -58,6 +58,7 @@ var groupRefused = []string{
 	"POST /api/connect/join",
 	"POST /api/connect/reveal",
 	"DELETE /api/connect/dropped-instances",
+	"DELETE /api/connect/open-words",
 	"/api/instances/{name}/{rest...}",
 	"GET /api/relay/config",
 	"PUT /api/relay/config",

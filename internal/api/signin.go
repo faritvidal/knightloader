@@ -24,6 +24,7 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/apitoken"
 	"github.com/junkerderprovinz/knightloader/internal/app"
 	"github.com/junkerderprovinz/knightloader/internal/buildinfo"
+	"github.com/junkerderprovinz/knightloader/internal/federation"
 	"github.com/junkerderprovinz/knightloader/internal/mcpclient"
 	kitfortress "github.com/junkerderprovinz/parleyport/kit/fortress"
 	"github.com/junkerderprovinz/parleyport/kit/signin"
@@ -247,8 +248,8 @@ func refusePassword(w http.ResponseWriter, no *signin.Refusal) {
 
 // signInEnded ends KnightLoader's own ways in after the kit ended those of
 // account. A reset ends everything somebody else may hold: the MCP clients'
-// tokens, the place in the pairing group, whose phrase opens the group's
-// routes without a password, and every live stream. An account that is
+// tokens, the phrase, which opens the group's routes without a password, with
+// whoever is paired on it, and every live stream. An account that is
 // blocked, removed, revoked or given a lower role loses the MCP clients it
 // set up and the devices it let into the group.
 func signInEnded(a *app.App) func(context.Context, string, signin.Ending) error {
@@ -285,12 +286,17 @@ func signInEnded(a *app.App) func(context.Context, string, signin.Ending) error 
 		if what == signin.EndOpened || what == signin.EndFirstPassword {
 			switchSignInOn(ctx, a)
 		}
-		if what == signin.EndReset {
-			if fortressSecret(a) != nil {
-				if err := endFortressPairing(a); err != nil {
-					log.Printf("signin: after the reset, ending the pairing in the fortress: %v", err)
-				}
-			} else if _, err := renewGroup(a); err != nil {
+		switch {
+		case what == signin.EndFirstPassword:
+			if secret, _ := heldPhrase(a); secret != nil {
+				return a.Federation.NoteOpenWords(federation.Domain.GroupKey(secret))
+			}
+		case what == signin.EndReset && fortressSecret(a) != nil:
+			ctx, cancel := context.WithTimeout(ctx, time.Minute)
+			defer cancel()
+			return resetFortress(ctx, a)
+		case what == signin.EndReset:
+			if _, err := renewGroup(a); err != nil {
 				log.Printf("signin: after the reset, leaving the pairing group: %v", err)
 			}
 		}

@@ -15,6 +15,7 @@ import { useToast, type ToastTone } from '../../lib/toast';
 import { unusedProxyRanges } from '../../lib/trustedProxies';
 import { AppPassword, Encryption, useAppKey } from './access/Encryption';
 import { HostsCard } from './access/HostsCard';
+import { OpenWordsNotice } from './access/OpenWordsNotice';
 import { WindowLock } from './access/WindowLock';
 import { useDraft } from './context';
 import { ListArea, RowRefusal, SettingRow } from './controls';
@@ -31,6 +32,7 @@ export function Access() {
 
   return (
     <div className="flex flex-col gap-10">
+      <OpenWordsNotice />
       <Passwords />
       <HostsCard hue={4} />
       <Proxies />

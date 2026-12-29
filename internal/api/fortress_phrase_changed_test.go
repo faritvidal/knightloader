@@ -124,6 +124,32 @@ func (k *keptSecret) kept() []byte {
 	return bytes.Clone(k.secret)
 }
 
+// keeperOpen opens another app on secret that keeps a phrase it is handed, as
+// the same member each time.
+func keeperOpen(t *testing.T, relayURL string, secret []byte, app string, store *memoryStore, keeper *keptSecret) (string, *kitfortress.Fortress) {
+	t.Helper()
+	seed := sha256.Sum256([]byte("keeper " + app))
+	id, err := member.FromSeed(member.KindInstance, seed[:])
+	if err != nil {
+		t.Fatal(err)
+	}
+	f, err := kitfortress.Open(kitfortress.Config{
+		App:      kitfortress.App{ID: app, Name: app, Version: "1.0.0"},
+		Secret:   secret,
+		Identity: id,
+		Self:     group.Self{Name: "Atlas", Deployment: "container"},
+		Relay:    group.RelayOwn,
+		RelayURL: relayURL,
+		Store:    store,
+		Keeper:   keeper,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = f.Close() })
+	return id.ID(), f
+}
+
 // changerOpen opens the instance of another app that changes the phrase,
 // on secret with previous before it, under the same key and store each time.
 func changerOpen(t *testing.T, relayURL string, secret, previous []byte, store *memoryStore, keeper *keptSecret) (string, *kitfortress.Fortress) {

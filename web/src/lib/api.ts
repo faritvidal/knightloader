@@ -6,6 +6,7 @@ import type { EventProgramRow } from './eventprograms';
 import type { Channel } from './eventtargets';
 import type { GlyphStyle, Layout, Light, Shape, ToneStrength } from './appearance';
 import type { Theme } from './theme';
+import type { PairingWords } from './signin/words';
 import { inRemoteWindow, socketURL, withBase } from './basePath';
 import { type LiveStream, type StreamHandlers, openDesktopStream } from './desktop';
 
@@ -4578,6 +4579,10 @@ export async function fetchInstances(): Promise<Instance[]> {
 export const putAwayDroppedInstances = async () =>
   ok(await fetch('/api/connect/dropped-instances', { method: 'DELETE' }));
 
+/** putAwayOpenWords puts away the note that the twelve words were open to
+ *  anybody before the first password. */
+export const putAwayOpenWords = async () => ok(await fetch('/api/connect/open-words', { method: 'DELETE' }));
+
 /** Which relay an instance uses. 'off' suits instances that all sit on one
  *  network and find each other through local discovery. */
 export type RelayMode = 'project' | 'own' | 'off';
@@ -4675,6 +4680,10 @@ export interface ConnectInfo {
   /** The instances that were added here by their address, which the update
    *  took away, until the owner puts the note away. */
   droppedInstances: string[];
+  /** Set while anybody could read the words in force before the first
+   *  password, until the owner puts the note away: the words of the fortress
+   *  this instance joined, or of its own group. */
+  openWords?: PairingWords;
 }
 
 /** A device whose key is pinned here but nobody approved yet. */

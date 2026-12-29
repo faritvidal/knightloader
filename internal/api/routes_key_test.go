@@ -107,7 +107,7 @@ func TestAnOldPasswordEncryptsFromTheNextSignInOn(t *testing.T) {
 	}
 }
 
-func TestTheDesktopChangesItsPasswordWithTheCurrentOneAndMakesCodesWithoutIt(t *testing.T) {
+func TestTheDesktopChangesItsPasswordAndMakesCodesWithTheCurrentOne(t *testing.T) {
 	a, box := boxedApp(t)
 	a.MasterLock = masterkey.NewGuard(a.DataDir, box.AppPassword())
 	asDesktop(t)
@@ -131,8 +131,22 @@ func TestTheDesktopChangesItsPasswordWithTheCurrentOneAndMakesCodesWithoutIt(t *
 	if err := a.MasterLock.Unlock("first"); err != nil {
 		t.Fatal(err)
 	}
-	if code, _, _ := sendJSON(t, http.DefaultClient, http.MethodPost, srv.URL+"/api/key/codes", map[string]string{}); code != http.StatusOK {
-		t.Errorf("codes from the open window = %d", code)
+	codes := func(password string) (int, string, []string) {
+		code, refusal, body := sendJSON(t, http.DefaultClient, http.MethodPost, srv.URL+"/api/key/codes", map[string]string{"password": password})
+		var out struct {
+			Codes []string `json:"codes"`
+		}
+		_ = json.Unmarshal(body, &out)
+		return code, refusal, out.Codes
+	}
+	code, refusal, made := codes("first")
+	if code != http.StatusOK || len(made) != 5 {
+		t.Fatalf("codes with the password = %d %s, %d of them", code, refusal, len(made))
+	}
+	for name, guess := range map[string]string{"no password": "", "a recovery code": made[0]} {
+		if code, refusal, _ := codes(guess); code != http.StatusForbidden || refusal != "wrongPassword" {
+			t.Errorf("codes with %s = %d %s", name, code, refusal)
+		}
 	}
 	if st := keyOn(t, http.DefaultClient, srv.URL); st != (keyState{Sealed: true, Codes: 5, OwnPassword: true, Password: true}) {
 		t.Errorf("with a password: %+v", st)

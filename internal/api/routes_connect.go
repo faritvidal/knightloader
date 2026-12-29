@@ -95,6 +95,10 @@ type ConnectInfo struct {
 	// DroppedInstances names the instances that were added here by their
 	// address, which the update took away, until the owner puts the note away.
 	DroppedInstances []string `json:"droppedInstances"`
+	// OpenWords is set while the words in force are ones anybody could show
+	// before a password closed this instance, until the owner puts the note
+	// away: "fortress" for the phrase of a fortress it joined, else "group".
+	OpenWords string `json:"openWords,omitempty"`
 }
 
 type pendingDevice struct {
@@ -480,6 +484,16 @@ func registerConnect(reg *Registry, a *app.App) {
 			w.WriteHeader(http.StatusNoContent)
 		})
 
+	reg.Add(http.MethodDelete, "/api/connect/open-words",
+		"put away the note that anybody could read the twelve words before the first password was set",
+		func(w http.ResponseWriter, _ *http.Request) {
+			if err := a.Federation.NoteOpenWords(""); err != nil {
+				http.Error(w, err.Error(), http.StatusInternalServerError)
+				return
+			}
+			w.WriteHeader(http.StatusNoContent)
+		})
+
 	reg.Add(http.MethodDelete, "/api/connect/dropped-instances",
 		"put away the note naming the instances that were added by their address, which pair by the phrase now",
 		func(w http.ResponseWriter, r *http.Request) {
@@ -641,10 +655,11 @@ func refuseGroupChange(w http.ResponseWriter, err error) bool {
 // tells them so for a while (see retired_group.go). It reports whether there
 // was a group to leave.
 func renewGroup(a *app.App) (bool, error) {
-	if seed, _ := a.Accounts.Get(federation.SeedAccount); seed == "" {
+	old := groupSecret(a)
+	if old == nil {
 		return false, nil
 	}
-	if err := retireGroup(a, time.Now()); err != nil {
+	if err := retireGroup(a, old, time.Now()); err != nil {
 		log.Printf("connect: the devices of the group left at the reset will not hear why: %v", err)
 	}
 	secret, _, err := phrase.New()
@@ -737,7 +752,20 @@ func connectInfo(a *app.App) ConnectInfo {
 		ID:               id,
 		RelayKeyDropped:  st.RelayKeyDropped,
 		DroppedInstances: append([]string{}, st.DroppedInstances...),
+		OpenWords:        openWords(a, st),
 	}
+}
+
+// openWords is ConnectInfo.OpenWords for an instance whose group stands at st.
+func openWords(a *app.App, st federation.GroupState) string {
+	secret, own := heldPhrase(a)
+	switch {
+	case secret == nil || !closed(a) || st.OpenWords != federation.Domain.GroupKey(secret):
+		return ""
+	case own:
+		return "group"
+	}
+	return "fortress"
 }
 
 // deviceDecision is what an approval carries when it is passed on: the key

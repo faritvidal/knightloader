@@ -36,18 +36,7 @@ const kitMovedPath = "/kit/fortress/v1/moved"
 // phrase, so the one an account could show opens nothing new.
 func rotatePhrase(ctx context.Context, a *app.App) error {
 	if fortressSecret(a) != nil {
-		// Only an instance that is in the fortress can change its phrase.
-		out := steppedOut(a)
-		if out {
-			if err := rejoinInReach(a); err != nil {
-				return err
-			}
-		}
-		_, _, err := changeFortressPhrase(ctx, a)
-		if out {
-			err = errors.Join(err, stepOutOfFortress(a))
-		}
-		return err
+		return rotateFortressPhrase(ctx, a, nil)
 	}
 	if groupSecret(a) == nil {
 		return nil
