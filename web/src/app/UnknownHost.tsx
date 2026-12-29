@@ -10,6 +10,10 @@ import logoUrl from '../assets/logo.svg';
 /** How often the page asks by itself whether the name is allowed. */
 const AGAIN_MS = 5000;
 
+/** The names allow-host takes. Whoever points a name here picks it, and the
+ *  command is pasted into a shell. */
+const HOST_NAME = /^[\w.:-]+$/;
+
 /**
  * UnknownHost is the page under a host name nobody allowed, while nobody has
  * to sign in. It is drawn as the sign-in page. onAgain asks the server once
@@ -50,15 +54,17 @@ export function UnknownHost({ host, onAgain }: { host: string; onAgain: () => Pr
             {t('hosts.unknown', { host })} <InfoBubble tip={t('hosts.why')} />
           </h2>
           <p className="break-words">{t('hosts.how', { host })}</p>
-          <div className="flex flex-col gap-1.5">
-            <p className="text-xs text-stone-textSub">{t('hosts.command')}</p>
-            <CopyField
-              value={`knightloader allow-host ${host}`}
-              label={t('hosts.command')}
-              width="fill"
-              text={{ copy: t('common.copy'), copied: t('common.copied') }}
-            />
-          </div>
+          {HOST_NAME.test(host) && (
+            <div className="flex flex-col gap-1.5">
+              <p className="text-xs text-stone-textSub">{t('hosts.command')}</p>
+              <CopyField
+                value={`knightloader allow-host ${host}`}
+                label={t('hosts.command')}
+                width="fill"
+                text={{ copy: t('common.copy'), copied: t('common.copied') }}
+              />
+            </div>
+          )}
           {still && (
             <p className="glim-signin-note break-words" role="status">
               {t('hosts.still', { host })}

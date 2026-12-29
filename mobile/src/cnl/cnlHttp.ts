@@ -3,15 +3,15 @@
 // Kept free of the socket so check-cnl.mjs runs it.
 import { cbc } from '@noble/ciphers/aes.js';
 import { base64Decode, bytesToUtf8, utf8ToBytes } from '../api/base64';
-import { hostOf, localHost } from '../net/localHost';
+import { atHome, hostOf, localHost } from '../net/localHost';
 
 export interface CnlRequest {
   method: string;
   path: string;
   query: string;
   body: string;
-  /** The host of the page that asks, '' where the browser does not say. */
-  from: string;
+  /** The origin of the page that asks, '' where the browser does not say. */
+  origin: string;
 }
 
 /** The links a page handed over, waiting for a tap to go to an instance. */
@@ -19,6 +19,8 @@ export interface CnlSubmission {
   links: string[];
   package: string;
   passwords: string[];
+  /** The page's origin, 'null' for one that names none. */
+  page: string;
 }
 
 export interface CnlAnswer {
@@ -64,7 +66,7 @@ export function cnlRequestOf(text: string): CnlRequest | number | null {
     path: q < 0 ? m[2] : m[2].slice(0, q),
     query: q < 0 ? '' : m[2].slice(q + 1),
     body: body.slice(0, length),
-    from: hostOf(header('origin')),
+    origin: header('origin'),
   };
 }
 
@@ -131,11 +133,11 @@ export function answerCnl(req: CnlRequest | number, room = true): CnlAnswer {
       : cnlLinks(fields.jk ?? '', (fields.crypted ?? '').trim().replace(/ /g, '+'));
   // A page on the web has no business in the home network, which the instance
   // reaches and the browser may keep it from.
-  if (!req.from || !localHost(req.from)) links = links.filter((l) => !localHost(hostOf(l)));
+  if (!atHome(req.origin)) links = links.filter((l) => !localHost(hostOf(l)));
   if (links.length === 0) return { reply: reply(400, 'no links') };
   return {
     reply: reply(200, 'success\r\n'),
-    submission: { links, package: packageOf(fields), passwords: passwordsOf(fields) },
+    submission: { links, package: packageOf(fields), passwords: passwordsOf(fields), page: req.origin || 'null' },
   };
 }
 
@@ -179,21 +181,38 @@ function passwordsOf(fields: Record<string, string>): string[] {
     .filter(Boolean);
 }
 
-const SCHEME = /https?:\/\/|ftps?:\/\/|sftp:\/\/|webdavs?:\/\//i;
+// A link, up to the first character that isURLChar in internal/linkscan refuses.
+const LINK = /(?:https?|ftps?|sftp|webdavs?):\/\/[a-z0-9\-._~:/?#[\]@!$&'()*+,;=%\x80-\uffff]*/gi;
 
 // A link starts at its scheme, so a site that sends its IV as the first block
-// does not cost the first link. Magnets stay out: any page may post here, and
-// a torrent would go on to share what it fetched. The server splits a word
-// again, so one that carries a magnet goes as a whole.
+// does not cost the first link. The instance cuts what it is sent by the rules
+// of internal/linkscan, and any other cut here would let it find a link that
+// was never checked. Magnets stay out: any page may post here, and a torrent
+// would go on to share what it fetched.
 function linksIn(text: string): string[] {
-  const out: string[] = [];
-  for (const word of text.split(/[\x00-\x20\x7f\s]+/)) {
-    const at = word.search(SCHEME);
-    if (at < 0 || /magnet:/i.test(word)) continue;
-    const link = word.slice(at);
-    if (/^[a-z]+:\/\/[^/\s?#]+/i.test(link)) out.push(link);
+  return text
+    .split(/[\x00-\x20\x7f\s]+/)
+    .filter((word) => !/magnet:/i.test(word))
+    .flatMap((word) => (word.match(LINK) ?? []).map(trimmed))
+    .filter((link) => /^[a-z]+:\/\/[^/?#]/i.test(link));
+}
+
+// trimmed is trimToken of internal/linkscan: a link without the punctuation
+// and the unpaired brackets a text puts behind it.
+function trimmed(link: string): string {
+  const open: Record<string, number> = { ')': 0, ']': 0 };
+  for (const ch of link) {
+    if (ch === '(') open[')']++;
+    else if (ch === '[') open[']']++;
+    else if (ch in open) open[ch]--;
   }
-  return out;
+  let end = link.length;
+  for (; end > 0; end--) {
+    const ch = link[end - 1];
+    if (open[ch] < 0) open[ch]++;
+    else if (!".,;:!?'*‘’“”".includes(ch)) break;
+  }
+  return link.slice(0, end);
 }
 
 /**
@@ -211,8 +230,9 @@ export function cnlLinks(jk: string, crypted: string): string[] {
   if (sealed.length === 0 || sealed.length % 16 !== 0) return [];
   const plain = cbc(key, key, { disablePadding: true }).decrypt(sealed);
   // Split byte by byte first and decode each link on its own, so a stray
-  // lead byte in front of a link cannot swallow its first letters.
-  return linksIn(latin1(unpad(plain))).map((l) => bytesToUtf8(Array.from(l, (ch) => ch.charCodeAt(0))));
+  // lead byte in front of a link cannot swallow its first letters. Decoding
+  // can bring up a character that ends a link, so each is cut once more.
+  return linksIn(latin1(unpad(plain))).flatMap((l) => linksIn(bytesToUtf8(Array.from(l, (ch) => ch.charCodeAt(0)))));
 }
 
 // Zero and PKCS#7 padding both occur in the wild.

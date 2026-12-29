@@ -406,8 +406,8 @@ export function Collector() {
       </div>
 
       {/* The list cluster keeps a tighter gap than the page: held and skipped
-          links and the list. SkippedLinks floats as its own
-          fixed card wherever it is mounted. */}
+          links and the list. On a wide window SkippedLinks floats and takes no
+          room here. */}
       <div className="flex min-h-0 flex-1 flex-col gap-3">
         {/* Direct children, so a null one adds no gap. */}
         <FilteredLinks held={held} />

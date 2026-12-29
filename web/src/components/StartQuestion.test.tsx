@@ -167,7 +167,7 @@ it('starts nothing when the question is cancelled', async () => {
 it('keeps the answers as the settings when the question should not come again', async () => {
   answers.push(result({ askDupes: 1 }), result({ dupesLeft: 1 }));
   await press();
-  await act(async () => dialog()!.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click());
+  await act(async () => dialog()!.querySelector<HTMLElement>('[role="checkbox"]')!.click());
   await press1(en['task.start']);
 
   expect(starts[1]).toEqual({ ids: [], dupes: 'exclude', remember: true });

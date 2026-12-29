@@ -4,7 +4,9 @@
 
 /** hostOf is the host of an address, '' where it does not read. */
 export function hostOf(url: string): string {
-  return /^[a-z][a-z0-9+.-]*:\/\/(?:[^/\\?#@]*@)?(\[[^\]]+\]|[^/\\:?#@]+)/i.exec(url)?.[1].toLowerCase() ?? '';
+  // Whatever stands before the last @ is the login.
+  const authority = /^[a-z][a-z0-9+.-]*:\/\/([^/\\?#]*)/i.exec(url)?.[1] ?? '';
+  return /^(\[[^\]]+\]|[^:]+)/.exec(authority.slice(authority.lastIndexOf('@') + 1))?.[1].toLowerCase() ?? '';
 }
 
 /** privateIPv4 says whether host is an IPv4 address of a private network. */
@@ -33,4 +35,10 @@ export function localHost(host: string): boolean {
   if (!v4 || privateIPv4(h)) return true;
   const [a, b] = [Number(v4[1]), Number(v4[2])];
   return a === 0 || a === 127 || (a === 169 && b === 254) || (a === 100 && b >= 64 && b <= 127);
+}
+
+/** atHome says whether the page at origin is in the home network, which one that names no host is not. */
+export function atHome(origin: string): boolean {
+  const host = hostOf(origin);
+  return !!host && localHost(host);
 }

@@ -43,10 +43,12 @@ const checked = new Map<string, { at: number; online: string }>();
 /**
  * settleGroup brings the phone's own list of a group's approved instances up
  * to date with what the known ones say, and returns it, null while it is not
- * settled. `online` are those there now, saved or not.
+ * settled. `online` are those there now, and `saved` those of the group the
+ * phone has a connection for.
  */
 async function settleGroup(
   mine: ServerConnection,
+  saved: string[],
   online: string[],
   all: boolean,
 ): Promise<{ known: string[] | null; contradicted: boolean }> {
@@ -73,8 +75,10 @@ async function settleGroup(
     await leaveGroup(mine);
     return { known: null, contradicted: false };
   }
-  // Before the relay named everyone, a silent instance could be the one that disagrees.
-  const next = known || all ? approvedAfter(known, online, lists) : null;
+  // Before the relay named everyone, a silent instance could be the one that
+  // disagrees. Without a saved one there, strangers holding the words could
+  // settle the group among themselves.
+  const next = known || (all && online.some((id) => saved.includes(id))) ? approvedAfter(known, online, lists) : null;
   if (next && JSON.stringify(next) !== JSON.stringify(known)) await saveKnownInstances(mine, known, next);
   checked.set(groupOf(mine), { at: Date.now(), online: online.join() });
   return { known: next?.length ? next : null, contradicted: !next?.length && contradicted(online, lists) };
@@ -121,7 +125,7 @@ export async function followGroups(read: ServerConnection[], answering: ServerCo
     const sealed = client.siblings().filter((s) => s.sealed);
     const there = reachable.filter((c) => groupOf(c) === key);
     const online = [...new Set([...sealed, ...there].map((s) => s.instanceId))].sort();
-    const group = await settleGroup(keyed, online, settled);
+    const group = await settleGroup(keyed, mine.map((c) => c.instanceId), online, settled);
     const known = group.known;
     if (group.contradicted) unsettled.push(...mine.map((c) => c.id));
     const counts = (id: string) => !!known?.includes(id);

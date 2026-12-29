@@ -850,6 +850,16 @@ for (const granted of [true, false]) {
     for (const frameId of [3, 4]) submit(frameId, { url: 'about:blank', origin: 'null', tab: { id: 1 }, frameId });
     await new Promise((r) => setTimeout(r, 50));
     if (session.pendingSend?.payload?.text !== 'https://h.example/3' || session.parkedEarlier?.length !== 1) fail('the batches of two frames without an origin are joined');
+
+    popups = 0;
+    for (let frameId = 10; frameId < 40; frameId++) {
+      submit(frameId, { url: 'about:blank', origin: 'null', tab: { id: 2 }, frameId });
+      await new Promise((r) => setTimeout(r, 10));
+    }
+    if (popups > 5) fail(`a page with a new frame for every submission opened the popup ${popups} times within a minute`);
+    if (session.parkedEarlier.length !== 20) fail(`${session.parkedEarlier.length} batches of a page's frames wait behind the first`);
+    await ctx.park({ payload: { kind: 'link', url: 'https://h.example/mine' }, origin: '' });
+    if (session.pendingSend.payload.url !== 'https://h.example/mine' || session.parkedEarlier.length !== 21) fail('a full line of batches turns away what the user sends');
   }
 }
 

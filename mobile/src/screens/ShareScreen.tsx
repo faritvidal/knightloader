@@ -41,7 +41,7 @@ export default function ShareScreen({
   text,
   title,
   passwords,
-  cnl,
+  page,
   defaultId,
   onOpen,
   onConnect,
@@ -51,8 +51,8 @@ export default function ShareScreen({
   title?: string;
   /** Archive passwords a Click'n'Load submission brought along. */
   passwords?: string[];
-  /** The links came from a page through Click'n'Load rather than a share. */
-  cnl?: boolean;
+  /** The page the links came from through Click'n'Load, 'null' where it names none. Not set for a share. */
+  page?: string;
   defaultId?: string;
   onOpen: (conn: ServerConnection) => void;
   onConnect: () => void;
@@ -78,14 +78,14 @@ export default function ShareScreen({
       try {
         const { tasks, opening } =
           video && picked
-            ? { tasks: await addVideo(conn, video, picked, '/api', title), opening: [] }
-            : await addSharedText(conn, text, title, cnl ? { passwords, origin: 'cnl' } : undefined);
+            ? { tasks: await addVideo(conn, video, picked, '/api', title, page), opening: [] }
+            : await addSharedText(conn, text, title, page ? { passwords, origin: 'cnl', page } : undefined);
         setPhase({ kind: 'done', conn, count: tasks.length, opening: opening.length });
       } catch (err) {
         setPhase({ kind: 'error', conn, message: errorText(t, err) });
       }
     },
-    [video, text, title, passwords, cnl, t],
+    [video, text, title, passwords, page, t],
   );
 
   // A shared video asks the instance what it offers first, and the choice of
@@ -94,12 +94,12 @@ export default function ShareScreen({
     async (conn: ServerConnection) => {
       if (!video) return add(conn, null);
       setPhase({ kind: 'probing', conn });
-      const menus = await fetchLinkMenus(conn, video).catch(() => null);
+      const menus = await fetchLinkMenus(conn, video, '/api', page).catch(() => null);
       if (!menus || !offersChoice(menus)) return add(conn, null);
       choice.current = null;
       setPhase({ kind: 'choose', conn, menus });
     },
-    [video, add],
+    [video, page, add],
   );
 
   useEffect(() => {
@@ -120,7 +120,7 @@ export default function ShareScreen({
         <InfoTip text={t('share.hint')} />
       </View>
 
-      {cnl ? (
+      {page ? (
         // The page chose these links, so all of them can be read before a tap.
         <View>
           <Text style={[styles.pick, { color: c.text }]}>

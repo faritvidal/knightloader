@@ -144,6 +144,42 @@ describe('AuthGate', () => {
     expect(host.querySelector('[data-testid="app"]')).not.toBeNull();
   });
 
+  it('shows no command for a name that is no host name', async () => {
+    vi.mocked(fetch).mockImplementation(async (input) => {
+      if (String(input).includes('/api/signin/')) return Response.json(offer(true, false));
+      return Response.json({ code: 'unknownHost', host: 'a;reboot;.example.com', error: 'no' }, { status: 403 });
+    });
+    await render();
+    expect(host.textContent).toContain("KnightLoader doesn't know the name a;reboot;.example.com yet.");
+    expect(host.querySelector('.glim-copy')).toBeNull();
+    expect(host.textContent).not.toContain('allow-host');
+  });
+
+  it('asks this instance before it goes by a refused host name', async () => {
+    let allowed = true;
+    let asked = 0;
+    vi.mocked(fetch).mockImplementation(async (input) => {
+      if (String(input).includes('/api/signin/')) return Response.json(offer(true, false));
+      if (String(input) === '/api/hosts') asked++;
+      return allowed ? Response.json({}) : Response.json({ code: 'unknownHost', host: 'files.example.com', error: 'no' }, { status: 403 });
+    });
+    await render();
+    const fromPeer = () =>
+      act(async () => {
+        await refusal(Response.json({ code: 'unknownHost', host: 'peer.example', error: 'no' }, { status: 403 }));
+      });
+    await fromPeer();
+    await act(async () => {});
+    expect(host.querySelector('[data-testid="app"]')).not.toBeNull();
+
+    allowed = false;
+    asked = 0;
+    await fromPeer();
+    await act(async () => {});
+    expect(host.querySelector<HTMLInputElement>('.glim-copy input')?.value).toBe('knightloader allow-host files.example.com');
+    expect(asked).toBe(1);
+  });
+
   it('brings the card back once a session ends under an open page', async () => {
     answer = json(offer(false, true));
     await render();

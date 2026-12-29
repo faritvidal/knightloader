@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { addLinksWithOptions, remove, type Task } from '../lib/api';
 import { useT } from '../lib/i18n';
-import { stagedReport } from '../lib/intake';
+import { SETTLE_MS, stagedReport } from '../lib/intake';
 import { Button, Card, Field, TextArea } from '../components/ui';
 import { IconAdd, IconClose, IconCollector, IconDownload, IconUndo } from '../lib/icons';
 
@@ -25,10 +25,6 @@ type Phase =
   | { kind: 'done'; staged: Task[]; held: string | null }
   | { kind: 'error'; message: string }
   | { kind: 'undone' };
-
-/** SETTLE_MS is how long the page is in front before Add answers. A site that
- *  opens it under a double-click would otherwise get the second click. */
-const SETTLE_MS = 600;
 
 export function QuickAdd() {
   const { t } = useT();

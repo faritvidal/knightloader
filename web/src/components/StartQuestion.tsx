@@ -1,9 +1,10 @@
 import { createContext, useCallback, useContext, useState, type ReactNode } from 'react';
+import { Checkbox } from '@glimstone/react/Checkbox';
 import { useT } from '../lib/i18n';
 import { IconClose, IconPlay } from '../lib/icons';
 import { SettingRow } from '../pages/settings/controls';
 import { Tabs } from './Tabs';
-import { Button, Checkbox, InfoBubble, Modal } from './ui';
+import { Button, InfoBubble, Modal } from './ui';
 
 type Answer = 'include' | 'exclude';
 
@@ -90,7 +91,12 @@ function StartQuestion({ counts, onAnswer }: { counts: StartCounts; onAnswer: (a
       sub={counts.others > 0 && t('collector.startAsk.others')}
       aside={
         <>
-          <Checkbox label={t('dialog.dontShowAgain')} checked={remember} onChange={setRemember} />
+          <Checkbox
+            className="text-sm text-stone-textSub"
+            label={t('dialog.dontShowAgain')}
+            checked={remember}
+            onChange={setRemember}
+          />
           <InfoBubble tip={t('collector.startAsk.rememberHint')} />
         </>
       }

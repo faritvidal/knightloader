@@ -56,7 +56,7 @@ type RootStackParamList = {
   LanguagePicker: undefined;
   Subscriptions: { conn: ServerConnection };
   // `at` tells two shares of the same text apart, so the second one is sent too.
-  Share: { text: string; title?: string; passwords?: string[]; cnl?: boolean; at: number };
+  Share: { text: string; title?: string; passwords?: string[]; page?: string; at: number };
 };
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
@@ -175,7 +175,7 @@ function Shell() {
     if (opening.open === 'cnl') {
       const sent = takeCnl();
       if (sent) {
-        nav.navigate('Share', { text: sent.links.join('\n'), title: sent.package, passwords: sent.passwords, cnl: true, at: Date.now() });
+        nav.navigate('Share', { text: sent.links.join('\n'), title: sent.package, passwords: sent.passwords, page: sent.page, at: Date.now() });
       }
       return;
     }
@@ -434,7 +434,7 @@ function Shell() {
                       text={route.params.text}
                       title={route.params.title}
                       passwords={route.params.passwords}
-                      cnl={route.params.cnl}
+                      page={route.params.page}
                       defaultId={standard?.id}
                       onOpen={async (c) => {
                         await setActiveConnectionId(c.id);

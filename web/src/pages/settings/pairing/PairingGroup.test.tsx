@@ -269,6 +269,26 @@ describe('PairingGroup', () => {
     expect(row.slice(-2)).toEqual(['Close', 'Copy']);
   });
 
+  it('shows the words on Enter in the password field, once a password is typed', async () => {
+    const calls = answer({ phrase: WORDS });
+    draw({ joinedAgo: 75 });
+    await act(async () => tile('Nothing entered over there yet?').click());
+    const field = dialog()!.querySelector<HTMLInputElement>('input[type="password"]')!;
+    // A browser presses the form's submit button on Enter, which jsdom leaves out.
+    const enter = () => act(async () => field.form?.querySelector<HTMLButtonElement>('button[type="submit"]')?.click());
+    const revealed = () => calls.filter((c) => c === 'POST /api/connect/reveal');
+
+    await enter();
+    expect(revealed()).toHaveLength(0);
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(field, 'open sesame');
+      field.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await enter();
+    expect(revealed()).toHaveLength(1);
+    expect(dialog()!.querySelectorAll('li[data-slot]')).toHaveLength(12);
+  });
+
   it('copies the words with the address of an own relay, as the QR code has it', async () => {
     shell.desktop = true;
     answer({ phrase: WORDS });

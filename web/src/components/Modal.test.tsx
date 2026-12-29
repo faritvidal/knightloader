@@ -77,7 +77,7 @@ it('keeps the option to stop asking in the row of the buttons', async () => {
       </I18nProvider>,
     );
   });
-  const box = document.querySelector('[role=dialog] [role=checkbox], [role=dialog] input[type=checkbox]')!;
+  const box = document.querySelector('[role=dialog] [role=checkbox]')!;
   const row = box.closest('.glim-modal-foot')!;
   expect(row.textContent).toMatch(/Do not ask again.*Remove$/i);
 });

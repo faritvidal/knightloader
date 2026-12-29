@@ -179,7 +179,7 @@ export async function addSharedText(
   conn: ServerConnection,
   text: string,
   title?: string,
-  from?: { passwords?: string[]; origin: 'cnl' },
+  from?: { passwords?: string[]; origin: 'cnl'; page: string },
 ): Promise<SharedResult> {
   const body = await request<{ tasks: Task[]; opening?: string[] } | Task[]>(conn, '/api', '/links', {
     method: 'POST',
