@@ -32,10 +32,10 @@ concurrency:
 
 jobs:
   pommelporter:
-    uses: junkerderprovinz/junkerderprovinz/.github/workflows/pommelporter-current.yml@7771a004f1ccc88a619b284acfc942f1bdedcb8d # main
+    uses: junkerderprovinz/junkerderprovinz/.github/workflows/pommelporter-current.yml@77a7d8dc35435a0c1a1909ce45a3dc9b6e643c28 # main
 
   glimstone:
-    uses: junkerderprovinz/junkerderprovinz/.github/workflows/glimstone-current.yml@7771a004f1ccc88a619b284acfc942f1bdedcb8d # main
+    uses: junkerderprovinz/junkerderprovinz/.github/workflows/glimstone-current.yml@77a7d8dc35435a0c1a1909ce45a3dc9b6e643c28 # main
 
   # The checks stop a tag here, before the long builds.
   tag:
@@ -661,7 +661,7 @@ jobs:
   itch-io:
     needs: publish
     if: github.event_name == 'push' && github.ref_type == 'tag'
-    uses: junkerderprovinz/junkerderprovinz/.github/workflows/itch-io.yml@7771a004f1ccc88a619b284acfc942f1bdedcb8d # main
+    uses: junkerderprovinz/junkerderprovinz/.github/workflows/itch-io.yml@77a7d8dc35435a0c1a1909ce45a3dc9b6e643c28 # main
     with:
       game: knightloader
       files: |
