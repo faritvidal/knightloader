@@ -163,6 +163,7 @@ func (a *App) stagePlaylistEntries(playlistURL string, pl ytdlp.Playlist, pkg st
 			clipboard:     batch.clipboard,
 			downloaded:    batch.downloaded,
 			within:        &limit,
+			unasked:       batch.unasked(),
 			playlistEntry: true,
 		})
 		if t == nil {

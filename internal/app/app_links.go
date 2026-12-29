@@ -98,8 +98,9 @@ type intake struct {
 	// core.Task.Reach).
 	within *httpx.Scope
 
-	// submitted is LinkBatchOptions.submitted.
-	submitted bool
+	// unasked says nobody asked for the link, so it is not looked up with a
+	// login of the user's own (see LinkBatchOptions.unasked).
+	unasked bool
 
 	// playlistEntry marks a link from a --flat-playlist listing. Such links do
 	// not start their own title probe, since one playlist can yield hundreds;
@@ -344,7 +345,7 @@ func (a *App) addLinksFrom(urls []string, pkg string, origin core.Origin, batch 
 					pkg: pkg, origin: OriginCrawl, source: u,
 					priority: batch.Priority, autoExtract: batch.AutoExtract, comment: batch.Comment, category: batch.Category,
 					sizeProbes: &probes, listed: batch.listed, foldDone: batch.foldDone, byAdmin: batch.ByAdmin, clipboard: batch.clipboard,
-					downloaded: batch.downloaded, within: &limit,
+					downloaded: batch.downloaded, within: &limit, unasked: batch.unasked(),
 				})
 				if t == nil {
 					continue
@@ -366,7 +367,7 @@ func (a *App) addLinksFrom(urls []string, pkg string, origin core.Origin, batch 
 			pkg: pkg, origin: origin, source: batch.Source, headers: batch.Headers, file: batch.File,
 			priority: batch.Priority, autoExtract: batch.AutoExtract, comment: batch.Comment, category: batch.Category,
 			sizeProbes: &probes, choice: batch.Choice, preset: batch.Preset, pin: batch.Resolver, listed: batch.listed, foldDone: batch.foldDone,
-			byAdmin: batch.ByAdmin, clipboard: batch.clipboard, downloaded: batch.downloaded, within: batch.Within, submitted: batch.submitted,
+			byAdmin: batch.ByAdmin, clipboard: batch.clipboard, downloaded: batch.downloaded, within: batch.Within, unasked: batch.unasked(),
 		}); t != nil {
 			loose.tasks = append(loose.tasks, t)
 			created = append(created, t)
@@ -1160,7 +1161,7 @@ func (a *App) stage(u, name string, sizeHint int64, in intake) *core.Task {
 	if t.Resolver == "ytdlp" {
 		t.Media = dedupe.MediaKeyOf(u)
 	}
-	if in.submitted && a.signsInAt(u) {
+	if in.unasked && a.signsInAt(u) {
 		return a.finishStaging(t, cand, in.listed)
 	}
 	result, err := res.Resolve(a.within(in.within), resolver.Request{URL: u})

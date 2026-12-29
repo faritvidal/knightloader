@@ -6,6 +6,7 @@ import (
 
 	"github.com/junkerderprovinz/knightloader/internal/core"
 	"github.com/junkerderprovinz/knightloader/internal/crawler"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/remotefs"
 )
 
 const copiedMagnet = "magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567"
@@ -80,4 +81,19 @@ func addedLink(t *testing.T, a *App, link string) string {
 		t.Fatalf("adding %s = %v, %v", link, added, err)
 	}
 	return added[0].ID
+}
+
+func TestACopiedLinkToAServerWithAStoredLoginIsAskedAbout(t *testing.T) {
+	const link = "ftp://nas.example/films/"
+	a := newCrawlApp(t, true)
+	a.Registry.Register(remotefs.Resolver{Accounts: remotefs.Logins{"nas.example": {Username: "me", Password: "secret"}}})
+	a.Crawler = &fakeCrawler{yield: []crawler.Result{{URL: publicFile}, {URL: link}}}
+	for _, copied := range []string{link, "https://203.0.113.9/gallery/2026"} {
+		if b := addCopied(t, a, copied); !slices.Equal(b.Held, []string{link}) {
+			t.Errorf("%s: held %q, want the link to the server", copied, b.Held)
+		}
+	}
+	if got := urlsOf(a.Tasks()); !slices.Equal(got, []string{publicFile}) {
+		t.Errorf("staged %q, want only the public file", got)
+	}
 }
