@@ -1,10 +1,14 @@
 package main
 
 import (
+	"fmt"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
+
+	"github.com/junkerderprovinz/knightloader/internal/cnl"
 )
 
 type popupRig struct {
@@ -120,6 +124,34 @@ func TestLinksThatWaitForAnAnswerShareOneQuestion(t *testing.T) {
 	r.p.Add(2)
 	if want := []delivery{{target: "nas", links: []string{nas, magnet}}}; !reflect.DeepEqual(r.added, want) || r.hidden != 1 {
 		t.Fatalf("added %v, want %v", r.added, want)
+	}
+}
+
+func TestAQuestionTakesALimitedNumberOfLinks(t *testing.T) {
+	links := make([]string, cnl.MaxLinks+10)
+	for i := range links {
+		links[i] = fmt.Sprintf("http://192.168.1.1/%d", i)
+	}
+	r := newPopupRig()
+	r.p.offer(clipOutcome{Kind: "held", Links: links[:10]})
+	r.p.offer(clipOutcome{Kind: "held", Links: links})
+	if b := r.last(); b.N != cnl.MaxLinks || strings.Count(b.Held, "\n") != cnl.MaxLinks-1 {
+		t.Fatalf("the question is about %d links, want %d", b.N, cnl.MaxLinks)
+	}
+	r.p.offer(clipOutcome{Kind: "held", Links: links[cnl.MaxLinks:]})
+	r.p.Add(2)
+	if len(r.told) != 2 || len(r.added) != 1 || len(r.added[0].links) != cnl.MaxLinks {
+		t.Errorf("a yes to the full question told %d batches and added %d", len(r.told), len(r.added))
+	}
+}
+
+func TestAQuestionHoldsNoMoreTextThanOneCopy(t *testing.T) {
+	r := newPopupRig()
+	for _, name := range []string{"a", "b", "c"} {
+		r.p.offer(clipOutcome{Kind: "held", Links: []string{"http://192.168.1.1/" + strings.Repeat(name, clipTextMax/2-100)}})
+	}
+	if b := r.last(); b.N != 2 || len(b.Held) > clipTextMax {
+		t.Errorf("the question is about %d links of %d bytes", b.N, len(b.Held))
 	}
 }
 
