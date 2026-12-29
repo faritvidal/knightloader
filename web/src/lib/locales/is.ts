@@ -4968,7 +4968,7 @@ export const is: Dict = {
   'componentsCard.unrarMissing': 'KnightLoader afþjappar RAR-safnskrár sjálft þar til þú setur upp UnRAR með pakkastjóranum þínum.',
   'componentsCard.qbitOff': 'Slökkt er á torrentum og því er qBittorrent ekki í gangi.',
   'hosts.unknown': 'KnightLoader þekkir ekki nafnið {host} enn.',
-  'hosts.why': 'Hér þarf enginn að skrá sig inn, svo KnightLoader spyr einu sinni áður en það opnast undir nýju nafni. Annars gæti annar vefur komist inn undir sínu eigin nafni.',
+  'hosts.why': 'Hér þarf enginn að skrá sig inn, svo KnightLoader spyr einu sinni áður en það opnast undir nýju nafni. Annars gæti vefur sem þú heimsækir stjórnað KnightLoader í gegnum vafrann þinn.',
   'hosts.how': 'Opnaðu KnightLoader á IP-tölu þess og leyfðu {host} þar í yfirlitinu.',
   'hosts.command': 'Nærðu aðeins til þess gegnum proxy? Keyrðu þá þessa skipun þar sem KnightLoader keyrir.',
   'hosts.still': '{host} er ekki leyft enn.',

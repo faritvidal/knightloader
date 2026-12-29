@@ -4982,7 +4982,7 @@ export const cs: Dict = {
   'componentsCard.unrarMissing': 'KnightLoader rozbaluje archivy RAR sám, dokud svým správcem balíčků nenainstaluješ UnRAR.',
   'componentsCard.qbitOff': 'Torrenty jsou vypnuté, proto qBittorrent neběží.',
   'hosts.unknown': 'KnightLoader jméno {host} ještě nezná.',
-  'hosts.why': 'Tady se nikdo nemusí přihlašovat, proto se KnightLoader jednou zeptá, než se otevře pod novým jménem. Jinak by se cizí web mohl dostat dovnitř pod vlastním jménem.',
+  'hosts.why': 'Tady se nikdo nemusí přihlašovat, proto se KnightLoader jednou zeptá, než se otevře pod novým jménem. Jinak by web, který navštívíš, mohl ovládat KnightLoader přes tvůj prohlížeč.',
   'hosts.how': 'Otevři KnightLoader přes jeho IP adresu a povol tam {host} v přehledu.',
   'hosts.command': 'Dostaneš se k němu jen přes proxy? Spusť tento příkaz tam, kde KnightLoader běží.',
   'hosts.still': '{host} ještě není povoleno.',

@@ -4973,7 +4973,7 @@ export const de: Dict = {
   'indexerSearch.fail.notNzb': '{indexer} lieferte etwas, das keine .nzb ist',
   'indexerSearch.gone': 'der Treffer ist zu alt. Such bitte noch einmal.',
   'hosts.unknown': 'KnightLoader kennt den Namen {host} noch nicht.',
-  'hosts.why': 'Hier muss sich niemand anmelden, deshalb fragt KnightLoader einmal nach, bevor es sich unter einem neuen Namen öffnet. Sonst käme eine fremde Website unter ihrem eigenen Namen herein.',
+  'hosts.why': 'Hier muss sich niemand anmelden, deshalb fragt KnightLoader einmal nach, bevor es sich unter einem neuen Namen öffnet. Sonst könnte eine fremde Website KnightLoader über deinen Browser bedienen.',
   'hosts.how': 'Öffne KnightLoader über seine IP-Adresse und erlaube {host} dort in der Übersicht.',
   'hosts.command': 'Du kommst nur über einen Proxy ran? Dann führ diesen Befehl dort aus, wo KnightLoader läuft.',
   'hosts.still': '{host} ist noch nicht erlaubt.',

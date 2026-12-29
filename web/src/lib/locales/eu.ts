@@ -4968,7 +4968,7 @@ export const eu: Dict = {
   'componentsCard.unrarMissing': 'KnightLoaderrek berak deskonprimitzen ditu RAR artxiboak, UnRAR zure pakete-kudeatzailearekin instalatu arte.',
   'componentsCard.qbitOff': 'Torrentak itzalita daude, horregatik qBittorrent ez dabil.',
   'hosts.unknown': 'KnightLoaderrek oraindik ez du {host} izena ezagutzen.',
-  'hosts.why': 'Hemen inork ez du saioa hasi behar, beraz KnightLoaderrek behin galdetzen du izen berri batekin ireki aurretik. Bestela, beste webgune bat bere izenarekin sar liteke.',
+  'hosts.why': 'Hemen inork ez du saioa hasi behar, beraz KnightLoaderrek behin galdetzen du izen berri batekin ireki aurretik. Bestela, bisitatzen duzun webgune batek KnightLoader kontrola lezake zure nabigatzailearen bidez.',
   'hosts.how': 'Ireki KnightLoader bere IP helbidetik eta baimendu {host} han, laburpenean.',
   'hosts.command': 'Proxy baten bidez bakarrik iristen zara? Orduan exekutatu komando hau KnightLoader dabilen lekuan.',
   'hosts.still': '{host} oraindik ez dago baimenduta.',

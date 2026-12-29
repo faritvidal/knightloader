@@ -4970,7 +4970,7 @@ export const ar: Dict = {
   'componentsCard.unrarMissing': 'يفك KnightLoader أرشيفات RAR بنفسه إلى أن تثبّت UnRAR بواسطة مدير الحزم لديك.',
   'componentsCard.qbitOff': 'التورنت متوقف، لذلك لا يعمل qBittorrent.',
   'hosts.unknown': 'لا يعرف KnightLoader الاسم {host} بعد.',
-  'hosts.why': 'لا يحتاج أحد هنا إلى تسجيل الدخول، لذلك يسأل KnightLoader مرة واحدة قبل أن يُفتح باسم جديد. وإلا أمكن لموقع آخر أن يدخل باسمه هو.',
+  'hosts.why': 'لا يحتاج أحد هنا إلى تسجيل الدخول، لذلك يسأل KnightLoader مرة واحدة قبل أن يُفتح باسم جديد. وإلا أمكن لموقع تزوره أن يتحكم في KnightLoader عبر متصفحك.',
   'hosts.how': 'افتح KnightLoader عبر عنوان IP الخاص به واسمح بالاسم {host} هناك في النظرة العامة.',
   'hosts.command': 'لا تصل إليه إلا عبر وكيل؟ شغّل هذا الأمر حيث يعمل KnightLoader.',
   'hosts.still': 'لم يُسمح بالاسم {host} بعد.',

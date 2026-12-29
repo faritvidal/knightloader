@@ -4961,7 +4961,7 @@ export const fa: Dict = {
   'componentsCard.unrarMissing': 'تا وقتی UnRAR را با مدیر بستهٔ خود نصب نکرده‌ای، KnightLoader خودش بایگانی‌های RAR را باز می‌کند.',
   'componentsCard.qbitOff': 'تورنت‌ها خاموش‌اند، برای همین qBittorrent اجرا نمی‌شود.',
   'hosts.unknown': 'KnightLoader هنوز نام {host} را نمی‌شناسد.',
-  'hosts.why': 'اینجا لازم نیست کسی وارد شود، برای همین KnightLoader پیش از باز شدن با یک نام تازه یک بار می‌پرسد. وگرنه وب‌سایت دیگری می‌توانست با نام خودش وارد شود.',
+  'hosts.why': 'اینجا لازم نیست کسی وارد شود، برای همین KnightLoader پیش از باز شدن با یک نام تازه یک بار می‌پرسد. وگرنه وب‌سایتی که باز می‌کنی می‌توانست KnightLoader را از راه مرورگرت کنترل کند.',
   'hosts.how': 'KnightLoader را با نشانی IP آن باز کن و آنجا در نمای کلی به {host} اجازه بده.',
   'hosts.command': 'فقط از راه پراکسی به آن می‌رسی؟ پس این دستور را همان جایی اجرا کن که KnightLoader کار می‌کند.',
   'hosts.still': '{host} هنوز مجاز نیست.',

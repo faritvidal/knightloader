@@ -4974,7 +4974,7 @@ export const lt: Dict = {
   'componentsCard.unrarMissing': 'KnightLoader pats išpakuoja RAR archyvus, kol savo paketų tvarkytuve įdiegsi UnRAR.',
   'componentsCard.qbitOff': 'Torentai išjungti, todėl qBittorrent neveikia.',
   'hosts.unknown': 'KnightLoader dar nežino vardo {host}.',
-  'hosts.why': 'Čia niekam nereikia prisijungti, todėl KnightLoader vieną kartą paklausia, prieš atsidarydama nauju vardu. Kitaip svetima svetainė galėtų patekti savo pačios vardu.',
+  'hosts.why': 'Čia niekam nereikia prisijungti, todėl KnightLoader vieną kartą paklausia, prieš atsidarydama nauju vardu. Kitaip svetainė, kurioje lankaisi, galėtų valdyti KnightLoader per tavo naršyklę.',
   'hosts.how': 'Atidaryk KnightLoader jos IP adresu ir ten apžvalgoje leisk {host}.',
   'hosts.command': 'Pasieki ją tik per tarpinį serverį? Tada paleisk šią komandą ten, kur veikia KnightLoader.',
   'hosts.still': '{host} dar neleidžiamas.',

@@ -4981,7 +4981,7 @@ export const ro: Dict = {
   'componentsCard.unrarMissing': 'KnightLoader dezarhivează singur arhivele RAR până când instalezi UnRAR cu managerul tău de pachete.',
   'componentsCard.qbitOff': 'Torrentele sunt oprite, de aceea qBittorrent nu rulează.',
   'hosts.unknown': 'KnightLoader nu cunoaște încă numele {host}.',
-  'hosts.why': 'Aici nimeni nu trebuie să se autentifice, așa că KnightLoader întreabă o dată înainte să se deschidă sub un nume nou. Altfel, un alt site ar putea intra sub propriul nume.',
+  'hosts.why': 'Aici nimeni nu trebuie să se autentifice, așa că KnightLoader întreabă o dată înainte să se deschidă sub un nume nou. Altfel, un site pe care îl vizitezi ar putea controla KnightLoader prin browserul tău.',
   'hosts.how': 'Deschide KnightLoader prin adresa lui IP și permite {host} acolo, în prezentare.',
   'hosts.command': 'Ajungi la el doar printr-un proxy? Atunci rulează această comandă acolo unde rulează KnightLoader.',
   'hosts.still': '{host} nu este încă permis.',

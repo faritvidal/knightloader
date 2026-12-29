@@ -4963,7 +4963,7 @@ export const lv: Dict = {
   'componentsCard.unrarMissing': 'KnightLoader pats izpako RAR arhīvus, līdz tu ar savu pakotņu pārvaldnieku instalē UnRAR.',
   'componentsCard.qbitOff': 'Torrenti ir izslēgti, tāpēc qBittorrent nedarbojas.',
   'hosts.unknown': 'KnightLoader vēl nepazīst nosaukumu {host}.',
-  'hosts.why': 'Šeit nevienam nav jāpiesakās, tāpēc KnightLoader vienreiz pajautā, pirms atveras ar jaunu nosaukumu. Citādi sveša vietne varētu iekļūt ar savu nosaukumu.',
+  'hosts.why': 'Šeit nevienam nav jāpiesakās, tāpēc KnightLoader vienreiz pajautā, pirms atveras ar jaunu nosaukumu. Citādi vietne, kuru tu apmeklē, varētu vadīt KnightLoader caur tavu pārlūku.',
   'hosts.how': 'Atver KnightLoader ar tā IP adresi un tur pārskatā atļauj {host}.',
   'hosts.command': 'Vari tam piekļūt tikai caur starpniekserveri? Tad palaid šo komandu tur, kur darbojas KnightLoader.',
   'hosts.still': '{host} vēl nav atļauts.',

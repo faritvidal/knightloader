@@ -10,7 +10,7 @@ Ein einziges Passwort schützt KnightLoader. Du brauchst es bei der Anmeldung, e
 
 Jede Länge geht, ab 12 Zeichen ist es schwer zu erraten. Mit **Passwort entfernen** nimmst du es wieder weg. Dann ist alles lesbar, was KnightLoader speichert, und deine Wiederherstellungscodes sind ungültig.
 
-Gab es die [zwölf Wörter](connecting.md#twelve-words) zum Koppeln schon vor dem ersten Passwort, dann konnte jeder, der KnightLoader bis dahin geöffnet hat, die Wörter lesen. Sie gelten auch mit Passwort weiter. Daran erinnert dich ein Hinweis oben unter **Einstellungen > Sicherheit**, und **Neue Wörter holen** bringt dich zur Seite **Kopplung**, wo du sie änderst. Hatte sonst niemand Zugang, schließ den Hinweis mit dem X.
+Gab es die [zwölf Wörter](connecting.md#twelve-words) zum Koppeln schon vor dem ersten Passwort, dann konnte jeder, der KnightLoader bis dahin geöffnet hat, die Wörter lesen. Sie gelten auch mit Passwort weiter, und wer sie kennt, kann sein eigenes KnightLoader mit deinem verbinden, deine Downloads steuern und Einstellungen ändern. Daran erinnert dich ein Hinweis oben unter **Einstellungen > Sicherheit**, und **Neue Wörter holen** bringt dich zur Seite **Kopplung**, wo du sie änderst. Hatte sonst niemand Zugang, schließ den Hinweis mit dem X.
 
 **Anmeldung verlangen** legt fest, ob Besucher das Passwort eingeben müssen. Ist das aus, kann jeder KnightLoader benutzen, der es erreicht. Die Daten bleiben trotzdem verschlüsselt.
 
@@ -62,7 +62,7 @@ Beides findest du unter **Einstellungen > Sicherheit**, sobald ein Passwort gese
 
 2. Gib den Code und ein neues Passwort ein. Der Code gilt 10 Minuten.
 
-Das Zurücksetzen meldet alle ab und entfernt die Zwei-Faktor-Authentifizierung, alle Passkeys und alle API-Tokens. Was entfernt wurde, listet die Seite danach auf.
+Du bist dann hier angemeldet und überall sonst abgemeldet. Die Zwei-Faktor-Authentifizierung, alle Passkeys und alle [API-Tokens](connecting.md#api-tokens-and-their-rights) sind entfernt. Was entfernt wurde, listet die Seite danach auf.
 
 Auch die zwölf Wörter zum Koppeln ändern sich. Die neuen findest du unter **Einstellungen > Kopplung**. Was du dann tust, hängt davon ab, woher die alten Wörter kamen:
 
@@ -84,7 +84,7 @@ Deine Skripte und Ereignisprogramme bleiben, wie sie sind. Hatte vielleicht jema
 2. Starte KnightLoader dort.
 3. Gib einmal das Passwort oder einen Wiederherstellungscode ein.
 
-Bis dahin warten die Downloads. Auch ein neues Mainboard zählt als neues Gerät, ebenso ein Container, bei dem du `--user` hinzufügst oder weglässt. Der Code von **Passwort vergessen?** hilft hier nicht.
+Bis dahin warten die Downloads. Auch ein neues Mainboard zählt als neues Gerät, ebenso ein Container, bei dem du die Docker-Option `--user` hinzufügst oder weglässt. Hast du sie nie gesetzt, betrifft dich das nicht. Der Code von **Passwort vergessen?** hilft hier nicht.
 
 ## Die Desktop-App sperren {#desktop-lock}
 
@@ -97,11 +97,11 @@ Nach ein paar falschen Passwörtern lässt KnightLoader die Adresse warten, von 
 1. Öffne **Einstellungen > Sicherheit** über den Proxy. Dann erscheint das Feld **Vorgeschaltete Proxys**.
 2. Gib die Adresse deines Proxys ein, eine pro Zeile, zum Beispiel `172.18.0.5` oder `10.10.0.0/28`.
 
-Trag nur Proxys ein, die du selbst betreibst. Ein Bereich darf höchstens sechzehn Adressen haben, das ist `/28` bei IPv4 und `/124` bei IPv6. Ist der Port von KnightLoader auch direkt freigegeben, lass das Gateway seines Docker-Netzwerks weg.
+Trag nur Proxys ein, die du selbst betreibst. Ein Bereich darf höchstens sechzehn Adressen haben, das ist `/28` bei IPv4 und `/124` bei IPv6. Ist der Port von KnightLoader auch direkt freigegeben, trag das Gateway seines Docker-Netzwerks nicht ein. Seine Adresse endet meist auf `.1`, zum Beispiel `172.18.0.1`. Auch direkte Besucher können mit ihr ankommen und sich dann als eine andere Adresse ausgeben.
 
 ## Unter einem eigenen Namen öffnen {#host-names}
 
-Solange sich niemand anmelden muss, weil kein Passwort gesetzt oder **Anmeldung verlangen** aus ist, fragt KnightLoader einmal nach, bevor es sich unter einem neuen Namen öffnet. Sonst könnte eine Website ihren eigenen Namen auf dein KnightLoader zeigen lassen und es über deinen Browser bedienen. Diese Adressen gehen immer:
+Solange sich niemand anmelden muss, weil kein Passwort gesetzt oder **Anmeldung verlangen** aus ist, fragt KnightLoader einmal nach, bevor es sich unter einem neuen Namen öffnet. Sonst könnte eine Website, die du besuchst, KnightLoader über deinen Browser bedienen. Diese Adressen gehen immer:
 
 - die IP-Adresse und `localhost`
 - Namen ohne Punkt, zum Beispiel `tower`
@@ -111,7 +111,7 @@ Solange sich niemand anmelden muss, weil kein Passwort gesetzt oder **Anmeldung 
 So erlaubst du einen anderen Namen, etwa `files.example.com`:
 
 1. Öffne KnightLoader unter diesem Namen. Auf der Seite steht, dass KnightLoader den Namen noch nicht kennt.
-2. Öffne KnightLoader über seine IP-Adresse und klick in der **Übersicht** auf **Erlauben**. Der Hinweis dafür ist gerade erschienen.
+2. Öffne KnightLoader über die IP-Adresse des Geräts, auf dem es läuft, zum Beispiel `http://192.168.1.20:8749`. Sie steht in der Geräteliste deines Routers. Klick dann in der **Übersicht** auf **Erlauben**. Der Hinweis dafür ist gerade erschienen.
 
 Die Seite unter dem neuen Namen öffnet sich dann von selbst. Alle erlaubten Namen stehen auf der Karte **Erlaubte Namen** unter **Einstellungen > Sicherheit**. Dort kannst du auch welche eintragen oder entfernen.
 
@@ -121,7 +121,7 @@ Erreichst du KnightLoader nur über einen Proxy, erlaub den Namen auf der Komman
 docker exec knightloader knightloader allow-host files.example.com
 ```
 
-Mit einem Passwort öffnet sich KnightLoader unter jedem Namen und fragt nach dem Passwort. API-Tokens, gekoppelte Geräte und Click'n'Load funktionieren ebenfalls unter jedem Namen.
+Mit einem Passwort öffnet sich KnightLoader unter jedem Namen und fragt nach dem Passwort. Skripte mit einem [API-Token](connecting.md#api-tokens-and-their-rights), gekoppelte Geräte und [Click'n'Load](clicknload.md)-Knöpfe auf Webseiten funktionieren ebenfalls unter jedem Namen.
 
 Ein vorgeschalteter Proxy muss den Namen aus dem Browser weitergeben, wie es Caddy und Traefik tun. nginx braucht dafür die Zeile `proxy_set_header Host $host;`. Ohne sie sieht KnightLoader die Adresse, an die nginx weiterleitet, öffnet sich ohne Nachfrage und kann eine fremde Website nicht fernhalten.
 

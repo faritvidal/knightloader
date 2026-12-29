@@ -4971,7 +4971,7 @@ export const tr: Dict = {
   'componentsCard.unrarMissing': "UnRAR'ı paket yöneticinle kurana kadar KnightLoader RAR arşivlerini kendisi açar.",
   'componentsCard.qbitOff': 'Torrentler kapalı, bu yüzden qBittorrent çalışmıyor.',
   'hosts.unknown': 'KnightLoader {host} adını henüz tanımıyor.',
-  'hosts.why': 'Burada kimsenin giriş yapması gerekmiyor, bu yüzden KnightLoader yeni bir adla açılmadan önce bir kez sorar. Yoksa başka bir web sitesi kendi adıyla içeri girebilirdi.',
+  'hosts.why': 'Burada kimsenin giriş yapması gerekmiyor, bu yüzden KnightLoader yeni bir adla açılmadan önce bir kez sorar. Yoksa ziyaret ettiğin bir web sitesi KnightLoader\'ı tarayıcın üzerinden yönetebilirdi.',
   'hosts.how': 'KnightLoader’ı IP adresinden aç ve orada, genel bakışta {host} adına izin ver.',
   'hosts.command': 'Ona yalnızca bir vekil sunucu üzerinden mi ulaşıyorsun? O zaman bu komutu KnightLoader’ın çalıştığı yerde çalıştır.',
   'hosts.still': '{host} adına henüz izin verilmedi.',

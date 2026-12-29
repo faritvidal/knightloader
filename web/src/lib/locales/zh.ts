@@ -4956,7 +4956,7 @@ export const zh: Dict = {
   'componentsCard.unrarMissing': '在你用包管理器安装 UnRAR 之前，KnightLoader 会自行解压 RAR 压缩包。',
   'componentsCard.qbitOff': 'Torrent 已关闭，因此 qBittorrent 没有运行。',
   'hosts.unknown': 'KnightLoader 还不认识 {host} 这个名称。',
-  'hosts.why': '这里无需登录，所以 KnightLoader 在以新名称打开之前会问一次。否则别的网站可能会用它自己的名称进来。',
+  'hosts.why': '这里无需登录，所以 KnightLoader 在以新名称打开之前会问一次。否则你访问的网站可能会通过你的浏览器操控 KnightLoader。',
   'hosts.how': '用 IP 地址打开 KnightLoader，然后在那里的概览中允许 {host}。',
   'hosts.command': '只能通过代理访问？那就在运行 KnightLoader 的地方执行这条命令。',
   'hosts.still': '{host} 尚未获得允许。',

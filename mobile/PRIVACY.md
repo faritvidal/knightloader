@@ -32,8 +32,8 @@ In the Android keystore-protected storage (`expo-secure-store`):
   They hold no password or token, because being in the group is what lets the app
   in. Connections saved by address in older versions of the app hold the address
   and an API token instead.
-- The IDs of the instances approved in your group. The app takes new keys and
-  new instances only from these.
+- The IDs of the instances approved in your group. Only these can add another
+  instance to the app or give it new keys to encrypt with.
 - Which connection was open last.
 
 The twelve words of your phrase are not stored. The app derives the two keys from

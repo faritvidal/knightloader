@@ -73,7 +73,7 @@ With **Watch the clipboard** on, every link you copy anywhere goes to your defau
 
 Magnet links and links that lead into your home network, such as `http://192.168.1.20/film.mkv`, are added only after you say yes in the extension's popup, because a website can put a link on your clipboard without you noticing. If the popup does not open by itself, the KnightLoader icon in the toolbar shows a badge with three dots. Click the icon to answer.
 
-The desktop app and the web interface can watch too, under **Settings > Link collector**, and ask the same question. If another device already watches, the extension asks whether to switch it off there. With both on, each link is sent twice, and an instance turns away a link it already has.
+The desktop app and the web interface can watch too, under **Settings > Link collector**, and ask the same question. If another device already watches the clipboard, the extension asks whether to switch the watch off there. With both on, each link is sent twice. You only get it twice if the two send to different instances, because one instance puts it in the list once.
 
 ## Pass sign-ins on {#sign-ins}
 
@@ -83,7 +83,7 @@ Patreon, YouTube, Twitch and Vimeo let some downloads through only while you are
 2. Click **Allow** in the extension's notice, or switch on **Pass my sign-ins to KnightLoader**.
 3. Sign in to the site in your browser as always.
 
-It reads only the sites you added, never a private window, and sends the sign-in encrypted to your instances. When you sign out on the site, your instances forget it too. When the browser leaves its group or joins another one, it passes no sign-in on until you click **Allow** again.
+It reads only the sites you added, never a private window, and sends the sign-in encrypted to your instances. When you sign out on the site, your instances forget it too. When the browser leaves its group or joins another one, the extension stops sending your sign-ins until you click **Allow** again.
 
 You need this when KnightLoader runs in a container or on another machine. On your own computer it reads the sign-in from the browser itself, except from Chrome on Windows.
 

@@ -4969,7 +4969,7 @@ export const ja: Dict = {
   'componentsCard.unrarMissing': 'パッケージマネージャーで UnRAR をインストールするまでは、KnightLoader が自分で RAR 書庫を展開します。',
   'componentsCard.qbitOff': 'トレントがオフなので、qBittorrent は動いていません。',
   'hosts.unknown': 'KnightLoader は {host} という名前をまだ知りません。',
-  'hosts.why': 'ここでは誰もログインする必要がないため、KnightLoader は新しい名前で開く前に一度だけ確認します。そうしないと、ほかの Web サイトが自分の名前で入り込めてしまいます。',
+  'hosts.why': 'ここでは誰もログインする必要がないため、KnightLoader は新しい名前で開く前に一度だけ確認します。そうしないと、アクセスした Web サイトがブラウザーを通じて KnightLoader を操作できてしまいます。',
   'hosts.how': 'KnightLoader を IP アドレスで開き、そこの概要で {host} を許可してください。',
   'hosts.command': 'プロキシ経由でしか開けませんか？その場合は、KnightLoader が動いている場所でこのコマンドを実行してください。',
   'hosts.still': '{host} はまだ許可されていません。',

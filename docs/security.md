@@ -10,7 +10,7 @@ One password protects KnightLoader. It is asked for at the sign-in, it encrypts 
 
 Any length works, and 12 characters or more are hard to guess. **Remove password** takes it away again. Everything KnightLoader keeps is then readable, and your recovery codes stop working.
 
-If this instance already had its [twelve words](connecting.md#twelve-words) for pairing before the first password, everybody who opened KnightLoader until then could read them. They keep working after you set the password. A notice at the top of **Settings > Security** reminds you, and **Get new words** takes you to the **Pairing** page, where you change them. Close the notice with the X if nobody else had access.
+If this instance already had its [twelve words](connecting.md#twelve-words) for pairing before the first password, everybody who opened KnightLoader until then could read them. They keep working after you set the password, and whoever knows them can connect a KnightLoader of their own to yours, control your downloads and change settings. A notice at the top of **Settings > Security** reminds you, and **Get new words** takes you to the **Pairing** page, where you change them. Close the notice with the X if nobody else had access.
 
 **Require sign-in** decides whether visitors have to type it. With it off, everyone who reaches KnightLoader can use it, and the data stays encrypted all the same.
 
@@ -62,7 +62,7 @@ Both are under **Settings > Security**, once a password is set.
 
 2. Enter the code and a new password. The code is valid for 10 minutes.
 
-The reset signs everybody out and removes two-factor authentication, all passkeys and all API tokens. The page after the reset lists what was removed.
+You are then signed in here and signed out everywhere else. Two-factor authentication, all passkeys and all [API tokens](connecting.md#api-tokens-and-their-rights) are removed. The page after the reset lists what was removed.
 
 The twelve words for pairing change too. You find the new ones under **Settings > Pairing**. What you do next depends on where the old words came from:
 
@@ -84,7 +84,7 @@ Your scripts and event programs stay as they are. If somebody else may have had 
 2. Start KnightLoader there.
 3. Enter the password or a recovery code once.
 
-The downloads wait until then. A new mainboard counts as a new machine too, and so does adding or removing `--user` on a container. The reset code of **Forgot password?** does not help here.
+The downloads wait until then. A new mainboard counts as a new machine too, and so does adding or removing the Docker option `--user` on a container. If you never set it, this does not concern you. The reset code of **Forgot password?** does not help here.
 
 ## Lock the desktop app {#desktop-lock}
 
@@ -97,11 +97,11 @@ After a few wrong passwords, KnightLoader makes that address wait. Behind a reve
 1. Open **Settings > Security** through the proxy. The field **Trusted proxies** appears.
 2. Enter the address of your proxy, one per line, for example `172.18.0.5` or `10.10.0.0/28`.
 
-List only proxies you run. A range can hold at most sixteen addresses, which is `/28` for IPv4 and `/124` for IPv6. If the port of KnightLoader is also published directly, leave out the gateway of its Docker network.
+List only proxies you run. A range can hold at most sixteen addresses, which is `/28` for IPv4 and `/124` for IPv6. If the port of KnightLoader is also published directly, do not enter the gateway of its Docker network. Its address usually ends in `.1`, for example `172.18.0.1`. Direct visitors can arrive with it too and then pass themselves off as another address.
 
 ## Open it under a name of your own {#host-names}
 
-While nobody has to sign in, because no password is set or **Require sign-in** is off, KnightLoader asks once before it opens under a new name. Otherwise a website could point its own name at your KnightLoader and use it through your browser. These addresses always work:
+While nobody has to sign in, because no password is set or **Require sign-in** is off, KnightLoader asks once before it opens under a new name. Otherwise a website you visit could control KnightLoader through your browser. These addresses always work:
 
 - the IP address and `localhost`
 - names without a dot, such as `tower`
@@ -111,7 +111,7 @@ While nobody has to sign in, because no password is set or **Require sign-in** i
 To allow another name, such as `files.example.com`:
 
 1. Open KnightLoader under that name. The page says that KnightLoader doesn't know the name yet.
-2. Open KnightLoader at its IP address and click **Allow** in the notice that has appeared on the **Overview**.
+2. Open KnightLoader at the IP address of the machine it runs on, for example `http://192.168.1.20:8749`. Your router lists it among its devices. Then click **Allow** in the notice that has appeared on the **Overview**.
 
 The page under the new name then opens by itself. The card **Allowed names** under **Settings > Security** lists all of them. You can add and remove names there too.
 
@@ -121,7 +121,7 @@ If you can only reach KnightLoader through a proxy, allow the name from the comm
 docker exec knightloader knightloader allow-host files.example.com
 ```
 
-With a password, KnightLoader opens under every name and asks for the password. API tokens, paired devices and Click'n'Load work under any name too.
+With a password, KnightLoader opens under every name and asks for the password. Scripts with an [API token](connecting.md#api-tokens-and-their-rights), paired devices and [Click'n'Load](clicknload.md) buttons on websites work under any name too.
 
 A proxy in front has to pass on the name from the browser, as Caddy and Traefik do. nginx needs the line `proxy_set_header Host $host;` for it. Without that line KnightLoader sees the address nginx forwards to, opens without asking and cannot keep a foreign website out.
 

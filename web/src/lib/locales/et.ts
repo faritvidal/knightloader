@@ -4963,7 +4963,7 @@ export const et: Dict = {
   'componentsCard.unrarMissing': 'KnightLoader pakib RAR-arhiivid ise lahti, kuni paigaldad UnRARi oma paketihalduriga.',
   'componentsCard.qbitOff': 'Torrentid on välja lülitatud, seetõttu qBittorrent ei tööta.',
   'hosts.unknown': 'KnightLoader ei tunne veel nime {host}.',
-  'hosts.why': 'Siin ei pea keegi sisse logima, seepärast küsib KnightLoader enne uue nime all avanemist ühe korra. Muidu pääseks võõras veebisait oma nime all sisse.',
+  'hosts.why': 'Siin ei pea keegi sisse logima, seepärast küsib KnightLoader enne uue nime all avanemist ühe korra. Muidu võiks veebisait, mida sa külastad, juhtida KnightLoaderit sinu brauseri kaudu.',
   'hosts.how': 'Ava KnightLoader selle IP-aadressilt ja luba {host} seal ülevaates.',
   'hosts.command': 'Kas pääsed ligi ainult puhverserveri kaudu? Siis käivita see käsk seal, kus KnightLoader töötab.',
   'hosts.still': '{host} pole veel lubatud.',

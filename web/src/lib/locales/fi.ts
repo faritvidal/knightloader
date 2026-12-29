@@ -4973,7 +4973,7 @@ export const fi: Dict = {
   'componentsCard.unrarMissing': 'KnightLoader purkaa RAR-arkistot itse, kunnes asennat UnRARin paketinhallinnallasi.',
   'componentsCard.qbitOff': 'Torrentit on kytketty pois, joten qBittorrent ei ole käynnissä.',
   'hosts.unknown': 'KnightLoader ei vielä tunne nimeä {host}.',
-  'hosts.why': 'Täällä kenenkään ei tarvitse kirjautua, joten KnightLoader kysyy kerran ennen kuin se avautuu uudella nimellä. Muuten vieras sivusto voisi päästä sisään omalla nimellään.',
+  'hosts.why': 'Täällä kenenkään ei tarvitse kirjautua, joten KnightLoader kysyy kerran ennen kuin se avautuu uudella nimellä. Muuten sivusto, jolla käyt, voisi ohjata KnightLoaderia selaimesi kautta.',
   'hosts.how': 'Avaa KnightLoader sen IP-osoitteesta ja salli {host} siellä yleiskatsauksessa.',
   'hosts.command': 'Pääsetkö siihen vain välityspalvelimen kautta? Suorita silloin tämä komento siellä, missä KnightLoader on käynnissä.',
   'hosts.still': '{host} ei ole vielä sallittu.',

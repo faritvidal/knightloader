@@ -4973,7 +4973,7 @@ export const hu: Dict = {
   'componentsCard.unrarMissing': 'A KnightLoader maga csomagolja ki a RAR-archívumokat, amíg a csomagkezelőddel nem telepíted az UnRAR programot.',
   'componentsCard.qbitOff': 'A torrentek ki vannak kapcsolva, ezért a qBittorrent nem fut.',
   'hosts.unknown': 'A KnightLoader még nem ismeri a(z) {host} nevet.',
-  'hosts.why': 'Itt senkinek sem kell belépnie, ezért a KnightLoader egyszer rákérdez, mielőtt új néven megnyílik. Különben egy idegen webhely a saját nevén bejuthatna.',
+  'hosts.why': 'Itt senkinek sem kell belépnie, ezért a KnightLoader egyszer rákérdez, mielőtt új néven megnyílik. Különben egy webhely, amelyet meglátogatsz, a böngésződön keresztül irányíthatná a KnightLoadert.',
   'hosts.how': 'Nyisd meg a KnightLoadert az IP-címén, és ott az áttekintésben engedélyezd ezt a nevet: {host}',
   'hosts.command': 'Csak proxyn keresztül éred el? Akkor futtasd ezt a parancsot ott, ahol a KnightLoader fut.',
   'hosts.still': 'A(z) {host} név még nincs engedélyezve.',

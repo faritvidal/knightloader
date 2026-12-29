@@ -4972,7 +4972,7 @@ export const vi: Dict = {
   'componentsCard.unrarMissing': 'KnightLoader tự giải nén kho lưu trữ RAR cho đến khi bạn cài UnRAR bằng trình quản lý gói của mình.',
   'componentsCard.qbitOff': 'Torrent đang tắt nên qBittorrent không chạy.',
   'hosts.unknown': 'KnightLoader chưa biết tên {host}.',
-  'hosts.why': 'Ở đây không ai phải đăng nhập, nên KnightLoader hỏi một lần trước khi mở bằng một tên mới. Nếu không, một trang web khác có thể vào bằng tên của chính nó.',
+  'hosts.why': 'Ở đây không ai phải đăng nhập, nên KnightLoader hỏi một lần trước khi mở bằng một tên mới. Nếu không, một trang web bạn truy cập có thể điều khiển KnightLoader qua trình duyệt của bạn.',
   'hosts.how': 'Mở KnightLoader bằng địa chỉ IP rồi cho phép {host} ở đó, trong phần tổng quan.',
   'hosts.command': 'Bạn chỉ vào được qua proxy? Vậy hãy chạy lệnh này ở nơi KnightLoader đang chạy.',
   'hosts.still': '{host} chưa được cho phép.',

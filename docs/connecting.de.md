@@ -39,7 +39,9 @@ Hast du einmal eine Instanz entfernt, warten auch neue Instanzen auf deine Freig
 | Kann nur das Handy | nach einer Rückfrage heruntergeladene Dateien löschen |
 | Kann nicht | Einstellungen und Konten lesen, das Passwort ändern, API-Tokens erstellen, die zwölf Wörter sehen |
 
-Eine freigegebene Instanz kann über **Öffnen** mehr: Das Fenster zeigt auch die Einstellungen und ändert sie. Gesperrt bleiben dort nur Anmeldung, Festung, Kopplung, Relay, Sicherungen, Neustarts und Updates. Gib deshalb nur frei, wem du so weit vertraust.
+Eine freigegebene Instanz darf mehr, als in der Tabelle steht. Wer auf ihr bei einer anderen Instanz auf **Öffnen** klickt, kann in dem Fenster auch deren Einstellungen sehen und ändern. Gesperrt bleiben dort nur Anmeldung, Festung, Kopplung, Relay, Sicherungen, Neustarts und Updates. Gib deshalb nur frei, wem du so weit vertraust.
+
+Zeigt die Handy-App eine deiner Instanzen als **Wartet auf Freigabe**, sind sich deine Instanzen nicht einig, wer zur Gruppe gehört. Vergleich dann den Schlüssel auf der Karte mit dem, den diese Instanz in ihrer Weboberfläche unter **Einstellungen > Kopplung** für sich selbst zeigt. Sind beide gleich, tipp auf die Karte, öffne den Tab **Sammler**, tipp auf den Plus-Knopf und wähl **Als Standard festlegen**. Damit ist sie auf diesem Handy auch freigegeben. Sind sie verschieden, wähl dort **Entfernen**. In der Browser-Erweiterung wählst du die Instanz im Popup aus.
 
 **Entfernen** nimmt ein Gerät auf allen Instanzen heraus. Mit den Wörtern kommt es nur als neues Gerät zurück, das auf Freigabe wartet.
 

@@ -4960,7 +4960,7 @@ export const ko: Dict = {
   'componentsCard.unrarMissing': '패키지 관리자로 UnRAR을 설치할 때까지 KnightLoader가 직접 RAR 압축 파일을 풉니다.',
   'componentsCard.qbitOff': '토렌트가 꺼져 있어서 qBittorrent가 실행되지 않습니다.',
   'hosts.unknown': 'KnightLoader가 아직 {host} 이름을 모릅니다.',
-  'hosts.why': '여기서는 아무도 로그인할 필요가 없어서, KnightLoader는 새 이름으로 열리기 전에 한 번 물어봅니다. 그러지 않으면 다른 웹사이트가 자기 이름으로 들어올 수 있습니다.',
+  'hosts.why': '여기서는 아무도 로그인할 필요가 없어서, KnightLoader는 새 이름으로 열리기 전에 한 번 물어봅니다. 그러지 않으면 방문한 웹사이트가 브라우저를 통해 KnightLoader를 조작할 수 있습니다.',
   'hosts.how': 'KnightLoader를 IP 주소로 열고 그곳의 개요에서 {host} 이름을 허용하세요.',
   'hosts.command': '프록시로만 접속할 수 있나요? 그렇다면 KnightLoader가 실행되는 곳에서 이 명령을 실행하세요.',
   'hosts.still': '{host} 이름은 아직 허용되지 않았습니다.',

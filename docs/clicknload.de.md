@@ -49,6 +49,8 @@ Ein Container im Host-Netzwerk kann mit `KL_CNL=9666` selbst lauschen. Das hilft
 
 Nach einem Neustart des Handys öffnest du die App einmal, damit sie wieder lauscht.
 
+Die App und die Browser-Erweiterung lassen Links in dein Heimnetz weg, etwa `http://192.168.1.5/file.zip`, außer die Webseite mit dem Knopf liegt auch in deinem Heimnetz.
+
 ## Von Hand prüfen {#check}
 
 Führ das auf dem Rechner mit dem Browser aus, während KnightLoader oder die Bridge läuft. In der Windows PowerShell tippst du `curl.exe` statt `curl`.

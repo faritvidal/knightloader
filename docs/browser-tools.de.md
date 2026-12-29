@@ -73,7 +73,7 @@ Ist **Zwischenablage überwachen** an, geht jeder Link, den du irgendwo kopierst
 
 Magnet-Links und Links, die in dein Heimnetz führen, etwa `http://192.168.1.20/film.mkv`, werden erst hinzugefügt, wenn du im Popup der Erweiterung zustimmst. Eine Website kann dir nämlich unbemerkt einen Link in die Zwischenablage legen. Geht das Popup nicht von selbst auf, trägt das KnightLoader-Symbol in der Symbolleiste ein Schildchen mit drei Punkten. Klick auf das Symbol und antworte.
 
-Auch die Desktop-App und die Weboberfläche können die Zwischenablage überwachen, unter **Einstellungen > Linksammler**, und stellen dieselbe Frage. Macht das schon ein anderes Gerät, fragt die Erweiterung, ob sie es dort ausschalten soll. Lässt du beide an, wird jeder Link zweimal geschickt, und eine Instanz weist einen Link ab, den sie schon hat.
+Auch die Desktop-App und die Weboberfläche können die Zwischenablage überwachen, unter **Einstellungen > Linksammler**, und stellen dieselbe Frage. Überwacht schon ein anderes Gerät die Zwischenablage, fragt die Erweiterung, ob sie die Überwachung dort ausschalten soll. Lässt du beide an, wird jeder Link zweimal geschickt. Doppelt hast du ihn nur, wenn die beiden an verschiedene Instanzen schicken, denn dieselbe Instanz nimmt ihn nur einmal in die Liste auf.
 
 ## Anmeldungen weitergeben {#sign-ins}
 
@@ -83,7 +83,7 @@ Bei Patreon, YouTube, Twitch und Vimeo gibt es manche Downloads nur, solange du 
 2. Klick im Hinweis der Erweiterung auf **Erlauben** oder schalte **Meine Anmeldungen an KnightLoader weitergeben** ein.
 3. Melde dich in deinem Browser wie gewohnt auf der Seite an.
 
-Die Erweiterung liest nur die Seiten, die du hinzugefügt hast, und nie ein privates Fenster. Deine Instanzen bekommen die Anmeldung verschlüsselt. Meldest du dich auf der Seite ab, vergessen sie sie ebenfalls.
+Die Erweiterung liest nur die Seiten, die du hinzugefügt hast, und nie ein privates Fenster. Deine Instanzen bekommen die Anmeldung verschlüsselt. Meldest du dich auf der Seite ab, vergessen sie sie ebenfalls. Verlässt der Browser seine Gruppe oder tritt er einer anderen bei, schickt die Erweiterung erst wieder Anmeldungen, wenn du noch einmal auf **Erlauben** klickst.
 
 Du brauchst das, wenn KnightLoader in einem Container oder auf einem anderen Rechner läuft. Auf deinem eigenen Rechner liest es die Anmeldung selbst aus dem Browser, außer aus Chrome unter Windows.
 

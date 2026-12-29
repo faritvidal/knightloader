@@ -294,8 +294,8 @@ only when it differs from the one it last sent, or when an instance is waiting
 for it. It tells your instances which of the listed sites it may read, so
 their sign-in window offers your own browser only where the sign-in can reach
 them.
-When this browser leaves its group or joins another one, it passes no
-sign-in on until you click Allow again. The switch "Pass my sign-ins to KnightLoader" in
+When this browser leaves its group or joins another one, the extension stops
+sending your sign-ins until you click Allow again. The switch "Pass my sign-ins to KnightLoader" in
 the settings turns this off and gives the access back.
 
 ## Permissions

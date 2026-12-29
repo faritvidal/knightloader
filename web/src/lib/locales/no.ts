@@ -4975,7 +4975,7 @@ export const no: Dict = {
   'componentsCard.unrarMissing': 'KnightLoader pakker ut RAR-arkiver selv til du installerer UnRAR med pakkebehandleren din.',
   'componentsCard.qbitOff': 'Torrenter er slått av, så qBittorrent kjører ikke.',
   'hosts.unknown': 'KnightLoader kjenner ikke navnet {host} ennå.',
-  'hosts.why': 'Her trenger ingen å logge inn, så KnightLoader spør én gang før det åpner under et nytt navn. Ellers kunne et fremmed nettsted komme inn under sitt eget navn.',
+  'hosts.why': 'Her trenger ingen å logge inn, så KnightLoader spør én gang før det åpner under et nytt navn. Ellers kunne et nettsted du besøker, styre KnightLoader gjennom nettleseren din.',
   'hosts.how': 'Åpne KnightLoader på IP-adressen og tillat {host} der i oversikten.',
   'hosts.command': 'Når du det bare gjennom en proxy? Kjør da denne kommandoen der KnightLoader kjører.',
   'hosts.still': '{host} er ikke tillatt ennå.',

@@ -4962,7 +4962,7 @@ export const pt: Dict = {
   'componentsCard.unrarMissing': 'O KnightLoader extrai ele próprio os arquivos RAR até instalares o UnRAR com o teu gestor de pacotes.',
   'componentsCard.qbitOff': 'Os torrents estão desligados, por isso o qBittorrent não está a correr.',
   'hosts.unknown': 'O KnightLoader ainda não conhece o nome {host}.',
-  'hosts.why': 'Aqui ninguém precisa de iniciar sessão, por isso o KnightLoader pergunta uma vez antes de abrir com um nome novo. Caso contrário, outro site poderia entrar com o seu próprio nome.',
+  'hosts.why': 'Aqui ninguém precisa de iniciar sessão, por isso o KnightLoader pergunta uma vez antes de abrir com um nome novo. Caso contrário, um site que visites poderia controlar o KnightLoader através do teu navegador.',
   'hosts.how': 'Abre o KnightLoader pelo endereço IP e permite {host} lá, na visão geral.',
   'hosts.command': 'Só chegas a ele através de um proxy? Então executa este comando onde o KnightLoader está a correr.',
   'hosts.still': '{host} ainda não está permitido.',

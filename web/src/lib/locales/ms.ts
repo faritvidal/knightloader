@@ -4972,7 +4972,7 @@ export const ms: Dict = {
   'componentsCard.unrarMissing': 'KnightLoader mengekstrak arkib RAR sendiri sehingga anda memasang UnRAR dengan pengurus pakej anda.',
   'componentsCard.qbitOff': 'Torrent dimatikan, jadi qBittorrent tidak berjalan.',
   'hosts.unknown': 'KnightLoader belum mengenali nama {host}.',
-  'hosts.why': 'Di sini tiada sesiapa perlu log masuk, jadi KnightLoader bertanya sekali sebelum terbuka dengan nama baharu. Jika tidak, laman web lain boleh masuk dengan namanya sendiri.',
+  'hosts.why': 'Di sini tiada sesiapa perlu log masuk, jadi KnightLoader bertanya sekali sebelum terbuka dengan nama baharu. Jika tidak, laman web yang anda lawati boleh mengawal KnightLoader melalui pelayar anda.',
   'hosts.how': 'Buka KnightLoader melalui alamat IP-nya dan benarkan {host} di sana pada gambaran.',
   'hosts.command': 'Hanya boleh sampai melalui proksi? Jalankan perintah ini di tempat KnightLoader berjalan.',
   'hosts.still': '{host} belum dibenarkan.',

@@ -4971,7 +4971,7 @@ export const sl: Dict = {
   'componentsCard.unrarMissing': 'KnightLoader sam razpakira arhive RAR, dokler s svojim upraviteljem paketov ne namestiš UnRAR.',
   'componentsCard.qbitOff': 'Torrenti so izklopljeni, zato qBittorrent ne teče.',
   'hosts.unknown': 'KnightLoader še ne pozna imena {host}.',
-  'hosts.why': 'Tukaj se nikomur ni treba prijaviti, zato KnightLoader enkrat vpraša, preden se odpre pod novim imenom. Sicer bi lahko tuje spletno mesto vstopilo pod svojim imenom.',
+  'hosts.why': 'Tukaj se nikomur ni treba prijaviti, zato KnightLoader enkrat vpraša, preden se odpre pod novim imenom. Sicer bi lahko spletno mesto, ki ga obiščeš, upravljalo KnightLoader prek tvojega brskalnika.',
   'hosts.how': 'Odpri KnightLoader prek njegovega naslova IP in tam v pregledu dovoli {host}.',
   'hosts.command': 'Do njega prideš samo prek posredniškega strežnika? Potem zaženi ta ukaz tam, kjer teče KnightLoader.',
   'hosts.still': '{host} še ni dovoljen.',

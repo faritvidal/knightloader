@@ -5212,7 +5212,7 @@ export const en = {
   'indexerSearch.fail.notNzb': '{indexer} sent something that is not an .nzb file',
   'indexerSearch.gone': 'the result is too old to add. Search again.',
   'hosts.unknown': 'KnightLoader doesn\'t know the name {host} yet.',
-  'hosts.why': 'Nobody has to sign in here, so KnightLoader asks once before it opens under a new name. Otherwise another website could get in under a name of its own.',
+  'hosts.why': 'Nobody has to sign in here, so KnightLoader asks once before it opens under a new name. Otherwise a website you visit could control KnightLoader through your browser.',
   'hosts.how': 'Open KnightLoader at its IP address and allow {host} on the overview there.',
   'hosts.command': 'Only reachable through a proxy? Then run this command where KnightLoader runs.',
   'hosts.still': '{host} isn\'t allowed yet.',
