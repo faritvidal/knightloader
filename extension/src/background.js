@@ -161,7 +161,7 @@ chrome.contextMenus?.onClicked.addListener(async (info, tab) => {
  * opens preset to the default. The group is read live from the relay, so only
  * instances that are online are offered.
  */
-async function sendToInstance(payload, origin, pageUrl, site) {
+async function sendToInstance(payload, origin, pageUrl, site, tabId) {
   let siblings;
   try {
     siblings = await groupInstances();
@@ -169,7 +169,7 @@ async function sendToInstance(payload, origin, pageUrl, site) {
     // Without a phrase the popup explains and offers the options page, rather
     // than a download button opening a settings tab.
     if (e?.code === 'no-phrase') {
-      await showPopupOrMark(pageUrl, site);
+      await showPopupOrMark(pageUrl, site, tabId);
       return;
     }
     notifyCnl('send.relayFailed');
@@ -192,12 +192,16 @@ async function sendToInstance(payload, origin, pageUrl, site) {
   // Always the extension's own popup, never a window of its own. If the popup
   // cannot be opened the send stays parked and the badge says so; opening the
   // popup by hand shows it.
-  await showPopupOrMark(pageUrl, site);
+  await showPopupOrMark(pageUrl, site, tabId);
 }
 
 /** parking chains the read and write of the parked send, so two Click'n'Load
  *  submissions caught together cannot both read the old value. */
 let parking = Promise.resolve();
+
+/** How many batches may wait behind the parked send before Click'n'Load is
+ *  turned away, since a page can submit from as many frames as it likes. */
+const PARKED_MOST = 20;
 
 /**
  * Parks one send for the popup. A Click'n'Load batch joins one of the same
@@ -218,6 +222,7 @@ function park(entry) {
         return;
       }
       if (held && (held.origin === 'cnl' || entry.origin === 'clip')) {
+        if (entry.origin === 'cnl' && parkedEarlier.length >= PARKED_MOST) return;
         await chrome.storage.session.set({ parkedEarlier: [...parkedEarlier, entry] });
         return;
       }
@@ -263,8 +268,9 @@ function originOf(url) {
   }
 }
 
-/** How often one site's Click'n'Load opens the popup within a minute. A page
- *  can submit in a loop, and the popup takes the focus each time. */
+/** How often Click'n'Load of one site, and of one tab, opens the popup within
+ *  a minute. A page can submit in a loop, also from ever new frames, and the
+ *  popup takes the focus each time. */
 const CNL_POPUPS_A_MINUTE = 5;
 const cnlPopups = new Map();
 
@@ -273,11 +279,12 @@ const CLIP_SITE = 'clipboard';
 
 /**
  * Opens the extension's popup, or marks the toolbar icon when the browser will
- * not open it or `site` opened it too often. `pageUrl` is the page that sent,
- * used to find its window.
+ * not open it or `site` or the tab opened it too often. `pageUrl` is the page
+ * that sent, used to find its window.
  */
-async function showPopupOrMark(pageUrl, site) {
-  if (site && !underMinuteLimit(cnlPopups, site, CNL_POPUPS_A_MINUTE)) {
+async function showPopupOrMark(pageUrl, site, tabId) {
+  const senders = [site, tabId].filter((s) => s !== undefined);
+  if (!senders.every((s) => underMinuteLimit(cnlPopups, s, CNL_POPUPS_A_MINUTE))) {
     flashBadge('…', '#f1c21b', 'send.waiting', true);
     return;
   }
@@ -356,7 +363,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     sendResponse({ accepted: true });
   }
   if (msg?.type === 'knightloader-cnl') {
-    void handleCnl(msg, cnlSite(sender));
+    void handleCnl(msg, cnlSite(sender), sender.tab?.id);
   }
   // From the offscreen document that reads the clipboard. The links are pulled
   // out again here, so only links can reach an instance whatever the message
@@ -470,7 +477,7 @@ let cnlSending = Promise.resolve();
  * Sends one Click'n'Load batch after another, since each opens a relay
  * session. What a site submits while its batch waits joins it.
  */
-function sendCnl(payload, pageUrl, site) {
+function sendCnl(payload, pageUrl, site, tabId) {
   const waiting = cnlWaiting.get(site);
   if (waiting) {
     waiting.payload = joinCnlBatches(waiting.payload, payload);
@@ -479,7 +486,7 @@ function sendCnl(payload, pageUrl, site) {
   const batch = { payload };
   batch.sent = cnlSending.then(() => {
     cnlWaiting.delete(site);
-    return sendToInstance(batch.payload, 'cnl', pageUrl, site);
+    return sendToInstance(batch.payload, 'cnl', pageUrl, site, tabId);
   });
   cnlWaiting.set(site, batch);
   cnlSending = batch.sent.catch(() => {});
@@ -491,7 +498,7 @@ function sendCnl(payload, pageUrl, site) {
  * cnl-relay.js. The decoded links go through sendToInstance like every other
  * send.
  */
-async function handleCnl(msg, site) {
+async function handleCnl(msg, site, tabId) {
   // A tab opened while the feature was on keeps its script until it reloads.
   if (!(await cnlState()).on) return;
 
@@ -530,7 +537,7 @@ async function handleCnl(msg, site) {
   const title = f.package || f.source || msg.pageTitle || '';
   const passwords = cnlPasswords(f);
   const page = originOf(msg.pageUrl) || 'null';
-  await sendCnl({ text: links.join('\n'), title, page, ...(passwords.length && { passwords }) }, msg.pageUrl, site);
+  await sendCnl({ text: links.join('\n'), title, page, ...(passwords.length && { passwords }) }, msg.pageUrl, site, tabId);
 }
 
 /**
