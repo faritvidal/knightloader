@@ -77,7 +77,7 @@
   <content_rating type="oars-1.1"/>
 
   <releases>
-    <release version="3.2.6" date="2026-12-30">
+    <release version="3.2.6" date="2026-12-31">
       <description>
         <p>Removing a download asks how thorough the knight should be, and yt-dlp, FFmpeg, Deno and UnRAR may come from your own system: he travels light.</p>
       </description>

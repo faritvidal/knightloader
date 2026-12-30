@@ -36,7 +36,7 @@ release is a fixed download. Once a release is out and is the newest one,
 `stores.yml` sends the extension to the Chrome Web Store, Edge Add-ons and
 Firefox Add-ons and the app to Google Play, each only when it changed.
 
-## [3.2.6] - 2026-12-30
+## [3.2.6] - 2026-12-31
 
 **TL;DR:** KnightLoader went through a complete security review, and this release closes what it found. If you run it without a password behind your own domain, open it once by its IP address after the update and allow the domain there. Everyone else has nothing to do. Also new: a removal asks what goes with it, the Linux desktop app can use your system's yt-dlp, FFmpeg, Deno and UnRAR, and saving a file to your phone gets through a dropout.
 
