@@ -626,7 +626,9 @@ func TestAPackedScriptUnpacksToALimitedSize(t *testing.T) {
 func TestALongTitleIsCutBeforeTheSiteNameIsLookedFor(t *testing.T) {
 	start := time.Now()
 	p := openVideo(t, "<title>Clip"+strings.Repeat(" - x", 60_000)+"</title>")
-	if took := time.Since(start); took > 3*time.Second {
+	// The race detector on a busy machine needs a few seconds for a page this
+	// long. Uncut, the title alone takes about a minute.
+	if took := time.Since(start); took > 20*time.Second {
 		t.Errorf("the page took %s to read", took)
 	}
 	if !strings.HasPrefix(p.Name, "Clip - x") {
