@@ -178,7 +178,7 @@ export default function ColorPicker({
           {Array.from({ length: PAD }, (_, col) => (
             <View
               key={col}
-              style={{ flex: 1, backgroundColor: hsvToHex(hsv.h, (col + 0.5) / PAD, 1 - (row + 0.5) / PAD) }}
+              style={[styles.padCell, { backgroundColor: hsvToHex(hsv.h, (col + 0.5) / PAD, 1 - (row + 0.5) / PAD) }]}
             />
           ))}
         </View>
@@ -301,7 +301,9 @@ const styles = StyleSheet.create({
   scrim: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
   panel: { width: '100%', maxWidth: 320, padding: 16, gap: 12 },
   pad: { width: '100%', aspectRatio: 1, overflow: 'hidden' },
-  padRow: { flex: 1, flexDirection: 'row' },
+  // A pixel over the next one, since rounded edges leave the panel showing between them.
+  padRow: { flex: 1, flexDirection: 'row', marginBottom: -1 },
+  padCell: { flex: 1, marginEnd: -1 },
   dot: {
     position: 'absolute',
     width: 16,
