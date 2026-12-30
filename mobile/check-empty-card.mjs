@@ -108,6 +108,23 @@ inRow.value = null;
 expect('and a button on its own keeps its glyph', mount(button()).shown().words.includes('glyph'), true);
 expect('a button explains itself with an (i) on it', mount(button({ hint: 'Why.' })).shown().elements.some((e) => e.type === 'InfoTip'), true);
 
+// The colour picker's button stands beside a field that takes the rest of the
+// line. A row there would be as wide as its own button and measure itself.
+const picker = compile(component('ColorPicker.tsx'), {
+  'react-native': { Modal: 'Modal', PanResponder: { create: () => ({}) }, Pressable: 'Pressable', StyleSheet: { create: (s) => s }, View: 'View' },
+  '../theme/AppearanceContext': { useAppearance: () => ({ c: {}, corners: {} }) },
+  '../theme/MotionContext': { useMotion: () => ({ motion: 'on' }) },
+  '../i18n/I18nContext': { useT: () => ({ t: (k) => k }) },
+  '../theme/tokens': { TYPE: anything },
+  './ButtonRow': rowParts,
+  './glim': { GlimButton: 'GlimButton' },
+  './IconBadge': { Confirm: 'Confirm' },
+  './Text': { Text: 'Text', TextInput: 'TextInput' },
+});
+const mixing = mount(() => picker.default({ visible: true, initial: '#2f6feb', onPick: () => {}, onClose: () => {} })).shown().elements;
+expect('the colour picker has its button', mixing.some((e) => e.type === 'GlimButton'), true);
+expect('beside the field, outside a row of buttons', mixing.some((e) => e.type === rowParts.ButtonRow), false);
+
 // a question before removing
 let finish;
 let removed = 0;

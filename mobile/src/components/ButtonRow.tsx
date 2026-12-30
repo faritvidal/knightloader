@@ -22,6 +22,9 @@ const same = (a: ButtonParts | undefined, b: ButtonParts) => a?.word === b.word 
  * on one line while it can be. Short of room they move closer together, then
  * drop their glyphs, and only then wrap. A question without room beside the
  * others takes the whole row, so the second press lands where the first did.
+ *
+ * It needs a line of its own. Beside something else it is as wide as its
+ * buttons, so every fit it picks changes the room it was picked for.
  */
 export function ButtonRow({ style, children }: { style?: StyleProp<ViewStyle>; children: ReactNode }) {
   const height = useRef(0);
