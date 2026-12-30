@@ -265,7 +265,7 @@ func (a *App) reportAccountFailure(service, account string, reason core.Reason, 
 	}
 	rec, started := tr.ReportFailure(service, account, state, errText, benchFor)
 	if started {
-		log.Printf("account health: %s/%s -> %s until %s (%s)", service, account, rec.State, rec.BenchedUntil.Format(time.RFC3339), errText)
+		log.Printf("account health: %s/%s -> %s until %s (%s)", service, account, rec.State, rec.BenchedUntil.Format(time.RFC3339), core.RedactText(errText))
 		a.scheduleProbe(service, account, rec.BenchedUntil)
 	}
 	return true
