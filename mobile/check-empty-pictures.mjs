@@ -11,7 +11,8 @@
 //             OLED ramps for every preset accent, the shades darker than what
 //             they shade, and every fill and stroke a piece asks for is one.
 //   motion    The mote circles and the plus drifts while the level moves a
-//             picture, and both hold still at off and under reduced motion.
+//             picture, both rest twice as long as they move and stop after
+//             18 rounds, and both hold still at off and under reduced motion.
 //   windows   The pictures over a sheet's question are the web's, word for
 //             word, and stand inside their own 120 by 96 box.
 //   screens   Each empty state that has a counterpart on the web shows its
@@ -163,15 +164,17 @@ const Animated = {
   Value,
   View: 'Animated.View',
   timing: (value, cfg) => cfg,
-  loop: (timing) => {
-    const loop = { timing, running: false, start: () => (loop.running = true), stop: () => (loop.running = false) };
+  delay: (duration) => ({ duration }),
+  sequence: (steps) => steps,
+  loop: ([move, rest], { iterations }) => {
+    const loop = { move, rest, iterations, running: false, start: () => (loop.running = true), stop: () => (loop.running = false) };
     loops.push(loop);
     return loop;
   },
 };
 let motion = motionNumbers('wild', false);
 const { EmptyPicture } = compile(join(here, 'src', 'pictures', 'EmptyPicture.tsx'), {
-  'react-native': { Animated, Easing: { linear: 'linear' }, StyleSheet: { create: (s) => s }, View: 'View' },
+  'react-native': { Animated, Easing: { linear: 'linear', bezier: () => 'bezier' }, StyleSheet: { create: (s) => s }, View: 'View' },
   'react-native-svg': { default: 'Svg', __esModule: true },
   '../theme/AppearanceContext': { useAppearance: () => ({ c: paletteFor('dark', PRESETS[0]), accent: PRESETS[0], accentInk: PRESETS[0] }) },
   '../theme/MotionContext': { useMotion: () => ({ n: motion }) },
@@ -201,8 +204,12 @@ for (const kind of kinds) {
   }
 }
 {
-  const round = (level) => (picture('server', level).running[0]?.timing.duration ?? 0);
+  const round = (level) => (picture('server', level).running[0]?.move.duration ?? 0);
   check('the mote circles slower at storm than at subtle, as the web counts it in beats', round('storm') > round('wild') && round('wild') > round('subtle'));
+  for (const { move, rest, iterations } of picture('server', 'wild').running) {
+    check(`a mark moves ${move.duration} ms and rests ${rest.duration}, not twice as long`, rest.duration === 2 * move.duration);
+    check(`a mark goes ${iterations} rounds before it stops, not the web's 18`, iterations === 18);
+  }
 }
 
 // screens

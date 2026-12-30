@@ -14,6 +14,8 @@ const component = (name) => join(kit, 'react', 'dist', `${name}.js`);
 
 // Classes of parts the interface never shows, and why.
 const UNUSED = [
+  ['glim-instance-group', 'the Instances page holds a single group, and only one of several has a heading'],
+  ['glim-instance-heading', 'the heading of such a group'],
   ['glim-folder-', 'the app picks folders in a window of its own'],
   ['glim-meter-space', 'no meter of the kit counts disk space'],
 ];

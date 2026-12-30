@@ -2436,25 +2436,29 @@ div:has(> .kl-net-wide) {
   to   { transform: none; rotate: none; }
 }
 @keyframes glim-art-twinkle {
-  0%, 55%, 100% { scale: 1; }
-  70% { scale: calc(1 + .6 * var(--motion-art-idle, 0)); }
-  85% { scale: calc(1 - .3 * var(--motion-art-idle, 0)); }
+  5%  { scale: calc(1 + .6 * var(--motion-art-idle, 0)); }
+  10% { scale: calc(1 - .3 * var(--motion-art-idle, 0)); }
+  15%, to { scale: 1; }
 }
 @keyframes glim-art-draw {
   from { stroke-dashoffset: 1; }
   to   { stroke-dashoffset: 0; }
 }
+/* What keeps moving in a landed picture moves for the first third of its round
+   and rests for the other two, and stops for good after eighteen rounds. A
+   browser repaints a drawing in every frame in which a part of it moves, and
+   even a resting animation keeps it awake. */
 @keyframes glim-art-idle-y {
-  50% { translate: 0 calc(var(--art-idle-y, -10px) * var(--motion-art-idle, 0)); }
+  16.6% { translate: 0 calc(var(--art-idle-y, -10px) * var(--motion-art-idle, 0)); }
+  33.3%, to { translate: 0 0; }
 }
 @keyframes glim-art-idle-x {
-  from { transform: translateX(0); animation-timing-function: cubic-bezier(.33, 1, .68, 1); }
-  25%  { transform: translateX(calc(var(--art-idle-x, 8px) * var(--motion-art-idle, 0))); animation-timing-function: cubic-bezier(.37, 0, .63, 1); }
-  75%  { transform: translateX(calc(var(--art-idle-x, 8px) * var(--motion-art-idle, 0) * -1)); animation-timing-function: cubic-bezier(.32, 0, .67, 0); }
-  to   { transform: translateX(0); }
+  8.3%  { transform: translateX(calc(var(--art-idle-x, 8px) * var(--motion-art-idle, 0))); }
+  25%   { transform: translateX(calc(var(--art-idle-x, 8px) * var(--motion-art-idle, 0) * -1)); }
+  33.3%, to { transform: translateX(0); }
 }
 @keyframes glim-art-orbit {
-  to   { transform: rotate(360deg); }
+  33.3%, to { transform: rotate(360deg); }
 }
 @keyframes glim-art-burst {
   from { opacity: 0; transform: none; rotate: 1deg; }
@@ -3122,19 +3126,19 @@ div:has(> .kl-net-wide) {
     animation-delay: calc(var(--motion-art-dur) * .6 + var(--layer, 0) * var(--motion-art-step));
   }
   /* An idling part drifts on from the moment its pop ends and circles a small
-     ellipse, its sideways swing a quarter turn ahead of its rise, so it never
-     comes to a stop. Each layer takes its own round, so parts never bob in
-     step. The reach is in the picture's own units, scaled by the level's
-     --motion-art-idle. */
+     ellipse, its sideways swing a quarter turn ahead of its rise. The parts of
+     a picture follow each other by --layer but share one round, so they all
+     rest at the same time. The reach is in the picture's own units, scaled by
+     the level's --motion-art-idle. */
   :root:not([data-motion='off']) .glim-art .glim-art-pop.glim-art-idle {
-    --art-idle-round: calc(var(--motion-art-dur) * (8 + var(--layer, 0) * 1.5));
+    --art-idle-round: calc(var(--motion-art-dur) * 24);
     --art-idle-from: calc(var(--motion-art-dur) * 1.6 + var(--layer, 0) * var(--motion-art-step));
     rotate: 1deg;
     animation:
       glim-art-pop var(--motion-art-dur) var(--motion-spring) backwards,
       glim-fade-in calc(var(--motion-art-dur) / 3) ease-out backwards,
-      glim-art-idle-y var(--art-idle-round) cubic-bezier(.37, 0, .63, 1) infinite,
-      glim-art-idle-x var(--art-idle-round) linear infinite;
+      glim-art-idle-y var(--art-idle-round) cubic-bezier(.37, 0, .63, 1) 18,
+      glim-art-idle-x var(--art-idle-round) cubic-bezier(.37, 0, .63, 1) 18;
     animation-delay:
       calc(var(--motion-art-dur) * .6 + var(--layer, 0) * var(--motion-art-step)),
       calc(var(--motion-art-dur) * .6 + var(--layer, 0) * var(--motion-art-step)),
@@ -3145,7 +3149,7 @@ div:has(> .kl-net-wide) {
      accent idles quicker and further: slower, it would be hard to see, and
      Firefox would leave its drift standing between whole pixels. */
   :root:not([data-motion='off']) :is(.glim-choice-art, .glim-empty-art) .glim-art .glim-art-pop.glim-art-idle {
-    --art-idle-round: calc(var(--motion-art-dur) * 4.5);
+    --art-idle-round: calc(var(--motion-art-dur) * 13.5);
     --art-idle-x: 14px;
     --art-idle-y: -12px;
   }
@@ -3159,21 +3163,20 @@ div:has(> .kl-net-wide) {
     animation:
       glim-art-pop var(--motion-art-dur) var(--motion-spring) backwards,
       glim-fade-in calc(var(--motion-art-dur) / 3) ease-out backwards,
-      glim-art-twinkle calc(var(--motion-art-dur) * 4) ease-in-out infinite;
+      glim-art-twinkle calc(var(--motion-art-dur) * 12) ease-in-out 36;
     animation-delay:
       calc(var(--motion-art-dur) * .6 + var(--layer, 0) * var(--motion-art-step)),
       calc(var(--motion-art-dur) * .6 + var(--layer, 0) * var(--motion-art-step)),
       calc(var(--motion-art-dur) * 1.6 + var(--layer, 0) * var(--motion-art-step) + var(--art-twinkle-beat, 0s));
   }
-  /* An orbiting part circles a point just below it at an even speed, so a
-     small round spark never slows to a crawl. Nothing inside it may turn:
-     Firefox then measures the orbit's fill-box wrongly and flings the part
-     across the page. */
+  /* An orbiting part circles a point just below it once a round. Nothing
+     inside it may turn: Firefox then measures the orbit's fill-box wrongly
+     and flings the part across the page. */
   :root:not([data-motion='off']) .glim-art .glim-art-orbit {
-    --art-orbit-round: calc(var(--motion-art-dur) * (4.5 + var(--layer, 0) * .75));
+    --art-orbit-round: calc(var(--motion-art-dur) * 13.5);
     --art-orbit-from: calc(var(--motion-art-dur) * 1.6 + var(--layer, 0) * var(--motion-art-step));
     transform-origin: 50% calc(50% + var(--art-orbit-r, 12px) * var(--motion-art-idle, 0));
-    animation: glim-art-orbit var(--art-orbit-round) linear infinite;
+    animation: glim-art-orbit var(--art-orbit-round) cubic-bezier(.37, 0, .63, 1) 18;
     animation-delay: var(--art-orbit-from);
   }
   .glim-art .glim-art-turn {
@@ -4064,6 +4067,18 @@ div:has(> .kl-net-wide) {
   color: var(--stone-text);
 }
 .glim-connection-head > .glim-connection-name:has(~ .glim-toggle) { flex-basis: auto; }
+/* An "(i)" stands right after the name, outside the ellipsis that cuts a long one. */
+.glim-connection-name--hint {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  overflow: visible;
+}
+.glim-connection-words {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 /* A person's passkeys and devices often start alike, "iPhone von ...", so
    their names wrap rather than end in an ellipsis. */
 .glim-signin-tile-rows .glim-connection-name {
@@ -4395,6 +4410,10 @@ div:has(> .kl-net-wide) {
   .group:hover > .glim-brand-tile :is(.glim-readme-btn-mark, .glim-house-mark),
   .group:not(.glim-readme-btn-soon):hover .glim-readme-btn-hint {
     color: var(--tile-ink);
+  }
+  .group:not(.glim-readme-btn-soon):hover .glim-readme-btn-hint .glim-info-icon {
+    color: inherit;
+    opacity: 1;
   }
   /* A segment under the pointer is a shade deeper than the unit it lights. */
   .glim-readme-btn-group > .glim-readme-btn:hover {
@@ -7942,8 +7961,10 @@ a.glim-version-number {
     background-color: var(--stone-surface2);
     font-size: var(--text-subline);
   }
-  .glim-signin-forgot {
-    align-self: center;
+  .glim-signin-forgot { align-self: center; }
+
+  /* Bare words that act: under the pointer and the focus only the colour moves. */
+  .glim-text-btn {
     padding: var(--space-1) var(--space-3);
     border: 0;
     border-radius: var(--radius-control);
@@ -7954,15 +7975,16 @@ a.glim-version-number {
     text-decoration: none;
     cursor: pointer;
   }
-  .glim-signin-forgot:is(:hover, :focus-visible, :active) {
+  .glim-text-btn:is(:hover, :focus-visible, :active) {
     color: var(--accent-ink);
     text-decoration: none;
   }
-  .glim-signin-forgot:disabled {
+  .glim-text-btn:disabled {
     color: var(--stone-text-muted);
     cursor: default;
   }
-  .glim-signin-forgot[aria-busy="true"] { cursor: progress; }
+  .glim-text-btn[aria-busy="true"] { cursor: progress; }
+
   .glim-signin-tile {
     display: flex;
     flex-direction: column;
@@ -11764,6 +11786,10 @@ a.glim-version-number {
   }
   .glim-confirm-button:not(.glim-reactive, .glim-btn-icon) {
     min-width: var(--btn-w-xs);
+  }
+  .glim-confirm-button.glim-confirm-button--armed {
+    min-width: max(var(--btn-w-xs), var(--confirm-rest-w, 0px));
+    min-height: var(--confirm-rest-h, 0px);
   }
   .glim-confirm-button--armed,
   .glim-confirm-button--armed:not(:disabled):hover {

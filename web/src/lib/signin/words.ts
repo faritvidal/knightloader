@@ -76,6 +76,8 @@ export function words(t: Translate, lang: string) {
       back: s('back'),
       resetCode: s('logCode'),
       resetCodeTip: s('logCodeTip'),
+      // The log's code and a recovery code differ in shape.
+      resetCodePlaceholder: '',
       newPassword: s('newPassword'),
       confirmPassword: field.confirm,
       setPassword: s('setPassword'),

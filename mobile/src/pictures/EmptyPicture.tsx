@@ -27,23 +27,31 @@ const PLUS = 'M-4.5 -13H4.5V-4.5H13V4.5H4.5V13H-4.5V4.5H-13V-4.5H-4.5Z';
 
 // GlimStone's drift for a picture in an empty state, in the picture's units
 // and in beats of the level's artDur. The mote circles a point its reach below
-// it at an even speed; the plus swings sideways a quarter turn ahead of its
-// rise, so it never comes to a stop.
+// it, and the plus swings sideways a quarter turn ahead of its rise. Both rest
+// after each move and stop for good after eighteen, which spares the battery.
 const MOTE_REACH = 12;
-const MOTE_ROUND = 7.5;
 const PLUS_REACH = { x: 14, y: -12 };
-const PLUS_ROUND = 4.5;
+const MOVE = 4.5;
+const REST = 9;
+const ROUNDS = 18;
+const SWAY = Easing.bezier(0.37, 0, 0.63, 1);
 
-/** useRound runs a value from 0 to 1 every `ms`, for as long as `ms` is not 0. */
-function useRound(ms: number): Animated.Value {
+/** useRound runs a value from 0 to 1 in each round of `beat` milliseconds a beat, unless `beat` is 0. */
+function useRound(beat: number, easing: (t: number) => number): Animated.Value {
   const t = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     t.setValue(0);
-    if (!ms) return;
-    const loop = Animated.loop(Animated.timing(t, { toValue: 1, duration: ms, easing: Easing.linear, useNativeDriver: true }));
+    if (!beat) return;
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(t, { toValue: 1, duration: beat * MOVE, easing, useNativeDriver: true }),
+        Animated.delay(beat * REST),
+      ]),
+      { iterations: ROUNDS },
+    );
     loop.start();
     return () => loop.stop();
-  }, [t, ms]);
+  }, [t, beat, easing]);
   return t;
 }
 
@@ -59,8 +67,8 @@ export function EmptyPicture({ kind }: { kind: EmptyKind }) {
   const paint = useMemo(() => artPalette(c, accent, accentInk, look), [c, accent, accentInk, look]);
   const { pieces, plus, mote } = DRAWINGS[kind]();
 
-  const moteRound = useRound(n.artIdle ? n.artDur * MOTE_ROUND : 0);
-  const plusRound = useRound(plus && n.artIdle ? n.artDur * PLUS_ROUND : 0);
+  const moteRound = useRound(n.artIdle ? n.artDur : 0, SWAY);
+  const plusRound = useRound(plus && n.artIdle ? n.artDur : 0, Easing.linear);
   const reach = MOTE_REACH * n.artIdle * UNIT;
   const orbit = [
     { translateY: reach },
