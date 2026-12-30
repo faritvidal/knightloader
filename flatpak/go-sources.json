@@ -687,17 +687,17 @@
     },
     {
         "type": "file",
-        "url": "https://proxy.golang.org/github.com/junkerderprovinz/gopeed/@v/v0.0.0-20261205142419-6974ad6fecca.mod",
+        "url": "https://proxy.golang.org/github.com/junkerderprovinz/gopeed/@v/v0.0.0-20261228211419-71688b1d91fe.mod",
         "sha256": "afb3fbe28bf9b4ce76a31ea5a609e3d7a9700e683ab4f4a0692776d9b85cc19a",
         "dest": "gomod/github.com/junkerderprovinz/gopeed/@v",
-        "dest-filename": "v0.0.0-20261205142419-6974ad6fecca.mod"
+        "dest-filename": "v0.0.0-20261228211419-71688b1d91fe.mod"
     },
     {
         "type": "file",
-        "url": "https://proxy.golang.org/github.com/junkerderprovinz/gopeed/@v/v0.0.0-20261205142419-6974ad6fecca.zip",
-        "sha256": "eee41a10acb4f8483e9ce00fb0ec29666bd760897aa5b30eba97a316a5e1daeb",
+        "url": "https://proxy.golang.org/github.com/junkerderprovinz/gopeed/@v/v0.0.0-20261228211419-71688b1d91fe.zip",
+        "sha256": "b32538e84b50c0cc080896c0ce0a6449e6c07870e35a109d01f9ea03730514c8",
         "dest": "gomod/github.com/junkerderprovinz/gopeed/@v",
-        "dest-filename": "v0.0.0-20261205142419-6974ad6fecca.zip"
+        "dest-filename": "v0.0.0-20261228211419-71688b1d91fe.zip"
     },
     {
         "type": "file",
@@ -715,17 +715,17 @@
     },
     {
         "type": "file",
-        "url": "https://proxy.golang.org/github.com/junkerderprovinz/parleyport/@v/v1.6.5.mod",
+        "url": "https://proxy.golang.org/github.com/junkerderprovinz/parleyport/@v/v1.6.7.mod",
         "sha256": "b924235e552cda98e2b30fd5603d4791863df01c2dd348ac833bb15968cd9871",
         "dest": "gomod/github.com/junkerderprovinz/parleyport/@v",
-        "dest-filename": "v1.6.5.mod"
+        "dest-filename": "v1.6.7.mod"
     },
     {
         "type": "file",
-        "url": "https://proxy.golang.org/github.com/junkerderprovinz/parleyport/@v/v1.6.5.zip",
-        "sha256": "110c503bdaeb5f29757d46a53e4ffd0d1852fb0daaa65bc853127d60674066a5",
+        "url": "https://proxy.golang.org/github.com/junkerderprovinz/parleyport/@v/v1.6.7.zip",
+        "sha256": "a893dbf913f89bc93ab0dad537d28529f631e4e5fba1012b3ba7e6cedd180275",
         "dest": "gomod/github.com/junkerderprovinz/parleyport/@v",
-        "dest-filename": "v1.6.5.zip"
+        "dest-filename": "v1.6.7.zip"
     },
     {
         "type": "file",
