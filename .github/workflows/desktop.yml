@@ -169,6 +169,8 @@ jobs:
           $app = Start-Process -FilePath $exe -PassThru
           $ytdlp = Join-Path $tools 'yt-dlp.exe'
           $wanted = 'yt-dlp.exe', 'ffmpeg.exe', 'deno.exe', 'qbittorrent-nox.exe'
+          # A release fetches qBittorrent from its own files, which are published after this job.
+          if ($env:GITHUB_REF_TYPE -eq 'tag') { $wanted = $wanted -ne 'qbittorrent-nox.exe' }
           $deadline = (Get-Date).AddMinutes(8)
           do {
             Start-Sleep -Seconds 5
