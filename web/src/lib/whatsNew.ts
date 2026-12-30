@@ -58,6 +58,16 @@ export const RELEASES: Release[] = [
       // The switch is drawn in the Linux desktop app only, so any other shows no way there.
       { id: 'system-programs', text: 'whatsnew.change.systemPrograms', names: { name: 'componentsCard.system' } },
       { id: 'torrents-off', text: 'whatsnew.change.torrentsOff' },
+      { id: 'vidara', text: 'whatsnew.change.vidara' },
+      { id: 'terabytez', text: 'whatsnew.change.terabytez' },
+      {
+        id: 'unpack-events',
+        to: ['/settings/automation'],
+        text: 'whatsnew.change.unpackEvents',
+        names: { name: 'settings.scripts.trigger.extractEvent' },
+      },
+      { id: 'extract-folder', text: 'whatsnew.change.extractFolder', names: { name: 'menu.setExtractFolder' } },
+      { id: 'phone-give', text: 'whatsnew.change.phoneGive' },
     ],
   },
   {

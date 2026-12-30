@@ -137,7 +137,7 @@ export function ScriptsCard({ hue }: { hue: number }) {
   }
 
   return (
-    <Card hue={hue} className="flex flex-col gap-4">
+    <Card hue={hue} data-new="unpack-events" className="flex flex-col gap-4">
       <SectionTitle hint={t('settings.modules.about.scripting')}>{t('settings.module.scripting')}</SectionTitle>
       {rows.length === 0 ? (
         <EmptyState art="script" nested title={t('settings.scripts.empty')} />
