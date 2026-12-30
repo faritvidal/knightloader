@@ -4958,7 +4958,7 @@ export const he: Dict = {
   'whatsnew.change.removeChoice': 'בהסרת הורדה בוחרים מה הולך איתה: רק הקישור, גם הארכיונים שחולצו או כל הקבצים. KnightLoader זוכר את הבחירה.',
   'whatsnew.change.systemPrograms': 'בלינוקס „{name}” לוקח את yt-dlp, FFmpeg, Deno ו־UnRAR ממנהל החבילות שלך.',
   'whatsnew.change.torrentsOff': 'כשהטורנטים כבויים, qBittorrent לא יורד ולא פועל.',
-  'componentsCard.about.unrar': 'מחלץ ארכיוני RAR.',
+  'componentsCard.about.unrar': 'מחלץ ארכיוני RAR לאחר ההורדה.',
   'componentsCard.about.chromium': 'פותח דפים שדורשים דפדפן אמיתי, למשל כשאתה מתחבר לאתר.',
   'componentsCard.system': 'שימוש בתוכנות של המערכת',
   'componentsCard.systemHint': 'yt-dlp, FFmpeg, Deno ו־UnRAR מגיעים אז ממנהל החבילות שלך, ו־KnightLoader מפסיק להוריד ולעדכן אותם. qBittorrent נשאר זה שמגיע עם KnightLoader, כי טראקרים פרטיים מקבלים רק גרסאות מסוימות.',

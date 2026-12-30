@@ -4880,7 +4880,7 @@ export const en = {
   'componentsCard.about.ffmpeg': 'Joins video and audio after a download and converts them to other formats.',
   'componentsCard.about.deno': 'Runs the JavaScript yt-dlp needs to download from YouTube.',
   'componentsCard.about.qbit': 'Downloads torrents and magnet links.',
-  'componentsCard.about.unrar': 'Unpacks RAR archives.',
+  'componentsCard.about.unrar': 'Unpacks RAR archives after the download.',
   'componentsCard.about.chromium': 'Opens pages that need a real browser, for example when you sign in to a site.',
   'componentsCard.system': "Use the system's programs",
   'componentsCard.systemHint': 'yt-dlp, FFmpeg, Deno and UnRAR then come from your package manager, and KnightLoader stops fetching and updating them. qBittorrent stays the one KnightLoader brings, because private trackers admit only certain versions.',

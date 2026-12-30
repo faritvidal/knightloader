@@ -4938,7 +4938,7 @@ export const gl: Dict = {
   'whatsnew.change.removeChoice': 'Ao quitar unha descarga escolles que marcha: só a ligazón, tamén os arquivos extraídos ou todos os ficheiros. KnightLoader lembra a túa escolla.',
   'whatsnew.change.systemPrograms': 'En Linux, «{name}» colle yt-dlp, FFmpeg, Deno e UnRAR do teu xestor de paquetes.',
   'whatsnew.change.torrentsOff': 'Cos torrents desactivados, qBittorrent nin se descarga nin se executa.',
-  'componentsCard.about.unrar': 'Descomprime arquivos RAR.',
+  'componentsCard.about.unrar': 'Descomprime os arquivos RAR despois da descarga.',
   'componentsCard.about.chromium': 'Abre páxinas que precisan un navegador de verdade, por exemplo cando inicias sesión nun sitio.',
   'componentsCard.system': 'Usar os programas do sistema',
   'componentsCard.systemHint': 'yt-dlp, FFmpeg, Deno e UnRAR veñen entón do teu xestor de paquetes, e KnightLoader deixa de descargalos e actualizalos. qBittorrent segue a ser o que trae KnightLoader, porque os trackers privados só admiten certas versións.',

@@ -4950,7 +4950,7 @@ export const ro: Dict = {
   'whatsnew.change.removeChoice': 'Când elimini o descărcare alegi ce dispare odată cu ea: doar linkul, și arhivele dezarhivate sau toate fișierele. KnightLoader îți ține minte alegerea.',
   'whatsnew.change.systemPrograms': 'Pe Linux, „{name}” ia yt-dlp, FFmpeg, Deno și UnRAR din managerul tău de pachete.',
   'whatsnew.change.torrentsOff': 'Cu torrentele oprite, qBittorrent nu este nici descărcat, nici pornit.',
-  'componentsCard.about.unrar': 'Dezarhivează arhivele RAR.',
+  'componentsCard.about.unrar': 'Dezarhivează arhivele RAR după descărcare.',
   'componentsCard.about.chromium': 'Deschide paginile care au nevoie de un browser adevărat, de exemplu când te conectezi la un site.',
   'componentsCard.system': 'Folosește programele sistemului',
   'componentsCard.systemHint': 'yt-dlp, FFmpeg, Deno și UnRAR vin atunci din managerul tău de pachete, iar KnightLoader nu le mai descarcă și nu le mai actualizează. qBittorrent rămâne cel adus de KnightLoader, pentru că trackerele private acceptă doar anumite versiuni.',

@@ -4927,7 +4927,7 @@ export const da: Dict = {
   'whatsnew.change.removeChoice': 'Når du fjerner et download, vælger du, hvad der ryger med: kun linket, også de udpakkede arkiver eller alle filer. KnightLoader husker dit valg.',
   'whatsnew.change.systemPrograms': 'På Linux tager „{name}“ yt-dlp, FFmpeg, Deno og UnRAR fra din pakkehåndtering.',
   'whatsnew.change.torrentsOff': 'Når torrents er slået fra, bliver qBittorrent hverken hentet eller startet.',
-  'componentsCard.about.unrar': 'Pakker RAR-arkiver ud.',
+  'componentsCard.about.unrar': 'Pakker RAR-arkiver ud efter download.',
   'componentsCard.about.chromium': 'Åbner sider, der kræver en rigtig browser, for eksempel når du logger ind på en side.',
   'componentsCard.system': 'Brug systemets programmer',
   'componentsCard.systemHint': 'yt-dlp, FFmpeg, Deno og UnRAR kommer så fra din pakkehåndtering, og KnightLoader holder op med at hente og opdatere dem. qBittorrent er stadig den, KnightLoader har med, fordi private trackere kun lukker bestemte versioner ind.',

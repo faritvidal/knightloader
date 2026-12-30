@@ -4951,7 +4951,7 @@ export const cs: Dict = {
   'whatsnew.change.removeChoice': 'Při odebírání si vybereš, co zmizí: jen odkaz, i rozbalené archivy, nebo všechny soubory. KnightLoader si tvou volbu pamatuje.',
   'whatsnew.change.systemPrograms': 'V Linuxu bere „{name}“ yt-dlp, FFmpeg, Deno a UnRAR z tvého správce balíčků.',
   'whatsnew.change.torrentsOff': 'Když jsou torrenty vypnuté, qBittorrent se nestahuje ani neběží.',
-  'componentsCard.about.unrar': 'Rozbaluje archivy RAR.',
+  'componentsCard.about.unrar': 'Po stažení rozbaluje archivy RAR.',
   'componentsCard.about.chromium': 'Otevírá stránky, které potřebují skutečný prohlížeč, například když se přihlašuješ na nějaké stránce.',
   'componentsCard.system': 'Použít programy systému',
   'componentsCard.systemHint': 'yt-dlp, FFmpeg, Deno a UnRAR pak pocházejí z tvého správce balíčků a KnightLoader je přestane stahovat a aktualizovat. qBittorrent zůstává ten, který přináší KnightLoader, protože soukromé trackery pouštějí jen určité verze.',

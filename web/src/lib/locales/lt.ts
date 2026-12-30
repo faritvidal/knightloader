@@ -4943,7 +4943,7 @@ export const lt: Dict = {
   'whatsnew.change.removeChoice': 'Šalindamas atsisiuntimą renkiesi, kas dingsta kartu: tik nuoroda, ir išpakuoti archyvai ar visi failai. KnightLoader įsimena tavo pasirinkimą.',
   'whatsnew.change.systemPrograms': 'Sistemoje „Linux“ „{name}“ ima yt-dlp, FFmpeg, Deno ir UnRAR iš tavo paketų tvarkytuvės.',
   'whatsnew.change.torrentsOff': 'Kai torentai išjungti, qBittorrent nei atsiunčiamas, nei paleidžiamas.',
-  'componentsCard.about.unrar': 'Išpakuoja RAR archyvus.',
+  'componentsCard.about.unrar': 'Atsisiuntus išpakuoja RAR archyvus.',
   'componentsCard.about.chromium': 'Atveria puslapius, kuriems reikia tikros naršyklės, pavyzdžiui, kai jungiesi prie svetainės.',
   'componentsCard.system': 'Naudoti sistemos programas',
   'componentsCard.systemHint': 'Tada yt-dlp, FFmpeg, Deno ir UnRAR ateina iš tavo paketų tvarkytuvės, o KnightLoader nustoja juos siųsti ir atnaujinti. qBittorrent lieka tas, kurį atsineša KnightLoader, nes privatūs sekikliai priima tik tam tikras versijas.',

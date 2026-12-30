@@ -444,7 +444,7 @@ describe('the Components card', () => {
     await draw();
     expect(names().slice(0, 6)).toEqual(['Chromium', 'Deno', 'FFmpeg', 'qBittorrent', 'UnRAR', 'yt-dlp']);
     expect(version('UnRAR').textContent).toBe('7.30');
-    expect(about('UnRAR')).toBe('Unpacks RAR archives.');
+    expect(about('UnRAR')).toBe('Unpacks RAR archives after the download.');
     expect(version('Chromium').textContent).toBe('159.0.8154.58');
     expect(about('Chromium')).toBe('Opens pages that need a real browser, for example when you sign in to a site.');
     expect(href('Chromium')).toBe('https://chromiumdash.appspot.com/releases?platform=Linux');

@@ -4939,7 +4939,7 @@ export const ar: Dict = {
   'whatsnew.change.removeChoice': 'عند إزالة تنزيل تختار ما يُزال معه: الرابط فقط، أو الأرشيفات المفكوكة أيضًا، أو كل الملفات. ويتذكر KnightLoader اختيارك.',
   'whatsnew.change.systemPrograms': 'على Linux يأخذ «{name}» برامج yt-dlp وFFmpeg وDeno وUnRAR من مدير الحزم لديك.',
   'whatsnew.change.torrentsOff': 'عند إيقاف التورنت لا يُنزَّل qBittorrent ولا يعمل.',
-  'componentsCard.about.unrar': 'يفك ضغط أرشيفات RAR.',
+  'componentsCard.about.unrar': 'يفك ضغط أرشيفات RAR بعد التنزيل.',
   'componentsCard.about.chromium': 'يفتح الصفحات التي تحتاج إلى متصفح حقيقي، مثلًا عند تسجيل الدخول إلى موقع.',
   'componentsCard.system': 'استخدام برامج النظام',
   'componentsCard.systemHint': 'تأتي yt-dlp وFFmpeg وDeno وUnRAR عندئذ من مدير الحزم لديك، ويتوقف KnightLoader عن تنزيلها وتحديثها. ويبقى qBittorrent الذي يأتي مع KnightLoader، لأن المتتبعات الخاصة لا تقبل إلا إصدارات معينة.',

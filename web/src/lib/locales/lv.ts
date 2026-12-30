@@ -4932,7 +4932,7 @@ export const lv: Dict = {
   'whatsnew.change.removeChoice': 'Noņemot lejupielādi, tu izvēlies, kas pazūd līdz ar to: tikai saite, arī izpakotie arhīvi vai visi faili. KnightLoader atceras tavu izvēli.',
   'whatsnew.change.systemPrograms': 'Linux sistēmā „{name}“ ņem yt-dlp, FFmpeg, Deno un UnRAR no tava pakotņu pārvaldnieka.',
   'whatsnew.change.torrentsOff': 'Kad torrenti ir izslēgti, qBittorrent netiek ne lejupielādēts, ne palaists.',
-  'componentsCard.about.unrar': 'Izpako RAR arhīvus.',
+  'componentsCard.about.unrar': 'Pēc lejupielādes izpako RAR arhīvus.',
   'componentsCard.about.chromium': 'Atver lapas, kurām vajag īstu pārlūku, piemēram, kad tu pieraksties kādā vietnē.',
   'componentsCard.system': 'Izmantot sistēmas programmas',
   'componentsCard.systemHint': 'Tad yt-dlp, FFmpeg, Deno un UnRAR nāk no tava pakotņu pārvaldnieka, un KnightLoader tos vairs nelejupielādē un neatjaunina. qBittorrent paliek tas, ko atnes KnightLoader, jo privātie trakeri pieņem tikai noteiktas versijas.',

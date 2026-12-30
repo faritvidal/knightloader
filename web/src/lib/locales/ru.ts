@@ -4921,7 +4921,7 @@ export const ru: Dict = {
   'whatsnew.change.removeChoice': 'При удалении загрузки можно выбрать, что исчезнет вместе с ней: только ссылка, ещё и распакованные архивы или все файлы. KnightLoader запоминает выбор.',
   'whatsnew.change.systemPrograms': 'В Linux «{name}» берёт yt-dlp, FFmpeg, Deno и UnRAR из вашего менеджера пакетов.',
   'whatsnew.change.torrentsOff': 'Когда торренты выключены, qBittorrent не скачивается и не запускается.',
-  'componentsCard.about.unrar': 'Распаковывает архивы RAR.',
+  'componentsCard.about.unrar': 'Распаковывает архивы RAR после загрузки.',
   'componentsCard.about.chromium': 'Открывает страницы, которым нужен настоящий браузер, например когда вы входите на сайт.',
   'componentsCard.system': 'Использовать программы системы',
   'componentsCard.systemHint': 'Тогда yt-dlp, FFmpeg, Deno и UnRAR берутся из вашего менеджера пакетов, а KnightLoader перестаёт их скачивать и обновлять. qBittorrent остаётся тот, что идёт с KnightLoader, потому что закрытые трекеры пускают только определённые версии.',

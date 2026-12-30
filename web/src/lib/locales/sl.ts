@@ -4940,7 +4940,7 @@ export const sl: Dict = {
   'whatsnew.change.removeChoice': 'Pri odstranjevanju prenosa izbereš, kaj gre z njim: samo povezava, tudi razpakirani arhivi ali vse datoteke. KnightLoader si tvojo izbiro zapomni.',
   'whatsnew.change.systemPrograms': 'V Linuxu »{name}« vzame yt-dlp, FFmpeg, Deno in UnRAR iz tvojega upravitelja paketov.',
   'whatsnew.change.torrentsOff': 'Ko so torrenti izklopljeni, se qBittorrent ne prenese in ne zažene.',
-  'componentsCard.about.unrar': 'Razpakira arhive RAR.',
+  'componentsCard.about.unrar': 'Po prenosu razpakira arhive RAR.',
   'componentsCard.about.chromium': 'Odpira strani, ki potrebujejo pravi brskalnik, na primer ko se prijaviš na spletno mesto.',
   'componentsCard.system': 'Uporabi programe sistema',
   'componentsCard.systemHint': 'yt-dlp, FFmpeg, Deno in UnRAR potem pridejo iz tvojega upravitelja paketov, KnightLoader pa jih neha prenašati in posodabljati. qBittorrent ostane tisti, ki ga prinese KnightLoader, ker zasebni sledilniki sprejmejo le določene različice.',

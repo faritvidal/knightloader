@@ -4955,7 +4955,7 @@ export const hr: Dict = {
   'whatsnew.change.removeChoice': 'Pri uklanjanju preuzimanja biraš što odlazi s njim: samo poveznica, i raspakirane arhive ili sve datoteke. KnightLoader pamti tvoj odabir.',
   'whatsnew.change.systemPrograms': 'Na Linuxu „{name}” uzima yt-dlp, FFmpeg, Deno i UnRAR iz tvog upravitelja paketa.',
   'whatsnew.change.torrentsOff': 'Kad su torrenti isključeni, qBittorrent se ne preuzima i ne pokreće.',
-  'componentsCard.about.unrar': 'Raspakirava RAR arhive.',
+  'componentsCard.about.unrar': 'Raspakirava RAR arhive nakon preuzimanja.',
   'componentsCard.about.chromium': 'Otvara stranice koje trebaju pravi preglednik, na primjer kad se prijavljuješ na neku stranicu.',
   'componentsCard.system': 'Koristi programe sustava',
   'componentsCard.systemHint': 'yt-dlp, FFmpeg, Deno i UnRAR tada dolaze iz tvog upravitelja paketa, a KnightLoader ih prestaje preuzimati i ažurirati. qBittorrent ostaje onaj koji donosi KnightLoader, jer privatni trackeri puštaju samo određene verzije.',

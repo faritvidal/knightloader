@@ -4941,7 +4941,7 @@ export const id: Dict = {
   'whatsnew.change.removeChoice': 'Saat menghapus unduhan, kamu memilih apa yang ikut hilang: hanya tautannya, arsip yang sudah diekstrak juga, atau semua berkas. KnightLoader mengingat pilihanmu.',
   'whatsnew.change.systemPrograms': 'Di Linux, “{name}” mengambil yt-dlp, FFmpeg, Deno, dan UnRAR dari pengelola paketmu.',
   'whatsnew.change.torrentsOff': 'Saat torrent dimatikan, qBittorrent tidak diunduh dan tidak berjalan.',
-  'componentsCard.about.unrar': 'Mengekstrak arsip RAR.',
+  'componentsCard.about.unrar': 'Mengekstrak arsip RAR setelah unduhan selesai.',
   'componentsCard.about.chromium': 'Membuka halaman yang memerlukan browser sungguhan, misalnya saat masuk ke sebuah situs.',
   'componentsCard.system': 'Pakai program dari sistem',
   'componentsCard.systemHint': 'yt-dlp, FFmpeg, Deno, dan UnRAR lalu datang dari pengelola paketmu, dan KnightLoader berhenti mengunduh dan memperbaruinya. qBittorrent tetap yang dibawa KnightLoader, karena tracker privat hanya menerima versi tertentu.',
