@@ -27,9 +27,9 @@ import { InfoComponentsCard, type ComponentsCardRow } from './cards';
 // button where there is something to do, and its version. yt-dlp, ffmpeg and
 // Deno share the one switch below them, and Update components at the foot of
 // the card updates them all at once. On Linux the desktop app can run the
-// system's own copies instead, and UnRAR, which otherwise comes with the
-// build, then has a row as well. qBittorrent stays at the version picked on
-// its row, and Yggdrasil and age come with the build.
+// system's own copies instead. qBittorrent stays at the version picked on its
+// row. UnRAR, Yggdrasil and age come with the build, and Chromium with the
+// container image.
 
 type Translate = ReturnType<typeof useT>['t'];
 
@@ -160,7 +160,17 @@ export function ComponentsCard({ deployment, hue }: { deployment: DeploymentInfo
       repoUrl: 'https://github.com/denoland/deno',
       missing: missing('Deno'),
     }),
-    ...(system ? [unrarRow(t, tools.unrar)] : []),
+    // Without UnRAR the built-in reader unpacks RAR, so only the system's
+    // copy is worth a row while it is missing.
+    ...(system || tools?.unrar?.found ? [unrarRow(t, tools?.unrar)] : []),
+    ...(tools?.chromium
+      ? [
+          toolRow(t, 'Chromium', tools.chromium, undefined, {
+            hint: t('componentsCard.about.chromium'),
+            releasePage: 'https://chromiumdash.appspot.com/releases?platform=Linux',
+          }),
+        ]
+      : []),
     qbit,
     ...kit.flatMap((c) => kitRow(t, c)),
     ...(installer
@@ -292,7 +302,7 @@ function toolRow(
   return { name, version: tool?.found ? (tool.version ?? '') : '', ...where, ...status(s) };
 }
 
-/** unrarRow is the system's UnRAR. Without one RAR archives are unpacked all the same, so it is no failure. */
+/** unrarRow does not count a missing UnRAR as a failure, since the built-in reader unpacks RAR too. */
 function unrarRow(t: Translate, unrar: MediaTool | undefined): ComponentsCardRow {
   return {
     name: 'UnRAR',

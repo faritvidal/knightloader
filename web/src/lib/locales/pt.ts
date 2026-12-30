@@ -4932,6 +4932,7 @@ export const pt: Dict = {
   'whatsnew.change.systemPrograms': 'No Linux, «{name}» vai buscar o yt-dlp, o FFmpeg, o Deno e o UnRAR ao teu gestor de pacotes.',
   'whatsnew.change.torrentsOff': 'Com os torrents desligados, o qBittorrent não é transferido nem executado.',
   'componentsCard.about.unrar': 'Extrai arquivos RAR.',
+  'componentsCard.about.chromium': 'Abre páginas que precisam de um navegador a sério, por exemplo quando inicias sessão num site.',
   'componentsCard.system': 'Usar os programas do sistema',
   'componentsCard.systemHint': 'O yt-dlp, o FFmpeg, o Deno e o UnRAR vêm então do teu gestor de pacotes, e o KnightLoader deixa de os transferir e atualizar. O qBittorrent continua a ser o que o KnightLoader traz, porque os trackers privados só aceitam certas versões.',
   'componentsCard.systemUpdates': 'O teu gestor de pacotes atualiza estes programas.',

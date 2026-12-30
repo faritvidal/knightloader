@@ -4942,6 +4942,7 @@ export const ms: Dict = {
   'whatsnew.change.systemPrograms': 'Pada Linux, “{name}” mengambil yt-dlp, FFmpeg, Deno dan UnRAR daripada pengurus pakej anda.',
   'whatsnew.change.torrentsOff': 'Apabila torrent dimatikan, qBittorrent tidak dimuat turun dan tidak berjalan.',
   'componentsCard.about.unrar': 'Mengekstrak arkib RAR.',
+  'componentsCard.about.chromium': 'Membuka halaman yang memerlukan pelayar sebenar, contohnya apabila anda log masuk ke sesebuah laman.',
   'componentsCard.system': 'Guna program sistem',
   'componentsCard.systemHint': 'yt-dlp, FFmpeg, Deno dan UnRAR kemudian datang daripada pengurus pakej anda, dan KnightLoader berhenti memuat turun serta mengemas kininya. qBittorrent kekal yang dibawa oleh KnightLoader, kerana penjejak peribadi hanya menerima versi tertentu.',
   'componentsCard.systemUpdates': 'Pengurus pakej anda mengemas kini program ini.',

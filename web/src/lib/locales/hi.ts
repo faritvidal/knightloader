@@ -4943,6 +4943,7 @@ export const hi: Dict = {
   'whatsnew.change.systemPrograms': 'Linux पर “{name}” yt-dlp, FFmpeg, Deno और UnRAR को आपके पैकेज मैनेजर से लेता है।',
   'whatsnew.change.torrentsOff': 'टॉरेंट बंद होने पर qBittorrent न डाउनलोड होता है, न चलता है।',
   'componentsCard.about.unrar': 'RAR आर्काइव खोलता है।',
+  'componentsCard.about.chromium': 'ऐसे पेज खोलता है जिन्हें असली ब्राउज़र चाहिए, जैसे किसी साइट पर साइन इन करते समय।',
   'componentsCard.system': 'सिस्टम के प्रोग्राम इस्तेमाल करें',
   'componentsCard.systemHint': 'तब yt-dlp, FFmpeg, Deno और UnRAR आपके पैकेज मैनेजर से आते हैं, और KnightLoader उन्हें डाउनलोड और अपडेट करना बंद कर देता है। qBittorrent वही रहता है जो KnightLoader साथ लाता है, क्योंकि निजी ट्रैकर केवल कुछ संस्करण ही मानते हैं।',
   'componentsCard.systemUpdates': 'ये प्रोग्राम आपका पैकेज मैनेजर अपडेट करता है।',

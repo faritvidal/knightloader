@@ -4926,6 +4926,7 @@ export const zh: Dict = {
   'whatsnew.change.systemPrograms': '在 Linux 上，“{name}”会使用包管理器提供的 yt-dlp、FFmpeg、Deno 和 UnRAR。',
   'whatsnew.change.torrentsOff': '关闭 Torrent 后，qBittorrent 既不会下载，也不会运行。',
   'componentsCard.about.unrar': '解压 RAR 压缩包。',
+  'componentsCard.about.chromium': '打开需要真正浏览器的页面，例如在网站上登录时。',
   'componentsCard.system': '使用系统的程序',
   'componentsCard.systemHint': '此时 yt-dlp、FFmpeg、Deno 和 UnRAR 来自你的包管理器，KnightLoader 不再下载和更新它们。qBittorrent 仍使用 KnightLoader 自带的版本，因为私有 Tracker 只接受特定版本。',
   'componentsCard.systemUpdates': '这些程序由你的包管理器更新。',

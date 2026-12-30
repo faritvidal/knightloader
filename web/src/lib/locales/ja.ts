@@ -4939,6 +4939,7 @@ export const ja: Dict = {
   'whatsnew.change.systemPrograms': 'Linux では「{name}」が yt-dlp、FFmpeg、Deno、UnRAR をパッケージマネージャーのものに切り替えます。',
   'whatsnew.change.torrentsOff': 'トレントがオフのときは、qBittorrent をダウンロードも起動もしません。',
   'componentsCard.about.unrar': 'RAR 書庫を展開します。',
+  'componentsCard.about.chromium': 'サイトへのサインインなど、本物のブラウザが必要なページを開きます。',
   'componentsCard.system': 'システムのプログラムを使う',
   'componentsCard.systemHint': 'yt-dlp、FFmpeg、Deno、UnRAR はパッケージマネージャーのものを使い、KnightLoader はダウンロードも更新もしなくなります。qBittorrent だけは KnightLoader 付属のもののままです。プライベートトラッカーが特定のバージョンしか受け付けないためです。',
   'componentsCard.systemUpdates': 'これらのプログラムはパッケージマネージャーが更新します。',

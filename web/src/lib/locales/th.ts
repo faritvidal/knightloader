@@ -4941,6 +4941,7 @@ export const th: Dict = {
   'whatsnew.change.systemPrograms': 'บน Linux “{name}” จะใช้ yt-dlp, FFmpeg, Deno และ UnRAR จากตัวจัดการแพ็กเกจของคุณ',
   'whatsnew.change.torrentsOff': 'เมื่อปิดทอร์เรนต์ไว้ qBittorrent จะไม่ถูกดาวน์โหลดและไม่ทำงาน',
   'componentsCard.about.unrar': 'แตกไฟล์ RAR',
+  'componentsCard.about.chromium': 'เปิดหน้าที่ต้องใช้เบราว์เซอร์จริง เช่น ตอนเข้าสู่ระบบเว็บไซต์',
   'componentsCard.system': 'ใช้โปรแกรมของระบบ',
   'componentsCard.systemHint': 'yt-dlp, FFmpeg, Deno และ UnRAR จะมาจากตัวจัดการแพ็กเกจของคุณ และ KnightLoader จะหยุดดาวน์โหลดและอัปเดตโปรแกรมเหล่านี้ ส่วน qBittorrent ยังเป็นตัวที่มากับ KnightLoader เพราะแทร็กเกอร์ส่วนตัวยอมรับเฉพาะบางเวอร์ชัน',
   'componentsCard.systemUpdates': 'ตัวจัดการแพ็กเกจของคุณเป็นผู้อัปเดตโปรแกรมเหล่านี้',

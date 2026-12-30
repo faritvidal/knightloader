@@ -4930,6 +4930,7 @@ export const ko: Dict = {
   'whatsnew.change.systemPrograms': 'Linux에서 “{name}”은 yt-dlp, FFmpeg, Deno, UnRAR을 패키지 관리자에서 가져옵니다.',
   'whatsnew.change.torrentsOff': '토렌트가 꺼져 있으면 qBittorrent를 다운로드하지도 실행하지도 않습니다.',
   'componentsCard.about.unrar': 'RAR 압축 파일을 풉니다.',
+  'componentsCard.about.chromium': '사이트 로그인처럼 실제 브라우저가 필요한 페이지를 엽니다.',
   'componentsCard.system': '시스템의 프로그램 사용',
   'componentsCard.systemHint': '그러면 yt-dlp, FFmpeg, Deno, UnRAR은 패키지 관리자에서 오고, KnightLoader는 더 이상 내려받거나 업데이트하지 않습니다. qBittorrent는 KnightLoader에 딸린 것을 그대로 씁니다. 비공개 트래커가 특정 버전만 허용하기 때문입니다.',
   'componentsCard.systemUpdates': '이 프로그램들은 패키지 관리자가 업데이트합니다.',

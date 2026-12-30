@@ -29,6 +29,9 @@ type Status struct {
 	JSRuntimes string `json:"jsRuntimes,omitempty"`
 	// Unrar is RARLAB's UnRAR, which unpacks RAR sets when it is there.
 	Unrar Tool `json:"unrar"`
+	// Chromium is the browser the container image brings along, nil elsewhere:
+	// the desktop app uses a browser that is installed anyway.
+	Chromium *Tool `json:"chromium,omitempty"`
 	// Managed is the record of a fetched copy, present whenever one has been
 	// recorded, including when that copy no longer starts, which is the case
 	// somebody needs to be told about. Ytdlp.Source says whether it is the one
@@ -185,6 +188,12 @@ func (p *Prober) probe() Status {
 		st.Unrar.Detail = "no UnRAR that starts: " + where + "; RAR sets are unpacked by the built-in reader"
 	}
 
+	if bin := strings.TrimSpace(os.Getenv("KL_CHROMIUM")); bin != "" {
+		chromium := probeTool(bin, "--version", chromiumVersion)
+		chromium.Source = SourceEnv
+		st.Chromium = &chromium
+	}
+
 	if p.dataDir != "" && !st.System {
 		if rec, err := LoadRecord(p.dataDir); err == nil && rec != nil {
 			st.Managed = rec
@@ -241,6 +250,14 @@ func firstLine(s string) string {
 
 // ytdlpVersion: `yt-dlp --version` prints the version and nothing else.
 func ytdlpVersion(line string) string { return strings.TrimSpace(line) }
+
+// chromiumVersion takes the number out of "Chromium 159.0.8154.58 Alpine Linux".
+func chromiumVersion(line string) string {
+	if f := strings.Fields(line); len(f) > 1 {
+		return f[1]
+	}
+	return line
+}
 
 // ffmpegVersion pulls the version out of "ffmpeg version 6.1.2-r1 Copyright
 // (c) 2000-2024 the FFmpeg developers", the third whitespace token.

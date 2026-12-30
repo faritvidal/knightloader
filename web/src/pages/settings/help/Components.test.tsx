@@ -435,6 +435,28 @@ describe('the Components card', () => {
     expect(href('PommelPorter')).toBe('https://github.com/junkerderprovinz/pommelporter/releases/latest');
   });
 
+  it('lists the UnRAR and the Chromium the image brings along', async () => {
+    answers['/api/mediatools'] = {
+      ...(answers['/api/mediatools'] as object),
+      unrar: { found: true, version: '7.30', source: 'path' },
+      chromium: { found: true, version: '159.0.8154.58', source: 'env' },
+    };
+    await draw();
+    expect(names().slice(0, 6)).toEqual(['Chromium', 'Deno', 'FFmpeg', 'qBittorrent', 'UnRAR', 'yt-dlp']);
+    expect(version('UnRAR').textContent).toBe('7.30');
+    expect(about('UnRAR')).toBe('Unpacks RAR archives.');
+    expect(version('Chromium').textContent).toBe('159.0.8154.58');
+    expect(about('Chromium')).toBe('Opens pages that need a real browser, for example when you sign in to a site.');
+    expect(href('Chromium')).toBe('https://chromiumdash.appspot.com/releases?platform=Linux');
+  });
+
+  it('leaves UnRAR and Chromium out of a build that has neither', async () => {
+    answers['/api/mediatools'] = { ...(answers['/api/mediatools'] as object), unrar: { found: false } };
+    await draw({}, DESKTOP);
+    expect(names()).not.toContain('UnRAR');
+    expect(names()).not.toContain('Chromium');
+  });
+
   it('says what each component is in the (i) beside its name, as a sentence', async () => {
     await draw();
     expect(about('yt-dlp')).toBe(en['componentsCard.about.ytdlp']);

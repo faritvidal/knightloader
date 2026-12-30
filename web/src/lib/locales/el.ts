@@ -4943,6 +4943,7 @@ export const el: Dict = {
   'whatsnew.change.systemPrograms': 'Στο Linux το «{name}» παίρνει τα yt-dlp, FFmpeg, Deno και UnRAR από τον διαχειριστή πακέτων σου.',
   'whatsnew.change.torrentsOff': 'Με τα torrent απενεργοποιημένα, το qBittorrent ούτε κατεβαίνει ούτε εκτελείται.',
   'componentsCard.about.unrar': 'Αποσυμπιέζει αρχεία RAR.',
+  'componentsCard.about.chromium': 'Ανοίγει σελίδες που χρειάζονται κανονικό πρόγραμμα περιήγησης, για παράδειγμα όταν συνδέεσαι σε έναν ιστότοπο.',
   'componentsCard.system': 'Χρήση των προγραμμάτων του συστήματος',
   'componentsCard.systemHint': 'Τα yt-dlp, FFmpeg, Deno και UnRAR έρχονται τότε από τον διαχειριστή πακέτων σου και το KnightLoader σταματά να τα κατεβάζει και να τα ενημερώνει. Το qBittorrent μένει αυτό που φέρνει το KnightLoader, γιατί οι ιδιωτικοί tracker δέχονται μόνο ορισμένες εκδόσεις.',
   'componentsCard.systemUpdates': 'Ο διαχειριστής πακέτων σου ενημερώνει αυτά τα προγράμματα.',

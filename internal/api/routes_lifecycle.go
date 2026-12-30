@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/junkerderprovinz/knightloader/internal/app"
+	"github.com/junkerderprovinz/knightloader/internal/appimage"
 	"github.com/junkerderprovinz/knightloader/internal/buildinfo"
 	"github.com/junkerderprovinz/knightloader/internal/flatpak"
 	"github.com/junkerderprovinz/knightloader/internal/hostos"
@@ -154,11 +155,13 @@ func deploymentInfo(a *app.App) DeploymentInfo {
 		CanQuit:    a.RequestExit != nil,
 		CanRestart: a.RequestExit != nil,
 		Engines:    buildinfo.Modules(engineModules...),
-		Installer:  strings.TrimPrefix(buildinfo.Installer, "v"),
 
 		UpdatesFromStore: flatpak.ID() != "" || update.Packaged(),
 		Packaged:         update.Packaged(),
 		SystemPrograms:   offersSystemPrograms(buildinfo.Deployment, runtime.GOOS, flatpak.ID()),
+	}
+	if carriesInstaller(runtime.GOOS, appimage.Path()) {
+		info.Installer = strings.TrimPrefix(buildinfo.Installer, "v")
 	}
 	if buildinfo.Deployment == "desktop" {
 		info.Note = "this is the desktop build; quit and restart drain the same way closing the window does"
@@ -167,6 +170,12 @@ func deploymentInfo(a *app.App) DeploymentInfo {
 			"entirely by your container's own restart policy, not by which of the two you press; both do the same thing"
 	}
 	return info
+}
+
+// carriesInstaller is false for the Mac's app bundle and for an AppImage, which
+// are started where they lie.
+func carriesInstaller(goos, appImage string) bool {
+	return goos != "darwin" && appImage == ""
 }
 
 func offersSystemPrograms(deployment, goos, flatpakID string) bool {

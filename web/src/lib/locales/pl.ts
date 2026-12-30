@@ -4927,6 +4927,7 @@ export const pl: Dict = {
   'whatsnew.change.systemPrograms': 'W Linuksie „{name}” bierze yt-dlp, FFmpeg, Deno i UnRAR z twojego menedżera pakietów.',
   'whatsnew.change.torrentsOff': 'Gdy torrenty są wyłączone, qBittorrent nie jest ani pobierany, ani uruchamiany.',
   'componentsCard.about.unrar': 'Rozpakowuje archiwa RAR.',
+  'componentsCard.about.chromium': 'Otwiera strony, które wymagają prawdziwej przeglądarki, na przykład gdy logujesz się na jakiejś stronie.',
   'componentsCard.system': 'Używaj programów systemu',
   'componentsCard.systemHint': 'yt-dlp, FFmpeg, Deno i UnRAR pochodzą wtedy z twojego menedżera pakietów, a KnightLoader przestaje je pobierać i aktualizować. qBittorrent pozostaje ten, który przynosi KnightLoader, bo prywatne trackery wpuszczają tylko określone wersje.',
   'componentsCard.systemUpdates': 'Te programy aktualizuje twój menedżer pakietów.',

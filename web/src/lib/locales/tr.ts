@@ -4941,6 +4941,7 @@ export const tr: Dict = {
   'whatsnew.change.systemPrograms': "Linux'ta “{name}”, yt-dlp, FFmpeg, Deno ve UnRAR'ı paket yöneticinden alır.",
   'whatsnew.change.torrentsOff': 'Torrentler kapalıyken qBittorrent ne indirilir ne de çalışır.',
   'componentsCard.about.unrar': 'RAR arşivlerini açar.',
+  'componentsCard.about.chromium': 'Gerçek bir tarayıcı gerektiren sayfaları açar, örneğin bir sitede oturum açtığında.',
   'componentsCard.system': 'Sistemin programlarını kullan',
   'componentsCard.systemHint': 'yt-dlp, FFmpeg, Deno ve UnRAR o zaman paket yöneticinden gelir, KnightLoader da onları indirmeyi ve güncellemeyi bırakır. qBittorrent, KnightLoader ile gelen sürüm olarak kalır, çünkü özel izleyiciler yalnızca belirli sürümleri kabul eder.',
   'componentsCard.systemUpdates': 'Bu programları paket yöneticin günceller.',

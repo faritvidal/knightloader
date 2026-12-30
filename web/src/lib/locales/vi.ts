@@ -4942,6 +4942,7 @@ export const vi: Dict = {
   'whatsnew.change.systemPrograms': 'Trên Linux, “{name}” lấy yt-dlp, FFmpeg, Deno và UnRAR từ trình quản lý gói của bạn.',
   'whatsnew.change.torrentsOff': 'Khi tắt torrent, qBittorrent không được tải về và cũng không chạy.',
   'componentsCard.about.unrar': 'Giải nén kho lưu trữ RAR.',
+  'componentsCard.about.chromium': 'Mở những trang cần trình duyệt thật, ví dụ khi bạn đăng nhập vào một trang web.',
   'componentsCard.system': 'Dùng chương trình của hệ thống',
   'componentsCard.systemHint': 'Khi đó yt-dlp, FFmpeg, Deno và UnRAR đến từ trình quản lý gói của bạn, và KnightLoader ngừng tải về và cập nhật chúng. qBittorrent vẫn là bản đi kèm KnightLoader, vì các tracker riêng tư chỉ chấp nhận một số phiên bản nhất định.',
   'componentsCard.systemUpdates': 'Trình quản lý gói của bạn cập nhật các chương trình này.',

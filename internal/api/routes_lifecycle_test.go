@@ -124,6 +124,22 @@ func TestOnlyTheLinuxDesktopAppOffersTheSystemsPrograms(t *testing.T) {
 	}
 }
 
+func TestTheMacAppAndTheAppImageCarryNoInstaller(t *testing.T) {
+	for _, c := range []struct {
+		goos, appImage string
+		want           bool
+	}{
+		{"windows", "", true},
+		{"linux", "", true},
+		{"linux", "/home/jane/Apps/KnightLoader.AppImage", false},
+		{"darwin", "", false},
+	} {
+		if got := carriesInstaller(c.goos, c.appImage); got != c.want {
+			t.Errorf("%s, AppImage %q: %v, want %v", c.goos, c.appImage, got, c.want)
+		}
+	}
+}
+
 // The server build is a container inside one and a plain server outside, and
 // the cards learn which from the kind.
 func TestDeploymentKindTellsAContainerFromAPlainServer(t *testing.T) {

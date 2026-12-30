@@ -4938,6 +4938,7 @@ export const is: Dict = {
   'whatsnew.change.systemPrograms': 'Á Linux sækir „{name}“ yt-dlp, FFmpeg, Deno og UnRAR í pakkastjórann þinn.',
   'whatsnew.change.torrentsOff': 'Þegar slökkt er á torrentum er qBittorrent hvorki sótt né keyrt.',
   'componentsCard.about.unrar': 'Afþjappar RAR-safnskrár.',
+  'componentsCard.about.chromium': 'Opnar síður sem þurfa alvöru vafra, til dæmis þegar þú skráir þig inn á vef.',
   'componentsCard.system': 'Nota forrit kerfisins',
   'componentsCard.systemHint': 'yt-dlp, FFmpeg, Deno og UnRAR koma þá úr pakkastjóranum þínum og KnightLoader hættir að sækja þau og uppfæra. qBittorrent er áfram það sem fylgir KnightLoader, því lokaðir trackerar hleypa aðeins tilteknum útgáfum inn.',
   'componentsCard.systemUpdates': 'Pakkastjórinn þinn uppfærir þessi forrit.',

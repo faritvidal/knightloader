@@ -4938,6 +4938,7 @@ export const eu: Dict = {
   'whatsnew.change.systemPrograms': 'Linuxen, «{name}» aukerak zure pakete-kudeatzailetik hartzen ditu yt-dlp, FFmpeg, Deno eta UnRAR.',
   'whatsnew.change.torrentsOff': 'Torrentak itzalita daudenean, qBittorrent ez da deskargatzen ezta exekutatzen ere.',
   'componentsCard.about.unrar': 'RAR artxiboak deskonprimitzen ditu.',
+  'componentsCard.about.chromium': 'Benetako nabigatzailea behar duten orriak irekitzen ditu, adibidez gune batean saioa hastean.',
   'componentsCard.system': 'Erabili sistemaren programak',
   'componentsCard.systemHint': 'yt-dlp, FFmpeg, Deno eta UnRAR zure pakete-kudeatzailetik datoz orduan, eta KnightLoaderrek ez ditu gehiago deskargatzen ez eguneratzen. qBittorrent KnightLoaderrek dakarrena da beti, tracker pribatuek bertsio jakin batzuk bakarrik onartzen dituztelako.',
   'componentsCard.systemUpdates': 'Zure pakete-kudeatzaileak eguneratzen ditu programa hauek.',

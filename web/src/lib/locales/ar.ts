@@ -4940,6 +4940,7 @@ export const ar: Dict = {
   'whatsnew.change.systemPrograms': 'على Linux يأخذ «{name}» برامج yt-dlp وFFmpeg وDeno وUnRAR من مدير الحزم لديك.',
   'whatsnew.change.torrentsOff': 'عند إيقاف التورنت لا يُنزَّل qBittorrent ولا يعمل.',
   'componentsCard.about.unrar': 'يفك ضغط أرشيفات RAR.',
+  'componentsCard.about.chromium': 'يفتح الصفحات التي تحتاج إلى متصفح حقيقي، مثلًا عند تسجيل الدخول إلى موقع.',
   'componentsCard.system': 'استخدام برامج النظام',
   'componentsCard.systemHint': 'تأتي yt-dlp وFFmpeg وDeno وUnRAR عندئذ من مدير الحزم لديك، ويتوقف KnightLoader عن تنزيلها وتحديثها. ويبقى qBittorrent الذي يأتي مع KnightLoader، لأن المتتبعات الخاصة لا تقبل إلا إصدارات معينة.',
   'componentsCard.systemUpdates': 'مدير الحزم لديك يحدّث هذه البرامج.',

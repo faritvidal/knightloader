@@ -4943,6 +4943,7 @@ export const bg: Dict = {
   'whatsnew.change.systemPrograms': 'В Linux „{name}“ взема yt-dlp, FFmpeg, Deno и UnRAR от твоя пакетен мениджър.',
   'whatsnew.change.torrentsOff': 'При изключени торенти qBittorrent нито се изтегля, нито работи.',
   'componentsCard.about.unrar': 'Разархивира RAR архиви.',
+  'componentsCard.about.chromium': 'Отваря страници, които имат нужда от истински браузър, например когато влизаш в някой сайт.',
   'componentsCard.system': 'Използване на програмите на системата',
   'componentsCard.systemHint': 'Тогава yt-dlp, FFmpeg, Deno и UnRAR идват от твоя пакетен мениджър, а KnightLoader спира да ги изтегля и обновява. qBittorrent остава този на KnightLoader, защото частните тракери допускат само определени версии.',
   'componentsCard.systemUpdates': 'Твоят пакетен мениджър обновява тези програми.',

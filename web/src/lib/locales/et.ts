@@ -4933,6 +4933,7 @@ export const et: Dict = {
   'whatsnew.change.systemPrograms': 'Linuxis võtab „{name}“ yt-dlp, FFmpegi, Deno ja UnRARi sinu paketihaldurist.',
   'whatsnew.change.torrentsOff': 'Kui torrentid on välja lülitatud, siis qBittorrentit ei laadita alla ega käivitata.',
   'componentsCard.about.unrar': 'Pakib lahti RAR-arhiive.',
+  'componentsCard.about.chromium': 'Avab lehti, mis vajavad päris brauserit, näiteks kui logid mõnele saidile sisse.',
   'componentsCard.system': 'Kasuta süsteemi programme',
   'componentsCard.systemHint': 'yt-dlp, FFmpeg, Deno ja UnRAR tulevad siis sinu paketihaldurist ning KnightLoader ei laadi ega uuenda neid enam ise. qBittorrent jääb KnightLoaderi kaasa toodud versiooniks, sest privaatsed trackerid lubavad ainult kindlaid versioone.',
   'componentsCard.systemUpdates': 'Neid programme uuendab sinu paketihaldur.',

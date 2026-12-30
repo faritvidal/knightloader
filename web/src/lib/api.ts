@@ -3907,6 +3907,8 @@ export interface MediaToolsStatus {
   jsRuntimes?: string;
   /** RARLAB's UnRAR, which unpacks RAR sets when it is there. */
   unrar?: MediaTool;
+  /** The browser the container image brings along, absent elsewhere. */
+  chromium?: MediaTool;
   managed?: YtdlpManagedRecord;
   /** Where a fetched copy lives. Separate from ytdlp.path, which names the
    *  fallback when the recorded copy no longer starts. */

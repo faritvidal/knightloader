@@ -4931,6 +4931,7 @@ export const fa: Dict = {
   'whatsnew.change.systemPrograms': 'در لینوکس «{name}» برنامه‌های yt-dlp، FFmpeg، Deno و UnRAR را از مدیر بستهٔ تو می‌گیرد.',
   'whatsnew.change.torrentsOff': 'وقتی تورنت‌ها خاموش باشند، qBittorrent نه دانلود می‌شود و نه اجرا.',
   'componentsCard.about.unrar': 'بایگانی‌های RAR را باز می‌کند.',
+  'componentsCard.about.chromium': 'صفحه‌هایی را باز می‌کند که به مرورگر واقعی نیاز دارند، مثلاً وقتی وارد سایتی می‌شوی.',
   'componentsCard.system': 'استفاده از برنامه‌های سیستم',
   'componentsCard.systemHint': 'در این حالت yt-dlp، FFmpeg، Deno و UnRAR از مدیر بستهٔ تو می‌آیند و KnightLoader دیگر آن‌ها را دانلود و به‌روز نمی‌کند. qBittorrent همان می‌ماند که KnightLoader همراه دارد، چون ترکرهای خصوصی فقط نسخه‌های مشخصی را می‌پذیرند.',
   'componentsCard.systemUpdates': 'مدیر بستهٔ تو این برنامه‌ها را به‌روز می‌کند.',

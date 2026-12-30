@@ -4943,6 +4943,7 @@ export const fi: Dict = {
   'whatsnew.change.systemPrograms': 'Linuxissa ”{name}” ottaa yt-dlp:n, FFmpegin, Denon ja UnRARin paketinhallinnastasi.',
   'whatsnew.change.torrentsOff': 'Kun torrentit on kytketty pois, qBittorrentia ei ladata eikä käynnistetä.',
   'componentsCard.about.unrar': 'Purkaa RAR-arkistot.',
+  'componentsCard.about.chromium': 'Avaa sivut, jotka tarvitsevat oikean selaimen, esimerkiksi kun kirjaudut jollekin sivustolle.',
   'componentsCard.system': 'Käytä järjestelmän ohjelmia',
   'componentsCard.systemHint': 'yt-dlp, FFmpeg, Deno ja UnRAR tulevat silloin paketinhallinnastasi, eikä KnightLoader enää lataa tai päivitä niitä. qBittorrent on edelleen KnightLoaderin mukana tuleva, koska yksityiset trackerit hyväksyvät vain tietyt versiot.',
   'componentsCard.systemUpdates': 'Paketinhallintasi päivittää nämä ohjelmat.',

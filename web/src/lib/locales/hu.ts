@@ -4943,6 +4943,7 @@ export const hu: Dict = {
   'whatsnew.change.systemPrograms': 'Linuxon a(z) „{name}” a yt-dlp, az FFmpeg, a Deno és az UnRAR programot a csomagkezelődből veszi.',
   'whatsnew.change.torrentsOff': 'Kikapcsolt torrentek mellett a qBittorrent nem töltődik le és nem is fut.',
   'componentsCard.about.unrar': 'Kicsomagolja a RAR-archívumokat.',
+  'componentsCard.about.chromium': 'Megnyitja azokat az oldalakat, amelyekhez igazi böngésző kell, például amikor bejelentkezel egy oldalra.',
   'componentsCard.system': 'A rendszer programjainak használata',
   'componentsCard.systemHint': 'A yt-dlp, az FFmpeg, a Deno és az UnRAR ekkor a csomagkezelődből jön, a KnightLoader pedig nem tölti le és nem frissíti őket többé. A qBittorrent továbbra is az, amelyet a KnightLoader hoz magával, mert a privát trackerek csak bizonyos verziókat engednek be.',
   'componentsCard.systemUpdates': 'Ezeket a programokat a csomagkezelőd frissíti.',

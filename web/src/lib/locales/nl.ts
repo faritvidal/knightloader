@@ -4925,6 +4925,7 @@ export const nl: Dict = {
   'whatsnew.change.systemPrograms': 'Op Linux haalt “{name}” yt-dlp, FFmpeg, Deno en UnRAR uit je pakketbeheer.',
   'whatsnew.change.torrentsOff': 'Staan torrents uit, dan wordt qBittorrent niet gedownload en niet gestart.',
   'componentsCard.about.unrar': 'Pakt RAR-archieven uit.',
+  'componentsCard.about.chromium': 'Opent pagina\'s die een echte browser nodig hebben, bijvoorbeeld als je je bij een site aanmeldt.',
   'componentsCard.system': "Programma's van het systeem gebruiken",
   'componentsCard.systemHint': 'yt-dlp, FFmpeg, Deno en UnRAR komen dan uit je pakketbeheer, en KnightLoader downloadt ze niet meer en werkt ze niet meer bij. qBittorrent blijft de versie die KnightLoader meebrengt, omdat besloten trackers alleen bepaalde versies toelaten.',
   'componentsCard.systemUpdates': "Je pakketbeheer werkt deze programma's bij.",

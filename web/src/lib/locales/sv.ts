@@ -4942,6 +4942,7 @@ export const sv: Dict = {
   'whatsnew.change.systemPrograms': 'På Linux hämtar ”{name}” yt-dlp, FFmpeg, Deno och UnRAR från din pakethanterare.',
   'whatsnew.change.torrentsOff': 'När torrenter är avstängda varken laddas qBittorrent ner eller startas.',
   'componentsCard.about.unrar': 'Packar upp RAR-arkiv.',
+  'componentsCard.about.chromium': 'Öppnar sidor som kräver en riktig webbläsare, till exempel när du loggar in på en webbplats.',
   'componentsCard.system': 'Använd systemets program',
   'componentsCard.systemHint': 'yt-dlp, FFmpeg, Deno och UnRAR kommer då från din pakethanterare, och KnightLoader slutar ladda ner och uppdatera dem. qBittorrent är fortfarande den som KnightLoader har med sig, eftersom privata trackers bara släpper in vissa versioner.',
   'componentsCard.systemUpdates': 'Din pakethanterare uppdaterar de här programmen.',

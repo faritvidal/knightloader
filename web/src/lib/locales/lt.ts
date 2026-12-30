@@ -4944,6 +4944,7 @@ export const lt: Dict = {
   'whatsnew.change.systemPrograms': 'Sistemoje „Linux“ „{name}“ ima yt-dlp, FFmpeg, Deno ir UnRAR iš tavo paketų tvarkytuvės.',
   'whatsnew.change.torrentsOff': 'Kai torentai išjungti, qBittorrent nei atsiunčiamas, nei paleidžiamas.',
   'componentsCard.about.unrar': 'Išpakuoja RAR archyvus.',
+  'componentsCard.about.chromium': 'Atveria puslapius, kuriems reikia tikros naršyklės, pavyzdžiui, kai jungiesi prie svetainės.',
   'componentsCard.system': 'Naudoti sistemos programas',
   'componentsCard.systemHint': 'Tada yt-dlp, FFmpeg, Deno ir UnRAR ateina iš tavo paketų tvarkytuvės, o KnightLoader nustoja juos siųsti ir atnaujinti. qBittorrent lieka tas, kurį atsineša KnightLoader, nes privatūs sekikliai priima tik tam tikras versijas.',
   'componentsCard.systemUpdates': 'Šias programas atnaujina tavo paketų tvarkytuvė.',
