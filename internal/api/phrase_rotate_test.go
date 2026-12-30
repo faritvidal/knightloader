@@ -271,6 +271,8 @@ func TestADeviceTakenOutInTheFortressIsOutOnTheOldPhraseToo(t *testing.T) {
 	old := phraseGroup(t, a)
 	applyRelay(a)
 	approve(t, a, "phone", member.KindMobile)
+	// The old group closes once nobody is left in it to wait for.
+	approve(t, a, "tablet", member.KindMobile)
 	_, words := newWords(t)
 	if code, raw := postJSON(t, http.MethodPost, srv.URL+"/api/fortress/join", map[string]string{"phrase": words}); code != http.StatusOK {
 		t.Fatalf("join answered %d: %s", code, raw)

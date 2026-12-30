@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -117,12 +118,17 @@ func TestTheHealthReportNamesAFailedFeedWithoutItsKey(t *testing.T) {
 	if _, err := a.ApplySettings(s); err != nil {
 		t.Fatal(err)
 	}
-	deadline := time.Now().Add(5 * time.Second)
-	for !strings.Contains(getWithToken(t, srv.URL, "/api/health/detail", admin), "apikey=redacted") {
+	// The report shares one probe for half a minute, so it is asked only once
+	// the feed has failed.
+	deadline := time.Now().Add(30 * time.Second)
+	for !slices.ContainsFunc(a.FeedHealth(), func(h feed.Health) bool { return h.LastError != "" }) {
 		if time.Now().After(deadline) {
-			t.Fatal("the report never named the failed feed, or this test proves nothing")
+			t.Fatal("the feed never failed")
 		}
 		time.Sleep(20 * time.Millisecond)
+	}
+	if body := getWithToken(t, srv.URL, "/api/health/detail", admin); !strings.Contains(body, "apikey=redacted") {
+		t.Fatalf("the report does not name the failed feed, so this test proves nothing: %s", body)
 	}
 	for _, token := range []string{read, admin} {
 		if body := getWithToken(t, srv.URL, "/api/health/detail", token); strings.Contains(body, "FEEDLEAK") {
