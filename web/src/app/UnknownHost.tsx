@@ -50,9 +50,9 @@ export function UnknownHost({ host, onAgain }: { host: string; onAgain: () => Pr
       onSignIn={async () => ({ ok: true })}
       step={
         <div className="glim-signin-form text-sm text-stone-text">
-          <h2 className="break-words font-medium">
-            {t('hosts.unknown', { host })} <InfoBubble tip={t('hosts.why')} />
-          </h2>
+          <div className="font-medium">
+            <h2 className="inline break-words">{t('hosts.unknown', { host })}</h2> <InfoBubble tip={t('hosts.why')} />
+          </div>
           <p className="break-words">{t('hosts.how', { host })}</p>
           {HOST_NAME.test(host) && (
             <div className="flex flex-col gap-1.5">

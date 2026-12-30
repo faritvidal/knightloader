@@ -95,8 +95,9 @@ const two = [
 const need = (at) => two.reduce((sum, b) => sum + fit.buttonWidth(b, at), fit.ROW_GAP);
 expect('a row with room keeps its normal size', fit.buttonRowFit(two, need('roomy')), 'roomy');
 expect('then the buttons move closer together', fit.buttonRowFit(two, need('roomy') - 1), 'tight');
-expect('then they drop their glyphs', fit.buttonRowFit(two, need('tight') - 1), 'words');
-expect('and only then they wrap, at their normal size', fit.buttonRowFit(two, need('words') - 1), 'roomy');
+expect('and then they wrap, at their normal size', fit.buttonRowFit(two, need('tight') - 1), 'roomy');
+expect('in the foot of a sheet they drop their glyphs first', fit.buttonRowFit(two, need('tight') - 1, true), 'words');
+expect('and wrap only then', fit.buttonRowFit(two, need('words') - 1, true), 'roomy');
 expect('a question with room stands beside the others', fit.questionCovers([two[0]], two[1], need('roomy'), 'roomy'), false);
 expect('a longer one covers the row', fit.questionCovers([two[0]], { word: 200, glyph: 18 }, need('roomy'), 'roomy'), true);
 

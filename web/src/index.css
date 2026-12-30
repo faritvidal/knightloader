@@ -1107,6 +1107,11 @@ body {
   text-wrap: balance;
   letter-spacing: var(--tracking-status);
 }
+/* The box that holds a heading and its (i) carries the type. */
+:is(.glim-section-badge, .glim-eyebrow, .kl-window-head) > :is(h2, h3) {
+  letter-spacing: inherit;
+}
+.kl-window-head > h2 { display: inline; }
 :is(b, strong) {
   font-weight: var(--font-weight-strong);
 }
@@ -6252,6 +6257,17 @@ a.glim-version-number {
     line-height: 1.25;
     overflow-wrap: break-word;
   }
+  /* A notch's (i) stands beside the heading, so the heading's name is the
+     title alone. */
+  .glim-badge > h2 {
+    display: flex;
+    align-items: center;
+    gap: inherit;
+    min-width: 0;
+    margin: 0;
+    font: inherit;
+    letter-spacing: inherit;
+  }
   .glim-badge--icon-only {
     padding-inline: 0;
     aspect-ratio: 1;
@@ -6547,7 +6563,7 @@ a.glim-version-number {
     background-color: var(--accent);
     background-image: var(--light-sheen);
     color: var(--accent-contrast);
-    font-weight: 600;
+    font-weight: var(--font-weight-strong);
     box-shadow: var(--elevation-accent), var(--light-halo);
   }
   .glim-sel-tile > svg {
@@ -6861,6 +6877,12 @@ a.glim-version-number {
     font-weight: 600;
     line-height: 1.25rem;
     letter-spacing: var(--tracking-section);
+  }
+  .glim-subcard-title > h3 {
+    min-width: 0;
+    margin: 0;
+    font: inherit;
+    letter-spacing: inherit;
   }
   .glim-entry-end {
     display: flex;
@@ -8950,10 +8972,14 @@ a.glim-version-number {
   .glim-num-wrap:has(> .glim-num-unit) > .glim-num-field { width: 9rem; }
   .glim-num-wrap:has(> .glim-num-unit) > .glim-num-field:not(:placeholder-shown) { padding-inline-end: calc(var(--num-unit-end) + var(--num-unit-room)); }
   .glim-num-wrap > .glim-num-field:placeholder-shown + .glim-num-unit { display: none; }
+  .glim-field-row--short > .glim-num-wrap:has(> .glim-num-unit) { --num-unit-end: var(--space-11); }
+  .glim-field-row--short > .glim-num-wrap:has(> .glim-num-unit) > .glim-num-field { width: 7.5rem; }
   /* Under a coarse pointer the two arrows stand side by side, each 2rem wide. */
   @media (pointer: coarse) {
     .glim-num-wrap:has(> .glim-num-unit) { --num-unit-end: calc(4rem + var(--space-4)); }
     .glim-num-wrap:has(> .glim-num-unit) > .glim-num-field { width: 11.5rem; }
+    .glim-field-row--short > .glim-num-wrap:has(> .glim-num-unit) { --num-unit-end: calc(4rem + var(--space-2)); }
+    .glim-field-row--short > .glim-num-wrap:has(> .glim-num-unit) > .glim-num-field { width: 10rem; }
   }
 
   /* The unit field (UnitField) puts a quiet picker in the unit's place. It is

@@ -134,7 +134,7 @@ describe('PaypalDialog', () => {
   it("leads with PayPal's logo and lettering instead of a heading", async () => {
     await openWindow();
     expect(document.querySelector('[role="dialog"] .kl-window-stage .kl-window-logo--wordmark svg')).not.toBeNull();
-    expect(document.querySelector('[role="dialog"] h2')!.className).toContain('kl-window-head--in-logo');
+    expect(document.querySelector('[role="dialog"] h2')!.parentElement!.className).toContain('kl-window-head--in-logo');
   });
 
   it('draws PayPal buttons in a light box', async () => {

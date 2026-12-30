@@ -2069,8 +2069,8 @@ export function SectionTitle({
    * Names the heading's words so a window can point `aria-labelledby` at
    * them. Modal is the one caller that has to say which element is its
    * accessible name, and pointing at the real heading beats copying the words
-   * into an aria-label that could later disagree with them. The id sits on the
-   * words rather than the h2, or the text of the (i) would join the name.
+   * into an aria-label that could later disagree with them. The (i) stands
+   * beside the h2, or its text would join the name.
    */
   id?: string;
 }) {
@@ -2092,12 +2092,12 @@ export function SectionTitle({
   // is true exactly when there is something to inherit. `hue` is for a title
   // with no hued card above it and sets the properties here.
   const title = (
-    <h2 className="flex items-center">
-      <span className={`${hued}${grouped ? '' : `${notch} `}${look}`} style={hueStyle}>
-        <span id={id}>{children}</span>
+    <div className="flex items-center">
+      <div className={`${hued}${grouped ? '' : `${notch} `}${look}`} style={hueStyle}>
+        <h2 id={id}>{children}</h2>
         {hint && <InfoBubble tip={hint} label={hintLabel} onColor />}
-      </span>
-    </h2>
+      </div>
+    </div>
   );
   return (
     <div className="flex items-center gap-3">
@@ -2312,10 +2312,10 @@ export function Modal({
               </div>
             )}
             <div className="kl-window-lead">
-              <h2 className={`kl-window-head ${titleInLogo ? 'kl-window-head--in-logo' : ''}`}>
-                <span id={titleId}>{title}</span>
+              <div className={`kl-window-head ${titleInLogo ? 'kl-window-head--in-logo' : ''}`}>
+                <h2 id={titleId}>{title}</h2>
                 {hint && <InfoBubble tip={hint} />}
-              </h2>
+              </div>
               {sub && (
                 <p className="kl-window-sub glim-num" aria-live="polite">
                   {sub}
@@ -2344,7 +2344,7 @@ export function Modal({
         {footer && (
           <div
             ref={watchButtonRowFit}
-            className="glim-modal-foot flex flex-wrap items-center justify-end gap-3 data-[row-fit=tight]:gap-2 data-[row-fit=words]:gap-2"
+            className="glim-modal-foot glim-window-actions flex flex-wrap items-center justify-end gap-3 data-[row-fit=tight]:gap-2 data-[row-fit=words]:gap-2"
           >
             {(aside || mute) && (
               <span className="kl-window-aside">

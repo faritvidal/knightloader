@@ -20,13 +20,15 @@ const same = (a: ButtonParts | undefined, b: ButtonParts) => a?.word === b.word 
 /**
  * GlimStone's row of buttons at the end of a card: each as wide as its words,
  * on one line while it can be. Short of room they move closer together, then
- * drop their glyphs, and only then wrap. A question without room beside the
- * others takes the whole row, so the second press lands where the first did.
+ * wrap. The foot of a sheet drops the glyphs before it wraps. A question
+ * without room beside the others takes the whole row, so the second press lands
+ * where the first did.
  *
  * It needs a line of its own. Beside something else it is as wide as its
  * buttons, so every fit it picks changes the room it was picked for.
  */
 export function ButtonRow({ style, children }: { style?: StyleProp<ViewStyle>; children: ReactNode }) {
+  const inSheet = useContext(SheetFoot);
   const height = useRef(0);
   const [room, setRoom] = useState(0);
   const [parts, setParts] = useState<Record<string, ButtonParts>>({});
@@ -46,11 +48,11 @@ export function ButtonRow({ style, children }: { style?: StyleProp<ViewStyle>; c
   }, []);
 
   const value = useMemo(() => {
-    const fit = buttonRowFit(Object.values(parts), room);
+    const fit = buttonRowFit(Object.values(parts), room, inSheet);
     const others = Object.entries(parts).flatMap(([id, p]) => (id === question?.id ? [] : [p]));
     const covers = question !== null && questionCovers(others, question.parts, room, fit);
     return { fit, over: covers ? { id: question.id, height: height.current } : null, report };
-  }, [parts, question, room, report]);
+  }, [parts, question, room, inSheet, report]);
 
   return (
     <ButtonRowContext.Provider value={value}>

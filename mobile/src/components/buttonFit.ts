@@ -30,10 +30,11 @@ function rowWidth(buttons: ButtonParts[], fit: RowFit): number {
   return buttons.reduce((sum, b) => sum + buttonWidth(b, fit) + ROW_GAP, -ROW_GAP);
 }
 
-/** The first fit that keeps the buttons on one line. A row that none of them helps wraps at its normal size. */
-export function buttonRowFit(buttons: ButtonParts[], room: number): RowFit {
+/** The first fit that keeps the buttons on one line. A row that none of them helps wraps at its normal size, and only the foot of a sheet gives up its glyphs before that. */
+export function buttonRowFit(buttons: ButtonParts[], room: number, inSheet = false): RowFit {
   if (!room) return 'roomy';
-  return (['roomy', 'tight', 'words'] as const).find((fit) => rowWidth(buttons, fit) <= room) ?? 'roomy';
+  const fits: RowFit[] = inSheet ? ['roomy', 'tight', 'words'] : ['roomy', 'tight'];
+  return fits.find((fit) => rowWidth(buttons, fit) <= room) ?? 'roomy';
 }
 
 /** Whether a button's question has no room beside the others, so it takes the whole row. */

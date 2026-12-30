@@ -55,7 +55,7 @@ describe('CoffeeDialog', () => {
     await act(async () => button('Buy me a coffee').click());
     const dialog = document.querySelector('[role="dialog"]')!;
     expect(dialog.querySelectorAll('.kl-window-logo--wordmark svg path')).toHaveLength(7);
-    expect(dialog.querySelector('h2')!.className).toContain('kl-window-head--in-logo');
+    expect(dialog.querySelector('h2')!.parentElement!.className).toContain('kl-window-head--in-logo');
   });
 
   it('closes on Escape and takes the frame with it', async () => {

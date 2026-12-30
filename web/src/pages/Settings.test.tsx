@@ -98,7 +98,7 @@ const buttons = () => host.querySelector('[data-testid="buttons"]')!.textContent
 
 /** The switch of the row labelled label, found as the nearest switch to its text. */
 function switchOf(label: string): HTMLElement {
-  const text = [...host.querySelectorAll('label, span, p')].find((el) => el.textContent === label)!;
+  const text = [...host.querySelectorAll('label, span, p, h2')].find((el) => el.textContent === label)!;
   let box: Element | null = text;
   while (box && !box.querySelector('[role="switch"]')) box = box.parentElement;
   return box!.querySelector('[role="switch"]')!;

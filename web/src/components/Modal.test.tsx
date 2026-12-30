@@ -119,5 +119,5 @@ it('leaves the name to the logo where the logo spells it out', async () => {
   const dialog = document.querySelector('[role="dialog"]')!;
   const named = document.getElementById(dialog.getAttribute('aria-labelledby')!)!;
   expect(named.textContent).toBe('Beta');
-  expect(named.closest('h2')!.className).toContain('kl-window-head--in-logo');
+  expect(named.parentElement!.className).toContain('kl-window-head--in-logo');
 });

@@ -48,8 +48,8 @@ async function show() {
 
 it('carries its title and its (i) as the badge of the card, with the button that closes it beside', async () => {
   await show();
-  const badge = host.querySelector('.glim-card h2 > .glim-section-badge')!;
-  expect(badge.textContent).toContain('12 links rejected');
+  const badge = host.querySelector('.glim-card .glim-section-badge')!;
+  expect(badge.querySelector('h2')!.textContent).toBe('12 links rejected');
   expect(badge.querySelector('.glim-info-icon')).not.toBeNull();
   const close = host.querySelector('section > :first-child > button:last-child')!;
   expect(close.textContent || close.getAttribute('aria-label')).toBe('Dismiss');
