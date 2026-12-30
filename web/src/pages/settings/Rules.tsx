@@ -403,21 +403,10 @@ function RuleCards() {
         )}
 
         <CardFoot>
-          {/* One bubble per button, since Import and Export do different things. */}
-          <Button
-            kind="secondary"
-            icon={<IconImport />}
-            hint={t('settings.rules.importTitle')}
-            onClick={() => fileInput.current?.click()}
-          >
+          <Button kind="secondary" icon={<IconImport />} onClick={() => fileInput.current?.click()}>
             {t('settings.rules.import')}
           </Button>
-          <Button
-            kind="secondary"
-            icon={<IconExport />}
-            hint={t('settings.rules.exportTitle')}
-            onClick={exportJSON}
-          >
+          <Button kind="secondary" icon={<IconExport />} onClick={exportJSON}>
             {t('settings.rules.export')}
           </Button>
           <Button kind="secondary" icon={<IconAdd width={16} height={16} />} onClick={add}>

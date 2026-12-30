@@ -387,18 +387,12 @@ export function FeedsCard({ hue }: { hue: number }) {
         </ul>
       )}
       <CardFoot>
-        <Button
-          kind="secondary"
-          icon={<IconImport />}
-          hint={t('settings.feeds.importHint')}
-          onClick={() => fileInput.current?.click()}
-        >
+        <Button kind="secondary" icon={<IconImport />} onClick={() => fileInput.current?.click()}>
           {t('settings.feeds.import')}
         </Button>
         <Button
           kind="secondary"
           icon={<IconExport />}
-          hint={t('settings.feeds.exportHint')}
           disabled={rows.length === 0}
           onClick={() => void exportFile()}
         >

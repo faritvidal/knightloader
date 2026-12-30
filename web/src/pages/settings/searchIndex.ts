@@ -191,8 +191,8 @@ export const SETTINGS_INDEX: Record<string, SettingsCard[]> = {
       title: 'settings.module.feeds',
       hint: 'settings.feeds.titleHint',
       rows: [
-        { key: 'settings.feeds.import', hint: 'settings.feeds.importHint' },
-        { key: 'settings.feeds.export', hint: 'settings.feeds.exportHint' },
+        { key: 'settings.feeds.import' },
+        { key: 'settings.feeds.export' },
         { key: 'settings.feeds.kind', hint: 'settings.feeds.kindHint' },
         { key: 'settings.feeds.url', hint: 'settings.feeds.urlHint' },
         { key: 'settings.feeds.channelUrl', hint: 'settings.feeds.channelUrlHint' },
@@ -735,11 +735,8 @@ export const SETTINGS_INDEX: Record<string, SettingsCard[]> = {
         'settings.rules.sectionIf',
         'settings.rules.sectionThen',
       ],
-      // The (i) inside the Import and Export buttons, the variables menu's,
-      // and the open rule's.
+      // The (i) of the variables menu and of the open rule.
       body: [
-        'settings.rules.importTitle',
-        'settings.rules.exportTitle',
         'settings.rules.variablesHint',
         'settings.rules.nameHint',
         'settings.rules.ifHint',
