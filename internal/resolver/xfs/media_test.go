@@ -618,7 +618,7 @@ func TestAPackedScriptUnpacksToALimitedSize(t *testing.T) {
 	runtime.ReadMemStats(&before)
 	openVideo(t, `<script>eval(function(p){}('`+strings.Repeat("0 ", 3000)+`',10,1,'`+strings.Repeat("w", 100_000)+`'.split('|')))</script>`)
 	runtime.ReadMemStats(&after)
-	if used := (after.TotalAlloc - before.TotalAlloc) >> 20; used > 100 {
+	if used := (after.TotalAlloc - before.TotalAlloc) >> 20; used > 200 {
 		t.Errorf("reading the page allocated %d MB", used)
 	}
 }

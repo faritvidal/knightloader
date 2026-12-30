@@ -383,8 +383,8 @@ func TestGenerationPathRefusesAnIndexItDoesNotKeep(t *testing.T) {
 // same argument TestDiagnosticsShipsNoPaths pins for the store and settings
 // paths.
 func TestRedactedDropsThePath(t *testing.T) {
-	st := FileState{Enabled: true, Path: `C:\Users\Someone\AppData\kl\logs\knightloader.log`, Bytes: 42,
-		Problem: `open C:\Users\Someone\AppData\kl\logs\knightloader.log: access is denied`}
+	path := filepath.Join("Users", "Someone", "AppData", "kl", "logs", "knightloader.log")
+	st := FileState{Enabled: true, Path: path, Bytes: 42, Problem: "open " + path + ": access is denied"}
 	got := st.Redacted()
 	if got.Path != "" {
 		t.Errorf("Redacted().Path = %q, want empty", got.Path)

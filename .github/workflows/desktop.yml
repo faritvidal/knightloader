@@ -173,7 +173,9 @@ jobs:
           do {
             Start-Sleep -Seconds 5
             if ($app.HasExited) { throw "KnightLoader exited with code $($app.ExitCode)" }
-            $fetched = @(Get-ChildItem $tools -Recurse -File -Include $wanted -ErrorAction SilentlyContinue)
+            # A download is unpacked in a dot folder first and moved out of it.
+            $fetched = @(Get-ChildItem $tools -Recurse -File -Include $wanted -ErrorAction SilentlyContinue |
+              Where-Object { $_.FullName -notmatch '[\\/]\.' })
           } until ($fetched.Count -ge $wanted.Count -or (Get-Date) -gt $deadline)
           $missing = $wanted | Where-Object { $_ -notin $fetched.Name }
           if ($missing) { throw "did not arrive within eight minutes: $missing" }
