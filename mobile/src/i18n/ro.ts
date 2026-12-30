@@ -793,7 +793,7 @@ export const ro: Dict = {
   'versionCard.store': 'Actualizările vin prin {store}.',
   'versionCard.unreleased': '{version}, nu este o versiune publicată',
   'componentsCard.title': 'Componente',
-  'componentsCard.design': 'Sistemul de design din care e construită interfața.',
+  'componentsCard.design': 'Interfața este construită cu acest sistem de design.',
   'settings.help': 'Ajutor',
   'versionCard.anyStore': 'Actualizările vin prin magazinul din care ai aplicația.',
   'versionCard.direct': 'Versiunile noi se descarcă de pe pagina de lansări.',

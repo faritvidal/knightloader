@@ -3,6 +3,7 @@ package api
 import (
 	"net/http"
 	"runtime/debug"
+	"slices"
 
 	"github.com/junkerderprovinz/knightloader/internal/app"
 	"github.com/junkerderprovinz/parleyport/kit/components"
@@ -24,7 +25,7 @@ func registerComponents(reg *Registry, a *app.App) {
 		})
 
 	reg.Add(http.MethodGet, "/api/components/kit",
-		"the parts the group connections and the encryption are built on, Yggdrasil, age and Adiantum, each with the version this build carries",
+		"the parts the group connections and the encryption are built on, ParleyPort, Yggdrasil, age and Adiantum, each with the version this build carries",
 		func(w http.ResponseWriter, r *http.Request) {
 			writeJSON(w, kitComponents())
 		})
@@ -56,12 +57,20 @@ func kitComponents() []kitComponent {
 	for _, c := range components.List() {
 		out = append(out, kitComponent{Name: c.Name, Version: c.Version, RepoURL: c.RepoURL})
 	}
-	// Adiantum encrypts the database, and ParleyPort's list leaves it out.
+	// ParleyPort 1.6.7 names what it is built on and leaves itself out, and
+	// Adiantum, which encrypts the database, is no part of it.
+	own := map[string]kitComponent{
+		"github.com/junkerderprovinz/parleyport": {Name: "ParleyPort", RepoURL: "https://github.com/junkerderprovinz/parleyport"},
+		"lukechampine.com/adiantum":              {Name: "Adiantum", RepoURL: "https://github.com/lukechampine/adiantum"},
+	}
 	if info, ok := debug.ReadBuildInfo(); ok {
 		for _, dep := range info.Deps {
-			if dep.Path == "lukechampine.com/adiantum" {
-				out = append(out, kitComponent{Name: "Adiantum", Version: dep.Version, RepoURL: "https://github.com/lukechampine/adiantum"})
+			c, ok := own[dep.Path]
+			if !ok || slices.ContainsFunc(out, func(k kitComponent) bool { return k.Name == c.Name }) {
+				continue
 			}
+			c.Version = dep.Version
+			out = append(out, c)
 		}
 	}
 	return out

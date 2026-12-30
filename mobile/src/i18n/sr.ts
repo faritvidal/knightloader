@@ -792,7 +792,7 @@ export const sr: Dict = {
   'versionCard.store': 'Ажурирања стижу преко {store}.',
   'versionCard.unreleased': '{version}, није објављена верзија',
   'componentsCard.title': 'Компоненте',
-  'componentsCard.design': 'Систем дизајна од ког је изграђен интерфејс.',
+  'componentsCard.design': 'Интерфејс је изграђен овим системом дизајна.',
   'settings.help': 'Помоћ',
   'versionCard.anyStore': 'Ажурирања стижу преко продавнице из које имаш апликацију.',
   'versionCard.direct': 'Нове верзије се преузимају са странице издања.',

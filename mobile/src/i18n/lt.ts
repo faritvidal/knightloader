@@ -792,7 +792,7 @@ export const lt: Dict = {
   'versionCard.store': 'Atnaujinimai ateina per {store}.',
   'versionCard.unreleased': '{version}, neišleista versija',
   'componentsCard.title': 'Komponentai',
-  'componentsCard.design': 'Dizaino sistema, iš kurios sukurta sąsaja.',
+  'componentsCard.design': 'Sąsaja sukurta naudojant šią dizaino sistemą.',
   'settings.help': 'Pagalba',
   'versionCard.anyStore': 'Atnaujinimai ateina per parduotuvę, iš kurios gavai programą.',
   'versionCard.direct': 'Naujas versijas galima atsisiųsti iš leidimų puslapio.',

@@ -792,7 +792,7 @@ export const vi: Dict = {
   'versionCard.store': 'Bản cập nhật đến qua {store}.',
   'versionCard.unreleased': '{version}, không phải bản phát hành',
   'componentsCard.title': 'Thành phần',
-  'componentsCard.design': 'Hệ thống thiết kế tạo nên giao diện.',
+  'componentsCard.design': 'Giao diện được xây dựng bằng hệ thống thiết kế này.',
   'settings.help': 'Trợ giúp',
   'versionCard.anyStore': 'Bản cập nhật đến qua cửa hàng nơi bạn tải ứng dụng.',
   'versionCard.direct': 'Phiên bản mới có trên trang phát hành để tải xuống.',

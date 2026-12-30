@@ -791,7 +791,7 @@ export const cs: Dict = {
   'versionCard.store': 'Aktualizace přicházejí přes {store}.',
   'versionCard.unreleased': '{version}, nevydaná verze',
   'componentsCard.title': 'Komponenty',
-  'componentsCard.design': 'Designový systém, ze kterého je rozhraní postavené.',
+  'componentsCard.design': 'Rozhraní je postavené na tomto designovém systému.',
   'settings.help': 'Nápověda',
   'versionCard.anyStore': 'Aktualizace přicházejí přes obchod, ze kterého aplikaci máš.',
   'versionCard.direct': 'Nové verze jsou ke stažení na stránce vydání.',

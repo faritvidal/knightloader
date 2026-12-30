@@ -793,7 +793,7 @@ export const is: Dict = {
   'versionCard.store': 'Uppfærslur berast í gegnum {store}.',
   'versionCard.unreleased': '{version}, ekki útgefin útgáfa',
   'componentsCard.title': 'Íhlutir',
-  'componentsCard.design': 'Hönnunarkerfið sem viðmótið er byggt á.',
+  'componentsCard.design': 'Viðmótið er byggt á þessu hönnunarkerfi.',
   'settings.help': 'Hjálp',
   'versionCard.anyStore': 'Uppfærslur berast í gegnum verslunina sem þú fékkst appið úr.',
   'versionCard.direct': 'Nýjar útgáfur eru sóttar á útgáfusíðunni.',

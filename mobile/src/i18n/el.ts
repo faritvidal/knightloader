@@ -795,7 +795,7 @@ export const el: Dict = {
   'versionCard.store': 'Οι ενημερώσεις έρχονται μέσω {store}.',
   'versionCard.unreleased': '{version}, μη δημοσιευμένη έκδοση',
   'componentsCard.title': 'Στοιχεία',
-  'componentsCard.design': 'Το σύστημα σχεδίασης από το οποίο είναι φτιαγμένη η διεπαφή.',
+  'componentsCard.design': 'Η διεπαφή είναι φτιαγμένη με αυτό το σύστημα σχεδίασης.',
   'settings.help': 'Βοήθεια',
   'versionCard.anyStore': 'Οι ενημερώσεις έρχονται από το κατάστημα από όπου πήρες την εφαρμογή.',
   'versionCard.direct': 'Οι νέες εκδόσεις διατίθενται για λήψη στη σελίδα εκδόσεων.',

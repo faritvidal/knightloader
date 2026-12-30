@@ -420,6 +420,18 @@ describe('the Components card', () => {
     expect(href('Adiantum')).toBe('https://github.com/lukechampine/adiantum/tags');
   });
 
+  it('puts ParleyPort directly above GlimStone', async () => {
+    answers['/api/components/kit'] = [
+      { name: 'ParleyPort', version: 'v1.6.7', repoUrl: 'https://github.com/junkerderprovinz/parleyport' },
+      { name: 'age', version: 'v1.4.0', repoUrl: 'https://github.com/FiloSottile/age' },
+    ];
+    await draw({}, DESKTOP);
+    expect(names().slice(-3)).toEqual(['PommelPorter', 'ParleyPort', 'GlimStone']);
+    expect(version('ParleyPort').textContent).toBe('1.6.7');
+    expect(about('ParleyPort')).toBe('Pairs your devices and connects them with each other.');
+    expect(href('ParleyPort')).toBe('https://github.com/junkerderprovinz/parleyport/releases/latest');
+  });
+
   it('leaves Yggdrasil and age out of a build that carries neither', async () => {
     answers['/api/components/kit'] = [];
     await draw();
@@ -460,7 +472,7 @@ describe('the Components card', () => {
   it('says what each component is in the (i) beside its name, as a sentence', async () => {
     await draw();
     expect(about('yt-dlp')).toBe(en['componentsCard.about.ytdlp']);
-    expect(about('GlimStone')).toBe('The design system the screens are built from.');
+    expect(about('GlimStone')).toBe('The screens are built with this design system.');
     expect(card('Components').querySelector('.glim-version-name .glim-version-sub')).toBeNull();
   });
 

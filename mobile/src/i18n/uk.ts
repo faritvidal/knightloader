@@ -792,7 +792,7 @@ export const uk: Dict = {
   'versionCard.store': 'Оновлення надходять через {store}.',
   'versionCard.unreleased': '{version}, неопублікована версія',
   'componentsCard.title': 'Компоненти',
-  'componentsCard.design': 'Дизайн-система, з якої побудовано інтерфейс.',
+  'componentsCard.design': 'Інтерфейс побудовано на цій дизайн-системі.',
   'settings.help': 'Довідка',
   'versionCard.anyStore': 'Оновлення надходять через магазин, з якого в тебе застосунок.',
   'versionCard.direct': 'Нові версії можна завантажити на сторінці релізів.',

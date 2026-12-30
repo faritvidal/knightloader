@@ -792,7 +792,7 @@ export const et: Dict = {
   'versionCard.store': 'Uuendused tulevad kaudu {store}.',
   'versionCard.unreleased': '{version}, avaldamata versioon',
   'componentsCard.title': 'Komponendid',
-  'componentsCard.design': 'Disainisüsteem, millest liides on ehitatud.',
+  'componentsCard.design': 'Liides on ehitatud selle disainisüsteemiga.',
   'settings.help': 'Abi',
   'versionCard.anyStore': 'Uuendused tulevad poe kaudu, kust rakenduse said.',
   'versionCard.direct': 'Uued versioonid saab alla laadida väljalasete lehelt.',

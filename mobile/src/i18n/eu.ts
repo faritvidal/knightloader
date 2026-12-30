@@ -795,7 +795,7 @@ export const eu: Dict = {
   'versionCard.store': 'Eguneraketak {store} bidez datoz.',
   'versionCard.unreleased': '{version}, argitaratu gabeko bertsioa',
   'componentsCard.title': 'Osagaiak',
-  'componentsCard.design': 'Interfazea eraikitzen duen diseinu-sistema.',
+  'componentsCard.design': 'Interfazea diseinu-sistema honekin eraikita dago.',
   'settings.help': 'Laguntza',
   'versionCard.anyStore': 'Eguneraketak aplikazioa lortu zenuen dendatik datoz.',
   'versionCard.direct': 'Bertsio berriak argitalpenen orrian deskargatzen dira.',

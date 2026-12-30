@@ -781,7 +781,7 @@ export const ko: Dict = {
   'versionCard.store': '업데이트는 {store}에서 받습니다.',
   'versionCard.unreleased': '{version}, 공개되지 않은 빌드',
   'componentsCard.title': '구성 요소',
-  'componentsCard.design': '화면을 이루는 디자인 시스템입니다.',
+  'componentsCard.design': '화면은 이 디자인 시스템으로 만들어졌습니다.',
   'settings.help': '도움말',
   'versionCard.anyStore': '업데이트는 앱을 받은 스토어에서 받습니다.',
   'versionCard.direct': '새 버전은 릴리스 페이지에서 다운로드할 수 있습니다.',

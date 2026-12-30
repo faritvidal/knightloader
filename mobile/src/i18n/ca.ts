@@ -794,7 +794,7 @@ export const ca: Dict = {
   'versionCard.store': 'Les actualitzacions arriben per {store}.',
   'versionCard.unreleased': '{version}, no és una versió publicada',
   'componentsCard.title': 'Components',
-  'componentsCard.design': 'El sistema de disseny amb què està feta la interfície.',
+  'componentsCard.design': 'La interfície està feta amb aquest sistema de disseny.',
   'settings.help': 'Ajuda',
   'versionCard.anyStore': 'Les actualitzacions arriben per la botiga d\'on tens l\'app.',
   'versionCard.direct': 'Les versions noves es baixen de la pàgina de llançaments.',

@@ -792,7 +792,7 @@ export const bg: Dict = {
   'versionCard.store': 'Обновленията идват през {store}.',
   'versionCard.unreleased': '{version}, не е издадена версия',
   'componentsCard.title': 'Компоненти',
-  'componentsCard.design': 'Дизайн системата, от която е изграден интерфейсът.',
+  'componentsCard.design': 'Интерфейсът е изграден с тази дизайн система.',
   'settings.help': 'Помощ',
   'versionCard.anyStore': 'Обновленията идват през магазина, от който имаш приложението.',
   'versionCard.direct': 'Новите версии се изтеглят от страницата с изданията.',

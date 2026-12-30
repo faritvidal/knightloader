@@ -792,7 +792,7 @@ export const ru: Dict = {
   'versionCard.store': 'Обновления приходят через {store}.',
   'versionCard.unreleased': '{version}, неопубликованная версия',
   'componentsCard.title': 'Компоненты',
-  'componentsCard.design': 'Дизайн-система, из которой построен интерфейс.',
+  'componentsCard.design': 'Интерфейс построен на этой дизайн-системе.',
   'settings.help': 'Справка',
   'versionCard.anyStore': 'Обновления приходят через магазин, из которого у тебя приложение.',
   'versionCard.direct': 'Новые версии можно скачать на странице релизов.',

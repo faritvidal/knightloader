@@ -788,7 +788,7 @@ export const he: Dict = {
   'versionCard.store': 'העדכונים מגיעים דרך {store}.',
   'versionCard.unreleased': '{version}, לא גרסה שפורסמה',
   'componentsCard.title': 'רכיבים',
-  'componentsCard.design': 'מערכת העיצוב שממנה בנוי הממשק.',
+  'componentsCard.design': 'הממשק בנוי באמצעות מערכת העיצוב הזו.',
   'settings.help': 'עזרה',
   'versionCard.anyStore': 'העדכונים מגיעים מהחנות שממנה התקנת את האפליקציה.',
   'versionCard.direct': 'גרסאות חדשות זמינות להורדה בדף הגרסאות.',

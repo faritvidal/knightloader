@@ -792,7 +792,7 @@ export const fi: Dict = {
   'versionCard.store': 'Päivitykset tulevat kautta {store}.',
   'versionCard.unreleased': '{version}, ei julkaistu versio',
   'componentsCard.title': 'Komponentit',
-  'componentsCard.design': 'Suunnittelujärjestelmä, josta käyttöliittymä on rakennettu.',
+  'componentsCard.design': 'Käyttöliittymä on rakennettu tällä suunnittelujärjestelmällä.',
   'settings.help': 'Ohje',
   'versionCard.anyStore': 'Päivitykset tulevat kaupasta, josta sait sovelluksen.',
   'versionCard.direct': 'Uudet versiot ladataan julkaisusivulta.',

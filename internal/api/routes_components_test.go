@@ -17,9 +17,12 @@ func TestTheComponentsNameWhatTheBuildCarries(t *testing.T) {
 	}
 	byName := map[string]map[string]string{}
 	for _, c := range got {
+		if _, twice := byName[c["name"]]; twice {
+			t.Errorf("%s is listed twice in %+v", c["name"], got)
+		}
 		byName[c["name"]] = c
 	}
-	for _, name := range []string{"Yggdrasil", "age", "Adiantum"} {
+	for _, name := range []string{"Yggdrasil", "age", "Adiantum", "ParleyPort"} {
 		c, ok := byName[name]
 		if !ok {
 			t.Errorf("%s is missing from %+v", name, got)

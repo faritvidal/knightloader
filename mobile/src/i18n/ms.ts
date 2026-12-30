@@ -795,7 +795,7 @@ export const ms: Dict = {
   'versionCard.store': 'Kemas kini datang melalui {store}.',
   'versionCard.unreleased': '{version}, bukan versi yang dikeluarkan',
   'componentsCard.title': 'Komponen',
-  'componentsCard.design': 'Sistem reka bentuk yang membina antara muka.',
+  'componentsCard.design': 'Antara muka dibina dengan sistem reka bentuk ini.',
   'settings.help': 'Bantuan',
   'versionCard.anyStore': 'Kemas kini datang melalui kedai tempat anda mendapatkan apl ini.',
   'versionCard.direct': 'Versi baharu boleh dimuat turun di halaman keluaran.',

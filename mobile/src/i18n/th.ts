@@ -787,7 +787,7 @@ export const th: Dict = {
   'versionCard.store': 'อัปเดตมาทาง {store}',
   'versionCard.unreleased': '{version} ไม่ใช่เวอร์ชันที่เผยแพร่',
   'componentsCard.title': 'ส่วนประกอบ',
-  'componentsCard.design': 'ระบบดีไซน์ที่ใช้สร้างหน้าตาของแอป',
+  'componentsCard.design': 'หน้าตาของแอปสร้างด้วยระบบดีไซน์นี้',
   'settings.help': 'วิธีใช้',
   'versionCard.anyStore': 'อัปเดตมาจากสโตร์ที่คุณติดตั้งแอปนี้',
   'versionCard.direct': 'เวอร์ชันใหม่ดาวน์โหลดได้ที่หน้ารีลีส',
