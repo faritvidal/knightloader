@@ -145,7 +145,7 @@ it('lists a stored captcha account among the accounts, and only the accounts the
   expect(host.textContent).not.toContain('No debrid accounts yet');
 });
 
-it('offers Allow free downloads on the Accounts page itself, not only on its settings tab', async () => {
+it('offers Allow free downloads as the last line of the download order', async () => {
   await act(async () =>
     root.render(
       <I18nProvider>
@@ -161,13 +161,9 @@ it('offers Allow free downloads on the Accounts page itself, not only on its set
   expect(toggle).not.toBeNull();
   expect(toggle!.getAttribute('aria-checked')).toBe('true');
 
-  // It stands above both priority cards.
-  const titled = (text: string) => [...host.querySelectorAll('h2, h3')].find((h) => h.textContent?.trim() === text);
-  for (const order of ['Download priority order', 'Captcha priority order']) {
-    const heading = titled(order);
-    expect(heading, order).toBeDefined();
-    expect(toggle!.compareDocumentPosition(heading!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  }
+  const order = card('Download priority order');
+  expect(order.contains(toggle)).toBe(true);
+  expect([...order.querySelectorAll('button')].pop()).toBe(toggle);
 
   // Switching free downloads off is premium only on, the setting as stored.
   await act(async () => toggle!.click());
@@ -175,7 +171,7 @@ it('offers Allow free downloads on the Accounts page itself, not only on its set
   expect(toggle!.getAttribute('aria-checked')).toBe('false');
 });
 
-it('lists a multihoster login kept for JDownloader as a hoster login', async () => {
+it('lists a multihoster login as a hoster login', async () => {
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: string) => {
@@ -187,7 +183,7 @@ it('lists a multihoster login kept for JDownloader as a hoster login', async () 
       if (url === '/api/hosterauth/logins') {
         // An older server still sends the multihoster mark, which must not
         // move the row.
-        return reply([{ host: 'leechall.io', username: 'knight', status: 'active', enabled: true, multihoster: true }]);
+        return reply([{ host: 'leechall.io', label: 'LeechAll', username: 'knight', status: 'active', enabled: true, multihoster: true }]);
       }
       if (url === '/api/settings') return reply({ premiumOnly: false });
       if (url === '/api/features') return reply({ modules: [], pages: [] });
@@ -205,13 +201,12 @@ it('lists a multihoster login kept for JDownloader as a hoster login', async () 
       </I18nProvider>,
     ),
   );
-  const row = list()!.querySelector('[data-glim="ConnectionRow"][aria-label="leechall.io"]')!;
+  const row = list()!.querySelector('[data-glim="ConnectionRow"][aria-label="LeechAll"]')!;
   expect(row.querySelector('.glim-connection-badges')?.textContent).toBe('Connected');
   expect(row.querySelector('[data-connection="test"]')).toBeNull();
-  expect(host.textContent).not.toContain('through JDownloader');
 });
 
-it('adds a seedbox login under its hostname, cut from a pasted link', async () => {
+it('adds a seedbox login for the server, protocol and port of a pasted link', async () => {
   const posted: unknown[] = [];
   vi.stubGlobal(
     'fetch',
@@ -267,7 +262,7 @@ it('adds a seedbox login under its hostname, cut from a pasted link', async () =
   type(field('Password'), 'hunter2');
   await act(async () => button('Save').click());
 
-  expect(posted).toEqual([{ service: 'remotefs', account: 'seedbox.example.net', username: 'knight', password: 'hunter2' }]);
+  expect(posted).toEqual([{ service: 'remotefs', account: 'ftp://seedbox.example.net:2121', username: 'knight', password: 'hunter2' }]);
 });
 
 it('saves a seedbox only under a name a host can have', async () => {
@@ -323,7 +318,50 @@ it('saves a seedbox only under a name a host can have', async () => {
   type(field('Hostname'), 'sftp://[FE80::1]:22/');
   await act(async () => button('Save').click());
 
-  expect(posted).toEqual([{ service: 'remotefs', account: 'fe80::1', username: 'knight', password: 'hunter2' }]);
+  expect(posted).toEqual([{ service: 'remotefs', account: 'sftp://[fe80::1]:22', username: 'knight', password: 'hunter2' }]);
+});
+
+it('gives a seedbox the usual port of its protocol until another is entered', async () => {
+  const posted: { account: string }[] = [];
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string, init?: RequestInit) => {
+      if (url === '/api/accounts/catalogue') return reply(services);
+      if (url === '/api/accounts' && init?.method === 'POST') {
+        posted.push(JSON.parse(String(init.body)));
+        return new Response(null, { status: 204 });
+      }
+      if (url === '/api/settings') return reply({ premiumOnly: false });
+      if (url === '/api/features') return reply({ modules: [], pages: [] });
+      return reply([]);
+    }),
+  );
+  await act(async () => root.render(page));
+  const row = (caption: string) => [...document.querySelectorAll('label')].find((l) => l.textContent?.startsWith(caption))!;
+  const type = (caption: string, text: string) => {
+    const input = row(caption).querySelector('input')!;
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, text);
+    act(() => input.dispatchEvent(new Event('input', { bubbles: true })));
+  };
+  const pick = async (label: string) => {
+    await act(async () => row('Protocol').querySelector('button[aria-haspopup]')!.dispatchEvent(new MouseEvent('click', { bubbles: true })));
+    const option = [...document.querySelectorAll<HTMLElement>('[role="menu"] button')].find((o) => o.textContent === label)!;
+    await act(async () => option.click());
+  };
+  const port = () => row('Port').querySelector('input')!.value;
+
+  await addIn('Own server');
+  expect(port()).toBe('22');
+  await pick('WebDAV (HTTPS)');
+  expect(port()).toBe('443');
+  type('Port', '8443');
+  await pick('FTP');
+  expect(port()).toBe('8443');
+  type('Hostname', 'nas.lan');
+  type('Username', 'knight');
+  type('Password', 'hunter2');
+  await act(async () => button('Save').click());
+  expect(posted.map((p) => p.account)).toEqual(['ftp://nas.lan:8443']);
 });
 
 it('lists the own Usenet servers with their level and saves a switch without the stored password', async () => {
@@ -392,7 +430,7 @@ const services = [
 ];
 
 /** The catalogue answers with `catalogue` and the hoster list with `hosts`, everything else as empty. */
-function stubCatalogue(catalogue: unknown[], hosts = [{ id: 'rapidgator.net', label: 'rapidgator.net' }]) {
+function stubCatalogue(catalogue: unknown[], hosts = [{ id: 'rapidgator.net', label: 'Rapidgator' }]) {
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: string) => {
@@ -468,7 +506,7 @@ it('lists every kind of account in one list, the debrid accounts first and the c
     vi.fn(async (url: string) => {
       if (url === '/api/accounts/catalogue') return reply(services);
       if (url === '/api/accounts') return reply([stored('capsolver'), stored('remotefs', 'nas.lan'), stored('torbox')]);
-      if (url === '/api/hosterauth/logins') return reply([{ host: 'rapidgator.net', username: 'maria', status: 'active', enabled: true }]);
+      if (url === '/api/hosterauth/logins') return reply([{ host: 'rapidgator.net', label: 'Rapidgator', username: 'maria', status: 'active', enabled: true }]);
       if (url === '/api/usenet/servers') {
         return reply([{ id: 'eweka', host: 'news.eweka.nl', port: 563, tls: true, connections: 8, level: 0, enabled: true, hasPassword: true }]);
       }
@@ -480,7 +518,7 @@ it('lists every kind of account in one list, the debrid accounts first and the c
   );
   await act(async () => root.render(page));
   const rows = [...list()!.querySelectorAll('[data-glim="ConnectionRow"]')];
-  expect(rows.map((r) => r.getAttribute('aria-label'))).toEqual(['TorBox', 'rapidgator.net', 'Eweka', 'NZBgeek', 'nas.lan', 'CapSolver']);
+  expect(rows.map((r) => r.getAttribute('aria-label'))).toEqual(['TorBox', 'Rapidgator', 'Eweka', 'NZBgeek', 'nas.lan', 'CapSolver']);
   // Each says where it leads, unless its name says that already.
   expect(rows.map((r) => r.querySelector('.glim-connection-status')?.textContent)).toEqual([
     'torbox.app',
@@ -499,13 +537,6 @@ it('lists every kind of account in one list, the debrid accounts first and the c
     'Not checked',
     'Connected',
   ]);
-});
-
-it('says on the captcha accounts\' window that JDownloader answers its own captchas with them too', async () => {
-  stubCatalogue(services);
-  await act(async () => root.render(page));
-  await addIn('Captcha account');
-  expect(document.querySelector('[role="dialog"] [role="note"]')?.getAttribute('aria-label')).toContain(en['accounts.captcha.jd']);
 });
 
 it('names the browsers KnightLoader cannot read once, under the list', async () => {
@@ -548,7 +579,7 @@ it('opens the picker in a window of its own, with taller tiles and the same room
   await addIn('Debrid account');
   const window = document.querySelector('[role="dialog"]')!;
   expect(window.classList).toContain('glim-pick-window');
-  expect(window.className).toMatch(/\bp-6\b/);
+  expect(window.classList).toContain('kl-window');
   expect(window.className).toMatch(/\bgap-6\b/);
   expect(window.className).not.toMatch(/max-w-/);
 });
@@ -712,6 +743,38 @@ it('offers an account’s options as buttons on its row, Remove last', async () 
   expect(windowTitle()).toContain('TorBox');
 });
 
+it('removes a stored account on the second press of its Remove, which asks first', async () => {
+  const posted: unknown[] = [];
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string, init?: RequestInit) => {
+      if (url === '/api/accounts' && init?.method === 'POST') {
+        posted.push(JSON.parse(String(init.body)));
+        return reply({});
+      }
+      if (url === '/api/accounts/catalogue') return reply(services);
+      if (url === '/api/accounts') {
+        return reply([
+          { id: 'torbox', service: 'torbox', account: '', label: '', enabled: true, configured: true, fromEnv: false, ok: true, detail: 'ok', hosts: 0, tier: 'premium' },
+        ]);
+      }
+      if (url === '/api/settings') return reply({ premiumOnly: false });
+      if (url === '/api/features') return reply({ modules: [], pages: [] });
+      return reply([]);
+    }),
+  );
+  await act(async () => root.render(page));
+  const remove = () =>
+    list()!.querySelector<HTMLButtonElement>('[data-glim="ConnectionRow"][aria-label="TorBox"] [data-connection="remove"] button')!;
+
+  await act(async () => remove().click());
+  expect(posted).toEqual([]);
+  expect(remove().textContent).toBe('Really remove?');
+  expect(document.querySelector('[role="dialog"]')).toBeNull();
+  await act(async () => remove().click());
+  expect(posted).toEqual([{ service: 'torbox', account: '' }]);
+});
+
 describe('every connected service as a connection row', () => {
   const later = '2027-06-08T12:00:00Z';
   const account = (extra: Record<string, unknown>) => ({
@@ -754,10 +817,10 @@ describe('every connected service as a connection row', () => {
   const statuses = (name: string) => [...row(name).querySelectorAll('.glim-connection-status')].map((p) => p.textContent);
   const buttons = (name: string) => [...row(name).querySelectorAll('.glim-connection-actions button')].map((b) => b.textContent);
 
-  /** What the bubble on a row's badge says, once the pointer is on it. */
+  /** What the bubble on a row's badge says, once the keyboard reaches it. */
   async function badgeBubble(name: string): Promise<string> {
     const note = row(name).querySelector('.glim-connection-badges [role="note"]')!;
-    await act(async () => note.dispatchEvent(new MouseEvent('mouseover', { bubbles: true })));
+    await act(async () => note.dispatchEvent(new FocusEvent('focusin', { bubbles: true })));
     return document.querySelector('[role="tooltip"]')?.textContent ?? '';
   }
 
@@ -823,7 +886,7 @@ describe('every connected service as a connection row', () => {
     await act(async () => row('Real-Debrid').querySelector<HTMLButtonElement>('[data-connection="test"]')!.click());
     const test = row('Real-Debrid').querySelector<HTMLButtonElement>('[data-connection="test"]')!;
     expect(test.className).toContain('bg-statusFailWash');
-    expect(row('Real-Debrid').querySelector('[role="status"]')?.textContent).toBe('The key was refused (401)');
+    expect(row('Real-Debrid').querySelector('.glim-connection-foot > [role="status"]')?.textContent).toBe('The key was refused (401)');
   });
 
   it('keeps an account from the environment and says where it is set', async () => {
@@ -841,20 +904,70 @@ describe('every connected service as a connection row', () => {
     expect(await badgeBubble('nas.lan')).toContain('only when it downloads from it');
   });
 
-  it('shows a hoster login’s traffic, puts its plan behind its badge and offers no test, which JD has none of', async () => {
-    answers['/api/hosterauth/logins'] = [
-      { host: 'rapidgator.net', username: 'maria', status: 'active', enabled: true, tier: 'free', expiry: later, trafficLeft: 3 * 1024 ** 3, trafficMax: 10 * 1024 ** 3 },
+  const seedbox = (server: object) =>
+    account({ id: 'remotefs:sftp://nas.lan:2222', service: 'remotefs', account: 'sftp://nas.lan:2222', detail: '', tier: 'unknown', server });
+
+  it('names an own server by its host and says how it is reached', async () => {
+    answers['/api/accounts'] = [seedbox({ host: 'nas.lan', protocol: 'sftp', port: 2222, keyKnown: false })];
+    await act(async () => root.render(page));
+    expect(status('nas.lan')).toBe('SFTP · Port 2222');
+    expect(buttons('nas.lan')).toEqual(['Disable', 'Edit', 'Remove']);
+  });
+
+  it('tells two logins of one own server apart in the list of switches', async () => {
+    answers['/api/accounts'] = [
+      seedbox({ host: 'nas.lan', protocol: 'sftp', port: 2222, keyKnown: false }),
+      { ...seedbox({ host: 'nas.lan', protocol: 'webdavs', port: 443, keyKnown: false }), id: 'remotefs:webdavs://nas.lan:443' },
     ];
     await act(async () => root.render(page));
-    expect(row('rapidgator.net').textContent).toContain('7.0 GB used');
-    expect(row('rapidgator.net').textContent).toContain('3.0 GB of 10 GB left');
-    expect(await badgeBubble('rapidgator.net')).toMatch(/^Free · Runs until /);
-    expect(buttons('rapidgator.net')).toEqual(['Disable', 'Edit', 'Remove']);
+    await openSwitches();
+    expect(accountSwitch('nas.lan · SFTP · Port 2222')).not.toBeNull();
+    expect(accountSwitch('nas.lan · WebDAV (HTTPS) · Port 443')).not.toBeNull();
+  });
+
+  it('forgets a remembered SSH key on the second press', async () => {
+    const posted: unknown[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (url === '/api/accounts/forget-key') {
+          posted.push(JSON.parse(String(init?.body)));
+          return new Response(null, { status: 204 });
+        }
+        if (url === '/api/accounts') {
+          return reply([seedbox({ host: 'nas.lan', protocol: 'sftp', port: 2222, keyKnown: posted.length === 0 })]);
+        }
+        if (url in answers) return reply(answers[url]);
+        if (url === '/api/settings') return reply({ premiumOnly: false });
+        if (url === '/api/features') return reply({ modules: [], pages: [] });
+        return reply([]);
+      }),
+    );
+    await act(async () => root.render(page));
+    const forget = () => row('nas.lan').querySelector<HTMLButtonElement>('[data-connection="forget-key"] button');
+    expect(forget()!.textContent).toBe('Forget SSH key');
+    await act(async () => forget()!.click());
+    expect(posted).toEqual([]);
+    expect(forget()!.textContent).toBe('Really forget?');
+    await act(async () => forget()!.click());
+    expect(posted).toEqual([{ account: 'sftp://nas.lan:2222' }]);
+    expect(forget()).toBeNull();
+  });
+
+  it('shows a hoster login’s traffic, puts its plan behind its badge and offers no test', async () => {
+    answers['/api/hosterauth/logins'] = [
+      { host: 'rapidgator.net', label: 'Rapidgator', username: 'maria', status: 'active', enabled: true, tier: 'free', expiry: later, trafficLeft: 3 * 1024 ** 3, trafficMax: 10 * 1024 ** 3 },
+    ];
+    await act(async () => root.render(page));
+    expect(row('Rapidgator').textContent).toContain('7.0 GB used');
+    expect(row('Rapidgator').textContent).toContain('3.0 GB of 10 GB left');
+    expect(await badgeBubble('Rapidgator')).toMatch(/^Free · Runs until /);
+    expect(buttons('Rapidgator')).toEqual(['Disable', 'Edit', 'Remove']);
   });
 
   it('marks a disabled hoster login and offers to enable it again', async () => {
     const posted: unknown[] = [];
-    answers['/api/hosterauth/logins'] = [{ host: 'nitroflare.com', username: 'maria', status: 'off', enabled: false }];
+    answers['/api/hosterauth/logins'] = [{ host: 'nitroflare.com', label: 'Nitroflare', username: 'maria', status: 'off', enabled: false }];
     vi.stubGlobal(
       'fetch',
       vi.fn(async (url: string, init?: RequestInit) => {
@@ -866,8 +979,8 @@ describe('every connected service as a connection row', () => {
       }),
     );
     await act(async () => root.render(page));
-    expect(row('nitroflare.com').querySelector('.glim-connection-badges')?.textContent).toBe('Disabled');
-    await act(async () => row('nitroflare.com').querySelector<HTMLButtonElement>('[data-connection="switch"]')!.click());
+    expect(row('Nitroflare').querySelector('.glim-connection-badges')?.textContent).toBe('Disabled');
+    await act(async () => row('Nitroflare').querySelector<HTMLButtonElement>('[data-connection="switch"]')!.click());
     expect(posted).toEqual([{ host: 'nitroflare.com', enabled: true }]);
   });
 
@@ -1053,7 +1166,7 @@ it.each([
     'The hoster saw a sign-in from a new IP address and wants it confirmed through the link it just emailed. Confirm it, then switch this login off and on again.',
   ],
 ])('says what a hoster login refused with %s waits for, not to check the password', async (code, words) => {
-  const refused = { host: 'rapidgator.net', username: 'john', status: 'rejected', code, enabled: true };
+  const refused = { host: 'rapidgator.net', label: 'Rapidgator', username: 'john', status: 'rejected', code, enabled: true };
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: string) => {
@@ -1064,7 +1177,7 @@ it.each([
     }),
   );
   await act(async () => root.render(page));
-  const row = list()!.querySelector('[data-glim="ConnectionRow"][aria-label="rapidgator.net"]')!;
+  const row = list()!.querySelector('[data-glim="ConnectionRow"][aria-label="Rapidgator"]')!;
   expect(row.querySelector('.glim-connection-status')?.textContent).toBe(words);
 });
 
@@ -1082,6 +1195,8 @@ function stubPriority(rows: unknown[], saved: unknown[]) {
         return reply(rows);
       }
       if (url === '/api/resolvers/priority') return reply(rows);
+      if (url === '/api/hosterauth/logins')
+        return reply([{ host: 'ddownload.com', label: 'ddownload', username: 'maria', status: 'active', enabled: true }]);
       if (url === '/api/settings') return reply({ premiumOnly: false });
       if (url === '/api/features') return reply({ modules: [], pages: [] });
       return reply([]);
@@ -1095,16 +1210,18 @@ it('shows a hoster in the download order only once a login for it is connected',
       { id: 'mega', prio: 55 },
       { id: 'torbox', prio: 50 },
       { id: 'ddownload', prio: 42, ownHoster: true },
-      { id: 'login:ddownload.com', prio: 60, ownLogin: true },
+      { id: 'login:ddownload.com', prio: 60 },
       { id: 'pixeldrain', prio: 42, ownHoster: true },
       { id: 'direct', prio: 40 },
-      { id: 'jd', prio: 10 },
+      { id: 'ytdlp', prio: 30 },
     ],
     [],
   );
   await act(async () => root.render(page));
   const rows = [...host.querySelectorAll('ol[aria-label="Download priority order"] li')];
-  expect(rows.map((r) => r.getAttribute('data-ladder-id'))).toEqual(['mega', 'torbox', 'login:ddownload.com', 'direct', 'jd']);
+  expect(rows.map((r) => r.getAttribute('data-ladder-id'))).toEqual(['mega', 'torbox', 'login:ddownload.com', 'direct', 'ytdlp']);
+  expect(rows[2]!.textContent).toContain('ddownload');
+  expect(rows[2]!.textContent).not.toContain('ddownload.com');
 });
 
 it('has no order to set while only the built-in backends and the free hoster clients are there', async () => {
@@ -1118,7 +1235,6 @@ it('has no order to set while only the built-in backends and the free hoster cli
           { id: 'filespace', prio: 42, ownHoster: true },
           { id: 'direct', prio: 40 },
           { id: 'ytdlp', prio: 30 },
-          { id: 'jd', prio: 10 },
         ]);
       }
       if (url === '/api/settings') return reply({ premiumOnly: false });
@@ -1129,6 +1245,7 @@ it('has no order to set while only the built-in backends and the free hoster cli
   await act(async () => root.render(page));
   expect(host.querySelector('ol[aria-label="Download priority order"]')).toBeNull();
   expect(host.textContent).toContain('No account is connected, so there is no order to set yet.');
+  expect(card('Download priority order').querySelector('[role="switch"][aria-label="Allow free downloads"]')).not.toBeNull();
 });
 
 it('offers to load the download order again when the request for it fails', async () => {
@@ -1161,7 +1278,7 @@ it('keeps the place of the hoster clients it leaves out when a row is moved', as
     [
       { id: 'torbox', prio: 1000 },
       { id: 'ddownload', prio: 999, ownHoster: true },
-      { id: 'jd', prio: 998 },
+      { id: 'ytdlp', prio: 998 },
       { id: 'katfile', prio: 42, ownHoster: true },
       { id: 'direct', prio: 40 },
     ],
@@ -1170,7 +1287,7 @@ it('keeps the place of the hoster clients it leaves out when a row is moved', as
   await act(async () => root.render(page));
   const grip = host.querySelector<HTMLButtonElement>('[aria-label="Download priority order"] button[aria-label="Move TorBox"]')!;
   await act(async () => grip.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'ArrowDown' })));
-  expect(saved).toEqual([{ order: ['jd', 'ddownload', 'torbox', 'katfile', 'direct'] }]);
+  expect(saved).toEqual([{ order: ['ytdlp', 'ddownload', 'torbox', 'katfile', 'direct'] }]);
 });
 
 it('orders the connected captcha accounts beside the download backends and saves without a settings draft', async () => {
@@ -1224,7 +1341,7 @@ describe('a hoster login with two-factor sign-in', () => {
           return reply(rows[posted.length - 1]);
         }
         if (url === '/api/hosterauth/logins') return reply(stored);
-        if (url === '/api/hosterauth/hosts') return reply([{ id: 'rapidgator.net', label: 'rapidgator.net' }]);
+        if (url === '/api/hosterauth/hosts') return reply([{ id: 'rapidgator.net', label: 'Rapidgator' }]);
         if (url === '/api/settings') return reply({ premiumOnly: false });
         if (url === '/api/features') return reply({ modules: [], pages: [] });
         return reply([]);
@@ -1233,7 +1350,7 @@ describe('a hoster login with two-factor sign-in', () => {
     return posted;
   }
 
-  const asking = (code: string) => ({ host: 'rapidgator.net', username: 'john', status: 'rejected', code, enabled: true, askCode: true });
+  const asking = (code: string) => ({ host: 'rapidgator.net', label: 'Rapidgator', username: 'john', status: 'rejected', code, enabled: true, askCode: true });
 
   async function openNewLogin() {
     await act(async () => root.render(page));
@@ -1248,7 +1365,7 @@ describe('a hoster login with two-factor sign-in', () => {
 
   async function openStored() {
     await act(async () => root.render(page));
-    const row = list()!.querySelector('[data-glim="ConnectionRow"][aria-label="rapidgator.net"]')!;
+    const row = list()!.querySelector('[data-glim="ConnectionRow"][aria-label="Rapidgator"]')!;
     await act(async () => row.querySelector<HTMLButtonElement>('[data-connection="edit"]')!.click());
   }
 
@@ -1259,7 +1376,7 @@ describe('a hoster login with two-factor sign-in', () => {
   }
 
   it('leaves the code field out of a new login until the hoster asks for one', async () => {
-    const posted = stubSaves([{ host: 'rapidgator.net', username: 'john', status: 'active', enabled: true }]);
+    const posted = stubSaves([{ host: 'rapidgator.net', label: 'Rapidgator', username: 'john', status: 'active', enabled: true }]);
     await openNewLogin();
     expect(field('Sign-in code')).toBeUndefined();
     await act(async () => button('Save').click());
@@ -1269,14 +1386,14 @@ describe('a hoster login with two-factor sign-in', () => {
   });
 
   it.each(['ownInvalid', 'ownActivate', 'ownNewAddress'])('edits a login refused with %s without the code field', async (code) => {
-    stubSaves([], { stored: [{ host: 'rapidgator.net', username: 'john', status: 'rejected', code, enabled: true }] });
+    stubSaves([], { stored: [{ host: 'rapidgator.net', label: 'Rapidgator', username: 'john', status: 'rejected', code, enabled: true }] });
     await openStored();
     expect(field('Password')).toBeDefined();
     expect(field('Sign-in code')).toBeUndefined();
   });
 
   it('keeps the code field on a login whose session ended, and signs in with the new code', async () => {
-    const posted = stubSaves([{ host: 'rapidgator.net', username: 'john', status: 'active', enabled: true }], {
+    const posted = stubSaves([{ host: 'rapidgator.net', label: 'Rapidgator', username: 'john', status: 'active', enabled: true }], {
       stored: [asking('ownCodeEnded')],
     });
     await openStored();
@@ -1291,7 +1408,7 @@ describe('a hoster login with two-factor sign-in', () => {
   });
 
   it('asks for the code the hoster wants and signs in with it, keeping the window open until then', async () => {
-    const posted = stubSaves([asking('ownCodeNeeded'), { host: 'rapidgator.net', username: 'john', status: 'active', enabled: true }]);
+    const posted = stubSaves([asking('ownCodeNeeded'), { host: 'rapidgator.net', label: 'Rapidgator', username: 'john', status: 'active', enabled: true }]);
     await saveLogin();
 
     const code = field('Sign-in code')!;

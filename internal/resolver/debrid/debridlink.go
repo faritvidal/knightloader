@@ -18,8 +18,7 @@ import (
 //
 // Answers are wrapped as {"success", "value", "error"}, where error is a code
 // from the documented list that errorText translates. The API key is used
-// instead of going through JD because JD's Debrid-Link login needs an OAuth2
-// device confirmation that headless JD never shows.
+// because the OAuth2 login needs a device confirmation in a browser.
 type DebridLink struct {
 	key  string
 	base string
@@ -30,7 +29,7 @@ func NewDebridLink(key string) *DebridLink {
 	return &DebridLink{
 		key:  key,
 		base: "https://debrid-link.com/api/v2",
-		hc:   httpx.New(httpx.Options{Class: httpx.ClassDebrid, Timeout: 30 * time.Second}),
+		hc:   httpx.New(httpx.Options{Class: httpx.ClassDebrid, Internet: true, Timeout: 30 * time.Second}),
 	}
 }
 

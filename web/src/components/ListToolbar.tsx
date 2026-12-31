@@ -1,7 +1,7 @@
 // The controls around a download list: filters, selection actions and clean-up
 // entries. Both lists mount the same pieces and pass in the quick filters that
 // suit their rows.
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { PriorityGlyph } from '../lib/icons';
 import type { Folded } from '../lib/selectionReach';
 import {
@@ -10,17 +10,19 @@ import {
   type BulkResult,
   type Category,
   type CleanupClass,
+  type DiskWeight,
   type PriorityChoice,
   type QueueMove,
   type QueueState,
   type Task,
+  type Erase,
   type TaskOptionsPatch,
   type TaskStatus,
-  type UnpackedWeight,
   apiBase,
   cleanupPreview,
   connectWS,
   deleteTasks,
+  diskWeight,
   fetchOptions,
   priorityChoices,
   fetchQueue,
@@ -43,10 +45,10 @@ import {
   ok,
   stopSeeding,
   undoDelete,
-  unpackedWeight,
 } from '../lib/api';
 import { seedingOff, seedingOn } from '../lib/listCards';
 import { happened } from '../lib/countdown';
+import { fmtBytes } from '../lib/format';
 import { useDialogMute, type DialogId } from '../lib/dialogmute';
 import { menuIsOpen } from '@glimstone/core/menu';
 import { useToast } from '../lib/toast';
@@ -54,14 +56,17 @@ import { windowIsOpen } from '../lib/windowStack';
 import { taskRefusal } from '../lib/taskRefusal';
 import { useStartTasks } from '../lib/useStartTasks';
 import { useCategories } from '../lib/useCategories';
+import { useUIState } from '../lib/uistate';
 import { useT, type TranslationKey } from '../lib/i18n';
 import { readShortcutOverrides } from '../lib/commands/overrides';
 import { formatShortcut } from '../lib/commands/shortcuts';
-import { Button, IconBadge, Modal, NumberInput, TextInput, ToggleRow } from './ui';
+import { Button, ConfirmButton, IconBadge, Modal, NumberInput, TextInput, ToggleRow } from './ui';
+import { Dropdown } from './Dropdown';
 import { PathInput } from './FolderPicker';
 import { PackageMoveDialog } from './PackageActions';
 import { RenameLinkDialog, RenamePackageDialog } from './RenameDialog';
 import { retryPending } from './RetryCountdown';
+import type { WindowKind } from './pictures/windowDrawings';
 import { SelectionReach } from './SelectionReach';
 import { rowState } from './StatusPill';
 import {
@@ -73,6 +78,7 @@ import {
   type MenuItem,
 } from './ContextMenu';
 import {
+  IconArchive,
   IconBolt,
   IconCheck,
   IconClearSelection,
@@ -276,80 +282,52 @@ export function narrowedTitle(active: ReadonlySet<QuickFilterId>, t: (key: Trans
   return filter ? t(filter.label) : own;
 }
 
-interface Weight {
-  count: number;
-  files: number;
+const ERASE: { value: Erase; label: TranslationKey }[] = [
+  { value: 'nothing', label: 'remove.linkOnly' },
+  { value: 'archives', label: 'remove.linkAndArchives' },
+  { value: 'files', label: 'remove.linkAndFiles' },
+];
+
+const ERASE_ART: Record<Erase, WindowKind> = {
+  nothing: 'removeLinks',
+  archives: 'removeArchives',
+  files: 'removeFiles',
+};
+
+/** What a removal deletes from disk, in words. */
+function eraseLine(erase: Erase, w: DiskWeight, t: ReturnType<typeof useT>['t']): string {
+  if (erase === 'files') return t('remove.erasesFiles', { size: fmtBytes(w.bytes) });
+  if (erase === 'nothing') return t('remove.keepsFiles', { size: fmtBytes(w.bytes) });
+  if (w.archives === 0) return t('remove.noArchives');
+  return t('remove.erasesArchives', { size: fmtBytes(w.archiveBytes) });
 }
 
 /**
- * weigh counts the files a removal could erase: the downloads with bytes
- * already on disk, and what the server says unpacking wrote for them.
- */
-function weigh(all: Task[], ids: string[], unpacked: UnpackedWeight | null): Weight {
-  const want = new Set(ids);
-  let files = unpacked?.files ?? 0;
-  for (const t of all) {
-    if (want.has(t.id) && t.loaded > 0) files++;
-  }
-  return { count: ids.length, files };
-}
-
-/**
- * useUnpackedWeight asks the server what removing ids with their files would
- * erase of what unpacking wrote, null until it answers. A peer on a build
- * without the question deletes none of it, so a refusal counts as nothing.
- */
-function useUnpackedWeight(ids: string[], base: string): UnpackedWeight | null {
-  const [weight, setWeight] = useState<UnpackedWeight | null>(null);
-  useEffect(() => {
-    let live = true;
-    setWeight(null);
-    unpackedWeight(ids, base)
-      .catch(() => ({ files: 0, bytes: 0 }))
-      .then((w) => {
-        if (live) setWeight(w);
-      });
-    return () => {
-      live = false;
-    };
-  }, [ids, base]);
-  return weight;
-}
-
-/**
- * ConfirmRemove states what a removal takes and how much, before anything
- * goes. Removing rows can be undone by pasting again, erasing files cannot;
- * the switch, the label and the counts tell them apart, not a colour
- * (GlimStone 1.12.0).
+ * ConfirmRemove states what a removal takes before anything goes, and lets the
+ * user choose what goes from disk with it. The choice is remembered for the
+ * next time. Taking rows off the list can be undone, erasing files cannot, so
+ * the button asks once more for that.
  */
 function ConfirmRemove({
-  title,
   what,
-  all,
-  ids,
-  base = '/api',
-  allowFiles,
-  withFiles: filesAsked = false,
-  note,
+  count,
+  weight,
+  preset,
   mute,
   reach,
   onCancel,
   onConfirm,
 }: {
-  title: string;
   /** What a clean-up class selects, when the rows were not chosen by hand. */
   what?: string;
-  /** Every task this instance holds, and the ones the removal takes. */
-  all: Task[];
-  ids: string[];
-  base?: string;
-  allowFiles: boolean;
-  /** Where the files switch starts. Only Shift+Del and its menu entry start it on. */
-  withFiles?: boolean;
-  /** Why the files cannot be deleted from here, when they cannot. */
-  note?: string;
-  /** Which "do not show this again" switch this dialog carries, if any. */
-  mute?: DialogId;
+  /** How many rows the removal takes. */
+  count: number;
+  /** What is still on disk of them. */
+  weight: DiskWeight;
+  /** What Shift+Del and its menu entry already chose, which leaves the remembered choice alone. */
+  preset?: Erase;
+  /** Which "do not show this again" switch this dialog carries. */
+  mute: DialogId;
   /**
    * How many rows about to go are off screen, and the press that narrows the
    * removal to the visible ones. Only for a hand-picked selection: a clean-up
@@ -357,49 +335,116 @@ function ConfirmRemove({
    */
   reach?: { hidden: number; onReduce: () => void };
   onCancel: () => void;
-  onConfirm: (withFiles: boolean) => void;
+  onConfirm: (erase: Erase) => void;
 }) {
   const { t } = useT();
-  const [withFiles, setWithFiles] = useState(filesAsked);
-  const unpacked = useUnpackedWeight(ids, base);
-  const weight = weigh(all, ids, unpacked);
-  const files = allowFiles && weight.files > 0;
-  const erase = files && withFiles;
+  const dialogs = useDialogMute();
+  const [remembered, remember] = useUIState<Erase>('remove.erase', 'nothing');
+  const [picked, setPicked] = useState<Erase | undefined>(preset);
+  const chosen = picked ?? remembered;
+  const erase = weight.files === 0 || (chosen === 'archives' && weight.archives === 0) ? 'nothing' : chosen;
+  const choose = (next: Erase) => {
+    setPicked(next);
+    // A muted question takes only the link, so a choice that erases asks again.
+    if (next !== 'nothing') dialogs.setMuted(mute, false);
+  };
+  const confirm = () => {
+    if (!preset && picked) remember(picked);
+    onConfirm(erase);
+  };
 
   return (
     <Modal
-      title={title}
+      art={ERASE_ART[erase]}
+      title={count === 1 ? t('remove.askOne') : t('remove.ask', { n: count })}
+      hint={weight.files > 0 ? what : undefined}
+      sub={
+        weight.files > 0 ? (
+          <>
+            {eraseLine(chosen, weight, t)}{' '}
+            {reach && <SelectionReach mode="removal" total={count} hidden={reach.hidden} onReduce={reach.onReduce} />}
+          </>
+        ) : (
+          what
+        )
+      }
       onClose={onCancel}
-      mute={mute}
+      mute={chosen === 'nothing' ? mute : undefined}
       footer={
         <>
-          {/* Cancel is the way out and carries the close glyph through the
-              label engine; the answer is words that follow the switch. */}
-          <span className="flex-1" />
           <Button kind="secondary" labelled icon={<IconClose />} title={t('common.cancel')} onClick={onCancel} />
-          <Button kind="secondary" icon={erase ? <IconTrashFiles /> : <IconTrash />} onClick={() => onConfirm(erase)}>
-            {t(erase ? 'remove.withFiles' : 'remove.fromList')}
-          </Button>
+          {erase === 'nothing' ? (
+            <Button icon={<IconTrash />} onClick={confirm}>
+              {t('task.remove')}
+            </Button>
+          ) : (
+            // A changed choice asks its question anew.
+            <ConfirmButton
+              key={erase}
+              verb="delete"
+              label={t('task.remove')}
+              icon={<IconTrashFiles />}
+              tone="accent"
+              onConfirm={confirm}
+            />
+          )}
         </>
       }
     >
-      <div className="flex flex-col gap-2 text-sm text-stone-textSub">
-        {what && <p>{what}</p>}
-        {/* Above the count it qualifies. */}
-        {reach && (
-          <SelectionReach mode="removal" total={weight.count} hidden={reach.hidden} onReduce={reach.onReduce} />
-        )}
-        <p className="glim-num text-stone-text">{t('remove.count', { n: weight.count })}</p>
-        {weight.files === 0 && <p>{t('remove.noFiles')}</p>}
-        {files && <ToggleRow hue={1} label={t('remove.alsoFiles')} checked={withFiles} onChange={setWithFiles} />}
-        {note && <p className="text-stone-textMuted">{note}</p>}
-      </div>
+      {weight.files > 0 && (
+        <SettingRow control="long" fit label={t('remove.what')}>
+          <Dropdown
+            label={t('remove.what')}
+            value={chosen}
+            options={ERASE.map((e) => ({ value: e.value, label: t(e.label) }))}
+            onChange={choose}
+          />
+        </SettingRow>
+      )}
     </Modal>
   );
 }
 
 /**
- * TaskOptionsDialog edits a selection's folder, archive password and
+ * useRemovedToast says how many rows a removal took, with an undo for as long
+ * as the server keeps them (app.RemoveTasksUndoable). `hidden` counts those a
+ * filter kept off the screen.
+ */
+function useRemovedToast(base: string): (r: BulkResult, hidden?: number) => void {
+  const { t } = useT();
+  const { toast } = useToast();
+  // An expired token answers 200 with nothing restored, which is "too late"
+  // rather than a failure.
+  const undo = useCallback(
+    async (token: string) => {
+      try {
+        const r = await undoDelete(token, base);
+        if (r.count > 0) toast(t('remove.undone', { n: r.count }), 'ok');
+        else toast(t('remove.undoTooLate'), 'info');
+      } catch (e) {
+        toast(t('list.failed', { error: message(e) }), 'fail');
+      }
+    },
+    [base, t, toast],
+  );
+  return useCallback(
+    (r, hidden = 0) => {
+      const token = r.undo;
+      toast(
+        hidden > 0 ? t('remove.doneHidden', { n: r.count, hidden }) : t('remove.done', { n: r.count }),
+        'ok',
+        'action-done',
+        token
+          ? { label: t('remove.undo'), icon: <IconUndo />, run: () => undo(token), holdMs: r.undoMs }
+          : undefined,
+      );
+    },
+    [t, toast, undo],
+  );
+}
+
+/**
+ * TaskOptionsDialog edits a selection's folders, archive password and
  * connection count. Only changed fields are sent, so a selection whose values
  * disagree opens empty without wiping them on save; a chunk count of 0 would
  * mean "back to the rules".
@@ -413,7 +458,7 @@ export function TaskOptionsDialog({
   tasks: Task[];
   base: string;
   /** Which box the caller came for. */
-  focus?: 'dir' | 'password' | 'chunks';
+  focus?: 'dir' | 'extractDir' | 'password' | 'chunks';
   onClose: () => void;
 }) {
   const { t } = useT();
@@ -428,10 +473,12 @@ export function TaskOptionsDialog({
     return tasks.every((x) => pick(x) === first) ? first : 0;
   };
   const [dir, setDir] = useState(() => agreed((x) => x.dir ?? ''));
+  const [extractDir, setExtractDir] = useState(() => agreed((x) => x.extractDir ?? ''));
   const [password, setPassword] = useState(() => agreed((x) => x.password ?? ''));
   const [chunks, setChunks] = useState(() => agreedNum((x) => x.chunks ?? 0));
   const [initial] = useState(() => ({
     dir: agreed((x) => x.dir ?? ''),
+    extractDir: agreed((x) => x.extractDir ?? ''),
     password: agreed((x) => x.password ?? ''),
     chunks: agreedNum((x) => x.chunks ?? 0),
   }));
@@ -440,6 +487,7 @@ export function TaskOptionsDialog({
   async function apply() {
     const opts: TaskOptionsPatch = {};
     if (dir !== initial.dir) opts.dir = dir;
+    if (extractDir !== initial.extractDir) opts.extractDir = extractDir;
     if (password !== initial.password) opts.password = password;
     if (chunks !== initial.chunks) opts.chunks = chunks;
     if (Object.keys(opts).length === 0) {
@@ -464,6 +512,7 @@ export function TaskOptionsDialog({
 
   return (
     <Modal
+      art="options"
       title={title}
       closeOnBackdrop={false}
       onClose={onClose}
@@ -471,7 +520,6 @@ export function TaskOptionsDialog({
         <>
           {/* The forward button ends the row, so the error goes first. */}
           {error && <span dir="auto" className="min-w-0 text-statusFail text-sm">{error}</span>}
-          <span className="flex-1" />
           <Button kind="secondary" labelled icon={<IconClose />} title={t('common.cancel')} onClick={onClose} />
           <Button icon={<IconSave />} onClick={apply}>{t('settings.save')}</Button>
         </>
@@ -482,8 +530,19 @@ export function TaskOptionsDialog({
           autoFocus={focus === 'dir'}
           value={dir}
           title={t('task.folder')}
+          label={t('task.folder')}
           local={base === '/api'}
           onValue={setDir}
+        />
+      </SettingRow>
+      <SettingRow control="long" label={t('settings.categories.extractTo')} hint={t('task.extractFolderHint')}>
+        <PathInput
+          autoFocus={focus === 'extractDir'}
+          value={extractDir}
+          title={t('settings.categories.extractTo')}
+          label={t('settings.categories.extractTo')}
+          local={base === '/api'}
+          onValue={setExtractDir}
         />
       </SettingRow>
       <SettingRow control="long" label={t('task.password')}>
@@ -502,21 +561,17 @@ export function TaskOptionsDialog({
 }
 
 /**
- * useRemoval takes a selection off a list and binds Del and Shift+Del.
- * Removing rows happens at once, with an undo in the toast, since the server
- * keeps them for a while (app.RemoveTasksUndoable); erasing files always asks
- * first with the file count and bytes. The toast's count also reveals rows
- * removed while hidden by a filter.
+ * useRemoval takes a selection off a list and binds Del and Shift+Del. The
+ * server says first whether files of it are still on disk. With none left the
+ * rows go at once, with an undo in the toast. Otherwise a window asks what of
+ * them goes too.
  */
 export function useRemoval({
-  all,
   selected,
   base,
   drawn,
   onDone,
 }: {
-  /** Every task this instance holds, so the byte total covers rows the filters hid. */
-  all: Task[];
   selected: Set<string>;
   base: string;
   /**
@@ -529,63 +584,61 @@ export function useRemoval({
   const { t } = useT();
   const { toast } = useToast();
   const dialogs = useDialogMute();
-  const [asking, setAsking] = useState<{ ids: string[]; withFiles: boolean } | null>(null);
+  const removed = useRemovedToast(base);
+  const [asking, setAsking] = useState<{ ids: string[]; weight: DiskWeight; preset?: Erase } | null>(null);
+  const weighing = useRef(false);
 
-  // An expired token answers 200 with nothing restored, which is "too late"
-  // rather than a failure.
-  const undoRemoval = useCallback(
-    async (token: string) => {
-      try {
-        const r = await undoDelete(token, base);
-        if (r.count > 0) toast(t('remove.undone', { n: r.count }), 'ok');
-        else toast(t('remove.undoTooLate'), 'info');
-      } catch (e) {
-        toast(t('list.failed', { error: message(e) }), 'fail');
-      }
-    },
-    [base, t, toast],
+  const fail = useCallback(
+    (e: unknown) => toast(taskRefusal(e, t) ?? t('list.failed', { error: message(e) }), 'fail'),
+    [t, toast],
   );
 
   const removeNow = useCallback(
-    async (ids: string[], withFiles = false) => {
-      if (ids.length === 0) return;
+    async (ids: string[], erase: Erase) => {
       // Counted before the request, while the rows are still drawn.
       const unseen = drawn ? ids.filter((id) => !drawn.has(id)).length : 0;
       try {
-        const r: BulkResult = await deleteTasks(ids, withFiles, base);
-        // No token when files were erased, so no undo; the toast stays open as
-        // long as the server keeps the rows (undoMs).
-        const token = r.undo;
-        toast(
-          unseen > 0
-            ? t('remove.doneHidden', { n: r.count, hidden: unseen })
-            : t('remove.done', { n: r.count }),
-          'ok',
-          'action-done',
-          token
-            ? { label: t('remove.undo'), icon: <IconUndo />, run: () => undoRemoval(token), holdMs: r.undoMs }
-            : undefined,
-        );
+        removed(await deleteTasks(ids, erase, base), unseen);
         onDone();
       } catch (e) {
-        toast(taskRefusal(e, t) ?? t('list.failed', { error: message(e) }), 'fail');
+        fail(e);
       }
     },
-    [base, drawn, onDone, t, toast, undoRemoval],
+    [base, drawn, fail, onDone, removed],
   );
 
-  // With the dialog muted, this goes ahead with where the files switch would
-  // have started.
-  const ask = useCallback(
-    (ids: string[], withFiles = false) => {
+  /** Null when the question failed, or while an earlier one is still out. */
+  const weigh = useCallback(
+    async (ids: string[]): Promise<DiskWeight | null> => {
+      if (weighing.current) return null;
+      weighing.current = true;
+      try {
+        return await diskWeight(ids, base);
+      } catch (e) {
+        fail(e);
+        return null;
+      } finally {
+        weighing.current = false;
+      }
+    },
+    [base, fail],
+  );
+
+  const remove = useCallback(
+    async (ids: string[], preset?: 'files') => {
       if (ids.length === 0) return;
-      if (dialogs.isMuted('remove')) {
-        void removeNow(ids, withFiles);
+      // Another instance lets nobody but its owner erase files, so there is
+      // nothing to choose there.
+      if (dialogs.isMuted('remove') || (base !== '/api' && !preset)) {
+        await removeNow(ids, preset ?? 'nothing');
         return;
       }
-      setAsking({ ids, withFiles });
+      const weight = await weigh(ids);
+      if (!weight) return;
+      if (weight.files === 0) await removeNow(ids, 'nothing');
+      else setAsking({ ids, weight, preset });
     },
-    [dialogs, removeNow],
+    [base, dialogs, removeNow, weigh],
   );
 
   // Ignored while typing, or editing a search would delete downloads.
@@ -598,45 +651,45 @@ export function useRemoval({
       // The selection sits behind a window or a menu then, out of reach.
       if (windowIsOpen() || menuIsOpen()) return;
       e.preventDefault();
-      const ids = [...selected];
-      if (e.shiftKey) ask(ids, true);
-      else void removeNow(ids);
+      void remove([...selected], e.shiftKey ? 'files' : undefined);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [selected, ask, removeNow]);
+  }, [selected, remove]);
+
+  // Narrows the window's own ids, not the page selection, so a cancelled
+  // removal leaves the selection intact.
+  const narrow = async (ids: string[]) => {
+    const weight = await weigh(ids);
+    if (weight) setAsking((now) => now && { ...now, ids, weight });
+  };
 
   const dialog = asking && (
     <ConfirmRemove
-      title={t('remove.title')}
-      all={all}
-      ids={asking.ids}
-      base={base}
-      allowFiles
-      withFiles={asking.withFiles}
+      count={asking.ids.length}
+      weight={asking.weight}
+      preset={asking.preset}
       mute="remove"
       reach={
         drawn && {
           hidden: asking.ids.filter((id) => !drawn.has(id)).length,
-          // Narrows the dialog's own ids, not the page selection, so a
-          // cancelled removal leaves the selection intact.
-          onReduce: () => setAsking({ ...asking, ids: asking.ids.filter((id) => drawn.has(id)) }),
+          onReduce: () => void narrow(asking.ids.filter((id) => drawn.has(id))),
         }
       }
       onCancel={() => setAsking(null)}
-      onConfirm={(withFiles) => {
+      onConfirm={(erase) => {
         setAsking(null);
-        void removeNow(asking.ids, withFiles);
+        void removeNow(asking.ids, erase);
       }}
     />
   );
 
-  return { removeNow, ask, dialog };
+  return { remove, dialog };
 }
 
 export type Removal = ReturnType<typeof useRemoval>;
 
-/** RENAME_SHORTCUT is the rename commands' default key, JDownloader's own. */
+/** RENAME_SHORTCUT is the rename commands' default key, as in a file manager. */
 export const RENAME_SHORTCUT = 'f2';
 
 type RenameTarget = { kind: 'link'; id: string } | { kind: 'package'; name: string };
@@ -744,21 +797,24 @@ const CLEANUP_WHAT: Partial<Record<string, TranslationKey>> = {
   incompleteArchives: 'cleanup.what.incompleteArchives',
 };
 
-// Classes that never offer to erase files. Clearing finished downloads is a
-// daily action, and one wrong click would erase a finished library.
-const KEEPS_FILES = new Set<string>(['finished']);
-
 /**
  * useCleanup fetches the server's clean-up classes, previews what one would
- * take, then confirms. Each caller (the bar, the menu, the downloads command)
- * keeps its own instance.
+ * take, then confirms. Finished downloads whose files are gone need no
+ * question. Each caller (the bar, the menu, the downloads command) keeps its
+ * own instance.
  */
-export function useCleanup(all: Task[]) {
+export function useCleanup() {
   const { t } = useT();
   const { toast } = useToast();
   const dialogs = useDialogMute();
   const [classes, setClasses] = useState<CleanupClass[] | null>(null);
-  const [confirm, setConfirm] = useState<{ cls: CleanupClass; ids: string[]; digest: string } | null>(null);
+  const removed = useRemovedToast('/api');
+  const [confirm, setConfirm] = useState<{
+    cls: CleanupClass;
+    count: number;
+    digest: string;
+    weight: DiskWeight;
+  } | null>(null);
 
   const load = useCallback(async (): Promise<CleanupClass[]> => {
     const list = await cleanupClasses();
@@ -768,11 +824,10 @@ export function useCleanup(all: Task[]) {
 
   // Declared before preview(), which calls it when the dialog is muted.
   const run = useCallback(
-    async (cls: CleanupClass, digest: string, withFiles: boolean): Promise<void> => {
+    async (cls: CleanupClass, digest: string, erase: Erase): Promise<void> => {
       setConfirm(null);
       try {
-        const r = await runCleanup(cls, digest, withFiles);
-        toast(t('remove.done', { n: r.count }), 'ok');
+        removed(await runCleanup(cls, digest, erase));
       } catch (e) {
         // The class took on or lost links since the preview, so what was
         // confirmed is not what would go. Nothing was removed.
@@ -783,7 +838,7 @@ export function useCleanup(all: Task[]) {
         toast(taskRefusal(e, t) ?? t('cleanup.failed', { error: message(e) }), 'fail');
       }
     },
-    [t, toast],
+    [removed, t, toast],
   );
 
   // The class picks the rows, so the preview's count is what gets confirmed.
@@ -795,12 +850,15 @@ export function useCleanup(all: Task[]) {
           toast(t('cleanup.nothing', { what: classLabel(cls, t) }), 'info');
           return;
         }
+        const digest = r.digest ?? '';
         // Muted, it runs without files, the conservative answer.
         if (dialogs.isMuted('cleanup')) {
-          void run(cls, r.digest ?? '', false);
+          void run(cls, digest, 'nothing');
           return;
         }
-        setConfirm({ cls, ids: r.ids, digest: r.digest ?? '' });
+        const weight = await diskWeight(r.ids);
+        if (cls === 'finished' && weight.files === 0) void run(cls, digest, 'nothing');
+        else setConfirm({ cls, count: r.count, digest, weight });
       } catch (e) {
         toast(t('cleanup.failed', { error: message(e) }), 'fail');
       }
@@ -810,15 +868,12 @@ export function useCleanup(all: Task[]) {
 
   const dialog = confirm && (
     <ConfirmRemove
-      title={classLabel(confirm.cls, t)}
-      what={CLEANUP_WHAT[confirm.cls] ? t(CLEANUP_WHAT[confirm.cls]!) : undefined}
-      all={all}
-      ids={confirm.ids}
-      allowFiles={!KEEPS_FILES.has(confirm.cls)}
-      note={KEEPS_FILES.has(confirm.cls) ? t('cleanup.finishedKeepsFiles') : undefined}
+      what={CLEANUP_WHAT[confirm.cls] ? t(CLEANUP_WHAT[confirm.cls]!) : classLabel(confirm.cls, t)}
+      count={confirm.count}
+      weight={confirm.weight}
       mute="cleanup"
       onCancel={() => setConfirm(null)}
-      onConfirm={(withFiles) => void run(confirm.cls, confirm.digest, withFiles)}
+      onConfirm={(erase) => void run(confirm.cls, confirm.digest, erase)}
     />
   );
 
@@ -974,8 +1029,8 @@ export function queueMenuGroup({
     });
   }
 
-  // A submenu, as in JDownloader. The check marks the value the whole selection
-  // shares, if any. The rungs are the server's own choices.
+  // A submenu. The check marks the value the whole selection shares, if any.
+  // The rungs are the server's own choices.
   if (queue.choices.length > 0 && some((x) => PRIORITY_STATES.includes(x.status))) {
     const agreed = chosen.every((x) => x.priority === chosen[0].priority)
       ? chosen[0].priority
@@ -1092,7 +1147,7 @@ function taskMenuGroups({
   removal: Removal;
   /** The priorities this server offers and where the stop mark currently sits. */
   queue: QueueVerbs;
-  onOptions: (focus: 'dir' | 'password' | 'chunks') => void;
+  onOptions: (focus: 'dir' | 'extractDir' | 'password' | 'chunks') => void;
   categories: Category[];
   settled?: boolean;
 }): MenuGroup[] {
@@ -1194,7 +1249,7 @@ function taskMenuGroups({
       onSelect: guard(() => setEnabled(scopeIds, false, base)),
     });
 
-  // Both open TaskOptionsDialog, focused on the named box.
+  // These open TaskOptionsDialog, focused on the named box.
   const options: MenuGroup = {
     id: 'options',
     items: [
@@ -1203,6 +1258,12 @@ function taskMenuGroups({
         label: t('menu.setFolder'),
         icon: <IconFolder width={14} height={14} />,
         onSelect: () => onOptions('dir'),
+      },
+      {
+        id: 'extractDir',
+        label: t('menu.setExtractFolder'),
+        icon: <IconArchive width={14} height={14} />,
+        onSelect: () => onOptions('extractDir'),
       },
       {
         id: 'password',
@@ -1220,7 +1281,7 @@ function taskMenuGroups({
   };
 
   const category = categoryMenuItem({ chosen: scope, base, t, fail, categories });
-  if (category) options.items.splice(1, 0, category);
+  if (category) options.items.splice(2, 0, category);
 
   // Not coloured as faults; the glyph, label and position say enough.
   const gone: MenuGroup = {
@@ -1231,7 +1292,7 @@ function taskMenuGroups({
         label: t('task.remove'),
         shortcut: formatShortcut('delete', t),
         icon: <IconTrash width={14} height={14} />,
-        onSelect: () => void removal.removeNow(ids),
+        onSelect: () => void removal.remove(ids),
       },
       removeWithFilesItem(ids, removal, t),
     ],
@@ -1269,7 +1330,7 @@ function removeWithFilesItem(ids: string[], removal: Removal, t: (key: Translati
     label: t('task.removeWithFiles'),
     shortcut: formatShortcut('shift+delete', t),
     icon: <IconTrashFiles />,
-    onSelect: () => removal.ask(ids, true),
+    onSelect: () => void removal.remove(ids, 'files'),
   };
 }
 
@@ -1340,8 +1401,8 @@ export function ListMenu({
   );
   const start = useStartTasks();
   const categories = useCategories(base);
-  const cleanup = useCleanup(all);
-  const [options, setOptions] = useState<{ tasks: Task[]; focus: 'dir' | 'password' | 'chunks' } | null>(null);
+  const cleanup = useCleanup();
+  const [options, setOptions] = useState<{ tasks: Task[]; focus: 'dir' | 'extractDir' | 'password' | 'chunks' } | null>(null);
   // The rows being moved into a package right now. PackageMoveDialog is also
   // the window of the selection row's More menu, shared rather than rebuilt.
   const [movePkg, setMovePkg] = useState<Task[] | null>(null);
@@ -1435,12 +1496,11 @@ export function ListMenu({
   }
 
   if (chosen.length > 0) {
-    // Renaming and moving into a package open the menu, as moving does in
-    // JDownloader's own right-click. A package header renames its package and
-    // a link row the link, when it is the only one selected: one name for
-    // several files would point them all at one destination. Moving is also
-    // under More in the selection row above the list, which is not where
-    // people look for it.
+    // Renaming and moving into a package open the menu. A package header
+    // renames its package and a link row the link, when it is the only one
+    // selected: one name for several files would point them all at one
+    // destination. Moving is also under More in the selection row above the
+    // list, which is not where people look for it.
     let renameThis: (() => void) | null = null;
     if (rename && target.kind === 'package' && target.name !== '') {
       const name = target.name;
@@ -1498,8 +1558,8 @@ export function ListMenu({
     );
   }
 
-  // Behind one word, the way JDownloader keeps it: five more entries in a menu
-  // that already has a dozen would bury the ones that act on the selection.
+  // Behind one word: five more entries in a menu that already has a dozen would
+  // bury the ones that act on the selection.
   if (list?.local && cleanup.classes && cleanup.classes.length > 0) {
     groups.push({
       id: 'cleanup',

@@ -197,7 +197,7 @@ func TestRemovingAPausedRemoteDownloadWithFilesDeletesItsPartFileAfterARestart(t
 		}
 	}
 
-	a.Remove("1", true)
+	a.Remove("1", EraseFiles)
 
 	if _, err := os.Stat(mine); !os.IsNotExist(err) {
 		t.Error("the removed download's part file is still there")
@@ -242,7 +242,7 @@ func TestAPlainRemoveOfAPausedRemoteDownloadKeepsItsPartFileForAnUndo(t *testing
 	a := newCrawlApp(t, true)
 	part := pausedRemoteTask(t, a, "1", "film.mkv")
 
-	removed, token := a.RemoveTasksUndoable([]string{"1"}, false)
+	removed, token := a.RemoveTasksUndoable([]string{"1"}, EraseNothing)
 	if len(removed) != 1 || token == "" {
 		t.Fatalf("removed %v with token %q, want the row and a way back", removed, token)
 	}
@@ -309,5 +309,71 @@ func TestTestingAServerLoginLeavesTheAccountInService(t *testing.T) {
 	}
 	if !a.acctHealthTracker().Usable(remotefs.ResolverID, host) {
 		t.Error("testing the login benched the account")
+	}
+}
+
+func TestTheFirstDownloadTiesALoginOfTheWholeServerToItsService(t *testing.T) {
+	a := newCrawlApp(t, true)
+	login := accounts.Credential{Username: "me", Password: "pw"}
+	if err := a.SetAccountCredential(remotefs.ResolverID, "nas.example", login); err != nil {
+		t.Fatal(err)
+	}
+	const other = "https://nas.example/dav/film.mkv"
+	if id := a.Registry.For(other).Info().ID; id != remotefs.ResolverID {
+		t.Fatalf("before the first download the login serves %s alone", id)
+	}
+	service := func() OwnServer {
+		for _, row := range a.AccountStates() {
+			if row.Service == remotefs.ResolverID && row.Account == "nas.example" {
+				return *row.Server
+			}
+		}
+		t.Fatal("the login is gone")
+		return OwnServer{}
+	}
+
+	const link = "sftp://nas.example:2222/film.mkv"
+	failed := putTask(t, a, core.Task{ID: "failed", URL: link, Resolver: remotefs.ResolverID, Status: core.StatusRunning})
+	a.onUpdate(failed.ID, core.Update{Status: core.StatusError, Err: "gone"})
+	done := putTask(t, a, core.Task{ID: "done", URL: link, Resolver: remotefs.ResolverID, Status: core.StatusRunning})
+	if got := service(); got.Protocol != "" {
+		t.Fatalf("a failed download tied the login to %+v", got)
+	}
+	a.onUpdate(done.ID, core.Update{Status: core.StatusDone, Size: 1, Loaded: 1})
+	want := OwnServer{Host: "nas.example", Protocol: "sftp", Port: 2222}
+	waitFor(t, "the login to be tied", func() bool { return service() == want })
+	waitFor(t, "the routing to follow", func() bool { return a.Registry.For(other).Info().ID != remotefs.ResolverID })
+
+	login.Password = "new"
+	if err := a.SetAccountCredential(remotefs.ResolverID, "nas.example", login); err != nil {
+		t.Fatal(err)
+	}
+	if got := service(); got != want {
+		t.Errorf("a new password moved the login to %+v", got)
+	}
+	target, _ := remotefs.Parse(link, false)
+	if got, ok := a.serverLogins().Login(target); !ok || got.Password != "new" {
+		t.Errorf("the tied service gets %+v", got)
+	}
+}
+
+func TestTheLoginEnteredForAServiceWinsOverOneTiedToIt(t *testing.T) {
+	a := newCrawlApp(t, true)
+	for _, host := range []string{"nas.example", "zoo.example"} {
+		for id, user := range map[string]string{host: "earlier", "SFTP://" + host + "/": "entered"} {
+			if err := a.SetAccountCredential(remotefs.ResolverID, id, accounts.Credential{Username: user, Password: "pw"}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := a.Accounts.ChangeCredential(remotefs.ResolverID, host, func(c accounts.Credential) accounts.Credential {
+			c.Protocol, c.Port = "sftp", 22
+			return c
+		}); err != nil {
+			t.Fatal(err)
+		}
+		target, _ := remotefs.Parse("sftp://"+host+"/x", false)
+		if got, _ := a.serverLogins().Login(target); got.Username != "entered" {
+			t.Errorf("%s gets the login %q", host, got.Username)
+		}
 	}
 }

@@ -8,24 +8,35 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"syscall"
 	"time"
 )
 
-// Rename is os.Rename, retried for up to three seconds while Windows refuses
-// it. A virus scanner or the search indexer opens a file it has just seen
-// written and holds it briefly, and until it lets go the file cannot be
-// renamed or replaced. Elsewhere a refusal is final.
+// sharingViolation is what Windows answers when the file to be moved is open
+// elsewhere. It does not match fs.ErrPermission.
+const sharingViolation = syscall.Errno(32)
+
+// Rename is os.Rename, retried as Do does.
 func Rename(from, to string) error {
-	err := os.Rename(from, to)
+	return Do(func() error { return os.Rename(from, to) })
+}
+
+// Do runs replace, which puts a file in place of another, and runs it again
+// for up to three seconds while Windows refuses. A virus scanner or the search
+// indexer opens a file it has just seen written and holds it briefly, and
+// until it lets go the file cannot be renamed or replaced. Elsewhere a refusal
+// is final.
+func Do(replace func() error) error {
+	err := replace()
 	if runtime.GOOS != "windows" {
 		return err
 	}
 	for range 30 {
-		if !errors.Is(err, fs.ErrPermission) {
+		if !errors.Is(err, fs.ErrPermission) && !errors.Is(err, sharingViolation) {
 			return err
 		}
 		time.Sleep(100 * time.Millisecond)
-		err = os.Rename(from, to)
+		err = replace()
 	}
 	return err
 }

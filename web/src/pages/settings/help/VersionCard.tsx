@@ -25,11 +25,19 @@ export const MANUAL_URL = 'https://junkerderprovinz.github.io/knightloader/';
 /**
  * routeOf is how this copy gets a new version. The desktop build fetches and
  * installs its own (desktop/updates.go). A container cannot replace itself,
- * and neither can a Flatpak, which Flatpak installs, so both are shown how.
+ * and a Flatpak or a Linux package is installed by somebody else, so those are
+ * shown how.
  */
 export function routeOf(d: Pick<DeploymentInfo, 'deployment' | 'updatesFromStore'>): UpdateRoute {
   return d.deployment === 'desktop' && !d.updatesFromStore ? 'install' : 'guide';
 }
+
+/** Where the manual tells how a copy that cannot replace itself is updated, and why its switch is refused. */
+const GUIDES = {
+  container: { section: 'updating-the-container', refusal: 'settings.look.updatesRefusedContainer' },
+  flatpak: { section: 'the-flatpak', refusal: 'settings.look.updatesRefusedStore' },
+  package: { section: 'the-arch-linux-package', refusal: 'settings.look.updatesRefusedPackage' },
+} as const satisfies Record<string, { section: string; refusal: TranslationKey }>;
 
 const installing = (p: UpdateProgress | null) => p?.state === 'downloading';
 
@@ -46,6 +54,7 @@ const UPDATE_ERRORS: Partial<Record<string, TranslationKey>> = {
   busy: 'settings.info.updateError.busy',
   nothingNewer: 'settings.info.updateError.nothingNewer',
   fromStore: 'settings.info.updateError.fromStore',
+  fromPackage: 'settings.look.updatesRefusedPackage',
   taskUnavailable: 'settings.info.updateError.taskUnavailable',
   taskEnded: 'settings.info.updateError.taskEnded',
   refused: 'settings.info.updateError.refused',
@@ -190,7 +199,7 @@ export function VersionCard({ deployment, hue }: { deployment: DeploymentInfo; h
     if (state.kind === 'available') openExternal(check?.url || `${REPO_URL}/releases/latest`);
     else openWhatsNew();
   };
-  const flatpak = !!deployment.updatesFromStore;
+  const guide = deployment.packaged ? GUIDES.package : deployment.updatesFromStore ? GUIDES.flatpak : GUIDES.container;
 
   return (
     <InfoVersionCard
@@ -205,14 +214,12 @@ export function VersionCard({ deployment, hue }: { deployment: DeploymentInfo; h
       onCheck={() => void onCheck()}
       onUpdate={() => void onUpdate()}
       onRestart={() => void onRestart()}
-      guideUrl={`${MANUAL_URL}installing/${flatpak ? '#the-flatpak' : '#updating-the-container'}`}
+      guideUrl={`${MANUAL_URL}installing/#${guide.section}`}
       onWhatsNew={onWhatsNew}
       unseen={news?.unseen.length ?? 0}
       autoUpdate={cfg.autoUpdate}
       onAutoUpdateChange={(on) => patch({ autoUpdate: on })}
-      autoRefused={
-        updatesItself ? undefined : t(flatpak ? 'settings.look.updatesRefusedStore' : 'settings.look.updatesRefusedContainer')
-      }
+      autoRefused={updatesItself ? undefined : t(guide.refusal)}
     />
   );
 }

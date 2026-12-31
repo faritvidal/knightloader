@@ -70,6 +70,11 @@ func TestAnExchangeIsSentFromThePageWithItsCookiesBothWays(t *testing.T) {
 			t.Errorf("the page's fetch lacks %s: %s", want, expr)
 		}
 	}
+	made := f.waitFor(t, "a script world of its own", method("S-T1", "Page.createIsolatedWorld"))
+	ran := f.waitFor(t, "the fetch", method("S-T1", "Runtime.evaluate"))
+	if made.params["frameId"] != "T1" || ran.params["contextId"] != float64(7) {
+		t.Errorf("the fetch ran in the page's own script world: %v, %v", made.params, ran.params["contextId"])
+	}
 	if strings.Contains(expr, "KnightLoader") {
 		t.Error("the page was told to send KnightLoader's own user agent")
 	}
@@ -136,5 +141,17 @@ func TestAFailedExchangeSaysWhy(t *testing.T) {
 	}
 	if _, err := h.m.Exchange(context.Background(), "patreon", req); !errors.Is(err, ErrNotOpen) {
 		t.Errorf("another site's window: err = %v, want ErrNotOpen", err)
+	}
+}
+
+func TestAPagesOwnRequestIsNoExchange(t *testing.T) {
+	h, f := openHosters(t)
+	f.emit("", "Fetch.requestPaused", paused("job-9.0", "https://files.example/abc", map[string]string{exchangeHeader: "made up"}))
+	f.waitFor(t, "the request let on", method("", "Fetch.continueRequest"))
+	s := h.m.current()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if len(s.exchangeOf) != 0 {
+		t.Errorf("the page's request is kept as an exchange: %v", s.exchangeOf)
 	}
 }

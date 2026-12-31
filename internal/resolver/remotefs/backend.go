@@ -57,6 +57,9 @@ type Backend struct {
 	// none. It is read once per buffer so a scheduled limit applies to a
 	// running transfer, and it is the only limit these non-HTTP transfers see.
 	RateLimit func() int64
+	// Confine holds the connections of one task to how far inside the network
+	// its link may lead. Nil means no limit.
+	Confine func(ctx context.Context, taskID string) context.Context
 
 	mu sync.Mutex
 	// accounts and dialer change with SetLogins while transfers run.
@@ -246,15 +249,12 @@ func (b *Backend) run(ctx context.Context, taskID, link string) {
 		fail(err)
 		return
 	}
+	if b.Confine != nil {
+		ctx = b.Confine(ctx, taskID)
+	}
 	b.mu.Lock()
 	accounts, dialer := b.accounts, b.dialer
 	b.mu.Unlock()
-	login := Login{Username: t.User}
-	if accounts != nil {
-		if l, ok := accounts.Login(t.Host); ok {
-			login = l
-		}
-	}
 
 	dir := b.dir
 	if b.Dir != nil {
@@ -274,7 +274,7 @@ func (b *Backend) run(ctx context.Context, taskID, link string) {
 	b.part[taskID] = part
 	b.mu.Unlock()
 
-	fs, err := dialer.Dial(ctx, t, login)
+	_, fs, err := connect(ctx, dialer, accounts, t)
 	if err != nil {
 		fail(err)
 		return

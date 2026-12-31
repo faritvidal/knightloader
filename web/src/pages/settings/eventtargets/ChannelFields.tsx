@@ -84,7 +84,6 @@ export function ChannelFields({ row, onChange }: { row: Channel; onChange: (next
             <Tabs
               variant="well"
               size="sm"
-              inline
               hug
               label={t('settings.eventTargets.smtpTls')}
               active={s.tls || 'starttls'}
@@ -164,7 +163,6 @@ function WebhookFields({ row, onChange }: { row: Channel; onChange: (next: Chann
         <Tabs
           variant="well"
           size="sm"
-          inline
           hug
           label={t('settings.eventTargets.method')}
           active={method}

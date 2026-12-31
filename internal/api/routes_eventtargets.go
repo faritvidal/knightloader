@@ -17,7 +17,6 @@ import (
 
 	"github.com/junkerderprovinz/knightloader/internal/app"
 	"github.com/junkerderprovinz/knightloader/internal/notify"
-	"github.com/junkerderprovinz/knightloader/internal/settings"
 )
 
 // eventTargetRow is one configured channel joined onto its live health, so a
@@ -39,18 +38,6 @@ type testResult struct {
 	Code       string `json:"code,omitempty"`
 	Error      string `json:"error,omitempty"`
 	DurationMS int64  `json:"durationMs"`
-}
-
-// enabledEventTargets is how many channels can send, which is not how many
-// exist: one being built, or one switched off for the week, is configuration.
-func enabledEventTargets(s settings.Settings) int {
-	n := 0
-	for _, c := range s.NotifyChannels {
-		if c.Enabled && c.On != kitnotify.OnNever {
-			n++
-		}
-	}
-	return n
 }
 
 func registerEventTargets(reg *Registry, a *app.App) {

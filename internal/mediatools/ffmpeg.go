@@ -138,7 +138,7 @@ func resolveOne(name, dataDir string, fetched func(string) string) (string, Sour
 	if found, err := exec.LookPath(name); err == nil {
 		return found, SourcePath
 	}
-	if dataDir != "" {
+	if dataDir != "" && !SystemOnly() {
 		if fi, err := os.Stat(fetched(dataDir)); err == nil && fi.Mode().IsRegular() {
 			return fetched(dataDir), SourceManaged
 		}

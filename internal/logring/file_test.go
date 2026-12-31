@@ -9,6 +9,9 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/junkerderprovinz/knightloader/internal/appkey"
+	"github.com/junkerderprovinz/knightloader/internal/sealed"
 )
 
 // read is the file's whole content, or "" when it is not there.
@@ -55,7 +58,7 @@ func TestArmingReplaysWhatIsAlreadyInTheRing(t *testing.T) {
 	dir := t.TempDir()
 	r := New(10)
 	r.Write([]byte("data dir: /config\n"))
-	r.Write([]byte("JD provisioning failed: no java\n"))
+	r.Write([]byte("netproxy failed: no route\n"))
 
 	if err := r.OpenFile(FileOptions{Dir: dir, MaxBytes: 1 << 20, Keep: 1}); err != nil {
 		t.Fatal(err)
@@ -64,7 +67,7 @@ func TestArmingReplaysWhatIsAlreadyInTheRing(t *testing.T) {
 	r.Write([]byte("listening on :8080\n"))
 
 	got := read(t, filepath.Join(dir, Name))
-	for _, want := range []string{"data dir: /config", "JD provisioning failed: no java", "listening on :8080"} {
+	for _, want := range []string{"data dir: /config", "netproxy failed: no route", "listening on :8080"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("the log file is missing %q; it reads:\n%s", want, got)
 		}
@@ -380,10 +383,14 @@ func TestGenerationPathRefusesAnIndexItDoesNotKeep(t *testing.T) {
 // same argument TestDiagnosticsShipsNoPaths pins for the store and settings
 // paths.
 func TestRedactedDropsThePath(t *testing.T) {
-	st := FileState{Enabled: true, Path: `C:\Users\Someone\AppData\kl\logs\knightloader.log`, Bytes: 42}
+	path := filepath.Join("Users", "Someone", "AppData", "kl", "logs", "knightloader.log")
+	st := FileState{Enabled: true, Path: path, Bytes: 42, Problem: "open " + path + ": access is denied"}
 	got := st.Redacted()
 	if got.Path != "" {
 		t.Errorf("Redacted().Path = %q, want empty", got.Path)
+	}
+	if strings.Contains(got.Problem, "Someone") || !strings.Contains(got.Problem, "access is denied") {
+		t.Errorf("Redacted().Problem = %q, want the reason without the folder", got.Problem)
 	}
 	if !got.Enabled || got.Bytes != 42 {
 		t.Errorf("Redacted() dropped more than the path: %+v", got)
@@ -415,5 +422,54 @@ func TestClosingWhatWasNeverOpened(t *testing.T) {
 	r.Write([]byte("still fine\n"))
 	if len(r.Lines()) != 1 {
 		t.Error("closing an unarmed sink cost the ring a line")
+	}
+}
+
+func TestTheLogFilesFollowTheFormInUse(t *testing.T) {
+	dir := t.TempDir()
+	key, err := appkey.Generate()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { sealed.Use(nil, false) })
+	earlier := filepath.Join(dir, Name+".1")
+	if err := os.WriteFile(earlier, []byte("entry 0\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	r := New(10)
+	if err := r.OpenFile(FileOptions{Dir: dir, MaxBytes: 1 << 20, Keep: 2}); err != nil {
+		t.Fatal(err)
+	}
+	defer r.CloseFile()
+	live := filepath.Join(dir, Name)
+	for i, on := range []bool{false, true, false, true} {
+		sealed.Use(key, on)
+		if err := r.Reseal(dir); err != nil {
+			t.Fatal(err)
+		}
+		fmt.Fprintf(r, "entry %d\n", i+1)
+		for _, p := range []string{live, earlier} {
+			if strings.Contains(read(t, p), "entry") == on {
+				t.Errorf("sealed %v: %s holds %q", on, filepath.Base(p), read(t, p))
+			}
+		}
+	}
+	if st := r.FileStatus(); !st.Enabled || st.Problem != "" {
+		t.Errorf("FileStatus() = %+v, want it still writing", st)
+	}
+
+	r.CloseFile()
+	sealed.Use(key, false)
+	if err := r.Reseal(dir); err != nil {
+		t.Fatal(err)
+	}
+	if got := read(t, earlier); got != "entry 0\n" {
+		t.Errorf("the earlier file reads %q", got)
+	}
+	got := read(t, live)
+	for i := range 4 {
+		if strings.Count(got, fmt.Sprintf("entry %d\n", i+1)) != 1 {
+			t.Errorf("entry %d is not there once: %q", i+1, got)
+		}
 	}
 }

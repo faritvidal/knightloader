@@ -338,6 +338,19 @@ func TestTheMCPToolsKeepCredentialsFromTheAssistant(t *testing.T) {
 	}
 }
 
+func TestTheMCPSearchFindsNothingInAHiddenCredential(t *testing.T) {
+	t.Parallel()
+	a := testApp(t)
+	s := mcpSession(t, a, mcpClientToken(t, a, apitoken.ScopeRead, apitoken.ScopeAdd))
+	callTool(t, s, "add_links", map[string]any{"links": []string{"https://host.example/get?passkey=abcdef"}})
+	for search, want := range map[string]bool{"passkey=a": false, "host.example": true} {
+		found := toolText(callToolRaw(t, s, "list_collector", map[string]any{"search": search}))
+		if strings.Contains(found, "host.example") != want {
+			t.Errorf("searching %q = %s", search, found)
+		}
+	}
+}
+
 func TestAddContainerOpensATextListHere(t *testing.T) {
 	t.Parallel()
 	a := testApp(t)

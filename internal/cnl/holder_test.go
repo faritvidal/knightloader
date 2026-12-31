@@ -47,6 +47,20 @@ func TestTheIdentityIsNotReadableByAWebsite(t *testing.T) {
 	if got := resp.Header.Get("Access-Control-Allow-Origin"); got != "" {
 		t.Errorf("Access-Control-Allow-Origin = %q, want none", got)
 	}
+
+	// A name the website points at this machine makes the answer same-origin.
+	req, err := http.NewRequest(http.MethodGet, fmt.Sprintf("http://127.0.0.1:%d/knightloader", port), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Host = fmt.Sprintf("site.example:%d", port)
+	if resp, err = http.DefaultClient.Do(req); err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusNotFound {
+		t.Errorf("under a name of the website = %d, want 404", resp.StatusCode)
+	}
 }
 
 func TestAnotherProgramOnThePortIsNotTakenForKnightLoader(t *testing.T) {

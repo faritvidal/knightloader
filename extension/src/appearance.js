@@ -12,7 +12,7 @@
  * claim a release the files are not from. Bump it in the change that lifts the
  * ports.
  */
-const GLIMSTONE_VERSION = '5.2.3';
+const GLIMSTONE_VERSION = '5.4.10';
 
 const GLIMSTONE_REPO = 'https://github.com/junkerderprovinz/glimstone';
 
@@ -344,7 +344,15 @@ function lightenTo(hex, lightness) {
  * only knows at run time, such as a rainbow position.
  */
 function inkCss(colour) {
-  const down = 'var(--ink-l-light)';
+  return rampCss(colour, 'var(--ink-l-light)');
+}
+
+/** glyphCss is the same for a glyph, which stays clean on the light theme. */
+function glyphCss(colour) {
+  return rampCss(colour, 'var(--glyph-l-light)');
+}
+
+function rampCss(colour, down) {
   const up = 'var(--ink-l-dark)';
   const light = `oklab(from ${colour} min(l, ${down}) calc(a * min(1, ${down} / l)) calc(b * min(1, ${down} / l)))`;
   const dark = `oklab(from ${colour} max(l, ${up}) calc(a * min(1, (1 - ${up}) / (1 - l))) calc(b * min(1, (1 - ${up}) / (1 - l))))`;
@@ -534,6 +542,11 @@ function applyLayout(layout) {
   document.documentElement.setAttribute('data-layout', LAYOUTS.includes(layout) ? layout : DEFAULT_LAYOUT);
 }
 
+/** applySpeedUnit says whether fmtRate counts in bytes or bits. */
+function applySpeedUnit(unit) {
+  document.documentElement.setAttribute('data-speed-unit', unit === 'bits' ? 'bits' : 'bytes');
+}
+
 /**
  * applyAccent overrides the accent tokens with a colour or the system's, or
  * removes the override so the theme's own gold returns, as it does for the
@@ -614,6 +627,8 @@ async function readAppearance() {
     light: LIGHT_STORED.includes(s.light) ? s.light : DEFAULT_LIGHT,
     glyphs: GLYPH_STYLES.includes(s.glyphs) ? s.glyphs : DEFAULT_GLYPHS,
     layout: LAYOUTS.includes(s.layout) ? s.layout : DEFAULT_LAYOUT,
+    // Only an instance sets it, so speeds stay in bytes until one is followed.
+    speedUnit: s.followInstance === true && s.speedUnit === 'bits' ? 'bits' : 'bytes',
   };
 }
 
@@ -631,6 +646,7 @@ async function applyAppearance() {
   applyLight(a.light);
   applyGlyphs(a.glyphs);
   applyLayout(a.layout);
+  applySpeedUnit(a.speedUnit);
   applyToneStrength(a.toneStrength);
   applyTone(a.tone);
   applyAccent(a.accent);
@@ -668,6 +684,7 @@ async function adoptFromInstance() {
     ...(LIGHT_STORED.includes(a.light) ? { light: a.light } : {}),
     ...(GLYPH_STYLES.includes(a.glyphs) ? { glyphs: a.glyphs } : {}),
     ...(LAYOUTS.includes(a.layout) ? { layout: a.layout } : {}),
+    speedUnit: a.speedUnit === 'bits' ? 'bits' : 'bytes',
     ...(a.tone === '' || validHex(a.tone) ? { tone: a.tone } : {}),
     ...(TONE_STRENGTHS.includes(a.toneStrength) ? { toneStrength: a.toneStrength } : {}),
     rainbow: a.rainbow === true,
@@ -695,6 +712,7 @@ async function refreshFollowedLook() {
   applyLight(a.light);
   applyGlyphs(a.glyphs);
   applyLayout(a.layout);
+  applySpeedUnit(a.speedUnit);
   applyToneStrength(a.toneStrength);
   applyTone(a.tone);
   applyAccent(a.accent);
@@ -750,10 +768,10 @@ function hueVars(i) {
     '--item-hue-soft': `color-mix(in srgb, ${hue} 22%, transparent)`,
     '--item-hue-wash': `color-mix(in srgb, ${hue} 16%, transparent)`,
     '--item-hue-badge': `color-mix(in srgb, ${hue} 50%, transparent)`,
-    // The hue on the accent's ink steps, for a line-drawn glyph and for the
-    // focus ring, so a gold ring never sits around a teal tab.
-    '--item-hue-glyph': inkCss(hue),
-    '--item-hue-ring': 'var(--item-hue-glyph)',
+    '--item-hue-glyph': glyphCss(hue),
+    // The hue on the accent's ink steps, so a gold ring never sits around a
+    // teal tab.
+    '--item-hue-ring': inkCss(hue),
   };
 }
 

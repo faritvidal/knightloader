@@ -18,6 +18,7 @@ import (
 
 	"github.com/junkerderprovinz/knightloader/internal/hostalias"
 	"github.com/junkerderprovinz/knightloader/internal/hoster"
+	"github.com/junkerderprovinz/knightloader/internal/httpx"
 	"github.com/junkerderprovinz/knightloader/internal/ownlogin"
 )
 
@@ -60,10 +61,12 @@ var (
 // WaitError is the site asking for a pause before the free download.
 type WaitError struct {
 	Wait time.Duration
+	// Day is set for a used-up daily limit, whose end no page names.
+	Day bool
 }
 
 func (e *WaitError) Error() string {
-	return fmt.Sprintf("this address has to wait %s before its next free download", e.Wait)
+	return fmt.Sprintf("this address has to wait %s before its next free download", hoster.Span(e.Wait))
 }
 
 // Client reads a site's pages and sends their forms.
@@ -91,12 +94,15 @@ func NewClient(site *Site, base string, hc *http.Client) *Client {
 // Site is the hoster the client reads.
 func (c *Client) Site() *Site { return c.site }
 
-// Session is one visit with its cookies: anonymous for a free download and a
-// link check, signed in for a premium login.
+// Session is one visit with its cookies: signed in for a premium login and on
+// a site that is MembersOnly, anonymous for any other free download or link
+// check.
 type Session struct {
 	c   *Client
 	hc  *http.Client
 	jar *cookiejar.Jar
+	// free is set for a signed-in session that downloads as a free account.
+	free bool
 }
 
 // NewSession starts an anonymous visit.
@@ -120,6 +126,7 @@ func (c *Client) Resume(cookies string) *Session {
 	if list, err := http.ParseCookie(cookies); err == nil {
 		for _, ck := range list {
 			ck.Path = "/"
+			ck.Secure = c.base.Scheme == "https"
 		}
 		s.jar.SetCookies(c.base, list)
 	}
@@ -135,6 +142,15 @@ func (s *Session) Cookies() string {
 	return strings.Join(parts, "; ")
 }
 
+// keepsTLS refuses the target of a form that takes a login where it would
+// leave the site's encryption.
+func (c *Client) keepsTLS(target *url.URL) error {
+	if c.base.Scheme == "https" && httpx.KeepTLS(c.base, target).Scheme != "https" {
+		return errors.New("the sign-in form leads to an unencrypted address")
+	}
+	return nil
+}
+
 func (s *Session) signedIn() bool {
 	for _, ck := range s.jar.Cookies(s.c.base) {
 		if ck.Name == SessionCookie && ck.Value != "" {
@@ -144,11 +160,22 @@ func (s *Session) signedIn() bool {
 	return false
 }
 
+// asFree is the same visit, downloading as a free account.
+func (s *Session) asFree() *Session {
+	f := *s
+	f.free = true
+	return &f
+}
+
+// premium reports whether a download in the session is a premium one.
+func (s *Session) premium() bool { return s.signedIn() && !s.free }
+
 // reply is one answer: a page, or where the site sent the request on to.
 type reply struct {
-	status   int
-	body     string
-	location *url.URL
+	status      int
+	contentType string
+	body        string
+	location    *url.URL
 	// at is the address get read the answer from, after the redirects it
 	// followed.
 	at string
@@ -206,6 +233,7 @@ func (s *Session) send(ctx context.Context, method, target string, f *Form, refe
 	if err != nil {
 		return reply{}, err
 	}
+	req.URL = httpx.KeepTLS(s.c.base, req.URL)
 	if f != nil {
 		maps.Copy(req.Header, f.Header)
 		req.Header.Set("Content-Type", contentType)
@@ -218,7 +246,7 @@ func (s *Session) send(ctx context.Context, method, target string, f *Form, refe
 		return reply{}, err
 	}
 	defer resp.Body.Close()
-	r := reply{status: resp.StatusCode}
+	r := reply{status: resp.StatusCode, contentType: resp.Header.Get("Content-Type")}
 	if loc, err := resp.Location(); err == nil && resp.StatusCode/100 == 3 {
 		r.location = loc
 		return r, nil
@@ -334,7 +362,7 @@ func (c *Client) Open(ctx context.Context, s *Session, link string) (*Page, erro
 	pageURL := c.base.String() + strings.TrimPrefix(norm, "https://"+c.site.Host)
 	r, err := s.get(ctx, pageURL, "")
 	switch {
-	case errors.Is(err, errSignedOut) && !s.signedIn():
+	case errors.Is(err, errSignedOut) && !s.signedIn() && !c.site.MembersOnly:
 		return nil, ErrPremiumOnly
 	case err != nil:
 		return nil, err
@@ -362,18 +390,18 @@ func (c *Client) Open(ctx context.Context, s *Session, link string) (*Page, erro
 }
 
 // step makes a Page of a page read in s, with the form a download in s
-// sends: a premium one on a signed-in session. Its error is why the page
+// sends: a premium one on a premium login's session. Its error is why the page
 // holds the download back, and the page comes with it.
 func (c *Client) step(ctx context.Context, s *Session, pg page, body, pageURL string) (*Page, error) {
 	p := &Page{Name: pg.name, Size: pg.size, Countdown: pg.countdown, URL: pageURL, body: body, s: s, signedIn: pg.signedIn}
-	if err := pg.hold(s.signedIn()); err != nil {
+	if err := pg.hold(s.premium()); err != nil {
 		return p, err
 	}
 	if pg.link != "" {
 		p.Direct = pg.link
 		return p, nil
 	}
-	if p.form = pg.downloadForm(s.signedIn()); p.form == nil {
+	if p.form = pg.downloadForm(s.premium()); p.form == nil {
 		return p, nil
 	}
 	f := *p.form
@@ -437,6 +465,7 @@ func (s *Session) picture(ctx context.Context, c *Captcha) error {
 	if err != nil {
 		return err
 	}
+	req.URL = httpx.KeepTLS(s.c.base, req.URL)
 	req.Header.Set("Referer", c.PageURL)
 	resp, err := s.hc.Do(req)
 	if err != nil {
@@ -451,18 +480,18 @@ func (s *Session) picture(ctx context.Context, c *Captcha) error {
 }
 
 // hold is why a page holds the download back, nil when nothing stands in the
-// way. Used-up traffic only counts for a signed-in session: an anonymous
-// visitor has no traffic of its own.
-func (p page) hold(signedIn bool) error {
+// way. Used-up traffic only counts for a premium session: a free download has
+// no traffic of its own.
+func (p page) hold(premium bool) error {
 	switch {
 	case p.gone:
 		return ErrGone
 	case p.premiumOnly:
 		return ErrPremiumOnly
-	case p.traffic && signedIn:
+	case p.traffic && premium:
 		return ErrTraffic
 	case p.wait > 0:
-		return &WaitError{Wait: p.wait}
+		return &WaitError{Wait: p.wait, Day: p.day}
 	}
 	return nil
 }
@@ -525,7 +554,7 @@ func (p *Page) Send(ctx context.Context, in Input) (*Page, error) {
 			f.Fields.Set(name, p.form.buttons.Get(name))
 		}
 	default:
-		press(&f, p.form.buttons, p.s.signedIn())
+		press(&f, p.form.buttons, p.s.premium())
 	}
 	if adjust := p.s.c.site.Adjust; adjust != nil {
 		adjust(&f, p.body)
@@ -581,7 +610,13 @@ func (p *Page) Send(ctx context.Context, in Input) (*Page, error) {
 	case err != nil:
 		return nil, err
 	case next.form == nil && next.Direct == "":
-		return nil, errors.New("the answer to the download form held no download link")
+		if direct := p.s.c.site.linkNaming(r.body, p.Name); direct != "" {
+			return &Page{Direct: direct, URL: p.URL}, nil
+		}
+		return nil, newNoLinkError(r, pg, p.Captcha != nil)
+	case next.Name == "":
+		// Not every second form names the file again.
+		next.Name = p.Name
 	}
 	return next, nil
 }
@@ -667,6 +702,9 @@ func (c *Client) SignIn(ctx context.Context, user, password string, solve func(c
 	if err != nil {
 		return nil, fmt.Errorf("the sign-in form goes nowhere: %w", err)
 	}
+	if err := c.keepsTLS(action); err != nil {
+		return nil, err
+	}
 	if r, err = s.do(ctx, http.MethodPost, action.String(), fields, loginURL); err != nil {
 		return nil, err
 	}
@@ -740,6 +778,9 @@ func (c *Client) SendCode(ctx context.Context, e *CodeError, code string) (*Sess
 	}
 	if err != nil {
 		return nil, fmt.Errorf("the form for the code goes nowhere: %w", err)
+	}
+	if err := c.keepsTLS(action); err != nil {
+		return nil, err
 	}
 	r, err := e.s.do(ctx, http.MethodPost, action.String(), fields, e.at)
 	switch {

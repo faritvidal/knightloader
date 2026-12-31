@@ -1,27 +1,25 @@
 import { useRef, useState } from 'react';
-import { Button, FieldError, Modal, PasswordInput, TextInput } from '../../../components/ui';
+import { Button, ConfirmButton, FieldError, Modal, PasswordInput, TextInput } from '../../../components/ui';
 import { IconClose, IconConfirm, IconDownload, IconUpload } from '../../../lib/icons';
 import { useT, type TranslationKey } from '../../../lib/i18n';
 import { ApiError, checkRestore, downloadBackup, uploadRestore, type RestoreKeys, type RestoreReport } from '../../../lib/api';
 import { useToast } from '../../../lib/toast';
-import { passwordPath, useNoPassword } from '../../../lib/noPassword';
 import { SettingRow } from '../controls';
 
 /**
  * BackupButtons saves this box and puts a saved one back, as the last row of
  * the automatic backups card: one archive of the whole install, restored
- * wholesale at the next start. With a backup password set (`locked`) the
- * download is locked with it without asking; otherwise it asks for a password
- * of its own. A restore that restarts the server reports through `onShutdown`.
+ * wholesale at the next start. A restore that restarts the server reports
+ * through `onShutdown`.
  */
-export function BackupButtons({ locked, onShutdown }: { locked: boolean; onShutdown: () => void }) {
+export function BackupButtons({ onShutdown }: { onShutdown: () => void }) {
   const { t, lang } = useT();
   const { toast } = useToast();
 
   const fileInput = useRef<HTMLInputElement>(null);
   const [pendingFile, setPendingFile] = useState<File | null>(null);
-  // How the chosen file is locked: sealed with an app key, which may be
-  // another instance's, or locked with a password.
+  // How the chosen file is locked: with a password, or sealed with the app key
+  // an older version had.
   const [pendingLock, setPendingLock] = useState<'sealed' | 'password' | null>(null);
   const [sourceKey, setSourceKey] = useState('');
   const [sourcePassword, setSourcePassword] = useState('');
@@ -29,40 +27,23 @@ export function BackupButtons({ locked, onShutdown }: { locked: boolean; onShutd
   // check that fails leaves it unknown; the restore itself names the problem.
   const [report, setReport] = useState<RestoreReport | null>(null);
   const [restoring, setRestoring] = useState(false);
-  const [restoreStatus, setRestoreStatus] = useState('');
   // The failure counter of the confirm button, so a repeated refusal shakes it again.
   const [restoreShake, setRestoreShake] = useState(0);
   // Upload pulses once a restore is staged.
   const [restored, setRestored] = useState(0);
-  // Without a login password whoever reaches the port can download a backup
-  // with every stored password in it, which is worth a word beside the button.
-  const noPassword = useNoPassword();
-
-  const [downloading, setDownloading] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [password, setPassword] = useState('');
-  const [passwordAgain, setPasswordAgain] = useState('');
-  const [mismatch, setMismatch] = useState(false);
   const [downloadShake, setDownloadShake] = useState(0);
 
-  function closeDownload() {
-    setDownloading(false);
-    setPassword('');
-    setPasswordAgain('');
-    setMismatch(false);
-  }
-
-  async function download(password: string) {
+  async function download() {
     setBusy(true);
     try {
-      const { blob, name } = await downloadBackup(password);
+      const { blob, name } = await downloadBackup();
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
       a.download = name;
       a.click();
       URL.revokeObjectURL(url);
-      closeDownload();
     } catch (e) {
       toast(t('settings.system.backupFailed', { error: String(e).replace(/^Error:\s*/, '') }), 'fail');
       setDownloadShake((n) => n + 1);
@@ -94,7 +75,6 @@ export function BackupButtons({ locked, onShutdown }: { locked: boolean; onShutd
     setRestoring(true);
     try {
       const res = await uploadRestore(pendingFile, { appKey: sourceKey, backupPassword: sourcePassword });
-      setRestoreStatus(res.status);
       setRestored((n) => n + 1);
       if (res.restarting) onShutdown();
       setPendingFile(null);
@@ -109,15 +89,6 @@ export function BackupButtons({ locked, onShutdown }: { locked: boolean; onShutd
     } finally {
       setRestoring(false);
     }
-  }
-
-  function downloadTyped() {
-    if (password !== passwordAgain) {
-      setMismatch(true);
-      setDownloadShake((n) => n + 1);
-      return;
-    }
-    void download(password);
   }
 
   return (
@@ -135,12 +106,15 @@ export function BackupButtons({ locked, onShutdown }: { locked: boolean; onShutd
         }}
       />
 
-      <div data-new="backup-everything" className="flex flex-wrap items-center justify-end gap-3">
+      {restored > 0 && <span className="text-sm text-statusOk">{t('settings.system.restoreStaged')}</span>}
+
+      <div data-new="backup-everything" className="flex flex-wrap items-center justify-end gap-2">
         <Button
           kind="secondary"
           icon={<IconDownload width={16} height={16} />}
-          onClick={() => (locked ? void download('') : setDownloading(true))}
-          disabled={busy && !downloading}
+          shake={downloadShake}
+          onClick={() => void download()}
+          disabled={busy}
         >
           {t('settings.system.backupButton')}
         </Button>
@@ -155,90 +129,15 @@ export function BackupButtons({ locked, onShutdown }: { locked: boolean; onShutd
         </Button>
       </div>
 
-      {restoreStatus && (
-        <span className="text-sm text-statusOk">{t('settings.system.restoreStaged', { status: restoreStatus })}</span>
-      )}
-      {noPassword && (
-        <span className="text-sm text-stone-textSub">
-          {t('settings.transfer.noPasswordNote', { path: passwordPath(t) })}
-        </span>
-      )}
-
-      {downloading && (
-        <Modal
-          title={t('settings.system.backupButton')}
-          closeOnBackdrop={false}
-          onClose={() => (busy ? undefined : closeDownload())}
-          footer={
-            <>
-              <span className="flex-1" />
-              <Button
-                kind="secondary"
-                labelled
-                icon={<IconClose />}
-                title={t('settings.system.confirmCancel')}
-                onClick={closeDownload}
-                disabled={busy}
-              />
-              <Button
-                icon={<IconDownload width={16} height={16} />}
-                shake={downloadShake}
-                kind="secondary"
-                onClick={downloadTyped}
-                disabled={busy}
-              >
-                {t('settings.system.backupDownload')}
-              </Button>
-            </>
-          }
-        >
-          <div className="flex flex-col gap-4">
-            <SettingRow control="long" label={t('settings.system.backupPassword')}>
-              <PasswordInput
-                autoComplete="new-password"
-                value={password}
-                onChange={(v) => {
-                  setPassword(v);
-                  setMismatch(false);
-                }}
-                showLabel={t('common.showPassword')}
-                hideLabel={t('common.hidePassword')}
-                autoFocus
-              />
-            </SettingRow>
-            {/* In the open rather than behind an (i), since it decides what the file holds. */}
-            <p className="-mt-2 text-sm text-stone-textSub">{t('settings.system.backupPasswordHint')}</p>
-            <SettingRow control="long" label={t('settings.system.backupPasswordAgain')}>
-              <PasswordInput
-                autoComplete="new-password"
-                value={passwordAgain}
-                onChange={(v) => {
-                  setPasswordAgain(v);
-                  setMismatch(false);
-                }}
-                showLabel={t('common.showPassword')}
-                hideLabel={t('common.hidePassword')}
-                invalid={mismatch}
-                describedBy={mismatch ? 'backup-password-mismatch' : undefined}
-              />
-            </SettingRow>
-            {mismatch && (
-              <FieldError id="backup-password-mismatch" role="alert">
-                {t('settings.system.backupPasswordMismatch')}
-              </FieldError>
-            )}
-          </div>
-        </Modal>
-      )}
-
       {pendingFile && (
         <Modal
+          art="restore"
           title={t('settings.system.restoreConfirmTitle')}
+          sub={t('settings.system.restoreConfirmBody', { name: pendingFile.name })}
           closeOnBackdrop={false}
           onClose={() => (restoring ? undefined : setPendingFile(null))}
           footer={
             <>
-              <span className="flex-1" />
               <Button
                 kind="secondary"
                 labelled
@@ -247,30 +146,29 @@ export function BackupButtons({ locked, onShutdown }: { locked: boolean; onShutd
                 onClick={() => setPendingFile(null)}
                 disabled={restoring}
               />
-              <Button
+              <ConfirmButton
+                verb="overwrite"
+                label={restoring ? t('settings.system.restoring') : t('settings.system.confirmProceed')}
                 icon={<IconConfirm />}
+                tone="accent"
                 shake={restoreShake}
-                kind="secondary"
-                onClick={() => void confirmRestore()}
+                onConfirm={() => void confirmRestore()}
                 disabled={restoring}
-              >
-                {restoring ? t('settings.system.restoring') : t('settings.system.confirmProceed')}
-              </Button>
+              />
             </>
           }
         >
-          <p className="text-sm text-stone-text">{t('settings.system.restoreConfirmBody', { name: pendingFile.name })}</p>
           {report && (
-            <p className={`mt-2 text-sm ${report.login === 'none' ? 'text-statusWarn' : 'text-stone-text'}`}>
+            <p className={`text-sm ${report.login === 'none' ? 'text-statusWarn' : 'text-stone-text'}`}>
               {t(LOGIN_OUTCOME[report.login])}
             </p>
           )}
-          {report?.paired && <p className="mt-2 text-sm text-statusWarn">{t('settings.system.restorePairing')}</p>}
+          {report?.paired && <p className="text-sm text-statusWarn">{t('settings.system.restorePairing')}</p>}
           {report?.withoutSecrets && (
-            <p className="mt-2 text-sm text-stone-text">{t('settings.system.restoreWithoutSecrets')}</p>
+            <p className="text-sm text-stone-text">{t('settings.system.restoreWithoutSecrets')}</p>
           )}
           {report?.reEnter && report.reEnter.length > 0 && (
-            <p className="mt-2 text-sm text-statusWarn">
+            <p className="text-sm text-statusWarn">
               {t('settings.system.restoreReEnter', {
                 list: new Intl.ListFormat(lang, { type: 'conjunction' }).format(
                   report.reEnter.map((g) => (SECRET_GROUP[g] ? t(SECRET_GROUP[g]) : g)),
@@ -281,8 +179,8 @@ export function BackupButtons({ locked, onShutdown }: { locked: boolean; onShutd
           {pendingLock === 'password' && (
             // Checked again once the password is in, so the confirmation can
             // say what the backup brings.
-            <div className="mt-4" onBlur={() => void check(pendingFile, { backupPassword: sourcePassword })}>
-              <SettingRow control="long" label={t('settings.system.restorePasswordLabel')} hint={t('settings.system.restorePasswordHint')}>
+            <div onBlur={() => void check(pendingFile, { backupPassword: sourcePassword })}>
+              <SettingRow control="long" label={t('settings.system.backupPassword')} hint={t('settings.system.restorePasswordHint')}>
                 <PasswordInput
                   autoComplete="off"
                   value={sourcePassword}

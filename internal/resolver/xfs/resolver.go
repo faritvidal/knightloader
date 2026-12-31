@@ -10,8 +10,8 @@ import (
 )
 
 // prio puts a free client below every debrid service (43 and up), which
-// downloads without the captchas and waits, and above JDownloader's own free
-// mode (41). A premium login ranks higher, see Resolver.LoginHost.
+// downloads without the captchas and waits. A premium login ranks higher, see
+// Resolver.LoginHost.
 const prio = 42
 
 // Resolver claims a site's file links and answers what is behind them.
@@ -19,6 +19,9 @@ type Resolver struct {
 	Site *Site
 	// Client reads the pages for Inspect.
 	Client *Client
+	// Look reads a link's page on the user's login, for a site that is
+	// MembersOnly.
+	Look func(ctx context.Context, link string) (*Page, error)
 	// Premium reports whether a confirmed premium login is at hand. It is read
 	// while the app holds its lock, so it must not ask the site.
 	Premium func() bool
@@ -70,7 +73,8 @@ var InspectPause = 500 * time.Millisecond
 
 // Inspect reads the file page of each link, one after the other and without
 // signing in, for its name, size and whether it is still there. A link that
-// is no file of the site and a page that could not be read get no opinion.
+// is no file of the site and a page that could not be read get no opinion,
+// and neither does any link of a MembersOnly site while no session is at hand.
 func (r Resolver) Inspect(ctx context.Context, urls []string) []resolver.LinkInfo {
 	out := make([]resolver.LinkInfo, len(urls))
 	asked := false
@@ -87,8 +91,10 @@ func (r Resolver) Inspect(ctx context.Context, urls []string) []resolver.LinkInf
 			}
 		}
 		asked = true
-		p, err := r.Client.Open(ctx, r.Client.NewSession(), link)
+		p, err := r.open(ctx, link)
 		switch {
+		case errors.Is(err, ErrNoLogin):
+			return out
 		case errors.Is(err, ErrGone):
 			out[i] = resolver.LinkInfo{Availability: core.AvailOffline}
 		case p != nil && p.Name != "":
@@ -96,4 +102,11 @@ func (r Resolver) Inspect(ctx context.Context, urls []string) []resolver.LinkInf
 		}
 	}
 	return out
+}
+
+func (r Resolver) open(ctx context.Context, link string) (*Page, error) {
+	if r.Site.MembersOnly {
+		return r.Look(ctx, link)
+	}
+	return r.Client.Open(ctx, r.Client.NewSession(), link)
 }

@@ -3,6 +3,7 @@ package remotefs
 import (
 	"context"
 	"errors"
+	"net"
 	"testing"
 )
 
@@ -33,3 +34,20 @@ func TestAStoredPasswordTravelsUnencryptedOnlyOnTheLocalNetwork(t *testing.T) {
 		})
 	}
 }
+
+func TestAPasswordForPlainFTPReachesNoAddressOnTheInternet(t *testing.T) {
+	public := &net.TCPAddr{IP: net.IPv4(203, 0, 113, 7), Port: 21}
+	near, far := net.Pipe()
+	t.Cleanup(func() { _ = far.Close() })
+	dial := localOnly(func(string, string) (net.Conn, error) { return addressed{near, public}, nil })
+	if _, err := dial("tcp", "nas.example:21"); !errors.Is(err, ErrPlaintextLogin) {
+		t.Errorf("dialled with %v, want ErrPlaintextLogin", err)
+	}
+}
+
+type addressed struct {
+	net.Conn
+	at net.Addr
+}
+
+func (a addressed) RemoteAddr() net.Addr { return a.at }

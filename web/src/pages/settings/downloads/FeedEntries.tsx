@@ -192,7 +192,6 @@ export function BackfillRow({ row, onChange }: { row: FeedSubscription; onChange
         <Tabs
           variant="well"
           size="sm"
-          inline
           hug
           label={t('settings.feeds.backfill')}
           active={mode}
@@ -293,7 +292,6 @@ export function MediathekFields({ row, onChange }: { row: FeedSubscription; onCh
         <Tabs
           variant="well"
           size="sm"
-          inline
           hug
           label={t('settings.feeds.mediathekQuality')}
           active={search.quality}

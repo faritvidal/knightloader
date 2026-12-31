@@ -450,3 +450,33 @@ func TestTorBoxReportsAFailedJob(t *testing.T) {
 		t.Errorf("status = %+v, want a failure naming TorBox's state", st)
 	}
 }
+
+func TestTorBoxFailsOnlyTheJobWhoseListIsTooLong(t *testing.T) {
+	long := strings.Repeat(" ", maxAnswer)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch id := r.URL.Query().Get("id"); id {
+		case "", "1":
+			writeTorBox(w, "[]"+long)
+		default:
+			writeTorBox(w, `{"id":`+id+`,"name":"Show","progress":0.5}`)
+		}
+	}))
+	defer srv.Close()
+	tb := NewTorBox(srv.URL, "torbox", testKey)
+	many := []string{"1"}
+	for n := range singleReads {
+		many = append(many, fmt.Sprint(n+2))
+	}
+	for _, ids := range [][]string{{"1", "2"}, many} {
+		all, err := tb.Status(t.Context(), ids)
+		if err != nil {
+			t.Fatalf("%d jobs: %v", len(ids), err)
+		}
+		if st := all["1"]; st.Phase != PhaseFailed {
+			t.Errorf("%d jobs: the long one reads %+v", len(ids), st)
+		}
+		if st := all["2"]; st.Phase != PhaseFetching {
+			t.Errorf("%d jobs: the other reads %+v", len(ids), st)
+		}
+	}
+}

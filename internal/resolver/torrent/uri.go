@@ -6,7 +6,10 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"maps"
 	"net/url"
+	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -100,6 +103,10 @@ func checkMagnet(uri string) (magnetInfo, error) {
 	if len(uri) > MaxMagnetBytes {
 		return magnetInfo{}, fmt.Errorf("%w: %d characters, the limit is %d", ErrBadMagnet, len(uri), MaxMagnetBytes)
 	}
+	// The torrent client takes one address a line.
+	if hasControl(uri) {
+		return magnetInfo{}, fmt.Errorf("%w: it contains a control character", ErrBadMagnet)
+	}
 	m, err := parseMagnet(uri)
 	if err != nil {
 		return magnetInfo{}, fmt.Errorf("%w: %v", ErrBadMagnet, err)
@@ -122,12 +129,8 @@ func checkMagnet(uri string) (magnetInfo, error) {
 	if len(m.trackers) > MaxTrackers {
 		return magnetInfo{}, fmt.Errorf("%w: %d trackers, the limit is %d", ErrBadMagnet, len(m.trackers), MaxTrackers)
 	}
-	for _, t := range m.trackers {
-		for _, r := range t {
-			if r < 0x20 || r == 0x7f {
-				return magnetInfo{}, fmt.Errorf("%w: a tracker URL contains a control character", ErrBadMagnet)
-			}
-		}
+	if slices.ContainsFunc(m.trackers, hasControl) {
+		return magnetInfo{}, fmt.Errorf("%w: a tracker URL contains a control character", ErrBadMagnet)
 	}
 	out.Trackers = m.trackers
 	// The display name becomes a task name and possibly a file name, so an
@@ -138,14 +141,24 @@ func checkMagnet(uri string) (magnetInfo, error) {
 	return out, nil
 }
 
+func hasControl(s string) bool {
+	return strings.ContainsFunc(s, func(r rune) bool { return r < 0x20 || r == 0x7f })
+}
+
 // magnet is what a magnet link says: its v1 info hash in lower-case hex,
-// whether it carries a v2 one, its display name and its trackers.
+// whether it carries a v2 one, its display name, its trackers, its web seeds,
+// and the peers and DHT nodes it names.
 type magnet struct {
 	v1       string
 	v2       bool
 	name     string
 	trackers []string
+	seeds    []string
+	peers    []string
 }
+
+// numbered is the suffix a magnet gives a name it uses more than once.
+var numbered = regexp.MustCompile(`\.\d+$`)
 
 func parseMagnet(uri string) (magnet, error) {
 	if !IsMagnet(uri) {
@@ -155,8 +168,14 @@ func parseMagnet(uri string) (magnet, error) {
 	if err != nil {
 		return magnet{}, err
 	}
+	// Read as the torrent client reads it: tr.1 and TR are tr.
+	args := map[string][]string{}
+	for _, name := range slices.Sorted(maps.Keys(q)) {
+		plain := numbered.ReplaceAllString(strings.ToLower(name), "")
+		args[plain] = append(args[plain], q[name]...)
+	}
 	var m magnet
-	for _, xt := range q["xt"] {
+	for _, xt := range args["xt"] {
 		switch {
 		case strings.HasPrefix(xt, "urn:btih:"):
 			h, err := btih(xt[len("urn:btih:"):])
@@ -175,8 +194,12 @@ func parseMagnet(uri string) (magnet, error) {
 			m.v2 = true
 		}
 	}
-	m.name = q.Get("dn")
-	m.trackers = q["tr"]
+	if dn := args["dn"]; len(dn) > 0 {
+		m.name = dn[0]
+	}
+	m.trackers = args["tr"]
+	m.seeds = args["ws"]
+	m.peers = slices.Concat(args["x.pe"], args["dht"])
 	return m, nil
 }
 

@@ -9,6 +9,7 @@ import (
 	"io"
 	"log"
 	"net/http"
+	"net/url"
 	"path"
 	"strings"
 
@@ -38,9 +39,10 @@ func registerFederation(reg *Registry, a *app.App) {
 			writeJSON(w, a.Federation.List())
 		})
 	// Proxy task operations to a peer instance: only the task, link and queue
-	// routes, the read of the unpackings and a clipboard watcher's lease are
-	// forwarded, so a peer's settings/accounts stay local to that peer.
-	reg.Add(AnyMethod, forwardPattern, "forward a task, link or queue request, a read of the unpackings or a clipboard watcher's lease to a peer; nothing else is forwarded, "+
+	// routes, the reads of the unpackings and of what the peer says about
+	// itself, and a clipboard watcher's lease are forwarded, so a peer's
+	// settings/accounts stay local to that peer.
+	reg.Add(AnyMethod, forwardPattern, "forward a task, link or queue request, a read of the unpackings or of what the peer says about itself, or a clipboard watcher's lease to a peer; nothing else is forwarded, "+
 		"and a token needs the right the forwarded call would need on this instance",
 		func(w http.ResponseWriter, r *http.Request) {
 			rest := r.PathValue("rest")
@@ -60,10 +62,12 @@ func registerFederation(reg *Registry, a *app.App) {
 			// stopping them on this box would act on the wrong machine.
 			// Settings and accounts stay where they are configured. The
 			// unpackings are read only, for the rows to show how far a
-			// peer's archives have got. A clipboard watcher's lease travels
+			// peer's archives have got, and so is what a peer says about
+			// itself, for its card. A clipboard watcher's lease travels
 			// with its links, since it renews with the instance they go to.
 			readsJobs := rest == "extract" && r.Method == http.MethodGet
-			if !readsJobs && !clipLeaseCall(r.Method, rest) && rest != "links" && rest != "tasks" && rest != "queue" &&
+			readsAbout := rest == "system/about" && r.Method == http.MethodGet
+			if !readsJobs && !readsAbout && !clipLeaseCall(r.Method, rest) && rest != "links" && rest != "tasks" && rest != "queue" &&
 				!strings.HasPrefix(rest, "tasks/") && !strings.HasPrefix(rest, "queue/") {
 				http.Error(w, "route not proxied", http.StatusForbidden)
 				return
@@ -90,9 +94,18 @@ func registerFederation(reg *Registry, a *app.App) {
 					return
 				}
 			}
-			target := "/api/" + rest
-			if r.URL.RawQuery != "" {
-				target += "?" + r.URL.RawQuery
+			// Escaped again, so the peer reads the path the right was checked for.
+			target := (&url.URL{Path: "/api/" + rest}).EscapedPath()
+			query := r.URL.RawQuery
+			if narrowToken(r) && rest == "links" {
+				// Written anew, since a "#" the client put in would end the
+				// query before the mark.
+				q := r.URL.Query()
+				q.Set(publicLinksQuery, "1")
+				query = q.Encode()
+			}
+			if query != "" {
+				target += "?" + query
 			}
 			name := r.PathValue("name")
 			resp, code, err := a.Federation.Proxy(r.Context(), name, r.Method, target, body)

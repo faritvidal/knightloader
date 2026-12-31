@@ -11,8 +11,8 @@ import (
 	"fmt"
 	"log"
 	"net/http"
-	"net/url"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -140,7 +140,11 @@ func addListed(f *feed.Feed, q feed.ListQuery, e ytdlp.ListingEntry) bool {
 // runs, so a video that passes is not probed a second time.
 type feedProber struct{ a *App }
 
-func (p feedProber) Duration(ctx context.Context, link string) (time.Duration, error) {
+func (p feedProber) Duration(ctx context.Context, source, link string) (time.Duration, error) {
+	limit := feedScope(source)
+	if hostScope(link, map[string]httpx.Scope{}) > limit {
+		return 0, fmt.Errorf("%s is further inside the network than its feed", link)
+	}
 	if res := p.a.stagingResolverFor(link, ""); res == nil || res.Info().ID != "ytdlp" {
 		return 0, fmt.Errorf("%s is not a link yt-dlp can measure", link)
 	}
@@ -148,7 +152,7 @@ func (p feedProber) Duration(ctx context.Context, link string) (time.Duration, e
 	if !ok {
 		return 0, errors.New(ytdlpMissing)
 	}
-	r, err := p.a.linkProbe(ctx, tp, link, nil, false)
+	r, err := p.a.linkProbe(ctx, tp, link, nil, false, limit == httpx.ScopePublic)
 	if err != nil {
 		return 0, err
 	}
@@ -160,11 +164,16 @@ func (a *App) feedSources(hc *http.Client) feed.Sources {
 	return feed.Sources{HTTP: hc, Lister: feedLister{a}, Prober: feedProber{a}}
 }
 
+// activeSubscriptions returns the subscriptions that are to be polled.
+func activeSubscriptions(subs []feed.Subscription) []feed.Subscription {
+	return slices.DeleteFunc(slices.Clone(subs), func(s feed.Subscription) bool { return s.Disabled })
+}
+
 // applyFeeds makes the feed runner match the configuration on every settings
 // change. The runner is reconciled rather than rebuilt, because a rebuilt
 // poller that has not seeded yet would stage its feed's whole current window.
 func (a *App) applyFeeds(s settings.Settings) {
-	subs := s.Feeds
+	subs := activeSubscriptions(s.Feeds)
 	a.fmu.Lock()
 	defer a.fmu.Unlock()
 
@@ -270,14 +279,10 @@ func (a *App) onFeedEntry(j feed.Job) {
 // feedScope is how far inside the network a crawl of a feed's entries may
 // reach: no further than the feed's own address. A feed URL that does not
 // parse keeps its entries on the open internet.
-func feedScope(source string) *httpx.Scope {
-	s := httpx.ScopePublic
-	if u, err := url.Parse(source); err == nil && u.Hostname() != "" {
-		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		defer cancel()
-		s = httpx.ScopeOfHost(ctx, u.Hostname())
-	}
-	return &s
+func feedScope(source string) httpx.Scope {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	return httpx.LimitOfURL(ctx, source)
 }
 
 // stageFeedJob stages one entry, applies the subscription's options and only
@@ -285,7 +290,8 @@ func feedScope(source string) *httpx.Scope {
 // where to write.
 func (a *App) stageFeedJob(j feed.Job) {
 	sub := j.Sub
-	batch := LinkBatchOptions{Within: feedScope(j.Source), Source: j.Source, Preset: sub.Media, downloaded: core.DownloadedCheckOn}
+	limit := feedScope(j.Source)
+	batch := LinkBatchOptions{Within: &limit, Source: j.Source, Preset: sub.Media, downloaded: core.DownloadedCheckOn}
 	if sub.AllowDownloaded {
 		batch.downloaded = core.DownloadedCheckOff
 	}
@@ -335,7 +341,7 @@ func (a *App) stageFeedJob(j feed.Job) {
 		opts.Series, set = &ytdlp.Series{Show: j.Show}, true
 	}
 	if set {
-		if err := a.SetTaskOptions(ids, opts); err != nil {
+		if err := a.setTaskOptions(ids, opts); err != nil {
 			log.Printf("feed %s: %v", core.RedactURL(j.Source), err)
 		}
 	}

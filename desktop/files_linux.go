@@ -19,6 +19,9 @@ func revealInFolder(path string) error {
 	return nil
 }
 
+// showFolder opens dir in the file manager.
+func showFolder(dir string) error { return openNatively(dir) }
+
 // openNatively lets xdg-open pick the application by MIME type.
 func openNatively(path string) error {
 	cmd := exec.Command("xdg-open", path)

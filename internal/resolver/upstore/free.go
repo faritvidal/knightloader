@@ -20,9 +20,8 @@ import (
 // FreeResolverID is the routing id of the free client and its backend.
 const FreeResolverID = "upstore-free"
 
-// freePrio puts the free client below every debrid service (43 and up),
-// which downloads without the captcha and the wait, and above JDownloader's
-// own free mode (41).
+// freePrio puts the free client below every debrid service (43 and up), which
+// downloads without the captcha and the wait.
 const freePrio = 42
 
 const (
@@ -165,7 +164,7 @@ func (b *FreeBackend) unlock(ctx context.Context, _, link string, ask func(hoste
 	if siteKeyPattern.MatchString(body) {
 		return "", errCaptchaRefused
 	}
-	return "", errors.New("upstore: the captcha was answered without a download link")
+	return "", &ownlogin.NoLinkError{Msg: "upstore: the captcha was answered without a download link"}
 }
 
 // terms fetches the terms a free download is accepted under, whose script

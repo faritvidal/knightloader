@@ -104,6 +104,8 @@ type Server struct {
 	accounts     map[string]Account
 	sessions     map[string]string
 	waits        []int
+	lateWaits    []int
+	refusal      string
 	countdown    int
 	captcha      string
 	loginCaptcha bool
@@ -113,6 +115,7 @@ type Server struct {
 	started      map[string]bool
 	checkPath    string
 	checked      map[string]bool
+	membersOnly  bool
 	signIns      int
 	codes        int
 	posts        []url.Values
@@ -160,6 +163,22 @@ func (s *Server) Wait(seconds ...int) {
 	s.waits = append(s.waits, seconds...)
 }
 
+// WaitAfterCaptcha is Wait for the page behind the second form, as on a site
+// that only looks at the address once the captcha is solved.
+func (s *Server) WaitAfterCaptcha(seconds ...int) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.lateWaits = append(s.lateWaits, seconds...)
+}
+
+// Refuse makes every free page say why and hold no form, as on a site that
+// turns an address away. "" lets it in again.
+func (s *Server) Refuse(why string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.refusal = why
+}
+
 // Countdown puts a countdown of seconds on the second form.
 func (s *Server) Countdown(seconds int) {
 	s.mu.Lock()
@@ -197,6 +216,14 @@ func (s *Server) CaptchaPost(path string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.checkPath = path
+}
+
+// MembersOnly sends every visitor without a session from the files to the
+// sign-in page, as TeraBytez does.
+func (s *Server) MembersOnly() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.membersOnly = true
 }
 
 // LoginCaptcha puts a Turnstile check on the sign-in form.
@@ -408,13 +435,17 @@ func (s *Server) file(w http.ResponseWriter, r *http.Request) {
 	if r.Method == http.MethodPost {
 		id = r.PostForm.Get("id")
 	}
+	user, a := s.user(r)
+	if s.membersOnly && user == "" {
+		http.Redirect(w, r, "/login?redirect="+url.QueryEscape(id), http.StatusFound)
+		return
+	}
 	f, found := s.files[id]
 	if !found {
 		s.renderStatus(w, max(s.GoneStatus, http.StatusOK), "gone.html", nil)
 		return
 	}
 	link := s.URL + "/d/" + id + "/" + url.PathEscape(f.Name)
-	user, a := s.user(r)
 	premium := user != "" && a.Premium
 	data := map[string]any{
 		"ID":       id,
@@ -442,6 +473,9 @@ func (s *Server) file(w http.ResponseWriter, r *http.Request) {
 		s.post(w, r, f, data, s.premiumCode)
 	case f.PremiumOnly:
 		s.render(w, "premium.html", data)
+	case s.refusal != "":
+		data["Notice"] = s.refusal
+		s.render(w, "notice.html", data)
 	case r.Method == http.MethodGet && len(s.waits) > 0:
 		n := s.waits[0]
 		s.waits = s.waits[1:]
@@ -497,6 +531,12 @@ func (s *Server) post(w http.ResponseWriter, r *http.Request, f File, data map[s
 	}
 	if f.Password != "" && r.PostForm.Get("password") != f.Password {
 		data["Notice"] = "Wrong password"
+		s.render(w, "notice.html", data)
+		return
+	}
+	if free && len(s.lateWaits) > 0 {
+		data["Notice"] = fmt.Sprintf("You have to wait %d seconds till next download", s.lateWaits[0])
+		s.lateWaits = s.lateWaits[1:]
 		s.render(w, "notice.html", data)
 		return
 	}

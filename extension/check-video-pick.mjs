@@ -106,6 +106,7 @@ function loadBackground(chrome, ids) {
   const posted = [];
   ctx.withGroup = async (work) => work({
     siblings: ids.map((instanceId) => ({ instanceId, name: instanceId })),
+    waiting: [],
     call: async (target, method, path, body) => {
       // Reads, such as the sign-in watcher's list of sites, send nothing.
       if (method !== 'GET') posted.push({ target, method, path, body: body ? JSON.parse(body) : undefined });
@@ -157,6 +158,18 @@ let straight;
   if (reply?.result !== 'sent') fail(`with one instance a click answers ${JSON.stringify(reply)}, want sent`);
   if (posted.length !== 1 || straight?.target !== 'inst-1') fail(`with one instance the video went to ${JSON.stringify(posted.map((p) => p.target))}, want inst-1 once`);
   if (seen.popups !== 0 || chrome.storage.session.data.pendingSend) fail('with one instance the click still asks in the popup');
+}
+
+// An instance the group has not vouched for gets nothing until it is picked.
+{
+  const { chrome, seen } = makeChrome();
+  const { ctx, posted } = loadBackground(chrome, ['inst-1']);
+  const known = ctx.withGroup;
+  ctx.withGroup = (work) => known((session) => work({ ...session, siblings: [], waiting: [{ instanceId: 'inst-1', waiting: true }] }));
+  const reply = await message(chrome, { type: 'knightloader-video-send', href: watch, pick }, page);
+  if (reply?.result !== 'asking' || seen.popups !== 1) fail(`with one unknown instance a click answers ${JSON.stringify(reply)}, want the popup to ask`);
+  await vm.runInContext('sendToInstance', ctx)({ url: watch });
+  if (posted.length) fail('an instance the user has yet to pick got a link unasked');
 }
 
 // 2. to 4. Two instances: the popup asks, its pick sends, a close calls off.

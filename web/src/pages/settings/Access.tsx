@@ -1,67 +1,147 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { SignInTile } from '@glimstone/react';
-import { takeSignInCode, type ToastSeverity } from '@glimstone/core';
+import { takeSignInCode, type SignInTileCard, type SignInVia, type ToastSeverity } from '@glimstone/core';
 import { IDENTITY_PROVIDERS } from '@glimstone/core/identityProviders';
-import { Card, Field, LinkBadge } from '../../components/ui';
+import { Card, Field, SectionTitle } from '../../components/ui';
 import { fetchAccess, type AccessState } from '../../lib/api';
 import { withBase } from '../../lib/basePath';
 import { fmtDate } from '../../lib/format';
 import { useT } from '../../lib/i18n';
-import { reauthClient } from '../../lib/signin/kit';
+import { reauthClient, signIn } from '../../lib/signin/kit';
 import { addressPath } from '../../lib/signin/path';
 import { TOKEN_LEVELS, words } from '../../lib/signin/words';
 import { useToast, type ToastTone } from '../../lib/toast';
 import { unusedProxyRanges } from '../../lib/trustedProxies';
-import { isDesktop } from '../../lib/desktop';
-import { MasterPassword } from './access/MasterPassword';
+import { AppPassword, Encryption, useAppKey } from './access/Encryption';
+import { HostsCard } from './access/HostsCard';
+import { OpenWordsNotice } from './access/OpenWordsNotice';
+import { WindowLock } from './access/WindowLock';
 import { useDraft } from './context';
 import { ListArea, RowRefusal, SettingRow } from './controls';
 import { ModuleToggle } from './ModuleToggle';
 
-// The manual's section on the encryption key, which says how to make one and move it.
-const APP_KEY_MANUAL = 'https://junkerderprovinz.github.io/knightloader/installing/#encryption-key';
-
 const TONE: Record<ToastSeverity, ToastTone> = { success: 'ok', warn: 'info', fail: 'fail' };
 
-export function Access() {
-  const { t, lang } = useT();
-  const { toast } = useToast();
-  // A test sign-in comes back here with what the sign-in service said.
-  const [arrived] = useState(takeSignInCode);
-  const text = useMemo(() => words(t, lang).tileText(addressPath(t)), [t, lang]);
+// The accounts card stays out, since KnightLoader has one account.
+const WAYS_IN: SignInTileCard[] = ['askPassword', 'twoFactor', 'passkeys', 'sessions', 'tokens'];
 
-  // The pairing section lived on this page, so an old link to it lands
-  // on the page it has moved to.
+export function Access() {
+  // An old link to the pairing section lands on the page that holds it.
   if (useLocation().hash === '#pairing') return <Navigate to="/settings/pairing" replace />;
 
   return (
     <div className="flex flex-col gap-10">
-      <SignInTile
-        api={reauthClient}
-        text={text}
-        lang={lang}
-        providers={IDENTITY_PROVIDERS}
-        scopes={[...TOKEN_LEVELS]}
-        notify={(message, severity) => toast(message, TONE[severity])}
-        returnTo={withBase('/settings/access')}
-        arrived={arrived}
-        time={(iso) => fmtDate(iso)}
-      />
-      {isDesktop() && <MasterPassword />}
-      <KeyAndProxies />
+      <OpenWordsNotice />
+      <Passwords />
+      <HostsCard hue={4} />
+      <Proxies />
     </div>
   );
 }
 
 /**
- * KeyAndProxies holds what guards the instance besides the sign-in: the
- * encryption key, the reverse proxies whose addresses count, and the door
- * Sonarr and Radarr use with an API token.
+ * Passwords holds what lets somebody in and what the password encrypts. The
+ * desktop app has a password of its own in place of the sign-in, which shows
+ * there only while an older password still closes it. With the sign-in turned
+ * off the other ways in wait for it, and the password stays, since it also
+ * encrypts the data.
  */
-function KeyAndProxies() {
-  const { t } = useT();
+function Passwords() {
+  const { t, lang } = useT();
+  const { toast } = useToast();
+  const [appKey, setAppKey] = useAppKey();
+  const access = useSignInAccess();
+  // A test sign-in comes back here with what the sign-in service said.
+  const [arrived] = useState(takeSignInCode);
+  const text = useMemo(() => words(t, lang).tileText(addressPath(t)), [t, lang]);
+  const notify = (message: string, severity: ToastSeverity) => toast(message, TONE[severity]);
+
+  if (appKey === undefined || access === undefined) return null;
+  const { via, hasServices } = access;
+  // The card shows only for a service that is set up, so that it can be turned
+  // off. KnightLoader does not offer to add the first one.
+  const waysIn: SignInTileCard[] = hasServices ? [...WAYS_IN, 'services'] : WAYS_IN;
+
+  const tile = (cards: SignInTileCard[], hueStart: number, below?: ReactNode) => (
+    <SignInTile
+      api={reauthClient}
+      text={text}
+      lang={lang}
+      app="KnightLoader"
+      providers={IDENTITY_PROVIDERS}
+      cards={cards}
+      scopes={[...TOKEN_LEVELS]}
+      notify={notify}
+      returnTo={withBase('/settings/access')}
+      arrived={arrived}
+      time={(iso) => fmtDate(iso)}
+      oneSetOfCodes
+      hueStart={hueStart}
+      belowSignIn={below}
+    />
+  );
+  const card = { onKey: setAppKey, notify };
+  // Three changes share the card. The wrappers are boxes, since a dot needs one to stand on.
+  const encryption = (drawn: ReactNode) => (
+    <div data-new="encryption">
+      <div data-new="recovery-codes">
+        <div data-new="codes-without-sign-in">{drawn}</div>
+      </div>
+    </div>
+  );
+  const signedOff = via === 'noSignIn';
+
+  if (appKey?.ownPassword) {
+    return (
+      <div className="glim-signin-tile">
+        <AppPassword appKey={appKey} hueIndex={0} {...card} />
+        {encryption(<Encryption appKey={appKey} hueIndex={1} {...card} />)}
+        <WindowLock hue={2} passwordSet={appKey.password} />
+        {via !== 'open' && tile(['password', 'signIn', ...waysIn], 3)}
+      </div>
+    );
+  }
+  return (
+    <div className="glim-signin-tile">
+      {tile(
+        ['password', ...(via === 'open' ? [] : ['signIn' as const]), ...(signedOff ? [] : waysIn)],
+        0,
+        appKey && encryption(<Encryption appKey={appKey} hueIndex={1} signedOff={signedOff} {...card} />),
+      )}
+    </div>
+  );
+}
+
+/**
+ * useSignInAccess is how this browser came in and whether a sign-in service is
+ * set up, read again after every change on the tile. Undefined until read.
+ */
+function useSignInAccess(): { via: SignInVia | null; hasServices: boolean } | undefined {
+  const [access, setAccess] = useState<{ via: SignInVia | null; hasServices: boolean }>();
+  useEffect(() => {
+    let live = true;
+    const read = async () => {
+      const [me, services] = await Promise.all([signIn.me(), signIn.services()]);
+      if (live) setAccess({ via: me.ok ? me.value.via : null, hasServices: services.ok && services.value.length > 0 });
+    };
+    void read();
+    const stop = signIn.subscribe(() => void read());
+    return () => {
+      live = false;
+      stop();
+    };
+  }, []);
+  return access;
+}
+
+/**
+ * Proxies holds the reverse proxies whose addresses count, and the door Sonarr
+ * and Radarr use with an API token.
+ */
+function Proxies() {
   const [access, setAccess] = useState<AccessState | null>(null);
+  const { t } = useT();
 
   useEffect(() => {
     fetchAccess()
@@ -71,18 +151,7 @@ function KeyAndProxies() {
 
   return (
     <Card hue={5} className="flex flex-col gap-5">
-      {/* Everything works without an encryption key, so it is a name with its
-          explanation behind the (i) rather than a warning or a state. */}
-      <div data-testid="app-key">
-        <SettingRow label={t('settings.appKeyTitle')} hint={t('settings.appKeyHint')}>
-          <LinkBadge href={APP_KEY_MANUAL} title={t('settings.appKeyManual')} />
-        </SettingRow>
-      </div>
-      {access?.appKeyCopiesUntil && (
-        <span className="text-sm text-stone-textSub">
-          {t('settings.appKeyCopies', { date: fmtDate(access.appKeyCopiesUntil) })}
-        </span>
-      )}
+      <SectionTitle>{t('settings.nav.network')}</SectionTitle>
       <TrustedProxiesField behindProxy={access?.behindProxy ?? false} />
       <ModuleToggle id="downloadclient" hue={5} hint={t('settings.modules.about.downloadclient')} />
     </Card>

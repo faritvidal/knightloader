@@ -67,17 +67,25 @@ const card = (name: string) =>
   [...host.querySelectorAll<HTMLElement>('[data-nk]')].find((c) => !c.closest('svg') && c.textContent?.includes(name))!;
 const buttons = (within: Element) =>
   [...within.querySelectorAll('button')].map((b) => b.textContent || b.getAttribute('aria-label'));
-/** The kind a card's mark beside its state names. */
-const kindOf = (within: Element) => within.querySelector('[data-new="instance-kind"]');
-const kindName = (within: Element) => {
-  const mark = kindOf(within);
-  return mark?.getAttribute('aria-label') ?? mark?.querySelector('button')?.getAttribute('aria-label');
-};
 const button = (within: Element, text: string) => [...within.querySelectorAll('button')].find((b) => b.textContent === text)!;
+
+/** Answers every width query as a window of px pixels would. */
+function width(px: number) {
+  vi.stubGlobal('matchMedia', (query: string) => {
+    const min = /min-width: ([\d.]+)(rem|px)/.exec(query);
+    const max = /max-width: ([\d.]+)(rem|px)/.exec(query);
+    const of = (m: RegExpExecArray) => Number(m[1]) * (m[2] === 'rem' ? 16 : 1);
+    return {
+      matches: !!(min || max) && (!min || px >= of(min)) && (!max || px <= of(max)),
+      addEventListener() {},
+      removeEventListener() {},
+    };
+  });
+}
 
 beforeEach(() => {
   // A desktop width, where the floating action shows its words.
-  vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
+  width(1280);
   vi.stubGlobal(
     'WebSocket',
     class {
@@ -158,7 +166,7 @@ describe('Instances', () => {
     expect(host.textContent).not.toContain('Fleet');
   });
 
-  it('names the kind on every card, marks it beside the state and wears the logo on every card', async () => {
+  it('names the kind of every card under its name and wears the logo on every card', async () => {
     serve(
       {
         ...noGroup,
@@ -175,30 +183,27 @@ describe('Instances', () => {
       ],
     );
     await draw();
-    expect(card('Pixel 8').textContent).toContain('Android app');
-    expect(card('Browser').textContent).toContain('Browser extension');
-    expect(card('Laptop').textContent).toContain('Desktop app');
-    expect(card('NAS').textContent).toContain('Container');
-    expect(card('cellar').textContent).not.toMatch(/Container|Desktop app|Android app/);
-    for (const name of ['nas', 'Laptop', 'NAS', 'cellar', 'Pixel 8', 'Browser']) {
-      expect(card(name).querySelector('img'), name).not.toBeNull();
+    for (const [name, kind] of [
+      ['Pixel 8', 'Android app'],
+      ['Browser', 'Browser extension'],
+      ['Laptop', 'Desktop app'],
+      ['NAS', 'Container'],
+      ['cellar', 'Server'],
+    ]) {
+      expect(card(name).textContent, name).toContain(kind);
+      expect(card(name).querySelector('.glim-instance-badges')!.textContent, name).not.toContain(kind);
     }
-    expect(kindName(card('Pixel 8'))).toBe('Android app');
-    expect(kindName(card('Browser'))).toBe('Browser extension');
-    expect(kindName(card('Laptop'))).toBe('Desktop app');
-    expect(kindName(card('NAS'))).toBe('Container');
-    expect(kindName(card('cellar'))).toBe('Server');
-    // A phone has no details, so its mark is no button.
-    expect(kindOf(card('Pixel 8'))!.querySelector('button')).toBeNull();
-    // The name is never cut short for the badges beside it, and the kind's
-    // label stands on a line of its own.
+    expect(host.querySelector('[data-new="instance-kind"]')).toBeNull();
+    for (const name of ['nas', 'Laptop', 'NAS', 'cellar', 'Pixel 8', 'Browser']) {
+      expect(card(name).querySelector('.glim-instance-mark svg'), name).not.toBeNull();
+    }
+    // The name is never cut short for the badges beside it.
     for (const name of ['Pixel 8', 'cellar']) {
-      const line = card(name).querySelector('[data-new="card-names"]')!;
+      const line = card(name).querySelector('.glim-instance-name')!;
       expect(line.textContent, name).toContain(name);
       expect(line.querySelector('[data-new="instance-badges"]'), name).not.toBeNull();
       expect(line.querySelector('.truncate'), name).toBeNull();
     }
-    expect(card('Pixel 8').querySelector('[data-new="card-names"]')!.textContent).not.toContain('Android app');
   });
 
   it('says on each card how the instance is reached', async () => {
@@ -209,16 +214,36 @@ describe('Instances', () => {
         members: [
           { id: 'id-laptop', name: 'Laptop', direct: true, relay: false },
           { id: 'id-nas', name: 'NAS', direct: false, relay: true },
+          { id: 'id-attic', name: 'Attic', direct: false, relay: true, linked: true },
         ],
       },
       [
         { name: 'id-laptop', relayId: 'id-laptop', displayName: 'Laptop' },
         { name: 'id-nas', relayId: 'id-nas', displayName: 'NAS' },
+        { name: 'id-attic', relayId: 'id-attic', displayName: 'Attic' },
       ],
     );
     await draw();
-    expect(card('Laptop').textContent).toContain('Direct');
-    expect(card('NAS').textContent).toContain('Via relay');
+    const route = (name: string) => card(name).querySelector('[data-new="instance-route"]')?.textContent;
+    expect(route('Laptop')).toBe('Direct');
+    expect(route('NAS')).toBe('Via relay');
+    expect(route('Attic')).toBe('Yggdrasil');
+  });
+
+  it('names the Android version and the app version on a phone that said them', async () => {
+    serve({
+      ...noGroup,
+      active: true,
+      apps: [
+        { id: 'p1', name: 'Pixel 8', deployment: 'mobile', connected: true, lastSeen: 1, system: 'Android 16', version: '3.1.7' },
+        { id: 'p2', name: 'Pixel 5', deployment: 'mobile', connected: true, lastSeen: 1 },
+      ],
+    });
+    await draw();
+    expect(card('Pixel 8').textContent).toContain('Android 16');
+    expect(card('Pixel 8').textContent).toContain('3.1.7');
+    expect(card('Pixel 8').textContent).not.toContain('Android app');
+    expect(card('Pixel 5').textContent).toContain('Android app');
   });
 
   it('draws the group as a net above the cards and lights a card with its node', async () => {
@@ -235,8 +260,8 @@ describe('Instances', () => {
     act(() => {
       spokes[0].querySelector('[role="button"]')!.dispatchEvent(new MouseEvent('pointerover', { bubbles: true }));
     });
-    expect(card('Laptop').className).toContain('outline-accent');
-    expect(card('Pixel 8').className).not.toContain('outline-accent');
+    expect(card('Laptop').hasAttribute('data-lit')).toBe(true);
+    expect(card('Pixel 8').hasAttribute('data-lit')).toBe(false);
   });
 
   it('leaves a device that waits for approval to the Pairing card', async () => {
@@ -278,7 +303,7 @@ describe('Instances', () => {
   it('opens the rest about an instance in a window', async () => {
     serve({ ...noGroup, active: true }, [cellar]);
     await draw();
-    expect(buttons(card('cellar'))).toEqual(['Server', 'Open', 'Details', 'Remove']);
+    expect(buttons(card('cellar'))).toEqual(['Details', 'Remove', 'Open']);
     // This instance has nothing more to say about itself and cannot be taken out.
     expect(buttons(card('nas'))).toEqual(['Open']);
 
@@ -286,16 +311,10 @@ describe('Instances', () => {
     const window = document.body.querySelector('[role="dialog"]')!;
     expect(window.querySelector('h2')!.textContent).toBe('cellar');
 
-    // The kind's mark opens the same window.
-    const close = [...window.querySelectorAll('button')].find((b) => (b.textContent || b.getAttribute('aria-label')) === 'Close');
-    await act(async () => close!.click());
-    expect(document.body.querySelector('[role="dialog"]')).toBeNull();
-    await act(async () => kindOf(card('cellar'))!.querySelector('button')!.click());
-    expect(document.body.querySelector('[role="dialog"] h2')!.textContent).toBe('cellar');
     expect(document.body.querySelector('[role="dialog"]')!.textContent).not.toContain('192.168.1.9');
   });
 
-  it('takes an instance or a phone out only after the window asks', async () => {
+  it('takes an instance or a phone out on the second press of its Remove, which asks first', async () => {
     const calls = serve(
       { ...noGroup, active: true, apps: [{ id: 'p1', name: 'Pixel 8', deployment: 'mobile', connected: true, lastSeen: 1 }] },
       [
@@ -304,34 +323,54 @@ describe('Instances', () => {
       ],
     );
     await draw();
-    const window = () => document.body.querySelector('[role="dialog"]');
-    const confirm = () => button(window()!, 'Remove');
+    const remove = async (name: string) => {
+      await act(async () => button(card(name), 'Remove').click());
+      await act(async () => button(card(name), 'Really remove?').click());
+    };
 
     await act(async () => button(card('Laptop'), 'Remove').click());
-    expect(window()!.textContent).toContain('Laptop');
+    expect(document.body.querySelector('[role="dialog"]')).toBeNull();
     expect(calls.some((c) => c.startsWith('DELETE'))).toBe(false);
-    await act(async () => confirm().click());
+    await act(async () => button(card('Laptop'), 'Really remove?').click());
     expect(calls).toContain('DELETE /api/connect/members/id-laptop');
-    expect(window()).toBeNull();
 
-    await act(async () => button(card('cellar'), 'Remove').click());
-    await act(async () => confirm().click());
+    await remove('cellar');
     expect(calls).toContain('DELETE /api/connect/members/id-cellar');
 
-    await act(async () => button(card('Pixel 8'), 'Remove').click());
-    await act(async () => confirm().click());
+    await remove('Pixel 8');
     expect(calls).toContain('DELETE /api/connect/apps/p1');
   });
 
-  it('shows no address on any card and still opens a member where it answers', async () => {
+  it('shows no address on any card and opens a member that answers in a window here', async () => {
     const open = vi.fn();
-    serve({ ...noGroup, active: true }, [
+    const calls = serve({ ...noGroup, active: true }, [
       { name: 'id-laptop', relayId: 'id-laptop', displayName: 'Laptop', address: 'http://192.168.20.86:8749' },
     ]);
     vi.stubGlobal('open', open);
     await draw();
     expect(host.textContent).not.toContain('192.168.20.86');
     expect(host.textContent).not.toContain(location.host);
+
+    const cards = [...host.querySelectorAll('button')].filter((b) => b.textContent === 'Open');
+    await act(async () => cards[1].click());
+    expect(calls).toContain('POST /api/connect/members/id-laptop/window');
+    expect(open).not.toHaveBeenCalled();
+  });
+
+  it('opens a member that does not answer where it said its interface is', async () => {
+    const open = vi.fn();
+    serve({ ...noGroup, active: true }, [
+      { name: 'id-laptop', relayId: 'id-laptop', displayName: 'Laptop', address: 'http://192.168.20.86:8749' },
+    ]);
+    const answered = fetch as unknown as (url: string, init?: RequestInit) => Promise<Response>;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string, init?: RequestInit) =>
+        url.startsWith('/api/instances/id-laptop/') ? Promise.resolve(new Response('{}', { status: 502 })) : answered(url, init),
+      ),
+    );
+    vi.stubGlobal('open', open);
+    await draw();
 
     const cards = [...host.querySelectorAll('button')].filter((b) => b.textContent === 'Open');
     await act(async () => cards[1].click());
@@ -527,7 +566,6 @@ describe('Instances', () => {
     expect(away.textContent).toContain('Last seen');
     expect(away.textContent).toContain('Desktop app');
     expect(away.textContent).not.toContain('Not connected');
-    expect(kindName(away)).toBe('Desktop app');
     // Nothing to open or count while it is closed.
     expect(buttons(away)).toEqual(['Remove']);
     const node = host.querySelector('svg.wide g[data-nk="member:id-zath"]')!;
@@ -535,7 +573,7 @@ describe('Instances', () => {
     expect(node.textContent).toContain('Not reachable');
 
     await act(async () => button(away, 'Remove').click());
-    await act(async () => button(document.body.querySelector('[role="dialog"]')!, 'Remove').click());
+    await act(async () => button(away, 'Really remove?').click());
     expect(calls).toContain('DELETE /api/connect/members/id-zath');
   });
 
@@ -584,12 +622,28 @@ describe('Instances', () => {
     serve({ ...noGroup, active: true, apps: [{ id: 'p1', name: 'Pixel 8', deployment: 'mobile', connected: true, lastSeen: 1 }] });
     await draw();
     const grid = card('Pixel 8').parentElement!;
-    expect(grid.className).toContain('auto-rows-fr');
+    expect(grid.classList.contains('glim-instance-grid')).toBe(true);
     expect(grid.contains(card('nas'))).toBe(true);
     expect(grid.contains(host.querySelector('[data-testid="group-net"]'))).toBe(false);
-    // The mark stands at the top of every card rather than in its middle.
-    for (const name of ['nas', 'Pixel 8']) {
-      expect(card(name).querySelector('[data-new="card-logo"]')!.parentElement!.className, name).toContain('items-start');
-    }
+  });
+
+  it('gathers the cards on one card on a phone, where a press anywhere on a card opens it', async () => {
+    width(390);
+    serve({ ...noGroup, active: true }, [cellar]);
+    await draw();
+    const group = card('nas').closest('[data-glim="InstanceGroup"]')!;
+    expect(group.querySelector('h2')!.textContent).toBe('Instances');
+    expect(group.contains(card('cellar'))).toBe(true);
+    await act(async () => card('nas').click());
+    expect(host.querySelector('[data-testid="where"]')!.textContent).toBe('/downloads');
+  });
+
+  it('opens another instance from a remote window only at its own address', async () => {
+    document.head.innerHTML = `<base href="/remote/${'0a'.repeat(20)}/${'A'.repeat(26)}/">`;
+    serve({ ...noGroup, active: true }, [cellar, { name: 'id-attic', relayId: 'id-attic', displayName: 'attic' }]);
+    await draw();
+    document.head.innerHTML = '';
+    expect(buttons(card('cellar'))).toContain('Open');
+    expect(buttons(card('attic'))).not.toContain('Open');
   });
 });

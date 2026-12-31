@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"time"
 )
@@ -131,11 +132,11 @@ func RemoveCopies(dataDir string) error {
 }
 
 func copiesDirs(dataDir string) ([]string, error) {
-	matches, err := filepath.Glob(filepath.Join(dataDir, CopiesPrefix+"*"))
+	entries, err := os.ReadDir(dataDir)
 	var dirs []string
-	for _, m := range matches {
-		if fi, serr := os.Stat(m); serr == nil && fi.IsDir() {
-			dirs = append(dirs, m)
+	for _, e := range entries {
+		if e.IsDir() && strings.HasPrefix(e.Name(), CopiesPrefix) {
+			dirs = append(dirs, filepath.Join(dataDir, e.Name()))
 		}
 	}
 	return dirs, err

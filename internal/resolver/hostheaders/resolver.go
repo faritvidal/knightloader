@@ -2,6 +2,7 @@ package hostheaders
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -70,6 +71,11 @@ func (r Resolver) Resolve(ctx context.Context, req resolver.Request) (resolver.R
 	}
 
 	probe, err := set.Preflight(ctx, r.client(), req.URL)
+	if errors.Is(err, httpx.ErrRefused) || errors.Is(err, errAway) {
+		// Handed on as it is, the download would follow the same redirects,
+		// with the headers.
+		return resolver.Result{}, err
+	}
 	if err != nil {
 		// A failed probe says nothing about the file, so the link is
 		// uncheckable rather than offline, and the download itself is the

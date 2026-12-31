@@ -67,6 +67,8 @@ func Resolve(ctx context.Context, src Sources, raw string) (Resolved, error) {
 	if isYouTube(u) {
 		return resolveYouTube(ctx, src, u)
 	}
+	// What the page names must lead no further inside the network than the page.
+	ctx = httpx.Confine(ctx, scopeOf(ctx, u.Hostname()))
 	body, page, err := readPage(ctx, src.HTTP, raw)
 	if err == nil && isWebPage(body) {
 		var found []Found
@@ -84,7 +86,8 @@ func Resolve(ctx context.Context, src Sources, raw string) (Resolved, error) {
 			return Resolved{Subscription: sub}, nil
 		}
 	}
-	if src.Lister != nil {
+	// yt-dlp would follow a refused redirect.
+	if src.Lister != nil && !errors.Is(err, httpx.ErrRefused) {
 		if l, lerr := src.Lister.List(ctx, raw, ListQuery{Limit: 1}); lerr == nil && len(l.Items) > 0 {
 			return Resolved{Subscription: Subscription{URL: raw, Kind: KindChannel, Title: l.Title}}, nil
 		}

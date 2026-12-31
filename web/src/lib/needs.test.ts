@@ -98,7 +98,7 @@ describe('what needs the person', () => {
 
   it('puts a waiting captcha first and leaves a test captcha out', () => {
     const captcha = (over: Partial<CaptchaChallenge>): CaptchaChallenge =>
-      ({ id: 'c', source: 'jd', host: 'files.example', kind: 'image', expiresAt: GO_ZERO, ...over }) as CaptchaChallenge;
+      ({ id: 'c', source: 'knightloader', host: 'files.example', kind: 'image', expiresAt: GO_ZERO, ...over }) as CaptchaChallenge;
     const src = {
       tasks: [task({ status: 'error' })],
       captchas: [captcha({}), captcha({ id: 't', test: true })],
@@ -109,7 +109,7 @@ describe('what needs the person', () => {
 
   it('lists a download waiting on a file in its way after a captcha, one row each', () => {
     const conflict = { path: '/downloads/a.zip', size: 10, modified: '2026-10-09T10:00:00Z' };
-    const captcha = { id: 'c', source: 'jd', host: 'files.example', kind: 'image', expiresAt: GO_ZERO } as CaptchaChallenge;
+    const captcha = { id: 'c', source: 'knightloader', host: 'files.example', kind: 'image', expiresAt: GO_ZERO } as CaptchaChallenge;
     const tasks = [
       task({ id: 'x', package: 'P', waiting: 'conflict', conflict }),
       task({ id: 'y', package: 'P', waiting: 'conflict', conflict }),
@@ -217,9 +217,16 @@ describe('what needs the person', () => {
   });
 
   it('lists a login the hoster rejected, but not one still being checked', () => {
-    const login = (over: Partial<HosterLogin>): HosterLogin => ({ host: 'h.example', username: 'u', status: 'active', enabled: true, ...over });
+    const login = (over: Partial<HosterLogin>): HosterLogin => ({ host: 'h.example', label: 'H', username: 'u', status: 'active', enabled: true, ...over });
     const logins = [login({ host: 'no.example', status: 'rejected' }), login({ host: 'wait.example', status: 'queued' })];
     expect(needsOf(sources({ logins })).map((n) => n.key)).toEqual(['login:no.example']);
+  });
+
+  it('calls a login about to end by the hoster’s name', () => {
+    const logins = [
+      { host: 'h.example', label: 'H', username: 'u', status: 'active', enabled: true, expiry: '2026-10-12T00:00:00Z' } as HosterLogin,
+    ];
+    expect(needsOf(sources({ logins }))[0]).toMatchObject({ kind: 'expiry', name: 'H' });
   });
 
   it('lists a reached volume cap until the counter starts over', () => {
@@ -236,14 +243,14 @@ describe('what needs the person', () => {
         { id: 'store', state: 'ok' },
         { id: 'queue', state: 'degraded' },
         { id: 'disk', state: 'degraded', remedy: 'disk.low' },
-        { id: 'jd', state: 'failed', remedy: 'jd.unreachable' },
+        { id: 'accounts', state: 'failed', remedy: 'accounts.invalid' },
         { id: 'ytdlp', state: 'unused', remedy: 'ytdlp.missing' },
         { id: 'relay', state: 'degraded', remedy: 'relay.down' },
         { id: 'captcha', state: 'degraded', remedy: 'captcha.waiting' },
       ],
     });
     expect(needsOf(sources({ health: report })).map((n) => [n.key, n.tone])).toEqual([
-      ['health:jd:jd.unreachable', 'fail'],
+      ['health:accounts:accounts.invalid', 'fail'],
       ['health:relay:relay.down', 'warn'],
     ]);
   });
@@ -328,7 +335,7 @@ describe('the counts of the summary', () => {
   it('counts what waits by what settles it, worst tone first, and leaves out what counts nothing', () => {
     const needs = needsOf(
       sources({
-        captchas: [{ id: 'c1', source: 'jd', host: 'files.example', kind: 'image', expiresAt: GO_ZERO } as CaptchaChallenge],
+        captchas: [{ id: 'c1', source: 'knightloader', host: 'files.example', kind: 'image', expiresAt: GO_ZERO } as CaptchaChallenge],
         tasks: [
           task({ id: 'f1', status: 'error', gaveUp: true, package: 'Films' }),
           task({ id: 'f2', status: 'error', gaveUp: true, package: 'Films' }),

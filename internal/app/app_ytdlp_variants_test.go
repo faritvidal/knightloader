@@ -764,7 +764,7 @@ func TestEveryRowOfAYtdlpLinkTakesWhatThePackagizerDecided(t *testing.T) {
 func TestASubmittedPasswordReachesEveryRowOfAYtdlpLink(t *testing.T) {
 	a, _ := wiredYtdlpApp(t, func(*settings.Settings, string) {})
 	const url = "https://youtube.com/watch?v=cnlpass0001"
-	a.AddLinksCnL([]string{url}, "CnL", []string{"secret"})
+	a.AddLinksCnL([]string{url}, "CnL", []string{"secret"}, "")
 
 	for _, x := range fiveRows(t, a, url) {
 		if x.Password != "secret" {
@@ -1727,4 +1727,10 @@ func TestAYoutubeLinkShowsTheSizeOfWhatItDownloads(t *testing.T) {
 	if got := pick(audio, "aac"); got.Ext != "m4a" || got.Size != 3449447 {
 		t.Errorf("aac: Ext %q Size %d, want the AAC track's 3449447 in m4a", got.Ext, got.Size)
 	}
+}
+
+func setStatus(a *App, id string, s core.Status) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.tasks[id].Status = s
 }

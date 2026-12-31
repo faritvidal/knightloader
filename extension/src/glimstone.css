@@ -267,13 +267,14 @@ body {
   --toggle-knob-shadow: 0 1px 2px light-dark(rgba(0, 0, 0, 0.3), rgba(0, 0, 0, 0.5));
   --stone-border: light-dark(oklch(from var(--tone) 0.905 calc(min(calc(c * 0.035), 0.006) * var(--tone-strength)) h), oklch(from var(--tone) 0.3 calc(min(calc(c * 0.07), 0.011) * var(--tone-strength)) h));
 
-  /* The About card's marks at rest. The published colours fail 3:1 on the
-     neutral button's ground in one theme, so the warm ones are deepened for
-     light and the dark ones lightened for dark; the true colour is the lit
-     button's fill (.glim-tile-<brand>). The App tab's marks ship too, not only
-     the ones these pages draw. */
-  --brand-coffee: light-dark(#8a6d00, #ffdd00);
-  --brand-bitcoin: light-dark(#a85d00, #f7931a);
+  /* The About card's marks at rest. A mark stands beside its brand's name, so
+     it keeps the brand's own colour as long as it can be told from the neutral
+     button's ground. Buy Me a Coffee's yellow takes a step toward gold on
+     light, and PayPal's navy and Discord's blurple are lightened for dark; the
+     true colour is the lit button's fill (.glim-tile-<brand>). The App tab's
+     marks ship too, not only the ones these pages draw. */
+  --brand-coffee: light-dark(#ffcc00, #ffdd00);
+  --brand-bitcoin: #f7931a;
   --brand-paypal: light-dark(#003087, #4fb5f0);
   --brand-discord: light-dark(#5865f2, #949cf7);
   --brand-android: #32de84;
@@ -301,18 +302,22 @@ body {
   --accent-contrast: #161616;
   --accent-soft: rgba(252, 196, 25, 0.14);
 
-  /* The accent used as ink: text or a line-drawn glyph on the page's own
-     ground. It is the accent moved in OKLab onto a lightness step, keeping its
-     hue: down to --ink-l-light on the light ramp, up to --ink-l-dark on the
-     dark ones, so every preset reads at nearly the same contrast. applyAccent
-     sets --accent-ink-light or --accent-ink-dark only where a picked colour
-     would still miss 4.5:1 on a ramp's card. */
+  /* The accent used as ink: text on the page's own ground. It is the accent
+     moved in OKLab onto a lightness step, keeping its hue: down to
+     --ink-l-light on the light ramp, up to --ink-l-dark on the dark ones, so
+     every preset reads at nearly the same contrast. applyAccent sets
+     --accent-ink-light or --accent-ink-dark only where a picked colour would
+     still miss 4.5:1 on a ramp's card. */
   --ink-l-light: 0.5;
   --ink-l-dark: 0.74;
   --accent-ink: light-dark(var(--accent-ink-light, oklab(from var(--accent) min(l, var(--ink-l-light)) calc(a * min(1, var(--ink-l-light) / l)) calc(b * min(1, var(--ink-l-light) / l)))), var(--accent-ink-dark, oklab(from var(--accent) max(l, var(--ink-l-dark)) calc(a * min(1, (1 - var(--ink-l-dark)) / (1 - l))) calc(b * min(1, (1 - var(--ink-l-dark)) / (1 - l))))));
-  /* The same ink for a line-drawn glyph. Rainbow never colours text, so a hued
-     subtree redefines this one and leaves --accent-ink on the single accent. */
-  --accent-glyph: var(--accent-ink);
+  /* The accent as a glyph. It is a shape and not text, so on the light ramp it
+     keeps the accent clean where the ink turns gold to olive, and only an
+     accent paler than --glyph-l-light comes down to it. The dark ramps and the
+     contrast step take the ink. Rainbow never colours text, so a hued subtree
+     redefines this one and leaves --accent-ink on the single accent. */
+  --glyph-l-light: 0.86;
+  --accent-glyph: light-dark(oklab(from var(--accent) min(l, var(--glyph-l-light)) calc(a * min(1, var(--glyph-l-light) / l)) calc(b * min(1, var(--glyph-l-light) / l))), var(--accent-ink));
 
   /* The state colours: four soft hues on one band of lightness per theme. A
      hue's text stands a step further from the ground than its solid, so it
@@ -400,13 +405,15 @@ body {
 /* The field steps: a text field, a select and a listbox trigger sit a little
    into the surface they stand on. They are translucent, so the same steps read
    on a card, in a well and on the page, and the field carries no line or ring.
-   Rest and hover are a faint wash of the theme's ink, focus lifts the field to
-   its brightest, and a wrong value turns the wash red. */
+   Rest and hover are a faint wash of the theme's ink. Focus lifts the field to
+   its brightest step on the dark ramp and washes it in the accent on the light
+   one, where white would vanish on a white card. A wrong value turns the wash
+   red. */
 :root,
 [data-theme] {
   --field-rest: light-dark(rgba(0, 0, 0, 0.05), rgba(255, 255, 255, 0.075));
   --field-hover: light-dark(rgba(0, 0, 0, 0.07), rgba(255, 255, 255, 0.095));
-  --field-focus: light-dark(#ffffff, rgba(255, 255, 255, 0.13));
+  --field-focus: light-dark(color-mix(in srgb, var(--accent) 14%, transparent), rgba(255, 255, 255, 0.13));
   --field-invalid: color-mix(in srgb, var(--status-fail-solid) 14%, transparent);
   --field-invalid-focus: color-mix(in srgb, var(--status-fail-solid) 20%, transparent);
   --field-sink: inset 0 1px 0 light-dark(rgba(0, 0, 0, 0.05), rgba(0, 0, 0, 0.28));
@@ -436,6 +443,7 @@ body {
     --field-placeholder: light-dark(oklch(from var(--tone) 0.32 calc(min(calc(c * 0.07), 0.011) * var(--tone-strength)) h), oklch(from var(--tone) 0.88 calc(min(calc(c * 0.05), 0.009) * var(--tone-strength)) h));
     --ink-l-light: 0.40;
     --ink-l-dark: 0.84;
+    --glyph-l-light: 0.40;
     --status-neutral-text: light-dark(#525252, #c6c6c6);
     --hairline: inset 0 0 0 1px var(--stone-border);
   }
@@ -723,10 +731,10 @@ body {
    track that stops short reads as a control that ran out of options. It keeps
    to one row (selectorFit.js): the segments share that width equally while
    every label fits on one line, a label that needs more keeps its line and the
-   others share the rest, and where that does not fit either the glyphs stand
-   alone. A row that does not fit gives way inside its box, so its labels must
-   not widen the box around it. The groove is surface3, one step off both a
-   card and a well. */
+   others share the rest, and where that does not fit either the glyphs go,
+   and then the words. A row that does not fit gives way inside its box, so its
+   labels must not widen the box around it. The groove is surface3, one step
+   off both a card and a well. */
 .glim-seg {
   display: flex;
   flex-wrap: nowrap;
@@ -772,7 +780,10 @@ body {
 
 /* Laid out by their labels, the segments start from them and share out what
    is left, so a long name keeps its words while the short ones give up room. */
-.glim-seg--content button { flex: 1 0 auto; }
+:is(.glim-seg--content, .glim-seg--words) button { flex: 1 0 auto; }
+
+/* A row short of room drops its glyphs before its words. */
+.glim-seg--words button > svg { display: none; }
 
 /* Squeezed, each segment shows its glyph and keeps its label as its name and
    its bubble. */
@@ -1231,7 +1242,7 @@ body {
   text-transform: none;
   font-weight: var(--font-weight-regular);
   text-align: start;
-  white-space: normal;
+  white-space: pre-line;
   animation: glim-fade-in var(--motion-fade-dur) var(--motion-ease);
 }
 
@@ -1274,16 +1285,19 @@ body {
   line-height: 1.25rem;
 }
 
-/* The "(i)" trigger is a bare stroked glyph, since a fill would read as a
-   control. Opacity shows hover; the focus outline is the one allowed line,
-   because the keyboard has no other signal. */
+/* The "(i)" trigger is a neutral glyph whose outline is its box, so it follows
+   the shape engine: the filled drawing covers the box with the letter cut out,
+   the line one leaves it a ring. Opacity shows hover; the focus outline is
+   there because the keyboard has no other signal. */
 .glim-info-icon {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   width: var(--glyph-s); height: var(--glyph-s);
   flex-shrink: 0;
-  border-radius: var(--radius-pill);
+  box-sizing: border-box;
+  overflow: hidden;
+  border-radius: calc(var(--radius-control) / 2);
   color: var(--stone-text-muted);
   opacity: .8;
   cursor: help;
@@ -1292,7 +1306,8 @@ body {
   box-shadow: none;
   padding: 0;
 }
-.glim-info-icon svg { width: var(--glyph-s); height: var(--glyph-s); display: block; }
+.glim-info-icon svg { width: var(--glyph-s); height: var(--glyph-s); flex-shrink: 0; display: block; }
+:root[data-glyphs="line"] .glim-info-icon { border: 1.25px solid currentColor; }
 .glim-info-icon:hover { opacity: 1; }
 .glim-info-icon:focus-visible {
   opacity: 1;
@@ -1404,6 +1419,7 @@ body {
   --accent-glyph: var(--item-hue-glyph);
   --accent-hover: color-mix(in srgb, var(--item-hue) 85%, var(--stone-text));
   --focus-ring: var(--item-hue-ring);
+  --field-focus: light-dark(color-mix(in srgb, var(--accent) 14%, transparent), rgba(255, 255, 255, 0.13));
 }
 /* A glyph rests grey and takes its element's hue when it is reached, as
    every resting glyph does. The chosen one is filled and reads the fill's
@@ -1634,7 +1650,7 @@ body {
 @media (hover: hover) {
   .glim-listbox-trigger:hover:not(:focus-visible, [aria-expanded='true']) { background: var(--field-hover); }
 }
-/* A field, so the focus is the field's brightest step rather than a ring. */
+/* A field, so the focus shows in the fill rather than as a ring. */
 .glim-listbox-trigger:is(:focus-visible, [aria-expanded='true']) { outline: none; background: var(--field-focus); }
 .glim-listbox-caret { margin-inline-start: auto; color: var(--stone-text-sub); }
 /* The open list starts where the trigger's text starts, ends with the trigger
@@ -1758,12 +1774,6 @@ body {
    payment step runs to about 1200px. White behind the frame, so its first
    paint is not a dark hole on the dark theme; BMAC's page is light either
    way. */
-.glim-donate-appeal {
-  margin: 0 0 var(--space-8);
-  font-size: var(--text-body);
-  color: var(--stone-text);
-  overflow-wrap: anywhere;
-}
 .glim-coffee {
   max-width: 512px;
   height: calc(100vh - 7rem);
@@ -1790,7 +1800,7 @@ body {
    the title and the bottom row scrolls, so both stay in place. The tiles and
    chips are buttons, and each rule below names its container, so the page's
    own button rules do not reach them. */
-.glim-crypto { max-width: 480px; }
+.glim-crypto { max-width: 480px; padding-top: 20px; }
 .glim-crypto-body {
   flex: 1 1 auto;
   min-height: 0;
@@ -1814,11 +1824,11 @@ body {
    quiet zone. */
 /* 15rem wide with its white edge, large enough to scan with a phone held to
    the screen. On a short window the code gives up height first, so the window
-   fits without scrolling, down to 8rem, which a camera still reads. 37rem is
+   fits without scrolling, down to 8rem, which a camera still reads. 33rem is
    what the rest of the window takes around it. */
 .glim-crypto-qr {
   box-sizing: border-box;
-  width: clamp(8rem, 85vh - 37rem, 15rem);
+  width: clamp(8rem, 85vh - 33rem, 15rem);
   max-width: 100%;
   padding: var(--space-6);
   border-radius: var(--radius-card);
@@ -2557,8 +2567,11 @@ button:not(:disabled, [role='switch'], .glim-menu button, .glim-listbox-option, 
   line-height: 1.25rem;
   color: var(--stone-text);
 }
+/* A branch build's long number breaks once it is wider than the card. */
 .glim-version-number {
   flex-shrink: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
   margin-inline-start: auto;
   font-size: var(--text-body);
   line-height: 1.25rem;
@@ -2591,7 +2604,6 @@ a.glim-version-number {
 }
 .glim-version-head .glim-version-number {
   min-width: 0;
-  overflow-wrap: anywhere;
   color: var(--stone-text);
 }
 .glim-version-foot {
@@ -2620,4 +2632,99 @@ a.glim-version-number {
   justify-content: flex-end;
   gap: var(--space-6);
   margin-inline-start: auto;
+}
+
+/* Browsers without relative colours, such as Chromium before 119 and Firefox
+   before 128, drop every colour above that is mixed from another, which leaves
+   cards clear and text in the browser's own colour. Each of those rules stands
+   here once more with plain values, GlimStone's own. The stone is the default
+   accent's whatever the tone. */
+@supports not (color: oklch(from red l c h)) {
+  :root,
+  [data-theme] {
+    --stone-ground: light-dark(#f8f7f3, #13100b);
+    --stone-sidebar: light-dark(#fefdfb, #1c1914);
+    --stone-surface: light-dark(#fefefd, #201e18);
+    --stone-surface2: light-dark(#f1f0ec, #2e2b25);
+    --stone-surface3: light-dark(#e1dfdb, #403d37);
+    --stone-hover-raised: light-dark(#d3d1cb, #55524c);
+    --surface-overlay: light-dark(#ffffff, #2a2722);
+    --toggle-off: light-dark(#8e8c86, #716e68);
+    --toggle-knob: light-dark(#ffffff, #181610);
+    --stone-border: light-dark(#e1dfdb, #302e28);
+    --stone-text: light-dark(#181612, #f0eeeb);
+    --stone-text-sub: light-dark(#524f49, #c0bdb8);
+    --stone-text-muted: light-dark(#6c6962, #98958e);
+    --sidebar-text: light-dark(#35332d, #dad7d1);
+    --field-placeholder: light-dark(#524f49, #c0bdb8);
+    --accent-ink: light-dark(var(--accent-ink-light, color-mix(in oklab, var(--accent), black 42%)), var(--accent-ink-dark, color-mix(in oklab, var(--accent), white 25%)));
+    --accent-glyph: light-dark(var(--accent), var(--accent-ink));
+  }
+
+  [data-oled] {
+    --stone-ground: light-dark(#f8f7f3, #000000);
+    --stone-sidebar: light-dark(#fefdfb, #1d1a15);
+    --stone-surface: light-dark(#fefefd, #1d1a15);
+    --stone-surface2: light-dark(#f1f0ec, #2b2923);
+    --stone-surface3: light-dark(#e1dfdb, #393630);
+    --stone-hover-raised: light-dark(#d3d1cb, #4c4942);
+    --surface-overlay: light-dark(#ffffff, #2b2923);
+    --stone-border: light-dark(#e1dfdb, #2b2923);
+  }
+
+  @media (prefers-contrast: more) {
+    :root,
+    [data-theme] {
+      --stone-border: light-dark(#716e68, #8f8c85);
+      --stone-text-sub: light-dark(#35332d, #dad7d1);
+      --stone-text-muted: light-dark(#524f49, #c0bdb8);
+      --sidebar-text: light-dark(#181612, #f0eeeb);
+      --field-placeholder: light-dark(#35332d, #dad7d1);
+      --accent-ink: light-dark(var(--accent-ink-light, color-mix(in oklab, var(--accent), black 55%)), var(--accent-ink-dark, color-mix(in oklab, var(--accent), white 50%)));
+      --accent-glyph: var(--accent-ink);
+    }
+  }
+
+  :root[data-contrast="more"],
+  :root[data-contrast="more"] [data-theme] {
+    --stone-border: light-dark(#716e68, #8f8c85);
+    --stone-text-sub: light-dark(#35332d, #dad7d1);
+    --stone-text-muted: light-dark(#524f49, #c0bdb8);
+    --sidebar-text: light-dark(#181612, #f0eeeb);
+    --field-placeholder: light-dark(#35332d, #dad7d1);
+    --accent-ink: light-dark(var(--accent-ink-light, color-mix(in oklab, var(--accent), black 55%)), var(--accent-ink-dark, color-mix(in oklab, var(--accent), white 50%)));
+    --accent-glyph: var(--accent-ink);
+  }
+
+  :root,
+  [data-theme],
+  [data-rainbow] .glim-hue,
+  [data-oled],
+  [data-oled][data-rainbow] .glim-hue {
+    --hover: light-dark(color-mix(in oklab, var(--stone-surface3), var(--accent) 10%), color-mix(in oklab, var(--stone-surface2), var(--accent) 10%));
+    --hover-raised: light-dark(color-mix(in oklab, var(--stone-hover-raised), var(--accent) 10%), color-mix(in oklab, var(--stone-surface3), var(--accent) 10%));
+  }
+
+  @layer components {
+    :root :is(.glim-hue-own, .glim-hue-own .glim-hue),
+    :root[data-oled] :is(.glim-hue-own, .glim-hue-own .glim-hue) {
+      --hover: light-dark(color-mix(in oklab, var(--stone-surface3), var(--accent) 10%), color-mix(in oklab, var(--stone-surface2), var(--accent) 10%));
+      --hover-raised: light-dark(color-mix(in oklab, var(--stone-hover-raised), var(--accent) 10%), color-mix(in oklab, var(--stone-surface3), var(--accent) 10%));
+    }
+    .glim-art {
+      --art-accent-shade: light-dark(color-mix(in oklab, var(--accent), color-mix(in oklab, var(--accent-ink), black 20%)), color-mix(in oklab, var(--art-accent) 76%, black));
+    }
+    :where([data-oled]) :where(.glim-brand-tile, .glim-connection-tile, .glim-give-coin--own, .glim-give-network--own) {
+      --tile-edge: transparent;
+    }
+    :where(:root[data-layout="flat"]) :is(.glim-card, .glim-panel) {
+      --stone-surface2: light-dark(#ecebe7, #2e2b25);
+    }
+    :where(:root[data-layout="flat"][data-oled]) :is(.glim-card, .glim-panel) {
+      --stone-surface2: light-dark(#ecebe7, #2b2923);
+    }
+    .glim-avatar--toned {
+      color: light-dark(color-mix(in oklab, var(--avatar-tone), black 18%), var(--avatar-tone));
+    }
+  }
 }

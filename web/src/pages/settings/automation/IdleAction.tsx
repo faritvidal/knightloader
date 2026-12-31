@@ -124,7 +124,6 @@ export function IdleActionPicker({
         <Tabs
           variant="well"
           size="sm"
-          inline
           hug
           labelled
           label={name}
@@ -354,12 +353,12 @@ export function IdleActionCard({ hue }: { hue: number }) {
 
       {confirming && (
         <Modal
+          art="run"
           title={t('settings.downloads.idleCommandRun')}
+          sub={t('settings.downloads.idleCommandRunConfirm', { program: probeName })}
           onClose={() => setConfirming(false)}
           footer={
             <>
-              {/* The spacer puts Run at the end of Modal's plain flex footer. */}
-              <span className="flex-1" />
               <Button
                 kind="secondary"
                 labelled
@@ -375,11 +374,7 @@ export function IdleActionCard({ hue }: { hue: number }) {
               </Button>
             </>
           }
-        >
-          <p className="text-sm text-stone-textSub">
-            {t('settings.downloads.idleCommandRunConfirm', { program: probeName })}
-          </p>
-        </Modal>
+        />
       )}
     </Card>
   );

@@ -5,6 +5,7 @@ package main
 import (
 	"fmt"
 	"os/exec"
+	"strings"
 	"syscall"
 
 	"golang.org/x/sys/windows"
@@ -30,9 +31,16 @@ func revealCommand(path string) *exec.Cmd {
 	return cmd
 }
 
+// showFolder opens dir in Explorer.
+func showFolder(dir string) error { return openNatively(asFolder(dir)) }
+
+// asFolder ends dir in a separator, without which the shell starts a Film.exe
+// that lies beside a folder named Film.
+func asFolder(dir string) string { return strings.TrimSuffix(dir, `\`) + `\` }
+
 // openNatively hands path to the shell as a double-click does, with the
-// default verb of its type, and opens a folder in Explorer. No command
-// interpreter is involved, so an & or a % in a name stays part of the name.
+// default verb of its type. No command interpreter is involved, so an & or a %
+// in a name stays part of the name.
 func openNatively(path string) error {
 	file, err := windows.UTF16PtrFromString(path)
 	if err != nil {

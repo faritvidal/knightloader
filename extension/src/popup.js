@@ -110,6 +110,7 @@ function paintHues() {
     // offered over the same list.
     group = pending.siblings ?? [];
     if (pending.payload?.kind === 'video') showVideoTarget(pending.payload);
+    else if (pending.origin === 'cnl' || pending.origin === 'clip') showBatchTarget(pending.payload);
     else targetEl.textContent = pending.payload?.title || pending.payload?.url || pending.payload?.text || t('picker.untitled');
     label(sendBtn, t(sendLabelKey(pending)), glyph(G_SEND));
     if (group.length === 0) {
@@ -121,9 +122,11 @@ function paintHues() {
     // Only a Click'n'Load batch counts down; a right-clicked link waits for
     // the user.
     showCollector();
-    if (pending.origin === 'cnl') {
-      chrome.storage.onChanged.addListener(takeLateCnl);
-      await startCountdown();
+    if (pending.origin === 'cnl' || pending.origin === 'clip') chrome.storage.onChanged.addListener(takeLateCnl);
+    if (pending.origin === 'cnl') await startCountdown();
+    if (pending.origin === 'clip') {
+      label(cancelBtn, t('popup.cancel'), glimGlyph('IconClose', 14));
+      cancelBtn.hidden = false;
     }
     return;
   }
@@ -189,6 +192,16 @@ function showVideoTarget(payload) {
   targetEl.replaceChildren(name, parts);
 }
 
+/** A batch of links: the name a page gave it or the question about copied
+ *  ones, and what it holds below. */
+function showBatchTarget(payload) {
+  const holds = document.createElement('span');
+  holds.className = 'cnlHolds';
+  holds.textContent = cnlSummary(payload.text);
+  const question = payload.text.includes('\n') ? t('popup.clipAsk') : t('popup.clipAskOne');
+  targetEl.replaceChildren(payload.kind === 'clip' ? question : payload.title || t('picker.untitled'), holds);
+}
+
 /**
  * Keeps the status line live while the popup is open. A timer here rather than
  * an alarm in the service worker needs no "alarms" permission and stops with
@@ -227,7 +240,7 @@ async function loadStatus() {
   // the list under the reader.
   group = group.map((g) => {
     const row = byId.get(g.instanceId);
-    return row ? { ...g, status: row.status, refusal: row.refusal } : g;
+    return row ? { ...g, status: row.status, refusal: row.refusal, waiting: row.waiting } : g;
   });
   await renderTargets();
 }
@@ -284,8 +297,7 @@ const arrivals = new Map();
 const statusShown = new Set();
 
 /**
- * The countdown before a caught Click'n'Load batch sends itself, as in
- * JDownloader's own extension. The user already decided on the site; the popup
+ * The countdown before a caught Click'n'Load batch sends itself. The user already decided on the site; the popup
  * only shows where the links go and leaves a moment to change that. Any
  * interaction cancels it for good.
  */
@@ -322,18 +334,25 @@ async function startCountdown() {
   }, 1000);
 }
 
-cancelBtn.addEventListener('click', () => cancelCountdown());
+cancelBtn.addEventListener('click', () => (pending?.origin === 'clip' ? window.close() : cancelCountdown()));
 
 /**
- * Takes a Click'n'Load batch the worker parked after this popup read its own,
- * a site's second submission for the same click, into the batch on screen.
- * Once the batch is on its way the later one stays parked for the next popup.
+ * Takes a batch the worker parked after this popup read its own, a site's
+ * second Click'n'Load submission for the same click or the next copied link,
+ * into the batch on screen.
+ * Once the batch is on its way the later one stays parked for the next popup,
+ * as another site's does. The countdown starts over for what came in.
  */
 async function takeLateCnl(changes, area) {
   const late = changes.pendingSend?.newValue;
-  if (area !== 'session' || late?.origin !== 'cnl' || pending?.origin !== 'cnl' || sendBtn.disabled) return;
-  const taken = await chrome.runtime.sendMessage({ type: 'knightloader-take-parked', cnl: true }).catch(() => null);
-  if (taken) pending = { ...pending, payload: joinCnlBatches(pending.payload, taken.payload) };
+  if (area !== 'session' || !late || late.origin !== pending?.origin || late.site !== pending.site || sendBtn.disabled) return;
+  const taken = await chrome.runtime.sendMessage({ type: 'knightloader-take-parked', site: pending.site }).catch(() => null);
+  if (!taken) return;
+  pending = { ...pending, payload: joinCnlBatches(pending.payload, taken.payload) };
+  showBatchTarget(pending.payload);
+  if (countdownTimer === null) return;
+  cancelCountdown();
+  await startCountdown();
 }
 
 /**
@@ -404,9 +423,9 @@ cnlAccessOpenEl.addEventListener('click', () => chrome.runtime.openOptionsPage()
 
 sendBtn.addEventListener('click', async () => {
   cancelCountdown();
-  // With no instance online nothing is chosen, so stop before the tab is
-  // read.
-  if (!chosen) return;
+  // Nothing is chosen with no instance online, or with only ones the user has
+  // yet to pick, so stop before the tab is read.
+  if (!chosen) return shake(sendBtn);
   // The tab is read on the press, not when the popup opens, as the privacy
   // policy says.
   const payload = pending ? pending.payload : await currentTabPayload();
@@ -433,6 +452,7 @@ async function currentTabPayload() {
  * waits for the relay.
  */
 async function handOver(message) {
+  if (group.some((g) => g.waiting && g.instanceId === message.target)) await confirmInstance(message.target);
   try {
     await chrome.runtime.sendMessage(message);
   } catch {

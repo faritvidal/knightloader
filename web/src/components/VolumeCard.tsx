@@ -247,7 +247,6 @@ export function VolumeCard({ hue }: { hue?: number }) {
           <Tabs
             variant="well"
             size="sm"
-            inline
             label={t('volume.rangeLabel')}
             // A valid count is the span in force, so no step shows as chosen beside it.
             active={count !== null ? null : isStep(span) ? span : null}
@@ -290,7 +289,6 @@ export function VolumeCard({ hue }: { hue?: number }) {
           <Tabs
             variant="well"
             size="sm"
-            inline
             label={t('volume.splitLabel')}
             active={split}
             onSelect={(id) => setSplit(id as Split)}

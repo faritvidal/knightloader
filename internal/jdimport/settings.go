@@ -42,11 +42,11 @@ func jsonBytes(b []byte) []byte {
 
 // accountData is the part of JDownloader's AccountData this package reads.
 type accountData struct {
-	User       string         `json:"user"`
-	Password   string         `json:"password"`
-	Hoster     string         `json:"hoster"`
-	Enabled    bool           `json:"enabled"`
-	Properties map[string]any `json:"properties"`
+	User       string `json:"user"`
+	Password   string `json:"password"`
+	Hoster     string `json:"hoster"`
+	Enabled    bool   `json:"enabled"`
+	Properties texts  `json:"properties"`
 }
 
 func (c *Config) readAccounts(fsys fs.FS, dir string) {

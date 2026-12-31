@@ -366,8 +366,7 @@ func TestTextContainerIsStagedDirectly(t *testing.T) {
 }
 
 // TestEncryptedContainerRefusesWithTheReason: a .dlc needs a key issued to
-// registered clients, so with no JD backend configured the answer has to name
-// that. "Unsupported file" would send somebody looking for a corrupt download
+// registered clients, so a build without one has to say so. "Unsupported file" would send somebody looking for a corrupt download
 // that is not corrupt.
 func TestEncryptedContainerRefusesWithTheReason(t *testing.T) {
 	t.Parallel()
@@ -380,10 +379,10 @@ func TestEncryptedContainerRefusesWithTheReason(t *testing.T) {
 	// download from a file that needs a key.
 	dlc := []byte(strings.Repeat("QUJD", 122))
 	code, body := uploadContainer(t, srv.URL, "release.dlc", dlc)
-	if code != http.StatusServiceUnavailable {
-		t.Fatalf("an encrypted container with no backend = %d, want 503: %s", code, body)
+	if code != http.StatusUnprocessableEntity {
+		t.Fatalf("a DLC this build has no key for = %d, want 422: %s", code, body)
 	}
-	if !strings.Contains(string(body), "JDownloader") {
+	if !strings.Contains(string(body), "DLC key") || !strings.Contains(string(body), "containerUnreadable") {
 		t.Errorf("the refusal does not name what is missing: %s", body)
 	}
 }
@@ -559,20 +558,18 @@ func TestACategoryKeyWinsOverAnotherCategorysName(t *testing.T) {
 	}
 }
 
-// The removal dialog counts what unpacking wrote from the server's answer, so
-// the server's own rule decides it. A row that unpacked nothing weighs nothing.
-func TestTheUnpackedWeightOfASelectionIsAsked(t *testing.T) {
+func TestWeighingASelectionRemovesNothing(t *testing.T) {
 	t.Parallel()
 	srv, a := testServer(t)
 	defer srv.Close()
 	created := stage(t, a, "https://host.example/one.bin")
 
-	code, body := postJSON(t, http.MethodPost, srv.URL+"/api/tasks/unpacked-weight", map[string]any{"ids": ids(created)})
+	code, body := postJSON(t, http.MethodPost, srv.URL+"/api/tasks/disk-weight", map[string]any{"ids": ids(created)})
 	if code != http.StatusOK {
 		t.Fatalf("weighing = %d: %s", code, body)
 	}
-	if strings.TrimSpace(string(body)) != `{"bytes":0,"files":0}` {
-		t.Errorf("weighing a row that unpacked nothing = %s", body)
+	if strings.TrimSpace(string(body)) != `{"files":0,"bytes":0,"archives":0,"archiveBytes":0}` {
+		t.Errorf("weighing a row without files = %s", body)
 	}
 	if left := len(a.Tasks()); left != 1 {
 		t.Errorf("weighing a removal removed rows: %d left", left)

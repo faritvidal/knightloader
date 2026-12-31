@@ -1,9 +1,9 @@
-// Package script runs small user-written JavaScript snippets on app events, in
-// the manner of JDownloader's Event Scripter. It hosts a goja VM
-// (ECMAScript 5.1 with much of ES6) and binds each script to one Trigger: a
-// task finishing or failing, the queue going idle, a link arriving, a package
-// finishing, an archive unpacking, a checksum mismatch, a reconnect, an
-// account lapsing, a captcha waiting, or a person pressing "run now".
+// Package script runs small user-written JavaScript snippets on app events. It
+// hosts a goja VM (ECMAScript 5.1 with much of ES6) and binds each script to
+// one Trigger: a task finishing or failing, the queue going idle, a link
+// arriving, a package finishing, an archive unpacking, a checksum mismatch, a
+// reconnect, an account lapsing, a captcha waiting, or a person pressing "run
+// now".
 //
 // Events arrive on a Bus (bus.go). internal/app publishes a Firing and the
 // Host subscribes in NewHost, so another consumer of the same events
@@ -24,7 +24,11 @@
 //     binding takes a task ID from the script, so a script cannot name
 //     another task, and none can pass the empty ID that RestartTasks reads
 //     as "every task".
-//   - queue: a read-only QueueView (files, disabled, running, idle).
+//   - queue: a read-only QueueView (files, disabled, running, unpacking,
+//     idle).
+//   - queue.pause(), queue.stop() and queue.resume(): the three buttons of the
+//     queue bar. resume lifts only a stop a script made, so a script cannot
+//     start a queue its owner stopped by hand.
 //   - trigger: kind and firedAt, so a RunNow test run can tell itself apart.
 //   - pkg, extraction, reconnect, account, captcha: read-only views present
 //     only for the trigger that carries them. "pkg" because `package` is
@@ -39,9 +43,8 @@
 // database), HTTP (it could exfiltrate task data from inside a home LAN),
 // processes (arbitrary code execution; starting a program on an event is
 // internal/eventprog, set up in the settings rather than from a script),
-// loading further code, queue-wide actions or new downloads
-// (internal/schedule covers timed queue actions), settings and credentials,
-// and a persistent property store.
+// loading further code, new downloads, settings and credentials, and a
+// persistent property store.
 //
 // # Limits
 //
@@ -70,6 +73,8 @@ package script
 
 import (
 	"time"
+
+	"github.com/junkerderprovinz/knightloader/internal/core"
 )
 
 // Trigger identifies which app event a script is bound to. The set is closed
@@ -107,6 +112,9 @@ const (
 	// starts with `if (!extraction.ok) return;`. A cancelled extraction does
 	// not fire it.
 	TriggerExtractDone Trigger = "extract.done"
+	// TriggerExtractEvent fires on every step of an unpacking, a cancelled one
+	// included; Extract.Event says which. Progress is not a step.
+	TriggerExtractEvent Trigger = "extract.event"
 	// TriggerChecksumFailed fires when a finished file's hash did not match.
 	// A file with no checksum, or one that could not be read, is unverified
 	// rather than wrong and does not fire it.
@@ -129,7 +137,7 @@ const (
 func (t Trigger) Valid() bool {
 	switch t {
 	case TriggerTaskDone, TriggerTaskFailed, TriggerQueueIdle, TriggerOnDemand,
-		TriggerLinkAdded, TriggerPackageDone, TriggerExtractDone, TriggerChecksumFailed,
+		TriggerLinkAdded, TriggerPackageDone, TriggerExtractDone, TriggerExtractEvent, TriggerChecksumFailed,
 		TriggerReconnectDone, TriggerAccountExpired, TriggerCaptchaPending:
 		return true
 	default:
@@ -149,7 +157,7 @@ func (t Trigger) Published() bool {
 func AllTriggers() []Trigger {
 	return []Trigger{
 		TriggerTaskDone, TriggerTaskFailed, TriggerQueueIdle, TriggerOnDemand,
-		TriggerLinkAdded, TriggerPackageDone, TriggerExtractDone, TriggerChecksumFailed,
+		TriggerLinkAdded, TriggerPackageDone, TriggerExtractDone, TriggerExtractEvent, TriggerChecksumFailed,
 		TriggerReconnectDone, TriggerAccountExpired, TriggerCaptchaPending,
 	}
 }
@@ -221,6 +229,15 @@ type Event struct {
 	OK         bool    `json:"ok,omitempty"`
 	Error      string  `json:"error,omitempty"`
 	DurationMS int64   `json:"durationMs,omitempty"`
+}
+
+// Redacted is e for a stream that may not see credentials: a script can put a
+// link, or a task named after its link, into its message or its error.
+func (e Event) Redacted() any {
+	e.Name = core.RedactText(e.Name)
+	e.Message = core.RedactText(e.Message)
+	e.Error = core.RedactText(e.Error)
+	return e
 }
 
 // clampTimeout applies MinTimeout and MaxTimeout to a script's TimeoutMS, or

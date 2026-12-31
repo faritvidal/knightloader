@@ -51,7 +51,7 @@ it('lists every link its title counts', async () => {
       </I18nProvider>,
     ),
   );
-  expect(host.querySelector('h3')!.textContent).toContain('3');
+  expect(host.querySelector('.glim-section-badge')!.textContent).toContain('3');
   expect(host.querySelectorAll('.glim-row')).toHaveLength(3);
   const foot = host.querySelector('footer')!;
   expect([...foot.querySelectorAll('button')].map((b) => b.textContent)).not.toContain('Show');
@@ -99,7 +99,7 @@ it('keeps Restore for a link a rule rejected', async () => {
 it('shows a held video once for its whole family', async () => {
   await renderHeld([repeat('thumb', 'thumbnail'), repeat('video', 'video'), repeat('audio', 'audio')]);
   expect(host.querySelectorAll('.glim-row')).toHaveLength(1);
-  expect(host.querySelector('h3')!.textContent).toContain('1');
+  expect(host.querySelector('.glim-section-badge')!.textContent).toContain('1');
 
   await act(async () => host.querySelector<HTMLButtonElement>('.glim-row button')!.click());
   const call = vi.mocked(fetch).mock.calls.find(([url]) => url === '/api/collector/filtered/restore')!;

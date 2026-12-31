@@ -39,10 +39,33 @@ func watchFolders(s settings.Settings) []watch.Folder {
 		out = append(out, watch.Folder{Dir: dir})
 	}
 	add(s.WatchDir)
-	for _, dir := range filepath.SplitList(os.Getenv(envWatchDirs)) {
+	for _, dir := range extraWatchDirs() {
 		add(dir)
 	}
 	return out
+}
+
+func extraWatchDirs() []string { return filepath.SplitList(os.Getenv(envWatchDirs)) }
+
+func watchedFolders(s settings.Settings) []string {
+	var out []string
+	for _, f := range watchFolders(s) {
+		out = append(out, f.Dir)
+	}
+	return out
+}
+
+// CheckWatchFolders refuses next when it puts a watched folder, KL_WATCH_DIRS
+// included, and a folder downloads are written to into each other (see
+// settings.CheckWatchFolder).
+func (a *App) CheckWatchFolders(next settings.Settings) error {
+	return settings.CheckWatchFolder(a.DataDir, a.Settings.Get(), next, extraWatchDirs()...)
+}
+
+// CheckPickedFolder refuses a folder picked for single downloads when it
+// overlaps a watched one.
+func (a *App) CheckPickedFolder(dir string) error {
+	return settings.CheckApartFromWatched(strings.TrimSpace(dir), watchedFolders(a.Settings.Get())...)
 }
 
 // applyWatchFolders makes the running watcher match the configuration. It runs
@@ -54,6 +77,8 @@ func (a *App) applyWatchFolders(s settings.Settings) {
 	folders := watchFolders(s)
 	a.wmu.Lock()
 	defer a.wmu.Unlock()
+	overlaps := settings.WatchOverlaps(a.DataDir, s, watchedFolders(s)...)
+	a.watchOverlaps.Store(&overlaps)
 
 	w := a.watcher.Load()
 	if len(folders) == 0 {
@@ -87,6 +112,16 @@ func (a *App) applyWatchFolders(s settings.Settings) {
 		return
 	}
 	log.Printf("watching %s for dropped links", strings.Join(dirs, ", "))
+}
+
+// WatchOverlaps lists where a watched folder, KL_WATCH_DIRS included, overlaps
+// a folder downloads are written to. It was looked up when the settings were
+// applied, since a share that hangs must not hold up reading them.
+func (a *App) WatchOverlaps() []settings.WatchOverlap {
+	if o := a.watchOverlaps.Load(); o != nil && *o != nil {
+		return *o
+	}
+	return []settings.WatchOverlap{}
 }
 
 // retryWatchFiles has every drop folder look again at the files it left lying,
@@ -125,7 +160,7 @@ func (a *App) stageWatchJob(j watch.Job) {
 		a.stageWatchFile(j.File, j.Package)
 		return
 	}
-	staged := idsOf(a.addLinksWithPasswords(j.URLs, j.Package, j.Passwords, OriginWatch))
+	staged := idsOf(a.addLinksWithPasswords(j.URLs, j.Package, j.Passwords, OriginWatch, LinkBatchOptions{}))
 	if len(staged) == 0 {
 		return
 	}
@@ -164,7 +199,15 @@ func (a *App) applyWatchJobOptions(staged, ids []string, j watch.Job) {
 		opts TaskOptions
 		set  bool
 	)
-	if j.Dir != "" {
+	switch {
+	case j.Dir == "":
+	case strings.HasPrefix(filepath.ToSlash(j.Dir), "//") && !a.InsideDownloadFolders(j.Dir):
+		// Looking at a folder on another machine signs in there with the
+		// Windows account.
+		log.Printf("dropped job: the folder %q is on another machine and not among the download folders, so the usual folder is used", j.Dir)
+	case a.CheckPickedFolder(j.Dir) != nil:
+		log.Printf("dropped job: the folder %q and a watched one overlap, so the usual folder is used", j.Dir)
+	default:
 		dir := j.Dir
 		opts.Dir, set = &dir, true
 	}

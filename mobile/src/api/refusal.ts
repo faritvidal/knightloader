@@ -63,10 +63,11 @@ const REFUSALS: Partial<Record<string, TranslationKey>> = {
   groupJoinsBusy: 'error.groupJoinsBusy',
   memberNotPinned: 'error.memberNotPinned',
   answerTooLarge: 'error.answerTooLarge',
+  feedAtHome: 'error.feedAtHome',
 };
 
 /** desktopLocked reports whether a call failed because the desktop app it went
- *  to is locked with its master password, which answers rather than being away. */
+ *  to is locked with its password, which answers rather than being away. */
 export function desktopLocked(e: unknown): boolean {
   return e instanceof ApiError && e.code === 'desktopLocked';
 }

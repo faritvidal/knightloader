@@ -39,10 +39,12 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
 	"github.com/junkerderprovinz/knightloader/internal/diskspace"
+	"github.com/junkerderprovinz/knightloader/internal/sealed"
 )
 
 // Name is the file the current log is written to, inside the configured
@@ -108,7 +110,7 @@ type FileState struct {
 }
 
 // Redacted is this state as the diagnostics bundle may carry it: everything
-// except the path.
+// except the path, which the problem may quote.
 //
 // The bundle is a file people attach to public bug reports, and a desktop data
 // directory reads C:\Users\<a real name>\AppData\..., the same argument
@@ -116,6 +118,9 @@ type FileState struct {
 // Whether a file exists, how big it is and whether it is failing are the facts
 // a report needs; where it lives stays on the session-guarded route.
 func (s FileState) Redacted() FileState {
+	if s.Path != "" {
+		s.Problem = strings.ReplaceAll(s.Problem, filepath.Dir(s.Path), "<logs>")
+	}
 	s.Path = ""
 	if s.Generations == nil {
 		s.Generations = []Generation{}
@@ -278,6 +283,11 @@ func (s *fileSink) writeLocked(p []byte) {
 	if s.f == nil {
 		return
 	}
+	p, err := sealed.Record(p)
+	if err != nil {
+		s.failLocked("sealing a line of the log: " + err.Error())
+		return
+	}
 	// s.size > 0 guards the case where rotating would loop: a single record
 	// longer than the whole cap. Rotating an empty file for it would rename
 	// nothing, write the record anyway and do it again for the next line,
@@ -382,6 +392,53 @@ func (s *fileSink) replay(entries []Entry, after uint64) uint64 {
 		s.writeLocked([]byte(e.Line + "\n"))
 	}
 	return pending[len(pending)-1].Seq
+}
+
+// Reseal brings the log files in dir into the form package sealed has in use.
+// See the package-level Reseal.
+func (r *Ring) Reseal(dir string) error {
+	r.mu.Lock()
+	s := r.sink
+	r.mu.Unlock()
+	if s == nil || filepath.Clean(s.dir) != filepath.Clean(dir) {
+		return resealFiles(dir)
+	}
+	return s.reseal()
+}
+
+// Reseal brings the log files in dir into the form package sealed has in use,
+// those a file sink that is switched off left there as well. Lines logged
+// meanwhile wait.
+func Reseal(dir string) error { return std.Reseal(dir) }
+
+func (s *fileSink) reseal() error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.f == nil {
+		return resealFiles(s.dir)
+	}
+	// Windows does not replace a file that is open.
+	err := s.f.Close()
+	s.f = nil
+	if err != nil {
+		s.failLocked(err.Error())
+		return err
+	}
+	return errors.Join(resealFiles(s.dir), s.openLocked())
+}
+
+func resealFiles(dir string) error {
+	entries, err := os.ReadDir(dir)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	errs := []error{err}
+	for _, e := range entries {
+		if e.Name() == Name || strings.HasPrefix(e.Name(), Name+".") {
+			errs = append(errs, sealed.RewriteLog(filepath.Join(dir, e.Name())))
+		}
+	}
+	return errors.Join(errs...)
 }
 
 func (s *fileSink) close() error {

@@ -3,6 +3,7 @@ package kvs
 import (
 	"cmp"
 	"html"
+	"math"
 	"net/url"
 	"path"
 	"regexp"
@@ -36,8 +37,9 @@ type video struct {
 // what is in it. A page can hold other objects with a video_url, such as the
 // page's own address for sharing, which link to no video.
 func flashvars(body string) map[string]string {
-	for _, m := range objectStart.FindAllStringIndex(body, -1) {
-		obj, ok := object(body, m[1]-1)
+	for _, m := range objectStart.FindAllStringIndex(body, maxObjects) {
+		start := m[1] - 1
+		obj, ok := object(body[start:min(start+maxObject, len(body))], 0)
 		if !ok {
 			continue
 		}
@@ -49,6 +51,13 @@ func flashvars(body string) map[string]string {
 	}
 	return nil
 }
+
+// A page that never closes its brackets would have every opening one read to
+// the end of the page. The player's settings take a few kilobytes.
+const (
+	maxObjects = 10000
+	maxObject  = 64 << 10
+)
 
 var mediaLink = regexp.MustCompile(`(?i)^function/0/|/get_file/|\.(?:mp4|m3u8)\b`)
 
@@ -159,7 +168,7 @@ func quoted(s string, i int) (string, int) {
 				b.WriteByte('\t')
 			case 'u':
 				if i+4 < len(s) {
-					if r, err := strconv.ParseUint(s[i+1:i+5], 16, 32); err == nil {
+					if r, err := strconv.ParseUint(s[i+1:i+5], 16, 16); err == nil {
 						b.WriteRune(rune(r))
 						i += 4
 						continue
@@ -226,6 +235,10 @@ func (v *video) addPlayerStreams(fv map[string]string, page *url.URL) {
 	}
 }
 
+// maxStreams caps the links of a page that are tried, more than any video has
+// qualities.
+const maxStreams = 20
+
 // add keeps link as a quality of the video when it is the video itself rather
 // than a preview or an advert's.
 func (v *video) add(link string, height int) {
@@ -237,7 +250,7 @@ func (v *video) add(link string, height int) {
 	if strings.Contains(lower, "_preview") || strings.Contains(lower, "_trailer") || strings.Contains(lower, "preview.mp4") || picture.MatchString(lower) {
 		return
 	}
-	if slices.ContainsFunc(v.streams, func(s stream) bool { return s.url == link }) {
+	if len(v.streams) >= maxStreams || slices.ContainsFunc(v.streams, func(s stream) bool { return s.url == link }) {
 		return
 	}
 	if height == 0 {
@@ -353,7 +366,11 @@ func licenceKey(licence string) []int {
 	if err1 != nil || err2 != nil {
 		return nil
 	}
-	diff := strconv.Itoa(4 * abs(front-back))
+	gap := abs(front - back)
+	if gap > math.MaxInt/4 {
+		return nil
+	}
+	diff := strconv.Itoa(4 * gap)
 	var key []int
 	for i := 0; i < len(diff) && i <= half; i++ {
 		for o := range 4 {
@@ -469,8 +486,7 @@ var (
 	notFoundURL = regexp.MustCompile(`(?i)^/(?:4(?:04|10)\.php.*)?$`)
 )
 
-// privateTexts are what a page says in place of a private video, as
-// JDownloader lists them.
+// privateTexts are what a page says in place of a private video.
 var privateTexts = []string{
 	"This video is a private video uploaded by",
 	"Only active members can watch private videos",

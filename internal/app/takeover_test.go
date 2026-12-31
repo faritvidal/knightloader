@@ -226,7 +226,7 @@ func TestRestartingOrRemovingATakeoverSparesAnotherTakeoverOfTheSameName(t *test
 				a.SetHalted(true)
 				a.RestartTasks([]string{first.ID})
 			} else {
-				a.Remove(first.ID, true)
+				a.Remove(first.ID, EraseFiles)
 			}
 
 			if !fileExists(second.File) {
@@ -257,13 +257,13 @@ func TestRemovingWithFilesSparesTheFileANewerDownloadWroteAtTheSamePath(t *testi
 		t.Fatalf("the second download ended %s at %q, want done at %q", second.Status, second.File, first.File)
 	}
 
-	a.Remove(first.ID, true)
+	a.Remove(first.ID, EraseFiles)
 
 	if data, err := os.ReadFile(second.File); err != nil || string(data) != body {
 		t.Fatalf("removing the first download with its files left %q, %v", data, err)
 	}
 
-	a.Remove(second.ID, true)
+	a.Remove(second.ID, EraseFiles)
 
 	if fileExists(second.File) {
 		t.Error("the second download's own file survived a removal with files")

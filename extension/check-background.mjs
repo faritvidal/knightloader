@@ -140,6 +140,7 @@ function makeChrome({ withMenus, scriptingThrows = false, granted = true }) {
       onAdded: event(),
       onRemoved: event(),
       contains: async (p) => access.granted && p?.origins?.includes('<all_urls>'),
+      remove: async () => true,
     },
     action: {
       getUserSettings: async () => ({ isOnToolbar: true }),
@@ -279,6 +280,17 @@ for (const stored of [false, undefined]) {
     if ((await run('readPhrase')()) !== PHRASE) fail('readPhrase() loses a phrase found in storage.local');
     if ('phrase' in store) fail('readPhrase() leaves a phrase found in storage.local where content scripts can read it');
     if (idb.stores.get('secrets')?.get('phrase') !== PHRASE) fail('readPhrase() does not move a phrase found in storage.local into IndexedDB');
+
+    // Content scripts can write storage.local too, so words found there do not
+    // replace the keys of a group that moved into a fortress.
+    const secrets = idb.stores.get('secrets');
+    secrets.delete('phrase');
+    secrets.set('keys', { groupKey: '1'.repeat(64), frameKey: '2'.repeat(64), peerAuthKey: '3'.repeat(64) });
+    store.phrase = PHRASE;
+    if ((await run('readPhrase')()) !== '' || !(await run('readMovedKeys')())) fail('words written into storage.local take the place of the group the browser is in');
+    if ('phrase' in store) fail('words that nobody entered stay in storage.local');
+    secrets.delete('keys');
+    secrets.set('phrase', PHRASE);
 
     const ids = [run('sessionInstanceId')(), run('sessionInstanceId')()];
     if (!ids.every((id) => /^[0-9a-f]{40}$/.test(id))) fail(`a relay session joins under ${JSON.stringify(ids)}, want 40 hex characters`);
@@ -593,7 +605,7 @@ for (const granted of [true, false]) {
     const b64 = (h) => Buffer.from(h, 'hex').toString('base64');
     ctx.moved = JSON.stringify({ group: moved.groupKey, frame: b64(moved.frameKey), peerAuth: b64(moved.peerAuthKey) });
     vm.runInContext(
-      "relaySession = (opts, work) => { record(opts); return work({ siblings: [{ instanceId: 'a'.repeat(40) }], call: async (t, m, p) => (p === '/kit/fortress/v1/moved' ? { status: 200, body: moved } : { status: 200, body: '[]' }) }); }",
+      "relaySession = (opts, work) => { record(opts); return work({ siblings: [{ instanceId: 'a'.repeat(40), sealed: true }], call: async (t, m, p) => (p === '/kit/fortress/v1/moved' ? { status: 200, body: moved } : { status: 200, body: '[]' }) }); }",
       ctx,
     );
     return { opened, run: (name) => vm.runInContext(name, ctx) };
@@ -626,7 +638,7 @@ for (const granted of [true, false]) {
     const parked = [];
     ctx.sendToInstance = async (payload) => void parked.push(payload);
     const handle = vm.runInContext('handleCnl', ctx);
-    await handle({ path: '/flash/add', fields: { urls: 'https://h.example/f.part1.rar', passwords: 'site.example\r\n second \n' } });
+    await handle({ path: '/flash/add', pageUrl: 'https://site.example/post/1', fields: { urls: 'https://h.example/f.part1.rar', passwords: 'site.example\r\n second \n' } });
     await handle({ path: '/flash/add', fields: { urls: 'https://h.example/f.part2.rar', password: 'older field' } });
     if (JSON.stringify(parked[0]?.passwords) !== '["site.example","second"]') fail(`a submission's passwords are parked as ${JSON.stringify(parked[0]?.passwords)}, want ["site.example","second"]`);
     if (JSON.stringify(parked[1]?.passwords) !== '["older field"]') fail(`the older password field is parked as ${JSON.stringify(parked[1]?.passwords)}, want ["older field"]`);
@@ -639,6 +651,35 @@ for (const granted of [true, false]) {
     if (JSON.stringify(bodies[0]?.passwords) !== JSON.stringify(joined.passwords)) fail(`the instance is sent the passwords ${JSON.stringify(bodies[0]?.passwords)}, want the batch's`);
     await vm.runInContext('deliver', ctx)('inst-1', { text: 'https://h.example/plain' });
     if (bodies[1] && 'passwords' in bodies[1]) fail('a send without passwords still carries the field');
+
+    // The instance holds links a page chose to that page's reach, and links
+    // the user sent to none.
+    if (parked[0]?.page !== 'https://site.example') fail(`a submission is parked with the page ${JSON.stringify(parked[0]?.page)}`);
+    if (bodies[0]?.page !== 'null') fail(`batches of two pages are sent with the page ${JSON.stringify(bodies[0]?.page)}, want "null"`);
+    if (bodies[1] && 'page' in bodies[1]) fail('a link the user sent names a page that chose it');
+  }
+}
+
+// A page on the web hands over no link into the home network; one in the home
+// network may.
+{
+  const { chrome, store } = makeChrome({ withMenus: true });
+  store.cnlEnabled = true;
+  const { ctx, error } = load(chrome);
+  if (error) fail(error);
+  else {
+    const parked = [];
+    ctx.sendToInstance = async (payload) => void parked.push(payload.text);
+    const handle = vm.runInContext('handleCnl', ctx);
+    const urls = 'https://h.example/a.rar http://192.168.1.1/reboot sftp://nas.lan/x http://[::ffff:192.168.1.1]/y';
+    await handle({ path: '/flash/add', fields: { urls }, pageUrl: 'https://links.example/1' });
+    await handle({ path: '/flash/add', fields: { urls }, pageUrl: 'about:blank' });
+    await handle({ path: '/flash/add', fields: { urls: 'http://192.168.1.1/reboot' }, pageUrl: 'https://links.example/1' });
+    await handle({ path: '/flash/add', fields: { urls }, pageUrl: 'http://nas.lan/index' });
+    const want = ['https://h.example/a.rar', 'https://h.example/a.rar', urls.replaceAll(' ', '\n')];
+    const summary = vm.runInContext('cnlSummary', ctx);
+    if (summary('https://a.example/1\nhttps://b.example/2\nhttps://a.example/3') !== '3 · a.example, b.example') fail(`the popup sums a batch up as "${summary('https://a.example/1\nhttps://b.example/2\nhttps://a.example/3')}", want its number of links and their hosts`);
+    if (JSON.stringify(parked) !== JSON.stringify(want)) fail(`the batches carry ${JSON.stringify(parked)}, want ${JSON.stringify(want)}`);
   }
 }
 
@@ -721,7 +762,7 @@ for (const granted of [true, false]) {
         setTimeout(() => resolve('no answer'), 500);
       });
     const link = { payload: { kind: 'link', url: 'https://a.example/' }, origin: '' };
-    const cnl = (text) => ({ payload: { text, title: '' }, origin: 'cnl' });
+    const cnl = (text, site = 'https://links.example') => ({ payload: { text, title: '' }, origin: 'cnl', site });
 
     await park(link);
     await park(cnl('https://h.example/1'));
@@ -737,7 +778,7 @@ for (const granted of [true, false]) {
     if (badge.at(-1) !== '') fail(`with nothing left waiting the badge shows ${JSON.stringify(badge.at(-1))}`);
 
     await park(link);
-    if ((await take({ cnl: true })) != null || !session.pendingSend) fail('an open popup that takes only a late batch took a right-clicked link');
+    if ((await take({ site: 'https://links.example' })) != null || !session.pendingSend) fail('an open popup that takes only a late batch took a right-clicked link');
     await take();
 
     await park(cnl('https://h.example/a'));
@@ -745,6 +786,80 @@ for (const granted of [true, false]) {
     const left = session.pendingSend?.payload?.text ?? '';
     const all = new Set([...String(taken?.payload?.text ?? '').split('\n'), ...left.split('\n')].filter(Boolean));
     if (!all.has('https://h.example/a') || !all.has('https://h.example/b')) fail(`a batch parked while the popup took the first was lost: taken ${JSON.stringify(taken?.payload?.text)}, left ${JSON.stringify(left)}`);
+    while (session.pendingSend) await take();
+
+    // Two sites' batches stay apart, each under its own title.
+    await park(cnl('https://h.example/a1'));
+    await park(cnl('https://h.example/b1', 'https://other.example'));
+    await park(cnl('https://h.example/a2'));
+    await park(cnl('https://h.example/b2', 'https://other.example'));
+    if ((await take({ site: 'https://other.example' })) != null) fail("a popup showing one site's batch takes in another site's");
+    const texts = [(await take())?.payload?.text, (await take())?.payload?.text, session.pendingSend];
+    const want = ['https://h.example/a1\nhttps://h.example/a2', 'https://h.example/b1\nhttps://h.example/b2', undefined];
+    if (JSON.stringify(texts) !== JSON.stringify(want)) fail(`two sites' batches are taken as ${JSON.stringify(texts)}, want ${JSON.stringify(want)}`);
+  }
+}
+
+// 11. A page that submits again and again costs one relay session at a time,
+//     loses no link and opens the popup only a few times.
+{
+  const { chrome, store } = makeChrome({ withMenus: true });
+  store.cnlEnabled = true;
+  const session = {};
+  chrome.storage.session = {
+    get: async (keys) => Object.fromEntries([].concat(keys).filter((k) => k in session).map((k) => [k, structuredClone(session[k])])),
+    set: async (o) => void Object.assign(session, structuredClone(o)),
+    remove: async (keys) => [].concat(keys).forEach((k) => delete session[k]),
+  };
+  let popups = 0;
+  chrome.action.openPopup = async () => void popups++;
+  const { ctx, error } = load(chrome);
+  if (error) fail(error);
+  else {
+    let open = 0;
+    let most = 0;
+    let sessions = 0;
+    ctx.groupInstances = async () => {
+      sessions++;
+      most = Math.max(most, ++open);
+      await new Promise((r) => setTimeout(r, 2));
+      open--;
+      return [{ instanceId: 'a'.repeat(40) }];
+    };
+    const submit = (n, sender) => {
+      const msg = { type: 'knightloader-cnl', path: '/flash/add', fields: { urls: `https://h.example/${n}` }, pageUrl: 'https://links.example/1' };
+      for (const f of chrome.runtime.onMessage.listeners) f(msg, sender, () => {});
+    };
+    const page = { url: 'https://links.example/1', origin: 'https://links.example', tab: { id: 1 }, frameId: 0 };
+    for (let n = 0; n < 50; n++) submit(n, page);
+    await new Promise((r) => setTimeout(r, 200));
+    if (most !== 1 || sessions > 3) fail(`50 submissions of one page opened ${sessions} relay sessions, up to ${most} at once`);
+    const links = session.pendingSend?.payload?.text.split('\n').length;
+    if (links !== 50) fail(`50 submissions of one page left ${links} links`);
+
+    popups = 0;
+    for (let n = 0; n < 12; n++) {
+      submit(n, page);
+      await new Promise((r) => setTimeout(r, 20));
+      delete session.pendingSend;
+    }
+    if (popups > 5) fail(`a page opened the popup ${popups} times within a minute`);
+
+    // Sandboxed frames all have the origin "null", which makes no two of them
+    // one site.
+    for (const frameId of [3, 4]) submit(frameId, { url: 'about:blank', origin: 'null', tab: { id: 1 }, frameId });
+    await new Promise((r) => setTimeout(r, 50));
+    if (session.pendingSend?.payload?.text !== 'https://h.example/3' || session.parkedEarlier?.length !== 1) fail('the batches of two frames without an origin are joined');
+
+    popups = 0;
+    for (let frameId = 10; frameId < 40; frameId++) {
+      submit(frameId, { url: 'about:blank', origin: 'null', tab: { id: 2 }, frameId });
+      await new Promise((r) => setTimeout(r, 10));
+    }
+    if (popups > 5) fail(`a page with a new frame for every submission opened the popup ${popups} times within a minute`);
+    if (session.parkedEarlier.length !== 20) fail(`${session.parkedEarlier.length} batches of a page's frames wait behind the first`);
+    await ctx.park({ payload: { kind: 'link', url: 'https://h.example/mine' }, origin: '' });
+    if (session.pendingSend.payload.url !== 'https://h.example/mine' || session.parkedEarlier.length !== 21) fail('a full line of batches turns away what the user sends');
   }
 }
 

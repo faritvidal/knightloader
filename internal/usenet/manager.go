@@ -12,10 +12,12 @@ import (
 	"path/filepath"
 	"slices"
 	"sort"
+	"strings"
 	"sync"
 	"time"
+	"unicode"
 
-	"github.com/junkerderprovinz/knightloader/internal/fsretry"
+	"github.com/junkerderprovinz/knightloader/internal/sealed"
 )
 
 // State is where a job stands on this side.
@@ -241,7 +243,7 @@ func New(o Options) *Manager {
 		o: o, jobs: map[string]*Job{}, accounts: map[string]*account{},
 		wake: make(chan struct{}, 1), followNow: make(chan struct{}, 1),
 	}
-	raw, err := os.ReadFile(m.listPath())
+	raw, err := sealed.ReadFile(m.listPath())
 	var list []*Job
 	switch {
 	case errors.Is(err, os.ErrNotExist):
@@ -394,7 +396,7 @@ func (m *Manager) Cancel(id string) (taskIDs []string) {
 	m.mu.Unlock()
 	m.notePending()
 
-	_ = os.Remove(m.nzbPath(id))
+	_ = sealed.Remove(m.nzbPath(id))
 	if svc != nil && remote != "" {
 		go deleteAt(svc, remote)
 	}
@@ -516,7 +518,7 @@ func (m *Manager) submit(ctx context.Context) {
 		name := j.Name
 		m.mu.Unlock()
 
-		data, err := os.ReadFile(m.nzbPath(id))
+		data, err := sealed.ReadFile(m.nzbPath(id))
 		if err != nil {
 			m.update(id, func(j *Job) { m.failLocked(j, "the .nzb could not be read back: "+err.Error()) })
 			continue
@@ -595,7 +597,7 @@ func (m *Manager) submitted(id string, svc Service, remote string, err error) {
 		acc.submits = backoff{}
 		j.State, j.Service, j.Label, j.Remote, j.Taken = StateFetching, svc.Slot(), svc.Label(), remote, m.o.Now()
 		j.Attempts, j.RetryAt = 0, time.Time{}
-		_ = os.Remove(m.nzbPath(id))
+		_ = sealed.Remove(m.nzbPath(id))
 		log.Printf("usenet: %s went to %s", j.Name, svc.Label())
 		// The own servers have a job's files the moment they take it, so the
 		// job is followed at once rather than at the next tick.
@@ -783,6 +785,7 @@ func (m *Manager) stage(id string, files []File, note string) {
 	if !ok || j.State != StateFetching {
 		return
 	}
+	note = oneLine(note)
 	ids, start, err := m.o.Stage(j, withoutCommonDir(files))
 	staged := false
 	m.update(id, func(j *Job) {
@@ -858,7 +861,7 @@ func (m *Manager) Fallback(slot, remote, reason string) ([]string, bool) {
 	j, ok = m.jobs[id]
 	if !ok {
 		m.mu.Unlock()
-		_ = os.Remove(m.nzbPath(id))
+		_ = sealed.Remove(m.nzbPath(id))
 		return nil, false
 	}
 	ids := slices.DeleteFunc(slices.Clone(j.TaskIDs), func(id string) bool { return slices.Contains(kept, id) })
@@ -951,8 +954,9 @@ func (m *Manager) update(id string, fn func(*Job)) {
 }
 
 func (m *Manager) failLocked(j *Job, reason string) {
+	reason = oneLine(reason)
 	j.State, j.Reason, j.Ended, j.Speed = StateFailed, reason, m.o.Now(), 0
-	_ = os.Remove(m.nzbPath(j.ID))
+	_ = sealed.Remove(m.nzbPath(j.ID))
 	// clear only looks at staged jobs, so a failed one's copy at the service
 	// that took it goes now or never.
 	if svc := m.serviceLocked(j.Service); svc != nil && j.Remote != "" {
@@ -960,6 +964,24 @@ func (m *Manager) failLocked(j *Job, reason string) {
 	}
 	log.Printf("usenet: %s failed: %s", j.Name, reason)
 	m.failed = append(m.failed, m.copyLocked(j))
+}
+
+// maxText is how long a service's note or reason may be. One may list every
+// file of a release by name.
+const maxText = 1000
+
+// oneLine makes a service's text fit one log line.
+func oneLine(s string) string {
+	s = strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) {
+			return ' '
+		}
+		return r
+	}, s)
+	if len(s) > maxText {
+		s = strings.ToValidUTF8(s[:maxText], "") + " ..."
+	}
+	return s
 }
 
 // reportFailed tells the Failed hook about the jobs that failed since it last
@@ -1038,11 +1060,7 @@ func writeFile(path string, data []byte) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return err
 	}
-	tmp := path + ".tmp"
-	if err := os.WriteFile(tmp, data, 0o600); err != nil {
-		return err
-	}
-	return fsretry.Rename(tmp, path)
+	return sealed.Replace(path, data, 0o600)
 }
 
 // newJobID is random, so the file an NZB waits in cannot be guessed from

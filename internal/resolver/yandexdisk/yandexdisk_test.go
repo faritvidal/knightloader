@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/junkerderprovinz/knightloader/internal/core"
@@ -121,5 +122,20 @@ func TestADownloadLimitWaitsInsteadOfFailing(t *testing.T) {
 	var w *hoster.WaitError
 	if !errors.As(err, &w) || w.Reason != core.ReasonLimit {
 		t.Errorf("Unlock = %v, want a wait for the limit", err)
+	}
+}
+
+func TestAFolderIsFollowedDownToALimitedDepth(t *testing.T) {
+	srv := ydtest.New(t)
+	srv.AddFolder("RJJgoQNFJlWO9Q", "top", map[string][]byte{
+		"/a.bin":                              []byte("1"),
+		strings.Repeat("/d", 40) + "/far.bin": []byte("2"),
+	})
+	got, err := Resolver{Client: NewClient(srv.URL, srv.Client())}.List(context.Background(), "https://disk.yandex.com/d/RJJgoQNFJlWO9Q", "")
+	if err != nil || len(got) != 1 || got[0].Name != "a.bin" {
+		t.Errorf("List = %+v, %v; want the file near the top alone", got, err)
+	}
+	if n := len(srv.Paths()); n > resolver.MaxDepth+1 {
+		t.Errorf("asked for %d folders", n)
 	}
 }

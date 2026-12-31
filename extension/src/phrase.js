@@ -70,6 +70,13 @@ function setBits(b, offset, count, v) {
   }
 }
 
+/** The instance a pairing code names with its relay id, each byte written as three digits, or ''. */
+function instanceOfCode(part) {
+  if (!/^\d{60}$/.test(part)) return '';
+  const bytes = part.match(/\d{3}/g).map(Number);
+  return bytes.every((b) => b < 256) ? bytes.map((b) => b.toString(16).padStart(2, '0')).join('') : '';
+}
+
 /**
  * decodePhrase parses twelve words back into the secret they carry. Case is
  * ignored and any whitespace separates words, since input comes from pastes,

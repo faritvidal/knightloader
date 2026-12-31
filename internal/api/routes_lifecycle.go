@@ -6,11 +6,14 @@ package api
 
 import (
 	"net/http"
+	"runtime"
 	"strings"
 
 	"github.com/junkerderprovinz/knightloader/internal/app"
+	"github.com/junkerderprovinz/knightloader/internal/appimage"
 	"github.com/junkerderprovinz/knightloader/internal/buildinfo"
 	"github.com/junkerderprovinz/knightloader/internal/flatpak"
+	"github.com/junkerderprovinz/knightloader/internal/hostos"
 	"github.com/junkerderprovinz/knightloader/internal/update"
 )
 
@@ -29,9 +32,15 @@ type DeploymentInfo struct {
 	// Note is untranslated English about what quit and restart do in this
 	// build, like Feature.Reason.
 	Note string `json:"note"`
-	// UpdatesFromStore says Flatpak owns this copy's files and installs its
-	// newer versions, so the app never replaces itself.
+	// UpdatesFromStore says Flatpak or a package manager owns this copy's
+	// files and installs its newer versions, so the app never replaces itself.
 	UpdatesFromStore bool `json:"updatesFromStore"`
+	// Packaged says it is a package manager; see update.Packaged.
+	Packaged bool `json:"packaged"`
+	// SystemPrograms says the Components card offers to run the system's
+	// programs: the desktop app on Linux, outside a Flatpak, whose sandbox
+	// sees none of them.
+	SystemPrograms bool `json:"systemPrograms"`
 	// Engines are the libraries compiled in that do a share of the work
 	// somebody sees, which the Updates card lists beside the programs.
 	Engines []buildinfo.Module `json:"engines"`
@@ -46,10 +55,23 @@ var engineModules = []string{
 	"github.com/nwaples/rardecode/v2",
 	"github.com/bodgit/sevenzip",
 	"github.com/dop251/goja",
-	"modernc.org/sqlite",
+	"github.com/ncruces/go-sqlite3",
+}
+
+// instanceAbout is what the other instances of the group show under this
+// one's name.
+type instanceAbout struct {
+	Kind    string `json:"kind"`
+	System  string `json:"system"`
+	Version string `json:"version"`
 }
 
 func registerLifecycle(reg *Registry, a *app.App) {
+	reg.Add(http.MethodGet, "/api/system/about",
+		"what kind of instance this is, the system it runs on and its release, for the cards of the other instances",
+		func(w http.ResponseWriter, r *http.Request) {
+			writeJSON(w, instanceAbout{Kind: instanceKind(), System: hostos.Name(buildinfo.Deployment), Version: buildinfo.Version})
+		})
 	reg.Add(http.MethodGet, "/api/system/deployment",
 		"which build this is, and what quitting or restarting it actually does here",
 		func(w http.ResponseWriter, r *http.Request) {
@@ -133,9 +155,13 @@ func deploymentInfo(a *app.App) DeploymentInfo {
 		CanQuit:    a.RequestExit != nil,
 		CanRestart: a.RequestExit != nil,
 		Engines:    buildinfo.Modules(engineModules...),
-		Installer:  strings.TrimPrefix(buildinfo.Installer, "v"),
 
-		UpdatesFromStore: flatpak.ID() != "",
+		UpdatesFromStore: flatpak.ID() != "" || update.Packaged(),
+		Packaged:         update.Packaged(),
+		SystemPrograms:   offersSystemPrograms(buildinfo.Deployment, runtime.GOOS, flatpak.ID()),
+	}
+	if carriesInstaller(runtime.GOOS, appimage.Path()) {
+		info.Installer = strings.TrimPrefix(buildinfo.Installer, "v")
 	}
 	if buildinfo.Deployment == "desktop" {
 		info.Note = "this is the desktop build; quit and restart drain the same way closing the window does"
@@ -144,6 +170,16 @@ func deploymentInfo(a *app.App) DeploymentInfo {
 			"entirely by your container's own restart policy, not by which of the two you press; both do the same thing"
 	}
 	return info
+}
+
+// carriesInstaller is false for the Mac's app bundle and for an AppImage, which
+// are started where they lie.
+func carriesInstaller(goos, appImage string) bool {
+	return goos != "darwin" && appImage == ""
+}
+
+func offersSystemPrograms(deployment, goos, flatpakID string) bool {
+	return deployment == "desktop" && goos == "linux" && flatpakID == ""
 }
 
 // requestExit is the shared body of quit and restart. The flag only reaches

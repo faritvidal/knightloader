@@ -37,6 +37,16 @@ func runHelperMain(mode string) {
 		ffmpegRecorder(os.Args[2])
 	}
 	ytMode, probeMode, _ := strings.Cut(mode, ":")
+	for _, a := range os.Args {
+		print, _ := strings.CutPrefix(a, "video:")
+		mark, _, _ := strings.Cut(print, ":")
+		switch {
+		case strings.HasPrefix(mark, "KLF"):
+			plannedPrefix = mark + ":"
+		case strings.HasPrefix(mark, "KLU"):
+			mediaPrefix = mark + ":"
+		}
+	}
 	// -print_format appears only in the ffprobe invocation, libx265 only in
 	// the ffmpeg one that converts.
 	for _, a := range os.Args[1:] {
@@ -306,7 +316,7 @@ func ytdlpHelper(mode string) {
 		// download it went on with.
 		record := map[string]string{"geoplaceholder": "orf-austria-only.txt", "geoworldwide": "orf-worldwide.txt"}[mode]
 		b, _ := os.ReadFile(filepath.Join("testdata", "geo", record))
-		fmt.Println(strings.TrimSpace(string(b)))
+		fmt.Println(strings.Replace(strings.TrimSpace(string(b)), "KLU:", mediaPrefix, 1))
 		fmt.Println("[download] Destination: " + final)
 		_ = os.WriteFile(final, []byte("bytes"), 0o644)
 	case "refusedlimited", "refusedopen":
@@ -341,6 +351,15 @@ func ytdlpHelper(mode string) {
 		fmt.Println("[download] Destination: " + forgedVictim(dir))
 		fmt.Println("[download] Destination: " + dir + string(filepath.Separator) + ".." + string(filepath.Separator) + "climbed.txt")
 		os.Exit(1)
+	case "forgedinside":
+		// The same, naming a file of another download and the stand-in clip.
+		b, _ := os.ReadFile(filepath.Join("testdata", "geo", "orf-austria-only.txt"))
+		fmt.Println("[generic] x")
+		fmt.Println("[download] Destination: " + filepath.Join(dir, "Another Video.mkv"))
+		fmt.Println(strings.TrimSpace(string(b)))
+	case "longline":
+		fmt.Println(strings.Repeat("x", 5<<20))
+		fmt.Println(strings.Repeat("y", 1<<20))
 	case "botcheck":
 		// The real bot-check line (diagnose_test.go), a trailing warning and
 		// a non-zero exit.
@@ -1722,5 +1741,108 @@ func TestRunHandsAnAlwaysSessionOverOnTheFirstRun(t *testing.T) {
 	}
 	if string(seen) != session {
 		t.Errorf("the child read %q, want the site's session alone", seen)
+	}
+}
+
+func TestAFileOfAnotherDownloadThatALineNamesStaysThatDownloads(t *testing.T) {
+	t.Setenv(runHelperEnv, "forgedinside:full")
+	dir := t.TempDir()
+	other := filepath.Join(dir, "Another Video.mkv")
+	if err := os.WriteFile(other, []byte("keep"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(50 * time.Millisecond)
+	rec := &recorder{}
+	b := NewBackend(os.Args[0], dir, rec.add)
+	b.run("task-1", "https://example.invalid/x%0A")
+
+	if got := rec.last(); got.Status != core.StatusDone || got.File != "" {
+		t.Errorf("last update = %+v, want Done without a file", got)
+	}
+	for _, u := range rec.all() {
+		if u.WorkFile != "" {
+			t.Errorf("the run recorded %q as a file of the task", u.WorkFile)
+		}
+	}
+	b.Remove("task-1", true)
+	if _, err := os.Stat(other); err != nil {
+		t.Errorf("the other download's file is gone: %v", err)
+	}
+}
+
+func TestAFileAnEarlierRunOfTheTaskBeganStaysTheTasks(t *testing.T) {
+	t.Setenv(runHelperEnv, "forgedinside:full")
+	dir := t.TempDir()
+	begun := filepath.Join(dir, "Another Video.mkv")
+	if err := os.WriteFile(begun, []byte("bytes"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(50 * time.Millisecond)
+	rec := &recorder{}
+	b := NewBackend(os.Args[0], dir, rec.add)
+	b.ownFile("task-1", dir, begun)
+	b.run("task-1", "https://example.invalid/x%0A")
+	if got := rec.last(); got.Status != core.StatusDone || got.File != begun {
+		t.Errorf("last update = %+v, want Done with %s", got, begun)
+	}
+}
+
+func TestAFileWrittenAgainUnderItsNameIsNew(t *testing.T) {
+	dir := t.TempDir()
+	name := filepath.Join(dir, "a.jpg")
+	write := func() {
+		if err := os.WriteFile(name, []byte("bytes"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write()
+	if err := os.Remove(name); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(50 * time.Millisecond)
+	began, err := clockOf(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	write()
+	if fi, err := os.Lstat(name); err != nil || createdAt(fi).Before(began) {
+		t.Errorf("the file counts as made at %v, before %v (%v)", createdAt(fi), began, err)
+	}
+}
+
+func TestALineTooLongToReadFailsTheRun(t *testing.T) {
+	_, rec := runFake(t, "longline:full", Options{Variant: VariantVideo})
+	if got := rec.last(); got.Status != core.StatusError {
+		t.Errorf("last update = %+v, want an Error", got)
+	}
+}
+
+func TestAConversionLeavesAnEarlierFileOfItsName(t *testing.T) {
+	t.Setenv(runHelperEnv, "video:full")
+	dir := t.TempDir()
+	earlier, file := filepath.Join(dir, "A Video.mkv"), filepath.Join(dir, "A Video.mp4")
+	for _, p := range []string{earlier, file} {
+		if err := os.WriteFile(p, []byte("bytes"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	b := NewBackend(os.Args[0], dir, func(string, core.Update) {})
+	b.SetFFmpeg(os.Args[0], os.Args[0])
+	got, err := b.convertVideo(t.Context(), "task-1", file)
+	if want := filepath.Join(dir, "A Video (2).mkv"); err != nil || got != want {
+		t.Errorf("convertVideo = %q, %v; want %q", got, err, want)
+	}
+	if body, _ := os.ReadFile(earlier); string(body) != "bytes" {
+		t.Errorf("the earlier file holds %q", body)
+	}
+}
+
+func TestYtdlpReadsNoConfigurationFromTheWorkingDirectory(t *testing.T) {
+	cmd, _, err := NewBackend("yt-dlp", t.TempDir(), nil).command(t.Context(), nil, "https://example.invalid/")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := valueAfter(cmd.Args, "-P"); got != os.DevNull {
+		t.Errorf("the home path is %q in %q, want one without a yt-dlp.conf", got, cmd.Args)
 	}
 }

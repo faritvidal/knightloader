@@ -13,6 +13,7 @@ import { useResource } from '../../../lib/useResource';
 import {
   Button,
   Card,
+  CardFoot,
   ErrorCard,
   FieldGroup,
   InfoBubble,
@@ -98,7 +99,7 @@ export function MaintenanceCard({ hue }: { hue: number }) {
   const { storage, last } = data;
   const acting = running !== '' || starting !== '';
   const checking = running === 'check' || starting === 'check';
-  // What the check this button started found; the sentence below says the rest.
+  // What the check this button started found; the sentence above says the rest.
   const checkVerdict: ButtonVerdict | undefined =
     !checked || acting || last?.kind !== 'check' || last.skipped
       ? undefined
@@ -146,7 +147,40 @@ export function MaintenanceCard({ hue }: { hue: number }) {
           </FieldGroup>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
+        {busy && <span className="text-sm text-statusWarn">{t('settings.dbmaint.busy')}</span>}
+
+        <Verdict last={last} storePath={storage.storePath} tempDir={storage.tempDir} tempFreeBytes={storage.tempFreeBytes} />
+
+        {/* A fixed set of intervals rather than a number box, which would
+            invite a daily compaction on a live queue. */}
+        <SettingRow label={t('settings.dbmaint.interval')} hint={t('settings.dbmaint.intervalHint')}>
+          <Tabs
+            variant="well"
+            size="sm"
+            hug
+            label={t('settings.dbmaint.interval')}
+            active={String(cfg.maintenanceIntervalDays ?? 0)}
+            onSelect={(id) => patch({ maintenanceIntervalDays: Number(id) })}
+            items={INTERVALS.map((i) => ({ id: String(i.days), label: t(i.key) }))}
+          />
+        </SettingRow>
+
+        {/* Absent while nothing is scheduled. */}
+        {(cfg.maintenanceIntervalDays ?? 0) > 0 && (
+        <ToggleRow
+          hue={hue}
+          label={t('settings.dbmaint.compactOnSchedule')}
+          hint={t('settings.dbmaint.compactOnScheduleHint')}
+          checked={cfg.maintenanceCompactOnSchedule ?? false}
+          onChange={(maintenanceCompactOnSchedule) => patch({ maintenanceCompactOnSchedule })}
+        />
+        )}
+
+        {data.nextRunAt && (
+          <span className="text-sm text-stone-textSub">{t('settings.dbmaint.nextRun', { when: fmtDate(data.nextRunAt) })}</span>
+        )}
+
+        <CardFoot>
           <Action
             label={checkWord}
             icon={checkVerdict === 'fail' && !checking ? <IconClose /> : <IconCheck />}
@@ -176,50 +210,18 @@ export function MaintenanceCard({ hue }: { hue: number }) {
             pendingLabel={t('settings.dbmaint.running')}
             onClick={() => void start('analyze')}
           />
-        </div>
-
-        {busy && <span className="text-sm text-statusWarn">{t('settings.dbmaint.busy')}</span>}
-
-        <Verdict last={last} storePath={storage.storePath} tempDir={storage.tempDir} tempFreeBytes={storage.tempFreeBytes} />
-
-        {/* A fixed set of intervals rather than a number box, which would
-            invite a daily compaction on a live queue. */}
-        <SettingRow label={t('settings.dbmaint.interval')} hint={t('settings.dbmaint.intervalHint')}>
-          <Tabs
-            variant="well"
-            size="sm"
-            inline
-            hug
-            label={t('settings.dbmaint.interval')}
-            active={String(cfg.maintenanceIntervalDays ?? 0)}
-            onSelect={(id) => patch({ maintenanceIntervalDays: Number(id) })}
-            items={INTERVALS.map((i) => ({ id: String(i.days), label: t(i.key) }))}
-          />
-        </SettingRow>
-
-        {/* Absent while nothing is scheduled. */}
-        {(cfg.maintenanceIntervalDays ?? 0) > 0 && (
-        <ToggleRow
-          hue={hue}
-          label={t('settings.dbmaint.compactOnSchedule')}
-          hint={t('settings.dbmaint.compactOnScheduleHint')}
-          checked={cfg.maintenanceCompactOnSchedule ?? false}
-          onChange={(maintenanceCompactOnSchedule) => patch({ maintenanceCompactOnSchedule })}
-        />
-        )}
-
-        {data.nextRunAt && (
-          <span className="text-sm text-stone-textSub">{t('settings.dbmaint.nextRun', { when: fmtDate(data.nextRunAt) })}</span>
-        )}
+        </CardFoot>
       </Card>
 
       {confirming && (
         <Modal
+          art="compact"
           title={t('settings.dbmaint.confirmTitle')}
+          hint={t('settings.dbmaint.confirmBody', { size: fmtBytes(storage.storeBytes) })}
+          sub={t('settings.dbmaint.confirmShort', { size: fmtBytes(storage.storeBytes) })}
           onClose={() => setConfirming(false)}
           footer={
             <>
-              <span className="flex-1" />
               <Button
                 kind="secondary"
                 labelled
@@ -229,7 +231,6 @@ export function MaintenanceCard({ hue }: { hue: number }) {
               />
               <Button
                 icon={<IconCompact />}
-                kind="secondary"
                 onClick={() => {
                   setConfirming(false);
                   void start('compact');
@@ -239,11 +240,7 @@ export function MaintenanceCard({ hue }: { hue: number }) {
               </Button>
             </>
           }
-        >
-          <p className="text-sm text-stone-text">
-            {t('settings.dbmaint.confirmBody', { size: fmtBytes(storage.storeBytes) })}
-          </p>
-        </Modal>
+        />
       )}
     </>
   );
@@ -322,7 +319,6 @@ function Verdict({
           {t('settings.dbmaint.failed', { error: last.error })}
           {looksLikeNoRoom(last.error) && (
             <InfoBubble
-              label={t('settings.dbmaint.compact')}
               tip={t('settings.dbmaint.diskFullHelp', { tmp: tempDir, free: fmtBytes(tempFreeBytes) })}
             />
           )}
@@ -337,7 +333,7 @@ function Verdict({
       <div className="flex flex-col gap-2">
         <span className="flex items-center gap-1.5 text-sm text-statusFail">
           {t('settings.dbmaint.checkFailed', { n: last.problems.length })}
-          <InfoBubble label={t('settings.dbmaint.check')} tip={t('settings.dbmaint.checkFailedHelp', { path: storePath })} />
+          <InfoBubble tip={t('settings.dbmaint.checkFailedHelp', { path: storePath })} />
         </span>
         <pre
           dir="ltr"

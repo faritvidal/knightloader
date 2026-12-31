@@ -5,13 +5,11 @@ package app
 // the client does not have to refetch everything to find out.
 
 import (
-	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
 	"fmt"
 	"log"
-	"net/url"
 	"slices"
 	"sort"
 	"strings"
@@ -21,6 +19,7 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/container"
 	"github.com/junkerderprovinz/knightloader/internal/core"
 	"github.com/junkerderprovinz/knightloader/internal/extract"
+	"github.com/junkerderprovinz/knightloader/internal/httpx"
 	"github.com/junkerderprovinz/knightloader/internal/resolver"
 	"github.com/junkerderprovinz/knightloader/internal/settings"
 )
@@ -158,11 +157,11 @@ func (a *App) editAll(ids []string, edit func(*core.Task)) []string {
 	return touched
 }
 
-// RemoveTasks removes a selection in one call, deleting downloaded files only
-// when deleteFiles is set. A yt-dlp link that loses its last shown row loses
+// RemoveTasks removes a selection in one call, with what erase says of its
+// files. A yt-dlp link that loses its last shown row loses
 // its set-aside rows too (see strandedBy); they are not in the answer, which
 // counts the rows somebody could see.
-func (a *App) RemoveTasks(ids []string, deleteFiles bool) []string {
+func (a *App) RemoveTasks(ids []string, erase Erase) []string {
 	aside := a.strandedBy(ids)
 	removed := make([]string, 0, len(ids))
 	wake := false
@@ -175,14 +174,14 @@ func (a *App) RemoveTasks(ids []string, deleteFiles bool) []string {
 		}
 		// removeTask also unfiles the mirror set, clears backend state and frees
 		// a dispatch slot.
-		if a.removeTask(id, deleteFiles) {
+		if a.removeTask(id, erase) {
 			wake = true
 		}
 		removed = append(removed, id)
 	}
 	// No countdown counts a set-aside row, so these need no wake.
 	for _, id := range aside {
-		a.removeTask(id, false)
+		a.removeTask(id, EraseNothing)
 	}
 	if wake {
 		a.wakeAutoConfirm()
@@ -194,8 +193,7 @@ func (a *App) RemoveTasks(ids []string, deleteFiles bool) []string {
 type CleanupClass string
 
 const (
-	// CleanupFinished is every completed download. It never touches files on
-	// disk.
+	// CleanupFinished is every completed download.
 	CleanupFinished CleanupClass = "finished"
 	// CleanupOffline is links the host says are gone.
 	CleanupOffline CleanupClass = "offline"
@@ -238,18 +236,20 @@ func CleanupDigest(ids []string) string {
 // preview showed.
 var ErrCleanupChanged = errors.New("the links in this class changed since the preview; look at the list again")
 
-// Cleanup removes everything in a class and returns what it removed, as long
-// as the class still selects what the confirmed preview showed (digest). A
-// download that finished in between was never shown and is not taken along.
-func (a *App) Cleanup(class CleanupClass, deleteFiles bool, digest string) ([]string, error) {
+// Cleanup removes everything in a class, as long as the class still selects
+// what the confirmed preview showed (digest), and returns what it removed with
+// the undo token of RemoveTasksUndoable. A download that finished in between
+// was never shown and is not taken along.
+func (a *App) Cleanup(class CleanupClass, erase Erase, digest string) (removed []string, token string, err error) {
 	ids, err := a.CleanupPreview(class)
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	if CleanupDigest(ids) != digest {
-		return nil, ErrCleanupChanged
+		return nil, "", ErrCleanupChanged
 	}
-	return a.RemoveTasks(ids, deleteFiles), nil
+	removed, token = a.RemoveTasksUndoable(ids, erase)
+	return removed, token, nil
 }
 
 // cleanupTargetsLocked works out the selection for a class. Caller holds a.mu.
@@ -397,17 +397,6 @@ func joinClasses(in []CleanupClass) string {
 	return strings.Join(out, ", ")
 }
 
-// containerAdder is a backend that can open an encrypted link container: the
-// fallback for a DLC, RSDF or CCF that will not open here.
-type containerAdder interface {
-	AddContainer(ctx context.Context, url, packageName string, timeout time.Duration) ([]resolver.Result, error)
-}
-
-// containerCrawlLimit is how long the backend gets to open a container. A
-// container can carry a captcha that JD waits on, but the relay URL it fetches
-// from expires.
-const containerCrawlLimit = 3 * time.Minute
-
 // AddDLCLinks stages what a DLC opened into, each link with the file name
 // and size the DLC records, in the package it names unless pkg names one.
 func (a *App) AddDLCLinks(c container.Contents, pkg string, origin core.Origin) []*core.Task {
@@ -421,134 +410,43 @@ func (a *App) AddDLCLinks(c container.Contents, pkg string, origin core.Origin) 
 	return a.AddResolvedLinksFrom(links, pkg, origin)
 }
 
-// ErrNoContainerBackend is returned for an encrypted container when no JD
-// backend is configured to open it.
-var ErrNoContainerBackend = fmt.Errorf(
-	"this container is encrypted, and only the headless JDownloader backend can open it; " +
-		"none is configured (set KL_JD to a reachable JD)")
-
-// errJDCouldNotOpen is a container neither KnightLoader nor JD can read.
-var errJDCouldNotOpen = errors.New("JDownloader could not open this container either, so the file is damaged or not a container")
-
-// ContainerBackendConfigured reports whether a JD backend that can open an
-// encrypted container is wired. It is asked before an upload is stored, so the
-// upload can be refused with the reason.
-func (a *App) ContainerBackendConfigured() bool {
-	a.bmu.RLock()
-	be := a.jd
-	a.bmu.RUnlock()
-	_, ok := be.(containerAdder)
-	return ok
-}
-
-// HandContainerToJD gives the JD backend a URL to fetch an encrypted container
-// from, since JD usually runs in another container and takes links, not local
-// paths. It returns once JD has the handover and stages the links on a
-// goroutine, because JD may wait for a captcha. A failure is recorded where the
-// user looks for links that did not make it.
-func (a *App) HandContainerToJD(rawurl, name, pkg string) error {
-	a.bmu.RLock()
-	be := a.jd
-	a.bmu.RUnlock()
-	adder, ok := be.(containerAdder)
-	if !ok {
-		return ErrNoContainerBackend
-	}
-	// a.spawn, so Close waits for the store writes below.
-	a.spawn(func() {
-		links, err := adder.AddContainer(a.ctx, rawurl, pkg, containerCrawlLimit)
-		// A container JD cannot read either comes back as the address it
-		// was fetched from, taken for a plain link. That address is single
-		// use and already spent.
-		links = slices.DeleteFunc(links, func(r resolver.Result) bool { return isHandover(r.DirectURL, rawurl) })
-		if err == nil && len(links) == 0 {
-			err = errJDCouldNotOpen
-		}
-		if err != nil {
-			log.Printf("container %q: %v", name, err)
-			a.recordSkippedReason(name, "container", err.Error())
-			return
-		}
-		// The ordinary path, so the filter, Packagizer and duplicate check
-		// apply, keeping the names and sizes JD's crawl found.
-		created := a.AddResolvedLinksFrom(links, pkg, OriginContainer)
-		log.Printf("container %q: %d links, %d staged", name, len(links), len(created))
-	})
-	return nil
-}
-
-// isHandover reports whether a link JD found is the address it fetched the
-// container from. JD lower-cases the host, and the single-use token is in the
-// path, so the path alone tells.
-func isHandover(link, handover string) bool {
-	u, err := url.Parse(link)
-	if err != nil {
-		return false
-	}
-	h, err := url.Parse(handover)
-	return err == nil && u.Path == h.Path
-}
-
-// cryptedV1Adder is a backend that accepts a Click'n'Load v1 ("addcrypted")
-// payload inline. The payload only ever exists as a form field, so there is no
-// URL to hand over; the shipped JD's Deprecated API takes the bytes directly.
-type cryptedV1Adder interface {
-	AddCryptedV1(ctx context.Context, data []byte, packageName string, timeout time.Duration) ([]resolver.Result, error)
-}
-
-// CryptedV1BackendConfigured reports whether Click'n'Load's addcrypted can be
-// served, so the listener only claims support it has.
-func (a *App) CryptedV1BackendConfigured() bool {
-	a.bmu.RLock()
-	be := a.jd
-	a.bmu.RUnlock()
-	_, ok := be.(cryptedV1Adder)
-	return ok
-}
-
 // AddContainerCnL implements the Click'n'Load listener's ContainerAdder. The
-// "crypted" field is a DLC: JDownloader itself writes it to a temporary .dlc
-// (ExternInterfaceImpl#addcrypted). A build with the DLC key opens it here,
-// and the JD backend, which takes the bytes inline, is the fallback. Any page
-// may post one, and opening it costs a request to a service, so one is opened
-// at a time and cnl.ErrBusy turns the others away.
-func (a *App) AddContainerCnL(data []byte, pkg string) error {
+// "crypted" field is a DLC, which a build with the DLC key opens here. Any
+// page may post one, and opening it costs a request to a service, so one is
+// opened at a time and cnl.ErrBusy turns the others away.
+func (a *App) AddContainerCnL(data []byte, pkg, page string) error {
 	if len(data) == 0 {
 		return errors.New("no crypted content")
 	}
-	opensHere := container.CanOpenDLC() && container.ValidateDLC(data) == nil
-	var adder cryptedV1Adder
-	if !opensHere {
-		var err error
-		if adder, err = a.cryptedV1Backend(); err != nil {
-			return err
-		}
+	if err := container.ValidateDLC(data); err != nil {
+		return err
+	}
+	if !container.CanOpenDLC() {
+		return container.ErrNoDLCKey
 	}
 	if !a.cnlContainer.CompareAndSwap(false, true) {
 		return cnl.ErrBusy
 	}
 	a.spawn(func() {
 		defer a.cnlContainer.Store(false)
-		if opensHere {
-			links, err := container.OpenDLC(a.ctx, data)
-			if err == nil {
-				links = slices.DeleteFunc(links, isMagnet)
-				created := a.AddLinksFrom(links, pkg, OriginCnL)
-				log.Printf("addcrypted (v1): opened here, %d links, %d staged", len(links), len(created))
-				return
+		links, err := container.OpenDLC(a.ctx, data)
+		if err != nil {
+			if a.ctx.Err() == nil {
+				log.Printf("addcrypted (v1): %v", err)
+				a.recordSkippedReason("Click'n'Load (addcrypted v1)", "container", err.Error())
 			}
-			if a.ctx.Err() != nil {
-				return
-			}
-			log.Printf("addcrypted (v1): handing it to JDownloader: %v", err)
-			if adder, err = a.cryptedV1Backend(); err != nil {
-				a.cryptedV1Failed(err)
-				return
-			}
+			return
 		}
-		a.crawlCryptedV1(adder, data, pkg)
+		created := a.AddPageContainer(links, pkg, page, nil)
+		log.Printf("addcrypted (v1): %d links, %d staged", len(links), len(created))
 	})
 	return nil
+}
+
+// AddPageContainer stages what a container posted by a web page opened into,
+// under the limits of the page's plain links.
+func (a *App) AddPageContainer(links []string, pkg, page string, within *httpx.Scope) []*core.Task {
+	return a.AddPageLinks(slices.DeleteFunc(links, isMagnet), pkg, nil, page, within)
 }
 
 // isMagnet reports whether link is a magnet, which a container posted through
@@ -558,35 +456,13 @@ func isMagnet(link string) bool {
 	return strings.HasPrefix(strings.ToLower(strings.TrimSpace(link)), "magnet:")
 }
 
-func (a *App) cryptedV1Backend() (cryptedV1Adder, error) {
-	a.bmu.RLock()
-	be := a.jd
-	a.bmu.RUnlock()
-	adder, ok := be.(cryptedV1Adder)
-	if !ok {
-		return nil, ErrNoContainerBackend
-	}
-	return adder, nil
-}
-
-func (a *App) crawlCryptedV1(adder cryptedV1Adder, data []byte, pkg string) {
-	links, err := adder.AddCryptedV1(a.ctx, data, pkg, containerCrawlLimit)
-	if err != nil {
-		a.cryptedV1Failed(err)
-		return
-	}
-	links = slices.DeleteFunc(links, func(r resolver.Result) bool { return isMagnet(r.DirectURL) })
-	created := a.AddResolvedLinksFrom(links, pkg, OriginCnL)
-	log.Printf("addcrypted (v1): %d links, %d staged", len(links), len(created))
-}
-
-func (a *App) cryptedV1Failed(err error) {
-	log.Printf("addcrypted (v1): %v", err)
-	a.recordSkippedReason("Click'n'Load (addcrypted v1)", "container", err.Error())
-}
-
 // UIState and SetUIState store opaque interface state between reloads, such as
 // column widths and folded packages, so a new column needs no schema change.
 func (a *App) UIState(key string) (string, error) { return a.Store.UIState(key) }
 
 func (a *App) SetUIState(key, value string) error { return a.Store.SetUIState(key, value) }
+
+// Parked is what the switched-off modules keep for the day they come back.
+func (a *App) Parked() (string, error) { return a.Store.Parked() }
+
+func (a *App) SetParked(value string) error { return a.Store.SetParked(value) }

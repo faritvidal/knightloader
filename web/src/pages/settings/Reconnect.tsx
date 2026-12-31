@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { EntryCard, EntryCards } from '@glimstone/react/EntryCards';
 import {
   Button,
   Card,
+  CardFoot,
+  ConfirmButton,
   EmptyState,
   Field,
   FieldError,
@@ -32,9 +35,10 @@ import {
   IconTrash,
 } from '../../lib/icons';
 import { useT } from '../../lib/i18n';
+import { usePhoneLayout } from '../../lib/phoneLayout';
 import { useDraft, useFieldError } from './context';
-import { SettingRow, SubCard, SubHead } from './controls';
-import { ModuleCard } from './ModuleToggle';
+import { SettingRow } from './controls';
+import { ModuleCard, useModuleFold } from './ModuleToggle';
 
 /**
  * ReconnectCards set how this box asks the router for a new public address.
@@ -192,12 +196,13 @@ function readReconnect(cfg: unknown): ReconnectConfig {
   return { ...DEFAULTS, ...((cfg as { reconnect?: ReconnectConfig }).reconnect ?? {}) };
 }
 
-/** The setup card takes `hue`, the check and run cards the two after it. */
+/** The setup card takes `hue`, the router, check and run cards the three after it. */
 export function ReconnectCards({ hue }: { hue: number }) {
   const { t } = useT();
   const { cfg, patch } = useDraft();
   const rc = readReconnect(cfg);
   const methodRefused = useRefusal('method');
+  const { open } = useModuleFold('reconnect');
 
   // The draft as it stands, for a write that lands after an await, such as
   // the router lookup: built from the draft it started with, it would put back
@@ -237,54 +242,62 @@ export function ReconnectCards({ hue }: { hue: number }) {
   }, []);
 
   const off = rc.method === 'none';
+  const requests = rc.method === 'http' ? (rc.requests ?? []) : null;
 
   return (
     <>
-      <ModuleCard id="reconnect" hue={hue} hint={t('settings.modules.about.reconnect')}>
-        <SettingRow label={t('settings.reconnect.method')} hint={t('settings.reconnect.methodHint')}>
-          <Tabs
-            label={t('settings.reconnect.method')}
-            variant="well"
-            size="sm"
-            inline
-            hug
-            labelled
-            active={off ? null : rc.method}
-            onSelect={(id) => write({ method: id as Method })}
-            items={METHODS.map((m) => ({
-              id: m.id,
-              // The ids are a literal union, so each template is a real key.
-              label: t(`settings.reconnect.method.${m.id}`),
-              icon: m.icon,
-            }))}
-          />
-        </SettingRow>
-        {methodRefused.line}
+      <div className="flex flex-col gap-4">
+        <ModuleCard id="reconnect" hue={hue} hint={t('settings.modules.about.reconnect')}>
+          <SettingRow label={t('settings.reconnect.method')} hint={t('settings.reconnect.methodHint')}>
+            <Tabs
+              label={t('settings.reconnect.method')}
+              variant="well"
+              size="sm"
+              hug
+              labelled
+              active={off ? null : rc.method}
+              onSelect={(id) => write({ method: id as Method })}
+              items={METHODS.map((m) => ({
+                id: m.id,
+                // The ids are a literal union, so each template is a real key.
+                label: t(`settings.reconnect.method.${m.id}`),
+                icon: m.icon,
+              }))}
+            />
+          </SettingRow>
+          {methodRefused.line}
 
-        <ReconnectScene
-          method={rc.method}
-          glyph={METHODS.find((m) => m.id === rc.method)?.icon}
-          off={off}
-          from={moved?.oldIp}
-          to={moved?.newIp}
-        />
+          {requests?.length === 0 ? (
+            <EmptyState art="router" nested title={t('settings.reconnect.requestsEmpty')} />
+          ) : (
+            <ReconnectScene
+              method={rc.method}
+              glyph={METHODS.find((m) => m.id === rc.method)?.icon}
+              off={off}
+              from={moved?.oldIp}
+              to={moved?.newIp}
+            />
+          )}
 
-        {off && <StateLine tone="muted">{t('settings.reconnect.offState')}</StateLine>}
-        {rc.method === 'command' && <CommandFields rc={rc} write={write} />}
-        {rc.method === 'http' && <RequestFields rc={rc} write={write} />}
-        {rc.method === 'upnp' && <UPnPFields rc={rc} write={write} />}
-        {rc.method === 'script' && <ScriptFields rc={rc} write={write} />}
-        {usesRouterFields(rc.method) && <RouterFields rc={rc} write={write} />}
-      </ModuleCard>
+          {off && <StateLine tone="muted">{t('settings.reconnect.offState')}</StateLine>}
+          {rc.method === 'command' && <CommandFields rc={rc} write={write} />}
+          {rc.method === 'http' && <RequestFields rc={rc} write={write} />}
+          {rc.method === 'upnp' && <UPnPFields rc={rc} write={write} />}
+          {rc.method === 'script' && <ScriptFields rc={rc} write={write} />}
+        </ModuleCard>
+        {open && requests && requests.length > 0 && <RequestCards hue={hue} requests={requests} write={write} />}
+      </div>
+
+      {open && usesRouterFields(rc.method) && <RouterCard hue={hue + 1} rc={rc} write={write} />}
 
       {!off && (
-        <Card hue={hue + 1} className="flex flex-col gap-5">
+        <Card hue={hue + 2} className="flex flex-col gap-5">
           <SectionTitle>{t('settings.reconnect.checkTitle')}</SectionTitle>
           <CheckFields rc={rc} write={write} />
         </Card>
       )}
 
-      <Card hue={hue + 2} className="flex flex-col gap-4">
+      <Card hue={hue + 3} className="flex flex-col gap-4">
         <SectionTitle>{t('settings.reconnect.runTitle')}</SectionTitle>
         <RunPanel state={state} disabled={off} onMoved={setMoved} />
       </Card>
@@ -313,7 +326,10 @@ function CommandFields({ rc, write }: FieldProps) {
         />
         {refused.line}
       </SettingRow>
-      <Field label={t('settings.reconnect.args')} hint={t('settings.reconnect.argsHint')}>
+      <Field
+        label={t('settings.reconnect.args')}
+        hint={[t('settings.reconnect.argsHint'), t('settings.reconnect.passwordArgHint')]}
+      >
         <LinesArea rows={3} lines={rc.args} placeholder="--router%%router%%" onLines={(v) => write({ args: v })} />
       </Field>
     </>
@@ -365,7 +381,7 @@ function ScriptFields({ rc, write }: FieldProps) {
         </SettingRow>
         <Field
           label={t('settings.reconnect.interpreterArgs')}
-          hint={t('settings.reconnect.interpreterArgsHint')}
+          hint={[t('settings.reconnect.interpreterArgsHint'), t('settings.reconnect.passwordArgHint')]}
         >
           <LinesArea
             rows={2}
@@ -391,10 +407,10 @@ function ScriptFields({ rc, write }: FieldProps) {
 }
 
 /**
- * RouterFields holds the router login, the %%router%%, %%username%% and
+ * RouterCard holds the router login, the %%router%%, %%username%% and
  * %%password%% variables of the three methods that talk to the router.
  */
-function RouterFields({ rc, write }: FieldProps) {
+function RouterCard({ hue, rc, write }: FieldProps & { hue: number }) {
   const { t } = useT();
   const [finding, setFinding] = useState(false);
   const [found, setFound] = useState('');
@@ -428,35 +444,20 @@ function RouterFields({ rc, write }: FieldProps) {
   }
 
   return (
-    <>
-      <div className="flex items-end gap-3">
-        <div className="min-w-0 flex-1">
-          {/* The button sits outside the Field, whose label would pass it clicks. */}
-          <SettingRow control="long" label={t('settings.reconnect.router')} hint={t('settings.reconnect.routerHint')}>
-            <TextInput
-              {...routerRefused.mark}
-              dir="ltr"
-              spellCheck={false}
-              value={rc.router ?? ''}
-              placeholder="192.168.1.1"
-              onChange={(e) => write({ router: e.target.value })}
-            />
-            {routerRefused.line}
-          </SettingRow>
-        </div>
-        <Button
-          kind="secondary"
-          disabled={finding}
-          onClick={find}
-          icon={<IconSearch width={16} height={16} />}
-        >
-          {finding ? t('settings.reconnect.routerFinding') : t('settings.reconnect.routerFind')}
-        </Button>
-      </div>
-      {found && <StateLine tone="muted">{found}</StateLine>}
-      {failed && <StateLine tone="warn">{failed}</StateLine>}
-
+    <Card hue={hue} className="flex flex-col gap-5">
+      <SectionTitle>{t('picture.reconnect.router')}</SectionTitle>
       <div className="flex flex-col gap-4">
+        <SettingRow control="long" label={t('settings.reconnect.router')} hint={t('settings.reconnect.routerHint')}>
+          <TextInput
+            {...routerRefused.mark}
+            dir="ltr"
+            spellCheck={false}
+            value={rc.router ?? ''}
+            placeholder="192.168.1.1"
+            onChange={(e) => write({ router: e.target.value })}
+          />
+          {routerRefused.line}
+        </SettingRow>
         <SettingRow control="long" label={t('settings.reconnect.username')} hint={t('settings.reconnect.usernameHint')}>
           <TextInput
             dir="ltr"
@@ -477,50 +478,44 @@ function RouterFields({ rc, write }: FieldProps) {
           />
         </SettingRow>
       </div>
-    </>
+      {found && <StateLine tone="muted">{found}</StateLine>}
+      {failed && <StateLine tone="warn">{failed}</StateLine>}
+      <CardFoot>
+        <Button kind="secondary" disabled={finding} onClick={find} icon={<IconSearch width={16} height={16} />}>
+          {finding ? t('settings.reconnect.routerFinding') : t('settings.reconnect.routerFind')}
+        </Button>
+      </CardFoot>
+    </Card>
   );
 }
 
+/** RequestFields adds to the requests, which RequestCards lists. */
 function RequestFields({ rc, write }: FieldProps) {
   const { t } = useT();
   const [importing, setImporting] = useState(false);
   const rows = rc.requests ?? [];
   const refused = useRefusal('requests');
 
-  const update = (i: number, fields: Partial<ReconnectRequest>) =>
-    write({ requests: rows.map((q, n) => (n === i ? { ...q, ...fields } : q)) });
-
-  const move = (i: number, by: number) => {
-    const to = i + by;
-    if (to < 0 || to >= rows.length) return;
-    const next = [...rows];
-    [next[i], next[to]] = [next[to], next[i]];
-    write({ requests: next });
-  };
-
   return (
-    <div className="flex flex-col gap-4">
-      <SubHead
-        label={t('settings.reconnect.requests')}
-        hint={t('settings.reconnect.requestsHint')}
-        right={
-          <>
-            <Button kind="secondary" icon={<IconImport />} onClick={() => setImporting(true)}>
-              {t('settings.reconnect.import')}
-            </Button>
-            <Button
-              kind="secondary"
-              icon={<IconAdd width={16} height={16} />}
-              onClick={() => write({ requests: [...rows, { method: 'GET', url: '' }] })}
-            >
-              {t('settings.reconnect.requestAdd')}
-            </Button>
-          </>
-        }
-      />
-
+    <>
+      <SettingRow label={t('settings.reconnect.requests')} hint={t('settings.reconnect.requestsHint')}>
+        <CardFoot>
+          <Button kind="secondary" icon={<IconImport />} onClick={() => setImporting(true)}>
+            {t('settings.reconnect.import')}
+          </Button>
+          <Button
+            kind="secondary"
+            icon={<IconAdd width={16} height={16} />}
+            onClick={() => write({ requests: [...rows, { method: 'GET', url: '' }] })}
+          >
+            {t('settings.reconnect.requestAdd')}
+          </Button>
+        </CardFoot>
+      </SettingRow>
+      {refused.line}
       {importing && (
         <ImportPanel
+          replaces={rows.length > 0}
           onClose={() => setImporting(false)}
           onUse={(requests) => {
             write({ requests });
@@ -528,33 +523,50 @@ function RequestFields({ rc, write }: FieldProps) {
           }}
         />
       )}
+    </>
+  );
+}
 
-      {rows.length === 0 ? (
-        <EmptyState art="router" nested title={t('settings.reconnect.requestsEmpty')} />
-      ) : (
-        <ul className="flex flex-col gap-3">
-          {rows.map((q, i) => (
-            <RequestRow
-              key={i}
-              index={i}
-              last={i === rows.length - 1}
-              row={q}
-              onChange={(fields) => update(i, fields)}
-              onMove={(by) => move(i, by)}
-              onRemove={() => write({ requests: rows.filter((_, n) => n !== i) })}
-            />
-          ))}
-        </ul>
-      )}
-      {refused.line}
-    </div>
+function RequestCards({
+  hue,
+  requests,
+  write,
+}: {
+  hue: number;
+  requests: ReconnectRequest[];
+  write: FieldProps['write'];
+}) {
+  const move = (i: number, by: number) => {
+    const to = i + by;
+    if (to < 0 || to >= requests.length) return;
+    const next = [...requests];
+    [next[i], next[to]] = [next[to], next[i]];
+    write({ requests: next });
+  };
+
+  return (
+    <EntryCards>
+      {requests.map((q, i) => (
+        <RequestCard
+          key={i}
+          hue={hue}
+          index={i}
+          last={i === requests.length - 1}
+          row={q}
+          onChange={(fields) => write({ requests: requests.map((r, n) => (n === i ? { ...r, ...fields } : r)) })}
+          onMove={(by) => move(i, by)}
+          onRemove={() => write({ requests: requests.filter((_, n) => n !== i) })}
+        />
+      ))}
+    </EntryCards>
   );
 }
 
 /** The verbs a router script uses; free entry would let a typo reach the router. */
 const VERBS = ['GET', 'POST', 'PUT', 'DELETE', 'HEAD'];
 
-function RequestRow({
+function RequestCard({
+  hue,
   index,
   last,
   row,
@@ -562,6 +574,7 @@ function RequestRow({
   onMove,
   onRemove,
 }: {
+  hue: number;
   index: number;
   last: boolean;
   row: ReconnectRequest;
@@ -570,88 +583,87 @@ function RequestRow({
   onRemove: () => void;
 }) {
   const { t } = useT();
+  const compact = usePhoneLayout();
   const urlRefused = useRefusal(`requests.${index}.url`);
   const step = t('settings.reconnect.requestStep', { n: index + 1 });
   return (
-    <li>
-      <SubCard
-        label={step}
-        className="gap-3"
-        right={
-          // `labelled`, so the actions follow the Beschriftung setting.
-          <>
-            <IconBadge
-              labelled
-              icon={<IconMoveUp width={16} height={16} />}
-              hue={index}
-              title={t('settings.reconnect.requestUp')}
-              aria-label={t('settings.reconnect.requestUp')}
-              disabled={index === 0}
-              onClick={() => onMove(-1)}
-            />
-            <IconBadge
-              labelled
-              icon={<IconMoveDown width={16} height={16} />}
-              hue={index}
-              title={t('settings.reconnect.requestDown')}
-              aria-label={t('settings.reconnect.requestDown')}
-              disabled={last}
-              onClick={() => onMove(1)}
-            />
-            <IconBadge
-              labelled
-              icon={<IconTrash width={16} height={16} />}
-              hue={index}
-              title={t('settings.reconnect.requestRemove')}
-              aria-label={t('settings.reconnect.requestRemove')}
-              onClick={onRemove}
-            />
-          </>
-        }
-      >
-        <div className="flex flex-col gap-4">
-          <SettingRow control="long" label={t('settings.reconnect.requestMethod')}>
-            <Dropdown
-              label={t('settings.reconnect.requestMethod')}
-              value={(row.method || 'GET').toUpperCase()}
-              onChange={(v) => onChange({ method: v })}
-              options={VERBS.map((v) => ({ value: v, label: v }))}
-            />
-          </SettingRow>
-          <SettingRow
-            control="long"
-            label={t('settings.reconnect.requestUrl')}
-            hint={t('settings.reconnect.requestUrlHint')}
-          >
-            <TextInput
-              {...urlRefused.mark}
-              dir="ltr"
-              spellCheck={false}
-              value={row.url}
-              placeholder="http://%%router%%/login.cgi"
-              onChange={(e) => onChange({ url: e.target.value })}
-            />
-            {urlRefused.line}
-          </SettingRow>
-        </div>
+    <EntryCard
+      hueIndex={hue}
+      label={step}
+      end={
+        // `labelled`, so the actions follow the Beschriftung setting.
+        <>
+          <IconBadge
+            labelled={!compact}
+            icon={<IconMoveUp width={16} height={16} />}
+            hue={index}
+            title={t('settings.reconnect.requestUp')}
+            aria-label={t('settings.reconnect.requestUp')}
+            disabled={index === 0}
+            onClick={() => onMove(-1)}
+          />
+          <IconBadge
+            labelled={!compact}
+            icon={<IconMoveDown width={16} height={16} />}
+            hue={index}
+            title={t('settings.reconnect.requestDown')}
+            aria-label={t('settings.reconnect.requestDown')}
+            disabled={last}
+            onClick={() => onMove(1)}
+          />
+          <IconBadge
+            labelled={!compact}
+            icon={<IconTrash width={16} height={16} />}
+            hue={index}
+            title={t('settings.reconnect.requestRemove')}
+            aria-label={t('settings.reconnect.requestRemove')}
+            onClick={onRemove}
+          />
+        </>
+      }
+    >
+      <div className="flex flex-col gap-4">
+        <SettingRow control="long" label={t('settings.reconnect.requestMethod')}>
+          <Dropdown
+            label={t('settings.reconnect.requestMethod')}
+            value={(row.method || 'GET').toUpperCase()}
+            onChange={(v) => onChange({ method: v })}
+            options={VERBS.map((v) => ({ value: v, label: v }))}
+          />
+        </SettingRow>
+        <SettingRow
+          control="long"
+          label={t('settings.reconnect.requestUrl')}
+          hint={t('settings.reconnect.requestUrlHint')}
+        >
+          <TextInput
+            {...urlRefused.mark}
+            dir="ltr"
+            spellCheck={false}
+            value={row.url}
+            placeholder="http://%%router%%/login.cgi"
+            onChange={(e) => onChange({ url: e.target.value })}
+          />
+          {urlRefused.line}
+        </SettingRow>
+      </div>
 
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <Field label={t('settings.reconnect.requestHeaders')} hint={t('settings.reconnect.requestHeadersHint')}>
-            <HeadersArea headers={row.headers} onHeaders={(h) => onChange({ headers: h })} />
-          </Field>
-          <Field label={t('settings.reconnect.requestBody')} hint={t('settings.reconnect.requestBodyHint')}>
-            <TextArea
-              dir="ltr"
-              rows={3}
-              spellCheck={false}
-              value={row.body ?? ''}
-              placeholder="user=%%username%%&pass=%%password%%"
-              onChange={(e) => onChange({ body: e.target.value })}
-            />
-          </Field>
-        </div>
-      </SubCard>
-    </li>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <Field label={t('settings.reconnect.requestHeaders')} hint={t('settings.reconnect.requestHeadersHint')}>
+          <HeadersArea headers={row.headers} onHeaders={(h) => onChange({ headers: h })} />
+        </Field>
+        <Field label={t('settings.reconnect.requestBody')} hint={t('settings.reconnect.requestBodyHint')}>
+          <TextArea
+            dir="ltr"
+            rows={3}
+            spellCheck={false}
+            value={row.body ?? ''}
+            placeholder="user=%%username%%&pass=%%password%%"
+            onChange={(e) => onChange({ body: e.target.value })}
+          />
+        </Field>
+      </div>
+    </EntryCard>
   );
 }
 
@@ -661,9 +673,12 @@ function RequestRow({
  * half a router script logs in without rebooting.
  */
 function ImportPanel({
+  replaces,
   onClose,
   onUse,
 }: {
+  /** Whether the list it would replace holds requests already. */
+  replaces: boolean;
   onClose: () => void;
   onUse: (requests: ReconnectRequest[]) => void;
 }) {
@@ -697,6 +712,7 @@ function ImportPanel({
 
   return (
     <Modal
+      art="importList"
       title={t('settings.reconnect.import')}
       height="capped"
       wide
@@ -706,7 +722,16 @@ function ImportPanel({
         <>
           <Button kind="secondary" labelled icon={<IconClose />} title={t('settings.reconnect.importClose')} onClick={onClose} />
           {/* Read or use, never both; an edit drops the result. */}
-          {result ? (
+          {result && replaces ? (
+            <ConfirmButton
+              verb="overwrite"
+              label={t('settings.reconnect.importUse', { n: mapped.length })}
+              icon={<IconApply />}
+              tone="accent"
+              disabled={refused || mapped.length === 0}
+              onConfirm={() => onUse(mapped)}
+            />
+          ) : result ? (
             <Button icon={<IconApply />} disabled={refused || mapped.length === 0} onClick={() => onUse(mapped)}>
               {t('settings.reconnect.importUse', { n: mapped.length })}
             </Button>
@@ -814,7 +839,6 @@ function CheckFields({ rc, write }: FieldProps) {
         <Tabs
           label={t('settings.reconnect.checkPresets')}
           size="sm"
-          inline
           active={preset?.id ?? null}
           onSelect={(id) => write({ checkUrl: CHECK_PRESETS.find((p) => p.id === id)?.url ?? '' })}
           items={CHECK_PRESETS.map((p) => ({ id: p.id, label: p.id, title: p.url }))}
@@ -824,7 +848,7 @@ function CheckFields({ rc, write }: FieldProps) {
       <div className="flex flex-col gap-4">
         <div className="flex flex-col gap-1.5">
           <SettingRow
-            control="short"
+            control="long"
             label={t('settings.reconnect.interval')}
             hint={t('settings.reconnect.intervalHint')}
           >
@@ -840,7 +864,7 @@ function CheckFields({ rc, write }: FieldProps) {
         </div>
         <div className="flex flex-col gap-1.5">
           <SettingRow
-            control="short"
+            control="long"
             label={t('settings.reconnect.timeout')}
             hint={t('settings.reconnect.timeoutHint')}
           >

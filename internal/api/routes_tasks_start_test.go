@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/junkerderprovinz/knightloader/internal/apitoken"
 	"github.com/junkerderprovinz/knightloader/internal/app"
 	"github.com/junkerderprovinz/knightloader/internal/confirm"
 	"github.com/junkerderprovinz/knightloader/internal/core"
@@ -209,5 +210,31 @@ func TestABodyThatDoesNotDecodeActsOnNoTask(t *testing.T) {
 	resp.Body.Close()
 	if resp.StatusCode != http.StatusNoContent {
 		t.Errorf("a restart without a body answered %d, want 204", resp.StatusCode)
+	}
+}
+
+func TestATokenWithoutAdminChangesNoSettingOnAStart(t *testing.T) {
+	t.Parallel()
+	a := testApp(t)
+	h := Handler(a)
+	setPassword(t, a, "a-good-password")
+	_, secret, err := scopedToken(a, "script", []apitoken.Scope{apitoken.ScopeRead, apitoken.ScopeControl})
+	if err != nil {
+		t.Fatal(err)
+	}
+	before := a.Settings.Get().OfflineOnStart
+	for body, want := range map[string]int{
+		`{"offline":"include","remember":true}`: http.StatusForbidden,
+		`{"offline":"include"}`:                 http.StatusOK,
+	} {
+		r := httptest.NewRequest(http.MethodPost, "/api/tasks/start", strings.NewReader(body))
+		r.Header.Set("Content-Type", "application/json")
+		r.Header.Set("Authorization", "Bearer "+secret)
+		if w := serve(h, r); w.Code != want {
+			t.Errorf("%s = %d (%s), want %d", body, w.Code, w.Body, want)
+		}
+	}
+	if got := a.Settings.Get().OfflineOnStart; got != before {
+		t.Errorf("OfflineOnStart became %q", got)
 	}
 }

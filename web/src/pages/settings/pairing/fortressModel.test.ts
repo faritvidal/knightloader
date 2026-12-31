@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { FortressMember } from '../../../lib/api';
 import { en } from '../../../lib/locales/en';
-import { fortressApps, fortressPermissions, memberStatus, permissionOf, phraseCode } from './fortressModel';
+import { fortressApps, fortressPermissions, memberStatus, permissionOf, phraseCode, scanCode } from './fortressModel';
 
 const t = (key: keyof typeof en, vars: Record<string, string | number> = {}) =>
   en[key].replace(/\{(\w+)\}/g, (_, name: string) => String(vars[name]));
@@ -29,7 +29,9 @@ describe('fortressApps', () => {
         member({ id: 'm3', app: 'knightloader', name: 'KnightLoader' }),
         member({ id: 'm4', app: 'bombvault', name: 'BombVault', kind: 'mobile', relay: true }),
       ],
+      new Set(['m3']),
       (unix) => `at ${unix}`,
+      t,
     );
     expect(apps.map((a) => a.id)).toEqual(['arrowloop', 'bombvault']);
     expect(apps[0].instances).toEqual([
@@ -39,13 +41,30 @@ describe('fortressApps', () => {
     expect(apps[1].instances[0]).toMatchObject({ deviceKind: 'phone', relay: true, open: undefined });
   });
 
+  it('lists a KnightLoader that is not in the pairing, so it can be removed', () => {
+    const odd = member({ id: 'm9', app: 'knightloader', name: 'KnightLoader' });
+    expect(fortressApps([odd], new Set(['m3']), String, t).map((a) => a.id)).toEqual(['knightloader']);
+    expect(fortressApps([odd], null, String, t)).toEqual([]);
+  });
+
+  it('shows each app with the logo it sends, from whichever of its places knows it', () => {
+    const icon = 'data:image/svg+xml;base64,PHN2Zy8+';
+    const apps = fortressApps([member({}), member({ id: 'm2', icon }), member({ id: 'm3', app: 'bombvault', name: 'BombVault' })], null, String, t);
+    expect(apps.map((a) => [a.id, a.logo])).toEqual([
+      ['arrowloop', icon],
+      ['bombvault', undefined],
+    ]);
+  });
+
   it('shows a member that never said its app by its device, away and with nothing to open', () => {
     const apps = fortressApps(
       [
         member({ id: 'cellar-member', app: '', name: '', version: '', device: 'Cellar', deployment: 'plugin', online: false, open: false, lastSeen: 1000 }),
         member({ id: 'attic-member', app: '', name: '', version: '', device: 'Attic', deployment: '', online: false, open: false }),
       ],
+      new Set(['m3']),
       (unix) => `at ${unix}`,
+      t,
     );
     expect(apps.map((a) => a.name)).toEqual(['Attic', 'Cellar']);
     expect(apps[1].instances).toEqual([
@@ -54,7 +73,7 @@ describe('fortressApps', () => {
   });
 
   it('opens a plugin too, which shows its status instead of pages', () => {
-    const [app] = fortressApps([member({ app: 'tollroll', name: 'TollRoll', deployment: 'plugin', open: false })], String);
+    const [app] = fortressApps([member({ app: 'tollroll', name: 'TollRoll', deployment: 'plugin', open: false })], null, String, t);
     expect(app.instances[0]).toMatchObject({ form: 'plugin', open: {} });
   });
 
@@ -66,7 +85,9 @@ describe('fortressApps', () => {
         member({ id: 'cccccccc33333333', host: 'Cellar', device: 'Cellar' }),
         member({ id: 'dddddddd44444444', app: 'bombvault', name: 'BombVault', host: 'Tower', device: 'Tower' }),
       ],
+      null,
       String,
+      t,
     );
     const [arrow, bomb] = [apps.find((a) => a.id === 'arrowloop')!, apps.find((a) => a.id === 'bombvault')!];
     expect(arrow.instances.map((i) => [i.print, !!i.doubt])).toEqual([
@@ -78,8 +99,13 @@ describe('fortressApps', () => {
   });
 
   it('says nothing of when a member that was never seen was last there', () => {
-    const [app] = fortressApps([member({ online: false })], (unix) => `at ${unix}`);
+    const [app] = fortressApps([member({ online: false })], null, (unix) => `at ${unix}`, t);
     expect(app.instances[0].lastSeen).toBeUndefined();
+  });
+
+  it('says in words that an instance runs as a server and leaves the other forms to the card', () => {
+    const [app] = fortressApps([member({ deployment: 'server' }), member({ id: 'm2', deployment: 'desktop' })], null, String, t);
+    expect(app.instances.map((i) => i.form)).toEqual([en['instances.kind.server'], 'desktop']);
   });
 });
 
@@ -97,20 +123,22 @@ describe('fortressPermissions', () => {
     );
     expect(perms).toEqual([
       {
-        id: 'knightloader arrowloop jobs.run',
+        id: '["knightloader","arrowloop","jobs.run"]',
         from: 'knightloader',
         to: ['arrowloop'],
         on: true,
         title: en['pairing.fortressAction.jobsRun'],
         detail: 'KnightLoader at ArrowLoop',
+        onlyAtReceiver: false,
       },
       {
-        id: 'bombvault knightloader backup.import',
+        id: '["bombvault","knightloader","backup.import"]',
         from: 'bombvault',
         to: ['knightloader'],
         on: false,
         title: en['pairing.fortressAction.backupImport'],
         detail: 'BombVault at KnightLoader',
+        onlyAtReceiver: true,
       },
     ]);
   });
@@ -126,12 +154,13 @@ describe('fortressPermissions', () => {
   });
 
   it('reads a switch back from its id', () => {
-    expect(permissionOf('knightloader arrowloop jobs.list', false)).toEqual({
-      from: 'knightloader',
-      to: 'arrowloop',
-      action: 'jobs.list',
-      on: false,
-    });
+    for (const p of [
+      { from: 'knightloader', to: 'arrowloop', action: 'jobs.list', on: false },
+      { from: 'evil knightloader mcp.act', to: 'knightloader', action: 'x', on: false },
+    ]) {
+      const [row] = fortressPermissions([p], members, t);
+      expect(permissionOf(row.id, false)).toEqual(p);
+    }
   });
 });
 
@@ -155,6 +184,22 @@ describe('phraseCode', () => {
     expect(code('own', 'https://parleyport.halleluja.design')).toBe('abandon about');
     expect(code('own', 'relay.example.com')).toBe('abandon about');
     expect(code('own', 'ftp://relay.example.com')).toBe('abandon about');
+  });
+});
+
+describe('scanCode', () => {
+  const words = ['abandon', 'about'];
+  const group = { relayMode: 'own', relayUrl: 'https://relay.example.com', projectRelayUrl: 'wss://parleyport.halleluja.design/relay/connect' } as const;
+  const id = '00b7ff0a'.repeat(5);
+  const digits = '000183255010'.repeat(5);
+
+  it('names the instance between the words and the relay', () => {
+    expect(scanCode(words, { ...group, id })).toBe(`abandon about\n${digits}\nwss://relay.example.com/relay/connect`);
+    expect(scanCode(words, { ...group, relayMode: 'project', id })).toBe(`abandon about\n${digits}`);
+  });
+
+  it('carries what Copy does while the instance has no id', () => {
+    expect(scanCode(words, { ...group, id: '' })).toBe(phraseCode(words, group));
   });
 });
 

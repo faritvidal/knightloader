@@ -1,12 +1,15 @@
 package api
 
-// The fortress: every app of a household under one phrase. KnightLoader joins
-// it with the twelve words, and its own pairing moves along: the instances,
-// phones and browsers it was paired with stay paired, now under the fortress
-// phrase. The group on the old phrase stays open until every member of it
-// followed or 30 days have passed, handing the fortress phrase to the
-// instances in reach and the keys of the pairing to the phones and browsers
-// that ask. Whoever had not followed by then is listed as left behind.
+// The fortress: every app of a household under one phrase. A paired
+// KnightLoader is in the fortress of its pairing's phrase from the start, and
+// steps out and back in without the phrase. It joins the fortress of another
+// phrase with the twelve words, and its own pairing moves along: the
+// instances, phones and browsers it was paired with stay paired, now under
+// the fortress phrase. The group on the old phrase stays open until every
+// member of it followed or 30 days have passed, handing the fortress phrase
+// to the instances in reach and the keys of the pairing to the phones and
+// browsers that ask. Whoever had not followed by then is listed as left
+// behind.
 
 import (
 	"bufio"
@@ -14,7 +17,6 @@ import (
 	"cmp"
 	"context"
 	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"log"
 	"net/http"
@@ -25,8 +27,6 @@ import (
 	"strings"
 	"sync"
 	"time"
-	"unicode"
-	"unicode/utf8"
 
 	kitfortress "github.com/junkerderprovinz/parleyport/kit/fortress"
 	"github.com/junkerderprovinz/parleyport/kit/group"
@@ -256,46 +256,89 @@ func endFormerGroup(a *app.App, behind int) {
 	log.Printf("fortress: every member of the old group is in the fortress, the old phrase is gone")
 }
 
-// leaveFortressWhenTakenOut forgets the fortress once another member took
-// this instance out of it, and keeps that it did. Close waits for it, since
-// both write the accounts file.
-func leaveFortressWhenTakenOut(a *app.App) func() {
+// leaveFortressWhenTakenOut forgets the fortress of secret once another member
+// took this instance out of it, and keeps that it did. By then the instance may
+// have joined another fortress, which it stays in. Close waits for the leave,
+// since both write the accounts file.
+func leaveFortressWhenTakenOut(a *app.App, secret []byte) func() {
 	return func() {
 		log.Printf("fortress: another member took this instance out of the fortress")
 		a.Go(func() {
-			if err := regroup(a, func() error { return forgetFortress(a) }); err != nil {
-				log.Printf("fortress: forget the fortress: %v", err)
-			}
-			if err := a.Accounts.Set(federation.FortressRemovedHereAccount, "1"); err != nil {
-				log.Printf("fortress: keep that another member took this instance out: %v", err)
+			err := regroup(a, func() error {
+				if held, _ := heldPhrase(a); !bytes.Equal(held, secret) {
+					return nil
+				}
+				return errors.Join(quitFortress(a), a.Accounts.Set(federation.FortressRemovedHereAccount, "1"))
+			})
+			if err != nil {
+				log.Printf("fortress: forget the fortress another member took this instance out of: %v", err)
 			}
 		})
 	}
 }
 
-// openFortress opens the fortress of secret with the pairing in it, and the
-// group on the old phrase beside it while this instance still has one.
-func openFortress(a *app.App, secret []byte) (federation.GroupView, error) {
+// heldPhrase is the secret of the fortress this instance is in: the fortress
+// phrase it joined, else its pairing's own phrase, since whoever holds a
+// phrase is in the fortress of it. own says it is the pairing's.
+func heldPhrase(a *app.App) (secret []byte, own bool) {
+	if secret := fortressSecret(a); secret != nil {
+		return secret, false
+	}
+	return groupSecret(a), true
+}
+
+// fortressStore keeps the fortress, and whether this instance stepped out of
+// it.
+func fortressStore(a *app.App) group.Store {
+	return accountStore{a.Accounts, federation.FortressGroupAccount}
+}
+
+// steppedOut reports whether this instance stepped out of its fortress and
+// has not rejoined.
+func steppedOut(a *app.App) bool {
+	out, err := kitfortress.SteppedOut(fortressStore(a))
+	if err != nil {
+		log.Printf("fortress: read whether this instance stepped out: %v", err)
+	}
+	return out
+}
+
+// fortressConfig is the fortress of secret with the pairing in it, false
+// before there is a handler or a member key. On the pairing's own phrase the
+// pairing keeps its store and keys as they are.
+func fortressConfig(a *app.App, secret []byte, own bool) (kitfortress.Config, bool) {
 	serve := a.SelfServeHandler()
 	identity := memberKey(a)
 	if serve == nil || identity == nil {
-		return nil, nil
+		return kitfortress.Config{}, false
 	}
 	mode, url := relayOf(a)
-	pairing := pairingConfig(a, serve, pairingStore{a.Accounts})
-	pairing.Previous = groupSecret(a)
-	cfg := kitfortress.Config{
+	handler := memberHandler(a, serve)
+	var pairing group.Config
+	var previous []byte
+	if own {
+		pairing = pairingConfig(a, serve, groupStore{a.Accounts})
+		// A paired instance hands over the phrase of a fortress it joins, and
+		// one on an older release the group's new phrase.
+		pairing.OnNewPhrase = takeNewPhrase(a)
+		handler = kitfortress.Moving(handler, moveKeeper{a})
+	} else {
+		pairing = pairingConfig(a, serve, pairingStore{a.Accounts})
+		pairing.Previous = groupSecret(a)
+		previous = fortressPrevious(a)
+	}
+	return kitfortress.Config{
 		App:                 kitfortress.App{ID: appID, Name: "KnightLoader", Version: buildinfo.Version, Icon: app.Icon},
 		Host:                unraidHost(),
 		Secret:              secret,
-		Previous:            fortressPrevious(a),
+		Previous:            previous,
 		Identity:            *identity,
 		Self:                fortressSelf(a),
 		Relay:               mode,
 		RelayURL:            url,
-		Store:               accountStore{a.Accounts, federation.FortressGroupAccount},
+		Store:               fortressStore(a),
 		Keeper:              fortressKeeper{a},
-		Pairing:             &kitfortress.Pairing{Group: pairing, Serve: memberHandler(a, serve)},
+		Pairing:             &kitfortress.Pairing{Group: pairing, Serve: handler},
 		Status:              fortress.Source{Events: a.FortressLog, Read: a.FortressSnapshot},
 		Actions:             []kitfortress.Action{fortressToolsAction(a)},
 		Uses:                fortressUses,
@@ -304,7 +347,24 @@ func openFortress(a *app.App, secret []byte) (federation.GroupView, error) {
 		Import:              a.FortressImport,
 		MaxAnswerBytes:      maxAnswer,
 		MaxRelayAnswerBytes: maxRelayAnswer,
-		OnRemoved:           leaveFortressWhenTakenOut(a),
+		OnRemoved:           leaveFortressWhenTakenOut(a, secret),
+	}, true
+}
+
+// openFortress opens the fortress of secret with the pairing in it, and the
+// group on the old phrase beside it while this instance still has one. own
+// says secret is the pairing's own phrase.
+func openFortress(a *app.App, secret []byte, own bool) (federation.GroupView, error) {
+	cfg, ok := fortressConfig(a, secret, own)
+	if !ok {
+		return nil, nil
+	}
+	var kept []byte
+	if own {
+		var err error
+		if kept, err = (groupStore{a.Accounts}).Load(); err != nil {
+			return nil, err
+		}
 	}
 	var l *lan.Service
 	if fortressLAN {
@@ -319,12 +379,22 @@ func openFortress(a *app.App, secret []byte) (federation.GroupView, error) {
 		}
 		return nil, err
 	}
+	if own {
+		takeOverOldGroup(a, f.Pairing(), kept)
+	}
+	// The other apps in the fortress use this relay only where someone enters
+	// its address.
+	if url := servedRelay(a); url != "" {
+		self := fortressSelf(a)
+		self.ServedRelay = url
+		f.Pairing().SetSelf(self)
+	}
 	g := &fortressGroup{a: a, f: f, lan: l, secret: bytes.Clone(secret), admitted: make(chan struct{}), stop: make(chan struct{})}
 	if _, ok := joining.Load(a); !ok {
 		close(g.admitted)
 	}
 	var former *group.Group
-	if groupSecret(a) != nil {
+	if !own && groupSecret(a) != nil {
 		g.former = openFormerGroup(a)
 		if g.former != nil {
 			former = g.former.Group
@@ -335,6 +405,20 @@ func openFortress(a *app.App, secret []byte) (federation.GroupView, error) {
 	g.direct = f.DirectHandler(former)
 	a.SetFortress(f)
 	return g, nil
+}
+
+// openPairingAlone opens the pairing of an instance that stepped out of the
+// fortress of secret, so its instances, phones and browsers stay paired.
+func openPairingAlone(a *app.App, secret []byte, own bool) (federation.GroupView, error) {
+	cfg, ok := fortressConfig(a, secret, own)
+	if !ok {
+		return nil, nil
+	}
+	g, err := kitfortress.OpenPairing(cfg)
+	if err != nil {
+		return nil, err
+	}
+	return beside(a, g), nil
 }
 
 // openFormerGroup opens the group on the old phrase beside the fortress, nil
@@ -439,7 +523,7 @@ func fortressPrevious(a *app.App) []byte {
 type fortressKeeper struct{ a *app.App }
 
 func (k fortressKeeper) Keep(secret []byte) error {
-	current := fortressSecret(k.a)
+	current, _ := heldPhrase(k.a)
 	if bytes.Equal(current, secret) {
 		return nil
 	}
@@ -460,14 +544,15 @@ func (k fortressKeeper) Keep(secret []byte) error {
 	}
 	if _, ok := changing.Load(k.a); !ok {
 		// The member that hands it over waits for this answer.
-		go applyRelay(k.a)
+		k.a.Go(func() { applyRelay(k.a) })
 	}
 	return nil
 }
 
 // moveKeeper takes the fortress phrase an instance of the group hands over as
 // the group moves into a fortress, and follows it there. It turns away the
-// phrase of another fortress than the one this instance is in.
+// phrase of another fortress than the one this instance is in. One that
+// stepped out stays out there until it rejoins.
 type moveKeeper struct{ a *app.App }
 
 func (k moveKeeper) Keep(secret []byte) error {
@@ -478,11 +563,17 @@ func (k moveKeeper) Keep(secret []byte) error {
 		}
 		return errInFortress
 	}
-	if err := k.a.Accounts.Set(federation.FortressAccount, hex.EncodeToString(secret)); err != nil {
+	out := steppedOut(k.a)
+	if err := enterOtherFortress(k.a, secret); err != nil {
 		return err
 	}
+	if out {
+		if err := kitfortress.MarkOut(fortressStore(k.a)); err != nil {
+			return err
+		}
+	}
 	// The instance that hands it over waits for this answer.
-	go applyRelay(k.a)
+	k.a.Go(func() { applyRelay(k.a) })
 	return nil
 }
 
@@ -491,11 +582,18 @@ func (k moveKeeper) Keep(secret []byte) error {
 // instance. A fortress that took a member out turns everybody new away until
 // its phrase changes, and then nothing of the join stays.
 func joinFortress(a *app.App, secret []byte) error {
+	held, own := heldPhrase(a)
+	if held != nil && bytes.Equal(held, secret) {
+		if steppedOut(a) {
+			return rejoinFortress(a)
+		}
+		return errInFortress
+	}
 	if _, busy := joining.LoadOrStore(a, true); busy {
 		return errInFortress
 	}
 	defer joining.Delete(a)
-	if fortressSecret(a) != nil {
+	if !own {
 		// The members took this instance before the phrase changed.
 		err := followPhrase(a, secret)
 		if g := fortressOf(a); err == nil && g != nil {
@@ -507,11 +605,17 @@ func joinFortress(a *app.App, secret []byte) error {
 	if err != nil {
 		return err
 	}
+	// The fortress on the pairing's phrase, which a join turned away goes
+	// back to.
+	before, err := a.Accounts.Get(federation.FortressGroupAccount)
+	if err != nil {
+		return err
+	}
 	err = regroup(a, func() error {
 		if err := a.Accounts.Set(federation.FortressRemovedHereAccount, ""); err != nil {
 			return err
 		}
-		return a.Accounts.Set(federation.FortressAccount, hex.EncodeToString(secret))
+		return enterOtherFortress(a, secret)
 	})
 	if err != nil {
 		return err
@@ -527,8 +631,21 @@ func joinFortress(a *app.App, secret []byte) error {
 		if err := forgetFortress(a); err != nil {
 			return err
 		}
+		if err := a.Accounts.Set(federation.FortressGroupAccount, before); err != nil {
+			return err
+		}
 		return a.Accounts.Set(federation.FortressRemovedHereAccount, removedHere)
 	}))
+}
+
+// enterOtherFortress keeps secret as the phrase of a fortress this instance
+// moves into from the one on its pairing's phrase, whose members and
+// permissions stay behind.
+func enterOtherFortress(a *app.App, secret []byte) error {
+	if err := a.Accounts.Set(federation.FortressGroupAccount, ""); err != nil {
+		return err
+	}
+	return a.Accounts.Set(federation.FortressAccount, hex.EncodeToString(secret))
 }
 
 // followPhrase takes the new words of the fortress this instance is in, once
@@ -591,38 +708,167 @@ func forgetFortress(a *app.App) error {
 	return nil
 }
 
-// endFortressPairing starts the pairing in the fortress over with nobody
-// approved, and closes the group on the old phrase beside it, so every phone,
-// browser and instance paired here is approved again before it acts. The
-// fortress and this instance's place in it stay.
+// endFortressPairing drops everybody the pairing in the fortress approved, and
+// the group on the old phrase beside it. The fortress and this instance's
+// place in it stay.
 func endFortressPairing(a *app.App) error {
-	return regroup(a, func() error {
-		for _, account := range []string{federation.FortressPairingAccount, federation.GroupAccount, federation.SeedAccount} {
-			if err := a.Accounts.Set(account, ""); err != nil {
-				return err
-			}
+	for _, account := range []string{federation.FortressPairingAccount, federation.GroupAccount, federation.SeedAccount} {
+		if err := a.Accounts.Set(account, ""); err != nil {
+			return err
 		}
-		forgetPreviousPhrase(a)
-		return nil
-	})
+	}
+	forgetPreviousPhrase(a)
+	return nil
 }
 
-// leaveFortress takes the instance out of its fortress. The members in reach
-// drop it at once, the others when they hear it from them.
+// resetFortress gives the fortress a new phrase after a password reset and
+// starts the pairing in it over. The apps the fortress reaches take the new
+// phrase, while the phones and browsers paired here hear for a while that they
+// have to pair again (see retired_group.go).
+func resetFortress(ctx context.Context, a *app.App) error {
+	old := fortressSecret(a)
+	end := func() error { return endFortressPairing(a) }
+	if err := rotateFortressPhrase(ctx, a, end); err != nil {
+		// Whoever was paired is out even while the phrase waits for another try.
+		return errors.Join(err, regroup(a, end))
+	}
+	if err := retireGroup(a, old, time.Now()); err != nil {
+		log.Printf("fortress: the devices paired before the reset will not hear why they are out: %v", err)
+	}
+	applyRetired(a)
+	return nil
+}
+
+// leaveFortress takes the instance out of its fortress for good. The members
+// in reach drop it at once, the others when they hear it from them. Only an
+// instance that is in can tell them, so one that stepped out rejoins first.
 func leaveFortress(a *app.App) error {
-	if fortressSecret(a) == nil {
+	if held, _ := heldPhrase(a); held == nil {
 		return errNoFortress
+	}
+	if steppedOut(a) {
+		if err := rejoinInReach(a); err != nil {
+			return err
+		}
 	}
 	if g := fortressOf(a); g != nil {
 		g.f.Leave()
 	}
-	return regroup(a, func() error { return forgetFortress(a) })
+	return regroup(a, func() error { return quitFortress(a) })
 }
 
-// changeFortressPhrase gives the fortress a new phrase and opens it on that.
-// It returns the new words and the members out of reach, which keep the old
-// ones.
-func changeFortressPhrase(ctx context.Context, a *app.App) (string, []leftMember, error) {
+// pairedInstances are the instances p approved, only those it reaches now
+// where online says so.
+func pairedInstances(p *group.Group, online bool) []string {
+	var out []string
+	if p != nil {
+		for _, m := range p.Members() {
+			if m.Kind == member.KindInstance && m.State == group.StateApproved && (!online || m.Online()) {
+				out = append(out, m.ID)
+			}
+		}
+	}
+	return out
+}
+
+// awaitReach waits until the fortress just opened reaches the instances ids,
+// in the fortress and in the pairing, joinWait at most. A group that opens
+// has met nobody yet, and only the members in reach hear a leave.
+func awaitReach(a *app.App, ids []string) {
+	deadline := time.Now().Add(joinWait)
+	tick := time.NewTicker(50 * time.Millisecond)
+	defer tick.Stop()
+	for time.Now().Before(deadline) {
+		g := fortressOf(a)
+		if g == nil {
+			return
+		}
+		paired := pairedInstances(g.f.Pairing(), true)
+		in := map[string]bool{}
+		for _, m := range g.f.Members() {
+			in[m.ID] = m.Online()
+		}
+		if !slices.ContainsFunc(ids, func(id string) bool { return !in[id] || !slices.Contains(paired, id) }) {
+			return
+		}
+		<-tick.C
+	}
+}
+
+// quitFortress forgets the fortress this instance is in, and the pairing's
+// phrase too where that is what put it there.
+func quitFortress(a *app.App) error {
+	held, own := heldPhrase(a)
+	if err := forgetFortress(a); err != nil {
+		return err
+	}
+	if own && held != nil {
+		return keepGroup(a, nil)
+	}
+	return nil
+}
+
+// stepOutOfFortress takes this instance out of its fortress until it rejoins.
+// The members keep its place, and the pairing goes on alone meanwhile.
+func stepOutOfFortress(a *app.App) error {
+	g := fortressOf(a)
+	if g == nil {
+		if held, _ := heldPhrase(a); held != nil && steppedOut(a) {
+			return nil
+		}
+		return errNoFortress
+	}
+	if err := g.f.StepOut(); err != nil {
+		return err
+	}
+	return regroup(a, nil)
+}
+
+// rejoinFortress brings an instance that stepped out back into its fortress
+// on the phrase it holds.
+func rejoinFortress(a *app.App) error {
+	if held, _ := heldPhrase(a); held == nil {
+		return errNoFortress
+	}
+	if !steppedOut(a) {
+		return nil
+	}
+	return regroup(a, func() error { return kitfortress.Rejoin(fortressStore(a)) })
+}
+
+// rejoinInReach is rejoinFortress for what the members have to hear at once:
+// it returns when they are in reach again or joinWait has passed.
+func rejoinInReach(a *app.App) error {
+	paired := pairedInstances(a.Federation.Group(), false)
+	if err := rejoinFortress(a); err != nil {
+		return err
+	}
+	awaitReach(a, paired)
+	return nil
+}
+
+// rotateFortressPhrase changes the phrase of the fortress and leaves this
+// instance stepped out of it where it was. between is as in
+// changeFortressPhrase.
+func rotateFortressPhrase(ctx context.Context, a *app.App, between func() error) error {
+	// Only an instance that is in the fortress can change its phrase.
+	out := steppedOut(a)
+	if out {
+		if err := rejoinInReach(a); err != nil {
+			return err
+		}
+	}
+	_, _, err := changeFortressPhrase(ctx, a, between)
+	if out {
+		err = errors.Join(err, stepOutOfFortress(a))
+	}
+	return err
+}
+
+// changeFortressPhrase gives the fortress a new phrase and opens it on that,
+// running between, when there is one, while it is closed. It returns the new
+// words and the members out of reach, which keep the old ones.
+func changeFortressPhrase(ctx context.Context, a *app.App, between func() error) (string, []leftMember, error) {
 	g := fortressOf(a)
 	if g == nil {
 		return "", nil, errNoFortress
@@ -634,7 +880,7 @@ func changeFortressPhrase(ctx context.Context, a *app.App) (string, []leftMember
 		return "", nil, err
 	}
 	left := leftOnOldPhrase(took, g.f.Members(), g.f.Pairing().Members(), g.f.Behind())
-	if err := regroup(a, nil); err != nil {
+	if err := regroup(a, between); err != nil {
 		return "", nil, err
 	}
 	words, err := phrase.Encode(fortressSecret(a))
@@ -713,6 +959,8 @@ type fortressMemberView struct {
 	Host string `json:"host,omitempty"`
 	// Open means its pages open through the fortress.
 	Open bool `json:"open"`
+	// Icon is the app's logo as a data URI, which the kit has checked.
+	Icon string `json:"icon,omitempty"`
 }
 
 type fortressPermissionView struct {
@@ -725,15 +973,18 @@ type fortressPermissionView struct {
 // fortressView is what GET /api/fortress answers. It never carries the
 // phrase, which has its own route behind the password.
 type fortressView struct {
+	// Joined says the instance is in a fortress: one it joined with its
+	// phrase, or the one its pairing's phrase puts it in.
 	Joined bool `json:"joined"`
+	// SteppedOut says it stepped out of the fortress its phrase puts it in,
+	// and its pairing goes on alone until it rejoins.
+	SteppedOut bool `json:"steppedOut"`
 	// Phrase says whether the phrase can be shown and changed here.
-	Phrase bool   `json:"phrase"`
-	Device string `json:"device"`
-	// DefaultDevice is the name Device falls back to when none is set.
-	DefaultDevice string                   `json:"defaultDevice"`
-	PasswordSet   bool                     `json:"passwordSet"`
-	Members       []fortressMemberView     `json:"members"`
-	Permissions   []fortressPermissionView `json:"permissions"`
+	Phrase      bool                     `json:"phrase"`
+	Device      string                   `json:"device"`
+	PasswordSet bool                     `json:"passwordSet"`
+	Members     []fortressMemberView     `json:"members"`
+	Permissions []fortressPermissionView `json:"permissions"`
 	// PairedWith names the devices of this instance's pairing, which moves
 	// into the fortress on joining and ends on leaving.
 	PairedWith []string `json:"pairedWith"`
@@ -775,19 +1026,21 @@ func behindOf(a *app.App) []behindDevice {
 }
 
 func fortressViewOf(a *app.App) fortressView {
+	held, _ := heldPhrase(a)
+	out := held != nil && steppedOut(a)
 	v := fortressView{
-		Joined:        fortressSecret(a) != nil,
-		Phrase:        fortressSecret(a) != nil,
-		Device:        fortressDevice(a),
-		DefaultDevice: defaultFortressDevice(a),
-		PasswordSet:   closed(a),
-		Members:       []fortressMemberView{},
-		Permissions:   []fortressPermissionView{},
-		PairedWith:    []string{},
-		Left:          []string{},
-		Behind:        behindOf(a),
-		Removed:       removedOf(a),
-		RemovedHere:   takenOut(a),
+		Joined:      !out && (fortressSecret(a) != nil || fortressOf(a) != nil),
+		SteppedOut:  out,
+		Phrase:      fortressSecret(a) != nil,
+		Device:      fortressDevice(a),
+		PasswordSet: closed(a),
+		Members:     []fortressMemberView{},
+		Permissions: []fortressPermissionView{},
+		PairedWith:  []string{},
+		Left:        []string{},
+		Behind:      behindOf(a),
+		Removed:     removedOf(a),
+		RemovedHere: takenOut(a),
 	}
 	behind := map[string]bool{}
 	for _, d := range v.Behind {
@@ -829,7 +1082,7 @@ func memberViews(members []kitfortress.Member) []fortressMemberView {
 			Online: m.Online(), Relay: m.Relay && !m.Direct, Host: m.Host,
 		}
 		if m.App.ID != "" {
-			mv.App, mv.Name, mv.Version = m.App.ID, appName(m.App), m.App.Version
+			mv.App, mv.Name, mv.Version, mv.Icon = m.App.ID, appName(m.App), m.App.Version, m.App.Icon
 			mv.Open = m.Kind == member.KindInstance && slices.Contains(m.Actions, kitfortress.OpenAction)
 		}
 		if !m.LastSeen.IsZero() {
@@ -844,24 +1097,12 @@ func memberViews(members []kitfortress.Member) []fortressMemberView {
 // the same place as in BombVault.
 var unraidFlash = "/host/boot"
 
-// maxDeviceName bounds the name in the fortress, as the kit bounds an app's.
-const maxDeviceName = 64
-
-// fortressDevice is the name the other members know this server by, the
-// server's unless the owner gives another.
+// fortressDevice is the name the other members know this server by: the name
+// the owner gave the instance, else the Unraid server's, else the host's.
+// ident.cfg is root's alone, so under the template's 99:100 the Unraid name
+// comes from HOST_HOSTNAME, which Unraid sets on every container.
 func fortressDevice(a *app.App) string {
-	if name := a.Settings.Get().FortressDevice; name != "" {
-		return name
-	}
-	return defaultFortressDevice(a)
-}
-
-// defaultFortressDevice is the name of the Unraid server, else the name this
-// instance goes by in its group. ident.cfg is root's alone, so under the
-// template's 99:100 the name comes from HOST_HOSTNAME, which Unraid sets on
-// every container.
-func defaultFortressDevice(a *app.App) string {
-	return cmp.Or(unraidHost(), instanceDisplayName(a))
+	return cmp.Or(a.Settings.Get().InstanceName, unraidHost(), instanceDisplayName(a))
 }
 
 // unraidHost is the Unraid server's name, empty off Unraid. The apps of a
@@ -994,39 +1235,11 @@ func registerFortressMembership(reg *Registry, a *app.App) {
 			if !freshSignIn(a, w, r, body.Password) {
 				return
 			}
-			words, left, err := changeFortressPhrase(r.Context(), a)
+			words, left, err := changeFortressPhrase(r.Context(), a, nil)
 			if refuseFortress(w, err) {
 				return
 			}
 			writeJSON(w, map[string]any{"phrase": words, "qr": phraseQR(a, words), "left": left})
-		})
-
-	reg.Add(http.MethodPut, "/api/fortress/device",
-		"name this server for the other apps of the fortress; an empty name takes the one KnightLoader finds",
-		func(w http.ResponseWriter, r *http.Request) {
-			var body struct {
-				Device string `json:"device"`
-			}
-			if !decodeJSON(w, r, &body) {
-				return
-			}
-			name := strings.TrimSpace(body.Device)
-			if utf8.RuneCountInString(name) > maxDeviceName || strings.IndexFunc(name, unicode.IsControl) >= 0 {
-				writeRefusal(w, http.StatusBadRequest, "fortress.deviceName", "the name must be one line of at most 64 characters", nil)
-				return
-			}
-			if a.Settings.Get().FortressDevice != name {
-				raw, _ := json.Marshal(name)
-				if _, err := a.Settings.SetPartial(map[string]json.RawMessage{"fortressDevice": raw}); err != nil {
-					http.Error(w, err.Error(), http.StatusInternalServerError)
-					return
-				}
-				// The fortress tells the others its name when it opens.
-				if fortressSecret(a) != nil {
-					applyRelay(a)
-				}
-			}
-			writeJSON(w, fortressViewOf(a))
 		})
 
 	reg.Add(http.MethodPut, "/api/fortress/permissions",
@@ -1039,6 +1252,11 @@ func registerFortressMembership(reg *Registry, a *app.App) {
 			g := fortressOf(a)
 			if g == nil {
 				refuseFortress(w, errNoFortress)
+				return
+			}
+			if body.On && body.Action == kitfortress.ImportAction && body.To != appID {
+				writeRefusal(w, http.StatusForbidden, "fortress.importThere",
+					"switch this on at "+body.To+" itself: only the app that gets its backup back can allow it", nil)
 				return
 			}
 			if err := g.f.SetPermission(body.From, body.To, body.Action, body.On); err != nil {
@@ -1063,9 +1281,27 @@ func registerFortressMembership(reg *Registry, a *app.App) {
 		})
 
 	reg.Add(http.MethodDelete, "/api/fortress",
-		"leave the fortress; the pairing that lived under its phrase ends with it",
+		"leave the fortress for good, also after stepping out; the pairing that lived under its phrase ends with it",
 		func(w http.ResponseWriter, r *http.Request) {
 			if !changeFortress(a, w, r, func() error { return leaveFortress(a) }) {
+				return
+			}
+			writeJSON(w, fortressViewOf(a))
+		})
+
+	reg.Add(http.MethodPost, "/api/fortress/step-out",
+		"step out of the fortress the phrase puts this instance in; the members keep its place, so rejoin brings it back without the phrase, and the pairing goes on meanwhile",
+		func(w http.ResponseWriter, r *http.Request) {
+			if !changeFortress(a, w, r, func() error { return stepOutOfFortress(a) }) {
+				return
+			}
+			writeJSON(w, fortressViewOf(a))
+		})
+
+	reg.Add(http.MethodPost, "/api/fortress/rejoin",
+		"come back into the fortress after stepping out, on the phrase this instance holds",
+		func(w http.ResponseWriter, r *http.Request) {
+			if !changeFortress(a, w, r, func() error { return rejoinFortress(a) }) {
 				return
 			}
 			writeJSON(w, fortressViewOf(a))

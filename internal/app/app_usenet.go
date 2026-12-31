@@ -316,8 +316,8 @@ func (a *App) stageUsenetFiles(j usenet.Job, files []usenet.File) ([]string, fun
 	if j.Dir != "" {
 		// Before anything starts them, and before keepUsenetFolders, which
 		// builds on the folder.
-		if err := a.SetTaskOptions(idsOf(created), TaskOptions{Dir: &j.Dir}); err != nil {
-			a.RemoveTasks(idsOf(created), false)
+		if err := a.setTaskOptions(idsOf(created), TaskOptions{Dir: &j.Dir}); err != nil {
+			a.RemoveTasks(idsOf(created), EraseNothing)
 			return nil, nil, err
 		}
 	}
@@ -415,7 +415,7 @@ func (a *App) keepUsenetFolders(created []*core.Task, dirOf map[string]string) {
 			parts[i] = sanitizeSegment(p)
 		}
 		dir := filepath.Join(append([]string{a.TaskFolder(t.ID)}, parts...)...)
-		if err := a.SetTaskOptions([]string{t.ID}, TaskOptions{Dir: &dir}); err != nil {
+		if err := a.setTaskOptions([]string{t.ID}, TaskOptions{Dir: &dir}); err != nil {
 			log.Printf("usenet: %s stays in its package's folder: %v", t.Name, err)
 		}
 	}
@@ -513,7 +513,7 @@ func (a *App) usenetIncomplete(taskID, job string, missing int, lost int64) loca
 	// Apart from the caller, which is one of these tasks' downloads and
 	// returns once it has its answer. The files it keeps wait for no check.
 	a.spawn(func() {
-		a.RemoveTasks(ids, true)
+		a.RemoveTasks(ids, EraseFiles)
 		a.releaseUsenetFiles(j.TaskIDs)
 	})
 	return local.HandedOn

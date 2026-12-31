@@ -1,10 +1,11 @@
 import type { ReactNode } from 'react';
+import { Checkbox } from '@glimstone/react/Checkbox';
 import { useDialogMute, type DialogId } from '../lib/dialogmute';
 import { middleEllipsis } from '../lib/format';
 import { useT } from '../lib/i18n';
 import { IconClose } from '../lib/icons';
 import { Tip } from './columns';
-import { Button, Checkbox, InfoBubble } from './ui';
+import { Button, SectionTitle } from './ui';
 
 /**
  * Notice is a short list that wants a look but no answer, such as links that
@@ -38,16 +39,16 @@ export function Notice({
   if (dialogs.isMuted(id)) return null;
   return (
     <section aria-label={title} className={`glim-card flex flex-col gap-3 p-4 ${className}`}>
-      <header className="flex items-center gap-2">
-        <h3 className="glim-num flex min-w-0 items-center text-sm font-medium text-stone-text">
-          {title}
-          {info && <InfoBubble tip={info} />}
-        </h3>
-        <span className="flex-1" />
-        {onClose && (
-          <Button kind="secondary" labelled icon={<IconClose />} title={t('common.dismiss')} onClick={onClose} />
-        )}
-      </header>
+      <SectionTitle
+        hint={info}
+        right={
+          onClose && (
+            <Button kind="secondary" labelled icon={<IconClose />} title={t('common.dismiss')} onClick={onClose} />
+          )
+        }
+      >
+        {title}
+      </SectionTitle>
       {/* The rows share the columns, so a source or a date as wide as it needs
           still lines up with the rows above and below it. */}
       <div
@@ -58,7 +59,7 @@ export function Notice({
       </div>
       <footer className="flex flex-wrap items-center justify-end gap-2">
         <Checkbox
-          className="me-auto"
+          className="-ms-1.5 me-auto text-sm text-stone-textSub"
           label={t('notice.dontShowAgain')}
           checked={false}
           onChange={(off) => dialogs.setMuted(id, off)}

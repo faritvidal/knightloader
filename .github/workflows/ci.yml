@@ -40,6 +40,7 @@ jobs:
       docs: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.docs == 'true' }}
       queuereach: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.queuereach == 'true' }}
       pins: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.pins == 'true' }}
+      stores: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.stores == 'true' }}
       flatpak: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.flatpak == 'true' }}
     steps:
       # On push, paths-filter diffs with git and needs the history; on
@@ -120,6 +121,7 @@ jobs:
             # resolver's.
             extension:
               - 'extension/**'
+              - '.github/web-ext/**'
               - 'internal/federation/wire_test.go'
               - 'internal/federation/members.go'
               - 'internal/api/group_routes.go'
@@ -135,12 +137,16 @@ jobs:
             # codes, check-member-refusals.mjs and check-task-actions.mjs the
             # group routes, check-narrowing.mjs and check-saved-views.mjs the
             # web's and the server's list settings, check-away.mjs the web's
-            # words, check-contrast.mjs the web's contrast arithmetic and
-            # check-empty-pictures.mjs the web's picture kit and empty drawings.
+            # words, check-contrast.mjs the web's contrast arithmetic,
+            # check-settings-pages.mjs the web's settings groups,
+            # check-glyphs.mjs the web's glyph list and check-empty-pictures.mjs
+            # the web's picture kit and empty drawings.
             mobile:
               - 'mobile/**'
               - 'web/src/components/pictures/kit/**'
               - 'web/src/components/pictures/emptyArt.tsx'
+              - 'web/src/pages/settings/groups.ts'
+              - 'web/scripts/glyphs.json'
               - 'web/src/lib/donate.ts'
               - 'web/src/lib/contrast.ts'
               - 'web/src/lib/savedViews.ts'
@@ -207,9 +213,11 @@ jobs:
             # change to one of them can break the rewrite.
             pins:
               - 'scripts/pins/**'
-              - 'internal/jre/jre.go'
               - 'Dockerfile'
               - 'desktop/unrar.json'
+              - '.github/workflows/ci.yml'
+            stores:
+              - '.github/scripts/edge-addons*.sh'
               - '.github/workflows/ci.yml'
             # The Flatpak build installs offline from the two source lists, so
             # a dependency update, or an import that loads another module on
@@ -305,15 +313,22 @@ jobs:
           tar -xzf "$RUNNER_TEMP/rar.tar.gz" -C "$RUNNER_TEMP"
           echo "$RUNNER_TEMP/rar" >> "$GITHUB_PATH"
 
+      - name: Test the switch from root as root
+        env:
+          CGO_ENABLED: "0"
+        run: |
+          go test -c -o "$RUNNER_TEMP/privdrop.test" ./internal/privdrop
+          sudo "$RUNNER_TEMP/privdrop.test" -test.v
+
       - name: Test (race)
         env:
           KNIGHTLOADER_NET_TESTS: "1"
         run: go test -race ./... -count=1 -timeout 35m
 
   # Starts the built image the way a first `docker run` does, as root on bind
-  # mounts Docker has just created, and checks which account the server
-  # switched to and which folders it took over (docs/decisions.md,
-  # "Ownership").
+  # mounts Docker has just created, and checks which account the server and its
+  # programs run as, whose their files are and which folders the server took
+  # over (docs/decisions.md, "Ownership").
   image:
     needs: changes
     if: needs.changes.outputs.image == 'true'
@@ -536,6 +551,9 @@ jobs:
       - name: Server sentences name the pages the rail shows
         run: node check-server-page-names.mjs
 
+      - name: Every class of a kit component has its rules
+        run: node check-kit-classes.mjs
+
       - name: Build UI
         run: npm run build
 
@@ -580,6 +598,9 @@ jobs:
 
       - name: Relay socket
         run: node extension/check-relay-socket.mjs
+
+      - name: Approved instances
+        run: node extension/check-approved.mjs
 
       - name: Member refusals
         run: node extension/check-member-refusals.mjs
@@ -653,6 +674,9 @@ jobs:
       - name: A site sign-in reads one site and asks first
         run: node extension/check-signin.mjs
 
+      - name: Install web-ext
+        run: npm ci --ignore-scripts --prefix .github/web-ext
+
       # --self-hosted checks the package without AMO listing metadata. Two
       # findings are skipped, both from one manifest serving every browser: it
       # declares both background forms, and it uses Chromium's offscreen
@@ -660,7 +684,7 @@ jobs:
       - name: web-ext lint
         run: |
           cd extension/src
-          out=$(npx --yes web-ext lint --self-hosted --output=json 2>/dev/null || true)
+          out=$("$GITHUB_WORKSPACE/.github/web-ext/node_modules/.bin/web-ext" lint --self-hosted --output=json 2>/dev/null || true)
           printf '%s' "$out" | node -e '
             let s = ""; process.stdin.on("data", c => s += c).on("end", () => {
               let r; try { r = JSON.parse(s); } catch { console.error("web-ext lint produced no JSON"); process.exit(1); }
@@ -745,6 +769,19 @@ jobs:
       - name: Pin updates
         run: node --test scripts/pins/update-pins.test.mjs
 
+  # The Edge upload against a stand-in for its API, so a release does not find
+  # out how the script takes a review that is still running.
+  stores:
+    needs: changes
+    if: needs.changes.outputs.stores == 'true'
+    runs-on: ${{ (contains(fromJSON('["push", "release", "workflow_dispatch", "schedule"]'), github.event_name) || github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) && vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Edge Add-ons upload
+        run: bash .github/scripts/edge-addons.test.sh
+
   mobile:
     needs: changes
     if: needs.changes.outputs.mobile == 'true'
@@ -815,6 +852,18 @@ jobs:
       - name: Where Back goes
         run: node check-routes.mjs
 
+      - name: Settings pages as on the web
+        run: node check-settings-pages.mjs
+
+      - name: GlimStone's marks on the buttons
+        run: node check-glyphs.mjs
+
+      - name: The (i) in every shape
+        run: node check-info-mark.mjs
+
+      - name: Badges that explain themselves
+        run: node check-badge-hint.mjs
+
       - name: Member key
         run: node check-member-key.mjs
 
@@ -826,6 +875,9 @@ jobs:
 
       - name: The saved list follows the group
         run: node check-group-list.mjs
+
+      - name: Approved instances
+        run: node check-approved.mjs
 
       - name: Refused calls
         run: node check-refusals.mjs
@@ -884,8 +936,14 @@ jobs:
       - name: Starting with offline links and duplicates
         run: node check-start-question.mjs
 
+      - name: Asking what a removal erases
+        run: node check-remove-question.mjs
+
       - name: Saving a file to the phone
         run: node check-save.mjs
+
+      - name: The bug report ZIP
+        run: node check-bug-report.mjs
 
       - name: Keeping the app awake for a reader
         run: node check-serving.mjs
@@ -896,11 +954,23 @@ jobs:
       - name: The player's way in
         run: node check-loopback.mjs
 
+      - name: Another instance in a window
+        run: node check-remote-window.mjs
+
+      - name: An answer on 127.0.0.1 going out whole
+        run: node check-send-all.mjs
+
       - name: The key of the local network
         run: node check-peer-auth.mjs
 
       - name: A stream on the local network
         run: node check-direct-stream.mjs
+
+      - name: Direct readers
+        run: node check-direct-readers.mjs
+
+      - name: A connection the instance makes to the phone
+        run: node check-dial-back.mjs
 
       - name: Free QR scanner
         run: node check-free-scanner.mjs
@@ -950,8 +1020,14 @@ jobs:
       - name: Settings backup and its age lock
         run: node check-settings-backup.mjs
 
+      - name: Automatic settings backups
+        run: node check-auto-backup.mjs
+
       - name: A tap in a window reaches its button while the keyboard is up
         run: node check-keyboard-taps.mjs
+
+      - name: A native module without its Gradle file stops the build
+        run: node check-native-builds.mjs
 
   # Compiles and tests the desktop module on every relevant push, since
   # desktop.yml only runs for releases. Packaging stays in desktop.yml. gtk3 is

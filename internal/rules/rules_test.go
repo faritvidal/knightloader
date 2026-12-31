@@ -686,8 +686,8 @@ func TestAnEmptyUnpackFolderLeavesAnEarlierOneStanding(t *testing.T) {
 	}
 }
 
-// A rule can add a link switched off, which is how JDownloader's rules for
-// recovery files keep them in the list without fetching them.
+// A rule can add a link switched off, which is how a rule for recovery files
+// keeps them in the list without fetching them.
 func TestApplySwitchesTheLinkOff(t *testing.T) {
 	off := false
 	m, problems := Compile(Set{Rules: []Rule{{
@@ -744,5 +744,75 @@ func TestASizeConditionDoesNotHoldForASizeNotKnownYet(t *testing.T) {
 		if v := m.Check(unknown); v.Rejected {
 			t.Errorf("%s %s %d..%d %q rejected a link whose size is not known yet", c.Field, c.Op, c.Min, c.Max, c.Value)
 		}
+	}
+}
+
+func TestUnterminatedBarePlaceholder(t *testing.T) {
+	cases := map[string]bool{
+		"/downloads/<packagename":       true,
+		"/dl/<packagename>/<source:1":   true,
+		"/dl/<Hoster":                   true,
+		"/dl/<match:url:1":              true,
+		"/dl/<packagename>/<hoster>":    false,
+		"/dl/<x":                        false,
+		"/dl/a < b":                     false,
+		"/dl/<packagename>/<dates":      false,
+		"/dl/<jd:packagename>/<hoster>": false,
+	}
+	for in, want := range cases {
+		if got := unterminated(in); got != want {
+			t.Errorf("unterminated(%q) = %v, want %v", in, got, want)
+		}
+	}
+}
+
+// TestABareCaptureGroupIsCheckedLikeTheOldOne: a group no pattern provides is
+// refused at save time in either spelling, and one that exists resolves.
+func TestABareCaptureGroupIsCheckedLikeTheOldOne(t *testing.T) {
+	_, probs := Compile(Set{Rules: []Rule{{
+		Name:   "no pattern",
+		Action: Action{DownloadDir: "/dl/<match:source:1>"},
+	}}})
+	if len(probs) != 1 || !strings.Contains(probs[0].Message, "capture group 1") {
+		t.Errorf("problems = %v, want the missing group named", probs)
+	}
+	m, probs := Compile(Set{Rules: []Rule{{
+		Name:       "season",
+		Conditions: []Condition{{Field: FieldFilename, Op: OpMatches, Value: `S([0-9]+)E`}},
+		Action:     Action{DownloadDir: "/serien/Staffel <match:filename:1>"},
+	}}})
+	if len(probs) != 0 {
+		t.Fatalf("the rule did not compile: %v", probs)
+	}
+	if got := m.Apply(testCandidate()).Dir; got != "/serien/Staffel 01" {
+		t.Errorf("Dir = %q, want %q", got, "/serien/Staffel 01")
+	}
+}
+
+func TestLaterAnswersOnlyWhatTheNewRulesWin(t *testing.T) {
+	m, problems := Compile(Set{Rules: []Rule{
+		{
+			Name:       "films",
+			Conditions: []Condition{{Field: FieldFiletype, Op: OpEquals, Value: "mkv"}},
+			Action:     Action{PackageName: "Films", Comment: "a film", Category: "films"},
+		},
+		{
+			Name:       "everything",
+			Conditions: []Condition{{Field: FieldHoster, Op: OpEquals, Value: "host.example"}},
+			Action:     Action{PackageName: "All"},
+		},
+	}})
+	if len(problems) != 0 {
+		t.Fatal(problems)
+	}
+	got, before := m.Later(Candidate{URL: "https://host.example/f/1", Filename: "Fox.mkv"}, []string{"everything"})
+	if got.Package != "" || before.Package != "All" {
+		t.Errorf("package = %q after %q, want the later rule's to stand", got.Package, before.Package)
+	}
+	if got.Comment != "a film" || got.Category != "films" {
+		t.Errorf("comment %q, category %q, want both from the rule that fits only now", got.Comment, got.Category)
+	}
+	if len(got.Matched) != 1 || got.Matched[0] != "films" {
+		t.Errorf("matched = %v, want the new rule alone", got.Matched)
 	}
 }

@@ -1,6 +1,7 @@
 package par2
 
 import (
+	"context"
 	"crypto/subtle"
 	"encoding/binary"
 )
@@ -124,8 +125,8 @@ func (t *mulTable) mulAdd(dst, src []byte) {
 }
 
 // invert returns the inverse of the square matrix m, or false when m is
-// singular. m is left as it was.
-func invert(m [][]uint16) ([][]uint16, bool) {
+// singular or ctx ends first. m is left as it was.
+func invert(ctx context.Context, m [][]uint16) ([][]uint16, bool) {
 	n := len(m)
 	a := make([][]uint16, n)
 	inv := make([][]uint16, n)
@@ -135,6 +136,9 @@ func invert(m [][]uint16) ([][]uint16, bool) {
 		inv[i][i] = 1
 	}
 	for col := range n {
+		if ctx.Err() != nil {
+			return nil, false
+		}
 		p := col
 		for p < n && a[p][col] == 0 {
 			p++

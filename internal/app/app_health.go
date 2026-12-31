@@ -44,7 +44,7 @@ func (a *App) acctHealthTracker() *accounts.Tracker {
 
 // accountForResolverLocked maps a resolver id to the (service, account) its
 // credential lives under, or ok=false for resolvers without a tracked account
-// (JD, yt-dlp, the engine's own). The account is part of the id (see
+// (yt-dlp, the engine's own). The account is part of the id (see
 // resolver.SlotID), so one of two keys for a service can be benched alone.
 //
 // "remotefs" is left out: it holds one account per host, and with no host to
@@ -265,7 +265,7 @@ func (a *App) reportAccountFailure(service, account string, reason core.Reason, 
 	}
 	rec, started := tr.ReportFailure(service, account, state, errText, benchFor)
 	if started {
-		log.Printf("account health: %s/%s -> %s until %s (%s)", service, account, rec.State, rec.BenchedUntil.Format(time.RFC3339), errText)
+		log.Printf("account health: %s/%s -> %s until %s (%s)", service, account, rec.State, rec.BenchedUntil.Format(time.RFC3339), core.RedactText(errText))
 		a.scheduleProbe(service, account, rec.BenchedUntil)
 	}
 	return true

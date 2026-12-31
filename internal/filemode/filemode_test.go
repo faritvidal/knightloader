@@ -106,8 +106,13 @@ func TestDownloadsUnderUmask000ComeOutWritableForEveryone(t *testing.T) {
 	if err := os.WriteFile(done, []byte("x"), 0o444); err != nil {
 		t.Fatal(err)
 	}
-	for _, p := range []string{done, lib} {
-		if err := filemode.Settle(p); err != nil {
+	root, err := os.OpenRoot(base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer root.Close()
+	for _, p := range []string{filepath.Join("Movie", "movie.mkv"), "Movie"} {
+		if err := filemode.Settle(root, p); err != nil {
 			t.Fatal(err)
 		}
 	}

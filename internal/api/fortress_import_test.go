@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -59,6 +60,29 @@ func announceInFortress(secret []byte, id, url string) lan.Peer {
 	mac.Write([]byte("announce\x00" + p.ID + "\x00" + p.URL + "\x00" + p.Name + "\x00" + p.Deployment + "\x00" + p.Address + "\x00" + strconv.FormatInt(p.Sent, 10)))
 	p.Tag = hex.EncodeToString(mac.Sum(nil))
 	return p
+}
+
+func TestAnImportAtAnotherAppIsNotSwitchedOnFromHere(t *testing.T) {
+	t.Parallel()
+	srv, a := testServer(t)
+	defer srv.Close()
+	ownRelay(t, a, srv.URL)
+	_, words := newWords(t)
+	if code, raw := postJSON(t, http.MethodPost, srv.URL+"/api/fortress/join", map[string]string{"phrase": words}); code != http.StatusOK {
+		t.Fatalf("join answered %d: %s", code, raw)
+	}
+	set := func(on bool) (int, string) {
+		code, raw := postJSON(t, http.MethodPut, srv.URL+"/api/fortress/permissions", fortressPermissionView{
+			From: "bombvault", To: "arrowloop", Action: kitfortress.ImportAction, On: on,
+		})
+		return code, string(raw)
+	}
+	if code, raw := set(true); code != http.StatusForbidden || !strings.Contains(raw, "fortress.importThere") {
+		t.Errorf("switching it on answered %d: %s", code, raw)
+	}
+	if code, raw := set(false); code != http.StatusOK {
+		t.Errorf("switching it off answered %d: %s", code, raw)
+	}
 }
 
 func TestABackupAppHandsTheBackupBackThroughTheGroupCallRoute(t *testing.T) {

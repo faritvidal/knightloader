@@ -29,6 +29,7 @@ import (
 	"github.com/junkerderprovinz/knightloader/web"
 	"github.com/junkerderprovinz/parleyport/kit/group"
 	"github.com/junkerderprovinz/parleyport/kit/member"
+	"github.com/junkerderprovinz/parleyport/kit/signin"
 )
 
 // Handler builds the full HTTP handler.
@@ -38,10 +39,23 @@ func Handler(a *app.App) http.Handler {
 
 	mux := http.NewServeMux()
 	reg.attach(mux, spaHandler())
-	a.OnSignInEnded(signInEnded(a))
-	var inner http.Handler = bearerScheme(a.SignIn.Guard(fortressTabs(a, reg.proxySeen.note(sameOrigin(signInRoutes(a, guard(a, reg, mux)))))))
+	end := signInEnded(a)
+	a.OnSignInEnded(func(ctx context.Context, account string, what signin.Ending) error {
+		// A window lasts no longer than the way in that opened it.
+		reg.windows.endAll()
+		err := end(ctx, account, what)
+		reg.browserStreams.endAll()
+		return err
+	})
+	switched := func() {
+		// Streams and windows were let in under the other rule.
+		reg.windows.endAll()
+		reg.browserStreams.endAll()
+		a.Hub.DropAll()
+	}
+	var inner http.Handler = reg.windows.front(bearerScheme(a.SignIn.Guard(knownNames(a, reg, fortressTabs(a, reg.proxySeen.note(sameOrigin(signInRoutes(a, switched, guard(a, reg, mux)))))))))
 	if a.MasterLock != nil {
-		inner = masterGate(a.MasterLock, inner)
+		inner = masterGate(a, reg.tries, inner)
 	}
 	h := withBasePath(inner)
 
@@ -86,10 +100,18 @@ func addsAsAdmin(a *app.App, r *http.Request) bool {
 	return ok && (tok == nil || tok.Has(apitoken.ScopeAdmin))
 }
 
-// noteAppCall keeps what a phone said about itself on r: the version it runs
-// and whether it shows a Cloudflare Turnstile. The relay carries no headers,
-// so a phone puts both on the query. One that lists the Turnstile among the
-// captchas it watches can show one too.
+// ownClipboardLinks makes the clipboard links r starts the owner's own, where r
+// comes from somebody with every right.
+func ownClipboardLinks(a *app.App, r *http.Request, sel app.Selection, keep func(*core.Task) bool) {
+	if addsAsAdmin(a, r) {
+		a.OwnClipboardLinks(sel, keep)
+	}
+}
+
+// noteAppCall keeps what a phone said about itself on r: the version it runs,
+// its Android and whether it shows a Cloudflare Turnstile. The relay carries no
+// headers, so a phone puts them on the query. One that lists the Turnstile
+// among the captchas it watches can show one too.
 func noteAppCall(a *app.App, r *http.Request) {
 	c, ok := memberOf(r)
 	if !ok || c.Kind != member.KindMobile {
@@ -98,7 +120,7 @@ func noteAppCall(a *app.App, r *http.Request) {
 	q := r.URL.Query()
 	turnstile := slices.Contains(strings.Split(q.Get("appCan"), ","), "turnstile") ||
 		r.URL.Path == "/api/captcha" && slices.Contains(strings.Split(q.Get("watch"), ","), "turnstile")
-	a.NoteAppCall(c.ID, q.Get("appVersion"), turnstile)
+	a.NoteAppCall(c.ID, q.Get("appVersion"), q.Get("appSystem"), turnstile)
 }
 
 // bearerToken reads the RFC 6750 Authorization header, which is how scripts,
@@ -180,8 +202,9 @@ func guard(a *app.App, reg *Registry, next http.Handler) http.Handler {
 // visitor's browser. The UI is served from the same origin as the API, so the
 // only cross-origin caller is the browser extension on the relay socket
 // (extensionDialsRelay). A site that points its own domain at
-// this address passes here, and with a password set the session cookie,
-// which the browser keeps for the real name, is what stops it.
+// this address passes here: with a password set the session cookie, which the
+// browser keeps for the real name, is what stops it, and without one
+// knownNames.
 //
 // Sec-Fetch-Site is set by the browser itself and no page can change it, so it
 // still says cross-site where a privacy setting has dropped the Origin. Only
@@ -194,7 +217,7 @@ func sameOrigin(next http.Handler) http.Handler {
 			http.Error(w, "cross-origin requests are not allowed", http.StatusForbidden)
 			return
 		}
-		if changesState(r.Method) && r.Header.Get("Sec-Fetch-Site") == "cross-site" {
+		if (changesState(r.Method) || asksOutside[r.URL.Path]) && r.Header.Get("Sec-Fetch-Site") == "cross-site" {
 			http.Error(w, "cross-site requests are not allowed", http.StatusForbidden)
 			return
 		}

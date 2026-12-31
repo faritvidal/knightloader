@@ -10,6 +10,9 @@
 // Every coin also needs its mark in assets/, where the window's tiles look for
 // it by id, or the tile is left with a ticker and a hole.
 //
+// Buy Me a Coffee's and PayPal's pages are held to the web UI's too, and open in
+// a sheet of the app like the crypto window.
+//
 // Run by hand and by CI, from mobile/: `node check-donate.mjs`
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -37,6 +40,12 @@ if (JSON.stringify(app.ADDRESS_BY_CHAIN) !== JSON.stringify(web.ADDRESS_BY_CHAIN
   fail('src/donate.ts: ADDRESS_BY_CHAIN differs from web/src/lib/donate.ts');
 }
 
+for (const page of ['COFFEE_WIDGET', 'PAYPAL_PAGE']) {
+  if (!web[page] || app[page] !== web[page]) fail(`src/donate.ts: ${page} differs from web/src/lib/donate.ts`);
+}
+const about = readFileSync(join(here, 'src', 'screens', 'SettingsScreen.tsx'), 'utf8');
+if (/openURL\((COFFEE|PAYPAL)/.test(about)) fail('src/screens/SettingsScreen.tsx: a give button leaves the app');
+
 const dialog = readFileSync(join(here, 'src', 'components', 'CryptoDonate.tsx'), 'utf8');
 for (const coin of app.CRYPTO_COINS) {
   if (coin.networks.length === 0) fail(`src/donate.ts: ${coin.id} offers no network`);
@@ -55,4 +64,4 @@ if (problems.length) {
   for (const p of problems) console.error(`  ${p}`);
   process.exit(1);
 }
-console.log('ok: every coin and chain matches the web UI, each chain sends to its own wallet, and every tile has its mark');
+console.log('ok: every coin and chain matches the web UI, each chain sends to its own wallet, every tile has its mark, and every way to give stays in the app');

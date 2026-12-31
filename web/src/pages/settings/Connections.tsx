@@ -18,6 +18,7 @@ import { IconAdd, IconClose, IconImport, IconMoveDown, IconMoveUp, IconNetwork, 
 import { useToast } from '../../lib/toast';
 import { fmtUnit } from '../../lib/format';
 import { useT } from '../../lib/i18n';
+import { usePhoneLayout } from '../../lib/phoneLayout';
 import { useResource } from '../../lib/useResource';
 import { useTasks } from '../../lib/useTasks';
 import { useDraft, useFeatures } from './context';
@@ -223,18 +224,20 @@ export function ConnectionsCard({ hue }: { hue: number }) {
         hue={hue}
         className="flex flex-col gap-4"
         hint={t('settings.modules.about.connections')}
-        titleRight={
-          <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">
+        foot={
+          <>
             <Button kind="secondary" icon={<IconImport />} onClick={() => setImporting(true)}>
               {t('settings.connections.import')}
             </Button>
             <Button kind="secondary" icon={<IconAdd width={16} height={16} />} onClick={add}>
               {t('settings.connections.add')}
             </Button>
-          </div>
+          </>
         }
       >
-        <Routes routes={routes} test={test} label={t('settings.module.connections')} onPick={pickRoute} />
+        {rows.length > 0 && (
+          <Routes routes={routes} test={test} label={t('settings.module.connections')} onPick={pickRoute} />
+        )}
         {dialled.length > 0 && (
           <div className="flex flex-col items-center gap-2">
             {/* Why a route did not answer, in the server's words; the button and the lines hold the answer. */}
@@ -310,6 +313,7 @@ function ConnectionRow({
   onRemove: () => void;
 }) {
   const { t } = useT();
+  const compact = usePhoneLayout();
   const inert = row.type === 'none' || row.type === 'direct';
 
   return (
@@ -348,7 +352,7 @@ function ConnectionRow({
             truncates instead. */}
         <div className="ms-auto flex min-w-0 flex-wrap items-center justify-end gap-1.5">
           <IconBadge
-            labelled
+            labelled={!compact}
             icon={<IconMoveUp width={16} height={16} />}
             hue={index}
             title={t('settings.connections.moveUp')}
@@ -357,7 +361,7 @@ function ConnectionRow({
             onClick={() => onMove(-1)}
           />
           <IconBadge
-            labelled
+            labelled={!compact}
             icon={<IconMoveDown width={16} height={16} />}
             hue={index}
             title={t('settings.connections.moveDown')}
@@ -366,7 +370,7 @@ function ConnectionRow({
             onClick={() => onMove(1)}
           />
           <IconBadge
-            labelled
+            labelled={!compact}
             icon={<IconTrash width={16} height={16} />}
             hue={index}
             title={t('settings.connections.remove')}
@@ -582,6 +586,7 @@ function ImportDialog({ onClose, onAdd }: { onClose: () => void; onAdd: (entries
 
   return (
     <Modal
+      art="importList"
       title={t('settings.connections.importTitle')}
       closeOnBackdrop={false}
       onClose={onClose}

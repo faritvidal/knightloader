@@ -1,6 +1,7 @@
 import type { ServerConnection } from '../api/types';
 import type { NotifyPrefs } from '../watch/prefs';
 import { base64Decode, base64Encode, bytesToUtf8, utf8ToBytes } from '../api/base64';
+import { DEFAULT_RELAY_URL } from '../api/seedphrase';
 import { DamagedAge, lockAge, openAge, readHeader } from './age';
 
 // The settings backup as one JSON file. The keys of the connections never go
@@ -38,6 +39,8 @@ export interface FiledConnection {
 /** The keys of one group, and the member key this phone uses in it where the
  *  group gave it one of its own. */
 export interface GroupKeys {
+  /** The relay these keys are for. A backup of an older version lacks it. */
+  relayUrl?: string;
   relayKey: string;
   relayFrameKey?: string;
   peerAuthKey?: string;
@@ -90,7 +93,7 @@ export interface SettingsBackup extends PhoneSettings {
 
 /** splitKeys takes the keys off the connections and numbers their groups. */
 export function splitKeys(list: ServerConnection[], identity: Identity): { connections: FiledConnection[]; secrets: Secrets } {
-  const groups: (GroupKeys & { relayUrl: string })[] = [];
+  const groups: GroupKeys[] = [];
   const connections = list.map((c) => {
     let group = groups.findIndex((g) => g.relayUrl === c.relayUrl && g.relayKey === c.relayKey);
     if (group < 0) {
@@ -105,13 +108,14 @@ export function splitKeys(list: ServerConnection[], identity: Identity): { conne
     connections,
     secrets: {
       memberKey: identity.memberKey ?? undefined,
-      groups: groups.map(({ relayKey, relayFrameKey, peerAuthKey, memberKey }) => ({ relayKey, relayFrameKey, peerAuthKey, memberKey })),
+      groups,
     },
   };
 }
 
-/** joinKeys puts the keys back on the connections. A group without keys
- *  leaves its connections out. */
+/** joinKeys puts the keys back on the connections, and the relay the lock names
+ *  for them, which the readable part of a file could have changed. A group
+ *  without keys leaves its connections out. */
 export function joinKeys(connections: FiledConnection[], secrets: Secrets): ServerConnection[] {
   return connections.flatMap((c) => {
     const keys = secrets.groups[c.group];
@@ -121,7 +125,7 @@ export function joinKeys(connections: FiledConnection[], secrets: Secrets): Serv
         kind: 'relay' as const,
         id: c.id,
         name: c.name,
-        relayUrl: c.relayUrl,
+        relayUrl: keys.relayUrl ?? c.relayUrl,
         relayKey: keys.relayKey,
         relayFrameKey: keys.relayFrameKey,
         peerAuthKey: keys.peerAuthKey,
@@ -147,6 +151,12 @@ export function groupsOf(connections: FiledConnection[]): { group: number; relay
     groups.set(c.group, g);
   }
   return [...groups.values()].sort((a, b) => a.group - b.group);
+}
+
+/** foreignRelays lists the relays of a backup other than the project's, which
+ *  the question before the import names. */
+export function foreignRelays(connections: FiledConnection[]): string[] {
+  return [...new Set(connections.map((c) => c.relayUrl))].filter((url) => url !== DEFAULT_RELAY_URL);
 }
 
 export async function lockSecrets(

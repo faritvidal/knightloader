@@ -1,7 +1,7 @@
 # KnightLoader: one static Go binary with the UI embedded, plus yt-dlp, ffmpeg
 # and Deno for the media path. web/dist is committed, so there is no Node stage.
 
-FROM golang:1.27-alpine@sha256:116c17d8c68fa18fe4d06e6701246279c4640780f2b45d91282fa33b3bc8e3b1 AS build
+FROM golang:1.27-alpine@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa AS build
 WORKDIR /src
 
 # Warm the module cache first so source edits don't refetch dependencies.
@@ -22,18 +22,18 @@ ARG COMMIT=
 #
 #   docker build --secret id=kl_dlc_key,env=KL_DLC_KEY --secret id=kl_dlc_iv,env=KL_DLC_IV .
 #
-# Without them every .dlc goes to the JDownloader backend.
+# Without them the build cannot open a .dlc.
 #
 # Local build (compose.yaml): Docker Compose older than 2.17 cannot pass build
 # secrets, so the key can also come in as the build args KL_DLC_KEY and
 # KL_DLC_IV. They stay in the local image's build history, so use them only for
 # an image that is never pushed. KL_DLC_REQUIRED=1 stops the build when no key
-# arrives, instead of sending every .dlc to JDownloader.
+# arrives, instead of building an image that cannot open a .dlc.
 ARG KL_DLC_KEY=
 ARG KL_DLC_IV=
 ARG KL_DLC_REQUIRED=
 #
-# Pure Go (modernc SQLite), so a static binary needs no cgo.
+# Pure Go, SQLite included, so a static binary needs no cgo.
 RUN --mount=type=secret,id=kl_dlc_key --mount=type=secret,id=kl_dlc_iv \
     [ -n "${COMMIT}" ] || echo 'WARNING: no --build-arg COMMIT, so this image will not know its revision: GET /api/health answers an empty commit and the About crest cannot turn' >&2; \
     dlc=""; key=""; iv=""; \
@@ -59,11 +59,11 @@ RUN --mount=type=secret,id=kl_dlc_key --mount=type=secret,id=kl_dlc_iv \
 # publishes: its Linux binary exists for x86-64 only and is linked against
 # glibc. The licence allows UnRAR inside other software and goes into the image
 # with it.
-FROM alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc AS unrar
-# unrarsrc-7.2.7 is UnRAR 7.23, the release the desktop builds ship
+FROM alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e AS unrar
+# unrarsrc-7.3.3 is UnRAR 7.30, the release the desktop builds ship
 # (desktop/unrar.json).
-ARG UNRAR_VERSION=7.2.7
-ARG UNRAR_SHA256=01d903a7dcf413cb2925696d7796e48e38d471f79bfe7ef3ad2aebf6c12dbefd
+ARG UNRAR_VERSION=7.3.3
+ARG UNRAR_SHA256=d4221a218c58be33154e0aba4249b6f5eb022e9f72fa7ba3d61906f63be8c970
 # rarlab.com is a single host that times out now and then, so the fetch
 # retries and falls back to the Internet Archive's copy, which the sum below
 # holds to the same bytes.
@@ -84,12 +84,12 @@ RUN apk add --no-cache g++ make curl \
 # Alpine image does.
 FROM gcr.io/distroless/cc-debian13:latest@sha256:d3060f1f46d2e4b2e11b5dfc1244df4402ec9f3e3cc2ecca5eae6bd1ee76890a AS glibc
 
-FROM alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc AS deno
+FROM alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e AS deno
 # Deno's GitHub releases are immutable, so the .sha256sum beside the zip holds
 # it as firmly as a checksum written here, and a version bump is all an update
 # takes.
 # renovate: datasource=github-releases depName=denoland/deno
-ARG DENO_VERSION=2.9.9
+ARG DENO_VERSION=2.9.10
 ARG TARGETARCH
 WORKDIR /tmp
 RUN --mount=type=bind,from=glibc,source=/usr/lib,target=/glibc \
@@ -116,7 +116,7 @@ RUN --mount=type=bind,from=glibc,source=/usr/lib,target=/glibc \
 # yt-dlp from its own releases, because Alpine's package trails the fixes the
 # big video sites keep forcing. The musl builds run on Alpine without python3
 # and carry yt-dlp's YouTube solver scripts (yt-dlp-ejs).
-FROM alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc AS ytdlp
+FROM alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e AS ytdlp
 # renovate: datasource=github-releases depName=yt-dlp/yt-dlp versioning=loose extractVersion=^(?<version>.+)$
 ARG YTDLP_VERSION=2026.12.12
 ARG TARGETARCH
@@ -143,17 +143,16 @@ RUN apk add --no-cache gpg gpgv curl \
     && install -Dm755 "${asset}" /out/yt-dlp \
     && [ "$(/out/yt-dlp --version)" = "${YTDLP_VERSION}" ]
 
-FROM alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
-# The JRE runs the private headless JDownloader that KL_PROVISION_JD starts by
-# default, which DLC and other container links need. tini is PID 1 so the
-# ffmpeg left behind when a yt-dlp download is stopped gets reaped. yt-dlp
-# runs its YouTube solver in the Deno above, which it is handed with
-# --js-runtimes (KL_DENO). Chromium is the sign-in browser
-# (internal/signinbrowser), started only while somebody signs in to a site from
-# the web interface; Noto covers the scripts a login page falls back to where
-# its own web fonts do not. apk upgrade takes the fixes Alpine published after
-# the base image was built.
-RUN apk add --no-cache ca-certificates ffmpeg tzdata openjdk21-jre-headless tini libstdc++ \
+FROM alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
+# tini is PID 1 so the ffmpeg left behind when a yt-dlp download is stopped
+# gets reaped. yt-dlp runs its YouTube solver in the Deno above, which it is
+# handed with --js-runtimes (KL_DENO). Chromium is the sign-in browser
+# (internal/signinbrowser), started only while somebody signs in to a site
+# from the web interface or a Filecrypt folder asks for a browser check. Noto
+# covers the scripts a login page falls back to where its own web fonts do
+# not. apk upgrade takes the fixes Alpine published after the base image was
+# built.
+RUN apk add --no-cache ca-certificates ffmpeg tzdata tini libstdc++ \
       chromium font-noto \
     && apk upgrade --no-cache \
     && adduser -D -u 1000 knight
@@ -191,8 +190,9 @@ EXPOSE 8749 8749/udp
 
 # No USER: Docker creates a missing bind-mount source as root, so the server
 # starts as root, gives the empty folders it was just handed to PUID:PGID
-# (knight, 1000:1000, by default) and switches to that account before it does
-# anything else (internal/privdrop). --user skips all of that, as on Unraid.
+# (knight, 1000:1000, by default), reads the mainboard's UUID, which root alone
+# may, and switches to that account before it does anything else
+# (internal/privdrop). --user skips all of that.
 
 # The health check asks the address KL_ADDR names, with loopback for an empty
 # or wildcard host.

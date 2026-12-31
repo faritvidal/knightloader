@@ -3,7 +3,7 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { ApiError } from '../lib/api';
+import { ApiError, refusal } from '../lib/api';
 import { I18nProvider } from '../lib/i18n';
 import { en } from '../lib/locales/en';
 import { MasterLockGate } from './MasterLockGate';
@@ -76,10 +76,25 @@ describe('MasterLockGate', () => {
     expect(host.textContent).toContain(en['unlock.title']);
   });
 
+  it('locks once a refused call finds the window locked', async () => {
+    master.locked = false;
+    await draw();
+    master.locked = true;
+    await act(async () => void (await refusal(new Response('', { status: 423 }))));
+    expect(host.textContent).not.toContain('the app');
+  });
+
+  it('stays open when the refusal was not about the window', async () => {
+    master.locked = false;
+    await draw();
+    await act(async () => void (await refusal(new Response('', { status: 423 }))));
+    expect(host.textContent).toContain('the app');
+  });
+
   it('says so when the password is wrong', async () => {
     master.unlock.mockRejectedValue(new ApiError('wrong', 'masterWrong', undefined, 403));
     await draw();
-    const input = host.querySelector<HTMLInputElement>('#kl-master-unlock')!;
+    const input = host.querySelector<HTMLInputElement>('#kl-master-password')!;
     await act(async () => {
       const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
       set.call(input, 'not it at all');
@@ -89,7 +104,7 @@ describe('MasterLockGate', () => {
       host.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
     });
     expect(master.unlock).toHaveBeenCalledWith('not it at all');
-    expect(host.textContent).toContain(en['master.wrong']);
+    expect(host.textContent).toContain(en['signin.errors.wrongPassword']);
     expect(host.textContent).not.toContain('the app');
   });
 });

@@ -27,15 +27,13 @@ func (a *App) newEventPrograms(run eventprog.Runner) *eventprog.Dispatcher {
 	})
 }
 
-// applyEventPrograms makes the running dispatcher match the configuration, the
-// module switch included. It runs on every settings change, so a new program
-// needs no restart.
+// applyEventPrograms makes the running dispatcher match the configuration. It
+// runs on every settings change, so a new program needs no restart.
 func (a *App) applyEventPrograms(s settings.Settings) {
 	if a.EventPrograms == nil {
 		return
 	}
 	a.EventPrograms.Set(s.EventPrograms)
-	a.EventPrograms.SetOff(s.ModuleOff("eventprograms"))
 }
 
 // EventProgramHealth reports what each program has done since this process
@@ -96,7 +94,7 @@ func (a *App) taskWhere(id string, cfg settings.Settings) (file, folder, categor
 		return "", "", ""
 	}
 	category = categoryName(cfg, t.Category)
-	if !filesAreLocal(t) || (t.File == "" && (t.Name == "" || t.Name == t.URL)) {
+	if t.File == "" && (t.Name == "" || t.Name == t.URL) {
 		return "", "", category
 	}
 	file = a.fileOfLocked(t)
@@ -117,9 +115,7 @@ func (a *App) packageWhere(name string, cfg settings.Settings) eventprog.Where {
 		if strings.TrimSpace(t.Package) != name || t.Status != core.StatusDone {
 			continue
 		}
-		if filesAreLocal(t) {
-			folders = append(folders, a.dirFor(t))
-		}
+		folders = append(folders, a.dirFor(t))
 		categories = append(categories, categoryName(cfg, t.Category))
 	}
 	a.mu.Unlock()

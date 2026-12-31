@@ -151,7 +151,7 @@ func TestTheOldGroupHearsNothingAfterThirtyDays(t *testing.T) {
 		t.Fatal(err)
 	}
 	self := groupID(a)
-	if err := retireGroup(a, time.Now().Add(-retiredFor-time.Minute)); err != nil {
+	if err := retireGroup(a, old, time.Now().Add(-retiredFor-time.Minute)); err != nil {
 		t.Fatal(err)
 	}
 	fresh, _, err := phrase.New()

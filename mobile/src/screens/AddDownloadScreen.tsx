@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
+import * as Clipboard from 'expo-clipboard';
 import { ApiError, errorText } from '../api/client';
 import {
   addLinksWithOptions,
@@ -23,7 +24,7 @@ import { useT } from '../i18n/I18nContext';
 import { AddFileSection } from '../components/AddFileSection';
 import { IndexerSearchSection } from '../components/IndexerSearchSection';
 import { CardButton, GlimButton, GlimRow, GlimToggle, WellSelector } from '../components/glim';
-import { Cross, Plus } from '../components/IconBadge';
+import { Cross, Paste, Plus } from '../components/IconBadge';
 import { EditBox, EditField, PickChips, categoryOptions } from '../components/TaskEdit';
 import { InfoTip } from '../components/InfoTip';
 import { Text, TextInput } from '../components/Text';
@@ -49,6 +50,12 @@ export default function AddDownloadScreen({
   const [options, setOptions] = useState<AddOptions>(NO_ADD_OPTIONS);
   const [choice, setChoice] = useState<LinkChoice | null>(null);
   const video = singleLink(text);
+
+  // Under what is there already, on a line of its own.
+  const paste = async () => {
+    const links = (await Clipboard.getStringAsync()).trim();
+    if (links) setText((had) => (had.trim() ? `${had.trimEnd()}\n${links}` : links));
+  };
 
   const submit = async () => {
     const links = text
@@ -95,20 +102,28 @@ export default function AddDownloadScreen({
 
       {/* Filled and borderless, as every field in the family is: a surface is
           told apart by its shade, never by a drawn line. */}
-      <TextInput
-        style={[styles.textArea, { backgroundColor: c.field, boxShadow: c.fieldSink, color: c.text, ...corners.control }]}
-        multiline
-        placeholder={t('addDownload.placeholder')}
-        placeholderTextColor={c.fieldPlaceholder}
-        value={text}
-        onChangeText={setText}
-        autoCapitalize="none"
-        autoCorrect={false}
-        textAlignVertical="top"
-      />
+      <View style={[styles.box, { backgroundColor: c.field, boxShadow: c.fieldSink, ...corners.control }]}>
+        <TextInput
+          style={[styles.textArea, { color: c.text }]}
+          multiline
+          placeholder={t('addDownload.placeholder')}
+          placeholderTextColor={c.fieldPlaceholder}
+          value={text}
+          onChangeText={setText}
+          autoCapitalize="none"
+          autoCorrect={false}
+          textAlignVertical="top"
+        />
+        <GlimButton
+          tone="quiet"
+          style={styles.paste}
+          label={t('relay.pasteButton')}
+          icon={(ink) => <Paste color={ink} />}
+          onPress={() => void paste()}
+        />
+      </View>
 
       <AddOptionsSection conn={conn} base={base} value={options} onChange={setOptions} />
-      <AddFileSection conn={conn} base={base} pkg={options.package} onAdded={() => void startWatch()} />
       <IndexerSearchSection conn={conn} base={base} pkg={options.package} onAdded={() => void startWatch()} />
       <VideoChoice conn={conn} base={base} url={video} onChoice={setChoice} />
 
@@ -117,17 +132,16 @@ export default function AddDownloadScreen({
       {/* The way back first and the one that goes ahead at the end, both the
           shared button with its glyph. Cancel is quiet: a page has one accent
           button, and it is the one that adds. */}
-      <View style={styles.actions}>
-        <GlimButton tone="quiet" grow label={t('addDownload.cancel')} icon={(ink) => <Cross color={ink} />} onPress={onDone} />
+      <AddFileSection conn={conn} base={base} pkg={options.package} onAdded={() => void startWatch()}>
+        <GlimButton tone="quiet" label={t('addDownload.cancel')} icon={(ink) => <Cross color={ink} />} onPress={onDone} />
         <GlimButton
           hue={1}
-          grow
           label={t('addDownload.button')}
           icon={(ink) => <Plus color={ink} />}
           busy={busy}
           onPress={submit}
         />
-      </View>
+      </AddFileSection>
     </ScrollView>
   );
 }
@@ -260,6 +274,8 @@ const styles = StyleSheet.create({
   container: { flexGrow: 1, padding: 24 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 16 },
   title: { fontSize: TYPE.status, fontWeight: '600', flexShrink: 1 },
+  box: { flex: 1 },
+  paste: { alignSelf: 'flex-end', margin: 10 },
   textArea: {
     flex: 1,
     minHeight: 160,
@@ -267,7 +283,6 @@ const styles = StyleSheet.create({
     fontSize: TYPE.body,
   },
   error: { marginTop: 12, fontSize: TYPE.body },
-  actions: { flexDirection: 'row', gap: 12, marginTop: 16 },
   options: { marginTop: 12 },
   optionsToggle: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48, paddingHorizontal: 14 },
   optionsTitle: { flex: 1, fontSize: TYPE.body, fontWeight: '600' },

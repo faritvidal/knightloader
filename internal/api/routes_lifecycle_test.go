@@ -2,11 +2,9 @@ package api
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
-	"strings"
 	"testing"
 
 	"github.com/junkerderprovinz/knightloader/internal/app"
@@ -86,6 +84,59 @@ func TestAFlatpakLeavesUpdatesToFlatpak(t *testing.T) {
 	getJSON(t, srv.URL+"/api/system/deployment", &info)
 	if info.UpdatesFromStore == nil || !*info.UpdatesFromStore {
 		t.Errorf("inside a Flatpak updatesFromStore is %v", info.UpdatesFromStore)
+	}
+}
+
+func TestALinuxPackageLeavesUpdatesToThePackageManager(t *testing.T) {
+	_, srv := lifecycleServer(t)
+	buildinfo.Deployment = "desktop"
+	t.Setenv("FLATPAK_ID", "")
+
+	for _, packaged := range []bool{false, true} {
+		if packaged {
+			t.Setenv("KL_PACKAGED", "1")
+		}
+		var info struct {
+			UpdatesFromStore bool `json:"updatesFromStore"`
+			Packaged         bool `json:"packaged"`
+		}
+		getJSON(t, srv.URL+"/api/system/deployment", &info)
+		if info.UpdatesFromStore != packaged || info.Packaged != packaged {
+			t.Errorf("KL_PACKAGED set %v: updatesFromStore %v, packaged %v", packaged, info.UpdatesFromStore, info.Packaged)
+		}
+	}
+}
+
+func TestOnlyTheLinuxDesktopAppOffersTheSystemsPrograms(t *testing.T) {
+	for _, c := range []struct {
+		deployment, goos, flatpak string
+		want                      bool
+	}{
+		{"desktop", "linux", "", true},
+		{"desktop", "linux", "io.github.junkerderprovinz.knightloader", false},
+		{"desktop", "windows", "", false},
+		{"desktop", "darwin", "", false},
+		{"container", "linux", "", false},
+	} {
+		if got := offersSystemPrograms(c.deployment, c.goos, c.flatpak); got != c.want {
+			t.Errorf("%s on %s, Flatpak %q: %v, want %v", c.deployment, c.goos, c.flatpak, got, c.want)
+		}
+	}
+}
+
+func TestTheMacAppAndTheAppImageCarryNoInstaller(t *testing.T) {
+	for _, c := range []struct {
+		goos, appImage string
+		want           bool
+	}{
+		{"windows", "", true},
+		{"linux", "", true},
+		{"linux", "/home/jane/Apps/KnightLoader.AppImage", false},
+		{"darwin", "", false},
+	} {
+		if got := carriesInstaller(c.goos, c.appImage); got != c.want {
+			t.Errorf("%s, AppImage %q: %v, want %v", c.goos, c.appImage, got, c.want)
+		}
 	}
 }
 
@@ -255,32 +306,17 @@ func TestUpdateInstallStartsOnceAndReportsProgress(t *testing.T) {
 	}
 }
 
-func TestJDSetupRetryIsRefusedWhereNothingSetsUpJD(t *testing.T) {
-	a := testApp(t)
-	reg := newRegistry()
-	registerResolvers(reg, a)
-	mux := http.NewServeMux()
-	reg.attach(mux, http.NotFoundHandler())
-	srv := httptest.NewServer(mux)
-	t.Cleanup(srv.Close)
+func TestAboutNamesTheKindTheSystemAndTheRelease(t *testing.T) {
+	_, srv := lifecycleServer(t)
+	buildinfo.Deployment = "container"
+	t.Setenv("HOST_OS", "Unraid")
 
-	if code, _ := postJSON(t, http.MethodPost, srv.URL+"/api/resolvers/jd/setup", nil); code != http.StatusNotImplemented {
-		t.Fatalf("POST jd/setup = %d, want %d", code, http.StatusNotImplemented)
+	var about instanceAbout
+	if code := getJSON(t, srv.URL+"/api/system/about", &about); code != http.StatusOK {
+		t.Fatalf("GET about: %d", code)
 	}
-	tries := 0
-	a.RetryJDSetup = func() error {
-		tries++
-		if tries > 1 {
-			return errors.New("JDownloader is already being set up")
-		}
-		a.SettingUpJD()
-		return nil
-	}
-	code, body := postJSON(t, http.MethodPost, srv.URL+"/api/resolvers/jd/setup", nil)
-	if code != http.StatusAccepted || !strings.Contains(string(body), `"setup":"starting"`) {
-		t.Fatalf("POST jd/setup = %d %s, want 202 with the setup starting", code, body)
-	}
-	if code, _ := postJSON(t, http.MethodPost, srv.URL+"/api/resolvers/jd/setup", nil); code != http.StatusConflict {
-		t.Fatalf("POST jd/setup during a setup = %d, want %d", code, http.StatusConflict)
+	want := instanceAbout{Kind: instanceKind(), System: "Unraid", Version: buildinfo.Version}
+	if about != want {
+		t.Errorf("about = %+v, want %+v", about, want)
 	}
 }

@@ -15,16 +15,12 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
-	"time"
-
-	"github.com/junkerderprovinz/parleyport/kit/notify"
 
 	"github.com/junkerderprovinz/knightloader/internal/app"
 	"github.com/junkerderprovinz/knightloader/internal/buildinfo"
 	"github.com/junkerderprovinz/knightloader/internal/cnl"
 	"github.com/junkerderprovinz/knightloader/internal/reconnect"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/debrid"
-	"github.com/junkerderprovinz/knightloader/internal/schedule"
 	"github.com/junkerderprovinz/knightloader/internal/settings"
 )
 
@@ -247,45 +243,6 @@ func TestSwitchingOnForgetsWhatItBroughtBack(t *testing.T) {
 	}
 }
 
-// Event targets edited after an off and on round trip are what the switch
-// leaves in place: switching on again must not put the targets from before
-// the round trip back over them.
-func TestSwitchingOnKeepsTargetsEditedSince(t *testing.T) {
-	t.Parallel()
-	a := testApp(t)
-	target := func(name string, enabled bool) notify.Channel {
-		return notify.Channel{
-			ID: name, Name: name, Kind: notify.KindWebhook, Enabled: enabled,
-			Webhook: &notify.Webhook{URL: "https://" + name + ".example/hook"},
-		}
-	}
-	s := a.Settings.Get()
-	s.NotifyChannels = []notify.Channel{target("old", true)}
-	if _, err := a.ApplySettings(s); err != nil {
-		t.Fatal(err)
-	}
-	for _, on := range []bool{false, true} {
-		if err := setFeature(a, "eventtargets", on); err != nil {
-			t.Fatal(err)
-		}
-	}
-
-	s = a.Settings.Get()
-	s.NotifyChannels = []notify.Channel{target("new", false)}
-	if _, err := a.ApplySettings(s); err != nil {
-		t.Fatal(err)
-	}
-	if row := featureRow(t, a, "eventtargets"); row.Parked {
-		t.Errorf("targets are set up and the row reports %+v, offering the old ones back", row)
-	}
-	if err := setFeature(a, "eventtargets", true); err != nil {
-		t.Fatal(err)
-	}
-	if got := a.Settings.Get().NotifyChannels; len(got) != 1 || got[0].Name != "new" {
-		t.Errorf("switching on left the targets %+v, want the one edited since", got)
-	}
-}
-
 // A parked value left behind while the setting was filled in again is not
 // offered back and does not replace what is there.
 func TestAStaleParkedValueNeverReplacesTheSetting(t *testing.T) {
@@ -349,7 +306,7 @@ func TestAValueSavedWhileParkedReplacesTheParkedOne(t *testing.T) {
 func TestSwitchingOnWithNothingParkedSaysSo(t *testing.T) {
 	t.Parallel()
 	a := testApp(t)
-	for _, id := range []string{"watch", "scheduler", "reconnect"} {
+	for _, id := range []string{"watch", "reconnect"} {
 		err := setFeature(a, id, true)
 		if err == nil {
 			t.Errorf("%s switched on out of nothing and reported success", id)
@@ -372,7 +329,7 @@ func TestSwitchingOnWithNothingParkedNamesThePageAsACode(t *testing.T) {
 	h := http.NewServeMux()
 	reg.attach(h, http.NotFoundHandler())
 
-	for _, id := range []string{"watch", "feeds", "eventtargets", "scheduler", "reconnect"} {
+	for _, id := range []string{"watch", "reconnect"} {
 		rec := httptest.NewRecorder()
 		h.ServeHTTP(rec, jsonRequest(http.MethodPut, "/api/features/"+id, `{"enabled":true}`))
 		var body struct {
@@ -395,8 +352,9 @@ func TestSwitchingOnWithNothingParkedNamesThePageAsACode(t *testing.T) {
 func TestUnswitchableModulesAreRefused(t *testing.T) {
 	t.Parallel()
 	a := testApp(t)
-	// Captchas always show, and JDownloader and yt-dlp always run.
-	for _, id := range []string{"cnl", "jd", "ytdlp", "captcha", "nonsense"} {
+	// Captchas always show, yt-dlp always runs, and every subscription and
+	// schedule has its own switch.
+	for _, id := range []string{"cnl", "ytdlp", "captcha", "feeds", "scheduler", "nonsense"} {
 		if err := setFeature(a, id, false); err == nil {
 			t.Errorf("%s has no switch but setFeature accepted it", id)
 		}
@@ -438,7 +396,7 @@ func TestKeepAwakeHasASwitchOnlyOnTheDesktop(t *testing.T) {
 func TestModuleSwitchesListTheModuleOffAndBackOn(t *testing.T) {
 	t.Parallel()
 	a := testApp(t)
-	for _, id := range []string{"connections", "federation", "torrents", "scripting"} {
+	for _, id := range []string{"connections", "federation", "torrents"} {
 		for i := 0; i < 2; i++ {
 			if err := setFeature(a, id, false); err != nil {
 				t.Fatal(err)
@@ -464,7 +422,7 @@ func TestModuleSwitchesListTheModuleOffAndBackOn(t *testing.T) {
 func TestTwoSwitchesAtOnceKeepBoth(t *testing.T) {
 	t.Parallel()
 	a := testApp(t)
-	ids := []string{"connections", "federation", "torrents", "scripting"}
+	ids := []string{"connections", "federation", "torrents"}
 	var wg sync.WaitGroup
 	for _, id := range ids {
 		wg.Add(1)
@@ -561,7 +519,7 @@ var loopbackPorts atomic.Int32
 func init() { loopbackPorts.Store(rand.Int32N(12000)) }
 
 // freeLoopbackPort returns a port nothing listens on, so a test never binds the
-// Click'n'Load port a real JDownloader may hold, and no other test of this
+// Click'n'Load port another downloader may hold, and no other test of this
 // package gets the same one.
 func freeLoopbackPort(t *testing.T) int {
 	t.Helper()
@@ -696,7 +654,7 @@ func TestEveryModuleSentenceHasACode(t *testing.T) {
 	s.DownloadClientAPI = true
 	s.Metrics = true
 	s.Packagizer.Disabled = true
-	s.ModulesOff = []string{"connections", "federation", "torrents", "scripting"}
+	s.ModulesOff = []string{"connections", "federation", "torrents"}
 	s.Reconnect.Method = "command"
 	if _, err := a.ApplySettings(s); err != nil {
 		t.Fatal(err)
@@ -724,46 +682,33 @@ func TestEnabledIsDerivedNotStored(t *testing.T) {
 	}
 }
 
-// TestScheduleAndReconnectParkTheirOwnShape checks the two parked values that
-// are not strings survive the JSON round trip through the park document.
-func TestScheduleAndReconnectParkTheirOwnShape(t *testing.T) {
+// TestReconnectParksItsMethodAlone checks that the switch clears and restores
+// the method and leaves the command it runs in place.
+func TestReconnectParksItsMethodAlone(t *testing.T) {
 	t.Parallel()
 	a := testApp(t)
 	s := a.Settings.Get()
-	s.Schedule = []schedule.Entry{{
-		Name: "nightly", Days: []time.Weekday{time.Monday},
-		Start: "22:00", End: "06:00", Action: schedule.ActionPause,
-	}}
 	s.Reconnect.Method = reconnect.MethodCommand
 	s.Reconnect.Command = "/bin/true"
 	if _, err := a.ApplySettings(s); err != nil {
 		t.Fatal(err)
 	}
 
-	for _, id := range []string{"scheduler", "reconnect"} {
-		if err := setFeature(a, id, false); err != nil {
-			t.Fatalf("%s off: %v", id, err)
-		}
+	if err := setFeature(a, "reconnect", false); err != nil {
+		t.Fatal(err)
 	}
-	if got := a.Settings.Get(); len(got.Schedule) != 0 || got.Reconnect.Method != reconnect.MethodNone {
-		t.Fatalf("switching off left schedule=%d method=%q", len(got.Schedule), got.Reconnect.Method)
+	if got := a.Settings.Get().Reconnect.Method; got != reconnect.MethodNone {
+		t.Fatalf("switching off left the method %q", got)
 	}
-	for _, id := range []string{"scheduler", "reconnect"} {
-		if err := setFeature(a, id, true); err != nil {
-			t.Fatalf("%s on: %v", id, err)
-		}
+	if err := setFeature(a, "reconnect", true); err != nil {
+		t.Fatal(err)
 	}
-	got := a.Settings.Get()
-	if len(got.Schedule) != 1 || got.Schedule[0].Name != "nightly" {
-		t.Errorf("the timetable did not come back: %+v", got.Schedule)
+	got := a.Settings.Get().Reconnect
+	if got.Method != reconnect.MethodCommand {
+		t.Errorf("reconnect method came back as %q, want %q", got.Method, reconnect.MethodCommand)
 	}
-	if got.Reconnect.Method != reconnect.MethodCommand {
-		t.Errorf("reconnect method came back as %q, want %q", got.Reconnect.Method, reconnect.MethodCommand)
-	}
-	// The command is not part of what the switch parked and must survive the
-	// round trip.
-	if got.Reconnect.Command != "/bin/true" {
-		t.Errorf("the reconnect command was lost: %q", got.Reconnect.Command)
+	if got.Command != "/bin/true" {
+		t.Errorf("the reconnect command was lost: %q", got.Command)
 	}
 }
 

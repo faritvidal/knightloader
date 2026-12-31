@@ -13,28 +13,30 @@
 // # Variables
 //
 // Every string an action sets is a template. It goes through internal/pathvars
-// first, which resolves <jd:packagename>, <jd:hoster>, <jd:filename> and the
-// date placeholders, and then through this package, which adds:
+// first, which resolves <packagename>, <hoster>, <filename> and the date
+// placeholders, and then through this package, which adds:
 //
-//	<jd:orgfilename>            the link's file name as it arrived
-//	<jd:orgfilenamewithoutext>  the same, with the extension cut off
-//	<jd:orgfiletype>            the extension without its dot, empty when there is none
-//	<jd:source:N>               the Nth path segment of the source page's URL, counting from 1
-//	<jd:match:FIELD:N>          capture group N of this rule's "matches" pattern on FIELD
-//	<jd:append>                 empty the first time a value is produced, "_2", "_3" ... after
+//	<orgfilename>            the link's file name as it arrived
+//	<orgfilenamewithoutext>  the same, with the extension cut off
+//	<orgfiletype>            the extension without its dot, empty when there is none
+//	<source:N>               the Nth path segment of the source page's URL, counting from 1
+//	<match:FIELD:N>          capture group N of this rule's "matches" pattern on FIELD
+//	<append>                 empty the first time a value is produced, "_2", "_3" ... after
 //
-// Unknown or out-of-range placeholders are left in the text, as in
-// internal/pathvars, so a typo stays visible in the folder name.
+// Each is also read with JDownloader's "jd:" prefix, as in <jd:packagename>,
+// and both spellings can share a template. Unknown or out-of-range
+// placeholders are left in the text, as in internal/pathvars, so a typo stays
+// visible in the folder name.
 //
 // In a JDownloader template <jd:source:1> is capture group 1 of the source
 // URL's pattern; here it is the first path segment, which is what stored rules
 // already use and works in a rule without a pattern. JDownloader's meaning is
-// spelled <jd:match:FIELD:N>, and Compile refuses one that names a field the
+// spelled <match:FIELD:N>, and Compile refuses one that names a field the
 // rule has no "matches" condition on, so a template copied from JDownloader
 // fails when it is saved rather than in a folder name.
 //
 // Every variable resolves against the link as it arrived, so rules do not
-// chain onto each other's output and <jd:filename> equals <jd:orgfilename>.
+// chain onto each other's output and <filename> equals <orgfilename>.
 // What a rule does can be read off that rule alone.
 package rules
 
@@ -44,6 +46,7 @@ import (
 	"net/url"
 	"path"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -128,7 +131,7 @@ type Action struct {
 	// and never holds a header itself: rule sets live in settings.json, which
 	// the diagnostics bundle includes, and the values are sealed in the
 	// encrypted account store. It is not a template, because a name built from
-	// <jd:hoster> would let a link's own host pick which credential is
+	// <hoster> would let a link's own host pick which credential is
 	// attached. Empty falls back to the profile stored for the link's origin.
 	Headers string `json:"headers,omitempty"`
 
@@ -186,7 +189,7 @@ type Candidate struct {
 	Filesize int64
 	Package  string
 	// PackageGuess is the name the collector would file the link under, which
-	// <jd:packagename> stands for while Package is empty. Conditions on the
+	// <packagename> stands for while Package is empty. Conditions on the
 	// package do not see it.
 	PackageGuess string
 	Added        time.Time
@@ -204,7 +207,7 @@ func (c Candidate) filled() Candidate {
 }
 
 // hostOf mirrors the helper of the same name in internal/app, so a rule
-// written against "example.org" matches the links <jd:hoster> files under that
+// written against "example.org" matches the links <hoster> files under that
 // name.
 func hostOf(raw string) string {
 	u, err := url.Parse(raw)
@@ -311,7 +314,7 @@ type compiled struct {
 
 // groups holds the submatches of a matching rule's regular-expression
 // conditions, keyed by the field each pattern ran against. It backs
-// <jd:match:FIELD:N>.
+// <match:FIELD:N>.
 type groups map[Field][]string
 
 // Matcher is a compiled Set. It is safe for concurrent use, since links are
@@ -320,12 +323,12 @@ type Matcher struct {
 	stopAfterMatch bool
 	rules          []compiled
 
-	// seen backs <jd:append>, the only state a Matcher keeps between calls.
+	// seen backs <append>, the only state a Matcher keeps between calls.
 	mu   sync.Mutex
 	seen map[string]int
 }
 
-// maxAppendKeys caps the <jd:append> memory on a long-running server. Past
+// maxAppendKeys caps the <append> memory on a long-running server. Past
 // the cap a new name gets no suffix, as the first link with any name does.
 const maxAppendKeys = 4096
 
@@ -424,82 +427,153 @@ func (m *Matcher) Empty() bool { return len(m.rules) == 0 }
 
 // Apply runs the Packagizer flavour. Every matching rule contributes in order
 // and a later rule wins per field, unless the set stops at the first match.
-//
-// Only the winning template per field is expanded, after the loop. Expanding
-// inside it would make <jd:append> count values a later rule overwrites, so
-// two rules writing the same field would hand the first link "_2".
 func (m *Matcher) Apply(c Candidate) Effect {
 	c = c.filled()
-	var e Effect
-	// Each winning template keeps the capture groups of the rule that set it,
-	// since <jd:match:...> reads that rule's own pattern.
-	var pkg, dir, name, comment, unpackDir tpl
+	var w winners
 	m.walk(c, func(r compiled, g groups) bool {
-		e.Matched = append(e.Matched, r.name)
-		a := r.act
-		if a.PackageName != "" {
-			pkg = tpl{a.PackageName, g}
-		}
-		if a.DownloadDir != "" {
-			dir = tpl{a.DownloadDir, g}
-		}
-		if a.ExtractDir != "" {
-			unpackDir = tpl{a.ExtractDir, g}
-		}
-		if a.Filename != "" {
-			name = tpl{a.Filename, g}
-		}
-		if a.Comment != "" {
-			comment = tpl{a.Comment, g}
-		}
-		// Headers and Category are not templates; see Action.
-		if a.Headers != "" {
-			e.Headers = a.Headers
-		}
-		if a.Category != "" {
-			e.Category = a.Category
-		}
-		// Values are copied so a caller writing through the Effect cannot
-		// change the compiled rule.
-		if a.Priority != nil {
-			v := *a.Priority
-			e.Priority = &v
-		}
-		if a.AutoExtract != nil {
-			v := *a.AutoExtract
-			e.AutoExtract = &v
-		}
-		if a.Chunks != nil {
-			v := *a.Chunks
-			e.Chunks = &v
-		}
-		if a.LinkEnabled != nil {
-			v := *a.LinkEnabled
-			e.LinkEnabled = &v
+		w.take(r, g)
+		return true
+	})
+	return m.effect(c, w)
+}
+
+// Later is Apply for a link that has been through the set before, with had
+// the rules that matched then, and whose name or size is known since. effect
+// carries only the fields a rule beyond had wins, and Matched only those
+// rules. before says which fields the rules in had set, with their templates
+// left as written, so the caller can tell a rule's value from one the user
+// chose.
+func (m *Matcher) Later(c Candidate, had []string) (effect, before Effect) {
+	if m.stopAfterMatch && len(had) > 0 {
+		return Effect{}, Effect{}
+	}
+	c = c.filled()
+	var w, old winners
+	m.walk(c, func(r compiled, g groups) bool {
+		if slices.Contains(had, r.name) {
+			old.take(r, g)
+			w.drop(r)
+		} else {
+			w.take(r, g)
 		}
 		return true
 	})
-	if pkg.text != "" {
-		e.Package = m.expand(pkg.text, string(FieldPackage), c, pkg.groups)
+	before = old.Effect
+	before.Package, before.Dir, before.ExtractDir = old.pkg.text, old.dir.text, old.unpackDir.text
+	before.Filename, before.Comment = old.name.text, old.comment.text
+	return m.effect(c, w), before
+}
+
+// winners is an Effect in the making. Each winning template keeps the capture
+// groups of the rule that set it, since <match:...> reads that rule's own
+// pattern.
+type winners struct {
+	Effect
+	pkg, dir, unpackDir, name, comment tpl
+}
+
+// take gives r every field it sets.
+func (w *winners) take(r compiled, g groups) {
+	w.Matched = append(w.Matched, r.name)
+	a := r.act
+	for _, f := range w.templates(a) {
+		if f.text != "" {
+			*f.won = tpl{f.text, g}
+		}
 	}
-	if dir.text != "" {
+	// Headers and Category are not templates; see Action.
+	if a.Headers != "" {
+		w.Headers = a.Headers
+	}
+	if a.Category != "" {
+		w.Category = a.Category
+	}
+	// Values are copied so a caller writing through the Effect cannot
+	// change the compiled rule.
+	if a.Priority != nil {
+		v := *a.Priority
+		w.Priority = &v
+	}
+	if a.AutoExtract != nil {
+		v := *a.AutoExtract
+		w.AutoExtract = &v
+	}
+	if a.Chunks != nil {
+		v := *a.Chunks
+		w.Chunks = &v
+	}
+	if a.LinkEnabled != nil {
+		v := *a.LinkEnabled
+		w.LinkEnabled = &v
+	}
+}
+
+// drop takes every field r sets away from the rules before it.
+func (w *winners) drop(r compiled) {
+	a := r.act
+	for _, f := range w.templates(a) {
+		if f.text != "" {
+			*f.won = tpl{}
+		}
+	}
+	if a.Headers != "" {
+		w.Headers = ""
+	}
+	if a.Category != "" {
+		w.Category = ""
+	}
+	if a.Priority != nil {
+		w.Priority = nil
+	}
+	if a.AutoExtract != nil {
+		w.AutoExtract = nil
+	}
+	if a.Chunks != nil {
+		w.Chunks = nil
+	}
+	if a.LinkEnabled != nil {
+		w.LinkEnabled = nil
+	}
+}
+
+type templateField struct {
+	text string
+	won  *tpl
+}
+
+func (w *winners) templates(a Action) []templateField {
+	return []templateField{
+		{a.PackageName, &w.pkg}, {a.DownloadDir, &w.dir}, {a.ExtractDir, &w.unpackDir},
+		{a.Filename, &w.name}, {a.Comment, &w.comment},
+	}
+}
+
+// effect expands the templates that won. Expanding them while the rules are
+// still being walked would make <append> count values a later rule overwrites,
+// so two rules writing the same field would hand the first link "_2".
+func (m *Matcher) effect(c Candidate, w winners) Effect {
+	e := w.Effect
+	if w.pkg.text != "" {
+		e.Package = m.expand(w.pkg.text, string(FieldPackage), c, w.pkg.groups)
+	}
+	if w.dir.text != "" {
 		// Whether the folder is absolute or writable is left to the caller:
 		// filepath.IsAbs answers differently on Windows and Linux, and a rule
 		// written on one would be rejected on the other.
-		e.Dir = m.expand(dir.text, "dir", c, dir.groups)
+		e.Dir = keepSegments(w.dir.text, m.expand(w.dir.text, "dir", c, w.dir.groups))
 	}
-	if unpackDir.text != "" {
-		// Keyed apart from the download folder, so <jd:append> counts the two
+	if w.unpackDir.text != "" {
+		// Keyed apart from the download folder, so <append> counts the two
 		// independently.
-		e.ExtractDir = m.expand(unpackDir.text, "extractdir", c, unpackDir.groups)
+		e.ExtractDir = keepSegments(w.unpackDir.text, m.expand(w.unpackDir.text, "extractdir", c, w.unpackDir.groups))
 	}
-	if name.text != "" {
+	if w.name.text != "" {
 		// Cut to one segment after expanding, so "../../x" cannot move the
 		// download out of its folder and the append counter is not disturbed.
-		e.Filename = FileSegment(m.expand(name.text, string(FieldFilename), c, name.groups))
+		e.Filename = FileSegment(m.expand(w.name.text, string(FieldFilename), c, w.name.groups))
 	}
-	if comment.text != "" {
-		e.Comment = m.expand(comment.text, "comment", c, comment.groups)
+	if w.comment.text != "" {
+		e.Comment = m.expand(w.comment.text, "comment", c, w.comment.groups)
 	}
 	return e
 }
@@ -562,7 +636,7 @@ func (m *Matcher) rejection(r compiled, c Candidate, g groups) Verdict {
 	return v
 }
 
-// ResetAppend clears the <jd:append> counter, so a caller that treats each
+// ResetAppend clears the <append> counter, so a caller that treats each
 // paste as a fresh batch can start its numbering over.
 func (m *Matcher) ResetAppend() {
 	m.mu.Lock()
@@ -617,9 +691,9 @@ func (cd cond) match(c Candidate) bool {
 	return false
 }
 
-// matchSize tests a size, where 0 is one not known yet. No condition holds
-// for that, as in JDownloader, or a filter on small files would take every
-// link whose size has not come in.
+// matchSize tests a size, where 0 is one not known yet. No condition holds for
+// that, or a filter on small files would take every link whose size has not
+// come in.
 func (cd cond) matchSize(n int64) bool {
 	if n == 0 {
 		return false
@@ -767,7 +841,7 @@ func actionProblems(a Action, conds []cond) []string {
 	}
 	for _, f := range a.templates() {
 		if unterminated(f.Text) {
-			msgs = append(msgs, fmt.Sprintf("the %s opens a <jd:...> it never closes", f.Label))
+			msgs = append(msgs, fmt.Sprintf("the %s opens a placeholder it never closes", f.Label))
 		}
 	}
 	if msg := headerProfileProblem(a.Headers); msg != "" {
@@ -779,10 +853,10 @@ func actionProblems(a Action, conds []cond) []string {
 	return msgs
 }
 
-// matchTagProblems refuses a <jd:match:FIELD:N> that can never resolve. Unlike
+// matchTagProblems refuses a <match:FIELD:N> that can never resolve. Unlike
 // other unresolved placeholders it would not be spotted: people copy it from
 // JDownloader templates, and every download would land under a literal
-// "<jd:match:source:1>" folder.
+// "<match:source:1>" folder.
 func matchTagProblems(a Action, conds []cond) []string {
 	var msgs []string
 	for _, f := range a.templates() {
@@ -823,16 +897,5 @@ func patternFor(conds []cond, f Field) *regexp.Regexp {
 // pathvars leaves such a template untouched, which would put the raw tag into
 // a folder or file name.
 func unterminated(s string) bool {
-	low := strings.ToLower(s)
-	for {
-		i := strings.Index(low, openTag)
-		if i < 0 {
-			return false
-		}
-		j := strings.IndexByte(low[i:], '>')
-		if j < 0 {
-			return true
-		}
-		low = low[i+j+1:]
-	}
+	return opener.MatchString(s[strings.LastIndexByte(s, '>')+1:])
 }

@@ -5,6 +5,7 @@ import { ApiError, type Task, refusal, renamePackage, setTaskOptions } from '../
 import { useT, type TranslationKey } from '../lib/i18n';
 import { useToast } from '../lib/toast';
 import { IconClose, IconPencil } from '../lib/icons';
+import type { WindowKind } from './pictures/windowDrawings';
 import { Button, Field, Modal, TextArea } from './ui';
 
 type Translate = (key: TranslationKey, vars?: Record<string, string | number>) => string;
@@ -12,7 +13,6 @@ type Translate = (key: TranslationKey, vars?: Record<string, string | number>) =
 /** A refused rename's code (app.RenameRefusal) and what the window says for it. */
 const REFUSALS: Partial<Record<string, TranslationKey>> = {
   torrent: 'rename.torrent',
-  remote: 'rename.remote',
   unpacking: 'rename.unpacking',
   volume: 'rename.volume',
   empty: 'rename.empty',
@@ -45,7 +45,6 @@ export function renameRefusal(e: unknown, t: Translate): string | null {
  */
 export function linkRenameNote(task: Task): { key: TranslationKey; blocked: boolean } | null {
   if (task.infoHash) return { key: 'rename.torrent', blocked: true };
-  if (task.resolver === 'jd') return { key: 'rename.remote', blocked: true };
   if (task.status === 'extracting') return { key: 'rename.unpacking', blocked: true };
   if ((task.archivePart ?? 0) > 0) return { key: 'rename.volume', blocked: true };
   if (task.status === 'running') return { key: 'rename.whenDone', blocked: false };
@@ -62,6 +61,7 @@ export function nameFault(name: string): TranslationKey | null {
 }
 
 function RenameWindow({
+  art,
   title,
   label,
   hint,
@@ -72,6 +72,7 @@ function RenameWindow({
   onRename,
   onClose,
 }: {
+  art: WindowKind;
   title: string;
   label: string;
   hint: string;
@@ -124,13 +125,13 @@ function RenameWindow({
 
   return (
     <Modal
+      art={art}
       title={title}
       wide
       closeOnBackdrop={false}
       onClose={onClose}
       footer={
         <>
-          <span className="flex-1" />
           <Button kind="secondary" labelled icon={<IconClose />} title={t('common.cancel')} onClick={onClose} />
           <Button
             icon={<IconPencil />}
@@ -173,6 +174,7 @@ export function RenameLinkDialog({ task, base, onClose }: { task: Task; base: st
   const note = linkRenameNote(task);
   return (
     <RenameWindow
+      art="renameFile"
       title={t('rename.linkTitle')}
       label={t('props.name')}
       hint={t('rename.linkHint')}
@@ -208,6 +210,7 @@ export function RenamePackageDialog({
   const { t } = useT();
   return (
     <RenameWindow
+      art="renameFolder"
       title={t('rename.packageTitle')}
       label={t('pkg.name')}
       hint={t('rename.packageHint')}

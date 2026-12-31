@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"time"
 )
@@ -30,7 +31,7 @@ const identityPath = "/knightloader"
 const appName = "KnightLoader"
 
 // ErrNotKnightLoader is a port held by a program that is not KnightLoader,
-// usually a running JDownloader, which cannot be asked to let go of it.
+// usually another Click'n'Load downloader, which cannot be asked to let go of it.
 var ErrNotKnightLoader = errors.New("cnl: another program holds the port")
 
 // holderTimeout bounds the question to whatever holds the port, which is a
@@ -61,7 +62,10 @@ func Holder(ctx context.Context, port int) (Identity, error) {
 
 // serveIdentity answers identityPath with who this is.
 func (s *Server) serveIdentity(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet || s.identity == nil {
+	// A website can point a name of its own at this machine, and its page would
+	// then read the answer as one from its own server.
+	host, _, _ := net.SplitHostPort(r.Host)
+	if r.Method != http.MethodGet || s.identity == nil || host != "127.0.0.1" {
 		http.NotFound(w, r)
 		return
 	}

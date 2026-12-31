@@ -3,13 +3,10 @@ import {
   AccessibilityInfo,
   Animated,
   Easing,
-  Modal,
   Pressable,
-  ScrollView,
   StyleSheet,
   TouchableOpacity,
   View,
-  useWindowDimensions,
 } from 'react-native';
 import { errorText } from '../api/client';
 import {
@@ -17,24 +14,27 @@ import {
   PRIORITY_KEYS,
   actionCall,
   offeredActions,
+  removeCall,
   retryFailedCall,
   sharedPriority,
   undoCall,
   type Call,
+  type DiskWeight,
+  type Erase,
   type Offer,
   type PriorityChoice,
 } from '../api/taskActions';
-import { fetchPriorities, sendCall, type BulkResult } from '../api/taskCalls';
+import { fetchDiskWeight, fetchPriorities, sendCall, type BulkResult } from '../api/taskCalls';
 import type { ServerConnection, Task } from '../api/types';
 import { useT } from '../i18n/I18nContext';
 import { FloatingPalette, useAppearance } from '../theme/AppearanceContext';
 import { useMotion } from '../theme/MotionContext';
 import { selection } from '../theme/light';
 import { TYPE } from '../theme/tokens';
-import { ConfirmDialog } from './ConfirmDialog';
-import { GlimButton, NotchCard } from './glim';
-import IconBadge, { Back, Check, Cross, Retry, Trash } from './IconBadge';
-import { NoArrival } from './Moving';
+import { GlimButton } from './glim';
+import IconBadge, { Back, Check, Cross, Retry } from './IconBadge';
+import { RemoveQuestion } from './RemoveQuestion';
+import { Sheet } from './Sheet';
 import { Text } from './Text';
 
 /** One line of the sheet. An entry with `submenu` turns the sheet to those
@@ -61,10 +61,10 @@ const UNDO_MS = 30000;
 
 /**
  * The sheet a row's More badge opens: what can be done with a link or a whole
- * package, the web's right-click menu as a phone has room for it. A window
- * like ConfirmDialog, its title the name of what it acts on, with groups of
- * entries apart by a gap rather than a line. A press on the scrim or the back
- * gesture closes it, and from a submenu the back gesture goes back first.
+ * package, the web's right-click menu as a phone has room for it. Its title
+ * is the name of what it acts on, and groups of entries stand apart by a gap
+ * rather than a line. A press on the scrim or the back gesture closes it, and
+ * from a submenu the back gesture goes back first.
  */
 export function ActionSheet({
   title,
@@ -79,8 +79,6 @@ export function ActionSheet({
   const { t } = useT();
   const { c, corners, accent, light } = useAppearance();
   const pick = selection(accent, light);
-  const { motion } = useMotion();
-  const { height } = useWindowDimensions();
   const [page, setPage] = useState<ActionEntry | null>(null);
   const close = () => {
     setPage(null);
@@ -122,39 +120,28 @@ export function ActionSheet({
   );
 
   return (
-    <Modal
+    <Sheet
       visible={title !== null}
-      transparent
-      animationType={motion === 'off' ? 'none' : 'fade'}
-      onRequestClose={page ? () => setPage(null) : close}
+      title={page ? page.label : (title ?? '')}
+      onClose={close}
+      onBack={page ? () => setPage(null) : undefined}
     >
-      <NoArrival>
-        <Pressable style={[styles.scrim, { backgroundColor: c.scrim }]} onPress={close}>
-          {/* Swallows the press so a tap on the card itself closes nothing. */}
-          <Pressable style={styles.window} onPress={() => {}} accessibilityViewIsModal>
-            <NotchCard title={page ? page.label : (title ?? '')} floating style={styles.flush}>
-              <ScrollView style={{ maxHeight: height * 0.7 }}>
-                {page && (
-                  <TouchableOpacity
-                    accessibilityRole="button"
-                    onPress={() => setPage(null)}
-                    style={[styles.row, corners.control]}
-                  >
-                    <Back color={c.textSub} size={TYPE.body} />
-                    <Text style={[styles.label, { color: c.textSub }]}>{t('settings.back')}</Text>
-                  </TouchableOpacity>
-                )}
-                {shown.map((g) => (
-                  <View key={g.id} style={styles.group}>
-                    {g.entries.map(row)}
-                  </View>
-                ))}
-              </ScrollView>
-            </NotchCard>
-          </Pressable>
-        </Pressable>
-      </NoArrival>
-    </Modal>
+      {page && (
+        <TouchableOpacity
+          accessibilityRole="button"
+          onPress={() => setPage(null)}
+          style={[styles.row, corners.control]}
+        >
+          <Back color={c.textSub} size={TYPE.body} />
+          <Text style={[styles.label, { color: c.textSub }]}>{t('settings.back')}</Text>
+        </TouchableOpacity>
+      )}
+      {shown.map((g) => (
+        <View key={g.id} style={styles.group}>
+          {g.entries.map(row)}
+        </View>
+      ))}
+    </Sheet>
   );
 }
 
@@ -200,8 +187,9 @@ function Notice({ line, onUndo, onClose }: { line: string; onUndo?: () => void; 
 
 /**
  * useTaskActions is what the download screen hands its rows: `open` raises
- * the sheet for a link or a package, `remove` takes links off the list with
- * the undo, `retryFailed` is the button that resets every failed link, and
+ * the sheet for a link or a package, `remove` takes links off the list, with
+ * the undo when none of their files are left and a question when some are,
+ * `retryFailed` is the button that resets every failed link, and
  * `layer` is the sheet, its confirmation and the undo line, drawn over the
  * screen.
  *
@@ -227,13 +215,14 @@ export function useTaskActions({
   extraGroups?: (chosen: Task[], where: { pkg: boolean }) => ActionGroup[];
 }): {
   open: (chosen: Task[], title: string, where: { settled: boolean; pkg: boolean }) => void;
-  remove: (ids: string[]) => Promise<void>;
+  remove: (ids: string[], pkg: boolean) => Promise<void>;
   retryFailed: ReactNode;
   layer: ReactNode;
 } {
   const { t } = useT();
   const [menu, setMenu] = useState<{ ids: Set<string>; title: string; settled: boolean; pkg: boolean } | null>(null);
-  const [asking, setAsking] = useState<{ ids: string[]; pkg: boolean } | null>(null);
+  const [asking, setAsking] = useState<{ ids: string[]; pkg: boolean; weight: DiskWeight } | null>(null);
+  const weighing = useRef(false);
   const [notice, setNotice] = useState<{ line: string; token?: string; ms: number; at: number } | null>(null);
   const [priorities, setPriorities] = useState<PriorityChoice[]>([]);
   // Which instance the priorities were read from. They are the same on every
@@ -267,8 +256,34 @@ export function useTaskActions({
     }
   };
 
-  const remove = async (ids: string[]) => {
-    const r = await run(actionCall({ id: 'remove', ids }));
+  const remove = async (ids: string[], pkg: boolean) => {
+    // An instance behind this one lets nobody but its owner erase files, so
+    // there is nothing to choose there.
+    if (base !== '/api') {
+      await removeNow(ids, 'nothing');
+      return;
+    }
+    if (weighing.current) return;
+    weighing.current = true;
+    onError('');
+    try {
+      const weight = await fetchDiskWeight(conn, ids);
+      if (weight.files > 0) setAsking({ ids, pkg, weight });
+      else await removeNow(ids, 'nothing');
+    } catch (e) {
+      onError(errorText(t, e));
+    } finally {
+      weighing.current = false;
+    }
+  };
+
+  const answered = async (erase: Erase) => {
+    if (asking) await removeNow(asking.ids, erase);
+    setAsking(null);
+  };
+
+  const removeNow = async (ids: string[], erase: Erase) => {
+    const r = await run(removeCall(ids, erase));
     if (!r) return;
     setNotice({
       line: t('actions.removed', { n: r.count }),
@@ -324,7 +339,7 @@ export function useTaskActions({
     }
     if (offer.id === 'remove') {
       const pkg = !!menu?.pkg;
-      return { id: offer.id, label, onPress: () => setAsking({ ids: offer.ids, pkg }) };
+      return { id: offer.id, label, onPress: () => void remove(offer.ids, pkg) };
     }
     return { id: offer.id, label, onPress: () => void run(actionCall(offer)) };
   };
@@ -354,20 +369,14 @@ export function useTaskActions({
   const layer = (
     <>
       <ActionSheet title={menu && chosen.length > 0 ? menu.title : null} groups={groups} onClose={() => setMenu(null)} />
-      <ConfirmDialog
-        visible={asking !== null}
-        title={t(asking?.pkg ? 'packages.deleteConfirmTitle' : 'actions.removeLinkTitle')}
-        message={asking?.pkg ? t('packages.deleteConfirmMessage', { n: asking.ids.length }) : t('actions.removeLinkMessage')}
-        cancelLabel={t('settings.cancel')}
-        confirmLabel={t('packages.deleteConfirmButton')}
-        confirmIcon={(ink) => <Trash color={ink} />}
-        onCancel={() => setAsking(null)}
-        onConfirm={() => {
-          const a = asking;
-          setAsking(null);
-          if (a) void remove(a.ids);
-        }}
-      />
+      {asking && (
+        <RemoveQuestion
+          title={t(asking.pkg ? 'packages.deleteConfirmTitle' : 'actions.removeLinkTitle')}
+          weight={asking.weight}
+          onCancel={() => setAsking(null)}
+          onConfirm={answered}
+        />
+      )}
       {notice && (
         <Notice
           key={notice.at}
@@ -385,9 +394,6 @@ export function useTaskActions({
 // Colours and radii are applied inline from the resolved tokens: a stylesheet
 // is built once and cannot follow a theme change.
 const styles = StyleSheet.create({
-  scrim: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
-  window: { width: '100%', maxWidth: 420 },
-  flush: { marginTop: 0 },
   group: { gap: 2, marginTop: 8 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 10, paddingHorizontal: 12 },
   label: { flex: 1, fontSize: TYPE.body },

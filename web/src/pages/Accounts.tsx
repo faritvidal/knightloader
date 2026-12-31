@@ -12,11 +12,15 @@ import {
   type AccountPause,
   type CatalogueService,
   type CredentialField,
+  type HosterLogin,
+  type OwnServer,
   type ResolverInfo,
+  type ServerProtocol,
   type VerifyResult,
   fetchAccounts,
   fetchAccountCatalogue,
   fetchResolverPriority,
+  forgetServerKey,
   removeAccountCredential,
   saveAccountCredential,
   saveResolverPriority,
@@ -32,12 +36,13 @@ import { fmtDate } from '../lib/format';
 import { isolate } from '../lib/bidi';
 import { pageLocale } from '../lib/region';
 import { resolverLabel } from '../lib/resolverLabels';
-import { Button, Card, EmptyState, ErrorCard, LabelBadge, LinkBadge, LoadingCard, Modal, PageHeader, PasswordInput, SectionTitle, TextInput, Toggle } from '../components/ui';
+import { Button, Card, CardFoot, ConfirmButton, EmptyState, ErrorCard, LabelBadge, LinkBadge, LoadingCard, Modal, NumberInput, PageHeader, PasswordInput, SectionTitle, TextInput, Toggle } from '../components/ui';
 import { EmptyPicture, type EmptyKind } from '../components/pictures/emptyArt';
 import { ADD_HUE, ConnectionList, LIST_HUE, ServiceConnection, TrafficLine, placeLine, planLine, switchAction } from '../components/AccountConnection';
 import type { ConnectionTest } from '../components/ConnectionRow';
+import { Dropdown } from '../components/Dropdown';
 import { AccountSwitches, type SwitchableAccount } from '../components/AccountSwitches';
-import { FreeDownloadsCard } from '../components/FreeDownloadsCard';
+import { FreeDownloadsSwitch } from '../components/FreeDownloadsSwitch';
 import { HosterLoginRows, HosterLoginWindows, useHosterLogins } from '../components/HosterLoginSection';
 import { UsenetServerRows, UsenetServerWindows, usenetName, useUsenetServers } from '../components/UsenetServersSection';
 import { IndexerRows, IndexerWindows, useIndexers } from '../components/IndexersSection';
@@ -52,7 +57,6 @@ import {
   IconCompressAuto,
   IconExternalLink,
   IconSave,
-  IconTrash,
 } from '../lib/icons';
 import { BrandPicker, siteOf, type Brand } from '../components/BrandPicker';
 import { PriorityCard, PriorityLadder } from '../components/PriorityLadder';
@@ -61,7 +65,8 @@ import { hasOwnLogo, ownTile } from '../components/OwnLogos';
 import { catalogEntry, type Catalog } from '../lib/catalogs/catalog';
 import { CAPTCHA_PROVIDERS } from '../lib/catalogs/captchaProviders';
 import { DOWNLOAD_PROVIDERS } from '../lib/catalogs/downloadProviders';
-import { IconDownload } from '../lib/glyphs';
+import { IconDownload, IconKeyRevoke } from '../lib/glyphs';
+import { usePhoneLayout } from '../lib/phoneLayout';
 
 // Reads what the background account-health refresher stored; expiry and
 // traffic change in hours.
@@ -84,8 +89,43 @@ type AccountGroup = 'debrid' | 'captchaSolver';
 type DialogState =
   | { mode: 'new'; group: AccountGroup }
   | { mode: 'edit'; service: string; account: string }
-  // An own server's login, keyed by hostname; host is null for a new one.
-  | { mode: 'server'; service: CatalogueService; host: string | null };
+  // An own server's login; account is null for a new one.
+  | { mode: 'server'; service: CatalogueService; account: Account | null };
+
+/** What an own server can speak, with the port each protocol has by default. */
+const SERVER_PROTOCOLS: Record<ServerProtocol, { label: string; port: number }> = {
+  sftp: { label: 'SFTP', port: 22 },
+  ftps: { label: 'FTPS', port: 21 },
+  ftp: { label: 'FTP', port: 21 },
+  webdavs: { label: 'WebDAV (HTTPS)', port: 443 },
+  webdav: { label: 'WebDAV (HTTP)', port: 80 },
+};
+
+const LINK_PROTOCOLS: Partial<Record<string, ServerProtocol>> = {
+  sftp: 'sftp',
+  ftps: 'ftps',
+  ftp: 'ftp',
+  webdavs: 'webdavs',
+  webdav: 'webdav',
+  https: 'webdavs',
+  http: 'webdav',
+};
+
+/** serviceOf is the protocol and port a pasted link or a "host:port" names, or neither. */
+function serviceOf(raw: string): { protocol?: ServerProtocol; port?: number } {
+  const [, scheme, port] = /^(?:([a-z]+):\/\/)?(?:[^/@]*@)?(?:\[[^\]]*\]|[^:/]*)(?::(\d+))?(?:\/|$)/i.exec(raw.trim()) ?? [];
+  const protocol = LINK_PROTOCOLS[scheme?.toLowerCase() ?? ''];
+  return { protocol, port: port ? Number(port) : protocol && SERVER_PROTOCOLS[protocol].port };
+}
+
+/** serverHostOf is the host of an own server's login. */
+const serverHostOf = (a: Account): string => a.server?.host ?? a.account;
+
+/** serverLine is how an own server is reached, such as "SFTP · Port 22", once it is known. */
+function serverLine(t: ReturnType<typeof useT>['t'], s?: OwnServer): string | undefined {
+  if (!s?.protocol || !s.port) return undefined;
+  return `${SERVER_PROTOCOLS[s.protocol].label} · ${t('accounts.usenet.port')} ${s.port}`;
+}
 
 /**
  * serverHost reduces what was typed into the hostname field to the bare host,
@@ -116,7 +156,6 @@ export function Accounts() {
   const [loadError, setLoadError] = useState(false);
   const [dialog, setDialog] = useState<DialogState | null>(null);
   // The row awaiting confirmation; the only path to removeAccountCredential.
-  const [confirming, setConfirming] = useState<Account | null>(null);
   const [loginHosts, setLoginHosts] = useState('');
   // Bumped on every change to the Usenet servers, whose row on the priority
   // card comes and goes with them.
@@ -167,9 +206,7 @@ export function Accounts() {
     }
   }
 
-  // Confirmed first, since the key cannot be put back.
   async function doRemove(a: Account) {
-    setConfirming(null);
     try {
       await removeAccountCredential(a.service, a.account);
       toast(t('accounts.removed'), 'info');
@@ -179,10 +216,20 @@ export function Accounts() {
     }
   }
 
+  async function doForgetKey(a: Account) {
+    try {
+      await forgetServerKey(a.account);
+      toast(t('accounts.server.keyForgotten'), 'ok');
+      await load();
+    } catch (e) {
+      toast(t('list.failed', { error: message(e) }), 'fail');
+    }
+  }
+
   function onEdit(a: Account) {
     const svc = catalogue.find((s) => s.id === a.service);
     if (svc?.group === 'remoteServer') {
-      setDialog({ mode: 'server', service: svc, host: a.account });
+      setDialog({ mode: 'server', service: svc, account: a });
       return;
     }
     setDialog({ mode: 'edit', service: a.service, account: a.account });
@@ -198,7 +245,7 @@ export function Accounts() {
 
   const byId = new Map(catalogue.map((s) => [s.id, s]));
   // Hoster logins come from internal/hosterauth (HosterLoginSection), not the
-  // catalogue, since any host JDownloader knows can have one.
+  // catalogue, since they belong to KnightLoader's own hoster clients.
   const inGroup = (group: string) => {
     const ids = new Set(catalogue.filter((s) => s.group === group).map((s) => s.id));
     return accounts.filter((a) => ids.has(a.service));
@@ -217,20 +264,27 @@ export function Accounts() {
     catalogue: byId,
     onRefresh,
     onToggle: (a: Account, enabled: boolean) => void onToggle([a], enabled),
-    onRemove: (a: Account) => setConfirming(a),
+    onRemove: (a: Account) => void doRemove(a),
+    onForgetKey: (a: Account) => void doForgetKey(a),
     onEdit,
   };
 
-  // An own server is named by its hostname; two accounts of one service by
-  // their ids, as the removal question names them.
+  // An own server is named by its hostname, with how it is reached where two
+  // logins share one; two accounts of one service by their ids, as their rows
+  // name them.
+  const serverName = (a: Account): string => {
+    const host = serverHostOf(a);
+    const line = serverLine(t, a.server);
+    return line && serverRows.some((o) => o.id !== a.id && serverHostOf(o) === host) ? `${host} · ${line}` : host;
+  };
   const switchable = (rows: Account[]): SwitchableAccount[] =>
     rows.map((a) => {
       const svc = byId.get(a.service);
       const server = svc?.group === 'remoteServer';
       return {
         key: a.id,
-        label: server ? a.account : a.account ? `${labelOf(a)} · ${a.account}` : labelOf(a),
-        iconHost: server ? a.account : (svc?.whereUrl ?? ''),
+        label: server ? serverName(a) : a.account ? `${labelOf(a)} · ${a.account}` : labelOf(a),
+        iconHost: server ? serverHostOf(a) : (svc?.whereUrl ?? ''),
         enabled: a.enabled,
         onToggle: (enabled) => void onToggle([a], enabled),
       };
@@ -241,7 +295,7 @@ export function Accounts() {
     ...switchable(debridRows),
     ...(hoster.logins ?? []).map((l) => ({
       key: `login:${l.host}`,
-      label: l.host,
+      label: l.label,
       iconHost: l.host,
       enabled: l.enabled,
       onToggle: (enabled: boolean) => void hoster.toggle(l, enabled),
@@ -322,7 +376,7 @@ export function Accounts() {
               art="server"
               title={t('accounts.page.server')}
               sub={t('accounts.page.serverSub')}
-              onClick={() => setDialog({ mode: 'server', service: serverService, host: null })}
+              onClick={() => setDialog({ mode: 'server', service: serverService, account: null })}
             />
           )}
           <AddTile
@@ -336,7 +390,7 @@ export function Accounts() {
 
       {listed && (
         <Card hue={LIST_HUE} className="flex flex-col gap-3">
-          <SectionTitle right={<AccountSwitches hue={LIST_HUE} accounts={switches} onAll={switchAll} />}>{yours}</SectionTitle>
+          <SectionTitle>{yours}</SectionTitle>
           <ConnectionList label={yours} data-new="account-rows">
             {debridRows.map((a) => (
               <AccountRow key={a.id} account={a} {...rowProps} />
@@ -353,6 +407,11 @@ export function Accounts() {
               {t('siteLogins.unreadable', { browsers: new Intl.ListFormat(lang, { type: 'conjunction' }).format(unreadable) })}
             </p>
           )}
+          {switches.length > 0 && (
+            <CardFoot>
+              <AccountSwitches hue={LIST_HUE} accounts={switches} onAll={switchAll} />
+            </CardFoot>
+          )}
         </Card>
       )}
 
@@ -362,6 +421,7 @@ export function Accounts() {
           goes. */}
       <RoutingSection
         accounts={accounts}
+        logins={hoster.logins ?? []}
         catalogue={catalogue}
         signature={`${(accounts ?? []).map((a) => a.service).sort().join(',')}|${loginHosts}|${usenetSaves}`}
         captcha={
@@ -377,7 +437,7 @@ export function Accounts() {
       {dialog?.mode === 'server' && (
         <ServerDialog
           service={dialog.service}
-          host={dialog.host}
+          account={dialog.account}
           onClose={() => setDialog(null)}
           onSaved={load}
         />
@@ -400,37 +460,6 @@ export function Accounts() {
         />
       )}
 
-      {confirming && (
-        <Modal
-          title={t('accounts.remove')}
-          hue={LIST_HUE}
-          onClose={() => setConfirming(null)}
-          footer={
-            <>
-              {/* The spacer puts the pair at the end, the commit last; JSX order,
-                  so it mirrors in right-to-left languages. */}
-              <span className="flex-1" />
-              <Button
-                kind="secondary"
-                labelled
-                icon={<IconClose />}
-                title={t('common.cancel')}
-                onClick={() => setConfirming(null)}
-              />
-              <Button kind="secondary" icon={<IconTrash width={16} height={16} />} onClick={() => void doRemove(confirming)}>
-                {t('accounts.remove')}
-              </Button>
-            </>
-          }
-        >
-          <p className="text-sm text-stone-text">
-            {/* The account id tells two rows of one service apart. */}
-            {t('accounts.removeConfirm', {
-              name: confirming.account ? `${labelOf(confirming)} · ${confirming.account}` : labelOf(confirming),
-            })}
-          </p>
-        </Modal>
-      )}
     </div>
   );
 }
@@ -476,17 +505,19 @@ interface RowActions {
   onRefresh: (a: Account) => Promise<Account | undefined>;
   onToggle: (a: Account, enabled: boolean) => void;
   onRemove: (a: Account) => void;
+  onForgetKey: (a: Account) => void;
   onEdit: (a: Account) => void;
 }
 
 /**
  * AccountRow is one stored account as a connection row, with the site of its
- * service, or an own server's hostname, as where it leads. A debrid account's
+ * service, or an own server's protocol and port, as where it leads. A debrid account's
  * badge carries its plan and how long it runs, and a bar shows what is left of
  * its allowance, with a line under it for each hoster whose own volume is
  * spent; a failed check says why under the name. An own server's
- * login is only tried by a download, so its row has no test, and a solver's
- * key has no plan to renew.
+ * login is only tried by a download, so its row has no test, but a button that
+ * forgets the server's SSH key where one is remembered. A solver's key has no
+ * plan to renew.
  */
 function AccountRow({
   account: a,
@@ -494,16 +525,18 @@ function AccountRow({
   onRefresh,
   onToggle,
   onRemove,
+  onForgetKey,
   onEdit,
 }: RowActions & { account: Account }) {
   const { t } = useT();
+  const compact = usePhoneLayout();
   const [test, setTest] = useState<ConnectionTest>();
   const svc = catalogue.get(a.service);
   const server = svc?.group === 'remoteServer';
   const solver = svc?.group === 'captchaSolver';
   const label = svc?.label ?? a.service;
-  // The account id tells two accounts of one service apart, as the removal question does.
-  const name = server ? a.account : a.account ? `${label} · ${a.account}` : label;
+  // The account id tells two accounts of one service apart.
+  const name = server ? serverHostOf(a) : a.account ? `${label} · ${a.account}` : label;
   const failed = !server && !!a.detail && !a.ok;
 
   async function runTest() {
@@ -538,14 +571,27 @@ function AccountRow({
       glyph={server || hasOwnLogo(svc?.whereUrl ?? '') ? undefined : serviceGlyph(solver)}
       // An own server shows its own icon, any other service the one of the
       // site its "where do I get a key" link points to.
-      host={server ? a.account : (svc?.whereUrl ?? '')}
-      status={placeLine(name, server ? a.account : siteOf(svc?.whereUrl ?? ''))}
+      host={server ? serverHostOf(a) : (svc?.whereUrl ?? '')}
+      status={server ? serverLine(t, a.server) : placeLine(name, siteOf(svc?.whereUrl ?? ''))}
       badges={badge}
       test={test}
       text={{ test: t('accounts.refresh'), edit: t('siteLogins.edit'), remove: t('accounts.remove') }}
       actions={[...renew, switchAction(t, a.enabled, (on) => onToggle(a, on))]}
       onTest={server ? undefined : () => void runTest()}
       onEdit={() => onEdit(a)}
+      buttons={
+        a.server?.keyKnown && (
+          <span data-connection="forget-key" className="contents">
+            <ConfirmButton
+              label={t('accounts.server.forgetKey')}
+              question={t('accounts.server.forgetKeyAsk')}
+              icon={<IconKeyRevoke />}
+              compact={compact}
+              onConfirm={() => onForgetKey(a)}
+            />
+          </span>
+        )
+      }
       // A credential from the container's environment cannot be removed here.
       onRemove={a.fromEnv ? undefined : () => onRemove(a)}
     >
@@ -622,29 +668,45 @@ function backAt(iso: string): string {
 
 /**
  * ServerDialog adds or changes the login for one of the user's own servers.
- * The hostname is the account id, and it cannot change once stored: a login
- * under another name is a different server.
+ * The protocol, host and port are the account id, and they cannot change once
+ * stored: a login under another id is for a different service.
  */
 function ServerDialog({
   service,
-  host,
+  account,
   onClose,
   onSaved,
 }: {
   service: CatalogueService;
-  host: string | null;
+  account: Account | null;
   onClose: () => void;
   onSaved: () => Promise<void>;
 }) {
   const { t } = useT();
   const { toast } = useToast();
   const [hostInput, setHostInput] = useState('');
+  const [protocol, setProtocol] = useState<ServerProtocol>('sftp');
+  const [port, setPort] = useState(SERVER_PROTOCOLS.sftp.port);
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [saving, setSaving] = useState(false);
 
-  const target = host ?? serverHost(hostInput);
-  const filled = target !== '' && username.trim() !== '' && password.trim() !== '';
+  const host = account ? serverHostOf(account) : serverHost(hostInput);
+  const target = account?.account ?? `${protocol}://${host.includes(':') ? `[${host}]` : host}:${port}`;
+  const filled = host !== '' && port >= 1 && port <= 65535 && username.trim() !== '' && password.trim() !== '';
+
+  function typeHost(text: string) {
+    setHostInput(text);
+    const link = serviceOf(text);
+    if (link.protocol) setProtocol(link.protocol);
+    if (link.port) setPort(link.port);
+  }
+
+  // A port the server was given on purpose stays.
+  function pickProtocol(next: ServerProtocol) {
+    if (port === SERVER_PROTOCOLS[protocol].port) setPort(SERVER_PROTOCOLS[next].port);
+    setProtocol(next);
+  }
 
   // Saved without a check: checking would mean a login on the server, which
   // only a download does.
@@ -664,9 +726,10 @@ function ServerDialog({
 
   return (
     <Modal
-      title={host ? t('accounts.editCredentialTitle', { service: host }) : t('accounts.server.add')}
-      hint={host ? undefined : t('accounts.server.hint')}
-      hue={host ? LIST_HUE : ADD_HUE}
+      art="server"
+      title={account ? t('accounts.editCredentialTitle', { service: host }) : t('accounts.server.add')}
+      hint={account ? undefined : t('accounts.server.hint')}
+      hue={account ? LIST_HUE : ADD_HUE}
       closeOnBackdrop={false}
       onClose={onClose}
       footer={
@@ -680,15 +743,26 @@ function ServerDialog({
       }
     >
       <div className="flex flex-col gap-4">
-        {host === null && (
-          <SettingRow control="long" label={t('accounts.server.hostField')} hint={t('accounts.server.hostHint')}>
-            <TextInput
-              autoComplete="off"
-              spellCheck={false}
-              value={hostInput}
-              onChange={(e) => setHostInput(e.target.value)}
-            />
-          </SettingRow>
+        {account === null && (
+          <>
+            <SettingRow control="long" label={t('accounts.server.hostField')} hint={t('accounts.server.hostHint')}>
+              <TextInput autoComplete="off" spellCheck={false} value={hostInput} onChange={(e) => typeHost(e.target.value)} />
+            </SettingRow>
+            <SettingRow control="short" label={t('accounts.server.protocol')} hint={t('accounts.server.protocolHint')}>
+              <Dropdown
+                label={t('accounts.server.protocol')}
+                value={protocol}
+                onChange={pickProtocol}
+                options={(Object.keys(SERVER_PROTOCOLS) as ServerProtocol[]).map((value) => ({
+                  value,
+                  label: SERVER_PROTOCOLS[value].label,
+                }))}
+              />
+            </SettingRow>
+            <SettingRow control="short" label={t('accounts.usenet.port')}>
+              <NumberInput value={port} min={1} max={65535} onValue={setPort} />
+            </SettingRow>
+          </>
         )}
         <SettingRow control="long" label={t('accounts.usernameField')}>
           <TextInput autoComplete="off" value={username} onChange={(e) => setUsername(e.target.value)} />
@@ -835,20 +909,18 @@ function CredentialDialog({
 
   return (
     <Modal
+      logo={picked ? brands.find((b) => b.id === picked.id) : undefined}
       title={title}
       // While adding, the window says what the card it fills is for.
       hint={
         mode === 'new'
           ? solver
-            ? `${t('accounts.captcha.hint', { order: t('settings.captcha.orderTitle') })} ${t('accounts.captcha.jd')}`
+            ? t('accounts.captcha.hint', { order: t('settings.captcha.orderTitle') })
             : t('accounts.debrid.hint')
           : undefined
       }
       hue={mode === 'new' ? ADD_HUE : LIST_HUE}
-      // The picker's window, which the form of the picked brand stays in, and
-      // an edit opens the same form in the same window.
-      wide
-      pick={mode === 'new'}
+      pick={!picked}
       height="capped"
       closeOnBackdrop={!picked}
       onClose={onClose}
@@ -988,7 +1060,7 @@ function CredentialDialog({
 /** The id prefix of a hoster login's row (app.loginRowID). */
 const LOGIN_ROW = 'login:';
 /** The rows of backends that come with KnightLoader rather than with an account. */
-const BUILT_IN = ['jd', 'ytdlp', 'direct', 'torrent', 'mega'];
+const BUILT_IN = ['ytdlp', 'direct', 'torrent', 'mega'];
 
 /**
  * connectedDebrid maps each debrid service with a connected, switched-on
@@ -1035,7 +1107,6 @@ function withHidden(full: string[], hidden: ReadonlySet<string>, shown: string[]
  * links.
  */
 const ROW_TIPS: Partial<Record<string, TranslationKey>> = {
-  jd: 'accounts.routing.tip.jd',
   ytdlp: 'accounts.routing.tip.ytdlp',
   direct: 'accounts.routing.tip.direct',
   torrent: 'accounts.routing.tip.torrent',
@@ -1044,11 +1115,13 @@ const ROW_TIPS: Partial<Record<string, TranslationKey>> = {
 
 function RoutingSection({
   accounts,
+  logins,
   catalogue,
   signature,
   captcha,
 }: {
   accounts: Account[];
+  logins: HosterLogin[];
   catalogue: CatalogueService[];
   signature: string;
   /** The captcha priority card, which stands beside the download one. */
@@ -1078,16 +1151,15 @@ function RoutingSection({
 
   const byId = new Map(catalogue.map((s) => [s.id, s]));
   const labelFor = (id: string) => {
-    if (id.startsWith(LOGIN_ROW)) return id.slice(LOGIN_ROW.length);
+    if (id.startsWith(LOGIN_ROW)) {
+      const site = id.slice(LOGIN_ROW.length);
+      return logins.find((l) => l.host === site)?.label ?? site;
+    }
     return byId.get(id)?.label ?? resolverLabel(id, t);
   };
   const tipFor = (id: string) => {
     if (byId.get(id)?.group === 'debrid') return t('accounts.routing.tip.debrid', { name: labelFor(id) });
-    const tip = !id.startsWith(LOGIN_ROW)
-      ? ROW_TIPS[id]
-      : priority?.find((r) => r.id === id)?.ownLogin
-        ? 'accounts.routing.tip.ownLogin'
-        : 'accounts.routing.tip.login';
+    const tip = id.startsWith(LOGIN_ROW) ? 'accounts.routing.tip.login' : ROW_TIPS[id];
     return tip && t(tip);
   };
 
@@ -1120,20 +1192,11 @@ function RoutingSection({
   return (
     // The gap the page keeps between its cards, side by side as well.
     <div className="grid grid-cols-1 gap-10 sm:grid-cols-2">
-      {/* The state of the backend that loads for free is on the Health page,
-          and its revision on the card of built-in parts. */}
-      <div data-new="free-first" className="sm:col-span-2">
-        <FreeDownloadsCard hue={2} />
-      </div>
-
       <PriorityCard
         hue={3}
         data-new="priority-flow"
         title={title}
-        hint={`${t('accounts.routing.orderHint')}
-
-${t('accounts.routing.orderHintTorrents')}`}
-        intro={t('accounts.routing.priorityIntro')}
+        hint={t('accounts.routing.orderHint')}
       >
         {failed && ids === null ? (
           <ErrorCard
@@ -1181,6 +1244,9 @@ ${t('accounts.routing.orderHintTorrents')}`}
             )}
           </div>
         )}
+        <div data-new="free-in-order" className="-mt-2 pt-5">
+          <FreeDownloadsSwitch />
+        </div>
       </PriorityCard>
 
       {captcha}

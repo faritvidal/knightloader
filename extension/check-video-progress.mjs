@@ -142,6 +142,7 @@ function loadBackground(chrome) {
   const answers = {};
   ctx.withGroup = async (work) => work({
     siblings: [{ instanceId: 'inst-1' }],
+    waiting: [],
     call: async (target, method, path) => {
       calls.push({ target, method, path });
       return answers[path.split('?')[0]] ?? { status: 404, body: '' };

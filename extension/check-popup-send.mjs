@@ -46,6 +46,7 @@ if (!sendLabelKey) {
     [{ origin: '', payload: { kind: 'image', url: 'https://a.example/i.png' } }, 'popup.sendImage', 'a right-clicked image'],
     [{ origin: '', payload: { kind: 'selection', text: 'https://a.example/f.zip' } }, 'popup.sendSelection', 'a right-clicked selection'],
     [{ origin: 'cnl', payload: { text: 'https://a.example/1\nhttps://a.example/2' } }, 'popup.sendLinks', "a caught Click'n'Load batch"],
+    [{ origin: 'clip', payload: { kind: 'clip', text: 'magnet:?xt=urn:btih:abc' } }, 'popup.collectorAdd', 'copied links that wait for an answer'],
   ];
   for (const [pending, want, what] of cases) {
     const got = sendLabelKey(pending);
@@ -90,7 +91,10 @@ if (!handOverDef) {
     fail('src/popup.js: handOver() has to await chrome.runtime.sendMessage() and only then call window.close()');
   }
 }
-const outside = handOverDef ? popup.replace(handOverDef[0], blank(handOverDef[0])) : popup;
+// Cancel closes the window without a send, for copied links that wait for an
+// answer.
+const cancel = "pending?.origin === 'clip' ? window.close()";
+const outside = (handOverDef ? popup.replace(handOverDef[0], blank(handOverDef[0])) : popup).replace(cancel, blank(cancel));
 for (const m of outside.matchAll(/chrome\.runtime\.sendMessage\(\s*\{\s*type:\s*'knightloader-send-to'/g)) {
   fail(`src/popup.js:${outside.slice(0, m.index).split('\n').length} sends 'knightloader-send-to' outside handOver() - the window can close before the worker has it`);
 }
@@ -160,14 +164,44 @@ if (sendAt < 0) {
     });
     vm.runInContext(read('src', 'shared.js'), pctx);
     vm.runInContext(`${parkDef}; globalThis.park = park;`, pctx);
-    const batch = (text) => ({ origin: 'cnl', payload: { text, title: '' } });
+    const batch = (text) => ({ origin: 'cnl', site: 'https://links.example', payload: { text, title: '' } });
     await Promise.all([pctx.park(batch('https://h.example/f.part1.rar')), pctx.park(batch('https://h.example/f.part2.rar\nhttps://h.example/f.part3.rar'))]);
     const got = store.pendingSend?.payload?.text ?? '';
     const want = 'https://h.example/f.part1.rar\nhttps://h.example/f.part2.rar\nhttps://h.example/f.part3.rar';
+    const copied = (text) => ({ origin: 'clip', site: 'clipboard', payload: { kind: 'clip', text } });
+    await pctx.park(copied('magnet:?xt=urn:btih:abc'));
+    await pctx.park(copied('http://192.168.1.1/a'));
+    if (store.pendingSend?.origin !== 'cnl') fail("a copied link takes the place of the Click'n'Load batch waiting in the popup");
+    const waiting = (store.parkedEarlier ?? []).map((e) => e.payload.text);
+    if (waiting.join('|') !== 'magnet:?xt=urn:btih:abc\nhttp://192.168.1.1/a') fail(`copied links wait as ${JSON.stringify(waiting)}, want one batch behind the other`);
     if (got !== want) fail(`two Click'n'Load posts parked together left ${JSON.stringify(got)}, want ${JSON.stringify(want)}`);
   }
   if (!/storage\.onChanged\.addListener\(\s*takeLateCnl\s*\)/.test(popup)) {
     fail("src/popup.js: an open popup does not take in a Click'n'Load batch parked after it opened");
+  }
+
+  const late = popup.match(/async function takeLateCnl\([\s\S]*?\n\}\n/)?.[0];
+  if (!late) fail('src/popup.js: no takeLateCnl');
+  else {
+    const asked = [];
+    const shown = [];
+    let restarts = 0;
+    const lctx = vm.createContext({
+      pending: { origin: 'cnl', site: 'https://a.example', payload: { text: 'https://h.example/1', title: 'A' } },
+      sendBtn: { disabled: false },
+      countdownTimer: 1,
+      cancelCountdown: () => {},
+      startCountdown: async () => void restarts++,
+      showBatchTarget: (p) => shown.push(p.text),
+      chrome: { runtime: { sendMessage: async (m) => (asked.push(m), { payload: { text: 'https://h.example/2', title: '' } }) } },
+    });
+    vm.runInContext(read('src', 'shared.js'), lctx);
+    vm.runInContext(late, lctx);
+    await lctx.takeLateCnl({ pendingSend: { newValue: { origin: 'cnl', site: 'https://b.example' } } }, 'session');
+    if (asked.length) fail("an open popup takes another site's batch into the one on screen");
+    await lctx.takeLateCnl({ pendingSend: { newValue: { origin: 'cnl', site: 'https://a.example' } } }, 'session');
+    if (asked[0]?.site !== 'https://a.example' || shown.at(-1) !== 'https://h.example/1\nhttps://h.example/2') fail('an open popup does not show the later part of the same site');
+    if (restarts !== 1) fail('the countdown goes on as if the batch had not grown');
   }
 }
 

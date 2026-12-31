@@ -109,6 +109,26 @@ func TestAFolderForOneDownloadIsRefusedInTheDataFolder(t *testing.T) {
 	}
 }
 
+func TestAnUnpackFolderForOneDownloadIsHeldToTheSameRules(t *testing.T) {
+	a, _, dir := delegatedFileApp(t)
+	putTask(t, a, collectedTask("1", func(c *core.Task) {}))
+	for folder, code := range map[string]string{
+		filepath.Join(a.DataDir, "tools"): "dataFolder",
+		"films":                           "notAbsolute",
+	} {
+		var p *settings.PathProblem
+		if err := a.SetTaskOptions([]string{"1"}, TaskOptions{ExtractDir: &folder}); !errors.As(err, &p) || p.Code != code {
+			t.Errorf("unpack folder %q: %v, want it refused as %s", folder, err, code)
+		}
+		if got := liveTask(a, "1").ExtractDir; got != "" {
+			t.Errorf("the unpack folder is %q after the refusal, want it unchanged", got)
+		}
+	}
+	if err := a.SetTaskOptions([]string{"1"}, TaskOptions{ExtractDir: &dir}); err != nil {
+		t.Errorf("the download folder was refused: %v", err)
+	}
+}
+
 // A finished file that sits in the data folder, from before the folder was
 // refused, is not renamed there: a rename writes a new name into that folder.
 func TestAFileInTheDataFolderIsNotRenamedThere(t *testing.T) {

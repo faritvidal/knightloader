@@ -25,10 +25,14 @@ var sameHosterFile = []struct {
 	{"mega", "https://mega.nz/file/AbCdEfGh#AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", "https://mega.nz/#!AbCdEfGh!AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"},
 	{"mediafire", "https://www.mediafire.com/file/a1b2c3d4e5f6g7h/build.zip/file", "https://mediafire.com/?a1b2c3d4e5f6g7h"},
 	{"workupload", "https://workupload.com/file/TUcAcRxAyzq", "https://workupload.com/start/TUcAcRxAyzq"},
+	{"buzzheavier", "https://buzzheavier.com/5k85yhxnlu2v", "https://bzzhr.co/5k85yhxnlu2v/"},
+	{"uploadhaven", "https://uploadhaven.com/download/7c3e9a1f05b24d68a9e0c4f1b2d3e5a6", "http://www.uploadhaven.com/download/7c3e9a1f05b24d68a9e0c4f1b2d3e5a6/"},
+	{"fuckingfast", "https://fuckingfast.co/l4kpo9mhuo1v#Game.part01.rar", "http://www.fuckingfast.co/l4kpo9mhuo1v"},
 	{"krakenfiles", "https://krakenfiles.com/view/DP3nGKJNsX/file.html", "https://krakenfiles.com/embed-video/DP3nGKJNsX"},
 	{"filer", "https://filer.net/get/abcdefghijklmnop", "https://filer.net/dl/abcdefghijklmnop"},
 	{"turbobit", "https://turbobit.net/k3m9x2p7q1ab/Film.mkv.html", "https://turb.to/k3m9x2p7q1ab.html"},
 	{"hitfile", "https://hitfile.net/Ab3Xy", "https://htfl.net/download/free/Ab3Xy"},
+	{"filecat", "https://filecat.net/f/Qx7mK2pLr9", "http://www.filecat.net/f/Qx7mK2pLr9/Harbour.Lights.mkv"},
 	{"gigapeta", "https://gigapeta.com/dl/1a2b3c4d5e", "http://www.gigapeta.com/dl/1a2b3c4d5e"},
 	{"upstore", "https://upstore.net/Ab3dE7x", "https://upsto.re/Ab3dE7x/Film.mkv"},
 	{"extmatrix", "https://www.extmatrix.com/files/ABCD1234/Film.mkv.html", "https://extmatrix.com/v2/files/ABCD1234/Film.mkv"},
@@ -39,10 +43,8 @@ var sameHosterFile = []struct {
 	{"streamtape", "https://streamtape.com/v/x9vek9lxJ4hDpZ/Film.mp4", "https://streamtape.cc/e/x9vek9lxJ4hDpZ"},
 	{"sendspace", "https://www.sendspace.com/file/v765gd", "http://sendspace.com/file/V765GD"},
 	{"icloud", "https://www.icloud.com/iclouddrive/013pnd8NLJa8Ax1c5tcXyPmyQ#Film", "https://icloud.com/iclouddrive/013pnd8NLJa8Ax1c5tcXyPmyQ"},
-	{"kvs", "https://www.kvs-demo.com/video/105/sample-clip/?utm=x", "http://kvs-demo.com/video/105/sample-clip"},
-	{"novafile alias", "https://novafile.org/k3m9x2p7q1ab/Film.mkv", "https://novafile.com/k3m9x2p7q1ab"},
-	{"moondl", "https://moondl.com/k3m9x2p7q1ab/Film.mkv", "https://www.moondl.com/k3m9x2p7q1ab.html"},
-	{"anonfile", "https://anonfile.de/k3m9x2p7q1ab", "http://anonfile.de/K3M9X2P7Q1AB/Film.mkv"},
+	{"archive.org", "https://archive.org/download/harbour-tapes/side%20a.flac", "https://ia801201.us.archive.org/3/items/harbour-tapes/side%20a.flac"},
+	{"kvs", "https://www.boundhub.com/video/105/sample-clip/?utm=x", "http://boundhub.com/video/105/sample-clip"},
 }
 
 // The mirror policy is off, so neither name nor size can tell, only the

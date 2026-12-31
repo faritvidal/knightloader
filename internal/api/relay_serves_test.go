@@ -3,12 +3,15 @@ package api
 import (
 	"encoding/hex"
 	"net/http"
+	"net/http/httptest"
+	"slices"
 	"testing"
 	"time"
 
 	kitfortress "github.com/junkerderprovinz/parleyport/kit/fortress"
 
 	"github.com/junkerderprovinz/knightloader/internal/federation"
+	"github.com/junkerderprovinz/knightloader/internal/settings"
 )
 
 // The group on the phrase before a change dials the relay this instance
@@ -86,5 +89,24 @@ func TestTheServedRelayDropsTheGroupItStopsServing(t *testing.T) {
 			change(t, srv.URL)
 			waitFor(t, "the relay to drop the members", func() bool { return len(x.Siblings()) == 0 })
 		})
+	}
+}
+
+func TestTheServedRelayGoesByAnotherRelaysNameOnlyWhileTheGroupDialsThat(t *testing.T) {
+	t.Parallel()
+	a := testApp(t)
+	names := func(mode string) []string {
+		cfg := a.Settings.Get()
+		cfg.RelayMode, cfg.RelayURL = mode, "https://relay.example"
+		if _, err := a.Settings.Set(cfg); err != nil {
+			t.Fatal(err)
+		}
+		return relayNames(a, httptest.NewRequest(http.MethodGet, "http://127.0.0.1/relay/connect", nil))
+	}
+	if got := names(settings.RelayModeOwn); !slices.Contains(got, "relay.example") {
+		t.Errorf("on the own relay the names are %v", got)
+	}
+	if got := names(settings.RelayModeProject); slices.Contains(got, "relay.example") {
+		t.Errorf("on the project's relay the names are %v", got)
 	}
 }

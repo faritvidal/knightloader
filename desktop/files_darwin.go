@@ -17,6 +17,10 @@ func revealInFolder(path string) error {
 	return nil
 }
 
+// showFolder selects dir in the folder above it. Opened itself, a folder named
+// like an app would start.
+func showFolder(dir string) error { return revealInFolder(dir) }
+
 // openNatively lets Launch Services pick the application, as a double-click in
 // Finder does.
 func openNatively(path string) error {

@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { componentText } from '@glimstone/core/componentTexts';
+import { TimePicker } from '@glimstone/react/TimePicker';
 import {
   Button,
   Card,
+  CardFoot,
   EmptyState,
-  FIELD_TRIGGER,
   IconBadge,
   SectionTitle,
   TextInput,
@@ -29,15 +30,15 @@ import {
 } from '../../lib/icons';
 import { fetchOptions } from '../../lib/api';
 import { RateInput } from '../../components/RateInput';
-import { fmtRateValue, splitRate } from '../../lib/format';
+import { fmtSpeed } from '../../lib/format';
 import { useT, type TranslationKey } from '../../lib/i18n';
+import { usePhoneLayout } from '../../lib/phoneLayout';
 import { fetchSpeedDay } from '../../lib/speedHistory';
 import { useResource } from '../../lib/useResource';
 import { useToast } from '../../lib/toast';
 import { ScheduleSuspendField, fmtUntil } from './automation/ScheduleSuspend';
-import { useDraft, useFeatures } from './context';
+import { useDraft } from './context';
 import { NeutralSwitch, SettingRow, Sheet } from './controls';
-import { ModuleCard } from './ModuleToggle';
 
 /**
  * ScheduleCards edits the timetable: windows that pause, resume or cap the
@@ -244,11 +245,6 @@ function fmtClock(d: Date, locale: string): string {
   return new Intl.DateTimeFormat(locale || undefined, { hour: '2-digit', minute: '2-digit' }).format(d);
 }
 
-function fmtRate(bytesPerSecond: number): string {
-  const { value, unit } = splitRate(bytesPerSecond);
-  return `${fmtRateValue(value)} ${unit}`;
-}
-
 let keyCounter = 0;
 const freshKey = () => `k${Date.now().toString(36)}${keyCounter++}`;
 
@@ -448,21 +444,6 @@ export function ScheduleCards({ hue }: { hue: number }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rows, saving]);
 
-  // The module switch parks the timetable on the server or brings it back,
-  // outside this card's own save, so the card reads it again. An edit not
-  // saved yet stays, and the switch waits for it.
-  const { features } = useFeatures();
-  const scheduler = features.modules.find((m) => m.id === 'scheduler');
-  const parked = !!scheduler && !scheduler.enabled && scheduler.parked;
-  const moduleState = scheduler ? `${scheduler.enabled}/${scheduler.parked}` : '';
-  const seenState = useRef(moduleState);
-  useEffect(() => {
-    if (seenState.current === moduleState) return;
-    seenState.current = moduleState;
-    if (!dirty && !saving) reload();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [moduleState]);
-
   if (loading) return <LoadingState label={t('common.loading')} />;
   if (failed || rows === null) {
     return <ErrorState message={t('common.loadFailed')} retry={reload} retryLabel={t('common.retry')} />;
@@ -473,7 +454,6 @@ export function ScheduleCards({ hue }: { hue: number }) {
       <StateBanner
         hue={hue}
         live={live}
-        parked={parked}
         locale={locale}
         // The suspend routes answer with the suspension; the card's sentences
         // come from the full state, read again.
@@ -487,20 +467,8 @@ export function ScheduleCards({ hue }: { hue: number }) {
         }
       />
 
-      {/* Switched off, the windows are parked on the server and the card
-          folds, so Add cannot put a window in their place. */}
-      <ModuleCard
-        id="scheduler"
-        hue={hue + 1}
-        className="flex flex-col gap-4"
-        blocked={dirty || saving}
-        titleHint={t('settings.schedule.orderHint')}
-        titleRight={
-          <Button kind="secondary" icon={<IconAdd width={16} height={16} />} onClick={add}>
-            {t('settings.schedule.add')}
-          </Button>
-        }
-      >
+      <Card hue={hue + 1} className="flex flex-col gap-4">
+        <SectionTitle hint={t('settings.schedule.orderHint')}>{t('settings.module.scheduler')}</SectionTitle>
         {rows.length === 0 ? (
           <EmptyState art="clock" nested title={t('settings.schedule.empty')} />
         ) : (
@@ -550,7 +518,12 @@ export function ScheduleCards({ hue }: { hue: number }) {
             </ul>
           </>
         )}
-      </ModuleCard>
+        <CardFoot>
+          <Button kind="secondary" icon={<IconAdd width={16} height={16} />} onClick={add}>
+            {t('settings.schedule.add')}
+          </Button>
+        </CardFoot>
+      </Card>
     </>
   );
 }
@@ -577,14 +550,11 @@ function ErrorState({ message, retry, retryLabel }: { message: string; retry: ()
 function StateBanner({
   hue,
   live,
-  parked,
   locale,
   onSuspension,
 }: {
   hue: number;
   live: Live | null;
-  /** The Schedules module is switched off, its schedules waiting for the switch. */
-  parked: boolean;
   locale: string;
   onSuspension: () => void;
 }) {
@@ -598,7 +568,7 @@ function StateBanner({
     : state.paused
       ? t('settings.schedule.stateNow.paused')
       : state.limit > 0
-        ? t('settings.schedule.stateNow.limited', { rate: fmtRate(state.limit) })
+        ? t('settings.schedule.stateNow.limited', { rate: fmtSpeed(state.limit) })
         : t('settings.schedule.stateNow.running');
   const changeText = next
     ? t('settings.schedule.nextChange', { when: fmtWhen(new Date(next), locale) })
@@ -620,13 +590,7 @@ function StateBanner({
       <ScheduleSuspendField
         state={{ suspended, suspendedUntil }}
         onState={onSuspension}
-        blocked={
-          parked
-            ? t('settings.schedule.suspendParked')
-            : schedules === 0
-              ? t('settings.schedule.suspendNone')
-              : undefined
-        }
+        blocked={schedules === 0 ? t('settings.schedule.suspendNone') : undefined}
       />
     </Card>
   );
@@ -678,7 +642,8 @@ function EntryRow({
   now: Date;
   locale: string;
 }) {
-  const { t } = useT();
+  const { t, lang } = useT();
+  const compact = usePhoneLayout();
   const { entry } = row;
   const labels = useMemo(() => shortWeekdayLabels(locale), [locale]);
 
@@ -716,7 +681,7 @@ function EntryRow({
           type="button"
           onClick={onToggle}
           aria-haspopup="dialog"
-          aria-label={t('settings.schedule.edit')}
+          aria-label={`${t('settings.schedule.edit')}: ${description}`}
           className={`flex min-w-0 flex-1 basis-48 items-center gap-3 text-start ${entry.disabled ? 'opacity-55' : ''}`}
         >
           <span className="glim-num w-5 shrink-0 text-xs text-stone-textMuted">{index + 1}</span>
@@ -739,7 +704,7 @@ function EntryRow({
             line of their own they wrap too, rather than run out of the card. */}
         <div className="ms-auto flex min-w-0 flex-wrap items-center justify-end gap-1.5">
           <IconBadge
-            labelled
+            labelled={!compact}
             icon={<IconPencil width={16} height={16} />}
             hue={index}
             title={t('settings.schedule.edit')}
@@ -747,7 +712,7 @@ function EntryRow({
             onClick={onToggle}
           />
           <IconBadge
-            labelled
+            labelled={!compact}
             icon={<IconMoveUp width={16} height={16} />}
             hue={index}
             title={t('settings.schedule.moveUp')}
@@ -756,7 +721,7 @@ function EntryRow({
             onClick={() => onMove(-1)}
           />
           <IconBadge
-            labelled
+            labelled={!compact}
             icon={<IconMoveDown width={16} height={16} />}
             hue={index}
             title={t('settings.schedule.moveDown')}
@@ -765,7 +730,7 @@ function EntryRow({
             onClick={() => onMove(1)}
           />
           <IconBadge
-            labelled
+            labelled={!compact}
             icon={<IconTrash width={16} height={16} />}
             hue={index}
             title={t('settings.schedule.remove')}
@@ -807,22 +772,25 @@ function EntryRow({
 
           <div className="flex flex-col gap-4">
             <SettingRow
-              control="short"
               label={t('settings.schedule.start')}
               hint={moment ? t('settings.schedule.confirmHint') : undefined}
             >
               <TimePicker
                 label={t('settings.schedule.start')}
                 value={entry.start}
-                onChange={(start) => onChange({ start })}
+                minuteStep={5}
+                onChange={(start) => start && onChange({ start })}
+                text={componentText(lang).timePicker}
               />
             </SettingRow>
             {!moment && (
-              <SettingRow control="short" label={t('settings.schedule.end')} hint={t('settings.schedule.endHint')}>
+              <SettingRow label={t('settings.schedule.end')} hint={t('settings.schedule.endHint')}>
                 <TimePicker
                   label={t('settings.schedule.end')}
                   value={entry.end}
-                  onChange={(end) => onChange({ end })}
+                  minuteStep={5}
+                  onChange={(end) => end && onChange({ end })}
+                  text={componentText(lang).timePicker}
                 />
               </SettingRow>
             )}
@@ -867,292 +835,6 @@ function ActionSelect({
   );
 }
 
-/**
- * The time picker replaces a native <input type="time">, whose spinner cannot
- * be styled. A compact "HH:MM" button opens a portaled popover with an hour
- * column and a minute column in five-minute steps, placed off the trigger and
- * clamped into the viewport.
- *
- * The window scroll listener ignores scrolls inside the panel, or the columns
- * would close it, and nothing focuses or scrolls before the position is
- * measured, or the browser's own scroll would trip that listener. Only one
- * picker is open at a time.
- */
-const MINUTE_STEP = 5;
-
-/** The open picker's close function, called when another opens. */
-let closeOpenTimePicker: (() => void) | null = null;
-
-function pad2(n: number): string {
-  return String(n).padStart(2, '0');
-}
-
-function TimePicker({ value, onChange, label }: { value: string; onChange: (v: string) => void; label: string }) {
-  const clock = parseClock(value);
-  const hour = clock?.h ?? 0;
-  const minute = clock?.m ?? 0;
-
-  const [open, setOpen] = useState(false);
-  // null until the position is measured; see the note above.
-  const [at, setAt] = useState<{ left: number; top: number } | null>(null);
-  const trigger = useRef<HTMLButtonElement>(null);
-  const panel = useRef<HTMLDivElement>(null);
-
-  // A stored minute off the step stays reachable and visible.
-  const minutes = useMemo(() => {
-    const list: number[] = [];
-    for (let m = 0; m < 60; m += MINUTE_STEP) list.push(m);
-    if (!list.includes(minute)) list.push(minute);
-    return list.sort((a, b) => a - b);
-  }, [minute]);
-
-  const close = useCallback(() => {
-    setOpen(false);
-    setAt(null);
-  }, []);
-
-  function toggle() {
-    if (open) {
-      close();
-      return;
-    }
-    closeOpenTimePicker?.();
-    closeOpenTimePicker = close;
-    setOpen(true);
-  }
-
-  useEffect(() => {
-    if (!open) return;
-    return () => {
-      if (closeOpenTimePicker === close) closeOpenTimePicker = null;
-    };
-  }, [open, close]);
-
-  // Measured with the panel's real size, which depends on the columns and the
-  // scrollbar gutter.
-  useLayoutEffect(() => {
-    if (!open) return;
-    const place = () => {
-      const r = trigger.current?.getBoundingClientRect();
-      const box = panel.current?.getBoundingClientRect();
-      if (!r || !box) return;
-      const margin = 8;
-      const left = Math.min(Math.max(r.left, margin), Math.max(margin, window.innerWidth - box.width - margin));
-      const below = r.bottom + 6;
-      const top =
-        below + box.height <= window.innerHeight - margin || r.top - 6 - box.height < margin
-          ? below
-          : r.top - 6 - box.height;
-      setAt({ left, top });
-    };
-    place();
-  }, [open]);
-
-  useEffect(() => {
-    if (!open) return;
-    const onPointerDown = (e: PointerEvent) => {
-      const target = e.target as Node;
-      if (panel.current?.contains(target) || trigger.current?.contains(target)) return;
-      close();
-    };
-    // Caught on the way down and passed no further, so Escape closes the
-    // picker alone and not the window it stands in as well.
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return;
-      e.stopPropagation();
-      close();
-      trigger.current?.focus();
-    };
-    // Capturing, to see scrolls in any ancestor; the panel's own are ignored.
-    const onScroll = (e: Event) => {
-      if (panel.current?.contains(e.target as Node)) return;
-      close();
-    };
-    document.addEventListener('pointerdown', onPointerDown, true);
-    document.addEventListener('keydown', onKey, true);
-    window.addEventListener('scroll', onScroll, true);
-    window.addEventListener('resize', close);
-    return () => {
-      document.removeEventListener('pointerdown', onPointerDown, true);
-      document.removeEventListener('keydown', onKey, true);
-      window.removeEventListener('scroll', onScroll, true);
-      window.removeEventListener('resize', close);
-    };
-  }, [open, close]);
-
-  const shown = clock ? `${pad2(hour)}:${pad2(minute)}` : value;
-
-  return (
-    <>
-      <button
-        ref={trigger}
-        type="button"
-        // A clock reads left to right in every language.
-        dir="ltr"
-        aria-haspopup="dialog"
-        aria-expanded={open}
-        aria-label={label}
-        onClick={toggle}
-        // A field like the name and the dropdown beside it, and the clock says
-        // what opens.
-        className={`${FIELD_TRIGGER} glim-num flex w-full items-center gap-2 ps-3 pe-2.5 text-start text-sm`}
-      >
-        <span className="min-w-0 flex-1">{shown}</span>
-        <IconSchedules width={16} height={16} className="shrink-0 text-stone-textSub" />
-      </button>
-      {open &&
-        createPortal(
-          <div
-            ref={panel}
-            dir="ltr"
-            role="dialog"
-            aria-label={label}
-            className="glim-card glim-overlay fixed z-[2147483647] flex gap-1 p-1"
-            style={{
-              left: at?.left ?? 0,
-              top: at?.top ?? 0,
-              // Hidden for the frame before it is measured.
-              visibility: at ? undefined : 'hidden',
-            }}
-          >
-            <TimeColumn
-              name="HH"
-              values={HOURS}
-              value={hour}
-              ready={at !== null}
-              onPick={(h) => onChange(`${pad2(h)}:${pad2(minute)}`)}
-            />
-            <TimeColumn
-              name="MM"
-              values={minutes}
-              value={minute}
-              ready={at !== null}
-              onPick={(m) => onChange(`${pad2(hour)}:${pad2(m)}`)}
-            />
-          </div>,
-          document.body,
-        )}
-    </>
-  );
-}
-
-const HOURS = Array.from({ length: 24 }, (_, i) => i);
-
-/**
- * TimeColumn is one column of the time picker. `name` is "HH" or "MM", format
- * tokens that read the same in every language. Arrow keys select as they move,
- * Home and End jump to the ends, left and right switch columns, and a roving
- * tabindex keeps the column one tab stop.
- */
-function TimeColumn({
-  name,
-  values,
-  value,
-  ready,
-  onPick,
-}: {
-  name: string;
-  values: number[];
-  value: number;
-  ready: boolean;
-  onPick: (v: number) => void;
-}) {
-  const list = useRef<HTMLDivElement>(null);
-
-  /**
-   * Centres the chosen option in this column only, by scrollTop, since
-   * scrollIntoView would also scroll the page and close the popover.
-   */
-  const centre = useCallback((el: HTMLElement) => {
-    const box = list.current;
-    if (!box) return;
-    const r = el.getBoundingClientRect();
-    const b = box.getBoundingClientRect();
-    box.scrollTop += r.top - b.top - (b.height - r.height) / 2;
-  }, []);
-
-  // Only once placed, or scrolling to the option would move the page.
-  useEffect(() => {
-    if (!ready) return;
-    const el = list.current?.querySelector('[aria-selected="true"]');
-    if (el instanceof HTMLElement) centre(el);
-  }, [ready, centre]);
-
-  function step(delta: number) {
-    const i = values.indexOf(value);
-    const next = values[Math.min(values.length - 1, Math.max(0, (i < 0 ? 0 : i) + delta))];
-    if (next === undefined || next === value) return;
-    onPick(next);
-    // Focus follows the selection, without scrolling the page.
-    const el = list.current?.querySelector(`[data-value="${next}"]`);
-    if (el instanceof HTMLElement) {
-      el.focus({ preventScroll: true });
-      centre(el);
-    }
-  }
-
-  function onKeyDown(e: React.KeyboardEvent<HTMLDivElement>) {
-    const sideways = e.key === 'ArrowLeft' || e.key === 'ArrowRight';
-    if (sideways) {
-      const panel = e.currentTarget.parentElement;
-      const columns = panel ? Array.from(panel.children) : [];
-      const mine = columns.indexOf(e.currentTarget);
-      const other = columns[mine === 0 ? 1 : 0];
-      const focus = other?.querySelector('[aria-selected="true"]');
-      if (focus instanceof HTMLElement) {
-        e.preventDefault();
-        focus.focus();
-      }
-      return;
-    }
-    if (e.key === 'ArrowDown') {
-      e.preventDefault();
-      step(1);
-    } else if (e.key === 'ArrowUp') {
-      e.preventDefault();
-      step(-1);
-    } else if (e.key === 'Home') {
-      e.preventDefault();
-      step(-values.length);
-    } else if (e.key === 'End') {
-      e.preventDefault();
-      step(values.length);
-    }
-  }
-
-  return (
-    <div
-      ref={list}
-      role="listbox"
-      aria-label={name}
-      onKeyDown={onKeyDown}
-      className="glim-num h-44 w-14 overflow-y-auto rounded-[var(--radius-control)] bg-stone-surface2 p-1"
-    >
-      {values.map((v) => {
-        const on = v === value;
-        return (
-          <button
-            key={v}
-            type="button"
-            role="option"
-            data-value={v}
-            aria-selected={on}
-            tabIndex={on ? 0 : -1}
-            onClick={() => onPick(v)}
-            className={`block w-full rounded-[var(--radius-control)] px-1.5 py-1 text-center text-sm transition-colors ${
-              on
-                ? 'bg-accent text-accentContrast'
-                : 'text-stone-textSub hover:bg-hover hover:text-stone-text'
-            }`}
-          >
-            {pad2(v)}
-          </button>
-        );
-      })}
-    </div>
-  );
-}
-
 const DAY_PRESETS: { id: 'every' | 'weekdays' | 'weekends'; days: number[] }[] = [
   { id: 'every', days: PRESET_EVERYDAY },
   { id: 'weekdays', days: PRESET_WEEKDAYS },
@@ -1185,7 +867,6 @@ function DayPicker({
           select="one"
           variant="well"
           size="sm"
-          inline
           hug
           label={t('settings.schedule.days')}
           active={mode}
@@ -1206,7 +887,6 @@ function DayPicker({
             select="many"
             variant="well"
             size="sm"
-            inline
             hug
             label={t('settings.schedule.days')}
             active={chosen}

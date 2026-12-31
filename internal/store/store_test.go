@@ -471,6 +471,7 @@ func TestALinkTheOwnerAddedStaysTheOwnersAfterARestart(t *testing.T) {
 	for _, task := range []core.Task{
 		{ID: "owner", URL: "https://www.youtube.com/watch?v=members", CreatedAt: time.Now(), AddedByAdmin: true},
 		{ID: "member", URL: "https://www.youtube.com/watch?v=public", CreatedAt: time.Now()},
+		{ID: "copied", URL: "https://www.youtube.com/watch?v=copied", CreatedAt: time.Now(), FromClipboard: true},
 	} {
 		if err := s.Save(&task); err != nil {
 			t.Fatal(err)
@@ -491,6 +492,30 @@ func TestALinkTheOwnerAddedStaysTheOwnersAfterARestart(t *testing.T) {
 		if want := got.ID == "owner"; got.AddedByAdmin != want {
 			t.Errorf("%s: added by the owner = %v after a restart, want %v", got.ID, got.AddedByAdmin, want)
 		}
+		if want := got.ID == "copied"; got.FromClipboard != want {
+			t.Errorf("%s: from the clipboard = %v after a restart, want %v", got.ID, got.FromClipboard, want)
+		}
+	}
+}
+
+func TestHowFarALinkMayLeadSurvivesARestart(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "tasks.db")
+	s, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Save(&core.Task{ID: "feed", URL: "https://host.example/a.bin", CreatedAt: time.Now(), Reach: 1}); err != nil {
+		t.Fatal(err)
+	}
+	s.Close()
+	again, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer again.Close()
+	all, err := again.All()
+	if err != nil || len(all) != 1 || all[0].Reach != 1 {
+		t.Errorf("reloaded %+v (%v), want the link with its reach of 1", all, err)
 	}
 }
 

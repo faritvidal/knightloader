@@ -99,7 +99,6 @@ export const SETTINGS_INDEX: Record<string, SettingsCard[]> = {
   downloads: [
     {
       title: 'settings.downloads.locationTitle',
-      // The folder check is the card's second group, under a heading of its own.
       rows: [
         { key: 'settings.downloadDir', hint: 'settings.downloadDirHint' },
         { key: 'settings.subfolderByPackage' },
@@ -146,11 +145,11 @@ export const SETTINGS_INDEX: Record<string, SettingsCard[]> = {
     {
       title: 'settings.downloads.limitsTitle',
       rows: [
-        { key: 'settings.maxConcurrent', hint: 'settings.maxConcurrentHint' },
+        { key: 'settings.maxConcurrent' },
         { key: 'settings.maxPerHost', hint: 'settings.maxPerHostHint' },
         { key: 'settings.chunks', hint: 'settings.chunksHint' },
         { key: 'settings.multiSource', hint: 'settings.multiSourceHint' },
-        { key: 'settings.globalSpeedLimit', hint: 'settings.speedHint' },
+        { key: 'settings.globalSpeedLimit' },
         { key: 'settings.maxRetries', hint: 'settings.maxRetriesHint' },
         { key: 'settings.resumeOnStart', hint: 'settings.resumeOnStartHint' },
         { key: 'settings.keepFinishedDays', hint: 'settings.keepFinishedDaysHint' },
@@ -192,8 +191,8 @@ export const SETTINGS_INDEX: Record<string, SettingsCard[]> = {
       title: 'settings.module.feeds',
       hint: 'settings.feeds.titleHint',
       rows: [
-        { key: 'settings.feeds.import', hint: 'settings.feeds.importHint' },
-        { key: 'settings.feeds.export', hint: 'settings.feeds.exportHint' },
+        { key: 'settings.feeds.import' },
+        { key: 'settings.feeds.export' },
         { key: 'settings.feeds.kind', hint: 'settings.feeds.kindHint' },
         { key: 'settings.feeds.url', hint: 'settings.feeds.urlHint' },
         { key: 'settings.feeds.channelUrl', hint: 'settings.feeds.channelUrlHint' },
@@ -299,17 +298,15 @@ export const SETTINGS_INDEX: Record<string, SettingsCard[]> = {
       title: 'settings.autoBackup.title',
       hint: 'settings.autoBackup.titleHint',
       rows: [
-        { key: 'settings.backupCard.everyDays', hint: 'settings.autoBackup.intervalHint' },
-        { key: 'settings.backupCard.at', hint: 'settings.backupCard.atHint' },
-        { key: 'settings.backupCard.keep', hint: 'settings.autoBackup.keepHint' },
+        { key: 'settings.autoBackup.interval' },
+        { key: 'settings.backupCard.at' },
+        { key: 'settings.backupCard.keep' },
         { key: 'settings.backupCard.folder', hint: 'settings.autoBackup.whereHint' },
       ],
       // The sign-ins switch and the buttons, with no anchor of their own. The
       // restore's strings stay out: its dialog exists only once a file is chosen.
       also: [
         'settings.backupCard.credentials',
-        'settings.backupCard.set',
-        'settings.backupCard.remove',
         'settings.system.backupButton',
         'settings.system.restoreButton',
       ],
@@ -327,36 +324,35 @@ export const SETTINGS_INDEX: Record<string, SettingsCard[]> = {
 
   // The `{appearance && …}` half of the same component.
   appearance: [
-    // The window's switches carry the tray menu's own words. A browser tab
-    // draws the card with a sentence in their place and the keep awake switch.
+    // The window's switches carry the tray menu's own words.
     {
       title: 'settings.window.title',
+      desktop: true,
       hint: 'settings.window.hint',
       rows: [
         { key: 'tray.startHidden', hint: 'settings.window.startHiddenHint' },
         { key: 'tray.closeToTray', hint: 'settings.window.closeToTrayHint' },
-        { key: 'tray.minimiseToTray', hint: 'settings.window.minimiseToTrayHint' },
-        { key: 'tray.captcha', hint: 'settings.window.captchaHint' },
+        { key: 'tray.minimiseToTray' },
+        { key: 'tray.captcha' },
         { key: 'settings.module.keepawake', hint: 'settings.downloads.keepAwakeHint' },
       ],
       body: [
         'settings.window.noTray',
-        'settings.window.desktopOnly',
         'tray.raiseOff',
         'tray.raiseFront',
         'tray.raiseFocus',
-        'settings.downloads.keepAwakeContainerHint',
       ],
     },
     {
       title: 'settings.look.displayTitle',
       rows: [
         { key: 'lang.label' },
+        { key: 'settings.speedUnit', hint: 'settings.speedUnitHint' },
         { key: 'settings.region', hint: 'settings.regionHint' },
         { key: 'settings.theme', hint: 'settings.themeHint' },
         { key: 'settings.oled', hint: 'settings.oledHint' },
         { key: 'settings.toneStrength' },
-        { key: 'settings.shape', hint: 'settings.shapeHint' },
+        { key: 'settings.shape' },
         { key: 'settings.motion.title', hint: 'settings.motion.hint' },
         { key: 'settings.light.title', hint: 'settings.light.hint' },
         { key: 'settings.glyphs.title', hint: 'settings.glyphs.hint' },
@@ -376,21 +372,22 @@ export const SETTINGS_INDEX: Record<string, SettingsCard[]> = {
         { key: 'settings.labels.buttons' },
         { key: 'settings.labels.sidebar', hint: 'settings.axisSidebarHint' },
         { key: 'settings.labels.tabs' },
-        { key: 'settings.labels.bottombar', hint: 'settings.axisBottombarHint' },
       ],
     },
     {
       title: 'settings.sidebar.title',
       rows: [
         { key: 'settings.sidebar.overview', hint: 'settings.sidebar.overviewHint' },
-        { key: 'settings.sidebar.accounts', hint: 'settings.sidebar.accountsHint' },
-        { key: 'settings.sidebar.instances', hint: 'settings.sidebar.instancesHint' },
+        { key: 'settings.sidebar.accounts' },
+        { key: 'settings.sidebar.instances' },
       ],
     },
     {
       title: 'settings.colours',
-      // The heading over the colours of the two speed graphs.
-      rows: [{ key: 'settings.lines.title' }],
+      rows: [
+        { key: 'settings.lines.download', hint: 'settings.lines.downloadHint' },
+        { key: 'settings.lines.seeding', hint: 'settings.lines.seedingHint' },
+      ],
       // The other rows are captions beside a bare Toggle, with no anchor.
       also: [
         'settings.accent',
@@ -401,14 +398,10 @@ export const SETTINGS_INDEX: Record<string, SettingsCard[]> = {
         'settings.rainbowRotate',
         'settings.rainbowPaletteLabel',
         'settings.accentReset',
-        'settings.lines.download',
-        'settings.lines.seeding',
       ],
       body: [
         'settings.accentHint',
         'settings.toneHint',
-        'settings.lines.downloadHint',
-        'settings.lines.seedingHint',
         // The accent's (i) while rainbow mode owns the colours.
         'settings.accentRainbowOwns',
         'settings.rainbowHint',
@@ -420,33 +413,6 @@ export const SETTINGS_INDEX: Record<string, SettingsCard[]> = {
   ],
 
   accounts: [
-    {
-      title: 'settings.accounts.freeTitle',
-      rows: [{ key: 'settings.accounts.allowFree', hint: 'settings.accounts.allowFreeHint' }],
-    },
-    // The solver rows are named by the server. When the accounts start and
-    // the test captcha are the card's groups under the picture.
-    {
-      title: 'settings.captcha.orderTitle',
-      hint: 'settings.captcha.orderHint',
-      rows: [
-        { key: 'settings.captcha.whenTitle' },
-        { key: 'settings.captcha.onlyUnwatched', hint: 'settings.captcha.onlyUnwatchedHint' },
-        { key: 'settings.captcha.wait', hint: 'settings.captcha.waitHint' },
-        { key: 'settings.captcha.testTitle' },
-        { key: 'settings.captcha.testKind', hint: 'settings.captcha.testKindHint' },
-        { key: 'settings.captcha.test', hint: 'settings.captcha.testHint' },
-        { key: 'settings.captcha.testSolvers', hint: 'settings.captcha.testSolversHint' },
-      ],
-      // The hint sends the reader to the captcha accounts card by its name.
-      also: ['accounts.captcha.title'],
-      body: [
-        'settings.captcha.orderIntro',
-        'settings.captcha.orderEmpty',
-        'settings.modules.about.captcha',
-        'settings.modules.reason.captchaNoJD',
-      ],
-    },
     // The fields are in the windows the tiles open, so they lead to the card.
     {
       title: 'accounts.newAccount',
@@ -454,6 +420,7 @@ export const SETTINGS_INDEX: Record<string, SettingsCard[]> = {
       also: [
         'accounts.accountLabel',
         'accounts.server.hostField',
+        'accounts.server.protocol',
         'accounts.usenet.host',
         'accounts.usenet.port',
         'accounts.usenet.tls',
@@ -468,9 +435,9 @@ export const SETTINGS_INDEX: Record<string, SettingsCard[]> = {
       body: [
         'accounts.debrid.hint',
         'accounts.captcha.hint',
-        'accounts.captcha.jd',
         'accounts.server.hint',
         'accounts.server.hostHint',
+        'accounts.server.protocolHint',
         'accounts.accountLabelHint',
         'accounts.keyLabel',
         'accounts.keyHint',
@@ -488,8 +455,23 @@ export const SETTINGS_INDEX: Record<string, SettingsCard[]> = {
     {
       title: 'accounts.routing.priorityTitle',
       hint: 'accounts.routing.orderHint',
-      rows: [],
-      body: ['accounts.routing.orderHintTorrents', 'accounts.routing.priorityIntro', 'accounts.routing.priorityAutoHint'],
+      rows: [{ key: 'settings.accounts.allowFree', hint: 'settings.accounts.allowFreeHint' }],
+      body: ['accounts.routing.priorityAutoHint'],
+    },
+    // The solver rows are named by the server.
+    {
+      title: 'settings.captcha.orderTitle',
+      hint: 'settings.captcha.orderHint',
+      rows: [
+        { key: 'settings.captcha.onlyUnwatched', hint: 'settings.captcha.onlyUnwatchedHint' },
+        { key: 'settings.captcha.wait', hint: 'settings.captcha.waitHint' },
+      ],
+      // The hint sends the reader to the captcha accounts card by its name.
+      also: ['accounts.captcha.title'],
+      body: [
+        'settings.captcha.orderEmpty',
+        'settings.modules.about.captcha',
+      ],
     },
   ],
 
@@ -501,8 +483,6 @@ export const SETTINGS_INDEX: Record<string, SettingsCard[]> = {
       also: [
         'settings.vpn.add',
         'settings.vpn.pick',
-        'settings.vpn.use',
-        'accounts.rowActions',
         'settings.vpn.col.port',
       ],
       // The empty card, and the picker's window, which opens from Add.
@@ -527,6 +507,10 @@ export const SETTINGS_INDEX: Record<string, SettingsCard[]> = {
         'settings.vpn.field.locationHint.azirevpn',
         'settings.vpn.field.locationHint.obscura',
         'settings.vpn.col.portHint',
+        'settings.vpn.configs.hint',
+        'settings.vpn.configs.inUse',
+        'settings.vpn.configs.name',
+        'settings.vpn.configs.nameHint',
       ],
     },
     {
@@ -593,8 +577,8 @@ export const SETTINGS_INDEX: Record<string, SettingsCard[]> = {
       title: 'pairing.phraseTitle',
       hint: 'pairing.phraseHint',
       rows: [],
-      // The two tiles, the word fields, the words' window and the sub-card
-      // of a group without a relay.
+      // The two tiles, the word fields, the words' window and the notice of a
+      // group without a relay.
       also: [
         'pairing.create',
         'pairing.enter',
@@ -611,12 +595,12 @@ export const SETTINGS_INDEX: Record<string, SettingsCard[]> = {
     // The card in the phrase card's place once the pairing is in a fortress,
     // with the (i) of its Change.
     { title: 'pairing.movedTitle', rows: [], body: ['pairing.fortressChangePhraseAbout'] },
+    { title: 'pairing.pendingTitle', hint: 'pairing.pendingTip', rows: [] },
+    { title: 'pairing.behindTitle', hint: 'pairing.behindTip', rows: [] },
     {
       title: 'instances.title',
       hint: 'pairing.groupHint',
       rows: [],
-      // How a member of the group is reached, and the state of one that is away.
-      also: ['pairing.direct', 'pairing.viaRelay', 'instances.notReachable'],
     },
     {
       title: 'settings.access.identity.title',
@@ -636,27 +620,26 @@ export const SETTINGS_INDEX: Record<string, SettingsCard[]> = {
     // GlimStone's fortress below the relay, worded in its own texts but for
     // these, which say where the phrase comes from.
     { title: 'pairing.fortressTitle', rows: [], body: ['pairing.fortressOutHint', 'pairing.fortressPhraseWhere'] },
-    // The name of this server in the fortress, once KnightLoader is in one.
-    {
-      title: 'pairing.fortressDeviceTitle',
-      rows: [{ key: 'pairing.fortressDeviceName', hint: 'pairing.fortressDeviceHint' }],
-    },
   ],
 
   access: [
     // The sign-in tile above it is GlimStone's and draws its own cards.
     {
-      title: 'master.title',
+      title: 'master.lockTitle',
       desktop: true,
       rows: [
-        { key: 'master.title', hint: 'master.hint' },
         { key: 'master.lockAfter', hint: 'master.lockAfterHint' },
       ],
     },
     {
-      title: 'settings.appKeyTitle',
+      title: 'hosts.title',
+      hint: 'hosts.hint',
+      rows: [],
+      also: ['hosts.name'],
+    },
+    {
+      title: 'settings.nav.network',
       rows: [
-        { key: 'settings.appKeyTitle', hint: 'settings.appKeyHint' },
         { key: 'settings.access.trustedProxies', hint: 'settings.access.trustedProxiesHint' },
         { key: 'settings.module.downloadclient', hint: 'settings.modules.about.downloadclient' },
       ],
@@ -666,7 +649,8 @@ export const SETTINGS_INDEX: Record<string, SettingsCard[]> = {
   advanced: [
     {
       title: 'settings.advanced.retryTitle',
-      rows: [{ key: 'settings.advanced.retryTries', hint: 'settings.advanced.retryTriesHint' }],
+      hint: 'settings.advanced.retryTriesHint',
+      rows: [],
     },
     {
       title: 'settings.dbmaint.title',
@@ -751,11 +735,8 @@ export const SETTINGS_INDEX: Record<string, SettingsCard[]> = {
         'settings.rules.sectionIf',
         'settings.rules.sectionThen',
       ],
-      // The (i) inside the Import and Export buttons, the variables menu's,
-      // and the open rule's.
+      // The (i) of the variables menu and of the open rule.
       body: [
-        'settings.rules.importTitle',
-        'settings.rules.exportTitle',
         'settings.rules.variablesHint',
         'settings.rules.nameHint',
         'settings.rules.ifHint',
@@ -841,9 +822,6 @@ export const SETTINGS_INDEX: Record<string, SettingsCard[]> = {
         { key: 'settings.reconnect.interpreter', hint: 'settings.reconnect.interpreterHint' },
         { key: 'settings.reconnect.interpreterArgs', hint: 'settings.reconnect.interpreterArgsHint' },
         { key: 'settings.reconnect.script', hint: 'settings.reconnect.scriptHint' },
-        { key: 'settings.reconnect.router', hint: 'settings.reconnect.routerHint' },
-        { key: 'settings.reconnect.username', hint: 'settings.reconnect.usernameHint' },
-        { key: 'settings.reconnect.password', hint: 'settings.reconnect.passwordHint' },
         // The requests' own heading inside the card.
         { key: 'settings.reconnect.requests', hint: 'settings.reconnect.requestsHint' },
         { key: 'settings.reconnect.requestMethod' },
@@ -852,7 +830,16 @@ export const SETTINGS_INDEX: Record<string, SettingsCard[]> = {
         { key: 'settings.reconnect.requestBody', hint: 'settings.reconnect.requestBodyHint' },
         { key: 'settings.reconnect.importLabel', hint: 'settings.reconnect.importHint' },
       ],
-      body: ['settings.modules.about.reconnect', 'settings.reconnect.upnpState'],
+      body: ['settings.modules.about.reconnect', 'settings.reconnect.upnpState', 'settings.reconnect.passwordArgHint'],
+    },
+    {
+      title: 'picture.reconnect.router',
+      rows: [
+        { key: 'settings.reconnect.router', hint: 'settings.reconnect.routerHint' },
+        { key: 'settings.reconnect.username', hint: 'settings.reconnect.usernameHint' },
+        { key: 'settings.reconnect.password', hint: 'settings.reconnect.passwordHint' },
+      ],
+      also: ['settings.reconnect.routerFind'],
     },
     {
       title: 'settings.reconnect.checkTitle',
@@ -941,18 +928,14 @@ export const SETTINGS_INDEX: Record<string, SettingsCard[]> = {
         { key: 'settings.resolvers.embedNfo', hint: 'settings.resolvers.embedNfoHint' },
       ],
     },
-    // Three groups under headings of their own, each a row to land on.
     {
       title: 'settings.resolvers.filesCard',
       rows: [
-        { key: 'settings.resolvers.filesTitle' },
         { key: 'settings.resolvers.playlist' },
         { key: 'settings.resolvers.outputTitle', hint: 'settings.resolvers.outputHint' },
-        { key: 'settings.resolvers.measureTitle' },
         { key: 'settings.resolvers.measure', hint: 'settings.resolvers.measureHint' },
         { key: 'settings.resolvers.measureShortPercent', hint: 'settings.resolvers.measureShortPercentHint' },
         { key: 'settings.resolvers.measureFailOnShort', hint: 'settings.resolvers.measureFailOnShortHint' },
-        { key: 'settings.resolvers.liveTitle' },
         { key: 'settings.resolvers.live', hint: 'settings.resolvers.liveHint' },
         { key: 'settings.resolvers.liveFromStart', hint: 'settings.resolvers.liveFromStartHint' },
         { key: 'settings.resolvers.liveMaxMinutes', hint: 'settings.resolvers.liveMaxMinutesHint' },
@@ -1044,37 +1027,51 @@ export const SETTINGS_INDEX: Record<string, SettingsCard[]> = {
       hint: 'settings.torrents.crossSeedHint',
       rows: [
         { key: 'settings.torrents.crossSeedOn', hint: 'settings.torrents.crossSeedOnHint' },
-        { key: 'settings.torrents.crossSeedApiKey', hint: 'settings.torrents.crossSeedApiKeyHint' },
-        { key: 'settings.torrents.crossSeedAnnounce', hint: 'settings.torrents.crossSeedAnnounceHint' },
-        { key: 'settings.torrents.crossSeedIndexers', hint: 'settings.torrents.crossSeedIndexersHint' },
-        { key: 'settings.torrents.crossSeedIndexerName', hint: 'settings.torrents.crossSeedIndexerNameHint' },
-        { key: 'settings.torrents.crossSeedIndexerUrl', hint: 'settings.torrents.crossSeedIndexerUrlHint' },
         { key: 'settings.torrents.crossSeedLinkMode', hint: 'settings.torrents.crossSeedLinkModeHint' },
         { key: 'settings.torrents.crossSeedLinkDir', hint: 'settings.torrents.crossSeedLinkDirHint' },
         { key: 'settings.torrents.crossSeedCategory', hint: 'settings.torrents.crossSeedCategoryHint' },
-        { key: 'settings.torrents.crossSeedDaemon', hint: 'settings.torrents.crossSeedDaemonHint' },
-        { key: 'settings.torrents.crossSeedDaemonUrl', hint: 'settings.torrents.crossSeedDaemonUrlHint' },
-        { key: 'settings.torrents.crossSeedDaemonFolder', hint: 'settings.torrents.crossSeedDaemonFolderHint' },
-        { key: 'settings.torrents.crossSeedLog', hint: 'settings.torrents.crossSeedLogHint' },
+      ],
+    },
+    // One card each for RED and OPS, under the site's own name. They show, as
+    // the three cards below them, while cross-seeding is on.
+    {
+      title: 'settings.torrents.crossSeedTitle',
+      rows: [
+        { key: 'settings.torrents.crossSeedApiKey', hint: 'settings.torrents.crossSeedApiKeyHint' },
+        { key: 'settings.torrents.crossSeedAnnounce', hint: 'settings.torrents.crossSeedAnnounceHint' },
+      ],
+      also: ['settings.torrents.crossSeedTestKey'],
+      body: ['settings.torrents.crossSeedGazelleHint', 'settings.torrents.crossSeedTestKeyHint'],
+    },
+    {
+      title: 'settings.torrents.crossSeedIndexers',
+      hint: 'settings.torrents.crossSeedIndexersHint',
+      rows: [
+        { key: 'settings.torrents.crossSeedIndexerName', hint: 'settings.torrents.crossSeedIndexerNameHint' },
+        { key: 'settings.torrents.crossSeedIndexerUrl', hint: 'settings.torrents.crossSeedIndexerUrlHint' },
       ],
       also: [
         'settings.torrents.crossSeedIndexerAdd',
         'settings.torrents.crossSeedIndexer',
-        'settings.torrents.crossSeedTestKey',
         'settings.torrents.crossSeedTestIndexer',
-        'settings.torrents.crossSeedTestDaemon',
       ],
-      // The sites' (i), the keys' hints beside the fields and the (i) inside
-      // each test button.
       body: [
-        'settings.torrents.crossSeedGazelleHint',
+        'settings.torrents.crossSeedIndexersEmpty',
         'settings.torrents.crossSeedIndexerKeyHint',
-        'settings.torrents.crossSeedDaemonKeyHint',
-        'settings.torrents.crossSeedTestKeyHint',
         'settings.torrents.crossSeedTestIndexerHint',
-        'settings.torrents.crossSeedTestDaemonHint',
       ],
     },
+    {
+      title: 'settings.torrents.crossSeedDaemon',
+      hint: 'settings.torrents.crossSeedDaemonHint',
+      rows: [
+        { key: 'settings.torrents.crossSeedDaemonUrl', hint: 'settings.torrents.crossSeedDaemonUrlHint' },
+        { key: 'settings.torrents.crossSeedDaemonFolder', hint: 'settings.torrents.crossSeedDaemonFolderHint' },
+      ],
+      also: ['settings.torrents.crossSeedTestDaemon'],
+      body: ['settings.torrents.crossSeedDaemonKeyHint', 'settings.torrents.crossSeedTestDaemonHint'],
+    },
+    { title: 'settings.torrents.crossSeedLog', hint: 'settings.torrents.crossSeedLogHint', rows: [] },
   ],
 
   automation: [
@@ -1118,7 +1115,7 @@ export const SETTINGS_INDEX: Record<string, SettingsCard[]> = {
         { key: 'settings.playback.pausedMinutes', hint: 'settings.playback.pausedMinutesHint' },
         { key: 'settings.playback.holdExtraction', hint: 'settings.playback.holdExtractionHint' },
       ],
-      also: ['settings.playback.add', 'settings.playback.kindHint', 'settings.playback.test', 'settings.playback.waive'],
+      also: ['settings.playback.add', 'settings.playback.test', 'settings.playback.waive'],
       body: ['settings.playback.empty', 'settings.playback.statusIdle'],
     },
     {
@@ -1208,6 +1205,7 @@ export const SETTINGS_INDEX: Record<string, SettingsCard[]> = {
         { key: 'settings.eventTargets.testResult', hint: 'settings.eventTargets.testHint' },
       ],
       also: [
+        'settings.modules.off',
         'settings.eventTargets.add',
         'settings.eventTargets.remove',
         'settings.eventTargets.test',
@@ -1304,7 +1302,6 @@ export const SETTINGS_INDEX: Record<string, SettingsCard[]> = {
       also: [
         'settings.health.openLog',
         'settings.selftest.run',
-        'settings.selftest.jd',
         'settings.selftest.ytdlp',
         'settings.selftest.folders',
         'settings.selftest.accounts',
@@ -1318,7 +1315,6 @@ export const SETTINGS_INDEX: Record<string, SettingsCard[]> = {
         'settings.health.loadFailed',
         'settings.selftest.never',
         'settings.selftest.accounts.readOnlyHint',
-        'settings.selftest.jd.missingAdvice',
         'settings.selftest.ytdlp.oldAdvice',
         'settings.selftest.folders.notWritableAdvice',
         'settings.selftest.clock.utcAdvice',
@@ -1331,6 +1327,14 @@ export const SETTINGS_INDEX: Record<string, SettingsCard[]> = {
         'settings.diagnostics.startupRecheckHint',
       ],
     },
+    {
+      title: 'settings.captcha.testTitle',
+      rows: [
+        { key: 'settings.captcha.testKind', hint: 'settings.captcha.testKindHint' },
+        { key: 'settings.captcha.test', hint: 'settings.captcha.testHint' },
+        { key: 'settings.captcha.testSolvers', hint: 'settings.captcha.testSolversHint' },
+      ],
+    },
     // The gap banner is indexed although it only shows after lines were lost,
     // and the file's problem sentences only while it is not written, which is
     // when somebody searches for them.
@@ -1341,7 +1345,6 @@ export const SETTINGS_INDEX: Record<string, SettingsCard[]> = {
         { key: 'settings.diagnostics.logSearch', hint: 'settings.diagnostics.logSearchHint' },
         { key: 'settings.diagnostics.logSource', hint: 'settings.diagnostics.logSourceHint' },
         { key: 'settings.diagnostics.logFollow', hint: 'settings.diagnostics.logFollowHint' },
-        { key: 'settings.diagnostics.fileTitle' },
         { key: 'settings.diagnostics.fileOn', hint: 'settings.diagnostics.fileOnHint' },
         { key: 'settings.diagnostics.fileSize', hint: 'settings.diagnostics.fileSizeHint' },
         { key: 'settings.diagnostics.fileKeep', hint: 'settings.diagnostics.fileKeepHint' },
@@ -1358,26 +1361,14 @@ export const SETTINGS_INDEX: Record<string, SettingsCard[]> = {
         'settings.diagnostics.fileDownload',
       ],
     },
-    // uid, gid and umask are local Stat readings without data-glim-label, so
-    // they go in `also`.
+    // uid, gid and umask are Stat readings without data-glim-label, so they go
+    // in `also`.
     {
-      title: 'settings.diagnostics.systemReportTitle',
-      hint: 'settings.diagnostics.subtitle',
-      rows: [
-        { key: 'settings.diagnostics.version' },
-        { key: 'settings.diagnostics.deployment' },
-        { key: 'settings.diagnostics.platform' },
-        { key: 'settings.owner.identityTitle', hint: 'settings.owner.identityHint' },
-      ],
-      also: [
-        'settings.diagnostics.download',
-        'settings.owner.uid',
-        'settings.owner.gid',
-        'settings.owner.umask',
-        'settings.owner.asked',
-      ],
+      title: 'settings.owner.identityTitle',
+      hint: 'settings.owner.identityHint',
+      rows: [],
+      also: ['settings.owner.uid', 'settings.owner.gid', 'settings.owner.umask', 'settings.owner.asked'],
       body: [
-        'settings.diagnostics.downloadHint',
         'settings.owner.umaskUnknown',
         'settings.owner.envIgnored',
         'settings.owner.envApplied',
@@ -1388,6 +1379,17 @@ export const SETTINGS_INDEX: Record<string, SettingsCard[]> = {
         'settings.owner.noOwners',
       ],
     },
+    {
+      title: 'settings.diagnostics.systemReportTitle',
+      hint: 'settings.diagnostics.subtitle',
+      rows: [
+        { key: 'settings.diagnostics.version' },
+        { key: 'settings.diagnostics.deployment' },
+        { key: 'settings.diagnostics.platform' },
+      ],
+      also: ['settings.diagnostics.download'],
+      body: ['settings.diagnostics.downloadHint'],
+    },
   ],
 
   help: [
@@ -1397,8 +1399,8 @@ export const SETTINGS_INDEX: Record<string, SettingsCard[]> = {
       title: 'versionCard.title',
       hint: 'versionCard.hint',
       rows: [{ key: 'versionCard.auto', hint: 'versionCard.autoHint' }],
-      // Why a container and a Flatpak refuse the switch.
-      body: ['settings.look.updatesRefusedContainer', 'settings.look.updatesRefusedStore'],
+      // Why a container, a Flatpak and a Linux package refuse the switch.
+      body: ['settings.look.updatesRefusedContainer', 'settings.look.updatesRefusedStore', 'settings.look.updatesRefusedPackage'],
       also: ['versionCard.whatsNew', 'versionCard.check', 'versionCard.update', 'versionCard.guide'],
     },
     {
@@ -1412,7 +1414,9 @@ export const SETTINGS_INDEX: Record<string, SettingsCard[]> = {
       body: [
         'settings.resolvers.toolsShadowedOlder',
         'settings.resolvers.toolsManagedBroken',
-        'settings.info.statusWaitsHint',
+        // Only the desktop app on Linux draws this switch, so a search finds the card.
+        'componentsCard.system',
+        'componentsCard.systemHint',
       ],
       also: ['componentsCard.update'],
     },

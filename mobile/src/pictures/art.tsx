@@ -68,7 +68,7 @@ export function Kit({
 
 /** LitCircle draws a circle as the kit draws a body: its upper left half in the
  *  tone and the rest in the tone's shade. */
-export function LitCircle({ cx, cy, r, tone, paint }: { cx: number; cy: number; r: number; tone: 'accent' | 'ok'; paint: ArtPalette }) {
+export function LitCircle({ cx, cy, r, tone, paint }: { cx: number; cy: number; r: number; tone: 'accent' | 'ok' | 'stone'; paint: ArtPalette }) {
   const k = r / Math.SQRT2;
   return (
     <>

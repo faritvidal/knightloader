@@ -19,7 +19,7 @@ import {
   type Selection,
 } from '../components/TaskList';
 import { AddLinksForm, useStagedReport } from '../components/AddLinksForm';
-import { FileDrop, newestContainerLink, type FileDropHandle } from '../components/FileDrop';
+import { FileDrop, type FileDropHandle } from '../components/FileDrop';
 import { PageAction, PageActions } from '../components/PageActions';
 import { FilteredLinks } from '../components/FilteredLinks';
 import { SkippedLinks } from '../components/SkippedLinks';
@@ -50,7 +50,7 @@ import { CollectorStats } from '../components/CollectorStats';
 import { useFileMenu } from '../components/FileActions';
 import { useScriptMenu } from '../components/ScriptActions';
 import { usePublishCommandPageContext } from '../lib/commands/pageContext';
-import { selectionReach, useDrawnRows } from '../lib/selectionReach';
+import { NO_FOLDS, selectionReach, useDrawnRows } from '../lib/selectionReach';
 import { SelectionReach } from '../components/SelectionReach';
 import {
   IconCheck,
@@ -72,7 +72,6 @@ export function Collector() {
   const [pkg, setPkg] = useState('');
   // Lets AddLinksForm's buttons and paste box hand files to FileDrop.
   const fileDrop = useRef<FileDropHandle>(null);
-  const lastContainerAt = useMemo(() => newestContainerLink(tasks), [tasks]);
   // The search text, quick filters and facet ticks are stored in the
   // interface-state document, so they survive leaving the page
   // (lib/listNarrowing.ts).
@@ -163,15 +162,17 @@ export function Collector() {
     });
   }, [selected, reach, toast, t]);
 
-  const removal = useRemoval({ all, selected, base: '/api', drawn, onDone: clearSelection });
-  const removeRows = useCallback((ids: string[]) => void removal.removeNow(ids), [removal.removeNow]);
+  // A folded package takes its links along in plain sight.
+  const listed = useDrawnRows(groups, NO_FOLDS);
+  const removal = useRemoval({ selected, base: '/api', drawn: listed, onDone: clearSelection });
+  const removeRows = useCallback((ids: string[]) => void removal.remove(ids), [removal.remove]);
   // Every staged link of a package, rows the filters and facets hide included.
   const members = useCallback((pkg: string) => collected.filter((x) => (x.package || '') === pkg), [collected]);
   const rename = useRename({ all, base: '/api', members, command: 'collector.rename' });
   // The clean-up instance behind the badge row, loaded at once so "clear
   // finished" knows whether it applies. Downloads.tsx draws the same row; the
   // two must hold the same controls.
-  const cleanup = useCleanup(all);
+  const cleanup = useCleanup();
   useEffect(() => {
     void cleanup.load().catch(() => {
       /* The badge's menu reports this when opened; a command does not report twice. */
@@ -362,7 +363,7 @@ export function Collector() {
             onFilesDropped={(files) => fileDrop.current?.handleFiles(files)}
             // Mounted once, here: the folder-icon badge above opens the picker
             // through this ref, wherever the progress itself renders.
-            footer={<FileDrop ref={fileDrop} pkg={pkg} landedAt={lastContainerAt} />}
+            footer={<FileDrop ref={fileDrop} pkg={pkg} />}
           />
         </div>
         {collected.length > 0 && (
@@ -405,8 +406,8 @@ export function Collector() {
       </div>
 
       {/* The list cluster keeps a tighter gap than the page: held and skipped
-          links and the list. SkippedLinks floats as its own
-          fixed card wherever it is mounted. */}
+          links and the list. On a wide window SkippedLinks floats and takes no
+          room here. */}
       <div className="flex min-h-0 flex-1 flex-col gap-3">
         {/* Direct children, so a null one adds no gap. */}
         <FilteredLinks held={held} />
@@ -443,7 +444,7 @@ export function Collector() {
               selection={selection}
               profile="collector"
               // As in Downloads.tsx: one removal question for the whole page.
-              onRemovePackage={removal.ask}
+              onRemovePackage={removeRows}
               onRemove={removeRows}
               rename={rename}
               stopMark={queueVerbs.stopMark}

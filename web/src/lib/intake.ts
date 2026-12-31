@@ -15,6 +15,10 @@ export function isEditableTarget(target: EventTarget | null): boolean {
   return !!el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName ?? ''));
 }
 
+/** SETTLE_MS is how long a question is in front before its Add answers. One
+ *  that opens under a double-click would otherwise get the second click. */
+export const SETTLE_MS = 600;
+
 /** message turns a caught value into the text a toast can show. */
 export function message(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
@@ -22,7 +26,7 @@ export function message(e: unknown): string {
 
 // The upload refusals the server sends with a code.
 const CONTAINER_REFUSALS: Partial<Record<string, TranslationKey>> = {
-  noJD: 'container.noJD',
+  containerUnreadable: 'container.unreadable',
   noUsenet: 'container.noUsenet',
 };
 

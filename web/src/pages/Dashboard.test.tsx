@@ -8,6 +8,7 @@ import { showCaptcha } from '../components/CaptchaModal';
 import { Sidebar } from '../components/Sidebar';
 import {
   deleteTasks,
+  diskWeight,
   fetchAccounts,
   fetchCaptchas,
   fetchHealthReport,
@@ -46,12 +47,12 @@ vi.mock('../lib/api', async (importOriginal) => ({
   })),
   restartTasks: vi.fn(async () => new Response('{}')),
   deleteTasks: vi.fn(async () => ({ count: 2, undo: 'u1', undoMs: 10000 })),
+  diskWeight: vi.fn(async () => ({ files: 0, bytes: 0, archives: 0, archiveBytes: 0 })),
 }));
 vi.mock('../lib/useTasks', () => ({ useTasks: vi.fn(() => ({})) }));
 vi.mock('../lib/phoneLayout', () => ({
   usePhoneLayout: vi.fn(() => false),
   useTabletLayout: vi.fn(() => false),
-  useNarrowBar: vi.fn(() => false),
 }));
 // The cards that read the server on their own are stood in for by their names.
 vi.mock('../components/SpeedGraph', () => ({ SpeedGraph: () => <div>speed graph</div> }));
@@ -60,7 +61,7 @@ vi.mock('../components/DiskSpaceTile', () => ({ DiskSpaceTile: () => <div>disk c
 vi.mock('../components/TorrentCard', () => ({ TorrentCard: () => null }));
 vi.mock('../lib/useTransferFlow', () => ({ useTransferFlow: vi.fn(() => ({})) }));
 vi.mock('../components/pictures/TransferFlow', () => ({ TransferFlow: () => <div>flow picture</div> }));
-vi.mock('../components/InstanceCard', () => ({ InstanceRow: ({ name }: { name: string }) => <div>{name}</div> }));
+vi.mock('../components/InstancesSummary', () => ({ InstancesSummary: () => <div>instances summary</div> }));
 vi.mock('../components/EventBell', () => ({ EventBell: () => null }));
 vi.mock('../components/CaptchaModal', () => ({ showCaptcha: vi.fn() }));
 
@@ -193,7 +194,7 @@ describe('the head of the overview', () => {
     await render();
     expect(heading()).toBe('All is well');
     expect(detail()).toContain('1 download is running');
-    expect(detail()).toContain('kB/s');
+    expect(detail()).toContain('KB/s');
     expect(detail()).toContain('1min left');
     expect(detail()).toContain('1 in the queue');
     expect(summaryTone()).toBe('ok');
@@ -207,7 +208,7 @@ describe('what needs the person', () => {
     vi.mocked(useTasks).mockReturnValue(failed);
     vi.mocked(fetchHealthReport).mockResolvedValue({
       status: 'failed',
-      subsystems: [{ id: 'jd', state: 'failed', remedy: 'jd.unreachable' }],
+      subsystems: [{ id: 'store', state: 'failed', remedy: 'store.failed' }],
       volumes: [],
     } as unknown as HealthReport);
     await render(true);
@@ -257,7 +258,23 @@ describe('what needs the person', () => {
     const labels = [...end.querySelectorAll('button')].map((b) => b.getAttribute('aria-label') || b.textContent);
     expect(labels.indexOf('Remove')).toBe(labels.indexOf('More') + 1);
     await act(async () => button('Remove', windowRows()[0])!.click());
-    expect(deleteTasks).toHaveBeenCalledWith(['c', 'd'], false, '/api');
+    expect(deleteTasks).toHaveBeenCalledWith(['c', 'd'], 'nothing', '/api');
+  });
+
+  it('asks about a failed package whose files are still on disk before it removes it', async () => {
+    vi.mocked(diskWeight).mockResolvedValueOnce({ files: 2, bytes: 1024 ** 3, archives: 0, archiveBytes: 0 });
+    vi.mocked(useTasks).mockReturnValue({
+      c: task({ id: 'c', status: 'error', gaveUp: true, package: 'Films' }),
+      d: task({ id: 'd', status: 'error', gaveUp: true, package: 'Films' }),
+    });
+    await render();
+    await act(async () => button('Show', tiles()[0])!.click());
+    await act(async () => button('Remove', windowRows()[0])!.click());
+    expect(deleteTasks).not.toHaveBeenCalled();
+    expect(document.body.textContent).toContain('The files stay on disk (1 GB).');
+    const asked = [...document.querySelectorAll('[role="dialog"]')].pop()!;
+    await act(async () => button('Remove', asked)!.click());
+    expect(deleteTasks).toHaveBeenCalledWith(['c', 'd'], 'nothing', '/api');
   });
 
   it('offers no Remove on a need that is no download', async () => {
@@ -293,7 +310,7 @@ describe('what needs the person', () => {
 
   it('brings a waiting captcha to the front from its row', async () => {
     vi.mocked(fetchCaptchas).mockResolvedValue([
-      { id: 'c1', source: 'jd', host: 'files.example', kind: 'image', expiresAt: '0001-01-01T00:00:00Z' } as CaptchaChallenge,
+      { id: 'c1', source: 'knightloader', host: 'files.example', kind: 'image', expiresAt: '0001-01-01T00:00:00Z' } as CaptchaChallenge,
     ]);
     await render();
     expect(heading()).toBe('Waiting for you');
@@ -323,7 +340,7 @@ describe('what needs the person', () => {
       b: task({ id: 'b', unpack: 'password', name: 'locked.rar' }),
     });
     vi.mocked(fetchCaptchas).mockResolvedValue([
-      { id: 'c1', source: 'jd', host: 'files.example', kind: 'image', expiresAt: '0001-01-01T00:00:00Z' } as CaptchaChallenge,
+      { id: 'c1', source: 'knightloader', host: 'files.example', kind: 'image', expiresAt: '0001-01-01T00:00:00Z' } as CaptchaChallenge,
     ]);
     vi.mocked(fetchAccounts).mockResolvedValue([
       { id: 'x', service: 'realdebrid', account: '', label: '', enabled: true, configured: true, ok: false, detail: 'bad token' } as Account,

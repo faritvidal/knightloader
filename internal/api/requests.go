@@ -52,6 +52,14 @@ func changesState(method string) bool {
 	return true
 }
 
+// asksOutside are the reads that make this instance ask somebody else, with
+// the owner's keys or as a yt-dlp run, so another site must not start them
+// even though it cannot read the answer.
+var asksOutside = map[string]bool{
+	"/api/ytdlp/link":    true,
+	"/api/usenet/search": true,
+}
+
 // requireJSON answers 415 to a request with a body that is not declared as
 // JSON, unless the route pattern is one of otherBodies or the body is of the
 // type alsoTakes names for it. A request without a body has nothing to
@@ -68,6 +76,15 @@ func requireJSON(pattern string, next http.HandlerFunc) http.HandlerFunc {
 			return
 		}
 		next(w, r)
+	}
+}
+
+// dropUpload removes the files a multipart upload to r left in the temporary
+// folder. net/http does that for the request it read alone, and a handler gets
+// a copy of it.
+func dropUpload(r *http.Request) {
+	if r.MultipartForm != nil {
+		_ = r.MultipartForm.RemoveAll()
 	}
 }
 

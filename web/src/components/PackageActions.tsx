@@ -179,15 +179,12 @@ export function PackageMoveDialog({
 
   return (
     <Modal
+      art="gather"
       title={t('pkg.moveTitle')}
       onClose={onClose}
+      sub={`${count} ${t('select.count')}`}
       footer={
         <>
-          {/* The forward button ends the row, so the count goes first. */}
-          <span className="glim-num text-xs text-stone-textMuted">
-            {count} {t('select.count')}
-          </span>
-          <span className="flex-1" />
           <Button kind="secondary" labelled icon={<IconClose />} title={t('common.cancel')} onClick={onClose} />
           <Button icon={<IconMerge />} onClick={() => onApply(name.trim())}>{t('pkg.merge')}</Button>
         </>

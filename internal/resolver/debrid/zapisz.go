@@ -45,7 +45,7 @@ func NewZapisz(key string) *Zapisz {
 	return &Zapisz{
 		key:       key,
 		base:      "https://zapisz.se/api/v1",
-		hc:        httpx.New(httpx.Options{Class: httpx.ClassDebrid, Timeout: 60 * time.Second}),
+		hc:        httpx.New(httpx.Options{Class: httpx.ClassDebrid, Internet: true, Timeout: 60 * time.Second}),
 		files:     map[string]int64{},
 		chunkCaps: map[string]int{},
 		pollEvery: 3 * time.Second,
@@ -173,7 +173,7 @@ func (z *Zapisz) Hosts(ctx context.Context) (map[string]bool, error) {
 }
 
 // HostLimit satisfies HostLimiter: the smaller cap an unlock reported for the
-// host, else the account's, else one connection, JDownloader's default.
+// host, else the account's, else one connection.
 func (z *Zapisz) HostLimit(host string) int {
 	z.mu.Lock()
 	defer z.mu.Unlock()
@@ -188,7 +188,7 @@ func zapiszChunks(chunks json.RawMessage, resume *bool) int {
 	if resume != nil && !*resume {
 		return 1
 	}
-	return int(looseInt(chunks))
+	return looseCount(chunks)
 }
 
 // Unlock adds the link at /files, or picks up the file an earlier try added,

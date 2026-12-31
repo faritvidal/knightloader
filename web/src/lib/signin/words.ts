@@ -14,16 +14,20 @@ import {
   type SignInTileText,
 } from '@glimstone/core';
 import type { TranslationKey } from '../i18n';
-import { PRESET_LABEL } from '../../pages/settings/access/tokenScopes';
+import { pairingPath } from './path';
+import { PRESET_LABEL, SCOPE_LABEL } from '../../pages/settings/access/tokenScopes';
 
 export type Translate = (key: TranslationKey, vars?: Record<string, string | number>) => string;
+
+/** Whose twelve words this instance pairs with: a fortress it joined, or its own group. */
+export type PairingWords = 'fortress' | 'group';
 
 /** The scopes a new token takes, narrowest first, each standing for a preset of KnightLoader's rights. */
 export const TOKEN_LEVELS = ['status', 'read', 'add', 'admin'] as const;
 
 const LEVEL_PRESET = { status: 'status', read: 'read', add: 'addRead', admin: 'full' } as const;
 
-export const ERROR_CODES = [...SIGN_IN_ERRORS, 'offline', 'cancelled'] as const;
+export const ERROR_CODES = [...SIGN_IN_ERRORS, 'offline', 'cancelled', 'passkeyExists'] as const;
 export const ARRIVED_CODES = SIGN_IN_REDIRECTS;
 
 const key = (k: string) => ('signin.' + k) as TranslationKey;
@@ -72,6 +76,8 @@ export function words(t: Translate, lang: string) {
       back: s('back'),
       resetCode: s('logCode'),
       resetCodeTip: s('logCodeTip'),
+      // The log's code and a recovery code differ in shape.
+      resetCodePlaceholder: '',
       newPassword: s('newPassword'),
       confirmPassword: field.confirm,
       setPassword: s('setPassword'),
@@ -84,8 +90,11 @@ export function words(t: Translate, lang: string) {
     };
   }
 
-  /** What the page after a reset says: the sessions that ended and whatever else the reset took away. */
-  function resetNote(removed: SignInRemoved): string {
+  /**
+   * What the page after a reset says: the sessions that ended, whatever else
+   * the reset took away, and whose twelve words are new, if anybody's.
+   */
+  function resetNote(removed: SignInRemoved, newWords: PairingWords | null): string {
     const gone = [
       ...(removed.twoFactor ? [tile('password.goes.twoFactor')] : []),
       ...(removed.passkeys ? [fillCount(counted('password.goes.passkeys'), removed.passkeys)] : []),
@@ -94,14 +103,16 @@ export function words(t: Translate, lang: string) {
     return [
       s('resetDone'),
       ...(gone.length ? [t(key('resetGone'), { gone: listOf(lang, gone) })] : []),
+      ...(newWords ? [t(key(newWords === 'fortress' ? 'resetFortress' : 'resetWords'), { path: pairingPath(t) })] : []),
       ...(removed.services ? [s('resetServices')] : []),
     ].join(' ');
   }
 
-  function reauth(): SignInReauthText {
+  /** why says what the password is for. */
+  function reauth(why = s('reauth.text')): SignInReauthText {
     return {
       title: s('reauth.title'),
-      text: s('reauth.text'),
+      text: why,
       password: s('password'),
       confirm: s('reauth.confirm'),
       cancel: t('common.cancel'),
@@ -109,6 +120,7 @@ export function words(t: Translate, lang: string) {
       ...eye,
       wrong: s('errors.wrongPassword'),
       off: s('errors.confirmOff'),
+      throttled: s('reauth.throttled'),
       failed: s('failed'),
     };
   }
@@ -126,6 +138,7 @@ export function words(t: Translate, lang: string) {
       remove: t('accounts.remove'),
       ...eye,
       confirmPassword: field.confirm,
+      again: field.again,
       mismatch: field.mismatch,
       failed: s('failed'),
       needsPassword: { title: tile('needsPassword.title') },
@@ -151,6 +164,7 @@ export function words(t: Translate, lang: string) {
         remove: tile('password.remove'),
         removeTitle: tile('password.removeTitle'),
         removeText: tile('password.removeText'),
+        removeGoes: tile('password.removeGoes'),
         goes: {
           twoFactor: tile('password.goes.twoFactor'),
           passkeys: counted('password.goes.passkeys'),
@@ -179,14 +193,14 @@ export function words(t: Translate, lang: string) {
         newCodes: tile('twoFactor.newCodes'),
         turnOff: tile('twoFactor.turnOff'),
         setupTitle: tile('twoFactor.setupTitle'),
-        scan: tile('twoFactor.scan'),
         qr: tile('twoFactor.qr'),
         key: tile('twoFactor.key'),
         code: tile('twoFactor.code'),
+        offCode: tile('twoFactor.offCode'),
         confirm: tile('twoFactor.turnOn'),
         sixDigits: tile('twoFactor.sixDigits'),
         codesTitle: tile('twoFactor.codes'),
-        codesText: tile('twoFactor.codesText'),
+        codesText: componentText(lang).encryptionCard.codesTextAll,
         copyCodes: tile('twoFactor.copyCodes'),
         codesSaved: tile('twoFactor.codesSaved'),
         turnedOn: tile('twoFactor.turnedOn'),
@@ -223,7 +237,7 @@ export function words(t: Translate, lang: string) {
       },
       sessions: {
         title: tile('sessions.title'),
-        hint: tile('sessions.hint'),
+        hint: '',
         current: tile('sessions.current'),
         end: s('logout'),
         endOthers: tile('sessions.endOthers'),
@@ -239,7 +253,11 @@ export function words(t: Translate, lang: string) {
         hint: tile('tokens.hint'),
         create: tile('tokens.create'),
         none: tile('tokens.none'),
-        scopes: Object.fromEntries(TOKEN_LEVELS.map((l) => [l, t(PRESET_LABEL[LEVEL_PRESET[l]])])),
+        scopes: {
+          ...Object.fromEntries(TOKEN_LEVELS.map((l) => [l, t(PRESET_LABEL[LEVEL_PRESET[l]])])),
+          // A token with rights of its own from before the four levels carries this one too.
+          control: t(SCOPE_LABEL.control),
+        },
         created: tile('tokens.created'),
         used: tile('tokens.used'),
         neverUsed: tile('tokens.neverUsed'),

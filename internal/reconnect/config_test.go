@@ -362,3 +362,11 @@ func TestRedactErrorLeavesOtherErrorsAlone(t *testing.T) {
 		t.Errorf("redact with no password configured returned %v", got)
 	}
 }
+
+func TestRedactFindsAPasswordInAQuotedAddress(t *testing.T) {
+	cfg := Config{Password: `a"b\c`}
+	err := cfg.redact(&url.Error{Op: "Get", URL: "http://192.168.1.1/login?p=" + cfg.Password, Err: context.Canceled})
+	if strings.Contains(err.Error(), `b\\c`) {
+		t.Errorf("the password is readable in %s", err)
+	}
+}

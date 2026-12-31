@@ -423,6 +423,8 @@ export interface PopupBatch {
   n: number;
   /** The host every link came from, where they share one. */
   host?: string;
+  /** The links the popup asks about, one per line. Without them it says what went in. */
+  held?: string;
   /** How long it stays, 0 for until it is clicked. */
   seconds: number;
   place: PopupPlace;
@@ -447,6 +449,11 @@ export async function dismissPopup(seq: number): Promise<void> {
 /** openFromPopup takes the popup away and shows the collector in the main window. */
 export async function openFromPopup(): Promise<void> {
   await call('main.LinkPopup.Open');
+}
+
+/** addFromPopup adds the links the popup asked about, and asks again if more have joined them since seq. */
+export async function addFromPopup(seq: number): Promise<void> {
+  await call('main.LinkPopup.Add', seq);
 }
 
 /** onShowPage calls back with a route the desktop app wants the main window to show. */

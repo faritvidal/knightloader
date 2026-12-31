@@ -5,12 +5,11 @@ import (
 	"errors"
 	"io/fs"
 	"log"
-	"os"
 	"strings"
 	"sync"
 	"time"
 
-	"github.com/junkerderprovinz/knightloader/internal/fsretry"
+	"github.com/junkerderprovinz/knightloader/internal/sealed"
 )
 
 // The results of asking a tracker for a torrent, in the history and the log.
@@ -49,7 +48,7 @@ type History struct {
 // an empty one, which costs at most a second round of questions.
 func OpenHistory(path string) *History {
 	h := &History{path: path, answers: map[string]Answer{}}
-	b, err := os.ReadFile(path)
+	b, err := sealed.ReadFile(path)
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
 	case err != nil:
@@ -90,7 +89,7 @@ func (h *History) ForgetErrors(tracker string) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	for k, a := range h.answers {
-		if a.Result == ResultError && strings.HasPrefix(k, tracker+" ") {
+		if name := k[:strings.LastIndexByte(k, ' ')]; a.Result == ResultError && name == tracker {
 			delete(h.answers, k)
 			h.dirty = true
 		}
@@ -138,7 +137,7 @@ func (h *History) Save() error {
 	h.dirty = false
 	h.mu.Unlock()
 	if err == nil {
-		err = fsretry.Replace(h.path, b, 0o600)
+		err = sealed.Replace(h.path, b, 0o600)
 	}
 	if err != nil {
 		h.mu.Lock()

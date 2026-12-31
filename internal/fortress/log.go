@@ -9,6 +9,7 @@ import (
 
 	"github.com/junkerderprovinz/parleyport/kit/status"
 
+	"github.com/junkerderprovinz/knightloader/internal/accounts"
 	"github.com/junkerderprovinz/knightloader/internal/core"
 	"github.com/junkerderprovinz/knightloader/internal/script"
 )
@@ -159,11 +160,8 @@ func describe(f script.Firing) (logEntry, bool) {
 			e.key = "fortress.log.reconnectSame"
 		}
 	case f.Trigger == script.TriggerAccountExpired && f.Account != nil:
-		name := f.Account.Label
-		if name == "" {
-			name = f.Account.Service
-		}
-		e.level, e.code, e.key, e.args, e.link = status.SeverityWarn, "account.expired", "fortress.log.accountExpired", named(name), "/accounts"
+		// Members read the log, and the label is the owner's own.
+		e.level, e.code, e.key, e.args, e.link = status.SeverityWarn, "account.expired", "fortress.log.accountExpired", named(accounts.LabelOf(f.Account.Service)), "/accounts"
 	case f.Trigger == script.TriggerCaptchaPending && f.Captcha != nil:
 		e.level, e.code, e.key, e.args, e.link = status.SeverityWarn, "captcha.waiting", "fortress.log.captchaPending", map[string]string{"host": f.Captcha.Host}, "/"
 	default:

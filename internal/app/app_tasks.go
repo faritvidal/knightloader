@@ -25,7 +25,6 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/dedupe"
 	"github.com/junkerderprovinz/knightloader/internal/httpx"
 	"github.com/junkerderprovinz/knightloader/internal/resolver"
-	"github.com/junkerderprovinz/knightloader/internal/resolver/jd"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/ytdlp"
 	"github.com/junkerderprovinz/knightloader/internal/rules"
 	"github.com/junkerderprovinz/knightloader/internal/settings"
@@ -75,8 +74,8 @@ func (a *App) listCopiesLocked(tasks []*core.Task) []*core.Task {
 			c.UploadSpeed = a.tally.uploadRate(c.ID, now)
 		}
 		// An undispatched task has no mode yet, but "free or premium" is asked
-		// while it waits. It is derived on the copy only, since the JD hoster
-		// list arrives after boot and changes; dispatch writes the real value.
+		// while it waits. It is derived on the copy only, since a login can
+		// change it; dispatch writes the real value.
 		if c.Mode == core.ModeUnknown {
 			c.Mode = a.modeForLocked(&c, c.Resolver)
 		}
@@ -254,6 +253,7 @@ func (a *App) setTaskName(id, name string) {
 	a.mu.Unlock()
 	a.publish(&c)
 	a.publishTasks(siblings)
+	a.packagizeLate(id)
 }
 
 // reguessPackageLocked replaces a package that is still the URL path's guess
@@ -395,7 +395,7 @@ func (a *App) RecheckTasks(ids []string) {
 			a.endActivity(ActivityLinkCheck, 1)
 			continue
 		}
-		result, err := res.Resolve(context.Background(), resolver.Request{URL: t.URL})
+		result, err := res.Resolve(a.confined(a.ctx, t.ID, t.URL), resolver.Request{URL: t.URL})
 		if err != nil {
 			// Uncheckable, not offline: resolving happens on this side, so the host
 			// was never asked. Worded as staging words the same error.
@@ -406,6 +406,7 @@ func (a *App) RecheckTasks(ids []string) {
 			a.endActivity(ActivityLinkCheck, 1)
 			continue
 		}
+		named := false
 		a.mu.Lock()
 		if live := a.tasks[t.ID]; live != nil {
 			live.Resolver = res.Info().ID
@@ -413,10 +414,14 @@ func (a *App) RecheckTasks(ids []string) {
 			// matching guard in stage), which must not replace a real name the task
 			// already picked up.
 			if result.Name != "" && result.Name != t.URL && !namedTakeover(live) {
+				named = live.Name == live.URL
 				live.Name = result.Name
 			}
 		}
 		a.mu.Unlock()
+		if named {
+			a.packagizeLate(t.ID)
+		}
 		if res.Info().ID == "direct" {
 			// Our own HEAD: no account to spend, nothing to batch, and it brings
 			// back the size.
@@ -450,7 +455,7 @@ type checkedLink struct {
 
 // checkHosterLinks asks what is behind links that are not plain files: the
 // hoster's own client first, then on a recheck a debrid service that takes
-// the link, and JD last. Each is asked only about the links nothing before it
+// the link. Each is asked only about the links nothing before it
 // could judge, and the links none could judge are returned. A recheck counts
 // its links itself; otherwise each step counts the links it asks about.
 func (a *App) checkHosterLinks(links []checkedLink, recheck bool) []checkedLink {
@@ -458,7 +463,7 @@ func (a *App) checkHosterLinks(links []checkedLink, recheck bool) []checkedLink 
 	if recheck {
 		links = a.askServices(links)
 	}
-	return a.askJD(links, !recheck)
+	return links
 }
 
 // askOwnClients has the hoster's own client say what is behind each link,
@@ -630,15 +635,9 @@ func (a *App) runCheck(b *checkBatch) []checkedLink {
 	return open
 }
 
-// linkInspector is the JD backend asking its hoster plugins what a link is
-// without downloading it.
-type linkInspector interface {
-	InspectLinks(ctx context.Context, urls []string) ([]jd.LinkInfo, error)
-}
-
 // inspectHosterLinks fills in the name, size and state of collected links
-// that are not plain files, the way JD's own link collector does. A debrid
-// service unlocks such a link but has no free way to name it.
+// that are not plain files. A debrid service unlocks such a link but has no
+// free way to name it.
 func (a *App) inspectHosterLinks(ids []string) {
 	var links []checkedLink
 	a.mu.Lock()
@@ -651,159 +650,20 @@ func (a *App) inspectHosterLinks(ids []string) {
 	a.checkHosterLinks(links, false)
 }
 
-// askJD is the only place a link check reaches JD, and the last: its hoster
-// plugins name and size the hoster links nothing before could judge, say
-// whether they are there, and open a folder link into its files.
-func (a *App) askJD(links []checkedLink, count bool) []checkedLink {
-	a.bmu.RLock()
-	insp, ok := a.jd.(linkInspector)
-	a.bmu.RUnlock()
-	if !ok || a.resolverOff("jd") {
-		return links
-	}
-	var asked, open []checkedLink
-	a.mu.Lock()
-	for _, l := range links {
-		// Only hoster links carry a mode. A plain file has its HEAD probe and a
-		// media page its yt-dlp title.
-		if t := a.tasks[l.id]; t != nil && t.Mode != core.ModeUnknown {
-			asked = append(asked, l)
-		} else {
-			open = append(open, l)
-		}
-	}
-	a.mu.Unlock()
-	if len(asked) == 0 {
-		return open
-	}
-	if count {
-		a.beginActivity(ActivityLinkCheck, len(asked))
-		defer a.endActivity(ActivityLinkCheck, len(asked))
-	}
-	ctx, cancel := context.WithTimeout(a.ctx, checkTimeout)
-	defer cancel()
-	urls := make([]string, len(asked))
-	for i, l := range asked {
-		urls[i] = l.url
-	}
-	infos, err := insp.InspectLinks(ctx, urls)
-	if err != nil {
-		log.Printf("jd could not inspect %d links: %v", len(urls), err)
-		return links
-	}
-	var folders []string
-	for i, l := range asked {
-		var info jd.LinkInfo
-		if i < len(infos) {
-			info = infos[i]
-		}
-		switch info.Availability {
-		case core.AvailOffline:
-			a.setAvailability(l.id, core.AvailOffline, "offline (jd)", core.ReasonGone)
-			continue
-		case core.AvailOnline:
-		case core.AvailUnknown:
-			// The crawl gave nothing back under this address, which is how a
-			// link to several files, such as a cloud folder, comes out of it.
-			folders = append(folders, l.id)
-			open = append(open, l)
-			continue
-		default:
-			open = append(open, l)
-			continue
-		}
-		// Only an online answer carries the plugin's own name. Otherwise JD
-		// shows what it read off the address.
-		if info.Name != "" {
-			a.setTaskName(l.id, info.Name)
-		}
-		if info.Size > 0 {
-			a.onUpdate(l.id, core.Update{Size: info.Size})
-			a.holdIfDownloaded(l.id)
-		}
-		a.setAvailability(l.id, core.AvailOnline, "", core.ReasonUnknown)
-	}
-	if len(folders) > 0 {
-		a.spawn(func() { a.expandHosterLinks(folders) })
-	}
-	return open
-}
-
-// linkExpander is the JD backend opening a hoster link that stands for several
-// files into those files.
-type linkExpander interface {
-	ExpandLink(ctx context.Context, url string, timeout time.Duration) ([]resolver.Result, error)
-}
-
-// expandHosterLinks replaces each collected link by the files JD's crawler
-// opens it into. Pasted whole, a cloud folder would otherwise be one row that
-// downloads as one file.
-func (a *App) expandHosterLinks(ids []string) {
-	a.bmu.RLock()
-	ex, ok := a.jd.(linkExpander)
-	a.bmu.RUnlock()
-	if !ok {
-		return
-	}
-	for _, id := range ids {
-		a.expandHosterLink(ex, id)
-	}
-}
-
-func (a *App) expandHosterLink(ex linkExpander, id string) {
-	a.mu.Lock()
-	t := a.tasks[id]
-	if t == nil || t.Status != core.StatusCollected {
-		a.mu.Unlock()
-		return
-	}
-	u := t.URL
-	a.mu.Unlock()
-
-	ctx, cancel := context.WithCancel(a.ctx)
-	defer cancel()
-	done := a.startActivityRun(ActivityCrawl, cancel)
-	links, err := ex.ExpandLink(ctx, u, containerCrawlLimit)
-	done()
-	if err != nil {
-		log.Printf("jd could not open %s: %v", u, err)
-		return
-	}
-	// One file under another address is a link the plugin rewrote, not a
-	// folder.
-	if len(links) < 2 {
-		return
-	}
-
-	a.mu.Lock()
-	t = a.tasks[id]
-	// Started or removed while JD was crawling.
-	if t == nil || t.Status != core.StatusCollected {
-		a.mu.Unlock()
-		return
-	}
-	priority := t.Priority
-	in := intake{
-		pkg: t.Package, origin: OriginCrawl, source: u,
-		priority: &priority, autoExtract: copyBool(t.AutoExtract), comment: t.Comment, category: t.Category,
-		byAdmin: t.AddedByAdmin,
-	}
-	// A package read off the folder's address names nothing; the files name
-	// their own.
-	if packageIsStillAGuess(t) || t.Package == catchAllPackage {
-		in.pkg = ""
-	}
-	a.mu.Unlock()
-
-	a.Remove(id, false)
-	created := a.addResolvedLinksFrom(links, in)
-	log.Printf("jd opened %s into %d links, %d staged", u, len(links), len(created))
-}
+// analyzeSlots bounds the plain file links probed at once, which one submission
+// can bring by the thousand.
+var analyzeSlots = make(chan struct{}, 64)
 
 // analyze probes a plain file link with a HEAD request to fill in its size and
 // record what the host said about it, updating the collected task in place.
 func (a *App) analyze(id, rawurl string) {
-	req, err := http.NewRequest(http.MethodHead, rawurl, nil)
+	select {
+	case analyzeSlots <- struct{}{}:
+		defer func() { <-analyzeSlots }()
+	case <-a.ctx.Done():
+		return
+	}
+	req, err := http.NewRequestWithContext(a.confined(a.ctx, id, rawurl), http.MethodHead, rawurl, nil)
 	if err != nil {
 		return
 	}
@@ -930,7 +790,7 @@ func (a *App) probeYtdlpTitle(id, rawurl string) {
 		a.failProbe(rawurl, ytdlpMissing)
 		return
 	}
-	res, err := a.linkProbe(a.ctx, tp, rawurl, a.browserHeadersFor(id, rawurl), a.maySignIn(id))
+	res, err := a.linkProbe(a.ctx, tp, rawurl, a.browserHeadersFor(id, rawurl), a.maySignIn(id), a.heldToInternet(rawurl))
 	if err != nil {
 		a.fileUnprobedMedia(id)
 		a.failProbe(rawurl, err.Error())
@@ -1022,7 +882,7 @@ func (a *App) restageAsFile(id, rawurl string) bool {
 	a.mu.Unlock()
 	a.publish(&c)
 	for _, sid := range siblings {
-		a.removeTask(sid, false)
+		a.removeTask(sid, EraseNothing)
 	}
 	a.wakeAutoConfirm()
 	a.fileUnprobedMedia(id)
@@ -1196,8 +1056,11 @@ func (t TriBool) MarshalJSON() ([]byte, error) { return json.Marshal(t.Value) }
 // TaskOptions are the per-task overrides the UI can set. A nil field means
 // "leave as it is", which keeps a partial edit from wiping the other values.
 type TaskOptions struct {
-	Dir      *string `json:"dir,omitempty"`
-	Password *string `json:"password,omitempty"`
+	Dir *string `json:"dir,omitempty"`
+	// ExtractDir is where the unpacked content goes; empty leaves it to the
+	// settings.
+	ExtractDir *string `json:"extractDir,omitempty"`
+	Password   *string `json:"password,omitempty"`
 	// DownloadPassword is the password a hoster's page asks for before handing
 	// over the file, separate from Password, the archive password extraction
 	// tries first.
@@ -1242,17 +1105,39 @@ type TaskOptions struct {
 	Series *ytdlp.Series `json:"series,omitempty"`
 }
 
-// SetTaskOptions applies per-task overrides. A folder change on a running task
-// only affects a later restart, but a rename and the unpacking switch act at
-// once on a finished download.
+// SetTaskOptions is setTaskOptions for options somebody picked, whose folders
+// have to lie apart from the watched ones.
+func (a *App) SetTaskOptions(ids []string, o TaskOptions) error {
+	for _, dir := range []*string{o.Dir, o.ExtractDir} {
+		if dir == nil {
+			continue
+		}
+		if err := a.CheckPickedFolder(*dir); err != nil {
+			return err
+		}
+	}
+	return a.setTaskOptions(ids, o)
+}
+
+// setTaskOptions applies per-task overrides. A folder change on a running task
+// only affects a later restart, and one for the unpacked content leaves alone
+// what was already moved. A rename and the unpacking switch act at once on a
+// finished download.
 //
 // A nil field is left alone: the properties panel edits a selection and sends
 // only what changed.
-func (a *App) SetTaskOptions(ids []string, o TaskOptions) error {
+func (a *App) setTaskOptions(ids []string, o TaskOptions) error {
 	// Everything is validated before any task is touched, so a refusal never
 	// leaves a selection half edited.
 	if o.Dir != nil && *o.Dir != "" {
 		if err := settings.Validate(a.DataDir, "the folder for this download", *o.Dir); err != nil {
+			return err
+		}
+	}
+	var extractDir string
+	if o.ExtractDir != nil {
+		extractDir = strings.TrimSpace(*o.ExtractDir)
+		if err := settings.Validate(a.DataDir, "the folder for the unpacked files", extractDir); err != nil {
 			return err
 		}
 	}
@@ -1357,12 +1242,17 @@ func (a *App) SetTaskOptions(ids []string, o TaskOptions) error {
 			// the row too.
 			renameErr = a.renameLocked(t, renameTo)
 		}
-		if o.AutoExtract.Set {
+		if o.AutoExtract.Set || o.ExtractDir != nil {
 			// Across the whole volume set: the first volume is the one opened, so
 			// an override on part02 alone would do nothing.
 			for _, part := range a.volumeSetLocked(t) {
-				// A copy per task, so the rows do not share one pointer.
-				part.AutoExtract = copyBool(o.AutoExtract.Value)
+				if o.AutoExtract.Set {
+					// A copy per task, so the rows do not share one pointer.
+					part.AutoExtract = copyBool(o.AutoExtract.Value)
+				}
+				if o.ExtractDir != nil {
+					part.ExtractDir = extractDir
+				}
 				touched[part.ID] = part
 			}
 		}
@@ -1411,18 +1301,15 @@ func (a *App) SetTaskOptions(ids []string, o TaskOptions) error {
 //	                 name it used when the download starts, and the override
 //	                 is applied at the end.
 //
-// A torrent, a JDownloader download and one part of a multi-volume archive are
-// refused in every state, since none of them would ever take the name: the
-// settle path skips the first two and refuses the third. A refusal leaves the
+// A torrent and one part of a multi-volume archive are refused in every state,
+// since neither would ever take the name: the settle path skips the first and
+// refuses the second. A refusal leaves the
 // task as it was. Caller holds a.mu.
 func (a *App) renameLocked(t *core.Task, want string) error {
 	switch {
 	case t.InfoHash != "":
 		// The swarm asks for the files by the names the torrent gives them.
 		return refuseRename("torrent", t.Name, "%s is a torrent, and a torrent names its own files", t.Name)
-	case !filesAreLocal(t):
-		return refuseRename("remote", t.Name,
-			"%s is downloaded by JDownloader on its own machine, so it cannot be renamed from here", t.Name)
 	case t.Status == core.StatusExtracting:
 		return refuseRename("unpacking", t.Name, "%s is being unpacked; it can be renamed once that is over", t.Name)
 	case len(a.volumeSetLocked(t)) > 1:
@@ -1525,7 +1412,7 @@ func (a *App) renameFinishedLocked(t *core.Task) error {
 	want := strings.TrimSpace(t.Filename)
 	// A task whose name is still its URL has not been resolved, so there is no
 	// file under the old name to move.
-	if want == "" || t.Name == "" || t.Name == t.URL || !filesAreLocal(t) {
+	if want == "" || t.Name == "" || t.Name == t.URL {
 		return nil
 	}
 	refuse := func(err error) error {
@@ -1595,10 +1482,25 @@ func (a *App) renameFinishedLocked(t *core.Task) error {
 // rename that succeeds clears only its own.
 const renameErrorPrefix = "not renamed: "
 
-// Remove drops a task from the list. deleteFiles also erases what was
-// downloaded; it is never the default, as in JDownloader.
-func (a *App) Remove(id string, deleteFiles bool) {
-	if a.removeTask(id, deleteFiles) {
+// Erase is what a removal from the list deletes from disk.
+type Erase int
+
+const (
+	EraseNothing Erase = iota
+	// EraseArchives deletes the archives that were unpacked and keeps what
+	// they held, along with every other file.
+	EraseArchives
+	// EraseFiles deletes what was downloaded and what was unpacked from it.
+	EraseFiles
+)
+
+// unpackedArchive reports whether t is an archive, or a part of one, that was
+// unpacked without an error.
+func unpackedArchive(t *core.Task) bool { return t.Unpack == core.UnpackDone }
+
+// Remove drops a task from the list.
+func (a *App) Remove(id string, erase Erase) {
+	if a.removeTask(id, erase) {
 		// The link may have been the last one a countdown was waiting for.
 		a.wakeAutoConfirm()
 	}
@@ -1621,9 +1523,10 @@ func (a *App) downloadFolders(t *core.Task) []string {
 // removeTask is Remove without waking the auto-confirm countdowns, so a caller
 // removing many rows wakes them once. It reports whether the row was in the
 // collector, the only place a countdown looks.
-func (a *App) removeTask(id string, deleteFiles bool) (collected bool) {
+func (a *App) removeTask(id string, erase Erase) (collected bool) {
 	a.mu.Lock()
 	t := a.tasks[id]
+	deleteFiles := erase == EraseFiles || erase == EraseArchives && t != nil && unpackedArchive(t)
 	collected = t != nil && t.Status == core.StatusCollected
 	var own leftover
 	var landed torrentLeftover
@@ -1635,10 +1538,12 @@ func (a *App) removeTask(id string, deleteFiles bool) (collected bool) {
 	var unrecorded bool
 	if t != nil && deleteFiles {
 		own = a.ownFileLocked(t)
-		unpacked = a.ownOutputsLocked(t, map[string]bool{id: true})
-		// An unpacking with nothing recorded, on the last part of its set:
-		// only the log can say what was left.
-		unrecorded = t.Unpack == core.UnpackDone && len(t.Unpacked) == 0 && len(a.volumeSetLocked(t)) == 1
+		if erase == EraseFiles {
+			unpacked = a.ownOutputsLocked(t, map[string]bool{id: true})
+			// An unpacking with nothing recorded, on the last part of its set:
+			// only the log can say what was left.
+			unrecorded = t.Unpack == core.UnpackDone && len(t.Unpacked) == 0 && len(a.volumeSetLocked(t)) == 1
+		}
 		usenetPart = a.usenetPartLocked(t)
 		remotePart = a.partFileLocked(t)
 		work, workFolders = t.WorkFiles, a.downloadFolders(t)
@@ -1662,7 +1567,7 @@ func (a *App) removeTask(id string, deleteFiles bool) (collected bool) {
 	if t != nil {
 		named = a.settleRemovedVariantLocked(t, deleteFiles)
 	}
-	if t != nil && !deleteFiles {
+	if t != nil && erase != EraseFiles {
 		named = append(named, a.keepSharedLocked(t)...)
 	}
 	delete(a.active, id)

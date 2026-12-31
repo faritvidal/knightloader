@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
+import { EntryCard, EntryCards } from '@glimstone/react/EntryCards';
 import {
   Button,
   Card,
+  CardFoot,
   EmptyState,
   IconBadge,
   SectionTitle,
@@ -15,7 +17,7 @@ import { fmtDate } from '../../../lib/format';
 import { useT } from '../../../lib/i18n';
 import type { TranslationKey } from '../../../lib/locales/en';
 import { IconAdd, IconCheck, IconRetry, IconTrash } from '../../../lib/icons';
-import { RowRefusal, SettingPathInput, SettingRow, SubCard, SubHead } from '../controls';
+import { RowRefusal, SettingPathInput, SettingRow } from '../controls';
 
 /** Mirrors settings.GazelleSite. */
 interface GazelleSite {
@@ -95,9 +97,9 @@ const RESULT_CLASS: Record<'ok' | 'warn' | 'fail' | 'none', string> = {
 };
 
 /**
- * CrossSeedCard sets up cross-seeding: the two Gazelle sites, the Torznab
- * indexers, how a twin reaches the files and the user's own daemon, with the
- * log of what came of it. Every secret comes back masked: its box stays
+ * CrossSeedCard sets up cross-seeding: how a twin reaches the files, and on
+ * cards of their own the two Gazelle sites, the Torznab indexers, the user's
+ * own daemon and the log of what came of it. Every secret comes back masked: its box stays
  * empty and the draft keeps the mask, which the save merges back.
  */
 export function CrossSeedCard({
@@ -110,56 +112,18 @@ export function CrossSeedCard({
   onChange: (fields: Partial<CrossSeedSettings>) => void;
 }) {
   const { t } = useT();
-  const indexers = c.indexers ?? [];
   const linked = c.linkMode !== '' && c.linkMode !== 'none';
   return (
-    <Card hue={hue} data-new="cross-seed" className="flex flex-col gap-5">
-      <SectionTitle hint={t('settings.torrents.crossSeedHint')}>{t('settings.torrents.crossSeedTitle')}</SectionTitle>
-      <ToggleRow
-        checked={c.enabled}
-        onChange={(enabled) => onChange({ enabled })}
-        label={t('settings.torrents.crossSeedOn')}
-        hint={t('settings.torrents.crossSeedOnHint')}
-      />
-      {c.enabled && (
-        <>
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-            <SiteFields site="red" other="OPS" c={c} onChange={onChange} />
-            <SiteFields site="ops" other="RED" c={c} onChange={onChange} />
-          </div>
-
-          <div className="flex flex-col gap-4">
-            <SubHead
-              label={t('settings.torrents.crossSeedIndexers')}
-              hint={t('settings.torrents.crossSeedIndexersHint')}
-              right={
-                <Button
-                  kind="secondary"
-                  icon={<IconAdd width={16} height={16} />}
-                  onClick={() => onChange({ indexers: [...indexers, { name: '', url: '', apiKey: '' }] })}
-                >
-                  {t('settings.torrents.crossSeedIndexerAdd')}
-                </Button>
-              }
-            />
-            {indexers.length > 0 && (
-              <ul className="flex flex-col gap-4">
-                {indexers.map((x, i) => (
-                  <IndexerRow
-                    key={i}
-                    index={i}
-                    row={x}
-                    c={c}
-                    onChange={(fields) =>
-                      onChange({ indexers: indexers.map((y, j) => (j === i ? { ...y, ...fields } : y)) })
-                    }
-                    onRemove={() => onChange({ indexers: indexers.filter((_, j) => j !== i) })}
-                  />
-                ))}
-              </ul>
-            )}
-          </div>
-
+    <>
+      <Card hue={hue} data-new="cross-seed" className="flex flex-col gap-5">
+        <SectionTitle hint={t('settings.torrents.crossSeedHint')}>{t('settings.torrents.crossSeedTitle')}</SectionTitle>
+        <ToggleRow
+          checked={c.enabled}
+          onChange={(enabled) => onChange({ enabled })}
+          label={t('settings.torrents.crossSeedOn')}
+          hint={t('settings.torrents.crossSeedOnHint')}
+        />
+        {c.enabled && (
           <div className="flex flex-col gap-4">
             <SettingRow
               label={t('settings.torrents.crossSeedLinkMode')}
@@ -168,7 +132,6 @@ export function CrossSeedCard({
               <Tabs
                 variant="well"
                 size="sm"
-                inline
                 hug
                 label={t('settings.torrents.crossSeedLinkMode')}
                 active={c.linkMode || 'none'}
@@ -206,12 +169,20 @@ export function CrossSeedCard({
               />
             </SettingRow>
           </div>
-
-          <DaemonFields c={c} onChange={onChange} />
-          <CrossSeedLog />
+        )}
+      </Card>
+      {c.enabled && (
+        <>
+          <div className="grid grid-cols-1 gap-10 lg:grid-cols-2">
+            <SiteCard hue={hue + 1} site="red" other="OPS" c={c} onChange={onChange} />
+            <SiteCard hue={hue + 2} site="ops" other="RED" c={c} onChange={onChange} />
+          </div>
+          <IndexersCard hue={hue + 3} c={c} onChange={onChange} />
+          <DaemonCard hue={hue + 4} c={c} onChange={onChange} />
+          <CrossSeedLog hue={hue + 5} />
         </>
       )}
-    </Card>
+    </>
   );
 }
 
@@ -239,12 +210,14 @@ function SecretInput({
   );
 }
 
-function SiteFields({
+function SiteCard({
+  hue,
   site,
   other,
   c,
   onChange,
 }: {
+  hue: number;
   site: 'red' | 'ops';
   other: string;
   c: CrossSeedSettings;
@@ -255,7 +228,8 @@ function SiteFields({
   const name = site.toUpperCase();
   const set = (fields: Partial<GazelleSite>) => onChange({ [site]: { ...acc, ...fields } });
   return (
-    <SubCard label={name} hint={t('settings.torrents.crossSeedGazelleHint', { site: name, other })}>
+    <Card hue={hue} className="flex flex-col gap-4">
+      <SectionTitle hint={t('settings.torrents.crossSeedGazelleHint', { site: name, other })}>{name}</SectionTitle>
       <div className="flex flex-col gap-4">
         <SettingRow
           control="long"
@@ -282,17 +256,70 @@ function SiteFields({
         hint={t('settings.torrents.crossSeedTestKeyHint', { site: name })}
         disabled={acc.apiKey === ''}
       />
-    </SubCard>
+    </Card>
   );
 }
 
-function IndexerRow({
+function IndexersCard({
+  hue,
+  c,
+  onChange,
+}: {
+  hue: number;
+  c: CrossSeedSettings;
+  onChange: (fields: Partial<CrossSeedSettings>) => void;
+}) {
+  const { t } = useT();
+  const indexers = c.indexers ?? [];
+  return (
+    <div className="flex flex-col gap-4">
+      <Card hue={hue} className="flex flex-col gap-4">
+        <SectionTitle hint={t('settings.torrents.crossSeedIndexersHint')}>
+          {t('settings.torrents.crossSeedIndexers')}
+        </SectionTitle>
+        {indexers.length === 0 && (
+          <EmptyState art="search" nested title={t('settings.torrents.crossSeedIndexersEmpty')} />
+        )}
+        <CardFoot>
+          <Button
+            kind="secondary"
+            icon={<IconAdd width={16} height={16} />}
+            onClick={() => onChange({ indexers: [...indexers, { name: '', url: '', apiKey: '' }] })}
+          >
+            {t('settings.torrents.crossSeedIndexerAdd')}
+          </Button>
+        </CardFoot>
+      </Card>
+      {indexers.length > 0 && (
+        <EntryCards>
+          {indexers.map((x, i) => (
+            <IndexerCard
+              key={i}
+              hue={hue}
+              index={i}
+              row={x}
+              c={c}
+              onChange={(fields) =>
+                onChange({ indexers: indexers.map((y, j) => (j === i ? { ...y, ...fields } : y)) })
+              }
+              onRemove={() => onChange({ indexers: indexers.filter((_, j) => j !== i) })}
+            />
+          ))}
+        </EntryCards>
+      )}
+    </div>
+  );
+}
+
+function IndexerCard({
+  hue,
   index,
   row,
   c,
   onChange,
   onRemove,
 }: {
+  hue: number;
   index: number;
   row: TorznabIndexer;
   c: CrossSeedSettings;
@@ -301,77 +328,79 @@ function IndexerRow({
 }) {
   const { t } = useT();
   return (
-    <li>
-      <SubCard
-        label={row.name.trim() || t('settings.torrents.crossSeedIndexer', { n: index + 1 })}
-        right={
-          <IconBadge
-            labelled
-            icon={<IconTrash width={16} height={16} />}
-            hue={index}
-            title={t('settings.torrents.crossSeedIndexerRemove')}
-            aria-label={t('settings.torrents.crossSeedIndexerRemove')}
-            onClick={onRemove}
-          />
-        }
-      >
-        <div className="flex flex-col gap-4">
-          <SettingRow
-            control="long"
-            label={t('settings.torrents.crossSeedIndexerName')}
-            hint={t('settings.torrents.crossSeedIndexerNameHint')}
-          >
-            <TextInput spellCheck={false} value={row.name} onChange={(e) => onChange({ name: e.target.value })} />
-          </SettingRow>
-          <div className="flex flex-col gap-1.5">
-            <SettingRow
-              control="long"
-              label={t('settings.torrents.crossSeedIndexerUrl')}
-              hint={t('settings.torrents.crossSeedIndexerUrlHint')}
-            >
-              <TextInput
-                type="url"
-                dir="ltr"
-                spellCheck={false}
-                placeholder="http://prowlarr:9696/1/api"
-                value={row.url}
-                onChange={(e) => onChange({ url: e.target.value })}
-              />
-            </SettingRow>
-            <RowRefusal field={`torrent.crossSeed.indexers.${index}`} className="pb-0" />
-          </div>
-          <SettingRow
-            control="long"
-            label={t('settings.torrents.crossSeedApiKey')}
-            hint={t('settings.torrents.crossSeedIndexerKeyHint')}
-          >
-            <SecretInput value={row.apiKey} onValue={(apiKey) => onChange({ apiKey })} />
-          </SettingRow>
-        </div>
-        <CrossSeedTest
-          what="indexer"
-          index={index}
-          c={c}
-          label={t('settings.torrents.crossSeedTestIndexer')}
-          hint={t('settings.torrents.crossSeedTestIndexerHint')}
-          disabled={row.url.trim() === ''}
+    <EntryCard
+      hueIndex={hue}
+      label={row.name.trim() || t('settings.torrents.crossSeedIndexer', { n: index + 1 })}
+      end={
+        <IconBadge
+          labelled
+          icon={<IconTrash width={16} height={16} />}
+          hue={index}
+          title={t('settings.torrents.crossSeedIndexerRemove')}
+          aria-label={t('settings.torrents.crossSeedIndexerRemove')}
+          onClick={onRemove}
         />
-      </SubCard>
-    </li>
+      }
+    >
+      <div className="flex flex-col gap-4">
+        <SettingRow
+          control="long"
+          label={t('settings.torrents.crossSeedIndexerName')}
+          hint={t('settings.torrents.crossSeedIndexerNameHint')}
+        >
+          <TextInput spellCheck={false} value={row.name} onChange={(e) => onChange({ name: e.target.value })} />
+        </SettingRow>
+        <div className="flex flex-col gap-1.5">
+          <SettingRow
+            control="long"
+            label={t('settings.torrents.crossSeedIndexerUrl')}
+            hint={t('settings.torrents.crossSeedIndexerUrlHint')}
+          >
+            <TextInput
+              type="url"
+              dir="ltr"
+              spellCheck={false}
+              placeholder="http://prowlarr:9696/1/api"
+              value={row.url}
+              onChange={(e) => onChange({ url: e.target.value })}
+            />
+          </SettingRow>
+          <RowRefusal field={`torrent.crossSeed.indexers.${index}`} className="pb-0" />
+        </div>
+        <SettingRow
+          control="long"
+          label={t('settings.torrents.crossSeedApiKey')}
+          hint={t('settings.torrents.crossSeedIndexerKeyHint')}
+        >
+          <SecretInput value={row.apiKey} onValue={(apiKey) => onChange({ apiKey })} />
+        </SettingRow>
+      </div>
+      <CrossSeedTest
+        what="indexer"
+        index={index}
+        c={c}
+        label={t('settings.torrents.crossSeedTestIndexer')}
+        hint={t('settings.torrents.crossSeedTestIndexerHint')}
+        disabled={row.url.trim() === ''}
+      />
+    </EntryCard>
   );
 }
 
-function DaemonFields({
+function DaemonCard({
+  hue,
   c,
   onChange,
 }: {
+  hue: number;
   c: CrossSeedSettings;
   onChange: (fields: Partial<CrossSeedSettings>) => void;
 }) {
   const { t } = useT();
   const set = (fields: Partial<CrossSeedSettings['daemon']>) => onChange({ daemon: { ...c.daemon, ...fields } });
   return (
-    <SubCard label={t('settings.torrents.crossSeedDaemon')} hint={t('settings.torrents.crossSeedDaemonHint')}>
+    <Card hue={hue} className="flex flex-col gap-4">
+      <SectionTitle hint={t('settings.torrents.crossSeedDaemonHint')}>{t('settings.torrents.crossSeedDaemon')}</SectionTitle>
       <div className="flex flex-col gap-4">
         <div className="flex flex-col gap-1.5">
           <SettingRow
@@ -417,7 +446,7 @@ function DaemonFields({
         hint={t('settings.torrents.crossSeedTestDaemonHint')}
         disabled={c.daemon.url.trim() === ''}
       />
-    </SubCard>
+    </Card>
   );
 }
 
@@ -464,7 +493,7 @@ function CrossSeedTest({
   }
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="mt-auto flex flex-col gap-3">
       {answer?.ok && (
         <p className="text-xs text-stone-textSub">
           {answer.account
@@ -477,7 +506,7 @@ function CrossSeedTest({
           {t('settings.torrents.crossSeedTestFailed', { error: answer.error })}
         </p>
       )}
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="flex flex-wrap items-center justify-end gap-3">
         <TestButton
           icon={<IconCheck />}
           label={label}
@@ -494,7 +523,7 @@ function CrossSeedTest({
 }
 
 /** CrossSeedLog is the newest lines of cross-seed.jsonl, newest first. */
-function CrossSeedLog() {
+function CrossSeedLog({ hue }: { hue: number }) {
   const { t } = useT();
   const [entries, setEntries] = useState<LogEntry[] | null>(null);
 
@@ -514,19 +543,8 @@ function CrossSeedLog() {
 
   if (entries === null) return null;
   return (
-    <SubCard
-      label={t('settings.torrents.crossSeedLog')}
-      hint={t('settings.torrents.crossSeedLogHint')}
-      right={
-        <IconBadge
-          labelled
-          icon={<IconRetry width={16} height={16} />}
-          title={t('settings.torrents.crossSeedLogRefresh')}
-          aria-label={t('settings.torrents.crossSeedLogRefresh')}
-          onClick={() => void load()}
-        />
-      }
-    >
+    <Card hue={hue} className="flex flex-col gap-4">
+      <SectionTitle hint={t('settings.torrents.crossSeedLogHint')}>{t('settings.torrents.crossSeedLog')}</SectionTitle>
       {entries.length === 0 ? (
         <EmptyState art="seed" nested title={t('settings.torrents.crossSeedLogEmpty')} />
       ) : (
@@ -552,6 +570,15 @@ function CrossSeedLog() {
           ))}
         </ul>
       )}
-    </SubCard>
+      <CardFoot>
+        <IconBadge
+          labelled
+          icon={<IconRetry width={16} height={16} />}
+          title={t('settings.torrents.crossSeedLogRefresh')}
+          aria-label={t('settings.torrents.crossSeedLogRefresh')}
+          onClick={() => void load()}
+        />
+      </CardFoot>
+    </Card>
   );
 }

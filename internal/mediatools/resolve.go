@@ -6,8 +6,10 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"sync/atomic"
 	"time"
 
+	"github.com/junkerderprovinz/knightloader/internal/extract"
 	"github.com/junkerderprovinz/knightloader/internal/nowindow"
 )
 
@@ -49,6 +51,21 @@ type Tool struct {
 	Detail string `json:"detail,omitempty"`
 }
 
+// systemOnly is set while the programs come from the system alone.
+var systemOnly atomic.Bool
+
+// UseSystem has yt-dlp, ffmpeg, Deno and UnRAR come from the system while on
+// is set: from PATH, or from the variable that names one outright. Fetched
+// copies and those beside the program stay on disk unused. It counts for the
+// whole process, like the environment those lookups read.
+func UseSystem(on bool) {
+	systemOnly.Store(on)
+	extract.UseSystemUnrar(on)
+}
+
+// SystemOnly reports whether UseSystem is in force.
+func SystemOnly() bool { return systemOnly.Load() }
+
 // probeTimeout bounds every `--version` spawn in this package.
 //
 // A binary that is half-written, quarantined mid-scan or sitting on a network
@@ -84,7 +101,7 @@ const probeTimeout = 10 * time.Second
 // otherwise. It is never a reason to refuse: this function always returns
 // something to run, even if that something is the bare word "yt-dlp".
 func ResolveYtdlp(dataDir string) (path string, source Source, detail string) {
-	if dataDir != "" {
+	if dataDir != "" && !SystemOnly() {
 		managed := BinaryPath(dataDir)
 		rec, err := LoadRecord(dataDir)
 		switch {
@@ -136,7 +153,7 @@ func resolveSystemYtdlp() (string, Source) {
 	if env := os.Getenv("KL_YTDLP"); env != "" {
 		return env, SourceEnv
 	}
-	if bundled := bundledPath(); bundled != "" {
+	if bundled := bundledPath(); bundled != "" && !SystemOnly() {
 		if fi, err := os.Stat(bundled); err == nil && fi.Mode().IsRegular() {
 			return bundled, SourceBundled
 		}

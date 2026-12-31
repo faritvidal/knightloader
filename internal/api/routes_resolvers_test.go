@@ -72,3 +72,30 @@ func TestTheLinkMenusRouteRefusesAnAddressYtdlpDoesNotFetch(t *testing.T) {
 		}
 	}
 }
+
+func TestAWebPageCannotHaveALinkInTheHomeNetworkLookedUp(t *testing.T) {
+	a := testApp(t)
+	a.Registry.Register(ytdlp.Resolver{})
+	reg := newRegistry()
+	registerResolvers(reg, a)
+	mux := http.NewServeMux()
+	reg.attach(mux, http.NotFoundHandler())
+	srv := httptest.NewServer(sameOrigin(mux))
+	t.Cleanup(srv.Close)
+
+	for site, want := range map[string]int{"cross-site": http.StatusForbidden, "none": http.StatusBadGateway} {
+		req, err := http.NewRequest(http.MethodGet, srv.URL+"/api/ytdlp/link?pinned=true&url=http%3A%2F%2F192.168.1.1%2Fvideo", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Header.Set("Sec-Fetch-Site", site)
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		if resp.StatusCode != want {
+			t.Errorf("Sec-Fetch-Site %s: %d, want %d", site, resp.StatusCode, want)
+		}
+	}
+}

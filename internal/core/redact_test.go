@@ -9,19 +9,35 @@ import (
 func TestRedactURLKeepsTheAddressAndDropsTheSecrets(t *testing.T) {
 	t.Parallel()
 	for in, want := range map[string]string{
-		"https://host.example/file.zip":                                      "https://host.example/file.zip",
-		"https://user:s3cr'et@host.example/f?id=7":                           "https://host.example/f?id=7",
-		"https://user:p@ss@host.example/f":                                   "https://host.example/f",
-		"ftp://me@host.example/f":                                            "ftp://host.example/f",
-		"https://host.example/dl.php?id=1&passkey=XYZ&x=2#part":              "https://host.example/dl.php?id=1&passkey=redacted&x=2#part",
-		"https://host.example/f?Token=abc":                                   "https://host.example/f?Token=redacted",
-		"https://host.example/@user/video":                                   "https://host.example/@user/video",
-		"magnet:?xt=urn:btih:abc&tr=https%3A%2F%2Ft.example%2FPK%2Fannounce": "magnet:?xt=urn:btih:abc&tr=https%3A%2F%2Ft.example",
-		"not an address":                                                     "not an address",
+		"https://host.example/file.zip":                                                  "https://host.example/file.zip",
+		"https://user:s3cr'et@host.example/f?id=7":                                       "https://host.example/f?id=7",
+		"https://user:p@ss@host.example/f":                                               "https://host.example/f",
+		"ftp://me@host.example/f":                                                        "ftp://host.example/f",
+		"https://host.example/dl.php?id=1&passkey=XYZ&x=2#part":                          "https://host.example/dl.php?id=1&passkey=redacted&x=2#part",
+		"https://host.example/f?Token=abc":                                               "https://host.example/f?Token=redacted",
+		"https://host.example/@user/video":                                               "https://host.example/@user/video",
+		"magnet:?xt=urn:btih:abc&tr=https%3A%2F%2Ft.example%2FPK%2Fannounce":             "magnet:?xt=urn:btih:abc&tr=https%3A%2F%2Ft.example",
+		"https://cache.example/torrent/0123456789abcdef0123456789abcdef01234567.torrent": "https://cache.example/torrent/0123456789abcdef0123456789abcdef01234567.torrent",
+		"https://host.example/f?pw=abc":                                                  "https://host.example/f?pw=redacted",
+		"https://host.example/f?e=1":                                                     "https://host.example/f?e=1",
+		"not an address":                                                                 "not an address",
 	} {
 		if got := RedactURL(in); got != want {
 			t.Errorf("RedactURL(%q) = %q, want %q", in, got, want)
 		}
+	}
+}
+
+func TestRedactURLLooksIntoFewAddressesInsideOneAnother(t *testing.T) {
+	t.Parallel()
+	in := "http://a.example/?u=http://b.example/?u=http://c.example/?u=http://d.example/?u=http://e.example/?u=1"
+	if got := RedactURL(in); strings.Contains(got, "e.example") || !strings.Contains(got, "d.example") {
+		t.Errorf("RedactURL() = %q, want the fifth address replaced", got)
+	}
+
+	deep := "http://a.example/?u=" + strings.Repeat("a://?u=", 1000) + "a://?r=1"
+	if got := RedactURL(deep); len(got) > 2*len(deep) {
+		t.Errorf("%d bytes of nested addresses came out as %d", len(deep), len(got))
 	}
 }
 
@@ -67,6 +83,14 @@ func TestRedactTextKnowsTheCredentialsOfFeedsAndServices(t *testing.T) {
 		{"https://proxy.example/get?to=https%253A%252F%252Fhost.example%252Ff%253Ftoken%253DTWICEKEY", "TWICEKEY", "proxy.example/get?to="},
 		{"http://plex:32400/library/sections/all/refresh?X-Plex-Token=PLEXKEY", "PLEXKEY", "plex:32400/library"},
 		{"http://jellyfin:8096/Library/Refresh?X-Emby-Token=EMBYKEY", "EMBYKEY", "jellyfin:8096/Library"},
+		{"https://storage.googleapis.com/b/f?X-Goog-Date=20260101&X-Goog-Signature=GOOGSIG", "GOOGSIG", "X-Goog-Date=20260101"},
+		{"https://storage.googleapis.com/b/f?X-Goog-Credential=GOOGCRED", "GOOGCRED", "storage.googleapis.com/b/f"},
+		{"https://tracker.example/rss.php?rsskey=RSSARG&page=2", "RSSARG", "page=2"},
+		{"https://host.example/f?jwt=JWTARG&page=2", "JWTARG", "page=2"},
+		{"https://tracker.example/torrent/download/123.0123456789abcdef0123456789abcdef", "0123456789abcdef0123456789abcdef", "/torrent/download/123."},
+		{"https://tracker.example/rss/0123456789abcdef0123456789abcdef.xml", "0123456789abcdef0123456789abcdef", "tracker.example/rss/redacted.xml"},
+		{"https://tracker.example/0123456789abcdef0123456789abcdef/announce", "0123456789abcdef0123456789abcdef", "tracker.example/redacted/announce"},
+		{"https://fromsmash.com/abc?e=bWVAaG9zdC5leGFtcGxl#file=1", "bWVAaG9zdC5leGFtcGxl", "fromsmash.com/abc?e=redacted#file=1"},
 	} {
 		got := RedactText(c.in)
 		if strings.Contains(got, c.secret) || !strings.Contains(got, c.keep) {

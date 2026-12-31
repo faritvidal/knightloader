@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"net/http/httptest"
 	"testing"
 	"time"
 
@@ -133,9 +134,12 @@ func TestThePairedInstanceFollowsTheNewPhrase(t *testing.T) {
 		code, _, err := g.Call(ctx, groupID(a), http.MethodGet, "/api/tasks", nil)
 		return err == nil && code == http.StatusOK
 	})
-	if m, _ := memberOfGroup(a, memberKey(b).ID()); m.State != group.StateApproved {
-		t.Errorf("a lists b as %q under the new phrase", m.State)
-	}
+	// Once b followed, a closes the group on the old phrase and comes into
+	// the fortress of the new one, where b turns up a moment later.
+	waitFor(t, "a to list b as approved under the new phrase", func() bool {
+		m, _ := memberOfGroup(a, memberKey(b).ID())
+		return m.State == group.StateApproved
+	})
 }
 
 // In a fortress the fortress phrase changes, the way Change phrase on the
@@ -170,4 +174,124 @@ func memberOfGroup(a *app.App, id string) (group.Member, bool) {
 		}
 	}
 	return group.Member{}, false
+}
+
+// The group opens again in the background once the call that brought the new
+// phrase is answered, and a group opened after Close writes to the data
+// folder of an instance that has stopped.
+func TestTheGroupStaysClosedOnceTheInstanceHasStopped(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name string
+		keep func(a *app.App, secret []byte) error
+	}{
+		{"a new phrase", func(a *app.App, secret []byte) error {
+			return takeNewPhrase(a)(group.NewPhrase{Secret: secret, Changed: time.Now()})
+		}},
+		{"a new fortress phrase", func(a *app.App, secret []byte) error { return fortressKeeper{a}.Keep(secret) }},
+		{"a move into a fortress", func(a *app.App, secret []byte) error { return moveKeeper{a}.Keep(secret) }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			a, err := app.New(t.TempDir())
+			if err != nil {
+				t.Fatal(err)
+			}
+			srv := httptest.NewServer(Handler(a))
+			ownRelay(t, a, srv.URL)
+			srv.Close()
+			phraseGroup(t, a)
+			secret, _ := newWords(t)
+			if err := tc.keep(a, secret); err != nil {
+				t.Fatal(err)
+			}
+			if err := a.Close(); err != nil {
+				t.Fatal(err)
+			}
+			for range 50 {
+				if a.Federation.View() != nil {
+					t.Fatal("a group opened after the instance had stopped")
+				}
+				time.Sleep(10 * time.Millisecond)
+			}
+		})
+	}
+}
+
+func TestAnAccountThatEndsChangesTheFortressPhraseOfAnInstanceThatSteppedOut(t *testing.T) {
+	t.Parallel()
+	srv, a := testServer(t)
+	t.Cleanup(srv.Close)
+	ownRelay(t, a, srv.URL)
+	secret, words := newWords(t)
+	if code, raw := postJSON(t, http.MethodPost, srv.URL+"/api/fortress/join", map[string]string{"phrase": words}); code != http.StatusOK {
+		t.Fatalf("join answered %d: %s", code, raw)
+	}
+	sendFortress(t, http.MethodPost, srv.URL, "/api/fortress/step-out")
+
+	if err := signInEnded(a)(context.Background(), "newcomer", signin.EndBlocked); err != nil {
+		t.Fatal(err)
+	}
+	if now := fortressSecret(a); now == nil || bytes.Equal(now, secret) {
+		t.Error("the fortress kept the phrase the account could show")
+	}
+	if !steppedOut(a) {
+		t.Error("the change of phrase brought the instance back into the fortress")
+	}
+}
+
+func TestAMemberTakenOutAfterThePhraseChangedIsNotWaitedFor(t *testing.T) {
+	t.Parallel()
+	srv, a := testServer(t)
+	t.Cleanup(srv.Close)
+	ownRelay(t, a, srv.URL)
+	phraseGroup(t, a)
+	applyRelay(a)
+	approve(t, a, "phone", member.KindMobile)
+	if err := signInEnded(a)(context.Background(), "newcomer", signin.EndBlocked); err != nil {
+		t.Fatal(err)
+	}
+	g := movedOf(a)
+	if g == nil || g.moveOn() {
+		t.Fatal("the group does not wait for the phone on the old phrase")
+	}
+	if err := takeOut(a, idAs("phone", member.KindMobile)); err != nil {
+		t.Fatal(err)
+	}
+	if !g.moveOn() {
+		t.Error("the group still holds the new phrase ready for the phone it took out")
+	}
+}
+
+func TestADeviceTakenOutInTheFortressIsOutOnTheOldPhraseToo(t *testing.T) {
+	t.Parallel()
+	srv, a := testServer(t)
+	t.Cleanup(srv.Close)
+	relayURL := ownRelay(t, a, srv.URL)
+	old := phraseGroup(t, a)
+	applyRelay(a)
+	approve(t, a, "phone", member.KindMobile)
+	// The old group closes once nobody is left in it to wait for.
+	approve(t, a, "tablet", member.KindMobile)
+	_, words := newWords(t)
+	if code, raw := postJSON(t, http.MethodPost, srv.URL+"/api/fortress/join", map[string]string{"phrase": words}); code != http.StatusOK {
+		t.Fatalf("join answered %d: %s", code, raw)
+	}
+	phone := idAs("phone", member.KindMobile)
+	ask := func(path string) int {
+		code, _ := relayCall(t, relayURL, old, phone, groupID(a), keyOf("phone"),
+			relay.ProxyCall{Method: http.MethodGet, Path: path, From: phone, Kind: member.KindMobile})
+		return code
+	}
+	if code := ask("/api/tasks"); code != http.StatusOK {
+		t.Fatalf("the phone on the old phrase was answered %d before its removal", code)
+	}
+	if err := takeOut(a, phone); err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range []string{"/api/tasks", kitMovedPath, movedPath} {
+		if code := ask(path); code != http.StatusGone {
+			t.Errorf("GET %s from the phone taken out = %d, want 410", path, code)
+		}
+	}
 }

@@ -214,16 +214,27 @@ describe('the Info tile', () => {
     expect(sides).toEqual([24, 24, 512, 14, 24]);
   });
 
-  it('downloads the diagnostics bundle as the bug report', async () => {
+  function catchDownloads(): string[] {
     const saved: string[] = [];
     vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: () => 'blob:report', revokeObjectURL: () => {} }));
     vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
       saved.push(this.download);
     });
+    return saved;
+  }
+
+  it('downloads the whole bundle with one click on Bug report and copies nothing', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    answers['/api/diagnostics/bundle'] = {};
+    const saved = catchDownloads();
     await draw();
-    await act(async () => button(card('Help'), 'Bug report').click());
-    expect(asked).toContain('/api/diagnostics');
+    const report = button(card('Help'), 'Bug report');
+    expect(report.textContent).toContain('Download');
+    await act(async () => report.click());
     expect(saved).toHaveLength(1);
-    expect(saved[0]).toMatch(/^knightloader-diagnostics-\d{8}T\d{6}Z\.json$/);
+    expect(saved[0]).toMatch(/^knightloader-diagnostics-\d{8}T\d{6}Z\.zip$/);
+    expect(asked).not.toContain('/api/diagnostics/summary');
+    expect(writeText).not.toHaveBeenCalled();
   });
 });

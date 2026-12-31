@@ -6,6 +6,7 @@ package eventprog
 
 import (
 	"strconv"
+	"strings"
 
 	"github.com/junkerderprovinz/knightloader/internal/idleaction"
 	"github.com/junkerderprovinz/knightloader/internal/notify"
@@ -23,9 +24,11 @@ const (
 	EnvFolder   = "KL_FOLDER"
 	EnvPackage  = "KL_PACKAGE"
 	EnvCategory = "KL_CATEGORY"
-	// EnvExtractOK is "true" or "false" for extract.done, which fires when an
-	// unpacking failed as well, and empty for every other event.
+	// EnvExtractOK is "true" or "false" once an unpacking is done or has
+	// failed, and empty for everything else.
 	EnvExtractOK = "KL_EXTRACT_OK"
+	// EnvExtractEvent is the script.ExtractEvent an unpacking has reached.
+	EnvExtractEvent = "KL_EXTRACT_EVENT"
 )
 
 // Where is what only the app can say about an event: where its file is on disk
@@ -51,6 +54,8 @@ type Values struct {
 	Package   string
 	Category  string
 	ExtractOK string
+
+	ExtractEvent string
 }
 
 // ValuesOf reads what the firing carries and takes the rest from w.
@@ -62,7 +67,10 @@ func ValuesOf(f script.Firing, w Where) Values {
 	switch {
 	case f.Extract != nil:
 		v.Name, v.Package = f.Extract.Name, f.Extract.Package
-		v.ExtractOK = strconv.FormatBool(f.Extract.OK)
+		v.ExtractEvent = string(f.Extract.Event)
+		if f.Trigger == script.TriggerExtractDone || f.Extract.OK || f.Extract.Event == script.ExtractFailed {
+			v.ExtractOK = strconv.FormatBool(f.Extract.OK)
+		}
 	case f.Package != nil:
 		v.Name, v.Package = f.Package.Name, f.Package.Name
 	}
@@ -90,14 +98,15 @@ func Environ(v Values) []string {
 		EnvPackage + "=" + v.Package,
 		EnvCategory + "=" + v.Category,
 		EnvExtractOK + "=" + v.ExtractOK,
+		EnvExtractEvent + "=" + v.ExtractEvent,
 	}
 }
 
 // ownNames is the placeholders a program has that an event target does not,
 // one per variable the event targets' table has no name for. %%event%%,
-// %%task.id%% and %%extract.ok%% are the table's own and mean the same there
-// as KL_EVENT, KL_TASK_ID and KL_EXTRACT_OK here. Args and Placeholders both read this list, so the picker
-// cannot offer a name the expander does not fill in.
+// %%task.id%%, %%extract.ok%% and %%extract.event%% are the table's own. Args
+// and Placeholders both read this list, so the picker cannot offer a name the
+// expander does not fill in.
 var ownNames = []struct {
 	name  string
 	value func(Values) string
@@ -111,7 +120,9 @@ var ownNames = []struct {
 
 // Args is the argument list with its placeholders filled in, each argument on
 // its own. Nothing is split, joined or quoted: without a shell there is nobody
-// to read a quote, so a value goes in as it is and stays one argument.
+// to read a quote, so a value goes in as it is and stays one argument. A name
+// that starts with a dash at the start of an argument gets a space in front,
+// or the program would take it for one of its options.
 func Args(cmd idleaction.CommandSpec, f script.Firing, v Values, instanceName string) []string {
 	if len(cmd.Args) == 0 {
 		return nil
@@ -123,6 +134,9 @@ func Args(cmd idleaction.CommandSpec, f script.Firing, v Values, instanceName st
 	out := make([]string, len(cmd.Args))
 	for i, a := range cmd.Args {
 		out[i] = notify.ExpandWith(a, notify.SlotArg, f, instanceName, own)
+		if strings.HasPrefix(out[i], "-") && !strings.HasPrefix(a, "-") {
+			out[i] = " " + out[i]
+		}
 	}
 	return out
 }

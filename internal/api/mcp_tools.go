@@ -131,7 +131,7 @@ func mcpToolDefs(a *app.App) []mcpToolDef {
 		{
 			tool: actTool("add_container", "Add a link container",
 				"Opens a link container (DLC, RSDF, CCF or a text list) and puts its links into the link collector. "+
-					"An .nzb file and a container only the JDownloader backend can open go through the web interface instead.",
+					"An .nzb file goes through the web interface instead.",
 				objectSchema(map[string]any{
 					"fileName": strProp("The container's file name with its extension, such as links.dlc."),
 					"content":  strProp(fmt.Sprintf("The file, base64 encoded; at most %d bytes before encoding.", container.MaxBytes)),
@@ -358,11 +358,13 @@ func mcpDownloadOf(t *core.Task) mcpDownload {
 	return d
 }
 
-func mcpMatches(t *core.Task, query string) bool {
+// mcpMatches searches what the answer shows, so a search cannot find out a
+// credential the answer leaves out.
+func mcpMatches(task *core.Task, query string) bool {
 	if query == "" {
 		return true
 	}
-	q := strings.ToLower(query)
+	t, q := task.WithoutCredentials(), strings.ToLower(query)
 	for _, s := range []string{t.Name, t.Package, t.Host} {
 		if strings.Contains(strings.ToLower(s), q) {
 			return true
@@ -523,7 +525,7 @@ func mcpListInstances(_ context.Context, a *app.App, args json.RawMessage) *mcp.
 	return mcpOK(map[string]any{"instances": out})
 }
 
-func mcpAddLinks(_ context.Context, a *app.App, args json.RawMessage) *mcp.CallToolResult {
+func mcpAddLinks(ctx context.Context, a *app.App, args json.RawMessage) *mcp.CallToolResult {
 	var in struct {
 		Links   []string `json:"links"`
 		Package string   `json:"package"`
@@ -535,7 +537,8 @@ func mcpAddLinks(_ context.Context, a *app.App, args json.RawMessage) *mcp.CallT
 	if len(urls) == 0 {
 		return mcpToolError("no_links", "no link was found in what was sent")
 	}
-	created, err := a.AddLinksWithOptions(urls, strings.TrimSpace(in.Package), app.OriginPaste, app.LinkBatchOptions{})
+	caller, _ := mcpCallerFrom(ctx)
+	created, err := a.AddLinksWithOptions(urls, strings.TrimSpace(in.Package), app.OriginPaste, app.LinkBatchOptions{Within: reachOfToken(caller.token)})
 	if err != nil {
 		return mcpToolError("failed", err.Error())
 	}
@@ -571,13 +574,15 @@ func mcpAddContainer(ctx context.Context, a *app.App, args json.RawMessage) *mcp
 		return mcpToolError("not_here", "an .nzb file is added in the web interface")
 	}
 	links, err := container.Open(ctx, name, data)
-	switch {
-	case errors.Is(err, container.ErrNeedsBackend):
-		return mcpToolError("not_here", "this container needs the JDownloader backend; add it in the web interface")
-	case err != nil:
+	if err != nil {
 		return mcpToolError("failed", err.Error())
 	}
-	return mcpOK(mcpAdded(a.AddLinksFrom(links, strings.TrimSpace(in.Package), app.OriginContainer)))
+	caller, _ := mcpCallerFrom(ctx)
+	created, err := a.AddLinksWithOptions(links, strings.TrimSpace(in.Package), app.OriginContainer, app.LinkBatchOptions{Within: reachOfToken(caller.token)})
+	if err != nil {
+		return mcpToolError("failed", err.Error())
+	}
+	return mcpOK(mcpAdded(created))
 }
 
 func mcpStartCollector(_ context.Context, a *app.App, args json.RawMessage) *mcp.CallToolResult {
@@ -649,7 +654,7 @@ func mcpRemove(_ context.Context, a *app.App, args json.RawMessage) *mcp.CallToo
 	if len(in.IDs) == 0 {
 		return mcpBadArgs(errors.New("ids must name at least one entry"))
 	}
-	removed, _ := a.RemoveTasksUndoable(in.IDs, false)
+	removed, _ := a.RemoveTasksUndoable(in.IDs, app.EraseNothing)
 	if removed == nil {
 		removed = []string{}
 	}

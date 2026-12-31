@@ -13,6 +13,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+	"unicode"
+	"unicode/utf8"
 )
 
 const sampleNZB = `<?xml version="1.0" encoding="iso-8859-1" ?>
@@ -992,5 +994,25 @@ func TestAStagedJobKeepsWhatTheServiceSaidAboutItsFiles(t *testing.T) {
 
 	if j = h.job(t, j.ID); j.State != StateStaged || j.Note != note {
 		t.Errorf("job = %+v, want it staged with the service's note", j)
+	}
+}
+
+func TestTheTextOfAServiceIsKeptToOneShortLine(t *testing.T) {
+	text := "a.mkv\n2026/09/01 12:00:00 forged\x1b[2J" + strings.Repeat("ä", 5000)
+	bad := func(s string) bool {
+		return s == "" || len(s) > maxText+4 || !utf8.ValidString(s) || strings.ContainsFunc(s, unicode.IsControl)
+	}
+	svc := &fakeService{slot: "a"}
+	h := newHarness(t, svc)
+	for _, st := range []Status{
+		{Phase: PhaseReady, Note: text, Files: []File{{ID: "1", Name: "a.mkv"}}},
+		{Phase: PhaseFailed, Reason: text},
+	} {
+		svc.set(func(f *fakeService) { f.status = st })
+		j := h.add(t, "Show")
+		h.m.round(t.Context())
+		if got := h.job(t, j.ID); bad(got.Note + got.Reason) {
+			t.Errorf("%s: note %q, reason %q", st.Phase, got.Note, got.Reason)
+		}
 	}
 }

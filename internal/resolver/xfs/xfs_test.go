@@ -5,10 +5,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log"
 	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
 	"regexp"
 	"slices"
 	"strconv"
@@ -29,20 +31,21 @@ import (
 var site = &xfs.Site{ID: "example", Name: "Example", Host: "example.net", OwnLogin: true, FreeConns: 1, PremiumConns: 4}
 
 type handoff struct {
-	url   string
-	conns int
+	url    string
+	conns  int
+	relink func(context.Context) (string, error)
 }
 
 type fakeEngine struct {
 	got chan handoff
 }
 
-func (f *fakeEngine) Handover(_, url string, conns int, _ func(context.Context) (string, error)) {
-	f.got <- handoff{url, conns}
+func (f *fakeEngine) Handover(_, url string, conns int, relink func(context.Context) (string, error)) {
+	f.got <- handoff{url, conns, relink}
 }
 
-func (f *fakeEngine) HandoverOnce(_, url string, _ func(context.Context) (string, error)) {
-	f.got <- handoff{url, 1}
+func (f *fakeEngine) HandoverOnce(_, url string, relink func(context.Context) (string, error)) {
+	f.got <- handoff{url, 1, relink}
 }
 func (f *fakeEngine) Pause(string)        {}
 func (f *fakeEngine) Resume(string)       {}
@@ -110,6 +113,10 @@ func (h *harness) last() core.Update {
 }
 
 func newBackend(srv *xfstest.Server) (*xfs.Backend, *fakeEngine, *harness) {
+	return newBackendFor(site, srv)
+}
+
+func newBackendFor(site *xfs.Site, srv *xfstest.Server) (*xfs.Backend, *fakeEngine, *harness) {
 	eng := &fakeEngine{got: make(chan handoff, 4)}
 	h := &harness{answer: xfstest.Token}
 	b := xfs.NewBackend(xfs.NewClient(site, srv.URL, srv.Client()), eng, h.add)
@@ -340,6 +347,31 @@ func TestAPremiumLoginWithNoTrafficLeftIsNotRoutedAsPremium(t *testing.T) {
 	}
 }
 
+func TestAPremiumDownloadAsksNoCaptchaOnceItsTrafficIsUsedUp(t *testing.T) {
+	srv := xfstest.New(t, site.Host, nil)
+	link := srv.Add("k3m9x2p7q1ab", xfstest.File{Name: "a.bin", Body: make([]byte, 1024)})
+	srv.Captcha(xfstest.Turnstile)
+	account := xfstest.Account{Password: "badger", Premium: true, Until: time.Now().AddDate(0, 2, 0), TrafficMB: 51200}
+	srv.AddAccount("fox", account)
+	b, eng, h := newBackend(srv)
+	h.user, h.pass = "fox", "badger"
+	b.CheckLogin(context.Background(), true)
+	b.Download("t1", link, nil, 1)
+	handed := awaitHandoff(t, eng)
+
+	account.TrafficMB = 0
+	srv.AddAccount("fox", account)
+	b.CheckLogin(context.Background(), true)
+	if b.Premium() {
+		t.Fatal("a login without traffic still reads as premium")
+	}
+	_, err := handed.relink(context.Background())
+
+	if len(h.captchas) != 0 {
+		t.Errorf("a new link asked for the captchas %+v (%v), want none", h.captchas, err)
+	}
+}
+
 func TestAPremiumFormThatAsksForACaptchaToo(t *testing.T) {
 	own := *site
 	own.PremiumCaptcha = true
@@ -366,21 +398,15 @@ func TestAPremiumFormThatAsksForACaptchaToo(t *testing.T) {
 // from.
 var noLink = fstest.MapFS{"link.html": {Data: []byte(`<html><body><h2>Download File</h2><p>Your link is on its way</p></body></html>`)}}
 
-func TestASignInPageTheClientCannotReadGivesTheLoginToJDownloader(t *testing.T) {
+func TestASignInPageTheClientCannotReadLeavesTheLoginWithoutPremium(t *testing.T) {
 	srv := xfstest.New(t, site.Host, fstest.MapFS{"login.html": {Data: []byte(`<html><body>New sign-in coming soon</body></html>`)}})
 	srv.AddAccount("fox", xfstest.Account{Password: "badger", Premium: true, Until: time.Now().AddDate(0, 2, 0)})
 	b, _, h := newBackend(srv)
 	h.user, h.pass = "fox", "badger"
-	moved := 0
-	b.Moved = func() { moved++ }
 
 	b.CheckLogin(context.Background(), true)
-	if !b.Handed() || b.Premium() || moved != 1 {
-		t.Errorf("handed %v, premium %v after %d moves, want the login with JDownloader", b.Handed(), b.Premium(), moved)
-	}
-	b.Forget()
-	if b.Handed() {
-		t.Error("a login that was changed stayed with JDownloader")
+	if b.Premium() {
+		t.Error("a sign-in page the client cannot read counted as premium")
 	}
 }
 
@@ -391,12 +417,12 @@ func TestAWrongPasswordStaysWithTheSiteClient(t *testing.T) {
 	h.user, h.pass = "fox", "weasel"
 
 	b.CheckLogin(context.Background(), true)
-	if st, _ := b.LoginStatus(); !st.Refused || b.Handed() {
-		t.Errorf("state %+v, handed %v, want a refusal kept from JDownloader", st, b.Handed())
+	if st, _ := b.LoginStatus(); !st.Refused {
+		t.Errorf("state %+v, want a refusal", st)
 	}
 }
 
-func TestAPremiumDownloadTheClientCannotReadGoesToJDownloaderWithTheLogin(t *testing.T) {
+func TestAPremiumDownloadTheClientCannotReadFails(t *testing.T) {
 	srv := xfstest.New(t, site.Host, noLink)
 	link := srv.Add("k3m9x2p7q1ab", xfstest.File{Name: "a.bin", Body: make([]byte, 1024)})
 	srv.AddAccount("fox", xfstest.Account{Password: "badger", Premium: true, Until: time.Now().AddDate(0, 2, 0), TrafficMB: 51200})
@@ -405,11 +431,11 @@ func TestAPremiumDownloadTheClientCannotReadGoesToJDownloaderWithTheLogin(t *tes
 	b.CheckLogin(context.Background(), true)
 
 	b.Download("t1", link, nil, 1)
-	if u := awaitFailure(t, h); !u.Unsupported || u.Takeover != "Example" {
-		t.Errorf("failed with %+v, want the download handed on with the site named", u)
+	if u := awaitFailure(t, h); u.Unsupported {
+		t.Errorf("failed with %+v, want a plain failure", u)
 	}
-	if !b.Handed() || b.Premium() {
-		t.Error("the login stayed with the site's client")
+	if !b.Premium() {
+		t.Error("one unreadable page took the login's premium away")
 	}
 }
 
@@ -425,7 +451,7 @@ func TestABrowserCheckOnTheFormHandsTheDownloadOnNamingTheSite(t *testing.T) {
 
 		b.Download("t1", link, nil, 1)
 		u := awaitFailure(t, h)
-		if !u.Unsupported || u.BrowserCheck != "Example" || u.Takeover != "" {
+		if !u.Unsupported || u.BrowserCheck != "Example" {
 			t.Errorf("status %d: failed with %+v, want the download handed on for the browser check", status, u)
 		}
 		if want := "Example asks for a browser check KnightLoader cannot pass"; u.Err != want {
@@ -442,9 +468,6 @@ func TestAFreeDownloadTheClientCannotReadLeavesTheLoginAlone(t *testing.T) {
 	b.Download("t1", link, nil, 1)
 	if u := awaitFailure(t, h); u.Unsupported {
 		t.Errorf("failed with %+v, want a plain failure", u)
-	}
-	if b.Handed() {
-		t.Error("a free download handed a login over")
 	}
 }
 
@@ -562,9 +585,6 @@ func TestASignInThatAsksForASecondFactorWaitsForTheCode(t *testing.T) {
 	if st, _ := b.LoginStatus(); st.Code != ownlogin.CodeNeeded || st.SignInHere || b.Premium() {
 		t.Errorf("state %+v, want the login waiting for the code", st)
 	}
-	if b.Handed() {
-		t.Error("the login went to JDownloader, which waits for the same code")
-	}
 	if n := srv.SignIns(); n != 1 {
 		t.Errorf("signed in %d times, want once: the password alone gets no further, and some sites mail a code for every try", n)
 	}
@@ -649,12 +669,9 @@ func TestACodeFormWithACaptchaWaitsForASignInOnTheSitesOwnPage(t *testing.T) {
 	if st, _ := b.LoginStatus(); !st.SignInHere || st.Code != "" || b.Premium() {
 		t.Errorf("state %+v, want the login waiting for a sign-in on the site's page", st)
 	}
-	if b.Handed() {
-		t.Error("the login went to JDownloader, which cannot enter the code either")
-	}
 }
 
-func TestAnAccountNotActivatedYetSaysSoAndStaysWithTheSiteClient(t *testing.T) {
+func TestAnAccountNotActivatedYetSaysSo(t *testing.T) {
 	srv := xfstest.New(t, site.Host, nil)
 	srv.AddAccount("fox", xfstest.Account{Password: "badger", Premium: true, Until: time.Now().AddDate(0, 2, 0), Inactive: true})
 	b, _, h := newBackend(srv)
@@ -664,9 +681,6 @@ func TestAnAccountNotActivatedYetSaysSoAndStaysWithTheSiteClient(t *testing.T) {
 
 	if st, _ := b.LoginStatus(); !st.Activate || !st.Refused || b.Premium() {
 		t.Errorf("state %+v, want an account waiting for its activation", st)
-	}
-	if b.Handed() {
-		t.Error("the login went to JDownloader, which the site would turn down the same")
 	}
 }
 
@@ -987,5 +1001,80 @@ func TestAScriptCheckInFrontOfAPageIsPassedAndThePageReadAgain(t *testing.T) {
 	}
 	if reads != 2 || waited != time.Second {
 		t.Errorf("read the page %d times and passed %s of checks, want twice and one", reads, waited)
+	}
+}
+
+func linkPage(body string) fstest.MapFS {
+	return fstest.MapFS{"link.html": {Data: []byte("<html><head><title>Download {{.Name}}</title></head><body>" + body + "</body></html>")}}
+}
+
+func TestTheDownloadLinkIsFoundWhateverThePathInFrontOfTheFilesName(t *testing.T) {
+	const own = `<a href="https://example.net/{{.ID}}/{{.Name}}">Share</a> `
+	for _, c := range []struct{ name, file, page, want string }{
+		{"a path of the site's own", "a.bin", own + `<a href="https://s7.example.net/get/x-4_1/a.bin">Download</a>`, "https://s7.example.net/get/x-4_1/a.bin"},
+		{"a query after the name", "a.bin", own + `<a href='https://cdn.example.org/dl2/9/a.bin?k=1&amp;e=2'>Download</a>`, "https://cdn.example.org/dl2/9/a.bin?k=1&e=2"},
+		{"an encoded name", "Mr Fox.mkv", own + `<a href="https://cdn.example.org/x/y/Mr%20Fox.mkv">Download</a>`, "https://cdn.example.org/x/y/Mr%20Fox.mkv"},
+		{"underscores for spaces", "Mr Fox.mkv", own + `<a href="https://cdn.example.org/x/y/Mr_Fox.mkv">Download</a>`, "https://cdn.example.org/x/y/Mr_Fox.mkv"},
+		{"an apostrophe in the usual link", "Fox's.mkv", `<a href="https://cdn.example.org/d/k4t2/Fox's.mkv">Download</a>`, "https://cdn.example.org/d/k4t2/Fox's.mkv"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			srv := xfstest.New(t, site.Host, linkPage(c.page))
+			link := srv.Add("k3m9x2p7q1ab", xfstest.File{Name: c.file, Body: make([]byte, 1024)})
+			b, eng, _ := newBackend(srv)
+
+			b.Download("t1", link, nil, 1)
+			if got := awaitHandoff(t, eng); got.url != c.want {
+				t.Errorf("handed on %q, want %q", got.url, c.want)
+			}
+		})
+	}
+}
+
+func TestACaptchaWhosePageHoldsNoLinkIsNotAskedAgainAndSaysWhatThePageSays(t *testing.T) {
+	var out bytes.Buffer
+	log.SetOutput(&out)
+	t.Cleanup(func() { log.SetOutput(os.Stderr) })
+	srv := xfstest.New(t, site.Host, linkPage(`<div class="dp-note is-err"><b>Too many</b> downloads from your country</div>`+
+		`<a href="https://example.net/{{.ID}}/{{.Name}}">Share</a> <a href="https://s7.example.net/go/s3cr3t0token/part">Go</a>`))
+	srv.Captcha(xfstest.HCaptcha)
+	link := srv.Add("k3m9x2p7q1ab", xfstest.File{Name: "a.bin", Body: make([]byte, 1024)})
+	b, _, h := newBackend(srv)
+
+	b.Download("t1", link, nil, 1)
+	u := awaitFailure(t, h)
+	if !u.Final || len(h.captchas) != 1 {
+		t.Errorf("failed with %+v after %d captchas, want one captcha and no other try", u, len(h.captchas))
+	}
+	if want := `Example: the page after the captcha held no download link and says "Too many downloads from your country"`; u.Err != want {
+		t.Errorf("error %q, want %q", u.Err, want)
+	}
+	got := strings.TrimSpace(out.String())
+	want := `example: no download link after the captcha for file k3m9x2p7q1ab: status 200, text/html; charset=utf-8, title "Download a.bin", ` +
+		`no form, links to example.net/..., s7.example.net/go/..., says "Too many downloads from your country"`
+	if !strings.HasSuffix(got, want) {
+		t.Errorf("logged %q, want it to end in %q", got, want)
+	}
+}
+
+func TestThePagesErrorEndsWhereItsMarkupDoes(t *testing.T) {
+	srv := xfstest.New(t, site.Host, linkPage(`<b class="err">Skipped countdown</b><br><b>Premium plans</b>`))
+	srv.Captcha(xfstest.HCaptcha)
+	link := srv.Add("k3m9x2p7q1ab", xfstest.File{Name: "a.bin", Body: make([]byte, 1024)})
+	b, _, h := newBackend(srv)
+
+	b.Download("t1", link, nil, 1)
+	if u := awaitFailure(t, h); !strings.HasSuffix(u.Err, `and says "Skipped countdown"`) {
+		t.Errorf("error %q, want the page's error alone", u.Err)
+	}
+}
+
+func TestAPageWithoutALinkIsReadAgainLaterWhenNobodySolvedACaptchaForIt(t *testing.T) {
+	srv := xfstest.New(t, site.Host, noLink)
+	link := srv.Add("k3m9x2p7q1ab", xfstest.File{Name: "a.bin", Body: make([]byte, 1024)})
+	b, _, h := newBackend(srv)
+
+	b.Download("t1", link, nil, 1)
+	if u := awaitFailure(t, h); u.Final {
+		t.Errorf("failed with %+v, want a failure that is tried again", u)
 	}
 }

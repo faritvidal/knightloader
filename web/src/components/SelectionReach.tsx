@@ -41,7 +41,7 @@ export function SelectionReach({
     String(hidden),
   );
   return (
-    <span className="flex items-center gap-1">
+    <span className="inline-flex items-center gap-1">
       <span className="glim-num text-sm text-stone-textSub">
         {owns && `${total} ${t('select.count')}, `}
         <button
@@ -56,7 +56,7 @@ export function SelectionReach({
         </button>
         {tip.node}
       </span>
-      <InfoBubble tip={t('select.hiddenTip')} />
+      {owns && <InfoBubble tip={t('select.hiddenTip')} />}
     </span>
   );
 }

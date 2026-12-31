@@ -265,3 +265,11 @@ func TestLongPartsOfTheCommandLineAreKeptOutOfTheOutput(t *testing.T) {
 		t.Errorf("a short program name or flag was starred out of %q", got)
 	}
 }
+
+func TestTheTextAroundAPlaceholderIsRedactedToo(t *testing.T) {
+	cmd := idleaction.CommandSpec{Program: "/bin/post", Args: []string{"--data=token=abcdefghijkl&file=%%name%%"}}
+	got := redactOutput(cmd, "bad argument --data=token=abcdefghijkl&file=film.mkv")
+	if strings.Contains(got, "abcdefghijkl") || !strings.Contains(got, "film.mkv") {
+		t.Errorf("redactOutput = %q, want the token gone and the file name kept", got)
+	}
+}

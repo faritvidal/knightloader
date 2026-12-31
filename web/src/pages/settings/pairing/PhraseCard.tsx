@@ -37,7 +37,7 @@ import {
 import { useShake } from '../../../lib/useShake';
 import { useToast } from '../../../lib/toast';
 import { PhraseGlyph } from './pairingArt';
-import { SubCard } from '../controls';
+import { phraseCode } from './fortressModel';
 import { usePhraseEntry } from './PhraseInput';
 import { WordSlots } from './WordSlots';
 import type { PairStage } from './pairStage';
@@ -102,7 +102,7 @@ function JoinWindow({
 }: {
   id: string;
   title: string;
-  hint: string;
+  hint?: string;
   label: string;
   tip: string;
   busy: boolean;
@@ -242,7 +242,7 @@ export function PhraseCard({
 
   async function copy() {
     if (!phrase) return;
-    if (await copyToClipboard(phrase)) setCopies((n) => n + 1);
+    if (await copyToClipboard(phraseCode(phrase.split(' '), group))) setCopies((n) => n + 1);
     else setShake((n) => n + 1);
   }
 
@@ -264,7 +264,14 @@ export function PhraseCard({
   );
 
   const passwordPrompt = (
-    <div className="flex flex-col gap-1.5">
+    <form
+      id="pairing-password"
+      className="flex flex-col gap-1.5"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void show();
+      }}
+    >
       <span className="flex items-center gap-1.5 text-xs font-semibold text-stone-textSub">
         {t('pairing.passwordLabel')}
         <InfoBubble tip={t('pairing.passwordTip')} />
@@ -276,12 +283,7 @@ export function PhraseCard({
         showLabel={t('common.showPassword')}
         hideLabel={t('common.hidePassword')}
       />
-      <div className="flex justify-end">
-        <Button icon={<IconEye />} shake={shake} onClick={() => void show()} disabled={busy || password === ''}>
-          {t('pairing.show')}
-        </Button>
-      </div>
-    </div>
+    </form>
   );
 
   // Nobody else reaches the desktop window, so only a browser is told who
@@ -371,7 +373,13 @@ export function PhraseCard({
         footer={
           <>
             <Button kind="secondary" labelled icon={<IconClose />} title={t('common.close')} onClick={closeShown} />
-            {phrase && copyButton}
+            {phrase
+              ? copyButton
+              : group.passwordSet && (
+                  <Button type="submit" form="pairing-password" icon={<IconEye />} shake={shake} disabled={busy || password === ''}>
+                    {t('pairing.show')}
+                  </Button>
+                )}
           </>
         }
       >
@@ -389,7 +397,6 @@ export function PhraseCard({
       <JoinWindow
         id="pairing-phrase"
         title={t('pairing.enter')}
-        hint={t('pairing.enterSub')}
         label={t('pairing.enterLabel')}
         tip={enterTip}
         busy={busy}
@@ -470,9 +477,9 @@ export function PhraseCard({
           />
         </div>
         {group.relayMode === 'off' && (
-          <SubCard className="gap-2.5" label={t('pairing.otherNetTitle')}>
-            <p className="text-subline text-stone-textSub">{t('pairing.otherNetBody')}</p>
-          </SubCard>
+          <Notice>
+            {t('pairing.otherNetTitle')} {t('pairing.otherNetBody')}
+          </Notice>
         )}
         {relayDown}
         {foot}

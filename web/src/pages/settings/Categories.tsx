@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import {
   Button,
   Card,
+  CardFoot,
   EmptyState,
   FieldError,
   IconBadge,
@@ -24,6 +25,7 @@ import { RateInput } from '../../components/RateInput';
 import { fmtSpeed } from '../../lib/format';
 import { IconAdd, IconMoveDown, IconMoveUp, IconTrash } from '../../lib/icons';
 import { useT, type TranslationKey } from '../../lib/i18n';
+import { usePhoneLayout } from '../../lib/phoneLayout';
 import { COLLISION_LABEL } from './Archives';
 import { AfterDownloadRow } from './AfterDownload';
 import { useDraft, useFieldError } from './context';
@@ -280,14 +282,7 @@ export function CategoriesCard({ hue }: { hue: number }) {
 
   return (
     <Card hue={hue} className="flex flex-col gap-4">
-      <SectionTitle
-        hint={t('settings.categories.listHint')}
-        right={
-          <Button kind="secondary" icon={<IconAdd width={16} height={16} />} disabled={full} onClick={add}>
-            {t('settings.categories.add')}
-          </Button>
-        }
-      >
+      <SectionTitle hint={t('settings.categories.listHint')}>
         {t('settings.categories.listTitle')}
       </SectionTitle>
 
@@ -341,6 +336,11 @@ export function CategoriesCard({ hue }: { hue: number }) {
           )}
         </ul>
       )}
+      <CardFoot>
+        <Button kind="secondary" icon={<IconAdd width={16} height={16} />} disabled={full} onClick={add}>
+          {t('settings.categories.add')}
+        </Button>
+      </CardFoot>
     </Card>
   );
 }
@@ -414,6 +414,7 @@ function CategoryRow({
   onRemove: () => void;
 }) {
   const { t } = useT();
+  const compact = usePhoneLayout();
 
   const name = cat.name?.trim() ?? '';
   const derived = keyOf(cat);
@@ -482,7 +483,7 @@ function CategoryRow({
             and summary truncate instead. */}
         <div className="ms-auto flex min-w-0 flex-wrap items-center justify-end gap-1.5">
           <IconBadge
-            labelled
+            labelled={!compact}
             icon={<IconMoveUp width={16} height={16} />}
             hue={index}
             title={t('settings.rules.moveUp')}
@@ -491,7 +492,7 @@ function CategoryRow({
             onClick={() => onMove(-1)}
           />
           <IconBadge
-            labelled
+            labelled={!compact}
             icon={<IconMoveDown width={16} height={16} />}
             hue={index}
             title={t('settings.rules.moveDown')}
@@ -500,7 +501,7 @@ function CategoryRow({
             onClick={() => onMove(1)}
           />
           <IconBadge
-            labelled
+            labelled={!compact}
             icon={<IconTrash width={16} height={16} />}
             hue={index}
             title={t('settings.categories.remove')}
@@ -534,7 +535,7 @@ function CategoryRow({
             </SettingRow>
           </div>
 
-          {/* The shared chooser browses the server and keeps a <jd:...> tail.
+          {/* The shared chooser browses the server and keeps a placeholder tail.
               `title`, or the dialog would read "Download folder". */}
           <SettingRow
             control="long"
@@ -569,7 +570,6 @@ function CategoryRow({
             <Tabs
               variant="well"
               size="sm"
-              inline
               hug
               label={t('props.priority')}
               active={cat.priority === undefined ? INHERIT : String(cat.priority)}
@@ -588,7 +588,6 @@ function CategoryRow({
             <Tabs
               variant="well"
               size="sm"
-              inline
               hug
               label={t('props.autoExtract')}
               active={cat.extract === undefined ? INHERIT : cat.extract ? 'on' : 'off'}
@@ -608,7 +607,6 @@ function CategoryRow({
               <Tabs
                 variant="well"
                 size="sm"
-                inline
                 hug
                 label={t('settings.categories.collision')}
                 active={cat.collision?.trim() ? cat.collision : INHERIT}
@@ -630,7 +628,6 @@ function CategoryRow({
             <Tabs
               variant="well"
               size="sm"
-              inline
               hug
               label={t('settings.categories.free')}
               active={cat.premiumOnly === undefined ? INHERIT : cat.premiumOnly ? 'blocked' : 'allowed'}
@@ -691,7 +688,6 @@ function CategoryRow({
             <Tabs
               variant="well"
               size="sm"
-              inline
               hug
               label={t('settings.categories.torrentFiles')}
               active={cat.torrentFiles ? OWN : INHERIT}

@@ -26,9 +26,9 @@ func addrInUse(err error) bool {
 	return errors.Is(err, windows.WSAEADDRINUSE)
 }
 
-// portOwners asks the system which processes listen on port, over IPv4 and
+// PortOwners asks the system which processes listen on port, over IPv4 and
 // then IPv6.
-func portOwners(_ context.Context, port int) []Process {
+func PortOwners(_ context.Context, port int) []Process {
 	var owners []Process
 	seen := map[int]bool{}
 	for _, fam := range []struct {

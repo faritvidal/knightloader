@@ -36,7 +36,7 @@ func NewPrembox(user, pass string) *Prembox {
 		user:      user,
 		pass:      pass,
 		base:      "https://prembox.com/uapi",
-		hc:        httpx.New(httpx.Options{Class: httpx.ClassDebrid, Timeout: 60 * time.Second}),
+		hc:        httpx.New(httpx.Options{Class: httpx.ClassDebrid, Internet: true, Timeout: 60 * time.Second}),
 		chunkCaps: map[string]int{},
 	}
 }
@@ -151,13 +151,12 @@ func (p *Prembox) Hosts(ctx context.Context) (map[string]bool, error) {
 	caps := map[string]int{}
 	for _, h := range list {
 		d := NormalizeHost(h.Host)
-		// tmpTurnedOff reads backwards: JDownloader and the live list take 1
-		// as switched on.
+		// tmpTurnedOff reads backwards: The live list sends 1 for switched on.
 		if d == "" || !strings.Contains(d, ".") || looseInt(h.TurnedOff) == 0 || looseInt(h.ServerOnly) == 1 {
 			continue
 		}
 		set[d] = true
-		chunks := int(looseInt(h.MaxChunks))
+		chunks := looseCount(h.MaxChunks)
 		if !h.Resumable {
 			chunks = 1
 		}

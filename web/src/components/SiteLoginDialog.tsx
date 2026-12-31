@@ -13,6 +13,7 @@ import { message } from '../lib/intake';
 import { type SignInWays, confirmInTab, nextStep, signedIn, sourceNote, stateNote } from '../lib/siteLogins';
 import { useToast } from '../lib/toast';
 import { IconClose, IconExternalLink } from '../lib/icons';
+import { hostBrand } from './OwnLogos';
 import { Button, Modal } from './ui';
 import { SignInHereButton } from './SignInBrowserWindow';
 import { SettingRow } from '../pages/settings/controls';
@@ -116,6 +117,7 @@ export function SiteLoginDialog({
 
   return (
     <Modal
+      logo={hostBrand(site.host, site.name)}
       title={t('siteLogins.dialogTitle', { site: site.name })}
       hint={t('siteLogins.hint')}
       hue={hue}

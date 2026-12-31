@@ -98,7 +98,7 @@ func TestARowRemovedRightAfterItsStartIsNotStartedAfterTheRemoval(t *testing.T) 
 	for i := range 20 {
 		id := fmt.Sprintf("r%03d", i)
 		queueElsewhere(a, id)
-		a.Remove(id, true)
+		a.Remove(id, EraseFiles)
 	}
 	waitForStarts(t, a)
 
@@ -139,7 +139,7 @@ func TestRemovingASelectionStartsNoneOfItsRowsAfterTheirRemoval(t *testing.T) {
 		queueElsewhere(a, id)
 	}
 
-	a.RemoveTasks(ids, true)
+	a.RemoveTasks(ids, EraseFiles)
 	waitForStarts(t, a)
 
 	be.mu.Lock()

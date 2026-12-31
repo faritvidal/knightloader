@@ -22,6 +22,7 @@ import (
 
 	"github.com/junkerderprovinz/knightloader/internal/apitoken"
 	"github.com/junkerderprovinz/knightloader/internal/core"
+	"github.com/junkerderprovinz/knightloader/internal/httpx"
 )
 
 // forwardPattern hands a call on to a peer. It needs no right of its own: the
@@ -29,12 +30,13 @@ import (
 // token to what the forwarded call would need here (Registry.scopeOfCall).
 const forwardPattern = "/api/instances/{name}/{rest...}"
 
-// folderRoutes are the routes whose body can pick the folder downloads go to.
-// Where files land on the host is configuration, so a body that picks one
-// needs admin, whatever the route needs otherwise.
-var folderRoutes = map[string]bool{
-	"POST /api/links":         true,
-	"POST /api/tasks/options": true,
+// adminBodies are the routes whose body can change configuration, such as where
+// files land on the host, each with what tells that it does. Such a body needs
+// admin, whatever the route needs otherwise.
+var adminBodies = map[string]func(body []byte) bool{
+	"POST /api/links":         picksFolder,
+	"POST /api/tasks/options": picksFolder,
+	"POST /api/tasks/start":   remembersAnswers,
 }
 
 // routeScopes is the right each guarded route needs, keyed by its pattern.
@@ -47,9 +49,11 @@ var routeScopes = map[string]apitoken.Scope{
 	"GET /api/accounts/catalogue": apitoken.ScopeAdmin,
 	"GET /api/accounts/paused":    apitoken.ScopeRead,
 	"POST /api/accounts/enabled":  apitoken.ScopeAdmin,
-	"POST /api/accounts/label":    apitoken.ScopeAdmin,
-	"POST /api/accounts/test":     apitoken.ScopeAdmin,
-	"POST /api/accounts/verify":   apitoken.ScopeAdmin,
+	// The next connection to that server accepts whichever key it shows.
+	"POST /api/accounts/forget-key": apitoken.ScopeAdmin,
+	"POST /api/accounts/label":      apitoken.ScopeAdmin,
+	"POST /api/accounts/test":       apitoken.ScopeAdmin,
+	"POST /api/accounts/verify":     apitoken.ScopeAdmin,
 
 	"POST /api/activity/{kind}/abort": apitoken.ScopeControl,
 
@@ -98,18 +102,25 @@ var routeScopes = map[string]apitoken.Scope{
 	"DELETE /api/clipboard-watchers/{id}":    apitoken.ScopeAdd,
 	"POST /api/clipboard-watchers/{id}/stop": apitoken.ScopeControl,
 
-	"DELETE /api/connect":                    apitoken.ScopeAdmin,
-	"DELETE /api/connect/dropped-instances":  apitoken.ScopeAdmin,
-	"DELETE /api/connect/apps/{id}":          apitoken.ScopeAdmin,
-	"DELETE /api/connect/members/{id}":       apitoken.ScopeAdmin,
-	"POST /api/connect/devices/{id}/approve": apitoken.ScopeAdmin,
-	"POST /api/connect/devices/{id}/refuse":  apitoken.ScopeAdmin,
-	"GET /api/connect":                       apitoken.ScopeAdmin,
-	"POST /api/connect/activate":             apitoken.ScopeAdmin,
-	"POST /api/connect/join":                 apitoken.ScopeAdmin,
-	"POST /api/connect/reveal":               apitoken.ScopeAdmin,
-	"POST /api/connections/import":           apitoken.ScopeAdmin,
-	"POST /api/connections/test":             apitoken.ScopeAdmin,
+	"DELETE /api/connect":                           apitoken.ScopeAdmin,
+	"DELETE /api/connect/dropped-instances":         apitoken.ScopeAdmin,
+	"DELETE /api/connect/open-words":                apitoken.ScopeAdmin,
+	"DELETE /api/connect/apps/{id}":                 apitoken.ScopeAdmin,
+	"DELETE /api/connect/members/{id}":              apitoken.ScopeAdmin,
+	"POST /api/connect/devices/{id}/approve":        apitoken.ScopeAdmin,
+	"POST /api/connect/devices/{id}/refuse":         apitoken.ScopeAdmin,
+	"GET /api/connect":                              apitoken.ScopeAdmin,
+	"POST /api/connect/activate":                    apitoken.ScopeAdmin,
+	"POST /api/connect/dial":                        apitoken.ScopeAdmin,
+	"POST /api/connect/join":                        apitoken.ScopeAdmin,
+	"POST /api/connect/reveal":                      apitoken.ScopeAdmin,
+	"POST /api/connect/members/{id}/window":         apitoken.ScopeAdmin,
+	"POST /api/connect/members/{id}/window/{key}":   apitoken.ScopeAdmin,
+	"DELETE /api/connect/members/{id}/window/{key}": apitoken.ScopeAdmin,
+	"GET " + remotePeerPath:                         apitoken.ScopeAdmin,
+	"POST " + remotePeerPath:                        apitoken.ScopeAdmin,
+	"POST /api/connections/import":                  apitoken.ScopeAdmin,
+	"POST /api/connections/test":                    apitoken.ScopeAdmin,
 
 	"POST /api/containers":       apitoken.ScopeAdd,
 	"POST /api/containers/phone": apitoken.ScopeAdd,
@@ -117,6 +128,7 @@ var routeScopes = map[string]apitoken.Scope{
 	// The log names hosts, folders and addresses, and the bundle carries the
 	// settings.
 	"GET /api/diagnostics":               apitoken.ScopeAdmin,
+	"GET /api/diagnostics/bundle":        apitoken.ScopeAdmin,
 	"GET /api/diagnostics/log":           apitoken.ScopeAdmin,
 	"GET /api/diagnostics/logfile":       apitoken.ScopeAdmin,
 	"GET /api/diagnostics/logfile/{gen}": apitoken.ScopeAdmin,
@@ -158,6 +170,10 @@ var routeScopes = map[string]apitoken.Scope{
 	"GET /api/help":                       apitoken.ScopeRead,
 	"DELETE /api/history":                 apitoken.ScopeControl,
 	"GET /api/history":                    apitoken.ScopeRead,
+	"GET /api/hosts":                      apitoken.ScopeAdmin,
+	"POST /api/hosts":                     apitoken.ScopeAdmin,
+	"POST /api/hosts/dismiss":             apitoken.ScopeAdmin,
+	"DELETE /api/hosts/{host}":            apitoken.ScopeAdmin,
 	"GET /api/hosterauth/hosts":           apitoken.ScopeAdmin,
 	"GET /api/hosterauth/logins":          apitoken.ScopeAdmin,
 	"POST /api/hosterauth/logins":         apitoken.ScopeAdmin,
@@ -177,11 +193,7 @@ var routeScopes = map[string]apitoken.Scope{
 	"POST /api/idle-action/check":  apitoken.ScopeAdmin,
 	"POST /api/idle-action/run":    apitoken.ScopeAdmin,
 
-	// Updating JDownloader restarts it under every running download.
-	"GET /api/jd/update":  apitoken.ScopeAdmin,
-	"POST /api/jd/update": apitoken.ScopeAdmin,
-	// So does Update now, which updates JDownloader and its Java with the
-	// rest.
+	// Update now replaces the programs the downloads run on.
 	"GET /api/components/update":             apitoken.ScopeAdmin,
 	"POST /api/components/update":            apitoken.ScopeAdmin,
 	"GET /api/components/kit":                apitoken.ScopeAdmin,
@@ -202,9 +214,10 @@ var routeScopes = map[string]apitoken.Scope{
 	"POST /api/fortress/join":                     apitoken.ScopeAdmin,
 	"POST /api/fortress/phrase/show":              apitoken.ScopeAdmin,
 	"POST /api/fortress/phrase":                   apitoken.ScopeAdmin,
-	"PUT /api/fortress/device":                    apitoken.ScopeAdmin,
 	"PUT /api/fortress/permissions":               apitoken.ScopeAdmin,
 	"DELETE /api/fortress":                        apitoken.ScopeAdmin,
+	"POST /api/fortress/step-out":                 apitoken.ScopeAdmin,
+	"POST /api/fortress/rejoin":                   apitoken.ScopeAdmin,
 	"POST /api/fortress/open/{id}":                apitoken.ScopeAdmin,
 	"GET /api/fortress/members/{id}/status":       apitoken.ScopeAdmin,
 	"DELETE /api/fortress/members/{id}":           apitoken.ScopeAdmin,
@@ -255,8 +268,6 @@ var routeScopes = map[string]apitoken.Scope{
 	"GET /api/relay/config":        apitoken.ScopeAdmin,
 	"PUT /api/relay/config":        apitoken.ScopeAdmin,
 	"GET /api/remote-access":       apitoken.ScopeRead,
-	"GET /api/resolvers/jd":        apitoken.ScopeAdmin,
-	"POST /api/resolvers/jd/setup": apitoken.ScopeAdmin,
 	"GET /api/resolvers/priority":  apitoken.ScopeAdmin,
 	"POST /api/resolvers/priority": apitoken.ScopeAdmin,
 	"GET /api/rules/grammar":       apitoken.ScopeAdmin,
@@ -308,6 +319,7 @@ var routeScopes = map[string]apitoken.Scope{
 	"PUT /api/system/backup-password": apitoken.ScopeAdmin,
 	"GET /api/system/backups":         apitoken.ScopeAdmin,
 	"GET /api/system/backups/{name}":  apitoken.ScopeAdmin,
+	"GET /api/system/about":           apitoken.ScopeRead,
 	"GET /api/system/deployment":      apitoken.ScopeAdmin,
 	"GET /api/system/maintenance":     apitoken.ScopeAdmin,
 	"POST /api/system/maintenance":    apitoken.ScopeAdmin,
@@ -326,6 +338,7 @@ var routeScopes = map[string]apitoken.Scope{
 	"GET /api/tasks":                     apitoken.ScopeRead,
 	"POST /api/tasks/backends":           apitoken.ScopeRead,
 	"POST /api/tasks/delete":             apitoken.ScopeControl,
+	"POST /api/tasks/disk-weight":        apitoken.ScopeRead,
 	"POST /api/tasks/enabled":            apitoken.ScopeControl,
 	"POST /api/tasks/force":              apitoken.ScopeControl,
 	"POST /api/tasks/category":           apitoken.ScopeControl,
@@ -344,7 +357,6 @@ var routeScopes = map[string]apitoken.Scope{
 	"POST /api/tasks/seeding/stop":       apitoken.ScopeControl,
 	"POST /api/tasks/start":              apitoken.ScopeControl,
 	"POST /api/tasks/undo-delete":        apitoken.ScopeControl,
-	"POST /api/tasks/unpacked-weight":    apitoken.ScopeRead,
 	"DELETE /api/tasks/{id}":             apitoken.ScopeControl,
 	"POST /api/tasks/{id}/conflict":      apitoken.ScopeControl,
 	"GET /api/tasks/{id}/file":           apitoken.ScopeRead,
@@ -358,6 +370,10 @@ var routeScopes = map[string]apitoken.Scope{
 	"GET /api/tasks/watch":               apitoken.ScopeRead,
 
 	"GET /api/system/access": apitoken.ScopeAdmin,
+
+	"GET /api/key":          apitoken.ScopeAdmin,
+	"PUT /api/key/password": apitoken.ScopeAdmin,
+	"POST /api/key/codes":   apitoken.ScopeAdmin,
 
 	// Parsing a .torrent is the first half of adding one.
 	"POST /api/torrents":                  apitoken.ScopeAdd,
@@ -387,11 +403,15 @@ var routeScopes = map[string]apitoken.Scope{
 	"GET /api/usenet/search":           apitoken.ScopeAdd,
 	"POST /api/usenet/search/add":      apitoken.ScopeAdd,
 
-	"GET /api/vpn":               apitoken.ScopeAdmin,
-	"POST /api/vpn/{id}/connect": apitoken.ScopeAdmin,
-	"POST /api/vpn/disconnect":   apitoken.ScopeAdmin,
-	"PUT /api/vpn/routes":        apitoken.ScopeAdmin,
-	"DELETE /api/vpn/{id}":       apitoken.ScopeAdmin,
+	"GET /api/vpn":                            apitoken.ScopeAdmin,
+	"POST /api/vpn/{id}/connect":              apitoken.ScopeAdmin,
+	"POST /api/vpn/disconnect":                apitoken.ScopeAdmin,
+	"POST /api/vpn/{id}/configs":              apitoken.ScopeAdmin,
+	"PUT /api/vpn/{id}/configs/{config}":      apitoken.ScopeAdmin,
+	"POST /api/vpn/{id}/configs/{config}/use": apitoken.ScopeAdmin,
+	"DELETE /api/vpn/{id}/configs/{config}":   apitoken.ScopeAdmin,
+	"PUT /api/vpn/routes":                     apitoken.ScopeAdmin,
+	"DELETE /api/vpn/{id}":                    apitoken.ScopeAdmin,
 
 	// Layout only: the buckets the instance keeps for itself are refused
 	// whatever the scope (serverBuckets).
@@ -480,23 +500,41 @@ func scopeFor(pattern string) apitoken.Scope {
 
 // callScope is the scope a call to pattern with body needs.
 func callScope(pattern string, body []byte) apitoken.Scope {
-	if folderRoutes[pattern] && picksFolder(body) {
+	if asksMore := adminBodies[pattern]; asksMore != nil && asksMore(body) {
 		return apitoken.ScopeAdmin
 	}
 	return scopeFor(pattern)
 }
 
-// picksFolder reports whether body names a destination folder. It decodes the
-// way decodeJSON does, which reads the first value and ignores what follows,
-// so no body reads one way here and another in the handler.
+// peek reads the fields a check goes by into b, the way decodeJSON does, and
+// reports whether each has the type b gives it. A body with one that has not is
+// refused, since a handler that ignores the field takes the rest. One that is no
+// JSON passes, for the handler to turn down. The fields of b are no pointers,
+// since a second value of null would empty one and leaves a string alone.
+func peek(body []byte, b any) bool {
+	var wrong *json.UnmarshalTypeError
+	return !errors.As(json.NewDecoder(bytes.NewReader(body)).Decode(b), &wrong)
+}
+
+// folderChoice is the part of a body that says where files go.
+type folderChoice struct {
+	Dir        string `json:"dir"`
+	ExtractDir string `json:"extractDir"`
+}
+
+// picksFolder reports whether body names a folder to write to.
 func picksFolder(body []byte) bool {
+	var b folderChoice
+	return !peek(body, &b) || strings.TrimSpace(b.Dir) != "" || strings.TrimSpace(b.ExtractDir) != ""
+}
+
+// remembersAnswers reports whether body has a start keep its answers as
+// settings.
+func remembersAnswers(body []byte) bool {
 	var b struct {
-		Dir *string `json:"dir"`
+		Remember bool `json:"remember"`
 	}
-	if err := json.NewDecoder(bytes.NewReader(body)).Decode(&b); err != nil {
-		return false
-	}
-	return b.Dir != nil && strings.TrimSpace(*b.Dir) != ""
+	return !peek(body, &b) || b.Remember
 }
 
 // tokenKeyType marks a request that the guard let in on an API token. It is a
@@ -526,7 +564,7 @@ func requireScope(pattern string, next http.HandlerFunc) http.HandlerFunc {
 			return
 		}
 		var b []byte
-		if folderRoutes[pattern] {
+		if adminBodies[pattern] != nil {
 			var err error
 			if b, err = io.ReadAll(http.MaxBytesReader(w, io.NopCloser(body(r)), maxJSONBody)); err != nil {
 				var tooLarge *http.MaxBytesError
@@ -565,6 +603,31 @@ func someTokenHolds(tokens []apitoken.Token, scopes ...apitoken.Scope) bool {
 func narrowToken(r *http.Request) bool {
 	tok, ok := tokenOf(r)
 	return ok && !tok.Has(apitoken.ScopeAdmin)
+}
+
+// publicOnly is the reach of links that may not lead into the home network.
+var publicOnly = httpx.ScopePublic
+
+// reachOfToken is how far inside the network the links tok adds may lead: a
+// token that may not administer adds links on the internet alone.
+func reachOfToken(tok apitoken.Token) *httpx.Scope {
+	if tok.Has(apitoken.ScopeAdmin) {
+		return nil
+	}
+	return &publicOnly
+}
+
+// publicLinksQuery marks a call one instance forwards to another for a token
+// that may not administer. The other instance only sees the forwarding one.
+const publicLinksQuery = "publicLinks"
+
+// reachOf is reachOfToken for whoever sent r. A paired device may add links in
+// the home network.
+func reachOf(r *http.Request) *httpx.Scope {
+	if narrowToken(r) || r.URL.Query().Has(publicLinksQuery) {
+		return &publicOnly
+	}
+	return nil
 }
 
 // seesCredentials reports whether r may be answered with the credentials a

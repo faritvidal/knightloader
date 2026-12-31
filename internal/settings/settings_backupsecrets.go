@@ -4,21 +4,26 @@ import (
 	"bytes"
 	"encoding/json"
 	"slices"
+
+	"github.com/junkerderprovinz/knightloader/internal/core"
 )
 
 // The groups of secrets in the settings, as a backup made without them names
 // them, so a restore can say which sign-ins have to be entered again.
 const (
-	// SecretsRouter is the reconnect: the router's login, requests and script.
+	// SecretsRouter is the reconnect: the router's login, requests, script and
+	// command line.
 	SecretsRouter = "router"
 	// SecretsProxies are the proxy passwords.
 	SecretsProxies = "proxies"
-	// SecretsTorrent is the qBittorrent password and the cross-seed keys.
+	// SecretsTorrent is the qBittorrent password, the cross-seed keys and a
+	// key in a tracker's address.
 	SecretsTorrent = "torrent"
-	// SecretsFeeds are the feeds' addresses, which carry an indexer's key.
+	// SecretsFeeds are the addresses of feeds and Usenet indexers, which carry
+	// an indexer's key.
 	SecretsFeeds = "feeds"
-	// SecretsNotifications are the notification channels and the old event
-	// targets.
+	// SecretsNotifications are the notification channels, the old event
+	// targets and the addresses of media servers.
 	SecretsNotifications = "notifications"
 	// SecretsPrograms are the command lines of the idle action and the event
 	// programs.
@@ -30,10 +35,46 @@ const (
 // WithoutSecrets is s with every value mapSecrets reaches emptied, for a
 // backup made without a password. Lists keep their entries, so a restore can
 // tell them apart, apart from the archive passwords, which are nothing else.
+// The addresses of mapAddresses lose only the credential, since the rest of
+// them is no secret.
 func (s Settings) WithoutSecrets() Settings {
-	out, _ := s.mapSecrets(func(string) (string, error) { return "", nil })
+	out, _ := s.mapAddresses(core.RedactURL).mapSecrets(func(string) (string, error) { return "", nil })
 	out.ArchivePasswords = nil
 	return out
+}
+
+// ParkedWithoutSecrets is WithoutSecrets for doc, the settings of the modules
+// that are switched off by module id (see api's parkValue).
+func ParkedWithoutSecrets(doc string) (string, error) {
+	var parked map[string]json.RawMessage
+	if err := json.Unmarshal([]byte(doc), &parked); err != nil {
+		return "{}", nil
+	}
+	for id, field := range map[string]string{"feeds": "feeds", "eventtargets": "notifyChannels"} {
+		raw, ok := parked[id]
+		if !ok {
+			continue
+		}
+		var s Settings
+		one, err := json.Marshal(map[string]json.RawMessage{field: raw})
+		if err != nil {
+			return "", err
+		}
+		if err := json.Unmarshal(one, &s); err != nil {
+			delete(parked, id)
+			continue
+		}
+		s = s.WithoutSecrets()
+		var bare any = s.Feeds
+		if id == "eventtargets" {
+			bare = s.NotifyChannels
+		}
+		if parked[id], err = json.Marshal(bare); err != nil {
+			return "", err
+		}
+	}
+	out, err := json.Marshal(parked)
+	return string(out), err
 }
 
 // SecretGroups names the groups that hold a secret in s.
@@ -48,9 +89,14 @@ func (s Settings) SecretGroups() []string {
 		{SecretsProxies, s.Connections, bare.Connections},
 		{SecretsTorrent, s.Torrent.QBittorrent, bare.Torrent.QBittorrent},
 		{SecretsTorrent, s.Torrent.CrossSeed, bare.Torrent.CrossSeed},
+		{SecretsTorrent, s.Torrent.ExtraTrackers, bare.Torrent.ExtraTrackers},
+		{SecretsTorrent, s.Torrent.TrackerListURL, bare.Torrent.TrackerListURL},
 		{SecretsFeeds, s.Feeds, bare.Feeds},
+		{SecretsFeeds, s.UsenetIndexers, bare.UsenetIndexers},
 		{SecretsNotifications, s.NotifyChannels, bare.NotifyChannels},
 		{SecretsNotifications, s.EventTargets, bare.EventTargets},
+		{SecretsNotifications, s.MediaHooks, bare.MediaHooks},
+		{SecretsNotifications, s.PlaybackServers, bare.PlaybackServers},
 		{SecretsPrograms, s.IdleAction, bare.IdleAction},
 		{SecretsPrograms, s.EventPrograms, bare.EventPrograms},
 		{SecretsArchivePasswords, s.ArchivePasswords, bare.ArchivePasswords},
@@ -110,11 +156,23 @@ func (s Settings) keepSecrets(live Settings) (Settings, []string) {
 	c.Indexers, kept = keepEach(c.Indexers, bc.Indexers, lc.Indexers, lbc.Indexers)
 	note(SecretsTorrent, kept)
 
+	t.ExtraTrackers, kept = keepOne(t.ExtraTrackers, bare.Torrent.ExtraTrackers, lt.ExtraTrackers, liveBare.Torrent.ExtraTrackers)
+	note(SecretsTorrent, kept)
+	t.TrackerListURL, kept = keepOne(t.TrackerListURL, bare.Torrent.TrackerListURL, lt.TrackerListURL, liveBare.Torrent.TrackerListURL)
+	note(SecretsTorrent, kept)
+	s.RelayURL, _ = keepOne(s.RelayURL, bare.RelayURL, live.RelayURL, liveBare.RelayURL)
+
 	s.Feeds, kept = keepEach(s.Feeds, bare.Feeds, live.Feeds, liveBare.Feeds)
+	note(SecretsFeeds, kept)
+	s.UsenetIndexers, kept = keepEach(s.UsenetIndexers, bare.UsenetIndexers, live.UsenetIndexers, liveBare.UsenetIndexers)
 	note(SecretsFeeds, kept)
 	s.NotifyChannels, kept = keepEach(s.NotifyChannels, bare.NotifyChannels, live.NotifyChannels, liveBare.NotifyChannels)
 	note(SecretsNotifications, kept)
 	s.EventTargets, kept = keepEach(s.EventTargets, bare.EventTargets, live.EventTargets, liveBare.EventTargets)
+	note(SecretsNotifications, kept)
+	s.MediaHooks, kept = keepEach(s.MediaHooks, bare.MediaHooks, live.MediaHooks, liveBare.MediaHooks)
+	note(SecretsNotifications, kept)
+	s.PlaybackServers, kept = keepEach(s.PlaybackServers, bare.PlaybackServers, live.PlaybackServers, liveBare.PlaybackServers)
 	note(SecretsNotifications, kept)
 	s.IdleAction, kept = keepOne(s.IdleAction, bare.IdleAction, live.IdleAction, liveBare.IdleAction)
 	note(SecretsPrograms, kept)

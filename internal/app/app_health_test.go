@@ -6,9 +6,12 @@ package app
 // are fakes, so no test reaches a real debrid API.
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"log"
 	"net/url"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -55,7 +58,7 @@ func TestAccountForResolverMapping(t *testing.T) {
 			t.Errorf("accountForResolverLocked(%q) ok = false, want true", id)
 		}
 	}
-	for _, id := range []string{"jd", "ytdlp", "direct", "http", ""} {
+	for _, id := range []string{"ytdlp", "direct", "http", ""} {
 		if _, _, ok := a.accountForResolverLocked(id); ok {
 			t.Errorf("accountForResolverLocked(%q) ok = true, want false since this resolver has no tracked account", id)
 		}
@@ -362,6 +365,20 @@ func TestReportAccountFailureFeedsSameTrackerTestAccountUses(t *testing.T) {
 	a.reportAccountSuccess("realdebrid", "")
 	if !a.accountRoutableLocked("realdebrid") {
 		t.Fatal("realdebrid still unroutable after reportAccountSuccess")
+	}
+}
+
+func TestTheLogLineOfABenchedAccountHidesTheKeyInAnAddress(t *testing.T) {
+	a := newAccountsTestApp(t)
+	var out bytes.Buffer
+	old := log.Writer()
+	log.SetOutput(&out)
+	t.Cleanup(func() { log.SetOutput(old) })
+
+	a.reportAccountFailure("alldebrid", "", core.ReasonAuth, `Get "https://api.example/user?apikey=0123456789abcdef": HTTP 401`)
+	log.SetOutput(old)
+	if line := out.String(); !strings.Contains(line, "api.example") || strings.Contains(line, "0123456789abcdef") {
+		t.Fatalf("logged %q, want the address without its key", line)
 	}
 }
 

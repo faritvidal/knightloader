@@ -3,6 +3,8 @@ package jdimport
 import (
 	"archive/zip"
 	"bytes"
+	"encoding/json"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -54,5 +56,28 @@ func TestCopiedDownloadListsUseUpTheBudget(t *testing.T) {
 	}
 	if _, err := readList(fsys, "cfg/downloadList.zip", &budget); err == nil || !strings.Contains(err.Error(), "more than") {
 		t.Errorf("second copy err = %v, want it refused by the budget", err)
+	}
+}
+
+func TestOnlyTheTextsOfALinksPropertiesAreKept(t *testing.T) {
+	var l linkStorable
+	in := `{"name":"a","properties":{"PWLIST":["one",{"x":[{},{}]},"two"],"pass":"dl","junk":[{},{},{}],"count":3}}`
+	if err := json.Unmarshal([]byte(in), &l); err != nil {
+		t.Fatal(err)
+	}
+	if got := propStrings(l.Properties, "PWLIST"); !slices.Equal(got, []string{"one", "two"}) || propString(l.Properties, "pass") != "dl" {
+		t.Errorf("properties = %v, want both passwords and the link's own", l.Properties)
+	}
+	if len(l.Properties) != 2 {
+		t.Errorf("kept %v, want nothing beside the texts", l.Properties)
+	}
+}
+
+func TestARuleListHoldsALimitedNumberOfRules(t *testing.T) {
+	if rules, err := decodeRules([]byte(`[{"name":"a"},{"name":"b"}]`)); err != nil || len(rules) != 2 {
+		t.Errorf("two rules = %d, %v", len(rules), err)
+	}
+	if _, err := decodeRules([]byte("[{}" + strings.Repeat(",{}", maxRules) + "]")); err == nil {
+		t.Error("a list with too many rules was taken")
 	}
 }

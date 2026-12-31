@@ -81,6 +81,9 @@ type siteCheck struct {
 }
 
 type siteLoginState struct {
+	// change is held while a site's row and its stored session change
+	// together. It is taken before mu.
+	change  sync.Mutex
 	mu      sync.Mutex
 	waiting map[string]time.Time
 	// checked is the last check of each stored session.
@@ -218,13 +221,19 @@ func (a *App) HandOverSiteSession(id string, cookies []sitelogin.BrowserCookie) 
 		}
 		return a.siteLoginState(site, false), nil
 	}
-	return a.storeSiteSession(id, sitelogin.JarFromCookies(site, cookies, time.Now()))
+	return a.keepSiteSession(id, sitelogin.JarFromCookies(site, cookies, time.Now()), false)
 }
 
 // storeSiteSession stores a cookies.txt as a site's session and ends its
-// wait, unless the site signs nobody in with it. The answer says who is
-// signed in.
+// wait, unless the site signs nobody in with it. A site that is not added gets
+// its row. The answer says who is signed in.
 func (a *App) storeSiteSession(id, jar string) (SiteLoginState, error) {
+	return a.keepSiteSession(id, jar, true)
+}
+
+// keepSiteSession is storeSiteSession, which without add refuses a site that
+// has no row, or lost it while the site was asked.
+func (a *App) keepSiteSession(id, jar string, add bool) (SiteLoginState, error) {
 	site, ok := sitelogin.Lookup(id)
 	if !ok {
 		return SiteLoginState{}, ErrNoSuchSite
@@ -238,13 +247,20 @@ func (a *App) storeSiteSession(id, jar string) (SiteLoginState, error) {
 	if status.State != sitelogin.SignedIn && status.State != sitelogin.Unchecked {
 		return SiteLoginState{}, ErrNoSiteSession
 	}
+	st := a.siteLogins()
+	st.change.Lock()
+	defer st.change.Unlock()
+	if !add && !a.siteStore().Added(id) {
+		return SiteLoginState{}, ErrSiteNotAdded
+	}
 	if err := a.siteStore().Set(id, jar); err != nil {
 		return SiteLoginState{}, err
 	}
-	if err := a.addSite(site); err != nil {
-		return SiteLoginState{}, err
+	if add {
+		if err := a.addSite(site); err != nil {
+			return SiteLoginState{}, err
+		}
 	}
-	st := a.siteLogins()
 	st.mu.Lock()
 	delete(st.waiting, id)
 	st.checked[id] = siteCheck{status: status, at: time.Now()}
@@ -254,8 +270,19 @@ func (a *App) storeSiteSession(id, jar string) (SiteLoginState, error) {
 
 // RemoveSiteLogin takes a site's row away: it forgets the stored session and
 // stops reading the browsers for the site, which stay signed in, until it is
-// added again.
+// added again. The sign-in browser is signed out.
 func (a *App) RemoveSiteLogin(id string) error {
+	if _, ok := sitelogin.Lookup(id); !ok {
+		return ErrNoSuchSite
+	}
+	// Before the lock, which a window closing for another site takes to store
+	// its session.
+	if err := a.forgetInSignInBrowser(id); err != nil {
+		return err
+	}
+	st := a.siteLogins()
+	st.change.Lock()
+	defer st.change.Unlock()
 	if err := a.forgetHandedOver(id); err != nil {
 		return err
 	}
@@ -265,7 +292,6 @@ func (a *App) RemoveSiteLogin(id string) error {
 	if err := a.siteStore().SetDisconnected(id, true); err != nil {
 		return err
 	}
-	st := a.siteLogins()
 	st.mu.Lock()
 	delete(st.scans, id)
 	st.mu.Unlock()

@@ -1,6 +1,6 @@
 # Privacy policy: KnightLoader browser extension
 
-Last updated: 14 November 2026. Applies to version 1.4.0 and later, until this
+Last updated: 29 December 2026. Applies to version 1.4.0 and later, until this
 date changes.
 
 ## The short version
@@ -62,7 +62,7 @@ profile. We back none of it up, and removing the extension removes all of it.
 While a send waits in the popup, for you to pick an instance or for the
 Click'n'Load countdown, it is held in the browser's session storage: what is being
 sent (the link, image address, selected text or page address with the page title,
-or the links and package name of a caught Click'n'Load button), which instance is
+or the links, package name and site of a caught Click'n'Load button), which instance is
 the default, and the list of your instances with their names. The popup deletes
 that entry as soon as it reads it, and the browser clears session storage when it
 closes.
@@ -123,7 +123,8 @@ These travel through the relay, and only your instances can read them:
   page address you chose, and the page title, which your instance uses as the
   package name.
 - When a Click'n'Load button is caught (see below): the links decoded from that
-  button's submission, and the package name the site gave or else the page title.
+  button's submission, the package name the site gave or else the page title, and
+  the site's address, so the instance knows a website chose those links.
 - When you use the popup's link collector: the links found in text you paste or
   drop there, or in files you pick or drop there. The browser reads a file
   locally; only the links it contains are sent, never the file, under a fixed
@@ -178,7 +179,9 @@ The watch is off until you switch it on in the options, and your browser asks
 you then whether the extension may read the clipboard. While it is on, the
 extension reads the clipboard about once a second. Text that contains a link
 has its links sent to your default instance; the rest of that text, and any
-text without a link, stays in the browser and is not kept. Switching the watch
+text without a link, stays in the browser and is not kept. Magnet links and links
+that lead into your home network come back as a question in the popup, and the
+extension keeps them until you answer or close the browser. Switching the watch
 off, or taking the clipboard permission away in the browser's settings, stops
 the reading.
 
@@ -188,8 +191,8 @@ This section is about one feature, Click'n'Load. It runs only after you allow it
 and you can switch it off again in the options.
 
 Click'n'Load is how a website hands a list of links to a download manager: its
-button sends the list to `http://127.0.0.1:9666`, the address JDownloader listens
-on. Such a button can be on any site, so to catch it the extension has to run a
+button sends the list to `http://127.0.0.1:9666`, the address download managers
+listen on for it. Such a button can be on any site, so to catch it the extension has to run a
 small script in every page and frame. That needs access to all websites, which
 the extension does not get at install. Your browser asks for it when you switch
 Click'n'Load on, and you can say no.
@@ -291,8 +294,9 @@ only when it differs from the one it last sent, or when an instance is waiting
 for it. It tells your instances which of the listed sites it may read, so
 their sign-in window offers your own browser only where the sign-in can reach
 them.
-The switch "Pass my sign-ins to KnightLoader" in the settings turns this off
-and gives the access back.
+When this browser leaves its group or joins another one, the extension stops
+sending your sign-ins until you click Allow again. The switch "Pass my sign-ins to KnightLoader" in
+the settings turns this off and gives the access back.
 
 ## Permissions
 
@@ -304,7 +308,7 @@ and gives the access back.
 | `scripting` | Adding and removing the Click'n'Load script and the download button on videos. |
 | `declarativeNetRequest` | Answering the `127.0.0.1:9666/jdcheck.js` probe while Click'n'Load is on. |
 | Access to all websites (optional) | Running the Click'n'Load script in pages that may carry a button, and answering the `jdcheck.js` probe. Asked for only when you switch Click'n'Load on, and given back when you switch it off. |
-| `clipboardRead` (optional) | Pasting your phrase with the paste button, and the clipboard watch. Requested when you press the button or switch the watch on. |
+| `clipboardRead` (optional) | Pasting your phrase with the paste button, and the clipboard watch. Requested when you press the button or switch the watch on, and given back after the paste and when you switch the watch off. |
 | `offscreen` | In Chrome and Edge, a hidden extension page that reads the clipboard while the watch is on, since the background script cannot. |
 | `alarms` | Renewing this browser's place on the list of clipboard watchers once a minute, and in Firefox waking the watch after the browser paused it. |
 | `downloads` (optional) | Seeing a download start, holding it while your instance is asked, and cancelling it once the instance has it. Asked for when you switch taking over downloads on, and given back when you switch it off. |

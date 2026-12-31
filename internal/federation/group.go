@@ -12,7 +12,7 @@ import (
 	"github.com/junkerderprovinz/parleyport/kit/group"
 	"github.com/junkerderprovinz/parleyport/kit/member"
 
-	"github.com/junkerderprovinz/knightloader/internal/fsretry"
+	"github.com/junkerderprovinz/knightloader/internal/sealed"
 )
 
 // groupFile keeps when this instance entered its phrase group and when
@@ -49,6 +49,10 @@ type GroupState struct {
 	// Approvers names, by device id, the sign-in account that let the
 	// device in, so the device leaves when that account ends.
 	Approvers map[string]string `json:"approvers,omitempty"`
+	// OpenWords is the group key of the phrase anybody could show before a
+	// password closed this instance, until the owner puts the note about it
+	// away.
+	OpenWords string `json:"openWords,omitempty"`
 }
 
 // oldGroup is what group.json held of the group's members before kit/group.
@@ -92,7 +96,7 @@ func GroupJoined(b []byte) bool {
 // and revoked key it still holds from before kit/group.
 func loadGroupFile(path string) (*groupFile, error) {
 	g := &groupFile{path: path}
-	b, err := os.ReadFile(path)
+	b, err := sealed.ReadFile(path)
 	switch {
 	case errors.Is(err, os.ErrNotExist):
 		return g, nil
@@ -114,7 +118,7 @@ func (g *groupFile) flushLocked() error {
 	if err != nil {
 		return err
 	}
-	return fsretry.Replace(g.path, b, 0o600)
+	return sealed.Replace(g.path, b, 0o600)
 }
 
 // SetJoined records that this instance entered a group at at, or left its
@@ -139,6 +143,40 @@ func (m *Manager) NoteApprover(id, account string) error {
 	}
 	m.group.state.Approvers[id] = account
 	return m.group.flushLocked()
+}
+
+// ImportFrom takes from r, which instance from passed on, what the group here
+// lacks. A device that comes in with it was let in by whoever let from in, so
+// it goes with that account.
+func (m *Manager) ImportFrom(from string, r group.Roster) error {
+	g := m.Group()
+	if g == nil {
+		return nil
+	}
+	in := approvedIn(g)
+	if err := g.Import(r); err != nil {
+		return err
+	}
+	m.group.mu.Lock()
+	account := m.group.state.Approvers[from]
+	m.group.mu.Unlock()
+	now := approvedIn(g)
+	var errs []error
+	for _, mb := range r.Members {
+		if now[mb.ID] && !in[mb.ID] {
+			errs = append(errs, m.NoteApprover(mb.ID, account))
+		}
+	}
+	return errors.Join(errs...)
+}
+
+// approvedIn is the ids of the members g approved.
+func approvedIn(g *group.Group) map[string]bool {
+	out := map[string]bool{}
+	for _, mb := range g.Roster().Members {
+		out[mb.ID] = mb.State == group.StateApproved
+	}
+	return out
 }
 
 // ApprovedBy lists the devices account let into the group, oldest id first.
@@ -179,7 +217,7 @@ func (m *Manager) DropRelayKey() error {
 // dropInstances takes the names of the instances that were added by their
 // address in the file at path, keeps them for the note and removes the file.
 func (g *groupFile) dropInstances(path string) error {
-	b, err := os.ReadFile(path)
+	b, err := sealed.ReadFile(path)
 	if errors.Is(err, os.ErrNotExist) {
 		return nil
 	}
@@ -215,6 +253,18 @@ func (m *Manager) PutAwayDroppedInstances() error {
 		return nil
 	}
 	m.group.state.DroppedInstances = nil
+	return m.group.flushLocked()
+}
+
+// NoteOpenWords keeps groupKey as that of the phrase anybody could show until
+// now, or forgets it when it is empty.
+func (m *Manager) NoteOpenWords(groupKey string) error {
+	m.group.mu.Lock()
+	defer m.group.mu.Unlock()
+	if m.group.state.OpenWords == groupKey {
+		return nil
+	}
+	m.group.state.OpenWords = groupKey
 	return m.group.flushLocked()
 }
 

@@ -1,17 +1,27 @@
 // Primitives of the GlimStone design language. Everything is expressed through
 // the shared tokens in index.css, so a sibling app inherits the look by adopting
 // that file.
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import type { ConfirmVerb } from '@glimstone/core';
+import { watchButtonRowFit } from '@glimstone/core/buttonRow';
+import { componentText } from '@glimstone/core/componentTexts';
+import { Checkbox } from '@glimstone/react/Checkbox';
+import { ConfirmButton as GlimConfirmButton } from '@glimstone/react/ConfirmButton';
 import { EmptyState as GlimEmptyState } from '@glimstone/react/EmptyState';
 import { EmptyPicture, type EmptyKind } from './pictures/emptyArt';
+import { WindowPicture } from './pictures/windowArt';
+import type { WindowKind } from './pictures/windowDrawings';
+import type { Brand } from './BrandPicker';
+import { WindowLogo } from './WindowLogo';
 import { createPortal } from 'react-dom';
 import type { ButtonHTMLAttributes, CSSProperties, InputHTMLAttributes, ReactNode, Ref, RefObject } from 'react';
 import { hueVars } from '../lib/appearance';
 import { useLabelMode } from '../lib/labelModes';
 import { useDialogMute, type DialogId } from '../lib/dialogmute';
 import { followExternal } from '../lib/external';
+import { usePhoneLayout } from '../lib/phoneLayout';
 import { useT } from '../lib/i18n';
-import { IconExternalLink, IconEye, IconEyeOff, IconFault, IconRetry } from '../lib/icons';
+import { IconClose, IconExternalLink, IconEye, IconEyeOff, IconFault, IconRetry } from '../lib/icons';
 import { openColorPickerPopover } from '../lib/colorPicker';
 import { useConfirm, useShake } from '../lib/useShake';
 import { isOnTop, openWindow } from '../lib/windowStack';
@@ -237,7 +247,7 @@ export function Button({
   return (
     <>
       {slotted ? (
-        <HintSlot tip={hint} label={title} ink={ink} end={keyHeight ? 'end-4.5' : 'end-3.5'} hueCss={hueCss}>
+        <HintSlot tip={hint} ink={ink} end={keyHeight ? 'end-4.5' : 'end-3.5'} hueCss={hueCss}>
           {button}
         </HintSlot>
       ) : boxed ? (
@@ -273,14 +283,12 @@ const HINT_SLOT = <span aria-hidden className="w-[15px] shrink-0" />;
  */
 function HintSlot({
   tip,
-  label,
   ink,
   end,
   hueCss,
   children,
 }: {
   tip: string;
-  label?: string;
   ink: string;
   /** The button's end padding, which the (i) sits inside. */
   end: string;
@@ -291,7 +299,7 @@ function HintSlot({
     <span className={`relative inline-flex ${hueCss ? 'glim-hue' : ''}`} style={hueCss}>
       {children}
       <span className={`pointer-events-none absolute inset-y-0 flex items-center ${end} ${ink}`}>
-        <InfoBubble tip={tip} label={label} onColor className="pointer-events-auto" />
+        <InfoBubble tip={tip} onColor className="pointer-events-auto" />
       </span>
     </span>
   );
@@ -309,6 +317,67 @@ function TipBox({ tip, children }: { tip: TooltipHandle<HTMLButtonElement>; chil
       className="inline-flex shrink-0 rounded-[var(--radius-pill)]"
     >
       {children}
+    </span>
+  );
+}
+
+/**
+ * ConfirmButton is the button of an action that cannot be undone. Its first
+ * press turns its words into GlimStone's question for the verb, such as
+ * "Really delete?", in the app's language, and only the second press does it.
+ * At rest it looks like the buttons beside it. Only the answer of a window
+ * wears the accent.
+ */
+export function ConfirmButton({
+  verb,
+  question,
+  label,
+  icon,
+  disabled,
+  compact,
+  tone = 'neutral',
+  hue,
+  shake = 0,
+  onConfirm,
+}: {
+  verb?: ConfirmVerb;
+  /** A question of the caller's own, where none of the verbs fits. */
+  question?: string;
+  label: string;
+  icon: ReactNode;
+  disabled?: boolean;
+  /** Its glyph alone at rest, for a row short of room, and its question in words. */
+  compact?: boolean;
+  tone?: 'neutral' | 'accent';
+  /** Its own palette position, as on IconBadge. */
+  hue?: number;
+  /** The caller's failure counter, as on Button. */
+  shake?: number;
+  onConfirm: () => void;
+}) {
+  const { lang } = useT();
+  const text = useMemo(() => componentText(lang).confirmButton, [lang]);
+  const box = useRef<HTMLSpanElement>(null);
+  const shakeRef = useShake<HTMLButtonElement>(shake);
+  // GlimStone's button hands out no ref, so the shake finds it in the box.
+  useLayoutEffect(() => {
+    shakeRef.current = box.current?.querySelector('button') ?? null;
+  });
+  return (
+    <span ref={box} className={hue === undefined ? 'contents' : 'glim-hue contents'} style={hueStyle(hue)}>
+      <GlimConfirmButton
+        label={label}
+        labelKey={null}
+        glyph={icon}
+        verb={verb}
+        question={question}
+        text={text}
+        tone={tone}
+        compact={compact}
+        disabled={disabled}
+        className={tone === 'neutral' ? 'glim-confirm-button--quiet' : undefined}
+        onConfirm={onConfirm}
+      />
     </span>
   );
 }
@@ -381,11 +450,12 @@ const LABEL_TONE_HOVER: Record<LabelTone, string> = {
 };
 
 /**
- * LabelBadge is the text-carrying member of the same family: one line of label,
- * optionally an InfoBubble, at the shared badge height. `hue` puts it in the
- * rainbow engine; `tone` paints it in a status colour instead, because running
- * "up or down" through the rainbow would let the palette decide what connected
- * looks like. The status variant carries no dot, being the indicator itself.
+ * LabelBadge is the text-carrying member of the same family: one line of label
+ * at the shared badge height, with an optional `tip` the badge itself opens.
+ * `hue` puts it in the rainbow engine; `tone` paints it in a status colour
+ * instead, because running "up or down" through the rainbow would let the
+ * palette decide what connected looks like. The status variant carries no dot,
+ * being the indicator itself.
  */
 export function LabelBadge({
   label,
@@ -407,18 +477,20 @@ export function LabelBadge({
   // reports. The neutral badge takes the next tier of the ramp, and the hue
   // wash, an inset shadow, lies over that tier and moves with it.
   const hoverClass = tone ? LABEL_TONE_HOVER[tone] : 'hover:bg-hover';
+  const hint = useTooltip<HTMLSpanElement & HTMLButtonElement>(tip);
   const Tag = onClick ? 'button' : 'span';
   return (
     <Tag
-      {...(onClick ? { type: 'button' as const, onClick } : {})}
+      {...(tip ? hint.triggerProps : {})}
+      {...(onClick ? { type: 'button' as const, role: undefined, onClick } : {})}
       className={`glim-badge inline-flex ${BTN_H} shrink-0 items-center gap-1.5 rounded-[var(--radius-pill)] px-3
         text-meta font-medium transition
         ${hued ? 'glim-tint-badge bg-stone-surface2 text-stone-textSub' : toneClass}
-        ${onClick ? `motion-safe:active:scale-[.97] ${hoverClass}` : ''}`}
+        ${onClick ? `motion-safe:active:scale-[.97] ${hoverClass}` : tip ? 'cursor-help' : ''}`}
       style={hued ? (hueVars(hue) as CSSProperties) : undefined}
     >
       <span className="whitespace-nowrap">{label}</span>
-      {tip && <InfoBubble tip={tip} label={label} />}
+      {hint.node}
     </Tag>
   );
 }
@@ -548,7 +620,6 @@ export function IconBadge({
     shown = (
       <HintSlot
         tip={hint}
-        label={title}
         ink={engaged ? 'text-accentContrast' : 'text-stone-textSub'}
         end="end-2.5"
         hueCss={engaged && hued ? (hueVars(hue) as CSSProperties) : undefined}
@@ -666,9 +737,7 @@ export function RowLabel({ label, hint, dim = false }: { label: string; hint?: H
       <span className={fade}>{head}</span>
       <span className="whitespace-nowrap">
         <span className={fade}>{tail}</span>
-        <span className="ms-1.5">
-          <HintBubble hint={hint} />
-        </span>
+        <HintBubble hint={hint} />
       </span>
     </>
   );
@@ -769,9 +838,8 @@ export function InfoBubble({
 }: {
   tip: ReactNode;
   /**
-   * The accessible name for the trigger. Optional because most callers pass a
-   * plain sentence as `tip`, which doubles as its own label; one whose `tip` is
-   * structured content has to supply this.
+   * The accessible name for a `tip` of structured content, in the tip's own
+   * words. A plain sentence is its own name.
    */
   label?: string;
   className?: string;
@@ -833,22 +901,25 @@ export function InfoBubble({
         ref={ref}
         role="note"
         tabIndex={0}
-        aria-label={label ?? (typeof tip === 'string' ? tip : undefined)}
+        aria-label={typeof tip === 'string' ? tip : label}
         onMouseEnter={() => setShown(true)}
         onMouseLeave={() => setShown(false)}
         onFocus={() => !pointerWasLast && setShown(true)}
         onBlur={() => setShown(false)}
-        className={`glim-info ms-1.5 inline-flex h-[15px] w-[15px] shrink-0 cursor-help items-center
-          justify-center rounded-[var(--radius-pill)] align-middle transition-opacity ${
-            onColor
-              ? 'text-current opacity-80 hover:opacity-100 focus-visible:opacity-100'
-              : 'text-stone-textMuted hover:text-stone-textSub focus-visible:text-stone-textSub'
-          } ${className}`}
+        className={`glim-info-icon ms-1.5 align-middle ${onColor ? 'glim-info-icon--on-accent' : ''} ${className}`}
       >
-        <svg viewBox="0 0 16 16" width={15} height={15} aria-hidden focusable="false">
-          <circle cx="8" cy="8" r="7.1" fill="none" stroke="currentColor" strokeWidth="1.2" />
-          <circle cx="8" cy="4.7" r="1.05" fill="currentColor" />
-          <rect x="7.05" y="6.8" width="1.9" height="5" rx=".95" fill="currentColor" />
+        {/* GlimStone's mark: its box is the outline, so it follows the shape and the glyph style. */}
+        <svg viewBox="0 0 16 16" width={15} height={15} fill="none" aria-hidden focusable="false">
+          <path
+            className="glim-glyph-filled"
+            fill="currentColor"
+            fillRule="evenodd"
+            d="M0 0h16v16H0ZM8 3.5a1 1 0 1 0 0 2a1 1 0 1 0 0-2ZM7.2 7.6a.8.8 0 0 1 1.6 0v3.4a.8.8 0 0 1-1.6 0Z"
+          />
+          <g className="glim-glyph-line">
+            <circle cx="8" cy="4.6" r="0.9" fill="currentColor" />
+            <path d="M8 7v4.4" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
+          </g>
         </svg>
       </span>
       {shown &&
@@ -1180,7 +1251,7 @@ export function TextArea({
  */
 const STEPPER =
   'flex h-3.5 w-4 items-center justify-center text-stone-textMuted transition-colors ' +
-  'hover:text-accentGlyph disabled:text-off disabled:hover:text-off';
+  'hover:text-accentGlyphLit disabled:text-off disabled:hover:text-off';
 
 /**
  * Solid triangles with rounded corners, not two-stroke chevrons (GlimStone
@@ -1377,6 +1448,7 @@ function UnitBox({
 }) {
   return (
     <span
+      data-glim="UnitField"
       className={`${FIELD_BOX} flex w-full items-center overflow-hidden has-[input:focus]:bg-stone-surface3`}
     >
       {/* The figure and its unit read left to right in every language, like
@@ -1404,7 +1476,7 @@ export interface FieldUnit {
 /**
  * unitAt is the unit a value reads in, the largest it makes at least one of.
  * `below` asks about the values just under it, which is where a step down
- * lands: from 1 MB/s among the kB/s.
+ * lands: from 1 MB among the KB.
  */
 function unitAt(units: readonly FieldUnit[], value: number, below = false): FieldUnit {
   let found = units[0];
@@ -1427,7 +1499,7 @@ function inUnit(value: number, u: FieldUnit): string {
  * unitNamed is the unit a suffix typed after a number names, compared without
  * case or spaces. A suffix names a unit when either begins with the other, the
  * suffix also read without a binary "i", so a habit from another program still
- * lands: "k", "KiB" and "kb/s" all name kB/s, "m" and "minutes" name min.
+ * lands: "k", "KiB" and "kb" all name KB, "m" and "minutes" name min.
  * Units are tried smallest first.
  */
 function unitNamed(units: readonly FieldUnit[], suffix: string): FieldUnit | undefined {
@@ -1596,7 +1668,7 @@ export function PasswordInput({
         onClick={() => setReveal((r) => !r)}
         aria-label={label}
         {...tipHoverProps}
-        className="absolute inset-y-0 end-0 flex w-[var(--btn-h)] items-center justify-center text-stone-textMuted transition-colors hover:text-accentGlyph"
+        className="absolute inset-y-0 end-0 flex w-[var(--btn-h)] items-center justify-center text-stone-textMuted transition-colors hover:text-accentGlyphLit"
       >
         {reveal ? <IconEyeOff width={16} height={16} /> : <IconEye width={16} height={16} />}
       </button>
@@ -1683,35 +1755,6 @@ export function Toggle({
 }
 
 /**
- * Checkbox is the one choice drawn as a box rather than a switch: turning a
- * notice or a question off where it stands, as its last line. A setting
- * anywhere else is a ToggleRow.
- */
-export function Checkbox({
-  label,
-  checked,
-  onChange,
-  className = '',
-}: {
-  label: string;
-  checked: boolean;
-  onChange: (checked: boolean) => void;
-  className?: string;
-}) {
-  return (
-    <label className={`inline-flex cursor-pointer items-center gap-2 text-sm text-stone-textSub ${className}`}>
-      <input
-        type="checkbox"
-        className="h-4 w-4 shrink-0 cursor-pointer accent-[var(--accent)]"
-        checked={checked}
-        onChange={(e) => onChange(e.target.checked)}
-      />
-      {label}
-    </label>
-  );
-}
-
-/**
  * ToggleRow is a Toggle used as a whole card row: the caption flush left, the
  * switch flush right on the same line. Never the bare `Toggle`, which glues
  * track and label together at the left edge, and never a `FieldGroup` with the
@@ -1764,7 +1807,7 @@ export function ToggleRow({
           data-glim-label for the reason Caption carries it: a ToggleRow draws
           its caption inline, so without this the settings search could find
           every switch but never scroll to it. */}
-      <span data-glim-label={label} className="pointer-events-auto min-w-0 text-sm text-stone-text">
+      <span data-glim-label={label} className="pointer-events-auto min-w-0 flex-1 text-sm text-stone-text">
         <RowLabel label={label} hint={hint} dim={disabled || resting} />
       </span>
       <span className={`flex ${disabled ? 'opacity-40' : ''}`}>
@@ -1824,42 +1867,16 @@ export function Card({
 }
 
 /**
- * PageHeader opens a page with the one line the navigation cannot carry. The
- * title is not rendered: the sidebar entry for this page is already
- * highlighted and says the same word. It stays in the props because it is the
- * page's accessible name.
+ * PageHeader is the page's accessible name. The sidebar shows the same word on
+ * its highlighted entry, and on a phone the page's head carries it
+ * (PhoneHead.tsx). sr-only takes the heading out of the flow, so it earns no
+ * gap in the page's column.
  */
-export function PageHeader({
-  title,
-  subtitle,
-  right,
-}: {
-  title: string;
-  subtitle?: string;
-  right?: ReactNode;
-}) {
-  // With nothing visible in it the whole header leaves the layout: every page
-  // using it sits in a `flex flex-col gap-6`, where a flex child with no
-  // content still earns its gap. sr-only rather than `hidden`, because the
-  // heading is the page's accessible name, and an absolutely positioned child
-  // is not a flex item.
-  const bare = !subtitle && !right;
-  if (bare) {
-    return (
-      <header className="sr-only">
-        <h1>{title}</h1>
-      </header>
-    );
-  }
-
+export function PageHeader({ title }: { title: string }) {
+  if (usePhoneLayout()) return null;
   return (
-    <header className="flex items-center gap-4">
-      <div className="min-w-0">
-        <h1 className="sr-only">{title}</h1>
-        {subtitle && <p className="text-stone-textSub text-sm">{subtitle}</p>}
-      </div>
-      <span className="flex-1" />
-      {right}
+    <header className="sr-only">
+      <h1>{title}</h1>
     </header>
   );
 }
@@ -1894,6 +1911,15 @@ export function EmptyState({
   );
   const empty = <GlimEmptyState glyph={picture} title={title} action={action} nested={nested} />;
   return fill ? <div className="glim-actions-room flex flex-1 flex-col *:flex-1 *:justify-center">{empty}</div> : empty;
+}
+
+/** CardFoot holds a card's own buttons, such as Add, at its bottom end (GlimStone, "Page actions"). */
+export function CardFoot({ children }: { children: ReactNode }) {
+  return (
+    <div ref={watchButtonRowFit} className="glim-empty-foot">
+      {children}
+    </div>
+  );
 }
 
 /**
@@ -2003,7 +2029,7 @@ export function FieldError({
 }
 
 /** The look of a badge in the notch on a card's or a sub-card's top edge. */
-export const NOTCH_BADGE = `inline-flex items-center gap-1 rounded-[var(--radius-pill)] bg-accent px-3 py-[3.5px]
+export const NOTCH_BADGE = `inline-flex items-center gap-1 [&_.glim-info-icon]:ms-0 rounded-[var(--radius-pill)] bg-accent px-3 py-[3.5px]
   text-[12px] font-medium uppercase leading-[15px] tracking-[1.2px] text-accentContrast shadow-[var(--elevation)]`;
 
 // SectionTitle labels a group of content as a notch badge: a small filled pill
@@ -2016,10 +2042,9 @@ export const NOTCH_BADGE = `inline-flex items-center gap-1 rounded-[var(--radius
 // Access.tsx's remote-access card is the worked example.
 //
 // `hint` renders inside the filled badge rather than beside it. A hint that is
-// not a plain sentence, such as a list of steps, takes the title's words as its
-// accessible name, so give it a string title. `hue` opts the badge into a
-// rainbow position; omit it for a card that is the only one of its kind on the
-// page. `right` is for a far-right header action. `beside` holds badges next
+// not a plain sentence, such as a list of steps, needs its words in `hintLabel`
+// for a screen reader. `hue` opts the badge into a rainbow position; omit it for
+// a card that is the only one of its kind on the page. `right` is for a far-right header action. `beside` holds badges next
 // to the title, filled the same way, such as a count kept apart from the
 // title's words; with them the h2 takes the notch's placement and lays them
 // out in a row, so they centre on the card edge as one group (GlimStone's rule
@@ -2027,6 +2052,7 @@ export const NOTCH_BADGE = `inline-flex items-center gap-1 rounded-[var(--radius
 export function SectionTitle({
   children,
   hint,
+  hintLabel,
   hue,
   right,
   beside,
@@ -2034,6 +2060,7 @@ export function SectionTitle({
 }: {
   children: ReactNode;
   hint?: ReactNode;
+  hintLabel?: string;
   hue?: number;
   right?: ReactNode;
   /** Further badges in the title's look, beside it on the same notch. */
@@ -2042,8 +2069,8 @@ export function SectionTitle({
    * Names the heading's words so a window can point `aria-labelledby` at
    * them. Modal is the one caller that has to say which element is its
    * accessible name, and pointing at the real heading beats copying the words
-   * into an aria-label that could later disagree with them. The id sits on the
-   * words rather than the h2, or the text of the (i) would join the name.
+   * into an aria-label that could later disagree with them. The (i) stands
+   * beside the h2, or its text would join the name.
    */
   id?: string;
 }) {
@@ -2065,14 +2092,12 @@ export function SectionTitle({
   // is true exactly when there is something to inherit. `hue` is for a title
   // with no hued card above it and sets the properties here.
   const title = (
-    <h2 className="flex items-center">
-      <span className={`${hued}${grouped ? '' : `${notch} `}${look}`} style={hueStyle}>
-        <span id={id}>{children}</span>
-        {hint && (
-          <InfoBubble tip={hint} label={typeof hint !== 'string' && typeof children === 'string' ? children : undefined} onColor />
-        )}
-      </span>
-    </h2>
+    <div className="flex items-center">
+      <div className={`${hued}${grouped ? '' : `${notch} `}${look}`} style={hueStyle}>
+        <h2 id={id}>{children}</h2>
+        {hint && <InfoBubble tip={hint} label={hintLabel} onColor />}
+      </div>
+    </div>
   );
   return (
     <div className="flex items-center gap-3">
@@ -2099,7 +2124,7 @@ export function SectionTitle({
   );
 }
 
-const MODAL_WIDTH = { content: 'max-w-md', screen: 'max-w-lg', capped: 'max-w-lg' } as const;
+const MODAL_WIDTH = { content: 'max-w-xl', screen: 'max-w-2xl', capped: 'max-w-2xl' } as const;
 const MODAL_HEIGHT = {
   content: '',
   screen: 'h-[calc(100dvh-7rem)]',
@@ -2116,6 +2141,11 @@ const FOCUSABLE =
 export function Modal({
   title,
   hint,
+  art,
+  logo,
+  titleInLogo = false,
+  sub,
+  aside,
   onClose,
   closeOnBackdrop = true,
   children,
@@ -2126,12 +2156,23 @@ export function Modal({
   wide = false,
   widest = false,
   pick = false,
+  framed = false,
 }: {
   title: string;
-  /** What the window is for, as the (i) in its title badge rather than a lead paragraph. */
+  /** What the window is for, as the (i) beside its title rather than a lead paragraph. */
   hint?: string;
+  /** The picture of what the window does, over its title. */
+  art?: WindowKind;
+  /** The logo of the service the window is about, in the picture's place. */
+  logo?: Brand;
+  /** The logo spells the title out in the brand's own lettering, so the heading is for screen readers alone. */
+  titleInLogo?: boolean;
+  /** The one line under the title that says what follows from the answer. */
+  sub?: ReactNode;
+  /** What stands at the start of the button row, such as an option of this one answer. */
+  aside?: ReactNode;
   onClose: () => void;
-  children: ReactNode;
+  children?: ReactNode;
   /**
    * The palette position of the card that opened this window, as Card takes
    * it, so its badge and buttons wear that card's colour. A window rendered
@@ -2173,6 +2214,12 @@ export function Modal({
   /** A picker of brands, with the form of the one picked in the same window:
    *  its width and its room round the tiles are the pick window's (index.css). */
   pick?: boolean;
+  /**
+   * Takes the page but a margin and rings the window in the accent, so another
+   * instance's interface inside is never taken for this one. Its name is plain
+   * text in a top bar, with Close at the bar's end, and it has no footer.
+   */
+  framed?: boolean;
 }) {
   const { t } = useT();
   const dialogs = useDialogMute();
@@ -2225,7 +2272,7 @@ export function Modal({
       // app changes with them.
       // A list row opens its windows in place, so the row's truncation and its
       // unselectable text stop here.
-      className="glim-modal-backdrop glim-sheet fixed inset-0 z-50 grid place-items-center p-6 whitespace-normal select-text"
+      className="glim-modal-backdrop glim-modal-sheet fixed inset-0 z-50 grid place-items-center p-6 whitespace-normal select-text"
       onMouseDown={(e) => {
         if (closeOnBackdrop && e.target === e.currentTarget) onClose();
       }}
@@ -2236,7 +2283,11 @@ export function Modal({
           motion. Two windows in one app must not arrive in two ways. */}
       <div
         ref={card}
-        className={`glim-card ${hue !== undefined ? 'glim-hue ' : ''}glim-modal-card w-full flex flex-col ${pick ? 'glim-pick-window p-6 gap-6' : `p-5 gap-5 ${widest ? 'max-w-5xl' : wide ? 'max-w-3xl' : MODAL_WIDTH[height]}`} ${MODAL_HEIGHT[height]}`}
+        className={`glim-card ${hue !== undefined ? 'glim-hue ' : ''}glim-modal-card w-full flex flex-col ${
+          framed
+            ? 'h-[calc(100dvh-3rem)] max-w-none gap-4 p-4 ring-4 ring-accent'
+            : `kl-window gap-5 md:gap-6 ${pick ? 'glim-pick-window' : widest ? 'max-w-5xl' : wide ? 'max-w-3xl' : MODAL_WIDTH[height]} ${MODAL_HEIGHT[height]}`
+        }`}
         style={{
           ...(hue !== undefined ? (hueVars(hue) as CSSProperties) : {}),
         }}
@@ -2246,42 +2297,74 @@ export function Modal({
         // copied into an aria-label that could disagree with it later.
         aria-labelledby={titleId}
       >
-        {/* A window is a window: same surface, same radius, same elevation,
-            title as a badge, so one app does not carry two heading treatments.
-            SectionTitle itself rather than a copy of its markup, which is the
-            drift this file exists to prevent. */}
-        <SectionTitle id={titleId} hint={hint}>
-          {title}
-        </SectionTitle>
-        {height === 'content' ? (
+        {framed ? (
+          <div className="flex items-center justify-between gap-3">
+            <h2 id={titleId} className="min-w-0 truncate font-semibold text-stone-text">
+              {title}
+            </h2>
+            <Button kind="secondary" labelled icon={<IconClose />} title={t('common.close')} onClick={onClose} />
+          </div>
+        ) : (
+          <>
+            {(logo || art) && (
+              <div className="kl-window-stage">
+                {logo ? <WindowLogo key={logo.id} brand={logo} /> : art && <WindowPicture key={art} kind={art} />}
+              </div>
+            )}
+            <div className="kl-window-lead">
+              <div className={`kl-window-head ${titleInLogo ? 'kl-window-head--in-logo' : ''}`}>
+                <h2 id={titleId}>{title}</h2>
+                {hint && <InfoBubble tip={hint} />}
+              </div>
+              {sub && (
+                <p className="kl-window-sub glim-num" aria-live="polite">
+                  {sub}
+                </p>
+              )}
+            </div>
+          </>
+        )}
+        {framed ? (
+          <div className="flex min-h-0 flex-1 flex-col">{children}</div>
+        ) : !children ? null : height === 'content' ? (
           // No box of its own in a wide window, where the children are the
           // card's rows. As a bottom sheet it is the part that scrolls
           // (.glim-modal-body in index.css).
           <div className="glim-modal-body">{children}</div>
         ) : (
           // The inset keeps focus rings clear of the scroll edge.
-          <div className={`-m-1 flex min-h-0 flex-1 flex-col gap-5 p-1 ${height === 'capped' ? 'overflow-y-auto' : ''}`}>
+          <div className={`-m-1 flex min-h-0 flex-1 flex-col gap-5 p-1 md:gap-6 ${height === 'capped' ? 'overflow-y-auto' : ''}`}>
             {children}
           </div>
-        )}
-        {/* Above the buttons, not among them: it decides whether this window
-            appears again, which is a different kind of thing from the two
-            answers it is asking for right now. */}
-        {mute && (
-          <span className="flex items-center">
-            <Checkbox
-              label={t('dialog.dontShowAgain')}
-              checked={dialogs.isMuted(mute)}
-              onChange={(v) => dialogs.setMuted(mute, v)}
-            />
-            <InfoBubble tip={t('dialog.dontShowAgainHint')} />
-          </span>
         )}
         {/* justify-end, so the pair ends the line: 1.14.0 puts the advancing
             button on the right, which only holds if the row reaches the edge.
             The window owns the alignment, so anything that belongs left of the
             pair has to be written before it. */}
-        {footer && <div className="glim-modal-foot flex flex-wrap items-center justify-end gap-3">{footer}</div>}
+        {footer && (
+          <div
+            ref={watchButtonRowFit}
+            className="glim-modal-foot glim-window-actions flex flex-wrap items-center justify-end gap-3 data-[row-fit=tight]:gap-2 data-[row-fit=words]:gap-2"
+          >
+            {(aside || mute) && (
+              <span className="kl-window-aside">
+                {aside}
+                {mute && (
+                  <>
+                    <Checkbox
+                      className="text-sm text-stone-textSub"
+                      label={t('dialog.dontShowAgain')}
+                      checked={dialogs.isMuted(mute)}
+                      onChange={(v) => dialogs.setMuted(mute, v)}
+                    />
+                    <InfoBubble tip={t('dialog.dontShowAgainHint')} />
+                  </>
+                )}
+              </span>
+            )}
+            {footer}
+          </div>
+        )}
       </div>
     </div>
   );

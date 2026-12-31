@@ -7,6 +7,7 @@ import (
 	"os"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -19,9 +20,9 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/resolver/ddownload"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/ddownload/ddltest"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/debrid"
-	"github.com/junkerderprovinz/knightloader/internal/resolver/jd"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/katfile"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/sendnow"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/terabytez"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/xfs"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/xfs/xfstest"
 	"github.com/junkerderprovinz/knightloader/internal/settings"
@@ -42,7 +43,7 @@ func useXFS(a *App, site *xfs.Site, base string, hc *http.Client) *xfs.Backend {
 	}
 	a.xfsBackends[site.ID] = b
 	a.bmu.Unlock()
-	a.Registry.Register(xfs.Resolver{Site: site, Client: b.Client(), Premium: b.Premium})
+	a.Registry.Register(xfs.Resolver{Site: site, Client: b.Client(), Look: b.Look, Premium: b.Premium})
 	return b
 }
 
@@ -64,9 +65,8 @@ func answerTurnstile(t *testing.T, a *App, pageURL string) captcha.Challenge {
 	if c.Host != ddownload.Site.Host || c.Kind != captcha.KindWidget || w.Vendor != captcha.VendorTurnstile || w.SiteKey != ddltest.SiteKey {
 		t.Errorf("the prompt got %+v with %+v, want ddownload's Turnstile check", c, w)
 	}
-	got, err := a.AnswerCaptcha(context.Background(), c.ID, ddltest.Token)
-	if err != nil || !got.StillValid {
-		t.Fatalf("answering the captcha = %+v, %v", got, err)
+	if got := a.AnswerCaptcha(c.ID, ddltest.Token); !got.StillValid {
+		t.Fatalf("answering the captcha = %+v", got)
 	}
 	return c
 }
@@ -75,10 +75,7 @@ func TestADdownloadLinkGoesFreeBelowDebridAndOnAPremiumLoginAboveIt(t *testing.T
 	srv := ddltest.New(t)
 	a := newCrawlApp(t, false)
 	b := useDdownload(a, srv)
-	a.Registry.Register(jd.Resolver{})
 	a.Registry.Register(debrid.Resolver{ServiceID: "zevera", Prio: 43, Hosts: map[string]bool{"ddownload.com": true}})
-	jd.SetKnownHosts([]string{"ddownload.com"})
-	t.Cleanup(func() { jd.SetKnownHosts(nil) })
 	const link = "https://ddl.to/k3m9x2p7q1ab/a.bin"
 	mode := func() core.DownloadMode {
 		a.mu.Lock()
@@ -86,8 +83,8 @@ func TestADdownloadLinkGoesFreeBelowDebridAndOnAPremiumLoginAboveIt(t *testing.T
 		return a.modeForLocked(&core.Task{URL: link}, ddownload.Site.ID)
 	}
 
-	if got := chainIDs(a, link); !slices.Equal(got[:3], []string{"zevera", ddownload.Site.ID, "jd"}) {
-		t.Errorf("chain = %v, want the debrid service, then the ddownload client, then JD", got)
+	if got := chainIDs(a, link); len(got) < 2 || !slices.Equal(got[:2], []string{"zevera", ddownload.Site.ID}) {
+		t.Errorf("chain = %v, want the debrid service, then the ddownload client", got)
 	}
 	if mode() != core.ModeFree {
 		t.Errorf("mode = %q without a login, want free", mode())
@@ -126,7 +123,7 @@ func TestADdownloadLinkGoesFreeBelowDebridAndOnAPremiumLoginAboveIt(t *testing.T
 
 	// A hand-arranged order that puts the debrid service above the login
 	// sends the link there.
-	if _, err := a.SaveResolverOrder([]string{"zevera", "login:ddl.to", ddownload.Site.ID, "jd"}); err != nil {
+	if _, err := a.SaveResolverOrder([]string{"zevera", "login:ddl.to", ddownload.Site.ID}); err != nil {
 		t.Fatal(err)
 	}
 	if got := chainIDs(a, link); !slices.Equal(got[:2], []string{"zevera", ddownload.Site.ID}) {
@@ -138,44 +135,6 @@ func TestADdownloadLinkGoesFreeBelowDebridAndOnAPremiumLoginAboveIt(t *testing.T
 	}
 	if b.Premium() || mode() != core.ModeFree {
 		t.Error("a switched-off login is still used")
-	}
-}
-
-// The priority card shows no row for a free hoster client, so a saved order
-// never placed it on purpose: it either predates the client or holds the place
-// the card kept for it. Either way JD's free mode, which shows nobody its
-// captchas, must not get the link first.
-func TestADdownloadLinkReachesItsOwnClientBeforeJDUnderASavedOrder(t *testing.T) {
-	for _, tc := range []struct {
-		name  string
-		order []string
-	}{
-		{"an order saved before the client existed", []string{"zevera", "direct", "jd"}},
-		{"an order that kept the client below JD", []string{"zevera", "direct", "jd", ddownload.Site.ID}},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			srv := ddltest.New(t)
-			a := newCrawlApp(t, false)
-			useDdownload(a, srv)
-			a.Registry.Register(jd.Resolver{})
-			a.Registry.Register(debrid.Resolver{ServiceID: "zevera", Prio: 43, Hosts: map[string]bool{"ddownload.com": true}})
-			jd.SetKnownHosts([]string{"ddownload.com"})
-			t.Cleanup(func() { jd.SetKnownHosts(nil) })
-			if _, err := a.SaveResolverOrder(tc.order); err != nil {
-				t.Fatal(err)
-			}
-
-			const link = "https://ddownload.com/k3m9x2p7q1ab"
-			if got := chainIDs(a, link); !slices.Equal(got[:3], []string{"zevera", ddownload.Site.ID, "jd"}) {
-				t.Errorf("chain = %v, want the debrid service, then the ddownload client, then JD", got)
-			}
-			rows := a.ResolverPriority("")
-			own := slices.IndexFunc(rows, func(r resolver.Info) bool { return r.ID == ddownload.Site.ID })
-			jdRow := slices.IndexFunc(rows, func(r resolver.Info) bool { return r.ID == "jd" })
-			if own < 0 || own > jdRow {
-				t.Errorf("the card's rows = %v, want the hidden ddownload row above JD, where a save keeps it", rows)
-			}
-		})
 	}
 }
 
@@ -223,6 +182,29 @@ func TestADdownloadFileIsNamedInTheCollectorAndDownloadedForFree(t *testing.T) {
 	}
 }
 
+func TestATeraBytezLinkIsNamedInTheCollectorOnceItsFreeLoginIsAdded(t *testing.T) {
+	srv := xfstest.New(t, terabytez.Site.Host, nil)
+	srv.MembersOnly()
+	srv.AddAccount("fox", xfstest.Account{Password: "badger"})
+	link := srv.Add("bfh61dt8dc8o", xfstest.File{Name: "Fox and Badger.zip", Body: make([]byte, 700<<10)})
+	a := newCrawlApp(t, false)
+	useXFS(a, terabytez.Site, srv.URL, srv.Client())
+
+	created := a.AddLinks([]string{link}, "")
+	if len(created) != 1 || created[0].Resolver != terabytez.Site.ID {
+		t.Fatalf("staged %+v, want one row for the TeraBytez client", created)
+	}
+	if err := a.SetHosterLogin("terabytez.org", "fox", "badger"); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "the file page naming the link", func() bool {
+		a.mu.Lock()
+		defer a.mu.Unlock()
+		task := a.tasks[created[0].ID]
+		return task.Name == "Fox and Badger.zip" && task.Size == 700<<10 && task.Online == core.AvailOnline
+	})
+}
+
 func TestADdownloadTurnstileNobodyAnswersFailsAsOneOnlyThePhoneAppShows(t *testing.T) {
 	srv := ddltest.New(t)
 	a := newCrawlApp(t, false)
@@ -264,7 +246,7 @@ func TestADdownloadWaitKeepsTheTaskRunningAndIsNoStall(t *testing.T) {
 	})
 	srv.Wait(5700)
 	a.ConfirmTasks([]string{id}, confirm.Config{}, confirm.TriggerManual)
-	t.Cleanup(func() { a.RemoveTasks([]string{id}, true) })
+	t.Cleanup(func() { a.RemoveTasks([]string{id}, EraseFiles) })
 	waitFor(t, "the wait showing", func() bool {
 		a.mu.Lock()
 		defer a.mu.Unlock()
@@ -286,23 +268,46 @@ func TestADdownloadWaitKeepsTheTaskRunningAndIsNoStall(t *testing.T) {
 	}
 }
 
+func TestAFreeDownloadToldToWaitADayFreesItsPlaceAndAsksAgainWhenRestartedByHand(t *testing.T) {
+	srv := xfstest.New(t, katfile.Site.Host, nil)
+	srv.Captcha(xfstest.Turnstile)
+	srv.WaitAfterCaptcha(86400, 86400)
+	a := newCrawlApp(t, false)
+	b := useXFS(a, katfile.Site, srv.URL, srv.Client())
+	var asked atomic.Int32
+	b.Solve = func(context.Context, string, xfs.Captcha) (string, error) {
+		asked.Add(1)
+		return xfstest.Token, nil
+	}
+	id := a.AddLinks([]string{srv.Add("k3m9x2p7q1ab", xfstest.File{Name: "a.bin", Body: make([]byte, 1024)})}, "")[0].ID
+	t.Cleanup(func() { a.RemoveTasks([]string{id}, EraseFiles) })
+	putOff := func() bool {
+		a.mu.Lock()
+		defer a.mu.Unlock()
+		task := a.tasks[id]
+		return task.Status == core.StatusError && !a.active[id] && time.Until(task.NextTry) > 23*time.Hour
+	}
+
+	a.ConfirmTasks([]string{id}, confirm.Config{}, confirm.TriggerManual)
+	waitFor(t, "the download put off for a day", putOff)
+	a.RestartTasks([]string{id})
+	waitFor(t, "a second captcha after the restart", func() bool { return asked.Load() == 2 && putOff() })
+}
+
 func TestAKatFileLoginIsSignedInByKnightLoaderAndRanksItsLinksAboveDebrid(t *testing.T) {
 	srv := xfstest.New(t, katfile.Site.Host, nil)
 	srv.LoginCaptcha()
 	srv.AddAccount("fox", xfstest.Account{Password: "badger", Premium: true, Until: time.Now().AddDate(1, 0, 0), TrafficMB: 51200})
 	a := newCrawlApp(t, false)
 	b := useXFS(a, katfile.Site, srv.URL, srv.Client())
-	a.Registry.Register(jd.Resolver{})
 	a.Registry.Register(debrid.Resolver{ServiceID: "zevera", Prio: 43, Hosts: map[string]bool{"katfile.com": true}})
-	jd.SetKnownHosts([]string{"katfile.com"})
-	t.Cleanup(func() { jd.SetKnownHosts(nil) })
 	const link = "https://katfile.cloud/073x8xif2bc5/a.rar.html"
 
 	if !ownLogin("katfile.online") {
-		t.Error("a KatFile login would go to JDownloader")
+		t.Error("a KatFile login has no own client")
 	}
-	if got := chainIDs(a, link); !slices.Equal(got[:3], []string{"zevera", katfile.Site.ID, "jd"}) {
-		t.Errorf("chain = %v, want the debrid service, then the KatFile client, then JD", got)
+	if got := chainIDs(a, link); len(got) < 2 || !slices.Equal(got[:2], []string{"zevera", katfile.Site.ID}) {
+		t.Errorf("chain = %v, want the debrid service, then the KatFile client", got)
 	}
 
 	if err := a.SetHosterLogin("katfile.com", "fox", "badger"); err != nil {
@@ -321,35 +326,25 @@ func TestAKatFileLoginIsSignedInByKnightLoaderAndRanksItsLinksAboveDebrid(t *tes
 	if w := c.Payload.(*captcha.WidgetPayload); c.Host != "katfile.com" || w.Vendor != captcha.VendorTurnstile || w.SiteKey != xfstest.SiteKey {
 		t.Errorf("the prompt got %+v with %+v, want KatFile's Turnstile check", c, w)
 	}
-	if _, err := a.AnswerCaptcha(context.Background(), c.ID, xfstest.Token); err != nil {
-		t.Fatal(err)
-	}
+	a.AnswerCaptcha(c.ID, xfstest.Token)
 	waitFor(t, "the login checked", b.Premium)
 	if got := chainIDs(a, link); got[0] != katfile.Site.ID {
 		t.Errorf("chain = %v, want the KatFile client on the premium login first", got)
 	}
 }
 
-func TestSendNowGoesFreeBetweenDebridAndJDAndLeavesItsLoginToJD(t *testing.T) {
+func TestSendNowGoesFreeBelowDebridWithoutAnOwnLogin(t *testing.T) {
 	srv := xfstest.New(t, sendnow.Site.Host, nil)
 	a := newCrawlApp(t, false)
 	useXFS(a, sendnow.Site, srv.URL, srv.Client())
-	a.Registry.Register(jd.Resolver{})
 	a.Registry.Register(debrid.Resolver{ServiceID: "zevera", Prio: 43, Hosts: map[string]bool{"send.now": true}})
-	jd.SetKnownHosts([]string{"send.now"})
-	t.Cleanup(func() { jd.SetKnownHosts(nil) })
 	const link = "https://send.cm/nuazfxwh18g4"
 
 	if ownLogin("send.cm") {
-		t.Error("a Send.now login would be kept from JDownloader")
+		t.Error("a Send.now login is signed in by an own client")
 	}
-	if got := chainIDs(a, link); !slices.Equal(got[:3], []string{"zevera", sendnow.Site.ID, "jd"}) {
-		t.Errorf("chain = %v, want the debrid service, then the Send.now client, then JD", got)
-	}
-	jd.SetHostActive("send.now", true)
-	t.Cleanup(func() { jd.SetHostActive("send.now", false) })
-	if got := chainIDs(a, link); got[0] != "jd" {
-		t.Errorf("chain = %v, want JD with the login first", got)
+	if got := chainIDs(a, link); len(got) < 2 || !slices.Equal(got[:2], []string{"zevera", sendnow.Site.ID}) {
+		t.Errorf("chain = %v, want the debrid service, then the Send.now client", got)
 	}
 }
 
@@ -457,15 +452,15 @@ func TestAnXFSAccountNotActivatedYetSaysSoOnItsRow(t *testing.T) {
 		row, _ = loginRow(a, "katfile.com")
 		return row.Status == hosterauth.StatusRejected && row.Code == "ownActivate"
 	})
-	if row.HandedOver || row.AskCode {
-		t.Errorf("row = %+v, want the login kept and no code asked for", row)
+	if row.AskCode {
+		t.Errorf("row = %+v, want no code asked for", row)
 	}
 }
 
 func TestOnlyASiteKnightLoaderSignsInToItselfOpensInTheSignInBrowser(t *testing.T) {
 	a := newCrawlApp(t, false)
 	if _, ok := a.signInSiteFor(sendnow.Site.ID); ok {
-		t.Error("Send.now, whose login stays with JDownloader, opens in the sign-in browser")
+		t.Error("Send.now, which has no own login, opens in the sign-in browser")
 	}
 	if _, ok := a.signInSiteFor("patreon"); !ok {
 		t.Error("Patreon no longer opens in the sign-in browser")
@@ -562,65 +557,33 @@ func TestEveryXFSHosterIsSignedInByKnightLoaderUnderEachOfItsDomains(t *testing.
 		"elitefile.net":    "elitefile",
 		"elfile.net":       "elitefile",
 		"hot4share.com":    "hot4share",
-		"kenfiles.com":     "kenfiles",
-		"subyshare.com":    "subyshare",
 		"upload42.com":     "upload42",
 
-		"datanodes.to":       "datanodes",
-		"filekeeper.net":     "filekeeper",
-		"uploadhive.com":     "uploadhive",
-		"dl-file.com":        "dlfile",
-		"apkadmin.com":       "apkadmin",
-		"theuser.cloud":      "theuser",
-		"cosmobox.org":       "cosmobox",
-		"cloubix.com":        "cloubix",
-		"filezz.cloud":       "filezz",
-		"filoz.net":          "filoz",
-		"brupload.net":       "brupload",
-		"dosya.co":           "dosya",
-		"fileblade.com":      "fileblade",
-		"fileserve.com":      "fileserve",
-		"qtyfiles.com":       "qtyfiles",
-		"rapidcloud.cc":      "rapidcloud",
-		"sakurafile.com":     "sakurafile",
-		"transfaze.com":      "transfaze",
-		"uploadcloud.pro":    "uploadcloud",
-		"xubster.com":        "xubster",
-		"btafile.com":        "btafile",
-		"downup.me":          "downup",
-		"downup.space":       "downup",
-		"dwp.la":             "downup",
-		"tstorage.info":      "tstorage",
-		"filedd.com":         "filedd",
-		"www.filedd.com":     "filedd",
-		"uploadao.com":       "uploadao",
-		"rarlink.com":        "rarlink",
-		"www.rarlink.com":    "rarlink",
-		"forafile.com":       "forafile",
-		"mega4upload.net":    "mega4up",
-		"mega4upload.com":    "mega4up",
-		"mega4up.org":        "mega4up",
-		"thefileslocker.net": "thefileslocker",
-		"thefileslocker.com": "thefileslocker",
-		"silkfile.com":       "silkfile",
-		"silkfiles.com":      "silkfile",
-		"florenfile.com":     "florenfile",
-		"lafile.com":         "florenfile",
-		"wayshare.cc":        "wayshare",
-		"daofile.com":        "daofile",
-		"dsht.link":          "daofile",
+		"datanodes.to":   "datanodes",
+		"apkadmin.com":   "apkadmin",
+		"cosmobox.org":   "cosmobox",
+		"filezz.cloud":   "filezz",
+		"brupload.net":   "brupload",
+		"dosya.co":       "dosya",
+		"fileserve.com":  "fileserve",
+		"sakurafile.com": "sakurafile",
+		"xubster.com":    "xubster",
+		"btafile.com":    "btafile",
+		"downup.me":      "downup",
+		"downup.space":   "downup",
+		"dwp.la":         "downup",
+		"silkfile.com":   "silkfile",
+		"silkfiles.com":  "silkfile",
+		"florenfile.com": "florenfile",
+		"lafile.com":     "florenfile",
+		"daofile.com":    "daofile",
+		"dsht.link":      "daofile",
 
-		"asfile.al":          "asfile",
-		"cloudghost.net":     "cloudghost",
-		"www.cloudghost.net": "cloudghost",
 		"down.fast-down.com": "fastdown",
-		"downloadani.me":     "downloadani",
 		"downloadwella.com":  "downloadwella",
 		"dupload.net":        "dupload",
-		"ezvn.net":           "ezvn",
-		"uplod.ir":           "uplodir",
-		"upzur.com":          "upzur",
 		"wetafiles.com":      "wetafiles",
+		"terabytez.org":      "terabytez",
 	} {
 		site := xfsSiteFor(host)
 		if site == nil || site.ID != id {
@@ -628,7 +591,7 @@ func TestEveryXFSHosterIsSignedInByKnightLoaderUnderEachOfItsDomains(t *testing.
 			continue
 		}
 		if !ownLogin(host) {
-			t.Errorf("a %s login would go to JDownloader", host)
+			t.Errorf("a %s login has no own client", host)
 		}
 	}
 	for _, host := range []string{"filestore.to", "dailyuploads.cc", "rapidrar.xyz", "isracloud.com", "uploadydl.com", "prefiles.com", "easybytez.org", "filejoker.net", "wupfile.com", "megadb.net", "devuploads.com", "myfiles.onl"} {
@@ -638,13 +601,10 @@ func TestEveryXFSHosterIsSignedInByKnightLoaderUnderEachOfItsDomains(t *testing.
 	}
 }
 
-func TestXFSHostersWhoseLoginStaysWithJDownloaderAreStillDownloadedFree(t *testing.T) {
+func TestXFSHostersWithoutAnOwnLoginAreStillDownloadedFree(t *testing.T) {
 	for host, id := range map[string]string{
-		"novafile.org": "novafile",
-		"novafile.com": "novafile",
-		"filefox.cc":   "filefox",
-		"hotlink.cc":   "hotlink",
-		"hxfile.co":    "hxfile",
+		"filefox.cc": "filefox",
+		"hotlink.cc": "hotlink",
 	} {
 		site := xfsSiteFor(host)
 		if site == nil || site.ID != id {
@@ -652,7 +612,7 @@ func TestXFSHostersWhoseLoginStaysWithJDownloaderAreStillDownloadedFree(t *testi
 			continue
 		}
 		if ownLogin(host) {
-			t.Errorf("a %s login would be kept from JDownloader", host)
+			t.Errorf("a %s login is signed in by an own client", host)
 		}
 	}
 }

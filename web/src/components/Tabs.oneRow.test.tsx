@@ -8,7 +8,8 @@ import { Tabs } from './Tabs';
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 // jsdom lays nothing out, so the strip's box and each segment's one-line width
-// come from here: `room` for the track, `widths` by segment id.
+// come from here: `room` for the track, `widths` by segment id. A segment
+// showing its glyph alone is 20px wide and 30px high.
 let room = 0;
 let widths: Record<string, number> = {};
 let resized: (() => void)[] = [];
@@ -35,7 +36,10 @@ beforeEach(() => {
     const style = real(el);
     const id = (el as HTMLElement).dataset?.tabId;
     const own: Record<string, string> = { paddingLeft: '0px', paddingRight: '0px', columnGap: '4px' };
-    if (id) own.width = `${widths[id] ?? 0}px`;
+    if (id) {
+      own.width = el.querySelector('[data-tab-label].sr-only') ? '20px' : `${widths[id] ?? 0}px`;
+      own.height = '30px';
+    }
     return new Proxy(style, {
       get: (target, key) => (typeof key === 'string' && key in own ? own[key] : Reflect.get(target, key, target)),
     });
@@ -43,6 +47,7 @@ beforeEach(() => {
   vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(function (this: HTMLElement) {
     return this.hasAttribute('data-strip') ? room : 0;
   });
+  vi.spyOn(Element.prototype, 'getClientRects').mockImplementation(() => [{}] as unknown as DOMRectList);
   host = document.createElement('div');
   document.body.append(host);
   root = createRoot(host);
@@ -61,6 +66,7 @@ const resize = (to: number) => {
   act(() => resized.forEach((cb) => cb()));
 };
 const segments = () => [...host.querySelectorAll<HTMLElement>('[data-tab-id]')];
+const track = () => host.querySelector<HTMLElement>('[data-strip]')!;
 const dropdown = () => host.querySelector<HTMLButtonElement>('button[aria-haspopup]');
 
 const Glyph = () => <svg viewBox="0 0 20 20" />;
@@ -71,7 +77,6 @@ function collision(onSelect: (id: string) => void = () => {}) {
     <Tabs
       variant="well"
       size="sm"
-      inline
       hug
       label="If the file exists"
       active="rename"
@@ -92,7 +97,7 @@ describe('a strip that picks one value', () => {
     expect(dropdown()).toBeNull();
     expect(host.querySelector('[role="tablist"]')).not.toBeNull();
     // The three labels, two gaps and the pixel against rounding.
-    expect(host.querySelector<HTMLElement>('[data-strip]')!.style.width).toBe(`${120 + 180 + 140 + 8 + 1}px`);
+    expect(track().style.maxWidth).toBe(`${120 + 180 + 140 + 8 + 1}px`);
   });
 
   it('turns into a dropdown showing the chosen value where its labels do not fit', () => {
@@ -128,6 +133,46 @@ describe('a strip that picks one value', () => {
   });
 });
 
+describe('a well of equal segments', () => {
+  const well = (on: string, off: string) => {
+    widths = { on: on.length * 10, off: off.length * 10 };
+    return (
+      <Tabs
+        variant="well"
+        size="sm"
+        label="Start"
+        active="on"
+        onSelect={() => {}}
+        items={[
+          { id: 'on', label: on },
+          { id: 'off', label: off },
+        ]}
+      />
+    );
+  };
+
+  it('is as wide as its longest label asks for and leaves the rest of the row free', () => {
+    room = 900;
+    draw(well('On', 'Off'));
+    for (const segment of segments()) expect(segment.style.flex).toBe('1 0 30px');
+    expect(track().style.maxWidth).toBe(`${2 * 30 + 4 + 1}px`);
+  });
+
+  it('takes its width from the labels where the box is sized by its content', () => {
+    room = 0;
+    draw(well('On', 'Off'));
+    expect(track().style.width).toBe(`${2 * 30 + 4 + 1}px`);
+  });
+
+  it('takes the whole box as a dropdown', () => {
+    room = 100;
+    draw(well('Right away', 'At night'));
+    expect(dropdown()).not.toBeNull();
+    expect(track().style.width).toBe('100%');
+    expect(track().style.maxWidth).toBe('');
+  });
+});
+
 describe('a strip with a glyph on every segment', () => {
   it('shows the glyphs alone before it turns into a dropdown, each label kept as its name', () => {
     widths = { light: 120, dark: 120, system: 160 };
@@ -136,7 +181,6 @@ describe('a strip with a glyph on every segment', () => {
       <Tabs
         variant="well"
         size="sm"
-        inline
         hug
         labelled
         label="Theme"
@@ -154,6 +198,8 @@ describe('a strip with a glyph on every segment', () => {
       expect(segment.querySelector('[data-tab-label]')!.classList.contains('sr-only')).toBe(true);
     }
     expect(segments()[2].textContent).toBe('Follow the system');
+    // Three glyphs as wide as they are high, two gaps and the pixel against rounding.
+    expect(track().style.maxWidth).toBe(`${3 * 30 + 8 + 1}px`);
   });
 });
 
@@ -165,7 +211,6 @@ describe('a strip that toggles several values', () => {
       <Tabs
         select="many"
         size="sm"
-        inline
         label="Show"
         active={new Set(['running'])}
         onSelect={() => {}}

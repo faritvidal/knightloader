@@ -98,8 +98,8 @@ func Parse(base string, r io.Reader) (Feed, error) {
 	// decoder would refuse the whole document over one.
 	dec.Strict = false
 
-	var doc document
-	if err := dec.Decode(&doc); err != nil {
+	doc, err := readDocument(dec)
+	if err != nil {
 		return Feed{}, fmt.Errorf("feed: %s: %w", base, err)
 	}
 
@@ -117,10 +117,6 @@ func Parse(base string, r io.Reader) (Feed, error) {
 		// Atom: <feed><entry>, with the title at the root.
 		raw, title = doc.Entries, doc.Title
 	}
-	if len(raw) > maxItems {
-		raw = raw[:maxItems]
-	}
-
 	out := Feed{Title: text(title)}
 	for _, e := range raw {
 		link := resolve(root, e.link())
@@ -140,21 +136,70 @@ func Parse(base string, r io.Reader) (Feed, error) {
 	return out, nil
 }
 
-// document decodes RSS and Atom at once. The formats disagree about names and
+// document is RSS and Atom at once. The formats disagree about names and
 // nesting but never give one name two meanings.
 type document struct {
 	// Title is Atom's feed title; RSS keeps its title in channel.
-	Title   string  `xml:"title"`
-	Channel channel `xml:"channel"`
+	Title   string
+	Channel channel
 	// Items are RSS 1.0's, at the root beside <channel>. Without this an RSS
 	// 1.0 feed parses cleanly into zero entries.
-	Items   []entry `xml:"item"`
-	Entries []entry `xml:"entry"`
+	Items   []entry
+	Entries []entry
 }
 
 type channel struct {
-	Title string  `xml:"title"`
-	Items []entry `xml:"item"`
+	Title string
+	Items []entry
+}
+
+// readDocument reads one entry after the other and stops at maxItems. An empty
+// entry takes seven bytes in the document and hundreds in memory, so decoding
+// it whole could take far more than maxBody.
+func readDocument(dec *xml.Decoder) (document, error) {
+	var doc document
+	// depth is 1 inside the root element and 2 inside its channel.
+	for depth := 0; max(len(doc.Channel.Items), len(doc.Items), len(doc.Entries)) < maxItems; {
+		tok, err := dec.Token()
+		if err != nil {
+			return doc, err
+		}
+		switch tok := tok.(type) {
+		case xml.StartElement:
+			title, items := &doc.Title, &doc.Items
+			if depth == 2 {
+				title, items = &doc.Channel.Title, &doc.Channel.Items
+			}
+			name := tok.Name.Local
+			switch {
+			case depth == 0, depth == 1 && name == "channel":
+				depth++
+			case name == "title":
+				err = dec.DecodeElement(title, &tok)
+			case name == "item":
+				err = addEntry(dec, &tok, items)
+			case depth == 1 && name == "entry":
+				err = addEntry(dec, &tok, &doc.Entries)
+			default:
+				err = dec.Skip()
+			}
+			if err != nil {
+				return doc, err
+			}
+		case xml.EndElement:
+			if depth--; depth == 0 {
+				return doc, nil
+			}
+		}
+	}
+	return doc, nil
+}
+
+func addEntry(dec *xml.Decoder, start *xml.StartElement, to *[]entry) error {
+	var e entry
+	err := dec.DecodeElement(&e, start)
+	*to = append(*to, e)
+	return err
 }
 
 // entry is one RSS <item> or Atom <entry>. Fields of the other format stay

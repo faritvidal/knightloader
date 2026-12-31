@@ -156,7 +156,7 @@ func TestTheCountdownConfirmsOnlyWhatIsStillCollected(t *testing.T) {
 	// StartTasks rather than the route's StartTasksByHand, which would lift the
 	// halt and let the queue settle the link as a failure.
 	a.StartTasks([]string{byHand.ID})
-	a.RemoveTasks([]string{removed.ID}, false)
+	a.RemoveTasks([]string{removed.ID}, EraseNothing)
 
 	waitFor(t, "the countdown to confirm the link left over", func() bool {
 		return !collected(a, kept.ID) && autoConfirmRow(a).Active == 0
@@ -194,7 +194,7 @@ func TestALinkRestoredDuringTheCountdownIsNotConfirmedWithIt(t *testing.T) {
 func TestTheCountdownEndsOnceItsLinksAreDealtWith(t *testing.T) {
 	for name, deal := range map[string]func(a *App, id string){
 		"confirmed": func(a *App, id string) { a.StartTasks([]string{id}) },
-		"removed":   func(a *App, id string) { a.RemoveTasks([]string{id}, false) },
+		"removed":   func(a *App, id string) { a.RemoveTasks([]string{id}, EraseNothing) },
 	} {
 		t.Run(name, func(t *testing.T) {
 			a := autoConfirmApp(t, longCountdown)
@@ -223,12 +223,12 @@ func TestRemovingRowsOutsideTheCollectorLeavesTheCountdownAsleep(t *testing.T) {
 	waitUntilParked(t, a)
 	wake := a.autoConfirmWake()
 
-	a.Remove(one.ID, false)
+	a.Remove(one.ID, EraseNothing)
 	finished, err := a.CleanupPreview(CleanupFinished)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := a.Cleanup(CleanupFinished, false, CleanupDigest(finished)); err != nil {
+	if _, _, err := a.Cleanup(CleanupFinished, EraseNothing, CleanupDigest(finished)); err != nil {
 		t.Fatal(err)
 	}
 
@@ -467,7 +467,7 @@ func TestEveryEntranceWaitsForTheCountdown(t *testing.T) {
 			}
 		},
 		"click'n'load": func(t *testing.T, a *App) {
-			a.AddLinksCnL([]string{"https://host.example/cnl.bin"}, "CnL", []string{"secret"})
+			a.AddLinksCnL([]string{"https://host.example/cnl.bin"}, "CnL", []string{"secret"}, "")
 		},
 		"feed": func(t *testing.T, a *App) {
 			a.stageFeedJob(feed.Job{URL: "https://host.example/episode.bin", Package: "Feed", Dir: t.TempDir()})

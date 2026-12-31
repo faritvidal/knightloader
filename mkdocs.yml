@@ -1,5 +1,5 @@
 site_name: KnightLoader
-site_description: A self-hosted, cross-platform download manager with debrid services, torrents, yt-dlp and a headless JDownloader behind one web interface.
+site_description: A self-hosted, cross-platform download manager with hosters, debrid services, torrents, Usenet and yt-dlp behind one web interface.
 site_url: https://junkerderprovinz.github.io/knightloader/
 site_author: Junker der Provinz
 
@@ -13,6 +13,7 @@ copyright: Copyright (C) 2026 Junker der Provinz. Licensed AGPL-3.0.
 # manual, but they are not part of it.
 exclude_docs: |
   census2html.py
+  decisions.md
   design-language.md
   easter-eggs.md
   jd-feature-census.md
@@ -43,7 +44,8 @@ theme:
         icon: material/weather-night
         name: Switch to dark mode
   features:
-    - navigation.instant
+    # No navigation.instant: mkdocs-static-i18n does not support it, and its
+    # warning fails the strict build.
     - navigation.sections
     - navigation.top
     - content.code.copy
@@ -52,6 +54,7 @@ theme:
 extra:
   docs_theme:
     accent: "#FCC419"
+    flags: true
     hero:
       claim: Downloads everything.
       accent: Yes, everything.
@@ -64,6 +67,61 @@ extra:
 # The hoster page's brand buttons; docs-theme is shared by every repo's manual.
 extra_css:
   - assets/hosterlist/buttons.css
+  - stylesheets/flags.css
+
+extra_javascript:
+  - assets/moved.js
+
+# page.de.md is the German page.md, and picture.de.png the German picture.png.
+# One that is missing falls back to English.
+plugins:
+  # A plugins block switches the implicit search off.
+  - search
+  - i18n:
+      docs_structure: suffix
+      fallback_to_default: true
+      reconfigure_material: true
+      reconfigure_search: true
+      languages:
+        - locale: en
+          name: English
+          default: true
+        - locale: de
+          name: Deutsch
+          site_description: Ein selbst gehosteter Downloadmanager für jedes System, mit Hostern, Debrid-Diensten, Torrents, Usenet und yt-dlp in einer Weboberfläche.
+          nav_translations:
+            Getting started: Erste Schritte
+            Start here: Hier geht es los
+            Installing: Installieren
+            First start: Erster Start
+            What it does: Was es kann
+            Moving over from JDownloader: Von JDownloader umziehen
+            Using KnightLoader: KnightLoader benutzen
+            Link collector: Linksammler
+            Rules: Regeln
+            Where files land: Wo die Dateien landen
+            Automation: Automatisierung
+            Getting links in: Links hinzufügen
+            All the ways in: Alle Wege
+            Browser extension: Browser-Erweiterung
+            Subscriptions: Abos
+            Sonarr and Radarr: Sonarr und Radarr
+            Accounts and hosters: Konten und Hoster
+            Accounts: Konten
+            Supported hosters and debrid services: Unterstützte Hoster und Debrid-Dienste
+            Hoster notes: Hinweise zu Hostern
+            Connecting: Verbinden
+            Phone, browser and other instances: Handy, Browser und andere Instanzen
+            Debrid drive: Debrid-Laufwerk
+            MCP server: MCP-Server
+            Running it: Betrieb
+            Configuration: Konfiguration
+            Password and encryption: Passwort und Verschlüsselung
+            Backups: Sicherungen
+            Troubleshooting: Fehlerbehebung
+            For developers: Für Entwickler
+            Architecture: Architektur
+            Building and testing: Bauen und testen
 
 markdown_extensions:
   - admonition
@@ -73,6 +131,7 @@ markdown_extensions:
   - toc:
       permalink: true
   - pymdownx.details
+  - pymdownx.keys
   - pymdownx.highlight:
       anchor_linenums: true
   - pymdownx.superfences
@@ -80,21 +139,40 @@ markdown_extensions:
       alternate_style: true
 
 nav:
-  - Start here: index.md
-  - Installing: installing.md
-  - What it does: features.md
-  - Supported hosters and debrid services: hosters.md
-  - Configuration: configuration.md
-  - Getting links in: getting-links-in.md
-  - Subscriptions: subscriptions.md
-  - Moving over from JDownloader: from-jdownloader.md
-  - "Click'n'Load": clicknload.md
-  - Bookmarklet, extension and share target: browser-tools.md
-  - Connecting instances and apps: connecting.md
-  - Where files land: where-files-land.md
-  - Debrid drive: debrid-drive.md
-  - MCP server: mcp.md
+  - Getting started:
+      - Start here: index.md
+      - Installing: installing.md
+      - First start: first-start.md
+      - What it does: features.md
+      - Moving over from JDownloader: from-jdownloader.md
+  - Using KnightLoader:
+      - Link collector: link-collector.md
+      - Downloads: downloads.md
+      - Rules: rules.md
+      - Where files land: where-files-land.md
+      - Automation: automation.md
+  - Getting links in:
+      - All the ways in: getting-links-in.md
+      - Browser extension: browser-tools.md
+      - "Click'n'Load": clicknload.md
+      - Subscriptions: subscriptions.md
+      - Torrents: torrents.md
+      - Usenet: usenet.md
+      - Sonarr and Radarr: sonarr-radarr.md
+  - Accounts and hosters:
+      - Accounts: accounts.md
+      - Supported hosters and debrid services: hosters.md
+      - Hoster notes: hoster-notes.md
+      - Captchas: captchas.md
+  - Connecting:
+      - Phone, browser and other instances: connecting.md
+      - Debrid drive: debrid-drive.md
+      - MCP server: mcp.md
+  - Running it:
+      - Configuration: configuration.md
+      - Password and encryption: security.md
+      - Backups: backups.md
+      - Troubleshooting: troubleshooting.md
   - For developers:
       - Architecture: architecture.md
       - Building and testing: development.md
-      - What is not here, and why: decisions.md

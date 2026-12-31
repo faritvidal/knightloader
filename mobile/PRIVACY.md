@@ -1,6 +1,6 @@
 # Privacy policy: KnightLoader Android app
 
-Last updated: 4 October 2026. Applies to the versions released since then, until
+Last updated: 29 December 2026. Applies to the versions released since then, until
 this date changes.
 
 ## The short version
@@ -32,6 +32,8 @@ In the Android keystore-protected storage (`expo-secure-store`):
   They hold no password or token, because being in the group is what lets the app
   in. Connections saved by address in older versions of the app hold the address
   and an API token instead.
+- The IDs of the instances approved in your group. Only these can add another
+  instance to the app or give it new keys to encrypt with.
 - Which connection was open last.
 
 The twelve words of your phrase are not stored. The app derives the two keys from
@@ -90,6 +92,11 @@ These travel through the relay, and only your instances can read them:
 - What you do in the app: links you add, starting or stopping the queue, switching
   links and packages on or off, removing packages, and your answers to captchas.
 
+A file you play or save comes from your instance, encrypted in the same way. On
+the instance's own network it comes straight from there. For that the app may tell
+the instance the phone's address on that network and open a port for it, which
+closes about a minute after the last piece.
+
 In the background, even after you close the app or restart the phone, it also
 asks your instances for their download list and the waiting captchas, without
 their pictures: once a minute, and ten seconds after a look that found a
@@ -118,8 +125,12 @@ answer goes back to your instance through the relay.
 
 ### When you open a link or donate
 
-- The Buy Me a Coffee, PayPal and GitHub buttons, the version numbers and the mail
-  button open your browser or mail app. The app itself sends nothing there.
+- The Buy Me a Coffee and PayPal buttons show the provider's own page in a window
+  of the app. From when you open it, the provider receives what a browser would
+  send it, including your IP address and what you enter, under its own privacy
+  policy. The app reads none of it.
+- The GitHub buttons, the version numbers and the mail button open your browser or
+  mail app. The app itself sends nothing there.
 - The crypto window shows donation addresses and draws their QR codes on the phone.
 
 The "Copy report" button in Settings puts the app version, the Android version,
@@ -134,7 +145,7 @@ The app makes no other network requests.
 | --- | --- |
 | Camera | Scanning the QR code of your phrase. Asked for when you open the scanner and press "Allow access". |
 | Internet | Reaching the relay and your instances. |
-| Network state | Letting the app's libraries see whether the phone is online. |
+| Network state | Seeing whether the phone is online, and its address on your Wi-Fi when you play or save a file. |
 | Notifications | Telling you about a captcha that waits for an answer and a download that finished or failed, and showing links a web page handed over through Click'n'Load. Asked once, the first time the app starts its connection or when you switch Click'n'Load on, and switchable per kind in Settings. |
 | Foreground service | Keeping the connection to your instances. Android shows a quiet notification for as long as it runs. With "Stay connected" off, it stops once nothing is running. With Click'n'Load switched on, a second one keeps the app listening on the phone's own address `127.0.0.1:9666`, which only apps on the same phone can reach. Links that arrive there stay on the phone until you tap one of your instances. |
 | Keep awake | Letting that connection look again while the screen is off. Held only while a download runs or a captcha waits. |
@@ -146,14 +157,15 @@ The app asks for no location, contacts, storage or microphone permission.
 
 - It has no analytics, telemetry or crash reporting of its own.
 - It shows no advertising, and we do not sell data or share it with anyone.
-- It does not download files onto the phone. Downloads run on your instances.
+- It does not download from hosters itself. Downloads run on your instances, and a
+  finished file comes to the phone only when you save or play it.
 
 ## Keeping your data safe and deleting it
 
 - Everything between the app and your instances is encrypted as described above,
   and the connection to the relay uses TLS.
-- **Remove a connection** with the bin button at the top of its downloads screen,
-  or all of them in Settings. Their keys are deleted from the phone.
+- **Remove a connection** with **Remove** behind the plus button in its Collector
+  tab, or all of them in Settings. Their keys are deleted from the phone.
 - **Uninstall the app** to delete everything it stored.
 - **Relay data:** while a connection is open, the relay holds what it needs to
   route it (your IP address, the group key, your device ID and the encrypted

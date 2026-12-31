@@ -130,6 +130,8 @@ func (c *Client) open(ctx context.Context, l link) (*guest, error) {
 		q.Set("download", "1")
 		u.RawQuery = q.Encode()
 	}
+	// Every share is served over https, whatever the link says.
+	u.Scheme = "https"
 	if c.site != "" {
 		s, err := url.Parse(c.site)
 		if err != nil {
@@ -197,13 +199,15 @@ func fileAt(ctx context.Context, sess *http.Client, u *url.URL) (*guest, error) 
 // business site.
 func folderPath(u *url.URL) string {
 	q := u.Query()
-	if p := q.Get("spopath"); p != "" {
-		return p
+	p := q.Get("spopath")
+	if p == "" && strings.HasSuffix(u.Path, "/_layouts/15/onedrive.aspx") && q.Get("parent") == "" {
+		p = q.Get("id")
 	}
-	if strings.HasSuffix(u.Path, "/_layouts/15/onedrive.aspx") && q.Get("parent") == "" {
-		return q.Get("id")
+	// Every real path starts with the two segments of the site it is on.
+	if !strings.Contains(strings.Trim(p, "/"), "/") {
+		return ""
 	}
-	return ""
+	return p
 }
 
 // itemPath is a redirect's path when it leads to an item on a personal or a

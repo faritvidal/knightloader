@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import {
   Button,
   Card,
+  CardFoot,
+  ConfirmButton,
   EmptyState,
   FieldGroup,
   IconBadge,
@@ -17,6 +19,7 @@ import { TestButton } from '../../../components/TestButton';
 import { IconAdd, IconClose, IconSave, IconSendTest, IconTrash } from '../../../lib/icons';
 import { fmtUnit } from '../../../lib/format';
 import { useT, type TranslationKey } from '../../../lib/i18n';
+import { usePhoneLayout } from '../../../lib/phoneLayout';
 import {
   ApiError,
   deleteMediaHook,
@@ -96,13 +99,13 @@ const emptyDraft = (method: string): Draft => ({
 
 export function MediaHooksCard({ hue }: { hue: number }) {
   const { t } = useT();
+  const compact = usePhoneLayout();
   const [hooks, setHooks] = useState<MediaHook[]>([]);
   const [methods, setMethods] = useState<string[]>([]);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   // The hook whose removal is being confirmed.
-  const [confirming, setConfirming] = useState<MediaHook | null>(null);
 
   useEffect(() => {
     let alive = true;
@@ -214,14 +217,7 @@ export function MediaHooksCard({ hue }: { hue: number }) {
 
   return (
     <Card hue={hue} className="flex flex-col gap-4">
-      <SectionTitle
-        hint={t('settings.mediahook.hint')}
-        right={
-          <Button kind="secondary" icon={<IconAdd width={16} height={16} />} disabled={busy} onClick={add}>
-            {t('settings.mediahook.add')}
-          </Button>
-        }
-      >
+      <SectionTitle hint={t('settings.mediahook.hint')}>
         {t('settings.mediahook.title')}
       </SectionTitle>
 
@@ -263,23 +259,29 @@ export function MediaHooksCard({ hue }: { hue: number }) {
                   run={() => test(h)}
                   resetKey={h.url}
                 />
-                <IconBadge
-                  // A lone glyph takes half its 32px badge.
-                  icon={<IconTrash width={16} height={16} />}
-                  hue={i}
-                  title={t('settings.mediahook.delete')}
-                  aria-label={`${t('settings.mediahook.delete')} · ${h.name || h.id}`}
-                  disabled={busy}
-                  onClick={() => {
-                    // Refused here too, so the reason is translated.
-                    if (h.usedBy.length > 0) {
-                      setError(t('settings.mediahook.deleteInUse', { name: h.name || h.id, n: h.usedBy.length }));
-                      return;
-                    }
-                    // Confirmed, since the sealed value cannot be put back.
-                    setConfirming(h);
-                  }}
-                />
+                {h.usedBy.length > 0 ? (
+                  <IconBadge
+                    labelled={!compact}
+                    icon={<IconTrash width={16} height={16} />}
+                    hue={i}
+                    title={t('settings.mediahook.delete')}
+                    aria-label={`${t('settings.mediahook.delete')} · ${h.name || h.id}`}
+                    disabled={busy}
+                    // Refused here too, so the reason is translated, and a hook
+                    // still in use never asks for a delete that cannot happen.
+                    onClick={() => setError(t('settings.mediahook.deleteInUse', { name: h.name || h.id, n: h.usedBy.length }))}
+                  />
+                ) : (
+                  <ConfirmButton
+                    verb="delete"
+                    label={t('settings.mediahook.delete')}
+                    icon={<IconTrash width={16} height={16} />}
+                    hue={i}
+                    compact={compact}
+                    disabled={busy}
+                    onConfirm={() => void run(() => deleteMediaHook(h.id))}
+                  />
+                )}
               </div>
               <p className="ps-0 text-meta text-stone-textMuted">
                 {lastLine(h.last)}
@@ -292,6 +294,12 @@ export function MediaHooksCard({ hue }: { hue: number }) {
           ))}
         </ul>
       )}
+
+      <CardFoot>
+        <Button kind="secondary" icon={<IconAdd width={16} height={16} />} disabled={busy} onClick={add}>
+          {t('settings.mediahook.add')}
+        </Button>
+      </CardFoot>
 
       {/* A hook is edited in a window and stored whole: its address and its
           header only make sense together, and Cancel throws the draft away. */}
@@ -377,7 +385,6 @@ export function MediaHooksCard({ hue }: { hue: number }) {
               <Tabs
                 variant="well"
                 size="sm"
-                inline
                 hug
                 label={t('settings.mediahook.method')}
                 active={draft.method}
@@ -431,43 +438,6 @@ export function MediaHooksCard({ hue }: { hue: number }) {
 
       {!draft && error && <p className="text-xs text-statusWarn">{error}</p>}
 
-      {confirming && (
-        <Modal
-          title={t('settings.mediahook.delete')}
-          onClose={() => setConfirming(null)}
-          footer={
-            <>
-              <span className="flex-1" />
-              <Button
-                kind="secondary"
-                labelled
-                icon={<IconClose />}
-                title={t('common.cancel')}
-                disabled={busy}
-                onClick={() => setConfirming(null)}
-              />
-              <Button
-                icon={<IconTrash />}
-                kind="secondary"
-                disabled={busy}
-                onClick={() => {
-                  const id = confirming.id;
-                  setConfirming(null);
-                  void run(async () => {
-                    await deleteMediaHook(id);
-                  });
-                }}
-              >
-                {t('settings.mediahook.delete')}
-              </Button>
-            </>
-          }
-        >
-          <p className="text-sm text-stone-textSub">
-            {t('settings.mediahook.deleteConfirm', { name: confirming.name || confirming.id })}
-          </p>
-        </Modal>
-      )}
     </Card>
   );
 }

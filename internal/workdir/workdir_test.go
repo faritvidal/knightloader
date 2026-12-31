@@ -471,3 +471,34 @@ func TestSweepAgesAFolderByWhatIsInsideIt(t *testing.T) {
 		t.Fatalf("swept %d folders; the one inside was written to a moment ago", n)
 	}
 }
+
+func TestOnlyACopyAsksForRoom(t *testing.T) {
+	work, dest := t.TempDir(), t.TempDir()
+	src := filepath.Join(work, "Show.S01")
+	write(t, filepath.Join(src, "ep01.mkv"), "one")
+	write(t, filepath.Join(src, "extras", "ep02.mkv"), "four")
+
+	full := errors.New("no room")
+	var asked []int64
+	o := Options{Room: func(dir string, size int64) error {
+		if dir != dest {
+			t.Errorf("asked about %s, want %s", dir, dest)
+		}
+		asked = append(asked, size)
+		return full
+	}}
+	o.Rename = func(string, string) error { return errors.New("cross-device link") }
+	if _, err := Move(context.Background(), src, dest, o); !errors.Is(err, full) {
+		t.Fatalf("Move = %v, want the refusal", err)
+	}
+	if len(asked) != 1 || asked[0] != 7 {
+		t.Errorf("asked for %v bytes, want 7 once", asked)
+	}
+	if read(t, filepath.Join(src, "ep01.mkv")) != "one" || len(mustReadDir(t, dest)) != 0 {
+		t.Error("the refused move touched something")
+	}
+	o.Rename = nil
+	if _, err := Move(context.Background(), src, dest, o); err != nil || len(asked) != 1 {
+		t.Errorf("a rename asked for room: %v, %v", asked, err)
+	}
+}

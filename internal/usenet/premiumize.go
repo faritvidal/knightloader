@@ -24,6 +24,13 @@ const PremiumizeAPI = "https://www.premiumize.me/api"
 // release unpacks into a folder or two, never more.
 const maxFolderDepth = 4
 
+// maxFolders bounds how many folders of one transfer are read. Each is a call
+// of its own, and a walk that does not end within a round starts over in the
+// next, so a release of thousands would hold up every other one.
+const maxFolders = 500
+
+var errTooManyFolders = fmt.Errorf("premiumize: the transfer holds more than %d folders", maxFolders)
+
 // Premiumize is one Premiumize.me account's cloud transfers. The API documents
 // the source of /transfer/create as a URI or an uploaded file, and an uploaded
 // NZB is fetched from Usenet like a torrent is from its swarm.
@@ -37,7 +44,7 @@ type Premiumize struct {
 // NewPremiumize builds the client for the account in slot, speaking to the
 // API at base, which is PremiumizeAPI outside tests.
 func NewPremiumize(base, slot, key string) *Premiumize {
-	return &Premiumize{base: base, slot: slot, key: key, hc: httpx.New(httpx.Options{Timeout: apiTimeout, Class: httpx.ClassUsenet})}
+	return &Premiumize{base: base, slot: slot, key: key, hc: httpx.New(httpx.Options{Timeout: apiTimeout, Class: httpx.ClassDebrid})}
 }
 
 func (p *Premiumize) Slot() string      { return p.slot }
@@ -287,7 +294,8 @@ func (p *Premiumize) transferFiles(ctx context.Context, tr pmTransfer) ([]File, 
 		return nil, fmt.Errorf("premiumize: transfer %s went to an external cloud linked to the account, and its files cannot be fetched from there", tr.ID)
 	}
 	var files []File
-	if err := p.walk(ctx, tr.FolderID, "", 0, &files); err != nil {
+	left := maxFolders
+	if err := p.walk(ctx, tr.FolderID, "", 0, &left, &files); err != nil {
 		return nil, err
 	}
 	if len(files) == 0 {
@@ -308,7 +316,10 @@ func (p *Premiumize) folder(ctx context.Context, id string) (string, []pmItem, e
 	return list.Name, list.Content, nil
 }
 
-func (p *Premiumize) walk(ctx context.Context, folder, dir string, depth int, out *[]File) error {
+func (p *Premiumize) walk(ctx context.Context, folder, dir string, depth int, left *int, out *[]File) error {
+	if *left--; *left < 0 {
+		return errTooManyFolders
+	}
 	_, content, err := p.folder(ctx, folder)
 	if err != nil {
 		return err
@@ -320,7 +331,7 @@ func (p *Premiumize) walk(ctx context.Context, folder, dir string, depth int, ou
 			if dir != "" {
 				sub = dir + "/" + it.Name
 			}
-			if err := p.walk(ctx, it.ID, sub, depth+1, out); err != nil {
+			if err := p.walk(ctx, it.ID, sub, depth+1, left, out); err != nil {
 				return err
 			}
 		case it.Type == "file":

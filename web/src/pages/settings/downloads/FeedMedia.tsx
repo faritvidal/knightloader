@@ -105,7 +105,6 @@ export function MediaRows({ row, onChange }: { row: FeedSubscription; onChange: 
         <Tabs
           variant="well"
           size="sm"
-          inline
           hug
           label={t('settings.feeds.media')}
           active={mode}
@@ -174,7 +173,6 @@ export function SponsorBlockOverride({
         <Tabs
           variant="well"
           size="sm"
-          inline
           hug
           label={t('settings.resolvers.sponsorBlock')}
           active={own ? 'own' : 'default'}

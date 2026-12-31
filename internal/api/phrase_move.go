@@ -36,8 +36,7 @@ const kitMovedPath = "/kit/fortress/v1/moved"
 // phrase, so the one an account could show opens nothing new.
 func rotatePhrase(ctx context.Context, a *app.App) error {
 	if fortressSecret(a) != nil {
-		_, _, err := changeFortressPhrase(ctx, a)
-		return err
+		return rotateFortressPhrase(ctx, a, nil)
 	}
 	if groupSecret(a) == nil {
 		return nil
@@ -79,7 +78,7 @@ func takeNewPhrase(a *app.App) func(group.NewPhrase) error {
 		if err := keepNewPhrase(a, p.Secret, p.Changed); err != nil {
 			return err
 		}
-		go applyRelay(a)
+		a.Go(func() { applyRelay(a) })
 		return nil
 	}
 }
@@ -264,13 +263,14 @@ func (g *movedGroup) moveOn() bool {
 	if former == nil {
 		return true
 	}
-	met := map[string]bool{}
+	// One the group no longer lists was taken out since and gets no phrase.
+	away := map[string]bool{}
 	for _, m := range g.Members() {
-		met[m.ID] = !m.Met.IsZero()
+		away[m.ID] = m.State == group.StateApproved && m.Met.IsZero()
 	}
 	var left []group.Member
 	for _, m := range former.Members() {
-		if m.State == group.StateApproved && !met[m.ID] {
+		if m.State == group.StateApproved && away[m.ID] {
 			left = append(left, m)
 		}
 	}
@@ -284,6 +284,9 @@ func (g *movedGroup) moveOn() bool {
 			}
 		}
 		forgetPreviousPhrase(g.a)
+		// With nobody left to hand the new phrase to, the group comes into
+		// the fortress of it.
+		g.a.Go(func() { applyRelay(g.a) })
 		return true
 	}
 	secret := groupSecret(g.a)

@@ -23,6 +23,7 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/collide"
 	"github.com/junkerderprovinz/knightloader/internal/core"
 	"github.com/junkerderprovinz/knightloader/internal/httpx"
+	"github.com/junkerderprovinz/knightloader/internal/netproxy"
 	"github.com/junkerderprovinz/knightloader/internal/proxycfg"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/torrent"
 	"github.com/junkerderprovinz/knightloader/internal/torrents"
@@ -33,6 +34,7 @@ type Engine struct {
 	dir string
 
 	unreachable func(rawURL string) error // see ExplainBadGateway
+	meter       string                    // see UseProxy
 
 	mu       sync.Mutex
 	toKL     map[string]string // gopeed task id -> KL task id
@@ -72,7 +74,10 @@ type Engine struct {
 	targets seedTargets
 	prefs   torrents.Prefs
 	prefGen int
-	kick    chan struct{}
+	// prefPush is held while the client takes the settings, so an older push
+	// cannot land after a newer one.
+	prefPush sync.Mutex
+	kick     chan struct{}
 	// roots is where each torrent lands (see torrent_root.go). rootMu is held
 	// across the look at the disk and the note, so two torrents of one name
 	// cannot both find it free.
@@ -251,6 +256,9 @@ func (e *Engine) UseProxy(hostPort string) error {
 		}
 		proxy = &base.DownloaderProxyConfig{Enable: true, Scheme: "http", Host: hostPort}
 	}
+	e.mu.Lock()
+	e.meter = hostPort
+	e.mu.Unlock()
 	return e.updateConfig(func(cfg *base.DownloaderStoreConfig) bool {
 		if cfg.Proxy != nil && *cfg.Proxy == *proxy {
 			return false
@@ -266,9 +274,11 @@ func (e *Engine) ExplainBadGateway(unreachable func(rawURL string) error) {
 	e.unreachable = unreachable
 }
 
-// failure is msg, or the reason the loopback proxy could not reach j's server
-// when msg is the 502 the proxy answered then.
-func (e *Engine) failure(j Job, msg string) string {
+// failure is what the task shows for err: the reason the loopback proxy could
+// not reach j's server when err is the 502 the proxy answered then, and
+// otherwise err without the address, since an unlocked link works for anyone.
+func (e *Engine) failure(j Job, err error) string {
+	msg := httpx.StripURL(err).Error()
 	if e.unreachable == nil || j.Route.Proxied() || !badGateway(msg) {
 		return msg
 	}
@@ -330,8 +340,8 @@ func (e *Engine) TorrentPrefs() torrents.Prefs {
 	return e.prefs
 }
 
-// pushPrefs hands the client the settings in the background. A later push
-// overtakes one still waiting for the client.
+// pushPrefs hands the client the settings in the background until it takes
+// them, unless a later push has overtaken it by its turn.
 func (e *Engine) pushPrefs() {
 	e.mu.Lock()
 	if e.bt == nil || e.closed {
@@ -344,23 +354,42 @@ func (e *Engine) pushPrefs() {
 	e.mu.Unlock()
 	go func() {
 		defer e.wg.Done()
-		ctx, cancel := context.WithTimeout(e.ctx, prefsWait)
-		defer cancel()
-		e.mu.Lock()
-		p, current := e.prefs, gen == e.prefGen
-		e.mu.Unlock()
-		if !current {
-			return
-		}
-		// A client that is off gets the settings when it starts.
-		if err := bt.Configure(ctx, p); err != nil && e.ctx.Err() == nil && !errors.Is(err, torrents.ErrOff) {
-			log.Printf("the torrent settings did not reach the torrent client, which gets them when it starts: %v", err)
+		for told := false; ; {
+			e.prefPush.Lock()
+			e.mu.Lock()
+			p, current := e.prefs, gen == e.prefGen
+			e.mu.Unlock()
+			if !current {
+				e.prefPush.Unlock()
+				return
+			}
+			ctx, cancel := context.WithTimeout(e.ctx, prefsWait)
+			err := bt.Configure(ctx, p)
+			cancel()
+			e.prefPush.Unlock()
+			// A client that is off gets the settings when it starts.
+			if err == nil || errors.Is(err, torrents.ErrOff) || e.ctx.Err() != nil {
+				return
+			}
+			if !told {
+				log.Printf("the torrent settings did not reach the torrent client and are sent again every %s: %v", prefsRetry, err)
+				told = true
+			}
+			select {
+			case <-e.ctx.Done():
+				return
+			case <-time.After(prefsRetry):
+			}
 		}
 	}()
 }
 
 // prefsWait bounds how long a push of the settings waits for the client.
 const prefsWait = time.Minute
+
+// prefsRetry is the pause after a push that failed. A var so the tests do not
+// sit it out.
+var prefsRetry = 10 * time.Second
 
 // Close stops every goroutine this engine started and then shuts the download
 // library down, in that order, so nothing of ours is calling into it while it
@@ -493,6 +522,9 @@ type Job struct {
 	// proxy of its own bypasses the loopback proxy, which is the only place
 	// bytes are metered, so a routed download is not throttled.
 	Route proxycfg.Route
+	// Within is how far inside the network the download may lead when that is
+	// less far than the server of URL. Nil leaves it at that server.
+	Within *httpx.Scope
 
 	// TorrentSelect names which files of a multi-file torrent to fetch, by
 	// index in the resolved file list. Nil fetches all of them, or what
@@ -632,7 +664,7 @@ func (e *Engine) resolveStart(j *Job, s *start) (rr *download.ResolveResult, aga
 	if err != nil {
 		onward, again := e.resolved(s, *j)
 		if onward {
-			e.emit(j.TaskID, core.Update{Status: core.StatusError, Err: e.failure(*j, err.Error())})
+			e.emit(j.TaskID, core.Update{Status: core.StatusError, Err: e.failure(*j, err)})
 		}
 		return nil, again
 	}
@@ -689,16 +721,7 @@ func (e *Engine) resolve(ctx context.Context, j *Job) (*download.ResolveResult, 
 			return rr, req, opts, err
 		}
 	}
-	return nil, nil, nil, hungUp(err)
-}
-
-// hungUp words the hang-up err as errHungUp rather than a bare EOF.
-func hungUp(err error) error {
-	var ue *url.Error
-	if errors.As(err, &ue) {
-		return &url.Error{Op: ue.Op, URL: ue.URL, Err: errHungUp}
-	}
-	return errHungUp
+	return nil, nil, nil, errHungUp
 }
 
 // resolveAs also returns the request and options, which the library keeps and
@@ -710,7 +733,7 @@ func (e *Engine) resolveAs(ctx context.Context, j Job) (*download.ResolveResult,
 		URL:    j.URL,
 		Extra:  &fhttp.ReqExtra{Method: "GET", Header: j.Headers, Once: j.Once},
 		Labels: map[string]string{taskLabel: j.TaskID},
-		Proxy:  requestProxy(j.Route),
+		Proxy:  e.proxyFor(ctx, j),
 	}
 	opts := &base.Options{Path: j.writeDir(), Name: j.Name, Extra: &fhttp.OptsExtra{Connections: j.Conns}}
 	rr, err := e.d.ResolveContext(ctx, req, opts)
@@ -837,6 +860,28 @@ func requestProxy(r proxycfg.Route) *base.RequestProxy {
 		Usr:    r.Username,
 		Pwd:    r.Password,
 	}
+}
+
+// proxyFor is the proxy gopeed uses for j. Where that is the loopback proxy it
+// is told how far inside the network j may lead, so neither a redirect nor a
+// changed DNS answer takes the download into the home network.
+func (e *Engine) proxyFor(ctx context.Context, j Job) *base.RequestProxy {
+	if p := requestProxy(j.Route); p != nil {
+		return p
+	}
+	e.mu.Lock()
+	meter := e.meter
+	e.mu.Unlock()
+	u, err := url.Parse(j.URL)
+	if meter == "" || err != nil {
+		return &base.RequestProxy{Mode: base.RequestProxyModeFollow}
+	}
+	limit := httpx.LimitOfHost(ctx, u.Hostname())
+	if j.Within != nil {
+		limit = min(limit, *j.Within)
+	}
+	user, pass := netproxy.Within(limit)
+	return &base.RequestProxy{Mode: base.RequestProxyModeCustom, Scheme: "http", Host: meter, Usr: user, Pwd: pass}
 }
 
 // Pause stops the task, or the start still resolving its link before the
@@ -1168,7 +1213,7 @@ func (e *Engine) onEvent(ev *download.Event) {
 		// The app classifies the message, the same way for every backend.
 		msg := "download error"
 		if ev.Err != nil {
-			msg = e.failure(job, ev.Err.Error())
+			msg = e.failure(job, ev.Err)
 		}
 		// Before the app hears of the failure, which may start the task
 		// again at once.

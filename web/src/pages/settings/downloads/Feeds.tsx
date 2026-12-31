@@ -1,17 +1,19 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import {
   Button,
+  Card,
+  CardFoot,
   EmptyState,
   FieldError,
   FieldGroup,
   IconBadge,
   NumberInput,
+  SectionTitle,
   TextInput,
   ToggleRow,
   useTooltip,
   type ButtonVerdict,
 } from '../../../components/ui';
-import { PathInput } from '../../../components/FolderPicker';
 import { Tabs } from '../../../components/Tabs';
 import { TestButton } from '../../../components/TestButton';
 import {
@@ -38,6 +40,7 @@ import {
 } from '../../../lib/icons';
 import { fmtDate, fmtPlaytime } from '../../../lib/format';
 import { useT, type TranslationKey } from '../../../lib/i18n';
+import { usePhoneLayout } from '../../../lib/phoneLayout';
 import {
   ApiError,
   exportFeeds,
@@ -57,8 +60,7 @@ import {
 } from '../../../lib/api';
 import { happened } from '../../../lib/countdown';
 import { useDraft } from '../context';
-import { RowRefusal, SettingRow, Sheet, SubCard } from '../controls';
-import { ModuleCard } from '../ModuleToggle';
+import { NeutralSwitch, RowRefusal, SettingPathInput, SettingRow, Sheet, SubHead } from '../controls';
 import { BackfillRow, FIRST_BACKFILL, LengthFields, MediathekFields, PatternField } from './FeedEntries';
 import { MediaRows, SponsorBlockOverride } from './FeedMedia';
 
@@ -152,7 +154,7 @@ function without(row: FeedSubscription, ...keys: (keyof FeedSubscription)[]): Fe
 }
 
 /** A switch's value, with off written as an absent key like every other "no opinion". */
-function flag(row: FeedSubscription, key: 'autoStart' | 'allowDownloaded', on: boolean): FeedSubscription {
+function flag(row: FeedSubscription, key: 'autoStart' | 'allowDownloaded' | 'disabled', on: boolean): FeedSubscription {
   return on ? { ...row, [key]: true } : without(row, key);
 }
 
@@ -291,7 +293,9 @@ export function FeedsCard({ hue }: { hue: number }) {
           ? t('settings.feeds.opmlInvalid')
           : code === 'opmlEmpty'
             ? t('settings.feeds.opmlEmpty')
-            : String(e).replace(/^Error:\s*/, '');
+            : code === 'opmlTooMany'
+              ? t('settings.feeds.opmlTooMany', { n: Number((e as ApiError).params?.n) })
+              : String(e).replace(/^Error:\s*/, '');
       setNotice(t('settings.feeds.importFailed', { reason }));
     }
   };
@@ -315,39 +319,8 @@ export function FeedsCard({ hue }: { hue: number }) {
   };
 
   return (
-    // Switched off, the rows are parked on the server and the card folds, so
-    // Add cannot put a row in their place.
-    <ModuleCard
-      id="feeds"
-      hue={hue}
-      data-new="feed-opml"
-      className="flex flex-col gap-4"
-      titleHint={t('settings.feeds.titleHint')}
-      titleRight={
-        <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">
-          <Button
-            kind="secondary"
-            icon={<IconImport />}
-            hint={t('settings.feeds.importHint')}
-            onClick={() => fileInput.current?.click()}
-          >
-            {t('settings.feeds.import')}
-          </Button>
-          <Button
-            kind="secondary"
-            icon={<IconExport />}
-            hint={t('settings.feeds.exportHint')}
-            disabled={rows.length === 0}
-            onClick={() => void exportFile()}
-          >
-            {t('settings.feeds.export')}
-          </Button>
-          <Button kind="secondary" icon={<IconAdd width={16} height={16} />} data-new="feed-discovery" onClick={add}>
-            {t('settings.feeds.add')}
-          </Button>
-        </div>
-      }
-    >
+    <Card hue={hue} data-new="feed-opml" className="flex flex-col gap-4">
+      <SectionTitle hint={t('settings.feeds.titleHint')}>{t('settings.module.feeds')}</SectionTitle>
       <input
         ref={fileInput}
         type="file"
@@ -413,7 +386,23 @@ export function FeedsCard({ hue }: { hue: number }) {
           ]}
         </ul>
       )}
-    </ModuleCard>
+      <CardFoot>
+        <Button kind="secondary" icon={<IconImport />} onClick={() => fileInput.current?.click()}>
+          {t('settings.feeds.import')}
+        </Button>
+        <Button
+          kind="secondary"
+          icon={<IconExport />}
+          disabled={rows.length === 0}
+          onClick={() => void exportFile()}
+        >
+          {t('settings.feeds.export')}
+        </Button>
+        <Button kind="secondary" icon={<IconAdd width={16} height={16} />} data-new="feed-discovery" onClick={add}>
+          {t('settings.feeds.add')}
+        </Button>
+      </CardFoot>
+    </Card>
   );
 }
 
@@ -478,6 +467,7 @@ function FeedRow({
   onRemove: () => void;
 }) {
   const { t } = useT();
+  const compact = usePhoneLayout();
   const kind = kindOf(row);
   const words = KIND_WORDS[kind];
   const [text, setText] = useState(row.url);
@@ -572,12 +562,18 @@ function FeedRow({
 
   return (
     <li className={last ? '' : 'border-b border-stone-border/60'}>
-      <div className="grid grid-cols-[1fr_auto] items-center gap-3 py-2.5">
+      <div className="grid grid-cols-[auto_1fr_auto] items-center gap-3 py-2.5">
+        <NeutralSwitch
+          on={!row.disabled}
+          onChange={(on) => onChange(flag(row, 'disabled', !on))}
+          name={t('settings.feeds.use')}
+          hue={index}
+        />
         <button
           type="button"
           onClick={onToggle}
           aria-haspopup="dialog"
-          className="flex min-w-0 items-center gap-3 text-start"
+          className={`flex min-w-0 items-center gap-3 text-start ${row.disabled ? 'opacity-55' : ''}`}
         >
           <span className="glim-num w-5 shrink-0 text-xs text-stone-textMuted">{index + 1}</span>
           {/* Truncated, with the whole address in the tooltip. */}
@@ -600,7 +596,7 @@ function FeedRow({
         {intervalTip.node}
         <div className="flex items-center gap-1.5">
           <IconBadge
-            // A lone glyph takes half its 32px badge.
+            labelled={!compact}
             icon={<IconTrash width={16} height={16} />}
             hue={index}
             title={t('settings.feeds.remove')}
@@ -611,7 +607,7 @@ function FeedRow({
           />
         </div>
       </div>
-      {stored && <RowRefusal field={`feeds.${index}`} />}
+      {stored && <RowRefusal field={`feeds.${index}`} below />}
 
       {open && (
         <Sheet title={name || t(words.url)} hue={index} widest onClose={onToggle}>
@@ -625,7 +621,6 @@ function FeedRow({
                 <Tabs
                   variant="well"
                   size="sm"
-                  inline
                   hug
                   label={t('settings.feeds.kind')}
                   active={kind}
@@ -729,12 +724,14 @@ function FeedRow({
           </div>
 
           {kind === 'mediathek' && (
-            <SubCard label={t('settings.feeds.sectionMediathek')} hint={t('settings.feeds.sectionMediathekHint')}>
+            <div className="flex flex-col gap-4">
+              <SubHead label={t('settings.feeds.sectionMediathek')} hint={t('settings.feeds.sectionMediathekHint')} />
               <MediathekFields row={row} onChange={onChange} />
-            </SubCard>
+            </div>
           )}
 
-          <SubCard label={t('settings.feeds.sectionEntries')}>
+          <div className="flex flex-col gap-4">
+            <SubHead label={t('settings.feeds.sectionEntries')} />
             {kind === 'channel' && !held && <BackfillRow row={row} onChange={onChange} />}
             <PatternField
               label={t('settings.feeds.filter')}
@@ -755,9 +752,10 @@ function FeedRow({
               label={t('settings.feeds.allowDownloaded')}
               hint={t('settings.feeds.allowDownloadedHint')}
             />
-          </SubCard>
+          </div>
 
-          <SubCard label={t('settings.feeds.sectionDownloads')}>
+          <div className="flex flex-col gap-4">
+            <SubHead label={t('settings.feeds.sectionDownloads')} />
             {/* Off by default, since anyone who can publish to the feed then
                 decides what this machine downloads. */}
             <ToggleRow
@@ -767,11 +765,12 @@ function FeedRow({
               hint={t('settings.feeds.autoStartHint')}
             />
 
-            {/* PathInput, since the folder may be a template. It is checked only
-                when an entry arrives, and a failure there drops the priority too,
-                since both are written in one call. */}
+            {/* A path box, since the folder may be a template. Whether it can be
+                written to is checked only when an entry arrives, and a failure
+                there drops the priority too, since both are written in one call. */}
             <SettingRow control="long" label={t('settings.feeds.dir')} hint={t('settings.feeds.dirHint')}>
-              <PathInput
+              <SettingPathInput
+                field={`feeds.${index}.dir`}
                 value={row.dir ?? ''}
                 title={t('settings.feeds.dir')}
                 onValue={(dir) => onChange(dir.trim() === '' ? without(row, 'dir') : { ...row, dir })}
@@ -782,7 +781,6 @@ function FeedRow({
               <Tabs
                 variant="well"
                 size="sm"
-                inline
                 hug
                 label={t('settings.feeds.naming')}
                 active={row.naming || 'entry'}
@@ -798,7 +796,6 @@ function FeedRow({
               <Tabs
                 variant="well"
                 size="sm"
-                inline
                 hug
                 label={t('settings.feeds.library')}
                 active={row.library || 'standard'}
@@ -815,7 +812,6 @@ function FeedRow({
                 <Tabs
                   variant="well"
                   size="sm"
-                  inline
                   hug
                   label={t('settings.feeds.priority')}
                   // Matched on undefined, since 0 is a real priority.
@@ -827,17 +823,18 @@ function FeedRow({
                 />
               </SettingRow>
             )}
-          </SubCard>
+          </div>
 
           {/* A Mediathek search stages direct links, which yt-dlp never sees. */}
           {kind !== 'mediathek' && (
-            <SubCard label={t('settings.feeds.sectionYtdlp')} hint={t('settings.feeds.sectionYtdlpHint')}>
+            <div className="flex flex-col gap-4">
+              <SubHead label={t('settings.feeds.sectionYtdlp')} hint={t('settings.feeds.sectionYtdlpHint')} />
               <MediaRows row={row} onChange={onChange} />
               <SponsorBlockOverride row={row} onChange={onChange} />
-            </SubCard>
+            </div>
           )}
 
-          {stored && <FeedHealth status={status} />}
+          {stored && <FeedHealth status={status} off={row.disabled} />}
           <FeedProbe row={stored ? row : { ...row, url: text.trim() }} />
         </Sheet>
       )}
@@ -917,7 +914,7 @@ function FoundOffer({ found, onTake }: { found: FeedResolved; onTake: (row: Part
  * table lives in memory, so no lastPolledAt means not looked at since the
  * server started, and the counters are withheld rather than shown as zero.
  */
-function FeedHealth({ status }: { status?: FeedStatus }) {
+function FeedHealth({ status, off }: { status?: FeedStatus; off?: boolean }) {
   const { t } = useT();
   const known = status !== undefined && happened(status.lastPolledAt);
 
@@ -925,11 +922,11 @@ function FeedHealth({ status }: { status?: FeedStatus }) {
     <FieldGroup label={t('settings.feeds.status')} hint={t('settings.feeds.lastPolledHint')}>
       <div className="flex flex-col gap-1.5 text-xs">
         <span className="text-stone-textSub">
-          {!status
-            ? t('settings.feeds.statusUnknown')
-            : status.polling
+          {off || (status && !status.polling)
+            ? t('settings.feeds.statusNotPolling')
+            : status
               ? t('settings.feeds.statusPolling')
-              : t('settings.feeds.statusNotPolling')}
+              : t('settings.feeds.statusUnknown')}
         </span>
         <span className="text-stone-textMuted">
           {known ? `${t('settings.feeds.lastPolled')}: ${fmtWhen(status.lastPolledAt)}` : t('settings.feeds.lastPolledNever')}

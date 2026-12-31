@@ -36,136 +36,307 @@ release is a fixed download. Once a release is out and is the newest one,
 `stores.yml` sends the extension to the Chrome Web Store, Edge Add-ons and
 Firefox Add-ons and the app to Google Play, each only when it changed.
 
-## [3.1.6] - 2026-12-19
+## [3.2.6] - 2026-12-31
+
+**TL;DR:** KnightLoader went through a complete security review, and this release closes what it found. If you run it without a password behind your own domain, open it once by its IP address after the update and allow the domain there. Everyone else has nothing to do. Also new: a removal asks what goes with it, the Linux desktop app can use your system's yt-dlp, FFmpeg, Deno and UnRAR, and saving a file to your phone gets through a dropout.
 
 ### Added
 
-- **141 more file hosters without JDownloader.** KnightLoader now downloads from them itself, 96 of them XFileSharing sites and 26 YetiShare sites. A premium login goes under Accounts, and free downloads go through the site's captcha, countdown and waiting time. Free Alfafile links stay with JDownloader, because its API only serves a signed-in account.
-- **24 more debrid services without JDownloader.** Each new service takes the key or login its website shows, brings its list of hosters and shows the plan or the transfer left on the Accounts page. A few of them fetch a file to their own server first, and KnightLoader waits for it.
-- **Video and image hosters.** On the new video and image hosters, KnightLoader follows the player to the file, also when a player only loads on play, hides behind a redirect or sends you on to a mirror.
-- **Videos from 134 Kernel Video Sharing sites.** KnightLoader reads the player of a KVS tube site, decodes its scrambled links and fetches the best quality that answers, including videos the site relays from ok.ru. Pages that only stream in pieces go to yt-dlp.
-- **Hosters behind a browser check.** When a hoster sits behind a strict Cloudflare check, its requests go through a Chromium window of KnightLoader's own, so the download still works without JDownloader.
-- **Captchas of the hoster clients go out at once.** A captcha one of KnightLoader's own hoster clients meets goes to your captcha accounts and to the captcha window at the same moment, and the first answer wins. A solver still at work is called off when the download stops or the captcha runs out.
-- **Ask before a file is overwritten.** A fourth collision policy, Ask, holds a download whose file name is already taken in the folder until you choose. The detail panel shows both files side by side, and you keep the existing one, the new one or both. A replaced file goes to the extraction trash, and a JDownloader download asks the same way.
-- **Backups at a set time and behind a password.** Automatic backups run at a time of day you choose. Stored passwords, the sign-in and the pairing go into a backup only when it is locked with a backup password, and a setting keeps them out even then.
-- **Export and restore the phone app's settings.** The phone app saves its settings to a file and reads them back. The keys of its connections go in only locked with a password, and without one a restore asks for each group's twelve words.
-- **The supported hosters in the README and the manual.** Both list every hoster KnightLoader downloads from itself and every debrid service it signs in to, with their logos. The list is written from the code, so it stays current.
+- **You choose what a removal deletes:** only the link, the unpacked archives too, or all files. The window tells you how much space that frees, and KnightLoader remembers your choice. The phone app asks the same way. Thanks to [@yasuoiwakura](https://github.com/yasuoiwakura) for the idea ([#411](https://github.com/junkerderprovinz/knightloader/issues/411), [#412](https://github.com/junkerderprovinz/knightloader/issues/412)).
+- **"Use the system's programs" in the Linux desktop app.** With the switch under Settings, Info, KnightLoader takes yt-dlp, FFmpeg, Deno and UnRAR from your package manager and stops downloading its own. Thanks to [@IchIchIch](https://github.com/IchIchIch) for the idea ([#409](https://github.com/junkerderprovinz/knightloader/issues/409)).
+- **A package for Arch Linux.** `knightloader-aur.tar.gz` below builds one for pacman, and [the guide](https://junkerderprovinz.github.io/knightloader/installing/#the-arch-linux-package) has the commands ([#410](https://github.com/junkerderprovinz/knightloader/issues/410)).
+- **Videos from Vidara.** KnightLoader recognises the player, whatever address the site uses that day, and offers the qualities it has.
+- **TeraBytez, with your own account.** A free one is enough to see names and sizes and to download, Premium works too ([#415](https://github.com/junkerderprovinz/knightloader/issues/415)).
+- **Scripts can follow every step of unpacking.** The trigger "Any unpacking event" runs when an archive is queued, starts, finishes, fails or is cancelled, and a script can pause the downloads and start them again. Thanks to [@Kayn2106](https://github.com/Kayn2106) for the idea ([#420](https://github.com/junkerderprovinz/knightloader/issues/420)).
+- **"Set extraction folder" in the right-click menu**, right below "Set download folder". It is in the phone app too ([#421](https://github.com/junkerderprovinz/knightloader/issues/421)).
+- **Buy Me a Coffee and PayPal open inside the phone app**, like the crypto window. If you have no internet, the window says so and offers another try.
 
 ### Design
 
+- **Windows show what they are about.** Each has a picture on top, then the question and one line. Accounts, VPNs, AI clients and donations show the logo of the service instead, on a band in its colour.
+- **Window buttons have larger icons**, in the web interface and in the phone app.
+- **Hosters go by their name everywhere.** It says Nitroflare on the tile, in the window and in your list of accounts, instead of nitroflare.com in some of them.
+- **The crypto window shows just the code and the coins**, so all eight fit on a phone at once.
+- **The cards for event scripts, programs, targets, subscriptions and schedules have no switch of their own any more**, because every entry has one, and each subscription got one too. If you had switched a whole card off, its entries are off after the update.
+- **Delete buttons in the settings lists say "Remove"** instead of showing only a bin, unless you turned button labels off.
+- **You type your own PayPal amount right into the row of amounts.** The coffee and PayPal windows also lost their extra sentences.
+- **Selectors end where their options do**, in the web interface and in the phone app, instead of stretching two short words across the whole card. Where space is tight, they drop their symbols before their words.
+- **The moving pictures on empty cards take breaks** and stop after a while, which is easier on your battery.
+
+### Improved
+
+- **Without a password, KnightLoader asks before it opens under a new domain.** Open it by its IP address and click "Allow" on the overview, or run `knightloader allow-host <name>`. With a password, nothing changes.
+- **Links into your home network need your word.** You and your paired devices can add them as before. When a web page, a feed, an indexer or an API key without admin rights brings one, KnightLoader leaves it out and tells you why. It asks you first about copied magnets and copied links to your home network or your own servers.
+- **Click'n'Load and link protector pages add up to 2,000 links at once.** The list of links that were not added shows how many were left out.
+- **The login for your own server counts for one protocol and port.** Logins you already have take on those of their next finished download. If one of yours covers two ports, add a second login. You can also make KnightLoader forget a server's SSH key.
+- **One set of recovery codes for everything.** Each of the five works once, for a forgotten password, for a lost phone with the authenticator app, or to open your data on another machine. Codes you already have keep working until you make new ones.
+- **Resetting the password also changes your fortress words**, so the old ones let nobody back in. After restoring a backup, you sign in again.
+- **A watch folder can't overlap a folder for downloads or unpacked files.** If yours does, it keeps working and the settings tell you.
+- **Setup on Windows installs only KnightLoader and UnRAR.** KnightLoader fetches yt-dlp, FFmpeg, Deno and qBittorrent itself at the first start.
+- **At home, files reach your phone directly.** Playing or saving one no longer takes the detour through the relay when both are on the same network. This works with the desktop app and with a container behind Docker's bridge, and neither needs an open port ([#413](https://github.com/junkerderprovinz/knightloader/issues/413)).
+- **A new manual, in English and German.** [It](https://junkerderprovinz.github.io/knightloader/) has a short page for each task, with pictures. Old links still work.
+- **Paired instances find a relay you host yourself.** Open the instance that serves it once at its outside address, and the others pick the relay up on their own.
+- **qBittorrent stays away while Torrents is off.** KnightLoader neither downloads nor starts it.
+- **In the fortress, KnightLoader goes by the name of its instance**, so there is only one name to set.
+- **A device you take out is out right away.** It leaves the fortress and the pairing together, and its running transfers end.
+- **"Add a passkey" shows up only where it works.** Passkeys need an https address with a name. On plain http or a bare IP address the button is gone, and the (i) at the card's title says why.
+- **Fresh building blocks.** GlimStone 5.4.10, ParleyPort 1.6.7, PommelPorter 1.3.5, Deno 2.9.10 and SQLite 3.55.0.
+- **The Components card is complete.** It also lists ParleyPort, UnRAR and, in the container, Chromium. PommelPorter is left out on the Mac and in the AppImage, which come without an installer.
+
+### Fixed
+
+- **A link that arrived while an account was being saved could miss that account.** It waits for it now.
+- **The permissions in the fortress show each app's logo** instead of the same symbol for all.
+- **Saving a file to your phone started over after a dropout.** It now waits for the connection, and a copy that did stop goes on where it was. "Stop saving" stops at once ([#413](https://github.com/junkerderprovinz/knightloader/issues/413)).
+- **Packagizer rules on a file's name, type or size missed links that had no name yet**, such as the imported rule that disables .rev archives. They now also apply once the hoster has named the file, and the rule tester reads the name from the link ([#414](https://github.com/junkerderprovinz/knightloader/issues/414)).
+- **The bug report form sent you to the wrong place for the version.** It now names the page that shows it ([#411](https://github.com/junkerderprovinz/knightloader/issues/411)).
+- **The keyboard covered the buttons of a window in the phone app.** The window now moves up all the way.
+- **The button in the phone app's colour window kept jumping between sizes.** It stays put and keeps its icon. Thanks to [@jonnilius](https://github.com/jonnilius) for the report ([#422](https://github.com/junkerderprovinz/knightloader/issues/422)).
+- **The bridge could not sign in** to an instance with a password. It works again.
+
+## [3.2.5] - 2026-12-26
+
+Downloads that wait for a hoster's volume go on by themselves once it is back, and speeds can read in Mbit/s.
+
+### Added
+
+- **Speeds in Mbit/s.** Under Settings, Appearance you choose between MB/s and Mbit/s. The phone app and the browser extension follow your choice.
+- **New recovery codes without the sign-in.** You can make them with the sign-in switched off. Your password is enough.
+- **KnightLoader is on [itch.io](https://junkerderprovinz.itch.io/knightloader).** You can get the desktop apps and the Android app there too.
+
+### Design
+
+- **Statuses are badges**, in the web interface and in the phone app. The download lists keep their plain words.
+- **Settings pages have one card per topic**, with no more cards inside cards. Router requests and Torznab indexers each get a card of their own.
+- **Graph colours are picked like the accent colour** under Settings, Appearance, with room for a colour of your own.
+- **You pick a time on a clock face.** In a narrow window and in the phone app you spin two wheels instead.
+- **Notification channels are tiles** across the full width, with buttons to test them, switch them off and edit them.
+- **Settings and events sit at the top on a phone.** The bar at the bottom only holds the pages.
+- **The overview sums up your instances in one line** and names the ones that are not connected. Their cards are on the Instances page.
+- **Settings sit closer to what they do.** "Allow free downloads" is the last line of the download priority order, the test captcha is under Settings, Health & diagnostics, and the window and tray settings only show in the desktop app.
+- **Password, two-factor and passkeys share one card** under Settings, Security. It starts empty, and each one gets its line once you set it up.
+- **The phone app's lock is called "Biometric unlock"** and has a fingerprint as its picture.
+- **Settings stay readable on a wide screen.** The pages stop growing at 1100 pixels, so a switch stands near its name.
+
+### Improved
+
+- **The download priority order is explained in plain words**, including what happens when an account has used up its volume. The hint on "Allow free downloads" says in short what on and off do.
+- **Uploady's daily limit is checked every 20 to 30 minutes.** Your files start as soon as it is lifted, without a captcha. If Uploady names the limit only after a captcha, they still wait a day ([#404](https://github.com/junkerderprovinz/knightloader/issues/404)).
+- **Fresh building blocks.** GlimStone 5.4.0 and ParleyPort 1.6.4.
+
+### Fixed
+
+- **Links waiting for an account's volume stayed put after it came back.** They now start by themselves, and an empty volume no longer counts as a failed try.
+- **Captchas came up with free downloads switched off** when an account ran out of volume. Those downloads now wait for the volume instead.
+- **Sensitive changes went through without your password** once you had signed out everywhere else. KnightLoader keeps asking now.
+- **A second reset code made the first one useless.** Each one now lasts its full ten minutes.
+- **Wrong reset codes locked everyone out for a while.** Now only the address they came from has to wait.
+- **The Remote Control window opened light and in your browser's language.** It now opens in the look, language and region you use, from the phone app too.
+- **On most phones, the app's Remote Control window stayed empty.** It now loads the instance you picked.
+- **The phone's navigation bar stayed white in the dark app** when the phone itself was set to light. It now takes the app's colours, under open windows too.
+- **ClamAV no longer mistakes the Linux desktop app for a trojan.** Thanks to [@editon96](https://github.com/editon96) for the report ([#408](https://github.com/junkerderprovinz/knightloader/issues/408)).
+
+## [3.2.4] - 2026-12-24
+
+When you reach Uploady's daily limit, your files wait a day and no more captchas come up.
+
+### Improved
+
+- **Long waits make room.** When a site like Uploady tells a free download to wait more than three hours, it gives its place to the next one and starts by itself once the wait is over.
+- **Fresh building blocks.** ParleyPort 1.6.3.
+
+### Fixed
+
+- **One captcha is enough to hear about Uploady's daily limit.** Uploady names its free limit of 5 GB a day only after a captcha, and KnightLoader asked for another one for every file. All Uploady files now wait 24 hours. If your allowance is back sooner, restart a file by hand. Thanks to [@MueChris82](https://github.com/MueChris82) for the report and the log line ([#404](https://github.com/junkerderprovinz/knightloader/issues/404)).
+- **Sign out shows only while the sign-in is on.** With the sign-in switched off, there is nothing to sign out of.
+- **An app that left the fortress stays out.** The others sometimes went on listing it as a member.
+
+## [3.2.3] - 2026-12-23
+
+You can change your password with the sign-in switched off, and Uploady downloads start after the captcha.
+
+### Improved
+
+- **Fresh building blocks.** ParleyPort 1.6.2.
+
+### Fixed
+
+- **The password card stays when the sign-in is off.** Settings, Security used to hide it until you turned the sign-in back on, although your password also encrypts your data. You find it there at any time, and changing it takes the current password.
+- **Uploady downloads start after the captcha.** Uploady's last page keeps an empty form beside the download link, and KnightLoader sent that form again instead of taking the link. Thanks to [@MueChris82](https://github.com/MueChris82) for testing again and sending the log line ([#404](https://github.com/junkerderprovinz/knightloader/issues/404)).
+
+## [3.2.2] - 2026-12-23
+
+Your fans can calm down, and archive.org is back with a login of its own.
+
+### Added
+
+- **KnightLoader downloads from archive.org by itself.** The link to an item opens into the files that were uploaded to it. Your archive.org login under Hoster accounts works again and fetches the files that only signed-in visitors get to see. Thanks to [@Platanos](https://github.com/Platanos) for the report ([#407](https://github.com/junkerderprovinz/knightloader/issues/407)).
+
+### Improved
+
+- **Fresh building blocks.** ParleyPort 1.6.1.
+
+### Fixed
+
+- **An idle KnightLoader leaves the CPU alone.** With the connection to your other instances switched on, a container with a published port found itself on the network and said hello to itself without end. That could keep several cores busy. Thanks to [@h0wlermonkey](https://github.com/h0wlermonkey) for the bug report that gave it away ([#406](https://github.com/junkerderprovinz/knightloader/issues/406)).
+
+## [3.2.1] - 2026-12-23
+
+One password for everything. The password you sign in with now encrypts what KnightLoader keeps and locks your backups, so there is nothing else to remember.
+
+### Added
+
+- **Everything KnightLoader keeps is encrypted.** Settings, logins, history, databases and logs are sealed as soon as you set a password under Settings, Security. After a restart the machine opens them by itself, so nobody has to sign in first. On another machine the folder opens with your password. Without a password everything stays readable, and downloaded files are never encrypted. Versions up to 3.2.0 cannot read an encrypted folder, so remove the password before you go back to one of them.
+- **Five recovery codes.** If you forget the password, each code opens your data once on another machine. The new Encryption card counts the codes left and makes fresh ones to copy or download.
+- **`knightloader unseal`.** This command prints an encrypted file of the data folder, such as your settings, as readable text. On another machine it asks for the password or a recovery code.
+- **A moved server asks for its password in the browser.** It waits on a page in your language, takes the password or a recovery code and starts right there.
+- **The sign-in can be switched off.** The password then keeps encrypting your data and backups, and nobody is asked for it at the door. KnightLoader wants the password once before it turns the sign-in off.
+- **A password for the desktop app.** It works the same way there, and the window can still lock itself after an idle time.
+
+### Design
+
+- **GlimStone 5.3.4.** Icons keep a clean accent colour on the light theme, and the automatic backups show interval, time and count in one row. On a phone they stand under each other.
+- **Fewer info signs.** The ones that only repeated their label are gone.
+
+### Improved
+
+- **Backups are locked with the same password.** Once a password is set, every backup carries your logins and the pairing and opens only with it. When you set your first password, the readable backups KnightLoader made before are replaced by locked copies. Backups from 3.2.0 and older still open the way they did.
+- **The container gives up root for good.** It starts as root for a moment to read the mainboard's identifier and hand over new folders, then runs as `PUID` and `PGID`. An install that starts with `--user` keeps working and opens its data through the disk instead.
+- **Background rules on every phone.** The hint that keeps the Android app alive names the settings of Xiaomi, OnePlus, OPPO, vivo, Huawei, Samsung and Asus.
+- **The bug report names the programs KnightLoader started.** It lists the CPU of qBittorrent, yt-dlp, ffmpeg and the others one by one, so a busy one stands out.
+- **Adiantum in the Components card.** It is the cipher the databases are encrypted with.
+- **Paired instances reach each other sooner.** An instance passes on its direct address as soon as its link is up, where the others could wait up to 30 seconds for it. A question that got stuck on a lost connection is asked again.
+- **Fresh building blocks.** ParleyPort 1.6.0, and domutils 4.1.2 in the phone app, which closes six security reports.
+
+### Removed
+
+- **`KL_APP_KEY`, the backup password and the master password.** KnightLoader takes over the old key at the first start. After that you can delete the variable from your template or compose file. A backup locked with an old backup password still opens with it.
+- **The empty sign-in services card.** One account needs no sign-in service, so Settings, Security leaves the card out. If you have set one up, it keeps working and the card stays.
+
+### Fixed
+
+- **Setting a password keeps you signed in.** The page no longer says that your session ran out while the new password is being saved.
+- **Play links end with your first password.** A link made while KnightLoader was open to everybody used to work for up to twelve more hours.
+- **The sign-in card is narrow again, and the clock for automatic backups has its face back.** The bar that counts a relay's calls shows how full it is.
+- **Signing out is offered right after you set a password.** The menu entry used to appear only once the page was loaded again.
+- **Two messages speak your language.** The line after you upload a backup and the goodbye after signing out used to come up in English.
+- **KnightLoader starts with its data on an SMB share.** It used to stop with "database is locked" unless the share was mounted with `nobrl`.
+- **Uploady's wait for guests is read and sat out.** KnightLoader shows the time left, and no other Uploady file asks for a captcha until it is over. Thanks to [@MueChris82](https://github.com/MueChris82) for the log lines ([#404](https://github.com/junkerderprovinz/knightloader/issues/404)).
+- **Every failed download is in the log.** The line names the hoster and the reason, and leaves the download address out.
+- **An odd answer from the router no longer keeps a CPU core busy.** Some routers open a port for zero seconds, and KnightLoader asked again without a pause. It asks once a minute at most.
+- **Only web addresses are taken from a site's player.** KnightLoader turns down anything else before yt-dlp sees it.
+
+## [3.2.0] - 2026-12-23
+
+JDownloader got the boot. I opened the castle gate, gave it a hearty kick in the ass, and all the old code ballast went flying out after it, Java included. KnightLoader 3.2.0 downloads from 93 more file hosters itself, signs in to 24 more debrid services and opens your other instances right where you are, on the web and on the phone.
+
+### Added
+
+- **93 more file hosters.** KnightLoader now downloads from them itself, among them Turbobit, FileFactory, Webshare, 4shared, pCloud, Smash, Nexus Mods and many XFileSharing and YetiShare sites. A premium login goes under Accounts, and free downloads go through the site's captcha, countdown and waiting time. Nexus Mods needs the API key of a premium account.
+- **24 more debrid services.** Each one takes the key or login its website shows, brings its list of hosters and shows the plan or the transfer left on the Accounts page. A few of them fetch a file to their own server first, and KnightLoader waits for it.
+- **Video and image hosters.** KnightLoader follows the player to the file, also when it only loads on play, hides behind a redirect or sends you on to a mirror.
+- **Videos from 119 Kernel Video Sharing sites.** KnightLoader reads the player of such a site, decodes its scrambled links and fetches the best quality that answers. Pages that only stream in pieces go to yt-dlp.
+- **Hosters behind a browser check.** When a hoster sits behind a strict Cloudflare check, its requests go through a Chromium window of KnightLoader's own.
+- **Open a paired instance in a window.** On the Instances page, Open shows the whole interface of another instance in a window, also when that instance is only reachable through the relay or Yggdrasil.
+- **The same window on the phone.** The Android app opens any instance of your group the same way. The instance needs a sign-in password for that, so a lost phone does not open it.
+- **Every paired instance stands in the fortress.** An instance you pair joins the fortress of its pairing phrase by itself, and instances paired earlier join with the update. The twelve words are all another instance needs, while phones and browsers still wait for your approval. Leave fortress asks "Really leave?" on the second press, and Join again brings the instance back.
+- **Filecrypt and Keeplinks folders open by themselves.** Their captcha goes through the captcha window or your captcha accounts, and a folder password is tried from your lists before you are asked. A browser check, a Cutcaptcha or a layout KnightLoader does not know brings the page up in KnightLoader's own browser.
+- **Usenet indexer search.** Add Newznab indexers under Accounts and search them from the link collector or the phone app. Every indexer you switched on is asked at once, and a result you pick goes into the Usenet queue like an uploaded .nzb. The indexer's API key is stored sealed and never leaves the server.
+- **Several configs for one VPN.** A provider that hands out one WireGuard file per server keeps several on its card. When one does not come up, or drops and does not come back, KnightLoader moves on to the next. Thanks to [@ivenos](https://github.com/ivenos) for the idea ([#402](https://github.com/junkerderprovinz/knightloader/issues/402)).
+- **Captchas go out at once.** A captcha goes to your captcha accounts and to the captcha window at the same moment, and the first answer wins. A solver still at work is called off when the download stops or the captcha runs out.
+- **Ask before a file is overwritten.** A fourth collision policy, Ask, holds a download whose file name is already taken until you choose. The detail panel shows both files side by side, and you keep the existing one, the new one or both. A replaced file goes to the extraction trash.
+- **Removing a download looks for its files first.** If some are still on disk, a window says how many and how big they are, and you choose whether they go too. If none are left, the row goes at once and you can undo it. The Android app asks the same way, so an approved phone can now delete files.
+- **Backups at a set time and behind a password.** Automatic backups run at a time of day you choose. Stored passwords, the sign-in and the pairing go into a backup only when it is locked with a backup password, and a setting keeps them out even then.
+- **Backups on the phone.** The Android app saves its settings to a file and reads them back. It also copies them to a folder you pick, at the time you set, and right before an import replaces them. The keys of your instances go in only behind a backup password. Without one, a restore asks for each group's twelve words.
+- **Master password for the desktop app.** The app key can be kept under a master password instead of the system's credential store. The window locks on demand or after an idle time you choose, and the web interface, the phone app and the browser extension show the desktop app as Locked.
+- **App lock on the phone.** The Android app can ask for the phone's screen lock when it opens. It locks again after a minute in the background and hides its screen from screenshots and the app switcher.
+- **Click'n'Load in the Android app.** Switch it on in the settings, and a site's Click'n'Load button works in the phone's browser. Since any page can send links that way, they wait in a notification, and a tap opens the share screen to pick the instance. Archive passwords go along with them. The first time, the browser may ask whether the site may reach other apps on the device, and nothing arrives until you allow it.
+- **OPML import and export for feeds.** Feed subscriptions move in and out as an OPML file. A pasted web page is searched for its RSS and Atom feeds: one is taken straight away, several are offered to pick from.
+- **A fuller bug report.** The Bug report button on the Help card under Settings, Info downloads a ZIP with a short summary, the system, the process with a CPU profile, the tools, the state of pairing, fortress and downloads, the settings without any password and the whole log. The phone puts its own details and the report of your instance in one ZIP.
+- **The supported hosters in the README and the manual.** Both list every hoster KnightLoader downloads from itself and every debrid service it signs in to, with their logos.
+
+### Design
+
+- **The Android app has a new design.** Overview, downloads, collector and captchas sit in a bar at the bottom, a card on top shows what is downloading, and the settings follow the order of the web interface. Windows slide up from the bottom, within reach of your thumb.
 - **A new overview.** What waits for you, such as a file waiting for your choice, stands as tiles at the top, and the history shows each day with what finished, what failed and why. An archive that wanted a password or a file whose checksum failed stays under its day after it leaves the list.
-- **One backup card.** The automatic backups, the backup password, Download backup and Upload backup sit on one card. A strip shows the kept backups, and each one downloads with a click.
+- **What an instance runs on and how it is reached.** Each card on the Instances page names the system, the kind and the version under the name, and for a phone its Android. The badge names the way there: directly, through the relay or over Yggdrasil.
+- **The pairing page lists the group as rows.** Every instance, phone and extension has its own row with its kind and the way to it, the same as in ArrowLoop.
+- **Status badges explain themselves.** Hover over a badge, or tap it in the Android app, and it says what the state means. The small (i) next to it is gone, which leaves more room for the name.
 - **Accounts as add tiles over one list.** The Accounts page opens with a tile for each kind of account to add and lists every account below in one list. A hoster whose own volume is spent says so on its row.
+- **VPNs and MCP clients stand as tiles.** Each one has its own tile with its mark, its state and its buttons, like the accounts you connect.
+- **Picker windows without a search field.** The windows where you choose a service, a hoster, a provider or a client show only their tiles, and the first tile has the focus when the window opens. A picker with nothing left to add says so in one line.
+- **One backup card.** The automatic backups, the backup password, Download backup and Upload backup sit on one card. A strip shows the kept backups, and each one downloads with a click.
 - **A calmer folder picker.** The chosen folder stands on top with every part of its path clickable. A search narrows the list or opens a typed path, each folder says how many folders it holds, and hidden folders show only when you switch them on.
+- **Buttons where you look for them.** A card's buttons sit at its bottom right, and buttons in a row are always there instead of waiting for the pointer.
+- **Remove buttons ask on themselves.** The first press turns the button into "Really remove?" and the second one does it. No window opens for that, and at rest the button looks like the ones beside it.
 - **Units inside the number fields.** Days, minutes, gigabytes, percent and the other units stand inside their fields, so the fields of a card line up.
 - **The last ten messages of each event target.** Every event target shows its last ten messages as a strip, so a channel that stopped answering stands out.
 - **Offline in the status column only.** A download whose file the source has removed says Offline in the status column, with no retry count and no second line under its name.
-- **The Status panel's quick filters show their whole name.** The panel is narrow, and its one-line strip cut each filter to a letter or two. The filters now wrap as chips with the same count. Thanks to @faritvidal for [#391](https://github.com/junkerderprovinz/knightloader/pull/391).
-- **Redrawn hoster and debrid logos.** Every hoster and debrid service has a sharp logo of its own that stays readable on light and dark tiles and when it lights up. A tile under the pointer lights up in its colour, with no sheen crossing it.
-- **Context menus follow GlimStone.** The right-click menus of the download list and the link collector use GlimStone's menu rows, so a row under the pointer and an open submenu stay readable.
-- **Picker windows without a search field.** The windows where you choose a debrid service, a captcha service, a hoster, a VPN provider or an MCP client show only their tiles, and the first tile has the focus when the window opens. A picker with nothing left to add says so in one line.
-- **GlimStone 5.2.3.** The web interface, the phone app and the browser extension follow GlimStone 5.2.3.
+- **The Status panel's quick filters show their whole name.** The panel's one-line strip cut each filter to a letter or two. The filters now wrap as chips with the same count. Thanks to [@faritvidal](https://github.com/faritvidal) for [#391](https://github.com/junkerderprovinz/knightloader/pull/391).
+- **New pictures throughout.** Empty lists, the first-run tour, the priority order, the rules and the data volume bars are drawn in one half-flat style, on the phone too. On the light theme their grey parts are darker, so they stand out from the card behind them.
+- **Redrawn hoster and debrid logos.** Every hoster and debrid service has a sharp logo of its own that stays readable on light and dark tiles. A tile under the pointer lights up in its colour.
+- **Icons only in the phone's bottom bar.** The bar shows its places as icons, so long names no longer crowd it.
+- **The Components card explains itself.** Behind every (i) is a short sentence that says what the part is for.
+- **New words on the About card.** It tells you who forges KnightLoader, and at what kind of desk.
+- **The Windows installer has pictures of its own.** A computer with a green seal closes an install, and a window drops into the bin after an uninstall.
+- **The device name field says what it is.** In the phone settings a "Device name" label stands above the field.
+- **GlimStone 5.3.2.** The web interface, the Android app and the browser extension follow GlimStone 5.3.2. Context menus use its menu rows, cards drop their thin outline, the ground tone's strength sits right under OLED, and the info sign follows the glyphs and the corners you picked.
 
 ### Improved
 
 - **Sizes count in steps of 1024.** Sizes and speeds are counted the way most systems show them, so a 4 TB disk reads 3.6 TB, and the size and speed columns make room for four digits. Limits saved in steps of 1000 are converted once.
 - **A failure KnightLoader does not know shows its own words.** Instead of saying the error is unknown, the row shows the message the backend gave, without yt-dlp's prefixes, on the web and in the phone app.
-- **A second try past Cloudflare's bot check.** When yt-dlp meets Cloudflare's check on a page, the download or the title check tries once more the way a browser would.
-- **The login picker offers only file hosts a login helps with.** Sites a login buys nothing on, Usenet servers, leech and torrent services and the scripts file sites run on stay out of it, and a host KnightLoader has a client for shows that client's name. Their links still download through yt-dlp or JDownloader.
 - **Reset works on every download.** Reset also takes waiting, running, paused and unpacking downloads, so a link stuck waiting can start over. It stops what runs and calls off an unpacking first.
-- **Link checks ask the hoster's own client first.** A check goes to KnightLoader's client for the hoster, on a recheck to a debrid service that takes the link, and to JDownloader only for what neither could judge. A link nobody can judge is marked as uncheckable.
-- **KnightLoader keeps its own list of file hosters.** The direct download, the HTTP fallback and yt-dlp no longer take a hoster's landing page for the file when JDownloader is away. KnightLoader knows the sites of its own clients, the hosts of your debrid services and a built-in list.
-- **More Filecrypt and Keeplinks pages open in the built-in browser.** A browser check, a Cutcaptcha or a layout KnightLoader does not know brings the page up in the sign-in browser instead of sending it to JDownloader. JDownloader only gets a page the browser showed that KnightLoader still could not read.
-- **Containers in a watched folder open like an upload.** A DLC, RSDF or CCF file dropped into a watched folder keeps its file names and package and never goes to JDownloader. A file that does not open stays in the folder with the reason.
-- **More dead hoster sites are recognised.** The offline check waits long enough for Cloudflare's 522 and counts parked domains, DDoS-Guard error pages, cPanel default pages, closing notices and unrelated sites on a hoster's domain as offline. Abandoned hosters such as DepositFiles count as offline and stay out of the login picker, and pornfile.cz counts as moved to Uloz.to rather than gone.
+- **Link checks ask the hoster's own client first.** On a recheck, a debrid service that takes the link is asked next. A link nobody can judge is marked as uncheckable.
+- **KnightLoader keeps its own list of file hosters.** The direct download and yt-dlp no longer take a hoster's landing page for the file.
+- **The login picker offers only file hosts a login helps with.** Sites a login buys nothing on, Usenet servers, leech and torrent services and the scripts file sites run on stay out of it.
+- **More dead hoster sites are recognised.** The offline check waits long enough for Cloudflare's 522 and counts parked domains, DDoS-Guard error pages, default pages, closing notices and unrelated sites on a hoster's domain as offline.
+- **A second try past Cloudflare's bot check.** When yt-dlp meets Cloudflare's check on a page, the download or the title check tries once more the way a browser would.
+- **Containers in a watched folder open like an upload.** A DLC, RSDF or CCF file dropped into a watched folder keeps its file names and package. A file that does not open stays in the folder with the reason.
+- **No relay address to enter on the phone.** If your instances use their own relay, its address comes with the QR code or with the phrase you copy. The Android app has no field for it any more, and the browser extension fills in its own when you paste.
+- **A faster, smoother loading ring.** The ring turns twice as fast, and its inner arc no longer jumps back once per lap.
 - **A reproducible Android APK.** The release APK is built so that F-Droid's build server produces the same file byte for byte.
+- **Fresh building blocks.** UnRAR 7.30, yt-dlp 2026.12.12 and ParleyPort 1.5.8.
+
+### Removed
+
+- **The built-in JDownloader is gone, and Java with it.** KnightLoader no longer sets up its own JDownloader or the Java runtime it needed, so the image is smaller and the desktop app fetches less at its first start. A hoster without a KnightLoader client goes to a debrid service that carries it, and hoster logins are offered only for the hosters KnightLoader downloads from itself.
+- **Downloads left on it fail with a reason.** Retry sends such a download to a debrid service. The old backend's folder and its Java runtime are removed from the data folder once at the next start.
+- **Placeholders lose their jd: prefix.** Folder and rule templates are written as `<packagename>` now. Templates written the old way keep working.
+- **A .dlc needs the official key.** Every download from the releases carries the DLC key, the Flatpak included. A build of your own has none, so it refuses a .dlc and says why.
 
 ### Fixed
 
-- **Top bars on phones with a tall status bar.** On a phone whose status bar is taller than usual, the top bar of every screen slid under it. The space now comes from the phone's real inset. Thanks to @jkoch22 for the report in [#392](https://github.com/junkerderprovinz/knightloader/issues/392).
-- **The top of the page in the desktop app.** Under the desktop window bar, the top of each page was cut off, and with it half of the speed badge on the Downloads page.
-- **A restarted download shows its new finish time at once.** The list kept the old time until the page was loaded again.
+- **The AppImage no longer closes when it shows an SVG icon.** On Debian 13 and other recent distributions, the desktop app quit as soon as a dialog such as the file picker loaded an icon.
+- **A free download behind a used-up debrid volume waits for the volume.** When the debrid account had no volume left for a hoster such as Rapidgator, KnightLoader fell back to a free download that stops on a captcha. It now goes back to the debrid account once that has volume again.
+- **A debrid service that is only down keeps its links.** When a debrid account is benched for an outage, such as an expired server certificate, its links wait for it instead of falling to a free download that asks for a captcha.
+- **A hoster Real-Debrid turns away no longer benches the whole account.** When Real-Debrid's volume for one hoster runs out, or Real-Debrid switches that hoster off, only that hoster's links move on to the next service or a free download. Thanks to [@ivenos](https://github.com/ivenos) for the report ([#403](https://github.com/junkerderprovinz/knightloader/issues/403)).
+- **One solved captcha per try.** When a hoster such as Uploady or Rapidgator took the answer but KnightLoader found no link on the next page, each retry asked for another captcha. The download stops after the first one. On Uploady and sites built like it, KnightLoader also recognises more kinds of link. If there is none, it shows what the page says and logs what it looked like ([#404](https://github.com/junkerderprovinz/knightloader/issues/404), thanks to [@MueChris82](https://github.com/MueChris82)).
+- **A link being unlocked keeps its name.** While a debrid service or TorBox unlocked a link, the list showed "unlocking via Debrid-Link…" as its name, and after a failure or a restart the file could be saved under it. Rows with that text were also taken for copies of one file, so real parts of an archive were parked. The next start puts both right.
+- **New files in a MEGA folder show up.** When you paste a folder link again, KnightLoader asks MEGA for the current files. It used to keep the first list for ten minutes.
+- **File names with an apostrophe.** A free download of such a file could end up with a link cut off at the apostrophe.
+- **Click'n'Load from sites that send extra headers.** hide.cx sends its links with an X-Referer header, and the browser dropped the request before it reached KnightLoader.
+- **A pause no longer gets lost.** A pause given just before or while a download was moved or reconnected could go unnoticed, and the download carried on.
+- **Unpacking.** A download that was reset and finished early is unpacked, a damaged archive inside a download stays a file instead of failing the package around it, and an archive part saved under the right name no longer shows "not renamed".
 - **A speed limit below 16 KiB/s.** Such a limit raised every download to 16 KiB/s instead of holding it below.
-- **The list stays put on the first click.** The line for the selection keeps its place while nothing is picked, so selecting a row no longer moves the list under the pointer.
-- **A damaged archive inside a download stays a file.** Source packages ship broken archives as test data, and these no longer fail the unpacking of the package around them.
-- **The first tap in a backup window counts.** On a phone, the first tap on a button in a backup window only closed the keyboard.
-- **A debrid service that is only down keeps its links.** When a debrid account is benched for an outage, such as an expired server certificate, its links wait for it instead of falling to a free download that asks for a captcha. A spent volume still lets them go on.
-- **A pause no longer gets lost.** A pause given just before or while a download was moved or reconnected could go unnoticed, and the download carried on. It now stays paused.
-- **A reset download unpacks.** A download that was reset and finished before its old unpacking had settled was left packed.
-- **The queue switches show the current state.** When two changes to the queue came at the same moment, a window could keep the older state until the next change.
+- **The list tells the truth sooner.** A restarted download shows its new finish time at once, the queue switches always show the current state, and selecting a row no longer moves the list under the pointer.
+- **A VPN that was disconnected stays disconnected in the status.** The status could show an exit address or a forwarded port again for a moment.
+- **A web page saved as a feed is refused.** It was polled as a feed that never had anything in it.
+- **Older browsers show the whole interface.** Before Chromium 111, which includes the web view on older Android phones, surfaces and borders were missing, and before Chromium 99 the pages were bare text. A phone gets this from the instance it opens, so that instance needs this version.
+- **Top bars on phones with a tall status bar.** The top bar of every screen slid under a status bar taller than usual. Thanks to [@jkoch22](https://github.com/jkoch22) for the report in [#392](https://github.com/junkerderprovinz/knightloader/issues/392).
+- **Videos on the phone play to the end.** The Android app could close the connection to its player before the last bytes went out, so a video stopped short of its end.
+- **The phone app no longer shows "connecting…" under an instance that answered.** A phone waiting for approval, or one talking to a locked desktop app, gets only the sentence that says why.
+- **An app that is missing a part is not built.** The app from F-Droid closed right at the start because its build had left out a part it needs. Such a build now stops with an error ([#401](https://github.com/junkerderprovinz/knightloader/issues/401), [#405](https://github.com/junkerderprovinz/knightloader/issues/405), thanks to [@Revan335](https://github.com/Revan335) and [@BerndLauert1](https://github.com/BerndLauert1)).
+- **The top of the page in the desktop app.** Under the desktop window bar, the top of each page was cut off, and with it half of the speed badge on the Downloads page.
+- **The Windows installer waits for a file in use.** A virus scanner can hold KnightLoader's program file for a moment, and the update stopped with an error. It tries again for up to five seconds.
+- **Another app of the fortress keeps its tools in the MCP server.** When its first tool listing failed, the app showed without tools for a minute. The server asks again after two seconds and keeps the last tools it knew until then.
+- **A stream opened with a deleted API token ends with the right reason.** It could be cut off before the server said the token was no longer valid.
+- **Nothing is written after the shutdown.** A group on its way to a new phrase could start up again while KnightLoader was stopping.
 
 ### Translations
 
 - **European Portuguese.** The Portuguese translation of the web interface and the phone app follows European Portuguese throughout.
 - **Every line translated.** The lines about skipped links, paused accounts and spent volume are translated in every language.
-
-## [3.1.5] - 2026-12-15
-
-### Added
-
-- **Click'n'Load in the Android app.** Switch it on in the settings and the app listens on the phone's own port 9666, so a site's Click'n'Load button works in the phone's browser. Since any page can post to that port, the links wait in a notification, and a tap opens the share screen to pick the instance. Archive passwords the site sent go along with them. The first time, the browser may ask whether the site may reach other apps on the device, and nothing arrives until you allow it.
-
-### Design
-
-- **Pictures for the phone app's empty screens.** Connections, captchas, subscriptions, downloads, the link collector, a search without results and a group with no other instance each show their own picture, the same ones the web interface draws. On narrow screens the buttons under them sit in the middle.
-- **The device name field says what it is.** In the phone settings a "Device name" label stands above the field, which only showed the phone's model as a placeholder before.
-- **GlimStone 5.2.1.** The web interface, the phone app and the browser extension follow GlimStone 5.2.1. The ground tone's strength moves to the first card of the appearance settings, right under OLED, since it tints the theme you pick there. The tone's colours stay under the accent. The window for a new Usenet server has no search any more: its eleven tiles fit on one screen, and the first one has the focus when it opens. On a phone, the buttons of an empty card in the web interface sit in the middle.
-
-### Fixed
-
-- **Click'n'Load from sites that send extra headers.** hide.cx sends its links with an X-Referer header, and the browser dropped the request before it reached the listener, on the server and on the phone alike.
-- **A VPN that was disconnected stays disconnected in the status.** The lookup of the exit address and the port forwarding kept running for a moment after a disconnect, so the status could show an exit address or a forwarded port again.
-- **The ArrowLoop mark is complete.** The job of the After download station that runs ArrowLoop showed its logo without the fletching at both ends of the arrow.
-
-## [3.1.4] - 2026-12-14
-
-### Added
-
-- **Usenet indexer search.** Add Newznab indexers under Accounts and search them from the link collector or the phone app. Every indexer you switched on is asked at once, and a result you pick goes into the Usenet queue like an uploaded .nzb. The indexer's API key is stored sealed and never leaves the server.
-- **Filecrypt and Keeplinks without JDownloader.** A pasted folder link is opened in the background, and the paste box, the quick-add page and the phone's share screen say so. Its captcha goes through the captcha prompt or your captcha accounts, and a folder password is tried from the link password and the archive password list before you are asked. Cloudflare's browser check on Filecrypt is passed in the sign-in browser, and a page that still cannot be read goes to the JDownloader backend when you have one.
-- **OPML import and export for feeds.** Feed subscriptions move in and out as an OPML file. A pasted web page is searched for its RSS and Atom feeds: one is taken straight away, several are offered to pick from.
-- **Master password for the desktop app.** The app key can be kept under a master password instead of the system's credential store. The window locks on demand or after an idle time you choose, and the web interface, the phone app and the browser extension show the desktop app as Locked.
-- **App lock on the phone.** The Android app can ask for the phone's screen lock when it opens. It locks again after a minute in the background and hides its screen from screenshots and the app switcher.
-
-### Design
-
-- **GlimStone 5.2.0.** The web interface, the phone app and the browser extension follow GlimStone 5.2.0. The new pictures take their colours from it, cards drop their thin outline, the relay card offers ParleyPort or a relay of your own, and the crypto window shows each network in its coin's colour.
-- **New pictures throughout.** Empty lists, the first-run tour, the priority order, the rules and the data volume bars are drawn in GlimStone's half-flat style, with the chain link as two interlocking rings.
-
-### Improved
-
-- **Fresh building blocks.** yt-dlp 2026.12.12, Vite 8.4.3, go-keyring 0.2.9 and klauspost/compress 1.21.0.
-
-### Fixed
-
-- **A web page saved as a feed is refused.** It was polled as a feed that never had anything in it.
-- **The phone app no longer shows "connecting…" under an instance that answered.** A phone still waiting for approval, or one talking to a locked desktop app, gets only the sentence that says why.
-- **A stream opened with a deleted API token ends with the right reason.** It could be cut off before the server said the token was no longer valid.
-- **Another app of the fortress keeps its tools in the MCP server.** When its first tool listing failed, the app showed without tools for a minute. The server asks again after two seconds and keeps the last tools it knew until then.
-
-## [3.1.3] - 2026-12-12
-
-### Fixed
-
-- **A link being unlocked keeps its name.** While a debrid service or TorBox unlocked a link, the list showed "unlocking via Debrid-Link…" as the download's name. When the unlock failed, that text stayed, and after a restart a link from Click'n'Load, a container or a watch folder was saved under it, so the parts of an archive landed as "unlocking via Debrid-Link… (1)" and so on. The link now keeps its own name until the service names the file, and the status shows in the status column. Downloads still waiting under that name get their link back at the next start.
-- **Archive parts with the same unlock text are no longer taken for copies.** Rows named "unlocking via …" matched each other as copies of one file, so real parts of an archive were parked and switched off, and the extraction then missed them. The next start puts them back in the queue.
-- **A finished archive part no longer shows "not renamed".** A part already saved under the name it was asked for got the error meant for renaming a part out of its set.
-
-## [3.1.2] - 2026-12-12
-
-### Fixed
-
-- **A free download behind a used-up debrid volume waits for the volume.** When the debrid account had no volume left for a hoster such as Rapidgator, KnightLoader handed the link to its own free download, which asks for a captcha. If nobody solved it, the download stopped with a captcha error. It now waits, as a free download through JDownloader already did, and goes back to the debrid account once that has volume again.
-
-## [3.1.1] - 2026-12-11
-
-### Fixed
-
-- **The AppImage no longer closes when it shows an SVG icon.** On Debian 13 and
-  other recent distributions, the desktop app quit as soon as a dialog such as
-  the file picker loaded an icon. GTK used the system's image loaders, which
-  need a newer librsvg than the one in the AppImage. The app now loads images
-  through the loaders the AppImage brings along.
 
 ## [3.1.0] - 2026-12-11
 

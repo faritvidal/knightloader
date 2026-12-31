@@ -35,7 +35,7 @@ func NewMultiUp(user, pass string) *MultiUp {
 	// The login may leave a session cookie next to the address unlock, so the
 	// jar belongs to this account alone.
 	jar, _ := cookiejar.New(nil)
-	c := httpx.New(httpx.Options{Class: httpx.ClassDebrid, Timeout: 30 * time.Second})
+	c := httpx.New(httpx.Options{Class: httpx.ClassDebrid, Internet: true, Timeout: 30 * time.Second})
 	c.Jar = jar
 	return &MultiUp{user: user, pass: pass, base: "https://multiup.io/api", hc: c, mu: newLoginLock()}
 }
@@ -133,8 +133,8 @@ var multiupWords = []struct {
 }
 
 func multiupClassify(code int64, httpStatus int, msg string) multiupKind {
-	// The older codes as JDownloader reads them: 401 login failed, 404 hoster
-	// offline or unsupported, 503 service unavailable.
+	// The older codes: 401 login failed, 404 hoster offline or unsupported, 503
+	// service unavailable.
 	switch code {
 	case 401:
 		return multiupBadLogin
@@ -284,7 +284,7 @@ func (m *MultiUp) Hosts(ctx context.Context) (map[string]bool, error) {
 }
 
 // multiupDomains reads the host list as the documented array or as a map keyed
-// by domain, the second shape JDownloader accepts.
+// by domain.
 func multiupDomains(raw json.RawMessage) []string {
 	var list []string
 	if json.Unmarshal(raw, &list) == nil {
@@ -333,9 +333,9 @@ func (m *MultiUp) generate(ctx context.Context, link string) (Direct, error) {
 	return Direct{URL: ans.DebridLink}, nil
 }
 
-// HostLimit satisfies HostLimiter with one connection per download, as
-// JDownloader uses: MultiUp allows three per address across all downloads,
-// fewer than a single download opens by default.
+// HostLimit satisfies HostLimiter with one connection per download: MultiUp
+// allows three per address across all downloads, fewer than a single download
+// opens by default.
 func (*MultiUp) HostLimit(string) int { return 1 }
 
 // Account logs in and reads the plan from the login answer, the only account

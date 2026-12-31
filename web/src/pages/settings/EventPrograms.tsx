@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Button, EmptyState } from '../../components/ui';
+import { Button, Card, CardFoot, EmptyState, SectionTitle } from '../../components/ui';
 import { fetchDeploymentInfo } from '../../lib/api';
 import {
   TIMEOUT,
@@ -15,7 +15,6 @@ import { useT } from '../../lib/i18n';
 import { FALLBACK_TRIGGERS, fetchScriptTriggers } from '../../lib/scripts';
 import { useDraft } from './context';
 import { ProgramRow } from './eventprograms/ProgramRow';
-import { ModuleCard } from './ModuleToggle';
 
 /**
  * EventProgramsCard lists the programs this instance starts when something
@@ -56,42 +55,36 @@ export function EventProgramsCard({ hue }: { hue: number }) {
   };
 
   return (
-    <ModuleCard
-      id="eventprograms"
-      hue={hue}
-      className="flex flex-col gap-4"
-      titleHint={t('settings.eventPrograms.titleHint')}
-      titleRight={
+    <Card hue={hue} className="flex flex-col gap-4">
+      <SectionTitle hint={t('settings.eventPrograms.titleHint')}>{t('settings.module.eventprograms')}</SectionTitle>
+      {rows.length === 0 ? (
+        <EmptyState art="script" nested title={t('settings.eventPrograms.empty')} />
+      ) : (
+        <ul className="flex flex-col">
+          {rows.map((row, i) => (
+            <ProgramRow
+              key={row.id}
+              row={row}
+              index={i}
+              last={i === rows.length - 1}
+              triggers={triggers}
+              placeholders={placeholders}
+              status={health[row.id]}
+              deployment={deployment}
+              open={openRow === row.id}
+              onToggle={() => setOpenRow(openRow === row.id ? '' : row.id)}
+              onChange={(next) => write(rows.map((r) => (r.id === row.id ? next : r)))}
+              onRemove={() => write(rows.filter((r) => r.id !== row.id))}
+            />
+          ))}
+        </ul>
+      )}
+      <CardFoot>
         <Button kind="secondary" icon={<IconAdd width={16} height={16} />} onClick={add}>
           {t('settings.eventPrograms.add')}
         </Button>
-      }
-    >
-      <div>
-        {rows.length === 0 ? (
-          <EmptyState art="script" nested title={t('settings.eventPrograms.empty')} />
-        ) : (
-          <ul className="flex flex-col">
-            {rows.map((row, i) => (
-              <ProgramRow
-                key={row.id}
-                row={row}
-                index={i}
-                last={i === rows.length - 1}
-                triggers={triggers}
-                placeholders={placeholders}
-                status={health[row.id]}
-                deployment={deployment}
-                open={openRow === row.id}
-                onToggle={() => setOpenRow(openRow === row.id ? '' : row.id)}
-                onChange={(next) => write(rows.map((r) => (r.id === row.id ? next : r)))}
-                onRemove={() => write(rows.filter((r) => r.id !== row.id))}
-              />
-            ))}
-          </ul>
-        )}
-      </div>
-    </ModuleCard>
+      </CardFoot>
+    </Card>
   );
 }
 

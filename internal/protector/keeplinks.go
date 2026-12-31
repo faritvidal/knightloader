@@ -41,8 +41,7 @@ var (
 )
 
 func (keeplinks) match(u *url.URL) bool {
-	host := strings.TrimPrefix(strings.ToLower(u.Hostname()), "www.")
-	return keeplinksHosts[host] && keeplinksPath.MatchString(u.Path)
+	return klOwn(u) && keeplinksPath.MatchString(u.Path)
 }
 
 // maxKeeplinksForms bounds the forms sent for one page: the proceed step
@@ -57,7 +56,7 @@ func klStart(u *url.URL) string {
 }
 
 func klOwn(u *url.URL) bool {
-	return keeplinksHosts[strings.TrimPrefix(strings.ToLower(u.Hostname()), "www.")]
+	return keeplinksHosts[siteHost(u)]
 }
 
 func (keeplinks) open(ctx context.Context, s *session, u *url.URL, _ string) (Folder, error) {
@@ -74,7 +73,7 @@ func (keeplinks) open(ctx context.Context, s *session, u *url.URL, _ string) (Fo
 	var f Folder
 	asked, wrong := false, false
 	for range maxKeeplinksForms {
-		pf, ok := klProtectForm(p.body)
+		pf, ok := klProtectForm(p)
 		if !ok {
 			break
 		}
@@ -107,7 +106,7 @@ func (keeplinks) open(ctx context.Context, s *session, u *url.URL, _ string) (Fo
 			return f, err
 		}
 	}
-	if pf, ok := klProtectForm(p.body); ok {
+	if pf, ok := klProtectForm(p); ok {
 		if pf.has("password") {
 			return f, ErrPassword
 		}
@@ -153,7 +152,7 @@ func klFolder(at *url.URL, html string) (Folder, error) {
 	}
 	for _, m := range klLink.FindAllStringSubmatch(body, -1) {
 		link := strings.ReplaceAll(m[1], "&amp;", "&")
-		if lu, err := url.Parse(link); err == nil && (lu.Scheme == "http" || lu.Scheme == "https") {
+		if lu, err := url.Parse(link); err == nil && (lu.Scheme == "http" || lu.Scheme == "https" || lu.Scheme == "magnet") {
 			f.Links = append(f.Links, link)
 		}
 	}
@@ -163,8 +162,13 @@ func klFolder(at *url.URL, html string) (Folder, error) {
 	return f, nil
 }
 
-func klProtectForm(body string) (form, bool) {
-	for _, f := range forms(body) {
+// klProtectForm is the form Keeplinks puts in front of its links. A page the
+// link has moved on to is somebody else's and has none.
+func klProtectForm(p *page) (form, bool) {
+	if !klOwn(p.url) {
+		return form{}, false
+	}
+	for _, f := range forms(p.body) {
 		if f.id == "frmprotect" {
 			return f, true
 		}

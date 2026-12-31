@@ -7,6 +7,8 @@ declare class KnightAppLockModule extends NativeModule {
   confirm(title: string, detail: string): Promise<boolean>;
   /** Keeps the window out of screenshots and the recent apps list. */
   hideContent(on: boolean): void;
+  /** Milliseconds since the phone started, its sleep included. */
+  elapsed(): number;
 }
 
 /** Null where the module does not exist, which is everywhere but Android. */

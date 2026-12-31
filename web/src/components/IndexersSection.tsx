@@ -16,9 +16,10 @@ import {
 import { useT } from '../lib/i18n';
 import { useToast } from '../lib/toast';
 import { message } from '../lib/intake';
-import { IconCheck, IconClose, IconSave, IconTrash } from '../lib/icons';
+import { IconCheck, IconClose, IconSave } from '../lib/icons';
 import { ADD_HUE, LIST_HUE, ServiceConnection, placeLine, switchAction } from './AccountConnection';
 import type { ConnectionTest } from './ConnectionRow';
+import { hostBrand } from './OwnLogos';
 import { TestButton } from './TestButton';
 import { Button, ErrorCard, LabelBadge, Modal, PasswordInput, TextInput, type ButtonVerdict } from './ui';
 import { SettingRow } from '../pages/settings/controls';
@@ -28,7 +29,7 @@ type Checked = { ok: boolean; detail: string };
 const BLANK: UsenetIndexerSave = { id: '', name: '', url: '', enabled: true, apiKey: '' };
 
 /** The window open over the indexers. */
-export type IndexerWindow = { kind: 'add' } | { kind: 'edit'; indexer: UsenetIndexerSave } | { kind: 'remove'; indexer: UsenetIndexerRow };
+export type IndexerWindow = { kind: 'add' } | { kind: 'edit'; indexer: UsenetIndexerSave };
 
 export interface Indexers {
   rows: UsenetIndexerRow[] | null;
@@ -107,7 +108,6 @@ export function useIndexers(): Indexers {
   }
 
   async function remove(r: UsenetIndexerRow) {
-    setOpen(null);
     try {
       await deleteIndexer(r.id);
       toast(t('accounts.removed'), 'info');
@@ -137,36 +137,15 @@ export function IndexerRows({ data }: { data: Indexers }) {
       onTest={() => void data.test(r)}
       onToggle={(v) => void data.toggle(r, v)}
       onEdit={() => data.setOpen({ kind: 'edit', indexer: asSave(r) })}
-      onRemove={() => data.setOpen({ kind: 'remove', indexer: r })}
+      onRemove={() => void data.remove(r)}
     />
   ));
 }
 
 /** IndexerWindows is the window open over the indexers, if any. */
 export function IndexerWindows({ data }: { data: Indexers }) {
-  const { t } = useT();
   const { open, setOpen } = data;
   if (!open) return null;
-  if (open.kind === 'remove') {
-    return (
-      <Modal
-        title={t('accounts.remove')}
-        hue={LIST_HUE}
-        onClose={() => setOpen(null)}
-        footer={
-          <>
-            <span className="flex-1" />
-            <Button kind="secondary" labelled icon={<IconClose />} title={t('common.cancel')} onClick={() => setOpen(null)} />
-            <Button kind="secondary" icon={<IconTrash width={16} height={16} />} onClick={() => void data.remove(open.indexer)}>
-              {t('accounts.remove')}
-            </Button>
-          </>
-        }
-      >
-        <p className="text-sm text-stone-text">{t('accounts.removeConfirm', { name: open.indexer.name })}</p>
-      </Modal>
-    );
-  }
   return (
     <IndexerDialog
       hue={open.kind === 'add' ? ADD_HUE : LIST_HUE}
@@ -293,6 +272,8 @@ function IndexerDialog({
   const filled = x.url.trim() !== '';
   return (
     <Modal
+      art="indexer"
+      logo={initial.id ? hostBrand(hostOf(initial.url), initial.name) : undefined}
       title={initial.id ? t('indexers.editTitle', { name: initial.name }) : t('indexers.addTitle')}
       hint={initial.id ? undefined : t('indexers.hint')}
       hue={hue}

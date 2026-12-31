@@ -5,10 +5,9 @@
 // TestPairingCode in internal/federation/wire_test.go, is scanned here: a code
 // without a second line pairs on the project relay, a wss:// relay is taken
 // over, and anything else is refused rather than dialled, since the app
-// permits no cleartext traffic. The connect screen puts a scanned relay into
-// its Relay field, which a typed address goes through by the same rule as the
-// browser extension's, and a second press on Add while the first one saves
-// adds nothing.
+// permits no cleartext traffic. The connect screen has no field for a relay:
+// scanned or pasted words search the relay that came with them, other words the
+// project relay. A second press on Add while the first one saves adds nothing.
 //
 // Run by hand and by CI, from mobile/: `node check-pairing-code.mjs`
 import { readFileSync } from 'node:fs';
@@ -17,7 +16,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { compile, mount } from './stand-in-react.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const { readPairingCode, relayAddress } = await import(pathToFileURL(join(here, 'src', 'api', 'pairingCode.ts')).href);
+const { readPairingCode } = await import(pathToFileURL(join(here, 'src', 'api', 'pairingCode.ts')).href);
 const goTest = readFileSync(join(here, '..', 'internal', 'federation', 'wire_test.go'), 'utf8');
 
 const problems = [];
@@ -57,6 +56,13 @@ expect('the scheme in capitals', readPairingCode(`${phrase}\nWSS://relay.example
   words: phrase,
   relay: 'wss://relay.example.com',
 });
+const instance = 'b7'.repeat(20);
+const digits = '183'.repeat(20);
+expect('a code that names its instance', readPairingCode(`${phrase}\n${digits}`), { words: phrase, instance });
+expect('with its relay after it', readPairingCode(`${phrase}\n${digits}\n${relay}`), { words: phrase, instance, relay });
+expect('digits that are no id', readPairingCode(`${phrase}\n${'999'.repeat(20)}`).instance, undefined);
+const { splitPhrase } = compile(join(here, 'src', 'api', 'phraseWords.ts'), { './seedphrase': {}, './wordlist': { WORDS: [] } });
+expect('an app that knows no instance reads the words alone', splitPhrase(`${phrase}\n${digits}`).join(' '), phrase);
 for (const address of [
   'ws://relay.example.com/relay/connect',
   'http://relay.example.com',
@@ -67,17 +73,6 @@ for (const address of [
 ]) {
   expect(`${address} is refused`, readPairingCode(`${phrase}\n${address}`), { words: phrase, refused: address });
 }
-
-// A typed relay address dials what the server dials for it over TLS, and
-// nothing else, the rule the browser extension's relayDialURL keeps against the
-// same rows.
-const connectTable = goTest.match(/^func TestConnectURL\([\s\S]*?^\}$/m);
-const connectRows = connectTable ? [...connectTable[0].matchAll(/\{"([^"]*)", "([^"]*)", "([^"]*)"\}/g)] : [];
-if (connectRows.length === 0) problems.push('TestConnectURL has no rows this check can read');
-for (const [, name, input, want] of connectRows) {
-  expect(`a typed ${JSON.stringify(input)}: ${name}`, relayAddress(input), want.startsWith('wss://') ? want : null);
-}
-expect('a typed address with a name in it', relayAddress('wss://user@relay.example.com'), null);
 
 const DEFAULT = 'wss://project.example/relay/connect';
 const split = (p) => p.split(/[\s,]+/).filter(Boolean);
@@ -99,43 +94,46 @@ const connectScreen = ({ relayClientFor, clipboard = () => '', connections }) =>
       splitPhrase: split,
       checkPhrase: (p) => ({ words: split(p), unknown: [], complete: split(p).length === 12 }),
     },
-    '../api/pairingCode': { readPairingCode, relayAddress },
+    '../api/pairingCode': { readPairingCode },
     '../api/savedConnections': { currentRelay: (url) => url },
     '../api/deviceName': { deviceName: () => 'Phone' },
+    '../api/memberKey': { fingerprintOfId: (id) => id },
     '../api/sha256': { toHex: () => 'ab' },
     '../storage/relayIdentity': { memberOptions: async () => ({ selfId: 'phone', memberSeed: null }) },
     '../storage/connections': {
       addConnection: connections?.add ?? (async () => {}),
+      knownInstances: async () => connections?.known ?? null,
       listConnections: connections?.list ?? (async () => []),
       newConnectionId: () => Math.random().toString(36).slice(2),
       setActiveConnectionId: async () => {},
+      vouchFor: connections?.vouch ?? (async () => {}),
     },
     '../theme/AppearanceContext': { useAppearance: () => ({ c: {}, card: {}, accent: '', corners: {} }) },
-    '../theme/layout': { useScreenTop: () => 56 },
     '../theme/MotionContext': { useShake: () => ({ style: {}, shake() {} }) },
     '../theme/tokens': { NUM: {}, TYPE: {} },
     '../i18n/I18nContext': { useT: () => ({ t: (key) => key }) },
-    '../components/glim': { GlimButton: 'GlimButton' },
+    '../components/ButtonRow': { ButtonRow: 'ButtonRow' },
+    '../components/InfoTip': { InfoTip: 'InfoTip' },
+    '../components/glim': { EmptyState: 'EmptyState', GlimButton: 'GlimButton' },
     '../components/IconBadge': {
-      __esModule: true,
-      default: 'IconBadge',
-      Back: 'Back',
       Connect: 'Connect',
       Paste: 'Paste',
       Scan: 'Scan',
       boxForInk: (n) => n,
     },
-    '../components/InfoTip': { InfoTip: 'InfoTip' },
     '../components/Moving': { MovingScroll: 'MovingScroll' },
+    '../components/shell': { SubHead: 'SubHead' },
     '../components/Text': { Text: 'Text', TextInput: 'TextInput' },
   }).default;
 
-// The connect screen keeps the relay a scanned code names. When the instance
+// The connect screen keeps the relay that came with the words. When the instance
 // has not answered by the time the spinner stops, Connect is what somebody
 // presses next, and it has to search the same relay again rather than the
-// project relay, where that instance never shows up. The code fills the relay
-// field, so words typed after it pair there too until the field is cleared.
+// project relay, where that instance never shows up.
 {
+  // The empty list says its piece once the screen stops searching.
+  const { setTimeout: wait } = globalThis;
+  globalThis.setTimeout = (fn) => wait(fn);
   const dialled = [];
   let clipboard = '';
   const RelayConnectScreen = connectScreen({
@@ -171,31 +169,42 @@ const connectScreen = ({ relayClientFor, clipboard = () => '', connections }) =>
   await scan(phrase);
   await press('relay.joinButton');
   expect('Connect after a code without a relay searches the project relay', last(), DEFAULT);
-  await scan(`${phrase}\n${relay}`);
-  expect('a scanned code fills the relay field', field('relay.relayPlaceholder').value, relay);
-  await type('relay.phrasePlaceholder', phrase);
+  const words = () => field('relay.phrasePlaceholder').value;
+  const says = (key) => screen.shown().elements.some((e) => [e.props.children, e.props.text].flat().includes(key));
+
+  expect('the words are all there is to enter', screen.shown().elements.filter((e) => e.type === 'TextInput').length, 1);
+  expect('words that name no relay say how to reach a group on its own', says('relay.ownRelayHint'), true);
+  clipboard = `${phrase}\n${relay}`;
+  await press('relay.pasteButton');
+  expect('a pasted address stays out of the word field', words(), phrase);
   await press('relay.joinButton');
-  expect('typed words search the relay in the field', last(), relay);
-  clipboard = phrase;
+  expect('pasted words search the relay copied with them', last(), relay);
+  expect('words that name their relay need no hint', says('relay.ownRelayHint'), false);
+  await type('relay.phrasePlaceholder', `${phrase} `);
+  await press('relay.joinButton');
+  expect('a space after the words changes nothing', last(), relay);
+
+  const other = phrase.split(' ').reverse().join(' ');
+  await type('relay.phrasePlaceholder', other);
+  await press('relay.joinButton');
+  expect('other words search the project relay', last(), DEFAULT);
+  await type('relay.phrasePlaceholder', `${other}\n${relay}`);
+  expect("the keyboard's own paste keeps the address out of the word field too", words(), other);
+  await press('relay.joinButton');
+  expect('and searches the relay in it', last(), relay);
+  clipboard = other;
   await press('relay.pasteButton');
   await press('relay.joinButton');
-  expect('pasted words search the relay in the field', last(), relay);
-  await type('relay.relayPlaceholder', '');
-  await press('relay.joinButton');
-  expect('an emptied field searches the project relay', last(), DEFAULT);
-  await type('relay.relayPlaceholder', 'https://kl.example.org/kl');
-  await press('relay.joinButton');
-  expect('a typed instance address searches the relay below it', last(), 'wss://kl.example.org/kl/relay/connect');
+  expect('the same words copied without an address search the project relay', last(), DEFAULT);
+
   const before = dialled.length;
-  await type('relay.relayPlaceholder', 'ws://kl.example.org');
+  clipboard = `${phrase}\nws://relay.example.com/relay/connect`;
+  await press('relay.pasteButton');
   await press('relay.joinButton');
   expect('a cleartext address searches nothing', dialled.length, before);
-  expect(
-    'and says why',
-    screen.shown().elements.some((e) => e.type === 'Text' && [e.props.children].flat().includes('relay.errRelayAddress')),
-    true,
-  );
+  expect('and says why', says('relay.errInsecureRelay'), true);
   screen.unmount();
+  globalThis.setTimeout = wait;
 }
 
 // A second press on Add while the first save still runs saves nothing more:
@@ -235,10 +244,10 @@ const connectScreen = ({ relayClientFor, clipboard = () => '', connections }) =>
   screen.unmount();
 }
 
-// Saving after a scan: the instances whose announce opened under the group's
-// key are saved, every saved connection of the group takes the key of the
-// local network, the instance that opens carries it, and the words leave the
-// screen.
+// Saving after a scan by a phone that is in the group: the approved instances
+// whose announce opened under the group's key are saved, every saved connection
+// of the group takes the key of the local network, the instance that opens
+// carries it, and the words leave the screen.
 {
   const group = { kind: 'relay', relayUrl: DEFAULT, relayKey: 'key', relayFrameKey: '' };
   let saved = [
@@ -253,6 +262,7 @@ const connectScreen = ({ relayClientFor, clipboard = () => '', connections }) =>
       siblings: () => [
         { instanceId: 'instance-1', name: 'Bottich', deployment: 'container', sealed: true },
         { instanceId: 'planted', name: '', deployment: '', sealed: false },
+        { instanceId: 'removed', name: 'Bottich', deployment: 'container', sealed: true },
       ],
     }),
     connections: {
@@ -260,6 +270,7 @@ const connectScreen = ({ relayClientFor, clipboard = () => '', connections }) =>
       add: async (conn) => {
         saved = [...saved.filter((c) => c.id !== conn.id), conn];
       },
+      known: ['instance-1', 'instance-2'],
     },
   });
   const screen = mount(() => RelayConnectScreen({ onConnected: (c) => (opened = c), onBack() {} }));
@@ -270,7 +281,7 @@ const connectScreen = ({ relayClientFor, clipboard = () => '', connections }) =>
   screen.shown().elements.find((e) => e.type === 'GlimButton' && e.props.label === 'relay.joinButton').props.onPress();
   await screen.settle();
   const add = screen.shown().elements.find((e) => e.type === 'GlimButton' && e.props.label === 'relay.saveOneButton');
-  expect('only an instance whose announce opened is offered', !!add, true);
+  expect('only an instance approved in the group whose announce opened is offered', !!add, true);
   add?.props.onPress();
   await screen.settle();
   await new Promise((r) => setTimeout(r, 10));
@@ -290,8 +301,31 @@ const connectScreen = ({ relayClientFor, clipboard = () => '', connections }) =>
   screen.unmount();
 }
 
+// A code that names its instance: that one alone is saved and stands for the
+// group, whoever else is on the relay with the same words.
+for (const already of [null, ['instance-1']]) {
+  const siblings = ['stranger', instance].map((instanceId) => ({ instanceId, name: 'Bottich', deployment: 'container', sealed: true }));
+  const saved = [];
+  let kept = null;
+  const RelayConnectScreen = connectScreen({
+    relayClientFor: () => ({ subscribe: () => () => {}, siblings: () => siblings }),
+    connections: { add: async (conn) => void saved.push(conn.instanceId), known: already, vouch: async (_group, id) => (kept = [saved.length, id]) },
+  });
+  const screen = mount(() => RelayConnectScreen({ onConnected() {}, onBack() {} }));
+  const find = (test) => screen.shown().elements.find((e) => test(e.type, e.props))?.props;
+  await screen.settle();
+  find((type) => type === 'QRScanner').onScanned(`${phrase}\n${digits}`);
+  await screen.settle();
+  find((type, props) => type === 'GlimButton' && props.label === 'relay.saveOneButton')?.onPress();
+  await screen.settle();
+  await new Promise((r) => setTimeout(r, 10));
+  expect('the instance that shows the code is the one saved', saved, [instance]);
+  expect('and stands for the group once it is saved', kept, [1, instance]);
+  screen.unmount();
+}
+
 if (problems.length) {
   console.error('The app reads the pairing code differently from how the server writes it:\n' + problems.map((p) => '  ' + p).join('\n'));
   process.exit(1);
 }
-console.log(`Pairing codes: ${rows.length} server cases and the app's own read as written, the relay field dials what the server dials, and Add saves once.`);
+console.log(`Pairing codes: ${rows.length} server cases and the app's own read as written, the words search the relay that came with them, and Add saves once.`);

@@ -385,11 +385,12 @@ const view = {
     fetchPriorities: async () => ['highest', 'higher', 'high', 'default', 'low', 'lower', 'lowest'].map((id, i) => ({ id, value: 3 - i })),
   },
   '../i18n/I18nContext': { useT: () => ({ t, lang: 'en' }) },
-  '../theme/AppearanceContext': { useAppearance: () => ({ c: {}, corners: {}, accentInk: '' }) },
+  '../theme/AppearanceContext': { useAppearance: () => ({ c: {}, corners: {}, accentGlyph: '' }) },
   '../theme/layout': { useScreenTop: () => 56 },
   '../theme/MotionContext': { useMotion: () => ({ motion: 'off' }) },
   '../theme/tokens': { TYPE: {} },
   'react-native-safe-area-context': { useSafeAreaInsets: () => ({ top: 24, bottom: 48, left: 0, right: 0 }) },
+  '../components/ButtonRow': { ButtonRow: 'ButtonRow' },
   '../components/glim': {
     CardButton: 'CardButton',
     EmptyState: 'EmptyState',
@@ -412,7 +413,7 @@ const view = {
     Trash: 'Trash',
   },
   '../components/InfoTip': { InfoTip: 'InfoTip' },
-  '../components/ConfirmDialog': { ConfirmDialog: 'ConfirmDialog' },
+  '../components/shell': { SubHead: 'SubHead' },
   '../components/Moving': { MovingScroll: 'MovingScroll', NoArrival: 'NoArrival' },
   '../components/Text': { Text: 'Text', TextInput: 'TextInput' },
   '../components/TaskEdit': { EditBox: 'EditBox', EditField: 'EditField', PickChips: 'PickChips' },
@@ -511,6 +512,37 @@ async function editor(open, more = {}) {
   const open = h.of('SubscriptionEdit').open;
   expect('a row opens the editor on itself', [open.was, open.row.url], ['https://www.youtube.com/@b', 'https://www.youtube.com/@b']);
   expect('with what the instance knows of it', h.of('SubscriptionEdit').health?.error, 'yt-dlp: channel not found');
+}
+
+{
+  stored = [
+    { url: 'https://a.example/feed.xml', intervalMinutes: 0, title: 'A', disabled: false },
+    { url: 'https://b.example/feed.xml', intervalMinutes: 0, title: 'B', disabled: true },
+  ];
+  const s = mount(() => screenMod.default({ conn, onBack: () => {} }));
+  await s.settle();
+  const toggles = () => s.shown().elements.filter((e) => e.type === 'GlimToggle');
+  expect('each row has its switch', toggles().map((e) => [e.props.label, e.props.value]), [[t('subs.use'), true], [t('subs.use'), false]]);
+  expect('a switched-off row says so', handle(s).words().includes(t('edit.off')), true);
+  calls = [];
+  toggles()[0].props.onChange(false);
+  await s.settle();
+  expect('the switch turns its own row off and keeps the other', puts().map((c) => c.body), [[
+    { url: 'https://a.example/feed.xml', intervalMinutes: 0, title: 'A', disabled: true },
+    { url: 'https://b.example/feed.xml', intervalMinutes: 0, title: 'B', disabled: true },
+  ]]);
+  refuse = (m) => (m === 'PUT' ? refusal.refusedCall(500, 'no') : null);
+  toggles()[1].props.onChange(true);
+  await s.settle();
+  refuse = () => null;
+  expect('a refused switch goes back', toggles().map((e) => e.props.value), [false, false]);
+}
+
+{
+  stored = [{ url: 'https://a.example/feed.xml', intervalMinutes: 0 }];
+  const s = mount(() => screenMod.default({ conn, onBack: () => {} }));
+  await s.settle();
+  expect('an instance that cannot switch one off gets no switch', s.shown().elements.some((e) => e.type === 'GlimToggle'), false);
 }
 
 {
@@ -763,10 +795,9 @@ async function editor(open, more = {}) {
     { url: 'https://b.example/feed.xml', intervalMinutes: 0 },
   ];
   const e = await editor({ was: 'https://a.example/feed.xml', row: stored[0] });
-  await e.press('subs.remove');
-  expect('remove asks first', e.of('ConfirmDialog').visible, true);
+  expect('remove asks on its first press', e.of('GlimButton', t('subs.remove'))?.ask, t('ask.remove'));
   calls = [];
-  await e.of('ConfirmDialog').onConfirm();
+  await e.press('subs.remove');
   await e.w.settle();
   expect('and then writes the list without the row', puts()[0]?.body.map((r) => r.url), ['https://b.example/feed.xml']);
   expect('and closes', [e.said.saved.length, e.said.closed], [1, 1]);
@@ -778,11 +809,11 @@ async function editor(open, more = {}) {
   const page = e.w.shown().elements.find((el) => el.type === 'MovingScroll');
   const bottom = [page.props.contentContainerStyle].flat().reduce((n, st) => st?.paddingBottom ?? n, 0);
   expect('the end of the form scrolls clear of the navigation bar', bottom >= 48 + 32, true);
-  // The innermost view around the button, which the walk reaches last.
+  // The innermost row around the button, which the walk reaches last.
   const rowOf = (key) =>
     e.w
       .shown()
-      .elements.filter((el) => el.type === 'View' && inside(el).some((x) => x.type === 'GlimButton' && x.props.label === t(key)))
+      .elements.filter((el) => el.type === 'ButtonRow' && inside(el).some((x) => x.type === 'GlimButton' && x.props.label === t(key)))
       .at(-1);
   const saveRow = rowOf('subs.save');
   expect('remove stands apart from cancel and save, so both keep their words whole', [
@@ -814,7 +845,8 @@ async function editor(open, more = {}) {
   const cardMod = compile(join(here, 'src', 'components', 'SubscriptionsCard.tsx'), {
     ...view,
     ...local,
-    './glim': { ...view['../components/glim'], UnavailableNotice: 'UnavailableNotice' },
+    './glim': view['../components/glim'],
+    './rows': { Chev: 'Chev' },
   });
   const opened = [];
   const home = { id: 'home', name: 'Home' };
@@ -828,7 +860,7 @@ async function editor(open, more = {}) {
   buttons[1].props.onPress();
   expect('and open the one pressed', opened, ['office']);
   const none = mount(() => cardMod.SubscriptionsCard({ hue: 11, connections: [], onOpen: () => {} }));
-  expect('without a connection they say what is missing', none.shown().elements.find((e) => e.type === 'UnavailableNotice')?.props.reason, t('subs.settingsNone'));
+  expect('without a connection they say what is missing', none.shown().elements.find((e) => e.type === 'EmptyState')?.props.title, t('subs.settingsNone'));
 }
 
 // The words, in both languages the screen is written in.
@@ -903,6 +935,15 @@ async function editor(open, more = {}) {
   await s.settle();
   refuse = () => null;
   expect('a file that is no OPML is said in the app\'s words', h.words().includes(t('subs.opmlInvalid')), true);
+
+  refuse = (m, path) =>
+    path === '/feeds/opml' && m === 'POST'
+      ? refusal.refusedCall(400, '{"error":"too many","code":"opmlTooMany","params":{"n":"2000"}}')
+      : null;
+  await h.press('subs.importOpml');
+  await s.settle();
+  refuse = () => null;
+  expect('a file with too many feeds is refused with the limit', h.words().includes(t('subs.opmlTooMany', { n: 2000 })), true);
 
   opmlOut = { opml: '<opml/>', exported: 2, leftOut: 1, hidden: 1 };
   savedOpml = [];

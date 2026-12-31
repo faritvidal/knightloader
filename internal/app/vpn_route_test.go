@@ -95,9 +95,9 @@ func handedOver(a *App, task core.Task) {
 	a.mu.Unlock()
 }
 
-func TestAFileAUsenetServiceFetchedGoesThroughTheTunnel(t *testing.T) {
+func TestAFileAUsenetServiceFetchedFollowsDebrid(t *testing.T) {
 	skipRealTransfersUnderRace(t)
-	a := vpnApp(t, vpnconn.Routes{Usenet: true})
+	a := vpnApp(t, vpnconn.Routes{Debrid: true})
 	handedOver(a, core.Task{ID: "u1", URL: "nzb://job/1", Resolver: usenet.ResolverID, Dir: t.TempDir()})
 
 	engineHandoff{a.Engine, a}.Handover("u1", exitURL, 1, nil)
@@ -142,7 +142,7 @@ func TestTheLinkCheckGoesThroughTheTunnelWithHostersOn(t *testing.T) {
 func TestEachSwitchCarriesTheAppsOwnRequestsOfItsKind(t *testing.T) {
 	a := newAccountsTestApp(t)
 	connectedVPN(t, a)
-	a.VPN.SetRoutes(vpnconn.Routes{Hosters: true, Debrid: true, Ytdlp: true, Usenet: true})
+	a.VPN.SetRoutes(vpnconn.Routes{Torrents: true, Hosters: true, Debrid: true, Ytdlp: true, Usenet: true})
 	for tr, class := range vpnClasses {
 		c := httpx.New(httpx.Options{Class: class, Timeout: 15 * time.Second})
 		resp, err := c.Get(exitURL)
@@ -293,7 +293,7 @@ func TestTheDebridDriveReadsThroughTheTunnelWithDebridOn(t *testing.T) {
 	connectedVPN(t, a)
 	a.VPN.SetRoutes(vpnconn.Routes{Debrid: true})
 	a.bmu.Lock()
-	a.debrid["realdebrid"] = a.torrentsVia("realdebrid", driveAccount{}, &routeSpy{name: "links", events: make(chan string, 4)}, engineHandoff{a.Engine, a})
+	a.debrid["realdebrid"] = a.torrentsVia("realdebrid", driveAccount{}, &routeSpy{name: "links", events: make(chan string, 4)}, engineHandoff{a.Engine, a}, a.onUpdate)
 	a.bmu.Unlock()
 
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

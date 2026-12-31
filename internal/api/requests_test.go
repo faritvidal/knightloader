@@ -211,6 +211,14 @@ func TestACrossSiteWriteIsRefusedEverywhere(t *testing.T) {
 			t.Errorf("a form login marked %s answered %d, want 200", site, code)
 		}
 	}
+	for _, path := range []string{"/api/ytdlp/link?url=http://nas.lan/", "/api/usenet/search?q=x"} {
+		if code := send(http.MethodGet, path, "", "", "cross-site"); code != http.StatusForbidden {
+			t.Errorf("a cross-site GET %s answered %d, want 403: it makes this instance ask somebody", path, code)
+		}
+	}
+	if code := send(http.MethodGet, "/api/usenet/search?q=x", "", "", "same-origin"); code != http.StatusOK {
+		t.Errorf("the interface's own search answered %d, want 200", code)
+	}
 	if code := send(http.MethodGet, "/api/health", "", "", "cross-site"); code != http.StatusOK {
 		t.Errorf("a cross-site GET answered %d, want 200: another site cannot read the answer", code)
 	}

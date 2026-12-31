@@ -283,7 +283,9 @@ func TestAPageWithoutALinkIsLoggedWithWhatItShowsAndNoSessionIDs(t *testing.T) {
 	b, _, ups, _ := newFreeBackend(srv)
 
 	b.Download("t1", link, nil, 1)
-	awaitSettled(t, ups)
+	if u := awaitSettled(t, ups); !u.Final {
+		t.Errorf("failed with %+v, want no other try with another captcha", u)
+	}
 	got := lines()
 	want := "rapidgator: no download link after the captcha for file " + fileID +
 		", answer sent 0s after the countdown (failed_on_captcha not set): the page shows no error" +
@@ -388,6 +390,30 @@ func TestALoggedPathKeepsTheSitesPageNamesAndDropsWhatFollowsAnID(t *testing.T) 
 	} {
 		if got := sitePath(tt.path); got != tt.want {
 			t.Errorf("sitePath(%q) = %q, want %q", tt.path, got, tt.want)
+		}
+	}
+}
+
+func TestTextThatReadsLikeADownloadLinkIsNotTakenForOne(t *testing.T) {
+	const text = `<p>http://other.example/download/x</p>`
+	if got, err := freeLink(text); err == nil {
+		t.Errorf("the text gave %q", got)
+	}
+	const link = "https://pr1.rapidgator.net/download/abc/a.rar"
+	if got, err := freeLink(text + `<a class="btn" href="` + link + `">Download</a>`); err != nil || got != link {
+		t.Errorf("freeLink = %q, %v; want the button's link", got, err)
+	}
+}
+
+func TestTheFreePagesNextStepsStayOnTheSite(t *testing.T) {
+	for _, page := range []string{
+		"var startTimerUrl = '@other.example/x';",
+		"var startTimerUrl = '.other.example/x';",
+		`<form action="@other.example/x">`,
+		`<form action="https://other.example/x">`,
+	} {
+		if startTimerPattern.MatchString(page) || formAction.MatchString(page) {
+			t.Errorf("%s was taken for a path on the site", page)
 		}
 	}
 }

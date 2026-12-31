@@ -15,7 +15,9 @@
 // will retry a download next.
 //
 // The router password is substituted into arguments, URLs and bodies, so every
-// error passes through one redaction step on its way out.
+// error passes through one redaction step on its way out. A program can also
+// read the login from its environment, which other accounts on the computer
+// cannot see, unlike an argument.
 //
 // A request that reboots the router often kills the connection before an
 // answer arrives, and that transport error fails the run. Point the last step
@@ -45,9 +47,9 @@ type Doer interface {
 	Do(*http.Request) (*http.Response, error)
 }
 
-// Runner executes an external program. Tests replace it so no test spawns a
-// process.
-type Runner func(ctx context.Context, name string, args ...string) error
+// Runner executes an external program with env on top of its environment. Tests
+// replace it so no test spawns a process.
+type Runner func(ctx context.Context, env []string, name string, args ...string) error
 
 // Options configures a Reconnector. Every field but Config has a working
 // default.
@@ -56,10 +58,13 @@ type Options struct {
 	// settings change uses the credentials that are current.
 	Config func() Config
 
-	HTTP  Doer   // defaults to a dedicated client with a timeout
-	Run   Runner // defaults to os/exec
-	Now   func() time.Time
-	Sleep func(ctx context.Context, d time.Duration) error
+	HTTP Doer // defaults to a dedicated client with a timeout
+	// Gateway makes the UPnP requests and must not follow redirects, which
+	// would lead them away from the gateway. It defaults to HTTP.
+	Gateway Doer
+	Run     Runner // defaults to os/exec
+	Now     func() time.Time
+	Sleep   func(ctx context.Context, d time.Duration) error
 
 	// Discover finds UPnP gateways. It defaults to an SSDP multicast search;
 	// tests replace it so no test sends a datagram.
@@ -85,6 +90,7 @@ type Result struct {
 type Reconnector struct {
 	config   func() Config
 	http     Doer
+	gateway  Doer
 	run      Runner
 	now      func() time.Time
 	sleep    func(ctx context.Context, d time.Duration) error
@@ -140,6 +146,7 @@ func New(o Options) (*Reconnector, error) {
 	r := &Reconnector{
 		config:   o.Config,
 		http:     o.HTTP,
+		gateway:  o.Gateway,
 		run:      o.Run,
 		now:      o.Now,
 		sleep:    o.Sleep,
@@ -150,6 +157,9 @@ func New(o Options) (*Reconnector, error) {
 		// http.DefaultClient has no timeout. The app passes an internal/httpx
 		// client; this fallback keeps the package free of that dependency.
 		r.http = &http.Client{Timeout: requestTimeout}
+	}
+	if r.gateway == nil {
+		r.gateway = r.http
 	}
 	if r.run == nil {
 		r.run = execRunner
@@ -288,7 +298,7 @@ func (r *Reconnector) invoke(ctx context.Context, cfg Config, ip netip.Addr) err
 		for i, a := range cfg.Args {
 			args[i] = expandVars(a, vars)
 		}
-		if err := r.runFor(ctx, cfg, expandVars(cfg.Command, vars), args); err != nil {
+		if err := r.runFor(ctx, cfg, environ(vars), expandVars(cfg.Command, vars), args); err != nil {
 			return fmt.Errorf("reconnect: %s: %w", cfg.Command, err)
 		}
 		return nil
@@ -313,10 +323,14 @@ func (r *Reconnector) invoke(ctx context.Context, cfg Config, ip netip.Addr) err
 // wait gets afterwards. A program that hangs, an ssh session to a router that
 // rebooted under it, would otherwise hold the reconnector and every caller
 // waiting on it until shutdown.
-func (r *Reconnector) runFor(ctx context.Context, cfg Config, name string, args []string) error {
+func (r *Reconnector) runFor(ctx context.Context, cfg Config, env []string, name string, args []string) error {
 	ctx, cancel := context.WithTimeout(ctx, cfg.Timeout())
 	defer cancel()
-	err := r.run(ctx, name, args...)
+	err := r.run(ctx, env, name, args...)
+	var failed *outputError
+	if errors.As(err, &failed) {
+		failed.output = cfg.redactText(failed.output)
+	}
 	if err != nil && errors.Is(ctx.Err(), context.DeadlineExceeded) {
 		return fmt.Errorf("still running after %s, so it was stopped: %w", cfg.Timeout(), err)
 	}
@@ -459,19 +473,33 @@ func drain(resp *http.Response) {
 // configured program is started (see execx.Run), so a cancelled run ends
 // whatever the program started too. It quotes the program's output in the
 // error, since the exit status alone never says which line of a script gave up.
-func execRunner(ctx context.Context, name string, args ...string) error {
-	out, err := execx.Run(ctx, name, args, nil)
+func execRunner(ctx context.Context, env []string, name string, args ...string) error {
+	out, err := execx.Run(ctx, name, args, env)
 	if err == nil {
 		return nil
 	}
 	if text := strings.TrimSpace(out); text != "" {
-		if len(text) > maxCommandOutput {
-			text = text[:maxCommandOutput] + "..."
-		}
-		return fmt.Errorf("%w: %s", err, text)
+		return &outputError{err: err, output: text}
 	}
 	return err
 }
+
+// outputError is a failed program with all it printed, which is cut only when
+// it is shown: a password the cut had gone through would not be recognised.
+type outputError struct {
+	err    error
+	output string
+}
+
+func (e *outputError) Error() string {
+	text := e.output
+	if len(text) > maxCommandOutput {
+		text = text[:maxCommandOutput] + "..."
+	}
+	return fmt.Sprintf("%v: %s", e.err, text)
+}
+
+func (e *outputError) Unwrap() error { return e.err }
 
 // sleepCtx is the default wait. It returns as soon as the context is
 // cancelled.

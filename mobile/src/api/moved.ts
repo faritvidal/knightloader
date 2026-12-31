@@ -19,7 +19,7 @@ export interface PairingKeys {
 
 const HEX_KEY = /^[0-9a-f]{64}$/;
 
-/** How long the phone waits before it asks a group again whether it moved. */
+/** How long the phone waits before it asks an instance again whether its group moved. */
 const MOVED_CHECK_MS = 5 * 60 * 1000;
 
 /** hexOf is the 32-byte key k, base64 as Go marshals a []byte, in hex, or '' for anything else. */
@@ -78,11 +78,11 @@ export function currentConnection(conn: ServerConnection): ServerConnection {
 
 const asked = new Map<string, number>();
 
-/** askDue reports whether conn's group is to be asked again whether it moved, and counts it asked if so. */
+/** askDue reports whether conn's instance is to be asked again whether its group moved, and counts it asked if so. */
 export function askDue(conn: ServerConnection, now: number): boolean {
-  const group = groupOf(conn);
-  const last = asked.get(group);
+  const instance = groupOf(conn) + conn.instanceId;
+  const last = asked.get(instance);
   if (last !== undefined && now - last < MOVED_CHECK_MS) return false;
-  asked.set(group, now);
+  asked.set(instance, now);
   return true;
 }

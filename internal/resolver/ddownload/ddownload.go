@@ -45,14 +45,15 @@ var Site = &xfs.Site{
 		Countdown:    []*regexp.Regexp{regexp.MustCompile(`id="dk2CountdownNum"[^>]*>\s*(\d+)`)},
 		WrongCaptcha: regexp.MustCompile(`>\s*Wrong captcha`),
 		// The download servers answer on a port of their own, under /d/, and
-		// so does ddownload itself.
-		Link:     []*regexp.Regexp{regexp.MustCompile(`(https?://[\w.-]+(?::\d+)?/d/[^"'<>\s]+)`)},
+		// so does ddownload itself. Only a link counts, since the page shows
+		// the file's name as well.
+		Link:     []*regexp.Regexp{regexp.MustCompile(`(?:^|href=|location(?:\.href)?\s*=\s*)["'](https?://[\w.-]+(?::\d+)?/d/[^"'<>\s]+)["']`)},
 		SignedIn: regexp.MustCompile(`<a\b[^<>]*href="[^"]*(?:[?&]op=logout|/logout)"`),
 	},
 }
 
 // trafficMax is what a premium plan gets per day, in megabytes, when the
-// account page does not say, as JDownloader assumes.
+// account page does not say.
 const trafficMax = 200000
 
 var (

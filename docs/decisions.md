@@ -34,8 +34,8 @@ default to 1000, the image's `knight`; 0, or a value that is not a number, stops
 the start.
 
 Started as any other account, none of this runs and PUID and PGID are not read.
-That is Unraid, whose template passes `--user 99:100`, and any other `--user`,
-`runAsUser` or rootless Docker. A server started as root outside a container
+That is any `--user`, such as the `99:100` in older versions of the Unraid
+template, and `runAsUser`. A server started as root outside a container
 switches just the same.
 
 Only an empty folder is handed over, and only the folder itself. A folder with
@@ -46,14 +46,29 @@ the chown to run on the host.
 
 The switch is Go, in `main`, rather than a shell script, so that root does
 nothing but the hand-over and the switch: no listener, no file in the data
-directory, no JDownloader. The bridge runs after the switch as well. `tini` stays PID 1 as root; it reaps children and forwards signals, and
-starts nothing but the server.
+directory. The bridge runs after the switch as well. `tini` stays PID 1 as
+root. It reaps children, forwards signals and starts nothing but the
+server.
+
+Root alone may read the mainboard's UUID, which opens `key.json` after a restart.
+So `privdrop.Drop` reads the machine's identifiers before the switch and
+`privdrop.MachineIDs` answers with them from memory. After the switch the real,
+the effective and the saved uid are all PUID. The kernel gives every file to
+PUID:PGID, whether it was downloaded, unpacked or moved, and neither the server
+nor a program it starts can become root again.
+
+Rejected: a server that stays root and changes the owner after each write. Dozens
+of places create, rename or unpack files, libraries among them, and one without
+its chown leaves a file on the share that nobody can delete over SMB. Keeping
+root only as the saved uid would get the owners right, but whoever takes over
+the server would have root in the container, and nothing after the start needs
+it.
 
 The two kinds of variable need different things. A umask belongs to the
 process, any process may set its own, and the children it starts (yt-dlp,
-ffmpeg, the headless JDownloader) inherit it, so honouring UMASK needs no
-privilege at all. Changing the uid does, which is why PUID and PGID depend on how
-the container was started.
+ffmpeg, qBittorrent) inherit it, so honouring UMASK needs no privilege at all.
+Changing the uid does, which is why PUID and PGID depend on how the container
+was started.
 
 For the mask to decide anything, every file a download produces is requested as
 0666 and every folder as 0777 (`internal/filemode`), extracted files included.
@@ -66,9 +81,7 @@ when it completes, before the app moves them on.
 
 The mask widens nothing the app keeps for itself. The database, settings, keys,
 sessions and backups are written with explicit modes, and a umask only takes
-bits away. JDownloader is the one child that writes secrets with modes of its
-own choosing, the hoster logins it is handed, so its folder in the data
-directory is kept at 0700.
+bits away.
 
 Three consequences are load-bearing and must not be "tidied":
 
@@ -85,8 +98,33 @@ Three consequences are load-bearing and must not be "tidied":
   differs from the one the switch falls back to. The `image` job in
   `.github/workflows/ci.yml` builds the image and runs
   `scripts/image-ownership.sh`, which starts it as root on fresh bind mounts and
-  checks the ids the server runs with, the owners of the folders it took over,
-  `--user 99:100`, and that a folder with a file in it keeps root as its owner.
+  checks the ids of the server and of a program it starts, the owners of what
+  both write and of the folders the server took over, `--user 99:100`, a
+  container without the right to change an owner, and that a folder with a file
+  in it keeps root as its owner. `internal/privdrop` has a test of the switch
+  that needs root, which the `server-race` job runs with sudo.
+
+## Encryption: one password, and a machine that opens by itself
+
+**Built:** the access password encrypts what the data folder holds and locks the
+backups. The key lies beside the data in `key.json`, sealed to the machine, to
+the password and to five recovery codes. The same five codes stand in for a
+forgotten password and for the authenticator app at the sign-in.
+
+**Not built:** a backup password, a master password for the desktop app, a key in
+an environment variable, and a password prompt at every start.
+
+A server restarts at night, after an update or a power cut, and its downloads
+have to go on without anyone there. So the machine opens the key by itself. That
+protects a copied folder. It does not protect against somebody who has the whole
+machine.
+
+`KL_APP_KEY` asked people to make a key, keep it and put it into the template.
+An install that lost it could not start. The variable is read once, to take over
+the key of an older install.
+
+Files are sealed only while a password exists. Without one, a change of
+mainboard would lock the owner out of their own data with no other way in.
 
 ## Metrics: a guarded route and a switch that ships off
 
@@ -161,15 +199,15 @@ points at the UPnP button, which is the thing that CAN be pressed.
 
 ## The components: fetched, verified and kept current behind one switch
 
-**Built:** yt-dlp, ffmpeg, Deno, the desktop app's Java and JDownloader are kept
-current by one switch, **Update components automatically**, which ships on.
-While it is on, the app asks after yt-dlp once a day and after the others once
-a week, and downloads only a version newer than the one in use. Every fetch
-verifies its checksum, proves the program RUNS on this machine, and only then
-swaps it in. **Update components** on the Components card runs the same updates at
-once, whatever the switch says. When each component was last asked after is
-kept in `tools/checks.json` in the data folder, so a restart does not ask again
-before one is due.
+**Built:** yt-dlp, ffmpeg and Deno are kept current by one switch, **Update
+components automatically**, which ships on. While it is on, the app asks after
+yt-dlp once a day and after the others once a week, and downloads only a
+version newer than the one in use. Every fetch verifies its checksum, proves
+the program RUNS on this machine, and only then swaps it in. **Update
+components** on the Components card runs the same updates at once, whatever the
+switch says. When each component was last asked after is kept in
+`tools/checks.json` in the data folder, so a restart does not ask again before
+one is due.
 
 **Not built:** a switch per component, and a switch that only checks. One
 switch is what somebody looking for "keep this current" expects to find, and a
@@ -195,16 +233,16 @@ answer would make updating yt-dlp a silent no-op in exactly the situation it
 exists for. The card says plainly which yt-dlp runs.
 
 The desktop app fetches yt-dlp rather than shipping it, like every other
-component, because a video link that no yt-dlp reads falls through to
-JDownloader and lands as one plain row, and the copy the app keeps current is
-the fetched one anyway: the program's folder is read-only to the app. The
-installer on Windows and Linux fetches it into the data folder, checked against
-the release's signed `SHA2-256SUMS`, as the last step of the install. The macOS app, a
-copy from the zip, the Flatpak and a silent install fetch it at the first
-start, where the app finds none. The Windows and Linux zips stay the program
-alone, because every installed copy updates itself from them and refuses a zip
-that holds more. A yt-dlp beside the program, which older installs carry, ranks
-below a fetched one and below `KL_YTDLP`.
+component, because a video link that no yt-dlp reads fails, and the copy the
+app keeps current is the fetched one anyway: the program's folder is read-only
+to the app. The app fetches it at its first start, where it finds none, into the
+data folder, checked against the release's signed `SHA2-256SUMS`. The installer
+does not, because on Windows it runs as an administrator and would start the
+fetched copy from a folder every program of that person can write to. The same
+goes for ffmpeg, Deno and qBittorrent. The Windows and Linux
+zips stay the program alone, because every installed copy updates itself from
+them and refuses a zip that holds more. A yt-dlp beside the program, which
+older installs carry, ranks below a fetched one and below `KL_YTDLP`.
 
 ffmpeg is fetched rather than shipped. It is about 180 MB on Windows, more than
 the program and yt-dlp together, and most of a download that is never needed
@@ -414,24 +452,23 @@ would belong to every fork and every script that copies it, and whatever they
 did with it would be done under KnightLoader's name, up to the service
 withdrawing it from every installation at once. A setting or a variable would
 only move the same problem to wherever people paste their configuration. The
-cost is that a build from source opens no `.dlc` itself and hands every one to
-the JDownloader backend; CI builds and tests without the secrets. The key does
-end up in the shipped binary, and somebody determined can dig it out of there.
-What keeping it out of the source prevents is publishing it next to the code.
+cost is that a build from source opens no `.dlc` at all. CI builds and tests
+without the secrets. The key does end up in the shipped binary, and somebody
+determined can dig it out of there. What keeping it out of the source prevents
+is publishing it next to the code.
 
 ## Torrents: qBittorrent, run by KnightLoader
 
 **Built:** a qbittorrent-nox that KnightLoader fetches, starts on `127.0.0.1`
-with a WebUI login it generates, watches and stops with itself, the way it
-runs its JDownloader. The version is pinned in
-`internal/qbittorrent/nox/versions.json`, with the SHA-256 of every build, and
-moves only when somebody picks another one. An install where nobody picked one
-runs the table's default, the newest build. Linux and the container fetch the
-static build from userdocs/qbittorrent-nox-static at run time. Windows and
-macOS fetch a build without a window that `qbittorrent-nox.yml` makes. Every
-KnightLoader release carries those builds with their sources, and an app
-fetches them from the release it is, so the files always match its table and
-no release of their own is needed.
+with a WebUI login it generates, watches and stops with itself. The version is
+pinned in `internal/qbittorrent/nox/versions.json`, with the SHA-256 of every
+build, and moves only when somebody picks another one. An install where nobody
+picked one runs the table's default, the newest build. Linux and the container
+fetch the static build from userdocs/qbittorrent-nox-static at run time.
+Windows and macOS fetch a build without a window that `qbittorrent-nox.yml`
+makes. Every KnightLoader release carries those builds with their sources, and
+an app fetches them from the release it is, so the files always match its table
+and no release of their own is needed.
 
 Every torrent runs in it. KnightLoader keeps the decisions it made before,
 where a torrent lands, which files it fetches, which trackers it may use and

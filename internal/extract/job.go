@@ -32,6 +32,7 @@ import (
 	"time"
 
 	"github.com/junkerderprovinz/knightloader/internal/filemode"
+	"github.com/junkerderprovinz/knightloader/internal/webmark"
 )
 
 // DefaultDepth is how many archives deep a job follows when the caller does not
@@ -217,7 +218,7 @@ func Run(ctx context.Context, req Request) (*Outcome, error) {
 	}
 	defer func() { <-slot }()
 
-	s := &sink{ctx: ctx, report: req.OnProgress}
+	s := &sink{ctx: ctx, report: req.OnProgress, limit: streamLimit(setSize(req.Path))}
 	bound.Store(s)
 	defer bound.Store(nil)
 
@@ -253,6 +254,8 @@ type step struct {
 type sink struct {
 	ctx    context.Context
 	report func(Progress)
+	// limit is the most the whole job may write.
+	limit int64
 
 	mu        sync.Mutex
 	archive   string
@@ -356,6 +359,10 @@ func (s *sink) run(ctx context.Context, req Request) (*Outcome, error) {
 		if err != nil {
 			if cur.depth == 0 {
 				return nil, err
+			}
+			if errors.Is(err, ErrDestinationTaken) {
+				out.Nested--
+				continue
 			}
 			// Source trees ship broken archives as test data for their own
 			// decompressors. The release around them opened fine, so they stay
@@ -572,6 +579,7 @@ func (s *sink) join(first string) (string, []string, error) {
 	if err := f.Close(); err != nil {
 		return "", nil, err
 	}
+	webmark.Set(target)
 	return target, parts, nil
 }
 
@@ -690,6 +698,9 @@ func (s *sink) pipe(f *os.File, r io.Reader) (int64, error) {
 		}
 		n, rerr := r.Read(buf)
 		if n > 0 {
+			if s.exceeds(int64(n)) {
+				return total, ErrStreamTooLarge
+			}
 			w, werr := f.Write(buf[:n])
 			total += int64(w)
 			s.add(int64(w))
@@ -720,6 +731,13 @@ func (s *sink) add(n int64) {
 	s.bytes += n
 	s.unpacked += n
 	s.mu.Unlock()
+}
+
+// exceeds reports whether n more bytes would take the job past its limit.
+func (s *sink) exceeds(n int64) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.bytes+n > s.limit
 }
 
 func (s *sink) finish(out *Outcome) {
@@ -874,6 +892,38 @@ func VolumeRank(name string) int {
 		return math.MaxInt
 	}
 	return 1
+}
+
+// setSize is what the archive at path takes on disk, with every other part of
+// its set.
+func setSize(path string) int64 {
+	name := filepath.Base(path)
+	entries, err := os.ReadDir(filepath.Dir(path))
+	if err != nil {
+		return 0
+	}
+	var size int64
+	for _, e := range entries {
+		if e.Name() != name && !sameSet(e.Name(), name) {
+			continue
+		}
+		if fi, err := os.Stat(filepath.Join(filepath.Dir(path), e.Name())); err == nil && fi.Mode().IsRegular() {
+			size += fi.Size()
+		}
+	}
+	return size
+}
+
+// sameSet reports whether two files are parts of one archive or of one plain
+// split file.
+func sameSet(a, b string) bool {
+	if stem, _, ok := SplitPart(a); ok {
+		other, _, ok := SplitPart(b)
+		return ok && stem == other
+	}
+	key, ok := SetKey(a)
+	other, _ := SetKey(b)
+	return ok && key == other
 }
 
 // cleanKey is a path in the one spelling the worklist compares by.

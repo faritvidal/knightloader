@@ -64,7 +64,7 @@ func (a *App) ConfirmTasks(ids []string, batch confirm.Config, trigger confirm.T
 		a.StartTasks(result.Start)
 	}
 	if len(result.Remove) > 0 {
-		a.RemoveTasks(result.Remove, false)
+		a.RemoveTasks(result.Remove, EraseNothing)
 	}
 	return result
 }

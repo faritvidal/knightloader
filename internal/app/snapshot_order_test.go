@@ -27,7 +27,7 @@ func TestARemovalDuringASnapshotArrivesAfterIt(t *testing.T) {
 	a.WithTasks(func(tasks []*core.Task) {
 		a.Hub.Add(fc)
 		go func() {
-			a.Remove("1", false)
+			a.Remove("1", EraseNothing)
 			close(removed)
 		}()
 		time.Sleep(200 * time.Millisecond)

@@ -29,6 +29,9 @@ const appearance = compile(theme('appearance.ts'), {
   './contrast': compile(theme('contrast.ts'), {}),
 });
 
+const speedUnits = [];
+const deviceLooks = [];
+
 function start(stored = {}) {
   const store = new Map(Object.entries(stored));
   const AsyncStorage = {
@@ -37,14 +40,15 @@ function start(stored = {}) {
     removeItem: async (k) => void store.delete(k),
   };
   const { AppearanceProvider } = compile(theme('AppearanceContext.tsx'), {
-    'react-native': { useColorScheme: () => 'dark' },
+    'react-native': { useColorScheme: () => 'dark', Appearance: { setColorScheme: (look) => void deviceLooks.push(look) } },
     '@react-native-async-storage/async-storage': { __esModule: true, default: AsyncStorage },
     './appearance': appearance,
     './accentSource': accentSource,
     './discoLoop': discoLoop,
     './MotionContext': { useMotion: () => ({ chosen: 'subtle', reduced: false }) },
+    '../api/speedUnit': { takeSpeedUnit: (unit) => void speedUnits.push(unit) },
     './systemAccent': { useSystemTones: () => undefined, watchSystemAccent: () => () => {} },
-    './tokens': { TYPE: {}, cornersFor: () => ({}), inkFor: () => '', paletteFor: (look) => ({ look }) },
+    './tokens': { TYPE: {}, cornersFor: () => ({}), glyphFor: () => '', inkFor: () => '', paletteFor: (look) => ({ look }) },
   });
   const view = mount(() => AppearanceProvider({ children: null }));
   const now = () => view.shown().elements[0].props.value;
@@ -61,6 +65,10 @@ const glowing = { light: 'glow', glyphs: 'line', layout: 'flat' };
   now().setInstanceAppearance(glowing);
   await view.settle();
   expect('while following, the instance look shows', look(), ['glow', 'line', 'flat']);
+  now().setInstanceAppearance({ ...glowing, speedUnit: 'bits' });
+  now().setInstanceAppearance(undefined);
+  await view.settle();
+  expect('the unit for speeds is the instance\'s, and stays while it cannot be reached', speedUnits, [undefined, 'bits']);
   now().setInstanceAppearance({ light: 'neon', glyphs: 'bold', layout: 'grid' });
   await view.settle();
   expect('an instance value nobody offers draws the default', look(), ['edge', 'filled', 'cards']);
@@ -131,6 +139,23 @@ const glowing = { light: 'glow', glyphs: 'line', layout: 'flat' };
   now().snapshotAsLocal();
   await view.settle();
   expect("leaving it brings the phone's own tone back", tone(), [null, 'neutral']);
+}
+
+{
+  deviceLooks.length = 0;
+  const { view, now } = start({ 'glim-appearance-override': JSON.stringify({ theme: 'light' }) });
+  await view.settle();
+  now().setTheme('dark');
+  await view.settle();
+  now().setTheme(undefined);
+  await view.settle();
+  expect("Android's own surfaces wear the chosen look, or the phone's", deviceLooks, ['auto', 'light', 'dark', 'auto']);
+}
+
+{
+  const seeded = (rainbowSeed) => appearance.rainbowFromSettings({ rainbow: true, rainbowRotate: true, rainbowSeed });
+  expect('a seed below zero still gives every row a colour', appearance.rainbowAt(seeded(-1), 0), appearance.rainbowAt(seeded(7), 0));
+  expect('and one past the palette', appearance.rainbowAt(seeded(-8001), 3), appearance.rainbowAt(seeded(7), 3));
 }
 
 if (problems.length) {

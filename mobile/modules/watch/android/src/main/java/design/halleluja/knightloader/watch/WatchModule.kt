@@ -117,6 +117,10 @@ class WatchModule : Module() {
       Background.openVendorSettings(appContext.currentActivity ?: context)
     }
 
+    Function("lanAddress") {
+      lanAddress(context)
+    }
+
     Function("notify") { notice: NoticeRecord ->
       Notices.post(context, notice.toNotice())
     }

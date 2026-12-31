@@ -15,7 +15,8 @@
  * in storage.local after all, since a group that cannot be joined is worse.
  *
  * `defaultInstance` holds a relay instance id, so renaming a member keeps the
- * choice on the same machine.
+ * choice on the same machine. `approvedInstances` holds the ids of the
+ * instances this browser counts as the group's (approvedSiblings).
  */
 
 const SECRET_DB = 'knightloader';
@@ -67,15 +68,24 @@ async function readPhrase() {
   // the first time it is read.
   const { phrase } = await chrome.storage.local.get('phrase');
   if (typeof phrase !== 'string' || !phrase) return '';
+  let keys;
   try {
-    await secretStore('readwrite', (s) => s.put(phrase, 'phrase'));
+    keys = await secretStore('readwrite', (s) => {
+      const held = s.get('keys');
+      held.onsuccess = () => {
+        if (!held.result) s.put(phrase, 'phrase');
+      };
+      return held;
+    });
   } catch {
     // A store that can be read but not written is where writePhrase fell back
     // to storage.local, so the phrase stays there.
     return phrase;
   }
   await chrome.storage.local.remove('phrase');
-  return phrase;
+  // Content scripts can write storage.local, so a phrase in it does not
+  // replace the keys of the group this browser is in.
+  return keys ? '' : phrase;
 }
 
 /**
@@ -85,6 +95,7 @@ async function readPhrase() {
 async function writePhrase(phrase) {
   const normalised = String(phrase).trim().toLowerCase().split(/\s+/).filter(Boolean).join(' ');
   await decodePhrase(normalised);
+  if (normalised !== (await readPhrase()) && (await inGroup())) await endGroup();
   try {
     await secretStore('readwrite', (s) => {
       s.delete('keys');
@@ -97,18 +108,30 @@ async function writePhrase(phrase) {
   return normalised;
 }
 
-/** Leaves the group, dropping the phrase or the keys handed over, the member key, and with it the member id, and the default target. */
+/**
+ * endGroup drops what this browser kept about its group, and what it was
+ * allowed to pass on there. The clipboard watch would carry on in the next
+ * group without asking who else watches, and that group's instances would get
+ * the sign-ins allowed for this one, so passing them on waits for a click.
+ */
+async function endGroup() {
+  const { clipWatch, signinEnabled } = await chrome.storage.local.get(['clipWatch', 'signinEnabled']);
+  await chrome.storage.local.set({
+    ...(clipWatch === true && { clipWatch: false, clipNotice: 'noGroup' }),
+    ...(signinEnabled !== false && { signinEnabled: 'ask' }),
+  });
+  await chrome.storage.local.remove(['defaultInstance', 'approvedInstances', 'signinSites', 'signinHanded', 'signinChanged', 'signinReads']);
+}
+
+/** Leaves the group, dropping the phrase or the keys handed over and the member key, and with it the member id. */
 async function forgetGroup() {
-  // The watch sends to the group, so it ends with it rather than fail on every
-  // copy, or carry on in the next group joined without asking who else watches.
-  const { clipWatch } = await chrome.storage.local.get('clipWatch');
-  if (clipWatch === true) await chrome.storage.local.set({ clipWatch: false, clipNotice: 'noGroup' });
+  await endGroup();
   await secretStore('readwrite', (s) => {
     s.delete('memberKey');
     s.delete('keys');
     return s.delete('phrase');
   }).catch(() => {});
-  await chrome.storage.local.remove(['phrase', 'keys', 'memberKey', 'defaultInstance']);
+  await chrome.storage.local.remove(['phrase', 'keys', 'memberKey']);
 }
 
 /**
@@ -185,11 +208,17 @@ async function readGroupKeys() {
   return { key: moved.groupKey, frameKey: bytesOfHex(moved.frameKey), phrase: '', movedKey: moved.groupKey };
 }
 
+/** Whether this browser is still in the group `held` dialled, since another page can join a different one meanwhile. */
+async function stillIn(held) {
+  return (await readPhrase()) === held.phrase && ((await readMovedKeys())?.groupKey ?? '') === held.movedKey;
+}
+
 /**
  * followMove asks the instance this browser sends to whether the group moved
  * into a fortress, and follows it there with the keys it hands over, in place
- * of what `held` dialled with. The answer is signed by that instance's key,
- * so holding the old words is not enough to send the browser elsewhere.
+ * of what `held` dialled with. `siblings` are approved in the group and the
+ * answer is signed by that instance's key, so holding the old words is not
+ * enough to send the browser elsewhere.
  */
 async function followMove({ siblings, call }, held) {
   const target = defaultOf(siblings, await readDefaultTarget());
@@ -225,6 +254,127 @@ async function followMove({ siblings, call }, held) {
   }
 }
 
+/** How long an instance may take to say who is in the group before the others are heard without it. */
+const APPROVED_WAIT_MS = 4000;
+/** How long a page goes by its last answer while the same instances are online. */
+const APPROVED_CHECK_MS = 60 * 1000;
+let approvedChecked = { at: 0, online: '', waiting: [] };
+
+/** The ids of the instances this browser counts as the group's, or null before the first were settled. */
+async function readApproved() {
+  const { approvedInstances } = await chrome.storage.local.get('approvedInstances');
+  return Array.isArray(approvedInstances) ? approvedInstances : null;
+}
+
+/** Counts an instance the user picked as one of the group's. */
+async function confirmInstance(instanceId) {
+  const known = (await readApproved()) ?? [];
+  if (!known.includes(instanceId)) await chrome.storage.local.set({ approvedInstances: [...known, instanceId] });
+}
+
+/**
+ * approvedBy asks an instance who is approved in its group and resolves with
+ * their ids, 'removed' where it took this browser out, or null where it does
+ * not say.
+ */
+async function approvedBy(call, instanceId) {
+  let timer;
+  const late = new Promise((resolve) => (timer = setTimeout(resolve, APPROVED_WAIT_MS, null)));
+  const res = await Promise.race([call(instanceId, 'GET', '/api/group/apps').catch(() => null), late]);
+  clearTimeout(timer);
+  if (res?.status === 410 && res.body === 'removed') return 'removed';
+  if (res?.status !== 200) return null;
+  try {
+    const { members, away, behind } = JSON.parse(res.body);
+    const listed = [members, away, (behind ?? []).filter((d) => d?.kind === 'instance')].flatMap((l) => l ?? []);
+    return new Set(listed.map((m) => m?.id).filter((id) => typeof id === 'string'));
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * approvedAfter works out which instances count as the group's from what each
+ * of `lists`, by id, says of the others. With nobody known yet, everyone
+ * `online` has to list all the others: a stranger holding the words is missing
+ * from a real instance's list. From then on the known ones decide. One that
+ * another known one does not list is out, and a new one comes in once all of
+ * them list it and it lists them. null while it is not settled.
+ */
+function approvedAfter(known, online, lists) {
+  const listsAll = (id, others) => others.every((o) => o === id || lists.get(id).has(o));
+  if (!known) {
+    if (online.length === 0 || !online.every((id) => lists.has(id) && listsAll(id, online))) return null;
+    known = online;
+  }
+  const saying = (ids) => ids.filter((id) => lists.has(id));
+  const kept = known.filter((id) => saying(known).every((o) => o === id || lists.get(o).has(id)));
+  const voices = saying(kept);
+  if (voices.length === 0) return kept;
+  const joined = [...lists.get(voices[0])].filter(
+    (id) => !kept.includes(id) && voices.every((o) => lists.get(o).has(id)) && (!lists.has(id) || listsAll(id, kept)),
+  );
+  return [...kept, ...joined];
+}
+
+/**
+ * approvedSiblings splits who is on the relay by whether the group approved
+ * it. The words alone put an instance on the relay, one that was removed
+ * included, so `siblings` are those a known instance vouches for, as every
+ * instance keeps its own list. `waiting` are those nobody known has spoken
+ * against, which count once the user picks them. The default instance is one
+ * the user picked.
+ */
+async function approvedSiblings({ siblings, call }, held) {
+  const before = await readApproved();
+  const chosen = await readDefaultTarget();
+  const known = before ?? (chosen ? [chosen] : null);
+  const online = siblings.filter((s) => s.sealed || known?.includes(s.instanceId)).map((s) => s.instanceId);
+  const split = (approved, waiting) => ({
+    siblings: siblings.filter((s) => approved.includes(s.instanceId)),
+    waiting: siblings
+      .filter((s) => waiting.includes(s.instanceId) && !approved.includes(s.instanceId))
+      .map((s) => ({ ...s, waiting: true, key: fingerprintOfId(s.instanceId) })),
+  });
+  if (before && Date.now() - approvedChecked.at < APPROVED_CHECK_MS && approvedChecked.online === online.join()) {
+    return split(before, approvedChecked.waiting);
+  }
+
+  const lists = new Map();
+  let turnedAway = 0;
+  const ask = (ids) =>
+    Promise.all(
+      ids.map(async (id) => {
+        const says = await approvedBy(call, id);
+        if (says === 'removed') turnedAway++;
+        else if (says) lists.set(id, says);
+      }),
+    );
+  await ask(known ? online.filter((id) => known.includes(id)) : online);
+  if (known) {
+    const named = new Set([...lists.values()].flatMap((l) => [...l]));
+    await ask(online.filter((id) => !known.includes(id) && named.has(id)));
+  } else if (online.length > 0 && turnedAway === online.length && (await stillIn(held))) {
+    await forgetGroup();
+  }
+  if (!(await stillIn(held))) return split([], []);
+
+  const after = approvedAfter(known, online, lists);
+  const voices = (after ?? []).filter((id) => lists.has(id));
+  const waiting = online.filter((id) => voices.every((o) => lists.get(o).has(id)));
+  // A pick made on another page meanwhile wins.
+  if (after && after.join() !== before?.join() && (await readApproved())?.join() === before?.join()) {
+    await chrome.storage.local.set({ approvedInstances: after });
+  }
+  approvedChecked = { at: Date.now(), online: online.join(), waiting };
+  return split(after ?? [], waiting);
+}
+
+/** The key of an instance as its Pairing page shows it (relayFingerprint), read off the id made from it. */
+function fingerprintOfId(instanceId) {
+  return instanceId.slice(0, 16).replace(/(.{4})(?=.)/g, '$1 ');
+}
+
 /** The relay instance id this browser sends to when it is not asked. */
 async function readDefaultTarget() {
   const stored = await chrome.storage.local.get('defaultInstance');
@@ -233,16 +383,19 @@ async function readDefaultTarget() {
 
 /**
  * defaultOf resolves the current default instance of the group. Until someone
- * chooses, or when the stored choice has left, the first instance stands in.
- * The fallback is not stored, since the order changes as instances come and go.
+ * chooses, or when the stored choice has left, the first approved instance
+ * stands in. The fallback is not stored, since the order changes as instances
+ * come and go.
  */
 function defaultOf(siblings, stored) {
-  if (stored && siblings.some((s) => s.instanceId === stored)) return stored;
-  return siblings[0]?.instanceId ?? '';
+  const approved = siblings.filter((s) => !s.waiting);
+  if (stored && approved.some((s) => s.instanceId === stored)) return stored;
+  return approved[0]?.instanceId ?? '';
 }
 
 async function writeDefaultTarget(instanceId) {
-  await chrome.storage.local.set({ defaultInstance: String(instanceId || '') });
+  await confirmInstance(instanceId);
+  await chrome.storage.local.set({ defaultInstance: instanceId });
 }
 
 /**
@@ -407,8 +560,10 @@ async function localMember() {
 /**
  * withGroup opens a relay session for the group and hands it to `work`, like
  * relaySession, asking alongside whether the group moved into a fortress.
- * Without a group it throws an Error with code 'no-phrase' for callers to
- * translate.
+ * `siblings` are the instances approved in the group, the only ones `call`
+ * reaches, and `waiting` those the user would have to pick first
+ * (approvedSiblings), which `ask` reaches too. Without a group it throws an
+ * Error with code 'no-phrase' for callers to translate.
  */
 async function withGroup(work) {
   const held = await readGroupKeys();
@@ -429,19 +584,33 @@ async function withGroup(work) {
       selfName: await readDeviceName(),
       // An instance took this browser out of the group. It starts over like a
       // fresh install: the phrase entered again joins it as a new member.
-      onRemoved: forgetGroup,
+      onRemoved: async (id) => {
+        if (!(await stillIn(held))) return;
+        if (((await readApproved()) ?? [await readDefaultTarget()]).includes(id)) await forgetGroup();
+      },
     },
-    async (session) => {
+    async (relay) => {
+      const { siblings, waiting } = await approvedSiblings(relay, held);
+      const session = {
+        siblings,
+        waiting,
+        ask: relay.call,
+        call: async (target, ...asked) => {
+          if (!siblings.some((s) => s.instanceId === target)) throw new Error('not an approved instance of the group');
+          return relay.call(target, ...asked);
+        },
+      };
       const [done] = await Promise.all([work(session), followMove(session, held).catch(() => {})]);
       return done;
     },
   );
 }
 
-/** The instances in the group. relaySession already leaves out clients such as
- *  other browsers and the phone, which cannot take a download. */
+/** The instances a send can go to, those marked `waiting` only once the user
+ *  picks them. relaySession already leaves out clients such as other browsers
+ *  and the phone, which cannot take a download. */
 async function groupInstances() {
-  return withGroup(async ({ siblings }) => siblings);
+  return withGroup(async ({ siblings, waiting }) => [...siblings, ...waiting]);
 }
 
 /**
@@ -454,7 +623,23 @@ async function groupInstances() {
  * announced, where the relay could read it.
  */
 async function groupStatus() {
-  return withGroup(({ siblings, call }) => statusOf(siblings, call));
+  return withGroup(instancesOf);
+}
+
+/** instancesOf is every approved instance with what it is doing, then the
+ *  waiting ones with why they turned this browser away, if they did. */
+async function instancesOf({ siblings, waiting, call, ask }) {
+  const [approved, unsettled] = await Promise.all([
+    statusOf(siblings, call),
+    Promise.all(
+      waiting.map(async (s) => {
+        const refused = {};
+        await readJSON(ask, s.instanceId, '/api/queue', refused);
+        return { ...s, status: null, refusal: refused.key };
+      }),
+    ),
+  ]);
+  return [...approved, ...unsettled];
 }
 
 /**
@@ -464,8 +649,9 @@ async function groupStatus() {
  * instance, or of the first that answered when the default did not.
  */
 async function groupView(defaultTarget) {
-  return withGroup(async ({ siblings, call }) => {
-    const instances = await statusOf(siblings, call);
+  return withGroup(async (session) => {
+    const { siblings, call } = session;
+    const instances = await instancesOf(session);
     const live = instances.filter((s) => s.status !== null);
     const ask = defaultOf(live, defaultTarget);
     const roster = ask ? await groupRoster(call, ask) : { apps: [], away: [], behind: [] };

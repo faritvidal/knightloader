@@ -1,8 +1,7 @@
-// Package yandexdisk downloads public Yandex Disk links through Yandex's
-// public Disk API, so they need no JDownloader. The API answers without a
-// login and without the captcha the website shows, names every file and
-// opens a shared folder into one row per file. A debrid service that
-// carries Yandex Disk stays ahead of it.
+// Package yandexdisk downloads public Yandex Disk links through Yandex's public
+// Disk API. The API answers without a login and without the captcha the website
+// shows, names every file and opens a shared folder into one row per file. A
+// debrid service that carries Yandex Disk stays ahead of it.
 //
 // The calls follow Yandex's REST API documentation for public resources at
 // https://yandex.com/dev/disk/api/reference/public.html.
@@ -25,16 +24,15 @@ import (
 // ResolverID is the routing id of the resolver and its backend.
 const ResolverID = "yandexdisk"
 
-// Site is the domain Yandex Disk is known by, as JDownloader names it.
+// Site is the domain Yandex Disk is known by.
 const Site = "disk.yandex.net"
 
 // linkHost is the domain every link is written out with, the one Yandex
 // hands out.
 const linkHost = "disk.yandex.ru"
 
-// prio puts the client below every debrid service (43 and up) and above
-// JDownloader's own free mode (41), as every free client of KnightLoader's
-// own.
+// prio puts the client below every debrid service (43 and up), as every free
+// client of KnightLoader's own.
 const prio = 42
 
 // A share is /d/ for files and folders and /i/ for a single picture, each
@@ -159,18 +157,24 @@ func (r Resolver) List(ctx context.Context, raw, _ string) ([]resolver.Listing, 
 		return nil, nil
 	}
 	var out []resolver.Listing
-	var walk func(dir link, folder string, first resource) error
-	walk = func(dir link, folder string, first resource) error {
+	var walk func(dir link, folder string, depth int, first resource) error
+	walk = func(dir link, folder string, depth int, first resource) error {
 		page := first
 		for {
 			for _, it := range page.Embedded.Items {
+				if len(out) >= resolver.MaxListing {
+					return nil
+				}
 				item := link{kind: dir.kind, key: dir.key, item: it.Path}
 				if it.Type == "dir" {
+					if depth+1 >= resolver.MaxDepth {
+						continue
+					}
 					sub, err := r.Client.resource(ctx, item, 0)
 					if err != nil {
 						return err
 					}
-					if err := walk(item, path.Join(folder, it.Name), sub); err != nil {
+					if err := walk(item, resolver.Subfolder(folder, it.Name), depth+1, sub); err != nil {
 						return err
 					}
 					continue
@@ -187,7 +191,7 @@ func (r Resolver) List(ctx context.Context, raw, _ string) ([]resolver.Listing, 
 			}
 		}
 	}
-	if err := walk(l, top.Name, top); err != nil {
+	if err := walk(l, top.Name, 0, top); err != nil {
 		return nil, err
 	}
 	return out, nil

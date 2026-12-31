@@ -144,22 +144,31 @@ var zeros [chunk]byte
 // of each slice. A file whose hash matches is whole. Otherwise a slice is bad
 // when its CRC differs, and a slice whose CRC matches is read again for its
 // MD5, the one check a slice of zeros where data was missing cannot pass by
-// chance.
+// chance. A slice the file does not reach is bad unread: the set may claim any
+// size, and only recovery slices back such a claim up.
 func scanFile(ctx context.Context, path string, f File, sliceSize int64, m *meter) ([]int, error) {
 	r, err := os.Open(path)
 	if err != nil {
 		return allSlices(f), nil
 	}
 	defer r.Close()
+	fi, err := r.Stat()
+	if err != nil {
+		return allSlices(f), nil
+	}
+	reaches := func(i int) bool { return int64(i)*sliceSize < fi.Size() }
 	whole := md5.New()
 	crcs := make([]uint32, len(f.Checks))
 	buf := make([]byte, chunk)
-	short := false
+	short := fi.Size() < f.Size
 	for i := range f.Checks {
+		if !reaches(i) {
+			break
+		}
 		want := min(sliceSize, f.Size-int64(i)*sliceSize)
 		var got int64
 		crc := uint32(0)
-		for got < want && !short {
+		for got < want {
 			if err := ctx.Err(); err != nil {
 				return nil, err
 			}
@@ -170,6 +179,7 @@ func scanFile(ctx context.Context, path string, f File, sliceSize int64, m *mete
 			m.add(int64(n))
 			if err != nil {
 				short = true
+				break
 			}
 		}
 		// Zeros stand in for what the file lacks and pad the last slice.
@@ -185,7 +195,7 @@ func scanFile(ctx context.Context, path string, f File, sliceSize int64, m *mete
 	}
 	var bad []int
 	for i, c := range f.Checks {
-		if crcs[i] != c.CRC {
+		if !reaches(i) || crcs[i] != c.CRC {
 			bad = append(bad, i)
 			continue
 		}

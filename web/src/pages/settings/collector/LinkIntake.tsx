@@ -1,10 +1,14 @@
 import { useState } from 'react';
+import { componentText } from '@glimstone/core/componentTexts';
+import { Notice } from '@glimstone/react/Notice';
+import { useDismissed } from '@glimstone/react/useDismissed';
 import { Button, Card, InfoBubble, SectionTitle, ToggleRow } from '../../../components/ui';
 import { IconSignIn } from '../../../lib/icons';
 import { useToast } from '../../../lib/toast';
 import { Dropdown } from '../../../components/Dropdown';
 import { WaysIn } from '../../../components/pictures/WaysIn';
-import { fetchInstances } from '../../../lib/api';
+import { fetchInstances, type WatchOverlap } from '../../../lib/api';
+import { basePath } from '../../../lib/basePath';
 import { useT } from '../../../lib/i18n';
 import { WATCH_SUPPORTED } from '../../../lib/clipboardWatch';
 import { isDesktop } from '../../../lib/desktop';
@@ -27,7 +31,9 @@ import { useWays } from './ways';
  * the clipboard, such as a plain-HTTP LAN address; the row points at Ctrl+V
  * instead. Where there are other instances, copied links can go to one of
  * them. The picture above the switches shows every way in, the ones set up
- * elsewhere included, and leads to each.
+ * elsewhere included, and leads to each. A watched folder that overlaps a
+ * folder of downloads is named under the switches, whether the setting or the
+ * container's environment names it.
  */
 export function LinkIntakeCard({ hue }: { hue: number }) {
   const { t } = useT();
@@ -69,7 +75,7 @@ export function LinkIntakeCard({ hue }: { hue: number }) {
 
       {/* Where the build has no switch, the server's reason stands alone. The
           live reading the switch adds, such as the address it listens on,
-          matters where JDownloader may already hold the port. */}
+          matters where another program may already hold the port. */}
       <ModuleToggle
         id="cnl"
         hue={0}
@@ -142,6 +148,20 @@ export function LinkIntakeCard({ hue }: { hue: number }) {
           />
         </SettingRow>
       </ModuleToggle>
+      {cfg.watchOverlaps?.map((o) => <OverlapNotice key={`${o.watch}|${o.dir}`} overlap={o} />)}
     </Card>
+  );
+}
+
+/** OverlapNotice names two folders that overlap, until it is put away in this browser. */
+function OverlapNotice({ overlap: { watch, dir } }: { overlap: WatchOverlap }) {
+  const { t, lang } = useT();
+  // Several instances can share an origin behind one proxy, so the key carries the path.
+  const [dismissed, dismiss] = useDismissed(`watch-overlap:${basePath()}:${watch}|${dir}`);
+  if (dismissed) return null;
+  return (
+    <Notice tone="warn" onDismiss={() => dismiss(true)} text={componentText(lang).notice}>
+      {t('settings.pathProblem.watchOverlap', { watch, dir })}
+    </Notice>
   );
 }

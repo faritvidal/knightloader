@@ -1,160 +1,70 @@
 # Subscriptions
 
-A subscription is something KnightLoader checks by itself at an interval. Each
-new entry goes to the link collector like a link you pasted, so the filter,
-the crawler, the Packagizer and the mirror check all apply to it. You find
-them in the **Subscriptions** card under Settings > Downloads, and in the
-phone app under Settings > Subscriptions.
+A subscription checks a feed, a channel or a search by itself and puts what is new into the link collector. You find them under **Settings > Downloads** in the **Subscriptions** card, and in the phone app under **Settings > Subscriptions**.
 
-There are three kinds:
+## Add a subscription {#add}
 
-- **Feed**: an RSS or Atom feed, the kind a podcast, a blog or a GitHub
-  release page publishes.
-- **Channel or playlist**: a YouTube channel, an `@handle` or a playlist, or a
-  channel on another site yt-dlp can list. It can also fetch the channel's
-  older videos.
-- **Mediathek search**: a search in the public broadcasters' libraries of
-  Germany, Austria and Switzerland, run through
-  [MediathekViewWeb](https://mediathekviewweb.de/).
+1. Click **Add subscription** and paste a link:
 
-The kind is fixed once the subscription is saved. Another kind is another
-subscription, so remove the row and add a new one.
+    | Link | What you get |
+    |---|---|
+    | RSS or Atom feed | New entries |
+    | Web page, such as a blog or podcast | The feed it names, or a choice if it names several |
+    | YouTube channel, `@handle` or playlist | **New videos only** or **Older videos too** |
+    | Channel on another site yt-dlp can list | New videos, and older ones if you want |
+    | Search on [MediathekViewWeb](https://mediathekviewweb.de/), copied from the address bar | New programmes from German, Austrian and Swiss broadcasters |
 
-## Adding one
+2. Click **Test** to see the first ten entries and why any would be skipped. Nothing is added.
+3. Set the filters and folders you want.
 
-Paste a link into the address field. KnightLoader works out what it is:
+![The Subscriptions card with a feed, a channel and a Mediathek search.](assets/screenshots/subscriptions-card.png)
 
-- A YouTube channel, `@handle` or playlist is named after the channel and
-  offers two ways in. **New videos only** follows the channel's own feed.
-  **Older videos too** makes it a channel subscription, which can also bring
-  the videos that are already there. The phone app calls them **Subscribe to
-  new videos** and **Subscribe with older videos**.
-- A MediathekViewWeb search, copied from the address bar after you searched
-  there, offers **Subscribe to this search**. The channel, topic and title of
-  the search carry over, and so do its shortest and longest length. Words
-  without a mark go to the topic, or to the title when the search names a
-  topic as well. A search in the description has no field here and is left
-  out.
-- A web page, such as the front page of a blog or a podcast, is searched for
-  the feeds it names. With one, that feed is taken. With several, you pick
-  the one to follow, so a site's posts and its comments stay apart. A
-  YouTube page never gets this far, since it is read as a channel or a
-  playlist first.
-- Anything else is fetched once as a feed. When it is no feed, or a web page
-  that names none, but yt-dlp can list it, it becomes a channel
-  subscription.
+The first check adds nothing and marks everything that is there as seen. For a channel, **Older videos** can bring in all of them, the last few, or those of the last days. Only the first check reads that setting.
 
-**Test** fetches the subscription once and shows its first ten entries, with
-their length where it is known, and for each one it would skip, why: **No
-title match**, **Excluded**, **Too short**, **Too long** or **Downloaded
-before**. A test adds nothing and marks nothing as seen.
+## Choose what gets added {#filter}
 
-## Importing and exporting
+| Setting | What it does |
+|---|---|
+| **Title filter** | Regular expression a title has to match, such as `(?i)interview` |
+| **Exclude filter** | Regular expression that leaves a title out, such as `(?i)trailer` |
+| **Shortest**, **Longest** | Length in minutes, 0 for no limit |
+| **What to fetch** | Video, audio, subtitles and quality, or **Audio only** |
+| **Also take what was downloaded before** | Takes repeats too. Otherwise they go to the rejected links. |
+| **Starts on its own** | Downloads at once instead of waiting in the link collector |
 
-Feed readers and podcast apps trade their subscriptions as OPML files.
-**Import** in the Subscriptions card, or under **Feed list (OPML)** in the
-phone app, adds every feed of such a file, folders or not. A feed you
-already follow is skipped, and so is a YouTube feed whose channel you follow
-with its older videos. KnightLoader then says how many feeds it added and how
-many it skipped. Each new feed starts like any other new subscription: its
-first check marks what is there as seen, so an import fetches no back
-catalogues.
+!!! warning "Only for feeds you trust"
+    With **Starts on its own**, whoever writes the feed can start downloads on your machine.
 
-**Export** saves your feeds as an OPML file. A YouTube channel or playlist
-goes in as its feed. A Mediathek search and a channel on another site have no
-feed address and stay out, and KnightLoader says how many. The phone app
-only sees a private feed's address with its key hidden, so it leaves such
-feeds out and counts them. Export those from the web interface.
+## Sort the files {#folders}
 
-## The first check
+- **Package name**: **Entry title** gives every entry its own package. **Channel or show** puts everything into one package and folder, named after the subscription.
+- **Library layout**: **Series** sorts videos for Jellyfin and Plex, with a season per year and an NFO file for each episode. It works for videos yt-dlp downloads, not for a Mediathek search.
 
-A new subscription marks every entry already there as seen and adds none, so
-it does not fetch a whole back catalogue on the day you add it. From then on
-it adds what appears. A channel subscription can hand over older videos on
-its first check instead. **Older videos** decides how many: **All**, the
-**Last videos** or those of the **Last days**. Left on **None**, it only
-notes them, as a feed does.
+```text
+Show/Season 2026/Show - S2026E112701 - Title.mkv
+```
 
-## What gets added
+The episode number is the month, the day and a counter for that day.
 
-- **Title filter** and **Exclude filter**: regular expressions tried on each
-  entry's title. An entry is added when it matches the title filter (or there
-  is none) and does not match the exclude filter.
-- **Shortest (minutes)** and **Longest (minutes)**: 0 sets no limit. The
-  length comes from the feed where it gives one. Otherwise yt-dlp looks the
-  video up, for links it can handle. An entry whose length nobody can tell is
-  taken.
-- **What to fetch**: **Site preset** leaves it to the preset for the site, as
-  for a pasted link. **Own choice** picks the rows a video gets (video, audio,
-  thumbnail, subtitles, description) and the quality they are capped at.
-  **Audio only** fetches just the sound. A Mediathek search has no yt-dlp
-  rows. It has a **Quality** of its own, HD, Normal or Low, with the next
-  lower one taken where a programme lacks it, and **Subtitles** fetches the
-  broadcaster's subtitle file beside the video.
-- **Downloaded before**: an entry that was downloaded already, under any link,
-  playlist or subscription, goes to the rejected links in the link collector
-  instead, marked as already downloaded with the date and the folder.
-  **Download anyway** adds it from there. Switch on **Also take what was
-  downloaded before** to let a subscription add repeats.
-- **Starts on its own**: off by default, so entries wait in the link collector
-  unless the instance confirms links automatically. Switched on, this
-  subscription's entries start downloading as soon as they arrive. Somebody
-  else writes the feed, so switch it on only for one you trust.
+## Skip sponsor spots {#sponsorblock}
 
-## Names and folders
+For YouTube videos, [SponsorBlock](https://sponsor.ajay.app/) knows where sponsor spots and intros are. KnightLoader can cut them out or mark them as chapters. Set the default in the **SponsorBlock** card of the yt-dlp settings, or choose **Own choice** in a subscription.
 
-**Package name** decides how a subscription's entries are grouped. With
-**Entry title** every entry gets a package of its own. With **Channel or
-show** everything goes into one package and one folder named after the
-subscription's **Name**, or the feed's own name when that is empty. Files from
-a Mediathek search are always named after the programme's title, since the
-names their servers give them say nothing.
+## Change how often it checks {#interval}
 
-**Library layout** chooses what a media server sees:
+Set **Check every** in the subscription, 15 minutes by default. Every subscription is also checked when KnightLoader starts. **Status** shows the last check and what went wrong.
 
-- **Standard**: the files are stored like any other download. A video or an
-  audio file from yt-dlp gets an NFO beside it only when **Write an NFO file
-  beside the download** is on in the yt-dlp settings.
-- **Series**: the layout Jellyfin and Plex read as a show. Each show gets its
-  folder with `tvshow.nfo`, and the channel's picture and banner as poster and
-  fanart where the site has them. Each year is a season, and every file gets
-  an episode NFO beside it:
-  `Show/Season 2026/Show - S2026E112701 - Title.mkv`. The episode number is
-  the upload's month and day and a counter for that day. This works on videos
-  yt-dlp downloads, not on the files of a Mediathek search.
+To pause a subscription without deleting it, turn off the switch in its row. Once you turn it on again, KnightLoader also picks up what appeared in the meantime, as long as the feed still lists it.
 
-## SponsorBlock
+## Move feeds from another app {#opml}
 
-For YouTube videos KnightLoader can ask
-[SponsorBlock](https://sponsor.ajay.app/) which parts are sponsor reads,
-intros, reminders to subscribe and so on, and either cut them out or mark them
-as chapters. The default for every video is
-the SponsorBlock card in the yt-dlp settings. Under **SponsorBlock** a
-subscription keeps that **Default** or makes its **Own choice**.
+**Import** adds the feeds of an OPML file from a feed reader or podcast app and skips those you already follow. **Export** saves yours. Mediathek searches and channels outside YouTube have no feed address and are left out. The phone app also leaves out private feeds, so export those from the web interface.
 
-## When a video is blocked where you are
+## When a video is blocked where you are {#blocked}
 
-Many broadcasters only serve some programmes inside their own country. Such a
-download fails as **Blocked here**, and its row says that the site does not
-serve this video to this region. That holds for videos yt-dlp fetches and for
-the plain files a Mediathek search brings. When yt-dlp fetches an ORF programme outside Austria, ORF sends a
-short placeholder clip instead, and KnightLoader treats that the same way.
+**Blocked here** means the broadcaster does not serve the video in your country. A connection from the right country helps:
 
-What helps is a connection from a country the broadcaster serves. With a VPN
-set up on the Integrations page, switch on **yt-dlp and streams** for videos
-yt-dlp fetches, and **Hosters and direct links** for the files of a Mediathek
-search. Those files can also go through a proxy under **Outbound
-connections** on the Network page, which yt-dlp does not use. Otherwise set
-`HTTP_PROXY` and `HTTPS_PROXY` in the server's environment, and yt-dlp takes
-them from there.
+1. Add a VPN under **Settings > Integrations**.
+2. Under **What goes through the VPN**, switch on **yt-dlp and streams**. For a Mediathek search, switch on **Hosters and direct links**.
 
-## Checking and timing
-
-A new subscription is fetched right after you save it, and every subscription
-again each time the server starts. After that it is fetched at its interval,
-15 minutes unless you set another under **Check every (minutes)**. Saving the
-settings keeps each subscription's remaining wait, and a shorter interval
-takes effect at once. The status in each subscription's sheet shows when it
-was last checked and what went wrong if it did. In the web interface it also
-shows whether the first check has run and how many entries the subscription
-remembers.
+Without a VPN, a proxy works too. Files of a Mediathek search use the one under **Outbound connections** on the **Network** page. For yt-dlp, set `HTTP_PROXY` and `HTTPS_PROXY` in the server's environment.

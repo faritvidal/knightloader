@@ -107,3 +107,12 @@ func TestASaveReplacesTheHistoryInsteadOfRewritingIt(t *testing.T) {
 		t.Errorf("temporary files left behind: %v", leftovers)
 	}
 }
+
+func TestAnIndexersErrorsStayWhenOneWithAShorterNameChanges(t *testing.T) {
+	h := OpenHistory(filepath.Join(t.TempDir(), "asked.json"))
+	h.Note(IndexerKey("foo bar"), "aa", Answer{Result: ResultError})
+	h.ForgetErrors(IndexerKey("foo"))
+	if !h.Asked(IndexerKey("foo bar"), "aa") {
+		t.Error("changing foo forgot the errors of foo bar")
+	}
+}

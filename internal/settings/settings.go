@@ -11,7 +11,6 @@ import (
 	"bytes"
 	"encoding/json"
 	"log"
-	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -28,7 +27,6 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/eventprog"
 	"github.com/junkerderprovinz/knightloader/internal/extract"
 	"github.com/junkerderprovinz/knightloader/internal/feed"
-	"github.com/junkerderprovinz/knightloader/internal/fsretry"
 	"github.com/junkerderprovinz/knightloader/internal/idleaction"
 	"github.com/junkerderprovinz/knightloader/internal/mediahook"
 	"github.com/junkerderprovinz/knightloader/internal/playback"
@@ -38,6 +36,7 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/resolver/ytdlp"
 	"github.com/junkerderprovinz/knightloader/internal/rules"
 	"github.com/junkerderprovinz/knightloader/internal/schedule"
+	"github.com/junkerderprovinz/knightloader/internal/sealed"
 )
 
 // Settings is the user-visible configuration. Zero values mean "unlimited/off"
@@ -164,8 +163,8 @@ type Settings struct {
 	// where it left off, once per StallTimeout for as long as it stands still,
 	// or once before StallRestart takes over. It keeps the slot, and the bytes
 	// wherever the server can send part of a file, so it is on by default. Only
-	// the built-in engine can do it; a JDownloader or yt-dlp row and a torrent
-	// are only marked.
+	// the built-in engine can do it; a yt-dlp row and a torrent are only
+	// marked.
 	StallReconnect bool `json:"stallReconnect"`
 	// StallRestart hands a marked download back to the wait queue and starts it
 	// again from the top, after a reconnect has not helped. Off by default, and
@@ -299,10 +298,8 @@ type Settings struct {
 	VerifyChecksums bool `json:"verifyChecksums"`
 	// PreParserEnabled turns on internal/linkscan for POST /api/links: the
 	// pasted or dropped blob is scanned for links wherever they sit in it,
-	// instead of one line being taken as one link verbatim. Named and
-	// defaulted after JDownloader's AddLinksPreParserEnabled
-	// (LinkgrabberSettings.java): same key, same true default, same meaning
-	// for off.
+	// instead of one line being taken as one link verbatim. On by
+	// default.
 	PreParserEnabled bool `json:"preParserEnabled"`
 
 	// DownloadClientAPI opens the SABnzbd- and qBittorrent-shaped doors Sonarr
@@ -345,6 +342,8 @@ type Settings struct {
 	Light  string `json:"light"`
 	Glyphs string `json:"glyphs"`
 	Layout string `json:"layout"`
+	// SpeedUnit is what speeds are counted in, SpeedBytes or SpeedBits.
+	SpeedUnit string `json:"speedUnit"`
 	// Tone is the colour the stone leans toward, as #rrggbb, and empty to
 	// follow the accent. ToneStrength is how far it leans, one of the Tone*
 	// words.
@@ -399,13 +398,13 @@ type Settings struct {
 	// machine to the next. See settings_appearance.go for what "hover" does,
 	// which is not what the word suggests.
 	//
-	// TabLabels covers the settings rail and the strips of filter chips, and
-	// BottomBarLabels the bar that stands in for the sidebar in the phone
-	// layout, which changes nothing on a wider screen.
-	ButtonLabels    string `json:"buttonLabels"`
-	SidebarLabels   string `json:"sidebarLabels"`
-	TabLabels       string `json:"tabLabels"`
-	BottomBarLabels string `json:"bottomBarLabels"`
+	// TabLabels covers the settings rail and the strips of filter chips. The
+	// bar that stands in for the sidebar in the phone layout has no setting: a
+	// fifth of a phone holds a glyph but not every language's page name, so it
+	// always shows its glyphs alone.
+	ButtonLabels  string `json:"buttonLabels"`
+	SidebarLabels string `json:"sidebarLabels"`
+	TabLabels     string `json:"tabLabels"`
 
 	// TorrentCard takes a package holding a torrent out of the download list
 	// once its downloads are over and into a card of its own below it, where
@@ -432,14 +431,20 @@ type Settings struct {
 	// surprise this exists to prevent.
 	KeepAwake bool `json:"keepAwake"`
 
-	// ComponentsAutoUpdate lets the app keep yt-dlp, ffmpeg, Deno, Java and
-	// JDownloader current on its own: it asks after yt-dlp once a day and
+	// ComponentsAutoUpdate lets the app keep yt-dlp, ffmpeg and Deno current
+	// on its own: it asks after yt-dlp once a day and
 	// after the others once a week, and fetches only what is newer, through
 	// the same checks as the Components card's button. On by default: the
 	// container's yt-dlp is the release that was current when the image was
-	// built, a site that changed its page breaks every download from it until
-	// yt-dlp catches up, and a stale JDownloader loses hosters as they change.
+	// built, and a site that changed its page breaks every download from it
+	// until yt-dlp catches up.
 	ComponentsAutoUpdate bool `json:"componentsAutoUpdate"`
+
+	// SystemPrograms has yt-dlp, ffmpeg, Deno and UnRAR come from the system
+	// instead of the copies KnightLoader brings, and keeps it from fetching
+	// or updating any of them. Nil until somebody chooses, which leaves the
+	// say to KL_SYSTEM_PROGRAMS.
+	SystemPrograms *bool `json:"systemPrograms,omitempty"`
 
 	// Packagizer names packages, picks folders and sets download options as
 	// links are staged. Stored exactly as the user wrote it: rules.Compile is
@@ -580,9 +585,9 @@ type Settings struct {
 	// Schedule is the timetable that pauses or throttles the queue by the clock.
 	// An empty timetable changes nothing. It stays a field of this struct
 	// rather than a file of its own beside settings.json; see the doc comment
-	// on PUT /api/schedule in routes_schedule.go, and setFeature's "scheduler"
-	// case in routes_features.go for the read-current/write-one-field shape
-	// every writer of this field is expected to use.
+	// on PUT /api/schedule in routes_schedule.go for the
+	// read-current/write-one-field shape every writer of this field is
+	// expected to use.
 	Schedule []schedule.Entry `json:"schedule,omitempty"`
 
 	// IdleAction is what happens once the wait queue has nothing enabled left
@@ -649,9 +654,9 @@ type Settings struct {
 	// BackupDir is where they are written. Empty is the backups folder in the
 	// data directory.
 	BackupDir string `json:"backupDir"`
-	// BackupCredentials says whether backups and exports carry the stored
-	// passwords and keys, locked with the backup password. On by default, so
-	// a file from before the switch keeps them wherever a password is set.
+	// BackupCredentials says whether a locked backup carries the stored
+	// passwords and keys. On by default, so a file from before the switch
+	// keeps them wherever a password is set.
 	BackupCredentials bool `json:"backupCredentials"`
 
 	// LogFile is the optional copy of this process's own log output on disk:
@@ -688,7 +693,7 @@ type Settings struct {
 	CaptchaSolverWait int `json:"captchaSolverWait"`
 
 	// ResolverOrder is the hand-arranged order the download services are asked
-	// in, most-preferred first, by resolver id ("torbox", "alldebrid", "jd",
+	// in, most-preferred first, by resolver id ("torbox", "alldebrid",
 	// "ytdlp", "direct", ...). Empty, the default, means the automatic order.
 	//
 	// An entry names a service and moves every account configured for it: a
@@ -709,7 +714,7 @@ type Settings struct {
 	ResolverOrder []string `json:"resolverOrder"`
 
 	// PremiumOnly holds a link whose only way down is a free download, a
-	// hoster JDownloader would fetch without an account, instead of starting
+	// hoster fetched without an account, instead of starting
 	// it. The link waits with the reason on it and starts once an account for
 	// that hoster, or a debrid service that carries it, is there. A category
 	// may say otherwise, see PremiumOnlyFor. Off by default: a free download
@@ -755,9 +760,10 @@ type Settings struct {
 	InstanceName string   `json:"instanceName"`
 	KnownDomains []string `json:"knownDomains"`
 
-	// FortressDevice is the name the other apps of the fortress know this
-	// server by, empty for the one KnightLoader finds.
-	FortressDevice string `json:"fortressDevice"`
+	// AllowedHosts are the host names this instance answers under while nobody
+	// has to sign in, beside its addresses, the names of the home network and
+	// KnownDomains.
+	AllowedHosts []string `json:"allowedHosts"`
 
 	// TrustedProxies are the reverse proxies, as IP addresses or CIDR ranges,
 	// whose X-Forwarded-For the sign-in throttle reads. See
@@ -799,11 +805,11 @@ func (s Settings) ModuleOff(id string) bool {
 	return slices.Contains(s.ModulesOff, id)
 }
 
-// cleanModulesOff is cleanIDList without jd, ytdlp and captcha. All three are
-// always on, and an id of theirs in the list would hold their links or hide
-// their captchas with no switch to let them go.
+// cleanModulesOff is cleanIDList without ytdlp, captcha and the retired
+// backend. The first two are always on, and an id of theirs in the list would
+// hold their links or hide their captchas with no switch to let them go.
 func cleanModulesOff(ids []string) []string {
-	ids = slices.DeleteFunc(cleanIDList(ids), func(id string) bool { return id == "jd" || id == "ytdlp" || id == "captcha" })
+	ids = slices.DeleteFunc(cleanIDList(ids), func(id string) bool { return id == retiredResolver || id == "ytdlp" || id == "captcha" })
 	if len(ids) == 0 {
 		return nil
 	}
@@ -865,18 +871,18 @@ func Defaults() Settings {
 		// three that is not, so that confirming a link still starts it.
 		AutoStart: true,
 		// Never ExcludeAndRemove, see confirm.DefaultPolicy.
-		DupesOnStart:    string(confirm.Ask),
-		OfflineOnStart:  string(confirm.Ask),
-		Shape:           DefaultShape,
-		Light:           LightEdge,
-		Glyphs:          GlyphsFilled,
-		Layout:          LayoutCards,
-		ButtonLabels:    LabelsBoth,
-		SidebarLabels:   LabelsBoth,
-		TabLabels:       LabelsBoth,
-		BottomBarLabels: LabelsBoth,
-		TorrentCard:     true,
-		FinishedCard:    true,
+		DupesOnStart:   string(confirm.Ask),
+		OfflineOnStart: string(confirm.Ask),
+		Shape:          DefaultShape,
+		Light:          LightEdge,
+		Glyphs:         GlyphsFilled,
+		Layout:         LayoutCards,
+		SpeedUnit:      SpeedBytes,
+		ButtonLabels:   LabelsBoth,
+		SidebarLabels:  LabelsBoth,
+		TabLabels:      LabelsBoth,
+		TorrentCard:    true,
+		FinishedCard:   true,
 		// Keep the archive, unpack beside it, and write into the folder that is
 		// already there. The retention is only consulted once somebody switches
 		// disposal to trash.
@@ -982,14 +988,14 @@ func (s *Store) keepUnreadable(b []byte, cause error) {
 	dir := filepath.Dir(s.path)
 	earlier, _ := filepath.Glob(filepath.Join(dir, unreadablePrefix+"*"))
 	for _, p := range earlier {
-		if prev, err := os.ReadFile(p); err == nil && bytes.Equal(prev, b) {
+		if prev, err := sealed.ReadFile(p); err == nil && bytes.Equal(prev, b) {
 			s.backup = p
 			break
 		}
 	}
 	if s.backup == "" {
 		p := filepath.Join(dir, unreadablePrefix+time.Now().Format("20060102-150405"))
-		if err := os.WriteFile(p, b, 0o600); err != nil {
+		if err := sealed.WriteFile(p, b, 0o600); err != nil {
 			log.Printf("settings: %s could not be read (%v), and keeping a copy of it failed: %v", s.path, cause, err)
 			return
 		}
@@ -1026,6 +1032,19 @@ func migrate(raw []byte, n Settings) Settings {
 	n = migrateUploadLimit(raw, n)
 	n = migrateComponentsAutoUpdate(raw, n)
 	n = migrateAutoUpdateCheck(raw, n)
+	n = migrateFortressDevice(raw, n)
+	return n
+}
+
+// migrateFortressDevice keeps the name an older version asked for in the
+// fortress alone, where the instance has none of its own.
+func migrateFortressDevice(raw []byte, n Settings) Settings {
+	var old struct {
+		Device string `json:"fortressDevice"`
+	}
+	if err := json.Unmarshal(raw, &old); err == nil && n.InstanceName == "" {
+		n.InstanceName = old.Device
+	}
 	return n
 }
 
@@ -1046,20 +1065,20 @@ func migrateAutoUpdateCheck(raw []byte, n Settings) Settings {
 	return n
 }
 
-// migrateComponentsAutoUpdate folds the switches that kept yt-dlp and
-// JDownloader current one by one into the one switch for every component. It
+// migrateComponentsAutoUpdate folds the switches that kept yt-dlp and the
+// retired backend current one by one into the one switch for every component. It
 // stays off for whoever turned either update off; the two switches that only
 // asked never installed anything, so they count for nothing here.
 func migrateComponentsAutoUpdate(raw []byte, n Settings) Settings {
 	var old struct {
 		Components *bool `json:"componentsAutoUpdate"`
 		Ytdlp      *bool `json:"ytdlpAutoUpdate"`
-		JD         *bool `json:"jdAutoUpdate"`
+		Retired    *bool `json:"jdAutoUpdate"`
 	}
 	if err := json.Unmarshal(raw, &old); err != nil || old.Components != nil {
 		return n
 	}
-	if old.Ytdlp != nil && !*old.Ytdlp || old.JD != nil && !*old.JD {
+	if old.Ytdlp != nil && !*old.Ytdlp || old.Retired != nil && !*old.Retired {
 		n.ComponentsAutoUpdate = false
 	}
 	return n
@@ -1195,7 +1214,7 @@ func (s *Store) setLocked(n Settings) (Settings, error) {
 			return s.cur, err
 		}
 	}
-	if err := fsretry.Replace(s.path, b, 0o600); err != nil {
+	if err := sealed.Replace(s.path, b, 0o600); err != nil {
 		return s.cur, err
 	}
 	s.cur = n
@@ -1283,6 +1302,7 @@ func sanitize(n Settings) Settings {
 	n = sanitizeTorrent(n)
 	n = sanitizeDebridDrive(n)
 	n = sanitizeIdentity(n)
+	n = sanitizeAllowedHosts(n)
 	n = sanitizeTrustedProxies(n)
 	n = sanitizeRelay(n)
 	n.ModulesOff = cleanModulesOff(n.ModulesOff)

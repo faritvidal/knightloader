@@ -41,6 +41,10 @@ const clipLeaseRenewal = time.Minute
 // clipLeaseWait bounds a lease call to a peer, which holds up the polling.
 const clipLeaseWait = 10 * time.Second
 
+// clipTextMax bounds one clipboard text. A copied link list stays far below
+// it, and a larger copy is skipped whole.
+const clipTextMax = 1 << 20
+
 // linkSchemes are the starts a word needs to count as a link, as in the
 // page's LOOKS_LIKE_A_LINK.
 var linkSchemes = []string{
@@ -78,6 +82,8 @@ type clipOutcome struct {
 	N      int    `json:"n,omitempty"`
 	Host   string `json:"host,omitempty"`
 	Reason string `json:"reason,omitempty"`
+	// Links are the ones that wait for an answer, for the kind "held".
+	Links []string `json:"links,omitempty"`
 }
 
 // clipSettings are the interface-state fields the page writes.
@@ -153,8 +159,9 @@ type clipWatch struct {
 	// background is false where only a focused window sees it change.
 	open func() (r clipboardReader, background bool)
 	// deliver returns the links of the tasks it made, which leaves out those
-	// the collector already had.
-	deliver func(ctx context.Context, target string, links []string) ([]string, error)
+	// the collector already had, and the ones held until somebody says yes.
+	// asked says somebody has.
+	deliver func(ctx context.Context, target string, links []string, asked bool) (added, held []string, err error)
 	report  func(clipOutcome)
 	// lease keeps the watch on the list of clipboard watchers of the instance
 	// target names and reports whether another device asked it to stop;
@@ -181,8 +188,8 @@ func newClipWatch(a *app.App, read func() (string, bool), report func(clipOutcom
 	return &clipWatch{
 		settings: func() clipSettings { return readClipSettings(a) },
 		open:     func() (clipboardReader, bool) { return openClipboard(read) },
-		deliver: func(ctx context.Context, target string, links []string) ([]string, error) {
-			return deliverLinks(ctx, a, target, links)
+		deliver: func(ctx context.Context, target string, links []string, asked bool) ([]string, []string, error) {
+			return deliverLinks(ctx, a, target, links, asked)
 		},
 		report: report,
 		lease:  func(ctx context.Context, target string) bool { return leaseClip(ctx, a, target) },
@@ -237,7 +244,7 @@ func (w *clipWatch) step(ctx context.Context) {
 	}
 
 	text, fresh := w.reader.latest()
-	if !fresh {
+	if !fresh || len(text) > clipTextMax {
 		return
 	}
 	text = strings.TrimSpace(text)
@@ -250,19 +257,30 @@ func (w *clipWatch) step(ctx context.Context) {
 		return
 	}
 
+	w.send(ctx, s.Target, links, false)
+}
+
+// send delivers links and reports what became of them. asked says somebody
+// said yes to them.
+func (w *clipWatch) send(ctx context.Context, target string, links []string, asked bool) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	if w.stopped || ctx.Err() != nil {
 		return
 	}
-	added, err := w.deliver(ctx, s.Target, links)
-	switch {
-	case err != nil:
+	added, held, err := w.deliver(ctx, target, links, asked)
+	if err != nil {
 		log.Printf("desktop: clipboard watch: %v", err)
 		w.report(clipOutcome{Kind: "failed", Reason: err.Error()})
-	case len(added) > 0:
+		return
+	}
+	if len(added) > 0 {
 		w.report(clipOutcome{Kind: "staged", N: len(added), Host: sharedHost(added)})
-	default:
+	}
+	if len(held) > 0 {
+		w.report(clipOutcome{Kind: "held", Links: held})
+	}
+	if len(added)+len(held) == 0 {
 		// The links were in the collector already.
 		w.report(clipOutcome{Kind: "none"})
 	}
@@ -393,7 +411,7 @@ func leaseClip(ctx context.Context, a *app.App, target string) bool {
 func leaveClip(ctx context.Context, a *app.App, target string) {
 	id := clipWatcher(a).ID
 	if target == "" {
-		a.ClipWatch.Leave(id)
+		a.ClipWatch.Leave(id, "")
 		return
 	}
 	if a.ModuleOff("federation") {
@@ -427,44 +445,52 @@ func switchClipOff(a *app.App) error {
 
 // deliverLinks stages links on this instance, or on the peer named target,
 // the way POST /api/links and its forward to a peer do, and returns the links
-// of the tasks they made.
-func deliverLinks(ctx context.Context, a *app.App, target string, links []string) ([]string, error) {
+// of the tasks they made and those held. Links somebody was asked about go in
+// as the owner's own paste.
+func deliverLinks(ctx context.Context, a *app.App, target string, links []string, asked bool) (added, held []string, err error) {
 	if target == "" {
 		// POST /api/links runs the paste through the pre-parser when it is
 		// on; see extractLinks in internal/api/routes_links.go.
 		if a.Settings.Get().PreParserEnabled {
 			links = linkscan.Extract(strings.Join(links, "\n"))
 		}
-		created, err := a.AddLinksWithOptions(links, "", app.OriginPaste, app.LinkBatchOptions{})
-		added := make([]string, len(created))
-		for i, t := range created {
-			added[i] = t.URL
+		opts := app.LinkBatchOptions{ByAdmin: true}
+		if !asked {
+			opts = opts.OffClipboard()
 		}
-		return added, err
+		batch, err := a.AddLinkBatch(links, "", app.OriginPaste, opts)
+		for _, t := range batch.Created {
+			added = append(added, t.URL)
+		}
+		return added, batch.Held, err
 	}
 	if a.ModuleOff("federation") {
-		return nil, errors.New(`"Instances" is switched off on the Instances page`)
+		return nil, nil, errors.New(`"Instances" is switched off on the Instances page`)
 	}
-	body, err := json.Marshal(map[string]string{"links": strings.Join(links, "\n")})
+	body, err := json.Marshal(map[string]any{"links": strings.Join(links, "\n"), "clipboard": !asked, "report": true})
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	resp, code, err := a.Federation.Proxy(ctx, target, http.MethodPost, "/api/links", body)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	if code >= 300 {
-		return nil, fmt.Errorf("%s answered %d: %s", target, code, strings.TrimSpace(string(resp)))
+		return nil, nil, fmt.Errorf("%s answered %d: %s", target, code, strings.TrimSpace(string(resp)))
 	}
-	var created []struct {
+	type task struct {
 		URL string `json:"url"`
 	}
-	if err := json.Unmarshal(resp, &created); err != nil {
-		return nil, fmt.Errorf("%s answered with something other than a task list", target)
+	var answer struct {
+		Tasks []task   `json:"tasks"`
+		Held  []string `json:"held"`
 	}
-	added := make([]string, len(created))
-	for i, t := range created {
-		added[i] = t.URL
+	// A peer from before the report answers with the bare list.
+	if json.Unmarshal(resp, &answer) != nil && json.Unmarshal(resp, &answer.Tasks) != nil {
+		return nil, nil, fmt.Errorf("%s answered with something other than a task list", target)
 	}
-	return added, nil
+	for _, t := range answer.Tasks {
+		added = append(added, t.URL)
+	}
+	return added, answer.Held, nil
 }

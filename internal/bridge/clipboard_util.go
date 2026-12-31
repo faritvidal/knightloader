@@ -62,3 +62,9 @@ func extractClipboardLinks(text string) []string {
 	}
 	return out
 }
+
+// addClipboardLinks forwards links nobody was asked about, which a web page may
+// have put on the clipboard.
+func (b *Bridge) addClipboardLinks(urls []string) {
+	b.addLinks(urls, submission{Package: "Clipboard", Origin: "paste", Clipboard: true})
+}

@@ -721,7 +721,7 @@ export function SpeedGraph({
 
   return (
     /* kl-storm-curve is the 1337 easter egg (docs/easter-eggs.md): at a limit of
-       exactly 1337 kB/s this plot runs on the hidden motion level. It only
+       exactly 1337 KB/s this plot runs on the hidden motion level. It only
        sets two custom properties, so motion "off" and reduced motion still
        win, and the reader's data-motion setting is left alone. */
     <div data-new="seeding-line" className={`relative ${isLeet(limit) ? 'kl-storm-curve' : ''}`}>
@@ -729,7 +729,6 @@ export function SpeedGraph({
           on the same line (GlimStone 1.6.0). */}
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
         <Tabs
-          inline
           label={t('overview.speedWindow')}
           size="sm"
           select="one"

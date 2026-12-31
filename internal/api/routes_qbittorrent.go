@@ -247,12 +247,17 @@ func (qb *qbitClient) serve(w http.ResponseWriter, r *http.Request) {
 	}
 	control, admin := tok.Has(apitoken.ScopeControl), tok.Has(apitoken.ScopeAdmin)
 	if call == "torrents/add" {
-		qb.add(w, r, admin)
+		qb.add(w, r, tok)
 		return
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, qbitMaxForm)
 	if err := r.ParseForm(); err != nil {
 		qbitText(w, http.StatusBadRequest, "Bad Request")
+		return
+	}
+	// The body may arrive long after the head, when the token is gone.
+	if _, ok := qb.authorized(r); !ok {
+		qbitText(w, http.StatusForbidden, "Forbidden")
 		return
 	}
 
@@ -434,7 +439,7 @@ type qbitItem struct {
 // add stages what torrents/add was handed. A save path is where the torrent's
 // own folder is made on the host, which is configuration, so only a token with
 // admin may send one, as for POST /api/links.
-func (qb *qbitClient) add(w http.ResponseWriter, r *http.Request, admin bool) {
+func (qb *qbitClient) add(w http.ResponseWriter, r *http.Request, tok apitoken.Token) {
 	r.Body = http.MaxBytesReader(w, r.Body, qbitMaxAdd)
 	var err error
 	if strings.HasPrefix(r.Header.Get("Content-Type"), "multipart/") {
@@ -452,7 +457,7 @@ func (qb *qbitClient) add(w http.ResponseWriter, r *http.Request, admin bool) {
 		return
 	}
 	dir := strings.TrimSpace(r.FormValue("savepath"))
-	if dir != "" && !admin {
+	if dir != "" && !tok.Has(apitoken.ScopeAdmin) {
 		qbitRefuse(w, apitoken.ScopeAdmin)
 		return
 	}
@@ -470,6 +475,7 @@ func (qb *qbitClient) add(w http.ResponseWriter, r *http.Request, admin bool) {
 			items = append(items, item)
 		}
 	}
+	fetched := 0
 	for _, line := range strings.Split(r.FormValue("urls"), "\n") {
 		u := strings.TrimSpace(line)
 		if u == "" {
@@ -477,9 +483,21 @@ func (qb *qbitClient) add(w http.ResponseWriter, r *http.Request, admin bool) {
 		}
 		// A link that leads to no torrent is left out, as qBittorrent leaves
 		// out one it cannot load.
-		if item, ok := qb.linkItem(r.Context(), u); ok {
-			items = append(items, item)
+		item, ok := qb.linkItem(r.Context(), u, reachOfToken(tok))
+		if !ok {
+			continue
 		}
+		items = append(items, item)
+		// The links together bring no more than an upload may.
+		if fetched += len(item.uri); fetched > qbitMaxAdd {
+			qbitText(w, http.StatusRequestEntityTooLarge, "Request Entity Too Large")
+			return
+		}
+	}
+	// Fetching the links takes its time, and the token may be gone by now.
+	if _, ok := qb.authorized(r); !ok {
+		qbitText(w, http.StatusForbidden, "Forbidden")
+		return
 	}
 	if len(items) == 0 {
 		qbitText(w, http.StatusOK, "Fails.")
@@ -488,7 +506,8 @@ func (qb *qbitClient) add(w http.ResponseWriter, r *http.Request, admin bool) {
 
 	category := strings.TrimSpace(r.FormValue("category"))
 	stopped := qbitBool(r.FormValue("paused")) || qbitBool(r.FormValue("stopped"))
-	opts := app.LinkBatchOptions{KeepCollected: stopped}
+	// The torrents come from an indexer, whatever the token may do.
+	opts := app.LinkBatchOptions{KeepCollected: stopped, Within: &publicOnly}
 	// qBittorrent creates a category it is handed, and so does the SABnzbd
 	// door. When this instance cannot, the torrent still arrives and keeps the
 	// name for Sonarr's filter.
@@ -580,13 +599,19 @@ func torrentFileItem(fh *multipart.FileHeader) (qbitItem, error) {
 // link by the .torrent it serves or the magnet it redirects to. It reports
 // false for anything else, such as an indexer's error page, which would
 // otherwise be downloaded as a file.
-func (qb *qbitClient) linkItem(ctx context.Context, u string) (qbitItem, bool) {
+func (qb *qbitClient) linkItem(ctx context.Context, u string, within *httpx.Scope) (qbitItem, bool) {
 	if torrent.IsMagnet(u) {
 		return magnetItem(u), true
 	}
 	lower := strings.ToLower(u)
 	if !strings.HasPrefix(lower, "http://") && !strings.HasPrefix(lower, "https://") {
 		return qbitItem{}, false
+	}
+	if qb.a.LeavesOut(u, within) {
+		return qbitItem{}, false
+	}
+	if within != nil {
+		ctx = httpx.Confine(ctx, *within)
 	}
 	magnet, body := qb.fetch(ctx, u)
 	if magnet != "" {
@@ -612,10 +637,12 @@ func magnetItem(u string) qbitItem {
 // fetch reads a link as far as a .torrent can reach, or returns the magnet it
 // redirects to. A failure returns nothing.
 func (qb *qbitClient) fetch(ctx context.Context, u string) (magnet string, body []byte) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
+	req, err := http.NewRequest(http.MethodGet, u, nil)
 	if err != nil {
 		return "", nil
 	}
+	// A public link must not redirect into the home network.
+	req = req.WithContext(httpx.Confine(ctx, httpx.LimitOfHostFor(ctx, httpx.ClassHosters, req.URL.Hostname())))
 	resp, err := qb.fetcher.Do(req)
 	if err != nil {
 		return "", nil
@@ -635,7 +662,7 @@ func (qb *qbitClient) fetch(ctx context.Context, u string) (magnet string, body 
 }
 
 func newQbitFetcher() *http.Client {
-	c := httpx.New(httpx.Options{Timeout: qbitFetchTimeout})
+	c := httpx.New(httpx.Options{Timeout: qbitFetchTimeout, Class: httpx.ClassHosters})
 	follow := c.CheckRedirect
 	c.CheckRedirect = func(req *http.Request, via []*http.Request) error {
 		// net/http cannot follow a redirect to a magnet, and the magnet is
@@ -747,7 +774,7 @@ func (qb *qbitClient) remove(w http.ResponseWriter, r *http.Request, removeTasks
 	if ok && removeTasks {
 		// Outside the document lock, since deleting files can take a while.
 		deleteFiles := qbitBool(r.Form.Get("deleteFiles"))
-		qb.a.RemoveTasks(ids, deleteFiles)
+		qb.a.RemoveTasks(ids, eraseChoice{Files: deleteFiles}.erase())
 		if deleteFiles {
 			removeEmptyFolders(folders)
 		}

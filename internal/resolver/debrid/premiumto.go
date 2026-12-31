@@ -27,7 +27,7 @@ type PremiumTo struct {
 }
 
 func NewPremiumTo(user, key string) *PremiumTo {
-	hc := httpx.New(httpx.Options{Class: httpx.ClassDebrid, Timeout: 60 * time.Second})
+	hc := httpx.New(httpx.Options{Class: httpx.ClassDebrid, Internet: true, Timeout: 60 * time.Second})
 	// getfile.php's redirect is the answer, so it is read rather than
 	// followed.
 	hc.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }

@@ -13,9 +13,9 @@ permissions:
 jobs:
   sync:
     name: Sync the description to Docker Hub
-    # While GitHub's runners are all busy, GitHub-Runner sets CI_RUNNER and own
-    # events run on its fallback runner. Pull requests from forks never do.
-    runs-on: ${{ (contains(fromJSON('["push", "release", "workflow_dispatch", "schedule"]'), github.event_name) || github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) && vars.CI_RUNNER || 'ubuntu-latest' }}
+    # Not the fallback runner: jobs there install packages, and what one leaves
+    # behind could read this job's secret.
+    runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -28,6 +28,6 @@ jobs:
           username: ${{ vars.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
           repository: ${{ vars.DOCKERHUB_USERNAME }}/knightloader
-          short-description: "Self-hosted download manager: debrid services, torrents, yt-dlp and JDownloader in one web UI."
+          short-description: "Self-hosted download manager: hosters, debrid services, torrents, Usenet and yt-dlp in one web UI."
           readme-filepath: .github/DOCKERHUB.md
           enable-url-completion: true

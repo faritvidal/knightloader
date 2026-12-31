@@ -298,6 +298,17 @@ func TestTheStateNeverCarriesTheCommandLine(t *testing.T) {
 	}
 }
 
+func TestARestrictedCallerDoesNotGetTheCommandsOutput(t *testing.T) {
+	st := IdleState{LastRun: &IdleRun{Program: "/usr/bin/curl", Output: "> GET /suspend?token=abc123"}}
+	run := st.Redacted().(IdleState).LastRun
+	if run.Output != "" || run.Program != idleaction.RedactedCommand {
+		t.Errorf("Redacted() leaves %+v", run)
+	}
+	if st.LastRun.Output == "" {
+		t.Error("Redacted() changed the state it was called on")
+	}
+}
+
 // settingsWithCommand returns the live settings with spec as the idle command
 // and everything else, including the "none" action, unchanged.
 func settingsWithCommand(t *testing.T, a *App, spec idleaction.CommandSpec) settings.Settings {

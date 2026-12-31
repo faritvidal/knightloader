@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { cloneElement, isValidElement, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   ActivityIndicator,
   Animated,
@@ -8,24 +8,26 @@ import {
   StyleSheet,
   TouchableOpacity,
   View,
-  useWindowDimensions,
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
 import { CardPalette, useAppearance, WindowPalette } from '../theme/AppearanceContext';
 import { settle, useMotion, usePress } from '../theme/MotionContext';
 import { accentLight, controlShadow, raisedShadow } from '../theme/light';
-import { BRAND, BTN_H_KEY, TYPE, inkFor, type Brand } from '../theme/tokens';
+import { BRAND, BTN_H_KEY, TYPE, glyphFor, type Brand } from '../theme/tokens';
 import { contrastOn, valid } from '../theme/appearance';
 import { lightnessOf } from '../theme/contrast';
 import { useT } from '../i18n/I18nContext';
 import { EmptyPicture } from '../pictures/EmptyPicture';
 import type { EmptyKind } from '../pictures/emptyArt';
+import { ButtonRow, SheetFoot, usePlaceInRow } from './ButtonRow';
+import { BUTTON_FIT, BUTTON_HINT } from './buttonFit';
 import { InfoTip, Tip } from './InfoTip';
-import { Back, Check, boxForInk } from './IconBadge';
+import { Glyph } from './glyphs';
+import { Check, boxForInk } from './IconBadge';
 import { Arrive, NoArrival } from './Moving';
 import { Text } from './Text';
-import { SEGMENT_PAD, WELL_GAP, WELL_PAD, segmentFlex, wellForm } from './wellForm';
+import { UNMEASURED, WELL_GAP, WELL_PAD, segmentFlex, wellForm } from './wellForm';
 
 /**
  * The GlimStone controls, as React Native.
@@ -121,25 +123,20 @@ const EMPTY_GLYPH = boxForInk(15);
 
 /**
  * What a list or a card shows when it holds nothing, GlimStone's EmptyState:
- * the list's glyph over one line, with an optional hint and action. The glyph
- * stands bare and takes the muted ink with the line, since a tile behind it
- * would make the card look as if it held something and a fade would take it
- * under the contrast a mark needs. A screen of empty cards stays quiet.
+ * the picture of what is missing over a title, and `foot` with the buttons
+ * that lead on from it at the card's end. What there is to explain hangs off an
+ * (i) beside the title of the card or section it stands in.
  *
  * On its own it is a card, for a list with nothing in it: one sentence on the
  * page ground reads as a screen that failed to load. `nested` stands it inside
- * a card that is already there and that it fills, compact and of one height.
- * `foot` holds the buttons that lead out of the card (glim-empty-foot), and
- * with it the state on its own becomes such a card, nested state and foot.
- * `art` puts the picture of what is missing in the glyph's place, in its own
- * colours, as the web's .glim-empty-art does.
+ * a card that is already there. `glyph` takes the picture's place for a list
+ * that has none, in the muted ink, since a tile behind it would make the card
+ * look as if it held something.
  */
 export function EmptyState({
   glyph,
   art,
   title,
-  hint,
-  action,
   foot,
   nested,
   style,
@@ -147,45 +144,25 @@ export function EmptyState({
   glyph?: (p: { color: string; size?: number }) => ReactNode;
   art?: EmptyKind;
   title: string;
-  hint?: string;
-  action?: ReactNode;
   foot?: ReactNode;
   nested?: boolean;
   /** Where it stands in its list, such as the gap under the list's header. */
   style?: StyleProp<ViewStyle>;
 }) {
   const { c, card, corners } = useAppearance();
-  const wide = useWindowDimensions().width >= WIDE;
-  const parts = (
+  const body = (
     <>
-      {art ? <EmptyPicture kind={art} /> : glyph?.({ color: c.textMuted, size: EMPTY_GLYPH })}
-      <Text style={[styles.emptyTitle, { color: c.textMuted }]}>{title}</Text>
-      {hint ? <Text style={[styles.emptyHint, { color: c.textMuted }]}>{hint}</Text> : null}
-      {action}
+      <View style={styles.emptyState}>
+        {art ? <EmptyPicture kind={art} /> : glyph?.({ color: c.textMuted, size: EMPTY_GLYPH })}
+        <Text style={[styles.emptyTitle, { color: c.textMuted }]}>{title}</Text>
+      </View>
+      {foot ? <ButtonRow>{foot}</ButtonRow> : null}
     </>
   );
-  const surface = { backgroundColor: card.surface, ...corners.card };
-  if (!nested && !foot) return <Arrive style={[styles.empty, surface, style]}>{parts}</Arrive>;
-  const state = <View style={[styles.emptyNested, wide && styles.emptyNestedWide]}>{parts}</View>;
-  // From a tablet's width the foot stands in the state's bottom corner, the
-  // glyph and title in the middle above it. Narrower, a long title would run
-  // into the buttons, so the two stack, and the buttons stand in the middle
-  // under the title they lead on from.
-  const body = foot ? (
-    <View style={wide ? null : styles.emptyStacked}>
-      {state}
-      <View style={[styles.emptyFoot, wide && styles.emptyFootWide]}>{foot}</View>
-    </View>
-  ) : (
-    state
-  );
   // Nested, it arrives with the card it stands in.
-  if (nested) return <View style={style}>{body}</View>;
-  return <Arrive style={[styles.emptyCard, surface, style]}>{body}</Arrive>;
+  if (nested) return <View style={[styles.empty, style]}>{body}</View>;
+  return <Arrive style={[styles.empty, styles.emptyCard, { backgroundColor: card.surface, ...corners.card }, style]}>{body}</Arrive>;
 }
-
-/** GlimStone's 40rem, a tablet's width. */
-const WIDE = 640;
 
 const SEGMENT_GLYPH = boxForInk(TYPE.meta);
 const SEGMENT_GAP = 5;
@@ -193,20 +170,19 @@ const SEGMENT_GAP = 5;
 /** The one horizontal selector: a groove one surface deeper, equal segments,
  *  and only the chosen segment is a badge. No per-segment borders.
  *
- *  The groove spans the card it sits in and the segments share its width. A
- *  groove sized to its words stops short of the card's edge and reads as a
- *  control that ran out of options, and down a card of stacked selectors the
- *  ragged edge is the first thing the eye finds.
+ *  The groove is as wide as its segments and leaves the rest of the line
+ *  empty. Two short options stretched over a card read as two huge buttons.
  *
  *  An option's `glyph` stands before its label with its ink as tall as the
  *  label's letters, so the two read as one name.
  *
  *  It keeps to one row at every width and font scale (GlimStone, "It keeps to
- *  one row", wellForm.ts): where the names do not fit equal shares, each
- *  segment takes its name's width, and where they do not fit that way either
- *  a well with a glyph on every segment shows the glyphs alone, each name kept
- *  for the screen reader. Any other well turns into a dropdown that shows the
- *  chosen name and lists every name whole.
+ *  one row", wellForm.ts): the segments are as wide as the longest name.
+ *  Where they do not fit at that width, each takes its own name's, and where
+ *  they do not fit that way either a well with a glyph on every segment drops
+ *  the glyphs, and then shows them alone with each name kept for the screen
+ *  reader. Any other well turns into a dropdown that shows the chosen name and
+ *  lists every name whole.
  *
  *  `hue` is this selector's place among the selectors of its page, for one
  *  that sets a value: under the rainbow its chosen segment wears that colour,
@@ -226,104 +202,104 @@ export function WellSelector<T extends string>({
 }) {
   const { c, accent, accentContrast, corners, hueAt, light } = useAppearance();
   const [open, setOpen] = useState(false);
-  // The groove's width and each label's own width at the font scale in force,
-  // keyed by the label so a new language measures again. The groove spans its
-  // card in every form, so the dropdown is measured in the same box.
-  const [groove, setGroove] = useState(0);
+  // The room the well could take and each label's own width at the font scale
+  // in force, keyed by the label so a new language measures again.
+  const [room, setRoom] = useState(0);
   const [widths, setWidths] = useState<Record<string, number>>({});
   const labelWidths = options.map((o) => widths[o.label]);
   const glyphed = options.every((o) => o.glyph);
-  const form =
-    groove > 0 && labelWidths.every((w) => w !== undefined)
-      ? wellForm(groove, labelWidths as number[], glyphed ? SEGMENT_GLYPH + SEGMENT_GAP : null)
-      : 'even';
+  const { fit: form, pad, width } =
+    room > 0 && labelWidths.every((w) => w !== undefined)
+      ? wellForm(room, labelWidths as number[], glyphed ? SEGMENT_GLYPH + SEGMENT_GAP : null)
+      : UNMEASURED;
   const chosen = options.find((o) => o.value === value);
   return (
-    <View
-      onLayout={(e) => setGroove(e.nativeEvent.layout.width)}
-      style={[styles.well, form === 'list' ? styles.wellListed : { backgroundColor: c.surface2, ...corners.pill }]}
-    >
-      {/* The labels at full width, out of sight, so their width is known
-          before a segment squeezes them. */}
-      <View
-        style={styles.measure}
-        pointerEvents="none"
-        importantForAccessibility="no-hide-descendants"
-        accessibilityElementsHidden
-      >
-        {options.map((o) => (
-          <Text
-            key={o.value}
-            style={styles.segmentText}
-            onLayout={(e) => {
-              const w = e.nativeEvent.layout.width;
-              setWidths((p) => (p[o.label] === w ? p : { ...p, [o.label]: w }));
-            }}
-          >
-            {o.label}
-          </Text>
-        ))}
-      </View>
-      {form === 'list' ? (
-        <>
-          <TouchableOpacity
-            accessibilityRole="button"
-            accessibilityState={{ expanded: open }}
-            onPress={() => setOpen(true)}
-            style={[styles.listTrigger, { backgroundColor: c.surface2, ...corners.control }]}
-          >
-            <Text numberOfLines={1} style={[styles.listText, { color: c.text }]}>
-              {chosen?.label}
-            </Text>
-            <View style={styles.listCaret}>
-              <Back color={c.textSub} size={SEGMENT_GLYPH} />
-            </View>
-          </TouchableOpacity>
-          <WellList options={options} value={value} open={open} onClose={() => setOpen(false)} onPick={onPick} />
-        </>
-      ) : (
-        options.map((o, i) => {
-          const on = o.value === value;
-          const fill = hueAt(hue ?? i) ?? accent;
-          const ink = on ? contrastFor(fill, accentContrast) : c.textSub;
-          return (
-            <TouchableOpacity
+    <View style={styles.wellRoom} onLayout={(e) => setRoom(e.nativeEvent.layout.width)}>
+      <View style={[styles.well, { width }, form === 'list' ? styles.wellListed : { backgroundColor: c.surface2, ...corners.pill }]}>
+        {/* The labels at full width, out of sight, so their width is known
+            before a segment squeezes them. */}
+        <View
+          style={styles.measure}
+          pointerEvents="none"
+          importantForAccessibility="no-hide-descendants"
+          accessibilityElementsHidden
+        >
+          {options.map((o) => (
+            <Text
               key={o.value}
-              onPress={() => onPick(o.value)}
-              accessibilityLabel={form === 'squeezed' ? o.label : undefined}
-              /* The segment takes the groove's radius, so in round the groove is
-                 a pill with a pill inside it. Its 3 points of padding are far
-                 too few to keep a square corner inside a pill's arc. */
-              style={[
-                styles.segment,
-                segmentFlex(form),
-                corners.pill,
-                on && { backgroundColor: fill, boxShadow: accentLight(light, fill) },
-              ]}
+              style={styles.segmentText}
+              onLayout={(e) => {
+                const w = e.nativeEvent.layout.width;
+                setWidths((p) => (p[o.label] === w ? p : { ...p, [o.label]: w }));
+              }}
             >
-              {/* Computed against the fill it landed on rather than the flat
-                  accent's contrast: a palette position can be far lighter or
-                  darker than the accent, and reusing accentContrast puts white
-                  text on a pale mint segment. */}
-              <View style={styles.segmentName}>
-                {o.glyph && <o.glyph color={ink} size={SEGMENT_GLYPH} />}
-                {form !== 'squeezed' && (
-                  <Text numberOfLines={1} style={[styles.segmentText, { color: ink }]}>
-                    {o.label}
-                  </Text>
-                )}
+              {o.label}
+            </Text>
+          ))}
+        </View>
+        {form === 'list' ? (
+          <>
+            <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityState={{ expanded: open }}
+              onPress={() => setOpen(true)}
+              style={[styles.listTrigger, { backgroundColor: c.surface2, ...corners.control }]}
+            >
+              <Text numberOfLines={1} style={[styles.listText, { color: c.text }]}>
+                {chosen?.label}
+              </Text>
+              <View style={styles.listCaret}>
+                <Glyph name="back" color={c.textSub} size={SEGMENT_GLYPH} />
               </View>
             </TouchableOpacity>
-          );
-        })
-      )}
+            <WellList options={options} value={value} open={open} onClose={() => setOpen(false)} onPick={onPick} />
+          </>
+        ) : (
+          options.map((o, i) => {
+            const on = o.value === value;
+            const fill = hueAt(hue ?? i) ?? accent;
+            const ink = on ? contrastFor(fill, accentContrast) : c.textSub;
+            return (
+              <TouchableOpacity
+                key={o.value}
+                onPress={() => onPick(o.value)}
+                accessibilityLabel={form === 'squeezed' ? o.label : undefined}
+                /* The segment takes the groove's radius, so in round the groove is
+                   a pill with a pill inside it. Its 3 points of padding are far
+                   too few to keep a square corner inside a pill's arc. */
+                style={[
+                  styles.segment,
+                  segmentFlex(form),
+                { paddingHorizontal: pad },
+                  corners.pill,
+                  on && { backgroundColor: fill, boxShadow: accentLight(light, fill) },
+                ]}
+              >
+                {/* Computed against the fill it landed on rather than the flat
+                    accent's contrast: a palette position can be far lighter or
+                    darker than the accent, and reusing accentContrast puts white
+                    text on a pale mint segment. */}
+                <View style={styles.segmentName}>
+                  {o.glyph && form !== 'words' && <o.glyph color={ink} size={SEGMENT_GLYPH} />}
+                  {form !== 'squeezed' && (
+                    <Text numberOfLines={1} style={[styles.segmentText, { color: ink }]}>
+                      {o.label}
+                    </Text>
+                  )}
+                </View>
+              </TouchableOpacity>
+            );
+          })
+        )}
+      </View>
     </View>
   );
 }
 
-/** The list a well that ran out of room opens: every name whole, the chosen
- *  one ticked. A press outside it or the back gesture closes it unchanged. */
-function WellList<T extends string>({
+/** The list a well that ran out of room opens, and a field's unit: every name
+ *  whole, the chosen one ticked. A press outside it or the back gesture closes
+ *  it unchanged. */
+export function WellList<T extends string>({
   options,
   value,
   open,
@@ -617,24 +593,24 @@ function contrastFor(hex: string, fallback: string): string {
 }
 
 const styles = StyleSheet.create({
-  /* One height and one gap for every labelled button in the app. A row with no
-   * gap sets the glyph against the first letter and the two read as one smudge;
-   * 8 is the step this family uses between a control and its neighbour. */
+  // One height for every labelled button in the app. Its padding and the gap
+  // after its glyph come from BUTTON_FIT.
   button: {
     // The taller of the family's two heights rather than a third number of this
     // app's own. A labelled button here is reached with a thumb, so it takes
     // the step up, and it takes it from the pair.
     minHeight: BTN_H_KEY,
+    maxWidth: '100%',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
-    paddingHorizontal: 16,
     paddingVertical: 12,
   },
-  // Two lines, hyphenated, before an ellipsis: a German label in half a row
-  // would otherwise lose the word that says what the button does.
+  // Two lines, hyphenated, before an ellipsis: a German label wider than its
+  // row would otherwise lose the word that says what the button does.
   buttonLabel: { fontSize: TYPE.body, fontWeight: '500', flexShrink: 1, textAlign: 'center' },
+  askingLabel: { fontWeight: '600' },
+  hidden: { display: 'none' },
   // The README's proportions: the mark's 32 by 25 box 24 in from the start,
   // the name from 63 to 10 short of the end. A name and a second line wrapped
   // to two lines take 45 of the 46.6.
@@ -642,6 +618,8 @@ const styles = StyleSheet.create({
   readmeMark: { position: 'absolute', start: 24, top: 10.8, width: 32, height: 25 },
   readmeMarkQuiet: { opacity: 0.45 },
   readmeText: { marginStart: 63, marginEnd: 10 },
+  // An (i) after the name takes its room from the end, so the name shrinks less.
+  readmeTextHinted: { marginEnd: 4 },
   readmeNameLine: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   readmeName: { fontSize: TYPE.body, lineHeight: 17, fontWeight: '600', flexShrink: 1 },
   readmeSub: { fontSize: TYPE.meta, lineHeight: 14, opacity: 0.9 },
@@ -681,13 +659,14 @@ const styles = StyleSheet.create({
   // half of what makes the badge 22 points tall: 16 of text between 3 and 3 of
   // padding.
   notchText: { fontSize: TYPE.meta, lineHeight: 16, fontWeight: '500', textTransform: 'uppercase', letterSpacing: 1.2 },
-  well: { flexDirection: 'row', padding: WELL_PAD, gap: WELL_GAP, alignSelf: 'stretch' },
+  wellRoom: { alignSelf: 'stretch' },
+  well: { flexDirection: 'row', padding: WELL_PAD, gap: WELL_GAP },
   // The dropdown stands without the groove around it.
   wellListed: { padding: 0 },
   // Laid out by their names (segmentFlex), the segments start from them and
   // share out what is left, so a long name keeps its words while the short
   // ones give up room.
-  segment: { minWidth: 0, paddingVertical: 7, paddingHorizontal: SEGMENT_PAD, alignItems: 'center' },
+  segment: { minWidth: 0, paddingVertical: 7, alignItems: 'center' },
   segmentName: { flexDirection: 'row', alignItems: 'center', gap: SEGMENT_GAP, maxWidth: '100%' },
   // Wide enough that no label wraps while it is measured.
   measure: { position: 'absolute', top: 0, left: 0, width: 4000, flexDirection: 'row', opacity: 0 },
@@ -697,7 +676,7 @@ const styles = StyleSheet.create({
   // A chosen row's words stand out by weight as well as by the fill, as the
   // main button's do.
   chosenText: { fontWeight: '600' },
-  // The triangle points back; a quarter turn points it down, as a dropdown's caret does.
+  // The chevron points back; a quarter turn points it down, as a dropdown's caret does.
   listCaret: { transform: [{ rotate: '-90deg' }] },
   listScrim: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
   listCard: { width: '100%', maxWidth: 420, padding: 6, gap: 2 },
@@ -744,64 +723,68 @@ const styles = StyleSheet.create({
     borderLeftColor: 'transparent',
     borderRightColor: 'transparent',
   },
-  // GlimStone's numbers: 24 round an empty state that is a card of its own and
-  // 12 between its parts, and inside a card 6 between them in a block 58 tall,
-  // 120 from a tablet's width, so every empty card on a page stands as tall as
-  // the next.
-  empty: { alignItems: 'center', gap: 12, padding: 24 },
-  emptyNested: { alignItems: 'center', justifyContent: 'center', gap: 6, minHeight: 58, paddingVertical: 6 },
-  emptyNestedWide: { minHeight: 120 },
-  // A card that holds an empty state and its foot pads as a panel does, and
-  // stacks the two with a panel's gap.
+  empty: { gap: 16 },
   emptyCard: { padding: 20 },
-  emptyStacked: { gap: 16 },
-  emptyFoot: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8 },
-  emptyFootWide: { position: 'absolute', start: 0, end: 0, bottom: 0, justifyContent: 'flex-end' },
+  emptyState: { alignItems: 'center', justifyContent: 'center', gap: 6, minHeight: 58, paddingVertical: 6 },
   emptyTitle: { fontSize: TYPE.body, lineHeight: 20, textAlign: 'center' },
-  emptyHint: { fontSize: TYPE.subline, lineHeight: 20, textAlign: 'center' },
 });
 
+export type BadgeTone = 'ok' | 'warn' | 'fail' | 'info' | 'quiet';
+
 /**
- * A status badge: the word on a wash of that status's own colour, in its ink.
- * A neutral state rests on the quiet surface. The word carries the meaning and
- * the colour carries the urgency, the pairing every other status in this family
- * uses.
+ * A status word on a wash of that status's own colour, in its ink. The word
+ * carries the meaning and the colour the urgency. A quiet one rests on the
+ * stone's next step above the card: it names a fact, such as the way to an
+ * instance, or a state that asks for nothing.
  *
- * The ground is the status colour at low opacity and the ink is the solid: a
- * fully filled badge in the fail colour reads as an alarm, and "offline" on an
- * instance somebody has not switched on is not one. The extension's
- * `.glim-status` follows the same rule, so the two surfaces draw one object.
- *
- * The ground comes from the `*Bg` token rather than the solid with an alpha
- * appended to its hex string. A concatenation cannot differ between the two
- * themes the way the palette does, nothing can search for it, and it assumes
- * every status colour it is handed is a six-digit hex.
+ * The ground is the status colour at low opacity rather than the solid: a fully
+ * filled badge in the fail colour reads as an alarm, and "offline" on an
+ * instance somebody has not switched on is not one. It comes from the `*Bg`
+ * token, which can differ between the two themes the way the palette does.
  */
-export function StatusBadge({
-  status,
-}: {
-  status: 'checking' | 'online' | 'offline' | 'inactive' | 'paired' | 'pending' | 'locked';
-}) {
+export function WordBadge({ label, tone = 'quiet' }: { label: string; tone?: BadgeTone }) {
   const { c, corners } = useAppearance();
-  const { t } = useT();
-  // Paired is calm rather than green: the extension is in the group, but it
-  // holds no connection a download could go through.
-  const [ink, ground, label] = {
-    online: [c.statusOkText, c.statusOkBg, t('instance.connected')],
-    checking: [c.statusWarnText, c.statusWarnBgStrong, t('instance.checking')],
-    pending: [c.statusWarnText, c.statusWarnBgStrong, t('devices.pending')],
-    // A locked desktop app answers and waits for its owner, as a pending device does.
-    locked: [c.statusWarnText, c.statusWarnBgStrong, t('instance.locked')],
-    paired: [c.textSub, c.surface2, t('devices.paired')],
-    offline: [c.statusFailText, c.statusFailBg, t('instance.notReachable')],
-    // Grey like paired: an instance or phone that is closed or away is no fault.
-    inactive: [c.textSub, c.surface2, t('instance.notReachable')],
-  }[status];
+  const [ink, ground] = {
+    ok: [c.statusOkText, c.statusOkBg],
+    warn: [c.statusWarnText, c.statusWarnBgStrong],
+    fail: [c.statusFailText, c.statusFailBg],
+    info: [c.statusInfoText, c.statusInfoBg],
+    quiet: [c.textSub, c.surface3],
+  }[tone];
   return (
     <View style={[styles.statusBadge, { backgroundColor: ground, ...corners.pill }]}>
       <Text style={[styles.statusText, { color: ink }]}>{label}</Text>
     </View>
   );
+}
+
+/** How a member of the group is doing. */
+export function StatusBadge({
+  status,
+}: {
+  status: 'checking' | 'online' | 'offline' | 'inactive' | 'paired' | 'pending' | 'locked';
+}) {
+  const { t } = useT();
+  switch (status) {
+    case 'online':
+      return <WordBadge tone="ok" label={t('instance.connected')} />;
+    case 'checking':
+      return <WordBadge tone="warn" label={t('instance.checking')} />;
+    case 'pending':
+      return <WordBadge tone="warn" label={t('devices.pending')} />;
+    // A locked desktop app answers and waits for its owner, as a pending device does.
+    case 'locked':
+      return <WordBadge tone="warn" label={t('instance.locked')} />;
+    // Calm rather than green: the extension is in the group, but it holds no
+    // connection a download could go through.
+    case 'paired':
+      return <WordBadge label={t('devices.paired')} />;
+    case 'offline':
+      return <WordBadge tone="fail" label={t('instance.notReachable')} />;
+    // An instance or phone that is closed or away is no fault.
+    case 'inactive':
+      return <WordBadge label={t('instance.notReachable')} />;
+  }
 }
 
 /** The small star on the card of the instance the app opens on and takes its
@@ -829,6 +812,45 @@ export function ThisDeviceBadge() {
   );
 }
 
+/** How long a button keeps asking before it settles back, so a question left
+ *  standing does not turn a later first press into the second. */
+const ASK_MS = 4000;
+
+/**
+ * The two presses of a button that asks before it acts: the first one asks,
+ * the second within ASK_MS acts. While a promise `act` returns is out, the
+ * question stays and `running` says so.
+ */
+export function useAsk(): { asking: boolean; running: boolean; press: (act: () => unknown) => void } {
+  const [phase, setPhase] = useState<'rest' | 'asking' | 'running'>('rest');
+  useEffect(() => {
+    if (phase !== 'asking') return;
+    const id = setTimeout(() => setPhase('rest'), ASK_MS);
+    return () => clearTimeout(id);
+  }, [phase]);
+  return {
+    asking: phase !== 'rest',
+    running: phase === 'running',
+    press: (act) => {
+      if (phase === 'rest') setPhase('asking');
+      if (phase !== 'asking') return;
+      const work = act();
+      if (!(work instanceof Promise)) {
+        setPhase('rest');
+        return;
+      }
+      setPhase('running');
+      void work.finally(() => setPhase('rest'));
+    },
+  };
+}
+
+/** The ink on the asking red, white on the light theme's deep red and near
+ *  black on the dark theme's light one. */
+export function askInk(dark: boolean): string {
+  return dark ? '#161616' : '#FFFFFF';
+}
+
 /**
  * Every labelled button in this app.
  *
@@ -851,18 +873,14 @@ export function ThisDeviceBadge() {
  *     reads as a link rather than a button, and the colour engine is about the
  *     pressable thing carrying the colour.
  *
- * There is no "danger" tone, and its absence is the guard. GlimStone 1.12.0
- * gives a destructive button the colour its siblings take, because what warns
- * is the question: an irreversible action opens a window that states the stakes
- * in words and counts, and somebody who has read that window has been told. Red
- * on every delete in an app teaches people to read past it by the third time
- * they meet it, and 1.13.0 removed the last sanctioned exception. On a phone
- * there is not even a hover to soften a red control into a state somebody is
- * passing over.
+ * There is no "danger" tone. A destructive button takes the colour its
+ * siblings take, and with `ask` the first press turns it red and puts the
+ * question on it, such as "Remove for real?", and only the second press acts.
+ * Red then marks the one moment the question is asked, never the button at
+ * rest. The question stays, with a spinner, until a promise `onPress` returns
+ * is settled.
  *
- * Absent from the union rather than left unused: a variant that exists comes
- * back, because it can be argued for at any one call site, while a variant that
- * does not is a type error at every call site at once.
+ * In a ButtonRow it gives up room, then its glyph, as the row asks.
  *
  * The contrast is computed from the fill through the same contrastFor this
  * file's other controls use, never from the flat accent: a palette position can
@@ -877,21 +895,24 @@ export function GlimButton({
   tone = 'solid',
   disabled,
   busy,
-  grow,
+  ask,
+  hint,
   style,
 }: {
   label: string;
   /** Given the resolved ink colour, so a glyph never has to guess it. */
   icon?: (ink: string) => ReactNode;
-  onPress: () => void;
+  onPress: () => unknown;
+  /** The question the first press asks; the second press acts. */
+  ask?: string;
+  /** What there is to explain about it, on an (i) after the word. */
+  hint?: string;
   hue?: number;
   tone?: 'solid' | 'quiet';
   disabled?: boolean;
   /** Replaces the icon with a spinner and blocks the press. */
   busy?: boolean;
-  /** Share a row equally with its siblings. */
-  grow?: boolean;
-  style?: ViewStyle;
+  style?: StyleProp<ViewStyle>;
 }) {
   const { c, dark, accent, accentContrast, corners, hueAt, rainbow, light } = useAppearance();
   const { fill, ink: filledInk } = restingFill(hue, {
@@ -905,37 +926,86 @@ export function GlimButton({
   // Disabled is one look for both tones: a faint wash with the words at 38% of
   // the text colour, never see-through, so an accent button does not turn
   // mustard on the dark ground.
-  const off = disabled || busy;
-  const ground = off ? c.disabledWash : tone === 'solid' ? fill : c.quiet;
-  // Two tones, two answers, and no third branch for a destructive one: a quiet
-  // button takes the page's own ink whatever it is about to do.
-  const ink = off ? c.disabledText : tone === 'solid' ? filledInk : c.text;
-  const shadow = off ? undefined : tone === 'solid' ? accentLight(light, fill) : controlShadow(light, dark);
+  const question = useAsk();
+  const off = (disabled || busy) && !question.running;
+  const asking = ask !== undefined && question.asking && !off;
+  const ground = off ? c.disabledWash : asking ? c.statusFailSolid : tone === 'solid' ? fill : c.quiet;
+  const ink = off ? c.disabledText : asking ? askInk(dark) : tone === 'solid' ? filledInk : c.text;
+  const shadow = off || asking ? undefined : tone === 'solid' ? accentLight(light, fill) : controlShadow(light, dark);
   const press = usePress();
+  const spins = busy || question.running;
+  const inSheet = useContext(SheetFoot);
+  const glyph = icon?.(ink);
+  const word = asking ? ask : label;
+  const [widths, setWidths] = useState<Record<string, number>>({});
+  const place = usePlaceInRow(
+    widths[word] === undefined ? null : { word: widths[word], glyph: icon ? (inSheet ? SHEET_GLYPH : BUTTON_GLYPH) : 0, hint: !!hint && !asking },
+    asking,
+  );
+  const fit = place?.fit ?? 'roomy';
   return (
     <TouchableOpacity
       style={[
         styles.button,
+        { paddingHorizontal: BUTTON_FIT[fit].pad, gap: BUTTON_FIT[fit].gap },
         { backgroundColor: ground, boxShadow: shadow, ...corners.pill },
-        grow ? { flex: 1 } : null,
         style,
+        place?.cover !== undefined && { flexGrow: 1, minHeight: place.cover },
+        place?.hidden && styles.hidden,
         { transform: [{ scale: press.scale }] },
       ]}
-      onPress={onPress}
+      onPress={ask === undefined ? onPress : () => question.press(onPress)}
       onPressIn={press.onPressIn}
       onPressOut={press.onPressOut}
-      disabled={disabled || busy}
+      disabled={!!(disabled || spins)}
       accessibilityRole="button"
-      accessibilityState={{ disabled: !!(disabled || busy) }}
-      accessibilityLabel={label}
+      accessibilityState={{ disabled: !!(disabled || spins), busy: spins }}
+      accessibilityLabel={word}
     >
-      {busy ? <ActivityIndicator color={ink} /> : icon?.(ink)}
-      <Text style={[styles.buttonLabel, { color: ink }]} numberOfLines={2} android_hyphenationFrequency="normal">
-        {label}
+      {/* Both words at full width, out of sight, so the row knows what each
+          of them needs before it squeezes one. */}
+      {place && (
+        <View
+          style={styles.measure}
+          pointerEvents="none"
+          importantForAccessibility="no-hide-descendants"
+          accessibilityElementsHidden
+        >
+          {[label, ask].map((w) =>
+            w === undefined ? null : (
+              <Text
+                key={w}
+                style={[styles.buttonLabel, w === ask && styles.askingLabel]}
+                onLayout={(e) => {
+                  const width = Math.ceil(e.nativeEvent.layout.width);
+                  // A hidden button measures nothing, and what it reported before still stands.
+                  if (width === 0) return;
+                  setWidths((was) => (was[w] === width ? was : { ...was, [w]: width }));
+                }}
+              >
+                {w}
+              </Text>
+            ),
+          )}
+        </View>
+      )}
+      {spins ? <ActivityIndicator color={ink} /> : fit !== 'words' && (inSheet && isValidElement<{ size?: number }>(glyph) ? cloneElement(glyph, { size: SHEET_GLYPH }) : glyph)}
+      <Text
+        style={[styles.buttonLabel, asking && styles.askingLabel, { color: ink }]}
+        numberOfLines={2}
+        android_hyphenationFrequency="normal"
+      >
+        {word}
       </Text>
+      {hint && !asking ? <InfoTip text={hint} color={ink} size={BUTTON_HINT} /> : null}
     </TouchableOpacity>
   );
 }
+
+/** The room a button's glyph takes before its word, the larger of the two sizes the glyphs are drawn at. */
+const BUTTON_GLYPH = 18;
+/** A glyph's size on a button in the foot of a sheet. */
+const SHEET_GLYPH = 20;
 
 /** A card that is pressed as a whole, such as a row that opens something. It
  *  gives way under the finger as a button does. */
@@ -974,8 +1044,8 @@ const NEAR_BLACK = 0.3;
  * start and the name beside it on a neutral ground, one line each, as the
  * README's give buttons have it.
  *
- * At rest the mark takes the brand's adjusted colour from the palette, since
- * the published one fails 3:1 on this ground in one of the two themes. The
+ * At rest the mark takes the brand's colour from the palette, adjusted where the
+ * published one is nearly lost on this ground in one of the two themes. The
  * true colour is spent as the fill while the button is pressed, the one ground
  * it was drawn for, with words and mark flipping to that fill's measured ink.
  * The web lights it under the pointer, which a phone does not have, and runs
@@ -990,7 +1060,8 @@ const NEAR_BLACK = 0.3;
  * line on a card is the same size. An (i) sits beside the name, where it takes
  * no room from the second line, and a tap on it opens the bubble and not the
  * button. A button without `onPress` is one still to come, quiet, with `soon`
- * as its second line.
+ * as its second line. While `busy` the mark gives way to a spinner and a tap
+ * does nothing.
  */
 export function ReadmeButton({
   brand,
@@ -1002,6 +1073,7 @@ export function ReadmeButton({
   hue,
   hint,
   soon,
+  busy,
 }: {
   brand: Brand | 'house';
   /** The name, and the accessible name where `art` draws the words. */
@@ -1017,6 +1089,7 @@ export function ReadmeButton({
   hue?: number;
   hint?: string;
   soon?: string;
+  busy?: boolean;
 }) {
   const { c, dark, accent, accentContrast, corners, hueAt, rainbow } = useAppearance();
   let rest: string;
@@ -1031,13 +1104,12 @@ export function ReadmeButton({
       muted: c.textMuted,
       ground: c.bg,
     }));
-    // The accent used as ink on this ground, as accentInk is for the plain
-    // accent: darkened on the light theme, as given on the dark one.
-    rest = inkFor(fill, dark);
+    rest = glyphFor(fill, dark);
   } else {
     ({ fill, ink } = BRAND[brand]);
     rest = {
       coffee: c.brandCoffee,
+      docs: c.brandCoffee,
       bitcoin: c.brandBitcoin,
       paypal: c.brandPaypal,
       github: c.brandGithub,
@@ -1065,14 +1137,14 @@ export function ReadmeButton({
   const quiet = !onPress;
   const words = lit ? ink : quiet ? c.textMuted : c.text;
   const second = quiet ? soon : sub;
-  const drawn = mark({ mark: lit ? ink : rest, words, lit });
+  const drawn = busy ? <ActivityIndicator color={rest} /> : mark({ mark: lit ? ink : rest, words, lit });
   // Pressable is not an Animated component, so the scale sits on a view of its
   // own.
   return (
     <Animated.View style={{ transform: [{ scale: press.scale }] }}>
       <Pressable
         onPress={onPress}
-        disabled={quiet}
+        disabled={quiet || busy}
         onPressIn={() => {
           setLit(true);
           press.onPressIn();
@@ -1083,7 +1155,7 @@ export function ReadmeButton({
         }}
         accessibilityRole="button"
         accessibilityLabel={second ? `${label} ${second}` : label}
-        accessibilityState={{ disabled: quiet }}
+        accessibilityState={{ disabled: quiet || !!busy, busy }}
         style={[
           styles.readme,
           { backgroundColor: lit ? fill : c.surface2, ...corners.pill },
@@ -1095,7 +1167,7 @@ export function ReadmeButton({
         ) : (
           <>
             <View style={[styles.readmeMark, quiet && styles.readmeMarkQuiet]}>{drawn}</View>
-            <View style={styles.readmeText}>
+            <View style={[styles.readmeText, hint ? styles.readmeTextHinted : null]}>
               {/* A name longer than the button shrinks rather than being cut
                   off. */}
               <View style={styles.readmeNameLine}>

@@ -16,12 +16,13 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/buildinfo"
 	"github.com/junkerderprovinz/knightloader/internal/flatpak"
 	"github.com/junkerderprovinz/knightloader/internal/fsretry"
+	"github.com/junkerderprovinz/knightloader/internal/mediatools"
 	"github.com/junkerderprovinz/knightloader/internal/schedtask"
 	"github.com/junkerderprovinz/knightloader/internal/settings"
 	"github.com/junkerderprovinz/knightloader/internal/update"
 )
 
-// The first check waits for the window and JDownloader to settle; one a day
+// The first check waits for the window to settle; one a day
 // follows. An installed copy looks every followEvery for a version the
 // scheduled task has put in place.
 var (
@@ -75,12 +76,13 @@ const progressEvery = 200 * time.Millisecond
 
 // The failures of Update now the Version card puts in the reader's words.
 var (
-	errUpdating         = &update.Error{Code: "busy", Msg: "an update is already under way"}
-	errNothingNewer     = &update.Error{Code: "nothingNewer", Msg: "there is no newer release to install"}
-	errUpdatesFromStore = &update.Error{Code: "fromStore", Msg: "a Flatpak is updated through Flatpak, from Flathub or a newer bundle"}
-	errTaskUnavailable  = &update.Error{Code: "taskUnavailable", Msg: "the update task could not be started"}
-	errTaskEnded        = &update.Error{Code: "taskEnded", Msg: "the update task ended without installing a new version, see update.log in the app's folder under ProgramData"}
-	errRefused          = &update.Error{Code: "refused", Msg: "permission to run it was refused"}
+	errUpdating           = &update.Error{Code: "busy", Msg: "an update is already under way"}
+	errNothingNewer       = &update.Error{Code: "nothingNewer", Msg: "there is no newer release to install"}
+	errUpdatesFromStore   = &update.Error{Code: "fromStore", Msg: "a Flatpak is updated through Flatpak, from Flathub or a newer bundle"}
+	errUpdatesFromPackage = &update.Error{Code: "fromPackage", Msg: "this copy came with a Linux package, and its package manager installs the updates"}
+	errTaskUnavailable    = &update.Error{Code: "taskUnavailable", Msg: "the update task could not be started"}
+	errTaskEnded          = &update.Error{Code: "taskEnded", Msg: "the update task ended without installing a new version, see update.log in the app's folder under ProgramData"}
+	errRefused            = &update.Error{Code: "refused", Msg: "permission to run it was refused"}
 )
 
 // updater keeps the desktop app current. It is the only caller of
@@ -139,13 +141,25 @@ func (up *updater) check(ctx context.Context) update.Info {
 	return u.Info(ctx)
 }
 
+// leftTo says why this copy never replaces itself: Flatpak or a package manager
+// owns its files. It is nil where the app updates itself.
+func leftTo() error {
+	switch {
+	case flatpak.ID() != "":
+		return errUpdatesFromStore
+	case update.Packaged():
+		return errUpdatesFromPackage
+	}
+	return nil
+}
+
 // run removes what the last update left and then checks for updates until ctx
 // ends, whenever autoUpdate allows. A dev build never checks, since it has no
-// version to compare, and a Flatpak leaves updates to Flatpak, which owns its
-// files.
+// version to compare, and a copy that somebody else installs leaves its files
+// alone, see leftTo.
 func (up *updater) run(ctx context.Context, autoUpdate func() bool) {
-	if flatpak.ID() != "" {
-		up.logf("update: Flatpak installs this copy's updates, so it does not replace itself")
+	if err := leftTo(); err != nil {
+		up.logf("update: %v", err)
 		return
 	}
 	up.u.Cleanup()
@@ -211,7 +225,9 @@ func (up *updater) once(ctx context.Context) {
 	case version == "":
 		up.logf("update: no newer release")
 	}
-	up.updateUnrar(ctx)
+	if !mediatools.SystemOnly() {
+		up.updateUnrar(ctx)
+	}
 }
 
 // swap downloads the newest release and puts it in place for the next start.
@@ -258,9 +274,9 @@ func (up *updater) waiting(version string) {
 // all users cannot write to its folder, so the installer's scheduled task does
 // that part.
 func (up *updater) install(ctx context.Context, installed bool) error {
-	if flatpak.ID() != "" {
-		up.logf("update: %v", errUpdatesFromStore)
-		return errUpdatesFromStore
+	if err := leftTo(); err != nil {
+		up.logf("update: %v", err)
+		return err
 	}
 	if !up.busy.CompareAndSwap(false, true) {
 		up.logf("update: %v", errUpdating)

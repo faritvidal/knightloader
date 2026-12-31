@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"net/url"
 	"slices"
 	"strings"
 	"unicode"
@@ -11,8 +12,11 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/collide"
 	"github.com/junkerderprovinz/knightloader/internal/confirm"
 	"github.com/junkerderprovinz/knightloader/internal/core"
+	"github.com/junkerderprovinz/knightloader/internal/dedupe"
+	"github.com/junkerderprovinz/knightloader/internal/hostname"
 	"github.com/junkerderprovinz/knightloader/internal/httpx"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/hostheaders"
+	"github.com/junkerderprovinz/knightloader/internal/resolver/torrent"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/ytdlp"
 	"github.com/junkerderprovinz/knightloader/internal/settings"
 )
@@ -105,16 +109,63 @@ type LinkBatchOptions struct {
 	// whole batch, where the instance's switch should not: a subscription
 	// sets it from its allowDownloaded (see core.Task.DownloadedCheck).
 	downloaded core.DownloadedCheck
+	// submitted says a website sent the batch through Click'n'Load, with nobody
+	// asked. What the user sends with the browser extension has the same origin.
+	submitted bool
+	// clipboard says a clipboard watch sent the batch, with nobody asked, and
+	// held collects the links the owner has to confirm (see LinkBatch.Held).
+	clipboard bool
+	held      *[]string
+}
+
+// unasked reports whether the batch came with nobody asked.
+func (o LinkBatchOptions) unasked() bool { return o.submitted || o.clipboard }
+
+// OffClipboard is o for links a clipboard watch sent by itself. A web page can
+// put a link on the clipboard, so they go out without the owner's sessions and
+// lead no further than the internet.
+func (o LinkBatchOptions) OffClipboard() LinkBatchOptions {
+	o.Within, o.ByAdmin, o.clipboard = &publicOnly, false, true
+	return o
+}
+
+// ChosenBy is o for links the web page at page chose through Click'n'Load. They
+// go out without the owner's sessions and lead no further inside the network
+// than the page, or than the internet where page names no site, nor than o
+// allowed before.
+func (o LinkBatchOptions) ChosenBy(page string) LinkBatchOptions {
+	limit := pageScope(page)
+	if o.Within != nil {
+		limit = min(limit, *o.Within)
+	}
+	o.Within, o.ByAdmin, o.submitted = &limit, false, true
+	return o
+}
+
+// pageScope is how far inside the network the page at page may lead. The owner
+// of a public name can point it at an address in the home network while the
+// page is open, so only one that no outsider can publish counts as being there.
+func pageScope(page string) httpx.Scope {
+	u, err := url.Parse(page)
+	if err != nil {
+		return httpx.ScopePublic
+	}
+	if host, ok := hostname.Of(u.Host); !ok || !hostname.AtHome(host) {
+		return httpx.ScopePublic
+	}
+	return feedScope(page)
 }
 
 // LinkBatch is what a batch of links came to: the rows it created, the rows
-// already in the list that some of its links were folded into, and the
-// Filecrypt and Keeplinks pages being opened in the background, whose links
-// arrive later. A caller can tell all three apart from links that were refused.
+// already in the list that some of its links were folded into, the Filecrypt
+// and Keeplinks pages being opened in the background, whose links arrive
+// later, and the clipboard links that wait for the owner's confirmation. A
+// caller can tell all four apart from links that were refused.
 type LinkBatch struct {
 	Created []*core.Task
 	Listed  []*core.Task
 	Opening []string
+	Held    []string
 }
 
 // listedRows gathers the ids of the rows a batch's links were folded into.
@@ -188,13 +239,15 @@ func (a *App) AddLinkBatch(urls []string, pkg string, origin core.Origin, opts L
 	opts.listed = &listed
 	var opening []string
 	opts.opening = &opening
+	var held []string
+	opts.held = &held
 	// The mirror set lets a finished download be added again, and the confirm
 	// below matches it by a name and size the new row does not know yet, so a
 	// batch sent to start would download it twice where the policy says not to.
 	opts.foldDone = opts.Start && a.keepsCopiesOut()
 	created := a.addLinksFrom(urls, pkg, origin, opts)
 	if len(created) == 0 {
-		return LinkBatch{Listed: a.rowsOf(listed), Opening: opening}, nil
+		return LinkBatch{Listed: a.rowsOf(listed), Opening: opening, Held: held}, nil
 	}
 	// The form's values are for every row a yt-dlp link became, and so is the
 	// confirm below.
@@ -234,7 +287,7 @@ func (a *App) AddLinkBatch(urls []string, pkg string, origin core.Origin, opts L
 		}
 	}
 	if touched {
-		if err := a.SetTaskOptions(ids, to); err != nil {
+		if err := a.setTaskOptions(ids, to); err != nil {
 			// The batch already exists and is on screen, so failing the request
 			// here would suggest the links were lost.
 			log.Printf("add-links: could not apply the batch's own options: %v", err)
@@ -251,7 +304,24 @@ func (a *App) AddLinkBatch(urls []string, pkg string, origin core.Origin, opts L
 	case !opts.KeepCollected:
 		a.autoConfirm(ids)
 	}
-	return LinkBatch{Created: a.detached(created), Listed: a.rowsOf(listed), Opening: opening}, nil
+	return LinkBatch{Created: a.detached(created), Listed: a.rowsOf(listed), Opening: opening, Held: held}, nil
+}
+
+// asksFirst reports whether u waits for the owner because a clipboard watch
+// sent it: a magnet link, whose peers learn this address, a link into the home
+// network, or one that signs in to a server of the owner's. One that is in the
+// list already is not asked about again.
+func (a *App) asksFirst(u string, batch LinkBatchOptions, scopes map[string]httpx.Scope) bool {
+	if !batch.clipboard || !torrent.IsURI(u) && hostScope(u, scopes) <= httpx.ScopePublic && !a.signsInAt(u) {
+		return false
+	}
+	if m := a.mirror(dedupe.Entry{URL: u}); m.Seen() {
+		a.recordSkipped(u, m)
+		batch.listed.add(m.Of.ID)
+		return true
+	}
+	*batch.held = append(*batch.held, u)
+	return true
 }
 
 // keepsCopiesOut reports whether the duplicate policy keeps a second copy of a

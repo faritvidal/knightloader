@@ -1,5 +1,5 @@
 import { I18nManager, type TextStyle } from 'react-native';
-import { INK_LIGHTNESS, accentInks, darkenTo, lightenTo, stoneOf, validHex } from './contrast';
+import { GLYPH_LIGHTNESS, INK_LIGHTNESS, accentInks, darkenTo, lightenTo, stoneOf, validHex } from './contrast';
 import type { Shape, ToneStrength } from './appearance';
 import { FLAT_SURFACE2, FLOATING_QUIET, HOVER_CHROMA, RAMPS, TONE_FACTORS, WINDOW_SURFACE, type Look, type Step } from './stone';
 
@@ -46,7 +46,8 @@ export interface Palette {
   fieldPlaceholder: string;
   /** A field at rest, a translucent wash that reads on any ground. */
   field: string;
-  /** A field while it has focus. */
+  /** A field while it has focus: its brightest step on dark, a wash of the
+   *  accent on light, where white would vanish on a white card. */
   fieldFocus: string;
   /** The faint line under a field's top edge that sinks it into its ground. */
   fieldSink: string;
@@ -90,11 +91,11 @@ export interface Palette {
   scrim: string;
 
   /**
-   * Brand marks at rest, on a neutral button (GlimStone's `--brand-*`). A
-   * published brand colour is drawn for white or for its own fill, so on
-   * surface2 each fails 3:1 in one of the two themes: the warm ones are
-   * deepened for light and the dark ones lightened for dark. The true colour is
-   * the pressed fill, in BRAND below.
+   * Brand marks at rest, on a neutral button (GlimStone's `--brand-*`). A mark
+   * stands beside its brand's name, so it keeps the brand's own colour as long
+   * as it can be told from surface2. Coffee's yellow takes a step toward gold
+   * on light and the dark brands are lightened for dark. The true colour is the
+   * pressed fill, in BRAND below.
    */
   brandCoffee: string;
   brandBitcoin: string;
@@ -125,12 +126,11 @@ const OK = { dark: '#78d694', light: '#1a763f' };
 const FAIL = { dark: '#f68482', light: '#be2e31' };
 const WARN = { dark: '#fb9d59', light: '#b2580b' };
 
-type Fixed = Omit<Palette, keyof ReturnType<typeof stoneSteps> | 'disabledText' | 'tileEdge'>;
+type Fixed = Omit<Palette, keyof ReturnType<typeof stoneSteps> | 'fieldFocus' | 'disabledText' | 'tileEdge'>;
 
 const FIXED: Record<Scheme, Fixed> = {
   dark: {
     field: 'rgba(255, 255, 255, 0.075)',
-    fieldFocus: 'rgba(255, 255, 255, 0.13)',
     fieldSink: 'inset 0 1px 0 rgba(0, 0, 0, 0.28)',
     tileRest: 'rgba(255, 255, 255, 0.055)',
     disabledWash: 'rgba(255, 255, 255, 0.06)',
@@ -169,7 +169,6 @@ const FIXED: Record<Scheme, Fixed> = {
   },
   light: {
     field: 'rgba(0, 0, 0, 0.05)',
-    fieldFocus: '#ffffff',
     fieldSink: 'inset 0 1px 0 rgba(0, 0, 0, 0.05)',
     tileRest: 'rgba(0, 0, 0, 0.045)',
     disabledWash: 'rgba(0, 0, 0, 0.05)',
@@ -197,8 +196,8 @@ const FIXED: Record<Scheme, Fixed> = {
 
     scrim: 'rgba(0, 0, 0, 0.42)',
 
-    brandCoffee: '#8a6d00',
-    brandBitcoin: '#a85d00',
+    brandCoffee: '#ffcc00',
+    brandBitcoin: '#f7931a',
     brandPaypal: '#003087',
     brandGithub: '#181717',
     brandDiscord: '#5865f2',
@@ -264,6 +263,7 @@ export function paletteFor(look: Look, accent: string, ground: Ground = 'card', 
   return {
     ...FIXED[scheme],
     ...steps,
+    fieldFocus: scheme === 'light' ? share(accent, 0.14) : 'rgba(255, 255, 255, 0.13)',
     disabledText: share(steps.text, 0.38),
     ...(look === 'oled' ? { tileEdge: 'rgba(255, 255, 255, 0.2)' } : {}),
   };
@@ -288,7 +288,8 @@ export type Brand =
   | 'opera'
   | 'vivaldi'
   | 'firefox'
-  | 'parleyport';
+  | 'parleyport'
+  | 'docs';
 
 /**
  * Each brand's true colour and the ink measured on it. The same in both themes,
@@ -318,6 +319,8 @@ export const BRAND: Record<Brand, { fill: string; ink: string }> = {
   firefox: { fill: '#ff7139', ink: '#ffffff' },
   // ParleyPort's gold, which is KnightLoader's.
   parleyport: { fill: '#e6bc59', ink: '#161616' },
+  // The README's documentation button.
+  docs: { fill: '#ffdd00', ink: '#161616' },
 };
 
 /**
@@ -339,6 +342,15 @@ export function inkFor(hex: string, dark = false): string {
   if (pushed) return pushed;
   if (!validHex(hex)) return hex;
   return dark ? lightenTo(hex, INK_LIGHTNESS.dark) : darkenTo(hex, INK_LIGHTNESS.light);
+}
+
+/**
+ * glyphFor is a colour used for a glyph: clean on the light theme, where the
+ * ink turns gold to olive, and the ink on the dark ones.
+ */
+export function glyphFor(hex: string, dark = false): string {
+  if (dark || !validHex(hex)) return inkFor(hex, dark);
+  return darkenTo(hex, GLYPH_LIGHTNESS);
 }
 
 // The type scale, GlimStone's six sizes with one role each: a fixed reference

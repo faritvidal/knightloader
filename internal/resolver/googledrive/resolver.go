@@ -1,10 +1,9 @@
-// Package googledrive downloads files, folders and documents shared from
-// Google Drive itself, so they need no JDownloader. A file comes from Drive's
-// download server, past the warning Drive shows for a file too large to scan
-// for viruses, and a Google document as its Office export. A folder opens
-// through the files API Drive's own folder page calls, with the key that page
-// carries, so no API key of the user's is needed. A debrid service that
-// carries Google Drive and a Google login in JDownloader stay ahead of it.
+// Package googledrive downloads files, folders and documents shared from Google
+// Drive itself. A file comes from Drive's download server, past the warning
+// Drive shows for a file too large to scan for viruses, and a Google document
+// as its Office export. A folder opens through the files API Drive's own folder
+// page calls, with the key that page carries, so no API key of the user's is
+// needed. A debrid service that carries Google Drive stays ahead of it.
 //
 // The link forms, the quota page and the folder listing follow the
 // GoogleDrive plugins of JDownloader (GPLv3) and gdown.
@@ -14,7 +13,6 @@ import (
 	"context"
 	"errors"
 	"net/url"
-	"path"
 	"regexp"
 	"sort"
 	"strings"
@@ -28,9 +26,8 @@ import (
 // ResolverID is the routing id of the resolver and its backend.
 const ResolverID = "googledrive"
 
-// prio puts the client below every debrid service (43 and up) and a Google
-// login in JDownloader (jd.ActiveLoginPrio), and above JDownloader's own free
-// mode (41), as every free client of KnightLoader's own.
+// prio puts the client below every debrid service (43 and up), as every free
+// client of KnightLoader's own.
 const prio = 42
 
 // site is the domain every link is known by.
@@ -175,13 +172,6 @@ func (r Resolver) Inspect(ctx context.Context, urls []string) []resolver.LinkInf
 	return out
 }
 
-// A folder is walked no deeper than this, and one link stages no more files
-// than a MEGA folder does.
-const (
-	maxDepth   = 16
-	maxListing = 2000
-)
-
 // List opens a folder link into every file and document under it,
 // subfolders included. A file link yields nothing. Google's forms, maps and
 // sites have no file to download and are left out.
@@ -220,7 +210,7 @@ func (r Resolver) walk(ctx context.Context, key string, folder link, dir string,
 		if it.Shortcut.Target != "" {
 			id, mime = it.Shortcut.Target, it.Shortcut.Mime
 		}
-		if seen[id] || len(*out) >= maxListing {
+		if seen[id] || len(*out) >= resolver.MaxListing {
 			continue
 		}
 		seen[id] = true
@@ -233,11 +223,11 @@ func (r Resolver) walk(ctx context.Context, key string, folder link, dir string,
 			*out = append(*out, resolver.Listing{URL: link{id: id, key: it.Key, kind: kindFile}.String(), Name: it.Title, Size: it.size(), Folder: dir})
 		}
 	}
-	if depth+1 >= maxDepth {
+	if depth+1 >= resolver.MaxDepth {
 		return nil
 	}
 	for _, sub := range subs {
-		if err := r.walk(ctx, key, link{id: sub.ID, key: sub.Key, kind: kindFolder}, path.Join(dir, sub.Title), depth+1, seen, out); err != nil {
+		if err := r.walk(ctx, key, link{id: sub.ID, key: sub.Key, kind: kindFolder}, resolver.Subfolder(dir, sub.Title), depth+1, seen, out); err != nil {
 			return err
 		}
 	}

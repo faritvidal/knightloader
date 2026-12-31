@@ -32,16 +32,15 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/desktopdata"
 	"github.com/junkerderprovinz/knightloader/internal/flatpak"
 	"github.com/junkerderprovinz/knightloader/internal/keepawake"
+	"github.com/junkerderprovinz/knightloader/internal/lockbox"
 	"github.com/junkerderprovinz/knightloader/internal/logring"
 	"github.com/junkerderprovinz/knightloader/internal/masterkey"
-	"github.com/junkerderprovinz/knightloader/internal/provision"
 )
 
 func main() {
 	// The installer's scheduled task starts the program this way as the system
 	// account, and Update now as an administrator with nowFlag. It must not
-	// provision JDownloader, listen for Click'n'Load or open a window, so it
-	// runs before any of that.
+	// listen for Click'n'Load or open a window, so it runs before any of that.
 	if args := os.Args[1:]; len(args) > 0 && args[0] == updateFlag && (len(args) == 1 || len(args) == 2 && args[1] == nowFlag) {
 		if err := updateInstalled(len(args) == 2); err != nil {
 			os.Exit(1)
@@ -76,7 +75,7 @@ func main() {
 		Icon:        appIcon,
 		// The API is the whole asset server, the interface included, so the
 		// window opens no port of its own.
-		Assets: application.AssetOptions{Handler: assets},
+		Assets: application.AssetOptions{Handler: assets, Middleware: ownPageOnly},
 		// The close button decides alone whether the program ends; see
 		// Tray.closing.
 		Windows: application.WindowsOptions{
@@ -94,48 +93,49 @@ func main() {
 		},
 	})
 
-	key, err := loadAppKey(osKeyStore{}, dataDir)
-	if errors.Is(err, errNeedsPassword) && unlocked {
-		if key, err = readHandedKey(os.Stdin, dataDir); err != nil {
-			log.Printf("master password: %v", err)
-			err = errNeedsPassword
-		}
-	}
-	if errors.Is(err, errNeedsPassword) {
-		askForPassword(wails, assets, dataDir)
-		return
-	}
+	box, err := lockbox.Open(dataDir, lockbox.Options{Env: os.Getenv(appkey.EnvVar), Store: storedKey{osCredentials{}}})
 	if err != nil {
 		log.Fatalf("start: %v", err)
 	}
+	if box.Locked() {
+		askForPassword(wails, assets, box)
+		return
+	}
 	// A restore uploaded in the window waits for this start; see internal/backup.
-	if applied, manifest, err := backup.ApplyPending(dataDir, key); err != nil {
+	if applied, manifest, err := backup.ApplyPending(dataDir, box.Key()); errors.Is(err, backup.ErrHalfRestored) {
+		log.Fatalf("start: %v; the next start tries to put them back", err)
+	} else if err != nil {
 		log.Printf("a staged restore could not be fully applied (%v); starting with the data already on disk", err)
 	} else if applied {
 		log.Printf("restored from a backup made by %s (%s build) on %s",
 			manifest.Version, manifest.Deployment, manifest.CreatedAt.Format(time.RFC3339))
 	}
-	seedSamples(dataDir, key)
-	a, err := app.NewWithKey(dataDir, key)
+	seedSamples(dataDir, box.Key())
+	a, err := app.NewWithBox(dataDir, box)
 	if err != nil {
 		log.Fatalf("start: %v", err)
 	}
 	// Before api.Handler, which puts the lock in front of every route.
-	lock := masterkey.Running(dataDir, key, credentialStore(osKeyStore{}), os.Getenv(appkey.EnvVar) != "")
+	lock := masterkey.NewGuard(dataDir, box.AppPassword())
 	a.MasterLock = lock
+	// The key opens by itself, so the downloads go on, and the window waits for
+	// the password unless it was typed a moment ago.
+	lock.Lock()
+	if unlocked {
+		if h, err := readHandover(os.Stdin, box, time.Now()); err != nil {
+			log.Printf("desktop password: %v", err)
+		} else {
+			lock.Open()
+			// The program before had no backups to lock with it.
+			if box.Fits(lockbox.AppAccount, h.Secret) {
+				if err := box.SetPassword(lockbox.AppAccount, h.Secret); err != nil {
+					log.Printf("desktop password: %v", err)
+				}
+			}
+		}
+	}
 	lockCtx, stopLock := context.WithCancel(context.Background())
 	go lock.Run(lockCtx)
-
-	// A private headless JDownloader gives full hoster coverage out of the box.
-	// Its first run downloads and updates JD for minutes, so it comes up in the
-	// background and joins once it answers, and the window does not wait.
-	jdCtx, stopJD := context.WithCancel(context.Background())
-	jd := &jdSetup{a: a, pv: provision.New(desktopdata.JDDir(dataDir)), dataDir: dataDir, ctx: jdCtx}
-	if os.Getenv("KL_JD") == "" {
-		_ = jd.start()
-		a.RetryJDSetup = jd.start
-		a.SwitchJava = jd.switchJava
-	}
 
 	// The browser whose Click'n'Load buttons post to 127.0.0.1 runs on this
 	// machine, so the desktop build listens the way the server does, KL_CNL
@@ -149,27 +149,17 @@ func main() {
 	} else {
 		a.MarkStartupCheckOff()
 	}
-	// The installer fetches yt-dlp, ffmpeg and Deno into the data folder, and
-	// the automatic update keeps them current. A copy without them, such as
-	// the macOS app, a portable one or a Flatpak, fetches them at its first
-	// start, since a video link that falls through to JDownloader lands as one
-	// plain row, and so does one without ffmpeg, which yt-dlp needs to join
-	// picture and sound.
+	// The first start fetches yt-dlp, ffmpeg and Deno into the data folder, and
+	// the automatic update keeps them current. A video link without yt-dlp
+	// lands as one plain row, and so does one without ffmpeg, which yt-dlp
+	// needs to join picture and sound.
 	a.InstallMissingTools = true
 	a.StartYtdlpAutoUpdate()
 	// A site signed in to in a browser here is signed in to in the app.
 	a.StartBrowserSessions()
 	a.StartXFSLogins()
-	// A JD named in KL_JD is kept current here too; without one the daily run
-	// has nothing to ask.
-	a.StartJDAutoUpdate()
 	a.StartOfflineHosterCheck()
-	// Only a JD this program started itself runs on the Java it fetched.
-	if a.SwitchJava != nil {
-		a.StartJavaAutoUpdate()
-	}
-	// The qBittorrent that carries the torrents, which the installer has
-	// usually fetched already.
+	// The qBittorrent that carries the torrents, fetched by the first start too.
 	if os.Getenv("KL_QBITTORRENT") != "0" {
 		a.StartQBittorrent()
 	}
@@ -177,6 +167,7 @@ func main() {
 	// Window and tray preferences stay out of settings.Settings, which every
 	// connected browser reads and writes; see config.go.
 	tray := newTray(a, filepath.Join(dataDir, "desktop.json"))
+	tray.locked = lock.Locked
 
 	// RequestExit stays nil here because the window and tray already shut
 	// down through a.Close.
@@ -234,15 +225,17 @@ func main() {
 	desktopFiles := newDesktopFiles(a)
 	hubBridge := newHubBridge(a, tray.emitTo)
 	hubBridge.locked = lock.Locked
-	// A locked window gets no more of the list, and every page shows the
-	// unlock screen at once.
+	signInBridge := newSignInBridge(a, tray.emitTo)
+	signInBridge.locked = lock.Locked
+	// A locked window gets no more of the list or of a sign-in page, and every
+	// page shows the unlock screen at once.
 	lock.OnChange(func(locked bool) {
 		if locked {
 			hubBridge.dropAll()
+			signInBridge.drop()
 		}
 		tray.emit(masterLockEvent, locked)
 	})
-	signInBridge := newSignInBridge(a, tray.emitTo)
 	popup := newLinkPopup(a, tray)
 
 	for _, svc := range []application.Service{
@@ -299,6 +292,11 @@ func main() {
 		popup.offer(o)
 	})
 	clipCtx, stopClip := context.WithCancel(context.Background())
+	popup.add = func(target string, links []string) {
+		if !lock.Locked() {
+			clip.send(clipCtx, target, links, true)
+		}
+	}
 	wails.Event.OnApplicationEvent(events.Common.ApplicationStarted, func(*application.ApplicationEvent) {
 		go clip.run(clipCtx)
 	})
@@ -306,6 +304,8 @@ func main() {
 	wails.OnShutdown(func() {
 		stopLock()
 		stopClip()
+		// Links copied a moment ago may still be looked at, and stop waits.
+		a.CallOff()
 		clip.stop()
 		hubBridge.stop()
 		stopUpdates()
@@ -315,11 +315,6 @@ func main() {
 		// Before a.Close, whose task list the guard reads.
 		_ = awake.Close()
 		_ = a.Close()
-		// JD would otherwise keep running without the program that started
-		// it and hold its port against the next start.
-		stopJD()
-		jd.wait()
-		_ = jd.pv.Stop()
 		// After a.Close so the shutdown's own records reach the file.
 		// Writes are unbuffered; closing releases the Windows handle.
 		_ = logring.CloseFile()

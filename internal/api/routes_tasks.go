@@ -8,12 +8,14 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"slices"
 	"strings"
 
 	"github.com/junkerderprovinz/knightloader/internal/app"
 	"github.com/junkerderprovinz/knightloader/internal/confirm"
 	"github.com/junkerderprovinz/knightloader/internal/core"
 	"github.com/junkerderprovinz/knightloader/internal/engine"
+	"github.com/junkerderprovinz/knightloader/internal/settings"
 )
 
 func registerTasks(reg *Registry, a *app.App) {
@@ -63,6 +65,9 @@ func registerTasks(reg *Registry, a *app.App) {
 			// ByHand, because this route is the button and the only entry that
 			// releases a halt somebody set themselves. The automatic callers
 			// go through StartTasks and leave the switch where it was.
+			ownClipboardLinks(a, r, app.Selection{Ids: body.Ids, All: len(body.Ids) == 0}, func(t *core.Task) bool {
+				return t.Status == core.StatusCollected
+			})
 			writeJSON(w, a.StartTasksByHand(body.Ids, answer))
 		})
 	reg.Add(http.MethodPost, "/api/tasks/package", "move tasks into a package (an empty name ungroups them)",
@@ -109,6 +114,10 @@ func registerTasks(reg *Registry, a *app.App) {
 			if !decodeOptional(w, r, &body) { // no body restarts every failed task
 				return
 			}
+			ownClipboardLinks(a, r, app.Selection{Ids: body.Ids, All: len(body.Ids) == 0}, func(t *core.Task) bool {
+				return (len(body.Ids) > 0 || t.Status == core.StatusError) &&
+					(len(body.Reasons) == 0 || slices.Contains(body.Reasons, t.Reason))
+			})
 			if left := a.RestartTasksIn(body.Ids, body.Reasons); len(left) > 0 {
 				names := strings.Join(left, ", ")
 				writeRefusal(w, http.StatusConflict, "nzbGone",
@@ -152,13 +161,13 @@ func registerTasks(reg *Registry, a *app.App) {
 			a.MoveTasks(body.Ids, body.Where)
 			w.WriteHeader(http.StatusNoContent)
 		})
-	reg.Add(http.MethodPost, "/api/tasks/options", "per-task overrides: name, destination folder, archive password, comment, priority, unpacking, and the backend this task is pinned to. A field left out of the body is left as it is",
+	reg.Add(http.MethodPost, "/api/tasks/options", "per-task overrides: name, destination folder, folder for the unpacked files, archive password, comment, priority, unpacking, and the backend this task is pinned to. A field left out of the body is left as it is",
 		func(w http.ResponseWriter, r *http.Request) {
 			var body struct {
 				Ids []string `json:"ids"`
 				app.TaskOptions
 				// Resolver pins these tasks to one download backend, by
-				// resolver id ("torbox", "jd", "alldebrid#work"). An empty
+				// resolver id ("torbox", "ytdlp", "alldebrid#work"). An empty
 				// string takes the pin off; a field left out of the body is
 				// untouched, the contract every TaskOptions field follows.
 				//
@@ -214,7 +223,9 @@ func registerTasks(reg *Registry, a *app.App) {
 		})
 	reg.Add(http.MethodPost, "/api/tasks/{id}/resume", "put one paused task back in the queue",
 		func(w http.ResponseWriter, r *http.Request) {
-			a.Resume(r.PathValue("id"))
+			id := r.PathValue("id")
+			ownClipboardLinks(a, r, app.Selection{Ids: []string{id}}, nil)
+			a.Resume(id)
 			w.WriteHeader(http.StatusNoContent)
 		})
 	reg.Add(http.MethodPost, "/api/tasks/{id}/conflict", "answer a download waiting on a file of its name already in its folder: keep the existing file, the new download, or both",
@@ -278,7 +289,7 @@ func registerTasks(reg *Registry, a *app.App) {
 			// Through the bulk path, which takes along the set-aside rows of a
 			// yt-dlp link whose last shown row this was, and lets the link be
 			// added again.
-			a.RemoveTasksUndoable([]string{r.PathValue("id")}, files)
+			a.RemoveTasksUndoable([]string{r.PathValue("id")}, eraseChoice{Files: files}.erase())
 			w.WriteHeader(http.StatusNoContent)
 		})
 }
@@ -298,13 +309,18 @@ func writeTorrentFilesRefusal(w http.ResponseWriter, err error) {
 	http.Error(w, err.Error(), status)
 }
 
-// writeTaskRefusal answers a refused rename with its code and the name it is
-// about, which the rename window puts in the reader's language, and any other
+// writeTaskRefusal answers a refused rename or folder with its code and what it
+// is about, which the interface puts in the reader's language, and any other
 // refusal with its sentence.
 func writeTaskRefusal(w http.ResponseWriter, err error) {
 	var r *app.RenameRefusal
 	if errors.As(err, &r) {
 		writeRefusal(w, http.StatusBadRequest, r.Code, r.Error(), map[string]string{"name": r.Name})
+		return
+	}
+	var p *settings.PathProblem
+	if errors.As(err, &p) {
+		writeRefusal(w, http.StatusBadRequest, "pathProblem."+p.Code, p.Error(), map[string]string{"dir": p.Dir, "watch": p.Watch})
 		return
 	}
 	http.Error(w, err.Error(), http.StatusBadRequest)

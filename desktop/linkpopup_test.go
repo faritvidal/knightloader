@@ -1,10 +1,14 @@
 package main
 
 import (
+	"fmt"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
+
+	"github.com/junkerderprovinz/knightloader/internal/cnl"
 )
 
 type popupRig struct {
@@ -14,6 +18,7 @@ type popupRig struct {
 	shown    []string
 	hidden   int
 	opened   int
+	added    []delivery
 }
 
 func newPopupRig() *popupRig {
@@ -24,6 +29,7 @@ func newPopupRig() *popupRig {
 		show:          func(place string) { r.shown = append(r.shown, place) },
 		hide:          func() { r.hidden++ },
 		openCollector: func() { r.opened++ },
+		add:           func(target string, links []string) { r.added = append(r.added, delivery{target: target, links: links}) },
 	}
 	return r
 }
@@ -95,6 +101,71 @@ func TestADismissFromBeforeTheLastCopyKeepsThePopupUp(t *testing.T) {
 	}
 	if want := (popupBatch{Seq: 3, From: 3, N: 5, Seconds: 5, Place: "bottom-right"}); r.last() != want {
 		t.Fatalf("the next popup told %+v, want %+v", r.last(), want)
+	}
+}
+
+func TestLinksThatWaitForAnAnswerShareOneQuestion(t *testing.T) {
+	const nas, magnet = "http://192.168.1.1/a", "magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567"
+	r := newPopupRig()
+	r.settings.Target = "nas"
+	r.p.offer(clipOutcome{Kind: "held", Links: []string{nas}})
+	r.p.offer(clipOutcome{Kind: "held", Links: []string{magnet, nas}})
+	if want := (popupBatch{Seq: 2, From: 1, N: 2, Held: nas + "\n" + magnet, Place: "bottom-right"}); r.last() != want {
+		t.Fatalf("told %+v, want %+v", r.last(), want)
+	}
+	if len(r.shown) != 1 {
+		t.Fatalf("one question showed the window %d times", len(r.shown))
+	}
+
+	r.p.Add(1)
+	if len(r.added) != 0 || r.hidden != 0 || len(r.told) != 3 {
+		t.Fatalf("a yes to the first link alone added %v and told %d batches", r.added, len(r.told))
+	}
+	r.p.Add(2)
+	if want := []delivery{{target: "nas", links: []string{nas, magnet}}}; !reflect.DeepEqual(r.added, want) || r.hidden != 1 {
+		t.Fatalf("added %v, want %v", r.added, want)
+	}
+}
+
+func TestAQuestionTakesALimitedNumberOfLinks(t *testing.T) {
+	links := make([]string, cnl.MaxLinks+10)
+	for i := range links {
+		links[i] = fmt.Sprintf("http://192.168.1.1/%d", i)
+	}
+	r := newPopupRig()
+	r.p.offer(clipOutcome{Kind: "held", Links: links[:10]})
+	r.p.offer(clipOutcome{Kind: "held", Links: links})
+	if b := r.last(); b.N != cnl.MaxLinks || strings.Count(b.Held, "\n") != cnl.MaxLinks-1 {
+		t.Fatalf("the question is about %d links, want %d", b.N, cnl.MaxLinks)
+	}
+	r.p.offer(clipOutcome{Kind: "held", Links: links[cnl.MaxLinks:]})
+	r.p.Add(2)
+	if len(r.told) != 2 || len(r.added) != 1 || len(r.added[0].links) != cnl.MaxLinks {
+		t.Errorf("a yes to the full question told %d batches and added %d", len(r.told), len(r.added))
+	}
+}
+
+func TestAQuestionHoldsNoMoreTextThanOneCopy(t *testing.T) {
+	r := newPopupRig()
+	for _, name := range []string{"a", "b", "c"} {
+		r.p.offer(clipOutcome{Kind: "held", Links: []string{"http://192.168.1.1/" + strings.Repeat(name, clipTextMax/2-100)}})
+	}
+	if b := r.last(); b.N != 2 || len(b.Held) > clipTextMax {
+		t.Errorf("the question is about %d links of %d bytes", b.N, len(b.Held))
+	}
+}
+
+func TestAQuestionTakesThePlaceOfTheNewsAndStaysUntilAnswered(t *testing.T) {
+	r := newPopupRig()
+	r.p.offer(clipOutcome{Kind: "staged", N: 1})
+	r.p.offer(clipOutcome{Kind: "held", Links: []string{"http://192.168.1.1/a"}})
+	r.p.offer(clipOutcome{Kind: "staged", N: 1})
+	if b := r.last(); b.Held == "" || b.Seconds != 0 || b.From != 2 || len(r.shown) != 1 {
+		t.Fatalf("shown %d times, told %+v", len(r.shown), b)
+	}
+	r.p.Dismiss(r.last().Seq)
+	if r.hidden != 1 || len(r.added) != 0 {
+		t.Fatalf("a no hid the popup %d times and added %v", r.hidden, r.added)
 	}
 }
 

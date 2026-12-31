@@ -89,13 +89,17 @@ func TestAFailedProbeLeavesItsReasonOnThePickerRows(t *testing.T) {
 	const url = "https://youtube.com/watch?v=gone0000001"
 	a.AddLinks([]string{url}, "")
 	<-done
-	waitFor(t, "the reason on the video row", func() bool {
+	// The boot's backfill can probe the video row before the other rows
+	// exist, so the wait covers both pickers.
+	waitFor(t, "the reason on the video and audio rows", func() bool {
+		marked := 0
 		for _, x := range tasksSharingURL(a, url) {
-			if kind, _ := variantDecode(x.Variant); kind == ytdlp.VariantVideo {
-				return x.ProbeError != ""
+			kind, _ := variantDecode(x.Variant)
+			if (kind == ytdlp.VariantVideo || kind == ytdlp.VariantAudio) && x.ProbeError != "" {
+				marked++
 			}
 		}
-		return false
+		return marked == 2
 	})
 	for _, x := range tasksSharingURL(a, url) {
 		kind, _ := variantDecode(x.Variant)
@@ -143,7 +147,7 @@ func TestTheExtensionsQuestionAndTheStagedLinkShareOneProbe(t *testing.T) {
 
 	const url = "https://youtube.com/watch?v=shared00001"
 	for range 2 {
-		menus, err := a.LinkQualities(t.Context(), url, false, false)
+		menus, err := a.LinkQualities(t.Context(), url, false, false, false)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -172,7 +176,7 @@ func TestAnAudioOnlySourceOffersTheExtensionNoResolution(t *testing.T) {
 	var asked []string
 	wireYtdlp(a, countingYtdlpBackend{formats: probeAudioOnly, mu: &sync.Mutex{}, asked: &asked})
 
-	menus, err := a.LinkQualities(t.Context(), "https://soundcloud.com/artist/other", false, false)
+	menus, err := a.LinkQualities(t.Context(), "https://soundcloud.com/artist/other", false, false, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -187,7 +191,7 @@ func TestAFailedProbeGivesTheExtensionItsReason(t *testing.T) {
 	fake.err = errors.New("ERROR: [youtube] gone0000002: Private video")
 	wireYtdlp(a, fake)
 
-	if _, err := a.LinkQualities(t.Context(), "https://youtube.com/watch?v=gone0000002", false, false); err == nil || err.Error() != fake.err.Error() {
+	if _, err := a.LinkQualities(t.Context(), "https://youtube.com/watch?v=gone0000002", false, false, false); err == nil || err.Error() != fake.err.Error() {
 		t.Errorf("LinkQualities error = %v, want %v", err, fake.err)
 	}
 }
@@ -198,7 +202,7 @@ func TestOnlyALinkYtdlpHandlesIsProbedForTheExtension(t *testing.T) {
 	wireYtdlp(a, countingYtdlpBackend{formats: probeUpTo720, mu: &sync.Mutex{}, asked: &asked})
 
 	for _, u := range []string{"file:///etc/passwd", "https://example.org/some.zip", ""} {
-		if _, err := a.LinkQualities(t.Context(), u, false, false); !errors.Is(err, ErrNotAMediaLink) {
+		if _, err := a.LinkQualities(t.Context(), u, false, false, false); !errors.Is(err, ErrNotAMediaLink) {
 			t.Errorf("LinkQualities(%q) error = %v, want ErrNotAMediaLink", u, err)
 		}
 	}

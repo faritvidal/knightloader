@@ -10,6 +10,7 @@ import type { TranslationKey } from '../i18n/en';
 
 /** The fields of a task this file edits, which the list screens never read. */
 export interface EditableTask extends Task {
+  extractDir?: string;
   comment?: string;
   chunks?: number;
   category?: string;
@@ -50,6 +51,8 @@ export async function fetchPriorities(conn: ServerConnection, base = '/api'): Pr
 export interface TaskOptionsPatch {
   name?: string;
   dir?: string;
+  /** Where the unpacked files go, '' for where the settings say. */
+  extractDir?: string;
   password?: string;
   downloadPassword?: string;
   comment?: string;
@@ -154,11 +157,12 @@ export interface EditDraft {
   pkg: string;
   category: string;
   dir: string;
+  extractDir: string;
   password: string;
   downloadPassword: string;
   comment: string;
   chunks: string;
-  mixed: ('dir' | 'comment' | 'chunks')[];
+  mixed: ('dir' | 'extractDir' | 'comment' | 'chunks')[];
 }
 
 export const tasksOf = (target: EditTarget): EditableTask[] => (target.kind === 'link' ? [target.task] : target.tasks);
@@ -172,10 +176,12 @@ export function startOf(target: EditTarget): EditDraft {
     return tasks.every((x) => pick(x) === first) ? first : null;
   };
   const dir = shared((x) => x.dir ?? '');
+  const extractDir = shared((x) => x.extractDir ?? '');
   const comment = shared((x) => x.comment ?? '');
   const chunks = shared((x) => String(x.chunks ?? 0));
   const mixed: EditDraft['mixed'] = [];
   if (dir === null) mixed.push('dir');
+  if (extractDir === null) mixed.push('extractDir');
   if (comment === null) mixed.push('comment');
   if (chunks === null) mixed.push('chunks');
   return {
@@ -183,12 +189,19 @@ export function startOf(target: EditTarget): EditDraft {
     pkg: target.kind === 'link' ? target.task.package || '' : '',
     category: shared((x) => x.category ?? '') ?? MIXED,
     dir: dir ?? '',
+    extractDir: extractDir ?? '',
     password: '',
     downloadPassword: '',
     comment: comment ?? '',
     chunks: chunks ?? '',
     mixed,
   };
+}
+
+/** edited says whether any box differs from how the window opened. */
+export function edited(start: EditDraft, draft: EditDraft): boolean {
+  const boxes = ['name', 'pkg', 'category', 'dir', 'extractDir', 'password', 'downloadPassword', 'comment', 'chunks'] as const;
+  return boxes.some((k) => start[k] !== draft[k]);
 }
 
 /** What a save sends, in the order it is sent. */
@@ -221,6 +234,7 @@ export function planEdit(target: EditTarget, start: EditDraft, draft: EditDraft)
   }
   if (target.kind === 'link' && draft.pkg.trim() !== start.pkg.trim()) plan.move = draft.pkg.trim();
   if (draft.dir.trim() !== start.dir.trim()) plan.options.dir = draft.dir.trim();
+  if (draft.extractDir.trim() !== start.extractDir.trim()) plan.options.extractDir = draft.extractDir.trim();
   if (draft.comment.trim() !== start.comment.trim()) plan.options.comment = draft.comment.trim();
   if (draft.password.trim() !== '') plan.options.password = draft.password.trim();
   if (draft.downloadPassword.trim() !== '') plan.options.downloadPassword = draft.downloadPassword.trim();
@@ -240,10 +254,9 @@ export function nameFault(name: string): TranslationKey | null {
   return /[\\/]/.test(name) ? 'edit.rename.separator' : null;
 }
 
-/** A refused rename's code (app.RenameRefusal) and what the window says for it. */
-const RENAME_REFUSALS: Partial<Record<string, TranslationKey>> = {
+/** A refused save's code (app.RenameRefusal, settings.PathProblem) and what the window says for it. */
+const REFUSALS: Partial<Record<string, TranslationKey>> = {
   torrent: 'edit.rename.torrent',
-  remote: 'edit.rename.remote',
   unpacking: 'edit.rename.unpacking',
   volume: 'edit.rename.volume',
   empty: 'edit.rename.empty',
@@ -254,6 +267,7 @@ const RENAME_REFUSALS: Partial<Record<string, TranslationKey>> = {
   folderExists: 'edit.rename.folderExists',
   dataFolder: 'edit.rename.dataFolder',
   notMoved: 'edit.rename.notMoved',
+  'pathProblem.watchOverlap': 'edit.folderWatched',
 };
 
 /**
@@ -269,7 +283,7 @@ export function editRefusal(
 ): string | null {
   if (!(e instanceof ApiError) || !e.code) return null;
   if (e.code === 'ownLoginNeeded' && sentDir) return t('edit.folderRefused');
-  const key = RENAME_REFUSALS[e.code];
+  const key = REFUSALS[e.code];
   return key ? t(key, e.params) : null;
 }
 
@@ -280,7 +294,6 @@ export function editRefusal(
  */
 export function renameNote(task: EditableTask): { key: TranslationKey; blocked: boolean } | null {
   if (task.infoHash) return { key: 'edit.rename.torrent', blocked: true };
-  if (task.resolver === 'jd') return { key: 'edit.rename.remote', blocked: true };
   if (task.status === 'extracting') return { key: 'edit.rename.unpacking', blocked: true };
   if ((task.archivePart ?? 0) > 0) return { key: 'edit.rename.volume', blocked: true };
   if (task.status === 'running') return { key: 'edit.rename.whenDone', blocked: false };

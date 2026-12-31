@@ -1,45 +1,30 @@
 # KnightLoader
 
-A self-hosted download manager that puts debrid services, torrents, yt-dlp and
-a headless JDownloader behind one web interface.
+KnightLoader downloads what you give it: hoster links, torrents, Usenet files, videos and streams. It runs on your server or your computer, and you control it from the browser, your phone or the desktop app.
 
-## What makes it different
+![The download list with a few packages, their progress and their speed.](assets/screenshots/downloads-list.png)
 
-It is **one Go process**. The download engine, the REST and WebSocket API, the
-web interface and the Click'n'Load listener live in the same binary, so there
-is no aria2 to supervise, no separate front end to keep in step, and nothing to
-install beside it.
+## Start here {#start}
 
-Hoster coverage comes from **resolvers**, not from a plugin collection that
-somebody has to keep alive. Plain file links go to the embedded engine.
-Supported hosters are unlocked through a debrid service you already pay for.
-Magnets and `.torrent` files go to qBittorrent, which KnightLoader runs as
-its torrent engine, or through a debrid service that fetches them for you. Media pages and stream
-playlists go to yt-dlp, and whatever is left goes to a headless JDownloader
-that KnightLoader sets up itself and keeps at arm's length. Your accounts stay
-yours, stored encrypted on your own machine.
+1. [Install it](installing.md) as a container, a desktop app or a Flatpak.
+2. Follow the [first start](first-start.md), which takes five minutes.
+3. [Add your links](getting-links-in.md).
 
-It reaches you **from other networks with twelve words**. Read a phrase off one
-instance and type it into the phone app, the browser extension or another
-instance, and they find each other without an account, a port forward or a
-domain.
+Coming from JDownloader? [Take your accounts, rules and links along](from-jdownloader.md).
 
-## Where to go next
+## I want to {#tasks}
 
-- [Installing](installing.md) the container, a desktop app, the Android app or
-  the browser extension.
-- [What it does](features.md), area by area.
-- [Configuration](configuration.md): the environment variables and what each
-  one is for, and the way back in after a forgotten password.
-- [Getting links in](getting-links-in.md): pasting, watched folders, container
-  files, seedboxes and sites that want their own headers.
-- [Click'n'Load](clicknload.md), and how it reaches an instance on another
-  machine.
-- [Bookmarklet, extension and share target](browser-tools.md).
-- [Connecting instances and apps](connecting.md), with the twelve words or on
-  your own network.
-- [Where files land](where-files-land.md): folder templates, telling a media
-  library to rescan, and starting a program of your own.
+| Task | Page |
+|---|---|
+| use my debrid service or my premium account | [Accounts](accounts.md) |
+| see whether a hoster works | [Supported hosters](hosters.md) |
+| download torrents and keep seeding | [Torrents](torrents.md) |
+| download from Usenet | [Usenet](usenet.md) |
+| send links from the browser | [Browser extension](browser-tools.md), [Click'n'Load](clicknload.md) |
+| use it from my phone or away from home | [Connecting](connecting.md) |
+| sort files into folders by themselves | [Rules](rules.md), [Where files land](where-files-land.md) |
+| get new episodes and videos by themselves | [Subscriptions](subscriptions.md), [Sonarr and Radarr](sonarr-radarr.md) |
+| protect it with a password | [Password and encryption](security.md) |
+| find out why something does not work | [Troubleshooting](troubleshooting.md) |
 
-Problems, wishes or suggestions? Open an
-[issue](https://github.com/junkerderprovinz/knightloader/issues).
+Something missing here? Ask in an [issue](https://github.com/junkerderprovinz/knightloader/issues).

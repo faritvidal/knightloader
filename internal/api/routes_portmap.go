@@ -41,8 +41,8 @@ func registerPortmap(reg *Registry, a *app.App) {
 				InternalPort: body.Port,
 				Location:     pinned,
 				// The gateway is on the LAN, where an operator's HTTP_PROXY
-				// cannot reach it.
-				HTTP: httpx.New(httpx.Options{Proxy: httpx.NoProxy}),
+				// cannot reach it, and may only be asked at its own address.
+				HTTP: httpx.New(httpx.Options{Proxy: httpx.NoProxy, MaxRedirects: -1}),
 			})
 			if err != nil {
 				// AttemptPort only errors on a malformed request, which the

@@ -652,6 +652,7 @@ function CreateJob({
 
   return (
     <Modal
+      art="loop"
       title={t('settings.categories.afterDownloadNew')}
       hint={t('settings.categories.afterDownloadNewHint')}
       onClose={onClose}

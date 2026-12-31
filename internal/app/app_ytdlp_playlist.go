@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"github.com/junkerderprovinz/knightloader/internal/core"
+	"github.com/junkerderprovinz/knightloader/internal/httpx"
 	"github.com/junkerderprovinz/knightloader/internal/resolver/ytdlp"
 )
 
@@ -66,14 +67,15 @@ func (a *App) ytdlpPlaylistProber() (playlistProber, bool) {
 // pinned to, "" for none.
 //
 // signIn lets the listing carry the owner's sessions (see
-// LinkBatchOptions.ByAdmin).
-func (a *App) ytdlpListing(u, pin string, signIn bool) (ytdlp.Playlist, bool) {
+// LinkBatchOptions.ByAdmin). within is how far inside the network it may go,
+// nil for as far as the link itself.
+func (a *App) ytdlpListing(u, pin string, signIn bool, within *httpx.Scope) (ytdlp.Playlist, bool) {
 	cfg := a.Settings.Get()
 	if !cfg.Ytdlp.Playlist && !cfg.Crawl {
 		return ytdlp.Playlist{}, false
 	}
 	// Only links staging routes to yt-dlp, in the order the priority card set,
-	// so a link a debrid or JD backend takes never reaches a yt-dlp process.
+	// so a link a debrid service takes never reaches a yt-dlp process.
 	if res := a.stagingResolverFor(u, pin); res == nil || res.Info().ID != "ytdlp" {
 		return ytdlp.Playlist{}, false
 	}
@@ -89,6 +91,9 @@ func (a *App) ytdlpListing(u, pin string, signIn bool) (ytdlp.Playlist, bool) {
 	defer cancel()
 	if signIn {
 		ctx = ytdlp.WithSignIn(ctx)
+	}
+	if within != nil {
+		ctx = httpx.Confine(ctx, *within)
 	}
 	pl, err := pp.ProbePlaylist(ctx, u)
 	if err != nil {
@@ -133,7 +138,12 @@ func (a *App) stagePlaylistEntries(playlistURL string, pl ytdlp.Playlist, pkg st
 
 	created := make([]*core.Task, 0, len(entries))
 	probes := make([]probeTarget, 0, len(entries))
+	limit := limitOf(playlistURL, batch.Within)
+	scopes := map[string]httpx.Scope{}
 	for _, e := range entries {
+		if a.leadsTooFarIn(e.URL, &limit, scopes) {
+			continue
+		}
 		t := a.stage(e.URL, e.Title, 0, intake{
 			pkg: entryPkg,
 			// OriginCrawl, as for crawled links: nobody typed this one. Source
@@ -150,7 +160,10 @@ func (a *App) stagePlaylistEntries(playlistURL string, pl ytdlp.Playlist, pkg st
 			listed:        batch.listed,
 			foldDone:      batch.foldDone,
 			byAdmin:       batch.ByAdmin,
+			clipboard:     batch.clipboard,
 			downloaded:    batch.downloaded,
+			within:        &limit,
+			unasked:       batch.unasked(),
 			playlistEntry: true,
 		})
 		if t == nil {

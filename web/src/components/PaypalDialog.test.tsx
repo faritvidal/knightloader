@@ -131,6 +131,12 @@ describe('PaypalDialog', () => {
     expect(src.searchParams.get('currency')).toBe('EUR');
   });
 
+  it("leads with PayPal's logo and lettering instead of a heading", async () => {
+    await openWindow();
+    expect(document.querySelector('[role="dialog"] .kl-window-stage .kl-window-logo--wordmark svg')).not.toBeNull();
+    expect(document.querySelector('[role="dialog"] h2')!.parentElement!.className).toContain('kl-window-head--in-logo');
+  });
+
   it('draws PayPal buttons in a light box', async () => {
     await openWindow();
     await loadSdk();
@@ -153,27 +159,32 @@ describe('PaypalDialog', () => {
     expect(unit.purchase_units[0]!.items[0]!.unit_amount.value).toBe('25');
   });
 
-  it('lets a typed amount take the selection from the presets', async () => {
+  it('charges the amount typed into the last segment while that one is picked', async () => {
     await openWindow();
     await loadSdk();
     expect(tab('25 €').getAttribute('aria-selected')).toBe('true');
+    expect(amountField()).toBeNull();
 
-    await typeAmount('12,5');
+    await act(async () => tab('Other amount').click());
     for (const a of ['10 €', '25 €', '50 €']) expect(tab(a).getAttribute('aria-selected')).toBe('false');
-    expect(amountField().className).toContain('border-accent');
-    const create = vi.fn(() => Promise.resolve('order'));
-    await rendered[0]!.options.createOrder!(null, { order: { create, capture: vi.fn() } });
-    const order = (create.mock.calls[0] as unknown[])[0] as { purchase_units: { amount: { value: string } }[] };
-    expect(order.purchase_units[0]!.amount.value).toBe('12.50');
+    expect(document.activeElement).toBe(amountField());
+    await typeAmount('12,5');
+    const charged = async () => {
+      const create = vi.fn(() => Promise.resolve('order'));
+      await rendered[0]!.options.createOrder!(null, { order: { create, capture: vi.fn() } });
+      return ((create.mock.calls[0] as unknown[])[0] as { purchase_units: { amount: { value: string } }[] }).purchase_units[0]!.amount.value;
+    };
+    expect(await charged()).toBe('12.50');
 
-    await typeAmount('');
-    expect(tab('25 €').getAttribute('aria-selected')).toBe('true');
-    expect(amountField().className).not.toContain('border-accent');
+    await act(async () => tab('10 €').click());
+    expect(amountField()).toBeNull();
+    expect(await charged()).toBe('10');
   });
 
   it('refuses to open PayPal while the typed amount is not valid', async () => {
     await openWindow();
     await loadSdk();
+    await act(async () => tab('Other amount').click());
     await typeAmount('12.');
     await typeAmount('0,5');
     const actions = { resolve: vi.fn(), reject: vi.fn() };
@@ -195,6 +206,7 @@ describe('PaypalDialog', () => {
     await loadSdk();
     expect(rendered).toHaveLength(2);
 
+    await act(async () => tab('Other amount').click());
     await typeAmount('12.6');
     const create = vi.fn(() => Promise.resolve('subscription'));
     await rendered[1]!.options.createSubscription!(null, { subscription: { create } });

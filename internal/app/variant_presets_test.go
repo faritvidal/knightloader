@@ -186,7 +186,7 @@ func TestRemovingALinksShownRowsTakesItsSetAsideRowsAlong(t *testing.T) {
 			shown = append(shown, id)
 		}
 	}
-	removed, token := a.RemoveTasksUndoable(shown, false)
+	removed, token := a.RemoveTasksUndoable(shown, EraseNothing)
 	if len(removed) != len(shown) {
 		t.Errorf("removal answered %d rows, want the %d that were asked for", len(removed), len(shown))
 	}
@@ -213,7 +213,7 @@ func TestRemovingOneOfSeveralShownRowsKeepsTheSetAsideRows(t *testing.T) {
 	family := putHostFamily(t, a, "https://youtube.com/watch?v=presets006")
 	setPreset(t, a, presetWithout(ytdlp.VariantAudio))
 
-	a.RemoveTasks([]string{family[ytdlp.VariantThumbnail]}, false)
+	a.RemoveTasks([]string{family[ytdlp.VariantThumbnail]}, EraseNothing)
 
 	a.mu.Lock()
 	_, kept := a.tasks[family[ytdlp.VariantAudio]]

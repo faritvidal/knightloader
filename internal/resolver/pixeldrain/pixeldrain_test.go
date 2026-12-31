@@ -213,3 +213,13 @@ func TestEveryWayPixeldrainHoldsADownloadBackIsTold(t *testing.T) {
 		})
 	}
 }
+
+func TestAListStagesNoMoreFilesThanOneLinkMay(t *testing.T) {
+	srv := pdtest.New(t)
+	srv.AddFile("iniGVSnw", pdtest.File{Name: "a.zip"})
+	srv.AddList("CcFZTyZ4", pdtest.List{Title: "Long", Files: slices.Repeat([]string{"iniGVSnw"}, resolver.MaxListing+5)})
+	got, err := Resolver{Client: NewClient(srv.URL, srv.Client())}.List(context.Background(), "https://pixeldrain.com/l/CcFZTyZ4", "")
+	if err != nil || len(got) != resolver.MaxListing {
+		t.Errorf("listed %d files, %v; want %d", len(got), err, resolver.MaxListing)
+	}
+}

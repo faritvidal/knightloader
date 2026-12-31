@@ -116,13 +116,13 @@ func TestABackendDeletesARemovedDownloadsFileOnlyWhenNoOtherRowRecordsIt(t *test
 			Resolver: "elsewhere", Status: core.StatusDone, Enabled: true, Size: size, File: path})
 	}
 
-	a.Remove("first", true)
+	a.Remove("first", EraseFiles)
 
 	if !fileExists(path) {
 		t.Fatal("removing the first row with its files deleted the file the second row records")
 	}
 
-	a.Remove("second", true)
+	a.Remove("second", EraseFiles)
 
 	if fileExists(path) {
 		t.Error("the second row's own file survived a removal with files")
@@ -152,7 +152,7 @@ func TestRemovingAMovedDownloadWithItsFilesSparesTheFileNowAtItsOldPath(t *testi
 		t.Run(m.name, func(t *testing.T) {
 			a, from, to := otherOnTheOldPath(t, m.move)
 
-			a.Remove("moved", true)
+			a.Remove("moved", EraseFiles)
 
 			if got, err := os.ReadFile(from); err != nil || string(got) != "the other download" {
 				t.Errorf("the other download's file reads %q, %v", got, err)
@@ -212,7 +212,7 @@ func TestRemovingADeliveredDownloadSparesTheNextOneInTheWorkingFolder(t *testing
 	putTask(t, a, core.Task{ID: "other", URL: srv.URL + "/mirror/nocd", Name: "nocd", Status: core.StatusDone,
 		Enabled: true, Size: int64(len("the other download")), File: staged})
 
-	a.Remove("moved", true)
+	a.Remove("moved", EraseFiles)
 
 	if got, err := os.ReadFile(staged); err != nil || string(got) != "the other download" {
 		t.Errorf("the other download's file reads %q, %v", got, err)

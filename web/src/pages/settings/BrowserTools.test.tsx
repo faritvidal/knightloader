@@ -58,6 +58,18 @@ describe('BrowserTools', () => {
     expect(bookmarkletLink().getAttribute('href')).toBe(buildBookmarklet(window.location.origin));
   });
 
+  it('offers no bookmarklet in a remote window, whose address holds its key', async () => {
+    const base = document.createElement('base');
+    base.setAttribute('href', '/remote/0a1b/ABCDEFGHIJKLMNOPQRSTUVWXYZ/');
+    document.head.append(base);
+    try {
+      await act(async () => root.render(<BrowserTools />));
+      expect(host.innerHTML).not.toContain('javascript:');
+    } finally {
+      base.remove();
+    }
+  });
+
   it('draws the bookmarklet logo without an image a drag could pick up instead of the link', async () => {
     await act(async () => root.render(<BrowserTools />));
     expect(bookmarkletLink().querySelector('img')).toBeNull();

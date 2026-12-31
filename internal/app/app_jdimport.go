@@ -12,7 +12,6 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"log"
 	"regexp"
 	"slices"
 	"strings"
@@ -132,6 +131,8 @@ type jdPlan struct {
 	folder    string
 	// dataDir is the data folder, which no rule may send downloads into.
 	dataDir string
+	// watched are the watched folders, which no rule may send downloads into.
+	watched []string
 }
 
 type jdAccountPlan struct {
@@ -252,6 +253,7 @@ func (a *App) takeJDPlan(token string) (*jdPlan, error) {
 func (a *App) planJDImport(cfg *jdimport.Config) *jdPlan {
 	p := &jdPlan{
 		dataDir:  a.DataDir,
+		watched:  watchedFolders(a.Settings.Get()),
 		accounts: map[string]jdAccountPlan{},
 		rules:    map[string]jdimport.MappedRule{},
 		packages: map[string]jdPackagePlan{},
@@ -379,8 +381,8 @@ func hosterLoginsToKeep(in []jdimport.Account) map[string]int {
 // hosterLoginBlocked says why a hoster account cannot come over at all.
 func hosterLoginBlocked(host string, acc jdimport.Account) *jdimport.Reason {
 	switch {
-	case multihostersLeftOut[host]:
-		return &jdimport.Reason{Code: "noClient", Text: "KnightLoader has no client for this multihoster."}
+	case !ownLogin(host):
+		return &jdimport.Reason{Code: "noClient", Text: "KnightLoader has no client for this hoster, so it would not use the login."}
 	case strings.TrimSpace(acc.User) == "" && acc.Password == "":
 		return &jdimport.Reason{Code: "noSecret", Text: "This account has neither a user name nor a password in JDownloader."}
 	}
@@ -477,6 +479,12 @@ func planJDRules(p *jdPlan, prefix, group string, mapped []jdimport.MappedRule, 
 				item.Ticked = m.Enabled
 			}
 		} else if m.Blocked == nil {
+			dir := m.Rule.Action.DownloadDir
+			watched := settings.CheckApartFromWatched(dir, p.watched...) != nil
+			if watched {
+				// A save takes a rule with such a folder only while it is off.
+				m.Rule.Disabled, item.Off = true, true
+			}
 			if b, err := json.Marshal(m.Rule); err == nil && have[string(b)] {
 				item.Same = true
 			} else {
@@ -484,7 +492,7 @@ func planJDRules(p *jdPlan, prefix, group string, mapped []jdimport.MappedRule, 
 				item.Ticked = m.Enabled
 				// Like JDownloader's own download folder, a rule's folder is a path on the
 				// machine JDownloader ran on.
-				if dir := m.Rule.Action.DownloadDir; dir != "" && settings.Validate(p.dataDir, "the rule's download folder", dir) != nil {
+				if dir != "" && (watched || settings.Validate(p.dataDir, "the rule's download folder", dir) != nil) {
 					item.Ticked = false
 					item.Notes = append(item.Notes, jdimport.Reason{
 						Code:   "ruleFolderElsewhere",
@@ -581,12 +589,7 @@ func (a *App) ApplyJDImport(token string, ids []string, check JDSettingsCheck) (
 		a.rewireBackends()
 	}
 	if hostersTouched {
-		r := a.hosterAuth()
-		a.spawn(func() {
-			if _, err := r.Reconcile(a.ctx); err != nil {
-				log.Printf("jdimport: reconcile after the import failed: %v", err)
-			}
-		})
+		a.syncOwnLogins("")
 	}
 
 	for _, item := range plan.preview.Items {

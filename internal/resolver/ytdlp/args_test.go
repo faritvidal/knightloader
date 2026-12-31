@@ -2,6 +2,8 @@ package ytdlp
 
 import (
 	"path/filepath"
+	"regexp"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -387,5 +389,51 @@ func TestBuildArgsLeavesTheHTML5EmbedOutWhenAsked(t *testing.T) {
 	}
 	if hasArg(buildArgs("dir", Options{}), "--use-extractors") {
 		t.Error("buildArgs(Options{}) limits the extractors")
+	}
+}
+
+func TestAFolderTheSiteNamesIsNeverDotsAlone(t *testing.T) {
+	for want, o := range map[string]Options{
+		"artist,album_artist,creator,uploader,album,playlist_title,title": {Variant: VariantAudio, Music: true},
+		"upload_date,channel,uploader,extractor":                          {Series: &Series{}},
+		"uploader,tags":                                                   {OutputTemplate: "%(uploader&by {}|x)s/%(tags.0)s/%(title)s.%(ext)s"},
+	} {
+		args := buildArgs("d", o)
+		i := slices.Index(args, "--replace-in-metadata")
+		if i < 0 {
+			t.Errorf("%s: the fields go into the path as they are: %q", want, args)
+			continue
+		}
+		got, expected := strings.Split(args[i+1], ","), strings.Split(want, ",")
+		slices.Sort(got)
+		slices.Sort(expected)
+		if !slices.Equal(got, expected) || args[i+3] != "_" {
+			t.Errorf("replaced %q by %q, want %q", got, args[i+3], expected)
+		}
+	}
+	if args := buildArgs("d", Options{}); hasArg(args, "--replace-in-metadata") {
+		t.Errorf("a template without folders replaces metadata: %q", args)
+	}
+}
+
+func TestAFolderThatComesDownToDotsIsReplaced(t *testing.T) {
+	args := buildArgs("d", Options{Variant: VariantAudio, Music: true})
+	dots := regexp.MustCompile(args[slices.Index(args, "--replace-in-metadata")+2])
+	for _, name := range []string{"..", ". .", "  ", "..\x01", "\x7f.\x00.", "\n..", ".. -_\n"} {
+		if !dots.MatchString(name) {
+			t.Errorf("%q names a folder as it is", name)
+		}
+	}
+	for _, name := range []string{"-", "_", "...And Justice for All", "R.E.M.", "Vol. 1"} {
+		if dots.MatchString(name) {
+			t.Errorf("%q is replaced", name)
+		}
+	}
+}
+
+func TestTheTasksFolderIsNotReadAsATemplate(t *testing.T) {
+	got, _ := valueAfter(buildArgs("100% %(title)s $HOME", Options{OutputTemplate: "x"}), "-o")
+	if want := filepath.Join("100%% %%(title)s %(none|$)sHOME", "x"); got != want {
+		t.Errorf("-o %q, want %q", got, want)
 	}
 }

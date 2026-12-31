@@ -64,7 +64,7 @@ func TestAFileThisInstanceAlreadyFetchedIsNotFetchedAgain(t *testing.T) {
 	a := f.boot(t)
 	// The emptied list: RemoveTasks without deleteFiles takes the row, keeps the
 	// history record and leaves the file.
-	a.RemoveTasks([]string{"fetched-before"}, false)
+	a.RemoveTasks([]string{"fetched-before"}, EraseNothing)
 
 	rep, err := a.Reclaim()
 	if err != nil {

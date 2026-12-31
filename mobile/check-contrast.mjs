@@ -61,6 +61,12 @@ check(
 for (const hex of PRESETS) {
   check(`preset ${hex} keeps its own ink as text`, phone.accentInks(hex).light === undefined && phone.accentInks(hex).dark === undefined);
   check(`preset ${hex} carries near-black`, phone.contrastOn(hex) === '#161616');
+  check(`preset ${hex} stays clean as a glyph on the light theme`, phone.darkenTo(hex, phone.GLYPH_LIGHTNESS) === hex);
+}
+{
+  const glyph = phone.darkenTo('#FFFFFF', phone.GLYPH_LIGHTNESS);
+  const seen = phone.contrastRatio(glyph, on('#FFFFFF', RAMPS.light.surface));
+  check(`a white accent leaves a glyph to see on the light card, not ${seen.toFixed(2)}`, seen > 1.4);
 }
 
 // The stone of every preset and of a grey, which leaves the stone untinted.
@@ -73,6 +79,11 @@ for (const hex of [...PRESETS, '#777777']) {
         check(`${look} ${text} on ${ground} for ${hex} reads at 4.5:1, not ${r.toFixed(2)}`, r >= 4.5);
       }
     }
+    // A grey status badge on a card of the group.
+    const badge = phone.contrastRatio(step('textSub'), step('surface3'));
+    check(`${look} grey badge for ${hex} reads at 4.5:1, not ${badge.toFixed(2)}`, badge >= 4.5);
+    const stands = phone.contrastRatio(step('surface3'), step('surface2'));
+    check(`${look} grey badge for ${hex} stands 1.08:1 off its card, not ${stands.toFixed(2)}`, stands >= 1.08);
     for (const against of ['surface', 'toggleKnob']) {
       const r = phone.contrastRatio(step('toggleOff'), step(against));
       check(`${look} switch track stands 3:1 off its ${against} for ${hex}, not ${r.toFixed(2)}`, r >= 3);

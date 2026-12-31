@@ -8,6 +8,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
 	"slices"
@@ -17,6 +18,7 @@ import (
 	"time"
 
 	"github.com/junkerderprovinz/knightloader/internal/core"
+	"github.com/junkerderprovinz/knightloader/internal/httpx"
 )
 
 // The embed link and the answer playmate.to gave for it, with the token cut.
@@ -80,8 +82,16 @@ func (f *fakePlaymate) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 // playmateSite starts f and returns a client that reaches it for every host,
 // playmate.to included.
+// resolveNoHosts keeps the scope check from looking the sites up.
+func resolveNoHosts(t *testing.T) {
+	t.Helper()
+	httpx.SetClassProxy(httpx.ClassYtdlp, &url.URL{Scheme: "http", Host: "127.0.0.1:9"})
+	t.Cleanup(func() { httpx.SetClassProxy(httpx.ClassYtdlp, nil) })
+}
+
 func playmateSite(t *testing.T, f *fakePlaymate) *http.Client {
 	t.Helper()
+	resolveNoHosts(t)
 	srv := httptest.NewServer(f)
 	t.Cleanup(srv.Close)
 	addr := srv.Listener.Addr().String()
@@ -253,8 +263,8 @@ func TestRunFetchesTheStreamUnderThePageTitle(t *testing.T) {
 		t.Fatalf("yt-dlp was not started: %v", err)
 	}
 	argv := strings.Split(strings.TrimSpace(string(raw)), "\n")
-	if last := argv[len(argv)-1]; last != playmateMaster {
-		t.Errorf("yt-dlp was given %q, want the stream %q", last, playmateMaster)
+	if last := argv[len(argv)-2:]; !slices.Equal(last, []string{"--", playmateMaster}) {
+		t.Errorf("yt-dlp was given %q, want the stream %q where no option can stand", last, playmateMaster)
 	}
 	line := strings.Join(argv, "\n")
 	for _, want := range [][]string{

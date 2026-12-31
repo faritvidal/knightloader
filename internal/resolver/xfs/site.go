@@ -1,10 +1,9 @@
 // Package xfs downloads from file hosters built on XFileSharing, the script
-// behind most small hosters, so their links need no JDownloader: on the
-// user's premium login when the site's sign-in fits, and for free otherwise,
-// with the captchas the site shows going to the app's captcha prompts and
-// solvers and its waits showing on the task. A debrid service that carries
-// the hoster stays ahead of a free download, and a premium login ranks where
-// the same login in JDownloader would.
+// behind most small hosters: on the user's premium login when the site's
+// sign-in fits, and for free otherwise, with the captchas the site shows going
+// to the app's captcha prompts and solvers and its waits showing on the task. A
+// debrid service that carries the hoster stays ahead of a free download, and a
+// premium login ranks at its login's row.
 //
 // Each hoster is a Site: its domains, its names and the patterns its pages
 // write differently from the script's own. The page patterns, the two
@@ -40,10 +39,13 @@ type Site struct {
 	Cookies map[string]string
 	// LoginPath is the page with the sign-in form, "/login.html" when empty.
 	LoginPath string
-	// OwnLogin is set when KnightLoader signs in with the user's login
-	// itself. Without it the login stays with JDownloader and the client
-	// downloads for free only.
+	// OwnLogin is set when KnightLoader signs in with the user's login itself.
+	// Without it the client downloads for free only.
 	OwnLogin bool
+	// MembersOnly is set for a site that shows its files to signed-in users
+	// only. Its links are checked and downloaded on the stored login, free or
+	// premium.
+	MembersOnly bool
 	// PremiumCaptcha is set when a premium download's form asks for a
 	// captcha too, so a captcha alone does not mark the free page.
 	PremiumCaptcha bool
@@ -127,12 +129,18 @@ type Patterns struct {
 	// Limit matches a page that says the address has used up its free
 	// downloads without saying for how long, which is sat out for LimitWait.
 	Limit *regexp.Regexp
+	// DailyLimit matches the error of a page that says the address has used
+	// up its free traffic for the day, which is sat out for DayWait.
+	DailyLimit *regexp.Regexp
 	// Traffic matches a premium login whose traffic is used up.
 	Traffic *regexp.Regexp
 	// Countdown finds the seconds a form wants before it goes in.
 	Countdown []*regexp.Regexp
 	// Link finds the download link in group 1.
 	Link []*regexp.Regexp
+	// Handout finds the download link in group 1 of a page that hands the
+	// file out and still holds a download form.
+	Handout []*regexp.Regexp
 	// The answers a form can come back with.
 	WrongCaptcha  *regexp.Regexp
 	WrongPassword *regexp.Regexp
@@ -167,13 +175,14 @@ var Classic = Patterns{
 	// address that does not look like one, such as an advert labelled as the
 	// download, is passed over.
 	Link: []*regexp.Regexp{
-		regexp.MustCompile(`["'](https?://[\w.-]+(?::\d+)?/(?:files|d|dl|cgi-bin/dl\.cgi)/(?:\d+/)?[A-Za-z0-9]+/[^<>"'/]+)["']`),
+		regexp.MustCompile(`"(https?://[\w.-]+(?::\d+)?/(?:files|d|dl|cgi-bin/dl\.cgi)/(?:\d+/)?[A-Za-z0-9]+/[^<>"/]+)"`),
+		regexp.MustCompile(`'(https?://[\w.-]+(?::\d+)?/(?:files|d|dl|cgi-bin/dl\.cgi)/(?:\d+/)?[A-Za-z0-9]+/[^<>"'/]+)'`),
 	},
 	WrongCaptcha:  regexp.MustCompile(`(?i)>[^<]*Wrong captcha`),
 	WrongPassword: regexp.MustCompile(`(?i)>\s*Wrong password`),
 	RefusedLogin:  regexp.MustCompile(`>\s*Incorrect (?:Login|Username) or Password\s*<`),
 	BlockedLogin:  regexp.MustCompile(`>\s*(?:You can't login from this IP|Your IP (?:is|was) banned)`),
-	// A signed-in page links to the sign-out, as JDownloader checks.
+	// A signed-in page links to the sign-out.
 	SignedIn: regexp.MustCompile(`<a\b[^<>]*href="[^"]*(?:[?&]op=logout|/logout(?:\.html)?/?)"`),
 }
 
@@ -199,9 +208,11 @@ func (p Patterns) with(base Patterns) Patterns {
 		WaitSeconds:   pick(p.WaitSeconds, base.WaitSeconds),
 		WaitText:      pick(p.WaitText, base.WaitText),
 		Limit:         pick(p.Limit, base.Limit),
+		DailyLimit:    pick(p.DailyLimit, base.DailyLimit),
 		Traffic:       pick(p.Traffic, base.Traffic),
 		Countdown:     list(p.Countdown, base.Countdown),
 		Link:          list(p.Link, base.Link),
+		Handout:       list(p.Handout, base.Handout),
 		WrongCaptcha:  pick(p.WrongCaptcha, base.WrongCaptcha),
 		WrongPassword: pick(p.WrongPassword, base.WrongPassword),
 		RefusedLogin:  pick(p.RefusedLogin, base.RefusedLogin),

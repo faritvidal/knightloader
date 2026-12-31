@@ -39,7 +39,7 @@ const task = (id, status, extra = {}) => ({
   enabled: true,
   ...extra,
 });
-const captcha = (id) => ({ id, source: 'jd', host: 'example.net', kind: 'image', expiresAt: '' });
+const captcha = (id) => ({ id, source: 'ask', host: 'example.net', kind: 'image', expiresAt: '' });
 const names = (list) => list.map((p) => p.name);
 
 // The first look is the baseline.
@@ -286,6 +286,7 @@ const stubs = {
   '../api/stats': 'export const fmtSpeed = (n) => `${n} B/s`;',
   '../i18n': "export const AVAILABLE = ['en'];\nexport const load = async () => ({});",
   '../i18n/I18nContext': "export const detectDeviceLanguage = () => 'en';\nexport const translate = (_, key) => key;",
+  '../backup/autoRun': 'export const backupIfDue = async () => {};',
   '../storage/connections': 'export const listConnections = async () => globalThis.watchStandIns.conns;',
   '../storage/languagePreference': 'export const getLanguageOverride = async () => null;',
   '@react-native-async-storage/async-storage':
@@ -517,6 +518,7 @@ const lastNext = () => s.calls.filter((c) => c.next).at(-1);
     '../theme/tokens': { TYPE: {} },
     '../watch/prefs': notifyPrefs,
     '../watch/watch': watch,
+    './ButtonRow': { ButtonRow: 'ButtonRow' },
     './glim': { GlimButton: 'GlimButton', GlimRow: 'GlimRow', GlimToggle: 'GlimToggle', NotchCard: 'NotchCard' },
     './IconBadge': { Check: 'Check', Gear: 'Gear' },
     './Text': { Text: 'Text' },

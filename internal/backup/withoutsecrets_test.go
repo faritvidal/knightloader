@@ -186,3 +186,36 @@ func assertKeptOwn(t *testing.T, target string) {
 		t.Errorf("the scripts did not come from the backup: %s", scripts)
 	}
 }
+
+func TestARestoreThatKeepsTheSignInKeepsTheAssistantsTokens(t *testing.T) {
+	backed := map[string][]byte{"tokens.json": []byte(`[{"id":"ended"}]`)}
+	for name, c := range map[string]struct {
+		target func(*testing.T) string
+		want   string
+	}{
+		"beside a password": {targetWithSecrets, `[{"id":"live"}]`},
+		"without a password": {func(t *testing.T) string {
+			dir, _ := liveInstance(t, "target-key", "target-password")
+			if err := os.Remove(filepath.Join(dir, auth.FileName)); err != nil {
+				t.Fatal(err)
+			}
+			return dir
+		}, `[{"id":"ended"}]`},
+	} {
+		t.Run(name, func(t *testing.T) {
+			target := c.target(t)
+			if err := os.WriteFile(filepath.Join(target, "tokens.json"), []byte(`[{"id":"live"}]`), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := Stage(target, archiveWithoutSecrets(t, backed), "v1.2.3", nil); err != nil {
+				t.Fatal(err)
+			}
+			if _, _, err := ApplyPending(target, nil); err != nil {
+				t.Fatal(err)
+			}
+			if got, err := os.ReadFile(filepath.Join(target, "tokens.json")); err != nil || string(got) != c.want {
+				t.Errorf("tokens.json is %s, %v, want %s", got, err, c.want)
+			}
+		})
+	}
+}

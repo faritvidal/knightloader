@@ -15,6 +15,7 @@
     { "id": "4d1f8b2c6e9a0357", "name": "Pocket", "deployment": "mobile", "connected": true, "approved": true, "lastSeen": 1790260200 }
   ],
   "away": [],
+  "behind": [],
   "joinedAgo": 864000,
   "memberSeen": true,
   "pending": [],

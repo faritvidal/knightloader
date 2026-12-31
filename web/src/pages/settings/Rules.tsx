@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import {
   Button,
   Card,
+  CardFoot,
   EmptyState,
   ErrorCard,
   IconBadge,
@@ -42,9 +43,10 @@ import {
 import type { Category as Drawer } from '../../lib/api';
 import { rejectionReason } from '../../lib/rejectionReason';
 import { useT, type TranslationKey } from '../../lib/i18n';
+import { usePhoneLayout } from '../../lib/phoneLayout';
 import { CategoriesCard } from './Categories';
 import { useDraft } from './context';
-import { NeutralSwitch, RowRefusal, SettingRow, Sheet, SubCard } from './controls';
+import { NeutralSwitch, RowRefusal, SettingRow, Sheet, ListEntry } from './controls';
 import { usePendingJump } from './jump';
 import { ModuleToggle } from './ModuleToggle';
 
@@ -293,7 +295,7 @@ function RuleCards() {
     <>
       <Card hue={0} className="flex flex-col gap-4">
         <SectionTitle>{t('settings.rules.setupTitle')}</SectionTitle>
-        <div className="flex">
+        <div className="flex items-center">
           <Segments
             label={t('settings.rules.flavourLabel')}
             value={flavour}
@@ -324,33 +326,7 @@ function RuleCards() {
       </Card>
 
       <Card hue={1} className="flex flex-col gap-4">
-        <SectionTitle
-          right={
-            <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">
-              {rules.length > 0 && <PictureSwitch view={view} onView={setView} />}
-              {/* One bubble per button, since Import and Export do different things. */}
-              <Button
-                kind="secondary"
-                icon={<IconImport />}
-                hint={t('settings.rules.importTitle')}
-                onClick={() => fileInput.current?.click()}
-              >
-                {t('settings.rules.import')}
-              </Button>
-              <Button
-                kind="secondary"
-                icon={<IconExport />}
-                hint={t('settings.rules.exportTitle')}
-                onClick={exportJSON}
-              >
-                {t('settings.rules.export')}
-              </Button>
-              <Button kind="secondary" icon={<IconAdd width={16} height={16} />} onClick={add}>
-                {t('settings.rules.add')}
-              </Button>
-            </div>
-          }
-        >
+        <SectionTitle right={rules.length > 0 && <PictureSwitch view={view} onView={setView} />}>
           {t('settings.rules.listTitle')}
         </SectionTitle>
 
@@ -426,12 +402,25 @@ function RuleCards() {
           </ul>
         )}
 
+        <CardFoot>
+          <Button kind="secondary" icon={<IconImport />} onClick={() => fileInput.current?.click()}>
+            {t('settings.rules.import')}
+          </Button>
+          <Button kind="secondary" icon={<IconExport />} onClick={exportJSON}>
+            {t('settings.rules.export')}
+          </Button>
+          <Button kind="secondary" icon={<IconAdd width={16} height={16} />} onClick={add}>
+            {t('settings.rules.add')}
+          </Button>
+        </CardFoot>
+
         {/* Here rather than in the row, so a station of the picture opens it too. */}
         {openRule >= 0 && openRule < rules.length && (
           <Sheet title={nameOf(openRule)} hue={openRule} wide onClose={() => setOpenRule(-1)}>
             {problemsFor(openRule).length > 0 && <p className="text-meta text-statusFail">{t('settings.rules.notRunning')}</p>}
             <RuleEditor
               rule={rules[openRule]}
+              field={`${FIELD[flavour]}.rules.${openRule}`}
               flavour={flavour}
               grammar={grammar}
               problems={problemsFor(openRule)}
@@ -558,6 +547,7 @@ function RuleRow({
   onRemove: () => void;
 }) {
   const { t } = useT();
+  const compact = usePhoneLayout();
   const broken = problems.length > 0;
   const name = rule.name?.trim() || t('settings.rules.unnamed', { n: index + 1 });
 
@@ -605,7 +595,7 @@ function RuleRow({
             and summary truncate instead. */}
         <div className="ms-auto flex min-w-0 flex-wrap items-center justify-end gap-1.5">
           <IconBadge
-            labelled
+            labelled={!compact}
             icon={<IconMoveUp width={16} height={16} />}
             hue={index}
             title={t('settings.rules.moveUp')}
@@ -614,7 +604,7 @@ function RuleRow({
             onClick={() => onMove(-1)}
           />
           <IconBadge
-            labelled
+            labelled={!compact}
             icon={<IconMoveDown width={16} height={16} />}
             hue={index}
             title={t('settings.rules.moveDown')}
@@ -623,7 +613,7 @@ function RuleRow({
             onClick={() => onMove(1)}
           />
           <IconBadge
-            labelled
+            labelled={!compact}
             icon={<IconCopy width={16} height={16} />}
             hue={index}
             title={t('settings.rules.duplicate')}
@@ -631,7 +621,7 @@ function RuleRow({
             onClick={onDuplicate}
           />
           <IconBadge
-            labelled
+            labelled={!compact}
             icon={<IconTrash width={16} height={16} />}
             hue={index}
             title={t('settings.rules.remove')}
@@ -644,7 +634,7 @@ function RuleRow({
       {/* On the row, so a broken rule is found without opening each. The
           engine drops a rule with any problem whole. */}
       {broken && <p className="pb-2.5 ps-12 text-meta text-statusFail">{t('settings.rules.notRunning')}</p>}
-      <RowRefusal field={`${FIELD[flavour]}.rules.${index}`} className="ps-12" />
+      <RowRefusal field={`${FIELD[flavour]}.rules.${index}`} below className="ps-12" />
     </li>
   );
 }
@@ -673,56 +663,52 @@ function TestBox({
 
   return (
     <Card hue={2} className="flex flex-col gap-4">
-      <SectionTitle
-        right={
-          <Button kind="secondary" icon={<IconAdd width={16} height={16} />} onClick={() => setSamples([...samples, emptySample()])}>
-            {t('settings.rules.testAdd')}
-          </Button>
-        }
-      >
-        <span className="flex items-center">
-          {t('settings.rules.testTitle')}
-          <InfoBubble tip={t('settings.rules.testHint')} />
-        </span>
-      </SectionTitle>
+      <SectionTitle hint={t('settings.rules.testHint')}>{t('settings.rules.testTitle')}</SectionTitle>
 
-      {samples.map((s, i) => (
-        // Headed by the file name it tries, so several samples tell apart.
-        <SubCard
-          key={i}
-          label={s.filename.trim() || String(i + 1)}
-          right={
-            // The row's own badge, with its tooltip and the Beschriftung setting.
-            <IconBadge
-              labelled
-              hue={2}
-              icon={<IconTrash width={16} height={16} />}
-              title={t('settings.rules.testRemove')}
-              aria-label={t('settings.rules.testRemove')}
-              disabled={samples.length === 1}
-              onClick={() => setSamples(samples.filter((_, j) => j !== i))}
-            />
-          }
-        >
-          <SettingRow control="long" label={t('settings.rules.testUrl')}>
-            <TextInput dir="ltr" value={s.url} onChange={(e) => update(i, { url: e.target.value })} />
-          </SettingRow>
-          <SettingRow control="long" label={t('settings.rules.testFilename')}>
-            <TextInput dir="ltr" value={s.filename} onChange={(e) => update(i, { filename: e.target.value })} />
-          </SettingRow>
-          <SettingRow control="long" label={t('settings.rules.testSource')} hint={t('settings.rules.testSourceHint')}>
-            <TextInput dir="ltr" value={s.source} onChange={(e) => update(i, { source: e.target.value })} />
-          </SettingRow>
-          <SettingRow control="short" label={t('settings.rules.testSize')} hint={t('settings.rules.sizeHint')}>
-            <TextInput dir="ltr" value={s.size} onChange={(e) => update(i, { size: e.target.value })} />
-          </SettingRow>
-          <SettingRow control="long" label={t('settings.rules.testPackage')} hint={t('settings.rules.testPackageHint')}>
-            <TextInput value={s.pkg} onChange={(e) => update(i, { pkg: e.target.value })} />
-          </SettingRow>
-        </SubCard>
-      ))}
+      <ul className="flex flex-col gap-4">
+        {samples.map((s, i) => (
+          // Headed by the file name it tries, so several samples tell apart.
+          <ListEntry
+            key={i}
+            label={s.filename.trim() || String(i + 1)}
+            right={
+              // The row's own badge, with its tooltip and the Beschriftung setting.
+              <IconBadge
+                labelled
+                hue={2}
+                icon={<IconTrash width={16} height={16} />}
+                title={t('settings.rules.testRemove')}
+                aria-label={t('settings.rules.testRemove')}
+                disabled={samples.length === 1}
+                onClick={() => setSamples(samples.filter((_, j) => j !== i))}
+              />
+            }
+          >
+            <SettingRow control="long" label={t('settings.rules.testUrl')}>
+              <TextInput dir="ltr" value={s.url} onChange={(e) => update(i, { url: e.target.value })} />
+            </SettingRow>
+            <SettingRow control="long" label={t('settings.rules.testFilename')}>
+              <TextInput dir="ltr" value={s.filename} onChange={(e) => update(i, { filename: e.target.value })} />
+            </SettingRow>
+            <SettingRow control="long" label={t('settings.rules.testSource')} hint={t('settings.rules.testSourceHint')}>
+              <TextInput dir="ltr" value={s.source} onChange={(e) => update(i, { source: e.target.value })} />
+            </SettingRow>
+            <SettingRow control="long" label={t('settings.rules.testSize')} hint={t('settings.rules.sizeHint')}>
+              <TextInput dir="ltr" value={s.size} onChange={(e) => update(i, { size: e.target.value })} />
+            </SettingRow>
+            <SettingRow control="long" label={t('settings.rules.testPackage')} hint={t('settings.rules.testPackageHint')}>
+              <TextInput value={s.pkg} onChange={(e) => update(i, { pkg: e.target.value })} />
+            </SettingRow>
+          </ListEntry>
+        ))}
+      </ul>
 
       <Outcomes flavour={flavour} report={report} downloadDir={downloadDir} />
+      <CardFoot>
+        <Button kind="secondary" icon={<IconAdd width={16} height={16} />} onClick={() => setSamples([...samples, emptySample()])}>
+          {t('settings.rules.testAdd')}
+        </Button>
+      </CardFoot>
     </Card>
   );
 }

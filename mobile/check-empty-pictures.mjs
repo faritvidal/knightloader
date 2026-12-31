@@ -11,7 +11,10 @@
 //             OLED ramps for every preset accent, the shades darker than what
 //             they shade, and every fill and stroke a piece asks for is one.
 //   motion    The mote circles and the plus drifts while the level moves a
-//             picture, and both hold still at off and under reduced motion.
+//             picture, both rest twice as long as they move and stop after
+//             18 rounds, and both hold still at off and under reduced motion.
+//   windows   The pictures over a sheet's question are the web's, word for
+//             word, and stand inside their own 120 by 96 box.
 //   screens   Each empty state that has a counterpart on the web shows its
 //             picture.
 //
@@ -84,6 +87,28 @@ for (const kind of kinds) {
   }
 }
 
+// windows
+const windowsOf = (src) => src.slice(src.indexOf('export type WindowKind'));
+const phoneWindows = windowsOf(read('src', 'pictures', 'windowDrawings.ts'));
+check(
+  'src/pictures/windowDrawings.ts has other kinds or drawings than the web windowDrawings.ts',
+  phoneWindows.length > 100 && phoneWindows === windowsOf(read('..', 'web', 'src', 'components', 'pictures', 'windowDrawings.ts')),
+);
+const windows = await load('src', 'pictures', 'windowDrawings.ts');
+for (const kind of windows.WINDOW_KINDS) {
+  for (const p of windows.DRAWINGS[kind].pieces) {
+    const piece = KIT[p.name];
+    for (const g of p.only ?? []) check(`${kind}: ${p.name} has no group ${g}`, groups(piece.nodes).includes(g));
+    const h = (piece.box[3] * p.width) / piece.box[2];
+    const a = ((p.lean ?? 0) * Math.PI) / 180;
+    const half = [p.width * Math.cos(a) + h * Math.abs(Math.sin(a)), p.width * Math.abs(Math.sin(a)) + h * Math.cos(a)].map((v) => v / 2);
+    check(
+      `${kind}: ${p.name} leaves the picture box, which Android clips`,
+      p.x - half[0] >= 0 && p.x + half[0] <= 120 && p.y - half[1] >= 0 && p.y + half[1] <= 96,
+    );
+  }
+}
+
 // colours
 const { paletteFor } = await load('src', 'theme', 'tokens.ts');
 const { lightnessOf } = await load('src', 'theme', 'contrast.ts');
@@ -139,15 +164,17 @@ const Animated = {
   Value,
   View: 'Animated.View',
   timing: (value, cfg) => cfg,
-  loop: (timing) => {
-    const loop = { timing, running: false, start: () => (loop.running = true), stop: () => (loop.running = false) };
+  delay: (duration) => ({ duration }),
+  sequence: (steps) => steps,
+  loop: ([move, rest], { iterations }) => {
+    const loop = { move, rest, iterations, running: false, start: () => (loop.running = true), stop: () => (loop.running = false) };
     loops.push(loop);
     return loop;
   },
 };
 let motion = motionNumbers('wild', false);
 const { EmptyPicture } = compile(join(here, 'src', 'pictures', 'EmptyPicture.tsx'), {
-  'react-native': { Animated, Easing: { linear: 'linear' }, StyleSheet: { create: (s) => s }, View: 'View' },
+  'react-native': { Animated, Easing: { linear: 'linear', bezier: () => 'bezier' }, StyleSheet: { create: (s) => s }, View: 'View' },
   'react-native-svg': { default: 'Svg', __esModule: true },
   '../theme/AppearanceContext': { useAppearance: () => ({ c: paletteFor('dark', PRESETS[0]), accent: PRESETS[0], accentInk: PRESETS[0] }) },
   '../theme/MotionContext': { useMotion: () => ({ n: motion }) },
@@ -168,6 +195,8 @@ for (const kind of kinds) {
   const drawn = shown.elements.filter((e) => e.type === 'Kit').map((e) => e.props.name);
   check(`${kind}: draws ${drawn}, not its pieces`, JSON.stringify(drawn) === JSON.stringify(DRAWINGS[kind]().pieces.map((p) => p.name)));
   check(`${kind}: ${moving.length} marks move at wild, want ${plus ? 2 : 1}`, moving.length === (plus ? 2 : 1));
+  const box = shown.elements[0].props.style;
+  check(`${kind}: stands ${box.width} by ${box.height}, not 160 tall in the proportion it is drawn in`, box.height === 160 && Math.abs(box.width / box.height - 200 / 150) < 1e-9);
   check(`${kind}: has a mote`, shown.elements.some((e) => e.type === 'LitCircle'));
   check(`${kind}: ${plus ? 'has no plus' : 'has a plus the web does not draw'}`, shown.elements.some((e) => e.type === 'LitPath') === plus);
   for (const [level, reduced] of [['off', false], ['wild', true], ['storm', true]]) {
@@ -175,8 +204,12 @@ for (const kind of kinds) {
   }
 }
 {
-  const round = (level) => (picture('server', level).running[0]?.timing.duration ?? 0);
+  const round = (level) => (picture('server', level).running[0]?.move.duration ?? 0);
   check('the mote circles slower at storm than at subtle, as the web counts it in beats', round('storm') > round('wild') && round('wild') > round('subtle'));
+  for (const { move, rest, iterations } of picture('server', 'wild').running) {
+    check(`a mark moves ${move.duration} ms and rests ${rest.duration}, not twice as long`, rest.duration === 2 * move.duration);
+    check(`a mark goes ${iterations} rounds before it stops, not the web's 18`, iterations === 18);
+  }
 }
 
 // screens

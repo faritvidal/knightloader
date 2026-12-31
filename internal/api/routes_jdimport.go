@@ -45,6 +45,9 @@ func registerJDImport(reg *Registry, a *app.App) {
 				if err := settings.CheckFolders(a.DataDir, preview, patched(patch)); err != nil {
 					return err
 				}
+				if err := a.CheckWatchFolders(preview); err != nil {
+					return err
+				}
 				return validateRows(a.DataDir, preview, patched(patch))
 			})
 			if errors.Is(err, app.ErrJDImportExpired) {
@@ -71,6 +74,7 @@ func readJDImport(w http.ResponseWriter, r *http.Request, a *app.App) {
 	var fsys fs.FS
 	if strings.HasPrefix(r.Header.Get("Content-Type"), "multipart/form-data") {
 		r.Body = http.MaxBytesReader(w, r.Body, maxJDUpload+1<<20)
+		defer dropUpload(r)
 		file, _, err := r.FormFile("file")
 		if err != nil {
 			http.Error(w, "no file in the upload: "+err.Error(), http.StatusBadRequest)

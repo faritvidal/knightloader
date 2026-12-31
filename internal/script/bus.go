@@ -25,7 +25,7 @@ import (
 //     where the app knows the download, so those scripts get task.pause()
 //     and the rest.
 //   - Package: package.done.
-//   - Extract: extract.done.
+//   - Extract: extract.done, extract.event.
 //   - Reconnect: reconnect.done.
 //   - Account: account.expired.
 //   - Captcha: captcha.pending.

@@ -22,6 +22,7 @@ import (
 // in tests and missing from the running server.
 func registerAll(reg *Registry, a *app.App) {
 	registerSystem(reg, a)
+	registerKey(reg, a)
 	registerTasks(reg, a)
 	registerExtract(reg, a)
 	registerBulk(reg, a)
@@ -49,6 +50,7 @@ func registerAll(reg *Registry, a *app.App) {
 	registerConnect(reg, a)
 	registerFortressMembership(reg, a)
 	registerFortressOpen(reg, a)
+	registerRemoteWindows(reg, a)
 	registerClipWatch(reg, a)
 	registerDiscovery(reg, a)
 	registerFeatures(reg, a)
@@ -92,6 +94,7 @@ func registerAll(reg *Registry, a *app.App) {
 	registerUsenetServers(reg, a)
 	registerIndexers(reg, a)
 	registerVPN(reg, a)
+	registerHosts(reg, a)
 	registerMCP(reg, a)
 }
 
@@ -141,6 +144,15 @@ type Registry struct {
 	seen map[string]bool
 
 	proxySeen *proxySeen
+	// windows are the windows this interface opened on other instances.
+	windows *remoteWindows
+	// browserStreams are the open streams of the sign-in browser.
+	browserStreams streams
+	// tries slows down guesses at the desktop app's password.
+	tries *guesses
+	hosts hostNotes
+
+	linkChecks linkChecks
 
 	openOnce   sync.Once
 	openExact  map[string]bool
@@ -155,6 +167,7 @@ func newRegistry() *Registry {
 	return &Registry{
 		seen:      map[string]bool{},
 		proxySeen: newProxySeen(),
+		tries:     &guesses{},
 	}
 }
 

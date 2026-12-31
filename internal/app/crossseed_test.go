@@ -279,7 +279,7 @@ func TestRemovingATaskTakesItsTwinOutOfQBittorrent(t *testing.T) {
 	if !r.bt.Has(r.twin) {
 		t.Fatal("the twin was not injected")
 	}
-	r.a.Remove(r.task.ID, false)
+	r.a.Remove(r.task.ID, EraseNothing)
 	deadline := time.Now().Add(10 * time.Second)
 	for r.bt.Has(r.twin) {
 		if time.Now().After(deadline) {
@@ -297,7 +297,7 @@ func TestATorrentAddedAgainAfterItsRemovalIsAskedAboutAgain(t *testing.T) {
 	r := crossSeedApp(t)
 	r.switchOn(t, nil)
 	asked := r.ops.questions()
-	r.a.Remove(r.task.ID, false)
+	r.a.Remove(r.task.ID, EraseNothing)
 	deadline := time.Now().Add(10 * time.Second)
 	for r.bt.Has(r.twin) {
 		if time.Now().After(deadline) {
@@ -383,7 +383,7 @@ func TestATwinTheDaemonFindsSeedsInKnightLoadersQBittorrent(t *testing.T) {
 		t.Fatalf("the twin the daemon found was added as %+v", added)
 	}
 
-	r.a.Remove(r.task.ID, false)
+	r.a.Remove(r.task.ID, EraseNothing)
 	deadline := time.Now().Add(10 * time.Second)
 	for r.bt.Has(r.twin) {
 		if time.Now().After(deadline) {
@@ -425,5 +425,43 @@ func TestAKeyTestAsksTheSiteWithTheStoredKey(t *testing.T) {
 	}
 	if _, err := r.a.TestCrossSeed(context.Background(), shown, "red", 0); err == nil {
 		t.Fatal("a test of RED without a key passed")
+	}
+}
+
+func TestATwinWhosePiecesDoNotMatchTheFilesIsRefused(t *testing.T) {
+	t.Parallel()
+	r := crossSeedApp(t)
+	path := filepath.Join(r.task.File, "02.flac")
+	fi, err := os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, make([]byte, fi.Size()), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	r.switchOn(t, nil)
+	if len(r.added(t)) != 0 {
+		t.Fatal("a twin was added as complete over files with other content")
+	}
+	entries, _ := r.a.CrossSeedLog(10)
+	if len(entries) != 1 || entries[0].Result != crossseed.ResultRefused {
+		t.Errorf("the log says %+v, want the twin refused", entries)
+	}
+}
+
+func TestARestartDoesNotAskATrackerAgainThatRefusedTheKey(t *testing.T) {
+	t.Parallel()
+	r := crossSeedApp(t)
+	r.switchOn(t, nil)
+	r.a.xsAsked.Note("RED", "aa", crossseed.Answer{Result: crossseed.ResultError})
+	c := r.a.Settings.Get().Torrent.CrossSeed
+	c.RED = settings.GazelleSite{APIKey: "refused"}
+	r.a.xsMu.Lock()
+	r.a.xsWas = settings.CrossSeed{}
+	r.a.xsMu.Unlock()
+	r.a.applyCrossSeed(c, true)
+	r.settle(t)
+	if !r.a.xsAsked.Asked("RED", "aa") {
+		t.Error("the start forgot the tracker's error")
 	}
 }

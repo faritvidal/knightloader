@@ -1,5 +1,7 @@
+import { BrandMark } from './ReadmeButton';
 import { Button, Modal } from './ui';
 import { IconClose } from '../lib/icons';
+import { COFFEE_LOGO_SVG } from '../lib/appMarks';
 import { COFFEE_WIDGET } from '../lib/donate';
 import { useT } from '../lib/i18n';
 
@@ -14,7 +16,15 @@ export function CoffeeDialog({ onClose }: { onClose: () => void }) {
     // As tall as the screen allows less a margin: BMAC's payment step runs to
     // about 1200px, and every pixel here is scrolling a donor is spared.
     <Modal
+      logo={{
+        id: 'coffee',
+        name: 'Buy Me a Coffee',
+        mark: <BrandMark svg={COFFEE_LOGO_SVG} />,
+        wordmark: true,
+        tile: 'glim-tile-coffee',
+      }}
       title="Buy Me a Coffee"
+      titleInLogo
       height="screen"
       onClose={onClose}
       footer={
@@ -27,8 +37,6 @@ export function CoffeeDialog({ onClose }: { onClose: () => void }) {
         />
       }
     >
-      <p className="text-sm text-stone-text">{t('settings.about.donateAppeal')}</p>
-      <p className="text-sm text-stone-textSub">{t('settings.about.coffeeIntro')}</p>
       <div className="flex min-h-0 flex-1 rounded-[var(--radius-card)] bg-stone-surface2 p-2">
         {/* White behind the frame, so its first paint is not a dark hole on
             the dark theme; BMAC's page is light either way. */}
@@ -36,6 +44,7 @@ export function CoffeeDialog({ onClose }: { onClose: () => void }) {
           src={COFFEE_WIDGET}
           title="Buy Me a Coffee"
           allow="payment"
+          referrerPolicy="no-referrer"
           className="min-h-0 w-full flex-1 rounded-[var(--radius-control)] border-0 bg-white"
         />
       </div>

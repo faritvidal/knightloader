@@ -177,11 +177,11 @@ func needs(in Inputs) []need {
 			refused++
 			if key := "login:" + l.Host; open(key) {
 				add(need{id: key, severity: status.SeverityError, code: "login.rejected",
-					key: "overview.needs.loginRejected", args: map[string]string{"name": l.Host}, link: "/accounts"})
+					key: "overview.needs.loginRejected", args: map[string]string{"name": l.Label}, link: "/accounts"})
 			}
 		} else if endsSoon(l.Expiry, in.Now) {
 			if key := "expiry:login:" + l.Host + ":" + l.Expiry; open(key) {
-				add(expiryNeed(key, l.Host, l.Expiry))
+				add(expiryNeed(key, l.Label, l.Expiry))
 			}
 		}
 	}
@@ -298,8 +298,8 @@ func titleOf(group []*core.Task) string {
 	return t.URL
 }
 
-// snake writes a remedy id such as "jd.notWired" the way the contract spells
-// codes, "jd.not_wired".
+// snake writes a remedy id such as "relay.notSetUp" the way the contract spells
+// codes, "relay.not_set_up".
 func snake(id string) string {
 	var b strings.Builder
 	for _, r := range id {

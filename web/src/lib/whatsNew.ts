@@ -47,12 +47,95 @@ const ACCOUNTS = ['/accounts', '/settings/accounts'];
 const INSTANCES = ['/instances', '/settings/instances'];
 const LISTS = ['/downloads', '/collector'];
 const INTEGRATIONS = ['/settings/integrations'];
+const SECURITY = ['/settings/access'];
 
 /** Every release that brought something new, newest first. */
 export const RELEASES: Release[] = [
   {
-    version: '3.1.6',
+    version: '3.2.6',
     changes: [
+      { id: 'remove-choice', text: 'whatsnew.change.removeChoice' },
+      // The switch is drawn in the Linux desktop app only, so any other shows no way there.
+      { id: 'system-programs', text: 'whatsnew.change.systemPrograms', names: { name: 'componentsCard.system' } },
+      { id: 'torrents-off', text: 'whatsnew.change.torrentsOff' },
+      { id: 'vidara', text: 'whatsnew.change.vidara' },
+      { id: 'terabytez', text: 'whatsnew.change.terabytez' },
+      {
+        id: 'unpack-events',
+        to: ['/settings/automation'],
+        text: 'whatsnew.change.unpackEvents',
+        names: { name: 'settings.scripts.trigger.extractEvent' },
+      },
+      { id: 'extract-folder', text: 'whatsnew.change.extractFolder', names: { name: 'menu.setExtractFolder' } },
+      { id: 'phone-give', text: 'whatsnew.change.phoneGive' },
+    ],
+  },
+  {
+    version: '3.2.5',
+    changes: [
+      { id: 'speed-unit', to: ['/settings/appearance'], text: 'whatsnew.change.speedUnit', names: { name: 'settings.speedUnit' } },
+      {
+        id: 'channel-tiles',
+        to: ['/settings/automation'],
+        text: 'whatsnew.change.channelTiles',
+        names: { name: 'settings.module.eventtargets' },
+      },
+      { id: 'codes-without-sign-in', to: SECURITY, text: 'whatsnew.change.codesWithoutSignIn' },
+      { id: 'volume-back', text: 'whatsnew.change.volumeBack' },
+      { id: 'no-free-captchas', text: 'whatsnew.change.noFreeCaptchas', names: { name: 'settings.accounts.allowFree' } },
+      {
+        id: 'free-in-order',
+        to: ACCOUNTS,
+        text: 'whatsnew.change.freeInOrder',
+        names: { name: 'settings.accounts.allowFree', download: 'accounts.routing.priorityTitle' },
+      },
+      {
+        id: 'test-captcha',
+        to: ['/settings/health'],
+        text: 'whatsnew.change.testCaptchaCard',
+        names: { name: 'settings.captcha.testTitle', page: 'settings.nav.health' },
+      },
+      { id: 'phone-head', text: 'whatsnew.change.phoneHead' },
+      {
+        id: 'overview-line',
+        text: 'whatsnew.change.overviewLine',
+        names: { overview: 'nav.overview', instances: 'nav.instances' },
+      },
+    ],
+  },
+  {
+    version: '3.2.2',
+    changes: [{ id: 'archive-org', text: 'whatsnew.change.archiveOrg', names: { name: 'accounts.hoster.title' } }],
+  },
+  {
+    version: '3.2.1',
+    changes: [
+      { id: 'encryption', to: SECURITY, text: 'whatsnew.change.encryption', names: { page: 'settings.nav.access' } },
+      { id: 'recovery-codes', to: SECURITY, text: 'whatsnew.change.recoveryCodes' },
+      { id: 'locked-start', text: 'whatsnew.change.lockedStart' },
+      { id: 'unseal', text: 'whatsnew.change.unseal' },
+      { id: 'sign-in-switch', text: 'whatsnew.change.signInSwitch' },
+      { id: 'one-password-backups', text: 'whatsnew.change.onePasswordBackups' },
+      // The card is drawn in the desktop app only, so a server shows no way there.
+      { id: 'desktop-password', text: 'whatsnew.change.desktopPassword' },
+    ],
+  },
+  {
+    version: '3.2.0',
+    changes: [
+      {
+        id: 'remote-window',
+        to: INSTANCES,
+        text: 'whatsnew.change.remoteWindow',
+        names: { name: 'instances.title', open: 'instances.open' },
+      },
+      { id: 'instance-route', to: INSTANCES, text: 'whatsnew.change.instanceRoute', names: { name: 'instances.title' } },
+      { id: 'vpn-configs', to: INTEGRATIONS, text: 'whatsnew.change.vpnConfigs', names: { name: 'settings.vpn.title' } },
+      { id: 'debrid-fallback', text: 'whatsnew.change.debridFallback' },
+      { id: 'phone-window', text: 'whatsnew.change.phoneWindow' },
+      { id: 'phone-backups', text: 'whatsnew.change.phoneBackups' },
+      { id: 'ask-again', text: 'whatsnew.change.askAgain' },
+      { id: 'remove-files', text: 'whatsnew.change.removeFiles' },
       { id: 'own-hosters', text: 'whatsnew.change.ownHosters' },
       { id: 'captcha-desk', text: 'whatsnew.change.captchaDesk' },
       { id: 'protector-pages', text: 'whatsnew.change.protectorPages' },
@@ -64,15 +147,7 @@ export const RELEASES: Release[] = [
       { id: 'backup-schedule', text: 'whatsnew.change.backupSchedule' },
       { id: 'ask-overwrite', text: 'whatsnew.change.askOverwrite', names: { ask: 'conflict.policyAsk' } },
       { id: 'binary-sizes', text: 'whatsnew.change.binarySizes' },
-    ],
-  },
-  {
-    version: '3.1.5',
-    changes: [{ id: 'phone-cnl', text: 'whatsnew.change.phoneCnl' }],
-  },
-  {
-    version: '3.1.4',
-    changes: [
+      { id: 'phone-cnl', text: 'whatsnew.change.phoneCnl' },
       { id: 'link-protectors', text: 'whatsnew.change.linkProtectors' },
       { id: 'protector-browser', text: 'whatsnew.change.protectorBrowser' },
       {
@@ -90,7 +165,7 @@ export const RELEASES: Release[] = [
       // Drawn only while the subscriptions module is on.
       { id: 'feed-discovery', to: ['/settings/downloads'], text: 'whatsnew.change.feedDiscovery', names: { add: 'settings.feeds.add' } },
       // The card is drawn in the desktop app only, so a server shows no way there.
-      { id: 'master-password', text: 'whatsnew.change.masterPassword', names: { name: 'master.title', page: 'settings.nav.access' } },
+      { id: 'master-password', text: 'whatsnew.change.masterPassword', names: { name: 'signin.password', page: 'settings.nav.access' } },
       { id: 'picture-style', text: 'whatsnew.change.pictureStyle' },
       { id: 'app-lock', text: 'whatsnew.change.appLock' },
     ],
@@ -417,7 +492,7 @@ export const RELEASES: Release[] = [
       {
         id: 'jd-check',
         text: 'whatsnew.change.jdSwitches',
-        names: { name: 'health.part.jd', check: 'settings.look.updatesAuto', update: 'versionCard.auto' },
+        names: { check: 'settings.look.updatesAuto', update: 'versionCard.auto' },
       },
       { id: 'unrar', text: 'whatsnew.change.unrar' },
       { id: 'own-java', text: 'whatsnew.change.ownJava' },
@@ -470,7 +545,7 @@ export const RELEASES: Release[] = [
         text: 'whatsnew.change.checkingState',
         names: { name: 'instances.title', checking: 'instances.checking', notConnected: 'instances.notReachable' },
       },
-      { id: 'card-names', to: INSTANCES, text: 'whatsnew.change.cardNames', names: { name: 'instances.title' } },
+      { id: 'card-names', text: 'whatsnew.change.cardNames', names: { name: 'instances.title' } },
       { id: 'card-size', to: INSTANCES, text: 'whatsnew.change.cardSize', names: { name: 'instances.title' } },
       { id: 'card-logo', to: INSTANCES, text: 'whatsnew.change.cardLogo', names: { name: 'instances.title' } },
       { id: 'net-shields', to: [...INSTANCES, '/settings/pairing'], text: 'whatsnew.change.netShields' },
@@ -501,11 +576,7 @@ export const RELEASES: Release[] = [
       },
       { id: 'lost-torrent', text: 'whatsnew.change.lostTorrent' },
       { id: 'folder-back', to: ['/settings/downloads'], text: 'whatsnew.change.folderBack' },
-      {
-        id: 'jd-auto-update',
-        text: 'whatsnew.change.jdAutoUpdate',
-        names: { name: 'health.part.jd', updates: 'componentsCard.title' },
-      },
+      { id: 'jd-auto-update', text: 'whatsnew.change.jdAutoUpdate', names: { updates: 'componentsCard.title' } },
       { id: 'brand-hover-logos', to: ['/settings/accounts', '/accounts'], text: 'whatsnew.change.brandHoverLogos' },
       {
         id: 'work-dir-optional',
@@ -597,7 +668,6 @@ export const RELEASES: Release[] = [
       { id: 'module-switches', to: ['/settings'], text: 'whatsnew.change.moduleSwitches' },
       {
         id: 'jd-tool',
-        to: ['/settings/help'],
         text: 'whatsnew.change.jdTool',
         names: { name: 'componentsCard.title' },
       },
@@ -744,7 +814,7 @@ export const RELEASES: Release[] = [
       },
       { id: 'instance-cards', to: INSTANCES, text: 'whatsnew.change.instanceCards' },
       { id: 'net-handover', to: INSTANCES, text: 'whatsnew.change.handover' },
-      { id: 'instance-kind', to: INSTANCES, text: 'whatsnew.change.instanceKind', names: { name: 'instances.title' } },
+      { id: 'instance-kind', text: 'whatsnew.change.instanceKind', names: { name: 'instances.title' } },
       {
         id: 'instance-badges',
         to: INSTANCES,
@@ -797,16 +867,6 @@ export const RELEASES: Release[] = [
         text: 'whatsnew.change.priorityAccounts',
         names: { download: 'accounts.routing.priorityTitle', captcha: 'settings.captcha.orderTitle' },
       },
-      {
-        id: 'free-first',
-        to: ACCOUNTS,
-        text: 'whatsnew.change.freeFirst',
-        names: {
-          name: 'settings.accounts.freeTitle',
-          download: 'accounts.routing.priorityTitle',
-          captcha: 'settings.captcha.orderTitle',
-        },
-      },
       { id: 'settings-search', to: ['/settings'], text: 'whatsnew.change.settingsSearch' },
       // Drawn in every window and list that is searched, and listed with the
       // first page that has one in view.
@@ -850,15 +910,13 @@ export const RELEASES: Release[] = [
         text: 'whatsnew.change.sidebarCard',
         names: { name: 'settings.sidebar.title', accounts: 'nav.accounts', instances: 'nav.instances' },
       },
-      // Drawn only in the desktop app, and its sentence says so.
+      // The next two are drawn only in the desktop app.
       {
         id: 'window-card',
         to: ['/settings/appearance'],
         text: 'whatsnew.change.windowCard',
         names: { name: 'settings.window.title' },
       },
-      // Drawn in the desktop app's window card and in the card a browser tab
-      // draws in its place.
       {
         id: 'desktop-card',
         to: ['/settings/appearance'],
@@ -877,11 +935,7 @@ export const RELEASES: Release[] = [
         text: 'whatsnew.change.builtIn',
         names: { name: 'componentsCard.title', updates: 'componentsCard.title' },
       },
-      {
-        id: 'jd-update',
-        text: 'whatsnew.change.jdUpdate',
-        names: { name: 'health.part.jd', updates: 'componentsCard.title' },
-      },
+      { id: 'jd-update', text: 'whatsnew.change.jdUpdate', names: { updates: 'componentsCard.title' } },
       { id: 'row-window', to: ['/settings/rules'], text: 'whatsnew.change.rowWindow' },
       { id: 'pairing-steps', to: ['/settings/pairing'], text: 'whatsnew.change.pairingSteps' },
       { id: 'pairing-group', to: ['/settings/pairing'], text: 'whatsnew.change.pairingGroup' },
@@ -959,7 +1013,6 @@ export const RELEASES: Release[] = [
       },
       {
         id: 'jd-state',
-        to: ['/settings/health', '/settings/help'],
         text: 'whatsnew.change.jdState',
         names: {
           free: 'settings.accounts.freeTitle',

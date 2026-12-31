@@ -1,11 +1,17 @@
-// The donation addresses for the crypto window, the web UI's list
-// (web/src/lib/donate.ts). check-donate.mjs holds the two to each other, since
-// an address that drifts on one surface only fails nobody's test and loses a
-// stranger's money.
+// The ways to give, the web UI's list (web/src/lib/donate.ts). check-donate.mjs
+// holds the two to each other, since an address that drifts on one surface only
+// fails nobody's test and loses a stranger's money.
 //
-// Grouped by coin and then by chain, and every chain a donor can pick carries
-// its own address, so a coin can never be sent over a chain where the address
-// does not exist. A chain without an address is simply absent.
+// The crypto addresses are grouped by coin and then by chain, and every chain a
+// donor can pick carries its own address, so a coin can never be sent over a
+// chain where the address does not exist. A chain without an address is simply
+// absent.
+
+/** The one Buy Me a Coffee page made to be shown inside another app. */
+export const COFFEE_WIDGET = 'https://buymeacoffee.com/widget/page/junkerderprovinz?description=&color=%23FFDD00';
+
+/** PayPal's hosted donation page. */
+export const PAYPAL_PAGE = 'https://www.paypal.com/donate/?hosted_button_id=76FVV52TKXTUS';
 
 /** One address, and the chain it lives on. */
 export interface CryptoNetwork {

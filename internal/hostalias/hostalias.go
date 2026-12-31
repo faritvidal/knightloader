@@ -110,6 +110,9 @@ var canonical = map[string]string{
 
 	"goloady.com": "jumploads.com",
 
+	"bzzhr.co": "buzzheavier.com",
+	"bzzhr.to": "buzzheavier.com",
+
 	"mixdrop.co":        "mixdrop.ag",
 	"mixdrop.to":        "mixdrop.ag",
 	"mixdrop.top":       "mixdrop.ag",
@@ -188,6 +191,8 @@ var canonical = map[string]string{
 	"turbobif.com":  "turbobit.net",
 	"torbobit.net":  "turbobit.net",
 	"tourbobit.net": "turbobit.net",
+	"turbobita.net": "turbobit.net",
+	"turboget.net":  "turbobit.net",
 	"wayupload.com": "turbobit.net",
 
 	"hil.to":   "hitfile.net",
@@ -378,15 +383,23 @@ var canonical = map[string]string{
 	"gofile.net": "gofile.io",
 	"upsto.re":   "upstore.net",
 	"mfi.re":     "mediafire.com",
+	"failiem.lv": "files.fm",
 
 	"disk.yandex.ru":  "disk.yandex.net",
 	"disk.yandex.com": "disk.yandex.net",
 	"yadi.sk":         "disk.yandex.net",
 
+	"pcloud.link": "pcloud.com",
+	"pc.cd":       "pcloud.com",
+
+	"4s.io":             "4shared.com",
+	"4shared-china.com": "4shared.com",
+
 	"docs.google.com":              "drive.google.com",
 	"drive.usercontent.google.com": "drive.google.com",
 	"1drv.ms":                      "onedrive.live.com",
 	"we.tl":                        "wetransfer.com",
+	"app.filemail.com":             "filemail.com",
 	"send.cm":                      "send.now",
 	"sendit.cloud":                 "send.now",
 	"usersfiles.com":               "send.now",

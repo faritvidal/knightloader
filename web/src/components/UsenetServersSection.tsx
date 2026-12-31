@@ -18,11 +18,12 @@ import {
 import { useT } from '../lib/i18n';
 import { useToast } from '../lib/toast';
 import { message } from '../lib/intake';
-import { IconBack, IconCheck, IconClose, IconGlobe, IconSave, IconTrash } from '../lib/icons';
+import { IconBack, IconCheck, IconClose, IconGlobe, IconSave } from '../lib/icons';
 import { USENET_PROVIDERS, type UsenetProvider } from '../lib/usenetProviders';
 import { ADD_HUE, LIST_HUE, ServiceConnection, placeLine, switchAction } from './AccountConnection';
 import type { ConnectionTest } from './ConnectionRow';
 import { BrandPicker, type Brand } from './BrandPicker';
+import { hostBrand } from './OwnLogos';
 import { TestButton } from './TestButton';
 import { Button, ErrorCard, LabelBadge, Modal, NumberInput, PasswordInput, TextInput, ToggleRow, type ButtonVerdict } from './ui';
 import { SettingRow } from '../pages/settings/controls';
@@ -45,7 +46,7 @@ const BLANK: UsenetServerSave = {
 };
 
 /** The window open over the servers. */
-export type UsenetWindow = { kind: 'add' } | { kind: 'edit'; server: UsenetServerSave } | { kind: 'remove'; server: UsenetServerRow };
+export type UsenetWindow = { kind: 'add' } | { kind: 'edit'; server: UsenetServerSave };
 
 export interface UsenetServers {
   rows: UsenetServerRow[] | null;
@@ -133,7 +134,6 @@ export function useUsenetServers(onChanged?: () => void): UsenetServers {
   }
 
   async function remove(r: UsenetServerRow) {
-    setOpen(null);
     try {
       await deleteUsenetServer(r.id);
       toast(t('accounts.removed'), 'info');
@@ -171,36 +171,15 @@ export function UsenetServerRows({ data }: { data: UsenetServers }) {
       onTest={() => void data.test(r)}
       onToggle={(v) => void data.toggle(r, v)}
       onEdit={() => data.setOpen({ kind: 'edit', server: asSave(r) })}
-      onRemove={() => data.setOpen({ kind: 'remove', server: r })}
+      onRemove={() => void data.remove(r)}
     />
   ));
 }
 
 /** UsenetServerWindows is the window open over the servers, if any. */
 export function UsenetServerWindows({ data }: { data: UsenetServers }) {
-  const { t } = useT();
   const { open, setOpen } = data;
   if (!open) return null;
-  if (open.kind === 'remove') {
-    return (
-      <Modal
-        title={t('accounts.remove')}
-        hue={LIST_HUE}
-        onClose={() => setOpen(null)}
-        footer={
-          <>
-            <span className="flex-1" />
-            <Button kind="secondary" labelled icon={<IconClose />} title={t('common.cancel')} onClick={() => setOpen(null)} />
-            <Button kind="secondary" icon={<IconTrash width={16} height={16} />} onClick={() => void data.remove(open.server)}>
-              {t('accounts.remove')}
-            </Button>
-          </>
-        }
-      >
-        <p className="text-sm text-stone-text">{t('accounts.removeConfirm', { name: open.server.host })}</p>
-      </Modal>
-    );
-  }
   return (
     <ServerDialog
       hue={open.kind === 'add' ? ADD_HUE : LIST_HUE}
@@ -265,7 +244,7 @@ function UsenetConnection({
   return (
     <ServiceConnection
       name={name}
-      host={provider?.site ?? server.host}
+      host={siteOfServer(server.host)}
       status={placeLine(name, server.host)}
       badges={badge}
       test={test}
@@ -282,6 +261,9 @@ function UsenetConnection({
 
 /** The tile for a server of a provider the catalogue does not know. */
 const OTHER = 'other';
+
+/** siteOfServer is the site whose logo a news server wears: its provider's, or the server's own host. */
+const siteOfServer = (host: string) => USENET_PROVIDERS.find((p) => p.host === host)?.site ?? host;
 
 /**
  * ServerDialog is the window a server is added in, the way an account is:
@@ -372,12 +354,12 @@ function ServerDialog({
   const cancel = <Button kind="secondary" labelled icon={<IconClose />} title={t('common.cancel')} onClick={onClose} />;
   return (
     <Modal
+      logo={picking ? undefined : initial.id ? hostBrand(siteOfServer(initial.host), initial.host) : brands.find((b) => b.id === (last ?? OTHER))}
       title={title}
       hint={initial.id ? undefined : t('accounts.usenet.hint')}
       hue={hue}
-      // The picker's window, which the form of the picked provider stays in.
-      pick={!initial.id}
-      height={initial.id ? 'content' : 'capped'}
+      pick={picking}
+      height="capped"
       closeOnBackdrop={picking}
       onClose={onClose}
       footer={

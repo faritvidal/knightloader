@@ -102,6 +102,7 @@ const { AddFileSection } = compile(join(here, 'src', 'components', 'AddFileSecti
   '../theme/AppearanceContext': { useAppearance: () => ({ c: {}, card: {}, corners: {} }) },
   '../theme/tokens': { NUM: {}, TYPE: {} },
   '../i18n/I18nContext': { useT: () => ({ t }) },
+  './ButtonRow': { ButtonRow: 'ButtonRow' },
   './glim': { GlimButton: 'GlimButton', GlimToggle: 'GlimToggle' },
   './IconBadge': { Check: 'Check', Cross: 'Cross', Folder: 'Folder', Plus: 'Plus' },
   './InfoTip': { InfoTip: 'InfoTip' },
@@ -110,7 +111,11 @@ const { AddFileSection } = compile(join(here, 'src', 'components', 'AddFileSecti
 
 let added = 0;
 const conn = { id: 'c1' };
-const section = mount(() => AddFileSection({ conn, base: '/api', pkg: 'Films', onAdded: () => added++ }));
+const others = [
+  { type: 'GlimButton', props: { label: 'Cancel' } },
+  { type: 'GlimButton', props: { label: 'Add' } },
+];
+const section = mount(() => AddFileSection({ conn, base: '/api', pkg: 'Films', onAdded: () => added++, children: others }));
 const button = (label) => section.shown().elements.find((e) => e.type === 'GlimButton' && e.props.label === label)?.props;
 const toggles = () => section.shown().elements.filter((e) => e.type === 'GlimToggle').map((e) => e.props);
 const said = () => section.shown().words.join(' ');
@@ -132,6 +137,12 @@ expect('an .nzb never does', intake.looksLikeTorrent('a.nzb', encode(torrentByte
 
 await section.settle();
 expect('the section offers a file', !!button(t('addFile.choose')), true);
+const row = section.shown().elements.find((e) => e.type === 'ButtonRow');
+expect('in one row with the buttons of its screen', [row?.props.children].flat(2).map((e) => e?.props.label), [
+  t('addFile.choose'),
+  'Cancel',
+  'Add',
+]);
 
 // A container goes once, to the container route, with the package.
 answer = (path) => (path === '/containers/phone' ? { kind: 'dlc', links: 3, created: [{ package: 'Films' }, { package: 'Films' }] } : {});
@@ -239,10 +250,10 @@ pick({ name: 'release.ccf', bytes: 'CCF' });
 await choose();
 expect('an instance from before the routes asks to be updated', said().includes(t('addFile.tooOld')), true);
 
-answer = () => new ApiError('no backend', 503, 'noJD');
+answer = () => new ApiError('KnightLoader cannot open this container', 422, 'containerUnreadable');
 pick({ name: 'release.ccf', bytes: 'CCF' });
 await choose();
-expect('an encrypted container with no JD says it as the web does', said().includes(t('addFile.noJD')), true);
+expect('a container that will not open says it as the web does', said().includes(t('addFile.cannotOpen')), true);
 
 answer = () => ({ kind: 'nzb', handedTo: 'usenet', service: 'TorBox', own: false });
 pick({ name: 'release.nzb', bytes: '<?xml version="1.0"?><nzb/>' });

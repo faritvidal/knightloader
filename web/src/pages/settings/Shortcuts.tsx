@@ -1,5 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Button, Card, EmptyState, Modal, SectionTitle } from '../../components/ui';
+import {
+  Button,
+  Card,
+  CardFoot,
+  ConfirmButton,
+  EmptyState,
+  InfoBubble,
+  Modal,
+  SectionTitle,
+} from '../../components/ui';
 import { IconClose, IconPencil, IconRefresh } from '../../lib/icons';
 import { useT, type TranslationKey } from '../../lib/i18n';
 import { en } from '../../lib/locales/en';
@@ -41,7 +50,6 @@ export function Shortcuts() {
   const { t } = useT();
   const [overrides, setOverrides] = useShortcutOverrides();
   const [captureFor, setCaptureFor] = useState<Command | null>(null);
-  const [confirmResetAll, setConfirmResetAll] = useState(false);
 
   // The command arrays are module-level constants.
   const commands = useMemo(() => allCommands().filter((c) => !!c.defaultShortcut), []);
@@ -60,11 +68,6 @@ export function Shortcuts() {
     setOverrides(next);
   }
 
-  function resetAll() {
-    setOverrides({});
-    setConfirmResetAll(false);
-  }
-
   return (
     <div className="flex flex-col gap-10">
       {groups.length === 0 && (
@@ -77,27 +80,7 @@ export function Shortcuts() {
               under the badge. */}
           <Card hue={i} padding="none" className="flex flex-col">
             <div className="p-5 pb-0">
-              {/* The page has no card of its own for it, so the reset for every
-                  group stands at the head of the first, with what the page is
-                  for behind its (i). */}
-              <SectionTitle
-                right={
-                  i === 0 && (
-                    <Button
-                      icon={<IconRefresh />}
-                      kind="secondary"
-                      className="shrink-0"
-                      disabled={!hasOverrides}
-                      hint={t('settings.shortcuts.subtitle')}
-                      onClick={() => setConfirmResetAll(true)}
-                    >
-                      {t('settings.shortcuts.resetAll')}
-                    </Button>
-                  )
-                }
-              >
-                {groupLabel(t, group)}
-              </SectionTitle>
+              <SectionTitle>{groupLabel(t, group)}</SectionTitle>
             </div>
             <div className="flex flex-col divide-y divide-stone-border/60">
               {cmds.map((cmd) => (
@@ -111,6 +94,25 @@ export function Shortcuts() {
                 />
               ))}
             </div>
+            {/* The page has no card of its own for it, so the reset for every
+                group stands in the foot of the first, with what the page is
+                for behind its (i). */}
+            {i === 0 && (
+              <div className="p-5">
+                <CardFoot>
+                  <span className="flex shrink-0 items-center gap-1">
+                    <ConfirmButton
+                      question={t('settings.shortcuts.resetAllAsk')}
+                      label={t('settings.shortcuts.resetAll')}
+                      icon={<IconRefresh />}
+                      disabled={!hasOverrides}
+                      onConfirm={() => setOverrides({})}
+                    />
+                    <InfoBubble tip={t('settings.shortcuts.subtitle')} />
+                  </span>
+                </CardFoot>
+              </div>
+            )}
           </Card>
         </div>
       ))}
@@ -129,29 +131,6 @@ export function Shortcuts() {
         />
       )}
 
-      {confirmResetAll && (
-        <Modal
-          title={t('settings.shortcuts.resetAllConfirmTitle')}
-          onClose={() => setConfirmResetAll(false)}
-          footer={
-            <>
-              <span className="flex-1" />
-              <Button
-                kind="secondary"
-                labelled
-                icon={<IconClose />}
-                title={t('common.cancel')}
-                onClick={() => setConfirmResetAll(false)}
-              />
-              <Button kind="secondary" icon={<IconRefresh />} onClick={resetAll}>
-                {t('settings.shortcuts.resetAllConfirm')}
-              </Button>
-            </>
-          }
-        >
-          <p className="text-sm text-stone-text">{t('settings.shortcuts.resetAllConfirmBody')}</p>
-        </Modal>
-      )}
     </div>
   );
 }
@@ -262,16 +241,16 @@ function CaptureModal({
 
   return (
     <Modal
+      art="keys"
       title={t('settings.shortcuts.captureTitle', { name: t(cmd.labelKey) })}
+      sub={t('settings.shortcuts.captureHint')}
       onClose={onCancel}
       footer={
         <>
-          <span className="flex-1" />
           <Button kind="secondary" labelled icon={<IconClose />} title={t('common.cancel')} onClick={onCancel} />
         </>
       }
     >
-      <p className="text-sm text-stone-textSub">{t('settings.shortcuts.captureHint')}</p>
       {error && <p className="text-sm text-statusFail">{error}</p>}
     </Modal>
   );

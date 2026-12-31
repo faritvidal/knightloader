@@ -5,7 +5,7 @@ import { fmtDate } from '../../../lib/format';
 import { Button, type ButtonVerdict } from '../../../components/ui';
 import { IconCheck, IconClose } from '../../../lib/icons';
 import { useDraft } from '../context';
-import { SubHead } from '../controls';
+import { SettingRow } from '../controls';
 
 // The folder check writes a probe file into each configured folder and
 // compares its owner and mode with the folder's, which catches a share owned by
@@ -81,7 +81,7 @@ export function FolderCheck() {
   }, [dirty, cfg.downloadDir, cfg.workDir, run]);
 
   // The button shows the answer on itself: every folder usable, one that is
-  // not, or a check that could not run. The rows below say which and why.
+  // not, or a check that could not run. The rows above say which and why.
   const face: { label: string; icon: ReactNode; verdict?: ButtonVerdict } = running
     ? { label: t('settings.owner.running'), icon: <IconCheck /> }
     : error
@@ -93,23 +93,9 @@ export function FolderCheck() {
           : { label: t('settings.diagnostics.verdict.ok'), icon: <IconCheck />, verdict: 'ok' };
 
   return (
-    <>
-      <SubHead label={t('settings.owner.checkTitle')} hint={t('settings.owner.checkHint')} />
-
+    <div className="flex flex-col gap-4">
       {/* Why the check could not run, above the button until the next one. */}
       {error && <span className="text-sm text-stone-textSub">{error}</span>}
-
-      <div className="flex flex-wrap items-center gap-3">
-        <Button kind="secondary" icon={face.icon} verdict={face.verdict} shake={shake} onClick={() => void run()} disabled={running}>
-          {face.label}
-        </Button>
-        <span role="status" className="sr-only">
-          {face.verdict ? face.label : ''}
-        </span>
-        <span className="text-meta text-stone-textMuted">
-          {report ? t('settings.owner.checkedAt', { time: fmtDate(report.checkedAt) }) : t('settings.owner.never')}
-        </span>
-      </div>
 
       {/* There is always a download folder, so the list is never empty. */}
       {report && report.folders.length > 0 && (
@@ -119,7 +105,19 @@ export function FolderCheck() {
           ))}
         </div>
       )}
-    </>
+
+      <SettingRow label={t('settings.owner.checkTitle')} hint={t('settings.owner.checkHint')}>
+        <span className="text-meta text-stone-textMuted">
+          {report ? t('settings.owner.checkedAt', { time: fmtDate(report.checkedAt) }) : t('settings.owner.never')}
+        </span>
+        <Button kind="secondary" icon={face.icon} verdict={face.verdict} shake={shake} onClick={() => void run()} disabled={running}>
+          {face.label}
+        </Button>
+        <span role="status" className="sr-only">
+          {face.verdict ? face.label : ''}
+        </span>
+      </SettingRow>
+    </div>
   );
 }
 
@@ -159,12 +157,17 @@ function FolderRow({ f }: { f: FolderOwnerProbe }) {
           {/* The chown line gets pasted into a shell, where the isolate marks
               t() sets around a path would become part of the path. */}
           {key === 'settings.owner.fix.chown'
-            ? t(key, { uid: vars.uid, gid: vars.gid }).replace('{dir}', f.dir)
+            ? t(key, { uid: vars.uid, gid: vars.gid }).replace('{dir}', () => shellWord(f.dir))
             : t(key, vars)}
         </span>
       ))}
     </div>
   );
+}
+
+/** shellWord is a path as a shell takes it for one word. */
+export function shellWord(path: string): string {
+  return /^[\w@%+=:,./-]+$/.test(path) ? path : `'${path.replaceAll("'", `'\\''`)}'`;
 }
 
 function verdictKey(verdict: string): TranslationKey {

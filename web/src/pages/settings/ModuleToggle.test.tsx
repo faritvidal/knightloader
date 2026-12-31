@@ -47,7 +47,7 @@ function renderCard(m: Feature) {
         <ToastProvider>
           <MemoryRouter>
             <SettingsProvider draft={draft} features={{ features: { modules: [m], pages: [] }, toggle }}>
-              <ModuleCard id={m.id} hue={0} titleRight={<button type="button">Add</button>}>
+              <ModuleCard id={m.id} hue={0} foot={<button type="button">Add</button>}>
                 <p data-testid="body">rows</p>
               </ModuleCard>
             </SettingsProvider>
@@ -64,7 +64,7 @@ const add = () => [...host.querySelectorAll('button')].find((b) => b.textContent
 const theSwitch = () => host.querySelector<HTMLButtonElement>('[role="switch"]')!;
 const text = () => host.textContent ?? '';
 
-it('shows a module that is on in full, with its heading action', () => {
+it('shows a module that is on in full, with its buttons', () => {
   renderCard(row({}));
   expect(body()).not.toBeNull();
   expect(add()).toBeDefined();
@@ -108,10 +108,10 @@ it('keeps a module open that is set up but not working, since the fix is in the 
 });
 
 it("keeps a module without a switch open and says why in the switch's (i)", () => {
-  renderCard(row({ id: 'captcha', switch: 'none', enabled: false, reasonCode: 'captchaNoJD', reason: 'missing' }));
+  renderCard(row({ id: 'captcha', switch: 'none', enabled: false, reasonCode: 'keepawake', reason: 'missing' }));
   expect(body()).not.toBeNull();
-  expect(text()).not.toContain(en['settings.modules.reason.captchaNoJD']);
-  const info = document.querySelector<HTMLElement>('.glim-info')!;
+  expect(text()).not.toContain(en['settings.modules.reason.keepawake']);
+  const info = document.querySelector<HTMLElement>('.glim-info-icon')!;
   act(() => info.dispatchEvent(new MouseEvent('mouseover', { bubbles: true })));
-  expect(document.body.textContent).toContain(en['settings.modules.reason.captchaNoJD']);
+  expect(document.body.textContent).toContain(en['settings.modules.reason.keepawake']);
 });

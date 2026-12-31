@@ -86,8 +86,12 @@ export function memberId(kind: 'instance' | 'mobile' | 'extension', publicKey: U
 /** Mirrors relay.Fingerprint: how a person compares a member key, the start of
  *  its hash in four groups. */
 export function fingerprint(publicKey: Uint8Array): string {
-  const h = toHex(sha256(publicKey));
-  return [h.slice(0, 4), h.slice(4, 8), h.slice(8, 12), h.slice(12, 16)].join(' ');
+  return fingerprintOfId(toHex(sha256(publicKey)));
+}
+
+/** The fingerprint of an instance's key, which its id is the start of the hash of. */
+export function fingerprintOfId(instanceId: string): string {
+  return [0, 4, 8, 12].map((i) => instanceId.slice(i, i + 4)).join(' ');
 }
 
 /** Signs a call for target with the member key seed makes. */

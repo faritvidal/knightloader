@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { buildBookmarklet } from '../../lib/browserTools';
-import { appAddress, withBase } from '../../lib/basePath';
+import { appAddress, inRemoteWindow, withBase } from '../../lib/basePath';
 import { ARCH_LABEL, desktopSlug, visitorArch, type Arch, type DesktopOS, type DesktopSlug } from '../../lib/desktopBuild';
 import { fetchDeploymentInfo, fetchExtensionVersion, fetchHealth } from '../../lib/api';
 import { copyToClipboard } from '../../lib/clipboard';
@@ -216,42 +216,51 @@ export function BrowserTools() {
         </div>
       </Card>
 
-      <Card hue={3} className="flex flex-col gap-4">
-        <SectionTitle
-          hint={
-            <ol className="list-decimal space-y-1 ps-4">
-              <li>{t('settings.browsertools.bookmarkletStep1')}</li>
-              <li>{t('settings.browsertools.bookmarkletStep2')}</li>
-              <li>{t('settings.browsertools.bookmarkletStep3')}</li>
-            </ol>
-          }
-        >
-          {t('settings.browsertools.bookmarkletTitle')}
-        </SectionTitle>
-        {/* A javascript: link, since only that can be dragged into a bookmarks
-            bar. Its text becomes the bookmark's name, so it has no second line, and
-            the logo is inline SVG because a drag that starts on an <img> takes
-            the picture instead of the link. */}
-        <div className="glim-readme-btn-rows">
-          <ReadmeButton
-            brand="knightloader"
-            parts={[
-              { name: 'KnightLoader', bookmarklet },
-              {
-                name: copied ? t('common.copied') : t('common.copy'),
-                onClick: () =>
-                  void copyToClipboard(bookmarklet).then((ok) => {
-                    if (!ok) return;
-                    setCopied(true);
-                    setCopies((n) => n + 1);
-                  }),
-              },
-            ]}
-            mark={<BrandMark svg={KNIGHTLOADER_SVG} lit={KNIGHTLOADER_LIT_SVG} />}
-            confirm={copies}
-          />
-        </div>
-      </Card>
+      {/* The address of a remote window holds the window's key, which a
+          bookmarklet would hand to every site it is used on. */}
+      {!inRemoteWindow() && (
+        <Card hue={3} className="flex flex-col gap-4">
+          <SectionTitle
+            hint={
+              <ol className="list-decimal space-y-1 ps-4">
+                <li>{t('settings.browsertools.bookmarkletStep1')}</li>
+                <li>{t('settings.browsertools.bookmarkletStep2')}</li>
+                <li>{t('settings.browsertools.bookmarkletStep3')}</li>
+              </ol>
+            }
+            hintLabel={[
+              t('settings.browsertools.bookmarkletStep1'),
+              t('settings.browsertools.bookmarkletStep2'),
+              t('settings.browsertools.bookmarkletStep3'),
+            ].join(' ')}
+          >
+            {t('settings.browsertools.bookmarkletTitle')}
+          </SectionTitle>
+          {/* A javascript: link, since only that can be dragged into a bookmarks
+              bar. Its text becomes the bookmark's name, so it has no second line, and
+              the logo is inline SVG because a drag that starts on an <img> takes
+              the picture instead of the link. */}
+          <div className="glim-readme-btn-rows">
+            <ReadmeButton
+              brand="knightloader"
+              parts={[
+                { name: 'KnightLoader', bookmarklet },
+                {
+                  name: copied ? t('common.copied') : t('common.copy'),
+                  onClick: () =>
+                    void copyToClipboard(bookmarklet).then((ok) => {
+                      if (!ok) return;
+                      setCopied(true);
+                      setCopies((n) => n + 1);
+                    }),
+                },
+              ]}
+              mark={<BrandMark svg={KNIGHTLOADER_SVG} lit={KNIGHTLOADER_LIT_SVG} />}
+              confirm={copies}
+            />
+          </div>
+        </Card>
+      )}
     </div>
   );
 }
@@ -447,6 +456,7 @@ function DesktopCard() {
             <span className="mt-1.5 block">{t('settings.browsertools.desktopArchHint')}</span>
           </>
         }
+        hintLabel={`${t('settings.browsertools.desktopHint')} ${t('settings.browsertools.desktopArchHint')}`}
       >
         {t('settings.browsertools.desktopTitle')}
       </SectionTitle>
@@ -655,22 +665,21 @@ function dockerRun(): string {
 }
 
 /**
- * ReleaseVersion links a version to its release page, on the card's top edge
+ * ReleaseVersion links a version to its release page, in the card's top corner
  * opposite the title, so a card with a version keeps its buttons where every
  * other card has them. A stamp that is not a plain three-part version shows
  * without a link.
  */
 function ReleaseVersion({ version }: { version: string }) {
-  const notch = `glim-num absolute end-5 top-0 z-10 -translate-y-1/2 rounded-[var(--radius-pill)] bg-stone-surface2
-    px-2.5 py-[3px] text-meta leading-[15px] text-stone-textMuted shadow-[var(--elevation)]`;
-  if (!/^\d+\.\d+\.\d+$/.test(version)) return <span className={notch}>{version}</span>;
+  const corner = 'glim-num absolute end-5 top-1 text-meta leading-[15px] text-stone-textMuted';
+  if (!/^\d+\.\d+\.\d+$/.test(version)) return <span className={corner}>{version}</span>;
   return (
     <a
       href={`${REPO_URL}/releases/tag/v${version}`}
       target="_blank"
       rel="noreferrer noopener"
       onClick={followExternal}
-      className={`${notch} no-underline hover:text-stone-text`}
+      className={`${corner} no-underline hover:text-stone-text`}
     >
       {version}
     </a>

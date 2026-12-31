@@ -17,7 +17,9 @@ import { applyDisco } from './lib/disco';
 import { applyCachedSpeedLines } from './lib/speedLines';
 import { listenForPageHue } from './lib/pageHue';
 import { sendApiCallsUnderBase, settleUnderBase, withBase } from './lib/basePath';
+import { keepPageInHistory } from './lib/remoteHistory';
 import { followWindowGround } from './lib/desktop';
+import { takeOlderStyles } from './lib/olderStyles';
 import { watchSystemAccent } from './lib/systemAccent';
 import { setStoragePrefix } from '@glimstone/core';
 import { setGlyphResolver } from '@glimstone/react/glyphs';
@@ -29,10 +31,16 @@ import { askBeforeStaleChanges } from './lib/signin/kit';
 setStoragePrefix('kl');
 setGlyphResolver(glyphFor);
 
+takeOlderStyles();
+
+// Where the VPN stand-in for development keeps the logins it is given.
+if (!import.meta.env.DEV) localStorage.removeItem('kl-vpn-mock');
+
 // Before anything fetches or routes.
 sendApiCallsUnderBase();
 askBeforeStaleChanges();
 settleUnderBase();
+keepPageInHistory();
 
 // Apply persisted preferences before first paint (no flash). Disco starts from
 // the rainbow state, so it comes after it.

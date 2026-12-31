@@ -6,6 +6,7 @@
 package par2
 
 import (
+	"context"
 	"crypto/md5"
 	"encoding/binary"
 	"errors"
@@ -84,7 +85,7 @@ var ErrNoSet = errors.New("par2: no intact main packet")
 // or both. Damaged packets are passed over, so the set is whole as long as
 // every packet it needs is intact in one of the files, which is why each
 // volume repeats the description of the files.
-func Load(paths ...string) (*Set, error) {
+func Load(ctx context.Context, paths ...string) (*Set, error) {
 	type found struct {
 		main     []byte
 		desc     map[[16]byte][]byte
@@ -95,41 +96,53 @@ func Load(paths ...string) (*Set, error) {
 	}
 	sets := map[[16]byte]*found{}
 	var order [][16]byte
+	kept := 0
 	for _, p := range paths {
-		packets, err := readPackets(p)
-		if err != nil {
-			return nil, fmt.Errorf("par2: reading %s: %w", p, err)
-		}
-		for _, pk := range packets {
+		err := readPackets(ctx, p, func(pk packet) error {
 			g := sets[pk.set]
 			if g == nil {
 				g = &found{desc: map[[16]byte][]byte{}, ifsc: map[[16]byte][]byte{}}
 				sets[pk.set] = g
 				order = append(order, pk.set)
+				kept += 1 << 10
 			}
 			switch pk.typ {
 			case typeMain:
+				if g.main != nil || md5.Sum(pk.body) != pk.set {
+					return nil
+				}
 				g.main = pk.body
-			case typeFileDesc:
-				if len(pk.body) >= 56 {
-					g.desc[[16]byte(pk.body[:16])] = pk.body
+			case typeFileDesc, typeIFSC:
+				of, least := g.desc, 56
+				if pk.typ == typeIFSC {
+					of, least = g.ifsc, 16
 				}
-			case typeIFSC:
-				if len(pk.body) >= 16 {
-					g.ifsc[[16]byte(pk.body[:16])] = pk.body
+				if len(pk.body) < least || of[[16]byte(pk.body[:16])] != nil {
+					return nil
 				}
+				of[[16]byte(pk.body[:16])] = pk.body
 			case typeRecovery:
 				g.recovery = append(g.recovery, pk)
 				g.paths = append(g.paths, p)
 			case typeCreator:
+				if g.creator != "" {
+					return nil
+				}
 				g.creator = strings.TrimRight(string(pk.body), "\x00")
 			}
+			if kept += headerSize + len(pk.body); kept > maxKept {
+				return errors.New("it holds more than a set can need")
+			}
+			return nil
+		})
+		if err != nil {
+			return nil, fmt.Errorf("par2: reading %s: %w", p, err)
 		}
 	}
 	var g *found
 	var id [16]byte
 	for _, k := range order {
-		if c := sets[k]; c.main != nil && md5.Sum(c.main) == k {
+		if c := sets[k]; c.main != nil {
 			g, id = c, k
 			break
 		}
@@ -169,22 +182,24 @@ func Load(paths ...string) (*Set, error) {
 		copy(f.Hash16k[:], desc[32:48])
 		f.Size = int64(binary.LittleEndian.Uint64(desc[48:56]))
 		f.Name = strings.TrimRight(string(desc[56:]), "\x00")
-		n := (f.Size + s.SliceSize - 1) / s.SliceSize
-		if f.Size < 0 || int64(len(checks)-16) != n*20 {
+		n := f.Size / s.SliceSize
+		if f.Size%s.SliceSize > 0 {
+			n++
+		}
+		if f.Size < 0 || (len(checks)-16)%20 != 0 || int64(len(checks)-16)/20 != n {
 			return nil, fmt.Errorf("par2: the checksums of %s do not fit its size", f.Name)
 		}
 		for i := range int(n) {
 			e := checks[16+20*i:]
 			f.Checks = append(f.Checks, Check{MD5: [16]byte(e[:16]), CRC: binary.LittleEndian.Uint32(e[16:20])})
 		}
-		next += len(f.Checks)
+		if next += len(f.Checks); next > maxSlices {
+			return nil, fmt.Errorf("par2: the files have more than the %d slices a set can have", maxSlices)
+		}
 		s.Files = append(s.Files, f)
 	}
 	if lacking > 0 {
 		return nil, fmt.Errorf("par2: the description of %d of the %d files is missing", lacking, count)
-	}
-	if next > maxSlices {
-		return nil, fmt.Errorf("par2: %d slices are more than a set can have", next)
 	}
 
 	seen := map[uint32]bool{}

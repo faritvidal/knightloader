@@ -139,3 +139,34 @@ func TestAnUnpackingSaysWhetherItWorked(t *testing.T) {
 		t.Errorf("%s = %q for a finished download, want it empty", EnvExtractOK, got)
 	}
 }
+
+func TestANameThatStartsWithADashIsNotAnOption(t *testing.T) {
+	f := doneFiring("--config=http://x.invalid/")
+	got := Args(idleaction.CommandSpec{Args: []string{"%%name%%", "--title=%%name%%", "-v"}}, f, ValuesOf(f, Where{}), "")
+	want := []string{" --config=http://x.invalid/", "--title=--config=http://x.invalid/", "-v"}
+	if strings.Join(got, "\n") != strings.Join(want, "\n") {
+		t.Errorf("Args = %q, want %q", got, want)
+	}
+}
+
+func TestAProgramReadsWhichStepAnUnpackingReached(t *testing.T) {
+	for _, c := range []struct {
+		event  script.ExtractEvent
+		ok     bool
+		wantOK string
+	}{
+		{script.ExtractQueued, false, ""},
+		{script.ExtractStarted, false, ""},
+		{script.ExtractCancelled, false, ""},
+		{script.ExtractFailed, false, "false"},
+		{script.ExtractDone, true, "true"},
+	} {
+		env := envOf(Environ(ValuesOf(script.Firing{
+			Trigger: script.TriggerExtractEvent,
+			Extract: &script.ExtractView{Name: "set.part1.rar", Event: c.event, OK: c.ok},
+		}, Where{})))
+		if env[EnvExtractEvent] != string(c.event) || env[EnvExtractOK] != c.wantOK {
+			t.Errorf("%s: %s = %q, %s = %q", c.event, EnvExtractEvent, env[EnvExtractEvent], EnvExtractOK, env[EnvExtractOK])
+		}
+	}
+}

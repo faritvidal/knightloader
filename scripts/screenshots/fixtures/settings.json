@@ -69,7 +69,6 @@
   "buttonLabels": "both",
   "sidebarLabels": "both",
   "tabLabels": "both",
-  "bottomBarLabels": "both",
   "torrentCard": true,
   "finishedCard": true,
   "autoUpdate": true,
@@ -109,7 +108,7 @@
           }
         ],
         "action": {
-          "comment": "from <jd:hoster>",
+          "comment": "from <hoster>",
           "category": "podcasts"
         }
       },
@@ -272,5 +271,29 @@
   "problems": {
     "packagizer": [],
     "linkFilter": []
-  }
+  },
+  "sizeUnit": 1024,
+  "notifyChannels": null,
+  "theme": "dark",
+  "speedUnit": "bytes",
+  "tone": "",
+  "toneStrength": "soft",
+  "downloadLine": "",
+  "seedingLine": "",
+  "hideOverviewFromSidebar": false,
+  "keepAwake": true,
+  "componentsAutoUpdate": true,
+  "rejectDownloadedLinks": false,
+  "playback": {"enabled": false, "ignoreLocal": false, "pausedMinutes": 30, "holdExtraction": true},
+  "playbackServers": [],
+  "usenetServers": null,
+  "usenetIndexers": null,
+  "backupAuto": false,
+  "backupIntervalDays": 1,
+  "backupAt": "03:00",
+  "backupKeep": 7,
+  "backupDir": "",
+  "backupCredentials": true,
+  "premiumOnly": false,
+  "debridDrive": {"enabled": false, "refreshMinutes": 5}
 }

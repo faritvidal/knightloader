@@ -65,6 +65,8 @@ declare class KnightWatchModule extends NativeModule<{ onOpen: () => void }> {
   vendor(): string | null;
   /** Opens that maker's background or autostart page, else the app's details. */
   openVendorSettings(): void;
+  /** This phone's IPv4 address on its Wi-Fi or cable, null without one. */
+  lanAddress(): string | null;
   notify(notice: Notice): void;
   cancel(id: number): void;
   /** Whether Android shows this app's notifications at all. */

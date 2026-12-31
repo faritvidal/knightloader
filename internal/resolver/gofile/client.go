@@ -18,6 +18,7 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/core"
 	"github.com/junkerderprovinz/knightloader/internal/hoster"
 	"github.com/junkerderprovinz/knightloader/internal/httpx"
+	"github.com/junkerderprovinz/knightloader/internal/resolver"
 )
 
 // DefaultAPI and DefaultSite are where Gofile's API and website answer.
@@ -251,7 +252,8 @@ func gate(ct content, password string) error {
 	return errPrivate
 }
 
-// open reads every page of a content and puts the children together.
+// open reads the pages of a content, as many as one listing takes, and puts
+// the children together.
 func (c *Client) open(ctx context.Context, id, password string) (content, error) {
 	var whole content
 	for page := 1; ; page++ {
@@ -266,7 +268,7 @@ func (c *Client) open(ctx context.Context, id, password string) (content, error)
 		for k, v := range ct.Children {
 			whole.Children[k] = v
 		}
-		if !more || ct.Type != "folder" {
+		if !more || ct.Type != "folder" || page*c.pageSize >= resolver.MaxListing || len(whole.Children) >= resolver.MaxListing {
 			return whole, nil
 		}
 	}

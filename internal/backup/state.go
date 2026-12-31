@@ -19,7 +19,8 @@ import (
 // settings.json that make up an instance: the key its sign-in is sealed
 // under, the login of the versions before the kit's sign-in, its accounts with the
 // credential key they are sealed under (hoster and debrid logins, header
-// profiles, captcha keys, VPN logins, media server and media hook tokens),
+// profiles, captcha keys, VPN logins, media server and media hook tokens), the
+// host keys of the SFTP servers those logins go to,
 // its API and assistant tokens, its scripts, its pairing and the few records
 // it keeps across restarts. Caches, logs, tools, downloads in progress and the
 // backups themselves are not among them.
@@ -29,6 +30,7 @@ var StateFiles = []string{
 	accounts.KeyringName,
 	"accounts.json",
 	"account_meta.json",
+	"known_hosts",
 	"tokens.json",
 	"token-scopes.json",
 	"mcp-clients.json",
@@ -43,18 +45,26 @@ var StateFiles = []string{
 
 // SecretFiles are the state files that hold secrets or belong with them: the
 // sign-in's key, the old login, and the credential store with its key, the
-// accounts' labels and the pairing, whose phrase and keys it keeps. A backup
-// made without its secrets leaves them out, and its restore keeps the
-// instance's own.
+// accounts' labels, the servers' host keys and the pairing, whose phrase and
+// keys it keeps. A backup made without its secrets leaves them out, and its
+// restore keeps the instance's own.
 var SecretFiles = []string{
 	auth.FileName,
 	access.KeyFile,
 	accounts.KeyringName,
 	"accounts.json",
 	"account_meta.json",
+	"known_hosts",
 	"group.json",
 	"instances.json",
 }
+
+// pairingFiles are the state files the pairing keeps beside the credential
+// store.
+var pairingFiles = []string{"group.json", "instances.json"}
+
+// tokenFiles are the state files of the assistants' tokens.
+var tokenFiles = []string{"tokens.json", "token-scopes.json", "mcp-clients.json"}
 
 // StateFilesWithoutSecrets are the state files a backup made without its
 // secrets speaks for: StateFiles less SecretFiles.
@@ -62,6 +72,17 @@ func StateFilesWithoutSecrets() []string {
 	return slices.DeleteFunc(slices.Clone(StateFiles), func(name string) bool {
 		return slices.Contains(SecretFiles, name)
 	})
+}
+
+// ownFormFiles are the state files package sealed leaves alone: those that are
+// sealed by the package that reads them, and those that name nobody.
+var ownFormFiles = []string{
+	auth.FileName,
+	access.KeyFile,
+	accounts.KeyringName,
+	"instance-id",
+	"torrent-totals.json",
+	"captcha-order-checked",
 }
 
 // checkStateNames refuses a manifest naming a file outside StateFiles, which
