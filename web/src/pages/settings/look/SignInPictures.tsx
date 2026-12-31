@@ -28,7 +28,7 @@ export function SignInPictures(props: Props) {
   // not open it again.
   const wasOpen = useRef(false);
   return (
-    <div className={selectRootClass('steady')}>
+    <div className={selectRootClass('fill')}>
       <button
         ref={field}
         type="button"
@@ -45,11 +45,7 @@ export function SignInPictures(props: Props) {
         }}
       >
         <span className="glim-select-value">
-          {SIGN_IN_SCENES.map((scene) => (
-            <span key={scene} aria-hidden={scene !== value || undefined} className={scene === value ? undefined : 'glim-select-ghost'}>
-              {text[scene]}
-            </span>
-          ))}
+          <span>{text[value]}</span>
         </span>
         <span className="glim-select-indicator" data-state={open ? 'open' : 'closed'}>
           <IconExpand width={14} height={14} />
