@@ -2093,7 +2093,7 @@ export function SectionTitle({
   // with no hued card above it and sets the properties here.
   const title = (
     <div className="flex items-center">
-      <div className={`${hued}${grouped ? '' : `${notch} `}${look}`} style={hueStyle}>
+      <div data-glim="Badge" className={`${hued}${grouped ? '' : `${notch} `}${look}`} style={hueStyle}>
         <h2 id={id}>{children}</h2>
         {hint && <InfoBubble tip={hint} label={hintLabel} onColor />}
       </div>
@@ -2105,7 +2105,7 @@ export function SectionTitle({
         <div className={`${notch} flex items-center gap-2`}>
           {title}
           {beside.map((b) => (
-            <span key={b.key} className={`${hued}${look}`} style={hueStyle}>
+            <span key={b.key} data-glim="Badge" className={`${hued}${look}`} style={hueStyle}>
               {b.label}
               {b.hint && <InfoBubble tip={b.hint} onColor />}
             </span>

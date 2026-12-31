@@ -7,6 +7,7 @@ import { useT, type TranslationKey } from '../lib/i18n';
 import { IconClose, IconInfo } from '../lib/icons';
 import { askPeer, type PeerStats } from '../lib/peerStats';
 import { usePhoneLayout } from '../lib/phoneLayout';
+import { shownVersion } from '../lib/versionCards';
 import { RemovalButton, type Removal } from './InstanceRemoval';
 import { LogoMark } from './LogoMark';
 import { RemoteWindow } from './RemoteWindow';
@@ -222,7 +223,7 @@ export function InstanceCard({
             <StateWithRoute route={route}>{state}</StateWithRoute>
           </>
         }
-        facts={[about?.version]}
+        facts={[shownVersion(about?.version ?? '')]}
         figures={figures}
         actions={
           !isSelf && (
@@ -326,7 +327,7 @@ export function AppCard({
       name={name}
       eyebrow={system || kindWord(t, deployment)}
       badges={<StateWithRoute>{state}</StateWithRoute>}
-      facts={[version, lastSeenOf(t, lastSeen)]}
+      facts={[shownVersion(version ?? ''), lastSeenOf(t, lastSeen)]}
       actions={<RemovalButton removal={removal} onRemoved={onRemoved} />}
     />
   );

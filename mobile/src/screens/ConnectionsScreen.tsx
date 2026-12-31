@@ -128,7 +128,7 @@ const KINDS: Partial<Record<string, Parameters<T>[0]>> = {
 function aboutLine(t: T, a: InstanceAbout | undefined): string {
   if (!a) return '';
   const kind = KINDS[a.kind];
-  return [a.system, kind ? t(kind) : '', a.version].filter(Boolean).join(' · ');
+  return [a.system, kind ? t(kind) : '', a.version.replace(/^v(?=\d)/, '')].filter(Boolean).join(' · ');
 }
 
 function openFailure(t: T, e: unknown): string {

@@ -5,6 +5,7 @@ import { useT } from '../../lib/i18n';
 import { IconDownload } from '../../lib/icons';
 import { useHealthReport } from '../../lib/useHealthReport';
 import { useResource } from '../../lib/useResource';
+import { shownVersion } from '../../lib/versionCards';
 import { saveDiagnostics } from './diagnostics/bundle';
 import { LogCard } from './diagnostics/LogCard';
 import { OwnerCard, Stat } from './diagnostics/Ownership';
@@ -80,7 +81,7 @@ function SystemCard({ hue, bundle }: { hue: number; bundle: ReturnType<typeof us
         />
       ) : (
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
-          <Stat label={t('settings.diagnostics.version')} value={data.version} />
+          <Stat label={t('settings.diagnostics.version')} value={shownVersion(data.version)} />
           <Stat label={t('settings.diagnostics.deployment')} value={deploymentLabel(t, data.deployment)} />
           <Stat label={t('settings.diagnostics.platform')} value={`${data.os}/${data.arch}`} />
         </div>
