@@ -319,6 +319,7 @@ func main() {
 		// Writes are unbuffered; closing releases the Windows handle.
 		_ = logring.CloseFile()
 	})
+	keepOwnFrame()
 	if err := wails.Run(); err != nil {
 		log.Fatal(err)
 	}
