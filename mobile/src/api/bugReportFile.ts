@@ -1,6 +1,6 @@
 import { DOWNLOAD_FOLDER, KnightSaveFile } from '../../modules/save-file';
 import { loadActiveConnection, loadDefaultConnection } from '../storage/connections';
-import { reportName, reportZip } from './bugReport';
+import { phoneZip, reportName, reportZip } from './bugReport';
 import { requestBytes } from './client';
 
 /**
@@ -15,6 +15,9 @@ export async function saveBugReport(phone: string): Promise<string | null> {
   // five seconds of CPU profile.
   const target = await KnightSaveFile.pickTargetAsync(reportName(now), 'application/zip', DOWNLOAD_FOLDER);
   if (!target) return null;
+  // The picker leaves an empty file, which would go into an issue as it is
+  // when somebody attaches it before the instance has answered.
+  await KnightSaveFile.writeBytesAsync(target, phoneZip(phone, 'the report was still being put together', now));
   const conn = (await loadActiveConnection()) ?? (await loadDefaultConnection());
   const zip = await reportZip(phone, conn && (() => requestBytes(conn, '/api', '/diagnostics/bundle')), now);
   return KnightSaveFile.writeBytesAsync(target, zip);

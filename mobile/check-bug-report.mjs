@@ -13,6 +13,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { crc32, inflateRawSync } from 'node:zlib';
+import { compile } from './stand-in-react.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const api = join(here, 'src', 'api');
@@ -112,6 +113,28 @@ await missing(
 await missing('without a session', refused(401, undefined, 'unauthorized'), 'the instance asked for a sign-in');
 await missing('an instance out of reach', refused(undefined, undefined, 'relay: the instance did not answer in time'), 'relay: the instance did not answer in time');
 await missing('an answer that is no ZIP', async () => new TextEncoder().encode('<html>proxy error</html>'), 'the instance answered with something that is no ZIP');
+
+{
+  // Every state of the picked file, as another app would read it.
+  const written = [];
+  let atInstance = -1;
+  const { saveBugReport } = compile(join(api, 'bugReportFile.ts'), {
+    '../../modules/save-file': {
+      DOWNLOAD_FOLDER: '',
+      KnightSaveFile: {
+        pickTargetAsync: async () => 'content://picked',
+        writeBytesAsync: async (_uri, zip) => (written.push(zip), 'Download/report.zip'),
+      },
+    },
+    '../storage/connections': { loadActiveConnection: async () => ({}), loadDefaultConnection: async () => null },
+    './bugReport': report,
+    './client': { requestBytes: async () => ((atInstance = written.length), bundle) },
+  });
+  expect('the saved report says where it went', await saveBugReport(phone), 'Download/report.zip');
+  expect('the picked file holds a report before the instance is asked', atInstance, 1);
+  const files = written.map((zip) => Object.keys(read('a saved report', zip)));
+  expect('first of the phone alone, then whole', files, [['phone.txt'], [...Object.keys(own), 'phone.txt']]);
+}
 
 if (problems.length) {
   console.error(problems.join('\n'));

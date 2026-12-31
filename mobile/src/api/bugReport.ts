@@ -40,6 +40,11 @@ export async function reportZip(
       why = refusalReason(got.refused);
     }
   }
+  return phoneZip(phone, why, now);
+}
+
+/** phoneZip is the report without the instance's part, for the reason why. */
+export function phoneZip(phone: string, why: string, now: Date): Uint8Array {
   return storedZip([{ name: PHONE_FILE, bytes: utf8(`${phone}\ninstance: not included, ${why}`) }], now);
 }
 
