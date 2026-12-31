@@ -5691,45 +5691,29 @@ div:has(> .kl-net-wide) {
 @keyframes glim-signin-through { 60% { opacity: 1; } to { opacity: 0; transform: scale(4.5); } }
 @keyframes glim-signin-glint { to { background-position: -30% 0; } }
 
-/* The picker of the sign-in screens (SignInSceneChoice): a small picture per
-   screen with its name under it, all four in a row or two by two on a narrow
-   card. */
-.glim-scene-choice {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(clamp(25% - var(--space-6), (36rem - 100%) * 999, 50% - var(--space-6)), 1fr));
-  gap: var(--space-6);
-}
-.glim-scene-tile {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-  padding: 0 0 var(--space-4);
+/* A sign-in screen in small, in the dropdown that picks one. The trigger shows
+   it at the size of the flags in the rows above. */
+.kl-scene-thumb {
+  flex: none;
+  width: 4.5rem;
+  aspect-ratio: 16 / 9;
   overflow: hidden;
-  border: 0;
-  border-radius: var(--radius-control);
-  background-color: var(--stone-surface2);
-  color: var(--stone-text);
-  font-family: inherit;
-  font-size: var(--text-subline);
-  text-align: center;
-  cursor: pointer;
+  border-radius: calc(var(--radius-control) / 2);
   box-shadow: 0 0 0 1px var(--stone-border);
 }
-.glim-scene-tile > canvas {
+.glim-select-trigger .kl-scene-thumb { width: 1.75rem; }
+.glim-select-glyph:has(> .kl-scene-thumb) { width: auto; height: auto; }
+/* The list opens with its words over the trigger's, and its wider pictures
+   would push it that much past the trigger's start. */
+.glim-select-content:has(.kl-scene-thumb) { position: relative; inset-inline-start: calc(4.5rem - 1.75rem); }
+.kl-scene-thumb > canvas {
   display: block;
   width: 100%;
-  aspect-ratio: 16 / 9;
+  height: 100%;
 }
 /* The picture is painted in the colours read off the canvas right after they
    are set, and a transition would still answer with the text colour. */
-.glim-shape-transitions .glim-scene-tile > canvas {
-  transition: none;
-}
-.glim-scene-tile > span { padding-inline: var(--space-3); }
-.glim-scene-tile[aria-checked="true"] {
-  box-shadow: 0 0 0 3px var(--accent);
-  font-weight: var(--font-weight-strong);
-}
+.glim-shape-transitions .kl-scene-thumb > canvas { transition: none; }
 
 /* The Info tile's Version and Components cards (GlimStone's tokens.css). A
    number reads as plain text that opens its release, and the Version card
