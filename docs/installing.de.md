@@ -233,7 +233,7 @@ Unter Windows aktualisiert die geplante Aufgabe **KnightLoader Update** die inst
 
 **Komponenten automatisch aktualisieren** auf der Karte **Komponenten** hält yt-dlp, ffmpeg und Deno aktuell. **Komponenten aktualisieren** erledigt das sofort. qBittorrent bleibt bei der Version, die du auswählst, weil private Tracker nur bestimmte Versionen erlauben.
 
-Unter Linux kommen sie mit **Programme des Systems nutzen** stattdessen aus deiner Paketverwaltung.
+Unter Linux kommen sie mit **Programme des Systems nutzen** stattdessen aus deiner Paketverwaltung, und die geholten werden gelöscht.
 
 ## Die Android-App {#android}
 

@@ -425,3 +425,18 @@ func TestAQBittorrentKeptOffByTheOperatorIsNotStartedByTheSwitch(t *testing.T) {
 		t.Fatalf("fetched %v", fetched)
 	}
 }
+
+func TestWithTorrentsOffTheAppsQBittorrentIsDeleted(t *testing.T) {
+	a, _ := ownQBitApp(t, "")
+	var paths []string
+	for _, v := range nox.Versions().Versions {
+		paths = append(paths, nox.BinaryPath(a.DataDir, v))
+		plant(t, paths[len(paths)-1])
+	}
+	a.StartQBittorrent()
+	awaitOwnQBit(t, a, nox.StateRunning)
+	switchModulesOff(t, a, "torrents")
+	for _, p := range paths {
+		waitFor(t, p+" to be deleted", func() bool { return !exists(p) })
+	}
+}

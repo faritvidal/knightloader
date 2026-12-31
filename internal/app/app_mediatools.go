@@ -125,6 +125,9 @@ func (a *App) autoUpdateMediaTools() {
 	a.autoUpdateYtdlp()
 	a.autoUpdateFFmpeg()
 	a.autoUpdateDeno()
+	if a.SystemPrograms() {
+		a.removeOwnPrograms()
+	}
 }
 
 // autoUpdateYtdlp asks after yt-dlp once it is due, or at once where the

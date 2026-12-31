@@ -3,11 +3,15 @@ package app
 import (
 	"context"
 	"encoding/json"
+	"os"
 	"path/filepath"
 	"sync/atomic"
 	"testing"
+	"time"
 
+	"github.com/junkerderprovinz/knightloader/internal/core"
 	"github.com/junkerderprovinz/knightloader/internal/mediatools"
+	"github.com/junkerderprovinz/knightloader/internal/qbittorrent/nox"
 )
 
 // systemProgramsApp is a desktop-like App with nothing on PATH and updates
@@ -110,5 +114,93 @@ func TestTheAppsOwnProgramsRunByDefault(t *testing.T) {
 	a, _ := systemProgramsApp(t)
 	if a.SystemPrograms() || a.MediaTools().System {
 		t.Fatal("the system's programs run without anybody asking for them")
+	}
+}
+
+// ownPrograms puts a file in the place of every program the app fetches for
+// itself, and returns their paths.
+func ownPrograms(t *testing.T, a *App) []string {
+	t.Helper()
+	paths := []string{
+		mediatools.BinaryPath(a.DataDir), mediatools.FFmpegPath(a.DataDir),
+		mediatools.FFprobePath(a.DataDir), mediatools.DenoPath(a.DataDir),
+	}
+	for _, p := range paths {
+		plant(t, p)
+	}
+	return paths
+}
+
+func plant(t *testing.T, path string) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte("x"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func exists(path string) bool {
+	_, err := os.Stat(path)
+	return err == nil
+}
+
+func TestTheAppsOwnProgramsGoOnceTheSystemsRun(t *testing.T) {
+	a, _ := systemProgramsApp(t)
+	paths := ownPrograms(t, a)
+	qbit := nox.BinaryPath(a.DataDir, nox.Versions().Versions[0])
+	plant(t, qbit)
+
+	switchSystemPrograms(t, a, true)
+	for _, p := range paths {
+		waitFor(t, filepath.Base(p)+" to be deleted", func() bool { return !exists(p) })
+	}
+	if !exists(qbit) {
+		t.Error("qBittorrent was deleted although Torrents are on")
+	}
+}
+
+func TestAProgramStaysWhileAVideoDownloadUsesIt(t *testing.T) {
+	was := ownProgramsEvery
+	ownProgramsEvery = 5 * time.Millisecond
+	t.Cleanup(func() { ownProgramsEvery = was })
+	a, _ := systemProgramsApp(t)
+	paths := ownPrograms(t, a)
+	a.mu.Lock()
+	a.tasks["v"] = &core.Task{ID: "v", Resolver: "ytdlp", Status: core.StatusRunning}
+	a.active["v"] = true
+	a.mu.Unlock()
+
+	switchSystemPrograms(t, a, true)
+	time.Sleep(50 * time.Millisecond)
+	for _, p := range paths {
+		if !exists(p) {
+			t.Fatalf("%s was deleted under a running download", filepath.Base(p))
+		}
+	}
+	a.mu.Lock()
+	delete(a.active, "v")
+	a.mu.Unlock()
+	for _, p := range paths {
+		waitFor(t, filepath.Base(p)+" to be deleted", func() bool { return !exists(p) })
+	}
+}
+
+func TestProgramsLeftFromAnEarlierRunGoAtTheNextStart(t *testing.T) {
+	a, _ := systemProgramsApp(t)
+	switchSystemPrograms(t, a, true)
+	dir := a.DataDir
+	a.Close()
+	paths := ownPrograms(t, a)
+
+	mediatools.UseSystem(false)
+	again, err := newApp(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { again.Close() })
+	for _, p := range paths {
+		waitFor(t, filepath.Base(p)+" to be deleted", func() bool { return !exists(p) })
 	}
 }
