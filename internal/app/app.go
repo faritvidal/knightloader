@@ -995,6 +995,9 @@ func open(dataDir string, key *appkey.Key, box *lockbox.Box) (*App, error) {
 	a.startCrossSeed(cfg.Get().Torrent.CrossSeed)
 	a.settleRetiredImport()
 	a.spawn(func() { removeRetiredDirs(dataDir) })
+	if a.SystemPrograms() {
+		a.spawn(a.removeOwnPrograms)
+	}
 	// idleAction would otherwise see an empty queue and arm its countdown.
 	a.idleAction.Start()
 	// Feeds come up after a.dupes is seeded, unlike drop folders: a poller

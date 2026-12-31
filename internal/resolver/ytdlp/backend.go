@@ -158,6 +158,9 @@ type runState struct {
 	ended   chan struct{}
 	live    bool
 	discard bool
+	// page is the video pageVideo found behind the link, once yt-dlp said it
+	// does not know the site.
+	page *embedded
 }
 
 // concurrentFragments is how many fragments of one video yt-dlp fetches at
@@ -346,6 +349,20 @@ func (b *Backend) run(taskID, url string) {
 // Remove that waits for the run would otherwise wait for itself.
 func (b *Backend) runAs(ctx context.Context, r *runState, taskID, url string) {
 	u, report := b.attempt(ctx, r, taskID, url, "", false)
+	if report && u.Unsupported {
+		within := ctx
+		if b.Confine != nil {
+			within = b.Confine(ctx, taskID)
+		}
+		video, ok := b.pageVideo(within, url)
+		switch {
+		case ctx.Err() != nil:
+			report = false
+		case ok:
+			r.page = &video
+			u, report = b.attempt(ctx, r, taskID, url, "", false)
+		}
+	}
 	browser := report && u.Status == core.StatusError && heldByCloudflare(u.Err)
 	if browser {
 		u, report = b.attempt(ctx, r, taskID, url, "", true)
@@ -415,7 +432,7 @@ func (b *Backend) attempt(ctx context.Context, r *runState, taskID, url, signIn 
 	// A stream's address may not lead further in than the link it came from.
 	ctx = httpx.Confine(ctx, limitOf(ctx, url))
 	target := url
-	stream, unwrapped, err := b.streamOf(ctx, taskID, url)
+	stream, unwrapped, err := b.streamOf(ctx, r, taskID, url)
 	if err != nil {
 		if ctx.Err() != nil {
 			return core.Update{}, false // cancelled by Pause/Remove
@@ -1392,6 +1409,15 @@ func (b *Backend) probeTitle(ctx context.Context, url string, sent map[string]st
 	args = append(args, b.ffmpegArgs()...)
 	args = append(args, b.denoArgs()...)
 	res, reason, err := b.probeRun(ctx, args, url)
+	if err != nil && !unwrapped && notMine(err.Error()) {
+		if video, ok := b.pageVideo(ctx, url); ok {
+			res, reason, err = b.probeRun(ctx, append(args, video.args()...), video.url)
+			// The id is a word off the page's address, which another site's
+			// video may share.
+			res.PlainFile, res.Extractor, res.ID = false, "", ""
+			return res, reason, err
+		}
+	}
 	// The generic extractor tries yt-dlp's html5 embed before a site's own
 	// player, so a page that keeps a <noscript> copy of the video next to a
 	// KVS player offers that one copy and none of the player's qualities.

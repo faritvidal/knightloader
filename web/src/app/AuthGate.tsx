@@ -17,6 +17,7 @@ import { passwordSettled, reauthClient, signIn } from '../lib/signin/kit';
 import { takeSignInNote } from '../lib/signin/note';
 import { addressPath } from '../lib/signin/path';
 import { words, type PairingWords } from '../lib/signin/words';
+import { signInPicture } from '../lib/signInPicture';
 import { StartUnlock, waitsForKey } from './StartUnlock';
 import { UnknownHost } from './UnknownHost';
 import logoUrl from '../assets/logo.svg';
@@ -167,6 +168,7 @@ function SignIn({ offer, lapsed, onSignedIn }: { offer: SignInOffer; lapsed: boo
 
   return (
     <SignInCard
+      {...signInPicture()}
       logo={logoUrl}
       appName="KnightLoader"
       text={w.card()}

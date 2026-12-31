@@ -75,6 +75,12 @@ func pairedIn(t *testing.T) (dir string, srvA *httptest.Server, a *app.App, srvB
 	approveInstance(t, a, b)
 	approveInstance(t, b, a)
 	waitFor(t, "b to list a in the fortress", func() bool { return listsIn(t, srvB.URL, memberKey(a).ID()) })
+	// Stepping out is told to the members in reach alone.
+	waitFor(t, "a to have b in reach", func() bool {
+		return slices.ContainsFunc(standingAt(t, srvA.URL).Members, func(m fortressMemberView) bool {
+			return m.ID == memberKey(b).ID() && m.Online
+		})
+	})
 	return dir, srvA, a, srvB, b
 }
 

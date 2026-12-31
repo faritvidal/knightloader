@@ -607,8 +607,9 @@ export default function SettingsScreen({
 
               {/* Dimmed while the look follows the instance: the options show the
                   instance's look, and a press takes it over on this phone, which
-                  flips the switch above off. */}
-              <View style={[styles.options, following && styles.dimmed]}>
+                  flips the switch above off. Collapsing the view at that moment would
+                  open the colour picker inside it anew, without its keyboard. */}
+              <View collapsable={false} style={[styles.options, following && styles.dimmed]}>
                 <Text style={[styles.axisLabel, { color: c.textSub }]}>{t('settings.corners')}</Text>
                 <WellSelector
                   options={(leafFound || shape === 'leaf' ? SHAPES_STORED : SHAPES).map((s) => ({

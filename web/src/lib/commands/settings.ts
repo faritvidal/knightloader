@@ -58,7 +58,8 @@ export const settingsCommands: Command[] = [
     enabled: () => true,
     visible: () => true,
     run: (ctx) => {
-      ctx.navigate('/settings');
+      // A change of page puts the search bar away, so an open settings page stays.
+      if (!/^\/settings(\/|$)/.test(window.location.pathname)) ctx.navigate('/settings');
       requestSearchFocus();
     },
   },

@@ -155,7 +155,9 @@ FROM alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c60
 RUN apk add --no-cache ca-certificates ffmpeg tzdata tini libstdc++ \
       chromium font-noto \
     && apk upgrade --no-cache \
-    && adduser -D -u 1000 knight
+    && adduser -D -u 1000 knight \
+    && addgroup -g 59749 browser \
+    && adduser -D -H -h /data/browser -s /sbin/nologin -u 59749 -G browser browser
 COPY --from=build /out/knightloader /usr/local/bin/knightloader
 COPY --from=ytdlp /out/yt-dlp /usr/bin/yt-dlp
 COPY --from=unrar /out/unrar /usr/local/bin/unrar
@@ -191,7 +193,8 @@ EXPOSE 8749 8749/udp
 # No USER: Docker creates a missing bind-mount source as root, so the server
 # starts as root, gives the empty folders it was just handed to PUID:PGID
 # (knight, 1000:1000, by default), reads the mainboard's UUID, which root alone
-# may, and switches to that account before it does anything else
+# may, starts the process Chromium runs from as the account browser
+# (internal/browserhost), and switches to PUID:PGID before it does anything else
 # (internal/privdrop). --user skips all of that.
 
 # The health check asks the address KL_ADDR names, with loopback for an empty

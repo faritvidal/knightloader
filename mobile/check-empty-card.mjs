@@ -112,7 +112,8 @@ expect('a button explains itself with an (i) on it', mount(button({ hint: 'Why.'
 // The colour picker's button stands beside a field that takes the rest of the
 // line. A row there would be as wide as its own button and measure itself.
 const picker = compile(component('ColorPicker.tsx'), {
-  'react-native': { Modal: 'Modal', PanResponder: { create: () => ({}) }, Pressable: 'Pressable', StyleSheet: { create: (s) => s }, View: 'View' },
+  'react-native': { Modal: 'Modal', PanResponder: { create: () => ({}) }, Pressable: 'Pressable', StyleSheet: { create: (s) => s }, View: 'View', useWindowDimensions: () => ({ width: 360, height: 800 }) },
+  'react-native-safe-area-context': { useSafeAreaInsets: () => ({ top: 0, bottom: 0 }) },
   '../theme/AppearanceContext': { useAppearance: () => ({ c: {}, corners: {} }) },
   '../theme/MotionContext': { useMotion: () => ({ motion: 'on' }) },
   '../i18n/I18nContext': { useT: () => ({ t: (k) => k }) },
@@ -120,6 +121,7 @@ const picker = compile(component('ColorPicker.tsx'), {
   './ButtonRow': rowParts,
   './glim': { GlimButton: 'GlimButton' },
   './IconBadge': { Confirm: 'Confirm' },
+  './keyboard': { useKeyboardHeight: () => 0 },
   './Text': { Text: 'Text', TextInput: 'TextInput' },
 });
 const mixing = mount(() => picker.default({ visible: true, initial: '#2f6feb', onPick: () => {}, onClose: () => {} })).shown().elements;

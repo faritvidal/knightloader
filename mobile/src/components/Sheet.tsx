@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Animated, Easing, Image, Keyboard, Modal, PanResponder, Pressable, ScrollView, StyleSheet, View, useWindowDimensions, type ImageSourcePropType } from 'react-native';
+import { Animated, Easing, Image, Modal, PanResponder, Pressable, ScrollView, StyleSheet, View, useWindowDimensions, type ImageSourcePropType } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FloatingPalette, useAppearance } from '../theme/AppearanceContext';
 import { settle, useMotion } from '../theme/MotionContext';
@@ -9,6 +9,7 @@ import { WindowPicture } from '../pictures/WindowPicture';
 import type { WindowKind } from '../pictures/windowDrawings';
 import { ButtonRow, SheetFoot } from './ButtonRow';
 import { InfoTip } from './InfoTip';
+import { useKeyboardHeight } from './keyboard';
 import { NoArrival } from './Moving';
 import { Text } from './Text';
 
@@ -74,20 +75,8 @@ export function Sheet({
   // The pull is built once, so it reads what changes through here.
   const live = useRef({ onClose, motion, height, held });
   live.current = { onClose, motion, height, held };
-  // A modal's window is covered by the keyboard instead of resized, so the
-  // sheet rises by the keyboard's height itself.
-  const [keyboard, setKeyboard] = useState(0);
-  // Android reports the keyboard without the navigation bar below it.
-  const below = keyboard + insets.bottom + 8;
+  const below = useKeyboardHeight() + insets.bottom + 8;
   const room = height - insets.top - 16 - below;
-  useEffect(() => {
-    const shown = Keyboard.addListener('keyboardDidShow', (e) => setKeyboard(e.endCoordinates.height));
-    const hidden = Keyboard.addListener('keyboardDidHide', () => setKeyboard(0));
-    return () => {
-      shown.remove();
-      hidden.remove();
-    };
-  }, []);
 
   useEffect(() => {
     if (!visible) return;

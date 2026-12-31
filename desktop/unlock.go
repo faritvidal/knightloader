@@ -41,6 +41,7 @@ func askForPassword(wails *application.App, assets *lateHandler, box *lockbox.Bo
 			time.AfterFunc(200*time.Millisecond, wails.Quit)
 		}
 	})
+	systemFrame := systemDecorates()
 	window := wails.Window.NewWithOptions(application.WebviewWindowOptions{
 		Name:             "main",
 		Title:            "KnightLoader",
@@ -48,11 +49,12 @@ func askForPassword(wails *application.App, assets *lateHandler, box *lockbox.Bo
 		Height:           780,
 		MinWidth:         784,
 		MinHeight:        480,
-		Frameless:        runtime.GOOS != "darwin",
+		Frameless:        runtime.GOOS != "darwin" && !systemFrame,
 		BackgroundColour: application.NewRGB(22, 22, 22),
-		URL:              startURL(installerLanguage()),
+		URL:              startURL(installerLanguage(), systemFrame),
 	})
 	window.OnWindowEvent(events.Common.WindowClosing, func(*application.WindowEvent) { wails.Quit() })
+	prepareWindows(desktopID())
 	if err := wails.Run(); err != nil {
 		log.Fatal(err)
 	}

@@ -5,6 +5,7 @@ import { Button, InfoBubble } from '../components/ui';
 import { IconRetry } from '../lib/glyphs';
 import { useT } from '../lib/i18n';
 import { words } from '../lib/signin/words';
+import { signInPicture } from '../lib/signInPicture';
 import logoUrl from '../assets/logo.svg';
 
 /** How often the page asks by itself whether the name is allowed. */
@@ -42,6 +43,7 @@ export function UnknownHost({ host, onAgain }: { host: string; onAgain: () => Pr
 
   return (
     <SignInCard
+      {...signInPicture()}
       logo={logoUrl}
       appName="KnightLoader"
       text={card}

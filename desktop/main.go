@@ -257,7 +257,9 @@ func main() {
 	// On Windows and Linux the page draws the title bar in the house style
 	// (web/src/components/WindowBar.tsx). Windows keeps the frame's shadow,
 	// rounded corners and Snap; the page does the dragging and the resizing.
-	// macOS keeps its native title bar and the traffic lights people expect.
+	// macOS keeps its native title bar and the traffic lights people expect, and
+	// KDE Plasma its own bar on Wayland.
+	systemFrame := systemDecorates()
 	window := wails.Window.NewWithOptions(application.WebviewWindowOptions{
 		Name:             "main",
 		Title:            "KnightLoader",
@@ -265,9 +267,9 @@ func main() {
 		Height:           780,
 		MinWidth:         784,
 		MinHeight:        480,
-		Frameless:        runtime.GOOS != "darwin",
+		Frameless:        runtime.GOOS != "darwin" && !systemFrame,
 		BackgroundColour: tray.ground(),
-		URL:              startURL(installerLanguage()),
+		URL:              startURL(installerLanguage(), systemFrame),
 		// A restart comes from a click in the window, which comes back.
 		Hidden: tray.effectiveStartHidden() && !restarted,
 	})
@@ -319,6 +321,7 @@ func main() {
 		// Writes are unbuffered; closing releases the Windows handle.
 		_ = logring.CloseFile()
 	})
+	prepareWindows(desktopID())
 	if err := wails.Run(); err != nil {
 		log.Fatal(err)
 	}
@@ -347,14 +350,19 @@ func webviewDataDir() string {
 	return ""
 }
 
+// desktopID is the name of the app's desktop file, without its ending.
+func desktopID() string {
+	if id := flatpak.ID(); id != "" {
+		return id
+	}
+	return appID
+}
+
 // instanceID is the single-instance lock for dir. A copy on its own KL_DATA
 // folder gets a lock of its own, so it runs beside the usual one. A Flatpak may
 // own bus names under its own ID alone.
 func instanceID(dir string) string {
-	base := appID
-	if id := flatpak.ID(); id != "" {
-		base = id
-	}
+	base := desktopID()
 	if os.Getenv("KL_DATA") == "" {
 		return base
 	}

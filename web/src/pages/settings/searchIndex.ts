@@ -360,6 +360,7 @@ export const SETTINGS_INDEX: Record<string, SettingsCard[]> = {
         { key: 'settings.tileOrder.title', hint: 'settings.tileOrder.hint' },
         { key: 'settings.rowHeight.title', hint: 'settings.rowHeight.hint' },
         { key: 'settings.listShade.title', hint: 'settings.listShade.hint' },
+        { key: 'settings.signInScene', hint: 'settings.signInSceneHint' },
       ],
       also: ['settings.toneNeutral', 'settings.toneSoft', 'settings.toneStrong'],
       // The choice the theme's hint is filled with.

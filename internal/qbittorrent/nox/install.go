@@ -46,6 +46,9 @@ type Record struct {
 
 func toolsDir(dataDir string) string { return filepath.Join(dataDir, "tools", "qbittorrent") }
 
+// Remove deletes the builds of every version, but not the profile.
+func Remove(dataDir string) error { return os.RemoveAll(toolsDir(dataDir)) }
+
 // Each version has a folder of its own, so going back to one fetched before
 // needs no download, and a running build is never written over.
 func dirFor(dataDir, version string) string { return filepath.Join(toolsDir(dataDir), version) }

@@ -131,14 +131,17 @@ func (b *Backend) DownloadStream(taskID string, s Stream) {
 }
 
 // streamOf is the stream a run of taskID for rawurl fetches: the one handed
-// over with DownloadStream, else the one behind a player's embed link (see
-// unwrap).
-func (b *Backend) streamOf(ctx context.Context, taskID, rawurl string) (embedded, bool, error) {
+// over with DownloadStream, the one found on the page, else the one behind a
+// player's embed link (see unwrap).
+func (b *Backend) streamOf(ctx context.Context, r *runState, taskID, rawurl string) (embedded, bool, error) {
 	b.mu.Lock()
 	s, handed := b.streams[taskID]
 	b.mu.Unlock()
 	if handed {
 		return s, true, nil
+	}
+	if r.page != nil {
+		return *r.page, true, nil
 	}
 	return unwrap(ctx, b.client(), rawurl)
 }

@@ -49,6 +49,8 @@ type qbitState struct {
 	// qbitSwap lets one bring-up at a time stop the running qBittorrent and
 	// start its own, since two would hold the same profile and port.
 	qbitSwap sync.Mutex
+	// qbitFiles keeps a fetch and the deletion of what was fetched apart.
+	qbitFiles sync.Mutex
 	// qbitWanted is set by the first StartQBittorrent. KL_QBITTORRENT=0
 	// leaves it unset, and the torrent switch then starts nothing.
 	qbitWanted bool
@@ -191,7 +193,8 @@ func pickQBitVersion(held string) (nox.Version, string) {
 
 // StartQBittorrent fetches the held version when it is missing and starts it.
 // Called again it replaces the one running, once the new one is fetched. While
-// the torrent module is off it waits for that switch instead.
+// the torrent module is off it waits for that switch instead, and deletes what
+// an earlier run fetched.
 func (a *App) StartQBittorrent() {
 	v, note := pickQBitVersion(a.Settings.Get().Torrent.EngineVersion)
 	a.qbitMu.Lock()
@@ -199,6 +202,7 @@ func (a *App) StartQBittorrent() {
 	if a.ModuleOff("torrents") {
 		if a.qbitRun == nil {
 			a.qbitPhase, a.qbitDetail = QBitTorrentsOff, ""
+			a.spawn(a.removeQBit)
 		}
 		a.qbitMu.Unlock()
 		return
@@ -212,6 +216,7 @@ func (a *App) StartQBittorrent() {
 }
 
 func (a *App) bringUpQBit(gen int, v nox.Version) {
+	a.qbitFiles.Lock()
 	err := a.fetchQBit(a.ctx, v, func(done, total int64) {
 		a.qbitMu.Lock()
 		if gen == a.qbitGen {
@@ -219,6 +224,7 @@ func (a *App) bringUpQBit(gen int, v nox.Version) {
 		}
 		a.qbitMu.Unlock()
 	})
+	a.qbitFiles.Unlock()
 	a.qbitSwap.Lock()
 	defer a.qbitSwap.Unlock()
 	a.qbitMu.Lock()
@@ -274,7 +280,7 @@ func (a *App) applyQBit(s settings.Settings) {
 }
 
 // restQBit stops qBittorrent once the torrents still running in it are done,
-// since switching the module off leaves those alone.
+// since switching the module off leaves those alone, and then deletes it.
 func (a *App) restQBit() {
 	tick := time.NewTicker(qbitRestEvery)
 	defer tick.Stop()
@@ -284,6 +290,20 @@ func (a *App) restQBit() {
 		case <-a.ctx.Done():
 			return
 		}
+	}
+	a.removeQBit()
+}
+
+// removeQBit deletes every fetched qBittorrent while the torrent module is
+// off. Its profile stays, with the torrents in it.
+func (a *App) removeQBit() {
+	a.qbitFiles.Lock()
+	defer a.qbitFiles.Unlock()
+	if !a.ModuleOff("torrents") {
+		return
+	}
+	if err := nox.Remove(a.DataDir); err != nil {
+		log.Printf("qBittorrent is not needed any more but could not be deleted: %v", err)
 	}
 }
 

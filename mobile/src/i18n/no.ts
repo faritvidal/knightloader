@@ -794,7 +794,7 @@ export const no: Dict = {
   'versionCard.store': 'Oppdateringer kommer via {store}.',
   'versionCard.unreleased': '{version}, ikke en utgitt versjon',
   'componentsCard.title': 'Komponenter',
-  'componentsCard.design': 'Grensesnittet er bygget med dette designsystemet.',
+  'componentsCard.design': 'Designsystemet grensesnittet er bygget med.',
   'settings.help': 'Hjelp',
   'versionCard.anyStore': 'Oppdateringer kommer via butikken du fikk appen fra.',
   'versionCard.direct': 'Nye versjoner lastes ned fra utgivelsessiden.',

@@ -20,7 +20,10 @@ import (
 // Go applies setgroups, setgid and setuid to every thread of the process. The
 // groups go first because only root may change them, and root's supplementary
 // groups would otherwise survive the switch.
-func Drop(dirs []string) (Result, error) {
+//
+// asRoot, unless nil, runs once the folders have their owner, for what the
+// process needs root for before it gives root up.
+func Drop(dirs []string, asRoot func()) (Result, error) {
 	p, err := makePlan(os.Geteuid(), os.Getenv, dirs, look(readMounts()))
 	if err != nil || !p.drop {
 		return Result{}, err
@@ -35,6 +38,9 @@ func Drop(dirs []string) (Result, error) {
 	}
 
 	ids := sealedkey.MachineIDs()
+	if asRoot != nil {
+		asRoot()
+	}
 
 	if err := syscall.Setgroups([]int{}); err != nil {
 		return Result{}, fmt.Errorf("setgroups: %w", err)

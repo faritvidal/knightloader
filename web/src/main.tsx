@@ -7,6 +7,8 @@ import '@fontsource-variable/noto-sans';
 import '@fontsource-variable/noto-sans-arabic';
 import '@fontsource-variable/noto-sans-hebrew';
 import '@fontsource-variable/noto-sans-thai';
+// The app's name on the sign-in page.
+import '@fontsource/bree-serif/latin-400.css';
 import './index.css';
 // The flag sheet is left to the language menus, which load it after paint.
 import { AppRouter } from './app/router';

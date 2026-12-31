@@ -55,9 +55,9 @@ type Tool struct {
 var systemOnly atomic.Bool
 
 // UseSystem has yt-dlp, ffmpeg, Deno and UnRAR come from the system while on
-// is set: from PATH, or from the variable that names one outright. Fetched
-// copies and those beside the program stay on disk unused. It counts for the
-// whole process, like the environment those lookups read.
+// is set: from PATH, or from the variable that names one outright. Copies
+// beside the program stay on disk unused. It counts for the whole process,
+// like the environment those lookups read.
 func UseSystem(on bool) {
 	systemOnly.Store(on)
 	extract.UseSystemUnrar(on)

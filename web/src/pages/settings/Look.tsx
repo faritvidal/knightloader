@@ -20,6 +20,7 @@ import {
   useTooltip,
 } from '../../components/ui';
 import { Tabs } from '../../components/Tabs';
+import { SIGN_IN_MARK, storedScene, storeScene } from '../../lib/signInPicture';
 import { openColorPickerPopover, type ColorPickerText } from '../../lib/colorPicker';
 import { setHidden } from '../../lib/sidebarPrefs';
 import {
@@ -138,6 +139,7 @@ import { NotificationsCard } from './look/Notifications';
 import { WindowCard } from './appearance/WindowCard';
 import { AutoBackupsCard } from './look/AutoBackups';
 import { JDImportCard } from './look/JDImport';
+import { SignInPictures } from './look/SignInPictures';
 
 /** The appearance fields this page saves on every change. */
 const LOOK_KEYS = [
@@ -346,6 +348,7 @@ export function Look({ section = 'general' }: { section?: LookSection } = {}) {
   useEffect(() => onThemeChange(setThemeState), []);
   // OLED is kept in this browser too, and rests while light shows.
   const [oled, setOled] = useState(storedOled);
+  const [scene, setScene] = useState(storedScene);
   const [dark, setDark] = useState(darkShowing);
   useEffect(() => watchDarkShowing(setDark), []);
 
@@ -715,6 +718,18 @@ export function Look({ section = 'general' }: { section?: LookSection } = {}) {
                 const Glyph = SHADE_GLYPHS[s];
                 return { id: s, label: t(`settings.listShade.${s}` as TranslationKey), icon: <Glyph width={16} height={16} /> };
               })}
+            />
+          </SettingRow>
+        </div>
+        <div data-new="signin-scene">
+          <SettingRow control="long" compound label={t('settings.signInScene')} hint={t('settings.signInSceneHint')}>
+            <SignInPictures
+              value={scene}
+              text={words.signInScene}
+              onChange={(next) => {
+                setScene(next);
+                storeScene(next);
+              }}
             />
           </SettingRow>
         </div>

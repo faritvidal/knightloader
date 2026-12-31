@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/junkerderprovinz/knightloader/internal/browsercheck"
+	"github.com/junkerderprovinz/knightloader/internal/browserhost"
 	"github.com/junkerderprovinz/knightloader/internal/buildinfo"
 	"github.com/junkerderprovinz/knightloader/internal/hostalias"
 	"github.com/junkerderprovinz/knightloader/internal/httpx"
@@ -58,6 +59,7 @@ func (a *App) browserCheck() *browsercheck.Transport {
 				Binary:    b.Path,
 				Profile:   filepath.Join(a.signInBrowserDir(), "hosters-"+strings.ReplaceAll(strings.ToLower(b.Name), " ", "-")),
 				NoSandbox: buildinfo.InContainer(),
+				Host:      browserhost.Running(),
 				Route:     func(sitelogin.Site) signinbrowser.Route { return a.windowRoute(vpnconn.Hosters) },
 			})
 			a.browserCheckWindow.Store(m)

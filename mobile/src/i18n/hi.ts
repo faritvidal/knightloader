@@ -792,7 +792,7 @@ export const hi: Dict = {
   'versionCard.store': 'अपडेट {store} से आते हैं।',
   'versionCard.unreleased': '{version}, प्रकाशित संस्करण नहीं',
   'componentsCard.title': 'घटक',
-  'componentsCard.design': 'इंटरफ़ेस इसी डिज़ाइन सिस्टम से बना है।',
+  'componentsCard.design': 'वह डिज़ाइन सिस्टम जिससे इंटरफ़ेस बना है।',
   'settings.help': 'सहायता',
   'versionCard.anyStore': 'अपडेट उसी स्टोर से आते हैं जहाँ से आपने ऐप लिया है।',
   'versionCard.direct': 'नए संस्करण रिलीज़ पेज पर डाउनलोड के लिए आते हैं।',

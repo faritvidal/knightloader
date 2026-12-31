@@ -47,7 +47,7 @@ it('says under the name what another instance is and runs on, and then its relea
   await show(<InstanceCard entry="attic" name="Attic" base="/api/instances/attic" route="Direct" deployment="container" />);
   expect(asked).toContain('/api/instances/attic/system/about');
   expect(host.querySelector('.glim-eyebrow')?.textContent).toBe('Container · Unraid');
-  expect(host.querySelector('.glim-instance-facts')?.textContent).toBe('v3.1.6');
+  expect(host.querySelector('.glim-instance-facts')?.textContent).toBe('3.1.6');
 });
 
 it('shows no kind for a word it does not know, even one every object answers to', async () => {

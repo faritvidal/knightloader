@@ -6,7 +6,9 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha256"
+	"encoding/binary"
 	"encoding/hex"
+	"hash/crc32"
 	"os"
 	"path/filepath"
 	"strings"
@@ -101,6 +103,35 @@ func TestFFmpegIsFetchedFromEitherArchiveFormat(t *testing.T) {
 				t.Errorf("saved record %+v (%v)", saved, err)
 			}
 		})
+	}
+}
+
+// withDictionary has an xz archive declare a dictionary of 2^exp bytes in the
+// header of its first block, without the memory a real one takes to write.
+func withDictionary(archive []byte, exp byte) []byte {
+	const block = 12
+	out := bytes.Clone(archive)
+	size := (int(out[block]) + 1) * 4
+	header := out[block : block+size]
+	// The size and flags bytes, then the filter's id and the length of its
+	// one property, the dictionary size.
+	header[4] = 2 * (exp - 12)
+	binary.LittleEndian.PutUint32(header[size-4:], crc32.ChecksumIEEE(header[:size-4]))
+	return out
+}
+
+func TestFFmpegIsUnpackedFromAnArchiveWithALargeDictionary(t *testing.T) {
+	const name = "ffmpeg-master-latest-linux64-lgpl.tar.xz"
+	archive := filepath.Join(t.TempDir(), name)
+	if err := os.WriteFile(archive, withDictionary(ffmpegArchive(t, name, "ffmpeg"), 28), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	if err := unpack(archive, dir, []string{exeName("ffmpeg")}, "bin"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, exeName("ffmpeg"))); err != nil {
+		t.Error(err)
 	}
 }
 

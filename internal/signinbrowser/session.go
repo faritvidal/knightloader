@@ -25,6 +25,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/junkerderprovinz/knightloader/internal/browserhost"
 	"github.com/junkerderprovinz/knightloader/internal/httpx"
 	"github.com/junkerderprovinz/knightloader/internal/sitelogin"
 )
@@ -70,6 +71,9 @@ type Config struct {
 	// NoSandbox starts Chromium without its sandbox, which cannot be built in
 	// a container under Docker's default seccomp profile.
 	NoSandbox bool
+	// Host, when set, starts the browser under an account of its own. It keeps
+	// the profile then, under the last element of Profile.
+	Host *browserhost.Host
 	// Session hears the site's cookies as a cookies.txt when the browser comes
 	// to hold a sign-in and when the window closes holding one, and an empty
 	// jar when a sign-in it held is gone. What it returns is shown in the
@@ -80,6 +84,7 @@ type Config struct {
 	Route func(site sitelogin.Site) Route
 
 	start   func(ctx context.Context, args []string) (transport, func(), error)
+	clear   func() error
 	lookup  func(context.Context, string) httpx.Scope
 	resolve func(ctx context.Context, host string) ([]netip.Addr, error)
 	connect func(ctx context.Context, network, address string) (net.Conn, error)
@@ -104,10 +109,21 @@ type Manager struct {
 
 // NewManager makes a Manager whose browsers end with ctx.
 func NewManager(ctx context.Context, cfg Config) *Manager {
+	if h := cfg.Host; h != nil {
+		name := filepath.Base(cfg.Profile)
+		cfg.Profile = filepath.Join(h.Dir(), name)
+		cfg.start = func(ctx context.Context, args []string) (transport, func(), error) {
+			return launchHosted(ctx, h, name, args)
+		}
+		cfg.clear = func() error { return h.Clear(name) }
+	}
 	if cfg.start == nil {
 		cfg.start = func(ctx context.Context, args []string) (transport, func(), error) {
 			return launch(ctx, cfg.Binary, cfg.Profile, args)
 		}
+	}
+	if cfg.clear == nil {
+		cfg.clear = func() error { return os.RemoveAll(cfg.Profile) }
 	}
 	if cfg.lookup == nil {
 		cfg.lookup = httpx.ScopeOfHost
@@ -214,7 +230,7 @@ func (m *Manager) Forget(ctx context.Context, siteID string) error {
 		s.mu.Unlock()
 		m.stop(ctx, s, "done")
 	}
-	return os.RemoveAll(m.cfg.Profile)
+	return m.cfg.clear()
 }
 
 // Watch streams the open window to v until ctx ends, the window closes or
@@ -372,14 +388,10 @@ func (m *Manager) ways(site sitelogin.Site) (func(context.Context, string) ([]ne
 }
 
 func (m *Manager) start(ctx context.Context, site sitelogin.Site, vp viewport) (*session, error) {
-	if err := os.MkdirAll(m.cfg.Profile, 0o700); err != nil {
-		return nil, err
-	}
-	// A browser killed with its container leaves its lock behind, and the
-	// next one would take the profile for another computer's. Only one
-	// browser of this Manager runs at a time.
-	for _, name := range []string{"SingletonLock", "SingletonSocket", "SingletonCookie"} {
-		_ = os.Remove(filepath.Join(m.cfg.Profile, name))
+	if m.cfg.Host == nil {
+		if err := browserhost.Prepare(m.cfg.Profile); err != nil {
+			return nil, err
+		}
 	}
 	out, err := startEgress(m.ways(site))
 	if err != nil {

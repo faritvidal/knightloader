@@ -792,7 +792,7 @@ export const tr: Dict = {
   'versionCard.store': 'Güncellemeler {store} üzerinden gelir.',
   'versionCard.unreleased': '{version}, yayımlanmamış sürüm',
   'componentsCard.title': 'Bileşenler',
-  'componentsCard.design': 'Arayüz bu tasarım sistemiyle yapıldı.',
+  'componentsCard.design': 'Arayüzün yapıldığı tasarım sistemi.',
   'settings.help': 'Yardım',
   'versionCard.anyStore': 'Güncellemeler uygulamayı aldığın mağazadan gelir.',
   'versionCard.direct': 'Yeni sürümler sürüm sayfasından indirilir.',

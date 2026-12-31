@@ -792,7 +792,7 @@ export const hu: Dict = {
   'versionCard.store': 'A frissítések innen jönnek: {store}.',
   'versionCard.unreleased': '{version}, nem kiadott verzió',
   'componentsCard.title': 'Összetevők',
-  'componentsCard.design': 'A felület ezzel a dizájnrendszerrel készült.',
+  'componentsCard.design': 'A dizájnrendszer, amellyel a felület készült.',
   'settings.help': 'Súgó',
   'versionCard.anyStore': 'A frissítések abból az áruházból jönnek, ahonnan az alkalmazást szerezted.',
   'versionCard.direct': 'Az új verziók a kiadások oldaláról tölthetők le.',

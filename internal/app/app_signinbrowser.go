@@ -20,6 +20,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/junkerderprovinz/knightloader/internal/browserhost"
 	"github.com/junkerderprovinz/knightloader/internal/buildinfo"
 	"github.com/junkerderprovinz/knightloader/internal/sealed"
 	"github.com/junkerderprovinz/knightloader/internal/signinbrowser"
@@ -67,6 +68,7 @@ func (a *App) SignInBrowser() *signinbrowser.Manager {
 			Binary:    b.Path,
 			Profile:   a.signInBrowserProfile(b),
 			NoSandbox: buildinfo.InContainer(),
+			Host:      browserhost.Running(),
 			Session:   a.signInBrowserSession,
 			Route:     func(site sitelogin.Site) signinbrowser.Route { return a.windowRoute(signInTraffic(site)) },
 		})

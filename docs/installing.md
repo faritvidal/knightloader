@@ -233,7 +233,7 @@ On Windows, the scheduled task **KnightLoader Update** updates the installed cop
 
 **Update components automatically** on the **Components** card keeps yt-dlp, ffmpeg and Deno current. **Update components** does it at once. qBittorrent stays at the version you pick, because private trackers allow only some versions.
 
-On Linux, **Use the system's programs** takes them from your package manager instead.
+On Linux, **Use the system's programs** takes them from your package manager instead and deletes the fetched ones.
 
 ## The Android app {#android}
 

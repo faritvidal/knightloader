@@ -53,10 +53,11 @@ stopped() {
 }
 
 # expect_ids compares the real, effective, saved and file-system ids of the
-# server process, and its supplementary groups, with the account given.
+# server process, or of the program named last, and its supplementary groups,
+# with the account given.
 expect_ids() {
   local name=$1 uid=$2 gid=$3 groups=$4 status got
-  status=$(docker exec "$name" sh -c 'cat /proc/$(pidof knightloader)/status')
+  status=$(docker exec "$name" sh -c 'cat /proc/$(pidof "$1")/status' sh "${5:-knightloader}")
   got=$(awk '/^Uid:/ {print $2, $3, $4, $5}' <<<"$status")
   [ "$got" = "$uid $uid $uid $uid" ] || fail "$name runs with Uid $got, want $uid"
   got=$(awk '/^Gid:/ {print $2, $3, $4, $5}' <<<"$status")
@@ -98,6 +99,26 @@ expect_written() {
     fail "a program of $name runs with the ids $got, want $uid and $gid alone"
 }
 
+# expect_browser opens the sign-in browser and checks whose every process of
+# Chromium is and whose the profile it writes is. The container has no network,
+# so no site is asked for anything.
+expect_browser() {
+  local name=$1 dir=$2 uid=$3 gid=$4 ids=
+  docker exec -d "$name" wget -q -O /dev/null -T 60 --header 'Content-Type: application/json' \
+    --post-data '{"width":800,"height":600,"scale":1}' http://127.0.0.1:8749/api/signinbrowser/patreon/open
+  for _ in $(seq 120); do
+    ids=$(docker exec "$name" sh -c '
+      for p in $(pidof chromium); do awk "/^[UG]id:/ {print \$2, \$3, \$4, \$5}" "/proc/$p/status"; done 2>/dev/null' | xargs -n 8 | sort -u)
+    [ -n "$ids" ] && [ -e "$dir/profile-chromium/Default" ] && break
+    sleep 0.5
+  done
+  [ "$ids" = "$uid $uid $uid $uid $gid $gid $gid $gid" ] || {
+    docker logs "$name" >&2
+    fail "the browser of $name runs with the ids '$ids', want $uid and $gid alone"
+  }
+  expect_owner "$dir/profile-chromium/Default" "$uid:$gid"
+}
+
 # expect_log reads the whole log before matching: grep -q would stop at the
 # first hit and, under pipefail, fail on the SIGPIPE it leaves docker logs.
 expect_log() {
@@ -126,6 +147,24 @@ expect_owner "$work/puid/dl" 1234:2345
 expect_written "$c" "$work/puid/dl" 1234 2345
 echo "ok: PUID=1234 PGID=2345 runs as 1234:2345, owns its new folders and starts programs as the same account"
 
+# The browser has an account of its own, which cannot read what the server
+# keeps in the data directory. A profile from before moves over to it.
+mkdir -p "$work/browser/data/signinbrowser/profile-chromium"
+touch "$work/browser/data/signinbrowser/profile-chromium/kept"
+chown -R 1234:2345 "$work/browser/data"
+start browser --network none -e PUID=1234 -e PGID=2345 -v "$work/browser/data:/data" -v "$work/browser/dl:/data/downloads"
+healthy "$c"
+expect_ids "$c" 1234 2345 ""
+expect_ids "$c" 59749 59749 "" browser-host
+expect_owner "$work/browser/data/browser" 59749:59749
+expect_owner "$work/browser/data/browser/profile-chromium/kept" 59749:59749
+expect_browser "$c" "$work/browser/data/browser" 59749 59749
+expect_owner "$work/browser/data/key.json" 1234:2345
+if docker exec --user 59749:59749 "$c" cat /data/key.json >/dev/null 2>&1; then
+  fail "the browser's account can read key.json"
+fi
+echo "ok: the browser runs as 59749:59749 and cannot read the server's key"
+
 # Without the right to change an owner the switch still works, here on folders
 # that belong to the account already.
 mkdir -p "$work/nochown/data" "$work/nochown/dl"
@@ -135,6 +174,7 @@ start nochown --cap-drop CHOWN -e PUID=1234 -e PGID=2345 -e UMASK=002 \
 healthy "$c"
 expect_ids "$c" 1234 2345 ""
 expect_written "$c" "$work/nochown/dl" 1234 2345
+expect_log "$c" "the sign-in browser gets no account of its own"
 echo "ok: a container without CAP_CHOWN runs as 1234:2345 and its files belong to that account"
 
 # --user, with folders that already belong to that account.
@@ -150,6 +190,7 @@ logs=$(docker logs "$c" 2>&1)
 if grep -qF "started as root" <<<"$logs"; then
   fail "$c was started with --user and still reports a switch from root"
 fi
+expect_browser "$c" "$work/user/data/signinbrowser" 99 100
 echo "ok: --user 99:100 runs as 99:100, reads no PUID and changes no owner"
 
 # A download share with something in it keeps its owner, while the fresh data

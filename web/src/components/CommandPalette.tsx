@@ -52,7 +52,8 @@ export function CommandPalette() {
   const ctx = useCommandContext(surface);
   const commands = useCommands(surface, ctx);
 
-  // Fresh search state on every open, and focus returns to the opener on close.
+  // Fresh search state on every open. On close the focus returns to the opener,
+  // unless the command that ran has put it somewhere else.
   useEffect(() => {
     if (!open) return;
     setQuery('');
@@ -61,7 +62,8 @@ export function CommandPalette() {
     const raf = requestAnimationFrame(() => inputRef.current?.focus());
     return () => {
       cancelAnimationFrame(raf);
-      opener?.focus?.();
+      const at = document.activeElement;
+      if (!at || at === document.body) opener?.focus?.();
     };
   }, [open]);
 

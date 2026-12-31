@@ -4,6 +4,7 @@ import { ApiError, openStart } from '../lib/api';
 import { useT } from '../lib/i18n';
 import { signIn } from '../lib/signin/kit';
 import { words } from '../lib/signin/words';
+import { signInPicture } from '../lib/signInPicture';
 import logoUrl from '../assets/logo.svg';
 
 /**
@@ -30,6 +31,7 @@ export function StartUnlock({ onOpen }: { onOpen: () => void }) {
 
   return (
     <SignInCard
+      {...signInPicture()}
       logo={logoUrl}
       appName="KnightLoader"
       text={{ ...w.card(), password: t('startLock.secret'), signIn: t('startLock.open'), signingIn: t('startLock.opening') }}
