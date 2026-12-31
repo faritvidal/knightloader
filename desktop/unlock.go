@@ -53,7 +53,7 @@ func askForPassword(wails *application.App, assets *lateHandler, box *lockbox.Bo
 		URL:              startURL(installerLanguage()),
 	})
 	window.OnWindowEvent(events.Common.WindowClosing, func(*application.WindowEvent) { wails.Quit() })
-	keepOwnFrame()
+	prepareWindows(desktopID())
 	if err := wails.Run(); err != nil {
 		log.Fatal(err)
 	}

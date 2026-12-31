@@ -319,7 +319,7 @@ func main() {
 		// Writes are unbuffered; closing releases the Windows handle.
 		_ = logring.CloseFile()
 	})
-	keepOwnFrame()
+	prepareWindows(desktopID())
 	if err := wails.Run(); err != nil {
 		log.Fatal(err)
 	}
@@ -348,14 +348,19 @@ func webviewDataDir() string {
 	return ""
 }
 
+// desktopID is the name of the app's desktop file, without its ending.
+func desktopID() string {
+	if id := flatpak.ID(); id != "" {
+		return id
+	}
+	return appID
+}
+
 // instanceID is the single-instance lock for dir. A copy on its own KL_DATA
 // folder gets a lock of its own, so it runs beside the usual one. A Flatpak may
 // own bus names under its own ID alone.
 func instanceID(dir string) string {
-	base := appID
-	if id := flatpak.ID(); id != "" {
-		base = id
-	}
+	base := desktopID()
 	if os.Getenv("KL_DATA") == "" {
 		return base
 	}

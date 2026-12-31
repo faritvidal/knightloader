@@ -2,4 +2,4 @@
 
 package main
 
-func keepOwnFrame() {}
+func prepareWindows(string) {}

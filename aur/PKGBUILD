@@ -27,7 +27,7 @@ sha256sums_aarch64=()
 package() {
   install -Dm755 KnightLoader "$pkgdir/usr/lib/knightloader/knightloader"
   install -Dm755 knightloader.sh "$pkgdir/usr/bin/knightloader"
-  install -Dm644 knightloader.desktop "$pkgdir/usr/share/applications/knightloader.desktop"
+  install -Dm644 knightloader.desktop "$pkgdir/usr/share/applications/com.junkerderprovinz.knightloader.desktop"
   install -Dm644 "knightloader-$pkgver.png" "$pkgdir/usr/share/icons/hicolor/256x256/apps/knightloader.png"
   install -Dm644 "LICENSE-$pkgver" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
 }
