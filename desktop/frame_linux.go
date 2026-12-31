@@ -41,8 +41,8 @@ import "unsafe"
 
 // prepareWindows tells a Wayland compositor two things about every window as
 // it shows. The window belongs to the desktop file id, which is where KWin
-// takes its icon from. And a frameless window draws its own title bar, or
-// KWin would put one over it, since GTK 3 asks for one even then. The program
+// takes its icon from. And a frameless window wants no title bar, or KWin
+// would put one over it, since GTK 3 asks for one even then. The program
 // name stays as it is, because WebKit names its data folder after it.
 func prepareWindows(id string) {
 	s := C.CString(id)

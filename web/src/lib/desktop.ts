@@ -63,13 +63,32 @@ function windowName(): string {
   return WINDOWS[window.location.pathname] ?? 'main';
 }
 
+/** Where the window keeps, for its session, that the window manager draws its title bar. */
+const SYSTEM_FRAME_KEY = 'kl:system-frame';
+
+/**
+ * Whether the window manager draws the title bar, which the app says with
+ * frame=system in the address it opens. A move to another page drops the
+ * query, and a reload there has to know all the same.
+ */
+function systemFrame(): boolean {
+  const said = new URLSearchParams(window.location.search).get('frame') === 'system';
+  try {
+    if (said) sessionStorage.setItem(SYSTEM_FRAME_KEY, '1');
+    return said || sessionStorage.getItem(SYSTEM_FRAME_KEY) === '1';
+  } catch {
+    return said;
+  }
+}
+
 /**
  * drawsOwnFrame says whether this page draws the window's title bar. The main
- * window is frameless on Windows and Linux and keeps the native title bar on
- * macOS, whose traffic lights people expect; see desktop/main.go.
+ * window is frameless on Windows and Linux. It keeps the native title bar on
+ * macOS, whose traffic lights people expect, and on KDE Plasma, which draws
+ * one of its own on Wayland; see desktop/main.go.
  */
 export function drawsOwnFrame(): boolean {
-  return isDesktop() && windowName() === 'main' && !/Macintosh/.test(navigator.userAgent);
+  return isDesktop() && windowName() === 'main' && !/Macintosh/.test(navigator.userAgent) && !systemFrame();
 }
 
 // Wails runs each of these on the window the request comes from, which the

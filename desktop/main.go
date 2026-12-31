@@ -257,7 +257,9 @@ func main() {
 	// On Windows and Linux the page draws the title bar in the house style
 	// (web/src/components/WindowBar.tsx). Windows keeps the frame's shadow,
 	// rounded corners and Snap; the page does the dragging and the resizing.
-	// macOS keeps its native title bar and the traffic lights people expect.
+	// macOS keeps its native title bar and the traffic lights people expect, and
+	// KDE Plasma its own bar on Wayland.
+	systemFrame := systemDecorates()
 	window := wails.Window.NewWithOptions(application.WebviewWindowOptions{
 		Name:             "main",
 		Title:            "KnightLoader",
@@ -265,9 +267,9 @@ func main() {
 		Height:           780,
 		MinWidth:         784,
 		MinHeight:        480,
-		Frameless:        runtime.GOOS != "darwin",
+		Frameless:        runtime.GOOS != "darwin" && !systemFrame,
 		BackgroundColour: tray.ground(),
-		URL:              startURL(installerLanguage()),
+		URL:              startURL(installerLanguage(), systemFrame),
 		// A restart comes from a click in the window, which comes back.
 		Hidden: tray.effectiveStartHidden() && !restarted,
 	})
