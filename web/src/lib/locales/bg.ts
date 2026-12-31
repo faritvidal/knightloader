@@ -531,6 +531,8 @@ export const bg: Dict = {
   'settings.rainbowPaletteHint': 'Осемте цвята, разпределени по позиция. Всеки може да се редактира отделно.',
   'settings.look.saveFailed': 'Запазването не успя: {error}',
   'settings.theme': 'Тема',
+  'settings.signInScene': 'Екран за вход',
+  'settings.signInSceneHint': 'Страницата, която се отваря, когато влизаш в KnightLoader или го отключваш. Всеки браузър помни своя избор.',
   'settings.themeHint':
     '„{system}“ следва настройката за светъл или тъмен режим на устройството ти и се сменя заедно с нея.',
   'settings.oled': 'OLED',
@@ -4940,6 +4942,7 @@ export const bg: Dict = {
   'remove.erasesArchives': 'Архивите се изтриват ({size}), разархивираното остава.',
   'remove.noArchives': 'На диска няма разархивиран архив, затова там остава всичко.',
   'remove.erasesFiles': 'Файловете се изтриват от диска ({size}).',
+  'whatsnew.change.signInScene': 'Страницата за вход показва логото от пръснати частици. Под „{name}“ можеш да избереш и изрязана хартия, витраж или обикновената карта.',
   'whatsnew.change.removeChoice': 'При премахване избираш какво да изчезне: само връзката, и разархивираните архиви, или всички файлове. KnightLoader помни избора ти.',
   'whatsnew.change.systemPrograms': 'В Linux „{name}“ взема yt-dlp, FFmpeg, Deno и UnRAR от твоя пакетен мениджър.',
   'whatsnew.change.torrentsOff': 'При изключени торенти qBittorrent нито се изтегля, нито работи.',

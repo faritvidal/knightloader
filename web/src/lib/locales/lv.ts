@@ -531,6 +531,8 @@ export const lv: Dict = {
   'settings.rainbowPaletteHint': 'Astoņas krāsas, kas piešķirtas pēc pozīcijas. Katru var rediģēt atsevišķi.',
   'settings.look.saveFailed': 'Neizdevās saglabāt: {error}',
   'settings.theme': 'Tēma',
+  'settings.signInScene': 'Pierakstīšanās ekrāns',
+  'settings.signInSceneHint': 'Lapa, kas atveras, kad piesakies KnightLoader vai to atbloķē. Katrs pārlūks atceras savu izvēli.',
   'settings.themeHint':
     '„{system}“ seko tavas ierīces gaišajam vai tumšajam iestatījumam un mainās līdz ar to.',
   'settings.oled': 'OLED',
@@ -4930,6 +4932,7 @@ export const lv: Dict = {
   'remove.erasesArchives': 'Arhīvi tiek dzēsti ({size}), izpakotais paliek.',
   'remove.noArchives': 'Diskā nav neviena izpakota arhīva, tāpēc tur viss paliek.',
   'remove.erasesFiles': 'Faili tiek dzēsti no diska ({size}).',
+  'whatsnew.change.signInScene': 'Pierakstīšanās lapa rāda logotipu no izkaisītām daļiņām. Sadaļā „{name}“ vari izvēlēties arī papīra griezumu, vitrāžu vai vienkāršo karti.',
   'whatsnew.change.removeChoice': 'Noņemot lejupielādi, tu izvēlies, kas pazūd līdz ar to: tikai saite, arī izpakotie arhīvi vai visi faili. KnightLoader atceras tavu izvēli.',
   'whatsnew.change.systemPrograms': 'Linux sistēmā „{name}“ ņem yt-dlp, FFmpeg, Deno un UnRAR no tava pakotņu pārvaldnieka.',
   'whatsnew.change.torrentsOff': 'Kad torrenti ir izslēgti, qBittorrent netiek ne lejupielādēts, ne palaists.',

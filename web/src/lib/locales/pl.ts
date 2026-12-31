@@ -523,6 +523,8 @@ export const pl: Dict = {
   'settings.rainbowPaletteHint': 'Osiem kolorów przypisanych według pozycji. Każdy można edytować osobno.',
   'settings.look.saveFailed': 'Nie udało się zapisać: {error}',
   'settings.theme': 'Motyw',
+  'settings.signInScene': 'Ekran logowania',
+  'settings.signInSceneHint': 'Strona, która otwiera się, gdy logujesz się do KnightLoadera albo go odblokowujesz. Każda przeglądarka pamięta własny wybór.',
   'settings.themeHint':
     '„{system}” podąża za jasnym lub ciemnym ustawieniem twojego urządzenia i zmienia się razem z nim.',
   'settings.oled': 'OLED',
@@ -4924,6 +4926,7 @@ export const pl: Dict = {
   'remove.erasesArchives': 'Archiwa znikną ({size}), a to, co rozpakowano, zostaje.',
   'remove.noArchives': 'Na dysku nie ma rozpakowanego archiwum, więc zostaje tam wszystko.',
   'remove.erasesFiles': 'Pliki znikną z dysku ({size}).',
+  'whatsnew.change.signInScene': 'Strona logowania pokazuje logo z rozsypanych cząstek. W „{name}” możesz też wybrać wycinankę, witraż albo zwykłą kartę.',
   'whatsnew.change.removeChoice': 'Przy usuwaniu pobierania wybierasz, co zniknie razem z nim: tylko link, także rozpakowane archiwa czy wszystkie pliki. KnightLoader zapamiętuje twój wybór.',
   'whatsnew.change.systemPrograms': 'W Linuksie „{name}” bierze yt-dlp, FFmpeg, Deno i UnRAR z twojego menedżera pakietów.',
   'whatsnew.change.torrentsOff': 'Gdy torrenty są wyłączone, qBittorrent nie jest ani pobierany, ani uruchamiany.',

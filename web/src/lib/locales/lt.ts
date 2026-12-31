@@ -531,6 +531,8 @@ export const lt: Dict = {
   'settings.rainbowPaletteHint': 'Aštuonios spalvos, priskirtos pagal poziciją. Kiekvieną galima redaguoti atskirai.',
   'settings.look.saveFailed': 'Nepavyko įrašyti: {error}',
   'settings.theme': 'Tema',
+  'settings.signInScene': 'Prisijungimo ekranas',
+  'settings.signInSceneHint': 'Puslapis, kuris atsidaro, kai prisijungi prie KnightLoader arba jį atrakini. Kiekviena naršyklė įsimena savo pasirinkimą.',
   'settings.themeHint':
     '„{system}“ seka tavo įrenginio šviesų arba tamsų nustatymą ir keičiasi kartu su juo.',
   'settings.oled': 'OLED',
@@ -4941,6 +4943,7 @@ export const lt: Dict = {
   'remove.erasesArchives': 'Archyvai ištrinami ({size}), kas išpakuota, lieka.',
   'remove.noArchives': 'Diske nėra išpakuoto archyvo, todėl ten viskas lieka.',
   'remove.erasesFiles': 'Failai ištrinami iš disko ({size}).',
+  'whatsnew.change.signInScene': 'Prisijungimo puslapis rodo logotipą iš pabirusių dalelių. Skiltyje „{name}“ gali pasirinkti ir popieriaus karpinį, vitražą ar paprastą kortelę.',
   'whatsnew.change.removeChoice': 'Šalindamas atsisiuntimą renkiesi, kas dingsta kartu: tik nuoroda, ir išpakuoti archyvai ar visi failai. KnightLoader įsimena tavo pasirinkimą.',
   'whatsnew.change.systemPrograms': 'Sistemoje „Linux“ „{name}“ ima yt-dlp, FFmpeg, Deno ir UnRAR iš tavo paketų tvarkytuvės.',
   'whatsnew.change.torrentsOff': 'Kai torentai išjungti, qBittorrent nei atsiunčiamas, nei paleidžiamas.',

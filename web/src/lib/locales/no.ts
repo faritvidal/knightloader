@@ -533,6 +533,8 @@ export const no: Dict = {
   'settings.rainbowPaletteHint': 'De åtte fargene som tildeles etter posisjon. Kan redigeres hver for seg.',
   'settings.look.saveFailed': 'Kunne ikke lagre: {error}',
   'settings.theme': 'Tema',
+  'settings.signInScene': 'Påloggingsskjerm',
+  'settings.signInSceneHint': 'Siden som åpnes når du logger inn på KnightLoader eller låser det opp. Hver nettleser husker sitt eget valg.',
   'settings.themeHint':
     '«{system}» følger den lyse eller mørke innstillingen på enheten din og skifter med den.',
   'settings.oled': 'OLED',
@@ -4942,6 +4944,7 @@ export const no: Dict = {
   'remove.erasesArchives': 'Arkivene slettes ({size}), det som er pakket ut, blir.',
   'remove.noArchives': 'Det ligger ikke noe utpakket arkiv på disken, så alt blir der.',
   'remove.erasesFiles': 'Filene slettes fra disken ({size}).',
+  'whatsnew.change.signInScene': 'Innloggingssiden viser logoen i løse partikler. Under «{name}» kan du også velge papirklipp, glassmaleri eller det enkle kortet.',
   'whatsnew.change.removeChoice': 'Når du fjerner en nedlasting, velger du hva som blir med: bare lenken, også de utpakkede arkivene eller alle filer. KnightLoader husker valget ditt.',
   'whatsnew.change.systemPrograms': 'På Linux henter «{name}» yt-dlp, FFmpeg, Deno og UnRAR fra pakkebehandleren din.',
   'whatsnew.change.torrentsOff': 'Når torrenter er slått av, blir qBittorrent verken lastet ned eller startet.',

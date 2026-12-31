@@ -531,6 +531,8 @@ export const hi: Dict = {
   'settings.rainbowPaletteHint': 'स्थिति के अनुसार दिए गए आठ रंग। हर एक को अलग-अलग संपादित किया जा सकता है।',
   'settings.look.saveFailed': 'सहेजा नहीं जा सका: {error}',
   'settings.theme': 'थीम',
+  'settings.signInScene': 'साइन-इन स्क्रीन',
+  'settings.signInSceneHint': 'वह पेज जो KnightLoader में साइन इन करने या उसे अनलॉक करने पर खुलता है। हर ब्राउज़र अपनी पसंद याद रखता है।',
   'settings.themeHint':
     '“{system}” तुम्हारे डिवाइस की लाइट या डार्क सेटिंग के साथ चलता है और उसी के साथ बदलता है।',
   'settings.oled': 'OLED',
@@ -4940,6 +4942,7 @@ export const hi: Dict = {
   'remove.erasesArchives': 'आर्काइव मिटाए जाते हैं ({size}), उनसे निकली फ़ाइलें रहती हैं।',
   'remove.noArchives': 'डिस्क पर कोई खोला गया आर्काइव नहीं है, इसलिए वहाँ सब कुछ रहता है।',
   'remove.erasesFiles': 'फ़ाइलें डिस्क से मिटाई जाती हैं ({size})।',
+  'whatsnew.change.signInScene': 'साइन-इन पेज लोगो को बिखरे कणों में दिखाता है। “{name}” में आप काग़ज़ की कटाई, रंगीन काँच या सादा कार्ड भी चुन सकते हैं।',
   'whatsnew.change.removeChoice': 'डाउनलोड हटाते समय आप चुनते हैं कि साथ में क्या जाए: केवल लिंक, खोले गए आर्काइव भी, या सभी फ़ाइलें। KnightLoader आपकी पसंद याद रखता है।',
   'whatsnew.change.systemPrograms': 'Linux पर “{name}” yt-dlp, FFmpeg, Deno और UnRAR को आपके पैकेज मैनेजर से लेता है।',
   'whatsnew.change.torrentsOff': 'टॉरेंट बंद होने पर qBittorrent न डाउनलोड होता है, न चलता है।',

@@ -573,6 +573,8 @@ export const de: Dict = {
   'settings.rainbowPaletteHint': 'Die acht Farben, die nach Position vergeben werden. Jede einzeln bearbeitbar.',
   'settings.look.saveFailed': 'Konnte nicht gespeichert werden: {error}',
   'settings.theme': 'Design',
+  'settings.signInScene': 'Anmeldebildschirm',
+  'settings.signInSceneHint': 'Die Seite, die beim Anmelden und beim Entsperren von KnightLoader erscheint. Jeder Browser merkt sich seine eigene Auswahl.',
   'settings.themeHint':
     '„{system}“ folgt der Einstellung deines Geräts für Hell oder Dunkel und wechselt mit ihr.',
   'settings.oled': 'OLED',
@@ -4419,6 +4421,7 @@ export const de: Dict = {
   'whatsnew.change.netLabels': 'Namen im Bild der Gruppe stehen ganz da, auf zwei Zeilen, wo sie den Platz brauchen.',
   'whatsnew.change.cardSize': 'Alle Karten unter „{name}“ sind gleich breit und gleich hoch.',
   'whatsnew.change.speedUnit': '„{name}“ stellt alle Geschwindigkeiten zwischen MB/s und Mbit/s um.',
+  'whatsnew.change.signInScene': 'Die Anmeldeseite zeigt das Logo aus losen Teilchen. Unter „{name}“ kannst du auch Papierschnitt, Glasscherben oder die schlichte Karte wählen.',
   'whatsnew.change.removeChoice': 'Beim Entfernen wählst du, was mitgeht: nur der Link, auch die entpackten Archive oder alle Dateien. KnightLoader merkt sich deine Wahl.',
   'whatsnew.change.systemPrograms': 'Unter Linux nimmt „{name}“ yt-dlp, FFmpeg, Deno und UnRAR aus deiner Paketverwaltung.',
   'whatsnew.change.torrentsOff': 'Sind Torrents ausgeschaltet, wird qBittorrent weder geladen noch gestartet.',

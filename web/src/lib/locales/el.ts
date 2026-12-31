@@ -531,6 +531,8 @@ export const el: Dict = {
   'settings.rainbowPaletteHint': 'Τα οκτώ χρώματα που αποδίδονται ανά θέση. Επεξεργάσιμα μεμονωμένα.',
   'settings.look.saveFailed': 'Δεν ήταν δυνατή η αποθήκευση: {error}',
   'settings.theme': 'Θέμα',
+  'settings.signInScene': 'Οθόνη σύνδεσης',
+  'settings.signInSceneHint': 'Η σελίδα που ανοίγει όταν συνδέεσαι στο KnightLoader ή το ξεκλειδώνεις. Κάθε πρόγραμμα περιήγησης θυμάται τη δική του επιλογή.',
   'settings.themeHint':
     'Το «{system}» ακολουθεί τη φωτεινή ή σκούρα ρύθμιση της συσκευής σου και αλλάζει μαζί της.',
   'settings.oled': 'OLED',
@@ -4940,6 +4942,7 @@ export const el: Dict = {
   'remove.erasesArchives': 'Τα συμπιεσμένα αρχεία διαγράφονται ({size}), ό,τι αποσυμπιέστηκε μένει.',
   'remove.noArchives': 'Στον δίσκο δεν υπάρχει συμπιεσμένο αρχείο που αποσυμπιέστηκε, οπότε μένουν όλα εκεί.',
   'remove.erasesFiles': 'Τα αρχεία διαγράφονται από τον δίσκο ({size}).',
+  'whatsnew.change.signInScene': 'Η σελίδα σύνδεσης δείχνει το λογότυπο από σκόρπια σωματίδια. Στο «{name}» μπορείς να διαλέξεις και χαρτοκοπτική, βιτρό ή την απλή κάρτα.',
   'whatsnew.change.removeChoice': 'Όταν αφαιρείς μια λήψη, διαλέγεις τι φεύγει μαζί της: μόνο ο σύνδεσμος, και τα συμπιεσμένα αρχεία που αποσυμπιέστηκαν ή όλα τα αρχεία. Το KnightLoader θυμάται την επιλογή σου.',
   'whatsnew.change.systemPrograms': 'Στο Linux το «{name}» παίρνει τα yt-dlp, FFmpeg, Deno και UnRAR από τον διαχειριστή πακέτων σου.',
   'whatsnew.change.torrentsOff': 'Με τα torrent απενεργοποιημένα, το qBittorrent ούτε κατεβαίνει ούτε εκτελείται.',

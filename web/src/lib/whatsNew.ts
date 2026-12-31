@@ -52,6 +52,12 @@ const SECURITY = ['/settings/access'];
 /** Every release that brought something new, newest first. */
 export const RELEASES: Release[] = [
   {
+    version: '3.2.7',
+    changes: [
+      { id: 'signin-scene', to: ['/settings/appearance'], text: 'whatsnew.change.signInScene', names: { name: 'settings.signInScene' } },
+    ],
+  },
+  {
     version: '3.2.6',
     changes: [
       { id: 'remove-choice', text: 'whatsnew.change.removeChoice' },

@@ -6,12 +6,14 @@ import { LanguagePicker } from '@glimstone/react/LanguagePicker';
 import { LineColorChoice } from '@glimstone/react/LineColorChoice';
 import { SpeedUnitChoice } from '@glimstone/react/SpeedUnitChoice';
 import { RegionPicker } from '@glimstone/react/RegionPicker';
+import { SignInSceneChoice } from '@glimstone/react/SignInSceneChoice';
 import { ToneChoice } from '@glimstone/react/ToneChoice';
 import {
   Button,
   Card,
   CardFoot,
   ErrorCard,
+  FieldGroup,
   InfoBubble,
   Modal,
   SectionTitle,
@@ -20,6 +22,7 @@ import {
   useTooltip,
 } from '../../components/ui';
 import { Tabs } from '../../components/Tabs';
+import { SIGN_IN_MARK, storedScene, storeScene } from '../../lib/signInPicture';
 import { openColorPickerPopover, type ColorPickerText } from '../../lib/colorPicker';
 import { setHidden } from '../../lib/sidebarPrefs';
 import {
@@ -346,6 +349,7 @@ export function Look({ section = 'general' }: { section?: LookSection } = {}) {
   useEffect(() => onThemeChange(setThemeState), []);
   // OLED is kept in this browser too, and rests while light shows.
   const [oled, setOled] = useState(storedOled);
+  const [scene, setScene] = useState(storedScene);
   const [dark, setDark] = useState(darkShowing);
   useEffect(() => watchDarkShowing(setDark), []);
 
@@ -717,6 +721,19 @@ export function Look({ section = 'general' }: { section?: LookSection } = {}) {
               })}
             />
           </SettingRow>
+        </div>
+        <div data-new="signin-scene">
+          <FieldGroup label={t('settings.signInScene')} hint={t('settings.signInSceneHint')}>
+            <SignInSceneChoice
+              value={scene}
+              mark={SIGN_IN_MARK}
+              text={words.signInScene}
+              onChange={(next) => {
+                setScene(next);
+                storeScene(next);
+              }}
+            />
+          </FieldGroup>
         </div>
       </Card>
       )}

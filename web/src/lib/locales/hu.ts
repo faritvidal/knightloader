@@ -531,6 +531,8 @@ export const hu: Dict = {
   'settings.rainbowPaletteHint': 'A pozíció szerint kiosztott nyolc szín. Egyenként szerkeszthető.',
   'settings.look.saveFailed': 'Nem sikerült menteni: {error}',
   'settings.theme': 'Téma',
+  'settings.signInScene': 'Bejelentkezési képernyő',
+  'settings.signInSceneHint': 'Az az oldal, amely a KnightLoaderbe való bejelentkezéskor vagy a feloldásakor megnyílik. Minden böngésző megjegyzi a saját választását.',
   'settings.themeHint':
     'A „{system}” az eszközöd világos vagy sötét beállítását követi, és vele együtt vált.',
   'settings.oled': 'OLED',
@@ -4940,6 +4942,7 @@ export const hu: Dict = {
   'remove.erasesArchives': 'Az archívumok törlődnek ({size}), a kicsomagolt tartalom megmarad.',
   'remove.noArchives': 'A lemezen nincs kicsomagolt archívum, ezért ott minden megmarad.',
   'remove.erasesFiles': 'A fájlok törlődnek a lemezről ({size}).',
+  'whatsnew.change.signInScene': 'A bejelentkezési oldal szétszórt részecskékből mutatja a logót. A(z) „{name}” alatt papírkivágást, ólomüveget vagy az egyszerű kártyát is választhatod.',
   'whatsnew.change.removeChoice': 'Letöltés eltávolításakor te választod ki, mi menjen vele: csak a link, a kicsomagolt archívumok is, vagy minden fájl. A KnightLoader megjegyzi a választásodat.',
   'whatsnew.change.systemPrograms': 'Linuxon a(z) „{name}” a yt-dlp, az FFmpeg, a Deno és az UnRAR programot a csomagkezelődből veszi.',
   'whatsnew.change.torrentsOff': 'Kikapcsolt torrentek mellett a qBittorrent nem töltődik le és nem is fut.',

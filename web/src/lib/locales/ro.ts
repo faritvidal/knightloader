@@ -531,6 +531,8 @@ export const ro: Dict = {
   'settings.rainbowPaletteHint': 'Cele opt culori atribuite după poziție. Editabile individual.',
   'settings.look.saveFailed': 'Nu s-a putut salva: {error}',
   'settings.theme': 'Temă',
+  'settings.signInScene': 'Ecran de conectare',
+  'settings.signInSceneHint': 'Pagina care se deschide când te conectezi la KnightLoader sau îl deblochezi. Fiecare browser își ține minte propria alegere.',
   'settings.themeHint':
     '„{system}” urmează setarea luminoasă sau întunecată a dispozitivului tău și se schimbă odată cu ea.',
   'settings.oled': 'OLED',
@@ -4948,6 +4950,7 @@ export const ro: Dict = {
   'remove.erasesArchives': 'Arhivele se șterg ({size}), ce a fost dezarhivat rămâne.',
   'remove.noArchives': 'Pe disc nu există nicio arhivă dezarhivată, așa că rămâne totul acolo.',
   'remove.erasesFiles': 'Fișierele se șterg de pe disc ({size}).',
+  'whatsnew.change.signInScene': 'Pagina de conectare arată sigla din particule răzlețe. La „{name}” poți alege și hârtie decupată, vitraliu sau cardul simplu.',
   'whatsnew.change.removeChoice': 'Când elimini o descărcare alegi ce dispare odată cu ea: doar linkul, și arhivele dezarhivate sau toate fișierele. KnightLoader îți ține minte alegerea.',
   'whatsnew.change.systemPrograms': 'Pe Linux, „{name}” ia yt-dlp, FFmpeg, Deno și UnRAR din managerul tău de pachete.',
   'whatsnew.change.torrentsOff': 'Cu torrentele oprite, qBittorrent nu este nici descărcat, nici pornit.',

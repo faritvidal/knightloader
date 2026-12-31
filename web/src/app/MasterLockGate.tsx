@@ -6,6 +6,7 @@ import { isDesktop, onMasterLock } from '../lib/desktop';
 import { useT } from '../lib/i18n';
 import { fetchMasterStatus, noteActivity, unlock } from '../lib/masterPassword';
 import { words } from '../lib/signin/words';
+import { signInPicture } from '../lib/signInPicture';
 import logoUrl from '../assets/logo.svg';
 
 // How often a window in use tells the app so, which keeps the idle lock away.
@@ -91,6 +92,7 @@ export function UnlockScreen() {
 
   return (
     <SignInCard
+      {...signInPicture()}
       logo={logoUrl}
       appName="KnightLoader"
       text={{ ...w.card(), password: t('signin.password'), signIn: t('unlock.submit'), signingIn: t('unlock.submit') }}
