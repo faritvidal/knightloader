@@ -36,6 +36,27 @@ release is a fixed download. Once a release is out and is the newest one,
 `stores.yml` sends the extension to the Chrome Web Store, Edge Add-ons and
 Firefox Add-ons and the app to Google Play, each only when it changed.
 
+## [3.2.7] - 2026-12-31
+
+**TL;DR:** The sign-in page has three new looks made from KnightLoader's logo, and you can pick one or keep the plain card. In the container, the browser that opens sites for a sign-in now runs under an account of its own, away from your passwords and keys. In the phone app you can type a colour code again and see what you type. You have nothing to do after the update.
+
+### Added
+
+- **The sign-in page can stand in a picture of the logo.** Choose particles, paper cut, stained glass or the plain card under Settings, Appearance. The page shows the particles until you pick something else, and each browser remembers its own choice.
+
+### Improved
+
+- **The container's sign-in browser runs under its own account.** If a harmful website ever broke out of that browser, it could not read KnightLoader's passwords, keys or database. Your saved sign-ins move along by themselves. A container started with `--user` works as before.
+- **The hints on the components card say what each part is.** ParleyPort, for example, is the relay that connects your instances.
+
+### Fixed
+
+- **In the desktop app the sidebar started higher than the page beside it.** Both begin on one line.
+- **You could not type a colour code in the phone app.** The field dropped what you typed until the code was complete, and the keyboard covered it. Thanks to [@jonnilius](https://github.com/jonnilius) for the report ([#423](https://github.com/junkerderprovinz/knightloader/issues/423)).
+- **Some fields in the phone app swallowed the first character** when you tapped them and started typing, such as the number fields in the settings.
+- **The keyboard covered part of the subscription form in the phone app.** The form makes room for it.
+- **A bug report from the phone app could be an empty file** if you attached it before it was finished. It has the phone's details from the start ([#423](https://github.com/junkerderprovinz/knightloader/issues/423)).
+
 ## [3.2.6] - 2026-12-31
 
 **TL;DR:** KnightLoader went through a complete security review, and this release closes what it found. If you run it without a password behind your own domain, open it once by its IP address after the update and allow the domain there. Everyone else has nothing to do. Also new: a removal asks what goes with it, the Linux desktop app can use your system's yt-dlp, FFmpeg, Deno and UnRAR, and saving a file to your phone gets through a dropout.
