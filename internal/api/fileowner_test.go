@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/junkerderprovinz/knightloader/internal/app"
+	"github.com/junkerderprovinz/knightloader/internal/browserhost"
 	"github.com/junkerderprovinz/knightloader/internal/privdrop"
 	"github.com/junkerderprovinz/knightloader/internal/settings"
 )
@@ -253,6 +254,14 @@ func TestTheImageStartsAsRootSoPUIDCanTakeEffect(t *testing.T) {
 	want := fmt.Sprintf("adduser -D -u %d knight", privdrop.DefaultUID)
 	if !strings.Contains(string(b), want) {
 		t.Errorf("the Dockerfile does not create the account the switch falls back to (%q), so an unset PUID would run as an id with no name and no home", want)
+	}
+	for _, want := range []string{
+		fmt.Sprintf("addgroup -g %d browser", browserhost.GID),
+		fmt.Sprintf("-u %d -G browser browser", browserhost.UID),
+	} {
+		if !strings.Contains(string(b), want) {
+			t.Errorf("the Dockerfile does not create the account the browser runs as (%q)", want)
+		}
 	}
 }
 

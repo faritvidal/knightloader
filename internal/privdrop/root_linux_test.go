@@ -52,7 +52,7 @@ func TestMain(m *testing.M) {
 
 func switchAndLook(dir string) (seen, error) {
 	s := seen{Wanted: sealedkey.MachineIDs()}
-	if _, err := Drop(nil); err != nil {
+	if _, err := Drop(nil, nil); err != nil {
 		return s, err
 	}
 	s.Kept = MachineIDs()

@@ -57,6 +57,26 @@ the effective and the saved uid are all PUID. The kernel gives every file to
 PUID:PGID, whether it was downloaded, unpacked or moved, and neither the server
 nor a program it starts can become root again.
 
+The sign-in browser has an account of its own, `browser` with the id 59749.
+Docker's default seccomp profile leaves Chromium without its sandbox, and as the
+server's account a site that breaks out of the renderer could read `key.json`,
+the databases and every variable of the server. Only root can start a process as
+another account, so `main` starts a small host process between the hand-over and
+the switch (`internal/browserhost`). It is the same binary, takes the browser's
+account at once, can never gain a privilege again and starts Chromium when the
+server asks for it over a socket. The profiles are in `browser` in the data
+directory, which only that account can open, and an older profile moves there
+at the start.
+
+Where that is not possible, Chromium runs as the server's account and the log
+says so: with `--user`, without the right to change an owner, or in a data
+directory other accounts cannot enter. Two things stay in reach of a site that
+broke out: the server's own port, where only the password stands in the way, and
+a download folder that everyone may write.
+
+Rejected: a setuid helper in the image, which would leave a way to root in every
+container for the sake of one start, and a second container for the browser.
+
 Rejected: a server that stays root and changes the owner after each write. Dozens
 of places create, rename or unpack files, libraries among them, and one without
 its chown leaves a file on the share that nobody can delete over SMB. Keeping
@@ -101,8 +121,10 @@ Three consequences are load-bearing and must not be "tidied":
   checks the ids of the server and of a program it starts, the owners of what
   both write and of the folders the server took over, `--user 99:100`, a
   container without the right to change an owner, and that a folder with a file
-  in it keeps root as its owner. `internal/privdrop` has a test of the switch
-  that needs root, which the `server-race` job runs with sudo.
+  in it keeps root as its owner. It also opens the sign-in browser and checks
+  the account of every Chromium process. `internal/privdrop` and
+  `internal/browserhost` have tests that need root, which the `server-race` job
+  runs with sudo.
 
 ## Encryption: one password, and a machine that opens by itself
 

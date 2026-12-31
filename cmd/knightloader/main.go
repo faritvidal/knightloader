@@ -25,6 +25,7 @@ import (
 	"github.com/junkerderprovinz/knightloader/internal/appkey"
 	"github.com/junkerderprovinz/knightloader/internal/backup"
 	"github.com/junkerderprovinz/knightloader/internal/bridge"
+	"github.com/junkerderprovinz/knightloader/internal/browserhost"
 	"github.com/junkerderprovinz/knightloader/internal/buildinfo"
 	"github.com/junkerderprovinz/knightloader/internal/cnl"
 	"github.com/junkerderprovinz/knightloader/internal/filemode"
@@ -43,6 +44,13 @@ import (
 const shutdownGrace = 5 * time.Second
 
 func main() {
+	if len(os.Args) > 1 && os.Args[1] == browserhost.Arg {
+		if err := browserhost.Main(os.Args[2:]); err != nil {
+			log.Fatal(err)
+		}
+		return
+	}
+
 	// Bridge mode downloads nothing and keeps no data. It exists because every
 	// Click'n'Load site posts to 127.0.0.1, so a NAS install cannot be reached
 	// from the browser any other way.
@@ -62,7 +70,8 @@ func main() {
 	// First, so nothing below runs as root: the reset, the bridge, the store
 	// and the listener all start as PUID:PGID. A bridge keeps no
 	// data, so it has no folders to hand over.
-	dropRoot(*remote == "")
+	serving := *remote == "" && flag.NArg() == 0 && !*resetTwoFactor
+	dropRoot(*remote == "", serving)
 
 	// Beside the running server, whose data it only reads.
 	if flag.Arg(0) == "unseal" {
@@ -407,13 +416,22 @@ func runBridge(remote, password string, watchClipboard bool) {
 // dropRoot switches a process started as root to PUID:PGID after giving that
 // account the empty folders Docker created for a first start; see
 // internal/privdrop and docs/decisions.md. Started as anyone else, it does
-// nothing.
-func dropRoot(handOver bool) {
+// nothing. withBrowser also starts the process the sign-in browser runs from,
+// which a command beside the running server must not take from it.
+func dropRoot(handOver, withBrowser bool) {
 	var dirs []string
 	if handOver {
 		dirs = startFolders()
 	}
-	res, err := privdrop.Drop(dirs)
+	var asRoot func()
+	if bin := os.Getenv("KL_CHROMIUM"); withBrowser && bin != "" && buildinfo.InContainer() {
+		asRoot = func() {
+			if err := browserhost.Start(env("KL_DATA", defaultDataDir()), bin); err != nil {
+				log.Printf("the sign-in browser gets no account of its own and runs as KnightLoader's: %v", err)
+			}
+		}
+	}
+	res, err := privdrop.Drop(dirs, asRoot)
 	if err != nil {
 		log.Fatalf("started as root and could not switch to PUID/PGID: %v", err)
 	}

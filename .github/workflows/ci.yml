@@ -313,12 +313,14 @@ jobs:
           tar -xzf "$RUNNER_TEMP/rar.tar.gz" -C "$RUNNER_TEMP"
           echo "$RUNNER_TEMP/rar" >> "$GITHUB_PATH"
 
-      - name: Test the switch from root as root
+      - name: Test the switch from root and the browser's account as root
         env:
           CGO_ENABLED: "0"
         run: |
-          go test -c -o "$RUNNER_TEMP/privdrop.test" ./internal/privdrop
-          sudo "$RUNNER_TEMP/privdrop.test" -test.v
+          for p in privdrop browserhost; do
+            go test -c -o "$RUNNER_TEMP/$p.test" "./internal/$p"
+            sudo "$RUNNER_TEMP/$p.test" -test.v
+          done
 
       - name: Test (race)
         env:
@@ -845,6 +847,7 @@ jobs:
 
       - name: The name the phone goes by
         run: node check-device-name.mjs
+
 
       - name: Downloads once connected
         run: node check-downloads-connect.mjs
