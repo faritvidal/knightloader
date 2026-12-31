@@ -51,7 +51,8 @@ Firefox Add-ons and the app to Google Play, each only when it changed.
 
 ### Fixed
 
-- **In the desktop app the sidebar started higher than the page beside it.** Both begin on one line.
+- **In the desktop app the sidebar sat higher than the page beside it.** They line up at the top.
+- **Instance cards and Health & diagnostics put a v in front of the version.** They show just the number, like the other cards.
 - **You could not type a colour code in the phone app.** The field dropped what you typed until the code was complete, and the keyboard covered it. Thanks to [@jonnilius](https://github.com/jonnilius) for the report ([#423](https://github.com/junkerderprovinz/knightloader/issues/423)).
 - **Some fields in the phone app swallowed the first character** when you tapped them and started typing, such as the number fields in the settings.
 - **The keyboard covered part of the subscription form in the phone app.** The form makes room for it.
