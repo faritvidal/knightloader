@@ -793,7 +793,7 @@ export const id: Dict = {
   'versionCard.store': 'Pembaruan datang lewat {store}.',
   'versionCard.unreleased': '{version}, bukan versi yang dirilis',
   'componentsCard.title': 'Komponen',
-  'componentsCard.design': 'Tampilan dibuat dengan sistem desain ini.',
+  'componentsCard.design': 'Sistem desain yang dipakai untuk membuat tampilan.',
   'settings.help': 'Bantuan',
   'versionCard.anyStore': 'Pembaruan datang lewat toko tempat kamu mendapatkan aplikasi ini.',
   'versionCard.direct': 'Versi baru tersedia untuk diunduh di halaman rilis.',

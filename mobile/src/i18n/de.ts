@@ -803,7 +803,7 @@ export const de: Dict = {
   'versionCard.store': 'Updates kommen über {store}.',
   'versionCard.unreleased': '{version}, kein veröffentlichter Stand',
   'componentsCard.title': 'Komponenten',
-  'componentsCard.design': 'Die Oberfläche ist mit diesem Design-System gebaut.',
+  'componentsCard.design': 'Das Design-System, mit dem die Oberfläche gebaut ist.',
   'settings.help': 'Hilfe',
   'versionCard.anyStore': 'Updates kommen über den Store, aus dem du die App hast.',
   'versionCard.direct': 'Neue Versionen gibt es als Download auf der Release-Seite.',

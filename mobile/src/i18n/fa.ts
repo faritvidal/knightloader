@@ -792,7 +792,7 @@ export const fa: Dict = {
   'versionCard.store': 'به‌روزرسانی‌ها از {store} می‌آیند.',
   'versionCard.unreleased': '{version}، نسخهٔ منتشرنشده',
   'componentsCard.title': 'اجزا',
-  'componentsCard.design': 'رابط کاربری با این سامانهٔ طراحی ساخته شده است.',
+  'componentsCard.design': 'سامانهٔ طراحی‌ای که رابط کاربری با آن ساخته شده است.',
   'settings.help': 'راهنما',
   'versionCard.anyStore': 'به‌روزرسانی‌ها از فروشگاهی می‌آیند که برنامه را از آن گرفته‌ای.',
   'versionCard.direct': 'نسخه‌های تازه در صفحهٔ انتشارها برای بارگیری هستند.',

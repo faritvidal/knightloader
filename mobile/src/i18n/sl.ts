@@ -792,7 +792,7 @@ export const sl: Dict = {
   'versionCard.store': 'Posodobitve prihajajo prek {store}.',
   'versionCard.unreleased': '{version}, neizdana različica',
   'componentsCard.title': 'Komponente',
-  'componentsCard.design': 'Vmesnik je zgrajen s tem oblikovalskim sistemom.',
+  'componentsCard.design': 'Oblikovalski sistem, s katerim je zgrajen vmesnik.',
   'settings.help': 'Pomoč',
   'versionCard.anyStore': 'Posodobitve prihajajo prek trgovine, iz katere imaš aplikacijo.',
   'versionCard.direct': 'Nove različice so za prenos na strani izdaj.',

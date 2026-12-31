@@ -794,7 +794,7 @@ export const nl: Dict = {
   'versionCard.store': 'Updates komen via {store}.',
   'versionCard.unreleased': '{version}, geen uitgebrachte versie',
   'componentsCard.title': 'Onderdelen',
-  'componentsCard.design': 'De interface is gebouwd met dit ontwerpsysteem.',
+  'componentsCard.design': 'Het ontwerpsysteem waarmee de interface is gebouwd.',
   'settings.help': 'Hulp',
   'versionCard.anyStore': 'Updates komen via de store waar je de app vandaan hebt.',
   'versionCard.direct': 'Nieuwe versies download je op de releasepagina.',

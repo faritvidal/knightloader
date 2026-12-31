@@ -775,7 +775,7 @@ export const zh: Dict = {
   'versionCard.store': '更新通过 {store} 提供。',
   'versionCard.unreleased': '{version}，非发布版本',
   'componentsCard.title': '组件',
-  'componentsCard.design': '界面是用这套设计系统构建的。',
+  'componentsCard.design': '构建界面所用的设计系统。',
   'settings.help': '帮助',
   'versionCard.anyStore': '更新通过你获取此应用的商店提供。',
   'versionCard.direct': '新版本可在发布页面下载。',

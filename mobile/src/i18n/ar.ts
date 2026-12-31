@@ -789,7 +789,7 @@ export const ar: Dict = {
   'versionCard.store': 'تصل التحديثات عبر {store}.',
   'versionCard.unreleased': '{version}، ليس إصدارًا منشورًا',
   'componentsCard.title': 'المكوّنات',
-  'componentsCard.design': 'الواجهة مبنية بنظام التصميم هذا.',
+  'componentsCard.design': 'نظام التصميم الذي بُنيت به الواجهة.',
   'settings.help': 'المساعدة',
   'versionCard.anyStore': 'تصل التحديثات عبر المتجر الذي حصلت منه على التطبيق.',
   'versionCard.direct': 'تأتي الإصدارات الجديدة للتنزيل في صفحة الإصدارات.',

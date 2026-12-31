@@ -792,7 +792,7 @@ export const lv: Dict = {
   'versionCard.store': 'Atjauninājumi nāk caur {store}.',
   'versionCard.unreleased': '{version}, nepublicēta versija',
   'componentsCard.title': 'Komponenti',
-  'componentsCard.design': 'Saskarne ir veidota ar šo dizaina sistēmu.',
+  'componentsCard.design': 'Dizaina sistēma, ar kuru veidota saskarne.',
   'settings.help': 'Palīdzība',
   'versionCard.anyStore': 'Atjauninājumi nāk caur veikalu, no kura tev ir lietotne.',
   'versionCard.direct': 'Jaunās versijas var lejupielādēt laidienu lapā.',

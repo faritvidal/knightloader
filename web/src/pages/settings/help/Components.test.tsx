@@ -428,7 +428,7 @@ describe('the Components card', () => {
     await draw({}, DESKTOP);
     expect(names().slice(-3)).toEqual(['PommelPorter', 'ParleyPort', 'GlimStone']);
     expect(version('ParleyPort').textContent).toBe('1.6.7');
-    expect(about('ParleyPort')).toBe('Pairs your devices and connects them with each other.');
+    expect(about('ParleyPort')).toBe(en['componentsCard.about.parleyport']);
     expect(href('ParleyPort')).toBe('https://github.com/junkerderprovinz/parleyport/releases/latest');
   });
 
@@ -442,7 +442,7 @@ describe('the Components card', () => {
   it('puts the installer of the desktop build after its programs and before GlimStone', async () => {
     await draw({}, DESKTOP);
     expect(names().slice(-2)).toEqual(['PommelPorter', 'GlimStone']);
-    expect(about('PommelPorter')).toBe('Installs the app on this computer.');
+    expect(about('PommelPorter')).toBe(en['componentsCard.about.installer']);
     expect(version('PommelPorter').textContent).toBe('1.2.5');
     expect(href('PommelPorter')).toBe('https://github.com/junkerderprovinz/pommelporter/releases/latest');
   });
@@ -456,9 +456,9 @@ describe('the Components card', () => {
     await draw();
     expect(names().slice(0, 6)).toEqual(['Chromium', 'Deno', 'FFmpeg', 'qBittorrent', 'UnRAR', 'yt-dlp']);
     expect(version('UnRAR').textContent).toBe('7.30');
-    expect(about('UnRAR')).toBe('Unpacks RAR archives after the download.');
+    expect(about('UnRAR')).toBe(en['componentsCard.about.unrar']);
     expect(version('Chromium').textContent).toBe('159.0.8154.58');
-    expect(about('Chromium')).toBe('Opens pages that need a real browser, for example when you sign in to a site.');
+    expect(about('Chromium')).toBe(en['componentsCard.about.chromium']);
     expect(href('Chromium')).toBe('https://chromiumdash.appspot.com/releases?platform=Linux');
   });
 
@@ -472,7 +472,7 @@ describe('the Components card', () => {
   it('says what each component is in the (i) beside its name, as a sentence', async () => {
     await draw();
     expect(about('yt-dlp')).toBe(en['componentsCard.about.ytdlp']);
-    expect(about('GlimStone')).toBe('The screens are built with this design system.');
+    expect(about('GlimStone')).toBe(en['componentsCard.about.design']);
     expect(card('Components').querySelector('.glim-version-name .glim-version-sub')).toBeNull();
   });
 

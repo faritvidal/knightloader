@@ -794,7 +794,7 @@ export const gl: Dict = {
   'versionCard.store': 'As actualizacións chegan por {store}.',
   'versionCard.unreleased': '{version}, non é unha versión publicada',
   'componentsCard.title': 'Compoñentes',
-  'componentsCard.design': 'A interface está feita con este sistema de deseño.',
+  'componentsCard.design': 'O sistema de deseño co que está feita a interface.',
   'settings.help': 'Axuda',
   'versionCard.anyStore': 'As actualizacións chegan pola tenda da que tes a app.',
   'versionCard.direct': 'As versións novas descárganse da páxina de versións.',

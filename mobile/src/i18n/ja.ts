@@ -782,7 +782,7 @@ export const ja: Dict = {
   'versionCard.store': 'アップデートは {store} から届きます。',
   'versionCard.unreleased': '{version}、公開されていないビルド',
   'componentsCard.title': 'コンポーネント',
-  'componentsCard.design': '画面はこのデザインシステムで作られています。',
+  'componentsCard.design': '画面を作っているデザインシステムです。',
   'settings.help': 'ヘルプ',
   'versionCard.anyStore': 'アップデートはアプリを入手したストアから届きます。',
   'versionCard.direct': '新しいバージョンはリリースページからダウンロードできます。',

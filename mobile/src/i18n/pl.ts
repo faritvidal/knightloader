@@ -793,7 +793,7 @@ export const pl: Dict = {
   'versionCard.store': 'Aktualizacje przychodzą przez {store}.',
   'versionCard.unreleased': '{version}, wersja niewydana',
   'componentsCard.title': 'Komponenty',
-  'componentsCard.design': 'Interfejs jest zbudowany na tym systemie projektowym.',
+  'componentsCard.design': 'System projektowy, na którym zbudowany jest interfejs.',
   'settings.help': 'Pomoc',
   'versionCard.anyStore': 'Aktualizacje przychodzą przez sklep, z którego masz aplikację.',
   'versionCard.direct': 'Nowe wersje można pobrać ze strony wydań.',

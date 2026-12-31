@@ -313,7 +313,7 @@ function unrarRow(t: Translate, unrar: MediaTool | undefined): ComponentsCardRow
   };
 }
 
-/** What each part of the pairing and the encryption does, behind the (i) beside its name. */
+/** What each part of the pairing and the encryption is, behind the (i) beside its name. */
 const KIT_HINTS = {
   Adiantum: 'componentsCard.about.adiantum',
   ParleyPort: 'componentsCard.about.parleyport',

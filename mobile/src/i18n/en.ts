@@ -801,7 +801,7 @@ export const en = {
   'versionCard.store': 'Updates come through {store}.',
   'versionCard.unreleased': '{version}, not a released build',
   'componentsCard.title': 'Components',
-  'componentsCard.design': 'The screens are built with this design system.',
+  'componentsCard.design': 'The design system the interface is built with.',
   'settings.help': 'Help',
   'versionCard.anyStore': 'Updates come through the store you got the app from.',
   'versionCard.direct': 'New versions come as a download on the release page.',
