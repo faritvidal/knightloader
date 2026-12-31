@@ -413,6 +413,7 @@ const view = {
     Trash: 'Trash',
   },
   '../components/InfoTip': { InfoTip: 'InfoTip' },
+  '../components/keyboard': { useKeyboardHeight: () => 0 },
   '../components/shell': { SubHead: 'SubHead' },
   '../components/Moving': { MovingScroll: 'MovingScroll', NoArrival: 'NoArrival' },
   '../components/Text': { Text: 'Text', TextInput: 'TextInput' },

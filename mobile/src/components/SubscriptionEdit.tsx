@@ -49,6 +49,7 @@ import { TYPE, type Palette } from '../theme/tokens';
 import { ButtonRow } from './ButtonRow';
 import { GlimButton, GlimRow, GlimToggle, NotchCard, WellSelector } from './glim';
 import IconBadge, { Check, Cross, Search, Trash } from './IconBadge';
+import { useKeyboardHeight } from './keyboard';
 import { MovingScroll, NoArrival } from './Moving';
 import { SubHead } from './shell';
 import { EditBox, EditField, PickChips } from './TaskEdit';
@@ -94,6 +95,7 @@ export function SubscriptionEdit({
   const { c, corners } = useAppearance();
   const { motion } = useMotion();
   const insets = useSafeAreaInsets();
+  const keyboard = useKeyboardHeight();
   const [row, setRow] = useState<Subscription | null>(open?.row ?? null);
   const [folders, setFolders] = useState<string[]>([]);
   const [priorities, setPriorities] = useState<PriorityChoice[]>([]);
@@ -198,7 +200,7 @@ export function SubscriptionEdit({
   return (
     <Modal visible animationType={motion === 'off' ? 'none' : 'slide'} onRequestClose={onClose}>
       <NoArrival>
-        <View style={[styles.page, { backgroundColor: c.bg }]}>
+        <View style={[styles.page, { backgroundColor: c.bg, paddingBottom: keyboard }]}>
           <SubHead title={stored ? nameOf(row) : t('subs.new')} sub={status?.text} warn={status?.trouble} onBack={onClose} />
 
           {/* The window is drawn edge to edge, so the form keeps the
