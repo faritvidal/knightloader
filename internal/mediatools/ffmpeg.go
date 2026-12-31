@@ -350,13 +350,17 @@ func unpackZip(archive string, take func(string, io.Reader) error) error {
 	return nil
 }
 
+// ffmpegDictionary is what the published archives are packed with, twice the
+// reader's own limit.
+const ffmpegDictionary = 256 << 20
+
 func unpackTarXz(archive string, take func(string, io.Reader) error) error {
 	f, err := os.Open(archive)
 	if err != nil {
 		return err
 	}
 	defer f.Close()
-	xr, err := xz.NewReader(f)
+	xr, err := xz.ReaderConfig{DictCap: ffmpegDictionary}.NewReader(f)
 	if err != nil {
 		return err
 	}
