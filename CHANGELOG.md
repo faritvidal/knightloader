@@ -49,9 +49,13 @@ Firefox Add-ons and the app to Google Play, each only when it changed.
 - **The container's sign-in browser runs under its own account.** If a harmful website ever broke out of that browser, it could not read KnightLoader's passwords, keys or database. Your saved sign-ins move along by themselves. A container started with `--user` works as before.
 - **The hints on the components card say what each part is.** ParleyPort, for example, is the relay that connects your instances.
 - **Videos from more websites.** When yt-dlp does not know a site, KnightLoader looks at the page itself and takes the video its player would play.
+- **Fetched programs go once KnightLoader stops using them.** On Linux, switching to the system's programs deletes the yt-dlp, FFmpeg and Deno it fetched. Turning torrents off deletes its qBittorrent, on every system. Switch back and it fetches them again. Thanks to [@IchIchIch](https://github.com/IchIchIch) for the idea ([#409](https://github.com/junkerderprovinz/knightloader/issues/409)).
 
 ### Fixed
 
+- **KDE Plasma drew a second title bar above the Linux app on Wayland.** The main window keeps Plasma's bar and leaves its own out. Thanks to [@IchIchIch](https://github.com/IchIchIch) for the report ([#425](https://github.com/junkerderprovinz/knightloader/issues/425)).
+- **On Wayland the title bar and the taskbar show KnightLoader's icon.** KDE Plasma put a generic one there.
+- **On Linux the app could not fetch FFmpeg any more.** The published archive needs more memory to unpack than KnightLoader allowed.
 - **In the desktop app the sidebar sat higher than the page beside it.** They line up at the top.
 - **Instance cards and Health & diagnostics put a v in front of the version.** They show just the number, like the other cards.
 - **You could not type a colour code in the phone app.** The field dropped what you typed until the code was complete, and the keyboard covered it. Thanks to [@jonnilius](https://github.com/jonnilius) for the report ([#423](https://github.com/junkerderprovinz/knightloader/issues/423)).
