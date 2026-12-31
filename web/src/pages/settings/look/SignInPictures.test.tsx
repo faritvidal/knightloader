@@ -28,6 +28,8 @@ function Picker({ start }: { start: SignInScene }) {
 
 beforeEach(() => {
   vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
+  // jsdom has no popovers.
+  Object.assign(HTMLElement.prototype, { showPopover() {}, hidePopover() {} });
   picked.mockClear();
   host = document.createElement('div');
   document.body.append(host);
@@ -44,9 +46,34 @@ afterEach(() => {
 const first = SIGN_IN_SCENES[0];
 const second = SIGN_IN_SCENES[1];
 const last = SIGN_IN_SCENES[SIGN_IN_SCENES.length - 1];
-const show = (start: SignInScene) => act(() => root.render(<Picker start={start} />));
+const field = () => host.querySelector<HTMLButtonElement>('button[aria-haspopup="dialog"]')!;
+const show = (start: SignInScene) => {
+  act(() => root.render(<Picker start={start} />));
+  act(() => field().click());
+};
 const button = (name: string) => host.querySelector<HTMLButtonElement>(`button[aria-label="${name}"]`)!;
 const shown = () => host.querySelector('canvas[data-shown]')!.getAttribute('data-scene');
+
+it('shows the picture only while the field is open', () => {
+  act(() => root.render(<Picker start={first} />));
+  expect(field().getAttribute('aria-label')).toBe(`${SIGN_IN_SCENE_TEXT.label}: ${SIGN_IN_SCENE_TEXT[first]}`);
+  expect(host.querySelector('canvas')).toBeNull();
+  act(() => field().click());
+  expect(field().getAttribute('aria-expanded')).toBe('true');
+  expect(shown()).toBe(first);
+});
+
+it('stays open while somebody steps through, and closes on a second press of the field', () => {
+  show(first);
+  act(() => button(SIGN_IN_SCENE_TEXT[second]).click());
+  expect(shown()).toBe(second);
+  act(() => {
+    field().dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    host.querySelector('[popover]')!.dispatchEvent(Object.assign(new Event('toggle'), { newState: 'closed' }));
+  });
+  act(() => field().click());
+  expect(host.querySelector('canvas')).toBeNull();
+});
 
 it('steps on to the next picture and picks it', () => {
   show(first);

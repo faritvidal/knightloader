@@ -5691,9 +5691,9 @@ div:has(> .kl-net-wide) {
 @keyframes glim-signin-through { 60% { opacity: 1; } to { opacity: 0; transform: scale(4.5); } }
 @keyframes glim-signin-glint { to { background-position: -30% 0; } }
 
-/* The picker of the sign-in screens: one picture, and below it its
+/* The open picker of the sign-in screens: one picture, and below it its
    name and its place among the others between two arrows. */
-div:has(> * > .kl-scene-pick) { align-items: flex-start; }
+.kl-scene-pick { width: 20rem; max-width: 100%; }
 .kl-scene-picture {
   position: relative;
   aspect-ratio: 16 / 9;
