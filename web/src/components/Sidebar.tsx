@@ -1,4 +1,4 @@
-import { NavLink } from 'react-router-dom';
+import { NavLink, useLocation } from 'react-router-dom';
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { LOGO_SCOPE_ID, logoInline } from '../lib/logoInline';
 import { hueVars } from '../lib/appearance';
@@ -17,6 +17,7 @@ import { countTasks, openDownloads } from '../lib/needs';
 import { useNeeds } from '../lib/useNeeds';
 import { useSettled } from '../lib/useSettled';
 import { EventBell } from './EventBell';
+import { SettingsSearchButton } from './SettingsSearchButton';
 import {
   IconDashboard,
   IconCollector,
@@ -243,6 +244,7 @@ export function Sidebar() {
   // rainbow.
   let hue = 0;
   const nextHue = () => hue++;
+  const inSettings = /^\/settings(\/|$)/.test(useLocation().pathname);
 
   // Declared outside the conditional sign-out row, since hooks cannot be.
   const signOutTip = useTooltip<HTMLButtonElement>(mode === 'glyph' ? t('auth.signOut') : undefined);
@@ -313,7 +315,10 @@ export function Sidebar() {
             {signOutTip.node}
           </>
         )}
-        <Item to="/settings" hue={nextHue()} mode={mode} label={t('nav.settings')} icon={<IconGear />} />
+        <div className="relative">
+          <Item to="/settings" hue={hue} mode={mode} label={t('nav.settings')} icon={<IconGear />} />
+          {inSettings && !narrow && <SettingsSearchButton hue={hue} />}
+        </div>
       </div>
     </aside>
   );
