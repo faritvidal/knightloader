@@ -947,6 +947,9 @@ jobs:
       - name: Saving a file to the phone
         run: node check-save.mjs
 
+      - name: A field marked on focus keeps every typed character
+        run: node check-select-on-focus.mjs
+
       - name: The bug report ZIP
         run: node check-bug-report.mjs
 
