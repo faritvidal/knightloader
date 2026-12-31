@@ -48,6 +48,7 @@ Firefox Add-ons and the app to Google Play, each only when it changed.
 
 - **The container's sign-in browser runs under its own account.** If a harmful website ever broke out of that browser, it could not read KnightLoader's passwords, keys or database. Your saved sign-ins move along by themselves. A container started with `--user` works as before.
 - **The hints on the components card say what each part is.** ParleyPort, for example, is the relay that connects your instances.
+- **Videos from more websites.** When yt-dlp does not know a site, KnightLoader looks at the page itself and takes the video its player would play.
 
 ### Fixed
 

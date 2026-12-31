@@ -11,6 +11,8 @@ import (
 	"fmt"
 	"net/url"
 	"strings"
+
+	"github.com/junkerderprovinz/knightloader/internal/httpx"
 )
 
 // ErrPlaylistTooLarge is a listing over maxAnswer. It is refused rather than
@@ -68,6 +70,11 @@ func (b *Backend) ProbePlaylist(ctx context.Context, rawurl string) (Playlist, e
 		msg := errorLine(stderr)
 		if msg == "" {
 			msg = err.Error()
+		}
+		if notMine(msg) {
+			if video, ok := b.pageVideo(httpx.Confine(ctx, limitOf(ctx, rawurl)), rawurl); ok {
+				return Playlist{Title: video.title, Video: true}, nil
+			}
 		}
 		return Playlist{}, fmt.Errorf("ytdlp: %s", msg)
 	}

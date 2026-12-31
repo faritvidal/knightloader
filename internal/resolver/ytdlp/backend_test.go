@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -212,6 +213,29 @@ func TestMain(m *testing.M) {
 			}
 		}
 		fmt.Printf("{\"title\":%q,\"formats\":[{\"format_id\":%q,\"ext\":\"mp4\",\"protocol\":\"m3u8_native\",\"height\":1080}]}\n", title, os.Args[len(os.Args)-1])
+		os.Exit(0)
+	case "unknownpage":
+		// No extractor for the site, while the file behind its player is one
+		// the generic extractor takes. A download writes the address it was
+		// given into the file.
+		address := os.Args[len(os.Args)-1]
+		if strings.HasPrefix(address, clipPage) {
+			fmt.Fprintln(os.Stderr, "ERROR: Unsupported URL: "+address)
+			os.Exit(1)
+		}
+		if !hasArg(os.Args, "--skip-download") {
+			file := filepath.Join(helperOutDir(), "clip.mp4")
+			_ = os.WriteFile(file, []byte(strings.Join(os.Args[1:], "\n")), 0o644)
+			fmt.Println("[download] Destination: " + file)
+			os.Exit(0)
+		}
+		title := "GvKN6BRSz4sLZj3w"
+		for i := 1; i+3 < len(os.Args); i++ {
+			if os.Args[i] == "--replace-in-metadata" && os.Args[i+1] == "title" {
+				title = os.Args[i+3]
+			}
+		}
+		fmt.Printf("{\"title\":%q,\"extractor_key\":\"Generic\",\"id\":\"harbour\",\"direct\":true,\"formats\":[{\"format_id\":%q,\"ext\":\"mp4\",\"protocol\":\"https\"}]}\n", title, address)
 		os.Exit(0)
 	case "browser":
 		// Echoes the arguments and the cookie file as the title, since the
