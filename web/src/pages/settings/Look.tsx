@@ -1,20 +1,11 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
-import {
-  SIGN_IN_SCENES,
-  SYSTEM_ACCENT,
-  dismissedNoticeCount,
-  paintSceneTiles,
-  restoreNotices,
-  subscribeNotices,
-  type SignInScene,
-} from '@glimstone/core';
+import { SYSTEM_ACCENT, dismissedNoticeCount, restoreNotices, subscribeNotices } from '@glimstone/core';
 import { componentText } from '@glimstone/core/componentTexts';
 import { AccentChoice } from '@glimstone/react/AccentChoice';
 import { LanguagePicker } from '@glimstone/react/LanguagePicker';
 import { LineColorChoice } from '@glimstone/react/LineColorChoice';
 import { SpeedUnitChoice } from '@glimstone/react/SpeedUnitChoice';
 import { RegionPicker } from '@glimstone/react/RegionPicker';
-import { Select } from '@glimstone/react/Select';
 import { ToneChoice } from '@glimstone/react/ToneChoice';
 import {
   Button,
@@ -148,6 +139,7 @@ import { NotificationsCard } from './look/Notifications';
 import { WindowCard } from './appearance/WindowCard';
 import { AutoBackupsCard } from './look/AutoBackups';
 import { JDImportCard } from './look/JDImport';
+import { SignInPictures } from './look/SignInPictures';
 
 /** The appearance fields this page saves on every change. */
 const LOOK_KEYS = [
@@ -731,11 +723,9 @@ export function Look({ section = 'general' }: { section?: LookSection } = {}) {
         </div>
         <div data-new="signin-scene">
           <SettingRow control="long" compound label={t('settings.signInScene')} hint={t('settings.signInSceneHint')}>
-            <Select
-              label={t('settings.signInScene')}
-              hideLabel
+            <SignInPictures
               value={scene}
-              options={SIGN_IN_SCENES.map((s) => ({ value: s, label: words.signInScene[s], glyph: <SceneThumb scene={s} /> }))}
+              text={words.signInScene}
               onChange={(next) => {
                 setScene(next);
                 storeScene(next);
@@ -1051,17 +1041,6 @@ function LanguageField() {
   }, []);
   const options = useMemo(() => languages.map(({ code, label, flag }) => ({ value: code, label, flag })), [languages]);
   return <LanguagePicker value={lang} onChange={setLang} languages={options} label={t('lang.label')} hideLabel />;
-}
-
-/** SceneThumb is a sign-in screen in small, repainted when the theme or the accent changes. */
-function SceneThumb({ scene }: { scene: SignInScene }) {
-  const box = useRef<HTMLSpanElement>(null);
-  useEffect(() => paintSceneTiles(box.current!, SIGN_IN_MARK), [scene]);
-  return (
-    <span ref={box} aria-hidden className="kl-scene-thumb">
-      <canvas data-scene={scene} />
-    </span>
-  );
 }
 
 /** RegionField picks the country dates, times and numbers follow. */

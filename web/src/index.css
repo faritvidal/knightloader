@@ -5691,29 +5691,49 @@ div:has(> .kl-net-wide) {
 @keyframes glim-signin-through { 60% { opacity: 1; } to { opacity: 0; transform: scale(4.5); } }
 @keyframes glim-signin-glint { to { background-position: -30% 0; } }
 
-/* A sign-in screen in small, in the dropdown that picks one. The trigger shows
-   it at the size of the flags in the rows above. */
-.kl-scene-thumb {
-  flex: none;
-  width: 4.5rem;
+/* The picker of the sign-in screens: one picture, and below it its
+   name and its place among the others between two arrows. */
+div:has(> * > .kl-scene-pick) { align-items: flex-start; }
+.kl-scene-picture {
+  position: relative;
   aspect-ratio: 16 / 9;
   overflow: hidden;
-  border-radius: calc(var(--radius-control) / 2);
+  border-radius: var(--radius-control);
   box-shadow: 0 0 0 1px var(--stone-border);
 }
-.glim-select-trigger .kl-scene-thumb { width: 1.75rem; }
-.glim-select-glyph:has(> .kl-scene-thumb) { width: auto; height: auto; }
-/* The list opens with its words over the trigger's, and its wider pictures
-   would push it that much past the trigger's start. */
-.glim-select-content:has(.kl-scene-thumb) { position: relative; inset-inline-start: calc(4.5rem - 1.75rem); }
-.kl-scene-thumb > canvas {
-  display: block;
+.kl-scene-picture > canvas {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
+  opacity: 0;
 }
-/* The picture is painted in the colours read off the canvas right after they
-   are set, and a transition would still answer with the text colour. */
-.glim-shape-transitions .kl-scene-thumb > canvas { transition: none; }
+.kl-scene-picture > canvas[data-shown] { opacity: 1; }
+/* A canvas is painted in the colours read off it right after they are set, so
+   no transition of its text colour may run. */
+.kl-scene-picture > canvas,
+.glim-shape-transitions .kl-scene-picture > canvas { transition: opacity var(--motion-control-dur); }
+.kl-scene-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-block-start: var(--space-3);
+}
+.kl-scene-name {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-2);
+  color: var(--stone-text);
+  font-size: var(--text-subline);
+}
+.kl-scene-marks { display: flex; gap: var(--space-2); }
+.kl-scene-marks > span {
+  width: 0.375rem;
+  height: 0.375rem;
+  border-radius: 50%;
+  background-color: var(--stone-border);
+}
+.kl-scene-marks > span[data-shown] { background-color: var(--accent); }
 
 /* The Info tile's Version and Components cards (GlimStone's tokens.css). A
    number reads as plain text that opens its release, and the Version card
