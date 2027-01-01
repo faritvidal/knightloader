@@ -13,8 +13,13 @@ package app
 // visible reason.
 
 import (
+	"cmp"
 	"log"
+	"os"
+	"path/filepath"
+	"runtime"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -80,8 +85,54 @@ func (a *App) diskWatchLoop() {
 		case <-tick.C:
 			a.diskPass()
 			a.retryDiskWaits()
+			a.retryFullUnpacks()
 		}
 	}
+}
+
+// unpackRetryGain is how much more room than at the last failure an unpacking
+// waits for. How large an archive unpacks is only known once it has, so without
+// it one that never fits would be tried on every pass.
+const unpackRetryGain = 1 << 30
+
+// retryFullUnpacks queues the unpackings that failed on a full disk again once
+// there is room for them: as much as the archive takes itself, beside what the
+// settings keep free.
+func (a *App) retryFullUnpacks() {
+	cfg := a.Settings.Get()
+	var started []taskCopy
+	a.mu.Lock()
+	for id, t := range a.tasks {
+		if t == nil || t.Status != core.StatusDone || t.Unpack != core.UnpackFailed || t.ErrorCode != core.CodeDiskFull ||
+			!strings.HasPrefix(t.Error, extractErrorPrefix) || a.relocating[id] || a.usenetHeldLocked(t) {
+			continue
+		}
+		target, path := a.extractionDueLocked(t, cfg)
+		if target != t {
+			continue
+		}
+		if _, err := os.Stat(path); err != nil {
+			continue
+		}
+		var size int64
+		for _, part := range a.volumeSetLocked(t) {
+			size += part.Size
+		}
+		into := cmp.Or(a.unpackPlanFor(t, cfg).Dest, filepath.Dir(path))
+		free, ok := freeSpace(into)
+		if !ok || free < uint64(size)+uint64(max(cfg.DiskReserve, cfg.DiskCriticalSpace, 0)) {
+			continue
+		}
+		if last, failed := a.unpackLocked().fullAt[id]; failed && free < last+unpackRetryGain {
+			continue
+		}
+		if a.enqueueExtractLocked(target, path) != nil {
+			log.Printf("there is room again, so the archive is unpacked once more%s", taskTag(id))
+			started = append(started, a.copyLocked(target))
+		}
+	}
+	a.mu.Unlock()
+	a.publishTasks(started)
 }
 
 // retryDiskWaits runs the dispatcher again while downloads wait for room.
@@ -176,11 +227,16 @@ type spaceCheck struct {
 	// reported at all, which a zero byte count cannot express.
 	free  map[string]uint64
 	known map[string]bool
-	// promised is what this pass has already committed to each folder. The
-	// engine pre-allocates the full file, so transfers from earlier passes are
-	// already out of the reported number.
+	// promised is what is already committed to each folder: the downloads this
+	// pass started and, unless fileTakesItsRoomAtOnce, what the running ones
+	// still have to fetch.
 	promised map[string]int64
 }
+
+// fileTakesItsRoomAtOnce reports whether giving a file its full size takes the
+// room for it. NTFS does; elsewhere the file is sparse and takes room only as
+// bytes arrive, so the volume still counts the rest of it as free.
+const fileTakesItsRoomAtOnce = runtime.GOOS == "windows"
 
 // newSpaceCheck builds the per-pass view.
 func newSpaceCheck(cfg settings.Settings) *spaceCheck {
